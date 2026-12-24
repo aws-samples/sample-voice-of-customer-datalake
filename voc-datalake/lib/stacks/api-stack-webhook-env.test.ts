@@ -29,6 +29,7 @@ import { z } from 'zod';
 import { apiStackDependencyProps, pkSkTable, sharedSecretArn } from '../test-support/api-stack-fixture';
 import { applyAppAspects } from '../utils/app-aspects';
 import { SYNTH_TIMEOUT_MS } from '../test-support/synth-app';
+import { FunctionVariablesSchema as EnvSchema } from '../test-support/template-resources';
 
 const WEBHOOK_PLUGIN_ID = 'webhook_fixture';
 
@@ -93,10 +94,6 @@ beforeAll(() => {
   template();
 }, SYNTH_TIMEOUT_MS);
 
-const EnvSchema = z.object({
-  Properties: z.object({ Environment: z.object({ Variables: z.record(z.string(), z.unknown()) }) }),
-});
-
 /** The fixture plugin's webhook function, found by its Powertools service name
  *  (the same way api-stack.test.ts locates the integrations function). */
 function webhookFunction(): unknown {
@@ -113,6 +110,11 @@ function webhookFunction(): unknown {
 function webhookEnv(): Record<string, unknown> {
   return EnvSchema.parse(webhookFunction()).Properties.Environment.Variables;
 }
+
+/** A REST method's authorization and its integration's URI (an intrinsic; compared as rendered). */
+const MethodSchema = z.object({
+  Properties: z.object({ AuthorizationType: z.string(), Integration: z.object({ Uri: z.unknown() }) }),
+});
 
 /** A function's `Role` is a `Fn::GetAtt` on the role's logical id — element 0. */
 const RoleRefSchema = z.object({
@@ -140,7 +142,7 @@ const PolicySchema = z.object({
 /** One `Roles` entry of an inline policy, when it is a plain `Ref`. */
 const RoleNameRefSchema = z.object({ Ref: z.string() });
 
-function statementsFor(roleLogicalId: string): { Action?: string | string[]; Resource?: unknown }[] {
+function statementsFor(roleLogicalId: string): { Action?: string | string[]; Resource?: unknown; Condition?: unknown }[] {
   return Object.values(template().findResources('AWS::IAM::Policy'))
     .filter((p) => {
       const parsed = PolicySchema.safeParse(p);
@@ -299,5 +301,122 @@ describe('webhook stage throttle', () => {
       `{"DataTraceEnabled":false,"HttpMethod":"POST","ResourcePath":"/~1webhooks~1${WEBHOOK_PLUGIN_ID}",`
       + '"ThrottlingBurstLimit":20,"ThrottlingRateLimit":10}',
     );
+  });
+
+  it("gives the workspaces' endpoint of that plugin its own rate/burst pair", () => {
+    const settings = JSON.stringify(Object.values(template().findResources('AWS::ApiGateway::Stage'))[0]);
+    expect(settings).toContain(
+      `{"DataTraceEnabled":false,"HttpMethod":"POST","ResourcePath":"/~1webhooks~1${WEBHOOK_PLUGIN_ID}~1{ws}",`
+      + '"ThrottlingBurstLimit":20,"ThrottlingRateLimit":10}',
+    );
+  });
+});
+
+// A workspace's own endpoint, /webhooks/{plugin}/{ws} (docs/multi-workspace.md, "Public and non-user entry points";
+// plugins/_shared/base_webhook.py): public like the deployment's, the workspace read from voc-workspaces' META, the
+// webhook secret from that workspace's own secret, the archive under its own prefix.
+describe("a workspace's webhook endpoint", () => {
+  const roleStatements = () => statementsFor(RoleRefSchema.parse(webhookFunction()).Properties.Role['Fn::GetAtt'][0]);
+
+  it('wires POST /webhooks/{plugin}/{ws} to the same function, with no authorizer', () => {
+    const postOn = (pathPart: string) => {
+      const ids = Object.keys(template().findResources('AWS::ApiGateway::Resource', { Properties: { PathPart: pathPart } }));
+      expect(ids).toHaveLength(1);
+      const methods = Object.values(template().findResources('AWS::ApiGateway::Method', {
+        Properties: { HttpMethod: 'POST', ResourceId: { Ref: ids[0] } },
+      }));
+      expect(methods).toHaveLength(1);
+      return MethodSchema.parse(methods[0]).Properties;
+    };
+    const workspace = postOn('{ws}');
+    const deployment = postOn(WEBHOOK_PLUGIN_ID);
+    expect(workspace.AuthorizationType).toBe('NONE');
+    // The same function behind both routes: one integration URI.
+    expect(JSON.stringify(workspace.Integration.Uri)).toBe(JSON.stringify(deployment.Integration.Uri));
+  });
+
+  it('reads only the routing attributes of WS#* rows, the key of PLUGIN#* rows, the mark, the freeze row and the guard, and writes none', () => {
+    // IAM, not only the code, keeps a MEMBER# row's email and name out of the webhook's reach; a read naming no
+    // attributes is refused (Null), and of a PLUGIN# row (the workspace enabled the plugin, 7.14.00) only its key.
+    // The old address's route (7.465.00): M3's mark (its keys and where the deployment moved) and the freeze row
+    // (its keys), each on its one partition.
+    const onWorkspaces = roleStatements().filter((s) => JSON.stringify(s.Resource).includes('Workspaces'));
+    const attributeRead = (partition: string, attributes: string[]) => ({ actions: ['dynamodb:GetItem'], condition: {
+      'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [partition] },
+      'ForAllValues:StringEquals': { 'dynamodb:Attributes': attributes },
+      StringEqualsIfExists: { 'dynamodb:Select': 'SPECIFIC_ATTRIBUTES' },
+      Null: { 'dynamodb:Attributes': 'false' },
+    } })
+    // M3-2 (7.551.00) reads three: those two and the default slug's guard. A deployment-wide delivery is refused while
+    // the freeze stands, and so is one routed to the workspace the mark or the guard names; no statement more.
+    expect(onWorkspaces.map((s) => ({ actions: actionsOf(s), condition: s.Condition })))
+      .toStrictEqual([attributeRead('WS#*', ['pk', 'sk', 'status']), attributeRead('PLUGIN#*', ['pk', 'sk']),
+        attributeRead('MIGRATION#mark', ['pk', 'sk', 'migrated_to']), attributeRead('MIGRATION#freeze', ['pk', 'sk']),
+        // The default slug's guard (M3-2): a delivery routed to default refused from the freeze on, mark or no mark.
+        attributeRead('SLUG#default', ['pk', 'sk', 'workspace_id'])]);
+  });
+
+  it("grants the mark's and the freeze row's reads exactly the attributes their Python reads project", () => {
+    const shared = join(__dirname, '..', '..', 'lambda', 'shared');
+    const attributes = (file: string, name: string) => [...(new RegExp(`^${name}: Final = \\(([^)]*)\\)`, 'm')
+      .exec(readFileSync(join(shared, file), 'utf-8'))?.[1] ?? '').matchAll(/'(\w+)'|(MIGRATED_TO)/g)]
+      .map((match) => match[1] ?? 'migrated_to');
+    expect(attributes('migration_mark.py', 'MARK_READ_ATTRIBUTES')).toStrictEqual(['pk', 'sk', 'migrated_to']);
+    expect(attributes('migration_freeze.py', 'FREEZE_READ_ATTRIBUTES')).toStrictEqual(['pk', 'sk']);
+  });
+
+  it('grants exactly the attributes the routing read projects', () => {
+    // workspace_routing.py reads a META with the layer's STATUS_READ_ATTRIBUTES (shared/ws_repo.py), which since
+    // 3h-S5 re-exports the one spelling the board trigger's stdlib bundle ships (shared/review_share_audience.py).
+    const shared = join(__dirname, '..', '..', 'lambda', 'shared');
+    expect(readFileSync(join(shared, 'workspace_routing.py'), 'utf-8')).toMatch(/LOOKUP_SORT_KEY}, STATUS_READ_ATTRIBUTES\)/);
+    expect(readFileSync(join(shared, 'ws_repo.py'), 'utf-8'))
+      .toMatch(/^STATUS_READ_ATTRIBUTES: Final = WORKSPACE_STATUS_ATTRIBUTES$/m);
+    const declared = /^WORKSPACE_STATUS_ATTRIBUTES: Final = \(([^)]*)\)/m
+      .exec(readFileSync(join(shared, 'review_share_audience.py'), 'utf-8'))?.[1] ?? '';
+    expect([...declared.matchAll(/'(\w+)'/g)].map((match) => match[1]))
+      .toStrictEqual(['pk', 'sk', 'status']);
+  });
+
+  it("reads its webhook plugins' credentials parameters of one workspace id, and no other parameter or secret", () => {
+    // Decision 19: `voc/ws/{one workspace id}/credentials/{plugin}` of the webhook plugins only, read only.
+    const onParameters = roleStatements().filter((s) => actionsOf(s).some((a) => a.startsWith('ssm:')));
+    const rendered = onParameters.flatMap(resourcesOf).map((resource) => JSON.stringify(resource));
+    const own = `:parameter/voc/ws/ws_${'?'.repeat(26)}/credentials/${WEBHOOK_PLUGIN_ID}"`;
+    expect({
+      actions: onParameters.map(actionsOf),
+      resources: rendered.map((resource) => resource.includes(own) && !resource.includes('*')),
+      otherOnVocWs: roleStatements().filter((s) => JSON.stringify(s.Resource).includes('voc/ws'))
+        .flatMap(actionsOf).filter((a) => !a.startsWith('ssm:') && !a.startsWith('s3:')),
+      otherSecrets: roleStatements().flatMap(actionsOf)
+        .filter((a) => a.startsWith('secretsmanager:') && a !== 'secretsmanager:GetSecretValue'),
+    }).toStrictEqual({ actions: [['ssm:GetParameter']], resources: [true], otherOnVocWs: [], otherSecrets: [] });
+  });
+
+  it('decrypts with the deployment key through SSM for those parameters only', () => {
+    const throughSsm = roleStatements()
+      .filter((s) => JSON.stringify(s.Condition ?? {}).includes('kms:EncryptionContext:PARAMETER_ARN'));
+    const condition = JSON.stringify(throughSsm[0]?.Condition);
+    expect({
+      actions: throughSsm.map(actionsOf),
+      forTheNames: condition.includes(`/credentials/${WEBHOOK_PLUGIN_ID}`),
+      throughSsm: condition.includes('"kms:ViaService":"ssm.'),
+    }).toStrictEqual({ actions: [['kms:Decrypt']], forTheNames: true, throughSsm: true });
+  });
+
+  it("puts raw objects under one workspace's prefix of its own source only", () => {
+    const workspaceGrants = roleStatements().filter((s) => actionsOf(s).some((a) => a.startsWith('s3:PutObject')))
+      .flatMap(resourcesOf).map((resource) => JSON.stringify(resource)).filter((rendered) => rendered.includes('/ws/'));
+    expect(workspaceGrants.length).toBeGreaterThan(0);
+    // Every one: exactly one workspace id segment (IAM's `*` would also match `/`), then this plugin's raw prefix.
+    for (const rendered of workspaceGrants) {
+      expect(rendered).toContain(`/ws/ws_${'?'.repeat(26)}/raw/${WEBHOOK_PLUGIN_ID}/*`);
+    }
+  });
+
+  it('is handed the workspaces table and the parameter prefix', () => {
+    expect(webhookEnv()).toHaveProperty('WORKSPACE_PARAMETER_PREFIX', '/voc/ws');
+    expect(webhookEnv()).not.toHaveProperty('WORKSPACE_SECRET_PREFIX');
+    expect(Object.keys(webhookEnv())).toContain('WORKSPACES_TABLE');
   });
 });

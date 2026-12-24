@@ -90,9 +90,13 @@ export function apiStackDependencyProps(
     conversationsTable: table('Conversations'),
     memoryTable: table('Memory'),
     agentsTable: table('Agents'),
+    // Read only with the engineering agents (VocCoreStack makes them only then).
+    engineeringTable: pkSkTable(deps, 'Engineering'),
+    engineeringWorkspaceBucket: fixtureBucket(deps, 'EngineeringWorkspace'),
     radarTable: table('Radar'),
     participantsTable: table('Participants'),
     featureRequestsTable: table('FeatureRequests'),
+    workspacesTable: table('Workspaces'),
     designIntegrationsSecretArn: `arn:aws:secretsmanager:${env.region}:${env.account}:secret:design-integrations`,
     kmsKey: new kms.Key(deps, 'Key'),
     rawDataBucket: fixtureBucket(deps, 'RawData'),
@@ -129,5 +133,7 @@ export function apiStackDependencyProps(
     }),
     memoryExtractQueueUrl: `https://sqs.${env.region}.amazonaws.com/${env.account}/memory-extract`,
     memoryExtractQueueArn: `arn:aws:sqs:${env.region}:${env.account}:memory-extract`,
+    // VocProcessingStack's voice relay (the voice personas, 7.69.00); read only with them on.
+    voiceRuntimeArn: `arn:aws:bedrock-agentcore:${env.region}:${env.account}:runtime/voc_persona_voice-Fixture000`,
   };
 }

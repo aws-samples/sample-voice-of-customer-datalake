@@ -13,17 +13,25 @@ import { pythonLayerCode } from './python-layer-bundling';
  * functions (`narrow-distribution`). `dependency-layers.test.ts` pins the template to the lists here.
  */
 
-/** One `LayerVersion` built from `lambda/layers/<dir>/requirements.txt` (arm64, Python 3.15). */
-export function dependencyLayer(scope: Construct, id: string, layerDir: string, description: string): lambda.LayerVersion {
+/** One `LayerVersion` built from `lambda/layers/<dir>/requirements.txt` (arm64, Python 3.15); `keepSdk` (7.614.00)
+ *  for a layer that ships its own boto3 and botocore (python-layer-bundling.ts SDK_LAYERS). */
+export function dependencyLayer(scope: Construct, id: string, layerDir: string, description: string,
+  options: { readonly keepSdk?: boolean } = {}): lambda.LayerVersion {
   return new lambda.LayerVersion(scope, id, {
-    code: pythonLayerCode(layerDir),
+    code: pythonLayerCode(layerDir, options),
     compatibleRuntimes: [lambda.Runtime.PYTHON_3_15],
     compatibleArchitectures: [lambda.Architecture.ARM_64],
     description,
   });
 }
 
-/** cryptography (+ cffi, pycparser): the RSA-SHA1 primitive of `shared/cloudfront_signing.py`. */
+/**
+ * cryptography (+ cffi, pycparser): the RSA-SHA1 primitive of `shared/cloudfront_signing.py`, and the RS256
+ * signature of the engineering broker's GitHub App JWT (`engineering/connectors/github.py`; its own copy of the
+ * layer, lib/stacks/engineering-broker.ts). And pypdf (7.62.00): the Documents Library's PDF text reader
+ * (`shared/library_extract.py`, run by the projects API's assist twin), here because this is the projects API's own
+ * layer and VocApiStack has no room for another (api-engagement-budget.test.ts).
+ */
 export const SIGNING_LAYER_DIR = 'lambda/layers/signing-deps';
 
 /**
@@ -42,6 +50,19 @@ export const SIGNING_LAYER_FUNCTION_IDS: readonly string[] = ['ProjectsApi', 'Pr
  * MCP OAuth access tokens): api-mcp-oauth.ts attaches the layer that attachSigningLayer returns to that one
  * function (pinned in dependency-layers.test.ts).
  */
+
+/**
+ * PyYAML: the engineering broker's strict reader of a GitLab project's CI files
+ * (`engineering/connectors/ci_yaml.py`); attached to the broker alone (lib/stacks/engineering-broker.ts).
+ */
+export const ENGINEERING_CI_LAYER_DIR = 'lambda/layers/engineering-ci-deps';
+
+/**
+ * (7.614.00) boto3 and botocore as a matched pair, the one layer that keeps the AWS SDK (python-layer-bundling.ts
+ * `keepSdk`, `SDK_LAYERS`): the Bedrock data retention resource's alone (lib/stacks/engineering-fable-retention.ts),
+ * whose two operations the runtime's botocore may not know.
+ */
+export const BEDROCK_SDK_LAYER_DIR = 'lambda/layers/bedrock-sdk-deps';
 
 /** lxml: the HTML parser the inbound-email intake hands to BeautifulSoup (`email_intake/mime.py`). */
 export const EMAIL_INTAKE_LAYER_DIR = 'lambda/layers/email-intake-deps';

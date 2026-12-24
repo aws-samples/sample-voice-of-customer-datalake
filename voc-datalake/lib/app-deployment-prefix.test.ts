@@ -120,6 +120,9 @@ describe('a prefixed deployment', () => {
     // `voc` SEGMENT rather than in front of `/aws`, and a secret name whose own
     // base contains a slash (`voc-datalake/api-credentials`).
     expect(nameInventory(prefixed.template(`${PREFIX}-VocIngestionStack`)).physicalNames).toStrictEqual([
+      // An AgentCore name takes letters, digits and `_` only (lib/utils/naming.ts agentCoreName), no account or region.
+      'AWS::BedrockAgentCore::BrowserCustom Name = b_voc_web_reviews',
+      'AWS::BedrockAgentCore::BrowserProfile Name = b_voc_web_reviews',
       'AWS::Events::Rule Name = b-voc-ingest-app_reviews_android-schedule-<AWS::AccountId>-<AWS::Region>',
       'AWS::Events::Rule Name = b-voc-ingest-app_reviews_ios-schedule-<AWS::AccountId>-<AWS::Region>',
       'AWS::Events::Rule Name = b-voc-ingest-github_issues-schedule-<AWS::AccountId>-<AWS::Region>',
@@ -254,7 +257,7 @@ describe('a prefixed deployment', () => {
   });
 
   it('tells each ingestor the schedule rule its circuit breaker must disable', () => {
-    // The breaker disables the plugin's own schedule after repeated failures,
+    // A deployment-wide run's breaker disables the plugin's own schedule after repeated failures,
     // using the name CDK hands it. Under a prefix a name built any other way
     // would not exist, so a failing plugin would keep hammering the source —
     // the exact thing the breaker exists to stop. (The unprefixed half, and the
@@ -270,6 +273,35 @@ describe('a prefixed deployment', () => {
       .map((entry) => entry.slice('INGEST_SCHEDULE_RULE_NAME = '.length));
     // One per scheduled plugin, and each one an actual rule in this template.
     expect(new Set(declared)).toStrictEqual(new Set(ruleNames));
+  });
+
+  it('hands each ingestor this deployment\'s workspace parameters, and names no other copy\'s', () => {
+    // A run in a workspace reads `/<prefix>-voc/ws/{ws}/credentials/{plugin}` (docs/multi-workspace.md, decision 19). Unprefixed, one copy's ingestors would read the other copy's
+    // workspaces' credentials.
+    const inventory = nameInventory(prefixed.template(`${PREFIX}-VocIngestionStack`));
+    const declared = inventory.environmentNames.filter((entry) => entry.startsWith('WORKSPACE_PARAMETER_PREFIX = '));
+    expect(new Set(declared)).toStrictEqual(new Set([`WORKSPACE_PARAMETER_PREFIX = /${PREFIX}-voc/ws`]));
+    const parameters = inventory.policyResources.filter((resource) => resource.includes(':parameter/'));
+    expect(parameters.length).toBeGreaterThan(0);
+    const thisCopy = `arn:aws:ssm:${SYNTH_REGION}:${SYNTH_ACCOUNT}:parameter/${PREFIX}-voc/ws/ws_${'?'.repeat(26)}/`;
+    expect(parameters.filter((resource) => !resource.startsWith(thisCopy))).toStrictEqual([]);
+    expect(inventory.policyResources.filter((resource) => resource.includes(':secretsmanager:') && resource.includes('voc/ws')))
+      .toStrictEqual([]);
+  });
+
+  it('lets a scheduled ingestor invoke only functions of this deployment: its own (the tick\'s fan-out) and the GitHub Apps\' token function', () => {
+    const inventory = nameInventory(prefixed.template(`${PREFIX}-VocIngestionStack`));
+    const functionPrefix = 'AWS::Lambda::Function FunctionName = ';
+    const arnOf = (name: string) => `arn:aws:lambda:${SYNTH_REGION}:${SYNTH_ACCOUNT}:function:${name.slice(functionPrefix.length)}`;
+    const created = inventory.physicalNames.filter((name) => name.startsWith(`${functionPrefix}${PREFIX}-voc-ingestor-`))
+      .map(arnOf);
+    // The github_issues ingestor's token function (the engineering agents, on by default), VocProcessingStack's.
+    const tokens = nameInventory(prefixed.template(`${PREFIX}-VocProcessingStack`)).physicalNames
+      .filter((name) => name.startsWith(`${functionPrefix}${PREFIX}-voc-engineering-app-tokens-`)).map(arnOf);
+    expect(tokens).toHaveLength(1);
+    const invoked = inventory.policyResources.filter((resource) => resource.includes(':function:'));
+    expect(invoked.length).toBeGreaterThan(0);
+    expect(invoked.filter((resource) => ![...created, ...tokens].includes(resource))).toStrictEqual([]);
   });
 
   it('synthesizes with zero warnings', () => {
@@ -348,10 +380,15 @@ function isApiScopedName(inventoryEntry: string): boolean {
  * not a copy of the first.
  * A name with no `voc` segment prefixes its last segment, so a path stays a path: unreachable for the
  * names the app generates (every one is `voc`-stemmed); lib/utils/naming.test.ts pins the rule itself.
+ *
+ * An AgentCore browser's or profile's name (`voc_web_reviews`) allows no `-`: it
+ * takes `<PREFIX>_` instead (lib/utils/naming.ts agentCoreName). A gateway's name
+ * does take `-`, so it is prefixed like the rest.
  */
 function insertPrefix(inventoryEntry: string): string {
   const [head, ...rest] = inventoryEntry.split(' = ');
   const name = rest.join(' = ');
+  if (/^[A-Za-z]\w*$/.test(name)) return `${head ?? ''} = ${PREFIX}_${name}`; // an agentCoreName: no `-`, no account or region
   const lastSegment = name.lastIndexOf('/') + 1;
   const prefixed = /(?:^|\/)voc/.test(name)
     ? name.replace(/(^|\/)(?=voc)/, `$1${PREFIX}-`)

@@ -16,29 +16,139 @@
  * responses (kept with the form in voc-aggregates); artifacts in voc-projects that
  * cited a deleted item are marked. Least privilege, pinned exactly by
  * processing-stack-retention.test.ts:
- *   - feedback: GetItem / Query / Scan / DeleteItem — no Put, no Update;
- *   - raw bucket: DeleteObject + DeleteObjectVersion on `raw/*` and
- *     ListBucketVersions restricted to the `raw/` prefix — no read, no put. The
+ *   - feedback: GetItem / Query / Scan / DeleteItem — no Put, no Update; on the table only in the role's own policy
+ *     (7.72.00); since 7.96.00 a Query of gsi1-by-date's and gsi4-by-feedback-id's `WS#{one id}#DATE#*` and
+ *     `WS#{one id}#FEEDBACK#*` partitions, returning their keys only (filtered by the erasure's own filter, whose
+ *     attributes are allowed too), in `RetentionReadsPolicy` (a workspace's erasure finds its items there, each hit
+ *     decided on the row a strongly consistent read of the table returns), with a `META`'s `created_at`;
+ *   - (7.72.00) the erasure walks' grants below (voc-projects, the product documents' reads, the participants' reads),
+ *     none a delete or a put, are in a customer-managed policy of their own, `RetentionWalksPolicy`: the role's inline
+ *     policy keeps every delete and every audit put, and would otherwise pass its size quota; (7.84.00) the boards' and
+ *     memberships' reads and updates and the participants' update, none a delete or a put, are in a second one,
+ *     `RetentionReadsPolicy` (the walks' is near its own quota), so the inline policy stays whole with the engineering
+ *     agents' puts and delete too;
+ *   - raw bucket: DeleteObject + DeleteObjectVersion on `raw/*`, `silver/*` and each workspace's
+ *     `ws/{ws}/raw/*` and `ws/{ws}/silver/*` (an erasure by email or a retention window reaches a workspace's copies; the workspace
+ *     segment is one id, `WORKSPACE_ID_PATTERN`), and ListBucketVersions restricted to those prefixes — no read there
+ *     (the reads are a workspace's text product documents and the deployment's extracted text, below), no put, no ListBucket. Also each workspace's `ws/{ws}/exports/*` (its export zips and work objects, a derived copy that an
+ *     erasure reaching the workspace deletes with every version), with AbortMultipartUpload there and
+ *     ListBucketMultipartUploads on the bucket (that action takes no prefix condition: upload keys and ids only, no
+ *     data; the code lists one workspace's exports) so its open export upload is aborted too. The
  *     whole-file uploads (`raw/csv_upload/`, `raw/json_upload/`) are under it: a
  *     whole-source erasure deletes the source's own uploaded files (every row of one
  *     is filed under the one source its upload named, shared/retention.py);
  *   - aggregates: GetItem / PutItem / UpdateItem / Query (source profiles, the
- *     erasure job row, the AUDIT#retention rows, one PutItem per tombstone: no BatchWriteItem, which
- *     would also allow deletes) and BatchGetItem (the lineage pass's tombstone lookups); DeleteItem in the
- *     `FEEDBACK_FORM_TEST` partition only (`dynamodb:LeadingKeys`): the forms' TEST responses (never feedback
- *     items) that the feedback_form source's retention window or an erasure reaches
- *     (lambda/jobs/retention/form_tests.py). They have that partition to themselves so this delete reaches nothing
- *     else: never a form's definition, revision or funnel row (`FEEDBACK_FORM`), a job, lock, setting or audit row;
+ *     erasure job row, the AUDIT#retention rows, the migration lock's row `MIGRATION#lock` / `LOCK` (7.316.00,
+ *     lambda/shared/migration_lock.py: no new grant), the daily window's run rows `MIGRATION#job_runs` (7.413.00,
+ *     lambda/shared/scheduled_runs.py: no new grant), one PutItem per tombstone: no BatchWriteItem, which
+ *     would also allow deletes; since 7.98.00, projects 3g-pin, an erasure by email's Queries of the pin forms and the
+ *     pins, `FEEDBACK_FORM` and `PINS#*` and one workspace's `WS#{ws}#…` copies, and the UpdateItem of a pin's
+ *     `replies`, lambda/jobs/retention/pins.py: no new grant, these actions were the table's already) and BatchGetItem
+ *     (the lineage pass's tombstone lookups); DeleteItem in the test
+ *     responses' partitions only (`dynamodb:LeadingKeys` `FEEDBACK_FORM_TEST` and one workspace id's
+ *     `WS#{ws}#FEEDBACK_FORM_TEST`): the forms' TEST responses (never feedback items) that the feedback_form source's
+ *     retention window or an erasure reaches (lambda/jobs/retention/form_tests.py). They have those partitions to
+ *     themselves so this delete reaches nothing else: never a form's definition, revision or funnel row (the forms
+ *     partitions, `FEEDBACK_FORM` / `WS#{ws}#FEEDBACK_FORM`, which the `_TEST` suffix keeps out of the pattern), a
+ *     job, lock, setting or audit row; and (7.170.00) DeleteItem in the prioritization boards' partitions
+ *     (`BOARD_PARTITIONS`: `PRIORITIZATION` and one workspace id's `WS#{ws}#PRIORITIZATION`), where an erasure by
+ *     email deletes the person's ballots (lambda/jobs/retention/board_ballots.py: one conditioned DeleteItem per
+ *     ballot); the job's records are `AUDIT#tombstone#prioritization`;
  *   - radar: Scan / DeleteItem (a review and its dedupe marker) and the cache-version
- *     bump (UpdateItem on `SETTINGS#radar` only) — no Put, no Query;
- *   - projects: Scan / UpdateItem (mark artifacts, drop erased ids) — no delete, no put;
+ *     bump (UpdateItem on `SETTINGS#radar`, and a workspace's `WS#{ws}#SETTINGS#radar`, only), and a workspace
+ *     job's Query of one workspace id's `RADAR_OWNED` list and `RADAR#*` partitions (R2, its own reviews) — no Put;
+ *     IAM matches any one workspace id there, and only the code (the workspace layer) holds a job to its own
+ *     (TENETS.md tenet 6's gap row); and (VBF-2, 7.450.00, `RetentionPeopleFieldsPolicy`) a GetItem of
+ *     `SETTINGS#radar`, `RADARSCAN` and one workspace id's two such partitions, and an UpdateItem there touching
+ *     `updated_by` / `requested_by` only, no returned values (an erasure by email's REMOVE of who saved or started a
+ *     row, lambda/jobs/retention/person_fields.py), the same one-workspace-id pattern;
+ *   - projects: no Scan (7.93.00, projects 3g-d2: the deployment's walks require the review registries' backfill
+ *     marker, and the Scans that found the same rows until then are the operator's backfill's alone); a Query of
+ *     `gsi1-by-type`'s `TYPE#PROJECT` partition for the table's and the index's keys only (`PROJECTS_INDEX_*`) and a
+ *     BatchGetItem of `PROJECT_IDS` rows for their key only (`PROJECT_REGISTRY_KEYS`): the `registries` phase's check
+ *     that the project registry lists every live project; and UpdateItem in two statements (since
+ *     7.43.00): of `LINEAGE_UPDATE_ATTRIBUTES` only (the lineage marks' id lists and `erased_evidence`) on the
+ *     deployment's and one workspace id's `PROJECT#*` partitions, and of `PEOPLE_UPDATE_ATTRIBUTES` only (the
+ *     addresses and names an erasure by email rewrites) on the deployment's and one workspace id's `PROJECT#*`,
+ *     `DCOMMENTS#*` and `DOCSHARE#*` partitions (the deployment's since 7.48.00) — no delete, no put; and Query of one
+ *     workspace id's `PROJECT_IDS`, `PROJECT#*`, `DCOMMENTS#*`, `DOCSHARE_IDS` and `DOCSHARE#*` partitions
+ *     (`RETENTION_PROJECT_PARTITIONS`, 7.43.00; its `LIBRARY` since 7.62.00) and of the deployment's `PROJECT#*`,
+ *     `DCOMMENTS#*`, `DOCSHARE#*`, `PROJECT_IDS`, `DOCSHARE_IDS`, `COMMENT_SERIES_IDS` and (7.62.00) `LIBRARY`
+ *     (`RETENTION_DEPLOYMENT_PARTITIONS`, 7.48.00, of
+ *     `DEPLOYMENT_QUERY_ATTRIBUTES` only), no other index: the lineage marks and an erasure by email's addresses
+ *     (lambda/jobs/retention/lineage.py, project_people.py). IAM holds neither the Query nor the update to one
+ *     workspace (the pattern is any one workspace id), only the workspace layer does;
+ *   - raw bucket, read: GetObject of a workspace's text product documents only (`WORKSPACE_PRODUCT_DOC_READS`:
+ *     `ws/{one id}/projects/*\/product_docs/raw/*.md`, `…/raw/*.txt` and `…/extracted/*`, 7.43.00: an erasure by
+ *     email reads a text upload or its extracted text for the address) and of the deployment's extracted text only
+ *     (`DEPLOYMENT_PRODUCT_DOC_READS`, `projects/*\/product_docs/extracted/*`, 7.48.00), and the Documents Library's
+ *     extracted text (`LIBRARY_TEXT_READS`, 7.62.00: `library/*\/extracted`, `ws/{one id}/library/*\/extracted`, listed
+ *     for review when it holds the address). With no ListBucket a missing
+ *     key answers 403, which the code takes for "cannot be judged", never a failure;
  *   - feature requests: Scan / GetItem / Query / UpdateItem (an erasure by email de-identifies the person's board
- *     requests: REMOVE their email and name) and PutItem / DeleteItem pinned to `FR#*` (a +1's id derives from the
- *     email, so it is RE-KEYED: put under a new random id, the old row deleted, totals recomputed); their raw
- *     copies under `raw/feature_requests/` go with the raw grant above;
+ *     requests: REMOVE their email and name) and PutItem / DeleteItem pinned to `FR#*` and a workspace's
+ *     `WS#{ws}#FR#*` (7.491.00's B4a: a workspace's board rows; a +1's id derives from the email, so it is RE-KEYED: put
+ *     under a new random id in its own partition, the old row deleted, totals recomputed); their raw copies under
+ *     `raw/feature_requests/` go with the raw grant above, and a workspace's under its own
+ *     `ws/{ws}/raw/feature_requests/` (7.494.00) with the workspace raw grant (`WORKSPACE_RAW_LAYER_PREFIX`);
+ *   - workspaces: Scan (an erasure by email finds the membership rows that hold the email: the table has no email
+ *     index; a paged, time-budgeted Scan once per job, never on a request path, lambda/jobs/retention/members.py) and
+ *     UpdateItem pinned to `WS#*` and to the attributes `email` and `name` (REMOVEd from a `MEMBER#` row; IAM cannot
+ *     pin the sort key, so `META` is in reach of IAM and kept out by the code) — no Put, no Delete, no other
+ *     attribute; the audit-row guard denies it any write of an `AUDIT#` row there; (7.539.00, in
+ *     `RetentionMigrationPolicy`, not the inline policy) GetItem and UpdateItem of a `WS#{ws}` row's keys and `link`
+ *     only, every attribute named, no values returned (`savedReviewLinksStatement`: default's saved review link
+ *     rows, lambda/jobs/retention/saved_links.py); GetItem of a `META`'s status
+ *     only (`workspaceStatusReadStatement`, in `RetentionMigrationPolicy` since the D5 row of 7.447.00's fix: an erasure
+ *     creates no export lock for a workspace that is not active); and
+ *     (7.43.00) Query of the `WORKSPACES` listing partition only (an erasure by email walks every listed workspace);
+ *   - participants (7.72.00, projects 3g2): an erasure by email without a source looks the address up in the
+ *     deployment's and each listed workspace's address guard and people index, and erases each person found
+ *     (lambda/jobs/retention/participants.py, which runs lambda/shared/participants_erasure.py `erase_person`), so
+ *     exactly that erasure's calls, each pinned by `dynamodb:LeadingKeys` to the deployment's and one workspace id's
+ *     partitions of its rows (retention-participants.ts `PARTICIPANT_ACCESS`): the guard's and the person's reads, the person's partition by
+ *     Query, a put of the participant's tombstone and delete record only, the membership and ask-recipient updates of
+ *     their own attributes only, the deletes of the guard, the person, its memberships and (in a workspace) the
+ *     guard's index row, the batch deletes of its tokens, project links and own rows (BatchWriteItem also allows
+ *     puts in those partitions: IAM cannot tell a batch's deletes from its puts; the code sends deletes only), and (in
+ *     a workspace) the guard's condition check that unlists it; and the people index's Query of the `PEOPLE`
+ *     partitions only, for the key alone; and (7.327.00) the asks' listing's Query (`ASKS` on the people index, the
+ *     keys and the sender's address alone) and an UpdateItem of `ASK#*` naming `created_by_email` alone. No Scan, no
+ *     other partition or index. What IAM cannot pin: a DeleteItem on
+ *     `WS#{one id}#PARTICIPANTS` reaches every row of that workspace's index, one on `LIST#*` a list's `META` as well
+ *     as its members, and the PutItem on the two `AUDIT#` partitions could overwrite a row there: each is held to the
+ *     erasure's own rows only by the code's keys and conditions (TENETS.md tenet 6's gaps);
+ *   - (7.84.00, projects 3g3-b) with the engineering agents only: the engineering runs' and issue claims' review ids
+ *     and the agents' memory, in a customer-managed policy of their own, `RetentionEngineeringPolicy` (each grant at
+ *     `grantEngineeringAccess` below); with `-c engineeringAgents=false` voc-engineering and those grants are not
+ *     handed over;
+ *   - (7.582.00, the engineering bucket's erasure, part A) with the engineering agents only: ListBucketVersions
+ *     (in `RetentionListingsPolicy`, a read-only policy of its own that also holds the worker's raw listings) and
+ *     DeleteObjectVersion on voc-eng-workspace, each literal walked scope's `runs/` and `reports/` only
+ *     (retention-engineering-objects.ts `grantEngineeringObjects`);
+ *   - (7.451.00, VBF-2 part b1; 7.452.00; 7.462.00, part b2) voc-agents in every build (`AGENTS_TABLE`), in
+ *     `RetentionPeopleFieldsPolicy` (retention-people-fields.ts, which also carries the hard-cap and `ISSUE_TRIAGE#`
+ *     Denies every voc-agents writer holds): a Query of its listing index's `AGENTS` / `WORKFLOWS` partitions (and one
+ *     workspace id's) for the ids and the index's keys, a Query of `AGENT#*` / `WORKFLOW#*` (and one workspace id's)
+ *     for the keys, the people fields, a run's `decision`, a copy's `migration_paused` and an agent's owner and
+ *     `enabled` only (`SPECIFIC_ATTRIBUTES` required), and an UpdateItem there touching those and `paused` /
+ *     `paused_at` only, no returned values (IAM cannot hold it to clearing the erased person's or turning their agent
+ *     off: the code's conditioned writes do, TENETS.md tenet 6);
+ *   - watermarks (the fix of TENETS.md D5's row of 7.447.00; partitions in retention-email-senders.ts): DeleteItem
+ *     alone, pinned by `dynamodb:LeadingKeys` to the email inbox's sender rows (`EMAIL_SENDER_PARTITIONS`: the
+ *     deployment's and one workspace id's), where an erasure by email deletes the address's per-sender counters of the
+ *     last days by key (lambda/jobs/retention/email_senders.py), and in voc-aggregates the same DeleteItem statement as
+ *     the test responses' and the boards' names one workspace id's `WS#{ws}#WATERMARK_KEYS` (each row's directory row;
+ *     the sort key cannot be pinned, the code deletes `email_intake#sender#…` sort keys only; both are tenet 6's
+ *     gaps in TENETS.md); no GetItem, Query or Scan of voc-watermarks (the DeleteItem returns the deleted row only to
+ *     count it); `EMAIL_SENDERS_TABLE`;
+ *   - (7.170.00) the user pool, in every build: AdminGetUser, one account by the erased address, at most two calls (as
+ *     typed, then lower-cased; the prioritization ballots' person, and with the engineering agents their memory's), in
+ *     the reads policy, and `USER_POOL_ID`;
  *   - lambda:InvokeFunction on its own unqualified name (time-budget hand-over).
  */
 import * as cdk from 'aws-cdk-lib';
+import type * as cognito from 'aws-cdk-lib/aws-cognito';
 import * as dynamodb from 'aws-cdk-lib/aws-dynamodb';
 import * as events from 'aws-cdk-lib/aws-events';
 import * as iam from 'aws-cdk-lib/aws-iam';
@@ -46,30 +156,271 @@ import * as kms from 'aws-cdk-lib/aws-kms';
 import * as lambda from 'aws-cdk-lib/aws-lambda';
 import * as logs from 'aws-cdk-lib/aws-logs';
 import { LOG_RETENTION } from '../utils/log-retention';
+import { createHoldAlarmSchedules } from './retention-hold-alarm';
 import * as s3 from 'aws-cdk-lib/aws-s3';
 import { Construct } from 'constructs';
 
-import { grantCacheVersionBump, RADAR_VERSION_PARTITION } from '../utils/cache-version-grants';
+import {
+  grantCacheVersionBump, RADAR_VERSION_PARTITION, WORKSPACE_RADAR_SETTINGS_PARTITION,
+} from '../utils/cache-version-grants';
+import { otherWritersDenyStatements } from './engineering-runtime-grants';
+import { workspaceBoardListingStatement } from './retention-board-grants';
+import { engineeringActorStatements } from './retention-engineering-actors';
+import { engineeringObjectEnvironment, grantEngineeringObjects } from './retention-engineering-objects';
+import {
+  RAW_LAYER_PREFIX, SILVER_HISTORY_PREFIX, WORKSPACE_EXPORTS_PREFIX, WORKSPACE_ID_PATTERN, WORKSPACE_RAW_LAYER_PREFIX,
+  WORKSPACE_SILVER_HISTORY_PREFIX,
+} from './core-buckets';
+import {
+  engineeringErasurePartitionsOf, erasureScopesOf, migrationDefaultEnvironment,
+} from '../utils/migration-default';
 import { RETENTION_FUNCTION_BASE_NAME } from '../utils/function-names';
 import { PY_LAMBDA_ASSET_EXCLUDES, WORKER_TREE_ASSET_EXCLUDES } from '../utils/lambda-asset-excludes';
 import { pythonLambdaAsset } from '../utils/python-lambda-asset';
-import { grantKeyScopedWrites } from '../utils/table-write-grants';
+import { grantKeyScopedWrites, keyScopedWriteStatement } from '../utils/table-write-grants';
 import { grantInvokeByName, scheduleWorker, workerRole } from '../utils/worker-lambda';
+import { grantParticipantsAccess } from './retention-participants';
+import { EMAIL_SENDER_PARTITIONS, WATERMARK_DIRECTORY_PARTITIONS } from './retention-email-senders';
+import { peopleFieldsPolicy } from './retention-people-fields';
+import { grantVoiceScratchErasure, voiceScratchErasureEnvironment } from './retention-voice-scratch';
+import {
+  MIGRATION_MARK_PARTITION, MIGRATION_MARK_READ_ATTRIBUTES, migrationHoldReadStatement, savedReviewLinksStatement,
+  WORKSPACE_CREATED_AT_ATTRIBUTES, workspaceAttributeReadStatement, workspaceStatusReadStatement, goneReadStatement,
+} from '../utils/workspace-resolution-grants';
 
-/** The request partitions of voc-feature-requests (`FR#{id}`: META + its +1s), the only rows the worker re-keys. */
-const FEATURE_REQUEST_PARTITIONS = 'FR#*';
-/** The test responses' partition of voc-aggregates (lambda/shared/form_test_responses.py TEST_RESPONSES_PK): the only
- *  aggregates rows the worker deletes. */
-const FORM_TEST_RESPONSES_PARTITION = 'FEEDBACK_FORM_TEST';
+/** The `default` slug's guard in voc-workspaces and what the worker reads of it, its workspace's id (LOCKSTEP with
+ *  lambda/shared/platform_workspaces.py `DEFAULT_GUARD_KEY` and `DEFAULT_GUARD_ATTRIBUTES`): 7.345.00, the migration's
+ *  default while it is migrating, and since 7.460.00 once M3's mark names it while the freeze row stands, which an
+ *  erasure that stays the deployment's reaches too (`migrating_default`). Since 7.496.00, with no guard naming a
+ *  workspace, the worker reads the freeze row and, under it, the mark (`migrating_default`), and the reverse reach reads
+ *  the mark strictly (`_as_the_deployment`): the grants below already cover both reads. */
+const DEFAULT_GUARD_PARTITION = 'SLUG#default';
+const DEFAULT_GUARD_ATTRIBUTES = ['pk', 'sk', 'workspace_id'] as const;
+/** M3's mark in voc-workspaces and what the worker reads of it, where the deployment moved (workspace-resolution-
+ * grants.ts `MIGRATION_MARK_PARTITION`, `MIGRATION_MARK_READ_ATTRIBUTES`, LOCKSTEP with lambda/shared/migration_mark.py):
+ * 7.460.00, past the mark an erasure that stays the deployment's still reaches default's copies (`migrating_default`),
+ * though default is `active` then. */
+/** The request partitions of voc-feature-requests (`FR#{id}`: META + its +1s), the deployment's and, since 7.491.00's
+ *  B4a, a workspace's (`WS#{ws}#FR#{id}`, a workspace id being `ws_` and 26 characters), the only rows the worker
+ *  re-keys (lambda/jobs/retention/boards_rekey.py). */
+const FEATURE_REQUEST_PARTITIONS = ['FR#*', `WS#${WORKSPACE_ID_PATTERN}#FR#*`] as const;
+/** The workspace partitions of voc-workspaces (`WS#{ws}`: META and the MEMBER# rows), the only rows it updates. */
+const WORKSPACE_PARTITIONS = 'WS#*';
+/** What an erasure by email removes from a membership row, and the key the update names. */
+const MEMBER_PERSON_ATTRIBUTES = ['email', 'name', 'pk', 'sk'];
+/** What a Radar version bump writes (lambda/shared/data_version.py `_bump`), and the key the update names. */
+const RADAR_VERSION_ATTRIBUTES = ['pk', 'sk', 'updated_at', 'v'];
+/** A workspace's Radar owner list and review partitions (lambda/shared/radar_keys.py, radar_store.py), one id. */
+const WORKSPACE_RADAR_REVIEW_PARTITIONS = [`WS#${WORKSPACE_ID_PATTERN}#RADAR_OWNED`, `WS#${WORKSPACE_ID_PATTERN}#RADAR#*`];
+/** The test responses' partitions of voc-aggregates (lambda/shared/form_test_responses.py TEST_RESPONSES_PK): the
+ *  deployment's and one workspace id's, aggregates rows the worker deletes (form_tests.py). */
+const FORM_TEST_RESPONSES_PARTITIONS = ['FEEDBACK_FORM_TEST', `WS#${WORKSPACE_ID_PATTERN}#FEEDBACK_FORM_TEST`];
+/**
+ * (7.170.00) The prioritization boards' partitions of voc-aggregates (lambda/shared/prioritization_keys.py
+ * `PRIORITIZATION_PK`, a workspace's `WS#{ws}#PRIORITIZATION`, one workspace id per pattern): an erasure by email
+ * deletes the person's ballots there (lambda/jobs/retention/board_ballots.py: one conditioned DeleteItem of
+ * `BALLOT#{row}#user:{sub}`). The delete is the only grant this needs: the Query, the updates (a row's `lineage_ack`,
+ * the setup's `updated_by`) and the job's records' puts (`AUDIT#tombstone#prioritization`, the role is
+ * voc-aggregates' audit writer) are the table's already.
+ * IAM cannot pin the sort key: the delete reaches any row of a board (its rows, its setup, a room vote); the code
+ * deletes a ballot of the erased person only (TENETS.md tenet 6's gaps).
+ */
+const BOARD_PARTITIONS = ['PRIORITIZATION', `WS#${WORKSPACE_ID_PATTERN}#PRIORITIZATION`];
+/**
+ * One workspace's project partitions in voc-projects the worker Queries (7.43.00, projects 3g-b:
+ * lambda/jobs/retention/project_people.py and lineage.py): its registry of project ids, each project's own partition
+ * (its company persona library's too), its series' comment partitions, its registry of review links and each link's
+ * own row. Never its document versions, a reviewer's `DCRATE#` counters, an index or a deployment-wide row.
+ */
+const RETENTION_PROJECT_PARTITIONS = [`WS#${WORKSPACE_ID_PATTERN}#PROJECT_IDS`,
+  `WS#${WORKSPACE_ID_PATTERN}#PROJECT#*`, `WS#${WORKSPACE_ID_PATTERN}#DCOMMENTS#*`,
+  `WS#${WORKSPACE_ID_PATTERN}#DOCSHARE_IDS`, `WS#${WORKSPACE_ID_PATTERN}#DOCSHARE#*`,
+  `WS#${WORKSPACE_ID_PATTERN}#LIBRARY`];
+/**
+ * The deployment's own project partitions in voc-projects the worker Queries (7.48.00, projects 3g-d:
+ * lambda/jobs/retention/project_people.py and lineage.py): each project's own partition (its persona library's too),
+ * each series' comment partition, each link's own row, and the deployment's registries of its projects, of its links
+ * and of its commented series (`PROJECT_IDS`, `DOCSHARE_IDS`, which also holds the backfill's marker, and
+ * `COMMENT_SERIES_IDS`). Never an index, a document version, a `DCRATE#` counter or a workspace's row (the workspace
+ * statement above is those).
+ */
+const RETENTION_DEPLOYMENT_PARTITIONS = ['PROJECT#*', 'DCOMMENTS#*', 'DOCSHARE#*', 'PROJECT_IDS', 'DOCSHARE_IDS',
+  'COMMENT_SERIES_IDS', 'LIBRARY'];
+/**
+ * What the worker's Queries of those partitions may read (`dynamodb:Attributes`, 7.48.00): the keys, what the erasure
+ * by email judges of each kind of row (a thread's authors, replies and resolver; a link's audience, names, revocation
+ * and project; a META's owner, members and delete state; a persona's research notes; a product document's upload, type, status,
+ * extracted text and filename, and a link's address, where it ended and its title (7.104.00); a product proposal's id, fields
+ * (values, notes, quotes), questions and sources (7.104.00) and the sources it left out (7.109.01); the product context's
+ * text fields (7.104.00 round 2);
+ * a library item's title, source, tags and who made and changed it), a registry row's
+ * `deleted_at`, the backfill marker's time, release and counts, and the lineage marks' id lists and mark. The statement also requires `dynamodb:Select` `SPECIFIC_ATTRIBUTES`, so a Query
+ * that names no attribute (which `ForAllValues` alone would let through, reading whole rows) is refused; every
+ * deployment Query of the code names its attributes and says so (lambda/shared/project_walk.py `query_page`;
+ * lambda/jobs/retention/test/test_deployment_project_erasure.py records each one against this list). The workspace
+ * Query statement has no attribute limit: a workspace's walk reads its rows through the workspace layer.
+ */
+const DEPLOYMENT_QUERY_ATTRIBUTES = ['pk', 'sk', 'author', 'replies', 'status_by', 'audience', 'created_by_name',
+  'revoked_by', 'revoked', 'project_id', 'owner_email', 'members', 'research_notes', 's3_raw_key', 'content_type',
+  'status', 's3_extracted_key', 'filename', 'url', 'final_url', 'proposal_id', 'fields', 'questions', 'sources',
+  // The sources an extract left out, by name (7.109.01).
+  'skipped_sources',
+  // The text fields of the product context (lambda/shared/product_fields.py STRING_FIELDS; 7.104.00 round 2).
+  'product_name', 'one_liner', 'product_summary', 'target_users', 'problem_solved', 'key_features', 'differentiators',
+  'known_limitations', 'non_goals', 'success_metrics', 'free_form_notes',
+  'deleted_at', 'deletion_started_at', 'completed_at', 'release',
+  'links_found', 'series_found', 'projects_found', 'input_feedback_ids', 'evidence_feedback_ids',
+  'input_feature_request_ids', 'evidence_updates', 'erased_evidence', 'title', 'source', 'tags', 'created_by', 'updated_by',
+  // The provenance of a copied persona, of which the people fields walk reads `copied_by` (7.498.00, person_walks.py).
+  'copied_from'];
+/**
+ * The registries check's read of voc-projects' project index (7.93.00, projects 3g-d2; lambda/jobs/retention/
+ * registries.py `step`, whose `INDEX_ATTRIBUTES` and index name a test holds to these): the deployment's live projects on
+ * `gsi1-by-type` (its `TYPE#PROJECT` partition only, never a workspace's or a project's documents), for the table's
+ * and the index's keys only, `dynamodb:Select` `SPECIFIC_ATTRIBUTES` required. Each project found is then looked up in
+ * `PROJECT_IDS` (one BatchGetItem a page: `PROJECT_REGISTRY_KEYS`, the key only, `SPECIFIC_ATTRIBUTES` required
+ * when the request names one; lambda/jobs/retention/registries.py `step`).
+ */
+export const PROJECTS_INDEX = 'gsi1-by-type';
+/** The deployment's own projects' partition there (lambda/shared/project_keys.py `project_type_pk`). */
+export const DEPLOYMENT_PROJECTS_PARTITION = 'TYPE#PROJECT';
+const PROJECTS_INDEX_PARTITIONS = [DEPLOYMENT_PROJECTS_PARTITION];
+const PROJECTS_INDEX_ATTRIBUTES = ['pk', 'sk', 'gsi1pk', 'gsi1sk'];
+
+/** The Query of the deployment's live projects' keys on `gsi1-by-type` (above): the worker's, and the review
+ *  registries marker seed's one Query (review-registries-marker.ts). A Query that names no attribute is refused. */
+export function projectIndexKeysQuery(projectsTable: dynamodb.ITable, sid: string): iam.PolicyStatement {
+  return new iam.PolicyStatement({
+    sid,
+    actions: ['dynamodb:Query'],
+    resources: [`${projectsTable.tableArn}/index/${PROJECTS_INDEX}`],
+    conditions: {
+      'ForAllValues:StringEquals': {
+        'dynamodb:LeadingKeys': PROJECTS_INDEX_PARTITIONS, 'dynamodb:Attributes': PROJECTS_INDEX_ATTRIBUTES,
+      },
+      StringEquals: { 'dynamodb:Select': 'SPECIFIC_ATTRIBUTES' },
+    },
+  });
+}
+/**
+ * A workspace's erasure reads voc-feedback's indexes for keys alone (7.96.00; lambda/jobs/retention/item_walk.py,
+ * whose index names and projections a test holds to these): gsi1-by-date's day partitions (`WS#{one id}#DATE#{day}`,
+ * an erasure by author, CSV row or email) and gsi4-by-feedback-id's id partitions (`WS#{one id}#FEEDBACK#{id}`, an
+ * erasure by source id), each returning the table's and its own index's keys only, filtered by the erasure's own
+ * filter (its attributes allowed too), `dynamodb:Select` `SPECIFIC_ATTRIBUTES` required (both indexes project every
+ * attribute, core-stack.ts, so a Query naming none would read whole rows). Every hit is read again from the table,
+ * strongly consistent, by the inline GetItem, and decided on that row. Never the deployment's partitions or another
+ * index.
+ */
+const FEEDBACK_DAY_INDEX = 'gsi1-by-date';
+const FEEDBACK_ID_INDEX = 'gsi4-by-feedback-id';
+const FEEDBACK_DAY_INDEX_KEYS = ['pk', 'sk', 'gsi1pk', 'gsi1sk'];
+const FEEDBACK_ID_INDEX_KEYS = ['pk', 'sk', 'gsi4pk'];
+/**
+ * The top-level attributes the Queries' filter names besides `pk` and `sk` (the erasure's own Scan filter,
+ * lambda/shared/retention.py `erase_filter` in a workspace, every field; a Python test holds them equal): allowed in
+ * `dynamodb:Attributes` beside the keys, since that key may count a filter's names and the Query must never be refused
+ * for them. Nothing is returned but the keys: `SPECIFIC_ATTRIBUTES` stays required, `ALL_ATTRIBUTES` refused.
+ */
+const FEEDBACK_ERASE_FILTER_ATTRIBUTES = ['author', 'csv_row_id', 'metadata', 'source_id', 'source_platform'];
+const PROJECT_REGISTRY_PARTITIONS = ['PROJECT_IDS'];
+const PROJECT_REGISTRY_KEYS = ['pk', 'sk'];
+/**
+ * The attributes the worker's UpdateItems name on voc-projects, the key included (`dynamodb:Attributes`), as two
+ * statements: the lineage marks' three id lists, a persona's `evidence_updates` (7.64.00) and `erased_evidence`, on
+ * the deployment's and one workspace id's project partitions only (`LINEAGE_UPDATE_PARTITIONS`; since 7.48.00 neither
+ * lineage pass Scans, so no other row is marked); and what an erasure by email rewrites (a META's owner and member addresses; a thread's authors, replies and
+ * resolver; a link's audience, creator and revoker names and its revocation; a persona's research notes), on the
+ * deployment's and one workspace id's `PROJECT#*`, `DCOMMENTS#*` and `DOCSHARE#*` partitions only (the deployment's
+ * since 7.48.00). lambda/jobs/retention/test/test_project_erasure.py holds each list to project_people.py's
+ * `LINEAGE_UPDATE_ATTRIBUTES` and `PEOPLE_UPDATE_ATTRIBUTES` and to every update the job sends.
+ */
+const LINEAGE_UPDATE_ATTRIBUTES = ['pk', 'sk', 'input_feedback_ids', 'evidence_feedback_ids',
+  'input_feature_request_ids', 'evidence_updates', 'erased_evidence'];
+const PEOPLE_UPDATE_ATTRIBUTES = ['pk', 'sk', 'author', 'replies', 'status_by', 'audience', 'created_by_name',
+  'revoked_by', 'revoked', 'owner_email', 'members', 'research_notes'];
+/** The partitions the lineage marks write: the deployment's and one workspace id's projects (their libraries too). */
+const LINEAGE_UPDATE_PARTITIONS = ['PROJECT#*', `WS#${WORKSPACE_ID_PATTERN}#PROJECT#*`];
+/** The partitions the de-identification writes: the deployment's and one workspace id's projects, comment threads and
+ * review links. */
+const PEOPLE_UPDATE_PARTITIONS = ['PROJECT#*', 'DCOMMENTS#*', 'DOCSHARE#*', `WS#${WORKSPACE_ID_PATTERN}#PROJECT#*`,
+  `WS#${WORKSPACE_ID_PATTERN}#DCOMMENTS#*`, `WS#${WORKSPACE_ID_PATTERN}#DOCSHARE#*`];
+/**
+ * The deployment's product documents' extracted text the worker reads (7.48.00): the extractor writes text for every
+ * kind there (a PDF's, an image's description), so only that text is read, never an upload.
+ */
+export const DEPLOYMENT_PRODUCT_DOC_READS = ['projects/*/product_docs/extracted/*'];
+/**
+ * The Documents Library's extracted text the worker reads (7.62.00, lambda/jobs/retention/project_people.py
+ * `_library_item`): the deployment's and one workspace id's, never an original (lambda/shared/library_keys.py).
+ */
+export const LIBRARY_TEXT_READS = ['library/*/extracted', `ws/${WORKSPACE_ID_PATTERN}/library/*/extracted`];
+/**
+ * A workspace's product documents the worker reads (7.43.00): its text uploads (`.md`, `.txt`) and the extracted
+ * text, under one workspace id, never an image or another upload (lambda/jobs/retention/project_people.py; the keys
+ * api/product_context.py builds).
+ */
+export const WORKSPACE_PRODUCT_DOC_READS = [`ws/${WORKSPACE_ID_PATTERN}/projects/*/product_docs/raw/*.md`,
+  `ws/${WORKSPACE_ID_PATTERN}/projects/*/product_docs/raw/*.txt`,
+  `ws/${WORKSPACE_ID_PATTERN}/projects/*/product_docs/extracted/*`];
+/** The platform's listing of every workspace in voc-workspaces (lambda/shared/platform_workspaces.py `LISTING_PK`). */
+const WORKSPACE_LISTING_PARTITION = 'WORKSPACES';
+
+/**
+ * With the engineering agents (7.84.00, projects 3g3-b): the engineering rows an erasure reaches, each key and
+ * attribute list held to lambda/jobs/retention/engineering_lineage.py and agent_memory.py (and the engineering
+ * stores' own keys) by lambda/jobs/retention/test/test_engineering_erasure.py, which also records every call the job
+ * sends against them. The engineering agents' fixed scope is `default` (lambda/engineering/connectors/identity.py
+ * `WORKSPACE`), never a workspace of the multi-workspace design.
+ *
+ * - voc-agents: the issues' run claims' one partition, Query of the key, `feedback_id`, the claim's engineering run and
+ *   the mark, and UpdateItem of those only (an erased review's id REMOVEd, `erased_evidence` set); never an agent, a run
+ *   or a workflow row.
+ * - voc-engineering, the lineage: Query of the runs list's month partitions and of each run's partition (its `META`
+ *   only, by the key condition; IAM holds the Query to these attributes, so the run's board and conversation rows
+ *   answer nothing else), and UpdateItem of a run's `feedback` and the mark only. IAM cannot pin the sort key: that
+ *   update reaches any row of a run's partition, for those two attributes; the code updates `META` only.
+ * - voc-engineering, the agents' memory (an erasure by email, lambda/engineering/agent_memory/erasure.py): Query of the
+ *   memory partitions (the person's own, and each partition their `REF#` rows name, read whole to find the rows that
+ *   name them), PutItem of the erasure's tombstone and delete record and of a re-keyed confirmation row (its attributes
+ *   only), UpdateItem of the attributes that name a person, and DeleteItem in the memory partitions only (the person's
+ *   rows, and a confirmation row re-keyed elsewhere); the delete is pinned by lib/customer-data-deletes.test.ts. IAM
+ *   cannot pin the sort key: the put and the delete reach any memory row; the code holds them to the person's rows.
+ *   voc-engineering is under the audit-row guard (lib/utils/audit-row-guard.ts): voc-retention puts only those two
+ *   audit partitions, and no role changes or removes an `AUDIT#` row there.
+ * - the user pool: AdminGetUser, one account by the erased address (the pool's email alias), never a listing (since
+ *   7.170.00 in the reads policy of every build, `createRetentionWorker`).
+ */
+const ISSUE_CLAIM_ATTRIBUTES = ['pk', 'sk', 'feedback_id', 'engineering_run_id', 'erased_evidence'];
+const ENGINEERING_RUN_ATTRIBUTES = ['pk', 'sk', 'feedback', 'erased_evidence'];
+const AGENT_MEMORY_AUDIT_PARTITIONS = ['AUDIT#tombstone#agent_memory_person', 'AUDIT#delete'];
+const AGENT_MEMORY_UPDATE_ATTRIBUTES = ['pk', 'sk', 'author', 'prov_person', 'approved_by', 'by'];
+/** A re-keyed confirmation row (erasure.py `CONFIRMATION_ATTRIBUTES`): the only item the memory partitions' put
+ *  writes. IAM cannot pin the sort key: that put, and the delete there, reach any memory row of any memory partition;
+ *  the code holds them to the erased person's own rows and the confirmation rows it re-keys (TENETS.md tenet 6). */
+const AGENT_MEMORY_CONFIRMATION_ATTRIBUTES = ['pk', 'sk', 'source', 'comment_url', 'at'];
+/**
+ * The engineering tree's files the bundle carries (7.84.00): the memory's erasure and what it imports, nothing else
+ * of it (its runtime, connectors and stores stay out: lambda/jobs/retention/test/test_engineering_erasure.py imports
+ * the handler from exactly this bundle).
+ */
+export const RETENTION_ENGINEERING_FILES = ['engineering/__init__.py', 'engineering/rows.py',
+  'engineering/agent_memory/__init__.py', 'engineering/agent_memory/erasure.py'];
 
 /** Path-style handler: the bundle keeps `jobs/retention/` with `shared/` beside `jobs/`. */
 const RETENTION_HANDLER = 'jobs/retention/handler.lambda_handler';
 
-/** The raw-archive prefix the worker may delete under (and list versions of). */
-const RAW_PREFIX = 'raw/';
-/** The kept Silver versions of an item (lambda/shared/silver_provenance.py): deleted with the item. */
-const SILVER_PREFIX = 'silver/';
-
+/**
+ * The prefixes the worker may delete under (and list versions of): the deployment's raw archive and kept Silver
+ * versions (lambda/shared/silver_provenance.py), and each workspace's (`ws/{ws}/raw/`, `ws/{ws}/silver/`, one
+ * workspace id per pattern: `WORKSPACE_ID_PATTERN`), which an erasure by email and a retention window reach too
+ * (TENETS.md D5, legal obligations; lambda/shared/retention.py `reaches_workspaces`). A whole-source erasure, a
+ * request about the deployment's own source, deletes there only the migrating default's copies of that source's
+ * objects (`ws/{d}/raw/{source}/`, `ws/{d}/silver/{source}/`; shared/retention.py `migration_copy_key`, 3h-M2g1), and no
+ * other workspace's (in code).
+ */
+const DELETE_PREFIXES = [RAW_LAYER_PREFIX, SILVER_HISTORY_PREFIX, WORKSPACE_RAW_LAYER_PREFIX,
+  WORKSPACE_SILVER_HISTORY_PREFIX, WORKSPACE_EXPORTS_PREFIX] as const;
 export interface RetentionWorkerProps {
   uniqueName: (baseName: string) => string;
   layer: lambda.ILayerVersion;
@@ -82,27 +433,200 @@ export interface RetentionWorkerProps {
   projectsTable: dynamodb.ITable;
   /** voc-feature-requests: an erasure by email de-identifies the person's board requests and +1s. */
   featureRequestsTable: dynamodb.ITable;
+  /** voc-workspaces: an erasure by email removes the email and name from the person's membership rows. */
+  workspacesTable: dynamodb.ITable;
+  /** voc-participants: an erasure by email erases the participants its address names (7.72.00). */
+  participantsTable: dynamodb.ITable;
+  /** voc-agents, in every build (VBF-2 part b): an erasure by email takes the person off the agents' and workflows'
+   *  rows that record who created, saved, paused, archived or started them (lambda/jobs/retention/person_fields.py). */
+  agentsTable: dynamodb.ITable;
+  /** voc-watermarks: an erasure by email deletes the email inbox's per-sender counter rows of the address
+   *  (lambda/jobs/retention/email_senders.py), by key only (`EMAIL_SENDER_PARTITIONS`). */
+  watermarksTable: dynamodb.ITable;
   rawDataBucket: s3.IBucket;
+  /** The user pool an erasure by email resolves its address in (AdminGetUser, at most two calls: as typed, then
+   *  lower-cased): since 7.170.00 in every build, for
+   *  the prioritization ballots (lambda/jobs/retention/board_ballots.py); with the engineering agents, for their memory
+   *  too (7.84.00). */
+  userPool: cognito.IUserPool;
+  /** With the engineering agents only (7.84.00): the engineering tables an erasure reaches. */
+  engineering?: RetentionEngineering;
+}
+
+/** What an erasure reaches of the engineering agents (projects 3g3-b): their runs' and claims' review ids, and the
+ *  agents' memory of the erased address's person (resolved in the user pool, `userPool`). */
+interface RetentionEngineering {
+  engineeringTable: dynamodb.ITable;
+  agentsTable: dynamodb.ITable;
+  workspaceBucket?: s3.IBucket;   // (7.582.00) a reached run's objects: retention-engineering-objects.ts
 }
 
 /**
- * Staged from `lambda/`, pruned to `jobs/retention`, `jobs/__init__.py` and
- * `shared/`, so no other job, API handler or worker tree moves this hash.
+ * The bundle's own excludes, after the shared ones: `jobs/retention`, `jobs/__init__.py`, `shared/` and, of the
+ * engineering tree the worker trees' list leaves out, only `RETENTION_ENGINEERING_FILES` (7.84.00: its folder taken
+ * back in, then everything in it but those), so no other job, API handler or worker tree moves this hash.
  */
+export const RETENTION_OWN_EXCLUDES = [
+  '/aggregator/', '/api/', '/processor/', '/research/',
+  '/jobs/*', '!/jobs/__init__.py', '!/jobs/retention/',
+  '!/engineering/', '/engineering/*', '!/engineering/__init__.py', '!/engineering/rows.py',
+  '!/engineering/agent_memory/', '/engineering/agent_memory/*', '!/engineering/agent_memory/__init__.py',
+  '!/engineering/agent_memory/erasure.py',
+];
+
+/** Staged from `lambda/`, pruned by the shared excludes and `RETENTION_OWN_EXCLUDES`. */
 function retentionCode(): lambda.Code {
   return pythonLambdaAsset('lambda', {
-    exclude: [
-      ...PY_LAMBDA_ASSET_EXCLUDES, ...WORKER_TREE_ASSET_EXCLUDES,
-      '/aggregator/', '/api/', '/processor/', '/research/',
-      '/jobs/*', '!/jobs/__init__.py', '!/jobs/retention/',
-    ],
+    exclude: [...PY_LAMBDA_ASSET_EXCLUDES, ...WORKER_TREE_ASSET_EXCLUDES, ...RETENTION_OWN_EXCLUDES],
     copy: [
-      'mkdir -p /asset-output/jobs',
+      'mkdir -p /asset-output/jobs /asset-output/engineering/agent_memory',
       'cp /asset-input/jobs/__init__.py /asset-output/jobs/',
       'cp -r /asset-input/jobs/retention /asset-output/jobs/',
       'cp -r /asset-input/shared /asset-output/',
+      ...RETENTION_ENGINEERING_FILES.map((file) => `cp /asset-input/${file} /asset-output/${file}`),
     ],
   });
+}
+
+/**
+ * The engineering rows' grants (7.84.00; the constants above), built only with the engineering agents: the reads, the
+ * attribute-held updates and the directory's read in a customer-managed policy of their own,
+ * `RetentionEngineeringPolicy`, attached to this role alone (the walks' policy is close to its size quota); every put
+ * and the delete in the role's own inline policy, as every other delete and audit put of the worker.
+ */
+function grantEngineeringAccess(worker: Construct, role: iam.Role, engineering: RetentionEngineering): iam.ManagedPolicy {
+  const { engineeringTable, agentsTable } = engineering;
+  const walks = new iam.ManagedPolicy(worker, 'RetentionEngineeringPolicy', {
+    description: 'The retention worker\'s erasure of the engineering agents\' review ids and memory',
+    roles: [role],
+  });
+  const attributeQuery = (sid: string, table: dynamodb.ITable, partitions: string[], attributes: string[]) =>
+    new iam.PolicyStatement({
+      sid,
+      actions: ['dynamodb:Query'],
+      resources: [table.tableArn],
+      conditions: {
+        'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': partitions },
+        'ForAllValues:StringEquals': { 'dynamodb:Attributes': attributes },
+        StringEquals: { 'dynamodb:Select': 'SPECIFIC_ATTRIBUTES' },
+      },
+    });
+  const partitions = engineeringErasurePartitionsOf(worker);
+  walks.addStatements(attributeQuery('QueryIssueRunClaims', agentsTable, partitions.issueClaims,
+    ISSUE_CLAIM_ATTRIBUTES));
+  walks.addStatements(keyScopedWriteStatement(agentsTable, ['UpdateItem'], partitions.issueClaims,
+    ISSUE_CLAIM_ATTRIBUTES, { noReturnValues: true }));
+  walks.addStatements(attributeQuery('QueryEngineeringRuns', engineeringTable, partitions.runReads,
+    ENGINEERING_RUN_ATTRIBUTES));
+  walks.addStatements(keyScopedWriteStatement(engineeringTable, ['UpdateItem'], partitions.runUpdates,
+    ENGINEERING_RUN_ATTRIBUTES, { noReturnValues: true }));
+  // (7.499.00, TENETS.md D5) An erasure by email's marker on an ended run's actors: retention-engineering-actors.ts.
+  walks.addStatements(...engineeringActorStatements(engineeringTable, partitions.runReads));
+  walks.addStatements(new iam.PolicyStatement({
+    sid: 'QueryAgentMemory',
+    actions: ['dynamodb:Query'],
+    resources: [engineeringTable.tableArn],
+    conditions: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': partitions.agentMemory } },
+  }));
+  walks.addStatements(keyScopedWriteStatement(engineeringTable, ['UpdateItem'], partitions.agentMemory,
+    AGENT_MEMORY_UPDATE_ATTRIBUTES, { noReturnValues: true }));
+  // (The directory's AdminGetUser is in the reads policy since 7.170.00, in every build: createRetentionWorker.)
+  // The role's own policy: the erasure's tombstone and delete record, a re-keyed confirmation row (its attributes
+  // only) and the person's rows' deletes.
+  grantKeyScopedWrites(engineeringTable, role, ['PutItem'], AGENT_MEMORY_AUDIT_PARTITIONS);
+  grantKeyScopedWrites(engineeringTable, role, ['PutItem'], partitions.agentMemory, AGENT_MEMORY_CONFIRMATION_ATTRIBUTES);
+  grantKeyScopedWrites(engineeringTable, role, ['DeleteItem'], partitions.agentMemory);
+  // As every other writer of voc-agents: no write of the hard cap's, the connections' or an issue's trusted triage
+  // rows (their writers are the Agents API and the engineering runtime).
+  walks.addStatements(...otherWritersDenyStatements(agentsTable));
+  return walks;
+}
+
+/**
+ * voc-projects for the worker: the two UpdateItem statements, the Queries of a workspace's and the deployment's
+ * project partitions and the gap check's Query of the project index (each pinned by processing-stack-retention.test.ts
+ * and evaluated by retention-policy-evaluation.test.ts), in the erasure walks' own customer-managed policy (`walk`,
+ * 7.72.00): none of them deletes anything, and the role's inline policy, which keeps every delete and every audit put,
+ * would otherwise pass its size quota. No Scan (7.93.00, projects 3g-d2: the Scan the deployment's walks fell back to
+ * until the review registries' backfill had run is gone with that fallback; voc-datalake/scripts/projects/
+ * backfill_review_registries.py Scans with the operator's own credentials).
+ */
+function grantProjectsAccess(walk: iam.ManagedPolicy, projectsTable: dynamodb.ITable): void {
+  // 7.93.00 (3g-d2): the deployment's live projects on gsi1-by-type, for the keys only, so the walks can check that
+  // PROJECT_IDS lists each one (a gap fails the job by name): the deployment's TYPE#PROJECT partition only, and a
+  // Query that names no attribute (whole rows) refused.
+  walk.addStatements(projectIndexKeysQuery(projectsTable, 'QueryDeploymentProjectIndexKeys'));
+  // 7.93.00 (review round 2): each index page's projects looked up in PROJECT_IDS by one BatchGetItem, strongly
+  // consistent. IAM holds it to PROJECT_IDS, and to pk and sk when the request names attributes; it cannot refuse a
+  // batch that names none (BatchGetItem sends no dynamodb:Select, so the IfExists condition passes, and ForAllValues
+  // passes an empty set): the code keeps it to the keys (lambda/jobs/retention/registries.py `_all_listed`, whose
+  // projection a test records). A registry row names a project, never a person.
+  walk.addStatements(new iam.PolicyStatement({
+    sid: 'BatchGetDeploymentProjectRegistryKeys',
+    actions: ['dynamodb:BatchGetItem'],
+    resources: [projectsTable.tableArn],
+    conditions: {
+      'ForAllValues:StringEquals': {
+        'dynamodb:LeadingKeys': PROJECT_REGISTRY_PARTITIONS, 'dynamodb:Attributes': PROJECT_REGISTRY_KEYS,
+      },
+      StringEqualsIfExists: { 'dynamodb:Select': 'SPECIFIC_ATTRIBUTES' },
+    },
+  }));
+  // UpdateItem in two statements (7.43.00; jobs/retention/project_people.py, which a test holds to both): the
+  // lineage marks and the de-identification, each on the deployment's and one workspace id's partitions of its rows
+  // only (7.48.00); no other attribute of a project row can be rewritten.
+  // Neither asks for returned values (`dynamodb:ReturnValues` `NONE`), so neither reads a row back beyond its attributes.
+  // The table key's actions are the role's own (kmsKey.grantEncryptDecrypt).
+  walk.addStatements(keyScopedWriteStatement(projectsTable, ['UpdateItem'], LINEAGE_UPDATE_PARTITIONS,
+    LINEAGE_UPDATE_ATTRIBUTES, { noReturnValues: true }));
+  walk.addStatements(keyScopedWriteStatement(projectsTable, ['UpdateItem'], PEOPLE_UPDATE_PARTITIONS,
+    PEOPLE_UPDATE_ATTRIBUTES, { noReturnValues: true }));
+  // 7.43.00 (projects 3g-b): a workspace's projects are read by Query only, of that workspace's partitions on the
+  // table (no index, no Scan): the lineage marks of its erased items and an erasure by email's addresses; the code
+  // writes a workspace's rows through the workspace layer only.
+  walk.addStatements(new iam.PolicyStatement({
+    sid: 'QueryWorkspaceProjects',
+    actions: ['dynamodb:Query'],
+    resources: [projectsTable.tableArn],
+    conditions: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': RETENTION_PROJECT_PARTITIONS } },
+  }));
+  // 7.48.00 (projects 3g-d): the deployment's own projects by Query too, on the table (a deleted project's META is off
+  // gsi1-by-type, so its registry, PROJECT_IDS, lists the projects; the index above only checks the registry), each
+  // project's, series' and link's own partition and the deployment's project, link and series registries, of
+  // DEPLOYMENT_QUERY_ATTRIBUTES only.
+  walk.addStatements(new iam.PolicyStatement({
+    sid: 'QueryDeploymentProjects',
+    actions: ['dynamodb:Query'],
+    resources: [projectsTable.tableArn],
+    conditions: {
+      'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': RETENTION_DEPLOYMENT_PARTITIONS },
+      'ForAllValues:StringEquals': { 'dynamodb:Attributes': DEPLOYMENT_QUERY_ATTRIBUTES },
+      // Without it a Query that names no attribute would pass the ForAllValues test above and read whole rows.
+      StringEquals: { 'dynamodb:Select': 'SPECIFIC_ATTRIBUTES' },
+    },
+  }));
+}
+
+/**
+ * A workspace's erasure finds its items by index, no Scan except its two fallbacks (7.96.00): the two filtered
+ * keys-only Queries above (each its index, one workspace id's partitions of it, its keys and the filter's attributes,
+ * a projection required) and the workspace `META`'s
+ * `created_at`, where its day walk starts (the category reprocess's read, lib/utils/workspace-resolution-grants.ts
+ * `WORKSPACE_CREATED_AT_ATTRIBUTES`), in the reads policy: none deletes or puts, the role's inline policy (every delete
+ * and audit put) grows by none of them, and the walks' policy has no room left for them (5,503 of its 6,144).
+ */
+function grantFeedbackIndexReads(reads: iam.ManagedPolicy, feedbackTable: dynamodb.ITable,
+  workspacesTable: dynamodb.ITable): void {
+  for (const [sid, index, partition, keys] of [['QueryWorkspaceFeedbackDays', FEEDBACK_DAY_INDEX, 'DATE',
+    FEEDBACK_DAY_INDEX_KEYS], ['QueryWorkspaceFeedbackIds', FEEDBACK_ID_INDEX, 'FEEDBACK', FEEDBACK_ID_INDEX_KEYS]] as const) {
+    reads.addStatements(new iam.PolicyStatement({
+      sid, actions: ['dynamodb:Query'], resources: [`${feedbackTable.tableArn}/index/${index}`], conditions: {
+        'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [`WS#${WORKSPACE_ID_PATTERN}#${partition}#*`] },
+        'ForAllValues:StringEquals': { 'dynamodb:Attributes': [...keys, ...FEEDBACK_ERASE_FILTER_ATTRIBUTES] },
+        StringEquals: { 'dynamodb:Select': 'SPECIFIC_ATTRIBUTES' },
+      } }));
+  }
+  reads.addStatements(workspaceAttributeReadStatement(workspacesTable, WORKSPACE_CREATED_AT_ATTRIBUTES));
 }
 
 /** The worker; the caller wires its erasure-end notices (lib/utils/realtime.ts). */
@@ -110,38 +634,198 @@ export function createRetentionWorker(scope: Construct, id: string, props: Reten
   // A plain construct with the same id keeps every logical id the class form had.
   const worker = new Construct(scope, id);
   const {
-    uniqueName, kmsKey, feedbackTable, aggregatesTable, radarTable, projectsTable, featureRequestsTable, rawDataBucket,
+    uniqueName, kmsKey, feedbackTable, aggregatesTable, radarTable, projectsTable, featureRequestsTable, workspacesTable,
+    participantsTable, rawDataBucket,
   } = props;
   const functionName = uniqueName(RETENTION_FUNCTION_BASE_NAME);
 
   const role = workerRole(worker, 'RetentionRole');
-  feedbackTable.grant(role, 'dynamodb:GetItem', 'dynamodb:Query', 'dynamodb:Scan', 'dynamodb:DeleteItem');
+  // The table itself, never its indexes, in the role's own policy (7.72.00, for two reasons: least privilege, no index
+  // read, and the inline quota, which the index ARNs the grant named weighed on). Since 7.96.00 a workspace's erasure
+  // reads two of the indexes, from the reads policy only (grantFeedbackIndexReads): a workspace's partitions, filtered,
+  // keys only, every hit read again from the table by the GetItem here and decided on that row (least privilege),
+  // and nothing added here (the quota).
+  role.addToPrincipalPolicy(new iam.PolicyStatement({
+    actions: ['dynamodb:GetItem', 'dynamodb:Query', 'dynamodb:Scan', 'dynamodb:DeleteItem'],
+    resources: [feedbackTable.tableArn],
+  }));
   aggregatesTable.grant(role, 'dynamodb:GetItem', 'dynamodb:PutItem', 'dynamodb:UpdateItem', 'dynamodb:Query',
     'dynamodb:BatchGetItem');
-  // The forms' test responses are not feedback items (voc-aggregates, FEEDBACK_FORM_TEST / {form_id}#…), and
-  // retention and erasure reach them too: the delete is pinned to their own partition, which holds nothing else
-  // (IAM pins a partition, never a sort-key prefix: in the forms partition it would reach every form's definition).
-  // The Query above reads it.
-  grantKeyScopedWrites(aggregatesTable, role, ['DeleteItem'], [FORM_TEST_RESPONSES_PARTITION]);
+  // The forms' test responses are not feedback items (voc-aggregates, FEEDBACK_FORM_TEST / WS#{ws}#FEEDBACK_FORM_TEST,
+  // {form_id}#…), and retention and erasure reach them too: the delete is pinned to their own partitions, which hold
+  // nothing else (IAM pins a partition, never a sort-key prefix: in the forms partition it would reach every form's
+  // definition). The Query above reads them.
+  // 7.170.00: and the prioritization boards' partitions, where an erasure by email deletes the person's ballots
+  // (`BOARD_PARTITIONS`), in the same statement (the inline policy's size); and (the D5 row of 7.447.00's fix) a
+  // workspace's watermark directory, where an erasure by email deletes each of its sender rows' directory rows
+  // (`WATERMARK_DIRECTORY_PARTITIONS`: IAM cannot pin the sort key, the code deletes `email_intake#sender#…` only).
+  grantKeyScopedWrites(aggregatesTable, role, ['DeleteItem'], [...FORM_TEST_RESPONSES_PARTITIONS,
+    ...WATERMARK_DIRECTORY_PARTITIONS, ...BOARD_PARTITIONS]);
+  // The email inbox's sender rows themselves (voc-watermarks): DeleteItem alone, by key, on their partitions only
+  // (lib/stacks/retention-email-senders.ts). Every delete stays in this inline policy.
+  grantKeyScopedWrites(props.watermarksTable, role, ['DeleteItem'], EMAIL_SENDER_PARTITIONS);
   radarTable.grant(role, 'dynamodb:Scan', 'dynamodb:DeleteItem');
   grantCacheVersionBump(radarTable, role, RADAR_VERSION_PARTITION);
-  projectsTable.grant(role, 'dynamodb:Scan', 'dynamodb:UpdateItem');
+  // The erasure walks' reads and updates (voc-projects, the product documents, the participants' reads), none a delete
+  // or a put, in a policy of their own (7.72.00): with the participants' grants the role's inline policy, which keeps
+  // every delete and audit put, would pass its size quota (CDK would then move its last statements, the raw bucket's
+  // deletes among them, to an overflow policy of its own choosing).
+  const walks = new iam.ManagedPolicy(worker, 'RetentionWalksPolicy', {
+    description: 'The retention worker\'s erasure walks: reads, and updates that delete nothing',
+    roles: [role],
+  });
+  grantProjectsAccess(walks, projectsTable);
   // Boards: read + de-identify a request; RE-KEY an erased +1 (one transaction: Put the de-identified row under a new
-  // random id, Delete the email-derived one), so Put/Delete are pinned to the request partitions (FR#*), never boards.
-  featureRequestsTable.grant(role, 'dynamodb:Scan', 'dynamodb:GetItem', 'dynamodb:Query', 'dynamodb:UpdateItem');
-  grantKeyScopedWrites(featureRequestsTable, role, ['PutItem', 'DeleteItem'], [FEATURE_REQUEST_PARTITIONS]);
+  // random id, Delete the email-derived one), so Put/Delete are pinned to the request partitions (FR#*, and a
+  // workspace's WS#{ws}#FR#*), never boards.
+  // 7.84.00: the boards' and the memberships' reads and updates, none a delete or a put, in a customer-managed policy
+  // of their own, `RetentionReadsPolicy`, built in every build and attached to this role alone: the role's inline
+  // policy keeps every delete and audit put, and with the engineering agents' puts and delete it would otherwise pass
+  // the size at which CDK splits it (the walks' policy is near its own quota). 7.96.00: and a workspace erasure's
+  // keys-only reads of voc-feedback's day and id indexes and of a workspace's created_at (grantFeedbackIndexReads).
+  const reads = new iam.ManagedPolicy(worker, 'RetentionReadsPolicy', {
+    description: 'The retention worker\'s board and membership reads and de-identifying updates, and a workspace '
+      + 'erasure\'s keys-only feedback index reads: no delete, no put',
+    roles: [role],
+  });
+  grantFeedbackIndexReads(reads, feedbackTable, workspacesTable);
+  // Radar's brand claims, R2: a workspace's own Radar version after the run erased one of its Radar reviews (an update
+  // on its `WS#{ws}#SETTINGS#radar` partition only, the API's and the processor's grant: lib/utils/cache-version-grants.ts),
+  // and only the version row's attributes (lambda/shared/data_version.py `_bump`: `ADD v`, `SET updated_at`), so the
+  // worker cannot rewrite the workspace's brand list or scan settings beside it, asking for no returned values.
+  reads.addStatements(keyScopedWriteStatement(radarTable, ['UpdateItem'], [WORKSPACE_RADAR_SETTINGS_PARTITION],
+    RADAR_VERSION_ATTRIBUTES, { noReturnValues: true }));
+  // And a job that names a workspace reads that workspace's Radar reviews by its owner list, never a Scan
+  // (lambda/jobs/retention/radar_walk.py): a Query of one workspace id's `RADAR_OWNED` list and `RADAR#*` partitions.
+  reads.addStatements(new iam.PolicyStatement({
+    sid: 'QueryWorkspaceRadarReviews', actions: ['dynamodb:Query'], resources: [radarTable.tableArn],
+    conditions: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': WORKSPACE_RADAR_REVIEW_PARTITIONS } },
+  }));
+  reads.addStatements(new iam.PolicyStatement({
+    sid: 'ReadAndDeidentifyBoards',
+    actions: ['dynamodb:Scan', 'dynamodb:GetItem', 'dynamodb:Query', 'dynamodb:UpdateItem'],
+    // (the table; a workspace erasure's keys-only Query of the listing index is retention-board-grants.ts's, in
+    // RetentionMigrationPolicy)
+    resources: [featureRequestsTable.tableArn],
+  }));
+  grantKeyScopedWrites(featureRequestsTable, role, ['PutItem', 'DeleteItem'], [...FEATURE_REQUEST_PARTITIONS]);
+  // Workspace memberships (lambda/jobs/retention/members.py): find the rows that hold the erased email (Scan: no
+  // email index), then REMOVE email and name, on `WS#*` and those two attributes only, asking for no returned values.
+  reads.addStatements(new iam.PolicyStatement({
+    sid: 'ScanWorkspaceMemberships', actions: ['dynamodb:Scan'], resources: [workspacesTable.tableArn],
+  }));
+  reads.addStatements(keyScopedWriteStatement(workspacesTable, ['UpdateItem'], [WORKSPACE_PARTITIONS],
+    MEMBER_PERSON_ATTRIBUTES, { noReturnValues: true }));
+  // 7.43.00: an erasure by email walks every listed workspace's projects, read from the platform's listing (one paged
+  // Query of `WORKSPACES`, and at its end a filtered one of the rows renamed or created meanwhile: the same partition,
+  // no attribute condition, so no other grant; lambda/jobs/retention/workspaces.py).
+  reads.addStatements(new iam.PolicyStatement({
+    sid: 'QueryWorkspaceListing',
+    actions: ['dynamodb:Query'],
+    resources: [workspacesTable.tableArn],
+    conditions: { 'ForAllValues:StringEquals': { 'dynamodb:LeadingKeys': [WORKSPACE_LISTING_PARTITION] } },
+  }));
+  // 7.345.00: an erasure by name or of a whole source also reaches the migration's default while it is migrating
+  // (lambda/jobs/retention/form_tests.py): the `default` slug's guard names it, then the status read below says
+  // `migrating`. One key, its workspace id only, in a policy of its own, attached to this role alone: the role's
+  // inline policy keeps its margin under CDK's split, and the walks' and reads' policies are at their quota with the
+  // engineering agents. The migration's later reaches (default's copies of other families) join it.
+  // The status read itself (a workspace's META status, before its export lock is taken, lambda/jobs/retention/
+  // exports.py: no lock row for a workspace that is deleting or deleted; and the default's `migrating` above) is a
+  // read only, held here since the D5 row of 7.447.00's fix, whose delete on voc-watermarks took the inline policy
+  // past its size margin (the reads policy is at its quota).
+  const migration = new iam.ManagedPolicy(worker, 'RetentionMigrationPolicy', {
+    description: 'The retention worker\'s reads of the migration into default: the default slug\'s guard, its '
+      + 'workspace id only, and M3\'s mark, where the deployment moved only, and the freeze row, its keys and M3\'s '
+      + 'hold only; '
+      + 'and of a workspace\'s status',
+    roles: [role],
+    statements: [
+      workspaceAttributeReadStatement(workspacesTable, DEFAULT_GUARD_ATTRIBUTES, [DEFAULT_GUARD_PARTITION]),
+      // 7.460.00: and past the mark, once M3's mark names that workspace (one key, three attributes), only while the
+      // freeze row stands (its keys, and M3's hold below): from the mark to the opening of writes.
+      workspaceAttributeReadStatement(workspacesTable, MIGRATION_MARK_READ_ATTRIBUTES, [MIGRATION_MARK_PARTITION]),
+      // 7.533.00: and M3's hold on that row (its holder, held_at, hold_until): a run of the deployment's scope
+      // waits while it stands (lambda/jobs/retention/migration_hold.py, TENETS.md D5).
+      migrationHoldReadStatement(workspacesTable),
+      savedReviewLinksStatement(workspacesTable, `WS#${WORKSPACE_ID_PATTERN}`),   // 7.539.00
+      workspaceStatusReadStatement(workspacesTable),
+      goneReadStatement(workspacesTable, `WS#${WORKSPACE_ID_PATTERN}`),   // 7.611.00: erase_gone_copies' records
+      // 7.506.00: and a workspace's own erasure's Query of its board listing, keys alone (retention-board-grants.ts).
+      workspaceBoardListingStatement(featureRequestsTable),
+    ],
+  });
+  // VBF-2: an erasure by email takes the person off the rows that record who saved or started them, in a policy of
+  // its own (the walks' and reads' policies are at their quota): lib/stacks/retention-people-fields.ts.
+  const peopleFields = peopleFieldsPolicy(worker, role, radarTable, props.agentsTable, projectsTable);
+  // 7.72.00 (projects 3g2): an erasure by email erases the participants its address names (participants.py).
+  grantParticipantsAccess(role, walks, reads, participantsTable);
+  // 7.170.00: an erasure by email resolves its address to one account of the user pool (the prioritization ballots'
+  // person, board_ballots.py; with the engineering agents, their memory's too, agent_memory.py): AdminGetUser by the
+  // address as its username (the pool resolves an email alias there), at most two calls (as typed, then lower-cased),
+  // never a listing. In every build since
+  // 7.170.00 (before it, only with the engineering agents, in their policy), in the reads policy.
+  reads.addStatements(new iam.PolicyStatement({ sid: 'GetUserForErasure', actions: ['cognito-idp:AdminGetUser'],
+    resources: [props.userPool.userPoolArn] }));
+  // 7.84.00 (projects 3g3-b), with the engineering agents only: the engineering runs' and claims' review ids and the
+  // agents' memory (grantEngineeringAccess).
+  const engineeringPolicy = props.engineering ? grantEngineeringAccess(worker, role, props.engineering) : undefined;
   kmsKey.grantEncryptDecrypt(role);
   role.addToPrincipalPolicy(new iam.PolicyStatement({
     sid: 'DeleteRawArchiveObjects',
     actions: ['s3:DeleteObject', 's3:DeleteObjectVersion'],
-    resources: [rawDataBucket.arnForObjects(`${RAW_PREFIX}*`), rawDataBucket.arnForObjects(`${SILVER_PREFIX}*`)],
+    resources: DELETE_PREFIXES.map((prefix) => rawDataBucket.arnForObjects(`${prefix}*`)),
   }));
+  // 7.43.00: an erasure by email reads a workspace's product documents (a text upload, its extracted text) to list
+  // for review those that hold the address (lambda/jobs/retention/project_people.py); read only, nothing written.
+  // 7.48.00: and the deployment's product documents' extracted text (every kind has one there), never an upload.
+  // In the erasure walks' policy (7.72.00).
+  walks.addStatements(new iam.PolicyStatement({
+    sid: 'ReadWorkspaceProductDocuments',
+    actions: ['s3:GetObject'],
+    resources: [...WORKSPACE_PRODUCT_DOC_READS, ...DEPLOYMENT_PRODUCT_DOC_READS, ...LIBRARY_TEXT_READS]
+      .map((key) => rawDataBucket.arnForObjects(key)),
+  }));
+  // A workspace's S3 import originals (one file holds many people's rows; no row links an item to its file): no
+  // code deletes them, a run lists their folder for review (lambda/shared/retention.py), so IAM refuses it too.
   role.addToPrincipalPolicy(new iam.PolicyStatement({
+    sid: 'DenyWorkspaceImportOriginalDeletes',
+    effect: iam.Effect.DENY,
+    actions: ['s3:DeleteObject', 's3:DeleteObjectVersion'],
+    // A workspace's S3 import originals (plugins/_shared/raw_original.py `S3_IMPORT_SOURCE`).
+    resources: [rawDataBucket.arnForObjects(`${WORKSPACE_RAW_LAYER_PREFIX}s3_import/*`)],
+  }));
+  // (7.582.00) The worker's S3 listings, reads only, in a policy of their own, attached to this role alone: its inline
+  // policy, which keeps every delete, keeps its margin under CDK's split with the engineering runs' objects' delete.
+  const listings = new iam.ManagedPolicy(worker, 'RetentionListingsPolicy', {
+    description: 'The retention worker\'s S3 listings: the raw archive\'s versions, a workspace export\'s open uploads '
+      + 'and, with the engineering agents, a reached engineering run\'s objects\' versions',
+    roles: [role],
+  });
+  listings.addStatements(new iam.PolicyStatement({
     sid: 'ListRawArchiveVersions',
     actions: ['s3:ListBucketVersions'],
     resources: [rawDataBucket.bucketArn],
-    conditions: { StringLike: { 's3:prefix': [`${RAW_PREFIX}*`, `${SILVER_PREFIX}*`] } },
+    conditions: { StringLike: { 's3:prefix': DELETE_PREFIXES.map((prefix) => `${prefix}*`) } },
   }));
+  // A workspace's export is a derived copy (TENETS.md D5): an erasure that reaches the workspace aborts its open
+  // export upload too (lambda/jobs/retention/exports.py), listed under its exports and aborted there only.
+  role.addToPrincipalPolicy(new iam.PolicyStatement({
+    sid: 'AbortWorkspaceExportUploads',
+    actions: ['s3:AbortMultipartUpload'],
+    resources: [rawDataBucket.arnForObjects(`${WORKSPACE_EXPORTS_PREFIX}*`)],
+  }));
+  // ListBucketMultipartUploads takes no `s3:prefix` condition (the Service Authorization Reference lists that key for
+  // ListBucket and ListBucketVersions only), so it is granted on the bucket unconditioned: it reaches the keys and
+  // upload ids of the bucket's open uploads, no object data. The code lists one workspace's exports prefix only
+  // (lambda/shared/ws_repo.py `ExportObjects.open_uploads`), and the abort is held to `ws/{one id}/exports/*` above.
+  listings.addStatements(new iam.PolicyStatement({
+    sid: 'ListWorkspaceExportUploads',
+    actions: ['s3:ListBucketMultipartUploads'],
+    resources: [rawDataBucket.bucketArn],
+  }));
+  grantEngineeringObjects(role, listings, props.engineering?.workspaceBucket, erasureScopesOf(worker));   // (7.582.00)
+  grantVoiceScratchErasure(worker, role, listings, rawDataBucket);   // (the owner's "Fix it first", 12-13)
   // Self hand-over before the 15-minute ceiling, by name (a GetAtt on the
   // function from its own role's policy would be a CloudFormation cycle).
   grantInvokeByName(cdk.Stack.of(worker), role, [functionName], 'SelfInvoke');
@@ -165,6 +849,18 @@ export function createRetentionWorker(scope: Construct, id: string, props: Reten
       RADAR_TABLE: radarTable.tableName,
       PROJECTS_TABLE: projectsTable.tableName,
       FEATURE_REQUESTS_TABLE: featureRequestsTable.tableName,
+      WORKSPACES_TABLE: workspacesTable.tableName,
+      PARTICIPANTS_TABLE: participantsTable.tableName,
+      // 7.170.00: in every build (the prioritization ballots' person; before it, with the engineering agents only).
+      USER_POOL_ID: props.userPool.userPoolId,
+      // VBF-2 part b: in every build (the engineering phases still need ENGINEERING_TABLE too).
+      AGENTS_TABLE: props.agentsTable.tableName,
+      // The email inbox's sender rows an erasure by email deletes (lambda/jobs/retention/email_senders.py).
+      EMAIL_SENDERS_TABLE: props.watermarksTable.tableName,
+      ...(props.engineering ? { ENGINEERING_TABLE: props.engineering.engineeringTable.tableName } : {}),
+      ...engineeringObjectEnvironment(props.engineering?.workspaceBucket),   // (7.582.00) its runs' objects
+      ...voiceScratchErasureEnvironment(worker),   // (12-13) the voice sessions' scratch, with the voice personas
+      ...migrationDefaultEnvironment(worker, props.engineering !== undefined),
       // No RETENTION_FUNCTION: the worker re-invokes itself via context.function_name.
       POWERTOOLS_SERVICE_NAME: RETENTION_FUNCTION_BASE_NAME,
       LOG_LEVEL: 'INFO',
@@ -176,7 +872,12 @@ export function createRetentionWorker(scope: Construct, id: string, props: Reten
       removalPolicy: cdk.RemovalPolicy.DESTROY,
     }),
   });
+  // The function waits for its managed policies as it waits for the role's own (an invocation before one is attached
+  // would fail its first read: the walks' Query, the migration's guard GetItem).
+  fn.node.addDependency(walks, reads, migration, peopleFields, listings);
+  if (engineeringPolicy) fn.node.addDependency(engineeringPolicy);
 
+  createHoldAlarmSchedules(worker, uniqueName, functionName);   // 7.534.00: the alarm at M3's hold's end
   scheduleWorker(worker, 'RetentionSchedule', fn, uniqueName('voc-retention-schedule'),
     // 04:15 UTC — after the memory retention run (03:15), off the quarter-hour ticks.
     events.Schedule.cron({ hour: '4', minute: '15' }),

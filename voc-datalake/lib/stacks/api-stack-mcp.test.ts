@@ -16,7 +16,7 @@ import { pythonIntConstant } from '../test-support/cross-language-invariants';
 import {
   IntegrationResponsesSchema, apiMethods, apiTemplate, discoverPluginIds, methodThrottles, policyStatementsOf, serviceEnvironment, readRepoFile, synthApiTemplate,
 } from '../test-support/api-stack-template';
-import { SYNTH_TIMEOUT_MS } from '../test-support/synth-app';
+import { SYNTH_TIMEOUT_MS, committedFeatureFlags } from '../test-support/synth-app';
 import { byCodeUnit } from '../utils/compare';
 import { RenderedStringRecordSchema } from '../test-support/cfn-render';
 import { itemAt } from '../test-support/guards';
@@ -271,7 +271,9 @@ describe('lambda role policies stay under the IAM size limit', () => {
   const size = (document: unknown) => JSON.stringify(document).length;
 
   function policies(): { id: string; kind: string; chars: number; limit: number }[] {
-    const template = apiTemplate();
+    // cdk.json's feature flags, as every deploy has them: `@aws-cdk/aws-iam:minimizePolicies` merges statements, so
+    // the policy measured is the one IAM's quota sees (the shared apiTemplate() leaves them out for its shape cases).
+    const template = synthApiTemplate(committedFeatureFlags());
     const measured: { id: string; kind: string; chars: number; limit: number }[] = [];
 
     for (const [id, resource] of Object.entries(template.findResources('AWS::IAM::Policy'))) {
@@ -592,6 +594,14 @@ describe('mcp transport headers reach a browser', () => {
     const vary = itemAt(unauthorized, 0).ResponseParameters?.['gatewayresponse.header.Vary'];
     expect(vary, 'the UNAUTHORIZED response sends no Vary').toBeDefined();
     expect((vary ?? '').toLowerCase()).toContain('authorization');
+  });
+
+  // Since 6.12.00 the web app names the current workspace on every call (docs/multi-workspace.md, Request flow).
+  // Blocked by the preflight, every call made inside a workspace would fail in the browser before reaching a Lambda.
+  it('allows X-Workspace-Id through the preflight and on the gateway error responses', () => {
+    expect(preflightAllowHeaders().map((h) => h.trim().toLowerCase())).toContain('x-workspace-id');
+    expect(headersMissingFrom(gatewayResponses(), 'gatewayresponse.header.Access-Control-Allow-Headers', ['x-workspace-id']))
+      .toStrictEqual([]);
   });
 });
 

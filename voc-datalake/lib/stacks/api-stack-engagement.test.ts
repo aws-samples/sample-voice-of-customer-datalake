@@ -11,6 +11,7 @@ import { z } from 'zod';
 import {
   apiMethods, apiTemplate, buildApiStack, methodThrottles, nonOptions, policyStatementsOf, serviceEnvironment,
 } from '../test-support/api-stack-template';
+import { SLUG_GUARD_READ_CONDITION } from '../test-support/iam-statements';
 import { SYNTH_TIMEOUT_MS } from '../test-support/synth-app';
 import { byCodeUnit } from '../utils/compare';
 
@@ -66,6 +67,8 @@ describe('voc-engagement-api Lambda', () => {
       'AGGREGATES_TABLE', 'ALLOWED_ORIGIN', 'APP_CLIENT_IDS', 'APP_USER_POOL_ID', 'APP_VERSION', 'BOARD_USER_POOL_ID',
       'EMAIL_FROM', 'ENGAGEMENT_FUNCTION', 'FEATURE_REQUESTS_TABLE', 'FRONTEND_URL', 'LOG_LEVEL', 'PARTICIPANTS_TABLE',
       'POWERTOOLS_SERVICE_NAME', 'PROJECTS_TABLE', 'RAW_DATA_BUCKET',
+      // The workspace a write names, for the refusal of the deployment's writes from one (project_request_scope.py).
+      'WORKSPACES_TABLE',
     ]);
   });
 
@@ -111,6 +114,20 @@ describe('voc-engagement-api IAM', () => {
     expect(onTable(apiTemplate(), 'Projects')).not.toContain('dynamodb:PutItem');
     const aggregates = statements(apiTemplate()).filter((s) => s.resource.includes(exportOf('Aggregates')));
     expect(aggregates.map((s) => [s.actions, s.resource.includes('/index/')])).toStrictEqual([[['dynamodb:GetItem'], false]]);
+  });
+
+  it('only GetItems the workspaces table, for the workspace a write names (the refusal before the flip)', () => {
+    // project_request_scope.py refuse_deployment_write_in_workspace: the membership reads alone (elevate=False).
+    expect([...new Set(onTable(apiTemplate(), 'Workspaces'))]).toStrictEqual(['dynamodb:GetItem']);
+  });
+
+  it('reads a slug guard only projected to its keys, workspace id and deletion (a public board page, 7.514.00)', () => {
+    const conditions = statements(apiTemplate()).filter((s) => s.resource.includes(exportOf('Workspaces')))
+      .map((s) => JSON.stringify(s.condition));
+    const slugReads = conditions.filter((condition) => condition.includes('SLUG#'));
+    // The Python projection is held to the same four by core-engagement.test.ts (the trigger's spelled list) and
+    // lambda/api/test/test_feature_boards_public_workspace.py (the trigger's list equals ws_repo's).
+    expect(slugReads).toStrictEqual([JSON.stringify(SLUG_GUARD_READ_CONDITION)]);
   });
 
   it('invokes exactly itself, by name', () => {

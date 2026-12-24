@@ -27,6 +27,8 @@ export interface RouteTargets extends DataLambdas, EngagementLambdas, AssistantL
   radarLambda: lambda.Function;
   /** voc-engagement-api: /participants/*, /feature-requests/*, POST /unsubscribe. */
   engagementLambda: lambda.Function;
+  /** voc-workspaces-api: GET, POST, PUT and DELETE /me/{proxy+}, GET + POST /platform/{proxy+} (docs/multi-workspace.md). */
+  workspacesLambda: lambda.Function;
   webhookPlugins: PluginManifest[];
   webhookLambdas: Map<string, lambda.Function>;
 }
@@ -37,7 +39,7 @@ export function addApiRoutes(stack: cdk.Stack, gateway: ApiGateway, targets: Rou
     metricsLambda, feedbackEditLambda, integrationsLambda, scrapersLambda, settingsLambda, usersLambda,
     feedbackFormLambda, chatLambda, chatStreamLambda, projectsLambda, manualImportLambda, logsLambda,
     s3ImportLambda, dataExplorerLambda, ballotsLambda, memoryLambda, agentsLambda, radarLambda, engagementLambda,
-    webhookPlugins, webhookLambdas,
+    workspacesLambda, webhookPlugins, webhookLambdas,
   } = targets;
 
   // Lambda integrations — every one frugal (see frugalIntegration below).
@@ -179,17 +181,12 @@ export function addApiRoutes(stack: cdk.Stack, gateway: ApiGateway, targets: Rou
   const feedbackFormsResource = cors(api.root.addResource('feedback-forms'));
   feedbackFormsResource.addMethod('GET', feedbackFormIntegration, authMethodOptions);
   feedbackFormsResource.addMethod('POST', feedbackFormIntegration, authMethodOptions);
-  // A form's AI draft (7.04.00, docs/feedback-forms.md "AI drafts"): POST /feedback-forms/draft and GET
-  // /feedback-forms/draft/{job_id}, on the SETTINGS Lambda (lambda/shared/forms_v2_draft_routes.py), whose role owns
-  // the assist job rows and the twin that runs the draft. Not the forms Lambda: it also serves the three public widget
-  // routes below, so its role holds no worker invoke and no jobs-table action (TENETS.md tenet 6; the AI review's round
-  // 1). A STATIC sibling of {form_id}, which API Gateway allows and prefers over the variable (the paragraph above
-  // forbids only a second variable, a {proxy+}), so these two paths never reach {form_id} or its proxy. Five resources
-  // net (the item's POST that started a draft before is gone), through the settings integration's existing invoke
-  // permission (api-engagement-budget.test.ts).
-  const feedbackFormDraft = cors(feedbackFormsResource.addResource('draft'));
-  feedbackFormDraft.addMethod('POST', settingsIntegration, authMethodOptions);
-  cors(feedbackFormDraft.addResource('{job_id}')).addMethod('GET', settingsIntegration, authMethodOptions);
+  // A form's AI draft is not under /feedback-forms (since 7.55.00's AI review, round 1): POST /settings/form-drafts and
+  // GET /settings/form-drafts/{job_id} ride the settings proxy above (lambda/shared/forms_v2_draft_routes.py), whose
+  // role owns the assist job rows and the twin that runs the draft. Not the forms Lambda: it also serves the three
+  // public widget routes below, so its role holds no worker invoke and no jobs-table action (TENETS.md tenet 6). A
+  // static /feedback-forms/draft resource (main's shape) would cost five resources and take the performance-tier synth
+  // past the 425 gate (api-engagement-budget.test.ts); the settings proxy costs none.
 
   // `skipFeedbackFormItemRoutes` — the one-shot flag for upgrading an
   // environment that still has the old /feedback-forms/{proxy+}. Read above the
@@ -220,17 +217,17 @@ export function addApiRoutes(stack: cdk.Stack, gateway: ApiGateway, targets: Rou
     );
   } else {
     const feedbackFormItem = cors(feedbackFormsResource.addResource('{form_id}'));
-    // GET: one form (7.04.00, the builder's read).
+    // GET: one form (7.55.00, the builder's read).
     feedbackFormItem.addMethod('GET', feedbackFormIntegration, authMethodOptions);
     feedbackFormItem.addMethod('PUT', feedbackFormIntegration, authMethodOptions);
     feedbackFormItem.addMethod('DELETE', feedbackFormIntegration, authMethodOptions);
     cors(feedbackFormItem.addResource('submissions')).addMethod('GET', feedbackFormIntegration, authMethodOptions);
     cors(feedbackFormItem.addResource('stats')).addMethod('GET', feedbackFormIntegration, authMethodOptions);
-    // Schema version 2 (7.04.00, docs/feedback-forms.md): the signed-in results (GET …/results), responses (GET
+    // Schema version 2 (7.55.00, docs/feedback-forms.md): the signed-in results (GET …/results), responses (GET
     // …/responses, DELETE …/responses?test=true) and test link (POST …/test-link) ride ONE Cognito proxy UNDER the
     // item serving only GET, POST and DELETE (the paragraph above forbids a SIBLING {proxy+} of {form_id}; a child has
-    // static siblings only). Five resources (the {proxy+} with its three methods and its CORS preflight; with the
-    // item's GET above, 6 in all, as api-engagement-budget.test.ts counts) where explicit routes cost ten.
+    // static siblings only). Five resources (the {proxy+} with its three methods and its CORS preflight) where explicit
+    // routes cost ten: the stack is at its resource ceiling (api-engagement-budget.test.ts).
     // Every verb is Cognito-authorized, like every route here but the three below.
     proxyServing(feedbackFormItem, {
       GET: feedbackFormIntegration, POST: feedbackFormIntegration, DELETE: feedbackFormIntegration,
@@ -255,10 +252,12 @@ export function addApiRoutes(stack: cdk.Stack, gateway: ApiGateway, targets: Rou
       cors(feedbackFormItem.addResource('config')).addMethod('GET', feedbackFormIntegration),
       cors(feedbackFormItem.addResource('submit')).addMethod('POST', feedbackFormIntegration,
         publicBodyValidation(api, 'FeedbackFormSubmission')),
-      // The widget's funnel beacons (`opened`, `left`; 7.04.00's AI review, round 2): their own route, throttle and
-      // model, so a beacon never spends the submit route's limit, which is for responses only.
+      // The widget's funnel beacons (`opened`, `left`; 7.55.00's AI review, round 2): their own route and throttle, so
+      // a beacon never spends the submit route's limit, which is for responses only. Bounded by the submission's
+      // lenient model since 7.556.00 (their strict one folded, a resource back): the handler refuses every body that
+      // one refused, as it already did for the widget's text/plain beacons (test_public_body_models_parity.py).
       cors(feedbackFormItem.addResource('events')).addMethod('POST', feedbackFormIntegration,
-        publicBodyValidation(api, 'FeedbackFormEvent')),
+        publicBodyValidation(api, 'FeedbackFormSubmission')),
       cors(feedbackFormItem.addResource('iframe')).addMethod('GET', feedbackFormIntegration),
     ];
     for (const publicMethod of publicFeedbackFormMethods) {
@@ -295,6 +294,17 @@ export function addApiRoutes(stack: cdk.Stack, gateway: ApiGateway, targets: Rou
   // every signed-in user, admin-only writes in the handler. Its own root resource: the container is
   // never addressable under /projects (the handler answers 404 there).
   cognitoCollectionWithProxy('company-personas', projectsIntegration, ['GET']);
+
+  // /me/* — the caller's own view of the workspaces and of the members of the one they act in (voc-workspaces-api,
+  // docs/multi-workspace.md): GET, POST, PUT and DELETE, Cognito on the proxy, nothing on the bare /me. One proxy, so
+  // the members routes (6.10.00) cost three methods, not a resource tree; the handler gates each route (workspace role).
+  const workspacesIntegration = frugalIntegration(workspacesLambda);
+  proxyServing(api.root.addResource('me'), {
+    GET: workspacesIntegration, POST: workspacesIntegration, PUT: workspacesIntegration, DELETE: workspacesIntegration,
+  });
+  // /platform/* — the platform console (the same Lambda and integration, so no new invoke permission): GET and POST,
+  // Cognito on the proxy, nothing on the bare /platform; the handler admits platform admins only (live check).
+  proxyServing(api.root.addResource('platform'), { GET: workspacesIntegration, POST: workspacesIntegration });
 
   // Engagement (voc-engagement-api). ONE integration, so ONE invoke permission for all three trees.
   const engagementIntegration = frugalIntegration(engagementLambda);
@@ -364,16 +374,29 @@ export function addApiRoutes(stack: cdk.Stack, gateway: ApiGateway, targets: Rou
   }
 
 
-  // /webhooks/{pluginId} — no CORS preflight: a provider's server-to-server POST never sends one.
+  addWebhookRoutes(api, webhookPlugins, webhookLambdas);
+}
+
+/**
+ * `/webhooks/{pluginId}` — no CORS preflight: a provider's server-to-server POST never sends one — and
+ * `/webhooks/{pluginId}/{ws}`, a workspace's own endpoint (docs/multi-workspace.md, "Public and non-user entry
+ * points"): the {ws} value is only the key of the workspace's stored META, and the handler checks the signature with
+ * that workspace's own webhook secret (plugins/_shared/base_webhook.py).
+ */
+function addWebhookRoutes(
+  api: apigateway.RestApi, webhookPlugins: PluginManifest[], webhookLambdas: Map<string, lambda.Function>,
+): void {
   const webhooksResource = api.root.addResource('webhooks');
   for (const plugin of webhookPlugins) {
     const webhookFn = webhookLambdas.get(plugin.id);
-    if (!webhookFn || !plugin.infrastructure.webhook) continue;
+    const methods = plugin.infrastructure.webhook?.methods;
+    if (!webhookFn || !methods) continue;
     const webhookIntegration = frugalIntegration(webhookFn);
     const pluginResource = webhooksResource.addResource(plugin.id);
-    for (const method of plugin.infrastructure.webhook.methods) {
-      const webhookMethod = pluginResource.addMethod(method, webhookIntegration);
-      acknowledgeNagOnResource(webhookMethod, publicWebhookEndpointSuppressions);
+    const workspaceResource = pluginResource.addResource('{ws}');
+    for (const method of methods) {
+      acknowledgeNagOnResource(pluginResource.addMethod(method, webhookIntegration), publicWebhookEndpointSuppressions);
+      acknowledgeNagOnResource(workspaceResource.addMethod(method, webhookIntegration), publicWebhookEndpointSuppressions);
     }
   }
 }

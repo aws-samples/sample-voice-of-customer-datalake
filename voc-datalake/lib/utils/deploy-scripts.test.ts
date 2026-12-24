@@ -191,7 +191,9 @@ describe('frontend/scripts/update-env.sh', () => {
       ...[...runtimeConfig.matchAll(/import\.meta\.env\.(VITE_[A-Z_]+)/g)].map((m) => m[1]),
     ]
       // Local-only escape hatches have no CloudFormation output to read from.
-      .filter((name) => name !== 'VITE_ENABLE_WEB_SEARCH');
+      .filter((name) => name === undefined
+        || !['VITE_ENABLE_WEB_SEARCH', 'VITE_ENABLE_ENGINEERING', 'VITE_ENABLE_WORKSPACE_DELETE',
+          'VITE_ENABLE_VOICE', 'VITE_PROJECTS_PER_WORKSPACE', 'VITE_BEDROCK_WEB_SEARCH'].includes(name));
     expect(required.length, 'expected runtimeConfig.ts to read VITE_ vars').toBeGreaterThan(0);
 
     const written = new Set(
@@ -406,7 +408,8 @@ describe('runtime config.json keys', () => {
   it('reads the board, email and hosted-UI values from outputs a stack declares', () => {
     const deploy = readFileSync(DEPLOY_SH, 'utf8');
     const stacks = ['core-stack.ts', 'api-stack.ts'].map((f) => readFileSync(join(PROJECT_ROOT, 'lib', 'stacks', f), 'utf8')).join('\n');
-    for (const key of ['BoardUserPoolId', 'BoardUserPoolClientId', 'EmailAvailable', 'UserPoolDomain', 'PasskeyAvailable']) {
+    for (const key of ['BoardUserPoolId', 'BoardUserPoolClientId', 'EmailAvailable', 'UserPoolDomain', 'PasskeyAvailable',
+      'EngineeringAvailable']) {
       expect(deploy).toContain(`select(.OutputKey=="${key}")`);
       expect(stacks).toMatch(new RegExp(`new cdk\\.CfnOutput\\(this, '${key}'`));
     }
@@ -425,5 +428,17 @@ describe('runtime config.json keys', () => {
     expect(block).toMatch(/^if ! \[\[ "\$HOSTED_UI_DOMAIN" =~ \$HOSTED_UI_HOST_PATTERN \]\]; then/);
     expect(block).toContain('echo "WARNING: VocCoreStack output UserPoolDomain is ${HOSTED_UI_DOMAIN:-missing}');
     expect(block).not.toMatch(/\bexit\b/);
+  });
+});
+
+// The bootstrap runs without the app (3h-S12a-2a's follow-up): with one, `cdk bootstrap` synthesizes it, and a synth
+// with the projects' switch off reads the switch's deployed record and refuses an account not bootstrapped yet, so a
+// new account's first bootstrap would be refused. `--app=` (empty) overrides cdk.json's app; with no app an explicit
+// environment is needed, and `unknown-account` / `unknown-region` resolve to the credentials' own.
+describe('the bootstrap script', () => {
+  it('bootstraps without the app, in the account and region of the credentials', () => {
+    const pkg = PackageScriptsSchema.parse(JSON.parse(readFileSync(join(PROJECT_ROOT, '..', 'package.json'), 'utf8')));
+    expect((pkg.scripts?.['cdk:bootstrap'] ?? '').split(/\s+/))
+      .toStrictEqual(expect.arrayContaining(['bootstrap', '--app=', 'aws://unknown-account/unknown-region']));
   });
 });

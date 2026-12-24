@@ -14,7 +14,8 @@ import { z } from 'zod';
 
 import { API_ASYNC_FAILURES_QUEUE_BASE_NAME } from './dlq-alarms';
 import { apiTemplate } from '../test-support/api-stack-template';
-import { IamPolicySchema, isAttachedToRole, statementActions } from '../test-support/iam-statements';
+import { statementActions } from '../test-support/iam-statements';
+import { attachedStatements } from '../test-support/worker-function';
 import { itemAt } from '../test-support/guards';
 import { SYNTH_TIMEOUT_MS } from '../test-support/synth-app';
 import { byCodeUnit } from '../utils/compare';
@@ -55,12 +56,10 @@ function onlyFunctionId(constructId: string): string {
   return itemAt(ids, 0);
 }
 
-/** Every action `roleId`'s inline policies grant on a resource naming the failure queue. */
+/** Every action `roleId`'s inline policies grant on a resource naming the failure queue (the audit-row guard's Denies,
+ *  on table rows only, left out). */
 function actionsOnFailureQueue(roleId: string): string[] {
-  const actions = Object.values(apiTemplate().findResources('AWS::IAM::Policy'))
-    .map((resource) => IamPolicySchema.parse(resource).Properties)
-    .filter((policy) => isAttachedToRole(policy, roleId))
-    .flatMap((policy) => policy.PolicyDocument.Statement)
+  const actions = attachedStatements(apiTemplate(), roleId)
     .filter((s) => JSON.stringify(s.Resource).includes(QUEUE_ARN_FRAGMENT))
     .flatMap(statementActions);
   return [...new Set(actions)].sort(byCodeUnit);

@@ -41,6 +41,19 @@ export function logGroupArn(stack: cdk.Stack, name: string): string {
   return stack.formatArn({ service: 'logs', resource: 'log-group', resourceName: name, arnFormat: cdk.ArnFormat.COLON_RESOURCE_NAME });
 }
 
+/**
+ * The Logs Insights reads a role needs to search `queried` (log-group ARNs, patterns allowed): DescribeLogGroups (a
+ * list call authorized against `log-group:*`), StartQuery on those groups only, GetQueryResults and StopQuery (no
+ * resource type). Returns the `log-group:*` ARN, for the caller's cdk-nag acknowledgement.
+ */
+export function grantLogsInsightsQueries(stack: cdk.Stack, role: iam.Role, queried: string[]): string {
+  const allGroups = logGroupArn(stack, '*');
+  role.addToPolicy(new iam.PolicyStatement({ actions: ['logs:DescribeLogGroups'], resources: [allGroups] }));
+  role.addToPolicy(new iam.PolicyStatement({ actions: ['logs:StartQuery'], resources: queried }));
+  role.addToPolicy(new iam.PolicyStatement({ actions: ['logs:GetQueryResults', 'logs:StopQuery'], resources: ['*'] }));
+  return allGroups;
+}
+
 const ManagedPolicyListSchema = z.array(z.unknown()).optional();
 
 /**

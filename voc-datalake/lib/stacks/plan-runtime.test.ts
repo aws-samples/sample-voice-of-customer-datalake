@@ -19,6 +19,7 @@ import { byCodeUnit } from '../utils/compare';
 import { USERS_API_FUNCTION_BASE_NAME } from '../utils/function-names';
 import { ALLOWED_MODEL_IDS } from '../utils/model-allowlist';
 import { PLAN_STEP_DELEGATES } from './plan-step-lambda';
+import { SYNTH_TIMEOUT_MS } from '../test-support/synth-app';
 
 /** The fields of one synthesized function these assertions read. */
 const PlanFunctionFields = z.object({
@@ -49,7 +50,7 @@ function actions(statements: NormalizedStatement[], prefix: string): string[] {
 }
 
 let template: Template;
-beforeAll(() => { template = synthProcessingTemplate({ withIndexes: true }); });
+beforeAll(() => { template = synthProcessingTemplate({ withIndexes: true }); }, SYNTH_TIMEOUT_MS);
 
 describe('voc-plan-step (VocProcessingStack)', () => {
   it('is an ARM64 Node.js 26 function sized like the assistant, with a 300 s timeout', () => {
@@ -89,6 +90,69 @@ describe('voc-plan-step (VocProcessingStack)', () => {
     expect(writes).toStrictEqual([]);
     expect(actions(dynamo, 'dynamodb:')).toStrictEqual(expect.arrayContaining(['dynamodb:GetItem', 'dynamodb:Query']));
   });
+
+  /** The rows the move's reads name (lib/utils/workspace-resolution-grants.ts: the freeze row, the mark, the guard). */
+  const MOVE_PARTITIONS = ['MIGRATION#freeze', 'MIGRATION#mark', 'SLUG#default'];
+  /** Every statement of the plan-step role's inline policies: its action, resource and condition. */
+  const planStepStatements = () => Object.entries(template.findResources('AWS::IAM::Policy'))
+    .filter(([id]) => id.startsWith('AgentRuntimePlanStepRole'))
+    .flatMap(([, resource]) => z.object({ Properties: z.object({ PolicyDocument: z.object({
+      Statement: z.array(z.object({ Action: z.unknown(), Resource: z.unknown(), Condition: z.unknown().optional() })),
+    }) }) }).parse(resource).Properties.PolicyDocument.Statement);
+  /** The plan-step role's statements on the workspaces table, split by whether they read the slug. */
+  const workspaceStatements = (slug: boolean) => planStepStatements()
+    .filter((statement) => JSON.stringify(statement.Resource).includes('Workspaces'))
+    // The move's reads (slice D: the freeze row, the mark, the guard) are pinned on their own, below.
+    .filter((statement) => !MOVE_PARTITIONS.some((partition) => JSON.stringify(statement.Condition ?? {}).includes(partition)))
+    // A statement with no Condition (a whole-table grant) reads as no slug read, so the role-and-status case fails at
+    // its own assertion on it, not here.
+    .filter((statement) => JSON.stringify(statement.Condition ?? {}).includes('"slug"') === slug);
+  const heldTo = (attributes: string[]) => ({
+    Action: 'dynamodb:GetItem',
+    Resource: expect.anything(),
+    Condition: {
+      'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['WS#*'] },
+      'ForAllValues:StringEquals': { 'dynamodb:Attributes': attributes },
+      StringEqualsIfExists: { 'dynamodb:Select': 'SPECIFIC_ATTRIBUTES' },
+      Null: { 'dynamodb:Attributes': 'false' },
+    },
+  });
+
+  it('checks a think step\'s workspace membership with one GetItem held to the role and status keys (B slice 1)', () => {
+    // search_feedback and get_source_run read a workspace's rows only for a member, checked at the step's start
+    // (lambda/stream/src/assistant/tools/read-scope.ts); the grant is grantWorkspaceRoleAndStatusReads, the chat's.
+    // Beside it, the slug read below has a statement of its own.
+    const raw = workspaceStatements(false);
+    expect(raw).toStrictEqual([heldTo(['pk', 'sk', 'role', 'status'])]);
+    expect(JSON.stringify(raw[0]?.Resource)).not.toContain('/index/');
+    expect(Object.keys(lambdaNamed(template, 'voc-plan-step').Environment.Variables)).toContain('WORKSPACES_TABLE');
+  });
+
+  it("reads a workspace's slug with one GetItem held to pk, sk and slug (an automation create's refusal)", () => {
+    // Whether the step's workspace still shares the deployment's data (lambda/stream/src/plan-step/
+    // deployment-shared.ts): never its name or a member's email.
+    const raw = workspaceStatements(true);
+    expect(raw).toStrictEqual([heldTo(['pk', 'sk', 'slug'])]);
+    expect(JSON.stringify(raw[0]?.Resource)).not.toContain('/index/');
+  });
+
+  it("reads the move into default (slice D): the freeze row, the mark and the guard, each one GetItem of its own row",
+    () => {
+      // lambda/stream/src/assistant/runtime/deployment-freeze.ts, the chat stream's reads: once moved a plan's agents
+      // steps send the plan's own workspace, and the shared rule reads the move. Never a write, never another row.
+      const policies = planStepStatements();
+      const moveReads = MOVE_PARTITIONS.map((partition) => policies.filter((statement) =>
+        JSON.stringify(statement.Condition ?? {}).includes(partition)));
+      const attributes = (condition: unknown) => z.object({
+        'ForAllValues:StringEquals': z.object({ 'dynamodb:Attributes': z.unknown() }),
+      }).parse(condition)['ForAllValues:StringEquals']['dynamodb:Attributes'];
+      expect(moveReads.map((found) => found.map((statement) => [statement.Action, attributes(statement.Condition)])))
+        .toStrictEqual([
+        [['dynamodb:GetItem', ['pk', 'sk']]],
+        [['dynamodb:GetItem', ['pk', 'sk', 'migrated_to']]],
+        [['dynamodb:GetItem', ['pk', 'sk', 'workspace_id']]],
+      ]);
+    });
 
   it('invokes Bedrock on the allowlisted models only', () => {
     // Through the stack's shared Claude policies (lib/utils/claude-model-grant.ts), the streaming variant.

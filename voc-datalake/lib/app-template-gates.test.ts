@@ -30,7 +30,9 @@ import { z } from 'zod';
 
 import { ALL_FEATURES_CONTEXT } from './test-support/all-features-context';
 import { claudeRoleGrants, e2eProfileModels, missingModelGrants } from './test-support/bedrock-grants';
-import { cleanupAssemblyDirs, diagnostics, synthApp, type SynthResult } from './test-support/synth-app';
+import {
+  cleanupAssemblyDirs, diagnostics, HARD_DELETE_BUILD, synthApp, type SynthResult,
+} from './test-support/synth-app';
 import { TemplateResourcesSchema } from './test-support/template-resources';
 import { byCodeUnit } from './utils/compare';
 import { PolicyStatementSchema } from './utils/nag-resource-star';
@@ -39,7 +41,7 @@ import { RESOURCE_STAR_ACTIONS, isReviewedResourceStarAction } from './utils/res
 // Two synths for the whole file, at module level like lib/app-baseline.test.ts (~8-10 s each, out of process).
 const SHAPES: { readonly default: SynthResult; readonly allFeatures: SynthResult } = {
   default: synthApp(),
-  allFeatures: synthApp({ ...ALL_FEATURES_CONTEXT }),
+  allFeatures: synthApp({ ...ALL_FEATURES_CONTEXT }, undefined, HARD_DELETE_BUILD),
 };
 afterAll(cleanupAssemblyDirs);
 
@@ -207,9 +209,19 @@ describe('SQS event sources', () => {
 // ── 3. The all-features synth is clean ───────────────────────────────
 
 describe('the all-features synth', () => {
-  it('synthesized (no unacknowledged cdk-nag finding), reads real annotations and reports no CDK warning', () => {
+  it('synthesized (no unacknowledged cdk-nag finding), reads real annotations and reports no CDK warning but the three aws_review ones (region, voicePersonas, webSearch)', () => {
     expect(SHAPES.allFeatures.readsRealAnnotations).toBe(true);
-    expect(diagnostics(SHAPES.allFeatures).map((d) => `${d.path}: ${d.data.slice(0, 160)}`)).toStrictEqual([]);
+    // (7.616.00) but the three it must give: the engineering agents' retention resource sets aws_review, the checked
+    // models were checked in another region than the synth's, and the web search surface's GPT models and Nova Sonic
+    // were never checked under it (engineering-fable-retention.ts warnAwsReviewUnchecked;
+    // engineering-fable-retention-models.test.ts reads their text)
+    const unchecked = /\[ack: (voc:awsReviewUnchecked:(?:region|webSearch|voicePersonas))\]$/;
+    const found = diagnostics(SHAPES.allFeatures);
+    const warned = found.flatMap((d) => unchecked.exec(d.data)?.[1] ?? []);
+    warned.sort((a, b) => a.localeCompare(b));
+    expect(warned).toStrictEqual([]);
+    expect(found.filter((d) => !unchecked.test(d.data)).map((d) => `${d.path}: ${d.data.slice(0, 160)}`))
+      .toStrictEqual([]);
   });
 });
 

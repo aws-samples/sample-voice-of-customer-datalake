@@ -18,14 +18,17 @@ export interface McpDelegates {
   settingsLambda: lambda.Function;
   memoryLambda: lambda.Function;
   agentsLambda: lambda.Function;
-  /** voc-engagement-api: `search_feature_requests` reads GET /feature-requests/search (docs/mcp.md). */
+  /** voc-engagement-api: `feature_requests_search` reads GET /feature-requests/search (docs/mcp.md). */
   engagementLambda: lambda.Function;
-  /** voc-radar-api: `read_radar` reads GET /radar and a brand's reviews (docs/mcp.md). */
+  /** voc-radar-api: `radar_read` reads GET /radar and a brand's reviews (docs/mcp.md). */
   radarLambda: lambda.Function;
-  /** voc-feedback-edit-api: `edit_feedback` writes PUT /feedback/{id}/category|dimensions (docs/mcp.md). */
+  /** voc-feedback-edit-api: `feedback_edit` writes PUT /feedback/{id}/category|dimensions (docs/mcp.md). */
   feedbackEditLambda: lambda.Function;
-  /** voc-integrations-api: `get_feedback_catalogue sources: true` reads GET /sources/status (docs/mcp.md). */
+  /** voc-integrations-api: `feedback_get_catalogue sources: true` reads GET /sources/status (docs/mcp.md). */
   integrationsLambda: lambda.Function;
+  /** voc-feedback-form-api: the read-only `forms_` tools (7.63.00's `forms_get_results`; 7.104.00's list, definition,
+   * responses and report) read its GET routes (docs/mcp.md). */
+  feedbackFormLambda: lambda.Function;
 }
 
 /** Must equal MCP_UNAUTHORIZED / the 401 message in lambda/api/mcp_global_handler.py (pinned by a test). */
@@ -90,7 +93,7 @@ export function createMcpApi(ctx: ApiStackContext, gateway: ApiGateway, delegate
   const { api, authMethodOptions } = gateway;
   const {
     metricsLambda, projectsLambda, settingsLambda, memoryLambda, agentsLambda, engagementLambda, radarLambda, feedbackEditLambda,
-    integrationsLambda,
+    integrationsLambda, feedbackFormLambda,
   } = delegates;
   const { projectsTable, jobsTable, kmsKey, userPool } = ctx.props;
 
@@ -108,11 +111,12 @@ export function createMcpApi(ctx: ApiStackContext, gateway: ApiGateway, delegate
     uniqueName: (baseName) => ctx.uniqueName(baseName),
     createApiLambdaCode, apiLayer, allowedOrigin, mcpResource, authMethodOptions, browserPreflight: BROWSER_PREFLIGHT,
     mcpMethodOptionsFor: (handler) => mcpAuthorizerOptions(stack, handler),
-    apiRoot: api.root, projectsTable, jobsTable, kmsKey, userPool,
+    apiRoot: api.root, projectsTable, jobsTable, kmsKey, userPool, workspacesTable: ctx.props.workspacesTable,
     domainFunctions: {
       METRICS_FUNCTION: metricsLambda, SETTINGS_FUNCTION: settingsLambda, MEMORY_FUNCTION: memoryLambda,
       PROJECTS_FUNCTION: projectsLambda, AGENTS_FUNCTION: agentsLambda, ENGAGEMENT_FUNCTION: engagementLambda,
       RADAR_FUNCTION: radarLambda, FEEDBACK_EDIT_FUNCTION: feedbackEditLambda, INTEGRATIONS_FUNCTION: integrationsLambda,
+      FORMS_FUNCTION: feedbackFormLambda,
     },
   });
   // OAuth sign-in for the same endpoint (api-mcp-oauth.ts, docs/mcp.md "OAuth sign-in").

@@ -12,6 +12,7 @@ import { synthIngestionStacks } from '../test-support/ingestion-stack-fixture';
 import { SYNTH_TIMEOUT_MS } from '../test-support/synth-app';
 import { appVersion } from '../utils/connector-version';
 import { byCodeUnit } from '../utils/compare';
+import { WORKSPACE_ID_PATTERN } from './core-buckets';
 import { IMPORT_STAGED_EXPIRATION_DAYS } from './ingestion-stack';
 
 interface Statement { actions: string[]; resource: string }
@@ -31,9 +32,14 @@ function expectPutOnly(statements: readonly Statement[], prefix: string): void {
 
 /** Every raw-bucket object grant of the role names exactly `prefix` (no wider raw/* or bucket-wide put). */
 function expectOnlyPrefix(statements: readonly Statement[], prefix: string): void {
-  const raw = statements.filter((s) => s.resource.includes('/raw/'));
-  expect(raw.length).toBeGreaterThan(0);
-  for (const s of raw) expect(s.resource).toContain(`/${prefix}`);
+  expectGrantsWithin(statements, '/raw/', prefix);
+}
+
+/** The role has a grant whose resource names `marker`, and every such grant names `/${prefix}`. */
+function expectGrantsWithin(statements: readonly Statement[], marker: string, prefix: string): void {
+  const grants = statements.filter((s) => s.resource.includes(marker));
+  expect(grants.length).toBeGreaterThan(0);
+  for (const s of grants) expect(s.resource).toContain(`/${prefix}`);
 }
 
 describe('raw copies: the API writers', () => {
@@ -52,6 +58,14 @@ describe('raw copies: the API writers', () => {
     expect(env['RAW_DATA_BUCKET']).toBeDefined();
   });
 
+  it('the engagement API may put a workspace\'s board copies under ws/{one id}/raw/feature_requests/ only (7.494.00)', () => {
+    const statements = policyStatementsOf(template, 'EngagementLambdaRole');
+    const oneWorkspace = `ws/${WORKSPACE_ID_PATTERN}`;
+    expectPutOnly(statements, `${oneWorkspace}/raw/feature_requests/*`);
+    // Never another source's folder, the whole ws/ tree, nor a pattern that crosses a workspace's folder.
+    expectGrantsWithin(statements, '/ws/', `${oneWorkspace}/raw/feature_requests/`);
+  });
+
   it('the Data Explorer records the app version on a raw object it creates', () => {
     expect(serviceEnvironment(template, 'voc-data-explorer-api')['APP_VERSION']).toBe(appVersion());
   });
@@ -64,6 +78,15 @@ describe('raw copies: the processor fallback', () => {
   it('may put under raw/ (any source: the fallback writes the message source) but never read or delete it', () => {
     const statements = policyStatementsOf(template, 'ProcessingLambdaRole');
     expectPutOnly(statements, 'raw/*');
+  });
+
+  it('may put a workspace message\'s copies under ws/{one id}/raw/ and ws/{one id}/silver/, put only', () => {
+    const statements = policyStatementsOf(template, 'ProcessingLambdaRole');
+    const oneWorkspace = `ws/${WORKSPACE_ID_PATTERN}`;
+    expectPutOnly(statements, `${oneWorkspace}/raw/*`);
+    expect(s3ActionsUnder(statements, `${oneWorkspace}/silver/*`)).toStrictEqual(['s3:PutObject']);
+    // Never the whole ws/ tree, nor a pattern that crosses a workspace's folder (IAM's * matches /).
+    expectGrantsWithin(statements, '/ws/', `${oneWorkspace}/`);
   });
 
   it('the processor gets the bucket and the app version', () => {

@@ -1,5 +1,6 @@
 /**
- * Pins the MemorySize of EVERY AWS::Lambda::Function the default synth emits,
+ * Pins the MemorySize of EVERY AWS::Lambda::Function the default synth emits (with the hard delete's job, which
+ * the test harness's own build adds: synth-app.ts HARD_DELETE_BUILD),
  * against the one sizing-policy table (lib/sizing/policy.ts, docs/lambda-sizing.md).
  *
  * Why a pin table. Lambda allocates CPU in proportion to memory (1,769 MB = one
@@ -37,11 +38,14 @@ import {
   nextMemoryStep,
   powerTuningPin,
 } from './sizing/policy';
-import { cleanupAssemblyDirs, synthApp, SYNTH_TIMEOUT_MS } from './test-support/synth-app';
+import { customResourceHandlerStems, nameStem } from './test-support/custom-resource-handlers';
+import { cleanupAssemblyDirs, HARD_DELETE_BUILD, synthApp, SYNTH_TIMEOUT_MS } from './test-support/synth-app';
 import { byCodeUnit } from './utils/compare';
 
 /** Functions a non-default context flag adds (so they are classified but never pinned). */
-const OPTIONAL_FUNCTIONS = new Set(['voc-fixture-provider']);
+const OPTIONAL_FUNCTIONS = new Set([
+  'voc-fixture-provider', 'voc-retention-defaults-seed', 'voc-plans-backfill-seed', 'voc-model-pin',
+]);
 
 const ResourcesSchema = z.object({
   Resources: z.record(z.string(), z.object({
@@ -54,24 +58,13 @@ const ResourcesSchema = z.object({
   }).loose()),
 }).loose();
 
-/** `voc-x-${AccountId}-${Region}` is synthesized as Fn::Join ['', ['voc-x-', Ref, '-', Ref]]. */
-const JoinedNameSchema = z.object({
-  'Fn::Join': z.tuple([z.literal(''), z.array(z.unknown()).min(1)]),
-});
-
-function nameStem(functionName: unknown): string | undefined {
-  if (typeof functionName === 'string') return functionName;
-  const joined = JoinedNameSchema.safeParse(functionName);
-  if (!joined.success) return undefined;
-  const head = joined.data['Fn::Join'][1][0];
-  return typeof head === 'string' ? head.replace(/-$/, '') : undefined;
-}
-
 
 /** The Power Tuning records the owner has moved off (history only). */
 const SUPERSEDED_PINS = Object.entries(POWER_TUNED).filter(([, r]) => r.superseded !== undefined);
 
-const synthed = synthApp();
+// The hard delete as the tests build it (refused to a deployment until the per-person export exists): its job is
+// pinned too.
+const synthed = synthApp({}, undefined, HARD_DELETE_BUILD);
 afterAll(cleanupAssemblyDirs);
 
 interface SynthesizedFunction {
@@ -243,6 +236,14 @@ describe('sizing classification', () => {
     'CPU-not-measured %s is a pinned function', (stem) => {
       expect(MEMORY_SIZES, stem).toHaveProperty([stem]);
     });
+
+  // A deploy-time custom resource's handler never logs `invocation_cost`, so the capacity report must list it as
+  // "CPU not measured (by design)", not as a gap.
+  it('lists every named function a custom resource of the default synth invokes as CPU-not-measured', () => {
+    const handlers = synthed.stackNames.flatMap((stackName) => customResourceHandlerStems(synthed.template(stackName)));
+    expect(handlers.length).toBeGreaterThan(0);
+    expect(handlers.filter((stem) => !(stem in CPU_NOT_MEASURED))).toStrictEqual([]);
+  }, SYNTH_TIMEOUT_MS);
 
   it('applies 60 % to every class (owner, 2026-10-18)', () => {
     expect(MEMORY_PEAK_MAX_PCT).toStrictEqual({ standard: 60, 'variable-payload': 60 });

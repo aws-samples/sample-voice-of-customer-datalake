@@ -17,6 +17,8 @@
  * Statements are read from inline (`AWS::IAM::Policy`) AND customer-managed (`AWS::IAM::ManagedPolicy`)
  * policies, attributed to every role in their `Roles`. Not a `*.test.ts` file, so vitest never runs it.
  */
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { expect } from 'vitest';
 import { z } from 'zod';
 
@@ -80,12 +82,21 @@ function claudeRoleGrantsOfTemplate(stack: string, template: unknown): ClaudeRol
   return [...byRole].map(([role, statements]) => ({ where: `${stack}/${role}`, statements }));
 }
 
+/**
+ * The statements of `grant` that do not allow `bedrock:InvokeModelWithResponseStream`, or `['no statement']` for a
+ * grant with none: `[]` for a role that may stream every model it may invoke (the settings Lambda's model Test, the
+ * document generator's product extract).
+ */
+export function statementsWithoutStream(grant: ClaudeRoleGrant): readonly unknown[] {
+  if (grant.statements.length === 0) return ['no statement'];
+  return grant.statements.filter((s) => !s.actions.includes('bedrock:InvokeModelWithResponseStream'));
+}
+
 /** {@link claudeRoleGrantsOfTemplate} over every stack of a whole-app synth. */
 export function claudeRoleGrants(result: SynthResult): ClaudeRoleGrant[] {
   return result.stackNames.flatMap((stack) => claudeRoleGrantsOfTemplate(stack, result.template(stack)));
 }
 
-/** The one role grant whose role logical id starts with `rolePrefix` (throws unless exactly one). */
 /** The role behind `roleLogicalIdPrefix` in `stack`'s template may invoke every allowlisted Claude model, by exact ARN only. */
 export function expectAllowlistedClaudeOnly(stack: string, template: unknown, roleLogicalIdPrefix: string): void {
   const grant = claudeRoleGrantOf(stack, template, roleLogicalIdPrefix);
@@ -93,6 +104,7 @@ export function expectAllowlistedClaudeOnly(stack: string, template: unknown, ro
   expect(grant.statements.flatMap((s) => s.resources).filter((arn) => arn.includes('*'))).toStrictEqual([]);
 }
 
+/** The one role grant whose role logical id starts with `rolePrefix` (throws unless exactly one). */
 export function claudeRoleGrantOf(stack: string, template: unknown, rolePrefix: string): ClaudeRoleGrant {
   const found = claudeRoleGrantsOfTemplate(stack, template).filter((g) => g.where.startsWith(`${stack}/${rolePrefix}`));
   const [grant, ...rest] = found;
@@ -138,13 +150,17 @@ function grantsPart(statement: ClaudeStatement, part: RequiredPart): boolean {
 }
 
 /**
- * The e2e profile's model and its capacity fallback, read from the stream Lambda's copy
- * (lambda/stream/src/bedrock/model-profile.ts `HAIKU55` / `HAIKU45`, the file core-e2e-group.test.ts
- * pins against the Python side), so the grant check follows a model change there.
+ * The e2e profile's model and its capacity fallback, read from the one chain that runs them: the Python Lambdas'
+ * (lambda/shared/model_config.py `PROFILE_FALLBACKS`, its names resolved to their ids; the stream Lambdas keep no
+ * chain of their own, the chat being unprofiled), so the grant check follows a model change there. Throws when the
+ * line is not the one-profile form it reads.
  */
 export function e2eProfileModels(): string[] {
-  const file = ['lambda', 'stream', 'src', 'bedrock', 'model-profile.ts'];
-  return [sourceStringConstant('HAIKU55', ...file), sourceStringConstant('HAIKU45', ...file)];
+  const file = ['lambda', 'shared', 'model_config.py'];
+  const source = readFileSync(join(__dirname, '..', '..', ...file), 'utf-8');
+  const chain = /^PROFILE_FALLBACKS = \{E2E_PROFILE: \(([A-Z0-9_, ]+)\)\}$/m.exec(source)?.[1];
+  if (chain === undefined) throw new Error('could not read PROFILE_FALLBACKS from lambda/shared/model_config.py');
+  return chain.split(',').map((name) => name.trim()).filter(Boolean).map((name) => sourceStringConstant(name, ...file));
 }
 
 /**

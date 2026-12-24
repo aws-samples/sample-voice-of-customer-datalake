@@ -13,6 +13,11 @@
  * agreements from ALLOWED_FOUNDATION_MODEL_IDS — both derived from the one
  * list below.
  *
+ * The deployment's own models (`-c customModels`, 7.65.00) extend the picker per deployment through
+ * lib/utils/custom-models.ts, which builds each one's exact ARNs with this module's partitionOf and
+ * EU_PROFILE_DESTINATION_REGIONS; claude-model-grant.ts adds them to the same shared policies (never a wildcard),
+ * and shared/model_config.py's surface_allowlist offers them beside this list. This list stays Claude only.
+ *
  * Note on Opus 5 and Opus 4.8: each is a selectable model in its own right AND
  * a safety-fallback target — Opus 5.5 re-runs a request its classifiers decline
  * on Opus 5, and Opus 5 on Opus 4.8. Both roles need the same grant, so no
@@ -77,6 +82,27 @@ export const ALLOWED_MODEL_IDS: readonly string[] = [
  */
 export const ALLOWED_FOUNDATION_MODEL_IDS: readonly string[] =
   ALLOWED_MODEL_IDS.map(toFoundationModelId);
+
+/**
+ * (7.607.00) The engineering agents' own models (lambda/shared/model_config.py AGENT_ONLY_MODELS, which
+ * test_model_config.py holds equal to this list): a Registry or run choice of the agents, never a card's default and
+ * never on a Settings surface, so NOT in ALLOWED_MODEL_IDS (nor in BedrockModelAgreements' agreements). (7.614.00) Its
+ * agreement and the account's Bedrock data retention it needs (`aws_review`) are set by the deployment
+ * (lib/stacks/engineering-fable-retention.ts: on by default, `-c engineeringFableRetention=false` leaves the account's
+ * setting alone; the harness refuses Fable by name until the mode reads `aws_review`). Granted only to the engineering
+ * runtime's agent roles (claude-model-grant.ts `agentModels`), and only under an inference scope with a profile for it
+ * ({@link agentModelArns}): Fable 5.2 has global and us profiles and none in the EU, so an eu deployment grants it to
+ * nobody; and only where the deployment prices it (by default since 7.614.00, {@link DEFAULT_PRICED_AGENT_MODEL_IDS},
+ * or `-c engineeringModelPrices`), as the harness runs it only then.
+ */
+export const AGENT_ONLY_MODEL_IDS: readonly string[] = ['global.anthropic.claude-fable-5-2'];
+
+/**
+ * (7.614.00) The agents-only models the runtime prices by default (lambda/engineering/runtime/caps.py
+ * DEFAULT_TOKEN_PRICES' keys among {@link AGENT_ONLY_MODEL_IDS}; test_engineering_fable_native.py holds the two equal),
+ * so a native role is granted them with no `-c engineeringModelPrices` (engineering-runtime-grants.ts `agentModelsOf`).
+ */
+export const DEFAULT_PRICED_AGENT_MODEL_IDS: readonly string[] = ['global.anthropic.claude-fable-5-2'];
 
 /**
  * Allowlisted models verified to have an `eu.` inference profile (checked with
@@ -175,6 +201,31 @@ export function allowlistedModelArns(region: string, account: string, scope: Inf
       ? { profile, regionalModels }
       : { profile, regionalModels, globalModel: `arn:${partition}:bedrock:::foundation-model/${model}`, requestingRegion: region };
   });
+}
+
+/**
+ * (7.607.00) {@link ClaudeModelArns} for every agents-only model ({@link AGENT_ONLY_MODEL_IDS}) under `scope`: the
+ * global three parts, as {@link allowlistedModelArns}; none under eu (no agents-only model has an `eu.` profile).
+ */
+export function agentModelArns(region: string, account: string, scope: InferenceScope,
+  ids: readonly string[] = AGENT_ONLY_MODEL_IDS): ClaudeModelArns[] {
+  if (scope === 'eu') return [];
+  const partition = partitionOf(region);
+  return AGENT_ONLY_MODEL_IDS.filter((id) => ids.includes(id)).map((id) => {
+    const model = toFoundationModelId(id);
+    return {
+      profile: `arn:${partition}:bedrock:${region}:${account}:inference-profile/${id}`,
+      regionalModels: [`arn:${partition}:bedrock:${region}::foundation-model/${model}`],
+      globalModel: `arn:${partition}:bedrock:::foundation-model/${model}`,
+      requestingRegion: region,
+    };
+  });
+}
+
+/** {@link agentModelArns} of `ids` for the stack `scope` lives in, under the app's inference scope. */
+export function stackAgentModelArns(scope: IConstruct, ids: readonly string[]): ClaudeModelArns[] {
+  const stack = cdk.Stack.of(scope);
+  return agentModelArns(stack.region, stack.account, inferenceScopeOf(stack), ids);
 }
 
 /**
@@ -299,3 +350,11 @@ export const MAX_IMAGE_BYTES = 3_750_000;
 
 /** Max pixels on either side of an image in a Converse message. */
 export const MAX_IMAGE_DIMENSION_PX = 8000;
+
+/** The deployment's default model row in voc-aggregates (`SETTINGS#model_default` / `config`, `model_id`): pinned at
+ *  deploy by lambda/custom_resources/model_pin.py, read below every pick (lambda/shared/model_config.py). */
+export const MODEL_DEFAULT_PARTITION = 'SETTINGS#model_default';
+
+/** The model check's row in voc-aggregates (`SETTINGS#model_check` / `current`, lambda/shared/model_check.py, 7.618.00):
+ *  read with the model settings by every function that resolves a model (lambda/shared/model_config.py). */
+export const MODEL_CHECK_PARTITION = 'SETTINGS#model_check';

@@ -37,12 +37,15 @@ import {
   EMAIL_INTAKE_DLQ_BASE_NAME, INGEST_SCHEDULE_DLQ_BASE_NAME, PROCESSING_DLQ_BASE_NAME, ingestorFunctionBaseName,
 } from './dlq-alarms';
 import { createScheduleDeadLetterQueue } from './ingestion-schedule-dlq';
+import { createProcessingQueues } from './ingestion-processing-queue';
 import { IngestorRoles } from './ingestion-roles';
+import { LazyIngestorBrowser, WEB_REVIEWS_BROWSER_BASE_NAME } from './ingestion-browser';
 import { createEmailIntake } from './email-intake';
 import { createDesignCapture } from './design-capture';
-import { PROCESSING_QUEUE_VISIBILITY_TIMEOUT } from './processor-timing';
 import { DESIGN_CAPTURE_FUNCTION_BASE_NAME } from '../utils/function-names';
 import { INBOUND_EMAIL_RULE_BASE_NAME, inboundEmailConfig } from '../utils/inbound-email';
+import { WORKSPACE_PARAMETER_BASE_PATH, workspaceParameterEnv } from '../utils/workspace-secrets';
+import { agentCoreName } from '../utils/naming';
 
 /**
  * S3-import staging bucket retention. Noncurrent versions are recoverable for a
@@ -88,6 +91,11 @@ function denyInsecureTransport(queue: sqs.Queue): void {
 export interface VocIngestionStackProps extends VocStackProps {
   watermarksTable: dynamodb.Table;
   aggregatesTable: dynamodb.Table;
+  /** voc-workspaces (VocCoreStack): the scheduled tick reads the workspaces that enabled a plugin (`PLUGIN#` rows), and
+   *  every run in a workspace its `META` status. */
+  workspacesTable: dynamodb.ITable;
+  /** voc-idempotency (VocCoreStack): the scheduled tick's claim, so a retried delivery fans out no second time. */
+  idempotencyTable: dynamodb.ITable;
   rawDataBucket: s3.Bucket;
   accessLogsBucket: s3.Bucket;
   kmsKey: kms.Key;
@@ -109,6 +117,9 @@ export class VocIngestionStack extends VocStack {
 
   // Built in the constructor once the grant targets exist (see ingestion-roles.ts).
   private ingestorRoles!: IngestorRoles;
+  /** What a scheduled ingestor's tick claims itself with: voc-idempotency (IDEMPOTENCY_TABLE). Every ingestor has
+   *  voc-workspaces (WORKSPACES_TABLE) in its common environment. */
+  private scheduledTickEnv!: Record<string, string>;
 
   // Created on first use, so a deployment with no scheduled plugin gets no
   // queue it never writes to. Encrypted with the Core key (`scheduleDlqKey`).
@@ -116,13 +127,18 @@ export class VocIngestionStack extends VocStack {
   private readonly scheduleDlqKey: kms.IKey;
   /** VocCoreStack's Event API: where an ingestor with `jobNotices` publishes (docs/realtime.md). */
   private readonly realtime: RealtimePublishing;
+  /** The browser plugins' browser (ingestion-browser.ts), made on first use: none without such a plugin. */
+  private readonly browser: LazyIngestorBrowser;
 
   constructor(scope: Construct, id: string, props: VocIngestionStackProps) {
     super(scope, id, props);
 
-    const { watermarksTable, aggregatesTable, rawDataBucket, accessLogsBucket, kmsKey, config } = props;
+    const {
+      watermarksTable, aggregatesTable, workspacesTable, idempotencyTable, rawDataBucket, accessLogsBucket, kmsKey, config,
+    } = props;
     this.scheduleDlqKey = kmsKey;
     this.realtime = props.realtime;
+    this.browser = new LazyIngestorBrowser(this, () => agentCoreName(this.uniqueName(WEB_REVIEWS_BROWSER_BASE_NAME)));
 
 
 
@@ -138,20 +154,35 @@ export class VocIngestionStack extends VocStack {
     // S3 Import Bucket
     this.s3ImportBucket = this.createS3ImportBucket(kmsKey, accessLogsBucket, corsAllowedOrigins);
 
-    // Secrets for API credentials - aggregated from all plugins
+    // The deployment's shared API-credentials secret, aggregated from all plugins: the integrations API writes it,
+    // the webhooks and an ingestor's deployment-wide run read it; a run in a workspace reads that workspace's own
+    // parameters of its plugin instead (docs/multi-workspace.md, decision 19).
     const apiSecrets = this.createApiSecrets(allPlugins);
+    // The workspaces' parameters' base path (`voc/ws`, `<prefix>-voc/ws`): their first save in a workspace makes them.
+    const workspaceParameterBasePath = this.prefixed(WORKSPACE_PARAMETER_BASE_PATH);
 
-    // DLQ and Processing Queue
-    const dlq = this.createDLQ(kmsKey);
-    this.processingQueue = this.createProcessingQueue(kmsKey, dlq);
+    // DLQ and Processing Queue (ingestion-processing-queue.ts)
+    const { queue: processingQueue, dlq } = createProcessingQueues(this, {
+      queueName: this.uniqueName('voc-processing-queue'), dlqName: this.uniqueName(PROCESSING_DLQ_BASE_NAME),
+      key: kmsKey, denyInsecureTransport,
+    });
+    this.processingQueue = processingQueue;
 
     // Ingestor execution roles: shared, or dedicated where a plugin needs Bedrock or a schedule
     this.ingestorRoles = new IngestorRoles(this, {
-      watermarksTable, aggregatesTable, processingQueue: this.processingQueue, rawDataBucket, kmsKey, apiSecrets,
+      watermarksTable, aggregatesTable, workspacesTable, idempotencyTable, processingQueue: this.processingQueue,
+      rawDataBucket, kmsKey,
+      apiSecrets, workspaceParameterBasePath, uniqueName: (baseName) => this.uniqueName(baseName),
     });
 
     // Common environment variables
-    const commonEnv = this.buildCommonEnv(watermarksTable, rawDataBucket, apiSecrets, config);
+    // Every ingestor reads voc-workspaces (WORKSPACES_TABLE): a run in a workspace checks its META status first, and
+    // a scheduled one's tick also lists the workspaces that enabled the plugin.
+    const commonEnv = {
+      ...this.buildCommonEnv(watermarksTable, rawDataBucket, apiSecrets, workspaceParameterBasePath, config),
+      WORKSPACES_TABLE: workspacesTable.tableName,
+    };
+    this.scheduledTickEnv = { IDEMPOTENCY_TABLE: idempotencyTable.tableName };
 
     // Lambda Layer for common dependencies
     const dependenciesLayer = this.createDependenciesLayer();
@@ -178,13 +209,13 @@ export class VocIngestionStack extends VocStack {
 
     // Live-website design references (docs/company-context.md): one page in the managed browser.
     createDesignCapture(this, {
-      aggregatesTable, rawDataBucket, kmsKey, layer: dependenciesLayer, allPluginIds,
+      aggregatesTable, workspacesTable, rawDataBucket, kmsKey, layer: dependenciesLayer, allPluginIds,
       functionName: this.uniqueName(DESIGN_CAPTURE_FUNCTION_BASE_NAME),
       logGroupName: this.uniqueName(`/aws/lambda/${DESIGN_CAPTURE_FUNCTION_BASE_NAME}`),
     });
 
     // The email inbox: only with -c inboundEmailDomain (docs/email-intake.md)
-    this.createEmailInbox({ watermarksTable, aggregatesTable, accessLogsBucket, rawDataBucket, kmsKey, layer: dependenciesLayer });
+    this.createEmailInbox({ watermarksTable, aggregatesTable, workspacesTable, accessLogsBucket, rawDataBucket, kmsKey, layer: dependenciesLayer });
 
     // Expose secrets ARN for other stacks
     this.secretsArn = apiSecrets.secretArn;
@@ -211,7 +242,7 @@ export class VocIngestionStack extends VocStack {
   }
 
   private createEmailInbox(deps: {
-    watermarksTable: dynamodb.Table; aggregatesTable: dynamodb.Table; accessLogsBucket: s3.Bucket;
+    watermarksTable: dynamodb.Table; aggregatesTable: dynamodb.Table; workspacesTable: dynamodb.ITable; accessLogsBucket: s3.Bucket;
     rawDataBucket: s3.Bucket; kmsKey: kms.Key; layer: lambda.LayerVersion;
   }): void {
     const config = inboundEmailConfig(this.node);
@@ -307,21 +338,6 @@ export class VocIngestionStack extends VocStack {
     return secret;
   }
 
-  private createDLQ(kmsKey: kms.Key): sqs.Queue {
-    const queueName = this.uniqueName(PROCESSING_DLQ_BASE_NAME);
-    const dlq = new sqs.Queue(this, 'ProcessingDLQ', {
-      queueName,
-      encryption: sqs.QueueEncryption.KMS,
-      encryptionMasterKey: kmsKey,
-      retentionPeriod: cdk.Duration.days(14),
-      removalPolicy: cdk.RemovalPolicy.DESTROY,
-    });
-
-    denyInsecureTransport(dlq);
-
-    return dlq;
-  }
-
   /** The schedule targets' dead-letter queue (#253), created on first use. */
   private scheduleDeadLetterQueue(): sqs.Queue {
     this.scheduleDlq ??= createScheduleDeadLetterQueue(this, {
@@ -332,33 +348,22 @@ export class VocIngestionStack extends VocStack {
     return this.scheduleDlq;
   }
 
-  private createProcessingQueue(kmsKey: kms.Key, dlq: sqs.Queue): sqs.Queue {
-    const queue = new sqs.Queue(this, 'ProcessingQueue', {
-      queueName: this.uniqueName('voc-processing-queue'),
-      encryption: sqs.QueueEncryption.KMS,
-      encryptionMasterKey: kmsKey,
-      // 6 x the processor timeout + its batching window (AWS Lambda SQS guidance, processor-timing.ts).
-      visibilityTimeout: PROCESSING_QUEUE_VISIBILITY_TIMEOUT,
-      deadLetterQueue: { queue: dlq, maxReceiveCount: 3 },
-      removalPolicy: cdk.RemovalPolicy.DESTROY,
-    });
-
-    denyInsecureTransport(queue);
-
-    return queue;
-  }
-
   private buildCommonEnv(
     watermarksTable: dynamodb.Table,
     rawDataBucket: s3.Bucket,
     apiSecrets: secretsmanager.Secret,
+    workspaceParameterBasePath: string,
     config: VocIngestionStackProps['config']
   ): Record<string, string> {
     return {
       WATERMARKS_TABLE: watermarksTable.tableName,
       PROCESSING_QUEUE_URL: this.processingQueue.queueUrl,
       RAW_DATA_BUCKET: rawDataBucket.bucketName,
+      // A deployment-wide run (an event that names no workspace) reads the shared secret, as before.
       SECRETS_ARN: apiSecrets.secretArn,
+      // A run in a workspace reads `{prefix}/{ws}/credentials/{plugin}` for the workspace its event names
+      // (plugins/_shared/base_ingestor.py); the same environment its role's read grant names.
+      ...workspaceParameterEnv(workspaceParameterBasePath),
       BRAND_NAME: config.brandName,
       POWERTOOLS_SERVICE_NAME: 'voc-ingestion',
       LOG_LEVEL: 'INFO',
@@ -387,11 +392,16 @@ export class VocIngestionStack extends VocStack {
     // ONE string names the schedule three times: on the Rule below, in the
     // role's events:DisableRule grant, and in INGEST_SCHEDULE_RULE_NAME, which
     // the circuit breaker inside the ingestor passes to DisableRule when the
-    // plugin keeps failing. Handing the breaker the resolved name (rather than
-    // letting it rebuild one) is what keeps all three in step under a
-    // deployment prefix too, and its absence tells the breaker there is no rule
-    // to disable. Built only when a rule actually exists, so an unscheduled
-    // plugin cannot spend name-length budget on a rule the app never creates.
+    // plugin's deployment-wide runs keep failing. The rule's tick also fans out
+    // to every workspace (plugins/_shared/base_ingestor.py `fan_out_once`), so
+    // that disable, like PUT /sources/{s}/disable, stops every workspace's
+    // scheduled runs too; a run in a workspace never disables it, its trip
+    // stops only that workspace's runs. Handing the breaker the
+    // resolved name (rather than letting it rebuild one) is what keeps all three
+    // in step under a deployment prefix too, and its absence tells the breaker
+    // there is no rule to disable. Built only when a rule actually exists, so an
+    // unscheduled plugin cannot spend name-length budget on a rule the app never
+    // creates.
     const scheduleRuleName = schedule
       ? this.uniqueName(`voc-ingest-${plugin.id}-schedule`)
       : undefined;
@@ -402,7 +412,12 @@ export class VocIngestionStack extends VocStack {
       SOURCE_PLATFORM: plugin.id,
       // The connector-version on every raw object the plugin archives (plugins/_shared/raw_archive.py).
       PLUGIN_VERSION: pluginVersion(plugin),
-      ...(scheduleRuleName ? { INGEST_SCHEDULE_RULE_NAME: scheduleRuleName } : {}),
+      // The tick's fan-out: its claim (voc-idempotency); voc-workspaces is in the common environment.
+      ...(scheduleRuleName ? { INGEST_SCHEDULE_RULE_NAME: scheduleRuleName, ...this.scheduledTickEnv } : {}),
+      // A browser plugin's browser and profile (ingestion-browser.ts); unset: aws.browser.v1, no profile.
+      ...(infra.browser ? this.browser.get().environment : {}),
+      // The GitHub App sign-in's token function (7.45.00, github_issues with the engineering agents; ingestion-roles.ts).
+      ...this.ingestorRoles.environmentFor(plugin.id),
     };
 
     // All plugins need aggregates table for run status tracking
@@ -411,29 +426,15 @@ export class VocIngestionStack extends VocStack {
     // Bundle plugin code from plugins/ directory
     const ingestorCode = this.bundlePluginCode(plugin.id, allPluginIds);
 
-    // Bedrock-capable and scheduled plugins get a dedicated, scoped role; the rest share one.
-    const role = this.ingestorRoles.roleFor(plugin.id, {
-      bedrock: infra.bedrock, browser: infra.browser, scheduleRuleName, jobNotices: infra.jobNotices,
-    });
+    // Bedrock-capable and scheduled plugins get a dedicated, scoped role; the rest share one. A scheduled role
+    // may query voc-workspaces' PLUGIN# partitions and invoke its OWN function (the tick's fan-out, and the
+    // app-review continuation parts, plugins/_shared/app_reviews_parts.py), built from the NAME: a grant that
+    // GetAtts the function would be a cycle (the function depends on this role's policy).
     const functionName = this.uniqueName(ingestorFunctionBaseName(plugin.id));
-
-    // A many-app run continues in a fresh invocation of its own function when it
-    // would not fit another app before the timeout (plugins/_shared/app_reviews_parts.py):
-    // the plugin declares it in its manifest (`infrastructure.ingestor.selfInvoke`).
-    // Only on the plugin's DEDICATED role (scheduled plugins have one), and only on
-    // its own function, built from the NAME: a grant that GetAtts the function
-    // would be a cycle (the function depends on this role's policy).
-    if (infra.selfInvoke && scheduleRuleName) {
-      role.addToPolicy(new iam.PolicyStatement({
-        actions: ['lambda:InvokeFunction'],
-        resources: [this.formatArn({
-          service: 'lambda',
-          resource: 'function',
-          resourceName: functionName,
-          arnFormat: cdk.ArnFormat.COLON_RESOURCE_NAME,
-        })],
-      }));
-    }
+    const role = this.ingestorRoles.roleFor(plugin.id, {
+      bedrock: infra.bedrock, browser: infra.browser ? this.browser.get() : undefined, webSearch: infra.webSearch,
+      scheduleRuleName, functionName, jobNotices: infra.jobNotices,
+    });
 
     const fn = new lambda.Function(this, `Ingestor${capitalize(plugin.id)}`, {
       functionName,

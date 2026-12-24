@@ -24,15 +24,39 @@ import {
   assistWorkerName, createAssistWorker, functionArnByName, grantAssistWorkerInvoke,
 } from './api-assist-workers';
 import type { ApiStackContext } from './api-context';
-import { AGGREGATES_VERSION_PARTITION, grantCacheVersionBump } from '../utils/cache-version-grants';
+import {
+  AGGREGATES_VERSION_PARTITION, grantCacheVersionBump, grantWorkspaceCacheVersionBump,
+  grantWorkspaceRadarBrandListRead,
+} from '../utils/cache-version-grants';
+import {
+  WORKSPACE_PARAMETER_BASE_PATH, grantWorkspaceDesignToolsReadWrite, grantWorkspaceParametersReadWrite,
+} from '../utils/workspace-secrets';
+import { CIRCUIT_ROW_PARTITIONS, WEB_REVIEW_METHOD_PARTITIONS } from './ingestion-roles';
 import { grantKeyScopedWrites, grantReadAndWrites } from '../utils/table-write-grants';
+import { INBOX_CLAIM_PARTITION } from '../utils/inbox-claims';
+import { WORKSPACE_DESIGN_PREFIX, WORKSPACE_RAW_LAYER_PREFIX } from './core-buckets';
 import { grantWorkspaceVersionDeletes } from '../utils/workspace-object-deletes';
+import {
+  grantRequestWorkspace, grantWorkspaceAttributeRead, grantWorkspaceResolution, PLUGIN_ROW_KEY, PLUGIN_ROW_PARTITIONS,
+} from '../utils/workspace-resolution-grants';
 import { briefingApiWiring } from './briefing-worker';
-import { grantImageModelProbe } from './api-marketplace';
-import { DESIGN_ICONS_PREFIX, LOGO_PREVIEW_PREFIX } from './design-capture';
+import { grantImageModelProbe, grantWebSearchModelProbe } from './api-marketplace';
+import { WEB_SEARCH_OFFERED_ENV, webSearchModelsInUse } from '../utils/web-search-models';
+import { DESIGN_ICONS_NAME, DESIGN_ICONS_PREFIX, LOGO_PREVIEW_NAME, LOGO_PREVIEW_PREFIX } from './design-capture';
 import { appVersion } from '../utils/connector-version';
-import { grantSilverHistoryPut } from '../utils/silver-history-grants';
+import { grantSilverHistoryPut, grantWorkspaceSilverHistoryPut } from '../utils/silver-history-grants';
 import { INBOUND_EMAIL_RULE_BASE_NAME, inboundEmailSettingsEnv } from '../utils/inbound-email';
+
+/**
+ * The `_last_run` watermark keys the scrapers API reads (lambda/shared/connector_last_import.py `last_run_key`), the
+ * deployment's and a workspace's (`WS#{ws}#…`): app reviews by app name, a review page by `target_{id}`, a web
+ * scraper by `scraper_{id}`. Nothing else of voc-watermarks.
+ */
+export const LAST_RUN_WATERMARK_KEYS = [
+  'app_reviews_ios#*_last_run', 'app_reviews_android#*_last_run', 'web_reviews#target_*_last_run', 'webscraper#scraper_*_last_run',
+  'WS#*#app_reviews_ios#*_last_run', 'WS#*#app_reviews_android#*_last_run', 'WS#*#web_reviews#target_*_last_run',
+  'WS#*#webscraper#scraper_*_last_run',
+] as const;
 
 export interface DataLambdas {
   /** Every plugin manifest on disk (enabled or not) — the webhooks read the enabled subset. */
@@ -65,12 +89,19 @@ export function createDataLambdas(ctx: ApiStackContext): DataLambdas {
     secretsArn, designIntegrationsSecretArn,
   } = ctx.props;
 
+  const { workspacesTable, userPool, radarTable } = ctx.props;
+
   // Metrics API
   const metricsRole = ctx.role('MetricsLambdaRole');
   feedbackTable.grantReadData(metricsRole);
   // Read-only: the metrics routes never write (lib/customer-data-deletes.test.ts).
   aggregatesTable.grantReadData(metricsRole);
   kmsKey.grantEncryptDecrypt(metricsRole);
+  // A request's X-Workspace-Id (docs/multi-workspace.md): its membership read in voc-workspaces, a platform admin's
+  // entry audited (AUDIT#WS#* puts only) and live-checked in Cognito, through the stack's one workspace-resolution
+  // policy (lib/utils/workspace-resolution-grants.ts). The workspace's own partitions of voc-feedback and
+  // voc-aggregates are in the read grants above.
+  const metricsWorkspaceEnv = grantRequestWorkspace(workspacesTable, metricsRole, userPool);
 
   const metricsLambda = new lambda.Function(stack, 'MetricsApi', {
     functionName: ctx.uniqueName(METRICS_API_FUNCTION_BASE_NAME),
@@ -89,6 +120,7 @@ export function createDataLambdas(ctx: ApiStackContext): DataLambdas {
       ALLOWED_ORIGIN: allowedOrigin,
       // GET /feedback/catalogue imports the writers' modules, which read the pipeline version at import.
       APP_VERSION: appVersion(),
+      ...metricsWorkspaceEnv,
       POWERTOOLS_SERVICE_NAME: 'voc-metrics-api',
       LOG_LEVEL: 'INFO',
     },
@@ -106,11 +138,17 @@ export function createDataLambdas(ctx: ApiStackContext): DataLambdas {
   const feedbackEditRole = ctx.role('FeedbackEditLambdaRole');
   feedbackTable.grant(feedbackEditRole, 'dynamodb:GetItem', 'dynamodb:Query', 'dynamodb:UpdateItem');
   aggregatesTable.grant(feedbackEditRole, 'dynamodb:GetItem', 'dynamodb:Query');
-  // The data_version bump after an edit (read-your-write for the read cache, docs/caching.md).
+  // The data_version bump after an edit (read-your-write for the read cache, docs/caching.md); an edit in a
+  // workspace bumps the workspace's own (`WS#{one id}#METRIC#meta`).
   grantCacheVersionBump(aggregatesTable, feedbackEditRole, AGGREGATES_VERSION_PARTITION);
+  grantWorkspaceCacheVersionBump(aggregatesTable, feedbackEditRole);
   kmsKey.grantEncryptDecrypt(feedbackEditRole);
-  // The review as it was before each edit (lambda/shared/silver_provenance.py): write-once Put under silver/ only.
+  // The review as it was before each edit (lambda/shared/silver_provenance.py): write-once Put under silver/ only,
+  // and a workspace's review under one workspace's ws/{ws}/silver/.
   grantSilverHistoryPut(rawDataBucket, feedbackEditRole);
+  grantWorkspaceSilverHistoryPut(rawDataBucket, feedbackEditRole);
+  // A request's X-Workspace-Id, as the metrics API resolves it (lib/utils/workspace-resolution-grants.ts).
+  const feedbackEditWorkspaceEnv = grantRequestWorkspace(workspacesTable, feedbackEditRole, userPool);
 
   const feedbackEditLambda = new lambda.Function(stack, 'FeedbackEditApi', {
     functionName: ctx.uniqueName(FEEDBACK_EDIT_API_FUNCTION_BASE_NAME),
@@ -128,6 +166,7 @@ export function createDataLambdas(ctx: ApiStackContext): DataLambdas {
       // pipeline_version (the enrichment provenance stays), so the app release is not needed here.
       RAW_DATA_BUCKET: rawDataBucket.bucketName,
       ALLOWED_ORIGIN: allowedOrigin,
+      ...feedbackEditWorkspaceEnv,
       POWERTOOLS_SERVICE_NAME: 'voc-feedback-edit-api',
       LOG_LEVEL: 'INFO',
     },
@@ -155,6 +194,18 @@ export function createDataLambdas(ctx: ApiStackContext): DataLambdas {
     actions: ['secretsmanager:GetSecretValue', 'secretsmanager:PutSecretValue'],
     resources: [secretsArn],
   }));
+  // A request's X-Workspace-Id (docs/multi-workspace.md; lambda/shared/workspace_request.py): its membership read,
+  // a platform admin's entry audited and live-checked (lib/utils/workspace-resolution-grants.ts), and the
+  // workspace's own parameters read and written (credentials, app connectors; decision 19). The deployment key,
+  // unconditioned, for the shared secret it reads and writes (encrypted with it).
+  const integrationsWorkspaceEnv = grantRequestWorkspace(workspacesTable, integrationsRole, userPool);
+  // Radar's brand claims, R3a: an app connector or review page in a workspace may name only its own listed brand.
+  grantWorkspaceRadarBrandListRead(radarTable, integrationsRole);
+  // Run now in a workspace runs only a plugin the workspace enabled: its PLUGIN# row's key, read (7.14.00).
+  grantWorkspaceAttributeRead(integrationsRole, workspacesTable, PLUGIN_ROW_KEY, PLUGIN_ROW_PARTITIONS);
+  kmsKey.grantEncryptDecrypt(integrationsRole);
+  const workspaceSecretsEnv = grantWorkspaceParametersReadWrite(
+    stack, integrationsRole, ctx.prefixed(WORKSPACE_PARAMETER_BASE_PATH), kmsKey);
   // The enable/disable routes and GET /sources/status toggle and describe a
   // per-plugin schedule rule: grant exactly the rules VocIngestionStack creates
   // (every enabled plugin whose ingestor declares a schedule), by their resolved
@@ -206,24 +257,41 @@ export function createDataLambdas(ctx: ApiStackContext): DataLambdas {
     environment: { SECRETS_ARN: secretsArn, ALLOWED_ORIGIN: allowedOrigin, POWERTOOLS_SERVICE_NAME: 'voc-integrations-api', LOG_LEVEL: 'INFO', DEPLOY_ACCOUNT_ID: cdk.Aws.ACCOUNT_ID, DEPLOY_REGION: cdk.Aws.REGION, PLUGIN_SECRET_DEFAULTS: JSON.stringify(pluginSecretDefaults), PLUGIN_SECRET_KEYS: JSON.stringify(secretConfigKeysByPlugin(allPlugins)), ENABLED_SOURCES: enabledSourcesEnv, ...ctx.prefixOnlyEnv({
       INGESTOR_FUNCTION_NAME_PATTERN: ctx.uniqueNamePattern(`voc-ingestor-${SOURCE_PLACEHOLDER}`),
       INGEST_SCHEDULE_RULE_NAME_PATTERN: ctx.uniqueNamePattern(`voc-ingest-${SOURCE_PLACEHOLDER}-schedule`),
-    }), AGGREGATES_TABLE: aggregatesTable.tableName },
+    }), AGGREGATES_TABLE: aggregatesTable.tableName, RADAR_TABLE: radarTable.tableName, ...integrationsWorkspaceEnv,
+    ...workspaceSecretsEnv },
     layers: [apiLayer],
     logGroup: ctx.logGroup('IntegrationsApiLogs', ctx.uniqueName('voc-integrations-api')),
   });
-  // SOURCE_RUN#<source> run rows (PutItem); a tripped circuit is cleared by deleting its CIRCUIT#<plugin> row
-  // (shared/plugin_circuit.py clear_circuit), the only delete this role makes.
+  // SOURCE_RUN#<source> run rows, deployment-wide and a workspace's WS#{ws}#SOURCE_RUN#<source> (PutItem); a tripped
+  // circuit is cleared by deleting its CIRCUIT#<plugin> row, or in a workspace its WS#{ws}#CIRCUIT#<plugin> row
+  // (shared/plugin_circuit.py clear_circuit, the workspace segment one id), the only delete this role makes: the
+  // ingestors' breaker rows, one list (lib/stacks/ingestion-roles.ts CIRCUIT_ROW_PARTITIONS).
   grantReadAndWrites(aggregatesTable, integrationsRole, ['PutItem']);
-  grantKeyScopedWrites(aggregatesTable, integrationsRole, ['DeleteItem'], ['CIRCUIT#*']);
+  grantKeyScopedWrites(aggregatesTable, integrationsRole, ['DeleteItem'], CIRCUIT_ROW_PARTITIONS);
+  // "Re-check methods" (DELETE /integrations/web_reviews/methods/{domain}): one site's learned-methods row, in the
+  // deployment's WEB_REVIEWS#METHODS or the request's workspace's WS#{ws}#WEB_REVIEWS#METHODS only; while the plugin is
+  // enabled. Its listing reads with the table's read grant above.
+  if (enabledPlugins.some((plugin) => plugin.id === 'web_reviews')) {
+    grantKeyScopedWrites(aggregatesTable, integrationsRole, ['DeleteItem'], WEB_REVIEW_METHOD_PARTITIONS);
+  }
 
   // Scrapers API
   const scrapersRole = ctx.role('ScrapersLambdaRole');
-  // SCRAPER_RUN#<id> run rows (PutItem); no update, no delete.
+  // SCRAPER_RUN#<id> run rows, deployment-wide and a workspace's WS#{ws}#SCRAPER_RUN#<id> (PutItem); no update, no delete.
+  // The deployment key's encrypt and decrypt, unconditioned: the shared secret and the tables it reaches.
   grantReadAndWrites(aggregatesTable, scrapersRole, ['PutItem']);
-  kmsKey.grantEncryptDecrypt(scrapersRole);
   scrapersRole.addToPolicy(new iam.PolicyStatement({
     actions: ['secretsmanager:GetSecretValue', 'secretsmanager:PutSecretValue'],
     resources: [secretsArn],
   }));
+  kmsKey.grantEncryptDecrypt(scrapersRole);
+  // X-Workspace-Id as the integrations API resolves it; a workspace's scraper configs are its WS#{ws}#PLUGIN_CONFIG
+  // row in voc-aggregates (the PutItem above), its credentials its own parameters.
+  const scrapersWorkspaceEnv = grantRequestWorkspace(workspacesTable, scrapersRole, userPool);
+  // A scraper's run in a workspace needs the webscraper plugin enabled there: its PLUGIN# row's key, read (7.14.00).
+  grantWorkspaceAttributeRead(scrapersRole, workspacesTable, PLUGIN_ROW_KEY, PLUGIN_ROW_PARTITIONS);
+  const scrapersWorkspaceSecretsEnv = grantWorkspaceParametersReadWrite(
+    stack, scrapersRole, ctx.prefixed(WORKSPACE_PARAMETER_BASE_PATH), kmsKey);
   // POST /scrapers/{id}/run invokes the webscraper ingestor by its exact name
   // (the same string handed down as WEBSCRAPER_FUNCTION_NAME).
   const webscraperFunctionName = ctx.uniqueName('voc-ingestor-webscraper');
@@ -232,6 +300,20 @@ export function createDataLambdas(ctx: ApiStackContext): DataLambdas {
     resources: [functionArnByName(ctx, webscraperFunctionName)],
   }));
   grantClaudeModels(scrapersRole, 'invoke');
+  // When each connector and scraper last imported, scheduled or manual (GET /scrapers/connectors `last_import_at`,
+  // GET /scrapers `last_run`; lambda/shared/connector_last_import.py): their `_last_run` watermarks only, by name
+  // (voc-watermarks is VocCoreStack's), the deployment's and each workspace's keys (`WS#*`: which workspace is the
+  // route's, read through the workspace layer in the request's scope). Read-only; the table's key is the stack's own,
+  // which the role already uses.
+  const watermarksTableName = ctx.uniqueName('voc-watermarks');
+  scrapersRole.addToPolicy(new iam.PolicyStatement({
+    sid: 'ScrapersLastImports', actions: ['dynamodb:BatchGetItem'],
+    resources: [stack.formatArn({ service: 'dynamodb', resource: 'table', resourceName: watermarksTableName })],
+    conditions: {
+      'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [...LAST_RUN_WATERMARK_KEYS] },
+      Null: { 'dynamodb:LeadingKeys': 'false' },
+    },
+  }));
   // No Marketplace grant: the scrapers API invokes only allowlisted TEXT models,
   // never the Marketplace-listed image model (lib/stacks/api-marketplace.ts).
 
@@ -239,6 +321,8 @@ export function createDataLambdas(ctx: ApiStackContext): DataLambdas {
   // (shared/assist_jobs.py — put, consistent get, conditional update only) and
   // the 15-minute twin that runs the model call.
   jobsTable.grant(scrapersRole, ...ASSIST_JOB_TABLE_ACTIONS);
+  // Radar's brand claims, R3a: a scraper in a workspace may name only its own listed brand.
+  grantWorkspaceRadarBrandListRead(radarTable, scrapersRole);
   const scrapersWorkerName = assistWorkerName(ctx, SCRAPERS_ASSIST_FUNCTION_BASE_NAME);
   grantAssistWorkerInvoke(ctx, scrapersRole, scrapersWorkerName);
 
@@ -254,7 +338,8 @@ export function createDataLambdas(ctx: ApiStackContext): DataLambdas {
     // this just keeps the Lambda from dying before that.
     timeout: cdk.Duration.seconds(120),
     memorySize: 1536, // CPU-bound: memory buys vCPU; keep CPU <= 60% of the share
-    environment: { SECRETS_ARN: secretsArn, AGGREGATES_TABLE: aggregatesTable.tableName, WEBSCRAPER_FUNCTION_NAME: webscraperFunctionName, ALLOWED_ORIGIN: allowedOrigin, POWERTOOLS_SERVICE_NAME: 'voc-scrapers-api', LOG_LEVEL: 'INFO', JOBS_TABLE: jobsTable.tableName, [ASSIST_WORKER_ENV]: scrapersWorkerName },
+    environment: { SECRETS_ARN: secretsArn, AGGREGATES_TABLE: aggregatesTable.tableName, RADAR_TABLE: radarTable.tableName, WEBSCRAPER_FUNCTION_NAME: webscraperFunctionName, ALLOWED_ORIGIN: allowedOrigin, POWERTOOLS_SERVICE_NAME: 'voc-scrapers-api', LOG_LEVEL: 'INFO', JOBS_TABLE: jobsTable.tableName, [ASSIST_WORKER_ENV]: scrapersWorkerName,
+      WATERMARKS_TABLE: watermarksTableName, ...scrapersWorkspaceEnv, ...scrapersWorkspaceSecretsEnv },
     layers: [apiLayer],
     logGroup: ctx.logGroup('ScrapersApiLogs', ctx.uniqueName('voc-scrapers-api')),
   };
@@ -265,7 +350,8 @@ export function createDataLambdas(ctx: ApiStackContext): DataLambdas {
 
   // Manual Import API
   const manualImportRole = ctx.role('ManualImportLambdaRole');
-  // MANUAL_IMPORT#<job> rows and import runs (shared/import_runs.py): Put + Update, no delete.
+  // MANUAL_IMPORT#<job> rows and import runs (shared/import_runs.py): Put + Update, no delete. In a workspace (7.67.00)
+  // its runs are its WS#{ws}#IMPORT_RUN rows and its source profiles its own settings row, in the same grants.
   grantReadAndWrites(aggregatesTable, manualImportRole, ['PutItem', 'UpdateItem']);
   kmsKey.grantEncryptDecrypt(manualImportRole);
   // A CSV dataset upload (issue #411, docs/csv-import.md) reads the rows it names to tell new,
@@ -278,6 +364,14 @@ export function createDataLambdas(ctx: ApiStackContext): DataLambdas {
   // Write-only under raw/ (IAM-1): archives go to raw/<source>/, raw/manual_import/, raw/csv_upload/ and
   // raw/json_upload/ (shared/ingest_archive.py, this handler). No read and no delete: only voc-retention deletes.
   rawDataBucket.grantPut(manualImportRole, 'raw/*');
+  // An import in a workspace (7.67.00, docs/import-wizard.md) keeps the same archives under that workspace's own bronze
+  // layer, ws/{one workspace id}/raw/ (shared/raw_versions.py raw_root), write-once by the bucket's policy.
+  rawDataBucket.grantPut(manualImportRole, `${WORKSPACE_RAW_LAYER_PREFIX}*`);
+  // X-Workspace-Id (7.67.00) as the scrapers API resolves it: the stack's one workspace-resolution policy (membership
+  // reads, a platform admin's entry audited) and the live platform-admin check in Cognito.
+  const manualImportWorkspaceEnv = grantRequestWorkspace(workspacesTable, manualImportRole, userPool);
+  // Radar's brand claims, R3a: an upload in a workspace may name only its own listed brand.
+  grantWorkspaceRadarBrandListRead(radarTable, manualImportRole);
   // CSV/JSON/confirm apply the source's PII policy before archive + queue.
   manualImportRole.addToPolicy(piiDetectionStatement());
 
@@ -292,6 +386,7 @@ export function createDataLambdas(ctx: ApiStackContext): DataLambdas {
     memorySize: 1024, // CPU-bound: memory buys vCPU; keep CPU <= 60% of the share
     environment: {
       AGGREGATES_TABLE: aggregatesTable.tableName,
+      RADAR_TABLE: radarTable.tableName,
       FEEDBACK_TABLE: feedbackTable.tableName,
       PROCESSING_QUEUE_URL: processingQueueUrl,
       RAW_DATA_BUCKET: rawDataBucket.bucketName,
@@ -299,6 +394,7 @@ export function createDataLambdas(ctx: ApiStackContext): DataLambdas {
       // The connector-version on every raw object this Lambda writes (shared/raw_versions.py).
       APP_VERSION: appVersion(),
       ...PII_REDACTION_ENV,
+      ...manualImportWorkspaceEnv,
       ALLOWED_ORIGIN: allowedOrigin,
       POWERTOOLS_SERVICE_NAME: 'voc-manual-import-api',
       LOG_LEVEL: 'INFO',
@@ -333,10 +429,12 @@ export function createDataLambdas(ctx: ApiStackContext): DataLambdas {
 
   // Settings API
   const settingsRole = ctx.role('SettingsLambdaRole');
-  // Settings rows, jobs, the erasure lock (conditional PutItem): Put + Update. Its one delete is the morning-brief
-  // subscriber row (BRIEFSUB / USER#<sub>, shared/briefing_subscription.py) when a user turns the brief off.
+  // Settings rows, jobs, the erasure lock (conditional PutItem): Put + Update. Its deletes: the morning-brief
+  // subscriber row (BRIEFSUB / USER#<sub>, shared/briefing_subscription.py) when a user turns the brief off, and a
+  // workspace inbox's claim of its address (E1, EMAIL_INBOX#{local} / META, shared/workspace_routing.py release_inbox,
+  // conditional on the row naming the workspace) when its admins turn it off. Its put is the PutItem above.
   grantReadAndWrites(aggregatesTable, settingsRole, ['PutItem', 'UpdateItem']);
-  grantKeyScopedWrites(aggregatesTable, settingsRole, ['DeleteItem'], ['BRIEFSUB']);
+  grantKeyScopedWrites(aggregatesTable, settingsRole, ['DeleteItem'], ['BRIEFSUB', INBOX_CLAIM_PARTITION]);
   kmsKey.grantEncryptDecrypt(settingsRole);
   // POST /settings/categories/reprocess starts the worker asynchronously.
   const categoryReprocessFunctionName = ctx.uniqueName(CATEGORY_REPROCESS_FUNCTION_BASE_NAME);
@@ -360,7 +458,9 @@ export function createDataLambdas(ctx: ApiStackContext): DataLambdas {
   // Assist jobs (category generation):
   // the job row in the jobs table (shared/assist_jobs.py).
   jobsTable.grant(settingsRole, ...ASSIST_JOB_TABLE_ACTIONS);
-  grantClaudeModels(settingsRole, 'invoke');
+  // (stream: Check tools on the chat surface calls ConverseStream, as the assistant does: shared/model_capacity.py
+  // _streamed_tool_call, 7.66.00; the custom models' statements ride the same variant's policies)
+  grantClaudeModels(settingsRole, 'stream');
   // POST /settings/model/test and GET /settings/model/capacity read the account's
   // Bedrock tokens-per-minute quotas (shared/model_capacity.py). Read-only, and
   // ListServiceQuotas supports no resource-level permission, hence `*`.
@@ -376,6 +476,10 @@ export function createDataLambdas(ctx: ApiStackContext): DataLambdas {
   acknowledgeNag(settingsRole, serviceQuotasReadSuppressions);
   // Administration → AI models → Image generation: test call, access status, Marketplace (api-marketplace.ts).
   grantImageModelProbe(settingsRole);
+  // Administration → AI models → Review pages: Bedrock web search (the GPT models' surface): its Test, only while
+  // an enabled plugin reads with those models; the same fact offers the surface (WEB_SEARCH_MODELS_OFFERED below).
+  const webSearchModels = webSearchModelsInUse(ctx.stack, enabledPlugins);
+  if (webSearchModels) grantWebSearchModelProbe(settingsRole);
   // Design system (docs/company-context.md): the Figma/GitHub tokens are
   // written by PUT /settings/design-system/integrations and read only by the
   // reference refresh — never returned to a caller. Explicit statement, not
@@ -384,19 +488,44 @@ export function createDataLambdas(ctx: ApiStackContext): DataLambdas {
     actions: ['secretsmanager:GetSecretValue', 'secretsmanager:PutSecretValue'],
     resources: [designIntegrationsSecretArn],
   }));
+  // A workspace's own Figma/GitHub tokens (company context per workspace, part 2b): its credentials parameter
+  // `/voc/ws/{ws}/credentials/_design_tools`, never the deployment's secret (lambda/api/settings_handler.py
+  // `_workspace_tokens`, `_save_workspace_tokens`).
+  const designToolsEnv = grantWorkspaceDesignToolsReadWrite(
+    stack, settingsRole, ctx.prefixed(WORKSPACE_PARAMETER_BASE_PATH), kmsKey);
   // Design-system uploads (screenshots/HTML via presigned PUT, the logo) under
   // company-context/ only. Read + put; removing a reference archives it and keeps
-  // the uploaded object (keep-all) — only its logo preview is deleted (below).
+  // the uploaded object (keep-all) — only its read copies are deleted (below).
   rawDataBucket.grantRead(settingsRole, 'company-context/*');
   rawDataBucket.grantPut(settingsRole, 'company-context/*');
   // The ONE delete: archiving a reference removes the copies made when it was read (its logo PREVIEW and
   // sanitised SVG, and its copied icons; shared/design_logo.py delete_previews), every version of them
-  // (lib/utils/workspace-object-deletes.ts). Nothing else under company-context/ is deleted (keep-all).
-  grantWorkspaceVersionDeletes(rawDataBucket, settingsRole,
-    [`${LOGO_PREVIEW_PREFIX}*`, `${DESIGN_ICONS_PREFIX}*`]);
+  // (lib/utils/workspace-object-deletes.ts), the deployment's and, since part 2b, a tenant workspace's under its own
+  // `ws/{ws}/company-context/design/` (one id in the pattern). Nothing else under either is deleted (keep-all).
+  grantWorkspaceVersionDeletes(rawDataBucket, settingsRole, [
+    `${LOGO_PREVIEW_PREFIX}*`, `${DESIGN_ICONS_PREFIX}*`,
+    `${WORKSPACE_DESIGN_PREFIX}${LOGO_PREVIEW_NAME}*`, `${WORKSPACE_DESIGN_PREFIX}${DESIGN_ICONS_NAME}*`,
+  ]);
+  // A tenant workspace's design objects (company context per workspace, part 2a): read and put under its own
+  // `ws/{ws}/company-context/design/`, the keys the code builds from the resolved workspace (lambda/shared/
+  // design_assets.py `design_prefix`). One statement, the object actions only: the bucket listing and the bucket key's
+  // encrypt / decrypt come with the `company-context/*` grants above.
+  settingsRole.addToPolicy(new iam.PolicyStatement({
+    actions: ['s3:GetObject', 's3:PutObject'],
+    resources: [rawDataBucket.arnForObjects(`${WORKSPACE_DESIGN_PREFIX}*`)],
+  }));
   // The morning brief (docs/briefing.md): Refresh queues, the caller's own email subscription.
   const briefing = briefingApiWiring(stack, ctx.uniqueName, kmsKey, ctx.props.userPool);
   briefing.grant(settingsRole);
+  // PUT /settings/appearance is a platform admin's (the deployment's one colour scheme, docs/multi-workspace.md):
+  // the live check reads the caller's groups and account (lambda/shared/platform_admin_gate.py), in the pool
+  // `USER_POOL_ID` names (set with the briefing environment below).
+  // The same live check lets a platform admin enter a workspace (the resolved-problems routes act in the caller's
+  // workspace, lambda/shared/request_workspace.py): the membership reads and the entry's audit row. The erasure
+  // routes (POST and GET /settings/erasure, lambda/shared/erasure_scope.py) resolve X-Workspace-Id through the same
+  // policy for a member admin only (no platform-admin entry); the job's deletes stay voc-retention's.
+  ctx.props.userPool.grant(settingsRole, 'cognito-idp:AdminListGroupsForUser', 'cognito-idp:AdminGetUser');
+  const workspaceResolutionEnv = grantWorkspaceResolution(ctx.props.workspacesTable, settingsRole);
 
   const settingsProps: lambda.FunctionProps = {
     functionName: settingsFunctionName,
@@ -411,6 +540,7 @@ export function createDataLambdas(ctx: ApiStackContext): DataLambdas {
     memorySize: 1769, // CPU-bound: memory buys vCPU; keep CPU <= 60% of the share
     environment: {
       AGGREGATES_TABLE: aggregatesTable.tableName,
+      ...workspaceResolutionEnv,
       // The category reprocess worker lives in VocProcessingStack. Named, not
       // imported: the deterministic physical name needs no cross-stack export,
       // and this stack already deploys after Processing.
@@ -418,12 +548,14 @@ export function createDataLambdas(ctx: ApiStackContext): DataLambdas {
       RETENTION_FUNCTION: retentionFunctionName,
       DESIGN_CAPTURE_FUNCTION: designCaptureFunctionName,
       DESIGN_INTEGRATIONS_SECRET_ARN: designIntegrationsSecretArn,
+      ...designToolsEnv,
       RAW_DATA_BUCKET: rawDataBucket.bucketName,
       ALLOWED_ORIGIN: allowedOrigin,
       POWERTOOLS_SERVICE_NAME: 'voc-settings-api',
       LOG_LEVEL: 'INFO',
       JOBS_TABLE: jobsTable.tableName,
       [ASSIST_WORKER_ENV]: settingsWorkerName,
+      [WEB_SEARCH_OFFERED_ENV]: webSearchModels ? 'true' : 'false',
       ...briefing.environment,
       // Settings → Email inbox (docs/email-intake.md); nothing when the inbox is off.
       ...inboundEmailSettingsEnv(stack.node, () => ctx.uniqueName(INBOUND_EMAIL_RULE_BASE_NAME)),

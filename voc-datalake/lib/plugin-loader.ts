@@ -87,17 +87,24 @@ const IngestorInfraSchema = z.object({
   // can call Bedrock. See ingestion-stack.ts createIngestorLambda().
   bedrock: z.boolean().optional().default(false),
   // Opt-in capability: when true, the dedicated role may start, drive and stop
-  // sessions of the AWS-managed AgentCore browser (aws.browser.v1) — the
-  // web_reviews plugin. See ingestion-roles.ts.
+  // sessions of the deployment's AgentCore browser (its Web Bot Auth browser, or
+  // aws.browser.v1 with -c webReviewsBotAuth=false) and save its profile — the
+  // web_reviews plugin. See ingestion-browser.ts and ingestion-roles.ts.
   browser: z.boolean().optional().default(false),
-  // Opt-in capability: when true, a run that reaches its time budget continues in a
-  // new invocation of the plugin's OWN function (plugins/_shared/app_reviews_parts.py),
-  // so its dedicated role gets `lambda:InvokeFunction` on exactly that function.
-  selfInvoke: z.boolean().optional().default(false),
+  // Opt-in capability: when true, the dedicated role may call the Responses API on bedrock-mantle with the
+  // allowlisted OpenAI GPT models (lib/utils/web-search-models.ts) and Amazon Bedrock web search's search and
+  // cached fetch (never ExternalWebAccess), in the deployment's region, and AgentCore Web Search on the region's
+  // AWS-managed tool — a web_reviews target whose method is `bedrock_web_search` or `auto`. See ingestion-roles.ts.
+  webSearch: z.boolean().optional().default(false),
   // Opt-in capability: when true, a run the API started tells its starter when it ends (shared/job_notices.py,
   // docs/realtime.md), so the plugin gets a DEDICATED role carrying VocCoreStack's `jobs` publish policy and
   // the Event API's host in its environment. Never the shared role.
   jobNotices: z.boolean().optional().default(false),
+  // Gone (docs/multi-workspace.md): every scheduled role may invoke its own function (the tick's fan-out, the
+  // continuation parts) and an unscheduled one may not, so the opt-in decides nothing any more. Refused rather
+  // than ignored, so a manifest still relying on it fails its load instead of silently losing the grant.
+  selfInvoke: z.never({ error: 'infrastructure.ingestor.selfInvoke is gone: a scheduled ingestor may invoke itself' })
+    .optional(),
 });
 
 /** A webhook receiver's MemorySize when its manifest names none. */

@@ -92,7 +92,18 @@ export const VARIABLE_PAYLOAD: Readonly<Record<string, string>> = {
 export const CPU_NOT_MEASURED: Readonly<Record<string, string>> = {
   'voc-cdn-signing-keys': 'deploy-time custom resource (Node), runs once per deploy',
   'voc-admin-bootstrap': 'deploy-time custom resource, runs once per deploy',
+  'voc-review-registries-seed': 'deploy-time custom resource, runs once per deploy',
+  'voc-source-policy-seed': 'deploy-time custom resource, runs once per deploy',
   'voc-fixture-provider': 'deploy-time verification-fixture custom resource (only with the fixture context flag)',
+  // A born deployment's platform retention row (3h-S12a, retention-defaults-seed.ts): only with the projects' switch.
+  'voc-retention-defaults-seed': 'deploy-time custom resource, runs once per deploy (only with -c workspacesNative)',
+  // A born deployment's plans backfill mark (8.00.00, plans-backfill-seed.ts): only with the projects' switch.
+  'voc-plans-backfill-seed': 'deploy-time custom resource, runs once per deploy (only with -c workspacesNative)',
+  'voc-model-pin': 'deploy-time custom resource, runs once per deploy (only with -c defaultModelId)',
+  // The engineering runtime's Bedrock data retention and Fable price (engineering-fable-retention.ts,
+  // engineering-fable-price.ts): a few API calls a deploy.
+  'voc-fable-retention': 'deploy-time custom resource, runs once per deploy',
+  'voc-fable-price': 'deploy-time custom resource, runs once per deploy',
 };
 
 /** The class of a function by stem (anything unlisted is `standard`). */
@@ -331,6 +342,9 @@ export const RAISED_FOR_PEAK_MEMORY: Readonly<Record<string, number>> = {
 export const UNCHANGED: Readonly<Record<string, number | null>> = {
   // VocApiStack
   'voc-feedback-edit-api': 256,
+  // The workspaces API (6.07.00, docs/multi-workspace.md): one Query or two GetItems per call, the first call after
+  // sign-in; the size of voc-users-api, whose reads are alike (unmeasured, new).
+  'voc-workspaces-api': 512,
   'voc-manual-import-processor': 1024,
   'voc-job-persona-generator': 1024,
   'voc-job-document-generator': 1024,
@@ -353,11 +367,19 @@ export const UNCHANGED: Readonly<Record<string, number | null>> = {
   'VocCoreStack/CustomS3AutoDeleteObjectsCustomResourceProviderHandler9D90184F': 128,
   'VocCoreStack/CdnSigningKeysProviderframeworkonEventF83ACC63': null,
   'VocCoreStack/BucketNotificationsHandler050a0587b7544547bf325f094a3db8347ECC3691': null,
-  // The app pool's message trigger (core-auth.ts): two GetItems and a string render, but its cold start took 2.5 s
-  // at 128 MB (2.9 s billed, 2026-11-14 on a workshop event) against Cognito's 5 s trigger budget: one step up,
-  // like the board triggers.
-  'VocCoreStack/CustomMessageLambda448F9FBF': 256,
+  'VocCoreStack/CustomMessageLambda448F9FBF': null,
   'VocCoreStack/AdminBootstrapProviderframeworkonEventF4719509': null,
+  // The stack's AwsCustomResource provider (7.48.00): one DeleteItem per deploy, the review registries' marker reset
+  // (review-registries-marker.ts), at the CDK default.
+  'VocCoreStack/AWS679f53fac002430cb0da5b7982bd22872D164C4C': null,
+  // The review registries marker's seed (7.93.00, review-registries-marker.ts): one Query and at most one PutItem on
+  // the resource's create, at the CDK default, and its provider's framework function.
+  'voc-review-registries-seed': null,
+  'VocCoreStack/ReviewRegistriesMarkerSeedProviderframeworkonEvent198F05CA': null,
+  // The default PII policy's seed (7.122.00, source-policy-default-seed.ts): two describes and at most one PutItem on
+  // the resource's create, at the CDK default, and its provider's framework function.
+  'voc-source-policy-seed': null,
+  'VocCoreStack/SourcePolicyDefaultSeedProviderframeworkonEvent24632E34': null,
   // The model agreements (BedrockModelAgreements under the id ImageModelAccess, bedrock-access-stack.ts):
   // deploy-time custom resource for the image model (5.45.00) and every Claude model, the CDK default.
   'VocCoreStack/ImageModelAccessModelAgreementLambda252AEB5F': null,
@@ -381,6 +403,12 @@ export const UNCHANGED: Readonly<Record<string, number | null>> = {
   'voc-memory-retention': 512,
   // Per-source retention / erasure: I/O-bound paged deletes, no model calls (unmeasured, new in KVD).
   'voc-retention': 512,
+  // A workspace's export (phase 4, docs/multi-workspace.md): DEFLATE of every row is CPU-bound, and a 64 MB part is
+  // buffered before it goes up; one vCPU, the Python cap (the design's 2048 MB would buy RAM, not speed; unmeasured, new).
+  'voc-workspace-export': 1769,
+  // A workspace's hard delete (phase 4d-2): paged Queries, batch deletes and one tombstone put per item, I/O-bound;
+  // the aggregator's key function runs per item to list its counters (unmeasured, new).
+  'voc-workspace-delete': 1024,
   'voc-agent-nodes': 1024,
   'voc-agent-persona-panel': 1024,
   // Plan mode: one step of an approved assistant plan (Node, built from lambda/stream; the same
@@ -388,6 +416,37 @@ export const UNCHANGED: Readonly<Record<string, number | null>> = {
   'voc-plan-step': 1024,
   // Radar release scan: web search + a few model calls per brand, I/O-bound; unmeasured, new in 5.04.00.
   'voc-radar-scan': 512,
+  // Cost per workspace's daily rollup: a few Logs Insights queries polled, a row per workspace-day; I/O-bound, no
+  // model call (unmeasured, new).
+  'voc-cost-rollup': 256,
+  // The leadership view's daily rollup (7.70.00): paged projected Queries of every live project, a few at once, and one
+  // whole item per scope; I/O-bound, no model call (unmeasured, new).
+  'voc-adoption-rollup': 512,
+  // A trial workspace's end (7.71.00): a few GetItems, one Query and one write per plugin and live form; I/O-bound, no
+  // model call (unmeasured, new).
+  'voc-trial-expiry': 256,
+  // The engineering agents (on by default, docs/autonomous-engineering.md), none measured yet: the connector broker,
+  // the GitHub Apps' token function (one RS256 signature and a few GitHub requests a call), the GitHub Issues settings
+  // function (a few Secrets Manager calls and one EventBridge call), the bus's inbox router and board API, all
+  // I/O-bound; the report builder reads a run's rows and recorded objects (each at most 4 MB).
+  'voc-engineering-broker': 256,
+  'voc-engineering-app-tokens': 256,
+  'voc-engineering-issues-config': 256,
+  'voc-engineering-router': 256,
+  'voc-engineering-board': 256,
+  'voc-engineering-reports': 512,
+  // The runtime's supervisor, its start function and its delivery function (one code, I/O-bound session calls), and
+  // the checkout cache's writer (a container image that clones a repository, lib/stacks/engineering-cache.ts).
+  'voc-engineering-runtime': 512,
+  'voc-engineering-start': 512,
+  'voc-engineering-delivery': 512,
+  'voc-engineering-cache': 2048,
+  // The Bedrock data retention and Fable price custom resources (engineering-fable-retention.ts): a few API calls a
+  // deploy, at Lambda's default size, and their CDK provider frameworks.
+  'voc-fable-retention': null,
+  'voc-fable-price': null,
+  'VocProcessingStack/EngineeringRuntimeFableRetentionProviderframeworkonEventBFC3640E': null,
+  'VocProcessingStack/EngineeringRuntimeFablePriceProviderframeworkonEvent79FDCCB7': null,
   // VocWebSearchStack
   'VocWebSearchStack/AWS679f53fac002430cb0da5b7982bd22872D164C4C': 512,
 };

@@ -7,7 +7,7 @@
  * used: WAF, SnapStart, provisioned concurrency, NAT gateways, Elastic IPs, interface VPC endpoints, EC2
  * instances, ECS services, RDS, ElastiCache, DAX, OpenSearch, MSK, Redshift, DocumentDB, Neptune, Global
  * Accelerator, PROVISIONED DynamoDB or Kinesis capacity, an API Gateway cache cluster, a CloudFront
- * dedicated IP, a hosted zone the app creates (rules: test-support/fixed-cost-rules.ts).
+ * dedicated IP, a hosted zone the app creates, a CloudWatch alarm the app creates (rules: test-support/fixed-cost-rules.ts).
  * Each finding names the resource and says "fixed monthly cost: off by default (TENETS.md, tenet 7);
  * make it opt-in behind a context flag".
  *
@@ -21,18 +21,27 @@
  *
  * COUNTED_FIXED_COSTS (same file) holds the default synth to its per-resource monthly costs: exactly one
  * customer-managed KMS key (the accepted baseline) and the known Secrets Manager baseline, which may only shrink.
+ *
+ * runtimeFixedCostFindings (same file) holds the app to creating no counted resource at RUN time, which no template
+ * would show: no role may hold `kms:CreateKey` or `secretsmanager:CreateSecret`. Since decision 19
+ * (docs/multi-workspace.md) a workspace's credentials are SSM Parameter Store SecureStrings, standard tier, with no
+ * monthly fee; the one runtime create there was, a Secrets Manager secret per workspace (about $0.40 a month each),
+ * is gone.
  */
 import { afterAll, describe, expect, it } from 'vitest';
 
 import { ALL_FEATURES_CONTEXT } from './test-support/all-features-context';
-import { countedFixedCostFindings, FIXED_COST_REMEDY, fixedCostFindings, OPT_IN_FIXED_COSTS, type FixedCostFinding } from './test-support/fixed-cost-rules';
-import { cleanupAssemblyDirs, synthApp, type SynthResult } from './test-support/synth-app';
+import {
+  countedFixedCostFindings, FIXED_COST_REMEDY, fixedCostFindings, OPT_IN_FIXED_COSTS, runtimeFixedCostFindings,
+  type FixedCostFinding,
+} from './test-support/fixed-cost-rules';
+import { cleanupAssemblyDirs, HARD_DELETE_BUILD, synthApp, type SynthResult } from './test-support/synth-app';
 import { byCodeUnit } from './utils/compare';
 
 // Module-level synths like lib/app-template-gates.test.ts (~8-10 s each, out of process).
 const SHAPES: readonly (readonly [string, SynthResult])[] = [
   ['default', synthApp()],
-  ['allFeatures', synthApp({ ...ALL_FEATURES_CONTEXT })],
+  ['allFeatures', synthApp({ ...ALL_FEATURES_CONTEXT }, undefined, HARD_DELETE_BUILD)],
 ];
 const OPT_IN_SHAPES: readonly (readonly [string, SynthResult, readonly RegExp[]])[] = Object.entries(OPT_IN_FIXED_COSTS)
   .map(([flag, { context, expected }]) => [flag, synthApp({ ...context }), expected] as const);
@@ -51,6 +60,36 @@ describe.each(SHAPES)('the %s synth', (_shape, result) => {
   it('holds exactly one KMS key and no more secrets than the baseline (COUNTED_FIXED_COSTS): reuse the Core key, lower a baseline that shrank', () => {
     const templates = result.stackNames.map((stack) => ({ stack, template: result.template(stack) }));
     expect(countedFixedCostFindings(templates)).toStrictEqual([]);
+  });
+
+  it('creates no key and no secret at run time (decision 19: a workspace\'s credentials are SSM parameters)', () => {
+    const templates = result.stackNames.map((stack) => ({ stack, template: result.template(stack) }));
+    expect(runtimeFixedCostFindings(templates)).toStrictEqual([]);
+  });
+});
+
+describe('runtimeFixedCostFindings', () => {
+  const policy = (id: string, Action: unknown, Resource: unknown, Effect = 'Allow') => [{ stack: 'S', template: {
+    Resources: { [id]: { Type: 'AWS::IAM::Policy', Properties: { PolicyDocument: { Statement: [{ Effect, Action, Resource }] } } } },
+  } }];
+
+  it('finds any runtime create of a key or a secret, on whatever role and resource, the former per-workspace one too', () => {
+    expect(runtimeFixedCostFindings(policy('OtherRoleDefaultPolicyAAAA', 'secretsmanager:*', '*'))).toStrictEqual([
+      expect.stringMatching(/^S\/OtherRoleDefaultPolicyAAAA may secretsmanager:CreateSecret on "\*" — .*decision 19/),
+    ]);
+    expect(runtimeFixedCostFindings(policy('WorkspacesLambdaRoleDefaultPolicyAAAA', 'secretsmanager:CreateSecret',
+      'arn:aws:secretsmanager:us-east-1:1:secret:voc/ws/*'))).toHaveLength(1);
+    expect(runtimeFixedCostFindings(policy('KeyMakerDefaultPolicyAAAA', ['kms:CreateKey'], '*'))).toStrictEqual([
+      expect.stringMatching(/^S\/KeyMakerDefaultPolicyAAAA may kms:CreateKey on "\*"/),
+    ]);
+    expect(runtimeFixedCostFindings(policy('AnyDefaultPolicyAAAA', '*', '*'))).toHaveLength(2);
+  });
+
+  it('ignores a Deny and every other action', () => {
+    expect(runtimeFixedCostFindings(policy('GuardDefaultPolicyAAAA', 'secretsmanager:CreateSecret', '*', 'Deny')))
+      .toStrictEqual([]);
+    expect(runtimeFixedCostFindings(policy('ReaderDefaultPolicyAAAA', ['ssm:PutParameter', 'kms:Encrypt'], '*')))
+      .toStrictEqual([]);
   });
 });
 

@@ -19,12 +19,14 @@ import { Template } from 'aws-cdk-lib/assertions';
 import { z } from 'zod';
 
 import { VocApiStack } from '../stacks/api-stack';
+import { WORKSPACE_HARD_DELETE_CONTEXT } from '../utils/workspace-hard-delete';
 import { apiStackDependencyProps, indexedTableFactory } from './api-stack-fixture';
 import { applyAppAspects } from '../utils/app-aspects';
 import { byCodeUnit } from '../utils/compare';
 import { itemAt } from './guards';
 import { LambdaEnvironmentSchema } from './template-resources';
 import { IamStatementSchema, isAuditRowGuardStatement } from './iam-statements';
+import { corePolicyStatementsOf, rememberCoreStack } from './core-held-policies';
 
 /** The only routes that may be served without credentials.
  *
@@ -96,6 +98,9 @@ export const CUSTOM_AUTHORIZER_ROUTE_PREFIXES = ['/mcp'];
  *  authorization invariant until it is added here. */
 export const INTENTIONALLY_PUBLIC_WEBHOOK_ROUTES = [
   'POST /webhooks/github_issues',
+  // A workspace's own endpoint (docs/multi-workspace.md, "Public and non-user entry points"): the {ws} value is only
+  // the key of its stored META, the signature checked with that workspace's own webhook secret.
+  'POST /webhooks/github_issues/{ws}',
 ];
 
 export const PLUGINS_DIR = join(__dirname, '..', '..', 'plugins');
@@ -156,7 +161,16 @@ export function synthApiTemplate(
   enabledSources: string[] = [],
   deploymentPrefix?: string,
 ): Template {
-  return Template.fromStack(buildApiStack(context, enabledSources, deploymentPrefix));
+  return apiStackTemplate(buildApiStack(context, enabledSources, deploymentPrefix));
+}
+
+/** `stack`'s template, with its dependency stack recorded: that stack holds the roles' VocCoreStack policies
+ *  (core-held-policies.ts, {@link rolePermissionsOf}). */
+export function apiStackTemplate(stack: VocApiStack): Template {
+  const template = Template.fromStack(stack);
+  const deps = stack.node.root.node.tryFindChild('TestDeps');
+  if (deps instanceof cdk.Stack) rememberCoreStack(template, deps);
+  return template;
 }
 
 // Synthesizing is the expensive part of the suite and most tests want the same
@@ -188,11 +202,25 @@ export function apiTemplatePrefixed(): Template {
   return cachedPrefixed;
 }
 
+/** The API stack with `-c workspaceHardDelete=true` (lib/utils/workspace-hard-delete.ts): its routes granted. */
+let cachedHardDelete: Template | undefined;
+export function apiTemplateHardDelete(): Template {
+  cachedHardDelete ??= synthApiTemplate({ [WORKSPACE_HARD_DELETE_CONTEXT]: true });
+  return cachedHardDelete;
+}
+
 /** The transitional first-deploy shape. */
 let cachedFlagged: Template | undefined;
 export function apiTemplateFlagged(): Template {
   cachedFlagged ??= synthApiTemplate({ skipFeedbackFormItemRoutes: true });
   return cachedFlagged;
+}
+
+/** No plugins and `-c engineeringAgents=false` (they deploy by default): what a deployment without them holds. */
+let cachedEngineeringOff: Template | undefined;
+export function apiTemplateEngineeringOff(): Template {
+  cachedEngineeringOff ??= synthApiTemplate({ engineeringAgents: false });
+  return cachedEngineeringOff;
 }
 
 /** `-c environment=dev`, the shape that loosens `allowedOrigin` to '*'. Cached
@@ -507,6 +535,16 @@ export function serviceEnvironment(template: Template, serviceName: string): Rec
   return fn ?? {};
 }
 
+/** Expects the API Lambda whose service is `serviceName` (role fragment `roleFragment`) to resolve a request's
+ *  `X-Workspace-Id` as the stack's domain APIs do (lib/utils/workspace-resolution-grants.ts grantRequestWorkspace):
+ *  the live platform-admin check's Cognito reads, `WORKSPACES_TABLE` and `USER_POOL_ID`. */
+export function expectRequestWorkspace(template: Template, roleFragment: string, serviceName: string): void {
+  expect(policyStatementsOf(template, roleFragment).flatMap((s) => s.actions))
+    .toStrictEqual(expect.arrayContaining(['cognito-idp:AdminListGroupsForUser', 'cognito-idp:AdminGetUser']));
+  expect(Object.keys(serviceEnvironment(template, serviceName)))
+    .toStrictEqual(expect.arrayContaining(['WORKSPACES_TABLE', 'USER_POOL_ID']));
+}
+
 const PolicyStatementsSchema = z.object({
   Properties: z.object({
     PolicyDocument: z.object({ Statement: z.array(IamStatementSchema) }),
@@ -529,11 +567,22 @@ export function policyStatementsOf(template: Template, roleFragment: string): Ro
   expect(policy, `no IAM policy found for ${roleFragment}`).toBeDefined();
   if (policy === undefined) return [];
   return PolicyStatementsSchema.parse(policy[1]).Properties.PolicyDocument.Statement
-    .filter((s) => !isAuditRowGuardStatement(s)).map((s) => ({
-    actions: Array.isArray(s.Action) ? s.Action : [s.Action],
-    resource: JSON.stringify(s.Resource),
-    condition: s.Condition,
-  }));
+    .filter((s) => !isAuditRowGuardStatement(s)).map(toRolePolicyStatement);
+}
+
+/** One raw statement as {@link RolePolicyStatement}. */
+function toRolePolicyStatement(s: z.infer<typeof IamStatementSchema>): RolePolicyStatement {
+  return { actions: Array.isArray(s.Action) ? s.Action : [s.Action], resource: JSON.stringify(s.Resource), condition: s.Condition };
+}
+
+/** {@link policyStatementsOf} and the statements of the VocCoreStack policies the role imports (core-held-policies.ts):
+ *  every grant of a VocApiStack role whose grants are split across the two stacks (8.00.00). `roleFragment` is the
+ *  role's logical id prefix, as its default policy's; `corePolicies`, when given, keeps only the VocCoreStack policies
+ *  whose logical ids start with one of them (a suite about one policy's statements leaves the role's others out). */
+export function rolePermissionsOf(template: Template, roleFragment: string,
+  corePolicies?: readonly string[]): RolePolicyStatement[] {
+  return [...policyStatementsOf(template, roleFragment),
+    ...corePolicyStatementsOf(template, roleFragment, corePolicies).map(toRolePolicyStatement)];
 }
 
 /** Sorted, de-duplicated actions starting with `prefix` across `statements`. */

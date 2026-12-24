@@ -48,7 +48,7 @@ function authorizationOf(route: string): { authorizationType: string; hasAuthori
 /** A Cognito-protected method: the user-pool authorization type AND an authorizer. */
 const COGNITO = { authorizationType: 'COGNITO_USER_POOLS', hasAuthorizerId: true };
 
-describe('VocApiStack authorization invariant', () => {
+describe('VocApiStack authorization invariant', { timeout: SYNTH_TIMEOUT_MS }, () => {
   it('leaves only the allowlisted widget and ballot routes unauthenticated', () => {
     // The COUNT as well as the contents, and here rather than in one of the
     // per-feature describes below: seven is the number a change to either public
@@ -56,7 +56,7 @@ describe('VocApiStack authorization invariant', () => {
     // being restated once per feature that touches those routes. A throttle, a
     // CORS value or a rewired resource tree is not an authorization change — this
     // is the single guard that says so for all of them.
-    // Seven since 7.04.00: the widget's funnel beacons got their own route (POST …/events, its own throttle).
+    // Seven since 7.55.00: the widget's funnel beacons got their own route (POST …/events, its own throttle).
     expect(INTENTIONALLY_PUBLIC_ROUTES).toHaveLength(7);
     // Nine: the MCP OAuth discovery documents (4) and facade (5), INTENTIONALLY_PUBLIC_OAUTH_ROUTES.
     expect(INTENTIONALLY_PUBLIC_OAUTH_ROUTES).toHaveLength(9);
@@ -119,7 +119,7 @@ describe('VocApiStack authorization invariant', () => {
     });
 
     expect(
-      withWebhook.map((id) => `POST /webhooks/${id}`),
+      withWebhook.flatMap((id) => [`POST /webhooks/${id}`, `POST /webhooks/${id}/{ws}`]),
       'The set of plugins declaring a webhook changed. Webhook methods are unauthenticated by design, '
       + 'so update INTENTIONALLY_PUBLIC_WEBHOOK_ROUTES deliberately rather than widening the assertion.',
     ).toStrictEqual(INTENTIONALLY_PUBLIC_WEBHOOK_ROUTES);
@@ -278,8 +278,12 @@ describe('stack and callers stay in step', () => {
   // `/iframe` is recovered only from that module's DOCBLOCK, which names the literal
   // path. Deleting a comment line there reduced this to checking
   // `/feedback-forms/{form_id}` while staying green.
-  // The API client's entry was `/{form_id}/submissions` until 7.04.00 removed the SPA's submissions call (the
-  // builder's results replace it); `/{form_id}/stats` is the template-literal path it still builds.
+  //
+  // The API client's path is `…/stats` since 7.55.00: the SPA no longer reads
+  // `…/submissions` (the v1 submissions dialog is gone; the route stays for the
+  // assistant's get_feedback_form_submissions), and the builder's v2 requests are
+  // api/feedbackFormsV2Api.ts's, under the item's `{proxy+}`
+  // (api-stack-feedback-forms-v2.test.ts).
   it.each([
     ['the API client', join('frontend', 'src', 'api', 'client.ts'),
       '/feedback-forms/{form_id}/stats'],
@@ -467,7 +471,7 @@ describe('stack and callers stay in step', () => {
   });
 });
 
-describe('skipFeedbackFormItemRoutes (transitional upgrade flag)', () => {
+describe('skipFeedbackFormItemRoutes (transitional upgrade flag)', { timeout: SYNTH_TIMEOUT_MS }, () => {
   const flagged = apiTemplateFlagged;
 
   it('omits the item routes so the old {proxy+} can be retired first', () => {

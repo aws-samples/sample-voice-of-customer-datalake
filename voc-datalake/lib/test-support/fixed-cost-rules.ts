@@ -12,6 +12,9 @@
  * `-c mcpReservedConcurrency`). Record sets in an EXISTING hosted zone (the inbound-email intake
  * imports its zone by id) are pay-per-query too.
  */
+import { z } from 'zod';
+
+import { SUPERVISOR_ALARM_FLAG } from '../stacks/engineering-runtime';
 import { PERFORMANCE_TIER_CONTEXT_KEY } from '../utils/performance-tier';
 import { SNAPSTART_CONTEXT_KEY, SNAPSTART_FUNCTION_IDS } from '../utils/snapstart';
 import { WAF_CONTEXT_KEY } from '../utils/waf';
@@ -50,7 +53,13 @@ const FIXED_COST_TYPES: readonly (readonly [string, string])[] = [
   ['AWS::Neptune::', 'a Neptune cluster resource (hourly)'],
   ['AWS::GlobalAccelerator::', 'a Global Accelerator (hourly)'],
   ['AWS::DAX::', 'a DynamoDB Accelerator (DAX) cluster (hourly)'],
+  // AgentCore Runtime is pay per session (each session's CPU and memory while it lives): only capacity reserved
+  // ahead of use is a fixed cost. A custom browser bills per session too, and a browser profile is S3 storage.
+  ['AWS::BedrockAgentCore::CapacityProvider', 'an AgentCore capacity provider (capacity reserved ahead of use)'],
   ['AWS::Route53::HostedZone', 'a hosted zone created by the app (monthly; import an existing zone by id instead)'],
+  // Alerting's own alarms are made at run time, once an administrator turns it on (docs/deployment.md), never by the app.
+  ['AWS::CloudWatch::Alarm', 'a CloudWatch alarm (monthly per alarm)'],
+  ['AWS::CloudWatch::CompositeAlarm', 'a CloudWatch composite alarm (monthly per alarm)'],
 ];
 
 const matchesType = (type: string, pattern: string): boolean => (
@@ -72,6 +81,12 @@ const BILLED_ENDPOINTS: ReadonlyMap<unknown, string> = new Map([
 ]);
 const interfaceEndpoint: Rule = (type, properties) => (
   type === 'AWS::EC2::VPCEndpoint' ? BILLED_ENDPOINTS.get(properties.VpcEndpointType) : undefined
+);
+
+// A runtime on a capacity provider runs on reserved capacity; one without (the engineering agents') bills per session.
+const agentCoreCapacity: Rule = (type, properties) => (
+  type === 'AWS::BedrockAgentCore::Runtime' && properties.CapacityProviderConfiguration !== undefined
+    ? 'an AgentCore runtime on a capacity provider (capacity reserved ahead of use)' : undefined
 );
 
 const snapStart: Rule = (type, properties) => (
@@ -125,7 +140,7 @@ const cloudFrontDedicatedIp: Rule = (type, properties) => (
 );
 
 const RULES: readonly Rule[] = [
-  byType, interfaceEndpoint, snapStart, provisionedConcurrency, dynamoProvisioned, kinesisProvisioned, apiGatewayCache, cloudFrontDedicatedIp,
+  byType, interfaceEndpoint, agentCoreCapacity, snapStart, provisionedConcurrency, dynamoProvisioned, kinesisProvisioned, apiGatewayCache, cloudFrontDedicatedIp,
 ];
 
 /** One fixed-cost finding: where, and the message the gate prints. */
@@ -176,9 +191,11 @@ export interface CountedFixedCost {
  * - `AWS::SecretsManager::Secret`: 3 today (about $0.40 a month each), a known baseline: the plugin-credentials
  *   secret (lib/stacks/ingestion-stack.ts) and the design-integrations and CDN signing-key secrets
  *   (lib/stacks/core-cdn.ts). A later release moves them to SSM Parameter Store (SecureString, no monthly fee) and
- *   brings this number to zero.
+ *   brings this number to zero. These are the secrets CDK creates; the app creates none at run time
+ *   ({@link runtimeFixedCostFindings}): since decision 19 a workspace's credentials are SSM Parameter Store
+ *   SecureStrings (standard tier, no monthly fee), not one secret per workspace.
  *
- * The single-flag opt-in shapes (`snapStart`, `enableWaf`, `performanceTier`) are not counted: their registries above list
+ * The opt-in shapes (`snapStart`, `enableWaf`, `performanceTier`, `engineeringSupervisorAlarm`) are not counted: their registries above list
  * hourly-priced resources only. Every free context-gated feature is in the all-features synth, so a key or secret
  * one of those adds still fails here.
  */
@@ -220,6 +237,63 @@ export function countedFixedCostFindings(templates: readonly StackTemplate[]): s
   });
 }
 
+/**
+ * The create actions of the counted types ({@link COUNTED_FIXED_COSTS}): a role allowed one of them could add a
+ * monthly cost the template count never sees, so NO role may hold one (TENETS.md, tenet 7). Until decision 19 the
+ * workspaces API created one Secrets Manager secret per workspace (about $0.40 a month each); a workspace's
+ * credentials are now SSM Parameter Store SecureStrings (standard tier, no monthly fee), so the app creates no key
+ * and no secret at run time. A feature that truly needs one is an owner decision that changes this rule. `*`
+ * actions count too.
+ */
+const COUNTED_CREATE_ACTIONS: readonly string[] = ['kms:CreateKey', 'secretsmanager:CreateSecret'];
+
+const PolicyStatementsSchema = z.object({
+  PolicyDocument: z.object({ Statement: z.array(z.looseObject({
+    Effect: z.string().optional(), Action: z.union([z.string(), z.array(z.string())]).optional(), Resource: z.unknown(),
+  })) }),
+});
+const PolicyResourceSchema = z.object({
+  Type: z.enum(['AWS::IAM::Policy', 'AWS::IAM::ManagedPolicy']), Properties: PolicyStatementsSchema,
+});
+const RoleResourceSchema = z.object({
+  Type: z.literal('AWS::IAM::Role'), Properties: z.object({ Policies: z.array(PolicyStatementsSchema).optional() }),
+});
+
+/** One Allow of a counted create action: `<stack>/<policy or role id>`, the action, and the resources it names. */
+interface CountedCreateGrant { readonly where: string; readonly action: string; readonly resources: readonly string[] }
+
+const grantsCountedCreate = (action: string, wanted: string): boolean => (
+  action === wanted || action === '*' || action === `${wanted.split(':')[0]}:*`
+);
+
+function countedCreateGrants({ stack, template }: StackTemplate): CountedCreateGrant[] {
+  return Object.entries(TemplateResourcesSchema.parse(template.Resources ?? {})).flatMap(([id, raw]) => {
+    const policy = PolicyResourceSchema.safeParse(raw);
+    const role = RoleResourceSchema.safeParse(raw);
+    const documents = policy.success ? [policy.data.Properties] : (role.data?.Properties.Policies ?? []);
+    return documents.flatMap((document) => document.PolicyDocument.Statement)
+      .filter((statement) => (statement.Effect ?? 'Allow') === 'Allow')
+      .flatMap((statement) => COUNTED_CREATE_ACTIONS
+        .filter((wanted) => [statement.Action ?? []].flat().some((action) => grantsCountedCreate(action, wanted)))
+        .map((action) => ({
+          where: `${stack}/${id}`, action,
+          resources: [statement.Resource].flat().map((resource) => JSON.stringify(resource)),
+        })));
+  });
+}
+
+/**
+ * One message per grant of a counted create action ({@link COUNTED_CREATE_ACTIONS}: none is allowed), across every
+ * stack of one synth shape.
+ */
+export function runtimeFixedCostFindings(templates: readonly StackTemplate[]): string[] {
+  return templates.flatMap(countedCreateGrants)
+    .map((grant) => `${grant.where} may ${grant.action} on ${grant.resources.join(', ')} — a key or secret made at `
+      + 'run time bills monthly (TENETS.md, tenet 7) and the template count cannot see it; reuse an existing one '
+      + '(a credential belongs in an SSM Parameter Store SecureString, docs/multi-workspace.md decision 19), or '
+      + 'record the owner decision that changes this rule (lib/test-support/fixed-cost-rules.ts)');
+}
+
 const SNAPSTART_FINDINGS = SNAPSTART_FUNCTION_IDS.map((id) => new RegExp(`^AWS::Lambda::Function (GlobalMcp)?${id}[0-9A-F]{8}$`));
 
 // lib/utils/waf.ts: the CLOUDFRONT ACL (VocWebSearchStack), the REGIONAL ACL and its stage association (VocApiStack).
@@ -242,4 +316,10 @@ export const OPT_IN_FIXED_COSTS: Readonly<Record<string, OptInFixedCost>> = {
   // `-c performanceTier=true` (lib/utils/performance-tier.ts): every fixed-cost opt-in at once, SnapStart and WAF.
   // (It also turns on Cognito Plus, which is billed per active user, not a fixed cost, so the gate has nothing to find.)
   performanceTier: { context: { [PERFORMANCE_TIER_CONTEXT_KEY]: 'true' }, expected: [...SNAPSTART_FINDINGS, ...WAF_FINDINGS] },
+  // `-c engineeringSupervisorAlarm=true`, with the engineering agents (lib/stacks/engineering-runtime.ts): one
+  // CloudWatch alarm on the engineering supervisor's errors.
+  [SUPERVISOR_ALARM_FLAG]: {
+    context: { engineeringAgents: 'true', [SUPERVISOR_ALARM_FLAG]: 'true' },
+    expected: [/^AWS::CloudWatch::Alarm EngineeringRuntimeSupervisorErrorsAlarm[0-9A-F]{8}$/],
+  },
 };

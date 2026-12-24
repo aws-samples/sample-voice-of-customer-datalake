@@ -12,7 +12,8 @@
  *     Secrets Manager: https://docs.aws.amazon.com/secretsmanager/latest/userguide/security-encryption.html). DynamoDB lists `kms:GenerateDataKeyWithoutPlaintext`, `kms:ReEncryptFrom` and
  *     `kms:ReEncryptTo` among the permissions it needs on a customer managed key
  *     (https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/encryption.usagenotes.html), so a policy that grants any
- *     `dynamodb:` action keeps exactly those, ONLY through DynamoDB (`kms:ViaService`
+ *     `dynamodb:` action, or (7.619.00) is attached to a role another of whose policies does (a KMS grant CDK moved to
+ *     the role's overflow policy), keeps exactly those, ONLY through DynamoDB (`kms:ViaService`
  *     `dynamodb.<region>.amazonaws.com`): the role itself cannot call them. The asymmetric data-key-pair
  *     variants (`kms:GenerateDataKeyPair*`) are dropped: no integrated service uses them for SSE.
  *   - S3 bucket grants: `s3:GetObject*` → `s3:GetObject` (GetObject, HeadObject, presigned GETs, ranged
@@ -29,14 +30,20 @@
  *     CfnTable (the resource token is followed back through its Reference, so a cross-stack grant keeps its
  *     export). A resource whose table cannot be found is left as it is, so cdk-nag still reports it.
  *
+ *   - every action of {@link DROPPED_ACTIONS} (`s3:PutObjectVersionTagging`, which grantPut carries) → removed from
+ *     every Allow of a wrapped CfnPolicy, an explicit `addToPrincipalPolicy` grant of it included: no role here may
+ *     tag a version (D1). A role's inline `Policies` (on its CfnRole) are not wrapped; lib/app-exact-grants.test.ts
+ *     holds the whole app to it.
+ *
  * How. Each CfnPolicy's document is wrapped at the END of the app (bin/voc-datalake.ts) in a resolvable that
  * renders the original L2 PolicyDocument (statement minimization, `@aws-cdk/aws-iam:minimizePolicies`, and
  * its post-processing still apply) and rewrites the rendered statements while their tokens are still
  * unresolved. A statement added to a wrapped policy after the call is rewritten too (the rewrite happens at
- * resolution), but a policy CREATED after it is not: CDK creates a role's default policy on its first grant, so
- * call it once every stack is built. cdk-nag reads the same resolved document, so it sees the exact grants.
+ * resolution); a policy CREATED after it is wrapped by its aspect at synthesis (7.618.00: CDK's overflow policies
+ * of a role past IAM's inline size), but call it once every stack is built all the same: CDK creates a role's default
+ * policy on its first grant. cdk-nag reads the same resolved document, so it sees the exact grants.
  */
-import { Reference, Stack, Tokenization, type IResolvable, type IResolveContext } from 'aws-cdk-lib';
+import { AspectPriority, Aspects, Reference, Stack, Tokenization, type IResolvable, type IResolveContext } from 'aws-cdk-lib';
 import * as dynamodb from 'aws-cdk-lib/aws-dynamodb';
 import * as iam from 'aws-cdk-lib/aws-iam';
 import type { IConstruct } from 'constructs';
@@ -53,6 +60,13 @@ export const EXACT_ACTIONS = {
   's3:Abort*': [],
   's3:DeleteObject*': ['s3:DeleteObject'],
 } satisfies Readonly<Record<string, readonly string[]>>;
+
+/**
+ * Exact actions a grant carries that no role here uses, removed from every wrapped policy: `s3:PutObjectVersionTagging`
+ * (grantPut's): no code tags a version, and a version tagged with the export or the voice scratch tag would expire by
+ * that tag's rule (D1; 7.594.00, beside the raw bucket's denies in core-buckets.ts).
+ */
+const DROPPED_ACTIONS: ReadonlySet<string> = new Set(['s3:PutObjectVersionTagging']);
 
 /** The grant wildcards this module replaces. */
 type GrantWildcard = keyof typeof EXACT_ACTIONS;
@@ -104,6 +118,7 @@ const needsFor = (policy: IConstruct): GrantNeeds[] => policy.node.scopes.flatMa
 function exactActions(actions: readonly string[], needs: readonly GrantNeeds[], extra: Set<string>): string[] {
   const out = new Set<string>();
   for (const action of actions) {
+    if (DROPPED_ACTIONS.has(action)) continue;
     if (!isGrantWildcard(action)) {
       out.add(action);
       continue;
@@ -213,12 +228,57 @@ const usesDynamoDb = (statements: readonly unknown[]) => statements.some((raw) =
     && actionsOf(parsed.data).some((action) => action.startsWith('dynamodb:'));
 });
 
+/** An unconditioned Allow carrying a KMS wildcard that has DynamoDB-only actions ({@link DYNAMODB_KMS_ACTIONS}). */
+const hasDynamoKmsWildcard = (raw: unknown): boolean => {
+  const parsed = StatementSchema.safeParse(raw);
+  return parsed.success && (parsed.data.Effect ?? 'Allow') === 'Allow' && parsed.data.Condition === undefined
+    && actionsOf(parsed.data).some((action) => isGrantWildcard(action) && DYNAMODB_KMS_ACTIONS[action] !== undefined);
+};
+
+type IdentityPolicy = iam.CfnPolicy | iam.CfnManagedPolicy;
+const isIdentityPolicy = (construct: IConstruct): construct is IdentityPolicy =>
+  construct instanceof iam.CfnPolicy || construct instanceof iam.CfnManagedPolicy;
+
+/** The roles `policy` is attached to, each as its reference resolves (`{"Ref":"<logical id>"}`). */
+const rolesOf = (policy: IdentityPolicy): string[] => {
+  // (a lazy list token, CDK's roles of the policy: resolved whole)
+  const resolved: unknown = Stack.of(policy).resolve(policy.roles);
+  return Array.isArray(resolved) ? resolved.map((role) => JSON.stringify(role)) : [];
+};
+
+/** A policy's document as written, before the rewrite (a wrapped one's original: resolving the wrapper would read its
+ *  roles' policies again). */
+const documentAsWritten = (policy: IdentityPolicy): unknown => {
+  const document: unknown = policy.policyDocument;
+  return document instanceof ExactGrantsDocument ? document.original : document;
+};
+
+/**
+ * (7.619.00) Whether a role `policy` is attached to grants a `dynamodb:` action in any identity policy of its stack:
+ * CDK's overflow (`<role>/OverflowPolicy<n>`) may take a table's KMS grant without the table's own statements, and the
+ * role still reads the table through DynamoDB, which needs the DynamoDB-only KMS actions of its key.
+ */
+function rolesUseDynamoDb(policy: IConstruct): boolean {
+  if (!isIdentityPolicy(policy)) return false;
+  const roles = new Set(rolesOf(policy));
+  if (roles.size === 0) return false;
+  const stack = Stack.of(policy);
+  return stack.node.findAll().some((other) => isIdentityPolicy(other) && other !== policy
+    && Stack.of(other) === stack && rolesOf(other).some((role) => roles.has(role))
+    && usesDynamoDbIn(stack.resolve(documentAsWritten(other))));
+}
+
+const usesDynamoDbIn = (document: unknown): boolean =>
+  isRecord(document) && Array.isArray(document.Statement) && usesDynamoDb(document.Statement);
+
 /** The rendered document with every grant wildcard replaced (see the module comment). */
 function rewriteRenderedDocument(rendered: unknown, policy: IConstruct, context: IResolveContext): unknown {
   if (!isRecord(rendered) || !Array.isArray(rendered.Statement)) return rendered;
   const statements: unknown[] = rendered.Statement;
   const needs = needsFor(policy);
-  const viaDynamoDb = usesDynamoDb(statements);
+  // (the policy's own statements first; else any policy of the same roles, read only when this one has a KMS wildcard)
+  const viaDynamoDb = usesDynamoDb(statements)
+    || (statements.some(hasDynamoKmsWildcard) && rolesUseDynamoDb(policy));
   const out: unknown[] = [];
   for (const raw of statements) {
     if (!isRecord(raw)) {
@@ -243,7 +303,7 @@ function rewriteRenderedDocument(rendered: unknown, policy: IConstruct, context:
 class ExactGrantsDocument implements IResolvable {
   public readonly creationStack: string[] = [];
 
-  constructor(private readonly original: unknown, private readonly policy: IConstruct) {}
+  constructor(readonly original: unknown, private readonly policy: IConstruct) {}
 
   public resolve(context: IResolveContext): unknown {
     return rewriteRenderedDocument(renderOriginal(this.original, context), this.policy, context);
@@ -259,10 +319,26 @@ function renderOriginal(original: unknown, context: IResolveContext): unknown {
   return Tokenization.isResolvable(original) ? original.resolve(context) : original;
 }
 
-/** Wrap every identity policy under `scope` (call it once, after every stack is built). */
+/** Wrap `construct`'s document when it is an identity policy not wrapped yet: a role's or user's policy (`CfnPolicy`)
+ *  or a managed one (`CfnManagedPolicy`, CDK's `<role>/OverflowPolicy<n>` among them). */
+function wrapIdentityPolicy(construct: IConstruct): void {
+  if (!(construct instanceof iam.CfnPolicy || construct instanceof iam.CfnManagedPolicy)
+    || construct.policyDocument instanceof ExactGrantsDocument) return;
+  construct.policyDocument = new ExactGrantsDocument(construct.policyDocument, construct);
+}
+
+/**
+ * Wrap every identity policy under `scope` (call it once, after every stack is built).
+ *
+ * (7.618.00) A role whose default policy grows past IAM's inline size is split by CDK at synthesis, in the role's
+ * own mutating aspect, into managed policies created after this call: so an aspect wraps each policy the walk reaches
+ * that is not wrapped yet, and a statement moved to an overflow policy keeps its exact grants (before, its
+ * `kms:GenerateDataKey*` and `kms:ReEncrypt*` failed cdk-nag's AwsSolutions-IAM5 and stopped the deploy). The overflow
+ * is a new child of its role, which the walk reaches after the role at any priority; the priority is
+ * `AspectPriority.READONLY` (7.619.00) so that on one node the wrap comes after every other aspect, one that writes the
+ * policy's document anew included (exact-grants.test.ts pins it).
+ */
 export function applyExactGrants(scope: IConstruct): void {
-  for (const construct of scope.node.findAll()) {
-    if (!(construct instanceof iam.CfnPolicy) || construct.policyDocument instanceof ExactGrantsDocument) continue;
-    construct.policyDocument = new ExactGrantsDocument(construct.policyDocument, construct);
-  }
+  scope.node.findAll().forEach(wrapIdentityPolicy);
+  Aspects.of(scope).add({ visit: wrapIdentityPolicy }, { priority: AspectPriority.READONLY });
 }

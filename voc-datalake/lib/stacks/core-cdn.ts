@@ -1,8 +1,8 @@
 /**
  * VocCoreStack's CloudFront layer: the SPA distribution with its security
  * headers, the CloudFront URL-signing key pair (issue #229), the private
- * /avatars/* and /prototypes/* behaviors, the public /widget/* behavior (the feedback
- * widget customers' pages load), and the design-integrations secret.
+ * /avatars/*, /prototypes/* and prototype-draft behaviors, the public /widget/*
+ * behavior (the feedback widget customers' pages load), and the design-integrations secret.
  * Created on the stack itself (not a child construct), so logical ids are unchanged.
  */
 import * as cdk from 'aws-cdk-lib';
@@ -25,18 +25,33 @@ import {
   cloudFrontWafOffSuppressions,
   cloudfrontDefaultCertSuppressions,
 } from '../utils/nag-suppressions';
-import { PROTOTYPE_BASE_CSP, prototypeCspFunctionCode } from '../utils/prototype-csp';
+import { PROTOTYPE_BASE_CSP, PROTOTYPE_DRAFT_CSP, prototypeCspFunctionCode } from '../utils/prototype-csp';
 import { realtimeConnectSrc } from '../utils/realtime';
+import { voiceConnectSrc, voicePersonasEnabled } from '../utils/voice-personas';
 import type { DataProtection } from '../utils/data-protection';
+import type { Construct } from 'constructs';
+import { WORKSPACE_AVATAR_OBJECTS } from './core-buckets';
+import { engineeringAgentsEnabled } from './engineering-broker';
+import { WORKSPACE_ID_PATTERN } from './core-buckets';
+
+/** The distribution's path patterns for a workspace's prototypes and their drafts (3h-S7), the raw bucket's
+ *  `ws/{ws}/prototypes/…` keys one to one (lambda/shared/prototypes.py `_signed_prototype_path`): exactly one
+ *  workspace id (`WORKSPACE_ID_PATTERN`, 26 `?`), never `*`, which also matches `/` and would reach a path such as
+ *  `/ws/<ws>/raw/prototypes/…` (decision 1, as the grants do). */
+const WORKSPACE_PROTOTYPE_PATH = `/ws/${WORKSPACE_ID_PATTERN}/prototypes/*`;
+const WORKSPACE_PROTOTYPE_DRAFT_PATH = `/ws/${WORKSPACE_ID_PATTERN}/prototypes/*/drafts/*`;
+
+/** The CloudFront path of one workspace id's avatars (3h-S6): `/ws/ws_{26 ?}/avatars/*`, the key pattern itself. */
+export const WORKSPACE_AVATARS_PATH = `/${WORKSPACE_AVATAR_OBJECTS}`;
 
 /**
- * The CDN path of an uploaded company logo, signed-only like `/avatars/*`. It matches the shape of an upload's
- * key, `company-context/design/logo_<12 characters>.<any extension>` (shared/company_logo.py
- * `_UPLOADED_LOGO_KEY_RE`), so a design reference's `logo_preview_*` image is never served. The exact rule
- * (12 hex, png/jpg/webp) is the signer's (lambda/auth/logo_signing.py UPLOADED_LOGO_KEY): only such a key is
- * ever signed.
+ * Where the SPA's forms may post (`form-action`): the app itself and, with the engineering agents on (7.45.00), the one
+ * origin `https://github.com`, the target of the GitHub App manifest form (Agents → Connections: the browser posts the
+ * server's manifest to github.com's "new App" page; no other form leaves the app). Without them, the app alone.
  */
-export const COMPANY_LOGO_PATH_PATTERN = '/company-context/design/logo_????????????.*';
+function spaFormActions(scope: Construct): string {
+  return engineeringAgentsEnabled(scope) ? "'self' https://github.com" : "'self'";
+}
 
 /** The public feedback widget's behavior (`/widget/feedback-widget.js`, frontend/widgetAssetPlugin.ts). */
 export const WIDGET_PATH_PATTERN = '/widget/*';
@@ -82,6 +97,11 @@ export function createCoreCdn(ctx: CoreBuildContext, inputs: CdnInputs): CoreCdn
   // CLOUDFRONT DISTRIBUTIONS
   // ============================================
   
+  // The voice personas (on by default where Nova Sonic runs, 7.69.00, docs/voice-personas.md): the SPA connects to the AgentCore
+  // Runtime's WebSocket host, named explicitly (CSP3 lets an https: source match wss:, not every older browser does),
+  // and may ask for the microphone on its own origin. Without the flag both headers stay exactly as they were.
+  const voice = voicePersonasEnabled(stack);
+  const voiceConnect = voice ? ` ${voiceConnectSrc(stack.region)}` : '';
   // The SPA's security headers. The public widget's policy (WidgetHeadersPolicy, below) carries them too.
   const spaSecurityHeaders: cloudfront.ResponseSecurityHeadersBehavior = {
     contentSecurityPolicy: {
@@ -93,7 +113,7 @@ export function createCoreCdn(ctx: CoreBuildContext, inputs: CdnInputs): CoreCdn
       // the /prototypes/* behavior's own PrototypeHeadersPolicy (script-src 'unsafe-inline')
       // still governs script execution inside that framed document; this only permits the
       // cross-document load itself.
-      contentSecurityPolicy: `default-src 'none'; font-src 'self' data:; img-src 'self' data:; script-src 'self';manifest-src 'self'; style-src 'unsafe-inline' 'self'; style-src-elem 'unsafe-inline' 'self'; object-src 'none'; frame-src 'self'; connect-src 'self' https://*.amazoncognito.com https://*.amazonaws.com ${realtimeConnectSrc(stack.region)}; form-action 'self'; upgrade-insecure-requests; frame-ancestors 'none'; base-uri 'none';`,
+      contentSecurityPolicy: `default-src 'none'; font-src 'self' data:; img-src 'self' data:; script-src 'self';manifest-src 'self'; style-src 'unsafe-inline' 'self'; style-src-elem 'unsafe-inline' 'self'; object-src 'none'; frame-src 'self'; connect-src 'self' https://*.amazoncognito.com https://*.amazonaws.com ${realtimeConnectSrc(stack.region)}${voiceConnect}; form-action ${spaFormActions(stack)}; upgrade-insecure-requests; frame-ancestors 'none'; base-uri 'none';`,
       override: true,
     },
     contentTypeOptions: { override: true },
@@ -111,14 +131,16 @@ export function createCoreCdn(ctx: CoreBuildContext, inputs: CdnInputs): CoreCdn
   };
   // Nothing in the app uses these features (passkeys need only publickey-credentials, left at its
   // same-origin default); denying them limits what an injected script or framed page could ask for.
-  const permissionsPolicy: cloudfront.ResponseCustomHeader = {
+  const permissions = (microphone: string): cloudfront.ResponseCustomHeader => ({
     header: 'Permissions-Policy',
-    value: 'camera=(), microphone=(), geolocation=(), payment=(), usb=(), serial=(), bluetooth=()',
+    value: `camera=(), microphone=${microphone}, geolocation=(), payment=(), usb=(), serial=(), bluetooth=()`,
     override: true,
-  };
+  });
+  // The public widget never asks for the microphone, whatever the flag.
+  const permissionsPolicy = permissions('()');
   const securityHeadersPolicy = new cloudfront.ResponseHeadersPolicy(stack, 'SecurityHeadersPolicy', {
     securityHeadersBehavior: spaSecurityHeaders,
-    customHeadersBehavior: { customHeaders: [permissionsPolicy] },
+    customHeadersBehavior: { customHeaders: [voice ? permissions('(self)') : permissionsPolicy] },
   });
 
   // The SPA bucket's origin: the app's pages (default behavior) and the public widget file (/widget/*) read through
@@ -263,7 +285,7 @@ export function createCoreCdn(ctx: CoreBuildContext, inputs: CdnInputs): CoreCdn
   const cdnSigningSecretArn = cdnSigningSecret.secretArn;
 
   // Figma / GitHub tokens for the design system (docs/company-context.md).
-  // Starts as `{}`; PUT /settings/design-integrations writes it, and GET only
+  // Starts as `{}`; PUT /settings/design-system/integrations writes it, and GET only
   // ever reports `{figma: bool, github: bool}`. Deleted with the stack like
   // the rest of the platform's data; an admin re-enters the tokens after a
   // redeploy.
@@ -335,11 +357,14 @@ export function createCoreCdn(ctx: CoreBuildContext, inputs: CdnInputs): CoreCdn
     cachePolicy: cloudfront.CachePolicy.CACHING_OPTIMIZED,
     trustedKeyGroups: [cdnSigningKeyGroup],
   };
-  frontendDistribution.addBehavior(
-    '/avatars/*',
-    origins.S3BucketOrigin.withOriginAccessControl(rawDataBucket),
-    signedPathBehavior,
-  );
+  const avatarsOrigin = origins.S3BucketOrigin.withOriginAccessControl(rawDataBucket);
+  frontendDistribution.addBehavior('/avatars/*', avatarsOrigin, signedPathBehavior);
+  // A workspace's avatars (3h-S6, docs/multi-workspace.md): `ws/{ws}/avatars/…` of the same bucket, the path mapping
+  // 1:1 to the key, signed exactly as /avatars/*. One workspace id per pattern (the maintainers' 3h decision 1:
+  // `ws_` and its 26 `?`, each one character, so no other segment matches), never `/ws/*`, which would put every
+  // workspace object behind one behaviour. The signature stays the fence: the API signs only an avatar key of the
+  // reader's own workspace (shared/avatar.py `get_avatar_cdn_url`).
+  frontendDistribution.addBehavior(WORKSPACE_AVATARS_PATH, avatarsOrigin, signedPathBehavior);
   const avatarsCdnUrl = `https://${frontendDomainName}/avatars`;
 
   // Prototypes served from the same distribution under /prototypes/* with their
@@ -384,29 +409,59 @@ export function createCoreCdn(ctx: CoreBuildContext, inputs: CdnInputs): CoreCdn
     runtime: cloudfront.FunctionRuntime.JS_2_0,
     comment: 'Prototype CSP: base policy, plus connect-src for its own pin submit URL',
   });
+  // Prototype DRAFTS (`prototypes/{project}/drafts/{job}.html`, docs/prototype-builder.md
+  // part 2): model HTML no editor has applied yet. Added BEFORE /prototypes/*, because
+  // CloudFront takes the first behaviour whose pattern matches and /prototypes/* matches a
+  // draft too: a draft must never get the live policy. Same origin, key group and cache as
+  // a live prototype (a draft key is write-once too), its own narrower policy
+  // (PROTOTYPE_DRAFT_CSP: no allow-popups, no connect-src), and NO viewer-response function,
+  // so nothing can widen it; `override: true` because no function owns the header here.
+  const prototypeDraftHeadersPolicy = new cloudfront.ResponseHeadersPolicy(stack, 'PrototypeDraftHeadersPolicy', {
+    securityHeadersBehavior: {
+      contentSecurityPolicy: { contentSecurityPolicy: PROTOTYPE_DRAFT_CSP, override: true },
+      contentTypeOptions: { override: true },
+    },
+  });
+  // One origin object for both behaviours: CloudFront binds it once, so a draft is read
+  // through exactly the origin (and origin access control) a live prototype is.
+  const prototypesOrigin = origins.S3BucketOrigin.withOriginAccessControl(rawDataBucket);
+  frontendDistribution.addBehavior(
+    '/prototypes/*/drafts/*',
+    prototypesOrigin,
+    { ...signedPathBehavior, responseHeadersPolicy: prototypeDraftHeadersPolicy },
+  );
   frontendDistribution.addBehavior(
     '/prototypes/*',
-    origins.S3BucketOrigin.withOriginAccessControl(rawDataBucket),
+    prototypesOrigin,
     {
       ...signedPathBehavior, // prototypes are immutable per doc_id, so the same cache policy fits
       responseHeadersPolicy: prototypeHeadersPolicy,
       functionAssociations: [{ function: prototypeCspFunction, eventType: cloudfront.FunctionEventType.VIEWER_RESPONSE }],
     },
   );
+  // A workspace's prototypes and drafts (3h-S7): `ws/{ws}/prototypes/…` in the raw bucket, served on the same domain
+  // under the same path (lambda/shared/prototypes.py signs `/ws/{ws}/prototypes/…`), with exactly the deployment's
+  // options: the signed path (no URL is served unsigned; the projects API signs only its request's own workspace's
+  // keys), the same origin, the same two policies and, on the live one, the same CSP function, which opens a
+  // connect-src only for the form scoped to the workspace and the document in the path (lib/utils/prototype-csp.ts).
+  // The draft's behaviour comes first, as above. One workspace id per pattern, never `/ws/*`.
+  frontendDistribution.addBehavior(
+    WORKSPACE_PROTOTYPE_DRAFT_PATH,
+    prototypesOrigin,
+    { ...signedPathBehavior, responseHeadersPolicy: prototypeDraftHeadersPolicy },
+  );
+  frontendDistribution.addBehavior(
+    WORKSPACE_PROTOTYPE_PATH,
+    prototypesOrigin,
+    {
+      ...signedPathBehavior,
+      responseHeadersPolicy: prototypeHeadersPolicy,
+      functionAssociations: [{ function: prototypeCspFunction, eventType: cloudfront.FunctionEventType.VIEWER_RESPONSE }],
+    },
+  );
   const prototypesCdnUrl = `https://${frontendDomainName}/prototypes`;
 
-  // The uploaded company logo (Company → Design system), signed like avatars, so the invitation email
-  // (lambda/auth/user_messages.py) can show it: Cognito's 20,000-character message cap rules out an inline
-  // image, and a presigned S3 URL dies with the trigger's session credentials. The pattern matches the shape
-  // of an upload's key (`logo_<12>.<ext>`; the signer checks 12 hex and png/jpg/webp), never a reference's
-  // `logo_preview_*`; each upload has a new key, so the shared cache policy (no in-place overwrite) holds.
-  frontendDistribution.addBehavior(
-    COMPANY_LOGO_PATH_PATTERN,
-    origins.S3BucketOrigin.withOriginAccessControl(rawDataBucket),
-    signedPathBehavior,
-  );
-
-  // ── The public feedback widget (7.04.00; docs/feedback-forms.md, "The script embed") ──
+  // ── The public feedback widget (7.55.01; docs/feedback-forms.md, "The script embed") ──
   // `/widget/feedback-widget.js` is the one file of this distribution customers' own pages load
   // (`<script src="https://<this-domain>/widget/feedback-widget.js">`, the Share tab's script embed). It is public
   // BY DESIGN, like the login page: anyone may fetch it anonymously, and no key group or auth goes on it (a gate

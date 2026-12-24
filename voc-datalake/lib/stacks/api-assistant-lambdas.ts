@@ -10,21 +10,78 @@ import * as path from 'path';
 import { acknowledgeNag, resourceFinding } from '../utils/nag-ack';
 import { grantClaudeModels, grantClaudeModelsToFunction } from '../utils/claude-model-grant';
 import { grantEmbeddingModel } from '../utils/memory-recall-grant';
-import { AGENTS_API_FUNCTION_BASE_NAME, MEMORY_API_FUNCTION_BASE_NAME } from '../utils/function-names';
+import {
+  AGENTS_API_FUNCTION_BASE_NAME, ENGINEERING_BOARD_FUNCTION_BASE_NAME, ENGINEERING_START_FUNCTION_BASE_NAME,
+  MEMORY_API_FUNCTION_BASE_NAME,
+} from '../utils/function-names';
 import { snapStartFunctionProps } from '../utils/snapstart';
-import { AGGREGATES_VERSION_PARTITION, grantCacheVersionBump } from '../utils/cache-version-grants';
+import {
+  AGGREGATES_VERSION_PARTITION, grantCacheVersionBump, grantWorkspaceCacheVersionBump,
+} from '../utils/cache-version-grants';
 import { PII_REDACTION_ENV, piiDetectionStatement } from '../utils/pii-redaction';
 import { appVersion } from '../utils/connector-version';
+import {
+  grantFreezeRefusalReads, grantRequestWorkspace, grantWorkspaceMembershipWithFreezeRead, grantWorkspaceResolution,
+  grantWorkspaceSharingReads,
+} from '../utils/workspace-resolution-grants';
 import type { ApiStackContext } from './api-context';
+import { WORKSPACE_ID_PATTERN, WORKSPACE_MEMORY_IMPORTS_PREFIX, WORKSPACE_PROTOTYPE_OBJECTS } from './core-buckets';
 import { createS3ImportLambda } from './api-s3-import-lambda';
+import { coreStackOf, corePolicyFor } from './api-core-policies';
+import { engineeringKeysOf } from './core-buckets';
+import { grantInvokeByName } from '../utils/worker-lambda';
+import { engineeringAgentsEnabled } from './engineering-broker';
+import { appTokensFunctionName, grantAppTokensInvoke } from './engineering-app-tokens';
+import { grantEngineeringReadiness } from './api-engineering-readiness';
+import { grantPrdProjectCheck } from './api-engineering-prd-check';
+import { grantApproverNames } from './api-approver-names';
+import { grantIssuesSourceFollow } from './api-engineering-issues-sync';
+import { grantEngineeringRunReads } from './api-engineering-run-reads';
+import { agentsApiRole, grantEngineeringVoice } from './api-engineering-voice';
+import { grantEngineeringCredentialWrites } from './api-engineering-credential-writes';
+import { engineeringRunCaps } from './engineering-start';
+import { SKILL_PARTITIONS } from './engineering-runtime';
+import { denyIssueTriageWrites, denyKiroListingWrites } from './engineering-runtime-grants';
+
+/** The run requests' partition (7.53.00, lambda/engineering/run_requests.py `WS#default#RUNREQ#queue`). */
+export const RUN_REQUEST_PARTITIONS = 'WS#*#RUNREQ#*';
 
 /**
  * The assistant's run ceiling: the Lambda timeout AND the /chat/stream
  * integration timeout (api-routes.ts; a response-streaming integration may run
  * up to 15 minutes). One value so the two cannot drift; the stream contract's
- * STALE_RUN_SECONDS and the Bedrock requestTimeout are sized against it.
+ * STALE_RUN_SECONDS and the Bedrock requestTimeout are sized against it. The
+ * workspace hard delete's fence depends on it too: a run's last conversation
+ * write lands within one of these after the workspace is marked `deleting`
+ * (lambda/stream/src/assistant/session/workspace-status.ts); docs/multi-workspace.md
+ * names this value, and raising it raises the fence (api-stack-assist-workers.test.ts).
  */
 export const CHAT_STREAM_TIMEOUT = cdk.Duration.minutes(15);
+
+/**
+ * The voc-conversations partitions the stream Lambda reads and writes a conversation in: the caller's own
+ * (`USER#{sub}`) and theirs inside a workspace (`WS#{one id}#USER#{sub}`), lambda/stream/src/assistant/session/record.ts
+ * `callerPartition`.
+ */
+const CONVERSATION_PARTITIONS = ['USER#*', `WS#${WORKSPACE_ID_PATTERN}#USER#*`];
+/** A workspace's list of conversation owners (record.ts `conversantKey`, shared/conversations.py `conversant_key`). */
+const CONVERSANTS_PARTITION = `WS#${WORKSPACE_ID_PATTERN}#CONVERSANTS`;
+/** The Registry's cards made from a skill (7.52.00, lambda/engineering/registry/cards.py `_pk`): each card's partition
+ * and the listing's (`WS#<ws>#AGENTCARD#_list`). */
+const AGENT_CARD_PARTITIONS = 'WS#*#AGENTCARD#*';
+/** The Agents API role's customer-managed policy in VocCoreStack (8.00.00, api-core-policies.ts): the run workspace's
+ *  reads and the readiness checks' grants. */
+export const AGENTS_ENGINEERING_POLICY_ID = 'AgentsApiEngineeringPolicy';
+
+/**
+ * What the Agents API's role may do with the stack's key through DynamoDB alone: what a customer-managed table key
+ * needs from its caller (the same set lib/utils/exact-grants.ts leaves of CDK's encrypt-and-decrypt grant on a role
+ * that uses DynamoDB), never a call of its own.
+ */
+const AGENTS_TABLES_KEY_ACTIONS = [
+  'kms:Decrypt', 'kms:Encrypt', 'kms:GenerateDataKey', 'kms:GenerateDataKeyWithoutPlaintext', 'kms:ReEncryptFrom',
+  'kms:ReEncryptTo',
+] as const;
 
 /** The domain Lambdas the assistant delegates its read tools to. */
 export interface AssistantDelegates {
@@ -39,6 +96,8 @@ export interface AssistantDelegates {
   radarLambda: lambda.Function;
   /** Participant lists (`list_participant_lists`, docs/participants.md): voc-engagement-api, read as the caller. */
   engagementLambda: lambda.Function;
+  /** Import runs (`list_import_runs`, docs/import-history.md): voc-manual-import-api's GET history, read as the caller. */
+  manualImportLambda: lambda.Function;
 }
 
 export interface AssistantLambdas {
@@ -51,12 +110,182 @@ export interface AssistantLambdas {
   webSearch: { gatewayUrl: string; gatewayArn: string; toolName: string } | undefined;
 }
 
+/**
+ * With the engineering agents, the agents API's reads of an engineering run (`/agents/engineering/<run_id>/…`,
+ * lambda/engineering/views.py): GetItem and Query on voc-engineering (a run's rows, and the spend ledger's month
+ * partitions for `GET /agents/engineering/spend`), and its one write, the skills' partitions (`SkillDecisions`: an
+ * administrator's actions on a skill version); `lambda:InvokeFunction` on the board's function
+ * for a person's go on a run (its own role writes it), on the start function for a run's start (never the
+ * runtime's own function) and, since 7.45.00, on the GitHub Apps' token function for an installation's read
+ * (engineering-app-tokens.ts: it reads an App's key with its own role; this one never does), and GetObject on the workspace
+ * bucket's reports only, with `kms:Decrypt` on the stack's key through S3 alone (the table's key comes with the role's
+ * DynamoDB-only grant, `AgentsTablesKey`). No unconditioned ListBucket (it would list every
+ * run object's key): S3 answers a report version that was counted but never written with 403, which views.py reads as
+ * missing (404), since the role may read every report key. Since 7.51.00 the run workspace's reads of the agents'
+ * transcripts, patches and gate records and the runs' manifests, with a listing held to the transcripts' and patches'
+ * prefixes (api-engineering-run-reads.ts). Since 7.51.02 `events:PutEvents` on the engineering bus, held to the API's
+ * source and a person's steering and answer (api-engineering-voice.ts); a person's signals go through the start
+ * function's `signal_run`, on the invoke below. Since 7.53.00 the run requests' writes (`RunRequests`: PutItem and
+ * UpdateItem on `WS#*#RUNREQ#*` alone, a local assistant's request for a Run now over MCP and an administrator's
+ * decision on it). Returns the env that turns the routes on (shared/engineering_agents.py), or undefined: off, the
+ * role gets nothing and the routes answer 404.
+ */
+function engineeringReads(ctx: ApiStackContext, role: iam.Role): Record<string, string> | undefined {
+  if (!engineeringAgentsEnabled(ctx.stack)) return undefined;
+  const { engineeringTable, engineeringWorkspaceBucket } = ctx.props;
+  if (!engineeringTable || !engineeringWorkspaceBucket) {
+    throw new Error('engineeringAgents needs VocCoreStack\'s voc-engineering table and voc-eng-workspace bucket');
+  }
+  engineeringTable.grant(role, 'dynamodb:GetItem', 'dynamodb:Query');
+  // An administrator's actions on a skill version (7.08.00, lambda/engineering/skills/actions.py through the skills
+  // store): accept, reject, roll back, record a benchmark. Exactly what the store's writes use, on the skills'
+  // partitions only: UpdateItem (a version's status, the HEAD's current version and its counter's ADD), PutItem (a
+  // create-only version or log row) and ConditionCheckItem (the shared HEAD an acceptance checks); a transaction is
+  // authorised by its items' own actions. No delete. The key through DynamoDB is AgentsTablesKey's. Since 7.52.00
+  // also the Registry's cards made from a skill (lambda/engineering/registry/cards.py: a card's HEAD, its create-only
+  // version and log rows and its listing row, `WS#<ws>#AGENTCARD#<id>` and `…#AGENTCARD#_list`), the same actions.
+  role.addToPolicy(new iam.PolicyStatement({
+    sid: 'SkillDecisions',
+    actions: ['dynamodb:PutItem', 'dynamodb:UpdateItem', 'dynamodb:ConditionCheckItem'],
+    resources: [engineeringTable.tableArn],
+    // (Null false: a request that names no partition key never matches ForAllValues vacuously)
+    conditions: {
+      'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [SKILL_PARTITIONS, AGENT_CARD_PARTITIONS] },
+      Null: { 'dynamodb:LeadingKeys': 'false' },
+    },
+  }));
+  grantKnowledgeDecisions(ctx, role);
+  // A person's go on a run goes through the board's function (engineering/board/api.py person_request), invoked
+  // directly: its own role writes it (7.58.00: the one board action a person takes; it publishes nothing). This role
+  // writes no row of the table. The agent roles may invoke the board only through its function URL
+  // (`lambda:InvokedViaFunctionUrl`), so a direct invoke is this role's (VocProcessingStack deploys the function first;
+  // reached by its deterministic name, as the plan-step runner reaches this stack's functions).
+  // The run requests (7.53.00, lambda/engineering/run_requests.py): a local assistant's request for a Run now over MCP
+  // (a create-only PutItem) and an administrator's confirm or decline of it and what came of it (a conditional
+  // UpdateItem), on their one partition only. No delete; the Query that lists them is the table read above.
+  role.addToPolicy(new iam.PolicyStatement({
+    sid: 'RunRequests',
+    actions: ['dynamodb:PutItem', 'dynamodb:UpdateItem'],
+    resources: [engineeringTable.tableArn],
+    conditions: {
+      'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [RUN_REQUEST_PARTITIONS] },
+      Null: { 'dynamodb:LeadingKeys': 'false' },
+    },
+  }));
+  grantInvokeByName(cdk.Stack.of(role), role, [ctx.uniqueName(ENGINEERING_BOARD_FUNCTION_BASE_NAME)], 'BoardPersonActions');
+  // A run's start (`POST /agents/engineering/runs`) through the start function, by name: the runtime's code with a role of
+  // its own (engineering-start.ts), entered where it takes `start_run` (and its few other actions: a Stop, a restart, a
+  // person's checked signal since 7.51.02) and refuses every other one. Never voc-engineering-runtime itself, so this
+  // role can never tick, launch or end a run, nor send the runtime anything unchecked.
+  grantInvokeByName(cdk.Stack.of(role), role, [ctx.uniqueName(ENGINEERING_START_FUNCTION_BASE_NAME)], 'StartEngineeringRuns');
+  // A GitHub App's installation, read for the in-app connect flow (7.45.00, lambda/engineering/connectors/github_apps.py)
+  // through the token function, by name: its own role reads the App's key, and this role asks it for
+  // `inspect_installation` alone. No new SSM grant: the Apps' parameters are under the connections' path, written below.
+  grantAppTokensInvoke(role, ctx.uniqueName);
+  // The run workspace's reads and the readiness checks' grants: in the role's customer-managed policy in VocCoreStack
+  // (8.00.00, api-core-policies.ts), beside the knowledge packs' objects, the role's inline policy being past its 70%
+  // size check. Each statement names VocCoreStack's workspace bucket and key, or an ARN of a deterministic name.
+  const corePolicy = corePolicyFor(ctx, role, AGENTS_ENGINEERING_POLICY_ID,
+    'The Agents API\'s engineering reads: a run\'s reports, transcripts, patches, gate records and manifests, the '
+      + 'knowledge packs and the cross-run Learn records, and the readiness checks');
+  grantKnowledgePackReads(ctx, corePolicy);
+  const reports = engineeringWorkspaceBucket.arnForObjects(engineeringKeysOf(role).reports);
+  corePolicy.addStatements(new iam.PolicyStatement({ actions: ['s3:GetObject'], resources: [reports] }));
+  // The reports' key: decrypt through S3 alone (the role writes nothing to the bucket).
+  corePolicy.addStatements(new iam.PolicyStatement({
+    sid: 'EngineeringReportsKey', actions: ['kms:Decrypt'], resources: [ctx.props.kmsKey.keyArn],
+    conditions: { StringEquals: { 'kms:ViaService': `s3.${ctx.stack.region}.amazonaws.com` } },
+  }));
+  acknowledgeNag(corePolicy, [{
+    id: 'AwsSolutions-IAM5',
+    reason: 'Read-only on the engineering workspace\'s report objects (one per run, level, subject and version, known only at run time); never the runs\' own objects',
+    findings: [resourceFinding(reports)],
+  }]);
+  // The run workspace's reads of the agents' transcripts, patches and gate records and the runs' manifests, and its
+  // listings of the transcripts' and patches' prefixes alone (7.51.00, api-engineering-run-reads.ts).
+  grantEngineeringRunReads(corePolicy, engineeringWorkspaceBucket);
+  const parameterPrefixes = grantEngineeringCredentialWrites(ctx, role);
+  // The readiness checks' own reads and the workspace bucket's probe (7.50.00, api-engineering-readiness.ts).
+  const readiness = grantEngineeringReadiness(ctx, role, corePolicy);
+  // The GitHub Issues source configured from the connections (7.50.02, api-engineering-issues-sync.ts): its settings in
+  // the shared secret and its schedule rule turned on, where the github_issues plugin is deployed.
+  const issues = grantIssuesSourceFollow(ctx, role);
+  // A person's steering and answers on the engineering bus, and nothing else there (7.51.02, api-engineering-voice.ts).
+  const voice = grantEngineeringVoice(ctx, role);
+  // A PRD's project, one of the deployment's own (7.80.00, api-engineering-prd-check.ts).
+  const prdCheck = grantPrdProjectCheck(role, ctx.props.projectsTable);
+  // Who approved a pack or decided a tenets version, by name (the KB-1 P3, api-approver-names.ts).
+  const approverNames = grantApproverNames(role, ctx.props.userPool);
+  return {
+    ...readiness,
+    ...prdCheck,
+    ...approverNames,
+    ...issues,
+    ...voice,
+    ENGINEERING_AGENTS: 'on',
+    ...parameterPrefixes,
+    ENGINEERING_PARAMETER_KEY: ctx.props.kmsKey.keyArn,
+    ENGINEERING_TABLE: engineeringTable.tableName,
+    ENGINEERING_WORKSPACE_BUCKET: engineeringWorkspaceBucket.bucketName,
+    ENGINEERING_BOARD_FUNCTION: ctx.uniqueName(ENGINEERING_BOARD_FUNCTION_BASE_NAME),
+    ENGINEERING_START_FUNCTION: ctx.uniqueName(ENGINEERING_START_FUNCTION_BASE_NAME),
+    ENGINEERING_APP_TOKENS_FUNCTION: appTokensFunctionName(ctx.uniqueName),
+    // Where GitHub sends the browser back after an App is made or installed (github_apps.py CREATED_PATH, INSTALLED_PATH):
+    // this deployment's own CloudFront domain (a prefixed one's too), as the MCP OAuth endpoints name it.
+    FRONTEND_URL: `https://${ctx.props.frontendDomainName}`,
+    ...engineeringRunCaps(ctx.stack),
+  };
+}
+
+/**
+ * The knowledge flows' decisions (7.52.00, shared/agents_engineering_knowledge_routes.py over
+ * lambda/engineering/knowledge/): an administrator's approval of a knowledge pack version, with the docs it renders
+ * recorded (its `KDOCS` row and `KDOCSLOG#` row), and an acceptance or rejection of a tenets version: exactly what the
+ * stores' transactions use (PutItem of a create-only log row or the rendering's row held to the number read, UpdateItem
+ * of a version's status and its counter), on the repositories' partitions only (`WS#default#REPO#*`, never the agent
+ * memory's `WS#default#AMEM#REPO#*`, by
+ * `dynamodb:LeadingKeys`, as the skills' decisions are). No delete, no ConditionCheckItem (none is used). The key
+ * through DynamoDB is AgentsTablesKey's. Inline: a write of voc-engineering, which the audit-row guard covers.
+ */
+function grantKnowledgeDecisions(ctx: ApiStackContext, role: iam.Role): void {
+  const { engineeringTable } = ctx.props;
+  if (!engineeringTable) return;
+  role.addToPolicy(new iam.PolicyStatement({
+    sid: 'KnowledgeDecisions',
+    actions: ['dynamodb:PutItem', 'dynamodb:UpdateItem'],
+    resources: [engineeringTable.tableArn],
+    conditions: {
+      'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [engineeringKeysOf(role).repoPartitions] },
+      Null: { 'dynamodb:LeadingKeys': 'false' },
+    },
+  }));
+}
+
+/**
+ * GetObject on the knowledge packs' objects (`ws/default/knowledge/*`), read for an approval's rendering and a preview
+ * (7.52.00), decrypted through S3 by the reports' key statement; in the role's customer-managed policy in VocCoreStack
+ * (8.00.00, api-core-policies.ts).
+ */
+function grantKnowledgePackReads(ctx: ApiStackContext, policy: iam.ManagedPolicy): void {
+  const { engineeringWorkspaceBucket } = ctx.props;
+  if (!engineeringWorkspaceBucket) return;
+  const knowledge = engineeringWorkspaceBucket.arnForObjects(engineeringKeysOf(policy).knowledge);
+  policy.addStatements(new iam.PolicyStatement({ sid: 'KnowledgePackObjects', actions: ['s3:GetObject'], resources: [knowledge] }));
+  acknowledgeNag(policy, [{
+    id: 'AwsSolutions-IAM5',
+    reason: 'Read-only on the knowledge packs\' objects (one prefix: their keys name the connection, package and version, '
+      + 'known only at run time), for an approval\'s rendering and the docs\' preview',
+    findings: [resourceFinding(knowledge)],
+  }]);
+}
+
 export function createAssistantLambdas(
   ctx: ApiStackContext, delegates: AssistantDelegates, options: Readonly<{ s3ImportIngestorDeployed: boolean }>,
 ): AssistantLambdas {
   const { stack, allowedOrigin, apiLayer, apiCode: createApiLambdaCode } = ctx;
   const {
     projectsLambda, metricsLambda, feedbackFormLambda, settingsLambda, scrapersLambda, usersLambda, radarLambda, engagementLambda,
+    manualImportLambda,
   } = delegates;
   const {
     feedbackTable, aggregatesTable, memoryTable, agentsTable, conversationsTable, kmsKey, rawDataBucket,
@@ -78,9 +307,16 @@ export function createAssistantLambdas(
   memoryRole.addToPolicy(new iam.PolicyStatement({ actions: ['sqs:SendMessage'], resources: [memoryExtractQueueArn] }));
   rawDataBucket.grantRead(memoryRole, 'memory-imports/*');
   rawDataBucket.grantPut(memoryRole, 'memory-imports/*');
+  // A workspace's page imports: put under its own ws/{one id}/memory-imports/ (lambda/shared/memory_store.py); only
+  // the extractor reads them.
+  rawDataBucket.grantPut(memoryRole, `${WORKSPACE_MEMORY_IMPORTS_PREFIX}*`);
   // 'memory' surface (review suggestions, screening) + the fixed embedder (in-Region, exact ARN).
   grantClaudeModels(memoryRole, 'invoke');
   grantEmbeddingModel(memoryRole, stack.region);
+  // Inside a workspace every route acts on its memories (lambda/api/memory_handler.py): the caller's membership, and a
+  // platform admin's entry (decision 2) live-checked in Cognito and audited (lambda/shared/request_workspace.py).
+  const memoryWorkspaceEnv = grantWorkspaceResolution(ctx.props.workspacesTable, memoryRole);
+  ctx.props.userPool.grant(memoryRole, 'cognito-idp:AdminListGroupsForUser', 'cognito-idp:AdminGetUser');
 
   const memoryLambda = new lambda.Function(stack, 'MemoryApi', {
     ...snapStartFunctionProps(stack), // GET /memory cold start (lib/utils/snapstart.ts)
@@ -102,6 +338,8 @@ export function createAssistantLambdas(
       ALLOWED_ORIGIN: allowedOrigin,
       POWERTOOLS_SERVICE_NAME: 'voc-memory-api',
       LOG_LEVEL: 'INFO',
+      USER_POOL_ID: ctx.props.userPool.userPoolId,
+      ...memoryWorkspaceEnv,
     },
     layers: [apiLayer],
     logGroup: ctx.logGroup('MemoryApiLogs', ctx.uniqueName(MEMORY_API_FUNCTION_BASE_NAME)),
@@ -111,12 +349,31 @@ export function createAssistantLambdas(
   // are admin-only in the handler. "Run now" writes the queued RUN row and
   // starts voc-agent-run; cancel marks the run and stops the execution. No
   // DeleteItem: DELETE /agents/{id} archives.
-  const agentsRole = ctx.role('AgentsLambdaRole');
+  // (a fixed name with the engineering agents on, for the engineering bus's policy: api-engineering-voice.ts)
+  const agentsRole = agentsApiRole(ctx);
   agentsTable.grant(agentsRole, 'dynamodb:GetItem', 'dynamodb:PutItem', 'dynamodb:UpdateItem', 'dynamodb:Query');
+  // (an issue's trusted triage rows: the engineering runtime's alone, 7.50.00)
+  denyIssueTriageWrites(ctx.stack, agentsRole, agentsTable);
+  // (a Kiro key's models listings: the engineering runtime's alone, 7.617.00; the Deny's policy is VocCoreStack's
+  // since 8.00.00, api-core-policies.ts)
+  denyKiroListingWrites(ctx.stack, agentsRole, agentsTable, coreStackOf(ctx));
   // Category access (which agents a user may see), category config, model picker — all GetItem.
   aggregatesTable.grant(agentsRole, 'dynamodb:GetItem');
-  kmsKey.grantEncryptDecrypt(agentsRole);
+  // The stack's key only through the services that encrypt what this role reads and writes with it (7.03.01 audit):
+  // DynamoDB here, for voc-agents, the aggregates table and, with the engineering module, voc-engineering; S3 for the
+  // workspace's reports and SSM for the connections' parameters, in engineeringReads. The role calls KMS itself for
+  // nothing, and voc-agent-run has no customer-managed key (its executions are encrypted by Step Functions' own).
+  agentsRole.addToPolicy(new iam.PolicyStatement({
+    sid: 'AgentsTablesKey', actions: [...AGENTS_TABLES_KEY_ACTIONS], resources: [kmsKey.keyArn],
+    conditions: { StringEquals: { 'kms:ViaService': `dynamodb.${stack.region}.amazonaws.com` } },
+  }));
   agentRunStateMachine.grantStartExecution(agentsRole);
+  // A plan approved in a workspace: the approver's membership there, resolved as every route resolves it but
+  // without a platform admin's entry (lambda/api/agents_handler.py `_approval_workspace`, `elevate=False`; 7.29.00).
+  // And M3's freeze row, the cut-over's mark and the default slug's guard, in the same membership statement (M3-2,
+  // lambda/shared/deployment_freeze.py): a deployment write here, or one in default's workspace (the one the mark or
+  // the guard names), is refused while the freeze stands.
+  const agentsWorkspaceEnv = grantWorkspaceMembershipWithFreezeRead(ctx.props.workspacesTable, agentsRole);
   const agentExecutionsArn = stack.formatArn({
     service: 'states',
     resource: 'execution',
@@ -137,12 +394,13 @@ export function createAssistantLambdas(
     findings: [resourceFinding(agentExecutionsArn)],
   }]);
 
+  const engineering = engineeringReads(ctx, agentsRole);
   const agentsLambda = new lambda.Function(stack, 'AgentsApi', {
     functionName: ctx.uniqueName(AGENTS_API_FUNCTION_BASE_NAME),
     runtime: lambda.Runtime.PYTHON_3_15,
     architecture: lambda.Architecture.ARM_64,
     handler: 'agents_handler.lambda_handler',
-    code: createApiLambdaCode('agents_handler.py'),
+    code: createApiLambdaCode('agents_handler.py', { engineering: engineering !== undefined }),
     role: agentsRole,
     timeout: cdk.Duration.seconds(30),
     // Power Tuning 2026-10-06 pinned 1024; superseded 2026-10-18 (94.6 % p95 at 1024 MB, lib/sizing/policy.ts)
@@ -154,6 +412,8 @@ export function createAssistantLambdas(
       ALLOWED_ORIGIN: allowedOrigin,
       POWERTOOLS_SERVICE_NAME: 'voc-agents-api',
       LOG_LEVEL: 'INFO',
+      ...agentsWorkspaceEnv,
+      ...engineering,
     },
     layers: [apiLayer],
     logGroup: ctx.logGroup('AgentsApiLogs', ctx.uniqueName('voc-agents-api')),
@@ -200,6 +460,9 @@ export function createAssistantLambdas(
       // (GET /participants/lists). Creating lists and adding people stay client tools
       // the SPA executes after approval; voc-plan-step gets no ENGAGEMENT_FUNCTION.
       ENGAGEMENT_FUNCTION: engagementLambda.functionName,
+      // Import runs (docs/import-history.md): the read-only `list_import_runs` (GET /scrapers/manual/history, admin-only
+      // there). Every import stays a client tool the SPA executes after approval; voc-plan-step gets no such grant.
+      MANUAL_IMPORT_FUNCTION: manualImportLambda.functionName,
       FEEDBACK_TABLE: feedbackTable.tableName,
       AGGREGATES_TABLE: aggregatesTable.tableName,
       // Server-side session persistence (lambda/stream/src/assistant/session/):
@@ -259,23 +522,46 @@ export function createAssistantLambdas(
   // DynamoDB permissions
   feedbackTable.grantReadData(chatStreamLambda);
   aggregatesTable.grantReadData(chatStreamLambda);
-  // The caller's own conversation, saved while the run streams: GetItem (the
-  // stored copy at run start, and the run's Stop marker RUNCANCEL#<id>, session/cancel.ts)
-  // + conditional PutItem — nothing else (no Query,
-  // no Delete, no Update). IAM cannot pin the partition to a per-caller
-  // Cognito sub (no LeadingKeys variable for a REST/Lambda caller), so the
-  // stream code enforces USER#{verified sub} on every key (session/store.ts,
-  // pinned by session.test.ts). Pinned here by 'ChatStream (AI assistant) delegation'.
-  // An explicit statement rather than table.grant(), which adds `<table>/index/*`.
+  // Two statements on the conversations table itself (explicit, rather than table.grant(), which adds
+  // `<table>/index/*`), and nothing else on it (no Query, no Delete, no Update):
+  // 1. GetItem + conditional PutItem of the caller's own conversation, saved while the run streams (GetItem also
+  //    reads the run's Stop marker RUNCANCEL#<id>, session/cancel.ts), held by `dynamodb:LeadingKeys` to the
+  //    partition shapes `USER#*` and `WS#{one id}#USER#*`: no `AUDIT#delete` row and no owner list;
+  // 2. since 7.19.00, PutItem alone on a workspace's list of conversation owners, `WS#{one id}#CONVERSANTS` (the
+  //    owner's row, put if absent before the run's first write, session/store.ts).
+  // IAM pins the shape, not whose partition it is: it cannot name a per-caller Cognito sub (no LeadingKeys variable
+  // for a REST/Lambda caller), so the stream code enforces USER#{verified sub} (WS#{verified member's
+  // workspace}#USER#{sub}) on every key (session/store.ts, pinned by session.test.ts). Pinned here by 'ChatStream
+  // (AI assistant) delegation', which also matches every key of schemas/conversation-keys-cases.json against them.
   chatStreamLambda.addToRolePolicy(new iam.PolicyStatement({
     actions: ['dynamodb:GetItem', 'dynamodb:PutItem'],
     resources: [conversationsTable.tableArn],
+    conditions: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': CONVERSATION_PARTITIONS } },
   }));
+  chatStreamLambda.addToRolePolicy(new iam.PolicyStatement({
+    actions: ['dynamodb:PutItem'],
+    resources: [conversationsTable.tableArn],
+    conditions: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [CONVERSANTS_PARTITION] } },
+  }));
+  // Inside a workspace the conversation is the caller's there, only when they are a member (session/workspace-member.ts:
+  // their MEMBER# row and the workspace's META, no platform-admin entry, so only these reads; the code builds every
+  // key from the verified sub and that workspace). Since 7.25.00 each session write inside a workspace first reads
+  // its META's status again (session/workspace-status.ts: a deleting workspace gets no row). Held to the role and
+  // the status, and since 7.272.00 a statement of its own for the META's slug (session/workspace-sharing.ts: whether
+  // the workspace still shares the deployment's data, the server's rule, read once per run in a workspace). Never a
+  // name or a member's email.
+  if (chatStreamLambda.role === undefined) throw new Error('The chat stream Lambda has no role');
+  const streamWorkspaceEnv = grantWorkspaceSharingReads(ctx.props.workspacesTable, chatStreamLambda.role);
+  for (const [name, value] of Object.entries(streamWorkspaceEnv)) chatStreamLambda.addEnvironment(name, value);
+  // And M3's freeze row, the cut-over's mark and the default slug's guard (M3-2,
+  // lambda/stream/src/assistant/runtime/deployment-freeze.ts): a run outside a workspace is refused while the freeze
+  // stands, and so is a run in default's workspace (the one the mark or the guard names).
+  grantFreezeRefusalReads(chatStreamLambda.role, ctx.props.workspacesTable);
   // No projects-table grant: the assistant is read-only server-side and
   // reaches project data only through the Projects API below.
   // Read-only server tools delegate to the canonical domain APIs (internal
   // invoke with the caller's claims) rather than reimplementing their reads.
-  // Exactly these ten — pinned by 'ChatStream (AI assistant) delegation'.
+  // Exactly these eleven — pinned by 'ChatStream (AI assistant) delegation'.
   // One explicit statement on the unqualified ARNs, not grantInvoke (which
   // adds `<fn>.Arn:*`, every version and alias): the invoker calls by
   // unqualified name, as the MCP role does below.
@@ -283,7 +569,7 @@ export function createAssistantLambdas(
     actions: ['lambda:InvokeFunction'],
     resources: [
       projectsLambda, metricsLambda, feedbackFormLambda, settingsLambda, scrapersLambda, memoryLambda, agentsLambda,
-      usersLambda, radarLambda, engagementLambda,
+      usersLambda, radarLambda, engagementLambda, manualImportLambda,
     ].map((fn) => fn.functionArn),
   }));
   // Encrypt too: the conversations table's CMK encrypts the item it writes.
@@ -312,25 +598,36 @@ export function createAssistantLambdas(
   // Raw data is immutable and customer data is never deleted: read + put
   // (new objects; the handler refuses to overwrite raw/), no s3:DeleteObject*,
   // and no dynamodb:DeleteItem — only the in-place UpdateItem edit.
+  // On both paths (lambda/api/data_explorer_handler.py): with X-Workspace-Id it acts in that workspace, its objects
+  // the bucket's ws/{ws}/… and its reviews in its partitions. The S3 grant stays bucket-wide (the deployment's path
+  // needs the root keys, and IAM's `*` matches `/`): the handler builds the workspace's root from the resolved scope
+  // only, and refuses ws/ deployment-wide (decision 1's soft isolation, as the S3 import API's).
   const dataExplorerRole = ctx.role('DataExplorerLambdaRole');
   rawDataBucket.grantRead(dataExplorerRole);
   rawDataBucket.grantPut(dataExplorerRole);
+  // No prototype is ever its to write or delete: the deployment's, and since 3h-S7 a workspace's (ws/{one id}/
+  // prototypes/*, HTML a distribution serves), refused by IAM too, not only by the handler's workspace root.
   dataExplorerRole.addToPolicy(new iam.PolicyStatement({
     effect: iam.Effect.DENY,
     actions: ['s3:PutObject', 's3:DeleteObject'],
-    resources: [rawDataBucket.arnForObjects('prototypes/*')],
+    resources: [rawDataBucket.arnForObjects('prototypes/*'), rawDataBucket.arnForObjects(WORKSPACE_PROTOTYPE_OBJECTS)],
   }));
   feedbackTable.grantReadData(dataExplorerRole);
   feedbackTable.grant(dataExplorerRole, 'dynamodb:UpdateItem');
   // Read-only: the categories config a category edit is validated against
-  // (shared/feedback_category.py, the same rules as FeedbackEditApi).
+  // (shared/feedback_category.py, the same rules as FeedbackEditApi) and the source profiles, the deployment's
+  // SETTINGS#… rows or, in a workspace, its own WS#{ws}#SETTINGS#… rows (GetItem only, table-wide).
   aggregatesTable.grant(dataExplorerRole, 'dynamodb:GetItem');
-  // The data_version bump after a feedback edit (docs/caching.md).
+  // The data_version bump after a feedback edit (docs/caching.md); an edit in a workspace bumps the workspace's own
+  // (`WS#{one id}#METRIC#meta`).
   grantCacheVersionBump(aggregatesTable, dataExplorerRole, AGGREGATES_VERSION_PARTITION);
+  grantWorkspaceCacheVersionBump(aggregatesTable, dataExplorerRole);
   kmsKey.grantEncryptDecrypt(dataExplorerRole);
   dataExplorerRole.addToPolicy(new iam.PolicyStatement({ actions: ['sqs:SendMessage'], resources: [processingQueueArn] }));
   // A put to raw/ that is re-queued gets its source's PII policy first.
   dataExplorerRole.addToPolicy(piiDetectionStatement());
+  // A request's X-Workspace-Id, as the S3 import API resolves it (lib/utils/workspace-resolution-grants.ts).
+  const dataExplorerWorkspaceEnv = grantRequestWorkspace(ctx.props.workspacesTable, dataExplorerRole, ctx.props.userPool);
 
   const dataExplorerLambda = new lambda.Function(stack, 'DataExplorerApi', {
     functionName: ctx.uniqueName('voc-data-explorer-api'),
@@ -349,6 +646,7 @@ export function createAssistantLambdas(
       AGGREGATES_TABLE: aggregatesTable.tableName,
       PROCESSING_QUEUE_URL: processingQueueUrl,
       ...PII_REDACTION_ENV,
+      ...dataExplorerWorkspaceEnv,
       ALLOWED_ORIGIN: allowedOrigin,
       POWERTOOLS_SERVICE_NAME: 'voc-data-explorer-api',
       LOG_LEVEL: 'INFO',

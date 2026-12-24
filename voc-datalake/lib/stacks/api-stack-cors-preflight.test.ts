@@ -15,10 +15,12 @@ import type { Template } from 'aws-cdk-lib/assertions';
 import { z } from 'zod';
 
 import {
-  RefSchema, apiMethods, apiTemplate, apiTemplateAllPlugins, functionIdForHandler, nonOptions, resolveMethod,
+  RefSchema, apiMethods, apiTemplate, apiTemplateAllPlugins, functionIdForHandler, nonOptions, readRepoFile,
+  resolveMethod,
 } from '../test-support/api-stack-template';
 import { SYNTH_TIMEOUT_MS } from '../test-support/synth-app';
 import { byCodeUnit } from '../utils/compare';
+import { BOARD_WORKSPACE_HEADER, CORS_ALLOW_HEADERS, WORKSPACE_HEADER } from './api-gateway';
 
 beforeAll(() => {
   apiTemplate();
@@ -71,12 +73,75 @@ describe('CORS preflight on exactly the method-bearing resources', () => {
 
   it('keeps the webhook receiver (plugin on) without a preflight', () => {
     const webhook = apiMethods(apiTemplateAllPlugins()).filter((m) => isWebhook(m.path)).map((m) => m.route);
-    expect(webhook).toStrictEqual(['POST /webhooks/github_issues']);
+    expect([...webhook].sort((a, b) => a.localeCompare(b))).toStrictEqual(['POST /webhooks/github_issues', 'POST /webhooks/github_issues/{ws}']);
   });
 
   it('answers every preflight with the gateway MOCK (no compute)', () => {
     const types = new Set(apiMethods(apiTemplate()).filter((m) => m.httpMethod === 'OPTIONS').map((m) => m.integrationType));
     expect([...types]).toStrictEqual(['MOCK']);
+  });
+});
+
+/**
+ * `X-Workspace-Id` (docs/multi-workspace.md, "Request flow"): the web app sends it on every call inside a
+ * workspace (since 6.12.00); a non-simple header, so the browser preflights it. The gateway's generated OPTIONS, its own error responses and
+ * the Lambdas' CORS answer (lambda/shared/api.py `create_cors_config`) must all allow it, spelled as
+ * lambda/shared/deployment_freeze.py reads it (case-insensitively). So must `X-Board-Workspace`, a workspace's public
+ * board page's (7.514.00), spelled as lambda/shared/request_workspace.py reads it.
+ */
+/** Each request header naming a workspace, and the Python module and constant that read it (7.514.00: the public
+ *  board page's too). `X-Workspace-Id`'s one home is shared/deployment_freeze.py since 7.551.00 (shared/workspace.py
+ *  imports it from there). */
+const WORKSPACE_HEADERS: [string, string, string][] = [
+  [WORKSPACE_HEADER, 'deployment_freeze.py', 'WORKSPACE_HEADER'],
+  [BOARD_WORKSPACE_HEADER, 'request_workspace.py', 'BOARD_WORKSPACE_HEADER'],
+];
+
+describe.each(WORKSPACE_HEADERS)('the workspace header %s passes the preflight', (header, module, constant) => {
+  const lower = header.toLowerCase();
+  const ParametersSchema = z.object({
+    Properties: z.object({
+      HttpMethod: z.string().optional(),
+      Integration: z.object({
+        IntegrationResponses: z.array(z.object({ ResponseParameters: z.record(z.string(), z.unknown()).optional() }))
+          .optional(),
+      }).optional(),
+      ResponseParameters: z.record(z.string(), z.unknown()).optional(),
+    }),
+  });
+  const allowed = (raw: unknown): Set<string> =>
+    new Set(String(raw).replace(/^'|'$/g, '').split(',').map((h) => h.trim().toLowerCase()));
+  /** Every published allow-list (at least one) names the header. */
+  const expectEachAllows = (lists: unknown[]): void => {
+    expect(lists.length).toBeGreaterThan(0);
+    expect(lists.filter((raw) => !allowed(raw).has(lower))).toStrictEqual([]);
+  };
+
+  it('is one of the allowed request headers, once', () => {
+    expect(CORS_ALLOW_HEADERS.filter((h) => h.toLowerCase() === lower)).toStrictEqual([header]);
+  });
+
+  it('is allowed by every generated preflight', () => {
+    expectEachAllows(Object.values(apiTemplate().findResources('AWS::ApiGateway::Method'))
+      .map((method) => ParametersSchema.parse(method).Properties)
+      .filter((props) => props.HttpMethod === 'OPTIONS')
+      .flatMap((props) => props.Integration?.IntegrationResponses ?? [])
+      .map((response) => response.ResponseParameters?.['method.response.header.Access-Control-Allow-Headers'])
+      .filter((raw) => raw !== undefined));
+  });
+
+  it('is allowed by every gateway error response that lists headers', () => {
+    expectEachAllows(Object.values(apiTemplate().findResources('AWS::ApiGateway::GatewayResponse'))
+      .map((response) => ParametersSchema.parse(response).Properties.ResponseParameters?.[
+        'gatewayresponse.header.Access-Control-Allow-Headers'])
+      .filter((raw) => raw !== undefined));
+  });
+
+  it('is in the Lambdas own CORS answer and is the header the middleware reads', () => {
+    const api = readRepoFile('lambda', 'shared', 'api.py');
+    expect(api).toContain(`"${header}",`);
+    const reader = readRepoFile('lambda', 'shared', module);
+    expect(new RegExp(`^${constant}: Final = '([^']+)'$`, 'm').exec(reader)?.[1]).toBe(lower);
   });
 });
 

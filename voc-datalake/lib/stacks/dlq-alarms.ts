@@ -25,8 +25,10 @@ import { Construct } from 'constructs';
 import type { PluginManifest } from '../plugin-loader';
 import { MEMORY_EXTRACT_DLQ_BASE_NAME } from './memory-workers';
 import { BRIEFING_DLQ_BASE_NAME } from './briefing-worker';
-import { GLOBAL_MCP_SERVICE_NAME } from '../utils/function-names';
+import { GLOBAL_MCP_SERVICE_NAME, RETENTION_FUNCTION_BASE_NAME, WORKSPACE_DELETE_FUNCTION_BASE_NAME } from '../utils/function-names';
 import { inboundEmailConfig } from '../utils/inbound-email';
+import { workspaceHardDeleteEnabled } from '../utils/workspace-hard-delete';
+import { engineeringAgentsEnabled } from './engineering-broker';
 
 /** Base physical name of the operational alarm topic (run through `uniqueName()`). */
 export const ALARM_TOPIC_BASE_NAME = 'voc-ops-alarms';
@@ -45,6 +47,26 @@ export const INGEST_SCHEDULE_DLQ_BASE_NAME = 'voc-ingest-schedule-dlq';
 export const AGGREGATOR_STREAM_FAILURES_BASE_NAME = 'voc-aggregator-stream-failures';
 /** The email inbox's dead-letter queue (VocIngestionStack, only with `-c inboundEmailDomain`). */
 export const EMAIL_INTAKE_DLQ_BASE_NAME = 'voc-email-intake-dlq';
+/** The email inbox's intake queue (VocIngestionStack's `uniqueName('voc-email-intake')`; 7.597.00): its oldest
+ *  message's age alarms (shared/ops_alerts.py `_intake_age_alarm`). */
+export const EMAIL_INTAKE_QUEUE_BASE_NAME = 'voc-email-intake';
+/**
+ * The engineering bus's dead-letter queue (VocProcessingStack, with the engineering agents, on by default;
+ * engineering-bus.ts): the inbox rule's undelivered events, the router's, the delivery function's and the report
+ * builder's failed invocations, the supervisor's undelivered ticks.
+ */
+export const ENGINEERING_DLQ_BASE_NAME = 'voc-engineering-dlq';
+
+/**
+ * The Powertools service names of the engineering workspace's readers that take a denied read as missing (each counts
+ * it as `EngineeringWorkspaceDeniedReads`): the agents API, the board API and the report builder (engineering-bus.ts),
+ * and the runtime, whose run retrospective reads the gate records (engineering-runtime.ts). A test pins each to a
+ * function's POWERTOOLS_SERVICE_NAME with the engineering agents. Like the MCP alarms' service, they are the
+ * same in every deployment (docs/deployment.md, "CloudWatch metrics co-mingle").
+ */
+export const ENGINEERING_WORKSPACE_READER_SERVICES = [
+  'voc-agents-api', 'voc-engineering-board', 'voc-engineering-reports', 'voc-engineering-runtime',
+] as const;
 
 /** Base physical names of the processing Lambdas whose errors alerting watches. */
 export const FEEDBACK_PROCESSOR_FUNCTION_BASE_NAME = 'voc-feedback-processor';
@@ -223,8 +245,35 @@ function watchedQueues(inputs: OpsAlertsInputs): string {
     // Created by VocIngestionStack only when the email inbox is on.
     ...(inboundEmailConfig(inputs.stack.node) ? [['email-intake-dlq', EMAIL_INTAKE_DLQ_BASE_NAME] satisfies [string, string]] : []),
     ['api-async-failures', API_ASYNC_FAILURES_QUEUE_BASE_NAME],
+    // Created by VocProcessingStack only with the engineering agents.
+    ...(engineeringAgentsEnabled(inputs.stack) ? [['engineering-dlq', ENGINEERING_DLQ_BASE_NAME] satisfies [string, string]] : []),
   ];
   return queues.map(([slug, base]) => `${slug}=${inputs.uniqueName(base)}`).join(',');
+}
+
+/** The Powertools service of every Python API function that refuses a deployment write under M3's freeze
+ *  (lambda/shared/deployment_freeze.py), the assist twins sharing their API's, the workspaces API's (its middleware
+ *  and handler refuse in the marked workspace and before a new account; its role reads the whole table, so it has no
+ *  freeze grant of its own, but it counts a failed read all the same), and the chat stream's and the plan step's
+ *  (Node: their EMF lines name `voc-chat-stream` and `voc-plan-step`, each file's `FREEZE_METRIC_SERVICE`:
+ *  lambda/stream/src/assistant/runtime/deployment-freeze.ts, lambda/stream/src/plan-step/handler.ts). */
+const DEPLOYMENT_FREEZE_API_SERVICES = [
+  'voc-agents-api', 'voc-ballots-api', 'voc-chat-api', 'voc-chat-stream', 'voc-data-explorer-api', 'voc-engagement-api',
+  'voc-feedback-edit-api', 'voc-feedback-form-api', 'voc-integrations-api', 'voc-logs-api', 'voc-manual-import-api',
+  'voc-mcp-tokens-api', 'voc-memory-api', 'voc-plan-step', 'voc-projects-api', 'voc-radar-api', 'voc-s3-import-api',
+  'voc-scrapers-api', 'voc-settings-api', 'voc-users-api', 'voc-workspaces-api',
+] as const;
+
+/** The engineering agents' function URLs that refuse their writes under M3's freeze (3g3-c Option A's rest, slice
+ *  2a: lambda/engineering/freeze.py), each counting a failed read as `DeploymentFreezeUnreadable` under its Powertools
+ *  service (engineering-bus.ts's board, engineering-broker.ts's broker), only with the engineering agents. */
+const ENGINEERING_FREEZE_SERVICES = ['voc-engineering-board', 'voc-engineering-broker'] as const;
+
+/** The refusing APIs' services, each enabled webhook's (`voc-webhook-<plugin>`, api-stack.ts) and, with the
+ *  engineering agents, their two function URLs'. */
+function deploymentFreezeServices(enabledPlugins: PluginManifest[], engineering: boolean): string[] {
+  const webhooks = enabledPlugins.filter((p) => p.infrastructure.webhook?.enabled).map((p) => `voc-webhook-${p.id}`);
+  return [...DEPLOYMENT_FREEZE_API_SERVICES, ...webhooks, ...(engineering ? ENGINEERING_FREEZE_SERVICES : [])];
 }
 
 /**
@@ -254,6 +303,25 @@ export function opsAlertsWiring(inputs: OpsAlertsInputs): OpsAlertsWiring {
       OPS_ALERTS_INGESTOR_FUNCTIONS: ingestors.join(','),
       // Powertools `service` of /mcp/global (not deployment-unique: see docs/mcp.md → Alarms).
       OPS_ALERTS_MCP_SERVICE: GLOBAL_MCP_SERVICE_NAME,
+      // The retention worker's service (7.93.00): one alarm on its failed runs and owed lineage passes (EMF lines,
+      // lambda/jobs/retention/registries.py `emit`; shared/ops_alerts.py `_retention_alarm`).
+      OPS_ALERTS_RETENTION_SERVICE: RETENTION_FUNCTION_BASE_NAME,
+      // Only with the hard delete: one alarm on a delete that failed with no resume left (M4's discard among them;
+      // lambda/jobs/workspace_delete/handler.py `NEEDS_OPERATOR_METRIC`, shared/ops_alerts.py `_workspace_delete_alarm`).
+      ...(workspaceHardDeleteEnabled(stack)
+        ? { OPS_ALERTS_WORKSPACE_DELETE_SERVICE: WORKSPACE_DELETE_FUNCTION_BASE_NAME } : {}),
+      // M3-2 (7.551.00): the functions that refuse a deployment write under M3's freeze, and so print
+      // DeploymentFreezeUnreadable when the row cannot be read, and once per container for a cut-over mark read but
+      // malformed (names no workspace; shared/ops_alerts.py `_freeze_unreadable_alarm`, whose description says both;
+      // held to the template's functions by api-stack-freeze-read.test.ts).
+      OPS_ALERTS_FREEZE_SERVICES: deploymentFreezeServices(inputs.enabledPlugins, engineeringAgentsEnabled(stack))
+        .join(','),
+      // Only with the engineering agents: one alarm on their workspace readers' denied reads (shared/ops_alerts.py).
+      ...(engineeringAgentsEnabled(stack)
+        ? { OPS_ALERTS_ENGINEERING_SERVICES: ENGINEERING_WORKSPACE_READER_SERVICES.join(',') } : {}),
+      // Only with the email inbox (7.597.00): one alarm on the intake queue's oldest message's age.
+      ...(inboundEmailConfig(stack.node)
+        ? { OPS_ALERTS_INTAKE_QUEUE: uniqueName(EMAIL_INTAKE_QUEUE_BASE_NAME) } : {}),
     },
     statements: [
       new iam.PolicyStatement({

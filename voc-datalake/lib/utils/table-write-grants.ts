@@ -30,7 +30,13 @@ const KEY_WRITE_ACTIONS = ['kms:Encrypt', 'kms:ReEncrypt*', 'kms:GenerateDataKey
  * as the ModelPin custom resource did on every fresh deployment. CDK's write grant also adds kms:DescribeKey; a
  * write never calls it, so it stays out (exact grants: only what the role's calls need).
  */
-const KEY_ACTIONS_FOR_WRITE_ONLY_GRANT = [...KEY_WRITE_ACTIONS, 'kms:Decrypt'] as const;
+export const KEY_ACTIONS_FOR_WRITE_ONLY_GRANT = [...KEY_WRITE_ACTIONS, 'kms:Decrypt'] as const;
+
+/** CDK's `grantReadData` actions but its stream reads: GetRecords and GetShardIterator act on a stream's ARN only, so
+ *  on a table's and its indexes' they grant nothing and only cost the role's inline quota (api-stack-mcp.test.ts).
+ *  `table.grant(role, ...TABLE_READS)` brings no key actions: the caller grants the table key's itself. */
+export const TABLE_READS = ['dynamodb:BatchGetItem', 'dynamodb:Query', 'dynamodb:GetItem', 'dynamodb:Scan',
+  'dynamodb:ConditionCheckItem', 'dynamodb:DescribeTable'] as const;
 
 /** One Allow of `writes` on the table itself (never its indexes: a write names the table), plus the key actions. */
 function addWriteStatement(
@@ -71,7 +77,41 @@ export function grantWrites(table: dynamodb.ITable, grantee: iam.IGrantable, wri
  */
 export function grantKeyScopedWrites(
   table: dynamodb.ITable, grantee: iam.IGrantable, writes: readonly TableWrite[], partitions: readonly string[],
+  attributes?: readonly string[],
+  options: { noReturnValues?: boolean } = {},
 ): void {
+  addWriteStatement(table, grantee, writes, keyScopedConditions(writes, partitions, attributes, options));
+}
+
+/**
+ * The same Allow as {@link grantKeyScopedWrites}, as a statement for a customer-managed policy (the caller's role
+ * holds the table key's actions itself): a role whose inline policy would pass its size quota keeps some of its
+ * grants in a policy of their own.
+ */
+export function keyScopedWriteStatement(
+  table: dynamodb.ITable, writes: readonly TableWrite[], partitions: readonly string[],
+  attributes?: readonly string[],
+  options: { noReturnValues?: boolean } = {},
+): iam.PolicyStatement {
+  return new iam.PolicyStatement({
+    actions: writes.map((write) => `dynamodb:${write}`),
+    resources: [table.tableArn],
+    conditions: keyScopedConditions(writes, partitions, attributes, options),
+  });
+}
+
+function keyScopedConditions(
+  writes: readonly TableWrite[], partitions: readonly string[], attributes: readonly string[] | undefined,
+  options: { noReturnValues?: boolean },
+): Record<string, Record<string, string[]>> {
   if (writes.length === 0 || partitions.length === 0) throw new Error('grantKeyScopedWrites: name writes and partitions');
-  addWriteStatement(table, grantee, writes, { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [...partitions] } });
+  // `attributes`: the only attribute names the request may touch (`dynamodb:Attributes`, the key's included), so an
+  // update limited to one field cannot rewrite any other. `noReturnValues`: the request may ask for no returned values
+  // (`dynamodb:ReturnValues` `NONE` when it names any), so a write limited to some attributes cannot read the whole row
+  // back (`ALL_OLD`, `ALL_NEW`).
+  return {
+    'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [...partitions] },
+    ...(attributes ? { 'ForAllValues:StringEquals': { 'dynamodb:Attributes': [...attributes] } } : {}),
+    ...(options.noReturnValues ? { StringEqualsIfExists: { 'dynamodb:ReturnValues': ['NONE'] } } : {}),
+  };
 }

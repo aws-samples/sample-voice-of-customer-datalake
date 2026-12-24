@@ -10,9 +10,13 @@
  *    holds no bundling command), so a site that bypasses the helper fails too.
  * 2. A real Docker build of one production bundle contains no test file and no
  *    `.pyc` from the source tree, and holds an unchecked-hash `cpython-315` `.pyc`
- *    next to every shipped module (no compile at cold start). Skipped when Docker or
+ *    next to every shipped module (no compile at cold start), and the orchestration bundle as
+ *    `shared/orchestration_bundle.json`. Skipped when Docker or
  *    the bundling image is not available locally (it never pulls the multi-GB image), so check 1 (the script
  *    ends with the prune, then the compile) is the one that always runs and catches a revert.
+ * 3. The orchestration bundle's Lambda copy (not committed) is staged by every synth from the one committed copy,
+ *    `templates/orchestration/bundle.json`, inside `lambda/shared/` (which every such bundle copies whole) and in the
+ *    asset hash.
  */
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -30,7 +34,11 @@ import { apiStackDependencyProps, pkSkTable } from '../test-support/api-stack-fi
 import { synthIngestionStacks } from '../test-support/ingestion-stack-fixture';
 import { synthProcessingTemplate } from '../test-support/processing-stack-fixture';
 import { SYNTH_ACCOUNT, SYNTH_REGION } from '../test-support/synth-app';
-import { PYTHON_BUNDLE_COMPILE, PYTHON_BUNDLE_PRUNE, pythonBundleScript } from './python-lambda-asset';
+import { PY_LAMBDA_ASSET_EXCLUDES, WORKER_TREE_ASSET_EXCLUDES } from './lambda-asset-excludes';
+import {
+  ORCHESTRATION_BUNDLE, ORCHESTRATION_BUNDLE_LAMBDA_COPY, PYTHON_BUNDLE_COMPILE, PYTHON_BUNDLE_PRUNE, pythonBundleScript,
+  stageOrchestrationBundle,
+} from './python-lambda-asset';
 import { createWorkerFunction, workerRole } from './worker-lambda';
 
 const PYTHON_IMAGE = lambda.Runtime.PYTHON_3_15.bundlingImage;
@@ -40,7 +48,7 @@ const PLUGIN_IDS = pluginDirectoryIds(join(process.cwd(), 'plugins'));
  * The `bash -c` script of every Python-image FUNCTION bundle created while
  * `build` runs: those that copy source from /asset-input. The pip layer bundles
  * (python-layer-bundling.ts) are left out on purpose: their `.pyc` files are
- * compiled by the 3.14 image for the 3.14 runtime (a cold-start win), and a
+ * compiled by the 3.15 image for the 3.15 runtime (a cold-start win), and a
  * third-party package may import its own `tests` module.
  */
 function recordPythonBundleScripts(build: () => void): string[] {
@@ -85,6 +93,13 @@ describe('every Python bundle prunes tests and stale caches, then compiles its b
     expect(wrongEnd).toStrictEqual([]);
   });
 
+  it('stages the orchestration bundle into lambda/shared/, byte for byte, for every bundle that copies shared/ whole', () => {
+    const copy = readFileSync(join(process.cwd(), ORCHESTRATION_BUNDLE_LAMBDA_COPY));
+    expect(copy.equals(readFileSync(join(process.cwd(), ORCHESTRATION_BUNDLE)))).toBe(true);
+    const wholeShared = scripts.filter((script) => /cp -r \/asset-input\/(lambda\/)?shared \/asset-output\//.test(script));
+    expect(wholeShared.length).toBeGreaterThan(10);
+  });
+
   it.each([
     ['an API handler', '/asset-input/api/metrics_handler.py'],
     ['an async job', '/asset-input/jobs/document_generator/handler.py'],
@@ -116,6 +131,54 @@ describe('PYTHON_BUNDLE_PRUNE and PYTHON_BUNDLE_COMPILE', () => {
   it('is the exact step the code audit\'s bundling emulator ignores (scripts/audit/py_assembly.py IGNORED_STEPS)', () => {
     const emulator = readFileSync(join(process.cwd(), '..', 'scripts', 'audit', 'py_assembly.py'), 'utf8');
     expect(emulator).toContain(`|${PYTHON_BUNDLE_COMPILE})`);
+  });
+});
+
+describe('stageOrchestrationBundle: the one committed bundle, copied where a Lambda reads it', () => {
+  const roots: string[] = [];
+  afterAll(() => roots.forEach((root) => rmSync(root, { recursive: true, force: true })));
+
+  /** A CDK app directory holding `bundle` as its committed bundle (and an empty lambda/shared/). */
+  function appDir(bundle: string | undefined): string {
+    const root = mkdtempSync(join(tmpdir(), 'voc-orchestration-bundle-'));
+    roots.push(root);
+    mkdirSync(join(root, 'lambda', 'shared'), { recursive: true });
+    if (bundle !== undefined) {
+      mkdirSync(join(root, 'templates', 'orchestration'), { recursive: true });
+      writeFileSync(join(root, ORCHESTRATION_BUNDLE), bundle);
+    }
+    return root;
+  }
+
+  it('writes the copy, then replaces a stale one, leaving no scratch file', () => {
+    const root = appDir('{"schema": "voc-orchestration-bundle/1"}\n');
+    const copy = stageOrchestrationBundle(root);
+    expect(copy).toBe(join(root, 'lambda', 'shared', 'orchestration_bundle.json'));
+    expect(readFileSync(copy, 'utf8')).toBe('{"schema": "voc-orchestration-bundle/1"}\n');
+    writeFileSync(copy, '{}\n');
+    stageOrchestrationBundle(root);
+    expect(readFileSync(copy, 'utf8')).toBe('{"schema": "voc-orchestration-bundle/1"}\n');
+    expect(readdirSync(join(root, 'lambda', 'shared', '__pycache__'))).toStrictEqual([]);
+  });
+
+  it('leaves an equal copy as it is (no write, so a synth of an unchanged bundle touches nothing)', () => {
+    const root = appDir('{"a": 1}\n');
+    stageOrchestrationBundle(root);
+    expect(existsSync(join(root, 'lambda', 'shared', '__pycache__'))).toBe(true);
+    rmSync(join(root, 'lambda', 'shared', '__pycache__'), { recursive: true });
+    stageOrchestrationBundle(root);
+    expect(existsSync(join(root, 'lambda', 'shared', '__pycache__'))).toBe(false);
+  });
+
+  it('refuses to synth without the committed bundle', () => {
+    expect(() => stageOrchestrationBundle(appDir(undefined))).toThrow(/orchestration\/bundle\.json is missing/);
+  });
+
+  it('puts the copy in every lambda/ asset hash, and the scratch file in none', () => {
+    const root = '/asset-root';
+    const strategy = cdk.IgnoreStrategy.git(root, [...PY_LAMBDA_ASSET_EXCLUDES, ...WORKER_TREE_ASSET_EXCLUDES]);
+    expect(strategy.ignores(join(root, 'shared', 'orchestration_bundle.json'))).toBe(false);
+    expect(strategy.completelyIgnores(join(root, 'shared', '__pycache__'))).toBe(true);
   });
 });
 
@@ -209,6 +272,12 @@ describe.skipIf(!bundlingImageAvailable())('a real Docker-built bundle (briefing
     expect(files).toContain('briefing/handler.py');
     expect(files).toContain('shared/api.py');
     expect(files.filter(isTest)).toStrictEqual([]);
+  });
+
+  it('ships the orchestration bundle where the Lambda reads it, byte for byte the committed one', () => {
+    expect(files).toContain('shared/orchestration_bundle.json');
+    const shipped = readFileSync(join(asset, 'shared', 'orchestration_bundle.json'));
+    expect(shipped.equals(readFileSync(join(process.cwd(), ORCHESTRATION_BUNDLE)))).toBe(true);
   });
 
   it('ships no .pyc from the source tree (the probe has no .py, so only a stale copy could be there)', () => {

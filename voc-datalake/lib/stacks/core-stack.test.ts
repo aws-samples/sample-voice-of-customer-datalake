@@ -14,7 +14,8 @@ import { Match, Template } from 'aws-cdk-lib/assertions';
 import { z } from 'zod';
 import { ABORT_MULTIPART_DAYS, ACCESS_LOGS_EXPIRATION_DAYS, ACCESS_LOGS_NONCURRENT_VERSION_DAYS } from './core-buckets';
 import { SCRATCH_EXPIRATION_DAYS } from './core-buckets';
-import { CacheBehaviorShape, bucketByLogicalIdPrefix, buildCoreStack, synthCoreTemplate } from '../test-support/core-stack-fixture';
+import { WORKSPACE_AVATARS_PATH } from './core-cdn';
+import { CacheBehaviorSchema, bucketByLogicalIdPrefix, buildCoreStack, synthCoreTemplate } from '../test-support/core-stack-fixture';
 import { itemAt, recordAt, valueAt } from '../test-support/guards';
 import { ALLOWED_MODEL_IDS, MAX_IMAGE_BYTES, MAX_IMAGE_DIMENSION_PX } from '../utils/model-allowlist';
 import { acknowledgementCovering, acknowledgementsOn } from '../utils/nag-ack';
@@ -27,11 +28,10 @@ import {
 // silently. Importing costs nothing at module load — synth-app.ts only shells out
 // to `cdk synth` inside `synthApp()`, and its sole module-level work is a `join()`
 // on two path constants.
-import { SYNTH_ACCOUNT, SYNTH_TIMEOUT_MS, cdkJsonContextStrict, committedFeatureFlags } from '../test-support/synth-app';
-import { expectAllowlistedClaudeOnly } from '../test-support/bedrock-grants';
+import { SYNTH_ACCOUNT, SYNTH_REGION, SYNTH_TIMEOUT_MS, cdkJsonContextStrict, committedFeatureFlags } from '../test-support/synth-app';
 import { byCodeUnit } from '../utils/compare';
-import { PROTOTYPE_BASE_CSP, prototypeCspFunctionCode } from '../utils/prototype-csp';
-import { COMPANY_LOGO_PATH_PATTERN } from './core-cdn';
+import { voiceConnectSrc } from '../utils/voice-personas';
+import { PROTOTYPE_BASE_CSP, PROTOTYPE_DRAFT_CSP, prototypeCspFunctionCode } from '../utils/prototype-csp';
 
 /** The construct of `stack` that renders the resource `logicalId`. */
 function constructRendering(stack: cdk.Stack, logicalId: string): cdk.CfnElement {
@@ -65,8 +65,8 @@ function constructRendering(stack: cdk.Stack, logicalId: string): cdk.CfnElement
  *
  * These flags DO change this file's other blocks, which is intended and worth
  * naming rather than discovering: `@aws-cdk/aws-iam:minimizePolicies` merges IAM
- * statements, so the extractor role's default policy carries 6 statements here
- * against 10 under a bare `App`, the CDN signing-key policy 1 against 2, and the
+ * statements, so the extractor role's default policy carried 6 statements here
+ * against 10 under a bare `App` (before its 7.38.00 grants by key), the CDN signing-key policy 1 against 2, and the
  * KMS key policy 5 against 6. No assertion's outcome changes — the extractor's
  * S3 read and write statements have different resources and so never merge — but
  * a case that counts statements must be written against these numbers.
@@ -89,6 +89,9 @@ const StatementsSchema = z.object({ Statement: z.array(z.unknown()) });
  * that the spread carries feature flags only, and that the statement-merging it
  * enables lands on the counts the cases downstream were written against.
  */
+/** Exactly one workspace id in a path pattern (lib/stacks/core-buckets.ts WORKSPACE_ID_PATTERN). */
+const WS_ID = `ws_${'?'.repeat(26)}`;
+
 describe('VocCoreStack synth context', () => {
   it('spreads CDK feature flags only, never a project-level context key', () => {
     // The barrier for every case in this file that asserts a DEFAULT. A project
@@ -158,20 +161,25 @@ describe('VocCoreStack synth context', () => {
       `${resource}'s statement count moved: either the synth context lost `
       + '@aws-cdk/aws-iam:minimizePolicies, or this policy gained a statement. Both want reading.';
 
-    // 8: the Claude grant lives in the stack's shared managed policies (lib/utils/claude-model-grant.ts); the app's
+    // 12: the Claude grant lives in the stack's shared managed policies (lib/utils/claude-model-grant.ts); the app's
     // rewrites (lib/utils/app-aspects.ts) add the DynamoDB-only KMS statement, the writes to its own log group and
-    // the one audit-row Deny on voc-projects, which it writes but holds no audit row of (audit-row-guard.ts).
+    // the one audit-row Deny on voc-projects, which it writes but holds no audit row of (audit-row-guard.ts). Since
+    // 7.38.00 its voc-projects and voc-aggregates grants are by key (the document rows, their read and written
+    // attributes; a claim's attributes; the model rows), it reads a workspace's status, and its S3 grants are exact
+    // (core-product-doc-extractor.test.ts). 14 since 7.585.00: the migration's freeze row and the cut-over's mark,
+    // each its own GetItem statement.
     expect(
       statementCount('AWS::IAM::Policy', 'ProductDocExtractorLambdaServiceRoleDefaultPolicy', 'PolicyDocument'),
       because('the doc-extractor role'),
-    ).toBe(8);
+    ).toBe(14);
     // 2: its secret + the writes to its own log group (lib/utils/app-aspects.ts).
     expect(
       statementCount('AWS::IAM::Policy', 'CdnSigningKeysLambdaServiceRoleDefaultPolicy', 'PolicyDocument'),
       because('the CDN signing-key role'),
     ).toBe(2);
-    // 5 + the CloudWatch alarm-topic grant + the EventBridge schedule-DLQ grant (one key since 5.74.00).
-    expect(statementCount('AWS::KMS::Key', 'VocKmsKey', 'KeyPolicy'), because('the KMS key')).toBe(7);
+    // 5 + the CloudWatch alarm-topic grant + the EventBridge schedule-DLQ grant (one key since 5.74.00) + EventBridge's
+    // use of the key for the engineering bus's DLQ (the engineering agents deploy by default; dlq-alarms.test.ts).
+    expect(statementCount('AWS::KMS::Key', 'VocKmsKey', 'KeyPolicy'), because('the KMS key')).toBe(8);
   }, SYNTH_TIMEOUT_MS);
 });
 
@@ -189,7 +197,7 @@ describe('VocCoreStack admin bootstrap (issue #196)', () => {
     const bootstraps = template.findResources('Custom::AdminBootstrap');
     const props = Object.values(bootstraps).map((r) => r.Properties ?? {});
     expect(props).toHaveLength(1);
-    expect(props[0]).toMatchObject({ Username: 'admin', GroupName: 'admins' });
+    expect(props[0]).toMatchObject({ Username: 'admin', GroupNames: ['admins', 'platform-admins'] });
     expect(props[0]).not.toHaveProperty('Password');
   });
 
@@ -541,15 +549,16 @@ describe('VocCoreStack S3 server access logging', () => {
  * covered without anyone remembering to extend them.
  */
 describe('VocCoreStack CloudFront private asset paths (issue #229)', () => {
-  const PRIVATE_PATHS = ['/avatars/*', '/prototypes/*', COMPANY_LOGO_PATH_PATTERN];
-  // Public by design (7.04.00): the feedback widget customers' pages load, build output read from the SPA bucket
+  // 3h-S6: a workspace's avatars; 3h-S7 (7.356.00): a workspace's prototypes and drafts, signed as the deployment's.
+  const PRIVATE_PATHS = ['/avatars/*', WORKSPACE_AVATARS_PATH, '/prototypes/*/drafts/*', '/prototypes/*',
+    `/ws/${WS_ID}/prototypes/*/drafts/*`, `/ws/${WS_ID}/prototypes/*`];
+  // Public by design (7.55.01): the feedback widget customers' pages load, build output read from the SPA bucket
   // (core-cdn-widget.test.ts has its headers). The one exception, and it may only read what the login page reads.
   const PUBLIC_PATHS = ['/widget/*'];
 
-  const BehaviorSchema = z.object(CacheBehaviorShape);
   const DistributionConfigSchema = z.object({
     DefaultCacheBehavior: z.object({ TargetOriginId: z.string() }),
-    CacheBehaviors: z.array(BehaviorSchema),
+    CacheBehaviors: z.array(CacheBehaviorSchema),
     CustomErrorResponses: z.array(z.object({
       ErrorCode: z.number(),
       ResponseCode: z.number().optional(),
@@ -592,6 +601,18 @@ describe('VocCoreStack CloudFront private asset paths (issue #229)', () => {
       expect(behavior.TargetOriginId, `${behavior.PathPattern} must read the SPA bucket`)
         .toBe(config.DefaultCacheBehavior.TargetOriginId);
     }
+  });
+
+  it("serves a workspace's avatars from the deployment's avatars origin, signed the same way (3h-S6)", () => {
+    const behaviors = distributionConfig().CacheBehaviors;
+    const avatars = behaviors.find((b) => b.PathPattern === '/avatars/*');
+    const workspace = behaviors.find((b) => b.PathPattern === WORKSPACE_AVATARS_PATH);
+
+    expect(WORKSPACE_AVATARS_PATH).toBe(`/ws/ws_${'?'.repeat(26)}/avatars/*`);
+    expect(workspace?.TargetOriginId).toBe(avatars?.TargetOriginId);
+    expect(workspace?.TrustedKeyGroups).toStrictEqual(avatars?.TrustedKeyGroups);
+    // One workspace id per pattern (decision 1): no behaviour under /ws/ with a `*` in the id's segment.
+    expect(behaviors.map((b) => b.PathPattern).filter((p) => p.startsWith('/ws/*'))).toStrictEqual([]);
   });
 
   it('does not rewrite 403 into a 200, so denials stay observable', () => {
@@ -703,7 +724,7 @@ describe('VocCoreStack CloudFront private asset paths (issue #229)', () => {
     expect(recordAt(properties, 'FunctionConfig')?.Runtime).toBe('cloudfront-js-2.0');
   });
 
-  it('runs that function on the viewer response of /prototypes/*, and of no other behavior', () => {
+  it('runs that function on the viewer response of /prototypes/* and /ws/<one id>/prototypes/*, and of no other behavior', () => {
     const [functionId] = itemAt(prototypeCspFunctions(), 0);
     const distribution = itemAt(Object.values(synthCoreTemplate().findResources('AWS::CloudFront::Distribution')), 0);
     const behaviors = z.array(z.object({
@@ -711,7 +732,8 @@ describe('VocCoreStack CloudFront private asset paths (issue #229)', () => {
       FunctionAssociations: z.array(z.object({ EventType: z.string(), FunctionARN: z.unknown() })).optional(),
     })).parse(recordAt(distribution, 'Properties', 'DistributionConfig')?.CacheBehaviors);
     const associated = behaviors.filter((behavior) => (behavior.FunctionAssociations ?? []).length > 0);
-    expect(associated.map((behavior) => behavior.PathPattern)).toStrictEqual(['/prototypes/*']);
+    expect(associated.map((behavior) => behavior.PathPattern)).toStrictEqual(['/prototypes/*', `/ws/${WS_ID}/prototypes/*`]);
+    expect(associated[1]?.FunctionAssociations).toStrictEqual(associated[0]?.FunctionAssociations);
     expect(associated[0]?.FunctionAssociations).toStrictEqual([
       { EventType: 'viewer-response', FunctionARN: { 'Fn::GetAtt': [functionId, 'FunctionARN'] } },
     ]);
@@ -742,6 +764,9 @@ describe('VocCoreStack CloudFront private asset paths (issue #229)', () => {
     expect({ policy: posture(policyCsp), function: posture(functionCode) })
       .toStrictEqual({ policy: expected, function: expected });
   });
+
+  // The draft behaviour's own checks (order, origin, key group, policy, no function) are in
+  // core-cdn-drafts.test.ts; PRIVATE_PATHS above holds it to a signature like every private path.
 
   it('never puts signing key MATERIAL in the template', () => {
     // The whole reason a custom resource mints the keypair at deploy time: the
@@ -1211,14 +1236,6 @@ describe('VocCoreStack product doc extractor', () => {
     return FunctionSchema.parse(itemAt(extractors, 0)[1].Properties);
   }
 
-  /** Statements from the extractor role's default policy. */
-  function extractorPolicyStatements(): { Action?: unknown; Resource?: unknown }[] {
-    const policies = Object.entries(synthCoreTemplate().findResources('AWS::IAM::Policy'))
-      .filter(([logicalId]) => logicalId.startsWith('ProductDocExtractorLambdaServiceRoleDefaultPolicy'));
-    expect(policies, 'expected exactly one extractor role policy').toHaveLength(1);
-    return itemAt(policies, 0)[1].Properties.PolicyDocument.Statement;
-  }
-
   it('exists as an ARM Python function with a 120s timeout', () => {
     const fn = extractorFunction();
 
@@ -1279,10 +1296,12 @@ describe('VocCoreStack product doc extractor', () => {
       }).optional(),
       LambdaFunctionArn: z.object({ 'Fn::GetAtt': z.array(z.string()) }),
     })).parse(itemAt(notifications, 0).Properties.NotificationConfiguration.LambdaFunctionConfigurations);
-    // ONE rule: S3 permits a single prefix per rule and rejects overlapping
-    // rules for the same event type, so this cannot be narrowed per project.
-    expect(configs).toHaveLength(1);
-    const config = itemAt(configs, 0);
+    // ONE rule for the deployment's uploads: S3 permits a single prefix per rule and rejects overlapping
+    // rules for the same event type, so this cannot be narrowed per project. (A workspace's uploads have rules of
+    // their own, `ws/` by extension: core-product-doc-extractor.test.ts.)
+    const deployment = configs.filter((c) => !JSON.stringify(c.Filter).includes('"ws/"'));
+    expect(deployment).toHaveLength(1);
+    const config = itemAt(deployment, 0);
     expect({ events: config.Events, filterRules: config.Filter?.Key.FilterRules }).toStrictEqual({
       events: ['s3:ObjectCreated:*'],
       filterRules: [{ Name: 'prefix', Value: 'projects/' }],
@@ -1292,33 +1311,8 @@ describe('VocCoreStack product doc extractor', () => {
     expect(config.LambdaFunctionArn['Fn::GetAtt'].at(0)).toMatch(/^ProductDocExtractorLambda/);
   });
 
-  it('grants Bedrock invoke on the allowlisted models only', () => {
-    // The Claude grant is the stack's shared managed policies, not the inline policy.
-    expect(extractorPolicyStatements().filter((s) => JSON.stringify(s.Action).includes('bedrock:'))).toStrictEqual([]);
-    // Every allowlisted model in all three parts, and nothing that would let it reach another one.
-    expectAllowlistedClaudeOnly('Core', synthCoreTemplate().toJSON(), 'ProductDocExtractorLambdaServiceRole');
-  });
-
-  it('scopes the S3 write to the extracted/ prefix and never to raw/', () => {
-    // A write grant reaching raw/ would let this role overwrite the user's own
-    // uploads — including the input it is about to read.
-    const writeStatements = extractorPolicyStatements().filter(
-      (s) => Array.isArray(s.Action) && s.Action.includes('s3:PutObject'),
-    );
-    expect(writeStatements).toHaveLength(1);
-
-    const rendered = JSON.stringify(itemAt(writeStatements, 0).Resource);
-    expect(rendered).toContain('/projects/*/product_docs/extracted/*');
-    expect(rendered).not.toContain('product_docs/raw');
-  });
-
-  it('scopes the S3 read to the raw/ upload prefix', () => {
-    const readStatements = extractorPolicyStatements().filter(
-      (s) => Array.isArray(s.Action) && s.Action.includes('s3:GetObject'),
-    );
-    expect(readStatements).toHaveLength(1);
-    expect(JSON.stringify(itemAt(readStatements, 0).Resource)).toContain('/projects/*/product_docs/raw/*');
-  });
+  // Its Bedrock, KMS, table and S3 grants (the write never reaching raw/, which would let it overwrite the input it
+  // reads): core-product-doc-extractor.test.ts.
 
   it('injects a MODEL_ALLOWLIST that parses to a non-empty array of allowlisted ids', () => {
     // The handler cannot import shared/model_config.py (powertools would force a
@@ -1369,30 +1363,26 @@ describe('VocCoreStack product doc extractor', () => {
 });
 
 /**
- * TTL is configured per table, and the two tables the ABCA verification fixture
- * writes to disagree — which decides how that fixture gets cleaned up.
+ * TTL is configured per table. Aggregates expires rows on its `ttl` attribute. Projects does only with
+ * `-c enableProjectsTtl=true` (7.552.00): off by default, so a deploy without the owner's go leaves it as it was,
+ * and the verification fixture's project and document rows then need its teardown.
  *
- * `verification_fixture_provider.py` stamps a `ttl` attribute on every record it
- * writes, to both tables. On Aggregates that attribute is live and DynamoDB will
- * expire the row. On Projects there is no TTL specification at all, so the same
- * attribute is inert and an abandoned fixture project/document would persist
- * until an explicit teardown removes it.
- *
- * Pinned here because it is invisible at the call site: the provider writes the
- * attribute identically for both, and nothing in that module reveals that only
- * one of them honours it. Enabling TTL on Projects would change that, and would
- * also start expiring any OTHER item in that table carrying a stale `ttl` — so it
- * is a deliberate decision, not a tidy-up. Today the fixture provider is the only
- * writer of `ttl` to Projects.
+ * With the flag, Projects' TTL serves D5: every writer of a `ttl` there means it to expire — a review link 30 days
+ * past its expiry and its routing row (shared/document_share.py, ws_repo.py), a reviewer's daily rate row, the
+ * fixture, M2's link copies and M3's routing rows — and the deployment's readers take a link missing for gone, as
+ * M3-4's route and M4's rollback do since 7.552.00. Without it an expired link kept its audience's addresses and its
+ * rate rows' email digests outlived a deleted workspace. Rows kept on purpose (registries, pointers, projects,
+ * audit) carry no `ttl`. Before the deploy that turns it on, scripts/projects/scan_projects_ttl.py counts the live
+ * table's rows with a `ttl` by kind.
  */
-describe('DynamoDB TTL, as the verification fixture relies on it', () => {
+describe('DynamoDB TTL on the tables that expire rows', () => {
   /**
    * Bound by CONSTRUCT ID, not by a substring of the resolved TableName: names
    * carry an account/region/prefix and more than one could contain "projects",
    * which would silently bind this assertion to the wrong table.
    */
-  const ttlOf = (constructId: string) => {
-    const entries = Object.entries(synthCoreTemplate().findResources('AWS::DynamoDB::Table'))
+  const ttlOf = (constructId: string, context: Record<string, unknown> = {}) => {
+    const entries = Object.entries(synthCoreTemplate(context).findResources('AWS::DynamoDB::Table'))
       .filter(([logicalId]) => logicalId.startsWith(constructId));
     expect(entries, `expected exactly one ${constructId}`).toHaveLength(1);
     return recordAt(itemAt(entries, 0)[1], 'Properties')?.TimeToLiveSpecification;
@@ -1402,15 +1392,20 @@ describe('DynamoDB TTL, as the verification fixture relies on it', () => {
     expect(ttlOf('AggregatesTable')).toStrictEqual({ AttributeName: 'ttl', Enabled: true });
   });
 
-  it('does NOT expire Projects rows, so fixture cleanup depends on teardown', () => {
-    expect(
-      ttlOf('ProjectsTable'),
-      'Projects gained a TTL. That may well be an improvement, but it is a '
-      + 'deliberate one: it starts expiring every item in the table carrying a '
-      + 'stale `ttl`, and it changes how the verification fixture is cleaned up. '
-      + 'Update this case, docs/deployment.md and the header of '
-      + 'lambda/api/verification_fixture_provider.py together.',
-    ).toBeUndefined();
+  it('does not expire Projects rows by default: the TTL waits for the owner\'s go (enableProjectsTtl)', () => {
+    expect(ttlOf('ProjectsTable'), 'a deploy without the flag must leave the table as it was').toBeUndefined();
+    expect(ttlOf('ProjectsTable', { enableProjectsTtl: 'yes' }), 'only true or \'true\' turns it on').toBeUndefined();
+  });
+
+  it('expires Projects rows on the `ttl` attribute with enableProjectsTtl: expired review links and reviewer rate rows go (D5)', () => {  // one literal: the registry matches a title from its string literals
+    for (const flag of [true, 'true']) {  // CLI context arrives as a string
+      expect(
+        ttlOf('ProjectsTable', { enableProjectsTtl: flag }),
+        'with the flag on, Projects must expire on `ttl`: else expired review links keep their audience\'s addresses '
+        + 'and reviewer rate rows their email digests (TENETS.md D5). Change this case, docs/deployment.md and the '
+        + 'header of lambda/api/verification_fixture_provider.py together.',
+      ).toStrictEqual({ AttributeName: 'ttl', Enabled: true });
+    }
   });
 });
 
@@ -1459,16 +1454,19 @@ describe('the company logo read policy', () => {
     expect(statements).toHaveLength(1);
     expect(statements[0]?.Action).toBe('s3:GetObject');
     // Review (7.00.00): `logo_????????????.*` let `*` cross `/`; one exact resource per stored extension instead.
-    expect(statements[0]?.Resource).toStrictEqual(['jpg', 'png', 'webp'].map((extension) => ({ 'Fn::Join': ['', [
-      expect.anything(), `/company-context/design/logo_????????????.${extension}`] ] })));
+    // 3h-S7's data item: and the same under one workspace id's prefix (`?` x 26, never `*`), never wider.
+    expect(statements[0]?.Resource).toStrictEqual(['', `ws/ws_${'?'.repeat(26)}/`].flatMap((scope) =>
+      ['jpg', 'png', 'webp'].map((extension) => ({ 'Fn::Join': ['', [
+        expect.anything(), `/${scope}company-context/design/logo_????????????.${extension}`] ] }))));
   });
 });
 
 describe('the SPA security headers (WA SEC11, EDGE-3/4/6)', () => {
-  const spaPolicy = () => Object.values(synthCoreTemplate().findResources('AWS::CloudFront::ResponseHeadersPolicy'))
+  const spaPolicy = (context: Record<string, unknown> = {}) => Object.values(synthCoreTemplate(context)
+    .findResources('AWS::CloudFront::ResponseHeadersPolicy'))
     .map((policy) => recordAt(policy, 'Properties', 'ResponseHeadersPolicyConfig'))
-    .find((config) => recordAt(config, 'SecurityHeadersConfig', 'ContentSecurityPolicy')?.ContentSecurityPolicy
-      !== PROTOTYPE_BASE_CSP);
+    .find((config) => ![PROTOTYPE_BASE_CSP, PROTOTYPE_DRAFT_CSP].includes(
+      String(recordAt(config, 'SecurityHeadersConfig', 'ContentSecurityPolicy')?.ContentSecurityPolicy)));
 
   it('limits form posts to the app and drops the dead Lambda Function URL source', () => {
     const csp = String(recordAt(spaPolicy(), 'SecurityHeadersConfig', 'ContentSecurityPolicy')?.ContentSecurityPolicy);
@@ -1480,12 +1478,19 @@ describe('the SPA security headers (WA SEC11, EDGE-3/4/6)', () => {
     const csp = JSON.stringify(recordAt(spaPolicy(), 'SecurityHeadersConfig', 'ContentSecurityPolicy'));
     const connect = /connect-src ([^;]*);/u.exec(csp)?.[1] ?? '';
     expect(connect).toContain('wss://*.appsync-realtime-api.');
-    expect(connect).not.toMatch(/wss:\/\/\*\.amazonaws\.com|wss:(?!\/\/\*\.appsync-realtime-api\.)/u);
+    // Beside it, by default (the voice personas, in this Region), the one AgentCore host of the voice relay, exactly.
+    const voiceHost = voiceConnectSrc(SYNTH_REGION);
+    expect(connect.split(' ')).toContain(voiceHost);
+    expect(connect.split(' ').filter((source) => source !== voiceHost).join(' '))
+      .not.toMatch(/wss:\/\/\*\.amazonaws\.com|wss:(?!\/\/\*\.appsync-realtime-api\.)/u);
   });
 
   it('turns the legacy XSS filter off and denies device features the app never uses', () => {
     const config = spaPolicy();
     expect(recordAt(config, 'SecurityHeadersConfig', 'XSSProtection')).toMatchObject({ Protection: false });
-    expect(JSON.stringify(recordAt(config, 'CustomHeadersConfig'))).toContain('camera=(), microphone=()');
+    // The microphone on the SPA's own origin only, for the voice personas (on by default in this Region).
+    expect(JSON.stringify(recordAt(config, 'CustomHeadersConfig'))).toContain('camera=(), microphone=(self)');
+    expect(JSON.stringify(recordAt(spaPolicy({ voicePersonas: false }), 'CustomHeadersConfig')))
+      .toContain('camera=(), microphone=()');
   });
 });
