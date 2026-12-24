@@ -3,7 +3,7 @@
 Each person has a **way of working with AI** for PR/FAQs and PRDs, and (with the engineering agents) for whether those
 agents may push and open pull requests for them. An administrator sets it per person in **Administration → Privacy & access → Users**:
 the person's editor (Edit on their row, a side sheet at `/admin/access/users/<username>`), section **Way of working with AI**
-(in 7.09.04 and earlier, the Users page's ways-of-working panel). The Users table shows each person's in its **Way of
+(in 7.09.05 and earlier, the Users page's ways-of-working panel). The Users table shows each person's in its **Way of
 working** column. Every other document type (research, custom, prototypes, decisions) behaves the same in every
 mode.
 

@@ -81,7 +81,7 @@ workspaces](multi-workspace.md#trial-workspaces)); a trial only pauses at its en
 deleted) and never deletes itself, and while it is paused no form there is put live. A
 form made from any template but Blank stores which one, `template: {id, version}` (an optional field of the form,
 set by its create, `POST /feedback-forms`, and never changed by a save; a create's malformed one is a `400`; every
-form saved on 7.09.04 or earlier, a blank one and an AI draft have none), and the API answers it with the form.
+form saved on 7.09.05 or earlier, a blank one and an AI draft have none), and the API answers it with the form.
 
 New forms are created **disabled** on purpose: nothing is public until someone
 enables the form. Until it is enabled, the form's link, iframe and embed render
@@ -124,7 +124,7 @@ The form API answers the form as `item_to_form` projects it: the fields above pl
 
 - `has_responses`: a real response was accepted. The submit route marks the form on its first one (one write per
   form, never one per submission; a test response never marks it), and a new form
-  says `false` until then (one created on 7.09.04 or earlier has no such field: [below](#the-lock-of-an-answered-form)). From then
+  says `false` until then (one created on 7.09.05 or earlier has no such field: [below](#the-lock-of-an-answered-form)). From then
   on its question ids, their types and ranges, and its option codes are locked, in the builder and on the server
   ([below](#the-lock-of-an-answered-form));
 - `retired_ids`: the ids of the questions the form had and removed. No question may take one again (a
@@ -171,7 +171,7 @@ builder:
   sends none of the fields that change a definition's questions, [Migration from version 1](#migration-from-version-1).)
 - The server's lock reads the stored `has_responses`, and asks no more of a save it has nothing to refuse (one that
   drops no id or code unnamed and reshapes no question). A new form has the flag from
-  its creation (`false` until its first real response marks it). One created on 7.09.04 or earlier has no such field
+  its creation (`false` until its first real response marks it). One created on 7.09.05 or earlier has no such field
   until a response marks it, and one answered only before 7.04.00 was never marked, so a save of a form with no
   `has_responses` at all that would be refused on an answered form reads first whether it has a real response stored
   (every one, not only those the saver may see, and failing closed: a read that fails refuses the save) and marks the
@@ -1407,7 +1407,7 @@ malformed request costs no DynamoDB read, no queue message and no Bedrock call.
 found`, the same answer as an unknown id. Every id the service mints matches: a new
 deployment form's `fd_` and 32 hex characters, a new workspace form's `ff_` and 32 hex
 characters ([Form ids](#form-ids)), the 8-hex-character ids of forms created on
-7.09.04 or earlier, the `pf_…` ids of prototype pin forms, and hand-seeded ids such as
+7.09.05 or earlier, the `pf_…` ids of prototype pin forms, and hand-seeded ids such as
 `website-form` or `acme.website`. Only an `ff_` id, or a `pf_` id of 16 hex characters (a prototype pin form, which
 has a lookup row when its prototype is a workspace's), is looked up in `voc-workspaces`
 (its `FORM#{id}` row); every other id is a deployment form's. A hand-seeded form row

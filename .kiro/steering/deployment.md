@@ -167,7 +167,7 @@ The platform consists of 4 core stacks plus 1 AI-enablement stack.
 npm run deploy:infra    # Deploy all CDK stacks, then refresh the API stage
 ```
 
-> **Upgrading a deployment of 7.09.04 or earlier:** read docs/deployment.md "Deploy All Stacks" and
+> **Upgrading a deployment of 7.09.05 or earlier:** read docs/deployment.md "Deploy All Stacks" and
 > [Multi-workspace → Upgrading](../../docs/multi-workspace.md#upgrading) before deploying. This release re-keys two
 > feedback-table indexes, and there is no automatic migration.
 

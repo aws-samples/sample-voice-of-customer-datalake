@@ -1260,7 +1260,7 @@ container):
    - This release's intake holds its own mail (`EmailDeferredFrozen`; invisible 90 minutes,
      `FREEZE_RETRY_SECONDS`). A freeze up to about 6 hours fits the 9 receives; after about 12 hours mail reaches the
      intake DLQ: redrive it only once the freeze row is gone, within 14 days.
-   - An older intake (a deployment upgraded from 7.09.04 or earlier whose intake still reports that release): before
+   - An older intake (a deployment upgraded from 7.09.05 or earlier whose intake still reports that release): before
      `run --apply --hold`, with the queue empty, disable the `EmailIntakeFunction` mapping in
      `<prefix>-VocIngestionStack` (`aws lambda update-event-source-mapping --uuid <id> --no-enabled`); re-enable it
      only once a strongly consistent `get-item` finds the freeze row gone, within 14 days.

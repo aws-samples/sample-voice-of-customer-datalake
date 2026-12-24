@@ -524,7 +524,7 @@ deployment-wide message or record reads nothing new.
 
 The processor also reads each item's erasure tombstone ("Idempotency" above): two strongly
 consistent GetItems of voc-aggregates per item it writes (before the enrichment, before the put; one or
-two more for a tombstone with no `kind`, as 7.09.04 and earlier wrote them: its job row), and one for an
+two more for a tombstone with no `kind`, as 7.09.05 and earlier wrote them: its job row), and one for an
 item it refuses, a duplicate or a replay with no tombstone. They land on `AUDIT#tombstone#{source}`, one
 partition per source, the one its erasures write: a burst import of one source reads it twice per
 message, at most at the queue's pace (20 invocations, 5 enrichments each, Bedrock's own rate), far under

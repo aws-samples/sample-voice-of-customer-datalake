@@ -105,7 +105,7 @@ Explorer's raw view (the stored objects), and a workspace's export and delete, w
 
 **The tag is reserved.** Only a form made from the In-app micro-feedback template carries `voc_app`: any other form,
 a scraper's or connector's saved labels and a source profile refuse it (400), a manual tag edit never gives it to a
-review and never takes it from a form's response (in a deployment upgraded from 7.09.04 or earlier, a review of any other source tagged `voc_app` before the tag was
+review and never takes it from a form's response (in a deployment upgraded from 7.09.05 or earlier, a review of any other source tagged `voc_app` before the tag was
 reserved may lose it on its own page, `/feedback/<id>`, opened by its id, and is counted again), and every producer other than a form (a CSV or pasted import, a plugin, a webhook,
 an inbox) has it dropped from its messages, never refusing the review. So no customer's review is left out of the
 dashboards by a tag.

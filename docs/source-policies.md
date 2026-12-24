@@ -50,7 +50,7 @@ profiled, `feedback_form` and `manual_import` included (`shared/source_profiles.
 | Scope | `default_pii` stored | A source without a profile | A new profile saved without `pii` |
 |---|---|---|---|
 | A new deployment | `redact` (the seed) | `redact` | `redact` |
-| A deployment upgraded from 7.09.04 or earlier | absent | `allow` (unchanged) | `redact` |
+| A deployment upgraded from 7.09.05 or earlier | absent | `allow` (unchanged) | `redact` |
 | A workspace | absent | `redact` | `redact` |
 | Either, after an admin saved X | X | X | X |
 
@@ -83,12 +83,12 @@ profiled, `feedback_form` and `manual_import` included (`shared/source_profiles.
   change (the same as its audit row), `{by: {kind: deployment}, at, release}` from a new deployment's seed. A save
   that keeps the default carries it exactly, so the seed's default never reads as an admin's choice and needs no
   audit row of its own.
-- **Switching a deployment upgraded from 7.09.04 or earlier**: Administration → Privacy & access → Source policies → Sources
+- **Switching a deployment upgraded from 7.09.05 or earlier**: Administration → Privacy & access → Source policies → Sources
   without a profile → Redact → Save. From then on, new items of those sources are redacted (stored items keep their
   text: the policy is never re-applied), keep no raw archive, and their uploads are strict; authors are dropped, and
   a feedback form's contact names are dropped and its emails replaced unless `feedback_form` has its own `allow`
   profile. Until an admin has chosen, the page says the deployment was created before privacy by default and that new
-  deployments redact by default. A rollback to 7.09.04 or earlier ignores the stored default, and its save drops it: save
+  deployments redact by default. A rollback to 7.09.05 or earlier ignores the stored default, and its save drops it: save
   explicit profiles before a rollback.
 
 **The API.** `GET /settings/sources` answers the scope's editors (the deployment's admins; with `X-Workspace-Id`,
@@ -659,7 +659,7 @@ How it works:
 - **The deployment's own projects** ([multi-workspace.md](multi-workspace.md#the-project-plan-phase-3)). The
   deployment's `email` erasure without a source reaches its own projects first, the same way and by the
   same code: every review link (a revoked one too), every comment thread and reply (a project deleted on
-  7.09.04 or earlier too: its delete left its threads; the delete now removes them), every project `META` and persona research note, each change recorded before and after
+  7.09.05 or earlier too: its delete left its threads; the delete now removes them), every project `META` and persona research note, each change recorded before and after
   in `AUDIT#tombstone#deployment_projects` (the deployment's projects have no export to close). The projects, links
   and comment partitions are found through three registries the stores write (`PROJECT_IDS`,
   which a project's delete keeps, `DOCSHARE_IDS`, `COMMENT_SERIES_IDS`); the backfill lists what was made before
@@ -672,7 +672,7 @@ How it works:
   (`--unmark`, then `--apply`). Every other run deletes and owes its lineage marks instead (above;
   docs/deployment.md, "The review registries' backfill"). The check cannot see an unlisted review link, an unlisted
   comment series or an unlisted deleted project; the marker is read again at each invocation's start.
-  It reaches every row the stores had written when it read that part (provided every writer since the backfill ran a release newer than 7.09.04: a VocApiStack-only rollback to 7.09.04 or earlier, or a bundle imported from a checkout of 7.09.04 or earlier, breaks this until `--unmark`; a thread written to a series it already walked is the next erasure's). A
+  It reaches every row the stores had written when it read that part (provided every writer since the backfill ran a release newer than 7.09.05: a VocApiStack-only rollback to 7.09.05 or earlier, or a bundle imported from a checkout of 7.09.05 or earlier, breaks this until `--unmark`; a thread written to a series it already walked is the next erasure's). A
   product document is judged by its extracted text, whatever its kind (a PDF's text, an image's description): one
   whose filename, text or (a link's) address, final address or title holds the address is listed in
   `files_needing_review`, one with no text yet (pending, failed) in `files_not_checked`. A product proposal
@@ -689,17 +689,17 @@ How it works:
   `projects/<id>/product_docs/extracted/`, the text an erasure reads, and a source's delete removes it with every version of its
   upload. The job row of this erasure says whether it walked the deployment's projects
   (`deployment_projects_walked`) and how it found their rows (`deployment_rows_found`: `registry`): run
-  again every erasure by email without a source created before the upgrade from 7.09.04 or earlier finished, or whose row does not say `deployment_projects_walked: true`. Not reached:
+  again every erasure by email without a source created before the upgrade from 7.09.05 or earlier finished, or whose row does not say `deployment_projects_walked: true`. Not reached:
   a project bundle's files an operator exported (they copy reviewer addresses: delete a bundle once imported, and
-  import bundles only from a checkout newer than 7.09.04, whose importer lists the project and its series); a
+  import bundles only from a checkout newer than 7.09.05, whose importer lists the project and its series); a
   prototype pin whose prototype row and pin form were both deleted; an id cited inside a document's `derivation` and a persona job's
   `result` in voc-jobs (lineage ids, until the job row's 7-day `ttl`); a deleted project's product
   documents folder is listed as not checked (an object its delete could not remove outlives its record); and the threads and links of a project deleted
-  on 7.09.04 or earlier stay until an erasure or the one-off sweep
+  on 7.09.05 or earlier stay until an erasure or the one-off sweep
   (`voc-datalake/scripts/projects/sweep_deleted_project_reviews.py`, multi-workspace.md); a project deleted
   since takes them with it.
 - **Prototype pins' replies** ([multi-workspace.md](multi-workspace.md#the-project-plan-phase-3)).
-  In 7.09.04 and earlier a member's reply to a tester's pin named them by their username, else their address. The same
+  In 7.09.05 and earlier a member's reply to a tester's pin named them by their username, else their address. The same
   erasure by email without a source (the deployment's, and a workspace's own in its own scope) walks, as part of the
   projects walk, the pins of each walked project's prototypes (its `PROTOTYPE#` rows) and of every pin form the
   scope's forms partition keeps (`FORM#pf_…`, which a project's or a prototype's delete leaves, so a deleted project's
@@ -710,7 +710,7 @@ How it works:
   reached: a pin whose prototype row and pin form were both deleted; a reply's text that names the person
   (never searched); a project bundle that copied pin replies, names included, onto an operator's machine.
   The deployment's job says `pins_walked: true` once its walk has reached every pin it can: submit
-  again an erasure by email without a source whose row does not say so, if the person replied to pins on 7.09.04 or earlier.
+  again an erasure by email without a source whose row does not say so, if the person replied to pins on 7.09.05 or earlier.
 - **Participants** ([multi-workspace.md](multi-workspace.md#the-project-plan-phase-3)). An `email`
   erasure without a source also reaches `voc-participants`, after the boards and the projects (phase
   `participants`): the address, trimmed and lower-cased as the participants' address guard holds it, is looked up in
@@ -761,7 +761,7 @@ How it works:
   ask's record names its workspace. Load: every erasure by email reads every ask its scopes keep (no TTL),
   `ceil(asks / 100)` steps a listing, each page billed on the asks' whole items: 10,000 asks are about 100 steps and a
   few thousand read units. An
-  erasure by email made on 7.09.04 or earlier left the address on the asks: run it again.
+  erasure by email made on 7.09.05 or earlier left the address on the asks: run it again.
 - **The engineering agents** (on by default; `-c engineeringAgents=false` leaves them, and these phases, out;
   [multi-workspace.md](multi-workspace.md#the-project-plan-phase-3)). The engineering agents work in one engineering
   scope: `default`, or the default workspace's id once the deployment has moved into it. The `engineering_lineage`
@@ -822,7 +822,7 @@ How it works:
   the directory is the deployment's, and any signal would tell the workspace's admins about a deployment account; the
   deployment's own erasure owns that case. What a workspace's own erasure does show its admins, on their own board only: whether the address's verified account voted, acknowledged a row's lineage or edited the setup there (a `reviewer_count` that drops, an acknowledgement cut to the day, a setup label that becomes "Team member"). Run again every erasure whose row says `board_ballots_complete: false`. The
   table's point-in-time recovery keeps the deleted rows for up to 35 days, as for every erasure. **An erasure by email
-  finished on 7.09.04 or earlier never reached the ballots**: run it again. If the person's user was deleted, or their email
+  finished on 7.09.05 or earlier never reached the ballots**: run it again. If the person's user was deleted, or their email
   changed, before any erasure reached the ballots (a user delete removes none), the erasure finds no account and no
   saved sub: it reads `board_ballots_complete: true`, yet their `user:<sub>` ballots stay. An
   operator finds them by hand (on each board, the ballots whose sub names no account: `aws cognito-idp list-users
@@ -837,7 +837,7 @@ How it works:
   `RADARSCAN` / `LAST` (the `sub` of who pressed "Scan now"). Each is REMOVEd, conditioned on its still naming the
   person; the rows' other fields stay. It matches the saved `sub` and the account's username (carried in the walk's
   cursor, never saved), never the directory `name`. The job counts `radar_people_fields_cleared`, and
-  `board_ballots_walked` / `board_ballots_complete` cover these rows too. **An erasure by email finished on 7.09.04 or earlier, or under way
+  `board_ballots_walked` / `board_ballots_complete` cover these rows too. **An erasure by email finished on 7.09.05 or earlier, or under way
   when the deployment was upgraded, may not have reached these fields**: run it again (one under way reaches only the scopes not yet
   walked, and matches by `sub` only). Cost: three GetItems per scope on voc-radar. Not reached: a row whose
   `updated_by` is the username of an account deleted before an erasure reached it, a rerun after
@@ -854,7 +854,7 @@ How it works:
   workflow's `created_by`, `updated_by_username`, `archived_by`, `saved_by`, `saved_by_username`; its revisions'
   `saved_by` and `saved_by_username`. Each field is cleared in its own update, only while it still names the person (a
   run's `requested_by` by the person's `sub` alone). The job counts `agent_people_fields_cleared`. Run again every
-  erasure by email finished or under way on 7.09.04 or earlier. An agent (`person_fields.py` `_turned_off`)
+  erasure by email finished or under way on 7.09.05 or earlier. An agent (`person_fields.py` `_turned_off`)
   whose owner is the person (`owner_sub` by their `sub`, or, on an agent with no `owner_sub`,
   `owner_username` by their username) is turned off in one update while it still names them: `enabled` and `paused`
   false, `owner_sub`, `owner_username`, `paused_at` and `paused_by` removed (an agent runs as its owner, and Run now
@@ -885,7 +885,7 @@ How it works:
   lists (a deleted project's too) and of its persona library is read for its keys and `copied_from.copied_by` only, a
   page a step; a `copied_by` that is the person's `sub` is REMOVEd while it still is, the rest of `copied_from` kept
   (where and when the copy came from). The job counts `persona_copiers_cleared`. Run again every erasure by email
-  finished or under way on 7.09.04 or earlier to reach these fields. Cost: one paged Query of each project's personas per
+  finished or under way on 7.09.05 or earlier to reach these fields. Cost: one paged Query of each project's personas per
   scope.
 - **The engineering runs' actors and objects** (with the engineering agents;
   `lambda/jobs/retention/engineering_actors.py`, after the plans, in the `board_ballots` phase). In the
@@ -1084,7 +1084,7 @@ workspace artifacts. Copies derived from a review before it was erased stay wher
 | Whole-file CSV / JSON uploads that also hold rows that were not erased | `raw/csv_upload/…`, `raw/json_upload/…` in the raw bucket | Listed on the job as `files_needing_review` (Administration shows the keys). Remove the person's rows by hand (download, edit, delete every version with an admin role, re-upload if needed), or avoid it by giving the source a retention period or a non-`allow` policy |
 | An S3 import's original file | `raw/s3_import/…`, a workspace's `ws/<ws>/raw/s3_import/…` | No row links an item to its file: the job lists the folder as `files_needing_review` when it deleted an import's item and the folder holds a file. Find the file by its `original-key` S3 metadata, remove the person's rows by hand (every version, admin role) |
 | A project's product documents (uploads and their extracted text, a PDF, DOCX or PPTX under `source/`, and a link's or an interview's text under `extracted/`) | a workspace's `ws/<ws>/projects/<id>/product_docs/`; the deployment's `projects/<id>/product_docs/` | An erasure by email without a source lists the documents whose filename or text holds the address as `files_needing_review`, and those it cannot judge as `files_not_checked` (in each workspace: images, other kinds, unreadable text; in the deployment's projects, judged by their extracted text of any kind, a document with none; both in the job view and Administration's erasure panel too). Look through each and delete a document that names the person from its project. A document not checked does not close the workspace's exports: its copy in an export's zip stays until the zip expires (10 days) |
-| A reviewer's comments, a review link's audience, a project's owner and member addresses in the deployment's own projects, for an erasure by email that finished on 7.09.04 or earlier | `voc-projects` (`DCOMMENTS#…`, `DOCSHARE#…`, a project's `META`) | Reached now: run such an erasure again (the job kept only the address's hash) |
+| A reviewer's comments, a review link's audience, a project's owner and member addresses in the deployment's own projects, for an erasure by email that finished on 7.09.05 or earlier | `voc-projects` (`DCOMMENTS#…`, `DOCSHARE#…`, a project's `META`) | Reached now: run such an erasure again (the job kept only the address's hash) |
 | Archives named before 3.06.00 for ids that were not filename-safe | `raw/<source>/…` | See the archive naming note above |
 | A form response's contact name, for an erasure by name | `metadata.submitter_name` of the `feedback_form` item in `voc-feedback` (a workspace's too) | An `author` erasure matches `author`, and a form's response carries none: its contact name is `metadata.submitter_name`. Erase the person by email (it matches `metadata.submitter_email`), or by the item's `source_id`. The form's test responses, kept apart, are matched by the contact name as well |
 | A workspace export holding items a daily retention window deleted (an erasure deletes the workspace's exports at once) | `ws/<ws>/exports/…` | It expires by its tag 10 days after it was written; to remove it sooner, delete every version under that export's folder with an admin role |

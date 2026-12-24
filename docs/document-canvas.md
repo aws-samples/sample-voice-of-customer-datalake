@@ -134,7 +134,7 @@ and section, the item open on it, a sub-view, a mode) is the path; only what com
 ever named so (`frontend/src/routes.paramNames.test.ts`). A path that does not name its place as it should (an
 unknown tab, a tab without its section) is replaced in place by the place's own path.
 
-Links of 7.09.04 and earlier named the place in the query (`?tab=`, `&section=`, `?doc=`, `?view=`, `?request=`,
+Links of 7.09.05 and earlier named the place in the query (`?tab=`, `&section=`, `?doc=`, `?view=`, `?request=`,
 `/login?expired=1`). They are not redirected: only the path is read, so such a link opens the page's first place
 (a project's Overview, Administration's General, a sign-in without the session note). Administration does lead its
 own earlier path forms to their new places (`/admin/people/<username>` → `/admin/access/users/<username>`,
@@ -155,7 +155,7 @@ A project page's tab and the document on it:
 Choosing a tab, a document, a version or full screen is a history entry, so the browser's Back and Forward walk
 them; a save, a restore or the latest loaded moves to the new version in place (Back never lands on a version the
 page has moved past). The query keeps its own parameters (a prefilled decision's, an open review's) across every
-move; it names no place, and a query link of 7.09.04 or earlier (`?tab=documents&doc=<docId>&view=focus`) opens
+move; it names no place, and a query link of 7.09.05 or earlier (`?tab=documents&doc=<docId>&view=focus`) opens
 the project's Overview. In-app links (a run's
 document, the Decisions card's "PR/FAQ ready") use the paths; the server builds none of these links. The
 breadcrumb trail ends at the project.

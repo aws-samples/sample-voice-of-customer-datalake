@@ -148,7 +148,8 @@ Deleting a whole workspace is its data controller's own request, a retention lim
 deployment: it states its basis, is approved by typing the workspace's slug, is recorded in an audit row, leaves a
 tombstone per deleted item, and offers an export first. "Every derived copy" means every copy inside the workspace
 that holds the item: a copy another workspace imported is that workspace's own data (D8), and nothing done in the
-source reaches it.
+source reaches it. Its admins answer for it: an erasure the person asks of that workspace reaches the copy there, with
+its own basis and tombstone.
 
 ### D6. Flexible pipelines, fixed contracts.
 
@@ -260,7 +261,8 @@ Tenets touched: <!-- e.g. 3, D1, D4 — or "none" -->
 - [ ] Replay: the change can be reprocessed from Bronze and records its pipeline/model version (D3)
 - [ ] Audit: new writes record actor, time, reason and version (D4)
 - [ ] No new delete path for customer data outside a legal obligation; workspace deletes are recorded (D5)
-- [ ] Workspaces: a workspace's data is read and written only in that workspace; a share copies and says so (D8)
+- [ ] Workspaces: a workspace's data is read and written only in that workspace unless explicitly granted; a share copies
+  and says so (D8)
 - [ ] Methodology: no step can be skipped silently; artifacts cite their evidence (2)
 - [ ] AI modes: PR/FAQ and PRD writing follows the person's mode, enforced server-side; the rest works without AI (3)
 - [ ] Headless: available and enforced via the API/MCP, not only the UI (4)

@@ -23,7 +23,7 @@ Workspaces: one deployment serves many teams or customers, each with its own dat
 The release also adds autonomous engineering agents, talking to personas by voice, the Validate step, persona focus
 groups, the prototype builder and the import wizard, and makes us-east-1 the default region for a new deployment.
 **Major:** it re-keys two feedback indexes, so it cannot be deployed over an existing stack in one update, and it
-changes an account-wide Bedrock setting by default. Read the Upgrade notes before deploying over 7.09.04 or earlier.
+changes an account-wide Bedrock setting by default. Read the Upgrade notes before deploying over 7.09.05 or earlier.
 
 ### Added
 
@@ -196,7 +196,7 @@ changes an account-wide Bedrock setting by default. Read the Upgrade notes befor
 
 ### Deprecated
 
-- The MCP tool names of 7.09.04 and earlier (`list_projects`, `search_feedback`, …) still answer but are no longer
+- The MCP tool names of 7.09.05 and earlier (`list_projects`, `search_feedback`, …) still answer but are no longer
   listed in `tools/list`; use the new names ([mcp.md](docs/mcp.md)).
 
 ### Removed
@@ -267,7 +267,7 @@ changes an account-wide Bedrock setting by default. Read the Upgrade notes befor
 - **Two more one-off backfills**, each a dry run first and then `--apply`, safe to re-run:
   `scripts/workspaces/plans_registry_backfill.py` (plans approved in a workspace) and
   `scripts/retention/backfill_ws_counter.py` (workspace counters). Both are in [deployment.md](docs/deployment.md),
-  "Upgrading from 7.09.04 or earlier".
+  "Upgrading from 7.09.05 or earlier".
 - **Lambda concurrency:** the account's concurrency quota must be at least 132, or 130 with
   `-c workspaceHardDelete=false`; otherwise raise it first or lower `-c mcpReservedConcurrency`
   ([deployment.md](docs/deployment.md#reserved-concurrency-of-the-mcp-endpoint--c-mcpreservedconcurrency)).
@@ -286,6 +286,19 @@ changes an account-wide Bedrock setting by default. Read the Upgrade notes befor
   ([deployment.md](docs/deployment.md#engineeringagents)).
 - **Bookmarks:** links with `?tab=` or `?section=` are not read (an unknown Administration tab opens General, an
   unknown Account tab opens Preferences); save the new paths.
+
+## [7.09.05] - 2026-12-24
+
+A new data lake tenet, D8: each workspace is its own boundary. Tenets only; nothing in the platform changes.
+
+### Added
+
+- **Tenet D8, "Each workspace is its own boundary"** ([TENETS.md](TENETS.md#d8-each-workspace-is-its-own-boundary)):
+  a workspace's data stays in that workspace, a share copies it and the importing workspace owns its copy, and no
+  access crosses workspaces unless explicitly granted. D5 says what that means for an erasure: it reaches every derived
+  copy inside the workspace that holds the item, never a copy another workspace imported. The pull request check
+  (`Tenets touched:`), the pull request template, the pull request checklist and the tenets review accept and name
+  D8. The platform has no workspaces yet, so the tenet has no gap to close until they arrive.
 
 ## [7.09.04] - 2026-12-23
 

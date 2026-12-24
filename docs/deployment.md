@@ -408,7 +408,7 @@ The runtime's role gains `s3:ListBucket` held to the index's prefix, `s3:GetObje
 
 Default: `false`.
 
-`true` makes no agent role a publisher on the engineering bus: the bus's policy then denies every agent role every `PutEvents`; nothing else in any stack changes. It is the first of two deploys for a deployment whose bus policy still holds one statement per agent role (an engineering bus deployed from a build before this release): that policy and the current one, which shares one statement among the agent roles, together pass EventBridge's 10,240 characters. Deploy once with `-c engineeringBusDrain=true` and the deployment's other `-c` settings, with no engineering run in flight, then deploy again without it. A deployment upgraded from 7.09.04 or earlier, or a new one, never needs it. Anything but `true` or `false` fails the synth.
+`true` makes no agent role a publisher on the engineering bus: the bus's policy then denies every agent role every `PutEvents`; nothing else in any stack changes. It is the first of two deploys for a deployment whose bus policy still holds one statement per agent role (an engineering bus deployed from a build before this release): that policy and the current one, which shares one statement among the agent roles, together pass EventBridge's 10,240 characters. Deploy once with `-c engineeringBusDrain=true` and the deployment's other `-c` settings, with no engineering run in flight, then deploy again without it. A deployment upgraded from 7.09.05 or earlier, or a new one, never needs it. Anything but `true` or `false` fails the synth.
 
 #### `modelAgreementRetry` and the Fable retention resource
 
@@ -645,7 +645,7 @@ The platform consists of 4 core stacks plus 1 AI-enablement stack.
 npm run deploy:infra    # Deploy all CDK stacks, then refresh the API stage
 ```
 
-> **After the first deploy over a deployment not born on workspaces** (a stack of 7.09.04 or earlier, or one created
+> **After the first deploy over a deployment not born on workspaces** (a stack of 7.09.05 or earlier, or one created
 > with `-c workspacesNative=false`): run the retention windows' upgrade step once,
 > `cd voc-datalake && .venv/bin/python scripts/retention/move_windows.py --apply` (a dry run without `--apply`; about 20
 > minutes). Until it has run, the daily retention run fails by name and deletes nothing, uploads, form imports and plugin
@@ -653,7 +653,7 @@ npm run deploy:infra    # Deploy all CDK stacks, then refresh the API stage
 > A new deployment (born on workspaces, the default) needs no step: VocCoreStack writes the row at its creation.
 > Details: [The retention windows' move to the platform](#source-policies-and-the-retention-worker).
 
-> **Upgrading an existing deployment from 7.09.04 or earlier (multi-workspace):** this release re-keys the feedback table's
+> **Upgrading an existing deployment from 7.09.05 or earlier (multi-workspace):** this release re-keys the feedback table's
 > `gsi4-by-feedback-id` and `gsi5-by-channel` onto `gsi4pk` / `gsi5pk`. CloudFormation cannot change an index's key
 > in one update, and items stored before carry neither attribute, so lookups by id and channel filters would miss
 > them. Multi-workspace starts on a fresh deployment: do not deploy this onto an existing stack, or re-key in steps
@@ -738,7 +738,7 @@ npx cdk deploy --all --require-approval never && bash scripts/refresh-api-stage.
 
 A clean `cdk synth`/`cdk deploy` prints **zero warnings**. Treat a new warning as something to investigate.
 
-**The review registries' backfill (required when upgrading from 7.09.04 or earlier).** The deployment's erasure
+**The review registries' backfill (required when upgrading from 7.09.05 or earlier).** The deployment's erasure
 by email finds the deployment's projects, review links and commented series only through registries that the
 projects API keeps. Every run of the retention worker that names no workspace starts with
 its `registries` phase: the backfill's marker (`voc-datalake/scripts/projects/backfill_review_registries.py`), then a
@@ -768,13 +768,13 @@ the `retention-runs` alarm (when alerting is on), the job row (`GET /settings/er
 rows in voc-aggregates.
 
 A workspace's own erasure is not affected. When the marker exists: once an applied backfill wrote it (after every
-writer ran a release later than 7.09.04 and drained), or once a new deployment's first deploy found no project and
+writer ran a release later than 7.09.05 and drained), or once a new deployment's first deploy found no project and
 wrote it (the marker's seed, `lib/stacks/review-registries-marker.ts`); and only until something deletes it: a full
-deploy that adds the marker's reset (in VocCoreStack: an upgrade from 7.09.04 or earlier, a full rollback to 7.09.04 or
+deploy that adds the marker's reset (in VocCoreStack: an upgrade from 7.09.05 or earlier, a full rollback to 7.09.05 or
 earlier, and a new deployment's, which the seed follows) or the backfill's `--unmark`. The backfill's dry run says, on its last line, whether the
 marker is there and complete, incomplete or absent. So:
 
-- **Upgrading from 7.09.04 or earlier:** deploy, wait for the drain the script names (the longer of the
+- **Upgrading from 7.09.05 or earlier:** deploy, wait for the drain the script names (the longer of the
   projects API's and its assist twin's timeouts plus 5 minutes after their last update), then run the backfill with
   `--apply`, even if the dry run says the marker is there: a deployment with no live project gets the seed's marker,
   and the backfill still has to list the threads of projects deleted before the upgrade (a deleted project is off the
@@ -789,13 +789,13 @@ cd voc-datalake
 .venv/bin/python scripts/projects/backfill_review_registries.py --apply    # lists, then writes the marker
 ```
 
-**After upgrading from 7.09.04 or earlier, check the new reads on the live site.** Start an erasure by email of an address nobody has
+**After upgrading from 7.09.05 or earlier, check the new reads on the live site.** Start an erasure by email of an address nobody has
 (Administration, Privacy & access, Source policies, the erasure panel) and confirm its job row reads `completed` with
 `review_registries: complete`: that run read the marker, the project index and the registry under the worker's new
 grants. A row that reads `failed (AccessDeniedException)` means the walks' policy did not deploy: deploy
 VocProcessingStack again.
 
-When upgrading from 7.09.04 or earlier, deploy while no erasure of the deployment and no retention window is running (the
+When upgrading from 7.09.05 or earlier, deploy while no erasure of the deployment and no retention window is running (the
 window starts at 04:15 UTC): a run handed over from before the upgrade reads the marker alone at its next invocation, without the gap check.
 
 A live project on `gsi1-by-type` that `PROJECT_IDS` does not list makes the result `incomplete`: an erasure by email
@@ -826,7 +826,7 @@ What a passed check proves, at that moment and nothing more:
 - the backfill's marker was complete;
 - every live deployment project on `gsi1-by-type` was listed in the project registry; a malformed project id was
   counted and skipped, and the persona library and the verification fixtures' projects were skipped;
-- every writer in the API stack (the projects API and its assist twin) ran a release later than 7.09.04, settled and drained, both
+- every writer in the API stack (the projects API and its assist twin) ran a release later than 7.09.05, settled and drained, both
   before and after the walk.
 
 What it does not cover: a workspace's projects; a writer outside the API stack; a review link or comment series that
@@ -838,7 +838,7 @@ Every refusal writes nothing and says what to do next:
 - `not_backfilled`: no complete marker (reported before any other reason). Run the backfill with `--apply`, then
   the check again.
 - `switch_row_malformed`: a switch row is there but does not say it all. Delete it, then run the check again.
-- `writers_not_ready`: not exactly one projects API and one assist twin, or one runs 7.09.04 or earlier, its
+- `writers_not_ready`: not exactly one projects API and one assist twin, or one runs 7.09.05 or earlier, its
   last update is not `Successful`, it was updated less than its drain ago, or a writer changed during the walk (a
   deploy). Deploy or wait, then run it again.
 - `incomplete`: a live project is missing from the project registry. Run the backfill's `--unmark`, then its
@@ -864,7 +864,7 @@ cd voc-datalake
 ```
 
 The switch is on only while its row names the backfill's current, complete marker (`marker_at` equal to the
-marker's `completed_at`). So the backfill's `--unmark`, the marker's reset on a full rollback to 7.09.04 or earlier, a restore
+marker's `completed_at`). So the backfill's `--unmark`, the marker's reset on a full rollback to 7.09.05 or earlier, a restore
 that brings back no marker or another one, and a re-backfill all switch the projects off, and they stay off until
 this check runs again: a new marker is never the one the row names (a restore to after the switch brings the row and
 its marker back together, and stays switched on). The backfill says so after an `--unmark` or an `--apply` when a
@@ -872,8 +872,8 @@ switch row exists. A rerun then replaces the stale row (its put conditioned on t
 another check wrote meanwhile stays), and prints the earlier row's `switched_at`, `release` and `applied_by` first:
 the replaced row is not kept.
 
-**Rolling back one stack to 7.09.04 or earlier, or importing a bundle from an older checkout (the review registries' marker).**
-A writer of 7.09.04 or earlier keeps none of the registries. Rolling the whole release back (every stack from the older
+**Rolling back one stack to 7.09.05 or earlier, or importing a bundle from an older checkout (the review registries' marker).**
+A writer of 7.09.05 or earlier keeps none of the registries. Rolling the whole release back (every stack from the older
 checkout) deletes the marker by itself (VocCoreStack's reset), but deploying an older VocApiStack alone does not, nor
 does a project bundle imported from an older checkout (the reset stays in VocCoreStack: VocApiStack is at its
 resource gate): before either, run
@@ -1076,7 +1076,7 @@ are kept forever. See
 - `dynamodb:UpdateItem` touching `pk`, `sk`, `updated_by` and `requested_by` only, asking for no returned values: it
   cannot rewrite a brand list, the scan settings or a scan's outcome.
 
-When upgrading from 7.09.04 or earlier, run again every erasure by email that finished, or was under way, before the upgrade.
+When upgrading from 7.09.05 or earlier, run again every erasure by email that finished, or was under way, before the upgrade.
 
 **The agents' and workflows' person fields.** The worker is handed voc-agents
 (`AGENTS_TABLE`) in every build, and `RetentionPeopleFieldsPolicy` gains:
@@ -1088,7 +1088,7 @@ When upgrading from 7.09.04 or earlier, run again every erasure by email that fi
 - `dynamodb:UpdateItem` there touching those fields only, asking for no returned values. IAM cannot hold it to the
   erased person's fields; the code's conditioned writes do (TENETS.md's tenet 6 gap row).
 
-When upgrading from 7.09.04 or earlier, the rerun above covers these fields too.
+When upgrading from 7.09.05 or earlier, the rerun above covers these fields too.
 
 **The prioritization ballots.** An erasure by email deletes the person's prioritization ballots
 ([source-policies.md](source-policies.md#retention-and-erasure)), which gives the worker's role two grants:
@@ -1121,7 +1121,7 @@ Until that row exists no reader reads "no row" as "no window": the daily run fai
 `RetentionRunFailed` alarm), an upload, a form import or a plugin run of a source that allows personal data answers
 503 and is retried (its archive mode depends on the window), the raw-copy writers keep no raw copy, and
 Administration → Source policies shows the windows as unavailable (the profiles stay editable). So, right after upgrading
-an existing stack from 7.09.04 or earlier, the operator runs the upgrade step with their own credentials, a dry run first:
+an existing stack from 7.09.05 or earlier, the operator runs the upgrade step with their own credentials, a dry run first:
 
 ```bash
 cd voc-datalake
@@ -1129,7 +1129,7 @@ cd voc-datalake
 .venv/bin/python scripts/retention/move_windows.py --apply            # about 20 minutes
 ```
 
-In order, and refusing any other order: it checks that every function reading voc-aggregates runs a release later than 7.09.04
+In order, and refusing any other order: it checks that every function reading voc-aggregates runs a release later than 7.09.05
 with its last update applied (`code_not_live` otherwise); writes the platform row from the deployment's current
 windows and bases (only if absent); waits the longest function timeout plus the profiles' cache (15 + 5 minutes,
 counted from the row's write or the newest function's update), so no invocation of the older code, which reads the
@@ -1281,7 +1281,7 @@ or failed agreement shows there as a warning.
   header's word. A line that names a workspace (a workspace id or a `WS#` key) is left out and counted
   (`withheld_workspace_lines`); a Lambda line tagged `DEPLOYMENT`, an access-log row and Lambda's own fixed lines
   (START, END, REPORT, `Task timed out after …`, matched by their whole shape) read as before; every other line (a
-  job or a public route that resolved nothing, a text line, a crash line, one written by 7.09.04 or earlier) shows its
+  job or a public route that resolved nothing, a text line, a crash line, one written by 7.09.05 or earlier) shows its
   time, function, level and error type only (`withheld`: its message the exception's name or '', its sample empty;
   the page adds a note in the reader's language), and a state machine's failure its type and error, never its
   cause. A request's lines are withheld whole when any names a workspace. A failure queue shows a body only when it
@@ -1504,7 +1504,7 @@ per 1,000 objects). A delta walk not done is refused (`delta_not_done`) before a
      its stopped run's report names).
   2. The same with `--apply --legal-basis "<why>"` (a case or ticket number, never a name or an address: it is kept
      on the job row and every tombstone; `no_legal_basis` otherwise). It refuses `retention_too_old` until
-     voc-retention runs a release later than 7.09.04. It puts a job row (`WS#{d}#JOB#erasure`, `eg_<12 hex>`, in the report's
+     voc-retention runs a release later than 7.09.05. It puts a job row (`WS#{d}#JOB#erasure`, `eg_<12 hex>`, in the report's
      `job_id`) and starts voc-retention's `erase_gone_copies`, which deletes each covered copy after its own tombstone
      and records its counts on that row and one `AUDIT#retention` row.
      `invoke_failed`: with `job_failed: true` the row reads `failed`: apply again. With `job_failed: false` the
@@ -1881,7 +1881,7 @@ deleting the stacks is the one way to remove everything:
   Only a deployment with `-c protectData=false` deletes them with the stacks: see
   [Teardown](#teardown-with--c-protectdatafalse-back-up-first).
 
-### Upgrading from 7.09.04 or earlier: the workspace counters' backfill
+### Upgrading from 7.09.05 or earlier: the workspace counters' backfill
 
 Each counter the aggregator writes for a workspace carries `ws_counter`, which a keys-only index
 (`gsi2-by-workspace-counter`) lists, so a workspace's hard delete removes every counter of it whatever its items.
@@ -1901,7 +1901,7 @@ voc-aggregates and one UpdateItem per row it sets:
 A deployment's own `METRIC#…` rows and every other row are left as they are. Every write is conditional and
 idempotent, so the script is safe to re-run or interrupt.
 
-### Upgrading from 7.09.04 or earlier: the plans' registry backfill
+### Upgrading from 7.09.05 or earlier: the plans' registry backfill
 
 A plan approved in a workspace is listed in that workspace's agents registry when it is approved, and
 the workspace's export and hard delete find its plans there. Plans approved before the upgrade are listed nowhere:
@@ -2674,7 +2674,7 @@ the deployment's aggregates table name (an internal name, already in the account
 deployment), so each deployment's alarms read only its own counts, a prefixed deployment beside another in the same
 account and region included. While alerting is on (Administration -> System -> Logs -> Alerts), two alarms sum the refusals
 over every surface, above 0 in 5 minutes, to the alerting topic; a deployment that refuses nothing never alarms. They
-are made when alerting is turned on or saved: after upgrading a deployment of 7.09.04 or earlier whose alerting is already on,
+are made when alerting is turned on or saved: after upgrading a deployment of 7.09.05 or earlier whose alerting is already on,
 save Alerts once more to add them (the Alerts card says when the alarms set up are fewer than it makes,
 with "Add the missing alarms"). **After the deploy, open Administration -> AI models (or Check again).** The page says
 the check's state (when it ran, past its day, none of this release yet, turned off) and, under each surface, a saved

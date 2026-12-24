@@ -105,7 +105,7 @@ as a project in the target's list. It can leave those registry rows behind, whic
 a walk reads an empty partition as nothing, and a retry puts them only if absent. To retry,
 delete the partial rows or run again with `--new-ids`.
 
-Import only with this release's scripts: a checkout of 7.09.04 or earlier lists neither the project nor
+Import only with this release's scripts: a checkout of 7.09.05 or earlier lists neither the project nor
 its comment series, so once the review registries' marker is there an erasure by email misses
 the imported project whole (its META, personas and product documents, live or deleted) and its
 series' threads (the retention worker's registries check notices a live imported

@@ -168,7 +168,7 @@ Set the budget to 0 to read no attachments and gate no replies at all (every suc
   `email_intake` in Administration → Privacy & access → Source policies replaces that default.
   Without a profile, the inbox takes the stricter of its built-in `redact` and the deployment's default PII policy
   for sources without a profile ([Sources without a profile](source-policies.md#sources-without-a-profile)):
-  a default of `allow` (a deployment upgraded from 7.09.04 or earlier) leaves the inbox at `redact`, a default of
+  a default of `allow` (a deployment upgraded from 7.09.05 or earlier) leaves the inbox at `redact`, a default of
   `summary_only` makes it `summary_only`. The inbox settings (`GET /settings/email-inbox`, its `pii`) show the policy it applies.
 - **The one exception** to "the redacted message is the only copy": the original email, attachments included, is kept under `inbound-raw/<item id>/message.eml` in the
   inbound bucket for **90 days** (lifecycle rule), KMS-encrypted, never public, reachable only by the

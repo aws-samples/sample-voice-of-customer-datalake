@@ -13,7 +13,7 @@ may use; one board opens directly) and `/board/{slug}`. An open request is a pat
 (`/board/{slug}/{id}`); a request known only by its id (a document's `[FR:<id>]` citation, Insights) is
 `/feature-requests/requests/{id}`, which opens it on its board; the Insights tab is `/feature-requests/insights`
 (`login`, `boards`, `insights` and `requests` are reserved slugs). The list's search, status filter and sort stay
-in the query, `?q=`, `?status=` and `?sort=`, as do Insights' `?board=&days=`. No query link of 7.09.04 and earlier
+in the query, `?q=`, `?status=` and `?sort=`, as do Insights' `?board=&days=`. No query link of 7.09.05 and earlier
 (`?request=<id>`, `?tab=insights`) is redirected ([Addresses](document-canvas.md#addresses)).
 A signed-out visitor of a board signs in at `/board/login/{slug}[/{id}]` and lands back on it. Admins create and
 configure boards in **Administration → Privacy & access → Boards** (`/admin/access/boards`, one board's editor
@@ -325,7 +325,7 @@ Table `voc-feature-requests-<suffix>` (pk/sk, index `gsi1`, the Core KMS key, po
 | `SLUG#{slug}` | `BOARD` | board_id: the slug's uniqueness guard, written in one transaction with META |
 | `BOARDS#SEEDED` | `META` | nothing but the key: the Sales board was seeded (no gsi1pk, never listed); never seed again |
 | `FR#{id}` | `META` | title, description, status, `board_id` (absent = the seeded board), `fields`, reporter email and name, totals, `enrichment`?, project_id?, list_id?, `version` (conditional writes); gsi1pk `FRS`, gsi1sk `{created_at}#{id}` |
-| `FR#{id}` | `SUP#{id}` | email, name, the +1's field values, is_reporter, created/updated. The id is `sup_` + the first 16 hex of sha256(request id, lowercased email); supports from releases before 5.54.01 keep random ids. A +1 an erasure re-keyed has no email or name, `deidentified_at`, and an id no one can rebuild without the erasure's secret ([Erasure](#erasure)); one re-keyed by an erasure of 7.09.04 or earlier keeps its random id |
+| `FR#{id}` | `SUP#{id}` | email, name, the +1's field values, is_reporter, created/updated. The id is `sup_` + the first 16 hex of sha256(request id, lowercased email); supports from releases before 5.54.01 keep random ids. A +1 an erasure re-keyed has no email or name, `deidentified_at`, and an id no one can rebuild without the erasure's secret ([Erasure](#erasure)); one re-keyed by an erasure of 7.09.05 or earlier keeps its random id |
 | `FR#{id}` | `ENRICH#{enriched_at}#{text_sha16}` | one kept enrichment result ([Enrichment](#enrichment)): the `enrichment` map and the request id, no person data |
 | `RATE#{board_id}#{hash}#{day}` | `COUNT` | `requests`, `supports` counters of an `anyone` board, `ttl` |
 | `AUDIT#delete` | `{iso time}#{uuid}` | one deleted request, +1 or board ([Deleting](#deleting)) |
@@ -454,7 +454,7 @@ An erasure by email (`POST /settings/erasure {field: 'email', …}`,
 each row:
 
 1. writes a tombstone `AUDIT#tombstone#feature_requests` in voc-aggregates (ids, `action: deidentified`, the legal
-   basis and `deidentified_at`, never `deleted_at`: the row stays; a record written by 7.09.04 or earlier keeps its
+   basis and `deidentified_at`, never `deleted_at`: the row stays; a record written by 7.09.05 or earlier keeps its
    `deleted_at`; no content, no `ttl`), one PutItem each, before the row changes. A request's is keyed by its
    request id. A +1's is keyed by its NEW support id (step 3) and never names the old one; a workspace's +1's by its
    place too, `{ws}#{new id}`. One job's tries put the same record;

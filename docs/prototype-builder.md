@@ -206,7 +206,7 @@ the prototype, with a title (at most 80 characters) and a body (at most 280 char
   block in a stored object is the one the server injected.
 - **Every version the server writes carries the block**, `{"steps":[]}` when it has none, because the editor's
   element picker lives in the runtime (with no steps the runtime starts nothing). A draft's object carries none
-  (no bridge reaches a draft's frame), and prototypes written on 7.09.04 or earlier have none.
+  (no bridge reaches a draft's frame), and prototypes written on 7.09.05 or earlier have none.
 - **Reading.** The server extracts only the last block (the one it injects) and re-validates it (schema, the caps
   below, `injection_findings`); a block that fails gives no steps. The editor, MCP and the assistant read a
   version's steps through the GET route below; the project export carries them inside the HTML objects it exports.

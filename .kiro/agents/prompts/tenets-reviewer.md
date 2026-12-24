@@ -40,14 +40,12 @@ WIDENS it (for example a new in-place overwrite of processed feedback, adding to
 - D2 / D3 / D4: a new write of derived data that cannot be rebuilt from raw data, or that drops the actor, time,
   reason or version it used to record.
 - Tenet 5: a new source that needs a platform change instead of a plugin and its manifest.
-- D8: a read or write of one workspace's data from another outside the workspace layer
-  (`voc-datalake/lambda/shared/ws_repo.py`); a source workspace's edit, erasure or delete that reaches a copy another
-  workspace imported; a share that copies without saying so first.
 - Tenet 6: a change that weakens tenant isolation, least privilege, encryption or infrastructure as code.
 - D8: a read or write of one workspace's data from another without an explicit grant: a DynamoDB key, a query or an
-  S3 path built without the request's workspace; a share that references another workspace's data instead of
-  copying it; anything done in a source workspace (an edit, an erasure, its delete) that reaches a copy another
-  workspace imported.
+  S3 path built without the request's workspace, or outside the workspace layer
+  (`voc-datalake/lambda/shared/ws_repo.py`); a share that references another workspace's data instead of copying
+  it, or copies without saying so first; anything done in a source workspace (an edit, an erasure, its delete) that
+  reaches a copy another workspace imported.
 
 ## Method
 

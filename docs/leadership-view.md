@@ -123,7 +123,7 @@ It writes only `ADOPTION#ROLLUP` and `WS#{ws}#ADOPTION#ROLLUP` (PutItem, by `dyn
 row in `MIGRATION#job_runs` (an operational row with a `ttl`, so the migration sees a run under way).
 
 The deployment's registry `PROJECT_IDS` lists every project made since the registry exists; on a deployment upgraded
-from 7.09.04 or earlier it lists the older ones only once the review registries'
+from 7.09.05 or earlier it lists the older ones only once the review registries'
 backfill ran (`scripts/projects/backfill_review_registries.py`); a deployment that did not run it
 counts only its newer projects. A workspace's view counts what its own registry lists: with `workspacesNative` on,
 projects are made in workspaces ([multi-workspace.md](multi-workspace.md)).
