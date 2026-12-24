@@ -128,7 +128,8 @@ POOL_JOBS="${VOC_VALIDATE_JOBS:-0}"
 # languages side by side (scripts/codeql.sh); the CDK suite on CPUs / 6 workers, 4 to 32, instead of its config's 4
 # (sized for a 12-core laptop; 32 workers: 185 s -> 91 s); the detector tests, independent read-only scans of the
 # tree, on CPUs / 12 pytest-xdist workers, 2 to 16, one file per worker (16: 190 s -> 46 s). Unset = the suites' own
-# defaults (the lanes, CI); each can be set by hand like VALIDATE_PYTEST_WORKERS.
+# defaults (the lanes; CI's audit job sets VALIDATE_AUDIT_TEST_WORKERS=4, quality-gates.yml, its runner's vCPUs, as the
+# job runs alone on it); each can be set by hand like VALIDATE_PYTEST_WORKERS.
 clamp() { local v=$(( $1 )); (( v < $2 )) && v=$2; (( v > $3 )) && v=$3; printf '%s' "$v"; }
 VALIDATE_CDK_VITEST_WORKERS="${VALIDATE_CDK_VITEST_WORKERS:-}"; VALIDATE_AUDIT_TEST_WORKERS="${VALIDATE_AUDIT_TEST_WORKERS:-}"
 # The big consumers share the cores instead of each taking all of them (the lanes ran them partly one after another):

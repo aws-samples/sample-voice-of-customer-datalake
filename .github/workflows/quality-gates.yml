@@ -134,6 +134,11 @@ jobs:
         env:
           LANE: ${{ matrix.lane }}
           VALIDATE_PYTEST_WORKERS: '4'
+          # The audit job's detector tests (`audit: detector tests`) on the runner's 4 vCPUs, one file a worker, as the
+          # pool runs them (independent read-only scans; the synth cache is written by rename): 551 s serial in run
+          # 51624684662; locally 426 s serial, 152 s on 2 workers, 145 s on 4 (the clone scan's one test, about 130 s,
+          # is the floor), peak memory 1.6 GB serial, 3.0 GB on 4. Read by that step only.
+          VALIDATE_AUDIT_TEST_WORKERS: '4'
         run: bash scripts/validate.sh --lane "$LANE"
 
       # A shard's coverage data, for the coverage job. Kept only when the shard passed (a failed step skips this one,
