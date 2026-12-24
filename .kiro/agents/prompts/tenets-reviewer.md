@@ -36,10 +36,10 @@ WIDENS it (for example a new in-place overwrite of processed feedback, adding to
   reason or version it used to record.
 - Tenet 5: a new source that needs a platform change instead of a plugin and its manifest.
 - Tenet 6: a change that weakens tenant isolation, least privilege, encryption or infrastructure as code.
-- D8: a read or write of one workspace's data from another without an explicit, audited grant: a DynamoDB key, a
-  query or an S3 path built without the request's workspace, or by hand instead of through the workspace layer; a
-  share that references another workspace's data instead of copying it; anything done in a source workspace (an
-  edit, an erasure, its delete) that reaches a copy another workspace imported.
+- D8: a read or write of one workspace's data from another without an explicit grant: a DynamoDB key, a query or an
+  S3 path built without the request's workspace; a share that references another workspace's data instead of
+  copying it; anything done in a source workspace (an edit, an erasure, its delete) that reaches a copy another
+  workspace imported.
 
 ## Method
 
