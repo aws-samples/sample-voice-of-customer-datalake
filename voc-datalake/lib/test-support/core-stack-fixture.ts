@@ -9,6 +9,7 @@ import { z } from 'zod';
 import { VocCoreStack, type VocCoreStackProps } from '../stacks/core-stack';
 import { applyAppAspects } from '../utils/app-aspects';
 import { itemAt } from './guards';
+import { sharedTemplate } from './shared-template';
 import { SYNTH_ACCOUNT, SYNTH_REGION, committedFeatureFlags } from './synth-app';
 
 /** The props a suite may give VocCoreStack, as bin/ does (the projects' switch). */
@@ -37,10 +38,12 @@ export function buildCoreStack(
   return stack;
 }
 
+/** VocCoreStack's template, synthesized once per run for these arguments and shared by every file (shared-template.ts). */
 export function synthCoreTemplate(
   context: Record<string, unknown> = {}, deploymentPrefix?: string, options: CoreStackOptions = {},
 ): Template {
-  return Template.fromStack(buildCoreStack(context, deploymentPrefix, options));
+  return sharedTemplate('core-stack', { context, deploymentPrefix, options },
+    () => Template.fromStack(buildCoreStack(context, deploymentPrefix, options)));
 }
 
 /**

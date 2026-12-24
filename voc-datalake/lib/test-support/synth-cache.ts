@@ -18,7 +18,8 @@
  *
  * A file that changes what a synth produces by other means (a `vi.mock` of a construct, an environment variable)
  * must not use the shared helpers for that synth; none does today (the `vi.mock` users build their stacks
- * themselves).
+ * themselves). A file that watches a synth being built (a spy on a construct's factory) wraps it in
+ * {@link ownSynths} (lib/utils/python-lambda-asset.test.ts).
  */
 import { createHash } from 'node:crypto';
 import { existsSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
@@ -37,6 +38,20 @@ export function synthCacheDir(): string | undefined {
   if (process.env.STRYKER_MUTATOR_WORKER !== undefined) return undefined;
   const dir = process.env[SYNTH_CACHE_ENV];
   return dir !== undefined && dir !== '' && existsSync(dir) ? dir : undefined;
+}
+
+/**
+ * Run `body` with every synth it asks for made in this process, none read from the run's cache: for a suite that
+ * observes the construction itself (a spy on a construct's factory), which a shared template would skip.
+ */
+export function ownSynths<T>(body: () => T): T {
+  const dir = process.env[SYNTH_CACHE_ENV];
+  delete process.env[SYNTH_CACHE_ENV];
+  try {
+    return body();
+  } finally {
+    if (dir !== undefined) process.env[SYNTH_CACHE_ENV] = dir;
+  }
 }
 
 /** The entry name of one synth input. */

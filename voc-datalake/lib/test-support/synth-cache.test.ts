@@ -11,21 +11,10 @@ import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vites
 import { synthApiTemplate } from './api-stack-template';
 import { coreTemplateOf } from './core-held-policies';
 import { cleanupAssemblyDirs, synthApp, SYNTH_TIMEOUT_MS } from './synth-app';
-import { sharedJson, sharedSynth, SYNTH_CACHE_ENV, synthCacheDir } from './synth-cache';
+import { ownSynths, sharedJson, sharedSynth, SYNTH_CACHE_ENV, synthCacheDir } from './synth-cache';
 import setup from './synth-cache.global-setup';
 
 afterAll(cleanupAssemblyDirs);
-
-/** Run `body` as a file outside the run's cache would: each synth its own. */
-function withoutCache<T>(body: () => T): T {
-  const dir = process.env[SYNTH_CACHE_ENV];
-  delete process.env[SYNTH_CACHE_ENV];
-  try {
-    return body();
-  } finally {
-    if (dir !== undefined) process.env[SYNTH_CACHE_ENV] = dir;
-  }
-}
 
 describe('a shared synth', () => {
   let root: string;
@@ -79,6 +68,12 @@ describe('a shared synth', () => {
     expect(synthCacheDir()).toBeUndefined();
   });
 
+  it('is off inside ownSynths, for a suite that watches the build, and back on after it, even when it throws', () => {
+    expect(ownSynths(() => synthCacheDir())).toBeUndefined();
+    expect(() => ownSynths(() => { throw new Error('inside'); })).toThrow('inside');
+    expect(synthCacheDir()).toBe(root);
+  });
+
   it('hands each reader its own parsed copy', () => {
     const read = sharedJson('kind', {}, () => ({ doc: { Resources: {} } }));
     expect(read).toBeDefined();
@@ -111,14 +106,14 @@ describe('what a shared synth serves', () => {
   it('is the API stack template (and its dependency stack) a file would synthesize itself', () => {
     expect(synthCacheDir(), 'the run made no cache: vitest.config.ts globalSetup').toBeDefined();
     const shared = synthApiTemplate();
-    const own = withoutCache(() => synthApiTemplate());
+    const own = ownSynths(() => synthApiTemplate());
     expect(shared.toJSON()).toStrictEqual(own.toJSON());
     expect(coreTemplateOf(shared).toJSON()).toStrictEqual(coreTemplateOf(own).toJSON());
   }, SYNTH_TIMEOUT_MS);
 
   it('is the whole-app assembly a file would synthesize itself', () => {
     const shared = synthApp();
-    const own = withoutCache(() => synthApp());
+    const own = ownSynths(() => synthApp());
     expect(shared.outdir).not.toBe(own.outdir);
     expect(shared.stackNames).toStrictEqual(own.stackNames);
     for (const stack of own.stackNames) expect(shared.canonicalTemplate(stack)).toBe(own.canonicalTemplate(stack));

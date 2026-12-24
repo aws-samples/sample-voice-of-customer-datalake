@@ -10,6 +10,7 @@ import { VocIngestionStack } from '../stacks/ingestion-stack';
 import { applyAppAspects } from '../utils/app-aspects';
 import { pkSkTable } from './api-stack-fixture';
 import { fixtureBucket, fixtureRealtime } from './fixture-resources';
+import { sharedJson } from './synth-cache';
 import { SYNTH_ACCOUNT, SYNTH_REGION, committedFeatureFlags } from './synth-app';
 
 /** The stack with `enabledSources` switched on (none by default: no scheduled plugin), optionally prefixed. */
@@ -19,10 +20,23 @@ export function synthIngestionTemplate(
   return synthIngestionStacks(enabledSources, context, undefined, deploymentPrefix, region).ingestion;
 }
 
-/** The ingestion template and the dependency stack's (whose key policy the inbox extends). */
+/** The ingestion template and the dependency stack's (whose key policy the inbox extends), synthesized once per run
+ *  for these arguments and shared by every file (synth-cache.ts). */
 export function synthIngestionStacks(
   enabledSources: string[] = [], context: Record<string, unknown> = {}, frontendDomain = 'app.example.invalid',
   deploymentPrefix?: string, region = SYNTH_REGION,
+): { ingestion: Template; deps: Template } {
+  const build = () => buildIngestionStacks(enabledSources, context, frontendDomain, deploymentPrefix, region);
+  const read = sharedJson('ingestion-stack', { enabledSources, context, frontendDomain, deploymentPrefix, region }, () => {
+    const { ingestion, deps } = build();
+    return { ingestion: ingestion.toJSON(), deps: deps.toJSON() };
+  });
+  return read === undefined ? build() : { ingestion: Template.fromJSON(read('ingestion')), deps: Template.fromJSON(read('deps')) };
+}
+
+function buildIngestionStacks(
+  enabledSources: string[], context: Record<string, unknown>, frontendDomain: string, deploymentPrefix: string | undefined,
+  region: string,
 ): { ingestion: Template; deps: Template } {
   const env = { account: SYNTH_ACCOUNT, region };
   const app = new cdk.App({

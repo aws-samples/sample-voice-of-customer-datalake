@@ -33,6 +33,7 @@ import { pluginDirectoryIds } from '../plugin-loader';
 import { apiStackDependencyProps, pkSkTable } from '../test-support/api-stack-fixture';
 import { synthIngestionStacks } from '../test-support/ingestion-stack-fixture';
 import { synthProcessingTemplate } from '../test-support/processing-stack-fixture';
+import { ownSynths } from '../test-support/synth-cache';
 import { SYNTH_ACCOUNT, SYNTH_REGION } from '../test-support/synth-app';
 import { PY_LAMBDA_ASSET_EXCLUDES, WORKER_TREE_ASSET_EXCLUDES } from './lambda-asset-excludes';
 import {
@@ -61,7 +62,8 @@ function recordPythonBundleScripts(build: () => void): string[] {
     return original(assetPath, options);
   });
   try {
-    build();
+    // Each stack built here, never read from the run's shared synths (synth-cache.ts): the spy watches the build.
+    ownSynths(build);
   } finally {
     spy.mockRestore();
   }
