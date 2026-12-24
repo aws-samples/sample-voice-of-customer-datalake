@@ -7,9 +7,10 @@
 #                                           then every `timing` test in one process, untraced
 #   bash scripts/pytest-suite.sh shard 1|2  "pytest: shard <k>/2" (lanes py1, py2; CI's validate (py1), validate (py2)):
 #                                           the traced run of shard k's test modules (lambda/shared/test/pytest_shard.py:
-#                                           shard 1 = lambda/api/ and lambda/jobs/, shard 2 = every other), its coverage
-#                                           data kept as .cache/coverage/shards/python-<k>.coverage only once the run
-#                                           passed, no report and no gate; shard 2 then runs every `timing` test, as `all`
+#                                           shard 1 = lambda/api/ and lambda/jobs/ but two jobs' folders, shard 2 =
+#                                           every other), its coverage data kept as
+#                                           .cache/coverage/shards/python-<k>.coverage only once the run passed, no
+#                                           report and no gate; shard 2 then runs every `timing` test, as `all`
 #   bash scripts/pytest-suite.sh combine    "pytest: coverage (shards combined)" (lane pycov; CI's validate (pycov)): both
 #                                           shards' data combined into the data file `all` writes, the same three reports
 #                                           (terminal, html, .cache/coverage/python.json), then the same per-file gate.

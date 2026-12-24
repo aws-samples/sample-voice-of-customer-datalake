@@ -17,7 +17,15 @@ from pathlib import Path
 
 import pytest
 
-from shared.test.pytest_shard import ENV, SHARD_ONE, is_test_module, leaves_out, selected_shard, shard_of
+from shared.test.pytest_shard import (
+    ENV,
+    SHARD_ONE,
+    SHARD_TWO_INSIDE,
+    is_test_module,
+    leaves_out,
+    selected_shard,
+    shard_of,
+)
 
 LAMBDA = Path(__file__).resolve().parents[2]
 ROOTDIR = LAMBDA.parent   # voc-datalake/, where pytest.ini sets the rootdir
@@ -63,9 +71,11 @@ def test_every_test_module_of_the_testpaths_is_in_exactly_one_shard():
     assert [module for module, shards in kept_by.items() if len(shards) != 1] == []
     assert len(modules) > 1000   # the walk found the suite, not an empty folder
     assert {shard: sum(shard_of(module) == shard for module in modules) > 100 for shard in SHARDS} == {1: True, 2: True}
-    # A renamed folder would move its files to shard 2 unnoticed: each of shard 1's folders still holds tests.
-    assert {prefix: any(module.startswith(prefix) for module in modules) for prefix in SHARD_ONE} == dict.fromkeys(
-        SHARD_ONE, True)
+    # A renamed folder would move its files to the other shard unnoticed: each folder the rule names still holds tests,
+    # and each of shard 2's folders inside shard 1's is inside one of them.
+    named = SHARD_ONE + SHARD_TWO_INSIDE
+    assert {prefix: any(module.startswith(prefix) for module in modules) for prefix in named} == dict.fromkeys(named, True)
+    assert [prefix for prefix in SHARD_TWO_INSIDE if not prefix.startswith(SHARD_ONE)] == []
 
 
 def test_without_a_shard_nothing_is_left_out():
@@ -81,7 +91,9 @@ def test_the_variable_names_shard_one_or_two_of_two_and_nothing_else():
 
 _PLANTED = {
     'lambda/api/test/test_a.py': 'def test_a():\n    assert True\n',
-    'lambda/jobs/retention/test/test_b.py': 'def test_b():\n    assert True\n',
+    'lambda/jobs/workspace_export/test/test_b.py': 'def test_b():\n    assert True\n',
+    'lambda/jobs/retention/test/test_f.py': 'def test_f():\n    assert True\n',   # shard 2's folder inside shard 1's
+    'lambda/jobs/retentions/test_g.py': 'def test_g():\n    assert True\n',   # a prefix of a name, not that folder
     'lambda/shared/test/test_c.py': 'def test_c():\n    assert True\n',
     'plugins/web/d_test.py': 'def test_d():\n    assert True\n',
     'lambda/apis/test_e.py': 'def test_e():\n    assert True\n',   # a prefix of a name, not shard 1's folder
@@ -116,8 +128,10 @@ def _collect(tmp_path: Path, shard: str | None) -> tuple[int, list[str], bool]:
 def test_the_hook_collects_each_planted_test_module_in_exactly_one_shard(tmp_path):
     every = sorted(path for path in _PLANTED if not path.endswith('conftest.py'))
     one, two, unset = (_collect(tmp_path, shard) for shard in ('1/2', '2/2', None))
-    assert one == (0, ['lambda/api/test/test_a.py', 'lambda/jobs/retention/test/test_b.py'], True)
-    assert two == (0, ['lambda/apis/test_e.py', 'lambda/shared/test/test_c.py', 'plugins/web/d_test.py'], True)
+    assert one == (0, ['lambda/api/test/test_a.py', 'lambda/jobs/retentions/test_g.py',
+                       'lambda/jobs/workspace_export/test/test_b.py'], True)
+    assert two == (0, ['lambda/apis/test_e.py', 'lambda/jobs/retention/test/test_f.py', 'lambda/shared/test/test_c.py',
+                       'plugins/web/d_test.py'], True)
     assert unset == (0, every, True)
     assert sorted(one[1] + two[1]) == every
 

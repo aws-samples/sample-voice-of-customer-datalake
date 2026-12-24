@@ -8,7 +8,8 @@ On CI the Python suite runs in two shards at once (lanes `py1` and `py2`, jobs `
 files and runs the same reports and the same per-file check on the combined data (`scripts/pytest-suite.sh combine`),
 so the gate judges the whole suite's coverage as the one local `pytest` step does. Without both shards' data that job
 fails; it never judges one shard alone. The shards split the test modules by path
-(`voc-datalake/lambda/shared/test/pytest_shard.py`: shard 1 is `lambda/api/` and `lambda/jobs/`, shard 2 every other),
+(`voc-datalake/lambda/shared/test/pytest_shard.py`: shard 1 is `lambda/api/` and `lambda/jobs/` but `lambda/jobs/retention/` and
+`lambda/jobs/workspace_delete/`, shard 2 every other),
 and `test_pytest_shard.py` checks that every test module is in exactly one shard.
 
 ## Why

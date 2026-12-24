@@ -196,7 +196,8 @@ def lint python,python-static               "orchestration: validate"           
 # request through botocore, one no mock answered, fails (a child pytest that inherits the environment too).
 def py   python,python-tests                "pytest"                             'cd "$ROOT" && bash scripts/pytest-suite.sh all'
 # CI's split of that one step (8.00.00): the same suite in two shards at once, one job each (lanes py1, py2: shard 1 =
-# the test modules under lambda/api/ and lambda/jobs/, shard 2 = every other, lambda/shared/test/pytest_shard.py; shard
+# the test modules under lambda/api/ and lambda/jobs/ but retention/ and workspace_delete/, shard 2 = every other,
+# lambda/shared/test/pytest_shard.py; shard
 # 2 also runs the timing tests), each keeping its coverage data, then a third job (lane pycov) that combines the two and
 # runs the same reports and per-file gate on the combined data. OPT-IN by lane: only a run that names these lanes
 # (`--lane py1,py2,pycov`; `--failed` after one) takes them, so the full gate keeps the one step above. Named together

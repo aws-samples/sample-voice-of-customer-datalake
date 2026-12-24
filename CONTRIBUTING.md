@@ -282,7 +282,8 @@ and stream vitest suites), `web` (the frontend vitest suite and the e2e suite's 
 assistant evals on their recorded models (`--only evals`). CI runs each lane except `sec` as its own job on its own
 runner (`--lane <name>`; the repository's CodeQL code scanning stands in for `sec`), the `py` lane as CI's split of
 it: lanes `py1` and `py2` run the Python suite's two shards at once (`scripts/pytest-suite.sh`, shard 1 = the test
-modules under `lambda/api/` and `lambda/jobs/`, shard 2 = every other), and `pycov` combines their coverage data and
+modules under `lambda/api/` and `lambda/jobs/` but `lambda/jobs/retention/` and `lambda/jobs/workspace_delete/`, shard 2
+= every other, balanced by measured time), and `pycov` combines their coverage data and
 runs the per-file coverage gate on it ([docs/coverage-gate.md](docs/coverage-gate.md)). These three lanes run only
 when named (`--lane py1,py2,pycov` runs them one after another, as CI's jobs would); any other run keeps the one
 `pytest` step. A final `scripts/validate.sh` job is green only when every lane is. The first failing step stops the other lanes and its log tail is printed; every run ends with a table

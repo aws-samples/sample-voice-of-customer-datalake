@@ -6,8 +6,11 @@ docs/coverage-gate.md). Each shard job loads this plugin (``-p shared.test.pytes
 ``PYTHONPATH``) with ``VALIDATE_PYTEST_SHARD=1/2`` or ``2/2``; with the variable unset the plugin leaves every file in,
 and the full gate's one pytest step does not load it.
 
-The rule is a path prefix, so it never goes stale: shard 1 takes the test modules under ``SHARD_ONE`` (the API's and
-the jobs' tests: 42 of the suite's 80 measured minutes, 53 %), shard 2 every other test module, a new folder included.
+The rule is path prefixes, so it never goes stale: shard 1 takes the test modules under ``SHARD_ONE`` (the API's and
+the jobs' tests) but those under ``SHARD_TWO_INSIDE`` (two jobs' folders), shard 2 every other test module, a new folder
+included (a new jobs folder in shard 1). Balanced by measured time (8.00.00): CI run 51624684662 took 1,310 s for shard 1
+and 934 s for shard 2 (its timing tests included); the hard delete's and the retention worker's tests, about 200 s of
+shard 1's wall there, move to shard 2, for about 1,110 s and 1,135 s.
 Only test modules (pytest.ini ``python_files``) are left out of a shard; every folder is still walked, so every
 ``conftest.py`` loads in both shards, as in one run. A ``@pytest.mark.xdist_group`` group stays on one worker only
 inside one shard: every group in the suite is one module's (``xdist_group(__name__)``) or a literal name, and
@@ -28,13 +31,15 @@ import pytest
 ENV = 'VALIDATE_PYTEST_SHARD'
 #: Shard 1's folders, relative to voc-datalake/ (pytest's rootdir); shard 2 is every other test module.
 SHARD_ONE = ('lambda/api/', 'lambda/jobs/')
+#: Folders inside ``SHARD_ONE`` whose test modules shard 2 takes (the balance above).
+SHARD_TWO_INSIDE = ('lambda/jobs/retention/', 'lambda/jobs/workspace_delete/')
 #: The shard this run takes, read once at configure time (None: every test module).
 _SHARD = pytest.StashKey[int | None]()
 
 
 def shard_of(relpath: str) -> int:
     """The shard (1 or 2) of a test module at ``relpath`` (posix, relative to voc-datalake/)."""
-    return 1 if relpath.startswith(SHARD_ONE) else 2
+    return 1 if relpath.startswith(SHARD_ONE) and not relpath.startswith(SHARD_TWO_INSIDE) else 2
 
 
 def selected_shard(value: str | None) -> int | None:
