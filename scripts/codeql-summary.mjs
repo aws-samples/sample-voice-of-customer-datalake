@@ -19,6 +19,26 @@ const LEVEL_ORDER = { error: 0, warning: 1, note: 2, none: 3 };
  */
 const ACCEPTED = [
   {
+    rule: 'py/import-of-mutable-attribute',
+    prefix: 'voc-datalake/lambda/agents/principal.py',
+    reason: 'the migration\'s dry run (voc-datalake/scripts/workspaces/migrate_default.py, the s12a check, 7.391.00/7.392.00) swaps principal.call_domain and shared.mcp_delegate.call_domain for a stand-in for one probe call and restores both in a finally, so nothing is sent; an importer reads the restored function',
+  },
+  {
+    rule: 'py/import-of-mutable-attribute',
+    prefix: 'voc-datalake/lambda/api/mcp_global_handler.py',
+    reason: 'the migration\'s dry run (voc-datalake/scripts/workspaces/migrate_default.py, the s12a check, 7.391.00/7.392.00) swaps principal.call_domain and shared.mcp_delegate.call_domain for a stand-in for one probe call and restores both in a finally, so nothing is sent; an importer reads the restored function',
+  },
+  {
+    rule: 'py/import-of-mutable-attribute',
+    prefix: 'voc-datalake/lambda/shared/test/test_mcp_delegate_mutation.py',
+    reason: 'the migration\'s dry run (voc-datalake/scripts/workspaces/migrate_default.py, the s12a check, 7.391.00/7.392.00) swaps principal.call_domain and shared.mcp_delegate.call_domain for a stand-in for one probe call and restores both in a finally, so nothing is sent; an importer reads the restored function',
+  },
+  {
+    rule: 'js/superfluous-trailing-arguments',
+    prefix: 'voc-datalake/frontend/src/services/crossTabSignOut.test.ts',
+    reason: 'new StorageEvent(type, init) takes its init dictionary by the DOM standard; CodeQL models the constructor with one parameter',
+  },
+  {
     rule: 'js/http-to-file-access',
     prefix: 'voc-datalake/frontend/e2e/',
     reason: 'the e2e suite saves API responses as evidence files by design (ledger, ops, step records)',
@@ -67,6 +87,26 @@ const ACCEPTED = [
     rule: 'py/call/wrong-arguments',
     prefix: 'voc-datalake/lambda/shared/mcp_oauth_jwt.py',
     reason: 'false positive: `fetch` is a dataclass FIELD defaulting to the plain function `_fetch_jwks`, stored on the instance, so `self.fetch(url)` passes exactly one argument',
+  },
+  {
+    rule: 'py/call/wrong-arguments',
+    prefix: 'voc-datalake/lambda/engineering/learning/loop.py',
+    reason: 'false positive: `settings` is a dataclass FIELD of LearningLoop defaulting to the plain function `_default_settings(_run_id)`, stored on the instance, so `self.settings(run_id)` passes exactly its one argument (learning/test/test_loop.py builds the loop without settings and runs it)',
+  },
+  {
+    rule: 'py/overly-permissive-file',
+    prefix: 'voc-datalake/lambda/engineering/runtime/unit_runner.py',
+    reason: 'the namespaces\' socket directory is 0o711, root\'s: others may only traverse it (no read, no write), so `unit` and `code` reach their own 0600 sockets (peer uid checked, SO_PEERCRED); the query counts the world execute bit as "readable" (WeakFilePermissions.ql access(1))',
+  },
+  {
+    rule: 'py/overly-permissive-file',
+    prefix: 'voc-datalake/lambda/engineering/runtime/test/test_engineering_namespaces.py',
+    reason: 'a temporary copy of the image\'s layout for the as-the-image namespace test: 0o755 as /, 0o2755 as /work (images/common/install-base.sh), so `unit` and `code` traverse it as in the image; skipped off the image',
+  },
+  {
+    rule: 'py/file-not-closed',
+    prefix: 'scripts/test_suite_lock.py',
+    reason: 'false positive: the flagged call is inside pytest.raises and is expected to raise before any descriptor exists (a planted link is refused by O_NOFOLLOW); the test asserts that nothing was opened or created',
   },
 ];
 

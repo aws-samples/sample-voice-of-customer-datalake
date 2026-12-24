@@ -6,7 +6,7 @@
  *
  * What it compares with the newest release:
  * - npm: every package of the six lockfiles (`npm outdated --json`, needs each directory's node_modules).
- * - pip: every `==` pin and `>=` / `~=` floor in the four Lambda layers and requirements-dev.txt (PyPI).
+ * - pip: every `==` pin and `>=` / `~=` floor in the five Lambda layers and requirements-dev.txt (PyPI).
  *   A floor is listed apart: a fresh layer build already installs the newest version it allows.
  * - Lambda runtimes: each `Runtime.PYTHON_3_x` / `Runtime.NODEJS_x_X` the CDK app uses, against the
  *   newest one the installed aws-cdk-lib knows (CDK adds a runtime once Lambda launches it).
@@ -34,8 +34,10 @@ export const NPM_DIRS = [
   'tools/kiro-acp-bridge',
 ]
 export const PIP_FILES = [
-  ...['email-intake-deps', 'ingestion-deps', 'processing-deps', 'signing-deps']
+  ...['bedrock-sdk-deps', 'email-intake-deps', 'engineering-ci-deps', 'ingestion-deps', 'processing-deps',
+    'signing-deps']
     .map((layer) => `voc-datalake/lambda/layers/${layer}/requirements.txt`),
+  'voc-datalake/templates/orchestration/images/common/kb/requirements.txt',
   'voc-datalake/requirements-dev.txt',
 ]
 /** Workflow env pins → the GitHub repository whose releases they follow. */
@@ -102,7 +104,7 @@ export function parsePinnedTools(text) {
   })
 }
 
-/** `Runtime.PYTHON_3_15` → {family: 'python', version: '3.15'}; `Runtime.NODEJS_26_X` → nodejs 26. */
+/** `Runtime.PYTHON_3_14` → {family: 'python', version: '3.14'}; `Runtime.NODEJS_22_X` → nodejs 22. */
 export function runtimeOf(constant) {
   const python = /^PYTHON_(\d+)_(\d+)$/.exec(constant)
   if (python) return { family: 'python', version: `${python[1]}.${python[2]}` }

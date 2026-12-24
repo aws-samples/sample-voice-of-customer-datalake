@@ -16,6 +16,14 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 
+import { WORKSPACE_DELETE_RESERVED_CONCURRENCY } from '../lib/stacks/workspace-delete-worker';
+import { WORKSPACE_EXPORT_RESERVED_CONCURRENCY } from '../lib/stacks/workspace-export-worker';
+
+/** Workshop Studio event accounts: a quota of 1000 with only 110 unreserved executions (docs/mcp.md). */
+const WORKSHOP_UNRESERVED_EXECUTIONS = 110;
+/** AWS Lambda keeps at least 100 unreserved executions per account and Region. */
+const LAMBDA_MIN_UNRESERVED_EXECUTIONS = 100;
+
 const PackageJsonSchema = z.object({ scripts: z.record(z.string(), z.string()) });
 const packageJson = PackageJsonSchema.parse(
   JSON.parse(readFileSync(path.resolve(__dirname, '..', 'package.json'), 'utf8')),
@@ -55,7 +63,7 @@ describe('generate:workshop-artifacts', () => {
     expect(synthContext(script).filter(([key]) => key === 'protectData')).toHaveLength(1);
   });
 
-  it('reserves no Lambda concurrency, which a workshop account cannot spare', () => {
+  it('reserves no concurrency for the Global MCP endpoint, which a workshop account cannot spare', () => {
     // Workshop Studio accounts had 110 unreserved executions (limit 1000), and AWS keeps at least 100 unreserved, so
     // the MCP endpoint's default reservation of 20 failed VocApiStack ("decreases account's
     // UnreservedConcurrentExecution below its minimum value of [100]"). Without one, the endpoint shares the pool;
@@ -67,10 +75,19 @@ describe('generate:workshop-artifacts', () => {
       .toStrictEqual([['mcpReservedConcurrency', '0']]);
   });
 
-  it('marks the deployment as a workshop, so an invitation without a brand names the workshop organizer', () => {
-    // lambda/auth/user_messages.py: without a configured brand, a workshop invitation says the account was set
-    // up for an AWS workshop and points to its organizer; any other deployment says "your administrator".
-    expect(synthContext(script).filter(([key]) => key === 'workshop')).toStrictEqual([['workshop', 'true']]);
+  it('builds no workspace hard delete, whose reserved executions a workshop account cannot spare either', () => {
+    // The hard delete is on by default, and its job (voc-workspace-delete) reserves executions beside the workspace
+    // export job's. Off, the delete routes answer 403 and the job is not built (lib/utils/workspace-hard-delete.ts,
+    // pinned by lib/stacks/workspace-delete-worker.test.ts). Exactly once: a later -c workspaceHardDelete=true would win.
+    expect(synthContext(script).filter(([key]) => key === 'workspaceHardDelete'))
+      .toStrictEqual([['workspaceHardDelete', 'false']]);
+  });
+
+  it('leaves a workshop account at least the unreserved executions Lambda keeps, and the hard delete would not', () => {
+    // The export job is always built; the MCP endpoint reserves nothing here (the test above).
+    const left = WORKSHOP_UNRESERVED_EXECUTIONS - WORKSPACE_EXPORT_RESERVED_CONCURRENCY;
+    expect(left).toBeGreaterThanOrEqual(LAMBDA_MIN_UNRESERVED_EXECUTIONS);
+    expect(left - WORKSPACE_DELETE_RESERVED_CONCURRENCY).toBeLessThan(LAMBDA_MIN_UNRESERVED_EXECUTIONS);
   });
 
   it('keeps web search on and the model pin the workshop accounts are granted', () => {

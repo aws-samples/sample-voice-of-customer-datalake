@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import {
@@ -12,6 +12,7 @@ import { bedrockCall, DEFAULT_MODEL, main, parseArgs, pullRequestOf } from './ci
 import { buildPrompt, parseVerdict } from './lib.mjs'
 import { advanceLedger, encodeLedger, passVerdict } from './ledger.mjs'
 import { collectChange } from './review.mjs'
+import { gitIn, pullRequestArgs, pullRequestRepo } from './test-support.mjs'
 
 const ROOT = join(import.meta.dirname, '..', '..')
 const SHA = 'a'.repeat(40)
@@ -256,34 +257,17 @@ test('the CI prompt carries the pull request and admits it cannot read a cut dif
 // ── End to end: a scratch repository with refs/pr/base and refs/pr/head, and a trusted prompts root ──
 
 function scratch() {
-  const dir = mkdtempSync(join(tmpdir(), 'ai-review-ci-'))
-  const repo = join(dir, 'repo')
-  const trusted = join(dir, 'trusted')
-  mkdirSync(repo)
-  mkdirSync(join(trusted, '.kiro/agents/prompts'), { recursive: true })
-  copyFileSync(join(ROOT, 'TENETS.md'), join(trusted, 'TENETS.md'))
-  for (const agent of ['tenets-reviewer', 'commit-reviewer']) {
-    copyFileSync(join(ROOT, `.kiro/agents/prompts/${agent}.md`), join(trusted, `.kiro/agents/prompts/${agent}.md`))
-  }
-  const run = (...args) => spawnSync('git', ['-c', 'user.email=t@example.com', '-c', 'user.name=t', ...args], { cwd: repo, encoding: 'utf8' })
-  run('init', '-q', '-b', 'main')
-  writeFileSync(join(repo, 'stack.ts'), 'export const a = 1\n')
-  run('add', '.')
-  run('commit', '-q', '-m', 'base')
-  run('update-ref', 'refs/pr/base', 'HEAD')
-  writeFileSync(join(repo, 'stack.ts'), 'export const a = 1\nnew NatGateway()\n')
-  writeFileSync(join(repo, '.env'), 'SECRET-VALUE-123\n')
-  run('add', '.')
-  run('commit', '-q', '-m', '5.75.01: add a NAT gateway')
-  run('update-ref', 'refs/pr/head', 'HEAD')
+  const { dir, repo, trusted, run } = pullRequestRepo('ai-review-ci-', {
+    'stack.ts': 'export const a = 1\nnew NatGateway()\n',
+    '.env': 'SECRET-VALUE-123\n',
+  })
   // Work in the scratch checkout is NOT the pull request: only refs/pr/head is reviewed.
   writeFileSync(join(repo, 'local-only.ts'), 'export const local = 1\n')
   writeFileSync(join(repo, 'stack.ts'), 'export const a = 1\nnew NatGateway()\n// WORKTREE-EDIT\n')
   const headSha = run('rev-parse', 'HEAD').stdout.trim()
   writeFileSync(join(dir, 'event.json'), JSON.stringify({ pull_request: { number: 9, head: { sha: headSha }, title: 'NAT', body: 'Adds a NAT gateway' } }))
   writeFileSync(join(dir, 'comments.json'), JSON.stringify([[comment('ana', 'please check tenet 7')]]))
-  const args = ['--repo', repo, '--prompts-root', trusted, '--event', join(dir, 'event.json'), '--issue-comments', join(dir, 'comments.json'), '--out', join(dir, 'comment.md')]
-  return { dir, repo, args, headSha }
+  return { dir, repo, args: pullRequestArgs(dir, repo, trusted), headSha }
 }
 
 const fakeBedrock = (answers) => {
@@ -297,7 +281,7 @@ const outputsOf = (file) => existsSync(file) ? readFileSync(file, 'utf8') : ''
  * last commit instead), the event and the conversation updated. Returns the new head SHA.
  */
 function push(box, { files, message, amend = false, body = '', comments }) {
-  const run = (...args) => spawnSync('git', ['-c', 'user.email=t@example.com', '-c', 'user.name=t', ...args], { cwd: box.repo, encoding: 'utf8' })
+  const run = gitIn(box.repo)
   run('checkout', '-q', 'refs/pr/head')
   for (const [name, content] of Object.entries(files)) writeFileSync(join(box.repo, name), content)
   run('add', ...Object.keys(files))
@@ -526,7 +510,7 @@ test('an answer with no verdict line does not move its resume point, and the pas
   const box = scratch()
   try {
     // Round 1 over the cap; the code answer ends without its verdict line.
-    const run = (...args) => spawnSync('git', ['-c', 'user.email=t@example.com', '-c', 'user.name=t', ...args], { cwd: box.repo, encoding: 'utf8' })
+    const run = gitIn(box.repo)
     run('checkout', '-q', 'refs/pr/head')
     writeFileSync(join(box.repo, 'big.ts'), 'export const x = 1\n'.repeat(9_000))
     run('add', 'big.ts')

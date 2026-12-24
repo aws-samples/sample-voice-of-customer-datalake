@@ -9,6 +9,13 @@
  * - Ctrl+C stops both; if either exits on its own, the other is stopped too, with what it started (on Windows
  *   through `taskkill /T`, scripts/dev-npm.mjs `treeStop`).
  * - Extra arguments go to Vite: `npm run dev -- --port 5191`.
+ * - Vite gets VITE_ENABLE_WORKSPACE_DELETE=true (Workspace settings offers "Delete workspace", which the mock
+ *   serves) unless the environment sets it: `VITE_ENABLE_WORKSPACE_DELETE=false npm run dev` hides it.
+ * - Vite gets VITE_ENABLE_VOICE=true too (a persona offers Talk, and the mock plays a fake voice session over its own
+ *   WebSocket, frontend/mock-voice.js) unless the environment sets it: `VITE_ENABLE_VOICE=false npm run dev` hides it.
+ * - Vite gets VITE_ENABLE_ENGINEERING=true too (the engineering agents' pages, the setup guide and the knowledge reviews,
+ *   which the mock serves; the e2e mock run's setup-guide-reviews.spec.ts fails without it) unless the environment sets
+ *   it: `VITE_ENABLE_ENGINEERING=false npm run dev` hides them.
  * - Under `npm run` it runs npm's own CLI with the running Node and no shell, on every platform, since Node refuses
  *   to spawn npm.cmd without one on Windows (scripts/dev-npm.mjs).
  *
@@ -56,6 +63,14 @@ function stopTree(child) {
   spawn(stop.command, stop.args, { stdio: 'ignore', windowsHide: true }).on('error', () => child.kill('SIGTERM'))
 }
 
+/** The mock serves features a deployment turns on by flag; the dev server offers them unless the environment says otherwise. */
+const DEV_ENV = {
+  ...process.env,
+  VITE_ENABLE_WORKSPACE_DELETE: process.env.VITE_ENABLE_WORKSPACE_DELETE ?? 'true',
+  VITE_ENABLE_VOICE: process.env.VITE_ENABLE_VOICE ?? 'true',
+  VITE_ENABLE_ENGINEERING: process.env.VITE_ENABLE_ENGINEERING ?? 'true',
+}
+
 function start(label, args) {
   // npm's own CLI under `npm run`, so Windows needs no shell (scripts/dev-npm.mjs).
   let npm
@@ -66,7 +81,7 @@ function start(label, args) {
     stopAll(1)
     return
   }
-  const child = spawn(npm.command, npm.args, { ...npm.options, cwd: FRONTEND_DIR, stdio: 'inherit', env: process.env })
+  const child = spawn(npm.command, npm.args, { ...npm.options, cwd: FRONTEND_DIR, stdio: 'inherit', env: DEV_ENV })
   child.on('exit', (code, signal) => {
     const exit = exits.exitOf(child, code, signal)
     if (exit.ours) return

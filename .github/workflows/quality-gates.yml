@@ -2,7 +2,7 @@
 # main. CI calls that script and nothing else, so a green local `npm run validate` is a
 # green run here. Gates not enforced yet are counted by scripts/quality-baseline.sh instead.
 #
-# One job per validate.sh lane (`--lane <name>`; validate.sh's six lanes partition every step), so the lanes run
+# One job per validate.sh lane (`--lane <name>`; validate.sh's seven lanes partition every step; `e2e`, the opt-in dev-mock e2e run, is not run here yet), so the lanes run
 # on separate runners instead of sharing one 4-vCPU machine: the run takes as long as its slowest lane
 # (~25 min) instead of the sum (~50 min). The `sec` lane (CodeQL) is not run here: its one step already skipped
 # itself on GitHub Actions (`GITHUB_ACTIONS` set; no CodeQL CLI on the runner), and the repository's
@@ -40,17 +40,19 @@ jobs:
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: '26'
+          node-version: '26.13.1'
           cache: npm
           cache-dependency-path: |
             package-lock.json
             voc-datalake/package-lock.json
             voc-datalake/frontend/package-lock.json
             voc-datalake/lambda/stream/package-lock.json
+            voc-datalake/frontend/e2e/package-lock.json
             tools/kiro-acp-bridge/package-lock.json
 
-      # The gates lint, type-check and test on the interpreter the Lambdas run: `.python-version` (3.15), the
-      # ruff and pyright target and lib/stacks' Runtime.PYTHON_3_15 (test_python_runtime_lockstep.py ties them).
+      # The gates run on the Lambdas' interpreter, .python-version (3.15; test_python_runtime_lockstep.py holds it
+      # equal to lib/stacks' Runtime.PYTHON_3_*), so the full pytest lane tests what deploys. ruff and pyright keep
+      # 3.12 as their target (ruff.toml, pyrightconfig.json), the local tooling floor (CONTRIBUTING.md).
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version-file: .python-version
@@ -63,6 +65,16 @@ jobs:
           npm ci --prefix voc-datalake/lambda/stream
           npm ci --prefix tools/kiro-acp-bridge
 
+      # The e2e suite's packages for the tsc lane's "tsc: e2e suite" and the web lane's "playwright: e2e suite's own
+      # checks" (validate.sh); the web lane also takes the one browser its pin-bridge check opens a local page in.
+      - name: Install the e2e suite (tsc and web lanes)
+        if: ${{ matrix.lane == 'tsc' || matrix.lane == 'web' }}
+        run: npm ci --prefix voc-datalake/frontend/e2e
+
+      - name: Install Chromium for the e2e suite's own checks (web lane)
+        if: ${{ matrix.lane == 'web' }}
+        run: npx --prefix voc-datalake/frontend/e2e playwright install --with-deps chromium
+
       - name: Install Python dependencies into voc-datalake/.venv
         working-directory: voc-datalake
         run: |
@@ -72,7 +84,8 @@ jobs:
             -r lambda/layers/ingestion-deps/requirements.txt \
             -r lambda/layers/processing-deps/requirements.txt \
             -r lambda/layers/signing-deps/requirements.txt \
-            -r lambda/layers/email-intake-deps/requirements.txt
+            -r lambda/layers/email-intake-deps/requirements.txt \
+            -r lambda/layers/engineering-ci-deps/requirements.txt
 
       - name: Install gitleaks (the working-tree secret scan, scripts/gitleaks-tree.sh)
         if: ${{ matrix.lane == 'lint' }}

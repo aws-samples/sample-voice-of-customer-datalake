@@ -1,10 +1,11 @@
 #!/usr/bin/env node
 /**
- * The newest release in CHANGELOG.md must be the version every platform package.json carries,
- * and must be numbered above every other release section in the file.
+ * The newest release in CHANGELOG.md must be the version every platform package.json carries, and its
+ * package-lock.json too (the lock's own `version` and its root package's `packages[""].version`), and must be
+ * numbered above every other release section in the file.
  *
- * CHANGELOG.md writes releases as `## [MAJOR.MINOR.PATCH] - YYYY-MM-DD` with two-digit minor and
- * patch parts (`2.09.00`); npm needs strict SemVer, so package.json carries `2.9.0`. This compares
+ * CHANGELOG.md writes releases as `## [MAJOR.MINOR.PATCH] - YYYY-MM-DD` with minor and patch
+ * parts of at least two digits (`2.09.00`, `7.100.00`); npm needs strict SemVer, so package.json carries `2.9.0`. This compares
  * them numerically, and also checks the release heading is well formed and dated, so a change that
  * lands without bumping both (or bumps only one) fails `scripts/validate.sh`.
  */
@@ -13,9 +14,12 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
-const PACKAGES = ['package.json', 'voc-datalake/package.json', 'voc-datalake/frontend/package.json']
-const RELEASE = /^## \[(\d+)\.(\d{2})\.(\d{2})\] - (\d{4}-\d{2}-\d{2})$/m
+const FOLDERS = ['', 'voc-datalake/', 'voc-datalake/frontend/']
+// At least two digits in the minor and patch parts: 2.09.00, and 7.100.00 after 7.99.00.
+const RELEASE = /^## \[(\d+)\.(\d{2,})\.(\d{2,})\] - (\d{4}-\d{2}-\d{2})$/m
 const SEMVER = /^(\d+)\.(\d+)\.(\d+)$/
+// SemVer's numeric parts carry no leading zero, and npm refuses one (`7.213.01`, the CHANGELOG's form).
+const LEADING_ZERO = /(^|\.)0\d/
 
 /** `[major, minor, patch]` of the newest release heading (the first one after `[Unreleased]`). */
 export function newestRelease(changelog) {
@@ -30,6 +34,10 @@ export function newestRelease(changelog) {
 export function semverParts(version, where) {
   const match = SEMVER.exec(typeof version === 'string' ? version : '')
   if (match === null) throw new Error(`${where}: version ${JSON.stringify(version)} is not MAJOR.MINOR.PATCH`)
+  if (LEADING_ZERO.test(version)) {
+    throw new Error(`${where}: version ${JSON.stringify(version)} has a leading zero, which npm refuses: write ` +
+      `${JSON.stringify(match.slice(1).map(Number).join('.'))} (CHANGELOG.md keeps the padded form)`)
+  }
   return [Number(match[1]), Number(match[2]), Number(match[3])]
 }
 
@@ -79,16 +87,31 @@ export function releaseOrderProblems(changelog) {
   ]
 }
 
+/**
+ * Every version the platform's packages carry, as `{ path, version }`: each package.json's `version`, and its
+ * package-lock.json's own `version` and root package's `packages[""].version` (npm writes all three on a bump; a lock
+ * left behind installs with a stale version). Each is checked with the same strict-SemVer rule.
+ */
+export function packageVersions(root) {
+  const read = (path) => JSON.parse(readFileSync(join(root, path), 'utf8'))
+  return FOLDERS.flatMap((folder) => {
+    const lock = read(`${folder}package-lock.json`)
+    return [
+      { path: `${folder}package.json`, version: read(`${folder}package.json`).version },
+      { path: `${folder}package-lock.json (version)`, version: lock.version },
+      { path: `${folder}package-lock.json (packages[""].version)`, version: lock.packages?.['']?.version },
+    ]
+  })
+}
+
 function main() {
   const changelog = readFileSync(join(ROOT, 'CHANGELOG.md'), 'utf8')
-  const packages = PACKAGES.map((path) => ({
-    path,
-    version: JSON.parse(readFileSync(join(ROOT, path), 'utf8')).version,
-  }))
+  const packages = packageVersions(ROOT)
   const problems = [...versionProblems(changelog, packages), ...releaseOrderProblems(changelog)]
   if (problems.length > 0) {
     for (const problem of problems) console.error(problem)
-    console.error('Bump every package.json and add the CHANGELOG.md entry together (.kiro/steering/changelog.md).')
+    console.error('Bump every package.json and its package-lock.json and add the CHANGELOG.md entry together ' +
+      '(.kiro/steering/changelog.md).')
     process.exit(1)
   }
   console.log(`version ${packages[0]?.version ?? ''} matches CHANGELOG.md`)

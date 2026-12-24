@@ -4,31 +4,36 @@ What a project owns on main (enumerated from `api/projects.py` `delete_project`,
 `shared/document_versions.py`, `shared/document_comments.py`, `shared/prototype_pins.py`):
 
 * projects table, `PROJECT#{id}`: META, personas, PR/FAQs, PRDs, prototypes, custom and
-  research documents, decision records, product-doc rows: the whole partition;
+  research documents, decision records, product-doc rows, the product context and its product
+  proposals (`PRODUCT_PROPOSAL#…`, 7.104.00): the whole partition, but the product extract's lock
+  (`PRODUCT_EXTRACT`, a running extract's), meaningless on another deployment;
 * projects table, `DOCUMENT_VERSIONS#PROJECT#{id}`: the version counters and allocations;
 * projects table, `DCOMMENTS#{id}#{series}`: comment threads (`C#…`), WITHOUT the `SHARE`
   row, which points at a review link;
 * aggregates table: each prototype's pin form (`FEEDBACK_FORM` / `FORM#pf_…`, carrying the
   project id) and its pins (`PINS#{form_id}` / `PIN#…`);
-* raw bucket: `prototypes/{id}/`, `projects/{id}/product_docs/`, and every `avatars/…` object
-  a row names by `s3://<bucket>/…` URI.
+* raw bucket: `prototypes/{id}/` (without its prototype drafts, `drafts/`),
+  `projects/{id}/product_docs/`, and every `avatars/…` object a row names by `s3://<bucket>/…` URI.
 
 NOT carried: review links (`DOCSHARE#…`, `DCRATE#…`) and MCP tokens (credentials), jobs
-(the jobs table: transient progress rows with a TTL), feedback, participant links and
+(the jobs table: transient progress rows with a TTL) and the prototype drafts that live as long
+as their job, feedback, participant links and
 Prioritization rows (they reference the deployment's own people and data).
 """
 from __future__ import annotations
 
+import sys
 from collections.abc import Iterable, Iterator
+from pathlib import Path
 from typing import Any
 
 from boto3.dynamodb.conditions import Attr, Key
 
 from project_bundle.bundle import BundleWriter, ObjectRecord
 from project_bundle.deployment import Deployment
+from project_bundle.remap import deployment_only, project_keys
 
 PIN_FORMS_PK = 'FEEDBACK_FORM'
-VERSIONS_PK_PREFIX = 'DOCUMENT_VERSIONS#PROJECT#'
 COMMENTS_PK_PREFIX = 'DCOMMENTS#'
 SHARE_INDEX_SK = 'SHARE'
 TOMBSTONE_STATUSES = frozenset({'deleting', 'deleted'})
@@ -40,6 +45,12 @@ CONTAINER_ATTRIBUTE = 'kind'
 # Credential-shaped rows are never exported, wherever they sit.
 CREDENTIAL_ATTRIBUTES = frozenset({'token_hash', 'secret_hash'})
 CREDENTIAL_SK_PREFIXES = ('TOKEN#', 'MCPTOKEN', 'APITOKEN')
+# A running job's state in the project's partition, meaningless once copied: the product extract's lock
+# (lambda/shared/project_keys.py PRODUCT_EXTRACT_SK, 7.104.00). Not exported.
+TRANSIENT_SKS = frozenset({'PRODUCT_EXTRACT'})
+# The document rows of a project's partition: `shared/deleted_sources.py` DOCUMENT_SORT_KEY_PREFIXES, which the
+# project read lists (that module needs the Lambda layer's packages; the test keeps the two the same).
+DOCUMENT_SORT_KEY_PREFIXES = ('PRD#', 'PRFAQ#', 'RESEARCH#', 'DOC#', 'PRODUCT_REPORT#', 'PROTOTYPE#')
 
 
 class ExportError(Exception):
@@ -53,6 +64,10 @@ def is_tombstone(meta: dict[str, Any]) -> bool:
 def is_credential(item: dict[str, Any]) -> bool:
     sk = str(item.get('sk', ''))
     return sk == SHARE_INDEX_SK or sk.startswith(CREDENTIAL_SK_PREFIXES) or bool(CREDENTIAL_ATTRIBUTES & item.keys())
+
+
+def is_transient(item: dict[str, Any]) -> bool:
+    return str(item.get('sk', '')) in TRANSIENT_SKS
 
 
 def _paged(call: Any, **kwargs: Any) -> Iterator[dict[str, Any]]:
@@ -113,12 +128,18 @@ def _uris(value: Any, prefix: str) -> Iterator[str]:
 
 
 def object_keys(s3: Any, bucket: str, project_id: str, rows: list[dict[str, Any]]) -> list[str]:
-    """The project's prototype and product-doc objects, plus every avatar its rows name."""
+    """The project's prototype and product-doc objects, plus every avatar its rows name.
+
+    Prototype drafts (`prototypes/{id}/drafts/`, docs/prototype-builder.md part 2) are left out:
+    a draft lives as long as its job row, and jobs are not carried, so on the target nothing
+    could ever open or apply one.
+    """
     keys: list[str] = []
+    drafts = f'prototypes/{project_id}/drafts/'
     paginator = s3.get_paginator('list_objects_v2')
     for prefix in (f'prototypes/{project_id}/', f'projects/{project_id}/product_docs/'):
         for page in paginator.paginate(Bucket=bucket, Prefix=prefix):
-            keys.extend(entry['Key'] for entry in page.get('Contents', []))
+            keys.extend(entry['Key'] for entry in page.get('Contents', []) if not entry['Key'].startswith(drafts))
     named = {key for row in rows for key in _uris(row, f's3://{bucket}/') if key.startswith('avatars/')}
     return keys + sorted(named - set(keys))
 
@@ -148,6 +169,26 @@ def _meta(table: Any, project_id: str) -> dict[str, Any]:
     return meta
 
 
+def document_section_counts(project_id: str, rows: list[dict[str, Any]]) -> dict[str, int]:
+    """The manifest's documents per section (docs/prototype-builder.md, part 4), every section, zeros included.
+
+    The documents are the rows the project read lists (`DOCUMENT_SORT_KEY_PREFIXES` in the project's own
+    partition); the section table is `lambda/shared/document_sections.py`, standard library only. A legacy row
+    with no `document_type` counts in its sort key's section, as the project read lists it.
+    """
+    lambda_dir = str(Path(__file__).resolve().parents[2] / 'lambda')
+    if lambda_dir not in sys.path:
+        sys.path.insert(0, lambda_dir)
+    from shared.document_sections import SECTION_ORDER, row_section
+
+    pk = f'PROJECT#{project_id}'
+    counts: dict[str, int] = dict.fromkeys(SECTION_ORDER, 0)
+    for row in rows:
+        if row.get('pk') == pk and str(row.get('sk', '')).startswith(DOCUMENT_SORT_KEY_PREFIXES):
+            counts[row_section(row)] += 1
+    return counts
+
+
 def member_summary(meta: dict[str, Any]) -> list[dict[str, Any]]:
     stored = meta.get('members')
     members: dict[str, Any] = stored if isinstance(stored, dict) else {}
@@ -156,7 +197,9 @@ def member_summary(meta: dict[str, Any]) -> list[dict[str, Any]]:
 
 
 class Exporter:
-    def __init__(self, session: Any, deployment: Deployment) -> None:
+    def __init__(self, session: Any, deployment: Deployment, *, workspace: None) -> None:
+        """The deployment's projects only: a workspace is refused (``remap.deployment_only``)."""
+        deployment_only(workspace)
         dynamodb = session.resource('dynamodb')
         self.projects = dynamodb.Table(deployment.projects_table)
         self.aggregates = dynamodb.Table(deployment.aggregates_table)
@@ -171,9 +214,11 @@ class Exporter:
 
     def _export_one(self, project_id: str, meta: dict[str, Any], comments: list[dict[str, Any]],
                     writer: BundleWriter) -> dict[str, Any]:
-        project_rows = (_partition(self.projects, f'PROJECT#{project_id}')
-                        + _partition(self.projects, f'{VERSIONS_PK_PREFIX}{project_id}') + comments)
-        kept = [row for row in project_rows if not is_credential(row)]
+        versions_pk = project_keys().version_partition_key(project_id, workspace=None)
+        project_rows = (_partition(self.projects, f'PROJECT#{project_id}') + _partition(self.projects, versions_pk)
+                        + comments)
+        rows = [row for row in project_rows if not is_transient(row)]
+        kept = [row for row in rows if not is_credential(row)]
         aggregate_rows = pin_rows(self.aggregates, project_id)
         for row in kept:
             writer.add_row(project_id, 'projects', row)
@@ -189,5 +234,6 @@ class Exporter:
             'project_id': project_id, 'name': meta.get('name'), 'owner_sub': meta.get('owner_sub'),
             'owner_email': meta.get('owner_email'), 'members': member_summary(meta),
             'rows': len(kept) + len(aggregate_rows), 'objects': objects,
-            'skipped_credentials': len(project_rows) - len(kept),
+            'skipped_credentials': len(rows) - len(kept),
+            'document_sections': document_section_counts(project_id, kept),
         }

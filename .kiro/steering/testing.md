@@ -1,7 +1,7 @@
 ---
 inclusion: auto
 name: testing
-description: Testing patterns, anti-patterns, deployment validation, and synthetic data generation for this project.
+description: Testing patterns, anti-patterns, the test suites and their commands, and the production e2e traffic tag for this project.
 ---
 
 # Writing Tests
@@ -15,44 +15,54 @@ How to write tests that catch bugs, document behavior, and remain maintainable f
 ### Running Tests
 
 ```bash
-# Frontend Tests (TypeScript/React)
+# Frontend tests (TypeScript/React, vitest, jsdom)
 cd voc-datalake/frontend
-npm test                         # Run all tests (vitest)
-npm test -- --project=unit       # Unit tests only (node environment)
-npm test -- --project=component  # Component tests only (jsdom environment)
-npm run test:watch               # Watch mode
-npm run test:coverage            # With coverage report
+npm test -- --run                         # One run of every spec (`npm test` alone is `vitest`: watch mode in a terminal)
+npx vitest run src/components/MetricCard  # One folder or file
+npm run test:coverage                     # With the v8 coverage report
 
-# Lambda Tests (Python)
+# Lambda and plugin tests (Python, pytest; config in voc-datalake/pytest.ini)
 cd voc-datalake
-python -m pytest lambda/         # Run all Lambda tests
-python -m pytest lambda/api/test/ -v  # API handler tests with verbose output
-python -m pytest --cov=lambda    # With coverage report
+bash ../scripts/pinned.sh python -m pytest                       # Every test under lambda/ and plugins/
+bash ../scripts/pinned.sh python -m pytest lambda/api/test/      # One directory
+bash ../scripts/pinned.sh python -m pytest -n 8 --dist loadgroup -m "not timing"   # In parallel, as scripts/validate.sh runs it
+bash ../scripts/pinned.sh python -m pytest -p no:xdist --no-cov -m timing         # The timing tests, apart and untraced
+
+# From the repo root
+npm run test:cdk       # CDK suite (voc-datalake/vitest.config.ts, node); needs a built SPA: npm run build first
+npm run test:stream    # AI assistant stream Lambda (voc-datalake/lambda/stream, node)
+npm run test:backend   # The whole pytest suite with voc-datalake/.venv
 ```
+
+`pytest.ini`'s `addopts` already turn on `-v`, `--strict-markers` and coverage of `lambda/` and `plugins/`, so a plain
+run prints the coverage table. Python commands go through `bash scripts/pinned.sh`, which picks the tree's
+`voc-datalake/.venv` and, on a shared big machine, pins the run to NUMA node 0 and caps its workers (pytest 32,
+eslint 8). Run it by its path from the folder the command runs in, e.g. `bash ../../scripts/pinned.sh npx vitest run`
+in `voc-datalake/frontend` (CONTRIBUTING.md, "On a big machine").
 
 ### Test File Locations
 
 | Location | Type | Environment |
 |----------|------|-------------|
-| `lambda/api/test/` | API Lambda unit tests | Python/pytest |
-| `plugins/*/ingestor/test_*.py`, `plugins/_shared/test/` | Plugin ingestor and shared plugin tests | Python/pytest |
-| `lambda/processor/test/` | Processor unit tests | Python/pytest |
-| `lambda/shared/test/` | Shared utilities tests | Python/pytest |
-| `frontend/src/components/*.test.tsx` | Component unit tests | node |
-| `frontend/src/components/*.component.test.tsx` | Component tests with RTL | jsdom |
-| `frontend/src/store/*.test.ts` | Store unit tests | node |
-| `frontend/src/api/*.test.ts` | API client tests | node |
-
+| `lambda/<area>/test/` (`api/`, `shared/`, `processor/`, `jobs/<job>/`, `agents/`, `engineering/…`) | Lambda unit tests | Python/pytest |
+| `plugins/<plugin>/ingestor/test_*.py`, `plugins/<plugin>/test/`, `plugins/_shared/test/` | Plugin and shared plugin tests | Python/pytest |
+| `frontend/src/**/*.test.ts(x)` (`components/<Name>/`, `pages/<Page>/`, `store/`, `api/`, `assistant/`, …) | Frontend specs | vitest, jsdom |
+| `lib/**/*.test.ts`, `scripts/**/*.test.ts` (in `voc-datalake/`) | CDK and script tests | vitest, node |
+| `lambda/stream/src/**/*.test.ts` | Assistant stream Lambda | vitest, node |
+| `frontend/e2e/` | Playwright e2e suite against a deployed stack | Playwright |
 
 ### Test File Naming Conventions
 
-| Suffix | Environment | Use Case |
-|--------|-------------|----------|
-| `*.test.ts` | node | Unit tests for logic, services, helpers |
-| `*.test.tsx` | node | Unit tests for React hooks/logic (no rendering) |
-| `*.component.test.tsx` | jsdom | Component tests with React Testing Library |
-| `test_*.py` | pytest | Python Lambda unit tests |
-| `*_test.py` | pytest | Alternative Python test naming |
+| Suffix | Use Case |
+|--------|----------|
+| `*.test.ts` | Logic, services, helpers, stores, the API client |
+| `*.test.tsx` | Components and hooks rendered with React Testing Library |
+| `*.component.test.tsx` | Optional: a component's larger rendering suites split out of its `*.test.tsx` |
+| `test_*.py` | Python tests |
+| `*_test.py` | Alternative Python test naming (`python_files` in `pytest.ini`) |
+
+Every frontend spec runs in the same jsdom environment (`frontend/vitest.config.ts` has one `test` block, no
+projects); the suffix does not change it.
 
 ---
 
@@ -60,220 +70,142 @@ python -m pytest --cov=lambda    # With coverage report
 
 ### Setup
 
-Install test dependencies:
+The test tools live in `voc-datalake/requirements-dev.txt` (pytest, pytest-cov, pytest-mock, pytest-xdist,
+hypothesis, time-machine, moto, and the gate tools). Install them with the Lambda layers into `voc-datalake/.venv`:
 
 ```bash
-cd voc-datalake
-pip install pytest pytest-cov pytest-mock moto boto3
+cd voc-datalake && python3 -m venv .venv && .venv/bin/pip install -r requirements-dev.txt \
+  -r lambda/layers/ingestion-deps/requirements.txt -r lambda/layers/processing-deps/requirements.txt \
+  -r lambda/layers/signing-deps/requirements.txt -r lambda/layers/email-intake-deps/requirements.txt \
+  -r lambda/layers/engineering-ci-deps/requirements.txt
 ```
 
 ### Project Structure for Tests
 
 ```
-lambda/
-├── api/
-│   ├── metrics_handler.py
-│   ├── chat_handler.py
-│   └── test/
-│       ├── __init__.py
-│       ├── conftest.py           # Shared fixtures
-│       ├── test_metrics_handler.py
-│       └── test_chat_handler.py
-├── ingestors/
-│   ├── base_ingestor.py
-│   └── test/
-│       ├── conftest.py
-│       └── test_base_ingestor.py
-├── processor/
-│   ├── handler.py
-│   └── test/
-│       └── test_handler.py
-└── shared/
-    ├── aws.py
-    └── test/
-        └── test_aws.py
+voc-datalake/
+├── conftest.py                 # Moves the clock to 12:00 UTC of today for the whole run
+├── pytest.ini                  # testpaths lambda + plugins, markers, coverage
+├── lambda/
+│   ├── conftest.py             # Env vars, fake AWS credentials, strict DynamoDB/IAM checks (autouse)
+│   ├── api/
+│   │   ├── metrics_handler.py
+│   │   └── test/
+│   │       ├── conftest.py     # api_gateway_event, lambda_context, sample_feedback_item(s), …
+│   │       ├── handler_events_fixtures.py   # call_route, keyed_get_item, …
+│   │       └── test_metrics_handler.py
+│   ├── processor/
+│   │   ├── handler.py
+│   │   └── test/
+│   └── shared/
+│       ├── converse.py
+│       └── test/
+│           └── test_converse.py
+└── plugins/
+    └── _shared/
+        ├── base_ingestor.py
+        └── test/
 ```
 
 ### conftest.py - Shared Fixtures
 
-```python
-"""Shared pytest fixtures for Lambda tests."""
-import os
-import pytest
-from unittest.mock import MagicMock, patch
+The conftest files are layered; read them before adding a fixture of your own:
 
-# Set environment variables before importing handlers
-os.environ['FEEDBACK_TABLE'] = 'test-feedback'
-os.environ['AGGREGATES_TABLE'] = 'test-aggregates'
-os.environ['CONVERSATIONS_TABLE'] = 'test-conversations'
-os.environ['AWS_DEFAULT_REGION'] = 'us-east-1'
-os.environ['POWERTOOLS_SERVICE_NAME'] = 'test-service'
+- `voc-datalake/conftest.py` moves the clock to 12:00 UTC of today (time-machine, still ticking), so a run that
+  crosses midnight cannot split "today" between a fixture and the handler. `VOC_TEST_MIDDAY_FORCE` replays another day.
+- `lambda/conftest.py` sets the environment every handler reads at import (`FEEDBACK_TABLE`, `AGGREGATES_TABLE`,
+  `WORKSPACES_TABLE`, `PROJECTS_TABLE`, `ALLOWED_ORIGIN`, …), replaces the AWS credentials with fakes, and installs
+  `lambda/shared/test/strict_dynamodb.py` and `strict_iam.py` (autouse): moto then refuses a Query filter on a key
+  attribute and a memory or agents Lambda calling a DynamoDB action its role lacks.
+- `lambda/api/test/conftest.py` adds the API fixtures: `api_gateway_event` (a factory: `method`, `path`,
+  `query_params`, `body`, `path_params`, `headers`, `resource`, `claims`; the caller is an admin unless `claims` says
+  otherwise), `lambda_context`, `sample_feedback_item(s)`, `existing_project`, `deployment_wide_metrics_request`, and
+  autouse resets of the warm-container caches.
+
+```python
+"""A fixture beside the shared ones: environment first, then the import."""
+import os
+
+os.environ.setdefault('MY_TABLE', 'test-my-table')  # before the handler is imported
+
+import pytest
+from unittest.mock import MagicMock
 
 
 @pytest.fixture
-def mock_dynamodb_table():
-    """Create a mock DynamoDB table."""
+def mock_my_table():
+    """A DynamoDB Table double answering an empty page."""
     table = MagicMock()
     table.query.return_value = {'Items': [], 'Count': 0}
     table.get_item.return_value = {}
-    table.put_item.return_value = {}
     return table
-
-
-@pytest.fixture
-def mock_dynamodb_resource(mock_dynamodb_table):
-    """Mock boto3 DynamoDB resource."""
-    resource = MagicMock()
-    resource.Table.return_value = mock_dynamodb_table
-    return resource
-
-
-@pytest.fixture
-def mock_bedrock_client():
-    """Mock Bedrock runtime client."""
-    import json
-    client = MagicMock()
-    client.invoke_model.return_value = {
-        'body': MagicMock(read=lambda: json.dumps({
-            'content': [{'text': 'Test AI response'}]
-        }).encode())
-    }
-    return client
-
-
-@pytest.fixture
-def api_gateway_event():
-    """Create a sample API Gateway event."""
-    def _create_event(
-        method: str = 'GET',
-        path: str = '/feedback',
-        query_params: dict = None,
-        body: dict = None,
-        path_params: dict = None
-    ):
-        return {
-            'httpMethod': method,
-            'path': path,
-            'queryStringParameters': query_params or {},
-            'pathParameters': path_params or {},
-            'body': json.dumps(body) if body else None,
-            'headers': {'Content-Type': 'application/json'},
-            'requestContext': {
-                'authorizer': {'claims': {'sub': 'test-user'}}
-            }
-        }
-    return _create_event
-
-
-@pytest.fixture
-def lambda_context():
-    """Create a mock Lambda context."""
-    context = MagicMock()
-    context.function_name = 'test-function'
-    context.memory_limit_in_mb = 128
-    context.invoked_function_arn = 'arn:aws:lambda:us-east-1:123456789:function:test'
-    context.aws_request_id = 'test-request-id'
-    return context
 ```
-
 
 ### Lambda Handler Test Structure
 
+Drive a route through `lambda_handler` with `call_route` (`lambda/api/test/handler_events_fixtures.py`), which builds
+the event, runs the handler and decodes the body. Real examples: `lambda/api/test/test_metrics_handler.py`.
+
 ```python
 """Tests for metrics_handler.py"""
-import json
+from unittest.mock import MagicMock, patch
+
 import pytest
-from unittest.mock import patch, MagicMock
-from datetime import datetime, timezone, timedelta
+from handler_events_fixtures import call_route
+
+from metrics_handler import lambda_handler
+
+# Cases that call the data helpers outside a request run deployment-wide, as the middleware sets it.
+pytestmark = pytest.mark.usefixtures('deployment_wide_metrics_request')
 
 
-class TestListFeedback:
-    """Tests for GET /feedback endpoint."""
+class TestListFeedbackEndpoint:
+    """Tests for GET /feedback."""
 
     @patch('metrics_handler.feedback_table')
-    def test_returns_empty_list_when_no_feedback_exists(self, mock_table, api_gateway_event, lambda_context):
-        """Returns empty array when no feedback in date range."""
-        # Arrange
-        mock_table.query.return_value = {'Items': []}
-        from metrics_handler import lambda_handler
-        event = api_gateway_event(method='GET', path='/feedback', query_params={'days': '7'})
-        
-        # Act
-        response = lambda_handler(event, lambda_context)
-        body = json.loads(response['body'])
-        
-        # Assert
+    @patch('metrics_handler.aggregates_table', new=MagicMock())
+    def test_returns_empty_list_when_no_feedback_exists(self, mock_fb_table, api_gateway_event, lambda_context):
+        mock_fb_table.query.return_value = {'Items': []}
+
+        response, body = call_route(
+            lambda_handler, api_gateway_event, lambda_context,
+            method='GET', path='/feedback', query_params={'days': '7'},
+        )
+
         assert response['statusCode'] == 200
         assert body['count'] == 0
         assert body['items'] == []
 
-    @patch('metrics_handler.feedback_table')
-    def test_filters_by_source_when_source_param_provided(self, mock_table, api_gateway_event, lambda_context):
-        """Filters feedback by source platform."""
-        # Arrange
-        mock_table.query.return_value = {
-            'Items': [
-                {'feedback_id': '1', 'source_platform': 'webscraper', 'date': '2025-01-01'},
-                {'feedback_id': '2', 'source_platform': 'webscraper', 'date': '2025-01-02'},
-            ]
-        }
-        from metrics_handler import lambda_handler
-        event = api_gateway_event(method='GET', path='/feedback', query_params={'source': 'webscraper'})
-        
-        # Act
-        response = lambda_handler(event, lambda_context)
-        body = json.loads(response['body'])
-        
-        # Assert
-        assert response['statusCode'] == 200
-        assert body['count'] == 2
-        mock_table.query.assert_called_once()
-        call_args = mock_table.query.call_args
-        assert 'SOURCE#webscraper' in str(call_args)
-
-    @patch('metrics_handler.feedback_table')
-    def test_limits_results_to_max_100(self, mock_table, api_gateway_event, lambda_context):
-        """Enforces maximum limit of 100 items."""
-        # Arrange
-        from metrics_handler import lambda_handler
-        event = api_gateway_event(method='GET', path='/feedback', query_params={'limit': '500'})
-        
-        # Act
-        response = lambda_handler(event, lambda_context)
-        
-        # Assert - limit should be capped at 100
-        assert response['statusCode'] == 200
-
 
 class TestValidateDays:
-    """Tests for validate_days helper function."""
+    """shared.api.validate_days: 0 (all time) through MAX_FEEDBACK_WINDOW_DAYS (9999)."""
 
     def test_returns_default_when_value_is_none(self):
-        from metrics_handler import validate_days
-        assert validate_days(None, default=7) == 7
+        from shared.api import validate_days
+        assert validate_days(None, default=30) == 30
 
     def test_returns_default_when_value_is_invalid_string(self):
-        from metrics_handler import validate_days
+        from shared.api import validate_days
         assert validate_days('invalid', default=7) == 7
 
-    def test_clamps_to_min_value(self):
-        from metrics_handler import validate_days
-        assert validate_days(-5, default=7, min_val=1) == 1
+    def test_clamps_a_negative_to_all_time(self):
+        from shared.api import validate_days
+        assert validate_days(-5) == 0
 
     def test_clamps_to_max_value(self):
-        from metrics_handler import validate_days
-        assert validate_days(1000, default=7, max_val=365) == 365
-
-    def test_accepts_valid_integer(self):
-        from metrics_handler import validate_days
-        assert validate_days(30, default=7) == 30
+        from shared.api import validate_days
+        assert validate_days(10000) == 9999
+        assert validate_days(1000, max_val=90) == 90
 
     def test_accepts_valid_string_integer(self):
-        from metrics_handler import validate_days
+        from shared.api import validate_days
         assert validate_days('30', default=7) == 30
 ```
 
 ### Mocking AWS Services with moto
+
+`moto` 5 (`mock_aws`) gives a realistic in-memory DynamoDB, S3, SQS and Secrets Manager. Start it once per test, in a
+fixture or as a decorator, not both:
 
 ```python
 """Tests using moto for realistic AWS mocking."""
@@ -283,8 +215,8 @@ from moto import mock_aws
 
 
 @pytest.fixture
-def dynamodb_table():
-    """Create a real mock DynamoDB table with moto."""
+def feedback_table():
+    """A moto DynamoDB table with the feedback key layout."""
     with mock_aws():
         dynamodb = boto3.resource('dynamodb', region_name='us-east-1')
         table = dynamodb.create_table(
@@ -297,39 +229,28 @@ def dynamodb_table():
                 {'AttributeName': 'pk', 'AttributeType': 'S'},
                 {'AttributeName': 'sk', 'AttributeType': 'S'},
             ],
-            BillingMode='PAY_PER_REQUEST'
+            BillingMode='PAY_PER_REQUEST',
         )
-        table.wait_until_exists()
         yield table
 
 
-@mock_aws
-def test_stores_feedback_item_in_dynamodb(dynamodb_table):
-    """Verifies feedback is stored with correct key structure."""
-    # Arrange
-    item = {
-        'pk': 'SOURCE#webscraper',
-        'sk': 'FEEDBACK#123',
-        'feedback_id': '123',
-        'text': 'Great product!'
-    }
-    
-    # Act
-    dynamodb_table.put_item(Item=item)
-    
-    # Assert
-    response = dynamodb_table.get_item(Key={'pk': 'SOURCE#webscraper', 'sk': 'FEEDBACK#123'})
-    assert response['Item']['feedback_id'] == '123'
-    assert response['Item']['text'] == 'Great product!'
-```
+def test_stores_feedback_item_under_its_source_partition(feedback_table):
+    feedback_table.put_item(Item={
+        'pk': 'SOURCE#webscraper', 'sk': 'FEEDBACK#123', 'feedback_id': '123', 'text': 'Great product!',
+    })
 
+    item = feedback_table.get_item(Key={'pk': 'SOURCE#webscraper', 'sk': 'FEEDBACK#123'})['Item']
+    assert item['feedback_id'] == '123'
+    assert item['text'] == 'Great product!'
+```
 
 ### Testing Bedrock Integration
 
-Every Lambda talks to Bedrock through `shared/converse.py` (`converse`, `converse_chain`), never through
-a bare client, so tests double ONE seam: `shared.converse.get_bedrock_client`. Model ids are resolved
-inside the code under test (`shared.model_config.get_active_model_id(surface=...)`) — never hardcode one
-in a test either. The real examples live in `lambda/shared/test/test_converse.py`.
+Text generation goes through `shared/converse.py` (`converse`, `converse_detailed`, `converse_chain`), so a test
+doubles ONE seam: `shared.converse.get_bedrock_client`. Model ids are resolved inside the code under test
+(`shared.model_config.get_active_model_id(surface=...)`); never hardcode one in a test either. A module that calls a
+Bedrock client itself (embeddings, persona avatars, the image model, design vision, the engineering runtime) is
+doubled at its own client getter. The real examples live in `lambda/shared/test/test_converse.py`.
 
 ```python
 """Tests for a feature that asks Bedrock through shared.converse."""
@@ -372,14 +293,14 @@ route through `lambda_handler`, and assert on the response shape plus the prompt
 ### Lambda Test Checklist
 
 **Pre-Test Setup:**
-- [ ] Environment variables set in conftest.py
-- [ ] AWS clients mocked at module level
-- [ ] Fixtures for common test data
+- [ ] Environment variables set before the handler is imported (the conftests set the common ones)
+- [ ] AWS clients and tables patched where the handler holds them (`metrics_handler.feedback_table`)
+- [ ] Fixtures for common test data reused from the conftest, not copied
 
 **Mocking Strategy:**
-- [ ] Use `@patch` decorator for module-level mocks
-- [ ] Mock at the import boundary (e.g., `chat_handler.get_bedrock_client`)
-- [ ] Use `moto` for realistic DynamoDB testing when needed
+- [ ] Use `@patch` for module-level clients and tables
+- [ ] Mock at the import boundary (e.g., `shared.converse.get_bedrock_client`)
+- [ ] Use `moto` for realistic DynamoDB/S3/SQS testing when needed
 - [ ] Return proper response shapes from mocks
 
 **Test Categories:**
@@ -389,453 +310,241 @@ route through `lambda_handler`, and assert on the response shape plus the prompt
 - [ ] Error handling: Service failures handled gracefully
 - [ ] Integration: End-to-end handler tests with mocked AWS
 
+**A new route also passes the suites that classify every route:**
+- [ ] `lambda/api/test/test_route_admin_gates.py`: a mutating route is listed as admin-only (or platform-admin /
+  workspace-admin only) or open by decision, with its reason
+- [ ] `lambda/api/test/test_cross_workspace_routes.py`: the route is in exactly one table (workspace-scoped, by
+  design, or pending)
+- [ ] A frontend call to it has a mock route and a `frontend/mock-coverage.json` entry (`npm run check:mock`)
+
+### Property Tests (Hypothesis)
+
+A rule that must hold for every input (who may do what, which version a document gets, where a change applies)
+gets a property test beside its example tests: `test_<module>_properties.py` in the module's `test/` directory
+(most are in `lambda/shared/test/`).
+
+- State the invariant in words a person would say, in the class docstring.
+- Use realistic generators: titles, ids and documents shaped like real ones, plus the odd cases (blank, repeated,
+  overlapping, Unicode). Random text alone is not enough.
+- Decorate every property with the `@PROPERTY` of its area (each module's docstring says what it sets):
+  `shared.test.property_settings` for the documents, prototypes and project export, `shared.test.ws_properties` for
+  the workspace layer (no example database), `shared.test.properties` for the engineering agents (its failing-example
+  database is `shared/test/hypothesis-regressions/`).
+- A case worth keeping goes in as `@example(...)`.
+- After the properties are in, run `voc-datalake/scripts/mutate-python.sh <module.py> <tests>` and read every
+  survivor. Either kill it with a test, or, for an equivalent mutant (no input can tell it apart from the code), mark
+  the line `# pragma: no mutate` with the reason.
+
 ---
 
 ## Frontend Testing (TypeScript/React)
 
 ### Setup
 
-Add test dependencies to `frontend/package.json`:
-
-```json
-{
-  "devDependencies": {
-    "vitest": "^3.0.0",
-    "@testing-library/react": "^16.0.0",
-    "@testing-library/jest-dom": "^6.6.0",
-    "@testing-library/user-event": "^14.5.0",
-    "jsdom": "^25.0.0",
-    "@vitest/coverage-v8": "^3.0.0"
-  },
-  "scripts": {
-    "test": "vitest",
-    "test:watch": "vitest --watch",
-    "test:coverage": "vitest --coverage"
-  }
-}
-```
-
+The test dependencies are already in `frontend/package.json`: `vitest` and `@vitest/coverage-v8` 5.1.2 (exact),
+`@testing-library/react` 16, `@testing-library/jest-dom` 8, `@testing-library/user-event` 14 and `jsdom` 31.
+`npm install` in `voc-datalake/frontend` is all a new checkout needs.
 
 ### Vitest Configuration
 
-Create `frontend/vitest.config.ts`:
+`frontend/vitest.config.ts` (do not create another) sets, among others:
 
-```typescript
-import { defineConfig } from 'vitest/config'
-import react from '@vitejs/plugin-react'
-import path from 'path'
-
-export default defineConfig({
-  plugins: [react()],
-  test: {
-    globals: true,
-    environment: 'jsdom',
-    setupFiles: ['./src/test/setup.ts'],
-    include: ['src/**/*.{test,spec}.{ts,tsx}'],
-    coverage: {
-      provider: 'v8',
-      reporter: ['text', 'json', 'html'],
-      exclude: ['node_modules/', 'src/test/'],
-    },
-    // Project-based configuration for different environments
-    projects: [
-      {
-        name: 'unit',
-        environment: 'node',
-        include: ['src/**/*.test.ts', 'src/store/**/*.test.ts'],
-      },
-      {
-        name: 'component',
-        environment: 'jsdom',
-        include: ['src/**/*.component.test.tsx'],
-        setupFiles: ['./src/test/setup-component.ts'],
-      },
-    ],
-  },
-  resolve: {
-    alias: {
-      '@': path.resolve(__dirname, './src'),
-      '@test': path.resolve(__dirname, './src/test'),
-    },
-  },
-})
-```
+- `environment: 'jsdom'`, `globals: true`, `setupFiles: ['./src/test/setup.ts']`,
+  `include: ['src/**/*.{test,spec}.{ts,tsx}']`, `testTimeout: 10000`;
+- `maxWorkers`: one per CPU, at most 32, and `--disable-wasm-trap-handler` for every worker (outside Stryker);
+- v8 coverage over every `src/**/*.{ts,tsx}` file, read by the per-file coverage gate (`docs/coverage-gate.md`);
+- the aliases `@` (`src/`) and `@test` (`src/test/`), plus the modules shared with the stream Lambda (`@stream`).
 
 ### Test Setup Files
 
-Create `frontend/src/test/setup.ts`:
+`frontend/src/test/setup.ts` is the only `setupFiles` entry. It:
+
+- loads `@testing-library/jest-dom` and sets React Testing Library's `asyncUtilTimeout` to 5 s;
+- initialises i18next with the English locale files inline, so a spec asserts the real English copy;
+- after each test runs `cleanup()`, `vi.clearAllMocks()` and puts the real `window.location` back;
+- stubs what jsdom lacks: `matchMedia`, `ResizeObserver`, `IntersectionObserver`, `window.scrollTo`,
+  `URL.createObjectURL` / `revokeObjectURL`, `localStorage` and `navigator.clipboard`.
+
+The shared helpers live beside it in `frontend/src/test/` (import them as `@test/<name>`):
+
+| Helper | What it gives |
+|--------|---------------|
+| `test-utils.tsx` | `render(ui, { initialEntries })` wrapped in a no-retry QueryClient and the router |
+| `TestRouter.tsx` | `TestRouter` (a `MemoryRouter`, the one place to configure every spec's router) and `AllProviders` |
+| `query-client.tsx` | `createTestQueryClient` (no retries, `gcTime: 0`), `createQueryWrapper`, `renderWithQueryClient` |
+| `fetch-mock.ts` | `installFetchMock`, `mockJsonOnce`, `mockStatusOnce`, `requestUrl`, `requestHeaders`, `expectFetchedWith` |
+| `page-mocks.tsx` | Store mocks for page specs (`configStoreHookMock`, …) |
 
 ```typescript
-import '@testing-library/jest-dom'
-import { vi } from 'vitest'
+import { screen } from '@testing-library/react'
+import { render } from '@test/test-utils'
 
-// Mock window.matchMedia
-Object.defineProperty(window, 'matchMedia', {
-  writable: true,
-  value: vi.fn().mockImplementation((query: string) => ({
-    matches: false,
-    media: query,
-    onchange: null,
-    addListener: vi.fn(),
-    removeListener: vi.fn(),
-    addEventListener: vi.fn(),
-    removeEventListener: vi.fn(),
-    dispatchEvent: vi.fn(),
-  })),
-})
-
-// Mock ResizeObserver
-global.ResizeObserver = vi.fn().mockImplementation(() => ({
-  observe: vi.fn(),
-  unobserve: vi.fn(),
-  disconnect: vi.fn(),
-}))
-
-// Mock IntersectionObserver
-global.IntersectionObserver = vi.fn().mockImplementation(() => ({
-  observe: vi.fn(),
-  unobserve: vi.fn(),
-  disconnect: vi.fn(),
-}))
+render(<MyComponent />, { initialEntries: ['/dashboard'] })
+expect(screen.getByText('Dashboard')).toBeInTheDocument()
 ```
-
-`setup.ts` is vitest's only `setupFiles` entry; it also runs React Testing Library's `cleanup()` after each test
-(`afterEach`), so component tests need no setup file of their own.
-
-Create `frontend/src/test/test-utils.tsx`:
-
-```typescript
-import { ReactNode } from 'react'
-import { render, RenderOptions } from '@testing-library/react'
-import { MemoryRouter, MemoryRouterProps } from 'react-router-dom'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-
-// Create a fresh QueryClient for each test
-function createTestQueryClient() {
-  return new QueryClient({
-    defaultOptions: {
-      queries: {
-        retry: false,
-        gcTime: 0,
-      },
-    },
-  })
-}
-
-interface TestRouterProps extends MemoryRouterProps {
-  children: ReactNode
-}
-
-/**
- * TestRouter with React Router v7 future flags to prevent deprecation warnings.
- * Always use this instead of MemoryRouter directly in tests.
- */
-export function TestRouter({ children, ...props }: TestRouterProps) {
-  return (
-    <MemoryRouter
-      {...props}
-      future={{
-        v7_startTransition: true,
-        v7_relativeSplatPath: true,
-      }}
-    >
-      {children}
-    </MemoryRouter>
-  )
-}
-
-interface AllProvidersProps {
-  children: ReactNode
-  initialEntries?: string[]
-}
-
-function AllProviders({ children, initialEntries = ['/'] }: AllProvidersProps) {
-  const queryClient = createTestQueryClient()
-  return (
-    <QueryClientProvider client={queryClient}>
-      <TestRouter initialEntries={initialEntries}>
-        {children}
-      </TestRouter>
-    </QueryClientProvider>
-  )
-}
-
-interface CustomRenderOptions extends Omit<RenderOptions, 'wrapper'> {
-  initialEntries?: string[]
-}
-
-function customRender(ui: React.ReactElement, options: CustomRenderOptions = {}) {
-  const { initialEntries, ...renderOptions } = options
-  return render(ui, {
-    wrapper: ({ children }) => (
-      <AllProviders initialEntries={initialEntries}>{children}</AllProviders>
-    ),
-    ...renderOptions,
-  })
-}
-
-export * from '@testing-library/react'
-export { customRender as render }
-```
-
 
 ### Component Test Examples
 
 #### Testing SentimentBadge Component
 
+The badge colours by meaning (design-system tones) and shows the translated label, never the raw stored value
+(`src/components/SentimentBadge/SentimentBadge.test.tsx`):
+
 ```typescript
-// src/components/SentimentBadge.test.tsx
+// src/components/SentimentBadge/SentimentBadge.test.tsx
 import { describe, it, expect } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import SentimentBadge from './SentimentBadge'
 
 describe('SentimentBadge', () => {
-  it('renders positive sentiment with green styling', () => {
+  it('renders positive sentiment with the ok tone', () => {
     render(<SentimentBadge sentiment="positive" />)
-    
-    const badge = screen.getByText('positive')
-    expect(badge).toBeInTheDocument()
-    expect(badge).toHaveClass('bg-green-100', 'text-green-800')
+
+    expect(screen.getByText('Positive')).toHaveClass('bg-ok-subtle', 'text-ok')
   })
 
-  it('renders negative sentiment with red styling', () => {
+  it('renders negative sentiment with the danger tone', () => {
     render(<SentimentBadge sentiment="negative" />)
-    
-    const badge = screen.getByText('negative')
-    expect(badge).toHaveClass('bg-red-100', 'text-red-800')
+
+    expect(screen.getByText('Negative')).toHaveClass('bg-danger-subtle', 'text-danger')
   })
 
-  it('renders neutral sentiment with gray styling', () => {
-    render(<SentimentBadge sentiment="neutral" />)
-    
-    const badge = screen.getByText('neutral')
-    expect(badge).toHaveClass('bg-gray-100', 'text-gray-800')
-  })
-
-  it('displays score when provided', () => {
-    render(<SentimentBadge sentiment="positive" score={0.85} />)
-    
-    expect(screen.getByText('positive')).toBeInTheDocument()
-    expect(screen.getByText('(0.85)')).toBeInTheDocument()
-  })
-
-  it('applies small size by default', () => {
-    render(<SentimentBadge sentiment="positive" />)
-    
-    const badge = screen.getByText('positive')
-    expect(badge).toHaveClass('px-2', 'py-0.5', 'text-xs')
-  })
-
-  it('applies medium size when specified', () => {
-    render(<SentimentBadge sentiment="positive" size="md" />)
-    
-    const badge = screen.getByText('positive')
-    expect(badge).toHaveClass('px-3', 'py-1', 'text-sm')
-  })
-
-  it('falls back to neutral styling for unknown sentiment', () => {
+  it('reads an unknown sentiment as neutral, in words and in tone', () => {
     render(<SentimentBadge sentiment="unknown" />)
-    
-    const badge = screen.getByText('unknown')
-    expect(badge).toHaveClass('bg-gray-100', 'text-gray-800')
+
+    expect(screen.getByText('Neutral')).toHaveClass('bg-bg-hover', 'text-muted')
+  })
+
+  it('shows a given label instead, keeping the tone of the sentiment', () => {
+    render(<SentimentBadge sentiment="negative" label="Mostly negative" />)
+
+    expect(screen.getByText('Mostly negative')).toHaveClass('text-danger')
+  })
+
+  it('applies the medium size when asked', () => {
+    render(<SentimentBadge sentiment="positive" size="md" />)
+
+    expect(screen.getByText('Positive')).toHaveClass('px-3', 'py-1', 'text-sm')
   })
 })
 ```
 
 #### Testing MetricCard Component
 
+`icon` is required; a number is grouped in the app language and the trend is labelled for assistive tech
+(`src/components/MetricCard/MetricCard.test.tsx`):
+
 ```typescript
-// src/components/MetricCard.test.tsx
+// src/components/MetricCard/MetricCard.test.tsx
 import { describe, it, expect } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import { MessageSquare } from 'lucide-react'
 import MetricCard from './MetricCard'
 
+const ICON = <MessageSquare aria-hidden="true" />
+
 describe('MetricCard', () => {
-  it('renders title and value', () => {
-    render(<MetricCard title="Total Feedback" value={1234} />)
-    
+  it('renders title and a numeric value grouped in the app language', () => {
+    render(<MetricCard icon={ICON} title="Total Feedback" value={26622} />)
+
     expect(screen.getByText('Total Feedback')).toBeInTheDocument()
-    expect(screen.getByText('1234')).toBeInTheDocument()
+    expect(screen.getByText('26,622')).toBeInTheDocument()
+  })
+
+  it('marks an approximate value with a leading "~"', () => {
+    render(<MetricCard icon={ICON} title="Total Feedback" value={1234} approximate />)
+
+    expect(screen.getByText('~1,234')).toBeInTheDocument()
   })
 
   it('displays positive change with up trend', () => {
-    render(<MetricCard title="Feedback" value={100} change={15} trend="up" />)
-    
+    render(<MetricCard icon={ICON} title="Feedback" value={100} change={15} trend="up" />)
+
     expect(screen.getByText('+15%')).toBeInTheDocument()
     expect(screen.getByLabelText(/increased by 15%/i)).toBeInTheDocument()
   })
 
   it('displays negative change with down trend', () => {
-    render(<MetricCard title="Feedback" value={100} change={-10} trend="down" />)
-    
+    render(<MetricCard icon={ICON} title="Feedback" value={100} change={-10} trend="down" />)
+
     expect(screen.getByText('-10%')).toBeInTheDocument()
     expect(screen.getByLabelText(/decreased by 10%/i)).toBeInTheDocument()
-  })
-
-  it('renders icon with correct color theme', () => {
-    render(
-      <MetricCard 
-        title="Messages" 
-        value={50} 
-        icon={<MessageSquare data-testid="icon" />}
-        color="blue"
-      />
-    )
-    
-    const iconContainer = screen.getByTestId('icon').parentElement
-    expect(iconContainer).toHaveClass('bg-blue-50', 'text-blue-600')
-  })
-
-  it('applies green color theme', () => {
-    render(
-      <MetricCard 
-        title="Positive" 
-        value={80} 
-        icon={<MessageSquare data-testid="icon" />}
-        color="green"
-      />
-    )
-    
-    const iconContainer = screen.getByTestId('icon').parentElement
-    expect(iconContainer).toHaveClass('bg-green-50', 'text-green-600')
   })
 })
 ```
 
-
 #### Testing Components with API Calls
 
+`vi.mock` is hoisted above every import, and its factory runs before the module's own `const`s are initialised. A
+factory may therefore reach a module-level mock only inside a function it returns (called later, at render time), or
+through `vi.hoisted`. The full page example is `src/pages/Dashboard/Dashboard.test.tsx`.
+
 ```typescript
-// src/pages/Dashboard.component.test.tsx
+// src/pages/Dashboard/Dashboard.test.tsx (shortened)
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, waitFor } from '@testing-library/react'
-import { Route, Routes } from 'react-router-dom'
-import { TestRouter } from '@test/test-utils'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { screen, waitFor } from '@testing-library/react'
+import { renderWithQueryClient } from '@test/query-client'
+import { TestRouter } from '@test/TestRouter'
 
-// STEP 1: Define stable mocks BEFORE imports
-const mockGetSummary = vi.fn()
-const mockGetSentiment = vi.fn()
+const mockGetSummary = vi.fn<(...args: unknown[]) => unknown>()
+const mockGetSentiment = vi.fn<(...args: unknown[]) => unknown>()
 
-vi.mock('../api/client', () => ({
+// Read lazily: each arrow runs at render time, when the mocks above exist.
+vi.mock('../../api/client', () => ({
   api: {
-    getSummary: mockGetSummary,
-    getSentiment: mockGetSentiment,
-    getCategories: vi.fn().mockResolvedValue({ categories: {} }),
-    getSources: vi.fn().mockResolvedValue({ sources: {} }),
-    getUrgentFeedback: vi.fn().mockResolvedValue({ items: [] }),
-    getFeedback: vi.fn().mockResolvedValue({ items: [] }),
+    getSummary: (range: unknown, source?: string) => mockGetSummary(range, source),
+    getSentiment: (range: unknown, source?: string) => mockGetSentiment(range, source),
+    getCategories: () => Promise.resolve({ categories: {} }),
+    getSources: () => Promise.resolve({ sources: {} }),
+    getUrgentFeedback: () => Promise.resolve({ items: [] }),
   },
+  getDateRangeParams: () => ({ days: 7 }),
 }))
 
-// Mock auth store
-vi.mock('../store/authStore', () => ({
-  useAuthStore: vi.fn(() => ({
-    isAuthenticated: true,
-    user: { username: 'test', email: 'test@example.com', groups: ['admins'] },
-  })),
-}))
+// Read eagerly by the factory: declare it with vi.hoisted.
+const { mockSetTimeRange } = vi.hoisted(() => ({ mockSetTimeRange: vi.fn() }))
+vi.mock('../../store/configStore', () => import('@test/page-mocks').then((m) => m.configStoreHookMock({
+  timeRange: '7d',
+  customDays: null,
+  config: { apiEndpoint: 'https://api.example.com', brandName: 'Example Air' },
+  setTimeRange: mockSetTimeRange,
+})))
+// The full spec also mocks the viewer-scope hook, the feed cards and recharts.
 
-// Mock config store
-vi.mock('../store/configStore', () => ({
-  useConfigStore: vi.fn(() => ({
-    config: { apiEndpoint: 'https://api.example.com' },
-    timeRange: '7d',
-    customDateRange: null,
-  })),
-}))
-
-// STEP 2: Import component AFTER mocks
 import Dashboard from './Dashboard'
 
-function createWrapper() {
-  const queryClient = new QueryClient({
-    defaultOptions: { queries: { retry: false } },
-  })
-  return ({ children }: { children: React.ReactNode }) => (
-    <QueryClientProvider client={queryClient}>
-      <TestRouter initialEntries={['/']}>
-        <Routes>
-          <Route path="/" element={children} />
-        </Routes>
-      </TestRouter>
-    </QueryClientProvider>
-  )
+function renderDashboard() {
+  return renderWithQueryClient(<TestRouter initialEntries={['/']}><Dashboard /></TestRouter>)
 }
 
 describe('Dashboard', () => {
   beforeEach(() => {
-    vi.clearAllMocks()
+    mockGetSummary.mockResolvedValue({ total_feedback: 1234, avg_sentiment: 0.65, urgent_count: 5,
+      daily_totals: [], daily_sentiment: [] })
+    mockGetSentiment.mockResolvedValue({ breakdown: { positive: 60, negative: 20, neutral: 20 } })
   })
 
-  it('displays summary metrics after loading', async () => {
-    // Arrange
-    mockGetSummary.mockResolvedValueOnce({
-      total_feedback: 1234,
-      avg_sentiment: 0.65,
-      urgent_count: 5,
-      daily_totals: [],
-      daily_sentiment: [],
-    })
-    mockGetSentiment.mockResolvedValueOnce({
-      breakdown: { positive: 60, negative: 20, neutral: 20 },
-    })
+  it('displays the total feedback after loading', async () => {
+    renderDashboard()
 
-    // Act
-    render(<Dashboard />, { wrapper: createWrapper() })
-
-    // Assert
-    await waitFor(() => {
-      expect(screen.getByText('1234')).toBeInTheDocument()
-    })
-    expect(mockGetSummary).toHaveBeenCalledWith(7, undefined)
-  })
-
-  it('shows loading state while fetching data', () => {
-    // Arrange - never resolving promise
-    mockGetSummary.mockReturnValue(new Promise(() => {}))
-    mockGetSentiment.mockReturnValue(new Promise(() => {}))
-
-    // Act
-    render(<Dashboard />, { wrapper: createWrapper() })
-
-    // Assert
-    expect(screen.getByRole('status')).toBeInTheDocument()
-  })
-
-  it('displays urgent count badge when urgent items exist', async () => {
-    // Arrange
-    mockGetSummary.mockResolvedValueOnce({
-      total_feedback: 100,
-      avg_sentiment: 0.5,
-      urgent_count: 12,
-      daily_totals: [],
-      daily_sentiment: [],
-    })
-
-    // Act
-    render(<Dashboard />, { wrapper: createWrapper() })
-
-    // Assert
-    await waitFor(() => {
-      expect(screen.getByText('12')).toBeInTheDocument()
-    })
+    await waitFor(() => expect(screen.getByText('1,234')).toBeInTheDocument())
+    expect(mockGetSummary).toHaveBeenCalledWith({ days: 7 }, undefined)
   })
 })
 ```
 
-
 #### Testing Zustand Stores
 
+Reset the store's state in `beforeEach`, then drive it through `getState()`
+(`src/store/configStore.test.ts`, `src/store/authStore.test.ts`):
+
 ```typescript
-// src/store/configStore.test.ts
+// src/store/configStore.test.ts (shortened)
 import { describe, it, expect, beforeEach } from 'vitest'
 import { useConfigStore } from './configStore'
 
 describe('configStore', () => {
   beforeEach(() => {
-    // Reset store state before each test
     useConfigStore.setState({
       config: {
         apiEndpoint: '',
@@ -843,67 +552,39 @@ describe('configStore', () => {
         brandHandles: [],
         hashtags: [],
         urlsToTrack: [],
-        sources: {} as any,
+        sources: { webscraper: { enabled: false, schedule: 'rate(5 minutes)', credentials: {} } },
       },
       timeRange: '7d',
-      customDateRange: null,
+      customDays: null,
+      dateBasis: 'imported',
     })
   })
 
-  it('sets API endpoint correctly', () => {
-    const { setConfig } = useConfigStore.getState()
-    
-    setConfig({ apiEndpoint: 'https://api.example.com' })
-    
-    const { config } = useConfigStore.getState()
-    expect(config.apiEndpoint).toBe('https://api.example.com')
-  })
-
   it('preserves existing config when updating partial config', () => {
-    const { setConfig } = useConfigStore.getState()
-    
-    setConfig({ apiEndpoint: 'https://api.example.com', brandName: 'TestBrand' })
-    setConfig({ brandName: 'UpdatedBrand' })
-    
+    useConfigStore.getState().setConfig({ brandName: 'Example Air' })
+    useConfigStore.getState().setConfig({ hashtags: ['#exampleair'] })
+
     const { config } = useConfigStore.getState()
-    expect(config.apiEndpoint).toBe('https://api.example.com')
-    expect(config.brandName).toBe('UpdatedBrand')
+    expect(config.brandName).toBe('Example Air')
+    expect(config.hashtags).toEqual(['#exampleair'])
   })
 
-  it('sets time range correctly', () => {
-    const { setTimeRange } = useConfigStore.getState()
-    
-    setTimeRange('30d')
-    
-    const { timeRange } = useConfigStore.getState()
-    expect(timeRange).toBe('30d')
-  })
+  it('keeps a rolling custom window in days', () => {
+    useConfigStore.getState().setTimeRange('custom')
+    useConfigStore.getState().setCustomDays(21)
 
-  it('sets custom date range correctly', () => {
-    const { setCustomDateRange, setTimeRange } = useConfigStore.getState()
-    
-    setTimeRange('custom')
-    setCustomDateRange({ start: '2025-01-01', end: '2025-01-31' })
-    
-    const { customDateRange, timeRange } = useConfigStore.getState()
-    expect(timeRange).toBe('custom')
-    expect(customDateRange).toEqual({ start: '2025-01-01', end: '2025-01-31' })
-  })
-
-  it('clears custom date range when set to null', () => {
-    const { setCustomDateRange } = useConfigStore.getState()
-    
-    setCustomDateRange({ start: '2025-01-01', end: '2025-01-31' })
-    setCustomDateRange(null)
-    
-    const { customDateRange } = useConfigStore.getState()
-    expect(customDateRange).toBeNull()
+    expect(useConfigStore.getState()).toMatchObject({ timeRange: 'custom', customDays: 21 })
   })
 })
 ```
 
+`setConfig` discards an `apiEndpoint` outside the trusted-origin allowlist (built from the runtime config), so a spec
+that sets one mocks `../runtimeConfig` first, as `configStore.test.ts` does. The auth store's `setUser` sets
+`isAuthenticated` from the user, `setTokens` stores the access and ID tokens and marks the session ready, and
+`logout` clears all of it:
+
 ```typescript
-// src/store/authStore.test.ts
+// src/store/authStore.test.ts (shortened)
 import { describe, it, expect, beforeEach } from 'vitest'
 import { useAuthStore } from './authStore'
 
@@ -912,189 +593,84 @@ describe('authStore', () => {
     useAuthStore.getState().logout()
   })
 
-  it('sets user and marks as authenticated', () => {
-    const { setUser } = useAuthStore.getState()
-    const user = { username: 'testuser', email: 'test@example.com', groups: ['admins'] }
-    
-    setUser(user)
-    
-    const state = useAuthStore.getState()
-    expect(state.user).toEqual(user)
-    expect(state.isAuthenticated).toBe(true)
-  })
-
   it('clears authentication on logout', () => {
     const { setUser, setTokens, logout } = useAuthStore.getState()
-    
     setUser({ username: 'test', email: 'test@example.com', groups: [] })
-    setTokens({ accessToken: 'access', idToken: 'id', refreshToken: 'refresh' })
+    setTokens({ accessToken: 'access', idToken: 'id' })
+
     logout()
-    
-    const state = useAuthStore.getState()
-    expect(state.user).toBeNull()
-    expect(state.accessToken).toBeNull()
-    expect(state.isAuthenticated).toBe(false)
-  })
 
-  it('stores all token types', () => {
-    const { setTokens } = useAuthStore.getState()
-    
-    setTokens({
-      accessToken: 'access-token-123',
-      idToken: 'id-token-456',
-      refreshToken: 'refresh-token-789',
+    expect(useAuthStore.getState()).toMatchObject({
+      user: null, accessToken: null, idToken: null, isAuthenticated: false, sessionReady: false,
     })
-    
-    const state = useAuthStore.getState()
-    expect(state.accessToken).toBe('access-token-123')
-    expect(state.idToken).toBe('id-token-456')
-    expect(state.refreshToken).toBe('refresh-token-789')
-    expect(state.isAuthenticated).toBe(true)
-  })
-
-  it('sets loading state', () => {
-    const { setLoading } = useAuthStore.getState()
-    
-    setLoading(true)
-    expect(useAuthStore.getState().isLoading).toBe(true)
-    
-    setLoading(false)
-    expect(useAuthStore.getState().isLoading).toBe(false)
-  })
-
-  it('sets error message', () => {
-    const { setError } = useAuthStore.getState()
-    
-    setError('Invalid credentials')
-    expect(useAuthStore.getState().error).toBe('Invalid credentials')
-    
-    setError(null)
-    expect(useAuthStore.getState().error).toBeNull()
   })
 })
 ```
 
-
 #### Testing API Client
 
+Drive the real client against a stubbed `fetch` (`@test/fetch-mock`). The client attaches the Cognito ID token only
+for a trusted origin, so mock `../runtimeConfig` as loaded (`src/api/client.test.ts`; the per-endpoint URL, method
+and body round-trips are in `src/api/client.endpoints.test.ts`):
+
 ```typescript
-// src/api/client.test.ts
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+// src/api/client.test.ts (shortened)
+import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { expectFetchedWith, installFetchMock, mockJsonOnce, mockStatusOnce } from '@test/fetch-mock'
 
-// Mock stores before importing client
+const { ENDPOINT } = vi.hoisted(() => ({ ENDPOINT: 'https://api.example.com' }))
+
 vi.mock('../store/configStore', () => ({
-  useConfigStore: {
-    getState: vi.fn(() => ({
-      config: { apiEndpoint: 'https://api.example.com' },
-    })),
-  },
+  useConfigStore: { getState: vi.fn(() => ({ config: { apiEndpoint: ENDPOINT }, dateBasis: 'imported' })) },
 }))
-
+vi.mock('../runtimeConfig', () => ({
+  isConfigLoaded: vi.fn(() => true),
+  getRuntimeConfig: vi.fn(() => ({
+    apiEndpoint: ENDPOINT,
+    cognito: { userPoolId: 'pool-1', clientId: 'client-1', region: 'us-east-1' },
+  })),
+}))
 vi.mock('../services/auth', () => ({
   authService: {
     isConfigured: vi.fn(() => true),
     getIdToken: vi.fn(() => 'mock-id-token'),
-    getAccessToken: vi.fn(() => Promise.resolve('mock-access-token')),
-    refreshSession: vi.fn(),
+    refreshSession: vi.fn(() => Promise.resolve(undefined)),
     signOut: vi.fn(),
   },
 }))
 
 import { api } from './client'
 
-describe('API Client', () => {
-  beforeEach(() => {
-    vi.clearAllMocks()
-    global.fetch = vi.fn()
+beforeEach(() => {
+  installFetchMock()
+})
+
+describe('getFeedback', () => {
+  it('fetches feedback with correct query parameters', async () => {
+    mockJsonOnce({ count: 2, items: [{ feedback_id: '1' }, { feedback_id: '2' }] })
+
+    const result = await api.getFeedback({ days: 7, source: 'webscraper' })
+
+    expectFetchedWith('https://api.example.com/feedback?days=7&source=webscraper', {
+      headers: expect.objectContaining({ 'Content-Type': 'application/json', 'Authorization': 'mock-id-token' }),
+    })
+    expect(result.items.map((i) => i.feedback_id)).toEqual(['1', '2'])
   })
 
-  afterEach(() => {
-    vi.restoreAllMocks()
+  it('throws error on non-ok response', async () => {
+    mockStatusOnce(500)
+
+    await expect(api.getFeedback({ days: 7 })).rejects.toThrow('API Error: 500')
   })
+})
 
-  describe('getFeedback', () => {
-    it('fetches feedback with correct query parameters', async () => {
-      const mockResponse = { count: 2, items: [{ feedback_id: '1' }, { feedback_id: '2' }] }
-      ;(global.fetch as any).mockResolvedValueOnce({
-        ok: true,
-        json: () => Promise.resolve(mockResponse),
-      })
+describe('getSummary', () => {
+  it('fetches summary with the date range and source', async () => {
+    mockJsonOnce({})
 
-      const result = await api.getFeedback({ days: 7, source: 'webscraper' })
+    await api.getSummary({ days: 7 }, 'webscraper')
 
-      expect(global.fetch).toHaveBeenCalledWith(
-        'https://api.example.com/feedback?days=7&source=webscraper',
-        expect.objectContaining({
-          headers: expect.objectContaining({
-            'Content-Type': 'application/json',
-            'Authorization': 'mock-id-token',
-          }),
-        })
-      )
-      expect(result).toEqual(mockResponse)
-    })
-
-    it('throws error on non-ok response', async () => {
-      ;(global.fetch as any).mockResolvedValueOnce({
-        ok: false,
-        status: 500,
-      })
-
-      await expect(api.getFeedback({ days: 7 })).rejects.toThrow('API Error: 500')
-    })
-  })
-
-  describe('getSummary', () => {
-    it('fetches summary with days parameter', async () => {
-      const mockSummary = { total_feedback: 100, avg_sentiment: 0.5 }
-      ;(global.fetch as any).mockResolvedValueOnce({
-        ok: true,
-        json: () => Promise.resolve(mockSummary),
-      })
-
-      const result = await api.getSummary(30)
-
-      expect(global.fetch).toHaveBeenCalledWith(
-        'https://api.example.com/metrics/summary?days=30',
-        expect.any(Object)
-      )
-      expect(result).toEqual(mockSummary)
-    })
-
-    it('includes source filter when provided', async () => {
-      ;(global.fetch as any).mockResolvedValueOnce({
-        ok: true,
-        json: () => Promise.resolve({}),
-      })
-
-      await api.getSummary(7, 'webscraper')
-
-      expect(global.fetch).toHaveBeenCalledWith(
-        'https://api.example.com/metrics/summary?days=7&source=webscraper',
-        expect.any(Object)
-      )
-    })
-  })
-
-  describe('chat', () => {
-    it('sends POST request with message body', async () => {
-      const mockResponse = { response: 'AI response', sources: [] }
-      ;(global.fetch as any).mockResolvedValueOnce({
-        ok: true,
-        json: () => Promise.resolve(mockResponse),
-      })
-
-      const result = await api.chat('What do customers think?')
-
-      expect(global.fetch).toHaveBeenCalledWith(
-        'https://api.example.com/chat',
-        expect.objectContaining({
-          method: 'POST',
-          body: JSON.stringify({ message: 'What do customers think?', context: undefined }),
-        })
-      )
-      expect(result).toEqual(mockResponse)
-    })
+    expectFetchedWith('https://api.example.com/metrics/summary?days=7&source=webscraper')
   })
 })
 ```
@@ -1102,21 +678,19 @@ describe('API Client', () => {
 ### Component Test Checklist
 
 **Pre-Test Setup:**
-- [ ] File named `*.component.test.tsx` for jsdom tests
-- [ ] Mocks defined BEFORE component import
-- [ ] Mock functions declared OUTSIDE `vi.mock()` factory
-- [ ] Reset mocks in `beforeEach`
+- [ ] Spec beside the component: `<Name>.test.tsx` in its folder
+- [ ] Mocks a `vi.mock` factory reads eagerly are declared with `vi.hoisted`; others are read inside functions
+- [ ] Component imported after the `vi.mock` calls
+- [ ] Per-test mock values set in `beforeEach` (`setup.ts` already clears call history after each test)
 
 **API Mocking:**
-- [ ] Mock `../api/client` with all used API methods
-- [ ] Handle ALL endpoints the component calls
+- [ ] Mock `../api/client` (or the feature's API module) with every method the component calls
 - [ ] Return proper response shapes
 - [ ] Mock stores (`authStore`, `configStore`) as needed
 
 **Router Setup:**
-- [ ] Wrap in `<TestRouter>` from `@test/test-utils` with `initialEntries`
-- [ ] Define `<Routes>` with correct path pattern
-- [ ] Never use `MemoryRouter` directly (causes v7 deprecation warnings)
+- [ ] Wrap in `<TestRouter>` from `@test/TestRouter` with `initialEntries`, or use `render` from `@test/test-utils`
+- [ ] Define `<Routes>` with the real path pattern when the component reads `useParams`
 
 **Test Categories:**
 - [ ] Rendering: Content displays correctly after load
@@ -1124,7 +698,6 @@ describe('API Client', () => {
 - [ ] Error states: Error messages for API failures
 - [ ] User interactions: Clicks, form inputs, navigation
 - [ ] Edge cases: Empty data, missing optional props
-
 
 ---
 
@@ -1138,7 +711,7 @@ log events, so never try to "clean" logs: filter by the tag.
 - **The tag:** User-Agent token `voc-e2e/<run tag>` (`frontend/e2e/lib/trafficTag.ts`). Browser contexts get it
   through `use.userAgent`; every Node-side call MUST go through `e2eFetch` (a bare `fetch(` in `e2e/lib` or
   `e2e/tests` fails `unit/trafficTag.spec.ts`). A User-Agent needs no CORS change; do not add a custom request header.
-  `run-sharded.sh` sets one `E2E_TAG_RUN_ID` for all shards.
+  `frontend/e2e/scripts/run-sharded.sh` sets one `E2E_TAG_RUN_ID` for all shards.
 - **Where it shows:** the API Gateway access log has `userAgent` (plus `resourcePath`, `integrationStatus`,
   `errorMessage`; `lib/stacks/api-access-log.ts`), and every log line of a tagged API Lambda invocation has
   `test_run` (`lambda/shared/e2e_tag.py`, applied by `api_handler`). The TypeScript `voc-chat-stream` Lambda has no
@@ -1154,8 +727,9 @@ filter not ispresent(test_run)
 ```
 
 - **Expected refusals:** a call meant to be refused declares its status (`apiCall(..., { expect: [403] })`,
-  `e2eFetch(..., { expect })`, `expectRefusal(page, ...)`), sent as `voc-e2e-expect/<status>`; `scripts/ops/log_sweep.py`
-  counts those 4xx and lists every other 4xx, 5xx and Lambda error, e2e traffic included.
+  `e2eFetch(..., { expect })`, `expectRefusal(page, ...)`), sent as `voc-e2e-expect/<status>`;
+  `voc-datalake/scripts/ops/log_sweep.py` counts those 4xx and lists every other 4xx, 5xx and Lambda error, e2e
+  traffic included.
 - **Hand-made probes** against production (curl, scratch scripts) should send the token too
   (`curl -A "node voc-e2e/<label>"`), so they are excluded like the suite.
 - **A new API Lambda entry point** that does not use `api_handler` must apply `with_test_run_tag(logger)`
@@ -1340,7 +914,8 @@ When testing a function, systematically consider these edge cases based on input
 - [ ] Leap years (Feb 29)
 - [ ] Daylight saving transitions
 - [ ] Timezone boundaries
-- [ ] Midnight (00:00:00)
+- [ ] Midnight (00:00:00); the pytest run sits at 12:00 UTC (`voc-datalake/conftest.py`), so a midnight case
+  travels there itself
 - [ ] Year boundaries (Dec 31 -> Jan 1)
 - [ ] Invalid dates (Feb 30, Month 13)
 
@@ -1362,6 +937,7 @@ When testing a function, systematically consider these edge cases based on input
 - [ ] Rating outside 1-5 range
 - [ ] Empty category
 - [ ] Unicode in feedback text (emojis, RTL)
+- [ ] Inside a workspace (`X-Workspace-Id`) and without one; another workspace's id answers the one 404
 
 ## Anti-Patterns to Avoid
 
@@ -1452,7 +1028,7 @@ vi.mock('../hooks/useItems', () => ({
   }),
 }));
 
-// ✅ GOOD - Stable function reference across renders
+// ✅ GOOD - Stable function reference across renders (read inside useItems, at render time)
 const mockAddItem = vi.fn();
 vi.mock('../hooks/useItems', () => ({
   useItems: () => ({

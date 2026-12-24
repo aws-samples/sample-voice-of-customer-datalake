@@ -1,6 +1,7 @@
 {
   "$comment": "Comment references of scripts/audit/ts_stale_refs.mjs that are not stale. Triaged 5.34 (docs/code-audit.md).",
   "entries": [
+    { "key": "voc-datalake/frontend/src/pages/Agents/RunWorkspace/unifiedDiff.ts::assistant/approvals/lineDiff.ts", "reason": "X1 moved lineDiff.ts to components/Document/diff/ while 7.52 rewrites pages/Agents/**: the comment is updated there (remove this entry then)" },
     { "key": "voc-datalake/frontend/src/components/ModalShell/ModalShell.tsx::initialFocusRef", "reason": "names a prop the component deliberately does not have (why it is absent)" },
     { "key": "voc-datalake/frontend/src/components/ThemeToggle/ThemeToggle.tsx::cycleMode", "reason": "a function of the KiroCrew website, the design source the cycle order follows (another repository)" },
     { "key": "voc-datalake/frontend/src/services/sessionExpiry.ts::ForTests", "reason": "a naming suffix the comment explains, not an identifier" },
@@ -13,6 +14,21 @@
     { "key": "voc-datalake/frontend/src/publicAssets.test.ts::*", "reason": "example public/ paths the public-asset spec reasons about (planted names, allowlist shapes)" },
     { "key": "voc-datalake/frontend/src/test/appSources.ts::path/from/src.tsx", "reason": "a placeholder for the `at` field's format" },
     { "key": "voc-datalake/frontend/src/theme/*.test.ts::website/src/index.css", "reason": "the KiroCrew website's stylesheet the palette specs cite as their source (another repository)" },
-    { "key": "voc-datalake/lambda/stream/src/assistant/*::*inputSchema.json", "reason": "the Bedrock tool spec field path `toolSpec.inputSchema.json`, not a file" }
+    { "key": "voc-datalake/lambda/stream/src/assistant/*::*inputSchema.json", "reason": "the Bedrock tool spec field path `toolSpec.inputSchema.json`, not a file" },
+    { "key": "voc-datalake/frontend/src/pages/Agents/RunWorkspace/*::website/src/*", "reason": "a file of the KiroCrew website (another repository) an adapted module names in its \"Adapted from\" header (7.51.00, THIRD-PARTY-LICENSES.md)" },
+    { "key": "voc-datalake/frontend/src/components/Tooltip/InfoTip.tsx::website/src/*", "reason": "a file of the KiroCrew website (another repository) the ported InfoTip names in its header (7.51.01)" },
+    { "key": "voc-datalake/frontend/src/components/WorkflowEditor/runState.ts::website/src/*", "reason": "a file of the KiroCrew website (another repository) an adapted module names in its \"Adapted from\" header (7.51.00, THIRD-PARTY-LICENSES.md)" },
+    { "key": "voc-datalake/frontend/src/components/WorkflowEditor/runState.ts::chipClass", "reason": "a function or type of the KiroCrew website (another repository) the adapted code follows (7.51.00, THIRD-PARTY-LICENSES.md)" },
+    { "key": "voc-datalake/frontend/src/components/WorkflowEditor/runState.ts::GraphNodeState", "reason": "a function or type of the KiroCrew website (another repository) the adapted code follows (7.51.00, THIRD-PARTY-LICENSES.md)" },
+    { "key": "voc-datalake/frontend/src/pages/Agents/RunWorkspace/runLanes.ts::chipClass", "reason": "a function or type of the KiroCrew website (another repository) the adapted code follows (7.51.00, THIRD-PARTY-LICENSES.md)" },
+    { "key": "voc-datalake/frontend/src/pages/Agents/RunWorkspace/runLanes.ts::buildGraph", "reason": "a function or type of the KiroCrew website (another repository) the adapted code follows (7.51.00, THIRD-PARTY-LICENSES.md)" },
+    { "key": "voc-datalake/frontend/src/pages/Agents/RunWorkspace/runLanes.ts::nodeTitle", "reason": "a function or type of the KiroCrew website (another repository) the adapted code follows (7.51.00, THIRD-PARTY-LICENSES.md)" },
+    { "key": "voc-datalake/frontend/src/pages/Agents/RunWorkspace/*::agentState", "reason": "a function or type of the KiroCrew website (another repository) the adapted code follows (7.51.00, THIRD-PARTY-LICENSES.md)" },
+    { "key": "voc-datalake/frontend/src/pages/Agents/RunWorkspace/runTimelineModel.ts::groupByPhase", "reason": "a function or type of the KiroCrew website (another repository) the adapted code follows (7.51.00, THIRD-PARTY-LICENSES.md)" },
+    { "key": "voc-datalake/frontend/src/pages/Agents/RunWorkspace/runTimelineModel.ts::phaseStatus", "reason": "a function or type of the KiroCrew website (another repository) the adapted code follows (7.51.00, THIRD-PARTY-LICENSES.md)" },
+    { "key": "voc-datalake/frontend/src/pages/Agents/RunWorkspace/unifiedDiff.ts::modeWords", "reason": "a function or type of the KiroCrew website (another repository) the adapted code follows (7.51.00, THIRD-PARTY-LICENSES.md)" },
+    { "key": "voc-datalake/lambda/stream/src/voice/main.ts::relay.js", "reason": "the voice relay's esbuild bundle, a generated artefact the CDK asset writes (lib/stacks/voice-relay.ts, 7.69.00)" },
+    { "key": "voc-datalake/lambda/stream/src/voice/*::evidence.json", "reason": "a voice session's runtime object, scratch/voice/<session>/evidence.json in the raw bucket, which the projects API writes (lambda/shared/voice_sessions.py, 7.69.00)" },
+    { "key": "voc-datalake/frontend/src/pages/ProjectDetail/voice/useSaveInterviewToLibrary.ts::interview-with-ada.md", "reason": "sample data: the Library file name a transcript titled Interview with Ada gets (7.69.00)" }
   ]
 }

@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import { strict as assert } from 'node:assert'
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import {
   IGNORE_FILE,
   NPM_DIRS,
@@ -118,9 +118,32 @@ test('classify: ignored findings are set aside, the rest split on the gate, used
   assert.equal(used.has(ignore), true)
 })
 
-test('the committed ignore file parses and every pip target is a layer or the dev requirements', () => {
+test('the committed ignore file parses, the e2e lockfile is audited and the dev requirements are the one report-only pip target', () => {
   const file = JSON.parse(readFileSync(new URL(`../${IGNORE_FILE}`, import.meta.url), 'utf8'))
   assert.equal(Array.isArray(file.ignores), true)
   assert.equal(NPM_DIRS.includes('voc-datalake/frontend/e2e'), true)
   assert.deepEqual(PIP_TARGETS.filter((t) => !t.gating).map((t) => t.file), ['voc-datalake/requirements-dev.txt'])
+})
+
+test('every Lambda layer\'s requirements.txt is a gating pip target, and checked for freshness', async () => {
+  const { PIP_FILES } = await import('./dependency-freshness.mjs')
+  const layers = new URL('../voc-datalake/lambda/layers/', import.meta.url)
+  const files = readdirSync(layers, { withFileTypes: true })
+    .filter((entry) => entry.isDirectory() && existsSync(new URL(`${entry.name}/requirements.txt`, layers)))
+    .map((entry) => `voc-datalake/lambda/layers/${entry.name}/requirements.txt`)
+  assert.equal(files.includes('voc-datalake/lambda/layers/bedrock-sdk-deps/requirements.txt'), true)
+  for (const file of files) {
+    assert.equal(PIP_TARGETS.some((t) => t.file === file && t.gating), true, file)
+    assert.equal(PIP_FILES.includes(file), true, file)
+  }
+})
+
+test('the code knowledge base pins are audited, hashed, for each interpreter the images install them for', () => {
+  const kb = PIP_TARGETS.filter((t) => t.file === 'voc-datalake/templates/orchestration/images/common/kb/requirements.txt')
+  assert.deepEqual(kb.map((t) => t.resolveArgs[t.resolveArgs.indexOf('--python-version') + 1]), ['3.11', '3.12'])
+  for (const target of kb) {
+    assert.equal(target.gating, true)
+    assert.equal(target.resolveArgs.includes('--require-hashes'), true)
+    assert.equal(target.resolveArgs.includes('--only-binary=:all:'), true)
+  }
 })

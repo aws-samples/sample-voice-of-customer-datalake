@@ -98,7 +98,7 @@ while IFS= read -r path; do
   case "$path" in
     .github/PULL_REQUEST_TEMPLATE.md|.github/dependabot.yml|.github/dependency-review-config.yml|.github/dependency-audit-ignore.json|.github/ISSUE_TEMPLATE/*)
       add "repo" "$path (GitHub config read by its own workflow, not by a gate step)" ;;
-    scripts/validate.sh|scripts/validate-affected.sh|scripts/gitleaks-tree.sh|.gitleaks.toml|.gitleaksignore|.jscpd.json|.github/*|package.json|package-lock.json|eslint-rules/*|.python-version|scripts/knip-production.mjs)
+    scripts/validate.sh|scripts/lib/pin.sh|scripts/lib/load-wait.sh|scripts/validate-affected.sh|scripts/gitleaks-tree.sh|.gitleaks.toml|.gitleaksignore|.jscpd.json|.github/*|package.json|package-lock.json|eslint-rules/*|.python-version|scripts/knip-production.mjs)
       add "$ALL" "$path configures the gate itself" ;;
     scripts/coverage/*)
       add "python-tests,frontend-tests,stream-tests,repo" "$path (the per-file coverage gate runs inside each suite's step)" ;;
@@ -112,7 +112,9 @@ while IFS= read -r path; do
     voc-datalake/lambda/*|voc-datalake/plugins/*)
       add "python,cdk-tests" "$path (Python; the CDK app packages it and its suite reads handlers/plugins)"
       add "$AUDIT_PY,audit-unions" "$path (Python detectors; its strings produce TS union members)"
-      case "$path" in voc-datalake/plugins/*) add "frontend-tests" "$path (plugin manifests feed the SPA)" ;; esac ;;
+      case "$path" in voc-datalake/plugins/*) add "frontend-tests" "$path (plugin manifests feed the SPA)" ;; esac
+      case "$path" in voc-datalake/lambda/shared/static/*)
+        add "frontend-tests" "$path (the e2e suite's own checks load the prototype pin widget in a browser)" ;; esac ;;
     voc-datalake/pyproject.toml|voc-datalake/ruff.toml|voc-datalake/pytest.ini|voc-datalake/pyrightconfig.json|voc-datalake/pyrightconfig.production.json|voc-datalake/requirements-dev.txt|voc-datalake/scripts/*.py|voc-datalake/scripts/*/*.py)
       add "python" "$path (Python tooling)"
       case "$path" in voc-datalake/scripts/*) add "audit-patterns,audit-clones-py" "$path (scanned by patterns + Python clones)" ;; esac ;;

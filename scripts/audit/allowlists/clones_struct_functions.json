@@ -12,17 +12,88 @@
     {
       "files": [
         "voc-datalake/lambda/api/scrapers_handler.py",
-        "voc-datalake/lambda/api/settings_handler.py",
-        "voc-datalake/lambda/shared/forms_v2_draft_routes.py"
+        "voc-datalake/lambda/api/settings_handler.py"
       ],
-      "reason": "the assist poll routes (GET /scrapers/jobs/<id> on the scrapers Lambda; GET /settings/jobs/<id> and, since 7.04.00, GET /feedback-forms/draft/<id> on the settings Lambda, the draft's in its own router): each route is registered where it is served, and the body is already one call into shared.assist_jobs; the route inventories that classify every route (test_scrapers_security, test_route_admin_gates, the tracer ROUTES lists) read each handler's or router's own decorated functions"
+      "reason": "the poll routes of two Lambdas (GET /scrapers/jobs/<id>, GET /settings/jobs/<id>): each Lambda must register its own route, and the body is already one call into shared.assist_jobs; the route inventories that classify every route (test_scrapers_security, test_route_admin_gates, the tracer ROUTES lists) read each handler's own decorated functions"
     },
     {
       "files": [
-        "voc-datalake/lambda/shared/forms_v2.py",
-        "voc-datalake/lambda/shared/project_access.py"
+        "voc-datalake/lambda/engineering/board/api.py",
+        "voc-datalake/lambda/engineering/readiness.py"
       ],
-      "reason": "a trimmed string or '' in two layers that must not share code: shared/forms_v2.py (a version 1 form's text, 7.04.00) imports nothing but the standard library and two pure shared modules, pinned by test_forms_v2.py, while project_access.claim_text reads Cognito claims beside the access layer"
+      "name": "installation_repositories",
+      "reason": "typing.Protocol method stubs of one argument (a signature and `...`, no body): readiness's ports (the App installation's repositories, the host's branch rules, a fork's parent) and the board API's launcher declare different operations that only share the empty shape"
+    },
+    {
+      "files": [
+        "voc-datalake/lambda/engineering/connectors/cache.py",
+        "voc-datalake/lambda/engineering/connectors/hosts.py",
+        "voc-datalake/lambda/engineering/runtime/manifest.py",
+        "voc-datalake/lambda/engineering/skills/resolve.py"
+      ],
+      "name": "ci_protection",
+      "reason": "typing.Protocol method stubs of three arguments: the broker's host (branch rules, a file at a commit) and write-claim ports, the checkout cache writer's store, the manifest's writer and the skills' resolver declare different operations that only share the empty shape"
+    },
+    {
+      "files": [
+        "voc-datalake/lambda/engineering/connectors/cache.py",
+        "voc-datalake/lambda/engineering/runtime/harness/ports.py",
+        "voc-datalake/lambda/engineering/runtime/harness/transcript.py"
+      ],
+      "name": "create",
+      "reason": "typing.Protocol method stubs of a key and a body: the checkout cache writer's create-only store and the harness's workspace and transcript stores declare different writes that only share the empty shape"
+    },
+    {
+      "files": [
+        "voc-datalake/lambda/engineering/connectors/hosts.py",
+        "voc-datalake/lambda/engineering/readiness.py",
+        "voc-datalake/lambda/engineering/runtime/ports.py"
+      ],
+      "name": "head_commit",
+      "reason": "typing.Protocol method stubs of two text arguments: the broker's host, GO-ledger, write-claim, run-record, docs and upstream ports, readiness's attestation port and the runtime's lease port declare different operations that only share the empty shape"
+    },
+    {
+      "files": [
+        "voc-datalake/lambda/engineering/connectors/hosts.py",
+        "voc-datalake/lambda/engineering/runtime/harness/ports.py",
+        "voc-datalake/lambda/engineering/runtime/ports.py"
+      ],
+      "name": "issue_state",
+      "reason": "typing.Protocol method stubs of a text and a number: the broker's host (an issue's state) and upstream (the fork's pull request) ports, the harness's workspace read and the runtime's budget alert declare different operations that only share the empty shape"
+    },
+    {
+      "files": [
+        "voc-datalake/lambda/engineering/readiness.py",
+        "voc-datalake/lambda/engineering/runtime/harness/ports.py"
+      ],
+      "name": "models_access",
+      "reason": "typing.Protocol method stubs of one list argument: readiness's model-access port and the harness's inbox acknowledgement declare different operations that only share the empty shape"
+    },
+    {
+      "files": [
+        "voc-datalake/lambda/shared/adoption_metrics_routes.py",
+        "voc-datalake/lambda/shared/forms_v2_draft_routes.py",
+        "voc-datalake/lambda/shared/retention_windows_routes.py"
+      ],
+      "name": "bind_aggregates_table",
+      "reason": "each included router binds the including handler's own voc-aggregates getter into its own module (read at call time, so a test that patches the handler's table patches the router's): one binding per router, as the per-module table getters above"
+    },
+    {
+      "files": [
+        "voc-datalake/lambda/shared/forms_v2_draft_routes.py",
+        "voc-datalake/lambda/shared/retention_windows_routes.py"
+      ],
+      "reason": "each included router's own table getter over the binding above (the bound getter, else the env's table, ConfigurationError when unset): the read side of that one binding per router, so it goes with it"
+    },
+    {
+      "files": [
+        "voc-datalake/lambda/agents/heartbeat/handler.py",
+        "voc-datalake/lambda/briefing/handler.py",
+        "voc-datalake/lambda/memory/retention/handler.py",
+        "voc-datalake/lambda/shared/feedback_form_participants.py"
+      ],
+      "name": "_table",
+      "reason": "per-module table openers (`get_dynamodb_resource().Table(name)`): each module's one raw `.Table(` call, which lambda/shared/test/test_ws_raw_access.py counts per module; the heartbeat, the brief worker and memory retention open voc-workspaces through theirs for the migration's freeze read (3h-M3s-3 to 3h-M3s-5)"
     }
   ]
 }

@@ -33,9 +33,38 @@
     {
       "files": [
         "voc-datalake/frontend/src/components/MetricCard/MetricCard.tsx",
-        "voc-datalake/frontend/src/pages/Home/onboarding/OnboardingBuddy.tsx"
+        "voc-datalake/frontend/src/pages/Home/ChecklistProgress.tsx"
       ],
-      "reason": "two three-way enum -> icon switches (trend up/down/flat at 14 px, onboarding step done/pending/todo at 20 px with a spinner): different icons, sizes and classes; a shared helper would be a lookup table as long as each switch"
+      "reason": "two three-way enum -> icon switches (trend up/down/flat at 14 px, a checklist step done/pending/todo at 20 px with a spinner, shared by the onboarding buddy and the role playbook since 7.66.00): different icons, sizes and classes; a shared helper would be a lookup table as long as each switch"
+    },
+    {
+      "files": [
+        "voc-datalake/frontend/src/pages/Agents/documents/runReportDocument.ts",
+        "voc-datalake/frontend/src/pages/Agents/documents/skillDocument.ts",
+        "voc-datalake/frontend/src/pages/Agents/documents/tenetsDocument.ts"
+      ],
+      "reason": "each document kind's DocumentAdapter (the surface's one interface: id, content type, policy, permissions, versionOf, load) over its own API, version key and read-only rule; the shape is the interface's"
+    },
+    {
+      "files": [
+        "voc-datalake/frontend/src/components/WorkflowEditor/inspector/AgentInspector.tsx",
+        "voc-datalake/frontend/src/components/WorkflowEditor/inspector/GateInspector.tsx"
+      ],
+      "reason": "each step kind's inspector switching over its own tabs (agents vs checks, reviewers and packs) to its own views; only the exhaustive-switch shape and the shared Arrows and Assertions tabs match"
+    },
+    {
+      "files": [
+        "voc-datalake/frontend/src/components/S3ImportExplorer/S3ImportReprocess.tsx",
+        "voc-datalake/frontend/src/pages/Company/DesignTokensEditor.tsx"
+      ],
+      "reason": "two features' icon buttons (a file's Reprocess, a token's Remove), each its own label, icon and tones: the shared part is the design system's labelled icon button recipe (a Tooltip kind=label around the button)"
+    },
+    {
+      "files": [
+        "voc-datalake/frontend/src/pages/Agents/Knowledge/KnowledgeReview.tsx",
+        "voc-datalake/frontend/src/pages/Agents/Knowledge/TenetsReview.tsx"
+      ],
+      "reason": "the two knowledge reviews read their overview the same way through the shared pieces (knowledgeReads.useKnowledgeRead, components/LoadFailed/ReadPending); what matches is those calls and the empty line, each over its own read, words and view"
     },
     {
       "files": [
@@ -46,10 +75,10 @@
     },
     {
       "files": [
-        "voc-datalake/frontend/src/pages/FeedbackForms/theme/useFormBrand.ts",
-        "voc-datalake/frontend/src/pages/Scrapers/Scrapers.tsx"
+        "voc-datalake/frontend/src/pages/Prioritization/ScoringSetupDialog.tsx",
+        "voc-datalake/frontend/src/pages/ProjectDetail/focusGroups/FocusGroupsTab.tsx"
       ],
-      "reason": "two features' TanStack mutations over their own APIs and query keys (the form brand's save with its read-back flags; a scraper's save, delete and run): what matches is the library's useMutation + invalidateQueries recipe, and a shared hook would take the call and the key as parameters and save nothing"
+      "reason": "a list of rows with one control each: Prioritization's archived metrics (inside a details, Restore per metric) and 7.64.00's saved focus groups (a link per document and its date); only the 'map rows to an li with a button' shape matches"
     }
   ]
 }

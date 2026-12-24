@@ -1,13 +1,12 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { spawn, spawnSync } from 'node:child_process'
-import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, utimesSync, writeFileSync, readFileSync } from 'node:fs'
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { buildPrompt, capDiff, chooseRunner, KINDS, KIRO_READ_SETTINGS, onPath, parseVerdict, runnerCommand, SECRET_PATHS } from './lib.mjs'
 import { isCi, kindFromArgs } from './review.mjs'
-
-const ROOT = join(import.meta.dirname, '..', '..')
+import { binWithGitAndNode, copyReviewPrompts, ROOT } from './test-support.mjs'
 const has = (...installed) => (bin) => installed.includes(bin)
 
 test('auto picks kiro-cli first, then claude, and skips when neither is installed', () => {
@@ -107,23 +106,12 @@ test('onPath finds only executable files', () => {
 
 // ── End to end: a scratch repository and fake CLIs on a PATH holding only git and node ──
 
-function binOf(name) {
-  const found = spawnSync('/bin/sh', ['-c', `command -v ${name}`], { encoding: 'utf8' }).stdout.trim()
-  assert.ok(found, `${name} on PATH`)
-  return found
-}
-
 /** A repository with one committed file and one change, and a bin dir with the given fake CLIs. */
 function scratch(fakes) {
   const dir = mkdtempSync(join(tmpdir(), 'tenets-review-'))
   const repo = join(dir, 'repo')
-  const bin = join(dir, 'bin')
-  mkdirSync(join(repo, '.kiro/agents/prompts'), { recursive: true })
-  mkdirSync(bin)
-  copyFileSync(join(ROOT, 'TENETS.md'), join(repo, 'TENETS.md'))
-  for (const agent of ['tenets-reviewer', 'commit-reviewer']) {
-    copyFileSync(join(ROOT, `.kiro/agents/prompts/${agent}.md`), join(repo, `.kiro/agents/prompts/${agent}.md`))
-  }
+  const bin = binWithGitAndNode(dir)
+  copyReviewPrompts(repo)
   writeFileSync(join(repo, 'stack.ts'), 'export const a = 1\n')
   writeFileSync(join(repo, '.gitignore'), '.cache/\n')  // as in the repository: the answer cache is never reviewed
   const run = (...args) => spawnSync('git', args, { cwd: repo, encoding: 'utf8' })
@@ -132,7 +120,6 @@ function scratch(fakes) {
   run('-c', 'user.email=t@example.com', '-c', 'user.name=t', 'commit', '-q', '-m', 'base')
   writeFileSync(join(repo, 'stack.ts'), 'export const a = 1\nnew NatGateway()\n')
   writeFileSync(join(repo, 'new.ts'), 'export const b = 2\n')
-  for (const tool of ['git', 'node']) symlinkSync(binOf(tool), join(bin, tool))
   for (const [name, reply] of Object.entries(fakes)) {
     // The fake records its argv and stdin, then answers with a fixed review.
     writeFileSync(join(bin, name), `#!/usr/bin/env node

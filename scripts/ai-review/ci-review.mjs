@@ -34,7 +34,7 @@ import { CI_PREAMBLE, converseLong, diffHash, followUpPreamble, latestReview, pr
 import { changedPaths, contextFiles, depthBlock, referencedPaths, reviewRange, riskTier, tierNote, TIERS } from './context.mjs'
 import { advanceLedger, emptyLedger, encodeLedger, passVerdict, previousFindingsBlock, stripStatusLines } from './ledger.mjs'
 import { buildPrompt, capDiff, KINDS, parseVerdict } from './lib.mjs'
-import { collectChange, git } from './review.mjs'
+import { collectChange, git, gitMaxBuffer } from './review.mjs'
 
 export const DEFAULT_MODEL = 'global.anthropic.claude-opus-5-5'
 // The output budget per pass is the depth's (TIERS in context.mjs): reasoning shares it with the answer and grows
@@ -170,7 +170,21 @@ export async function main(argv = process.argv.slice(2), env = process.env, { ca
   const head = 'refs/pr/head'
   const base = git(options.repo, ['merge-base', 'refs/pr/base', head])?.trim()
   if (!base) return skip('skipped: refs/pr/base and refs/pr/head have no merge base (were both fetched?)')
-  const change = collectChange(options.repo, base, head)
+  // A change git cannot hand over (past AI_REVIEW_GIT_MAX_BUFFER, or a failing git) fails the review, never "nothing
+  // to review" (voc-mp-g, 2026-12-06 15:40): exit 1 and no comment; the workflow's continue-on-error keeps it
+  // advisory unless AI_REVIEW_ENFORCED is 'true'.
+  const maxBuffer = gitMaxBuffer(env)
+  const unreadable = (error) => {
+    console.log(`::error title=AI review::the change since ${base.slice(0, 8)} could not be read (${error.message}); nothing was reviewed`)
+    writeOutput(env.GITHUB_OUTPUT, 'comment', 'false')
+    return 1
+  }
+  let change
+  try {
+    change = collectChange(options.repo, base, head, { maxBuffer })
+  } catch (error) {
+    return unreadable(error)
+  }
   if (!change.diff) return skip(`nothing to review since ${base.slice(0, 8)}`)
 
   const hash = diffHash(change.diff)
@@ -188,7 +202,7 @@ export async function main(argv = process.argv.slice(2), env = process.env, { ca
   const planFor = (kind) => {
     let range = reviewRange(git, options.repo, { previousSha: resumeFrom(kind), base: 'refs/pr/base', head })
     if (ledger && resumeFrom(kind) === null) range = { mode: 'full', reason: 'this review did not finish in an earlier round' }
-    if (range.mode === 'incremental' && !sinceCache.has(range.from)) sinceCache.set(range.from, collectChange(options.repo, range.from, head))
+    if (range.mode === 'incremental' && !sinceCache.has(range.from)) sinceCache.set(range.from, collectChange(options.repo, range.from, head, { maxBuffer }))
     const since = range.mode === 'incremental' ? sinceCache.get(range.from) : null
     const incremental = since?.diff ? { ...capDiff(since.diff), from: range.from } : null
     return {
@@ -196,21 +210,31 @@ export async function main(argv = process.argv.slice(2), env = process.env, { ca
       range: incremental ? range : { mode: 'full', reason: range.reason ?? 'no new reviewable commits since the last review' },
     }
   }
-  const plans = Object.fromEntries(REVIEW_ORDER.map((kind) => [kind, planFor(kind)]))
-  const { text, truncated } = capDiff(change.diff)
-
-  const paths = changedPaths(git, options.repo, base, head)
-  const tier = riskTier(paths)
-  const budget = TIERS[tier.tier]
-  // The files to show: what any pass reviews this round (all changed files as soon as one pass reviews the whole diff).
-  // Scanned from what is SENT (the capped diffs), never from the uncut diff the model does not see.
-  const reviewedTexts = [...new Set(Object.values(plans).map((plan) => plan.incremental?.text ?? text))]
-  const focus = Object.values(plans).some((plan) => !plan.incremental) ? paths
-    : [...new Set(Object.values(plans).flatMap((plan) => changedPaths(git, options.repo, plan.incremental.from, head)))]
-  const tree = new Set((git(options.repo, ['ls-tree', '-r', '--name-only', head]) ?? '').split('\n').filter(Boolean))
-  const context = contextFiles(git, options.repo, head, {
-    changed: focus, referenced: referencedPaths(`${reviewedTexts.join('\n')}\n${pr.body}`, tree), maxChars: budget.contextChars,
-  })
+  // Everything else the review reads of the change: an unreadable part fails it like the diff itself.
+  const gather = () => {
+    const plans = Object.fromEntries(REVIEW_ORDER.map((kind) => [kind, planFor(kind)]))
+    const { text, truncated } = capDiff(change.diff)
+    const paths = changedPaths(git, options.repo, base, head)
+    const tier = riskTier(paths)
+    const budget = TIERS[tier.tier]
+    // The files to show: what any pass reviews this round (all changed files as soon as one pass reviews the whole diff).
+    // Scanned from what is SENT (the capped diffs), never from the uncut diff the model does not see.
+    const reviewedTexts = [...new Set(Object.values(plans).map((plan) => plan.incremental?.text ?? text))]
+    const focus = Object.values(plans).some((plan) => !plan.incremental) ? paths
+      : [...new Set(Object.values(plans).flatMap((plan) => changedPaths(git, options.repo, plan.incremental.from, head)))]
+    const tree = new Set((git(options.repo, ['ls-tree', '-r', '--name-only', head]) ?? '').split('\n').filter(Boolean))
+    const context = contextFiles(git, options.repo, head, {
+      changed: focus, referenced: referencedPaths(`${reviewedTexts.join('\n')}\n${pr.body}`, tree), maxChars: budget.contextChars,
+    })
+    return { plans, text, truncated, tier, budget, context }
+  }
+  let gathered
+  try {
+    gathered = gather()
+  } catch (error) {
+    return unreadable(error)
+  }
+  const { plans, text, truncated, tier, budget, context } = gathered
 
   const modelId = env.AI_REVIEW_MODEL || DEFAULT_MODEL
   const region = env.AWS_REGION || 'us-east-1'

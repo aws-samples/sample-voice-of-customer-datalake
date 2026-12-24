@@ -209,14 +209,36 @@ print(items[0].get('id','') if items else '')" 2>/dev/null || echo "")
     echo -e "  ${YELLOW}⚠️  No feedback forms configured, skipping public per-form endpoints${NC}"
   fi
 
+  test_chat_stream
+}
+
+# The assistant stream: one minimal AG-UI RunAgentInput (lambda/stream/src/assistant/runtime/input.ts). The stream
+# sends its SSE headers first, so a refused or failed run is still HTTP 200 with a RUN_ERROR event: the check passes
+# only on 200, a RUN_FINISHED event and no RUN_ERROR. The run spends one model call and is saved to the test user's
+# conversations (a new thread per run, so no saved revision is in the way).
+test_chat_stream() {
   echo -e "\n${BLUE}Chat Stream API (${STREAM_URL}/chat/stream)${NC}"
   printf "  POST %-48s " "/chat/stream"
-  # Streaming (SSE) response — assert on HTTP status; curl consumes the full stream.
-  sc=$(curl -s -o /dev/null -w "%{http_code}" -X POST \
-    -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
-    -d '{"message":"hello"}' "${STREAM_URL}/chat/stream")
-  if [ "$sc" = "200" ]; then echo -e "${GREEN}$sc${NC}"; PASS=$((PASS+1))
-  else echo -e "${RED}$sc${NC}"; FAIL=$((FAIL+1)); fi
+  local stamp thread body out sc events
+  stamp="$(date +%s)"
+  thread="test-api-${stamp}"
+  body="{\"threadId\":\"${thread}\",\"runId\":\"run-${stamp}\",\"messages\":[{\"id\":\"m1\",\"role\":\"user\",\"content\":\"hello\"}],\"tools\":[],\"context\":[],\"forwardedProps\":{\"page\":{\"kind\":\"chat\",\"path\":\"/chat\"}}}"
+  out=$(curl -s -N --max-time 300 -w '\n%{http_code}' -X POST \
+    -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" -H "Accept: text/event-stream" \
+    -d "$body" "${STREAM_URL}/chat/stream" || true)
+  sc="${out##*$'\n'}"
+  events="${out%$'\n'*}"
+  if [ "$sc" != "200" ]; then
+    echo -e "${RED}$sc${NC}"; FAIL=$((FAIL+1))
+  elif echo "$events" | grep -q '"type":"RUN_ERROR"'; then
+    echo -e "${RED}RUN_ERROR${NC}"
+    echo "    $(echo "$events" | grep '"type":"RUN_ERROR"' | head -1 | cut -c1-300)"
+    FAIL=$((FAIL+1))
+  elif ! echo "$events" | grep -q '"type":"RUN_FINISHED"'; then
+    echo -e "${RED}no RUN_FINISHED${NC}"; FAIL=$((FAIL+1))
+  else
+    echo -e "${GREEN}$sc RUN_FINISHED${NC}"; PASS=$((PASS+1))
+  fi
 }
 
 run_synthetic_test() {

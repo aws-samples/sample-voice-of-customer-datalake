@@ -11,28 +11,32 @@ VoC Data Lake is a **fully serverless** AWS platform for ingesting, processing, 
 ### AWS Services in Use
 | Service | Purpose | Security Considerations |
 |---------|---------|------------------------|
-| Lambda (Python 3.15, ARM64; assistant on Node.js 26) | Ingestors, Processor, Aggregator, Split API handlers | IAM 20KB policy limit, Powertools |
-| DynamoDB | Feedback, Aggregates, Watermarks, Projects, Jobs, Conversations | On-demand, KMS encryption, TTL |
-| S3 | Raw data lake (partitioned by source/date) | KMS encryption, lifecycle policies |
-| API Gateway | REST API with split Lambda backends | Throttling, CORS, stage deployment |
+| Lambda (Python 3.15, ARM64; assistant and plan steps on Node.js 26) | Ingestors, Processor, Aggregator, Split API handlers, workers | IAM 20KB policy limit, Powertools |
+| DynamoDB | Feedback, Aggregates, Watermarks, Projects, Jobs, Conversations, Memory, Agents, Workspaces and more (structure.md → DynamoDB Tables) | On-demand, KMS encryption, PITR on the data tables, TTL on operational rows only |
+| S3 | Raw data lake (partitioned by source/date), silver history, workspace exports | KMS encryption; `raw/` and `silver/` keep every version (no expiry, TENETS.md D1/D5) |
+| API Gateway | REST API with split Lambda backends | Per-method throttling, CORS, stage deployment; WAF only with `-c enableWaf=true` |
 | SQS | Processing queue with DLQ | Visibility timeout, batch processing |
 | EventBridge | Scheduled ingestion (1-30 min intervals) | Rate expressions |
-| Secrets Manager | API credentials for 12+ data sources | Auto-rotation capable |
+| Secrets Manager | The deployment's plugin credentials (one shared secret) | Workspace credentials are SSM Parameter Store SecureStrings instead |
 | KMS | Customer-managed encryption key | Key rotation enabled |
-| Bedrock | Claude, per-surface model picker (allowlist `lib/utils/model-allowlist.ts`) | Model ARN scoping |
-| Comprehend | Sentiment, language detection, key phrases | - |
+| Bedrock | Claude, per-surface model picker (allowlist `lib/utils/model-allowlist.ts`); web search GPT models on bedrock-mantle in us-east-1 | Model ARN scoping |
+| Bedrock AgentCore | Web-search gateway, Web Reviews browser, engineering agent runtimes, voice relay runtime | Per-resource IAM, images in ECR |
+| Comprehend | Sentiment, language detection, key phrases, PII detection | - |
 | Translate | Multi-language support | Auto language pair detection |
-| Step Functions | Research workflows, persona generation | Execution role scoping |
+| Step Functions | Research workflows, persona generation, agent and plan runs (`voc-agent-run`) | Execution role scoping |
+| AppSync Events | Push notices to the SPA (`jobs`, `chat`, `runs`) | Publish by IAM only, subscribe to the caller's own channel |
 | CloudFront | CDN for React dashboard | OAC for S3 |
-| Cognito | User authentication | User pools, identity pools |
+| Cognito | User authentication | App user pool, board user pool, identity pool |
+| SNS, CloudWatch | Ops alerts and alarms | Alarm and topic scoping |
+| SES | Participant asks and member notices (only with `-c emailFrom`) | `ses:FromAddress` pinned |
 
 ### Lambda API Split Architecture (20KB IAM Policy Limit)
 | Lambda | Handler | Routes | Permissions |
 |--------|---------|--------|-------------|
 | `voc-metrics-api` | `metrics_handler.py` | `/feedback/*`, `/metrics/*` | DynamoDB read |
-| `voc-chat-api` | `chat_handler.py` | `/chat/*` | DynamoDB RW, Bedrock |
-| `voc-integrations-api` | `integrations_handler.py` | `/integrations/*`, `/sources/*` | Secrets Manager, EventBridge |
-| `voc-scrapers-api` | `scrapers_handler.py` | `/scrapers/*` | Secrets Manager, Lambda invoke, Bedrock |
+| `voc-chat-api` | `chat_handler.py` | `/chat/*` | DynamoDB RW (conversations), no Bedrock |
+| `voc-integrations-api` | `integrations_handler.py` | `/integrations/*`, `/sources/*` | Secrets Manager (the deployment's shared secret), SSM on one workspace's `/voc/ws/{ws}/credentials/*` (decision 19), DynamoDB aggregates (a workspace's `WS#{ws}#PLUGIN_CONFIG` rows and their history), EventBridge |
+| `voc-scrapers-api` | `scrapers_handler.py` | `/scrapers/*` | Secrets Manager (the deployment's shared secret), SSM on one workspace's `/voc/ws/{ws}/credentials/*` (decision 19), DynamoDB aggregates (a workspace's `WS#{ws}#PLUGIN_CONFIG` rows and their history, the scraper run rows), Lambda invoke, Bedrock |
 | `voc-settings-api` | `settings_handler.py` | `/settings/*` | DynamoDB, Bedrock |
 | `voc-projects-api` | `projects_handler.py` | `/projects/*` | DynamoDB, Step Functions, Bedrock |
 | `voc-chat-stream` | `lambda/stream` (TypeScript) | `POST /chat/stream` (SSE via API Gateway) | DynamoDB read, Bedrock streaming, invoke domain APIs |
@@ -40,7 +44,8 @@ VoC Data Lake is a **fully serverless** AWS platform for ingesting, processing, 
 | `voc-feedback-form-api` | `feedback_form_handler.py` | `/feedback-forms/*` | DynamoDB, SQS |
 | `voc-users-api` | `users_handler.py` | `/users/*` | Cognito |
 
-Other handlers in `lambda/api/` (feedback edit, logs, manual/S3 import, memory, agents, MCP, ballots) follow the
+The other handlers of the 21 in `lambda/api/` (feedback edit, logs, manual/S3 import, memory, agents, MCP, engagement,
+ballots, radar, workspaces) follow the
 same pattern; `.kiro/steering/tech.md` holds the authoritative table.
 
 ### DynamoDB Tables
@@ -51,10 +56,16 @@ same pattern; `.kiro/steering/tech.md` holds the authoritative table.
 | `voc-watermarks` | `{source}` | - | Ingestion state tracking |
 | `voc-projects` | `PROJECT#{id}` | `META\|PERSONA#{id}\|PRD#{id}` | Projects with personas |
 | `voc-jobs` | `PROJECT#{id}` | `JOB#{id}` | Async job tracking |
-| `voc-conversations` | `USER#{id}` | `CONV#{id}` | Chat history |
+| `voc-conversations` | `USER#{id}`, `WS#{ws}#USER#{id}` | `CONV#{id}` | Chat history |
+
+Also `voc-idempotency`, `voc-memory`, `voc-agents`, `voc-radar`, `voc-participants`, `voc-feature-requests`,
+`voc-workspaces` and, for the engineering agents, `voc-engineering`; inside a workspace most keys carry a
+`WS#{ws}#` prefix. `.kiro/steering/structure.md` → DynamoDB Tables holds the key layouts.
 
 ### Data Sources
-Web Scraper (plugin-based), Feedback Forms
+Plugins (`voc-datalake/plugins/`, each enabled in `cdk.context.json` `pluginStatus`): webscraper, app_reviews_ios,
+app_reviews_android, s3_import, synthetic_reviews, github_issues, web_reviews. Also feedback forms, manual import
+(paste, CSV, JSON) and the opt-in inbound-email intake.
 
 ## Audit Process
 
@@ -77,7 +88,7 @@ voc-datalake/
 │   ├── processor/handler.py             # SQS consumer
 │   ├── aggregator/handler.py            # DynamoDB Streams consumer
 │   ├── research/research_step_handler.py # Step Functions tasks
-│   ├── jobs/, memory/, agents/          # Async workers
+│   ├── jobs/, memory/, agents/, engineering/, briefing/  # Async workers, engineering agents, morning brief
 │   ├── api/<domain>_handler.py          # Split API handlers, one per domain
 │   ├── stream/                          # AI assistant (TypeScript), POST /chat/stream
 │   ├── shared/                          # Shared Python helpers
@@ -101,7 +112,7 @@ Refresh it with `git ls-files voc-datalake/lib/stacks voc-datalake/lambda/api` b
 - `lambda/processor/handler.py` - SQS batch processing, Bedrock invocation
 - `lambda/aggregator/handler.py` - DynamoDB Streams processing
 - `plugins/_shared/` - Base class patterns for plugins
-- `plugins/webscraper/` - Web scraper plugin
+- `plugins/webscraper/`, `plugins/web_reviews/`, `plugins/github_issues/` - Plugins that fetch from the internet
 - `lambda/research/research_step_handler.py` - Step Functions task handler
 
 **Priority 3 - Frontend:**
@@ -155,10 +166,11 @@ anthropic\.claude
 - [ ] API Gateway authentication (Cognito authorizer configured)
 - [ ] Cognito User Pool security (MFA, password policy, token expiration)
 - [ ] IAM least privilege per Lambda (no wildcards, 20KB policy limit respected)
-- [ ] Secrets in Secrets Manager (not hardcoded)
+- [ ] Secrets in Secrets Manager or, for a workspace's plugin credentials, SSM Parameter Store SecureStrings (not hardcoded)
 - [ ] KMS customer-managed key for encryption at rest
 - [ ] CORS properly configured (not `*` in production)
 - [ ] Input validation and sanitization in API handlers
+- [ ] Workspace isolation: a workspace's data read and written only through `lambda/shared/ws_repo.py` (TENETS.md D8)
 - [ ] No sensitive data in CloudWatch logs
 - [ ] S3 bucket policies (BlockPublicAccess)
 - [ ] Bedrock model ARNs scoped to the allowlisted models
@@ -166,7 +178,8 @@ anthropic\.claude
 
 ### Reliability (AWS Reliability Pillar)
 - [ ] SQS Dead Letter Queue configured
-- [ ] DynamoDB Point-in-Time Recovery enabled
+- [ ] DynamoDB Point-in-Time Recovery enabled on the data tables (`voc-idempotency` has none by design: a one-hour
+      cache whose backups would keep what an erasure removed)
 - [ ] Retry logic with exponential backoff (Bedrock, external APIs)
 - [ ] Circuit breakers for external API calls
 - [ ] Idempotent plugin ingestors (watermark-based deduplication)
@@ -185,9 +198,12 @@ anthropic\.claude
 
 ### Cost Optimization (AWS Cost Pillar)
 - [ ] DynamoDB on-demand billing (appropriate for variable workloads)
+- [ ] No fixed monthly cost on by default (TENETS.md tenet 7): WAF, provisioned concurrency and similar stay opt-in
+      behind a `-c` flag and listed in `OPT_IN_FIXED_COSTS` (`lib/test-support/fixed-cost-rules.ts`)
 - [ ] Lambda memory right-sizing
-- [ ] S3 lifecycle policies for raw data archival
-- [ ] TTL on DynamoDB tables (old feedback, conversations)
+- [ ] S3 lifecycle rules that remove no data: `raw/` and `silver/` never expire (TENETS.md D1/D5); exports and
+      scratch objects expire by tag
+- [ ] TTL only on operational rows (jobs, rate counters, links); customer data has none (TENETS.md D5)
 - [ ] Reserved concurrency limits (prevent runaway costs)
 - [ ] EventBridge schedule intervals appropriate (1-30 min)
 
