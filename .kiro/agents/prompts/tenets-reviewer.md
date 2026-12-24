@@ -27,11 +27,11 @@ WIDENS it (for example a new in-place overwrite of processed feedback, adding to
 - Tenet 7: a resource or setting with a fixed monthly cost that is on by default, not behind an opt-in `-c` flag,
   or not listed in `OPT_IN_FIXED_COSTS` (`voc-datalake/lib/test-support/fixed-cost-rules.ts`); paying for speed
   where the code could be made faster.
-- D1 / D5: a new delete, overwrite or expiry of customer data (S3 `raw/` and `silver/`, `voc-feedback`) outside
-  `voc-retention` (an erasure or a retention limit, each with its legal basis) and a workspace's own hard delete
-  (`voc-workspace-delete`); a new delete grant on that data for any other role (`lib/customer-data-deletes.test.ts`
-  holds the inventory); a workspace artifact (project, persona, document, board, list, conversation) deleted
-  without a record.
+- D1 / D5: a new delete, overwrite or expiry of customer data (S3 `raw/` and `silver/`, `voc-feedback`, projects,
+  memory) outside `voc-retention` (an erasure or a retention limit, each with its legal basis), a workspace's own
+  hard delete (`voc-workspace-delete`) and a person's recorded delete of a workspace artifact; a new delete grant on
+  that data for any other role (`lib/customer-data-deletes.test.ts` holds the inventory); a workspace artifact
+  (project, persona, document, board, list, conversation) deleted without a record.
 - Tenets 3 and 4: a rule, permission or AI mode enforced only in the SPA (`voc-datalake/frontend/`) and not in the
   API / MCP; an AI write path that skips `shared/ai_writing.py`.
 - Tenet 2: a methodology step (`voc-datalake/lambda/shared/methodology.py` `STEPS`: personas, research, PR/FAQ, PRD,

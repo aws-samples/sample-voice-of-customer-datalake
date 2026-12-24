@@ -62,12 +62,17 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/pr"
           out="$RUNNER_TEMP/pr"
-          # The REST API lists at most 3,000 files; beyond that "changed here" checks see a partial list.
+          # The REST API lists at most 3,000 files.
           gh api --paginate "repos/$REPO/pulls/$PR_NUMBER/files" --jq '.[].filename' > "$out/changed-files.txt"
           git init -q "$out/repo"
           git -C "$out/repo" remote add origin "$SERVER/$REPO.git"
           git -C "$out/repo" fetch -q --no-tags --depth=1 --filter=blob:none origin \
             "+refs/pull/$PR_NUMBER/head:refs/pr/head" "+refs/heads/$BASE_REF:refs/pr/base"
+          # At that cap, the two trees' diff names every file instead (no blobs needed; on a head behind its base it
+          # also names the base's own later changes, a superset the "changed here" checks can only accept more of).
+          if [ "$(wc -l < "$out/changed-files.txt")" -ge 3000 ]; then
+            git -C "$out/repo" diff --no-renames --name-only refs/pr/base refs/pr/head > "$out/changed-files.txt"
+          fi
           git -C "$out/repo" ls-tree -r --name-only refs/pr/head > "$out/head-tree.txt"
           git -C "$out/repo" show refs/pr/head:CHANGELOG.md > "$out/head-changelog.md" 2>/dev/null || rm -f "$out/head-changelog.md"
           git -C "$out/repo" show refs/pr/base:CHANGELOG.md > "$out/base-changelog.md" 2>/dev/null || rm -f "$out/base-changelog.md"

@@ -21,7 +21,6 @@ web-reviews-eval/
 
 # Python
 __pycache__/
-.hypothesis/
 *.py[cod]
 *$py.class
 *.so
