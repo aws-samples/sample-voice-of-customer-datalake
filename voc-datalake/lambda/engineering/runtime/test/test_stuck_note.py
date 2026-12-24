@@ -65,6 +65,13 @@ def test_an_agent_whose_lease_never_reported_progress_is_asked_from_its_harness_
     start = 2_000_000   # (far past epoch 0, so a clock read from 0 asks at once; inside the run's 30 days)
     world.launch(code='import time; time.sleep(60)', now=start)
     key = f'{RUN}/task-1'
+    # (its boot steps run as processes: ticked at the start until the harness runs, however slowly the machine goes)
+    for _ in range(1500):
+        world.supervisor.tick(start)
+        if world.session().status == 'working':
+            break
+        time.sleep(0.02)
+    assert world.session().harness_at == start
     asked = None
     for now in range(start, start + T.stall_after + 120, 30):
         world.board.leases[key] = replace(world.board.leases[key], renewed_at=now, last_progress_at=0)
