@@ -38,6 +38,22 @@ export default defineConfig({
     // Node loads node_modules itself, past resolve.alias: the drag handle goes through Vite so its Yjs imports
     // bind to the canvas's stand-in (canvasResolve.ts), as in the build.
     server: { deps: { inline: ['@tiptap/extension-drag-handle', '@tiptap/extension-drag-handle-react'] } },
+    // Bundle the dependencies whose many small files every test file loaded again, one worker process per file
+    // (8.00.00: of 39 sampled files, date-fns' barrel took 0.9-1.4 s in each importer, aws-amplify/auth 0.5-1 s,
+    // jest-dom (setup.ts, every file) about 0.3 s). Each becomes one prebuilt file; the code run is the same.
+    // aws-amplify's entry points are bundled together so they share one Amplify instance (shared chunks).
+    // @testing-library/dom stays outside the bundles: jest-dom and user-event use the one copy
+    // @testing-library/react configures (its act() wrapping), not one of their own.
+    deps: {
+      optimizer: {
+        client: {
+          enabled: true,
+          include: ['date-fns', 'aws-amplify', 'aws-amplify/auth', 'aws-amplify/data', 'aws-amplify/utils',
+            '@testing-library/jest-dom', '@testing-library/user-event'],
+          exclude: ['@testing-library/dom'],
+        },
+      },
+    },
     // The per-file coverage gate (docs/coverage-gate.md) reads this through scripts/validate.sh, which adds
     // `--coverage.enabled --coverage.reporter=json-summary` on the command line.
     coverage: {
