@@ -144,6 +144,14 @@ Data that nobody can find or understand is worthless. Every dataset and field is
 shared ontology (products, features, personas, problems, channels, customers) connects records across sources.
 Users and agents can explore, search and discover the data with or without AI.
 
+### D8. Each workspace is its own boundary.
+
+A workspace's data stays in that workspace. Sharing data with another workspace copies it there, and from then on
+the copy belongs to the workspace that imported it: nothing done in the source (an edit, an erasure, deleting the
+source workspace) reaches it. Each workspace's admins answer for the data it holds. The share step says so before
+anything is copied: "it will be copied to <workspace>, which then owns its copy". No access across workspaces unless
+explicitly granted, and every workspace by invitation.
+
 ```mermaid
 flowchart LR
   S["Sources<br/>(plugins)"] --> B["Bronze<br/>raw, write-once"]
@@ -181,6 +189,7 @@ tenet; closing a gap is a change of its own. Known gaps (2026-11):
 | D5 | Only `voc-retention` deletes feedback, Radar and raw items, for an opt-in retention window or an erasure request (hashed, audited); each states its legal basis (an erasure's `legal_basis`, a profile's `retention_legal_basis`), and every deleted item leaves a contentless tombstone (`AUDIT#tombstone#<source>`) written before the delete. An erased source's uploaded CSV/JSON files go with it, and artifacts that cited an erased item lose its id and carry `erased_evidence`. Participant erasure states its legal basis and records a tombstone and an `AUDIT#delete` row. An erasure by email also reaches the feedback boards: the person's requests and +1s are de-identified (a +1 re-keyed under a new random id) and their opt-in raw copies deleted. An erasure by email or by name, a whole-source erasure of `feedback_form` and that source's retention period also delete a form's test responses (each with a tombstone first), which live in their own partition (`FEEDBACK_FORM_TEST`), the only one of `voc-aggregates` voc-retention may delete in (its own key-scoped `DeleteItem` statement; the whole-source erasure lock, `JOB#erasure` / `SRCLOCK#{source}`, is released by UpdateItem, `released_at`, never deleted). Workspace deletes (projects, personas, documents, boards, lists, conversations, …) remove every S3 version and record an `AUDIT#delete` row (who, what, when), and so do a feedback form's delete (kind `feedback_form`, with `test_responses_deleted`: the test responses removed with it) and the delete of its test responses alone (kind `feedback_form_test_responses`, with their `count`), each recorded before it runs; documents written from a deleted source carry `deleted_sources`. No role holds a delete its code does not use, and no role can change or remove an `AUDIT#` row (`voc-datalake/lib/utils/audit-row-guard.ts`). | An erasure by email or by name does not read the Documents Library (7.05.00): an uploaded transcript or survey export that holds the person stays, as a project's product documents do; an admin or the uploader deletes the item (its passages and every version of its files, `AUDIT#delete` kind `library_item`). A retention period saved before 6.00.00 runs with its basis "not recorded" until an admin sets one; a field erasure (author, email, …) keeps a whole-file CSV/JSON upload that also holds other rows and lists it for review; text an artifact derived from an erased review is not rewritten. The `inbound-raw/` copy of each accepted email (unredacted, 90 days, even for a redact source) is outside erasure; an `AUDIT#delete` row of a feedback-board +1 removed before an erasure keeps that +1's email-derived id. A field erasure matches items as stored now, so a value kept only in an older Silver version (an `author` or email a correction replaced) is not reached. An erasure by name (author) does not reach the feedback boards: only an erasure by email de-identifies a request's `reporter_name` and a +1's `name`; nor a feedback form's real responses, which keep the name only as `metadata.submitter_name` (found in 7.04.00, older than it). A form's test responses are kept as answered, without the `feedback_form` source's PII policy (a `redact` or `summary_only` profile does not redact them), until an admin or the form's creator deletes them (the owner's decision: they are the form's QA data, never feedback items); erasure and retention reach them, redaction does not. |
 | D6 | Enrichments, categories, dimensions and tags are configurable without code changes. | The contracts that flexibility must respect are themselves incomplete (D2 versions, D4 audit), so nothing yet stops a new transformation from writing without them. |
 | D7 | Dimensions, tags and categories are configured and documented (`docs/dimensions.md`); the processed feedback item has a machine-readable catalogue (`GET /feedback/catalogue`, [docs/data-catalogue.md](docs/data-catalogue.md)) that a test keeps in step with every writer, served to MCP (`get_feedback_catalogue`) and shown in Data Explorer → Fields. | The catalogue covers `voc-feedback` only (not projects, documents or aggregates); there is no shared ontology. |
+| D8 | Nothing yet: there are no workspaces, so the boundary has nothing to hold. | One deployment is one tenant (tenet 6): a team or customer that needs its own data and people needs its own deployment. Workspaces bring the boundary. |
 
 ---
 
@@ -189,7 +198,7 @@ tenet; closing a gap is a change of its own. Known gaps (2026-11):
 The same checks run locally and on GitHub, so a green local run means a green pipeline.
 
 - **Pull request description** (`scripts/pr-checks/check-pr-body.mjs`, the `PR description` workflow): every PR has a
-  `## Tenets` section with a `Tenets touched:` line naming the tenets it touches (`1`–`7`, `D1`–`D7`) or `none`.
+  `## Tenets` section with a `Tenets touched:` line naming the tenets it touches (`1`–`7`, `D1`–`D8`) or `none`.
 - **No fixed cost by default** (tenet 7, `voc-datalake/lib/fixed-cost-guard.test.ts`, part of `scripts/validate.sh`):
   the default synth of every stack fails on a WAF, SnapStart, provisioned concurrency or capacity, a NAT gateway, an
   Elastic IP, an interface VPC endpoint, an always-on database, cache, cluster or container, a Global Accelerator, an API Gateway cache, a CloudFront dedicated IP or a created hosted zone.
@@ -229,6 +238,7 @@ Tenets touched: <!-- e.g. 3, D1, D4 — or "none" -->
 - [ ] Replay: the change can be reprocessed from Bronze and records its pipeline/model version (D3)
 - [ ] Audit: new writes record actor, time, reason and version (D4)
 - [ ] No new delete path for customer data outside a legal obligation; workspace deletes are recorded (D5)
+- [ ] Workspaces: a workspace's data is read and written only in that workspace; a share copies and says so (D8)
 - [ ] Methodology: no step can be skipped silently; artifacts cite their evidence (2)
 - [ ] AI modes: PR/FAQ and PRD writing follows the person's mode, enforced server-side; the rest works without AI (3)
 - [ ] Headless: available and enforced via the API/MCP, not only the UI (4)

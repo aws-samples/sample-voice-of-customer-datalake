@@ -65,7 +65,7 @@ CONCERN -- <path>:<line> -- tenet <id>: <one-line title>
 Why: <one or two lines>
 ```
 
-`<id>` is one of 1-7 or D1-D7, exactly as TENETS.md numbers them.
+`<id>` is one of 1-7 or D1-D8, exactly as TENETS.md numbers them.
 
 Then, as the LAST line, exactly one of:
 

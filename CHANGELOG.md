@@ -17,6 +17,18 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.09.05] - 2026-12-24
+
+A new data lake tenet, D8: each workspace is its own boundary. Tenets only; nothing in the platform changes.
+
+### Added
+
+- **Tenet D8, "Each workspace is its own boundary"** ([TENETS.md](TENETS.md#d8-each-workspace-is-its-own-boundary)):
+  a workspace's data stays in that workspace, a share copies it and the importing workspace owns its copy, and no
+  access crosses workspaces unless explicitly granted. The pull request check (`Tenets touched:`), the pull request
+  template, the pull request checklist and the tenets review accept and name D8. The platform has no workspaces yet,
+  so the tenet has no gap to close until they arrive.
+
 ## [7.09.04] - 2026-12-23
 
 Every dependency at its newest release (TypeScript excepted, below), with the open Dependabot alerts closed, and the
