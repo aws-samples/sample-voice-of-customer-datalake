@@ -71,8 +71,12 @@ def test_a_setting_naming_another_table_is_refused_before_the_write(monkeypatch)
     assert (ran, os.environ[PROJECTS_TABLE_ENV]) == ([], 'voc-other')
 
 
+def _failed_write() -> None:
+    raise RuntimeError('the transaction failed')
+
+
 def test_the_setting_is_unset_after_a_write_that_fails(monkeypatch):
     monkeypatch.delenv(PROJECTS_TABLE_ENV, raising=False)
     with pytest.raises(RuntimeError), common.projects_table_named('voc-projects', _refusal):
-        raise RuntimeError('the transaction failed')
+        _failed_write()
     assert PROJECTS_TABLE_ENV not in os.environ
