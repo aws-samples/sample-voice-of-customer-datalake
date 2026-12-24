@@ -16,7 +16,7 @@ the handful of files that were under the floor when the gate started from gettin
 | Suite | Report | Measured files | Not measured |
 |---|---|---|---|
 | Python (`voc-datalake/`) | coverage.py JSON, statements | `lambda/`, `plugins/` | tests (`test/`, `tests/`, `test_*.py`, `*_test.py`, `conftest.py`), `plugins/_template/`, `lambda/layers/` (`scripts/coverage/python.coveragerc`) |
-| Frontend | vitest v8 `json-summary`, lines | `frontend/src/**/*.{ts,tsx}` | specs, `*-fixtures.*`, `__fixtures__/`, `src/test/`, `*.d.ts`, `main.tsx` (the `coverage` block of `frontend/vitest.config.ts`) |
+| Frontend | vitest v8 `json-summary`, lines | `frontend/src/**/*.{ts,tsx}` | specs, `*-fixtures.*`, `__fixtures__/`, `src/test/`, `*.d.ts`, `*.config.*`, `main.tsx` (the `coverage` block of `frontend/vitest.config.ts`) |
 | Stream Lambda | vitest v8 `json-summary`, lines | `lambda/stream/src/**/*.ts` | `*.test.ts`, `*-fixtures.ts`, `__fixtures__/` (the `coverage` block of `lambda/stream/vitest.config.ts`) |
 
 The frontend and stream configs list every source file (`coverage.include`), so a file no test imports reports

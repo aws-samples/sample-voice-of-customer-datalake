@@ -4,11 +4,13 @@ An EU deployment keeps every Bedrock model call inside EU regions. It is for ope
 requirements. Deploy with `-c inferenceScope=eu`, with the AWS region set to an EU region:
 
 ```bash
-AWS_REGION=eu-central-1 npm run deploy:infra -- -c inferenceScope=eu
+AWS_REGION=eu-central-1 npm run deploy:infra -- -c inferenceScope=eu -c region=eu-central-1
 ```
 
 Set the region with `AWS_REGION`, `AWS_DEFAULT_REGION` or `--profile`. The CDK CLI overwrites
-`CDK_DEFAULT_REGION` itself, so exporting that variable has no effect. Pass the same flag on every later deploy.
+`CDK_DEFAULT_REGION` itself, so exporting that variable has no effect. `-c region` confirms it for the first deploy:
+a new deployment goes to us-east-1 unless you name its region ([deployment.md → Region](deployment.md#region)); a
+later deploy finds the stacks there and needs only `-c inferenceScope=eu`, which you pass on every deploy.
 
 `inferenceScope` takes `global` (the default) or `eu`. Any other value fails the synth.
 
@@ -20,10 +22,12 @@ Set the region with `AWS_REGION`, `AWS_DEFAULT_REGION` or `--profile`. The CDK C
 | IAM | `global.` profile ARNs, the in-Region model and the Region-agnostic global model (`arn:aws:bedrock:::foundation-model/…`), both only through those profiles | **Only** the `eu.` profile ARNs, and each model in the profile's EU destination Regions, only through those profiles. A stray `global.` call is AccessDenied, not a silent residency breach |
 | Stored / allowlisted model ids | Canonical `global.…` | Unchanged (still canonical). The prefix is mapped at call time |
 | Web search (AgentCore gateway) | On by default | **Never deployed.** An explicit `-c enableWebSearch=true` throws, because the connector runs only in us-east-1 |
+| Review pages read by Amazon Bedrock web search (web reviews' `bedrock_web_search` method, OpenAI GPT on bedrock-mantle) | Every request goes to us-east-1 (`WEB_SEARCH_REGION`), whatever the app region | **Not offered.** No role may call it, Administration → AI models does not list the surface, the API refuses to save a target with the method (400), the Data sources page does not offer it (config.json `features.bedrockWebSearch: false`), and an `auto` page's step reports "not offered": the page text would leave the EU. The browser and JSON-LD reading are unchanged |
 | Persona avatars | Image model in us-west-2 | **Disabled** (`AVATARS_ENABLED=false`); personas have no avatar |
 | Anthropic use-case form (`anthropicUseCase`) | Opt-in: only with your own block (none is committed); otherwise filed in the Bedrock console | The same. With a block, `VocWebSearchStack` is created in us-east-1 for the account-level form only; no inference or customer data passes through it (the synth adds an info annotation). Without one, **no stack deploys to us-east-1** |
 | AWS WAF (`-c enableWaf=true`, opt-in) | The SPA distribution's `CLOUDFRONT` web ACL lives in `VocWebSearchStack`, us-east-1 | The same: CloudFront requires its web ACL in us-east-1, so this flag creates `VocWebSearchStack` there with only that ACL. It stores no request content (no WAF logging; metrics and sampled requests only). The API's web ACL stays in your EU app region ([deployment.md](deployment.md#aws-waf-and-cognito-plus-opt-in)) |
 | Model agreements (Claude) | Created by `VocCoreStack` on every deploy, in the app region, best effort | The same, in your EU app region |
+| Engineering agents' Claude Fable 5.2 | Granted, and the account's Bedrock data retention in the region set to `aws_review` (unless `-c engineeringFableRetention=false`; [deployment.md](deployment.md#engineeringfableretention)) | **Not granted** (no `eu.` profile), so the account's data retention is never read or changed |
 
 ### How the scope applies at runtime
 
@@ -42,7 +46,7 @@ Set the region with `AWS_REGION`, `AWS_DEFAULT_REGION` or `--profile`. The CDK C
 
 Every allowlisted model has an `eu.` profile (checked with
 `aws bedrock list-inference-profiles --region eu-central-1 --query "inferenceProfileSummaries[].inferenceProfileId"`
-and the same in eu-west-1 in October 2026; Opus 5.5 and Haiku 5.5 were checked in eu-central-1 only):
+and the same in eu-west-1 in November 2026; Opus 5.5 and Haiku 5.5 were checked in eu-central-1 only, in October 2026):
 
 | Canonical id (picker) | EU profile |
 |---|---|
@@ -102,6 +106,29 @@ aws bedrock get-inference-profile --region <your region> \
 ```
 
 add the new Region to `EU_PROFILE_DESTINATION_REGIONS`, then redeploy.
+
+## Your own models
+
+A model of your own (`-c customModels`, [deployment.md](deployment.md#bring-your-own-model--c-custommodels))
+must keep the same residency, and the synth checks it: under `-c inferenceScope=eu` every custom model needs
+`"eu": true`, and `"eu": true` needs an `eu.` inference profile or an in-Region model (a Bedrock model id, or an
+imported model's ARN in the app Region and account). A `global.` profile, a `us.` or other non-EU profile and an
+imported model in another Region are refused. An `eu.` custom profile is granted through the profile in each Region
+of `EU_PROFILE_DESTINATION_REGIONS` by default, or of its own `regions` (EU Regions only, the app Region included):
+at the time of writing (2026-11-21) the non-Claude `eu.` profiles listed from `eu-central-1` routed to a subset of
+those Regions (`eu.amazon.nova-pro-v1:0` to `eu-central-1`, `eu-north-1`, `eu-west-1`, `eu-west-3`;
+`eu.meta.llama3-2-3b-instruct-v1:0` to `eu-central-1`, `eu-west-1`, `eu-west-3`), and a profile that routes elsewhere
+in the EU names its `regions`. Custom Model Import answered in `eu-central-1` and was refused in `eu-west-1`,
+`eu-west-2`, `eu-west-3` and `eu-north-1` that day: an imported model needs an app Region that offers it, so check the
+current list on the AWS page [Supported Regions and models for Custom Model Import](https://docs.aws.amazon.com/bedrock/latest/userguide/model-customization-import-model.html).
+
+## Voice personas
+
+Talking to the personas by voice ([voice-personas.md](voice-personas.md)) uses Amazon Nova 2
+or 2.5 Sonic, which run in-Region only and, in the EU, only in eu-north-1, where VoC cannot run (no Amazon
+Comprehend). So the voice personas are off by default in eu-central-1, eu-west-1 and every other EU Region (they are
+on by default only where Nova Sonic runs), and the synth refuses `-c voicePersonas=true` there: an EU deployment has
+no voice, and no voice call ever leaves its Region.
 
 ## Choosing a region
 

@@ -48,7 +48,7 @@ It is a user action and never automatic. The decision records the job as `seeded
 
 ### UI
 
-Project → **Decisions** tab (`?tab=decisions`): the list (verdict badge in a status tone,
+Project → **Decisions** tab (`/projects/{id}/decisions`): the list (verdict badge in a status tone,
 measures, dates, evidence links), New decision, Edit, Draft PR/FAQ, Revisit (a new decision
 prefilled from this one's title and evidence), Delete (after a confirm dialog; the generic document
 delete above, so a PR/FAQ it seeded is kept) and, for a launched decision, its release watch. A save
@@ -61,7 +61,7 @@ the background, so the card never waits on (or loses to) a slower whole-project 
 `frontend/src/pages/ProjectDetail/decisions/decisionDraft.ts` builds:
 
 ```
-/projects/{id}?tab=decisions&newDecision=1&title=...&verdict=pursue|park|reject&rationale=...&feedback=fb_1,fb_2
+/projects/{id}/decisions?newDecision=1&title=...&verdict=pursue|park|reject&rationale=...&feedback=fb_1,fb_2
 ```
 
 The tab opens the editor prefilled (for an editor of the project) and drops the parameters from
@@ -126,7 +126,8 @@ the release window in its URL, so the link filters by category only, over the he
 
 ### Morning brief card
 
-`release_watch_cards(ctx)` is a card provider (`shared/brief_cards.py`): one `release_watch` card
+`release_watch_cards(ctx)` in `shared/release_watch.py` is a card provider (contract: `shared/brief_cards.py`;
+registered in `lambda/briefing/providers.py`): one `release_watch` card
 (layer `org`, `alert` on a regression, otherwise `info`) per release from the last 14 days that has
 feedback after it, id `card_id('release_watch', day, release_key)`. It reads the last 28 days of
 feedback in the reader group's scope (bounded: 3,000 items, 10 seconds). Dated launches come from

@@ -114,8 +114,9 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 import requests
 
-from _shared.base_ingestor import BaseIngestor, logger, metrics, tracer
+from _shared.base_ingestor import BaseIngestor, logger, metrics, run_in_workspace, tracer
 from shared.invocation_cost import measure_invocation_cost
+from shared.ws_repo import WorkspaceScope
 
 API_URL = "https://api.example.com/v1/reviews"
 REQUEST_TIMEOUT_SECONDS = 30
@@ -124,8 +125,8 @@ REQUEST_TIMEOUT_SECONDS = 30
 class MyReviewsIngestor(BaseIngestor):
     """Ingestor for the My Reviews API."""
 
-    def __init__(self, execution_id: str | None = None):
-        super().__init__(execution_id=execution_id)
+    def __init__(self, scope: WorkspaceScope | None, execution_id: str | None = None):
+        super().__init__(scope, execution_id=execution_id)
         self.api_key = self.secrets.get("api_key", "")
         self.product_id = self.secrets.get("product_id", "")
 
@@ -167,16 +168,28 @@ class MyReviewsIngestor(BaseIngestor):
 def lambda_handler(event, context):
     """Lambda entry point."""
     execution_id = event.get("execution_id") if isinstance(event, dict) else None
-    ingestor = MyReviewsIngestor(execution_id=execution_id)
-    return ingestor.run()
+    return run_in_workspace(event, lambda scope: MyReviewsIngestor(scope, execution_id=execution_id).run())
 ```
 
-What the base class does for you when `run()` is called:
+`run_in_workspace` picks the scope of each run ([multi-workspace.md](multi-workspace.md)):
+
+- An event with a `workspace_id` runs in that workspace, with its credentials. A Run now sent with
+  `X-Workspace-Id` is one. An id that is not a workspace id, or a workspace that is not active, is
+  refused.
+- An event with no workspace runs deployment-wide (scope `None`), as a Run now without
+  `X-Workspace-Id` does. Once the deployment has moved into a workspace, such a run is refused.
+- A schedule tick first fans out, once per tick, to every workspace that enabled the plugin, then
+  runs deployment-wide (skipped once the deployment has moved).
+
+Your code does not change for any of these. What the base class does for you when `run()` is
+called:
 
 - skips the run while the plugin's circuit breaker is open;
-- archives each item to `raw/my_reviews/<yyyy>/<mm>/<dd>/<id>/<sha16>.json` in the raw data bucket
-  (with the payload you put on it under `RAW_SOURCE_KEY`, `_shared/raw_source.py`, as `raw_content`),
-  applies the source's PII policy and sends the items to the processing queue in batches of 100;
+- archives each item, when the source's PII policy keeps a raw copy, to
+  `raw/my_reviews/<yyyy>/<mm>/<dd>/<id>/<sha16>.json` in the raw data bucket
+  (`ws/<workspace>/raw/my_reviews/…` for a run in a workspace), with the payload you put on it under
+  `RAW_SOURCE_KEY` (`_shared/raw_source.py`) as `raw_content`;
+- applies the source's PII policy and sends the items to the processing queue in batches of 100;
 - after the loop, saves the id of the **last** yielded item as the `last_id` watermark. That is
   why the example asks the API for the oldest reviews first;
 - on a manual **Run now**, records the run's progress so the settings card can show it.
@@ -194,7 +207,7 @@ cached secret before reading it, so credentials saved a moment earlier are used.
 |-------|----------|-------|
 | `id` | Yes | Stable id from the source, at most 256 characters. The processor de-duplicates on source and id |
 | `text` | Yes | The feedback, at most 50,000 characters. An item without text is dropped |
-| `created_at` | Recommended | ISO 8601. Missing or unparseable values become the ingestion time |
+| `created_at` | Recommended | ISO 8601. Missing or unparseable values become the ingestion time. More than one day in the future is refused |
 | `rating` | No | Number from 1 to 10 |
 | `url` | No | `http://` or `https://` link to the original feedback, with no control characters |
 | `channel` | No | Sub-channel such as `review`, `comment` or `mention` |
@@ -217,6 +230,7 @@ with this file, `test_my_reviews.py`:
 from unittest.mock import MagicMock, patch
 
 from _shared.test.scoped_secret import scoped_secret
+from _shared.test.workspace_fixtures import SCOPE
 from my_reviews.ingestor.handler import MyReviewsIngestor
 
 
@@ -226,9 +240,9 @@ def build_ingestor(**secrets):
         patch("_shared.base_ingestor.get_dynamodb_resource"),
         patch("_shared.base_ingestor.get_s3_client"),
         patch("_shared.base_ingestor.get_sqs_client"),
-        patch("_shared.base_ingestor.get_secret", return_value=scoped_secret(**secrets)),
+        patch("_shared.plugin_secrets.get_secret", return_value=scoped_secret(**secrets)),
     ):
-        return MyReviewsIngestor()
+        return MyReviewsIngestor(SCOPE)
 
 
 def test_maps_one_review():
@@ -256,8 +270,9 @@ def test_unconfigured_plugin_fetches_nothing():
     get.assert_not_called()
 ```
 
-`scoped_secret()` builds a secret payload under the prefix the base class expects in tests. Run
-the tests and the linter:
+`scoped_secret()` builds a secret payload under the prefix the base class expects in tests.
+`SCOPE` is a test workspace: `plugins/conftest.py` answers a workspace run's credentials read from
+the same patched `get_secret`. Run the tests and the linter:
 
 ```bash
 cd voc-datalake
@@ -325,7 +340,7 @@ region, and starts with the deployment prefix when you use one.
 
 ## Step 7: Configure and run it
 
-1. Sign in as an administrator and open **Administration → Sources → Source settings**.
+1. Sign in as an administrator and open **Administration → Sources → Source settings** (`/admin/sources/plugins`).
 2. Open the **My Reviews** card, enter the API key and product ID, and save.
 3. Click **Run now**. The card shows the run until it completes or fails.
 4. Check the results: the new reviews appear on the Dashboard after processing, and the raw copies
@@ -334,8 +349,9 @@ region, and starts with the deployment prefix when you use one.
 5. Turn the schedule on with the card's toggle.
 
 If a run fails, the card shows the exception type and the log group has the details. After 5
-failures within 15 minutes the circuit breaker pauses the plugin and disables its schedule; turn
-the source back on, or use **Reset**, once the cause is fixed
+failures within 15 minutes the circuit breaker pauses the plugin. For deployment-wide runs it also
+disables the schedule; in a workspace it pauses only that workspace's runs. Turn the source back
+on, or use **Reset**, once the cause is fixed
 ([Plugin Architecture → Circuit breaker](plugin-architecture.md#circuit-breaker)).
 
 ## Other plugin shapes
@@ -343,15 +359,19 @@ the source back on, or use **Reset**, once the cause is fixed
 The same manifest can declare other infrastructure. Each is described in
 [Plugin Architecture → The manifest](plugin-architecture.md#the-manifest).
 
-- **Webhook:** `infrastructure.webhook` creates `POST /webhooks/<id>` and a Lambda from
-  `webhook/handler.py`. The route has no authorizer, so your handler must verify the provider's
-  signature before it parses anything. Copy the pattern from `plugins/github_issues/webhook/`.
+- **Webhook:** `infrastructure.webhook` creates `POST /webhooks/<id>`, a workspace's own
+  `POST /webhooks/<id>/{ws}`, and a Lambda from `webhook/handler.py`. The routes have no
+  authorizer, so your handler must verify the provider's signature before it parses anything. Copy
+  the pattern from `plugins/github_issues/webhook/`.
 - **S3 trigger:** `infrastructure.s3Trigger` runs your ingestor when a file with one of the listed
   suffixes is uploaded to the S3 import bucket, as `s3_import` does.
 - **Bedrock:** `"bedrock": true` on the ingestor allows model calls through `shared/converse.py`,
   as `synthetic_reviews` does.
 - **Managed browser:** `"browser": true` allows sessions of the AgentCore browser for pages only a
   real browser can load, as `web_reviews` does ([web-reviews.md](web-reviews.md)).
+- **Web search, job notices, item updates:** `"webSearch": true`, `"jobNotices": true` and
+  `capabilities.updatesItems` are described in
+  [Plugin Architecture → Capabilities](plugin-architecture.md#capabilities).
 
 ## Security checklist
 
@@ -360,5 +380,8 @@ The same manifest can declare other infrastructure. Each is described in
 - Set a timeout on every outbound request.
 - For a webhook, verify the signature with a constant-time compare before parsing the body.
 - Review a third-party plugin's code before you enable it: every ingestor role can read the whole
-  shared secret, and the `<id>_` namespace only protects against mistakes
+  shared secret, where the `<id>_` namespace only protects against mistakes. In a workspace a role reads the
+  credentials parameter of each plugin it runs in every workspace (`/voc/ws/{ws}/credentials/{plugin}`, decision 19
+  of [multi-workspace.md](multi-workspace.md#credentials)); a plugin on the shared role can reach the other shared
+  plugins' parameters, and only the name the code builds keeps a run to its own plugin and workspace
   ([Plugin Architecture → Secrets](plugin-architecture.md#secrets)).

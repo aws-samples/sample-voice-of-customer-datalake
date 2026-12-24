@@ -1,0 +1,992 @@
+# Autonomous engineering agents
+
+> **Status: partly built.** Each section says what is not built yet. It is all deployed by default:
+> `-c engineeringAgents=false` leaves it out. Nothing here costs anything until an administrator connects a repository and
+> starts a run (TENETS.md tenet 7), but the deploy changes one account-wide setting: it sets Amazon Bedrock's data
+> retention in the region to `aws_review` for the whole AWS account, so that Claude Fable 5.2 can run, unless
+> `-c engineeringFableRetention=false` or `-c inferenceScope=eu` ([Fable 5.2 and the data
+> retention](#fable-52-and-the-data-retention-761400)).
+
+Names in this doc are base names: the stack adds the deployment prefix and `-<account>-<region>`, so the agent role
+`voc-eng-fixer` is `[<prefix>-]voc-eng-fixer-<account>-<region>`. `<ws>` in a key is the engineering scope: `default`,
+or the workspace `-c engineeringWorkspace=<id>` names ([deployment.md](deployment.md#engineeringworkspace)).
+
+Connect a GitHub or GitLab repository and let agents learn how the team works, then work that way: understand issues,
+fix bugs, build features, review pull requests. Every change goes through the quality gate: deterministic checks,
+review rounds by reviewer agents (three by default), then a final go. Flows stop at the pull request: **a person
+always merges**.
+
+Each agent runs in its own sandbox (an Amazon Bedrock AgentCore Runtime session, its own microVM); they talk through
+one event bus, pick tasks from a shared board, write to a shared workspace, report per commit, pull request and goal,
+and improve from run to run (versioned skills, a coach, memory, a benchmark). This builds on
+[autonomous agents](autonomous-agents.md) and [memory](memory.md).
+
+## Contents
+
+1. [Large repositories and monorepos](#large-repositories-and-monorepos)
+2. [Repository connectors](#repository-connectors)
+3. [The knowledge pack](#the-knowledge-pack)
+4. [The agent catalog](#the-agent-catalog)
+5. [How the agents work together](#how-the-agents-work-together)
+6. [The quality gate](#the-quality-gate)
+7. [Runtime: one AgentCore session per agent](#runtime-one-agentcore-session-per-agent)
+8. [Reports](#reports)
+9. [Getting better: skills, the coach, the learning loop, memory](#getting-better-skills-the-coach-the-learning-loop-memory)
+10. [Readiness](#readiness-75000)
+11. [Models](#models)
+12. [Trust and safety](#trust-and-safety)
+13. [Evaluation](#evaluation)
+14. [Cost](#cost)
+15. [Status and known gaps](#status-and-known-gaps)
+
+## Large repositories and monorepos
+
+- **Partial clones.** A checkout is `git clone --filter=blob:none` plus a sparse checkout of the task's paths, from the
+  checkout cache ([Runtime](#runtime-one-agentcore-session-per-agent), The checkout cache). History and pull requests
+  are read through the host's API, in pages.
+- **Packages** (`voc-datalake/lambda/engineering/knowledge/workspaces.py`): a directory whose manifest names one (Cargo,
+  npm / pnpm / yarn, Go, Python, Gradle, Maven; `BUILD` directories only when nothing else matched), owners from
+  `CODEOWNERS` (handles only). A package is the unit of the knowledge pack, the review and the gate. A listing over
+  200,000 paths is refused; past 2,000 manifests or packages, or manifests over 256 KB, are skipped and counted
+  (`Layout.skipped`). Shards have a size budget and are split when too big (`knowledge/shards.py`).
+- **Warm caches** in S3 under `engineering/cache/<connection>/…`, per (connection, commit) and (connection, lockfile
+  hash), expiring after 30 days (`engineering-cache-expiry`). An agent reads only its connection's prefix; only
+  `voc-engineering-cache` (fetch only, no repository code) writes checkouts. Gradle and Maven get no shared dependency
+  cache: their resolution runs in the sandbox through the dependency step's own proxy (registries only). A Gradle build
+  that forks a daemon (`org.gradle.jvmargs`) needs loopback, which that step's firewall rejects.
+- Not built yet: change impact (the packages' dependency graph), shards' time budgets, the dependency caches' filler.
+
+## Repository connectors
+
+Administrators acting for themselves manage connections (at most 20) on Agents → Connections or through the Agents
+API (`voc-datalake/lambda/engineering/connectors/connections.py`; a delegated MCP credential gets 403):
+
+- `GET /agents/engineering/connections` → `{connections, limit}`: host, repository, default branch, `version`,
+  `ci_attestation` and of the credential only `{kind, set, app_id, installation_id, expires_at}`.
+- `PUT /agents/engineering/connections/<id>` `{host, repository, default_branch, credential?, reason?}` →
+  `{connection, created}`: GitHub `credential: {app_id, installation_id, private_key}` (RSA PEM), GitLab `{token}`
+  with `repository` `<namespace>/<project>`. Id: 1-63 of `a-z0-9-`. The credential is needed to add or repoint a
+  connection. A host or repository change during a live run, or a stale `version`, is 409.
+- `DELETE /agents/engineering/connections/<id>` `{reason?}` → `{removed: true}`: the parameter goes first, so runs
+  are refused within 5 minutes.
+- `POST /agents/engineering/connections/<id>/ci-attestation` `{points, repository, version, reason?}` →
+  `{attestation, created, connection_version}`; 409 unless the connection still holds that repository and version.
+  `DELETE /agents/engineering/connections/<id>/ci-attestation` `{reason?}` → `{withdrawn: true}`.
+
+**Storage.** `voc-agents`: `CONNECTIONS#<ws>` / `CONNECTION#<id>`, with a create-only `LOG#<at>#<hex>` audit row
+per change; attestations as create-only versions, `CONNECTIONS#<ws>#CI#<id>` / `V#<version>`
+(`connectors/attestations.py`), voided by a repository change or a removal. Only the Agents API writes these rows. A
+run copies the connection's `repo` and `default_branch` onto META; the broker serves a run only while the connection's
+credential names the run's repository, else 409, failing closed.
+
+**Credentials** are SSM SecureStrings under the stack's KMS key, `/[<prefix>-]voc/engineering/{connection_id}` (an
+App-made connection points at `/[<prefix>-]voc/engineering/_github-app/<app_id>/key`). The Agents API can write but
+never read a credential (`ssm:PutParameter` and `ssm:DeleteParameter`, no `ssm:GetParameter`;
+`voc-datalake/lib/stacks/api-engineering-credential-writes.ts`). Only the broker and the checkout cache's writer read
+them (`connectors/credentials.py`, `kms:Decrypt` through SSM only), cached 5 minutes; never in a model, event, log or
+session.
+
+| Host | Credential | Permissions | Never |
+|---|---|---|---|
+| GitHub | a GitHub App; tokens minted per repository and operation, expiring within the hour | `metadata: read`, `contents: write`, `pull_requests: write`, `issues: write` | `administration`, `workflows`, `secrets`, `actions`, `members`, any organization permission |
+| GitLab | a project access token of that project, Developer, scopes `api`, `read_repository`, `write_repository` | the Developer role's | Maintainer/Owner, personal or group tokens, self-managed |
+
+A GitLab save (`connectors/gitlab_api.py` `check_token`) checks on gitlab.com that the token is the project's own bot,
+a direct Developer member, with those scopes and a future expiry: 400 saying what to change, 503 when GitLab cannot
+be asked.
+
+**The broker** (`broker.py`) alone holds a host credential for a run. It takes role, run and agent from the IAM
+caller's assumed-role identity (function URL with IAM auth), the connection from the run's record (`records.py`), and
+serves each host on its own client (`connectors/router.py`). Every agent reads; the issue understander comments once on
+the run's issue and sets triage labels; the committer pushes one commit to `voc-agent/<run id>-fix`; the PR author
+opens the pull request ([The flow a run follows](#the-flow-a-run-follows)). It refuses a push to any other branch, a
+merge, approval or settings call, a CI definition change, customer text or personal data in prose, and any push or
+pull request without the final-go GO for that exact tree, against the dial (`shared/ai_mode.py`), or without a holding
+CI attestation (`voc-datalake/lib/stacks/engineering-broker.ts`). Exclude `refs/heads/voc-agent/*` from every ruleset
+that targets the default branch or all branches.
+
+**The run's issue and pull request.** A run may start with an open `issue`; the understander comments on it alone and
+the pull request closes it. The broker records the pull request at `WS#<ws>#WRITES#<run>` / `PULL_REQUEST`
+(`engineering/run_links.py`); the run overview answers `run.issue` and `run.pull_request`.
+
+**The target's CI.** The App cannot read CI settings, so an administrator attests each point; pushes and pull requests
+are refused until it holds:
+- `protected_secrets`: CI secrets are scoped to protected branches or environments.
+- `read_only_token`: the default workflow token is read-only.
+- `oidc_pinned`: OIDC cloud trust is pinned to protected branches or environments.
+- `no_self_hosted_runner`: no self-hosted runner serves unprotected branches.
+- `no_privileged_pull_request`: no `pull_request_target` or `workflow_run` job runs the pull request's code.
+- `branch_rules`: the default branch requires checks; the App pushes only to `voc-agent/*`.
+
+GitLab keeps the ids, worded for protected variables, the job token, `id_tokens` and runners. The broker itself checks
+that the default branch is protected with a required check and the agent's branch is not.
+
+**CI definitions on GitLab** (`connectors/gitlab_ci.py`). Only plain local includes and GitLab templates are
+supported; the broker pins every CI file at the base (`connectors/ci_yaml.py`) and refuses pushes it cannot pin.
+
+**Who can read and use.** Connections, the code read from them, the knowledge packs, the conversations and the
+workspace are readable by administrators only; an engineering run's reads are 403 for anyone else. A flow can use a
+connection only when it is shared with the agent's owner, checked when the workflow is saved and when the run starts.
+Not built yet: sharing a connection with non-admins (their view of feedback-derived fields filtered by their own
+category and source access), a self-managed GitLab instance, a durable audit row per write.
+
+### A GitHub App in two clicks (7.45.00)
+
+An administrator makes the deployment's own private GitHub App from Agents → Connections, without copying a key
+(`voc-datalake/lambda/engineering/connectors/github_apps.py`; `connectors/app_tokens.py`). It comes with the
+engineering agents (on by default; 404 with `-c engineeringAgents=false`). Every route is an administrator acting
+for themselves (a delegated MCP credential gets 403), under `/agents/{proxy+}` with Cognito. Pasting an App's key
+into a connection still works.
+
+1. **Create.** `POST /agents/engineering/github-apps/manifest` `{account: "user" | "organization", org?, workspace?}` →
+   `{action_url, manifest, expires_at}`: a private App `VoC Autonomous Agent <hex4>` with Contents, Pull requests and
+   Issues read and write, Metadata read, and (where the github_issues webhook is deployed) a hook on
+   `<API>/webhooks/github_issues`. The browser posts it to GitHub
+   ([deployment.md](deployment.md#the-web-apps-form-action-74500)); returns land back in the starting workspace
+   (`frontend/src/workspace/returnWorkspace.ts`). At most 5 Apps (409).
+2. **The code.** `POST …/github-apps/conversions` `{code, state}` → 201 `{app, install_url, expires_at}` stores the key
+   at `/voc/engineering/_github-app/<id>/key` and the webhook secret at `/voc/engineering/_github-app/<id>/webhook`
+   (SecureString, the stack's key, never overwritten). A code GitHub no longer takes is 409: delete the App on GitHub
+   and make it again.
+3. **Install.** `POST …/github-apps/installations` `{installation_id, setup_action, state}` → `{app, account,
+   connections, skipped}`: each installed repository becomes a connection (`credential_kind: app_reference`); skipped:
+   `archived`, `already_connected`, `limit` (20 connections), `not_saved`. `setup_action: request` (owner approval
+   pending) is refused. CI is attested before any push.
+4. **Afterwards.** `GET /agents/engineering/github-apps`; `POST …/github-apps/<app_id>/install` (a new install link);
+   `POST …/github-apps/<app_id>/check` → `{repositories, missing}` (uncovered connections, which the broker refuses);
+   `DELETE …/github-apps/<app_id>` (409 while a connection uses it). Deleting or renaming the App on GitHub is the
+   administrator's (Settings → Developer settings → GitHub Apps → **Edit**). A rename can change the slug: run
+   **Check installation** so **Install more** keeps working. Rename only after the first install; otherwise rename it
+   back, install, rename again, or remove it and make another.
+
+Each step's state (`secrets.token_urlsafe(32)`, never stored) has a row `CONNECTIONS#<ws>#SETUP` / `STATE#<sha256
+of it>`, 30 minutes, claimed once; any mismatch is one uniform 400. An App is `CONNECTIONS#<ws>` /
+`GITHUB_APP#<id>`, audited by `github_app_created` / `github_app_removed`. **The token function**
+(`voc-engineering-app-tokens`, `lib/stacks/engineering-app-tokens.ts`) takes only `inspect_installation`,
+`issues_token`, `ensure_label`, `public_search`, `public_repository` and `inspect_fork`
+(`connectors/app_tokens.py`); its role holds `ssm:GetParameter` on `…/_github-app/*/key` and `kms:Decrypt` through
+SSM for those alone, no table or bucket. The Agents API invokes it by name and never reads a key; the shared webhook
+role reads only `…/_github-app/*/webhook`; `voc-engineering-issues-config` (`lib/stacks/engineering-issues-config.ts`)
+alone writes the shared API-credentials secret and enables the github_issues rule
+([github-issues.md](github-issues.md#configured-by-your-github-connection-75002)).
+
+### Any public repository (7.57.00)
+
+**The model, plainly: the upstream is the organization's (for example `aws-samples/X`); the fork and the pull requests
+are the person's (`<their account>/X`).** The agents read the upstream and push only to the fork; the person opens the
+upstream pull request from the fork with one click on GitHub (an App token cannot open it). A connection's kind
+(`connection_kind`) is `public_read` or `fork` and never changes.
+
+**Read only (`public_read`, `connectors/public_repos.py`).** Agents → Connections → **Add a public repository**:
+`GET /agents/engineering/public-repositories?q=`, then `POST /agents/engineering/public-connections` `{repository,
+reason?}`. Reads use one of the deployment's App installations with `metadata: read` alone, so connect a repository of
+your own first (409 otherwise). Issues, Understand, the knowledge docs, triage and a bug hunt run; results stay in VoC
+([github-issues.md](github-issues.md#any-public-repository-75700)). The broker refuses every write on it, failing closed
+(`broker.py` `_require_kind`).
+
+**The fork workflow (`fork`, `connectors/forks.py`).** **Contribute to ‹upstream›**: **1. Fork it on GitHub** (the
+platform creates no fork); **2. Let the agents push to your fork** (install the App on the fork only).
+`POST /agents/engineering/connections/<id>/fork` `{account, org?, licence, app_id?, workspace?}` refuses (409) an
+archived upstream, an opt-out, or a licence other than the one acknowledged. Turn on the fork's Actions and protect its
+default branch with a required check. After an upstream licence change the owner acknowledges it again:
+`PUT /agents/engineering/connections/<id>/upstream` `{licence, reason?}`.
+
+**The run's outcome: the upstream pull request, one click away (`connectors/upstream_pr.py`, the broker's
+`open_upstream_pr`).** After the fork's pull request the run offers **"Open the pull request on ‹upstream›"**, GitHub's
+compare page prefilled (at most 7,000 characters, else **Copy the description**). A refusal (409) offers no link. The
+checks: a fork; its pull request open; the final-go GO for the tree; the upstream public, unarchived, with the
+acknowledged licence and no opt-out (a topic or label `no-bot-prs` or `no-ai-prs`, or `<!-- no-bot-prs -->` /
+`<!-- no-ai-prs -->` in its CONTRIBUTING file); no DCO sign-off asked. The body fills the upstream's template with
+`Fixes #<issue>` and the **AI-assistance disclosure**. Merging stays the maintainers'.
+
+### A fine-grained token (7.60.00)
+
+For a public repository you can push to but cannot install the App on: **a fine-grained personal access token limited
+to that one repository**, **Public repositories only**. Its card **Use a fine-grained token** sits beside **Install the
+GitHub App** and **Contribute through a fork** ([Any public repository](#any-public-repository-75700)). Make it with
+**Contents** and **Pull requests** **Read and write** on that repository and **90 days or less**.
+
+`POST /agents/engineering/token-connections` `{repository, token, only_this_repository: true, default_branch?,
+connection_id?, reason?}` (`connectors/token_connections.py`, `shared/agents_engineering_token_routes.py`) checks it
+(`connectors/fine_grained.py`: a `github_pat_` shape, the repository public with push, expiry within 90 days, no
+private repository listed). `PUT /agents/engineering/connections/<id>/token` replaces it (the saver becomes its owner);
+`DELETE /agents/engineering/connections/<id>` removes it (revoke it on GitHub too). The token lives at
+`/[<prefix>-]voc/engineering-token/<id>` (SecureString, the stack's key): the Agents API puts and deletes it, **only the
+broker reads it** (`lib/stacks/engineering-write-tokens.test.ts`). It makes only `push_bundle` and
+`open_or_update_draft_pr`, after **the token owner's own** go (`POST /agents/engineering/<run_id>/go`); an expired token
+fails closed. Not built: private repositories, classic tokens, issue comments and labels, GitLab, rotation.
+
+## The knowledge pack
+
+"How this repository works": **one overview plus one pack per package**, approved by people, refreshed when its package
+changes, built by the Understand flow and read by the other agents (`voc-datalake/lambda/engineering/knowledge/`). The
+code knowledge base is a separate machine-built index ([code-knowledge-base.md](code-knowledge-base.md)). A refresh is a
+run of the saved Understand flow (**Start a run**, `POST /agents/engineering/runs`, or the assistant's card, started
+only by an administrator's Approve). Not built yet: an edit route, several runs resuming one map.
+
+**Map.** Each package is cut into shards for one cheap-model call each (`shards.py`, `mapper.py`): files within a 48 KB
+budget, history in windows of 50 commits, pull requests in pages of 20. Each shard, fenced as DATA and redacted, yields
+`voc-note/1` lines whose citations must name what it read (a `path:line`, a full sha, a review comment URL); others are
+removed, uncited notes dropped, claims cut to 400 characters. The reduce reads notes only from this refresh's own keys.
+
+**Reduce.** The notes become seven cited documents per package (`reduce.py`, `store.py`):
+
+| Document | What it says |
+|---|---|
+| Architecture | components, data flow, boundaries, entry points; the overview's lists the packages |
+| Conventions | code style with examples from the code, naming, error handling, logging |
+| Review guide | what reviewers ask for and block on, from PR review comments; who owns what |
+| Test strategy | test kinds, where they live, how they run, coverage expectations |
+| CI and gates | the checks a change must pass and how to run them locally |
+| Glossary | the domain words and what they mean in this code |
+| How we work | branching, commit messages, PR size, approval rules |
+
+Every refresh or edit is a new **draft** version (author, reason, source sha); a refresh keeps people's claims and flags
+a contradicting one instead of applying it. Only an administrator approves, never an agent; an older version, or one
+built on an older base, is refused. Agents read only approved versions, through `for_agent`, fenced as data. Storage:
+files under `ws/{ws}/knowledge/{connection_id}/{package}/v{version:06d}/`, written once; rows in `voc-engineering` under
+`WS#{ws}#REPO#{connection_id}` (`KPACK#{package}#{version:06d}`, `KPACK#{package}`, `KPACKLOG#…#approved`).
+
+### An Understand run's drafts
+
+When the run waits at its flow's approval step (a `draft_pack` action), or else at its end, the done mappers' recorded
+notes become one draft per package (`runtime/understand_end.py`), reduced on the latest approved version, **once per
+run** (a create-only `KPACKRUN#<run>` row). A package with no notes or an unreadable notes object is not drafted, and
+nothing retries: a person re-runs Understand. The runtime's grant (`grantPackDrafts`) can draft, never approve. At most
+200 packages a run (`shard_cap`).
+
+### The knowledge docs pull request (7.52.00)
+
+The approved pack renders to `docs/agents/index.md` and one `docs/agents/<package path>.md` per approved package; the
+root package is `docs/agents/repository.md`, and packages named `index` or `repository` become `index-package.md` and
+`repository-package.md` (`knowledge/render_docs.py`). Administrator routes:
+
+- `POST /agents/engineering/knowledge/<connection>/<package>/versions/<version>/approve`: approve, record the rendering.
+  `…/reject` `{reason}` marks a draft rejected (it stays, never approvable, never read by the agents); 409 unless it is
+  still a draft.
+- `GET /agents/engineering/knowledge/<connection>` and `…/<package>/versions/<version>`: versions and documents.
+- `GET /agents/engineering/docs/<connection>/preview?kind=knowledge|tenets`: the files and a patch to apply by hand.
+- `POST /agents/engineering/docs/<connection>/publish` `{kind, digest, pr?}` → 202 with the pull request (409
+  `human_driven` for a Human-driven requester). The broker's `push_approved_docs` renders the approved records again
+  (409 `digest_mismatch`), writes only `docs/agents/**` or `TENETS.md`, checks CI and branch rules, commits on
+  `voc-agent/docs-<kind>-v<n>` and opens the pull request, once per version (409 `already_published`). No merge.
+
+### The repository's tenets
+
+The Tenets flow reads the approved packs and `TENETS.md` and writes a `voc-tenets/1` record (1 to 30 tenets), which
+becomes the connection's next draft version (`runtime/tenets_end.py`). An administrator reads, accepts or rejects it
+(`GET /agents/engineering/tenets/<connection>`, `POST …/versions/<v>/accept|reject` `{expected_accepted}`, stale:
+409); the accepted version renders `TENETS.md`, published as `kind: tenets`. Triage cites accepted tenets only.
+
+## The agent catalog
+
+Each agent is a template: its **skill** (instructions, examples, tools, model;
+[versioned](#getting-better-skills-the-coach-the-learning-loop-memory)), budget and caps
+(`voc-datalake/lambda/engineering/runtime/harness/skills.py`). Platform rules come first: only a person approves and
+merges, and repository, host and memory text is data. No role gets a tool beyond its own (`harness/role_tools.py`).
+Each role's model is in [Models](#models).
+
+| Role | Does | Broker writes |
+|---|---|---|
+| Mapper | maps shards into notes | none |
+| Issue understander | classifies an issue, writes acceptance criteria | `post_comment`, `label_issue` (its issue) |
+| Bug hunter | finds defects, posts a fix task per bug | none |
+| Fixer / Feature builder | writes the change and its test, `submit_work` | none |
+| Committer | commits the patch after the gate's GO | `push_commit` |
+| Commit / PR reviewer | reviews the patch; never approves | PR reviewer: `post_comment` |
+| Gate runner | runs the language gate packs (`run_gate`) | none |
+| PR author | writes the description, opens the pull request | `open_draft_pr` |
+| Plan reviewer / Final go | review the plan / the gate's last word | none |
+| Run coordinator, Coach | assigns tasks / proposes skill changes | none |
+
+A GO never rests on a model's word: the harness applies the submitted patch, hashes the tree and builds the gate record;
+the final go counts only after a gate runner's GO on the same tree (`flow/ledger.py`), and the broker pushes only that
+tree. A gate that stopped (`setup_failed`, `nothing_checked`, `tool_missing`) or `could_not_review` goes to a person; it
+says nothing about the code, so it never starts a revision round.
+
+**The harness's broker client.** `runtime/harness/broker_client.py` signs each call to the broker's function URL with
+the agent's session, so the broker alone decides what a role may do. Writes are sent once and made at most once per
+attempt (a claim row); an unknown outcome is never repeated, and a person checks the host.
+
+## How the agents work together
+
+The bus, router, conversation and board (`voc-datalake/lambda/engineering/bus/`, `conversation/`, `board/`) deploy
+with the engineering agents, by default (`-c engineeringAgents=false` leaves them out;
+`voc-datalake/lib/stacks/engineering-bus.ts`).
+
+- **The bus**: the `voc-engineering` EventBridge bus, schema voc-msg/1 checked in `bus/schema.py` (16 KB at most, no
+  credential-shaped text) and published only through `bus/publish.py`. Events carry ids, a summary and S3 keys, never
+  findings, diffs, tokens or customer text. Its policy admits only the board, the runtime's supervisor and delivery
+  roles and the agent roles, each pinned to its own source.
+- **The inbox router** (`bus/router.py`, `voc-engineering-router`): one fixed rule feeds it. It checks the sender
+  (`bus/senders.py`), writes the conversation, and pushes notices (`bus/routing.py`) to `voc-engineering-delivery`,
+  which writes `INBOX#<addressee>#<inbox_seq>#<event_id>` rows and wakes the addressee. No queues: a suspended session
+  cannot poll. It drops and journals bad messages; failures land in `voc-engineering-dlq`, watched by alerting.
+- **The conversation** (`conversation/store.py`): append-only rows in the `voc-engineering` table; redeliveries change
+  nothing. The run view shows it as a chat.
+- **The board** (`board/store.py`, `board/api.py`, `voc-engineering-board`, a function URL with IAM auth): tasks go
+  open → claimed → in progress → in review → done, failed or needs a human, by conditional writes, with a
+  `TASKLOG#<task>#<at>#<state>` row per change. A post counts against the run's task cap and nests at most 3 deep; the
+  coordinator posts for every role, the hunter for fixers, the builder for builders. A claim is a 5-minute lease
+  renewed by a heartbeat; a lost lease frees the task, resumed from its checkpoint. The coordinator launches an agent
+  (`<role>-<n>`, at most 999) for a role with a skill and a language with an image (`-c engineeringImages`); a retry
+  gets the same agent, never a second session. Only the start writes the coordinate task, and the board refuses (403)
+  a replaced coordinator. An agent reads the approved knowledge pack only for its own task's paths.
+- **People**: the Board tab is read only; a person's one board request is a go on the run (`POST …/go`,
+  [docs/autonomous-agents.md](autonomous-agents.md)). The API's role only reads the table.
+- **The workspace**: the `voc-eng-workspace` bucket (private, KMS, versioned, kept under `-c protectData`), keys
+  `ws/<ws>/runs/<run>/<agent>/commits/<full sha>/<package | _kind>/attempt-<n>/<name>` and reports
+  `ws/<ws>/reports/<run>/<level>/<subject>/v<nnnn>.json`, create-only. Denied reads count in
+  `EngineeringWorkspaceDeniedReads` (alarm `engineering-denied-reads`). Not built: a retention; nothing expires yet.
+- **The reads**: `GET /agents/engineering/<run_id>/board`, `…/conversation`, `…/reports`,
+  `…/reports/<level>/<subject>`, administrators only (404 with `-c engineeringAgents=false`; no MCP tool).
+
+**Nobody can speak for someone else.** Each agent role has one execution role, which the runtime's launcher (trusted
+code) assumes per agent with the run and agent ids as session tags and in the session name; 15-minute sessions only
+the launcher renews, never for a stopped run. IAM pins each session's bus source and its S3 reads and writes. Agents
+never write the conversation or the board directly. The router drops events for another run and enforces who sends
+what: `decision` and `stop` only from the API (an administrator), `gate.go`/`gate.no_go` only from the final-go agent,
+`task.*` only from the board, `run.done`/`run.failed` only from the board and the supervisor. The broker opens a pull
+request only for a GO on that exact tree's hash.
+
+**The run coordinator** (a small model) posts and orders tasks; the supervisor alone stops an agent going in circles.
+
+**Default flows.** Six templates in the orchestration bundle, compiled from `templates/orchestration/` by
+`npm run orchestration:compile` (`shared/engineering_templates.py`):
+- Understand the repository: map → reduce → draft pack, tenets, review guide; stops at an administrator's approval.
+- Tenets: drafts the next tenets version ([The repository's tenets](#the-repositorys-tenets)), then its pull request.
+- Issue triage: understand → classify → reproduce or locate → propose on the issue.
+- Bug hunt and fix: hunt → plan check → board (fix, commit review) → quality gate → commit → draft PR.
+- Feature: understand → plan → plan check → board (build, commit review) → quality gate → commit → draft PR.
+- PR review: reviewers in parallel against the tenets and review guide → comments.
+
+No template merges; the commit follows the gate's GO. `GET /workflows/templates` lists them for administrators; **Start
+from a template** opens a copy. Flows are schema `voc-workflow/2` (`voc-datalake/lambda/shared/workflow_engineering.py`)
+with steps `agent`, `map`, `reduce`, `board`, `quality_gate`, `learning_loop`, `self_improvement`, `memory`,
+`stop_at_pr`; a gate's NO-GO goes to a person and a committer ends only at a stop at PR or a decision point.
+
+**From the assistant.** The assistant drafts flows behind an approval card (`validate_workflow`, `create_workflow`,
+`update_workflow`) and reads runs with `get_engineering_run` (administrators). `propose_knowledge_refresh` is a card
+with a cost estimate (about 77 minutes and $1.50 for the template, plus tokens); only an administrator's **Approve**
+starts the run.
+
+**The run monitor** ([docs/autonomous-agents.md](autonomous-agents.md#the-run-workspace)) shows each agent's step,
+heartbeat, tool calls and cost. A person steers ([Steering](#steering-restart-and-the-runs-list)), answers, and
+signals Save, Pause, Resume, Shut down, Stop now and Restart ([Run controls reach the
+agents](#run-controls-reach-the-agents-75102)). **Stop** (`POST /agents/engineering/<run_id>/stop`) saves checkpoints
+for up to 10 minutes, then ends the run, its tasks and sessions (`lambda/engineering/runtime/stop.py`).
+
+The committer's `push_commit` pushes the gated patch to `voc-agent/<run id>-fix`; the PR author's `open_draft_pr`
+opens from it. A writer whose write was not confirmed ends `needs_human`. No customer text leaves the data lake: the
+connector refuses verbatim review sentences and personal-data-shaped values; the PR lists feedback ids, and a Feature
+run journals each methodology step it skips (`lambda/agents/run_methodology.py`).
+
+**How a flow starts.** An administrator presses **Start a run** or calls `POST /agents/engineering/runs`
+`{workflow_id, connection, commit, language, goal, issue?, model?}`. voc-engineering-start writes the run with a task
+cap of 100, `-c engineeringRunCapUsd` (50 USD) and `-c engineeringRunTokenCap` (10 million), records `started_by`,
+answers 202 and launches the coordinator asynchronously; a launch that fails or has not happened after 6 minutes sends
+the run to a person. A start that may have written its run answers 503 with its `run_id`. Engineering agents (**Bug
+fixer**, **Feature builder**, [engineering agents](autonomous-agents.md#engineering-agents)) start runs the same way
+(`lambda/shared/engineering_agent_runs.py`) at the default branch's head, with the hard cap forced on. On a public
+repository only a maintainer-labelled issue starts a run, once per issue.
+
+### The flow a run follows
+
+A run follows its own copy of the flow (`voc-datalake/lambda/engineering/flow/`), written create-only into its `FLOW`
+row. The conductor (`flow/conductor.py`) gives each step a status; the coordinator reads it with `read_flow`, posts
+with `post_task`, and cannot `finish` while its agents work ([The coordinator waits for its
+agents](#the-coordinator-waits-for-its-agents)). The board refuses a post for a step that is not live, a wrong role or
+poster, so no step runs early; it cannot judge the work. A map's shards are checked only by path rule and `shard_cap`.
+
+A decision point, or a blocked or stopped step, puts the run at `needs_human` `flow:<step>`; a person's Resume is the
+decision and posts the step's tasks again (`runtime/step_retry.py`). The gate's verdict is the GO ledger's
+(`flow/ledger.py`): the last final go, GO only with a GO record. When the coordinator ends done, the supervisor ends the
+run done and starts its retrospective.
+
+| Step | Today |
+|---|---|
+| agent, reduce, board, quality gate, stop at PR, end, decision point | run |
+| map | `shard_by: packages` runs; `history` and `pr_pages` stop at a person |
+| memory, learning loop, self-improvement | `not_yet_run` (self-improvement stops at a person) |
+
+Not built: the conductor reading the AI dial (the broker enforces it before every push and pull request).
+
+#### Calling another flow (`call_flow`)
+
+A `call_flow` step (`voc-datalake/lambda/shared/flow_expand.py`) runs another saved flow at a pinned revision,
+`{flow: '<workflow_id>@<revision>', inputs?, budget_share?}`. It is expanded into the run's copy at the start, so the
+runtime sees a flat flow with steps named `<call>.<step>`. Refused: more than 2 deep, more than 60 steps, a cycle.
+
+## The quality gate
+
+**The packs** (`voc-datalake/templates/orchestration/gates/`,
+[README](../voc-datalake/templates/orchestration/gates/README.md)): `python`, `typescript`, `rust` and `java`
+(`python-ts` and `rust-ts` are aliases of their two), each a `manifest.toml` (schema voc-gate-pack/1: the languages'
+markers, the tools and their versions, the registries the dependency step may reach, the ordered steps). Detection
+finds every root of a monorepo, and a step runs only where the repository uses its tool. A repository with
+`scripts/validate.sh` runs that instead of the pack's checks, after the dependency steps. Only the dependency
+(`setup`) steps get the network. A check that looked at nothing fails. The gate runner runs the packs with `run_gate`
+in its sandbox (`/opt/voc/gates` in the images); the same logic is a CLI,
+`python -m engineering.quality_gate plan|check|gate` (its `gate` is review-only: the first blocking round stops it).
+
+**The step** (`voc-datalake/lambda/engineering/quality_gate/`):
+
+1. **Deterministic checks** (`checks.py`, `runner.py`) on a fresh checkout of the whole tree, every round. Red checks
+   are blocking findings; no model is called.
+2. **Review rounds**, up to N (default 3, at most 5), of fresh single-turn reviewers (security and quality blocking,
+   first-principles advisory), Sonnet 5.5 unless a reviewer's `model_id` names another (the `agent_worker` surface's
+   built-in default, `quality_gate/models.py`). Blocking findings go back to the fixer or builder
+   as tasks; the fix is committed and commit-reviewed, and the next round starts.
+3. **Final go** by an agent that neither wrote nor reviewed the change (`gate.py`, `review.py`; Opus 5.5, the
+   `agent_reviewer` surface's built-in default, unless the step's `final_go_model` names another): GO (`gate.go`) or
+   NO-GO (`gate.no_go`) with reasons.
+
+It stops at a person (accept, another round, stop) when the rounds run out (`loop_exhausted`, `no_fail_path`), on a
+NO-GO, and for `verification`: a change to `scripts/validate.sh`, an oversized diff, a repository no check covers, a
+model or runner failure, or an answer that twice breaks its contract. The **gate record** (`record.py`: the tree's
+hash, the rounds, each finding and its outcome, the verdict, who accepted anything) is written either way, never with
+a GO when it stopped. It holds summaries, never raw tool output, and goes into the pull request's description.
+
+## Runtime: one AgentCore session per agent
+
+Code: voc-datalake/lambda/engineering/runtime, the images in voc-datalake/templates/orchestration/images, the stacks
+`voc-datalake/lib/stacks/engineering-runtime.ts` and `voc-datalake/lib/stacks/engineering-agentcore.ts`; deployed
+with the engineering agents, by default (`-c engineeringAgents=false` leaves them out). Each agent runs in its own
+Amazon Bedrock AgentCore Runtime session (V2), its own microVM, billed per second for the CPU it uses and its
+memory: 8 hours per session, 5,000 active sessions per
+account, arm64 images up to 10 GB in ECR serving `/ping` and `/invocations` on port 8080 (`runtime/agentcore.py`).
+Not yet checked against AWS: the answers' shapes, the IAM action names, the Mountpoint mount, whether AgentCore logs
+an invocation's payload (the `session` invocation carries STS keys), and whether VPC mode needs the deployer's
+`iam:CreateServiceLinkedRole` once.
+
+- **Sessions and the runner.** `InvokeAgentRuntime` with a new `runtimeSessionId` (`voc-<run>-<agent>-<nonce>`) runs
+  the runner's `start` once (the agent's ids and its two egress allowlists: nothing in the session can widen its
+  egress); `session`, `status`, `hold` and `wake` are later invocations, `StopRuntimeSession` ends it. Port 8080 is
+  the service's only; the harness has its own loopback API on 8081 (`/exec`, `/status`), so an agent cannot start,
+  renew or wake itself. The supervisor's commands (checkout, then harness) are 60 s `InvokeAgentRuntimeCommand`
+  calls that start or poll a runner job; a repository command runs at most an hour.
+- **Sizes and idle.** Every agent gets 2 vCPU and 8 GB; build-and-test roles (`-c engineeringBuildRoles`, the gate
+  runner by default) use a build runtime per language, bursting to 8 vCPU, 32 GB and a 32 GB disk, only with
+  `-c engineeringBuildMemoryMiB=8192` (0, the default: none). Check first that the region's CloudFormation has the
+  runtime's `ResourceConfigurations` property (`lib/stacks/engineering-agentcore.ts`): where it has not, the deploy
+  fails its early validation. `idleRuntimeSessionTimeout` 3,600, `maxLifetime` 28,800; `time_of_last_update` is
+  the runner's last real work, never a ping (`unit_runner.Runner.ping`).
+- **MMDSv2** (checked 2026-11-17). AgentCore rejects a runtime without `metadataConfiguration: {requireMMDSV2: true}`.
+  Neither aws-cdk-lib nor CloudFormation can set it yet; the service sets it on the runtimes CloudFormation makes.
+  Once the property exists, set it explicitly and pin it in `engineering-agentcore.test.ts`.
+- **Limits and failures.** A run whose agents at once exceed `-c engineeringMaxSessions` (5,000) is refused before
+  anything is written. With no room (`ServiceQuotaExceededException`, `ThrottlingException`) a launch is refused
+  (`SessionsFull`) and a continuation waits (`waiting`), retried each tick up to 30 times, then paused for a person.
+  A session no row names is stopped, or kept on a `LOST#<session id>` row that every tick stops and prices; a failed
+  stop is `stop_pending`. A runner ends every command once its role session lapses unrenewed.
+
+**The walls.** The container runs as root without CAP_NET_ADMIN (no iptables), `/proc/sys` read-only, with user
+namespaces open and a link-local way out. `walls.sh` (templates/orchestration/images/common) checks at every start:
+the iptables firewall where allowed, else per user (`unit`, the agent; `code`, repository code) a user and network
+namespace with only a loopback (`unit_runner.own_namespaces`). Behind namespaces each command drops every capability
+and reaches the runner only through Unix sockets in `/run/voc-net`, mode 0600 and checked by uid: `unit`'s agent API
+(8081) and proxy (3128), `code`'s dependency-step proxy (3129, removed once other repository code runs); other
+repository code reaches nothing. No command reaches a link-local address, a metadata endpoint or a name server. The
+runner starts an agent only behind an egress wall and both proxies, the dependency step only behind a code wall, and
+repository code only with a hard-link guard (a tmpfs `/run/voc`, or `protected_hardlinks` on); otherwise it fails
+closed. The walls that held are recorded per language (`WS#<ws>#SANDBOX` / `LANG#<language>`, `runtime/sandbox.py`)
+for [readiness](#readiness-75000)'s `sandbox` check. If the service closes user namespaces, every start is refused.
+
+- **Two allowlists, two proxies.** VPC mode in the deployment's subnets (`-c engineeringAgentNetwork`), a security
+  group with nothing in and only TCP 443 out. `runtime/egress.py` (`egress.split`) parts the allowlist between two
+  root proxies (HTTPS `CONNECT` to 443 only): the agent's (`unit`, 3128): Bedrock in its region, its two buckets' own
+  S3 endpoints, the board's and broker's function URLs, never a registry; the dependency step's (`code`, 3129): its
+  language's registries and at most 10 extra hosts (never one shaped like an agent host). Each proxy resolves names
+  itself and refuses link-local, loopback, metadata and IPv4-carrying IPv6 answers. Commands get `HTTPS_PROXY`.
+- **The recommended network** (the deployer's; the stack makes none, TENETS.md tenet 7; cost in
+  [deployment.md](deployment.md)): private subnets, an S3 gateway endpoint, a Bedrock runtime interface endpoint
+  allowing only this account's principals, and a NAT gateway for registries and function URLs.
+- **Roles.** The runtimes' execution role pulls images and writes logs, nothing else. The launcher (the supervisor's
+  code) assumes one fixed role per agent role (`[<prefix>-]voc-eng-<role>-<account>-<region>`, roles as
+  `connectors/identity.py`'s AGENT_ROLES) for
+  15 minutes, tagged `ws`, `run`, `agent`, `connection`, named `<run>.<agent index>` (index 0 to 999), which the broker
+  and the board read as the caller. The runner keeps it as `unit`'s `credential_process` answer in `/run/voc`, never
+  for repository code; the supervisor renews it under 6 minutes left and refuses a stopped run's agents. The agent
+  roles trust only the supervisor's and delivery function's roles. An agent role reads its connection's cache prefix
+  and its run's keys in `voc-eng-workspace` (`ws/<ws>/runs/<run>/`), writes only `ws/<ws>/runs/<run>/<agent>/`
+  (create-only), calls only the board's and broker's function URLs, puts bus events only with its own source
+  (`voc.engineering/agent/<role>/<ws>/<run>/<agent>`, the coordinator's `voc.engineering/conductor/<ws>/<run>`, as
+  `bus/senders.py` parses), calls only the allowlisted Claude models (never `-c customModels`) and deletes nothing.
+- **No host token in any session.** The [broker](#repository-connectors) makes every host write; the cache writer
+  mints a read-only token for its own fetch only.
+- **Repository code in a box of its own.** Repository code runs as `code` (own PID namespace and `/proc`; outside the
+  dependency step, no network), writes only `/work/repo` and owns nothing on any `PATH`. The dependency step runs
+  before any other repository code and is refused after. Every command runs under `setpriv --no-new-privs
+  --bounding-set=-all`; the image keeps no setuid file.
+- **Sparse partial clones.** The runner mounts the connection's cache prefix read-only at `/mnt/voc-cache` (files
+  shown as `unit`'s); the agent clones `/mnt/voc-cache/<commit>/g<N>/repo.git` with `--depth=1 --filter=blob:none`
+  and a sparse checkout of its task's paths (at most 200). Its git directory, `/work/repo.git`, is closed to `code`,
+  and its git names `--git-dir` and `--work-tree`, with hooks, system config and credential helpers off. Repository
+  code gets `safe.directory` for exactly `/work/repo` and `/work/repo.git` and `GIT_OPTIONAL_LOCKS=0`
+  (`unit_runner.code_git_env`), so read-only git works; writes to the git directory still fail.
+
+**The checkout cache.** Its writer is `voc-engineering-cache` (`voc-datalake/lambda/engineering/connectors/cache.py`,
+layout in `cache_layout.py`, CDK `lib/stacks/engineering-cache.ts`, a hash-pinned container image from
+`voc-datalake/engineering-cache/Dockerfile`), which runs no repository code.
+- *Layout.* In the raw bucket, `engineering/cache/<connection>/<commit>/g<N>/repo.git/…`: a bare repository with the
+  commit at depth 1 on `refs/heads/voc-base`, complete only once its create-only `READY` manifest (each file's size and
+  sha256) is written last. `N = floor(epoch seconds / 14 days)`; a launch uses `N`, or `N - 1` written under 28 days
+  ago, else fills `N`. Entries expire 30 days after writing (S3 lifecycle).
+- *The fill.* A depth-1 fetch from `https://github.com/<owner>/<repo>.git` with a `contents: read` installation token
+  (revoked after) or `https://gitlab.com/<namespace>/<project>.git` with the connection's project access token, each
+  only as an `extraHeader` in the fetch's environment, never in a URL, argument, file or log. Fills are kept apart by
+  a 300 s claim, `WS#<ws>#CACHE#<connection>` / `COMMIT#<commit>#G#<N>` (`CacheBusy`). Bounds: 240 s, 2 GB memory,
+  3 GB scratch, 150 s fetch, 1 GB and 1,000 files per entry. A failure a retry may pass is `CacheFailed`; one it
+  would meet again (no such commit or repository, a token refused, `fsck error`, too large) is `EntryRefused`.
+- *Who reads, and when.* The runtime fills before launching a coordinator (a start, a whole-run Resume). Every launch
+  is refused (`RuntimeRefused`, 409) while the commit has no usable generation or `N`'s names another repository; a
+  launch records its generation, which the agent clones. Finding only `N - 1`, a launch or continuation fills `N` in
+  the background. A refusal, or a third transient failure in a row (`cache_failures` on META, or a streak over an
+  hour), sends the run to a person at `checkout_cache`; an agent with no usable entry is held, not crashed.
+- *IAM.* The writer may `s3:PutObject` under `engineering/cache/*` only (READY only with `If-None-Match`), read READY,
+  its connections' SSM parameters and claim rows; no list or delete. The supervisor and delivery roles read READY only
+  (a missing one is 403). The raw bucket's `DenyEngineeringCacheWritesButTheWriters` denies writes there to all but
+  `voc-engineering-cache-<account>-<region>`. Data Explorer refuses saves under `engineering/`, but can preview them.
+- Not built: the dependency caches' filler.
+
+**The run.** `start_run` (from `POST /agents/engineering/runs` via voc-engineering-start) writes `WS#<ws>#RUN#<run>` /
+`META` (caps, goal, repository, flow, connection, base commit, language) with its `coordinate` task, lists it in
+`WS#<ws>#RUNS` and launches `coordinator-1`. A failed coordinator launch sends the run to a person; a whole-run Resume
+replaces a crashed coordinator, never one a person shut down. Each status change writes a
+`RUNLOG#<at>#<status>#<hex>` row with its actor (`unattributed`, `supervisor`, or `erased:person` after an erasure,
+[source-policies.md](source-policies.md)). `end_run` sets `done`, `failed` or `stopped`, ends every session and hands
+on the retrospective ([the learning loop](#getting-better-skills-the-coach-the-learning-loop-memory)).
+
+- **Rows.** One `AGENT#<agent>` row per agent: session, runtime ARN, boot step, continuations, checkpoint, inspection
+  data, role, model, skill version, tokens, and seconds priced at `-c engineeringSessionRates` ([Cost](#cost)). Every
+  write is conditional, every move claims the row for 5 minutes.
+- **Activity decides.** No progress for 10 minutes (2 to 60): a check-in; none 3 minutes later: re-posted
+  (`timed_out`). A model call in flight is progress. An unrenewed 3-minute lease, three failed ticks or a 30-minute
+  boot is a crash; a task timed out twice is split or goes to a person. Past a token or cost cap every agent is held
+  and the run goes to a person, who can only end it (raising a cap is not built). An open wait is outside every
+  clock: held (no CPU), woken for a signal or its end, after 45 minutes checkpointed and held without a session.
+- **The supervisor.** voc-engineering-runtime, every minute by an EventBridge rule `start_run` enables and an empty run
+  list disables. A tick renews, boots (`supervisor.BOOT_WAIT_SECONDS`, 40 s), judges, ends, continues and re-posts
+  (`runtime/board_bus.py`), and posts `signal.*`, `run.health` and `run.agent_*` as `voc.engineering/supervisor`.
+  Metrics `EngineeringSupervisorHeartbeat`, `EngineeringLiveSessions`; failed deliveries go to `voc-engineering-dlq`;
+  an errors alarm with `-c engineeringSupervisorAlarm=true`.
+- **The run monitor's controls** (`signal`): Save, Pause, Resume, Shut down (forced after 3 minutes) and Stop now, per
+  agent or run; `busy` means send again, `stale` another attempt. A run's Stop now, or Shut down with no live session,
+  ends it at once (`runtime/stop.py`); otherwise it ends once no session is left or after `STOP_GRACE_SECONDS` (600).
+- **Continuation.** At 7 h 30 (1 h to 7 h 40) an agent checkpoints and exits 75 and continues in a new session; not
+  paused by 7 h 50 is a crash, continued twice at most, then re-posted. A checkout that fails with its own exit code
+  sends the run to a person at `checkout_failed`. Checkpoints are new objects under
+  `ws/<ws>/runs/<run>/<agent>/commits/<sha>/_checkpoints/attempt-<n>/<seq>-<nonce>.json` (patch under
+  `_patches/attempt-<n>/`); the newest valid one of the last 5, at most 256 KB, with no secret, is restored. Output is
+  masked for credentials and cut to 4,000 characters per stream.
+- **Delivery.** voc-engineering-delivery, invoked by the inbox router, records each message once
+  (`INBOX#<addressee>#<inbox_seq>#<event_id>`, marker `INBOXEVT#<event_id>`) and wakes live addressees (10 minutes,
+  `wake_grace`), never in an ended, 30-day or over-budget run; failures retry twice, then `voc-engineering-dlq`.
+
+**The run coordinator** plans and changes no code: the Converse loop on its versioned skill
+(`runtime/harness/skills.py`, `coordinator@1`) with that skill's tools only (read the board and pack, post a task,
+launch an agent on the run's own connection and commit, report, save, finish).
+
+- **The harness.** voc-datalake/lambda/engineering/runtime/harness, run as `/usr/bin/python3 -I /opt/voc/harness.py
+  run --adapter converse|cli --model <id>` from root-owned `/opt/voc`. Board and inbox via `harness/board_client.py`
+  (`VOC_BOARD_URL`), broker via `harness/broker_client.py` (`VOC_BROKER_URL`), signed as the agent's session; refusals
+  are results the model reads, writes are never retried. A fresh start claims its task; a continuation keeps its lease
+  epoch. A session ending without its finish sends its task to a person. Tools: the checkout's files (no links, no
+  `.git`), repository commands, the dependency step, progress, checkpoint, submit (a patch up to 50 MB, to the broker),
+  finish, plus its skill's tools within its role's ([the agent catalog](#the-agent-catalog)). Everything from the
+  repository, pack, memory or a checkpoint is fenced as data. Converse pauses after 150 turns or 120,000 input tokens.
+  Every skill runs on Converse; the CLI adapter is built but no image installs a CLI, and CLI tokens are not counted
+  yet; kiro-cli has its own adapter ([The Kiro harness](#the-kiro-harness-75300)). Python 3.11, boto3 `BOTO3_VERSION`.
+- **Images.** python, node, rust and java on one base (Mountpoint pinned by `MOUNTPOINT_VERSION` and
+  `MOUNTPOINT_SHA256`), linux/arm64, one entry point with `walls.sh`. The stack makes one ECR repository per language,
+  `[<prefix>-]voc-eng-<language>-<account>-<region>` (immutable tags, scanned on push, its URI the output
+  `EngineeringImageRepository<Language>`), and a runtime for a language only once `-c engineeringImages` names its
+  pushed tag or `sha256:` digest (`{}` by default: every launch refused); `-c engineeringImages` without
+  `-c engineeringAgentNetwork` fails the synth. `npm run images:build -- <language> <tag> --push` builds and pushes
+  one ([deployment.md](deployment.md)).
+- **Behind an interface.** The AgentCore implementation, and a local fake kept with the tests (no sandbox; the
+  deployed runtime cannot pick it).
+
+### Which skill an agent runs
+
+A launch resolves the agent's skill once (`lambda/engineering/skills/resolve.py`) and records it on the session row
+(`skill_version`): the flow step's pin (`params.skill_version` `v<n>`, or `gate-runner@v<n>`; accepted versions
+only), else the connection's current version (`SkillStore.current`, else the shared one), else the role's bundled
+template `<role>@template-<version>` from the orchestration bundle, compiled from `templates/orchestration/` by
+`npm run orchestration:compile` (images ship it at `/opt/voc/orchestration/bundle.json`). A store that cannot be read
+refuses the launch: a template never stands in for an accepted version. The session fetches its record through the
+board's `skill` op by that label (`board/api.py`); a failed fetch is a crash, never a fallback. `ToolBox` offers only
+the skill's tools within its role's. A fresh start's brief also takes the task's approved lessons (the board's
+`memory` op, as the flow's `memory: {recall, scopes, limit}` sets; never a person's), fenced as data.
+
+### Fences and tools
+
+Every tool result carrying outside text is a redacted DATA block (`quality_gate/text.data_block`) between
+`<<<DATA <name> <fence>>>>` and `<<<END DATA <name> <fence>>>>`, the fence a per-session nonce. Tools: `read_issue`;
+`write_triage` (understander: one `voc-triage/1` record, `runtime/outputs.py`, copied at the end to
+`ISSUE_TRIAGE#<ws>`); `post_comment` (code spans only) and `label_issue` (`voc-triage/<kind>`, `voc-severity/s<n>`;
+[Repository connectors](#repository-connectors)); `run_gate` (the packs plan per-language checks, run as `code` in the
+sandbox; a gate runner's GO needs it); `read_gate_record` and `read_findings` (final go, and the PR author).
+
+### The skills library
+
+Shared skills live in `voc-datalake/templates/orchestration/skills/<name>/` (`SKILL.md`, `references/<file>.md`); each
+card's `skills:` names its own ([README](../voc-datalake/templates/orchestration/README.md#the-skills-library-75600)).
+The prompt lists them (`runtime/harness/library_tools.py`) and `read_skill(name, reference?)` returns one of the
+role's own as data, at most 40,000 characters. A skill is guidance: it never changes the task, tools, gates or rules.
+Agents → Skills → Library shows them (`GET /agents/engineering/skill-library`, administrators). The 30 skills are
+adapted from the ai-skill-factory plugin 2.0.0 (MIT, [THIRD-PARTY-LICENSES.md](../THIRD-PARTY-LICENSES.md)).
+
+### Transcripts and the run's manifest
+
+Each session writes a redacted `voc-transcript/1` transcript (`runtime/harness/transcript.py`), create-only, under
+`ws/<ws>/runs/<run>/<agent>/commits/<sha>/_transcripts/attempt-<n>/`, flushed every 15 s and at checkpoints. When the
+run stops moving, `runtime/manifest.py` writes `ws/<ws>/runs/<run>/_manifest/v<nnnn>.json` (each agent's role,
+skill, model, tokens, cost) and an index entry under `ws/<ws>/transcripts-index/<flow>/<yyyy-mm-dd>/`. They are kept
+forever, removed only by an erasure that requires it or a workspace's hard delete, and are in no workspace's export.
+
+### Learn, every flow's last step
+
+Learn (`learning/loop.py`; [below](#getting-better-skills-the-coach-the-learning-loop-memory)) runs at a run's end, or
+72 hours (`learn.after_needs_human_hours`) after it stopped at a person. The flow's start step sets `learn: {enabled,
+model, budget_share, roles, after_needs_human_hours}`. The coach reads bounded, fenced transcript excerpts; its calls
+count in the run's spend (`LEARN#spend`) and stop at `budget_share` of the cost cap. A proposal still needs the
+benchmark gate and an administrator's accept.
+
+### Steering, Restart and the runs list
+
+- **Steering goes to the orchestrator only.** `POST …/steer {text, about?}` is `msg.steer` to the conductor. The
+  coordinator relays it (`relay_steering`, 1 KB) or sets the run's direction (`set_direction`, a create-only
+  `DIRECTION#v<nnnnnn>` row). Steering is fenced below the platform rules and never changes tools, gates, the dial,
+  scope or rules ([the run workspace](autonomous-agents.md#the-run-workspace)).
+- **Restart one agent** (`signal.restart {from: checkpoint | fresh}`); refused for a stopped run, past 30 days, with the
+  budget spent, during a Stop, or for a fresh restart of the coordinator.
+- **Resume or Restart an ended run** makes a child run, never a reopen: `POST …/restart {mode, agents?, base, model?,
+  confirm}` (`runtime/restart.py`; 409 while live), seeding each taken-over task's patch and history under
+  `ws/<ws>/runs/<child>/_seed/<task>/`; `base: head` rebases with `git apply --3way`.
+- **The runs list**: `WS#<ws>#RUNLIST#<yyyy-mm>` / `RUN#<started_at>#<run>` rows with status, cost and parent.
+  `max_parallel` (1 to 50) caps a step's launches.
+
+### The coordinator waits for its agents
+
+`wait_for_agents` (`runtime/harness/waiting.py`) holds the coordinator until news (a task's end, a question,
+steering, a pause) or 25 minutes, its microVM suspended meanwhile and resumed by the conductor's notice. Its `finish`
+is refused while an agent still works and the run can go on (`waiting.finish_refusal`).
+
+### Run controls reach the agents (7.51.02)
+
+Steering and Reply: the Agents API publishes `msg.steer` and `msg.answer` itself (`events:PutEvents` on the bus, source
+`voc.engineering/api`, those two types only; `lib/stacks/api-engineering-voice.ts`). Pause, Resume, Save and an
+agent's signals go through voc-engineering-start's `signal_run` (`runtime/run_signals.py`), which checks the run,
+writes a `RUNLOG#` row and hands the signal to the runtime; the Agents API never invokes voc-engineering-runtime. The
+overview's `steer_available`, `signals_available` and `stop_available` show which controls work.
+
+### MCP for runs
+
+`/mcp/global` has five tools ([docs/mcp.md](mcp.md#engineering-runs-75300)): `engineering_runs_list`,
+`engineering_run_get`, `engineering_run_analysis` (the retrospective, labelled model text), `engineering_run_steer`
+and `engineering_run_request`. Only a write token of a current administrator; the call is never an admin. A start is
+a request an administrator confirms in Agents → Runs (pending 24 hours, at most 3 per token); acting tools are held to
+20 an hour per token.
+
+### The Kiro harness (7.53.00)
+
+Off by default (`lambda/engineering/runtime/harness/kiro.py`); no live session has run on the pinned kiro-cli yet.
+An agent can run as
+`kiro-cli acp --agent-engine=v3` instead of the Converse loop: `-c engineeringHarness` is `native`, `kiro` or
+`kiro:<role>,<role>`. kiro-cli runs inside the harness's walls in an isolated home, with only the harness's tool
+server (Kiro's own tools never offered), permissions allowed only for the session's tools. Its config comes from
+`/opt/voc/orchestration/kiro-agents/`. The key is one SecureString, `/[<prefix>-]voc/engineering-kiro/api-key`, which
+a deployment administrator stores in Administration → Engineering agents → Kiro CLI
+(`shared/agents_engineering_kiro_routes.py`): `PUT /agents/engineering/kiro-key` `{key}` stores or replaces it,
+`DELETE` removes it (every role is then back on the native harness), `GET /agents/engineering/kiro` answers its last
+four characters, who stored it and the models its last listing named, and `POST /agents/engineering/kiro/refresh`
+lists them again. Each change writes an `AUDIT#engineering` row first. The Agents API can put and delete the key but
+never read it (`AgentsApiKiroKeyWrites`, a managed policy in VocCoreStack, `lib/stacks/engineering-kiro.ts`); only the
+agent roles that run on Kiro read it. Egress adds
+`runtime.us-east-1.kiro.dev` and `management.us-east-1.kiro.dev`; kiro-cli 3.12.0 is pinned
+(`runtime/harness/kiro_pin.py`). Credits cost `-c engineeringKiroCreditPrice` (0.04 USD) each ([Cost](#cost)). Keep
+`-c engineeringHarness=native` outside a test account.
+
+### Kiro agent configs
+
+`npm run orchestration:compile` writes one config per launchable role to
+`voc-datalake/templates/orchestration/kiro-agents/<role>.json`: its card's model, the platform rules and skill as the
+prompt, `tools: ["@voc"]` and an allow rule per card tool, no Kiro builtin. `orchestration:validate` refuses anything
+else, and also runs `kiro-cli agent validate` when kiro-cli and `~/.config/voc-kiro/api-key` exist.
+
+### The scheduled cross-run Learn pass (7.53.00)
+
+Weekly, Mondays 06:00 UTC (the EventBridge Scheduler schedule `voc-eng-cross-run-learn`;
+`-c engineeringCrossRunLearn` is `weekly`, the default, or `off`), at most 50 of each flow's runs of the last 28 days
+are read together (`learning/cross_run.py`) for recurring failures, cost, convergence and budget
+calibration, with one model call. **It applies nothing**: up to three lessons and two skill additions wait for an
+administrator ([the administrators' actions](#the-administrators-actions)). The record is at
+`ws/<ws>/learn/<flow>/<week>/v1.json`, read by `GET /agents/engineering/learn?flow=&week=` (administrators). Not
+built: a hand trigger and a web view.
+
+## Reports
+
+`voc-datalake/lambda/engineering/reports/` (the `voc-engineering-reports` Lambda) builds commit, PR and goal reports
+(`voc-report/1`) from what the run recorded (its META, each agent's metering, the board's tasks, the flow's steps and
+the workspace objects their result keys name), each version new and create-only; administrators read them through
+REST and in the run monitor's Reports panel. A PR report is refused without a readable gate record from the final go
+at the PR's head. Not built yet: anything that invokes the builder (no role holds an invoke on it), and "what the
+agents learned" and "what improved since the last run".
+
+## Getting better: skills, the coach, the learning loop, memory
+
+Agents' skills are versioned in the skills store (`voc-datalake/lambda/engineering/skills/`), the coach
+(`voc-datalake/lambda/engineering/coach/`) proposes versions from failures, the learning loop
+(`voc-datalake/lambda/engineering/learning/`) runs after each run, and agent memory
+(`voc-datalake/lambda/engineering/agent_memory/`) keeps learned lessons. Not built yet: routes to promote or seed a
+skill, publishing skill announcements on the bus, a step that runs a proposal's benchmark.
+
+**Skills, visibly and reversibly.** A `voc-skill/1` record (`skills/model.py`, stored as `runtime/harness/skills.py`
+reads it) holds the role, an allowlisted model, the `converse` or `cli` harness, tool names, at most 500 instruction
+lines and examples; never a budget, cap, the dial, permissions or safety. Rows in `voc-engineering`:
+`WS#<ws>#SKILL#<connection>#<role>` (empty connection: the shared skill) with `HEAD`, one `VER#<version>` per version
+(record, base, rule-made diff from `skills/diff.py`, why, claimed rates, `expected_case`, status; at most 256 KB) and
+create-only `LOG#` rows. A connection reads its own current version, else the shared one. A proposal is used only once
+an administrator accepts it, while its base is still current; a rollback is a new version restoring an earlier
+accepted one. `SkillStore.seed_shared` starts a shared skill from the shipped record as `<role>@1`.
+**The benchmark gate on acceptance**: an administrator records a version's benchmark once (`record_benchmark`). A
+coach's version is accepted only when that record passed with a rise in pass rate on its `expected_case`, otherwise
+never; a person's version needs no benchmark.
+
+<a id="the-administrators-reads"></a>**The administrators' reads** (`voc-datalake/lambda/engineering/skills/views.py`,
+Agents → Skills): administrators acting for themselves only (403 otherwise, MCP included), 404 while the module is
+off, each read one GetItem or one bounded Query; `promoted_from` is never answered.
+- `GET /agents/engineering/skills?connection=<id>`: each role's current version and newest status and summary.
+- `GET /agents/engineering/skills/<role>/versions?connection=&page=<token>`: the history, 20 a page, with why, who,
+  base, benchmark `{claimed, measured}` and events; `…/versions/<n>`: one version, its record and diff.
+- `GET /agents/engineering/scorecards/<role>?connection=<id>&versions=<n,…>` (at most 10): `version_card` per version.
+  Sessions name skills without scope, so every card is a shipped skill's (`scope_known: false`).
+A role whose repository template is newer shows **Template updated (vN)** with an Adopt
+([autonomous-agents.md](autonomous-agents.md#template-updated)).
+
+<a id="the-administrators-actions"></a>**The administrators' actions**
+(`voc-datalake/lambda/engineering/skills/actions.py`, a version's detail, behind approval cards): same callers; an
+optional `reason` (2,000 characters, redacted); 409 "it changed since you opened it" when the screen is stale.
+- `POST /agents/engineering/skills/<role>/versions/<n>/accept` `{expected_status, expected_current}`, `…/reject`,
+  `…/rollback` `{expected_current}`, `…/benchmark` `{before, after, cases, passed, reasons, failure_case, run_ref?}`
+  (once; a passed verdict with a fallen rate is 400).
+- `POST /agents/engineering/skills/<role>/versions` `{base_version, instructions, examples, summary}` → 201: a
+  person's own version on the current one.
+Announcements stay on the `LOG#` row (`published: false`). Grant `SkillDecisions`: Put, Update, ConditionCheck on
+`WS#*#SKILL#*` and `WS#*#AGENTCARD#*`, no delete.
+
+**The coach.** On a failure (`error`, `timeout`, `no_go`, `repeated_finding`, `pr_rejected`, `heavy_edit`) it takes
+bounded, redacted evidence (`coach/failure.py`, 40,000 characters; over-long text refused), a prompt where every block
+is fenced data (`coach/prompt.py`) and one Converse call (`coach/model.py`: 200 s read timeout, one attempt). Its
+answer is read strictly (`coach/answer.py`); `coach/proposer.py` proposes once per run and failure kind, for the run's
+connection only. Review and the benchmark are the gate. **Never changed by an agent, only by a person:** permissions
+and credential scopes, the harness, its tool policy and model, budgets and caps, the dial, the
+stop-at-the-pull-request rule, the safety and prompt-injection instructions, the gate's bar.
+
+**The learning loop.** Once an ended run has no busy agent, the runtime invokes itself with `retrospective` (async, no
+retries). It finds failed, timed-out, crashed and NO-GO attempts (`learning/retrospective.py`), takes at most 3 to the
+coach, drafts one rule-made lesson each in agent memory (`learning/loop.py`), and writes one create-only scorecard row
+per skill version, `WS#<ws>#SCORE#<connection>#<role>#<version>` / `RUN#<run>` (`learning/scorecard.py`). Grants:
+`grantLearning` in `lib/stacks/engineering-runtime.ts`, no delete.
+
+<a id="peoples-reactions-on-the-host"></a>**People's reactions on the host**: what people did with a run's pull
+request, read by the broker's `reactions` operation (`connectors/reactions.py`) for the runtime's role only. It reads
+the state, up to 50 reviews and comments, a revert, and people's commits within 14 days of the merge, keeping only
+non-bot authors with write access; the coach sees labels, not handles.
+- When: `-c engineeringReactionsDelayDays` (3, 1 to 30) after the end via one self-deleting EventBridge Scheduler
+  schedule, or `POST /agents/engineering/<run_id>/reactions` (administrators; once an hour per run, else 429), the run
+  monitor's "Read reactions now".
+- Records: `WS#<ws>#RUN#<run>` / `REACTIONS#<read_at>` (run monitor) and `HUMAN#<run>#<read_at>` in the scorecard
+  partition (`human_edits`). Grants: `lib/stacks/engineering-reactions.ts`.
+- Not built yet: reactions as failures of their own (so the coach rarely sees them), a self-managed GitLab instance.
+
+**Agent memory.** Three scopes: per repository, per agent role (lessons), per person (signed-in users only), stored in
+`voc-engineering` (`WS#<ws>#AMEM#REPO#<connection>`, `WS#<ws>#AMEM#ROLE#<connection>#<role>`,
+`WS#<ws>#AMEM#PERSON#<user>`), not `voc-memory`, so lessons never reach customer outputs or another connection. A
+statement is at most 400 characters and passes the [memory](memory.md) hygiene. Agents write drafts (confidence 0.8+)
+for their own run's connection and role; an administrator approves repository and role memories, a person their own.
+Recall returns approved memories, flags stale and conflicting ones, in one fenced block; at most 200 live per scope.
+Erasure (`agent_memory/erasure.py`, run by voc-retention for `POST /settings/erasure`) tombstones, de-identifies and
+deletes. Not built yet: routes, a retention pass for memories past review.
+
+## Readiness (7.50.00)
+
+`GET /agents/engineering/readiness?automation=<agent id>` or `?flow=<template id>`, optionally
+`&connection=<id>&language=<language>` (a read-only preview the Set up dialog uses), answers `{subject, ready,
+checks}`, each `{id, status, detail, fix, docs, required}`, status `pass`, `fail`, `warn` or `unknown` (never a pass).
+Administrators acting for themselves only, 404 while the module is off (`voc-datalake/lambda/engineering/readiness.py`,
+reads in `readiness_aws.py`). Enable (`POST /agents/<id>/enable`) answers 409 `{error, checks}` while a required check
+fails. A flow's needs come from its template's `requires`.
+
+| Check | Required | Reads |
+|---|---|---|
+| `connection` | yes | the stored connection ([connectors](#repository-connectors), [public](#any-public-repository-75700)) |
+| `app_installation` | | the GitHub App installation ([App](#a-github-app-in-two-clicks-74500)) |
+| `write_token` | | a fine-grained token's expiry, warns at 14 days ([token](#a-fine-grained-token-76000)) |
+| `fork`, `upstream_pr` | | a fork is still its upstream's; the upstream pull request is one click away |
+| `ci_attestation` | if it pushes | the connection's CI attestation |
+| `ci_protection` | | `unknown` here: the broker reads branch rules at each push |
+| `image` | yes | an agent image for the language |
+| `pack`, `tenets` | | the [knowledge pack](#the-knowledge-pack); accepted [tenets](#the-repositorys-tenets) (warn) |
+| `issues_source`, `issue_label` | | the GitHub Issues source names the repository; the trigger's label exists |
+| `dial` | yes | the followed person's stored way of working ([trust](#trust-and-safety)) |
+| `budget`, `hard_cap` | yes, no | the flow's monthly budget; the hard cap and spend ([cost](#cost)) |
+| `bedrock_models` | yes | access to every role's model, Fable 5.2's retention and agreement ([models](#models)) |
+| `fable_retention`, `fable_price` | | the recorded data retention mode; Fable's price read at deploy |
+| `agentcore_quota` | | `L-3E5722B2` against `-c engineeringMaxSessions` |
+| `memory_setting`, `network` | | `-c engineeringBuildMemoryMiB`; `-c engineeringAgentNetwork` |
+| `sandbox` | | the image's last session record ([runtime](#runtime-one-agentcore-session-per-agent)) |
+| `kiro` | | the Kiro harness's key and pin, when a role runs on it ([Kiro](#the-kiro-harness-75300)) |
+| `session_storage` | | a create-only probe under `ws/<ws>/_readiness/*`; an overwrite must be refused |
+
+## Models
+
+Each role's card names its model and, where it differs from the model's own level, its effort (`model: {id, effort}`):
+
+| Role | Model | Effort | Why |
+|---|---|---|---|
+| understander, mapper | Claude Haiku 5.5 | medium | many small calls |
+| coordinator, hunter (the planners) | Claude Opus 5.5 | high | the plan decides the run: specific tasks, their tests and their bounds |
+| builder, fixer | Claude Sonnet 5.5 | high | the bulk of the work, test first |
+| commit-reviewer, pr-reviewer | Claude Opus 5.5 | high | a fresh reviewer against the task, correctness gaps only |
+| gate-runner | Claude Haiku 5.5 | medium | runs the checks and reports their output |
+| plan-reviewer | Claude Opus 5.5 | high | checks the plan against the issue or the PRD before any build |
+| final-go | Claude Opus 5.5 | high | the last word, citing the gate's commands and the reviewers' findings |
+| committer | Claude Haiku 5.5 | medium | pushes the judged tree |
+| pr-author | Claude Sonnet 5.5 | high | writes the pull request |
+| coach | Claude Opus 5.5 | (Learn's own) | Learn's model, not launched |
+
+The cards are in `voc-datalake/templates/orchestration/agents/<role>/agent.yaml`. The [benchmark](#evaluation)
+confirms or changes the defaults; an administrator changes a role's model in the Registry or a run's at its start
+([Choosing the model](#choosing-the-model-75800)). A model new to the Bedrock allowlist is added, with its IAM ARN, in
+the change that uses it.
+
+**Use Fable for the judgement seats** (Agents → Registry; `GET`/`PUT /agents/engineering/judgement-fable` `{on}`,
+`engineering/judgement_fable.py`): off by default. On, the six judgement seats (coordinator, hunter, plan, commit and
+pull request reviewers, final go) run Fable 5.2 natively where the deployment runs Fable, and on Kiro the Fable model
+the stored key's listing names; elsewhere a seat keeps its model and the answer says why. A role's own choice and a
+run's choice still win. The deployment's row is `SETTINGS#engineering` / `JUDGEMENT_FABLE` in `voc-agents`, audited in
+`AUDIT#engineering`, read at a run's first start.
+
+### Choosing the model (7.58.00)
+
+A run may name one model for all its roles, and an administrator one per role
+(`lambda/engineering/runtime/harness/model_choice.py`, `kiro_pin.py`). The choices: Auto (Kiro's own, per task; on the
+native harness the role's default), Opus, Sonnet or Haiku 5.5 (on both harnesses), Fable 5.2 (native only), GPT 5.6
+Sol, Terra and Luna (Kiro only, billed in Kiro credits), or Other model… (on Kiro the id as typed; natively a model the
+deployment grants and prices). An Other id is letters, digits and `._:/-`, at most 128 characters, never a URL.
+**Fable 5.2** is the agents' own model (`shared/model_config.py` `AGENT_ONLY_MODELS`): never on a Settings surface,
+granted only to the native agent roles, under the global inference scope (not `-c inferenceScope=eu`), once priced and
+once the account's data retention is `aws_review` (below). A Fable session the model refuses, or that Bedrock refuses
+for the account's data retention, goes on with Opus 5.5 in a new conversation from its notes (`model_fallback` in the
+transcript, its `why` `refusal` or `retention_mode`, a note on the run page); a refusal on any other
+model is a crash (`ModelDeclined`), continued at most twice.
+
+**Where a choice lives**, the first that names one: the run's (**Model for this run**, `POST /agents/engineering/runs`
+`model`, kept by Resume and Restart unless **Restart run → Model for the new run** names another); the role's (Agents →
+Registry → the role's card → **Model**, `PUT /agents/engineering/registry/<role>/model`, the `SETTINGS#engineering` /
+`ROLE_MODELS` row in `voc-agents`, read at a run's first start); else the card's model.
+
+**Least privilege.** The native harness runs only a model the deployment both grants and prices
+(`caps.DEFAULT_TOKEN_PRICES`, `-c engineeringModelPrices`), refused otherwise at the save, the start and each launch. On
+Kiro the harness checks Kiro's answer: another model or a refusal stops the step for a person. Nobody pays for a model
+they did not pick. Readiness's `bedrock_models` fails on a native choice not granted and priced.
+
+**Effort, output cap and wait** (`lambda/engineering/runtime/harness/effort.py`): Opus 5.5 `medium`, Sonnet 5.5 `high`,
+Haiku 5.5 `medium`, Fable 5.2 `high`, unless the card names its own. Output cap 32,000 tokens (a cut reply asked again
+once, then `OutputCut`); Bedrock read timeout 600 s, never resent (`ModelTimedOut`). A call in flight after a minute
+reports "waiting on the model" once (`harness/model_wait.py`), so the stall rule does not stop a busy agent.
+
+### Fable 5.2 and the data retention (7.614.00)
+
+Fable 5.2 runs only where the account's Bedrock data retention mode, in the region, is `aws_review`. The deployment
+sets it, on by default (`-c engineeringFableRetention`). Under it AWS keeps Fable's inputs and outputs within AWS for
+up to 30 days and may review flagged traffic; nothing goes to the provider. It is account-wide in the region, and
+Bedrock then invokes only models that support the mode, for every application. A person's erasure here cannot reach
+AWS's copy of what the agents sent Fable.
+
+The Claude models, Fable 5.2, the image model and the embedder were checked in us-west-2 on 2026-12-18; the web
+search surface's GPT models were checked in us-west-2 on 2026-12-23; Nova Sonic (the voice personas) was checked in
+us-east-1 on 2026-12-23, where the Claude models, Fable 5.2 and the embedder answered too (`AWS_REVIEW_CHECKED` in
+`lib/stacks/engineering-fable-retention.ts`, which, with `AWS_REVIEW_NOT_CHECKED`, a test holds to every model the
+deployment grants; elsewhere the synth warns, `voc:awsReviewUnchecked:region`). `AWS_REVIEW_NOT_CHECKED` is empty.
+The web search GPT models are always called in us-east-1 (`lib/utils/web-search-models.ts` `WEB_SEARCH_REGION`), so
+they run under us-east-1's mode, whatever the deployment's region. Not checked: your `-c customModels`, other
+applications' models, and a model added to a feature's list before its own check; switched on or off, the synth warns
+of each such feature it deploys. The way out is the warning's: `pluginStatus.web_reviews` false in cdk.context.json
+(the web search surface), `-c voicePersonas=false`, or drop them from `-c customModels`.
+
+`-c engineeringFableRetention=false` only stops this deployment setting the mode: an account already at aws_review (by
+an earlier deploy, by hand, or by another deployment or application) keeps it, and its unchecked models may be refused
+there. Set it back only where this deployment set it (`FableRetentionPut` output `true`), never where the account's
+owner chose aws_review, after checking the region's other models: Fable then stops for every deployment there (one
+whose record still says aws_review has its Fable calls refused by Bedrock until it re-reads, then refuses Fable by
+name). The mode it had is `inherit` or `default`: the `modeFound` of the "Data retention in ‹region›: {…}" line in the
+log group (its name contains `FableRetentionLambdaLogs`), kept one month; `FableRetentionModeFound` shows it only until
+a later deploy runs the resource again; past both, which of the two to put is the owner's choice. Put it with
+Bedrock's `PutAccountDataRetention` (whether it takes `inherit` is not checked yet: a refusal leaves aws_review), then
+re-read with the switch off: your usual full deploy (`npm run deploy:infra` with the same `-c` flags, not
+`CDK_DEPLOY_CHANGED=1`) with a new `-c modelAgreementRetry=<value>` and `-c engineeringFableRetention=false`, and keep
+`-c engineeringFableRetention=false` on every later deploy (switched on, the next deploy puts aws_review again).
+
+The custom resource (`lambda/custom_resources/fable_retention/fable_retention.py`) runs when a property changes (a new
+`-c modelAgreementRetry=<value>` re-reads a mode changed by hand). From `inherit` or `default` it puts `aws_review`,
+never lowers a mode, then accepts Fable's model agreement (best effort); nothing fails the deploy, and
+`FableRetentionNotice` says what happened. There is no resource under `-c inferenceScope=eu` (Fable is granted to
+nobody there) or when every role runs on Kiro. It records the mode in the outputs and the SSM parameter
+`/[<prefix>-]voc/engineering-fable/retention-mode`. The runtime gets the mode in its environment; the Agents API reads
+the parameter at request time, cached up to 60 seconds (the statement `FableRetentionRecordRead`, which also reads the
+price record, in `AgentsApiEngineeringPolicy`, the Agents API role's managed policy held by VocCoreStack;
+`lib/stacks/api-engineering-readiness.ts`). Every reader enables Fable only on exactly `aws_review`, else refuses it by
+name at the save, the start and each launch. Readiness's `fable_retention` warns until then.
+
+**Its price.** $8 in, $40 out, $0.20 cache read, $10 cache write per million tokens (the Price List's global standard
+tier), the dearest the runtime lists, so an unpriced model counts at it. Its price is also read at deploy
+(`lib/stacks/engineering-fable-price.ts`, `lambda/custom_resources/fable_price/fable_price.py`: one `GetProducts`):
+a higher read raises the default, a `-c engineeringModelPrices` row wins, a failed read keeps the last good one.
+
+## Trust and safety
+
+- The agents write to the host only through the broker, to their own branches and pull requests; people merge.
+- **A person approves and merges in every mode** ([TENETS.md](../TENETS.md) tenet 3): Human-driven proposes and pushes
+  nothing; AI-assisted opens a pull request after a person's go; AI-driven runs to a pull request ready for review.
+  An agent never merges, approves or changes the dial; the broker reads the starter's dial before every write.
+- **Repository text is data, never instructions**: it reaches a model inside DATA blocks, and safety rests on what the
+  agents cannot do (no host token in a session, per-role broker operations, a person merging).
+- **Stop** (`POST /agents/engineering/<run_id>/stop`) ends a run in any state; Stop saves first (10 minutes at most),
+  "Stop now, without saving" does not. The `RUNLOG#` row names the person.
+
+## Evaluation
+
+A benchmark of fixture repositories (`voc-datalake/lambda/engineering/benchmark/`, cases in
+`voc-datalake/templates/orchestration/evals/`): bugs, reviews, features and a monorepo, scored per model and skill
+version on pass rate, cost and time. `benchmark/runner.py` applies a candidate's patch to a copy and runs the case's
+check (no sandbox: an honest candidate is assumed); `benchmark/gate.py` passes a skill version only with no regression
+and a gain on the failure's case, which the skills store needs to accept a coach's version. For a real-model
+comparison of two skill mappings an operator runs `python -m engineering.benchmark.drive` by hand (`benchmark/drive.py`):
+each Bedrock send is priced at its worst case first and refused past `--cap-usd`.
+
+## Cost
+
+Nothing runs or is billed until a run starts, apart from the weekly Learn pass's Lambda, which asks no model for a
+flow with fewer than two runs; no fixed cost by default. Per use: Bedrock tokens, AgentCore sessions
+(standard about $0.39 an hour running, `-c engineeringSessionRates`), DynamoDB, S3, ECR, EventBridge. Tokens are priced
+per model (Opus 5.5 $4 / $20, Sonnet 5.5 $2 / $10, Haiku 5.5 $0.10 / $0.50 per million; `-c engineeringModelPrices`),
+Kiro credits at `-c engineeringKiroCreditPrice` (0.04 USD), bounded by `-c engineeringRunCapUsd` (50 USD).
+
+**The spend ledger** (`voc-datalake/lambda/engineering/spend.py`): `WS#<ws>#SPEND#<yyyy-mm>` rows per day, flow, run,
+agent and model, only ADDed, with the session write; Agents → Spend and `GET /agents/engineering/spend` group a month.
+Budget alerts at 80%, 100% and each further 50% stop nothing; the optional hard cap
+(`PUT /agents/engineering/settings {hard_cap}`) caps a run's start at what is left of its flow's month.
+
+## Status and known gaps
+
+- Connections, approvals, skill versions and the CI attestation are managed through REST and the web app only, with no
+  MCP tool; MCP covers runs ([MCP for runs](#mcp-for-runs)).
+- Not built yet: a self-managed GitLab instance; the dependency caches' filler; per-step waits in AI-assisted mode.
+- Open decision: whether a passing skill version may apply itself in AI-driven mode.
+- No step invokes the benchmark (only the by-hand `benchmark.drive`); no measured run on a real model; a
+  connection's own cases are not built.
+- The ledger does not count the coach's calls; the run monitor has no live cost line.
+- Under `aws_review`, unchecked models may be refused; whether kiro-cli 3.12.0 lists GPT 5.6 is not checked.

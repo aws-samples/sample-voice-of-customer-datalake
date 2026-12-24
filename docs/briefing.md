@@ -2,10 +2,13 @@
 
 Home (`/`) is each user's own morning brief: a greeting, three metric tiles, the brief's cards,
 "Things to do", the setup checklist and "How it works". The brief's settings live on
-**Account → Morning brief** (`/account?tab=briefing`), with every other personal preference
+**Account → Morning brief** (`/account/briefing`), with every other personal preference
 ([Account or Administration](account-vs-admin.md)). The brief is
 **off until the user subscribes or presses Refresh**. Nobody subscribed and nobody pressing
-Refresh means no model call and no build.
+Refresh means no model call and no build. The brief reads the deployment's data only, never a workspace's. The
+15-minute dispatch also reads two rows of voc-workspaces, the migration's freeze and the cut-over mark
+([Quiescence](multi-workspace.md#quiescence)): while the freeze is set, or once the deployment has moved, nobody is
+queued.
 
 ## Home layout
 
@@ -16,7 +19,7 @@ Refresh means no model call and no build.
 - **Agent decisions** (live, not part of the brief build): one warn card per autonomous agent
   whose last run stopped for a person (`stats.last_run_status = needs_human`), with the reason,
   the step and when it stopped. Admins get **Make the decision**, everyone else **Review the run**
-  (deciding is admin-only); both open `/agents/<id>?tab=runs`. Home reads the same `/agents`
+  (deciding is admin-only); both open `/agents/<id>/runs`. Home reads the same `/agents`
   query as the sidebar badge (refreshed every minute) and each waiting run. While these cards
   show, the brief's "agent runs waiting" row is left out of "Things to do". Each card has an
   **X** that closes it for that waiting run, for this user on every browser
@@ -42,7 +45,9 @@ Refresh means no model call and no build.
 dismissed | skipped, start_page: home | dashboard, guide: open | skipped, subscribe_prompt: shown |
 dismissed, dismiss_decision_run: <agent run id>}`, each optional, at least one; a PUT changes only
 the fields it names. The GET adds `hidden_until`, `updated_at`, `visible` (computed on the server
-clock), `dismissed_decision_runs` (the 50 newest closed run ids) and the first-run `signals`.
+clock), `dismissed_decision_runs` (the 50 newest closed run ids) and the first-run `signals`. It
+also takes and answers the person's role playbook (`playbook`, `playbook_done`) with its
+signals, and its signals are the request's workspace's ([playbooks.md](playbooks.md)).
 
 ## Which language
 
@@ -190,7 +195,9 @@ Preferences are stored on the user's own `USERCTX#{sub}` / `briefing` row.
 
 ## Act buttons
 
-Each card offers "Investigate", "Draft a PR/FAQ" and "Compare with last month", plus any action the
+Each card offers only the actions that fit it (`presetsFor`, `pages/Home/brief/briefCards.ts`): "Investigate" on
+every card but "Things to do"; "Draft a PR/FAQ" on a spike, urgent, trending or sentiment card; "Compare with last
+month" on a spike, trending, sentiment or "what's new" card; plus any action the
 card carries. A button calls `openAssistant({prompt, context})`, which opens a **new** assistant
 conversation with the prompt prefilled and the card's evidence ids on their own line. **Nothing is
 sent.** The user reads the prompt and presses send, because a card can lead to a write (plan mode).
@@ -204,14 +211,14 @@ The draft lives in memory only (`useAssistantUiStore.pendingDraft`) and is never
   personal call, never the shared org layer.
 - The org layer is shared only by users with exactly the same access.
 - Quotes are PII-redacted with the platform's redaction helper before they are stored.
-- The worker role reads, and writes only the brief rows. It has no Scan, and no DeleteItem
-  anywhere. Its exact DynamoDB grants are pinned in `lib/stacks/memory-agents-dynamodb-grants.json`
-  and enforced on every backend test.
+- The worker role writes only the brief rows, its scheduled-run row and the recalled memories' `last_used_at`. It
+  has no Scan, and no DeleteItem anywhere. Its exact DynamoDB grants are pinned in
+  `lib/stacks/memory-agents-dynamodb-grants.json` and enforced on every backend test.
 
 ## Try it
 
 1. Sign in, open Home, press **Refresh**. The button shows "Generating...", and the cards appear
-   when the build ends (polled every 3 seconds).
+   when the build ends (a push notice, or a poll every 3 seconds without push).
 2. Press **Refresh** again at once: "Your brief is up to date."
    Switch the app to Polski (Account → Preferences → Language & theme) and press **Refresh**: the brief is
    rebuilt in Polish. On Account → Morning brief, **Brief language** reads "Taki jak w aplikacji
@@ -220,6 +227,6 @@ The draft lives in memory only (`useAssistantUiStore.pendingDraft`) and is never
    prefilled. Nothing is sent until you press send.
    On a Radar card, **Open Radar** opens the Radar page for that brand, and a release card's
    **Sources** open the cited pages in a new tab.
-4. On Account → Morning brief (`/account?tab=briefing`), **Subscribe** at the next hour, turn
+4. On Account → Morning brief (`/account/briefing`), **Subscribe** at the next hour, turn
    **Email me the brief** on and confirm the AWS email. The
    brief arrives after the next 15-minute tick past that hour.

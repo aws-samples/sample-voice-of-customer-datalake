@@ -9,10 +9,16 @@ ready to be emailed for feedback.
 
 Pages: **Feedback boards** in the sidebar (Listen section, `/feature-requests`) lists the boards as cards for app
 users; `/feature-requests/{slug}` is one board. People who only use boards sign in at `/board` (the boards they
-may use; one board opens directly) and `/board/{slug}`. An open request is `?request=<id>`; the list's search,
-status filter and sort are `?q=`, `?status=` and `?sort=`. Admins create and configure boards in
-**Administration → Privacy & access → Boards** (`/admin?tab=access&section=boards`), which also holds the company
-domains.
+may use; one board opens directly) and `/board/{slug}`. An open request is a path, `/feature-requests/{slug}/{id}`
+(`/board/{slug}/{id}`); a request known only by its id (a document's `[FR:<id>]` citation, Insights) is
+`/feature-requests/requests/{id}`, which opens it on its board; the Insights tab is `/feature-requests/insights`
+(`login`, `boards`, `insights` and `requests` are reserved slugs). The list's search, status filter and sort stay
+in the query, `?q=`, `?status=` and `?sort=`, as do Insights' `?board=&days=`. No query link of 7.09.04 and earlier
+(`?request=<id>`, `?tab=insights`) is redirected ([Addresses](document-canvas.md#addresses)).
+A signed-out visitor of a board signs in at `/board/login/{slug}[/{id}]` and lands back on it. Admins create and
+configure boards in **Administration → Privacy & access → Boards** (`/admin/access/boards`, one board's editor
+`/admin/access/boards/{board_id}`), which also holds the company domains (`/admin/access/boards#domains`) and the
+participant email (`/admin/access/boards#participants`).
 
 ## Using a board
 
@@ -39,11 +45,11 @@ the SPA mirrors it in `frontend/src/api/boardFields.ts` with a lockstep test tha
 | **Beta feedback** (`beta`) | area ✓, outcome ✓, rating, link | note | new, seen, fixed | supporters, avg_rating |
 | **Blank** (`blank`) | none | none | new, done | supporters |
 
-The title is required on every board. The description is always on and **required on `sales` and `service` boards
-only** (`DESCRIPTION_REQUIRED_TEMPLATES`; a beta note or a blank-board idea may be just a title): an empty one is
-refused with 400 `description is required` on create and on edit. Its hint follows the template: what the customer
-needs (sales), what happened and what the customer saw (service), what you tried and what happened (beta), anything
-that helps others understand it (blank).
+The title (≤ 160 characters) is required on every board. The description (≤ 4000) is always on and **required on
+`sales` and `service` boards only** (`DESCRIPTION_REQUIRED_TEMPLATES`; a beta note or a blank-board idea may be just
+a title): an empty one is refused with 400 `description is required` on create and on edit. Its hint follows the
+template: what the customer needs (sales), what happened and what the customer saw (service), what you tried and
+what happened (beta), anything that helps others understand it (blank).
 
 | Field | Value |
 |---|---|
@@ -55,20 +61,20 @@ that helps others understand it (blank).
 | `severity` | `low`, `medium`, `high`, `critical` |
 | `reference` (booking / order), `area` | text ≤ 80 |
 | `steps` | text ≤ 2000 |
-| `affected_count` | whole number ≥ 1 |
+| `affected_count` | whole number 1–1,000,000 |
 | `outcome` | `works`, `broken`, `confusing` |
 | `rating` | 1–5 |
 | `link` | an `https://` URL ≤ 500 |
 | `note` (+1 only) | text ≤ 1000 |
 
 A board's `fields` is `{request: {<key>: {enabled, required}}, support: {<key>: {enabled, required}}}` (every
-catalogue key present; a required field must be on). Statuses are 1–8 `{key, label}`, keys `^[a-z_]{1,30}$`; a new
-request starts in the first one.
+catalogue key present; a required field must be on). Statuses are 1–8 `{key, label}`, keys `^[a-z_]{1,30}$`,
+labels ≤ 40 characters; a new request starts in the first one.
 
 **Totals** are recomputed from the supports after every change: `supporters` = distinct supporter emails, plus one
-for each +1 an erasure de-identified ([Erasure](#erasure)); sales
-adds distinct customers (case-insensitive) and the committed / at-risk dollar sums; service adds `affected` (the
-reporter's `affected_count`, at least 1, plus every other supporter); beta adds `avg_rating` (the request's rating).
+for each +1 an erasure de-identified ([Erasure](#erasure)); sales adds distinct customers (case-insensitive) and the
+committed / at-risk dollar sums; service adds `affected` (the reporter's `affected_count`, at least 1, plus every
+other supporter); beta adds `avg_rating` (the request's rating).
 
 All text is stored and shown as plain text. Only the `link` field is rendered as a link (https only,
 `rel="noopener noreferrer nofollow"`).
@@ -87,38 +93,45 @@ One function decides, `board_access` in `lambda/shared/feature_boards_access.py`
 | `list` | a domain in the board's `domains` (≤ 50) OR an exact address in its `emails` (≤ 500) |
 | `anyone` | any email address that verified itself with the emailed code or link |
 
+A new board's audience is `company` unless the admin picks another. All boards together may list at most 1000
+domains and 5000 addresses (a save past that is a 400), the bound of the sign-up row below.
+
 A board someone may not use is invisible: every board and request route answers **404**, never 403, so its
 existence does not leak. Non-admins see a board's audience mode only, never its lists.
 
 Only admins create, configure, pause, archive and delete boards.
 
-**Pause** is the temporary stop: a paused board stays visible to its audience (they still
-sign in, it still counts in the sign-up audience, its requests and +1s stay readable), but nobody can post a
-request, add or change a +1, or edit a request until an admin resumes it. Every such write answers
-**409 `board_paused`**, admins' own included. Admins can still triage a paused board: change a status, delete a
-request or a +1, promote a request. The board, its cards and its request dialogs say "Paused: new requests and
-votes are closed for now". Pause asks for a confirm; Resume does not. The board records `paused`, `paused_at`
+**Pause** is the temporary stop: a paused board stays visible to its audience (they still sign in, it still counts
+in the sign-up audience, its requests and +1s stay readable), but nobody can post a request, add, change or remove
+a +1, or edit a request until an admin resumes it. Every such write answers **409 `board_paused`**, admins' own
+included, except that an admin may still remove a +1. Admins can still triage a paused board: change a status,
+delete a request or a +1, promote a request. The board, its cards and its request dialogs say "Paused: new requests
+and votes are closed for now". Pause asks for a confirm; Resume does not. The board records `paused`, `paused_at`
 and `paused_by` (the admin; shown to admins only).
 
-**Archive** is the permanent step before delete: it hides a board from everyone but admins and from the
-sign-up audience, keeps its requests and stops new posts (`409 board_archived`). The archive confirm says so.
-An admin can restore (unarchive) it. In the app, **Delete is offered only on an archived board** (the API
-still deletes an empty board, and `?with_requests=true` archives first, below). Deleting an empty board is one
-confirm; a board with requests is deleted together with its requests and every +1 on them, after the admin
-types the board's name (the card's Delete on Feedback boards, or Administration → Privacy & access → Boards →
-the editor's Delete). The dialog shows how many requests are gone so far; if it stops, pressing Delete
-again continues (the API: `?with_requests=true`, below). Projects already created from its requests are kept. Admins can delete any request or
-support.
+**Archive** is the permanent step before delete: it hides a board from everyone but admins and from the sign-up
+audience, keeps its requests and stops new posts and +1s (`409 board_archived`). The archive confirm says so. An
+admin can restore (unarchive) it. In the app, **Delete is offered only on an archived board** (the API still deletes
+an empty board, and `?with_requests=true` archives first, below). Deleting an empty board is one confirm; a board
+with requests is deleted together with its requests and every +1 on them, after the admin types the board's name
+(the card's Delete on Feedback boards, or Administration → Privacy & access → Boards → the editor's Delete). The
+dialog shows how many requests are gone so far; if it stops, pressing Delete again continues (the API:
+`?with_requests=true`, below). Projects already created from its requests are kept. Admins can delete any request
+or support.
 
 ### Deleting
 
 Every delete is recorded in the feature-requests table, one row per artifact: `pk AUDIT#delete` /
-`sk <iso time>#<uuid>` with `kind`, `target` (ids only), `actor` (`{sub, kind}`, never an email; a board-pool
-user is never `admin`), `deleted_at` and no `ttl` (`lambda/shared/delete_audit.py`,
-[project-workspace.md](project-workspace.md#deleting)). The kinds: `feature_request` (`{request_id, board_id}`,
-its +1s go with it; `reason: board deleted` when its board was deleted with its requests),
-`feature_request_support` (`{request_id, support_id}`, a +1 removed by its owner or an admin) and
-`feature_board` (`{board_id}`, written when the board itself goes).
+`sk <iso time>#<uuid>` with `kind`, `target` (ids only, plus `workspace` for a workspace's delete; the row stays in
+the deployment's partition), `actor` (`{sub, kind}`, never an email; a board-pool user is never `admin`),
+`deleted_at` and no `ttl` (`lambda/shared/delete_audit.py`, [project-workspace.md](project-workspace.md#deleting)).
+The kinds: `feature_request` (`{request_id, board_id}`, its +1s and kept enrichments go with it;
+`reason: board deleted` when its board was deleted with its requests), `feature_request_support`
+(`{request_id, support_id}`, a +1 removed by its owner or an admin) and `feature_board` (`{board_id}`, written when
+the board itself goes).
+
+A request's delete first marks its row (`delete_started_at`, never shown), so a +1 that arrives while it runs is
+refused (404) rather than left behind; a delete cut short leaves the request listed, and running it again finishes.
 
 **A request never moves to another board.** No route or tool changes a request's `board_id`: an edit
 (`PUT /feature-requests/{id}`) that names `board` or `board_id` is refused with 400 `A request cannot be moved
@@ -137,28 +150,33 @@ it does not use up the day's limit.
 ## Sign-in: a separate user pool
 
 Board-only users are NOT app users. They live in their own Cognito user pool, `voc-board-user-pool-<suffix>`,
-created on every deployment since 5.45.00 (it also signs in [document review](document-review.md) reviewers).
-With `-c emailFrom=…` it emails through SES with Email OTP; without it, with Cognito's own sender
-(`no-reply@verificationemail.com`, 50 emails a day per account) and a password-reset code as the returning
-person's sign-in code ([deployment.md](deployment.md#participant-email-and-the-feature-request-board--c-emailfrom)):
+created on every deployment (`lib/stacks/core-board-auth.ts`; it also signs in
+[document review](document-review.md) reviewers). With `-c emailFrom=…` it emails through SES with Email OTP;
+without it, with Cognito's own sender (`no-reply@verificationemail.com`, 50 emails a day per account) and a
+password-reset code as the returning person's sign-in code
+([deployment.md](deployment.md#participant-email-and-the-feature-request-board--c-emailfrom)):
 
-- **Self sign-up is opt-in** (7.09.00, `-c boardSelfSignUp=true`,
+- **Self sign-up is opt-in** (`-c boardSelfSignUp=true`,
   [deployment.md](deployment.md#board-self-sign-up--c-boardselfsignup)). Without it the pool is admin-create
   only: app users reach the boards with their app session, and an outside person needs a board account an
   administrator created. The sign-up rule below applies to self sign-ups when the flag is on, and to an
   administrator's accounts always.
 - **Sign-up rule:** an email may create a board account when ANY non-archived board would admit it, or an active
-  document review link named in the sign-up does. The PreSignUp
-  trigger (`lambda/auth/board_triggers.py`) reads two items of the participants table: the engagement settings'
-  `company_domains`, and the boards' derived row `SETTINGS` / `board_audience` =
-  `{company, anyone, domains, emails}` (the union over the non-archived boards; `company`: some board admits the
-  company domains). Every board save, archive and delete rewrites that row, so the trigger never reads the boards.
-  A review link is one more item read (`DOCSHARE#{id}` / `META` in the projects table). Without the row (no board
-  saved yet) the company domains alone decide. Everyone else is refused with `domain_not_allowed`.
+  document review link named in the sign-up does. The PreSignUp trigger (`lambda/auth/board_triggers.py`) reads two
+  items of the participants table: the engagement settings' `company_domains`, and the boards' derived row
+  `SETTINGS` / `board_audience` = `{company, anyone, domains, emails}` (the union over the non-archived boards;
+  `company`: some board admits the company domains). Every board save, archive and delete rewrites that row, so the
+  trigger never reads the boards. A review link is one more item read (`DOCSHARE#{id}` / `META` in the projects
+  table). Without the row (no board saved yet) the company domains alone decide. A sign-up from a workspace's board
+  page names that workspace by its slug (`ClientMetadata.board_workspace`): the trigger reads the slug's guard in
+  voc-workspaces (`SLUG#{slug}` / `META`: the workspace id, and not deleted), the workspace's status, and only while
+  it is `active` that workspace's own two rows (`WS#{ws}#SETTINGS` / `board_audience` and `engagement`), decided by
+  the same rule, except that a workspace with no audience row admits no one. A workspace only adds to the
+  deployment's boards and a review link. Everyone else is refused with `domain_not_allowed`.
 - **No auto-confirm:** a new account is confirmed only by the code Cognito emails to it, so a sign-up cannot
   claim an address it does not own. Accounts that releases before 5.45.00 confirmed automatically stay.
-- **An `anyone` board lets any email address sign up** to the board pool (with `-c boardSelfSignUp=true`). Such an account can only ever reach the
-  board routes (below), and only the boards that admit it.
+- **An `anyone` board lets any email address sign up** to the board pool (with `-c boardSelfSignUp=true`). Such an
+  account can only ever reach the board routes (below), and only the boards that admit it.
 - A refused sign-up appears as ONE `[ERROR] SignUpRefusedError: domain_not_allowed` line (with the runtime's
   traceback) in the `voc-board-pre-sign-up` function's logs, and as one Lambda `Errors` datapoint. That is by
   design: raising is the only way a PreSignUp trigger can refuse, and the trigger fails closed. The line names
@@ -166,54 +184,103 @@ person's sign-in code ([deployment.md](deployment.md#participant-email-and-the-f
 - Sign-in is by email: Cognito sends a code (a sign-up confirmation for a new person; an Email OTP or, without
   SES, a password-reset code for a returning one), and the email also carries a link
   (`/board/login?email=…&code=…`) that completes the sign-in in the browser that asked for it. No password is
-  ever shown or kept. Once read, the page drops `email` and `code` from the address.
+  ever shown or kept. Once read, the page drops `email` and `code` from the address. With self sign-up off, every
+  address takes the returning-person step, so only an account an administrator created gets a code.
 - A board share link (`/board/<slug>`) opened signed out returns to that board after sign-in, also by the emailed
   link (which carries only `email` + `code`): the slug is kept with the pending sign-in in this browser
-  (localStorage `voc-board-otp`, same browser only, like the code) and followed only when it is a well-formed slug;
-  the board page itself says when that board does not exist or is not shared with the person.
-- Why a separate pool: a board token is accepted ONLY by the board routes. Every other API route's authorizer
-  knows the app pool alone, so a board user can never read feedback, projects, participants or anything else,
-  however their token is used.
+  (localStorage `voc-board-otp`, 9 minutes, same browser only, like the code) and followed only when it is a
+  well-formed slug; the board page itself says when that board does not exist or is not shared with the person. A
+  workspace's board (`/board/<workspace>/<slug>`) keeps its workspace beside the slug, and a new account's sign-up
+  names it (`ClientMetadata.board_workspace`), so that workspace's boards admit it.
+- Why a separate pool: a board token is accepted ONLY by the board routes (`/feature-requests`, `/review`). Every
+  other API route's authorizer knows the app pool alone, so a board user can never read feedback, projects,
+  participants or anything else, however their token is used.
 
 ## API
 
 Behind the board authorizer (app pool + board pool), all on the engagement Lambda (`voc-engagement-api`) under
-`/feature-requests` and its `{proxy+}`. The caller is the token's verified, lower-cased `email` claim (no email or
-an unverified one: 403); `name` comes from the token when there is one, else from the body. Errors are
-`{success: false, error}`; the stable codes are `slug_taken`, `board_limit`, `status_in_use`, `board_not_empty`,
-`already_supported`, `board_archived`, `board_paused` (409) and `rate_limited` (429).
+`/feature-requests` and its `{proxy+}`. The caller is the token's verified, lower-cased `email` claim (a token from
+another pool, no email or an unverified one: 403); a post's `name` is the body's `name` when given, else the token's.
+Errors are `{success: false, error}`; the stable codes are `slug_taken`, `board_limit`, `status_in_use`,
+`board_not_empty`, `already_supported`, `board_archived`, `board_paused` (409) and `rate_limited` (429).
+
+**In a workspace** (the request's `X-Workspace-Id`, resolved first by every board and request route but Promote,
+`shared/request_workspace.py`): the caller must be its member (anyone else gets the one 404), the boards, requests,
++1s and rate counters are the workspace's own (the data model below), and a board admin is an app-pool member whose
+role there is `admin`, never the deployment's `admins` group. Every member posts and +1s, a viewer too (posting
+feedback is not editing the workspace; a board's settings, statuses and deletes stay its admins'). A board's
+insights and the search count and find the workspace's own requests; its requests are enriched against its own
+categories, each job's message naming the workspace, and the enrich queues its own; their raw copies are kept under
+its own `ws/{ws}/raw/feature_requests/`, by its own saved `feature_requests` profile, never the deployment's. An
+erasure by email reaches every workspace's board rows, each changed in its own partition ([Erasure](#erasure)). A
+request that names no workspace is the deployment's.
+
+**Promote is the deployment's only.** It reads only the deployment's requests and writes its participants, so a
+Promote that names any workspace (default too, by `X-Workspace-Id` or `X-Board-Workspace`) gets a 400
+(`not_per_workspace_yet`; in a workspace other than default the shared-store refusal of
+[multi-workspace.md](multi-workspace.md) can come first).
+
+**A workspace's public board page** names its workspace by slug in `X-Board-Workspace`, for its board-pool
+visitors, who are never its members. The slug is only the key of the platform's slug guard (`SLUG#{slug}` / `META`
+in voc-workspaces, the one a workspace's creation writes): its `workspace_id` is the workspace, which must be
+`active`, and no membership is read (`shared/workspace_routing.py` `route_workspace_slug`,
+`shared/feature_boards_access.py` `scope_in`). Each board is judged by its audience, with the workspace's own
+company domains. The six reads opt in by name (`public_read`: the boards, a board, a board's requests, a request,
+the insights and the search), and so do the visitor's five writes (`public_write`: a new request, a +1, the edit of
+their own request, and the edit or removal of their own +1; a request's delete stays an admin's), under pause,
+archive and an `anyone` board's daily caps, counted in the workspace. Every other route, a board admin's (which no
+visitor is) or one added later, is a 400 (`not_on_public_board`) there, but Promote, whose own 400 comes first. The
+workspace is the slug's alone, never `X-Workspace-Id`'s, and nothing a visitor does seeds the Sales board. A slug
+that routes nowhere (unknown, a deleted guard, a workspace being deleted, a slug no workspace may have) answers
+`Board not found`, exactly as a board the visitor may not use (an active workspace's listing answers, so the answers
+tell at most whether a slug is an active workspace, which its pages and the sign-up show anyway). So does the header
+from an app-pool caller, who keeps the member path, and beside `X-Workspace-Id` (a visitor naming one is no member:
+the member path's 404).
+
+**The page** is `/board/{workspace slug}/{board slug}`, a request open on it
+`/board/{workspace slug}/{board slug}/{request id}`, and a request looked up `/board/{workspace slug}/requests/{id}`.
+The SPA tells it from the deployment's `/board/{slug}/{request id}` by the shape alone: a request id (`fr_…`) has an
+`_`, which no slug can (`pages/Board/boardHost.ts` `boardPlace`). `/board/login/…` is always the sign-in, so a
+workspace slugged `login` has no public page. One segment, `/board/{x}`, is always the deployment's board `x`, so a
+workspace has no public chooser. Its calls name the workspace in `X-Board-Workspace` and its query cache is its own.
+A board share link is `{frontend}/board/{workspace slug}/{board slug}`. A visitor signed in to the app is sent to the
+app's own page of that board in that workspace, whose gate decides.
 
 | Method | Path | Access | Body → answer |
 |---|---|---|---|
 | GET | `/feature-requests/boards` | any | `{boards: [Board], viewer}`, by name. The first call on a table that was never seeded creates the Sales board (once: see below); with zero boards the list is `[]` |
-| POST | `/feature-requests/boards` | **admin** | `{name (≤ 80), template, slug?, description? (≤ 1000), audience?}` → 201 `{board}` (slug from the name when absent; a taken one gets a short suffix; an explicit taken slug is 409 `slug_taken`; at most 100 boards) |
+| POST | `/feature-requests/boards` | **admin** | `{name (≤ 80), template, slug?, description? (≤ 1000), audience?}` → 201 `{board}` (slug: ≤ 60 lower-case letters, digits and single hyphens, not a reserved one; from the name when absent, a taken one then gets `-` and 8 hex; an explicit taken slug is 409 `slug_taken`; at most 100 boards, else 409 `board_limit`) |
 | GET | `/feature-requests/boards/{slug_or_id}` | a user of the board | `{board}` |
 | PUT | `/feature-requests/boards/{slug_or_id}` | **admin** | any of `name`, `slug`, `description`, `fields`, `statuses`, `audience`, `archived`, `paused` (booleans) → `{board}`; pausing stamps `paused_at` / `paused_by`, resuming clears them; dropping a status some request is in: 409 `status_in_use` |
 | DELETE | `/feature-requests/boards/{slug_or_id}[?with_requests=true]` | **admin** | `{success, done, deleted, remaining}`. Without `with_requests` (or `false` / `0`): an empty board only (409 `board_not_empty`) → `{done: true, deleted: 0, remaining: 0}`. With `true` / `1` (any case): the board and its requests, resumably (below); any other value is a 400 |
 | GET | `/feature-requests?board={slug_or_id}` | a user of the board | `{requests, board, viewer: {email, name, is_admin, pool}}` (≤ 1000 of THIS board's, newest first); no `board` = the seeded board (404 once it was deleted) |
 | POST | `/feature-requests` | a user of the board | `{board?, title (≤ 160), description (≤ 4000; required on sales and service boards), fields, name?}` → 201 `{request, supports}` (the reporter's +1 is created with it and carries the request values its board's +1s ask for) |
-| GET | `/feature-requests/{id}` | a user of its board | `{request, supports}` |
+| GET | `/feature-requests/{id}` | a user of its board | `{request, supports}` (at most 2000 +1s, oldest first) |
 | PUT | `/feature-requests/{id}` | reporter or admin | `{title?, description?, fields?}` (`fields` replaces all request values) → `{request}`; `board` / `board_id` in the body: 400 (a request never changes board) |
 | PUT | `/feature-requests/{id}/status` | **admin** | `{status}`: one of the board's status keys → `{request}` |
-| DELETE | `/feature-requests/{id}` | **admin** | the request and every support |
+| DELETE | `/feature-requests/{id}` | **admin** | the request, every support and kept enrichment → `{success: true}` |
 | POST | `/feature-requests/{id}/supports` | a user of its board who does not support it yet | `{fields, name?}` → 201 `{support, request}`; one +1 per person per request (the reporter's own included, emails compared case-insensitively): a second answers 409 `already_supported` (also when two arrive at once: the +1's id is derived from the request and the email, and the write is conditional), and the board offers "Edit my +1" instead of "+1" |
-| PUT, DELETE | `/feature-requests/{id}/supports/{support_id}` | its owner or admin | PUT replaces the support's fields → `{request}` |
+| PUT, DELETE | `/feature-requests/{id}/supports/{support_id}` | its owner or admin | PUT replaces the support's fields; both → `{request}` |
 | POST | `/feature-requests/{id}/promote` | **admin** with edit on the project | `{project_id}` → `{request, list, added, skipped: [{email, reason}]}` |
 | GET | `/feature-requests/insights?board=&days=` | a user of the board (no `board` = every board the caller may use) | counts per board, category, status and sentiment ([Insights](#insights)) |
 | POST | `/feature-requests/insights/enrich` | **admin** | queue enrichment for up to 200 requests that need it → `{success, queued, remaining}` ([Enrichment](#enrichment)) |
+| GET | `/feature-requests/search?q=&board=&category=&status=&days=&limit=` | a user of the boards (a named board the caller may not use is a 404) | the matching requests as slim views ([Search](#search)) |
 
 **Board** = `{board_id, slug, name, description, template, fields, statuses, audience, archived, paused,
-request_count, share_url ({FRONTEND_URL}/board/{slug}), created_at, updated_at}` (+ `paused_at` while paused;
-+ `created_by`, `paused_by` and the full audience for admins; others get `audience: {mode}`). **Request** carries `board_id`, `status`, `fields` (values by key) and
-`totals` (the template's keys) and, once enriched, `enrichment` ([Enrichment](#enrichment)). **Support** carries its values both as `fields` and at the top level.
+request_count, share_url, created_at, updated_at}` (+ `paused_at` while paused; + `created_by`, `paused_by` and the
+full audience for admins; others get `audience: {mode}`). `share_url` is `{FRONTEND_URL}/board/{slug}`, a
+workspace's board's `{FRONTEND_URL}/board/{workspace slug}/{slug}`, and `''` without a front end or for a workspace
+slugged `login`. **Request** carries `board_id`, `status`, `fields` (values by key) and `totals` (the template's
+keys) and, once enriched, `enrichment` ([Enrichment](#enrichment)). **Support** carries its values both as `fields`
+and at the top level.
 
 `fields` is checked against the board's enabled fields: an unknown or switched-off key, a missing required one or a
 bad value is a 400. A client from before boards that sends the sales values at the top level of the body (no
 `fields`, no `board`) still works on the seeded board.
 
 **Deleting a board with its requests** (`DELETE …?with_requests=true`, `lambda/shared/feature_boards_delete.py`):
-before the first request goes, the board is archived (unless it already is), so only admins can post while it
-empties. Its requests are then deleted oldest first, each with every support (and one off the board's
+before the first request goes, the board is archived (unless it already is), so nothing new is posted on it while
+it empties (an archived board refuses every new request and +1, admins' included). Its requests are then deleted oldest first, each with every support (and one off the board's
 `request_count`), for at most **20 seconds** per call (`DELETE_BUDGET_SECONDS`, under API Gateway's 29 s cut).
 When requests remain, the board is kept and the answer is `{success: true, done: false, deleted: <this call>,
 remaining: <still on the board>}`: call again until `done: true`. Each call is idempotent and resumes where the last
@@ -223,16 +290,29 @@ by paging the whole request index with a filter on the board, so a board whose r
 boards' still reads as non-empty. Each call logs one line, `Board deleted` or `Board emptying`, with the board id,
 the counts and the admin's id (never a request's text or an email).
 
-**The Sales board is seeded once.** Seeding writes the marker `BOARDS#SEEDED` / `META` with the board, and every
-board delete writes it too (covering deployments seeded before the marker). A table with the marker is never
-seeded again: deleting the last board leaves zero boards, the list is `[]`, the routes that default to the
-seeded board answer 404, and the sign-up row admits nobody until an admin creates a board.
+**The Sales board is seeded once.** The seeded board is `brd_sales` (slug `sales-feature-requests`, template
+`sales`, audience `company`). Seeding writes the marker `BOARDS#SEEDED` / `META` with the board, and every board
+delete writes it too (covering deployments seeded before the marker). A table with the marker is never seeded
+again: deleting the last board leaves zero boards, the list is `[]`, the routes that default to the seeded board
+answer 404, and the sign-up row admits nobody until an admin creates a board.
 
 **Promote** creates (once) the list `Requests: {title}` (kind `requesters`), adds a person for every distinct
-supporter and contact email (origin `feature_request`; known addresses are reused), links the list to the
-project, records `project_id` / `list_id` on the request and, on a board with a `planned` status, moves it there
-when it was in the board's first status or `under_review`. Contacts outside the company domains are skipped
-(reason `external_not_allowed`) when external people are turned off. Promoting again reuses the list.
+supporter's and +1's contact email (a +1's `contact_email`; a request's own contact is not promoted; origin
+`feature_request`; known addresses are reused), links the list to the project, records `project_id` / `list_id` on
+the request and, on a board with a `planned` status, moves it there when it was in the board's first status or
+`under_review`. Contacts outside the company domains are skipped (reason `external_not_allowed`) when external
+people are turned off. Promoting again reuses the list.
+
+## Search
+
+`GET /feature-requests/search` (`lambda/shared/feature_requests_search_routes.py`) finds requests on the boards the
+caller may use, most-supported first. `q` is free text (≤ 200 characters); `board`, `category` and `status` take one
+value or a comma list (≤ 20 values of ≤ 128 characters); `days` is 0–3650 (0 or absent = all time); `limit` is
+1–100 (default 25); anything else is a 400. The answer is `{success, items, total, truncated}`; each item is a slim
+view (`lambda/shared/feature_request_evidence.py`): never an email or a name, the description cut to 1000
+characters. At most 5000 requests are read; `truncated` says more matched than were returned or the read stopped at
+that bound. The same loader feeds the MCP tool `feature_requests_search` ([mcp.md](mcp.md)) and the projects' board
+evidence ([project-workspace.md](project-workspace.md)).
 
 ## Data model
 
@@ -244,16 +324,27 @@ Table `voc-feature-requests-<suffix>` (pk/sk, index `gsi1`, the Core KMS key, po
 | `BOARD#{id}` | `META` | `brd_` + 8 hex (the seeded board: `brd_sales`), slug, name, description, template, fields, statuses, audience, archived, paused (+ paused_at, paused_by while paused; absent = not paused), request_count, created/updated; gsi1pk `BOARDS`, gsi1sk the lower-cased name |
 | `SLUG#{slug}` | `BOARD` | board_id: the slug's uniqueness guard, written in one transaction with META |
 | `BOARDS#SEEDED` | `META` | nothing but the key: the Sales board was seeded (no gsi1pk, never listed); never seed again |
-| `FR#{id}` | `META` | title, description, status, `board_id` (absent = the seeded board), `fields`, reporter email and name, totals, `enrichment`?, project_id?, list_id?, `version` (conditional writes); gsi1pk `FRS` |
-| `FR#{id}` | `SUP#{id}` | email, name, the +1's field values, is_reporter, created/updated. The id is `sup_` + the first 16 hex of sha256(request id, lowercased email); supports from releases before 5.54.01 keep random ids, and so does a +1 an erasure re-keyed (no email, `deidentified_at`) |
+| `FR#{id}` | `META` | title, description, status, `board_id` (absent = the seeded board), `fields`, reporter email and name, totals, `enrichment`?, project_id?, list_id?, `version` (conditional writes); gsi1pk `FRS`, gsi1sk `{created_at}#{id}` |
+| `FR#{id}` | `SUP#{id}` | email, name, the +1's field values, is_reporter, created/updated. The id is `sup_` + the first 16 hex of sha256(request id, lowercased email); supports from releases before 5.54.01 keep random ids. A +1 an erasure re-keyed has no email or name, `deidentified_at`, and an id no one can rebuild without the erasure's secret ([Erasure](#erasure)); one re-keyed by an erasure of 7.09.04 or earlier keeps its random id |
+| `FR#{id}` | `ENRICH#{enriched_at}#{text_sha16}` | one kept enrichment result ([Enrichment](#enrichment)): the `enrichment` map and the request id, no person data |
 | `RATE#{board_id}#{hash}#{day}` | `COUNT` | `requests`, `supports` counters of an `anyone` board, `ttl` |
+| `AUDIT#delete` | `{iso time}#{uuid}` | one deleted request, +1 or board ([Deleting](#deleting)) |
 
 The participants table holds the derived sign-up row `SETTINGS` / `board_audience` (above).
 
-**Migration (forward-only, no script):** requests filed before boards have no `board_id` and read as the seeded
-Sales board's; their customer, deal and impact stay on the reporter's support and show as the request's `fields`
-in the request's detail (`GET /feature-requests/{id}`; the listing shows `fields: {}` for them).
-The seeded board's `request_count` starts at the number of requests found when it is created.
+**A workspace's boards** (the routes pass the request's workspace): every row above but `AUDIT#delete` under
+`WS#{ws}#` (`WS#{ws}#BOARD#{id}`, `WS#{ws}#SLUG#{slug}`, `WS#{ws}#BOARDS#SEEDED`, `WS#{ws}#FR#{id}`,
+`WS#{ws}#RATE#…`), the listings `WS#{ws}#BOARDS` and `WS#{ws}#FRS`. A slug is unique within its workspace, the
+Sales board is seeded by the workspace's own first member read, and the counters are the workspace's own. A
+workspace's boards write their own sign-up row, voc-participants `WS#{ws}#SETTINGS` / `board_audience`, the union
+over its own non-archived boards, and a `company` board there admits that workspace's own company domains. The board
+pool's sign-up reads that row when the sign-up names the workspace by its slug (above). Its raw copies are under its
+own `ws/{ws}/raw/feature_requests/…`.
+
+**Requests filed before boards** (forward-only, no script): they have no `board_id` and read as the seeded Sales
+board's; their customer, deal and impact stay on the reporter's support and show as the request's `fields` in the
+request's detail (`GET /feature-requests/{id}`; the listing shows `fields: {}` for them). The seeded board's
+`request_count` starts at the number of requests found when it is created.
 
 ## Privacy
 
@@ -274,14 +365,26 @@ What people file is also kept in the raw lake, write-once (`lambda/shared/featur
 - a +1 on create and on every edit: its own folder `raw/feature_requests/{y}/{m}/{d}/<support id>/<sha16>.json`
   (the support id is stable per person and request), holding its field values, name and email.
 
+A workspace's request or +1 is kept the same way under that workspace's own
+`ws/{ws}/raw/feature_requests/{y}/{m}/{d}/<id>/<sha16>.json`, by that workspace's own saved profile: the
+deployment's profile opts no workspace in, and a workspace's none of the deployment's. A workspace's export copies
+its `ws/{ws}/raw/`, these copies with it.
+
 Nothing more than the row stores: no status, totals or bookkeeping, so an admin's triage writes no new version.
-The copies are **opt-in**: none is written until an admin saves a `feature_requests` source profile (Administration →
-Privacy & access → Source policies) that permits one; under `redact` or `summary_only` none is written either, and an
-unreadable profile writes none. Opt-in because the copies hold reporters' and supporters' emails. Deleting a request or
-a +1 (`DELETE /feature-requests/{id}`, `DELETE …/supports/{id}`) does not delete its raw copies (the raw lake keeps
-history); an erasure by email removes the copies of that person's requests and +1s ([Erasure](#erasure)), and a
-whole-source erasure of `feature_requests` removes them all. Board requests are NOT queued into `voc-feedback`: they
-are their own evidence source, with their own [enrichment](#enrichment).
+The copies are **opt-in**: none is written until an admin saves a `feature_requests` source profile
+(Administration → Privacy & access → Source policies) that permits one; under `redact` or `summary_only` none is
+written either, and an unreadable profile writes none. Opt-in because the copies hold reporters' and supporters'
+emails. A failed write is logged; the request or +1 is stored all the same.
+
+Deleting a request or a +1 (`DELETE /feature-requests/{id}`, `DELETE …/supports/{id}`) does not delete its raw
+copies (the raw lake keeps history). An erasure by email removes the copies of that person's requests and +1s that
+still exist ([Erasure](#erasure)). A whole-source erasure of `feature_requests` removes the copies of its scope: the
+deployment's job everything under `raw/feature_requests/…`, a workspace's own job everything under its
+`ws/{ws}/raw/feature_requests/…` ([source-policies.md](source-policies.md#retention-and-erasure)). The copies of a
+request or a +1 deleted before an erasure by email are never reached by it, because the erasure finds a row's raw
+folder through the row, which no longer exists (a known gap, listed in [multi-workspace.md](multi-workspace.md));
+the whole-source erasure is the one way to remove them. Board requests are NOT queued into `voc-feedback`: they are
+their own evidence source, with their own [enrichment](#enrichment).
 
 ## Enrichment
 
@@ -300,33 +403,33 @@ enrichment: {status: 'ok' | 'failed', category, subcategory, sentiment: positive
   description) says which text was enriched.
 - **What.** ONE call on the `enrichment` surface (the model the admin picked for it in Administration → AI models;
   never a hard-coded id). `model_id` is the model that answered, after any capacity fallback. The category and
-  subcategory are checked against the categories config (Administration → Taxonomy); an unknown one is stored as
-  `null`, never invented. The title is reduced to one line and the description is fenced as data the model is told
-  never to obey.
+  subcategory are checked against the categories config of the request's scope (Administration → Taxonomy →
+  Categories, or the workspace's own); an unknown one is stored as `null`, never invented. The title is reduced to
+  one line and the description is fenced as data the model is told never to obey.
 - **Newer edits win.** The result is written only while the request still exists with the title and description
   that were enriched; an edit meanwhile queued its own job.
 - **Failures.** A model error or an unreadable answer writes `status: 'failed'` (every value `null`).
-- **History.** Every stored result is also kept, write-once, as its own row beside the request
-  (`FR#{id}` / `ENRICH#{enriched_at}#{text_sha16}`, the `enrichment` map and the request id, no person data), so a
-  re-enrichment after an edit or a backfill replaces the row's `enrichment` without losing the earlier one
-  (TENETS.md D1). A result a newer edit refused, or a failed model call, keeps no version; a failed version write is
-  logged and never undoes the stored result. Deleting a request deletes its kept versions with its +1s.
-- **Backfill.** `POST /feature-requests/insights/enrich` (app admins) queues up to 200 requests with no enrichment,
-  a stale one or a failed one → `{queued, remaining}`. The route fans out: it async-invokes one job per batch of 10
-  itself (at most 20 invokes), so no job is needed to start another batch. A job hands on only its OWN unfinished
-  ids when its 60 s run gets short, and only after it enriched at least one of them, so the longest chain is the
-  route's invoke plus 9 hand-ons: 10 invocations, below the 16 at which Lambda's recursive-loop detection stops a
-  chain. Call it again for the remaining ones once the queued jobs finished. Each queued request is
-  claimed first (`enrich_queued_at`, a 15-minute lease, never shown by the API): a second call, or a retried
-  POST, before the jobs ran queues nothing again and counts those requests in `remaining`, so a request is not
-  sent to the model twice, and a failed one is retried at most once per lease. Each enrichment is one model call
+- **History.** Every successful result is also kept, write-once, as its own row beside the request
+  (`FR#{id}` / `ENRICH#{enriched_at}#{text_sha16}`), so a re-enrichment after an edit or a backfill replaces the
+  row's `enrichment` without losing the earlier one (TENETS.md D1). A result a newer edit refused, or a failed model
+  call, keeps no version; a failed version write is logged and never undoes the stored result. Deleting a request
+  deletes its kept versions with its +1s.
+- **Backfill.** `POST /feature-requests/insights/enrich` (app admins; in a workspace, its admins) queues up to 200
+  requests with no enrichment, a stale one or a failed one → `{queued, remaining}`. The route fans out: it
+  async-invokes one job per batch of 10 itself (at most 20 invokes), so no job is needed to start another batch. A
+  job hands on only its OWN unfinished ids when its 60 s run gets short, and only after it handled at least one of
+  them, so the longest chain is the route's invoke plus 9 hand-ons: 10 invocations, below the 16 at which Lambda's
+  recursive-loop detection stops a chain. Call it again for the remaining ones once the queued jobs finished. Each
+  queued request is claimed first (`enrich_queued_at`, a 15-minute lease, never shown by the API): a second call, or
+  a retried POST, before the jobs ran queues nothing again and counts those requests in `remaining`, so a request is
+  not sent to the model twice, and a failed one is retried at most once per lease. Each enrichment is one model call
   billed to the account.
 
 ## Insights
 
-`GET /feature-requests/insights?board=&days=` (`lambda/shared/feature_requests_insights_routes.py`) counts one board's
-requests, or, without `board`, those of every board the caller may use (a board they may not use is a 404, as
-everywhere). `days` is 0–3650 (0 or absent = all time) and filters on the request's `created_at`. The answer:
+`GET /feature-requests/insights?board=&days=` (`lambda/shared/feature_requests_insights_routes.py`) counts one
+board's requests, or, without `board`, those of every board the caller may use (a board they may not use is a 404,
+as everywhere). `days` is 0–3650 (0 or absent = all time) and filters on the request's `created_at`. The answer:
 
 ```
 {success, board: {id, label} | null, window_days, truncated,
@@ -338,34 +441,87 @@ everywhere). `days` is 0–3650 (0 or absent = all time) and filters on the requ
 ```
 
 Supporters are each request's `totals.supporters` (distinct supporter emails, the reporter included, plus each
-de-identified +1). Only a
-successful enrichment counts (`enriched`); a failed one reads as not enriched. At most 1000 requests are read
-(newest first); `truncated: true` says the bound was reached. No email or name is in the answer, and these numbers
-are never mixed into the review metrics.
+de-identified +1). Only a successful enrichment counts (`enriched`); a failed one reads as not enriched. At most
+1000 requests are read (newest first); `truncated: true` says the bound was reached. No email or name is in the
+answer, and these numbers are never mixed into the review metrics.
 
 ## Erasure
 
-An erasure by email (`POST /settings/erasure {field: 'email', …}`, [source-policies.md](source-policies.md#retention-and-erasure))
-without a source, or with the source `feature_requests`, also reaches the boards (`lambda/jobs/retention/boards.py`):
-`voc-retention` scans `voc-feature-requests` for requests whose `reporter_email` and +1s whose `email` match
-(case-insensitive) and, for each row:
+An erasure by email (`POST /settings/erasure {field: 'email', …}`,
+[source-policies.md](source-policies.md#retention-and-erasure)) without a source, or with the source
+`feature_requests`, also reaches the boards (`lambda/jobs/retention/boards.py`): `voc-retention` scans
+`voc-feature-requests` for requests whose `reporter_email` and +1s whose `email` match (case-insensitive) and, for
+each row:
 
-1. writes a tombstone `AUDIT#tombstone#feature_requests` (ids, `action: deidentified`, the legal basis; no content,
-   no `ttl`), one PutItem each, before the row changes. A request's is keyed by its request id. A +1's is keyed by
-   its NEW support id (step 3) and never names the old one;
-2. deletes every version under the row's raw-copy folder (`raw/feature_requests/{y}/{m}/{d}/<id>/`);
+1. writes a tombstone `AUDIT#tombstone#feature_requests` in voc-aggregates (ids, `action: deidentified`, the legal
+   basis and `deidentified_at`, never `deleted_at`: the row stays; a record written by 7.09.04 or earlier keeps its
+   `deleted_at`; no content, no `ttl`), one PutItem each, before the row changes. A request's is keyed by its
+   request id. A +1's is keyed by its NEW support id (step 3) and never names the old one; a workspace's +1's by its
+   place too, `{ws}#{new id}`. One job's tries put the same record;
+2. deletes every version under the row's raw-copy folder (`raw/feature_requests/{y}/{m}/{d}/<id>/`; a workspace's
+   row's under its own `ws/{ws}/raw/feature_requests/…`, whose exports are closed first and cleared later in the
+   run, since an export copies that folder);
 3. **de-identifies** the row. A request: `reporter_email` / `reporter_name` are removed. A +1: its id is derived
    from the request and the email (above), so removing the email alone would leave an id anyone who knows the
    email can recompute. The worker therefore **re-keys** it (`lambda/jobs/retention/boards_rekey.py`): one
-   `TransactWriteItems` puts the de-identified +1 under a new random support id (same request, same field values,
-   `is_reporter` and `created_at` kept, no `email` / `name`, `deidentified_at` set) and deletes the old `SUP#` row
-   (only while it still exists). The request's totals are then recomputed: a de-identified +1 still counts as one
-   supporter, so the +1 count does not drop. The request's title, description and fields stay: they are the
-   board's shared content. The request row itself stores no support id (its own id is random).
+   `TransactWriteItems` puts the de-identified +1 under a new support id and deletes the old `SUP#` row (only while
+   it still exists and is still the row as read: its `updated_at` unchanged). The new id is `sup_` + the first 16
+   hex of HMAC-SHA256 over the request id and the old id (`erased_support_id`), keyed by the erasure's own 32-byte
+   secret, kept in a voc-aggregates row of its own (`REKEY#…`) that a restart of the same erasure reuses and the
+   table's TTL removes 30 days after its last use; nothing shows it. So no one can rebuild the new id from a request
+   id, a job id or a time, and one job gives the same +1 the same new id in every place it re-keys it. The new row
+   keeps the request, the field values, `is_reporter` and `created_at`, has no `email` / `name`, and sets
+   `deidentified_at`. The request's totals are then recomputed: a de-identified +1 still counts as one supporter, so
+   the +1 count does not drop. The request's title, description and fields stay: they are the board's shared
+   content. The request row itself stores no support id (its own id is random).
+
+Every workspace's board rows (`WS#{ws}#FR#…`) are matched by the same Scan and changed in their own partition: the
+request's REMOVE under its own key, a +1's re-key, read and recount under the workspace's keys. A workspace's own
+erasure by email (a job that names it, its admin's) walks its boards too, with no Scan: a Query of its request
+listing (gsi1 `WS#{ws}#FRS`, the keys alone) a page at a time, then each request's own partition, under the same
+filter; it never reaches the deployment's rows or another workspace's. Its exports, which copy its `ws/{ws}/raw/`,
+are closed at the job's start, as for every job that names a workspace. A changed workspace row names its workspace
+for the `workspace_lineage` pass, so that workspace's documents, personas and research results that read an erased
+request are marked too; a job that names a workspace walks that workspace alone.
 
 The job counts the rows in `board_items_deidentified`. Documents, personas and research results that read an
 erased person's request (`input_feature_request_ids`) lose that id and are marked `erased_evidence`, like for an
-erased review. On the table the worker holds `Scan`, `GetItem`, `Query` and `UpdateItem`, and `PutItem` /
-`DeleteItem` only on the request partitions (`FR#*`, by `dynamodb:LeadingKeys`), for the re-key. An `AUDIT#delete`
-row of a +1 removed before the erasure still names that +1's old id (audit rows are never changed). Text a person
-typed into a description or a field (a contact email, a name) is not searched: edit or delete such a request by hand.
+erased review. On the table the worker holds `Scan`, `GetItem`, `Query` and `UpdateItem` (in its
+`RetentionReadsPolicy`), `PutItem` / `DeleteItem` only on the request partitions (`FR#*` and a workspace's
+`WS#<one id>#FR#*`, by `dynamodb:LeadingKeys`), for the re-key, and on the listing index one Query of
+`WS#<one id>#FRS` for its keys alone, a projection required (`lib/stacks/retention-worker.ts`,
+`lib/stacks/retention-board-grants.ts`). An `AUDIT#delete` row of a +1 removed before the erasure still names that
++1's old id (audit rows are never changed). Text a person typed into a description or a free-text field (a name, a
+note) is not searched: edit or delete such a request by hand; a contact address is matched (below).
+
+The erasure by email also matches a customer contact's address: a +1's `contact_email` and a request's
+`fields.contact_email`. A row that names the address only as its contact gets this job's record, keyed by its
+request and a random token (never a +1's own id, which derives from its supporter's address), and a request also its
+request-id tombstone (put only if new: a later erasure never overwrites the first's; each erasure that changes a
+request also leaves its own record of each field it removes, `{request id}#reporter#{token}` or
+`{request id}#contact#{token}`), so the artifacts that cite it are marked as for any erased request. A contact-only
+match deletes the row's raw copies (every version), the other person's submission among them (a raw object is
+write-once and cannot lose one field), and removes that one field, only while it still holds the address; the row's
+id and everything else stay. The raw copies go first, whatever the removal then does: they hold the version the scan
+matched, which names the address. So for a +1 or a request whose contact changed since the scan the whole folder
+still goes, the versions the edit wrote, which no longer name the address, included: the supporter's or reporter's
+own submission is gone from the archive while the row keeps it, and the row is not counted. The contact-only record
+stands for that attempt and covers those copies. A +1 whose own address and contact are both the erased one is
+re-keyed without either; the contact is judged on the +1 as read again, so one whose contact changed since the scan
+keeps its new contact, and one re-keyed for its own address whose contact became the address loses that too. The
+re-key holds only while the +1 is as read (its `updated_at`): an edit landing between the read and the write is read
+again and tried again, at most 3 times, then the job fails and an admin runs it again. The edit routes write, then
+archive (a +1's edit, a request's edit), so every matched row's raw folder is swept once more after its re-key,
+contact removal or de-identify, whether that change held or not (a later edit, or a delete, may have made it not
+hold after an earlier edit archived). A later edit of a re-keyed +1's old id is refused (404), and a request edited
+after its de-identify archives the row without its reporter. What remains, and only this: (a) an edit whose write
+lands before the change (or its attempt) and whose archive lands after the second sweep; (b) a version archived
+before a job that crashed between its change and its second sweep. Either copy names the address and no rerun finds
+it (a known gap, listed in [multi-workspace.md](multi-workspace.md)).
+
+A promote makes each supporter and each +1's contact a participant (above; a request's own contact is never
+promoted). The same erasure by email, after the boards, also erases the participant the address names, in the
+deployment and in every workspace ([source-policies.md](source-policies.md#retention-and-erasure)); its +1s
+de-identified first, a later promote of the request finds no address to make a participant of again. A promote
+already running while the erasure runs may still add the person back (it read the +1s first): run the erasure again
+once it has finished.

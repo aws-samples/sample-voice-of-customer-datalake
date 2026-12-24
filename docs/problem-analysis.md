@@ -3,14 +3,13 @@
 The Problem Analysis page (`/problems`) groups the reviews of the selected period that
 name a problem into category → subcategory → problem, merges problems worded alike, and
 shows each problem's review count, urgent count, sentiment, likely root cause and a few
-example reviews. Resolved marks are shared by the whole team (`/settings/resolved-problems`).
+example reviews. Resolved marks are shared by the whole team, or inside a workspace by its members
+(`/settings/resolved-problems`).
 
 ## Where the counts come from
 
 One request, `GET /feedback/problems`, answers the whole tree. The metrics Lambda reads
 **every** review of the window, aggregates them and returns counts, never the reviews.
-Before this the page paged `/feedback` in the browser and stopped at the newest 2,000
-reviews, so on a large workspace every count was a fraction of the real one.
 
 - **Slim rows.** The day walk reads only the fields the tree needs (a
   `ProjectionExpression`: category, subcategory, problem summary, root cause, urgency,
@@ -37,8 +36,8 @@ Cognito, read-only, served by `voc-metrics-api` and memoized like the other read
 
 | Parameter | Meaning |
 |---|---|
-| `days`, `date_basis` | The window, as on every other page: the header's period (`days=0` = all time) and its date basis (`date_basis=review` = when the review was written; the review-date cutoff is the requested window, so reviews imported recently but written long ago are counted) |
-| `source`, `channel`, `dims`, `tag`, `rating_min`/`rating_max` | Row filters, as on `/feedback`. `dims` takes several values of one key with `\|` and the choice `~unset` for "no value yet": the page's type filter sends `dims=feedback_type:bug\|service_failure\|…\|~unset` |
+| `days`, `date_basis` | The window, as on every other page: the header's period (default 30; `days=0` = all time) and its date basis (`date_basis=review` = when the review was written; the review-date cutoff is the requested window, so reviews imported recently but written long ago are counted) |
+| `source`, `usefulness`, `channel`, `dims`, `tag`, `rating_min`/`rating_max` | Row filters, as on `/feedback` (`source` and `usefulness` take a comma list). `dims` takes several values of one key with `\|` and the choice `~unset` for "no value yet": the page's type filter sends `dims=feedback_type:bug\|service_failure\|…\|~unset` |
 | `category`, `subcategory` | Exact match; a missing category groups as `uncategorized`, a missing subcategory as `general` |
 | `urgent=1` | Urgent reviews only |
 | `similarity` | `low` (0.2), `med` (0.4, default), `high` (0.6) or `off` (1.0): the keyword Jaccard similarity at which two problem wordings merge. Anything else is a 400 |
@@ -82,9 +81,9 @@ import of old reviews by when customers wrote them: 26,000 reviews imported yest
 written months earlier are all in "last 7 days" by import date and spread over the months on
 the review-date basis.
 
-The "Latest 2,000 reviews" select of 5.45.00 is gone, and so is its `latest=N` parameter. An
-old link with `window=…` opens on the header's period (the parameter is ignored and dropped
-on the next filter change), and the server ignores a `latest` it is still sent.
+The page has no "latest N reviews" window, and the server ignores a `latest` parameter. An
+old link with `window=…` opens on the header's period (the parameter is dropped on the next
+filter change).
 
 ## Review types
 
@@ -103,7 +102,8 @@ The review-type pills filter by review type (the built-in `feedback_type` dimens
   is no type filter again, not Problems only.
 - Each pill shows its count in the window. Reviews with no type yet (stored before review types
   existed) are always kept in view, and the page says how many: an administrator classifies them
-  with the reprocess job in Administration → Taxonomy. While most reviews are untyped, a type
+  with **Classify review types** in Administration → Taxonomy → Dimensions (the reprocess job in
+  dimensions mode, [dimensions.md](dimensions.md#feedback-type-built-in)). While most reviews are untyped, a type
   choice changes little, because those reviews stay in every view.
 - The choice is in the URL: absent = Problems only, `types=all` = every type,
   `types=bug,praise` = those types.
@@ -127,7 +127,7 @@ of reviews in the window that carry a problem summary. It is at most the sum of
 
 ## Capacity
 
-Measured in 5.46.00 (`lambda/api/test/test_metrics_problems_capacity.py`, run with
+Measured with `lambda/api/test/test_metrics_problems_capacity.py` (run with
 `-o log_cli=true --log-cli-level=INFO` to see the numbers): 30,000 reviews imported in ONE day,
 written over the 400 days before, about 2 KB each as stored, with thousands of distinct problem
 wordings and a third of them in one subcategory. The test reads them through the real route from
@@ -160,6 +160,5 @@ an in-memory index that pages like DynamoDB (1 MB of full items per page).
 The Dashboard and the Categories page do not share this walk when no filter is set: their counts
 come from the per-day counters, whatever the size of a day. With the review-date basis or a
 source / channel / type filter they read the reviews themselves, as slim rows with this route's
-capacity (5.47.00: 100,000 rows per request and per import day), so a 30,000-review day counts in
-full there too (`lambda/api/test/test_metrics_aggregate_capacity.py`; before, they stopped at the
-list routes' 5,000 rows and showed about 3,900 of 23,290 reviews in that test).
+capacity (100,000 rows per request and per import day), so a 30,000-review day counts in
+full there too (`lambda/api/test/test_metrics_aggregate_capacity.py`).

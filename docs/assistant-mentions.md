@@ -14,8 +14,13 @@ documents and its own profile. Then the assistant adds a short synthesis.
 ## Using it
 
 - Type `@` to pick a persona, or `@all` for every persona of the project. Type `#` to pick a document.
-  Titles carry their version (`(v2)`), and the newest come first. PR/FAQs, PRDs, research reports and custom
-  documents can be tagged. Prototypes are not offered, because their HTML is not text a persona can read.
+  Titles carry their version (`(v2)`). The list offers the most recently edited documents that match (at most 8)
+  and groups them by the project's sections, in the Documents tab's order
+  ([prototype-builder.md, Part 4](prototype-builder.md#part-4-documents-in-sections)): **PRD**, **PR/FAQ**, then **Documents** (research
+  reports, custom documents and every other type), last edit first within each (`updated_at`, else `created_at`),
+  as the tab lists them. Each section is a named group of
+  the list, so a screen reader hears its name. Every document type but prototypes can be
+  tagged: a prototype's HTML is not text a persona can read.
 - The list is keyboard-driven: ArrowDown / ArrowUp move, Enter or Tab picks, and Escape closes the list
   (only the list; the panel stays open). Screen readers hear the active option
   (`aria-activedescendant` on the textbox) and the number of suggestions. On a phone, the `@` and `#`
@@ -58,6 +63,15 @@ documents and its own profile. Then the assistant adds a short synthesis.
 The `consult_personas` tool also takes `document_ids` (up to 3), so the model can ground a
 roundtable on documents itself.
 
+## Focus groups: several rounds, with real reviews cited
+
+A mention round is one independent answer per persona. A **persona focus group** goes further: 2 to 6
+personas, 1 to 3 rounds, the others' points read anonymised from round 2 after one moderator follow-up, each persona
+grounded on its own evidence pack of real reviews it cites as `[fb:<id>]`, and a synthesis you can save. It starts
+from the project's **Focus groups** tab (or `forwardedProps.focusGroup` from a project page; sent with no mentions,
+since it names its own personas and documents). Everything about it is in
+[project-workspace.md → Persona focus groups](project-workspace.md#persona-focus-groups).
+
 ## Ways of working
 
 Persona replies are review only, so they are allowed in every way of working
@@ -74,7 +88,8 @@ go first when space is short. The stream Lambda and the SPA store it with the sa
 `lambda/stream/src/assistant/session/persona-result.ts` (the SPA imports it through `@stream`).
 
 **Regenerate** on a mention answer asks the same personas again. They are read back from the round's
-saved `mention_` calls, so an `@all` comes back as the personas it asked.
+saved `mention_` calls, so an `@all` comes back as the personas it asked. On a focus group it runs the group again
+as it was configured, read back from its saved state (`metadata.voc.focusGroup` on its last answer).
 
 ## Local development
 

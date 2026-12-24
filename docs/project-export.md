@@ -6,6 +6,12 @@ They run on your machine with your own AWS credentials. No API route or Lambda i
 and nothing is sent anywhere except the two deployments you name. The scripts are based on a
 contribution by @aws-bryan.
 
+The scripts move the **deployment's** projects only, the ones outside any workspace; they never read or write a
+workspace's project (`remap.deployment_only`, `scripts/project_bundle/remap.py`). A deployment with the projects
+switch on (`-c workspacesNative`, on by default for a new deployment,
+[deployment.md](deployment.md#workspacesnative)) keeps its projects in workspaces, and its app shows none outside
+one. To move a workspace's data, use the workspace export ([multi-workspace.md](multi-workspace.md)).
+
 ## Before you start
 
 - AWS credentials for the source deployment (to export) and the target deployment (to import).
@@ -15,8 +21,8 @@ contribution by @aws-bryan.
   unprefixed deployment) and the region. The scripts read the table, bucket and user-pool
   names from `<prefix>-VocCoreStack`'s outputs, and the API URL from `<prefix>-VocApiStack`.
 - Run from `voc-datalake/` with the repo's virtualenv (`.venv/bin/python`). Plain export and
-  import need only Python 3.12 and boto3. `--new-ids` also imports the platform's id helpers
-  from `lambda/shared`, which need the virtualenv.
+  import need only Python 3.12, boto3 and the standard-library modules of `lambda/shared`. `--new-ids` also
+  imports the platform's id helpers from `lambda/shared`, which need the virtualenv.
 
 Permissions: the export reads the projects and aggregates tables (`Query`, `Scan`, `GetItem`),
 the raw bucket (`ListBucket`, `GetObject`) and CloudFormation `DescribeStacks`. The import also
@@ -35,6 +41,19 @@ cd voc-datalake
 Repeat `--project` for several projects, or pass `--all` for every live project (deleted
 projects and verification fixtures are skipped). `--out` must be a new or empty directory. A
 project that does not exist or is deleted stops the export before anything is written.
+
+The bundle's `manifest.json` lists one summary per project: its id, name, owner and members,
+`rows`, `objects`, `skipped_credentials`, and `document_sections`, the number of documents in
+each section of the project's documents list ([prototype-builder.md → Part 4](prototype-builder.md#part-4-documents-in-sections)),
+always all four keys, zeros included:
+
+```json
+"document_sections": {"prd": 1, "prfaq": 1, "prototypes": 2, "documents": 3}
+```
+
+The counts are worked out from each document's type on export and are only a summary: the
+rows themselves are exported as stored, nothing is added to them, and the import does not read
+the counts.
 
 ## Import
 
@@ -64,19 +83,37 @@ written, when:
 - the bundle is not a `voc-project-bundle`, is a newer version than the script reads, or names
   an object path outside the bundle directory.
 
-Writes go in this order: S3 objects, pin forms and pins, the project's other rows, and finally
-META with a condition. A failed import therefore never shows as a project in the target's
-list. To retry it, delete the partial rows or run again with `--new-ids`.
+Writes go in this order: the project's row in the deployment's project registry (`PROJECT_IDS`)
+and a row for each copied comment series (`COMMENT_SERIES_IDS`), each put only if absent (so
+that an erasure by email finds them), then S3 objects, pin forms and pins, the
+project's other rows, and finally META with a condition. A failed import therefore never shows
+as a project in the target's list. It can leave those registry rows behind, which is harmless:
+a walk reads an empty partition as nothing, and a retry puts them only if absent. To retry,
+delete the partial rows or run again with `--new-ids`.
+
+Import only with this release's scripts: a checkout of 7.09.04 or earlier lists neither the project nor
+its comment series, so once the review registries' marker is there an erasure by email misses
+the imported project whole (its META, personas and product documents, live or deleted) and its
+series' threads (the retention worker's registries check notices a live imported
+project missing from the registry: an erasure by email fails by name and the other runs owe their
+lineage marks; it cannot see the project's review links, its series or a deleted project). If you
+must import from such a checkout, run
+`.venv/bin/python scripts/projects/backfill_review_registries.py --unmark` from `voc-datalake/`
+first, then the backfill again (a dry run, then `--apply`) after the import; in between, erasures by
+email fail by name. The import refuses a project id of the verification fixture's reserved shape
+(`proj_vf_` and 24 hex, which the registries check passes as the fixture's) unless `--new-ids`
+gives it a new id. A bundle holds the reviewers'
+and members' addresses and no erasure reaches it, so delete a bundle once it is imported.
 
 ## What is carried
 
 | Data | Where | Notes |
 |---|---|---|
-| The project (META), personas, PR/FAQs, PRDs, prototypes, custom and research documents, decision records, product-doc rows | projects table, `PROJECT#{id}` | The whole partition. |
+| The project (META), personas, PR/FAQs, PRDs, prototypes, custom and research documents, decision records, product-doc rows, the product context and its product proposals | projects table, `PROJECT#{id}` | The whole partition, but the product extract's lock (`PRODUCT_EXTRACT`, a running extract's), meaningless on another deployment. A proposal (`PRODUCT_PROPOSAL#…`) keeps its proposed fields, citations, review marks and the model that made it; its `created_by` and the context's `field_meta` subs are remapped as every sub is. |
 | Document version counters and allocations | projects table, `DOCUMENT_VERSIONS#PROJECT#{id}` | Version numbers continue where they were. |
 | Comment threads and replies | projects table, `DCOMMENTS#{id}#{series}` / `C#…` | |
 | Prototype pin forms and pins | aggregates table, `FEEDBACK_FORM` / `FORM#pf_…`, `PINS#{form}` | |
-| Prototype HTML, uploaded product docs, persona avatars | raw bucket, `prototypes/{id}/`, `projects/{id}/product_docs/`, `avatars/…` | Content type, cache control and metadata are kept. |
+| Prototype HTML, uploaded product docs, persona avatars | raw bucket, `prototypes/{id}/` (not its `drafts/`), `projects/{id}/product_docs/`, `avatars/…` | Content type, cache control and metadata are kept. |
 
 References are rewritten on the way in:
 
@@ -97,6 +134,8 @@ References are rewritten on the way in:
 - **Review links** (`DOCSHARE#…`, the series' `SHARE` row, reviewer rate counters) and **MCP
   tokens**. These are credentials. Create new review links on the target.
 - **Jobs** (the jobs table): progress rows for runs that already finished, with a TTL.
+- **Prototype drafts** (`prototypes/{id}/drafts/`, [prototype-builder.md](prototype-builder.md), part 2):
+  a draft lives as long as its job, so on the target nothing could open or apply it.
 - **The agent that created a project** (`created_by_agent`): agents belong to their deployment.
 - Feedback, participant lists and project links, Prioritization rows, and agents: they
   reference the source deployment's own data and people.

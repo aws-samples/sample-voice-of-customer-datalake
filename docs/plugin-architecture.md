@@ -38,7 +38,7 @@ plugins/<id>/manifest.json ──► lib/plugin-loader.ts (Zod validation, cross
    `enabled` flag from `pluginStatus`, to `frontend/src/plugins/manifests.json`. The SPA's
    `prebuild` runs it.
 4. **Run time.** An administrator saves credentials and turns the schedule on in
-   **Administration → Sources → Source settings**. The ingestor fetches items, archives each raw
+   **Administration → Sources → Source settings** (`/admin/sources/plugins`). The ingestor fetches items, archives each raw
    item to S3 and sends normalized messages to the processing queue.
 
 Adding a plugin, or changing which plugins are enabled, needs a deploy. Turning a deployed
@@ -68,9 +68,9 @@ skipped with a warning.
 | `webscraper` | Ingestor | `rate(15 minutes)` | | [scrapers.md](scrapers.md) |
 | `app_reviews_ios` | Ingestor | `rate(30 minutes)` | Continues long runs in a new invocation of its own function | [mobile-app-reviews.md](mobile-app-reviews.md) |
 | `app_reviews_android` | Ingestor | `rate(30 minutes)` | Same as iOS | [mobile-app-reviews.md](mobile-app-reviews.md) |
-| `github_issues` | Ingestor + webhook | `rate(30 minutes)` | Signed webhook `POST /webhooks/github_issues` | [github-issues.md](github-issues.md) |
-| `web_reviews` | Ingestor | `rate(15 minutes)` | `bedrock` + `browser` capabilities | [web-reviews.md](web-reviews.md) |
-| `s3_import` | S3-triggered ingestor | none | `.csv`, `.json`, `.jsonl` uploads to the import bucket | [data-lake-structure.md](data-lake-structure.md) |
+| `github_issues` | Ingestor + webhook | `rate(30 minutes)` | Signed webhook `POST /webhooks/github_issues`; `updatesItems` | [github-issues.md](github-issues.md) |
+| `web_reviews` | Ingestor | `rate(15 minutes)` | `bedrock`, `browser` and `webSearch` capabilities | [web-reviews.md](web-reviews.md) |
+| `s3_import` | S3-triggered ingestor | none | `.csv`, `.json`, `.jsonl` uploads to the import bucket; `jobNotices` | [data-lake-structure.md](data-lake-structure.md) |
 | `synthetic_reviews` | On-demand ingestor | none | `bedrock` capability; category `synthetic` | [README](../voc-datalake/plugins/synthetic_reviews/README.md) |
 
 All seven are enabled in the committed `cdk.context.json`. A plugin with no credentials or targets
@@ -143,13 +143,14 @@ same rule.
 | Field | Default | Rules | Effect |
 |-------|---------|-------|--------|
 | `enabled` | (required) | boolean | Creates the ingestor Lambda |
-| `schedule` | none | `rate(<n> minute(s)\|hour(s)\|day(s))` or `cron(...)` | Creates an EventBridge rule, disabled at deploy |
+| `schedule` | none | `rate(<n> minute(s)\|hour(s)\|day(s))` or `cron(...)` | Creates an EventBridge rule, disabled at deploy; the role may invoke its own function (the tick's per-workspace fan-out, an app-review run's next part) |
 | `timeout` | 120 | 1-900 seconds | Lambda timeout |
 | `memory` | 256 | 128-1024 MB | Lambda memory |
 | `bedrock` | false | boolean | Dedicated role with `bedrock:InvokeModel` on the curated model allowlist |
-| `browser` | false | boolean | Dedicated role with sessions of the AgentCore managed browser `aws.browser.v1` |
-| `selfInvoke` | false | boolean | A run that reaches its time budget continues in a new invocation of its own function: `lambda:InvokeFunction` on exactly that function (a scheduled plugin's dedicated role only) |
-| `jobNotices` | false | boolean | A run the API started tells its starter when it ends (docs/realtime.md): a dedicated role carrying VocCoreStack's `jobs` publish policy (`appsync:EventPublish` on `jobs`) and the Event API's host |
+| `browser` | false | boolean | Dedicated role with sessions of the deployment's AgentCore browser (its Web Bot Auth browser and profile, or `aws.browser.v1` with `-c webReviewsBotAuth=false`; [web-reviews.md](web-reviews.md)) |
+| `webSearch` | false | boolean | Dedicated role that may read a page through Amazon Bedrock web search and AgentCore Web Search ([Roles](#ingestor-vocingestionstack)). The GPT model is the `web_reviews_search` surface's (Administration → AI models). While such a plugin is enabled and `-c inferenceScope=eu` is not set, the deploy requests its GPT models' agreements in us-east-1 |
+| `jobNotices` | false | boolean | A run the API started tells its starter when it ends ([realtime.md](realtime.md)): a dedicated role carrying VocCoreStack's `jobs` publish policy (`appsync:EventPublish` on `jobs`) and the Event API's host |
+| `selfInvoke` | - | refused | A manifest that sets it fails the load: every scheduled ingestor may invoke its own function, and an unscheduled one may not |
 
 The `cron(...)` pattern admits only digits, spaces and `, - * /`. EventBridge cron expressions need
 `?` in one of the day fields, so in practice use `rate(...)`. Without `schedule` the ingestor runs
@@ -184,20 +185,20 @@ The trigger needs an enabled ingestor. The ingestor gets read access to the impo
 
 ### Capabilities
 
-Platform code never branches on a plugin id (TENETS.md tenet 5): a source that needs different
+Platform code should not branch on a plugin id (TENETS.md tenet 5): a source that needs different
 handling declares it in its manifest, and the stacks render the declaration into what the platform
-reads.
+reads. The one grant still keyed on an id is the `github_issues` GitHub App sign-in
+([Roles](#ingestor-vocingestionstack)).
 
 | Declaration | Read by | Effect | Declared by |
 |-------------|---------|--------|-------------|
 | `capabilities.updatesItems` | the feedback processor (`UPDATE_CAPABLE_SOURCES` env, `lambda/shared/source_updates.py`) | A record from the source that carries `issue_attributes` is refreshed in place when a newer copy arrives, instead of being skipped as a duplicate | `github_issues` |
-| `infrastructure.ingestor.selfInvoke` | `ingestion-stack.ts` | Own-function invoke grant for a run that continues itself | `app_reviews_ios`, `app_reviews_android` |
 | `infrastructure.ingestor.jobNotices` | `ingestion-stack.ts`, `ingestion-roles.ts` | Dedicated role + the `jobs` publish policy and host; a reprocess run's end reaches its starter (docs/realtime.md) | `s3_import` |
-| `infrastructure.ingestor.bedrock` / `browser` | `ingestion-roles.ts` | Dedicated role with the Bedrock / browser grants | `web_reviews`, `synthetic_reviews` |
+| `infrastructure.ingestor.bedrock` / `browser` / `webSearch` | `ingestion-roles.ts` | Dedicated role with the Bedrock / browser / web search grants | `bedrock`: `web_reviews`, `synthetic_reviews`; `browser`, `webSearch`: `web_reviews` |
 | `infrastructure.webhook.memory` | `api-stack.ts` | Receiver MemorySize | `github_issues` (512) |
 
 Every declaration is off by default. `updatesItems` is read from every loaded plugin, enabled or
-not.
+not (`processing-stack-consolidated.ts`).
 
 ### `config` fields
 
@@ -212,8 +213,9 @@ not.
 | `options` | `[{value, label}]` | Choices of a `select` |
 
 `PUT /integrations/<source>/credentials` saves every config value to the shared secret as
-`<id>_<key>`, whether or not it is `secret`. Declare in `secrets` the keys your code reads, with
-their defaults, so the namespace exists from the first deploy.
+`<id>_<key>` (in a workspace, to its credentials parameter of the plugin), whether or not it is
+`secret`. Declare in `secrets` the keys your code reads, with their defaults, so the namespace exists
+from the first deploy.
 
 ### Cross-plugin rules
 
@@ -239,25 +241,87 @@ The bases are listed below.
 | Bundle | `plugins/<id>/ingestor/*` at the root, plus `plugins/_shared/` as `_shared` and `lambda/shared/` as `shared`; tests and caches pruned |
 | Log group | `/aws/lambda/voc-ingestor-<id>`, 30-day retention |
 | Schedule | `voc-ingest-<id>-schedule`, created disabled; 2 delivery retries, events older than 1 hour dropped to `voc-ingest-schedule-dlq` |
-| Environment | `WATERMARKS_TABLE`, `PROCESSING_QUEUE_URL`, `RAW_DATA_BUCKET`, `SECRETS_ARN`, `BRAND_NAME`, `SOURCE_PLATFORM` (= id), `AGGREGATES_TABLE`, `INGEST_SCHEDULE_RULE_NAME` (scheduled plugins only), PII-redaction settings |
+| Environment | `WATERMARKS_TABLE`, `PROCESSING_QUEUE_URL`, `RAW_DATA_BUCKET`, `SECRETS_ARN`, `WORKSPACE_PARAMETER_PREFIX`, `BRAND_NAME`, `SOURCE_PLATFORM` (= id), `PLUGIN_VERSION` (the manifest `version`), `AGGREGATES_TABLE`, `WORKSPACES_TABLE`, PII-redaction settings; scheduled plugins also `INGEST_SCHEDULE_RULE_NAME` and `IDEMPOTENCY_TABLE`; a `browser` plugin its browser and profile; an `s3Trigger` plugin `S3_IMPORT_BUCKET` |
 
 The schedule retries cover delivery only (a throttled or unreachable function). A failure inside
 the ingestor is handled by the [circuit breaker](#circuit-breaker).
 
-**Roles** (`lib/stacks/ingestion-roles.ts`). Every ingestor role gets the same base grants:
-read/write on the watermarks and aggregates tables, `sqs:SendMessage` on the processing queue,
-`s3:PutObject` under `raw/*` of the raw bucket (no read, no delete), KMS encrypt/decrypt, read of
-the shared secret and `comprehend:DetectPiiEntities`. Plugins that need nothing else share one
-role. A plugin gets its own role when it has:
+**Workspaces** ([multi-workspace.md](multi-workspace.md)). `run_in_workspace` in
+`plugins/_shared/base_ingestor.py` routes each event:
 
-- a schedule: `events:DisableRule` on exactly its own rule, for the circuit breaker;
+- **No `workspace_id`** (a **Run now** or a scraper run sent without `X-Workspace-Id`, an S3 reprocess
+  without it, an upload outside `ws/{ws}/`, the scheduled tick's own run): a deployment-wide run, with the
+  keys, the shared secret and `raw/` this page describes.
+- **A valid `workspace_id`**: a run in that workspace, with its keys (`WS#{ws}#…`), its credentials
+  parameter of the plugin (`/voc/ws/{ws}/credentials/<id>`), its config row (`WS#{ws}#PLUGIN_CONFIG` /
+  `<id>` in voc-aggregates) and its raw objects (`ws/{ws}/raw/…`). The API sets it from the request's
+  resolved `X-Workspace-Id`, never from a body field, and only for the workspace's admins. A workspace
+  that is not `active` is refused (`IngestorWorkspaceNotActive`), and a manual run's row ends `error`.
+- **A malformed `workspace_id`**: refused (`IngestorEventRefused`), never run deployment-wide.
+
+The scheduled tick first fans out, at most once per tick: it claims its EventBridge event id in
+`voc-idempotency`, so a retried delivery fans out no second time, then invokes the function once per
+active workspace that enabled the plugin (`PLUGIN#<id>` rows in `voc-workspaces`,
+`lambda/shared/workspace_plugins.py`) with `{"workspace_id": ws}`. A new workspace starts with every
+plugin the deployment offers enabled, and a workspace's admins turn plugins on and off in **Workspace
+settings → Plugins**. A workspace's scheduled run with nothing saved for the plugin is skipped
+(`IngestorNotConfigured`), not failed. A failed claim, list read or invoke is logged and metered
+(`IngestFanOutFailures`) and does not change the deployment-wide run; the next tick tries again. Then the
+tick runs the deployment-wide run.
+
+Once the deployment has been moved into a workspace with the migration scripts
+([multi-workspace.md](multi-workspace.md)), the tick's deployment-wide run is skipped while the
+migration's freeze is set and after the move (`IngestorDeploymentFrozen`), and any other deployment-wide
+run is refused after the move (`IngestorDeploymentMoved`). A freeze row or mark that cannot be read fails
+the run.
+
+**Roles** (`lib/stacks/ingestion-roles.ts`). Every ingestor role gets the same base grants:
+
+- read/write on the watermarks table, and read plus `PutItem`/`UpdateItem` on the aggregates table
+  (`DeleteItem` only on the breaker's `CIRCUIT#*` and `WS#ws_??????????????????????????#CIRCUIT#*` rows);
+- `sqs:SendMessage` on the processing queue;
+- `s3:PutObject` under `raw/*` and `ws/ws_??????????????????????????/raw/*` of the raw bucket, with no read
+  and no delete (the workspace segment is one id, `ws_` and 26 `?`, because IAM's `*` also matches `/`
+  and `#`);
+- KMS encrypt/decrypt;
+- read of the shared secret (no other secret);
+- `ssm:GetParameter` on its own plugins' credentials parameters of one workspace id
+  (`voc/ws/ws_<26 ?>/credentials/<id>`), with `kms:Decrypt` through SSM for those names. The role's
+  unconditioned KMS grant makes that no second layer, and on the shared role, which runs several
+  plugins, the code-built name is the boundary between them;
+- `GetItem` on `voc-workspaces`: a workspace `META`'s `pk`, `sk` and `status` (a workspace that is not
+  active gets no new data), and the migration's freeze row and mark;
+- `comprehend:DetectPiiEntities`.
+
+Plugins that need nothing else share one role. A plugin gets its own role when it has:
+
+- a schedule: `events:DisableRule` on exactly its own rule, for the circuit breaker of its
+  deployment-wide runs; and, for the tick's fan-out, `dynamodb:PutItem` on `voc-idempotency` for its own
+  claim keys (`ingestor#fanout#<id>#*`) only, `dynamodb:Query` on `voc-workspaces` for its own
+  `PLUGIN#<id>` partition only, and `lambda:InvokeFunction` on its own function (which the app-review
+  continuation parts use too);
 - `bedrock: true`: `bedrock:InvokeModel` on the allowlisted models (call them through
   `shared/converse.py`, which resolves the model per surface);
-- `browser: true`: `bedrock-agentcore:StartBrowserSession` / `StopBrowserSession` on
-  `aws.browser.v1`, and `ConnectBrowserAutomationStream` on `*` (that action has no resource type).
+- `browser: true`: `bedrock-agentcore:StartBrowserSession` / `StopBrowserSession` /
+  `SaveBrowserSessionProfile` on the deployment's browser (`browser-custom/<id>`, or `aws.browser.v1`
+  with `-c webReviewsBotAuth=false`), Start and the save on its browser profile, and
+  `ConnectBrowserAutomationStream` on `*` (that action has no resource type);
+- `webSearch: true`: `bedrock-mantle:CreateInference` on `project/default` and
+  `bedrock-websearch:InvokeSearch` / `InvokeFetch` on `*` held by `aws:RequestedRegion`, both in us-east-1
+  (`WEB_SEARCH_REGION`) whatever the app region, and neither under `-c inferenceScope=eu`; never
+  `bedrock-websearch:ExternalWebAccess`, so a fetch reads Amazon's cache only. Also
+  `bedrock-agentcore:InvokeWebSearch` on the app region's AWS-managed tool (`aws:tool/web-search.v1`),
+  under every inference scope;
+- `jobNotices: true`: the `jobs` publish policy.
 
-A plugin that declares `selfInvoke` (today `app_reviews_ios` and `app_reviews_android`) also gets
-`lambda:InvokeFunction` on its own function, to continue a long run.
+One grant is keyed on a plugin id rather than a manifest declaration: with the engineering agents on
+(the default; `-c engineeringAgents=false` opts out), `github_issues` gets its own role with
+`lambda:InvokeFunction` on the GitHub App token function (`voc-engineering-app-tokens`) and its name in
+`ENGINEERING_APP_TOKENS_FUNCTION` ([github-issues.md](github-issues.md)).
+
+An app-review run (`app_reviews_ios`, `app_reviews_android`) continues a long run in a new invocation
+of its own function, with the grant its schedule brings; each part of a run in a workspace carries its
+`workspace_id`.
 
 A plugin cannot declare IAM policies, tables, buckets, VPC settings or raw CloudFormation. Anything
 beyond the capabilities above needs a change to the stack code.
@@ -268,25 +332,79 @@ beyond the capabilities above needs a change to the stack code.
 |----------|-------|
 | Lambda | `voc-webhook-<id>`, Python 3.15, arm64, 30-second timeout, the manifest's `infrastructure.webhook.memory` (default 256 MB; `github_issues` 512 MB), the API layer |
 | Bundle | `plugins/<id>/webhook/*` plus `_shared` and `shared`, like an ingestor |
-| Route | `/webhooks/<id>` for each manifest method, no authorizer, no CORS preflight |
-| Throttle | 10 requests per second, burst 20, per route |
-| Environment | `PROCESSING_QUEUE_URL`, `SECRETS_ARN`, `BRAND_NAME`, `SOURCE_PLATFORM`, `RAW_DATA_BUCKET`, `AGGREGATES_TABLE`, PII-redaction settings |
+| Route | `/webhooks/<id>` and `/webhooks/<id>/{ws}` (a workspace's endpoint, below) for each manifest method, no authorizer, no CORS preflight |
+| Throttle | 10 requests per second, burst 20, per route (the `{ws}` route is one more bucket, shared by every workspace) |
+| Environment | `PROCESSING_QUEUE_URL`, `SECRETS_ARN`, `BRAND_NAME`, `SOURCE_PLATFORM`, `PLUGIN_VERSION`, `RAW_DATA_BUCKET`, `AGGREGATES_TABLE`, `WORKSPACES_TABLE`, `WORKSPACE_PARAMETER_PREFIX`, PII-redaction settings |
 
-All webhook Lambdas share one role: KMS, `sqs:SendMessage` on the processing queue,
-`secretsmanager:GetSecretValue` on the shared secret, `dynamodb:GetItem` on the aggregates table
-(the source profile), Comprehend PII detection and `s3:PutObject` on `raw/<id>/*` for each enabled
-webhook plugin. Webhooks have no feedback-table access.
+All webhook Lambdas share one role:
+
+- KMS, `sqs:SendMessage` on the processing queue and Comprehend PII detection;
+- `secretsmanager:GetSecretValue` on the shared secret;
+- `ssm:GetParameter` on the webhook plugins' credentials parameters of one workspace id
+  (`voc/ws/ws_<26 ?>/credentials/<id>`), with `kms:Decrypt` through SSM for those names;
+- `dynamodb:GetItem` on the aggregates table (the source profile);
+- on `voc-workspaces`, `GetItem` of a workspace `META`'s `pk`, `sk` and `status`, of a `PLUGIN#*` row's
+  key, and of the migration's freeze row, mark and the `default` slug's guard; no write;
+- `s3:PutObject` on `raw/<id>/*` and `ws/{one workspace id}/raw/<id>/*` for each enabled webhook plugin;
+- with the engineering agents on (the default), `ssm:GetParameter` on the GitHub Apps' webhook secrets
+  (`/[<prefix>-]voc/engineering/_github-app/*/webhook`), for the `github_issues` receiver.
+
+Webhooks have no feedback-table access.
+
+<a id="a-workspaces-webhook-endpoint-since-70600"></a>
+
+### A workspace's webhook endpoint
+
+`POST /webhooks/<id>/{ws}` is a workspace's own endpoint
+([multi-workspace.md](multi-workspace.md#per-workspace-configuration)). The `{ws}` value is only the key
+of that workspace's stored row: it must be the well-formed id of an active workspace that has enabled
+the plugin (its `PLUGIN#<id>` / `WS#{ws}` row, **Workspace settings → Plugins**). The webhook secret and
+the plugin's settings (for `github_issues`: the repositories and labels) then come from that
+workspace's own parameter of the plugin, `/voc/ws/{ws}/credentials/<id>`, never from the shared secret.
+A verified delivery is archived under `ws/{ws}/raw/<id>/` and queued with that workspace.
+
+Every failure gets the same answer as a bad signature (`github_issues`: 401, after the body checks), so
+the answer does not say whether a workspace exists or uses the plugin: a malformed or unknown id, a
+workspace being deleted, a workspace that has not enabled the plugin, a parameter that is missing or
+holds no webhook secret, a signature made with another workspace's secret and an unsigned delivery. The
+time the answer takes can still differ (a workspace that routes nowhere costs no secret read).
+
+A warm Lambda container keeps a workspace's secret for 60 seconds and then reads it again, so a
+rotated webhook secret takes effect in every container within 60 s, and a flood of forged deliveries
+costs no extra secret read.
+
+Load: the `{ws}` route has one stage throttle for every workspace together (API Gateway keys a method
+setting by resource path, not by the path's value), so a busy or hostile sender to one workspace's
+endpoint can push other workspaces' deliveries into 429s, never the deployment's route. The plugin's
+scheduled ingestor then fills the gap. A throttle per workspace would need a usage plan or a WAF rule
+per workspace.
+
+`/webhooks/<id>` stays deployment-wide; once the deployment has been moved into a workspace with the
+migration, its deliveries go to that workspace. The source card in the web app shows only
+`<api>/webhooks/<id>`. A workspace's webhook secret is saved with the integrations API's credentials
+route in that workspace.
 
 ### S3 trigger and the shared secret
 
 - **S3 trigger:** `ObjectCreated` notifications on the import bucket `voc-import` for each suffix.
   The bucket is versioned, KMS-encrypted and expires staged files after 90 days: it is an inbox. The
-  ingestor keeps each file's original in the raw lake (`raw/s3_import/…`, `plugins/_shared/raw_original.py`)
-  when the `s3_import` profile keeps whole files, and a reprocess needs the staged file
-  ([data-lake-structure.md](data-lake-structure.md#every-ingested-source-has-a-raw-copy)).
+  ingestor keeps each file's original in the raw lake (`raw/s3_import/…`; `ws/{ws}/raw/s3_import/…`
+  for a run in a workspace, `plugins/_shared/raw_original.py`) when the `s3_import` profile keeps
+  whole files, and a reprocess needs the staged file
+  ([data-lake-structure.md](data-lake-structure.md#every-ingested-source-has-a-raw-copy)). An
+  upload's trigger names no workspace: an upload under `ws/{ws}/` runs in that workspace
+  (read from its key), every other upload deployment-wide
+  ([multi-workspace.md](multi-workspace.md)).
 - **Shared secret:** `voc-datalake/api-credentials` (with the account/region suffix), seeded with
-  every loaded plugin's `secrets` as `<id>_<key>`, plus `webscraper_configs: "[]"`. The ingestion
-  stack outputs `ApiSecretsArn`, `LoadedPlugins` and `EnabledPlugins`.
+  every loaded plugin's `secrets` as `<id>_<key>`, plus `webscraper_configs: "[]"`. The API saves
+  plugin credentials, app connectors and scraper configs there for a request without
+  `X-Workspace-Id`. The webhooks and the ingestors' deployment-wide runs read it. A run in a workspace
+  reads that workspace's own settings of its plugin instead: the SSM Parameter Store SecureString
+  `/voc/ws/{ws}/credentials/{plugin}` (standard tier, at most 4 KB) and its config list's voc-aggregates
+  row `WS#{ws}#PLUGIN_CONFIG` / `{plugin}`. The integrations and scrapers APIs write those for a request
+  sent with that workspace's `X-Workspace-Id`, the names built from the resolved workspace and the
+  route's plugin only; nothing saved yet reads as nothing configured. The ingestion stack outputs
+  `ApiSecretsArn`, `LoadedPlugins` and `EnabledPlugins`.
 
 ## Writing an ingestor
 
@@ -300,13 +418,14 @@ from collections.abc import Generator
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from _shared.base_ingestor import BaseIngestor, logger, metrics, tracer
+from _shared.base_ingestor import BaseIngestor, logger, metrics, run_in_workspace, tracer
 from shared.invocation_cost import measure_invocation_cost
+from shared.ws_repo import WorkspaceScope
 
 
 class MySourceIngestor(BaseIngestor):
-    def __init__(self, execution_id: str | None = None):
-        super().__init__(execution_id=execution_id)
+    def __init__(self, scope: WorkspaceScope | None, execution_id: str | None = None):
+        super().__init__(scope, execution_id=execution_id)
         self.api_key = self.secrets.get("api_key", "")  # bare key, prefix stripped
 
     def fetch_new_items(self) -> Generator[dict, None, None]:
@@ -323,8 +442,12 @@ class MySourceIngestor(BaseIngestor):
 @measure_invocation_cost
 def lambda_handler(event, context):
     execution_id = event.get("execution_id") if isinstance(event, dict) else None
-    return MySourceIngestor(execution_id=execution_id).run()
+    return run_in_workspace(event, lambda scope: MySourceIngestor(scope, execution_id=execution_id).run())
 ```
+
+The scope comes from the event, through `run_in_workspace`: a valid `workspace_id` runs in that workspace, an
+event that names none runs deployment-wide (`scope` is `None`), a malformed one is refused, and the scheduled tick
+also fans out to the workspaces that enabled the plugin. Never build the scope yourself.
 
 Pass `execution_id` into the constructor. On a manual run the constructor clears the cached secret
 before reading it, so credentials saved a moment earlier are used. Assigning `execution_id` after
@@ -334,9 +457,10 @@ construction skips that, and `plugins/test_manual_run_guard.py` fails on it.
 
 | Member | Behaviour |
 |--------|-----------|
-| `self.secrets` | This plugin's keys from the shared secret, prefix stripped. Read in `__init__` |
+| `self.scope` | The run's workspace (`WorkspaceScope`) from its event, or `None` for a deployment-wide run. Pass it as the constructor's first argument |
+| `self.secrets` | This plugin's keys: from the shared secret, prefix stripped (a deployment-wide run), or from the workspace's credentials parameter of the plugin, `/voc/ws/{ws}/credentials/<id>`, with `configs` from its config row, read fresh (a run in a workspace). Read in `__init__` |
 | `self.source_platform` | The plugin id (`SOURCE_PLATFORM`) |
-| `get_watermark(key, default=None)` / `set_watermark(key, value)` | String values in the watermarks table under `<id>#<key>`. A read or write error is logged, not raised |
+| `get_watermark(key, default=None)` / `set_watermark(key, value)` | String values in the watermarks table under `<id>#<key>` (`WS#{ws}#<id>#<key>` in a workspace). A read or write error is logged, not raised |
 | `normalize_item(item)` | Archives the raw item and builds the queue message (below) |
 | `send_to_queue(items)` | Applies the source policy, sends in batches, retries failed entries and raises if any item could not be queued. Returns the confirmed count |
 | `run()` | The whole run, below |
@@ -344,13 +468,77 @@ construction skips that, and `plugins/test_manual_run_guard.py` fails on it.
 `run()` does the following:
 
 1. Returns `{"status": "skipped", "reason": "circuit_breaker_open"}` when the breaker is open.
-2. On a manual run, writes `status: running` to the `SOURCE_RUN#<id>` row.
-3. Iterates `fetch_new_items()`, normalizes each item and sends a batch to SQS every 100 items.
-4. Sets the `last_id` watermark to the id of the **last item yielded**. Order your items, or manage
-   your own watermark keys, if "last" is not "newest" for your source.
-5. On success: clears the circuit breaker, writes `completed` with `items_found`, returns
+2. On a deployment-wide scheduled run (no execution id, no workspace), records the run first: it puts
+   `SCHEDULED_RUN#<id>` / `<started_at>#<run id>` (`running`, a day's `ttl`) in the aggregates table, so the
+   migration into a workspace can see a run under way. If that put fails, the run returns
+   `{"status": "skipped", "reason": "run_not_recorded"}` with the `IngestorRunNotRecorded` metric and a
+   `plugin.skipped` audit event, fetching nothing; the next tick runs it.
+3. On a manual run, writes `status: running` to the `SOURCE_RUN#<id>` row (`WS#{ws}#SOURCE_RUN#<id>` in a workspace).
+   The steps below write the run's end to that row, or to the scheduled run's own.
+4. Iterates `fetch_new_items()`, normalizes each item and sends a batch to SQS every 100 items. Every
+   watermark the fetch writes (`set_watermark`) is staged meanwhile, and read back as written
+   (`get_watermark`), so the run sees its own.
+5. Sets the `last_id` watermark to the id of the **last item yielded**. Order your items, or manage
+   your own watermark keys, if "last" is not "newest" for your source. Once every batch was sent, the
+   staged watermarks are written. A run that fails (a send, or an exception from a later step) writes
+   none of them, so the next run reads those items again and the processor's duplicate check
+   (`check_duplicate`) skips the ones that did reach the queue. That includes a source's own
+   `<…>_last_run`, so a source whose run fails is due again at its next tick, whatever its frequency.
+   Outside `run()` a watermark is written at once.
+
+   A run the Lambda's timeout ends is a failed run too, so an ingestor whose run can outlast it ends
+   itself first:
+   - web reviews and GitHub keep a reserve;
+   - app reviews checks its budget between apps and, inside an app, between its storefronts and pages,
+     keeping time to send what it holds (a collection cut short moves none of the app's watermarks,
+     and its first storefront is always started);
+   - the webscraper starts no page with less than `RESERVE_SECONDS` (90 s) left. The scraper it stops
+     in keeps its `last_run` and its place (`scraper_<id>_resume`), and the ones after it wait for the
+     next run. That run takes the longest-waiting scrapers first, and a scraper with a place reads on
+     from it to its end (a pass that ends clears it); its pages before the place wait one pass.
+
+   Web reviews gives a resumed read's page up after three failed reads of it in a row
+   (`MAX_FAILED_RUNS`), or six that lost the browser (`MAX_LOST_RUNS`, counted apart).
+
+   **A message SQS refuses as malformed is set aside.** This applies when every failure of a send is
+   an entry SQS refused with `SenderFault` and a code that means the message itself is bad
+   (`_shared/sqs_utils.py` `MESSAGE_FAULT_CODES`: `InvalidMessageContents`, `InvalidParameterValue`,
+   `MessageTooLong`, `MessageTooLarge`, `InvalidAttributeName`, `InvalidAttributeValue`), or a message
+   is over the processing queue's 1 MiB (`MAX_MESSAGE_BYTES`, equal to
+   `PROCESSING_QUEUE_MAX_MESSAGE_BYTES` in `lib/stacks/ingestion-processing-queue.ts`; refused as
+   `MessageTooLong` before any call). Batches are split by bytes too, so a batch of valid messages is
+   never refused whole.
+   - An item whose message names its raw object (`s3_raw_uri`) is set aside and the run goes on: its
+     watermarks move. It is counted (`IngestSetAside`, dimension `source`) and named on the run's row,
+     `<id>: set aside, SQS refused it (<code>); its raw object: <key>` (the key as Data explorer shows it).
+   - An item whose source's policy keeps no raw copy (redact, summary-only) can never be replayed. It
+     holds the watermarks back for two runs and is dropped on its third in a row (`MAX_REFUSED_RUNS`):
+     counted (`IngestSetAside` with `outcome=dropped`), named on the completed run's row,
+     `<id>: dropped, SQS refused it (<code>) on <n> runs in a row; no raw copy was kept by the source's
+     policy (<source>)`, and the watermarks move. Counts are of each try, so an item dropped on a run
+     that then fails for another cause is counted again on the next. A completed run marks the item
+     dropped, so the same item read again is dropped at once and only logged. Its runs in a row are
+     counted by item id under the source's `refused_runs` watermark, written at once (a failed run keeps
+     it; the newest 200 items kept). A run that completes ends the count of each item it handed on and
+     did not drop, and only theirs, so a run in parts (app reviews) keeps the other parts' counts. An
+     item whose id changes every run never reaches the bound and holds the source back.
+   - Anything else holds the watermarks back and counts no refused run: a throttle, a timeout, access
+     denied, a KMS key's error, a code not listed, a response that does not account for its entries, a
+     refused item with no raw object for another cause (no `RAW_DATA_BUCKET`, a raw write that failed),
+     one with no id, and a profile or a count that cannot be read.
+
+   **To replay an item set aside:** open its raw key in **Data explorer** (the raw-data bucket; a
+   workspace's admins in their workspace). The object's `raw_item` is the item as the ingestor
+   yielded it. Save a new object under `raw/<source>/` (any new name: `raw/` is write-once) whose
+   content is the processor's message for it (`shared/ingest_schemas.py` `IngestMessage`: `id`,
+   `source_platform` (the source the key names), `text` and `created_at` required, the optional
+   fields it lists, no other field). Take its values from `raw_item` (`created_at` its date, else the
+   object's `ingested_at`), fix what SQS refused (most often its size: trim the text), and turn
+   **Sync to DynamoDB** on (`PUT /data-explorer/s3`, `sync_to_dynamo: true`). The route queues it under
+   the source's PII policy, and the processor's duplicate check keeps it from being stored twice.
+6. On success: clears the circuit breaker, writes `completed` with `items_found`, returns
    `{"status": "success", "items_processed": n}`.
-6. On an exception: emits `IngestionErrors`, writes `error` with the exception **type** only
+7. On an exception: emits `IngestionErrors`, writes `error` with the exception **type** only
    (the run row is visible to every signed-in user; the full message stays in the logs), records a
    circuit-breaker failure and re-raises.
 
@@ -364,7 +552,7 @@ way before it propagates. See [Secrets](#secrets).
 | Field | Required | Notes |
 |-------|----------|-------|
 | `id` | Yes | Stable id from the source, ≤ 256 chars. The processor de-duplicates on `source_platform` + `id` |
-| `text` | Yes | The feedback, ≤ 50,000 chars. A message without text is dropped |
+| `text` | Yes | The feedback, ≤ 50,000 chars. A message without text fails validation and is dead-lettered |
 | `created_at` | Recommended | ISO 8601. Missing or unparseable values fall back to the ingestion time. More than one day in the future is refused |
 | `rating` | No | Number from 1 to 10 |
 | `url` | No | `http://` or `https://`, ≤ 4,096 chars. Stored as the item's `source_url` |
@@ -374,6 +562,7 @@ way before it propagates. See [Secrets](#secrets).
 | `brand_handles_matched` | No | Up to 10 strings |
 | `dimensions` / `tags` | No | Values the source already knows; the processor keeps only what the dimensions config admits ([dimensions.md](dimensions.md)) |
 | `issue_attributes` | No | Issue-tracker fields (`github_issues`) |
+| `radar_brand_key` | No | The Radar brand the source's config names; its reviews go to Radar, not to feedback ([radar.md](radar.md)) |
 | `source_platform_override` | No | Archive and send under a different source id |
 
 A `url` that still contains a control character, an invisible format character or a Unicode
@@ -384,8 +573,9 @@ characters such as `%0A` are fine.
 
 `normalize_item()` produces the message the processor validates: `id`, `source_platform`,
 `source_channel`, `url`, `text`, `rating`, `created_at`, `ingested_at`, `brand_name`,
-`brand_handles_matched`, the optional fields above, and `s3_raw_uri`. It first writes the raw item
-to `raw/<id>/<yyyy>/<mm>/<dd>/<item stem>/<sha16>.json`, partitioned by the item's own `created_at`
+`brand_handles_matched`, the optional fields above, and `s3_raw_uri`; for a run in a workspace
+`send_to_queue` adds its `workspace_id` last, so no item field can set it. It first writes the raw item
+to `raw/<id>/<yyyy>/<mm>/<dd>/<item stem>/<sha16>.json` (`ws/{ws}/raw/<id>/…` for a run in a workspace), partitioned by the item's own `created_at`
 date: one folder per item, one write-once object per distinct content (`<sha16>` hashes
 `raw_content` + `raw_item`, never a timestamp). A re-ingest of unchanged content writes nothing (S3
 answers 412 to the `If-None-Match: *` put and the existing URI is used); changed content is a new
@@ -405,21 +595,31 @@ archiving under the default.
 A webhook subclasses `BaseWebhook` (`plugins/_shared/base_webhook.py`) and implements
 `parse_webhook_payload(body, headers) -> list[dict]`, returning items in the same shape as an
 ingestor yields. `handle(event, context)` decodes the body, calls the parser, normalizes
-(`source_channel` defaults to `webhook`, `is_webhook: true`) and queues the items.
+(`source_channel` defaults to `webhook`, `is_webhook: true`) and queues the items. The base
+`normalize_item()` archives each item with `archive_raw_item()` (`_shared/raw_archive.py`, connector
+`webhook_<id>`), under `raw/<id>/` or the routed workspace's `ws/{ws}/raw/<id>/`, as an ingestor does.
 
 `handle()` performs **no authentication**. The route is public, so the plugin's `lambda_handler`
-must verify the request before calling it. `github_issues` is the reference implementation
-(`plugins/github_issues/webhook/handler.py`):
+must verify the request before calling it. The handler must first route the delivery with
+`delivery_workspace(event)` and build the webhook with its result: `handle()` answers 401, and
+handles nothing, for a delivery on a workspace's route (`/webhooks/<id>/{ws}`) that was not routed to
+a workspace. A routing read that fails is the plugin's 500. `github_issues` is the reference
+implementation (`plugins/github_issues/webhook/handler.py`):
 
-- no `webhook_secret` configured: 503, every delivery refused;
+- no `webhook_secret` configured: 503, every delivery refused (on the deployment's route; on a
+  workspace's route this is the 401 below);
+- a body that cannot be decoded: 400;
 - body over 1,000,000 bytes: 413;
 - `X-Hub-Signature-256` missing or not equal, under `hmac.compare_digest`, to
-  `sha256=` + HMAC-SHA256 of the exact body: 401.
+  `sha256=` + HMAC-SHA256 of the exact body: 401. A delivery from the source's own GitHub App
+  (deployment route only) is checked against that App's webhook secret instead
+  ([github-issues.md](github-issues.md)).
 
 Each refusal emits a `webhook.rejected` audit event and the `WebhookRejected` metric. A verified
 delivery answers 200, an invalid JSON body 400, an unreadable source policy 503 and any other
-failure 500. A webhook that wants a raw archive copy calls `archive_raw_item()`
-(`_shared/raw_archive.py`) in its `normalize_item()`, as `github_issues` does.
+failure 500. While the migration's freeze is set ([multi-workspace.md](multi-workspace.md)), a verified
+delivery to the deployment's route answers a retryable 503 with `Retry-After`, before anything is
+archived or queued.
 
 A webhook has no manual run, and providers stop retrying after a while. While its secret is
 missing or mis-prefixed, every delivery fails with a 5xx. Pair a webhook with a scheduled ingestor
@@ -443,7 +643,7 @@ rows read by `GET /logs/validation`, counted in `ValidationFailures` and goes to
 | `language` | `xx` or `xx-XX` |
 | `brand_handles_matched` | ≤ 10 entries |
 | `dimensions` | ≤ 10 entries; keys ≤ 32, values ≤ 64 chars |
-| `metadata` | Fixed set of typed keys (`MessageMetadata`), not an arbitrary object |
+| `metadata` | Typed keys (`MessageMetadata`) and other flat keys: keys ≤ 64 chars, primitive values ≤ 1,000 chars; ≤ 192 KiB in all as UTF-8 JSON (`MAX_METADATA_BYTES`) |
 | `s3_raw_uri` | ≤ 512 chars |
 
 The base classes build conforming messages. Code that builds messages by hand must stay inside
@@ -463,7 +663,9 @@ whole secret, so the namespace is the boundary between plugins:
 - It **fails closed**. A missing or malformed plugin identity, a secret that is not a JSON object,
   or no key under the prefix raises `ConfigurationError`. The error names the plugin and the
   expected prefix, never a value or another plugin's keys. The log line starts with
-  `Refusing to load plugin secrets`.
+  `Refusing to load plugin secrets`. A delivery to a workspace's webhook endpoint reads that
+  workspace's own credentials parameter of the plugin instead; there a parameter that is missing,
+  unreadable or not a JSON object is refused like a bad signature, not raised.
 
 Consequences for plugin authors:
 
@@ -476,8 +678,9 @@ Consequences for plugin authors:
   error is reported (run row, `plugin.failed` audit event) but not counted by the circuit breaker,
   so a few Secrets Manager throttles cannot disable a healthy plugin's schedule. Misconfigurations
   are counted.
-- **A scheduled run leaves no run row**, so for a scheduled plugin the only signals of a secret
-  problem are the log line and the audit event. Create a CloudWatch metric filter and alarm on
+- **A scheduled run's secret problem leaves no run row:** the secret is read when the ingestor is
+  built, before a scheduled run records its own row. For a scheduled plugin the only signals are the
+  log line and the audit event. Create a CloudWatch metric filter and alarm on
   `Refusing to load plugin secrets` in the plugin's log group; no stack creates one.
 
 Two guards stop one plugin from reading another's keys through a prefix collision. The loader
@@ -493,38 +696,84 @@ admin-only because they change a shared secret, spend a third-party API's quota 
 
 | Route | Admin | Purpose |
 |-------|-------|---------|
-| `GET /integrations/status` | No | Which sources have credentials |
+| `GET /integrations/status` | Yes | Which sources have credentials |
 | `GET`/`PUT /integrations/<source>/credentials` | Yes | Read (secret fields omitted) and save config values |
 | `GET /integrations/<source>/apps` | No | List app/page configs of a multi-target source (public ids and display names only) |
 | `POST /integrations/<source>/apps`, `DELETE /integrations/<source>/apps/<app_id>` | Yes | Add or remove one target |
+| `GET /integrations/web_reviews/methods` | No | The web_reviews plugin's learned method per review site, the request's workspace's ([web-reviews.md](web-reviews.md#learning-which-method-works)) |
+| `DELETE /integrations/web_reviews/methods/<domain>` | Yes | "Re-check methods": clear one site's learned record (audited in a workspace) |
 | `POST /sources/<source>/run` | Yes | **Run now**: async invoke with `{execution_id}` (and `app_id` when given) |
-| `GET /sources/status` | No | Schedule state, latest run and `circuit` per source (`last_error` for admins only) |
-| `PUT /sources/<source>/enable` | Yes | Close a tripped breaker, then enable the schedule |
-| `PUT /sources/<source>/disable` | Yes | Disable the schedule |
+| `GET /sources/status` | No | Schedule state and `circuit` per source (`last_error` for admins only); `?run_status=<source>` its latest run, with `&app_id=` one app's newest run, with `&execution_id=` one run |
+| `PUT /sources/<source>/enable` | Yes | Close a tripped breaker, then enable the schedule (400 for a plugin without a schedule) |
+| `PUT /sources/<source>/disable` | Yes | Disable the schedule (400 for a plugin without a schedule) |
 | `POST /sources/<source>/reset` | Yes | Close a tripped breaker without enabling the schedule |
 
-`POST /sources/<source>/run` writes the `SOURCE_RUN#<source>` row (`status: running`) before it
-invokes the ingestor; the settings card polls it until `completed` or `error`. Scraper writes
-(`POST`/`DELETE /scrapers`, `POST /scrapers/{id}/run`, `POST /scrapers/analyze-url`) are admin-only
-for the same reasons ([scrapers.md](scrapers.md)).
+`POST /sources/<source>/run` writes the `SOURCE_RUN#<source>` row (`status: running`, and the
+body's `app_id` when it names one) before it invokes the ingestor; the settings card polls it until
+`completed` or `error`. Each app or review page card on the **Data sources** page reads its own
+app's newest run (`?run_status=<source>&app_id=<app>`) when it loads, so a reload still shows the last
+result, and polls its own run every 2 s while it runs; several pages run at once each show their own.
+A plugin whose manifest declares no `schedule` (`s3_import`, `synthetic_reviews`) has no rule: its
+card in Administration shows how it runs ("Runs on upload", "Runs on demand") instead of a switch.
+Scraper writes (`POST`/`DELETE /scrapers`, `POST /scrapers/{id}/run`, `POST /scrapers/analyze-url`)
+are admin-only for the same reasons ([scrapers.md](scrapers.md)).
+
+**In a workspace** ([multi-workspace.md](multi-workspace.md)): a request that sends `X-Workspace-Id`
+acts in that workspace (a non-member gets the one 404). "Admin" is then the caller's role there (a
+workspace admin, or a platform admin who entered; an editor or a viewer gets 403, and the deployment's
+`admins` group grants nothing); the other routes are for any member.
+
+- The credentials routes, `GET /integrations/status`, the app connector routes and the scrapers API's
+  list, save, delete and connectors read and write the workspace's own credentials parameter and config
+  row ([multi-workspace.md](multi-workspace.md#credentials)). Nothing saved reads as empty. A save whose
+  credentials would pass one parameter's 4096 bytes, or whose list would pass the shared secret's own
+  limits, answers 400.
+- **Run now** runs only a plugin the workspace enabled (409 "Enable this plugin for the workspace
+  first" otherwise, before anything is written or invoked). It invokes the ingestor with
+  `{execution_id, app_id?, workspace_id}`, `workspace_id` being the resolved workspace (never a body
+  field), and writes and reads `WS#{ws}#SOURCE_RUN#<source>`. A **Run now** with nothing saved for the
+  plugin ends `error` on its run row, naming `WorkspaceCredentialsNotSet`, and does not count against
+  the workspace's [circuit breaker](#circuit-breaker).
+- `GET /sources/status` reports the shared schedule rule and the workspace's breaker; **Reset** clears
+  the workspace's breaker only.
+- **enable** and **disable** answer 400, because the schedule rule serves every workspace. Which
+  plugins a workspace runs is set by its `PLUGIN#` rows, which its admins turn on and off in
+  **Workspace settings → Plugins**.
+- Also refused (400): an app connector or a review page that names a `radar_brand` not on the
+  workspace's own Radar brand list; a `configs` key on `PUT /integrations/<source>/credentials` (save the
+  lists through `POST /scrapers` and `POST /integrations/<source>/apps`, which check each entry); and a
+  **Run now** of `s3_import` (a workspace's S3 import runs from its upload or reprocess, through the S3
+  import API).
+
+Without the header, everything is as above.
 
 ## Circuit breaker
 
-`plugins/_shared/circuit_breaker.py` stops a plugin that keeps failing.
+`plugins/_shared/circuit_breaker.py` stops a plugin that keeps failing: deployment-wide for a run whose
+event names no workspace, and per workspace for a run in one ([multi-workspace.md](multi-workspace.md)).
 
 - **Trip:** 5 counted failures within 15 minutes. State lives in the aggregates table: one
   `FAILURES#<id>` / `<iso timestamp>` row per failure (24-hour TTL) and, while tripped,
-  `CIRCUIT#<id>` / `TRIPPED` with `tripped_at`, `failure_count` and `last_error` (≤ 500 chars).
-- **On trip,** three independent steps run, each logged and metered on failure without skipping
-  the others: write the `TRIPPED` row, call `events:DisableRule` on the plugin's own schedule
-  (scheduled plugins only), emit a `plugin.disabled` audit event. Failure metrics:
-  `CircuitBreakerTripRecordFailed`, `CircuitBreakerScheduleDisableFailed`.
-- **While tripped,** every run returns `skipped` at once. A successful run deletes the row.
-- **Recovery:** the source card in **Administration → Sources → Source settings** shows "Paused
+  `CIRCUIT#<id>` / `TRIPPED` with `tripped_at`, `failure_count` and `last_error` (≤ 500 chars); a
+  run in a workspace keeps its own, `WS#{ws}#FAILURES#<id>` and `WS#{ws}#CIRCUIT#<id>`.
+- **On trip,** independent steps run, each logged and metered on failure without skipping the
+  others: write the `TRIPPED` row, call `events:DisableRule` on the plugin's own schedule (a
+  deployment-wide run of a scheduled plugin only: a run in a workspace never disables the one rule
+  that serves every workspace), emit a `plugin.disabled` audit event (naming the workspace for a run
+  in one). Failure metrics: `CircuitBreakerTripRecordFailed`, `CircuitBreakerScheduleDisableFailed`.
+- **One rule, every workspace:** the plugin's schedule rule is also what fans its tick out to every
+  workspace, so a deployment-wide trip's disable (like `PUT /sources/<source>/disable`) stops every
+  workspace's scheduled runs too, until the source is turned back on. A workspace's own trip stops
+  only that workspace's runs.
+- **While tripped,** every run of that breaker returns `skipped` at once. A successful run deletes the row.
+- **Recovery:** the source card in **Administration → Sources → Source settings** (paused cards first) shows "Paused
   after repeated failures" with the time, count and reason. Turning the source back on
   (`PUT /sources/<source>/enable`) closes the breaker and enables the schedule; **Reset**
-  (`POST /sources/<source>/reset`) only closes the breaker. Failure rows are kept, so a plugin that
-  is still broken trips again on its next failure.
+  (`POST /sources/<source>/reset`) only closes the breaker. Those routes read and clear the
+  deployment-wide `CIRCUIT#<id>` row (`lambda/shared/plugin_circuit.py`); with `X-Workspace-Id`, the
+  status and **Reset** read and clear that workspace's `WS#{ws}#CIRCUIT#<id>` / `TRIPPED` row only
+  (enable is refused there, above). Failure rows are kept on both paths, so a plugin that is still
+  broken trips again on its next failure.
 
 ## Observability
 
@@ -534,8 +783,9 @@ for the same reasons ([scrapers.md](scrapers.md)).
 **Audit events.** `_shared/audit.py` writes each event as one log line with the message `AUDIT` and
 an `audit_event` object (`timestamp`, `action`, `plugin_id`, `success`, `details`). The base classes
 emit `plugin.invoked`, `message.ingested` (per item), `plugin.completed`, `plugin.failed`,
-`plugin.disabled` (circuit breaker), `webhook.received` and `webhook.rejected`. Example Logs
-Insights queries:
+`plugin.skipped` (a scheduled run whose own row could not be written), `plugin.disabled` (circuit
+breaker), `webhook.received` and `webhook.rejected`. A run in a workspace adds its `workspace_id` to
+`details`. Example Logs Insights queries:
 
 ```
 # Failed runs of every plugin in the selected log groups
@@ -549,8 +799,16 @@ fields @timestamp, audit_event.details.reason
 | stats count() by audit_event.details.reason
 ```
 
-**Metrics** (CloudWatch namespace `VoC`): `ItemsIngested`, `IngestionErrors`,
-`WebhookItemsIngested`, `WebhookErrors`, `WebhookRejected` and the two circuit-breaker metrics.
+**Metrics** (CloudWatch namespace `VoC`):
+
+- runs: `ItemsIngested`, `IngestionErrors`, `IngestSetAside` (dimension `source`, plus
+  `outcome=dropped`), `IngestorRunNotRecorded`, `WatermarkNotListed`;
+- routing: `IngestFanOutFailures`, `IngestFanOutSkipped`, `IngestorEventRefused`,
+  `IngestorWorkspaceNotActive`, `IngestorNotConfigured`, `IngestorDeploymentFrozen`,
+  `IngestorDeploymentMoved`;
+- webhooks: `WebhookItemsIngested`, `WebhookErrors`, `WebhookRejected`, `WebhookDeploymentMoving`,
+  `WorkspaceCredentialsMalformed`;
+- the two circuit-breaker metrics above.
 
 **Alarms.** No alarm is deployed by CDK. An administrator turns alerting on in
 **Administration → System → Logs → Alerts**; the logs API then creates alarms on ingestor errors,
@@ -567,10 +825,12 @@ file with Zod at load and exposes `getPluginManifests()`, `getEnabledPlugins()` 
 `getSyntheticPlugins()`.
 
 The UI is driven by the manifest; a plugin cannot ship its own components. Enabled plugins appear
-as cards in **Administration → Sources → Source settings** (`SourceCard`): the config form, the
-webhook URL (`<api>/webhooks/<id>`) when `webhooks` is set, setup steps, the schedule toggle,
-**Run now**, run history and the circuit-breaker notice. The **Data sources** page (`/scrapers`)
-lists sources too, and offers `synthetic` plugins as generators.
+as cards in **Administration → Sources → Source settings** (`/admin/sources/plugins`; `SourceCard`, one
+opened at `/admin/sources/plugins/<id>`). Inside a workspace the page has two scopes, **This workspace**
+and **Deployment** (`?scope=deployment`). A card shows the config form, the webhook URL
+(`<api>/webhooks/<id>`) when `webhooks` is set, setup steps, the schedule toggle, **Run now**, run
+history and the circuit-breaker notice. The **Data sources** page (`/scrapers`) lists sources too, and
+offers `synthetic` plugins as generators.
 
 ### Icons and translations
 
@@ -609,16 +869,18 @@ variables and blocks real AWS calls. Run one plugin's tests with
 | Layer | Control |
 |-------|---------|
 | Manifest | Zod schema with identifier, path and string allowlists; timeout ≤ 900 s, memory ≤ 1,024 MB; schedule not more often than once a minute; id prefix collisions refused |
-| IAM | Base grants only; Bedrock, browser and `DisableRule` only on a dedicated role; raw bucket write-only under `raw/` |
+| IAM | Base grants only; Bedrock, browser, web search, `DisableRule` and the fan-out's Query and self-invoke only on a dedicated role; raw bucket write-only under `raw/` and `ws/{one workspace id}/raw/` |
 | Secrets | `<id>_` namespace, fail-closed filter, admin-only writes, `secret` fields write-only |
 | Webhooks | Public route with a 10 rps / 20 burst throttle; signature verified in the handler before parsing |
 | Queue | Pydantic validation of every message; invalid messages logged and dead-lettered |
-| Data | Source PII policy applied before archive and queue; only `voc-retention` deletes customer data |
+| Data | Source PII policy applied before archive and queue; only `voc-retention` and a workspace's hard delete (`voc-workspace-delete`) delete customer data |
 | Runtime | Circuit breaker, audit log lines, runtime-created alarms |
 
 Review a community plugin's code before you enable it. Every ingestor role can read the whole
-shared secret, so the namespace filter protects against mistakes, not against code written to read
-other plugins' keys.
+shared secret, so there the namespace filter protects against mistakes, not against code written to
+read other plugins' keys. In a workspace IAM keeps a role to its own plugins' parameters, but not to
+one workspace: it may read those parameters of any workspace, and only the name built from the run's
+verified workspace keeps it to its own (soft isolation, [multi-workspace.md](multi-workspace.md#decisions)).
 
 ## FAQ
 
@@ -630,7 +892,9 @@ manifest without either loads, but nothing ingests for it.
 
 **Where are credentials stored?** In the `voc-datalake/api-credentials-<account>-<region>` secret
 (prefixed when you deploy with `deploymentPrefix`). The `ApiSecretsArn` output of the ingestion
-stack names it.
+stack names it. A workspace's credentials are its own SSM parameters,
+`/[<prefix>-]voc/ws/{ws}/credentials/<id>`.
 
 **How do I disable a plugin completely?** Set it to `false` in `pluginStatus` and deploy. Its
-Lambda and schedule are removed and its card is hidden; its secret keys stay.
+Lambda and schedule are removed and its card is hidden; its secret keys stay. To stop a plugin in
+one workspace only, its admins disable it in **Workspace settings → Plugins**.
