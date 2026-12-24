@@ -14,6 +14,13 @@ member ever holds B's data. Fictional names only (public-sample rules).
 
 A new workspace-scoped route adds its case to ``CASES`` (and, for a new handler, its world to ``WORLDS``), in the
 change that moves it out of cross_workspace_pending.py.
+
+Each world's tables and buckets are seeded once per test process and restored, a copy, for every later build
+(seed_once.py ``SeededStores``, one per world, through ``_domain_resolution``): a world's seed function only writes
+to moto (no request through a handler, no module cache filled), and the world makes its doubles, patches, queues
+and table handles (``_tables``) afresh at each build. The integrations and scrapers worlds also seed Secrets
+Manager and SSM, which are not kept: only their two workspaces are restored, the rest is seeded at each build.
+test_seed_once.py checks that every other world restored reads row for row as its first build.
 """
 from __future__ import annotations
 
@@ -22,6 +29,7 @@ from collections.abc import Callable, Generator, Mapping
 from contextlib import ExitStack, contextmanager
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
+from functools import cache
 from typing import Any
 from unittest.mock import MagicMock, patch
 from urllib.parse import urlencode
@@ -31,6 +39,7 @@ from moto import mock_aws
 from moto.core.models import DEFAULT_ACCOUNT_ID
 from moto.dynamodb.models import dynamodb_backends
 from moto_helpers import invoke, pk_sk_table, workspace_event
+from seed_once import SeededStores
 
 #: Imported with the module, before conftest.py's autouse fixture replaces it for each test (``manual_import_world``).
 from shared.feature_requests_store import support_id_for as _support_id_for
@@ -188,14 +197,14 @@ def table_snapshot() -> dict[str, list[str]]:
     tables = dynamodb_backends[DEFAULT_ACCOUNT_ID]['us-east-1'].tables
     # The store read is the one the API lists (no rows serialised): a store read in the wrong place would compare
     # nothing and pass every no-change check.
-    listed = boto3.client('dynamodb', region_name='us-east-1').list_tables()['TableNames']
+    listed = _snapshot_clients().dynamodb.list_tables()['TableNames']
     if sorted(tables) != sorted(listed):
         raise AssertionError(f'moto store {sorted(tables)} is not the tables listed, {listed}')
     snapshot = {name: sorted(json.dumps(item.to_json()['Attributes'], sort_keys=True, default=repr)
                              for item in table.all_items()) for name, table in tables.items()}
     # And every object of every moto bucket (its key, ETag and time written: the same bytes written again count): a
     # refused request writes no raw copy either.
-    s3 = boto3.client('s3', region_name='us-east-1')
+    s3 = _snapshot_clients().s3
     for bucket in s3.list_buckets().get('Buckets', []):
         name = bucket.get('Name', '')
         pages = s3.get_paginator('list_objects_v2').paginate(Bucket=name)
@@ -204,13 +213,33 @@ def table_snapshot() -> dict[str, list[str]]:
     # And every moto SSM parameter (a workspace's credentials and settings: ``/voc/ws/{ws}/…``) and secret (the
     # deployment's shared credentials), by name, version and time written (one deleted and made again counts): a
     # refused request saves no setting either.
-    ssm = boto3.client('ssm', region_name='us-east-1')
+    ssm = _snapshot_clients().ssm
     parameters = [p for page in ssm.get_paginator('describe_parameters').paginate() for p in page.get('Parameters', [])]
     snapshot['ssm'] = sorted(f"{p.get('Name')} {p.get('Version')} {p.get('LastModifiedDate')}" for p in parameters)
-    secrets = boto3.client('secretsmanager', region_name='us-east-1')
+    secrets = _snapshot_clients().secrets
     listed = [s for page in secrets.get_paginator('list_secrets').paginate() for s in page.get('SecretList', [])]
     snapshot['secretsmanager'] = sorted(f"{s.get('Name')} {_secret_version(secrets, s.get('ARN', ''))}" for s in listed)
     return snapshot
+
+
+@dataclass(frozen=True)
+class _SnapshotClients:
+    """``table_snapshot``'s clients (``_snapshot_clients``)."""
+
+    dynamodb: Any
+    s3: Any
+    ssm: Any
+    secrets: Any
+
+
+@cache
+def _snapshot_clients() -> _SnapshotClients:
+    """``table_snapshot``'s clients, made once per process (about 4 ms each, four a snapshot, several snapshots a
+    case): moto serves the mock active at each call, whichever mock a client was made in."""
+    return _SnapshotClients(dynamodb=boto3.client('dynamodb', region_name='us-east-1'),
+                            s3=boto3.client('s3', region_name='us-east-1'),
+                            ssm=boto3.client('ssm', region_name='us-east-1'),
+                            secrets=boto3.client('secretsmanager', region_name='us-east-1'))
 
 
 def _secret_version(secrets: Any, arn: str) -> str:
@@ -277,6 +306,8 @@ def workspaces_world(lambda_context: Any) -> Generator[World]:
         {'Name': 'sub', 'Value': 'sub-nia'}, {'Name': 'email', 'Value': _NO_ACCOUNT}]}}
     with ExitStack() as stack:
         stack.enter_context(mock_aws())
+        _WORKSPACES_STORES()
+        (table,) = _tables('workspaces')
         stack.enter_context(patch.object(workspaces_handler, 'memberships', MembershipCache()))
         stack.enter_context(patch.object(workspaces_handler, 'USER_POOL_ID', 'us-east-1_pool'))
         stack.enter_context(patch.object(workspaces_handler, 'get_cognito_idp_client', return_value=cognito))
@@ -291,14 +322,6 @@ def workspaces_world(lambda_context: Any) -> Generator[World]:
         ses = MagicMock()
         ses.send_email.return_value = {'MessageId': 'm-1'}
         stack.enter_context(patch('shared.outbound_mail.get_sesv2_client', return_value=ses))
-        table = pk_sk_table('workspaces')
-        _seed_workspace(table, WS_A, 'Acme Outfitters', 'acme',
-                        {'sub-ada': 'admin', 'sub-edi': 'editor', 'sub-vic': 'viewer'})
-        _seed_workspace(table, WS_B, f'{B_MARK.title()} Bikes', B_MARK,
-                        {f'sub-{B_MARK}-bea': 'admin', f'sub-{B_MARK}-bo': 'viewer'})
-        # B enabled the plugin (shared/workspace_plugin_settings.py): A's member must not see or change it.
-        table.put_item(Item={'pk': f'PLUGIN#{PLUGIN}', 'sk': f'WS#{WS_B}', 'enabled_by': f'sub-{B_MARK}-bea',
-                             'enabled_at': '2026-11-12T00:00:00Z'})
         # The export routes (shared/export_jobs.py): each workspace's completed export in voc-aggregates, so a link
         # signed in A could only name A's; B's id carries B's mark.
         export_invoke = _export_world(stack, workspaces_handler)
@@ -307,10 +330,17 @@ def workspaces_world(lambda_context: Any) -> Generator[World]:
                     doubles={'cognito': cognito, 'export_invoke': export_invoke, 'ses': ses})
 
 
-def _export_world(stack: ExitStack, workspaces_handler: Any) -> MagicMock:
-    """voc-aggregates with a completed export in A and in B, the raw bucket's double and the job's invoke."""
-    from shared.test.export_s3_double import ExportS3
-
+def _seed_workspaces_world() -> None:
+    """The workspaces API's two workspaces, B's enabled plugin and each workspace's completed export, done today
+    (``workspaces_world``; its 7 days hold for any seeded world, which seed_once.py keeps to its day)."""
+    table = pk_sk_table('workspaces')
+    _seed_workspace(table, WS_A, 'Acme Outfitters', 'acme',
+                    {'sub-ada': 'admin', 'sub-edi': 'editor', 'sub-vic': 'viewer'})
+    _seed_workspace(table, WS_B, f'{B_MARK.title()} Bikes', B_MARK,
+                    {f'sub-{B_MARK}-bea': 'admin', f'sub-{B_MARK}-bo': 'viewer'})
+    # B enabled the plugin (shared/workspace_plugin_settings.py): A's member must not see or change it.
+    table.put_item(Item={'pk': f'PLUGIN#{PLUGIN}', 'sk': f'WS#{WS_B}', 'enabled_by': f'sub-{B_MARK}-bea',
+                         'enabled_at': '2026-11-12T00:00:00Z'})
     aggregates = pk_sk_table('aggregates')
     completed = datetime.now(UTC)
     for ws, export_id in ((WS_A, 'ex_01JCACME0000000000000000A1'), (WS_B, f'ex_{B_MARK}')):
@@ -318,6 +348,15 @@ def _export_world(stack: ExitStack, workspaces_handler: Any) -> MagicMock:
                                   'status': 'completed', 'created_at': completed.isoformat(),
                                   'completed_at': completed.isoformat(),
                                   'expires_at': (completed + timedelta(days=7)).isoformat(), 'size_bytes': 10})
+
+
+_WORKSPACES_STORES = SeededStores(_seed_workspaces_world)
+
+
+def _export_world(stack: ExitStack, workspaces_handler: Any) -> MagicMock:
+    """voc-aggregates (its completed exports seeded with the world), the raw bucket's double and the job's invoke."""
+    from shared.test.export_s3_double import ExportS3
+
     export_invoke = MagicMock()
     stack.enter_context(patch.object(workspaces_handler, 'get_dynamodb_resource',
                                      return_value=boto3.resource('dynamodb', region_name='us-east-1')))
@@ -372,76 +411,108 @@ def agents_tables(stack: ExitStack, agents_handler: Any, aggregates: Any, enviro
     stack.callback(agents_store._table_cache.clear)
 
 
-def _domain_resolution(stack: ExitStack) -> MagicMock:
+def _seed_resolution() -> None:
+    """The domain APIs' voc-workspaces: A (Ada its admin, Vic its viewer) and B (Bea its admin)."""
+    workspaces = pk_sk_table('workspaces')
+    _seed_workspace(workspaces, WS_A, 'Acme Outfitters', 'acme', {'sub-ada': 'admin', 'sub-vic': 'viewer'})
+    _seed_workspace(workspaces, WS_B, f'{B_MARK.title()} Bikes', B_MARK, {f'sub-{B_MARK}-bea': 'admin'})
+
+
+def resolution_stores(seed: Callable[[], object] | None = None) -> SeededStores:
+    """A world's stores over the domain resolution's two workspaces: ``_seed_resolution``, then ``seed`` (straight
+    writes only), seeded once per process and restored after (seed_once.py). ``seed`` makes every table and bucket
+    the world seeds; the world opens them by name (``_tables``) after ``_domain_resolution``."""
+    def everything() -> None:
+        _seed_resolution()
+        if seed is not None:
+            seed()
+
+    return SeededStores(everything)
+
+
+#: The two workspaces alone, for a world that seeds the rest itself (or nothing).
+_RESOLUTION_ONLY = resolution_stores()
+
+
+def _tables(*names: str) -> tuple[Any, ...]:
+    """The current mock's tables ``names``, opened through one resource."""
+    dynamodb = boto3.resource('dynamodb', region_name='us-east-1')
+    return tuple(dynamodb.Table(name) for name in names)
+
+
+def _domain_resolution(stack: ExitStack, stores: SeededStores = _RESOLUTION_ONLY) -> MagicMock:
     """Moto and the domain APIs' shared resolution (shared/request_workspace.py) over the two seeded workspaces, for a
-    world entered in ``stack``; the Cognito double of the live check (nobody is elevated)."""
+    world entered in ``stack``, with the rest of ``stores`` (``resolution_stores``); the Cognito double of the live
+    check (nobody is elevated)."""
     from shared import request_workspace
 
     cognito = resolution_base(stack)
-    workspaces = pk_sk_table('workspaces')
+    stores()
+    (workspaces,) = _tables('workspaces')
     stack.enter_context(patch.object(request_workspace, 'cached_table', return_value=workspaces))
-    _seed_workspace(workspaces, WS_A, 'Acme Outfitters', 'acme', {'sub-ada': 'admin', 'sub-vic': 'viewer'})
-    _seed_workspace(workspaces, WS_B, f'{B_MARK.title()} Bikes', B_MARK, {f'sub-{B_MARK}-bea': 'admin'})
     return cognito
+
+
+def _seed_settings() -> None:
+    """The settings world's voc-aggregates and voc-jobs rows (``settings_world``)."""
+    import settings_handler
+    from shared.workspace_settings import settings_key
+
+    # As in core-stack.ts, with its metric-type index: GET /settings/erasure lists each scope's counted sources
+    # (7.613.00 `person_sources`). A and B count one each, B's named with its mark: A's answer never holds it.
+    aggregates = create_aggregates_table_with_metric_index('aggregates')
+    for ws, mark in ((WS_A, A_MARK), (WS_B, B_MARK)):
+        aggregates.put_item(Item={'pk': f'WS#{ws}#METRIC#daily_source#web_{mark}_reviews', 'sk': '2026-12-01',
+                                  'metric_type': f'WS#{ws}#source', 'count': 1})
+    # Each workspace's brand, and the deployment's (for a request that names no workspace).
+    aggregates.put_item(Item={**settings_handler.BRAND_KEY, 'brand_name': 'Before Workspaces'})
+    aggregates.put_item(Item={**settings_key(WS_A, settings_handler.BRAND_KIND), 'brand_name': f'{A_MARK} Outfitters'})
+    aggregates.put_item(Item={**settings_key(WS_B, settings_handler.BRAND_KIND), 'brand_name': f'{B_MARK} Bikes'})
+    # The deployment (before workspaces) and each workspace marked one of its problems resolved (moto cannot
+    # evaluate the resolve write's size() condition on a missing map, which DynamoDB answers as a failed
+    # condition): A's member must not see B's, nor change B's row.
+    aggregates.put_item(Item={**settings_handler.DEPLOYMENT_RESOLVED_PROBLEMS_KEY, 'resolved': {
+        'technical_support:response_time:before workspaces': {'resolved_at': '2099-01-01T00:00:00+00:00'}}})
+    aggregates.put_item(Item={**settings_key(WS_A, settings_handler.RESOLVED_PROBLEMS_KIND), 'resolved': {
+        f'technical_support:response_time:{A_MARK} parcels late': {'resolved_at': '2099-01-01T00:00:00+00:00'}}})
+    aggregates.put_item(Item={**settings_key(WS_B, settings_handler.RESOLVED_PROBLEMS_KIND), 'resolved': {
+        f'technical_support:response_time:{B_MARK} chain slips': {'resolved_at': '2099-01-01T00:00:00+00:00'}}})
+    # The categories, dimensions and source profiles of the deployment and of each workspace (7.08.00).
+    for key, mark in ((None, 'before_workspaces'), (WS_A, A_MARK), (WS_B, B_MARK)):
+        for kind, deployment_key, row in _config_rows(settings_handler, mark):
+            aggregates.put_item(Item={**(deployment_key if key is None else settings_key(key, kind)), **row})
+    # A finished category reprocess of the deployment and of each workspace (7.13.00), each in its own job
+    # partition; the deployment's has A's id, so a request without the header naming it reaches the deployment's.
+    # A form of the deployment (A's id) and of each workspace, for a report's AI summary (7.63.00). In-app
+    # micro-feedback (7.66.00): a form fit to receive it and the settings naming it, of the deployment (A's id) and
+    # of each workspace. The leadership view's baselines (7.70.00), of the deployment and of each workspace, each
+    # note its scope's.
+    for row in (*_reprocess_jobs(), *_report_forms(), *_app_feedback_rows(), *_adoption_rows()):
+        aggregates.put_item(Item=row)
+    # A feedback form's AI draft (shared/forms_v2_draft_routes.py, on this Lambda since 7.55.00's AI review): an
+    # assist job of the deployment and of each workspace, each in its starter's own partition of voc-jobs.
+    jobs = pk_sk_table('jobs')
+    for row in _draft_jobs():
+        jobs.put_item(Item=row)
+
+
+_SETTINGS_STORES = resolution_stores(_seed_settings)
 
 
 @contextmanager
 def settings_world(lambda_context: Any) -> Generator[World]:
     import settings_handler
-    from shared.workspace_settings import settings_key
 
     with ExitStack() as stack:
-        cognito = _domain_resolution(stack)
-        # As in core-stack.ts, with its metric-type index: GET /settings/erasure lists each scope's counted sources
-        # (7.613.00 `person_sources`). A and B count one each, B's named with its mark: A's answer never holds it.
-        aggregates = create_aggregates_table_with_metric_index('aggregates')
+        cognito = _domain_resolution(stack, _SETTINGS_STORES)
+        aggregates, jobs = _tables('aggregates', 'jobs')
         stack.enter_context(patch.object(settings_handler, 'aggregates_table', aggregates))
-        for ws, mark in ((WS_A, A_MARK), (WS_B, B_MARK)):
-            aggregates.put_item(Item={'pk': f'WS#{ws}#METRIC#daily_source#web_{mark}_reviews', 'sk': '2026-12-01',
-                                      'metric_type': f'WS#{ws}#source', 'count': 1})
-        # Each workspace's brand, and the deployment's (for a request that names no workspace).
-        aggregates.put_item(Item={**settings_handler.BRAND_KEY, 'brand_name': 'Before Workspaces'})
-        aggregates.put_item(Item={**settings_key(WS_A, settings_handler.BRAND_KIND), 'brand_name': f'{A_MARK} Outfitters'})
-        aggregates.put_item(Item={**settings_key(WS_B, settings_handler.BRAND_KIND), 'brand_name': f'{B_MARK} Bikes'})
-        # The deployment (before workspaces) and each workspace marked one of its problems resolved (moto cannot
-        # evaluate the resolve write's size() condition on a missing map, which DynamoDB answers as a failed
-        # condition): A's member must not see B's, nor change B's row.
-        aggregates.put_item(Item={**settings_handler.DEPLOYMENT_RESOLVED_PROBLEMS_KEY, 'resolved': {
-            'technical_support:response_time:before workspaces': {'resolved_at': '2099-01-01T00:00:00+00:00'}}})
-        aggregates.put_item(Item={**settings_key(WS_A, settings_handler.RESOLVED_PROBLEMS_KIND), 'resolved': {
-            f'technical_support:response_time:{A_MARK} parcels late': {'resolved_at': '2099-01-01T00:00:00+00:00'}}})
-        aggregates.put_item(Item={**settings_key(WS_B, settings_handler.RESOLVED_PROBLEMS_KIND), 'resolved': {
-            f'technical_support:response_time:{B_MARK} chain slips': {'resolved_at': '2099-01-01T00:00:00+00:00'}}})
-        # The categories, dimensions and source profiles of the deployment and of each workspace (7.08.00).
-        for key, mark in ((None, 'before_workspaces'), (WS_A, A_MARK), (WS_B, B_MARK)):
-            for kind, deployment_key, row in _config_rows(settings_handler, mark):
-                aggregates.put_item(Item={**(deployment_key if key is None else settings_key(key, kind)), **row})
-        # A finished category reprocess of the deployment and of each workspace (7.13.00), each in its own job
-        # partition; the deployment's has A's id, so a request without the header naming it reaches the deployment's.
         invoke = MagicMock(name='invoke_lambda_async')
         stack.enter_context(patch.object(settings_handler, 'CATEGORY_REPROCESS_FUNCTION', 'voc-category-reprocess'))
         stack.enter_context(patch.object(settings_handler, 'invoke_lambda_async', invoke))
-        for row in _reprocess_jobs():
-            aggregates.put_item(Item=row)
-        # A feedback form's AI draft (shared/forms_v2_draft_routes.py, on this Lambda since 7.55.00's AI review): an
-        # assist job of the deployment and of each workspace, each in its starter's own partition of voc-jobs.
-        jobs = pk_sk_table('jobs')
         stack.enter_context(patch('shared.assist_jobs.get_jobs_table', return_value=jobs))
         assist = stack.enter_context(patch('shared.assist_jobs.invoke_lambda_async'))
         stack.enter_context(patch.dict('os.environ', {'ASSIST_WORKER_FUNCTION': 'voc-settings-assist'}))
-        for row in _draft_jobs():
-            jobs.put_item(Item=row)
-        # A form of the deployment (A's id) and of each workspace, for a report's AI summary (7.63.00).
-        for row in _report_forms():
-            aggregates.put_item(Item=row)
-        # In-app micro-feedback (7.66.00): a form fit to receive it and the settings naming it, of the deployment (A's
-        # id) and of each workspace.
-        for row in _app_feedback_rows():
-            aggregates.put_item(Item=row)
-        # The leadership view's baselines (7.70.00), of the deployment and of each workspace, each note its scope's.
-        for row in _adoption_rows():
-            aggregates.put_item(Item=row)
-
         yield World(call=_caller(settings_handler, lambda_context),
                     doubles={'cognito': cognito, 'lambda': invoke, 'assist': assist})
 
@@ -465,27 +536,36 @@ def _users_cognito() -> MagicMock:
     return cognito
 
 
+def _seed_users() -> None:
+    """Each place's categories and its member's access row, each holding its own words (``users_world``)."""
+    from shared.category_access import access_key
+    from shared.ws_repo import WorkspaceScope
+
+    aggregates = pk_sk_table('aggregates')
+    for pk, mark in (('SETTINGS#categories', 'before_workspaces'), (f'WS#{WS_A}#SETTINGS#categories', A_MARK),
+                     (f'WS#{WS_B}#SETTINGS#categories', B_MARK)):
+        aggregates.put_item(Item={'pk': pk, 'sk': 'config', 'categories': [{'name': f'{mark}_gear'}]})
+    for key, mark in ((access_key('sub-vic'), 'before_workspaces'),
+                      (access_key('sub-vic', workspace=WorkspaceScope(WS_A)), A_MARK),
+                      (access_key(BEA['sub'], workspace=WorkspaceScope(WS_B)), B_MARK)):
+        aggregates.put_item(Item={**key, 'categories': [f'{mark}_gear']})
+
+
+_USERS_STORES = resolution_stores(_seed_users)
+
+
 @contextmanager
 def users_world(lambda_context: Any) -> Generator[World]:
     """The users API's category access (7.456.00): each place's categories and its members' access rows (the
     deployment's, A's and B's, each holding its own words)."""
     import users_handler
-    from shared.category_access import access_key
-    from shared.ws_repo import WorkspaceScope
 
     with ExitStack() as stack:
-        resolution = _domain_resolution(stack)
-        aggregates = pk_sk_table('aggregates')
+        resolution = _domain_resolution(stack, _USERS_STORES)
+        (aggregates,) = _tables('aggregates')
         stack.enter_context(patch.object(users_handler, 'aggregates_table', aggregates))
         cognito = _users_cognito()
         stack.enter_context(patch.object(users_handler, 'cognito', cognito))
-        for pk, mark in (('SETTINGS#categories', 'before_workspaces'), (f'WS#{WS_A}#SETTINGS#categories', A_MARK),
-                         (f'WS#{WS_B}#SETTINGS#categories', B_MARK)):
-            aggregates.put_item(Item={'pk': pk, 'sk': 'config', 'categories': [{'name': f'{mark}_gear'}]})
-        for key, mark in ((access_key('sub-vic'), 'before_workspaces'),
-                          (access_key('sub-vic', workspace=WorkspaceScope(WS_A)), A_MARK),
-                          (access_key(BEA['sub'], workspace=WorkspaceScope(WS_B)), B_MARK)):
-            aggregates.put_item(Item={**key, 'categories': [f'{mark}_gear']})
         yield World(call=_caller(users_handler, lambda_context), doubles={'cognito': resolution, 'users': cognito},
                     deployment_mark='before_workspaces')
 
@@ -562,6 +642,16 @@ def _adoption_rows() -> list[dict[str, Any]]:
     return [*rows('', 'before_workspaces', 1), *rows(f'WS#{WS_A}#', A_MARK, 2), *rows(f'WS#{WS_B}#', B_MARK, 3)]
 
 
+def _seed_adoption() -> None:
+    """The leadership view's baselines of each place in voc-aggregates (``metrics_world``)."""
+    aggregates = pk_sk_table('aggregates')
+    for row in _adoption_rows():
+        aggregates.put_item(Item=row)
+
+
+_ADOPTION_STORES = resolution_stores(_seed_adoption)
+
+
 @contextmanager
 def metrics_world(lambda_context: Any) -> Generator[World]:
     """The metrics Lambda (lambda/api/metrics_handler.py) for the leadership view it includes (7.70.00): its own
@@ -571,13 +661,10 @@ def metrics_world(lambda_context: Any) -> Generator[World]:
     from shared.workspace_request import RequestWorkspace
 
     with ExitStack() as stack:
-        cognito = _domain_resolution(stack)
-        workspaces = boto3.resource('dynamodb', region_name='us-east-1').Table('workspaces')
+        cognito = _domain_resolution(stack, _ADOPTION_STORES)
+        workspaces, aggregates = _tables('workspaces', 'aggregates')
         stack.enter_context(patch.object(metrics_handler, '_workspace', RequestWorkspace(table=lambda: workspaces)))
-        aggregates = pk_sk_table('aggregates')
         stack.enter_context(patch.object(metrics_handler, 'aggregates_table', aggregates))
-        for row in _adoption_rows():
-            aggregates.put_item(Item=row)
         yield World(call=_caller(metrics_handler, lambda_context), doubles={'cognito': cognito})
 
 
@@ -618,16 +705,25 @@ def _config_rows(settings_handler: Any, mark: str) -> list[tuple[str, dict[str, 
 
 # ── voc-mcp-tokens-api (lambda/api/mcp_tokens_handler.py): a token minted inside a workspace ──
 
+def _seed_tokens() -> None:
+    """The tokens API's empty voc-projects (with its type index) and voc-jobs (``tokens_world``)."""
+    from shared.indexes import PROJECTS_BY_TYPE_INDEX
+
+    pk_sk_table('projects', gsi1_index=PROJECTS_BY_TYPE_INDEX)
+    pk_sk_table('jobs')
+
+
+_TOKENS_STORES = resolution_stores(_seed_tokens)
+
+
 @contextmanager
 def tokens_world(lambda_context: Any) -> Generator[World]:
     import mcp_tokens_handler
     from shared import mcp_oauth_consent_routes, mcp_oauth_routes
-    from shared.indexes import PROJECTS_BY_TYPE_INDEX
 
     with ExitStack() as stack:
-        cognito = _domain_resolution(stack)
-        projects = pk_sk_table('projects', gsi1_index=PROJECTS_BY_TYPE_INDEX)
-        jobs = pk_sk_table('jobs')
+        cognito = _domain_resolution(stack, _TOKENS_STORES)
+        projects, jobs = _tables('projects', 'jobs')
         stack.enter_context(patch.object(mcp_tokens_handler, 'get_projects_table', return_value=projects))
         stack.enter_context(patch.object(mcp_tokens_handler, 'get_jobs_table', return_value=jobs))
         stack.enter_context(patch.dict(mcp_tokens_handler._index_state, {'complete': False}))
@@ -679,17 +775,25 @@ def _conversation(pk: str, conversation_id: str, title: str) -> dict:
             'created_at': '2026-11-01T00:00:00+00:00', 'updated_at': '2026-11-01T00:00:00+00:00', 'revision': 1}
 
 
+def _seed_chat() -> None:
+    """Ada's conversation in the deployment's partition and in A's, and Bea's in B's (``chat_world``)."""
+    conversations = pk_sk_table('conversations')
+    conversations.put_item(Item=_conversation('USER#sub-ada', 'conv_a', 'Before workspaces'))
+    conversations.put_item(Item=_conversation(f'WS#{WS_A}#USER#sub-ada', 'conv_a', f'{A_MARK} returns'))
+    conversations.put_item(Item=_conversation(f'WS#{WS_B}#USER#sub-{B_MARK}-bea', 'conv_b', f'{B_MARK} chains'))
+
+
+_CHAT_STORES = resolution_stores(_seed_chat)
+
+
 @contextmanager
 def chat_world(lambda_context: Any) -> Generator[World]:
     import chat_handler
 
     with ExitStack() as stack:
-        cognito = _domain_resolution(stack)
-        conversations = pk_sk_table('conversations')
+        cognito = _domain_resolution(stack, _CHAT_STORES)
+        (conversations,) = _tables('conversations')
         stack.enter_context(patch.object(chat_handler, 'conversations_table', conversations))
-        conversations.put_item(Item=_conversation('USER#sub-ada', 'conv_a', 'Before workspaces'))
-        conversations.put_item(Item=_conversation(f'WS#{WS_A}#USER#sub-ada', 'conv_a', f'{A_MARK} returns'))
-        conversations.put_item(Item=_conversation(f'WS#{WS_B}#USER#sub-{B_MARK}-bea', 'conv_b', f'{B_MARK} chains'))
         yield World(call=_caller(chat_handler, lambda_context), doubles={'cognito': cognito})
 
 
@@ -729,26 +833,50 @@ def _seed_radar_review(radar: Any, radar_store: Any, brand: str, label: str, rev
                            workspace=workspace)
 
 
+def _seed_radar() -> None:
+    """The deployment's Radar and each workspace's: a brand list, a review and a release each, dated today (the
+    default ``epoch`` of seed_once.py keeps a seeded world to its day) (``radar_world``)."""
+    from shared import radar_releases, radar_store
+    from shared.radar_keys import radar_settings_key
+    from shared.ws_repo import WorkspaceScope
+
+    radar = pk_sk_table('radar')
+    pk_sk_table('aggregates')
+    today = datetime.now(UTC).date().isoformat()
+    for side, workspace, mark in (('A', None, 'before workspaces'), ('A', WorkspaceScope(WS_A), A_MARK),
+                                  ('B', WorkspaceScope(WS_B), B_MARK)):
+        ids, label = _RADAR_IDS[side], _RADAR_LABELS[side]
+        brand = ids['brand_key']
+        radar.put_item(Item={**radar_settings_key('brands', workspace=workspace), 'brands': [
+            {'label': label, 'domains': [f'{brand}.example']}]})
+        review = {'feedback_id': ids['feedback_id'], 'date': today, 'source_created_at': today,
+                  'category': 'delivery', 'sentiment_label': 'negative', 'original_text': f'{mark} parcel late'}
+        _seed_radar_review(radar, radar_store, brand, label, review, workspace)
+        radar.put_item(Item={'pk': radar_releases.release_pk(brand, workspace=workspace), 'sk': f'{today}#r1',
+                             'release_id': 'r1', 'brand': brand, 'brand_label': label,
+                             'feature': f'{mark} dark mode', 'summary': mark, 'release_date': today,
+                             'urls': [f'https://{brand}.example/news'], 'source_kind': 'official'})
+
+
+_RADAR_STORES = resolution_stores(_seed_radar)
+
+
 @contextmanager
 def radar_world(lambda_context: Any) -> Generator[World]:
     """The deployment's Radar and each workspace's: a brand list, a review and a release each, marked with the
     workspace's word (the deployment's carries none of A's or B's)."""
     import radar_handler
     from shared import aws as shared_aws
-    from shared import radar_exa_key, radar_exa_routes, radar_releases, radar_store
-    from shared.radar_keys import radar_settings_key
-    from shared.ws_repo import WorkspaceScope
+    from shared import radar_exa_key, radar_exa_routes
 
     with ExitStack() as stack:
-        cognito = _domain_resolution(stack)
-        radar = pk_sk_table('radar')
-        aggregates = pk_sk_table('aggregates')
+        cognito = _domain_resolution(stack, _RADAR_STORES)
+        # A workspace Exa key change's audit row goes to this world's voc-workspaces (shared/tables.py caches a
+        # resource per process: left to it, the world's table would stay cached for every later test).
+        radar, aggregates, workspaces = _tables('radar', 'aggregates', 'workspaces')
         stack.enter_context(patch.object(radar_handler, 'get_radar_table', return_value=radar))
         stack.enter_context(patch.object(radar_handler, 'get_aggregates_table', return_value=aggregates))
         stack.enter_context(patch.object(radar_handler, 'RADAR_SCAN_FUNCTION', 'voc-radar-scan'))
-        # A workspace Exa key change's audit row goes to this world's voc-workspaces (shared/tables.py caches a
-        # resource per process: left to it, the world's table would stay cached for every later test).
-        workspaces = boto3.resource('dynamodb', region_name='us-east-1').Table('workspaces')
         stack.enter_context(patch.object(radar_exa_routes, 'get_workspaces_table', return_value=workspaces))
         scans = MagicMock(return_value={})
         stack.enter_context(patch.object(radar_handler, 'invoke_lambda_async', scans))
@@ -759,20 +887,6 @@ def radar_world(lambda_context: Any) -> Generator[World]:
         radar_exa_key._ssm.cache_clear()
         stack.callback(radar_exa_key._ssm.cache_clear)
         stack.enter_context(patch.object(shared_aws, '_ssm_client', None))  # a client of this moto session
-        today = datetime.now(UTC).date().isoformat()
-        for side, workspace, mark in (('A', None, 'before workspaces'), ('A', WorkspaceScope(WS_A), A_MARK),
-                                      ('B', WorkspaceScope(WS_B), B_MARK)):
-            ids, label = _RADAR_IDS[side], _RADAR_LABELS[side]
-            brand = ids['brand_key']
-            radar.put_item(Item={**radar_settings_key('brands', workspace=workspace), 'brands': [
-                {'label': label, 'domains': [f'{brand}.example']}]})
-            review = {'feedback_id': ids['feedback_id'], 'date': today, 'source_created_at': today,
-                      'category': 'delivery', 'sentiment_label': 'negative', 'original_text': f'{mark} parcel late'}
-            _seed_radar_review(radar, radar_store, brand, label, review, workspace)
-            radar.put_item(Item={'pk': radar_releases.release_pk(brand, workspace=workspace), 'sk': f'{today}#r1',
-                                 'release_id': 'r1', 'brand': brand, 'brand_label': label,
-                                 'feature': f'{mark} dark mode', 'summary': mark, 'release_date': today,
-                                 'urls': [f'https://{brand}.example/news'], 'source_kind': 'official'})
         yield World(call=_caller(radar_handler, lambda_context), doubles={'cognito': cognito, 'scans': scans})
 
 
@@ -784,34 +898,74 @@ LOG_SOURCE = 'webscraper'
 _LOG_SCRAPERS = {'A': {'scraper_id': 'scr_a1'}, 'B': {'scraper_id': 'scr_b1'}, UNKNOWN: {'scraper_id': 'scr_ff'}}
 
 
+def _seed_logs() -> None:
+    """Each place's validation and processing rows of ``LOG_SOURCE`` and a scraper's run, written now (``logs_world``;
+    the default ``epoch`` keeps a seeded world to its day, well inside any window a logs read takes)."""
+    from shared.processing_logs import log_partition
+    from shared.ws_repo import WorkspaceScope, scraper_run_pk
+
+    aggregates = pk_sk_table('aggregates')
+    recent = datetime.now(UTC).isoformat()
+    for side, workspace, mark in (('A', None, 'before workspaces'), ('A', WorkspaceScope(WS_A), A_MARK),
+                                  ('B', WorkspaceScope(WS_B), B_MARK)):
+        for kind in ('validation', 'processing'):
+            aggregates.put_item(Item={'pk': log_partition(kind, LOG_SOURCE, workspace), 'sk': recent,
+                                      'message_id': f'msg-{mark}', 'timestamp': recent, 'log_type': kind,
+                                      'errors': ['text: too_short']})
+        scraper = _LOG_SCRAPERS[side]['scraper_id']
+        run_pk = f'SCRAPER_RUN#{scraper}' if workspace is None else scraper_run_pk(workspace, scraper)
+        aggregates.put_item(Item={'pk': run_pk, 'sk': f'run-{mark}', 'status': 'completed', 'started_at': recent})
+
+
+_LOGS_STORES = resolution_stores(_seed_logs)
+
+
 @contextmanager
 def logs_world(lambda_context: Any) -> Generator[World]:
     """The deployment's trail and each workspace's: a validation and a processing row of ``LOG_SOURCE`` and a
     scraper's run, each marked with its scope's word (the deployment's carries none of A's or B's)."""
     import logs_handler
-    from shared.processing_logs import log_partition
-    from shared.ws_repo import WorkspaceScope, scraper_run_pk
 
     with ExitStack() as stack:
-        cognito = _domain_resolution(stack)
-        aggregates = pk_sk_table('aggregates')
-        stack.enter_context(patch.object(logs_handler, 'aggregates_table', aggregates))
+        cognito = _domain_resolution(stack, _LOGS_STORES)
         # A clear's audit row goes to this world's voc-workspaces (shared/tables.py caches a resource per process,
         # which another test's moto session may have made).
-        workspaces = boto3.resource('dynamodb', region_name='us-east-1').Table('workspaces')
+        aggregates, workspaces = _tables('aggregates', 'workspaces')
+        stack.enter_context(patch.object(logs_handler, 'aggregates_table', aggregates))
         stack.enter_context(patch.object(logs_handler, 'get_workspaces_table', return_value=workspaces))
         stack.enter_context(patch.dict('os.environ', {'ENABLED_SOURCES': f'["{LOG_SOURCE}"]'}))
-        recent = datetime.now(UTC).isoformat()
-        for side, workspace, mark in (('A', None, 'before workspaces'), ('A', WorkspaceScope(WS_A), A_MARK),
-                                      ('B', WorkspaceScope(WS_B), B_MARK)):
-            for kind in ('validation', 'processing'):
-                aggregates.put_item(Item={'pk': log_partition(kind, LOG_SOURCE, workspace), 'sk': recent,
-                                          'message_id': f'msg-{mark}', 'timestamp': recent, 'log_type': kind,
-                                          'errors': ['text: too_short']})
-            scraper = _LOG_SCRAPERS[side]['scraper_id']
-            run_pk = f'SCRAPER_RUN#{scraper}' if workspace is None else scraper_run_pk(workspace, scraper)
-            aggregates.put_item(Item={'pk': run_pk, 'sk': f'run-{mark}', 'status': 'completed', 'started_at': recent})
         yield World(call=_caller(logs_handler, lambda_context), doubles={'cognito': cognito})
+
+
+def _seed_memory() -> None:
+    """Each place's memories (by the state each route needs) and an import of each, and the empty aggregates and raw
+    bucket (``memory_world``)."""
+    from shared import memory_store as store
+    from shared.indexes import MEMORY_BY_STATUS_INDEX
+    from shared.test.memory_fixtures import fake_vector
+    from shared.ws_repo import WorkspaceScope
+
+    memory = pk_sk_table('memory', gsi1_index=MEMORY_BY_STATUS_INDEX)
+    pk_sk_table('aggregates')
+    boto3.client('s3', region_name='us-east-1').create_bucket(Bucket='raw')
+    now = datetime(2026, 11, 13, tzinfo=UTC)
+    for workspace, ids, mark in ((None, _MEMORY_IDS['A'], 'before workspaces'),
+                                 (WorkspaceScope(WS_A), _MEMORY_IDS['A'], A_MARK),
+                                 (WorkspaceScope(WS_B), _MEMORY_IDS['B'], B_MARK)):
+        for name, memory_id in ids.items():
+            statement = f'{mark} buyers ask about {name.replace("_", " ")} refunds'
+            found = store.Candidate(statement=statement, kind='product', scope='company', confidence=1.0,
+                                    source_kind='user_explicit', source={'type': 'session', 'ref': 'manual'},
+                                    supporter='h-seed', workspace=workspace)
+            memory.put_item(Item=store.build_item(found, memory_id=memory_id, status=_MEMORY_STATES[name],
+                                                  vector=fake_vector(statement), aligned_ids=[], now=now))
+    for workspace, import_id, mark in ((None, 'imp_a', 'before workspaces'), (WorkspaceScope(WS_A), 'imp_a', A_MARK),
+                                       (WorkspaceScope(WS_B), 'imp_b', B_MARK)):
+        memory.put_item(Item={**store.import_key(import_id, workspace=workspace), 'import_id': import_id, 'title': mark,
+                              'status': 'done'})
+
+
+_MEMORY_STORES = resolution_stores(_seed_memory)
 
 
 @contextmanager
@@ -819,18 +973,13 @@ def memory_world(lambda_context: Any) -> Generator[World]:
     import memory_handler
     from shared import memory_categories
     from shared import memory_store as store
-    from shared.indexes import MEMORY_BY_STATUS_INDEX
     from shared.test.memory_fixtures import _as_detailed, fake_vector, relations_reply
-    from shared.ws_repo import WorkspaceScope
 
     with ExitStack() as stack:
-        cognito = _domain_resolution(stack)
-        memory = pk_sk_table('memory', gsi1_index=MEMORY_BY_STATUS_INDEX)
-        pk_sk_table('aggregates')
+        cognito = _domain_resolution(stack, _MEMORY_STORES)
         stack.enter_context(patch.dict('os.environ', {store.MEMORY_TABLE_ENV: 'memory'}))
         stack.enter_context(patch.object(memory_handler, 'AGGREGATES_TABLE', 'aggregates'))
-        bucket = boto3.client('s3', region_name='us-east-1')
-        bucket.create_bucket(Bucket='raw')
+        # (moto's SQS is not kept with the stores: each world makes its own empty queue)
         queue = boto3.client('sqs', region_name='us-east-1').create_queue(QueueName='memory-extract')['QueueUrl']
         stack.enter_context(patch.object(memory_handler, 'RAW_DATA_BUCKET', 'raw'))
         stack.enter_context(patch.object(memory_handler, 'MEMORY_QUEUE_URL', queue))
@@ -843,21 +992,6 @@ def memory_world(lambda_context: Any) -> Generator[World]:
         store.clear_pool_cache()
         stack.callback(store._table_cache.clear)
         stack.callback(store.clear_pool_cache)
-        now = datetime(2026, 11, 13, tzinfo=UTC)
-        for workspace, ids, mark in ((None, _MEMORY_IDS['A'], 'before workspaces'),
-                                     (WorkspaceScope(WS_A), _MEMORY_IDS['A'], A_MARK),
-                                     (WorkspaceScope(WS_B), _MEMORY_IDS['B'], B_MARK)):
-            for name, memory_id in ids.items():
-                statement = f'{mark} buyers ask about {name.replace("_", " ")} refunds'
-                found = store.Candidate(statement=statement, kind='product', scope='company', confidence=1.0,
-                                        source_kind='user_explicit', source={'type': 'session', 'ref': 'manual'},
-                                        supporter='h-seed', workspace=workspace)
-                memory.put_item(Item=store.build_item(found, memory_id=memory_id, status=_MEMORY_STATES[name],
-                                                      vector=fake_vector(statement), aligned_ids=[], now=now))
-        for workspace, import_id, mark in ((None, 'imp_a', 'before workspaces'), (WorkspaceScope(WS_A), 'imp_a', A_MARK),
-                                           (WorkspaceScope(WS_B), 'imp_b', B_MARK)):
-            memory.put_item(Item={**store.import_key(import_id, workspace=workspace), 'import_id': import_id, 'title': mark,
-                                  'status': 'done'})
         yield World(call=_caller(memory_handler, lambda_context), doubles={'cognito': cognito})
 
 
@@ -960,24 +1094,34 @@ def _seed_agents(table: Any, scope: Any, ids: dict[str, str], mark: str, owner: 
             table.put_item(Item={'pk': agent_registry_pk(scope), 'sk': sort_key, 'created_at': stamp})
 
 
+def _seed_agents_world() -> None:
+    """Each place's agent, workflows and runs in voc-agents, and the categories in voc-aggregates (``agents_world``)."""
+    from shared import agents_store
+    from shared.test.agents_fixtures import CATEGORIES
+    from shared.ws_repo import WorkspaceScope
+
+    agents = pk_sk_table('agents', gsi1_index=agents_store.AGENTS_INDEX)
+    for scope, ids, mark, owner in ((None, _AGENT_IDS['A'], 'before workspaces', 'sub-ada'),
+                                    (WorkspaceScope(WS_A), _AGENT_IDS['A'], A_MARK, 'sub-ada'),
+                                    (WorkspaceScope(WS_B), _AGENT_IDS['B'], B_MARK, f'sub-{B_MARK}-bea')):
+        _seed_agents(agents, scope, ids, mark, owner)
+    pk_sk_table('aggregates').put_item(Item={'pk': 'SETTINGS#categories', 'sk': 'config', 'categories': CATEGORIES})
+
+
+_AGENTS_STORES = resolution_stores(_seed_agents_world)
+
+
 @contextmanager
 def agents_world(lambda_context: Any) -> Generator[World]:
     """The agents Lambda over two seeded workspaces (since 7.80.00 each with its own agent, workflows and runs, and
     the deployment's copies under A's ids), and a plan's approval (7.29.00)."""
     import agents_handler
     from shared import agents_store
-    from shared.test.agents_fixtures import CATEGORIES, STATE_MACHINE_ARN
-    from shared.ws_repo import WorkspaceScope
+    from shared.test.agents_fixtures import STATE_MACHINE_ARN
 
     with ExitStack() as stack:
-        cognito = _domain_resolution(stack)
-        agents = pk_sk_table('agents', gsi1_index=agents_store.AGENTS_INDEX)
-        for scope, ids, mark, owner in ((None, _AGENT_IDS['A'], 'before workspaces', 'sub-ada'),
-                                        (WorkspaceScope(WS_A), _AGENT_IDS['A'], A_MARK, 'sub-ada'),
-                                        (WorkspaceScope(WS_B), _AGENT_IDS['B'], B_MARK, f'sub-{B_MARK}-bea')):
-            _seed_agents(agents, scope, ids, mark, owner)
-        aggregates = pk_sk_table('aggregates')
-        aggregates.put_item(Item={'pk': 'SETTINGS#categories', 'sk': 'config', 'categories': CATEGORIES})
+        cognito = _domain_resolution(stack, _AGENTS_STORES)
+        (aggregates,) = _tables('aggregates')
         sfn = MagicMock(name='stepfunctions')
         sfn.start_execution.side_effect = lambda **kw: {'executionArn': f"{STATE_MACHINE_ARN}:{kw['name']}"}
         agents_tables(stack, agents_handler, aggregates, {agents_store.AGENTS_TABLE_ENV: 'agents',
@@ -1024,19 +1168,31 @@ def _seed_library(table: Any, s3: Any, scope: Any, ids: dict[str, str], mark: st
                                  'chars': 20, 'embedding': Binary(encode_embedding(fake_vector('refunds')))})
 
 
+def _seed_library_world() -> None:
+    """Each place's library items in voc-projects and their objects in the raw bucket (``library_world``)."""
+    from shared.ws_repo import WorkspaceScope
+
+    projects = pk_sk_table('projects')
+    s3 = boto3.client('s3', region_name='us-east-1')
+    s3.create_bucket(Bucket='raw')
+    for scope, ids, mark, owner in ((None, _LIBRARY_IDS['A'], 'before workspaces', 'sub-ada'),
+                                    (WorkspaceScope(WS_A), _LIBRARY_IDS['A'], A_MARK, 'sub-ada'),
+                                    (WorkspaceScope(WS_B), _LIBRARY_IDS['B'], B_MARK, f'sub-{B_MARK}-bea')):
+        _seed_library(projects, s3, scope, ids, mark, owner)
+
+
+_LIBRARY_STORES = resolution_stores(_seed_library_world)
+
+
 @contextmanager
 def library_world(lambda_context: Any) -> Generator[World]:
     import projects_handler
     from shared import library_index, library_objects, library_routes
     from shared.test.memory_fixtures import fake_vector
-    from shared.ws_repo import WorkspaceScope
 
     with ExitStack() as stack:
-        cognito = _domain_resolution(stack)
-        projects = pk_sk_table('projects')
-        workspaces = boto3.resource('dynamodb', region_name='us-east-1').Table('workspaces')
-        s3 = boto3.client('s3', region_name='us-east-1')
-        s3.create_bucket(Bucket='raw')
+        cognito = _domain_resolution(stack, _LIBRARY_STORES)
+        projects, workspaces = _tables('projects', 'workspaces')
         library_objects._client.clear()
         stack.callback(library_objects._client.clear)
         invoke_async = MagicMock(name='invoke_lambda_async')
@@ -1046,10 +1202,6 @@ def library_world(lambda_context: Any) -> Generator[World]:
         stack.enter_context(patch.object(library_routes, 'get_workspaces_table', return_value=workspaces))
         stack.enter_context(patch.object(library_routes, 'invoke_lambda_async', invoke_async))
         stack.enter_context(patch.object(library_index, 'embed_text', side_effect=fake_vector))
-        for scope, ids, mark, owner in ((None, _LIBRARY_IDS['A'], 'before workspaces', 'sub-ada'),
-                                        (WorkspaceScope(WS_A), _LIBRARY_IDS['A'], A_MARK, 'sub-ada'),
-                                        (WorkspaceScope(WS_B), _LIBRARY_IDS['B'], B_MARK, f'sub-{B_MARK}-bea')):
-            _seed_library(projects, s3, scope, ids, mark, owner)
         yield World(call=_caller(projects_handler, lambda_context, projects=projects),
                     doubles={'cognito': cognito, 'extraction': invoke_async})
 
@@ -1071,25 +1223,32 @@ def _review(prefix: str, feedback_id: str, text: str) -> dict[str, Any]:
             'gsi2sk': '-0.5#2026-01-01T00:00:00Z', 'category': 'delivery', 'subcategory': 'late', 'text': text}
 
 
+def _seed_feedback_edit() -> None:
+    """The categories, a review of each workspace and the deployment's under A's id (``feedback_edit_world``)."""
+    from category_access_fixtures import CATEGORIES_CONFIG
+    from moto_helpers import feedback_by_id_table
+
+    feedback, aggregates = feedback_by_id_table(), pk_sk_table('aggregates')
+    aggregates.put_item(Item=CATEGORIES_CONFIG)
+    feedback.put_item(Item=_review('', FEEDBACK_A, 'the deployment review'))
+    feedback.put_item(Item=_review(f'WS#{WS_A}#', FEEDBACK_A, f'{A_MARK} parcel came late'))
+    feedback.put_item(Item=_review(f'WS#{WS_B}#', FEEDBACK_B, f'{B_MARK} chain slipped'))
+
+
+_FEEDBACK_EDIT_STORES = resolution_stores(_seed_feedback_edit)
+
+
 @contextmanager
 def feedback_edit_world(lambda_context: Any) -> Generator[World]:
     """The feedback edit Lambda over two seeded workspaces, each with one review, and the deployment's review under
     A's id; its resolver (shared/workspace_request.py ``RequestWorkspace``) reads the seeded workspaces afresh."""
-    from category_access_fixtures import CATEGORIES_CONFIG
-    from moto_helpers import feedback_by_id_table
-
     import feedback_edit_handler
     from shared.workspace_request import RequestWorkspace
 
     with ExitStack() as stack:
-        cognito = _domain_resolution(stack)
-        workspaces = boto3.resource('dynamodb', region_name='us-east-1').Table('workspaces')
+        cognito = _domain_resolution(stack, _FEEDBACK_EDIT_STORES)
+        workspaces, feedback, aggregates = _tables('workspaces', 'feedback', 'aggregates')
         stack.enter_context(patch.object(feedback_edit_handler, '_workspace', RequestWorkspace(table=lambda: workspaces)))
-        feedback, aggregates = feedback_by_id_table(), pk_sk_table('aggregates')
-        aggregates.put_item(Item=CATEGORIES_CONFIG)
-        feedback.put_item(Item=_review('', FEEDBACK_A, 'the deployment review'))
-        feedback.put_item(Item=_review(f'WS#{WS_A}#', FEEDBACK_A, f'{A_MARK} parcel came late'))
-        feedback.put_item(Item=_review(f'WS#{WS_B}#', FEEDBACK_B, f'{B_MARK} chain slipped'))
         yield World(call=_caller(feedback_edit_handler, lambda_context, feedback=feedback, aggregates=aggregates),
                     doubles={'cognito': cognito})
 
@@ -1140,6 +1299,23 @@ def _seeded_form(pk: str, form_id: str, name: str) -> dict[str, Any]:
     return form
 
 
+def _seed_forms() -> None:
+    """Each workspace's two forms and their lookup rows, and the deployment's forms (``feedback_forms_world``)."""
+    (workspaces,) = _tables('workspaces')
+    aggregates = pk_sk_table('aggregates')
+    pk_sk_table('feedback')
+    for ws, mark, forms in ((WS_A, A_MARK, (FORM_A, FORM_A2)), (WS_B, B_MARK, (FORM_B, FORM_B2))):
+        for form_id in forms:
+            aggregates.put_item(Item=_seeded_form(f'WS#{ws}#FEEDBACK_FORM', form_id, f'{mark} survey'))
+            workspaces.put_item(Item={'pk': f'FORM#{form_id}', 'sk': 'META', 'workspace_id': ws,
+                                      'created_at': '2026-11-01T00:00:00+00:00'})
+    for form_id in (*_DEPLOYMENT_COPIES, FORM_DEPLOYMENT, FORM_DEPLOYMENT2):
+        aggregates.put_item(Item=_seeded_form('FEEDBACK_FORM', form_id, 'the deployment survey'))
+
+
+_FORMS_STORES = resolution_stores(_seed_forms)
+
+
 @contextmanager
 def feedback_forms_world(lambda_context: Any) -> Generator[World]:
     """The forms Lambda over two seeded workspaces, each with two forms and their lookup rows (``FORM#{id}``), and the
@@ -1150,18 +1326,10 @@ def feedback_forms_world(lambda_context: Any) -> Generator[World]:
     from shared.test.source_profile_fixtures import seeded_source_profiles
 
     with ExitStack() as stack:
-        cognito = _domain_resolution(stack)
+        cognito = _domain_resolution(stack, _FORMS_STORES)
         # No source profiles configured (the import reads them for its redaction policy).
         stack.enter_context(seeded_source_profiles())
-        workspaces = boto3.resource('dynamodb', region_name='us-east-1').Table('workspaces')
-        aggregates, feedback = pk_sk_table('aggregates'), pk_sk_table('feedback')
-        for ws, mark, forms in ((WS_A, A_MARK, (FORM_A, FORM_A2)), (WS_B, B_MARK, (FORM_B, FORM_B2))):
-            for form_id in forms:
-                aggregates.put_item(Item=_seeded_form(f'WS#{ws}#FEEDBACK_FORM', form_id, f'{mark} survey'))
-                workspaces.put_item(Item={'pk': f'FORM#{form_id}', 'sk': 'META', 'workspace_id': ws,
-                                          'created_at': '2026-11-01T00:00:00+00:00'})
-        for form_id in (*_DEPLOYMENT_COPIES, FORM_DEPLOYMENT, FORM_DEPLOYMENT2):
-            aggregates.put_item(Item=_seeded_form('FEEDBACK_FORM', form_id, 'the deployment survey'))
+        workspaces, aggregates, feedback = _tables('workspaces', 'aggregates', 'feedback')
         wired = wire_form_handler(stack, {'aggregates': aggregates, 'feedback': feedback, 'workspaces': workspaces})
         yield World(call=_caller(feedback_form_handler, lambda_context),
                     doubles={'cognito': cognito, 'sqs': wired['sqs']})
@@ -1213,6 +1381,16 @@ def _seed_imports(aggregates: Any) -> None:
             aggregates.put_item(Item=row)
 
 
+def _seed_manual_import() -> None:
+    """The three places' parse jobs and import runs, an empty voc-feedback and raw bucket (``manual_import_world``)."""
+    _seed_imports(pk_sk_table('aggregates'))
+    pk_sk_table('feedback')
+    boto3.client('s3', region_name='us-east-1').create_bucket(Bucket='raw')
+
+
+_MANUAL_IMPORT_STORES = resolution_stores(_seed_manual_import)
+
+
 @contextmanager
 def manual_import_world(lambda_context: Any) -> Generator[World]:
     """The manual-import Lambda over two seeded workspaces (their admins only, ``require_request_admin``), each with a
@@ -1222,12 +1400,9 @@ def manual_import_world(lambda_context: Any) -> Generator[World]:
     from shared.workspace_request import RequestWorkspace
 
     with ExitStack() as stack:
-        cognito = _domain_resolution(stack)
-        workspaces = boto3.resource('dynamodb', region_name='us-east-1').Table('workspaces')
-        aggregates, feedback = pk_sk_table('aggregates'), pk_sk_table('feedback')
-        _seed_imports(aggregates)
+        cognito = _domain_resolution(stack, _MANUAL_IMPORT_STORES)
+        workspaces, aggregates, feedback = _tables('workspaces', 'aggregates', 'feedback')
         s3 = boto3.client('s3', region_name='us-east-1')
-        s3.create_bucket(Bucket='raw')
         sqs = MagicMock(name='sqs')
         sqs.send_message_batch.side_effect = lambda Entries, **_k: {'Successful': [{'Id': e['Id']} for e in Entries]}
         parse_worker = MagicMock(name='invoke_lambda_async')
@@ -1280,6 +1455,16 @@ def _seed_s3_import(s3: Any, aggregates: Any) -> None:
                                   'file_key': staged if prefix else f'reviews/{mark}.csv'})
 
 
+def _seed_s3_import_world() -> None:
+    """The import bucket with every place's files, and each place's reprocess run (``s3_import_world``)."""
+    s3 = boto3.client('s3', region_name='us-east-1')
+    s3.create_bucket(Bucket=_S3_IMPORT_BUCKET)
+    _seed_s3_import(s3, pk_sk_table('aggregates'))
+
+
+_S3_IMPORT_STORES = resolution_stores(_seed_s3_import_world)
+
+
 @contextmanager
 def s3_import_world(lambda_context: Any) -> Generator[World]:
     """The S3-import Lambda over two seeded workspaces (their admins only, ``require_request_admin``): a moto import
@@ -1290,12 +1475,9 @@ def s3_import_world(lambda_context: Any) -> Generator[World]:
     from shared.workspace_request import RequestWorkspace
 
     with ExitStack() as stack:
-        cognito = _domain_resolution(stack)
-        workspaces = boto3.resource('dynamodb', region_name='us-east-1').Table('workspaces')
-        aggregates = pk_sk_table('aggregates')
+        cognito = _domain_resolution(stack, _S3_IMPORT_STORES)
+        workspaces, aggregates = _tables('workspaces', 'aggregates')
         s3 = boto3.client('s3', region_name='us-east-1')
-        s3.create_bucket(Bucket=_S3_IMPORT_BUCKET)
-        _seed_s3_import(s3, aggregates)
         ingestor = MagicMock(name='invoke_lambda_async')
         resolver = RequestWorkspace(table=lambda: workspaces, confirm_platform_admin=lambda _event: False)
         for target, value in (('s3_client', s3), ('S3_IMPORT_BUCKET', _S3_IMPORT_BUCKET),
@@ -1335,25 +1517,34 @@ def _seed_explorer(s3: Any, feedback: Any) -> None:
     feedback.put_item(Item=_review(f'WS#{WS_B}#', FEEDBACK_B, f'{B_MARK} chain slipped'))
 
 
+def _seed_explorer_world() -> None:
+    """The raw bucket with every place's object and export, and each place's review (``data_explorer_world``)."""
+    from moto_helpers import feedback_by_id_table
+
+    feedback = feedback_by_id_table()
+    pk_sk_table('aggregates')
+    s3 = boto3.client('s3', region_name='us-east-1')
+    s3.create_bucket(Bucket=_EXPLORER_BUCKET)
+    _seed_explorer(s3, feedback)
+
+
+_EXPLORER_STORES = resolution_stores(_seed_explorer_world)
+
+
 @contextmanager
 def data_explorer_world(lambda_context: Any) -> Generator[World]:
     """The Data Explorer Lambda over two seeded workspaces (their admins only, ``require_request_admin``): a moto raw
     bucket holding A's, B's and the deployment's objects and exports (in ``table_snapshot``; a feedback edit's kept
     version lands there too), each place's review, the processing queue as a double (``queue``: each message's
     body, decoded, as its second argument)."""
-    from moto_helpers import feedback_by_id_table
-
     import data_explorer_handler as h
     from shared.test.source_profile_fixtures import seeded_source_profiles
     from shared.workspace_request import RequestWorkspace
 
     with ExitStack() as stack:
-        cognito = _domain_resolution(stack)
-        workspaces = boto3.resource('dynamodb', region_name='us-east-1').Table('workspaces')
-        feedback, aggregates = feedback_by_id_table(), pk_sk_table('aggregates')
+        cognito = _domain_resolution(stack, _EXPLORER_STORES)
+        workspaces, aggregates = _tables('workspaces', 'aggregates')
         s3 = boto3.client('s3', region_name='us-east-1')
-        s3.create_bucket(Bucket=_EXPLORER_BUCKET)
-        _seed_explorer(s3, feedback)
         queue = MagicMock(name='queue')
         sqs = MagicMock(name='sqs')
         sqs.send_message.side_effect = lambda QueueUrl, MessageBody: queue(QueueUrl, json.loads(MessageBody))
@@ -1612,40 +1803,51 @@ def _metrics_reviews() -> list[dict[str, Any]]:
                   (WS_A, 'g3', f'{A_MARK} issue', 'billing', 9), (WS_B, 'g4', f'{B_MARK} issue', B_MARK, 10)))]
 
 
-@contextmanager
-def metrics_reads_world(lambda_context: Any) -> Generator[World]:
-    """The metrics Lambda over two seeded workspaces (any member reads): each place's reviews and their counters,
-    the deployment's marked; its response cache and categories cache cleared around the world."""
+def _seed_metrics_reads() -> None:
+    """Each place's reviews in voc-feedback and their counters in voc-aggregates, written by the real aggregator
+    (``metrics_reads_world``; dated today: the default ``epoch`` keeps a seeded world to its day)."""
     from moto_helpers import indexed_table
     from row_builders import AGGREGATES_INDEXES, FEEDBACK_INDEXES
 
-    import metrics_handler as h
     from aggregator import handler as aggregator
     from aggregator.test.aggregator_fixtures import stream_record
-    from shared.api import clear_categories_cache
     from shared.data_version import BatchBump
+
+    dynamodb = boto3.resource('dynamodb', region_name='us-east-1')
+    feedback = indexed_table(dynamodb, 'feedback', FEEDBACK_INDEXES)
+    aggregates = indexed_table(dynamodb, 'aggregates', AGGREGATES_INDEXES)
+    with ExitStack() as counting:
+        for target, value in (('aggregates_table', aggregates), ('IDEMPOTENCY_TABLE', ''),
+                              ('_known_earliest_date', None), ('_known_workspace_earliest', {}),
+                              ('workspace_active', lambda _scope: True),
+                              ('data_changed', BatchBump(aggregator.bump_data_version))):
+            counting.enter_context(patch.object(aggregator, target, value))
+        for item in _metrics_reviews():
+            feedback.put_item(Item=item)
+            aggregator.record_handler(stream_record('INSERT', new=item))
+
+
+#: About 0.3 s of the aggregator's writes a build, the costliest seeding of the suite.
+_METRICS_READS_STORES = resolution_stores(_seed_metrics_reads)
+
+
+@contextmanager
+def metrics_reads_world(lambda_context: Any) -> Generator[World]:
+    """The metrics Lambda over two seeded workspaces (any member reads): each place's reviews and their counters,
+    the deployment's marked; its response cache and categories cache cleared around the world (after the seeding
+    or the restore alike, so a restored world reads as a freshly seeded one)."""
+    import metrics_handler as h
+    from shared.api import clear_categories_cache
     from shared.response_cache import DEFAULT_CACHE
     from shared.workspace_request import RequestWorkspace
 
     with ExitStack() as stack:
-        cognito = _domain_resolution(stack)
+        cognito = _domain_resolution(stack, _METRICS_READS_STORES)
         clear_categories_cache()
         DEFAULT_CACHE.clear()
         stack.callback(DEFAULT_CACHE.clear)
         stack.callback(clear_categories_cache)
-        dynamodb = boto3.resource('dynamodb', region_name='us-east-1')
-        workspaces = dynamodb.Table('workspaces')
-        feedback = indexed_table(dynamodb, 'feedback', FEEDBACK_INDEXES)
-        aggregates = indexed_table(dynamodb, 'aggregates', AGGREGATES_INDEXES)
-        with ExitStack() as counting:
-            for target, value in (('aggregates_table', aggregates), ('IDEMPOTENCY_TABLE', ''),
-                                  ('_known_earliest_date', None), ('_known_workspace_earliest', {}),
-                                  ('workspace_active', lambda _scope: True),
-                                  ('data_changed', BatchBump(aggregator.bump_data_version))):
-                counting.enter_context(patch.object(aggregator, target, value))
-            for item in _metrics_reviews():
-                feedback.put_item(Item=item)
-                aggregator.record_handler(stream_record('INSERT', new=item))
+        workspaces, feedback, aggregates = _tables('workspaces', 'feedback', 'aggregates')
         resolver = RequestWorkspace(table=lambda: workspaces, confirm_platform_admin=lambda _event: False)
         for target, value in (('feedback_table', feedback), ('aggregates_table', aggregates), ('_workspace', resolver)):
             stack.enter_context(patch.object(h, target, value))
@@ -1718,32 +1920,41 @@ def _board_caller(handler: Any, lambda_context: Any) -> Callable[..., tuple[int,
     return call
 
 
+def _seed_engagement() -> None:
+    """Each place's boards and request (the deployment's under A's ids) and an empty voc-participants
+    (``engagement_world``)."""
+    from shared.ws_repo import WorkspaceScope
+
+    requests = pk_sk_table('requests', gsi1_index='gsi1')
+    pk_sk_table('participants', gsi1_index='gsi1')
+    for scope, ids, mark in ((None, _BOARD_IDS['A'], 'before workspaces'),
+                             (WorkspaceScope(WS_A), _BOARD_IDS['A'], A_MARK),
+                             (WorkspaceScope(WS_B), _BOARD_IDS['B'], B_MARK)):
+        _seed_boards(requests, scope, ids, mark)
+
+
+_ENGAGEMENT_STORES = resolution_stores(_seed_engagement)
+
+
 @contextmanager
 def engagement_world(lambda_context: Any) -> Generator[World]:
     """The engagement Lambda's board routes over two seeded workspaces, each with its boards and a request, and the
     deployment's under A's ids; its resolver (shared/request_workspace.py) reads the seeded workspaces afresh."""
     import engagement_handler
     from shared import engagement_config
-    from shared.ws_repo import WorkspaceScope
 
     with ExitStack() as stack:
-        cognito = _domain_resolution(stack)
+        cognito = _domain_resolution(stack, _ENGAGEMENT_STORES)
         stack.enter_context(patch.dict('os.environ', {
             'FEATURE_REQUESTS_TABLE': 'requests', 'PARTICIPANTS_TABLE': 'participants', 'APP_USER_POOL_ID': _APP_POOL,
             'BOARD_USER_POOL_ID': 'us-east-1_BoardPool1', 'FRONTEND_URL': 'https://voc.example.com',
             'EMAIL_FROM': 'noreply@voc.example.com', 'ENGAGEMENT_FUNCTION': 'voc-engagement-api'}))
-        requests = pk_sk_table('requests', gsi1_index='gsi1')
-        pk_sk_table('participants', gsi1_index='gsi1')
         resource = boto3.resource('dynamodb', region_name='us-east-1')
         engagement_config._table.cache_clear()
         stack.callback(engagement_config._table.cache_clear)
         stack.enter_context(patch('shared.engagement_config.get_dynamodb_resource', return_value=resource))
         enrich = MagicMock(name='enrich_invoke')
         stack.enter_context(patch('shared.feature_requests_enrich.invoke_lambda_async', enrich))
-        for scope, ids, mark in ((None, _BOARD_IDS['A'], 'before workspaces'),
-                                 (WorkspaceScope(WS_A), _BOARD_IDS['A'], A_MARK),
-                                 (WorkspaceScope(WS_B), _BOARD_IDS['B'], B_MARK)):
-            _seed_boards(requests, scope, ids, mark)
         yield World(call=_board_caller(engagement_handler, lambda_context),
                     doubles={'cognito': cognito, 'enrich': enrich})
 

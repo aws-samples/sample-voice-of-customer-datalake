@@ -20,7 +20,6 @@ from __future__ import annotations
 
 import json
 import re
-import time
 from collections import OrderedDict
 from collections.abc import Callable, Generator
 from contextlib import ExitStack, contextmanager
@@ -33,7 +32,8 @@ import boto3
 from cross_workspace_worlds import A_MARK, B_MARK, UNKNOWN, WS_A, WS_B, World, _caller, _seed_workspace
 from moto import mock_aws
 from moto_helpers import pk_sk_table
-from moto_state import REGION, MotoState, capture, restore
+from moto_state import REGION, restore
+from seed_once import Seeded, SeedOnce
 
 from shared import voice_sessions
 
@@ -617,35 +617,17 @@ def _patch_product_routers(stack: ExitStack, table: Any) -> None:
         (2, 1, 6, '', ('93.184.216.34', 0))]))
 
 
-@dataclass(frozen=True)
-class _Seeded:
-    """What the projects world's first build in this process left once seeded: its tables and bucket, each place's
-    share id (minted, so a restored world answers the same ones), and when (``_clock``)."""
-
-    state: MotoState
-    shares: dict[str, str]
-    at: float
-
-
-#: The projects world as last seeded in this process (empty until then): every later world restores it instead of
-#: seeding through the API again (moto_state.py), about 1.5 s a world.
-_SEEDED: list[_Seeded] = []
 #: How long a seeded world may be restored, in seconds: a third of a voice session's connect window. The seeded
 #: sessions are minted, and a read of one whose ``connect_by`` (its mint plus CONNECT_SECONDS and
 #: CONNECT_SKEW_SECONDS, 70 s) has passed ends it and takes it out of the live set: a write no fresh world's read
 #: makes. Reseeding this often costs one seeding (about 1.5 s) per 23 s of a worker's time.
 _SEEDED_MAX_AGE = (voice_sessions.CONNECT_SECONDS + voice_sessions.CONNECT_SKEW_SECONDS) / 3
+#: The projects world as last seeded in this process, with each place's share id (minted, so a restored world
+#: answers the same ones): every later world inside ``_SEEDED_MAX_AGE`` restores it instead of seeding through the
+#: API again (seed_once.py), about 1.5 s a world.
+_SEEDED: SeedOnce[dict[str, str]] = SeedOnce(max_age=_SEEDED_MAX_AGE)
 #: The world's tables, in the order ``_new_stores`` and ``_restored_stores`` answer them.
 _TABLES = ('projects', 'workspaces', 'jobs', 'aggregates', 'feedback', 'participants')
-#: The clock a seeded world's age is read on (its own name, so a test can move it without moving every module's).
-_clock = time.monotonic
-
-
-def _fresh_seed() -> _Seeded | None:
-    """The kept seeded world, unless there is none or it is older than ``_SEEDED_MAX_AGE``."""
-    if _SEEDED and _clock() - _SEEDED[0].at < _SEEDED_MAX_AGE:
-        return _SEEDED[0]
-    return None
 
 
 def _seed_stores(s3: Any, table: Any, workspaces: Any, jobs: Any, aggregates: Any, feedback: Any,
@@ -683,7 +665,7 @@ def _new_stores() -> tuple[Any, ...]:
     return tuple(builders.get(name, pk_sk_table)(name) for name in _TABLES)
 
 
-def _restored_stores(seeded: _Seeded) -> tuple[Any, ...]:
+def _restored_stores(seeded: Seeded[dict[str, str]]) -> tuple[Any, ...]:
     """The first build's tables (``_TABLES``) and bucket put back, a copy."""
     restore(seeded.state)
     dynamodb = boto3.resource('dynamodb', region_name=REGION)
@@ -701,7 +683,7 @@ def projects_world(lambda_context: Any) -> Generator[World]:
 
     cognito = MagicMock()
     cognito.list_users.side_effect = _list_users
-    seeded = _fresh_seed()
+    seeded = _SEEDED.fresh()
     with ExitStack() as stack:
         stack.enter_context(mock_aws())
         stack.enter_context(patch.dict('os.environ', {
@@ -740,10 +722,8 @@ def projects_world(lambda_context: Any) -> Generator[World]:
                                             _voice_ids() if seeded is None else [])
         if seeded is None:
             _seed_voice(call, table)
-            shares = _seed_shares(call)
-            seeded = _Seeded(state=capture(), shares=shares, at=_clock())
-            _SEEDED[:] = [seeded]
-        shares = seeded.shares
+            seeded = _SEEDED.keep(_seed_shares(call))
+        shares = seeded.value
         yield World(call=call, doubles=doubles,
                     deployment_mark=DEPLOYMENT_MARK, b_values=fixed_values(PLACES['B']) | {shares['B']},
                     deployment_values=fixed_values(PLACES['deployment']) | {shares['deployment']})
