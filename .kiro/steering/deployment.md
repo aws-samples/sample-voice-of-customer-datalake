@@ -45,7 +45,8 @@ cd voc-datalake && python3 -m venv .venv
   -r lambda/layers/processing-deps/requirements.txt \
   -r lambda/layers/signing-deps/requirements.txt \
   -r lambda/layers/email-intake-deps/requirements.txt \
-  -r lambda/layers/engineering-ci-deps/requirements.txt
+  -r lambda/layers/engineering-ci-deps/requirements.txt \
+  -r lambda/layers/bedrock-sdk-deps/requirements.txt
 cd ..
 
 # Lambda layers (Docker; Finch: CDK_DOCKER=finch). Unchanged layers are skipped; FORCE_LAYER_BUILD=1 rebuilds all.
@@ -422,7 +423,8 @@ jobs:
             -r lambda/layers/processing-deps/requirements.txt \
             -r lambda/layers/signing-deps/requirements.txt \
             -r lambda/layers/email-intake-deps/requirements.txt \
-            -r lambda/layers/engineering-ci-deps/requirements.txt
+            -r lambda/layers/engineering-ci-deps/requirements.txt \
+            -r lambda/layers/bedrock-sdk-deps/requirements.txt
 
       - name: Build Lambda layers
         run: npm run build:layers

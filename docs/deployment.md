@@ -46,7 +46,8 @@ python3 -m venv .venv
   -r lambda/layers/processing-deps/requirements.txt \
   -r lambda/layers/signing-deps/requirements.txt \
   -r lambda/layers/email-intake-deps/requirements.txt \
-  -r lambda/layers/engineering-ci-deps/requirements.txt
+  -r lambda/layers/engineering-ci-deps/requirements.txt \
+  -r lambda/layers/bedrock-sdk-deps/requirements.txt
 cd ..
 
 # Build Lambda layers (requires Docker; Finch users: CDK_DOCKER=finch npm run build:layers).
@@ -3032,7 +3033,8 @@ jobs:
             -r lambda/layers/processing-deps/requirements.txt \
             -r lambda/layers/signing-deps/requirements.txt \
             -r lambda/layers/email-intake-deps/requirements.txt \
-            -r lambda/layers/engineering-ci-deps/requirements.txt
+            -r lambda/layers/engineering-ci-deps/requirements.txt \
+            -r lambda/layers/bedrock-sdk-deps/requirements.txt
           
       - name: Build Lambda layers
         run: npm run build:layers

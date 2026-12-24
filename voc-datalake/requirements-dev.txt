@@ -6,6 +6,7 @@
 #   pip install -r lambda/layers/signing-deps/requirements.txt
 #   pip install -r lambda/layers/email-intake-deps/requirements.txt
 #   pip install -r lambda/layers/engineering-ci-deps/requirements.txt
+#   pip install -r lambda/layers/bedrock-sdk-deps/requirements.txt
 # (scripts/audit/py_layers.py resolves every layer against this venv: a missing or
 # differently-pinned one is a `version-mismatch` finding.)
 #

@@ -60,7 +60,8 @@ npx --prefix voc-datalake/frontend/e2e playwright install chromium   # the one b
 cd voc-datalake && python3 -m venv .venv && .venv/bin/pip install -r requirements-dev.txt \
   -r lambda/layers/ingestion-deps/requirements.txt -r lambda/layers/processing-deps/requirements.txt \
   -r lambda/layers/signing-deps/requirements.txt -r lambda/layers/email-intake-deps/requirements.txt \
-  -r lambda/layers/engineering-ci-deps/requirements.txt && cd ..
+  -r lambda/layers/engineering-ci-deps/requirements.txt \
+  -r lambda/layers/bedrock-sdk-deps/requirements.txt && cd ..
 npm run dev                                       # frontend + local mock API with sample data
 ```
 

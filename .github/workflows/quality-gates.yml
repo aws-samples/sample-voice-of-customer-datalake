@@ -85,7 +85,8 @@ jobs:
             -r lambda/layers/processing-deps/requirements.txt \
             -r lambda/layers/signing-deps/requirements.txt \
             -r lambda/layers/email-intake-deps/requirements.txt \
-            -r lambda/layers/engineering-ci-deps/requirements.txt
+            -r lambda/layers/engineering-ci-deps/requirements.txt \
+            -r lambda/layers/bedrock-sdk-deps/requirements.txt
 
       - name: Install gitleaks (the working-tree secret scan, scripts/gitleaks-tree.sh)
         if: ${{ matrix.lane == 'lint' }}

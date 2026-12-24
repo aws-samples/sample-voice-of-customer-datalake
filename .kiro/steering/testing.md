@@ -77,7 +77,8 @@ hypothesis, time-machine, moto, and the gate tools). Install them with the Lambd
 cd voc-datalake && python3 -m venv .venv && .venv/bin/pip install -r requirements-dev.txt \
   -r lambda/layers/ingestion-deps/requirements.txt -r lambda/layers/processing-deps/requirements.txt \
   -r lambda/layers/signing-deps/requirements.txt -r lambda/layers/email-intake-deps/requirements.txt \
-  -r lambda/layers/engineering-ci-deps/requirements.txt
+  -r lambda/layers/engineering-ci-deps/requirements.txt \
+  -r lambda/layers/bedrock-sdk-deps/requirements.txt
 ```
 
 ### Project Structure for Tests
