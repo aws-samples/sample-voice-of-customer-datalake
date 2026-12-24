@@ -125,17 +125,34 @@ test('the committed ignore file parses, the e2e lockfile is audited and the dev 
   assert.deepEqual(PIP_TARGETS.filter((t) => !t.gating).map((t) => t.file), ['voc-datalake/requirements-dev.txt'])
 })
 
-test('every Lambda layer\'s requirements.txt is a gating pip target, and checked for freshness', async () => {
-  const { PIP_FILES } = await import('./dependency-freshness.mjs')
+/** Every Lambda layer's requirements.txt, as a repository path. */
+function layerRequirementFiles() {
   const layers = new URL('../voc-datalake/lambda/layers/', import.meta.url)
-  const files = readdirSync(layers, { withFileTypes: true })
+  return readdirSync(layers, { withFileTypes: true })
     .filter((entry) => entry.isDirectory() && existsSync(new URL(`${entry.name}/requirements.txt`, layers)))
     .map((entry) => `voc-datalake/lambda/layers/${entry.name}/requirements.txt`)
+}
+
+test('every Lambda layer\'s requirements.txt is a gating pip target, and checked for freshness', async () => {
+  const { PIP_FILES } = await import('./dependency-freshness.mjs')
+  const files = layerRequirementFiles()
   assert.equal(files.includes('voc-datalake/lambda/layers/bedrock-sdk-deps/requirements.txt'), true)
   for (const file of files) {
     assert.equal(PIP_TARGETS.some((t) => t.file === file && t.gating), true, file)
     assert.equal(PIP_FILES.includes(file), true, file)
   }
+})
+
+// scripts/audit/py_layers.py judges every layer's pins against the gates' venv, so CI's venv must install every
+// layer's requirements.txt; one left out resolves its pins to whatever pip picks that day (8.00.00: python-dateutil 4.0.0
+// for bedrock-sdk-deps' 2.9.0.post0).
+test('the quality gates\' venv installs every Lambda layer\'s requirements.txt', () => {
+  const workflow = readFileSync(new URL('../.github/workflows/quality-gates.yml', import.meta.url), 'utf8')
+  const installed = new Set([...workflow.matchAll(/-r (lambda\/layers\/[^/\s]+\/requirements\.txt)/g)]
+    .map((m) => `voc-datalake/${m[1]}`))
+  const files = layerRequirementFiles()
+  assert.equal(files.length > 0, true)
+  for (const file of files) assert.equal(installed.has(file), true, file)
 })
 
 test('the code knowledge base pins are audited, hashed, for each interpreter the images install them for', () => {
@@ -159,8 +176,17 @@ test('the engineering checkout cache pins are a gating, hashed pip target for th
 test('a pull request that changes any audited requirements file runs the audit (the workflow path filter)', () => {
   const workflow = readFileSync(new URL('../.github/workflows/dependency-audit.yml', import.meta.url), 'utf8')
   const paths = [...workflow.matchAll(/^\s+- '([^']+)'$/gm)].map((m) => m[1])
-  const matches = (pattern, file) =>
-    new RegExp(`^${pattern.replace(/[.]/g, '\\.').replace(/\*\*\//g, '(?:.*/)?').replace(/\*/g, '[^/]*')}$`).test(file)
+  // A GitHub paths glob as a RegExp: `**/` = any directories (or none), `*` = within one segment, all else literal.
+  const globToRegExp = (pattern) => new RegExp(`^${pattern.split(/(\*\*\/|\*)/).map((part) => {
+    if (part === '**/') return '(?:.*/)?'
+    if (part === '*') return '[^/]*'
+    return part.replace(/[\\^$.|?+()[\]{}]/g, '\\$&')
+  }).join('')}$`)
+  const matches = (pattern, file) => globToRegExp(pattern).test(file)
+  assert.equal(matches('**/package.json', 'a/b/package.json'), true)
+  assert.equal(matches('**/package.json', 'package.json'), true)
+  assert.equal(matches('lambda/layers/*/requirements.txt', 'lambda/layers/a/b/requirements.txt'), false)
+  assert.equal(matches('a.txt', 'abtxt'), false)
   for (const { file } of PIP_TARGETS) {
     assert.equal(paths.some((pattern) => matches(pattern, file)), true, file)
   }
