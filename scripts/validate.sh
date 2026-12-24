@@ -146,8 +146,9 @@ fi
 export VALIDATE_CDK_VITEST_WORKERS VALIDATE_AUDIT_TEST_WORKERS VALIDATE_POOL
 
 # ---- Steps: lane | groups | name | command (run with `bash -euo pipefail -c`) ----
-# Lanes (measured: their critical paths are about equal): py (Python lint, types, pytest-xdist),
-# tsc (type checks, knip, small node checks, most code-audit detectors), lint (eslint — typed, on
+# Lanes: py (pytest-xdist alone: the longest step of the gate, 2,894 s of CI's 3,157 s py lane in run 51573217767),
+# tsc (type checks, knip, small node checks, most code-audit detectors), lint (the Python lint, types and test checks
+# first, ruff to orchestration: validate, 262 s that ran before pytest in the py lane until 8.00.00; then eslint — typed, on
 # `--concurrency $VALIDATE_ESLINT_CONCURRENCY` (half the CPUs, at most 8) worker threads — jscpd, gitleaks, ts_reachability), test (vite build, the
 # synth-based audit detectors, then the CDK and stream vitest suites: the CDK stacks and the audit synth
 # stage frontend/dist as an asset), web (the frontend vitest suite, which needs no build); sec (CodeQL); e2e (the
@@ -163,23 +164,24 @@ step_index() { local i; for i in "${!S_NAME[@]}"; do [[ "${S_NAME[$i]}" == "$1" 
 needs() { local s d; s="$(step_index "$1")" || exit 2; shift
   for d in "$@"; do d="$(step_index "$d")" || exit 2; S_NEEDS[$s]="${S_NEEDS[$s]} $d"; done; }
 
-# Python (voc-datalake/: ruff.toml, pyproject.toml, pytest.ini, pyrightconfig.json)
-def py   python,python-static               "ruff"                               'cd "$CDK" && ruff check lambda plugins scripts templates/orchestration/images'
-def py   python,python-static               "vulture: production code"           'cd "$CDK" && bash scripts/lint-python.sh --dead-code'
-def py   python,python-static               "vulture: test-support code"         'cd "$CDK" && bash scripts/lint-python.sh --dead-code-tests'
+# Python (voc-datalake/: ruff.toml, pyproject.toml, pytest.ini, pyrightconfig.json). The static steps run in the lint lane, so
+# pytest starts at once in a py lane of its own (on CI its own job), and a ruff finding still fails within seconds.
+def lint python,python-static               "ruff"                               'cd "$CDK" && ruff check lambda plugins scripts templates/orchestration/images'
+def lint python,python-static               "vulture: production code"           'cd "$CDK" && bash scripts/lint-python.sh --dead-code'
+def lint python,python-static               "vulture: test-support code"         'cd "$CDK" && bash scripts/lint-python.sh --dead-code-tests'
 # pyright standard mode + reportUnnecessary* (pyrightconfig.json); zero errors.
-def py   python,python-static               "pyright"                            'cd "$CDK" && npx --prefix "$ROOT" pyright --pythonpath "$PYTHON_BIN"'
+def lint python,python-static               "pyright"                            'cd "$CDK" && npx --prefix "$ROOT" pyright --pythonpath "$PYTHON_BIN"'
 # Production code only (pyrightconfig.production.json): no use of another module's private names.
-def py   python,python-static               "pyright: production (private usage)" 'cd "$CDK" && npx --prefix "$ROOT" pyright --pythonpath "$PYTHON_BIN" -p pyrightconfig.production.json'
+def lint python,python-static               "pyright: production (private usage)" 'cd "$CDK" && npx --prefix "$ROOT" pyright --pythonpath "$PYTHON_BIN" -p pyrightconfig.production.json'
 # Every pytest test asserts something (directly or through a helper it calls).
-def py   python,python-static               "check_tests_assert"                 'cd "$CDK" && out="$("$PYTHON_BIN" scripts/check_tests_assert.py)" && [ -z "$out" ] || { printf "%s\n" "$out"; exit 1; }'
+def lint python,python-static               "check_tests_assert"                 'cd "$CDK" && out="$("$PYTHON_BIN" scripts/check_tests_assert.py)" && [ -z "$out" ] || { printf "%s\n" "$out"; exit 1; }'
 # Every test that bounds its own running time is marked `timing` (scripts/check_timing_tests.py).
-def py   python,python-static               "check_timing_tests"                 'cd "$CDK" && "$PYTHON_BIN" scripts/check_timing_tests.py'
+def lint python,python-static               "check_timing_tests"                 'cd "$CDK" && "$PYTHON_BIN" scripts/check_timing_tests.py'
 # The API's tests import its modules bare, and no test file imports one both ways (scripts/check_test_imports.py).
-def py   python,python-static               "check_test_imports"                 'cd "$CDK" && "$PYTHON_BIN" scripts/check_test_imports.py'
+def lint python,python-static               "check_test_imports"                 'cd "$CDK" && "$PYTHON_BIN" scripts/check_test_imports.py'
 # The orchestration templates (voc-datalake/templates/orchestration): schemas, skills, cards, flows, automations, gates,
 # eval cases, no placeholder, and the compiled bundle equal to a fresh compile (lambda/engineering/orchestration).
-def py   python,python-static               "orchestration: validate"            'cd "$CDK/lambda" && "$PYTHON_BIN" -m engineering.orchestration validate'
+def lint python,python-static               "orchestration: validate"            'cd "$CDK/lambda" && "$PYTHON_BIN" -m engineering.orchestration validate'
 # pytest-xdist; `loadgroup` keeps @pytest.mark.xdist_group tests on one worker.
 # Coverage is gated per file (docs/coverage-gate.md): the check runs after the suite.
 # Tests marked `timing` (they bound their own running time) are left out of that parallel, traced run and

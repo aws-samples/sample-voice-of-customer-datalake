@@ -111,6 +111,13 @@ describe('validate.sh --lane (CI runs one lane per job)', () => {
       [...startedSteps(dryRun(['--lane', 'py']).lines), 'vitest: frontend', "playwright: e2e suite's own checks"].sort());
   });
 
+  it('gives pytest the py lane alone, the Python static steps leading the lint lane (CI: pytest starts at once)', () => {
+    assert.deepEqual(startedSteps(dryRun(['--lane', 'py']).lines), ['pytest']);
+    const lint = startedSteps(dryRun(['--lane', 'lint', '--only', 'python']).lines);
+    assert.deepEqual(lint, ['ruff', 'vulture: production code', 'vulture: test-support code', 'pyright',
+      'pyright: production (private usage)', 'check_tests_assert', 'check_timing_tests', 'check_test_imports', 'orchestration: validate']);
+  });
+
   it('keeps pytest in the py lane under --pytest-first and --serial', () => {
     for (const extra of [['--pytest-first'], ['--serial']]) {
       const { status, lines } = dryRun([...extra, '--lane', 'py']);
@@ -167,14 +174,16 @@ describe('validate.sh --failed (re-run only what did not pass last time)', () =>
   });
 
   it('re-runs the failed step and the rest of its lane, not the steps that passed, until nothing is left', () => {
-    const first = runIn(['--lane', 'py,web', '--keep-going'], 'ruff');
+    // ruff is the lint lane's first step (8.00.00: the Python static steps left the py lane, pytest has it alone).
+    const first = runIn(['--lane', 'lint,web', '--keep-going'], 'ruff');
     assert.equal(first.status, 1);
-    const pyLane = spawnSync('/bin/bash', [SCRIPT, '--list', '--lane', 'py'], { encoding: 'utf8' }).stdout
+    const lintLane = spawnSync('/bin/bash', [SCRIPT, '--list', '--lane', 'lint'], { encoding: 'utf8' }).stdout
       .split('\n').filter(Boolean).map((line) => line.trim().split(/\s+/).slice(2).join(' ')); // lane, groups, name
+    assert.equal(lintLane[0], 'ruff');
     const again = runIn(['--failed']);
     assert.equal(again.status, 0, again.lines.join('\n'));
-    assert.ok(again.lines.some((l) => l.includes(`re-running the ${pyLane.length} step(s)`)), again.lines.join('\n'));
-    assert.deepEqual(startedSteps(again.lines).sort(), [...pyLane].sort());
+    assert.ok(again.lines.some((l) => l.includes(`re-running the ${lintLane.length} step(s)`)), again.lines.join('\n'));
+    assert.deepEqual(startedSteps(again.lines).sort(), [...lintLane].sort());
     assert.ok(!startedSteps(again.lines).includes('vitest: frontend'), 'a step that passed is not re-run');
     const done = runIn(['--failed']);
     assert.equal(done.status, 0);
