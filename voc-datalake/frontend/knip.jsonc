@@ -3,12 +3,16 @@
   // The files the bundler starts from: index.html is read for its <script> tags (src/main.tsx).
   // The two scripts are run by hand, not imported: fix-i18n.mjs is the Bedrock translation tool
   // (src/i18n/options.test.ts parses it) and i18n-check.test.mjs, set-nested.test.mjs, fix-i18n-helpers.test.mjs, check-mock-coverage.test.mjs and the mock-*.test.mjs files are run by validate.sh with node.
+  // noCollaboration.ts is reached only through canvasResolve.ts's alias (vite.config.ts and vitest.config.ts: the drag
+  // handle's Yjs imports bind to it in dev, tests and the bundle). knip sees the file but not the package imports the
+  // alias maps to it, so it would report all four exports unused: it is an entry of its own (exports public).
   "entry": [
     "index.html!",
     // The builder's preview window, the build's second page (vite.config.ts): its <script> is
     // src/pages/FeedbackForms/preview/window/main.ts.
     "form-preview.html!",
-    // FeedbackFormConfig, the public widget's wire shape (schema version 2 since 7.04.00): nothing imports it; it is
+    "src/components/Document/edit/editor/noCollaboration.ts!",
+    // FeedbackFormConfig, the public widget's wire shape (schema version 2 since 7.55.00): nothing imports it; it is
     // read as text by lambda/api/test/test_widget_config_type_lockstep.py and feedbackFormTypes.test.ts.
     "src/api/feedbackFormsV2Types.ts!",
     "scripts/fix-i18n.mjs",
@@ -21,16 +25,29 @@
     "scripts/mock-scope.test.mjs",
     "scripts/mock-edit-stamp.test.mjs",
     "scripts/mock-reprocess.test.mjs",
+    "scripts/mock-erasure.test.mjs",
     "scripts/mock-methodology.test.mjs",
-    "scripts/mock-forms-events.test.mjs"
+    "scripts/mock-users.test.mjs",
+    "scripts/mock-workspaces.test.mjs",
+    "scripts/mock-document-revise.test.mjs",
+    "scripts/mock-prototype-feedback.test.mjs",
+    "scripts/mock-forms-events.test.mjs",
+    "scripts/mock-product-sources.test.mjs",
+    "scripts/mock-source-runs.test.mjs",
+    "scripts/mock-plans.test.mjs",
+    "scripts/mock-app-names.test.mjs",
+    "scripts/mock-connect-pin.test.mjs",
+    "scripts/mock-assistant-plans.test.mjs",
+    "scripts/mock-radar-brands.test.mjs",
+    "scripts/mock-category-access.test.mjs"
   ],
   "project": [
     "src/**/*.{ts,tsx,css}!",
     "!src/**/*.{spec,test}.{ts,tsx}!",
     "!src/**/*-fixtures.{ts,tsx}!",
     "!src/test/**!",
-    // A page's own spec helpers (pages/FeedbackForms/test/: harnesses, stubs), imported by its specs only.
-    "!src/**/test/**!",
+    // The form builder's own test support (its harnesses, fakes and stubs, 7.55.00): specs import it, production never.
+    "!src/pages/FeedbackForms/test/**!",
     "scripts/**/*.{js,mjs,ts}"
   ],
   // Off: an export only its own file uses is a finding (nothing imports it, not even a spec).

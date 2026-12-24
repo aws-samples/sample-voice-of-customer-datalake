@@ -16,7 +16,7 @@ import type { ThreadState } from '../thread/types'
 
 type NoticeKind = 'approval' | 'reply' | 'failed'
 /** A plan's run (docs/assistant-plan-mode.md): finished cleanly, finished with problems, or a step waits for approval. */
-type PlanNoticeKind = 'planDone' | 'planIssues' | 'planApproval'
+type PlanNoticeKind = 'planDone' | 'planIssues' | 'planApproval' | 'planRetry'
 
 export type NotificationAccess = 'unsupported' | 'denied' | 'granted' | 'default'
 
@@ -100,10 +100,10 @@ function showNotice(Api: typeof Notification, kind: NoticeKind | PlanNoticeKind,
   }
 }
 
-/** What a plan's change of state should announce: its end, or a step that now needs approval. */
-export type PlanNotice = 'done' | 'issues' | 'approval'
+/** What a plan's change of state should announce: its end, a step that now needs approval, or one that failed and offers its retry. */
+export type PlanNotice = 'done' | 'issues' | 'approval' | 'retry'
 
-const PLAN_NOTICE_KINDS: Record<PlanNotice, PlanNoticeKind> = { done: 'planDone', issues: 'planIssues', approval: 'planApproval' }
+const PLAN_NOTICE_KINDS: Record<PlanNotice, PlanNoticeKind> = { done: 'planDone', issues: 'planIssues', approval: 'planApproval', retry: 'planRetry' }
 
 /**
  * Announce a plan that finished (or now waits for an approval) while the tab is
@@ -113,5 +113,5 @@ export function announcePlanChange(planId: string, notice: PlanNotice, options: 
   const Api = api()
   if (!options.enabled || Api?.permission !== 'granted' || tabInFront()) return false
   const kind = PLAN_NOTICE_KINDS[notice]
-  return showNotice(Api, kind, `voc-assistant:plan:${planId}:${kind}`, notice === 'approval', options.onOpen)
+  return showNotice(Api, kind, `voc-assistant:plan:${planId}:${kind}`, notice === 'approval' || notice === 'retry', options.onOpen)
 }

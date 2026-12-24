@@ -26,15 +26,20 @@
  * answer, so asking again only doubles the request (the "404 fetched twice"
  * finding). 408 and 429 (timeout, throttling) are the exceptions that can change.
  *
+ * A 409 `workspace_required` (3h-S12a-2b: a projects request that names no workspace, the projects' switch on), from
+ * any query or mutation, is handed to the workspace gate (workspace/workspacesRequired.ts), which then shows the
+ * picker or the first run instead of the page that asked.
+ *
  * Every query-key root in `src/` MUST be listed in {@link ROOT_FAMILIES};
  * `queryPolicies.test.ts` scans the source and fails on an unlisted (or stale)
  * root, so a new query cannot ship without a policy.
  *
  * @module api/queryPolicies
  */
-import { QueryClient } from '@tanstack/react-query'
+import { MutationCache, QueryCache, QueryClient } from '@tanstack/react-query'
 import type { QueryKey } from '@tanstack/react-query'
 import { AuthError } from '../lib/errors'
+import { noteWorkspaceRequired } from '../workspace/workspacesRequired'
 import { apiErrorStatus } from './apiErrorStatus'
 
 export type CacheFamily = 'feedbackData' | 'config' | 'live' | 'polled' | 'standard'
@@ -86,14 +91,39 @@ export const ROOT_FAMILIES: Readonly<Record<string, CacheFamily>> = {
   'data-explorer-s3': 'standard',
   'data-quality': 'feedbackData', // Data Explorer usefulness distribution (/metrics/data-quality)
   'decision-review-search': 'feedbackData', // ProjectDetail decision evidence picker (/feedback/search)
-  'design-system': 'config',
+  // Its logo and assets are signed links (a workspace's last 15 min): an unused answer leaves the cache before they
+  // expire, and an open view signs new ones on focus (7.615.00; workspaceDeleteApi.lockstep.test.ts), where `config`
+  // kept them 30 min with no refetch on focus.
+  'design-system': 'standard',
+  // The GitHub Issues card's stored App id (Administration → Sources → Source settings: changes only when an administrator saves it).
+  'integration-credentials': 'config',
   'dimension-metrics': 'feedbackData',
   'dimensions-config': 'config',
   'document-comments': 'live', // margin comment threads of a PR/FAQ / PRD series (reviewers comment meanwhile)
+  'engineering-gates': 'config', // (7.52.00) Registry → Quality gates: the packs, steps and briefs (a release changes them)
+  'engineering-knowledge': 'live', // (7.52.00) the setup guide's Knowledge and Tenets reviews: versions a run drafts and a person decides
+  'engineering-registry': 'config', // (7.52.00) the Registry's cards (a release, or an administrator making a card, changes them)
+  'engineering-kiro': 'config', // (7.615.00) the Kiro key's state and listing (an administrator storing or removing it changes it)
+  'engineering-judgement-fable': 'config', // (7.616.00) "Use Fable for the judgement seats" (an administrator's switch)
+  'engineering-templates': 'config', // (7.52.00) a template's source text from the bundle (a release changes it)
+  'engineering-github-apps': 'config', // Agents → Connections → Connect GitHub: the deployment's GitHub Apps (change only when an administrator changes them)
+  'engineering-public-repositories': 'standard', // (7.57.00) Add a public repository: GitHub's answer to the picker's search (stars and pushes move meanwhile)
+  'engineering-skill-library': 'config', // (7.56.00) the engineering agents' skills library from the bundle (a release changes it)
+  'engineering-issues-source': 'config', // Agents → Connections: the deployment's GitHub Issues source as its connections configure it (changes only on an administrator's switch, install, check or removal)
+  'engineering-connections': 'config', // Agents → Connections: the repository connections (change only when an administrator changes them)
+  'engineering-readiness': 'live', // an engineering automation's readiness checks before Enable (each set-up step moves them)
+  'engineering-runs': 'live', // an engineering run's monitor: overview, board, conversation (polled while it runs)
+  'engineering-scorecards': 'live', // Agents → Skills: a role's scorecards, which each ended run adds a row to
+  'engineering-skills': 'live', // Agents → Skills: the skills' versions, which the coach proposes after a run
+  'engineering-settings': 'config', // Agents → Spend: the administrators' hard cap (changes only when they change it)
+  'engineering-setup': 'config', // Agents → Setup guide: what the administrators chose (changes only when one of them saves)
+  'engineering-spend': 'live', // Agents → Spend: a month of the spend ledger, which grows while runs work
   'entities': 'feedbackData',
   'entities-all-sources': 'feedbackData',
   'erasure-jobs': 'live', // GET /settings/erasure → {jobs, sources}: polled while a job runs
   'feedback-catalogue': 'config', // GET /feedback/catalogue: field meanings, change only with a release (Data Explorer → Fields)
+  // A platform admin's direct link: the console's entry for a slug, looked up once (workspace/platformDirectEntry.ts).
+  'platform-direct-entry': 'standard',
   'feature-requests': 'standard', // feedback boards, their requests and a request's detail (api/featureRequestsApi)
   'feedback': 'feedbackData',
   'feedback-access': 'config', // the caller's category/source scope
@@ -103,35 +133,44 @@ export const ROOT_FAMILIES: Readonly<Record<string, CacheFamily>> = {
   'feedback-preview': 'feedbackData', // the persona / research wizards' live match count
   'feedback-problems': 'feedbackData',
   'feedback-similar': 'feedbackData',
+  'flow-setup': 'config', // (7.52.00) the flow canvas's Registry cards, gate packs, briefs and assertions vocabulary (a release or an administrator changes them)
   'form-stats': 'standard',
   'generator-config': 'config',
   'githubMetrics': 'feedbackData',
   'import-history': 'standard', // import runs (Data sources → Import history); a finished upload invalidates it
   'inline-image': 'config', // a presigned image read as a data: URL (hooks/useInlineImage)
   'integration-status': 'standard',
-  'library': 'live', // the Documents Library: items, their text and `#` suggestions (an upload's status moves while its text is extracted; the list polls only then)
+  'library': 'live', // (7.62.00) the Documents Library: items, their text and `#` suggestions (an upload's status moves while its text is extracted; the list polls only then)
   'logs': 'config', // ['logs', 'alerts']: the alerting switch and recipients
   'logs-summary': 'live',
   'memory': 'standard',
+  'metrics': 'feedbackData', // (7.70.00) Leadership's adoption views (GET /metrics/adoption): daily rollups; a saved baseline invalidates them
   'model-capacity': 'config',
   'model-settings': 'config',
   'my-ai-mode': 'config', // the caller's way of working with AI (GET /users/me/ai-mode, admin-set)
   'my-context': 'config',
+  'my-workspaces': 'config', // the caller's workspaces and the current one (GET /me/workspaces[/current]); a switch is a page load
   'participants': 'standard', // lists, people, asks (an ask's detail polls itself while sending)
   'passkey': 'config', // whether the signed-in person has a passkey (Cognito, read once for the sign-in offer)
   'persona-copy-sources': 'standard', // a project's "Copy from…" sources (library + the caller's projects)
+  'persona-evidence': 'feedbackData', // (7.64.00) a persona's new matching reviews: they arrive with ingestion
+  'platform-costs': 'standard', // the platform console's cost per workspace (GET /platform/costs), by range
+  'platform-workspaces': 'standard', // the platform console's list of every workspace (GET /platform/workspaces)
   'prioritization-config': 'config', // the workspace scoring setup (metrics, weights)
   'prioritization-scores': 'standard',
   'processing-logs': 'live',
   'product-context': 'standard',
   'product-docs': 'standard',
+  'product-proposal': 'standard', // (7.104.00) a project's latest product proposal; read again after an accept, a dismiss or a finished extract
   'project': 'standard',
   'project-jobs': 'live',
   'projects': 'standard',
+  'prototype-card': 'feedbackData', // (7.68.00) a framed prototype's validation card, per form for five minutes (components/PrototypePins/usePinBridge: the public submit route's throttle is every form's); the Validate tab's save removes it
   'prototype-pins': 'live',
   'radar': 'feedbackData', // overview, detail, releases, compare, reviews; brands are config (below)
   'release-watch': 'feedbackData',
   'resolved-problems': 'live',
+  'retention-windows': 'config', // the platform's retention windows (7.133.00), beside the source profiles
   's3-import-files': 'live',
   's3-import-reprocess': 'live', // one reprocess run (GET /s3-import/reprocess/{run_id}), polled while running
   's3-import-sources': 'standard',
@@ -152,9 +191,14 @@ export const ROOT_FAMILIES: Readonly<Record<string, CacheFamily>> = {
   'urgent': 'feedbackData',
   'user-category-access': 'standard',
   'users': 'standard',
+  'validation': 'standard', // (7.68.00) a project's Validate step: its plan and report (its AI jobs are awaited in validationApi, not polled through this key)
   'validation-logs': 'live',
+  'voice-offer': 'live', // (7.69.00) a persona's voice offer: the month's minutes and today's sessions left move with use
+  'voice-session': 'polled', // (7.69.00) a voice session's status, polled until its transcript is filed
+  'voice-usage': 'standard', // (7.69.00) Administration → AI: this month's voice minutes
   'voting-session': 'live',
   'voting-session-open': 'live',
+  'web-review-methods': 'live', // what each review site's runs learned (pages/Scrapers, api/webReviewMethodsApi.ts)
   'workflows': 'standard',
 }
 
@@ -163,6 +207,10 @@ export const SUB_KEY_FAMILIES: readonly (readonly [QueryKey, CacheFamily])[] = [
   // The sidebar polls the agent list every 60 s (hooks/useAgentsNeedingDecision); a focus
   // refetch on top would only repeat it. Runs, run events and plans stay live.
   [['agents', 'list'], 'polled'],
+  // A workspace's members change by other admins' hand: read like the users list, not like the caller's own list.
+  [['my-workspaces', 'members'], 'standard'],
+  // A workspace's plugins, the same: its other admins turn them on and off.
+  [['my-workspaces', 'plugins'], 'standard'],
   [['radar', 'brands'], 'config'],
   [['settings', 'my-briefing'], 'live'],
   [['settings', 'my-onboarding'], 'live'],
@@ -208,6 +256,8 @@ function registerQueryPolicies(queryClient: QueryClient): void {
 /** The app's QueryClient: the `standard` family as the global default, plus every family's defaults. */
 export function createAppQueryClient(): QueryClient {
   const queryClient = new QueryClient({
+    queryCache: new QueryCache({ onError: noteWorkspaceRequired }),
+    mutationCache: new MutationCache({ onError: noteWorkspaceRequired }),
     defaultOptions: { queries: { ...FAMILY_POLICIES.standard, retry: shouldRetryQuery } },
   })
   registerQueryPolicies(queryClient)

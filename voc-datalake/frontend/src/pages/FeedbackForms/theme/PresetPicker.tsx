@@ -1,18 +1,19 @@
 /**
  * @fileoverview The theme editor's presets (audit §2.2): VoC light, VoC dark, High contrast and, once saved, "Your
  * brand" as toggle buttons (`aria-pressed` on the one the theme is exactly), each with its colours as dots; and
- * "Save as brand…", which asks first and saves the form's style as the form brand. Saving is for the `admins`
- * group (as every brand save): for anyone else the button stays focusable (`aria-disabled`) and says why in words,
- * as it does while the style's text is unreadable (a brand every new form starts on must be publishable).
+ * "Save as brand…", which asks first and saves the form's style as the workspace's form brand. Saving is for the
+ * workspace's admins: for anyone else the button stays focusable (`aria-disabled`) and says why in words, as it does
+ * while the style's text is unreadable (a brand every new form starts on must be publishable).
  *
  * @module pages/FeedbackForms/theme/PresetPicker
  */
 import { useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
-import { BookmarkPlus, Check } from 'lucide-react'
+import { BookmarkPlus } from 'lucide-react'
 import clsx from 'clsx'
 import ConfirmModal from '../../../components/ConfirmModal/ConfirmModal'
+import SavedStatus from '../../../components/SavedStatus/SavedStatus'
 import { ignoreRejection } from '../../../lib/rejections'
 import type { FormTheme } from '../model/formsV2'
 import { offeredPresets, presetName, presetTheme } from './presets'
@@ -79,10 +80,7 @@ export default function PresetPicker({ theme, pressed, brand, onPick }: Readonly
         </button>
       </div>
       {reason !== null && <p id={reasonId} className="text-[12px] text-muted">{reason}</p>}
-      {/* (after a save the server took, until the style changes again: never on a timer) */}
-      {savedTheme !== null && brand.saved && savedTheme === theme && (
-        <p role="status" className="flex items-center gap-1.5 text-xs text-ok"><Check size={14} aria-hidden="true" />{t('theme.presets.saved')}</p>
-      )}
+      <SavedStatus small saved={savedTheme !== null && brand.saved && savedTheme === theme} label={t('theme.presets.saved')} />
       {brand.failed && <p role="alert" className="text-[12px] text-danger">{t('theme.presets.saveFailed')}</p>}
       <ConfirmModal isOpen={asking} variant="info" title={t('theme.presets.confirmTitle')}
         message={brand.brand === null ? t('theme.presets.confirmMessage') : t('theme.presets.confirmReplace')}

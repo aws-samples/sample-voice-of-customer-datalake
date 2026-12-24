@@ -8,10 +8,10 @@ import userEvent from '@testing-library/user-event'
 import { renderWithQueryClient } from '../../test/query-client'
 import { ApiError } from '../../lib/errors'
 import type { AlertsStatus } from '../../api/alertsApi'
-import { adminFlag } from '@test/fetchApiRoutes'
 import AlertsCard from './AlertsCard'
 
-vi.mock('../../store/authStore', () => import('@test/fetchApiRoutes').then((m) => m.authStoreModule()))
+const auth = vi.hoisted(() => ({ isAdmin: true, isPlatformAdmin: true }))
+vi.mock('../../store/authStore', () => ({ useIsAdmin: () => auth.isAdmin, useIsPlatformAdmin: () => auth.isPlatformAdmin }))
 
 const api = vi.hoisted(() => ({
   get: vi.fn<() => Promise<AlertsStatus>>(),
@@ -31,7 +31,8 @@ function status(overrides: Partial<AlertsStatus> = {}): AlertsStatus {
 describe('AlertsCard', () => {
   beforeEach(() => {
     vi.clearAllMocks()
-    adminFlag.isAdmin = true
+    auth.isAdmin = true
+    auth.isPlatformAdmin = true
     api.get.mockResolvedValue(status())
     api.setEnabled.mockResolvedValue({ success: true })
     api.addRecipient.mockResolvedValue({ success: true })
@@ -39,10 +40,38 @@ describe('AlertsCard', () => {
   })
 
   it('renders nothing and asks nothing for a non-admin', () => {
-    adminFlag.isAdmin = false
+    auth.isAdmin = false
     const { container } = renderWithQueryClient(<AlertsCard />)
     expect(container).toBeEmptyDOMElement()
     expect(api.get).not.toHaveBeenCalled()
+  })
+
+  describe('for an administrator outside platform-admins', () => {
+    beforeEach(() => {
+      auth.isPlatformAdmin = false
+      api.get.mockResolvedValue(status({ enabled: true, subscribers: [{ email: 'ops@example.com', status: 'confirmed' }] }))
+    })
+
+    it('shows the alerts read-only, saying who may change them', async () => {
+      renderWithQueryClient(<AlertsCard />)
+      expect(await screen.findByRole('switch', { name: /Email alerts/ })).toBeDisabled()
+      expect(screen.getByText(/Only platform admins can change alerting/)).toBeInTheDocument()
+    })
+
+    it('lists the recipients with no way to remove or add one', async () => {
+      renderWithQueryClient(<AlertsCard />)
+      expect(await screen.findByText('ops@example.com')).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: /Remove/ })).not.toBeInTheDocument()
+      expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
+    })
+  })
+
+  it('names the platform-admin rule when the server refuses a change with 403', async () => {
+    api.setEnabled.mockRejectedValue(new ApiError(403, 'Platform admin access required'))
+    const user = userEvent.setup()
+    renderWithQueryClient(<AlertsCard />)
+    await user.click(await screen.findByRole('switch', { name: /Email alerts/ }))
+    expect(await screen.findByRole('alert')).toHaveTextContent(/Only platform admins can change alerting/)
   })
 
   it('shows alerting off with the alarm count and the monthly cost it would add', async () => {
@@ -117,5 +146,44 @@ describe('AlertsCard', () => {
     renderWithQueryClient(<AlertsCard />)
     expect(await screen.findByRole('alert')).toHaveTextContent('Alerting is not available on this deployment.')
     expect(screen.queryByRole('switch')).not.toBeInTheDocument()
+  })
+})
+
+describe('AlertsCard: the alarm set short of what alerting makes', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    auth.isAdmin = true
+    auth.isPlatformAdmin = true
+    api.setEnabled.mockResolvedValue({ success: true })
+  })
+
+  it('says how many alarms are set up and adds the missing ones by saving alerting on again', async () => {
+    api.get.mockResolvedValue(status({ enabled: true, alarms: [{ name: 'a', state: 'OK' }], expected_alarm_count: 3 }))
+    const user = userEvent.setup()
+    renderWithQueryClient(<AlertsCard />)
+    expect(await screen.findByText(/1 of the 3 alarms are set up/)).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Add the missing alarms' }))
+    await waitFor(() => { expect(api.setEnabled).toHaveBeenCalledWith(true) })
+  })
+
+  it('says nothing with every alarm there, or with alerting off', async () => {
+    const all = Array.from({ length: 3 }, (_, i) => ({ name: `a${String(i)}`, state: 'OK' }))
+    api.get.mockResolvedValue(status({ enabled: true, alarms: all, expected_alarm_count: 3 }))
+    const { unmount } = renderWithQueryClient(<AlertsCard />)
+    await screen.findByRole('switch', { name: /Email alerts/ })
+    expect(screen.queryByText(/alarms are set up/)).toBeNull()
+    unmount()
+    api.get.mockResolvedValue(status({ enabled: false, alarms: [], expected_alarm_count: 3 }))
+    renderWithQueryClient(<AlertsCard />)
+    await screen.findByRole('switch', { name: /Email alerts/ })
+    expect(screen.queryByText(/alarms are set up/)).toBeNull()
+  })
+
+  it('offers the add only to a platform admin', async () => {
+    auth.isPlatformAdmin = false
+    api.get.mockResolvedValue(status({ enabled: true, alarms: [], expected_alarm_count: 2 }))
+    renderWithQueryClient(<AlertsCard />)
+    expect(await screen.findByText(/0 of the 2 alarms are set up/)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Add the missing alarms' })).toBeNull()
   })
 })

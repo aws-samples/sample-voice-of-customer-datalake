@@ -9,7 +9,7 @@
 // Deliberately NOT claimed here (they live in mock-server.js):
 // GET /feedback-forms (list) and GET /feedback-forms/{id}/stats.
 //
-// Forms v2 live in mock-forms-v2.js: one form's GET, the v2 create and save (by body: schema_version 2,
+// Forms v2 (7.55.00) live in mock-forms-v2.js: one form's GET, the v2 create and save (by body: schema_version 2,
 // or a v2 form's partial save), the test token, test-response deletion, results, responses, CSV, the AI draft, and a
 // v2 form's widget config and submit. A v1 request passes through to the routes below, unchanged.
 //
@@ -27,7 +27,7 @@ import { handleFormV2Routes, handleFormV2Write } from './mock-forms-v2.js';
 const FORM_ROUTE = /^\/feedback-forms\/([^/]+)(?:\/(submissions|config|submit|iframe))?$/;
 const PIN_FORM_ID = /^pf_[0-9a-f]{16}$/;
 const LINK_FIELD_MAX_LENGTH = 128;
-// The bounds on a version 1 body's text_question and language ('' = the visitor's browser language). The
+// 7.54.00's bounds on a version 1 body's text_question and language ('' = the visitor's browser language). The
 // handler now migrates a version 1 body to version 2 (shared/forms_v2.py migrate_v1, HEADLINE_CHARS, FORM_LOCALES).
 const QUESTION_MAX_CHARS = 500;
 const FORM_LANGUAGES = ['en', 'es', 'fr', 'de', 'pt', 'ja', 'zh', 'ko', 'pl'];
@@ -254,8 +254,8 @@ function createForm(shared, body) {
   const linkError = linkFieldError(input) ?? themeError(input) ?? copyError(input);
   if (linkError) return fail(400, linkError);
   const now = new Date().toISOString();
-  // str(uuid.uuid4())[:8] in build_form_item.
-  const item = { form_id: randomUUID().slice(0, 8), brand_name: '', created_at: now, updated_at: now };
+  // A deployment form's id, as feedback_form_handler.py new_form_id mints it: `fd_` and 128 random bits in hex.
+  const item = { form_id: 'fd_' + randomBytes(16).toString('hex'), brand_name: '', created_at: now, updated_at: now };
   for (const [field, fallback] of Object.entries(DEFAULT_FORM_CONFIG)) {
     item[field] = copy(own(input, field) ? input[field] : fallback);
   }

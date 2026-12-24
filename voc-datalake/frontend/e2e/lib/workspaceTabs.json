@@ -1,0 +1,514 @@
+{
+  "about": "The every-tab workspace walk (tests/workspace-tabs.spec.ts): one entry per child route of '/' in src/routes.tsx, a tab or not one, held to the router by src/workspaceTabs.lockstep.test.ts; each shared tab's reads held to the API's two-workspace cases by lambda/api/test/test_workspace_tabs_covered.py. `mock`: whether the dev mock keeps this tab's store per workspace (scoped: asserted on the mock; shared: skipped there, named in the run's summary; live asserts every tab). `create`: one item made in A through the API ({name} and {slug} are the run's tagged values), `id`: the path of its id in the answer (dotted), `shows`: the text the tab shows of it, `item`: its in-app path and `itemApi`: its API read, each with {id}; `probe`: a read whose answer finds the item in A and not in B, where the page cannot tell them apart; `why`: a tab with no create, or a shared tab's reason; `knownGap`: reads in item 1's tables whose check is not in yet (NOT_BUILT, still the deployment's with the slice that moves them; BY_DESIGN_SWITCHED and NOT_YET_SWITCHED, checked in its S3), named and never counted as proof, `leaksLive` when the tab's own item lives there (its live test an expected failure until that slice).",
+  "tabs": [
+    {
+      "path": "",
+      "name": "Home",
+      "open": "",
+      "mock": "shared",
+      "reads": [
+        "GET /settings/my-onboarding",
+        "GET /settings/my-briefing",
+        "GET /settings/my-briefing/brief",
+        "GET /agents",
+        "GET /feedback/access",
+        "GET /settings/categories",
+        "GET /projects",
+        "GET /scrapers",
+        "GET /metrics/summary",
+        "GET /chat/conversations/<conversation_id>",
+        "GET /me/workspaces/current"
+      ],
+      "why": "reads only (the briefing, the checklist); the mock's onboarding and briefing are one store",
+      "knownGap": {
+        "slice": "3g3 and phase 3 settings: the briefing is still the deployment's",
+        "reads": [
+          "GET /settings/my-briefing",
+          "GET /settings/my-briefing/brief"
+        ]
+      }
+    },
+    {
+      "path": "dashboard",
+      "name": "Dashboard",
+      "open": "dashboard",
+      "mock": "shared",
+      "reads": [
+        "GET /metrics/summary",
+        "GET /metrics/sentiment",
+        "GET /metrics/categories",
+        "GET /metrics/sources",
+        "GET /feedback/urgent",
+        "GET /feedback",
+        "GET /settings/dimensions",
+        "GET /feedback/access",
+        "GET /settings/categories",
+        "GET /settings/sources",
+        "GET /metrics/dimensions"
+      ],
+      "why": "reads only (the feedback's metrics); the mock's feedback is one store"
+    },
+    {
+      "path": "categories",
+      "name": "Categories",
+      "open": "categories",
+      "mock": "shared",
+      "reads": [
+        "GET /metrics/categories",
+        "GET /metrics/sentiment",
+        "GET /feedback/entities",
+        "GET /feedback",
+        "GET /settings/dimensions",
+        "GET /feedback/access",
+        "GET /settings/categories",
+        "GET /settings/sources"
+      ],
+      "why": "reads only; the mock's feedback is one store"
+    },
+    {
+      "path": "problems",
+      "name": "Problems",
+      "open": "problems",
+      "mock": "shared",
+      "reads": [
+        "GET /feedback/problems",
+        "GET /feedback/entities",
+        "GET /settings/resolved-problems",
+        "GET /settings/categories",
+        "GET /settings/sources"
+      ],
+      "why": "reads only; the mock's feedback is one store"
+    },
+    {
+      "path": "radar",
+      "name": "Radar",
+      "open": "radar",
+      "mock": "shared",
+      "reads": [
+        "GET /radar",
+        "GET /radar/all",
+        "GET /radar/brands/<brand_key>/page",
+        "GET /settings/categories",
+        "GET /settings/sources"
+      ],
+      "why": "no create here: a brand is set by PUT /radar/brands, which replaces the whole list; the mock's Radar page reads the deployment's list"
+    },
+    {
+      "path": "chat",
+      "name": "Chat",
+      "open": "chat",
+      "mock": "shared",
+      "reads": [
+        "GET /chat/conversations/<conversation_id>",
+        "GET /feedback/entities",
+        "GET /metrics/sentiment",
+        "GET /settings/categories",
+        "GET /settings/sources"
+      ],
+      "create": {
+        "method": "POST",
+        "path": "/chat/conversations/{slug}",
+        "body": {
+          "id": "{slug}",
+          "kind": "assistant",
+          "title": "{name}",
+          "messages": []
+        }
+      },
+      "shows": "{name}",
+      "itemApi": "GET /chat/conversations/{slug}",
+      "why": "the mock's conversations are one store"
+    },
+    {
+      "path": "projects",
+      "name": "Projects",
+      "open": "projects",
+      "mock": "shared",
+      "reads": [
+        "GET /projects"
+      ],
+      "create": {
+        "method": "POST",
+        "path": "/projects",
+        "body": {
+          "name": "{name}"
+        }
+      },
+      "id": "project.project_id",
+      "shows": "{name}",
+      "item": "projects/{id}",
+      "itemApi": "GET /projects/{id}",
+      "why": "the mock lists a workspace's seeded projects but writes a new one to the shared store"
+    },
+    {
+      "path": "prioritization",
+      "name": "Prioritization",
+      "open": "prioritization",
+      "mock": "shared",
+      "reads": [
+        "GET /projects",
+        "GET /projects/prioritization",
+        "GET /feedback-forms",
+        "POST /projects/prioritization/rows"
+      ],
+      "why": "its rows are the projects' PRDs and PR/FAQs: Projects' item proves the store; the mock's rows are one store"
+    },
+    {
+      "path": "data-explorer/*",
+      "name": "Data explorer",
+      "open": "data-explorer/raw",
+      "mock": "scoped",
+      "reads": [
+        "GET /data-explorer/buckets",
+        "GET /data-explorer/s3"
+      ],
+      "create": {
+        "method": "PUT",
+        "path": "/data-explorer/s3",
+        "body": {
+          "key": "raw/{slug}/review.json",
+          "content": "{\"text\":\"{name}\"}"
+        }
+      },
+      "probe": {
+        "api": "GET /data-explorer/s3?prefix=raw/{slug}",
+        "finds": "review.json"
+      },
+      "why": "its Raw tab shows each source's folder, the same in both workspaces: its listing is probed through the API"
+    },
+    {
+      "path": "scrapers",
+      "name": "Sources",
+      "open": "scrapers",
+      "mock": "shared",
+      "reads": [
+        "GET /scrapers",
+        "GET /radar/brands",
+        "GET /integrations/<source>/apps",
+        "GET /sources/status",
+        "GET /scrapers/manual/history"
+      ],
+      "create": {
+        "method": "POST",
+        "path": "/scrapers",
+        "body": {
+          "scraper": {
+            "id": "{slug}",
+            "name": "{name}",
+            "base_url": "https://reviews.example.com/{slug}",
+            "extraction_method": "jsonld"
+          },
+          "mode": "create"
+        }
+      },
+      "shows": "{name}",
+      "why": "the mock's scrapers are one store"
+    },
+    {
+      "path": "feedback-forms/*",
+      "name": "Feedback forms",
+      "open": "feedback-forms",
+      "mock": "shared",
+      "reads": [
+        "GET /feedback-forms"
+      ],
+      "create": {
+        "method": "POST",
+        "path": "/feedback-forms",
+        "body": {
+          "name": "{name}"
+        }
+      },
+      "id": "form.form_id",
+      "shows": "{name}",
+      "item": "feedback-forms/{id}/questions",
+      "itemApi": "GET /feedback-forms/{id}",
+      "why": "the mock's forms are one store"
+    },
+    {
+      "path": "participants/*",
+      "name": "Participants",
+      "open": "participants/lists",
+      "mock": "shared",
+      "reads": [
+        "GET /participants/lists",
+        "GET /participants/people",
+        "GET /participants/asks"
+      ],
+      "create": {
+        "method": "POST",
+        "path": "/participants/lists",
+        "body": {
+          "name": "{name}"
+        }
+      },
+      "id": "list.list_id",
+      "shows": "{name}",
+      "itemApi": "GET /participants/lists/{id}",
+      "why": "the mock's participant lists are one store",
+      "knownGap": {
+        "slice": "B2b (SHARED_STORES_SPLIT): the participants stores are still the deployment's",
+        "reads": [
+          "GET /participants/lists",
+          "GET /participants/people",
+          "GET /participants/asks"
+        ],
+        "leaksLive": true
+      }
+    },
+    {
+      "path": "feature-requests",
+      "name": "Feature requests",
+      "open": "feature-requests",
+      "mock": "scoped",
+      "reads": [
+        "GET /feature-requests/boards"
+      ],
+      "create": {
+        "method": "POST",
+        "path": "/feature-requests/boards",
+        "body": {
+          "name": "{name}",
+          "template": "blank"
+        }
+      },
+      "id": "board.slug",
+      "shows": "{name}",
+      "item": "feature-requests/{id}"
+    },
+    {
+      "path": "memory/*",
+      "name": "Memory",
+      "open": "memory/company",
+      "mock": "shared",
+      "reads": [
+        "GET /memory",
+        "GET /memory/review"
+      ],
+      "create": {
+        "method": "POST",
+        "path": "/memory",
+        "body": {
+          "scope": "company",
+          "statement": "{name}"
+        }
+      },
+      "shows": "{name}",
+      "why": "the mock's memories are one store"
+    },
+    {
+      "path": "company/*",
+      "name": "Company",
+      "open": "company/vision",
+      "mock": "shared",
+      "reads": [
+        "GET /settings/company-context",
+        "GET /settings/design-system",
+        "GET /company-personas",
+        "GET /company-personas/jobs"
+      ],
+      "why": "no create here: the company context is replaced whole (PUT /settings/company-context); the mock's is one store"
+    },
+    {
+      "path": "library",
+      "name": "Library",
+      "open": "library",
+      "mock": "shared",
+      "reads": [
+        "GET /projects/library"
+      ],
+      "create": {
+        "method": "POST",
+        "path": "/projects/library",
+        "body": {
+          "filename": "{slug}.txt",
+          "content_type": "text/plain",
+          "bytes": 12
+        }
+      },
+      "shows": "{slug}",
+      "why": "the mock's library is one store (it refuses only project links by workspace)"
+    },
+    {
+      "path": "leadership",
+      "name": "Leadership",
+      "open": "leadership",
+      "mock": "shared",
+      "reads": [
+        "GET /metrics/adoption"
+      ],
+      "why": "reads only (adoption); the mock answers the deployment's"
+    },
+    {
+      "path": "agents",
+      "name": "Agents",
+      "open": "agents",
+      "mock": "shared",
+      "reads": [
+        "GET /agents",
+        "GET /workflows",
+        "GET /agents/plans"
+      ],
+      "create": {
+        "method": "POST",
+        "path": "/agents",
+        "body": {
+          "name": "{name}",
+          "description": "",
+          "scope": {
+            "all": true,
+            "categories": [],
+            "subcategories": []
+          }
+        }
+      },
+      "id": "agent.agent_id",
+      "shows": "{name}",
+      "item": "agents/{id}",
+      "itemApi": "GET /agents/{id}",
+      "why": "the mock's agents are one store",
+      "knownGap": {
+        "slice": "3g3: the assistant's plans are still the deployment's",
+        "reads": [
+          "GET /agents/plans"
+        ]
+      }
+    },
+    {
+      "path": "members",
+      "name": "Members",
+      "open": "members",
+      "mock": "scoped",
+      "reads": [
+        "GET /me/workspaces/current",
+        "GET /me/workspaces/current/members"
+      ],
+      "create": {
+        "method": "POST",
+        "path": "/me/workspaces/current/members",
+        "body": {
+          "email": "{slug}@example.com",
+          "role": "viewer"
+        }
+      },
+      "shows": "{slug}@example.com"
+    },
+    {
+      "path": "workspace-settings",
+      "name": "Workspace settings",
+      "open": "workspace-settings",
+      "mock": "scoped",
+      "reads": [
+        "GET /me/workspaces/current",
+        "GET /settings/brand",
+        "GET /me/workspaces/current/plugins"
+      ],
+      "create": {
+        "method": "PUT",
+        "path": "/settings/brand",
+        "body": {
+          "brand_name": "{name}"
+        }
+      },
+      "shows": "{name}",
+      "showsAs": "value"
+    },
+    {
+      "path": "admin/*",
+      "name": "Administration",
+      "open": "admin/access/boards",
+      "mock": "scoped",
+      "reads": [
+        "GET /feature-requests/boards"
+      ],
+      "create": {
+        "method": "POST",
+        "path": "/feature-requests/boards",
+        "body": {
+          "name": "{name}",
+          "template": "blank"
+        }
+      },
+      "id": "board.slug",
+      "shows": "{name}"
+    }
+  ],
+  "notTabs": [
+    {
+      "path": "feedback",
+      "why": "a redirect to Categories' feedback list (FeedbackRedirect)"
+    },
+    {
+      "path": "feedback/:id",
+      "why": "one feedback item, opened from a tab's list"
+    },
+    {
+      "path": "projects/:id/*",
+      "why": "one project: Projects' item"
+    },
+    {
+      "path": "scrapers/import",
+      "why": "Sources' import wizard, a step of that tab"
+    },
+    {
+      "path": "feature-requests/insights",
+      "why": "a tab of Feature requests"
+    },
+    {
+      "path": "feature-requests/requests/*",
+      "why": "a request found by id, opened on its board"
+    },
+    {
+      "path": "feature-requests/:slug/*",
+      "why": "one board: Feature requests' item"
+    },
+    {
+      "path": "agents/setup/*",
+      "why": "the engineering setup guide, a step of Agents"
+    },
+    {
+      "path": "agents/:id/*",
+      "why": "one agent: Agents' item"
+    },
+    {
+      "path": "agents/workflows/:workflowId",
+      "why": "one library workflow, opened from Agents"
+    },
+    {
+      "path": "agents/workflows/templates/:templateId",
+      "why": "a template's unsaved copy, opened from Agents"
+    },
+    {
+      "path": "agents/engineering/:runId/*",
+      "why": "one engineering run, opened from Agents → Runs"
+    },
+    {
+      "path": "agents/connections/github/created",
+      "why": "GitHub's callback after an App's creation"
+    },
+    {
+      "path": "agents/connections/github/installed",
+      "why": "GitHub's callback after an App's installation"
+    },
+    {
+      "path": "connect",
+      "why": "the person's own MCP connection (their tokens, by design per person)"
+    },
+    {
+      "path": "oauth/authorize",
+      "why": "an OAuth client's consent callback"
+    },
+    {
+      "path": "account/*",
+      "why": "the person's own account, not a workspace's"
+    },
+    {
+      "path": "settings/*",
+      "why": "a redirect to /admin"
+    },
+    {
+      "path": "*",
+      "why": "the not-found page"
+    }
+  ]
+}

@@ -8,6 +8,7 @@
   },
   "panel": {
     "title": "Assistant",
+    "editing": "Editing: {{title}}",
     "using": "Using: {{context}}",
     "newChat": "New chat",
     "sessions": "Past conversations",
@@ -38,7 +39,7 @@
     "settings": "Settings",
     "admin": "Administration",
     "memory": "Memory",
-    "agents": "Autonomous agents",
+    "agents": "Agent orchestration",
     "agent": "Agent",
     "workflow": "Workflow",
     "company": "Company",
@@ -52,6 +53,8 @@
     "toolSteps": "Steps taken",
     "feedbackSources": "Related feedback",
     "webSources": "Web sources",
+    "librarySources": "Library documents used",
+    "openLibraryItem": "Open {{name}} ({{marker}}) in the Library",
     "personaAnswers": "Persona answers",
     "toolGroupRunning_other": "Looking at {{count, number}} things…",
     "toolGroupRunning_one": "Looking at {{count, number}} thing…",
@@ -68,9 +71,7 @@
       "saving": "Saving…",
       "saved": "Saved to documents",
       "error": "Save failed – retry"
-    },
-    "librarySources": "Library documents used",
-    "openLibraryItem": "Open {{name}} ({{marker}}) in the Library"
+    }
   },
   "toolStatus": {
     "streaming": "preparing",
@@ -112,7 +113,9 @@
   "errors": {
     "streamClosed": "The connection closed before the answer finished. Please try again.",
     "generic": "Something went wrong: {{message}}",
-    "followTimeout": "The answer is taking longer than expected. Reopen this conversation later to see it."
+    "followTimeout": "The answer is taking longer than expected. Reopen this conversation later to see it.",
+    "modelUnavailable": "No AI model can run the assistant right now. An administrator can check which models this deployment can call in Administration → AI models.",
+    "openAiModels": "Open AI models"
   },
   "export": {
     "user": "You",
@@ -124,6 +127,11 @@
     "loading": "Loading conversations",
     "error": "Could not load conversations.",
     "empty": "No saved conversations yet.",
+    "notSavedHere": "Conversations here are not saved: you are not a member of this workspace. Add yourself as a member to keep them.",
+    "beforeWorkspaces": "Conversations from before workspaces",
+    "beforeWorkspacesHint": "Read only: saved before this workspace; new conversations here stay in it.",
+    "beforeWorkspacesEmpty": "None.",
+    "beforeWorkspacesTranscript": "Conversation",
     "untitled": "Untitled conversation",
     "deleteConfirmTitle": "Delete “{{title}}”?",
     "deleteConfirmMessage": "The conversation and its messages are deleted for good. This cannot be undone.",
@@ -242,6 +250,10 @@
     "planApproval": {
       "title": "A plan step needs your approval",
       "body": "A running plan is waiting for you to approve a step."
+    },
+    "planRetry": {
+      "title": "A plan step failed",
+      "body": "Retry it, or let the plan go on without it."
     }
   },
   "plan": {
@@ -258,6 +270,16 @@
       "destructive": "This permanently deletes data and cannot be undone.",
       "approve": "Approve step",
       "decline": "Decline step"
+    },
+    "retry": {
+      "title": "This step failed. Run it again?",
+      "body": "It runs once more with these arguments. If it fails again, the steps that need it are skipped.",
+      "fields": "What the step runs again",
+      "bodyPlanned": "It runs once more as the plan has it: anything the assistant writes for it is written again. If it fails again, the steps that need it are skipped.",
+      "fieldsPlanned": "The plan's step",
+      "mayHaveWritten": "If it wrote anything before it failed, a retry writes it again. Check first.",
+      "approve": "Retry step",
+      "decline": "Don’t retry"
     },
     "stepStatus": {
       "pending": "Pending",
@@ -282,11 +304,19 @@
   },
   "mentions": {
     "placeholder": "Ask about this project. Type @ for a persona, # for a document…",
+    "placeholderLibrary": "Ask about your feedback, projects or this page. Type # for a library document…",
     "allLabel": "Every persona",
     "allHint": "every persona answers",
     "heading": {
       "persona": "Personas",
       "document": "Documents"
+    },
+    "sections": {
+      "prd": "PRD",
+      "prfaq": "PR/FAQ",
+      "prototypes": "Prototypes",
+      "documents": "Documents",
+      "library": "Library"
     },
     "limit": {
       "persona": "At most {{max, number}} personas per message.",
@@ -294,6 +324,7 @@
       "library": "At most {{max, number}} library documents per message."
     },
     "loading": "Loading the project…",
+    "loadingLibrary": "Loading the library…",
     "empty": {
       "persona": "No persona matches.",
       "document": "No document matches.",
@@ -305,14 +336,9 @@
     "remove": "Remove {{name}}",
     "insertPersona": "Mention a persona",
     "insertDocument": "Tag a document",
-    "allCapped": "@all asks the first {{max, number}} of {{total, number}} personas: {{names}}.",
-    "placeholderLibrary": "Ask about your feedback, projects or this page. Type # for a library document…",
-    "sections": {
-      "library": "Library"
-    },
-    "loadingLibrary": "Loading the library…",
     "insertLibrary": "Mention a library document",
-    "largeItem": "{{name}} is large: about {{tokens, number}} tokens each time it is sent."
+    "largeItem": "{{name}} is large: about {{tokens, number}} tokens each time it is sent.",
+    "allCapped": "@all asks the first {{max, number}} of {{total, number}} personas: {{names}}."
   },
   "scope": {
     "title": "Feedback scope",
@@ -351,5 +377,35 @@
     "urgentOnly": "Urgent only",
     "categories": "Categories",
     "noCategories": "No categories in this time range."
+  },
+  "focusGroup": {
+    "round": "Round {{round, number}}",
+    "moderator": "Moderator",
+    "citation": "Review {{index, number}}",
+    "openCitation": "Open cited review {{index, number}}",
+    "synthetic": "Synthetic",
+    "stoppedNote": "Stopped before the end: the answers so far are all there is, with no synthesis.",
+    "missingPersonas_one": "{{count, number}} chosen persona is no longer in this project.",
+    "missingPersonas_other": "{{count, number}} chosen personas are no longer in this project.",
+    "referenceOnly": "The personas are synthetic: treat what they say as hypotheses to test. A saved focus group is a reference, never evidence; only the reviews it cites are customer feedback.",
+    "synthesis": {
+      "title": "Focus group synthesis",
+      "agreements": "Agreements",
+      "disagreements": "Disagreements",
+      "openQuestions": "Open questions",
+      "unavailable": "The synthesis could not be written; the answers above are the whole focus group."
+    },
+    "save": {
+      "idle": "Save focus group",
+      "saving": "Saving…",
+      "saved": "Saved to documents",
+      "error": "Save failed – retry"
+    },
+    "document": {
+      "title": "Focus group: {{topic}} – {{date}}",
+      "heading": "Focus group: {{topic}}",
+      "banner": "Synthetic: every statement below is a persona’s, a hypothesis to test, never customer feedback. The reviews cited are real.",
+      "cited": "Reviews cited"
+    }
   }
 }

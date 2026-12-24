@@ -72,27 +72,27 @@ function ResumeButton({ onResume, resuming }: Readonly<{ onResume: () => void; r
   )
 }
 
-/** A resumer that was cancelled or failed handed its partial job back: offer to resume that one. */
-function HandedBack({ job, onResume, resuming }: Readonly<Pick<JobProgressProps, 'job' | 'onResume' | 'resuming'>>) {
-  const { t } = useTranslation('components')
-  if (job.resumable_job_id === undefined || onResume === undefined) return null
-  return (
-    <div className="flex flex-wrap items-center gap-2">
-      <p className="text-xs text-muted">{t('categoriesManager.reprocess.handedBack')}</p>
-      <ResumeButton onResume={onResume} resuming={resuming} />
-    </div>
-  )
-}
-
-function Ceiling({ job, onResume, resuming }: Readonly<Pick<JobProgressProps, 'job' | 'onResume' | 'resuming'>>) {
+/**
+ * Why the job stopped where it can be resumed, and its one Resume: a job that stopped at the ceiling, one a
+ * resumer that was cancelled or failed handed back, and any other partial job the server marks resumable (one a
+ * model-check refusal stopped, whose words are the job's error). Resume is offered once, whichever apply.
+ */
+function ResumeRow({ job, onResume, resuming }: Readonly<Pick<JobProgressProps, 'job' | 'onResume' | 'resuming'>>) {
   const { t, i18n } = useTranslation('components')
-  if (!job.stopped_at_ceiling) return null
+  const handedBack = job.resumable_job_id !== undefined
+  const canResume = onResume !== undefined && (job.resumable || handedBack)
+  if (!job.stopped_at_ceiling && !handedBack && !canResume) return null
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <p className="text-xs text-warn">
-        {t('categoriesManager.reprocess.stoppedAtCeiling', { max: formatCount(MAX_REPROCESS_ITEMS, i18n.language) })}
-      </p>
-      {job.resumable && onResume !== undefined && <ResumeButton onResume={onResume} resuming={resuming} />}
+      {job.stopped_at_ceiling && (
+        <p className="text-xs text-warn">
+          {t('categoriesManager.reprocess.stoppedAtCeiling', { max: formatCount(MAX_REPROCESS_ITEMS, i18n.language) })}
+        </p>
+      )}
+      {handedBack && onResume !== undefined && (
+        <p className="text-xs text-muted">{t('categoriesManager.reprocess.handedBack')}</p>
+      )}
+      {canResume && <ResumeButton onResume={onResume} resuming={resuming} />}
     </div>
   )
 }
@@ -126,8 +126,7 @@ function JobProgress({ job, onCancel, cancelling, onResume, resuming }: Readonly
         ))}
       </dl>
       <RawFallbackNote job={job} />
-      <Ceiling job={job} onResume={onResume} resuming={resuming} />
-      <HandedBack job={job} onResume={onResume} resuming={resuming} />
+      <ResumeRow job={job} onResume={onResume} resuming={resuming} />
       <ConfigLine job={job} />
       {job.error !== undefined && <p role="alert" className="text-xs text-danger">{job.error}</p>}
     </div>

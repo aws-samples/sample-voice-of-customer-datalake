@@ -36,6 +36,7 @@
     "loading": "Loading the Radar brands...",
     "loadFailed": "The Radar brands could not be loaded."
   },
+  "importPolicyNote": "Each review follows the personal-data policy of {{source}}: under Redact or Summary only, the author is not kept; under Redact, emails, phone numbers and similar details are replaced, and Summary only keeps no text.",
   "csvUpload": {
     "cancel": "Cancel",
     "defaultSourceHint": "Used for rows without a channel column. Leave empty to use \"CSV upload\".",
@@ -250,8 +251,13 @@
     "datesDefaulted_one": "{{count, number}} review had no date in the text, so it uses today's import date. You can change it below.",
     "datesDefaulted_other": "{{count, number}} reviews had no date in the text, so they use today's import date. You can change them below.",
     "importFailed": "Failed to import reviews",
+    "alreadyImported": "This paste was imported already.",
+    "alreadyImportedCount": "This paste was imported already, on {{when}} (reviews queued: {{count, number}}).",
+    "importAgain": "To import a new copy, paste the reviews again.",
     "clearDraft": "Clear draft",
-    "draftDropped": "Your saved draft was longer than {{max}} characters, so it was cleared. Paste a shorter text to continue."
+    "draftDropped": "Your saved draft was longer than {{max}} characters, so it was cleared. Paste a shorter text to continue.",
+    "imported_one": "{{count, number}} review imported.",
+    "imported_other": "{{count, number}} reviews imported."
   },
   "newSource": "New source",
   "parsedReview": {
@@ -281,7 +287,8 @@
     "select": "Select...",
     "configuredInSettings": "{{name}} is connected in {{where}}: paste the token and its settings there, then come back here.",
     "configuredInSettingsNoToken": "{{name}} is set up in {{where}}: enter its settings there, then come back here.",
-    "openDataSourceSettings": "Open source settings"
+    "openDataSourceSettings": "Open Data sources",
+    "saveFailed": "Could not save. Please retry."
   },
   "refresh": "Refresh",
   "status": {
@@ -292,7 +299,9 @@
     "moreErrors_other": "...and {{count, number}} more errors",
     "pagesScraped": "Pages scraped:",
     "reviewsFound": "Reviews found:",
-    "running": "Running..."
+    "running": "Running...",
+    "blockedHint": "The site refuses automated browsers, so its reviews could not be read. See \"Blocked sites\" in the Data sources docs (docs/web-reviews.md).",
+    "notFinished": "Did not finish"
   },
   "subtitle": "Everywhere your feedback comes from: review pages, apps, files and tools",
   "syntheticCard": {
@@ -323,6 +332,7 @@
     "configuredApps": "Configured Apps",
     "noApps": "No apps configured yet",
     "addFirstApp": "Add your first app",
+    "alreadySource": "This app is already a source: {{name}}",
     "web": {
       "configuredPages": "Review pages",
       "addPage": "Add page",
@@ -332,7 +342,12 @@
       "addFirstPage": "Add your first review page",
       "unnamed": "Unnamed page",
       "deleteConfirmTitle": "Remove review page",
-      "deleteConfirmMessage": "Are you sure you want to remove this review page?"
+      "deleteConfirmMessage": "Are you sure you want to remove this review page?",
+      "addBedrockPage": "Add a page from the Bedrock web search index",
+      "bedrockNote": "Reviews are read from the copy of this page that Amazon Bedrock has indexed (Amazon's cache), not from the site itself. Each review keeps its source URL and site, so it always points back to where it was published. The model that reads it is chosen in Administration → AI models.",
+      "nameHint": "Up to 100 letters, digits, spaces, “.”, “_” or “-”, starting with a letter A–Z or a digit.",
+      "nameInvalid": "This name cannot be saved: use only letters, digits, spaces, “.”, “_” or “-” (up to 100), starting with a letter A–Z or a digit.",
+      "alreadySource": "This page is already a source: {{name}}"
     },
     "kindLabel": "Type",
     "kind": {
@@ -340,6 +355,61 @@
       "ios": "iPhone app",
       "android": "Android app",
       "app": "App"
+    },
+    "method": {
+      "browser": "Browser",
+      "bedrock": "Bedrock web index",
+      "automatic": "Automatic",
+      "label": "Read with",
+      "option": {
+        "auto": "Automatic (recommended)",
+        "browser": "Browser only",
+        "bedrock": "Bedrock web index only"
+      },
+      "help": {
+        "auto": "Tries the signed browser first, then the page's copy in the Amazon Bedrock web index, then AgentCore web search excerpts, and learns which one works for this site.",
+        "browser": "Only the managed browser reads the page, page by page. A site that blocks it is reported as blocked.",
+        "bedrock": "Only the page's copy in the Amazon Bedrock web index is read, one page per run."
+      }
+    },
+    "read": {
+      "step": {
+        "browser": "Browser",
+        "bedrock_web_search": "Bedrock web index",
+        "agentcore_web_search": "AgentCore web search"
+      },
+      "failed": {
+        "blocked": "{{method}} blocked by {{vendor}}",
+        "blockedUnknown": "{{method}} blocked",
+        "no_reviews": "{{method}} found no review",
+        "error": "{{method}} could not open the page",
+        "skipped_time": "{{method}} skipped: out of time",
+        "not_offered": "{{method}} not offered in this region"
+      },
+      "readWithBrowser": "Read with the browser ({{amount}})",
+      "readVia": "Read via {{method}} ({{amount}})",
+      "thenRead": "read via {{method}} ({{amount}})",
+      "known": "Known: {{method}} (learned {{date}})",
+      "knownUndated": "Known: {{method}}",
+      "reprobeReads": "Re-checked the browser: it reads again ({{amount}})",
+      "reprobeStill": "Re-checked the browser: still blocked by {{vendor}}",
+      "reprobeUnreadable": "Re-checked the browser: still not readable",
+      "nothing": "No method read it: {{chain}}",
+      "notRead": "Not read: {{chain}}",
+      "excerpts": "Excerpts",
+      "excerptsTitle": "These reviews are AgentCore web search result excerpts: each may be cut, and keeps its source link.",
+      "reviews_one": "{{count, number}} review",
+      "reviews_other": "{{count, number}} reviews"
+    },
+    "learned": {
+      "best": "Known best: {{method}} (learned {{date}})",
+      "bestUndated": "Known best: {{method}}",
+      "none": "No method has read this site yet",
+      "recheck": "Re-check methods",
+      "recheckTitle": "Forget what this workspace learned about this site, so the next run tries every method again",
+      "recheckFailed": "Could not clear what was learned. Please retry.",
+      "cleared": "The next run tries every method again.",
+      "browserRecheck": "The browser is tried again after {{date}}"
     }
   },
   "sourceMenu": {
@@ -397,6 +467,10 @@
       "synthetic": {
         "title": "Sample reviews for demos",
         "description": "AI-written reviews, marked as sample data, to try the platform."
+      },
+      "webReviewsBedrock": {
+        "title": "Amazon Bedrock web search index",
+        "description": "Reviews from a page Amazon Bedrock has indexed, for sites that block automated browsers. Read from Amazon's cache, stored with the source link."
       }
     }
   },
@@ -462,6 +536,7 @@
       "finished": "Finished",
       "rawFile": "Raw file",
       "noRawFile": "Not archived (the source policy keeps no raw file)",
+      "linksQueued": "Unchanged rows queued to link to this file",
       "errors": "Errors",
       "warnings": "Warnings",
       "noMessages": "This import returned no warnings or errors.",
@@ -472,5 +547,193 @@
       "loading": "Loading import details…"
     },
     "loading": "Loading import history…"
+  },
+  "importWizard": {
+    "title": "Import a file",
+    "subtitle": "Bring your own signals: app store reviews, support tickets or another survey tool's results. The wizard reads the columns, you confirm them, and the first insights follow in a few minutes.",
+    "open": "Import a file",
+    "adminOnly": "Importing a file is for admins (in a workspace, its admins).",
+    "backToSources": "Data sources",
+    "stepOf": "Step {{current}} of {{total, number}}",
+    "back": "Back",
+    "continue": "Continue",
+    "steps": {
+      "upload": "Upload",
+      "map": "Map",
+      "confirm": "Confirm",
+      "insights": "First insights"
+    },
+    "upload": {
+      "drop": "Drop a CSV, TSV, JSON or Excel file here",
+      "choose": "Choose a file",
+      "formats": "CSV, TSV and JSON up to 10 MB, Excel (.xlsx) up to 256 KB. A survey export is kept whole, so it can be up to 2 MB.",
+      "reading": "Reading the columns…",
+      "preview_one": "The first row",
+      "preview_other": "The first {{count, number}} rows",
+      "rows_one": "{{count, number}} row, {{columns}} columns",
+      "rows_other": "{{count, number}} rows, {{columns}} columns",
+      "legacyEncoding": "This file is not UTF-8, so it was read as Windows-1252 (Western European). Check that accented letters look right in the preview before you go on.",
+      "problems": {
+        "format": "This file type cannot be imported. Choose a CSV, TSV, JSON or Excel (.xlsx) file.",
+        "tooLarge": "This file is larger than 10 MB. Split it and import the parts one by one.",
+        "workbookTooLarge": "This workbook is larger than 256 KB. Save it as CSV and import that.",
+        "empty": "This file is empty.",
+        "unreadable": "This file could not be read."
+      }
+    },
+    "map": {
+      "target": "What is this file?",
+      "targets": {
+        "reviews": {
+          "title": "Reviews or tickets",
+          "description": "Each row is one piece of feedback: its text, and maybe a rating, a date and an id."
+        },
+        "survey": {
+          "title": "A survey export",
+          "description": "Each row is one person's answers. It becomes an imported form, so Results, Report and Compare work on it."
+        }
+      },
+      "dateOrder": "Dates are written",
+      "dateOrders": {
+        "dmy": "Day first (31/12/2026)",
+        "mdy": "Month first (12/31/2026)",
+        "ymd": "Year first (2026/12/31)"
+      },
+      "columns": "Columns",
+      "kind": "Holds",
+      "confidence": {
+        "high": "Sure",
+        "medium": "Likely",
+        "low": "A guess"
+      },
+      "examples": "For example: {{values}}",
+      "personal": "Personal data: left out unless you choose another kind.",
+      "problems": {
+        "noText": "Choose at least one open-text column: it is the feedback's text.",
+        "noQuestion": "Choose at least one column that is a question: open text, a score or a choice."
+      }
+    },
+    "kinds": {
+      "id": "An id",
+      "date": "A date",
+      "rating_1_5": "A rating from 1 to 5",
+      "rating_1_10": "A rating from 1 to 10",
+      "nps_0_10": "NPS (0 to 10)",
+      "csat": "CSAT (1 to 5)",
+      "choice": "One choice",
+      "multi_choice": "Several choices",
+      "matrix_cell": "A grid (row -- answer)",
+      "open_text": "Open text",
+      "email": "An email address",
+      "name": "A person's name",
+      "url": "A web address",
+      "channel": "A channel",
+      "ignore": "Leave out"
+    },
+    "reasons": {
+      "header_says": "the header says “{{word}}”",
+      "values_range": "values from {{min}} to {{max}}",
+      "zero_present": "a 0 appears, which no rating has",
+      "distinct_values": "{{count, number}} different values",
+      "separator": "answers separated by “{{separator}}”",
+      "matrix_pairs": "every value is “row -- answer” pairs",
+      "emails": "the values are email addresses",
+      "urls": "the values are web addresses",
+      "dates": "the values are dates",
+      "excel_serial": "the values are Excel date numbers",
+      "long_text": "free text of {{average}} characters on average",
+      "unique_values": "every value is different",
+      "numbers": "numbers from {{min}} to {{max}}",
+      "personal_data": "personal data",
+      "empty": "the column is empty",
+      "chosen": "your choice"
+    },
+    "confirm": {
+      "formName": "The imported form's name",
+      "questions": "The questions it becomes",
+      "options_one": "{{count, number}} option",
+      "options_other": "{{count, number}} options",
+      "matrixRows_one": "{{count, number}} row, {{columns}} columns",
+      "matrixRows_other": "{{count, number}} rows, {{columns}} columns",
+      "leftOut": "Left out: {{headers}}",
+      "off": "The form stays off, with no public link: its responses are this file's rows.",
+      "reviews": "What goes where",
+      "otherColumns": "Choice, multiple-choice, grid and score columns are kept with each review; a choice column named like one of your dimensions fills that dimension.",
+      "rowsToImport_one": "{{count, number}} row will be imported.",
+      "rowsToImport_other": "{{count, number}} rows will be imported.",
+      "importing": "Importing: {{done, number}} of {{total, number}} rows…",
+      "start": "Import",
+      "problems": {
+        "surveyTooLarge": "A survey export is kept whole, so it can be up to 2 MB. Split it and import the parts.",
+        "noForm": "None of these columns can be a question. Go back and choose a kind for one."
+      },
+      "formProblems": {
+        "too_many_options": "“{{header}}” has more than 50 different answers: it is left out. Make it open text to keep it.",
+        "matrix_too_large": "“{{header}}” is a grid of more than 20 rows or 10 answers: it is left out.",
+        "no_values": "“{{header}}” has no answers to make options from: it is left out.",
+        "too_many_questions": "“{{header}}” is left out: a form has at most 30 questions.",
+        "extra_date": "“{{header}}” is left out: each response is dated by the first date column.",
+        "extra_id": "“{{header}}” is left out: each response is identified by the first id column.",
+        "extra_channel": "“{{header}}” is left out: the first channel column is each response's channel."
+      }
+    },
+    "insights": {
+      "queued_one": "{{count, number}} row imported.",
+      "queued_other": "{{count, number}} rows imported.",
+      "refused_one": "{{count, number}} row was not imported:",
+      "refused_other": "{{count, number}} rows were not imported:",
+      "refusedRow": "Row {{row}}: {{reason}}",
+      "processing": "Analysing: {{done, number}} of {{total, number}}…",
+      "slow": "Still analysing. A large file can take a few minutes.",
+      "alreadyImported": "Nothing new to analyse: these rows were imported before.",
+      "alreadyImportedLink": "See them on the dashboard",
+      "stillProcessing": "Still processing: see the form's Results later.",
+      "ready_one": "{{count, number}} analysed. Here is what it says:",
+      "ready_other": "{{count, number}} analysed. Here is what they say:",
+      "sentiment": "Sentiment",
+      "sentiments": {
+        "positive": "Positive",
+        "neutral": "Neutral",
+        "negative": "Negative",
+        "mixed": "Mixed"
+      },
+      "topCategories": "Top categories",
+      "nps": "NPS",
+      "quotes": "In their words",
+      "openDashboard": "Open the dashboard",
+      "openResults": "Open the form's results",
+      "importAnother": "Import another file"
+    },
+    "refusals": {
+      "answer_invalid": "an answer is not one the question takes",
+      "date_invalid": "its date cannot be read",
+      "empty_response": "it answers no question",
+      "duplicate_row": "the same row again",
+      "response_too_long": "too much text",
+      "hidden_invalid": "a value is too long",
+      "redaction_unavailable": "its personal data could not be checked, so it was left out",
+      "selection_count": "too many or too few choices",
+      "other": "not accepted"
+    },
+    "errors": {
+      "detect": "The file could not be read. Check it and try again.",
+      "import": "The import stopped. Rows sent before stay imported; try again to send the rest."
+    },
+    "prompt": {
+      "title": "Bring your own signals in minutes",
+      "body": "No feedback here yet. Import a CSV of app store reviews, support tickets or another survey tool's results, and see sentiment, themes and NPS in a few minutes."
+    }
+  },
+  "unredacted": {
+    "rowsLeftOut_one": "{{count, number}} row was left out because its personal data could not be checked for redaction (the redaction service could not read it): row {{list}}.",
+    "rowsLeftOut_other": "{{count, number}} rows were left out because their personal data could not be checked for redaction (the redaction service could not read them): rows {{list}}.",
+    "itemsLeftOut_one": "{{count, number}} item was left out because its personal data could not be checked for redaction (the redaction service could not read it): item {{list}}.",
+    "itemsLeftOut_other": "{{count, number}} items were left out because their personal data could not be checked for redaction (the redaction service could not read them): items {{list}}.",
+    "reviewsLeftOut_one": "{{count, number}} review was left out because its personal data could not be checked for redaction (the redaction service could not read it): review {{list}}.",
+    "reviewsLeftOut_other": "{{count, number}} reviews were left out because their personal data could not be checked for redaction (the redaction service could not read them): reviews {{list}}.",
+    "more_one": "{{count, number}} more",
+    "more_other": "{{count, number}} more",
+    "sendAgain": "Send just those again to import them.",
+    "quoted": "{{position}} (“{{text}}”)"
   }
 }

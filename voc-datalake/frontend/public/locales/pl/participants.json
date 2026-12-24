@@ -35,14 +35,16 @@
     "queued": "W kolejce",
     "sending": "Wysyłanie",
     "sent": "Wysłano",
-    "failed": "Niepowodzenie"
+    "failed": "Niepowodzenie",
+    "cancelled": "Anulowano"
   },
   "recipientStatus": {
     "queued": "W kolejce",
     "sent": "Wysłano",
     "failed": "Niepowodzenie",
     "skipped_unsubscribed": "Pominięto (wypisana)",
-    "responded": "Odpowiedziała"
+    "responded": "Odpowiedziała",
+    "cancelled": "Anulowano"
   },
   "lists": {
     "intro": "Lista grupuje osoby, które prosisz o opinię. Jedna osoba może należeć do kilku list.",
@@ -186,6 +188,7 @@
   "errors": {
     "generic": "Coś poszło nie tak. Spróbuj ponownie.",
     "forbidden": "Nie masz uprawnień do wykonania tej czynności.",
+    "adminOnly": "Uczestnicy są współdzieleni w całym wdrożeniu, dlatego tylko administrator może zobaczyć osoby, listy i prośby.",
     "notFound": "Ten element już nie istnieje.",
     "conflict": "Osoba z tym adresem e-mail już istnieje.",
     "throttled": "Zbyt wiele żądań. Odczekaj chwilę i spróbuj ponownie.",
@@ -219,7 +222,6 @@
     "emailOff": "nieskonfigurowana (wdróż z adresem nadawcy)",
     "boardLink": "Link do tablic opinii:",
     "boardOff": "niewdrożona",
-    "saved": "Zapisano.",
     "loadFailed": "Nie udało się wczytać ustawień uczestników."
   },
   "unsubscribe": {

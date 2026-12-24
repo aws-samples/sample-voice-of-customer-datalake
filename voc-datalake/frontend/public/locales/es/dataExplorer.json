@@ -64,6 +64,10 @@
     "label": "Vista de datos"
   },
   "title": "Explorador de Datos",
+  "workspaceAdminsOnly": {
+    "title": "Para los administradores de este espacio de trabajo",
+    "body": "Solo los administradores de {{name}} pueden usar el Explorador de Datos en él. Pide a uno de ellos que te haga administrador del espacio de trabajo, o abre el Explorador de Datos fuera del espacio de trabajo para ver los datos de la implementación."
+  },
   "details": {
     "title": "Título",
     "text": "Reseña",
@@ -84,7 +88,7 @@
     "loading": "Cargando la calidad de los datos…",
     "empty": "No hay comentarios en este periodo.",
     "unratedShare": "El {{share}} de los comentarios de este periodo aún no está valorado.",
-    "backfillHint": "Los comentarios guardados antes de que existieran las valoraciones no tienen banda; un reprocesado de categorías (Administración → Taxonomía) los valora.",
+    "backfillHint": "Los comentarios guardados antes de que existieran las valoraciones no tienen banda; un reprocesado de categorías (Administración → Taxonomía → Categorías) los valora.",
     "chartTop_one": "El gráfico muestra la fuente con más actividad; la tabla incluye todas las fuentes.",
     "chartTop_other": "El gráfico muestra las {{count, number}} fuentes con más actividad; la tabla incluye todas las fuentes.",
     "chartTop_many": "El gráfico muestra las {{count, number}} fuentes más activas; la tabla enumera todas las fuentes.",

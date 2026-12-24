@@ -1,22 +1,22 @@
 /**
  * @fileoverview The forms builder's ⋯ menus (a card's, a rule's, an option's, the header's): a WAI-ARIA menu button
  * (`components/ProfileMenu/useMenuButton`: arrow keys, Home/End, Escape back to the trigger) whose icon-only trigger
- * carries its name and a `title` (R5, R16). An item that is off says why in visible text under its label and
- * stays focusable (`aria-disabled`). The menu is fixed and in a portal (utils/fixedMenu.ts), so a scrolling pane or a
- * card's `overflow-hidden` never clips it (the last question card's menu in the builder's full-height list pane): it
- * opens under its trigger, flipped above it when there is no room, and closes when a scroll moves the trigger or the
- * window resizes; Tab leaves it for the control after the trigger. A `face` makes the trigger a text button ("Open in window
- * ▾", "+ Add language ▾") in place of the ⋯.
+ * carries its name and a label Tooltip (R5, R16). An item that is off says why in visible text under its label and
+ * stays focusable (`aria-disabled`). The menu is fixed and in a portal (utils/fixedMenu.ts, as `RowActionsMenu`), so a
+ * scrolling pane or a card's `overflow-hidden` never clips it (the last question card's menu in the builder's
+ * full-height list pane): it opens under its trigger, flipped above it when there is no room, and closes when a scroll
+ * moves the trigger or the window resizes; Tab leaves it for the control after the trigger.
  *
  * @module pages/FeedbackForms/ui/ActionsMenu
  */
 import { useId } from 'react'
-import type { KeyboardEvent, ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import clsx from 'clsx'
 import { MoreHorizontal } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
-import { useFixedMenu } from './useFixedMenu'
+import { useMenuButton } from '../../../components/ProfileMenu/useMenuButton'
+import { Tooltip } from '../../../components/Tooltip/Tooltip'
+import { usePortalMenu } from '../../../hooks/usePortalMenu'
 
 export interface MenuAction {
   readonly label: string
@@ -27,7 +27,7 @@ export interface MenuAction {
   readonly danger?: boolean
 }
 
-export default function ActionsMenu({ label, items, className, face, faceClassName = 'btn btn-secondary btn-sm', icon: Icon = MoreHorizontal }: Readonly<{
+export default function ActionsMenu({ label, items, className, icon: Icon = MoreHorizontal }: Readonly<{
   /** The trigger's name ("More actions for question 2"). */
   label: string
   /** The trigger's icon (⋯ by default; recall's "Insert a value" is `{}`). */
@@ -35,28 +35,25 @@ export default function ActionsMenu({ label, items, className, face, faceClassNa
   /** The items; null entries are separators. */
   items: readonly (MenuAction | null)[]
   className?: string
-  /** A text trigger's visible face ("Open in window ▾") in place of the ⋯: its words show the name, no `title`. */
-  face?: ReactNode
-  /** The text trigger's classes (with `face` only). */
-  faceClassName?: string
 }>) {
-  const { open, buttonRef, menuRef, toggle, close, onButtonKeyDown, onMenuKeyDown, leaveOnTab } = useFixedMenu('end')
+  const menu = useMenuButton()
+  const { open, buttonRef, menuRef, toggle, close, onButtonKeyDown, onMenuKeyDown } = menu
   const menuId = useId()
+  const onKeyDown = usePortalMenu(menu, 'end', onMenuKeyDown)
   const pick = (item: MenuAction) => {
     if (item.disabledReason !== undefined) return
     close(true)
     item.onSelect()
   }
-  // (the menu sits at the end of the page: Tab goes on from the trigger, as if the menu were still beside it)
-  const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => { if (!leaveOnTab(event)) onMenuKeyDown(event) }
   return (
     <div className={clsx('relative', className)}>
-      <button title={face === undefined ? label : undefined} ref={buttonRef} type="button"
-        className={face === undefined ? 'icon-btn' : faceClassName} aria-label={label} aria-haspopup="menu"
-        aria-expanded={open} aria-controls={open ? menuId : undefined}
-        onClick={toggle} onKeyDown={onButtonKeyDown}>
-        {face ?? <Icon size={16} aria-hidden="true" />}
-      </button>
+      <Tooltip kind="label" content={label}>
+        <button ref={buttonRef} type="button" className="icon-btn" aria-label={label} aria-haspopup="menu"
+          aria-expanded={open} aria-controls={open ? menuId : undefined}
+          onClick={toggle} onKeyDown={onButtonKeyDown}>
+          <Icon size={16} aria-hidden="true" />
+        </button>
+      </Tooltip>
       {open && createPortal(
         <div ref={menuRef} id={menuId} role="menu" aria-label={label} aria-orientation="vertical"
           onKeyDown={onKeyDown} className="menu fixed z-[75] w-60 max-w-[calc(100vw-1rem)] max-h-[calc(100dvh-1rem)] overflow-y-auto animate-scale-in">

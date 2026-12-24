@@ -36,6 +36,7 @@
     "loading": "Chargement des marques Radar...",
     "loadFailed": "Les marques Radar n'ont pas pu être chargées."
   },
+  "importPolicyNote": "Chaque avis suit la politique de données personnelles de {{source}} : avec « Masquer » ou « Résumé uniquement », l'auteur n'est pas conservé ; avec « Masquer », les e-mails, numéros de téléphone et données semblables sont remplacés, et « Résumé uniquement » ne conserve pas le texte.",
   "csvUpload": {
     "cancel": "Annuler",
     "defaultSourceHint": "Utilisé pour les lignes sans colonne de canal. Laissez vide pour utiliser « Import CSV ».",
@@ -270,8 +271,14 @@
     "datesDefaulted_other": "{{count, number}} avis n'avaient pas de date dans le texte : ils prennent la date d'import du jour. Vous pouvez la modifier ci-dessous.",
     "datesDefaulted_many": "{{count, number}} d'avis ne contenaient pas de date dans le texte. Ils utilisent donc la date d'import du jour. Vous pouvez les modifier ci-dessous.",
     "importFailed": "Échec de l'importation des avis",
+    "alreadyImported": "Ce collage a déjà été importé.",
+    "alreadyImportedCount": "Ce collage a déjà été importé le {{when}} (avis en file : {{count, number}}).",
+    "importAgain": "Pour importer une nouvelle copie, collez à nouveau les avis.",
     "clearDraft": "Effacer le brouillon",
-    "draftDropped": "Votre brouillon enregistré dépassait {{max}} caractères ; il a été effacé. Collez un texte plus court pour continuer."
+    "draftDropped": "Votre brouillon enregistré dépassait {{max}} caractères ; il a été effacé. Collez un texte plus court pour continuer.",
+    "imported_one": "{{count, number}} avis importé.",
+    "imported_other": "{{count, number}} avis importés.",
+    "imported_many": "{{count, number}} avis importés."
   },
   "newSource": "Nouvelle source",
   "parsedReview": {
@@ -302,7 +309,8 @@
     "select": "Sélectionner...",
     "configuredInSettings": "{{name}} se connecte dans {{where}} : collez-y le jeton et ses réglages, puis revenez ici.",
     "configuredInSettingsNoToken": "{{name}} se configure dans {{where}} : saisissez-y ses paramètres, puis revenez ici.",
-    "openDataSourceSettings": "Ouvrir les réglages des sources"
+    "openDataSourceSettings": "Ouvrir Sources de données",
+    "saveFailed": "Impossible d’enregistrer. Veuillez réessayer."
   },
   "refresh": "Actualiser",
   "status": {
@@ -314,7 +322,9 @@
     "moreErrors_other": "...et {{count, number}} erreurs supplémentaires",
     "pagesScraped": "Pages scrapées :",
     "reviewsFound": "Avis trouvés :",
-    "running": "En cours..."
+    "running": "En cours...",
+    "blockedHint": "Le site refuse les navigateurs automatisés : ses avis n’ont pas pu être lus. Voir « Blocked sites » dans la documentation des sources de données (docs/web-reviews.md).",
+    "notFinished": "Non terminé"
   },
   "subtitle": "Toutes les provenances de vos retours : pages d’avis, applications, fichiers et outils",
   "syntheticCard": {
@@ -345,6 +355,7 @@
     "configuredApps": "Apps configurées",
     "noApps": "Aucune app configurée pour l'instant",
     "addFirstApp": "Ajoutez votre première app",
+    "alreadySource": "Cette application est déjà une source : {{name}}",
     "web": {
       "configuredPages": "Pages d'avis",
       "addPage": "Ajouter une page",
@@ -354,7 +365,12 @@
       "addFirstPage": "Ajoutez votre première page d'avis",
       "unnamed": "Page sans nom",
       "deleteConfirmTitle": "Retirer la page d'avis",
-      "deleteConfirmMessage": "Voulez-vous vraiment retirer cette page d'avis ?"
+      "deleteConfirmMessage": "Voulez-vous vraiment retirer cette page d'avis ?",
+      "addBedrockPage": "Ajouter une page de l’index de recherche web Bedrock",
+      "bedrockNote": "Les avis sont lus dans la copie de cette page indexée par Amazon Bedrock (le cache d’Amazon), et non sur le site lui-même. Chaque avis garde son URL source et son site : il renvoie toujours là où il a été publié. Le modèle qui la lit se choisit dans Administration → Modèles d'IA.",
+      "nameHint": "Jusqu’à 100 lettres, chiffres, espaces, « . », « _ » ou « - », commençant par une lettre A–Z ou un chiffre.",
+      "nameInvalid": "Ce nom ne peut pas être enregistré : utilisez uniquement des lettres, chiffres, espaces, « . », « _ » ou « - » (jusqu’à 100), en commençant par une lettre A–Z ou un chiffre.",
+      "alreadySource": "Cette page est déjà une source : {{name}}"
     },
     "kindLabel": "Type",
     "kind": {
@@ -362,6 +378,62 @@
       "ios": "Application iPhone",
       "android": "Application Android",
       "app": "Application"
+    },
+    "method": {
+      "browser": "Navigateur",
+      "bedrock": "Index web Bedrock",
+      "automatic": "Automatique",
+      "label": "Lire avec",
+      "option": {
+        "auto": "Automatique (recommandé)",
+        "browser": "Navigateur uniquement",
+        "bedrock": "Index web Bedrock uniquement"
+      },
+      "help": {
+        "auto": "Essaie d’abord le navigateur signé, puis la copie de la page dans l’index web Amazon Bedrock, puis des extraits de la recherche web AgentCore, et retient ce qui fonctionne pour ce site.",
+        "browser": "Seul le navigateur géré lit la page, page par page. Un site qui le bloque est signalé comme bloqué.",
+        "bedrock": "Seule la copie de la page dans l’index web Amazon Bedrock est lue, une page par exécution."
+      }
+    },
+    "read": {
+      "step": {
+        "browser": "Navigateur",
+        "bedrock_web_search": "Index web Bedrock",
+        "agentcore_web_search": "Recherche web AgentCore"
+      },
+      "failed": {
+        "blocked": "{{method}} bloqué par {{vendor}}",
+        "blockedUnknown": "{{method}} bloqué",
+        "no_reviews": "{{method}} n’a trouvé aucun avis",
+        "error": "{{method}} n’a pas pu ouvrir la page",
+        "skipped_time": "{{method}} ignoré : plus de temps",
+        "not_offered": "{{method}} non proposé dans cette région"
+      },
+      "readWithBrowser": "Lu avec le navigateur ({{amount}})",
+      "readVia": "Lu via {{method}} ({{amount}})",
+      "thenRead": "lu via {{method}} ({{amount}})",
+      "known": "Connu : {{method}} (appris le {{date}})",
+      "knownUndated": "Connu : {{method}}",
+      "reprobeReads": "Navigateur revérifié : il lit de nouveau ({{amount}})",
+      "reprobeStill": "Navigateur revérifié : toujours bloqué par {{vendor}}",
+      "reprobeUnreadable": "Navigateur revérifié : toujours illisible",
+      "nothing": "Aucune méthode n’a pu la lire : {{chain}}",
+      "notRead": "Non lue : {{chain}}",
+      "excerpts": "Extraits",
+      "excerptsTitle": "Ces avis sont des extraits de résultats de la recherche web AgentCore : chacun peut être coupé et garde son lien source.",
+      "reviews_one": "{{count, number}} avis",
+      "reviews_many": "{{count, number}} avis",
+      "reviews_other": "{{count, number}} avis"
+    },
+    "learned": {
+      "best": "Meilleure méthode connue : {{method}} (apprise le {{date}})",
+      "bestUndated": "Meilleure méthode connue : {{method}}",
+      "none": "Aucune méthode n’a encore lu ce site",
+      "recheck": "Revérifier les méthodes",
+      "recheckTitle": "Oublier ce que cet espace de travail a appris sur ce site, pour que la prochaine exécution essaie de nouveau toutes les méthodes",
+      "recheckFailed": "Impossible d’effacer ce qui a été appris. Veuillez réessayer.",
+      "cleared": "La prochaine exécution essaiera de nouveau toutes les méthodes.",
+      "browserRecheck": "Le navigateur sera réessayé après le {{date}}"
     }
   },
   "sourceMenu": {
@@ -419,6 +491,10 @@
       "synthetic": {
         "title": "Avis d’exemple pour les démos",
         "description": "Des avis rédigés par l’IA, marqués comme données d’exemple, pour essayer la plateforme."
+      },
+      "webReviewsBedrock": {
+        "title": "Index de recherche web Amazon Bedrock",
+        "description": "Des avis d’une page indexée par Amazon Bedrock, pour les sites qui bloquent les navigateurs automatisés. Lus dans le cache d’Amazon, enregistrés avec le lien source."
       }
     }
   },
@@ -490,6 +566,7 @@
       "finished": "Terminé le",
       "rawFile": "Fichier brut",
       "noRawFile": "Non archivé (la politique de la source ne conserve pas le fichier brut)",
+      "linksQueued": "Lignes inchangées en file pour être liées à ce fichier",
       "errors": "Erreurs",
       "warnings": "Avertissements",
       "noMessages": "Cet import n’a renvoyé ni avertissement ni erreur.",
@@ -501,5 +578,205 @@
       "loading": "Chargement des détails de l’import…"
     },
     "loading": "Chargement de l’historique des imports…"
+  },
+  "importWizard": {
+    "title": "Importer un fichier",
+    "subtitle": "Apportez vos propres signaux : avis des boutiques d’applications, tickets de support ou résultats d’un autre outil d’enquête. L’assistant lit les colonnes, vous les confirmez, et les premières analyses arrivent en quelques minutes.",
+    "open": "Importer un fichier",
+    "adminOnly": "L’import d’un fichier est réservé aux administrateurs (dans un espace de travail, à ses administrateurs).",
+    "backToSources": "Sources de données",
+    "stepOf": "Étape {{current}} sur {{total, number}}",
+    "back": "Retour",
+    "continue": "Continuer",
+    "steps": {
+      "upload": "Envoi",
+      "map": "Association",
+      "confirm": "Confirmation",
+      "insights": "Premières analyses"
+    },
+    "upload": {
+      "drop": "Déposez ici un fichier CSV, TSV, JSON ou Excel",
+      "choose": "Choisir un fichier",
+      "formats": "CSV, TSV et JSON jusqu’à 10 MB, Excel (.xlsx) jusqu’à 256 KB. Un export d’enquête est conservé en entier, il peut donc aller jusqu’à 2 MB.",
+      "reading": "Lecture des colonnes…",
+      "preview_one": "La première ligne",
+      "preview_many": "Les {{count, number}} premières lignes",
+      "preview_other": "Les {{count, number}} premières lignes",
+      "rows_one": "{{count, number}} ligne, {{columns}} colonnes",
+      "rows_many": "{{count, number}} lignes, {{columns}} colonnes",
+      "rows_other": "{{count, number}} lignes, {{columns}} colonnes",
+      "legacyEncoding": "Ce fichier n’est pas en UTF-8 : il a été lu en Windows-1252 (Europe occidentale). Vérifiez dans l’aperçu que les lettres accentuées s’affichent bien avant de continuer.",
+      "problems": {
+        "format": "Ce type de fichier ne peut pas être importé. Choisissez un fichier CSV, TSV, JSON ou Excel (.xlsx).",
+        "tooLarge": "Ce fichier dépasse 10 MB. Divisez-le et importez les parties une par une.",
+        "workbookTooLarge": "Ce classeur dépasse 256 KB. Enregistrez-le au format CSV et importez ce fichier.",
+        "empty": "Ce fichier est vide.",
+        "unreadable": "Ce fichier n’a pas pu être lu."
+      }
+    },
+    "map": {
+      "target": "Que contient ce fichier ?",
+      "targets": {
+        "reviews": {
+          "title": "Avis ou tickets",
+          "description": "Chaque ligne est un retour : son texte, et éventuellement une note, une date et un identifiant."
+        },
+        "survey": {
+          "title": "Un export d’enquête",
+          "description": "Chaque ligne contient les réponses d’une personne. L’export devient un formulaire importé, sur lequel Résultats, Rapport et Comparer fonctionnent."
+        }
+      },
+      "dateOrder": "Les dates sont écrites",
+      "dateOrders": {
+        "dmy": "Jour d’abord (31/12/2026)",
+        "mdy": "Mois d’abord (12/31/2026)",
+        "ymd": "Année d’abord (2026/12/31)"
+      },
+      "columns": "Colonnes",
+      "kind": "Contient",
+      "confidence": {
+        "high": "Sûr",
+        "medium": "Probable",
+        "low": "Une supposition"
+      },
+      "examples": "Par exemple : {{values}}",
+      "personal": "Données personnelles : exclues, sauf si vous choisissez un autre type.",
+      "problems": {
+        "noText": "Choisissez au moins une colonne de texte libre : c’est le texte du retour.",
+        "noQuestion": "Choisissez au moins une colonne qui est une question : texte libre, score ou choix."
+      }
+    },
+    "kinds": {
+      "id": "Un identifiant",
+      "date": "Une date",
+      "rating_1_5": "Une note de 1 à 5",
+      "rating_1_10": "Une note de 1 à 10",
+      "nps_0_10": "NPS (0 à 10)",
+      "csat": "CSAT (1 à 5)",
+      "choice": "Un seul choix",
+      "multi_choice": "Plusieurs choix",
+      "matrix_cell": "Une grille (ligne -- réponse)",
+      "open_text": "Texte libre",
+      "email": "Une adresse e-mail",
+      "name": "Le nom d’une personne",
+      "url": "Une adresse web",
+      "channel": "Un canal",
+      "ignore": "Exclure"
+    },
+    "reasons": {
+      "header_says": "l’en-tête indique « {{word}} »",
+      "values_range": "valeurs de {{min}} à {{max}}",
+      "zero_present": "un 0 apparaît, ce qu’aucune note ne comporte",
+      "distinct_values": "{{count, number}} valeurs différentes",
+      "separator": "réponses séparées par « {{separator}} »",
+      "matrix_pairs": "chaque valeur est faite de paires « ligne -- réponse »",
+      "emails": "les valeurs sont des adresses e-mail",
+      "urls": "les valeurs sont des adresses web",
+      "dates": "les valeurs sont des dates",
+      "excel_serial": "les valeurs sont des numéros de date Excel",
+      "long_text": "texte libre de {{average}} caractères en moyenne",
+      "unique_values": "chaque valeur est différente",
+      "numbers": "nombres de {{min}} à {{max}}",
+      "personal_data": "données personnelles",
+      "empty": "la colonne est vide",
+      "chosen": "votre choix"
+    },
+    "confirm": {
+      "formName": "Nom du formulaire importé",
+      "questions": "Les questions qui en résultent",
+      "options_one": "{{count, number}} option",
+      "options_many": "{{count, number}} options",
+      "options_other": "{{count, number}} options",
+      "matrixRows_one": "{{count, number}} ligne, {{columns}} colonnes",
+      "matrixRows_many": "{{count, number}} lignes, {{columns}} colonnes",
+      "matrixRows_other": "{{count, number}} lignes, {{columns}} colonnes",
+      "leftOut": "Exclues : {{headers}}",
+      "off": "Le formulaire reste désactivé, sans lien public : ses réponses sont les lignes de ce fichier.",
+      "reviews": "Ce qui va où",
+      "otherColumns": "Les colonnes de choix, de choix multiple, de grille et de score sont conservées avec chaque avis ; une colonne de choix nommée comme l’une de vos dimensions remplit cette dimension.",
+      "rowsToImport_one": "{{count, number}} ligne sera importée.",
+      "rowsToImport_many": "{{count, number}} lignes seront importées.",
+      "rowsToImport_other": "{{count, number}} lignes seront importées.",
+      "importing": "Import en cours : {{done, number}} lignes sur {{total, number}}…",
+      "start": "Importer",
+      "problems": {
+        "surveyTooLarge": "Un export d’enquête est conservé en entier, il peut donc aller jusqu’à 2 MB. Divisez-le et importez les parties.",
+        "noForm": "Aucune de ces colonnes ne peut être une question. Revenez en arrière et choisissez un type pour l’une d’elles."
+      },
+      "formProblems": {
+        "too_many_options": "« {{header}} » a plus de 50 réponses différentes : la colonne est exclue. Passez-la en texte libre pour la garder.",
+        "matrix_too_large": "« {{header}} » est une grille de plus de 20 lignes ou 10 réponses : la colonne est exclue.",
+        "no_values": "« {{header}} » n’a aucune réponse à transformer en options : la colonne est exclue.",
+        "too_many_questions": "« {{header}} » est exclue : un formulaire compte au plus 30 questions.",
+        "extra_date": "« {{header}} » est exclue : chaque réponse est datée par la première colonne de date.",
+        "extra_id": "« {{header}} » est exclue : chaque réponse est identifiée par la première colonne d’identifiant.",
+        "extra_channel": "« {{header}} » est exclue : la première colonne de canal donne le canal de chaque réponse."
+      }
+    },
+    "insights": {
+      "queued_one": "{{count, number}} ligne importée.",
+      "queued_many": "{{count, number}} lignes importées.",
+      "queued_other": "{{count, number}} lignes importées.",
+      "refused_one": "{{count, number}} ligne n’a pas été importée :",
+      "refused_many": "{{count, number}} lignes n’ont pas été importées :",
+      "refused_other": "{{count, number}} lignes n’ont pas été importées :",
+      "refusedRow": "Ligne {{row}} : {{reason}}",
+      "processing": "Analyse : {{done, number}} sur {{total, number}}…",
+      "slow": "Analyse toujours en cours. Un gros fichier peut prendre quelques minutes.",
+      "alreadyImported": "Rien de nouveau à analyser : ces lignes ont déjà été importées.",
+      "alreadyImportedLink": "Les voir dans le tableau de bord",
+      "stillProcessing": "Toujours en cours de traitement : consultez les résultats du formulaire plus tard.",
+      "ready_one": "{{count, number}} retour analysé. Voici ce qu’il dit :",
+      "ready_many": "{{count, number}} retours analysés. Voici ce qu’ils disent :",
+      "ready_other": "{{count, number}} retours analysés. Voici ce qu’ils disent :",
+      "sentiment": "Sentiment",
+      "sentiments": {
+        "positive": "Positif",
+        "neutral": "Neutre",
+        "negative": "Négatif",
+        "mixed": "Mixte"
+      },
+      "topCategories": "Principales catégories",
+      "nps": "NPS",
+      "quotes": "Dans leurs mots",
+      "openDashboard": "Ouvrir le tableau de bord",
+      "openResults": "Ouvrir les résultats du formulaire",
+      "importAnother": "Importer un autre fichier"
+    },
+    "refusals": {
+      "answer_invalid": "une réponse n’est pas acceptée par la question",
+      "date_invalid": "sa date est illisible",
+      "empty_response": "elle ne répond à aucune question",
+      "duplicate_row": "la même ligne en double",
+      "response_too_long": "trop de texte",
+      "hidden_invalid": "une valeur est trop longue",
+      "redaction_unavailable": "ses données personnelles n'ont pas pu être vérifiées, elle a donc été laissée de côté",
+      "selection_count": "trop ou trop peu de choix",
+      "other": "non acceptée"
+    },
+    "errors": {
+      "detect": "Le fichier n’a pas pu être lu. Vérifiez-le et réessayez.",
+      "import": "L’import s’est arrêté. Les lignes déjà envoyées restent importées ; réessayez pour envoyer le reste."
+    },
+    "prompt": {
+      "title": "Apportez vos propres signaux en quelques minutes",
+      "body": "Aucun retour ici pour l’instant. Importez un CSV d’avis des boutiques d’applications, de tickets de support ou de résultats d’un autre outil d’enquête, et voyez le sentiment, les thèmes et le NPS en quelques minutes."
+    }
+  },
+  "unredacted": {
+    "rowsLeftOut_one": "{{count, number}} ligne a été laissée de côté, car ses données personnelles n’ont pas pu être vérifiées pour le masquage (le service de masquage n’a pas pu la lire) : ligne {{list}}.",
+    "rowsLeftOut_other": "{{count, number}} lignes ont été laissées de côté, car leurs données personnelles n’ont pas pu être vérifiées pour le masquage (le service de masquage n’a pas pu les lire) : lignes {{list}}.",
+    "rowsLeftOut_many": "{{count, number}} lignes ont été laissées de côté, car leurs données personnelles n’ont pas pu être vérifiées pour le masquage (le service de masquage n’a pas pu les lire) : lignes {{list}}.",
+    "itemsLeftOut_one": "{{count, number}} élément a été laissé de côté, car ses données personnelles n’ont pas pu être vérifiées pour le masquage (le service de masquage n’a pas pu le lire) : élément {{list}}.",
+    "itemsLeftOut_other": "{{count, number}} éléments ont été laissés de côté, car leurs données personnelles n’ont pas pu être vérifiées pour le masquage (le service de masquage n’a pas pu les lire) : éléments {{list}}.",
+    "itemsLeftOut_many": "{{count, number}} éléments ont été laissés de côté, car leurs données personnelles n’ont pas pu être vérifiées pour le masquage (le service de masquage n’a pas pu les lire) : éléments {{list}}.",
+    "reviewsLeftOut_one": "{{count, number}} avis a été laissé de côté, car ses données personnelles n’ont pas pu être vérifiées pour le masquage (le service de masquage n’a pas pu le lire) : avis {{list}}.",
+    "reviewsLeftOut_other": "{{count, number}} avis ont été laissés de côté, car leurs données personnelles n’ont pas pu être vérifiées pour le masquage (le service de masquage n’a pas pu les lire) : avis {{list}}.",
+    "reviewsLeftOut_many": "{{count, number}} avis ont été laissés de côté, car leurs données personnelles n’ont pas pu être vérifiées pour le masquage (le service de masquage n’a pas pu les lire) : avis {{list}}.",
+    "more_one": "{{count, number}} autre",
+    "more_other": "{{count, number}} autres",
+    "more_many": "{{count, number}} autres",
+    "sendAgain": "Renvoyez uniquement ce qui a été laissé de côté pour l’importer.",
+    "quoted": "{{position}} (« {{text}} »)"
   }
 }

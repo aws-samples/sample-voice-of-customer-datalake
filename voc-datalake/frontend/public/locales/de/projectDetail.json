@@ -6,25 +6,16 @@
     "personaMessage": "Sind Sie sicher, dass Sie diese Persona löschen möchten? Diese Aktion kann nicht rückgängig gemacht werden.",
     "personaTitle": "Persona löschen?"
   },
-  "documentModal": {
-    "cancel": "Abbrechen",
-    "conflict": "Inzwischen hat jemand eine neuere Version dieses Dokuments gespeichert.",
-    "conflictReload": "Neueste laden",
-    "conflictSaveAnyway": "Meine trotzdem speichern",
-    "contentLabel": "Inhalt (Markdown)",
-    "contentPlaceholder": "Schreiben Sie Ihr Dokument in Markdown...",
-    "create": "Erstellen",
-    "createDocument": "Dokument erstellen",
-    "creating": "Wird erstellt...",
-    "editDocument": "Dokument bearbeiten",
-    "preview": "Vorschau",
-    "saveChanges": "Änderungen speichern",
-    "saving": "Wird gespeichert...",
-    "titleLabel": "Titel",
-    "titlePlaceholder": "Dokumenttitel..."
-  },
   "documents": {
+    "syntheticNotice": "Eine Fokusgruppe synthetischer Personas: Ihre Aussagen sind Hypothesen zum Prüfen, nie Kundenfeedback oder Belege. Nur die zitierten Bewertungen sind echt.",
     "deleteDocument": "Dokument löschen",
+    "card": {
+      "more": "Weitere Aktionen",
+      "menu": "Aktionen für „{{title}}“",
+      "open": "Öffnen",
+      "renameFailed": "Der neue Name konnte nicht gespeichert werden. Versuchen Sie es erneut.",
+      "renameConflict": "Das Dokument wurde inzwischen geändert, daher wurde der neue Name nicht gespeichert. Versuchen Sie es erneut."
+    },
     "derivation": {
       "builtFrom": "Erstellt aus",
       "feedbackUsed_one": "{{count, number}} Feedback-Eintrag verwendet",
@@ -51,8 +42,27 @@
       "visualsUsed_one": "{{count, number}} Mockup verwendet",
       "visualsUsed_other": "{{count, number}} Mockups verwendet"
     },
-    "editDocument": "Dokument bearbeiten",
     "newDocument": "Neues Dokument",
+    "sections": {
+      "label": "Dokumentbereiche",
+      "prd": "PRD",
+      "prfaq": "PR/FAQ",
+      "prototypes": "Prototypen",
+      "documents": "Dokumente",
+      "toggle_one": "{{name}}, {{count, number}} Dokument",
+      "toggle_other": "{{name}}, {{count, number}} Dokumente",
+      "new": "Neu",
+      "newPrd": "Neues PRD",
+      "newPrfaq": "Neues PR/FAQ",
+      "newPrototype": "Neuer Prototyp",
+      "newBlank": "Leer",
+      "newBlankHint": "Ein leeres {{type}} mit seiner Gliederung: Sie benennen und schreiben es auf der Seite.",
+      "newWizard": "Mit dem Assistenten",
+      "newWizardHint": "Wählen Sie zuerst die Belege und beantworten Sie die geführten Fragen.",
+      "newBuild": "Prototyp erstellen",
+      "newBuildHint": "Wählen Sie die Grundlage aus; der Prototyp wird dann im Hintergrund erstellt.",
+      "newBlankDocumentHint": "Ein leeres Dokument: Sie benennen es und schreiben es auf der Seite."
+    },
     "noDocuments": "Keine Dokumente",
     "ordinal": "{{ordinal}} von {{total, number}}",
     "versions": {
@@ -61,6 +71,8 @@
       "label": "v{{n}}",
       "current": "Aktuell",
       "edited": "Bearbeitet",
+      "revised": "Anhand der Kommentare überarbeitet",
+      "revisedWith": "Anhand der Kommentare überarbeitet · {{model}}",
       "restoredFrom": "Wiederhergestellt aus v{{n}}",
       "open": "Öffnen",
       "openNamed": "{{label}} öffnen",
@@ -109,6 +121,9 @@
       "feedbackPlaceholder": "z. B. Ändere dies zur Admin-Dashboard-Ansicht — zeige Freigaben, Nutzerverwaltung und Kennzahlen statt der Endnutzer-Screens.",
       "feedbackRebased": "Ein Dokument, aus dem dieser Prototyp erstellt wurde, existiert nicht mehr. Die Überarbeitung verwendet daher das neueste Dokument dieses Typs.",
       "feedbackSubmit": "Neu generieren",
+      "backTo": "Zurück zu v{{n}}",
+      "restoreThis": "v{{n}} wiederherstellen",
+      "backHint": "Speichert v{{n}} erneut als neueste Version. Nichts wird gelöscht.",
       "feedbackTitle": "Feedback geben, um diesen Prototyp neu zu generieren",
       "needsDocs": "Erstellen Sie zuerst ein PRD oder ein PR/FAQ, um die Prototyp-Erstellung zu aktivieren",
       "previewLabel": "Live-Vorschau",
@@ -123,7 +138,62 @@
       "visuals": "Visuelle Mockups ({{total, number}})",
       "visualsFailed": "{{total, number}} fehlgeschlagen — erneut hochladen, um sie zu nutzen",
       "visualsLimit": "Höchstens {{max, number}} Mockups pro Build",
-      "visualsNotReady": "{{total, number}} werden noch verarbeitet"
+      "visualsNotReady": "{{total, number}} werden noch verarbeitet",
+      "draft": {
+        "heading": "Entwurf fertig: in einer Vorschau angewendet, nicht gespeichert",
+        "previewHeading": "Entwurfsvorschau",
+        "previewLabel": "Vorschau",
+        "showDraft": "Entwurf",
+        "showCurrent": "Aktuell",
+        "instructionLabel": "Anweisung:",
+        "summaryLabel": "Was sich geändert hat",
+        "stale": "Der Prototyp hat sich seit diesem Entwurf geändert: Bitten Sie auf der neuesten Version erneut darum",
+        "apply": "Als v{{n}} übernehmen",
+        "discard": "Verwerfen",
+        "applyFailed": "Der Entwurf konnte nicht übernommen werden. Versuchen Sie es erneut.",
+        "discardFailed": "Der Entwurf konnte nicht verworfen werden. Versuchen Sie es erneut.",
+        "noPreview": "Eine Vorschau dieses Entwurfs ist hier nicht verfügbar.",
+        "frameTitle": "{{title}} (Entwurf)",
+        "outcomesLabel": "Pro Eintrag",
+        "done": "Erledigt",
+        "notDone": "Nicht erledigt",
+        "outcomeItem": "{{screen}}: „{{text}}“",
+        "outcomePin": "Pin {{n}}",
+        "noScreen": "(kein Bildschirm)",
+        "withheld_one": "{{count, number}} ausgewählter Pin zurückgehalten (Text wie eine Anweisung): nicht an die KI gesendet",
+        "withheld_other": "{{count, number}} ausgewählte Pins zurückgehalten (Text wie eine Anweisung): nicht an die KI gesendet",
+        "incorporationResult": "Als v{{version}} übernommen: {{marked}}, {{replied}}.",
+        "markedCount_one": "{{count, number}} Pin als eingearbeitet markiert",
+        "markedCount_other": "{{count, number}} Pins als eingearbeitet markiert",
+        "repliedCount_one": "{{count, number}} KI-Begründung als Antwort gepostet",
+        "repliedCount_other": "{{count, number}} KI-Begründungen als Antworten gepostet",
+        "notWritten": "Nicht geschrieben: {{place}}: {{reason}}",
+        "dismissResult": "Ausblenden",
+        "notWrittenReason": {
+          "pin_gone": "den Pin gibt es nicht mehr",
+          "already_addressed": "er war bereits als bearbeitet markiert",
+          "already_resolved": "er war bereits erledigt",
+          "thread_full": "sein Verlauf ist voll (50 Antworten)",
+          "note_withheld": "die Begründung las sich wie eine Anweisung und wurde nicht gepostet",
+          "other": "er konnte nicht geschrieben werden",
+          "reopened": "eine bearbeitende Person hat ihn seitdem wieder geöffnet"
+        },
+        "incorporationResultNoVersion": "Übernommen: {{marked}}, {{replied}}."
+      },
+      "menu": "Prototyp",
+      "actionsLabel": "Prototyp-Aktionen",
+      "menubarLabel": "Prototyp-Menüs",
+      "toolbarLabel": "Prototyp-Werkzeuge",
+      "assistantHint": "Öffnet den Assistenten, um einen Entwurf dieses Prototyps vorzuschlagen.",
+      "openNewTabHint": "Öffnet den Prototyp für sich in einem neuen Tab.",
+      "downloadHtmlHint": "Speichert den Prototyp als eine HTML-Datei.",
+      "pinsHint": "Was Tester in dieser Version markiert haben, neben der Vorschau.",
+      "walkthroughHint": "Die Schritte der Einführung bearbeiten, neben der Vorschau.",
+      "showWalkthroughHint": "Spielt die Einführung in der Vorschau ab dem ersten Schritt ab.",
+      "assistant": {
+        "button": "Mit dem Assistenten bearbeiten",
+        "prompt": "Ändere diesen Prototyp: "
+      }
     },
     "revision": {
       "feedback": "Rückmeldung: {{feedback}}",
@@ -147,8 +217,30 @@
       "noEvidence": "Zitiert keine Belege von Kunden.",
       "documentsSkipped_one": "{{count, number}} ausgewähltes Referenzdokument wurde ausgelassen (nur die ersten {{cap, number}} werden gelesen).",
       "documentsSkipped_other": "{{count, number}} ausgewählte Referenzdokumente wurden ausgelassen (nur die ersten {{cap, number}} werden gelesen).",
-      "handWritten": "Von Hand geschrieben: zitiert noch kein Kundenfeedback."
-    }
+      "handWritten": "Von Hand geschrieben: zitiert noch kein Kundenfeedback.",
+      "missingPrototype": "Ohne Prototyp erstellt: Das Projekt hatte keinen."
+    },
+    "blank": {
+      "untitled": {
+        "custom": "Unbenanntes Dokument",
+        "prd": "Unbenanntes PRD",
+        "prfaq": "Unbenanntes PR/FAQ"
+      },
+      "numbered": "{{title}} {{n}}",
+      "nameRequired": "Geben Sie ihm zuerst einen Namen.",
+      "nameTaken": "Dieses Projekt hat bereits ein {{type}} namens „{{title}}“: Mit diesem Namen käme dort nur eine Version hinzu. Wählen Sie einen anderen Namen.",
+      "createFailed": "Das {{type}} konnte nicht erstellt werden. Versuchen Sie es erneut.",
+      "createDocumentFailed": "Das Dokument konnte nicht erstellt werden. Versuchen Sie es erneut.",
+      "draftLabel": "Neues {{type}}",
+      "handWritten": "Von Hand geschrieben",
+      "nameHint": "Benennen Sie Ihr {{type}} und drücken Sie die Eingabetaste, um mit dem Schreiben zu beginnen. Der Name gilt für jede Version und lässt sich nicht mehr ändern, sobald das {{type}} erstellt ist.",
+      "creating": "Wird erstellt…",
+      "startWriting": "Mit dem Schreiben beginnen",
+      "cancel": "Abbrechen",
+      "outlineNote": "Das {{type}} öffnet sich hier mit seiner Gliederung, damit Sie hineinschreiben können."
+    },
+    "syntheticRunNotice": "Ein synthetischer Validierungslauf: Personas haben die Bildschirme des Prototyps ausprobiert. Ihre Urteile sind Hypothesen, die mit echten Testern zu prüfen sind, nie Kundenfeedback, und zählen nie dafür, dass ein Kriterium erfüllt ist.",
+    "interviewSyntheticNotice": "Ein Sprachinterview mit einer synthetischen Persona: Ihre Antworten sind Hypothesen zum Prüfen, nie Kundenfeedback oder Belege. Nur die zitierten Bewertungen sind echt, und die Audioaufnahme wurde nie gespeichert."
   },
   "imageErrors": {
     "tooLarge": "{{name}} ist auch nach dem Verkleinern noch zu groß. Verwende einen kleineren Screenshot oder schneide ihn zu.",
@@ -228,7 +320,9 @@
       "generateProductReport": "Produktbericht-Generierung",
       "importPersona": "Persona-Import",
       "mergeDocuments": "Dokument-Zusammenführung",
-      "research": "Recherche"
+      "research": "Recherche",
+      "draftPrototype": "Prototyp-Entwurf",
+      "extractProductDescription": "Produktbeschreibung auslesen"
     }
   },
   "notFound": {
@@ -246,7 +340,8 @@
       "documentsNeedContext": "Personas oder Recherche machen diese Dokumente stärker.",
       "researchNeedsPersonas": "Generieren Sie zuerst Personas, um die Recherche darauf zu stützen.",
       "documentsNeedPersonas": "Generieren Sie zuerst Personas: Die Methodik schreibt PR/FAQ und PRD auf ihrer Grundlage.",
-      "prdNeedsPrfaq": "Schreiben Sie die PR/FAQ vor dem PRD: Die Methodik liest sie."
+      "prdNeedsPrfaq": "Schreiben Sie die PR/FAQ vor dem PRD: Die Methodik liest sie.",
+      "validationSkipped": "Eine Entscheidung wurde getroffen, ohne den Prototyp zu validieren."
     },
     "needAtLeast2Docs": "Mindestens 2 Dokumente erforderlich",
     "nextStep": {
@@ -254,7 +349,8 @@
       "personas": "Personas aus Ihrem Feedback generieren.",
       "product": "Beschreiben Sie Ihr Produkt oder Ihren Service.",
       "prototype": "Erstellen Sie einen klickbaren Prototyp aus Ihren Dokumenten.",
-      "research": "Recherche starten – Ihre Personas können sie fundieren."
+      "research": "Recherche starten – Ihre Personas können sie fundieren.",
+      "validate": "Validieren Sie den Prototyp an seinen Erfolgskriterien."
     },
     "nextStepLabel": "Nächster Schritt:",
     "openProductTool": "Öffnen",
@@ -277,8 +373,13 @@
       "prototypes": "Erstellte Prototypen: {{total, number}}",
       "prototypesNone": "Noch keine",
       "research": "Recherchedokumente: {{total, number}}",
-      "researchNone": "Noch nicht ausgeführt"
-    }
+      "researchNone": "Noch nicht ausgeführt",
+      "validation": "Validierungsdokumente: {{total, number}}",
+      "validationNone": "Noch nicht validiert"
+    },
+    "validate": "Validieren",
+    "validateDesc": "Den Prototyp an den Erfolgskriterien des PRD testen, mit Personas und echten Testern",
+    "openValidation": "Validieren öffnen"
   },
   "personaEdit": {
     "ageRange": "Altersgruppe",
@@ -314,9 +415,27 @@
     "workarounds": "Workarounds (eins pro Zeile)",
     "workaroundsPlaceholder": "Wie sie derzeit damit umgehen...",
     "locationPlaceholder": "Städtisch, DE",
-    "occupationPlaceholder": "Produktmanagerin"
+    "occupationPlaceholder": "Produktmanagerin",
+    "voice": "Stimme, wenn Sie mit dieser Persona sprechen",
+    "voiceDefault": "Standard (für diese Persona gewählt)",
+    "voiceHelp": "Die Standardstimme folgt dem Geschlecht, mit dem die Persona erstellt wurde, nie einem aus ihrem Namen geratenen. Tiffany und Matthew sprechen alle unterstützten Sprachen; die anderen Stimmen ihre eigene.",
+    "voiceOption": "{{name}} ({{gender}}, {{speaks}})",
+    "voiceFeminine": "weiblich",
+    "voiceMasculine": "männlich",
+    "voiceEveryLanguage": "alle Sprachen"
   },
   "personas": {
+    "evidence": {
+      "new_one": "{{count, number}} neue passende Bewertung seit {{date}}",
+      "new_other": "{{count, number}} neue passende Bewertungen seit {{date}}",
+      "atLeastNew_one": "Mindestens {{count, number}} neue passende Bewertung seit {{date}}",
+      "atLeastNew_other": "Mindestens {{count, number}} neue passende Bewertungen seit {{date}}",
+      "upToDate": "Keine neuen passenden Bewertungen seit {{date}}",
+      "refresh": "Belege aktualisieren",
+      "added_one": "{{count, number}} Bewertung zu den Belegen hinzugefügt",
+      "added_other": "{{count, number}} Bewertungen zu den Belegen hinzugefügt",
+      "refreshFailed": "Die Belege konnten nicht aktualisiert werden. Bitte erneut versuchen."
+    },
     "addNote": "Notiz hinzufügen",
     "addResearchNotes": "Forschungsnotizen hinzufügen",
     "addResearchNotesDesc": "Dokumentieren Sie Ihre Beobachtungen, Erkenntnisse und Hypothesen zu dieser Persona",
@@ -344,6 +463,8 @@
     "regenerateAvatarConfirmMessage": "Die KI zeichnet ein neues Bild für diese Persona und ersetzt das aktuelle. Das dauert einige Sekunden.",
     "regeneratingAvatar": "Neuer Avatar wird generiert…",
     "regenerateAvatarFailed": "Der Avatar konnte nicht neu generiert werden. Versuchen Sie es erneut.",
+    "avatarNotMade": "Der Avatar konnte nicht erstellt werden.",
+    "avatarNotMadeRetry": "Neu generieren",
     "promote": {
       "button": "Ins Unternehmen übernehmen",
       "done": "In die Persona-Bibliothek des Unternehmens kopiert.",
@@ -427,6 +548,7 @@
       "oneLiner": "Kurzbeschreibung",
       "problemSolved": "Gelöstes Problem",
       "productName": "Produktname",
+      "productSummary": "Was das Produkt leistet",
       "successMetrics": "Erfolgskennzahlen",
       "targetUsers": "Zielnutzer"
     },
@@ -452,27 +574,6 @@
     },
     "subtitle": "Die Angaben hier werden automatisch als aktueller Produktkontext in die PRD- & PR/FAQ-Generierung eingespeist.",
     "title": "Produkt-/Service-Beschreibung",
-    "upload": {
-      "accepted": "PNG, JPEG, GIF, WebP bis 3,5 MB · MD, TXT bis 10 MB",
-      "delete": "Dokument löschen",
-      "dropZone": "Dateien hier ablegen, Screenshot einfügen oder klicken zum Hochladen",
-      "empty": "Noch keine Dokumente.",
-      "errors": {
-        "tooLarge": "Zu groß (>10 MB): {{name}}",
-        "unsupportedType": "Nicht unterstützter Typ: {{name}} ({{type}}). Zulässig: {{accepted}}",
-        "uploadFailed": "{{name}}: Upload fehlgeschlagen — {{message}}"
-      },
-      "extractedChars_one": "{{count, number}} Zeichen extrahiert",
-      "extractedChars_other": "{{count, number}} Zeichen extrahiert",
-      "heading": "Interne Dokumente",
-      "hint": "Bilder und Text — max. 20",
-      "loading": "Wird geladen…",
-      "notYet": "PDF und Word (.docx) werden noch nicht unterstützt.",
-      "statusExtracting": "Wird extrahiert…",
-      "statusFailed": "Fehlgeschlagen",
-      "statusReady": "Bereit",
-      "statusUploading": "Wird hochgeladen…"
-    },
     "assistant": {
       "button": "Mit dem KI-Assistenten ausfüllen",
       "hint": "Der Assistent fragt nacheinander nach jedem leeren Feld und zeigt dann alle Antworten auf einer Karte zur Freigabe.",
@@ -502,15 +603,190 @@
         "title": "Notizen",
         "description": "Alles Weitere, was die Autoren von PRD und PR/FAQ wissen sollten."
       }
+    },
+    "sources": {
+      "title": "Quellen",
+      "description": "Dateien, Links und Antworten, die der Auszug liest, um das Produkt zu beschreiben.",
+      "hint": "Höchstens 20",
+      "empty": "Fügen Sie Dokumente, Bilder oder Links hinzu oder beantworten Sie ein paar Fragen.",
+      "emptyViewer": "Noch keine Quellen.",
+      "answerQuestions": "Fragen beantworten",
+      "dropZone": "Dateien hier ablegen, Screenshot einfügen oder klicken zum Hochladen",
+      "accepted": "PDF, Word (.docx), PowerPoint (.pptx) bis 25 MB · MD, TXT bis 10 MB · PNG, JPEG, GIF, WebP bis 3,5 MB",
+      "loading": "Wird geladen…",
+      "loadFailed": "Die Quellen konnten nicht geladen werden. Prüfen Sie Ihre Verbindung und versuchen Sie es erneut.",
+      "typedAnswers": "Getippte Antworten",
+      "voiceInterview": "Sprachinterview",
+      "status": {
+        "uploading": "Wird hochgeladen…",
+        "pending": "Wartet aufs Lesen",
+        "extracting": "Wird gelesen…",
+        "fetching": "Wird abgerufen…",
+        "ready": "Bereit",
+        "failed": "Fehlgeschlagen"
+      },
+      "chars_one": "{{count, number}} Zeichen gelesen",
+      "chars_other": "{{count, number}} Zeichen gelesen",
+      "pages_one": "{{count, number}} Seite",
+      "pages_other": "{{count, number}} Seiten",
+      "cut": "an der Lesegrenze gekürzt",
+      "readByModel": "von KI gelesen",
+      "injection": "Teile dieses Texts lesen sich wie Anweisungen an ein KI-Modell. Er wird nur als Daten gelesen, nie befolgt.",
+      "retry": "Erneut versuchen",
+      "refetch": "Neu abrufen",
+      "delete": "Quelle löschen",
+      "link": {
+        "label": "Link hinzufügen",
+        "placeholder": "https://example.com/produkt",
+        "add": "Link hinzufügen",
+        "adding": "Wird hinzugefügt…",
+        "invalid": "Geben Sie die Adresse einer öffentlichen Seite ein, die mit https:// beginnt.",
+        "tooLong": "Der Link ist länger als 2.048 Zeichen."
+      },
+      "errors": {
+        "unsupportedType": "Nicht unterstützter Typ: {{name}} ({{type}}). Zulässig: {{accepted}}",
+        "tooLarge": "Zu groß (über {{mb}} MB): {{name}}",
+        "uploadFailed": "{{name}}: {{message}}",
+        "linkFailed": "Der Link wurde nicht hinzugefügt: {{message}}",
+        "refreshFailed": "Die Quelle wurde nicht erneut gelesen: {{message}}",
+        "deleteFailed": "Die Quelle wurde nicht gelöscht: {{message}}",
+        "tryAgain": "Versuchen Sie es erneut."
+      }
+    },
+    "extract": {
+      "button": "Produktbeschreibung auslesen",
+      "running": "Wird ausgelesen…",
+      "hint": "Liest jede bereite Quelle und schlägt für jedes Feld einen Wert mit seinen Quellen vor. Nichts ändert sich, bevor Sie es übernehmen.",
+      "noReady": "Fügen Sie eine Quelle hinzu und warten Sie, bis sie bereit ist.",
+      "confirmTitle": "Jetzt auslesen?",
+      "confirmLeftOut_one": "{{count, number}} Quelle wird noch gelesen und bleibt außen vor. Jetzt auslesen?",
+      "confirmLeftOut_other": "{{count, number}} Quellen werden noch gelesen und bleiben außen vor. Jetzt auslesen?",
+      "confirm": "Jetzt auslesen",
+      "steps": {
+        "queued": "Wartet auf den Start…",
+        "starting": "Wird gestartet…",
+        "readingSources": "Die Quellen werden gelesen…",
+        "thinking": "Denkt nach ({{elapsed}})…",
+        "checkingCitations": "Die Zitate werden geprüft…",
+        "saved": "Vorschlag gespeichert, wird abgeschlossen…"
+      },
+      "failed": {
+        "refused": "Das Modell hat es abgelehnt, diese Quellen zu lesen. Entfernen Sie die Quelle, die das verursacht haben könnte, und versuchen Sie es erneut.",
+        "timedOut": "Der Auszug dauerte länger als 12 Minuten und wurde abgebrochen. Versuchen Sie es mit weniger oder kürzeren Quellen erneut oder wiederholen Sie ihn mit xhigh.",
+        "cut": "Der Antwort ging der Platz aus. Versuchen Sie es mit weniger oder kürzeren Quellen erneut.",
+        "unreadable": "Die Antwort konnte nicht gelesen werden. Versuchen Sie es erneut.",
+        "stale": "Diese Extraktion meldet keinen Fortschritt mehr. Versuchen Sie es erneut.",
+        "generic": "Der Auszug ist fehlgeschlagen. Versuchen Sie es erneut."
+      },
+      "tryAgain": "Erneut versuchen",
+      "retryXhigh": "Mit xhigh wiederholen",
+      "retryXhighHint": "Ein geringerer Denkaufwand: Das Modell denkt kürzer nach und ist früher fertig.",
+      "errors": {
+        "noReadySources": "Noch keine Quelle ist bereit: Fügen Sie eine hinzu oder warten Sie, bis sie gelesen ist.",
+        "busy": "Für dieses Projekt läuft bereits ein Auszug. Verfolgen Sie ihn unter Hintergrundaufgaben.",
+        "busyStale": "Die angehaltene Extraktion blockiert dieses Projekt noch bis etwa 16 Minuten nach ihrem Start. Versuchen Sie es dann erneut.",
+        "rateLimited": "Zu viele Auszüge: höchstens 1 pro Minute und 10 pro Tag je Projekt sowie 20 pro Tag je Person. Versuchen Sie es später erneut.",
+        "generic": "Der Auszug konnte nicht starten. Versuchen Sie es erneut."
+      }
+    },
+    "review": {
+      "title": "Vorgeschlagene Produktbeschreibung",
+      "loadFailed": "Der Vorschlag der Extraktion konnte nicht geladen werden. Prüfen Sie Ihre Verbindung und versuchen Sie es erneut.",
+      "subtitle_one": "Aus {{count, number}} Quelle, {{at}}. Nichts wird gespeichert, bevor Sie es übernehmen.",
+      "subtitle_other": "Aus {{count, number}} Quellen, {{at}}. Nichts wird gespeichert, bevor Sie es übernehmen.",
+      "skipped_one": "{{count, number}} Quelle blieb außen vor, über der Lesegrenze des Auszugs: {{names}}",
+      "skipped_other": "{{count, number}} Quellen blieben außen vor, über der Lesegrenze des Auszugs: {{names}}",
+      "partlyApplied": "Teilweise übernommen",
+      "groups": {
+        "proposed": "Vorgeschlagen",
+        "conflict": "Konflikte",
+        "gap": "Lücken",
+        "unchanged": "Unverändert"
+      },
+      "current": "Aktuell",
+      "proposed": "Vorgeschlagen",
+      "empty": "(leer)",
+      "by": {
+        "you": "von Ihnen eingegeben",
+        "teammate": "von einem Teammitglied eingegeben",
+        "extract": "aus einem Auszug",
+        "assistant": "vom KI-Assistenten"
+      },
+      "confidence": {
+        "high": "Hohe Sicherheit",
+        "medium": "Mittlere Sicherheit",
+        "low": "Geringe Sicherheit"
+      },
+      "noVerified": "Keine geprüfte Quelle",
+      "accepted": "Übernommen",
+      "changed": "Seit dem Auszug geändert: „Alle Vorschläge übernehmen“ lässt es aus, und eine Übernahme ersetzt den neuen Wert.",
+      "citations": "Zitate",
+      "page": "S. {{page}}",
+      "sourceDeleted": "Quelle gelöscht",
+      "unverified": "Dieses Zitat wurde in der Quelle nicht gefunden.",
+      "editLabel": "Vorgeschlagener Wert für {{field}}",
+      "select": "{{field}} übernehmen",
+      "gapNote": "Keine Quelle hat diese Felder beantwortet: siehe die Fragen neben dem Formular.",
+      "acceptSelected": "Auswahl übernehmen",
+      "acceptAll": "Alle Vorschläge übernehmen",
+      "dismiss": "Verwerfen",
+      "readOnly": "Nur wer dieses Projekt bearbeiten darf, kann den Vorschlag übernehmen oder verwerfen.",
+      "result": {
+        "applied_one": "{{count, number}} Feld übernommen.",
+        "applied_other": "{{count, number}} Felder übernommen.",
+        "changed": "{{field}} wurde seit dem Auszug geändert und nicht übernommen.",
+        "personValue": "{{field}} enthält einen von einer Person eingegebenen Wert und wurde nicht ersetzt.",
+        "allChanged": "Jedes ausgewählte Feld wurde seit dem Auszug geändert, daher wurde nichts übernommen. Die Zeilen zeigen die neuen Werte.",
+        "closed": "Dieser Vorschlag wurde durch eine neuere Extraktion ersetzt oder verworfen. Extrahieren Sie erneut, um einen neuen zu erhalten.",
+        "replaced": "Dieser Vorschlag wurde durch den neueren Vorschlag unten ersetzt.",
+        "failed": "Der Vorschlag konnte nicht übernommen werden. Versuchen Sie es erneut.",
+        "dismissFailed": "Der Vorschlag konnte nicht verworfen werden. Versuchen Sie es erneut."
+      },
+      "proposedBadge": "Vorgeschlagen",
+      "proposedBadgeLabel": "Vorgeschlagen: den vorgeschlagenen Wert für {{field}} prüfen",
+      "newSources_one": "{{count, number}} bereite Quelle wurde von diesem Auszug nicht gelesen: Lesen Sie erneut aus, um sie zu nutzen.",
+      "newSources_other": "{{count, number}} bereite Quellen wurden von diesem Auszug nicht gelesen: Lesen Sie erneut aus, um sie zu nutzen."
+    },
+    "gaps": {
+      "title": "Fragen",
+      "description": "Die Quellen haben diese nicht beantwortet. Ihre Antworten werden eine weitere Quelle; lesen Sie dann erneut aus.",
+      "defaultDescription": "Beantworten Sie ein paar Fragen zum Produkt. Ihre Antworten werden eine Quelle, die der Auszug liest.",
+      "type": "Antworten tippen",
+      "talk": "Im Gespräch klären",
+      "chat": "Im KI-Chat antworten",
+      "save": "Antworten speichern",
+      "saving": "Wird gespeichert…",
+      "cancel": "Abbrechen",
+      "saved": "Ihre Antworten sind als Quelle gespeichert.",
+      "extractAgain": "Erneut auslesen",
+      "errors": {
+        "save": "Die Antworten wurden nicht gespeichert: {{message}}"
+      }
+    },
+    "questions": {
+      "productName": "Wie heißt das Produkt oder der Dienst?",
+      "oneLiner": "Was tut es in einem Satz, und für wen?",
+      "productSummary": "Was tut das Produkt in einem kurzen Absatz, und wie wird es genutzt?",
+      "targetUsers": "Wer sind seine Zielkunden oder Nutzer?",
+      "problemSolved": "Welches Problem löst es für sie?",
+      "currentState": "Wo steht es in seinem Lebenszyklus: eine Idee, ein MVP, in der Beta, allgemein verfügbar oder ausgereift?",
+      "keyFeatures": "Was sind seine wichtigsten Funktionen?",
+      "differentiators": "Mit welchen Wettbewerbern oder Alternativen vergleichen Kunden es, und wie unterscheidet es sich?",
+      "successMetrics": "Was sind seine Ziele, und welche Kennzahlen zeigen den Erfolg?",
+      "knownLimitations": "Welche Einschränkungen oder bekannten Grenzen hat es?",
+      "nonGoals": "Was liegt bewusst außerhalb des Umfangs (Nicht-Ziele)?",
+      "freeFormNotes": "Was sollten die Autoren von PRD und PR/FAQ sonst noch wissen?"
     }
   },
   "tabs": {
+    "focusGroups": "Fokusgruppen",
     "aiChat": "KI-Chat",
     "documents": "Dokumente",
     "overview": "Übersicht",
     "personas": "Zielgruppen",
     "product": "Produkt",
-    "label": "Projektbereiche"
+    "label": "Projektbereiche",
+    "validation": "Validieren"
   },
   "wizards": {
     "amazonQuestions": "Amazons 5 Kundenfragen",
@@ -570,6 +846,9 @@
     "researchSuggest": "KI-Vorschlag",
     "researchSuggestEmpty": "Keine Vorschläge — fügen Sie zuerst mehr Feedback hinzu oder sammeln Sie welches.",
     "startFailed": "Das konnte nicht gestartet werden. Versuchen Sie es erneut.",
+    "docNotStarted": "{{docType}} wurde nicht gestartet: {{reason}}",
+    "docNotStartedRetry": "{{docType}} wurde nicht gestartet. Bitte erneut versuchen.",
+    "docStartedRunning": "{{docType}} wurde gestartet und läuft. Ein erneutes Generieren startet nur, was noch nicht gestartet wurde.",
     "researchSuggesting": "Vorschläge werden erstellt…",
     "researchSuggestPick": "Tippen Sie auf einen Vorschlag, um ihn zu übernehmen:",
     "researchSuggestTitle": "Forschungsfragen von der KI aus dem Projekt-Feedback vorschlagen lassen",
@@ -658,5 +937,273 @@
     "featureRequestLink": "Wunsch {{id}}",
     "erasedSummary_one": "{{count, number}} zitierte Bewertung oder Board-Anfrage wurde gelöscht (Rechtsgrundlage erfasst)",
     "erasedSummary_other": "{{count, number}} zitierte Bewertungen oder Board-Anfragen wurden gelöscht (Rechtsgrundlage erfasst)"
+  },
+  "canvas": {
+    "revise": {
+      "addressedBy": {
+        "ai": "Beantwortet durch eine Version, die die KI überarbeitet hat",
+        "user": "Beantwortet durch eine Version, die aus den vorgeschlagenen Änderungen gespeichert wurde"
+      },
+      "addressedIn": "Umgesetzt in v{{version}}",
+      "applied": {
+        "banner_one": "Anhand von {{count, number}} Kommentar überarbeitet als v{{version}}",
+        "banner_other": "Anhand von {{count, number}} Kommentaren überarbeitet als v{{version}}",
+        "reviewAgain": "Erneut prüfen lassen",
+        "status": "Ihre Arbeitsweise lässt die KI schreiben: Sie hat die Überarbeitung als neue Version gespeichert. Rückgängig stellt die vorherige wieder her.",
+        "undo": "Rückgängig",
+        "undoAnyway": "Trotzdem rückgängig machen",
+        "undoFailed": "Die vorherige Version konnte nicht wiederhergestellt werden. Stellen Sie sie über den Verlauf wieder her.",
+        "undoKeep": "Behalten",
+        "undoNewer": "v{{version}} wurde nach dieser Überarbeitung gespeichert. Rückgängig stellt die Version wieder her, von der die Überarbeitung ausging, und entfernt damit auch die seither gespeicherten Änderungen.",
+        "undoing": "Die vorherige Version wird wiederhergestellt…",
+        "undone": "Rückgängig gemacht: Die vorherige Version ist als neue Version wiederhergestellt."
+      },
+      "close": "Schließen",
+      "failed": "Die Überarbeitung anhand der Kommentare ist fehlgeschlagen. Bitte versuchen Sie es erneut.",
+      "filterAddressed": "Umgesetzt",
+      "hint": "Schlägt Änderungen an den Stellen vor, um die es in beantworteten oder gelösten Kommentaren geht, auf Grundlage der Kommentare und der Belege des Dokuments",
+      "noThreads": "Antworten Sie zuerst auf einen Kommentar oder lösen Sie ihn.",
+      "saveFirst": "Speichern oder verwerfen Sie zuerst die übernommenen Änderungen.",
+      "proposal": {
+        "accept": "Annehmen",
+        "acceptAll": "Alle annehmen",
+        "acceptNamed": "Änderung {{position}} annehmen",
+        "added": "Hinzugefügt",
+        "answers": "Beantwortet:",
+        "change": "Änderung {{position}}",
+        "deleted": "(die Stelle wird entfernt)",
+        "dropped_one": "{{count, number}} Vorschlag wurde weggelassen: Seine Stelle steht nicht im Text.",
+        "dropped_other": "{{count, number}} Vorschläge wurden weggelassen: Ihre Stellen stehen nicht im Text.",
+        "intro": "Nehmen Sie jede Änderung an oder lehnen Sie sie ab. Angenommene Änderungen kommen in Ihren Entwurf; Speichern macht daraus eine neue Version.",
+        "listLabel": "Vorgeschlagene Änderungen",
+        "markFailed": "Gespeichert, aber die Kommentare konnten nicht als umgesetzt markiert werden. Bitte versuchen Sie es später erneut.",
+        "markPartial": "Gespeichert, aber einige Kommentare haben ihr Limit an Markierungen erreicht und konnten nicht als umgesetzt markiert werden; die anderen schon. Beginnen Sie für diese einen neuen Kommentar.",
+        "marked_one": "Gespeichert: {{count, number}} Kommentar ist als umgesetzt in v{{version}} markiert.",
+        "marked_other": "Gespeichert: {{count, number}} Kommentare sind als umgesetzt in v{{version}} markiert.",
+        "none": "Aus diesen Kommentaren ließ sich keine Änderung vorschlagen. Die Empfehlungen sagen, was stattdessen zu tun ist.",
+        "reject": "Ablehnen",
+        "rejectAll": "Alle ablehnen",
+        "rejectNamed": "Änderung {{position}} ablehnen",
+        "removed": "Entfernt",
+        "saveNote": "Angenommene Änderungen sind in Ihrem Entwurf. Speichern Sie, um daraus eine neue Version zu machen.",
+        "state": {
+          "accepted": "Angenommen",
+          "addressed": "Gespeichert",
+          "outOfDate": "Veraltet: Die Stelle hat sich geändert",
+          "rejected": "Abgelehnt"
+        },
+        "status_one": "{{count, number}} Änderung vorgeschlagen.",
+        "status_other": "{{count, number}} Änderungen vorgeschlagen.",
+        "title": "Vorgeschlagene Änderungen"
+      },
+      "refused": {
+        "explain": "Es wurde nichts gespeichert: Ihre Änderungen sind noch da. Speichern Sie sie stattdessen als eigene Bearbeitung.",
+        "fallback": "Diese Speicherung konnte nicht als Überarbeitung erfasst werden.",
+        "saveAsOwn": "Als eigene Bearbeitung speichern"
+      },
+      "recommendations": {
+        "listLabel": "Empfehlungen",
+        "status_one": "{{count, number}} Empfehlung. Am Dokument wurde nichts geändert.",
+        "status_other": "{{count, number}} Empfehlungen. Am Dokument wurde nichts geändert.",
+        "title": "Empfehlungen aus den Kommentaren",
+        "why": "Ihre Arbeitsweise mit KI sieht nur Empfehlungen vor: Die KI schreibt dieses Dokument nicht für Sie."
+      },
+      "reviewAgain": "Personas erneut prüfen lassen",
+      "running": "Wird anhand der Kommentare überarbeitet…",
+      "showThread": "Kommentar anzeigen: {{label}}",
+      "threadGone": "(Kommentar gelöscht)"
+    }
+  },
+  "focusGroups": {
+    "intro": "Setzen Sie 2 bis 6 Personas dieses Projekts in ein Panel und geben Sie ihnen ein Thema. In Runde 1 antwortet jede für sich; ab Runde 2 liest jede nach einer Nachfrage der Moderation die Punkte der anderen, anonymisiert, und stimmt zu, widerspricht oder baut darauf auf. Jede Antwort zitiert echte Bewertungen aus den Belegen der Persona, eine Synthese schließt ab. Das läuft im Assistenten.",
+    "needPersonas_one": "Eine Fokusgruppe braucht mindestens {{count, number}} Personas. Erzeugen oder fügen Sie zuerst Personas im Tab Personas hinzu.",
+    "needPersonas_other": "Eine Fokusgruppe braucht mindestens {{count, number}} Personas. Erzeugen oder fügen Sie zuerst Personas im Tab Personas hinzu.",
+    "newGroup": "Neue Fokusgruppe",
+    "personas_one": "Personas: {{count, number}} gewählt, höchstens {{max, number}}",
+    "personas_other": "Personas: {{count, number}} gewählt, höchstens {{max, number}}",
+    "topic": "Thema",
+    "topicHint": "Worüber sollen die Personas sprechen? Das ist die erste Nachricht der Unterhaltung.",
+    "rounds": "Runden",
+    "roundCount_one": "{{count, number}} Runde",
+    "roundCount_other": "{{count, number}} Runden",
+    "roundsHint": "Runde 1 ist unabhängig, sodass keine Antwort an einer anderen ausgerichtet wird. Ab Runde 2 liest jede Persona nach einer Nachfrage der Moderation die Punkte der anderen, anonymisiert.",
+    "documents": "Projektdokumente, die jede Persona liest (höchstens {{max, number}})",
+    "library": "Einträge der Dokumentenbibliothek, die jede Persona liest (höchstens {{max, number}})",
+    "cost": "Etwa {{calls, number}} Aufrufe des Assistentenmodells, rund {{input, number}} Eingabe- und {{output, number}} Ausgabetoken.",
+    "synthetic": "Jede Aussage ist synthetisch und nichts wird zu Feedback; jede Persona zitiert echte Bewertungen, die Sie öffnen können.",
+    "start": "Fokusgruppe starten",
+    "saved": "Gespeicherte Fokusgruppen",
+    "noneSaved": "Noch keine gespeicherte Fokusgruppe. Speichern Sie eine über ihre Synthesekarte im Assistenten."
+  },
+  "validation": {
+    "intro": "Validieren ist der letzte Schritt der Methodik: Testen Sie den Prototyp an den Erfolgskriterien des PRD, zuerst mit Ihren Personas (synthetisch), dann mit echten Testern im Prototyp, und entscheiden Sie nach dem, was echte Tester sagen.",
+    "noPrototype": "Dieses Projekt hat noch keinen Prototyp: Legen Sie die Kriterien jetzt fest und erstellen Sie einen zum Testen.",
+    "readOnly": "Nur die Bearbeiter des Projekts können die Validierung öffnen: Ihre Ergebnisse zitieren, was Tester geschrieben haben.",
+    "loadFailed": "Die Validierung konnte nicht geladen werden. Versuchen Sie es erneut.",
+    "criteria": {
+      "title": "1. Erfolgskriterien",
+      "hint": "Jedes Kriterium ist eine Aussage, die Tester von 1 bis 5 bewerten. Es ist erfüllt, wenn der Durchschnitt echter Tester sein Ziel erreicht (4 von 5, wenn Sie keines festlegen), bei mindestens 5 Antworten.",
+      "text": "Kriterium {{number}}",
+      "target": "Ziel von 5",
+      "add": "Kriterium hinzufügen",
+      "remove": "Kriterium {{number}} entfernen",
+      "save": "Kriterien speichern",
+      "fromPrd": "Aus dem PRD lesen",
+      "reading": "Das PRD wird gelesen…",
+      "replaceConfirm": "Die gespeicherten Kriterien durch die aus dem PRD gelesenen ersetzen?"
+    },
+    "plan": {
+      "title": "2. Validierungsplan",
+      "hint": "Ein Interviewleitfaden mit neutralen Fragen je Kriterium, mit einer Nachfrage für jede Persona, und ein Testskript mit Aufgaben, die im Prototyp ausprobiert werden. Ein KI-Aufruf, oder schreiben Sie ihn selbst.",
+      "ai": "Plan mit KI schreiben",
+      "blank": "Selbst schreiben",
+      "writing": "Der Plan wird geschrieben…",
+      "open": "Plan öffnen"
+    },
+    "card": {
+      "title": "3. Echte Tester",
+      "hint": "Der Prototyp zeigt Testern eine Karte „Erzählen Sie uns, wie es lief“: für jede Aufgabe „Konnten Sie das tun?“, wie einfach es war, eine Bewertung je Kriterium und was gefehlt hat. Ihre Antworten sind Kundenfeedback; Pins bleiben Pins.",
+      "task": "Aufgabe {{number}}",
+      "addTask": "Aufgabe hinzufügen",
+      "removeTask": "Aufgabe {{number}} entfernen",
+      "open": "Die Karte im Prototyp zeigen",
+      "save": "Karte speichern",
+      "live": "Die Karte ist im eigenen Feedbackformular des Prototyps aktiv (Revision {{revision, number}}).",
+      "closed": "Die Karte ist gespeichert, wird aber nicht gezeigt.",
+      "stale": "Die Kriterien oder Aufgaben haben sich seit dem Speichern der Karte geändert: Speichern Sie sie erneut.",
+      "newerVersion": "Eine neuere Version des Prototyps zeigt keine Karte: Speichern Sie die Karte, um sie dorthin zu verschieben (auf dieser Version wird sie geschlossen).",
+      "oldWidget": "Diese Prototypversion ist älter als die Karte, ihr Widget kann sie nicht zeigen: Speichern Sie ihre Führung oder erstellen Sie sie neu und speichern Sie dann die Karte."
+    },
+    "synthetic": {
+      "title": "Synthetischer Lauf mit Personas",
+      "label": "Synthetisch",
+      "hint": "Personas probieren das Testskript auf den Bildschirmen des Prototyps aus. Synthetisch: nie Antworten von Testern und nie dafür gezählt, dass ein Kriterium erfüllt ist.",
+      "run": "Mit Personas ausführen",
+      "running": "Die Personas probieren den Prototyp aus…",
+      "lastRun": "Letzter Lauf am {{date}} mit {{personas, number}} Personas."
+    },
+    "results": {
+      "title": "Ergebnisse",
+      "responses": "Antworten echter Tester: {{n, number}}",
+      "criterion": "Kriterium",
+      "target": "Ziel",
+      "real": "Echte Tester",
+      "status": "Status",
+      "personas": "Personas",
+      "average": "{{average}} von 5 ({{n, number}})",
+      "noAnswers": "Noch keine Antworten",
+      "met": "Erfüllt",
+      "not_met": "Nicht erfüllt",
+      "not_enough_data": "Zu wenige Daten",
+      "task": "Aufgaben",
+      "rate": "{{percent}} % konnten es ({{n, number}})",
+      "personasDone": "{{completed, number}} von {{total, number}} Personas haben sie erledigt",
+      "ces": "Aufwand (CES): {{average}} von 7 von {{n, number}} Testern",
+      "missing": "Was hat gefehlt?",
+      "noMissing": "Noch keine Antworten."
+    },
+    "report": {
+      "title": "4. Bericht und Entscheidung",
+      "hint": "Der Bericht beurteilt jedes Kriterium nur anhand echter Tester, mit dem synthetischen Lauf daneben, und bietet dann die vorausgefüllte Entscheidung an. Ein KI-Aufruf für seine Zusammenfassung.",
+      "write": "Bericht schreiben",
+      "writing": "Der Bericht wird geschrieben…",
+      "open": "Bericht öffnen",
+      "decide": "Entscheidung anlegen"
+    }
+  },
+  "voice": {
+    "talk": "Sprechen",
+    "talkTo": "Mit {{name}} per Sprache sprechen",
+    "consent": {
+      "title": "Mit {{name}} sprechen",
+      "transcript": "Das Transkript des Gesprächs wird als Dokument dieses Projekts gespeichert. Die Audioaufnahme wird nie gespeichert.",
+      "synthetic": "{{name}} spricht mit einer synthetischen Stimme: eine KI-Persona aus echten Kundenbewertungen, kein Kunde. Was sie sagt, ist eine Hypothese zum Prüfen, nie Feedback.",
+      "budget": "Verbleibende Sprachminuten in diesem Monat: {{minutes}}. Eine Sitzung dauert höchstens {{session}} Min. und kostet etwa {{cost}} pro Minute.",
+      "sessionsToday": "Sitzungen, die Sie heute noch starten können: {{left}}",
+      "language": "Die Sprachfunktion spricht Ihre Oberflächensprache noch nicht. Sprechen Sie {{supported}}, und die Persona folgt Ihnen.",
+      "headphones": "Verwenden Sie Kopfhörer, damit die Persona sich nicht selbst hört.",
+      "agree": "Ich habe verstanden und bin einverstanden, dass das Transkript gespeichert wird",
+      "start": "Gespräch starten",
+      "starting": "Wird gestartet…",
+      "cancel": "Abbrechen",
+      "loading": "Verbleibende Sprachminuten werden geprüft…",
+      "loadFailed": "Es konnte nicht geprüft werden, ob die Sprachfunktion verfügbar ist. Bitte erneut versuchen.",
+      "off": "Die Sprachfunktion ist in dieser Bereitstellung nicht aktiviert.",
+      "noMinutes": "Die Sprachminuten dieses Monats sind aufgebraucht.",
+      "noSessions": "Sie haben alle heutigen Sprachsitzungen genutzt.",
+      "errors": {
+        "microphone": "Das Mikrofon konnte nicht verwendet werden. Erlauben Sie es für diese Website in Ihrem Browser und versuchen Sie es erneut.",
+        "rateLimited": "In der letzten Minute wurden mehrere Sitzungen gestartet. Warten Sie kurz und versuchen Sie es dann erneut.",
+        "dailyLimit": "Sie haben alle heutigen Sprachsitzungen genutzt.",
+        "busy": "Die Sprachfunktion ist ausgelastet: Zu viele Gespräche laufen gerade. Versuchen Sie es in einigen Minuten erneut.",
+        "budgetExhausted": "Die Sprachminuten dieses Monats sind aufgebraucht.",
+        "voiceOff": "Die Sprachfunktion ist in dieser Bereitstellung nicht aktiviert.",
+        "generic": "Die Sitzung konnte nicht gestartet werden. Bitte erneut versuchen."
+      }
+    },
+    "session": {
+      "title": "Gespräch mit {{name}}",
+      "synthetic": "Synthetische Stimme",
+      "syntheticNote": "Eine KI-Persona, die aus echten Bewertungen spricht, kein Kunde. Nichts, was sie sagt, wird zu Feedback, und die Audioaufnahme wird nie gespeichert.",
+      "connecting": "Verbindung wird hergestellt…",
+      "live": "Live: Sprechen Sie, wann Sie möchten, und unterbrechen Sie die Persona jederzeit.",
+      "ending": "Sitzung wird beendet…",
+      "you": "Sie",
+      "interrupted": "unterbrochen",
+      "captions": "Live-Untertitel",
+      "noCaptions": "Hier erscheinen die Untertitel beider Seiten.",
+      "micLevel": "Mikrofonpegel",
+      "time": "Zeit:",
+      "cost": "Bisherige Kosten:",
+      "minutesLeft": "Verbleibende Minuten in diesem Monat:",
+      "end": "Beenden",
+      "close": "Schließen",
+      "notice": {
+        "timeAlmostUp": "Noch eine Minute in dieser Sitzung.",
+        "budgetAlmostUp": "Die Sprachminuten dieses Monats sind fast aufgebraucht.",
+        "wrappingUp": "Die Zeit ist um: Die Persona verabschiedet sich."
+      },
+      "ended": {
+        "byPerson": "Sie haben die Sitzung beendet.",
+        "sessionLimit": "Die Sitzung hat ihr Zeitlimit erreicht.",
+        "costLimit": "Diese Sitzung hat ihr Kostenlimit erreicht.",
+        "budget": "Die Sprachminuten dieses Monats sind aufgebraucht.",
+        "busy": "Die Sprachfunktion ist gerade ausgelastet. Versuchen Sie es in einigen Minuten erneut.",
+        "error": "Die Sitzung wurde wegen eines Fehlers beendet.",
+        "disconnected": "Die Verbindung wurde unterbrochen.",
+        "refused": "Der Sitzungslink war abgelaufen oder wurde bereits verwendet. Starten Sie eine neue Sitzung."
+      },
+      "filing": "Transkript wird abgelegt…",
+      "filed": "Das Transkript ist als Dokument dieses Projekts gespeichert.",
+      "filedFailed": "Das Transkript konnte nicht abgelegt werden.",
+      "endFailed": "Das Ende der Sitzung konnte nicht erfasst werden, daher wurde das Transkript nicht abgelegt.",
+      "openTranscript": "Transkript öffnen",
+      "saveToLibrary": "In der Bibliothek speichern",
+      "savingToLibrary": "Wird in der Bibliothek gespeichert…",
+      "savedToLibrary": "In der Bibliothek gespeichert.",
+      "savedToLibraryUnlinked": "In der Bibliothek gespeichert, ohne Verknüpfung mit diesem Projekt: Die Bibliothek eines Workspaces kann noch keine Projekte verknüpfen.",
+      "libraryFailed": "Es konnte nicht in der Bibliothek gespeichert werden."
+    },
+    "product": {
+      "consent": {
+        "title": "Im Gespräch klären",
+        "transcript": "Das Transkript des Gesprächs wird als Quelle dieses Projekts gespeichert, personenbezogene Daten in Ihren Antworten geschwärzt. Die Audioaufnahme wird nie gespeichert.",
+        "interviewer": "Ein KI-Interviewer stellt die Fragen laut, und Sie antworten für Ihr Produkt. Es ist eine KI, keine Person.",
+        "language": "Die Sprachfunktion spricht Ihre Oberflächensprache noch nicht. Sprechen Sie {{supported}}, und der Interviewer folgt Ihnen.",
+        "headphones": "Verwenden Sie Kopfhörer, damit der Interviewer sich nicht selbst hört.",
+        "sourcesFull": "Dieses Projekt hat bereits 20 Quellen, das Maximum, daher könnte das Interview nicht als Quelle gespeichert werden. Löschen Sie zuerst eine Quelle und sprechen Sie dann darüber."
+      },
+      "session": {
+        "title": "Produktinterview",
+        "badge": "KI-Interviewer",
+        "note": "Eine KI stellt die Fragen. Ihre Antworten werden eine Quelle dieses Projekts; die Audioaufnahme wird nie gespeichert.",
+        "interviewer": "Interviewer",
+        "saving": "Ihre Antworten werden als Quelle gespeichert…",
+        "saved": "Ihre Antworten sind als Quelle dieses Projekts gespeichert. Lesen Sie erneut aus, um sie zu nutzen.",
+        "savedOverCap": "Ihre Antworten sind als Quelle dieses Projekts gespeichert. Während des Interviews wurden Quellen hinzugefügt, daher hat das Projekt jetzt mehr als 20: Löschen Sie eine, bevor Sie eine weitere hinzufügen.",
+        "nothingSaved": "Es wurde nichts gesagt, daher wurde nichts gespeichert.",
+        "savedFailed": "Ihre Antworten konnten nicht gespeichert werden."
+      }
+    }
   }
 }

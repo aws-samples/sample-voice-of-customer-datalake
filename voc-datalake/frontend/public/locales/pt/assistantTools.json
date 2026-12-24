@@ -31,7 +31,7 @@
     },
     "openScraper": "Abrir este scraper na página Fontes de dados",
     "openScrapers": "Abrir a página Fontes de dados",
-    "openUsers": "Abrir Privacidade e acesso → Usuários",
+    "openUsers": "Abrir Administração → Privacidade e acesso → Usuários",
     "approvePlan": "Aprovar e executar",
     "change": "Alterar",
     "changeLabel": "O que deve mudar?",
@@ -40,6 +40,8 @@
     "openFeedback": "Abrir a lista de feedback",
     "openRadar": "Abrir Radar",
     "openRadarSettings": "Abrir Administração → Fontes → Radar",
+    "openCategories": "Abrir Administração → Taxonomia → Categorias",
+    "openWorkspaceCategories": "Abrir Configurações do espaço de trabalho → Categorias",
     "approveCreate": "Aprovar e criar",
     "openForm": "Abrir o formulário no editor"
   },
@@ -90,14 +92,7 @@
     "unknownCategory": "A categoria “{{category}}” não está entre as que você pode ver — a alteração será recusada.",
     "brandMerged": "Configurações após salvar (campos não mencionados mantêm o valor atual):",
     "diff": {
-      "label": "Alterações no documento",
-      "stats": "{{added, number}} linhas adicionadas, {{removed, number}} linhas removidas",
-      "unchanged": "… {{n, number}} linhas inalteradas …",
-      "same": "Inalterado:",
-      "add": "Adicionado:",
-      "del": "Removido:",
       "noChanges": "O conteúdo proposto é idêntico ao documento atual.",
-      "tooLarge": "O documento é grande demais para comparar linha a linha. Exibindo o início de cada versão.",
       "currentUnavailable": "Não foi possível carregar o documento atual. Conteúdo proposto:"
     },
     "job": {
@@ -150,6 +145,9 @@
     },
     "workflow": {
       "unchanged": "A definição proposta é idêntica à atual.",
+      "budgetSet": "Orçamento mensal definido em {{now}}",
+      "budgetChanged": "Orçamento mensal: {{was}} → {{now}}",
+      "budgetRemoved": "Orçamento mensal removido (era {{was}})",
       "meta": "Alterado: {{fields}}",
       "addedSteps": "Etapas adicionadas",
       "removedSteps": "Etapas removidas",
@@ -163,6 +161,52 @@
       "revision": "{{name}}: revisão {{from}} → {{to}}",
       "stale": "Esta proposta foi criada sobre a revisão {{expected}}, mas a atual é {{current}} — o salvamento será recusado; peça ao assistente para recriá-la.",
       "counts": "{{nodes, number}} etapas, {{edges, number}} setas, {{loops, number}} loops"
+    },
+    "knowledgeRefresh": {
+      "label": "A atualização do pacote de conhecimento",
+      "actionLabel": "Ação",
+      "action": "Iniciar uma execução do fluxo Understand the repository. Até que o ambiente de execução siga as etapas de um fluxo, a execução ainda não percorre nada nem redige nenhum pacote de conhecimento; a estimativa é o que os limites permitem.",
+      "repository": "Conexão do repositório",
+      "commit": "Commit",
+      "head": "O commit mais recente do branch padrão",
+      "commitHint": "Insira o ID completo do commit mais recente do branch padrão: esta implantação ainda não consegue ler o branch.",
+      "flow": "Fluxo",
+      "flowName": "{{name}}, revisão {{revision, number}}",
+      "estimateLabel": "Estimativa",
+      "estimate": "Cerca de {{minutes, number}} minutos e cerca de {{cost}} de tempo de sessão dos agentes",
+      "estimateBasis": "Uma estimativa: o fluxo percorre no máximo {{shards, number}} fragmentos por execução, cerca de {{seconds, number}} segundos cada, e depois redige por cerca de {{draft, number}} minutos. Ela conta {{sessions, number}} sessões de agente (a coordenação da execução e uma para cada etapa de agente, de {{vcpus, number}} vCPU e {{gb, number}} GB cada) durante toda a execução, a cerca de {{rate}} por hora cada nas tarifas publicadas do AgentCore. Os tokens do modelo são cobrados à parte, e a execução para nos limites de custo e de tokens.",
+      "asYou": "Aprovar inicia a execução em seu nome, e a execução registra que foi você quem a iniciou.",
+      "moduleOff": "Esta implantação não tem o módulo de engenharia, por isso não pode ser aprovada. Você ainda pode recusá-la.",
+      "readFailed": "Não foi possível ler os fluxos salvos, por isso não pode ser aprovada. Recuse e peça novamente.",
+      "looking": "Procurando o fluxo Understand salvo…",
+      "notSaved": "Ainda não há um fluxo Understand salvo, por isso o pacote de conhecimento de {{connection}} não pode ser atualizado.",
+      "createNote": "Aprovar salva o fluxo Understand a partir do modelo e não inicia nada. Depois, peça novamente ao assistente para iniciar a atualização."
+    },
+    "saveCategories": {
+      "label": "As categorias a adicionar",
+      "reading": "Lendo as categorias configuradas agora…",
+      "readFailed": "Não foi possível ler as categorias configuradas agora, então Aprovar não salva nada. Recuse e peça novamente mais tarde.",
+      "noneConfigured": "Ainda não há categorias configuradas: estas passam a ser as categorias em que as novas avaliações são classificadas.",
+      "someConfigured": "Categorias configuradas agora: {{number, number}}. Estas são adicionadas depois delas, e nenhuma delas muda.",
+      "category": "Categoria {{number, number}}",
+      "labelField": "Rótulo",
+      "storedAs": "Salva como {{name}}",
+      "productField": "Produto ou área (opcional)",
+      "subcategories": "Subcategorias",
+      "subcategoryField": "Subcategoria {{number, number}}",
+      "removeSubcategory": "Remover a subcategoria {{label}}",
+      "addSubcategory": "Adicionar uma subcategoria",
+      "removeCategory": "Deixar de fora {{label}}",
+      "fixFirst": "Corrija os campos marcados para aprovar.",
+      "intoWorkspace": "Aprovar as adiciona às categorias deste espaço de trabalho. As novas avaliações são classificadas nelas; as que já existem só mudam com um reprocessamento.",
+      "intoDeployment": "Aprovar as adiciona às categorias da implantação (fora de todos os espaços de trabalho). As novas avaliações são classificadas nelas; as que já existem só mudam com um reprocessamento.",
+      "problems": {
+        "label": "De 1 a 64 caracteres, sem \"#\".",
+        "product": "No máximo 120 caracteres.",
+        "repeated": "Este nome aparece duas vezes: use cada nome uma só vez.",
+        "taken": "Já existe uma categoria configurada com este nome: deixe-a de fora.",
+        "none": "Mantenha pelo menos uma categoria."
+      }
     },
     "radar": {
       "notTracked": "Não acompanhada",
@@ -274,6 +318,8 @@
       "goal": "Objetivo",
       "result": {
         "label": "Resultado",
+        "picked": "Opção escolhida",
+        "why": "Por quê",
         "showMore": "Mostrar o resultado completo",
         "showLess": "Mostrar menos",
         "none": "Esta etapa terminou sem guardar nenhum resultado."
@@ -289,10 +335,17 @@
       "invalid": "Este plano tem problemas e não será iniciado:",
       "runsInBackground": "Ao aprovar, cada etapa é executada em segundo plano, como mostrado. Uma alteração diferente, ou uma etapa marcada “perguntará de novo”, pede sua confirmação antes. Enquanto isso, você pode fechar o navegador.",
       "think": "Análise com as ferramentas somente leitura desta página",
+      "chooseFrom": "Escolhe uma destas opções aprovadas:",
+      "choiceList": "Opções aprovadas",
+      "choiceFields": {
+        "feature_idea": "Ideia de funcionalidade",
+        "custom_instructions": "Instruções para as personas"
+      },
       "waitFor": {
         "source_run": "Aguarda a importação terminar",
         "project_job": "Aguarda a tarefa do projeto terminar",
-        "scraper_run": "Aguarda a execução do scraper terminar"
+        "scraper_run": "Aguarda a execução do scraper terminar",
+        "agent_run": "Aguarda a execução do agente terminar"
       },
       "kinds": {
         "write": "Alteração",
@@ -308,7 +361,7 @@
         "scrapers": "Fontes de dados",
         "settings": "Configurações",
         "memory": "Memória",
-        "agents": "Agentes",
+        "agents": "Orquestração de agentes",
         "company": "Empresa"
       }
     },
@@ -345,6 +398,26 @@
       "onNote": "As importações agendadas voltam a rodar e um disjuntor acionado é fechado.",
       "offNote": "As importações agendadas param. Nada do que já foi importado muda."
     },
+    "prototypeDraft": {
+      "prototype": "Protótipo:",
+      "instruction": "Instrução que o rascunho recebe",
+      "note": "Isto só cria um rascunho. Ele aparece na página do protótipo quando fica pronto, e nada é salvo até você aplicá-lo lá.",
+      "pins_one": "{{count, number}} pin de tester selecionado",
+      "pins_many": "{{count, number}} de pins de testers selecionados",
+      "pins_other": "{{count, number}} pins de testers selecionados",
+      "noScreen": "(sem tela)",
+      "pinsInstruction": "Só os IDs dos pins são enviados: o servidor lê esses pins e escreve a instrução (incorporar o feedback selecionado dos testers, respondido por pin: feito ou não feito)."
+    },
+    "walkthrough": {
+      "remove": "O tour guiado é removido.",
+      "step": "Passo {{n}} de {{total}}",
+      "position": "uma posição em {{screen}}",
+      "thisScreen": "esta tela",
+      "replaces_one": "Substitui a {{count, number}} etapa salva.",
+      "replaces_many": "Substitui as {{count, number}} de etapas salvas.",
+      "replaces_other": "Substitui as {{count, number}} etapas salvas.",
+      "note": "Salvar cria uma nova versão do protótipo; quem abrir verá os passos."
+    },
     "feedbackFormDraft": {
       "label": "O formulário redigido",
       "name": "Nome",
@@ -367,6 +440,7 @@
       "remove": "Remover",
       "removeAddress": "Remover o endereço {{url}}",
       "createsOff": "Aprovar cria o formulário desativado: nada fica público até você publicá-lo.",
+      "notAllowed": "Somente editores e administradores podem criar formulários. Você ainda pode recusar.",
       "openInBuilder": "Abrir no editor",
       "notAForm": "O rascunho não é um formulário que este app consiga ler.",
       "questionCount_one": "{{count, number}} pergunta",
@@ -476,6 +550,12 @@
     "update_company_memory": {
       "title": "Alterar uma memória da empresa"
     },
+    "save_categories": {
+      "title": "Adicionar categorias",
+      "titleWith_one": "Adicionar {{count, number}} categoria",
+      "titleWith_other": "Adicionar {{count, number}} categorias",
+      "titleWith_many": "Adicionar {{count, number}} categorias"
+    },
     "forget_memory": {
       "title": "Esquecer uma memória"
     },
@@ -518,6 +598,10 @@
     },
     "duplicate_workflow": {
       "title": "Duplicar um fluxo de trabalho"
+    },
+    "propose_knowledge_refresh": {
+      "title": "Atualizar um pacote de conhecimento",
+      "titleWith": "Atualizar o pacote de conhecimento de {{connection}}"
     },
     "update_company_context": {
       "title": "Alterar a visão e os objetivos da empresa"
@@ -578,6 +662,13 @@
       "titleWith_one": "Criar {{count, number}} usuário",
       "titleWith_other": "Criar {{count, number}} usuários",
       "titleWith_many": "Criar {{count, number}} usuários"
+    },
+    "draft_prototype_revision": {
+      "title": "Rascunhar uma revisão do protótipo"
+    },
+    "set_prototype_walkthrough": {
+      "title": "Salvar um tour guiado do protótipo",
+      "titleRemove": "Remover o tour guiado do protótipo"
     },
     "draft_feedback_form": {
       "title": "Criar um formulário de opinião",

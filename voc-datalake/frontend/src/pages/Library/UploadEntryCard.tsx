@@ -13,7 +13,7 @@ import { formatFileSize } from '../../utils/file'
 import { formatPercent } from '../../utils/numberFormat'
 import { ACCEPTED_EXTENSIONS, MAX_TAGS, MAX_TAG_CHARS, librarySlug } from './libraryFormats'
 import type { FileCheck } from './libraryFormats'
-import { failureText } from './libraryErrors'
+import { libraryFailureText } from './libraryErrors'
 import { fieldProblem } from './useLibraryUpload'
 import type { DraftFields, FieldProblem, UploadEntry } from './useLibraryUpload'
 
@@ -63,7 +63,7 @@ function PhaseLine({ entry }: Readonly<{ entry: UploadEntry }>) {
       return (
         <p role="alert" className="flex items-start gap-1 text-[12px] text-danger">
           <AlertCircle size={12} className="mt-0.5 shrink-0" aria-hidden="true" />
-          {failureText(t, entry.failure ?? 'other')}
+          {libraryFailureText(t, entry.failure ?? 'other')}
         </p>
       )
   }

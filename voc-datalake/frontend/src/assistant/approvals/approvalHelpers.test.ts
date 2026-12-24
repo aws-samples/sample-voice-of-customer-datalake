@@ -52,9 +52,9 @@ describe('approval gate', () => {
     ['unconfirmed destructive', { confirmed: false }],
     ['expired', { expiry: { expired: true, remainingMs: 0 } }],
     ['admin-blocked', { adminBlocked: true }],
+    ['held by its preview', { held: true }],
     ['disabled', { disabled: true }],
     ['already executing', { phase: 'executing' }],
-    ['held by its preview', { held: true }],
     ['unknown tool', { definition: undefined }],
     ['invalid args', { check: { ok: false, problems: [] } }],
   ])('refuses when %s', (_label, change) => {

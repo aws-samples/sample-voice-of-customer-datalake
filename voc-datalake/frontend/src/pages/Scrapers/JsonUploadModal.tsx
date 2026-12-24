@@ -10,25 +10,36 @@ import {
 } from 'react'
 import { useTranslation } from 'react-i18next'
 import { scrapersApi } from '../../api/scrapersApi'
+import { useRefreshImportHistory } from '../../api/importHistoryApi'
 import { useInvalidateFeedbackData } from '../../api/invalidateFeedbackData'
 import {
-  parseJsonFeedback, downloadJsonTemplate, validateFileBasics,
+  filePositions, parseJsonFeedback, downloadJsonTemplate, validateFileBasics,
 } from './jsonUploadSchema'
 import type { JsonFeedbackItem, SkippedItem } from './jsonUploadSchema'
 import ModalShell from '../../components/ModalShell/ModalShell'
 import SourceDialogHeader from './SourceDialogHeader'
 import JsonSkippedItems from './JsonSkippedItems'
+import UnredactedRows from './UnredactedRows'
 import RadarSourcePicker from './RadarSourcePicker'
+import ImportPolicyNote from './ImportPolicyNote'
 import { useRadarBrandLabel } from './useRadarBrands'
+import { Tooltip } from '../../components/Tooltip/Tooltip'
 
 // ============================================
 // Sub-components
 // ============================================
 
+/** The items the server left out for their redaction (7.71.04): how many, and the named ones by file position. */
+interface LeftOut {
+  readonly count: number
+  readonly names: readonly string[]
+}
+
 function SuccessView({
-  count, radarKey, onClose,
+  count, leftOut, radarKey, onClose,
 }: Readonly<{
   count: number;
+  leftOut: LeftOut | null;
   /** The Radar brand key the items went to, `''` for our own feedback. */
   radarKey: string;
   onClose: () => void
@@ -42,6 +53,7 @@ function SuccessView({
       <p className="text-sm text-muted mb-6">
         {radarBrand === undefined ? t('jsonUpload.pipelineNote') : t('csvUpload.pipelineNoteRadar', { brand: radarBrand })}
       </p>
+      {leftOut === null ? null : <UnredactedRows count={leftOut.count} names={leftOut.names} noun="items" />}
       <button onClick={onClose} className="btn btn-primary">{t('jsonUpload.done')}</button>
     </div>
   )
@@ -64,6 +76,7 @@ function FormatGuide() {
         <p><span className="font-medium text-text">timestamp</span> — {t('jsonUpload.fieldTimestamp')}</p>
         <p><span className="text-muted">{t('jsonUpload.optionalFields')}</span></p>
         <p className="text-muted">{t('jsonUpload.templateNote')}</p>
+        <ImportPolicyNote className="text-muted" />
       </div>
     </div>
   )
@@ -144,10 +157,12 @@ function DropZone({
     </button>
     {/* A sibling, not a child: a button inside a button is invalid HTML. */}
     {hasFile ? (
-      <button type="button" onClick={onReset} aria-label={t('jsonUpload.removeFile')} title={t('jsonUpload.removeFile')}
-        className="icon-btn absolute right-3 top-1/2 -translate-y-1/2">
-        <Trash2 size={14} className="text-muted" aria-hidden="true" />
-      </button>
+      <Tooltip kind="label" content={t('jsonUpload.removeFile')}>
+        <button type="button" onClick={onReset} aria-label={t('jsonUpload.removeFile')}
+          className="icon-btn absolute right-3 top-1/2 -translate-y-1/2">
+          <Trash2 size={14} className="text-muted" aria-hidden="true" />
+        </button>
+      </Tooltip>
     ) : null}
     </div>
   )
@@ -195,7 +210,8 @@ export default function JsonUploadModal({
   const [isUploading, setIsUploading] = useState(false)
   const [uploadResult, setUploadResult] = useState<{
     success: boolean;
-    count: number
+    count: number;
+    leftOut: LeftOut | null
   } | null>(null)
   const [uploadError, setUploadError] = useState<string | null>(null)
   const [isDragging, setIsDragging] = useState(false)
@@ -203,6 +219,7 @@ export default function JsonUploadModal({
   const [radarKey, setRadarKey] = useState('')
   const fileInputRef = useRef<HTMLInputElement>(null)
   const invalidateFeedbackData = useInvalidateFeedbackData()
+  const refreshImportHistory = useRefreshImportHistory()
 
   const reset = useCallback(() => {
     setItems([]); setSkipped([]); setValidationErrors([]); setFileName(null)
@@ -261,9 +278,11 @@ export default function JsonUploadModal({
     try {
       const result = await scrapersApi.uploadJsonFeedback(items.map((item) => ({ ...item })), undefined, radarKey === '' ? undefined : radarKey)
       if (result.success) {
+        const left = result.redaction_unavailable
         setUploadResult({
           success: true,
           count: result.imported_count,
+          leftOut: left === undefined ? null : { count: left.count, names: filePositions(left.rows, skipped).map(String) },
         })
         invalidateFeedbackData({ afterIngest: true })
       } else {
@@ -273,6 +292,7 @@ export default function JsonUploadModal({
       setUploadError(err instanceof Error ? err.message : 'Import failed')
     } finally {
       setIsUploading(false)
+      refreshImportHistory() // the upload's run, done or failed, behind the dialog still open
     }
   }
 
@@ -284,7 +304,7 @@ export default function JsonUploadModal({
     <ModalShell isOpen onClose={handleClose} ariaLabelledBy={titleId} dismissable={!isUploading} panelClassName="max-w-2xl max-h-[90vh]">
         <SourceDialogHeader titleId={titleId} title={t('jsonUpload.title')} icon={FileJson} onClose={handleClose} />
         <div className="dialog-body space-y-4">
-          {uploadResult?.success === true ? <SuccessView count={uploadResult.count} radarKey={radarKey} onClose={handleClose} /> : (
+          {uploadResult?.success === true ? <SuccessView count={uploadResult.count} leftOut={uploadResult.leftOut} radarKey={radarKey} onClose={handleClose} /> : (
             <>
               <FormatGuide />
               <RadarSourcePicker value={radarKey} onChange={setRadarKey} disabled={isUploading} />

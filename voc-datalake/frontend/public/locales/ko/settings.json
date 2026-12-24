@@ -35,9 +35,44 @@
       }
     },
     "automaticOption": "자동 — {{model}}",
+    "check": {
+      "checkedAt": "이 계정이 호출할 수 있는 모델을 마지막으로 검사한 시각: {{when}}.",
+      "expired": "마지막 검사 {{when}}, 하루 이상 전: 통과한 모델은 다음 검사까지 유지됩니다.",
+      "never": "이 릴리스의 검사가 아직 없습니다: 완료될 때까지 모든 모델이 제공됩니다.",
+      "otherRelease": "저장된 검사는 이전 릴리스의 것입니다: 이 릴리스의 검사가 완료될 때까지 모든 모델이 제공됩니다.",
+      "unread": "지금은 검사를 읽을 수 없습니다: 목록은 이 서버가 마지막으로 읽은 내용입니다.",
+      "enforcementOff": "이 배포에서는 모델 검사가 꺼져 있습니다: 모든 모델이 제공되고 실행됩니다.",
+      "underWay": "검사가 진행 중입니다.",
+      "checkAgain": "다시 검사",
+      "started": "검사를 시작했습니다: 완료되면 목록이 업데이트됩니다.",
+      "alreadyRunning": "이미 검사가 진행 중입니다.",
+      "notStarted": "검사를 시작할 수 없습니다. 1분 후에 다시 시도하세요.",
+      "fallsTo": "{{from}}은(는) 지금 모델 검사를 통과하지 못합니다: 이 기능은 {{to}}을(를) 사용합니다.",
+      "fallsToNothing": "{{from}}은(는) 지금 모델 검사를 통과하지 못하며, 대체 모델도 통과하지 못합니다: 이 기능의 호출은 거부됩니다.",
+      "why": "이유: {{why}}",
+      "defaultUnusable": "이 기능의 기본 모델도 대체 모델도 지금 모델 검사를 통과하지 못합니다: 호출은 거부됩니다.",
+      "notConfirmed": "{{model}}은(는) 확인되지 않았습니다: 검사에서 지금은 명확한 결과를 얻지 못해 계속 제공됩니다.",
+      "notChecked": "{{model}}은(는) 사용자의 자체 모델입니다: 모델 검사가 테스트하지 않습니다.",
+      "notPassingOption": "{{model}} (지금 모델 검사를 통과하지 못함)"
+    },
+    "custom": {
+      "badge": "내 모델",
+      "euBadge": "EU 내 처리",
+      "runsIn": "{{regions}}에서 실행 · {{source}}",
+      "runsAnywhere": "모든 상용 AWS 리전에서 실행 · {{source}}",
+      "source": {
+        "model": "Bedrock 모델",
+        "profile": "추론 프로필",
+        "imported": "가져온 모델"
+      },
+      "price": "100만 토큰당 {{in}} / {{out}} USD (입력 / 출력)",
+      "claudeTuned": "프롬프트는 Claude에 맞춰져 있습니다. 이 기능에서 이 모델의 답변을 확인한 뒤 사용하세요.",
+      "coldStart": "가져온 모델은 0으로 축소됩니다. 잠시 사용하지 않으면 첫 요청에 수십 초에서 몇 분이 걸릴 수 있습니다."
+    },
     "groupOther": "기타 모델",
+    "groupCustom": "내 모델",
     "groupRecommended": "권장",
-    "intro": "각 AI 기능을 구동할 Claude 모델을 선택하거나, 자동으로 두어 각 기능에 맞게 조정된 기본값을 사용하세요. 실행 중인 함수는 1분 이내에 변경 사항을 반영합니다.",
+    "intro": "각 AI 기능을 구동할 모델(Claude, 또는 Bedrock 웹 검색 인덱스에서 읽는 리뷰 페이지에는 OpenAI GPT)을 선택하거나, 자동으로 두어 각 기능에 맞게 조정된 기본값을 사용하세요. 실행 중인 함수는 1분 이내에 변경 사항을 반영합니다.",
     "loadFailed": "모델 설정을 불러오지 못했습니다.",
     "loading": "모델을 불러오는 중...",
     "saveFailed": "모델 선택을 저장하지 못했습니다. 다시 시도하세요.",
@@ -50,6 +85,10 @@
       "documents": {
         "description": "PRD, PR/FAQ, 페르소나, 리서치 보고서",
         "label": "문서 생성"
+      },
+      "product_extract": {
+        "description": "프로젝트의 제품 소스(문서, 링크, 이미지, 답변)를 읽고 제품 설명을 제안합니다",
+        "label": "제품 설명 추출"
       },
       "enrichment": {
         "description": "수집된 모든 항목의 감성, 카테고리, 긴급도",
@@ -82,6 +121,10 @@
       "agent_persona": {
         "label": "페르소나 패널",
         "description": "실행 중 문서와 프로토타입을 평가하고 이의를 제기하는 페르소나"
+      },
+      "web_reviews_search": {
+        "label": "리뷰 페이지: Bedrock 웹 검색",
+        "description": "Amazon Bedrock 웹 검색 인덱스에서 OpenAI GPT 모델로 리뷰 페이지를 읽습니다. 용량이 없는 모델은 다음 모델에 페이지를 넘깁니다"
       }
     },
     "title": "AI 모델",
@@ -89,6 +132,14 @@
       "test": "테스트",
       "testTitle": "{{surface}}용으로 {{model}}에 테스트 요청 1건 보내기",
       "testing": "테스트 중...",
+      "probe": {
+        "json": "JSON 확인",
+        "tools": "도구 확인",
+        "jsonTitle": "{{model}}에 JSON 객체를 한 번 요청",
+        "toolsTitle": "{{model}}에 도구 호출을 한 번 요청",
+        "jsonResult": "JSON 확인 결과",
+        "toolsResult": "도구 확인 결과"
+      },
       "notTested": "테스트 안 함",
       "unsaved": "저장되지 않은 변경 사항",
       "save": "저장",
@@ -115,6 +166,7 @@
         "throttled": "제한됨",
         "not_ready": "준비되지 않음",
         "unavailable": "일시적으로 사용 불가",
+        "probe_failed": "확인 실패",
         "error": "오류"
       },
       "detail": {
@@ -125,6 +177,7 @@
         "throttled": "모델이 지금 요청을 제한하고 있습니다. 잠시 후 다시 시도하세요.",
         "not_ready": "모델이 아직 준비되지 않았습니다. 몇 분 후 다시 시도하세요.",
         "unavailable": "모델을 일시적으로 사용할 수 없습니다. 나중에 다시 시도하세요.",
+        "probe_failed": "모델이 응답했지만 확인에서 요청한 형식이 아니었습니다(JSON 객체 또는 확인용 도구 호출).",
         "error": "테스트 요청이 실패했습니다."
       },
       "confirm": {
@@ -148,21 +201,17 @@
     "handlesPlaceholder": "@브랜드명, 브랜드, BrandName",
     "hashtagsLabel": "추적할 해시태그 (쉼표로 구분)",
     "hashtagsPlaceholder": "#브랜드명, #제품명",
-    "loadingSettings": "서버에서 설정 로딩 중...",
     "nameLabel": "브랜드 이름",
     "namePlaceholder": "브랜드 이름",
     "syncedToBackend": "백엔드와 동기화됨",
     "title": "브랜드 구성",
     "urlsHint": "웹 검색으로 모니터링할 특정 URL",
     "urlsLabel": "추적할 URL (줄당 하나)",
-    "loadFailed": "서버에서 브랜드 설정을 불러오지 못했습니다. 이 브라우저에 저장된 값을 표시합니다.",
-    "retry": "다시 시도",
     "notSynced": "동기화되지 않음",
-    "saveFailed": "서버에 저장하지 못했습니다. 다시 시도하세요.",
     "adminOnlyNotice": "브랜드 구성은 관리자만 변경할 수 있습니다. 여기에서 확인할 수 있습니다."
   },
   "categories": {
-    "configureFirst": "카테고리를 관리하려면 일반 탭에서 API 엔드포인트를 구성하세요.",
+    "configureFirst": "카테고리을(를) 관리하려면 일반 → 고급에서 API 엔드포인트를 구성하세요.",
     "description": "피드백 분류를 위한 카테고리 및 하위 카테고리를 구성합니다.",
     "title": "피드백 카테고리"
   },
@@ -174,13 +223,12 @@
     "resetTitle": "모든 설정 초기화"
   },
   "dataSources": {
-    "configureFirst": "데이터 소스를 관리하려면 일반 탭에서 API 엔드포인트를 구성하세요.",
-    "description": "API 자격 증명, 웹훅을 구성하고 데이터 소스 일정을 활성화/비활성화합니다.",
+    "configureFirst": "데이터 소스을(를) 관리하려면 일반 → 고급에서 API 엔드포인트를 구성하세요.",
     "noPlugins": "데이터 소스 플러그인을 찾을 수 없습니다. <code>npm run generate:manifests</code>를 실행하여 플러그인 매니페스트를 생성하세요."
   },
   "logs": {
     "clear": "지우기",
-    "configureFirst": "로그를 보려면 일반 탭에서 API 엔드포인트를 구성하세요.",
+    "configureFirst": "로그를 보려면 일반 → 고급에서 API 엔드포인트를 구성하세요.",
     "daysAgo_one": "{{count, number}}일 전",
     "daysAgo_other": "{{count, number}}일 전",
     "errorLabel": "오류:",
@@ -222,6 +270,7 @@
     "validationFailures": "유효성 검사 실패",
     "periodLabel": "기간",
     "alerts": {
+      "platformAdminOnly": "알림은 플랫폼 관리자만 변경할 수 있습니다(경보가 배포 전체를 감시합니다). 여기에서 확인할 수 있습니다.",
       "title": "알림",
       "on": "켜짐",
       "off": "꺼짐",
@@ -231,6 +280,8 @@
       "switchLabel": "이메일 알림",
       "costHint": "경보 {{alarms, number}}개, 월 약 US${{cost}} (매월 처음 10개 경보 지표는 무료)",
       "offDeletesAlarms": "알림을 끄면 경보가 삭제됩니다. 다시 켜면 새로 만들어지며, 수신자는 유지됩니다.",
+      "alarmsShort": "{{expected}}개 중 {{present}}개의 경보가 설정되어 있습니다: 업데이트의 새 경보는 알림을 다시 저장할 때만 추가됩니다.",
+      "addMissing": "빠진 경보 추가",
       "updated": "마지막 변경: {{when}}, {{who}}",
       "nobodyListening": "알림이 켜져 있지만 아직 확인한 수신자가 없어 아무도 알림을 받지 않습니다.",
       "recipients": "수신자",
@@ -275,6 +326,9 @@
       "download": "다운로드",
       "downloadTitle": "분석을 위해 공유할 수 있도록 이 오류를 JSON 파일로 다운로드합니다",
       "adminOnly": "시스템 오류는 관리자만 볼 수 있습니다.",
+      "withheld_one": "워크스페이스를 가리키는 {{count, number}}줄은 표시되지 않습니다.",
+      "withheld_other": "워크스페이스를 가리키는 {{count, number}}줄은 표시되지 않습니다.",
+      "detailsWithheld": "세부 정보 숨김: 이 줄은 워크스페이스를 가리킬 수 있습니다.",
       "times": "×{{n, number}}",
       "occurrences_one": "{{count, number}}회 발생",
       "occurrences_other": "{{count, number}}회 발생",
@@ -291,6 +345,7 @@
         "failed": "이 요청 검색에 실패했습니다. 다시 시도하세요.",
         "retry": "다시 시도",
         "empty": "이 요청의 줄을 찾을 수 없습니다(로그가 만료되었을 수 있습니다).",
+        "withheld": "이 요청은 워크스페이스에서 실행되었습니다. 해당 줄은 여기에 표시되지 않습니다.",
         "truncated": "처음 {{lines, number}}줄을 표시합니다",
         "linesLabel": "이 요청의 로그 줄",
         "title_one": "이 요청의 {{count, number}}줄",
@@ -302,6 +357,8 @@
         "loadFailed": "실패 대기열을 읽을 수 없습니다.",
         "oldest": "가장 오래됨: {{age}}",
         "noSample": "샘플로 읽을 수 있는 메시지가 없습니다.",
+        "withheld_one": "워크스페이스를 가리킬 수 있는 메시지 {{count, number}}개는 표시되지 않습니다.",
+        "withheld_other": "워크스페이스를 가리킬 수 있는 메시지 {{count, number}}개는 표시되지 않습니다.",
         "unreadable": "읽을 수 없음",
         "peekNote": "이 메시지는 모든 재시도에 실패했으며 다시 시도되지 않습니다. 샘플을 읽어도 삭제되지 않습니다.",
         "empty_one": "실패 대기열이 비어 있습니다",
@@ -348,7 +405,6 @@
     "fileExplorer": "파일 탐색기",
     "hide": "숨기기",
     "save": "저장",
-    "saved": "저장됨!",
     "saveToSecrets": "Secrets Manager에 저장",
     "selectOption": "선택...",
     "show": "표시",
@@ -365,18 +421,85 @@
       "resetFailed": "이 소스를 초기화하지 못했습니다. 다시 시도하세요."
     },
     "advanced": "고급",
-    "advancedRawHint": "데이터 소스 페이지 스크레이퍼의 원본 구성입니다. 스크레이퍼 추가와 편집은 그곳에서 하세요."
+    "advancedRawHint": "데이터 소스 페이지 스크레이퍼의 원본 구성입니다. 스크레이퍼 추가와 편집은 그곳에서 하세요.",
+    "runsOnUpload": "업로드 시 실행",
+    "runsOnDemand": "필요할 때 실행 — 일정 없음",
+    "githubSignIn": {
+      "appIntro": "GitHub App으로 로그인합니다. 붙여 넣을 토큰이 없습니다. 이슈와 댓글은 읽기 전용 단기 토큰으로 읽습니다.",
+      "appLabel": "GitHub App",
+      "oneApp": "GitHub App: {{app}}",
+      "chooseApp": "App 선택",
+      "appHint": "App은 설치된 저장소만 읽습니다. 다른 저장소에는 에이전트 오케스트레이션 → 연결에서 설치하세요.",
+      "useToken": "대신 세분화된 토큰 사용",
+      "tokenHint": "이 저장소의 Issues와 Metadata를 읽기 전용으로 허용하는 세분화된 개인 액세스 토큰입니다.",
+      "useApp": "대신 GitHub App으로 로그인",
+      "connectHint": "또는 에이전트 오케스트레이션 → 연결에서 GitHub를 연결하세요. 배포의 GitHub App이 두 번의 클릭으로 만들어지고, 이 소스가 연결된 저장소의 이슈를 자동으로 읽습니다.",
+      "connect": "GitHub 연결",
+      "managed_one": "GitHub 연결에서 관리: 저장소 {{count, number}}개의 이슈.",
+      "managed_other": "GitHub 연결에서 관리: 저장소 {{count, number}}개의 이슈.",
+      "managedHint": "에이전트 오케스트레이션 → 연결에서 GitHub App으로 연결한 각 저장소는 자동으로 읽습니다. 끄려면 그곳에서 끄세요.",
+      "openConnections": "에이전트 오케스트레이션 → 연결 열기",
+      "manual": "수동으로 구성(고급)"
+    }
   },
-  "subtitle": "VoC 플랫폼 구성",
+  "subtitle": "모든 사용자를 위한 플랫폼을 구성합니다(관리자 전용).",
   "tabs": {
     "general": "일반",
     "sources": "소스",
     "taxonomy": "분류 체계",
     "access": "개인정보 및 액세스",
     "ai": "AI 모델",
+    "workspaces": "워크스페이스",
+    "agents": "엔지니어링 에이전트",
     "system": "시스템"
   },
+  "platformCosts": {
+    "title": "비용",
+    "description": "각 워크스페이스의 AI 모델 호출 비용으로, 토큰 수와 모델 정가로 추정합니다. 호출은 하루 한 번 새벽(UTC)에 집계되므로 오늘 호출은 내일 표시됩니다.",
+    "estimate": "정가 기준 추정치이며 청구서가 아닙니다.",
+    "pricesAsOf": "정가 확인일: {{date}}.",
+    "priceSource": "가격표 보기",
+    "newTab": "(새 탭에서 열림)",
+    "period": "기간",
+    "periods": {
+      "last30": "최근 30일",
+      "thisMonth": "이번 달",
+      "lastMonth": "지난달",
+      "last90": "최근 90일"
+    },
+    "range": "{{from}}~{{to}}(UTC 기준 날짜)",
+    "caption": "{{from}}~{{to}} 추정 비용",
+    "columns": {
+      "name": "이름",
+      "calls": "호출",
+      "input": "입력 토큰",
+      "output": "출력 토큰",
+      "cost": "추정 비용"
+    },
+    "outside": "워크스페이스 외부",
+    "workspaces": "워크스페이스",
+    "deployment": "배포 자체의 호출",
+    "deleted": "더 이상 활성 상태가 아닌 워크스페이스",
+    "unattributed": "워크스페이스에 할당되지 않은 호출",
+    "noWorkspaces": "아직 워크스페이스가 없습니다.",
+    "unpriced": "가격 없음",
+    "incomplete": "불완전",
+    "notPriced": "가격 없음: {{models}}",
+    "partlyEstimate": "일부는 가져온 모델에 대한 배포 자체의 추정치입니다.",
+    "belowPrecision": "{{smallest}} 미만",
+    "byMonth": "월별",
+    "monthTotal": "{{month}}: {{cost}}",
+    "monthIncomplete": "{{month}}: {{cost}}(불완전)",
+    "loading": "비용을 불러오는 중…",
+    "loadFailed": "비용을 불러올 수 없습니다. 다시 시도하거나 몇 분 후에 시도하세요.",
+    "more": "워크스페이스 더 보기",
+    "moreFailed": "워크스페이스를 더 불러올 수 없습니다. 다시 시도하세요.",
+    "refreshFailed": "비용을 다시 읽을 수 없습니다. 표시된 내용이 최신이 아닐 수 있습니다.",
+    "unreadable_one": "워크스페이스 {{count, number}}개의 행을 읽을 수 없어 표시하지 않습니다.",
+    "unreadable_other": "워크스페이스 {{count, number}}개의 행을 읽을 수 없어 표시하지 않습니다."
+  },
   "sections": {
+    "costs": "비용",
     "plugins": "소스 설정",
     "integrations": "통합",
     "inbox": "이메일 받은편지함",
@@ -385,15 +508,31 @@
     "dimensions": "차원",
     "policies": "소스 정책",
     "users": "사용자",
+    "boards": "보드",
+    "workspace": "이 워크스페이스",
+    "members": "구성원",
+    "allWorkspaces": "모든 워크스페이스",
+    "deploymentBrand": "배포 브랜드",
     "logs": "로그",
     "version": "버전",
-    "boards": "보드"
+    "brand": "브랜드",
+    "theme": "기본 테마",
+    "api": "API 엔드포인트",
+    "erasure": "데이터 삭제",
+    "domains": "회사 도메인",
+    "participants": "참가자 이메일",
+    "hardCap": "강제 상한",
+    "models": "역할의 모델",
+    "connections": "GitHub 연결",
+    "advanced": "고급",
+    "appFeedback": "앱 내 피드백",
+    "kiro": "Kiro CLI"
   },
   "title": "설정",
   "users": {
     "configureFirst": "사용자를 관리하려면 일반 탭에서 API 엔드포인트를 구성하세요.",
-    "description": "VoC 플랫폼의 사용자, 역할 및 권한을 관리합니다.",
-    "title": "사용자 관리"
+    "title": "사용자 관리",
+    "description": "VoC 플랫폼의 사용자, 역할 및 권한을 관리합니다."
   },
   "company": {
     "title": "회사",
@@ -781,7 +920,12 @@
   },
   "sources": {
     "title": "소스 정책",
-    "description": "소스별 데이터 보호: 개인 정보 처리, 보관 기간, 열람 권한, 삭제."
+    "description": "소스별 데이터 보호: 개인 정보 처리, 보관 기간, 열람 권한, 삭제.",
+    "scope": {
+      "label": "소스 범위",
+      "workspace": "이 워크스페이스",
+      "deployment": "배포"
+    }
   },
   "version": {
     "title": "버전",
@@ -838,7 +982,7 @@
     "participantCard": {
       "domains": "회사 도메인: {{list}}.",
       "noDomains": "아직 회사 도메인이 없습니다.",
-      "editInBoards": "보드에서 편집"
+      "editInBoards": "회사 도메인에서 편집"
     },
     "list": {
       "title": "피드백 보드",
@@ -966,11 +1110,204 @@
   "appearance": {
     "title": "기본 테마",
     "hint": "각자 계정 → 환경설정에서 직접 고르기 전까지 모두에게 보이는 색상 테마입니다.",
-    "adminOnlyNotice": "관리자만 기본 테마를 변경할 수 있습니다. 여기에서 확인할 수 있습니다.",
+    "adminOnlyNotice": "기본 테마는 플랫폼 관리자만 변경할 수 있습니다(모든 워크스페이스가 공유합니다). 여기에서 확인할 수 있습니다.",
     "loading": "기본 테마를 불러오는 중…",
     "loadFailed": "서버에서 기본 테마를 불러오지 못했습니다.",
     "save": "테마 저장",
     "saving": "저장 중…",
     "saveFailed": "기본 테마를 저장하지 못했습니다. 다시 시도하세요."
+  },
+  "deploymentSources": {
+    "notice": "이 소스들은 어느 워크스페이스에도 속하지 않는 배포 전체의 피드백을 가져옵니다. 엔지니어링 자동화가 읽는 피드백은 이것뿐입니다."
+  },
+  "tabsLabel": "관리 탭",
+  "tabsScrollStart": "이전 탭으로 스크롤",
+  "tabsScrollEnd": "다른 탭으로 스크롤",
+  "tabHints": {
+    "general": "브랜드와 기본 테마",
+    "sources": "소스 연결, 일정, 확인. 이메일 받은편지함, 레이더, 통합",
+    "taxonomy": "피드백을 분류하고 태그하는 방식",
+    "access": "소스 정책과 데이터 삭제, 사용자와 액세스, 피드백 보드",
+    "ai": "각 AI 기능의 모델과 용량",
+    "workspaces": "이 워크스페이스의 자체 설정과 구성원, 그리고 배포의 모든 워크스페이스",
+    "agents": "엔지니어링 에이전트의 강제 상한, 각 역할의 모델, GitHub 연결",
+    "system": "오류, 실패한 항목, 알림. 이 빌드와 릴리스 노트"
+  },
+  "attention": {
+    "title": "확인 필요",
+    "sourcesPaused_one": "오류로 일시 중지된 소스 {{count, number}}개: {{list}}",
+    "sourcesPaused_other": "오류로 일시 중지된 소스 {{count, number}}개: {{list}}",
+    "waysUnset_one": "AI와 일하는 방식이 설정되지 않은 사용자 {{count, number}}명",
+    "waysUnset_other": "AI와 일하는 방식이 설정되지 않은 사용자 {{count, number}}명",
+    "modelsBlocked_one": "이 계정에서 호출할 수 없는 AI 모델 {{count, number}}개",
+    "modelsBlocked_other": "이 계정에서 호출할 수 없는 AI 모델 {{count, number}}개",
+    "tokensToReplace_one": "곧 만료되거나 교체가 필요한 세분화된 토큰 {{count, number}}개",
+    "tokensToReplace_other": "곧 만료되거나 교체가 필요한 세분화된 토큰 {{count, number}}개",
+    "reviewSources": "소스 확인",
+    "openUsers": "사용자 열기",
+    "openModels": "AI 모델 열기",
+    "openConnections": "GitHub 연결 열기",
+    "badge_one": "{{count, number}}개 확인 필요",
+    "badge_other": "{{count, number}}개 확인 필요",
+    "option": "{{tab}} ({{count, number}})"
+  },
+  "header": {
+    "inWorkspace": "워크스페이스 {{name}}에 있습니다. 이 워크스페이스의 설정은 <settings>워크스페이스 → 이 워크스페이스</settings>에 있습니다."
+  },
+  "general": {
+    "formBrand": "새 피드백 양식은 양식 브랜드로 시작하며, <forms>피드백 양식</forms>에서 양식의 스타일 패널로 설정합니다."
+  },
+  "agentsTab": {
+    "roleDefault": "역할 기본값 ({{model}})",
+    "change": "변경",
+    "changeModel": "{{role}}의 모델 변경",
+    "modelsDescription": "이 배포에서 각 역할이 실행되는 하네스와 사용하는 모델입니다. 변경은 역할의 레지스트리 카드에서 하며 다음 실행부터 적용됩니다.",
+    "modelsUnread": "역할의 모델을 읽을 수 없습니다.",
+    "connectionsDescription": "엔지니어링 에이전트가 저장소를 가져오는 곳, 비용, 첫 실행 전 단계입니다.",
+    "links": {
+      "connections": "에이전트 오케스트레이션 › 연결",
+      "connectionsHint": "GitHub를 연결하고 에이전트가 작업할 저장소를 선택 (App, 세분화된 토큰 또는 포크를 통해)",
+      "spend": "에이전트 오케스트레이션 › 비용",
+      "spendHint": "각 워크플로의 월 예산과 실행 비용",
+      "setup": "구성 가이드",
+      "setupHint": "첫 엔지니어링 실행 전 단계"
+    },
+    "kiroPick": "Kiro: {{main}}, 예비 {{backup}}",
+    "kiroMainOnly": "Kiro: {{main}} (예비 모델은 목록에 없음)",
+    "kiroNoKey": "Kiro: 저장된 Kiro 키가 없어 기본 하네스에서 실행됩니다",
+    "kiroNotYetListed": "Kiro: 이 키의 모델을 아직 가져오지 않아 기본 하네스에서 실행됩니다",
+    "kiroNotListed": "Kiro: {{main}}과(와) {{backup}} 모두 이 키의 목록에 없으므로 네이티브 하네스에서 실행됩니다"
+  },
+  "search": {
+    "titles": {
+      "spend": "비용",
+      "preferences": "환경설정"
+    },
+    "places": {
+      "agents": "에이전트 오케스트레이션",
+      "account": "계정"
+    },
+    "label": "설정 검색",
+    "placeholder": "설정 검색…",
+    "empty": "\"{{q}}\"에 맞는 설정이 없습니다",
+    "result": "{{tab}}의 {{title}}",
+    "count_one": "설정 {{count, number}}개를 찾았습니다",
+    "count_other": "설정 {{count, number}}개를 찾았습니다",
+    "terms": {
+      "costs": "비용, 워크스페이스별 비용, 추정, 정가, 토큰, 지출, 사용량, 청구",
+      "general": "설정, 일반, 모양",
+      "ai": "모델, Bedrock, Claude, Anthropic, GPT, 할당량, 용량, 모델 테스트, 분당 토큰, 계약",
+      "agents": "엔지니어링, 자율 에이전트, 실행",
+      "plugins": "연결, 소스, 스크레이퍼, 자격 증명, 토큰, 일정, 일시 중지, 재개, 플러그인, 웹훅, 앱 리뷰, S3 가져오기, GitHub Issues, 배포",
+      "integrations": "Figma, GitHub 토큰, 디자인 시스템, 통합",
+      "inbox": "이메일, 메일함, 전달, 수신 이메일, 한도",
+      "radar": "경쟁사, 브랜드, 뉴스, 릴리스, Exa, 스캔",
+      "categories": "분류 체계, 카테고리, 하위 카테고리, 재처리, 분류, AI 제안",
+      "dimensions": "차원, 제품, 모듈, 사용자 유형, 태그, 필터",
+      "policies": "소스 정책, 보존, 개인 데이터, PII, 제한, GDPR, 데이터 보호",
+      "users": "초대, 사용자 추가, 사용자, 삭제, 역할, 관리자, 일하는 방식, AI 모드, 대체 소유자, 메모리 검토자, 플랫폼 관리자, 비밀번호, 비활성화, 접근, invite",
+      "boards": "기능 요청, 보드, 투표, 로드맵, 아이디어",
+      "workspace": "워크스페이스, 이름 변경, 플러그인, 내보내기, 워크스페이스 삭제, 워크스페이스 브랜드",
+      "members": "구성원, 구성원 초대, 역할, 뷰어, 편집자, 워크스페이스 나가기",
+      "allWorkspaces": "워크스페이스, 새 팀, 워크스페이스 만들기, 플랫폼 관리자, 워크스페이스 들어가기",
+      "deploymentBrand": "기본 브랜드, 배포, 워크스페이스 밖",
+      "logs": "오류, 실패, 검증, 처리, 스크레이퍼 실행, 알림, CloudWatch, 시스템 로그",
+      "version": "릴리스 노트, 변경 기록, 커밋, 빌드, 새로운 기능",
+      "brand": "브랜드 이름, 로고, 핸들, 해시태그, 추적할 URL, 리브랜딩, API 엔드포인트",
+      "theme": "테마, 색상, 다크, 라이트, 모양",
+      "api": "API 엔드포인트, URL, 개발, 로컬",
+      "erasure": "삭제, 데이터 삭제, GDPR, 잊힐 권리, 소스 삭제",
+      "domains": "회사 도메인, 이메일 도메인, 동료, 대상",
+      "participants": "참가자, 보낸 사람 이름, 일일 한도, 외부 사용자, 이메일 발송",
+      "hardCap": "강제 상한, 예산, 비용 상한, 실행 중지, 지출 한도",
+      "models": "모델, Kiro, 네이티브 하네스, Opus, Sonnet, Haiku, 역할, 레지스트리",
+      "connections": "GitHub, GitHub 앱, 저장소, 연결, 설치, 이슈, 세분화된 토큰, 개인 액세스 토큰, 포크",
+      "spend": "비용, 지출, 예산, 상한, 청구",
+      "preferences": "언어, 테마, 내 환경설정, 다크 모드",
+      "appFeedback": "앱 내 피드백, 마이크로 피드백, 엄지, 좋아요, 도움이 됨, 부족한 점, voc_app",
+      "kiro": "Kiro, Kiro CLI, API 키, 키, 모델, 목록"
+    }
+  },
+  "appFeedback": {
+    "title": "앱 내 피드백",
+    "hint": "주요 작업 직후, 도움이 되었는지와 무엇이 부족한지 2초 만에 물어보세요. 답변은 이 워크스페이스의 피드백 양식으로 voc_app 태그와 함께 전달되며, 대시보드에서는 제외됩니다. 켜기 전까지는 꺼져 있습니다.",
+    "readOnly": "앱 내 피드백은 관리자만 변경할 수 있습니다(워크스페이스 안에서는 해당 워크스페이스의 관리자).",
+    "loading": "앱 내 피드백 설정을 불러오는 중…",
+    "loadFailed": "앱 내 피드백 설정을 불러오지 못했습니다.",
+    "form": "답변을 받을 양식",
+    "noFormOption": "선택한 양식 없음",
+    "createForm": "“앱 내 마이크로 피드백” 템플릿으로 만들기",
+    "noForm": "“앱 내 마이크로 피드백” 템플릿으로 만든 양식을 선택하세요.",
+    "formDeleted": "선택한 양식이 삭제되었습니다. 다른 양식을 선택하세요.",
+    "active": "아래 작업 후에 엄지 버튼이 표시되고, 답변은 “{{name}}”(으)로 전달됩니다.",
+    "inactive": "엄지 버튼이 숨겨져 있습니다. “{{name}}”이(가) 선택되어 있지만 앱 내 피드백이 꺼져 있거나 양식이 아직 답변을 받을 수 없습니다.",
+    "enabled": "주요 작업 후에 묻기",
+    "actionsLegend": "묻는 시점",
+    "actions": {
+      "personas": "페르소나 생성 후",
+      "research": "리서치 완료 후",
+      "prfaq": "PR/FAQ 작성 후",
+      "prd": "PRD 작성 후",
+      "prototype": "프로토타입 제작 후",
+      "form_draft": "양식 AI 초안 작성 후",
+      "import": "가져오기 완료 후",
+      "engineering_run": "엔지니어링 실행 종료 후"
+    },
+    "problems": {
+      "not_tagged": "양식에 voc_app 태그가 없어 답변이 대시보드에 집계됩니다.",
+      "no_verdict": "양식에 “도움이 되었나요?” 선택 질문(q_verdict, up과 down 포함)이 없습니다.",
+      "no_missing": "양식에 “무엇이 부족한가요?” 텍스트 질문(q_missing)이 없습니다.",
+      "hidden_fields": "앱이 보내는 숨겨진 필드(action, page, app_version 또는 workspace_role)가 양식에 없습니다.",
+      "form_off": "양식이 꺼짐 상태입니다. 수집을 시작하려면 피드백 양식에서 켜세요."
+    },
+    "errors": {
+      "unfit": "이 양식은 앱 내 피드백을 받을 수 없습니다. “앱 내 마이크로 피드백” 템플릿으로 만든 양식을 선택하세요.",
+      "required": "먼저 양식을 선택한 다음 켜세요.",
+      "notFound": "그 양식은 더 이상 이 워크스페이스에 없습니다.",
+      "saveFailed": "앱 내 피드백 설정을 저장하지 못했습니다."
+    }
+  },
+  "voiceUsage": {
+    "title": "음성 페르소나",
+    "intro": "이 배포 전체에서 페르소나와 대화하는 데 쓴 음성 시간입니다(대상 월 {{month}}). 오디오는 절대 저장되지 않습니다.",
+    "loading": "음성 사용량을 불러오는 중…",
+    "failed": "음성 사용량을 불러오지 못했습니다.",
+    "minutes": "사용한 시간(분)",
+    "ofTotal": "{{used, number}} / {{total, number}}",
+    "sessions": "이번 달 세션",
+    "cost": "예상 비용",
+    "live": "현재 진행 중",
+    "sessionMinutes": "최장 세션(분)",
+    "dailySessions": "1인당 하루 세션",
+    "model": "모델"
+  },
+  "kiroCard": {
+    "title": "Kiro CLI",
+    "description": "배포의 Kiro API 키로, Kiro CLI의 에이전트가 이 키로 실행됩니다. 쓰기 전용으로 저장되며, 저장한 후에는 다시 표시되지 않고 마지막 네 글자만 보입니다.",
+    "set": "저장됨 (…{{last4}})",
+    "notSet": "저장 안 됨",
+    "keyLabel": "Kiro API 키",
+    "placeholder": "Kiro API 키 붙여넣기",
+    "replacePlaceholder": "저장된 키를 바꿀 새 키 붙여넣기",
+    "save": "키 저장",
+    "remove": "키 제거",
+    "saved": "키를 저장했습니다",
+    "removed": "키를 제거했습니다",
+    "invalidKey": "Kiro API 키는 공백 없이 16~4,096자입니다.",
+    "saveFailed": "키를 저장하지 못했습니다. 다시 시도하세요.",
+    "removeFailed": "키를 제거하지 못했습니다. 다시 시도하세요.",
+    "removeTitle": "Kiro API 키를 제거할까요?",
+    "removeMessage": "누가 저장했든 키가 이 배포에서 삭제되고 모델 목록도 버려집니다. 키를 다시 저장할 때까지 모든 역할이 네이티브 하네스에서 실행됩니다.",
+    "storedBy": "{{who}}이(가) {{when}}에 저장",
+    "removedBy": "{{who}}이(가) {{when}}에 제거",
+    "listed": "이 키의 모델({{when}}에 목록 조회):",
+    "listedLabel": "이 키의 모델",
+    "notListed": "이 키의 모델을 아직 조회하지 않았으므로 모든 역할이 네이티브 하네스에서 실행됩니다.",
+    "namesNote": "Kiro 모델 이름은 12/14 목록 이후 확인되지 않았습니다. 이 키의 목록에 두 모델이 이 철자로 없는 역할은 네이티브 하네스에 남습니다.",
+    "unread": "Kiro 키를 읽지 못했습니다.",
+    "refresh": "모델 새로 고침",
+    "refreshing": "이 키의 모델을 가져오는 중입니다. 몇 분, 최대 15분이 걸립니다.",
+    "listingUnread": "마지막 조회에서 모델을 읽지 못했습니다({{reason}}). 그래서 모든 역할이 기본 하네스에서 실행됩니다.",
+    "refreshFailed": "모델을 가져오지 못했습니다. 다시 시도하세요."
   }
 }

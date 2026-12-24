@@ -1,7 +1,7 @@
 /**
  * Signs both e2e users in through the real Cognito login page and saves each
  * session (localStorage `voc-auth`) for the other specs, after checking each
- * is in the Cognito group `e2e` (Haiku 5.5 on every AI surface). Evidence for
+ * is in the Cognito group `e2e` (Haiku 5.5 on every AI surface but the chat). Evidence for
  * the login step itself is recorded like any other step.
  */
 import fs from 'node:fs'

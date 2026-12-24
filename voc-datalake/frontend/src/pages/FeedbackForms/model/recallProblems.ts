@@ -1,9 +1,9 @@
 /**
- * @fileoverview The form's recall problems (docs/feedback-forms.md "Recall"), from model/recall.ts: a recall
+ * @fileoverview The form's recall problems (7.61.00, docs/feedback-forms.md "Recall"), from model/recall.ts: a recall
  * text whose `{{…}}` cannot be filled where it stands (`recall_unknown`, `recall_not_before`, `recall_type`), and a
  * placeholder in a text where recall never works (a label, a button, an address), block only Publish and Update live
  * form (`blocks: 'publish'`), as the server's 409 `unresolved_placeholder` on a save that leaves a form live, its one
- * recall rule: a draft keeps them while they are fixed.
+ * recall rule since 7.63.00: a draft keeps them while they are fixed.
  *
  * @module pages/FeedbackForms/model/recallProblems
  */

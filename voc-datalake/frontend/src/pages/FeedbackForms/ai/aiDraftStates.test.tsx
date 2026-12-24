@@ -2,15 +2,16 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { z } from 'zod'
-import { FormsApiError, feedbackFormsV2Api } from '../../../api/feedbackFormsV2Api'
+import { FormsApiError } from '../../../api/feedbackFormsV2Api'
+import type { DraftAnswer, DraftRequest } from '../../../api/feedbackFormsV2Api'
 import { renderPicker } from '../test/pickerHarness'
 import { sampleForm } from '../test/draftHarness'
-import { stoppableDraft, stopDrafting } from '../test/stoppableDraft'
+import { draftUntilAborted } from '../test/draftUntilAborted'
+
+const draftForm = vi.hoisted(() => vi.fn<(request: DraftRequest, signal?: AbortSignal) => Promise<DraftAnswer>>())
 
 vi.mock('../preview/PreviewFrame', () => import('../test/previewFrameStub'))
-
-// The one request these states come from (the hook calls it as a method, so a spy replaces it).
-const draftForm = vi.spyOn(feedbackFormsV2Api, 'draftForm')
+vi.mock('../../../api/feedbackFormsV2Api', async (importOriginal) => (await import('../test/formsApiMock')).formsApiWith(importOriginal, { draftForm }))
 
 const DESCRIPTION = 'Ask app users who switch back to the old UI why, with predefined reasons.'
 
@@ -54,10 +55,18 @@ describe('drafting a form from a description, when the AI can\'t help (UX §12.4
   })
 
   it('holds Draft it for the rest of a rate limit, and says for how long', async () => {
-    draftForm.mockRejectedValue(refusal(429, 'rate_limited', { retryAfterSeconds: 240 }))
-    await describeAndDraft()
-    expect(await screen.findByText("You've reached the AI limit for now. Try again in 4 min.")).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Draft it' })).toHaveAttribute('aria-disabled', 'true')
+    // The clock stands still (only Date is faked: the typing and the queries keep their real timers), so the minutes
+    // left are exactly the limit's, however slowly the machine runs the test.
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-11-19T10:00:00Z'))
+    try {
+      draftForm.mockRejectedValue(refusal(429, 'rate_limited', { retryAfterSeconds: 240 }))
+      await describeAndDraft()
+      expect(await screen.findByText("You've reached the AI limit for now. Try again in 4 min.")).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Draft it' })).toHaveAttribute('aria-disabled', 'true')
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('lists the validator\'s errors when the AI\'s form stayed invalid, and can try again', async () => {
@@ -89,15 +98,32 @@ describe('drafting a form from a description', () => {
     })
   })
 
-  it('shows that it is drafting, and Stop (once confirmed) aborts the request so nothing opens', async () => {
+  it('shows Stop while it drafts, and Stop asks before it ends the draft', async () => {
     const signals: AbortSignal[] = []
-    draftForm.mockImplementation(stoppableDraft(signals))
+    draftForm.mockImplementation(draftUntilAborted(signals))
     const user = await describeAndDraft()
     // (said by the button and the preview card only: the status line under Describe repeated them; Runs waits)
     const runs = within(screen.getByRole('group', { name: 'Runs' })).getAllByRole('button').map((choice) => choice.getAttribute('aria-disabled'))
     expect([screen.getAllByText('Drafting your form… This usually takes 10 to 30 seconds.').length, runs])
       .toStrictEqual([1, ['true', 'true', 'true']])
-    await stopDrafting(user, signals)
+    await user.click(screen.getByRole('button', { name: 'Stop' }))
+    expect(screen.getByRole('dialog', { name: 'Stop drafting?' })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Keep drafting' }))
+    const afterKeep = signals.map((signal) => signal.aborted)
+    await user.click(screen.getByRole('button', { name: 'Stop' }))
+    await user.click(screen.getByRole('button', { name: 'Stop drafting' }))
+    expect([afterKeep, signals.map((signal) => signal.aborted)]).toStrictEqual([[false], [true]])
     expect(screen.queryByText('Drafting your form… This usually takes 10 to 30 seconds.')).not.toBeInTheDocument()
+  })
+
+  it('opens nothing from a draft that was stopped, even when its answer comes after', async () => {
+    const answers: Array<(answer: DraftAnswer) => void> = []
+    draftForm.mockImplementation(() => new Promise((resolve) => { answers.push(resolve) }))
+    const user = await describeAndDraft()
+    await user.click(screen.getByRole('button', { name: 'Stop' }))
+    await user.click(screen.getByRole('button', { name: 'Stop drafting' }))
+    answers[0]?.({ form: sampleForm(), notes: [], warnings: [] })
+    await waitFor(() => { expect(screen.getByRole('button', { name: 'Draft it' })).not.toHaveAttribute('aria-busy', 'true') })
+    expect(screen.queryByTestId('handoff')).not.toBeInTheDocument()
   })
 })

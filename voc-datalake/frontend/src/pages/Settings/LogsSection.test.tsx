@@ -6,11 +6,16 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { screen, waitFor } from '@testing-library/react'
 import userEvent, { type UserEvent } from '@testing-library/user-event'
 import { renderWithQueryClient } from '../../test/query-client'
-import { ADMIN_ONLY_TITLE } from '../../constants/admin'
+import { ADMIN_ONLY } from '@test/adminOnly'
 import LogsSection from './LogsSection'
 
 const auth = vi.hoisted(() => ({ isAdmin: true }))
 vi.mock('../../store/authStore', () => ({ useIsAdmin: () => auth.isAdmin }))
+/** Inside a workspace, its admin role decides (the server's `require_settings_admin`); outside one, `admins`. */
+const workspace = vi.hoisted((): { adminThere: boolean | null } => ({ adminThere: null }))
+vi.mock('./useBrandEditRight', () => ({
+  useBrandEditRight: (isDeploymentAdmin: boolean) => workspace.adminThere ?? isDeploymentAdmin,
+}))
 // The Alerts card has its own suite (AlertsCard.test.tsx) and its own API module.
 vi.mock('./AlertsCard', () => ({ default: () => null }))
 // The System errors tab has its own suite (SystemLogsPanel.test.tsx).
@@ -72,6 +77,7 @@ describe('LogsSection', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     auth.isAdmin = true
+    workspace.adminThere = null
     mockGetLogsSummary.mockResolvedValue({
       summary: {
         validation_failures: {},
@@ -270,7 +276,7 @@ describe('LogsSection', () => {
       await renderOnTab(user, /validation failures/i)
 
       await waitFor(() => {
-        expect(screen.getByText('Web scraper')).toHaveAttribute('title', 'webscraper')
+        expect(screen.getByText('Web scraper')).toHaveAccessibleDescription('webscraper')
         // Pluralised through i18n: one failure, not "1 failures"
         expect(screen.getByText('1 failure')).toBeInTheDocument()
         expect(screen.getByText('msg-123')).toBeInTheDocument()
@@ -307,29 +313,42 @@ describe('LogsSection', () => {
         .toStrictEqual([null, null])
     })
 
-    it('lets an admin clear a source', async () => {
+    // `adminThere`: inside a workspace (true or false, its admin role), outside one (null). Inside a workspace the
+    // section sits in Administration, which only the deployment's admins open today, so a workspace's admin outside
+    // that group reaches it only once the Logs view moves (the route already answers them).
+    it.each([
+      { who: 'an admin', deploymentAdmin: true, adminThere: null },
+      { who: "a workspace's admin, though not in the deployment's admins", deploymentAdmin: false, adminThere: true },
+    ])('lets $who clear a source', async ({ deploymentAdmin, adminThere }) => {
       const user = userEvent.setup()
+      auth.isAdmin = deploymentAdmin
+      workspace.adminThere = adminThere
       mockGetValidationLogs.mockResolvedValue(ONE_VALIDATION_FAILURE)
       mockClearValidationLogs.mockResolvedValue({ success: true, deleted: 1 })
 
       await renderOnTab(user, /validation failures/i)
       const clear = await screen.findByRole('button', { name: /clear/i })
       expect(clear).toBeEnabled()
-      expect(clear).not.toHaveAttribute('title', ADMIN_ONLY_TITLE)
+      expect(clear).not.toHaveAccessibleDescription(ADMIN_ONLY)
       await user.click(clear)
 
       await waitFor(() => expect(mockClearValidationLogs).toHaveBeenCalledWith('webscraper'))
     })
 
-    it('disables Clear for a non-admin: DELETE /logs/* is admin-only', async () => {
+    it.each([
+      { who: 'a non-admin (DELETE /logs/* is admin-only)', deploymentAdmin: false, adminThere: null },
+      { who: "one of the deployment's admins inside a workspace they are not admin of", deploymentAdmin: true,
+        adminThere: false },
+    ])('turns Clear off for $who, focusable and saying why', async ({ deploymentAdmin, adminThere }) => {
       const user = userEvent.setup()
-      auth.isAdmin = false
+      auth.isAdmin = deploymentAdmin
+      workspace.adminThere = adminThere
       mockGetValidationLogs.mockResolvedValue(ONE_VALIDATION_FAILURE)
 
       await renderOnTab(user, /validation failures/i)
       const clear = await screen.findByRole('button', { name: /clear/i })
-      expect(clear).toBeDisabled()
-      expect(clear).toHaveAttribute('title', ADMIN_ONLY_TITLE)
+      expect(clear).toHaveAttribute('aria-disabled', 'true')
+      expect(clear).toHaveAccessibleDescription(ADMIN_ONLY)
       await user.click(clear)
 
       expect(mockClearValidationLogs).not.toHaveBeenCalled()

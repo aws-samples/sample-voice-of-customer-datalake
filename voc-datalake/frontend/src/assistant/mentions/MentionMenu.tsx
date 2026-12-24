@@ -1,19 +1,21 @@
 /**
  * @fileoverview The `@` / `#` suggestion list above the composer: a listbox the textarea
  * controls (`aria-activedescendant`), so focus never leaves the text. Options are buttons-sized
- * rows for touch; a press picks without blurring the textarea. The Documents Library's items come after the
- * project's documents, under a "Library" heading, each showing the `#slug` it puts in the text.
+ * rows for touch; a press picks without blurring the textarea. Documents are listed in the
+ * project's sections (PRD, PR/FAQ, Documents), then the Documents Library's items, each a named group of options.
  *
  * @module assistant/mentions/MentionMenu
  */
+import { Fragment } from 'react'
 import { useTranslation } from 'react-i18next'
 import clsx from 'clsx'
 import { Loader2 } from 'lucide-react'
 import { MENTION_LIMITS } from '@stream/assistant/contract'
-import { libraryStart, optionId, tokenOf } from './mentionModel'
+import { optionId, sectionStartingAt, tokenOf } from './mentionModel'
 import MentionIcon from './MentionIcon'
+import { TruncatedText } from '../../components/Tooltip/TruncatedText'
 import type { MentionMenuState } from './useMentions'
-import type { MentionOption } from './mentionModel'
+import type { MentionOption, MentionSectionId } from './mentionModel'
 
 function StatusRow({ menu }: Readonly<{ menu: MentionMenuState }>) {
   const { t } = useTranslation('assistant')
@@ -61,13 +63,47 @@ function OptionRow({ listId, option, index, selected, onChoose }: Readonly<{
       )}
     >
       <MentionIcon kind={option.kind} size={14} />
-      <span className="min-w-0 truncate" title={option.label}>
+      <TruncatedText className="min-w-0 truncate" text={option.label}>
         {option.kind === 'all' ? tokenOf(option) : option.label}
-      </span>
+      </TruncatedText>
       {option.kind === 'all' && <span className="ml-auto text-[12px] text-muted">{t('mentions.allHint')}</span>}
       {option.kind === 'library' && <span className="ml-auto shrink-0 text-[12px] text-muted">{tokenOf(option)}</span>}
     </li>
   )
+}
+
+interface IndexedOption {
+  option: MentionOption
+  index: number
+}
+
+/** One run of options: a document section or the library (a named group), or the personas (no group). */
+interface OptionRun {
+  section: MentionSectionId | null
+  items: IndexedOption[]
+}
+
+function runsOf(options: readonly MentionOption[]): OptionRun[] {
+  const runs: OptionRun[] = []
+  options.forEach((option, index) => {
+    const section = sectionStartingAt(options, index)
+    const last = runs.at(-1)
+    if (last === undefined || section !== null) runs.push({ section, items: [{ option, index }] })
+    else last.items.push({ option, index })
+  })
+  return runs
+}
+
+/** The sections' names, as literal keys (a key built at runtime is invisible to the extractor). */
+function useSectionNames(): Readonly<Record<MentionSectionId, string>> {
+  const { t } = useTranslation('assistant')
+  return {
+    prd: t('mentions.sections.prd'),
+    prfaq: t('mentions.sections.prfaq'),
+    prototypes: t('mentions.sections.prototypes'),
+    documents: t('mentions.sections.documents'),
+    library: t('mentions.sections.library'),
+  }
 }
 
 export default function MentionMenu({ listId, menu, onChoose }: Readonly<{
@@ -77,14 +113,12 @@ export default function MentionMenu({ listId, menu, onChoose }: Readonly<{
   onChoose: (option: MentionOption) => void
 }>) {
   const { t } = useTranslation('assistant')
+  const sectionNames = useSectionNames()
   if (menu === null) return null
   const heading = t(`mentions.heading.${menu.trigger.kind}`)
-  const split = libraryStart(menu.options)
-  const firstLibrary = split === -1 ? menu.options.length : split
-  const row = (option: MentionOption, index: number) => (
+  const row = ({ option, index }: IndexedOption) => (
     <OptionRow key={option.key} listId={listId} option={option} index={index} selected={index === menu.active} onChoose={onChoose} />
   )
-  const groupId = `${listId}-section-library`
   return (
     <div className="mb-1 max-h-60 overflow-y-auto rounded-lg border border-border bg-card p-1 shadow-md animate-rise">
       <p className="px-2 pb-1 pt-0.5 text-[11px] font-medium uppercase tracking-wide text-muted" aria-hidden>{heading}</p>
@@ -92,17 +126,18 @@ export default function MentionMenu({ listId, menu, onChoose }: Readonly<{
         ? <StatusRow menu={menu} />
         : (
           <ul id={listId} role="listbox" aria-label={heading}>
-            {menu.options.slice(0, firstLibrary).map((option, index) => row(option, index))}
-            {firstLibrary < menu.options.length && (
-              <li role="group" aria-labelledby={groupId}>
-                <p id={groupId} className="px-2 pb-0.5 pt-1.5 text-[12px] font-medium text-muted" aria-hidden>
-                  {t('mentions.sections.library')}
-                </p>
-                <ul role="none">
-                  {menu.options.slice(firstLibrary).map((option, offset) => row(option, firstLibrary + offset))}
-                </ul>
-              </li>
-            )}
+            {runsOf(menu.options).map((run) => {
+              if (run.section === null) return <Fragment key="options">{run.items.map(row)}</Fragment>
+              const groupId = `${listId}-section-${run.section}`
+              return (
+                <li key={groupId} role="group" aria-labelledby={groupId}>
+                  <p id={groupId} className="px-2 pb-0.5 pt-1.5 text-[12px] font-medium text-muted" aria-hidden>
+                    {sectionNames[run.section]}
+                  </p>
+                  <ul role="none">{run.items.map(row)}</ul>
+                </li>
+              )
+            })}
           </ul>
         )}
       <p className="sr-only" role="status">{t('mentions.count', { count: menu.options.length })}</p>

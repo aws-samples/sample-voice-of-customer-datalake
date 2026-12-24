@@ -10,6 +10,7 @@
  * @module pages/Scrapers/useCsvUploadFlow
  */
 import { useCallback, useState } from 'react'
+import { useRefreshImportHistory } from '../../api/importHistoryApi'
 import { scrapersApi } from '../../api/scrapersApi'
 import type { CsvUploadParams } from '../../api/scrapersApi'
 import type { CsvDatasetPreview, CsvUploadResult } from '../../api/csvDatasetSchema'
@@ -32,11 +33,13 @@ export function useCsvUploadFlow(onImported: (result: CsvUploadResult) => void):
   const [preview, setPreview] = useState<CsvDatasetPreview | null>(null)
   const [result, setResult] = useState<CsvUploadResult | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const refreshImportHistory = useRefreshImportHistory()
 
   const submit = useCallback(async (params: CsvUploadParams, failed: string) => {
     setBusy(true); setError(null)
+    const previewing = params.dataset_name !== undefined && preview === null
     try {
-      if (params.dataset_name !== undefined && preview === null) {
+      if (previewing) {
         setPreview(await scrapersApi.previewCsvUpload(params))
         return
       }
@@ -49,8 +52,10 @@ export function useCsvUploadFlow(onImported: (result: CsvUploadResult) => void):
       setError(e instanceof Error ? e.message : failed)
     } finally {
       setBusy(false)
+      // The upload ended, done or failed: its run is in the history now (a preview writes none).
+      if (!previewing) refreshImportHistory()
     }
-  }, [preview, onImported])
+  }, [preview, onImported, refreshImportHistory])
 
   const back = useCallback(() => { setPreview(null); setError(null) }, [])
   const reset = useCallback(() => { setPreview(null); setResult(null); setError(null); setBusy(false) }, [])

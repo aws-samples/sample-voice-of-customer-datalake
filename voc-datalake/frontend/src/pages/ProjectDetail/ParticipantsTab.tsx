@@ -9,7 +9,7 @@ import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { Send, X } from 'lucide-react'
-import LoadFailed from '../../components/LoadFailed/LoadFailed'
+import ParticipantsReadFailed from '../Participants/ParticipantsReadFailed'
 import { participantsApi, participantsKeys } from '../../api/participantsApi'
 import type { ProjectParticipants } from '../../api/participantsSchema'
 import AskComposer from '../Participants/AskComposer'
@@ -86,7 +86,7 @@ export default function ParticipantsTab({ projectId, canEdit }: Readonly<{ proje
   const unlink = useUnlink(projectId)
 
   if (linked.isPending) return <p role="status" className="text-sm text-muted">{t('loading')}</p>
-  if (linked.isError) return <LoadFailed onRetry={() => void linked.refetch()} retrying={linked.isFetching} message={t('project.loadFailed')} />
+  if (linked.isError) return <ParticipantsReadFailed error={linked.error} onRetry={() => void linked.refetch()} retrying={linked.isFetching} message={t('project.loadFailed')} />
   const data = linked.data
 
   return (

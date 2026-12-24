@@ -29,9 +29,11 @@ interface WizardSectionProps {
   readonly docConfig: DocToolConfig
   readonly mergeConfig: MergeToolConfig
   readonly generating: string | null
-  /** Why the persona / research start was refused; the other wizards keep their own handling. */
+  /** Why each wizard's last start was refused (the doc start's names each type, 7.223.00). */
   readonly personaStartError?: unknown
   readonly researchStartError?: unknown
+  readonly docStartError?: unknown
+  readonly mergeStartError?: unknown
   readonly onContextChange: (c: ContextConfig) => void
   readonly onPersonaConfigChange: (c: PersonaToolConfig) => void
   readonly onResearchConfigChange: (c: ResearchToolConfig) => void
@@ -59,6 +61,8 @@ export default function WizardSection({
   generating,
   personaStartError,
   researchStartError,
+  docStartError,
+  mergeStartError,
   onContextChange,
   onPersonaConfigChange,
   onResearchConfigChange,
@@ -116,6 +120,7 @@ export default function WizardSection({
         contextConfig={contextConfig}
         docConfig={docConfig}
         generating={generating}
+        startError={docStartError}
         onContextChange={onContextChange}
         onDocConfigChange={onDocConfigChange}
         onClose={onClose}
@@ -133,6 +138,7 @@ export default function WizardSection({
         contextConfig={contextConfig}
         mergeConfig={mergeConfig}
         generating={generating}
+        startError={mergeStartError}
         onContextChange={onContextChange}
         onMergeConfigChange={onMergeConfigChange}
         onClose={onClose}

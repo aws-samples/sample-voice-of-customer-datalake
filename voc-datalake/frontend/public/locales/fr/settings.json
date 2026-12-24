@@ -35,9 +35,44 @@
       }
     },
     "automaticOption": "Automatique — {{model}}",
+    "check": {
+      "checkedAt": "Dernière vérification des modèles que ce compte peut appeler : {{when}}.",
+      "expired": "Dernière vérification {{when}}, il y a plus d’un jour : ses modèles validés restent jusqu’à la prochaine vérification.",
+      "never": "Pas encore de vérification pour cette version : chaque modèle est proposé jusqu’à ce qu’une vérification se termine.",
+      "otherRelease": "La vérification enregistrée vient d’une version précédente : chaque modèle est proposé jusqu’à ce que celle de cette version se termine.",
+      "unread": "La vérification n’a pas pu être lue pour l’instant : les listes montrent ce que ce serveur a lu en dernier.",
+      "enforcementOff": "La vérification des modèles est désactivée pour ce déploiement : chaque modèle est proposé et exécuté.",
+      "underWay": "Une vérification est en cours.",
+      "checkAgain": "Vérifier à nouveau",
+      "started": "Vérification lancée : les listes se mettent à jour quand elle se termine.",
+      "alreadyRunning": "Une vérification est déjà en cours.",
+      "notStarted": "La vérification n’a pas pu démarrer. Réessayez dans une minute.",
+      "fallsTo": "{{from}} ne passe pas la vérification des modèles pour le moment : cette fonction utilise {{to}}.",
+      "fallsToNothing": "{{from}} ne passe pas la vérification des modèles pour le moment, ni aucun modèle de secours : les appels de cette fonction sont refusés.",
+      "why": "Motif : {{why}}",
+      "defaultUnusable": "Ni le modèle par défaut de cette fonction ni aucun modèle de secours ne passe la vérification des modèles pour le moment : ses appels sont refusés.",
+      "notConfirmed": "{{model}} n’est pas confirmé : la vérification n’a pas obtenu de réponse claire pour l’instant, il reste donc proposé.",
+      "notChecked": "{{model}} est l’un de vos propres modèles : la vérification des modèles ne le teste pas.",
+      "notPassingOption": "{{model}} (ne passe pas la vérification des modèles pour le moment)"
+    },
+    "custom": {
+      "badge": "Votre modèle",
+      "euBadge": "Résidence dans l’UE",
+      "runsIn": "S’exécute dans {{regions}} · {{source}}",
+      "runsAnywhere": "S’exécute dans n’importe quelle région AWS commerciale · {{source}}",
+      "source": {
+        "model": "modèle Bedrock",
+        "profile": "profil d’inférence",
+        "imported": "modèle importé"
+      },
+      "price": "{{in}} / {{out}} USD par million de jetons (entrée / sortie)",
+      "claudeTuned": "Les prompts sont réglés pour Claude : vérifiez les réponses de ce modèle sur cette surface avant de vous y fier.",
+      "coldStart": "Un modèle importé descend à zéro : après une pause, sa première requête peut prendre des dizaines de secondes, voire des minutes."
+    },
     "groupOther": "Autres modèles",
+    "groupCustom": "Vos modèles",
     "groupRecommended": "Recommandé",
-    "intro": "Choisissez le modèle Claude qui alimente chaque fonctionnalité d’IA, ou conservez Automatique pour utiliser le réglage par défaut de chaque fonctionnalité. Les fonctions en cours prennent en compte les changements en moins d’une minute.",
+    "intro": "Choisissez le modèle qui alimente chaque fonctionnalité d’IA (Claude, ou OpenAI GPT pour les pages d’avis lues dans l’index de recherche web Bedrock), ou conservez Automatique pour utiliser le réglage par défaut de chaque fonctionnalité. Les fonctions en cours prennent en compte les changements en moins d’une minute.",
     "loadFailed": "Impossible de charger les paramètres de modèle.",
     "loading": "Chargement des modèles...",
     "saveFailed": "Échec de l’enregistrement de la sélection du modèle. Réessayez.",
@@ -50,6 +85,10 @@
       "documents": {
         "description": "PRD, PR/FAQ, personas et rapports de recherche",
         "label": "Génération de documents"
+      },
+      "product_extract": {
+        "description": "Lit les sources produit d'un projet (documents, liens, images, réponses) et propose sa description produit",
+        "label": "Extraction de la description produit"
       },
       "enrichment": {
         "description": "Sentiment, catégories et urgence sur chaque élément ingéré",
@@ -82,6 +121,10 @@
       "agent_persona": {
         "label": "Jury de personas",
         "description": "Personas qui notent et critiquent documents et prototypes pendant une exécution"
+      },
+      "web_reviews_search": {
+        "label": "Pages d’avis : recherche web Bedrock",
+        "description": "Lit les pages d’avis dans l’index de recherche web Amazon Bedrock avec un modèle OpenAI GPT ; un modèle sans capacité passe la page au suivant"
       }
     },
     "title": "Modèles d’IA",
@@ -89,6 +132,14 @@
       "test": "Tester",
       "testTitle": "Envoyer une requête de test à {{model}} pour {{surface}}",
       "testing": "Test en cours...",
+      "probe": {
+        "json": "Vérifier le JSON",
+        "tools": "Vérifier les outils",
+        "jsonTitle": "Demander une fois un objet JSON à {{model}}",
+        "toolsTitle": "Demander une fois à {{model}} d’appeler un outil",
+        "jsonResult": "Vérification JSON",
+        "toolsResult": "Vérification des outils"
+      },
       "notTested": "Non testé",
       "unsaved": "Modification non enregistrée",
       "save": "Enregistrer",
@@ -115,6 +166,7 @@
         "throttled": "Limité",
         "not_ready": "Pas prêt",
         "unavailable": "Indisponible",
+        "probe_failed": "Vérification échouée",
         "error": "Erreur"
       },
       "detail": {
@@ -125,6 +177,7 @@
         "throttled": "Le modèle limite les requêtes en ce moment ; réessayez dans un instant.",
         "not_ready": "Le modèle n’est pas encore prêt ; réessayez dans quelques minutes.",
         "unavailable": "Le modèle est temporairement indisponible ; réessayez plus tard.",
+        "probe_failed": "Le modèle a répondu, mais pas comme la vérification le demandait (un objet JSON, ou un appel à l’outil de la vérification).",
         "error": "La requête de test a échoué."
       },
       "confirm": {
@@ -148,21 +201,17 @@
     "handlesPlaceholder": "@votremarque, votremarque, VotreMarque",
     "hashtagsLabel": "Hashtags à suivre (séparés par des virgules)",
     "hashtagsPlaceholder": "#votremarque, #votreproduit",
-    "loadingSettings": "Chargement des paramètres depuis le serveur...",
     "nameLabel": "Nom de la marque",
     "namePlaceholder": "Votre nom de marque",
     "syncedToBackend": "Synchronisé avec le backend",
     "title": "Configuration de la marque",
     "urlsHint": "URLs spécifiques à surveiller via la recherche web",
     "urlsLabel": "URLs à suivre (une par ligne)",
-    "loadFailed": "Impossible de charger les paramètres de marque depuis le serveur. Les valeurs enregistrées dans ce navigateur sont affichées.",
-    "retry": "Réessayer",
     "notSynced": "Non synchronisé",
-    "saveFailed": "Échec de l’enregistrement sur le serveur. Réessayez.",
     "adminOnlyNotice": "Seuls les administrateurs peuvent modifier la configuration de la marque. Vous pouvez la consulter ici."
   },
   "categories": {
-    "configureFirst": "Configurez le point de terminaison API dans l'onglet Général pour gérer les catégories.",
+    "configureFirst": "Configurez le point de terminaison API dans Général → Avancé pour gérer les catégories.",
     "description": "Configurez les catégories et sous-catégories pour la classification des retours.",
     "title": "Catégories de retours"
   },
@@ -174,13 +223,12 @@
     "resetTitle": "Réinitialiser tous les paramètres"
   },
   "dataSources": {
-    "configureFirst": "Configurez le point de terminaison API dans l'onglet Général pour gérer les sources de données.",
-    "description": "Configurez les identifiants API, les webhooks et activez/désactivez les planifications des sources de données.",
+    "configureFirst": "Configurez le point de terminaison API dans Général → Avancé pour gérer les sources de données.",
     "noPlugins": "Aucun plugin de source de données trouvé. Exécutez <code>npm run generate:manifests</code> pour générer les manifestes des plugins."
   },
   "logs": {
     "clear": "Effacer",
-    "configureFirst": "Configurez le point de terminaison API dans l'onglet Général pour voir les journaux.",
+    "configureFirst": "Configurez le point de terminaison API dans Général → Avancé pour voir les journaux.",
     "daysAgo_one": "il y a {{count, number}} j",
     "daysAgo_other": "il y a {{count, number}} j",
     "errorLabel": "Erreur :",
@@ -232,6 +280,7 @@
     "runErrors_many": "{{count, number}} erreurs",
     "textLength_many": "Longueur du texte : {{count, number}} caractères",
     "alerts": {
+      "platformAdminOnly": "Seuls les administrateurs de la plateforme peuvent modifier les alertes : les alarmes surveillent tout le déploiement. Vous pouvez les consulter ici.",
       "title": "Alertes",
       "on": "Activées",
       "off": "Désactivées",
@@ -241,6 +290,8 @@
       "switchLabel": "Alertes par e-mail",
       "costHint": "{{alarms, number}} alarmes, environ {{cost}} $ US par mois (les 10 premières métriques d'alarme de chaque mois sont gratuites)",
       "offDeletesAlarms": "Désactiver les alertes supprime les alarmes. Les réactiver les recrée ; les destinataires sont conservés.",
+      "alarmsShort": "{{present}} des {{expected}} alarmes sont en place : une mise à jour n’ajoute ses nouvelles alarmes que lorsque les alertes sont enregistrées à nouveau.",
+      "addMissing": "Ajouter les alarmes manquantes",
       "updated": "Dernière modification le {{when}} par {{who}}",
       "nobodyListening": "Les alertes sont activées, mais aucun destinataire n'a encore confirmé : personne n'est prévenu.",
       "recipients": "Destinataires",
@@ -287,6 +338,10 @@
       "download": "Télécharger",
       "downloadTitle": "Télécharger ces erreurs dans un fichier JSON à partager pour analyse",
       "adminOnly": "Les erreurs système ne sont visibles que par les administrateurs.",
+      "withheld_one": "{{count, number}} ligne qui nomme un espace de travail n’est pas affichée.",
+      "withheld_many": "{{count, number}} lignes qui nomment un espace de travail ne sont pas affichées.",
+      "withheld_other": "{{count, number}} lignes qui nomment un espace de travail ne sont pas affichées.",
+      "detailsWithheld": "Détails masqués : cette ligne peut nommer un espace de travail.",
       "times": "×{{n, number}}",
       "occurrences_one": "{{count, number}} occurrence",
       "occurrences_many": "{{count, number}} occurrences",
@@ -304,6 +359,7 @@
         "failed": "La recherche de cette requête a échoué. Réessayez.",
         "retry": "Réessayer",
         "empty": "Aucune ligne trouvée pour cette requête (ses journaux ont peut-être expiré).",
+        "withheld": "Cette requête s’est exécutée dans un espace de travail : ses lignes ne sont pas affichées ici.",
         "truncated": "Affichage des {{lines, number}} premières lignes",
         "linesLabel": "Lignes de journal de cette requête",
         "title_one": "{{count, number}} ligne de cette requête",
@@ -316,6 +372,9 @@
         "loadFailed": "Impossible de lire les files d’échecs.",
         "oldest": "le plus ancien {{age}}",
         "noSample": "Aucun message n’a pu être lu comme exemple.",
+        "withheld_one": "{{count, number}} message qui peut nommer un espace de travail n’est pas affiché.",
+        "withheld_many": "{{count, number}} messages qui peuvent nommer un espace de travail ne sont pas affichés.",
+        "withheld_other": "{{count, number}} messages qui peuvent nommer un espace de travail ne sont pas affichés.",
         "unreadable": "Lecture impossible",
         "peekNote": "Ces messages ont échoué à chaque nouvelle tentative et ne sont plus retentés. Lire un exemple ne le supprime pas.",
         "empty_one": "La file d’échecs est vide",
@@ -364,7 +423,6 @@
     "fileExplorer": "Explorateur de fichiers",
     "hide": "Masquer",
     "save": "Enregistrer",
-    "saved": "Enregistré !",
     "saveToSecrets": "Enregistrer dans Secrets Manager",
     "selectOption": "Sélectionner...",
     "show": "Afficher",
@@ -381,18 +439,87 @@
       "resetFailed": "Impossible de réinitialiser cette source. Réessayez."
     },
     "advanced": "Avancé",
-    "advancedRawHint": "La configuration brute des collecteurs de la page Sources de données. Ajoutez et modifiez les collecteurs là-bas."
+    "advancedRawHint": "La configuration brute des collecteurs de la page Sources de données. Ajoutez et modifiez les collecteurs là-bas.",
+    "runsOnUpload": "S’exécute au dépôt d’un fichier",
+    "runsOnDemand": "S’exécute à la demande — sans planification",
+    "githubSignIn": {
+      "appIntro": "Se connecte avec votre GitHub App : aucun jeton à coller. Les issues et les commentaires sont lus avec des jetons de courte durée en lecture seule.",
+      "appLabel": "GitHub App",
+      "oneApp": "GitHub App : {{app}}",
+      "chooseApp": "Choisir une App",
+      "appHint": "L’App ne lit que les dépôts sur lesquels elle est installée : installez-la sur d’autres dans Orchestration d'agents → Connexions.",
+      "useToken": "Utiliser plutôt un jeton à granularité fine",
+      "tokenHint": "Un jeton d’accès personnel à granularité fine avec Issues et Metadata en lecture seule sur ces dépôts.",
+      "useApp": "Se connecter plutôt avec votre GitHub App",
+      "connectHint": "Ou connectez GitHub dans Orchestration d'agents → Connexions : la GitHub App du déploiement se crée en deux clics, et cette source lit alors d’elle-même les issues des dépôts connectés.",
+      "connect": "Connecter GitHub",
+      "managed_one": "Gérée par votre connexion GitHub : issues de {{count, number}} dépôt.",
+      "managed_many": "Gérée par votre connexion GitHub : issues de {{count, number}} dépôts.",
+      "managed_other": "Gérée par votre connexion GitHub : issues de {{count, number}} dépôts.",
+      "managedHint": "Chaque dépôt connecté par la GitHub App dans Orchestration d'agents → Connexions est lu automatiquement ; désactivez-le là-bas.",
+      "openConnections": "Ouvrir Orchestration d'agents → Connexions",
+      "manual": "Configurer manuellement (avancé)"
+    }
   },
-  "subtitle": "Configurez votre plateforme VoC",
+  "subtitle": "Configurez la plateforme pour tout le monde (administrateurs uniquement).",
   "tabs": {
     "general": "Général",
     "sources": "Sources",
     "taxonomy": "Taxonomie",
     "access": "Confidentialité et accès",
     "ai": "Modèles d'IA",
+    "workspaces": "Espaces de travail",
+    "agents": "Agents d’ingénierie",
     "system": "Système"
   },
+  "platformCosts": {
+    "title": "Coûts",
+    "description": "Ce que coûtent les appels aux modèles d’IA de chaque espace de travail, estimé à partir de leurs tokens et des prix catalogue des modèles. Les appels sont comptés une fois par jour, tôt le matin (UTC) : ceux d’aujourd’hui apparaissent demain.",
+    "estimate": "Estimation aux prix catalogue, pas une facture.",
+    "pricesAsOf": "Prix catalogue relevés le {{date}}.",
+    "priceSource": "Voir la liste des prix",
+    "newTab": "(s’ouvre dans un nouvel onglet)",
+    "period": "Période",
+    "periods": {
+      "last30": "30 derniers jours",
+      "thisMonth": "Ce mois-ci",
+      "lastMonth": "Le mois dernier",
+      "last90": "90 derniers jours"
+    },
+    "range": "Du {{from}} au {{to}} (jours UTC)",
+    "caption": "Coût estimé du {{from}} au {{to}}",
+    "columns": {
+      "name": "Nom",
+      "calls": "Appels",
+      "input": "Tokens d’entrée",
+      "output": "Tokens de sortie",
+      "cost": "Coût estimé"
+    },
+    "outside": "Hors des espaces de travail",
+    "workspaces": "Espaces de travail",
+    "deployment": "Appels propres au déploiement",
+    "deleted": "Espaces de travail qui ne sont plus actifs",
+    "unattributed": "Non attribués à un espace de travail",
+    "noWorkspaces": "Pas encore d’espace de travail.",
+    "unpriced": "Sans prix",
+    "incomplete": "Incomplet",
+    "notPriced": "Sans prix : {{models}}",
+    "partlyEstimate": "Une partie est l’estimation propre au déploiement pour un modèle importé.",
+    "belowPrecision": "moins de {{smallest}}",
+    "byMonth": "Par mois",
+    "monthTotal": "{{month}} : {{cost}}",
+    "monthIncomplete": "{{month}} : {{cost}} (incomplet)",
+    "loading": "Chargement des coûts…",
+    "loadFailed": "Les coûts n’ont pas pu être chargés. Réessayez, maintenant ou dans quelques minutes.",
+    "more": "Afficher plus d’espaces de travail",
+    "moreFailed": "D’autres espaces de travail n’ont pas pu être chargés. Réessayez.",
+    "refreshFailed": "Les coûts n’ont pas pu être relus : l’affichage n’est peut-être plus à jour.",
+    "unreadable_one": "La ligne de {{count, number}} espace de travail n’a pas pu être lue et n’est pas affichée.",
+    "unreadable_many": "Les lignes de {{count, number}} espaces de travail n’ont pas pu être lues et ne sont pas affichées.",
+    "unreadable_other": "Les lignes de {{count, number}} espaces de travail n’ont pas pu être lues et ne sont pas affichées."
+  },
   "sections": {
+    "costs": "Coûts",
     "plugins": "Réglages des sources",
     "integrations": "Intégrations",
     "inbox": "Boîte de réception e-mail",
@@ -401,15 +528,31 @@
     "dimensions": "Dimensions",
     "policies": "Politiques des sources",
     "users": "Utilisateurs",
+    "boards": "Tableaux",
+    "workspace": "Cet espace de travail",
+    "members": "Membres",
+    "allWorkspaces": "Tous les espaces de travail",
+    "deploymentBrand": "Marque du déploiement",
     "logs": "Journaux",
     "version": "Version",
-    "boards": "Tableaux"
+    "brand": "Marque",
+    "theme": "Thème par défaut",
+    "api": "Point de terminaison API",
+    "erasure": "Effacement",
+    "domains": "Domaines de l’entreprise",
+    "participants": "E-mail aux participants",
+    "hardCap": "Plafond strict",
+    "models": "Modèles des rôles",
+    "connections": "Connexions GitHub",
+    "advanced": "Avancé",
+    "appFeedback": "Retours dans l’app",
+    "kiro": "Kiro CLI"
   },
   "title": "Paramètres",
   "users": {
     "configureFirst": "Configurez le point de terminaison API dans l'onglet Général pour gérer les utilisateurs.",
-    "description": "Gérez les utilisateurs, les rôles et les permissions pour la plateforme VoC.",
-    "title": "Administration des utilisateurs"
+    "title": "Administration des utilisateurs",
+    "description": "Gérez les utilisateurs, les rôles et les permissions pour la plateforme VoC."
   },
   "company": {
     "title": "Entreprise",
@@ -806,7 +949,12 @@
   },
   "sources": {
     "title": "Politiques des sources",
-    "description": "Protection des données par source : données personnelles, conservation, visibilité et effacement."
+    "description": "Protection des données par source : données personnelles, conservation, visibilité et effacement.",
+    "scope": {
+      "label": "Sources de",
+      "workspace": "Cet espace de travail",
+      "deployment": "Déploiement"
+    }
   },
   "version": {
     "title": "Version",
@@ -863,7 +1011,7 @@
     "participantCard": {
       "domains": "Domaines de l’entreprise : {{list}}.",
       "noDomains": "Aucun domaine d’entreprise pour l’instant.",
-      "editInBoards": "Les modifier dans Tableaux"
+      "editInBoards": "Modifiez-les dans Domaines de l’entreprise"
     },
     "list": {
       "title": "Tableaux de retours",
@@ -994,11 +1142,210 @@
   "appearance": {
     "title": "Thème par défaut",
     "hint": "Le thème de couleurs que tout le monde voit jusqu’à choisir le sien dans Compte → Préférences.",
-    "adminOnlyNotice": "Seuls les administrateurs peuvent changer le thème par défaut. Vous pouvez le consulter ici.",
+    "adminOnlyNotice": "Seuls les administrateurs de la plateforme peuvent modifier le thème par défaut : tous les espaces de travail le partagent. Vous pouvez le consulter ici.",
     "loading": "Chargement du thème par défaut…",
     "loadFailed": "Impossible de charger le thème par défaut depuis le serveur.",
     "save": "Enregistrer le thème",
     "saving": "Enregistrement…",
     "saveFailed": "Impossible d’enregistrer le thème par défaut. Réessayez."
+  },
+  "deploymentSources": {
+    "notice": "Ces sources apportent des retours de tout le déploiement, hors de tout espace de travail. Ce sont les seuls retours que lisent les automatisations d’ingénierie."
+  },
+  "tabsLabel": "Onglets de l’administration",
+  "tabsScrollStart": "Faire défiler vers les onglets précédents",
+  "tabsScrollEnd": "Faire défiler vers d’autres onglets",
+  "tabHints": {
+    "general": "Votre marque et le thème par défaut",
+    "sources": "Connecter, planifier et vérifier les sources ; la boîte de réception e-mail, Radar et les intégrations",
+    "taxonomy": "Comment les retours sont classés et étiquetés",
+    "access": "Politiques des sources et effacement, utilisateurs et leur accès, et les tableaux de retours",
+    "ai": "Le modèle de chaque fonction d’IA et sa capacité",
+    "workspaces": "Les réglages et les membres propres à cet espace de travail, et tous les espaces du déploiement",
+    "agents": "Le plafond strict des agents d’ingénierie, le modèle de chaque rôle et les connexions GitHub",
+    "system": "Erreurs, éléments en échec et alertes ; ce build et ses notes de version"
+  },
+  "attention": {
+    "title": "À traiter",
+    "sourcesPaused_one": "{{count, number}} source suspendue après des erreurs : {{list}}",
+    "sourcesPaused_other": "{{count, number}} sources suspendues après des erreurs : {{list}}",
+    "sourcesPaused_many": "{{count, number}} sources suspendues après des erreurs : {{list}}",
+    "waysUnset_one": "{{count, number}} personne n’a pas de façon de travailler définie",
+    "waysUnset_other": "{{count, number}} personnes n’ont pas de façon de travailler définie",
+    "waysUnset_many": "{{count, number}} personnes n’ont pas de façon de travailler définie",
+    "modelsBlocked_one": "{{count, number}} modèle d’IA ne peut pas être appelé dans ce compte",
+    "modelsBlocked_other": "{{count, number}} modèles d’IA ne peuvent pas être appelés dans ce compte",
+    "modelsBlocked_many": "{{count, number}} modèles d’IA ne peuvent pas être appelés dans ce compte",
+    "tokensToReplace_one": "{{count, number}} jeton à granularité fine expire bientôt ou doit être remplacé",
+    "tokensToReplace_other": "{{count, number}} jetons à granularité fine expirent bientôt ou doivent être remplacés",
+    "tokensToReplace_many": "{{count, number}} jetons à granularité fine expirent bientôt ou doivent être remplacés",
+    "reviewSources": "Voir les sources",
+    "openUsers": "Ouvrir Utilisateurs",
+    "openModels": "Ouvrir Modèles d'IA",
+    "openConnections": "Ouvrir Connexions GitHub",
+    "badge_one": "{{count, number}} demande de l’attention",
+    "badge_many": "{{count, number}} demandent de l’attention",
+    "badge_other": "{{count, number}} demandent de l’attention",
+    "option": "{{tab}} ({{count, number}})"
+  },
+  "header": {
+    "inWorkspace": "Vous êtes dans l’espace de travail {{name}} : ses propres réglages sont dans <settings>Espaces de travail → Cet espace de travail</settings>."
+  },
+  "general": {
+    "formBrand": "Les nouveaux formulaires de retour partent de votre marque de formulaire, définie depuis le panneau Style d’un formulaire dans <forms>Formulaires de retour</forms>."
+  },
+  "agentsTab": {
+    "roleDefault": "Par défaut du rôle ({{model}})",
+    "change": "Modifier",
+    "changeModel": "Modifier le modèle de {{role}}",
+    "modelsDescription": "L’environnement d’exécution de chaque rôle dans ce déploiement et le modèle qu’il utilise. Il se change sur la carte du rôle dans le Registre et s’applique à partir de la prochaine exécution.",
+    "modelsUnread": "Impossible de lire les modèles des rôles.",
+    "connectionsDescription": "D’où les agents d’ingénierie tirent leurs dépôts, ce qu’ils coûtent et les étapes avant la première exécution.",
+    "links": {
+      "connections": "Orchestration d'agents › Connexions",
+      "connectionsHint": "Connecter GitHub et choisir les dépôts sur lesquels travaillent les agents : par l’App, avec un jeton à granularité fine ou par un fork",
+      "spend": "Orchestration d'agents › Dépenses",
+      "spendHint": "Le budget mensuel de chaque workflow et le coût des exécutions",
+      "setup": "Guide de configuration",
+      "setupHint": "Les étapes avant la première exécution d’ingénierie"
+    },
+    "kiroPick": "Sur Kiro : {{main}}, secours {{backup}}",
+    "kiroMainOnly": "Sur Kiro : {{main}} (son modèle de secours n'est pas listé)",
+    "kiroNoKey": "Sur Kiro : aucune clé Kiro n'est enregistrée, le rôle s'exécute donc sur le harnais natif",
+    "kiroNotYetListed": "Sur Kiro : les modèles de cette clé n'ont pas encore été récupérés, le rôle s'exécute donc sur le harnais natif",
+    "kiroNotListed": "Sur Kiro : ni {{main}} ni {{backup}} ne figurent dans la liste de cette clé, il tourne donc sur le harnais natif"
+  },
+  "search": {
+    "titles": {
+      "spend": "Dépenses",
+      "preferences": "Préférences"
+    },
+    "places": {
+      "agents": "Orchestration d'agents",
+      "account": "Compte"
+    },
+    "label": "Rechercher un réglage",
+    "placeholder": "Rechercher un réglage…",
+    "empty": "Aucun réglage ne correspond à « {{q}} »",
+    "result": "{{title}} dans {{tab}}",
+    "count_one": "{{count, number}} réglage trouvé",
+    "count_other": "{{count, number}} réglages trouvés",
+    "count_many": "{{count, number}} réglages trouvés",
+    "terms": {
+      "costs": "coût, coûts, coût par espace de travail, estimation, prix catalogue, tokens, dépenses, utilisation, facturation",
+      "general": "réglages, général, apparence",
+      "ai": "modèle, Bedrock, Claude, Anthropic, GPT, quota, capacité, tester le modèle, jetons par minute, accord",
+      "agents": "ingénierie, agents autonomes, exécutions",
+      "plugins": "connecter, source, scraper, identifiants, jeton, planification, suspendre, reprendre, plugin, webhook, avis d’applications, import S3, GitHub Issues, déploiement",
+      "integrations": "Figma, jeton GitHub, design system, intégrations",
+      "inbox": "e-mail, boîte aux lettres, transférer, e-mail entrant, limites",
+      "radar": "concurrents, marques, actualités, versions, Exa, analyse",
+      "categories": "taxonomie, catégorie, sous-catégorie, retraiter, classer, suggestions d’IA",
+      "dimensions": "dimension, produit, module, type d’utilisateur, étiquettes, filtre",
+      "policies": "politiques des sources, conservation, données personnelles, PII, restreint, RGPD, GDPR, protection des données",
+      "users": "inviter, ajouter une personne, utilisateur, retirer, supprimer, rôle, admin, façon de travailler, mode IA, responsable de secours, réviseur de mémoire, admin de plateforme, mot de passe, désactiver, accès, invite",
+      "boards": "demandes de fonctionnalités, tableau, vote, feuille de route, idées",
+      "workspace": "espace de travail, renommer, plugins, export, supprimer l’espace de travail, marque de l’espace",
+      "members": "membres, inviter un membre, rôle, lecteur, éditeur, quitter l’espace de travail",
+      "allWorkspaces": "espaces de travail, nouvelle équipe, créer un espace de travail, admins de plateforme, entrer",
+      "deploymentBrand": "marque par défaut, déploiement, hors des espaces de travail",
+      "logs": "erreurs, échecs, validation, traitement, exécutions des scrapers, alertes, CloudWatch, journaux système",
+      "version": "notes de version, journal des modifications, commit, build, nouveautés",
+      "brand": "nom de marque, logo, comptes, hashtags, URL à suivre, changement de marque, point de terminaison API",
+      "theme": "thème, couleur, sombre, clair, apparence",
+      "api": "point de terminaison API, URL, développement, local",
+      "erasure": "effacer, supprimer des données, RGPD, GDPR, droit à l’oubli, supprimer une source",
+      "domains": "domaine de l’entreprise, domaine e-mail, collègues, audience",
+      "participants": "participants, nom de l’expéditeur, plafond quotidien, personnes externes, envoi d’e-mails",
+      "hardCap": "plafond strict, budget, plafond de coût, arrêter les exécutions, limite de dépenses",
+      "models": "modèle, Kiro, environnement natif, Opus, Sonnet, Haiku, rôle, Registre",
+      "connections": "GitHub, application GitHub, dépôt, connexion, installer, issues, jeton à granularité fine, jeton d’accès personnel, fork",
+      "spend": "coût, dépenses, budget, plafond, facturation",
+      "preferences": "langue, thème, mes préférences, mode sombre",
+      "appFeedback": "retours dans l’app, feedback dans l’app, micro-feedback, pouces, utile, ce qui manque, voc_app",
+      "kiro": "Kiro, Kiro CLI, clé API, clé, modèles, liste"
+    }
+  },
+  "appFeedback": {
+    "title": "Retours dans l’app",
+    "hint": "Juste après une action clé, demandez aux personnes, en deux secondes, si c’était utile et ce qui manque. Les réponses vont dans un formulaire de feedback de cet espace de travail, étiquetées voc_app, et les tableaux de bord les excluent. Désactivé tant que vous ne l’activez pas.",
+    "readOnly": "Seuls les administrateurs modifient les retours dans l’app (dans un espace de travail, ses propres administrateurs).",
+    "loading": "Chargement des réglages des retours dans l’app…",
+    "loadFailed": "Impossible de charger les réglages des retours dans l’app.",
+    "form": "Formulaire qui reçoit les réponses",
+    "noFormOption": "Aucun formulaire choisi",
+    "createForm": "En créer un à partir du modèle « Micro-feedback dans l’app »",
+    "noForm": "Choisissez un formulaire créé à partir du modèle « Micro-feedback dans l’app ».",
+    "formDeleted": "Le formulaire choisi a été supprimé : choisissez-en un autre.",
+    "active": "Les pouces s’affichent après les actions ci-dessous, et les réponses vont à « {{name}} ».",
+    "inactive": "Les pouces sont masqués : « {{name}} » est choisi, mais les retours dans l’app sont désactivés ou le formulaire ne peut pas encore recevoir de réponses.",
+    "enabled": "Demander après les actions clés",
+    "actionsLegend": "Demander après",
+    "actions": {
+      "personas": "Personas générés",
+      "research": "Recherche terminée",
+      "prfaq": "Un PR/FAQ rédigé",
+      "prd": "Un PRD rédigé",
+      "prototype": "Un prototype construit",
+      "form_draft": "Le brouillon IA d’un formulaire",
+      "import": "Une importation terminée",
+      "engineering_run": "Une exécution d’ingénierie terminée"
+    },
+    "problems": {
+      "not_tagged": "Le formulaire n’a pas l’étiquette voc_app : ses réponses compteraient donc dans les tableaux de bord.",
+      "no_verdict": "Le formulaire n’a pas de choix « Était-ce utile ? » (q_verdict, avec up et down).",
+      "no_missing": "Le formulaire n’a pas de question texte « Que manque-t-il ? » (q_missing).",
+      "hidden_fields": "Il manque au formulaire un champ masqué que l’app envoie : action, page, app_version ou workspace_role.",
+      "form_off": "Le formulaire est Désactivé : activez-le dans Formulaires de feedback pour commencer la collecte."
+    },
+    "errors": {
+      "unfit": "Ce formulaire ne peut pas recevoir de retours dans l’app : choisissez-en un créé à partir du modèle « Micro-feedback dans l’app ».",
+      "required": "Choisissez d’abord le formulaire, puis activez la fonction.",
+      "notFound": "Ce formulaire n’est plus dans cet espace de travail.",
+      "saveFailed": "Impossible d’enregistrer les réglages des retours dans l’app."
+    }
+  },
+  "voiceUsage": {
+    "title": "Personas vocaux",
+    "intro": "Minutes vocales passées à parler aux personas sur tout ce déploiement (mois {{month}}). L’audio n’est jamais enregistré.",
+    "loading": "Chargement de l’usage vocal…",
+    "failed": "L’usage vocal n’a pas pu être chargé.",
+    "minutes": "Minutes utilisées",
+    "ofTotal": "{{used, number}} sur {{total, number}}",
+    "sessions": "Sessions ce mois-ci",
+    "cost": "Coût estimé",
+    "live": "En direct maintenant",
+    "sessionMinutes": "Session la plus longue (min)",
+    "dailySessions": "Sessions par personne et par jour",
+    "model": "Modèle"
+  },
+  "kiroCard": {
+    "title": "Kiro CLI",
+    "description": "La clé API Kiro du déploiement, avec laquelle tournent les agents sur Kiro CLI. Elle est stockée en écriture seule : une fois enregistrée, elle n'est plus jamais affichée, seuls ses quatre derniers caractères.",
+    "set": "Enregistrée (…{{last4}})",
+    "notSet": "Non enregistrée",
+    "keyLabel": "Clé API Kiro",
+    "placeholder": "Collez la clé API Kiro",
+    "replacePlaceholder": "Collez une nouvelle clé pour remplacer celle enregistrée",
+    "save": "Enregistrer la clé",
+    "remove": "Supprimer la clé",
+    "saved": "Clé enregistrée",
+    "removed": "Clé supprimée",
+    "invalidKey": "Une clé API Kiro compte de 16 à 4 096 caractères, sans espace.",
+    "saveFailed": "La clé n'a pas pu être enregistrée. Réessayez.",
+    "removeFailed": "La clé n'a pas pu être supprimée. Réessayez.",
+    "removeTitle": "Supprimer la clé API Kiro ?",
+    "removeMessage": "La clé est supprimée de ce déploiement, quel que soit son auteur, et sa liste de modèles est abandonnée. Chaque rôle tourne alors sur le harnais natif jusqu'à l'enregistrement d'une nouvelle clé.",
+    "storedBy": "Enregistrée par {{who}} le {{when}}",
+    "removedBy": "Supprimée par {{who}} le {{when}}",
+    "listed": "Les modèles de cette clé, listés le {{when}} :",
+    "listedLabel": "Les modèles de cette clé",
+    "notListed": "Les modèles de cette clé n'ont pas encore été listés : chaque rôle tourne donc sur le harnais natif.",
+    "namesNote": "Les noms de modèles Kiro ne sont pas vérifiés depuis la liste du 14/12 : un rôle dont la liste de cette clé ne nomme aucun des deux modèles, écrits ainsi, reste sur le harnais natif.",
+    "unread": "La clé Kiro n'a pas pu être lue.",
+    "refresh": "Actualiser les modèles",
+    "refreshing": "Récupération des modèles de cette clé : cela prend quelques minutes, 15 au plus.",
+    "listingUnread": "La dernière récupération n'a lu aucun modèle ({{reason}}) : chaque rôle s'exécute donc sur le harnais natif.",
+    "refreshFailed": "Les modèles n'ont pas pu être récupérés. Réessayez."
   }
 }

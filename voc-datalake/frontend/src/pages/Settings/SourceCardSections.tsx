@@ -3,52 +3,43 @@
  * @module pages/Settings/SourceCardSections
  */
 
-import type React from 'react'
+import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
   Save, Check, Loader2, Copy, ExternalLink, Eye, EyeOff, Webhook, Key,
 } from 'lucide-react'
-import { ADMIN_ONLY_TITLE } from '../../constants/admin'
-import clsx from 'clsx'
+import { Tooltip } from '../../components/Tooltip/Tooltip'
+import { useAdminOnlyReason } from '../../hooks/useAdminOnlyReason'
 import { ConfigFieldOptions } from '../Scrapers/PluginConfigParts'
 import type { ConfigField, SetupInfo, WebhookInfo } from '../../plugins/types'
+import SavedStatus from '../../components/SavedStatus/SavedStatus'
 import StickyActionBar from '../../components/StickyActionBar/StickyActionBar'
 
 // ============================================
 // Helper Functions
 // ============================================
 
-function getSaveButtonIcon(isPending: boolean, saveSuccess: boolean): React.ReactElement {
-  if (isPending) return <Loader2 size={14} className="animate-spin" />
-  if (saveSuccess) return <Check size={14} />
-  return <Save size={14} />
-}
-
-function getSaveButtonText(
-  saveSuccess: boolean, t: (key: string) => string
-): { full: string; short: string } {
-  if (saveSuccess) return { full: t('sourceCard.saved'), short: t('sourceCard.saved') }
-  return { full: t('sourceCard.saveToSecrets'), short: t('sourceCard.save') }
-}
 
 /**
  * Whether `Save to Secrets Manager` is available, and if not, whether to say why.
  *
  * A helper rather than two expressions inline, so the admin reason and the two
- * ordinary ones are decided in one place: a `title` that outlived its condition
+ * ordinary ones are decided in one place: a reason that outlived its condition
  * would tell a non-admin their access was refused while the button worked, or the
  * reverse. (It also keeps `CredentialsSection` under the complexity limit.)
  *
- * `title` is set ONLY for the admin case. Pending and empty-form are transient and
- * evident from the form itself; the 403 behind `PUT /integrations/{source}/credentials`
- * is neither, and is the one a user cannot otherwise discover — that mutation has no
- * `onError`, so before this gate the refusal rendered nothing at all.
+ * The reason (`common:adminOnly`, the button's Tooltip and description) is given ONLY
+ * for the admin case, where the button stays focusable (`aria-disabled`, 7.51.01's
+ * pattern). Pending and empty-form are transient and evident from the form itself
+ * (`disabled`); the 403 behind `PUT /integrations/{source}/credentials` is neither,
+ * and is the one a user cannot otherwise discover — that mutation has no `onError`,
+ * so before this gate the refusal rendered nothing at all.
  */
 function getSaveButtonState(
   isPending: boolean, hasCredentials: boolean, isAdmin: boolean
-): { disabled: boolean; title?: string } {
-  if (!isAdmin) return { disabled: true, title: ADMIN_ONLY_TITLE }
-  return { disabled: isPending || !hasCredentials }
+): { disabled: boolean; adminGated: boolean } {
+  if (!isAdmin) return { disabled: false, adminGated: true }
+  return { disabled: isPending || !hasCredentials, adminGated: false }
 }
 
 // ============================================
@@ -86,15 +77,16 @@ export function WebhooksSection({ webhooks, sourceKey, webhookBaseUrl, copiedUrl
               </div>
               <div className="flex items-center gap-2">
                 <code className="flex-1 text-xs font-mono bg-bg-elevated px-2 py-1.5 rounded-sm border border-border overflow-x-auto">{webhookUrl}</code>
-                <button
-                  type="button"
-                  onClick={() => onCopy(webhookUrl, webhookId)}
-                  aria-label={t('sourceCard.copyWebhookUrl')}
-                  title={t('sourceCard.copyWebhookUrl')}
-                  className="btn btn-secondary p-1.5 sm:p-2 flex-shrink-0"
-                >
-                  {copiedUrl === webhookId ? <Check size={14} className="text-ok" /> : <Copy size={14} />}
-                </button>
+                <Tooltip kind="label" content={t('sourceCard.copyWebhookUrl')}>
+                  <button
+                    type="button"
+                    onClick={() => onCopy(webhookUrl, webhookId)}
+                    aria-label={t('sourceCard.copyWebhookUrl')}
+                    className="btn btn-secondary p-1.5 sm:p-2 flex-shrink-0"
+                  >
+                    {copiedUrl === webhookId ? <Check size={14} className="text-ok" /> : <Copy size={14} />}
+                  </button>
+                </Tooltip>
               </div>
               <p className="text-xs text-muted mt-1.5 sm:mt-2">{t('sourceCard.events', { events: webhook.events.join(', ') })}</p>
             </div>
@@ -118,19 +110,19 @@ interface CredentialsSectionProps {
   readonly updateCredentialsMutation: { isPending: boolean; mutate: (creds: Record<string, string>) => void }
   readonly onCredentialsChange: (creds: Record<string, string>) => void
   readonly onToggleSecrets: () => void
+  /** What comes before the fields (the GitHub Issues card's "Sign in with", which decides the fields shown). */
+  readonly lead?: ReactNode
 }
 
 export function CredentialsSection({
   fields, credentials, showSecrets, saveSuccess, isAdmin, updateCredentialsMutation,
-  onCredentialsChange, onToggleSecrets
+  onCredentialsChange, onToggleSecrets, lead,
 }: CredentialsSectionProps) {
   const { t } = useTranslation('settings')
-  const saveIcon = getSaveButtonIcon(updateCredentialsMutation.isPending, saveSuccess)
-  const saveText = getSaveButtonText(saveSuccess, t)
-  const saveButtonClass = saveSuccess ? 'bg-ok text-ok-fg border-ok' : 'btn-primary'
   const saveState = getSaveButtonState(
     updateCredentialsMutation.isPending, Object.keys(credentials).length > 0, isAdmin
   )
+  const adminOnly = useAdminOnlyReason(isAdmin)
 
   return (
     <div>
@@ -139,6 +131,7 @@ export function CredentialsSection({
       </h4>
       <div className="space-y-3 sm:space-y-4">
         <div className="grid gap-3 sm:gap-4">
+          {lead}
           {fields.map((field) => (
             <CredentialField
               key={field.key}
@@ -150,21 +143,25 @@ export function CredentialsSection({
           ))}
         </div>
 
-        <StickyActionBar variant="inline" className="flex flex-wrap items-center gap-2 py-2">
+        <StickyActionBar variant="footer" className="flex flex-wrap items-center gap-2 py-2">
           <button onClick={onToggleSecrets} className="btn btn-secondary flex items-center gap-1.5 sm:gap-2 text-xs sm:text-sm px-2 sm:px-3 py-1.5 sm:py-2">
             {showSecrets ? <EyeOff size={14} /> : <Eye size={14} />}
             {showSecrets ? t('sourceCard.hide') : t('sourceCard.show')}
           </button>
-          <button
-            onClick={() => updateCredentialsMutation.mutate(credentials)}
-            disabled={saveState.disabled}
-            title={saveState.title}
-            className={clsx('btn flex items-center gap-1.5 sm:gap-2 text-xs sm:text-sm px-2 sm:px-3 py-1.5 sm:py-2', saveButtonClass)}
-          >
-            {saveIcon}
-            <span className="hidden xs:inline">{saveText.full}</span>
-            <span className="xs:hidden">{saveText.short}</span>
-          </button>
+          <Tooltip kind="description" content={adminOnly}>
+            <button
+              onClick={saveState.adminGated ? undefined : () => updateCredentialsMutation.mutate(credentials)}
+              disabled={saveState.disabled}
+              aria-disabled={saveState.adminGated ? true : undefined}
+              className="btn btn-primary flex items-center gap-1.5 sm:gap-2 text-xs sm:text-sm px-2 sm:px-3 py-1.5 sm:py-2"
+            >
+              {updateCredentialsMutation.isPending ? <Loader2 size={14} className="animate-spin" /> : <Save size={14} />}
+              <span className="hidden xs:inline">{t('sourceCard.saveToSecrets')}</span>
+              <span className="xs:hidden">{t('sourceCard.save')}</span>
+            </button>
+          </Tooltip>
+          {/* The one Saved (components/SavedStatus): until the next edit of these fields. */}
+          <SavedStatus saved={saveSuccess} />
         </StickyActionBar>
       </div>
     </div>

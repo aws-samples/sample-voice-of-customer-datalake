@@ -35,9 +35,44 @@
       }
     },
     "automaticOption": "Automatic — {{model}}",
+    "check": {
+      "checkedAt": "Last checked which models this account can call: {{when}}.",
+      "expired": "Last checked {{when}}, more than a day ago: the models it passed stay offered until the next check.",
+      "never": "No check of this release yet: every model is offered until one finishes.",
+      "otherRelease": "The stored check is from an earlier release: every model is offered until this release's check finishes.",
+      "unread": "The check could not be read just now: the lists show what this server read last.",
+      "enforcementOff": "The model check is turned off for this deployment: every model is offered and run.",
+      "underWay": "A check is under way.",
+      "checkAgain": "Check again",
+      "started": "Check started: the lists update when it finishes.",
+      "alreadyRunning": "A check is already under way.",
+      "notStarted": "The check could not start. Try again in a minute.",
+      "fallsTo": "{{from}} does not pass the model check now: this feature uses {{to}}.",
+      "fallsToNothing": "{{from}} does not pass the model check now, and no fallback model passes either: this feature's calls are refused.",
+      "why": "Why: {{why}}",
+      "defaultUnusable": "Neither this feature's default model nor any fallback passes the model check now: its calls are refused.",
+      "notConfirmed": "{{model}} is not confirmed: the check got no clear answer for it just now, so it stays offered.",
+      "notChecked": "{{model}} is one of your own models: the model check does not test it.",
+      "notPassingOption": "{{model}} (does not pass the model check now)"
+    },
+    "custom": {
+      "badge": "Your model",
+      "euBadge": "EU residency",
+      "runsIn": "Runs in {{regions}} · {{source}}",
+      "runsAnywhere": "Runs in any commercial AWS Region · {{source}}",
+      "source": {
+        "model": "Bedrock model",
+        "profile": "inference profile",
+        "imported": "imported model"
+      },
+      "price": "{{in}} / {{out}} USD per million tokens (input / output)",
+      "claudeTuned": "The prompts are tuned for Claude: check this model's answers on this surface before relying on it.",
+      "coldStart": "An imported model scales to zero: after a pause, its first request can take tens of seconds or minutes."
+    },
     "groupOther": "Other models",
+    "groupCustom": "Your models",
     "groupRecommended": "Recommended",
-    "intro": "Choose which Claude model powers each AI feature, or keep Automatic to use each feature’s tuned default. Running functions pick up changes within a minute.",
+    "intro": "Choose which model powers each AI feature (Claude, or OpenAI GPT for review pages read from the Bedrock web search index), or keep Automatic to use each feature’s tuned default. Running functions pick up changes within a minute.",
     "loadFailed": "Could not load model settings.",
     "loading": "Loading models...",
     "saveFailed": "Failed to save model selection. Try again.",
@@ -50,6 +85,10 @@
       "documents": {
         "description": "PRDs, PR/FAQs, personas, and research reports",
         "label": "Document Generation"
+      },
+      "product_extract": {
+        "description": "Reads a project's product sources (documents, links, images, answers) and proposes its product description",
+        "label": "Product description extract"
       },
       "enrichment": {
         "description": "Sentiment, categories, and urgency on every ingested item",
@@ -82,6 +121,10 @@
       "agent_persona": {
         "label": "Persona panel",
         "description": "Personas that score and object to documents and prototypes during a run"
+      },
+      "web_reviews_search": {
+        "label": "Review pages: Bedrock web search",
+        "description": "Reads review pages from the Amazon Bedrock web search index with an OpenAI GPT model; a model without capacity hands the page to the next one"
       }
     },
     "title": "AI Models",
@@ -89,6 +132,14 @@
       "test": "Test",
       "testTitle": "Send one test request to {{model}} for {{surface}}",
       "testing": "Testing...",
+      "probe": {
+        "json": "Check JSON",
+        "tools": "Check tools",
+        "jsonTitle": "Ask {{model}} for a JSON object, once",
+        "toolsTitle": "Ask {{model}} to call a tool, once",
+        "jsonResult": "JSON check",
+        "toolsResult": "Tools check"
+      },
       "notTested": "Not tested",
       "unsaved": "Unsaved change",
       "save": "Save",
@@ -115,6 +166,7 @@
         "throttled": "Throttled",
         "not_ready": "Not ready",
         "unavailable": "Unavailable",
+        "probe_failed": "Check failed",
         "error": "Error"
       },
       "detail": {
@@ -125,6 +177,7 @@
         "throttled": "The model is throttling requests right now; retry in a moment.",
         "not_ready": "The model is not ready yet; retry in a few minutes.",
         "unavailable": "The model is temporarily unavailable; retry later.",
+        "probe_failed": "The model answered, but not as the check asked (a JSON object, or a call of the check's tool).",
         "error": "The test request failed."
       },
       "confirm": {
@@ -148,21 +201,17 @@
     "handlesPlaceholder": "@yourbrand, yourbrand, YourBrand",
     "hashtagsLabel": "Hashtags to Track (comma-separated)",
     "hashtagsPlaceholder": "#yourbrand, #yourproduct",
-    "loadingSettings": "Loading settings from server...",
     "nameLabel": "Brand Name",
     "namePlaceholder": "Your Brand Name",
     "syncedToBackend": "Synced to backend",
     "title": "Brand Configuration",
     "urlsHint": "Specific URLs to monitor via web search",
     "urlsLabel": "URLs to Track (one per line)",
-    "loadFailed": "Couldn’t load brand settings from the server. Showing the values saved in this browser.",
-    "retry": "Retry",
     "notSynced": "Not synced",
-    "saveFailed": "Couldn’t save to the server. Try again.",
     "adminOnlyNotice": "Only admins can change the brand configuration. You can view it here."
   },
   "categories": {
-    "configureFirst": "Configure the API endpoint in the General tab to manage categories.",
+    "configureFirst": "Configure the API endpoint under General → Advanced to manage categories.",
     "description": "Configure categories and subcategories for feedback classification.",
     "title": "Feedback Categories"
   },
@@ -174,13 +223,12 @@
     "resetTitle": "Reset All Settings"
   },
   "dataSources": {
-    "configureFirst": "Configure the API endpoint in the General tab to manage data sources.",
-    "description": "Configure API credentials, webhooks, and enable/disable data source schedules.",
+    "configureFirst": "Configure the API endpoint under General → Advanced to manage data sources.",
     "noPlugins": "No data source plugins found. Run <code>npm run generate:manifests</code> to generate plugin manifests."
   },
   "logs": {
     "clear": "Clear",
-    "configureFirst": "Configure the API endpoint in the General tab to view logs.",
+    "configureFirst": "Configure the API endpoint under General → Advanced to view logs.",
     "daysAgo_one": "{{count, number}}d ago",
     "daysAgo_other": "{{count, number}}d ago",
     "errorLabel": "Error:",
@@ -222,6 +270,7 @@
     "validationFailures": "Validation Failures",
     "periodLabel": "Time period",
     "alerts": {
+      "platformAdminOnly": "Only platform admins can change alerting: the alarms watch the whole deployment. You can view the status here.",
       "title": "Alerts",
       "on": "On",
       "off": "Off",
@@ -231,6 +280,8 @@
       "switchLabel": "Email alerts",
       "costHint": "{{alarms, number}} alarms, about US${{cost}} per month (the first 10 alarm metrics each month are free)",
       "offDeletesAlarms": "Turning alerts off deletes the alarms. Turning them on again creates them anew; the recipients are kept.",
+      "alarmsShort": "{{present}} of the {{expected}} alarms are set up: an upgrade adds its new alarms only when alerting is saved again.",
+      "addMissing": "Add the missing alarms",
       "updated": "Last changed {{when}} by {{who}}",
       "nobodyListening": "Alerting is on, but no recipient has confirmed yet, so nobody is notified.",
       "recipients": "Recipients",
@@ -275,6 +326,9 @@
       "download": "Download",
       "downloadTitle": "Download these errors as a JSON file to share for analysis",
       "adminOnly": "System errors are visible to administrators only.",
+      "withheld_one": "{{count, number}} line that names a workspace is not shown.",
+      "withheld_other": "{{count, number}} lines that name a workspace are not shown.",
+      "detailsWithheld": "Details withheld: this line may name a workspace.",
       "times": "×{{n, number}}",
       "occurrences_one": "{{count, number}} occurrence",
       "occurrences_other": "{{count, number}} occurrences",
@@ -291,6 +345,7 @@
         "failed": "The search for this request failed. Try again.",
         "retry": "Try again",
         "empty": "No lines found for this request (its logs may have expired).",
+        "withheld": "This request ran in a workspace: its lines are not shown here.",
         "truncated": "Showing the first {{lines, number}} lines",
         "linesLabel": "Log lines of this request",
         "title_one": "{{count, number}} line of this request",
@@ -302,6 +357,8 @@
         "loadFailed": "The failure queues could not be read.",
         "oldest": "oldest {{age}}",
         "noSample": "No message could be read for a sample.",
+        "withheld_one": "{{count, number}} message that may name a workspace is not shown.",
+        "withheld_other": "{{count, number}} messages that may name a workspace are not shown.",
         "unreadable": "Could not be read",
         "peekNote": "These messages failed every retry and are not retried again. Reading a sample does not remove it.",
         "empty_one": "The failure queue is empty",
@@ -348,7 +405,6 @@
     "fileExplorer": "File Explorer",
     "hide": "Hide",
     "save": "Save",
-    "saved": "Saved!",
     "saveToSecrets": "Save to Secrets Manager",
     "selectOption": "Select...",
     "show": "Show",
@@ -365,7 +421,26 @@
       "resetFailed": "Could not reset this source. Try again."
     },
     "advanced": "Advanced",
-    "advancedRawHint": "The raw configuration behind the scrapers on the Data sources page. Add and edit scrapers there instead."
+    "advancedRawHint": "The raw configuration behind the scrapers on the Data sources page. Add and edit scrapers there instead.",
+    "runsOnUpload": "Runs on upload",
+    "runsOnDemand": "Runs on demand — no schedule",
+    "githubSignIn": {
+      "appIntro": "Signs in with your GitHub App: no token to paste. Issues and comments are read with short-lived, read-only tokens.",
+      "appLabel": "GitHub App",
+      "oneApp": "GitHub App: {{app}}",
+      "chooseApp": "Choose an App",
+      "appHint": "The App reads only the repositories it is installed on: install it on more under Agent orchestration → Connections.",
+      "useToken": "Use a fine-grained token instead",
+      "tokenHint": "A fine-grained personal access token with read-only Issues and Metadata on these repositories.",
+      "useApp": "Sign in with your GitHub App instead",
+      "connectHint": "Or connect GitHub under Agent orchestration → Connections: the deployment's GitHub App is made in two clicks, and this source then reads the connected repositories' issues by itself.",
+      "connect": "Connect GitHub",
+      "managed_one": "Managed by your GitHub connection: issues from {{count, number}} repository.",
+      "managed_other": "Managed by your GitHub connection: issues from {{count, number}} repositories.",
+      "managedHint": "Each repository connected through the GitHub App under Agent orchestration → Connections is read automatically; switch one off there.",
+      "openConnections": "Open Agent orchestration → Connections",
+      "manual": "Configure manually (advanced)"
+    }
   },
   "subtitle": "Configure the platform for everyone (administrators only).",
   "tabs": {
@@ -374,9 +449,57 @@
     "taxonomy": "Taxonomy",
     "access": "Privacy & access",
     "ai": "AI models",
+    "workspaces": "Workspaces",
+    "agents": "Engineering agents",
     "system": "System"
   },
+  "platformCosts": {
+    "title": "Costs",
+    "description": "What each workspace's AI model calls cost, estimated from their tokens and the models' list prices. The calls are counted once a day, early in the morning (UTC): today's appear tomorrow.",
+    "estimate": "Estimate from list prices, not a bill.",
+    "pricesAsOf": "List prices read on {{date}}.",
+    "priceSource": "See the price list",
+    "newTab": "(opens in a new tab)",
+    "period": "Period",
+    "periods": {
+      "last30": "Last 30 days",
+      "thisMonth": "This month",
+      "lastMonth": "Last month",
+      "last90": "Last 90 days"
+    },
+    "range": "{{from}} to {{to}} (UTC days)",
+    "caption": "Estimated cost from {{from}} to {{to}}",
+    "columns": {
+      "name": "Name",
+      "calls": "Calls",
+      "input": "Input tokens",
+      "output": "Output tokens",
+      "cost": "Estimated cost"
+    },
+    "outside": "Outside workspaces",
+    "workspaces": "Workspaces",
+    "deployment": "The deployment's own calls",
+    "deleted": "Workspaces no longer active",
+    "unattributed": "Not attributed to a workspace",
+    "noWorkspaces": "No workspaces yet.",
+    "unpriced": "Unpriced",
+    "incomplete": "Incomplete",
+    "notPriced": "Not priced: {{models}}",
+    "partlyEstimate": "Part of it is the deployment's own estimate for an imported model.",
+    "belowPrecision": "< {{smallest}}",
+    "byMonth": "By month",
+    "monthTotal": "{{month}}: {{cost}}",
+    "monthIncomplete": "{{month}}: {{cost}} (incomplete)",
+    "loading": "Loading the costs…",
+    "loadFailed": "The costs could not be loaded. Try again, or come back in a few minutes.",
+    "more": "Show more workspaces",
+    "moreFailed": "More workspaces could not be loaded. Try again.",
+    "refreshFailed": "The costs could not be read again: what is shown may be out of date.",
+    "unreadable_one": "{{count, number}} workspace's row could not be read and is not shown.",
+    "unreadable_other": "{{count, number}} workspaces' rows could not be read and are not shown."
+  },
   "sections": {
+    "costs": "Costs",
     "plugins": "Source settings",
     "integrations": "Integrations",
     "inbox": "Email inbox",
@@ -385,15 +508,31 @@
     "dimensions": "Dimensions",
     "policies": "Source policies",
     "users": "Users",
+    "boards": "Boards",
+    "workspace": "This workspace",
+    "members": "Members",
+    "allWorkspaces": "All workspaces",
+    "deploymentBrand": "Deployment brand",
     "logs": "Logs",
     "version": "Version",
-    "boards": "Boards"
+    "brand": "Brand",
+    "theme": "Default theme",
+    "api": "API endpoint",
+    "erasure": "Erasure",
+    "domains": "Company domains",
+    "participants": "Participant email",
+    "hardCap": "Hard cap",
+    "models": "Roles' models",
+    "connections": "GitHub connections",
+    "advanced": "Advanced",
+    "appFeedback": "In-app feedback",
+    "kiro": "Kiro CLI"
   },
   "title": "Administration",
   "users": {
     "configureFirst": "Configure the API endpoint in the General tab to manage users.",
-    "description": "Manage users, roles, and permissions for the VoC platform.",
-    "title": "User Administration"
+    "title": "User Administration",
+    "description": "Manage users, roles, and permissions for the VoC platform."
   },
   "company": {
     "title": "Company",
@@ -781,7 +920,12 @@
   },
   "sources": {
     "title": "Source policies",
-    "description": "Per-source data protection: personal data handling, retention, who may see it, and erasure."
+    "description": "Per-source data protection: personal data handling, retention, who may see it, and erasure.",
+    "scope": {
+      "label": "Sources of",
+      "workspace": "This workspace",
+      "deployment": "Deployment"
+    }
   },
   "version": {
     "title": "Version",
@@ -838,7 +982,7 @@
     "participantCard": {
       "domains": "Company domains: {{list}}.",
       "noDomains": "No company domains yet.",
-      "editInBoards": "Edit them in Boards"
+      "editInBoards": "Edit them under Company domains"
     },
     "list": {
       "title": "Feedback boards",
@@ -966,11 +1110,204 @@
   "appearance": {
     "title": "Default theme",
     "hint": "The colour theme everyone sees until they pick their own in Account → Preferences.",
-    "adminOnlyNotice": "Only admins can change the default theme. You can view it here.",
+    "adminOnlyNotice": "Only platform admins can change the default theme: every workspace shares it. You can view it here.",
     "loading": "Loading the default theme…",
     "loadFailed": "Couldn’t load the default theme from the server.",
     "save": "Save theme",
     "saving": "Saving…",
     "saveFailed": "Couldn’t save the default theme. Try again."
+  },
+  "deploymentSources": {
+    "notice": "These sources bring in deployment-wide feedback, outside every workspace. It is the only feedback the engineering automations read."
+  },
+  "tabsLabel": "Administration tabs",
+  "tabsScrollStart": "Scroll to earlier tabs",
+  "tabsScrollEnd": "Scroll to more tabs",
+  "tabHints": {
+    "general": "Your brand and the default theme",
+    "sources": "Connect, schedule and check sources; the email inbox, Radar and the integrations",
+    "taxonomy": "How feedback is classified and tagged",
+    "access": "Source policies and erasure, users and their access, and the feedback boards",
+    "ai": "The model behind each AI feature, and its capacity",
+    "workspaces": "This workspace's own settings and members, and every workspace of the deployment",
+    "agents": "The engineering agents' hard cap, each role's model and the GitHub connections",
+    "system": "Errors, failed items and alerts; this build and its release notes"
+  },
+  "attention": {
+    "title": "Needs attention",
+    "sourcesPaused_one": "{{count, number}} source paused after errors: {{list}}",
+    "sourcesPaused_other": "{{count, number}} sources paused after errors: {{list}}",
+    "waysUnset_one": "{{count, number}} person has no way of working set",
+    "waysUnset_other": "{{count, number}} people have no way of working set",
+    "modelsBlocked_one": "{{count, number}} AI model can't be called in this account",
+    "modelsBlocked_other": "{{count, number}} AI models can't be called in this account",
+    "tokensToReplace_one": "{{count, number}} fine-grained token expires soon or needs replacing",
+    "tokensToReplace_other": "{{count, number}} fine-grained tokens expire soon or need replacing",
+    "reviewSources": "Review sources",
+    "openUsers": "Open Users",
+    "openModels": "Open AI models",
+    "openConnections": "Open GitHub connections",
+    "badge_one": "{{count, number}} needs attention",
+    "badge_other": "{{count, number}} need attention",
+    "option": "{{tab}} ({{count, number}})"
+  },
+  "header": {
+    "inWorkspace": "You are in workspace {{name}}: its own settings are in <settings>Workspaces → This workspace</settings>."
+  },
+  "general": {
+    "formBrand": "New feedback forms start on your form brand, set from a form's Style panel in <forms>Feedback forms</forms>."
+  },
+  "agentsTab": {
+    "roleDefault": "Role default ({{model}})",
+    "change": "Change",
+    "changeModel": "Change the model of {{role}}",
+    "modelsDescription": "The harness each role runs on in this deployment and the model it uses. A change is made on the role's Registry card and applies from the next run.",
+    "modelsUnread": "Couldn't read the roles' models.",
+    "connectionsDescription": "Where the engineering agents get their repositories, what they cost, and the steps before the first run.",
+    "links": {
+      "connections": "Agent orchestration › Connections",
+      "connectionsHint": "Connect GitHub and choose the repositories the agents work on: through the App, with a fine-grained token, or through a fork",
+      "spend": "Agent orchestration › Spend",
+      "spendHint": "Each workflow's monthly budget and what the runs cost",
+      "setup": "Setup guide",
+      "setupHint": "The steps before the first engineering run"
+    },
+    "kiroPick": "On Kiro: {{main}}, backup {{backup}}",
+    "kiroMainOnly": "On Kiro: {{main}} (its backup is not listed)",
+    "kiroNoKey": "On Kiro: no Kiro key is stored, so it runs on the native harness",
+    "kiroNotYetListed": "On Kiro: this key's models haven't been listed yet, so it runs on the native harness",
+    "kiroNotListed": "On Kiro: neither {{main}} nor {{backup}} is in this key's list, so it runs on the native harness"
+  },
+  "search": {
+    "titles": {
+      "spend": "Spend",
+      "preferences": "Preferences"
+    },
+    "places": {
+      "agents": "Agent orchestration",
+      "account": "Account"
+    },
+    "label": "Search settings",
+    "placeholder": "Search settings…",
+    "empty": "No setting matches \"{{q}}\"",
+    "result": "{{title}} in {{tab}}",
+    "count_one": "{{count, number}} setting found",
+    "count_other": "{{count, number}} settings found",
+    "terms": {
+      "general": "settings, general, appearance",
+      "ai": "model, Bedrock, Claude, Anthropic, GPT, quota, capacity, test model, tokens per minute, agreement",
+      "agents": "engineering, autonomous agents, runs",
+      "plugins": "connect, source, scraper, credentials, token, schedule, pause, resume, plugin, webhook, app reviews, S3 import, GitHub Issues, deployment",
+      "integrations": "Figma, GitHub token, design system, integrations",
+      "inbox": "email, mailbox, forward, inbound email, caps",
+      "radar": "competitors, brands, news, releases, Exa, scan",
+      "categories": "taxonomy, category, subcategory, reprocess, classify, AI suggestions",
+      "dimensions": "dimension, product, module, user type, tags, filter",
+      "policies": "source policies, retention, personal data, PII, restricted, GDPR, data protection",
+      "users": "invite, add person, user, remove, delete user, role, admin, way of working, AI mode, fallback owner, memory reviewer, platform admin, password, disable, access",
+      "boards": "feature requests, board, voting, roadmap, ideas",
+      "workspace": "workspace, rename, plugins, export, delete workspace, workspace brand",
+      "members": "members, invite member, role, viewer, editor, leave workspace",
+      "allWorkspaces": "workspaces, new team, create workspace, platform admins, enter workspace",
+      "costs": "cost, costs, cost per workspace, estimate, list price, tokens, spend, usage, billing",
+      "deploymentBrand": "default brand, deployment, outside workspaces",
+      "logs": "errors, failed, validation, processing, scraper runs, alerts, CloudWatch, system logs",
+      "version": "release notes, changelog, commit, build, what is new",
+      "brand": "brand name, logo, handles, hashtags, URLs to track, rebrand, API endpoint",
+      "theme": "theme, colour, color, dark, light, appearance",
+      "api": "API endpoint, URL, development, local",
+      "erasure": "erase, delete data, GDPR, right to be forgotten, delete a source",
+      "domains": "company domain, email domain, colleagues, audience",
+      "participants": "participants, sender name, daily cap, external people, email sending",
+      "hardCap": "hard cap, budget, cost cap, stop runs, spend limit",
+      "models": "model, Kiro, native harness, Opus, Sonnet, Haiku, role, Registry",
+      "connections": "GitHub, GitHub App, repository, connection, install, issues, fine-grained token, personal access token, fork",
+      "spend": "cost, spend, budget, hard cap, billing",
+      "preferences": "language, theme, my preferences, dark mode",
+      "appFeedback": "in-app feedback, micro-feedback, thumbs, useful, what is missing, voc_app",
+      "kiro": "Kiro, Kiro CLI, API key, key, models, listing"
+    }
+  },
+  "appFeedback": {
+    "title": "In-app feedback",
+    "hint": "Right after a key action, ask people in two seconds whether it was useful and what's missing. The answers go to a feedback form of this workspace, tagged voc_app, and the dashboards leave them out. Off until you turn it on.",
+    "readOnly": "Only administrators change in-app feedback (inside a workspace, its own administrators).",
+    "loading": "Loading the in-app feedback settings…",
+    "loadFailed": "Couldn't load the in-app feedback settings.",
+    "form": "Form that receives the answers",
+    "noFormOption": "No form chosen",
+    "createForm": "Create one from the In-app micro-feedback template",
+    "noForm": "Choose a form made from the In-app micro-feedback template.",
+    "formDeleted": "The chosen form was deleted: choose another one.",
+    "active": "The thumbs show after the actions below, and the answers go to “{{name}}”.",
+    "inactive": "The thumbs are hidden: “{{name}}” is chosen, but in-app feedback is off or the form can't take answers yet.",
+    "enabled": "Ask after key actions",
+    "actionsLegend": "Ask after",
+    "actions": {
+      "personas": "Personas generated",
+      "research": "Research finished",
+      "prfaq": "A PR/FAQ written",
+      "prd": "A PRD written",
+      "prototype": "A prototype built",
+      "form_draft": "A form's AI draft",
+      "import": "An import finished",
+      "engineering_run": "An engineering run ended"
+    },
+    "problems": {
+      "not_tagged": "The form isn't tagged voc_app, so its answers would count in the dashboards.",
+      "no_verdict": "The form has no “Was this useful?” choice (q_verdict, with up and down).",
+      "no_missing": "The form has no “What's missing?” text question (q_missing).",
+      "hidden_fields": "The form lacks a hidden field the app sends: action, page, app_version or workspace_role.",
+      "form_off": "The form is Off: turn it on in Feedback Forms to start collecting."
+    },
+    "errors": {
+      "unfit": "This form can't receive in-app feedback: choose one made from the In-app micro-feedback template.",
+      "required": "Choose the form first, then turn it on.",
+      "notFound": "That form isn't in this workspace any more.",
+      "saveFailed": "Couldn't save the in-app feedback settings."
+    }
+  },
+  "voiceUsage": {
+    "title": "Voice personas",
+    "intro": "Voice minutes spent talking to personas across this deployment (month {{month}}). The audio is never stored.",
+    "loading": "Loading voice usage…",
+    "failed": "Voice usage could not be loaded.",
+    "minutes": "Minutes used",
+    "ofTotal": "{{used, number}} of {{total, number}}",
+    "sessions": "Sessions this month",
+    "cost": "Estimated cost",
+    "live": "Live now",
+    "sessionMinutes": "Longest session (min)",
+    "dailySessions": "Sessions per person per day",
+    "model": "Model"
+  },
+  "kiroCard": {
+    "title": "Kiro CLI",
+    "description": "The deployment's Kiro API key, which the agents on Kiro CLI run with. It is stored write-only: once saved it is never shown again, only its last four characters.",
+    "set": "Stored (…{{last4}})",
+    "notSet": "Not stored",
+    "keyLabel": "Kiro API key",
+    "placeholder": "Paste the Kiro API key",
+    "replacePlaceholder": "Paste a new key to replace the stored one",
+    "save": "Save key",
+    "remove": "Remove key",
+    "saved": "Key saved",
+    "removed": "Key removed",
+    "invalidKey": "A Kiro API key is 16 to 4,096 characters, with no spaces.",
+    "saveFailed": "The key could not be saved. Try again.",
+    "removeFailed": "The key could not be removed. Try again.",
+    "removeTitle": "Remove the Kiro API key?",
+    "removeMessage": "The key is deleted from this deployment, whoever stored it, and its model list is dropped. Every role then runs on the native harness until a key is stored again.",
+    "storedBy": "Stored by {{who}} on {{when}}",
+    "removedBy": "Removed by {{who}} on {{when}}",
+    "listed": "This key's models, listed {{when}}:",
+    "listedLabel": "This key's models",
+    "notListed": "This key's models have not been listed yet, so every role runs on the native harness.",
+    "namesNote": "Kiro's model names are unverified since the listing of 12-14: a role whose two models this key's list does not name, as spelled here, stays on the native harness.",
+    "unread": "The Kiro key could not be read.",
+    "refresh": "Refresh models",
+    "refreshing": "Listing this key's models: it takes a few minutes, at most 15.",
+    "listingUnread": "The last listing read no models ({{reason}}), so every role runs on the native harness.",
+    "refreshFailed": "The models could not be listed. Try again."
   }
 }

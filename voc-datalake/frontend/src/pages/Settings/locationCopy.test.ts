@@ -1,22 +1,30 @@
 /**
- * Copy that names a place in Administration names one that exists (5.10 sweep):
+ * Copy that names a place in Administration names one that exists (5.10 sweep, 7.59.00 tabs):
  * in every locale, each "<Administration> → <tab>[ → <section>]" in any
- * namespace starts with a tab label of that locale and, when the tab has a
- * section switch and the path goes on, one of that tab's section labels. No
+ * namespace starts with a tab label of that locale and, when the path goes on,
+ * one of that tab's sections (on a tab without sections: one of its cards). No
  * string points to the retired "<Settings> → …" page. Third-party UI paths
- * (Figma / GitHub token steps in `settings:integrationGuide`) are not ours.
+ * (Figma / GitHub token steps in `settings:integrationGuide`, and the GitHub
+ * App's own settings in THIRD_PARTY_KEYS) are not ours.
  */
 import { describe, expect, it } from 'vitest'
 import * as fs from 'fs'
 import * as path from 'path'
 import { z } from 'zod'
-import { visibleSections, visibleTabs } from './adminTabs'
-import type { AdminTabId } from './adminTabs'
+import { cardsOf, hasSections, visibleSections, visibleTabs } from './adminTabs'
+import { cardLabelKey, sectionLabelKey, tabLabelKey } from './adminTabLabels'
+import type { AdminTabId, AdminViewer } from './adminTabs'
 
 const LOCALES_DIR = path.join(__dirname, '../../../public/locales')
 const LOCALES = fs.readdirSync(LOCALES_DIR).filter((name) => fs.statSync(path.join(LOCALES_DIR, name)).isDirectory())
 const SEPARATOR = String.raw`\s*(?:→|->|>)\s*`
 const THIRD_PARTY_PREFIX = 'settings:integrationGuide.'
+/** Single strings that walk GitHub's own settings (7.57.00: "On GitHub: Settings → …"), not ours. */
+const THIRD_PARTY_KEYS: ReadonlySet<string> = new Set([
+  'agents:connections.authorization.clientHint', // GitHub → Developer settings → the App → a new client secret
+  'agents:connections.authorization.removeMessage', // GitHub → Applications → Authorized GitHub Apps (revoking it there)
+  'agents:connections.token.revoke', // (7.60.00) GitHub → Settings → Developer settings → Personal access tokens
+])
 
 const commonSchema = z.object({ nav: z.object({ admin: z.string() }) })
 
@@ -47,19 +55,25 @@ function localeStrings(locale: string): [string, string][] {
     .filter((file) => file.endsWith('.json'))
     .map((file) => file.replace(/\.json$/, ''))
     .flatMap((ns) => leaves(readJson(locale, ns), `${ns}:`))
-    .filter(([key]) => !key.startsWith(THIRD_PARTY_PREFIX))
+    .filter(([key]) => !key.startsWith(THIRD_PARTY_PREFIX) && !THIRD_PARTY_KEYS.has(key))
 }
 
 const escapeRegExp = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, String.raw`\$&`)
 
 interface Place { readonly label: string; readonly sections: readonly string[] }
 
+/** Every place an administrator may be sent: a platform admin's, a workspace's and the engineering agents' too. */
+const EVERYONE: AdminViewer = { isAdmin: true, isPlatformAdmin: true, inWorkspace: true, agentsShown: true }
+
 function places(locale: string): Place[] {
   const labels = settingsSchema.parse(readJson(locale, 'settings'))
-  const tabLabel = (id: AdminTabId) => labels.tabs[id === 'brand' ? 'general' : id] ?? id
-  return visibleTabs(true).map((id) => ({
+  const label = (key: string) => labels.sections[key.replace(/^sections\./, '')] ?? key
+  const tabLabel = (id: AdminTabId) => labels.tabs[tabLabelKey(id).replace(/^tabs\./, '')] ?? id
+  return visibleTabs(EVERYONE).map((id) => ({
     label: tabLabel(id),
-    sections: visibleSections(id, true).map((section) => labels.sections[section] ?? section),
+    sections: hasSections(id)
+      ? visibleSections(id, EVERYONE).map((section) => label(sectionLabelKey(section)))
+      : cardsOf(id, null).map((card) => label(cardLabelKey(card))),
   }))
 }
 
@@ -105,9 +119,10 @@ describe('copy naming an Administration place', () => {
 
   it('recognises a stale place (the checker is not vacuous)', () => {
     const known = places('en')
-    expect(namesAPlace('Dimensions).', known)).toBe(false)
-    expect(namesAPlace('Taxonomy → Users', known)).toBe(false)
-    expect(namesAPlace('Taxonomy → Dimensions).', known)).toBe(true)
-    expect(namesAPlace('AI models.', known)).toBe(true)
+    // 7.54.00's places are gone: People, Data sources → Radar, Categories → Dimensions, Brand & appearance.
+    expect([namesAPlace('People.', known), namesAPlace('Data sources → Radar', known), namesAPlace('Categories → Dimensions).', known),
+      namesAPlace('Brand & appearance', known), namesAPlace('Taxonomy → Users', known)]).toStrictEqual([false, false, false, false, false])
+    expect([namesAPlace('Taxonomy → Dimensions).', known), namesAPlace('Privacy & access → Users', known),
+      namesAPlace('General → Default theme', known), namesAPlace('AI models.', known)]).toStrictEqual([true, true, true, true])
   })
 })

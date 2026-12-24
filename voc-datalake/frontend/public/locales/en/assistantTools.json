@@ -31,7 +31,7 @@
     },
     "openScraper": "Open this scraper on the Data sources page",
     "openScrapers": "Open the Data sources page",
-    "openUsers": "Open Privacy & access → Users",
+    "openUsers": "Open Administration → Privacy & access → Users",
     "approvePlan": "Approve and run",
     "change": "Change",
     "changeLabel": "What should change?",
@@ -40,6 +40,8 @@
     "openFeedback": "Open the feedback list",
     "openRadar": "Open Radar",
     "openRadarSettings": "Open Administration → Sources → Radar",
+    "openCategories": "Open Administration → Taxonomy → Categories",
+    "openWorkspaceCategories": "Open Workspace settings → Categories",
     "approveCreate": "Approve and create",
     "openForm": "Open the form in the builder"
   },
@@ -87,14 +89,7 @@
     "unknownCategory": "The category “{{category}}” is not one you can see — the change will be refused.",
     "brandMerged": "Settings after saving (fields not mentioned keep their current value):",
     "diff": {
-      "label": "Changes to the document",
-      "stats": "{{added, number}} lines added, {{removed, number}} lines removed",
-      "unchanged": "… {{n, number}} unchanged lines …",
-      "same": "Unchanged:",
-      "add": "Added:",
-      "del": "Removed:",
       "noChanges": "The proposed content is identical to the current document.",
-      "tooLarge": "The document is too large to compare line by line. Showing the beginning of each version.",
       "currentUnavailable": "The current document couldn't be loaded. Proposed content:"
     },
     "job": {
@@ -144,6 +139,9 @@
     },
     "workflow": {
       "unchanged": "The proposed definition is identical to the current one.",
+      "budgetSet": "Monthly budget set to {{now}}",
+      "budgetChanged": "Monthly budget: {{was}} → {{now}}",
+      "budgetRemoved": "Monthly budget removed (it was {{was}})",
       "meta": "Changed: {{fields}}",
       "addedSteps": "Added steps",
       "removedSteps": "Removed steps",
@@ -157,6 +155,52 @@
       "revision": "{{name}}: revision {{from}} → {{to}}",
       "stale": "This proposal was built on revision {{expected}}, but the current one is {{current}} — saving will be refused; ask the assistant to rebuild it.",
       "counts": "{{nodes, number}} steps, {{edges, number}} arrows, {{loops, number}} loops"
+    },
+    "knowledgeRefresh": {
+      "label": "The knowledge refresh",
+      "actionLabel": "Action",
+      "action": "Start a run of the Understand the repository flow. Until the runtime follows a flow’s steps, the run maps nothing yet and drafts no knowledge pack; the estimate is what its caps allow.",
+      "repository": "Repository connection",
+      "commit": "Commit",
+      "head": "The default branch’s head",
+      "commitHint": "Enter the full id of the default branch’s head: this deployment cannot read the branch yet.",
+      "flow": "Flow",
+      "flowName": "{{name}}, revision {{revision, number}}",
+      "estimateLabel": "Estimate",
+      "estimate": "About {{minutes, number}} minutes and about {{cost}} of agent session time",
+      "estimateBasis": "An estimate: the flow maps at most {{shards, number}} shards in a run, about {{seconds, number}} seconds each, then drafts for about {{draft, number}} minutes. It counts {{sessions, number}} agent sessions (the run’s coordinator and one for each agent step, {{vcpus, number}} vCPU and {{gb, number}} GB each) for the whole run, at about {{rate}} an hour each at AgentCore’s published rates. Model tokens come on top, and the run stops at its cost and token caps.",
+      "asYou": "Approve starts the run as you, and the run records you as the one who started it.",
+      "moduleOff": "This deployment has no engineering module, so this can’t be approved. You can still decline it.",
+      "readFailed": "The saved flows could not be read, so this can’t be approved. Decline it, then ask again.",
+      "looking": "Looking for the saved Understand flow…",
+      "notSaved": "No Understand flow is saved yet, so the knowledge pack of {{connection}} can’t be refreshed.",
+      "createNote": "Approve saves the Understand flow from its template and starts nothing. Then ask the assistant again to start the refresh."
+    },
+    "saveCategories": {
+      "label": "The categories to add",
+      "reading": "Reading the categories configured now…",
+      "readFailed": "The categories configured now could not be read, so Approve saves nothing. Decline, and ask again later.",
+      "noneConfigured": "No categories are configured yet: these become the categories new reviews are classified into.",
+      "someConfigured": "Categories configured now: {{number, number}}. These are added after them, and none of them changes.",
+      "category": "Category {{number, number}}",
+      "labelField": "Label",
+      "storedAs": "Stored as {{name}}",
+      "productField": "Product or area (optional)",
+      "subcategories": "Subcategories",
+      "subcategoryField": "Subcategory {{number, number}}",
+      "removeSubcategory": "Remove the subcategory {{label}}",
+      "addSubcategory": "Add a subcategory",
+      "removeCategory": "Leave out {{label}}",
+      "fixFirst": "Correct the marked fields to approve.",
+      "intoWorkspace": "Approve adds them to this workspace’s categories. New reviews are classified into them; reviews already in change only with a reprocess.",
+      "intoDeployment": "Approve adds them to the deployment’s categories (outside every workspace). New reviews are classified into them; reviews already in change only with a reprocess.",
+      "problems": {
+        "label": "1-64 characters, without “#”.",
+        "product": "At most 120 characters.",
+        "repeated": "This name is there twice: keep each name once.",
+        "taken": "A category with this name is configured already: leave it out.",
+        "none": "Keep at least one category."
+      }
     },
     "radar": {
       "notTracked": "Not tracked",
@@ -266,6 +310,8 @@
       "goal": "Goal",
       "result": {
         "label": "Result",
+        "picked": "Picked option",
+        "why": "Why",
         "showMore": "Show the full result",
         "showLess": "Show less",
         "none": "This step finished without storing a result."
@@ -281,10 +327,17 @@
       "invalid": "This plan has problems and will not start:",
       "runsInBackground": "Approving runs every step in the background, as shown. A change to any write, and every step marked “will ask again”, asks you first. You can close the browser meanwhile.",
       "think": "Analysis with this page’s read-only tools",
+      "chooseFrom": "Picks one of these approved options:",
+      "choiceList": "Approved options",
+      "choiceFields": {
+        "feature_idea": "Feature idea",
+        "custom_instructions": "Persona instructions"
+      },
       "waitFor": {
         "source_run": "Waits for the import to finish",
         "project_job": "Waits for the project job to finish",
-        "scraper_run": "Waits for the scraper run to finish"
+        "scraper_run": "Waits for the scraper run to finish",
+        "agent_run": "Waits for the agent run to finish"
       },
       "kinds": {
         "write": "Change",
@@ -300,7 +353,7 @@
         "scrapers": "Data sources",
         "settings": "Settings",
         "memory": "Memory",
-        "agents": "Agents",
+        "agents": "Agent orchestration",
         "company": "Company"
       }
     },
@@ -335,6 +388,24 @@
       "onNote": "Scheduled imports run again, and a tripped circuit breaker is closed.",
       "offNote": "Scheduled imports stop. Nothing already imported is touched."
     },
+    "prototypeDraft": {
+      "prototype": "Prototype:",
+      "instruction": "Instruction the draft gets",
+      "note": "This makes a draft only. It shows on the prototype’s page when it is ready, and nothing is saved until you apply it there.",
+      "pins_one": "{{count, number}} selected tester pin",
+      "pins_other": "{{count, number}} selected tester pins",
+      "noScreen": "(no screen)",
+      "pinsInstruction": "Only the pin ids are sent: the server reads these pins itself and writes the instruction (incorporate the selected tester feedback, answered per pin: Done or Not done)."
+    },
+    "walkthrough": {
+      "remove": "The walkthrough is removed.",
+      "step": "Step {{n}} of {{total}}",
+      "position": "a position on {{screen}}",
+      "thisScreen": "this screen",
+      "replaces_one": "Replaces the {{count, number}} saved step.",
+      "replaces_other": "Replaces the {{count, number}} saved steps.",
+      "note": "Saving writes a new version of the prototype; viewers see the steps when they open it."
+    },
     "feedbackFormDraft": {
       "label": "The drafted feedback form",
       "name": "Name",
@@ -357,6 +428,7 @@
       "remove": "Remove",
       "removeAddress": "Remove the address {{url}}",
       "createsOff": "Approve creates it Off: nothing is public until you publish it.",
+      "notAllowed": "Only editors and administrators can create forms. You can still decline it.",
       "openInBuilder": "Open in builder",
       "notAForm": "The draft isn't a form this app can read.",
       "questionCount_one": "{{count, number}} question",
@@ -458,6 +530,11 @@
     "update_company_memory": {
       "title": "Change a company memory"
     },
+    "save_categories": {
+      "title": "Add categories",
+      "titleWith_one": "Add {{count, number}} category",
+      "titleWith_other": "Add {{count, number}} categories"
+    },
     "forget_memory": {
       "title": "Forget a memory"
     },
@@ -500,6 +577,10 @@
     },
     "duplicate_workflow": {
       "title": "Duplicate a workflow"
+    },
+    "propose_knowledge_refresh": {
+      "title": "Refresh a knowledge pack",
+      "titleWith": "Refresh the knowledge pack of {{connection}}"
     },
     "update_company_context": {
       "title": "Change the company vision & objectives"
@@ -558,6 +639,13 @@
       "title": "Create users",
       "titleWith_one": "Create {{count, number}} user",
       "titleWith_other": "Create {{count, number}} users"
+    },
+    "draft_prototype_revision": {
+      "title": "Draft a prototype revision"
+    },
+    "set_prototype_walkthrough": {
+      "title": "Save a prototype walkthrough",
+      "titleRemove": "Remove the prototype's walkthrough"
     },
     "draft_feedback_form": {
       "title": "Create a feedback form",

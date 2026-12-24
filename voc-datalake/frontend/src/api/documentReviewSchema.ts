@@ -38,6 +38,13 @@ const replySchema = z.object({
 })
 const STANCES = ['positive', 'mixed', 'negative'] as const
 
+/** Marked by "Revise from comments": the version that answered the thread (kept; a later reply clears nothing). */
+const addressedSchema = z.object({
+  version: z.number(),
+  at: z.string().catch(''),
+  by_kind: z.enum(['user', 'ai']).catch('user'),
+})
+
 const threadSchema = z.object({
   comment_id: z.string().min(1),
   document_id: z.string().catch(''),
@@ -51,6 +58,7 @@ const threadSchema = z.object({
   replies: z.array(replySchema).catch([]),
   verdict: z.enum(STANCES).optional().catch(undefined),
   from_review_link: z.boolean().catch(false),
+  addressed: addressedSchema.nullable().catch(null),
 })
 export type CommentThread = z.infer<typeof threadSchema>
 
@@ -109,8 +117,47 @@ const personaReviewResultSchema = z.object({
     persona_id: z.string().catch(''), name: z.string().catch(''), ok: z.boolean().catch(false),
     filed: z.number().catch(0), dropped: z.number().catch(0),
   })).catch([]),
+  /** Who reviewed: the project's own personas, or (the project has none) its company's; a result before 7.104.00 is the project's. */
+  persona_source: z.enum(['project', 'company']).catch('project'),
 })
 export type PersonaReviewResult = z.infer<typeof personaReviewResultSchema>
+
+const REVISE_OUTCOMES = ['recommendations', 'proposal', 'applied'] as const
+
+const reviseChangeSchema = z.object({
+  change_id: z.string().min(1),
+  thread_ids: z.array(z.string()).catch([]),
+  before: z.string().min(1),
+  after: z.string().catch(''),
+  reason: z.string().catch(''),
+})
+export type ReviseChange = z.infer<typeof reviseChangeSchema>
+
+/** Changes, dropping any row that is not one (a change without its exact `before` cannot be applied). */
+const reviseChangeListSchema = z.array(z.unknown()).catch([]).transform((rows) =>
+  rows.flatMap((row) => {
+    const parsedRow = reviseChangeSchema.safeParse(row)
+    return parsedRow.success ? [parsedRow.data] : []
+  }))
+
+const reviseResultSchema = z.object({
+  outcome: z.enum(REVISE_OUTCOMES),
+  base_document_id: z.string().catch(''),
+  base_version: z.number().nullable().catch(null),
+  recommendations: z.array(z.object({ thread_id: z.string().catch(''), text: z.string().catch('') })).catch([]),
+  changes: reviseChangeListSchema,
+  applied_version: z.object({ document_id: z.string(), version: z.number() }).nullable().catch(null),
+  addressed_thread_ids: z.array(z.string()).catch([]),
+  dropped: z.number().catch(0),
+})
+export type ReviseFromCommentsResult = z.infer<typeof reviseResultSchema> & {
+  /** The pass's assist job id, set by `reviseFromComments` from the job it polled (never read from the
+   *  result): a save of the proposal names it (`projectsApi.updateDocument(…, reviseJobId)`) and the
+   *  server checks the pass before it records a revise. */
+  readonly job_id: string
+}
+
+const threadsAnswerSchema = z.object({ threads: threadListSchema })
 
 function parsed<S extends z.ZodType>(schema: S, answer: unknown): z.output<S> {
   const result = schema.safeParse(answer)
@@ -123,3 +170,7 @@ export const parseThreadAnswer = (answer: unknown): CommentThread => parsed(thre
 export const parseShareAnswer = (answer: unknown): ReviewShare | null => parsed(shareAnswerSchema, answer).share
 export const parseReviewAnswer = (answer: unknown): ReviewPageAnswer => parsed(reviewAnswerSchema, answer)
 export const parsePersonaReviewResult = (answer: unknown): PersonaReviewResult => parsed(personaReviewResultSchema, answer)
+/** A pass's result, with `jobId` (the job that produced it, a non-empty id: runAssistJob's start answer) as `job_id`. */
+export const parseReviseResult = (answer: unknown, jobId: string): ReviseFromCommentsResult =>
+  ({ ...parsed(reviseResultSchema, answer), job_id: jobId })
+export const parseThreadsAnswer = (answer: unknown): readonly CommentThread[] => parsed(threadsAnswerSchema, answer).threads

@@ -38,10 +38,14 @@ export function slugFromName(name: string): string {
   return trimChar(words.filter(Boolean).join('-').slice(0, BOARD_LIMITS.slug), '-')
 }
 
-/** The share link a slug would have, on the origin of the board's current share link (else this page's). */
+/**
+ * The share link a slug would have: the board's current share link with its last segment replaced, so a workspace's
+ * board keeps its `/board/<workspace>/` (7.515.00); without one, the deployment's `/board/<slug>` on this page's origin.
+ */
 export function sharePreview(shareUrl: string, slug: string): string {
-  const origin = URL.canParse(shareUrl) ? new URL(shareUrl).origin : window.location.origin
-  return `${origin}/board/${slug}`
+  if (!URL.canParse(shareUrl)) return `${window.location.origin}/board/${slug}`
+  const url = new URL(shareUrl)
+  return `${url.origin}${url.pathname.slice(0, url.pathname.lastIndexOf('/'))}/${slug}`
 }
 
 export interface ParsedEmails {

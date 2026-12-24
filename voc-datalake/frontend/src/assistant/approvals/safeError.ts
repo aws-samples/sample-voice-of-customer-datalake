@@ -8,7 +8,8 @@
  * @module assistant/approvals/safeError
  */
 import { apiErrorStatus } from '../../api/apiErrorStatus'
-import { StaleApprovalError } from './shown'
+import { RelayedFailureError } from './shown'
+import { sharedUntilSwitchedMessage } from '../../workspace/sharedUntilSwitched'
 
 const SESSION_EXPIRED = 'Session expired. Please login again.'
 
@@ -23,12 +24,17 @@ const STATUS_MESSAGES: Record<number, string> = {
 }
 
 export function safeErrorMessage(error: unknown): string {
+  // A deployment write refused from a workspace that still shares the deployment's data: our own fixed sentence,
+  // chosen by the answer's code (never its text), safe to relay.
+  const shared = sharedUntilSwitchedMessage(error)
+  if (shared !== null) return shared
   const status = apiErrorStatus(error)
   if (status !== null) {
     return STATUS_MESSAGES[status] ?? `The request failed (HTTP ${status}).`
   }
   if (error instanceof Error && error.message === SESSION_EXPIRED) return SESSION_EXPIRED
-  // Our own fixed sentence (no server or document text): safe to relay.
-  if (error instanceof StaleApprovalError) return error.message
+  // Our own sentence (no server or document text; at most a run id the server minted and its status route accepts):
+  // safe to relay.
+  if (error instanceof RelayedFailureError) return error.message
   return 'The action failed before the server answered.'
 }

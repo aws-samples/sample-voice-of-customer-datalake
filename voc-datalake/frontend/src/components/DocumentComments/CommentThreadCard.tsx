@@ -1,19 +1,22 @@
 /**
- * @fileoverview One comment thread: who wrote it (a teammate, a persona, an outside reviewer),
- * the quoted passage, the text, its replies, and the actions its host allows.
+ * @fileoverview One comment thread: who wrote it (a teammate, a persona, an outside reviewer; their initial as an
+ * avatar, toned by kind), the quoted passage, the text, its replies, and the actions its host allows.
  *
  * @module components/DocumentComments/CommentThreadCard
  */
 import clsx from 'clsx'
-import { CheckCircle2, ExternalLink, MessageSquare, RotateCcw, ShieldAlert, Trash2, User, UserRound } from 'lucide-react'
+import { CheckCheck, CheckCircle2, ExternalLink, MessageSquare, RotateCcw, ShieldAlert, Trash2, User, UserRound } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import CommentComposer from './CommentComposer'
+import { useInlineEditor } from '../../hooks/useInlineEditor'
 import { formatDateTime } from '../../utils/dateUtils'
 import type { CommentActions, ViewedVersion } from './commentTypes'
 import type { CommentAuthor, CommentThread } from '../../api/documentReviewSchema'
 import type { LucideIcon } from 'lucide-react'
 import { ignoreRejection } from '../../lib/rejections'
+import { Tooltip } from '../Tooltip/Tooltip'
+import { InfoTip } from '../Tooltip/InfoTip'
 
 const AUTHOR_ICONS: Readonly<Record<CommentAuthor['kind'], LucideIcon>> = {
   user: User,
@@ -21,13 +24,32 @@ const AUTHOR_ICONS: Readonly<Record<CommentAuthor['kind'], LucideIcon>> = {
   reviewer: ExternalLink,
 }
 
+/** Each kind of author has its own tone, so a persona's comment reads apart from a teammate's at a glance. */
+const AVATAR_TONES: Readonly<Record<CommentAuthor['kind'], string>> = {
+  user: 'bg-accent-subtle text-accent-text',
+  persona: 'bg-aim-subtle text-aim',
+  reviewer: 'bg-info-subtle text-info',
+}
+
+/** The author's initial in a circle (their kind's icon when they have no name); the name beside it says who. */
+function AuthorAvatar({ author }: Readonly<{ author: CommentAuthor }>) {
+  const Icon = AUTHOR_ICONS[author.kind]
+  const initial = Array.from(author.name.trim()).at(0)?.toLocaleUpperCase()
+  return (
+    <span aria-hidden className={clsx('inline-flex size-5 shrink-0 items-center justify-center rounded-full text-xs font-semibold',
+      AVATAR_TONES[author.kind])}>
+      {initial ?? <Icon size={11} />}
+    </span>
+  )
+}
+
 function AuthorLine({ author, at }: Readonly<{ author: CommentAuthor; at: string }>) {
   const { t, i18n } = useTranslation('components')
-  const Icon = AUTHOR_ICONS[author.kind]
   return (
-    <div className="flex items-center gap-1.5 text-xs text-muted min-w-0">
-      <Icon size={12} aria-hidden className="shrink-0" />
-      <span className="font-medium text-text truncate">{author.name || t(`documentComments.authorKind.${author.kind}`)}</span>
+    // The name is never cut short: in a narrow margin the kind and the time wrap under it instead.
+    <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-muted min-w-0">
+      <AuthorAvatar author={author} />
+      <span className="font-medium text-text min-w-0 break-words [overflow-wrap:anywhere]">{author.name || t(`documentComments.authorKind.${author.kind}`)}</span>
       <span className="shrink-0">· {t(`documentComments.authorKind.${author.kind}`)}</span>
       {at === '' ? null : <span className="ml-auto shrink-0 font-mono">{formatDateTime(at, i18n.language, '', 'short')}</span>}
     </div>
@@ -44,10 +66,21 @@ function ThreadBadges({ thread, viewed }: Readonly<{ thread: CommentThread; view
       )}
       {otherVersion ? <span className="badge badge-muted">{t('documentComments.onVersion', { version: thread.version })}</span> : null}
       {thread.status === 'resolved' ? <span className="badge badge-ok">{t('documentComments.resolved')}</span> : null}
+      {thread.addressed === null ? null : (
+        <Tooltip kind="description"
+          content={thread.addressed.by_kind === 'ai' ? t('projectDetail:canvas.revise.addressedBy.ai') : t('projectDetail:canvas.revise.addressedBy.user')}>
+          <span className="badge badge-info">
+            <CheckCheck size={10} aria-hidden />{t('projectDetail:canvas.revise.addressedIn', { version: thread.addressed.version })}
+          </span>
+        </Tooltip>
+      )}
       {thread.flagged ? (
-        <span className="badge badge-warn" title={t('documentComments.flaggedHint')}>
-          <ShieldAlert size={10} aria-hidden />{t('documentComments.flagged')}
-        </span>
+        <>
+          <span className="badge badge-warn">
+            <ShieldAlert size={10} aria-hidden />{t('documentComments.flagged')}
+          </span>
+          <InfoTip text={t('documentComments.flaggedHint')} />
+        </>
       ) : null}
     </div>
   )
@@ -68,17 +101,20 @@ function ThreadActions({ thread, actions }: Readonly<{ thread: CommentThread; ac
   return (
     <div className="flex gap-1">
       {toggle === undefined ? null : (
-        <button type="button" className="icon-btn p-1" disabled={busy} onClick={() => run(toggle)}
-          title={resolved ? t('documentComments.reopen') : t('documentComments.resolve')}
-          aria-label={resolved ? t('documentComments.reopen') : t('documentComments.resolve')}>
-          {resolved ? <RotateCcw size={14} aria-hidden /> : <CheckCircle2 size={14} aria-hidden />}
-        </button>
+        <Tooltip kind="label" content={resolved ? t('documentComments.reopen') : t('documentComments.resolve')}>
+          <button type="button" className="icon-btn p-1" disabled={busy} onClick={() => run(toggle)}
+            aria-label={resolved ? t('documentComments.reopen') : t('documentComments.resolve')}>
+            {resolved ? <RotateCcw size={14} aria-hidden /> : <CheckCircle2 size={14} aria-hidden />}
+          </button>
+        </Tooltip>
       )}
       {canRemove ? (
-        <button type="button" className="icon-btn p-1 hover:text-danger" disabled={busy} onClick={() => run(actions.remove)}
-          title={t('documentComments.delete')} aria-label={t('documentComments.delete')}>
-          <Trash2 size={14} aria-hidden />
-        </button>
+        <Tooltip kind="label" content={t('documentComments.delete')}>
+          <button type="button" className="icon-btn p-1 hover:text-danger" disabled={busy} onClick={() => run(actions.remove)}
+            aria-label={t('documentComments.delete')}>
+            <Trash2 size={14} aria-hidden />
+          </button>
+        </Tooltip>
       ) : null}
     </div>
   )
@@ -94,12 +130,19 @@ interface CommentThreadCardProps {
 
 export default function CommentThreadCard({ thread, actions, viewed, active, onActivate }: CommentThreadCardProps) {
   const { t } = useTranslation('components')
-  const [replying, setReplying] = useState(false)
+  // The reply box opens in place of Reply and, closed (sent, cancelled, Escape), hands focus back to it. Its Escape is
+  // the composer's own (an empty box closes, text stays), so the hook's onKeyDown is not used.
+  const { open: replying, openEditor: openReply, close: closeReply, triggerRef: replyButton, editorRef: replyBox } = useInlineEditor()
+  const resolved = thread.status === 'resolved'
   return (
     <article
       aria-label={t('documentComments.threadBy', { name: thread.author.name })}
-      className={clsx('rounded-lg border bg-card p-3 space-y-2 text-sm transition-shadow',
-        active ? 'border-warn shadow-md' : 'border-border', thread.status === 'resolved' && 'opacity-75')}
+      // Focusable from a link to it (a recommendation's "Show the comment"), never a Tab stop of its own.
+      data-thread-id={thread.comment_id} tabIndex={-1}
+      // A resolved thread recedes through its surface (a quieter background, a dashed edge) and its badge,
+      // never through opacity: its text keeps the theme's own contrast (AA).
+      className={clsx('rounded-lg border p-3 space-y-2 text-sm transition-shadow focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
+        resolved ? 'bg-bg-accent border-dashed' : 'bg-card', active ? 'border-warn shadow-md' : 'border-border')}
       onFocus={() => onActivate(thread.comment_id)}
       onMouseEnter={() => onActivate(thread.comment_id)}
       onMouseLeave={() => onActivate(null)}
@@ -124,11 +167,13 @@ export default function CommentThreadCard({ thread, actions, viewed, active, onA
         </ul>
       )}
       {replying ? (
-        <CommentComposer label={t('documentComments.replyPlaceholder')} submitLabel={t('documentComments.reply')} autoFocus
-          onSubmit={async (text) => { await actions.reply(thread.comment_id, text); setReplying(false) }}
-          onCancel={() => setReplying(false)} />
+        <div ref={replyBox}>
+          <CommentComposer label={t('documentComments.replyPlaceholder')} submitLabel={t('documentComments.reply')}
+            onSubmit={async (text) => { await actions.reply(thread.comment_id, text); closeReply() }}
+            onCancel={closeReply} />
+        </div>
       ) : (
-        <button type="button" className="btn btn-ghost btn-sm" onClick={() => setReplying(true)}>
+        <button ref={replyButton} type="button" className="btn btn-ghost btn-sm" onClick={openReply}>
           <MessageSquare size={14} aria-hidden />{t('documentComments.reply')}
         </button>
       )}

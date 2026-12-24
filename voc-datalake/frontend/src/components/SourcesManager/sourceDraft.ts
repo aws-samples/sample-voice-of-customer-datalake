@@ -13,6 +13,7 @@ import {
 import { isLegalBasis } from '../../utils/legalBasis'
 import { DEFAULT_RETENTION_DAYS } from './piiPolicy'
 import type { SourceProfile } from '../../api/sourceProfilesApi'
+import type { PiiPolicy } from '../../api/types'
 
 export interface DraftProfile {
   profile: SourceProfile
@@ -71,8 +72,9 @@ export function knownSourceIds(pluginIds: readonly string[], scraperNames: reado
   return [...new Set([...plugins, ...scrapers, 'feedback_form', MANUAL_IMPORT_SOURCE])]
 }
 
-export function newProfile(id: string): DraftProfile {
-  return { profile: defaultSourceProfile(id), keepForever: true, retentionText: String(DEFAULT_RETENTION_DAYS), tagsValid: true }
+/** A new profile's draft row, at `pii` (the page passes the new-profile default, api/sourceProfilesApi.ts `newProfilePii`). */
+export function newProfile(id: string, pii: PiiPolicy = 'redact'): DraftProfile {
+  return { profile: defaultSourceProfile(id, id, pii), keepForever: true, retentionText: String(DEFAULT_RETENTION_DAYS), tagsValid: true }
 }
 
 export interface ProfileProblem {
@@ -87,6 +89,8 @@ const PROBLEMS = {
   tags: { messageKey: 'components:sourcesManager.problems.tags' },
   idFormat: { messageKey: 'components:sourcesManager.problems.idFormat' },
   idDuplicate: { messageKey: 'components:sourcesManager.problems.idDuplicate' },
+  idReserved: { messageKey: 'components:sourcesManager.problems.idReserved' },
+  idReservedRecords: { messageKey: 'components:sourcesManager.problems.idReservedRecords' },
   radarBrand: { messageKey: 'components:sourcesManager.problems.radarBrand' },
 } as const
 
@@ -105,9 +109,26 @@ export function draftProblem(draft: readonly DraftProfile[]): ProfileProblem | n
   return unnamedBrand === undefined ? null : { messageKey: PROBLEMS.radarBrand.messageKey, params: { name: unnamedBrand.profile.label } }
 }
 
+/**
+ * The ids a new profile cannot take: their raw folders hold whole-file uploads (the API refuses them too,
+ * lambda/shared/source_profiles.py `RESERVED_SOURCE_IDS`; a profile already saved under one may stay).
+ */
+const RESERVED_SOURCE_IDS: ReadonlySet<string> = new Set(['csv_upload', 'json_upload'])
+/**
+ * The ids the erasure, retention and delete jobs file their own records under (lambda/shared/source_profiles.py
+ * `RECORD_SOURCE_IDS`, which the API refuses; a profile already saved under one may stay). `feature_requests` and
+ * `feedback_form` are not here: they are an app's own source, whose profile an admin saves.
+ */
+const RECORD_SOURCE_IDS: ReadonlySet<string> = new Set([
+  'asks', 'participant', 'memory', 'agent_memory_person', 'workspace_projects', 'deployment_projects',
+  'workspace_members', 'prioritization', 'unknown',
+])
+
 /** Why a new id cannot be added (a translation key), or null. */
 export function newIdProblem(id: string, draft: readonly DraftProfile[]): string | null {
   if (!SOURCE_ID_RE.test(id)) return PROBLEMS.idFormat.messageKey
   if (draft.some((d) => d.profile.id === id)) return PROBLEMS.idDuplicate.messageKey
+  if (RESERVED_SOURCE_IDS.has(id)) return PROBLEMS.idReserved.messageKey
+  if (RECORD_SOURCE_IDS.has(id)) return PROBLEMS.idReservedRecords.messageKey
   return null
 }

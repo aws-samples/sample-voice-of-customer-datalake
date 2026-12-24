@@ -35,14 +35,16 @@
     "queued": "대기 중",
     "sending": "보내는 중",
     "sent": "보냄",
-    "failed": "실패"
+    "failed": "실패",
+    "cancelled": "취소됨"
   },
   "recipientStatus": {
     "queued": "대기 중",
     "sent": "보냄",
     "failed": "실패",
     "skipped_unsubscribed": "건너뜀(수신 거부)",
-    "responded": "응답함"
+    "responded": "응답함",
+    "cancelled": "취소됨"
   },
   "lists": {
     "intro": "목록은 피드백을 요청할 사람들을 하나로 묶은 것입니다. 한 사람이 여러 목록에 속할 수 있습니다.",
@@ -178,6 +180,7 @@
   "errors": {
     "generic": "문제가 발생했습니다. 다시 시도해 주세요.",
     "forbidden": "이 작업을 수행할 권한이 없습니다.",
+    "adminOnly": "참가자는 전체 배포에서 공유되므로 관리자만 사람, 목록, 요청을 볼 수 있습니다.",
     "notFound": "더 이상 존재하지 않습니다.",
     "conflict": "이 이메일을 사용하는 사람이 이미 있습니다.",
     "throttled": "요청이 너무 많습니다. 잠시 후 다시 시도해 주세요.",
@@ -209,7 +212,6 @@
     "emailOff": "구성되지 않음(발신자 이메일 주소를 지정해 배포하세요)",
     "boardLink": "피드백 보드 링크:",
     "boardOff": "배포되지 않음",
-    "saved": "저장했습니다.",
     "loadFailed": "참가자 설정을 불러올 수 없습니다."
   },
   "unsubscribe": {

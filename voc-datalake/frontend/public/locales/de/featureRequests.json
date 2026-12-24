@@ -134,6 +134,8 @@
     "deleteMessage": "„{{title}}“ und alle Unterstützungen werden für alle gelöscht."
   },
   "promote": {
+    "notInWorkspace": "„Zum Projekt machen“ ist in einem Arbeitsbereich noch nicht verfügbar: Es liest nur die Board-Anfragen der Bereitstellung.",
+    "notOpenAfterMove": "Seit diese Bereitstellung in ihren Standardarbeitsbereich umgezogen ist, ist „Zum Projekt machen“ in einem Arbeitsbereich noch nicht verfügbar: Es kommt in einer späteren Version zurück.",
     "title": "Zum Projekt machen",
     "hint": "Alle Unterstützer und Kundenkontakte kommen auf eine mit dem Projekt verknüpfte Teilnehmerliste, damit Sie sie per E-Mail um Feedback bitten können.",
     "project": "Projekt",
@@ -291,7 +293,7 @@
     "configure": "Boards konfigurieren",
     "emptyTitle": "Noch keine Boards",
     "empty": "Mit Ihnen wurde noch kein Board geteilt.",
-    "emptyAdmin": "Legen Sie ein Board unter <admin>Administration, Datenschutz & Zugriff, Boards</admin> an.",
+    "emptyAdmin": "Legen Sie ein Board unter <admin>Administration → Datenschutz & Zugriff → Boards</admin> an.",
     "loadFailed": "Die Boards konnten nicht geladen werden.",
     "notFoundTitle": "Board nicht gefunden",
     "notFound": "Dieses Board existiert nicht oder wurde nicht mit Ihnen geteilt.",

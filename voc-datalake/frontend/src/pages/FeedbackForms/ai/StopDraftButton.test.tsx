@@ -1,5 +1,5 @@
 /**
- * "Stop" while the AI drafts (the owner's decision, 7.04.00): it asks first; "Stop drafting" stops the request and
+ * "Stop" while the AI drafts (the owner's decision of 2026-11-18): it asks first; "Stop drafting" stops the request and
  * "Keep drafting" leaves it running. The picker and "Improve with AI" show it only while a draft is generating.
  */
 import { describe, expect, it, vi } from 'vitest'

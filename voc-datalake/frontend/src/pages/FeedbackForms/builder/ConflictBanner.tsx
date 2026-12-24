@@ -1,6 +1,7 @@
 /**
  * @fileoverview A stale save (D7: the server answered 409, someone else saved first): a `role="alert"` banner
- * ("Ana saved this form at 14:02.") with **Compare** (their version beside this draft, in a dialog: what saving
+ * ("Someone else saved this form while you were editing it.", or "You saved this form at 14:02, in another tab or
+ * window." when the saver is this person: the server names a saver by Cognito sub, never by name) with **Compare** (their version beside this draft, in a side sheet: what saving
  * mine would add, remove and change), **Reload theirs** (drop this draft's edits) and **Save mine** (save over
  * their version). The Documents conflict pattern, without merge.
  *
@@ -9,7 +10,7 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { AlertTriangle, GitCompare } from 'lucide-react'
-import FormDialog from '../ui/FormDialog'
+import SideSheet from '../../../components/SideSheet/SideSheet'
 import { saveIgnoringFailure } from '../../../components/UnsavedChangesGuard/useSnapshotGuard'
 import { formatTime } from '../../../utils/dateUtils'
 import { useAuthStore } from '../../../store/authStore'
@@ -21,8 +22,8 @@ function CompareSheet({ differences, onClose }: Readonly<{ differences: readonly
   const { t } = useTranslation('feedbackForms')
   const groups = (['added', 'removed', 'changed'] as const).map((kind) => ({ kind, items: (differences ?? []).filter((d) => d.kind === kind) }))
   return (
-    <FormDialog isOpen={differences !== null} onClose={onClose} title={t('builder.conflict.compareTitle')}
-      description={t('builder.conflict.compareDescription')} icon={GitCompare}
+    <SideSheet isOpen={differences !== null} onClose={onClose} title={t('builder.conflict.compareTitle')}
+      description={t('builder.conflict.compareDescription')} icon={GitCompare} size="wide"
       footer={<button type="button" className="btn btn-secondary" onClick={onClose}>{t('builder.conflict.close')}</button>}>
       {differences?.length === 0 && <p className="text-sm text-muted">{t('builder.conflict.noDifferences')}</p>}
       {groups.filter((group) => group.items.length > 0).map((group) => (
@@ -33,7 +34,7 @@ function CompareSheet({ differences, onClose }: Readonly<{ differences: readonly
           </ul>
         </section>
       ))}
-    </FormDialog>
+    </SideSheet>
   )
 }
 
@@ -45,9 +46,9 @@ export default function ConflictBanner() {
   const [readFailed, setReadFailed] = useState(false)
   if (draft.conflict === null) return null
   const { updatedBy, updatedAt } = draft.conflict
+  const time = formatTime(updatedAt, i18n.language)
   // The server names the saver by Cognito sub, never a name: only "you" (another tab) can be said, else someone else.
   const mine = updatedBy !== '' && updatedBy === sub
-  const time = formatTime(updatedAt, i18n.language)
   const busy = draft.status.kind === 'saving'
   const compare = async () => {
     try {

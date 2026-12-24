@@ -35,14 +35,16 @@
     "queued": "Na fila",
     "sending": "Enviando",
     "sent": "Enviada",
-    "failed": "Falhou"
+    "failed": "Falhou",
+    "cancelled": "Cancelada"
   },
   "recipientStatus": {
     "queued": "Na fila",
     "sent": "Enviada",
     "failed": "Falhou",
     "skipped_unsubscribed": "Ignorada (descadastrada)",
-    "responded": "Respondeu"
+    "responded": "Respondeu",
+    "cancelled": "Cancelada"
   },
   "lists": {
     "intro": "Uma lista reúne as pessoas a quem você pede feedback. Uma pessoa pode estar em várias listas.",
@@ -182,6 +184,7 @@
   "errors": {
     "generic": "Algo deu errado. Tente novamente.",
     "forbidden": "Você não tem permissão para fazer isso.",
+    "adminOnly": "Os participantes são compartilhados em toda a implantação, por isso apenas um administrador pode ver pessoas, listas e pedidos.",
     "notFound": "Isso não existe mais.",
     "conflict": "Já existe alguém com este e-mail.",
     "throttled": "Muitas solicitações. Aguarde um momento e tente novamente.",
@@ -214,7 +217,6 @@
     "emailOff": "não configurado (implante com um endereço de remetente)",
     "boardLink": "Link dos quadros de feedback:",
     "boardOff": "não implantado",
-    "saved": "Salvo.",
     "loadFailed": "Não foi possível carregar as configurações de participantes."
   },
   "unsubscribe": {

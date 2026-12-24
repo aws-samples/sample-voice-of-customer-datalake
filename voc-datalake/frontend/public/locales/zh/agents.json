@@ -1,49 +1,176 @@
 {
   "nav": {
-    "label": "自主智能体",
+    "label": "智能体编排",
     "needsDecision_one": "{{count, number}} 个代理需要决定",
     "needsDecision_other": "{{count, number}} 个代理需要决定"
+  },
+  "shell": {
+    "title": "智能体编排",
+    "subtitle": "在你设定的预算内处理反馈和 GitHub Issue 的智能体。",
+    "create": "新建自动化",
+    "createTitle": "创建产品自动化",
+    "createSubmit": "创建自动化",
+    "setupGuideProgress": "配置向导 · 已完成 {{done, number}}/{{total, number}}",
+    "tabs": {
+      "label": "智能体编排分区",
+      "agents": "自动化",
+      "runs": "运行记录",
+      "skills": "技能",
+      "spend": "费用",
+      "workflows": "流程",
+      "registry": "注册表",
+      "connections": "连接"
+    },
+    "empty": {
+      "runsTitle": "暂无运行记录。",
+      "runsHint": "自动化开始运行后会显示在这里。",
+      "goToAutomations": "前往自动化",
+      "runsNeedsYou": "没有待你处理的事项。",
+      "runsNeedsYouHint": "等待人工决定的运行会显示在这里。",
+      "showAllRuns": "显示全部运行记录"
+    },
+    "counts": {
+      "runs_one": "{{count, number}} 项待你处理",
+      "runs_other": "{{count, number}} 项待你处理",
+      "skills_one": "{{count, number}} 项待审核",
+      "skills_other": "{{count, number}} 项待审核"
+    }
+  },
+  "automations": {
+    "state": {
+      "needs_setup": "需要配置",
+      "cant_run": "无法运行",
+      "paused": "已暂停",
+      "ready": "就绪",
+      "enabled": "已启用",
+      "loading": "正在读取状态"
+    },
+    "unchecked": "无法检查",
+    "reason": {
+      "connection_gone": "其代码仓库连接已被删除。",
+      "monthly_cap": "已达到每月上限：运行将等到下个月。",
+      "daily_cap": "已达到每日运行上限。",
+      "no_owner": "没有可作为运行身份的所有者。启用它的管理员将成为其所有者。"
+    },
+    "actions": {
+      "set_up": "配置",
+      "fix": "修复",
+      "resume": "恢复",
+      "enable": "启用",
+      "run_now": "立即运行",
+      "review": "查看"
+    },
+    "menu": {
+      "label": "{{name}} 的操作",
+      "open": "打开",
+      "editSettings": "编辑设置",
+      "changeSetup": "更改配置…",
+      "rename": "重命名…",
+      "pause": "暂停",
+      "resume": "恢复",
+      "turnOff": "关闭",
+      "runNow": "立即运行",
+      "allRuns": "全部运行记录",
+      "delete": "删除…",
+      "archive": "归档…"
+    },
+    "columns": {
+      "automation": "自动化",
+      "status": "状态",
+      "lastRun": "上次运行",
+      "usage": "用量"
+    },
+    "activity": {
+      "none": "暂无运行",
+      "running": "运行中 · {{when}}开始",
+      "ended": "{{status}} · {{when}}",
+      "needsDecision": "需要你的决定",
+      "spentOf": "{{amount}} / {{budget}}",
+      "callsOf": "模型调用 {{calls, number}}/{{cap, number}} 次",
+      "calls_one": "{{calls, number}} 次模型调用",
+      "calls_other": "{{calls, number}} 次模型调用",
+      "scheduledToday_one": "今天计划运行 {{count, number}} 次",
+      "scheduledToday_other": "今天计划运行 {{count, number}} 次"
+    },
+    "notice": {
+      "enabled": "已启用 {{name}}。",
+      "enabledRunsAsYou": "已启用 {{name}}。它将以你的身份运行。",
+      "paused": "已暂停 {{name}}：恢复之前不会自动开始任何运行。",
+      "resumed": "已恢复 {{name}}。",
+      "turnedOff": "已关闭 {{name}}。",
+      "started": "{{name}} 已开始一次运行。",
+      "saved": "已保存 {{name}} 的配置。"
+    },
+    "pauseFailed": "无法暂停或恢复此自动化。",
+    "groups": {
+      "engineering": {
+        "title": "工程自动化",
+        "hint": "带标签的 GitHub Issue 会变成由人审阅的拉取请求：分诊 → 修复或构建。"
+      },
+      "product": {
+        "title": "产品自动化",
+        "hint": "新反馈会变成经过调研的项目：用户画像、PR/FAQ、PRD 和原型。"
+      }
+    },
+    "blocked": {
+      "noConnection": "这些自动化需要 GitHub 连接。",
+      "connect": "连接 GitHub"
+    },
+    "firstRun": {
+      "title": "配置缺陷处理闭环",
+      "body": "连接 GitHub 并确认代码仓库的 CI，然后开启分诊、修复和构建。任何步骤都可以稍后再做。",
+      "start": "开始配置向导",
+      "skip": "暂不"
+    },
+    "needsYou": {
+      "review": "查看",
+      "decision": "需要你的决定",
+      "decisionLine": "{{name}} · 上次运行等待你处理 · {{when}}",
+      "waiting": "等待审核",
+      "title_one": "待你处理（{{count, number}}）",
+      "title_other": "待你处理（{{count, number}}）",
+      "skillsLine_one": "技能 · {{count, number}} 个版本待审核",
+      "skillsLine_other": "技能 · {{count, number}} 个版本待审核"
+    },
+    "drawer": {
+      "description": "它以你的身份，基于部署的反馈运行。",
+      "repository": "代码仓库",
+      "noRepository": "暂无可用的代码仓库",
+      "changeRepository": "在“连接”中更改",
+      "language": "语言",
+      "budget": "每月预算（美元）",
+      "readiness": "运行前",
+      "openConnections": "打开“连接”",
+      "enableWaits_one": "启用前需修复 {{count, number}} 项。",
+      "enableWaits_other": "启用前需修复 {{count, number}} 项。"
+    },
+    "toFix_one": "{{count, number}} 项待修复",
+    "toFix_other": "{{count, number}} 项待修复",
+    "warnings_one": "{{count, number}} 个警告",
+    "warnings_other": "{{count, number}} 个警告"
   },
   "common": {
     "cancel": "取消"
   },
-  "status": {
-    "enabled": "已启用",
-    "disabled": "已停用"
-  },
   "scope": {
     "all": "所有分类",
-    "some": "关注：{{list}}"
-  },
-  "views": {
-    "label": "智能体页面分区",
-    "agents": "智能体",
-    "workflows": "工作流"
+    "some": "关注：{{list}}",
+    "sources": "仅限这些来源",
+    "sourcesHint": "不勾选则关注所有来源。阈值触发器会统计所有来源，因此指定来源时不提供该触发器。"
   },
   "list": {
-    "title": "自主智能体",
-    "subtitle": "智能体关注其范围内的反馈，并在触发器触发时运行工作流：调研、用户画像、PR/FAQ、PRD 和原型，经用户画像评审后移交项目。",
-    "create": "新建智能体",
-    "createTitle": "创建自主智能体",
     "createHint": "创建后默认停用，并附带一份可编辑的“评论 → 原型”工作流专属副本。配置触发器和工作流后再启用。",
     "createFailed": "无法创建智能体。",
-    "emptyTitle": "暂无自主智能体",
+    "emptyTitle": "暂无自动化",
     "emptyAdmin": "创建一个智能体，自动将新反馈转化为经过调研的项目和原型。",
-    "emptyUser": "管理员尚未设置您可见的智能体。",
+    "emptyUser": "管理员尚未设置你可以查看的自动化。",
     "loadFailed": "无法加载智能体。",
-    "spend": "今日计划运行 {{runs, number}} 次 · 本月模型调用 {{calls, number}} 次",
-    "spendHint": "手动运行不计入每日计划运行上限。",
-    "needsDecision": "需要您的决定",
-    "reviewRun": "查看 {{name}} 的运行",
     "rename": "重命名",
-    "renameNamed": "重命名 {{name}}",
-    "renameTitle": "重命名此智能体",
+    "renameTitle": "重命名此自动化",
     "renameFailed": "无法重命名该智能体。",
     "delete": "删除",
-    "deleteNamed": "删除 {{name}}",
-    "deleteTitle": "删除此智能体？",
-    "deleteMessage": "“{{name}}”将停止运行并从你的智能体中移除。其历史运行以及创建的项目和文档会保留。正在进行的运行会先完成。",
-    "deleteFailed": "无法删除该智能体。"
+    "deleteTitle": "删除此自动化？",
+    "deleteMessage": "“{{name}}”将停止运行并从你的自动化中移除。其过往运行以及创建的项目和文档会保留。进行中的运行会先完成。"
   },
   "library": {
     "title": "工作流库",
@@ -66,7 +193,14 @@
     "renameNamed": "重命名 {{name}}",
     "renameTitle": "重命名此工作流",
     "renameConflict": "在此期间有人修改了此工作流，或它是内置工作流。请刷新后重试。",
-    "renameFailed": "无法重命名该工作流。"
+    "renameFailed": "无法重命名该工作流。",
+    "newEngineeringFlow": "新建工程流程",
+    "createEngineeringTitle": "新建工程流程",
+    "createEngineeringHint": "工程流程让自主工程智能体在一个仓库上工作，并以供人审阅的拉取请求结束。它从“开始 → 结束”起步：从面板添加“工程”步骤。",
+    "engineeringKind": "工程",
+    "fromTemplate": "从模板开始",
+    "templatesTitle": "从模板开始",
+    "templatesHint": "五个可作为起点的默认工程流程。选择一个会在编辑器中打开副本：在你保存之前不会保存任何内容。"
   },
   "fields": {
     "name": "名称",
@@ -78,35 +212,57 @@
     "visibilityHint": "私有项目仅对其所有者、成员和管理员可见。",
     "workflow": "工作流",
     "workflowDefault": "评论 → 原型（内置）",
-    "workflowHint": "在“工作流”选项卡中编辑步骤。"
+    "workflowHint": "在“工作流”选项卡中编辑步骤。",
+    "engineeringInstructionsHint": "它们是每次运行目标的开头（最多 {{n, number}} 个字符）。切勿在此粘贴评价或 Issue 的正文。"
   },
   "visibility": {
     "private": "私有",
     "public": "公开"
   },
   "detail": {
-    "back": "所有智能体",
+    "back": "智能体编排",
     "tabs": "智能体分区",
-    "enabledLabel": "已启用",
     "toggleFailed": "无法启用或停用智能体。",
     "save": "保存",
     "saved": "已保存",
     "saveFailed": "无法保存更改。",
     "discard": "放弃更改",
     "archive": "归档",
-    "archiveTitle": "归档此智能体？",
+    "archiveTitle": "归档此自动化？",
     "archiveMessage": "它将停止运行并从列表中消失。它创建的项目会保留。",
-    "notFound": "此智能体不存在或您无权查看。",
-    "stats": "共运行 {{runs, number}} 次 · 今日计划 {{today, number}} 次 · 本月模型调用 {{calls, number}} 次"
+    "notFound": "此自动化不存在，或你无权查看。",
+    "backToAutomations": "自动化",
+    "tab": {
+      "flow": "流程",
+      "budgetModels": "预算与模型"
+    },
+    "meta": {
+      "actsAs": "以启用它的 {{name}} 身份运行",
+      "deploymentFeedback": "部署反馈",
+      "runs_one": "{{count, number}} 次运行",
+      "runs_other": "{{count, number}} 次运行",
+      "today_one": "今天计划 {{count, number}} 次",
+      "today_other": "今天计划 {{count, number}} 次",
+      "calls_one": "本月 {{calls, number}} 次模型调用",
+      "calls_other": "本月 {{calls, number}} 次模型调用"
+    },
+    "flow": {
+      "another": "运行其他流程",
+      "edit": "在“流程”中编辑",
+      "revision": "修订版 {{revision, number}}",
+      "readOnly": "此处只读：一个流程可能被多个自动化共用，因此请在“流程”中修改。",
+      "loadFailed": "无法加载其流程。",
+      "unreadableTitle": "无法显示此流程",
+      "unreadable": "无法读取其已保存的定义。",
+      "switchMessage": "{{name}} 将从下一次运行开始执行“{{flow}}”。"
+    },
+    "runsEmptyHint": "当它开始运行（由触发器触发，或有人点击“立即运行”）时会显示在这里。"
   },
   "tabs": {
     "settings": "设置",
     "triggers": "触发器",
     "personas": "用户画像",
-    "instructions": "指令",
-    "models": "模型",
     "budget": "预算",
-    "workflow": "工作流",
     "runs": "运行记录"
   },
   "triggers": {
@@ -125,12 +281,14 @@
     "kinds": {
       "new_reviews": "新评论",
       "schedule": "定时",
-      "threshold": "阈值"
+      "threshold": "阈值",
+      "github_issue": "GitHub Issue"
     },
     "kindHints": {
       "new_reviews": "自上次运行以来，范围内新增反馈足够多时运行。",
       "schedule": "按固定计划运行。",
-      "threshold": "当某分类或子分类在时间范围内的评论数达到阈值时运行。"
+      "threshold": "当某分类或子分类在时间范围内的评论数达到阈值时运行。",
+      "github_issue": "针对其代码仓库中、由数据湖采集并归类为其类型的未关闭 Issue 运行。"
     },
     "everyOptions": {
       "12h": "12 小时",
@@ -140,7 +298,15 @@
     "perOptions": {
       "category": "分类",
       "subcategory": "子分类"
-    }
+    },
+    "engineeringHint": "唤醒工程智能体的条件。一次只运行一个，同一个 Issue 绝不会运行两次。",
+    "thresholdWithSources": "阈值会统计所有来源：请删除它，或在“设置”选项卡中清空来源。",
+    "label": "标签",
+    "labelHint": "在公开代码仓库中，只有带有此标签（由维护者添加）的 Issue 才会启动运行。",
+    "lookbackDays": "回溯天数",
+    "lookbackHint": "最近这些天内采集的 Issue。在此之后添加的标签会被错过。",
+    "trustedAuthors": "也包括代码仓库所有者、成员和协作者创建的 Issue",
+    "trustedAuthorsHint": "仅适用于私有代码仓库：公开代码仓库始终需要标签。"
   },
   "personas": {
     "fixed": "固定用户画像（{{n, number}}/{{max, number}}）",
@@ -175,7 +341,9 @@
     "callsPerRun": "每次运行的模型调用次数",
     "monthlyCap": "每月模型调用上限",
     "monthlyCapHint": "当月调用次数达到此上限后，智能体将不再启动运行。",
-    "uncapped": "无每月上限"
+    "uncapped": "无每月上限",
+    "engineeringRunsPerDayHint": "由触发器启动的运行每天最多 {{n, number}} 次。“立即运行”不计入。",
+    "engineeringSpend": "其运行的花费受工作流的月度预算（在设置中设定）和部署的运行上限约束；该智能体的运行始终启用硬性上限。"
   },
   "run": {
     "hint": "每次运行都遵循工作流。图中会高亮正在运行的步骤；它仅用于查看，不可控制。",
@@ -200,8 +368,8 @@
     "hideTechnical": "隐藏技术日志",
     "summary": {
       "title": "发生了什么",
-      "started": { "manual": "手动启动。", "schedule": "按计划启动。", "new_reviews": "因收到新评论而启动。", "threshold": "因超过阈值而启动。" },
-      "startedAt": { "manual": "于 {{when}} 手动启动。", "schedule": "于 {{when}} 按计划启动。", "new_reviews": "因收到新评论于 {{when}} 启动。", "threshold": "因超过阈值于 {{when}} 启动。" },
+      "started": { "manual": "手动启动。", "schedule": "按计划启动。", "new_reviews": "因收到新评论而启动。", "threshold": "因超过阈值而启动。", "github_issue": "由 GitHub Issue 启动。" },
+      "startedAt": { "manual": "于 {{when}} 手动启动。", "schedule": "于 {{when}} 按计划启动。", "new_reviews": "因收到新评论于 {{when}} 启动。", "threshold": "因超过阈值于 {{when}} 启动。", "github_issue": "于 {{when}} 由 GitHub Issue 启动。" },
       "outcome": { "queued": "等待启动。", "running": "正在处理。", "runningStep": "正在处理“{{step}}”。", "completed": "已完成。", "completedAt": "于 {{when}} 完成。", "cancelled": "已取消。", "cancelledAt": "于 {{when}} 取消。", "failed": "未完成即停止。", "failedBecause": "未完成即停止：{{reason}}", "needs_human": "已暂停：需要您做决定。" },
       "produced": "产出内容",
       "producedNothing": "暂无。",
@@ -218,7 +386,6 @@
     "olderRevision": "此次运行使用了工作流的第 {{n}} 版。",
     "graphLabel": "运行进度图",
     "showAll": "显示所有事件（当前筛选：{{step}}）",
-    "rounds": "第 {{n}} 轮",
     "status": {
       "queued": "排队中",
       "running": "运行中",
@@ -231,13 +398,19 @@
       "manual": "手动",
       "schedule": "定时",
       "new_reviews": "新评论",
-      "threshold": "阈值"
+      "threshold": "阈值",
+      "github_issue": "GitHub Issue"
     },
     "stepStatus": {
       "idle": "未开始",
       "running": "运行中",
       "done": "完成",
-      "failed": "失败"
+      "failed": "失败",
+      "waiting": "需要人处理",
+      "paused": "已暂停",
+      "stopped": "已停止",
+      "skipped": "已跳过",
+      "ready": "轮到它了，但还没有代理在工作"
     },
     "eventKinds": {
       "node_started": "步骤开始",
@@ -247,6 +420,38 @@
       "verdict": "结论",
       "decision": "决策",
       "artifact": "产出物"
+    },
+    "engineeringConfirmBug": "智能体会在其代码仓库中启动一次工程运行：在自己的分支上工作，并开启一个待审核的拉取请求（流程指定时为草稿）；合并仍由人完成。填写 Issue 编号以修复该 Issue（即使之前运行过），留空则查找缺陷。",
+    "engineeringConfirmFeature": "智能体会根据一个 Issue 在其代码仓库中启动一次工程运行：在自己的分支上构建该功能，并开启一个待审核的拉取请求（流程指定时为草稿）；合并仍由人完成。要基于 PRD 构建，请打开该 PRD 并选择“基于此 PRD 构建”。",
+    "issueOptional": "Issue 编号（可选）",
+    "issueRequired": "Issue 编号",
+    "issueInvalid": "Issue 的编号：从 1 开始的整数。",
+    "issueHint": "智能体代码仓库中的一个 Issue。",
+    "engineering": {
+      "title": "工程运行",
+      "fromIssue": "由 {{repository}} 的 Issue #{{number}} 启动。",
+      "fromPrd": "由项目 {{project}} 的 PRD {{document}} 启动。",
+      "fromReviews": "由其范围内的 {{n, number}} 条报告启动。",
+      "fromNothing": "为在其代码仓库中查找缺陷而启动。",
+      "followHint": "请在运行监视器中跟踪它，或在此处停止它：工程运行结束时，此运行也随之结束。",
+      "openMonitor": "打开运行监视器"
+    },
+    "here": "当前位置",
+    "laneStates": {
+      "ran_ok": "完成",
+      "ran_failed": "失败",
+      "running": "工作中",
+      "stopped": "已停止",
+      "planned": "计划中",
+      "waiting": "需要人处理",
+      "paused": "已暂停"
+    },
+    "laneAttempt": "{{role}} · 第 {{n, number}} 次尝试",
+    "stoppedHere": "在此停止",
+    "stoppedHereAs": "在此停止：{{state}}",
+    "model": {
+      "label": "此次运行的模型",
+      "default": "每个角色自己的模型"
     }
   },
   "editor": {
@@ -337,6 +542,10 @@
       "until": "直到",
       "maxRounds": "最大轮数",
       "description": "描述",
+      "monthlyBudget": "月度预算（美元）",
+      "monthlyBudgetHint": "此流程的运行在一个自然月（UTC）内可花费的金额。随流程保存：目前不会停止运行，也不会发出提醒。",
+      "monthlyBudgetInvalid": "请输入以美元和美分计（最多两位小数）、介于 0.01 美元到 {{largest}} 之间的金额，或留空表示无预算。",
+      "monthlyBudgetNone": "无预算",
       "arrowTarget": "指向步骤",
       "arrowTargetNone": "选择一个步骤…",
       "joinLoop": "循环"
@@ -362,7 +571,6 @@
       "endStatus": "运行结束状态"
     },
     "loopFrameLabel": "循环 {{n}}：直到{{until}}，最多 {{rounds, number}} 轮",
-    "loopFrameHint": "点击以配置此循环",
     "arrowLabel": "从 {{source}} 到 {{target}} 的箭头（{{condition}}）",
     "conditionHint": "当步骤报告此结果时走这条箭头；“始终”是默认路径。",
     "noConditions": "此步骤不给出结论，因此它的箭头始终会被执行。",
@@ -390,15 +598,50 @@
     "clear": "清空画布",
     "clearTitle": "清空画布？",
     "clearMessage": "将从草稿中移除所有步骤、箭头和循环，以便从头构建工作流。在你保存之前不会保存任何内容。",
-    "savedAsAgent": "已另存为“{{name}}”。此智能体现在运行它。",
-    "savedAsSwitchFailed": "副本已保存，但无法将此智能体切换到该副本。请在智能体设置中选择它。",
     "savedAsOpened": "已另存为“{{name}}”。",
-    "switchLabel": "工作流",
     "switchTitle": "切换工作流？",
-    "switchMessage": "您对 {{name}} 未保存的更改将丢失。",
     "switchConfirm": "切换工作流",
     "switched": "此代理现在运行 {{name}}。",
-    "switchFailed": "无法将代理切换到该工作流。"
+    "switchFailed": "无法将代理切换到该工作流。",
+    "engineering": {
+      "role": "角色",
+      "skillVersion": "技能版本",
+      "skillVersionHint": "'latest'（最新已接受的版本）或像 v3 这样的版本。",
+      "model": "模型",
+      "modelHint": "模型 ID；留空则使用默认模型。",
+      "budgetShare": "运行预算份额",
+      "budgetShareHint": "0.01 到 1 之间的比例；各智能体的份额合计不超过 1。留空：没有自己的份额。",
+      "shardBy": "拆分依据",
+      "shardByOptions": {
+        "packages": "包",
+        "history": "历史时间窗",
+        "pr_pages": "PR 页面"
+      },
+      "shardCap": "分片上限",
+      "posters": "谁发布任务",
+      "claimers": "谁领取任务",
+      "until": "运行到",
+      "untilOptions": {
+        "drained": "所有任务完成",
+        "caps": "达到上限"
+      },
+      "maxRounds": "评审轮次（上限）",
+      "packsAuto": "在仓库中自动检测检查包",
+      "packs": "检查包",
+      "finalGoModel": "最终放行模型",
+      "mode": "模式",
+      "modeOptions": {
+        "read": "读取",
+        "write": "写入"
+      },
+      "scope": "谁的记忆",
+      "scopeOptions": {
+        "repo": "仓库",
+        "role": "角色",
+        "person": "个人"
+      },
+      "limit": "读取记忆上限"
+    }
   },
   "paletteGroups": {
     "flow": "流程",
@@ -406,7 +649,8 @@
     "documents": "文档",
     "review": "评审",
     "prototype": "原型",
-    "delivery": "交付"
+    "delivery": "交付",
+    "engineering": "工程"
   },
   "edgeLabels": {
     "pass": "通过",
@@ -499,6 +743,50 @@
     "end": {
       "label": "结束",
       "description": "运行结束的位置。"
+    },
+    "agent": {
+      "label": "智能体",
+      "description": "带有角色（fixer、hunter、committer 等）、技能版本和预算份额的智能体。"
+    },
+    "map": {
+      "label": "拆分",
+      "description": "将工作拆成分片（包、历史时间窗、PR 页面），由智能体并行处理。"
+    },
+    "reduce": {
+      "label": "汇总",
+      "description": "拆分出的分片在此汇合，得出一个结果。"
+    },
+    "board": {
+      "label": "看板",
+      "description": "任务看板：一些角色发布任务，另一些角色领取并完成，直到清空。"
+    },
+    "quality_gate": {
+      "label": "质量关卡",
+      "description": "对变更的检查和评审轮次：GO 继续到 PR，NO-GO 交给人来决定。"
+    },
+    "plan_check": {
+      "label": "计划检查",
+      "description": "在任何构建之前，审阅者检查计划者的计划：通过则进入看板，超过轮数仍被退回则交给人处理。"
+    },
+    "learning_loop": {
+      "label": "学习循环",
+      "description": "一次回顾，把这次运行学到的内容写入记忆。"
+    },
+    "self_improvement": {
+      "label": "自我改进",
+      "description": "教练提出更好的技能版本并进行基准测试。"
+    },
+    "memory": {
+      "label": "记忆",
+      "description": "读取或写入仓库、某个角色或某个人的记忆。"
+    },
+    "call_flow": {
+      "label": "调用流程",
+      "description": "在此步骤处运行另一个已保存的工程流程（使用其指定的修订版本）。"
+    },
+    "stop_at_pr": {
+      "label": "止于 PR",
+      "description": "流程以一个供人审阅的拉取请求结束：从不合并任何内容。"
     }
   },
   "loopUntilHint": {
@@ -519,6 +807,46 @@
   "workflowPage": {
     "title": "工作流",
     "subtitle": "来自工作流库的工作流。运行它的智能体使用其最新保存的修订版本。"
+  },
+  "startRun": {
+    "action": "开始运行",
+    "title": "开始运行 {{name}}",
+    "description": "运行会以最后保存的版本，在已连接仓库的一个提交上启动此流程。只有存储了连接的凭据后，它才会访问该仓库。",
+    "fields": {
+      "connection": "仓库连接",
+      "commit": "提交",
+      "language": "语言",
+      "goal": "目标",
+      "issue": "议题（可选）"
+    },
+    "hints": {
+      "connection": "连接的 ID：字母、数字和连字符，最多 63 个。",
+      "commit": "运行起点提交的完整 ID：40 个十六进制字符。",
+      "language": "仓库的工具链：智能体在该语言的沙盒镜像中工作。",
+      "goal": "运行的用途，一行，最多 500 个字符。",
+      "issue": "运行所依据的仓库议题的编号。按输入原样记录。"
+    },
+    "invalid": {
+      "connection": "请输入连接的 ID：1 到 63 个字母、数字或连字符。",
+      "commit": "请输入完整的提交 ID：40 个字符，0 到 9 和 a 到 f。",
+      "goalEmpty": "请说明运行的用途。",
+      "goalLong": "目标最多 {{max, number}} 个字符。",
+      "issue": "请输入议题编号（从 1 开始的整数），或留空。"
+    },
+    "languages": {
+      "java": "Java",
+      "node": "JavaScript 和 TypeScript",
+      "python": "Python",
+      "rust": "Rust"
+    },
+    "budget": "其月度预算即流程的预算：{{amount}}。",
+    "noBudget": "该流程没有月度预算。",
+    "modelNote": "运行开始时会记录其模型；恢复或重新启动该运行时会保留该模型。",
+    "submit": "开始运行",
+    "openRun": "打开运行",
+    "mayHaveStarted": "运行可能已经开始：在开始另一个运行之前，请先查看运行列表。",
+    "openRuns": "查看流程的运行",
+    "saveFirst": "请先保存流程：运行使用已保存的版本。"
   },
   "validation": {
     "scope": "请至少选择一个类别或子类别，或关注所有类别。",
@@ -585,6 +913,2297 @@
         "label": "关闭运行",
         "help": "不再运行任何步骤。运行产生的内容保留在项目中。"
       }
+    }
+  },
+  "spend": {
+    "hint": "工程自动化本月的花费，按本部署的价格计算（UTC）。",
+    "month": "月份",
+    "groupBy": "分组依据",
+    "by": {
+      "workflow": "工作流",
+      "repo": "代码库",
+      "run": "运行",
+      "agent": "智能体",
+      "model": "模型",
+      "day": "日期"
+    },
+    "cost": "费用",
+    "tokensIn": "输入令牌",
+    "tokensOut": "输出令牌",
+    "microvm": "MicroVM 时间",
+    "credits": "Kiro 积分",
+    "budget": "月度预算",
+    "budgetHint": "每个工作流当前的月度预算，以及本月已花费的比例（会话时间和模型令牌）。",
+    "budgetShare": "{{percent}}%",
+    "noBudget": "无预算",
+    "overBudget": "超出预算",
+    "hardCap": "按每个工作流的月度预算强制封顶",
+    "hardCapHint": "默认关闭。开启后：从有预算的工作流启动的运行会获得一个费用上限，即该工作流本月剩余的金额；没有剩余时不会启动。每个运行的上限在启动时确定，因此同一工作流同时进行的多个运行合计可能超出预算（会话时间和模型令牌）。 会话时间按部署的 AgentCore 费率计价；模型令牌按各模型的价格计价。",
+    "hardCapFailed": "无法保存封顶设置。请重试。",
+    "hardCapSaving": "正在保存…",
+    "hardCapUnread": "无法加载封顶设置。",
+    "none": "未记录",
+    "otherModels": "其他模型",
+    "workflowRuns": "{{name}}：查看其运行",
+    "onlyWorkflow": "工作流：{{name}}",
+    "allWorkflows": "显示所有工作流",
+    "tableCaption": "{{month}}的费用，分组依据：{{by}}",
+    "loadFailed": "无法加载费用。",
+    "truncated": "本月的行数超过一次读取的上限：显示的数字为下限。",
+    "empty": "{{month}}没有费用。"
+  },
+  "connections": {
+    "githubApp": {
+      "title": "连接 GitHub",
+      "intro": "分两步创建一个私有 GitHub App，无需复制任何密钥。它请求 Contents、Pull requests 和 Issues（读写）以及 Metadata（只读）权限。其密钥直接进入本部署的加密存储。",
+      "accountLegend": "在以下位置创建 App",
+      "accountUser": "我的个人账户",
+      "accountOrganization": "一个组织",
+      "orgLabel": "组织",
+      "orgHint": "组织的登录名，与其在 github.com 上的地址一致。只有组织所有者才能在其中创建 App。",
+      "orgInvalid": "请输入组织的登录名：字母、数字和单个连字符，最多 39 个字符。",
+      "create": "在 GitHub 上创建 App",
+      "limitReached": "本部署最多保留 {{limit, number}} 个 GitHub App。请删除一个后再创建。",
+      "loadFailed": "无法加载 GitHub App。",
+      "listLabel": "GitHub App",
+      "ownerUser": "{{owner}}（个人账户）",
+      "ownerOrganization": "{{owner}}（组织）",
+      "webhookOn": "发送 Issue 事件",
+      "webhookOff": "无 Webhook",
+      "notInstalled": "未安装",
+      "openOnGitHub": "在 GitHub 上打开 {{slug}}",
+      "check": "检查安装",
+      "checkCovered": "该安装覆盖了 {{slug}} 的所有连接（已安装 {{repositories, number}} 个仓库）。",
+      "checkMissing": "已不在安装范围内：{{connections}}。在 App 重新安装到这些仓库或删除这些连接之前，它们的运行会被拒绝。",
+      "removeTitle": "删除 {{slug}}？",
+      "removeMessage": "其密钥和 Webhook 密钥将从本部署中删除。App 本身仍保留在 GitHub 上：请同时在 GitHub 设置中删除它。",
+      "removeConfirm": "删除 App",
+      "removed": "已从本部署中删除 {{slug}}。请同时在 GitHub 设置中删除它。",
+      "menuLabel": "{{slug}} 的操作",
+      "removeApp": "删除 App…",
+      "addRepositories": "添加仓库",
+      "installOnGitHub": "在 GitHub 上安装",
+      "checked": "{{when}}检查过",
+      "reinstall": "在 GitHub 上重新安装",
+      "checking": "正在检查安装…",
+      "repositoriesLabel": "通过 {{slug}} 连接的仓库",
+      "installed_one": "已安装 · {{count, number}} 个仓库",
+      "installed_other": "已安装 · {{count, number}} 个仓库"
+    },
+    "issues": {
+      "switch": "读取此仓库的 Issue",
+      "reasons": {
+        "off": "未读取其 Issue：开关已关闭。",
+        "token": "GitHub Issues 数据源使用令牌登录：请在“管理 → 来源 → 来源设置”中添加此仓库。",
+        "other_app": "GitHub Issues 数据源使用另一个 GitHub App 登录：此仓库的 Issue 不通过它读取。",
+        "limit": "GitHub Issues 数据源最多读取 {{limit, number}} 个仓库：要读取此仓库，请在“管理 → 来源 → 来源设置”中移除一个。",
+        "not_app": "只有通过部署的 GitHub App 建立的连接才会自动读取 Issue。",
+        "not_deployed": "此处未部署 GitHub Issues 数据源，因此不读取任何 Issue。",
+        "pending": "尚未读取：它不在 GitHub Issues 数据源的列表中。",
+        "unknown": "未读取其 Issue。"
+      },
+      "openSources": "打开“管理 → 来源 → 来源设置”",
+      "readNow": "立即读取其 Issue",
+      "label": {
+        "created": "标签 {{label}}：已创建。",
+        "present": "标签 {{label}}：仓库中已有。",
+        "failed": "无法创建标签 {{label}}：“检查安装”会重试。"
+      },
+      "follow": {
+        "reading_one": "Issue：自动从 {{count, number}} 个仓库读取。",
+        "reading_other": "Issue：自动从 {{count, number}} 个仓库读取。",
+        "token": "GitHub Issues 数据源使用令牌登录：请在“管理 → 来源 → 来源设置”中添加这些仓库。",
+        "labelsCreated": "标签 {{label}}：已在 {{list}}。",
+        "labelsFailed": "无法在 {{list}} 上创建标签 {{label}}：“检查安装”会重试。",
+        "skipped": {
+          "off": "未读取（已关闭）：{{list}}。",
+          "other_app": "未读取（数据源使用另一个 GitHub App 登录）：{{list}}。",
+          "limit": "未读取（数据源已读取 {{limit, number}} 个仓库）：{{list}}。"
+        },
+        "scheduleOff": "GitHub Issues 数据源的计划已关闭：请在“管理 → 来源 → 来源设置”中开启。",
+        "error": "无法自动设置 GitHub Issues 数据源：{{error}}"
+      },
+      "state": {
+        "reading": "读取中",
+        "notRead": "未读取",
+        "off": "关闭"
+      },
+      "githubOnly": "仅限 GitHub",
+      "appOnly": "仅通过部署的 GitHub App 读取",
+      "labelFailed": "无法创建",
+      "fromUpstream": "其 issue 从 {{upstream}} 读取，经由上游仓库自己的只读连接。",
+      "noLabelReadOnly": "无标签：不会向只读仓库写入任何内容。"
+    },
+    "githubReturn": {
+      "back": "返回 智能体编排 → 连接",
+      "createdTitle": "GitHub App 已创建",
+      "creating": "正在保存 App 的密钥…",
+      "createdBody": "{{slug}} 已创建，其密钥已保存。接下来，请将它安装到智能体可以处理的仓库上。",
+      "installOnGitHub": "在 GitHub 上安装",
+      "noCode": "此页面需要 GitHub 在创建 App 后返回的链接。请从 智能体编排 → 连接 重新开始。",
+      "installedTitle": "GitHub App 已安装",
+      "installing": "正在保存连接…",
+      "installedBody_one": "已通过 {{slug}} 连接 {{count, number}} 个仓库。",
+      "installedBody_other": "已通过 {{slug}} 连接 {{count, number}} 个仓库。",
+      "account": "已安装到 {{account}}。",
+      "connectedList": "已连接的仓库",
+      "ciNext": "在智能体推送之前，请确认每个仓库的 CI。",
+      "skippedTitle": "未连接",
+      "skipped": {
+        "archived": "{{repository}}：已归档",
+        "already_connected": "{{repository}}：已连接",
+        "limit": "{{repository}}：超出连接上限",
+        "not_saved": "{{repository}}：无法保存"
+      },
+      "approval": "安装需要所有者批准。批准后，请打开 智能体编排 → 连接，并在 App 上使用“添加仓库”来保存其仓库。",
+      "noState": "GitHub 返回时没有带上本部署的链接，因此未保存任何内容。请打开 智能体编排 → 连接，并在 App 上使用“检查安装”或“添加仓库”。",
+      "forkConnected": "已连接 fork：{{repository}}，{{upstream}} 的 fork。"
+    },
+    "title": "代码仓库连接",
+    "intro": "工程智能体在哪里工作：每个仓库、它们如何访问它，以及是否允许推送。",
+    "limitReached": "此部署最多可保存 {{limit, number}} 个连接。请先移除一个，再添加新的连接。",
+    "loadFailed": "无法加载代码仓库连接。",
+    "branch": "默认分支：{{branch}}",
+    "kind": "GitHub App",
+    "kindToken": "GitLab 项目访问令牌",
+    "hostLabel": "代码仓库托管方",
+    "hosts": {
+      "github": "GitHub",
+      "gitlab": "GitLab"
+    },
+    "expiry": {
+      "on": "令牌将于 {{date}} 过期。",
+      "soonBadge": "令牌即将过期",
+      "soon": "它将于 {{date}} 过期，不超过 {{days, number}} 天：请新建一个令牌并保存到此连接。",
+      "expiredBadge": "令牌已过期",
+      "expired": "它已于 {{date}} 过期：在你为此连接保存新令牌之前，代理无法访问该项目。",
+      "unknown": "令牌的过期日期未知：请带上令牌重新保存此连接。"
+    },
+    "gitlab": {
+      "keepHint": "已保存的令牌从不显示。将令牌留空即可保留；更换托管方或项目需要重新提供令牌。",
+      "fields": {
+        "project": "项目路径",
+        "token": "项目访问令牌"
+      },
+      "hints": {
+        "project": "项目地址中的路径：group/project 或 group/subgroup/project。",
+        "token": "项目访问令牌（glpat-…），创建时只显示一次。它会经 GitLab 校验，只发送一次，之后不再显示。"
+      },
+      "invalid": {
+        "repository": "请输入项目地址中的路径：group/project 或 group/subgroup/project。",
+        "tokenEmpty": "请粘贴项目访问令牌：新连接需要它的凭证。",
+        "tokenNeeded": "请重新粘贴项目访问令牌：新的托管方或项目会与它一起保存。",
+        "token": "请粘贴完整的项目访问令牌：它以 glpat- 开头。"
+      },
+      "guidance": {
+        "title": "GitLab 令牌需要什么",
+        "token": "只在此项目中创建项目访问令牌（在项目设置的“访问令牌”中）：角色 Developer，范围 api、read_repository 和 write_repository。不要使用 Maintainer 或 Owner，也不要使用群组令牌或个人令牌。",
+        "expiry": "GitLab 令牌会过期，最长为创建后一年。请在此令牌过期前创建下一个令牌并保存到连接：本页面会提前 30 天提醒你。",
+        "branch": "保护默认分支（禁止强制推送，推送和合并仅限 Maintainer），要求合并前流水线成功，并让 voc-agent/* 分支保持不受保护。"
+      },
+      "ci": {
+        "points": {
+          "protected_secrets": "含有密钥的 CI/CD 变量已受保护，只有受保护分支上的流水线能获得它们。",
+          "read_only_token": "CI/CD 作业令牌的权限最小：其允许列表只包含流水线需要的项目，且没有作业用它推送。",
+          "oidc_pinned": "通过 OIDC（id_tokens）访问云服务仅限受保护分支（令牌的 ref_protected 声明）。",
+          "no_self_hosted_runner": "能访问密钥或私有网络的共享、群组或实例 Runner 不会为未受保护的分支运行作业：这类 Runner 已受保护。",
+          "no_privileged_pull_request": "没有流水线带着密钥运行合并请求的代码：此项目中没有面向派生项目的合并请求流水线，受保护变量也不会传给它。",
+          "branch_rules": "默认分支已受保护（禁止强制推送，推送和合并仅限 Maintainer），合并前流水线必须成功（跳过的流水线不算成功），CI 配置只使用简单的本地 include 和 GitLab 自带的模板（暂不支持其他项目的共享 CI、远程 include 和组件），voc-agent/* 分支保持不受保护。"
+        },
+        "checked": "代理服务在每次推送和合并请求时也会读取受保护分支：默认分支受保护、禁止强制推送、推送和合并仅限 Maintainer，要求流水线成功，且 voc-agent/* 分支未受保护。"
+      }
+    },
+    "appIds": "App {{appId}}，安装 {{installationId}}",
+    "set": "已设置",
+    "notSet": "未设置",
+    "notSetHint": "缺少已保存的凭据：请编辑此连接，并连同凭据重新保存。",
+    "updated": "{{who}} 于 {{when}} 更新",
+    "unknownEditor": "未知",
+    "created": "已添加 {{repository}}。",
+    "saved": "已保存 {{repository}}。",
+    "removed": "已移除 {{repository}}。",
+    "guidance": {
+      "title": "凭据需要具备什么",
+      "app": "创建一个 GitHub App，并只安装在此仓库上。仓库权限：Contents、Pull requests 和 Issues 设为 Read and write，Metadata 设为 Read-only。不要授予其他权限：不需要 Administration、Workflows、Secrets、Actions 或组织权限。",
+      "token": "App 本身从不交给智能体：代理服务在每一步签发一个有效期一小时的令牌，只针对此仓库，只含该步骤所需的 App 权限（Contents、Pull requests 和 Issues 的读写；Metadata 只读；从不含管理权限）。",
+      "branch": "请保护默认分支，并只允许智能体推送到名为 voc-agent/* 的分支。"
+    },
+    "dialog": {
+      "addTitle": "添加代码仓库连接",
+      "editTitle": "编辑到 {{repository}} 的连接",
+      "description": "工程智能体使用此连接读取仓库并提出修改。",
+      "stored": "已存储的凭据：",
+      "keepHint": "已存储的凭据永远不会显示。私钥留空即可保留它；更换仓库、App ID 或安装 ID 时需要再次提供私钥。",
+      "save": "保存连接",
+      "appCreatedTitle": "通过此部署的 GitHub App",
+      "appCreatedHint": "在安装 App 时保存：其 App、安装和仓库都是固定的，密钥属于 App 本身。此处只能更改默认分支。",
+      "repositoryFixed": "由 App 的安装保存，无法更改。要连接其他仓库，请在该仓库上安装 App。",
+      "reason": "原因（可选）",
+      "reasonHint": "做出更改的原因：保存在连接的历史记录中。一行，最多 {{max, number}} 个字符。"
+    },
+    "fields": {
+      "connectionId": "连接 ID",
+      "repository": "仓库",
+      "defaultBranch": "默认分支",
+      "appId": "App ID",
+      "installationId": "安装 ID",
+      "privateKey": "私钥"
+    },
+    "hints": {
+      "connectionId": "小写字母、数字和连字符，最多 63 个字符。添加连接后不能更改。",
+      "connectionIdFixed": "在添加连接时选定，不能更改。",
+      "repository": "owner/name，与仓库地址中的写法相同。",
+      "defaultBranch": "智能体开始工作并提交修改建议的分支。",
+      "appId": "App 的数字 ID。",
+      "installationId": "App 在此仓库上的安装的数字 ID。",
+      "privateKey": "App 的私钥：GitHub 生成的整个 .pem 文件，最多约 4 KB。只发送一次，之后不再显示。"
+    },
+    "invalid": {
+      "connectionId": "请输入由 1 到 63 个小写字母、数字或连字符组成、以字母或数字开头的 ID。",
+      "repository": "请按 owner/name 的格式输入仓库。",
+      "defaultBranch": "请输入分支名称：仅限字母、数字、“.”、“_”、“-” 和 “/”，最多 {{max, number}} 个字符，不含 “..”，且不能是 voc-agent/ 分支。",
+      "appId": "请输入 App ID：仅限数字。",
+      "installationId": "请输入安装 ID：仅限数字。",
+      "privateKeyEmpty": "请粘贴 App 的私钥：新连接需要凭据。",
+      "privateKeyNeeded": "请再次粘贴 App 的私钥：新的仓库、App ID 或安装 ID 会和私钥一起存储。",
+      "privateKey": "请粘贴完整的未加密 RSA 私钥 PEM 块，从 BEGIN 行到 END 行。",
+      "privateKeyLarge": "密钥超过了凭据能容纳的大小（约 4 KB）：请使用 App 自己的私钥。"
+    },
+    "confirm": {
+      "title": "要移除 {{repository}} 吗？",
+      "message": "这会移除此连接及其已保存的凭据。正在 {{repository}} 上工作的运行会在五分钟内失去访问权限：在重新保存连接之前，它们的读取和写入都会失败。",
+      "confirm": "移除连接"
+    },
+    "errors": {
+      "invalid": "有字段被拒绝。请检查各字段后重新保存。",
+      "forbidden": "只有管理员可以更改连接。",
+      "notFound": "未找到此连接，或者工程智能体已关闭。",
+      "conflict": "现在无法更改此连接：请先停止它正在进行的运行，或移除另一个连接。",
+      "unavailable": "连接暂时不可用。请稍后重试。",
+      "generic": "无法更改此连接。请重试。"
+    },
+    "ci": {
+      "attested": "CI 已确认",
+      "notAttested": "CI 未确认",
+      "attestedBy": "由 {{who}} 于 {{when}} 证明：代理可以推送到 voc-agent/* 分支并开启待审核的拉取请求；合并仍由人完成。",
+      "none": "在管理员确认此仓库的 CI 不会向智能体分支提供任何有价值的东西之前，智能体不会向此仓库推送任何内容。",
+      "withdrawnBy": "由 {{who}} 于 {{when}} 撤回：在再次确认之前，智能体不会推送任何内容。",
+      "voidedRepository": "连接的仓库已更改，确认已失效：请确认此仓库的 CI。",
+      "voidedRemoved": "连接已移除，确认已失效：请再次确认其 CI。",
+      "unknownPerson": "一位管理员",
+      "attest": "确认 CI",
+      "recorded": "{{repository}} 的 CI 确认已记录。",
+      "withdrawn": "{{repository}} 的 CI 确认已撤回。",
+      "points": {
+        "protected_secrets": "CI 密钥仅限受保护的分支（带分支规则的环境）：智能体分支得不到任何密钥。",
+        "read_only_token": "工作流的默认令牌为只读，且没有工作流请求写入权限。",
+        "oidc_pinned": "通过 OIDC（id-token: write）的云访问仅限受保护的分支或环境。",
+        "no_self_hosted_runner": "没有自托管运行器接收来自未受保护分支的作业。",
+        "no_privileged_pull_request": "在拉取请求上以默认分支上下文运行的工作流（pull_request_target，或使用触发运行产物的 workflow_run）都不会检出、运行或下载拉取请求的代码或产物。",
+        "branch_rules": "默认分支受仓库的必需检查保护，且应用只能推送到 voc-agent/* 分支。"
+      },
+      "dialog": {
+        "title": "确认 {{repository}} 的 CI",
+        "description": "推送到智能体分支可能会启动仓库自己的流水线，而流水线会运行智能体可以更改的代码。请为此仓库逐项确认：您的姓名和时间会一并记录。",
+        "legend": "在未受保护的分支上，仓库的 CI 得不到任何有价值的东西：",
+        "allPoints": "请确认每一项：只有全部满足后，智能体才会推送。",
+        "note": "备注（可选）",
+        "noteHint": "您检查了什么或原因：与确认一并保存。一行，最多 {{max, number}} 个字符。",
+        "checked": "每次推送和拉取请求时，代理服务还会读取分支规则：默认分支须受必需检查保护，voc-agent/* 分支须不受保护。",
+        "save": "记录确认"
+      },
+      "withdraw": {
+        "title": "撤回 {{repository}} 的 CI 确认？",
+        "message": "在管理员再次确认其 CI 之前，智能体在 {{repository}} 上的下一次推送或拉取请求都会被拒绝。",
+        "confirm": "撤回确认"
+      }
+    },
+    "checkNow": "立即检查",
+    "summary": {
+      "connected": "已连接",
+      "attention": "需要处理",
+      "issuesRead": "自动读取 Issue",
+      "through_one": "通过 {{slug}} 连接的 {{count, number}} 个仓库",
+      "through_other": "通过 {{slug}} 连接的 {{count, number}} 个仓库",
+      "others_one": "其他 {{count, number}} 个连接",
+      "others_other": "其他 {{count, number}} 个连接",
+      "ciNeeded_one": "{{count, number}} 个仓库需要先确认 CI，智能体才能推送",
+      "ciNeeded_other": "{{count, number}} 个仓库需要先确认 CI，智能体才能推送",
+      "publicRead_one": "{{count, number}} 个只读公开仓库",
+      "publicRead_other": "{{count, number}} 个只读公开仓库",
+      "tokens_one": "{{count, number}} 个使用细粒度令牌的仓库",
+      "tokens_other": "{{count, number}} 个使用细粒度令牌的仓库"
+    },
+    "columns": {
+      "repository": "仓库",
+      "ci": "CI",
+      "issues": "Issue",
+      "label": "标签"
+    },
+    "others": {
+      "title": "其他连接",
+      "hint": "通过粘贴的 GitHub App 密钥或 GitLab 令牌连接。"
+    },
+    "actions": {
+      "storeKey": "保存密钥",
+      "replaceToken": "替换令牌",
+      "createLabel": "创建标签"
+    },
+    "menu": {
+      "label": "{{repository}} 的操作",
+      "changeBranch": "更改默认分支…",
+      "edit": "编辑连接…",
+      "attest": "确认 CI…",
+      "withdraw": "撤回 CI 确认…",
+      "remove": "移除连接…",
+      "replaceToken": "替换令牌…"
+    },
+    "details": {
+      "button": "{{repository}} 的连接详情",
+      "title": "连接详情",
+      "connectionId": "连接 ID",
+      "appId": "GitHub App ID",
+      "installationId": "安装 ID",
+      "branch": "默认分支",
+      "host": "主机和凭据",
+      "key": "密钥",
+      "keyStored": "已保存，从不显示",
+      "keyMissing": "缺失：请重新保存",
+      "tokenExpiry": "令牌到期",
+      "ci": "CI 确认",
+      "label": "标签",
+      "updated": "最近更改",
+      "copy": "复制{{field}}",
+      "copied": "已复制"
+    },
+    "more": {
+      "title": "其他连接方式",
+      "anotherApp": "添加另一个 GitHub App",
+      "anotherAppHint": "两次点击：在 GitHub 上创建私有 App，然后安装它。",
+      "manual": "手动连接（高级）",
+      "manualHint": "自己粘贴 GitHub App 的 ID 和私钥。",
+      "gitlab": "GitLab",
+      "gitlabHint": "用项目访问令牌连接 GitLab 项目。",
+      "addGithub": "添加 GitHub 连接",
+      "addGitlab": "添加 GitLab 连接"
+    },
+    "fork": {
+      "badge": "{{upstream}} 的 fork",
+      "owner": "所有者：{{owner}}",
+      "licence": "已确认的许可证：{{licence}}",
+      "outcome": "运行以 {{upstream}} 上一键可开的拉取请求结束：{{owner}} 在 GitHub 上点击 Create。只有上游的维护者会合并它。",
+      "ownerOnly": "只有连接的所有者 {{owner}} 可以重新确认上游的许可证。",
+      "acknowledge": "确认当前许可证…",
+      "licenceReading": "正在 GitHub 上读取上游的许可证…",
+      "licenceUnread": "无法在 GitHub 上读取上游的许可证：请重试。",
+      "licenceNone": "{{upstream}} 现在没有 GitHub 能识别的许可证：不接受来自这里的贡献。",
+      "licenceNow": "{{upstream}} 当前的许可证：{{licence}}。",
+      "licenceUnchanged": "与你确认的相同。",
+      "licenceConfirm": "确认 {{licence}}"
+    },
+    "public": {
+      "title": "添加公开仓库",
+      "intro": "以只读方式连接任意公开 GitHub 仓库：其 issue 作为反馈读取，Understand 与知识文档、分诊和查找缺陷都保留在 VoC 中。不会向 GitHub 写入任何内容：没有标签、评论或 pull request。私有仓库通过 App 的安装连接。",
+      "searchLabel": "仓库",
+      "searchPlaceholder": "名称、owner/name 或 GitHub 地址",
+      "search": "搜索",
+      "searching": "正在搜索 GitHub…",
+      "none": "没有与 {{query}} 匹配的公开仓库。",
+      "resultsLabel": "找到的公开仓库",
+      "stars_one": "{{count, number}} 颗星",
+      "stars_other": "{{count, number}} 颗星",
+      "licence": "许可证 {{licence}}",
+      "noLicence": "无许可证",
+      "pushed": "最近推送 {{when}}",
+      "archived": "已归档",
+      "connected": "已连接",
+      "connect": "以只读方式连接",
+      "connectedNotice": "{{repository}} 已以只读方式连接。",
+      "full": "连接已达上限：删除一个才能连接另一个。",
+      "badge": "只读（公开）",
+      "staysInVoc": "此仓库的分诊和查找缺陷都保留在 VoC 中：不会向 GitHub 写入任何内容（没有标签、评论或 pull request）。",
+      "listTitle": "公开仓库（只读）",
+      "listHint": "使用部署的 GitHub App 的只读令牌读取：代理只读取，不推送任何内容。"
+    },
+    "contribute": {
+      "title": "为 {{repository}} 做贡献",
+      "description": "你的分叉放在哪里，以及你贡献所依据的许可证。随后 GitHub 会打开应用的安装页面：只选择你的分叉。",
+      "destination": "fork 的位置",
+      "myAccount": "我的账户",
+      "organization": "我管理的组织",
+      "orgHint": "组织的 GitHub 登录名：由你管理，且 App 已安装在该组织中。",
+      "app": "GitHub App",
+      "licence": "我已阅读 {{licence}} 许可证，并在其条款下贡献",
+      "licenceHint": "必填：贡献在仓库的许可证下进行。",
+      "licenceRequired": "勾选此项以在仓库的许可证下贡献。",
+      "continue": "继续",
+      "archived": "已归档：此仓库不接受贡献。",
+      "noLicence": "无许可证：无法通过平台为此仓库做贡献。",
+      "step1": "在 GitHub 上分叉",
+      "step1Hint": "GitHub 的分叉页面会在新标签页中打开：在那里选择你的账户或组织。",
+      "forkOnGitHub": "在 GitHub 上 fork",
+      "step2": "让智能体推送到你的分叉",
+      "step2Hint": "在你的分叉上安装应用，只选择该仓库。你返回时应用会检测到分叉。",
+      "installOnFork": "在你的分叉上安装应用",
+      "stepTitle": "{{number}}. {{title}}",
+      "statusDone": "已完成",
+      "statusTodo": "待完成",
+      "cardTitle": "为 {{upstream}} 做贡献",
+      "cardIntro": "上游仓库属于 {{owner}}；分叉及其拉取请求属于你。",
+      "summaryReads": "读取：{{upstream}}（公开，只读）。",
+      "summaryPushes": "智能体推送到：{{fork}}（你的分叉）。",
+      "summaryPushesPending": "智能体推送到：你的分叉（连接后）。",
+      "summaryPullRequests": "发往 {{upstream}} 的拉取请求来自你：运行以一个一键链接结束，由你在 GitHub 上点击 Create。"
+    },
+    "add": {
+      "title": "添加仓库",
+      "intro": "三种方式，取决于你在该仓库上能做什么。",
+      "useWhen": "适用于",
+      "endsWith": "运行的结果",
+      "needsApp": "请先在你的某个仓库上安装此部署的 GitHub App：它的只读令牌用来读取仓库。",
+      "app": {
+        "title": "安装 GitHub App",
+        "when": "你管理该仓库，或其组织允许你安装应用。",
+        "ends": "仓库上的一个分支和一个拉取请求。",
+        "action": "向 {{slug}} 添加仓库"
+      },
+      "token": {
+        "title": "使用细粒度令牌",
+        "when": "你可以向某个公开仓库推送，但无法在其上安装 App（例如所有者需审批应用的组织）。",
+        "ends": "仓库上的一个分支和一个拉取请求，在你批准后用你的令牌推送。",
+        "action": "使用令牌…"
+      },
+      "fork": {
+        "title": "通过分叉贡献",
+        "when": "这是别人的公开仓库。",
+        "ends": "你的分叉上的一个拉取请求，以及一键在原仓库打开它的链接。",
+        "action": "查找仓库"
+      }
+    },
+    "token": {
+      "kind": "细粒度令牌",
+      "loginUnknown": "登录名未知",
+      "expires_one": "{{date}} 到期（还有 {{count, number}} 天）",
+      "expires_other": "{{date}} 到期（还有 {{count, number}} 天）",
+      "expiredOn": "已于 {{date}} 到期",
+      "expiryUnknown": "到期时间未知",
+      "soonBadge_one": "{{count, number}} 天后到期",
+      "soonBadge_other": "{{count, number}} 天后到期",
+      "expiredBadge": "令牌已到期",
+      "notSet": "未保存细粒度令牌：请替换它，否则代理不会向此仓库推送任何内容。",
+      "owner": "由 {{owner}} 保存：只有此人能批准其上的运行。",
+      "ownerYou": "由你保存：只有你能批准其上的运行。",
+      "revoke": "这会删除此处保存的令牌。也请在 GitHub 上撤销它：Settings → Developer settings → Personal access tokens → Fine-grained tokens。",
+      "saved": "{{repository}} 已用你的细粒度令牌连接。",
+      "replaced": "{{repository}} 的令牌已替换。",
+      "list": {
+        "title": "细粒度令牌",
+        "hint": "用个人令牌推送的公开仓库：在令牌所有者批准后创建分支和拉取请求。"
+      },
+      "dialog": {
+        "addTitle": "用细粒度令牌连接仓库",
+        "replaceTitle": "替换 {{repository}} 的令牌",
+        "description": "适用于你能推送但无法安装 App 的公开仓库。读取使用此部署 GitHub App 的只读令牌；你的令牌只用于运行最后的推送和拉取请求，且在检查和你的批准之后。",
+        "save": "检查并连接",
+        "replace": "检查并替换"
+      },
+      "repository": {
+        "label": "仓库",
+        "hint": "你能推送的 GitHub 公开仓库：owner/name 或其 GitHub 地址。",
+        "find": "在 GitHub 上查找",
+        "use": "使用 {{repository}}",
+        "noToken": "已归档：不接受推送",
+        "fixed": "该令牌用于此连接的仓库 {{repository}}：新令牌也做同样的检查。"
+      },
+      "steps": {
+        "title": "在 GitHub 上创建令牌",
+        "owner": "Resource owner：{{owner}}。",
+        "access": "Repository access：Only select repositories，然后只选 {{repository}}。",
+        "permissions": "Repository permissions：Contents 和 Pull requests，均为 Read and write（只读的 Metadata 会随之附带）。其他都不需要。",
+        "expiry": "Expiration：{{days, number}} 天或更短。",
+        "approval": "如果 {{owner}} 是需要审批细粒度令牌的组织，其所有者之一需在令牌能推送前批准它。",
+        "link": "打开 GitHub 的新建令牌页面",
+        "prefilled": "该链接会填好名称、所有者、90 天和两项权限。请在那里自行选择仓库：GitHub 的链接无法预填。"
+      },
+      "field": {
+        "label": "细粒度令牌",
+        "hint": "粘贴令牌（github_pat_…）：它会在 GitHub 上检查，加密保存，且不再显示。"
+      },
+      "invalid": {
+        "repository": "请以 owner/name 指定 GitHub 仓库，或粘贴其地址。",
+        "tokenEmpty": "请粘贴细粒度令牌。",
+        "classic": "这是经典、OAuth 或 App 令牌，不是细粒度令牌：请创建细粒度令牌。",
+        "shape": "细粒度令牌以 github_pat_ 开头：请完整粘贴。"
+      },
+      "tick": "此令牌只能访问 {{repository}}",
+      "tickHint": "GitHub 不会告知令牌被授予了哪些仓库：由你确认。能访问私有仓库的令牌会被拒绝。",
+      "tickRequired": "请确认该令牌只能访问 {{repository}}。",
+      "refused": {
+        "classic_token": "GitHub 表示这不是细粒度令牌：请创建一个细粒度令牌。",
+        "not_accepted": "GitHub 不接受该令牌（已撤销、已到期或输错）：请新建一个并完整粘贴。",
+        "no_expiry": "该令牌没有到期时间：请创建一个 90 天内到期的令牌。",
+        "expires_too_late": "该令牌有效期超过 90 天：请创建一个 90 天内到期的令牌。",
+        "expired": "该令牌已到期：请新建一个。",
+        "not_found": "该令牌在 GitHub 上看不到 {{repository}}：请检查名称，以及令牌的仓库访问是否包含它。",
+        "private_repository": "{{repository}} 是私有仓库：令牌只能连接公开仓库。请改为在其上安装 GitHub App。",
+        "archived": "{{repository}} 已归档：不接受推送。",
+        "no_push": "该令牌无法推送到 {{repository}}：请授予 Contents 和 Pull requests 的 Read and write，并确认你能向那里推送。",
+        "org_pending_approval": "该令牌在等待组织批准：请让组织的所有者批准它，或通过分叉贡献。",
+        "other_repositories": "该令牌还能访问其他仓库：请用 Only select repositories 只选 {{repository}} 创建一个。"
+      }
+    }
+  },
+  "skills": {
+    "hint": "每个角色的技能都有版本；每次更改都在这里提议、审阅并接受。",
+    "scope": "技能范围",
+    "shared": "共享技能",
+    "connection": "连接 {{name}}",
+    "connectionsFailed": "无法加载连接，因此只提供共享技能和地址中的连接。",
+    "rolesCaption": "在此范围内有技能版本的智能体角色",
+    "columns": {
+      "role": "角色",
+      "current": "当前版本",
+      "waiting": "等待审阅",
+      "template": "模板",
+      "lastChange": "最近更改"
+    },
+    "openRole": "打开 {{role}} 的历史记录",
+    "role": {
+      "mapper": "映射者",
+      "understander": "问题理解者",
+      "hunter": "缺陷猎手",
+      "fixer": "修复者",
+      "builder": "功能构建者",
+      "committer": "提交者",
+      "commit-reviewer": "提交审阅者",
+      "gate-runner": "门禁执行者",
+      "pr-author": "拉取请求作者",
+      "pr-reviewer": "拉取请求审阅者",
+      "final-go": "最终批准",
+      "coordinator": "运行协调者",
+      "plan-reviewer": "计划审阅者",
+      "coach": "教练"
+    },
+    "noneAccepted": "尚无已接受的版本",
+    "version": "版本 {{version}}",
+    "current": "当前",
+    "loading": "正在加载技能…",
+    "rolesFailed": "无法加载技能。请稍后重试。",
+    "emptyShared": "还没有任何共享技能有版本。智能体使用本次发布附带的技能。",
+    "emptyConnection": "此连接没有自有的技能版本。其智能体使用共享技能。",
+    "library": {
+      "views": "显示",
+      "view": {
+        "roles": "角色",
+        "library": "库"
+      },
+      "hint": "本版本为工程代理提供的默认技能。每个角色的提示词会列出其卡片指定的技能，代理在技能适合当前步骤时用 read_skill 读取。技能库在每个范围中都相同。",
+      "loading": "正在加载技能库…",
+      "failed": "无法加载技能库。请稍后重试。",
+      "empty": "本版本没有提供技能库中的技能。",
+      "listLabel": "技能库中的技能",
+      "open": "打开技能 {{name}}",
+      "sourceLine": "来源 {{source}} · 许可证 {{license}}",
+      "adaptedLine": "改动：{{adapted}}",
+      "usedBy": "使用它的角色",
+      "usedByNone": "没有角色使用它",
+      "back": "技能库中的所有技能",
+      "missing": "技能库中没有技能 {{name}}。请返回技能库并选择其他技能。",
+      "files": "文件",
+      "filesLabel": "要阅读的文件",
+      "fileMissing": "此技能没有文件 {{file}}。请选择它的其他文件。",
+      "fileFailed": "无法加载该文件。请稍后重试。"
+    },
+    "backToRoles": "所有角色",
+    "roleTitle": "{{role}} · {{scope}}",
+    "status": {
+      "accepted": "已接受",
+      "proposed": "已提议",
+      "rejected": "已拒绝"
+    },
+    "byCoach": "教练（{{who}}）",
+    "proposedBy": "提议者：{{who}}，{{at}}",
+    "notMeasured": "未记录基准测试。",
+    "measured": "管理员的记录",
+    "rates": "通过率 {{before}} → {{after}}",
+    "benchmarkPassed": "通过",
+    "benchmarkFailed": "未通过",
+    "failureCase": "失败用例 {{name}}",
+    "measuredBy": "记录者：{{who}}，{{at}}",
+    "runRef": "运行 {{ref}}",
+    "claimed": "声明",
+    "claimedHint": "由提议者给出，未经测量",
+    "event": {
+      "accepted": "接受者：{{who}}，{{at}}",
+      "rejected": "拒绝者：{{who}}，{{at}}",
+      "rolled_back": "回滚者：{{who}}，{{at}}",
+      "benchmarked": "基准测试记录者：{{who}}，{{at}}",
+      "other": "{{event}}：{{who}}，{{at}}"
+    },
+    "restores": "恢复版本 {{version}}。",
+    "fromRun": "来自运行 {{run}}（{{failure}}）。",
+    "openVersion": "打开版本 {{version}} 及其更改",
+    "historyTitle": "历史记录",
+    "historyFailed": "无法加载历史记录。请稍后重试。",
+    "historyEmpty": "此角色在此范围内没有版本。",
+    "moreFailed": "无法加载较早的版本。请选择“加载较早的版本”重试。",
+    "loadMore": "加载较早的版本",
+    "diff": {
+      "added": "新增：",
+      "removed": "删除：",
+      "examples": "示例",
+      "example": "情况：{{situation}} | 做法：{{action}}",
+      "tools": "工具策略",
+      "reordered": "工具策略中的工具相同，只是顺序不同。",
+      "model": "模型：{{from}} → {{to}}",
+      "harness": "运行框架：{{from}} → {{to}}",
+      "nothing": "（无）"
+    },
+    "noBase": "未基于任何更早的版本编写。",
+    "baseShared": "基于共享版本 {{version}} 编写。",
+    "base": "基于版本 {{version}} 编写。",
+    "expectedCase": "预期修复用例 {{name}}",
+    "madeWith": "使用 {{model}} 和提示词 {{prompt}} 生成",
+    "backToHistory": "返回历史记录",
+    "versionMissing": "此范围内没有版本 {{version}}。请返回历史记录并选择其他版本。",
+    "versionFailed": "无法加载该版本。请稍后重试。",
+    "actions": {
+      "label": "对此版本的操作",
+      "reason": "原因（可选）",
+      "noCurrent": "无当前版本",
+      "sharedVersion": "共享 v{{version}}",
+      "connectionVersion": "此连接的 v{{version}}",
+      "writtenOn": "基于 {{version}} 编写。",
+      "baseNotInUse": "它的基础版本不是当前正在使用的版本（{{current}}）：接受将被拒绝。请基于正在使用的版本重新提议。",
+      "changed": "自你打开后它已更改。页面已重新加载：请关闭此窗口，检查该版本后重试。",
+      "refused": "操作被拒绝：{{message}}",
+      "held": {
+        "unmeasured": "无法接受：只有当管理员对一次基准测试运行的记录（按其输入的通过率、用例和结论）显示它已通过且通过率上升、并指明其预期用例后，教练的版本才会被接受。请先记录基准测试。",
+        "failed": "无法接受：基准测试运行的记录显示未通过，因此教练的版本永远不会被接受。新的提议来自新的失败，或者将修复写成你自己的版本。",
+        "noGain": "无法接受：在基准测试运行的记录中，通过率没有上升，或未指明其预期用例，因此教练的版本永远不会被接受。"
+      },
+      "accept": {
+        "button": "接受",
+        "title": "接受版本 {{version}}？",
+        "message": "此范围的当前版本将从 {{from}} 变为 {{to}}。",
+        "confirm": "接受版本"
+      },
+      "reject": {
+        "button": "拒绝",
+        "title": "拒绝版本 {{version}}？",
+        "message": "版本 {{version}} 将以已拒绝状态保留在历史记录中。当前版本不变。",
+        "confirm": "拒绝版本"
+      },
+      "rollback": {
+        "button": "回滚到此版本",
+        "title": "回滚到版本 {{version}}？",
+        "message": "一个恢复版本 {{version}} 的新版本将取代 {{from}} 成为当前版本。所有版本都保留在历史记录中。",
+        "confirm": "回滚"
+      },
+      "benchmark": {
+        "button": "记录基准测试",
+        "title": "记录版本 {{version}} 的基准测试",
+        "message": "这是管理员对一次基准测试运行的记录：通过率、用例和结论按你输入的内容记录，此处不会进行测量。它只记录一次，之后不会更改。对于教练的版本，失败用例必须是其预期用例，并且接受需要通过率上升。",
+        "runRef": "运行的引用（可选：ID 或链接）",
+        "confirm": "记录基准测试",
+        "before": "之前的通过率（%）",
+        "after": "之后的通过率（%）",
+        "cases": "用例（每行一个或用逗号分隔）",
+        "passed": "门禁已通过",
+        "reasons": "原因（每行一个）",
+        "failureCase": "失败用例",
+        "invalid": {
+          "rates": "请将两个通过率填写为 0 到 100 之间的数字。",
+          "cases": "每个用例只填写一次，使用小写字母、数字和连字符。",
+          "reasons": "请至少填写一个原因，每行一个。",
+          "failureCase": "失败用例必须是其中一个用例。",
+          "regressed": "已通过的运行，之后的通过率不能低于之前：请将其记录为未通过，或检查通过率。"
+        }
+      }
+    },
+    "scores": {
+      "title": "记分卡",
+      "hint": "每个版本在此连接上最近几次运行中的表现。通过率是已完成任务占已结束任务的比例。",
+      "pickConnection": "记分卡属于某个连接。请在上方选择一个连接来比较其版本。",
+      "compareLabel": "要比较的版本",
+      "compareHint": "最多 {{max, number}} 个版本号，用逗号分隔。留空则显示最新的版本。",
+      "compare": "比较",
+      "invalid": {
+        "empty": "请至少输入一个版本号，例如 3, 2。",
+        "notNumbers": "请使用从 1 开始的整数版本号，用逗号分隔。",
+        "tooMany": "一次最多比较 {{max, number}} 个版本。",
+        "repeated": "每个版本只能填写一次。"
+      },
+      "caption": "{{role}} 的记分卡",
+      "version": "版本",
+      "passRate": "通过率",
+      "runs": "运行次数",
+      "done": "已完成",
+      "failed": "失败",
+      "needsHuman": "需要人工",
+      "reviewRounds": "审阅轮次",
+      "attempts": "尝试次数",
+      "cost": "成本",
+      "time": "时间",
+      "sourceColumn": "编号来源",
+      "source": {
+        "shipped": "随附技能",
+        "not_shipped": "从未随附：没有会话运行过这个编号",
+        "shared": "共享技能",
+        "connection": "此连接的技能",
+        "unknown": "未知"
+      },
+      "scopeUnknown": "这些编号是随附技能的版本，而不是上方历史记录中的版本：智能体会话只用编号指明版本，不说明它属于哪个技能；在智能体从此历史记录读取技能之前，每个会话都使用随附技能。",
+      "latestOnly": "仅最近的运行",
+      "loadFailed": "无法加载记分卡。请稍后重试。",
+      "empty": "此连接上还没有这些版本的记分卡。"
+    },
+    "template": {
+      "title": "模板已更新",
+      "badge": "有可用更新（v{{version}}）",
+      "explain": "此角色的仓库模板比此范围内的版本更新。请将它与正在使用的版本对比，然后提议：只有在管理员接受后才会运行。不会自动发生任何更改。",
+      "show": "显示改动",
+      "loading": "正在读取模板",
+      "readFailed": "无法读取模板。",
+      "diffTitle": "模板 v{{version}} 与当前版本 v{{current}} 对比",
+      "diffTitleFirst": "模板 v{{version}}（尚无当前版本）",
+      "adopt": "从模板提议 v{{version}}",
+      "adoptHint": "由你提出；管理员会像对待其他版本一样接受或拒绝它。",
+      "adoptFailed": "无法采用该模板。",
+      "notNewer": "此模板已被提出或接受。",
+      "proposed": "模板已被提议为版本 {{version}}。打开它以接受或拒绝。",
+      "openProposed": "打开提议",
+      "documentTitle": "模板 v{{version}}",
+      "label": "模板 v{{version}}"
+    },
+    "connectionRepository": "{{repository}}（{{name}}）",
+    "toReview": "v{{version}} 待审阅",
+    "review": "审阅",
+    "reviewVersion": "审阅 {{role}} 的版本 {{version}}",
+    "templateUnknown": "未读取",
+    "document": {
+      "title": "{{role}} · v{{version}}",
+      "instructions": "指令",
+      "examples": "示例（{{n, number}}）",
+      "noExamples": "没有示例。",
+      "situation": "情况",
+      "action": "做法",
+      "view": {
+        "label": "显示",
+        "read": "阅读",
+        "changes": "更改"
+      },
+      "comparedWith": "与它所基于的版本 v{{version}} 对比。",
+      "nothing": "无",
+      "identical": "指令相同。",
+      "baseFailed": "无法读取它所基于的版本，因此无法显示其更改。请稍后再试。"
+    },
+    "provenance": {
+      "coach": "由教练提议"
+    },
+    "changes": {
+      "title": "示例、工具、模型和 harness",
+      "none": "示例、工具、模型和 harness：未更改。"
+    },
+    "propose": {
+      "button": "提议一个版本",
+      "title": "提议 {{role}} 的一个版本",
+      "writtenOn": "基于正在使用的版本 v{{version}} 编写。这是一个提议：管理员会像对待其他提议一样接受它。",
+      "summary": "摘要：一行说明它更改了什么",
+      "instructions": "指令",
+      "examples": "示例",
+      "exampleN": "示例 {{n, number}}",
+      "removeExample": "删除示例 {{n, number}}",
+      "addExample": "添加示例",
+      "examplesFull": "一个技能最多有 {{max, number}} 个示例。",
+      "reason": "原因（可选）",
+      "cancel": "取消",
+      "review": "审阅你的更改",
+      "reviewHint": "你的版本相对于 v{{version}} 的更改。不会应用任何内容：它会被提议，然后像其他版本一样被接受或拒绝。",
+      "outOfDate": "基于 v{{base}} 编写；现在正在使用 v{{current}}。下面的更改是相对于 v{{current}} 的：提议前请检查。",
+      "yours": "你的版本",
+      "back": "返回编辑",
+      "submit": "提议此版本",
+      "stale": "自你打开以来，正在使用的版本已更改。请重新读取：你的草稿会保留，审阅会将它与正在使用的版本对比。",
+      "readAgain": "重新读取",
+      "refused": "提议被拒绝：{{message}}",
+      "failed": "无法发送提议。请稍后再试。",
+      "noBase": "此范围内还没有正在使用的版本，因此没有可作为基础的版本。",
+      "loading": "正在读取正在使用的版本…",
+      "issues": {
+        "summaryMissing": "请写一段摘要：用一行说明该版本更改了什么。",
+        "summaryLong": "摘要请控制在 200 个字符以内。",
+        "summaryLines": "摘要请保持在一行。",
+        "instructionsMissing": "指令不能为空。",
+        "instructionsLong": "指令最多 20,000 个字符。",
+        "instructionsLines": "指令最多 500 行。",
+        "examplesHeading": "请删除“## Examples”标题：示例是下面的列表，这个标题会把你的文本移入示例。",
+        "examplesTooMany": "一个技能最多有 {{max, number}} 个示例。",
+        "exampleMissing": "请为每个示例同时填写情况和做法，或将其删除。",
+        "exampleLong": "示例的每一部分最多 2,000 个字符。",
+        "reasonLong": "原因请控制在 400 个字符以内。",
+        "unchanged": "你的版本尚未更改任何内容：请编辑其指令或示例。"
+      },
+      "discard": {
+        "title": "放弃你的草稿？",
+        "message": "尚未提议任何内容。你的摘要、指令和示例将会丢失。",
+        "confirm": "放弃",
+        "keep": "继续编辑"
+      }
+    }
+  },
+  "engineeringRun": {
+    "untitled": "工程运行",
+    "statusUnknown": "状态未知",
+    "started": "开始于 {{when}}",
+    "ended": "结束于 {{when}}",
+    "totals": "MicroVM 时间：{{seconds, number}} 秒 · 消息：{{messages, number}}",
+    "byModel": "按模型的令牌",
+    "budget": "流程预算：每月 {{amount}}",
+    "budgetPassed": "{{month}}：已花费预算的 {{percent}}%",
+    "reactions": {
+      "title": "人们在托管平台上的反应",
+      "none": "尚未读取任何反应。运行结束时会读取一次，几天后会再读取一次。",
+      "readAt": "读取于 {{when}}，{{by}}",
+      "by": { "run_end": "在运行结束时", "schedule": "由计划任务", "person": "应管理员请求" },
+      "state": { "open": "打开", "closed": "已关闭", "merged": "已合并" },
+      "merged": "合并于 {{when}}",
+      "reverted": "合并后被提交 {{commit}} 还原",
+      "counts": "评审：{{approved}} 个批准，{{changes}} 个要求修改，{{commented}} 个评论。评审评论：{{reviewComments}}。评论：{{comments}}。",
+      "edits_one": "合并后的修改：14 天内有 {{count, number}} 个提交修改了它的文件：{{files}}",
+      "edits_other": "合并后的修改：14 天内有 {{count, number}} 个提交修改了它的文件：{{files}}",
+      "noEdits": "合并后没有修改它的文件。",
+      "dropped": "已排除：来自没有写入权限的人 {{outsiders}} 条，来自机器人 {{bots}} 条。",
+      "more": "未读取更早的反应或提交。",
+      "reviewers": "每位评审者的最新评审",
+      "items": "反应（最新在前）",
+      "itemLine": "{{author}} 的{{kind}}，{{when}}",
+      "kind": { "review": "评审", "review_comment": "评审评论", "comment": "评论" },
+      "reviewState": { "approved": "已批准", "changes_requested": "要求修改", "commented": "已评论" },
+      "ask": {
+        "button": "立即读取反应",
+        "notEnded": "运行结束后可用。",
+        "confirmTitle": "立即读取反应？",
+        "confirmMessage": "这会在托管平台上重新读取该拉取请求的评审和评论，并记录有写入权限的人所说的内容。每次运行的反应每小时最多可手动读取一次。",
+        "confirm": "立即读取",
+        "asked": "已请求：读取后反应会显示在这里。",
+        "tooSoon": "本小时内已请求过此运行的反应。请稍后再试。",
+        "failed": "无法请求读取：{{reason}}",
+        "retry": "请稍后再试。"
+      }
+    },
+    "links": {
+      "issue": "议题 #{{number}}",
+      "pullRequest": "拉取请求 #{{number}}",
+      "mergeRequest": "合并请求 !{{number}}",
+      "asGiven": "按开始时的输入记录，未在托管平台上核实",
+      "opens": "{{label}}（在新标签页中打开）",
+      "upstream": "上游 pull request {{upstream}}#{{number}}",
+      "upstreamOpened": "{{upstream}} 上的上游 pull request",
+      "upstreamAs": "以 @{{login}} 身份",
+      "upstreamRefused": "{{upstream}} 上没有 pull request：",
+      "upstreamUnknown": "{{upstream}} 上的 pull request：结果未知，请查看 GitHub。",
+      "upstreamCompare": "在 {{upstream}} 上打开拉取请求",
+      "upstreamCopy": "复制描述",
+      "upstreamCopied": "已复制",
+      "upstreamYours": "在 GitHub 上点击 Create：拉取请求归你所有。",
+      "upstreamShortened": "链接中的描述较短：请通过“复制描述”粘贴完整描述。",
+      "endNotice": "运行已结束，{{upstream}} 上的拉取请求一键即可打开。"
+    },
+    "runSignals": "运行控制",
+    "agentSignals": "智能体 {{agent}}",
+    "signals": {
+      "pause": "暂停",
+      "resume": "继续",
+      "shutdown": "停止",
+      "stop_now": "立即停止，不保存"
+    },
+    "signalSent": "已发送。",
+    "stopNowTitle": "不保存就立即停止？",
+    "stopNowMessage": "工作会立即停止，不留检查点：尚未保存的内容都会丢失。若要保留，请改用“停止”。",
+    "stopNowAgentMessage": "代理会立即停止，不留检查点：它尚未保存的内容都会丢失。若要保留，请改用“停止”。",
+    "stop": {
+      "unavailable": "从此部署无法停止此运行：它没有指定启动函数。",
+      "agentSaving": "{{agent}} 正在保存检查点…",
+      "stopping": "已发送停止：{{agents}} 正在保存检查点，之后运行会停止。",
+      "stopped_one": "已停止。已关闭 {{count, number}} 个未完成的任务。",
+      "stopped_other": "已停止。已关闭 {{count, number}} 个未完成的任务。",
+      "fellBack": "已立即停止：无法先请代理保存。",
+      "agentRunEnded": "其自动化的运行已取消，因此该自动化可以再次运行。",
+      "already": "此运行已经结束（{{status}}）。"
+    },
+    "errors": {
+      "forbidden": "只有管理员可以这样做。",
+      "notFound": "此运行或任务已不存在：请重新加载运行。",
+      "movedOn": "自你查看以来情况已变（另一次尝试，或运行已结束）：请重新加载运行后再试。",
+      "unavailable": "暂时无法连接到运行：请稍后再试。",
+      "generic": "操作未成功：请重试。"
+    },
+    "agent": {
+      "step": "步骤",
+      "vm": "MicroVM",
+      "heartbeat": "心跳",
+      "progress": "最近进展",
+      "metering": "用量",
+      "stuck": "似乎卡住了：{{reason}}",
+      "for": "已 {{age}}",
+      "ago": "{{age}}前",
+      "started": "开始",
+      "microvmTime": "MicroVM 时间 {{seconds, number}} 秒",
+      "modelFallback": {
+        "refusal": "{{from}} 在某一时刻拒绝继续此会话的任务，因此会话从那里起改用 {{to}}，根据其笔记在新对话中继续；续接时会再次从 {{from}} 开始。两个模型的 token 都在“{{cost}}”标签页中。",
+        "retention_mode": "由于账户的数据保留设置，Bedrock 在此会话的一部分中拒绝了 {{from}}，因此会话从那里起改用 {{to}}，根据其笔记在新对话中继续；续接时会再次从 {{from}} 开始。自上次部署记录 aws_review 以来，账户的数据保留可能已更改：{{page}} → {{tab}} → {{setUp}} 或 {{changeSetup}} → {{readiness}} 会显示记录的模式以及如何重新读取。"
+      }
+    },
+    "noAgents": "还没有智能体开始工作。",
+    "noTasks": "看板上还没有任务。",
+    "task": {
+      "meta": "{{role}} · 第 {{attempt}} 次尝试",
+      "heldBy": "由 {{agent}} 处理",
+      "history": "历史（{{n, number}}）",
+      "move": "{{state}} · {{by}} · {{when}}（第 {{attempt}} 次尝试）"
+    },
+    "states": {
+      "open": "待领取",
+      "claimed": "已领取",
+      "in_progress": "进行中",
+      "in_review": "审核中",
+      "needs_human": "需要人处理",
+      "failed": "失败",
+      "done": "完成"
+    },
+    "reply": "回复",
+    "replyTo": "回复 {{who}}",
+    "answer": "你的消息",
+    "bytes": "{{used, number}} / {{max, number}} 字节",
+    "send": "发送",
+    "reports": {
+      "title": "报告：{{subject}}",
+      "version": "版本",
+      "latest": "最新 (v{{n, number}})",
+      "versionN": "v{{n, number}}",
+      "builtAt": "生成于 {{when}}",
+      "readFailed": "无法读取此报告。",
+      "missing": "此版本从未写入（生成未完成）。请选择其他版本。",
+      "loadFailed": "无法加载报告。",
+      "none": "尚未生成任何报告。",
+      "entry": "{{subject}} (v{{n, number}})",
+      "levels": {
+        "goal": "目标",
+        "pr": "拉取请求",
+        "commit": "提交"
+      }
+    },
+    "flow": "运行的流程，标出智能体所在的步骤",
+    "noFlow": "无法读取运行的流程：其余内容照常显示。",
+    "notFound": "找不到工程运行",
+    "notFoundHint": "请检查运行 ID。只有在开启了工程智能体的部署中，且只对能看到所有类别的人，才会显示工程运行。",
+    "modelTokens": "{{model}}：输入 {{input, number}}，输出 {{output, number}}",
+    "modelCredits": "{{model}}：{{credits, number}} 个 Kiro 积分（{{cost}}）",
+    "agentStatus": "{{agent}}：{{status}}",
+    "agentNotApplied": "{{agent}}：{{status}}（未应用）",
+    "status": {
+      "booting": "启动中",
+      "working": "工作中",
+      "pause_requested": "已请求暂停",
+      "waiting": "等待中",
+      "paused": "已暂停",
+      "done": "完成",
+      "failed": "失败",
+      "stopped": "已停止",
+      "reposted": "已重新发布",
+      "needs_human": "等待人工处理"
+    }
+  },
+  "templatePage": {
+    "title": "从模板新建工程流程",
+    "subtitle": "默认流程的副本。按需修改，然后点击保存，将其添加到工作流库。",
+    "notFound": "此处无法使用该模板：只有部署了工程智能体模块的环境才提供模板。",
+    "adminOnly": "只有管理员可以从模板创建工程流程。请联系管理员，或返回工作流库。",
+    "loadFailed": "无法加载该模板。",
+    "backToLibrary": "返回工作流库"
+  },
+  "templates": {
+    "understandRepository": {
+      "name": "了解代码仓库",
+      "description": "逐个包梳理代码仓库，起草其知识包、原则和评审指南，供管理员批准。"
+    },
+    "tenets": {
+      "name": "原则",
+      "description": "根据已批准的知识包、TENETS.md 和已接受的原则起草代码仓库的原则，供管理员接受；TENETS.md 随后以拉取请求提交。"
+    },
+    "issueTriage": {
+      "name": "问题分诊",
+      "description": "阅读一个问题，将其归类为缺陷、功能或调查，复现或定位它，并在问题上提出下一步。"
+    },
+    "bugHunt": {
+      "name": "查找并修复缺陷",
+      "description": "在指定的包中查找缺陷，逐一修复并评审，通过质量门禁，停在一个待评审的拉取请求。"
+    },
+    "feature": {
+      "name": "基于问题或 PRD 的功能",
+      "description": "基于问题或 PRD 构建功能：理解、规划、构建、提交并评审，通过质量门禁，停在一个待评审的拉取请求。"
+    },
+    "prReview": {
+      "name": "PR 评审",
+      "description": "依据代码仓库的原则和评审指南，一次性并行评审拉取请求的各页，并留下评审意见。"
+    }
+  },
+  "engineeringAgent": {
+    "deploymentFeedback": "基于部署的反馈运行。",
+    "setupTitle": "设置 {{name}}",
+    "connectionHint": "有 GitHub Issue 触发器时，只列出 GitHub 连接。",
+    "budgetHint": "保存在其工作流中：其所有运行在一个自然月内可花费的金额。",
+    "budgetInvalid": "以美元和美分表示，从 0.01 到 100,000。",
+    "setupFailed": "无法设置该智能体。",
+    "saveAndEnable": "保存并启用",
+    "save": "保存",
+    "loadFailed": "无法读取该智能体的设置。",
+    "loading": "正在读取智能体的设置",
+    "enableFailed": "无法启用该智能体。"
+  },
+  "prdBuild": {
+    "button": "基于此 PRD 构建",
+    "started": "打开运行监视器",
+    "title": "基于此 PRD 构建？",
+    "message": "{{name}} 将启动一次工程运行，在自己的分支上构建此 PRD 描述的功能，并开启一个待审核的拉取请求（流程指定时为草稿）；合并仍由人完成。",
+    "confirm": "开始构建",
+    "agent": "智能体",
+    "inputHint": "运行会以 ID 的形式获得此 PRD 作为输入。"
+  },
+  "readiness": {
+    "title": "就绪情况",
+    "label": "就绪检查",
+    "failingLabel": "未通过的检查",
+    "summary": "未通过：{{fail}} · 未知：{{unknown}} · 警告：{{warn}} · 通过：{{pass}}",
+    "loading": "正在检查运行所需的条件",
+    "loadFailed": "无法读取就绪检查；启用时仍会检查。",
+    "none": "服务器未列出任何检查。",
+    "fix": "修复方法：",
+    "docs": "文档",
+    "opensNewTab": "（在新标签页中打开）",
+    "setWayOfWorking": "在“用户”中设定你的工作方式",
+    "setDialMine": "将我的设为 AI 主导",
+    "dialConfirm": "这会让你启用的自动化推送到 voc-agent/* 分支并开启拉取请求，并让 AI 撰写你的 PR/FAQ 和 PRD。",
+    "dialConfirmAction": "设为 AI 主导",
+    "dialSaved": "已保存：AI 主导。",
+    "dialFailed": "无法保存你的工作方式：请重试。",
+    "enableRefused": "未启用：运行所需的以下检查未通过。",
+    "passedFolded": "已通过的检查（{{count, number}}）",
+    "passedLabel": "已通过的检查",
+    "status": {
+      "pass": "通过",
+      "fail": "未通过",
+      "warn": "警告",
+      "unknown": "未知"
+    },
+    "check": {
+      "connection": "仓库连接",
+      "app_installation": "GitHub App 安装",
+      "ci_attestation": "CI 证明",
+      "ci_protection": "分支保护",
+      "image": "智能体镜像",
+      "pack": "知识包",
+      "tenets": "原则",
+      "issues_source": "GitHub Issues 来源",
+      "issue_label": "Issue 标签",
+      "dial": "工作方式",
+      "budget": "月度预算",
+      "hard_cap": "硬上限",
+      "bedrock_models": "Bedrock 模型",
+      "agentcore_quota": "AgentCore 配额",
+      "memory_setting": "构建内存配置",
+      "network": "网络",
+      "session_storage": "会话存储",
+      "fable_retention": "Fable 5.2 数据保留",
+      "fable_price": "Fable 5.2 价格",
+      "sandbox": "会话沙箱",
+      "kiro": "Kiro CLI",
+      "fork": "Fork",
+      "upstream_pr": "上游 pull request",
+      "write_token": "细粒度令牌"
+    },
+    "required": "运行所需"
+  },
+  "setupGuide": {
+    "title": "配置向导",
+    "open": "配置向导",
+    "subtitle": "配置自主缺陷闭环：在 GitHub 上加了标签的 issue 会被分诊、修复，并以拉取请求的形式打开，由人审阅并合并。步骤按推荐顺序排列；任何步骤都可以暂时跳过。",
+    "notAvailable": "配置向导面向已开启工程智能体的部署的管理员。",
+    "loading": "正在读取已配置的内容",
+    "loadFailed": "无法读取已配置的内容。",
+    "stepsLabel": "配置步骤",
+    "stepNumber": "第 {{n}} 步",
+    "progress": "已完成 {{done, number}}/{{total, number}} 步",
+    "status": {
+      "done": "已完成",
+      "skipped": "暂时跳过",
+      "todo": "待完成",
+      "review": "审阅"
+    },
+    "skip": "暂时跳过",
+    "unskip": "撤销跳过",
+    "next": "下一步：{{step}}",
+    "saveFailed": "无法保存你的选择。",
+    "saveConflict": "其间另一位管理员修改了向导。已重新读取：请再选择一次。",
+    "skipCostTitle": "跳过的代价",
+    "order": "推荐顺序：前提条件、理解仓库、原则、Issue 分诊、Bug fixer、Feature builder。",
+    "orderFine": "此步骤之前的每一步都已完成。",
+    "orderMissing": "此步骤之前未完成：{{list}}。",
+    "readinessFor": "设置后 {{name}} 的就绪情况",
+    "steps": {
+      "prerequisites": {
+        "title": "前提条件",
+        "summary": "每个自动化的基础：通过部署的 GitHub App 连接的仓库、已证明的 CI，以及为整个部署导入的 issue。",
+        "skipCost": "缺少它们，任何自动化都无法运行：运行需要通过 App 连接的仓库和已证明的 CI，issue 自动化需要已导入的 issue。在运行所需的检查通过之前，启用一直处于关闭状态。"
+      },
+      "understand": {
+        "title": "理解仓库",
+        "summary": "对仓库做一次梳理，写下智能体应了解的内容：它的包、每个包如何构建和测试、各部分位于何处。其拉取请求由人审阅。",
+        "skipCost": "缺少它，智能体每次运行都要从头了解仓库：发现更浅，修复更常改错位置，运行更久、花费更多。"
+      },
+      "tenets": {
+        "title": "原则",
+        "summary": "项目的原则，写下来并由管理员接受：分诊和评审据此评判 issue 和变更。",
+        "skipCost": "没有原则，分诊就没有明确的优先级来评判 issue，评审只凭代码评判变更：严重程度不够一致，修复可能违背项目重视的东西。"
+      },
+      "triage": {
+        "title": "Issue 分诊",
+        "summary": "读取每个加了标签的 issue，将其归类为缺陷、功能或调查，评估严重程度，写出验收标准，然后在 issue 上评论并加标签。Bug fixer 和 Feature builder 从它的分诊开始。",
+        "skipCost": "没有分诊，Bug fixer 和 Feature builder 只能依据 issue 自身的标签和文字判断：功能请求可能交给 Bug fixer，严重程度靠猜，修复在没有验收标准的情况下开始。"
+      },
+      "bug_fixer": {
+        "title": "Bug fixer",
+        "summary": "查找 issue 报告的缺陷，用一个没有修复就会失败的测试来修复它，运行仓库的质量门禁，然后推送并打开写有 Fixes #N 的拉取请求。由人在 GitHub 上批准并合并。",
+        "skipCost": "缺少它，加了标签的缺陷会被分诊，但没有任何东西修复它们或打开拉取请求。"
+      },
+      "feature_builder": {
+        "title": "Feature builder",
+        "summary": "构建功能 issue 或项目 PRD 所要求的内容，经过同样的质量门禁，然后打开拉取请求，由人审阅并合并。",
+        "skipCost": "缺少它，功能请求会被分诊，但没有任何东西构建它们，PRD 的“根据此 PRD 构建”也没有可交付的智能体。"
+      },
+      "ready": {
+        "title": "准备就绪",
+        "summary": "每一步的状态，以及第一次运行。"
+      }
+    },
+    "prerequisites": {
+      "label": "前提条件",
+      "github": "用部署的 GitHub App 连接 GitHub：创建 App，然后将其安装到仓库（两次点击）。",
+      "ci": "在仓库的连接上证明其 CI：受保护的密钥、只读令牌、固定的 OIDC、没有自托管运行器、没有特权拉取请求工作流。",
+      "met": "已完成",
+      "notMet": "待完成",
+      "unknown": "尚不清楚",
+      "openConnections": "打开连接",
+      "openDeploymentSources": "打开 管理 → 来源 → 来源设置",
+      "openSources": "打开 管理 → 来源 → 来源设置",
+      "sourcesOutside": "在任何工作区之外进行：自动化只读取部署的来源。",
+      "deploymentTitle": "此部署",
+      "connectedAs": "已通过 App 连接：{{list}}。",
+      "ciFor": "CI 已证明：{{list}}。",
+      "noReadiness": "来源及其标签由自动化的就绪情况检查：尚未找到任何自动化。",
+      "automatic": "自动",
+      "issuesRead_one": "Issue：自动从 {{count, number}} 个仓库读取。",
+      "issuesRead_other": "Issue：自动从 {{count, number}} 个仓库读取。",
+      "issuesNone": "Issue：通过 App 连接仓库后即自动读取。",
+      "issuesUnknown": "Issue：自动从通过 App 连接的每个仓库读取。",
+      "issuesNotDeployed": "Issue：此处未部署 GitHub Issues 数据源。",
+      "issuesToken": "Issue：GitHub Issues 数据源使用令牌登录，因此其仓库需手动列出。",
+      "labelCreated": "标签 {{label}}：已创建。",
+      "labelPending": "标签 {{label}}：会在每个读取 Issue 的仓库上自动创建。"
+    },
+    "automation": {
+      "missing": {
+        "triage": "Issue triage 不在此部署的智能体中。管理员首次打开智能体编排时会添加它；改过名的在这里找不到。",
+        "bug_fixer": "Bug fixer 不在此部署的智能体中。管理员首次打开智能体编排时会添加它；改过名的按其处理的内容（缺陷）查找。",
+        "feature_builder": "Feature builder 不在此部署的智能体中。管理员首次打开智能体编排时会添加它；改过名的按其处理的内容（功能请求）查找。"
+      }
+    },
+    "ready": {
+      "summaryTitle": "每一步的状态",
+      "runTitle": "立即在 issue 上运行",
+      "runHint": "立即在其仓库的一个 issue 上启动 {{name}} 的运行，无需等待下一次心跳。",
+      "run": "立即在 issue 上运行",
+      "runNone": "请先启用 Issue triage 或 Bug fixer：在 issue 上的运行从其中之一开始。",
+      "learnTitle": "每次运行都会学习",
+      "learn": "每次运行都以 Learn 结束：一次回顾、经验教训，以及改进智能体技能的提案。提案在“技能”中等待管理员接受；不会自动改变。",
+      "openSkills": "打开技能",
+      "finish": "完成向导",
+      "finished": "向导已完成。智能体编排中的“配置向导”可再次打开它。"
+    }
+  },
+  "runWorkspace": {
+    "orchestrator": "编排者",
+    "working": "工作中",
+    "loading": "加载中…",
+    "flow": {
+      "canvas": "画布",
+      "timeline": "时间线",
+      "view": "流程的显示方式",
+      "openSession": "打开其会话"
+    },
+    "canvas": {
+      "lane": "{{label}}：{{state}}"
+    },
+    "timeline": {
+      "label": "逐步记录发生的事情",
+      "empty": "还没有发生任何事情。",
+      "offFlow": "不属于流程中的任何步骤",
+      "agents": "智能体：{{count, number}}",
+      "attemptNow": "第 {{n, number}} 次尝试（当前）",
+      "attempt": "第 {{n, number}} 次尝试",
+      "states": {
+        "running": "进行中",
+        "ok": "完成",
+        "failed": "失败",
+        "stopped": "已停止",
+        "planned": "尚未运行",
+        "ready": "轮到它了，但还没有代理在工作",
+        "waiting": "需要人处理",
+        "paused": "已暂停",
+        "skipped": "已跳过"
+      },
+      "noAgentsYet": "还没有代理",
+      "notStarted": "未开始",
+      "noAgents": "没有代理"
+    },
+    "sessions": {
+      "title": "会话",
+      "label": "当前打开的会话",
+      "layout": "布局",
+      "asTabs": "标签页",
+      "asGrid": "{{count, number}} 宫格",
+      "tabs": "已打开的会话",
+      "close": "关闭 {{name}}",
+      "choose": "选择…",
+      "noAgent": "此运行中没有智能体 {{agent}}。",
+      "grid": "并排显示的会话",
+      "divider": "移动分隔线",
+      "paneAgent": "此窗格的智能体",
+      "closePane": "关闭此窗格",
+      "emptyPane": "为此窗格选择一个智能体。",
+      "openAnother": "打开其他代理",
+      "open": "打开…",
+      "closeHint": "按 Delete 键关闭此标签页。",
+      "scrollStart": "滚动到前面的标签页",
+      "scrollEnd": "滚动到更多标签页",
+      "showThinking": "显示思考过程",
+      "closePaneOf": "关闭 {{name}} 的窗格"
+    },
+    "thread": {
+      "label": "{{agent}} 的线程",
+      "empty": "此线程中还没有内容。",
+      "ended": "此会话已结束。",
+      "notFound": "找不到此智能体的线程。",
+      "cut": "在此截断：其余内容见完整记录。",
+      "thought": "思考…",
+      "showMore": "显示更多",
+      "showLess": "收起",
+      "toModel": "发给模型，来自 {{id}}",
+      "steering": "引导",
+      "senders": {
+        "agent": "{{id}}",
+        "human": "{{id}}（人）",
+        "conductor": "编排者（{{id}}）",
+        "system": "{{id}}（平台）",
+        "supervisor": "监督者"
+      },
+      "kinds": {
+        "gate": "门禁",
+        "finding": "发现",
+        "signal": "信号",
+        "checkpoint": "检查点",
+        "crash": "崩溃",
+        "end": "结束",
+        "fallback": "模型切换"
+      },
+      "tool": {
+        "event": "调用",
+        "result": "结果",
+        "noResult": "还没有结果。",
+        "ok": "成功",
+        "failed": "失败",
+        "running": "运行中",
+        "endedFirst": "无结果：会话已先结束",
+        "loadFailed": "无法读取此调用：请重试。"
+      },
+      "endedDone": "此会话已结束：工作已完成。",
+      "endedFailed": "此会话已结束：它失败了。",
+      "endedStopped": "此会话已结束：它被停止了。",
+      "supervisor": {
+        "health": "{{states}} · {{cost}}",
+        "count": "{{status}}：{{count, number}}",
+        "status": {
+          "booting": "正在启动…",
+          "working": "工作中",
+          "pause_requested": "正在暂停…",
+          "waiting": "等待中",
+          "paused": "已暂停",
+          "done": "已完成",
+          "failed": "失败",
+          "crashed": "崩溃",
+          "stopped": "已停止",
+          "reposted": "已移交",
+          "needs_human": "等待人工处理"
+        },
+        "restarted": "{{agent}} 意外停止并已重新启动（第 {{n, number}} 次，共 {{max, number}} 次）",
+        "restartedAgain": "{{agent}} 意外停止并已重新启动（第 {{n, number}} 次）",
+        "continued": "{{agent}} 暂停后在新会话中继续",
+        "failedOutRun": "{{agent}} 失败了 {{n, number}} 次；运行需要人处理",
+        "failedOutTask": "{{agent}} 失败了 {{n, number}} 次；其任务交给新的代理",
+        "couldNotStart": "{{agent}} 无法启动：{{reason}}",
+        "notAnswering": "{{agent}} 停止响应",
+        "noRoom": "尝试 {{n, number}} 次后仍没有可供 {{agent}} 使用的会话；它在等人处理",
+        "stopped": "运行已停止，其会话已结束（{{n, number}}）",
+        "repeats": "共 {{count, number}} 次",
+        "details": "详细信息"
+      }
+    },
+    "composer": {
+      "label": "引导编排者",
+      "placeholder": "给编排者发消息：由它决定向其智能体转达什么…",
+      "placeholderAbout": "就 {{agent}} 给编排者发消息：由它决定转达什么…",
+      "about": "关于 {{agent}}",
+      "send": "发送给编排者",
+      "hint": "按 Enter 发送；按 Shift+Enter 换行。",
+      "sent": "已发送给编排者。",
+      "unavailable": "此部署无法发送引导和回复：它没有为智能体 API 指定工程总线。"
+    },
+    "agentControls": {
+      "restart": "重新开始",
+      "restartTitle": "重新开始 {{agent}}？",
+      "restartMessage": "它的会话会结束并重新开始。若从头开始，自上一个检查点以来的工作也会丢失。",
+      "from": "重新开始的起点",
+      "fromChoices": {
+        "checkpoint": "最新的检查点",
+        "fresh": "从头开始其任务"
+      },
+      "more": "{{agent}} 的更多操作",
+      "restartItem": "重新开始…"
+    },
+    "restartRun": {
+      "open": "重新开始运行",
+      "ended": "此运行已结束：可以作为新运行重新开始。",
+      "title": "重新开始此运行？",
+      "message": "将以此运行为基础开始一个新运行，沿用其上限、连接和流程；已完成的步骤会保留。",
+      "confirm": "开始新运行",
+      "mode": "方式",
+      "modes": {
+        "resume": "继续：每个智能体从其最新检查点继续",
+        "restart": "重新开始：从头执行其任务"
+      },
+      "base": "基于哪个提交",
+      "bases": {
+        "same": "此运行自身的提交",
+        "head": "仓库当前的最新状态（变基；冲突交给智能体处理）"
+      },
+      "agents": "智能体",
+      "agentsHint": "未勾选任何项：所有未完成的任务。",
+      "model": "新运行的模型",
+      "modelDefault": "与本次运行相同的模型"
+    },
+    "header": {
+      "cost": "目前费用：{{cost}}",
+      "costOfCap": "目前费用：{{cost}}（上限 {{budget}}）",
+      "share": "上限的 {{percent}}%",
+      "learn": "Learn：{{cost}}",
+      "budgetUsed": "已用预算",
+      "manifest": "结束时：{{cost}}，{{tokens}} 个令牌",
+      "lineage": "此运行的来源运行及由它产生的运行",
+      "parent": {
+        "resume": "继续自运行",
+        "restart": "重新开始自运行"
+      },
+      "child": {
+        "resume": "继续为运行",
+        "restart": "重新开始为运行"
+      },
+      "model": "此次运行的模型：{{model}}（所有角色）",
+      "modelFallback_one": "{{count, number}} 个会话的部分工作改用另一个模型继续：{{agents}}",
+      "modelFallback_other": "{{count, number}} 个会话的部分工作改用另一个模型继续：{{agents}}"
+    },
+    "inspector": {
+      "label": "检查器",
+      "title": "检查器",
+      "of": "检查器：{{agent}}",
+      "none": "打开一个智能体的会话即可检查。",
+      "tabs": "检查内容",
+      "tab": {
+        "changes": "更改",
+        "files": "文件",
+        "gate": "门禁",
+        "assertions": "断言",
+        "board": "看板",
+        "reports": "报告",
+        "cost": "费用",
+        "memory": "记忆与 Learn"
+      }
+    },
+    "changes": {
+      "patch": "补丁",
+      "sources": {
+        "submitted": "已递交",
+        "checkpoint": "检查点"
+      },
+      "split": "并排",
+      "unified": "统一",
+      "compareOn": "在 {{host}} 上打开变更",
+      "pullOn": "在 {{host}} 上打开拉取请求",
+      "partial": "文件列表不完整：请在托管平台上打开变更查看全部。",
+      "large": "此变更较大：托管平台上会完整显示。",
+      "none": "此智能体还没有补丁。",
+      "files": "已更改的文件",
+      "renamed": "{{from}} → {{to}}",
+      "status": {
+        "added": "新增",
+        "deleted": "删除",
+        "renamed": "重命名",
+        "copied": "复制",
+        "modified": "修改"
+      },
+      "binaryShort": "二进制",
+      "binary": "二进制文件：不显示。",
+      "fileFailed": "无法读取此文件的更改：请重试。",
+      "fileCut": "在 1 MB 处截断：其余部分见托管平台。",
+      "noLines": "没有更改的行（模式更改或空文件）。",
+      "noNewline": "文件末尾没有换行符",
+      "mode": {
+        "executable": "现在可执行",
+        "notExecutable": "不再可执行",
+        "changed": "模式已更改"
+      },
+      "unfold": "显示未更改的行（{{count, number}}）"
+    },
+    "files": {
+      "none": "还没有读取或写入文件。",
+      "partial": "只列出了前面的文件。",
+      "read": "读取：{{count, number}}",
+      "written": "写入：{{count, number}}",
+      "listed": "列出：{{count, number}}"
+    },
+    "gate": {
+      "none": "此智能体没有运行门禁。",
+      "open": "查看 {{agent}} 的门禁",
+      "verdict": "结论：{{verdict}}",
+      "passed": "检查已通过",
+      "failed": "检查未通过",
+      "ranAt": "运行于 {{when}}",
+      "checks": "确定性检查",
+      "findings": "评审者的发现",
+      "exit": "退出码 {{code}}",
+      "duration": "{{seconds, number}} 秒",
+      "noOutput": "没有输出。",
+      "finding": "{{reviewer}}：{{outcome}}"
+    },
+    "assertions": {
+      "none": "此运行的流程没有断言。",
+      "status": {
+        "pass": "通过",
+        "fail": "失败",
+        "pending": "待定",
+        "unread": "未读取"
+      },
+      "onFail": {
+        "block": "阻止",
+        "warn": "警告"
+      },
+      "attempt": "第 {{n, number}} 次尝试"
+    },
+    "cost": {
+      "cost": "费用",
+      "model": "模型",
+      "skill": "技能",
+      "attempt": "尝试",
+      "commit": "提交",
+      "byAgent": "每个智能体的费用",
+      "agent": "智能体"
+    },
+    "memory": {
+      "recalled": "调出的经验教训",
+      "noneRecalled": "其任务简报没有调出任何经验教训。",
+      "learned": "Learn 从其任务中得出的内容",
+      "noneLearned": "Learn 还没有从中得出任何内容。",
+      "coach": "技能教练：{{coach}}",
+      "proposed": "提议的版本 {{n, number}}"
+    },
+    "runs": {
+      "hint": "某个月内启动的工程运行，最新在前。打开一个即可查看并引导它。",
+      "month": "月份",
+      "flow": "流程",
+      "allFlows": "所有流程",
+      "status": "状态",
+      "allStatuses": "所有状态",
+      "statuses": {
+        "active": "活动",
+        "needs_human": "需要人处理",
+        "done": "完成",
+        "failed": "失败",
+        "stopped": "已停止"
+      },
+      "loadFailed": "无法读取运行记录。",
+      "more": "显示更多",
+      "moreFailed": "无法读取下一页。",
+      "empty": "这个月没有启动任何运行。"
+    },
+    "requests": {
+      "title": "运行请求",
+      "hint": "本地助手通过 MCP 请求了这些运行。在你确认之前不会开始任何运行：确认后，运行会以你的身份开始，与“立即运行”相同。",
+      "onIssue": "Issue #{{number}}",
+      "onPrd": "项目 {{project}} 的 PRD {{document}}",
+      "onHunt": "在代码库中查找缺陷",
+      "note": "备注：{{note}}",
+      "asked": "由 {{via}} 通过 MCP 请求，{{when}}",
+      "expires": "{{when}} 过期",
+      "confirm": "确认并运行",
+      "decline": "拒绝",
+      "confirmed": "已确认：运行正在开始。",
+      "openRun": "打开运行",
+      "declined": "已拒绝：没有开始任何运行。",
+      "loadFailed": "无法读取运行请求。"
+    },
+    "controls": {
+      "stopping": "正在停止…",
+      "moreStop": "更多停止方式",
+      "stopNow": "不保存，立即停止…",
+      "more": "更多运行控制",
+      "save": "保存检查点",
+      "limited": "从此部署无法暂停、继续或保存此运行：它没有指定启动函数。",
+      "refreshFailed": "无法刷新此运行：显示的是最后一次正常读取的状态。",
+      "retry": "重试",
+      "stopSent": "已发送停止"
+    },
+    "end": {
+      "what": {
+        "checkoutFailed": "仓库检出失败：运行正在等人处理。",
+        "orchestratorFailed": "编排者 {{agent}} 失败了：运行正在等人处理。",
+        "agentFailed": "{{agent}} 失败了：运行正在等人处理。",
+        "flowStep": "流程在“{{step}}”处等待人做决定。",
+        "budget": "运行已用完预算：运行正在等人处理。",
+        "thirtyDays": "运行已满 30 天：运行正在等人处理。",
+        "checkoutCache": "检出缓存中没有该运行提交的可用副本：运行正在等人处理。",
+        "orchestratorNotStarted": "编排者无法启动：运行正在等人处理。",
+        "waiting": "运行正在等人处理。",
+        "runFailed": "运行失败了。",
+        "runFailedOrchestrator": "运行失败了：其编排者 {{agent}} 失败了。",
+        "runFailedAgent": "运行失败了：{{agent}} 失败了。",
+        "stopped": "运行已停止。",
+        "stoppedNow": "运行已立即停止，未保存。"
+      },
+      "next": {
+        "restart": "要重试，“重新开始运行”会将其作为新运行启动，从本次运行的检查点或从头开始。",
+        "resume": "原因解决后，在运行控制中继续运行（新的编排者会替换失败的那个），或将其停止。",
+        "resumeBudget": "提高流程的预算，然后在运行控制中继续运行，或将其停止。",
+        "stopThenRestart": "本部署暂时无法发送“继续”：请在运行控制中停止运行，然后“重新开始运行”会将其作为新运行再次启动。",
+        "nothing": "本部署暂时无法在此处操作该运行。"
+      },
+      "agent": "代理：{{agent}}",
+      "agentOrchestrator": "代理：{{agent}}（编排者）",
+      "step": "步骤：{{step}}",
+      "cost": "目前费用：{{cost}}",
+      "why": "原因：",
+      "exitCode": "其最后一个命令以代码 {{code}} 退出。",
+      "exitNoCode": "其最后一个命令失败了。",
+      "timedOut": "其最后一个命令超时了。",
+      "noReason": "没有记录原因：其会话中可能有更多信息。",
+      "details": "显示详细信息",
+      "detailStep": "当时所在",
+      "detailExit": "退出代码",
+      "detailDuration": "运行时长",
+      "stderr": "其错误输出的结尾",
+      "noStderr": "没有错误输出。",
+      "toControls": "前往运行控制",
+      "openSession": "打开 {{agent}} 的会话"
+    },
+    "tokenGo": {
+      "hint": "此运行用 {{login}} 的细粒度令牌推送：其分支和拉取请求在检查后等待 {{login}} 的批准。",
+      "push": "用 {{login}} 的令牌推送",
+      "ownerOnly": "只有保存该令牌的 {{owner}} 能批准此运行。",
+      "given": "已批准：检查通过后，运行将用 {{login}} 的令牌推送。",
+      "already": "此运行已获批准。",
+      "refused": "只有令牌的所有者能批准此运行。",
+      "failed": "无法批准：请重试。"
+    },
+    "startWarnings": {
+      "title": "运行已启动，但有一条警告",
+      "dismiss": "关闭"
+    }
+  },
+  "canvas": {
+    "kinds": {
+      "trigger": "触发器",
+      "agent": "智能体",
+      "team": "团队",
+      "gate": "门禁",
+      "call": "调用流程",
+      "decision": "由人决定",
+      "end": "结束",
+      "platform": "平台步骤"
+    },
+    "nodeName": "{{kind}}：{{rest}}",
+    "state": {
+      "invalid": "有问题",
+      "waitingForYou": "等待你处理"
+    },
+    "chips": {
+      "pinned": "固定为 {{version}}",
+      "updateAvailable": "有更新",
+      "share": "{{percent}}%",
+      "cost": "${{amount}}",
+      "agents_one": "{{count, number}} 个智能体",
+      "agents_other": "{{count, number}} 个智能体",
+      "more": "+{{n, number}}"
+    },
+    "team": {
+      "line": "{{claimers}} · 由 {{posters}} 发布"
+    },
+    "gate": {
+      "go": "GO",
+      "noGo": "NO-GO",
+      "autoDetect": "自动检测",
+      "rounds": "≤ {{n, number}} 轮",
+      "reviewers_one": "{{count, number}} 位评审者",
+      "reviewers_other": "{{count, number}} 位评审者"
+    },
+    "handles": {
+      "go": "GO",
+      "noGo": "NO-GO",
+      "agreed": "达成一致",
+      "notAgreed": "未达成一致",
+      "arrow": "{{word}}箭头"
+    },
+    "call": {
+      "line": "{{name}} · r{{revision}}",
+      "noFlow": "尚未选择流程",
+      "progress": "已完成 {{done, number}}/{{total, number}} 个步骤"
+    },
+    "decision": {
+      "title": "由人决定",
+      "line": "运行等待人来决定",
+      "waiting": "等待你处理"
+    },
+    "trigger": {
+      "line": "启动运行"
+    },
+    "end": {
+      "completed": "已完成",
+      "prReady": "拉取请求 · 可供审阅",
+      "prDraft": "拉取请求 · 草稿"
+    },
+    "platform": {
+      "map": "按{{by}} · 最多 {{n, number}}",
+      "memoryRead": "读取{{whose}}的记忆 · {{n, number}}",
+      "memoryWrite": "写入{{whose}}的记忆",
+      "reduce": "汇总分片"
+    },
+    "drop": "松开以添加 {{name}}",
+    "dropAny": "松开以添加步骤",
+    "aria": {
+      "node": "按 Enter 或空格键选择步骤并打开其设置。按 Delete 键删除，按 Esc 键取消。",
+      "nodeKeyboard": "按 Enter 或空格键选择步骤并打开其设置。之后可用方向键移动它；按 Delete 键删除，按 Esc 键取消。",
+      "moved": "已移动所选步骤（{{direction}}）。新位置：x {{x}}，y {{y}}",
+      "edge": "按 Enter 或空格键选择箭头。按 Delete 键删除，或按 Esc 键取消。",
+      "controls": "画布控件",
+      "zoomIn": "放大",
+      "zoomOut": "缩小",
+      "fitView": "适应流程大小",
+      "interactive": "锁定或解锁画布",
+      "handle": "连接点"
+    },
+    "shared": {
+      "banner_one": "有 {{count, number}} 个自动化在使用：{{names}}。保存后，它将从下次运行起改变。",
+      "banner_other": "有 {{count, number}} 个自动化在使用：{{names}}。保存后，每个自动化都将从其下次运行起改变。",
+      "confirmTitle": "保存共享流程？",
+      "confirmMessage": "{{names}} 运行此流程。保存后，每个自动化都将从其下次运行起改变。",
+      "confirmAction": "为全部保存",
+      "usedByLine": "使用者：{{names}}",
+      "calledBy": "调用者：{{names}}",
+      "approvalNote": "批准后，将为运行它的每个自动化保存：{{names}}。",
+      "approvalRefused": "{{names}} 运行此流程：除非已为全部自动化确认此更改，否则保存会被拒绝。"
+    }
+  },
+  "inspector": {
+    "close": "关闭检查器",
+    "tabs": "步骤设置",
+    "sheetTitle": "步骤设置",
+    "inFlow": "在此流程中",
+    "fromCard": "来自卡片 {{card}} v{{n}}",
+    "fromCardAny": "来自卡片 {{card}}",
+    "fromCardLabel": "来自卡片",
+    "readOnly": "只读。",
+    "readOnlyShort": "只读",
+    "editInFlows": "在“流程”中编辑",
+    "asRun": "本次运行所用的设置 · r{{n}}",
+    "asRunUsed": "本次运行所用的设置",
+    "openCard": "在注册表中打开",
+    "loop": "循环",
+    "tab": {
+      "agents": "智能体",
+      "setup": "设置",
+      "assertions": "断言",
+      "arrows": "箭头",
+      "checks": "检查",
+      "reviewers": "评审者",
+      "packs": "检查包",
+      "preview": "预览"
+    },
+    "agent": {
+      "card": "卡片",
+      "latest": "最新已接受的版本",
+      "cardModel": "沿用卡片",
+      "share": "每次运行的预算份额",
+      "sharesInAll": "各智能体份额合计：{{used, number}}/100%",
+      "overrides": "覆盖卡片的 {{model}}",
+      "useCards": "使用卡片的模型",
+      "cardsModel": "卡片的模型：{{model}}",
+      "purpose": "用途",
+      "skill": "技能",
+      "skillVersion": "v{{version}} · {{provenance}}",
+      "model": "模型",
+      "tools": "工具",
+      "host": "运行环境",
+      "hostBroker": "只读，通过代理服务（{{ops}}）",
+      "caps": "上限",
+      "turns": "{{n, number}} 个回合",
+      "tokens": "{{n, number}}k 输入令牌",
+      "reads": "读取",
+      "writes": "写入",
+      "scorecard": "记分卡",
+      "scorecardLine": "{{runs, number}} 次运行 · {{rate}}% 通过",
+      "thisMonth": "本月",
+      "usd": "${{amount}}"
+    },
+    "gate": {
+      "packs": "检查包",
+      "rounds": "最多轮次",
+      "reviewers": "评审者",
+      "blocks": "阻止",
+      "advisory": "仅建议",
+      "addReviewer": "添加评审者",
+      "reviewerName": "评审者名称",
+      "reviewerFocus": "关注点",
+      "reviewerRole": "{{name}}：阻止或仅建议",
+      "removeReviewer": "移除 {{name}}",
+      "runsIt": "执行者",
+      "finalGo": "最终批准",
+      "arrows": "箭头",
+      "pack": "检查包 {{name}}",
+      "image": "镜像",
+      "network": "网络（仅限准备阶段）",
+      "tools": "工具",
+      "ownPins": "仓库自身固定的版本。",
+      "ownPinsRecorded": "仓库自身固定的版本。上次记录：{{list}}",
+      "steps": "步骤",
+      "always": "始终",
+      "whenFile": "如果存在 {{file}}",
+      "whenContains": "如果 {{file}} 包含 {{text}}",
+      "whenScript": "如果 {{file}} 中有 {{script}} 脚本",
+      "or": " 或 ",
+      "lookedAtNothing": "如果什么都没检查，则失败。",
+      "forAutomation": "用于 {{automation}}：{{pack}}",
+      "briefOpen": "所有者的任务简报（{{path}}）",
+      "stepKinds": {
+        "setup": "准备",
+        "lint": "lint",
+        "format": "格式",
+        "types": "类型",
+        "test": "测试"
+      },
+      "stops": {
+        "check_failed": "有检查失败，修复后仍未通过。",
+        "looked_at_nothing": "门禁什么都没检查：没有检查覆盖该仓库，或某项检查没有找到可检查的内容。",
+        "own_gate_changed": "此变更涉及仓库自身的门禁。",
+        "review_blocked": "评审阻止了它：最终批准的结果是 NO-GO。",
+        "rounds_used_up": "最后一轮之后仍有阻塞问题。"
+      }
+    },
+    "assertions": {
+      "add": "添加断言",
+      "check": "检查",
+      "choose": "选择检查",
+      "argument": "{{name}}",
+      "onFail": "{{check}}：失败时",
+      "remove": "移除 {{check}}",
+      "full": "最多 {{max, number}} 个断言。",
+      "noneApply": "没有适用于此类步骤的检查。",
+      "checks": {
+        "findings_cite_evidence": "每个发现都注明文件、行和证据",
+        "gate_pack_checks_ran": "门禁执行者至少记录了一项检查",
+        "gate_passed": "门禁执行者和最终批准都给出了 GO",
+        "learn_proposals_name_case": "教练的每个提案都指明一个现有的评估用例",
+        "notes_cite_sources": "每条笔记都注明来源",
+        "patch_max_lines": "提交的补丁改动都不超过 max 行",
+        "patch_no_ci_changes": "提交的补丁都没有改动 CI 定义",
+        "patch_submitted": "已提交补丁",
+        "patch_touches_tests": "每个提交的补丁都改动了测试",
+        "pr_links_issue": "每个拉取请求都写明它修复了本次运行的 issue",
+        "pr_opened": "已开启拉取请求",
+        "pr_state_as_flow": "每个拉取请求都按流程规定的状态开启（可供审阅或草稿）",
+        "push_tree_is_judged_tree": "每次推送的树都与最终批准评判的树一致",
+        "review_commented": "已在拉取请求上发布评审评论",
+        "review_no_blocking": "“by”指定的角色没有写出阻塞问题（审阅者：且记录了能完成的审阅）",
+        "tasks_posted": "已为该角色发布至少 min 个任务",
+        "tenets_recorded": "已记录一份包含 1 到 30 条原则的原则记录",
+        "triage_commented": "分诊结果已评论到本次运行的 issue 上",
+        "triage_labelled": "该 issue 带有分诊给出的类型和严重程度标签",
+        "triage_recorded": "已记录一份包含类型和严重程度的分诊记录"
+      }
+    },
+    "call": {
+      "flow": "流程",
+      "revision": "修订版本",
+      "inputs": "输入",
+      "noInputs": "所调用的流程未声明任何输入。",
+      "inputRequired": "{{name}}（必填）",
+      "inputUnset": "未提供",
+      "steps": "其步骤",
+      "childSteps_one": "{{count, number}} 个步骤",
+      "childSteps_other": "{{count, number}} 个步骤",
+      "expands": "展开为",
+      "inAll": "共 {{total, number}}/{{max, number}} 个步骤",
+      "usedBy": "使用者",
+      "openFlow": "打开流程",
+      "preview": "{{name}}，只读",
+      "noPreview": "选择一个流程以预览。"
+    },
+    "decision": {
+      "happens": "会发生什么",
+      "happensText": "运行会停下来等人处理。issue 会收到一条评论，“自动化”中会显示它需要你的决定。",
+      "reachedFrom": "来自",
+      "fromVerdict": "{{step}}（{{verdict}}）",
+      "ifNobody": "如果无人决定",
+      "ifNobodyText": "{{hours}} 小时后由 Learn 读取"
+    },
+    "trigger": {
+      "startedBy": "启动方",
+      "nobody": "还没有自动化使用此流程。",
+      "inputs": "输入",
+      "inputMax": "{{name}}，最多 {{max, number}}",
+      "memory": "记忆",
+      "recall": "开始时调出仓库的记忆",
+      "recallOn": "开始时调出",
+      "recallOff": "不调出",
+      "learn": "Learn",
+      "learnEnabled": "从每次运行中学习",
+      "learnOn": "开",
+      "learnOff": "关",
+      "roles_one": "{{count, number}} 个角色",
+      "roles_other": "{{count, number}} 个角色",
+      "after": "{{hours}} 小时后",
+      "learnAssertions": "Learn 的断言",
+      "pr": "拉取请求",
+      "prReady": "可供审阅",
+      "prDraft": "草稿"
+    },
+    "end": {
+      "happens": "会发生什么",
+      "completed": "运行在此结束。从不合并任何内容。",
+      "stopAtPr": "运行会开启一个拉取请求，然后停止。从不自动合并任何内容：由人来合并。",
+      "pullRequest": "拉取请求",
+      "prNumber": "PR #{{n}}"
+    },
+    "platform": {
+      "setting": "设置"
+    },
+    "edge": {
+      "title": "箭头",
+      "from": "从",
+      "to": "到",
+      "condition": "条件",
+      "always": "始终：此步骤不给出结论",
+      "inRun": "在本次运行中",
+      "taken": "已走",
+      "notTaken": "未走"
+    },
+    "run": {
+      "agents": "此步骤的智能体",
+      "ran": "运行了 {{skill}} · {{model}}",
+      "round": "第 {{n}} 轮",
+      "finalGo": "最终批准：{{verdict}} {{reasons}}"
+    },
+    "empty": {
+      "selectStep": "选择一个步骤以查看其设置。按 Enter 打开，按 Esc 关闭。",
+      "cardMissing": "此步骤指定了 {{card}}，但它不在注册中心中。",
+      "cardAdmins": "其背后的设置会在启用了工程智能体的地方向管理员显示。",
+      "autoDetect": "检查包会在运行开始时从仓库中检测。还没有自动化使用此流程。",
+      "notRun": "尚未运行。",
+      "gateNotRun": "门禁尚未运行。",
+      "noAssertions": "没有断言。",
+      "noAssertionsBuild": "没有断言。添加一个断言来检查此步骤记录的内容。"
+    }
+  },
+  "palette": {
+    "search": "搜索步骤",
+    "noMatch": "没有匹配的步骤。",
+    "madeFromSkill": "由技能创建",
+    "gateOf": "质量关卡：{{pack}}",
+    "revision": "r{{n}}",
+    "cycle": "它调用了此流程：从这里调用会形成循环。",
+    "groups": {
+      "startEnd": "开始和结束",
+      "agents": "智能体",
+      "gates": "质量关卡",
+      "flows": "流程",
+      "platform": "平台步骤"
+    },
+    "hints": {
+      "startEnd": "运行开始和结束的位置；每个 NO-GO 都交给人来决定。",
+      "agents": "注册中心的卡片：每个角色的卡片，以及由技能创建的卡片。",
+      "gates": "对变更的检查和评审；“自动检测”会选取仓库中的检查包。",
+      "flows": "另一个已保存的流程，按其修订版本调用。",
+      "platform": "由平台运行的步骤：拆分分片、汇总分片、看板、记忆、Learn。"
+    }
+  },
+  "registry": {
+    "judgementFable": {
+      "title": "评判角色使用 Fable",
+      "description": "六个评判角色（协调者、查找者、计划/提交/拉取请求审阅者和最终批准）使用 Opus 5.5。开启后，在本部署可行的地方改用 Fable 5.2：原生运行环境在账户的数据保留允许后生效，Kiro 在密钥的模型列表包含 Fable 模型后生效。角色自己的模型选择仍然优先。",
+      "label": "评判角色使用 Fable",
+      "seats": "对每个角色的影响",
+      "seatNative": "在原生运行环境上使用 Fable 5.2",
+      "seatKiro": "在 Kiro 上使用 {{model}}",
+      "seatKeeps": "保留其模型：{{reason}}",
+      "turnedOn": "{{who}} 于 {{when}} 开启",
+      "turnedOff": "{{who}} 于 {{when}} 关闭",
+      "failed": "无法保存设置。请重试。",
+      "unread": "无法读取评判角色设置。"
+    },
+    "hint": "每个智能体都是一张卡片：一个角色及其某个技能版本，带有模型、工具、上限、输入和输出。从已接受的技能版本创建卡片，为它命名并说明用途。",
+    "notAvailable": "注册表供启用了工程智能体的部署中的管理员使用。",
+    "loading": "正在加载注册表…",
+    "failed": "无法加载注册表。请稍后再试。",
+    "scope": "卡片范围",
+    "filters": {
+      "label": "显示",
+      "cards": "智能体",
+      "gates": "质量门禁"
+    },
+    "roles": "角色",
+    "rolesHint": "每个角色自己的卡片，基于其范围运行的技能。",
+    "made": "由技能创建",
+    "empty": {
+      "title": "还没有智能体卡片。",
+      "hint": "从技能版本创建一张。"
+    },
+    "open": "打开 {{title}}",
+    "kind": {
+      "role": "角色",
+      "card": "由技能创建"
+    },
+    "card": {
+      "back": "所有卡片",
+      "missing": "注册表中没有卡片 {{card}}。",
+      "failed": "无法加载卡片。请稍后再试。",
+      "purpose": "用途",
+      "skill": "技能",
+      "skillTemplate": "模板（{{label}}）",
+      "skillStore": "{{label}}：v{{version}}，{{status}}",
+      "openSkill": "打开技能版本",
+      "fromTemplate": "来自模板 v{{version}}",
+      "model": "模型",
+      "tools": "工具",
+      "usesSkills": "使用的技能",
+      "harness": "Harness",
+      "caps": "上限",
+      "inputs": "读取",
+      "outputs": "写入",
+      "from": "来自 {{from}}",
+      "recordedOn": "记录于 {{on}}",
+      "required": "必需",
+      "trust": "按 {{trust}} 对待",
+      "gates": "门禁包",
+      "template": "模板",
+      "scorecard": "成绩卡",
+      "noScorecard": "成绩卡属于某个连接：请在上方选择一个。",
+      "scorecardLine": "{{runs, number}} 次运行 · 通过率 {{rate}} · {{cost}}",
+      "spend": "本月",
+      "spendLine": "{{usd}}（{{month}}）",
+      "made": "创建",
+      "madeBy": "由 {{who}} 创建，{{at}}",
+      "versions": "版本",
+      "source": "源文件",
+      "sourceHint": "与仓库中保存的角色模板一致，只读：它随版本发布在 templates/orchestration 中更改。",
+      "sourceFile": "文件",
+      "sourceFailed": "无法读取源文件。"
+    },
+    "create": {
+      "button": "从技能创建",
+      "title": "从技能创建智能体卡片",
+      "description": "一个角色及其某个已接受的技能版本，带有名称和用途。其模型、工具和 harness 都来自该版本。",
+      "role": "角色",
+      "scope": "技能来源",
+      "version": "技能版本",
+      "versionPick": "选择一个已接受的版本",
+      "versionNone": "此角色在此范围内没有已接受的版本：请先在技能中接受一个。",
+      "versionLabel": "v{{version}} · {{summary}}",
+      "versionsFailed": "无法读取该角色的版本。",
+      "slug": "Slug",
+      "slugHint": "小写字母、数字和连字符。卡片的 ID 为 {{id}}。",
+      "cardTitle": "标题（可选）",
+      "purpose": "用途",
+      "caps": "上限（可选）",
+      "capsHint": "留空的上限保持模板的值。上限不能超过模板的值。",
+      "cap": "{{name}}（最多 {{max, number}}）",
+      "cancel": "取消",
+      "submit": "创建卡片",
+      "refused": "未创建卡片：{{message}}",
+      "failed": "无法创建卡片。请稍后再试。",
+      "issues": {
+        "role": "请选择一个角色。",
+        "version": "请选择一个已接受的技能版本。",
+        "slugMissing": "请为卡片设置 slug。",
+        "slugShape": "请使用 1 到 40 个小写字母、数字和连字符，首尾不能是连字符。",
+        "titleLong": "标题请控制在 80 个字符以内。",
+        "titleText": "标题请使用一行纯文本。",
+        "purposeMissing": "请说明卡片的用途。",
+        "purposeLong": "用途请控制在 {{max, number}} 个字符以内。",
+        "purposeText": "用途请使用一行纯文本。",
+        "capShape": "上限是大于 0 的整数。",
+        "capOver": "上限不能超过模板的值。"
+      }
+    },
+    "model": {
+      "title": "模型",
+      "label": "此角色运行的模型",
+      "default": "角色默认（{{model}}）",
+      "roleDefault": "角色默认",
+      "runsKiro": "此部署在 Kiro 上运行该角色：运行在 {{model}}（{{id}}）上。",
+      "runsKiroAuto": "此部署在 Kiro 上运行该角色：Kiro 按任务选择其模型。",
+      "kiroStops": "如果 Kiro 无法在此账户上使用该模型，该步骤会停下并说明原因，交由人工处理。",
+      "runsNative": "此部署在原生 Harness（Amazon Bedrock）上运行该角色：运行在 {{model}}（{{id}}）上。",
+      "nextRun": "运行开始时会记录模型，因此更改从下一次运行起生效；以自己的模型启动的运行，所有角色都在该模型上运行。",
+      "changed": "由 {{who}} 于 {{at}} 更改。",
+      "save": "保存模型",
+      "saved": "已保存。",
+      "failed": "无法保存模型。请重试。",
+      "refused": "未保存：{{message}}",
+      "madeCard": "运行其角色的模型：{{model}}。",
+      "chosen": "模型：{{model}}",
+      "effort": "推理强度 {{level}}"
+    }
+  },
+  "gates": {
+    "hint": "质量门禁按语言包运行的检查，以及所有者为每个包写的说明。只读：它们随版本发布，位于 templates/orchestration/gates。",
+    "loading": "正在加载质量门禁…",
+    "failed": "无法加载质量门禁。请稍后再试。",
+    "ownGate": "仓库自己的门禁也会运行：{{file}}。",
+    "packs": "门禁包",
+    "languages": "语言",
+    "image": "镜像",
+    "network": "网络（仅限安装）",
+    "tools": "工具",
+    "toolsPins": "仓库自己固定的版本。",
+    "toolsRecorded": "仓库自己固定的版本。最近记录：{{list}}",
+    "steps": "步骤",
+    "stepsOf": "{{pack}} 的步骤",
+    "stepAlways": "总是",
+    "stepWhen": "如果仓库有 {{list}}",
+    "lookedAtNothing": "若未检查任何内容则失败：{{rule}}",
+    "stopsTitle": "门禁何时停下交给人",
+    "stops": {
+      "check_failed": "一项检查失败，修复后仍未通过。",
+      "looked_at_nothing": "门禁没有检查任何内容：没有检查覆盖该仓库，或某项检查没有找到可检查的内容。",
+      "own_gate_changed": "此更改涉及仓库自己的门禁（{{own_gate}}）。",
+      "review_blocked": "一项评审阻止了它：最终放行判定为 NO-GO。",
+      "rounds_used_up": "最后一轮之后仍有阻塞性问题。"
+    },
+    "runners": "未指定任何人的门禁由 {{list}} 运行。",
+    "brief": {
+      "toggle": "所有者的说明 · {{file}} · {{kb}} KB",
+      "fromTemplate": "来自模板",
+      "packs": "适用于 {{list}}",
+      "missing": "此版本没有说明 {{id}}。",
+      "failed": "无法读取说明。",
+      "back": "质量门禁"
+    }
+  },
+  "knowledge": {
+    "label": "知识包",
+    "loading": "正在加载知识包…",
+    "failed": "无法加载知识包。请稍后再试。",
+    "none": "还没有知识包。请在此连接上运行“理解仓库”：其知识包会在这里等待批准。",
+    "noConnection": "请先连接一个仓库（前提条件）：它的知识和原则会显示在这里。",
+    "repository": "仓库",
+    "for": "适用于 {{repository}}",
+    "rendering": "已生成批准的文档：第 {{version}} 次生成。",
+    "publishButton": "以拉取请求打开",
+    "rootPackage": "仓库",
+    "package": "包 {{name}}",
+    "version": "版本",
+    "versionOption": "v{{version}} · {{status}}",
+    "status": {
+      "draft": "草稿",
+      "approved": "已批准",
+      "rejected": "已拒绝"
+    },
+    "inUse": "使用中",
+    "byAgent": "由智能体编写",
+    "written": "编写于 {{at}}",
+    "approvedBy": "由 {{who}} 批准，{{at}}",
+    "builtFrom": "来自 {{commit}}",
+    "view": {
+      "label": "显示",
+      "read": "阅读",
+      "compare": "与 v{{version}} 对比"
+    },
+    "kinds": {
+      "label": "文档",
+      "architecture": "架构",
+      "convention": "约定",
+      "review-guide": "评审指南",
+      "test-strategy": "测试策略",
+      "ci": "CI",
+      "glossary": "术语表",
+      "how-we-work": "我们的工作方式"
+    },
+    "kindMissing": "此版本没有这种文档。",
+    "identical": "两个版本中的文档相同。",
+    "versionFailed": "无法读取该版本。请稍后再试。",
+    "approve": "批准 v{{version}}",
+    "approved": "已批准 v{{version}}。",
+    "stale": "自你读取以来，该版本或已批准的版本已更改。批准前请重新读取。",
+    "readAgain": "重新读取",
+    "approveFailed": "无法保存批准。请稍后再试。",
+    "reject": "拒绝 v{{version}}",
+    "rejectReason": "为什么拒绝它?",
+    "rejectConfirm": "拒绝",
+    "rejectCancel": "取消",
+    "rejectReasonRequired": "请简短说明原因。",
+    "rejected": "已拒绝 v{{version}}。",
+    "rejectedBy": "由 {{who}} 拒绝,{{at}}:{{reason}}",
+    "rejectStale": "您读取后此版本已更改。拒绝前请重新读取。",
+    "rejectFailed": "无法保存拒绝。请稍后重试。",
+    "refused": "批准被拒绝：{{message}}",
+    "publish": {
+      "title": {
+        "knowledge": "以拉取请求打开知识文档",
+        "tenets": "以拉取请求打开 TENETS.md"
+      },
+      "branch": "分支 {{branch}}，来自已批准的版本 {{version}}。只有人可以合并它。",
+      "loading": "正在生成批准的文档…",
+      "previewFailed": "无法预览文档。请稍后再试。",
+      "hint": "已批准的文档现在生成的内容，逐个文件显示。拉取请求以可供评审的状态打开；只有人可以在托管平台上合并它。",
+      "mismatch": "已存储的记录不再生成当初批准的内容，因此发布会被拒绝。请重新批准该版本。",
+      "files": "文件（{{n, number}}）",
+      "size": "{{kb}} KB",
+      "textsCut": "部分文件太大，无法在此显示：它们包含在补丁中。",
+      "inPatch": "此文件太大，无法在此显示：它包含在补丁中。",
+      "submit": "打开拉取请求",
+      "close": "关闭",
+      "opened": "已打开拉取请求 #{{number}}，可供评审。",
+      "openedDraft": "已将拉取请求 #{{number}} 作为草稿打开。",
+      "personMerges": "只有人可以在托管平台上合并它。",
+      "openPr": "打开拉取请求",
+      "failed": "无法打开拉取请求。再次发布是安全的：最多只会打开一个。",
+      "readAgain": "重新读取",
+      "download": "下载补丁",
+      "patchCut": "补丁在此被截断：它太大，无法完整显示。",
+      "patchLabel": "添加这些文档的补丁",
+      "refused": {
+        "human_driven": "你以“人工主导”方式工作：平台不会替你推送任何内容。请自行应用此补丁，或更改你的工作方式。",
+        "already_published": "此版本的文档已有拉取请求：新的已批准版本会打开新的拉取请求。",
+        "digest_mismatch": "自此预览以来文档已更改。请重新读取，然后再发布。",
+        "not_approved": "这些内容尚未获得批准：请先批准一个版本。"
+      }
+    }
+  },
+  "tenets": {
+    "label": "原则",
+    "loading": "正在加载原则…",
+    "failed": "无法加载原则。请稍后再试。",
+    "none": "还没有起草的原则。请在此连接上运行原则流程：其草稿会在这里等待接受或拒绝。",
+    "version": "版本",
+    "versionOption": "v{{version}} · {{status}}",
+    "status": {
+      "draft": "草稿",
+      "accepted": "已接受",
+      "rejected": "已拒绝"
+    },
+    "noneAccepted": "还没有已接受的版本：在有版本被接受之前，分诊不会引用任何原则。",
+    "accepted": "v{{version}} 已被接受：分诊可以引用的就是它。",
+    "publish": "以拉取请求打开",
+    "title": "原则 v{{version}}",
+    "byAgent": "由智能体编写",
+    "drafted": "起草于 {{at}}",
+    "decided": "由 {{who}} 决定，{{at}}",
+    "comparedWith": "与 v{{version}} 对比。",
+    "reason": "原因（可选）",
+    "reject": "拒绝",
+    "accept": "接受 v{{version}}",
+    "stale": "自你读取以来，已接受的原则已更改。决定前请重新读取。",
+    "readAgain": "重新读取",
+    "refused": "决定被拒绝：{{message}}",
+    "decideFailed": "无法保存决定。请稍后再试。",
+    "versionFailed": "无法读取该版本。请稍后再试。",
+    "projection": {
+      "summary": "摘要",
+      "why": "原因：",
+      "cites": "引用："
+    },
+    "changes": {
+      "label": "更改",
+      "first": "所有原则都是新的",
+      "none": "没有原则更改。",
+      "added": "已添加",
+      "changed": "已更改",
+      "removed": "已删除",
+      "fields": "更改了：{{list}}"
+    },
+    "fields": {
+      "title": "标题",
+      "statement": "陈述",
+      "rationale": "理由",
+      "citations": "引用"
+    }
+  },
+  "modelChoice": {
+    "auto": "Auto",
+    "kiroCredits": "按每个 Kiro 积分 {{price}} 计费，计入成本上限。",
+    "onHarness": "{{model}} · {{harness}}",
+    "harnessLabel": {
+      "native": "原生运行框架 (Bedrock)",
+      "kiro": "Kiro CLI"
+    },
+    "harnessLine": {
+      "native": "代理在此 AWS 账户的 Amazon Bedrock 上以 VoC 自己的循环运行：模型属于此账户，按令牌计费。",
+      "kiro": "代理使用此部署的 Kiro 密钥在 Kiro 的命令行代理中运行：模型和额度属于该密钥的账户。"
+    },
+    "options": {
+      "auto": "Auto（仅 Kiro）",
+      "opus": "Opus 5.5（Kiro 和原生）",
+      "sonnet": "Sonnet 5.5（Kiro 和原生）",
+      "haiku": "Haiku 5.5（Kiro 和原生）",
+      "fable": "Fable 5.2（仅原生）",
+      "sol": "GPT 5.6 Sol（仅 Kiro）",
+      "terra": "GPT 5.6 Terra（仅 Kiro）",
+      "luna": "GPT 5.6 Luna（仅 Kiro）",
+      "other": "其他模型…"
+    },
+    "notes": {
+      "auto": "Kiro 按任务选择模型。仅 Kiro：在原生 Harness 上运行该角色的默认模型。",
+      "named": "两种 Harness 上均为 {{model}}：Kiro 上为 {{kiro}}，原生 Harness（Amazon Bedrock）上为 {{bedrock}}。",
+      "other": "你输入的模型 ID，在该角色运行的 Harness 上按原样使用。",
+      "otherNative": "此部署启用并定价的其他 Bedrock 模型，从列表中选择。",
+      "nativeOnly": "仅在原生 Harness 上为 {{model}}（{{bedrock}}，Amazon Bedrock）：Kiro 不运行它。它需要账户在 Bedrock 上启用 30 天数据保留，并且只在此部署启用并定价它的地方运行。",
+      "kiroOnly": "仅在 Kiro 上为 {{model}}（{{kiro}}）：原生 Harness 只运行 Claude。Kiro 按其自身费率以积分计费。"
+    },
+    "other": {
+      "label": "模型 ID",
+      "enabledLabel": "已启用的模型",
+      "choose": "选择模型…",
+      "noneEnabled": "此部署未启用其他模型。管理员可通过 -c engineeringModelPrices 添加（docs/deployment.md）。",
+      "hint": {
+        "kiro": "Kiro 模型 ID，即 `kiro-cli chat --list-models` 列出的 ID（例如 claude-sonnet-5.5）。",
+        "native": "除上面列出的模型之外，此部署启用并定价的 Bedrock 模型。管理员可通过 -c engineeringModelPrices 添加（docs/deployment.md）。",
+        "any": "Kiro 上的角色填 Kiro 模型 ID，即 `kiro-cli chat --list-models` 列出的 ID（例如 claude-sonnet-5.5）；原生 Harness 上的角色填此部署启用的 Bedrock 模型 ID（例如 global.anthropic.claude-sonnet-5-5）。"
+      }
+    },
+    "issues": {
+      "empty": "请输入模型 ID。",
+      "format": "模型 ID 以字母或数字开头，只包含字母、数字和 . _ : / -（最多 128 个字符，不含空格，不能是 URL）。",
+      "notEnabled": "{{id}} 未在此部署中启用。管理员可通过 -c engineeringModelPrices 添加（docs/deployment.md）。",
+      "checkFails": "{{model}} 目前未通过此部署的模型检查。管理员可以在“管理 → AI 模型”中查看原因。",
+      "notOffered": "{{model}} 在此无法在本次运行的角色上运行：请选择其他模型。",
+      "fableRetention": "Fable 需要将此账户的 Bedrock 数据保留设置为 aws_review（智能体编排 → 自动化 → 配置 或 更改配置… → 运行前），或选择其他模型；上次部署时记录为 {{mode}}。之后有更改吗？请使用新的 -c modelAgreementRetry=<value>（字母、数字、. _ -；例如 20261218）运行你常用的完整部署（使用相同 -c 参数的 npm run deploy:infra，而非 CDK_DEPLOY_CHANGED=1）；开关打开时，inherit 或 default 会设置为 aws_review；添加 -c engineeringFableRetention=false 则只读取。"
     }
   }
 }

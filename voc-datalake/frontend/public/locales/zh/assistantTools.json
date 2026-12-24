@@ -31,7 +31,7 @@
     },
     "openScraper": "在数据源页面打开此抓取器",
     "openScrapers": "打开数据源页面",
-    "openUsers": "打开 隐私与访问 → 用户",
+    "openUsers": "打开 管理 → 隐私与访问 → 用户",
     "approvePlan": "批准并运行",
     "change": "修改",
     "changeLabel": "需要修改什么?",
@@ -40,6 +40,8 @@
     "openFeedback": "打开反馈列表",
     "openRadar": "打开 Radar",
     "openRadarSettings": "打开 管理 → 来源 → 雷达",
+    "openCategories": "打开 管理 → 分类体系 → 分类",
+    "openWorkspaceCategories": "打开工作区设置中的分类",
     "approveCreate": "批准并创建",
     "openForm": "在编辑器中打开表单"
   },
@@ -87,14 +89,7 @@
     "unknownCategory": "类别“{{category}}”不在你可见的范围内，此更改将被拒绝。",
     "brandMerged": "保存后的设置（未提及的字段保留当前值）：",
     "diff": {
-      "label": "文档更改",
-      "stats": "新增 {{added, number}} 行，删除 {{removed, number}} 行",
-      "unchanged": "… {{n, number}} 行未更改 …",
-      "same": "未更改：",
-      "add": "新增：",
-      "del": "删除：",
       "noChanges": "建议的内容与当前文档完全相同。",
-      "tooLarge": "文档过大，无法逐行比较。显示每个版本的开头部分。",
       "currentUnavailable": "无法加载当前文档。建议的内容："
     },
     "job": {
@@ -144,6 +139,9 @@
     },
     "workflow": {
       "unchanged": "提议的定义与当前定义相同。",
+      "budgetSet": "月度预算设为 {{now}}",
+      "budgetChanged": "月度预算：{{was}} → {{now}}",
+      "budgetRemoved": "已删除月度预算（原为 {{was}}）",
       "meta": "已更改：{{fields}}",
       "addedSteps": "新增步骤",
       "removedSteps": "移除的步骤",
@@ -157,6 +155,52 @@
       "revision": "{{name}}：第 {{from}} 版 → 第 {{to}} 版",
       "stale": "此提议基于第 {{expected}} 版，但当前为第 {{current}} 版——保存将被拒绝；请让助手重新生成。",
       "counts": "{{nodes, number}} 个步骤，{{edges, number}} 个箭头，{{loops, number}} 个循环"
+    },
+    "knowledgeRefresh": {
+      "label": "知识包刷新",
+      "actionLabel": "操作",
+      "action": "启动 Understand the repository 流程的一次运行。在运行时按流程步骤执行之前，这次运行还不会读取任何内容，也不会起草知识包；估算是其上限所允许的范围。",
+      "repository": "代码库连接",
+      "commit": "提交",
+      "head": "默认分支的最新提交",
+      "commitHint": "请输入默认分支最新提交的完整 ID：此部署暂时还无法读取分支。",
+      "flow": "流程",
+      "flowName": "{{name}}，修订版 {{revision, number}}",
+      "estimateLabel": "估算",
+      "estimate": "约 {{minutes, number}} 分钟，代理会话时间约 {{cost}}",
+      "estimateBasis": "这是估算：流程每次运行最多读取 {{shards, number}} 个分片，每个约 {{seconds, number}} 秒，然后用约 {{draft, number}} 分钟起草。它按整个运行时长计算 {{sessions, number}} 个代理会话（运行的协调者，以及每个代理步骤各一个，每个 {{vcpus, number}} vCPU、{{gb, number}} GB），按 AgentCore 公布的价格，每个每小时约 {{rate}}。模型令牌另计，运行会在其成本上限和令牌上限处停止。",
+      "asYou": "批准后将以你的身份启动运行，运行会记录是你启动的。",
+      "moduleOff": "此部署没有工程模块，因此无法批准。你仍然可以拒绝。",
+      "readFailed": "无法读取已保存的流程，因此无法批准。请拒绝，然后再次提出请求。",
+      "looking": "正在查找已保存的 Understand 流程…",
+      "notSaved": "尚未保存 Understand 流程，因此无法刷新 {{connection}} 的知识包。",
+      "createNote": "批准会根据模板保存 Understand 流程，但不会启动任何内容。之后请再次让助手启动刷新。"
+    },
+    "saveCategories": {
+      "label": "要添加的分类",
+      "reading": "正在读取当前已配置的分类…",
+      "readFailed": "无法读取当前已配置的分类，因此“批准”不会保存任何内容。请拒绝，稍后再请求。",
+      "noneConfigured": "尚未配置任何分类：这些将成为新评价归入的分类。",
+      "someConfigured": "当前已配置的分类：{{number, number}} 个。这些将添加在它们之后，现有分类均不会改变。",
+      "category": "分类 {{number, number}}",
+      "labelField": "标签",
+      "storedAs": "保存为 {{name}}",
+      "productField": "产品或领域（可选）",
+      "subcategories": "子分类",
+      "subcategoryField": "子分类 {{number, number}}",
+      "removeSubcategory": "移除子分类 {{label}}",
+      "addSubcategory": "添加子分类",
+      "removeCategory": "不添加 {{label}}",
+      "fixFirst": "请更正标出的字段后再批准。",
+      "intoWorkspace": "批准后，它们将添加到此工作区的分类中。新评价会归入这些分类；已有评价只有在重新处理后才会改变。",
+      "intoDeployment": "批准后，它们将添加到部署的分类中（不属于任何工作区）。新评价会归入这些分类；已有评价只有在重新处理后才会改变。",
+      "problems": {
+        "label": "1 到 64 个字符，不能包含“#”。",
+        "product": "最多 120 个字符。",
+        "repeated": "此名称出现了两次：每个名称只能用一次。",
+        "taken": "已配置了同名分类：请不要添加它。",
+        "none": "请至少保留一个分类。"
+      }
     },
     "radar": {
       "notTracked": "未跟踪",
@@ -266,6 +310,8 @@
       "goal": "目标",
       "result": {
         "label": "结果",
+        "picked": "选中的选项",
+        "why": "原因",
         "showMore": "显示完整结果",
         "showLess": "收起",
         "none": "此步骤已结束，但没有保存任何结果。"
@@ -281,10 +327,17 @@
       "invalid": "此计划存在问题,无法启动:",
       "runsInBackground": "批准后,每个步骤都会按所示内容在后台运行。任何不一致的写入,以及标记为“会再次询问”的步骤,都会先征求你的确认。期间你可以关闭浏览器。",
       "think": "使用此页面的只读工具进行分析",
+      "chooseFrom": "从以下已批准的选项中选择一个:",
+      "choiceList": "已批准的选项",
+      "choiceFields": {
+        "feature_idea": "功能构想",
+        "custom_instructions": "用户画像说明"
+      },
       "waitFor": {
         "source_run": "等待导入完成",
         "project_job": "等待项目任务完成",
-        "scraper_run": "等待抓取任务完成"
+        "scraper_run": "等待抓取任务完成",
+        "agent_run": "等待智能体运行完成"
       },
       "kinds": {
         "write": "写入",
@@ -300,7 +353,7 @@
         "scrapers": "数据源",
         "settings": "设置",
         "memory": "记忆",
-        "agents": "智能体",
+        "agents": "智能体编排",
         "company": "公司"
       }
     },
@@ -335,6 +388,24 @@
       "onNote": "计划导入将重新运行，已触发的断路器会被关闭。",
       "offNote": "计划导入将停止。已导入的内容不受影响。"
     },
+    "prototypeDraft": {
+      "prototype": "原型：",
+      "instruction": "草稿收到的指令",
+      "note": "这只会生成草稿。草稿就绪后会显示在原型页面上，在那里应用之前不会保存任何内容。",
+      "pins_one": "{{count, number}} 个所选测试者图钉",
+      "pins_other": "{{count, number}} 个所选测试者图钉",
+      "noScreen": "（无屏幕）",
+      "pinsInstruction": "只发送图钉 ID：服务器自行读取这些图钉并编写指令（采纳所选的测试者反馈，逐个图钉回答已完成或未完成）。"
+    },
+    "walkthrough": {
+      "remove": "导览将被移除。",
+      "step": "第 {{n}} 步，共 {{total}} 步",
+      "position": "{{screen}} 上的位置",
+      "thisScreen": "此屏幕",
+      "replaces_one": "替换已保存的 {{count, number}} 个步骤。",
+      "replaces_other": "替换已保存的 {{count, number}} 个步骤。",
+      "note": "保存会生成原型的新版本；打开它的人会看到这些步骤。"
+    },
     "feedbackFormDraft": {
       "label": "起草的反馈表单",
       "name": "名称",
@@ -357,6 +428,7 @@
       "remove": "移除",
       "removeAddress": "移除地址 {{url}}",
       "createsOff": "批准后会以关闭状态创建：在你发布之前不会公开。",
+      "notAllowed": "只有编辑者和管理员可以创建表单。你仍然可以拒绝。",
       "openInBuilder": "在编辑器中打开",
       "notAForm": "此草稿不是本应用能读取的表单。",
       "questionCount_one": "{{count, number}} 个问题",
@@ -458,6 +530,11 @@
     "update_company_memory": {
       "title": "更改公司记忆"
     },
+    "save_categories": {
+      "title": "添加分类",
+      "titleWith_one": "添加 {{count, number}} 个分类",
+      "titleWith_other": "添加 {{count, number}} 个分类"
+    },
     "forget_memory": {
       "title": "忘记记忆"
     },
@@ -500,6 +577,10 @@
     },
     "duplicate_workflow": {
       "title": "复制工作流"
+    },
+    "propose_knowledge_refresh": {
+      "title": "刷新知识包",
+      "titleWith": "刷新 {{connection}} 的知识包"
     },
     "update_company_context": {
       "title": "更改公司愿景与目标"
@@ -558,6 +639,13 @@
       "title": "创建用户",
       "titleWith_one": "创建 {{count, number}} 个用户",
       "titleWith_other": "创建 {{count, number}} 个用户"
+    },
+    "draft_prototype_revision": {
+      "title": "起草原型修订"
+    },
+    "set_prototype_walkthrough": {
+      "title": "保存原型导览",
+      "titleRemove": "移除原型的导览"
     },
     "draft_feedback_form": {
       "title": "创建反馈表单",

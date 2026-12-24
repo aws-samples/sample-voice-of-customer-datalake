@@ -35,9 +35,44 @@
       }
     },
     "automaticOption": "Automático — {{model}}",
+    "check": {
+      "checkedAt": "Última comprobación de qué modelos puede usar esta cuenta: {{when}}.",
+      "expired": "Última comprobación {{when}}, hace más de un día: sus modelos aprobados se mantienen hasta la próxima comprobación.",
+      "never": "Aún no hay comprobación de esta versión: se ofrece cada modelo hasta que termine una.",
+      "otherRelease": "La comprobación guardada es de una versión anterior: se ofrece cada modelo hasta que termine la de esta versión.",
+      "unread": "No se pudo leer la comprobación ahora: las listas muestran lo último que leyó este servidor.",
+      "enforcementOff": "La comprobación de modelos está desactivada en esta implementación: se ofrece y ejecuta cada modelo.",
+      "underWay": "Hay una comprobación en curso.",
+      "checkAgain": "Comprobar de nuevo",
+      "started": "Comprobación iniciada: las listas se actualizan cuando termine.",
+      "alreadyRunning": "Ya hay una comprobación en curso.",
+      "notStarted": "No se pudo iniciar la comprobación. Inténtelo de nuevo en un minuto.",
+      "fallsTo": "{{from}} no supera ahora la comprobación de modelos: esta función usa {{to}}.",
+      "fallsToNothing": "{{from}} no supera ahora la comprobación de modelos, ni ningún modelo alternativo: las llamadas de esta función se rechazan.",
+      "why": "Motivo: {{why}}",
+      "defaultUnusable": "Ni el modelo predeterminado de esta función ni ningún modelo alternativo supera ahora la comprobación de modelos: sus llamadas se rechazan.",
+      "notConfirmed": "{{model}} no está confirmado: la comprobación no obtuvo ahora una respuesta clara, así que se sigue ofreciendo.",
+      "notChecked": "{{model}} es uno de sus propios modelos: la comprobación de modelos no lo prueba.",
+      "notPassingOption": "{{model}} (no supera ahora la comprobación de modelos)"
+    },
+    "custom": {
+      "badge": "Su modelo",
+      "euBadge": "Residencia en la UE",
+      "runsIn": "Se ejecuta en {{regions}} · {{source}}",
+      "runsAnywhere": "Se ejecuta en cualquier región comercial de AWS · {{source}}",
+      "source": {
+        "model": "modelo de Bedrock",
+        "profile": "perfil de inferencia",
+        "imported": "modelo importado"
+      },
+      "price": "{{in}} / {{out}} USD por millón de tokens (entrada / salida)",
+      "claudeTuned": "Las instrucciones están ajustadas para Claude: revise las respuestas de este modelo en esta área antes de confiar en él.",
+      "coldStart": "Un modelo importado escala a cero: tras una pausa, su primera solicitud puede tardar decenas de segundos o minutos."
+    },
     "groupOther": "Otros modelos",
+    "groupCustom": "Sus modelos",
     "groupRecommended": "Recomendado",
-    "intro": "Elija qué modelo de Claude impulsa cada función de IA, o mantenga Automático para usar el valor predeterminado ajustado de cada función. Las funciones en ejecución aplican los cambios en un minuto.",
+    "intro": "Elija qué modelo impulsa cada función de IA (Claude, u OpenAI GPT para las páginas de reseñas leídas del índice de búsqueda web de Bedrock), o mantenga Automático para usar el valor predeterminado ajustado de cada función. Las funciones en ejecución aplican los cambios en un minuto.",
     "loadFailed": "No se pudo cargar la configuración de modelos.",
     "loading": "Cargando modelos...",
     "saveFailed": "No se pudo guardar la selección de modelo. Inténtelo de nuevo.",
@@ -50,6 +85,10 @@
       "documents": {
         "description": "PRD, PR/FAQ, personas e informes de investigación",
         "label": "Generación de documentos"
+      },
+      "product_extract": {
+        "description": "Lee las fuentes de producto de un proyecto (documentos, enlaces, imágenes, respuestas) y propone su descripción del producto",
+        "label": "Extracción de la descripción del producto"
       },
       "enrichment": {
         "description": "Sentimiento, categorías y urgencia en cada elemento ingerido",
@@ -82,6 +121,10 @@
       "agent_persona": {
         "label": "Panel de personas",
         "description": "Personas que puntúan y objetan documentos y prototipos durante una ejecución"
+      },
+      "web_reviews_search": {
+        "label": "Páginas de reseñas: búsqueda web de Bedrock",
+        "description": "Lee páginas de reseñas del índice de búsqueda web de Amazon Bedrock con un modelo OpenAI GPT; si un modelo no tiene capacidad, la página pasa al siguiente"
       }
     },
     "title": "Modelos de IA",
@@ -89,6 +132,14 @@
       "test": "Probar",
       "testTitle": "Enviar una solicitud de prueba a {{model}} para {{surface}}",
       "testing": "Probando...",
+      "probe": {
+        "json": "Comprobar JSON",
+        "tools": "Comprobar herramientas",
+        "jsonTitle": "Pedir una vez a {{model}} un objeto JSON",
+        "toolsTitle": "Pedir una vez a {{model}} que llame a una herramienta",
+        "jsonResult": "Comprobación JSON",
+        "toolsResult": "Comprobación de herramientas"
+      },
       "notTested": "Sin probar",
       "unsaved": "Cambio sin guardar",
       "save": "Guardar",
@@ -115,6 +166,7 @@
         "throttled": "Limitado",
         "not_ready": "No preparado",
         "unavailable": "No disponible",
+        "probe_failed": "Comprobación fallida",
         "error": "Error"
       },
       "detail": {
@@ -125,6 +177,7 @@
         "throttled": "El modelo está limitando las solicitudes; vuelva a intentarlo en un momento.",
         "not_ready": "El modelo aún no está preparado; vuelva a intentarlo en unos minutos.",
         "unavailable": "El modelo no está disponible temporalmente; vuelva a intentarlo más tarde.",
+        "probe_failed": "El modelo respondió, pero no como pedía la comprobación (un objeto JSON o una llamada a la herramienta de la comprobación).",
         "error": "La solicitud de prueba falló."
       },
       "confirm": {
@@ -148,21 +201,17 @@
     "handlesPlaceholder": "@sumarca, sumarca, SuMarca",
     "hashtagsLabel": "Hashtags a rastrear (separados por comas)",
     "hashtagsPlaceholder": "#sumarca, #suproducto",
-    "loadingSettings": "Cargando configuración del servidor...",
     "nameLabel": "Nombre de marca",
     "namePlaceholder": "Su nombre de marca",
     "syncedToBackend": "Sincronizado con el backend",
     "title": "Configuración de marca",
     "urlsHint": "URLs específicas para monitorear mediante búsqueda web",
     "urlsLabel": "URLs a rastrear (una por línea)",
-    "loadFailed": "No se pudo cargar la configuración de marca del servidor. Se muestran los valores guardados en este navegador.",
-    "retry": "Reintentar",
     "notSynced": "No sincronizado",
-    "saveFailed": "No se pudo guardar en el servidor. Inténtalo de nuevo.",
     "adminOnlyNotice": "Solo los administradores pueden cambiar la configuración de marca. Puedes consultarla aquí."
   },
   "categories": {
-    "configureFirst": "Configure el endpoint de API en la pestaña General para gestionar categorías.",
+    "configureFirst": "Configura el endpoint de la API en Configuración general → Avanzado para gestionar categorías.",
     "description": "Configure categorías y subcategorías para la clasificación de retroalimentación.",
     "title": "Categorías de retroalimentación"
   },
@@ -174,13 +223,12 @@
     "resetTitle": "Restablecer toda la configuración"
   },
   "dataSources": {
-    "configureFirst": "Configure el endpoint de API en la pestaña General para gestionar fuentes de datos.",
-    "description": "Configure credenciales de API, webhooks y active/desactive programaciones de fuentes de datos.",
+    "configureFirst": "Configura el endpoint de la API en Configuración general → Avanzado para gestionar fuentes de datos.",
     "noPlugins": "No se encontraron plugins de fuentes de datos. Ejecute <code>npm run generate:manifests</code> para generar los manifiestos de plugins."
   },
   "logs": {
     "clear": "Limpiar",
-    "configureFirst": "Configure el endpoint de API en la pestaña General para ver los registros.",
+    "configureFirst": "Configura el endpoint de la API en Configuración general → Avanzado para ver los registros.",
     "daysAgo_one": "hace {{count, number}} d",
     "daysAgo_other": "hace {{count, number}} d",
     "errorLabel": "Mensaje de error:",
@@ -232,6 +280,7 @@
     "runErrors_many": "{{count, number}} errores",
     "textLength_many": "Longitud del texto: {{count, number}} caracteres",
     "alerts": {
+      "platformAdminOnly": "Solo los administradores de la plataforma pueden cambiar las alertas: las alarmas vigilan todo el despliegue. Puedes ver el estado aquí.",
       "title": "Alertas",
       "on": "Activadas",
       "off": "Desactivadas",
@@ -241,6 +290,8 @@
       "switchLabel": "Alertas por correo",
       "costHint": "{{alarms, number}} alarmas, unos {{cost}} US$ al mes (las primeras 10 métricas de alarma de cada mes son gratuitas)",
       "offDeletesAlarms": "Al desactivar las alertas se eliminan las alarmas. Al activarlas de nuevo se vuelven a crear; los destinatarios se conservan.",
+      "alarmsShort": "Hay {{present}} de las {{expected}} alarmas configuradas: una actualización añade sus nuevas alarmas solo cuando se vuelven a guardar las alertas.",
+      "addMissing": "Añadir las alarmas que faltan",
       "updated": "Último cambio el {{when}} por {{who}}",
       "nobodyListening": "Las alertas están activadas, pero ningún destinatario ha confirmado todavía, así que nadie recibe avisos.",
       "recipients": "Destinatarios",
@@ -287,6 +338,10 @@
       "download": "Descargar",
       "downloadTitle": "Descargar estos errores como archivo JSON para compartirlos y analizarlos",
       "adminOnly": "Solo los administradores pueden ver los errores del sistema.",
+      "withheld_one": "No se muestra {{count, number}} línea que nombra un espacio de trabajo.",
+      "withheld_many": "No se muestran {{count, number}} líneas que nombran un espacio de trabajo.",
+      "withheld_other": "No se muestran {{count, number}} líneas que nombran un espacio de trabajo.",
+      "detailsWithheld": "Detalles ocultos: esta línea puede nombrar un espacio de trabajo.",
       "times": "×{{n, number}}",
       "occurrences_one": "{{count, number}} vez",
       "occurrences_many": "{{count, number}} veces",
@@ -304,6 +359,7 @@
         "failed": "La búsqueda de esta solicitud falló. Inténtalo de nuevo.",
         "retry": "Reintentar",
         "empty": "No se encontraron líneas para esta solicitud (puede que sus registros hayan caducado).",
+        "withheld": "Esta solicitud se ejecutó en un espacio de trabajo: sus líneas no se muestran aquí.",
         "truncated": "Se muestran las primeras {{lines, number}} líneas",
         "linesLabel": "Líneas de registro de esta solicitud",
         "title_one": "{{count, number}} línea de esta solicitud",
@@ -316,6 +372,9 @@
         "loadFailed": "No se pudieron leer las colas de fallos.",
         "oldest": "el más antiguo {{age}}",
         "noSample": "No se pudo leer ningún mensaje de muestra.",
+        "withheld_one": "No se muestra {{count, number}} mensaje que puede nombrar un espacio de trabajo.",
+        "withheld_many": "No se muestran {{count, number}} mensajes que pueden nombrar un espacio de trabajo.",
+        "withheld_other": "No se muestran {{count, number}} mensajes que pueden nombrar un espacio de trabajo.",
         "unreadable": "No se pudo leer",
         "peekNote": "Estos mensajes fallaron en todos los reintentos y no se vuelven a intentar. Leer una muestra no la elimina.",
         "empty_one": "La cola de fallos está vacía",
@@ -364,7 +423,6 @@
     "fileExplorer": "Explorador de archivos",
     "hide": "Ocultar",
     "save": "Guardar",
-    "saved": "¡Guardado!",
     "saveToSecrets": "Guardar en Secrets Manager",
     "selectOption": "Seleccionar...",
     "show": "Mostrar",
@@ -381,18 +439,87 @@
       "resetFailed": "No se pudo restablecer esta fuente. Inténtalo de nuevo."
     },
     "advanced": "Avanzado",
-    "advancedRawHint": "La configuración en bruto de los recolectores de la página Fuentes de datos. Añade y edita los recolectores allí."
+    "advancedRawHint": "La configuración en bruto de los recolectores de la página Fuentes de datos. Añade y edita los recolectores allí.",
+    "runsOnUpload": "Se ejecuta al subir archivos",
+    "runsOnDemand": "Se ejecuta bajo demanda: sin programación",
+    "githubSignIn": {
+      "appIntro": "Inicia sesión con tu GitHub App: sin token que pegar. Los issues y los comentarios se leen con tokens de corta duración y solo lectura.",
+      "appLabel": "GitHub App",
+      "oneApp": "GitHub App: {{app}}",
+      "chooseApp": "Elige una App",
+      "appHint": "La App solo lee los repositorios en los que está instalada: instálala en más en Orquestación de agentes → Conexiones.",
+      "useToken": "Usar un token de acceso detallado en su lugar",
+      "tokenHint": "Un token de acceso personal detallado con Issues y Metadata de solo lectura en estos repositorios.",
+      "useApp": "Iniciar sesión con tu GitHub App en su lugar",
+      "connectHint": "O conecta GitHub en Orquestación de agentes → Conexiones: la GitHub App del despliegue se crea en dos clics y esta fuente lee entonces por sí sola los issues de los repositorios conectados.",
+      "connect": "Conectar GitHub",
+      "managed_one": "Gestionada por tu conexión de GitHub: issues de {{count, number}} repositorio.",
+      "managed_many": "Gestionada por tu conexión de GitHub: issues de {{count, number}} repositorios.",
+      "managed_other": "Gestionada por tu conexión de GitHub: issues de {{count, number}} repositorios.",
+      "managedHint": "Cada repositorio conectado con la GitHub App en Orquestación de agentes → Conexiones se lee automáticamente; desactívalo allí.",
+      "openConnections": "Abrir Orquestación de agentes → Conexiones",
+      "manual": "Configurar manualmente (avanzado)"
+    }
   },
-  "subtitle": "Configure su plataforma VoC",
+  "subtitle": "Configure la plataforma para todos (solo administradores).",
   "tabs": {
     "general": "Configuración general",
     "sources": "Fuentes",
     "taxonomy": "Taxonomía",
     "access": "Privacidad y acceso",
     "ai": "Modelos de IA",
+    "workspaces": "Espacios de trabajo",
+    "agents": "Agentes de ingeniería",
     "system": "Sistema"
   },
+  "platformCosts": {
+    "title": "Costes",
+    "description": "Lo que cuestan las llamadas a modelos de IA de cada espacio de trabajo, estimado a partir de sus tokens y de los precios de lista de los modelos. Las llamadas se cuentan una vez al día, de madrugada (UTC): las de hoy aparecen mañana.",
+    "estimate": "Estimación con precios de lista, no una factura.",
+    "pricesAsOf": "Precios de lista leídos el {{date}}.",
+    "priceSource": "Ver la lista de precios",
+    "newTab": "(se abre en una pestaña nueva)",
+    "period": "Periodo",
+    "periods": {
+      "last30": "Últimos 30 días",
+      "thisMonth": "Este mes",
+      "lastMonth": "El mes pasado",
+      "last90": "Últimos 90 días"
+    },
+    "range": "Del {{from}} al {{to}} (días UTC)",
+    "caption": "Coste estimado del {{from}} al {{to}}",
+    "columns": {
+      "name": "Nombre",
+      "calls": "Llamadas",
+      "input": "Tokens de entrada",
+      "output": "Tokens de salida",
+      "cost": "Coste estimado"
+    },
+    "outside": "Fuera de los espacios de trabajo",
+    "workspaces": "Espacios de trabajo",
+    "deployment": "Llamadas propias del despliegue",
+    "deleted": "Espacios de trabajo que ya no están activos",
+    "unattributed": "Sin atribuir a un espacio de trabajo",
+    "noWorkspaces": "Aún no hay espacios de trabajo.",
+    "unpriced": "Sin precio",
+    "incomplete": "Incompleto",
+    "notPriced": "Sin precio: {{models}}",
+    "partlyEstimate": "Una parte es la estimación propia del despliegue para un modelo importado.",
+    "belowPrecision": "menos de {{smallest}}",
+    "byMonth": "Por mes",
+    "monthTotal": "{{month}}: {{cost}}",
+    "monthIncomplete": "{{month}}: {{cost}} (incompleto)",
+    "loading": "Cargando los costes…",
+    "loadFailed": "No se pudieron cargar los costes. Vuelve a intentarlo, o dentro de unos minutos.",
+    "more": "Mostrar más espacios de trabajo",
+    "moreFailed": "No se pudieron cargar más espacios de trabajo. Vuelve a intentarlo.",
+    "refreshFailed": "No se pudieron volver a leer los costes: lo que se muestra puede estar desactualizado.",
+    "unreadable_one": "No se pudo leer la fila de {{count, number}} espacio de trabajo y no se muestra.",
+    "unreadable_many": "No se pudieron leer las filas de {{count, number}} espacios de trabajo y no se muestran.",
+    "unreadable_other": "No se pudieron leer las filas de {{count, number}} espacios de trabajo y no se muestran."
+  },
   "sections": {
+    "costs": "Costes",
     "plugins": "Configuración de fuentes",
     "integrations": "Integraciones",
     "inbox": "Buzón de correo",
@@ -401,15 +528,31 @@
     "dimensions": "Dimensiones",
     "policies": "Políticas de fuentes",
     "users": "Usuarios",
+    "boards": "Tableros",
+    "workspace": "Este espacio de trabajo",
+    "members": "Miembros",
+    "allWorkspaces": "Todos los espacios de trabajo",
+    "deploymentBrand": "Marca de la implementación",
     "logs": "Registros",
     "version": "Versión",
-    "boards": "Tableros"
+    "brand": "Marca",
+    "theme": "Tema predeterminado",
+    "api": "Endpoint de API",
+    "erasure": "Supresión",
+    "domains": "Dominios de la empresa",
+    "participants": "Correo a participantes",
+    "hardCap": "Límite estricto",
+    "models": "Modelos de los roles",
+    "connections": "Conexiones de GitHub",
+    "advanced": "Avanzado",
+    "appFeedback": "Feedback en la app",
+    "kiro": "Kiro CLI"
   },
   "title": "Configuración",
   "users": {
     "configureFirst": "Configure el endpoint de API en la pestaña General para gestionar usuarios.",
-    "description": "Gestione usuarios, roles y permisos para la plataforma VoC.",
-    "title": "Administración de usuarios"
+    "title": "Administración de usuarios",
+    "description": "Gestione usuarios, roles y permisos para la plataforma VoC."
   },
   "company": {
     "title": "Empresa",
@@ -806,7 +949,12 @@
   },
   "sources": {
     "title": "Políticas de fuentes",
-    "description": "Protección de datos por fuente: tratamiento de datos personales, retención, quién puede verlos y borrado."
+    "description": "Protección de datos por fuente: tratamiento de datos personales, retención, quién puede verlos y borrado.",
+    "scope": {
+      "label": "Fuentes de",
+      "workspace": "Este espacio de trabajo",
+      "deployment": "Implementación"
+    }
   },
   "version": {
     "title": "Versión",
@@ -863,7 +1011,7 @@
     "participantCard": {
       "domains": "Dominios de la empresa: {{list}}.",
       "noDomains": "Todavía no hay dominios de la empresa.",
-      "editInBoards": "Editarlos en Tableros"
+      "editInBoards": "Edítalos en Dominios de la empresa"
     },
     "list": {
       "title": "Tableros de feedback",
@@ -994,11 +1142,210 @@
   "appearance": {
     "title": "Tema predeterminado",
     "hint": "El tema de color que todos ven hasta que eligen el suyo en Cuenta → Preferencias.",
-    "adminOnlyNotice": "Solo los administradores pueden cambiar el tema predeterminado. Puedes verlo aquí.",
+    "adminOnlyNotice": "Solo los administradores de la plataforma pueden cambiar el tema predeterminado: lo comparten todos los espacios de trabajo. Puedes verlo aquí.",
     "loading": "Cargando el tema predeterminado…",
     "loadFailed": "No se pudo cargar el tema predeterminado del servidor.",
     "save": "Guardar tema",
     "saving": "Guardando…",
     "saveFailed": "No se pudo guardar el tema predeterminado. Inténtalo de nuevo."
+  },
+  "deploymentSources": {
+    "notice": "Estas fuentes traen feedback de toda la implementación, fuera de cualquier espacio de trabajo. Es el único feedback que leen las automatizaciones de ingeniería."
+  },
+  "tabsLabel": "Pestañas de Administración",
+  "tabsScrollStart": "Desplazar a las pestañas anteriores",
+  "tabsScrollEnd": "Desplazar a más pestañas",
+  "tabHints": {
+    "general": "Tu marca y el tema predeterminado",
+    "sources": "Conectar, programar y revisar fuentes; el buzón de correo, Radar y las integraciones",
+    "taxonomy": "Cómo se clasifica y etiqueta el feedback",
+    "access": "Políticas de fuentes y supresión, usuarios y su acceso, y los tableros de feedback",
+    "ai": "El modelo de cada función de IA y su capacidad",
+    "workspaces": "La configuración y los miembros propios de este espacio de trabajo, y todos los espacios de la implementación",
+    "agents": "El límite estricto de los agentes de ingeniería, el modelo de cada rol y las conexiones de GitHub",
+    "system": "Errores, elementos fallidos y alertas; esta compilación y sus notas de la versión"
+  },
+  "attention": {
+    "title": "Requiere atención",
+    "sourcesPaused_one": "{{count, number}} fuente pausada tras errores: {{list}}",
+    "sourcesPaused_other": "{{count, number}} fuentes pausadas tras errores: {{list}}",
+    "sourcesPaused_many": "{{count, number}} fuentes pausadas tras errores: {{list}}",
+    "waysUnset_one": "{{count, number}} persona no tiene forma de trabajar definida",
+    "waysUnset_other": "{{count, number}} personas no tienen forma de trabajar definida",
+    "waysUnset_many": "{{count, number}} personas no tienen forma de trabajar definida",
+    "modelsBlocked_one": "{{count, number}} modelo de IA no se puede llamar en esta cuenta",
+    "modelsBlocked_other": "{{count, number}} modelos de IA no se pueden llamar en esta cuenta",
+    "modelsBlocked_many": "{{count, number}} modelos de IA no se pueden llamar en esta cuenta",
+    "tokensToReplace_one": "{{count, number}} token detallado caduca pronto o debe reemplazarse",
+    "tokensToReplace_other": "{{count, number}} tokens detallados caducan pronto o deben reemplazarse",
+    "tokensToReplace_many": "{{count, number}} tokens detallados caducan pronto o deben reemplazarse",
+    "reviewSources": "Revisar fuentes",
+    "openUsers": "Abrir Usuarios",
+    "openModels": "Abrir Modelos de IA",
+    "openConnections": "Abrir Conexiones de GitHub",
+    "badge_one": "{{count, number}} requiere atención",
+    "badge_many": "{{count, number}} requieren atención",
+    "badge_other": "{{count, number}} requieren atención",
+    "option": "{{tab}} ({{count, number}})"
+  },
+  "header": {
+    "inWorkspace": "Estás en el espacio de trabajo {{name}}: su propia configuración está en <settings>Espacios de trabajo → Este espacio de trabajo</settings>."
+  },
+  "general": {
+    "formBrand": "Los nuevos formularios de feedback empiezan con su marca de formulario, que se define en el panel Estilo de un formulario en <forms>Formularios de feedback</forms>."
+  },
+  "agentsTab": {
+    "roleDefault": "Predeterminado del rol ({{model}})",
+    "change": "Cambiar",
+    "changeModel": "Cambiar el modelo de {{role}}",
+    "modelsDescription": "El entorno en el que se ejecuta cada rol en esta implementación y el modelo que usa. Se cambia en la tarjeta del rol en el Registro y se aplica desde la siguiente ejecución.",
+    "modelsUnread": "No se pudieron leer los modelos de los roles.",
+    "connectionsDescription": "De dónde obtienen los agentes de ingeniería sus repositorios, cuánto cuestan y los pasos antes de la primera ejecución.",
+    "links": {
+      "connections": "Orquestación de agentes › Conexiones",
+      "connectionsHint": "Conectar GitHub y elegir los repositorios en los que trabajan los agentes: con la App, con un token detallado o mediante un fork",
+      "spend": "Orquestación de agentes › Gasto",
+      "spendHint": "El presupuesto mensual de cada flujo y lo que cuestan las ejecuciones",
+      "setup": "Guía de configuración",
+      "setupHint": "Los pasos antes de la primera ejecución de ingeniería"
+    },
+    "kiroPick": "En Kiro: {{main}}, respaldo {{backup}}",
+    "kiroMainOnly": "En Kiro: {{main}} (su modelo de respaldo no está en la lista)",
+    "kiroNoKey": "En Kiro: no hay ninguna clave de Kiro guardada, así que se ejecuta en el entorno nativo",
+    "kiroNotYetListed": "En Kiro: aún no se han obtenido los modelos de esta clave, así que se ejecuta en el entorno nativo",
+    "kiroNotListed": "En Kiro: ni {{main}} ni {{backup}} están en la lista de esta clave, así que se ejecuta en el arnés nativo"
+  },
+  "search": {
+    "titles": {
+      "spend": "Gasto",
+      "preferences": "Preferencias"
+    },
+    "places": {
+      "agents": "Orquestación de agentes",
+      "account": "Cuenta"
+    },
+    "label": "Buscar ajustes",
+    "placeholder": "Buscar ajustes…",
+    "empty": "Ningún ajuste coincide con «{{q}}»",
+    "result": "{{title}} en {{tab}}",
+    "count_one": "{{count, number}} ajuste encontrado",
+    "count_other": "{{count, number}} ajustes encontrados",
+    "count_many": "{{count, number}} ajustes encontrados",
+    "terms": {
+      "costs": "coste, costes, coste por espacio de trabajo, estimación, precio de lista, tokens, gasto, uso, facturación",
+      "general": "configuración, general, apariencia",
+      "ai": "modelo, Bedrock, Claude, Anthropic, GPT, cuota, capacidad, probar modelo, tokens por minuto, acuerdo",
+      "agents": "ingeniería, agentes autónomos, ejecuciones",
+      "plugins": "conectar, fuente, scraper, credenciales, token, programación, pausar, reanudar, plugin, webhook, reseñas de apps, importación S3, GitHub Issues, implementación",
+      "integrations": "Figma, token de GitHub, sistema de diseño, integraciones",
+      "inbox": "correo, buzón, reenviar, correo entrante, límites",
+      "radar": "competidores, marcas, noticias, lanzamientos, Exa, escaneo",
+      "categories": "taxonomía, categoría, subcategoría, reprocesar, clasificar, sugerencias de IA",
+      "dimensions": "dimensión, producto, módulo, tipo de usuario, etiquetas, filtro",
+      "policies": "políticas de fuentes, retención, datos personales, PII, restringido, RGPD, GDPR, protección de datos",
+      "users": "invitar, añadir persona, usuario, eliminar, rol, administrador, forma de trabajar, modo IA, responsable de reserva, revisor de memoria, administrador de plataforma, contraseña, desactivar, acceso, invite",
+      "boards": "solicitudes de funciones, tablero, votación, hoja de ruta, ideas",
+      "workspace": "espacio de trabajo, renombrar, plugins, exportar, eliminar espacio de trabajo, marca del espacio",
+      "members": "miembros, invitar miembro, rol, lector, editor, salir del espacio de trabajo",
+      "allWorkspaces": "espacios de trabajo, nuevo equipo, crear espacio de trabajo, administradores de plataforma, entrar",
+      "deploymentBrand": "marca predeterminada, implementación, fuera de los espacios de trabajo",
+      "logs": "errores, fallidos, validación, procesamiento, ejecuciones de scrapers, alertas, CloudWatch, registros del sistema",
+      "version": "notas de la versión, registro de cambios, commit, compilación, novedades",
+      "brand": "nombre de marca, logotipo, cuentas, hashtags, URL a seguir, cambio de marca, endpoint de la API",
+      "theme": "tema, color, oscuro, claro, apariencia",
+      "api": "endpoint de API, URL, desarrollo, local",
+      "erasure": "borrar, eliminar datos, RGPD, GDPR, derecho al olvido, eliminar una fuente",
+      "domains": "dominio de la empresa, dominio de correo, colegas, audiencia",
+      "participants": "participantes, nombre del remitente, límite diario, personas externas, envío de correo",
+      "hardCap": "límite estricto, presupuesto, tope de coste, detener ejecuciones, límite de gasto",
+      "models": "modelo, Kiro, entorno nativo, Opus, Sonnet, Haiku, rol, Registro",
+      "connections": "GitHub, GitHub App, repositorio, conexión, instalar, issues, token detallado, token de acceso personal, fork",
+      "spend": "coste, gasto, presupuesto, límite, facturación",
+      "preferences": "idioma, tema, mis preferencias, modo oscuro",
+      "appFeedback": "feedback en la app, comentarios en la app, microfeedback, pulgares, útil, qué falta, voc_app",
+      "kiro": "Kiro, Kiro CLI, clave de API, clave, modelos, lista"
+    }
+  },
+  "appFeedback": {
+    "title": "Feedback en la app",
+    "hint": "Justo después de una acción clave, pregunta a las personas en dos segundos si les resultó útil y qué falta. Las respuestas van a un formulario de feedback de este espacio de trabajo, con la etiqueta voc_app, y los paneles las excluyen. Desactivado hasta que lo actives.",
+    "readOnly": "Solo los administradores cambian el feedback en la app (dentro de un espacio de trabajo, sus propios administradores).",
+    "loading": "Cargando la configuración del feedback en la app…",
+    "loadFailed": "No se pudo cargar la configuración del feedback en la app.",
+    "form": "Formulario que recibe las respuestas",
+    "noFormOption": "Ningún formulario elegido",
+    "createForm": "Crear uno a partir de la plantilla «Microfeedback en la app»",
+    "noForm": "Elige un formulario creado a partir de la plantilla «Microfeedback en la app».",
+    "formDeleted": "El formulario elegido se eliminó: elige otro.",
+    "active": "Los botones de pulgar aparecen tras las acciones de abajo y las respuestas van a «{{name}}».",
+    "inactive": "Los botones de pulgar están ocultos: «{{name}}» está elegido, pero el feedback en la app está desactivado o el formulario aún no puede recibir respuestas.",
+    "enabled": "Preguntar tras las acciones clave",
+    "actionsLegend": "Preguntar tras",
+    "actions": {
+      "personas": "Personas generadas",
+      "research": "Investigación terminada",
+      "prfaq": "Un PR/FAQ redactado",
+      "prd": "Un PRD redactado",
+      "prototype": "Un prototipo creado",
+      "form_draft": "El borrador con IA de un formulario",
+      "import": "Una importación terminada",
+      "engineering_run": "Una ejecución de ingeniería finalizada"
+    },
+    "problems": {
+      "not_tagged": "El formulario no tiene la etiqueta voc_app, así que sus respuestas contarían en los paneles.",
+      "no_verdict": "El formulario no tiene la opción «¿Ha sido útil?» (q_verdict, con up y down).",
+      "no_missing": "El formulario no tiene la pregunta de texto «¿Qué falta?» (q_missing).",
+      "hidden_fields": "Al formulario le falta un campo oculto que envía la app: action, page, app_version o workspace_role.",
+      "form_off": "El formulario está Desactivado: actívalo en Formularios de feedback para empezar a recopilar respuestas."
+    },
+    "errors": {
+      "unfit": "Este formulario no puede recibir feedback en la app: elige uno creado a partir de la plantilla «Microfeedback en la app».",
+      "required": "Primero elige el formulario y luego actívalo.",
+      "notFound": "Ese formulario ya no está en este espacio de trabajo.",
+      "saveFailed": "No se pudo guardar la configuración del feedback en la app."
+    }
+  },
+  "voiceUsage": {
+    "title": "Personas por voz",
+    "intro": "Minutos de voz dedicados a hablar con personas en toda esta implementación (mes {{month}}). El audio nunca se almacena.",
+    "loading": "Cargando el uso de voz…",
+    "failed": "No se pudo cargar el uso de voz.",
+    "minutes": "Minutos usados",
+    "ofTotal": "{{used, number}} de {{total, number}}",
+    "sessions": "Sesiones este mes",
+    "cost": "Coste estimado",
+    "live": "En directo ahora",
+    "sessionMinutes": "Sesión más larga (min)",
+    "dailySessions": "Sesiones por persona y día",
+    "model": "Modelo"
+  },
+  "kiroCard": {
+    "title": "Kiro CLI",
+    "description": "La clave de API de Kiro del despliegue, con la que se ejecutan los agentes en Kiro CLI. Se guarda solo para escritura: una vez guardada no se vuelve a mostrar, solo sus cuatro últimos caracteres.",
+    "set": "Guardada (…{{last4}})",
+    "notSet": "No guardada",
+    "keyLabel": "Clave de API de Kiro",
+    "placeholder": "Pega la clave de API de Kiro",
+    "replacePlaceholder": "Pega una clave nueva para sustituir la guardada",
+    "save": "Guardar clave",
+    "remove": "Quitar clave",
+    "saved": "Clave guardada",
+    "removed": "Clave quitada",
+    "invalidKey": "Una clave de API de Kiro tiene de 16 a 4.096 caracteres, sin espacios.",
+    "saveFailed": "No se pudo guardar la clave. Inténtalo de nuevo.",
+    "removeFailed": "No se pudo quitar la clave. Inténtalo de nuevo.",
+    "removeTitle": "¿Quitar la clave de API de Kiro?",
+    "removeMessage": "La clave se elimina de este despliegue, quienquiera que la guardara, y su lista de modelos se descarta. Todos los roles se ejecutan entonces en el arnés nativo hasta que se guarde otra clave.",
+    "storedBy": "Guardada por {{who}} el {{when}}",
+    "removedBy": "Quitada por {{who}} el {{when}}",
+    "listed": "Los modelos de esta clave, listados el {{when}}:",
+    "listedLabel": "Los modelos de esta clave",
+    "notListed": "Los modelos de esta clave aún no se han listado, así que todos los roles se ejecutan en el arnés nativo.",
+    "namesNote": "Los nombres de modelo de Kiro no están verificados desde la lista del 14/12: un rol cuyos dos modelos no nombra la lista de esta clave, escritos así, se queda en el arnés nativo.",
+    "unread": "No se pudo leer la clave de Kiro.",
+    "refresh": "Actualizar modelos",
+    "refreshing": "Obteniendo los modelos de esta clave: tarda unos minutos, 15 como máximo.",
+    "listingUnread": "La última consulta no leyó ningún modelo ({{reason}}), así que cada rol se ejecuta en el entorno nativo.",
+    "refreshFailed": "No se pudieron obtener los modelos. Inténtalo de nuevo."
   }
 }

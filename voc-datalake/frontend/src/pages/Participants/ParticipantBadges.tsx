@@ -27,6 +27,7 @@ export function PersonStatusBadge({ status }: Readonly<{ status: PersonStatus }>
 
 const ASK_TONE: Readonly<Record<AskStatus, string>> = {
   queued: 'badge badge-muted', sending: 'badge badge-info', sent: 'badge badge-ok', failed: 'badge badge-danger',
+  cancelled: 'badge badge-muted',
 }
 
 function askStatusLabel(status: AskStatus, t: Translate): string {
@@ -35,6 +36,7 @@ function askStatusLabel(status: AskStatus, t: Translate): string {
     case 'sending': return t('askStatus.sending')
     case 'sent': return t('askStatus.sent')
     case 'failed': return t('askStatus.failed')
+    case 'cancelled': return t('askStatus.cancelled')
   }
 }
 
@@ -45,7 +47,7 @@ export function AskStatusBadge({ status }: Readonly<{ status: AskStatus }>) {
 
 const RECIPIENT_TONE: Readonly<Record<RecipientStatus, string>> = {
   queued: 'badge badge-muted', sent: 'badge badge-info', failed: 'badge badge-danger',
-  skipped_unsubscribed: 'badge badge-warn', responded: 'badge badge-ok',
+  skipped_unsubscribed: 'badge badge-warn', responded: 'badge badge-ok', cancelled: 'badge badge-muted',
 }
 
 function recipientStatusLabel(status: RecipientStatus, t: Translate): string {
@@ -55,6 +57,7 @@ function recipientStatusLabel(status: RecipientStatus, t: Translate): string {
     case 'failed': return t('recipientStatus.failed')
     case 'skipped_unsubscribed': return t('recipientStatus.skipped_unsubscribed')
     case 'responded': return t('recipientStatus.responded')
+    case 'cancelled': return t('recipientStatus.cancelled')
   }
 }
 

@@ -26,6 +26,8 @@ const assign = vi.fn<(url: string) => void>()
 vi.mock('./leaveApp', () => ({ leaveTo: (url: string) => assign(url) }))
 
 const { default: OAuthConsent } = await import('./OAuthConsent')
+const { setCurrentWorkspace } = await import('../../workspace/currentWorkspace')
+const { ApiError } = await import('../../lib/errors')
 
 const QUERY = 'response_type=code&client_id=kiro-client&state=abc'
 const DESCRIBED = {
@@ -38,6 +40,7 @@ beforeEach(() => {
   approveConsent.mockReset()
   assign.mockReset()
   describeConsent.mockResolvedValue(DESCRIBED)
+  setCurrentWorkspace(null)
 })
 
 function renderConsent(query = QUERY) {
@@ -65,6 +68,70 @@ describe('OAuthConsent', () => {
 
     expect(approveConsent).toHaveBeenCalledWith({ authorize_query: QUERY, scope: 'write', project_id: 'proj_1' })
     expect(assign).toHaveBeenCalledWith('https://voc.auth.us-east-1.amazoncognito.com/oauth2/authorize?x=1')
+  })
+
+  it('says the sign-in acts outside any workspace when none is open', async () => {
+    renderConsent()
+
+    expect(await screen.findByText(/outside any workspace/)).toBeInTheDocument()
+  })
+
+  it('names the workspace the sign-in will act in', async () => {
+    setCurrentWorkspace({ id: 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8', slug: 'acme', name: 'Acme Outfitters', role: 'editor' })
+    renderConsent()
+
+    expect(await screen.findByText('This sign-in will act in the Acme Outfitters workspace only.')).toBeInTheDocument()
+  })
+
+  it('tells a non-member to add themselves first on the 403, not to try again', async () => {
+    const user = userEvent.setup()
+    approveConsent.mockRejectedValue(new ApiError(403, 'Only a member of an existing workspace can approve a sign-in'))
+    setCurrentWorkspace({ id: 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8', slug: 'acme', name: 'Acme Outfitters', role: 'admin' })
+    renderConsent()
+
+    await user.click(await screen.findByRole('button', { name: 'Approve and sign in' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(/add yourself as a member first/)
+    expect(assign).not.toHaveBeenCalled()
+  })
+
+  it('says a pinned project lives elsewhere on the 400 that carries pin_elsewhere, read by its code (3h-S9)', async () => {
+    const user = userEvent.setup()
+    approveConsent.mockRejectedValue(new ApiError(400, 'some other server sentence', 'pin_elsewhere'))
+    renderConsent()
+
+    const option = await screen.findByRole('option', { name: 'Checkout revamp' })
+    await user.selectOptions(screen.getByRole('combobox'), option)
+    await user.click(screen.getByRole('button', { name: 'Approve and sign in' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(/not in this workspace, so a sign-in approved here/)
+    expect(assign).not.toHaveBeenCalled()
+  })
+
+  it('says the pinned project was not found only on the 404 that carries pin_not_found', async () => {
+    const user = userEvent.setup()
+    renderConsent()
+    const option = await screen.findByRole('option', { name: 'Checkout revamp' })
+    await user.selectOptions(screen.getByRole('combobox'), option)
+
+    // The workspace's own 404 (before any pin) carries no code: the generic failure.
+    approveConsent.mockRejectedValueOnce(new ApiError(404, 'Workspace not found'))
+    await user.click(screen.getByRole('button', { name: 'Approve and sign in' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('The approval failed. Try again.')
+
+    approveConsent.mockRejectedValueOnce(new ApiError(404, 'Project not found', 'pin_not_found'))
+    await user.click(screen.getByRole('button', { name: 'Approve and sign in' }))
+    expect(await screen.findByText(/That project was not found/)).toBeInTheDocument()
+  })
+
+  it('offers to try again when the approval fails otherwise', async () => {
+    const user = userEvent.setup()
+    approveConsent.mockRejectedValue(new ApiError(500))
+    renderConsent()
+
+    await user.click(await screen.findByRole('button', { name: 'Approve and sign in' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('The approval failed. Try again.')
   })
 
   it('offers read only when the client asked for no more', async () => {

@@ -1,649 +1,331 @@
 /**
- * @fileoverview Tests for Settings page component.
- * @module pages/Settings
- * 
- * The Administration page (was Settings, `/admin`) uses a tabbed interface:
- * - Brand tab: API config, brand settings (no Danger zone: it moved to Account → This browser)
- * - Data Sources tab: Plugin configurations
- * - Categories tab: Category management
- * - Logs tab: Validation/processing logs
- * - Users tab: User administration (admin only)
+ * @fileoverview Administration's shell (7.59.00, Settings.tsx): main's header and tab row again, a WAI-ARIA tablist (a
+ * select below `md`) with the arrow keys; on a tab with sections the section switch; the "Needs attention" strip on
+ * General and its count badges on the tabs; the search in the header jumps to a tab, a section and a card; who sees
+ * which tab; `/` focuses the search. The sections' own cards have their own specs (mocked here).
  */
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { screen, waitFor, within } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { renderWithQueryClient } from '../../test/query-client'
-import { TestRouter } from '../../test/TestRouter'
-import { RouterProvider, createMemoryRouter } from 'react-router-dom'
+import { createMemoryRouter, RouterProvider } from 'react-router-dom'
+import { createTestQueryClient, renderWithQueryClient } from '../../test/query-client'
+import { usersKey } from '../../api/queryKeys'
+import { tokenConnection } from '../../test/tokenConnectionFixtures'
+import { ACME } from '../../test/workspaceFixtures'
+import { setCurrentWorkspace } from '../../workspace/currentWorkspace'
+import { useConfigStore } from '../../store/configStore'
 
-// Mock API
-const mockGetBrandSettings = vi.fn<(...args: unknown[]) => unknown>()
-const mockSaveBrandSettings = vi.fn<(...args: unknown[]) => unknown>()
-const mockGetLogsSummary = vi.fn<(...args: unknown[]) => unknown>()
-
-vi.mock('../../api/client', () => ({
-  api: {
-    getBrandSettings: () => mockGetBrandSettings(),
-    saveBrandSettings: (settings: unknown) => mockSaveBrandSettings(settings),
-    getLogsSummary: () => mockGetLogsSummary(),
-    getValidationLogs: () => Promise.resolve({ logs: [], count: 0, days: 7 }),
-    getProcessingLogs: () => Promise.resolve({ logs: [], count: 0, days: 7 }),
-    getScrapers: () => Promise.resolve({ scrapers: [] }),
-  },
+const auth = { isAdmin: true, isPlatformAdmin: false, agents: false, engineering: true }
+vi.mock('../../store/authStore', async (importOriginal) => ({
+  ...await importOriginal<typeof import('../../store/authStore')>(),
+  useIsAdmin: () => auth.isAdmin,
+  useIsPlatformAdmin: () => auth.isPlatformAdmin,
+}))
+vi.mock('../../config/menuConfig', async (importOriginal) => ({
+  ...await importOriginal<typeof import('../../config/menuConfig')>(),
+  isMenuItemEnabled: () => auth.agents,
+}))
+vi.mock('../../runtimeConfig', async (importOriginal) => ({
+  ...await importOriginal<typeof import('../../runtimeConfig')>(),
+  isEngineeringAvailable: () => auth.engineering,
 }))
 
-// Mock config store
-const mockSetConfig = vi.fn<(config: { apiEndpoint?: string; brandName?: string }) => void>()
-vi.mock('../../store/configStore', () => ({
-  useConfigStore: vi.fn(() => ({
-    config: {
-      apiEndpoint: 'https://api.example.com',
-      brandName: 'Test Brand',
-      brandHandles: ['@testbrand'],
-      hashtags: ['#testbrand'],
-      urlsToTrack: ['https://example.com'],
-      sources: {},
-    },
-    setConfig: mockSetConfig,
-  })),
+const api = {
+  getBrandSettings: vi.fn<() => Promise<unknown>>(),
+  getUsers: vi.fn<() => Promise<unknown>>(),
+  getSourcesStatus: vi.fn<() => Promise<unknown>>(),
+  getModelCapacity: vi.fn<() => Promise<unknown>>(),
+}
+vi.mock('../../api/client', () => ({ api }))
+const listConnections = vi.fn<() => Promise<unknown>>()
+vi.mock('../../api/engineeringConnectionsApi', async (importOriginal) => ({
+  ...await importOriginal<typeof import('../../api/engineeringConnectionsApi')>(),
+  engineeringConnectionsApi: { list: () => listConnections() },
 }))
-
-// Mock auth store
-vi.mock('../../store/authStore', () => ({
-  useIsAdmin: vi.fn(() => true),
-}))
-
-// Mock child components
-vi.mock('../../components/CategoriesManager/CategoriesManager', () => ({
-  default: () => <div data-testid="categories-manager">Categories Manager</div>,
-}))
+vi.mock('../../plugins', () => ({ getEnabledPlugins: () => [{ id: 'webscraper', name: 'Web Scraper' }, { id: 'app_reviews_ios', name: 'App Store' }] }))
 
 vi.mock('../../components/UserAdmin/UserAdmin', () => ({
-  default: () => <div data-testid="user-admin">User Admin</div>,
+  default: ({ openItem }: { readonly openItem: string | null }) => <p data-testid="user-admin">open: {openItem ?? 'none'}</p>,
 }))
-
-
-vi.mock('./SourceCard', () => ({
-  default: ({ manifest }: { manifest: { id: string } }) => (
-    <div data-testid={`source-card-${manifest.id}`}>Source: {manifest.id}</div>
-  ),
+vi.mock('./GeneralTab', async () => {
+  const { CardAnchor } = await import('./CardAnchor')
+  return { default: () => <><p data-testid="general-tab">General</p><CardAnchor card="theme"><p>Default theme</p></CardAnchor></> }
+})
+vi.mock('./DataSourcesPage', () => ({ default: () => <p data-testid="data-sources-page">Source settings</p> }))
+vi.mock('./IntegrationsSection', () => ({ default: () => <p data-testid="integrations">Integrations</p> }))
+vi.mock('./EmailInboxCard', () => ({ default: () => <p data-testid="email-inbox">Email inbox</p> }))
+vi.mock('./RadarSection', () => ({ default: () => <p data-testid="radar">Radar</p> }))
+vi.mock('./LogsSection', () => ({ default: () => <p data-testid="logs-section">Logs</p> }))
+vi.mock('./AiModelSection', () => ({ default: () => <p data-testid="ai-model-section">AI models</p> }))
+vi.mock('./VersionSection', () => ({ default: () => <p data-testid="version-section">Version</p> }))
+vi.mock('./boards/BoardsSection', () => ({ default: () => <p data-testid="boards-section">Boards</p> }))
+vi.mock('./PlatformWorkspacesSection', () => ({ default: () => <p data-testid="platform-workspaces">Workspaces</p> }))
+vi.mock('./PlatformCostsSection', () => ({ default: () => <p data-testid="platform-costs">Costs</p> }))
+vi.mock('./DeploymentBrandCard', () => ({ default: () => <p data-testid="deployment-brand">Deployment brand</p> }))
+vi.mock('./EngineeringAgentsTab', () => ({ default: () => <p data-testid="engineering-agents">Engineering agents</p> }))
+vi.mock('../WorkspaceSettings/WorkspaceSettings', () => ({ WorkspaceSettingsCards: () => <p data-testid="workspace-settings">This workspace</p> }))
+vi.mock('../Members/Members', () => ({ WorkspaceMembers: () => <p data-testid="workspace-members">Members</p> }))
+vi.mock('./SettingsSections', async (importOriginal) => ({
+  ...await importOriginal<typeof import('./SettingsSections')>(),
+  CategoriesSection: () => <p data-testid="categories-section">Categories</p>,
 }))
-
-vi.mock('./LogsSection', () => ({
-  default: () => <div data-testid="logs-section">Logs Section</div>,
-}))
-
-vi.mock('./AiModelSection', () => ({
-  default: () => <div data-testid="ai-model-section">AI models</div>,
-}))
-
 vi.mock('./DataGovernanceSections', () => ({
-  DimensionsSection: () => <div data-testid="dimensions-section">Dimensions</div>,
-  SourcePoliciesSection: () => <div data-testid="source-policies-section">Source policies</div>,
+  DimensionsSection: () => <p data-testid="dimensions-section">Dimensions</p>,
+  SourcePoliciesSection: () => <p data-testid="source-policies">Source policies</p>,
 }))
 
-vi.mock('./EmailInboxCard', () => ({
-  default: () => <div data-testid="email-inbox-card">Email inbox</div>,
-}))
+const { default: Settings } = await import('./Settings')
 
-vi.mock('./RadarSection', () => ({
-  default: () => <div data-testid="radar-section">Radar</div>,
-}))
+const CLOSED = { tripped: false, tripped_at: null, failure_count: 0, last_error: null }
+const TRIPPED = { tripped: true, tripped_at: '2026-11-16T09:00:00Z', failure_count: 5, last_error: null }
 
-vi.mock('./IntegrationsSection', () => ({
-  default: () => <div data-testid="integrations-section">Integrations</div>,
-}))
-
-vi.mock('./VersionSection', () => ({
-  default: () => <div data-testid="version-section">Version</div>,
-}))
-
-// Plugin manifests come from a generated file; stub the loader so the empty
-// state is reachable regardless of which plugins this checkout has enabled.
-const mockGetEnabledPlugins = vi.fn<() => Array<{ id: string }>>(() => [{ id: 'webscraper' }])
-vi.mock('../../plugins', () => ({ getEnabledPlugins: () => mockGetEnabledPlugins() }))
-
-/** Renders the page (as `ui`) and presses the tab named `name` in the tab bar; returns the session. */
-async function openTab(name: string, ui: React.ReactElement = <Settings />) {
-  const user = userEvent.setup()
-  renderSettings(ui)
-  await user.click(screen.getByRole('button', { name, pressed: false }))
-  return user
+function mount(path: string, client = createTestQueryClient()) {
+  const router = createMemoryRouter([{ path: '/admin/*', element: <Settings /> }, { path: '*', element: <p>Elsewhere</p> }],
+    { initialEntries: [path] })
+  renderWithQueryClient(<RouterProvider router={router} />, client)
+  return { router, user: userEvent.setup(), at: () => `${router.state.location.pathname}${router.state.location.hash}` }
 }
 
-/** Renders the page and opens Sources (its first section is Data sources). */
-async function openDataSourcesTab() {
-  await openTab('Sources')
-}
+const tabRow = () => screen.getByRole('tablist', { name: 'Administration tabs' })
+const tabNames = () => within(tabRow()).getAllByRole('tab').map((tab) => tab.textContent)
 
-/** The labels of the tab bar (the desktop track; its buttons carry aria-pressed). */
-function tabLabels(): string[] {
-  return screen.getAllByRole('button').filter((button) => button.hasAttribute('aria-pressed')).map((button) => button.textContent)
-}
+beforeEach(() => {
+  useConfigStore.setState((state) => ({ config: { ...state.config, apiEndpoint: 'https://api.example.com' } }))
+  Object.assign(auth, { isAdmin: true, isPlatformAdmin: false, agents: false, engineering: true })
+  api.getBrandSettings.mockResolvedValue({ brand_name: 'Acme' })
+  api.getUsers.mockResolvedValue({ success: true, users: [
+    { username: 'u-1', email: 'ada@example.com', enabled: true, groups: ['admins'], ai_mode: { mode: 'ai_driven', saved: true } },
+    { username: 'u-2', email: 'bo@example.com', enabled: true, groups: [] },
+    { username: 'u-3', email: 'cy@example.com', enabled: false, groups: [] },
+  ] })
+  api.getSourcesStatus.mockResolvedValue({ sources: { webscraper: { enabled: true, circuit: TRIPPED }, app_reviews_ios: { enabled: true, circuit: CLOSED } } })
+  api.getModelCapacity.mockResolvedValue({ models: [], image: null })
+  listConnections.mockReset()
+  listConnections.mockResolvedValue({ connections: [], limit: 50 })
+})
+afterEach(() => { act(() => setCurrentWorkspace(null)) })
 
-/** The labels of the section switch. */
-function sectionLabels(): string[] {
-  return screen.getAllByRole('tab').map((tab) => tab.textContent)
-}
-
-import Settings from './Settings'
-import { at } from '@test/defined'
-import { ADMIN_ONLY_TITLE } from '../../constants/admin'
-
-/** Renders `ui` (the page by default) with a no-retry query client inside its router. */
-function renderSettings(ui: React.ReactElement = <Settings />, path = '/admin') {
-  return renderWithQueryClient(<TestRouter initialEntries={[path]}>{ui}</TestRouter>)
-}
-
-/** Renders the page and presses Save Changes. */
-async function renderAndSave() {
-  const user = userEvent.setup()
-  renderSettings()
-  await user.click(screen.getByRole('button', { name: /Save Changes/i }))
-}
-
-/** The save wrote the brand fields to the local config store. */
-async function expectBrandWrittenLocally() {
-  await waitFor(() => {
-    expect(mockSetConfig).toHaveBeenCalledWith(expect.objectContaining({ brandName: 'Test Brand' }))
-  })
-}
-
-describe('Settings', () => {
-  beforeEach(() => {
-    vi.clearAllMocks()
-    mockGetEnabledPlugins.mockReturnValue([{ id: 'webscraper' }])
-    mockGetBrandSettings.mockResolvedValue({
-      brand_name: 'Test Brand',
-      brand_handles: ['@testbrand'],
-      hashtags: ['#testbrand'],
-      urls_to_track: ['https://example.com'],
-    })
-    mockSaveBrandSettings.mockResolvedValue({ success: true })
-    mockGetLogsSummary.mockResolvedValue({
-      summary: { validation_failures: {}, processing_errors: {}, total_validation_failures: 0, total_processing_errors: 0 },
-      days: 7,
-    })
+describe("main's header and tab row", () => {
+  it('heads the page "Administration" with its one line and the search', () => {
+    mount('/admin')
+    expect(screen.getByRole('heading', { level: 1, name: 'Administration' })).toBeInTheDocument()
+    expect(screen.getByText('Configure the platform for everyone (administrators only).')).toBeInTheDocument()
+    expect(screen.getByRole('combobox', { name: 'Search settings' })).toBeInTheDocument()
   })
 
-  describe('header', () => {
-    it('displays page title', () => {
-      renderSettings()
-      
-      expect(screen.getByText('Administration')).toBeInTheDocument()
-    })
-
-    it('displays page description', () => {
-      renderSettings()
-      
-      expect(screen.getByText(/Configure the platform for everyone/i)).toBeInTheDocument()
-    })
-
-    it('displays Save Changes button', () => {
-      renderSettings()
-      
-      expect(screen.getByRole('button', { name: /Save Changes/i })).toBeInTheDocument()
-    })
+  it("lists main's tabs in main's order, General open on /admin", async () => {
+    const { at } = mount('/admin')
+    await waitFor(() => { expect(at()).toBe('/admin/general') })
+    expect(tabNames()).toStrictEqual(['General', 'Sources', 'Taxonomy', 'Privacy & access', 'AI models', 'System'])
+    expect(screen.getByRole('tab', { name: 'General', selected: true })).toHaveAttribute('aria-controls', 'admin-tab-panel')
+    const panel = screen.getByRole('tabpanel', { name: 'General' })
+    expect([panel.textContent.includes('Your brand and the default theme'), panel.contains(screen.getByTestId('general-tab'))])
+      .toStrictEqual([true, true])
   })
 
-  describe('tab navigation', () => {
-    it('shows admins the six tabs, in order', () => {
-      renderSettings()
-
-      expect(tabLabels()).toStrictEqual(['General', 'Sources', 'Taxonomy', 'Privacy & access', 'AI models', 'System'])
-    })
-
-    it('starts on Brand tab by default', () => {
-      renderSettings()
-      
-      expect(screen.getByText('Brand Configuration')).toBeInTheDocument()
-    })
-
-    it.each([
-      ['Sources', ['Source settings', 'Integrations', 'Email inbox', 'Radar'], 'source-card-webscraper'],
-      ['Taxonomy', ['Categories', 'Dimensions'], 'categories-manager'],
-      ['Privacy & access', ['Source policies', 'Users', 'Boards'], 'source-policies-section'],
-      ['System', ['Logs', 'Version'], 'logs-section'],
-    ])('opens %s on its first section, under a switch of its sections', async (tab, sections, firstTestId) => {
-      await openTab(tab)
-
-      expect(sectionLabels()).toStrictEqual(sections)
-      expect(screen.getByRole('tab', { selected: true })).toHaveTextContent(at(sections, 0))
-      expect(screen.getByTestId(firstTestId)).toBeInTheDocument()
-    })
-
-    it.each([
-      ['Sources', 'Integrations', 'integrations-section'],
-      ['Sources', 'Email inbox', 'email-inbox-card'],
-      ['Sources', 'Radar', 'radar-section'],
-      ['Taxonomy', 'Dimensions', 'dimensions-section'],
-      ['Privacy & access', 'Users', 'user-admin'],
-      ['System', 'Version', 'version-section'],
-    ])('%s → %s opens its section in the tab panel', async (tab, section, testId) => {
-      const user = await openTab(tab)
-      await user.click(screen.getByRole('tab', { name: section }))
-
-      expect(within(screen.getByRole('tabpanel')).getByTestId(testId)).toBeInTheDocument()
-      expect(screen.getByRole('tab', { name: section })).toHaveAttribute('aria-selected', 'true')
-    })
-
-    it('has AI models on its own tab, with no section switch', async () => {
-      await openTab('AI models')
-
-      expect(screen.getByTestId('ai-model-section')).toBeInTheDocument()
-      expect(screen.queryByRole('tablist')).not.toBeInTheDocument()
-    })
-
-    it('renders a card per enabled plugin on the Data Sources tab', async () => {
-      await openDataSourcesTab()
-
-      expect(screen.getByTestId('source-card-webscraper')).toBeInTheDocument()
-      expect(screen.queryByText(/No data source plugins found/)).not.toBeInTheDocument()
-    })
-
-    it('shows the translated empty hint, with the command in a code element, when no plugin is enabled', async () => {
-      mockGetEnabledPlugins.mockReturnValue([])
-      await openDataSourcesTab()
-
-      const hint = screen.getByText(/No data source plugins found/)
-      expect(hint).toHaveTextContent('No data source plugins found. Run npm run generate:manifests to generate plugin manifests.')
-      // The <code> wrapper comes from the Trans `components` map, not from the catalog string.
-      expect(within(hint).getByText('npm run generate:manifests').tagName).toBe('CODE')
-    })
-
-    it('shows Save Changes on General only', async () => {
-      await openTab('System')
-
-      expect(screen.queryByRole('button', { name: /Save Changes/i })).not.toBeInTheDocument()
-    })
+  it('has one tab stop, the selected tab', () => {
+    mount('/admin/general')
+    expect(within(tabRow()).getAllByRole('tab').map((tab) => tab.tabIndex)).toStrictEqual([0, -1, -1, -1, -1, -1])
   })
 
-  describe('deep links', () => {
-    /** Mounts the page at `path` in a data router (history actions observable). */
-    function mountAt(path: string) {
-      const router = createMemoryRouter([{ path: '/admin', element: <Settings /> }], { initialEntries: ['/start', path], initialIndex: 1 })
-      renderWithQueryClient(<RouterProvider router={router} />)
-      return router
+  it('moves between tabs with the arrow keys, Home and End, the tab reached selected and focused', async () => {
+    const { user, at } = mount('/admin/general')
+    await user.click(screen.getByRole('tab', { name: 'General' }))
+    const visited: string[] = []
+    for (const key of ['{ArrowRight}', '{End}', '{Home}']) {
+      const before = at()
+      await user.keyboard(key)
+      await waitFor(() => { expect(at()).not.toBe(before) })
+      visited.push(at())
     }
-
-    it.each([
-      ['/admin?tab=version', '?tab=system&section=version', 'version-section'],
-      ['/admin?tab=radar', '?tab=sources&section=radar', 'radar-section'],
-      ['/admin?tab=taxonomy', '?tab=taxonomy&section=categories', 'categories-manager'],
-    ])('opens %s and replaces the URL with %s', async (path, canonical, testId) => {
-      const router = mountAt(path)
-
-      expect(screen.getByTestId(testId)).toBeInTheDocument()
-      await waitFor(() => expect(router.state.location.search).toBe(canonical))
-      expect(router.state.historyAction).toBe('REPLACE')
-    })
-
-    it('pushes the canonical query on a tab switch, then on a section switch', async () => {
-      const user = userEvent.setup()
-      const router = mountAt('/admin')
-      await user.click(screen.getByRole('button', { name: 'Taxonomy', pressed: false }))
-      const afterTab = { search: router.state.location.search, action: router.state.historyAction }
-      await user.click(screen.getByRole('tab', { name: 'Dimensions' }))
-
-      expect(afterTab).toStrictEqual({ search: '?tab=taxonomy&section=categories', action: 'PUSH' })
-      expect(router.state.location.search).toBe('?tab=taxonomy&section=dimensions')
-      expect(router.state.historyAction).toBe('PUSH')
-    })
-
-    it('goes Back to the previous section, and the page follows the URL', async () => {
-      const user = userEvent.setup()
-      const router = mountAt('/admin?tab=system&section=logs')
-      await user.click(screen.getByRole('tab', { name: 'Version' }))
-      await router.navigate(-1)
-
-      expect(router.state.location.search).toBe('?tab=system&section=logs')
-      expect(await screen.findByTestId('logs-section')).toBeInTheDocument()
-      expect(screen.getByRole('tab', { name: 'Logs' })).toHaveAttribute('aria-selected', 'true')
-    })
-
-    it('adds no history entry when the open tab is pressed again', async () => {
-      const user = userEvent.setup()
-      const router = mountAt('/admin?tab=ai')
-      await user.click(screen.getByRole('button', { name: 'AI models', pressed: true }))
-
-      expect(router.state.historyAction).toBe('POP')
-    })
-
-    it('opens the Sources tab\'s first section for ?tab=sources (no longer the pre-5.09 Source policies)', async () => {
-      const router = mountAt('/admin?tab=sources')
-
-      expect(screen.getByRole('tab', { name: 'Source settings' })).toHaveAttribute('aria-selected', 'true')
-      expect(screen.queryByTestId('source-policies-section')).not.toBeInTheDocument()
-      await waitFor(() => expect(router.state.location.search).toBe('?tab=sources&section=plugins'))
-    })
-
-    it('keeps ?review= (the review modal) through a canonical redirect and a tab switch', async () => {
-      const user = userEvent.setup()
-      const router = mountAt('/admin?tab=version&review=fb_1')
-      await waitFor(() => expect(router.state.location.search).toBe('?review=fb_1&tab=system&section=version'))
-      await user.click(screen.getByRole('button', { name: 'Taxonomy', pressed: false }))
-      expect(new URLSearchParams(router.state.location.search).get('review')).toBe('fb_1')
-    })
-
-    it('leaves a canonical link as it is', () => {
-      const router = mountAt('/admin?tab=sources&section=inbox')
-
-      expect(screen.getByTestId('email-inbox-card')).toBeInTheDocument()
-      expect(router.state.historyAction).toBe('POP')
-    })
+    expect(visited).toStrictEqual(['/admin/sources/plugins', '/admin/system/logs', '/admin/general'])
+    expect(screen.getByRole('tab', { name: 'General', selected: true })).toHaveFocus()
   })
 
-  describe('brand tab - API configuration section', () => {
-    it('displays API Configuration heading in development mode', () => {
-      // In vitest, import.meta.env.DEV is true by default.
-      renderSettings()
-
-      // Assert it renders with the same query we use in the production test —
-      // this proves the query WOULD find it if present.
-      expect(screen.getByText('API Configuration')).toBeInTheDocument()
-    })
-
-    it('shows Connected indicator when API is configured', () => {
-      renderSettings()
-
-      expect(screen.getByText(/Connected/i)).toBeInTheDocument()
-    })
-
-    it('expands API config when clicked', async () => {
-      const user = userEvent.setup()
-      renderSettings()
-
-      // Click to expand API config
-      await user.click(screen.getByText('API Configuration'))
-
-      expect(screen.getByPlaceholderText(/your-api-id.execute-api/i)).toBeInTheDocument()
-    })
-  })
-
-  describe('brand tab - API configuration section (production mode gate)', () => {
-    afterEach(() => {
-      // Restore any stubbed env vars so later tests in this file always run
-      // under the default (DEV = true) Vitest environment.
-      vi.unstubAllEnvs()
-    })
-
-    it('hides API Configuration section when import.meta.env.DEV is false', () => {
-      vi.stubEnv('DEV', false)
-
-      renderSettings()
-
-      // The editable endpoint field must NOT be present in a production build.
-      expect(screen.queryByText('API Configuration')).not.toBeInTheDocument()
-      // The URL input is definitely absent.
-      expect(screen.queryByPlaceholderText(/your-api-id.execute-api/i)).not.toBeInTheDocument()
-    })
-
-    it('shows API Configuration section when import.meta.env.DEV is true', () => {
-      // Confirm positive case with the same query, proving the test is not vacuous.
-      vi.stubEnv('DEV', true)
-
-      renderSettings()
-
-      expect(screen.getByText('API Configuration')).toBeInTheDocument()
-    })
-
-    /**
-     * The claim of the fix, asserted end-to-end rather than inferred from three
-     * files: in a production build there is no path from user input to a
-     * persisted endpoint, because the only control that could originate one is
-     * not rendered.
-     *
-     * The layers below this still matter — a stale value persisted by a pre-fix
-     * build reaches `setConfig` and `getAuthHeaders` without passing through
-     * any UI — so this is not an argument that layer 2 is dead code.
-     */
-    it('offers no control that can originate an endpoint in a production build', async () => {
-      vi.stubEnv('DEV', false)
-      const user = userEvent.setup()
-
-      renderSettings()
-
-      // No editable endpoint control is rendered, nor the disclosure that
-      // reveals one. Asserting the disclosure matters: the section is collapsed
-      // by default when an endpoint is already set, so checking only for the
-      // input would pass even with the gate removed.
-      expect({
-        disclosure: screen.queryByText('API Configuration'),
-        endpointInput: screen.queryByPlaceholderText(/your-api-id.execute-api/i),
-        anyUrlInput: document.querySelector('input[type="url"]'),
-      }).toStrictEqual({ disclosure: null, endpointInput: null, anyUrlInput: null })
-
-      // Saving brand fields still works and carries only the endpoint the app
-      // already held — never a user-originated one.
-      await user.click(screen.getByRole('button', { name: /Save Changes/i }))
-
-      await expectBrandWrittenLocally()
-      // Only the writes that carry an endpoint are relevant; brand-only writes
-      // omit the field entirely and leave the persisted value untouched.
-      const writtenEndpoints = mockSetConfig.mock.calls
-        .map(([written]) => written.apiEndpoint)
-        .filter((endpoint) => endpoint !== undefined)
-      // At least one write carried an endpoint, and every one carried the held value.
-      expect(new Set(writtenEndpoints)).toStrictEqual(new Set(['https://api.example.com']))
-    })
-  })
-
-  describe('brand tab - brand configuration section', () => {
-    it('displays Brand Configuration heading', () => {
-      renderSettings()
-      
-      expect(screen.getByText('Brand Configuration')).toBeInTheDocument()
-    })
-
-    it('displays brand name input', () => {
-      renderSettings()
-      
-      expect(screen.getByPlaceholderText(/Your Brand Name/i)).toBeInTheDocument()
-    })
-
-    it('shows synced indicator when API endpoint is configured', async () => {
-      renderSettings()
-      
-      expect(await screen.findByText(/Synced to backend/i)).toBeInTheDocument()
-    })
-
-    it('shows an error with retry instead of "synced" when the brand load fails', async () => {
-      mockGetBrandSettings.mockRejectedValue(new Error('boom'))
-      const user = userEvent.setup()
-      renderSettings()
-
-      expect(await screen.findByText(/Couldn’t load brand settings/i)).toBeInTheDocument()
-      expect(screen.getByText(/Not synced/i)).toBeInTheDocument()
-      expect(screen.queryByText(/Synced to backend/i)).not.toBeInTheDocument()
-
-      mockGetBrandSettings.mockResolvedValue({ brand_name: 'Recovered' })
-      await user.click(screen.getByRole('button', { name: /Retry/i }))
-      expect(await screen.findByText(/Synced to backend/i)).toBeInTheDocument()
-    })
-
-    it('reports a failed save instead of "Saved!"', async () => {
-      mockSaveBrandSettings.mockRejectedValue(new Error('nope'))
-      const user = userEvent.setup()
-      renderSettings()
-
-      await user.click(screen.getByRole('button', { name: /Save Changes/i }))
-
-      expect(await screen.findByText(/Couldn’t save to the server/i)).toHaveAttribute('role', 'alert')
-      expect(screen.queryByText(/Saved!/i)).not.toBeInTheDocument()
-    })
-  })
-
-  describe('brand tab - software settings only (docs/account-vs-admin.md)', () => {
-    it('no longer carries the Danger zone: resetting local settings moved to Account → This browser', () => {
-      renderSettings()
-      expect([screen.queryByText('Danger Zone'), screen.queryByRole('button', { name: /Reset Settings/i })]).toStrictEqual([null, null])
-    })
-  })
-
-  describe('save functionality', () => {
-    it('saves settings when Save Changes is clicked', async () => {
-      await renderAndSave()
-
-      await expectBrandWrittenLocally()
-      await waitFor(() => {
-        expect(mockSaveBrandSettings).toHaveBeenCalledWith({
-          brand_name: 'Test Brand',
-          brand_handles: ['@testbrand'],
-          hashtags: ['#testbrand'],
-          urls_to_track: ['https://example.com'],
-        })
-      })
-    })
-
-    it('shows Saved! message after successful save', async () => {
-      await renderAndSave()
-
-      await waitFor(() => {
-        expect(screen.getByText(/Saved!/i)).toBeInTheDocument()
-      })
-    })
-
-    it('shows Saving... while save is in progress', async () => {
-      mockSaveBrandSettings.mockReturnValue(new Promise(() => {}))
-
-      await renderAndSave()
-
-      await waitFor(() => {
-        expect(screen.getByText(/Saving.../i)).toBeInTheDocument()
-      })
-    })
-  })
-
-  describe('form inputs', () => {
-    it('updates brand name when typed', async () => {
-      const user = userEvent.setup()
-      
-      renderSettings()
-      
-      const input = screen.getByPlaceholderText(/Your Brand Name/i)
-      await user.type(input, ' Updated')
-      
-      expect(input).toHaveValue('Test Brand Updated')
-    })
-
-    it('updates API endpoint when expanded and typed', async () => {
-      const user = userEvent.setup()
-      
-      renderSettings()
-      
-      // Expand API config first
-      await user.click(screen.getByText('API Configuration'))
-      
-      const input = screen.getByPlaceholderText(/your-api-id.execute-api/i)
-      await user.clear(input)
-      await user.type(input, 'https://new-api.example.com')
-      
-      expect(input).toHaveValue('https://new-api.example.com')
-    })
-  })
-
-  describe('backend settings sync', () => {
-    it('fetches brand settings from backend on mount', async () => {
-      renderSettings()
-      
-      await waitFor(() => {
-        expect(mockGetBrandSettings).toHaveBeenCalledWith()
-      })
-    })
-
-    it('shows loading indicator while fetching settings', () => {
-      mockGetBrandSettings.mockReturnValue(new Promise(() => {}))
-      
-      renderSettings()
-      
-      expect(screen.getByText(/Loading settings/i)).toBeInTheDocument()
-    })
+  it('offers the same tabs as a select (the phone layout), which opens the one chosen', async () => {
+    const { user, at } = mount('/admin/general')
+    const select = screen.getByRole('combobox', { name: 'Administration tabs' })
+    await waitFor(() => { expect(within(select).getAllByRole('option').map((option) => option.textContent)[1]).toBe('Sources (1)') })
+    await user.selectOptions(select, 'ai')
+    await waitFor(() => { expect(at()).toBe('/admin/ai') })
+    expect(screen.getByTestId('ai-model-section')).toBeInTheDocument()
   })
 })
 
-/** A fresh copy of the page whose `useIsAdmin` answers `isAdmin`. */
-async function importSettingsAs(isAdmin: boolean) {
-  vi.resetModules()
-  vi.doMock('../../store/authStore', () => ({ useIsAdmin: () => isAdmin }))
-  return (await import('./Settings')).default
-}
-
-describe('Settings without admin access', () => {
-  beforeEach(() => {
-    vi.clearAllMocks()
-    mockGetBrandSettings.mockResolvedValue({
-      brand_name: 'Test Brand',
-      brand_handles: [],
-      hashtags: [],
-      urls_to_track: [],
-    })
-    
-    vi.doMock('../../store/authStore', () => ({
-      useIsAdmin: vi.fn(() => false),
-    }))
-  })
-
-  it('shows a non-admin General, Sources, Taxonomy, AI models and System only', async () => {
-    const SettingsNonAdmin = await importSettingsAs(false)
-
-    renderSettings(<SettingsNonAdmin />)
-
-    expect(tabLabels()).toStrictEqual(['General', 'Sources', 'Taxonomy', 'AI models', 'System'])
+describe('a tab with sections', () => {
+  it('shows the section switch, a tablist named by the tab, and the open section in its panel', async () => {
+    const { user, at } = mount('/admin/sources/plugins')
+    const switcher = screen.getByRole('tablist', { name: 'Sources' })
+    expect(within(switcher).getAllByRole('tab').map((tab) => tab.textContent)).toStrictEqual(['Source settings', 'Integrations', 'Email inbox', 'Radar'])
+    expect(screen.getByRole('tabpanel', { name: 'Source settings' })).toContainElement(screen.getByTestId('data-sources-page'))
+    await user.click(within(switcher).getByRole('tab', { name: 'Radar' }))
+    await waitFor(() => { expect(at()).toBe('/admin/sources/radar') })
+    expect(screen.getByTestId('radar')).toBeInTheDocument()
   })
 
   it.each([
-    ['Sources', 'source-card-webscraper'],
-    ['Taxonomy', 'categories-manager'],
-    ['System', 'logs-section'],
-  ])('opens %s for a non-admin on its one open section, with no section switch', async (tab, testId) => {
-    const SettingsNonAdmin = await importSettingsAs(false)
-    await openTab(tab, <SettingsNonAdmin />)
-
+    ['/admin/sources/integrations', 'integrations'],
+    ['/admin/sources/inbox', 'email-inbox'],
+    ['/admin/taxonomy/categories', 'categories-section'],
+    ['/admin/taxonomy/dimensions', 'dimensions-section'],
+    ['/admin/access/policies', 'source-policies'],
+    ['/admin/access/boards', 'boards-section'],
+    ['/admin/system/logs', 'logs-section'],
+    ['/admin/system/version', 'version-section'],
+  ])('%s shows its section', (path, testId) => {
+    mount(path)
     expect(screen.getByTestId(testId)).toBeInTheDocument()
-    expect(screen.queryByRole('tablist')).not.toBeInTheDocument()
   })
 
-  it('opens Logs, not Version, for a ?tab=version deep link from a non-admin', async () => {
-    const SettingsNonAdmin = await importSettingsAs(false)
-
-    renderSettings(<SettingsNonAdmin />, '/admin?tab=version')
-
-    expect(screen.queryByTestId('version-section')).not.toBeInTheDocument()
-    expect(screen.getByTestId('logs-section')).toBeInTheDocument()
+  it('heads Users with its card and opens the person the path names', () => {
+    mount('/admin/access/users/u-1')
+    expect(screen.getByRole('heading', { level: 2, name: 'User Administration' })).toBeInTheDocument()
+    expect(screen.getByTestId('user-admin')).toHaveTextContent('open: u-1')
   })
 
-  // PUT /settings/brand is admin-only (#242): the brand profile is shared deployment config.
-  it('shows the brand form read-only to a non-admin', async () => {
-    const SettingsNonAdmin = await importSettingsAs(false)
-
-    renderSettings(<SettingsNonAdmin />)
-
-    expect(await screen.findByText(/Only admins can change the brand configuration/)).toBeInTheDocument()
-    for (const label of [/Brand Name/, /Brand Handles/, /Hashtags to Track/, /URLs to Track/]) {
-      expect(screen.getByLabelText(label)).toBeDisabled()
-    }
+  it('focuses the card the hash names', async () => {
+    mount('/admin/general#theme')
+    await waitFor(() => { expect(document.activeElement).toHaveAttribute('id', 'admin-card-theme') })
   })
 
-  it('disables Save for a non-admin, so the brand is never saved', async () => {
-    const SettingsNonAdmin = await importSettingsAs(false)
-    const user = userEvent.setup()
+  it("leads a 7.54.00 address to its new place (a bookmark of People's editor)", async () => {
+    const { at } = mount('/admin/people/u-1')
+    await waitFor(() => { expect(at()).toBe('/admin/access/users/u-1') })
+    expect(screen.getByRole('tab', { name: /Privacy & access/, selected: true })).toBeInTheDocument()
+  })
+})
 
-    renderSettings(<SettingsNonAdmin />)
-
-    const save = screen.getByRole('button', { name: /Save Changes/i })
-    expect(save).toBeDisabled()
-    expect(save).toHaveAttribute('title', ADMIN_ONLY_TITLE)
-    await user.click(save)
-    expect(mockSaveBrandSettings).not.toHaveBeenCalled()
+describe('needs attention', () => {
+  it('says what on General, by name, with a way to it', async () => {
+    mount('/admin/general')
+    const strip = (await screen.findByRole('heading', { name: 'Needs attention' })).closest('[role="status"]')
+    expect(strip).toHaveTextContent('1 source paused after errors: Web Scraper')
+    expect(strip).toHaveTextContent('1 person has no way of working set')
+    expect(screen.getByRole('link', { name: 'Review sources' })).toHaveAttribute('href', '/admin/sources/plugins')
+    expect(screen.getByRole('link', { name: 'Open Users' })).toHaveAttribute('href', '/admin/access/users')
   })
 
-  it('keeps the brand form editable for an admin', async () => {
-    const SettingsAdmin = await importSettingsAs(true)
+  it('badges the tabs concerned, in words for a screen reader', async () => {
+    mount('/admin/taxonomy/categories')
+    expect(await screen.findByRole('tab', { name: 'Sources, 1 needs attention' })).toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: 'Privacy & access, 1 needs attention' })).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Needs attention' }), 'the strip is General\'s').not.toBeInTheDocument()
+  })
 
-    renderSettings(<SettingsAdmin />)
+  it('counts no way of working on a deployment without the engineering agents, where it changes nothing', async () => {
+    // A person with none saved (u-2) works AI-driven on documents either way; only the engineering agents' dial reads
+    // it, so without them there is nothing to set: no item, no badge on Privacy & access, and no users read for it.
+    auth.engineering = false
+    api.getUsers.mockClear()
+    mount('/admin/taxonomy/categories')
+    expect(await screen.findByRole('tab', { name: 'Sources, 1 needs attention' })).toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: 'Privacy & access' })).toBeInTheDocument()
+    expect(api.getUsers).not.toHaveBeenCalled()
+  })
 
-    expect(screen.getByLabelText(/Brand Name/)).toBeEnabled()
-    expect(screen.getByRole('button', { name: /Save Changes/i })).toBeEnabled()
-    expect(screen.queryByText(/Only admins can change the brand configuration/)).not.toBeInTheDocument()
+  it('counts none from users already read elsewhere either, without the engineering agents', async () => {
+    // (the users list another page read, Users or a category editor, shares the cache: it must not count either)
+    auth.engineering = false
+    const client = createTestQueryClient({ gcTime: Infinity })
+    client.setQueryData(usersKey(), await api.getUsers())
+    mount('/admin/general', client)
+    const strip = (await screen.findByRole('heading', { name: 'Needs attention' })).closest('[role="status"]')
+    expect([strip?.textContent.includes('1 source paused after errors: Web Scraper'),
+      strip?.textContent.includes('no way of working set')]).toStrictEqual([true, false])
+    expect(screen.queryByRole('link', { name: 'Open Users' })).not.toBeInTheDocument()
+  })
+
+  it('still counts it when only the Agents menu is hidden: the engineering agents run over MCP too', async () => {
+    // (auth.agents false: the menu, and the Engineering agents tab, hidden; the deployment's feature on)
+    mount('/admin/taxonomy/categories')
+    expect(await screen.findByRole('tab', { name: 'Privacy & access, 1 needs attention' })).toBeInTheDocument()
+  })
+
+  it('shows nothing when nothing needs it, and counts the AI models this account cannot call', async () => {
+    api.getSourcesStatus.mockResolvedValue({ sources: {} })
+    api.getUsers.mockResolvedValue({ success: true, users: [] })
+    api.getModelCapacity.mockResolvedValue({ models: [{ model_id: 'm', access: { status: 'no_access' } }], image: null })
+    mount('/admin/general')
+    expect(await screen.findByRole('link', { name: 'Open AI models' })).toHaveAttribute('href', '/admin/ai')
+    expect(screen.getByRole('tab', { name: 'Sources' })).toBeInTheDocument()
+  })
+
+  it('says the fine-grained tokens to replace (7.60.00) on General only, linking to Agents → Connections', async () => {
+    auth.agents = true
+    listConnections.mockResolvedValue({ limit: 50, connections: [
+      tokenConnection('c-soon', 'partner-org/sdk', 3), tokenConnection('c-fine', 'partner-org/docs', 60),
+      tokenConnection('c-gone', 'partner-org/cli', 0),
+    ] })
+    mount('/admin/general')
+    // (7.66.00: where each is replaced, Agents → Connections)
+    expect(await screen.findByRole('link', { name: 'Open GitHub connections' })).toHaveAttribute('href', '/agents/connections')
+    expect(screen.getByRole('heading', { name: 'Needs attention' }).closest('[role="status"]'))
+      .toHaveTextContent('2 fine-grained tokens expire soon or need replacing')
+    // (7.71.00: the Engineering agents tab no longer lists them, so its badge counts none)
+    expect(screen.getByRole('tab', { name: 'Engineering agents' })).toBeInTheDocument()
+    expect(screen.queryByRole('tab', { name: /Engineering agents, \d+ needs? attention/ })).not.toBeInTheDocument()
+  })
+
+  it('reads no connections while the Engineering agents tab is hidden', async () => {
+    mount('/admin/general')
+    await screen.findByRole('heading', { name: 'Needs attention' })
+    expect(listConnections).not.toHaveBeenCalled()
+  })
+})
+
+describe('the search in the header', () => {
+  it('jumps to the tab, the section and the card it finds', async () => {
+    const { user, at } = mount('/admin/general')
+    await user.type(screen.getByRole('combobox', { name: 'Search settings' }), 'erase')
+    await user.keyboard('{Enter}')
+    await waitFor(() => { expect(at()).toBe('/admin/access/policies#erasure') })
+    expect(screen.getByTestId('source-policies')).toBeInTheDocument()
+  })
+
+  it('is focused by "/" outside a field, and "/" types into a field', async () => {
+    const { user } = mount('/admin/general')
+    await user.keyboard('/')
+    const search = screen.getByRole('combobox', { name: 'Search settings' })
+    expect(search).toHaveFocus()
+    await user.keyboard('/')
+    expect(search).toHaveValue('/')
+  })
+})
+
+describe('who sees what', () => {
+  it('gives a platform admin inside a workspace, with the engineering agents on, every tab', () => {
+    Object.assign(auth, { isPlatformAdmin: true, agents: true })
+    act(() => setCurrentWorkspace(ACME))
+    mount('/admin/workspaces/settings')
+    expect(tabNames()).toStrictEqual(['General', 'Sources', 'Taxonomy', 'Privacy & access', 'AI models', 'Workspaces', 'Engineering agents', 'System'])
+    expect(within(screen.getByRole('tablist', { name: 'Workspaces' })).getAllByRole('tab').map((tab) => tab.textContent))
+      .toStrictEqual(['This workspace', 'Members', 'All workspaces', 'Costs', 'Deployment brand'])
+    expect(screen.getByTestId('workspace-settings')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Workspaces → This workspace' })).toHaveAttribute('href', '/admin/workspaces/settings')
+  })
+
+  it.each([
+    ['/admin/workspaces/members', 'workspace-members'],
+    ['/admin/workspaces/all', 'platform-workspaces'],
+    ['/admin/workspaces/costs', 'platform-costs'],
+    ['/admin/workspaces/deployment-brand', 'deployment-brand'],
+    ['/admin/agents', 'engineering-agents'],
+  ])('%s shows its section to them', (path, testId) => {
+    Object.assign(auth, { isPlatformAdmin: true, agents: true })
+    act(() => setCurrentWorkspace(ACME))
+    mount(path)
+    expect(screen.getByTestId(testId)).toBeInTheDocument()
+  })
+
+  it('sends a plain administrator\'s Workspaces link to General', async () => {
+    const { at } = mount('/admin/workspaces/all')
+    await waitFor(() => { expect(at()).toBe('/admin/general') })
+  })
+
+  it('leaves anyone else General, Sources, Taxonomy, AI models and System, without the admin-only sections', () => {
+    auth.isAdmin = false
+    mount('/admin/sources/plugins')
+    expect(tabNames()).toStrictEqual(['General', 'Sources', 'Taxonomy', 'AI models', 'System'])
+    expect(screen.queryByRole('tablist', { name: 'Sources' }), 'one section: no switch').not.toBeInTheDocument()
   })
 })

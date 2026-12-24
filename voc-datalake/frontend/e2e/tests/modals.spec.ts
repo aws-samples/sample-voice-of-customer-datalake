@@ -42,7 +42,8 @@ const SESSIONS_TITLE = 'Past conversations'
  */
 const DIALOG = {
   createProject: 'Create New Project',
-  formTemplates: 'Create New Form',
+  // The forms builder's side sheet (ai/ImproveSheet.tsx, feedbackForms.json ai.improve.title).
+  formImprove: 'Improve with AI',
   addSource: ADD_SOURCE_DIALOG,
   // ScraperEditor.tsx: "New Scraper" for a new one, "Edit Scraper" when editing.
   scraperEditor: 'New Scraper',
@@ -73,6 +74,22 @@ async function clickAndDialog(page: Page, trigger: Locator, name: DialogName): P
   return dialog
 }
 
+/** People → the first person's editor sheet (its row's Edit), then "Change access…": Category access over the sheet. */
+async function openCategoryAccess(page: Page): Promise<Locator> {
+  await page.getByRole('button', { name: /^Edit / }).first().click()
+  return clickAndDialog(page, page.getByRole('button', { name: 'Change access…' }), DIALOG.categoryAccess)
+}
+
+/**
+ * The template picker's Blank form, unsaved in the builder, then its "Improve with AI" sheet. Nothing is saved, and
+ * the sheet sends nothing until its Draft changes is pressed.
+ */
+async function openImproveSheet(page: Page): Promise<Locator> {
+  await page.getByRole('button', { name: /^Blank form\b/ }).click()
+  await page.getByRole('button', { name: 'Use this template', exact: true }).click()
+  return clickAndDialog(page, page.getByRole('button', { name: 'Improve with AI', exact: true }), DIALOG.formImprove)
+}
+
 /** "New source" -> a tile of "Add a data source"; the selector closes and the tile's own dialog opens. */
 async function openSourceTile(page: Page, tile: RegExp, name: DialogName): Promise<Locator> {
   const selector = await openSourceMenu(page)
@@ -84,7 +101,7 @@ async function openSourceTile(page: Page, tile: RegExp, name: DialogName): Promi
 
 const CASES: readonly ModalCase[] = [
   { step: 'modal-create-project', path: '/projects', open: (p) => clickAndDialog(p, p.getByRole('button', { name: /^(New Project|Create Project)$/ }).first(), DIALOG.createProject) },
-  { step: 'modal-form-template-wizard', path: '/feedback-forms', open: (p) => clickAndDialog(p, p.getByRole('button', { name: /^(Create Form|Create Your First Form)$/ }).first(), DIALOG.formTemplates) },
+  { step: 'modal-form-improve-sheet', path: '/feedback-forms/new', open: openImproveSheet },
   { step: 'modal-source-template-selector', path: '/scrapers', open: (p) => clickAndDialog(p, p.getByRole('button', { name: NEW_SOURCE, exact: true }), DIALOG.addSource) },
   // Scrapers and imports are admin-only (sourceMenu.ts adminOnly): a user's tiles are disabled,
   // checked by 'modal-source-admin-tiles' below.
@@ -96,7 +113,7 @@ const CASES: readonly ModalCase[] = [
   { step: 'modal-json-upload', path: '/scrapers', adminOnly: true, open: (p) => openSourceTile(p, /^JSON file/, DIALOG.jsonUpload) },
   { step: 'modal-csv-upload', path: '/scrapers', adminOnly: true, open: (p) => openSourceTile(p, /^Spreadsheet \(CSV\)/, DIALOG.csvUpload) },
   { step: 'modal-create-agent', path: '/agents', adminOnly: true, open: (p) => clickAndDialog(p, p.getByRole('button', { name: 'New agent' }).first(), DIALOG.createAgent) },
-  { step: 'modal-category-access', path: '/admin?tab=access&section=users', adminOnly: true, open: (p) => clickAndDialog(p, p.getByRole('button', { name: /category access/i }).first(), DIALOG.categoryAccess) },
+  { step: 'modal-category-access', path: '/admin/access/users', adminOnly: true, open: openCategoryAccess },
   { step: 'popover-time-range-custom', path: '/dashboard', open: (p) => clickAndDialog(p, p.getByRole('button', { name: /^Custom/ }).first(), DIALOG.customRange) },
   {
     step: 'assistant-panel', path: '/dashboard',
@@ -158,7 +175,7 @@ test.describe('modals', () => {
 
 // ------------------------------------------------ template selector: admin-only tiles ----
 
-/** TemplateSelector.tsx: a non-admin's admin-only tile is disabled and titled with this (constants/admin.ts). */
+/** TemplateSelector.tsx: a non-admin's admin-only tile is off (aria-disabled) and described with this (common:adminOnly). */
 const ADMIN_ONLY_TITLE = 'Admin access required'
 /** Plugin tiles only an admin may open (sourceMenu.ts ADMIN_ONLY_PLUGIN_IDS). */
 const ADMIN_ONLY_PLUGIN_IDS: ReadonlySet<string> = new Set(['s3_import'])
@@ -166,8 +183,8 @@ const ADMIN_ONLY_PLUGIN_IDS: ReadonlySet<string> = new Set(['s3_import'])
 const ADMIN_ONLY_TILES = ['Scraper with CSS selectors', 'Paste reviews', 'JSON file', 'Spreadsheet (CSV)'] as const
 
 async function expectAdminOnly(tile: Locator, label: string): Promise<void> {
-  await expect(tile, `${label}: disabled for a non-admin`).toBeDisabled()
-  await expect(tile, `${label}: says why`).toHaveAttribute('title', ADMIN_ONLY_TITLE)
+  await expect(tile, `${label}: off for a non-admin`).toHaveAttribute('aria-disabled', 'true')
+  await expect(tile, `${label}: says why`).toHaveAccessibleDescription(ADMIN_ONLY_TITLE)
 }
 
 test.describe('modals: a non-admin cannot open the admin-only sources', () => {

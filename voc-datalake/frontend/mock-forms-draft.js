@@ -1,14 +1,16 @@
-// The AI draft routes for the dev mock (7.04.00), as the handler answers them: POST /feedback-forms/draft
-// {description, language, channel, base_form?, instruction?} → 202 {success, job_id, status: 'pending'}, and
-// GET /feedback-forms/draft/{job_id} → {success, job_id, job_type, status, …, error, result} (shared/assist_jobs.py
+// The AI draft routes for the dev mock (7.55.00), as the settings API answers them: POST /settings/form-drafts
+// {description, language, channel, base_form?, instruction?, retired_ids?} → 202 {success, job_id, status: 'pending'}, and
+// GET /settings/form-drafts/{job_id} → {success, job_id, job_type, status, …, error, result} (shared/assist_jobs.py
 // `view`), whose result is {success: true, form, notes, warnings} or a refusal {success: false, code: 'invalid_draft'
 // | 'no_model', error, errors?} (contract "Describe it, and the AI builds the form"). It never saves. A mock job ends
 // at once (the first poll finds it completed). A marker in the description or the instruction answers one of the
 // refusals the builder words (UX §12.4):
-//   at the start:  #rate → 429 rate_limited, retry_after 120   #spend → 429 spend_cap
-//                  #aimode → 403 ai_mode (neither of these two is sent by today's API: no spend cap on drafts,
+//   at the start:  #rate → 429 rate_limited, retry_after 120   #role → 403   #spend → 429 spend_cap
+//                  #aimode → 403 ai_mode (neither of these two is sent by today's API: no workspace spend cap,
 //                  and D12 keeps the way of working from gating a draft; the builder still words them)
 //   in the job:    #422 → invalid_draft with the validator's errors   #nomodel → no_model   #500 → the job failed
+//   #slow: the job stays running for SLOW_DRAFT_MS before it completes, so Stop meets a draft still being written
+//   (e2e/tests/feedback-forms-v2.spec.ts)
 // Without a base form it drafts a small reasons form with an https ending button (so the address confirm shows);
 // with one ("Improve with AI") it adds a follow-up question, routes the first option to it and adds a button.
 
@@ -21,8 +23,9 @@ const fail = (status, error, extra = {}) => [status, { success: false, error, ..
 
 const START_REFUSALS = [
   ['#rate', () => fail(429, 'At most 20 AI drafts an hour: try again later', { code: 'rate_limited', retry_after: 120 })],
-  ['#spend', () => fail(429, "This deployment's AI budget for the month is used up.", { code: 'spend_cap' })],
+  ['#spend', () => fail(429, "This workspace's AI budget for the month is used up.", { code: 'spend_cap' })],
   ['#aimode', () => fail(403, 'Your way of working keeps AI from writing forms.', { code: 'ai_mode' })],
+  ['#role', () => fail(403, 'Managing feedback forms needs the editor or admin role in this workspace', { code: 'role' })],
 ];
 const JOB_REFUSALS = [
   ['#422', () => ({ result: { success: false, code: 'invalid_draft', error: "The AI couldn't turn this into a valid form.",
@@ -33,6 +36,8 @@ const JOB_REFUSALS = [
 const JOB_TYPE = 'assist_form_draft';
 /** The mock's draft jobs, by id (a job is read by its starter only in the real API; the mock has one user). */
 const jobs = new Map();
+/** How long a `#slow` draft stays running. */
+const SLOW_DRAFT_MS = 20_000;
 
 // The draft's words in Polish and English; other languages get the English text under their own key.
 const WORDS = {
@@ -99,15 +104,29 @@ function draftForm(language, channel, description) {
   };
 }
 
+/** The follow-up's id: `q_ai_follow_up`, else the first `_<n>` of it that neither the form nor a removed question has
+ * (7.58.01: as the server's id maker reserves the request's `retired_ids`). */
+function followUpId(form, retired) {
+  const taken = new Set([...(Array.isArray(retired) ? retired : []), ...form.questions.map((question) => question.id)]);
+  let id = 'q_ai_follow_up';
+  let n = 2;
+  while (taken.has(id)) {
+    id = `q_ai_follow_up_${n}`;
+    n += 1;
+  }
+  return id;
+}
+
 /** "Improve with AI": the base form with a follow-up after its first question, routed from its first option. */
-function improvedForm(base, language) {
+function improvedForm(base, language, retired) {
   const words = WORDS[language] ?? WORDS.en;
   const form = JSON.parse(JSON.stringify(base));
   const [first, ...rest] = Array.isArray(form.questions) ? form.questions : [];
   if (first === undefined) return form;
-  const followUp = { id: 'q_ai_follow_up', type: 'open_text', required: false, long: false, input_type: 'text', headline: { [form.language ?? language]: words.followUp } };
+  const id = followUpId(form, retired);
+  const followUp = { id, type: 'open_text', required: false, long: false, input_type: 'text', headline: { [form.language ?? language]: words.followUp } };
   const code = first.options?.[0]?.code;
-  const rule = code === undefined ? null : { when: { op: first.type === 'multi_select' ? 'includes_any' : 'equals', value: first.type === 'multi_select' ? [code] : code }, then: { jump_to: 'q_ai_follow_up' } };
+  const rule = code === undefined ? null : { when: { op: first.type === 'multi_select' ? 'includes_any' : 'equals', value: first.type === 'multi_select' ? [code] : code }, then: { jump_to: id } };
   const routed = rule === null ? first : { ...first, logic: [rule, ...(first.logic ?? [])] };
   form.questions = [routed, followUp, ...rest];
   const [ending, ...endings] = Array.isArray(form.endings) ? form.endings : [];
@@ -122,18 +141,18 @@ function draftOutcome(body, description, instruction) {
   const language = LANGUAGES.includes(body.language) ? body.language : 'en';
   const channel = CHANNELS.includes(body.channel) ? body.channel : 'link';
   const base = body.base_form !== null && typeof body.base_form === 'object' ? body.base_form : null;
-  const form = base === null ? draftForm(language, channel, description) : improvedForm(base, language);
+  const form = base === null ? draftForm(language, channel, description) : improvedForm(base, language, body.retired_ids);
   return { result: {
     success: true,
     form,
     notes: base === null
       ? ['The reasons are shuffled for each respondent; "Something else" stays last.']
-      : [{ message: 'I added a follow-up and routed the first option to it.', target: 'q_ai_follow_up' }],
+      : [{ message: 'I added a follow-up and routed the first option to it.', target: form.questions?.[1]?.id ?? 'q_ai_follow_up' }],
     warnings: [{ message: 'An ending button pointed to an http:// address and was replaced: only https is allowed.', target: 'end_thanks' }],
   } };
 }
 
-/** The answer to POST /feedback-forms/draft: [status, payload]; a started job is a 202 with its id. */
+/** The answer to POST /settings/form-drafts: [status, payload]; a started job is a 202 with its id. */
 export function draftAnswer(body) {
   const description = typeof body.description === 'string' ? body.description.trim() : '';
   const instruction = typeof body.instruction === 'string' ? body.instruction.trim() : '';
@@ -150,12 +169,18 @@ export function draftAnswer(body) {
   jobs.set(jobId, {
     job_id: jobId, job_type: JOB_TYPE, status: outcome.failed ? 'failed' : 'completed', created_at: now, updated_at: now,
     completed_at: now, error: outcome.failed ?? null, result: outcome.result ?? null,
+    ...(description.includes('#slow') ? { readyAt: Date.now() + SLOW_DRAFT_MS } : {}),
   });
   return [202, { success: true, job_id: jobId, status: 'pending' }];
 }
 
-/** The answer to GET /feedback-forms/draft/{job_id}: [status, payload]. */
+/** The answer to GET /settings/form-drafts/{job_id}: [status, payload]. */
 export function draftJob(jobId) {
   const job = jobs.get(jobId);
-  return job === undefined ? fail(404, 'Job not found') : [200, { success: true, ...job }];
+  if (job === undefined) return fail(404, 'Job not found');
+  const { readyAt, ...view } = job;
+  if (readyAt !== undefined && Date.now() < readyAt) {
+    return [200, { success: true, ...view, status: 'running', completed_at: null, error: null, result: null }];
+  }
+  return [200, { success: true, ...view }];
 }

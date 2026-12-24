@@ -7,7 +7,7 @@
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import LoadFailed from '../../components/LoadFailed/LoadFailed'
+import ParticipantsReadFailed from './ParticipantsReadFailed'
 import { participantsApi, participantsKeys } from '../../api/participantsApi'
 import type { Ask } from '../../api/participantsSchema'
 import { formatDateTime } from '../../utils/dateUtils'
@@ -43,7 +43,7 @@ export default function AsksList({ projectId = '' }: Readonly<{ projectId?: stri
   const asks = useQuery({ queryKey: participantsKeys.asks(projectId), queryFn: () => participantsApi.getAsks(projectId) })
 
   if (asks.isPending) return <p role="status" className="text-sm text-muted">{t('loading')}</p>
-  if (asks.isError) return <LoadFailed onRetry={() => void asks.refetch()} retrying={asks.isFetching} message={t('asks.loadFailed')} />
+  if (asks.isError) return <ParticipantsReadFailed error={asks.error} onRetry={() => void asks.refetch()} retrying={asks.isFetching} message={t('asks.loadFailed')} />
   return (
     <>
       {asks.data.length === 0 ? <p className="card text-sm text-muted">{t('asks.empty')}</p> : (

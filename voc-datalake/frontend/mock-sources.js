@@ -20,8 +20,10 @@ import {
 import { cursorPage } from './mock-feedback-cursor.js';
 import { REASON_DATA_EXPLORER_EDIT, stampManualEdit } from './mock-edit-stamp.js';
 import { csvUploadCounts, recordImportRun } from './mock-import-history.js';
-import { effectiveBrands, radarBrandError } from './mock-radar-brands.js';
+import { detectColumns, wizardCsvBody } from './mock-import-wizard.js';
+import { effectiveBrands, radarBrandRefusal, workspaceOf } from './mock-radar-brands.js';
 import { SYSTEM_LOG_ROUTES } from './mock-system-logs.js';
+import { isDeploymentMoved, resolve as resolveWorkspace } from './mock-workspaces.js';
 
 const DAY_MS = 86_400_000;
 /** How long a mock scraper / source run stays 'running' before it completes. */
@@ -29,6 +31,12 @@ const RUN_DURATION_MS = 3000;
 /** GET polls a manual-parse job answers 'processing' before 'completed'. */
 const PARSE_POLLS_BEFORE_DONE = 1;
 const MOCK_RAW_BUCKET = 'voc-raw-data-123456789012-us-west-2';
+/** A pasted review, CSV row or JSON item whose text holds this stands for one the entity model could not read under
+ * a redacting source (7.71.04, docs/source-policies.md): it is left out and named in the answer's
+ * `redaction_unavailable: {count, rows}` (its 1-based place in what was sent, the first 100), as the real uploads
+ * answer, so the result's notice can be seen locally. The mock models no redaction otherwise. */
+const UNREADABLE_MARK = '#unreadable';
+const MAX_NAMED_UNREDACTED = 100;
 const MOCK_S3_IMPORT_BUCKET = 'voc-s3-import-123456789012-us-west-2';
 
 // ── Small pure helpers ───────────────────────────────────────────────────────
@@ -37,6 +45,11 @@ const isoAgo = (ms) => new Date(Date.now() - ms).toISOString();
 const fail = (status, error) => [status, { success: false, error }];
 const isPlainObject = (v) => typeof v === 'object' && v !== null && !Array.isArray(v);
 const str = (v) => (typeof v === 'string' ? v : '');
+const unreadable = (text) => str(text).includes(UNREADABLE_MARK);
+/** `manual_import_handler._unredacted`: the left-out rows' answer, nothing when there are none. */
+const unredacted = (rows) => (rows.length ? { redaction_unavailable: { count: rows.length, rows: rows.slice(0, MAX_NAMED_UNREDACTED) } } : {});
+/** The 1-based places of `list`'s entries whose text is unreadable. */
+const unreadablePlaces = (list) => list.flatMap((entry, at) => (unreadable(entry.text) ? [at + 1] : []));
 
 /** `YYYYmmddHHMMSS`, the suffix the real handlers put on an execution id. */
 function stamp(date = new Date()) {
@@ -155,6 +168,18 @@ const rawObjects = new Map(); // key -> { content, contentType, lastModified }
 function putRawObject(_shared, key, content, contentType = 'application/json') {
   // GET /data-explorer/s3 lists this store directly, so a write shows up there.
   rawObjects.set(key, { content, contentType, lastModified: new Date().toISOString() });
+}
+
+/**
+ * Where a manual import's raw archive starts in this store (manual_import_handler.py `raw_root`): `ws/{ws}/` when
+ * X-Workspace-Id names a workspace the caller is an admin of (or enters as a platform admin), the same root the Data
+ * Explorer mock reads there; else the bucket's root. (The mock does not model these routes' workspace refusals: a
+ * header it cannot resolve archives deployment-wide, as before.)
+ */
+function importArchiveRoot({ req, shared }) {
+  if (req.headers['x-workspace-id'] === undefined) return '';
+  const entry = resolveWorkspace(req, shared);
+  return entry.refusal || entry.role !== 'admin' ? '' : `${WORKSPACE_FOLDER}/${entry.workspace.id}/`;
 }
 
 function seedRawObjects() {
@@ -474,14 +499,21 @@ function sourceEntry(shared, source) {
 
 const CLOSED_CIRCUIT = Object.freeze({ tripped: false, tripped_at: null, failure_count: 0, last_error: null });
 
-// Enable also closes the breaker (the real route deletes the TRIPPED row first).
+// The plugins whose manifests declare no schedule (no rule exists): integrations_handler NO_SCHEDULE.
+const UNSCHEDULED_SOURCES = new Set(['s3_import', 'synthetic_reviews']);
+const NO_SCHEDULE = 'This plugin has no schedule: it runs when started (Run now, or an upload for the S3 import).';
+
+// Enable also closes the breaker (the real route deletes the TRIPPED row first), before the move into default; after
+// it the breaker is default's and an enable leaves it (`circuit_reset: false`, no circuit: integrations_handler.py).
 function toggleSource({ shared }, source, action) {
   const error = sourceError(source);
   if (error) return fail(400, error);
+  if (UNSCHEDULED_SOURCES.has(source)) return fail(400, NO_SCHEDULE);
   const enabled = action === 'enable';
   const entry = sourceEntry(shared, source);
   entry.enabled = enabled;
   if (!enabled) return [200, { success: true, source, enabled }];
+  if (isDeploymentMoved()) return [200, { success: true, source, enabled, circuit_reset: false }];
   entry.circuit = { ...CLOSED_CIRCUIT };
   return [200, { success: true, source, enabled, circuit: { ...CLOSED_CIRCUIT } }];
 }
@@ -499,17 +531,38 @@ function resetSource({ shared }, source) {
 // ("<target>: blocked by <vendor>" on a completed run), so the card's error line shows.
 const RUN_ERRORS = { web_reviews: ['Yelp - Acme: blocked by DataDome'] };
 
-function runSource({ shared }, source) {
+// run_rows.run_app_id_error: 1-2048 characters, no control characters.
+const RUN_APP_ID_RE = /^[^\u0000-\u001f\u007f]{1,2048}$/;
+const RUN_APP_ID_ERROR = 'app_id must be 1-2048 characters without control characters: the app, package or review page the run is for';
+
+/** A run's errors: a review page whose site blocks browsers reports it, the way the real ingestor does. */
+function runErrors(source, appId) {
+  if (appId === null) return RUN_ERRORS[source] ?? [];
+  return /yelp\./.test(appId) ? [`${appId}: blocked by DataDome`] : [];
+}
+
+// With `app_id` (one card's Run now) the run is that app's: kept with it so the card reads its own run.
+function runSource({ shared }, source, body = {}) {
   const error = sourceError(source);
   if (error) return fail(400, error);
+  const appId = body.app_id ? body.app_id : null;
+  if (appId !== null && (typeof appId !== 'string' || !RUN_APP_ID_RE.test(appId))) return fail(400, RUN_APP_ID_ERROR);
   const startedAt = new Date();
-  const executionId = `run_${source}_${stamp(startedAt)}`;
-  const record = { source, execution_id: executionId, status: 'running', started_at: startedAt.toISOString(), items_found: 0, errors: [] };
+  const executionId = `run_${source}_${stamp(startedAt)}_${randomBytes(4).toString('hex')}`;
+  const record = {
+    source, execution_id: executionId, status: 'running', started_at: startedAt.toISOString(), items_found: 0, errors: [],
+    ...(appId === null ? {} : { app_id: appId }),
+  };
   shared.mockSourceRunStatuses[source] = record;
+  if (appId !== null) shared.mockSourceRuns.unshift(record);
   later(() => {
+    const errors = runErrors(source, appId);
+    // A blocked page reads nothing; any other run finds a few reviews (synthetic: its five).
+    const blocked = errors.length > 0 && appId !== null;
+    const found = blocked ? 0 : 12;
     Object.assign(record, {
       status: 'completed', completed_at: new Date().toISOString(),
-      items_found: source === 'synthetic_reviews' ? 5 : 12, errors: RUN_ERRORS[source] ?? [],
+      items_found: source === 'synthetic_reviews' ? 5 : found, errors,
     });
   });
   return [200, { success: true, message: `Triggered ${source} ingestor`, source, execution_id: executionId }];
@@ -669,7 +722,8 @@ function missingDatesError(reviews) {
   return null;
 }
 
-function confirmImport({ shared }, body) {
+function confirmImport(ctx, body) {
+  const { shared } = ctx;
   const jobId = body.job_id;
   const reviews = Array.isArray(body.reviews) ? body.reviews : [];
   if (!jobId) return fail(400, 'Job ID is required');
@@ -678,13 +732,20 @@ function confirmImport({ shared }, body) {
   if (datesError) return fail(400, datesError);
   const job = parseJobs.get(String(jobId));
   if (!job) return fail(404, 'Job not found');
-  const key = rawKey('manual_import', `${jobId}.json`);
+  // (7.184.00) a paste is imported once: a second confirm is a 409 with the first import's count and time
+  if (job.status === 'imported') {
+    return [409, { success: false, error: 'This paste was imported already. To import a new copy, paste the reviews again.',
+      code: 'paste_imported', ...(job.imported ? { imported: job.imported } : {}) }];
+  }
+  const key = importArchiveRoot(ctx) + rawKey('manual_import', `${jobId}.json`);
   const finalReviews = reviews.map((r) => pick(r, ['text', 'rating', 'author', 'date', 'title']));
   putRawObject(shared, key, JSON.stringify({
     job_id: jobId, source_url: job.source_url, source_origin: job.source_origin, raw_text: job.raw_text,
     llm_response: { reviews: job.reviews }, final_reviews: finalReviews, imported_at: new Date().toISOString(),
   }));
-  for (const review of finalReviews) {
+  const leftOut = unreadablePlaces(finalReviews);
+  const kept = finalReviews.filter((review) => !unreadable(review.text));
+  for (const review of kept) {
     processImported(shared, {
       source_platform: 'manual_import', source_channel: job.source_origin, text: str(review.text),
       rating: typeof review.rating === 'number' ? review.rating : null, title: str(review.title), url: job.source_url,
@@ -692,11 +753,13 @@ function confirmImport({ shared }, body) {
     });
   }
   job.status = 'imported';
+  job.imported = { count: kept.length, at: new Date().toISOString() };
   recordImportRun({
-    method: 'paste', source: job.source_origin, counts: { received: finalReviews.length, imported: finalReviews.length },
+    method: 'paste', source: job.source_origin,
+    counts: { received: finalReviews.length, imported: kept.length, skipped: leftOut.length },
     raw_s3_key: `s3://${MOCK_RAW_BUCKET}/${key}`,
   });
-  return [200, { success: true, imported_count: finalReviews.length, s3_uri: `s3://${MOCK_RAW_BUCKET}/${key}` }];
+  return [200, { success: true, imported_count: kept.length, s3_uri: `s3://${MOCK_RAW_BUCKET}/${key}`, ...unredacted(leftOut) }];
 }
 
 function jsonItemErrors(items) {
@@ -715,14 +778,16 @@ function jsonItemErrors(items) {
 }
 
 /**
- * `radar_brand` on an upload (docs/radar.md): a key of the Radar brand list, else 400. A Radar
- * upload's rows go to Radar only, so none of them reaches our own feedback here.
+ * `radar_brand` on an upload (docs/radar.md): a key of the Radar brand list, else 400; inside a workspace a key of
+ * that workspace's own list (7.339.00, `radarBrandRefusal`). A Radar upload's rows go to Radar only, so none of them
+ * reaches our own feedback here.
  */
-function uploadRadarBrand(body, shared) {
+function uploadRadarBrand(body, shared, req) {
   const brand = body.radar_brand;
   if (brand === undefined || brand === null || brand === '') return { brand: null };
-  const error = radarBrandError(brand);
+  const error = radarBrandRefusal(brand, req);
   if (error) return { error };
+  if (workspaceOf(req) !== null) return { brand };
   return effectiveBrands(shared).some((b) => b.key === brand) ? { brand } : { error: `Radar brand ${brand} is not in the brand list` };
 }
 
@@ -734,8 +799,9 @@ function jsonRunOrigin(body, sourceId) {
   return { method: 'assistant', source: label.slice(0, 120).trim() || sourceId };
 }
 
-function jsonUpload({ shared }, body) {
-  const radar = uploadRadarBrand(body, shared);
+function jsonUpload(ctx, body) {
+  const { shared } = ctx;
+  const radar = uploadRadarBrand(body, shared, ctx.req);
   if (radar.error) return fail(400, radar.error);
   const items = body.items;
   if (!Array.isArray(items) || items.length === 0) return fail(400, 'Request must contain a non-empty "items" array');
@@ -744,10 +810,12 @@ function jsonUpload({ shared }, body) {
   if (errors.length) return fail(400, `Validation failed: ${errors.slice(0, 10).join('; ')}`);
   const fields = ['id', 'text', 'rating', 'author', 'user_id', 'title', 'url', 'source', 'source_channel', 'timestamp', 'created_at', 'dimensions', 'tags'];
   const clean = items.map((item) => pick(item, fields));
-  const key = rawKey('json_upload', `${shared.nextMockId('job')}.json`);
+  const key = importArchiveRoot(ctx) + rawKey('json_upload', `${shared.nextMockId('job')}.json`);
   putRawObject(shared, key, JSON.stringify({ items: clean, uploaded_at: new Date().toISOString() }));
   const sourceId = str(body.source_id).trim() || 'manual_import';
-  for (const item of radar.brand ? [] : clean) {
+  const leftOut = unreadablePlaces(clean);
+  const kept = clean.filter((item) => !unreadable(item.text));
+  for (const item of radar.brand ? [] : kept) {
     processImported(shared, {
       source_platform: sourceId, dimensions: item.dimensions, tags: item.tags, source_channel: str(item.source || item.source_channel), text: str(item.text).trim(),
       rating: typeof item.rating === 'number' ? item.rating : null, title: str(item.title), url: str(item.url),
@@ -756,9 +824,11 @@ function jsonUpload({ shared }, body) {
   }
   recordImportRun({
     ...jsonRunOrigin(body, sourceId), source_id: sourceId,
-    counts: { received: items.length, imported: clean.length }, raw_s3_key: `s3://${MOCK_RAW_BUCKET}/${key}`, radar_brand: radar.brand,
+    counts: { received: items.length, imported: kept.length, skipped: leftOut.length }, raw_s3_key: `s3://${MOCK_RAW_BUCKET}/${key}`, radar_brand: radar.brand,
   });
-  return [200, { success: true, imported_count: clean.length, total_items: items.length, s3_uri: `s3://${MOCK_RAW_BUCKET}/${key}` }];
+  return [200, {
+    success: true, imported_count: kept.length, total_items: items.length, s3_uri: `s3://${MOCK_RAW_BUCKET}/${key}`, ...unredacted(leftOut),
+  }];
 }
 
 /**
@@ -909,12 +979,13 @@ function csvItems(csvText, defaultSource, columnMap, dataset = null) {
   return { items, warnings, drops };
 }
 
-function csvUpload({ shared }, body) {
+function csvUpload(ctx, body) {
+  const { shared } = ctx;
   const csvText = body.csv_text;
   const defaultSource = str(body.default_source).trim() || 'csv_upload';
   const sourceId = str(body.source_id).trim() || 'manual_import';
   if (typeof csvText !== 'string' || !csvText.trim()) return fail(400, 'csv_text is required');
-  const radar = uploadRadarBrand(body, shared);
+  const radar = uploadRadarBrand(body, shared, ctx.req);
   if (radar.error) return fail(400, radar.error);
   const dataset = datasetKey(body.dataset_name);
   if (dataset.error) return fail(400, dataset.error);
@@ -934,14 +1005,17 @@ function csvUpload({ shared }, body) {
   if (plan.changed.length && body.apply_updates !== true) {
     return fail(409, `This upload changes ${plan.changed.length} stored row(s): preview it (dry_run) and confirm the updates (apply_updates) to apply them`);
   }
-  return [200, importCsvPlan(shared, { csvText, sourceId, defaultSource, radar, plan, items, warnings, drops, dataset: dataset.key })];
+  return [200, importCsvPlan(shared, {
+    csvText, sourceId, defaultSource, radar, plan, items, warnings, drops, dataset: dataset.key, root: importArchiveRoot(ctx),
+  })];
 }
 
-/** Archive the file, store new rows, apply confirmed updates; unchanged rows are left out. */
-function importCsvPlan(shared, { csvText, sourceId, defaultSource, radar, plan, items, warnings, drops, dataset }) {
-  const key = rawKey('csv_upload', `${shared.nextMockId('job')}.csv`);
+/** Archive the file (under `root`, the request's place), store new rows, apply confirmed updates; unchanged rows are left out. */
+function importCsvPlan(shared, { csvText, sourceId, defaultSource, radar, plan, items, warnings, drops, dataset, root }) {
+  const key = root + rawKey('csv_upload', `${shared.nextMockId('job')}.csv`);
   putRawObject(shared, key, csvText, 'text/csv; charset=utf-8');
-  const fresh = [...plan.v1_rows, ...plan.new];
+  const leftOut = [...plan.v1_rows, ...plan.new].filter((item) => unreadable(item.text)).map((item) => item.row).sort((a, b) => a - b);
+  const fresh = [...plan.v1_rows, ...plan.new].filter((item) => !unreadable(item.text));
   if (!radar.brand) {
     for (const item of fresh) {
       rememberDatasetRow(sourceId, item, processImported(shared, { ...item, source_platform: sourceId, source_channel: item.source }));
@@ -949,68 +1023,123 @@ function importCsvPlan(shared, { csvText, sourceId, defaultSource, radar, plan, 
     plan.changed.forEach(applyDatasetUpdate);
   }
   const queued = fresh.length + plan.changed.length;
-  const result = { success: true, imported_count: queued, total_rows: items.length, s3_uri: `s3://${MOCK_RAW_BUCKET}/${key}` };
-  if (dataset) result.counts = planCounts(plan);
+  const result = { success: true, imported_count: queued, total_rows: items.length, s3_uri: `s3://${MOCK_RAW_BUCKET}/${key}`, ...unredacted(leftOut) };
+  // (7.183.00) The unchanged rows' items link this file: the server queues them in batches; the mock counts them.
+  if (dataset) Object.assign(result, { counts: planCounts(plan), links_queued: plan.unchanged.length });
   if (warnings.length) result.warnings = warnings.slice(0, 20);
   recordImportRun({
     method: 'csv', source: defaultSource, source_id: sourceId, warnings, raw_s3_key: result.s3_uri, radar_brand: radar.brand,
-    counts: csvUploadCounts(items.length, drops),
+    ...(dataset ? { links_queued: plan.unchanged.length } : {}),
+    counts: csvUploadCounts(items.length - leftOut.length, { ...drops, skipped: drops.skipped + leftOut.length }),
   });
   return result;
 }
 
 // ── /s3-import/* (s3_import_handler.py) + the mock presigned PUT ─────────────
 // Every /s3-import/* and /scrapers/manual/* route is ADMIN-ONLY in the real API (module
-// middleware, #242); the mock does not model roles and always
-// answers as the admin the DEV session is.
+// middleware, #242). Since 7.86.00 an /s3-import/* request acts in a PLACE: the workspace X-Workspace-Id names
+// (its `ws/{ws}/` folder on the server; here its own folders, files, upload keys and reprocess runs, kept on the
+// mock workspace, so a `PUT /__mock/workspaces` starts them afresh), for its admins only (mock-workspaces.js
+// `resolve`: a member admin or an entered platform admin; an editor or a viewer 403, an unknown workspace 404); or,
+// without the header, the deployment's (the seeded folders below), whose `admins` the DEV session is. Keys on the
+// wire stay `<source>/<file>` in either place.
 
 const UPLOAD_PATH = '/mock-s3-import-upload/';
+/** The upload URL's place segment for the deployment (a workspace's is its id). */
+const DEPLOYMENT_PLACE = 'deployment';
 const IMPORTABLE_FILE = /\.(csv|json|jsonl)$/;
 const SOURCE_FOLDER = /^[A-Za-z0-9_-]+$/;
 const INVALID_IMPORT_KEY = 'Key is outside the import layout <source>/<file.csv|.json|.jsonl>';
+const INVALID_IMPORT_SOURCE = 'source must be a source folder name (letters, digits, _ and -)';
+const IMPORT_FILE_NOT_FOUND = 'File not found';
+// The handler's RESERVED_SOURCES: `processed` and the workspaces' folder `ws` are no source name.
+const RESERVED_IMPORT_SOURCES = new Set(['processed', 'ws']);
+const reservedSource = (name) => `"${name}" is reserved; choose another source folder`;
+// The handler's upload link lifetimes (7.86.00): a workspace's 15 minutes, the deployment's 2 hours.
+const DEPLOYMENT_UPLOAD_SECONDS = 7200;
+const WORKSPACE_UPLOAD_SECONDS = 900;
 
 /** A control character or a backslash, as the handler's `_UNSAFE_FILENAME_CHARS`. */
 function hasUnsafeKeyChar(key) {
   return [...key].some((ch) => ch === '\\' || ch.charCodeAt(0) < 0x20 || ch.charCodeAt(0) === 0x7f);
 }
 
-/** The handler's `_deletable_key`: exactly `<source>/<file>`, never `processed/`, no `..`. */
+/** The handler's `_deletable_key`: exactly `<source>/<file>`, never `processed/` or `ws/`, no `..`. */
 function isDeletableImportKey(key) {
   if (key.startsWith('/') || key.includes('..') || hasUnsafeKeyChar(key)) return false;
   const parts = key.split('/');
   if (parts.length !== 2) return false;
   const [source, filename] = parts;
-  return SOURCE_FOLDER.test(source) && source !== 'processed' && filename.trim() !== '' && IMPORTABLE_FILE.test(filename);
+  return SOURCE_FOLDER.test(source) && !RESERVED_IMPORT_SOURCES.has(source) && filename.trim() !== ''
+    && IMPORTABLE_FILE.test(filename);
 }
-const importFolders = new Set(['reviews_export', 'support_tickets']);
-const importFiles = new Map([
+/** One place's import state: its source folders, files (key → {size, last_modified}), issued upload keys, runs. */
+function newImportPlace(id, folders = [], files = []) {
+  return { id, folders: new Set(folders), files: new Map(files), uploadKeys: new Set(), runs: new Map() };
+}
+
+// The deployment's place keeps the seeded folders and files; a workspace's starts empty.
+const deploymentImports = newImportPlace(DEPLOYMENT_PLACE, ['reviews_export', 'support_tickets'], [
   ['reviews_export/june_reviews.csv', { size: 48213, last_modified: isoAgo(3 * HOUR_MS) }],
   ['reviews_export/app_store_dump.jsonl', { size: 120488, last_modified: isoAgo(DAY_MS) }],
   ['support_tickets/q2_tickets.json', { size: 9132, last_modified: isoAgo(2 * DAY_MS) }],
   // Already ingested: listed only with ?include_processed=true.
   ['processed/reviews_export/may_reviews.csv', { size: 39950, last_modified: isoAgo(20 * DAY_MS) }],
 ]);
-const issuedUploadKeys = new Set();
+
+const NOT_WORKSPACE_ADMIN = 'Workspace admin access required';
+
+/** A workspace's own import state, on the mock workspace (made on its first request). */
+function workspaceImports(workspace) {
+  workspace.s3Import ??= newImportPlace(workspace.id);
+  return workspace.s3Import;
+}
+
+/**
+ * The place an /s3-import request acts in, or [status, error]: without X-Workspace-Id (or a blank one, as
+ * request_workspace.py reads it) the deployment's; with it the named workspace's, for its admins only.
+ */
+function importPlaceOf({ req, shared }) {
+  const header = req.headers['x-workspace-id'];
+  if (typeof header !== 'string' || header.trim() === '') return { place: deploymentImports };
+  const entry = resolveWorkspace(req, shared);
+  if (entry.refusal) return { refusal: entry.refusal };
+  if (entry.role !== 'admin') return { refusal: [403, NOT_WORKSPACE_ADMIN] };
+  return { place: workspaceImports(entry.workspace) };
+}
+
+/** The places an upload URL was issued in, by its first segment (the browser's PUT carries no workspace header). */
+const uploadPlaces = new Map([[DEPLOYMENT_PLACE, deploymentImports]]);
+
+/** `handler(place, ctx, ...rest)` in the request's place; a refusal answers instead. */
+const inImportPlace = (handler) => (ctx, ...rest) => {
+  const found = importPlaceOf(ctx);
+  return found.refusal ? fail(found.refusal[0], found.refusal[1]) : handler(found.place, ctx, ...rest);
+};
+
 const safeName = (value, pattern) => value.replace(pattern, '_');
 
-function listImportSources() {
-  const sources = [...importFolders].filter((f) => f !== 'processed').sort()
+function listImportSources(place) {
+  const sources = [...place.folders].filter((f) => !RESERVED_IMPORT_SOURCES.has(f)).sort()
     .map((name) => ({ name, display_name: `S3 - ${name}` }));
   return [200, { sources, bucket: MOCK_S3_IMPORT_BUCKET }];
 }
 
-function createImportSource(_ctx, body) {
+function createImportSource(place, _ctx, body) {
   const name = str(body.name).trim();
   if (!name) return fail(400, 'Source name is required');
   const safe = safeName(name, /[^a-zA-Z0-9_-]/g);
-  importFolders.add(safe);
+  if (RESERVED_IMPORT_SOURCES.has(safe)) return fail(400, reservedSource(safe));
+  place.folders.add(safe);
   return [200, { success: true, source: { name: safe, display_name: `S3 - ${safe}` } }];
 }
 
-function listImportFiles({ url }) {
+function listImportFiles(place, { url }) {
   const source = url.searchParams.get('source') ?? '';
   const includeProcessed = (url.searchParams.get('include_processed') ?? 'false').toLowerCase() === 'true';
-  const files = [...importFiles.entries()]
+  // A folder name only, as the handler's `list_files` (400 otherwise).
+  if (source && (!SOURCE_FOLDER.test(source) || source === 'ws')) return fail(400, INVALID_IMPORT_SOURCE);
+  const files = [...place.files.entries()]
     .filter(([key]) => (!source || key.startsWith(`${source}/`)) && IMPORTABLE_FILE.test(key))
     .filter(([key]) => includeProcessed || !key.startsWith('processed/'))
     .sort(([a], [b]) => a.localeCompare(b))
@@ -1024,63 +1153,70 @@ function listImportFiles({ url }) {
   return [200, { files, bucket: MOCK_S3_IMPORT_BUCKET }];
 }
 
-function uploadUrl({ req }, body) {
+function uploadUrl(place, { req }, body) {
   const filename = str(body.filename).trim();
   const source = (str(body.source) || 'default').trim();
   if (!filename) return fail(400, 'Filename is required');
   if (!IMPORTABLE_FILE.test(filename)) return fail(400, 'Only CSV, JSON, and JSONL files are supported');
   const safeSource = safeName(source, /[^a-zA-Z0-9_-]/g);
   const key = `${safeSource}/${safeName(filename, /[^a-zA-Z0-9_.-]/g)}`;
-  if (safeSource === 'processed') return fail(400, '"processed" is reserved; choose another source folder');
+  if (RESERVED_IMPORT_SOURCES.has(safeSource)) return fail(400, reservedSource(safeSource));
   // Create-only, like the handler: an existing key is a 409, never an overwrite.
-  if (importFiles.has(key)) return fail(409, `A file named ${key} already exists. Delete it first to upload it again.`);
-  issuedUploadKeys.add(key);
+  if (place.files.has(key)) return fail(409, `A file named ${key} already exists. Delete it first to upload it again.`);
+  place.uploadKeys.add(key);
+  uploadPlaces.set(place.id, place);
   const host = req.headers.host ?? 'localhost:3001';
   const contentType = str(body.content_type) || 'application/octet-stream';
   return [200, {
-    success: true, upload_url: `http://${host}${UPLOAD_PATH}${encodeURIComponent(key)}`,
-    key, bucket: MOCK_S3_IMPORT_BUCKET, expires_in: 7200,
+    success: true,
+    // The place is in the URL, as the real one is signed for its `ws/{ws}/` object.
+    upload_url: `http://${host}${UPLOAD_PATH}${encodeURIComponent(place.id)}/${encodeURIComponent(key)}`,
+    key, bucket: MOCK_S3_IMPORT_BUCKET,
+    expires_in: place.id === DEPLOYMENT_PLACE ? DEPLOYMENT_UPLOAD_SECONDS : WORKSPACE_UPLOAD_SECONDS,
     upload_headers: { 'Content-Type': contentType, 'If-None-Match': '*' },
   }];
 }
 
-/** The browser's PUT to the "presigned" URL: drain it, then list the object. */
-function receiveUpload({ req, res }, key) {
+/** The browser's PUT to the "presigned" URL: drain it, then list the object in the place it was issued in. */
+function receiveUpload({ req, res }, placeId, key) {
+  const place = uploadPlaces.get(placeId);
   let size = 0;
   req.on('data', (chunk) => { size += chunk.length; });
   req.on('error', () => res.destroy());
   req.on('end', () => {
-    if (!issuedUploadKeys.has(key)) {
+    if (place === undefined || !place.uploadKeys.has(key)) {
       // S3 refuses a PUT whose signature it did not issue.
       res.writeHead(403);
       res.end(JSON.stringify({ success: false, error: 'SignatureDoesNotMatch' }));
       return;
     }
-    if (importFiles.has(key)) {
+    if (place.files.has(key)) {
       // The URL is signed with If-None-Match: *, so S3 refuses an object that appeared meanwhile.
       res.writeHead(412);
       res.end(JSON.stringify({ success: false, error: 'PreconditionFailed' }));
       return;
     }
-    importFiles.set(key, { size, last_modified: new Date().toISOString() });
-    importFolders.add(key.split('/')[0]);
+    place.files.set(key, { size, last_modified: new Date().toISOString() });
+    place.folders.add(key.split('/')[0]);
     res.writeHead(200);
     res.end();
   });
   return null;
 }
 
-function deleteImportFile(_ctx, key) {
+function deleteImportFile(place, _ctx, key) {
   if (!isDeletableImportKey(key)) return fail(400, INVALID_IMPORT_KEY);
-  importFiles.delete(key); // delete_object is idempotent: a missing key also succeeds
+  // As the handler (7.86.00): a key that holds no file is a 404 that writes nothing (no delete marker).
+  if (!place.files.has(key)) return fail(404, IMPORT_FILE_NOT_FOUND);
+  place.files.delete(key);
   return [200, { success: true, deleted_key: key }];
 }
 
 // POST /s3-import/reprocess + GET /s3-import/reprocess/{run_id} (issue #144): a SOURCE_RUN#s3_import row
-// per run. A run reports `running` for REPROCESS_RUN_MS, then `completed` with a row count from the size.
+// per run, in the request's place (another place's run is a 404). A run reports `running` for REPROCESS_RUN_MS,
+// then `completed` with a row count from the size.
 const REPROCESS_RUN_MS = 1500;
 const MOCK_BYTES_PER_ROW = 400;
-const reprocessRuns = new Map();
 
 /** The handler's `_reprocessable_key`: a staged `<source>/<file>`, or one archived as `processed/<source>/<file>`. */
 function isReprocessableImportKey(key) {
@@ -1099,26 +1235,26 @@ function runView(run) {
   };
 }
 
-function startReprocess(body) {
+function startReprocess(place, _ctx, body) {
   const key = typeof body.key === 'string' ? body.key.trim() : '';
   if (!key) return fail(400, 'key is required');
   if (!isReprocessableImportKey(key)) return fail(400, INVALID_IMPORT_KEY);
-  const file = importFiles.get(key);
+  const file = place.files.get(key);
   if (!file) return fail(404, `File not found: ${key}`);
   if (!file.size) return fail(400, 'The file is empty');
   // The handler's s3_import_runs.refuse_running_duplicate: one live run per file.
-  if ([...reprocessRuns.values()].some((r) => r.key === key && runView(r).status === 'running')) {
+  if ([...place.runs.values()].some((r) => r.key === key && runView(r).status === 'running')) {
     return fail(409, 'This file is already being reprocessed');
   }
   // The real id: shared/ids.py timestamped_id ('<prefix>_<UTC YYYYmmddHHMMSS>_<8 hex>').
   const stamp = new Date().toISOString().replace(/\D/g, '').slice(0, 14);
   const run = { run_id: `run_s3_import_${stamp}_${randomBytes(4).toString('hex')}`, key, size: file.size, startedMs: Date.now() };
-  reprocessRuns.set(run.run_id, run);
+  place.runs.set(run.run_id, run);
   return [202, { success: true, run: runView(run) }];
 }
 
-function getReprocessRun(_ctx, runId) {
-  const run = reprocessRuns.get(runId);
+function getReprocessRun(place, _ctx, runId) {
+  const run = place.runs.get(runId);
   return run ? [200, { run: runView(run) }] : fail(404, 'Run not found');
 }
 
@@ -1135,6 +1271,78 @@ function trimSlashes(text) {
   while (start < end && text[start] === '/') start += 1;
   while (end > start && text[end - 1] === '/') end -= 1;
   return text.slice(start, end);
+}
+
+// The Data Explorer per place (data_explorer_handler.py, the S3 import's resolution above): without X-Workspace-Id
+// the deployment's objects, where the workspaces' `ws/` folder is never reached; with it the named workspace's own
+// (`ws/{ws}/…` in the bucket), for its admins only, every prefix and key relative to its root, written under raw/ only.
+const WORKSPACE_FOLDER = 'ws';
+const WORKSPACES_FOLDER = "The ws/ folder holds the workspaces' own data: open the workspace to browse its files";
+const INVALID_PATH = 'The path must be folder and file names separated by single slashes';
+const WORKSPACE_READ_ONLY = 'In a workspace, Data Explorer creates files under raw/ only; the other folders are read-only';
+/** The deployment's read-only prefixes, `_reject_read_only_prefix`'s order and text. */
+const READ_ONLY_PREFIXES = [
+  ['prototypes/', 'Generated prototypes are read-only in Data Explorer'],
+  ['silver/', 'Feedback history (silver/) is read-only in Data Explorer'],
+  ['engineering/', 'Engineering files (engineering/) are read-only in Data Explorer'],
+];
+
+/** A place: where its objects start in the one raw store (the bucket's root, or `ws/{ws}/`). */
+const deploymentExplorer = { inWorkspace: false, root: '' };
+
+/** A workspace's place; its first request seeds one fictional review under its raw/ (the bucket's `ws/{ws}/raw/`). */
+function workspaceExplorer(workspace) {
+  const root = `${WORKSPACE_FOLDER}/${workspace.id}/`;
+  if (!workspace.dataExplorerSeeded) {
+    workspace.dataExplorerSeeded = true;
+    const twoDays = new Date(Date.now() - 2 * DAY_MS);
+    const id = `rev_${workspace.slug}_1`;
+    rawObjects.set(root + rawKey('webscraper', `${id}.json`, twoDays), {
+      contentType: 'application/json', lastModified: twoDays.toISOString(),
+      content: JSON.stringify({
+        id, source_platform: 'webscraper', text: `The ${workspace.name} sizing guide was easy to follow.`,
+        rating: 5, created_at: twoDays.toISOString(),
+      }, null, 2),
+    });
+  }
+  return { inWorkspace: true, root };
+}
+
+/**
+ * The place a /data-explorer request acts in, or [status, error]: without X-Workspace-Id the deployment's; with it
+ * (an empty one is a 400, workspace_request.py) the named workspace's, for its admins only (403), else the one 404.
+ */
+function explorerPlaceOf({ req, shared }) {
+  if (req.headers['x-workspace-id'] === undefined) return { place: deploymentExplorer };
+  const entry = resolveWorkspace(req, shared);
+  if (entry.refusal) return { refusal: entry.refusal };
+  if (entry.role !== 'admin') return { refusal: [403, NOT_WORKSPACE_ADMIN] };
+  return { place: workspaceExplorer(entry.workspace) };
+}
+
+/** `handler(place, ctx, ...rest)` in the request's place; a refusal answers instead. */
+const inExplorerPlace = (handler) => (ctx, ...rest) => {
+  const found = explorerPlaceOf(ctx);
+  return found.refusal ? fail(found.refusal[0], found.refusal[1]) : handler(found.place, ctx, ...rest);
+};
+
+const hasControlChar = (text) => [...text].some((ch) => ch.charCodeAt(0) < 0x20 || ch.charCodeAt(0) === 0x7f);
+
+/**
+ * The 400 text for a prefix or key the place refuses (`_check_path`), else null: on both paths one that is not
+ * plain names (not text, a control character, an empty, `.` or `..` segment); deployment-wide then the ws/ folder.
+ */
+function pathError(place, path) {
+  const plain = typeof path === 'string' && path !== '' && !hasControlChar(path)
+    && path.split('/').every((s) => s !== '' && s !== '.' && s !== '..');
+  if (!plain) return INVALID_PATH;
+  return !place.inWorkspace && path.split('/', 1)[0] === WORKSPACE_FOLDER ? WORKSPACES_FOLDER : null;
+}
+
+/** The 400 text for a write the place refuses: in a workspace anything outside raw/, else the read-only prefixes. */
+function readOnlyError(place, key) {
+  if (place.inWorkspace) return key.startsWith('raw/') ? null : WORKSPACE_READ_ONLY;
+  return READ_ONLY_PREFIXES.find(([prefix]) => key.startsWith(prefix))?.[1] ?? null;
 }
 
 /** GET /data-explorer/buckets, per AVAILABLE_BUCKETS. */
@@ -1169,22 +1377,30 @@ function withRawSummary(file, content) {
  * GET /data-explorer/s3 — list_objects_v2 with Delimiter '/' over the same
  * object store the preview and save routes use, so every listed file previews.
  */
-function listObjects({ url }) {
+function listObjects(place, { url }) {
   const bucketId = url.searchParams.get('bucket') ?? 'raw-data';
+  const trimmed = trimSlashes(url.searchParams.get('prefix') ?? '');
+  // (the empty prefix is the place's own root)
+  const refused = trimmed ? pathError(place, trimmed) : null;
+  if (refused) return fail(400, refused);
   if (!DATA_EXPLORER_BUCKETS.has(bucketId)) {
     return [200, { objects: [], bucket: null, bucketId, prefix: '', error: 'Bucket not configured' }];
   }
-  const trimmed = trimSlashes(url.searchParams.get('prefix') ?? '');
   const prefix = trimmed ? `${trimmed}/` : '';
+  const listed = `${place.root}${prefix}`;
   const folders = new Set();
   const files = [];
-  for (const [key, object] of rawObjects) {
-    if (!key.startsWith(prefix) || key === prefix) continue;
-    const rest = key.slice(prefix.length);
+  for (const [bucketKey, object] of rawObjects) {
+    if (!bucketKey.startsWith(listed) || bucketKey === listed) continue;
+    // The wire names a key without the place's root.
+    const key = bucketKey.slice(place.root.length);
+    const rest = bucketKey.slice(listed.length);
     const slash = rest.indexOf('/');
     if (slash >= 0) folders.add(rest.slice(0, slash));
     else files.push(withRawSummary({ key: rest, fullKey: key, size: Buffer.byteLength(object.content), lastModified: object.lastModified, isFolder: false }, object.content));
   }
+  // Deployment-wide the root's `ws/` is the workspaces' folder: never listed.
+  if (!place.inWorkspace && !prefix) folders.delete(WORKSPACE_FOLDER);
   // Folders first, then case-insensitive by name (the backend's sort key).
   const byName = (a, b) => a.key.toLowerCase().localeCompare(b.key.toLowerCase());
   const objects = [
@@ -1201,11 +1417,13 @@ function bucketKeyError(request) {
   return null;
 }
 
-function previewObject({ url }) {
+function previewObject(place, { url }) {
   const request = { bucket: url.searchParams.get('bucket') ?? undefined, key: url.searchParams.get('key') ?? '' };
   const error = bucketKeyError(request);
   if (error) return error;
-  const object = rawObjects.get(request.key);
+  const refused = pathError(place, request.key);
+  if (refused) return fail(400, refused);
+  const object = rawObjects.get(`${place.root}${request.key}`);
   if (!object) return fail(404, 'File not found');
   let content = object.content;
   try {
@@ -1216,17 +1434,20 @@ function previewObject({ url }) {
   return [200, { content, size: Buffer.byteLength(object.content), contentType: object.contentType, key: request.key }];
 }
 
-function saveObject({ shared }, body) {
+function saveObject(place, { shared }, body) {
   const error = bucketKeyError(body);
   if (error) return error;
-  const key = String(body.key);
-  if (key.startsWith('prototypes/')) return fail(400, 'Generated prototypes are read-only in Data Explorer');
+  // (a key that is not text is the API's INVALID_PATH, never coerced)
+  const key = body.key;
+  const refused = pathError(place, key) ?? readOnlyError(place, key);
+  if (refused) return fail(400, refused);
   const content = isPlainObject(body.content) ? JSON.stringify(body.content, null, 2) : (body.content ?? '');
   if (typeof content !== 'string') return fail(400, 'content must be a string or a JSON object');
-  if (key.startsWith('raw/') && rawObjects.has(key)) {
+  if (key.startsWith('raw/') && rawObjects.has(`${place.root}${key}`)) {
     return fail(409, 'Raw data is immutable: an object already exists at this key under raw/');
   }
-  putRawObject(shared, key, content);
+  putRawObject(shared, `${place.root}${key}`, content);
+  // (the mock keeps one feedback list for every place, as its /feedback does: a synced file lands there)
   const synced = body.sync_to_dynamo === true && (body.bucket ?? 'raw-data') === 'raw-data' && syncToFeedback(shared, content);
   return [200, { success: true, message: 'File saved', key, synced }];
 }
@@ -1283,7 +1504,8 @@ function categoryChange(shared, item, data) {
 const LOST_UPDATE_MESSAGE = 'This review was changed by someone else. Reload and retry.';
 const staleEditor = (item, data) => Object.hasOwn(data, 'updated_at') && (data.updated_at || null) !== (item.updated_at || null);
 
-function saveFeedback({ shared }, body) {
+/** In a workspace the API edits the workspace's own item; the mock's one feedback list serves every place. */
+function saveFeedback(_place, { shared }, body) {
   const feedbackId = body.feedback_id;
   const data = body.data ?? {};
   if (!feedbackId) return fail(400, 'Feedback ID is required');
@@ -1327,7 +1549,7 @@ const ROUTES = [
   ['GET', /^\/feedback\/search$/, 'none', searchFeedback],
   ['PUT', /^\/sources\/([^/]+)\/(enable|disable)$/, 'none', toggleSource],
   ['POST', /^\/sources\/([^/]+)\/reset$/, 'none', resetSource],
-  ['POST', /^\/sources\/([^/]+)\/run$/, 'lenient', (c, source) => runSource(c, source)],
+  ['POST', /^\/sources\/([^/]+)\/run$/, 'lenient', (c, source, body) => runSource(c, source, body)],
   ['POST', /^\/settings\/categories\/generate$/, 'json', (c, body) => c.shared.startOwnerAssistJob('settings', 'assist_categories', generateCategories(c, body))],
   ['GET', /^\/integrations\/status$/, 'none', integrationStatus],
   ['GET', /^\/integrations\/([^/]+)\/credentials$/, 'none', getCredentials],
@@ -1338,22 +1560,24 @@ const ROUTES = [
   ['GET', /^\/scrapers\/manual\/parse\/([^/]+)$/, 'none', parseStatus],
   ['POST', /^\/scrapers\/manual\/confirm$/, 'json', confirmImport],
   ['POST', /^\/scrapers\/manual\/json-upload$/, 'json', jsonUpload],
-  ['POST', /^\/scrapers\/manual\/csv-upload$/, 'json', csvUpload],
+  // The import wizard (7.67.00) sends its `mapping`: served as the `column_map` upload it stands for.
+  ['POST', /^\/scrapers\/manual\/csv-upload$/, 'json', (c, body) => csvUpload(c, wizardCsvBody(body))],
+  ['POST', /^\/scrapers\/manual\/detect$/, 'json', detectColumns],
   ['POST', /^\/scrapers\/([^/]+)\/run$/, 'none', runScraper],
   ['DELETE', /^\/scrapers\/([^/]+)$/, 'none', deleteScraper],
-  ['GET', /^\/s3-import\/sources$/, 'none', listImportSources],
-  ['POST', /^\/s3-import\/sources$/, 'json', createImportSource],
-  ['GET', /^\/s3-import\/files$/, 'none', listImportFiles],
-  ['POST', /^\/s3-import\/upload-url$/, 'json', uploadUrl],
-  ['DELETE', /^\/s3-import\/file\/(.+)$/, 'none', deleteImportFile],
-  ['POST', /^\/s3-import\/reprocess$/, 'json', (_c, body) => startReprocess(body)],
-  ['GET', /^\/s3-import\/reprocess\/([^/]+)$/, 'none', getReprocessRun],
-  ['PUT', /^\/mock-s3-import-upload\/(.+)$/, 'raw', receiveUpload],
-  ['GET', /^\/data-explorer\/buckets$/, 'none', listBuckets],
-  ['GET', /^\/data-explorer\/s3$/, 'none', listObjects],
-  ['GET', /^\/data-explorer\/s3\/preview$/, 'none', previewObject],
-  ['PUT', /^\/data-explorer\/s3$/, 'json', saveObject],
-  ['PUT', /^\/data-explorer\/feedback$/, 'json', saveFeedback],
+  ['GET', /^\/s3-import\/sources$/, 'none', inImportPlace(listImportSources)],
+  ['POST', /^\/s3-import\/sources$/, 'json', inImportPlace(createImportSource)],
+  ['GET', /^\/s3-import\/files$/, 'none', inImportPlace(listImportFiles)],
+  ['POST', /^\/s3-import\/upload-url$/, 'json', inImportPlace(uploadUrl)],
+  ['DELETE', /^\/s3-import\/file\/(.+)$/, 'none', inImportPlace(deleteImportFile)],
+  ['POST', /^\/s3-import\/reprocess$/, 'json', inImportPlace(startReprocess)],
+  ['GET', /^\/s3-import\/reprocess\/([^/]+)$/, 'none', inImportPlace(getReprocessRun)],
+  ['PUT', /^\/mock-s3-import-upload\/([^/]+)\/(.+)$/, 'raw', receiveUpload],
+  ['GET', /^\/data-explorer\/buckets$/, 'none', inExplorerPlace(listBuckets)],
+  ['GET', /^\/data-explorer\/s3$/, 'none', inExplorerPlace(listObjects)],
+  ['GET', /^\/data-explorer\/s3\/preview$/, 'none', inExplorerPlace(previewObject)],
+  ['PUT', /^\/data-explorer\/s3$/, 'json', inExplorerPlace(saveObject)],
+  ['PUT', /^\/data-explorer\/feedback$/, 'json', inExplorerPlace(saveFeedback)],
 ];
 
 function matchRoute(method, pathname) {

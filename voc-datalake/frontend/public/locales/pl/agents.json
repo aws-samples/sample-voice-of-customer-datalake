@@ -1,51 +1,196 @@
 {
   "nav": {
-    "label": "Agenci autonomiczni",
+    "label": "Orkiestracja agentów",
     "needsDecision_one": "{{count, number}} agent wymaga decyzji",
     "needsDecision_other": "{{count, number}} agenta wymaga decyzji",
     "needsDecision_few": "{{count, number}} agenci wymagają decyzji",
     "needsDecision_many": "{{count, number}} agentów wymaga decyzji"
   },
+  "shell": {
+    "title": "Orkiestracja agentów",
+    "subtitle": "Agenci, którzy pracują na Twoim feedbacku i zgłoszeniach z GitHub, w ramach ustalonych budżetów.",
+    "create": "Nowa automatyzacja",
+    "createTitle": "Utwórz automatyzację produktową",
+    "createSubmit": "Utwórz automatyzację",
+    "setupGuideProgress": "Przewodnik konfiguracji · {{done, number}} z {{total, number}} gotowe",
+    "tabs": {
+      "label": "Sekcje orkiestracji agentów",
+      "agents": "Automatyzacje",
+      "runs": "Przebiegi",
+      "skills": "Umiejętności",
+      "spend": "Wydatki",
+      "workflows": "Przepływy",
+      "registry": "Rejestr",
+      "connections": "Połączenia"
+    },
+    "empty": {
+      "runsTitle": "Nie ma jeszcze przebiegów.",
+      "runsHint": "Przebiegi pojawią się tutaj, gdy automatyzacja jakiś uruchomi.",
+      "goToAutomations": "Przejdź do automatyzacji",
+      "runsNeedsYou": "Nic na Ciebie nie czeka.",
+      "runsNeedsYouHint": "Tutaj pojawiają się przebiegi czekające na decyzję człowieka.",
+      "showAllRuns": "Pokaż wszystkie przebiegi"
+    },
+    "counts": {
+      "runs_one": "{{count, number}} czeka na Ciebie",
+      "runs_few": "{{count, number}} czekają na Ciebie",
+      "runs_many": "{{count, number}} czeka na Ciebie",
+      "runs_other": "{{count, number}} czeka na Ciebie",
+      "skills_one": "{{count, number}} do przejrzenia",
+      "skills_few": "{{count, number}} do przejrzenia",
+      "skills_many": "{{count, number}} do przejrzenia",
+      "skills_other": "{{count, number}} do przejrzenia"
+    }
+  },
+  "automations": {
+    "state": {
+      "needs_setup": "Wymaga konfiguracji",
+      "cant_run": "Nie może działać",
+      "paused": "Wstrzymana",
+      "ready": "Gotowa",
+      "enabled": "Włączona",
+      "loading": "Odczytywanie stanu"
+    },
+    "unchecked": "Nie udało się sprawdzić",
+    "reason": {
+      "connection_gone": "Jej połączenie z repozytorium zostało usunięte.",
+      "monthly_cap": "Osiągnięto limit miesięczny: przebiegi czekają do następnego miesiąca.",
+      "daily_cap": "Osiągnięto dzienny limit przebiegów.",
+      "no_owner": "Brak właściciela, w imieniu którego mogłaby działać. Administrator, który ją włączy, zostanie jej właścicielem."
+    },
+    "actions": {
+      "set_up": "Skonfiguruj",
+      "fix": "Napraw",
+      "resume": "Wznów",
+      "enable": "Włącz",
+      "run_now": "Uruchom teraz",
+      "review": "Przejrzyj"
+    },
+    "menu": {
+      "label": "Akcje dla {{name}}",
+      "open": "Otwórz",
+      "editSettings": "Edytuj ustawienia",
+      "changeSetup": "Zmień konfigurację…",
+      "rename": "Zmień nazwę…",
+      "pause": "Wstrzymaj",
+      "resume": "Wznów",
+      "turnOff": "Wyłącz",
+      "runNow": "Uruchom teraz",
+      "allRuns": "Wszystkie przebiegi",
+      "delete": "Usuń…",
+      "archive": "Archiwizuj…"
+    },
+    "columns": {
+      "automation": "Automatyzacja",
+      "status": "Stan",
+      "lastRun": "Ostatni przebieg",
+      "usage": "Użycie"
+    },
+    "activity": {
+      "none": "Jeszcze bez przebiegów",
+      "running": "W toku · rozpoczęty {{when}}",
+      "ended": "{{status}} · {{when}}",
+      "needsDecision": "Wymaga Twojej decyzji",
+      "spentOf": "{{amount}} z {{budget}}",
+      "callsOf": "{{calls, number}} z {{cap, number}} wywołań modelu",
+      "calls_one": "{{calls, number}} wywołanie modelu",
+      "calls_few": "{{calls, number}} wywołania modelu",
+      "calls_many": "{{calls, number}} wywołań modelu",
+      "calls_other": "{{calls, number}} wywołania modelu",
+      "scheduledToday_one": "{{count, number}} zaplanowany przebieg dziś",
+      "scheduledToday_few": "{{count, number}} zaplanowane przebiegi dziś",
+      "scheduledToday_many": "{{count, number}} zaplanowanych przebiegów dziś",
+      "scheduledToday_other": "{{count, number}} zaplanowanego przebiegu dziś"
+    },
+    "notice": {
+      "enabled": "Włączono {{name}}.",
+      "enabledRunsAsYou": "Włączono {{name}}. Działa w Twoim imieniu.",
+      "paused": "Wstrzymano {{name}}: żaden przebieg nie ruszy sam, dopóki jej nie wznowisz.",
+      "resumed": "Wznowiono {{name}}.",
+      "turnedOff": "Wyłączono {{name}}.",
+      "started": "Rozpoczęto przebieg {{name}}.",
+      "saved": "Zapisano konfigurację {{name}}."
+    },
+    "pauseFailed": "Nie udało się wstrzymać ani wznowić automatyzacji.",
+    "groups": {
+      "engineering": {
+        "title": "Automatyzacje inżynierskie",
+        "hint": "Oznaczone zgłoszenie z GitHub staje się pull requestem, który przegląda człowiek: triaż → poprawka lub budowa."
+      },
+      "product": {
+        "title": "Automatyzacje produktowe",
+        "hint": "Nowy feedback staje się zbadanym projektem: persony, PR/FAQ, PRD i prototyp."
+      }
+    },
+    "blocked": {
+      "noConnection": "Te automatyzacje potrzebują połączenia z GitHub.",
+      "connect": "Połącz GitHub"
+    },
+    "firstRun": {
+      "title": "Skonfiguruj pętlę błędów",
+      "body": "Połącz GitHub i potwierdź CI repozytorium, potem włącz triaż, poprawki i budowę. Każdy krok może poczekać.",
+      "start": "Uruchom przewodnik konfiguracji",
+      "skip": "Nie teraz"
+    },
+    "needsYou": {
+      "review": "Przejrzyj",
+      "decision": "Wymaga Twojej decyzji",
+      "decisionLine": "{{name}} · jej ostatni przebieg czeka na Ciebie · {{when}}",
+      "waiting": "Czeka na przegląd",
+      "title_one": "Czeka na Ciebie ({{count, number}})",
+      "title_few": "Czeka na Ciebie ({{count, number}})",
+      "title_many": "Czeka na Ciebie ({{count, number}})",
+      "title_other": "Czeka na Ciebie ({{count, number}})",
+      "skillsLine_one": "Umiejętności · {{count, number}} wersja do przejrzenia",
+      "skillsLine_few": "Umiejętności · {{count, number}} wersje do przejrzenia",
+      "skillsLine_many": "Umiejętności · {{count, number}} wersji do przejrzenia",
+      "skillsLine_other": "Umiejętności · {{count, number}} wersji do przejrzenia"
+    },
+    "drawer": {
+      "description": "Działa w Twoim imieniu, na feedbacku wdrożenia.",
+      "repository": "Repozytorium",
+      "noRepository": "Brak jeszcze repozytorium, którego może użyć",
+      "changeRepository": "Zmień w Połączeniach",
+      "language": "Język",
+      "budget": "Budżet miesięczny (USD)",
+      "readiness": "Zanim będzie mogła działać",
+      "openConnections": "Otwórz Połączenia",
+      "enableWaits_one": "Włączenie czeka na {{count, number}} poprawkę.",
+      "enableWaits_few": "Włączenie czeka na {{count, number}} poprawki.",
+      "enableWaits_many": "Włączenie czeka na {{count, number}} poprawek.",
+      "enableWaits_other": "Włączenie czeka na {{count, number}} poprawki."
+    },
+    "toFix_one": "{{count, number}} do poprawy",
+    "toFix_few": "{{count, number}} do poprawy",
+    "toFix_many": "{{count, number}} do poprawy",
+    "toFix_other": "{{count, number}} do poprawy",
+    "warnings_one": "{{count, number}} ostrzeżenie",
+    "warnings_few": "{{count, number}} ostrzeżenia",
+    "warnings_many": "{{count, number}} ostrzeżeń",
+    "warnings_other": "{{count, number}} ostrzeżenia"
+  },
   "common": {
     "cancel": "Anuluj"
   },
-  "status": {
-    "enabled": "Włączony",
-    "disabled": "Wyłączony"
-  },
   "scope": {
     "all": "Wszystkie kategorie",
-    "some": "Obserwuje: {{list}}"
-  },
-  "views": {
-    "label": "Sekcje strony agentów",
-    "agents": "Agenci",
-    "workflows": "Przepływy pracy"
+    "some": "Obserwuje: {{list}}",
+    "sources": "Tylko te źródła",
+    "sourcesHint": "Nie zaznaczaj żadnego, aby obserwować wszystkie źródła. Wyzwalacz progowy liczy wszystkie źródła, dlatego nie jest dostępny przy wybranych źródłach."
   },
   "list": {
-    "title": "Agenci autonomiczni",
-    "subtitle": "Agenci obserwują opinie w swoim zakresie i gdy zadziała wyzwalacz, uruchamiają przepływ pracy: badania, persony, PR/FAQ, PRD i prototyp, który persony sprawdzają przed przekazaniem projektu.",
-    "create": "Nowy agent",
-    "createTitle": "Utwórz agenta autonomicznego",
     "createHint": "Agent jest tworzony wyłączony, z własną edytowalną kopią przepływu „Recenzje → Prototyp”. Skonfiguruj wyzwalacze i przepływ, a następnie go włącz.",
     "createFailed": "Nie udało się utworzyć agenta.",
-    "emptyTitle": "Nie ma jeszcze agentów autonomicznych",
+    "emptyTitle": "Nie ma jeszcze automatyzacji",
     "emptyAdmin": "Utwórz agenta, aby automatycznie zamieniać nowe opinie w zbadane projekty i prototypy.",
-    "emptyUser": "Administrator nie skonfigurował jeszcze żadnego agenta, który byłby dla Ciebie widoczny.",
+    "emptyUser": "Administrator nie skonfigurował jeszcze żadnej automatyzacji, którą możesz zobaczyć.",
     "loadFailed": "Nie udało się wczytać agentów.",
-    "spend": "Zaplanowane uruchomienia dziś: {{runs, number}} · wywołania modelu w tym miesiącu: {{calls, number}}",
-    "spendHint": "Ręczne uruchomienia nie są wliczane do dziennego limitu zaplanowanych uruchomień.",
-    "needsDecision": "Wymaga Twojej decyzji",
-    "reviewRun": "Przejrzyj uruchomienie agenta {{name}}",
     "rename": "Zmień nazwę",
-    "renameNamed": "Zmień nazwę: {{name}}",
-    "renameTitle": "Zmień nazwę tego agenta",
+    "renameTitle": "Zmień nazwę tej automatyzacji",
     "renameFailed": "Nie udało się zmienić nazwy agenta.",
     "delete": "Usuń",
-    "deleteNamed": "Usuń {{name}}",
-    "deleteTitle": "Usunąć tego agenta?",
-    "deleteMessage": "„{{name}}” przestanie działać i zniknie z listy agentów. Jego poprzednie uruchomienia oraz utworzone przez niego projekty i dokumenty zostaną zachowane. Uruchomienie w toku zostanie najpierw zakończone.",
-    "deleteFailed": "Nie udało się usunąć agenta."
+    "deleteTitle": "Usunąć tę automatyzację?",
+    "deleteMessage": "„{{name}}” przestaje działać i znika z Twoich automatyzacji. Jej wcześniejsze przebiegi oraz utworzone projekty i dokumenty zostają. Trwający przebieg najpierw się zakończy."
   },
   "library": {
     "title": "Biblioteka przepływów pracy",
@@ -68,7 +213,14 @@
     "renameNamed": "Zmień nazwę: {{name}}",
     "renameTitle": "Zmień nazwę tego przepływu pracy",
     "renameConflict": "Ktoś w międzyczasie zmienił ten przepływ pracy albo jest to przepływ wbudowany. Odśwież stronę i spróbuj ponownie.",
-    "renameFailed": "Nie udało się zmienić nazwy przepływu pracy."
+    "renameFailed": "Nie udało się zmienić nazwy przepływu pracy.",
+    "newEngineeringFlow": "Nowy przepływ inżynieryjny",
+    "createEngineeringTitle": "Nowy przepływ inżynieryjny",
+    "createEngineeringHint": "Przepływ inżynieryjny uruchamia autonomicznych agentów inżynieryjnych na repozytorium i kończy się pull requestem do przejrzenia przez ludzi. Zaczyna się jako Start → Koniec: dodaj kroki Inżynieria z palety.",
+    "engineeringKind": "Inżynieria",
+    "fromTemplate": "Zacznij od szablonu",
+    "templatesTitle": "Zacznij od szablonu",
+    "templatesHint": "Pięć domyślnych przepływów inżynieryjnych na początek. Wybranie jednego otwiera kopię w edytorze: nic nie zostanie zapisane, dopóki jej nie zapiszesz."
   },
   "fields": {
     "name": "Nazwa",
@@ -80,47 +232,77 @@
     "visibilityHint": "Projekty prywatne są widoczne tylko dla ich właściciela, członków zespołu i administratorów.",
     "workflow": "Przepływ pracy",
     "workflowDefault": "Recenzje → Prototyp (wbudowany)",
-    "workflowHint": "Edytuj kroki na karcie Przepływ pracy."
+    "workflowHint": "Edytuj kroki na karcie Przepływ pracy.",
+    "engineeringInstructionsHint": "Otwierają cel każdego przebiegu (do {{n, number}} znaków). Nigdy nie wklejaj tu tekstu opinii ani zgłoszenia."
   },
   "visibility": {
     "private": "Prywatny",
     "public": "Publiczny"
   },
   "detail": {
-    "back": "Wszystkie agenty",
+    "back": "Orkiestracja agentów",
     "tabs": "Sekcje agenta",
-    "enabledLabel": "Włączony",
     "toggleFailed": "Nie udało się włączyć ani wyłączyć agenta.",
     "save": "Zapisz",
     "saved": "Zapisano",
     "saveFailed": "Nie udało się zapisać zmian.",
     "discard": "Odrzuć zmiany",
     "archive": "Archiwizuj",
-    "archiveTitle": "Zarchiwizować tego agenta?",
+    "archiveTitle": "Zarchiwizować tę automatyzację?",
     "archiveMessage": "Przestanie działać i zniknie z listy. Projekty, które utworzył, pozostaną.",
-    "notFound": "Ten agent nie istnieje lub nie masz do niego dostępu.",
-    "stats": "Łącznie uruchomień: {{runs, number}} · zaplanowanych na dziś: {{today, number}} · wywołań modelu w tym miesiącu: {{calls, number}}"
+    "notFound": "Ta automatyzacja nie istnieje lub nie możesz jej zobaczyć.",
+    "backToAutomations": "Automatyzacje",
+    "tab": {
+      "flow": "Przepływ",
+      "budgetModels": "Budżet i modele"
+    },
+    "meta": {
+      "actsAs": "Działa jako {{name}}, który ją włączył",
+      "deploymentFeedback": "Feedback wdrożenia",
+      "runs_one": "{{count, number}} przebieg",
+      "runs_few": "{{count, number}} przebiegi",
+      "runs_many": "{{count, number}} przebiegów",
+      "runs_other": "{{count, number}} przebiegu",
+      "today_one": "{{count, number}} zaplanowany dziś",
+      "today_few": "{{count, number}} zaplanowane dziś",
+      "today_many": "{{count, number}} zaplanowanych dziś",
+      "today_other": "{{count, number}} zaplanowanego dziś",
+      "calls_one": "{{calls, number}} wywołanie modelu w tym miesiącu",
+      "calls_few": "{{calls, number}} wywołania modelu w tym miesiącu",
+      "calls_many": "{{calls, number}} wywołań modelu w tym miesiącu",
+      "calls_other": "{{calls, number}} wywołania modelu w tym miesiącu"
+    },
+    "flow": {
+      "another": "Uruchamiaj inny przepływ",
+      "edit": "Edytuj w Przepływach",
+      "revision": "Wersja {{revision, number}}",
+      "readOnly": "Tu tylko do odczytu: przepływ może być wspólny dla kilku automatyzacji, więc zmienia się go w Przepływach.",
+      "loadFailed": "Nie udało się wczytać przepływu.",
+      "unreadableTitle": "Tego przepływu nie można pokazać",
+      "unreadable": "Nie udało się odczytać zapisanej definicji.",
+      "switchMessage": "{{name}} będzie uruchamiać „{{flow}}” od następnego przebiegu."
+    },
+    "runsEmptyHint": "Przebiegi pojawią się tutaj, gdy jakiś się zacznie: po wyzwalaczu albo gdy ktoś naciśnie Uruchom teraz."
   },
   "tabs": {
     "settings": "Ustawienia",
     "triggers": "Wyzwalacze",
     "personas": "Persony",
-    "instructions": "Instrukcje",
-    "models": "Modele",
     "budget": "Budżet",
-    "workflow": "Przepływ pracy",
     "runs": "Uruchomienia"
   },
   "triggers": {
     "kinds": {
       "new_reviews": "Nowe recenzje",
       "schedule": "Harmonogram",
-      "threshold": "Próg"
+      "threshold": "Próg",
+      "github_issue": "Zgłoszenie GitHub"
     },
     "kindHints": {
       "new_reviews": "Uruchamia się, gdy w jego zakresie od ostatniego uruchomienia pojawi się wystarczająco dużo nowych opinii.",
       "schedule": "Uruchamia się według stałego harmonogramu.",
-      "threshold": "Uruchamia się, gdy kategoria lub podkategoria osiągnie określoną liczbę recenzji w danym przedziale czasu."
+      "threshold": "Uruchamia się, gdy kategoria lub podkategoria osiągnie określoną liczbę recenzji w danym przedziale czasu.",
+      "github_issue": "Uruchamia się dla otwartego zgłoszenia z jego repozytorium, które data lake pobrał i sklasyfikował jako jego rodzaj."
     },
     "everyOptions": {
       "12h": "12 godzin",
@@ -142,7 +324,15 @@
     "timezone": "Strefa czasowa",
     "count": "Recenzje",
     "per": "Na",
-    "windowDays": "W ciągu (dni)"
+    "windowDays": "W ciągu (dni)",
+    "engineeringHint": "Co budzi agenta inżynieryjnego. Jeden przebieg naraz i nigdy dwa przebiegi dla tego samego zgłoszenia.",
+    "thresholdWithSources": "Próg liczy wszystkie źródła: usuń go albo wyczyść źródła na karcie Ustawienia.",
+    "label": "Etykieta",
+    "labelHint": "W publicznym repozytorium zgłoszenie uruchamia przebieg tylko z tą etykietą, którą dodaje opiekun.",
+    "lookbackDays": "Okres wstecz (dni)",
+    "lookbackHint": "Zgłoszenia pobrane w ciągu tylu ostatnich dni. Etykieta dodana później zostanie pominięta.",
+    "trustedAuthors": "Także zgłoszenia otwarte przez właścicieli, członków i współpracowników repozytorium",
+    "trustedAuthorsHint": "Tylko w prywatnym repozytorium: w publicznym etykieta jest zawsze wymagana."
   },
   "personas": {
     "fixed": "Stałe persony ({{n, number}} z {{max, number}})",
@@ -177,7 +367,9 @@
     "callsPerRun": "Wywołania modeli na przebieg",
     "monthlyCap": "Miesięczny limit wywołań modeli",
     "monthlyCapHint": "Agent przestaje uruchamiać przebiegi, gdy liczba wywołań w miesiącu osiągnie ten limit.",
-    "uncapped": "Bez miesięcznego limitu"
+    "uncapped": "Bez miesięcznego limitu",
+    "engineeringRunsPerDayHint": "Najwyżej {{n, number}} przebiegów dziennie z wyzwalaczy. „Uruchom teraz” nie jest liczone.",
+    "engineeringSpend": "Wydatki jego przebiegów ogranicza miesięczny budżet jego przepływu pracy (w konfiguracji) oraz limity przebiegów wdrożenia; twardy limit jest dla jego przebiegów zawsze włączony."
   },
   "run": {
     "summary": {
@@ -185,13 +377,15 @@
         "manual": "Uruchomiono ręcznie.",
         "schedule": "Uruchomiono zgodnie z harmonogramem.",
         "new_reviews": "Uruchomiono, ponieważ pojawiły się nowe recenzje.",
-        "threshold": "Uruchomiono, ponieważ przekroczono próg."
+        "threshold": "Uruchomiono, ponieważ przekroczono próg.",
+        "github_issue": "Uruchomiony ze zgłoszenia GitHub."
       },
       "startedAt": {
         "manual": "Uruchomiono ręcznie {{when}}.",
         "schedule": "Uruchomiono zgodnie z harmonogramem {{when}}.",
         "new_reviews": "Uruchomiono {{when}}, ponieważ pojawiły się nowe recenzje.",
-        "threshold": "Uruchomiono {{when}}, ponieważ przekroczono próg."
+        "threshold": "Uruchomiono {{when}}, ponieważ przekroczono próg.",
+        "github_issue": "Uruchomiony {{when}} ze zgłoszenia GitHub."
       },
       "outcome": {
         "queued": "Oczekuje na start.",
@@ -227,13 +421,19 @@
       "manual": "Ręcznie",
       "schedule": "Harmonogram",
       "new_reviews": "Nowe opinie",
-      "threshold": "Próg"
+      "threshold": "Próg",
+      "github_issue": "Zgłoszenie GitHub"
     },
     "stepStatus": {
       "idle": "Nie rozpoczęto",
       "running": "W toku",
       "done": "Gotowe",
-      "failed": "Nieudane"
+      "failed": "Nieudane",
+      "waiting": "Potrzebna osoba",
+      "paused": "Wstrzymane",
+      "stopped": "Zatrzymane",
+      "skipped": "Pominięte",
+      "ready": "Jego kolej, żaden agent jeszcze nie pracuje"
     },
     "eventKinds": {
       "node_started": "Krok rozpoczęty",
@@ -270,7 +470,38 @@
     "olderRevision": "To uruchomienie użyło wersji {{n}} przepływu pracy.",
     "graphLabel": "Wykres postępu uruchomienia",
     "showAll": "Pokaż wszystkie zdarzenia (filtr: {{step}})",
-    "rounds": "Runda {{n}}"
+    "engineeringConfirmBug": "Agent rozpoczyna przebieg inżynieryjny w swoim repozytorium: pracuje na własnej gałęzi i otwiera pull request do przeglądu (szkic, jeśli tak mówi jego przepływ); scalanie pozostaje w rękach człowieka. Podaj numer zgłoszenia, aby je naprawić (nawet jeśli było już przetwarzane), albo zostaw puste, aby szukać błędów.",
+    "engineeringConfirmFeature": "Agent rozpoczyna przebieg inżynieryjny w swoim repozytorium ze zgłoszenia: buduje funkcję na własnej gałęzi i otwiera pull request do przeglądu (szkic, jeśli tak mówi jego przepływ); scalanie pozostaje w rękach człowieka. Aby budować z PRD, otwórz PRD i wybierz „Zbuduj z tego PRD”.",
+    "issueOptional": "Numer zgłoszenia (opcjonalnie)",
+    "issueRequired": "Numer zgłoszenia",
+    "issueInvalid": "Numer zgłoszenia: liczba całkowita od 1.",
+    "issueHint": "Zgłoszenie z repozytorium agenta.",
+    "engineering": {
+      "title": "Przebieg inżynieryjny",
+      "fromIssue": "Uruchomiony ze zgłoszenia #{{number}} w {{repository}}.",
+      "fromPrd": "Uruchomiony z PRD {{document}} projektu {{project}}.",
+      "fromReviews": "Uruchomiony z {{n, number}} opinii w jego zakresie.",
+      "fromNothing": "Uruchomiony, aby szukać błędów w jego repozytorium.",
+      "followHint": "Śledź go w monitorze przebiegu albo zatrzymaj tutaj: ten przebieg kończy się, gdy kończy się przebieg inżynieryjny.",
+      "openMonitor": "Otwórz monitor przebiegu"
+    },
+    "here": "Jesteś tutaj",
+    "laneStates": {
+      "ran_ok": "Gotowe",
+      "ran_failed": "Nieudane",
+      "running": "Pracuje",
+      "stopped": "Zatrzymane",
+      "planned": "Zaplanowane",
+      "waiting": "Potrzebna osoba",
+      "paused": "Wstrzymane"
+    },
+    "laneAttempt": "{{role}} · próba {{n, number}}",
+    "stoppedHere": "Zatrzymano tutaj",
+    "stoppedHereAs": "Zatrzymano tutaj: {{state}}",
+    "model": {
+      "label": "Model dla tego przebiegu",
+      "default": "Własny model każdej roli"
+    }
   },
   "editor": {
     "methodology": {
@@ -300,6 +531,10 @@
       "until": "Do momentu",
       "maxRounds": "Maksymalna liczba rund",
       "description": "Opis",
+      "monthlyBudget": "Miesięczny budżet (dolary amerykańskie)",
+      "monthlyBudgetHint": "Ile mogą wydać uruchomienia tego przepływu w miesiącu kalendarzowym (UTC). Zapisywany z przepływem: na razie niczego nie zatrzymuje ani nie wysyła alertów.",
+      "monthlyBudgetInvalid": "Wpisz kwotę w dolarach i centach od 0,01 USD do {{largest}} albo zostaw puste pole, jeśli bez budżetu.",
+      "monthlyBudgetNone": "Brak budżetu",
       "arrowTarget": "Do kroku",
       "arrowTargetNone": "Wybierz krok…",
       "joinLoop": "Pętla"
@@ -331,7 +566,6 @@
     "panel": "Ustawienia kroku",
     "nothingSelected": "Wybierz krok, strzałkę lub pętlę — na płótnie lub w spisie poniżej — aby ją skonfigurować.",
     "loopFrameLabel": "Pętla {{n}}: do spełnienia warunku {{until}}, najwyżej {{rounds, number}} rund",
-    "loopFrameHint": "Kliknij, aby skonfigurować tę pętlę",
     "arrowLabel": "Strzałka z {{source}} do {{target}} ({{condition}})",
     "conditionHint": "Strzałka uruchamia się, gdy krok zwróci ten wynik; „Zawsze” to domyślna ścieżka.",
     "noConditions": "Ten krok nie zwraca werdyktu, więc jego strzałki zawsze się uruchamiają.",
@@ -417,23 +651,98 @@
     "issueCount_other": "{{count, number}} problemów",
     "valid": "Przepływ jest poprawny.",
     "validUnsaved": "Poprawny — jeszcze niezapisany.",
-    "savedAsAgent": "Zapisano jako „{{name}}”. Ten agent teraz go uruchamia.",
-    "savedAsSwitchFailed": "Kopia została zapisana, ale nie udało się przełączyć tego agenta na nią. Wybierz ją w ustawieniach agenta.",
     "savedAsOpened": "Zapisano jako „{{name}}”.",
-    "switchLabel": "Przepływ pracy",
     "switchTitle": "Zmienić przepływ pracy?",
-    "switchMessage": "Niezapisane zmiany w {{name}} zostaną utracone.",
     "switchConfirm": "Zmień przepływ",
     "switched": "Ten agent uruchamia teraz {{name}}.",
     "switchFailed": "Nie udało się przełączyć agenta na ten przepływ pracy.",
     "loopOption_few": "Pętla {{n}} ({{count, number}} kroki)",
     "loopOption_many": "Pętla {{n}} ({{count, number}} kroków)",
     "issueCount_few": "{{count, number}} problemy",
-    "issueCount_many": "{{count, number}} problemów"
+    "issueCount_many": "{{count, number}} problemów",
+    "engineering": {
+      "role": "Rola",
+      "skillVersion": "Wersja umiejętności",
+      "skillVersionHint": "'latest' (ostatnia zaakceptowana) lub wersja taka jak v3.",
+      "model": "Model",
+      "modelHint": "Identyfikator modelu; zostaw puste, aby użyć domyślnego.",
+      "budgetShare": "Udział w budżecie uruchomienia",
+      "budgetShareHint": "Ułamek od 0,01 do 1; udziały agentów sumują się najwyżej do 1. Puste: brak własnego udziału.",
+      "shardBy": "Dziel według",
+      "shardByOptions": {
+        "packages": "Pakietów",
+        "history": "Okien historii",
+        "pr_pages": "Stron PR"
+      },
+      "shardCap": "Najwięcej części",
+      "posters": "Kto publikuje zadania",
+      "claimers": "Kto przyjmuje zadania",
+      "until": "Trwa, dopóki",
+      "untilOptions": {
+        "drained": "wszystkie zadania nie zostaną wykonane",
+        "caps": "nie zostanie osiągnięty limit"
+      },
+      "maxRounds": "Rundy przeglądu (najwięcej)",
+      "packsAuto": "Wykryj pakiety kontroli w repozytorium",
+      "packs": "Pakiety kontroli",
+      "finalGoModel": "Model ostatecznej zgody",
+      "mode": "Tryb",
+      "modeOptions": {
+        "read": "Odczyt",
+        "write": "Zapis"
+      },
+      "scope": "Czyja pamięć",
+      "scopeOptions": {
+        "repo": "Repozytorium",
+        "role": "Roli",
+        "person": "Osoby"
+      },
+      "limit": "Najwięcej odczytanych wspomnień"
+    }
   },
   "workflowPage": {
     "title": "Przepływ pracy",
     "subtitle": "Przepływ pracy z biblioteki. Agenci, którzy go uruchamiają, korzystają z jego najnowszej zapisanej wersji."
+  },
+  "startRun": {
+    "action": "Uruchom przebieg",
+    "title": "Uruchom przebieg: {{name}}",
+    "description": "Przebieg uruchamia ten przepływ w ostatnio zapisanej wersji, na jednym commicie połączonego repozytorium. Dociera do repozytorium dopiero wtedy, gdy dane uwierzytelniające połączenia są zapisane.",
+    "fields": {
+      "connection": "Połączenie z repozytorium",
+      "commit": "Commit",
+      "language": "Język",
+      "goal": "Cel",
+      "issue": "Zgłoszenie (opcjonalnie)"
+    },
+    "hints": {
+      "connection": "Identyfikator połączenia: litery, cyfry i łączniki, najwyżej 63.",
+      "commit": "Pełny identyfikator commita, od którego zaczyna się przebieg: 40 znaków szesnastkowych.",
+      "language": "Narzędzia repozytorium: agenci pracują w odizolowanym obrazie tego języka.",
+      "goal": "Do czego służy przebieg, w jednym wierszu, najwyżej 500 znaków.",
+      "issue": "Numer zgłoszenia w repozytorium, od którego wychodzi przebieg. Zapisywany tak, jak go podano."
+    },
+    "invalid": {
+      "connection": "Wpisz identyfikator połączenia: od 1 do 63 liter, cyfr lub łączników.",
+      "commit": "Wpisz pełny identyfikator commita: 40 znaków, od 0 do 9 i od a do f.",
+      "goalEmpty": "Napisz, do czego służy przebieg.",
+      "goalLong": "Cel może mieć najwyżej {{max, number}} znaków.",
+      "issue": "Wpisz numer zgłoszenia, liczbę całkowitą od 1, albo zostaw pole puste."
+    },
+    "languages": {
+      "java": "Java",
+      "node": "JavaScript i TypeScript",
+      "python": "Python",
+      "rust": "Rust"
+    },
+    "budget": "Jego miesięczny budżet to budżet przepływu: {{amount}}.",
+    "noBudget": "Przepływ nie ma miesięcznego budżetu.",
+    "modelNote": "Start przebiegu zapisuje jego model; wznowienie lub ponowne uruchomienie przebiegu go zachowuje.",
+    "submit": "Uruchom przebieg",
+    "openRun": "Otwórz przebieg",
+    "mayHaveStarted": "Przebieg mógł zostać uruchomiony: sprawdź listę przebiegów, zanim uruchomisz kolejny.",
+    "openRuns": "Zobacz przebiegi przepływu",
+    "saveFirst": "Najpierw zapisz przepływ: przebieg używa zapisanej wersji."
   },
   "paletteGroups": {
     "flow": "Przebieg",
@@ -441,7 +750,8 @@
     "documents": "Dokumenty",
     "review": "Przegląd",
     "delivery": "Przekazanie",
-    "prototype": "Prototyp"
+    "prototype": "Prototyp",
+    "engineering": "Inżynieria"
   },
   "edgeLabels": {
     "pass": "Zaliczone",
@@ -538,6 +848,50 @@
     "end": {
       "label": "Koniec",
       "description": "Miejsce, w którym przebieg się kończy."
+    },
+    "agent": {
+      "label": "Agent",
+      "description": "Agent z rolą (fixer, hunter, committer…), wersją umiejętności i swoją częścią budżetu."
+    },
+    "map": {
+      "label": "Podział",
+      "description": "Dzieli pracę na części (pakiety, okna historii, strony PR), które agenci wykonują równolegle."
+    },
+    "reduce": {
+      "label": "Scalenie",
+      "description": "Miejsce, w którym części podziału znów się łączą: jeden wynik ze wszystkich."
+    },
+    "board": {
+      "label": "Tablica",
+      "description": "Tablica zadań: niektóre role publikują zadania, inne je przyjmują i wykonują, aż tablica się opróżni."
+    },
+    "quality_gate": {
+      "label": "Kontrola jakości",
+      "description": "Sprawdzenia i rundy przeglądu zmiany: GO prowadzi do PR, NO-GO do osoby."
+    },
+    "plan_check": {
+      "label": "Sprawdzenie planu",
+      "description": "Recenzent sprawdza plan planisty przed każdą budową: zatwierdzony idzie na tablicę, odesłany ponad limit rund do człowieka."
+    },
+    "learning_loop": {
+      "label": "Pętla nauki",
+      "description": "Retrospektywa, która zapisuje w pamięci, czego nauczyło się uruchomienie."
+    },
+    "self_improvement": {
+      "label": "Samodoskonalenie",
+      "description": "Coach proponuje lepszą wersję umiejętności i ją mierzy."
+    },
+    "memory": {
+      "label": "Pamięć",
+      "description": "Odczyt z pamięci repozytorium, roli lub osoby albo zapis do niej."
+    },
+    "call_flow": {
+      "label": "Wywołaj przepływ",
+      "description": "Uruchamia w miejscu tego kroku inny zapisany przepływ inżynieryjny, w podanej rewizji."
+    },
+    "stop_at_pr": {
+      "label": "Stop na PR",
+      "description": "Przepływ kończy się pull requestem do przejrzenia przez ludzi: nic nie jest nigdy scalane."
     }
   },
   "plans": {
@@ -619,5 +973,2336 @@
     "reviewRun": "Przejrzyj przebieg",
     "verdicts_few": "{{count, number}} opinie person",
     "verdicts_many": "{{count, number}} opinii person"
+  },
+  "spend": {
+    "hint": "Ile automatyzacje inżynierskie wydały w tym miesiącu, w cenach tego wdrożenia (UTC).",
+    "month": "Miesiąc",
+    "groupBy": "Grupuj według",
+    "by": {
+      "workflow": "Przepływ pracy",
+      "repo": "Repozytorium",
+      "run": "Uruchomienie",
+      "agent": "Agent",
+      "model": "Model",
+      "day": "Dzień"
+    },
+    "cost": "Koszt",
+    "tokensIn": "Tokeny wejściowe",
+    "tokensOut": "Tokeny wyjściowe",
+    "microvm": "Czas MicroVM",
+    "credits": "Kredyty Kiro",
+    "budget": "Miesięczny budżet",
+    "budgetHint": "Obecny miesięczny budżet każdego przepływu pracy i część wydana w tym miesiącu (czas sesji i tokeny modelu).",
+    "budgetShare": "{{percent}}%",
+    "noBudget": "Brak budżetu",
+    "overBudget": "ponad budżet",
+    "hardCap": "Twardy limit na miesięcznym budżecie każdego przepływu pracy",
+    "hardCapHint": "Domyślnie wyłączony. Włączony: uruchomienie przepływu z budżetem dostaje limit kosztu równy temu, co zostało z miesiąca przepływu, i nie startuje, gdy nic nie zostało. Limit każdego uruchomienia jest ustalany przy jego starcie, więc równoczesne uruchomienia jednego przepływu mogą razem przekroczyć jego budżet (czas sesji i tokeny modelu). Czas sesji jest wyceniany według stawek AgentCore wdrożenia; tokeny modelu według ceny każdego modelu.",
+    "hardCapFailed": "Nie udało się zapisać twardego limitu. Spróbuj ponownie.",
+    "hardCapSaving": "Zapisywanie…",
+    "hardCapUnread": "Nie udało się wczytać ustawienia twardego limitu.",
+    "none": "Nie zapisano",
+    "otherModels": "Inne modele",
+    "workflowRuns": "{{name}}: pokaż uruchomienia",
+    "onlyWorkflow": "Przepływ pracy: {{name}}",
+    "allWorkflows": "Pokaż wszystkie przepływy pracy",
+    "tableCaption": "Wydatki – {{month}}, grupowane według: {{by}}",
+    "loadFailed": "Nie udało się wczytać wydatków.",
+    "truncated": "Ten miesiąc ma więcej wierszy, niż obejmuje jeden odczyt: pokazane liczby to dolna granica.",
+    "empty": "Brak wydatków – {{month}}."
+  },
+  "connections": {
+    "githubApp": {
+      "title": "Połącz z GitHubem",
+      "intro": "Utwórz prywatną GitHub App w dwóch krokach, bez kopiowania klucza. Prosi o Contents, Pull requests i Issues (odczyt i zapis) oraz Metadata (tylko odczyt). Jej klucz trafia prosto do zaszyfrowanego magazynu tego wdrożenia.",
+      "accountLegend": "Utwórz App na koncie",
+      "accountUser": "Moim koncie osobistym",
+      "accountOrganization": "Organizacji",
+      "orgLabel": "Organizacja",
+      "orgHint": "Login organizacji, taki jak w jej adresie na github.com. Tylko jej właściciele mogą utworzyć w niej App.",
+      "orgInvalid": "Podaj login organizacji: litery, cyfry i pojedyncze łączniki, najwyżej 39 znaków.",
+      "create": "Utwórz App w GitHubie",
+      "limitReached": "To wdrożenie przechowuje najwyżej {{limit, number}} GitHub Apps. Usuń jedną, aby utworzyć kolejną.",
+      "loadFailed": "Nie udało się wczytać GitHub Apps.",
+      "listLabel": "GitHub Apps",
+      "ownerUser": "{{owner}} (konto osobiste)",
+      "ownerOrganization": "{{owner}} (organizacja)",
+      "webhookOn": "Wysyła zdarzenia zgłoszeń",
+      "webhookOff": "Bez webhooka",
+      "notInstalled": "Niezainstalowana",
+      "openOnGitHub": "Otwórz {{slug}} w GitHubie",
+      "check": "Sprawdź instalację",
+      "checkCovered": "Instalacja obejmuje wszystkie połączenia {{slug}} (zainstalowane repozytoria: {{repositories, number}}).",
+      "checkMissing": "Już nieobjęte instalacją: {{connections}}. Ich uruchomienia są odrzucane, dopóki App nie zostanie ponownie zainstalowana w tych repozytoriach albo połączenia nie zostaną usunięte.",
+      "removeTitle": "Usunąć {{slug}}?",
+      "removeMessage": "Jej klucz i sekret webhooka zostaną usunięte z tego wdrożenia. Sama App zostaje w GitHubie: usuń ją też w ustawieniach GitHuba.",
+      "removeConfirm": "Usuń App",
+      "removed": "{{slug}} została usunięta z tego wdrożenia. Usuń ją też w ustawieniach GitHuba.",
+      "menuLabel": "Działania dla {{slug}}",
+      "removeApp": "Usuń App…",
+      "addRepositories": "Dodaj repozytoria",
+      "installOnGitHub": "Zainstaluj w GitHubie",
+      "checked": "Sprawdzono {{when}}",
+      "reinstall": "Zainstaluj ponownie w GitHubie",
+      "checking": "Sprawdzanie instalacji…",
+      "repositoriesLabel": "Repozytoria przez {{slug}}",
+      "installed_one": "Zainstalowana · {{count, number}} repozytorium",
+      "installed_few": "Zainstalowana · {{count, number}} repozytoria",
+      "installed_many": "Zainstalowana · {{count, number}} repozytoriów",
+      "installed_other": "Zainstalowana · {{count, number}} repozytorium"
+    },
+    "issues": {
+      "switch": "Odczytuj zgłoszenia tego repozytorium",
+      "reasons": {
+        "off": "Jego zgłoszenia nie są odczytywane: przełącznik jest wyłączony.",
+        "token": "Źródło GitHub Issues loguje się tokenem: dodaj to repozytorium w Administracja → Źródła → Ustawienia źródeł.",
+        "other_app": "Źródło GitHub Issues loguje się inną aplikacją GitHub App: zgłoszenia tego repozytorium nie są przez nią odczytywane.",
+        "limit": "Źródło GitHub Issues odczytuje najwyżej {{limit, number}} repozytoriów: usuń jedno w Administracja → Źródła → Ustawienia źródeł, aby odczytywać to.",
+        "not_app": "Tylko połączenie utworzone przez aplikację GitHub App wdrożenia ma automatycznie odczytywane zgłoszenia.",
+        "not_deployed": "Źródło GitHub Issues nie jest tu wdrożone, więc żadne zgłoszenia nie są odczytywane.",
+        "pending": "Jeszcze nieodczytywane: nie ma go na liście źródła GitHub Issues.",
+        "unknown": "Jego zgłoszenia nie są odczytywane."
+      },
+      "openSources": "Otwórz Administracja → Źródła → Ustawienia źródeł",
+      "readNow": "Odczytaj teraz jego zgłoszenia",
+      "label": {
+        "created": "Etykieta {{label}}: utworzona.",
+        "present": "Etykieta {{label}}: jest w repozytorium.",
+        "failed": "Nie udało się utworzyć etykiety {{label}}: Sprawdź instalację spróbuje ponownie."
+      },
+      "follow": {
+        "reading_one": "Zgłoszenia: odczytywane automatycznie z {{count, number}} repozytorium.",
+        "reading_few": "Zgłoszenia: odczytywane automatycznie z {{count, number}} repozytoriów.",
+        "reading_many": "Zgłoszenia: odczytywane automatycznie z {{count, number}} repozytoriów.",
+        "reading_other": "Zgłoszenia: odczytywane automatycznie z {{count, number}} repozytorium.",
+        "token": "Źródło GitHub Issues loguje się tokenem: dodaj te repozytoria w Administracja → Źródła → Ustawienia źródeł.",
+        "labelsCreated": "Etykieta {{label}}: w {{list}}.",
+        "labelsFailed": "Nie udało się utworzyć etykiety {{label}} w {{list}}: Sprawdź instalację spróbuje ponownie.",
+        "skipped": {
+          "off": "Nieodczytywane (wyłączone): {{list}}.",
+          "other_app": "Nieodczytywane (źródło loguje się inną aplikacją GitHub App): {{list}}.",
+          "limit": "Nieodczytywane (źródło odczytuje już {{limit, number}} repozytoriów): {{list}}."
+        },
+        "scheduleOff": "Harmonogram źródła GitHub Issues jest wyłączony: włącz go w Administracja → Źródła → Ustawienia źródeł.",
+        "error": "Nie udało się automatycznie skonfigurować źródła GitHub Issues: {{error}}"
+      },
+      "state": {
+        "reading": "Odczytywane",
+        "notRead": "Nieodczytywane",
+        "off": "Wyłączone"
+      },
+      "githubOnly": "Tylko GitHub",
+      "appOnly": "Odczytywane tylko przez GitHub App wdrożenia",
+      "labelFailed": "Nie utworzono",
+      "fromUpstream": "Jego zgłoszenia są odczytywane z {{upstream}}, przez połączenie tylko do odczytu repozytorium źródłowego.",
+      "noLabelReadOnly": "Bez etykiety: do repozytorium tylko do odczytu nic nie jest zapisywane."
+    },
+    "githubReturn": {
+      "back": "Wróć do Orkiestracja agentów → Połączenia",
+      "createdTitle": "GitHub App utworzona",
+      "creating": "Zapisywanie klucza App…",
+      "createdBody": "{{slug}} jest utworzona, a jej klucz zapisany. Teraz zainstaluj ją w repozytoriach, nad którymi agenci mogą pracować.",
+      "installOnGitHub": "Zainstaluj w GitHubie",
+      "noCode": "Ta strona potrzebuje linku, który GitHub odsyła po utworzeniu App. Zacznij od nowa w Orkiestracja agentów → Połączenia.",
+      "installedTitle": "GitHub App zainstalowana",
+      "installing": "Zapisywanie połączeń…",
+      "installedBody_one": "Połączono {{count, number}} repozytorium przez {{slug}}.",
+      "installedBody_few": "Połączono {{count, number}} repozytoria przez {{slug}}.",
+      "installedBody_many": "Połączono {{count, number}} repozytoriów przez {{slug}}.",
+      "installedBody_other": "Połączono {{count, number}} repozytorium przez {{slug}}.",
+      "account": "Zainstalowana na koncie {{account}}.",
+      "connectedList": "Połączone repozytoria",
+      "ciNext": "Zanim agenci wypchną zmiany, potwierdź CI każdego repozytorium.",
+      "skippedTitle": "Niepołączone",
+      "skipped": {
+        "archived": "{{repository}}: zarchiwizowane",
+        "already_connected": "{{repository}}: już połączone",
+        "limit": "{{repository}}: ponad limit połączeń",
+        "not_saved": "{{repository}}: nie udało się zapisać"
+      },
+      "approval": "Właściciel musi zatwierdzić instalację. Gdy to zrobi, otwórz Orkiestracja agentów → Połączenia i użyj „Dodaj repozytoria” przy App, aby zapisać jej repozytoria.",
+      "noState": "GitHub odesłał Cię bez linku tego wdrożenia, więc nic nie zostało zapisane. Otwórz Orkiestracja agentów → Połączenia i użyj „Sprawdź instalację” lub „Dodaj repozytoria” przy App.",
+      "forkConnected": "Połączono fork: {{repository}}, fork {{upstream}}."
+    },
+    "title": "Połączenia z repozytoriami",
+    "intro": "Gdzie pracują agenci inżynieryjni: każde repozytorium, jak do niego docierają i czy mogą wypychać zmiany.",
+    "limitReached": "To wdrożenie mieści najwyżej {{limit, number}} połączeń. Usuń jedno, aby dodać kolejne.",
+    "loadFailed": "Nie udało się wczytać połączeń z repozytoriami.",
+    "branch": "Domyślna gałąź: {{branch}}",
+    "kind": "GitHub App",
+    "kindToken": "Token dostępu do projektu GitLab",
+    "hostLabel": "Host repozytorium",
+    "hosts": {
+      "github": "GitHub",
+      "gitlab": "GitLab"
+    },
+    "expiry": {
+      "on": "Token wygasa {{date}}.",
+      "soonBadge": "Token wkrótce wygaśnie",
+      "soon": "Wygasa {{date}}, w ciągu najwyżej {{days, number}} dni: utwórz nowy token i zapisz go w tym połączeniu.",
+      "expiredBadge": "Token wygasł",
+      "expired": "Wygasł {{date}}: agenci nie mają dostępu do projektu, dopóki nie zapiszesz nowego tokenu w tym połączeniu.",
+      "unknown": "Data wygaśnięcia tokenu jest nieznana: zapisz połączenie ponownie z jego tokenem."
+    },
+    "gitlab": {
+      "keepHint": "Zapisany token nigdy nie jest pokazywany. Zostaw pole tokenu puste, aby go zachować; nowy host lub projekt wymaga ponownie tokenu.",
+      "fields": {
+        "project": "Ścieżka projektu",
+        "token": "Token dostępu do projektu"
+      },
+      "hints": {
+        "project": "Ścieżka projektu taka jak w jego adresie: grupa/projekt lub grupa/podgrupa/projekt.",
+        "token": "Token dostępu do projektu (glpat-…), pokazywany raz przy tworzeniu. Jest sprawdzany w GitLab, wysyłany raz i nigdy więcej nie jest pokazywany."
+      },
+      "invalid": {
+        "repository": "Wpisz ścieżkę projektu taką jak w jego adresie: grupa/projekt lub grupa/podgrupa/projekt.",
+        "tokenEmpty": "Wklej token dostępu do projektu: nowe połączenie potrzebuje swoich poświadczeń.",
+        "tokenNeeded": "Wklej token dostępu do projektu ponownie: nowy host lub projekt jest z nim zapisywany.",
+        "token": "Wklej cały token dostępu do projektu: zaczyna się od glpat-."
+      },
+      "guidance": {
+        "title": "Czego potrzebuje token GitLab",
+        "token": "Utwórz token dostępu do projektu tylko w tym projekcie (w ustawieniach projektu, w sekcji Tokeny dostępu): rola Developer, zakresy api, read_repository i write_repository. Nigdy Maintainer ani Owner i nigdy token grupy ani osobisty.",
+        "expiry": "Tokeny GitLab wygasają najpóźniej rok po utworzeniu. Utwórz kolejny token, zanim ten wygaśnie, i zapisz go w połączeniu: strona ostrzega 30 dni wcześniej.",
+        "branch": "Chroń gałąź domyślną (bez force push, push i merge tylko dla Maintainerów), wymagaj powodzenia potoków przed scaleniem i zostaw gałęzie voc-agent/* niechronione."
+      },
+      "ci": {
+        "points": {
+          "protected_secrets": "Zmienne CI/CD z sekretami są chronione, więc dostają je tylko potoki na chronionych gałęziach.",
+          "read_only_token": "Token zadania CI/CD ma najmniejszy dostęp: jego lista dozwolonych zawiera tylko projekty potrzebne potokom, a żadne zadanie nie wykonuje nim push.",
+          "oidc_pinned": "Dostęp do chmury przez OIDC (id_tokens) jest ograniczony do chronionych gałęzi (oświadczenie ref_protected tokenu).",
+          "no_self_hosted_runner": "Żaden współdzielony, grupowy ani instancyjny runner z dostępem do sekretów lub sieci prywatnych nie uruchamia zadań dla niechronionych gałęzi: takie runnery są chronione.",
+          "no_privileged_pull_request": "Żaden potok nie uruchamia kodu merge requestu z sekretami: brak potoków merge requestów dla forków w tym projekcie i żadna chroniona zmienna do nich nie trafia.",
+          "branch_rules": "Gałąź domyślna jest chroniona (bez force push, push i merge dla Maintainerów), potoki muszą się powieść przed scaleniem (pominięty potok nie liczy się jako sukces), konfiguracja CI używa tylko prostych lokalnych include i własnych szablonów GitLaba (współdzielone CI z innych projektów, zdalne include i komponenty nie są obsługiwane), a gałęzie voc-agent/* pozostają niechronione."
+        },
+        "checked": "Pośrednik przy każdym push i merge requeście odczytuje też chronione gałęzie: gałąź domyślna chroniona bez force push, z push i merge dla Maintainerów, wymagane powodzenie potoków i niechronione gałęzie voc-agent/*."
+      }
+    },
+    "appIds": "Aplikacja {{appId}}, instalacja {{installationId}}",
+    "set": "Zapisane",
+    "notSet": "Niezapisane",
+    "notSetHint": "Brak zapisanego poświadczenia: edytuj połączenie i zapisz je ponownie wraz z poświadczeniem.",
+    "updated": "Zmienione {{when}} przez {{who}}",
+    "unknownEditor": "nieznana osoba",
+    "created": "Dodano {{repository}}.",
+    "saved": "Zapisano {{repository}}.",
+    "removed": "Usunięto {{repository}}.",
+    "guidance": {
+      "title": "Czego potrzebuje poświadczenie",
+      "app": "Utwórz aplikację GitHub App i zainstaluj ją tylko w tym repozytorium. Uprawnienia repozytorium: Contents, Pull requests i Issues ustawione na Read and write, Metadata na Read-only. Nic więcej: żadnych uprawnień Administration, Workflows, Secrets, Actions ani organizacji.",
+      "token": "Aplikacja nigdy nie trafia do agentów: na każdy krok broker wydaje token ważny godzinę, tylko dla tego repozytorium i tylko z tym, czego krok potrzebuje z uprawnień aplikacji (Contents, Pull requests i Issues, odczyt i zapis; Metadata, tylko odczyt; nigdy administracja).",
+      "branch": "Chroń domyślną gałąź i pozwól agentom wypychać zmiany tylko do gałęzi o nazwach voc-agent/*."
+    },
+    "dialog": {
+      "addTitle": "Dodaj połączenie z repozytorium",
+      "editTitle": "Edytuj połączenie z {{repository}}",
+      "description": "Agenci inżynieryjni używają tego połączenia, aby czytać repozytorium i proponować w nim zmiany.",
+      "stored": "Zapisane poświadczenie:",
+      "keepHint": "Zapisane poświadczenie nigdy nie jest pokazywane. Zostaw klucz prywatny pusty, aby je zachować; nowe repozytorium, identyfikator aplikacji lub instalacji wymaga ponownie klucza prywatnego.",
+      "save": "Zapisz połączenie",
+      "appCreatedTitle": "Przez GitHub App tego wdrożenia",
+      "appCreatedHint": "Zapisane przy instalacji App: jej App, instalacja i repozytorium są stałe, a jej klucz to klucz App. Tutaj można zmienić tylko domyślną gałąź.",
+      "repositoryFixed": "Zapisane przez instalację App: nie może się zmienić. Zainstaluj App w innym repozytorium, aby je połączyć.",
+      "reason": "Powód (opcjonalnie)",
+      "reasonHint": "Dlaczego wprowadzana jest zmiana: zapisany w historii połączenia. Jeden wiersz, najwyżej {{max, number}} znaków."
+    },
+    "fields": {
+      "connectionId": "Identyfikator połączenia",
+      "repository": "Repozytorium",
+      "defaultBranch": "Domyślna gałąź",
+      "appId": "Identyfikator App",
+      "installationId": "Identyfikator instalacji",
+      "privateKey": "Klucz prywatny"
+    },
+    "hints": {
+      "connectionId": "Małe litery, cyfry i łączniki, do 63 znaków. Po dodaniu połączenia nie można go zmienić.",
+      "connectionIdFixed": "Wybrany przy dodawaniu połączenia; nie można go zmienić.",
+      "repository": "owner/name, tak jak w adresie repozytorium.",
+      "defaultBranch": "Gałąź, od której agenci zaczynają i do której proponują swoje zmiany.",
+      "appId": "Liczbowy identyfikator App.",
+      "installationId": "Liczbowy identyfikator instalacji App w tym repozytorium.",
+      "privateKey": "Klucz prywatny aplikacji: cały plik .pem wygenerowany przez GitHub, najwyżej około 4 KB. Jest wysyłany raz i nigdy więcej nie jest pokazywany."
+    },
+    "invalid": {
+      "connectionId": "Wpisz identyfikator złożony z 1–63 małych liter, cyfr lub łączników, zaczynający się literą lub cyfrą.",
+      "repository": "Wpisz repozytorium w postaci owner/name.",
+      "defaultBranch": "Wpisz nazwę gałęzi: litery, cyfry, „.”, „_”, „-” i „/”, najwyżej {{max, number}} znaków, bez „..”, nie gałąź voc-agent/.",
+      "appId": "Wpisz identyfikator App: same cyfry.",
+      "installationId": "Wpisz identyfikator instalacji: same cyfry.",
+      "privateKeyEmpty": "Wklej klucz prywatny aplikacji: nowe połączenie potrzebuje poświadczenia.",
+      "privateKeyNeeded": "Wklej ponownie klucz prywatny aplikacji: nowe repozytorium, identyfikator aplikacji lub instalacji jest zapisywany razem z nim.",
+      "privateKey": "Wklej cały niezaszyfrowany klucz RSA w formacie PEM, od wiersza BEGIN do wiersza END.",
+      "privateKeyLarge": "Klucz jest większy, niż mieści poświadczenie (około 4 KB): użyj własnego klucza prywatnego aplikacji."
+    },
+    "confirm": {
+      "title": "Usunąć {{repository}}?",
+      "message": "Zostaną usunięte połączenie i jego zapisane poświadczenie. Uruchomienia pracujące w {{repository}} w ciągu pięciu minut tracą dostęp: ich odczyty i zapisy kończą się błędem, dopóki połączenie nie zostanie zapisane ponownie.",
+      "confirm": "Usuń połączenie"
+    },
+    "errors": {
+      "invalid": "Jedno z pól zostało odrzucone. Sprawdź pola i zapisz ponownie.",
+      "forbidden": "Tylko administrator może zmieniać połączenia.",
+      "notFound": "Nie znaleziono połączenia albo agenci inżynieryjni są wyłączeni.",
+      "conflict": "Tego połączenia nie można teraz zmienić: najpierw zatrzymaj jego trwające uruchomienia albo usuń inne połączenie.",
+      "unavailable": "Połączenia są teraz niedostępne. Spróbuj ponownie za chwilę.",
+      "generic": "Nie udało się zmienić połączenia. Spróbuj ponownie."
+    },
+    "ci": {
+      "attested": "CI potwierdzone",
+      "notAttested": "CI niepotwierdzone",
+      "attestedBy": "Poświadczone przez {{who}}, {{when}}: agenci mogą wypychać do gałęzi voc-agent/* i otwierać pull requesty do przeglądu; scalanie pozostaje w rękach człowieka.",
+      "none": "Agenci niczego nie wypychają do tego repozytorium, dopóki administrator nie potwierdzi, że jego CI nie daje gałęziom agentów niczego cennego.",
+      "withdrawnBy": "Wycofane przez: {{who}}, {{when}}. Agenci niczego nie wypychają, dopóki CI nie zostanie potwierdzone ponownie.",
+      "voidedRepository": "Unieważnione po zmianie repozytorium połączenia: potwierdź CI tego repozytorium.",
+      "voidedRemoved": "Unieważnione po usunięciu połączenia: potwierdź jego CI ponownie.",
+      "unknownPerson": "administrator",
+      "attest": "Potwierdź CI",
+      "recorded": "Potwierdzenie CI repozytorium {{repository}} jest zapisane.",
+      "withdrawn": "Potwierdzenie CI repozytorium {{repository}} jest wycofane.",
+      "points": {
+        "protected_secrets": "Sekrety CI są ograniczone do chronionych gałęzi (środowiska z regułami gałęzi): gałąź agenta nie dostaje żadnych.",
+        "read_only_token": "Domyślny token workflowów jest tylko do odczytu i żaden workflow nie prosi o uprawnienia do zapisu.",
+        "oidc_pinned": "Dostęp do chmury przez OIDC (id-token: write) jest ograniczony do chronionych gałęzi lub środowisk.",
+        "no_self_hosted_runner": "Żaden samodzielnie hostowany runner nie przyjmuje zadań z niechronionych gałęzi.",
+        "no_privileged_pull_request": "Żaden workflow uruchamiany przy pull requeście w kontekście gałęzi domyślnej (pull_request_target albo workflow_run z artefaktami uruchomienia, które go wywołało) nie pobiera, nie uruchamia ani nie ściąga kodu lub artefaktów pull requesta.",
+        "branch_rules": "Gałąź domyślna jest chroniona wymaganymi kontrolami repozytorium, a aplikacja może wypychać zmiany tylko do gałęzi voc-agent/*."
+      },
+      "dialog": {
+        "title": "Potwierdź CI repozytorium {{repository}}",
+        "description": "Wypchnięcie do gałęzi agenta może uruchomić własne potoki repozytorium, które wykonują kod, jaki agent może zmienić. Potwierdź każdy punkt dla tego repozytorium: zapisujemy przy tym Twoje imię i nazwisko oraz czas.",
+        "legend": "W niechronionych gałęziach CI repozytorium nie dostaje niczego cennego:",
+        "allPoints": "Potwierdź każdy punkt: agenci wypychają zmiany dopiero, gdy wszystkie są spełnione.",
+        "note": "Notatka (opcjonalnie)",
+        "noteHint": "Co sprawdzono lub dlaczego: zapisywane z potwierdzeniem. Jedna linia, najwyżej {{max, number}} znaków.",
+        "checked": "Broker przy każdym wypchnięciu i pull requeście odczytuje też reguły gałęzi: gałąź domyślna chroniona wymaganymi kontrolami, a gałęzie voc-agent/* niechronione.",
+        "save": "Zapisz potwierdzenie"
+      },
+      "withdraw": {
+        "title": "Wycofać potwierdzenie CI repozytorium {{repository}}?",
+        "message": "Następne wypchnięcie lub pull request agentów w {{repository}} zostanie odrzucone, dopóki administrator ponownie nie potwierdzi CI.",
+        "confirm": "Wycofaj potwierdzenie"
+      }
+    },
+    "checkNow": "Sprawdź teraz",
+    "summary": {
+      "connected": "Połączono",
+      "attention": "Wymaga uwagi",
+      "issuesRead": "Zgłoszenia odczytywane automatycznie",
+      "through_one": "{{count, number}} repozytorium przez {{slug}}",
+      "through_few": "{{count, number}} repozytoria przez {{slug}}",
+      "through_many": "{{count, number}} repozytoriów przez {{slug}}",
+      "through_other": "{{count, number}} repozytorium przez {{slug}}",
+      "others_one": "{{count, number}} inne połączenie",
+      "others_few": "{{count, number}} inne połączenia",
+      "others_many": "{{count, number}} innych połączeń",
+      "others_other": "{{count, number}} innego połączenia",
+      "ciNeeded_one": "{{count, number}} wymaga potwierdzenia CI, zanim agenci wypchną zmiany",
+      "ciNeeded_few": "{{count, number}} wymagają potwierdzenia CI, zanim agenci wypchną zmiany",
+      "ciNeeded_many": "{{count, number}} wymaga potwierdzenia CI, zanim agenci wypchną zmiany",
+      "ciNeeded_other": "{{count, number}} wymaga potwierdzenia CI, zanim agenci wypchną zmiany",
+      "publicRead_one": "{{count, number}} publiczne repozytorium tylko do odczytu",
+      "publicRead_other": "{{count, number}} publicznego repozytorium tylko do odczytu",
+      "publicRead_few": "{{count, number}} publiczne repozytoria tylko do odczytu",
+      "publicRead_many": "{{count, number}} publicznych repozytoriów tylko do odczytu",
+      "tokens_one": "{{count, number}} repozytorium z tokenem fine-grained",
+      "tokens_few": "{{count, number}} repozytoria z tokenem fine-grained",
+      "tokens_many": "{{count, number}} repozytoriów z tokenem fine-grained",
+      "tokens_other": "{{count, number}} repozytorium z tokenem fine-grained"
+    },
+    "columns": {
+      "repository": "Repozytorium",
+      "ci": "CI",
+      "issues": "Zgłoszenia",
+      "label": "Etykieta"
+    },
+    "others": {
+      "title": "Inne połączenia",
+      "hint": "Połączone wklejonym kluczem GitHub App lub tokenem GitLab."
+    },
+    "actions": {
+      "storeKey": "Zapisz klucz",
+      "replaceToken": "Zastąp token",
+      "createLabel": "Utwórz etykietę"
+    },
+    "menu": {
+      "label": "Działania dla {{repository}}",
+      "changeBranch": "Zmień domyślną gałąź…",
+      "edit": "Edytuj połączenie…",
+      "attest": "Potwierdź CI…",
+      "withdraw": "Wycofaj potwierdzenie CI…",
+      "remove": "Usuń połączenie…",
+      "replaceToken": "Zastąp token…"
+    },
+    "details": {
+      "button": "Szczegóły połączenia {{repository}}",
+      "title": "Szczegóły połączenia",
+      "connectionId": "Identyfikator połączenia",
+      "appId": "Identyfikator GitHub App",
+      "installationId": "Identyfikator instalacji",
+      "branch": "Domyślna gałąź",
+      "host": "Host i poświadczenie",
+      "key": "Klucz",
+      "keyStored": "Zapisany, nigdy niepokazywany",
+      "keyMissing": "Brak: zapisz go ponownie",
+      "tokenExpiry": "Token wygasa",
+      "ci": "Potwierdzenie CI",
+      "label": "Etykieta",
+      "updated": "Ostatnia zmiana",
+      "copy": "Kopiuj: {{field}}",
+      "copied": "Skopiowano"
+    },
+    "more": {
+      "title": "Inne sposoby połączenia",
+      "anotherApp": "Dodaj kolejną GitHub App",
+      "anotherAppHint": "Dwa kliknięcia: utwórz prywatną App w GitHubie, a potem ją zainstaluj.",
+      "manual": "Połącz ręcznie (zaawansowane)",
+      "manualHint": "Samodzielnie wklej identyfikatory i klucz prywatny GitHub App.",
+      "gitlab": "GitLab",
+      "gitlabHint": "Połącz projekt GitLab tokenem dostępu do projektu.",
+      "addGithub": "Dodaj połączenie GitHub",
+      "addGitlab": "Dodaj połączenie GitLab"
+    },
+    "fork": {
+      "badge": "Fork {{upstream}}",
+      "owner": "Właściciel: {{owner}}",
+      "licence": "Potwierdzona licencja: {{licence}}",
+      "outcome": "Uruchomienie kończy się pull requestem w {{upstream}} na jedno kliknięcie: {{owner}} klika Create na GitHubie. Scalają go tylko opiekunowie repozytorium źródłowego.",
+      "ownerOnly": "Tylko {{owner}}, właściciel połączenia, może ponownie potwierdzić licencję repozytorium źródłowego.",
+      "acknowledge": "Potwierdź obecną licencję…",
+      "licenceReading": "Odczytywanie licencji repozytorium źródłowego na GitHubie…",
+      "licenceUnread": "Nie udało się odczytać licencji repozytorium źródłowego na GitHubie: spróbuj ponownie.",
+      "licenceNone": "{{upstream}} nie ma teraz licencji rozpoznawanej przez GitHub: nie przyjmuje stąd wkładu.",
+      "licenceNow": "Licencja {{upstream}} teraz: {{licence}}.",
+      "licenceUnchanged": "To ta, którą potwierdziłeś.",
+      "licenceConfirm": "Potwierdź {{licence}}"
+    },
+    "public": {
+      "title": "Dodaj publiczne repozytorium",
+      "intro": "Połącz dowolne publiczne repozytorium GitHub tylko do odczytu: jego zgłoszenia są czytane jako opinie, Understand i dokumenty wiedzy zostają w VoC, podobnie jak triaż i szukanie błędów. Na GitHubie nic nie jest zapisywane: żadnych etykiet, komentarzy ani pull requestów. Prywatne repozytorium łączy się przez instalację aplikacji.",
+      "searchLabel": "Repozytorium",
+      "searchPlaceholder": "Nazwa, właściciel/nazwa albo adres GitHub",
+      "search": "Szukaj",
+      "searching": "Wyszukiwanie w GitHubie…",
+      "none": "Żadne publiczne repozytorium nie pasuje do {{query}}.",
+      "resultsLabel": "Znalezione publiczne repozytoria",
+      "stars_one": "{{count, number}} gwiazdka",
+      "stars_other": "{{count, number}} gwiazdki",
+      "stars_few": "{{count, number}} gwiazdki",
+      "stars_many": "{{count, number}} gwiazdek",
+      "licence": "Licencja {{licence}}",
+      "noLicence": "Brak licencji",
+      "pushed": "Ostatni push {{when}}",
+      "archived": "Zarchiwizowane",
+      "connected": "Połączone",
+      "connect": "Połącz tylko do odczytu",
+      "connectedNotice": "{{repository}} jest połączone tylko do odczytu.",
+      "full": "Połączenia osiągnęły limit: usuń jedno, aby połączyć kolejne.",
+      "badge": "Tylko do odczytu (publiczne)",
+      "staysInVoc": "Triaż i szukanie błędów w tym repozytorium zostają w VoC: na GitHubie nic nie jest zapisywane (żadnych etykiet, komentarzy ani pull requestów).",
+      "listTitle": "Publiczne repozytoria (tylko do odczytu)",
+      "listHint": "Czytane tokenem tylko do odczytu aplikacji GitHub wdrożenia: agenci je czytają i niczego nie wypychają."
+    },
+    "contribute": {
+      "title": "Współtwórz {{repository}}",
+      "description": "Gdzie trafi Twój fork i na jakiej licencji wnosisz wkład. Potem GitHub otworzy stronę instalacji aplikacji: wybierz tylko swój fork.",
+      "destination": "Gdzie trafia fork",
+      "myAccount": "Moje konto",
+      "organization": "Organizacja, którą administruję",
+      "orgHint": "Login organizacji w GitHubie: administrujesz nią, a aplikacja jest tam zainstalowana.",
+      "app": "Aplikacja GitHub",
+      "licence": "Przeczytałem licencję {{licence}} i współtworzę na jej warunkach",
+      "licenceHint": "Wymagane: wkład jest wnoszony na licencji repozytorium.",
+      "licenceRequired": "Zaznacz to, aby współtworzyć na licencji repozytorium.",
+      "continue": "Dalej",
+      "archived": "Zarchiwizowane: repozytorium nie przyjmuje wkładu.",
+      "noLicence": "Brak licencji: nie można współtworzyć tego repozytorium przez platformę.",
+      "step1": "Zrób fork na GitHubie",
+      "step1Hint": "Strona forka na GitHubie otworzy się w nowej karcie: tam wybierasz swoje konto lub organizację.",
+      "forkOnGitHub": "Fork w GitHubie",
+      "step2": "Pozwól agentom wypychać do Twojego forka",
+      "step2Hint": "Zainstaluj aplikację na swoim forku, wybierając tylko to repozytorium. Aplikacja wykryje fork, gdy wrócisz.",
+      "installOnFork": "Zainstaluj aplikację na swoim forku",
+      "stepTitle": "{{number}}. {{title}}",
+      "statusDone": "Gotowe",
+      "statusTodo": "Do zrobienia",
+      "cardTitle": "Wnieś wkład do {{upstream}}",
+      "cardIntro": "Repozytorium źródłowe należy do {{owner}}; fork i jego pull requesty są Twoje.",
+      "summaryReads": "Czyta: {{upstream}} (publiczne, tylko do odczytu).",
+      "summaryPushes": "Agenci wypychają do: {{fork}} (Twój fork).",
+      "summaryPushesPending": "Agenci wypychają do: Twojego forka, gdy zostanie połączony.",
+      "summaryPullRequests": "Pull requesty do {{upstream}} pochodzą od Ciebie: uruchomienie kończy się linkiem na jedno kliknięcie, a Ty klikasz Create na GitHubie."
+    },
+    "add": {
+      "title": "Dodaj repozytorium",
+      "intro": "Trzy sposoby, zależnie od tego, co możesz zrobić w repozytorium.",
+      "useWhen": "Użyj, gdy",
+      "endsWith": "Przebieg kończy się",
+      "needsApp": "Najpierw zainstaluj aplikację GitHub tego wdrożenia w jednym ze swoich repozytoriów: jej token tylko do odczytu czyta repozytorium.",
+      "app": {
+        "title": "Zainstaluj aplikację GitHub",
+        "when": "Administrujesz repozytorium albo jego organizacja pozwala ci instalować aplikacje.",
+        "ends": "Gałęzią i pull requestem w repozytorium.",
+        "action": "Dodaj repozytoria do {{slug}}"
+      },
+      "token": {
+        "title": "Użyj tokenu fine-grained",
+        "when": "Możesz wypychać do publicznego repozytorium, ale nie możesz zainstalować w nim aplikacji (na przykład w organizacji, której właściciele zatwierdzają aplikacje).",
+        "ends": "Gałęzią i pull requestem w repozytorium, wypchniętymi twoim tokenem po twojej zgodzie.",
+        "action": "Użyj tokenu…"
+      },
+      "fork": {
+        "title": "Wnieś wkład przez fork",
+        "when": "To publiczne repozytorium kogoś innego.",
+        "ends": "Pull requestem w twoim forku, a potem linkiem, który jednym kliknięciem otwiera go w repozytorium.",
+        "action": "Znajdź repozytorium"
+      }
+    },
+    "token": {
+      "kind": "Token fine-grained",
+      "loginUnknown": "login nieznany",
+      "expires_one": "wygasa {{date}} (za {{count, number}} dzień)",
+      "expires_few": "wygasa {{date}} (za {{count, number}} dni)",
+      "expires_many": "wygasa {{date}} (za {{count, number}} dni)",
+      "expires_other": "wygasa {{date}} (za {{count, number}} dnia)",
+      "expiredOn": "wygasł {{date}}",
+      "expiryUnknown": "data wygaśnięcia nieznana",
+      "soonBadge_one": "Wygasa za {{count, number}} dzień",
+      "soonBadge_few": "Wygasa za {{count, number}} dni",
+      "soonBadge_many": "Wygasa za {{count, number}} dni",
+      "soonBadge_other": "Wygasa za {{count, number}} dnia",
+      "expiredBadge": "Token wygasł",
+      "notSet": "Token fine-grained nie jest zapisany: zastąp go, inaczej agenci niczego nie wypchną do tego repozytorium.",
+      "owner": "Zapisany przez {{owner}}: tylko ta osoba daje zgodę na przebieg w nim.",
+      "ownerYou": "Zapisany przez ciebie: tylko ty dajesz zgodę na przebieg w nim.",
+      "revoke": "To usuwa zapisany tu token. Odwołaj go także w GitHubie: Settings → Developer settings → Personal access tokens → Fine-grained tokens.",
+      "saved": "{{repository}} jest połączone twoim tokenem fine-grained.",
+      "replaced": "Token {{repository}} został zastąpiony.",
+      "list": {
+        "title": "Tokeny fine-grained",
+        "hint": "Publiczne repozytoria, do których wypycha się własnym tokenem osoby: gałąź i pull request po zgodzie właściciela tokenu."
+      },
+      "dialog": {
+        "addTitle": "Połącz repozytorium tokenem fine-grained",
+        "replaceTitle": "Zastąp token {{repository}}",
+        "description": "Dla publicznego repozytorium, do którego możesz wypychać, ale w którym nie możesz zainstalować aplikacji. Jest czytane tokenem tylko do odczytu aplikacji GitHub tego wdrożenia; twój token służy tylko do ostatniego wypchnięcia i pull requesta przebiegu, po kontrolach i twojej zgodzie.",
+        "save": "Sprawdź i połącz",
+        "replace": "Sprawdź i zastąp"
+      },
+      "repository": {
+        "label": "Repozytorium",
+        "hint": "Publiczne repozytorium GitHub, do którego możesz wypychać: owner/name albo jego adres w GitHubie.",
+        "find": "Szukaj w GitHubie",
+        "use": "Użyj {{repository}}",
+        "noToken": "Zarchiwizowane: nie przyjmuje wypchnięć",
+        "fixed": "Token jest dla repozytorium tego połączenia, {{repository}}: nowy przechodzi te same kontrole."
+      },
+      "steps": {
+        "title": "Utwórz token w GitHubie",
+        "owner": "Resource owner: {{owner}}.",
+        "access": "Repository access: Only select repositories, potem tylko {{repository}}.",
+        "permissions": "Repository permissions: Contents i Pull requests, oba Read and write (Metadata, tylko do odczytu, dochodzi samo). Nic więcej.",
+        "expiry": "Expiration: {{days, number}} dni lub mniej.",
+        "approval": "Jeśli {{owner}} to organizacja, która zatwierdza tokeny fine-grained, jeden z jej właścicieli zatwierdza token, zanim będzie mógł wypychać.",
+        "link": "Otwórz stronę nowego tokenu w GitHubie",
+        "prefilled": "Link wypełnia nazwę, właściciela, 90 dni i oba uprawnienia. Repozytorium wybierz tam sam: link GitHuba tego nie umie."
+      },
+      "field": {
+        "label": "Token fine-grained",
+        "hint": "Wklej token (github_pat_…): zostanie sprawdzony w GitHubie, zapisany zaszyfrowany i nigdy więcej nie pokazany."
+      },
+      "invalid": {
+        "repository": "Podaj repozytorium GitHub jako owner/name albo wklej jego adres.",
+        "tokenEmpty": "Wklej token fine-grained.",
+        "classic": "To token klasyczny, OAuth albo aplikacji, a nie fine-grained: utwórz token fine-grained.",
+        "shape": "Token fine-grained zaczyna się od github_pat_: wklej go w całości."
+      },
+      "tick": "Ten token sięga tylko {{repository}}",
+      "tickHint": "GitHub nie mówi, do których repozytoriów dano token: potwierdzasz to ty. Token sięgający prywatnych repozytoriów zostaje odrzucony.",
+      "tickRequired": "Potwierdź, że token sięga tylko {{repository}}.",
+      "refused": {
+        "classic_token": "Według GitHuba to nie jest token fine-grained: utwórz taki token.",
+        "not_accepted": "GitHub nie przyjmuje tokenu (odwołany, wygasły lub źle wpisany): utwórz nowy i wklej go w całości.",
+        "no_expiry": "Token nie wygasa: utwórz taki, który wygaśnie w ciągu 90 dni lub szybciej.",
+        "expires_too_late": "Token jest ważny dłużej niż 90 dni: utwórz taki, który wygaśnie w ciągu 90 dni lub szybciej.",
+        "expired": "Token wygasł: utwórz nowy.",
+        "not_found": "Token nie widzi {{repository}} w GitHubie: sprawdź nazwę i czy dostęp tokenu do repozytoriów je obejmuje.",
+        "private_repository": "{{repository}} jest prywatne: token łączy tylko publiczne repozytorium. Zainstaluj w nim zamiast tego aplikację GitHub.",
+        "archived": "{{repository}} jest zarchiwizowane: nie przyjmuje wypchnięć.",
+        "no_push": "Token nie może wypychać do {{repository}}: nadaj mu Contents i Pull requests z Read and write i sprawdź, czy możesz tam wypychać.",
+        "org_pending_approval": "Token czeka na zatwierdzenie przez organizację: poproś właściciela organizacji o zatwierdzenie albo wnieś wkład przez fork.",
+        "other_repositories": "Token sięga innych repozytoriów: utwórz taki z Only select repositories i tylko {{repository}}."
+      }
+    }
+  },
+  "skills": {
+    "hint": "Umiejętność każdej roli ma wersje; każda zmiana jest tu proponowana, sprawdzana i akceptowana.",
+    "scope": "Umiejętności dla",
+    "shared": "Wspólne umiejętności",
+    "connection": "Połączenie {{name}}",
+    "connectionsFailed": "Nie udało się wczytać połączeń, więc dostępne są tylko wspólne umiejętności i połączenie z adresu.",
+    "rolesCaption": "Role agentów z wersją umiejętności w tym zakresie",
+    "columns": {
+      "role": "Rola",
+      "current": "Bieżąca wersja",
+      "waiting": "Czeka na sprawdzenie",
+      "template": "Szablon",
+      "lastChange": "Ostatnia zmiana"
+    },
+    "openRole": "Otwórz historię roli {{role}}",
+    "role": {
+      "mapper": "Kartograf",
+      "understander": "Analityk zgłoszeń",
+      "hunter": "Łowca błędów",
+      "fixer": "Naprawiający",
+      "builder": "Twórca funkcji",
+      "committer": "Autor commitów",
+      "commit-reviewer": "Recenzent commitów",
+      "gate-runner": "Wykonawca kontroli",
+      "pr-author": "Autor próśb o scalenie",
+      "pr-reviewer": "Recenzent próśb o scalenie",
+      "final-go": "Ostateczna zgoda",
+      "coordinator": "Koordynator przebiegu",
+      "plan-reviewer": "Recenzent planu",
+      "coach": "Coach"
+    },
+    "noneAccepted": "Jeszcze żadna nie została zaakceptowana",
+    "version": "Wersja {{version}}",
+    "current": "Bieżąca",
+    "loading": "Wczytywanie umiejętności…",
+    "rolesFailed": "Nie udało się wczytać umiejętności. Spróbuj ponownie za chwilę.",
+    "emptyShared": "Żadna wspólna umiejętność nie ma jeszcze wersji. Agenci korzystają z umiejętności dostarczonych z tym wydaniem.",
+    "emptyConnection": "To połączenie nie ma własnych wersji umiejętności. Jego agenci korzystają ze wspólnych umiejętności.",
+    "library": {
+      "views": "Pokaż",
+      "view": {
+        "roles": "Role",
+        "library": "Biblioteka"
+      },
+      "hint": "Domyślne umiejętności, które to wydanie dostarcza agentom inżynierskim. Prompt każdej roli wymienia umiejętności wskazane na jej karcie, a agent czyta jedną z nich narzędziem read_skill, gdy pasuje do jego kroku. Biblioteka jest taka sama w każdym zakresie.",
+      "loading": "Wczytywanie biblioteki…",
+      "failed": "Nie udało się wczytać biblioteki umiejętności. Spróbuj ponownie za chwilę.",
+      "empty": "To wydanie nie dostarcza żadnych umiejętności bibliotecznych.",
+      "listLabel": "Umiejętności z biblioteki",
+      "open": "Otwórz umiejętność {{name}}",
+      "sourceLine": "Źródło: {{source}} · licencja {{license}}",
+      "adaptedLine": "Dostosowano: {{adapted}}",
+      "usedBy": "Używana przez",
+      "usedByNone": "Żadna rola jej nie używa",
+      "back": "Wszystkie umiejętności z biblioteki",
+      "missing": "Biblioteka nie ma umiejętności {{name}}. Wróć do biblioteki i wybierz inną.",
+      "files": "Pliki",
+      "filesLabel": "Plik do przeczytania",
+      "fileMissing": "Ta umiejętność nie ma pliku {{file}}. Wybierz inny z jej plików.",
+      "fileFailed": "Nie udało się wczytać pliku. Spróbuj ponownie za chwilę."
+    },
+    "backToRoles": "Wszystkie role",
+    "roleTitle": "{{role}} · {{scope}}",
+    "status": {
+      "accepted": "Zaakceptowana",
+      "proposed": "Zaproponowana",
+      "rejected": "Odrzucona"
+    },
+    "byCoach": "coacha ({{who}})",
+    "proposedBy": "Zaproponowana przez: {{who}}, {{at}}",
+    "notMeasured": "Brak zapisanego benchmarku.",
+    "measured": "Zapis administratora",
+    "rates": "odsetek zaliczeń {{before}} → {{after}}",
+    "benchmarkPassed": "zaliczony",
+    "benchmarkFailed": "niezaliczony",
+    "failureCase": "przypadek błędu {{name}}",
+    "measuredBy": "zapisał(a): {{who}}, {{at}}",
+    "runRef": "przebieg {{ref}}",
+    "claimed": "Deklarowane",
+    "claimedHint": "podane przez proponującego, niezmierzone",
+    "event": {
+      "accepted": "Zaakceptowana przez: {{who}}, {{at}}",
+      "rejected": "Odrzucona przez: {{who}}, {{at}}",
+      "rolled_back": "Wycofana przez: {{who}}, {{at}}",
+      "benchmarked": "Benchmark zapisany przez: {{who}}, {{at}}",
+      "other": "{{event}}: {{who}}, {{at}}"
+    },
+    "restores": "Przywraca wersję {{version}}.",
+    "fromRun": "Z przebiegu {{run}} ({{failure}}).",
+    "openVersion": "Otwórz wersję {{version}} i jej zmiany",
+    "historyTitle": "Historia",
+    "historyFailed": "Nie udało się wczytać historii. Spróbuj ponownie za chwilę.",
+    "historyEmpty": "Ta rola nie ma wersji w tym zakresie.",
+    "moreFailed": "Nie udało się wczytać starszych wersji. Wybierz „Wczytaj starsze wersje”, aby spróbować ponownie.",
+    "loadMore": "Wczytaj starsze wersje",
+    "diff": {
+      "added": "Dodano:",
+      "removed": "Usunięto:",
+      "examples": "Przykłady",
+      "example": "Gdy: {{situation}} | Zrób: {{action}}",
+      "tools": "Zasady narzędzi",
+      "reordered": "Zasady narzędzi mają te same narzędzia w innej kolejności.",
+      "model": "Model: {{from}} → {{to}}",
+      "harness": "Uprząż: {{from}} → {{to}}",
+      "nothing": "(brak)"
+    },
+    "noBase": "Napisana bez wcześniejszej wersji.",
+    "baseShared": "Napisana na wspólnej wersji {{version}}.",
+    "base": "Napisana na wersji {{version}}.",
+    "expectedCase": "ma naprawić przypadek {{name}}",
+    "madeWith": "utworzona przez {{model}} z promptem {{prompt}}",
+    "backToHistory": "Wróć do historii",
+    "versionMissing": "Wersji {{version}} nie ma w tym zakresie. Wróć do historii i wybierz inną.",
+    "versionFailed": "Nie udało się wczytać wersji. Spróbuj ponownie za chwilę.",
+    "actions": {
+      "label": "Działania na tej wersji",
+      "reason": "Powód (opcjonalnie)",
+      "noCurrent": "braku bieżącej wersji",
+      "sharedVersion": "wspólnej v{{version}}",
+      "connectionVersion": "v{{version}} tego połączenia",
+      "writtenOn": "Napisana na {{version}}.",
+      "baseNotInUse": "Jej podstawa nie jest wersją używaną teraz ({{current}}): akceptacja zostanie odrzucona. Zaproponuj ją ponownie na używanej wersji.",
+      "changed": "To się zmieniło, odkąd to otworzono. Widok został wczytany ponownie: zamknij to, sprawdź wersję i spróbuj ponownie.",
+      "refused": "Działanie zostało odrzucone: {{message}}",
+      "held": {
+        "unmeasured": "Akceptacja jest wyłączona: wersja coacha jest akceptowana dopiero, gdy zapis przebiegu benchmarku dokonany przez administratora (odsetki, przypadki i werdykt w takiej postaci, w jakiej je wpisał) pokazuje zaliczenie i wzrost odsetka zaliczeń, ze wskazaniem oczekiwanego przypadku. Najpierw zapisz benchmark.",
+        "failed": "Akceptacja jest wyłączona: według zapisu przebiegu benchmarku wersja coacha go nie zaliczyła, więc nigdy nie zostanie zaakceptowana. Nowa propozycja powstaje z nowego błędu albo napisz poprawkę jako własną wersję.",
+        "noGain": "Akceptacja jest wyłączona: w zapisie przebiegu benchmarku odsetek zaliczeń nie wzrósł albo nie wskazano oczekiwanego przypadku, więc wersja coacha nigdy nie zostanie zaakceptowana."
+      },
+      "accept": {
+        "button": "Zaakceptuj",
+        "title": "Zaakceptować wersję {{version}}?",
+        "message": "Bieżąca wersja tego zakresu zmienia się z {{from}} na {{to}}.",
+        "confirm": "Zaakceptuj wersję"
+      },
+      "reject": {
+        "button": "Odrzuć",
+        "title": "Odrzucić wersję {{version}}?",
+        "message": "Wersja {{version}} zostaje w historii, oznaczona jako odrzucona. Bieżąca wersja się nie zmienia.",
+        "confirm": "Odrzuć wersję"
+      },
+      "rollback": {
+        "button": "Przywróć tę wersję",
+        "title": "Przywrócić wersję {{version}}?",
+        "message": "Nowa wersja przywracająca wersję {{version}} staje się bieżąca zamiast {{from}}. Każda wersja zostaje w historii.",
+        "confirm": "Przywróć"
+      },
+      "benchmark": {
+        "button": "Zapisz benchmark",
+        "title": "Zapisz benchmark wersji {{version}}",
+        "message": "To zapis przebiegu benchmarku dokonany przez administratora: odsetki, przypadki i werdykt w takiej postaci, w jakiej je wpiszesz; nic tutaj ich nie mierzy. Zapisuje się go raz i nigdy nie zmienia. Dla wersji coacha przypadek błędu musi być jej oczekiwanym przypadkiem, a akceptacja wymaga odsetka zaliczeń, który wzrósł.",
+        "runRef": "Odwołanie do przebiegu (opcjonalnie: identyfikator lub link)",
+        "confirm": "Zapisz benchmark",
+        "before": "Odsetek zaliczeń przed (%)",
+        "after": "Odsetek zaliczeń po (%)",
+        "cases": "Przypadki (jeden w wierszu lub rozdzielone przecinkami)",
+        "passed": "Kontrola zaliczona",
+        "reasons": "Powody (jeden w wierszu)",
+        "failureCase": "Przypadek błędu",
+        "invalid": {
+          "rates": "Podaj oba odsetki zaliczeń jako liczby od 0 do 100.",
+          "cases": "Podaj każdy przypadek raz, małymi literami, cyframi i łącznikami.",
+          "reasons": "Podaj co najmniej jeden powód, jeden w wierszu.",
+          "failureCase": "Przypadek błędu musi być jednym z przypadków.",
+          "regressed": "Zaliczony przebieg nie może mieć niższego odsetka zaliczeń po niż przed: zapisz go jako niezaliczony albo sprawdź odsetki."
+        }
+      }
+    },
+    "scores": {
+      "title": "Karty wyników",
+      "hint": "Jak każda wersja poradziła sobie w ostatnich przebiegach na tym połączeniu. Odsetek zaliczeń to liczba wykonanych zadań do liczby zakończonych.",
+      "pickConnection": "Karty wyników należą do połączenia. Wybierz połączenie powyżej, aby porównać jego wersje.",
+      "compareLabel": "Wersje do porównania",
+      "compareHint": "Do {{max, number}} numerów wersji, rozdzielonych przecinkami. Zostaw puste, aby zobaczyć najnowsze.",
+      "compare": "Porównaj",
+      "invalid": {
+        "empty": "Wpisz co najmniej jeden numer wersji, na przykład 3, 2.",
+        "notNumbers": "Użyj całkowitych numerów wersji od 1, rozdzielonych przecinkami.",
+        "tooMany": "Porównaj naraz najwyżej {{max, number}} wersji.",
+        "repeated": "Podaj każdą wersję tylko raz."
+      },
+      "caption": "Karty wyników roli {{role}}",
+      "version": "Wersja",
+      "passRate": "Odsetek zaliczeń",
+      "runs": "Przebiegi",
+      "done": "Wykonane",
+      "failed": "Nieudane",
+      "needsHuman": "Wymagały człowieka",
+      "reviewRounds": "Rundy przeglądu",
+      "attempts": "Próby",
+      "cost": "Koszt",
+      "time": "Czas",
+      "sourceColumn": "Numer z",
+      "source": {
+        "shipped": "Dostarczona umiejętność",
+        "not_shipped": "Nigdy niedostarczona: żadna sesja nie użyła tego numeru",
+        "shared": "Wspólna umiejętność",
+        "connection": "Umiejętność tego połączenia",
+        "unknown": "Nieznane"
+      },
+      "scopeUnknown": "Te numery to wersje dostarczonych umiejętności, a nie wersje z historii powyżej: sesja agenta podaje swoją wersję tylko numerem, bez wskazania, czyja jest, a każda sesja korzysta z dostarczonej umiejętności, dopóki agenci nie zaczną czytać umiejętności z tej historii.",
+      "latestOnly": "tylko ostatnie przebiegi",
+      "loadFailed": "Nie udało się wczytać kart wyników. Spróbuj ponownie za chwilę.",
+      "empty": "Na tym połączeniu nie ma jeszcze kart wyników dla tych wersji."
+    },
+    "template": {
+      "title": "Szablon zaktualizowany",
+      "badge": "Dostępna aktualizacja (v{{version}})",
+      "explain": "Szablon repozytorium dla tej roli jest nowszy niż wersje tego zakresu. Porównaj go z używaną wersją, a potem zaproponuj: działa dopiero, gdy administrator go zaakceptuje. Nic nie zmienia się samo.",
+      "show": "Pokaż, co zmienia",
+      "loading": "Odczytywanie szablonu",
+      "readFailed": "Nie udało się odczytać szablonu.",
+      "diffTitle": "Szablon v{{version}} w porównaniu z bieżącą wersją v{{current}}",
+      "diffTitleFirst": "Szablon v{{version}} (żadna wersja nie jest jeszcze bieżąca)",
+      "adopt": "Zaproponuj v{{version}} z szablonu",
+      "adoptHint": "Zaproponowana przez Ciebie; administrator akceptuje ją lub odrzuca jak każdą inną wersję.",
+      "adoptFailed": "Nie udało się przyjąć szablonu.",
+      "notNewer": "Ten szablon jest już zaproponowany lub zaakceptowany.",
+      "proposed": "Szablon zaproponowano jako wersję {{version}}. Otwórz ją, aby ją zaakceptować lub odrzucić.",
+      "openProposed": "Otwórz propozycję",
+      "documentTitle": "Szablon v{{version}}",
+      "label": "Szablon v{{version}}"
+    },
+    "connectionRepository": "{{repository}} ({{name}})",
+    "toReview": "v{{version}} do sprawdzenia",
+    "review": "Sprawdź",
+    "reviewVersion": "Sprawdź wersję {{version}} roli {{role}}",
+    "templateUnknown": "Nie odczytano",
+    "document": {
+      "title": "{{role}} · v{{version}}",
+      "instructions": "Instrukcje",
+      "examples": "Przykłady ({{n, number}})",
+      "noExamples": "Brak przykładów.",
+      "situation": "Gdy",
+      "action": "Zrób",
+      "view": {
+        "label": "Pokaż",
+        "read": "Czytaj",
+        "changes": "Zmiany"
+      },
+      "comparedWith": "W porównaniu z v{{version}}, wersją, na której ją napisano.",
+      "nothing": "Nic",
+      "identical": "Instrukcje są takie same.",
+      "baseFailed": "Nie udało się odczytać wersji, na której ją napisano, więc nie można pokazać jej zmian. Spróbuj ponownie za chwilę."
+    },
+    "provenance": {
+      "coach": "Zaproponowana przez coacha"
+    },
+    "changes": {
+      "title": "Przykłady, narzędzia, model i harness",
+      "none": "Przykłady, narzędzia, model i harness: bez zmian."
+    },
+    "propose": {
+      "button": "Zaproponuj wersję",
+      "title": "Zaproponuj wersję roli {{role}}",
+      "writtenOn": "Napisana na v{{version}}, używanej wersji. To propozycja: administrator akceptuje ją jak każdą inną.",
+      "summary": "Podsumowanie: co zmienia, w jednym wierszu",
+      "instructions": "Instrukcje",
+      "examples": "Przykłady",
+      "exampleN": "Przykład {{n, number}}",
+      "removeExample": "Usuń przykład {{n, number}}",
+      "addExample": "Dodaj przykład",
+      "examplesFull": "Umiejętność ma najwyżej {{max, number}} przykładów.",
+      "reason": "Powód (opcjonalnie)",
+      "cancel": "Anuluj",
+      "review": "Sprawdź swoją zmianę",
+      "reviewHint": "Co twoja wersja zmienia względem v{{version}}. Nic nie jest stosowane: zostaje zaproponowana, a potem zaakceptowana lub odrzucona jak każda inna wersja.",
+      "outOfDate": "Napisana na v{{base}}; teraz używana jest v{{current}}. Zmiany poniżej są względem v{{current}}: sprawdź je, zanim zaproponujesz.",
+      "yours": "Twoja",
+      "back": "Wróć do edycji",
+      "submit": "Zaproponuj tę wersję",
+      "stale": "Używana wersja zmieniła się od czasu, gdy ją otwarto. Odczytaj ją ponownie: twój szkic zostaje, a sprawdzenie porówna go wtedy z używaną wersją.",
+      "readAgain": "Odczytaj ponownie",
+      "refused": "Propozycję odrzucono: {{message}}",
+      "failed": "Nie udało się wysłać propozycji. Spróbuj ponownie za chwilę.",
+      "noBase": "W tym zakresie nie jest jeszcze używana żadna wersja, więc nie ma na czym napisać wersji.",
+      "loading": "Odczytywanie używanej wersji…",
+      "issues": {
+        "summaryMissing": "Napisz podsumowanie: jeden wiersz o tym, co zmienia wersja.",
+        "summaryLong": "Podsumowanie może mieć najwyżej 200 znaków.",
+        "summaryLines": "Podsumowanie musi mieścić się w jednym wierszu.",
+        "instructionsMissing": "Instrukcje nie mogą być puste.",
+        "instructionsLong": "Instrukcje mają najwyżej 20 000 znaków.",
+        "instructionsLines": "Instrukcje mają najwyżej 500 wierszy.",
+        "examplesHeading": "Usuń nagłówek „## Examples”: przykłady to lista poniżej, a nagłówek przeniósłby do nich twój tekst.",
+        "examplesTooMany": "Umiejętność ma najwyżej {{max, number}} przykładów.",
+        "exampleMissing": "Podaj w każdym przykładzie sytuację i co zrobić albo go usuń.",
+        "exampleLong": "Każda połowa przykładu ma najwyżej 2000 znaków.",
+        "reasonLong": "Powód może mieć najwyżej 400 znaków.",
+        "unchanged": "Twoja wersja jeszcze nic nie zmienia: edytuj jej instrukcje lub przykłady."
+      },
+      "discard": {
+        "title": "Odrzucić szkic?",
+        "message": "Nic nie zostało zaproponowane. Twoje podsumowanie, instrukcje i przykłady zostaną utracone.",
+        "confirm": "Odrzuć",
+        "keep": "Edytuj dalej"
+      }
+    }
+  },
+  "engineeringRun": {
+    "untitled": "Przebieg inżynieryjny",
+    "statusUnknown": "stan nieznany",
+    "started": "Rozpoczęty {{when}}",
+    "ended": "Zakończony {{when}}",
+    "totals": "Czas MicroVM: {{seconds, number}} s · Wiadomości: {{messages, number}}",
+    "byModel": "Tokeny według modelu",
+    "budget": "Budżet przepływu: {{amount}} miesięcznie",
+    "budgetPassed": "{{month}}: wydano {{percent}}% budżetu",
+    "reactions": {
+      "title": "Reakcje osób na hoście",
+      "none": "Nie odczytano jeszcze reakcji. Są odczytywane po zakończeniu przebiegu i ponownie kilka dni później.",
+      "readAt": "Odczytano {{when}}, {{by}}",
+      "by": { "run_end": "po zakończeniu przebiegu", "schedule": "według harmonogramu", "person": "na prośbę administratora" },
+      "state": { "open": "Otwarty", "closed": "Zamknięty", "merged": "Scalony" },
+      "merged": "Scalono {{when}}",
+      "reverted": "Wycofano po scaleniu, commitem {{commit}}",
+      "counts": "Recenzje: zatwierdzone {{approved}}, z prośbą o zmiany {{changes}}, z komentarzem {{commented}}. Komentarze w recenzji: {{reviewComments}}. Komentarze: {{comments}}.",
+      "edits_one": "Zmiany po scaleniu: {{count, number}} commit zmienił jego pliki w ciągu 14 dni: {{files}}",
+      "edits_other": "Zmiany po scaleniu: {{count, number}} commita zmieniło jego pliki w ciągu 14 dni: {{files}}",
+      "edits_few": "Zmiany po scaleniu: {{count, number}} commity zmieniły jego pliki w ciągu 14 dni: {{files}}",
+      "edits_many": "Zmiany po scaleniu: {{count, number}} commitów zmieniło jego pliki w ciągu 14 dni: {{files}}",
+      "noEdits": "Brak zmian w jego plikach po scaleniu.",
+      "dropped": "Pominięto: {{outsiders}} od osób bez prawa zapisu, {{bots}} od botów.",
+      "more": "Starsze reakcje lub commity nie zostały odczytane.",
+      "reviewers": "Ostatnia recenzja każdej osoby recenzującej",
+      "items": "Reakcje, od najnowszych",
+      "itemLine": "{{kind}}: {{author}}, {{when}}",
+      "kind": { "review": "Recenzja", "review_comment": "Komentarz w recenzji", "comment": "Komentarz" },
+      "reviewState": { "approved": "Zatwierdzono", "changes_requested": "Poproszono o zmiany", "commented": "Skomentowano" },
+      "ask": {
+        "button": "Odczytaj reakcje teraz",
+        "notEnded": "Dostępne po zakończeniu przebiegu.",
+        "confirmTitle": "Odczytać reakcje teraz?",
+        "confirmMessage": "Recenzje i komentarze pull requesta zostaną ponownie odczytane na hoście, a to, co napisały osoby z prawem zapisu, zostanie zapisane. Reakcje przebiegu można odczytać ręcznie najwyżej raz na godzinę.",
+        "confirm": "Odczytaj teraz",
+        "asked": "Zlecono: reakcje pojawią się tutaj po odczytaniu.",
+        "tooSoon": "O reakcje tego przebiegu poproszono już w tej godzinie. Spróbuj ponownie później.",
+        "failed": "Nie udało się zlecić odczytu: {{reason}}",
+        "retry": "spróbuj ponownie za chwilę."
+      }
+    },
+    "links": {
+      "issue": "Zgłoszenie #{{number}}",
+      "pullRequest": "Pull request #{{number}}",
+      "mergeRequest": "Merge request !{{number}}",
+      "asGiven": "tak, jak podano przy starcie, niesprawdzone na hoście",
+      "opens": "{{label}} (otwiera się w nowej karcie)",
+      "upstream": "Pull request w źródle {{upstream}}#{{number}}",
+      "upstreamOpened": "Pull request w repozytorium źródłowym {{upstream}}",
+      "upstreamAs": "jako @{{login}}",
+      "upstreamRefused": "Brak pull requestu w {{upstream}}:",
+      "upstreamUnknown": "Pull request w {{upstream}}: wynik nieznany, sprawdź GitHub.",
+      "upstreamCompare": "Otwórz pull request w {{upstream}}",
+      "upstreamCopy": "Kopiuj opis",
+      "upstreamCopied": "Skopiowano",
+      "upstreamYours": "Klikasz Create na GitHubie: pull request jest Twój.",
+      "upstreamShortened": "Link zawiera krótszy opis: wklej pełny za pomocą Kopiuj opis.",
+      "endNotice": "Uruchomienie zakończyło się pull requestem w {{upstream}} na jedno kliknięcie."
+    },
+    "runSignals": "Sterowanie przebiegiem",
+    "agentSignals": "Agent {{agent}}",
+    "signals": {
+      "pause": "Wstrzymaj",
+      "resume": "Wznów",
+      "shutdown": "Zatrzymaj",
+      "stop_now": "Zatrzymaj od razu, bez zapisu"
+    },
+    "signalSent": "Wysłano.",
+    "stopNowTitle": "Zatrzymać od razu, bez zapisu?",
+    "stopNowMessage": "Praca zostanie przerwana natychmiast, bez punktu kontrolnego: to, co nie zostało jeszcze zapisane, przepadnie. Aby to zachować, wybierz Zatrzymaj.",
+    "stopNowAgentMessage": "Agent zostanie przerwany natychmiast, bez punktu kontrolnego: to, czego jeszcze nie zapisał, przepadnie. Aby to zachować, wybierz Zatrzymaj.",
+    "stop": {
+      "unavailable": "Zatrzymaj nie dociera do tego przebiegu z tego wdrożenia: nie wskazuje ono funkcji startowej.",
+      "agentSaving": "{{agent}} zapisuje punkt kontrolny…",
+      "stopping": "Wysłano zatrzymanie: {{agents}} zapisuje punkt kontrolny, potem przebieg się zatrzyma.",
+      "stopped_one": "Zatrzymano. Zamknięto {{count, number}} otwarte zadanie.",
+      "stopped_few": "Zatrzymano. Zamknięto {{count, number}} otwarte zadania.",
+      "stopped_many": "Zatrzymano. Zamknięto {{count, number}} otwartych zadań.",
+      "stopped_other": "Zatrzymano. Zamknięto {{count, number}} otwartego zadania.",
+      "fellBack": "Zatrzymano od razu: nie udało się najpierw poprosić agentów o zapis.",
+      "agentRunEnded": "Przebieg jego automatyzacji jest anulowany, więc automatyzacja może znów działać.",
+      "already": "Ten przebieg już się zakończył ({{status}})."
+    },
+    "errors": {
+      "forbidden": "Może to zrobić tylko administrator.",
+      "notFound": "Tego przebiegu lub zadania już nie ma: odśwież przebieg.",
+      "movedOn": "Od ostatniego odczytu coś się zmieniło (inna próba albo przebieg się zakończył): odśwież przebieg i spróbuj ponownie.",
+      "unavailable": "Nie udało się teraz połączyć z przebiegiem: spróbuj ponownie za chwilę.",
+      "generic": "Nie udało się: spróbuj ponownie."
+    },
+    "agent": {
+      "step": "Krok",
+      "vm": "MicroVM",
+      "heartbeat": "Sygnał życia",
+      "progress": "Ostatni postęp",
+      "metering": "Zużycie",
+      "stuck": "Wygląda na zablokowanego: {{reason}}",
+      "for": "od {{age}}",
+      "ago": "{{age}} temu",
+      "started": "Start",
+      "microvmTime": "{{seconds, number}} s czasu MicroVM",
+      "modelFallback": {
+        "refusal": "{{from}} w pewnym momencie odmówił kontynuowania zadania tej sesji, więc od tego miejsca sesja była kontynuowana z {{to}}, w nowej rozmowie na podstawie notatek; kontynuacja zaczyna się znowu od {{from}}. Tokeny obu modeli są na karcie {{cost}}.",
+        "retention_mode": "Bedrock odrzucił {{from}} w części tej sesji z powodu retencji danych konta, więc od tego miejsca sesja była kontynuowana z {{to}}, w nowej rozmowie na podstawie notatek; kontynuacja zaczyna się znowu od {{from}}. Retencja konta mogła się zmienić od chwili, gdy ostatnie wdrożenie zapisało aws_review: {{page}} → {{tab}} → {{setUp}} lub {{changeSetup}} → {{readiness}} pokazuje zapisany tryb i jak odczytać go ponownie."
+      }
+    },
+    "noAgents": "Żaden agent jeszcze nie zaczął.",
+    "noTasks": "Tablica nie ma jeszcze zadań.",
+    "task": {
+      "meta": "{{role}} · próba {{attempt}}",
+      "heldBy": "trzyma {{agent}}",
+      "history": "Historia ({{n, number}})",
+      "move": "{{state}}: {{by}}, {{when}} (próba {{attempt}})"
+    },
+    "states": {
+      "open": "Otwarte",
+      "claimed": "Przejęte",
+      "in_progress": "W toku",
+      "in_review": "W przeglądzie",
+      "needs_human": "Potrzebna osoba",
+      "failed": "Nieudane",
+      "done": "Gotowe"
+    },
+    "reply": "Odpowiedz",
+    "replyTo": "Odpowiedz: {{who}}",
+    "answer": "Twoja wiadomość",
+    "bytes": "{{used, number}} / {{max, number}} bajtów",
+    "send": "Wyślij",
+    "reports": {
+      "title": "Raport: {{subject}}",
+      "version": "Wersja",
+      "latest": "Najnowsza (v{{n, number}})",
+      "versionN": "v{{n, number}}",
+      "builtAt": "Utworzono {{when}}",
+      "readFailed": "Nie udało się odczytać tego raportu.",
+      "missing": "Ta wersja nigdy nie została zapisana (jej tworzenie się nie zakończyło). Wybierz inną wersję.",
+      "loadFailed": "Nie udało się wczytać raportów.",
+      "none": "Nie napisano jeszcze żadnego raportu.",
+      "entry": "{{subject}} (v{{n, number}})",
+      "levels": {
+        "goal": "Cel",
+        "pr": "Pull requesty",
+        "commit": "Commity"
+      }
+    },
+    "flow": "Przepływ przebiegu, z krokami, na których są jego agenci",
+    "noFlow": "Nie udało się odczytać przepływu przebiegu: pokazano resztę.",
+    "notFound": "Nie znaleziono przebiegu inżynieryjnego",
+    "notFoundHint": "Sprawdź identyfikator przebiegu. Przebiegi inżynieryjne są widoczne tylko tam, gdzie agenci inżynieryjni są włączeni, i tylko dla osób, które widzą wszystkie kategorie.",
+    "modelTokens": "{{model}}: {{input, number}} na wejściu, {{output, number}} na wyjściu",
+    "modelCredits": "{{model}}: {{credits, number}} kredytów Kiro ({{cost}})",
+    "agentStatus": "{{agent}}: {{status}}",
+    "agentNotApplied": "{{agent}}: {{status}} (nie zastosowano)",
+    "status": {
+      "booting": "Uruchamia się",
+      "working": "Pracuje",
+      "pause_requested": "Poproszono o pauzę",
+      "waiting": "Czeka",
+      "paused": "Wstrzymany",
+      "done": "Gotowe",
+      "failed": "Nieudane",
+      "stopped": "Zatrzymany",
+      "reposted": "Opublikowane ponownie",
+      "needs_human": "Czeka na osobę"
+    }
+  },
+  "templatePage": {
+    "title": "Nowy przepływ inżynieryjny z szablonu",
+    "subtitle": "Kopia domyślnego przepływu. Zmień, co trzeba, a potem kliknij Zapisz, aby dodać go do biblioteki przepływów.",
+    "notFound": "Ten szablon nie jest tu dostępny: szablony są oferowane tylko tam, gdzie wdrożono moduł agentów inżynieryjnych.",
+    "adminOnly": "Tylko administratorzy tworzą przepływy inżynieryjne z szablonu. Poproś administratora albo wróć do biblioteki przepływów.",
+    "loadFailed": "Nie udało się wczytać szablonu.",
+    "backToLibrary": "Wróć do biblioteki przepływów"
+  },
+  "templates": {
+    "understandRepository": {
+      "name": "Poznaj repozytorium",
+      "description": "Przegląda repozytorium pakiet po pakiecie i przygotowuje projekt pakietu wiedzy, zasad i przewodnika recenzji do zatwierdzenia przez administratora."
+    },
+    "tenets": {
+      "name": "Zasady",
+      "description": "Przygotowuje projekt zasad repozytorium na podstawie zatwierdzonego pakietu wiedzy, pliku TENETS.md i przyjętych zasad do przyjęcia przez administratora; TENETS.md trafia potem do pull requesta."
+    },
+    "issueTriage": {
+      "name": "Selekcja zgłoszeń",
+      "description": "Czyta zgłoszenie, klasyfikuje je jako błąd, funkcję lub dochodzenie, odtwarza je lub lokalizuje i proponuje w zgłoszeniu kolejny krok."
+    },
+    "bugHunt": {
+      "name": "Wyszukiwanie i naprawa błędów",
+      "description": "Szuka błędów we wskazanych pakietach, naprawia i recenzuje każdy z nich, przechodzi bramkę jakości i zatrzymuje się na pull requeście gotowym do recenzji."
+    },
+    "feature": {
+      "name": "Funkcja ze zgłoszenia lub PRD",
+      "description": "Tworzy funkcję ze zgłoszenia lub PRD: rozumie je, planuje, buduje, zatwierdza i recenzuje, przechodzi bramkę jakości i zatrzymuje się na pull requeście gotowym do recenzji."
+    },
+    "prReview": {
+      "name": "Recenzja PR",
+      "description": "Recenzuje pull request w jednym przebiegu, jego strony równolegle, według zasad i przewodnika recenzji repozytorium, i zostawia komentarze."
+    }
+  },
+  "engineeringAgent": {
+    "deploymentFeedback": "Działa na opiniach z wdrożenia.",
+    "setupTitle": "Skonfiguruj: {{name}}",
+    "connectionHint": "Przy wyzwalaczu zgłoszeń GitHub widoczne są tylko połączenia GitHub.",
+    "budgetHint": "Zapisywany w jego przepływie pracy: ile wszystkie jego przebiegi mogą wydać w miesiącu kalendarzowym.",
+    "budgetInvalid": "Dolary i centy, od 0,01 do 100 000.",
+    "setupFailed": "Nie udało się skonfigurować agenta.",
+    "saveAndEnable": "Zapisz i włącz",
+    "save": "Zapisz",
+    "loadFailed": "Nie udało się odczytać konfiguracji agenta.",
+    "loading": "Odczytywanie konfiguracji agenta",
+    "enableFailed": "Nie udało się włączyć agenta."
+  },
+  "prdBuild": {
+    "button": "Zbuduj z tego PRD",
+    "started": "Otwórz monitor przebiegu",
+    "title": "Zbudować z tego PRD?",
+    "message": "{{name}} rozpoczyna przebieg inżynieryjny, który buduje funkcję opisaną w tym PRD na własnej gałęzi i otwiera pull request do przeglądu (szkic, jeśli tak mówi jego przepływ); scalanie pozostaje w rękach człowieka.",
+    "confirm": "Rozpocznij budowę",
+    "agent": "Agent",
+    "inputHint": "Przebieg otrzymuje ten PRD jako dane wejściowe, przez jego identyfikator."
+  },
+  "readiness": {
+    "title": "Gotowość",
+    "label": "Kontrole gotowości",
+    "failingLabel": "Kontrole zakończone niepowodzeniem",
+    "summary": "Niepowodzenia: {{fail}} · Nieznane: {{unknown}} · Ostrzeżenia: {{warn}} · Zaliczone: {{pass}}",
+    "loading": "Sprawdzanie, czego potrzebuje uruchomienie",
+    "loadFailed": "Nie udało się odczytać kontroli gotowości; Włącz i tak je sprawdzi.",
+    "none": "Serwer nie podał żadnych kontroli.",
+    "fix": "Poprawka:",
+    "docs": "Dokumentacja",
+    "opensNewTab": "(otwiera się w nowej karcie)",
+    "setWayOfWorking": "Ustaw swój sposób pracy w sekcji Użytkownicy",
+    "setDialMine": "Ustaw mój na Prowadzone przez AI",
+    "dialConfirm": "Dzięki temu automatyzacje, które włączysz, mogą wypychać do gałęzi voc-agent/* i otwierać pull requesty, a AI może pisać Twoje PR/FAQ i PRD.",
+    "dialConfirmAction": "Ustaw na Prowadzone przez AI",
+    "dialSaved": "Zapisano: Prowadzone przez AI.",
+    "dialFailed": "Nie udało się zapisać Twojego sposobu pracy: spróbuj ponownie.",
+    "enableRefused": "Nie włączono: te kontrole, których potrzebuje uruchomienie, nie przechodzą.",
+    "passedFolded": "Zaliczone kontrole ({{count, number}})",
+    "passedLabel": "Zaliczone kontrole",
+    "status": {
+      "pass": "Zaliczona",
+      "fail": "Nie przechodzi",
+      "warn": "Ostrzeżenie",
+      "unknown": "Nieznana"
+    },
+    "check": {
+      "connection": "Połączenie z repozytorium",
+      "app_installation": "Instalacja GitHub App",
+      "ci_attestation": "Poświadczenie CI",
+      "ci_protection": "Ochrona gałęzi",
+      "image": "Obraz agenta",
+      "pack": "Pakiet wiedzy",
+      "tenets": "Zasady",
+      "issues_source": "Źródło GitHub Issues",
+      "issue_label": "Etykieta zgłoszenia",
+      "dial": "Sposób pracy",
+      "budget": "Budżet miesięczny",
+      "hard_cap": "Twardy limit",
+      "bedrock_models": "Modele Bedrock",
+      "agentcore_quota": "Limit AgentCore",
+      "memory_setting": "Ustawienie pamięci kompilacji",
+      "network": "Sieć",
+      "session_storage": "Magazyn sesji",
+      "fable_retention": "Retencja danych Fable 5.2",
+      "fable_price": "Cena Fable 5.2",
+      "sandbox": "Piaskownica sesji",
+      "kiro": "Kiro CLI",
+      "fork": "Fork",
+      "upstream_pr": "Pull request w repozytorium źródłowym",
+      "write_token": "Token fine-grained"
+    },
+    "required": "Potrzebna do uruchomienia"
+  },
+  "setupGuide": {
+    "title": "Przewodnik konfiguracji",
+    "open": "Przewodnik konfiguracji",
+    "subtitle": "Skonfiguruj autonomiczną pętlę błędów: zgłoszenie oznaczone etykietą w GitHubie jest klasyfikowane, naprawiane i otwierane jako pull request, który osoba przegląda i scala. Kroki są w zalecanej kolejności; każdy krok można na razie pominąć.",
+    "notAvailable": "Przewodnik konfiguracji jest dla administratorów wdrożenia z włączonymi agentami inżynieryjnymi.",
+    "loading": "Odczytywanie, co jest skonfigurowane",
+    "loadFailed": "Nie udało się odczytać, co jest skonfigurowane.",
+    "stepsLabel": "Kroki konfiguracji",
+    "stepNumber": "Krok {{n}}",
+    "progress": "Ukończono {{done, number}} z {{total, number}} kroków",
+    "status": {
+      "done": "Gotowe",
+      "skipped": "Na razie pominięty",
+      "todo": "Do zrobienia",
+      "review": "Przegląd"
+    },
+    "skip": "Na razie pomiń",
+    "unskip": "Cofnij pominięcie",
+    "next": "Dalej: {{step}}",
+    "saveFailed": "Nie udało się zapisać Twojego wyboru.",
+    "saveConflict": "W międzyczasie inny administrator zmienił przewodnik. Odczytano go ponownie: wybierz jeszcze raz.",
+    "skipCostTitle": "Co kosztuje pominięcie",
+    "order": "Zalecana kolejność: wymagania wstępne, zrozumienie repozytorium, zasady, triaż zgłoszeń, Bug fixer, Feature builder.",
+    "orderFine": "Każdy wcześniejszy krok jest gotowy.",
+    "orderMissing": "Niegotowe przed tym krokiem: {{list}}.",
+    "readinessFor": "Gotowość: {{name}}, po skonfigurowaniu",
+    "steps": {
+      "prerequisites": {
+        "title": "Wymagania wstępne",
+        "summary": "Na czym opiera się każda automatyzacja: repozytorium połączone przez GitHub App wdrożenia, poświadczone CI i zgłoszenia pobrane dla całego wdrożenia.",
+        "skipCost": "Bez nich żadna automatyzacja nie działa: uruchomienie potrzebuje repozytorium połączonego przez App i poświadczonego CI, a automatyzacje zgłoszeń potrzebują pobranych zgłoszeń. Włączenie pozostaje wyłączone, dopóki nie przejdą kontrole, których potrzebuje uruchomienie."
+      },
+      "understand": {
+        "title": "Zrozumienie repozytorium",
+        "summary": "Przejście przez repozytorium, które spisuje, co agenci powinni o nim wiedzieć: jego pakiety, jak każdy się buduje i testuje oraz gdzie co jest. Jego pull request przegląda osoba.",
+        "skipCost": "Bez tego agenci poznają repozytorium od zera przy każdym uruchomieniu: ustalenia są płytsze, poprawka częściej trafia w złe miejsce, a uruchomienia trwają dłużej i kosztują więcej."
+      },
+      "tenets": {
+        "title": "Zasady",
+        "summary": "Zasady projektu spisane i zaakceptowane przez administratora: według nich triaż i przeglądy oceniają zgłoszenie i zmianę.",
+        "skipCost": "Bez zasad triaż nie ma ustalonych priorytetów, według których ocenia zgłoszenie, a przeglądy oceniają zmianę wyłącznie po kodzie: ważność jest mniej spójna, a poprawka może iść wbrew temu, co dla projektu ważne."
+      },
+      "triage": {
+        "title": "Triaż zgłoszeń",
+        "summary": "Czyta każde oznaczone zgłoszenie, klasyfikuje je jako błąd, funkcję lub badanie, ocenia jego ważność, pisze kryteria akceptacji, a potem komentuje i oznacza zgłoszenie. Bug fixer i Feature builder zaczynają od jego triażu.",
+        "skipCost": "Bez triażu Bug fixer i Feature builder decydują na podstawie etykiety i słów samego zgłoszenia: prośba o funkcję może trafić do Bug fixera, ważność jest zgadywana, a poprawka zaczyna się bez kryteriów akceptacji."
+      },
+      "bug_fixer": {
+        "title": "Bug fixer",
+        "summary": "Szuka błędu zgłoszonego w zgłoszeniu, naprawia go z testem, który bez poprawki nie przechodzi, uruchamia kontrolę jakości repozytorium, a potem wypycha zmiany i otwiera pull request z Fixes #N. Osoba zatwierdza go i scala w GitHubie.",
+        "skipCost": "Bez niego oznaczone błędy są klasyfikowane, ale nic ich nie naprawia ani nie otwiera pull requestu."
+      },
+      "feature_builder": {
+        "title": "Feature builder",
+        "summary": "Buduje to, o co prosi zgłoszenie funkcji lub PRD projektu, przez tę samą kontrolę jakości, a potem otwiera swój pull request, który osoba przegląda i scala.",
+        "skipCost": "Bez niego prośby o funkcje są klasyfikowane, ale nic ich nie buduje, a „Zbuduj z tego PRD” nie ma agenta, któremu mogłoby je przekazać."
+      },
+      "ready": {
+        "title": "Gotowe do pracy",
+        "summary": "Na jakim etapie jest każdy krok, i pierwsze uruchomienie."
+      }
+    },
+    "prerequisites": {
+      "label": "Wymagania wstępne",
+      "github": "Połącz GitHub przez GitHub App wdrożenia: utwórz App, a potem zainstaluj ją w repozytorium (dwa kliknięcia).",
+      "ci": "Poświadcz CI repozytorium na jego połączeniu: chronione sekrety, token tylko do odczytu, przypięte OIDC, brak runnera hostowanego samodzielnie, brak uprzywilejowanego workflow pull requestów.",
+      "met": "Gotowe",
+      "notMet": "Do zrobienia",
+      "unknown": "Jeszcze nieznane",
+      "openConnections": "Otwórz Połączenia",
+      "openDeploymentSources": "Otwórz Administracja → Źródła → Ustawienia źródeł",
+      "openSources": "Otwórz Administracja → Źródła → Ustawienia źródeł",
+      "sourcesOutside": "Poza jakimkolwiek obszarem roboczym: automatyzacje czytają tylko źródła wdrożenia.",
+      "deploymentTitle": "To wdrożenie",
+      "connectedAs": "Połączono przez aplikację: {{list}}.",
+      "ciFor": "CI poświadczone dla: {{list}}.",
+      "noReadiness": "Źródło i jego etykietę sprawdza gotowość automatyzacji: nie znaleziono jeszcze żadnej automatyzacji.",
+      "automatic": "Automatycznie",
+      "issuesRead_one": "Zgłoszenia: odczytywane automatycznie z {{count, number}} repozytorium.",
+      "issuesRead_few": "Zgłoszenia: odczytywane automatycznie z {{count, number}} repozytoriów.",
+      "issuesRead_many": "Zgłoszenia: odczytywane automatycznie z {{count, number}} repozytoriów.",
+      "issuesRead_other": "Zgłoszenia: odczytywane automatycznie z {{count, number}} repozytorium.",
+      "issuesNone": "Zgłoszenia: odczytywane automatycznie, gdy tylko repozytorium zostanie połączone przez aplikację.",
+      "issuesUnknown": "Zgłoszenia: odczytywane automatycznie z każdego repozytorium połączonego przez aplikację.",
+      "issuesNotDeployed": "Zgłoszenia: źródło GitHub Issues nie jest tu wdrożone.",
+      "issuesToken": "Zgłoszenia: źródło GitHub Issues loguje się tokenem, więc jego repozytoria wpisuje się ręcznie.",
+      "labelCreated": "Etykieta {{label}}: utworzona.",
+      "labelPending": "Etykieta {{label}}: tworzona automatycznie w każdym repozytorium, którego zgłoszenia są odczytywane."
+    },
+    "automation": {
+      "missing": {
+        "triage": "Issue triage nie ma wśród agentów tego wdrożenia. Jest dodawany, gdy administrator po raz pierwszy otworzy Orkiestrację agentów; agent o zmienionej nazwie nie jest tu znajdowany.",
+        "bug_fixer": "Bug fixer nie ma wśród agentów tego wdrożenia. Jest dodawany, gdy administrator po raz pierwszy otworzy Orkiestrację agentów; agent o zmienionej nazwie jest znajdowany po tym, nad czym pracuje (błędy).",
+        "feature_builder": "Feature builder nie ma wśród agentów tego wdrożenia. Jest dodawany, gdy administrator po raz pierwszy otworzy Orkiestrację agentów; agent o zmienionej nazwie jest znajdowany po tym, nad czym pracuje (prośby o funkcje)."
+      }
+    },
+    "ready": {
+      "summaryTitle": "Na jakim etapie jest każdy krok",
+      "runTitle": "Uruchom teraz na zgłoszeniu",
+      "runHint": "Uruchom teraz {{name}} na jednym zgłoszeniu jego repozytorium, bez czekania na następny heartbeat.",
+      "run": "Uruchom teraz na zgłoszeniu",
+      "runNone": "Najpierw włącz Issue triage lub Bug fixer: uruchomienie na zgłoszeniu zaczyna się od jednego z nich.",
+      "learnTitle": "Każde uruchomienie się uczy",
+      "learn": "Każde uruchomienie kończy się krokiem Learn: retrospektywą, wnioskami i propozycjami ulepszenia umiejętności agentów. Propozycje czekają w Umiejętnościach, aż administrator je zaakceptuje; nic nie zmienia się samo.",
+      "openSkills": "Otwórz Umiejętności",
+      "finish": "Zakończ przewodnik",
+      "finished": "Przewodnik jest zakończony. Przewodnik konfiguracji w Orkiestracji agentów otwiera go ponownie."
+    }
+  },
+  "runWorkspace": {
+    "orchestrator": "Orkiestrator",
+    "working": "Pracuje",
+    "loading": "Ładowanie…",
+    "flow": {
+      "canvas": "Płótno",
+      "timeline": "Oś czasu",
+      "view": "Sposób pokazania przepływu",
+      "openSession": "Otwórz jego sesję"
+    },
+    "canvas": {
+      "lane": "{{label}}: {{state}}"
+    },
+    "timeline": {
+      "label": "Co się wydarzyło, krok po kroku",
+      "empty": "Jeszcze nic się nie wydarzyło.",
+      "offFlow": "Poza krokami przepływu",
+      "agents": "Agenci: {{count, number}}",
+      "attemptNow": "próba {{n, number}} (bieżąca)",
+      "attempt": "próba {{n, number}}",
+      "states": {
+        "running": "W toku",
+        "ok": "Gotowe",
+        "failed": "Nieudane",
+        "stopped": "Zatrzymane",
+        "planned": "Jeszcze nie uruchomione",
+        "ready": "Jego kolej, żaden agent jeszcze nie pracuje",
+        "waiting": "Potrzebna osoba",
+        "paused": "Wstrzymane",
+        "skipped": "Pominięte"
+      },
+      "noAgentsYet": "Jeszcze bez agentów",
+      "notStarted": "Nie rozpoczęto",
+      "noAgents": "Bez agentów"
+    },
+    "sessions": {
+      "title": "Sesje",
+      "label": "Sesje, które są otwarte",
+      "layout": "Układ",
+      "asTabs": "Karty",
+      "asGrid": "Siatka {{count, number}}",
+      "tabs": "Otwarte sesje",
+      "close": "Zamknij {{name}}",
+      "choose": "Wybierz…",
+      "noAgent": "Ten przebieg nie ma agenta {{agent}}.",
+      "grid": "Sesje obok siebie",
+      "divider": "Przesuń separator",
+      "paneAgent": "Agent tego panelu",
+      "closePane": "Zamknij ten panel",
+      "emptyPane": "Wybierz agenta dla tego panelu.",
+      "openAnother": "Otwórz innego agenta",
+      "open": "Otwórz…",
+      "closeHint": "Delete zamyka tę kartę.",
+      "scrollStart": "Przewiń do wcześniejszych kart",
+      "scrollEnd": "Przewiń do kolejnych kart",
+      "showThinking": "Pokaż rozumowanie",
+      "closePaneOf": "Zamknij panel {{name}}"
+    },
+    "thread": {
+      "label": "Wątek agenta {{agent}}",
+      "empty": "W tym wątku jeszcze nic nie ma.",
+      "ended": "Ta sesja się zakończyła.",
+      "notFound": "Wątku tego agenta nie ma.",
+      "cut": "Ucięte tutaj: reszta jest w transkrypcji.",
+      "thought": "Myślenie…",
+      "showMore": "Pokaż więcej",
+      "showLess": "Pokaż mniej",
+      "toModel": "Do modelu, od {{id}}",
+      "steering": "Sterowanie",
+      "senders": {
+        "agent": "{{id}}",
+        "human": "{{id}} (osoba)",
+        "conductor": "Orkiestrator ({{id}})",
+        "system": "{{id}} (platforma)",
+        "supervisor": "Nadzorca"
+      },
+      "kinds": {
+        "gate": "Kontrola",
+        "finding": "Ustalenie",
+        "signal": "Sygnał",
+        "checkpoint": "Punkt kontrolny",
+        "crash": "Awaria",
+        "end": "Koniec",
+        "fallback": "Zmiana modelu"
+      },
+      "tool": {
+        "event": "Wywołanie",
+        "result": "Jego wynik",
+        "noResult": "Nie ma jeszcze wyniku.",
+        "ok": "Udane",
+        "failed": "Nieudane",
+        "running": "W toku",
+        "endedFirst": "Brak wyniku: sesja zakończyła się wcześniej",
+        "loadFailed": "Nie udało się odczytać wywołania: spróbuj ponownie."
+      },
+      "endedDone": "Ta sesja się zakończyła: jej praca jest wykonana.",
+      "endedFailed": "Ta sesja się zakończyła: nie powiodła się.",
+      "endedStopped": "Ta sesja się zakończyła: została zatrzymana.",
+      "supervisor": {
+        "health": "{{states}} · {{cost}}",
+        "count": "{{status}}: {{count, number}}",
+        "status": {
+          "booting": "Uruchamianie…",
+          "working": "W pracy",
+          "pause_requested": "Wstrzymywanie…",
+          "waiting": "Czeka",
+          "paused": "Wstrzymane",
+          "done": "Gotowe",
+          "failed": "Nieudane",
+          "crashed": "Awaria",
+          "stopped": "Zatrzymane",
+          "reposted": "Przekazane",
+          "needs_human": "Czeka na osobę"
+        },
+        "restarted": "{{agent}} niespodziewanie się zatrzymał i został uruchomiony ponownie (próba {{n, number}} z {{max, number}})",
+        "restartedAgain": "{{agent}} niespodziewanie się zatrzymał i został uruchomiony ponownie (próba {{n, number}})",
+        "continued": "{{agent}} kontynuował po przerwie w nowej sesji",
+        "failedOutRun": "{{agent}} zawiódł {{n, number}} razy; przebieg potrzebuje osoby",
+        "failedOutTask": "{{agent}} zawiódł {{n, number}} razy; jego zadanie trafia do nowego agenta",
+        "couldNotStart": "{{agent}} nie mógł się uruchomić: {{reason}}",
+        "notAnswering": "{{agent}} przestał odpowiadać",
+        "noRoom": "Brak wolnej sesji dla {{agent}} po {{n, number}} próbach; czeka na osobę",
+        "stopped": "Przebieg zatrzymano, a jego sesje się zakończyły ({{n, number}})",
+        "repeats": "powiedziane {{count, number}} razy",
+        "details": "Szczegóły"
+      }
+    },
+    "composer": {
+      "label": "Pokieruj orkiestratorem",
+      "placeholder": "Napisz do orkiestratora: to on decyduje, co przekazać swoim agentom…",
+      "placeholderAbout": "Napisz do orkiestratora w sprawie agenta {{agent}}: to on decyduje, co przekazać…",
+      "about": "W sprawie agenta {{agent}}",
+      "send": "Wyślij do orkiestratora",
+      "hint": "Enter wysyła; Shift+Enter zaczyna nowy wiersz.",
+      "sent": "Wysłano do orkiestratora.",
+      "unavailable": "To wdrożenie nie może wysyłać wskazówek ani odpowiedzi: nie wskazuje API agentów magistrali inżynierii."
+    },
+    "agentControls": {
+      "restart": "Uruchom ponownie",
+      "restartTitle": "Uruchomić ponownie agenta {{agent}}?",
+      "restartMessage": "Jego sesja kończy się i zaczyna od nowa. Przy starcie od zera przepada też jego praca od ostatniego punktu kontrolnego.",
+      "from": "Skąd zacząć",
+      "fromChoices": {
+        "checkpoint": "Od najnowszego punktu kontrolnego",
+        "fresh": "Zadanie od zera"
+      },
+      "more": "Więcej dla {{agent}}",
+      "restartItem": "Uruchom ponownie…"
+    },
+    "restartRun": {
+      "open": "Uruchom przebieg ponownie",
+      "ended": "Ten przebieg się zakończył: może ruszyć ponownie jako nowy przebieg.",
+      "title": "Uruchomić ten przebieg ponownie?",
+      "message": "Z tego przebiegu startuje nowy, z jego limitami, połączeniem i przepływem; już wykonane kroki są przenoszone.",
+      "confirm": "Uruchom nowy przebieg",
+      "mode": "Jak",
+      "modes": {
+        "resume": "Wznów: każdy agent od swojego najnowszego punktu kontrolnego",
+        "restart": "Uruchom ponownie: ich zadania od zera"
+      },
+      "base": "Na którym commicie",
+      "bases": {
+        "same": "Własny commit przebiegu",
+        "head": "Obecny stan repozytorium (z rebase; konflikt trafia do agenta)"
+      },
+      "agents": "Agenci",
+      "agentsHint": "Nic nie zaznaczono: każde niedokończone zadanie.",
+      "model": "Model nowego przebiegu",
+      "modelDefault": "Te same modele co ten przebieg"
+    },
+    "header": {
+      "cost": "Koszt do tej pory: {{cost}}",
+      "costOfCap": "Koszt do tej pory: {{cost}} z limitu {{budget}}",
+      "share": "{{percent}}% limitu",
+      "learn": "Learn: {{cost}}",
+      "budgetUsed": "Wykorzystany budżet",
+      "manifest": "Na koniec: {{cost}}, tokeny: {{tokens}}",
+      "lineage": "Przebiegi, z których pochodzi ten lub do których doprowadził",
+      "parent": {
+        "resume": "Wznowiony z przebiegu",
+        "restart": "Uruchomiony ponownie z przebiegu"
+      },
+      "child": {
+        "resume": "Wznowiony jako przebieg",
+        "restart": "Uruchomiony ponownie jako przebieg"
+      },
+      "model": "Model dla tego przebiegu: {{model}} (każda rola)",
+      "modelFallback_one": "{{count, number}} sesja była kontynuowana z innym modelem w części swojej pracy: {{agents}}",
+      "modelFallback_few": "{{count, number}} sesje były kontynuowane z innym modelem w części swojej pracy: {{agents}}",
+      "modelFallback_many": "{{count, number}} sesji było kontynuowanych z innym modelem w części swojej pracy: {{agents}}",
+      "modelFallback_other": "{{count, number}} sesji było kontynuowanych z innym modelem w części swojej pracy: {{agents}}"
+    },
+    "inspector": {
+      "label": "Inspektor",
+      "title": "Inspektor",
+      "of": "Inspektor: {{agent}}",
+      "none": "Otwórz sesję agenta, aby ją zbadać.",
+      "tabs": "Co zbadać",
+      "tab": {
+        "changes": "Zmiany",
+        "files": "Pliki",
+        "gate": "Kontrola",
+        "assertions": "Asercje",
+        "board": "Tablica",
+        "reports": "Raporty",
+        "cost": "Koszt",
+        "memory": "Pamięć i Learn"
+      }
+    },
+    "changes": {
+      "patch": "Patch",
+      "sources": {
+        "submitted": "Przesłany",
+        "checkpoint": "Punkt kontrolny"
+      },
+      "split": "Obok siebie",
+      "unified": "Ujednolicony",
+      "compareOn": "Otwórz zmianę w serwisie {{host}}",
+      "pullOn": "Otwórz pull request w serwisie {{host}}",
+      "partial": "Lista plików jest niepełna: otwórz zmianę na hoście, aby zobaczyć całość.",
+      "large": "Ta zmiana jest duża: host pokazuje ją w całości.",
+      "none": "Ten agent nie ma jeszcze patcha.",
+      "files": "Zmienione pliki",
+      "renamed": "{{from}} → {{to}}",
+      "status": {
+        "added": "Dodano",
+        "deleted": "Usunięto",
+        "renamed": "Zmieniono nazwę",
+        "copied": "Skopiowano",
+        "modified": "Zmodyfikowano"
+      },
+      "binaryShort": "binarny",
+      "binary": "Plik binarny: nie jest pokazywany.",
+      "fileFailed": "Nie udało się odczytać zmiany tego pliku: spróbuj ponownie.",
+      "fileCut": "Ucięte przy 1 MB: host pokazuje resztę.",
+      "noLines": "Brak zmienionych wierszy (zmiana trybu lub pusty plik).",
+      "noNewline": "Brak znaku nowego wiersza na końcu pliku",
+      "mode": {
+        "executable": "teraz wykonywalny",
+        "notExecutable": "już niewykonywalny",
+        "changed": "zmieniono tryb"
+      },
+      "unfold": "Pokaż niezmienione wiersze ({{count, number}})"
+    },
+    "files": {
+      "none": "Nie odczytano ani nie zapisano jeszcze żadnego pliku.",
+      "partial": "Wyświetlono tylko pierwsze pliki.",
+      "read": "odczytane: {{count, number}}",
+      "written": "zapisane: {{count, number}}",
+      "listed": "wylistowane: {{count, number}}"
+    },
+    "gate": {
+      "none": "Ten agent nie uruchomił żadnej kontroli.",
+      "open": "Zobacz kontrolę agenta {{agent}}",
+      "verdict": "Werdykt: {{verdict}}",
+      "passed": "Sprawdzenia zaliczone",
+      "failed": "Sprawdzenia niezaliczone",
+      "ranAt": "Uruchomiono {{when}}",
+      "checks": "Sprawdzenia deterministyczne",
+      "findings": "Ustalenia recenzentów",
+      "exit": "kod wyjścia {{code}}",
+      "duration": "{{seconds, number}} s",
+      "noOutput": "Brak wyjścia.",
+      "finding": "{{reviewer}}: {{outcome}}"
+    },
+    "assertions": {
+      "none": "Przepływ tego przebiegu nie ma asercji.",
+      "status": {
+        "pass": "Zaliczona",
+        "fail": "Niezaliczona",
+        "pending": "Oczekuje",
+        "unread": "Nieodczytana"
+      },
+      "onFail": {
+        "block": "blokuje",
+        "warn": "ostrzega"
+      },
+      "attempt": "próba {{n, number}}"
+    },
+    "cost": {
+      "cost": "Koszt",
+      "model": "Model",
+      "skill": "Umiejętność",
+      "attempt": "Próba",
+      "commit": "Commit",
+      "byAgent": "Koszt każdego agenta",
+      "agent": "Agent"
+    },
+    "memory": {
+      "recalled": "Przywołane wnioski",
+      "noneRecalled": "Jego zlecenie nie przywołało żadnego wniosku.",
+      "learned": "Co Learn wyciągnął z jego zadania",
+      "noneLearned": "Learn jeszcze nic z niego nie wyciągnął.",
+      "coach": "Coach umiejętności: {{coach}}",
+      "proposed": "proponowana wersja {{n, number}}"
+    },
+    "runs": {
+      "hint": "Przebiegi inżynieryjne rozpoczęte w danym miesiącu, od najnowszych. Otwórz jeden, aby go obserwować i nim kierować.",
+      "month": "Miesiąc",
+      "flow": "Przepływ",
+      "allFlows": "Wszystkie przepływy",
+      "status": "Status",
+      "allStatuses": "Wszystkie statusy",
+      "statuses": {
+        "active": "Aktywny",
+        "needs_human": "Potrzebna osoba",
+        "done": "Gotowe",
+        "failed": "Nieudane",
+        "stopped": "Zatrzymany"
+      },
+      "loadFailed": "Nie udało się odczytać przebiegów.",
+      "more": "Pokaż więcej",
+      "moreFailed": "Nie udało się odczytać następnej strony.",
+      "empty": "W tym miesiącu nie rozpoczęto żadnego przebiegu."
+    },
+    "requests": {
+      "title": "Prośby o przebiegi",
+      "hint": "Lokalny asystent poprosił przez MCP o te przebiegi. Nic się nie zacznie, dopóki nie potwierdzisz: przebieg zacznie się wtedy w Twoim imieniu, jak przy „Uruchom teraz”.",
+      "onIssue": "zgłoszenie #{{number}}",
+      "onPrd": "PRD {{document}} projektu {{project}}",
+      "onHunt": "szukanie błędów w repozytorium",
+      "note": "Notatka: {{note}}",
+      "asked": "Poproszono przez MCP: {{via}}, {{when}}",
+      "expires": "wygasa {{when}}",
+      "confirm": "Potwierdź i uruchom",
+      "decline": "Odrzuć",
+      "confirmed": "Potwierdzono: przebieg się zaczyna.",
+      "openRun": "Otwórz przebieg",
+      "declined": "Odrzucono: nic się nie zaczęło.",
+      "loadFailed": "Nie udało się odczytać próśb o przebiegi."
+    },
+    "controls": {
+      "stopping": "Zatrzymywanie…",
+      "moreStop": "Inne sposoby zatrzymania",
+      "stopNow": "Zatrzymaj od razu, bez zapisu…",
+      "more": "Więcej sterowania przebiegiem",
+      "save": "Zapisz punkt kontrolny",
+      "limited": "Wstrzymanie, wznowienie i zapis nie docierają do tego przebiegu z tego wdrożenia: nie wskazuje ono funkcji startowej.",
+      "refreshFailed": "Nie udało się odświeżyć tego przebiegu: widzisz jego ostatni poprawny stan.",
+      "retry": "Spróbuj ponownie",
+      "stopSent": "Wysłano zatrzymanie"
+    },
+    "end": {
+      "what": {
+        "checkoutFailed": "Pobranie repozytorium nie powiodło się: przebieg czeka na osobę.",
+        "orchestratorFailed": "Orkiestrator {{agent}} zawiódł: przebieg czeka na osobę.",
+        "agentFailed": "{{agent}} zawiódł: przebieg czeka na osobę.",
+        "flowStep": "Przepływ czeka na decyzję osoby w kroku „{{step}}”.",
+        "budget": "Przebieg wyczerpał budżet: przebieg czeka na osobę.",
+        "thirtyDays": "Przebieg osiągnął swoje 30 dni: przebieg czeka na osobę.",
+        "checkoutCache": "Pamięć podręczna pobrań nie ma użytecznej kopii commita przebiegu: przebieg czeka na osobę.",
+        "orchestratorNotStarted": "Orkiestrator nie mógł się uruchomić: przebieg czeka na osobę.",
+        "waiting": "Przebieg czeka na osobę.",
+        "runFailed": "Przebieg się nie powiódł.",
+        "runFailedOrchestrator": "Przebieg się nie powiódł: jego orkiestrator {{agent}} zawiódł.",
+        "runFailedAgent": "Przebieg się nie powiódł: {{agent}} zawiódł.",
+        "stopped": "Przebieg zatrzymano.",
+        "stoppedNow": "Przebieg zatrzymano od razu, bez zapisu."
+      },
+      "next": {
+        "restart": "Aby spróbować ponownie, „Uruchom przebieg ponownie” uruchamia go jako nowy przebieg, z punktów kontrolnych tego lub od nowa.",
+        "resume": "Gdy przyczyna zostanie usunięta, wznów przebieg z jego sterowania (nowy orkiestrator zastąpi ten, który zawiódł) albo go zatrzymaj.",
+        "resumeBudget": "Zwiększ budżet przepływu, a potem wznów przebieg z jego sterowania albo go zatrzymaj.",
+        "stopThenRestart": "To wdrożenie nie może jeszcze wysłać wznowienia: zatrzymaj przebieg z jego sterowania, a potem „Uruchom przebieg ponownie” uruchomi go jako nowy przebieg.",
+        "nothing": "To wdrożenie nie może jeszcze stąd działać na przebiegu."
+      },
+      "agent": "Agent: {{agent}}",
+      "agentOrchestrator": "Agent: {{agent}} (orkiestrator)",
+      "step": "Krok: {{step}}",
+      "cost": "Koszt do tej pory: {{cost}}",
+      "why": "Dlaczego:",
+      "exitCode": "Jego ostatnie polecenie zakończyło się kodem {{code}}.",
+      "exitNoCode": "Jego ostatnie polecenie się nie powiodło.",
+      "timedOut": "Jego ostatnie polecenie przekroczyło limit czasu.",
+      "noReason": "Nie zapisano przyczyny: jego sesja może powiedzieć więcej.",
+      "details": "Pokaż szczegóły",
+      "detailStep": "Gdzie był",
+      "detailExit": "Kod wyjścia",
+      "detailDuration": "Czas działania",
+      "stderr": "Koniec jego wyjścia błędów",
+      "noStderr": "Brak wyjścia błędów.",
+      "toControls": "Przejdź do sterowania przebiegiem",
+      "openSession": "Otwórz sesję {{agent}}"
+    },
+    "tokenGo": {
+      "hint": "Ten przebieg wypycha tokenem fine-grained {{login}}: jego gałąź i pull request czekają po kontrolach na zgodę {{login}}.",
+      "push": "Wypchnij tokenem {{login}}",
+      "ownerOnly": "Tylko {{owner}}, kto zapisał token, daje zgodę na ten przebieg.",
+      "given": "Twoja zgoda jest dana: przebieg wypchnie tokenem {{login}}, gdy przejdzie kontrole.",
+      "already": "Ten przebieg ma już zgodę.",
+      "refused": "Tylko właściciel tokenu daje zgodę na ten przebieg.",
+      "failed": "Nie udało się dać zgody: spróbuj ponownie."
+    },
+    "startWarnings": {
+      "title": "Przebieg rozpoczął się z ostrzeżeniem",
+      "dismiss": "Zamknij"
+    }
+  },
+  "canvas": {
+    "kinds": {
+      "trigger": "Wyzwalacz",
+      "agent": "Agent",
+      "team": "Zespół",
+      "gate": "Kontrola",
+      "call": "Wywołuje przepływ",
+      "decision": "Decyduje osoba",
+      "end": "Koniec",
+      "platform": "Krok platformy"
+    },
+    "nodeName": "{{kind}}: {{rest}}",
+    "state": {
+      "invalid": "Ma problem",
+      "waitingForYou": "Czeka na Ciebie"
+    },
+    "chips": {
+      "pinned": "{{version}} przypięta",
+      "updateAvailable": "Dostępna aktualizacja",
+      "share": "{{percent}}%",
+      "cost": "${{amount}}",
+      "agents_one": "{{count, number}} agent",
+      "agents_few": "{{count, number}} agenci",
+      "agents_many": "{{count, number}} agentów",
+      "agents_other": "{{count, number}} agentów",
+      "more": "+{{n, number}}"
+    },
+    "team": {
+      "line": "{{claimers}} · zadania publikuje: {{posters}}"
+    },
+    "gate": {
+      "go": "GO",
+      "noGo": "NO-GO",
+      "autoDetect": "Wykrywanie automatyczne",
+      "rounds": "Rundy: ≤ {{n, number}}",
+      "reviewers_one": "{{count, number}} recenzent",
+      "reviewers_few": "{{count, number}} recenzenci",
+      "reviewers_many": "{{count, number}} recenzentów",
+      "reviewers_other": "{{count, number}} recenzentów"
+    },
+    "handles": {
+      "go": "GO",
+      "noGo": "NO-GO",
+      "agreed": "Zgoda",
+      "notAgreed": "Brak zgody",
+      "arrow": "Strzałka {{word}}"
+    },
+    "call": {
+      "line": "{{name}} · r{{revision}}",
+      "noFlow": "Nie wybrano jeszcze przepływu",
+      "progress": "Ukończone kroki: {{done, number}} z {{total, number}}"
+    },
+    "decision": {
+      "title": "Decyduje osoba",
+      "line": "Przebieg czeka na osobę",
+      "waiting": "Czeka na Ciebie"
+    },
+    "trigger": {
+      "line": "Rozpoczyna przebieg"
+    },
+    "end": {
+      "completed": "Zakończono",
+      "prReady": "Pull request · gotowy do przeglądu",
+      "prDraft": "Pull request · szkic"
+    },
+    "platform": {
+      "map": "Według {{by}} · najwyżej {{n, number}}",
+      "memoryRead": "Odczytuje pamięć {{whose}} · {{n, number}}",
+      "memoryWrite": "Zapisuje w pamięci {{whose}}",
+      "reduce": "Łączy części"
+    },
+    "drop": "Upuść, aby dodać {{name}}",
+    "dropAny": "Upuść, aby dodać krok",
+    "aria": {
+      "node": "Naciśnij Enter lub Spację, aby wybrać krok i otworzyć jego konfigurację. Naciśnij Delete, aby go usunąć, lub Escape, aby anulować.",
+      "nodeKeyboard": "Naciśnij Enter lub Spację, aby wybrać krok i otworzyć jego konfigurację. Potem przesuwasz go klawiszami strzałek; naciśnij Delete, aby go usunąć, lub Escape, aby anulować.",
+      "moved": "Przesunięto wybrany krok: {{direction}}. Nowa pozycja: x {{x}}, y {{y}}",
+      "edge": "Naciśnij Enter lub Spację, aby wybrać strzałkę. Naciśnij Delete, aby ją usunąć, lub Escape, aby anulować.",
+      "controls": "Sterowanie płótnem",
+      "zoomIn": "Powiększ",
+      "zoomOut": "Pomniejsz",
+      "fitView": "Dopasuj przepływ do widoku",
+      "interactive": "Zablokuj lub odblokuj płótno",
+      "handle": "Punkt połączenia"
+    },
+    "shared": {
+      "banner_one": "Używany przez {{count, number}} automatyzację: {{names}}. Zapisanie zmieni ją od jej następnego przebiegu.",
+      "banner_few": "Używany przez {{count, number}} automatyzacje: {{names}}. Zapisanie zmieni każdą z nich od jej następnego przebiegu.",
+      "banner_many": "Używany przez {{count, number}} automatyzacji: {{names}}. Zapisanie zmieni każdą z nich od jej następnego przebiegu.",
+      "banner_other": "Używany przez {{count, number}} automatyzacji: {{names}}. Zapisanie zmieni każdą z nich od jej następnego przebiegu.",
+      "confirmTitle": "Zapisać współdzielony przepływ?",
+      "confirmMessage": "{{names}} uruchamiają ten przepływ. Zapisanie zmieni każdą z nich od jej następnego przebiegu.",
+      "confirmAction": "Zapisz dla wszystkich",
+      "usedByLine": "Używany przez: {{names}}",
+      "calledBy": "Wywoływany przez: {{names}}",
+      "approvalNote": "Zatwierdzenie zapisze go dla każdej automatyzacji, która go uruchamia: {{names}}.",
+      "approvalRefused": "{{names}} uruchamiają ten przepływ: zapis zostanie odrzucony, jeśli zmiana nie zostanie potwierdzona dla wszystkich."
+    }
+  },
+  "inspector": {
+    "close": "Zamknij inspektor",
+    "tabs": "Konfiguracja kroku",
+    "sheetTitle": "Konfiguracja kroku",
+    "inFlow": "W tym przepływie",
+    "fromCard": "Z karty {{card}} v{{n}}",
+    "fromCardAny": "Z karty {{card}}",
+    "fromCardLabel": "Z karty",
+    "readOnly": "Tylko do odczytu.",
+    "readOnlyShort": "tylko do odczytu",
+    "editInFlows": "Edytuj w Przepływach",
+    "asRun": "Tak, jak użył go ten przebieg · r{{n}}",
+    "asRunUsed": "Tak, jak użył go ten przebieg",
+    "openCard": "Otwórz w rejestrze",
+    "loop": "Pętla",
+    "tab": {
+      "agents": "Agenci",
+      "setup": "Konfiguracja",
+      "assertions": "Asercje",
+      "arrows": "Strzałki",
+      "checks": "Sprawdzenia",
+      "reviewers": "Recenzenci",
+      "packs": "Pakiety",
+      "preview": "Podgląd"
+    },
+    "agent": {
+      "card": "Karta",
+      "latest": "Ostatnia zaakceptowana",
+      "cardModel": "Z karty",
+      "share": "Udział w budżecie każdego przebiegu",
+      "sharesInAll": "Udziały agentów: {{used, number}} ze 100%",
+      "overrides": "Zastępuje model z karty ({{model}})",
+      "useCards": "Użyj modelu z karty",
+      "cardsModel": "Model z karty: {{model}}",
+      "purpose": "Cel",
+      "skill": "Umiejętność",
+      "skillVersion": "v{{version}} · {{provenance}}",
+      "model": "Model",
+      "tools": "Narzędzia",
+      "host": "Host",
+      "hostBroker": "Tylko do odczytu, przez brokera ({{ops}})",
+      "caps": "Limity",
+      "turns": "Tury: {{n, number}}",
+      "tokens": "Tokeny wejściowe: {{n, number}} k",
+      "reads": "Czyta",
+      "writes": "Zapisuje",
+      "scorecard": "Karta wyników",
+      "scorecardLine": "Przebiegi: {{runs, number}} · zaliczone: {{rate}}%",
+      "thisMonth": "W tym miesiącu",
+      "usd": "${{amount}}"
+    },
+    "gate": {
+      "packs": "Pakiety",
+      "rounds": "Najwięcej rund",
+      "reviewers": "Recenzenci",
+      "blocks": "blokuje",
+      "advisory": "doradczy",
+      "addReviewer": "Dodaj recenzenta",
+      "reviewerName": "Nazwa recenzenta",
+      "reviewerFocus": "Na co zwraca uwagę",
+      "reviewerRole": "{{name}}: blokuje czy doradczy",
+      "removeReviewer": "Usuń {{name}}",
+      "runsIt": "Uruchamia",
+      "finalGo": "Ostateczna zgoda",
+      "arrows": "Strzałki",
+      "pack": "Pakiet {{name}}",
+      "image": "Obraz",
+      "network": "Sieć (tylko przygotowanie)",
+      "tools": "Narzędzia",
+      "ownPins": "Wersje przypięte w samym repozytorium.",
+      "ownPinsRecorded": "Wersje przypięte w samym repozytorium. Ostatnio zapisane: {{list}}",
+      "steps": "Kroki",
+      "always": "zawsze",
+      "whenFile": "jeśli istnieje {{file}}",
+      "whenContains": "jeśli {{file}} zawiera {{text}}",
+      "whenScript": "jeśli {{file}} ma skrypt {{script}}",
+      "or": " lub ",
+      "lookedAtNothing": "Kończy się niepowodzeniem, jeśli niczego nie sprawdziła.",
+      "forAutomation": "Dla {{automation}}: {{pack}}",
+      "briefOpen": "Zlecenie właściciela ({{path}})",
+      "stepKinds": {
+        "setup": "przygotowanie",
+        "lint": "lint",
+        "format": "format",
+        "types": "typy",
+        "test": "testy"
+      },
+      "stops": {
+        "check_failed": "Sprawdzenie się nie powiodło, a poprawki tego nie zmieniły.",
+        "looked_at_nothing": "Kontrola niczego nie sprawdziła: żadne sprawdzenie nie obejmuje repozytorium albo sprawdzenie nie znalazło nic do sprawdzenia.",
+        "own_gate_changed": "Zmiana dotyka własnej kontroli repozytorium.",
+        "review_blocked": "Przegląd ją zablokował: ostateczna zgoda brzmiała NO-GO.",
+        "rounds_used_up": "Po ostatniej rundzie zostały blokujące ustalenia."
+      }
+    },
+    "assertions": {
+      "add": "Dodaj asercję",
+      "check": "Sprawdzenie",
+      "choose": "Wybierz sprawdzenie",
+      "argument": "{{name}}",
+      "onFail": "{{check}}: gdy się nie powiedzie",
+      "remove": "Usuń {{check}}",
+      "full": "Najwyżej {{max, number}} asercji.",
+      "noneApply": "Do tego rodzaju kroku nie pasuje żadne sprawdzenie.",
+      "checks": {
+        "findings_cite_evidence": "Każde ustalenie wskazuje plik, wiersz i dowód",
+        "gate_pack_checks_ran": "Wykonawca kontroli zapisał co najmniej jedno sprawdzenie",
+        "gate_passed": "Wykonawca kontroli i ostateczna zgoda dały GO",
+        "learn_proposals_name_case": "Każda propozycja coacha wskazuje istniejący przypadek ewaluacji",
+        "notes_cite_sources": "Każda notatka podaje źródło",
+        "patch_max_lines": "Żaden przesłany patch nie zmienia więcej niż max wierszy",
+        "patch_no_ci_changes": "Żaden przesłany patch nie zmienia definicji CI",
+        "patch_submitted": "Przesłano patch",
+        "patch_touches_tests": "Każdy przesłany patch zmienia test",
+        "pr_links_issue": "Każdy pull request podaje, że naprawia zgłoszenie przebiegu",
+        "pr_opened": "Otwarto pull request",
+        "pr_state_as_flow": "Każdy pull request otwarto tak, jak określa przepływ (gotowy lub szkic)",
+        "push_tree_is_judged_tree": "Każde wypchnięcie to drzewo ocenione przez ostateczną zgodę",
+        "review_commented": "W pull requeście opublikowano komentarz z przeglądu",
+        "review_no_blocking": "Rola wskazana w „by” nie zapisała żadnego blokującego ustalenia (recenzent: i zapisał przegląd, który mógł wykonać)",
+        "tasks_posted": "Dla roli opublikowano co najmniej min zadań",
+        "tenets_recorded": "Zapisano zestaw od 1 do 30 zasad",
+        "triage_commented": "Wynik triażu skomentowano w zgłoszeniu przebiegu",
+        "triage_labelled": "Zgłoszenie ma etykiety rodzaju i ważności z triażu",
+        "triage_recorded": "Zapisano triaż z rodzajem i ważnością"
+      }
+    },
+    "call": {
+      "flow": "Przepływ",
+      "revision": "Wersja",
+      "inputs": "Dane wejściowe",
+      "noInputs": "Wywoływany przepływ nie deklaruje danych wejściowych.",
+      "inputRequired": "{{name}} (wymagane)",
+      "inputUnset": "nie podano",
+      "steps": "Jego kroki",
+      "childSteps_one": "{{count, number}} krok",
+      "childSteps_few": "{{count, number}} kroki",
+      "childSteps_many": "{{count, number}} kroków",
+      "childSteps_other": "{{count, number}} kroków",
+      "expands": "Rozwija się do",
+      "inAll": "Łącznie {{total, number}} z {{max, number}} kroków",
+      "usedBy": "Używany przez",
+      "openFlow": "Otwórz przepływ",
+      "preview": "{{name}}, tylko do odczytu",
+      "noPreview": "Wybierz przepływ, aby zobaczyć podgląd."
+    },
+    "decision": {
+      "happens": "Co się dzieje",
+      "happensText": "Przebieg zatrzymuje się i czeka na osobę. Zgłoszenie dostaje komentarz, a Automatyzacje pokazują, że potrzebna jest Twoja decyzja.",
+      "reachedFrom": "Prowadzi tu",
+      "fromVerdict": "{{step}} ({{verdict}})",
+      "ifNobody": "Jeśli nikt nie zdecyduje",
+      "ifNobodyText": "Learn odczyta to po {{hours}} h"
+    },
+    "trigger": {
+      "startedBy": "Uruchamiany przez",
+      "nobody": "Żadna automatyzacja nie używa jeszcze tego przepływu.",
+      "inputs": "Dane wejściowe",
+      "inputMax": "{{name}}, najwyżej {{max, number}}",
+      "memory": "Pamięć",
+      "recall": "Przywołaj pamięć repozytorium na początku",
+      "recallOn": "Przywoływana na początku",
+      "recallOff": "Nieprzywoływana",
+      "learn": "Learn",
+      "learnEnabled": "Ucz się z każdego przebiegu",
+      "learnOn": "Włączone",
+      "learnOff": "Wyłączone",
+      "roles_one": "{{count, number}} rola",
+      "roles_few": "{{count, number}} role",
+      "roles_many": "{{count, number}} ról",
+      "roles_other": "{{count, number}} ról",
+      "after": "po {{hours}} h",
+      "learnAssertions": "Asercje Learn",
+      "pr": "Pull request",
+      "prReady": "Gotowy do przeglądu",
+      "prDraft": "Szkic"
+    },
+    "end": {
+      "happens": "Co się dzieje",
+      "completed": "Przebieg kończy się tutaj. Nic nie jest nigdy scalane.",
+      "stopAtPr": "Przebieg otwiera pull request i się zatrzymuje. Nic nie jest nigdy scalane automatycznie: scala osoba.",
+      "pullRequest": "Pull request",
+      "prNumber": "PR #{{n}}"
+    },
+    "platform": {
+      "setting": "Ustawienie"
+    },
+    "edge": {
+      "title": "Strzałka",
+      "from": "Z",
+      "to": "Do",
+      "condition": "Warunek",
+      "always": "Zawsze: ten krok nie zgłasza werdyktu",
+      "inRun": "W tym przebiegu",
+      "taken": "Wybrana",
+      "notTaken": "Niewybrana"
+    },
+    "run": {
+      "agents": "Agenci kroku",
+      "ran": "Uruchomiono {{skill}} · {{model}}",
+      "round": "Runda {{n}}",
+      "finalGo": "Ostateczna zgoda: {{verdict}} {{reasons}}"
+    },
+    "empty": {
+      "selectStep": "Wybierz krok, aby zobaczyć jego konfigurację. Enter ją otwiera, Escape zamyka.",
+      "cardMissing": "Ten krok wskazuje {{card}}, której nie ma w Rejestrze.",
+      "cardAdmins": "Konfigurację, która za tym stoi, widzą administratorzy tam, gdzie włączono agentów inżynieryjnych.",
+      "autoDetect": "Pakiety są wykrywane w repozytorium na starcie przebiegu. Żadna automatyzacja nie używa jeszcze tego przepływu.",
+      "notRun": "Jeszcze nie uruchomiono.",
+      "gateNotRun": "Kontrola jeszcze się nie odbyła.",
+      "noAssertions": "Brak asercji.",
+      "noAssertionsBuild": "Brak asercji. Dodaj jedną, aby sprawdzić, co zapisał ten krok."
+    }
+  },
+  "palette": {
+    "search": "Szukaj kroków",
+    "noMatch": "Żaden krok nie pasuje.",
+    "madeFromSkill": "utworzona z umiejętności",
+    "gateOf": "Kontrola jakości: {{pack}}",
+    "revision": "r{{n}}",
+    "cycle": "Wywołuje ten przepływ: wywołanie go stąd utworzyłoby cykl.",
+    "groups": {
+      "startEnd": "Start i koniec",
+      "agents": "Agenci",
+      "gates": "Kontrole jakości",
+      "flows": "Przepływy",
+      "platform": "Kroki platformy"
+    },
+    "hints": {
+      "startEnd": "Gdzie przebieg się zaczyna i kończy; każde NO-GO trafia do osoby, która decyduje.",
+      "agents": "Karty z Rejestru: karta każdej roli i karty utworzone z umiejętności.",
+      "gates": "Sprawdzenia i przeglądy zmiany; Wykrywanie automatyczne wybiera pakiety w repozytorium.",
+      "flows": "Inny zapisany przepływ, wywoływany w swojej wersji.",
+      "platform": "Kroki uruchamiane przez platformę: podział na części, scalanie części, tablica, pamięć, Learn."
+    }
+  },
+  "registry": {
+    "judgementFable": {
+      "title": "Fable dla ról oceniających",
+      "description": "Sześć ról oceniających (koordynator, łowca, recenzenci planu, commitu i pull requesta oraz ostateczna zgoda) działa na Opus 5.5. Po włączeniu działają na Fable 5.2 tam, gdzie to wdrożenie może: natywnie, gdy pozwala na to przechowywanie danych konta, i na Kiro, gdy lista modeli klucza zawiera model Fable. Własny wybór modelu roli nadal ma pierwszeństwo.",
+      "label": "Używaj Fable dla ról oceniających",
+      "seats": "Co zmienia dla każdej roli",
+      "seatNative": "działa na Fable 5.2 w natywnym środowisku",
+      "seatKiro": "działa na {{model}} w Kiro",
+      "seatKeeps": "zachowuje swój model: {{reason}}",
+      "turnedOn": "Włączone przez {{who}} {{when}}",
+      "turnedOff": "Wyłączone przez {{who}} {{when}}",
+      "failed": "Nie udało się zapisać ustawienia. Spróbuj ponownie.",
+      "unread": "Nie udało się odczytać ustawienia ról oceniających."
+    },
+    "hint": "Każdy agent to karta: rola na jednej z wersji swojej umiejętności, z modelem, narzędziami, limitami, wejściami i wyjściami. Utwórz kartę z zaakceptowanej wersji umiejętności, aby nadać jej nazwę i cel.",
+    "notAvailable": "Rejestr jest dla administratorów, tam gdzie agenci inżynieryjni są włączeni.",
+    "loading": "Wczytywanie Rejestru…",
+    "failed": "Nie udało się wczytać Rejestru. Spróbuj ponownie za chwilę.",
+    "scope": "Karty dla",
+    "filters": {
+      "label": "Pokaż",
+      "cards": "Agenci",
+      "gates": "Bramki jakości"
+    },
+    "roles": "Role",
+    "rolesHint": "Własna karta każdej roli, na umiejętności, którą uruchamia jej zakres.",
+    "made": "Utworzone z umiejętności",
+    "empty": {
+      "title": "Nie ma jeszcze kart agentów.",
+      "hint": "Utwórz kartę z wersji umiejętności."
+    },
+    "open": "Otwórz {{title}}",
+    "kind": {
+      "role": "Rola",
+      "card": "Utworzona z umiejętności"
+    },
+    "card": {
+      "back": "Wszystkie karty",
+      "missing": "Rejestr nie ma karty {{card}}.",
+      "failed": "Nie udało się wczytać karty. Spróbuj ponownie za chwilę.",
+      "purpose": "Cel",
+      "skill": "Umiejętność",
+      "skillTemplate": "Szablon ({{label}})",
+      "skillStore": "{{label}}: v{{version}}, {{status}}",
+      "openSkill": "Otwórz wersję umiejętności",
+      "fromTemplate": "Z szablonu v{{version}}",
+      "model": "Model",
+      "tools": "Narzędzia",
+      "usesSkills": "Używa umiejętności",
+      "harness": "Harness",
+      "caps": "Limity",
+      "inputs": "Czyta",
+      "outputs": "Zapisuje",
+      "from": "z {{from}}",
+      "recordedOn": "zapisywane w {{on}}",
+      "required": "wymagane",
+      "trust": "traktowane jako {{trust}}",
+      "gates": "Pakiety bramek",
+      "template": "Szablon",
+      "scorecard": "Wyniki",
+      "noScorecard": "Wyniki należą do połączenia: wybierz je powyżej.",
+      "scorecardLine": "{{runs, number}} uruchomień · skuteczność {{rate}} · {{cost}}",
+      "spend": "W tym miesiącu",
+      "spendLine": "{{usd}} ({{month}})",
+      "made": "Utworzona",
+      "madeBy": "Utworzona przez {{who}}, {{at}}",
+      "versions": "Wersje",
+      "source": "Źródło",
+      "sourceHint": "Tak, jak repozytorium przechowuje szablon roli, tylko do odczytu: zmienia się z wydaniem, w templates/orchestration.",
+      "sourceFile": "Plik",
+      "sourceFailed": "Nie udało się odczytać źródła."
+    },
+    "create": {
+      "button": "Utwórz z umiejętności",
+      "title": "Utwórz kartę agenta z umiejętności",
+      "description": "Rola na jednej z zaakceptowanych wersji swojej umiejętności, z nazwą i celem. Jej model, narzędzia i harness pochodzą z wersji.",
+      "role": "Rola",
+      "scope": "Umiejętność z",
+      "version": "Wersja umiejętności",
+      "versionPick": "Wybierz zaakceptowaną wersję",
+      "versionNone": "Ta rola nie ma w tym zakresie zaakceptowanej wersji: najpierw zaakceptuj jedną w Umiejętnościach.",
+      "versionLabel": "v{{version}} · {{summary}}",
+      "versionsFailed": "Nie udało się odczytać wersji roli.",
+      "slug": "Slug",
+      "slugHint": "Małe litery, cyfry i myślniki. Identyfikator karty to {{id}}.",
+      "cardTitle": "Tytuł (opcjonalnie)",
+      "purpose": "Cel",
+      "caps": "Limity (opcjonalnie)",
+      "capsHint": "Zostaw limit pusty, aby zachować limit szablonu. Limit jest najwyżej taki jak w szablonie.",
+      "cap": "{{name}} (najwyżej {{max, number}})",
+      "cancel": "Anuluj",
+      "submit": "Utwórz kartę",
+      "refused": "Karty nie utworzono: {{message}}",
+      "failed": "Nie udało się utworzyć karty. Spróbuj ponownie za chwilę.",
+      "issues": {
+        "role": "Wybierz rolę.",
+        "version": "Wybierz zaakceptowaną wersję umiejętności.",
+        "slugMissing": "Nadaj karcie slug.",
+        "slugShape": "Użyj od 1 do 40 małych liter, cyfr i myślników, bez myślnika na początku i na końcu.",
+        "titleLong": "Tytuł może mieć najwyżej 80 znaków.",
+        "titleText": "Tytuł musi być zwykłym tekstem w jednym wierszu.",
+        "purposeMissing": "Napisz, do czego służy karta.",
+        "purposeLong": "Cel może mieć najwyżej {{max, number}} znaków.",
+        "purposeText": "Cel musi być zwykłym tekstem w jednym wierszu.",
+        "capShape": "Limit to liczba całkowita większa od 0.",
+        "capOver": "Limit jest najwyżej taki jak w szablonie."
+      }
+    },
+    "model": {
+      "title": "Model",
+      "label": "Model, na którym działa ta rola",
+      "default": "Domyślny model roli ({{model}})",
+      "roleDefault": "domyślny model roli",
+      "runsKiro": "To wdrożenie uruchamia rolę w Kiro: działa na {{model}} ({{id}}).",
+      "runsKiroAuto": "To wdrożenie uruchamia rolę w Kiro: Kiro wybiera jej model dla każdego zadania.",
+      "kiroStops": "Jeśli Kiro nie może użyć tego modelu na tym koncie, krok zatrzymuje się dla osoby i mówi dlaczego.",
+      "runsNative": "To wdrożenie uruchamia rolę na natywnym harnessie (Amazon Bedrock): działa na {{model}} ({{id}}).",
+      "nextRun": "Start przebiegu zapisuje modele, więc zmiana obowiązuje od następnego przebiegu; przebieg uruchomiony z własnym modelem uruchamia na nim każdą rolę.",
+      "changed": "Zmienione przez {{who}}, {{at}}.",
+      "save": "Zapisz model",
+      "saved": "Zapisano.",
+      "failed": "Nie udało się zapisać modelu. Spróbuj ponownie.",
+      "refused": "Nie zapisano: {{message}}",
+      "madeCard": "Działa na modelu swojej roli: {{model}}.",
+      "chosen": "model: {{model}}",
+      "effort": "wysiłek {{level}}"
+    }
+  },
+  "gates": {
+    "hint": "Kontrole, które uruchamia bramka jakości, według pakietu języka, z wytycznymi właściciela dla każdego. Tylko do odczytu: przychodzą z wydaniem, w templates/orchestration/gates.",
+    "loading": "Wczytywanie bramek jakości…",
+    "failed": "Nie udało się wczytać bramek jakości. Spróbuj ponownie za chwilę.",
+    "ownGate": "Uruchamiana jest też własna bramka repozytorium: {{file}}.",
+    "packs": "Pakiety bramek",
+    "languages": "Języki",
+    "image": "Obraz",
+    "network": "Sieć (tylko przygotowanie)",
+    "tools": "Narzędzia",
+    "toolsPins": "Wersje przypięte przez samo repozytorium.",
+    "toolsRecorded": "Wersje przypięte przez samo repozytorium. Ostatnio zapisane: {{list}}",
+    "steps": "Kroki",
+    "stepsOf": "Kroki pakietu {{pack}}",
+    "stepAlways": "zawsze",
+    "stepWhen": "jeśli repozytorium ma {{list}}",
+    "lookedAtNothing": "Kończy się błędem, jeśli niczego nie sprawdziła: {{rule}}",
+    "stopsTitle": "Kiedy bramka zatrzymuje się przy człowieku",
+    "stops": {
+      "check_failed": "Kontrola się nie powiodła, a poprawki nie sprawiły, że przeszła.",
+      "looked_at_nothing": "Bramka niczego nie sprawdziła: żadna kontrola nie obejmuje repozytorium albo kontrola nie znalazła nic do sprawdzenia.",
+      "own_gate_changed": "Zmiana dotyka własnej bramki repozytorium ({{own_gate}}).",
+      "review_blocked": "Przegląd ją zablokował: końcowa decyzja brzmiała NO-GO.",
+      "rounds_used_up": "Po ostatniej rundzie zostały blokujące ustalenia."
+    },
+    "runners": "Bramkę, która nikogo nie wskazuje, uruchamia {{list}}.",
+    "brief": {
+      "toggle": "Wytyczne właściciela · {{file}} · {{kb}} KB",
+      "fromTemplate": "Z szablonu",
+      "packs": "Dla {{list}}",
+      "missing": "To wydanie nie ma wytycznych {{id}}.",
+      "failed": "Nie udało się odczytać wytycznych.",
+      "back": "Bramki jakości"
+    }
+  },
+  "knowledge": {
+    "label": "Pakiet wiedzy",
+    "loading": "Wczytywanie pakietu wiedzy…",
+    "failed": "Nie udało się wczytać pakietu wiedzy. Spróbuj ponownie za chwilę.",
+    "none": "Nie ma jeszcze pakietu wiedzy. Uruchom Zrozumienie repozytorium na tym połączeniu: jego pakiet trafi tu do zatwierdzenia.",
+    "noConnection": "Najpierw połącz repozytorium (Wymagania wstępne): jego wiedza i zasady trafią tutaj.",
+    "repository": "Repozytorium",
+    "for": "Dla {{repository}}",
+    "rendering": "Wygenerowano zatwierdzone dokumenty: generacja {{version}}.",
+    "publishButton": "Otwórz jako pull request",
+    "rootPackage": "Repozytorium",
+    "package": "Pakiet {{name}}",
+    "version": "Wersja",
+    "versionOption": "v{{version}} · {{status}}",
+    "status": {
+      "draft": "Szkic",
+      "approved": "Zatwierdzona",
+      "rejected": "Odrzucona"
+    },
+    "inUse": "Używana",
+    "byAgent": "Napisane przez agenta",
+    "written": "Napisano {{at}}",
+    "approvedBy": "Zatwierdził(a) {{who}}, {{at}}",
+    "builtFrom": "z {{commit}}",
+    "view": {
+      "label": "Pokaż",
+      "read": "Czytaj",
+      "compare": "Porównaj z v{{version}}"
+    },
+    "kinds": {
+      "label": "Dokument",
+      "architecture": "Architektura",
+      "convention": "Konwencje",
+      "review-guide": "Przewodnik przeglądu",
+      "test-strategy": "Strategia testów",
+      "ci": "CI",
+      "glossary": "Słownik",
+      "how-we-work": "Jak pracujemy"
+    },
+    "kindMissing": "Ta wersja nie ma dokumentu tego rodzaju.",
+    "identical": "Dokument jest taki sam w obu wersjach.",
+    "versionFailed": "Nie udało się odczytać wersji. Spróbuj ponownie za chwilę.",
+    "approve": "Zatwierdź v{{version}}",
+    "approved": "Zatwierdzono v{{version}}.",
+    "stale": "Wersja lub zatwierdzona wersja zmieniła się od twojego odczytu. Odczytaj je ponownie, zanim zatwierdzisz.",
+    "readAgain": "Odczytaj ponownie",
+    "approveFailed": "Nie udało się zapisać zatwierdzenia. Spróbuj ponownie za chwilę.",
+    "reject": "Odrzuć v{{version}}",
+    "rejectReason": "Dlaczego ją odrzucasz?",
+    "rejectConfirm": "Odrzuć",
+    "rejectCancel": "Anuluj",
+    "rejectReasonRequired": "Napisz krótko, dlaczego.",
+    "rejected": "Odrzucono v{{version}}.",
+    "rejectedBy": "Odrzucił(a) {{who}}, {{at}}: {{reason}}",
+    "rejectStale": "Wersja zmieniła się od czasu, gdy ją przeczytałeś. Przeczytaj ją ponownie, zanim ją odrzucisz.",
+    "rejectFailed": "Nie udało się zapisać odrzucenia. Spróbuj ponownie za chwilę.",
+    "refused": "Zatwierdzenie odrzucono: {{message}}",
+    "publish": {
+      "title": {
+        "knowledge": "Otwórz dokumenty wiedzy jako pull request",
+        "tenets": "Otwórz TENETS.md jako pull request"
+      },
+      "branch": "Gałąź {{branch}}, z zatwierdzonej wersji {{version}}. Scala ją tylko człowiek.",
+      "loading": "Generowanie zatwierdzonych dokumentów…",
+      "previewFailed": "Nie udało się wyświetlić podglądu dokumentów. Spróbuj ponownie za chwilę.",
+      "hint": "Co dają teraz zatwierdzone dokumenty, plik po pliku. Pull request zostaje otwarty jako gotowy do przeglądu; scala go tylko człowiek, na hoście.",
+      "mismatch": "Zapisane rekordy nie dają już tego, co zatwierdzono, więc publikacja zostanie odrzucona. Zatwierdź wersję ponownie.",
+      "files": "Pliki ({{n, number}})",
+      "size": "{{kb}} KB",
+      "textsCut": "Niektóre pliki są za duże, aby je tu pokazać: są w łatce.",
+      "inPatch": "Ten plik jest za duży, aby go tu pokazać: jest w łatce.",
+      "submit": "Otwórz pull request",
+      "close": "Zamknij",
+      "opened": "Otwarto pull request nr {{number}}, gotowy do przeglądu.",
+      "openedDraft": "Otwarto pull request nr {{number}} jako szkic.",
+      "personMerges": "Scala go tylko człowiek, na hoście.",
+      "openPr": "Otwórz pull request",
+      "failed": "Nie udało się otworzyć pull requesta. Ponowna publikacja jest bezpieczna: otwiera najwyżej jeden.",
+      "readAgain": "Odczytaj ponownie",
+      "download": "Pobierz łatkę",
+      "patchCut": "Łatka jest tu ucięta: jest za duża, aby pokazać ją w całości.",
+      "patchLabel": "Łatka dodająca dokumenty",
+      "refused": {
+        "human_driven": "Pracujesz w trybie Kierowane przez człowieka: platforma niczego za ciebie nie wypycha. Zastosuj tę łatkę samodzielnie albo zmień sposób pracy.",
+        "already_published": "Ta wersja dokumentów ma już swój pull request: nowa zatwierdzona wersja otwiera nowy.",
+        "digest_mismatch": "Dokumenty zmieniły się od tego podglądu. Odczytaj go ponownie, a potem opublikuj.",
+        "not_approved": "Nic z tego nie jest jeszcze zatwierdzone: najpierw zatwierdź wersję."
+      }
+    }
+  },
+  "tenets": {
+    "label": "Zasady",
+    "loading": "Wczytywanie zasad…",
+    "failed": "Nie udało się wczytać zasad. Spróbuj ponownie za chwilę.",
+    "none": "Nie ma jeszcze szkicu zasad. Uruchom przepływ Zasady na tym połączeniu: jego szkic trafi tu do zaakceptowania lub odrzucenia.",
+    "version": "Wersja",
+    "versionOption": "v{{version}} · {{status}}",
+    "status": {
+      "draft": "Szkic",
+      "accepted": "Zaakceptowana",
+      "rejected": "Odrzucona"
+    },
+    "noneAccepted": "Żadna wersja nie jest jeszcze zaakceptowana: triaż nie cytuje żadnej zasady, dopóki jakaś nie zostanie zaakceptowana.",
+    "accepted": "v{{version}} jest zaakceptowana: to może cytować triaż.",
+    "publish": "Otwórz jako pull request",
+    "title": "Zasady v{{version}}",
+    "byAgent": "Napisane przez agenta",
+    "drafted": "Szkic z {{at}}",
+    "decided": "Zdecydował(a) {{who}}, {{at}}",
+    "comparedWith": "W porównaniu z v{{version}}.",
+    "reason": "Powód (opcjonalnie)",
+    "reject": "Odrzuć",
+    "accept": "Zaakceptuj v{{version}}",
+    "stale": "Zaakceptowane zasady zmieniły się od twojego odczytu. Odczytaj je ponownie, zanim zdecydujesz.",
+    "readAgain": "Odczytaj ponownie",
+    "refused": "Decyzję odrzucono: {{message}}",
+    "decideFailed": "Nie udało się zapisać decyzji. Spróbuj ponownie za chwilę.",
+    "versionFailed": "Nie udało się odczytać wersji. Spróbuj ponownie za chwilę.",
+    "projection": {
+      "summary": "Podsumowanie",
+      "why": "Dlaczego:",
+      "cites": "Cytuje:"
+    },
+    "changes": {
+      "label": "Zmiany",
+      "first": "Każda zasada jest nowa",
+      "none": "Żadna zasada się nie zmienia.",
+      "added": "Dodano",
+      "changed": "Zmieniono",
+      "removed": "Usunięto",
+      "fields": "pola: {{list}}"
+    },
+    "fields": {
+      "title": "tytuł",
+      "statement": "treść",
+      "rationale": "uzasadnienie",
+      "citations": "cytaty"
+    }
+  },
+  "modelChoice": {
+    "auto": "Auto",
+    "kiroCredits": "Rozliczane w kredytach Kiro po {{price}} za kredyt, które limit kosztów wlicza.",
+    "onHarness": "{{model}} · {{harness}}",
+    "harnessLabel": {
+      "native": "Natywny harness (Bedrock)",
+      "kiro": "Kiro CLI"
+    },
+    "harnessLine": {
+      "native": "Agent działa we własnej pętli VoC w Amazon Bedrock na tym koncie AWS: modele należą do tego konta, rozliczane za token.",
+      "kiro": "Agent działa w agencie wiersza poleceń Kiro z kluczem Kiro tego wdrożenia: modele i kredyty należą do konta tego klucza."
+    },
+    "options": {
+      "auto": "Auto (tylko Kiro)",
+      "opus": "Opus 5.5 (Kiro i natywny)",
+      "sonnet": "Sonnet 5.5 (Kiro i natywny)",
+      "haiku": "Haiku 5.5 (Kiro i natywny)",
+      "fable": "Fable 5.2 (tylko natywny)",
+      "sol": "GPT 5.6 Sol (tylko Kiro)",
+      "terra": "GPT 5.6 Terra (tylko Kiro)",
+      "luna": "GPT 5.6 Luna (tylko Kiro)",
+      "other": "Inny model…"
+    },
+    "notes": {
+      "auto": "Kiro wybiera model dla każdego zadania. Tylko Kiro: na natywnym harnessie działa domyślny model roli.",
+      "named": "{{model}} na obu harnessach: {{kiro}} w Kiro, {{bedrock}} na natywnym harnessie (Amazon Bedrock).",
+      "other": "Wpisany identyfikator modelu, użyty bez zmian na harnessie, na którym działa rola.",
+      "otherNative": "Inny model Bedrock, który to wdrożenie udostępnia i wycenia, wybrany z listy.",
+      "nativeOnly": "{{model}} tylko na natywnym harnessie ({{bedrock}}, Amazon Bedrock): Kiro go nie uruchamia. Wymaga 30-dniowego przechowywania danych konta w Bedrock i działa tylko tam, gdzie to wdrożenie go udostępnia i wycenia.",
+      "kiroOnly": "{{model}} tylko w Kiro ({{kiro}}): natywny harness uruchamia wyłącznie Claude. Kiro rozlicza go w kredytach według własnej stawki."
+    },
+    "other": {
+      "label": "Identyfikator modelu",
+      "enabledLabel": "Udostępniony model",
+      "choose": "Wybierz model…",
+      "noneEnabled": "To wdrożenie nie udostępnia żadnego innego modelu. Administrator dodaje go przez -c engineeringModelPrices (docs/deployment.md).",
+      "hint": {
+        "kiro": "Identyfikator modelu Kiro, tak jak wypisuje je `kiro-cli chat --list-models` (np. claude-sonnet-5.5).",
+        "native": "Modele Bedrock, które to wdrożenie udostępnia i wycenia oprócz wymienionych powyżej. Administrator dodaje kolejny przez -c engineeringModelPrices (docs/deployment.md).",
+        "any": "Dla ról w Kiro identyfikator modelu Kiro, tak jak wypisuje je `kiro-cli chat --list-models` (np. claude-sonnet-5.5); dla ról na natywnym harnessie identyfikator modelu Bedrock, który to wdrożenie udostępnia (np. global.anthropic.claude-sonnet-5-5)."
+      }
+    },
+    "issues": {
+      "empty": "Wpisz identyfikator modelu.",
+      "format": "Identyfikator modelu zaczyna się od litery lub cyfry i zawiera tylko litery, cyfry oraz . _ : / - (najwyżej 128 znaków, bez spacji i bez adresu URL).",
+      "notEnabled": "{{id}} nie jest udostępniony w tym wdrożeniu. Administrator dodaje go przez -c engineeringModelPrices (docs/deployment.md).",
+      "checkFails": "{{model}} nie przechodzi teraz kontroli modeli tego wdrożenia. Administrator może sprawdzić dlaczego w Administracja → Modele AI.",
+      "notOffered": "{{model}} nie działa tu na rolach tego uruchomienia: wybierz inny model.",
+      "fableRetention": "Fable wymaga, by retencja danych Bedrock na tym koncie była ustawiona na aws_review (Orkiestracja agentów → Automatyzacje → Skonfiguruj lub Zmień konfigurację… → Zanim będzie mogła działać) albo wybierz inny model; przy ostatnim wdrożeniu zapisano {{mode}}. Zmieniono od tego czasu? Uruchom swoje zwykłe pełne wdrożenie (npm run deploy:infra z tymi samymi flagami -c, nie CDK_DEPLOY_CHANGED=1) z nowym -c modelAgreementRetry=<value> (litery, cyfry, . _ -; np. 20261218); przy włączonym przełączniku inherit lub default zostanie ustawione na aws_review; dodaj -c engineeringFableRetention=false, by tylko ją odczytać."
+    }
   }
 }

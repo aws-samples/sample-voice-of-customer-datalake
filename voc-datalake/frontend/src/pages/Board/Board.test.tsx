@@ -3,7 +3,7 @@
  * browser, refusals) and what `/board` does with or without a board pool or an app session.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { screen, waitFor } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { renderWithQueryClient } from '@test/query-client'
@@ -18,6 +18,9 @@ import type { FeatureRequestsApi } from '../../api/featureRequestsApi'
 
 const board: { auth: BoardAuth | null } = vi.hoisted(() => ({ auth: null }))
 const appBoard: { api: FeatureRequestsApi | null } = vi.hoisted(() => ({ api: null }))
+/** The workspace each board host was made for (undefined: the deployment's). */
+const hosts: { made: Array<string | undefined> } = vi.hoisted(() => ({ made: [] }))
+const openAppPage = vi.hoisted(() => vi.fn<(url: string) => void>())
 
 vi.mock('../../store/boardSessionStore', async (importOriginal) => ({
   ...await importOriginal<typeof import('../../store/boardSessionStore')>(),
@@ -25,8 +28,17 @@ vi.mock('../../store/boardSessionStore', async (importOriginal) => ({
 }))
 vi.mock('./boardHost', async (importOriginal) => {
   const original = await importOriginal<typeof import('./boardHost')>()
-  return { ...original, boardHostFor: () => ({ api: appBoard.api, basePath: '/board', session: 'board' }) }
+  return {
+    ...original,
+    boardHostFor: (_auth: BoardAuth, workspace?: string) => {
+      hosts.made.push(workspace)
+      return workspace === undefined
+        ? { api: appBoard.api, basePath: '/board', session: 'board' }
+        : { api: appBoard.api, basePath: `/board/${workspace}`, session: `board:${workspace}`, boardsPath: '/board' }
+    },
+  }
 })
+vi.mock('./openAppPage', () => ({ openAppPage }))
 vi.mock('../FeatureRequests/boardContext', async (importOriginal) => {
   const original = await importOriginal<typeof import('../FeatureRequests/boardContext')>()
   return { ...original, get APP_BOARD_HOST() { return { api: appBoard.api, basePath: '/feature-requests', session: 'app' } } }
@@ -56,13 +68,21 @@ function PathProbe() {
   return <output data-testid="path">{useLocation().pathname}</output>
 }
 
+/** The board at `entry` answers 404: the page says it does not exist and links back to `/board`. */
+async function expectBoardNotFoundAt(listRequests: FeatureRequestsApi['listRequests'], entry: string) {
+  vi.mocked(listRequests).mockRejectedValue(new ApiError(404, 'Board not found'))
+  renderAt(entry)
+  expect(await screen.findByRole('heading', { name: 'Board not found' })).toBeInTheDocument()
+  expect(screen.getByRole('link', { name: 'Back to the boards' })).toHaveAttribute('href', '/board')
+}
+
 function renderAt(entry: string) {
   return renderWithQueryClient(
     <MemoryRouter initialEntries={[entry]}>
       <Routes>
         <Route path="/board/*" element={<Board />} />
         <Route path="/feature-requests" element={<p>In-app board</p>} />
-        <Route path="/feature-requests/:slug" element={<p>In-app board page</p>} />
+        <Route path="/feature-requests/:slug/*" element={<p>In-app board page</p>} />
       </Routes>
       <SearchProbe />
       <PathProbe />
@@ -72,6 +92,8 @@ function renderAt(entry: string) {
 
 beforeEach(() => {
   board.auth = null
+  hosts.made = []
+  openAppPage.mockReset()
   appBoard.api = fakeBoard(BOARD_USER, [fixtureRequest('fr_1', { title: 'Single sign-on' })]).api
   useBoardSessionStore.setState({ status: 'unknown', email: null })
 })
@@ -106,30 +128,29 @@ describe('board sign-in', () => {
     expect(await screen.findByText('dana@example.com')).toBeInTheDocument()
   })
 
-  it('drops the used code from the address once the emailed link signed in, keeping the shared request', async () => {
+  it('drops the used code from the address once the emailed link signed in, landing on the board its path names', async () => {
     fakeAuth(PENDING)
-    renderAt('/board/login?email=dana%40example.com&code=12345678&request=fr_1')
+    renderAt('/board/login/sales-feature-requests/fr_1?email=dana%40example.com&code=12345678')
     expect(await screen.findByText('dana@example.com')).toBeInTheDocument()
-    await waitFor(() => expect(screen.getByTestId('search')).toHaveTextContent('?request=fr_1'))
-    expect(screen.getByTestId('search')).not.toHaveTextContent(/code|email/)
+    await waitFor(() => expect(screen.getByTestId('search')).toHaveTextContent(/^\/board\/sales-feature-requests\/fr_1$/))
   })
 
   it('signs out of a board opened with a stale link without the different-browser warning', async () => {
     const user = userEvent.setup()
     fakeAuth()
     useBoardSessionStore.setState({ status: 'signedIn', email: 'dana@example.com' })
-    renderAt('/board?email=dana%40example.com&code=12345678&request=fr_1')
+    renderAt('/board/sales-feature-requests/fr_1?email=dana%40example.com&code=12345678')
     await user.click(await screen.findByRole('button', { name: 'Sign out' }))
     expect(await screen.findByLabelText('Work email')).toBeInTheDocument()
     expect(screen.queryByText(/opened in a different browser/)).not.toBeInTheDocument()
-    expect(screen.getByTestId('search')).toHaveTextContent('?request=fr_1')
+    expect(screen.getByTestId('search')).toHaveTextContent(/^\/board\/login\/sales-feature-requests\/fr_1$/)
   })
 
   it('cleans the link out of the address even when it opens in another browser', async () => {
     fakeAuth(null)
     renderAt('/board/login?email=dana%40example.com&code=12345678')
     expect(await screen.findByText(/opened in a different browser/)).toBeInTheDocument()
-    await waitFor(() => expect(screen.getByTestId('search')).toBeEmptyDOMElement())
+    await waitFor(() => expect(screen.getByTestId('search')).toHaveTextContent(/^\/board\/login$/))
   })
 
   it('explains what to do when the link opens in another browser', async () => {
@@ -196,11 +217,19 @@ describe('board sign-in', () => {
     expect(await screen.findByRole('button', { name: 'Single sign-on' })).toBeInTheDocument()
   })
 
-  it('sends a signed-out visitor of /board to sign-in, keeping the shared request', async () => {
+  it('sends a signed-out visitor of a request known by its id to sign-in, keeping it in the path', async () => {
     fakeAuth()
-    renderAt('/board?request=fr_1')
+    renderAt('/board/requests/fr_1')
     expect(await screen.findByLabelText('Work email')).toBeInTheDocument()
-    expect(screen.getByTestId('search')).toHaveTextContent('?request=fr_1')
+    await waitFor(() => expect(screen.getByTestId('search')).toHaveTextContent(/^\/board\/login\/requests\/fr_1$/))
+  })
+
+  it('reads no board from the sign-in page\'s query (no old `?board=&request=` link is redirected)', async () => {
+    const auth = fakeAuth()
+    const user = userEvent.setup()
+    renderAt('/board/login?board=beta-board&request=fr_1')
+    await signInWithCode(user)
+    expect(auth.requestCode).toHaveBeenCalledWith('dana@example.com', { board: undefined, returnTo: undefined })
   })
 })
 
@@ -226,7 +255,7 @@ describe('an app user on /board', () => {
     expect(screen.getByText(APP_USER.email)).toBeInTheDocument()
   })
 
-  it.each(['/board/login?request=fr_1', '/board/login/?request=fr_1'])('sends an app user on %s to the boards instead of looking up a board named "login"', async (entry) => {
+  it.each(['/board/login/requests/fr_1', '/board/login/requests/fr_1/'])('sends an app user on %s to the boards instead of looking up a board named "login"', async (entry) => {
     fakeAuth()
     useAuthStore.getState().setUser({ username: 'rui', email: APP_USER.email, groups: [] })
     const { api } = fakeBoard(BOARD_USER, [fixtureRequest('fr_1', { title: 'Single sign-on' })])
@@ -235,8 +264,8 @@ describe('an app user on /board', () => {
     await waitFor(() => expect(screen.getByTestId('path')).not.toHaveTextContent('/board/login'))
     const refsAsked = [...vi.mocked(api.getBoard).mock.calls, ...vi.mocked(api.listRequests).mock.calls].flat()
     expect(refsAsked).not.toContain('login')
-    // The shared request survives the redirect (`withoutSignInParams` drops only the sign-in params).
-    expect(screen.getByTestId('search')).toHaveTextContent('request=fr_1')
+    // The shared request survives the redirect: its path names it after the sign-in page's.
+    await waitFor(() => expect(screen.getByTestId('search')).toHaveTextContent(/\/fr_1$/))
   })
 })
 
@@ -257,7 +286,7 @@ describe('the standalone boards', () => {
     signedIn([SALES])
     renderAt('/board')
     expect(await screen.findByRole('heading', { name: 'Sales feature requests' })).toBeInTheDocument()
-    await waitFor(() => expect(screen.getByTestId('search')).toBeEmptyDOMElement())
+    await waitFor(() => expect(screen.getByTestId('search')).toHaveTextContent(/^\/board\/sales-feature-requests$/))
   })
 
   it('lists the boards when there are several', async () => {
@@ -267,19 +296,28 @@ describe('the standalone boards', () => {
     expect(screen.getByRole('link', { name: 'Open Sales feature requests' })).toBeInTheDocument()
   })
 
-  it('opens a pre-boards /board?request= link on the request\'s board', async () => {
+  it('opens a request known by its id (/board/requests/<id>) on its board', async () => {
     signedIn([SALES, BETA])
-    renderAt('/board?request=fr_1')
+    renderAt('/board/requests/fr_1')
     expect(await screen.findByRole('dialog', { name: 'Single sign-on' })).toBeInTheDocument()
-    expect(screen.getByTestId('search')).toHaveTextContent('?request=fr_1')
+    await waitFor(() => expect(screen.getByTestId('search')).toHaveTextContent(/^\/board\/[\w-]+\/fr_1$/))
+  })
+
+  it('opens a request from its path, and a signed-out visitor of it signs in and lands back on it', async () => {
+    const user = userEvent.setup()
+    fakeAuth()
+    appBoard.api = fakeBoard(BOARD_USER, [fixtureRequest('fr_1', { title: 'Single sign-on' })], {}, { boards: [SALES, BETA], board: BETA }).api
+    renderAt('/board/beta-board/fr_1')
+    expect(await screen.findByLabelText('Work email')).toBeInTheDocument()
+    expect(screen.getByTestId('search')).toHaveTextContent(/^\/board\/login\/beta-board\/fr_1$/)
+    await signInWithCode(user)
+    expect(await screen.findByRole('dialog', { name: 'Single sign-on' })).toBeInTheDocument()
+    expect(screen.getByTestId('search')).toHaveTextContent(/^\/board\/beta-board\/fr_1$/)
   })
 
   it('says a board that is not shared with this person does not exist', async () => {
     const fake = signedIn([SALES])
-    vi.mocked(fake.api.listRequests).mockRejectedValue(new ApiError(404, 'Board not found'))
-    renderAt('/board/someone-elses-board')
-    expect(await screen.findByRole('heading', { name: 'Board not found' })).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Back to the boards' })).toHaveAttribute('href', '/board')
+    await expectBoardNotFoundAt(fake.api.listRequests, '/board/someone-elses-board')
   })
 
   it('says in words when the daily posting limit is reached', async () => {
@@ -303,7 +341,7 @@ describe('the standalone boards', () => {
     appBoard.api = fakeBoard(BOARD_USER, [], {}, { boards: [SALES, BETA], board: BETA }).api
     renderAt('/board/beta-board')
     expect(await screen.findByLabelText('Work email')).toBeInTheDocument()
-    expect(screen.getByTestId('search')).toHaveTextContent('?board=beta-board')
+    expect(screen.getByTestId('search')).toHaveTextContent(/^\/board\/login\/beta-board$/)
     await signInWithCode(user)
     // The board rides along with the pending sign-in, for the emailed link (which carries only email + code).
     expect([auth.requestCode.mock.calls[0], auth.verifyCode.mock.calls[0]]).toStrictEqual([
@@ -321,10 +359,110 @@ describe('the standalone boards', () => {
     expect(screen.getByTestId('search')).not.toHaveTextContent(/code|email/)
   })
 
+  it("sends an app user without a board pool from a board's sign-in page to that board in the app", async () => {
+    useAuthStore.getState().setUser({ username: 'rui', email: APP_USER.email, groups: [] })
+    renderAt('/board/login/sales')
+    expect(await screen.findByText('In-app board page')).toBeInTheDocument()
+    expect(screen.getByTestId('path')).toHaveTextContent('/feature-requests/sales')
+  })
+
   it('sends an app user without a board pool to the same board in the app', () => {
     useAuthStore.getState().setUser({ username: 'rui', email: APP_USER.email, groups: [] })
     renderAt('/board/beta-board?request=fr_1')
     expect(screen.getByText('In-app board page')).toBeInTheDocument()
     expect(screen.getByTestId('search')).toHaveTextContent('?request=fr_1')
+  })
+})
+
+describe("a workspace's public boards (/board/<workspace>/<board>)", () => {
+  const IDEAS = fixtureBoard('beta', { board_id: 'brd_ideas', slug: 'product-ideas', name: 'Product ideas' })
+  const WS = 'northwind-labs'
+
+  function boardSession(signedIn: boolean, pending: PendingSignIn | null = null) {
+    const auth = fakeAuth(pending)
+    if (signedIn) useBoardSessionStore.setState({ status: 'signedIn', email: BOARD_USER.email })
+    const fake = fakeBoard(BOARD_USER, [fixtureRequest('fr_1', { title: 'Single sign-on', board_id: 'brd_ideas' })], {}, { boards: [IDEAS], board: IDEAS })
+    appBoard.api = fake.api
+    return { auth, fake }
+  }
+
+  it("shows the workspace's board over that workspace's host, with New request (7.557.00, the owner's F3)", async () => {
+    boardSession(true)
+    renderAt(`/board/${WS}/product-ideas`)
+    expect(await screen.findByRole('heading', { name: 'Product ideas', level: 1 })).toBeInTheDocument()
+    expect(new Set(hosts.made)).toStrictEqual(new Set([WS]))
+    expect(screen.getByRole('button', { name: 'New request' })).toBeInTheDocument()
+  })
+
+  it('opens a request from its path with its +1 in the dialog', async () => {
+    boardSession(true)
+    renderAt(`/board/${WS}/product-ideas/fr_1`)
+    const dialog = await screen.findByRole('dialog', { name: 'Single sign-on' })
+    expect(await within(dialog).findByRole('button', { name: /^\+1/ })).toBeInTheDocument()
+    expect(screen.getByTestId('search')).toHaveTextContent(new RegExp(`^/board/${WS}/product-ideas/fr_1$`))
+  })
+
+  it("opens a request known by its id on its board, inside the workspace's path", async () => {
+    boardSession(true)
+    renderAt(`/board/${WS}/requests/fr_1`)
+    expect(await screen.findByRole('dialog', { name: 'Single sign-on' })).toBeInTheDocument()
+    await waitFor(() => expect(screen.getByTestId('search')).toHaveTextContent(new RegExp(`^/board/${WS}/product-ideas/fr_1$`)))
+  })
+
+  it("says a workspace's board that is not there does not exist, linking to /board (a workspace has no list of its own)", async () => {
+    const { fake } = boardSession(true)
+    await expectBoardNotFoundAt(fake.api.listRequests, `/board/${WS}/no-such-board`)
+  })
+
+  it('signs a signed-out visitor in at /board/login/<workspace>/<board>/<id> and lands back there, the workspace kept', async () => {
+    const user = userEvent.setup()
+    const { auth } = boardSession(false)
+    renderAt(`/board/${WS}/product-ideas/fr_1`)
+    await screen.findByLabelText('Work email')
+    expect(screen.getByTestId('search')).toHaveTextContent(new RegExp(`^/board/login/${WS}/product-ideas/fr_1$`))
+    await signInWithCode(user)
+    expect(auth.requestCode).toHaveBeenCalledWith('dana@example.com', { board: 'product-ideas', returnTo: undefined, workspace: WS })
+    expect(await screen.findByRole('dialog', { name: 'Single sign-on' })).toBeInTheDocument()
+    expect(screen.getByTestId('search')).toHaveTextContent(new RegExp(`^/board/${WS}/product-ideas/fr_1$`))
+  })
+
+  it("opens the remembered workspace's board when the emailed link (email + code only) signs in", async () => {
+    boardSession(false, { ...PENDING, board: 'product-ideas', workspace: WS })
+    renderAt('/board/login?email=dana%40example.com&code=12345678')
+    await waitFor(() => expect(screen.getByTestId('path')).toHaveTextContent(`/board/${WS}/product-ideas`))
+    expect(await screen.findByRole('button', { name: 'New request' })).toBeInTheDocument()
+  })
+
+  it.each([
+    ['with', true],
+    ['without', false],
+  ])("sends an app user (%s a board pool) to the workspace's own page in the app, never calling the board API", (_label, pool) => {
+    const { fake } = boardSession(false)
+    board.auth = pool ? board.auth : null
+    useAuthStore.getState().setUser({ username: 'rui', email: APP_USER.email, groups: [] })
+    renderAt(`/board/${WS}/product-ideas/fr_1?view=all`)
+    expect(openAppPage).toHaveBeenCalledWith(`/workspace/${WS}/feature-requests/product-ideas/fr_1?view=all`)
+    expect(hosts.made).toStrictEqual([])
+    expect(fake.api.listRequests).not.toHaveBeenCalled()
+  })
+
+  it("links a workspace's lookup that finds nothing back to /board, never to the deployment's board of that slug", async () => {
+    const { fake } = boardSession(true)
+    vi.mocked(fake.api.getRequest).mockRejectedValue(new ApiError(404, 'Feature request not found'))
+    renderAt(`/board/${WS}/requests/fr_missing`)
+    expect(await screen.findByRole('link', { name: 'Back to the boards' })).toHaveAttribute('href', '/board')
+  })
+
+  it("sends an app user's request lookup in a workspace to the app's lookup there", () => {
+    useAuthStore.getState().setUser({ username: 'rui', email: APP_USER.email, groups: [] })
+    renderAt(`/board/${WS}/requests/fr_1`)
+    expect(openAppPage).toHaveBeenCalledWith(`/workspace/${WS}/feature-requests/requests/fr_1`)
+  })
+
+  it("sends an app user on the sign-in page of a workspace's board to the workspace's page in the app", async () => {
+    fakeAuth()
+    useAuthStore.getState().setUser({ username: 'rui', email: APP_USER.email, groups: [] })
+    renderAt(`/board/login/${WS}/product-ideas`)
+    await waitFor(() => expect(openAppPage).toHaveBeenCalledWith(`/workspace/${WS}/feature-requests/product-ideas`))
   })
 })

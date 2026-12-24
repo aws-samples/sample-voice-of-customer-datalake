@@ -25,6 +25,8 @@ import { ApprovalDeclineContext, ApprovalHoldContext, ShownContext, createShownR
 import type { ShownRecord } from './shown'
 import { getWriteTool } from './registry'
 import { readHandoff } from '../../pages/FeedbackForms/builder/newFormHandoff'
+import { setCurrentWorkspace } from '../../workspace/currentWorkspace'
+import { ACME } from '../../test/workspaceFixtures'
 import { stubElementScrollIntoView } from '../../test/stubScrollTo'
 
 const question = (id: string, headline: string, extra: Record<string, unknown> = {}) => ({
@@ -99,10 +101,12 @@ const tickAddress = async (user: Card['user']) => user.click(screen.getByRole('c
 
 beforeEach(() => {
   stubElementScrollIntoView()
+  setCurrentWorkspace(null)
 })
 
 afterEach(() => {
   createForm.mockReset()
+  setCurrentWorkspace(null)
 })
 
 describe('the draft_feedback_form args', () => {
@@ -118,6 +122,12 @@ describe('the draft_feedback_form args', () => {
     const parsed = draftFeedbackFormArgs.safeParse(blank)
     expect(parsed.success).toBe(false)
     expect(parsed.error?.issues.map((issue) => issue.message)).toStrictEqual(['Q1: Write the question.'])
+  })
+
+  it("names an ending's problem by its title, a recall placeholder as [id] (F7, 7.71.04)", () => {
+    const ending = { id: 'end_thanks', title: { en: 'Thanks, {{ user_id | friend }}!' }, button: { label: {}, url: 'https://example.com/help' } }
+    const parsed = draftFeedbackFormArgs.safeParse({ ...RAW, form: { ...RAW.form, endings: [ending] } })
+    expect(parsed.error?.issues.map((issue) => issue.message)).toStrictEqual(["Ending “Thanks, [user_id]!”: Write the button's label."])
   })
 
   it('refuses args that are not a form at all, and unknown keys', () => {
@@ -185,6 +195,14 @@ describe('the draft_feedback_form card', () => {
     expect(decline).toHaveBeenCalledWith(OPENED_IN_BUILDER_REASON)
   })
 
+  it('tells a workspace viewer they cannot create forms, and keeps Approve held', async () => {
+    setCurrentWorkspace({ ...ACME, role: 'viewer' })
+    const { hold, user } = renderCard()
+    await tickAddress(user)
+    expect(screen.getByText('Only editors and administrators can create forms. You can still decline it.')).toBeInTheDocument()
+    expect(hold).toHaveBeenLastCalledWith(true)
+    expect(screen.queryByRole('button', { name: 'Open in builder' })).not.toBeInTheDocument()
+  })
 })
 
 describe('the draft_feedback_form executor', () => {

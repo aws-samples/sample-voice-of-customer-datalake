@@ -18,6 +18,7 @@ import { del, post, put } from './requestKit'
 import { z } from 'zod'
 import { AuthError } from '../lib/errors'
 import { isTrustedOrigin } from '../lib/trustedOrigins'
+import { workspaceHeader } from '../workspace/currentWorkspace'
 import { getBaseUrl } from './baseUrl'
 import { apiErrorFor, fetchApi as appFetchApi } from './client'
 import { lenientText, optionalText, parsedList } from './schemaList'
@@ -159,12 +160,19 @@ export function normalizeRequestDetail(raw: unknown): z.infer<typeof detailRespo
 
 /**
  * The board transport for a board-pool session. `getToken(true)` must return a refreshed token
- * (or null when the session is gone); the token is only ever sent to a trusted API origin.
+ * (or null when the session is gone); the token is only ever sent to a trusted API origin, and so is the
+ * current workspace's `X-Workspace-Id` (workspace/currentWorkspace.ts), the rule `getAuthHeaders` follows.
+ * `extraHeaders` go on every call to a trusted origin too (a workspace's public board page names its workspace by
+ * `X-Board-Workspace`, pages/Board/boardHost.ts).
  */
-export function boardTransport(getToken: (forceRefresh: boolean) => Promise<string | null>): FetchApi {
+export function boardTransport(
+  getToken: (forceRefresh: boolean) => Promise<string | null>,
+  extraHeaders: Readonly<Record<string, string>> = {},
+): FetchApi {
   const send = async (url: string, options: RequestInit | undefined, forceRefresh: boolean): Promise<Response> => {
-    const token = isTrustedOrigin(url) ? await getToken(forceRefresh) : null
-    const headers: Record<string, string> = { 'Content-Type': 'application/json' }
+    const trusted = isTrustedOrigin(url)
+    const token = trusted ? await getToken(forceRefresh) : null
+    const headers: Record<string, string> = { 'Content-Type': 'application/json', ...workspaceHeader(url), ...(trusted ? extraHeaders : {}) }
     if (token !== null && token !== '') headers['Authorization'] = token
     return fetch(url, { ...options, headers })
   }
@@ -273,6 +281,14 @@ export type FeatureRequestsApi = ReturnType<typeof createFeatureRequestsApi>
 
 /** The board API of the app session (the in-app board pages and Administration → Boards). */
 export const appFeatureRequestsApi: FeatureRequestsApi = createFeatureRequestsApi(appTransport)
+
+/**
+ * The deployment's boards from any page, a workspace's too (no `X-Workspace-Id`): a project's board evidence (the
+ * wizard's board picker) reads the deployment's requests while the projects' switch is off, so it offers the
+ * deployment's boards, not the workspace's own (7.455.00).
+ */
+export const deploymentFeatureRequestsApi: FeatureRequestsApi = createFeatureRequestsApi(
+  (endpoint, options) => appFetchApi(endpoint, options, 'deployment'))
 
 /**
  * The board cache's keys. Every key carries the hosting session (`app` | `board`), so an app

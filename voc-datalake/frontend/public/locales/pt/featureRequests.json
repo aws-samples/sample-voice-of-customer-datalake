@@ -135,6 +135,8 @@
     "deleteMessage": "“{{title}}” e todos os apoios serão excluídos para todos."
   },
   "promote": {
+    "notInWorkspace": "\"Promover a projeto\" ainda não está disponível em um espaço de trabalho: lê apenas as solicitações dos quadros da implantação.",
+    "notOpenAfterMove": "Desde que esta implantação foi movida para o seu espaço de trabalho padrão, \"Promover a projeto\" ainda não está disponível em um espaço de trabalho: voltará numa versão posterior.",
     "title": "Promover a projeto",
     "hint": "Cada apoiador e contato de cliente entra numa lista de participantes ligada ao projeto, para que você possa pedir feedback por e-mail.",
     "project": "Projeto",
@@ -298,7 +300,7 @@
     "configure": "Configurar quadros",
     "emptyTitle": "Ainda não há quadros",
     "empty": "Nenhum quadro foi compartilhado com você ainda.",
-    "emptyAdmin": "Crie um quadro em <admin>Administração, Privacidade e acesso, Quadros</admin>.",
+    "emptyAdmin": "Crie um quadro em <admin>Administração → Privacidade e acesso → Quadros</admin>.",
     "loadFailed": "Não foi possível carregar os quadros.",
     "notFoundTitle": "Quadro não encontrado",
     "notFound": "Este quadro não existe ou não foi compartilhado com você.",

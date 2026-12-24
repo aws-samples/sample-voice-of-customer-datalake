@@ -40,7 +40,8 @@
     "descriptionPlaceholder": "Czego dotyczy ten projekt?",
     "nameLabel": "Nazwa projektu",
     "namePlaceholder": "np. Ulepszenia produktu w I kwartale",
-    "title": "Nowy projekt"
+    "title": "Nowy projekt",
+    "workspaceCheckFailed": "Nie udało się sprawdzić, czy ten obszar roboczy nadal współdzieli dane wdrożenia, więc nie można tu teraz utworzyć projektu. Spróbuj ponownie za chwilę."
   },
   "deleteModal": {
     "confirm": "Usuń",
@@ -111,7 +112,8 @@
     "private": "Prywatny",
     "privateHint": "Widzą go tylko właściciel, zaproszeni członkowie i administratorzy.",
     "public": "Publiczny",
-    "publicHint": "Każdy w tym obszarze roboczym może go przeglądać i edytować."
+    "publicHint": "Każdy w tym obszarze roboczym może go przeglądać i edytować.",
+    "publicHintDeployment": "Każdy we wdrożeniu może go przeglądać i edytować: projekty są współdzielone w całym wdrożeniu, dopóki obszary robocze nie zostaną włączone."
   },
   "aProject": "projekt",
   "configureEndpoint": "Najpierw skonfiguruj endpoint API w sekcji Administracja → Ogólne",

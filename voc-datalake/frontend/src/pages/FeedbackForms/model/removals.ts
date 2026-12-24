@@ -2,7 +2,7 @@
  * @fileoverview What a save of an answered form removes, as the server must be told (`removes` on
  * `PUT /feedback-forms/{id}`, docs/feedback-forms.md "Revisions"): once a form has a real response, the server
  * refuses (409 `answers_locked`) a save that drops a question id it had, or an option code (a matrix's row or column
- * code) of a question it keeps, without naming it. A rename looks like a drop plus an add, so the lock holds
+ * code, 7.61.00) of a question it keeps, without naming it. A rename looks like a drop plus an add, so the lock holds
  * on the server too, not only in the builder (D9); a removal the person made in the builder (its confirm says the
  * answers stay in Results) is named.
  * A question it keeps keeps its type and range (`answerShape`): its answers are read on them, so another one is

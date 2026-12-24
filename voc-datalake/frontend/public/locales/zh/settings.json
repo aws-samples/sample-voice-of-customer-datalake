@@ -35,9 +35,44 @@
       }
     },
     "automaticOption": "自动 — {{model}}",
+    "check": {
+      "checkedAt": "上次检查此账户可调用的模型：{{when}}。",
+      "expired": "上次检查于 {{when}}，已超过一天：已通过的模型保留到下次检查。",
+      "never": "此版本尚未检查：在检查完成前提供所有模型。",
+      "otherRelease": "保存的检查来自较早的版本：在此版本的检查完成前提供所有模型。",
+      "unread": "目前无法读取检查：列表显示此服务器上次读取的内容。",
+      "enforcementOff": "此部署已关闭模型检查：提供并运行所有模型。",
+      "underWay": "检查正在进行。",
+      "checkAgain": "重新检查",
+      "started": "检查已开始：完成后列表会更新。",
+      "alreadyRunning": "检查已在进行中。",
+      "notStarted": "无法开始检查。请一分钟后重试。",
+      "fallsTo": "{{from}} 目前未通过模型检查：此功能改用 {{to}}。",
+      "fallsToNothing": "{{from}} 目前未通过模型检查，也没有备用模型通过：此功能的调用会被拒绝。",
+      "why": "原因：{{why}}",
+      "defaultUnusable": "此功能的默认模型和备用模型目前都未通过模型检查：其调用会被拒绝。",
+      "notConfirmed": "{{model}} 未确认：检查目前未得到明确结果，因此仍提供。",
+      "notChecked": "{{model}} 是您自己的模型：模型检查不测试它。",
+      "notPassingOption": "{{model}}（目前未通过模型检查）"
+    },
+    "custom": {
+      "badge": "您的模型",
+      "euBadge": "欧盟境内处理",
+      "runsIn": "运行于 {{regions}} · {{source}}",
+      "runsAnywhere": "可在任意商业 AWS 区域运行 · {{source}}",
+      "source": {
+        "model": "Bedrock 模型",
+        "profile": "推理配置文件",
+        "imported": "导入的模型"
+      },
+      "price": "每百万 token {{in}} / {{out}} 美元（输入 / 输出）",
+      "claudeTuned": "提示词针对 Claude 调优：在此功能中依赖该模型之前，请先检查它的回答。",
+      "coldStart": "导入的模型会缩减到零：闲置一段时间后，第一个请求可能需要数十秒到数分钟。"
+    },
     "groupOther": "其他模型",
+    "groupCustom": "您的模型",
     "groupRecommended": "推荐",
-    "intro": "选择为每项 AI 功能提供支持的 Claude 模型，或保持“自动”以使用每项功能的调优默认值。正在运行的函数会在一分钟内应用更改。",
+    "intro": "选择为每项 AI 功能提供支持的模型（Claude，或为从 Bedrock 网页搜索索引读取的评论页面选择 OpenAI GPT），或保持“自动”以使用每项功能的调优默认值。正在运行的函数会在一分钟内应用更改。",
     "loadFailed": "无法加载模型设置。",
     "loading": "正在加载模型...",
     "saveFailed": "保存模型选择失败。请重试。",
@@ -50,6 +85,10 @@
       "documents": {
         "description": "PRD、PR/FAQ、用户画像和研究报告",
         "label": "文档生成"
+      },
+      "product_extract": {
+        "description": "读取项目的产品来源（文档、链接、图片、回答）并提出产品描述",
+        "label": "产品描述提取"
       },
       "enrichment": {
         "description": "对每条采集项进行情感、类别和紧急度分析",
@@ -82,6 +121,10 @@
       "agent_persona": {
         "label": "用户画像评审团",
         "description": "在运行中为文档和原型打分并提出异议的用户画像"
+      },
+      "web_reviews_search": {
+        "label": "评论页面：Bedrock 网页搜索",
+        "description": "使用 OpenAI GPT 模型从 Amazon Bedrock 网页搜索索引读取评论页面；某个模型没有容量时，由下一个模型接手该页面"
       }
     },
     "title": "AI 模型",
@@ -89,6 +132,14 @@
       "test": "测试",
       "testTitle": "为 {{surface}} 向 {{model}} 发送一个测试请求",
       "testing": "测试中...",
+      "probe": {
+        "json": "检查 JSON",
+        "tools": "检查工具",
+        "jsonTitle": "请 {{model}} 返回一次 JSON 对象",
+        "toolsTitle": "请 {{model}} 调用一次工具",
+        "jsonResult": "JSON 检查",
+        "toolsResult": "工具检查"
+      },
       "notTested": "未测试",
       "unsaved": "有未保存的更改",
       "save": "保存",
@@ -115,6 +166,7 @@
         "throttled": "已限流",
         "not_ready": "未就绪",
         "unavailable": "暂不可用",
+        "probe_failed": "检查未通过",
         "error": "错误"
       },
       "detail": {
@@ -125,6 +177,7 @@
         "throttled": "模型当前正在限制请求；请稍后重试。",
         "not_ready": "模型尚未就绪；请几分钟后重试。",
         "unavailable": "模型暂时不可用；请稍后重试。",
+        "probe_failed": "模型已回答，但不符合检查的要求（一个 JSON 对象，或调用检查用的工具）。",
         "error": "测试请求失败。"
       },
       "confirm": {
@@ -148,21 +201,17 @@
     "handlesPlaceholder": "@您的品牌, 品牌名, BrandName",
     "hashtagsLabel": "要跟踪的标签（逗号分隔）",
     "hashtagsPlaceholder": "#您的品牌, #您的产品",
-    "loadingSettings": "正在从服务器加载设置...",
     "nameLabel": "品牌名称",
     "namePlaceholder": "您的品牌名称",
     "syncedToBackend": "已同步到后端",
     "title": "品牌配置",
     "urlsHint": "通过网络搜索监控的特定URL",
     "urlsLabel": "要跟踪的URL（每行一个）",
-    "loadFailed": "无法从服务器加载品牌设置。正在显示此浏览器中保存的值。",
-    "retry": "重试",
     "notSynced": "未同步",
-    "saveFailed": "无法保存到服务器。请重试。",
     "adminOnlyNotice": "只有管理员可以更改品牌配置。您可以在此查看。"
   },
   "categories": {
-    "configureFirst": "请在常规选项卡中配置API端点以管理分类。",
+    "configureFirst": "请在 常规 → 高级 中配置 API 端点，以管理分类。",
     "description": "配置反馈分类的类别和子类别。",
     "title": "反馈分类"
   },
@@ -174,13 +223,12 @@
     "resetTitle": "重置所有设置"
   },
   "dataSources": {
-    "configureFirst": "请在常规选项卡中配置API端点以管理数据源。",
-    "description": "配置API凭据、Webhook，启用/禁用数据源计划。",
+    "configureFirst": "请在 常规 → 高级 中配置 API 端点，以管理数据来源。",
     "noPlugins": "未找到数据源插件。请运行 <code>npm run generate:manifests</code> 生成插件清单。"
   },
   "logs": {
     "clear": "清除",
-    "configureFirst": "请在常规选项卡中配置API端点以查看日志。",
+    "configureFirst": "请在 常规 → 高级 中配置 API 端点以查看日志。",
     "daysAgo_one": "{{count, number}}天前",
     "daysAgo_other": "{{count, number}}天前",
     "errorLabel": "错误：",
@@ -222,6 +270,7 @@
     "validationFailures": "验证失败",
     "periodLabel": "时间段",
     "alerts": {
+      "platformAdminOnly": "只有平台管理员可以更改告警：告警监视整个部署。你可以在这里查看。",
       "title": "告警",
       "on": "开",
       "off": "关",
@@ -231,6 +280,8 @@
       "switchLabel": "邮件告警",
       "costHint": "{{alarms, number}} 个告警,约每月 {{cost}} 美元(每月前 10 个告警指标免费)",
       "offDeletesAlarms": "关闭告警会删除这些告警。重新开启时会重新创建，收件人会保留。",
+      "alarmsShort": "已设置 {{expected}} 个告警中的 {{present}} 个：更新的新告警只有在再次保存告警设置时才会添加。",
+      "addMissing": "添加缺少的告警",
       "updated": "最后由 {{who}} 于 {{when}} 更改",
       "nobodyListening": "告警已开启,但还没有收件人确认,因此不会通知任何人。",
       "recipients": "收件人",
@@ -275,6 +326,9 @@
       "download": "下载",
       "downloadTitle": "将这些错误下载为 JSON 文件，以便共享和分析",
       "adminOnly": "只有管理员可以查看系统错误。",
+      "withheld_one": "未显示 {{count, number}} 行涉及工作区的日志。",
+      "withheld_other": "未显示 {{count, number}} 行涉及工作区的日志。",
+      "detailsWithheld": "详情已隐藏：此行可能涉及工作区。",
       "times": "×{{n, number}}",
       "occurrences_one": "发生 {{count, number}} 次",
       "occurrences_other": "发生 {{count, number}} 次",
@@ -291,6 +345,7 @@
         "failed": "搜索此请求失败。请重试。",
         "retry": "重试",
         "empty": "未找到此请求的日志行（其日志可能已过期）。",
+        "withheld": "此请求在工作区中运行：此处不显示其日志行。",
         "truncated": "显示前 {{lines, number}} 行",
         "linesLabel": "此请求的日志行",
         "title_one": "此请求的 {{count, number}} 行",
@@ -302,6 +357,8 @@
         "loadFailed": "无法读取失败队列。",
         "oldest": "最早：{{age}}",
         "noSample": "未能读取任何消息作为示例。",
+        "withheld_one": "未显示 {{count, number}} 条可能涉及工作区的消息。",
+        "withheld_other": "未显示 {{count, number}} 条可能涉及工作区的消息。",
         "unreadable": "无法读取",
         "peekNote": "这些消息在每次重试中都失败了，不会再重试。读取示例不会删除它。",
         "empty_one": "失败队列为空",
@@ -348,7 +405,6 @@
     "fileExplorer": "文件浏览器",
     "hide": "隐藏",
     "save": "保存",
-    "saved": "已保存！",
     "saveToSecrets": "保存到Secrets Manager",
     "selectOption": "选择...",
     "show": "显示",
@@ -365,18 +421,85 @@
       "resetFailed": "无法重置此数据源，请重试。"
     },
     "advanced": "高级",
-    "advancedRawHint": "数据源页面中抓取器的原始配置。请在该页面添加和编辑抓取器。"
+    "advancedRawHint": "数据源页面中抓取器的原始配置。请在该页面添加和编辑抓取器。",
+    "runsOnUpload": "上传时运行",
+    "runsOnDemand": "按需运行 — 无计划",
+    "githubSignIn": {
+      "appIntro": "使用你的 GitHub App 登录：无需粘贴令牌。Issue 和评论通过短期只读令牌读取。",
+      "appLabel": "GitHub App",
+      "oneApp": "GitHub App：{{app}}",
+      "chooseApp": "选择一个 App",
+      "appHint": "App 只读取安装了它的仓库：可在 智能体编排 → 连接 中把它安装到更多仓库。",
+      "useToken": "改用细粒度令牌",
+      "tokenHint": "一个对这些仓库的 Issues 和 Metadata 只有只读权限的细粒度个人访问令牌。",
+      "useApp": "改用你的 GitHub App 登录",
+      "connectHint": "也可以在 智能体编排 → 连接 中连接 GitHub：两次点击即可创建部署的 GitHub App，此来源随后会自动读取已连接仓库的 Issue。",
+      "connect": "连接 GitHub",
+      "managed_one": "由你的 GitHub 连接管理：读取 {{count, number}} 个仓库的 Issue。",
+      "managed_other": "由你的 GitHub 连接管理：读取 {{count, number}} 个仓库的 Issue。",
+      "managedHint": "通过 GitHub App 在 智能体编排 → 连接 中连接的每个仓库都会被自动读取；可在那里关闭。",
+      "openConnections": "打开 智能体编排 → 连接",
+      "manual": "手动配置（高级）"
+    }
   },
-  "subtitle": "配置您的VoC平台",
+  "subtitle": "为所有人配置平台（仅限管理员）。",
   "tabs": {
     "general": "常规",
     "sources": "来源",
     "taxonomy": "分类体系",
     "access": "隐私与访问",
     "ai": "AI 模型",
+    "workspaces": "工作区",
+    "agents": "工程智能体",
     "system": "系统"
   },
+  "platformCosts": {
+    "title": "成本",
+    "description": "每个工作区的 AI 模型调用成本，根据其令牌数和模型标价估算。调用每天统计一次，在凌晨（UTC）进行：今天的调用明天显示。",
+    "estimate": "按标价估算，并非账单。",
+    "pricesAsOf": "标价读取于 {{date}}。",
+    "priceSource": "查看价目表",
+    "newTab": "（在新标签页中打开）",
+    "period": "期间",
+    "periods": {
+      "last30": "最近 30 天",
+      "thisMonth": "本月",
+      "lastMonth": "上个月",
+      "last90": "最近 90 天"
+    },
+    "range": "{{from}} 至 {{to}}（UTC 日期）",
+    "caption": "{{from}} 至 {{to}} 的估算成本",
+    "columns": {
+      "name": "名称",
+      "calls": "调用",
+      "input": "输入令牌",
+      "output": "输出令牌",
+      "cost": "估算成本"
+    },
+    "outside": "工作区之外",
+    "workspaces": "工作区",
+    "deployment": "部署自身的调用",
+    "deleted": "已不再活跃的工作区",
+    "unattributed": "未归属于任何工作区",
+    "noWorkspaces": "还没有工作区。",
+    "unpriced": "无价格",
+    "incomplete": "不完整",
+    "notPriced": "无价格：{{models}}",
+    "partlyEstimate": "其中一部分是部署自己对导入模型的估算。",
+    "belowPrecision": "低于 {{smallest}}",
+    "byMonth": "按月",
+    "monthTotal": "{{month}}：{{cost}}",
+    "monthIncomplete": "{{month}}：{{cost}}（不完整）",
+    "loading": "正在加载成本…",
+    "loadFailed": "无法加载成本。请重试，或几分钟后再试。",
+    "more": "显示更多工作区",
+    "moreFailed": "无法加载更多工作区。请重试。",
+    "refreshFailed": "无法重新读取成本：显示的内容可能已过时。",
+    "unreadable_one": "有 {{count, number}} 个工作区的行无法读取，未显示。",
+    "unreadable_other": "有 {{count, number}} 个工作区的行无法读取，未显示。"
+  },
   "sections": {
+    "costs": "成本",
     "plugins": "来源设置",
     "integrations": "集成",
     "inbox": "电子邮件收件箱",
@@ -385,15 +508,31 @@
     "dimensions": "维度",
     "policies": "来源策略",
     "users": "用户",
+    "boards": "看板",
+    "workspace": "此工作区",
+    "members": "成员",
+    "allWorkspaces": "所有工作区",
+    "deploymentBrand": "部署品牌",
     "logs": "日志",
     "version": "版本",
-    "boards": "看板"
+    "brand": "品牌",
+    "theme": "默认主题",
+    "api": "API 端点",
+    "erasure": "数据删除",
+    "domains": "公司域名",
+    "participants": "参与者邮件",
+    "hardCap": "强制上限",
+    "models": "角色的模型",
+    "connections": "GitHub 连接",
+    "advanced": "高级",
+    "appFeedback": "应用内反馈",
+    "kiro": "Kiro CLI"
   },
   "title": "设置",
   "users": {
     "configureFirst": "请在常规选项卡中配置API端点以管理用户。",
-    "description": "管理VoC平台的用户、角色和权限。",
-    "title": "用户管理"
+    "title": "用户管理",
+    "description": "管理VoC平台的用户、角色和权限。"
   },
   "company": {
     "title": "公司",
@@ -781,7 +920,12 @@
   },
   "sources": {
     "title": "来源策略",
-    "description": "按来源的数据保护:个人数据处理、保留期限、可见范围和删除。"
+    "description": "按来源的数据保护:个人数据处理、保留期限、可见范围和删除。",
+    "scope": {
+      "label": "来源范围",
+      "workspace": "此工作区",
+      "deployment": "部署"
+    }
   },
   "version": {
     "title": "版本",
@@ -838,7 +982,7 @@
     "participantCard": {
       "domains": "公司域名：{{list}}。",
       "noDomains": "尚无公司域名。",
-      "editInBoards": "在看板中编辑"
+      "editInBoards": "在“公司域名”中编辑"
     },
     "list": {
       "title": "反馈看板",
@@ -966,11 +1110,204 @@
   "appearance": {
     "title": "默认主题",
     "hint": "在每个人于 账户 → 偏好设置 中选择自己的主题之前，所有人看到的配色主题。",
-    "adminOnlyNotice": "只有管理员可以更改默认主题。你可以在此查看。",
+    "adminOnlyNotice": "只有平台管理员可以更改默认主题：所有工作区共用它。你可以在这里查看。",
     "loading": "正在加载默认主题…",
     "loadFailed": "无法从服务器加载默认主题。",
     "save": "保存主题",
     "saving": "正在保存…",
     "saveFailed": "无法保存默认主题。请重试。"
+  },
+  "deploymentSources": {
+    "notice": "这些来源带来整个部署范围的反馈，不属于任何工作区。这是工程自动化唯一读取的反馈。"
+  },
+  "tabsLabel": "管理选项卡",
+  "tabsScrollStart": "滚动到前面的标签页",
+  "tabsScrollEnd": "滚动到更多标签页",
+  "tabHints": {
+    "general": "你的品牌和默认主题",
+    "sources": "连接、安排和检查来源；电子邮件收件箱、雷达和集成",
+    "taxonomy": "反馈如何分类和打标签",
+    "access": "来源策略与数据删除、用户及其访问权限，以及反馈看板",
+    "ai": "每项 AI 功能使用的模型及其容量",
+    "workspaces": "此工作区自己的设置和成员，以及部署中的所有工作区",
+    "agents": "工程智能体的强制上限、每个角色的模型和 GitHub 连接",
+    "system": "错误、失败的条目和告警；此构建及其发行说明"
+  },
+  "attention": {
+    "title": "需要处理",
+    "sourcesPaused_one": "{{count, number}} 个来源因出错已暂停：{{list}}",
+    "sourcesPaused_other": "{{count, number}} 个来源因出错已暂停：{{list}}",
+    "waysUnset_one": "{{count, number}} 位用户尚未设置与 AI 协作的方式",
+    "waysUnset_other": "{{count, number}} 位用户尚未设置与 AI 协作的方式",
+    "modelsBlocked_one": "{{count, number}} 个 AI 模型无法在此账户中调用",
+    "modelsBlocked_other": "{{count, number}} 个 AI 模型无法在此账户中调用",
+    "tokensToReplace_one": "{{count, number}} 个细粒度令牌即将到期或需要更换",
+    "tokensToReplace_other": "{{count, number}} 个细粒度令牌即将到期或需要更换",
+    "reviewSources": "查看来源",
+    "openUsers": "打开用户",
+    "openModels": "打开 AI 模型",
+    "openConnections": "打开 GitHub 连接",
+    "badge_one": "{{count, number}} 项需要关注",
+    "badge_other": "{{count, number}} 项需要关注",
+    "option": "{{tab}}（{{count, number}}）"
+  },
+  "header": {
+    "inWorkspace": "你在工作区 {{name}} 中：它自己的设置在<settings>工作区 → 此工作区</settings>里。"
+  },
+  "general": {
+    "formBrand": "新的反馈表单以表单品牌开始，在<forms>反馈表单</forms>中通过表单的样式面板设置。"
+  },
+  "agentsTab": {
+    "roleDefault": "角色默认（{{model}}）",
+    "change": "更改",
+    "changeModel": "更改 {{role}} 的模型",
+    "modelsDescription": "此部署中每个角色运行所用的运行环境和模型。在角色的注册表卡片上更改，从下一次运行起生效。",
+    "modelsUnread": "无法读取角色的模型。",
+    "connectionsDescription": "工程智能体从哪里获取仓库、费用多少，以及首次运行前的步骤。",
+    "links": {
+      "connections": "智能体编排 › 连接",
+      "connectionsHint": "连接 GitHub 并选择智能体要处理的仓库：通过 App、细粒度令牌或复刻",
+      "spend": "智能体编排 › 费用",
+      "spendHint": "每个工作流的月度预算和运行费用",
+      "setup": "配置向导",
+      "setupHint": "首次工程运行前的步骤"
+    },
+    "kiroPick": "Kiro:{{main}},备用 {{backup}}",
+    "kiroMainOnly": "Kiro:{{main}}(其备用模型不在列表中)",
+    "kiroNoKey": "在 Kiro 上：未存储 Kiro 密钥，因此在原生运行环境上运行",
+    "kiroNotYetListed": "在 Kiro 上：尚未获取此密钥的模型，因此在原生运行环境上运行",
+    "kiroNotListed": "Kiro:{{main}} 和 {{backup}} 都不在此密钥的列表中,因此在原生 harness 上运行"
+  },
+  "search": {
+    "titles": {
+      "spend": "费用",
+      "preferences": "偏好设置"
+    },
+    "places": {
+      "agents": "智能体编排",
+      "account": "账户"
+    },
+    "label": "搜索设置",
+    "placeholder": "搜索设置…",
+    "empty": "没有与“{{q}}”匹配的设置",
+    "result": "{{tab}} 中的 {{title}}",
+    "count_one": "找到 {{count, number}} 项设置",
+    "count_other": "找到 {{count, number}} 项设置",
+    "terms": {
+      "costs": "成本, 每个工作区的成本, 估算, 标价, 令牌, 支出, 用量, 计费",
+      "general": "设置, 常规, 外观",
+      "ai": "模型, Bedrock, Claude, Anthropic, GPT, 配额, 容量, 测试模型, 每分钟令牌数, 协议",
+      "agents": "工程, 自主智能体, 运行",
+      "plugins": "连接, 来源, 爬虫, 凭据, 令牌, 计划, 暂停, 恢复, 插件, Webhook, 应用评价, S3 导入, GitHub Issues, 部署",
+      "integrations": "Figma, GitHub 令牌, 设计系统, 集成",
+      "inbox": "电子邮件, 邮箱, 转发, 收到的邮件, 上限",
+      "radar": "竞争对手, 品牌, 新闻, 发布, Exa, 扫描",
+      "categories": "分类体系, 分类, 子分类, 重新处理, 归类, AI 建议",
+      "dimensions": "维度, 产品, 模块, 用户类型, 标签, 筛选",
+      "policies": "来源策略, 保留期限, 个人数据, PII, 受限, GDPR, 数据保护",
+      "users": "邀请, 添加用户, 用户, 移除, 删除用户, 角色, 管理员, 协作方式, AI 模式, 备用负责人, 记忆审核员, 平台管理员, 密码, 停用, 访问权限, invite",
+      "boards": "功能请求, 看板, 投票, 路线图, 想法",
+      "workspace": "工作区, 重命名, 插件, 导出, 删除工作区, 工作区品牌",
+      "members": "成员, 邀请成员, 角色, 查看者, 编辑者, 离开工作区",
+      "allWorkspaces": "工作区, 新团队, 创建工作区, 平台管理员, 进入工作区",
+      "deploymentBrand": "默认品牌, 部署, 工作区之外",
+      "logs": "错误, 失败, 验证, 处理, 爬虫运行, 告警, CloudWatch, 系统日志",
+      "version": "发布说明, 更新日志, 提交, 构建, 新功能",
+      "brand": "品牌名称, 标志, 账号, 话题标签, 要跟踪的网址, 品牌重塑, API 端点",
+      "theme": "主题, 颜色, 深色, 浅色, 外观",
+      "api": "API 端点, URL, 开发, 本地",
+      "erasure": "删除, 删除数据, GDPR, 被遗忘权, 删除来源",
+      "domains": "公司域名, 邮箱域名, 同事, 受众",
+      "participants": "参与者, 发件人名称, 每日上限, 外部人员, 邮件发送",
+      "hardCap": "强制上限, 预算, 成本上限, 停止运行, 支出限额",
+      "models": "模型, Kiro, 原生运行环境, Opus, Sonnet, Haiku, 角色, 注册表",
+      "connections": "GitHub, GitHub 应用, 仓库, 连接, 安装, Issue, 细粒度令牌, 个人访问令牌, 复刻",
+      "spend": "成本, 费用, 预算, 上限, 计费",
+      "preferences": "语言, 主题, 我的偏好, 深色模式",
+      "appFeedback": "应用内反馈, 微反馈, 点赞, 点踩, 有用, 缺少什么, voc_app",
+      "kiro": "Kiro, Kiro CLI, API 密钥, 密钥, 模型, 列表"
+    }
+  },
+  "appFeedback": {
+    "title": "应用内反馈",
+    "hint": "在关键操作之后，立即用两秒钟询问用户这是否有帮助、还缺少什么。回答会进入此工作区的一个反馈表单，带有 voc_app 标签，并且不计入仪表板。在你开启之前保持关闭。",
+    "readOnly": "只有管理员可以更改应用内反馈（在工作区内，由该工作区自己的管理员更改）。",
+    "loading": "正在加载应用内反馈设置…",
+    "loadFailed": "无法加载应用内反馈设置。",
+    "form": "接收回答的表单",
+    "noFormOption": "未选择表单",
+    "createForm": "使用“应用内微反馈”模板创建一个",
+    "noForm": "请选择一个基于“应用内微反馈”模板创建的表单。",
+    "formDeleted": "所选表单已被删除：请另选一个。",
+    "active": "点赞/点踩按钮会在下列操作之后显示，回答将发送到“{{name}}”。",
+    "inactive": "点赞/点踩按钮已隐藏：已选择“{{name}}”，但应用内反馈已关闭，或该表单尚不能接收回答。",
+    "enabled": "在关键操作后询问",
+    "actionsLegend": "在以下操作后询问",
+    "actions": {
+      "personas": "生成用户画像",
+      "research": "研究完成",
+      "prfaq": "撰写 PR/FAQ",
+      "prd": "撰写 PRD",
+      "prototype": "构建原型",
+      "form_draft": "AI 起草表单",
+      "import": "导入完成",
+      "engineering_run": "工程运行结束"
+    },
+    "problems": {
+      "not_tagged": "该表单没有 voc_app 标签，因此其回答会计入仪表板。",
+      "no_verdict": "该表单没有“这有帮助吗？”选择题（q_verdict，包含 up 和 down）。",
+      "no_missing": "该表单没有“还缺少什么？”文本题（q_missing）。",
+      "hidden_fields": "该表单缺少应用发送的某个隐藏字段：action、page、app_version 或 workspace_role。",
+      "form_off": "该表单处于“已关闭”状态：请在“反馈表单”中开启它以开始收集。"
+    },
+    "errors": {
+      "unfit": "此表单无法接收应用内反馈：请选择一个基于“应用内微反馈”模板创建的表单。",
+      "required": "请先选择表单，然后再开启。",
+      "notFound": "该表单已不在此工作区中。",
+      "saveFailed": "无法保存应用内反馈设置。"
+    }
+  },
+  "voiceUsage": {
+    "title": "语音画像",
+    "intro": "整个部署中与画像对话所用的语音时长（月份 {{month}}）。音频绝不会被存储。",
+    "loading": "正在加载语音用量…",
+    "failed": "无法加载语音用量。",
+    "minutes": "已用分钟数",
+    "ofTotal": "{{used, number}} / {{total, number}}",
+    "sessions": "本月会话数",
+    "cost": "估计费用",
+    "live": "当前进行中",
+    "sessionMinutes": "最长会话（分钟）",
+    "dailySessions": "每人每天会话数",
+    "model": "模型"
+  },
+  "kiroCard": {
+    "title": "Kiro CLI",
+    "description": "部署的 Kiro API 密钥,Kiro CLI 上的代理用它运行。它只写存储:保存后不再显示,只显示最后四个字符。",
+    "set": "已存储(…{{last4}})",
+    "notSet": "未存储",
+    "keyLabel": "Kiro API 密钥",
+    "placeholder": "粘贴 Kiro API 密钥",
+    "replacePlaceholder": "粘贴新密钥以替换已存储的密钥",
+    "save": "保存密钥",
+    "remove": "移除密钥",
+    "saved": "密钥已保存",
+    "removed": "密钥已移除",
+    "invalidKey": "Kiro API 密钥为 16 到 4,096 个字符,不含空格。",
+    "saveFailed": "无法保存密钥。请重试。",
+    "removeFailed": "无法移除密钥。请重试。",
+    "removeTitle": "移除 Kiro API 密钥?",
+    "removeMessage": "无论由谁存储,该密钥都会从此部署中删除,其模型列表也会被丢弃。在再次存储密钥之前,所有角色都在原生 harness 上运行。",
+    "storedBy": "由 {{who}} 于 {{when}} 存储",
+    "removedBy": "由 {{who}} 于 {{when}} 移除",
+    "listed": "此密钥的模型,列出于 {{when}}:",
+    "listedLabel": "此密钥的模型",
+    "notListed": "尚未列出此密钥的模型,因此所有角色都在原生 harness 上运行。",
+    "namesNote": "Kiro 模型名称自 12-14 的列表后未经验证:若此密钥的列表未按此拼写列出某角色的两个模型,该角色将留在原生 harness 上。",
+    "unread": "无法读取 Kiro 密钥。",
+    "refresh": "刷新模型",
+    "refreshing": "正在获取此密钥的模型：需要几分钟，最多 15 分钟。",
+    "listingUnread": "上次获取未读到任何模型（{{reason}}），因此所有角色都在原生运行环境上运行。",
+    "refreshFailed": "无法获取模型。请重试。"
   }
 }

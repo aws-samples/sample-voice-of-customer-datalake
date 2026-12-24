@@ -8,12 +8,13 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { ListPlus, Pencil, Trash2, Users } from 'lucide-react'
 import ConfirmModal from '../../components/ConfirmModal/ConfirmModal'
-import LoadFailed from '../../components/LoadFailed/LoadFailed'
+import ParticipantsReadFailed from './ParticipantsReadFailed'
 import { participantsApi, participantsKeys } from '../../api/participantsApi'
 import type { ParticipantList } from '../../api/participantsSchema'
 import { useIsAdmin } from '../../store/authStore'
 import ListFormModal from './ListFormModal'
 import ListMembersModal from './ListMembersModal'
+import type { ListDialogProps } from './ListMembersModal'
 import { KindBadge } from './ParticipantBadges'
 import { participantErrorMessage } from './participantErrors'
 
@@ -67,7 +68,7 @@ function EmptyLists({ onCreate }: Readonly<{ onCreate: () => void }>) {
   )
 }
 
-function DeleteListConfirm({ list, onClose }: Readonly<{ list: ParticipantList; onClose: () => void }>) {
+function DeleteListConfirm({ list, onClose }: ListDialogProps) {
   const { t } = useTranslation('participants')
   const queryClient = useQueryClient()
   const remove = useMutation({
@@ -104,7 +105,7 @@ export default function ListsTab() {
 
   const body = () => {
     if (lists.isPending) return <p role="status" className="text-sm text-muted">{t('loading')}</p>
-    if (lists.isError) return <LoadFailed onRetry={() => void lists.refetch()} retrying={lists.isFetching} message={t('lists.loadFailed')} />
+    if (lists.isError) return <ParticipantsReadFailed error={lists.error} onRetry={() => void lists.refetch()} retrying={lists.isFetching} message={t('lists.loadFailed')} />
     if (lists.data.length === 0) return <EmptyLists onCreate={create} />
     return (
       <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3" aria-label={t('tabs.lists')}>

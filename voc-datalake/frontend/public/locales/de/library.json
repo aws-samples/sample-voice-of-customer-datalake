@@ -2,6 +2,7 @@
   "title": "Dokumentenbibliothek",
   "subtitle": "Berichte, Studien, Präsentationen und Bilder, die der Assistent lesen kann, wenn Sie sie in einem Chat nennen.",
   "configureFirst": "Verbinden Sie zuerst den API-Endpunkt unter Administration → Allgemein.",
+  "readOnly": "Sie können diese Bibliothek lesen. Zum Hinzufügen oder Ändern von Einträgen brauchen Sie in diesem Arbeitsbereich die Rolle Bearbeitung oder Administration.",
   "intro": {
     "label": "Über die Bibliothek",
     "notFeedback": "Einträge der Bibliothek sind Referenzdokumente, kein Feedback: sie fließen nie in Kennzahlen, Stimmung oder Kategorien ein. Um Feedback aus einer CSV- oder JSON-Datei zu importieren, nutzen Sie",
@@ -28,7 +29,8 @@
     "pending": "Wartet auf die Datei",
     "extracting": "Wird gelesen",
     "ready": "Bereit",
-    "failed": "Fehlgeschlagen"
+    "failed": "Fehlgeschlagen",
+    "stale": "Angehalten"
   },
   "row": {
     "dated": "Datiert {{date}}",
@@ -97,7 +99,7 @@
     "stale": "Dieser Eintrag wurde geändert, seit Sie ihn geöffnet haben. Laden Sie ihn neu und versuchen Sie es erneut.",
     "notUploaded": "Die Datei ist nicht angekommen. Versuchen Sie es erneut.",
     "uploadMismatch": "Die hochgeladene Datei ist nicht die angekündigte. Versuchen Sie es erneut.",
-    "writeForbidden": "Nur ein Admin oder die Person, die dieses Element hochgeladen hat, kann es ändern oder löschen.",
+    "writeForbidden": "Zum Hinzufügen oder Ändern von Einträgen der Bibliothek brauchen Sie in diesem Arbeitsbereich die Rolle Bearbeitung oder Administration.",
     "deleteForbidden": "Nur Administratoren oder die Person, die ihn hochgeladen hat, können diesen Eintrag löschen.",
     "notFound": "Dieser Eintrag der Bibliothek existiert nicht mehr.",
     "notFailed": "Nur ein fehlgeschlagener Eintrag kann erneut gelesen werden.",
@@ -112,6 +114,7 @@
     "notFound": "Dieser Eintrag der Bibliothek existiert nicht oder wurde gelöscht.",
     "pending": "Wartet auf seine Datei. Wenn das Hochladen nicht abgeschlossen wurde, löschen Sie diesen Eintrag und laden Sie die Datei erneut hoch.",
     "extracting": "Sein Text wird gelesen. Diese Seite aktualisiert sich, sobald er bereit ist.",
+    "stale": "Sein Text wurde nach 16 Minuten nicht gelesen: Das Lesen wurde abgebrochen. Lesen Sie ihn erneut.",
     "failed": "Sein Text konnte nicht gelesen werden.",
     "download": "Original herunterladen",
     "newTab": "(öffnet in einem neuen Tab)",

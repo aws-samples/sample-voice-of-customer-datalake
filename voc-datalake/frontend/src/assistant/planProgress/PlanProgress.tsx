@@ -1,5 +1,5 @@
 /**
- * @fileoverview A running plan's progress (docs/assistant-plan-mode.md → "UI"):
+ * @fileoverview A running plan's progress (docs/assistant-plan-mode.md → "Using plan mode"):
  * goal and status, the steps with their statuses, an inline approval for a step
  * that needs one, Cancel while it can still stop, the summary when it ends and
  * a link to the project it created. Shown in the assistant bubble under an

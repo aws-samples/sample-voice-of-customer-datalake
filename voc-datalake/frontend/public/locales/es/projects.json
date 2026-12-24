@@ -33,7 +33,8 @@
     "descriptionPlaceholder": "¿De qué trata este proyecto?",
     "nameLabel": "Nombre del proyecto",
     "namePlaceholder": "p. ej., Mejoras de producto Q1",
-    "title": "Crear nuevo proyecto"
+    "title": "Crear nuevo proyecto",
+    "workspaceCheckFailed": "No se pudo comprobar si este espacio de trabajo aún comparte los datos de la implementación, así que ahora no se puede crear un proyecto aquí. Inténtelo de nuevo en un momento."
   },
   "deleteModal": {
     "confirm": "Eliminar",
@@ -109,6 +110,7 @@
     "private": "Privado",
     "privateHint": "Solo el propietario, los miembros invitados y los administradores pueden verlo.",
     "public": "Público",
-    "publicHint": "Todos en este espacio de trabajo pueden verlo y editarlo."
+    "publicHint": "Todos en este espacio de trabajo pueden verlo y editarlo.",
+    "publicHintDeployment": "Todos en la implementación pueden verlo y editarlo: los proyectos se comparten en toda la implementación hasta que se activen los espacios de trabajo."
   }
 }

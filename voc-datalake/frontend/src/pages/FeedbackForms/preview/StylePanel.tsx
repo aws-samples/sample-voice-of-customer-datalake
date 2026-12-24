@@ -4,7 +4,7 @@
  *
  * - from xl, `StyleColumn` takes the editor's column while the preview stays where it is; "Back to question"
  *   returns (and the focus with it, to the Style button);
- * - below xl, `StyleSheet` is a dialog (ui/FormDialog) with the phone at its top.
+ * - below xl, `StyleSheet` is a wide side sheet with the phone at its top.
  *
  * The palette being edited (light or dark) is the one the previews show meanwhile, whatever the device prefers
  * (`onEditingSchemeChange`, the preview's `scheme`). One draft and one Save as everywhere in the builder: the theme
@@ -15,10 +15,10 @@
 import { useId, useLayoutEffect, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ChevronLeft, Palette } from 'lucide-react'
+import SideSheet from '../../../components/SideSheet/SideSheet'
 import { languageNames } from '../../../i18n/languages'
 import type { FormV2 } from '../model/formsV2'
 import ThemeEditor from '../theme/ThemeEditor'
-import FormDialog from '../ui/FormDialog'
 import PreviewFrame from './PreviewFrame'
 import { usePreviewWindow } from './previewWindowContext'
 import type { PreviewScheme } from './widgetScript'
@@ -64,7 +64,7 @@ export function StyleColumn({ onBack, onEditingSchemeChange }: Readonly<StyleBod
   )
 }
 
-/** Below xl: the Style panel as a dialog, the phone at its top. */
+/** Below xl: the Style panel as a wide side sheet, the phone at its top. */
 export function StyleSheet({ isOpen, onClose, form, scheme, onEditingSchemeChange }: Readonly<StyleBodyProps & {
   isOpen: boolean
   onClose: () => void
@@ -76,9 +76,9 @@ export function StyleSheet({ isOpen, onClose, form, scheme, onEditingSchemeChang
   const seed = usePreviewWindow()?.seed
   const title = t('preview.frameTitle', { size: t('preview.device.phone'), language: languageNames[form.language] })
   return (
-    <FormDialog isOpen={isOpen} onClose={onClose} title={t('preview.stylePanel.title')} description={undefined} icon={Palette}>
+    <SideSheet isOpen={isOpen} onClose={onClose} title={t('preview.stylePanel.title')} icon={Palette} size="wide">
       <PreviewFrame form={form} language={form.language} title={title} scheme={scheme} seed={seed} fit={SHEET_PHONE_HEIGHT} />
       <StyleBody onEditingSchemeChange={onEditingSchemeChange} />
-    </FormDialog>
+    </SideSheet>
   )
 }

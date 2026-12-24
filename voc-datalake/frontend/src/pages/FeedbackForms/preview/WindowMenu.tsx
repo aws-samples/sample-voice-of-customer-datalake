@@ -8,19 +8,19 @@
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { AppWindow, ChevronDown } from 'lucide-react'
-import ActionsMenu from '../ui/ActionsMenu'
-import type { MenuAction } from '../ui/ActionsMenu'
+import { RowActionsMenu } from '../../../components/RowActionsMenu/RowActionsMenu'
+import type { RowMenuEntry } from '../../../components/RowActionsMenu/rowMenuEntries'
 import { WINDOW_PRESETS, WINDOW_PRESET_IDS } from './previewChannel'
 import type { WindowPreset } from './previewChannel'
 
 export default function WindowMenu({ onOpen }: Readonly<{ onOpen: (preset: WindowPreset) => void }>) {
   const { t } = useTranslation('feedbackForms')
-  const items = useMemo<MenuAction[]>(() => WINDOW_PRESET_IDS.map((id) => {
+  const entries = useMemo<RowMenuEntry[]>(() => WINDOW_PRESET_IDS.map((id) => {
     const { width, height } = WINDOW_PRESETS[id]
-    return { label: t('previewWindow.sizeOption', { name: t(`previewWindow.presets.${id}`), width, height }), onSelect: () => onOpen(id) }
+    return { kind: 'action', id, label: t('previewWindow.sizeOption', { name: t(`previewWindow.presets.${id}`), width, height }), onSelect: () => onOpen(id) }
   }), [t, onOpen])
   return (
-    <ActionsMenu label={t('preview.openWindow')} items={items} faceClassName="btn btn-ghost btn-sm"
+    <RowActionsMenu label={t('preview.openWindow')} entries={entries} className="btn btn-ghost btn-sm"
       face={<><AppWindow size={14} aria-hidden="true" />{t('preview.openWindow')}<ChevronDown size={14} aria-hidden="true" /></>} />
   )
 }

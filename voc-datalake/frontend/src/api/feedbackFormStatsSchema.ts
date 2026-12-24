@@ -77,4 +77,3 @@ export function parseFormStatsResponse(raw: unknown): FormStatsResponse {
   const body = z.object({ stats: z.unknown() }).safeParse(raw)
   return { stats: body.success ? parsedStats(body.data.stats) : null }
 }
-

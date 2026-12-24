@@ -17,6 +17,10 @@ vi.mock('../store/configStore', () => import('@test/api-mocks').then(m => m.conf
 import { api } from './client'
 import { scrapersApi } from './scrapersApi'
 import type { ScraperConfig } from './types'
+import { z } from 'zod'
+import { s3ImportEndpoints } from './dataEndpoints'
+import type { FetchApi } from './requestKit'
+import type { RequestScope } from './baseUrl'
 
 const API = 'https://api.example.com'
 const OK = { success: true }
@@ -105,7 +109,14 @@ const SETTINGS_CASES: EndpointCase[] = [
   { name: 'getSourcesStatus', call: () => api.getSourcesStatus(), response: { sources: { webscraper: { enabled: true, schedule: 'rate(5 minutes)', circuit: { tripped: true, tripped_at: '2026-10-08T09:15:00+00:00', failure_count: 5, last_error: 'HTTPError' } } } }, url: `${API}/sources/status`, returnsResponse: true },
   { name: 'enableSource', call: () => api.enableSource('webscraper'), response: { success: true, source: 'webscraper', enabled: true }, url: `${API}/sources/webscraper/enable`, init: put() },
   { name: 'disableSource', call: () => api.disableSource('webscraper'), response: { success: true, source: 'webscraper', enabled: false }, url: `${API}/sources/webscraper/disable`, init: put() },
+  { name: 'getSourceRunStatus', call: () => api.getSourceRunStatus('synthetic_reviews'), response: { source: 'synthetic_reviews', status: 'never_run' }, url: `${API}/sources/status?run_status=synthetic_reviews` },
+  // One review page's run: its URL is encoded as the app_id value.
+  { name: 'getSourceRunStatus (one app)', call: () => api.getSourceRunStatus('web_reviews', { appId: 'https://www.g2.com/p/x?a=1&b=2' }), response: { source: 'web_reviews', status: 'running' }, url: `${API}/sources/status?run_status=web_reviews&app_id=https%3A%2F%2Fwww.g2.com%2Fp%2Fx%3Fa%3D1%26b%3D2` },
+  { name: 'getSourceRunStatus (one run)', call: () => api.getSourceRunStatus('web_reviews', { appId: 'a1', executionId: 'run_web_reviews_20261115093000_0a1b2c3d' }), response: { source: 'web_reviews', status: 'completed' }, url: `${API}/sources/status?run_status=web_reviews&app_id=a1&execution_id=run_web_reviews_20261115093000_0a1b2c3d` },
   { name: 'resetSource', call: () => api.resetSource('webscraper'), response: { success: true, source: 'webscraper', enabled: false, circuit: { tripped: false, tripped_at: null, failure_count: 0, last_error: null } }, url: `${API}/sources/webscraper/reset`, init: post(), returnsResponse: true },
+  // A model's basic Test names no probe; a custom model's check (7.65.00) adds it.
+  { name: 'testModel', call: () => api.testModel('global.anthropic.claude-haiku-5-5'), response: { status: 'available' }, url: `${API}/settings/model/test`, init: post({ model_id: 'global.anthropic.claude-haiku-5-5' }) },
+  { name: 'testModel (a check)', call: () => api.testModel('us.meta.llama3-3-70b-instruct-v1:0', 'json'), response: { status: 'available', probe: 'json' }, url: `${API}/settings/model/test`, init: post({ model_id: 'us.meta.llama3-3-70b-instruct-v1:0', probe: 'json' }) },
   { name: 'patchPrioritizationScores', call: () => api.patchPrioritizationScores(CHANGED_SCORES), response: { success: true, updated_count: 1 }, url: `${API}/projects/prioritization`, init: { method: 'PATCH', body: JSON.stringify({ scores: CHANGED_SCORES }) } },
 ]
 
@@ -159,7 +170,7 @@ const LOGS_CASES: EndpointCase[] = [
   {
     name: 'getScraperLogs',
     call: () => api.getScraperLogs('scraper-123', { days: 7, limit: 10 }),
-    response: { scraper_id: 'scraper-123', logs: [{ run_id: 'run-1', status: 'completed', pages_scraped: 10 }], count: 1 },
+    response: { logs: [{ run_id: 'run-1', status: 'completed', pages_scraped: 10 }], count: 1 },
     url: `${API}/logs/scraper/scraper-123?days=7&limit=10`,
     returnsResponse: true,
   },
@@ -167,7 +178,10 @@ const LOGS_CASES: EndpointCase[] = [
   {
     name: 'getSystemLogs (fresh search)',
     call: () => api.getSystemLogs({ days: 1, level: 'error' }),
-    response: { status: 'running', query_id: 'q-1', log_groups: 54, truncated: false, count: 0, groups: [] },
+    response: {
+      status: 'running', query_id: 'q-1', log_groups: 54, truncated: false, count: 0, groups: [],
+      withheld_workspace_lines: 0,
+    },
     url: `${API}/logs/system?days=1&level=error`,
     returnsResponse: true,
   },
@@ -175,8 +189,8 @@ const LOGS_CASES: EndpointCase[] = [
     name: 'getSystemLogs (poll)',
     call: () => api.getSystemLogs({ days: 7, level: 'warning', query_id: 'q-1,q-2' }),
     response: {
-      status: 'complete', log_groups: 54, truncated: false, count: 1,
-      groups: [{ function: 'processor', source: 'lambda', level: 'ERROR', message: 'boom', sample: 'boom', count: 2, first_seen: '2026-10-27T08:00:00Z', last_seen: '2026-10-27T09:00:00Z', request_id: null }],
+      status: 'complete', log_groups: 54, truncated: false, count: 1, withheld_workspace_lines: 3,
+      groups: [{ function: 'processor', source: 'lambda', level: 'ERROR', message: 'boom', sample: 'boom', count: 2, first_seen: '2026-10-27T08:00:00Z', last_seen: '2026-10-27T09:00:00Z', request_id: null, withheld: false }],
     },
     url: `${API}/logs/system?days=7&level=warning&query_id=q-1%2Cq-2`,
     returnsResponse: true,
@@ -186,14 +200,20 @@ const LOGS_CASES: EndpointCase[] = [
     call: () => api.getSystemRequest({
       function: 'projects-assist', request_id: '7f3c2a10-4b8e-4d1a-9c55-0e2b6d9a1f37', at: '2026-10-27T08:44:43Z', query_id: 'q-9',
     }),
-    response: { status: 'complete', lines: [{ timestamp: '2026-10-27T08:44:40Z', level: 'INFO', message: 'START' }], truncated: false },
+    response: {
+      status: 'complete', lines: [{ timestamp: '2026-10-27T08:44:40Z', level: 'INFO', message: 'START', withheld: false }],
+      truncated: false, withheld_workspace_lines: 0,
+    },
     url: `${API}/logs/system/request?function=projects-assist&request_id=7f3c2a10-4b8e-4d1a-9c55-0e2b6d9a1f37&at=2026-10-27T08%3A44%3A43Z&query_id=q-9`,
     returnsResponse: true,
   },
   {
     name: 'getSystemFailureQueues',
     call: () => api.getSystemFailureQueues(),
-    response: { queues: [{ name: 'voc-processing-dlq', messages: 2, oldest_age_seconds: 60, sample: ['{"id":"rev_1"}'] }] },
+    response: {
+      queues: [{ name: 'voc-processing-dlq', messages: 2, oldest_age_seconds: 60, sample: ['{"id":"rev_1"}'],
+        withheld: 1 }],
+    },
     url: `${API}/logs/system/queues`,
     returnsResponse: true,
   },
@@ -226,6 +246,40 @@ describe.each([
     mockJsonOnce(response)
 
     await expect(call()).resolves.toStrictEqual(response)
+  })
+})
+
+describe('s3ImportEndpoints: every call hands its scope to the transport', () => {
+  // The headers each scope sends are client.test.ts's; here, that the scope reaches fetchApi unchanged.
+  const CALLS: ReadonlyArray<readonly [string, (e: ReturnType<typeof s3ImportEndpoints>, scope?: RequestScope) => Promise<unknown>]> = [
+    ['getS3ImportSources', (e, scope) => e.getS3ImportSources(scope)],
+    ['createS3ImportSource', (e, scope) => e.createS3ImportSource('reviews', scope)],
+    ['getS3ImportFiles', (e, scope) => e.getS3ImportFiles({ source: 'reviews' }, scope)],
+    ['getS3UploadUrl', (e, scope) => e.getS3UploadUrl('a.csv', 'reviews', 'text/csv', scope)],
+    ['deleteS3ImportFile', (e, scope) => e.deleteS3ImportFile('reviews/a.csv', scope)],
+  ]
+
+  /** Endpoints over a transport that records the scope of every call (the answer, typed for any caller, is unused). */
+  function recording() {
+    const scopes: Array<RequestScope | undefined> = []
+    const fetchApi: FetchApi = <T,>(_endpoint: string, _init?: RequestInit, scope?: RequestScope) => {
+      scopes.push(scope)
+      return Promise.resolve(z.custom<T>(() => true).parse({}))
+    }
+    return { endpoints: s3ImportEndpoints(fetchApi), scopes }
+  }
+
+  it.each(CALLS)('%s passes the deployment scope', async (_name, call) => {
+    const { endpoints, scopes } = recording()
+    await call(endpoints, 'deployment')
+    expect(scopes).toStrictEqual(['deployment'])
+  })
+
+  it.each(CALLS)('%s passes the workspace scope, and defaults to it', async (_name, call) => {
+    const { endpoints, scopes } = recording()
+    await call(endpoints, 'workspace')
+    await call(endpoints)
+    expect(scopes).toStrictEqual(['workspace', 'workspace'])
   })
 })
 

@@ -5,6 +5,7 @@ import { describe, it, expect, vi, beforeEach, onTestFinished } from 'vitest'
 import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { tabTimes } from '@test/keyboard'
+import { openTooltip } from '@test/tooltip'
 import { Routes, Route } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { TestRouter } from '../../test/TestRouter'
@@ -44,6 +45,8 @@ const authState = vi.hoisted(() => ({
 vi.mock('../../store/authStore', () => ({
   useAuthStore: vi.fn(() => authState.DEFAULT),
   useIsAdmin: vi.fn(() => true),
+  // The leadership view's entry (7.70.00) shows to the scope's admins: here the deployment's.
+  useIsPlatformAdmin: vi.fn(() => false),
 }))
 
 // Mock menu config so P11 gating tests can toggle individual items.
@@ -76,6 +79,7 @@ vi.mock('../ReviewModal/ReviewModalHost', () => ({
 }))
 
 import Layout from './Layout'
+import { setFocusViewActive } from '../DocumentCanvas/page/focusView'
 import { useYieldLauncher } from '../../assistant/bubble/launcherYield'
 import { useThemeStore } from '../../theme/themeStore'
 import { WORKSPACE_THEME_CHOICE } from '../../theme/themeCatalog'
@@ -366,7 +370,7 @@ describe('Layout', () => {
     // Wave 4 clip pass: "Autonomous age…" beside its count, "Voice of the Custo…" at 1024 px.
     it('wraps nav labels and the header title instead of truncating them', async () => {
       render(<Layout />, { wrapper: createWrapper() })
-      const label = await screen.findByText('Autonomous agents')
+      const label = await screen.findByText('Agent orchestration')
       expect(label).toHaveClass('min-w-0', 'flex-1', 'break-words')
       expect(label).not.toHaveClass('truncate')
       expect(screen.getByTestId('header-title')).not.toHaveClass('truncate')
@@ -388,9 +392,8 @@ describe('Layout', () => {
     it('displays collapse button', async () => {
       render(<Layout />, { wrapper: createWrapper() })
       
-      await waitFor(() => {
-        expect(screen.getByTitle(/collapse sidebar|expand sidebar/i)).toBeInTheDocument()
-      })
+      const toggle = await screen.findByRole('button', { name: /collapse sidebar|expand sidebar/i })
+      expect(await openTooltip(toggle)).toHaveTextContent(/collapse sidebar|expand sidebar/i)
     })
   })
 
@@ -543,6 +546,13 @@ describe('nav sections and gating (Listen → Understand → Build → Validate,
     expect(screen.getByRole('link', { name: /dashboard/i })).toBeInTheDocument()
   })
 
+  it('hides Participants from non-admins, the deployment\'s people being an admin\'s (the privacy fix, 12-02)', async () => {
+    vi.mocked(useIsAdmin).mockReturnValue(false)
+    await renderNavWithPhases()
+    expect(screen.queryByRole('link', { name: /participants/i })).not.toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /prioritization/i })).toBeInTheDocument()
+  })
+
   it('names the account menu after the user and opens My profile, outside the rail sections', async () => {
     vi.mocked(useAuthStore).mockReturnValue({
       isAuthenticated: true,
@@ -581,7 +591,33 @@ describe('nav sections and gating (Listen → Understand → Build → Validate,
   })
 })
 
-// (forms audit §4.2) below md the form builder offers the assistant in its ⋯ and the launcher steps aside.
+// A document page in focus view (DocumentCanvas/page/focusView) has the whole window.
+describe('Layout while a document page is in focus view', () => {
+  it('hides the sidebar, the header and the assistant launcher, keeps the page, and brings them back after', async () => {
+    onTestFinished(() => { act(() => { setFocusViewActive(false) }) })
+    render(<Layout />, { wrapper: createWrapper() })
+    expect(await screen.findByText('Test Brand')).toBeInTheDocument()
+    act(() => { setFocusViewActive(true) })
+    expect(shell()).toStrictEqual({ sidebar: false, header: false, breadcrumbs: false, launcherHidden: 'true', padded: false, page: true })
+
+    act(() => { setFocusViewActive(false) })
+    expect(shell()).toStrictEqual({ sidebar: true, header: true, breadcrumbs: true, launcherHidden: 'false', padded: true, page: true })
+  })
+})
+
+/** What of the shell is on screen: the sidebar (the brand), the header, the launcher, the page and its padding. */
+function shell() {
+  return {
+    sidebar: screen.queryByText('Test Brand') !== null,
+    header: screen.queryByTestId('header-title') !== null,
+    breadcrumbs: screen.queryByTestId('breadcrumbs') !== null,
+    launcherHidden: screen.getByTestId('assistant-root').dataset['launcherHidden'],
+    padded: screen.getByTestId('page-scroller').classList.contains('p-4'),
+    page: screen.queryByText('Dashboard Content') !== null,
+  }
+}
+
+// 7.55.01 (forms audit §4.2): below md the form builder offers the assistant in its ⋯ and the launcher steps aside.
 describe('Layout while a page offers the assistant in its own menu', () => {
   function Yielding({ active }: Readonly<{ active: boolean }>) {
     useYieldLauncher(active)
@@ -600,6 +636,14 @@ describe('Layout while a page offers the assistant in its own menu', () => {
     view.rerender(<Layout />)
     seen.push(reserved())
     expect(seen).toStrictEqual([false, true, false, true])
+  })
+})
+
+describe('Layout without a page in focus view', () => {
+  it('keeps the launcher shown and the page padded', async () => {
+    render(<Layout />, { wrapper: createWrapper() })
+    expect(await screen.findByText('Test Brand')).toBeInTheDocument()
+    expect(shell()).toStrictEqual({ sidebar: true, header: true, breadcrumbs: true, launcherHidden: 'false', padded: true, page: true })
   })
 })
 

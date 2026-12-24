@@ -134,6 +134,8 @@
     "deleteMessage": "“{{title}}” and every support on it are deleted for everyone."
   },
   "promote": {
+    "notInWorkspace": "Promote to project isn't available in a workspace yet: it reads only the deployment's board requests.",
+    "notOpenAfterMove": "Since this deployment moved into its default workspace, Promote to project isn't open in a workspace yet: it comes back in a later release.",
     "title": "Promote to project",
     "hint": "Every supporter and customer contact joins a participant list linked to the project, so you can email them for feedback.",
     "project": "Project",
@@ -291,7 +293,7 @@
     "configure": "Configure boards",
     "emptyTitle": "No boards yet",
     "empty": "No board is shared with you yet.",
-    "emptyAdmin": "Create a board in <admin>Administration, Privacy & access, Boards</admin>.",
+    "emptyAdmin": "Create a board in <admin>Administration → Privacy & access → Boards</admin>.",
     "loadFailed": "The boards could not be loaded.",
     "notFoundTitle": "Board not found",
     "notFound": "This board does not exist, or it is not shared with you.",

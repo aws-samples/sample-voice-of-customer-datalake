@@ -35,14 +35,16 @@
     "queued": "En cola",
     "sending": "Enviando",
     "sent": "Enviada",
-    "failed": "Fallida"
+    "failed": "Fallida",
+    "cancelled": "Cancelada"
   },
   "recipientStatus": {
     "queued": "En cola",
     "sent": "Enviada",
     "failed": "Fallida",
     "skipped_unsubscribed": "Omitida (dada de baja)",
-    "responded": "Respondida"
+    "responded": "Respondida",
+    "cancelled": "Cancelada"
   },
   "lists": {
     "intro": "Una lista agrupa a las personas a las que pides su opinión. Una persona puede estar en varias listas.",
@@ -182,6 +184,7 @@
   "errors": {
     "generic": "Algo ha salido mal. Inténtalo de nuevo.",
     "forbidden": "No tienes permiso para hacer esto.",
+    "adminOnly": "Los participantes se comparten en toda la implementación, por lo que solo un administrador puede ver personas, listas y solicitudes.",
     "notFound": "Ya no existe.",
     "conflict": "Ya existe alguien con este correo electrónico.",
     "throttled": "Demasiadas solicitudes. Espera un momento y vuelve a intentarlo.",
@@ -214,7 +217,6 @@
     "emailOff": "no configurado (despliega con una dirección de remitente)",
     "boardLink": "Enlace de los tableros de feedback:",
     "boardOff": "no desplegado",
-    "saved": "Guardado.",
     "loadFailed": "No se ha podido cargar la configuración de participantes."
   },
   "unsubscribe": {

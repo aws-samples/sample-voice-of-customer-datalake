@@ -163,6 +163,7 @@ const HANDLERS = {
 export function handleFeatureRequestInsightRoutes(req, res, url, send, shared, { viewer, entriesFor, onRefusal }) {
   const route = ownRoute(req, url);
   if (route === null) return false;
+  // The insights, the search (7.492.00) and the enrich (7.493.00) read the request's own place (entriesFor).
   shared.collectJson(req, res, (raw) => {
     const body = raw !== null && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
     try {

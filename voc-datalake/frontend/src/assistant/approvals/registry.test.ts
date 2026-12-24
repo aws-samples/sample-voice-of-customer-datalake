@@ -14,13 +14,6 @@ const P = 'proj_20260101120000'
 const LONG = (n: number) => 'x'.repeat(n)
 
 /** One valid args object per tool, and invalid variants that must be rejected. */
-/** A whole version 2 form, as the assistant's draft_feedback_form card carries it. */
-const DRAFTED_FORM = {
-  schema_version: 2, name: 'Why back', language: 'en', languages: ['en'], welcome: { enabled: false },
-  questions: [{ id: 'q_why', type: 'open_text', headline: { en: 'Why?' }, required: true, long: true, input_type: 'text' }],
-  hidden_fields: [], endings: [{ id: 'end_thanks', title: { en: 'Thanks' } }], settings: { test: { link_enabled: false, record: 'tag' } },
-}
-
 const CASES: Record<ClientToolName, { good: unknown[]; bad: unknown[] }> = {
   create_project: {
     good: [{ name: 'Onboarding' }, { name: 'A', description: LONG(2000) }],
@@ -114,14 +107,19 @@ const CASES: Record<ClientToolName, { good: unknown[]; bad: unknown[] }> = {
       { form_id: 'form_1', updates: { theme: { primary_color: 'red' } } },
       { form_id: 'form_1', updates: { project_id: 'proj_x' } },
       { form_id: 'form_1', updates: { custom_fields: [] } },
-      // (7.04.00: version 1 fields a version 2 form refuses; its definition changes in the builder)
+      // (7.55.00: version 1 fields a version 2 form refuses; its definition changes in the builder)
       { form_id: 'form_1', updates: { question: 'How was it?' } },
       { form_id: 'form_1', updates: { rating_type: 'emoji' } },
       { form_id: 'form_1', updates: { questions: [] } },
     ],
   },
   draft_feedback_form: {
-    good: [{ form: DRAFTED_FORM, notes: ['Short on purpose.'], channel: 'in_app' }],
+    good: [
+      { form: { schema_version: 2, name: 'Why back', language: 'en', languages: ['en'], welcome: { enabled: false },
+        questions: [{ id: 'q_why', type: 'open_text', headline: { en: 'Why?' }, required: true, long: true, input_type: 'text' }],
+        hidden_fields: [], endings: [{ id: 'end_thanks', title: { en: 'Thanks' } }], settings: { test: { link_enabled: false, record: 'tag' } } },
+      notes: ['Short on purpose.'], channel: 'in_app' },
+    ],
     bad: [
       {},
       { form: 'a form' },
@@ -136,6 +134,18 @@ const CASES: Record<ClientToolName, { good: unknown[]; bad: unknown[] }> = {
   run_source: {
     good: [{ source: 'app_reviews_ios' }, { source: 'synthetic_reviews' }],
     bad: [{}, { source: 'webscraper' }, { source: '../x' }, { source: 'app_reviews_ios', app_id: '1' }],
+  },
+  save_categories: {
+    good: [
+      { categories: [{ label: 'Delivery', subcategories: ['Late delivery', 'Damaged parcel'] }] },
+      { categories: [{ label: 'Billing', product: 'Checkout', subcategories: [] }] },
+    ],
+    bad: [
+      {}, { categories: [] }, { categories: [{ label: 'Delivery' }] }, { categories: [{ label: 'a#b', subcategories: [] }] },
+      { categories: [{ label: 'Delivery', subcategories: [] }, { label: 'delivery', subcategories: [] }] },
+      { categories: [{ label: 'Delivery', subcategories: ['a', 'b', 'c', 'd', 'e', 'f'] }] },
+      { categories: Array.from({ length: 11 }, (_, i) => ({ label: `C${String(i)}`, subcategories: [] })) },
+    ],
   },
   save_radar_brands: {
     good: [{ brands: [] }, { brands: [{ label: 'Acme Air', domains: ['acme.example'] }] }, { brands: [{ label: 'Example Air' }] }],
@@ -156,6 +166,26 @@ const CASES: Record<ClientToolName, { good: unknown[]; bad: unknown[] }> = {
   build_prototype: {
     good: [{ project_id: P }, { project_id: P, title: 'Ancillaries', feedback: 'Bigger buttons', base_prototype_id: 'doc_1' }, { project_id: P, source_prd_id: 'prd_1', source_prfaq_id: 'pf_1' }],
     bad: [{}, { project_id: '../x' }, { project_id: P, title: LONG(201) }, { project_id: P, feedback: LONG(4001) }, { project_id: P, use_research: true }, { project_id: P, document_id: 'doc_1' }],
+  },
+  draft_prototype_revision: {
+    good: [{ project_id: P, document_id: 'proto_1', instruction: 'Make the footer sticky' }, { project_id: P, document_id: 'proto_1', instruction: LONG(2000) },
+      { project_id: P, document_id: 'proto_1', pin_ids: ['pin_00000000000000000001abcdef', 'pin_00000000000000000002abcdef'] }],
+    bad: [{ project_id: P, document_id: 'proto_1' }, { project_id: P, document_id: 'proto_1', pin_ids: [] },
+      { project_id: P, document_id: 'proto_1', pin_ids: ['../x'] },{ project_id: P, document_id: 'proto_1', instruction: '  ' }, { project_id: P, document_id: 'proto_1', instruction: LONG(2001) }, { project_id: P, instruction: 'x' }, { project_id: P, document_id: 'proto_1', instruction: 'x', pin_ids: ['pin_1'] }],
+  },
+  set_prototype_walkthrough: {
+    good: [
+      { project_id: P, document_id: 'proto_1', steps: [] },
+      { project_id: P, document_id: 'proto_1', steps: [{ title: 'Order', body: 'Your order', selector: '#order' }] },
+      { project_id: P, document_id: 'proto_1', steps: [{ title: 'Pay', body: 'Pay here', anchor: { bbox: { x: 0.1, y: 0.2, w: 0.3, h: 0.1 } } }] },
+    ],
+    bad: [
+      { project_id: P, document_id: 'proto_1' },
+      { project_id: P, document_id: 'proto_1', steps: [{ title: 'Order', body: 'No place' }] },
+      { project_id: P, document_id: 'proto_1', steps: [{ title: LONG(81), body: 'b', selector: '#a' }] },
+      { project_id: P, document_id: 'proto_1', steps: [{ title: 't', body: 'b', anchor: { bbox: { x: 2, y: 0, w: 0, h: 0 } } }] },
+      { project_id: P, document_id: 'proto_1', steps: Array.from({ length: 11 }, () => ({ title: 't', body: 'b', selector: '#a' })) },
+    ],
   },
   cancel_plan: {
     good: [{ plan_id: 'pl_a1b2c3d4e5f6' }],
@@ -346,9 +376,11 @@ const CASES: Record<ClientToolName, { good: unknown[]; bad: unknown[] }> = {
     ],
   },
   update_workflow: {
-    good: [{ workflow_id: 'wf_1', expected_revision: 2, definition: WF, change_summary: 'add review' }],
+    good: [{ workflow_id: 'wf_1', expected_revision: 2, definition: WF, change_summary: 'add review' },
+      { workflow_id: 'wf_1', expected_revision: 2, definition: WF, change_summary: 'add review', confirm_shared: true }],
     bad: [
       { workflow_id: 'wf_1', expected_revision: 0, definition: WF, change_summary: 's' },
+      { workflow_id: 'wf_1', expected_revision: 2, definition: WF, change_summary: 's', confirm_shared: 'yes' },
       { workflow_id: 'wf_1', expected_revision: 2, definition: WF },
       { workflow_id: 'wf_1', expected_revision: 2, definition: { ...WF, edges: undefined }, change_summary: 's' },
     ],
@@ -356,6 +388,11 @@ const CASES: Record<ClientToolName, { good: unknown[]; bad: unknown[] }> = {
   duplicate_workflow: {
     good: [{ workflow_id: 'wf_default' }, { workflow_id: 'wf_default', name: 'Copy' }],
     bad: [{}, { workflow_id: 'wf_default', name: '' }, { workflow_id: 'wf_default', name: LONG(201) }],
+  },
+  propose_knowledge_refresh: {
+    good: [{ connection: 'acme-shop' }, { connection: 'acme-shop', commit: 'a'.repeat(40), language: 'java' }],
+    bad: [{}, { connection: 'acme shop' }, { connection: 'acme-shop', commit: 'main' }, { connection: 'acme-shop', language: 'go' },
+      { connection: 'acme-shop', workflow_id: 'wf_1' }],
   },
   // ── Company context ──
   update_company_context: {
@@ -415,13 +452,6 @@ describe('write-tool registry', () => {
     expect(def?.title({ name: 'Acme' }, translate)).toContain('"name":"Acme"')
   })
 
-  it('titles the draft_feedback_form card with the drafted name, or the tool title for a blank one', () => {
-    const def = getWriteTool('draft_feedback_form')
-    const args = (name: string) => ({ form: { ...DRAFTED_FORM, name }, notes: [], channel: 'in_app' })
-    expect(def?.title(args('Why back'), translate)).toBe('assistantTools:tools.draft_feedback_form.titleWith{"name":"Why back"}')
-    expect(def?.title(args('  '), translate)).toBe(toolTitleKey('draft_feedback_form'))
-  })
-
   it('refuses to execute with invalid args (the erased execute re-validates)', async () => {
     const def = getWriteTool('run_scraper')
     await expect(def?.execute({ scraper_id: '../x' }, { queryClient: new QueryClient() }))
@@ -438,5 +468,15 @@ describe('write-tool registry', () => {
         expect(typeof entry === 'object' && entry !== null && 'title' in entry && typeof entry.title === 'string', `${locale}:${name}`).toBe(true)
       }
     }
+  })
+})
+
+describe("every write tool's card title", () => {
+  // (the approval card's one line, from the args the tool's schema accepts; the key itself stands in for its text)
+  const t = (key: string) => key
+  it.each(ALL_CLIENT_TOOLS)('%s titles its card from valid args', (name) => {
+    const tool = getWriteTool(name)
+    const args: unknown = tool?.argsSchema.parse(CASES[name].good[0])
+    expect(tool?.title(args, t)).toMatch(/^assistantTools:/)
   })
 })

@@ -35,14 +35,16 @@
     "queued": "排队中",
     "sending": "发送中",
     "sent": "已发送",
-    "failed": "失败"
+    "failed": "失败",
+    "cancelled": "已取消"
   },
   "recipientStatus": {
     "queued": "排队中",
     "sent": "已发送",
     "failed": "失败",
     "skipped_unsubscribed": "已跳过（已退订）",
-    "responded": "已回复"
+    "responded": "已回复",
+    "cancelled": "已取消"
   },
   "lists": {
     "intro": "列表用于将您请求反馈的人员归为一组。一个人可以同时属于多个列表。",
@@ -178,6 +180,7 @@
   "errors": {
     "generic": "出现问题，请重试。",
     "forbidden": "您无权执行此操作。",
+    "adminOnly": "参与者在整个部署中共享，因此只有管理员可以查看人员、列表和请求。",
     "notFound": "该内容已不存在。",
     "conflict": "使用此邮箱的人员已存在。",
     "throttled": "请求过多。请稍候再试。",
@@ -209,7 +212,6 @@
     "emailOff": "未配置（请在部署时指定发件人邮箱地址）",
     "boardLink": "反馈看板链接：",
     "boardOff": "未部署",
-    "saved": "已保存。",
     "loadFailed": "无法加载参与者设置。"
   },
   "unsubscribe": {

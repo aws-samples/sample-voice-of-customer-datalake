@@ -2,6 +2,7 @@
   "title": "Bibliothèque de documents",
   "subtitle": "Rapports, études, présentations et images que l'assistant peut lire quand vous les citez dans une conversation.",
   "configureFirst": "Connectez d'abord le point de terminaison de l'API dans Administration → Général.",
+  "readOnly": "Vous pouvez lire cette bibliothèque. Pour ajouter ou modifier des éléments, il faut le rôle d'éditeur ou d'administrateur dans cet espace de travail.",
   "intro": {
     "label": "À propos de la bibliothèque",
     "notFeedback": "Les éléments de la bibliothèque sont des documents de référence, pas du feedback : ils n'entrent jamais dans les métriques, le sentiment ou les catégories. Pour importer du feedback depuis un fichier CSV ou JSON, utilisez",
@@ -28,7 +29,8 @@
     "pending": "En attente du fichier",
     "extracting": "Lecture",
     "ready": "Prêt",
-    "failed": "Échec"
+    "failed": "Échec",
+    "stale": "Arrêté"
   },
   "row": {
     "dated": "Daté du {{date}}",
@@ -97,7 +99,7 @@
     "stale": "Cet élément a été modifié depuis que vous l'avez ouvert. Rechargez-le et réessayez.",
     "notUploaded": "Le fichier n'est pas arrivé. Réessayez.",
     "uploadMismatch": "Le fichier importé n'est pas celui annoncé. Réessayez.",
-    "writeForbidden": "Seul un administrateur ou la personne qui a importé cet élément peut le modifier ou le supprimer.",
+    "writeForbidden": "Pour ajouter ou modifier des éléments de la bibliothèque, il faut le rôle d'éditeur ou d'administrateur dans cet espace de travail.",
     "deleteForbidden": "Seul un administrateur ou la personne qui l'a importé peut supprimer cet élément.",
     "notFound": "Cet élément de la bibliothèque n'existe plus.",
     "notFailed": "Seul un élément en échec peut être relu.",
@@ -112,6 +114,7 @@
     "notFound": "Cet élément de la bibliothèque n'existe pas ou a été supprimé.",
     "pending": "En attente de son fichier. Si l'import n'a pas abouti, supprimez cet élément et importez à nouveau le fichier.",
     "extracting": "Son texte est en cours de lecture. Cette page se met à jour quand il est prêt.",
+    "stale": "Son texte n'a pas été lu au bout de 16 minutes : la lecture s'est arrêtée. Relisez-le.",
     "failed": "Son texte n'a pas pu être lu.",
     "download": "Télécharger l'original",
     "newTab": "(s'ouvre dans un nouvel onglet)",

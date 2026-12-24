@@ -1,4 +1,4 @@
-// The responses' CSV in the familiar layout for the dev mock (lambda/shared/forms_v2_csv.py, docs/
+// The responses' CSV in the familiar layout for the dev mock (7.61.00; lambda/shared/forms_v2_csv.py, docs/
 // feedback-forms.md "Results and responses"): a UTF-8 BOM, one header row (Submission ID, Submitted On in UTC,
 // Locale, Tags, the hidden fields by label, then one column per question by its headline with placeholders as
 // `[id]`: a matrix one per row, a contact question one per field it shows), choices joined with `;`, and with

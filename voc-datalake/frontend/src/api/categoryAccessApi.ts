@@ -8,7 +8,8 @@
  *   enforcement (every metrics route filters by the same scope); the SPA only
  *   keeps its chips honest.
  * - `GET|PUT /users/{username}/category-access` (admins) — one user's stored
- *   grant. `['*']` means every category. **No stored row also means every
+ *   grant: the deployment's (Administration), or, inside a workspace, that
+ *   workspace's own (Members, its admins only, the member named by sub). `['*']` means every category. **No stored row also means every
  *   category**, which is how the feature ships non-breaking: nobody loses access
  *   on deploy until an admin narrows them.
  *
@@ -21,7 +22,9 @@
 import { put } from './requestKit'
 import { z } from 'zod'
 import { fetchApi } from './client'
+import type { HeaderScope } from './baseUrl'
 import { nonBlankStringList } from './lenientFields'
+import { UPDATED_STAMP } from './schemaList'
 
 /** The stored wildcard for "every category". */
 const ALL_CATEGORIES = '*'
@@ -76,8 +79,7 @@ const UserGrantSchema = z.looseObject({
   categories: z.array(z.unknown()).optional().catch(undefined),
   // null (nothing stored) and absent both read as the default rule.
   sources: z.array(z.unknown()).nullish().catch(undefined),
-  updated_by: z.string().optional().catch(undefined),
-  updated_at: z.string().optional().catch(undefined),
+  ...UPDATED_STAMP,
 })
 
 export interface UserCategoryGrant extends CategoryScope {
@@ -173,8 +175,11 @@ export function grantBody(grant: CategoryScope, sourceGrant?: SourceGrant): { ca
 
 /** Query key of the caller's own scope (shared by every consumer). */
 export const callerCategoryScopeKey = () => ['feedback-access'] as const
-/** Query key of one user's stored grant (Settings → Users). */
+/** Query key of one user's stored grant (Administration → Privacy & access → Users). */
 export const userCategoryAccessKey = (username: string) => ['user-category-access', username] as const
+/** Query key of one member's grant in a workspace (Members → Category access), by the member's sub. */
+export const memberCategoryAccessKey = (workspaceId: string, sub: string) =>
+  ['user-category-access', 'workspace', workspaceId, sub] as const
 
 /** Query key of the caller's whole scope (Account → My access); a separate entry, the shape differs. */
 export const callerAccessKey = () => ['feedback-access', 'full'] as const
@@ -189,9 +194,12 @@ export const categoryAccessApi = {
 
   getCallerAccess: async (): Promise<CallerAccess> => normalizeCallerAccess(await fetchCallerAccessBody()),
 
-  getUserGrant: async (username: string): Promise<UserCategoryGrant> =>
-    normalizeUserGrant(await fetchApi<unknown>(`/users/${encodeURIComponent(username)}/category-access`)),
+  // `scope`: Administration → Users edits the deployment's rows, deployment-wide requests (no `X-Workspace-Id`, the
+  // default); Members edits the current workspace's own, for its admins (7.456.00, docs/multi-workspace.md "Category
+  // access per workspace"), the workspace named (`{ workspaceId }`) and the member by sub (7.458.00).
+  getUserGrant: async (username: string, scope: HeaderScope = 'deployment'): Promise<UserCategoryGrant> =>
+    normalizeUserGrant(await fetchApi<unknown>(`/users/${encodeURIComponent(username)}/category-access`, { method: 'GET' }, scope)),
 
-  saveUserGrant: async (username: string, grant: CategoryScope, sourceGrant?: SourceGrant): Promise<UserCategoryGrant> =>
-    normalizeUserGrant(await fetchApi<unknown>(`/users/${encodeURIComponent(username)}/category-access`, put(grantBody(grant, sourceGrant)))),
+  saveUserGrant: async (username: string, grant: CategoryScope, sourceGrant?: SourceGrant, scope: HeaderScope = 'deployment'): Promise<UserCategoryGrant> =>
+    normalizeUserGrant(await fetchApi<unknown>(`/users/${encodeURIComponent(username)}/category-access`, put(grantBody(grant, sourceGrant)), scope)),
 }

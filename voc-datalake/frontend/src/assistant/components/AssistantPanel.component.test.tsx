@@ -8,7 +8,6 @@ import { act } from 'react'
 import { EventType } from '@ag-ui/core'
 import { screen, waitFor, within } from '@testing-library/react'
 import { render } from '@test/test-utils'
-import { stubElementScrollIntoView } from '@test/stubScrollTo'
 import { tabTimes } from '@test/keyboard'
 import type { AguiEvent } from '../agui/sse'
 import type { RunAgentInput } from '@ag-ui/core'
@@ -41,7 +40,7 @@ import { saveSession } from '../sessions/sessionsApi'
 import { useAssistantUiStore, useThreadStore } from '../store/assistantStore'
 import { useAuthStore } from '../../store/authStore'
 import { HANG, textRunEvents as textRun, toolCallEvents as toolCall } from '@test/assistantDoubles'
-import { openPanel, openSessionsDrawer, renderChatPage, typeAndSend as send } from '@test/assistantPanelHarness'
+import { freshPanel, openPanel, openSessionsDrawer, renderChatPage, typeAndSend as send } from '@test/assistantPanelHarness'
 import type { User } from '@test/assistantPanelHarness'
 import { rowAction } from '@test/assistantRowMenu'
 import { parsedJson } from '@test/jsonText'
@@ -80,15 +79,7 @@ function runAt(index: number): RunAgentInput {
 }
 
 describe('AssistantPanel', () => {
-  // jsdom has no scrollIntoView; the returned teardown removes the stub again.
-  beforeEach(() => {
-    const restoreScrollIntoView = stubElementScrollIntoView()
-    runs.length = 0
-    scripts.length = 0
-    useThreadStore.getState().reset()
-    useAssistantUiStore.getState().reset()
-    return restoreScrollIntoView
-  })
+  beforeEach(() => freshPanel(agent))
 
   it('sends with Enter and renders the streamed answer', async () => {
     scripts.push(textRun('r1', 'a1', 'Customers mostly mention **delivery**.'))

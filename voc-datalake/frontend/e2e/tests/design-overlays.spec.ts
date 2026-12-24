@@ -17,6 +17,7 @@ import { pinTheme, roleOf, runStep, settle, site, type Theme } from '../lib/fixt
 import { attachDeep, useDesignIds, viewportOf, type Ids, type Viewport } from '../lib/designRun'
 import { MOCK } from '../lib/env'
 import { motionAudit } from '../lib/deepAudit'
+import { documentSectionButtons } from '../lib/canvas'
 import type { StepRecorder } from '../lib/recorder'
 
 interface OverlayCase {
@@ -36,27 +37,64 @@ const OVERLAY = '[role="dialog"], [role="menu"], [role="listbox"], [aria-modal="
 const DESTRUCTIVE = /delete|remove|revoke|archive|disable|reset|forget|run now|send|save|submit|publish|generate|confirm|close session/i
 
 const byName = (name: RegExp | string) => (p: Page): Locator => p.getByRole('button', { name, exact: typeof name === 'string' }).first()
+/** Opens one section of the Documents tab when the list shows one at a time (below 1280 px); a no-op from 1280 px. */
+const openDocumentSection = (name: RegExp) => async (p: Page): Promise<void> => {
+  const button = documentSectionButtons(p).getByRole('button', { name })
+  if (await button.isVisible()) await button.click()
+}
+/** People → the first person's editor sheet (its row's Edit; only the visible layout's button is in the tree). */
+const openPersonEditor = async (p: Page): Promise<void> => {
+  await p.getByRole('button', { name: /^Edit / }).first().click()
+  await expect(p.getByRole('dialog', { name: /^Edit / })).toBeVisible()
+}
 const openAssistant = async (p: Page): Promise<void> => {
   await p.getByRole('button', { name: 'Open assistant' }).click()
   await expect(p.getByRole('textbox', { name: 'Message the assistant' })).toBeVisible()
 }
+/** The template picker's Blank form, unsaved in the forms builder (nothing is saved). */
+const openBlankForm = async (p: Page): Promise<void> => {
+  await p.getByRole('button', { name: /^Blank form\b/ }).click()
+  await p.getByRole('button', { name: 'Use this template', exact: true }).click()
+  await expect(p.getByRole('tablist', { name: 'Form builder sections' })).toBeVisible()
+}
+/** A row's opener in the builder's Results › Responses (results/ResponsesTable.tsx). */
+const responseOpener = (p: Page): Locator => p.getByRole('button', { name: /^Open the response from / }).first()
+/** How many listed forms are tried for one with a response (the mock's first v2 form with responses is the 6th). */
+const FORMS_TRIED_FOR_A_RESPONSE = 8
+/**
+ * Results › Responses of the first listed form that has a response, from the list's Results links. Read only: the
+ * builder's Results tab GETs the form, its results and its responses (the test token, a POST, is read only by the
+ * Test, Share and Hidden fields tabs).
+ */
+const openFirstResponses = async (p: Page): Promise<void> => {
+  const links = await p.locator('main').getByRole('link', { name: 'Results', exact: true })
+    .evaluateAll((els) => els.map((el) => el.getAttribute('href') ?? '').filter((href) => href !== ''))
+  for (const href of links.slice(0, FORMS_TRIED_FOR_A_RESPONSE)) {
+    await gotoAndSettle(p, `${href}/responses`)
+    if (await responseOpener(p).isVisible()) return
+  }
+}
 
 const CASES: readonly OverlayCase[] = [
   { step: 'create-project', path: '/projects', trigger: byName(/^(New Project|Create Project)$/) },
-  { step: 'form-template-wizard', path: '/feedback-forms', trigger: byName(/^(Create Form|Create Your First Form)$/) },
-  { step: 'form-submissions', path: '/feedback-forms', trigger: byName(/^(View )?Submissions$/) },
+  // The forms builder (7.55.00): "Improve with AI" over an unsaved Blank form, and a response's side sheet in Results.
+  { step: 'form-improve-sheet', path: '/feedback-forms/new', prepare: openBlankForm, trigger: byName('Improve with AI') },
+  { step: 'form-response-sheet', path: '/feedback-forms', prepare: openFirstResponses, trigger: responseOpener },
   { step: 'source-template-selector', path: '/scrapers', trigger: byName('New source') },
   { step: 'create-agent', path: '/agents', adminOnly: true, trigger: byName('New agent') },
-  { step: 'category-access', path: '/admin?tab=access&section=users', adminOnly: true, trigger: byName(/category access/i) },
-  { step: 'data-source-wizard', path: '/admin?tab=sources&section=plugins', adminOnly: true, trigger: byName(/^(Add (data )?source|New Source|Add Data Source)$/i) },
+  // People: the first person's editor sheet, then its "Change access…" (the Category access dialog over the sheet).
+  { step: 'category-access', path: '/admin/access/users', adminOnly: true, prepare: openPersonEditor, trigger: byName('Change access…') },
+  { step: 'data-source-wizard', path: '/admin/sources/plugins', adminOnly: true, trigger: byName(/^(Add (data )?source|New Source|Add Data Source)$/i) },
   { step: 'time-range-listbox', path: '/dashboard', trigger: (p) => p.locator('button[aria-haspopup="listbox"]').first() },
   { step: 'time-range-custom', path: '/dashboard', trigger: byName(/^Custom/) },
   { step: 'project-share', path: '/projects/{project}', trigger: byName(/^Share/) },
-  { step: 'persona-import', path: '/projects/{project}?tab=personas', trigger: byName('Import Persona') },
-  { step: 'persona-new', path: '/projects/{project}?tab=personas', trigger: byName(/^(New|Add|Create) Persona$/i) },
-  { step: 'document-new', path: '/projects/{project}?tab=documents', trigger: byName(/^(New Document|Create Document)$/) },
-  { step: 'prototype-build-wizard', path: '/projects/{project}?tab=documents', trigger: byName('Build Prototype') },
-  { step: 'workflow-editor', path: '/agents/{agent}?tab=workflow', adminOnly: true, trigger: byName(/^(Edit workflow|Open editor|Edit)$/i) },
+  { step: 'persona-import', path: '/projects/{project}/personas', trigger: byName('Import Persona') },
+  { step: 'persona-new', path: '/projects/{project}/personas', trigger: byName(/^(New|Add|Create) Persona$/i) },
+  // Below 1280 px the Documents tab shows one section at a time (6.16.00): its New is reached through the section
+  // buttons first; from 1280 px every section is open and the row is hidden.
+  { step: 'document-new', path: '/projects/{project}/documents', prepare: openDocumentSection(/^Documents\b/), trigger: byName(/^(New Document|Create Document)$/) },
+  { step: 'prototype-build-wizard', path: '/projects/{project}/documents', prepare: openDocumentSection(/^Prototypes\b/), trigger: byName('New prototype') },
+  { step: 'workflow-editor', path: '/agents/{agent}/workflow', adminOnly: true, trigger: byName(/^(Edit workflow|Open editor|Edit)$/i) },
   { step: 'mobile-menu', path: '/dashboard', only: 'mobile', trigger: byName('Open menu') },
   {
     step: 'assistant-panel', path: '/dashboard', trigger: byName('Open assistant'),
@@ -72,8 +110,8 @@ const POPUP_PAGES: ReadonlyArray<{ step: string; path: string; adminOnly?: boole
   { step: 'categories', path: '/categories' },
   { step: 'feedback-detail', path: '/feedback/{feedback}' },
   { step: 'project-overview', path: '/projects/{project}' },
-  { step: 'project-personas', path: '/projects/{project}?tab=personas' },
-  { step: 'project-documents', path: '/projects/{project}?tab=documents' },
+  { step: 'project-personas', path: '/projects/{project}/personas' },
+  { step: 'project-documents', path: '/projects/{project}/documents' },
   { step: 'feedback-forms', path: '/feedback-forms' },
   { step: 'prioritization', path: '/prioritization' },
   { step: 'agents', path: '/agents' },

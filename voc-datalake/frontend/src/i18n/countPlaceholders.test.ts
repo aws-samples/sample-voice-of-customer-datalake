@@ -34,7 +34,13 @@ const SCALE_POINT = 'an end of a rating scale (0 to 10), written as the scale bu
 /** `namespace:key` (plural suffix dropped) → the count-named placeholders it deliberately keeps bare. */
 const LEFT_PLAIN: Readonly<Record<string, { params: readonly string[]; why: string }>> = {
   'agents:run.olderRevision': { params: ['n'], why: ORDINAL },
-  'agents:run.rounds': { params: ['n'], why: ORDINAL },
+  'agents:inspector.fromCard': { params: ['n'], why: ORDINAL },
+  'agents:inspector.asRun': { params: ['n'], why: ORDINAL },
+  'agents:inspector.end.prNumber': { params: ['n'], why: ORDINAL },
+  'agents:inspector.run.round': { params: ['n'], why: ORDINAL },
+  'agents:palette.revision': { params: ['n'], why: ORDINAL },
+  // The setup guide's step number (0 to 6, the steps' place in the recommended order).
+  'agents:setupGuide.stepNumber': { params: ['n'], why: ORDINAL },
   'agents:editor.loopFrameLabel': { params: ['n'], why: ORDINAL },
   'agents:editor.loopOption': { params: ['n'], why: ORDINAL },
   'agents:editor.loopTitle': { params: ['n'], why: ORDINAL },
@@ -44,6 +50,24 @@ const LEFT_PLAIN: Readonly<Record<string, { params: readonly string[]; why: stri
   'briefing:cards.openReview': { params: ['n'], why: ORDINAL },
   'decisions:picker.linked': { params: ['n'], why: ORDINAL },
   'decisions:releaseWatch.evidenceItem': { params: ['n'], why: ORDINAL },
+  // The number of a blank document's predefined name ("Untitled document 2"): part of a stored title, never grouped.
+  'projectDetail:documents.blank.numbered': { params: ['n'], why: ORDINAL },
+  'projectDetail:documents.prototype.backTo': { params: ['n'], why: ORDINAL },
+  'projectDetail:documents.prototype.restoreThis': { params: ['n'], why: ORDINAL },
+  'projectDetail:documents.prototype.backHint': { params: ['n'], why: ORDINAL },
+  'projectDetail:documents.prototype.draft.apply': { params: ['n'], why: ORDINAL },
+  'projectDetail:documents.prototype.draft.outcomePin': { params: ['n'], why: ORDINAL },
+  'components:prototypeWalkthrough.stepCount': { params: ['n', 'total'], why: ORDINAL },
+  'components:prototypeWalkthrough.stepLabel': { params: ['n', 'total'], why: ORDINAL },
+  'components:prototypeWalkthrough.moveUp': { params: ['n'], why: ORDINAL },
+  'components:prototypeWalkthrough.moveDown': { params: ['n'], why: ORDINAL },
+  'components:prototypeWalkthrough.previewFrom': { params: ['n'], why: ORDINAL },
+  'components:prototypeWalkthrough.removeStep': { params: ['n'], why: ORDINAL },
+  'components:prototypeWalkthrough.repoint': { params: ['n'], why: ORDINAL },
+  'components:prototypeWalkthrough.problem.title': { params: ['n'], why: ORDINAL },
+  'components:prototypeWalkthrough.problem.body': { params: ['n'], why: ORDINAL },
+  'components:prototypeWalkthrough.problem.anchor': { params: ['n'], why: ORDINAL },
+  'assistantTools:preview.walkthrough.step': { params: ['n', 'total'], why: ORDINAL },
   'projectDetail:documents.versions.label': { params: ['n'], why: ORDINAL },
   'projectDetail:documents.versions.restoredFrom': { params: ['n'], why: ORDINAL },
   'projectDetail:documents.versions.restoreMessage': { params: ['n'], why: ORDINAL },
@@ -66,6 +90,10 @@ const LEFT_PLAIN: Readonly<Record<string, { params: readonly string[]; why: stri
   'feedbackForms:problems.outsideScale': { params: ['min', 'max'], why: SCALE_POINT },
   'feedbackForms:questionList.meta.range': { params: ['min', 'max'], why: SCALE_POINT },
   'feedbackForms:results.reachCard.answeredBy': { params: ['total'], why: PRE_FORMATTED },
+  // The import wizard's detection reasons (lambda/shared/import_detect.py): a whole-number column's lowest and
+  // highest values, never a count.
+  'scrapers:importWizard.reasons.values_range': { params: ['min', 'max'], why: SCALE_POINT },
+  'scrapers:importWizard.reasons.numbers': { params: ['min', 'max'], why: 'a column\'s lowest and highest values as the file writes them (a year or a code), not a count' },
 }
 
 /** Every `[namespace:key, value]` string of one locale, plural suffix dropped from the key. */

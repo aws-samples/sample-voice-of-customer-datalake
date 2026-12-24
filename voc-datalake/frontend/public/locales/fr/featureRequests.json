@@ -135,6 +135,8 @@
     "deleteMessage": "« {{title}} » et tous ses soutiens sont supprimés pour tout le monde."
   },
   "promote": {
+    "notInWorkspace": "« Promouvoir en projet » n'est pas encore disponible dans un espace de travail : cela ne lit que les demandes des tableaux du déploiement.",
+    "notOpenAfterMove": "Depuis le déplacement de ce déploiement dans son espace de travail par défaut, « Promouvoir en projet » n'est pas encore disponible dans un espace de travail : cela reviendra dans une version ultérieure.",
     "title": "Promouvoir en projet",
     "hint": "Chaque soutien et contact client rejoint une liste de participants liée au projet, pour leur demander un avis par e-mail.",
     "project": "Projet",
@@ -298,7 +300,7 @@
     "configure": "Configurer les tableaux",
     "emptyTitle": "Aucun tableau pour l’instant",
     "empty": "Aucun tableau ne vous est encore partagé.",
-    "emptyAdmin": "Créez un tableau dans <admin>Administration, Confidentialité et accès, Tableaux</admin>.",
+    "emptyAdmin": "Créez un tableau dans <admin>Administration → Confidentialité et accès → Tableaux</admin>.",
     "loadFailed": "Les tableaux n’ont pas pu être chargés.",
     "notFoundTitle": "Tableau introuvable",
     "notFound": "Ce tableau n’existe pas ou ne vous est pas partagé.",

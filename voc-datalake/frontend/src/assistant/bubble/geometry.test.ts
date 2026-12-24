@@ -91,7 +91,7 @@ describe('liftAboveActionBars', () => {
 })
 
 describe('stepAside', () => {
-  // The builder's preview pane at 1440×900 as the forms audit measured it (§4): 22rem at the page's end
+  // The builder's preview pane at 1440×900 as measured before 7.55.01 (forms audit §4): 22rem at the page's end
   // edge, taller than the window; the launcher sat on its Next.
   const preview = { top: 316, bottom: 1094, left: 1064, right: 1416 }
 
@@ -148,7 +148,7 @@ describe('keepClear', () => {
   })
 
   /**
-   * The pages the launcher shares a corner with (7.04.00, forms audit §4.1), at the end edge of the page scroller
+   * The pages the launcher shares a corner with (7.55.01, forms audit §4.1), at the end edge of the page scroller
    * (24 px padding, the sidebar 236 px): the builder's preview pane (22rem; 28rem from 1600 px), taller than the window
    * or fitted to it; the picker's preview (24rem); and a page with a sticky Save bar across the column beside a pane.
    */

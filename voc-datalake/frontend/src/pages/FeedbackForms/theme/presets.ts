@@ -1,7 +1,7 @@
 /**
  * @fileoverview The theme editor's presets (audit §2.2): whole themes from the app's own palettes, already AA-checked
  * in styles/theme-palettes.css: VoC light (shown light), VoC dark (shown dark), High contrast (both palettes, shown by
- * the respondent's device), and "Your brand", the saved form brand (useFormBrand.ts). Picking one sets
+ * the respondent's device), and "Your brand", the workspace's saved form brand (useFormBrand.ts). Picking one sets
  * the whole theme; "Reset to …" sets it again after edits.
  *
  * The colours are the customer's form data, rendered on their page (the design system's out-of-scope colours).

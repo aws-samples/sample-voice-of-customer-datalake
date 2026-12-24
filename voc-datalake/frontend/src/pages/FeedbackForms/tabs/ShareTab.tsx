@@ -4,14 +4,14 @@
  * (the element, the widget file from this app's origin, the `init` call), each with a line on what it needs. Live |
  * Test swaps the live link for the test link in every snippet. An Off form says what its live link shows, with
  * Publish as the one action. A form with hidden fields gets a link builder (their values in every snippet, and a
- * warning for each one its texts recall that the link leaves empty) and the link checks of its responses.
+ * warning for each one its texts recall that the link leaves empty) and the link checks of its responses (7.61.00).
  *
  * @module pages/FeedbackForms/tabs/ShareTab
  */
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { FlaskConical, PowerOff, Radio } from 'lucide-react'
-import SnippetBlock from '../ui/SnippetBlock'
+import CodeView from '../../../components/Document/text/CodeView'
 import Notice from '../../../components/Notice/Notice'
 import { useConfigStore } from '../../../store/configStore'
 import { useDraft } from '../builder/formDraftContext'
@@ -47,11 +47,11 @@ function OffBanner({ mode, testOn }: Readonly<{ mode: Mode; testOn: boolean }>) 
 }
 
 /** A snippet under its heading, with the line that says what it needs. */
-function EmbedSnippet({ title, text, hint }: Readonly<{ title: string; text: string; hint: string }>) {
+function SnippetBlock({ title, text, hint }: Readonly<{ title: string; text: string; hint: string }>) {
   return (
     <div className="space-y-1">
       <h3 className="text-sm font-medium text-text">{title}</h3>
-      <SnippetBlock text={text} label={title} />
+      <CodeView text={text} label={title} />
       <p className="text-[12px] text-muted">{hint}</p>
     </div>
   )
@@ -66,8 +66,8 @@ function Embeds({ input, link }: Readonly<{ input: SnippetInput; link: string }>
   if (iframe === null || script === null) return <p className="text-sm text-muted">{t('configureApiFirst')}</p>
   return (
     <>
-      <EmbedSnippet title={t('share.iframe')} text={iframe} hint={t('share.iframeHint')} />
-      <EmbedSnippet title={t('share.script')} text={script}
+      <SnippetBlock title={t('share.iframe')} text={iframe} hint={t('share.iframeHint')} />
+      <SnippetBlock title={t('share.script')} text={script}
         hint={t('share.scriptHint', { app: new URL(widgetUrl).origin, api: new URL(link).origin })} />
     </>
   )
@@ -82,7 +82,7 @@ function Snippets({ input, live, onValues }: Readonly<{ input: SnippetInput; liv
     <div className="space-y-5">
       <LinkField label={t('share.link')} url={link} qrTitle={live ? t('share.qrTitle') : t('test.qrTitle')} formName={input.formName}
         hint={live ? t('share.liveHint') : undefined}>
-        <OpenLink url={link} />
+        {link !== null && <OpenLink url={link} />}
       </LinkField>
       <ShareTabLinkValues form={form} values={input.values ?? {}} onChange={onValues} />
       <p className="text-[12px] text-muted">

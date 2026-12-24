@@ -4,6 +4,7 @@
  */
 import { describe, expect, it } from 'vitest'
 import { apiErrorFor } from '../../api/client'
+import { SHARED_UNTIL_SWITCHED_TEXT, sharedUntilSwitchedRefusal } from '../../test/sharedUntilSwitchedRefusal'
 import { writeErrorText } from './writeErrorText'
 
 const t = (key: string) => `t:${key}`
@@ -39,5 +40,9 @@ describe('writeErrorText', () => {
 
   it('a status without a reason or a translation is the generic sentence', async () => {
     expect(writeErrorText(await apiErrorFor(new Response('', { status: 502 })), t)).toBe('t:featureRequests:errors.generic')
+  })
+
+  it("says the server's refusal of a write from a workspace that still shares the deployment's data, translated", async () => {
+    expect(writeErrorText(await apiErrorFor(sharedUntilSwitchedRefusal()), t)).toMatch(SHARED_UNTIL_SWITCHED_TEXT)
   })
 })

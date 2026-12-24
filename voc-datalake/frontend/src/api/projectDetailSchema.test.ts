@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { normalizeProjectDetail } from './projectDetailSchema'
+import { normalizeDocumentVersions, normalizeProjectDetail } from './projectDetailSchema'
 import { at } from '@test/defined'
 
 function envelope(personas: unknown[] = [], documents: unknown[] = []) {
@@ -47,6 +47,13 @@ describe('normalizeProjectDetail', () => {
     ]))
     expect(at(result.personas, 0).evidence_feedback_ids).toStrictEqual(['fb-2', 'fb-1'])
     expect(at(result.personas, 1).evidence_feedback_ids).toBeUndefined()
+  })
+
+  it('keeps a persona\'s voice (7.69.00): a voice id or null, an id the model does not have dropped', () => {
+    const result = normalizeProjectDetail(envelope([
+      { persona_id: 'chosen', voice_id: 'lennart' }, { persona_id: 'reset', voice_id: null }, { persona_id: 'odd', voice_id: 'robot' },
+    ]))
+    expect(result.personas.map((persona) => persona.voice_id)).toStrictEqual(['lennart', null, undefined])
   })
 
   it('infers a prototype from a legacy PROTOTYPE sort key', () => {
@@ -183,5 +190,25 @@ describe('normalizeProjectDetail', () => {
         document_type: 'decision_record',
       }),
     ])
+  })
+})
+
+describe('normalizeDocumentVersions', () => {
+  it('keeps a revise version as one, and an unknown kind as null', () => {
+    const row = { version_id: 'd3', document_id: 'd3', version: 3, title: 'T (v3)', content: 'C', created_at: null, current: true }
+    const versions = normalizeDocumentVersions({ versions: [{ ...row, edit_kind: 'revise' }, { ...row, edit_kind: 'rewrite' }] })
+
+    expect(versions.map((v) => v.edit_kind)).toStrictEqual(['revise', null])
+  })
+
+  it('keeps what wrote a revised version, and an unusable block as null', () => {
+    const row = { version_id: 'd3', document_id: 'd3', version: 3, title: 'T (v3)', content: 'C', created_at: null, current: true }
+    const llm = { model: 'global.example-model', model_label: 'Example' }
+    const versions = normalizeDocumentVersions({ versions: [
+      { ...row, llm_metadata: llm }, { ...row, llm_metadata: { ...llm, model_label: 7 } },
+      { ...row, llm_metadata: { model: '' } }, { ...row, llm_metadata: 'x' }, row,
+    ] })
+
+    expect(versions.map((v) => v.llm_metadata)).toStrictEqual([llm, { ...llm, model_label: null }, null, null, undefined])
   })
 })

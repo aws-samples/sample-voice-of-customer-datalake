@@ -3,7 +3,7 @@
  * @module api/sourcesStatusSchema.test
  */
 import { describe, it, expect } from 'vitest'
-import { CLOSED_CIRCUIT, normalizeResetSource, normalizeSourcesStatus } from './sourcesStatusSchema'
+import { CLOSED_CIRCUIT, normalizeResetSource, normalizeSourcesStatus, normalizeToggleSource } from './sourcesStatusSchema'
 
 const TRIPPED = {
   tripped: true, tripped_at: '2026-10-08T09:15:00+00:00', failure_count: 5, last_error: 'HTTPError: 503',
@@ -65,5 +65,27 @@ describe('normalizeResetSource', () => {
 
   it('reads a non-object answer as a failed reset', () => {
     expect(normalizeResetSource('oops').success).toBe(false)
+  })
+})
+
+describe('normalizeToggleSource (a source enabled or disabled, and the breaker an enable closed)', () => {
+  const ENABLED = { success: true, source: 'webscraper', enabled: true }
+
+  it('carries the closed circuit an enable answers before the move', () => {
+    expect(normalizeToggleSource({ ...ENABLED, circuit: CLOSED_CIRCUIT })).toStrictEqual({ ...ENABLED, circuit: CLOSED_CIRCUIT })
+  })
+
+  it.each([
+    ['after the move (circuit_reset: false, no circuit)', { ...ENABLED, circuit_reset: false }],
+    ['with circuit_reset: false beside a circuit', { ...ENABLED, circuit_reset: false, circuit: CLOSED_CIRCUIT }],
+    ['a disable', { success: true, source: 'webscraper', enabled: false }],
+    ['with a circuit that is null', { ...ENABLED, circuit: null }],
+    ['with a circuit that is no object', { ...ENABLED, circuit: 'closed' }],
+  ])('names no circuit %s', (_case, raw) => {
+    expect(normalizeToggleSource(raw)).not.toHaveProperty('circuit')
+  })
+
+  it('reads a non-object answer as a failed toggle that closed nothing', () => {
+    expect(normalizeToggleSource('oops')).toStrictEqual({ success: false, source: '', enabled: false })
   })
 })

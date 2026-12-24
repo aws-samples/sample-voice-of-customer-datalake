@@ -6,8 +6,10 @@
  * fields this bundle does not know yet, while known fields are made safe for
  * the components that consume them.
  */
+import { VOICE_IDS } from '@stream/voice/protocol'
 import { z } from 'zod'
 import { deletedSourcesOrUndefined } from './deletedSources'
+import { DOCUMENT_SECTIONS } from './documentSections'
 import { optionalErasedEvidenceSchema } from './erasedEvidence'
 import { parseEach } from './lenientFields'
 import { optionalMethodologyBlock, optionalProjectMethodology } from './methodologySchema'
@@ -132,6 +134,8 @@ const ProjectPersonaSchema = z.looseObject({
   feedback_count: optionalNonnegativeInteger,
   avatar_url: optionalString,
   avatar_prompt: optionalString,
+  // (7.627.00) its avatar could not be made: the detail says so and offers Regenerate
+  avatar_failed: z.boolean().optional().catch(undefined),
   identity: personaIdentitySchema,
   goals_motivations: personaGoalsSchema,
   pain_points: personaPainPointsSchema,
@@ -152,6 +156,8 @@ const ProjectPersonaSchema = z.looseObject({
   erased_evidence: optionalErasedEvidenceSchema,
   /** Kept by a replace regeneration (#429); only a literal true protects. */
   protected: z.boolean().optional().catch(undefined),
+  /** Its voice when talked to (7.69.00); null = back to the default. An id the model does not have reads as absent. */
+  voice_id: z.enum(VOICE_IDS).nullish().catch(undefined),
 })
 
 /** One persona row, or null when it has no usable id (company library, copy answers). */
@@ -175,6 +181,8 @@ function withLegacyManagedDocumentType(raw: unknown): unknown {
 const ProjectDocumentSchema = z.preprocess(withLegacyManagedDocumentType, z.looseObject({
   document_id: z.string().min(1),
   document_type: z.string().trim().min(1),
+  // The read's list section; one this bundle does not know is dropped, so `sectionOf` falls back to the table.
+  section: z.enum(DOCUMENT_SECTIONS).optional().catch(undefined),
   title: z.string().catch(''),
   base_title: optionalString,
   version: z.number().int().positive().optional().catch(undefined),
@@ -188,6 +196,8 @@ const ProjectDocumentSchema = z.preprocess(withLegacyManagedDocumentType, z.loos
   question: optionalString,
   prototype_format: optionalString,
   prototype_url: z.url().optional().catch(undefined),
+  /** A prototype's pin form (computed on read): the only form its frame's pins are forwarded to (usePinBridge). */
+  pin_form_id: z.string().regex(/^pf_[0-9a-f]{16}$/).optional().catch(undefined),
   source_prd_id: optionalNullableString,
   source_prfaq_id: optionalNullableString,
   source_documents: optionalStringArray,
@@ -195,7 +205,10 @@ const ProjectDocumentSchema = z.preprocess(withLegacyManagedDocumentType, z.loos
   feedback_count: optionalNonnegativeInteger,
   input_feedback_ids: optionalStringArray,
   erased_evidence: optionalErasedEvidenceSchema,
+  /** A saved persona focus group's (7.64.00): its statements are synthetic, never evidence. */
+  synthetic: z.boolean().optional().catch(undefined),
   revised_from_id: optionalNullableString,
+  revised_from_draft_id: optionalNullableString,
   revision_feedback: optionalString,
   // A persona / document / product doc this one cited and that was later deleted: read by the
   // transform below (api/deletedSources.ts), the key omitted when there is none.
@@ -205,6 +218,8 @@ const ProjectDocumentSchema = z.preprocess(withLegacyManagedDocumentType, z.loos
   // What the document skipped of the methodology, and its evidence count (api/methodologySchema.ts).
   methodology: optionalMethodologyBlock,
   origin: optionalString,
+  // Who created it (a hand-written PR/FAQ / PRD, a custom document since 7.38.00): the page names them.
+  created_by_sub: optionalString,
 }).transform(({ deleted_sources: raw, ...doc }) => {
   const deletedSources = deletedSourcesOrUndefined(raw)
   return deletedSources === undefined ? doc : { ...doc, deleted_sources: deletedSources }
@@ -317,6 +332,15 @@ export function normalizeProjectDocument(raw: unknown): ProjectDocument | null {
 // ── Document versions (GET /projects/{id}/documents/{doc}/versions) ──
 // A PRD / PR-FAQ version is a document row of its own (`version_id` = its
 // document_id); a research / custom version is a saved revision (`r{n}`).
+
+// What wrote a revised version (D4, `llm_metadata`): the model that answered the "Revise from
+// comments" pass and its display label (null when the model has left the allowlist: the id is shown
+// instead). Only what History reads; null for a version no AI wrote.
+const DocumentVersionLlmSchema = z.object({
+  model: z.string().min(1),
+  model_label: z.string().min(1).nullable().optional().catch(null),
+})
+
 const DocumentVersionSchema = z.object({
   version_id: z.string().min(1),
   document_id: optionalString,
@@ -325,8 +349,10 @@ const DocumentVersionSchema = z.object({
   content: z.string().catch(''),
   created_at: z.string().nullable().catch(null),
   current: z.boolean().catch(false),
-  edit_kind: z.enum(['edit', 'restore']).nullable().optional().catch(null),
+  // `revise`: a "Revise from comments" pass applied, or its proposal saved by the person (D4).
+  edit_kind: z.enum(['edit', 'restore', 'revise']).nullable().optional().catch(null),
   restored_from_version: z.number().int().positive().nullable().optional().catch(null),
+  llm_metadata: DocumentVersionLlmSchema.nullable().optional().catch(null),
 })
 export type DocumentVersion = z.output<typeof DocumentVersionSchema>
 

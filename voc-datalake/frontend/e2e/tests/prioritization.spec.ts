@@ -114,6 +114,40 @@ test.describe('prioritization and room voting', () => {
     expect(problems, record.screenshot ?? '').toEqual([])
   })
 
+  test('the setup button follows the board\'s own answer: the editor only to whom the save accepts', async ({ page }, testInfo) => {
+    const role = roleOf(testInfo)
+    test.skip(!MOCK || role !== 'admin', 'the dev mock, whose caller is the deployment\'s admin')
+    const { record, problems } = await runStep({
+      page, role, theme: 'light', step: 'p3-prioritization-setup-gate',
+      action: async (recorder) => {
+        // The board says this caller administers it (`board_admin: true`): the editor is offered and opens.
+        await page.goto(site('/prioritization'), { waitUntil: 'domcontentloaded' })
+        await settle(page)
+        await page.getByRole('button', { name: 'Scoring setup' }).click()
+        const editor = dialogNamed(page, 'Scoring setup')
+        await expect(editor).toBeVisible({ timeout: 15000 })
+        await editor.getByRole('button', { name: 'Cancel' }).click()
+        await expect(editor).toBeHidden()
+        // The same admins-group caller on a board whose save would refuse them (a workspace they do not administer):
+        // the board says false, and only the read-only view is offered, never an editor that would answer 403.
+        await page.route('**/projects/prioritization', async (route) => {
+          if (route.request().method() !== 'GET') return route.continue()
+          const response = await route.fetch()
+          return route.fulfill({ response, json: { ...(await response.json() as object), board_admin: false } })
+        })
+        await page.reload({ waitUntil: 'domcontentloaded' })
+        await settle(page)
+        await expect(page.getByRole('button', { name: 'Scoring setup' })).toHaveCount(0)
+        await page.getByRole('button', { name: 'How scoring works' }).click()
+        const view = dialogNamed(page, 'How scoring works')
+        await expect(view).toBeVisible({ timeout: 15000 })
+        await expect(view.getByRole('button', { name: 'Save setup', exact: true })).toHaveCount(0)
+        recorder.note('editor offered by board_admin: true; read-only view by false')
+      },
+    })
+    expect(problems, record.screenshot ?? '').toEqual([])
+  })
+
   test('public ballot: an unknown session, unauthenticated', async ({ browser }, testInfo) => {
     test.skip(roleOf(testInfo) !== 'admin', 'public route: one role is enough')
     const context = await anonymousContext(browser)

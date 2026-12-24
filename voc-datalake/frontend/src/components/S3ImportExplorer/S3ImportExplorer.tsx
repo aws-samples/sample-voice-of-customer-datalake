@@ -9,6 +9,8 @@
  * - Reprocess a file through the import pipeline (S3ImportReprocess.tsx)
  * - Delete files
  *
+ * In its card's place (s3ImportPlace.ts): a workspace's own files in its scope, the deployment's in the deployment's.
+ *
  * @module components/S3ImportExplorer
  */
 
@@ -26,6 +28,9 @@ import clsx from 'clsx'
 import { formatFileSize } from '../../utils/file'
 import { formatDateTime } from '../../utils/dateUtils'
 import S3ImportReprocess, { ReprocessFileButton } from './S3ImportReprocess'
+import { useS3ImportPlace } from './s3ImportPlace'
+import { useExpiringValue } from '../../hooks/useExpiringValue'
+import { Tooltip } from '../Tooltip/Tooltip'
 
 const SUPPORTED_FILE_REGEX = /\.(csv|json|jsonl)$/i
 const FALLBACK_CONTENT_TYPE = 'application/octet-stream'
@@ -131,15 +136,16 @@ function FileListContent({ loadingFiles, files, onDelete, onReprocess }: Readonl
               {file.status === 'processed' ? t('s3Import.processed') : t('s3Import.pending')}
             </span>
             <ReprocessFileButton onClick={() => onReprocess(file.key)} />
-            <button
-              type="button"
-              onClick={() => onDelete(file.key)}
-              className="p-2 sm:p-1.5 text-muted hover:text-danger hover:bg-danger-subtle rounded-sm"
-              title={t('s3Import.deleteFile')}
-              aria-label={t('s3Import.deleteFile')}
-            >
-              <Trash2 size={16} aria-hidden />
-            </button>
+            <Tooltip kind="label" content={t('s3Import.deleteFile')}>
+              <button
+                type="button"
+                onClick={() => onDelete(file.key)}
+                className="p-2 sm:p-1.5 text-muted hover:text-danger hover:bg-danger-subtle rounded-sm"
+                aria-label={t('s3Import.deleteFile')}
+              >
+                <Trash2 size={16} aria-hidden />
+              </button>
+            </Tooltip>
           </div>
         </div>
       ))}
@@ -155,45 +161,40 @@ export default function S3ImportExplorer() {
   const [newSourceName, setNewSourceName] = useState('')
   const [showNewSource, setShowNewSource] = useState(false)
   const [uploadingFiles, setUploadingFiles] = useState<Set<string>>(new Set())
-  const [uploadSuccess, setUploadSuccess] = useState<string | null>(null)
-  const [uploadError, setUploadError] = useState<string | null>(null)
+  // Each message clears itself (error after 5 s, success after 3 s); the timers go with the component.
+  const [uploadSuccess, showTemporarySuccess] = useExpiringValue<string>(3000)
+  const [uploadError, showTemporaryError] = useExpiringValue<string>(5000)
   const [reprocessKey, setReprocessKey] = useState<string | null>(null)
 
+  // The card's place (s3ImportPlace.ts): every call goes in its scope, every read is cached under it.
+  const place = useS3ImportPlace()
+  const { scope } = place
+
   const { data: sourcesData } = useQuery({
-    queryKey: ['s3-import-sources'],
-    queryFn: () => api.getS3ImportSources(),
+    queryKey: place.sourcesKey(),
+    queryFn: () => api.getS3ImportSources(scope),
   })
 
   const { data: filesData, isLoading: loadingFiles, refetch: refetchFiles } = useQuery({
-    queryKey: ['s3-import-files', selectedSource],
-    queryFn: () => api.getS3ImportFiles({ source: selectedSource === '' ? undefined : selectedSource }),
+    queryKey: place.filesKey(selectedSource),
+    queryFn: () => api.getS3ImportFiles({ source: selectedSource === '' ? undefined : selectedSource }, scope),
   })
 
   const createSourceMutation = useMutation({
-    mutationFn: (name: string) => api.createS3ImportSource(name),
+    mutationFn: (name: string) => api.createS3ImportSource(name, scope),
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ['s3-import-sources'] })
+      void queryClient.invalidateQueries({ queryKey: place.sourcesKey() })
       setNewSourceName('')
       setShowNewSource(false)
     },
   })
 
   const deleteFileMutation = useMutation({
-    mutationFn: (key: string) => api.deleteS3ImportFile(key),
+    mutationFn: (key: string) => api.deleteS3ImportFile(key, scope),
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ['s3-import-files'] })
+      void queryClient.invalidateQueries({ queryKey: place.filesKey() })
     },
   })
-
-  const showTemporaryError = (message: string) => {
-    setUploadError(message)
-    setTimeout(() => setUploadError(null), 5000)
-  }
-
-  const showTemporarySuccess = (filename: string) => {
-    setUploadSuccess(filename)
-    setTimeout(() => setUploadSuccess(null), 3000)
-  }
 
   const addUploadingFile = (filename: string) => {
     setUploadingFiles(prev => new Set(prev).add(filename))
@@ -217,7 +218,7 @@ export default function S3ImportExplorer() {
 
     // `File.type` is '' (not undefined) when the browser cannot tell.
     const contentType = file.type === '' ? FALLBACK_CONTENT_TYPE : file.type
-    const result = await api.getS3UploadUrl(file.name, source, contentType)
+    const result = await api.getS3UploadUrl(file.name, source, contentType, scope)
       .then(async (urlResponse) => {
         const uploadUrl = urlResponse.upload_url ?? ''
         if (!urlResponse.success || uploadUrl === '') {
@@ -235,7 +236,7 @@ export default function S3ImportExplorer() {
     removeUploadingFile(file.name)
     if (result) {
       showTemporarySuccess(file.name)
-      void queryClient.invalidateQueries({ queryKey: ['s3-import-files'] })
+      void queryClient.invalidateQueries({ queryKey: place.filesKey() })
     }
     return result
   }

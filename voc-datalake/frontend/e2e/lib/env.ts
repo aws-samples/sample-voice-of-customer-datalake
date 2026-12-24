@@ -6,6 +6,8 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
+import { MOCK_SPEC_NAMES } from './mock-specs'
+
 function required(name: string): string {
   const value = process.env[name]
   if (value === undefined || value.trim() === '') {
@@ -25,23 +27,9 @@ export type Role = 'admin' | 'user'
  */
 export const MOCK = process.env['E2E_MOCK'] === '1'
 
-/**
- * The specs (tests/<name>.spec.ts) that model the dev mock as well as
- * production. Under `E2E_MOCK=1` playwright.config.ts runs only these, as the
- * admin (a spec may still skip what the mock cannot model, as `sharing` does);
- * the rest of the suite is production-only. The design track
- * (playwright.design.config.ts) has its own mock projects.
- */
-export const MOCK_SPEC_NAMES: readonly string[] = [
-  'error-states', 'memory', 'connect', 'request-counts', 'prioritization-requests', 'modals', 'sharing',
-  's2-workflow-rebuild', 'prioritization', 'account', 'in-page-tabs', 'i18n-smoke', 'network',
-  'concurrency', 'auth-session', 'assistant-notifications', 'flows-matrix', 'prototype-enlarge',
-  // 5.35 coverage (COVERAGE.md): the 5.00–5.34 features.
-  'participants', 'unsubscribe', 'feature-requests', 'feedback-boards', 'board', 'product-interview', 'workflow-history', 'radar',
-  'decisions', 'persona-avatars', 'surfaces',
-  // Issue #411: CSV dataset re-upload updates (writes feedback, so mock only).
-  'csv-dataset-update',
-]
+// The specs the mock run takes are in mock-specs.ts (scripts/mock-e2e.sh and the e2e docs name it); re-exported here
+// for the suite.
+export { MOCK_SPEC_NAMES }
 
 /** Matches a path of one of `MOCK_SPEC_NAMES` (Playwright `testMatch`). */
 export const MOCK_SPECS = new RegExp(`(?:^|/)(?:${MOCK_SPEC_NAMES.join('|')})\\.spec\\.ts$`)

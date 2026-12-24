@@ -20,10 +20,10 @@ import { OptionalStringMapSchema, OptionalTagsSchema } from '../../api/dimension
 import { toOptionalFiniteNumber } from '../../api/lenientFields'
 import { supportedLanguages } from '../../i18n/languages'
 import { DEFAULT_THEME } from './model/formsV2'
-import { ROUTING_AND_LINK } from './model/keptFields'
+import { FORM_ROUTING, FORM_TYPE } from './model/formsV2Schema'
 
 /**
- * The v1 defaults a sparse record's fields fall back to (the old Blank template's). v1 records are read
+ * The v1 defaults a sparse record's fields fall back to (the old Blank template's, 7.54.00). v1 records are read
  * here for the list and Prioritization; the builder reads them as v2 (model/migrateV1.ts).
  */
 export const V1_FORM_DEFAULTS = {
@@ -99,7 +99,7 @@ const FeedbackFormSchema = z.looseObject({
   title: z.string().catch(V1_FORM_DEFAULTS.title),
   description: z.string().catch(V1_FORM_DEFAULTS.description),
   question: z.string().catch(V1_FORM_DEFAULTS.question),
-  // Forms stored before 7.04.00 have neither: '' is "Tell us more" and the visitor's browser language,
+  // Forms stored before 7.54.00 have neither: '' is "Tell us more" and the visitor's browser language,
   // which is how the widget rendered them before.
   text_question: z.string().catch(''),
   language: z.enum(['', ...supportedLanguages]).catch(''),
@@ -120,9 +120,9 @@ const FeedbackFormSchema = z.looseObject({
   // (rather than relying on the loose object's passthrough) is what makes a
   // stored link survive the edit round-trip with a known type: the editor
   // reads them off a normalized record and writes them straight back.
-  ...ROUTING_AND_LINK,
+  ...FORM_ROUTING,
   // Older records have no type and stay that way (absent = an ordinary form).
-  form_type: z.enum(['standard', 'prototype_pin']).optional().catch(undefined),
+  form_type: FORM_TYPE,
   // Stamped on every submission (an embed's `dimensions` option wins per key).
   dimension_defaults: OptionalStringMapSchema,
   tags: OptionalTagsSchema,

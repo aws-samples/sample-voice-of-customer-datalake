@@ -11,6 +11,7 @@ import { useTranslation } from 'react-i18next'
 import { CheckCircle, ChevronDown, Inbox } from 'lucide-react'
 import clsx from 'clsx'
 import type { SystemFailureQueue } from '../../api/systemDiagnostics'
+import { TruncatedText } from '../../components/Tooltip/TruncatedText'
 import { SettingsLoading, SettingsNotice } from './SettingsNotice'
 import { formatTimestamp } from './logsFormat'
 import { useSystemFailureQueues } from './useSystemLogs'
@@ -69,7 +70,7 @@ function QueueRow({ queue }: { readonly queue: SystemFailureQueue }) {
         aria-expanded={open}
         className="w-full flex items-center justify-between gap-3 p-2 text-left hover:bg-bg-hover"
       >
-        <span className="text-xs font-mono text-text-strong truncate" title={queue.name}>{queue.name}</span>
+        <TruncatedText className="text-xs font-mono text-text-strong truncate" text={queue.name} />
         <span className="flex items-center gap-2 flex-shrink-0 text-xs text-muted">
           {queue.messages === null
             ? <span className="badge badge-warn">{t('logs.system.queues.unreadable')}</span>
@@ -80,24 +81,24 @@ function QueueRow({ queue }: { readonly queue: SystemFailureQueue }) {
           <ChevronDown size={14} className={clsx('transition-transform', open && 'rotate-180')} aria-hidden="true" />
         </span>
       </button>
-      {open && <QueueSamples samples={queue.sample} />}
+      {open && <QueueSamples samples={queue.sample} withheld={queue.withheld} />}
     </li>
   )
 }
 
-function QueueSamples({ samples }: { readonly samples: readonly string[] }) {
+function QueueSamples({ samples, withheld }: { readonly samples: readonly string[]; readonly withheld: number }) {
   const { t } = useTranslation('settings')
   return (
     <div className="p-2 bg-bg-accent border-t border-border space-y-2">
-      {samples.length === 0
-        ? <p className="text-xs text-muted">{t('logs.system.queues.noSample')}</p>
-        : samples.map((body, position) => (
-          <pre
-            // Samples are the newest first and have no id; position plus a prefix of the body keys them.
-            key={`${String(position)}:${body.slice(0, 32)}`}
-            className="max-h-48 overflow-auto whitespace-pre-wrap break-words font-mono text-xs text-text"
-          >{body}</pre>
-        ))}
+      {withheld > 0 && <p className="text-xs text-muted">{t('logs.system.queues.withheld', { count: withheld })}</p>}
+      {samples.length === 0 && withheld === 0 && <p className="text-xs text-muted">{t('logs.system.queues.noSample')}</p>}
+      {samples.map((body, position) => (
+        <pre
+          // Samples are the newest first and have no id; position plus a prefix of the body keys them.
+          key={`${String(position)}:${body.slice(0, 32)}`}
+          className="max-h-48 overflow-auto whitespace-pre-wrap break-words font-mono text-xs text-text"
+        >{body}</pre>
+      ))}
       <p className="text-xs text-muted">{t('logs.system.queues.peekNote')}</p>
     </div>
   )

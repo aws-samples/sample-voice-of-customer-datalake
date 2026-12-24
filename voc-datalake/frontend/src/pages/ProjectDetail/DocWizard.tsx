@@ -12,7 +12,7 @@ import AIDraftButton from '../../components/AIDraftButton/AIDraftButton'
 import ConfirmModal from '../../components/ConfirmModal/ConfirmModal'
 import DataSourceWizard from '../../components/DataSourceWizard/DataSourceWizard'
 import ContextSummary from '../../components/DataSourceWizard/ContextSummary'
-import { WizardIconTile } from './Wizards'
+import { WizardIconTile, WizardStartError } from './Wizards'
 import { DocWizardQuestions } from './DocWizardQuestions'
 import { useDocWizardDrafts } from './useDocWizardDrafts'
 import { useStartWriting } from './useStartWriting'
@@ -93,6 +93,8 @@ interface DocWizardProps {
   readonly contextConfig: ContextConfig
   readonly docConfig: DocToolConfig
   readonly generating: string | null
+  /** Why the last AI start failed (a DocStartError names each type refused), shown on the final step. */
+  readonly startError?: unknown
   readonly onContextChange: (c: ContextConfig) => void
   readonly onDocConfigChange: (c: DocToolConfig) => void
   readonly onClose: () => void
@@ -102,8 +104,8 @@ interface DocWizardProps {
 }
 
 export function DocWizard({
-  projectId, personas, documents, contextConfig, docConfig, generating, onContextChange, onDocConfigChange, onClose, onSubmit,
-  onOpenDocument,
+  projectId, personas, documents, contextConfig, docConfig, generating, startError, onContextChange, onDocConfigChange,
+  onClose, onSubmit, onOpenDocument,
 }: DocWizardProps) {
   const { t } = useTranslation('projectDetail')
   const titleId = useId()
@@ -243,6 +245,7 @@ export function DocWizard({
           <ContextSummary config={contextConfig} personas={personas} documents={documents} />
           <ReplaceDraftConfirm replacing={replacing} onConfirm={confirmReplace} onCancel={() => setReplacing(null)} />
           <StartWritingError error={human.writing.error} />
+          {humanDriven ? null : <WizardStartError error={startError} />}
         </div>
       )}
       // Writing by hand needs only a title: the description is the AI writer's brief.
