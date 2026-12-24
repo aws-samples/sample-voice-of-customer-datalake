@@ -93,6 +93,8 @@ CURRENCY: Final = 'USD'
 #: refuse is off its shape here, never read.
 MAX_USD_PER_MILLION_TOKENS: Final = Decimal('1000')
 PRICE_DIGITS: Final = 12
+#: The most digits a price's whole part may have (``MAX_USD_PER_MILLION_TOKENS``'s), its leading zeros left out.
+WHOLE_DIGITS: Final = len(str(MAX_USD_PER_MILLION_TOKENS))
 #: The pages followed at most (filtered to one model, a region has 10 rows: one page of ``PAGE_SIZE``).
 MAX_PAGES: Final = 3
 PAGE_SIZE: Final = 100
@@ -255,21 +257,18 @@ def _price(row: Mapping[str, Any], usage_type: str) -> Decimal:
         raise _off_shape(failed.why) from failed
 
 
-def _places(price: Decimal) -> int:
-    """The digits a finite ``price`` has after the point, its trailing zeros left out, counted from its digits (never
-    ``normalize()``, which rounds to the context's 28 digits); a whole number's count is 0 or below."""
-    _, digits, exponent = price.as_tuple()
-    zeros = len(digits) - len(''.join(map(str, digits)).rstrip('0'))
-    return -(int(exponent) + zeros)
-
-
 def _figure(raw: object, what: str) -> Decimal:
-    """``raw`` as a price: a number, 0 < price <= ``MAX_USD_PER_MILLION_TOKENS`` (checked first, so no figure past it
-    is ever computed with), at most ``PRICE_DIGITS`` digits after the point; else ``ReadFailed`` naming ``what``."""
+    """``raw`` as a price: a number, 0 < price <= ``MAX_USD_PER_MILLION_TOKENS``, at most ``PRICE_DIGITS`` digits
+    after the point; else ``ReadFailed`` naming ``what``. Its digits are counted in the text first, leading and
+    trailing zeros left out, so no figure past them is ever a ``Decimal``: the pure-Python ``decimal`` (an interpreter
+    built without ``_decimal``, as setup-python's 3.15 is) refuses more than 4,300 digits with a ``ValueError``."""
     if not isinstance(raw, str) or not FIGURE.match(raw):
         raise ReadFailed(f'{what} is priced at {_quoted(raw)}, not a number')
-    price = Decimal(raw)
-    if not Decimal(0) < price <= MAX_USD_PER_MILLION_TOKENS or _places(price) > PRICE_DIGITS:
+    whole, _, fraction = raw.partition('.')
+    whole, fraction = whole.lstrip('0'), fraction.rstrip('0')
+    price = (Decimal(f'{whole or "0"}.{fraction or "0"}')
+             if len(whole) <= WHOLE_DIGITS and len(fraction) <= PRICE_DIGITS else None)
+    if price is None or not Decimal(0) < price <= MAX_USD_PER_MILLION_TOKENS:
         raise ReadFailed(f'{what} is priced at {_quoted(raw)}, not 0 to {MAX_USD_PER_MILLION_TOKENS} with at most '
                          f'{PRICE_DIGITS} digits after the point')
     return price

@@ -404,6 +404,12 @@ def _bundle_with(role: str, **skill: Any) -> bytes:
     return json.dumps(bundle).encode()
 
 
+def _old_bundle_without_history(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Arm Old's bundle as the tree's, for a test of something else: a depth-1 clone (CI's checkout) holds no
+    ``OLD_COMMIT``, so the real read refuses the run first (the read itself is tested on its own below)."""
+    monkeypatch.setattr(drive, 'old_bundle_bytes', lambda _repository: bundle_path().read_bytes())
+
+
 def test_arm_old_runs_the_skills_of_the_bundle_git_holds_and_names_it_in_every_session(tmp_path: Path,
                                                                                      monkeypatch: pytest.MonkeyPatch):
     old = _bundle_with('fixer', version=99, model=HAIKU)
@@ -971,6 +977,7 @@ def test_the_old_bundle_that_cannot_be_written_says_the_new_ledger_was_started(t
         raise PermissionError(13, 'Permission denied')
 
     monkeypatch.setattr(drive, '_fresh', cannot)
+    _old_bundle_without_history(monkeypatch)
     said: list[str] = []
     code, _out = _drive(tmp_path, '--arm', 'old', '--cap-usd', '10', client=Counted(), say=said.append)
     assert (code, 'the ledger was started' in said[-1]) == (drive.EXIT_REFUSED, True)
@@ -1171,6 +1178,7 @@ def test_the_command_leaves_its_ledger_and_its_own_files_out_of_the_trees_hash(t
         return {'commit': '0' * 40, 'changes': False, 'run_code_changes_sha256': str(len(skipped))}
 
     monkeypatch.setattr(drive, 'tree_state', recorded)
+    _old_bundle_without_history(monkeypatch)
     _code, out = _drive(tmp_path, '--arm', 'old', '--cap-usd', '10', client=Counted())
     want = {tmp_path / 'ledger.jsonl', tmp_path / 'out.json', tmp_path / 'out.json.partial',
             tmp_path / 'out.old-bundle.json'}

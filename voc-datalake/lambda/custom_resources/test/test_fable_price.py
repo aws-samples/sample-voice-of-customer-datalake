@@ -9,6 +9,7 @@ Fake clients throughout: no network, no AWS call.
 """
 from __future__ import annotations
 
+import _pydecimal
 import copy
 import json
 import logging
@@ -778,6 +779,22 @@ def test_a_figure_off_its_shape_is_a_lasting_failure(figure: str, said: str) -> 
     assert record['why'].startswith(f'{INPUT} is priced at ')
     assert record['why'].endswith(said)
 
+
+@pytest.mark.parametrize(('figure', 'read'), [
+    ('1' + '0' * 1_000_000, PAST), ('0' * 1_000_000 + '8', '8'), ('8.' + '0' * 1_000_000, '8'),
+], ids=['past-the-exponent-range', 'leading-zeros', 'trailing-zeros'])
+def test_a_long_figure_reads_alike_on_the_pure_python_decimal(monkeypatch: pytest.MonkeyPatch, figure: str,
+                                                               read: str) -> None:
+    # (setup-python's 3.15 builds have no _decimal, so decimal is _pydecimal there, whose Decimal() of more than 4,300
+    # digits is a ValueError: the figure's digits are counted in its text before it is ever a Decimal; `read` is the
+    # price read, or the end of the why)
+    monkeypatch.setattr(resource, 'Decimal', _pydecimal.Decimal)
+    monkeypatch.setattr(resource, 'MAX_USD_PER_MILLION_TOKENS', _pydecimal.Decimal('1000'))
+    try:
+        got: object = resource._text(resource._figure(figure, INPUT))
+    except resource.ReadFailed as failed:
+        got = failed.why[-len(PAST):]
+    assert got == read
 
 def test_a_kept_read_published_at_no_real_time_is_kept_none(caplog: pytest.LogCaptureFixture) -> None:
     stored = {'published': '2026-13-45T25:61:61Z', 'prices': {FABLE: {'input': '9', 'output': '45'}}}
