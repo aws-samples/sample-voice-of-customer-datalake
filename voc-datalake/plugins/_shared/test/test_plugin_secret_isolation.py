@@ -170,8 +170,10 @@ import pytest
 import shared.aws as shared_aws
 from _shared import base_ingestor, base_webhook, plugin_secrets
 from _shared.plugin_secrets import filter_plugin_secrets, plugin_secret_prefix
+from _shared.test.workspace_fixtures import SCOPE, SECRET_NAME, WS
 from shared.exceptions import ConfigurationError, SecretUnreadableError
 from shared.plugin_identity import PLUGIN_IDENTIFIER_RULES, is_valid_plugin_identifier
+from shared.ws_repo import WorkspaceScope
 
 # The identity these tests run as — read from the same module attribute the base
 # classes read, so a rename of the env plumbing cannot leave this file asserting
@@ -201,6 +203,10 @@ FOREIGN_ONLY_SECRET = {
     UNPREFIXED_KEY: UNPREFIXED_VALUE,
 }
 
+# A secret whose body is valid JSON but not an object: a human wrote the wrong thing, the counted misconfiguration
+# on both paths (in a workspace a plain namespace miss is credentials not saved yet, and is not counted).
+NOT_AN_OBJECT_SECRET = [OTHER_PLUGIN_VALUE]
+
 # A malformed identity (uppercase, refused by the character class) paired with a
 # payload that DOES carry keys under the prefix it would produce, so the identity
 # guard is observable as raise-vs-return rather than only through a message.
@@ -215,12 +221,14 @@ MALFORMED_ID_MATCHING_SECRET = {
 }
 
 
-def _make_ingestor(execution_id=None):
+def _make_ingestor(execution_id=None, scope: WorkspaceScope | None = SCOPE):
+    """A run in ``SCOPE`` (its plugin's parameters, read through the plugins' double, plugins/conftest.py), or
+    deployment-wide with ``scope=None`` (the shared secret)."""
     class _Ingestor(base_ingestor.BaseIngestor):
         def fetch_new_items(self):
             yield from []
 
-    return _Ingestor(execution_id=execution_id)
+    return _Ingestor(scope, execution_id=execution_id)
 
 
 def _make_webhook():
@@ -506,15 +514,29 @@ class TestBothBaseClassesFailClosed:
         with pytest.raises(ConfigurationError):
             self._webhook_with(payload)
 
-    def test_an_unconfigured_secrets_arn_still_yields_an_empty_config(self):
-        """The one case that is NOT a namespace miss: no ARN means no secret was
+    def test_an_unconfigured_secret_name_still_yields_an_empty_config(self):
+        """The one case that is NOT a namespace miss: no secret prefix (the ingestor's
+        workspace secrets) or no ARN (the webhook's shared secret) means no secret was
         read at all, so there is nothing to over-share. Kept a warning so a local
         or partially-wired invocation is not turned into a hard failure by this
-        change. Both base classes read the ARN through `_shared.plugin_secrets`, so
-        patching it there covers each."""
-        with patch('_shared.plugin_secrets.SECRETS_ARN', ''):
+        change. The webhook reads the ARN through `_shared.plugin_secrets`, as the
+        ingestor's deployment-wide run does, so patching it there covers each."""
+        with patch('_shared.base_ingestor.WORKSPACE_PARAMETER_PREFIX', ''):
             assert self._ingestor_with({'unused': 'never-read'}).secrets == {}
+        with patch('_shared.plugin_secrets.SECRETS_ARN', ''):
             assert self._webhook_with({'unused': 'never-read'}).secrets == {}
+
+    @patch('_shared.base_ingestor.get_dynamodb_resource', new=MagicMock())
+    @patch('_shared.base_ingestor.get_s3_client', new=MagicMock())
+    @patch('_shared.base_ingestor.get_sqs_client', new=MagicMock())
+    def test_the_ingestor_reads_only_its_workspaces_secret(self):
+        """Per-workspace credentials (decision 19): the name is the run's scope's and its plugin's parameter, never the
+        shared secret's."""
+        with patch('_shared.plugin_secrets.get_secret', return_value=MIXED_SECRET) as get_secret:
+            _make_ingestor()
+
+        get_secret.assert_called_once_with(SECRET_NAME)
+        assert WS in SECRET_NAME
 
 
 class TestOneImplementationOfTheBoundary:
@@ -660,7 +682,7 @@ class TestTheOnlyOptOutIsOverridingLoadSecrets:
                 yield from []
 
         with pytest.raises(ConfigurationError) as raised:
-            _NeverReadsSecrets()
+            _NeverReadsSecrets(SCOPE)
 
         assert PREFIX in str(raised.value)
         # And it did not quietly receive the other plugin's credentials instead.
@@ -689,7 +711,7 @@ class TestTheOnlyOptOutIsOverridingLoadSecrets:
             def fetch_new_items(self):
                 yield from []
 
-        assert _OptsOut().secrets == {}
+        assert _OptsOut(SCOPE).secrets == {}
 
 
 class TestATransientReadFailureIsRetryable:
@@ -705,7 +727,9 @@ class TestATransientReadFailureIsRetryable:
 
     Driven through the real `get_secret` and a stubbed Secrets Manager client
     rather than a patched `get_secret`, deliberately: the cache is the subject, and
-    patching the function that holds it removes the thing under test.
+    patching the function that holds it removes the thing under test. The ingestor
+    runs deployment-wide here: the cache is the shared secret's (a run in a
+    workspace reads its plugin's parameters fresh every time, decision 19).
     """
 
     @staticmethod
@@ -734,7 +758,7 @@ class TestATransientReadFailureIsRetryable:
             # the breaker classifies the error, and an unpatched breaker reaches real
             # DynamoDB (see plugins/conftest.py::no_real_aws_calls).
             mock_dynamo.return_value.Table.return_value = MagicMock()
-            construct = _make_ingestor if kind == 'ingestor' else _make_webhook
+            construct = (lambda: _make_ingestor(scope=None)) if kind == 'ingestor' else _make_webhook
 
             # First invocation: the read fails, `get_secret` returns {} and caches
             # it, and construction refuses to proceed on an empty secret.
@@ -765,8 +789,8 @@ class TestATransientReadFailureIsRetryable:
                 patch('_shared.base_ingestor.get_s3_client'), \
                 patch('_shared.base_ingestor.get_sqs_client'):
             mock_dynamo.return_value.Table.return_value = MagicMock()
-            _make_ingestor()
-            _make_ingestor()
+            _make_ingestor(scope=None)
+            _make_ingestor(scope=None)
 
         assert client.get_secret_value.call_count == 1
 
@@ -856,18 +880,21 @@ class TestAConstructionFailureIsReported:
         assert [type(error).__name__] in written, written
 
     def test_the_run_record_is_addressed_by_this_execution(self):
-        """The record the UI polls, not just any record: `run_source` keys it
-        `SOURCE_RUN#<source>` / `<execution_id>`, and a write to a different sort
-        key would leave the polled one at 'running' while this test passed."""
+        """The record of this run, not just any record: it is keyed
+        `WS#{ws}#SOURCE_RUN#<source>` / `<execution_id>` in the run's workspace, and
+        a write to a different sort key would leave it at 'running' while this test
+        passed."""
         _, table, _, _ = self._construct(FOREIGN_ONLY_SECRET, self.EXECUTION_ID)
 
         keys = [call.kwargs.get('Key') for call in table.update_item.call_args_list]
-        assert {'pk': f'SOURCE_RUN#{PLUGIN_ID}', 'sk': self.EXECUTION_ID} in keys
+        assert {'pk': f'WS#{WS}#SOURCE_RUN#{PLUGIN_ID}', 'sk': self.EXECUTION_ID} in keys
 
-    def test_a_namespace_miss_records_a_circuit_breaker_failure(self):
-        """Otherwise a plugin broken this way never auto-disables its schedule —
-        it just fails every fifteen minutes forever."""
-        _, _, record_failure, _ = self._construct(FOREIGN_ONLY_SECRET, self.EXECUTION_ID)
+    def test_a_misconfiguration_records_a_circuit_breaker_failure(self):
+        """Otherwise a plugin broken this way never stops in its workspace —
+        it just fails every fifteen minutes forever. (A secret that is not a JSON
+        object: in a workspace a plain namespace miss is credentials not saved yet,
+        ``WorkspaceCredentialsNotSet``, which is not counted; test_base_ingestor.py.)"""
+        _, _, record_failure, _ = self._construct(NOT_AN_OBJECT_SECRET, self.EXECUTION_ID)
 
         assert record_failure.call_args_list, 'the circuit breaker saw nothing'
 
@@ -949,7 +976,7 @@ class TestAConstructionFailureIsReported:
                 patch('_shared.circuit_breaker.get_dynamodb_resource',
                       side_effect=Exception('resource construction failed')), \
                 pytest.raises(Exception, match='resource construction failed'):
-            base_ingestor.CircuitBreaker(PLUGIN_ID).record_failure('boom')
+            base_ingestor.CircuitBreaker(PLUGIN_ID, SCOPE).record_failure('boom')
 
     def test_the_report_does_not_replace_the_error_the_operator_needs(self):
         """The reporting runs while a ConfigurationError is propagating. If a
@@ -972,7 +999,8 @@ class TestAConstructionFailureIsReported:
             with pytest.raises(ConfigurationError) as excinfo:
                 _make_ingestor()
 
-        assert PREFIX in str(excinfo.value)
+        # The plugin whose credentials were expected (in a workspace, its parameters are named by it).
+        assert PLUGIN_ID in str(excinfo.value)
 
     def test_the_control_a_successful_construction_reports_nothing(self):
         """Non-vacuity: an unconditional error write would satisfy every
@@ -1051,17 +1079,17 @@ class TestAnUnreadableSecretIsNotAPluginFailure:
             'five in one window disable the schedule of a plugin that is fine'
         )
 
-    def test_the_control_a_namespace_miss_still_is_counted(self):
+    def test_the_control_a_misconfiguration_still_is_counted(self):
         """Non-vacuity, and the property the exemption must not cost: the breaker
-        still fires for a genuine misconfiguration. Without this, dropping
+        still fires for a genuine misconfiguration (here a secret that is not a JSON
+        object; deployment-wide a namespace miss is one too). Without this, dropping
         `record_failure` altogether — or widening the exemption to every
         `ConfigurationError` — passes the assertion above while removing the
         auto-disable entirely, which is a defect in the opposite direction."""
-        _, _, record_failure, _ = self._construct(FOREIGN_ONLY_SECRET, self.EXECUTION_ID)
+        _, _, record_failure, _ = self._construct(NOT_AN_OBJECT_SECRET, self.EXECUTION_ID)
 
         assert record_failure.call_args_list, (
-            'a namespace miss is a misconfiguration and retrying it forever is what '
-            'the breaker exists to stop'
+            'a misconfiguration is retried forever unless the breaker stops it'
         )
 
     def test_a_non_object_payload_is_not_the_unreadable_type(self):

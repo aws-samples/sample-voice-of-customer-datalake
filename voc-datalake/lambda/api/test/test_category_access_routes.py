@@ -6,6 +6,7 @@ from typing import Any, ClassVar
 from unittest.mock import MagicMock, patch
 
 import pytest
+from admin_live import a_live_project_for_admins  # noqa: F401  (autouse: a live project for admins, 7.197.00)
 from category_access_fixtures import (
     CATEGORIES_CONFIG,
     RESTRICTED_CLAIMS,
@@ -212,6 +213,7 @@ class TestProjectJobsCaptureScope:
         # The project-exists read before every job row is covered by test_project_jobs_access.py
         # against moto; here it is doubled so only the scope capture is under test.
         with self._scoped_project(), \
+                patch('projects_handler.ensure_document_feedback'), \
                 patch('projects_handler.create_job', return_value=('job-1', {})) as create_job, \
                 patch('projects_handler.invoke_lambda_async') as invoke_async, \
                 patch.dict('os.environ', {'RESEARCH_STATE_MACHINE_ARN': '', 'DOCUMENT_STATE_MACHINE_ARN': ''}), \
@@ -271,7 +273,7 @@ class TestProjectJobsCaptureScope:
         assert config['category_scope'] == self.EXPECTED
         # The worker reads under the stored scope, never one the body forged.
         with patch(f'projects.{target}', return_value={}) as assist:
-            projects_handler.ASSIST_WORK[job_type].run(config)
+            projects_handler.ASSIST_WORK[job_type].run(config, None)
         assert assist.call_args.kwargs['category_scope'] == self.EXPECTED
 
 
@@ -281,11 +283,11 @@ class TestSyncProjectReadsIgnoreAForgedScope:
         caller_scope = {'all': False, 'categories': ['delivery']}
         forged = {'days': 7, 'category_scope': {'all': True, 'categories': []}}
         with patch('projects.get_feedback_context', return_value=[]) as fetch:
-            projects.get_scoped_feedback_context(forged, 10, caller_scope)
+            projects.get_scoped_feedback_context(forged, 10, caller_scope, workspace=None)
         assert fetch.call_args.args[0] == {'days': 7, 'date_basis': 'imported', 'category_scope': caller_scope}
 
     def test_unscoped_reads_drop_a_forged_scope_too(self):
         import projects
         with patch('projects.get_feedback_context', return_value=[]) as fetch:
-            projects.get_scoped_feedback_context({'category_scope': {'all': True}}, 10, None)
+            projects.get_scoped_feedback_context({'category_scope': {'all': True}}, 10, None, workspace=None)
         assert fetch.call_args.args[0] == {'date_basis': 'imported'}

@@ -32,6 +32,7 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 from ballots_fixtures import conditional_check_failed
+from board_scope import deployment_board
 from boto3.dynamodb.conditions import Key
 from botocore.exceptions import ClientError
 from test_projects_prioritization_ballots import AXES, _save_as
@@ -361,3 +362,7 @@ class TestTheRowPayload:
 
     def test_the_stored_instant_is_published(self):
         assert _row_payload({'created_at': '2026-01-01'})['created_at'] == '2026-01-01'
+
+
+#: The board's helpers called outside a request act on the deployment's board (board_scope.py, 3h-S3c).
+_the_deployments_board = deployment_board

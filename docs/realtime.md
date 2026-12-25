@@ -1,7 +1,7 @@
 # Push notifications (AppSync Events)
 
 The browser learns that a long piece of work finished without waiting for its next poll. When an
-assist job or another long job ends (project jobs, category reprocess, erasure, imports, the morning brief),
+assist job or another long job ends (project jobs, category reprocess, erasure, a workspace export, imports, the morning brief),
 an assistant run that a reloaded tab is following ends, or an agent run or approved
 plan changes status, the Lambda that wrote the change sends one short notice to the person concerned
 over [AWS AppSync Events](https://docs.aws.amazon.com/appsync/latest/eventapi/event-api-welcome.html).
@@ -61,7 +61,8 @@ A job started by nobody (a schedule, an agent, a row from an older release witho
 | Research (`research_step_handler.py` save / error) | `research` | the job id, with `project_id` | `completed` / `failed` | `voc-research-step` | the job row's `initiated_by` |
 | Company persona jobs | as above | with `project_id: company_personas` | as above | the persona generator / importer | as above |
 | Category reprocess (`shared/reprocess_jobs.py` `finish_job`: finish, cancel, stale reclaim) | `category_reprocess` | `rp_…` | `completed` / `failed` / `partial` / `cancelled` | `voc-category-reprocess`, the settings API | the job row's `started_by_sub` |
-| Erasure (`voc-retention` erase mode, `jobs/retention/runs.py`) | `erasure` | `er_…` | `completed` / `failed` | `voc-retention` | the job row's `started_by_sub` (new in 6.04.00, never in the job view) |
+| Erasure (`voc-retention` erase mode, `jobs/retention/runs.py`) | `erasure` | `er_…` | `completed` / `failed` | `voc-retention` | the job row's `started_by_sub` (never in the job view) |
+| Workspace export (`POST /me/workspaces/current/export`, `lambda/jobs/workspace_export/handler.py`) | `workspace_export` | `ex_…` | `completed` / `failed` / `cancelled` | `voc-workspace-export` | the job row's `started_by_sub` |
 | S3 import reprocess run (`POST /s3-import/reprocess`) | `s3_import_reprocess` | the run id | `completed` / `error` | the `s3_import` ingestor | `started_by` in the ingestor's invoke event |
 | Manual-import parse (`POST /scrapers/manual/parse`) | `manual_import_parse` | the job id | `completed` / `failed` | `voc-manual-import-processor` | the job row's `started_by_sub` (never in the status view) |
 | Memory page import (`POST /memory/imports`) | `memory_import` | `imp_…` | `completed` | `voc-memory-extractor` (last chunk) | `notify` in the queue message, carried chunk to chunk; the import row keeps only its supporter hash |
@@ -69,7 +70,7 @@ A job started by nobody (a schedule, an agent, a row from an older release witho
 
 The voc-retention role (the only customer-data delete role, TENETS.md D5) gains only the publish grant and the
 endpoint read; nothing else on it changes. The `s3_import` ingestor runs on a dedicated role
-(`IngestorRoleS3Import`) since 6.04.00: its manifest declares `infrastructure.ingestor.jobNotices`, so the publish
+(`IngestorRoleS3Import`): its manifest declares `infrastructure.ingestor.jobNotices`, so the publish
 grant never lands on the role other plugins share.
 
 Every namespace runs the same subscribe handler (APPSYNC_JS, `lib/utils/realtime.ts`): a subscription is
@@ -92,7 +93,7 @@ to VocCoreStack's Event API (`grantRealtimePublish` sets it with the policy). Th
 
 | Namespace | Publishers |
 |---|---|
-| `jobs` | projects, settings, scrapers APIs and their assist twins; the four project job Lambdas; `voc-manual-import-processor` (VocApiStack); `voc-research-step`, `voc-category-reprocess`, `voc-retention`, `voc-memory-extractor`, `voc-briefing` (VocProcessingStack); the `s3_import` ingestor (VocIngestionStack, plugins with `jobNotices`) |
+| `jobs` | projects, settings, scrapers APIs and their assist twins; the four project job Lambdas; `voc-manual-import-processor` (VocApiStack); `voc-research-step`, `voc-category-reprocess`, `voc-retention`, `voc-workspace-export`, `voc-memory-extractor`, `voc-briefing` (VocProcessingStack); the `s3_import` ingestor (VocIngestionStack, plugins with `jobNotices`) |
 | `chat` | `voc-chat-stream` (VocApiStack) |
 | `runs` | `voc-agent-conductor` (VocProcessingStack) |
 
@@ -114,7 +115,7 @@ What uses it:
 | View | Without push (as before) | While subscribed |
 |---|---|---|
 | Assist jobs (`api/assistJobs.ts`) | poll every 1.5 s | poll at once on the job's notice; fallback poll every 10 s |
-| A feedback form's AI draft (`api/feedbackFormsDraftJob.ts`, docs/feedback-forms.md "AI drafts") | poll every 1.5 s, 3 minutes at most | read at once on the job's notice (the settings assist worker sends it); fallback poll every 10 s |
+| A feedback form's AI draft (`api/feedbackFormsDraftJob.ts`, docs/feedback-forms.md "AI drafts") | poll every 1.5 s, 3 minutes at most | read at once on the job's notice (the settings assist worker sends it to the starter's `/jobs/<sub>`, a draft started in a workspace too); fallback poll every 10 s |
 | A reloaded "still generating" assistant session (`assistant/runtime/followServerRun.ts`) | GET with backoff (1, 2, 3, then 5 s) | GET at once on the session notice; fallback GET every 15 s |
 | Agent runs, the agents list, plans (`realtime/session.ts`) | their own polling | the same polling, plus an immediate refresh of the named run / plan on its notice and of every agent and plan query on a reconnect |
 | Project jobs and the project (`pages/ProjectDetail/useProjectData.ts`), company persona jobs (`pages/Company/useCompanyPersonas.ts`) | poll every 3 s while a job runs | re-read on the project's job notice; a running job polled every 10 s |
@@ -149,4 +150,7 @@ connection minutes. Managed policies cost nothing. Nothing here is listed in
 
 Design references (Knowledge → Company → Design system, `pages/Company/DesignSystemSection.tsx`) still only poll
 every 5 s while one is read: the capture worker (VocIngestionStack) records no starter, so wiring it needs the
-settings route to pass one, the worker to publish and a dedicated grant, more than the few lines the others took.
+settings route to pass one, the worker to publish and a dedicated grant.
+
+A workspace's export card (`pages/WorkspaceSettings/WorkspaceExportCard.tsx`) polls every 5 s while an export runs;
+it does not listen for the `workspace_export` notice its worker sends.

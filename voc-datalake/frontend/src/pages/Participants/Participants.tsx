@@ -3,26 +3,28 @@
  * feedback — employees, paid participants, beta customers, sales colleagues — grouped in
  * lists, and the asks sent to them.
  *
- * Tabs (`?tab=lists|people|asks`, Lists is the default and no param, `useTabParam`): one top tab bar,
- * the Memory / Company recipe. "New ask" opens the composer from any tab.
+ * Tabs as paths (`/participants/lists` (`/participants` too), `/participants/people`, `/participants/asks`;
+ * utils/tabPaths.ts; an unknown tab is replaced by Lists): one top tab bar, the Memory / Company recipe. "New ask" opens the composer from any tab.
  *
  * @module pages/Participants
  */
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { IconTabs } from '../../components/IconTabs/IconTabs'
-import { Contact, List, Mail, Send } from 'lucide-react'
+import { Contact, List, Lock, Mail, Send } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
+import Notice from '../../components/Notice/Notice'
 import { PageTitle } from '../../components/PageTitle/PageTitle'
+import { useIsAdmin } from '../../store/authStore'
 import { useConfigStore } from '../../store/configStore'
 import AskComposer from './AskComposer'
 import AsksList from './AsksList'
 import ListsTab from './ListsTab'
 import PeopleTab from './PeopleTab'
-import { useTabParam } from './useTabParam'
-
-const PARTICIPANT_TABS = ['lists', 'people', 'asks'] as const
-type ParticipantTab = typeof PARTICIPANT_TABS[number]
+import { useTabPath } from '../../utils/tabPaths'
+import { PARTICIPANTS_PAGE, PARTICIPANT_TABS } from './participantsPaths'
+import type { ParticipantTab } from './participantsPaths'
+import DeploymentDataNotice from '../../workspace/DeploymentDataNotice'
 
 const TAB_ICONS: Readonly<Record<ParticipantTab, LucideIcon>> = { lists: List, people: Contact, asks: Mail }
 
@@ -43,11 +45,27 @@ function TabContent({ tab }: Readonly<{ tab: ParticipantTab }>) {
   }
 }
 
+/** A non-administrator's page (the owner's privacy fix, 12-02): the deployment's participants are an administrator's
+ * to read, so the page says so, with no tab, list, search or composer that could only be refused. */
+function AdminOnly() {
+  const { t } = useTranslation('participants')
+  return (
+    <div className="max-w-5xl mx-auto min-w-0 w-full space-y-4 sm:space-y-6">
+      <PageTitle title={t('page.title')} subtitle={t('page.subtitle')} />
+      <Notice variant="banner" tone="warn" role="alert" icon={Lock} text={t('errors.adminOnly')} />
+    </div>
+  )
+}
+
 export default function Participants() {
+  return useIsAdmin() ? <ParticipantsPage /> : <AdminOnly />
+}
+
+function ParticipantsPage() {
   const { t } = useTranslation('participants')
   const { config } = useConfigStore()
   const configured = Boolean(config.apiEndpoint)
-  const [tab, setTab] = useTabParam(PARTICIPANT_TABS)
+  const [tab, setTab] = useTabPath(PARTICIPANTS_PAGE)
   const [composing, setComposing] = useState(false)
 
   return (
@@ -60,6 +78,7 @@ export default function Participants() {
           </button>
         ) : null}
       </div>
+      <DeploymentDataNotice />
 
       <IconTabs tabs={PARTICIPANT_TABS} active={tab} icons={TAB_ICONS} label={t('page.title')}
         labelOf={(id) => <TabLabel tab={id} />} onSelect={setTab} />

@@ -102,6 +102,37 @@ test('every Node-side request in lib/ and tests/ goes through e2eFetch', () => {
   expect(offenders).toStrictEqual([])
 })
 
+/**
+ * Lines whose `expect: [...]` list (the expected refusals a request declares, `expectedStatusToken`) holds a status
+ * literal that is not a 4xx. Such a request throws before it is sent ("an expected status must be a 4xx"), so the
+ * spec fails at that call, not at its own check: a success is asserted on the response, never declared here. It
+ * reads one line at a time and sees literals only: a list spread over lines, or a status held in a constant, is left
+ * to the helper's own throw. A `//` after a space or at the line's start is a comment (a URL's `//` is not).
+ */
+function nonRefusalExpects(source: string): string[] {
+  return source.split('\n').flatMap((line, i) => {
+    const code = line.replace(/(^|\s)\/\/.*$/, '')
+    const lists = [...code.matchAll(/\bexpect:\s*\[([^\]]*)\]/g)].map((m) => m[1] ?? '')
+    const statuses = lists.flatMap((list) => [...list.matchAll(/\b\d{3}\b/g)].map((m) => Number(m[0])))
+    return statuses.some((status) => status < 400 || status > 499) ? [`${String(i + 1)}: ${line.trim()}`] : []
+  })
+}
+
+test('the expected-status guard flags a non-4xx literal only', () => {
+  expect(nonRefusalExpects("await e2eFetch(url, init, { expect: [201] })")).toHaveLength(1)
+  expect(nonRefusalExpects("{ expect: [404, 500] }")).toHaveLength(1)
+  expect(nonRefusalExpects("await e2eFetch('http://h/x', {}, { expect: [201] })")).toHaveLength(1)
+  expect(nonRefusalExpects("await e2eFetch(url) // was { expect: [201] }")).toStrictEqual([])
+  expect(nonRefusalExpects("{ expect: [400] }\n{ expect: [role === 'admin' ? 400 : 403] }\nexpect(r.status).toBe(201)"))
+    .toStrictEqual([])
+})
+
+test('every expected status a request in lib/ or tests/ declares is a 4xx', () => {
+  const offenders = ['lib', 'tests'].flatMap((dir) => sourcesUnder(path.join(E2E_ROOT, dir)))
+    .flatMap((file) => nonRefusalExpects(fs.readFileSync(file, 'utf8')).map((hit) => `${path.relative(E2E_ROOT, file)}:${hit}`))
+  expect(offenders).toStrictEqual([])
+})
+
 test('every runner config tags its browser contexts', () => {
   const configs = fs.readdirSync(E2E_ROOT).filter((file) => /^playwright.*\.config\.ts$/.test(file))
   expect(configs.length).toBeGreaterThanOrEqual(5)

@@ -7,49 +7,84 @@ import { Template } from 'aws-cdk-lib/assertions';
 import * as dynamodb from 'aws-cdk-lib/aws-dynamodb';
 import * as iam from 'aws-cdk-lib/aws-iam';
 import { afterAll, describe, expect, it } from 'vitest';
+import { z } from 'zod';
 
-import { IamPolicySchema, TemplateResourcesSchema, type IamStatement } from '../test-support/iam-statements';
-import { cleanupAssemblyDirs, synthApp, SYNTH_TIMEOUT_MS } from '../test-support/synth-app';
+import { IamPolicySchema, statementsByRole, type IamStatement } from '../test-support/iam-statements';
+import { ENGINEERING_OFF } from '../test-support/engineering-template';
+import { cleanupAssemblyDirs, HARD_DELETE_BUILD, synthApp, SYNTH_TIMEOUT_MS } from '../test-support/synth-app';
 import {
   AUDIT_DENY_CHANGE_SID, AUDIT_DENY_OTHER_PARTITION_SID, AUDIT_DENY_WRITE_SID, applyAuditRowGuard, type NamedAuditWriter,
 } from './audit-row-guard';
 import { byCodeUnit } from './compare';
 
 const GUARDED_TABLES = ['AggregatesTable', 'ProjectsTable', 'ParticipantsTable', 'FeatureRequestsTable',
-  'ConversationsTable'] as const;
+  'ConversationsTable', 'WorkspacesTable'] as const;
 const WRITES = /^dynamodb:(PutItem|UpdateItem|DeleteItem|BatchWriteItem|\*)$/;
-const AUDIT_CONDITION = { 'ForAnyValue:StringLike': { 'dynamodb:LeadingKeys': ['AUDIT#*'] } };
+/** A workspace's own audit partitions in the tables it writes rows of (7.106.00: an accept's
+ *  `WS#{ws}#AUDIT#product_context`, lambda/shared/product_proposals.py `audit_pk`), one workspace id per pattern. */
+const WORKSPACE_AUDIT_PATTERN = `WS#ws_${'?'.repeat(26)}#AUDIT#*`;
+const AUDIT_CONDITION = { 'ForAnyValue:StringLike': { 'dynamodb:LeadingKeys': ['AUDIT#*', WORKSPACE_AUDIT_PATTERN] } };
 
-/** Table → the roles that may PUT an audit row there (the audit writers; the settings and Feedback Form APIs only
- *  `AUDIT#delete`). */
+/** IAM's StringLike on one key: `*` any run, `?` one character. */
+const iamLike = (pattern: string, key: string): boolean => new RegExp(`^${pattern
+  .replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*').replace(/\?/g, '.')}$`).test(key);
+
+describe('the workspace audit partition (7.106.00)', () => {
+  it('a workspace accept\'s audit key is an audit key the guard names, and no other workspace row is', () => {
+    // lambda/shared/product_proposals.py audit_pk(workspace=WorkspaceScope(ws)), pinned on the Python side too
+    // (lambda/shared/test/test_product_proposals.py).
+    const key = 'WS#ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8#AUDIT#product_context';
+    expect(AUDIT_CONDITION['ForAnyValue:StringLike']['dynamodb:LeadingKeys'].some((p) => iamLike(p, key))).toBe(true);
+    for (const other of ['WS#ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8#PROJECT#p1', 'AUDIX#x',
+      'WS#ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8#SOURCE#web#AUDIT#x']) {
+      expect(AUDIT_CONDITION['ForAnyValue:StringLike']['dynamodb:LeadingKeys'].some((p) => iamLike(p, other)))
+        .toBe(false);
+    }
+  });
+});
+
+/** Table → the roles that may PUT an audit row there (the audit writers; the settings API only `AUDIT#delete`, the
+ *  users API only `AUDIT#platform-admins`). */
 const AUDIT_WRITERS: Record<(typeof GUARDED_TABLES)[number], string[]> = {
-  AggregatesTable: ['VocApiStack/FeedbackFormLambdaRole', 'VocApiStack/SettingsLambdaRole',
-    'VocProcessingStack/RetentionWorkerRetentionRole'],
+  // The logs API since 7.77.00: the deployment's cleared validation trail (AUDIT#delete only).
+  AggregatesTable: ['VocApiStack/FeedbackFormLambdaRole', 'VocApiStack/LogsLambdaRole', 'VocApiStack/SettingsLambdaRole',
+    'VocApiStack/UsersLambdaRole', 'VocProcessingStack/RetentionWorkerRetentionRole',
+    // A workspace's hard delete: its tombstones (AUDIT#tombstone#* only, the one-partition Deny below).
+    'VocProcessingStack/WorkspaceDeleteWorkerDeleteRole'],
   ProjectsTable: ['VocApiStack/PersonaGeneratorRole', 'VocApiStack/ProjectsLambdaRole'],
-  ParticipantsTable: ['VocApiStack/EngagementLambdaRole'],
+  // voc-retention since 7.72.00 (projects 3g2): a participant's tombstone and delete record, its PutItem pinned to
+  // those two partitions (lib/stacks/retention-worker.ts).
+  // Since 7.84.00 also its reads policy, which holds the participants' update: named a writer of the same two
+  // partitions, so no Deny of it cancels the role's puts.
+  ParticipantsTable: ['VocApiStack/EngagementLambdaRole', 'VocProcessingStack/RetentionWorkerRetentionReadsPolicy',
+    'VocProcessingStack/RetentionWorkerRetentionRole'],
   FeatureRequestsTable: ['VocApiStack/EngagementLambdaRole'],
   ConversationsTable: ['VocApiStack/ChatLambdaRole'],
+  // A platform admin's entry, a workspace's creation and its membership changes (AUDIT#WS#<ws>); the users API a
+  // deleted user's membership removals (AUDIT#WS#* only); the stack's workspace-resolution policy a platform admin's
+  // entry from a domain API (AUDIT#WS#* only, lib/utils/workspace-resolution-grants.ts); the feedback forms a
+  // workspace form's form_deleted row (AUDIT#WS#* only, beside their own FORM# writes); every other role writing
+  // voc-workspaces (voc-retention's de-identification) gets the forge Deny.
+  // The projects API's pin form lookup policy (3h-S7): named a writer of AUDIT#WS#* only so that no forge Deny in it
+  // cancels the resolution policy's put the same role holds; it puts FORM#pf_ rows alone.
+  WorkspacesTable: ['VocApiStack/FeedbackFormLambdaRole', 'VocApiStack/PinFormLookupPolicy', 'VocApiStack/UsersLambdaRole',
+    'VocApiStack/WorkspaceResolutionPolicy', 'VocApiStack/WorkspacesLambdaRole',
+    // A trial's end (7.71.00): its trial_paused and plugin_disabled rows (AUDIT#WS#* only).
+    'VocProcessingStack/TrialExpiryRole',
+    // A workspace's hard delete: the platform's completed row (AUDIT#workspace-deletes only).
+    'VocProcessingStack/WorkspaceDeleteWorkerDeleteRole'],
 };
 
 type Statement = IamStatement;
 
-const synthed = synthApp();
+// The hard delete as the tests build it (refused to a deployment until the per-person export exists): its job is one
+// of the audit writers when it is built. Without the engineering agents: voc-engineering's writers, which the agents
+// (on by default) add, are read by the describe of their own below, on the default synth.
+const synthed = synthApp(ENGINEERING_OFF, undefined, HARD_DELETE_BUILD);
 afterAll(cleanupAssemblyDirs);
 
-/** `<Stack>/<RoleId>` → its default policy's statements. */
-function statementsByRole(): Map<string, Statement[]> {
-  const out = new Map<string, Statement[]>();
-  for (const stack of synthed.stackNames) {
-    for (const [id, resource] of Object.entries(TemplateResourcesSchema.parse(synthed.template(stack)).Resources)) {
-      const policy = IamPolicySchema.safeParse(resource);
-      if (!policy.success) continue;
-      const role = `${stack}/${id.replace(/DefaultPolicy[0-9A-F]{8}$/, '')}`;
-      out.set(role, [...(out.get(role) ?? []), ...policy.data.Properties.PolicyDocument.Statement]);
-    }
-  }
-  return out;
-}
-const byRole = statementsByRole();
+// Roles and customer-managed policies alike (the guard guards both, lib/utils/audit-row-guard.ts).
+const byRole = statementsByRole(synthed);
 
 /** The guarded tables a statement names (by logical id, in a GetAtt or an import). */
 const tablesOf = (statement: Statement): string[] =>
@@ -64,6 +99,20 @@ function writtenBy(statements: Statement[]): string[] {
 /** What {@link denied} answers when the role has no statement with that sid. */
 const NO_STATEMENT: Statement = { Action: [], Resource: undefined };
 const denied = (statements: Statement[], sid: string): Statement => statements.find((s) => s.Sid === sid) ?? NO_STATEMENT;
+
+/** `role`'s one-partition Deny, held to a Deny of the puts (put and batch-write) in voc-aggregates alone. */
+function aggregatesPutDeny(role: string): Statement {
+  const deny = denied(byRole.get(role) ?? [], AUDIT_DENY_OTHER_PARTITION_SID);
+  expect(deny.Effect).toBe('Deny');
+  expect(actionsOf(deny).sort(byCodeUnit)).toStrictEqual(['dynamodb:BatchWriteItem', 'dynamodb:PutItem']);
+  expect(tablesOf(deny)).toStrictEqual(['AggregatesTable']);
+  return deny;
+}
+/** `role`'s limits of its audit rows to their own partitions: the guarded tables each names, and its condition. */
+const partitionLimits = (role: string) => (byRole.get(role) ?? [])
+  .filter((s) => (s.Sid ?? '').startsWith(AUDIT_DENY_OTHER_PARTITION_SID))
+  .map((s) => ({ tables: tablesOf(s), condition: s.Condition }))
+  .sort((a, b) => byCodeUnit(a.tables.join(), b.tables.join()));
 
 describe('audit rows (AUDIT#*) across every stack', () => {
   const writers = [...byRole].filter(([, statements]) => writtenBy(statements).length > 0);
@@ -104,35 +153,194 @@ describe('audit rows (AUDIT#*) across every stack', () => {
     expect(deny.Condition).toStrictEqual(AUDIT_CONDITION);
   });
 
-  it.each(['VocApiStack/SettingsLambdaRole', 'VocApiStack/FeedbackFormLambdaRole'])(
-    '%s may put only AUDIT#delete in voc-aggregates (no retention row, no tombstone)', (role) => {
-    const deny = denied(byRole.get(role) ?? [], AUDIT_DENY_OTHER_PARTITION_SID);
-    expect(deny.Effect).toBe('Deny');
-    expect(actionsOf(deny).sort(byCodeUnit)).toStrictEqual(['dynamodb:BatchWriteItem', 'dynamodb:PutItem']);
-    expect(tablesOf(deny)).toStrictEqual(['AggregatesTable']);
+  it.each([
+    ['VocApiStack/UsersLambdaRole', 'AUDIT#platform-admins'],
+  ])('%s may put only %s in voc-aggregates (no retention row, no tombstone, no other audit)', (role, partition) => {
+    const deny = aggregatesPutDeny(role);
     expect(deny.Condition).toStrictEqual({ ...AUDIT_CONDITION,
-      'ForAnyValue:StringNotEquals': { 'dynamodb:LeadingKeys': ['AUDIT#delete'] } });
+      'ForAnyValue:StringNotEquals': { 'dynamodb:LeadingKeys': [partition] } });
   });
 
-  it('only the settings and Feedback Form APIs carry a one-partition deny', () => {
+  // 7.122.00: also the changes of a scope's default PII policy, the deployment's AUDIT#source_default and a
+  // workspace's WS#{ws}#AUDIT#source_default (one workspace id per pattern), so a pattern's StringNotLike. 7.618.00: an
+  // admin's Check again of the models (AUDIT#model_check).
+  it('the settings API may put only AUDIT#delete, the source default\'s and the model check\'s audit rows in voc-aggregates', () => {
+    const deny = aggregatesPutDeny('VocApiStack/SettingsLambdaRole');
+    expect(deny.Condition).toStrictEqual({ ...AUDIT_CONDITION, 'ForAnyValue:StringNotLike': {
+      'dynamodb:LeadingKeys': ['AUDIT#delete', 'AUDIT#source_default', `WS#ws_${'?'.repeat(26)}#AUDIT#source_default`,
+        'AUDIT#model_check'] } });
+  });
+
+  it('the settings API\'s own partitions are the ones its Deny lets through, and no other audit key is', () => {
+    const deny = denied(byRole.get('VocApiStack/SettingsLambdaRole') ?? [], AUDIT_DENY_OTHER_PARTITION_SID);
+    const own = z.object({ 'ForAnyValue:StringNotLike': z.object({ 'dynamodb:LeadingKeys': z.array(z.string()) }) })
+      .parse(deny.Condition)['ForAnyValue:StringNotLike']['dynamodb:LeadingKeys'];
+    const deniedPut = (key: string) => AUDIT_CONDITION['ForAnyValue:StringLike']['dynamodb:LeadingKeys']
+      .some((pattern) => iamLike(pattern, key)) && !own.some((pattern) => iamLike(pattern, key));
+    for (const key of ['AUDIT#delete', 'AUDIT#source_default', 'WS#ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8#AUDIT#source_default',
+      'AUDIT#model_check']) {
+      expect(deniedPut(key), key).toBe(false);
+    }
+    for (const key of ['AUDIT#retention', 'AUDIT#tombstone#web', 'AUDIT#source_defaults', 'AUDIT#model_checks',
+      'WS#ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8#AUDIT#product_context', 'WS#ws_short#AUDIT#source_default',
+      'WS#ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8#SOURCE#x#AUDIT#source_default']) {
+      expect(deniedPut(key) || !AUDIT_CONDITION['ForAnyValue:StringLike']['dynamodb:LeadingKeys']
+        .some((pattern) => iamLike(pattern, key)), key).toBe(true);
+    }
+    expect(deniedPut('AUDIT#retention')).toBe(true);
+    expect(deniedPut('WS#ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8#AUDIT#product_context')).toBe(true);
+  });
+
+  it('only the settings, users, logs and feedback-form APIs, the workspace-resolution and pin form lookup policies, voc-retention, the trial expiry and the workspace delete carry a one-partition deny', () => {
     const holders = [...byRole].filter(([, statements]) => denied(statements, AUDIT_DENY_OTHER_PARTITION_SID) !== NO_STATEMENT);
-    expect(holders.map(([role]) => role).sort(byCodeUnit))
-      .toStrictEqual(['VocApiStack/FeedbackFormLambdaRole', 'VocApiStack/SettingsLambdaRole']);
+    expect(holders.map(([role]) => role).sort(byCodeUnit)).toStrictEqual(['VocApiStack/FeedbackFormLambdaRole',
+      'VocApiStack/LogsLambdaRole', 'VocApiStack/PinFormLookupPolicy', 'VocApiStack/SettingsLambdaRole',
+      'VocApiStack/UsersLambdaRole', 'VocApiStack/WorkspaceResolutionPolicy',
+      'VocProcessingStack/RetentionWorkerRetentionReadsPolicy', 'VocProcessingStack/RetentionWorkerRetentionRole',
+      'VocProcessingStack/TrialExpiryRole', 'VocProcessingStack/WorkspaceDeleteWorkerDeleteRole']);
+  });
+
+  // (7.72.00; since 7.84.00 its reads policy too, which holds the participants' update: named a writer of the same two)
+  it.each(['VocProcessingStack/RetentionWorkerRetentionRole', 'VocProcessingStack/RetentionWorkerRetentionReadsPolicy'])(
+    '%s may put only a participant\'s tombstone and delete record in voc-participants', (holder) => {
+      expect(partitionLimits(holder)).toStrictEqual([
+        { tables: ['ParticipantsTable'], condition: { ...AUDIT_CONDITION,
+          'ForAnyValue:StringNotEquals': { 'dynamodb:LeadingKeys': ['AUDIT#tombstone#participant', 'AUDIT#delete'] } } },
+      ]);
+    });
+
+  it('the logs API puts only a deployment clear\'s AUDIT#delete in voc-aggregates (7.77.00)', () => {
+    expect(partitionLimits('VocApiStack/LogsLambdaRole')).toStrictEqual([
+      { tables: ['AggregatesTable'], condition: { ...AUDIT_CONDITION,
+        'ForAnyValue:StringNotEquals': { 'dynamodb:LeadingKeys': ['AUDIT#delete'] } } },
+    ]);
+  });
+
+  it('the feedback forms put only a deployment form\'s AUDIT#delete in voc-aggregates and AUDIT#WS#* in voc-workspaces', () => {
+    expect(partitionLimits('VocApiStack/FeedbackFormLambdaRole')).toStrictEqual([
+      { tables: ['AggregatesTable'], condition: { ...AUDIT_CONDITION,
+        'ForAnyValue:StringNotEquals': { 'dynamodb:LeadingKeys': ['AUDIT#delete'] } } },
+      { tables: ['WorkspacesTable'], condition: { ...AUDIT_CONDITION,
+        'ForAnyValue:StringNotLike': { 'dynamodb:LeadingKeys': ['AUDIT#WS#*'] } } },
+    ]);
+  });
+
+  it('the pin form lookup policy may put no audit row but AUDIT#WS#* in voc-workspaces, and changes none (3h-S7)', () => {
+    expect(partitionLimits('VocApiStack/PinFormLookupPolicy')).toStrictEqual([
+      { tables: ['WorkspacesTable'], condition: { ...AUDIT_CONDITION,
+        'ForAnyValue:StringNotLike': { 'dynamodb:LeadingKeys': ['AUDIT#WS#*'] } } },
+    ]);
+    const statements = byRole.get('VocApiStack/PinFormLookupPolicy') ?? [];
+    expect(denied(statements, AUDIT_DENY_CHANGE_SID)).not.toBe(NO_STATEMENT);
+    expect(denied(statements, AUDIT_DENY_WRITE_SID)).toBe(NO_STATEMENT);
+  });
+
+  it('the workspace delete puts only its tombstones in voc-aggregates and its completed rows in voc-workspaces', () => {
+    expect(partitionLimits('VocProcessingStack/WorkspaceDeleteWorkerDeleteRole')).toStrictEqual([
+      { tables: ['AggregatesTable'], condition: { ...AUDIT_CONDITION,
+        'ForAnyValue:StringNotLike': { 'dynamodb:LeadingKeys': ['AUDIT#tombstone#*'] } } },
+      { tables: ['WorkspacesTable'], condition: { ...AUDIT_CONDITION,
+        'ForAnyValue:StringNotEquals': { 'dynamodb:LeadingKeys': ['AUDIT#workspace-deletes'] } } },
+    ]);
+    // Its batch deletes, on WS#{one id}#* only, never reach an audit row: the change-Deny holds them too.
+    const statements = byRole.get('VocProcessingStack/WorkspaceDeleteWorkerDeleteRole') ?? [];
+    expect(actionsOf(denied(statements, AUDIT_DENY_CHANGE_SID)).sort(byCodeUnit))
+      .toStrictEqual(['dynamodb:BatchWriteItem', 'dynamodb:DeleteItem', 'dynamodb:UpdateItem']);
+  });
+
+  // The data-path and operator APIs that resolve X-Workspace-Id (7.04.00) put a platform admin's entry row through
+  // the stack's one workspace-resolution policy, which carries the voc-workspaces Denies (below); their own policies
+  // write nothing there, so they carry no voc-workspaces one-partition Deny of their own.
+  it.each(['VocApiStack/MetricsLambdaRole', 'VocApiStack/FeedbackEditLambdaRole', 'VocApiStack/IntegrationsLambdaRole',
+    'VocApiStack/ScrapersLambdaRole', 'VocApiStack/ManualImportLambdaRole', 'VocApiStack/S3ImportLambdaRole',
+    'VocApiStack/DataExplorerLambdaRole'])(
+    '%s carries no voc-workspaces audit Deny of its own (the workspace-resolution policy does)',
+    (role) => {
+      const other = denied(byRole.get(role) ?? [], AUDIT_DENY_OTHER_PARTITION_SID);
+      expect(other === NO_STATEMENT || !tablesOf(other).includes('WorkspacesTable')).toBe(true);
+    },
+  );
+
+  it('the workspace-resolution policy may put only AUDIT#WS#* rows in voc-workspaces and change or remove none', () => {
+    const statements = byRole.get('VocApiStack/WorkspaceResolutionPolicy') ?? [];
+    const other = denied(statements, AUDIT_DENY_OTHER_PARTITION_SID);
+    expect(tablesOf(other)).toStrictEqual(['WorkspacesTable']);
+    expect(other.Condition).toStrictEqual({ ...AUDIT_CONDITION,
+      'ForAnyValue:StringNotLike': { 'dynamodb:LeadingKeys': ['AUDIT#WS#*'] } });
+    const change = denied(statements, AUDIT_DENY_CHANGE_SID);
+    expect(tablesOf(change)).toContain('WorkspacesTable');
+    expect(actionsOf(change).sort(byCodeUnit))
+      .toStrictEqual(['dynamodb:BatchWriteItem', 'dynamodb:DeleteItem', 'dynamodb:UpdateItem']);
+  });
+
+  it('the users API may not change or remove a platform-admin or a workspace audit row', () => {
+    const deny = denied(byRole.get('VocApiStack/UsersLambdaRole') ?? [], AUDIT_DENY_CHANGE_SID);
+    expect({ effect: deny.Effect, actions: actionsOf(deny).sort(byCodeUnit), tables: tablesOf(deny) }).toStrictEqual({
+      effect: 'Deny', actions: ['dynamodb:BatchWriteItem', 'dynamodb:DeleteItem', 'dynamodb:UpdateItem'],
+      tables: ['AggregatesTable', 'WorkspacesTable'],
+    });
+  });
+
+  it('the users API may put only AUDIT#WS#* rows in voc-workspaces (a pattern: StringNotLike)', () => {
+    const deny = denied(byRole.get('VocApiStack/UsersLambdaRole') ?? [], `${AUDIT_DENY_OTHER_PARTITION_SID}2`);
+    expect(deny.Effect).toBe('Deny');
+    expect(actionsOf(deny).sort(byCodeUnit)).toStrictEqual(['dynamodb:BatchWriteItem', 'dynamodb:PutItem']);
+    expect(tablesOf(deny)).toStrictEqual(['WorkspacesTable']);
+    expect(deny.Condition).toStrictEqual({ ...AUDIT_CONDITION,
+      'ForAnyValue:StringNotLike': { 'dynamodb:LeadingKeys': ['AUDIT#WS#*'] } });
+  });
+
+  it('voc-retention may not put, change or remove an audit row in voc-workspaces (it de-identifies members only)', () => {
+    // Its membership update lives in its reads policy since 7.84.00, which the guard guards in itself; its role writes
+    // voc-workspaces no more.
+    const deny = denied(byRole.get('VocProcessingStack/RetentionWorkerRetentionReadsPolicy') ?? [], AUDIT_DENY_WRITE_SID);
+    expect(tablesOf(deny)).toContain('WorkspacesTable');
+    expect(actionsOf(deny)).toContain('dynamodb:PutItem');
+    expect(writtenBy(byRole.get('VocProcessingStack/RetentionWorkerRetentionRole') ?? [])).not.toContain('WorkspacesTable');
+  });
+
+  it('the workspaces API may not change or remove an entry audit row in voc-workspaces', () => {
+    const statements = byRole.get('VocApiStack/WorkspacesLambdaRole') ?? [];
+    const deny = denied(statements, AUDIT_DENY_CHANGE_SID);
+    expect({ effect: deny.Effect, actions: actionsOf(deny).sort(byCodeUnit), tables: tablesOf(deny) }).toStrictEqual({
+      effect: 'Deny', actions: ['dynamodb:BatchWriteItem', 'dynamodb:DeleteItem', 'dynamodb:UpdateItem'],
+      tables: ['WorkspacesTable'],
+    });
+    expect(deny.Condition).toStrictEqual(AUDIT_CONDITION);
+    // Its export routes write their job and lock rows in voc-aggregates, where it writes no audit row: it may
+    // forge, change or remove none there (lib/stacks/api-workspace-export.ts).
+    expect(tablesOf(denied(statements, AUDIT_DENY_WRITE_SID))).toStrictEqual(['AggregatesTable']);
+  });
+
+  it('the export job may not put, change or remove an audit row in voc-aggregates, and writes no other guarded table', () => {
+    const statements = byRole.get('VocProcessingStack/WorkspaceExportWorkerExportRole') ?? [];
+    expect(writtenBy(statements)).toStrictEqual(['AggregatesTable']);
+    expect(tablesOf(denied(statements, AUDIT_DENY_WRITE_SID))).toStrictEqual(['AggregatesTable']);
+    expect(denied(statements, AUDIT_DENY_CHANGE_SID)).toBe(NO_STATEMENT);
   });
 
   it('leaves a read-only role alone', () => {
-    // The metrics API only reads voc-aggregates, so it holds no audit Deny at all.
-    expect(denied(byRole.get('VocApiStack/MetricsLambdaRole') ?? [], AUDIT_DENY_CHANGE_SID)).toBe(NO_STATEMENT);
+    // A role that writes none of the audit tables holds no audit Deny at all.
+    const readOnly = [...byRole].filter(([, statements]) => writtenBy(statements).length === 0);
+    expect(readOnly.length).toBeGreaterThan(0);
+    expect(readOnly.filter(([, statements]) => denied(statements, AUDIT_DENY_CHANGE_SID) !== NO_STATEMENT
+      || denied(statements, AUDIT_DENY_WRITE_SID) !== NO_STATEMENT).map(([role]) => role)).toStrictEqual([]);
   });
 }, SYNTH_TIMEOUT_MS);
 
 describe('applyAuditRowGuard (one stack)', () => {
-  function guarded(grant: (table: dynamodb.Table, role: iam.Role) => void, writerSuffixes: string[] = [],
-    partitionKey?: string): Template {
+  const pkTable = { partitionKey: { name: 'pk', type: dynamodb.AttributeType.STRING } };
+  /** A new app with one stack `S` and its guarded table `T`. */
+  function guardedTableStack(): { app: cdk.App; stack: cdk.Stack; table: dynamodb.Table } {
     const app = new cdk.App();
     const stack = new cdk.Stack(app, 'S');
-    const table = new dynamodb.Table(stack, 'T', { partitionKey: { name: 'pk', type: dynamodb.AttributeType.STRING } });
-    const other = new dynamodb.Table(stack, 'O', { partitionKey: { name: 'pk', type: dynamodb.AttributeType.STRING } });
+    return { app, stack, table: new dynamodb.Table(stack, 'T', pkTable) };
+  }
+
+  function guarded(grant: (table: dynamodb.Table, role: iam.Role) => void, writerSuffixes: string[] = [],
+    partitionKey?: string | string[]): Template {
+    const { app, stack, table } = guardedTableStack();
+    const other = new dynamodb.Table(stack, 'O', pkTable);
     const role = new iam.Role(stack, 'R', { assumedBy: new iam.ServicePrincipal('lambda.amazonaws.com') });
     grant(table, role);
     other.grantReadWriteData(role);
@@ -163,7 +371,81 @@ describe('applyAuditRowGuard (one stack)', () => {
       .toStrictEqual([AUDIT_DENY_CHANGE_SID, AUDIT_DENY_OTHER_PARTITION_SID]);
   });
 
+  // A pattern is matched with StringNotLike; a few exact partitions (7.72.00) are all listed, with StringNotEquals.
+  it.each([
+    ['one audit partition pattern', 'AUDIT#WS#*', 'ForAnyValue:StringNotLike', ['AUDIT#WS#*']],
+    ['a few exact audit partitions', ['AUDIT#a', 'AUDIT#b'], 'ForAnyValue:StringNotEquals', ['AUDIT#a', 'AUDIT#b']],
+    // 7.122.00: a `?` is a pattern too (a workspace id's), so an exact key beside it is compared as a pattern.
+    ['an exact partition and a ? pattern', ['AUDIT#a', 'WS#ws_??#AUDIT#a'], 'ForAnyValue:StringNotLike',
+      ['AUDIT#a', 'WS#ws_??#AUDIT#a']],
+  ])('a writer of %s is denied puts outside it', (_what, partitionKey, operator, keys) => {
+    const template = guarded((table, role) => table.grant(role, 'dynamodb:PutItem'), ['/R'], partitionKey);
+    const deny = Object.values(template.findResources('AWS::IAM::Policy'))
+      .flatMap((policy) => IamPolicySchema.parse(policy).Properties.PolicyDocument.Statement)
+      .find((statement) => statement.Sid === AUDIT_DENY_OTHER_PARTITION_SID);
+    expect(deny?.Condition).toStrictEqual({ ...AUDIT_CONDITION, [operator]: { 'dynamodb:LeadingKeys': keys } });
+  });
+
   it('a reader of the guarded table gets nothing (the unguarded table it writes does not count)', () => {
     expect(sids(guarded((table, role) => table.grantReadData(role)))).toStrictEqual([]);
+  });
+
+  /** The Sids a customer-managed policy that puts in the guarded table ends with, named a writer by `suffixes`. */
+  function managedSids(suffixes: string[], partitionKey?: string): string[] {
+    const { app, stack, table } = guardedTableStack();
+    const policy = new iam.ManagedPolicy(stack, 'M', { statements: [
+      new iam.PolicyStatement({ actions: ['dynamodb:PutItem'], resources: [table.tableArn] })] });
+    new iam.Role(stack, 'R', { assumedBy: new iam.ServicePrincipal('lambda.amazonaws.com'), managedPolicies: [policy] });
+    applyAuditRowGuard(app, { tables: [table], writers: [{ table, rolePathSuffixes: suffixes, partitionKey }] });
+    return Object.values(Template.fromStack(stack).findResources('AWS::IAM::ManagedPolicy'))
+      .flatMap((resource) => IamPolicySchema.parse(resource).Properties.PolicyDocument.Statement)
+      .flatMap((statement) => statement.Sid ?? []).sort(byCodeUnit);
+  }
+
+  it('a customer-managed policy that puts is guarded in itself, like a role', () => {
+    expect(managedSids([])).toStrictEqual([AUDIT_DENY_WRITE_SID]);
+    expect(managedSids(['/M'], 'AUDIT#WS#*')).toStrictEqual([AUDIT_DENY_CHANGE_SID, AUDIT_DENY_OTHER_PARTITION_SID]);
+  });
+}, SYNTH_TIMEOUT_MS);
+
+// 7.84.00 (projects 3g3-b): with the engineering agents, voc-engineering holds the agents' memory erasure's tombstone
+// and delete record (lambda/engineering/agent_memory/erasure.py), so it is guarded too: voc-retention, their one writer,
+// puts only those two partitions; every other role or policy that writes voc-engineering may not put, change or remove
+// an audit row there.
+describe('audit rows in voc-engineering, with the engineering agents (the default synth)', () => {
+  const engineering = statementsByRole(synthApp({}));
+  const onEngineering = (statement: Statement): boolean =>
+    /EngineeringTable[0-9A-F]{8}/.test(JSON.stringify(statement.Resource));
+  const writesEngineering = (statements: Statement[]): boolean => statements.some((s) =>
+    (s.Effect ?? 'Allow') === 'Allow' && actionsOf(s).some((a) => WRITES.test(a)) && onEngineering(s));
+  const holders = [...engineering].filter(([, statements]) => writesEngineering(statements));
+  const RETENTION = 'VocProcessingStack/RetentionWorkerRetentionRole';
+
+  it('finds voc-retention and the engineering roles among its writers', () => {
+    expect(holders.map(([role]) => role)).toContain(RETENTION);
+    expect(holders.length).toBeGreaterThan(5);
+  }, SYNTH_TIMEOUT_MS);
+
+  it.each(holders)('%s may not change or remove an audit row in voc-engineering', (_role, statements) => {
+    const deny = statements.find((s) => s.Effect === 'Deny' && [AUDIT_DENY_CHANGE_SID, AUDIT_DENY_WRITE_SID]
+      .includes(s.Sid ?? '') && onEngineering(s)) ?? NO_STATEMENT;
+    expect(deny.Condition).toStrictEqual(AUDIT_CONDITION);
+    expect(['dynamodb:BatchWriteItem', 'dynamodb:DeleteItem', 'dynamodb:UpdateItem']
+      .filter((action) => !actionsOf(deny).includes(action))).toStrictEqual([]);
+  });
+
+  it('only voc-retention (its role and its engineering policy) may put an audit row there, only the erasure\'s two', () => {
+    // Its engineering policy updates voc-engineering, so it is guarded in itself: named a writer of the role's two
+    // partitions, never a Deny of the role's own puts (a Deny in any policy of the role would cancel them).
+    const ENGINEERING_POLICY = 'VocProcessingStack/RetentionWorkerRetentionEngineeringPolicy';
+    const mayPut = holders.filter(([, statements]) => !statements.some((s) => s.Sid === AUDIT_DENY_WRITE_SID
+      && onEngineering(s))).map(([role]) => role).sort(byCodeUnit);
+    expect(mayPut).toStrictEqual([RETENTION, ENGINEERING_POLICY].sort(byCodeUnit));
+    for (const holder of [RETENTION, ENGINEERING_POLICY]) {
+      const limit = (engineering.get(holder) ?? []).find((s) => (s.Sid ?? '').startsWith(AUDIT_DENY_OTHER_PARTITION_SID)
+        && onEngineering(s));
+      expect(limit?.Condition, holder).toStrictEqual({ ...AUDIT_CONDITION, 'ForAnyValue:StringNotEquals': {
+        'dynamodb:LeadingKeys': ['AUDIT#tombstone#agent_memory_person', 'AUDIT#delete'] } });
+    }
   });
 }, SYNTH_TIMEOUT_MS);

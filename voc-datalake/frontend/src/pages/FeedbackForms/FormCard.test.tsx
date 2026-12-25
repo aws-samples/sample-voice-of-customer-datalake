@@ -19,6 +19,7 @@ vi.mock('../../api/client', () => ({
   },
 }))
 
+import { setCurrentTrial } from '../../workspace/currentTrial'
 import FormCard from './FormCard'
 import { normalizeFeedbackForms } from './formSchema'
 import { readHandoff } from './builder/newFormHandoff'
@@ -46,6 +47,20 @@ function Where() {
   return <output data-testid="where" data-name={readHandoff(location.state)?.form.name ?? ''}>{location.pathname}</output>
 }
 
+/** The card's stats: three responses and no figure (no rating, no headline), plus `extra`. */
+function threeResponses(extra: Record<string, unknown> = {}) {
+  mockGetFeedbackFormStats.mockResolvedValue({ success: true, form_id: 'form_1', stats: {
+    total_submissions: 3, avg_rating: null, rating_count: 0, headline: null, ...extra,
+  } })
+}
+
+/** The card with only its three responses said (no time, no channel): rendered once they show. */
+async function renderPlainCard() {
+  threeResponses()
+  renderCard(record())
+  await screen.findByText('3 responses')
+}
+
 function renderCard(form: FeedbackForm, handlers: { onToggle?: () => void; onDelete?: () => void; apiEndpoint?: string; statsRefreshing?: boolean } = {}) {
   return renderWithQueryClient(
     <MemoryRouter initialEntries={['/feedback-forms']}>
@@ -60,13 +75,6 @@ async function pick(item: string) {
   const user = userEvent.setup()
   await user.click(screen.getByRole('button', { name: 'More actions for Website Feedback' }))
   await user.click(screen.getByRole('menuitem', { name: item }))
-}
-
-/** The card on stats with three responses and nothing else (no figure, time or channel), once its count shows. */
-async function renderPlainStats() {
-  mockGetFeedbackFormStats.mockResolvedValue({ success: true, form_id: 'form_1', stats: { total_submissions: 3, avg_rating: null, rating_count: 0, headline: null } })
-  renderCard(record())
-  await screen.findByText('3 responses')
 }
 
 describe('FormCard', () => {
@@ -118,32 +126,27 @@ describe('FormCard', () => {
 
   it('says when the last response came, and nothing when the stats carry no time', async () => {
     const twoHoursAgo = new Date(Date.now() - 2 * 60 * 60 * 1000 - 60_000).toISOString()
-    mockGetFeedbackFormStats.mockResolvedValue({ success: true, form_id: 'form_1', stats: {
-      total_submissions: 3, avg_rating: null, rating_count: 0, headline: null, last_response_at: twoHoursAgo,
-    } })
+    threeResponses({ last_response_at: twoHoursAgo })
     const { unmount } = renderCard(record())
     expect(await screen.findByText(/^Last response: /)).toHaveTextContent(/2 hr\. ago|Yesterday/)
     unmount()
-    await renderPlainStats()
+    await renderPlainCard()
     expect(screen.queryByText(/^Last response: /)).not.toBeInTheDocument()
   })
 
   it('names the ways the form was answered in the last 30 days, and nothing without one', async () => {
     const daysAgo = (days: number) => new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString()
-    mockGetFeedbackFormStats.mockResolvedValue({ success: true, form_id: 'form_1', stats: {
-      total_submissions: 3, avg_rating: null, rating_count: 0, headline: null, last_response_at: daysAgo(1),
-      channels: { iframe: daysAgo(2), link: daysAgo(40), script: daysAgo(1) },
-    } })
+    threeResponses({ last_response_at: daysAgo(1), channels: { iframe: daysAgo(2), link: daysAgo(40), script: daysAgo(1) } })
     const { unmount } = renderCard(record())
     const chips = await screen.findByRole('list', { name: 'Answered through' })
     expect(within(chips).getAllByRole('listitem').map((chip) => chip.textContent)).toStrictEqual(['Website script', 'Embedded'])
     unmount()
-    await renderPlainStats()
+    await renderPlainCard()
     expect(screen.queryByRole('list', { name: 'Answered through' })).not.toBeInTheDocument()
   })
 
   it('shows no figure when the form has no measuring answer yet', async () => {
-    await renderPlainStats()
+    await renderPlainCard()
     expect(screen.queryByText(/ \/ 5$/)).not.toBeInTheDocument()
   })
 
@@ -240,6 +243,17 @@ describe('FormCard', () => {
   it('marks the form a prototype build created as prototype pins', () => {
     renderCard(record({ form_type: 'prototype_pin' }))
     expect(screen.getByText('Prototype pins')).toBeInTheDocument()
+  })
+
+  // 7.71.00: a paused trial puts no form live; a live form can still be turned off.
+  it('holds an Off form\'s switch back in a paused trial, and leaves a live one\'s', () => {
+    setCurrentTrial({ trial: { days: 30, expires_at: null, paused_at: '2026-12-21T09:00:05+00:00', converted_at: null,
+      paused: { plugins: 0, forms: 1 } }, playbook: null })
+    renderCard(record({ enabled: false }))
+    expect(screen.getByRole('switch', { name: 'Off' })).toBeDisabled()
+    renderCard(record({ form_id: 'form_2' }))
+    expect(screen.getByRole('switch', { name: 'Live' })).toBeEnabled()
+    setCurrentTrial({ trial: null, playbook: null })
   })
 
   it('reads a v1 record as its migrated questions (issue #171: a sparse one too)', () => {

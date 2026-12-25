@@ -10,25 +10,21 @@ import { renderWithQueryClient } from '@test/query-client'
 import { dimensionsWire, sourcesWire, supportProfile } from '@test/dimensionFixtures'
 
 vi.mock('../../api/client', () => import('@test/fetchApiRoutes').then((m) => m.fetchApiClientModule()))
-import { fetchApi, resetFetchApi, routeFetchApi } from '@test/fetchApiRoutes'
+import { fetchApi, resetFetchApi, routeFetchApi, sentFetchApiBody } from '@test/fetchApiRoutes'
+import { sourcesPageRoutes } from '@test/sourcesPageRoutes'
+import { addWebscraperKeepSupportAndSave, savedSourcesBody } from '@test/sourcesManagerSteps'
 import SourcesManager from './SourcesManager'
-import { parsedJson } from '@test/jsonText'
 const mockAfterIngest = vi.fn()
 vi.mock('../../api/invalidateFeedbackData', () => ({ useInvalidateFeedbackData: () => mockAfterIngest }))
 
 const job = { job_id: 'er_0123456789ab', status: 'completed', field: 'email', value_hash: 'a1b2c3d4e5f6a7b8', deleted_items: 3, deleted_objects: 3, started_by: 'admin', created_at: '2026-01-01' }
-
-/** The body of the last `PUT /settings/sources`. */
-function savedBody(): unknown {
-  const call = fetchApi.mock.calls.filter(([endpoint, options]) => endpoint === '/settings/sources' && options?.method === 'PUT').at(-1)
-  return parsedJson(call?.[1]?.body)
-}
 
 /** The settings routes, with `jobs` as the stored erasure jobs. */
 function routeSettings(jobs: unknown[] = []): void {
   routeFetchApi({
     'GET /settings/sources': () => sourcesWire,
     'PUT /settings/sources': (body) => body,
+    ...sourcesPageRoutes(), // the platform's windows (7.133.00); the routes below override the rest
     'GET /settings/dimensions': () => dimensionsWire,
     'GET /settings/erasure': () => ({ jobs }),
     'POST /settings/erasure': () => ({ job }),
@@ -54,15 +50,13 @@ describe('SourcesManager', () => {
   it('saves a new profile with the contract defaults, and an edited one as changed', async () => {
     const user = userEvent.setup()
     renderWithQueryClient(<SourcesManager />)
-    await user.type(await screen.findByLabelText('Add a source profile'), 'webscraper{Enter}')
-    const support = screen.getByRole('region', { name: 'Support tickets' })
-    await user.click(within(support).getByRole('checkbox', { name: 'Keep reviews forever' }))
-    await user.click(screen.getByRole('button', { name: 'Save' }))
+    await addWebscraperKeepSupportAndSave(user)
     await waitFor(() => expect(fetchApi).toHaveBeenCalledWith('/settings/sources', expect.objectContaining({ method: 'PUT' })))
-    expect(savedBody()).toStrictEqual({ sources: [
+    expect(savedSourcesBody()).toStrictEqual({ sources: [
       { id: 'sales_csv', label: 'Sales CSV', pii: 'allow', retention_days: null, retention_legal_basis: null, restricted: false, dimension_defaults: { user_type: 'partner' }, tags: ['sales'] },
       { ...supportProfile, retention_days: null, retention_legal_basis: null },
-      { id: 'webscraper', label: 'webscraper', pii: 'allow', retention_days: null, retention_legal_basis: null, restricted: false, dimension_defaults: {}, tags: [] },
+      // (7.122.00: a new profile starts at redact while the scope saved no default)
+      { id: 'webscraper', label: 'webscraper', pii: 'redact', retention_days: null, retention_legal_basis: null, restricted: false, dimension_defaults: {}, tags: [] },
     ] })
     // A profile change changes what the feedback reads return (restricted, PII): they refresh.
     await waitFor(() => { expect(mockAfterIngest).toHaveBeenCalledExactlyOnceWith() })
@@ -77,7 +71,7 @@ describe('SourcesManager', () => {
     await user.type(basis, 'x')
     await user.clear(basis)
     await user.tab()
-    expect(screen.getByRole('status')).toHaveTextContent('Support tickets: give the legal basis of the retention period.')
+    expect(screen.getByText('Support tickets: give the legal basis of the retention period.')).toHaveAttribute('role', 'status')
     expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
   })
 
@@ -88,9 +82,10 @@ describe('SourcesManager', () => {
     await user.type(within(support).getByLabelText('Legal basis'), ' DPA with the ticketing vendor, 12 months ')
     await user.click(screen.getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(fetchApi).toHaveBeenCalledWith('/settings/sources', expect.objectContaining({ method: 'PUT' })))
-    expect(savedBody()).toMatchObject({ sources: [{ id: 'sales_csv' }, {
-      id: 'support_tickets', retention_days: 365, retention_legal_basis: 'DPA with the ticketing vendor, 12 months',
-    }] })
+    // Since 7.133.00 the window goes to the platform's row, not into the profile.
+    expect(sentFetchApiBody('/settings/retention-windows', 'PUT')).toStrictEqual({ windows: [
+      { id: 'support_tickets', retention_days: 365, retention_legal_basis: 'DPA with the ticketing vendor, 12 months' },
+    ] })
   })
 
   it('blocks a save while a retention is out of range', async () => {
@@ -101,7 +96,7 @@ describe('SourcesManager', () => {
     await user.type(days, '7')
     // Validated on blur / submit: leaving the field shows why.
     await user.tab()
-    expect(screen.getByRole('status')).toHaveTextContent('Support tickets: retention must be 30-3,650 days')
+    expect(screen.getByText(/Support tickets: retention must be 30-3,650 days/)).toHaveAttribute('role', 'status')
     expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
   })
 
@@ -127,7 +122,7 @@ describe('SourcesManager', () => {
     await user.type(await screen.findByLabelText('Add a source profile'), 'radar_example_air{Enter}')
 
     const region = screen.getByRole('region', { name: 'Radar · Example air' })
-    expect(within(region).getByTitle('radar_example_air')).toHaveTextContent('Radar · Example air')
+    expect(within(region).getByText('Radar · Example air')).toHaveAccessibleDescription('radar_example_air')
     expect(within(region).queryByText('radar_example_air')).not.toBeInTheDocument()
   })
 })
@@ -152,7 +147,7 @@ describe('ErasurePanel', () => {
     await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Erase' }))
     await waitFor(() => expect(fetchApi).toHaveBeenCalledWith('/settings/erasure', { method: 'POST', body: JSON.stringify({
       field: 'email', value: 'ana@example.com', legal_basis: 'GDPR art. 17 request #123', source: 'support_tickets',
-    }) }))
+    }) }, 'workspace'))
     expect([within(panel).getByLabelText('Value'), within(panel).getByLabelText('Legal basis')].map((input) => input.getAttribute('value')))
       .toStrictEqual(['', ''])
     expect(await within(panel).findByText('a1b2c3d4e5f6')).toBeInTheDocument()
@@ -172,7 +167,7 @@ describe('ErasurePanel', () => {
     routeSettings([{ ...job, files_needing_review: files }])
     renderWithQueryClient(<SourcesManager />)
     const panel = await screen.findByRole('region', { name: "Erase one person's feedback" })
-    expect(await within(panel).findByText(/^Uploaded files kept because they also hold rows/)).toHaveTextContent(': 1. Review them:')
+    expect(await within(panel).findByText(/^Uploaded files kept, because they also hold rows that were not erased \(nothing was deleted from them\)/)).toHaveTextContent(': 1. Review them:')
     expect(within(panel).getByText('raw/csv_upload/2026/01/01/job.csv')).toBeInTheDocument()
   })
 

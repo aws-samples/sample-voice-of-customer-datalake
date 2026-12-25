@@ -1,0 +1,448 @@
+{
+ "read_at": "2026-12-18T23:00Z",
+ "call": "aws pricing get-products --region us-east-1 --service-code AmazonBedrockFoundationModels --filters Type=TERM_MATCH,Field=regionCode,Value=us-west-2 (filtered locally to attributes.model == \"Claude Fable 5.2\")",
+ "region_rows": "us-west-2",
+ "formatVersion": "aws_v1",
+ "rows": [
+  {
+   "product": {
+    "productFamily": "Amazon Bedrock",
+    "attributes": {
+     "regionCode": "us-west-2",
+     "inferenceType": "Prompt cache read input tokens",
+     "feature": "On-demand Inference",
+     "provider": "Anthropic",
+     "usagetype": "USW2-MP:USW2_cache_read_tokens_global_standard-Units",
+     "locationType": "AWS Region",
+     "location": "US West (Oregon)",
+     "model": "Claude Fable 5.2",
+     "servicename": "Claude Fable 5.2 (Amazon Bedrock Edition)",
+     "operation": ""
+    },
+    "sku": "BYEYZYFUUP7GBB4W"
+   },
+   "serviceCode": "AmazonBedrockFoundationModels",
+   "terms": {
+    "OnDemand": {
+     "BYEYZYFUUP7GBB4W.4799GE89SK": {
+      "priceDimensions": {
+       "BYEYZYFUUP7GBB4W.4799GE89SK.6YS6EN2CT7": {
+        "unit": "1M tokens",
+        "endRange": "Inf",
+        "description": "AWS Marketplace software usage|us-west-2|Cache Read Tokens - Standard, Global",
+        "appliesTo": [],
+        "rateCode": "BYEYZYFUUP7GBB4W.4799GE89SK.6YS6EN2CT7",
+        "beginRange": "0",
+        "pricePerUnit": {
+         "USD": "0.2000000000"
+        }
+       }
+      },
+      "sku": "BYEYZYFUUP7GBB4W",
+      "effectiveDate": "2026-11-01T00:00:00Z",
+      "offerTermCode": "4799GE89SK",
+      "termAttributes": {}
+     }
+    }
+   },
+   "version": "20261218213014",
+   "publicationDate": "2026-12-18T21:30:14Z"
+  },
+  {
+   "product": {
+    "productFamily": "Amazon Bedrock",
+    "attributes": {
+     "regionCode": "us-west-2",
+     "inferenceType": "Prompt cache read input tokens",
+     "feature": "On-demand Inference",
+     "provider": "Anthropic",
+     "usagetype": "USW2-MP:USW2_cache_read_tokens_standard-Units",
+     "locationType": "AWS Region",
+     "location": "US West (Oregon)",
+     "model": "Claude Fable 5.2",
+     "servicename": "Claude Fable 5.2 (Amazon Bedrock Edition)",
+     "operation": ""
+    },
+    "sku": "UG64JF29PJZNCA6K"
+   },
+   "serviceCode": "AmazonBedrockFoundationModels",
+   "terms": {
+    "OnDemand": {
+     "UG64JF29PJZNCA6K.4799GE89SK": {
+      "priceDimensions": {
+       "UG64JF29PJZNCA6K.4799GE89SK.6YS6EN2CT7": {
+        "unit": "1M tokens",
+        "endRange": "Inf",
+        "description": "AWS Marketplace software usage|us-west-2|Cache Read Tokens - Standard",
+        "appliesTo": [],
+        "rateCode": "UG64JF29PJZNCA6K.4799GE89SK.6YS6EN2CT7",
+        "beginRange": "0",
+        "pricePerUnit": {
+         "USD": "0.2200000000"
+        }
+       }
+      },
+      "sku": "UG64JF29PJZNCA6K",
+      "effectiveDate": "2026-11-01T00:00:00Z",
+      "offerTermCode": "4799GE89SK",
+      "termAttributes": {}
+     }
+    }
+   },
+   "version": "20261218213014",
+   "publicationDate": "2026-12-18T21:30:14Z"
+  },
+  {
+   "product": {
+    "productFamily": "Amazon Bedrock",
+    "attributes": {
+     "regionCode": "us-west-2",
+     "inferenceType": "Prompt cache write input tokens",
+     "feature": "On-demand Inference",
+     "provider": "Anthropic",
+     "usagetype": "USW2-MP:USW2_cache_write_tokens_1h_global_standard-Units",
+     "locationType": "AWS Region",
+     "location": "US West (Oregon)",
+     "model": "Claude Fable 5.2",
+     "servicename": "Claude Fable 5.2 (Amazon Bedrock Edition)",
+     "operation": ""
+    },
+    "sku": "T4UZTU7JPRTSRSXM"
+   },
+   "serviceCode": "AmazonBedrockFoundationModels",
+   "terms": {
+    "OnDemand": {
+     "T4UZTU7JPRTSRSXM.4799GE89SK": {
+      "priceDimensions": {
+       "T4UZTU7JPRTSRSXM.4799GE89SK.6YS6EN2CT7": {
+        "unit": "1M tokens",
+        "endRange": "Inf",
+        "description": "AWS Marketplace software usage|us-west-2|Cache Write Tokens (1h TTL) - Standard, Global",
+        "appliesTo": [],
+        "rateCode": "T4UZTU7JPRTSRSXM.4799GE89SK.6YS6EN2CT7",
+        "beginRange": "0",
+        "pricePerUnit": {
+         "USD": "16.0000000000"
+        }
+       }
+      },
+      "sku": "T4UZTU7JPRTSRSXM",
+      "effectiveDate": "2026-11-01T00:00:00Z",
+      "offerTermCode": "4799GE89SK",
+      "termAttributes": {}
+     }
+    }
+   },
+   "version": "20261218213014",
+   "publicationDate": "2026-12-18T21:30:14Z"
+  },
+  {
+   "product": {
+    "productFamily": "Amazon Bedrock",
+    "attributes": {
+     "regionCode": "us-west-2",
+     "inferenceType": "Prompt cache write input tokens",
+     "feature": "On-demand Inference",
+     "provider": "Anthropic",
+     "usagetype": "USW2-MP:USW2_cache_write_tokens_1h_standard-Units",
+     "locationType": "AWS Region",
+     "location": "US West (Oregon)",
+     "model": "Claude Fable 5.2",
+     "servicename": "Claude Fable 5.2 (Amazon Bedrock Edition)",
+     "operation": ""
+    },
+    "sku": "9TMSAA9BA6F2AT67"
+   },
+   "serviceCode": "AmazonBedrockFoundationModels",
+   "terms": {
+    "OnDemand": {
+     "9TMSAA9BA6F2AT67.4799GE89SK": {
+      "priceDimensions": {
+       "9TMSAA9BA6F2AT67.4799GE89SK.6YS6EN2CT7": {
+        "unit": "1M tokens",
+        "endRange": "Inf",
+        "description": "AWS Marketplace software usage|us-west-2|Cache Write Tokens (1h TTL) - Standard",
+        "appliesTo": [],
+        "rateCode": "9TMSAA9BA6F2AT67.4799GE89SK.6YS6EN2CT7",
+        "beginRange": "0",
+        "pricePerUnit": {
+         "USD": "17.6000000000"
+        }
+       }
+      },
+      "sku": "9TMSAA9BA6F2AT67",
+      "effectiveDate": "2026-11-01T00:00:00Z",
+      "offerTermCode": "4799GE89SK",
+      "termAttributes": {}
+     }
+    }
+   },
+   "version": "20261218213014",
+   "publicationDate": "2026-12-18T21:30:14Z"
+  },
+  {
+   "product": {
+    "productFamily": "Amazon Bedrock",
+    "attributes": {
+     "regionCode": "us-west-2",
+     "inferenceType": "Prompt cache write input tokens",
+     "feature": "On-demand Inference",
+     "provider": "Anthropic",
+     "usagetype": "USW2-MP:USW2_cache_write_tokens_global_standard-Units",
+     "locationType": "AWS Region",
+     "location": "US West (Oregon)",
+     "model": "Claude Fable 5.2",
+     "servicename": "Claude Fable 5.2 (Amazon Bedrock Edition)",
+     "operation": ""
+    },
+    "sku": "ZSUD7XVVP67KWQJH"
+   },
+   "serviceCode": "AmazonBedrockFoundationModels",
+   "terms": {
+    "OnDemand": {
+     "ZSUD7XVVP67KWQJH.4799GE89SK": {
+      "priceDimensions": {
+       "ZSUD7XVVP67KWQJH.4799GE89SK.6YS6EN2CT7": {
+        "unit": "1M tokens",
+        "endRange": "Inf",
+        "description": "AWS Marketplace software usage|us-west-2|Cache Write Tokens - Standard, Global",
+        "appliesTo": [],
+        "rateCode": "ZSUD7XVVP67KWQJH.4799GE89SK.6YS6EN2CT7",
+        "beginRange": "0",
+        "pricePerUnit": {
+         "USD": "10.0000000000"
+        }
+       }
+      },
+      "sku": "ZSUD7XVVP67KWQJH",
+      "effectiveDate": "2026-11-01T00:00:00Z",
+      "offerTermCode": "4799GE89SK",
+      "termAttributes": {}
+     }
+    }
+   },
+   "version": "20261218213014",
+   "publicationDate": "2026-12-18T21:30:14Z"
+  },
+  {
+   "product": {
+    "productFamily": "Amazon Bedrock",
+    "attributes": {
+     "regionCode": "us-west-2",
+     "inferenceType": "Prompt cache write input tokens",
+     "feature": "On-demand Inference",
+     "provider": "Anthropic",
+     "usagetype": "USW2-MP:USW2_cache_write_tokens_standard-Units",
+     "locationType": "AWS Region",
+     "location": "US West (Oregon)",
+     "model": "Claude Fable 5.2",
+     "servicename": "Claude Fable 5.2 (Amazon Bedrock Edition)",
+     "operation": ""
+    },
+    "sku": "4ETBE5H3GXSSNEMM"
+   },
+   "serviceCode": "AmazonBedrockFoundationModels",
+   "terms": {
+    "OnDemand": {
+     "4ETBE5H3GXSSNEMM.4799GE89SK": {
+      "priceDimensions": {
+       "4ETBE5H3GXSSNEMM.4799GE89SK.6YS6EN2CT7": {
+        "unit": "1M tokens",
+        "endRange": "Inf",
+        "description": "AWS Marketplace software usage|us-west-2|Cache Write Tokens - Standard",
+        "appliesTo": [],
+        "rateCode": "4ETBE5H3GXSSNEMM.4799GE89SK.6YS6EN2CT7",
+        "beginRange": "0",
+        "pricePerUnit": {
+         "USD": "11.0000000000"
+        }
+       }
+      },
+      "sku": "4ETBE5H3GXSSNEMM",
+      "effectiveDate": "2026-11-01T00:00:00Z",
+      "offerTermCode": "4799GE89SK",
+      "termAttributes": {}
+     }
+    }
+   },
+   "version": "20261218213014",
+   "publicationDate": "2026-12-18T21:30:14Z"
+  },
+  {
+   "product": {
+    "productFamily": "Amazon Bedrock",
+    "attributes": {
+     "regionCode": "us-west-2",
+     "inferenceType": "Input tokens",
+     "feature": "On-demand Inference",
+     "provider": "Anthropic",
+     "usagetype": "USW2-MP:USW2_input_tokens_global_standard-Units",
+     "locationType": "AWS Region",
+     "location": "US West (Oregon)",
+     "model": "Claude Fable 5.2",
+     "servicename": "Claude Fable 5.2 (Amazon Bedrock Edition)",
+     "operation": ""
+    },
+    "sku": "D7PRG5PRF25UM3NV"
+   },
+   "serviceCode": "AmazonBedrockFoundationModels",
+   "terms": {
+    "OnDemand": {
+     "D7PRG5PRF25UM3NV.4799GE89SK": {
+      "priceDimensions": {
+       "D7PRG5PRF25UM3NV.4799GE89SK.6YS6EN2CT7": {
+        "unit": "1M tokens",
+        "endRange": "Inf",
+        "description": "AWS Marketplace software usage|us-west-2|Input Tokens - Standard, Global",
+        "appliesTo": [],
+        "rateCode": "D7PRG5PRF25UM3NV.4799GE89SK.6YS6EN2CT7",
+        "beginRange": "0",
+        "pricePerUnit": {
+         "USD": "8.0000000000"
+        }
+       }
+      },
+      "sku": "D7PRG5PRF25UM3NV",
+      "effectiveDate": "2026-11-01T00:00:00Z",
+      "offerTermCode": "4799GE89SK",
+      "termAttributes": {}
+     }
+    }
+   },
+   "version": "20261218213014",
+   "publicationDate": "2026-12-18T21:30:14Z"
+  },
+  {
+   "product": {
+    "productFamily": "Amazon Bedrock",
+    "attributes": {
+     "regionCode": "us-west-2",
+     "inferenceType": "Input tokens",
+     "feature": "On-demand Inference",
+     "provider": "Anthropic",
+     "usagetype": "USW2-MP:USW2_input_tokens_standard-Units",
+     "locationType": "AWS Region",
+     "location": "US West (Oregon)",
+     "model": "Claude Fable 5.2",
+     "servicename": "Claude Fable 5.2 (Amazon Bedrock Edition)",
+     "operation": ""
+    },
+    "sku": "HREJW5QPUY9VB7PF"
+   },
+   "serviceCode": "AmazonBedrockFoundationModels",
+   "terms": {
+    "OnDemand": {
+     "HREJW5QPUY9VB7PF.4799GE89SK": {
+      "priceDimensions": {
+       "HREJW5QPUY9VB7PF.4799GE89SK.6YS6EN2CT7": {
+        "unit": "1M tokens",
+        "endRange": "Inf",
+        "description": "AWS Marketplace software usage|us-west-2|Input Tokens - Standard",
+        "appliesTo": [],
+        "rateCode": "HREJW5QPUY9VB7PF.4799GE89SK.6YS6EN2CT7",
+        "beginRange": "0",
+        "pricePerUnit": {
+         "USD": "8.8000000000"
+        }
+       }
+      },
+      "sku": "HREJW5QPUY9VB7PF",
+      "effectiveDate": "2026-11-01T00:00:00Z",
+      "offerTermCode": "4799GE89SK",
+      "termAttributes": {}
+     }
+    }
+   },
+   "version": "20261218213014",
+   "publicationDate": "2026-12-18T21:30:14Z"
+  },
+  {
+   "product": {
+    "productFamily": "Amazon Bedrock",
+    "attributes": {
+     "regionCode": "us-west-2",
+     "inferenceType": "Output tokens",
+     "feature": "On-demand Inference",
+     "provider": "Anthropic",
+     "usagetype": "USW2-MP:USW2_output_tokens_global_standard-Units",
+     "locationType": "AWS Region",
+     "location": "US West (Oregon)",
+     "model": "Claude Fable 5.2",
+     "servicename": "Claude Fable 5.2 (Amazon Bedrock Edition)",
+     "operation": ""
+    },
+    "sku": "RX8EDGSVXPK8RY2G"
+   },
+   "serviceCode": "AmazonBedrockFoundationModels",
+   "terms": {
+    "OnDemand": {
+     "RX8EDGSVXPK8RY2G.4799GE89SK": {
+      "priceDimensions": {
+       "RX8EDGSVXPK8RY2G.4799GE89SK.6YS6EN2CT7": {
+        "unit": "1M tokens",
+        "endRange": "Inf",
+        "description": "AWS Marketplace software usage|us-west-2|Output Tokens - Standard, Global",
+        "appliesTo": [],
+        "rateCode": "RX8EDGSVXPK8RY2G.4799GE89SK.6YS6EN2CT7",
+        "beginRange": "0",
+        "pricePerUnit": {
+         "USD": "40.0000000000"
+        }
+       }
+      },
+      "sku": "RX8EDGSVXPK8RY2G",
+      "effectiveDate": "2026-11-01T00:00:00Z",
+      "offerTermCode": "4799GE89SK",
+      "termAttributes": {}
+     }
+    }
+   },
+   "version": "20261218213014",
+   "publicationDate": "2026-12-18T21:30:14Z"
+  },
+  {
+   "product": {
+    "productFamily": "Amazon Bedrock",
+    "attributes": {
+     "regionCode": "us-west-2",
+     "inferenceType": "Output tokens",
+     "feature": "On-demand Inference",
+     "provider": "Anthropic",
+     "usagetype": "USW2-MP:USW2_output_tokens_standard-Units",
+     "locationType": "AWS Region",
+     "location": "US West (Oregon)",
+     "model": "Claude Fable 5.2",
+     "servicename": "Claude Fable 5.2 (Amazon Bedrock Edition)",
+     "operation": ""
+    },
+    "sku": "42QCQ237C97552MU"
+   },
+   "serviceCode": "AmazonBedrockFoundationModels",
+   "terms": {
+    "OnDemand": {
+     "42QCQ237C97552MU.4799GE89SK": {
+      "priceDimensions": {
+       "42QCQ237C97552MU.4799GE89SK.6YS6EN2CT7": {
+        "unit": "1M tokens",
+        "endRange": "Inf",
+        "description": "AWS Marketplace software usage|us-west-2|Output Tokens - Standard",
+        "appliesTo": [],
+        "rateCode": "42QCQ237C97552MU.4799GE89SK.6YS6EN2CT7",
+        "beginRange": "0",
+        "pricePerUnit": {
+         "USD": "44.0000000000"
+        }
+       }
+      },
+      "sku": "42QCQ237C97552MU",
+      "effectiveDate": "2026-11-01T00:00:00Z",
+      "offerTermCode": "4799GE89SK",
+      "termAttributes": {}
+     }
+    }
+   },
+   "version": "20261218213014",
+   "publicationDate": "2026-12-18T21:30:14Z"
+  }
+ ]
+}

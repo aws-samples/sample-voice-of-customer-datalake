@@ -1,9 +1,14 @@
 {
   "entries": [
     {
-      "key": "VocCoreStack/UserMessagesSigningDepsLayer*::pypdf",
+      "key": "VocProcessingStack/EngineeringRuntimeFableRetentionSdkLayer*::*",
+      "kind": "runtime-provided",
+      "reason": "The Bedrock data retention resource's own SDK layer (lambda/layers/bedrock-sdk-deps, lib/stacks/engineering-fable-retention.ts) ships boto3 and botocore as a matched pair, with their closure (jmespath, python-dateutil, s3transfer, six, urllib3), to shadow the runtime's on purpose: the Lambda runtime's botocore may predate GetAccountDataRetention and PutAccountDataRetention. It is bundled without the SDK strip (keepSdk, build-layers.sh SDK_LAYERS) and pinned exactly (test_fable_retention.py)."
+    },
+    {
+      "key": "VocProcessingStack/EngineeringBrokerSigningDepsLayer*::pypdf",
       "kind": "unused-distribution",
-      "reason": "The Cognito message trigger (lib/stacks/core-auth.ts) installs its own copy of voc-datalake/lambda/layers/signing-deps for cryptography (the invitation logo's CloudFront signature); since 7.05.00 that directory also pins pypdf, the projects API's Documents Library reader (shared/library_extract.py). One requirements file keeps the two copies the same versions; the trigger never imports pypdf."
+      "reason": "The engineering broker (with the engineering agents, on by default) installs its own copy of voc-datalake/lambda/layers/signing-deps for cryptography; since 7.62.00 that directory also pins pypdf, the projects API's Documents Library reader (shared/library_extract.py), which the broker never imports. One requirements file per layer directory, and VocApiStack has no room for a layer of its own (api-engagement-budget.test.ts)."
     }
   ]
 }

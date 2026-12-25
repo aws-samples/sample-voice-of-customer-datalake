@@ -17,10 +17,11 @@ from shared.model_config import (
     get_active_model_id,
     omits_temperature,
     supports_flex,
+    surface_allowlist,
     surface_default,
     uses_adaptive_thinking,
 )
-from shared.test.model_config_fixtures import stored_model_config
+from shared.test.model_config_fixtures import picks_reads, stored_model_config
 
 OPUS55 = "global.anthropic.claude-opus-5-5"
 SONNET55 = "global.anthropic.claude-sonnet-5-5"
@@ -43,11 +44,14 @@ class TestAllowlist:
     def test_default_model_is_allowlisted(self):
         assert BEDROCK_MODEL_ID in ALLOWED_MODEL_IDS
 
-    def test_every_surface_default_is_allowlisted(self):
+    def test_every_surface_default_is_in_its_surfaces_allowlist(self):
         """A surface whose Automatic default isn't invocable would break that
-        surface out of the box."""
+        surface out of the box. Every one is a Claude model but the web search
+        surface's, which is a GPT model of its own allowlist."""
         for surface, model_id in SURFACE_DEFAULTS.items():
-            assert model_id in ALLOWED_MODEL_IDS, surface
+            assert model_id in surface_allowlist(surface), surface
+        claude = {surface for surface, model_id in SURFACE_DEFAULTS.items() if model_id in ALLOWED_MODEL_IDS}
+        assert set(SURFACE_DEFAULTS) - claude == {'web_reviews_search'}
 
 
 class TestCapabilityFlags:
@@ -120,10 +124,11 @@ class TestSurfaceDefaults:
         assert surface_default('agent_worker') == SONNET55
         assert surface_default('agent_persona') == SONNET55
 
-    def test_picker_lists_the_five_new_surfaces_in_order(self):
+    def test_picker_lists_the_surfaces_in_order_the_web_search_one_last(self):
         assert PICKER_SURFACES == (
-            'chat', 'documents', 'prototype', 'enrichment', 'utility',
+            'chat', 'documents', 'product_extract', 'prototype', 'enrichment', 'utility',
             'memory', 'agent_orchestrator', 'agent_worker', 'agent_reviewer', 'agent_persona',
+            'web_reviews_search',
         )
 
     def test_unknown_surface_falls_back_to_global_default(self):
@@ -184,7 +189,7 @@ class TestGetActiveModelId:
             get_active_model_id('chat')
             clear_model_cache()
             get_active_model_id('chat')
-        assert table.get_item.call_count == 2
+        assert picks_reads(table) == 2
 
 
 class TestAllowlistLockstep:
@@ -225,6 +230,16 @@ class TestAllowlistLockstep:
         ts_adaptive = set(re.findall(r"'(global\.anthropic\.[^']+)'", adaptive_block))
         py_adaptive = {m['id'] for m in ALLOWED_MODELS if uses_adaptive_thinking(m['id'])}
         assert ts_adaptive == py_adaptive
+
+    def test_cdk_agent_only_models_match_python(self):
+        """(7.607.00) The agents' own models: the CDK grants exactly the ones the harness may run, never one more."""
+        import re
+
+        from shared.model_config import AGENT_ONLY_MODEL_IDS
+        cdk_source = (self._repo_root() / 'lib' / 'utils' / 'model-allowlist.ts').read_text()
+        block = cdk_source.split('export const AGENT_ONLY_MODEL_IDS')[1].split('];')[0]
+        assert set(re.findall(r"'(global\.anthropic\.[^']+)'", block)) == AGENT_ONLY_MODEL_IDS
+        assert not AGENT_ONLY_MODEL_IDS & ALLOWED_MODEL_IDS
 
     def test_cdk_allowlist_matches_python(self):
         import re

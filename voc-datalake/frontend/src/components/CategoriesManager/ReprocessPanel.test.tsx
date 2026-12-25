@@ -94,15 +94,20 @@ describe('ReprocessPanel', () => {
 
   const cancelledResumer = { ...runningJob, status: 'cancelled', resumed_from: 'rp_0123456789ab',
     job_id: 'rp_0123456789ac', resumable_job_id: 'rp_0123456789ab' }
+  /** A job a model-check refusal stopped: partial and resumable from where it stopped, at no ceiling. */
+  const refusedJob = { ...runningJob, status: 'partial', stopped_at_ceiling: false, resumable: true,
+    error: 'No model is available for this right now: check Administration -> AI models (GET /settings/model lists what can run).' }
 
   it.each([
     ['a job that stopped at the ceiling', partialJob, /per-job limit/],
     ['the job a cancelled resumer handed back', cancelledResumer, /can be resumed again/],
-  ])('resumes %s', async (_case, job, note) => {
+    ['a job a model-check refusal stopped', refusedJob, /No model is available/],
+  ])('resumes %s, with one Resume', async (_case, job, note) => {
     mockFetchApi.mockResolvedValue({ job })
     const user = userEvent.setup()
     renderPanel()
     expect(await screen.findByText(note)).toBeInTheDocument()
+    expect(screen.queryAllByRole('button', { name: 'Resume' })).toHaveLength(1)
     await user.click(screen.getByRole('button', { name: 'Resume' }))
     await waitFor(() => expect(mockFetchApi).toHaveBeenCalledWith('/settings/categories/reprocess', {
       method: 'POST', body: JSON.stringify({ resume: 'rp_0123456789ab' }),

@@ -1,8 +1,7 @@
 /**
- * @fileoverview A stand-in for `preview/widgetScript` in the preview specs (the real widget script never runs in
- * jsdom): `vi.mock('../preview/widgetScript', () => import('../test/widgetScriptStub'))`. The widget "loads" at once,
- * and `startPreview` records its call on `widget.startPreview` and answers `widget.handle`, whose methods are spies.
- * A spec imports `widget` from here to read them (the mock is this same module).
+ * @fileoverview A stand-in for `preview/widgetScript` in specs (the real widget script never runs in jsdom):
+ * `vi.mock('../widgetScript', () => import('../../test/widgetScriptStub'))`. Each preview started is recorded on
+ * `widget.startPreview`, and answered with `widget.handle`, whose commands are spies.
  *
  * @module pages/FeedbackForms/test/widgetScriptStub
  */

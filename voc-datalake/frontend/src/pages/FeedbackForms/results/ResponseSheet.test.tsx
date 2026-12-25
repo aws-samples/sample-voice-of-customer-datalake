@@ -1,5 +1,5 @@
 /**
- * One response's sheet and summary with a matrix question: its answer as "Row: Column" per rated row, in
+ * One response's sheet and summary with a matrix question (7.61.00): its answer as "Row: Column" per rated row, in
  * the question's order, by labels (a row or a column it no longer has by its code), and a headline that recalls a
  * value shown with its placeholder as `[id]`.
  */

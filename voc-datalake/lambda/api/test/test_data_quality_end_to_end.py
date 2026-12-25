@@ -28,6 +28,7 @@ from shared import reprocess_jobs as jobs
 from shared.api import clear_categories_cache
 from shared.category_access import access_key
 from shared.indexes import AGGREGATES_BY_METRIC_TYPE_INDEX
+from shared.source_profiles import NO_SOURCE_SETTINGS
 
 ADMIN = {'sub': 'admin-1', 'cognito:groups': 'admins'}
 RESTRICTED = {'sub': 'rita-1', 'cognito:groups': 'users', 'cognito:username': 'rita'}
@@ -59,7 +60,7 @@ def _table(resource, name: str, indexes: list[tuple[str, str, str]]):
 
 
 @contextmanager
-def _world() -> Generator[tuple]:
+def _world() -> Generator[tuple, None, None]:
     with mock_aws():
         resource = boto3.resource('dynamodb', region_name='us-east-1')
         feedback = _table(resource, 'e2e-feedback', [('gsi1-by-date', 'gsi1pk', 'gsi1sk')])
@@ -68,7 +69,8 @@ def _world() -> Generator[tuple]:
         aggregates.put_item(Item={**access_key(RESTRICTED['sub']), 'categories': ['delivery']})
         processor._settings_cache.clear()
         processor._failed_settings.clear()
-        processor._settings_cache.update({'dimensions': (float('inf'), []), 'sources': (float('inf'), [])})
+        processor._settings_cache.update({'dimensions': (float('inf'), []),
+                                          'sources': (float('inf'), NO_SOURCE_SETTINGS)})
         clear_categories_cache()
         metrics_handler.app.clear_context()
         with patch.object(processor, 'feedback_table', feedback), \

@@ -16,11 +16,14 @@ import { z } from 'zod';
 
 import { VocCoreStack } from './core-stack';
 import {
-  ALARM_NAME_PREFIX, ALARM_PUBLISH_SID, ALARM_TOPIC_BASE_NAME, API_ASYNC_FAILURES_QUEUE_BASE_NAME, INGEST_SCHEDULE_DLQ_BASE_NAME,
-  OPS_ALERT_ALARM_BASE_NAME, opsAlertsWiring,
+  ALARM_NAME_PREFIX, ALARM_PUBLISH_SID, ALARM_TOPIC_BASE_NAME, API_ASYNC_FAILURES_QUEUE_BASE_NAME, ENGINEERING_DLQ_BASE_NAME,
+  EMAIL_INTAKE_QUEUE_BASE_NAME, INGEST_SCHEDULE_DLQ_BASE_NAME, OPS_ALERT_ALARM_BASE_NAME, opsAlertsWiring,
 } from './dlq-alarms';
+import { ENGINEERING_DLQ_KEY_SID } from './engineering-bus';
 import { EVENTBRIDGE_DLQ_KEY_SID } from './ingestion-schedule-dlq';
+import { synthIngestionStacks } from '../test-support/ingestion-stack-fixture';
 import { apiTemplateAllPlugins, discoverPluginIds, policyStatementsOf, serviceEnvironment } from '../test-support/api-stack-template';
+import { ENGINEERING_OFF } from '../test-support/engineering-template';
 import { SYNTH_TIMEOUT_MS } from '../test-support/synth-app';
 import { synthProcessingTemplate } from '../test-support/processing-stack-fixture';
 import { SYNTH_ACCOUNT, SYNTH_REGION, committedFeatureFlags } from '../test-support/synth-app';
@@ -50,6 +53,12 @@ function functionNameOf(template: Template, prefix: string): unknown {
   return FunctionSchema.parse(itemAt(functions, 0)[1]).Properties.FunctionName;
 }
 
+/** A key policy statement that lets EventBridge use the key for one queue of this account (strict: nothing more). */
+const EventBridgeKeyGrantSchema = z.object({
+  Principal: z.object({ Service: z.literal('events.amazonaws.com') }),
+  Action: z.array(z.string()),
+  Condition: z.object({ StringEquals: z.object({ 'kms:EncryptionContext:aws:sqs:arn': z.unknown(), 'aws:SourceAccount': z.unknown() }).strict() }).strict(),
+});
 const JoinSchema = z.object({ 'Fn::Join': z.tuple([z.string(), z.array(z.unknown())]) });
 
 /**
@@ -89,7 +98,7 @@ describe('VocCoreStack alarm topic', () => {
   let template: Template;
   beforeAll(() => {
     template = synthCoreTemplate();
-  });
+  }, SYNTH_TIMEOUT_MS);
 
   function topic(): { id: string; props: Record<string, unknown> } {
     const topics = Object.entries(template.findResources('AWS::SNS::Topic'))
@@ -133,11 +142,7 @@ describe('VocCoreStack alarm topic', () => {
   it('lets EventBridge use the Core key only for the schedule DLQ of this account (moved from its own key)', () => {
     const grants = coreKeyStatements(template).filter((s) => s.Sid === EVENTBRIDGE_DLQ_KEY_SID);
     expect(grants).toHaveLength(1);
-    const grant = z.object({
-      Principal: z.object({ Service: z.literal('events.amazonaws.com') }),
-      Action: z.array(z.string()),
-      Condition: z.object({ StringEquals: z.object({ 'kms:EncryptionContext:aws:sqs:arn': z.unknown(), 'aws:SourceAccount': z.unknown() }).strict() }).strict(),
-    }).parse(itemAt(grants, 0));
+    const grant = EventBridgeKeyGrantSchema.parse(itemAt(grants, 0));
     expect({ actions: [...grant.Action].sort(byCodeUnit), account: grant.Condition.StringEquals['aws:SourceAccount'] })
       .toStrictEqual({ actions: ['kms:Decrypt', 'kms:GenerateDataKey'], account: SYNTH_ACCOUNT });
     // The queue ARN is built from the fixed name, so Core holds no reference to VocIngestionStack.
@@ -272,6 +277,8 @@ describe('the logs API is wired to run alerting', () => {
       'memory-extract-dlq': rendered(queueNameOf(processing, 'MemoryWorkersMemoryExtractDLQ')),
       'briefing-dlq': rendered(queueNameOf(processing, 'BriefingWorkerDLQ')),
       'api-async-failures': rendered(queueNameOf(synthCoreTemplate(), 'ApiAsyncInvokeFailures')),
+      // the engineering agents' bus (on by default)
+      'engineering-dlq': rendered(queueNameOf(processing, 'EngineeringBusDLQ')),
     });
   }, SYNTH_TIMEOUT_MS);
 
@@ -338,4 +345,75 @@ describe('the email inbox DLQ is watched only when the inbox exists', () => {
     expect(queues).not.toContain('email-intake-dlq');
     expect(queues).toContain('briefing-dlq=voc-briefing-dlq');
   });
+});
+
+describe("the email intake queue's age alarm's queue (7.597.00): only when the inbox exists", () => {
+  const intakeQueueWith = (context: Record<string, unknown>): string | undefined => {
+    const stack = new cdk.Stack(new cdk.App({ context }), 'Probe');
+    return opsAlertsWiring({ stack, uniqueName: (base) => `${base}-u`, enabledPlugins: [] })
+      .environment.OPS_ALERTS_INTAKE_QUEUE;
+  };
+
+  it("names the intake queue by the stack's own name with -c inboundEmailDomain", () => {
+    expect(intakeQueueWith({ inboundEmailDomain: 'voc.example.com' })).toBe(`${EMAIL_INTAKE_QUEUE_BASE_NAME}-u`);
+    // the queue the ingestion stack synthesizes is named from that base, so the alarm never watches a name no
+    // queue has (a missing metric reads as not breaching)
+    const { ingestion } = synthIngestionStacks([], { inboundEmailDomain: 'voc.example.com' });
+    const names = Object.entries(ingestion.findResources('AWS::SQS::Queue'))
+      .filter(([id]) => id.startsWith('EmailIntakeQueue'))
+      .map(([, queue]) => JSON.stringify(queue.Properties.QueueName));
+    expect(names).toHaveLength(1);
+    expect(names[0]).toContain(`"${EMAIL_INTAKE_QUEUE_BASE_NAME}-"`);
+  }, SYNTH_TIMEOUT_MS);
+
+  it('passes no intake queue when the inbox is off', () => {
+    expect(intakeQueueWith({})).toBeUndefined();
+  });
+});
+
+describe("the freeze alarm's engineering services (3g3-c, slice 2a; only with the engineering agents)", () => {
+  const servicesWith = (context: Record<string, unknown>): string[] => {
+    const stack = new cdk.Stack(new cdk.App({ context }), 'Probe');
+    const wiring = opsAlertsWiring({ stack, uniqueName: (base) => base, enabledPlugins: [] });
+    return (wiring.environment.OPS_ALERTS_FREEZE_SERVICES ?? '').split(',');
+  };
+
+  it("sums the board's and the broker's failed freeze reads only when the engineering agents are on", () => {
+    // the two functions' Powertools services, as engineering-bus.ts and engineering-broker.ts name them
+    expect(servicesWith({ engineeringAgents: true }).filter((service) => service.startsWith('voc-engineering')))
+      .toStrictEqual(['voc-engineering-board', 'voc-engineering-broker']);
+    expect(servicesWith({}).filter((service) => service.startsWith('voc-engineering')))
+      .toStrictEqual(['voc-engineering-board', 'voc-engineering-broker']);
+    expect(servicesWith(ENGINEERING_OFF).filter((service) => service.startsWith('voc-engineering'))).toStrictEqual([]);
+  });
+});
+
+describe('the engineering bus DLQ (only with the engineering agents)', () => {
+  const on = { engineeringAgents: true };
+  const queuesWith = (context: Record<string, unknown>): string => {
+    const stack = new cdk.Stack(new cdk.App({ context }), 'Probe');
+    return opsAlertsWiring({ stack, uniqueName: (base) => base, enabledPlugins: [] }).environment.OPS_ALERTS_QUEUES ?? '';
+  };
+  const engineeringKeyGrants = (context: Record<string, unknown>): Record<string, unknown>[] => {
+    const keys = Object.values(synthCoreTemplate(context).findResources('AWS::KMS::Key'));
+    return z.array(z.object({ Properties: z.object({ KeyPolicy: z.object({ Statement: z.array(z.record(z.string(), z.unknown())) }) }) }))
+      .parse(keys).flatMap((key) => key.Properties.KeyPolicy.Statement).filter((s) => s.Sid === ENGINEERING_DLQ_KEY_SID);
+  };
+
+  it('is watched by alerting only when the engineering agents are on (an alarm only once alerting is on)', () => {
+    expect(queuesWith(on)).toContain(`engineering-dlq=${ENGINEERING_DLQ_BASE_NAME}`);
+    expect(queuesWith({})).toContain(`engineering-dlq=${ENGINEERING_DLQ_BASE_NAME}`);
+    expect(queuesWith(ENGINEERING_OFF)).not.toContain('engineering-dlq');
+  });
+
+  it('lets EventBridge use the Core key for exactly the queue VocProcessingStack creates, and only with the flag', () => {
+    expect(engineeringKeyGrants(ENGINEERING_OFF)).toStrictEqual([]);
+    const grant = EventBridgeKeyGrantSchema.parse(itemAt(engineeringKeyGrants(on), 0));
+    const queueName = rendered(queueNameOf(synthProcessingTemplate({ context: on }), 'EngineeringBusDLQ'));
+    expect({
+      actions: [...grant.Action].sort(byCodeUnit), arn: rendered(grant.Condition.StringEquals['kms:EncryptionContext:aws:sqs:arn']),
+    }).toStrictEqual({
+      actions: ['kms:Decrypt', 'kms:GenerateDataKey'], arn: `arn:aws:sqs:${SYNTH_REGION}:${SYNTH_ACCOUNT}:${queueName}`,
+    });
+  }, SYNTH_TIMEOUT_MS);
 });

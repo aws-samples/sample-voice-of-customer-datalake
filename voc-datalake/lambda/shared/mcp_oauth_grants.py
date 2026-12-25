@@ -5,7 +5,7 @@ a personal token row — same partition (``MCPGTOKEN``), same ``TOKEN#{id}`` sor
 ``created_by`` / ``created_by_username`` / ``minted_by_admin`` / ``scope`` / ``project_id`` /
 ``expires_at`` / ``revoked_at`` fields — so an OAuth caller goes through the SAME code as a token from
 there on: ``synthetic_claims`` (never admin, ≤ editor), the per-minute rate limit, the per-call audit
-partition, the ``run_agent`` admin re-check and the per-request ``AdminGetUser``. What differs:
+partition, the ``agents_run`` admin re-check and the per-request ``AdminGetUser``. What differs:
 
 * the id is ``oag_<40 hex>``, derived from the Cognito sub and the client id (one keyed read per
   request, no index); the token routes only address ``tok_`` ids, and a grant row has no
@@ -35,6 +35,7 @@ from datetime import datetime, timedelta
 from typing import Any, Final, TypeGuard
 
 from shared import mcp_global_tokens as gt
+from shared.digests import sha256_hex
 from shared.mcp_oauth_config import CLIENT_DISPLAY_NAMES, OAuthConfig
 from shared.timestamps import parse_iso
 
@@ -49,7 +50,7 @@ MAX_ORIGIN_JTI_LENGTH: Final = 128
 
 def grant_id(subject: str, client_id: str) -> str:
     """The grant id of ``subject`` with ``client_id`` (ids are not secrets; the JWT is the credential)."""
-    digest = hashlib.sha256(f'{subject}\n{client_id}'.encode()).hexdigest()
+    digest = sha256_hex(f'{subject}\n{client_id}')
     return f'{GRANT_ID_PREFIX}{digest[:40]}'
 
 
@@ -66,10 +67,6 @@ def is_active_grant_of(row: dict | None, *, sub: str, client_id: str, now: datet
     return gt.token_status(row, now) == gt.STATUS_ACTIVE
 
 
-def _sha256_hex(value: str) -> str:
-    return hashlib.sha256(value.encode()).hexdigest()
-
-
 def s256_challenge(code_verifier: str) -> str:
     """RFC 7636 S256: BASE64URL(SHA256(ASCII(code_verifier))) without padding."""
     digest = hashlib.sha256(code_verifier.encode('ascii', errors='replace')).digest()
@@ -84,12 +81,15 @@ def verifier_matches_consent(row: Mapping[str, Any], code_verifier: object) -> b
     stored = row.get('consent_challenge_sha256')
     if not isinstance(stored, str) or not stored or not isinstance(code_verifier, str) or not code_verifier:
         return False
-    return hmac.compare_digest(_sha256_hex(s256_challenge(code_verifier)), stored)
+    return hmac.compare_digest(sha256_hex(s256_challenge(code_verifier)), stored)
 
 
 def grant_item(*, subject: str, username: str, is_admin: bool, client_id: str, client_kind: str,
-               scope: str, project_id: str | None, code_challenge: str, now: datetime) -> dict[str, Any]:
-    """A fresh grant (a re-consent REPLACES the row: earlier chains and any revocation are gone)."""
+               scope: str, project_id: str | None, code_challenge: str, now: datetime,
+               workspace: str | None) -> dict[str, Any]:
+    """A fresh grant (a re-consent REPLACES the row: earlier chains and any revocation are gone, and so is the
+    workspace an earlier consent approved it in). ``workspace``: the one the consent was approved in
+    (shared/mcp_workspace_pin.py), which the grant's calls then act in."""
     gid = grant_id(subject, client_id)
     item: dict[str, Any] = {
         'pk': gt.GLOBAL_TOKEN_PK,
@@ -106,11 +106,13 @@ def grant_item(*, subject: str, username: str, is_admin: bool, client_id: str, c
         'created_at': now.isoformat(),
         'expires_at': (now + timedelta(days=GRANT_LIFETIME_DAYS)).isoformat(),
         'chain_open_until': (now + timedelta(minutes=CHAIN_WINDOW_MINUTES)).isoformat(),
-        'consent_challenge_sha256': _sha256_hex(code_challenge),
+        'consent_challenge_sha256': sha256_hex(code_challenge),
         'origin_jtis': [],
     }
     if project_id:
         item['project_id'] = project_id
+    if workspace is not None:
+        item[gt.WORKSPACE_ATTRIBUTE] = workspace
     return item
 
 
@@ -142,7 +144,8 @@ def effective_scope(row: Mapping[str, Any], token_scopes: frozenset[str], config
     return gt.SCOPE_WRITE if has_write and gt.scope_allows_write(row.get('scope')) else gt.SCOPE_READ
 
 
-_SHARED_VIEW_FIELDS: Final = ('scope', 'project_id', 'created_at', 'expires_at', 'last_used_at', 'revoked_at', 'status')
+_SHARED_VIEW_FIELDS: Final = ('scope', 'project_id', 'created_at', 'expires_at', 'last_used_at', 'revoked_at', 'status',
+                               'workspace_id')
 
 
 def grant_view(row: Mapping[str, Any], now: datetime) -> dict[str, Any]:

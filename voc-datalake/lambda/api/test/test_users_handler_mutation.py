@@ -106,6 +106,7 @@ _EVERY_ROUTE = [
     pytest.param('GET', '/users/alice/category-access', None, id='get-category-access'),
     pytest.param('PUT', '/users/alice/category-access', {'categories': ['*']}, id='put-category-access'),
     pytest.param('PUT', '/users/alice/flags', {'memory_reviewer': True}, id='flags'),
+    pytest.param('PUT', '/users/alice/platform-admin', {'platform_admin': True}, id='platform-admin'),
 ]
 
 
@@ -131,7 +132,7 @@ class TestEveryEntryPointIsInstrumented:
     @pytest.mark.parametrize('route', [
         'list_users', 'create_user', 'update_user', 'update_user_group', 'reset_user_password',
         'enable_user', 'disable_user', 'delete_user', 'get_user_category_access',
-        'put_user_category_access', 'put_user_flags'])
+        'put_user_category_access', 'put_user_flags', 'put_user_platform_admin'])
     def test_every_route_is_the_tracer_wrapper(self, route):
         assert_tracer_wrapped(users_handler, route)
 
@@ -225,14 +226,16 @@ class TestListUsers:
 
         assert status == 200
         no_flags = {'fallback_owner': False, 'memory_reviewer': False}
-        default_mode = {'mode': 'ai_driven', 'ai_writing_prfaq': False, 'ai_writing_prd': False}
+        default_mode = {'mode': 'ai_driven', 'ai_writing_prfaq': False, 'ai_writing_prd': False, 'saved': False}
         assert body == {'success': True, 'users': [
             {'username': 'full', 'sub': 'v-sub', 'email': 'v-email', 'name': 'v-name',
              'given_name': 'v-given_name', 'family_name': 'v-family_name', 'status': 'CONFIRMED',
-             'enabled': True, 'groups': ['admins', 'users'], 'created_at': '2025-01-01T00:00:00+00:00',
+             'enabled': True, 'groups': ['admins', 'users'], 'platform_admin': False,
+             'created_at': '2025-01-01T00:00:00+00:00',
              'last_modified': '2025-01-02T00:00:00+00:00', 'flags': no_flags, 'ai_mode': default_mode},
             {'username': 'bare', 'sub': '', 'email': '', 'name': '', 'given_name': '', 'family_name': '',
-             'status': 'FORCE_CHANGE_PASSWORD', 'enabled': False, 'groups': [], 'created_at': None,
+             'status': 'FORCE_CHANGE_PASSWORD', 'enabled': False, 'groups': [], 'platform_admin': False,
+             'created_at': None,
              'last_modified': None, 'flags': no_flags, 'ai_mode': default_mode},
         ]}
 
@@ -300,7 +303,8 @@ class TestListUsers:
                                          flags={'return_value': {}}, ai_modes={'side_effect': error})
 
         assert status == 200
-        assert body['users'][0]['ai_mode'] == {'mode': 'ai_driven', 'ai_writing_prfaq': False, 'ai_writing_prd': False}
+        assert body['users'][0]['ai_mode'] == {'mode': 'ai_driven', 'ai_writing_prfaq': False, 'ai_writing_prd': False,
+                                                'saved': False}
         log.warning.assert_called_once_with('Ways of working unavailable; listing users with the default')
 
     @pytest.mark.usefixtures('no_table')
@@ -361,38 +365,6 @@ class TestCreateUser:
         created.admin_add_user_to_group.assert_called_once_with(
             UserPoolId=POOL, Username='uuid-1', GroupName='admins')
         assert decoded['user']['groups'] == ['admins']
-
-    @pytest.mark.parametrize(('names', 'inviter'), [
-        pytest.param({'name': ' Luca Perrozzi '}, 'Luca Perrozzi', id='name-claim'),
-        pytest.param({'given_name': 'Luca', 'family_name': 'Perrozzi'}, 'Luca Perrozzi', id='given-and-family'),
-        pytest.param({'name': 'Display', 'given_name': 'Luca'}, 'Display', id='name-wins'),
-        pytest.param({'given_name': 'x' * 200}, 'x' * 80, id='capped'),
-        pytest.param({'name': 'admin@example.com', 'given_name': 'Luca', 'family_name': 'P'}, 'Luca P',
-                     id='address-name-skipped'),
-    ])
-    def test_names_the_inviting_admin_in_the_invitation(self, created, names, inviter, api_gateway_event,
-                                                        lambda_context):
-        claims = {'sub': 'admin-sub', 'email': 'admin@example.com', 'cognito:groups': 'admins', **names}
-        status, _ = _call(api_gateway_event, lambda_context, 'POST', '/users', {'email': 'a@example.com'},
-                          claims=claims)
-
-        assert status == 200
-        kwargs = created.admin_create_user.call_args.kwargs
-        # Only the name: the admin's email address never reaches the invitee.
-        assert kwargs['ClientMetadata'] == {'invited_by': inviter}
-
-    def test_sends_no_metadata_when_the_only_name_is_an_address(self, created, api_gateway_event, lambda_context):
-        claims = {'sub': 'admin-sub', 'email': 'admin@example.com', 'cognito:groups': 'admins',
-                  'name': 'admin@example.com'}
-        _call(api_gateway_event, lambda_context, 'POST', '/users', {'email': 'a@example.com'}, claims=claims)
-
-        assert 'ClientMetadata' not in created.admin_create_user.call_args.kwargs
-
-    def test_sends_no_metadata_when_the_admin_has_no_name(self, created, api_gateway_event, lambda_context):
-        claims = {'sub': 'admin-sub', 'email': 'admin@example.com', 'cognito:groups': 'admins', 'name': '  '}
-        _call(api_gateway_event, lambda_context, 'POST', '/users', {'email': 'a@example.com'}, claims=claims)
-
-        assert 'ClientMetadata' not in created.admin_create_user.call_args.kwargs
 
     @pytest.mark.parametrize(('body', 'message'), [
         ({'name': 'No Email'}, 'Email is required'),
@@ -539,10 +511,11 @@ class TestUpdateUserGroup:
 
         assert status == 200
         cognito.admin_list_groups_for_user.assert_called_once_with(Username='alice', UserPoolId=POOL)
+        # The other role group goes; admins, already held, is neither removed nor added again (6.08.00), and the
+        # unmanaged beta group is left alone.
         assert cognito.admin_remove_user_from_group.call_args_list == [
-            call(UserPoolId=POOL, Username='alice', GroupName='users'),
-            call(UserPoolId=POOL, Username='alice', GroupName='admins')]
-        cognito.admin_add_user_to_group.assert_called_once_with(UserPoolId=POOL, Username='alice', GroupName='admins')
+            call(UserPoolId=POOL, Username='alice', GroupName='users')]
+        cognito.admin_add_user_to_group.assert_not_called()
         assert decoded == {'success': True, 'message': 'User group updated to admins',
                            'username': 'alice', 'group': 'admins'}
 

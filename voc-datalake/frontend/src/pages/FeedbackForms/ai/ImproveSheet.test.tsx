@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event'
 import type { DraftAnswer, DraftRequest } from '../../../api/feedbackFormsV2Api'
 import type { FormV2, Question } from '../model/formsV2'
 import { renderWithDraft, sampleForm } from '../test/draftHarness'
-import { stoppableDraft, stopDrafting } from '../test/stoppableDraft'
+import { draftUntilAborted } from '../test/draftUntilAborted'
 import ImproveSheet from './ImproveSheet'
 
 const draftForm = vi.hoisted(() => vi.fn<(request: DraftRequest, signal?: AbortSignal) => Promise<DraftAnswer>>())
@@ -45,13 +45,15 @@ beforeEach(() => {
 describe('ImproveSheet', () => {
   it('shows Stop while the AI drafts, and Stop drafting ends it without a proposal', async () => {
     const signals: AbortSignal[] = []
-    draftForm.mockImplementation(stoppableDraft(signals))
+    draftForm.mockImplementation(draftUntilAborted(signals))
     const user = userEvent.setup()
     renderWithDraft(<ImproveSheet isOpen onClose={vi.fn<() => void>()} />, current())
     await user.type(screen.getByRole('textbox', { name: 'Instruction' }), 'Add a price follow-up')
     await user.click(screen.getByRole('button', { name: 'Draft changes' }))
     expect(screen.queryByRole('button', { name: 'Cancel' })).not.toBeInTheDocument()
-    await stopDrafting(user, signals)
+    await user.click(screen.getByRole('button', { name: 'Stop' }))
+    await user.click(screen.getByRole('button', { name: 'Stop drafting' }))
+    expect(signals.map((signal) => signal.aborted)).toStrictEqual([true])
     expect(screen.queryByRole('list', { name: 'Changes from the AI' })).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Cancel' })).toBeInTheDocument()
   })
@@ -59,9 +61,18 @@ describe('ImproveSheet', () => {
   it('asks the AI about the form as it is now, with the instruction', async () => {
     await draftChanges()
     expect(draftForm).toHaveBeenCalledWith(
-      { description: 'Add a price follow-up', instruction: 'Add a price follow-up', language: 'en', channel: 'link', base_form: current() },
+      { description: 'Add a price follow-up', instruction: 'Add a price follow-up', language: 'en', channel: 'link', base_form: current(), retired_ids: [] },
       expect.any(AbortSignal),
     )
+  })
+
+  it('tells the AI the removed questions\' ids, which none of its questions may take (7.58.01)', async () => {
+    const user = userEvent.setup()
+    renderWithDraft(<ImproveSheet isOpen onClose={vi.fn<() => void>()} />, current(), { meta: { retired_ids: ['q_old_price'] } })
+    await user.type(screen.getByRole('textbox', { name: 'Instruction' }), 'Ask about the price again')
+    await user.click(screen.getByRole('button', { name: 'Draft changes' }))
+    await screen.findByRole('list', { name: 'Changes from the AI' })
+    expect(draftForm.mock.calls[0]?.[0].retired_ids).toStrictEqual(['q_old_price'])
   })
 
   it('lists each change by id, with the model\'s note', async () => {

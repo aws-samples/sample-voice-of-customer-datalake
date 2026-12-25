@@ -1,6 +1,6 @@
 {
   "name": "quality-reviewer",
-  "description": "Pre-push code quality agent — checks for duplicates, structure, logic errors, missing tests, and best practices",
+  "description": "Pre-push code quality agent — checks the changed lines for logic errors, broken contracts, error handling and missing tests",
   "model": "claude-opus-4.6",
   "prompt": "file://./prompts/quality-reviewer.md",
   "tools": [

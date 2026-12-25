@@ -17,23 +17,29 @@ unobserved:
 * the error mapping — ``message`` is read before ``error``, clipped to exactly
   300 characters, the ``HTTP <status>`` fallback, and the three ``502 … was
   malformed`` refusals (a non-dict body is refused as well as a dict without a
-  ``project``).
+  ``project``);
+* the run's workspace (S12a-2's agent part) — a call whose claims name one sends it as ``X-Workspace-Id`` in the
+  event ``build_proxy_event`` builds, a call naming none sends no such header, and a claim that is not a well-formed
+  workspace id refuses the call with nothing sent.
 
 Every expectation here is the literal string, number, key or call the module
 emits.
 """
 from __future__ import annotations
 
+from typing import Any
 from unittest.mock import patch
 
 import pytest
 
 from agents import principal
+from agents.plan_identity import WORKSPACE_CLAIM
 from shared import project_access
-from shared.mcp_delegate import DelegationUnavailable, DomainCall, DomainResult
+from shared.mcp_delegate import DelegationUnavailable, DomainCall, DomainResult, build_proxy_event
 
 # What `agent_claims` yields for a bare row — and the claims every route call below carries.
 CLAIMS = {'sub': 'agent:ag_1', 'cognito:groups': '', 'email': 'agent:ag_1'}
+WS = 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8'
 
 
 class TestClaimsDeriveOnlyFromTheAgentRow:
@@ -174,6 +180,47 @@ class TestEveryHelperSendsTheExactDomainCall:
         with _domain(DomainResult(200, {})) as call_domain:
             principal.chat_context('p1', CLAIMS, document_ids)
         assert call_domain.call_args.args[0].body == {'selected_document_ids': document_ids}
+
+
+@pytest.fixture
+def sent(monkeypatch) -> list[dict[str, Any]]:
+    """Every event a call would send: ``call_domain`` stubbed to build it with the real ``build_proxy_event``, as
+    ``call_domain`` itself builds it (its ``workspace`` default as the real one's)."""
+    events: list[dict[str, Any]] = []
+
+    def domain(call: DomainCall, *, claims, workspace: str | None = None) -> DomainResult:
+        events.append(build_proxy_event(call, claims, workspace))
+        return DomainResult(200, {})
+
+    monkeypatch.setattr(principal, 'call_domain', domain)
+    return events
+
+
+class TestEveryCallNamesTheRunsWorkspace:
+    @pytest.mark.parametrize('helper', [principal.projects, principal.metrics, principal.memory])
+    def test_claims_naming_a_workspace_send_it_as_the_header(self, sent, helper):
+        claims = {**CLAIMS, WORKSPACE_CLAIM: WS}
+        helper('GET', '/x', claims)
+        assert [event['headers'] for event in sent] == [{'Content-Type': 'application/json', 'X-Workspace-Id': WS}]
+        assert sent[0]['requestContext']['authorizer']['claims'] == claims
+
+    def test_the_claims_agent_claims_builds_for_a_run_in_a_workspace_send_it(self, sent):
+        from shared.ws_repo import WorkspaceScope
+
+        principal.projects('GET', '/projects/p1', principal.agent_claims({'agent_id': 'ag_1'},
+                                                                         workspace=WorkspaceScope(WS)))
+        assert [event['headers'].get('X-Workspace-Id') for event in sent] == [WS]
+
+    def test_claims_naming_none_send_no_workspace_header(self, sent):
+        principal.projects('GET', '/projects', CLAIMS)
+        assert [event['headers'] for event in sent] == [{'Content-Type': 'application/json'}]
+
+    @pytest.mark.parametrize('value', ['', '   ', 'not-a-workspace', f' {WS} ', WS.lower(), None, 7],
+                             ids=['empty', 'blank', 'not-an-id', 'padded', 'lowercase', 'none', 'int'])
+    def test_a_claim_that_is_no_workspace_id_refuses_the_call_with_nothing_sent(self, sent, value):
+        with pytest.raises(DelegationUnavailable) as raised:
+            principal.projects('GET', '/projects', {**CLAIMS, WORKSPACE_CLAIM: value})
+        assert (str(raised.value), sent) == ('the run names no workspace it may call in', [])
 
 
 class TestEveryRouteErrorNamesItsCause:

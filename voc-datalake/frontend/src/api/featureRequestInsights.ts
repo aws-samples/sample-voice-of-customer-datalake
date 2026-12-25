@@ -10,6 +10,7 @@
  */
 import { fetchApi } from './client'
 import { post } from './requestKit'
+import type { RequestScope } from './baseUrl'
 import { normalizeEnrichResult, normalizeInsights } from './featureRequestInsightsSchema'
 import type { EnrichResult, FeatureRequestInsights } from './featureRequestInsightsSchema'
 
@@ -42,8 +43,11 @@ function insightsParams({ board, days }: InsightsQuery): string {
   return params.toString()
 }
 
-export async function getFeatureRequestInsights(query: InsightsQuery): Promise<FeatureRequestInsights> {
-  return normalizeInsights(await fetchApi<unknown>(`/feature-requests/insights?${insightsParams(query)}`))
+/** `scope` `'deployment'`: the deployment's figures from any page, sending no `X-Workspace-Id` (the route refuses any
+ * workspace, 7.455.00): a project's board evidence, which reads the deployment's requests while the projects' switch
+ * is off (pages/ProjectDetail/FeatureRequestsMatched.tsx). */
+export async function getFeatureRequestInsights(query: InsightsQuery, scope: RequestScope = 'workspace'): Promise<FeatureRequestInsights> {
+  return normalizeInsights(await fetchApi<unknown>(`/feature-requests/insights?${insightsParams(query)}`, { method: 'GET' }, scope))
 }
 
 /** Admin: queue a page of not-yet-enriched requests (`board` omitted = every board). */

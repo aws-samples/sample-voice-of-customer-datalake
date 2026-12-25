@@ -3,7 +3,6 @@ import * as dynamodb from 'aws-cdk-lib/aws-dynamodb';
 import * as iam from 'aws-cdk-lib/aws-iam';
 import * as kms from 'aws-cdk-lib/aws-kms';
 import * as s3 from 'aws-cdk-lib/aws-s3';
-import * as s3n from 'aws-cdk-lib/aws-s3-notifications';
 import * as cloudfront from 'aws-cdk-lib/aws-cloudfront';
 import * as cognito from 'aws-cdk-lib/aws-cognito';
 import * as lambda from 'aws-cdk-lib/aws-lambda';
@@ -12,7 +11,7 @@ import { LOG_RETENTION } from '../utils/log-retention';
 import { Construct } from 'constructs';
 import { grantClaudeModelsToFunction } from '../utils/claude-model-grant';
 import { ALLOWED_MODEL_IDS, MAX_IMAGE_BYTES, MAX_IMAGE_DIMENSION_PX } from '../utils/model-allowlist';
-import { acknowledgeNag, resourceFinding } from '../utils/nag-ack';
+import { acknowledgeNag, acknowledgeNagOnResource, resourceFinding } from '../utils/nag-ack';
 import { cdkCustomResourceSuppressions, suppressAwsCustomResourceProvider } from '../utils/nag-suppressions';
 import { VocStack, VocStackProps } from '../utils/voc-stack';
 import { isDevDeployment } from '../utils/context';
@@ -22,12 +21,20 @@ import { selfContainedTriggerCode } from '../utils/self-contained-trigger';
 import { createCoreRealtime, type CoreRealtime } from './core-realtime';
 import { emailSenderOf } from '../utils/email-sender';
 import { createCoreCdn, type CoreBuildContext } from './core-cdn';
-import { createCoreBuckets } from './core-buckets';
+import {
+  WORKSPACE_ID_PATTERN, createCoreBuckets, engineeringCacheWriterRoleArn, createEngineeringWorkspaceBucket,
+} from './core-buckets';
 import { retainOnReplace } from '../utils/retain-on-replace';
 import { dataProtectionOf, type DataProtection } from '../utils/data-protection';
-import { grantReadAndWrites } from '../utils/table-write-grants';
-import { ALARM_NAME_PREFIX, ALARM_TOPIC_BASE_NAME, API_ASYNC_FAILURES_QUEUE_BASE_NAME, INGEST_SCHEDULE_DLQ_BASE_NAME, createAlarmTopic, createApiAsyncFailureQueue } from './dlq-alarms';
+import { grantProductDocExtractor, notifyProductDocExtractor } from './core-product-doc-extractor';
+import { ALARM_NAME_PREFIX, ALARM_TOPIC_BASE_NAME, API_ASYNC_FAILURES_QUEUE_BASE_NAME, ENGINEERING_DLQ_BASE_NAME, INGEST_SCHEDULE_DLQ_BASE_NAME, createAlarmTopic, createApiAsyncFailureQueue } from './dlq-alarms';
 import { allowEventBridgeToScheduleDlq } from './ingestion-schedule-dlq';
+import { engineeringAgentsEnabled } from './engineering-broker';
+import { ENGINEERING_DLQ_KEY_SID } from './engineering-bus';
+import { resetReviewRegistriesMarker } from './review-registries-marker';
+import { seedRetentionDefaults } from './retention-defaults-seed';
+import { seedPlansBackfillMark } from './plans-backfill-seed';
+import { seedSourcePolicyDefault } from './source-policy-default-seed';
 
 /**
  * What the product-doc extractor's bundle ships, relative to `lambda/` — and nothing else: its handler and the
@@ -55,6 +62,9 @@ const COMPANY_LOGO_EXTENSIONS = ['png', 'jpg', 'webp'] as const;
 export interface VocCoreStackProps extends VocStackProps {
   /** The SPA distribution's CLOUDFRONT web ACL (VocWebSearchStack): only with `-c enableWaf=true` / performanceTier. */
   frontendWebAclArn?: string;
+  /** The projects' switch as bin/ decided it (`-c workspacesNative`, lib/utils/workspaces-native.ts): with it on,
+   *  the stack's creation writes the platform's empty retention row (retention-defaults-seed.ts). */
+  workspacesNative?: boolean;
 }
 
 interface EncryptedTableOptions {
@@ -90,12 +100,21 @@ export class VocCoreStack extends VocStack {
   public readonly memoryTable: dynamodb.Table;
   /** voc-agents — autonomous agents, workflow definitions, runs, run events, crewmate transcripts. */
   public readonly agentsTable: dynamodb.Table;
+  /** voc-engineering — the engineering agents' task boards and run conversations; with the engineering agents. */
+  public readonly engineeringTable?: dynamodb.Table;
+  /**
+   * voc-eng-workspace — the engineering runs' findings, gate records and reports (lambda/engineering/workspace/);
+   * with the engineering agents (on by default).
+   */
+  public readonly engineeringWorkspaceBucket?: s3.Bucket;
   /** voc-radar — other brands' reviews, counters and releases, kept out of our numbers (docs/radar.md). */
   public readonly radarTable: dynamodb.Table;
   /** voc-participants — people, lists, project links, asks and their tokens (docs/participants.md). */
   public readonly participantsTable: dynamodb.Table;
   /** voc-feature-requests — the internal feature-request board: requests and their supporters. */
   public readonly featureRequestsTable: dynamodb.Table;
+  /** voc-workspaces — the multi-workspace control plane: workspaces, members, invites, audit (docs/multi-workspace.md). */
+  public readonly workspacesTable: dynamodb.Table;
   /**
    * ARN of `voc/design-integrations` — `{figma_token?, github_token?}`, written
    * and read only by the settings API. A string for the same cycle reason as
@@ -194,6 +213,10 @@ export class VocCoreStack extends VocStack {
     // VocIngestionStack's schedule DLQ is encrypted with this key too; its EventBridge grant is added
     // HERE, built from the queue's fixed name, so the Ingestion stack never edits this key's policy.
     allowEventBridgeToScheduleDlq(this.kmsKey, this.uniqueName(INGEST_SCHEDULE_DLQ_BASE_NAME));
+    // The engineering bus's dead-letter queue (VocProcessingStack) takes the inbox rule's undelivered events the same way.
+    if (engineeringAgentsEnabled(this)) {
+      allowEventBridgeToScheduleDlq(this.kmsKey, this.uniqueName(ENGINEERING_DLQ_BASE_NAME), ENGINEERING_DLQ_KEY_SID);
+    }
     // VocApiStack's async-invoke failure queue (#253) lives HERE:
     // that stack is 3 resources under CloudFormation's 500 ceiling with every
     // plugin on. Its Lambdas address the queue by this name (api-stack.ts).
@@ -207,10 +230,17 @@ export class VocCoreStack extends VocStack {
       accessLogs: this.uniqueDnsName('voc-access-logs'),
       rawData: this.uniqueDnsName('voc-raw-data'),
       website: this.uniqueDnsName('voc-frontend'),
-    }, this.kmsKey, corsAllowedOriginsBase, data);
+    }, this.kmsKey, corsAllowedOriginsBase, data, engineeringAgentsEnabled(this)
+      // The checkout cache's writer (VocProcessingStack), by its fixed role name: no cross-stack reference.
+      ? engineeringCacheWriterRoleArn(this, (baseName) => this.uniqueName(baseName))
+      : undefined);
     this.accessLogsBucket = buckets.accessLogsBucket;
     this.rawDataBucket = buckets.rawDataBucket;
     this.websiteBucket = buckets.websiteBucket;
+    if (engineeringAgentsEnabled(this)) {
+      this.engineeringWorkspaceBucket = createEngineeringWorkspaceBucket(this, this.uniqueDnsName('voc-eng-workspace'),
+        this.kmsKey, this.accessLogsBucket, data);
+    }
 
     // ============================================
     // CLOUDFRONT DISTRIBUTIONS (core-cdn.ts)
@@ -256,26 +286,30 @@ export class VocCoreStack extends VocStack {
       nonKeyAttributes: ['feedback_id', 'source_platform', 'problem_summary', 'direct_customer_quote', 'source_url'],
     });
 
+    // By feedback id. Keyed on `gsi4pk` (`FEEDBACK#{id}`, a workspace's `WS#{ws}#FEEDBACK#{id}`:
+    // lambda/shared/feedback_partitions.py), not on the raw `feedback_id`, which is the same in every
+    // workspace (docs/multi-workspace.md). Changing a GSI's key is a delete and a create: an existing
+    // deployment cannot take this in one update (docs/multi-workspace.md, "Upgrading").
     this.feedbackTable.addGlobalSecondaryIndex({
       indexName: 'gsi4-by-feedback-id',
-      partitionKey: { name: 'feedback_id', type: dynamodb.AttributeType.STRING },
+      partitionKey: { name: 'gsi4pk', type: dynamodb.AttributeType.STRING },
       projectionType: dynamodb.ProjectionType.ALL,
     });
 
     // Channel-filtered reads (lambda/shared/channel_index.py): one key range per channel,
     // newest first, so a small channel in a big import is read without reading the day.
-    // Keyed on attributes every processed review already has, so DynamoDB builds it from
-    // the existing items itself. Slim projection: CHANNEL_INDEX_FIELDS (pinned by
-    // lambda/shared/test/test_channel_index.py).
+    // Keyed on `gsi5pk` (`CHANNEL#{channel}`, a workspace's `WS#{ws}#CHANNEL#{channel}`), not on
+    // the raw `source_channel`, so `source_channel` is projected now that it is no index key.
+    // Slim projection: CHANNEL_INDEX_FIELDS (pinned by lambda/shared/test/test_channel_index.py).
     this.feedbackTable.addGlobalSecondaryIndex({
       indexName: 'gsi5-by-channel',
-      partitionKey: { name: 'source_channel', type: dynamodb.AttributeType.STRING },
+      partitionKey: { name: 'gsi5pk', type: dynamodb.AttributeType.STRING },
       sortKey: { name: 'gsi1sk', type: dynamodb.AttributeType.STRING },
       projectionType: dynamodb.ProjectionType.INCLUDE,
       nonKeyAttributes: [
         'feedback_id', 'source_platform', 'category', 'subcategory', 'sentiment_label', 'sentiment_score',
         'date', 'source_created_at', 'urgency', 'persona_type', 'problem_summary', 'dimensions', 'tags',
-        'rating', 'issue_attributes',
+        'rating', 'issue_attributes', 'source_channel',
       ],
     });
 
@@ -292,6 +326,15 @@ export class VocCoreStack extends VocStack {
       sortKey: { name: 'pk', type: dynamodb.AttributeType.STRING },
       projectionType: dynamodb.ProjectionType.ALL,
     });
+    // (7.616.00, P3-3) A workspace's every counter row, sparse and keys only: the aggregator sets `ws_counter`
+    // (`WS#{ws}#COUNTERS`) on each workspace counter it writes, so the index is written once per new row, never on
+    // an increment, and the workspace's delete lists its counters whatever their items (lambda/shared/metric_keys.py).
+    this.aggregatesTable.addGlobalSecondaryIndex({
+      indexName: 'gsi2-by-workspace-counter',
+      partitionKey: { name: 'ws_counter', type: dynamodb.AttributeType.STRING },
+      sortKey: { name: 'pk', type: dynamodb.AttributeType.STRING },
+      projectionType: dynamodb.ProjectionType.KEYS_ONLY,
+    });
 
     // Watermarks Table
     this.watermarksTable = this.createEncryptedTable('WatermarksTable', 'voc-watermarks', {
@@ -301,7 +344,15 @@ export class VocCoreStack extends VocStack {
     });
 
     // Projects Table
-    this.projectsTable = this.createEncryptedTable('ProjectsTable', 'voc-projects');
+    // With `-c enableProjectsTtl=true` (the owner's go, after scripts/projects/scan_projects_ttl.py on the live table:
+    // CHANGELOG 7.552.00's Upgrade notes) expired rows go on their `ttl`: a review link 30 days past its expiry and
+    // its routing row, a reviewer's daily rate row, a verification fixture's rows (lambda/shared/document_share.py,
+    // ws_repo.py, api/verification_fixture_provider.py). Rows kept on purpose (registries, pointers, projects, audit)
+    // carry none. Read once, only `true`/'true' (CLI context arrives as a string): anything else is off, today's table.
+    const projectsTtlContext: unknown = this.node.tryGetContext('enableProjectsTtl');
+    const projectsTtl = projectsTtlContext === true || projectsTtlContext === 'true';
+    this.projectsTable = this.createEncryptedTable('ProjectsTable', 'voc-projects',
+      projectsTtl ? { timeToLiveAttribute: 'ttl' } : {});
     this.addKeyPairIndex(this.projectsTable, { indexName: 'gsi1-by-type', keyPrefix: 'gsi1' });
 
     // Jobs Table
@@ -348,8 +399,26 @@ export class VocCoreStack extends VocStack {
     //   AGENT#{id} / RUN#{run_id}         run          (gsi1pk RUNS_ACTIVE while running)
     //   RUN#{run_id} / EVT#{seq:08d}      run event
     //   RUN#{run_id} / MATE#{role}#{seq:06d}  crewmate transcript
-    this.agentsTable = this.createEncryptedTable('AgentsTable', 'voc-agents');
+    // TTL (`ttl`, 7.45.00): only the GitHub App flow's single-use setup states set it
+    // (CONNECTIONS#default#SETUP / STATE#…, lambda/engineering/connectors/github_apps.py: a day after they are
+    // minted); no other row of the table carries the attribute, so nothing else ever expires.
+    this.agentsTable = this.createEncryptedTable('AgentsTable', 'voc-agents', { timeToLiveAttribute: 'ttl' });
     this.addKeyPairIndex(this.agentsTable, { indexName: 'gsi1-by-agents-listing', keyPrefix: 'gsi1' });
+
+    // Engineering Table — docs/autonomous-engineering.md, with the engineering agents. A run's board and its
+    // conversation (append-only, D1): the record of what each agent was given and said, kept like voc-agents.
+    // Layout: lambda/engineering/board/store.py, lambda/engineering/conversation/store.py.
+    //   WS#{ws}#RUN#{run} / META             the run's caps and counters (task count, message sequence)
+    //   WS#{ws}#RUN#{run} / TASK#{id}        a task on the board         SPEC#{hash}  its dedupe marker
+    //   WS#{ws}#RUN#{run} / MSG#{seq:08d}    a conversation message      EVT#{id}     its event's marker
+    //   WS#{ws}#RUN#{run} / TASKLOG#{task}#{at}#{state}  a task's move (its history)
+    //   WS#{ws}#RUN#{run} / AGENT#{agent}    an agent's metering         REPORT#{level}#{subject}  a report's versions
+    //   WS#{ws}#REPO#{connection} / KPACK#{package}[#{version:06d}]  a knowledge pack's counter and versions
+    //   WS#{ws}#REPO#{connection} / KPACKLOG#{package}#{version:06d}#approved  who approved a version, and when
+    //                                        (lambda/engineering/knowledge/store.py)
+    if (engineeringAgentsEnabled(this)) {
+      this.engineeringTable = this.createEncryptedTable('EngineeringTable', 'voc-engineering');
+    }
 
     // Radar Table — docs/radar.md. Reviews of OTHER brands (Radar sources), their
     // counters, release records and the scan state; no index. Never read by our
@@ -376,6 +445,20 @@ export class VocCoreStack extends VocStack {
     });
     this.addKeyPairIndex(this.featureRequestsTable, { indexName: 'gsi1', keyPrefix: 'gsi1' });
 
+    // Workspaces Table — the multi-workspace control plane (docs/multi-workspace.md), here and not in a
+    // stack of its own because the sample keeps to five stacks (docs/deployment.md#cdk-stacks). No index:
+    //   WS#{ws} / META | MEMBER#{sub} | INVITE#{id}   workspace, members, invites
+    //   USER#{sub} / WS#{ws}                         "my workspaces", same transaction
+    //   SLUG#{slug} / META                           slug -> workspace, conditional put
+    //   AUDIT#WS#{ws} / {iso}#{random}               audit, under the audit-row guard (lib/utils/audit-row-guard.ts)
+    //   WS#{ws} / NOTICE#{sub}                       the member notice's 24 h guard (lambda/shared/member_notice.py)
+    // TTL is meant for invites and, the one exception (7.92.00; for the owner to agree), the notice guard, which
+    // holds only sent_at and ttl (lambda/shared/test/test_platform_workspaces.py pins both). Read by the workspaces API
+    // (VocApiStack, lib/stacks/api-workspaces-lambda.ts).
+    this.workspacesTable = this.createEncryptedTable('WorkspacesTable', 'voc-workspaces', {
+      timeToLiveAttribute: 'ttl',
+    });
+
     // Idempotency Table
     this.idempotencyTable = new dynamodb.Table(this, 'IdempotencyTable', {
       tableName: this.uniqueName('voc-idempotency'),
@@ -385,10 +468,16 @@ export class VocCoreStack extends VocStack {
       encryptionKey: this.kmsKey,
       removalPolicy: cdk.RemovalPolicy.DESTROY,
       timeToLiveAttribute: 'expiration',
-      // A Powertools cache (15-minute TTL), but recoverable like every other table (cdk-nag DDB3): PITR bills by
-      // table size (GB-month), and this table stays tiny, so it adds no fixed cost (TENETS.md tenet 7).
-      pointInTimeRecoverySpecification: { pointInTimeRecoveryEnabled: true },
+      // (7.604.00, the owner's (d) (3), 12-15 18:21) No point-in-time recovery: a one-hour Powertools cache that is
+      // never restored, whose 35-day backups would keep what an erasure removed (TENETS.md D5). Turning it off ends its
+      // restore window at once; nothing in the table is deleted.
+      pointInTimeRecoverySpecification: { pointInTimeRecoveryEnabled: false },
     });
+    acknowledgeNagOnResource(this.idempotencyTable, [{
+      id: 'AwsSolutions-DDB3',
+      reason: 'A one-hour Powertools idempotency cache, never restored; its backups would keep erased data (D5)',
+    }]);
+
 
 
     // ============================================
@@ -435,6 +524,9 @@ export class VocCoreStack extends VocStack {
         PROJECTS_TABLE: this.projectsTable.tableName,
         // Read-only: the model picker's per-surface overrides live here.
         AGGREGATES_TABLE: this.aggregatesTable.tableName,
+        // A workspace's `META` status, read before a workspace upload is written (3f), and the migration's freeze row
+        // and the cut-over's mark, read before a deployment upload is (7.585.00: refused once the deployment moved).
+        WORKSPACES_TABLE: this.workspacesTable.tableName,
         // Rendered from the one allowlist in lib/utils/model-allowlist.ts, so the
         // handler validates configured models against the same list the IAM
         // grants below are built from — no second copy to rot.
@@ -469,35 +561,17 @@ export class VocCoreStack extends VocStack {
       }),
     });
 
-    // Prefix-scoped both ways, and asymmetrically: it reads only what users
-    // upload and writes only where its own output goes. Without the narrower
-    // write scope this role could overwrite any raw upload in the bucket.
-    const productDocReadKeys = 'projects/*/product_docs/raw/*';
-    const productDocWriteKeys = 'projects/*/product_docs/extracted/*';
-    this.rawDataBucket.grantRead(productDocExtractor, productDocReadKeys);
-    // Put only: the extractor writes its output and never deletes (a document delete is the projects API's).
-    this.rawDataBucket.grantPut(productDocExtractor, productDocWriteKeys);
-    // One conditional UpdateItem on the document row (handler.py); nothing else is written.
-    grantReadAndWrites(this.projectsTable, productDocExtractor, ['UpdateItem']);
-    this.aggregatesTable.grantReadData(productDocExtractor);
+    // Its grants by key and its notification rules (the deployment's `projects/`, a workspace's `ws/` by upload
+    // extension): lib/stacks/core-product-doc-extractor.ts.
+    const productDocKeys = grantProductDocExtractor(productDocExtractor, {
+      rawDataBucket: this.rawDataBucket, projectsTable: this.projectsTable,
+      workspacesTable: this.workspacesTable, aggregatesTable: this.aggregatesTable,
+    });
     this.kmsKey.grantEncryptDecrypt(productDocExtractor);
-    grantClaudeModelsToFunction(productDocExtractor, 'invoke');
-
-    // ONE notification rule, filtered on the broad `projects/` prefix. S3 allows
-    // only one prefix per rule and rejects overlapping rules on the same event
-    // type, so narrowing this to `product_docs/raw/` would mean a rule per
-    // project — impossible, the ids are runtime values. The handler's
-    // RAW_KEY_PATTERN guard is what makes the broad prefix safe: it also drops
-    // this function's OWN output under `product_docs/extracted/`, which would
-    // otherwise re-trigger it in a loop.
-    //
-    // First use of a `prefix` filter in this repo — the existing notifications
-    // (S3 import in the ingestion stack) filter by suffix only.
-    this.rawDataBucket.addEventNotification(
-      s3.EventType.OBJECT_CREATED,
-      new s3n.LambdaDestination(productDocExtractor),
-      { prefix: 'projects/' },
-    );
+    // Claude only: a stdlib Lambda whose own resolver reads the Claude allowlist alone (MODEL_ALLOWLIST), never the
+    // -c customModels registry.
+    grantClaudeModelsToFunction(productDocExtractor, 'invoke', { customModels: false });
+    notifyProductDocExtractor(this.rawDataBucket, productDocExtractor);
 
     // bin/voc-datalake.ts gives this stack no stack-wide acknowledgement, so
     // everything the grants above generate is acknowledged HERE: prefix-scoped
@@ -506,8 +580,8 @@ export class VocCoreStack extends VocStack {
     acknowledgeNag(productDocExtractor, [
       {
         id: 'AwsSolutions-IAM5',
-        reason: 'Object-level S3 access is already narrowed to the two product-doc prefixes; the trailing wildcard is the object name, and the middle wildcard is the runtime project id.',
-        findings: [productDocReadKeys, productDocWriteKeys]
+        reason: 'Object-level S3 access is already narrowed to the two product-doc prefixes, the deployment\'s and one workspace\'s (each `?` one character of the workspace id); the trailing wildcard is the object name, and the middle wildcard is the runtime project id.',
+        findings: productDocKeys
           .map((keys) => resourceFinding(this.rawDataBucket.arnForObjects(keys))),
       },
     ]);
@@ -525,8 +599,16 @@ export class VocCoreStack extends VocStack {
     // stored extension (shared/design_logo.py LOGO_EXTENSIONS), no `*` (which in IAM also crosses `/`): each `?` is
     // exactly one character, so only `logo_<12 chars>.png|jpg|webp` (company_context.new_id → 12 hex) matches, never a
     // reference's `logo_preview_ref_<12 hex>.*` (its 13th character after `logo_` is not the `.`).
-    const companyLogoKeys = COMPANY_LOGO_EXTENSIONS.map(
-      (extension) => this.rawDataBucket.arnForObjects(`company-context/design/logo_????????????.${extension}`));
+    // A workspace's own logo (7.313.00's ws/{ws}/company-context/design/, 3h-S7's data item): the same shape under
+    // one workspace id's prefix (`?` x 26, never `*`), so a workspace's prototype carries its own logo. Which
+    // workspace's a job reads only the code holds (shared/company_logo.py `logo_keys`: its own prefix, decision 1).
+    // Each scope written out, so core-buckets.test.ts's prefix scan reads it (a loop variable it cannot resolve).
+    const companyLogoKeys = [
+      ...COMPANY_LOGO_EXTENSIONS.map((extension) => this.rawDataBucket.arnForObjects(
+        `company-context/design/logo_????????????.${extension}`)),
+      ...COMPANY_LOGO_EXTENSIONS.map((extension) => this.rawDataBucket.arnForObjects(
+        `ws/${WORKSPACE_ID_PATTERN}/company-context/design/logo_????????????.${extension}`)),
+    ];
     this.companyLogoReadPolicy = new iam.ManagedPolicy(this, 'CompanyLogoReadPolicy', {
       description: 'Read the uploaded company logo objects of the raw data bucket (docs/company-context.md)',
       statements: [new iam.PolicyStatement({ actions: ['s3:GetObject'], resources: companyLogoKeys })],
@@ -536,9 +618,7 @@ export class VocCoreStack extends VocStack {
     // ============================================
     // COGNITO AUTH (core-auth.ts)
     // ============================================
-    const auth = createCoreAuth(buildContext, this.aggregatesTable, this.kmsKey, this.frontendDomainName, {
-      secretArn: this.cdnSigningSecretArn, keyPairId: this.cdnSigningKeyPairId,
-    });
+    const auth = createCoreAuth(buildContext, this.aggregatesTable, this.frontendDomainName);
     this.userPool = auth.userPool;
     this.userPoolClient = auth.userPoolClient;
     this.identityPool = auth.identityPool;
@@ -548,7 +628,8 @@ export class VocCoreStack extends VocStack {
     // The board pool: feedback boards and document review links (core-board-auth.ts), on every
     // deployment; `-c emailFrom` only chooses how it emails its sign-in codes.
     const board = createBoardAuth(buildContext, {
-      participantsTable: this.participantsTable, projectsTable: this.projectsTable, kmsKey: this.kmsKey,
+      participantsTable: this.participantsTable, projectsTable: this.projectsTable,
+      workspacesTable: this.workspacesTable, kmsKey: this.kmsKey,
       frontendDomainName: this.frontendDomainName, sender: emailSenderOf(this.node),
     });
     this.boardUserPool = board.userPool;
@@ -559,7 +640,23 @@ export class VocCoreStack extends VocStack {
     new cdk.CfnOutput(this, 'BoardSignInMode', { value: board.signIn, description: 'Board sign-in: email_otp (SES, -c emailFrom) or code (Cognito default email)' });
     new cdk.CfnOutput(this, 'BoardSelfSignUp', { value: String(board.selfSignUp), description: 'Board self sign-up: true with -c boardSelfSignUp=true, else false (admin-created accounts only)' });
 
-    
+    // The review registries' backfill marker goes when a release that keeps the registries arrives or leaves (7.48.00:
+    // review-registries-marker.ts), through this stack's one AwsCustomResource provider.
+    // Since 7.93.00 a new deployment (no project yet) also gets a complete marker from its seed.
+    resetReviewRegistriesMarker(this, this.projectsTable, this.kmsKey, (baseName) => this.uniqueName(baseName));
+    // A new deployment redacts personal data by default (7.122.00, source-policy-default-seed.ts): its creation seeds
+    // the deployment's default PII policy; an upgrade writes nothing (the stack is not being created).
+    seedSourcePolicyDefault(this, this.aggregatesTable, (baseName) => this.uniqueName(baseName));
+    // A deployment born on workspaces starts with the platform's retention defaults present and empty (3h-S12a,
+    // retention-defaults-seed.ts): written at its creation, never inferred; nothing is built without the switch,
+    // and an existing deployment moves its windows with move_windows.py.
+    if (props.workspacesNative === true) {
+      seedRetentionDefaults(this, this.aggregatesTable, (baseName) => this.uniqueName(baseName));
+      // Nor does it hold a plan from before the agents registry (8.00.00, plans-backfill-seed.ts): its creation
+      // writes the plans backfill mark, so its workspaces' exports and hard deletes say nothing is pending.
+      seedPlansBackfillMark(this, this.agentsTable, (baseName) => this.uniqueName(baseName));
+    }
+
     // Suppress CDK custom resource Lambda runtime warnings
     // The AwsCustomResource construct creates a singleton Lambda with a deterministic UUID
     suppressAwsCustomResourceProvider(this);

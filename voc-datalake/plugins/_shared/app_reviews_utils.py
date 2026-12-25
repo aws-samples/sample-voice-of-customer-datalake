@@ -13,17 +13,65 @@ from collections.abc import Callable, Generator
 from datetime import UTC, datetime, timedelta
 from typing import ClassVar, Protocol
 
+from aws_lambda_powertools.metrics import MetricUnit, single_metric
 from botocore.exceptions import BotoCoreError, ClientError
 
 from _shared import app_reviews_parts as parts
 from _shared.app_reviews_config import parse_int
 from _shared.app_reviews_health import StorefrontTally, check_review_drop
-from _shared.base_ingestor import BaseIngestor, logger, metrics, tracer
+from _shared.base_ingestor import BaseIngestor, logger, metrics, run_in_workspace, tracer
+from _shared.set_aside_lines import set_aside_left_out
 from shared.timestamps import now_iso
+from shared.ws_repo import WorkspaceScope
 
 # Run-row ``errors`` entries one run keeps (one per app with a problem; the row is
 # shown on the Data sources page, so it stays short).
 MAX_RUN_WARNINGS = 20
+#: The plugin's top-level Run Frequency when none is stored (or the stored one is not a number): daily, the value
+#: both app review manifests seed (their ``secrets.frequency_minutes``; a test holds them equal).
+DEFAULT_FREQUENCY_MINUTES = 1440
+
+
+class StoppedForTime(list[dict]):
+    """An app's collection its part's time cut short (``RunBudget.has_time_to_collect``): the reviews it got, and how
+    many of its ``total`` storefronts it ``started``. ``process_app_reviews`` sends them but moves none of the app's
+    watermarks: its ``last_published_at`` would pass the reviews it never read. Its next run reads it again, newest
+    first, and the processor skips the ones it stored."""
+
+    def __init__(self, reviews: list[dict], *, started: int, total: int) -> None:
+        super().__init__(reviews)
+        self.started = started
+        self.total = total
+
+
+def _count_collection_stopped(platform_label: str, app_name: str) -> None:
+    """``AppReviewsCollectionStopped``, by app: an app that never fits its part is seen beyond its row (a metric that
+    cannot be emitted is logged, never stops the run)."""
+    try:
+        with single_metric(name="AppReviewsCollectionStopped", unit=MetricUnit.Count, value=1,
+                           namespace=metrics.namespace) as metric:
+            metric.add_dimension(name="app", value=f"{platform_label} {app_name}")
+    except Exception:  # (the row and the log name it; only its count is missing)
+        logger.exception(f"AppReviewsCollectionStopped not emitted ({platform_label} {app_name})")
+
+
+def _end_cut_short(stopped: StoppedForTime, yielded: int, *, platform_label: str, app_name: str, set_watermark_fn,
+                   on_warning: Callable[[str], None], next_part: int | None) -> bool:
+    """The end of a collection its part's time cut short (``process_app_reviews``): counted and named; handed to the
+    next part with no watermark written (True) when it may be (*next_part*), else its ``last_run`` written, keeping it
+    to its frequency, and its newest date kept back (False)."""
+    _count_collection_stopped(platform_label, app_name)
+    cut = f"{app_name}: collection stopped before the time limit after {stopped.started} of {stopped.total} storefronts"
+    if next_part is not None:
+        # (handed on: no last_run either, so the next part finds it due, and runs it first)
+        logger.warning(f"{platform_label} {cut}; {yielded} reviews sent, continued in part {next_part}")
+        on_warning(f"{cut}; continued in part {next_part}")
+        return True
+    # (its part's first app: its last run keeps it to its frequency, its newest date stays back)
+    set_watermark_fn(f"{app_name}_last_run", now_iso())
+    logger.warning(f"{platform_label} {cut}; {yielded} reviews sent, its newest date kept back")
+    on_warning(f"{cut}; read again from its newest on its next due run")
+    return False
 
 
 class AppConfigLike(Protocol):
@@ -76,7 +124,7 @@ def yield_new_reviews(
     date_field: str,
     format_fn,
     app_config,
-) -> Generator[tuple[dict, datetime | None]]:
+) -> Generator[tuple[dict, datetime | None], None, None]:
     """
     Yield formatted reviews newer than the watermark.
 
@@ -115,9 +163,10 @@ def process_app_reviews(
     format_fn,
     execution_id: str | None = None,
     on_warning: Callable[[str], None] = _ignore_warning,
-) -> Generator[dict]:
+    next_part: int | None = None,
+) -> Generator[dict, None, bool]:
     """
-    Shared review processing pipeline for a single app.
+    Shared review processing pipeline for a single app; returns whether the app was handed to the next part.
 
     Handles frequency throttling, watermark loading, review collection,
     filtering, yielding, watermark updates, and metrics emission.
@@ -125,6 +174,14 @@ def process_app_reviews(
     When execution_id is set (manual run), frequency checks are skipped —
     matching the webscraper pattern. ``on_warning`` receives the short run-row
     text of a collection failure or an app that stopped returning reviews.
+
+    A collection the part's time cut short (``StoppedForTime``) is sent, skips its
+    drop check and keeps ``last_published_at`` back, so its next run reads again from
+    its newest (7.626.00); the row says so and ``AppReviewsCollectionStopped`` counts
+    it. Since 7.627.00, when the app may be handed on (*next_part*: it was not its
+    part's first app), it writes no watermark at all and returns True, so the next
+    part, which finds it due, runs it first; otherwise (its part's first) it writes
+    its ``last_run``, keeping to its frequency.
     """
     # Manual run (has execution_id): always run, skip frequency check
     # Scheduled run (no execution_id): check frequency, skip if manual-only (0)
@@ -133,13 +190,13 @@ def process_app_reviews(
             logger.info(
                 f"Skipping {platform_label} {app_name} - manual-only frequency"
             )
-            return
+            return False
         if not is_due_for_run(get_watermark_fn, app_name, frequency_minutes):
             logger.info(
                 f"Skipping {platform_label} {app_name} - not due yet "
                 f"(frequency: {frequency_minutes}m)"
             )
-            return
+            return False
 
     logger.info(f"Collecting {platform_label} reviews for {app_name}")
 
@@ -162,14 +219,16 @@ def process_app_reviews(
             name=f"{platform_label}_{app_name}_Errors", unit="Count", value=1
         )
         on_warning(f"{app_name}: collection failed ({type(e).__name__})")
-        return
+        return False
 
-    drop = check_review_drop(
-        get_watermark_fn, set_watermark_fn,
-        platform_label=platform_label, app_name=app_name, candidates=len(reviews),
-    )
-    if drop:
-        on_warning(drop)
+    stopped = reviews if isinstance(reviews, StoppedForTime) else None
+    if stopped is None:
+        drop = check_review_drop(
+            get_watermark_fn, set_watermark_fn,
+            platform_label=platform_label, app_name=app_name, candidates=len(reviews),
+        )
+        if drop:
+            on_warning(drop)
 
     newest_date = None
     yielded = 0
@@ -182,6 +241,11 @@ def process_app_reviews(
 
         if review_dt and (newest_date is None or review_dt > newest_date):
             newest_date = review_dt
+
+    if stopped is not None:
+        # (cut short: its newest date would pass the reviews it never read)
+        return _end_cut_short(stopped, yielded, platform_label=platform_label, app_name=app_name,
+                              set_watermark_fn=set_watermark_fn, on_warning=on_warning, next_part=next_part)
 
     # Update watermarks
     # Every dated review yielded is newer than the watermark, so any newest date advances it.
@@ -199,17 +263,18 @@ def process_app_reviews(
         f"{platform_label} {app_name}: yielded {yielded} new reviews "
         f"(from {len(reviews)} candidates)"
     )
+    return False
 
 
 def process_enabled_apps[AppT: AppConfigLike](
-    ingestor: AppReviewsIngestor[AppT],
+    ingestor: "AppReviewsIngestor[AppT]",
     *,
     platform_label: str,
     app_identifier_of: Callable[[AppT], str],
     date_field: str,
     collect_fn: Callable[[AppT], list[dict]],
     format_fn: Callable[[dict, AppT], dict],
-) -> Generator[dict]:
+) -> Generator[dict, None, None]:
     """Run ``process_app_reviews`` for every enabled app config of *ingestor*
     (an ``AppReviewsIngestor`` with ``app_configs`` and ``frequency_minutes``),
     skipping disabled apps before any review collection happens.
@@ -234,8 +299,10 @@ def process_enabled_apps[AppT: AppConfigLike](
             logger.info(f"{platform_label}: time budget reached after {index} apps; "
                         f"{len(enabled) - index} continue in part {ingestor.carried.part + 1}")
             return
+        # (an app cut short may be handed to the next part unless it is the part's first: at most once a run)
+        next_part = ingestor.carried.part + 1 if ingestor.budget.limited and ingestor.budget.apps_started else None
         with ingestor.budget.timing_app():
-            yield from process_app_reviews(
+            handed = yield from process_app_reviews(
                 app_config=app,
                 app_name=app.name,
                 platform_label=platform_label,
@@ -247,7 +314,13 @@ def process_enabled_apps[AppT: AppConfigLike](
                 format_fn=format_fn,
                 execution_id=ingestor.execution_id,
                 on_warning=ingestor.record_run_warning,
+                next_part=next_part,
             )
+        if handed:
+            ingestor.pending_apps = enabled[index:]
+            logger.info(f"{platform_label}: {app.name} cut short after {index} apps; it and "
+                        f"{len(enabled) - index - 1} more continue in part {next_part}")
+            return
 
 
 class AppReviewsIngestor[AppT: AppConfigLike](BaseIngestor):
@@ -261,13 +334,13 @@ class AppReviewsIngestor[AppT: AppConfigLike](BaseIngestor):
     DATE_FIELD: ClassVar[str]
     DEFAULT_SORT_BY: ClassVar[str]
 
-    def __init__(self, execution_id: str | None = None):
+    def __init__(self, scope: WorkspaceScope | None, execution_id: str | None = None):
         # execution_id → BaseIngestor manual-run cache clear (#141/#215).
-        super().__init__(execution_id=execution_id)
+        super().__init__(scope, execution_id=execution_id)
         self.app_configs: list[AppT] = self._load_app_configs()
         self.sort_by = self.secrets.get("sort_by", self.DEFAULT_SORT_BY)
         self.frequency_minutes = parse_int(
-            self.secrets.get("frequency_minutes"), 60, allow_zero=True
+            self.secrets.get("frequency_minutes"), DEFAULT_FREQUENCY_MINUTES, allow_zero=True
         )
         # Short problem texts of this run (storefront failures, review drops), added
         # to the run row's `errors` when the run completes.
@@ -276,6 +349,8 @@ class AppReviewsIngestor[AppT: AppConfigLike](BaseIngestor):
         # part's budget (none until run_for_event hands it the Lambda context) and
         # the apps left for the next part when the budget ran out.
         self.carried = parts.Carried()
+        #: This part's items set aside past ``MAX_RUN_WARNINGS``: counted, with the earlier parts', on the row.
+        self.set_aside_unlisted = 0
         self.budget = parts.RunBudget()
         self.pending_apps: list[AppT] = []
 
@@ -290,6 +365,15 @@ class AppReviewsIngestor[AppT: AppConfigLike](BaseIngestor):
     def record_run_warning(self, text: str) -> None:
         if len(self.run_warnings) < MAX_RUN_WARNINGS:
             self.run_warnings.append(text)
+
+    def report_set_aside(self, line: str) -> None:
+        """An item SQS refused as malformed and the base set aside (7.624.00): a run warning, so a later part's
+        completed row carries it with every part's. Past ``MAX_RUN_WARNINGS`` it is counted, and the completed row's
+        last line says how many (``set_aside_lines.listed``)."""
+        if len(self.run_warnings) < MAX_RUN_WARNINGS:
+            self.record_run_warning(line)
+        else:
+            self.set_aside_unlisted += 1
 
     def new_tally(self, app: AppT) -> StorefrontTally:
         """An empty storefront tally for one collection of *app*."""
@@ -309,16 +393,21 @@ class AppReviewsIngestor[AppT: AppConfigLike](BaseIngestor):
             return
         warnings = [*self.carried.warnings, *self.run_warnings]
         super()._update_source_run_status(
-            parts.run_row_updates(updates, self.carried, warnings, MAX_RUN_WARNINGS)
+            parts.run_row_updates(updates, self.carried, warnings, MAX_RUN_WARNINGS,
+                                  self.carried.set_aside_unlisted + self.set_aside_unlisted)
         )
 
     def _continue_in_next_part(self, items_this_part: int) -> None:
         """Hand ``pending_apps`` to the next part; a failed hand-off ends the run as ``error``."""
         total = self.carried.items_found + items_this_part
-        warnings = [*self.carried.warnings, *self.run_warnings][: MAX_RUN_WARNINGS - 1]
+        every = [*self.carried.warnings, *self.run_warnings]
+        warnings = every[: MAX_RUN_WARNINGS - 1]
+        # (the set-aside lines the hand-off cuts are counted on, with the ones no part could list)
+        unlisted = self.carried.set_aside_unlisted + self.set_aside_unlisted + set_aside_left_out(every[len(warnings):])
         apps = [(self.app_identifier(app), app.name) for app in self.pending_apps]
-        event = parts.continuation_event(execution_id=self.execution_id, apps=apps, items_found=total,
-                                         warnings=warnings, part=self.carried.part + 1)
+        event = parts.continuation_event(scope=self.scope, execution_id=self.execution_id, apps=apps,
+                                         items_found=total, warnings=warnings, part=self.carried.part + 1,
+                                         set_aside_unlisted=unlisted)
         super()._update_source_run_status({"items_found": total})
         try:
             parts.start_next_part(event)
@@ -328,6 +417,11 @@ class AppReviewsIngestor[AppT: AppConfigLike](BaseIngestor):
             super()._update_source_run_status(
                 parts.hand_off_failure_updates(total, warnings, len(self.pending_apps), error)
             )
+            return
+        if not self.execution_id:
+            # A scheduled run's own row is this part's (base_ingestor.py SCHEDULED_RUN_PREFIX): it ends here, and the
+            # next part records its own. A manual run's one row carries on to the next part.
+            super()._update_source_run_status({"status": "handed_off", "completed_at": now_iso()})
 
     @abstractmethod
     def _load_app_configs(self) -> list[AppT]:
@@ -346,7 +440,7 @@ class AppReviewsIngestor[AppT: AppConfigLike](BaseIngestor):
         """Format a raw review into the VoC pipeline schema."""
 
     @tracer.capture_method
-    def fetch_new_items(self) -> Generator[dict]:
+    def fetch_new_items(self) -> Generator[dict, None, None]:
         """Fetch new reviews from all configured apps of this platform."""
         yield from process_enabled_apps(
             self,
@@ -359,7 +453,13 @@ class AppReviewsIngestor[AppT: AppConfigLike](BaseIngestor):
 
     @classmethod
     def run_for_event(cls, event: object, context: object = None) -> dict:
-        """Lambda body: build the ingestor and run it on the apps the event names
+        """Lambda body (``run_in_workspace``): a run in the workspace the event names (a continuation part carries
+        its run's) or deployment-wide, on the apps it names; the tick also fans out."""
+        return run_in_workspace(event, lambda scope: cls.run_in_scope(scope, event, context))
+
+    @classmethod
+    def run_in_scope(cls, scope: WorkspaceScope | None, event: object, context: object = None) -> dict:
+        """Build the ingestor in *scope* and run it on the apps the event names
         (``configs_for_event``: one ``app_id``, a continuation part's apps, or all),
         with the Lambda *context*'s remaining time as its budget.
 
@@ -367,7 +467,7 @@ class AppReviewsIngestor[AppT: AppConfigLike](BaseIngestor):
         BaseIngestor.__init__ — passing execution_id below triggers it.
         """
         execution_id = event.get("execution_id") if isinstance(event, dict) else None
-        ingestor = cls(execution_id=execution_id)
+        ingestor = cls(scope, execution_id=execution_id)
         ingestor.budget = parts.RunBudget.for_context(context)
         try:
             ingestor.carried = parts.parse_continuation(event)

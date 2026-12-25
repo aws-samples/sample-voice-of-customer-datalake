@@ -32,8 +32,10 @@ cost more for little gain: most handlers wait on DynamoDB or Bedrock, so doublin
   the document/persona generators, the persona importer, the document merger, category reprocess, the S3-import
   ingestor and the product-doc extractor (`VARIABLE_PAYLOAD` in `policy.ts`, each with its reason). Watch their
   peak memory after large imports.
-- **CPU not measured by design:** the deploy-time custom resources (`voc-cdn-signing-keys`, `voc-admin-bootstrap`,
-  and `voc-fixture-provider` when it exists; `CPU_NOT_MEASURED`). Every other function logs the CPU line below.
+- **CPU not measured by design:** the deploy-time custom resources listed in `CPU_NOT_MEASURED`
+  (`voc-cdn-signing-keys`, `voc-admin-bootstrap`, `voc-review-registries-seed`, `voc-source-policy-seed`, and, when
+  they exist, `voc-fixture-provider` and `voc-retention-defaults-seed`). Every Python module with a `lambda_handler`,
+  and `voc-chat-stream`, logs the CPU line below.
 - **One step** is one rung of `MEMORY_STEPS_MB` (128, 256, 512, 1024, 1536, 1769, 2048, 3008).
 
 ### Why short calls do not count
@@ -56,8 +58,9 @@ installed, so every function logs one structured line per invocation:
 
 Numbers only, never a payload. Python: `lambda/shared/invocation_cost.py` (`@measure_invocation_cost`,
 applied by `api_handler`, `instrumented_handler` (the shared entry stack of the worker and job
-handlers), `batch_lambda_handler` and the agent `step_lambda_handler`; a test fails on any
-`lambda_handler` that does not log it). The fields and the writer live in the stdlib-only
+handlers), `batch_lambda_handler` and the agent `step_lambda_handler`;
+`shared/test/test_invocation_cost.py` fails on any `lambda_handler` under `lambda/` or `plugins/` that does not log
+it). The fields and the writer live in the stdlib-only
 `lambda/shared/invocation_cost_line.py`, which the self-contained product-doc extractor bundle ships too. TypeScript `voc-chat-stream`: `lambda/stream/src/lib/invocation-cost.ts`
 (`process.cpuUsage()`), same fields.
 
@@ -111,7 +114,8 @@ duration does not change, and costs less when the calls get faster: +100 % for a
 ## AWS Lambda Power Tuning
 
 [Power Tuning](https://github.com/alexcasalboni/aws-lambda-power-tuning) gives the cost-versus-duration curve
-that sets a final size. Compute Optimizer does not help here: it supports x86_64 only and these functions are ARM64.
+that sets a final size. Compute Optimizer gives no curve, and it recommends a memory size only for a function at
+1,792 MB or less that ran at least 50 times in 14 days.
 
 **It invokes the function for real**, and a call can reach Bedrock and write to DynamoDB. So:
 
@@ -143,7 +147,8 @@ that sets a final size. Compute Optimizer does not help here: it supports x86_64
    `policy.ts`. Never leave a size that only exists in the console: the next deploy reverts it. Delete the Power
    Tuning stack afterwards.
 
-Example of a curve (six API functions, read payloads, `num` 30, duration per invocation):
+Example of a curve (six API functions, read payloads, 30 calls per size, mean duration per invocation; the
+records in `POWER_TUNED`):
 
 | Function | 512 | 1,024 | 1,536 | 1,769 | 2,048 MB | Balanced pick |
 |---|---|---|---|---|---|---|
@@ -154,8 +159,8 @@ Example of a curve (six API functions, read payloads, `num` 30, duration per inv
 | memory | 39.2 | 23.3 | 20.3 | 23.6 | 24.2 | 1,024 |
 | agents | 10.9 | 8.2 | 8.3 | 7.7 | 7.9 | 1,024 |
 
-Gains above 1,024 MB were within noise for these read routes. Those pins have since been superseded by measured
-CPU under the 60 % rule (see `policy.ts`).
+Gains above 1,024 MB were within noise for these read routes. All six pins are superseded: the functions were
+later raised for measured CPU under the 60 % rule, so the pins waive nothing (see `policy.ts`).
 
 ## How the code keeps CPU low
 
@@ -182,7 +187,7 @@ not memory. API Gateway and sandbox setup come on top of it.
 
 `python -X importtime` on each handler, imported the way its bundle lays it out (handler + `shared/` at
 the root, layer libraries + boto3 on the path). Measured on local Python 3.12 on Apple silicon, so read the numbers
-as relative; Lambda ran 3.14 on Graviton when they were taken.
+as relative; Lambda runs 3.15 on Graviton (3.14 when these were measured).
 
 | Handler | Import time with the X-Ray SDK loaded (ms) | Import time now (ms) |
 |---|---|---|
@@ -215,11 +220,12 @@ as relative; Lambda ran 3.14 on Graviton when they were taken.
 The API bundles ship only `api/<handler>.py` + `shared/` + prompts and static files (`createApiLambdaCode`).
 No API bundle ships or imports `plugins/` or another handler.
 
-### Our own code ships compiled (since 6.00.01)
+### Our own code ships compiled
 
-`/var/task` is read-only, so until 6.00.01 a function bundle without `__pycache__` made Python compile every module
-it imported on every cold start and discard the result (the layers already shipped `.pyc`). Measured on a developer
-Mac (`compile()` of exactly the modules each handler imports; Graviton is two to three times slower):
+`/var/task` is read-only, so a function bundle without `__pycache__` makes Python compile every module it imports on
+every cold start and discard the result (the layers already ship `.pyc`). Measured on a developer Mac before the
+bundles shipped bytecode (`compile()` of exactly the modules each handler imports; Graviton is two to three times
+slower):
 
 | Handler | Own modules imported | Lines | Compile CPU per cold start (Mac) |
 |---|---|---|---|
@@ -228,23 +234,27 @@ Mac (`compile()` of exactly the modules each handler imports; Graviton is two to
 | metrics | 62 | 12,395 | 95 ms |
 | agents | 63 | 13,288 | 90 ms |
 
-Every bundle built by `pythonLambdaAsset` (`lib/utils/python-lambda-asset.ts`) now ends with
-`PYTHON_BUNDLE_COMPILE`: `python -m compileall --invalidation-mode unchecked-hash` in the Python 3.15 bundling
-image, after the prune (which still deletes any `.pyc` from the source tree). Unchecked-hash bytecode (PEP 552)
+Every bundle built by `pythonLambdaAsset` (`lib/utils/python-lambda-asset.ts`), the self-contained ones of
+`lib/utils/self-contained-trigger.ts` (the product-document extractor) included, ends with `PYTHON_BUNDLE_COMPILE`:
+`python -m compileall -q -j 0 --invalidation-mode unchecked-hash` in the Python 3.15 bundling image, after the
+prune (which still deletes any `.pyc` from the source tree). Unchecked-hash bytecode (PEP 552)
 loads without reading or hashing the source and carries no timestamp, which is safe because a deployed bundle never
 changes; if the runtime's Python ever differs, it ignores the files and compiles from source as before. Each zip
 grows by about the size of its source. The largest bundle, the Projects API, ships 284 modules (a cold start
 imports the 122 in the table above) and is 8.2 MB unzipped with its 4.2 MB of bytecode (3.1 MB zipped); with its two
 layers (39.4 MB unzipped) it uses 47.6 MB of Lambda's 250 MB unzipped quota.
 
-Measured in production (Init Duration p50, the 7 days before the deploy against the first hour after it, functions
+Measured in production when the bundles started shipping bytecode (Init Duration p50, the 7 days before that deploy
+against the first hour after it, functions
 with at least 5 cold starts in both): projects 1,575 → 1,244 ms (−21 %), settings 1,544 → 1,329 ms (−14 %), logs
 1,290 → 1,106 ms (−14 %), agents 1,257 → 1,097 ms (−13 %), metrics 1,248 → 1,112 ms (−11 %), feedback forms
 1,245 → 1,108 ms (−11 %), chat 1,140 → 1,045 ms (−8 %), integrations 1,152 → 1,074 ms (−7 %). The after sample is
 small (5–18 cold starts each). `lib/utils/python-lambda-asset.test.ts` builds one real bundle (when Docker
 and the image are present) and checks a `cpython-315` unchecked-hash `.pyc` next to every shipped module. Not
-covered: the two functions CoreStack builds without bundling (the product-document extractor, which is
-stdlib + boto3 only, and the Node custom-resource handler).
+compiled: the Python functions whose code is inline (`Code.fromInline`: the Cognito custom-message trigger, the
+custom resources `core-auth.ts` inlines, the model-agreement resource in VocWebSearchStack), the engineering
+agents' two Bedrock resources copied as-is (`engineering-fable-price.ts`, `engineering-fable-retention.ts`), and the
+Node functions.
 
 ### Dependency layers
 
@@ -252,35 +262,36 @@ Every function also unzips its layers into `/opt` on a cold start, so each layer
 import. `scripts/audit/py_layers.py` ([code-audit.md](code-audit.md)) compares each layer with what the live code of
 its functions imports, and fails the gate on a library no function needs.
 
-What ships (`lib/utils/dependency-layers.ts`, Docker builds, arm64):
+What ships (`lib/utils/dependency-layers.ts`, Docker builds, arm64; function counts of a default synth):
 
 | Layer | Stack | Functions | Unzipped / zipped |
 |---|---|---|---|
-| `ApiDepsLayer`, `ProcessingDepsLayer` (`processing-deps`) | Api, Processing | 29 + 14 | 20.5 / 7.3 MB |
-| `IngestionDepsLayer` (`ingestion-deps`) | Ingestion | 9 | 22.2 / 7.9 MB |
-| `SigningDepsLayer` (`signing-deps`) | Api | 3: projects API + its assist worker (`SIGNING_LAYER_FUNCTION_IDS`: they sign CDN URLs), the MCP endpoint (`api-mcp-oauth.ts`: it verifies OAuth tokens) | 16.8 / 5.6 MB |
-| `UserMessagesSigningDepsLayer` (`signing-deps`) | Core | 1: the Cognito custom-message trigger (`core-auth.ts`: it signs the invitation email's logo link) | 16.8 / 5.6 MB |
+| `ApiDepsLayer`, `ProcessingDepsLayer` (`processing-deps`) | Api, Processing | 30 + 28 | 20.5 / 7.3 MB |
+| `IngestionDepsLayer` (`ingestion-deps`) | Ingestion | 8 | 22.2 / 7.9 MB |
+| `SigningDepsLayer` (`signing-deps`) | Api | 3: projects API + its assist worker (they sign CDN URLs; the layer also carries `pypdf`, the Documents Library's PDF text reader, run on the assist twin), the MCP endpoint (it verifies OAuth tokens) | 16.8 / 5.6 MB without `pypdf`, which adds about 1.9 MB unzipped |
+| `EngineeringBrokerSigningDepsLayer` (`signing-deps`) | Processing, with the engineering agents (on by default) | 2: the engineering broker and the GitHub Apps' token function (RS256 signing) | as `SigningDepsLayer` |
+| `EngineeringBrokerCiDepsLayer` (`engineering-ci-deps`) | Processing, with the engineering agents | 1: the engineering broker (PyYAML, its reader of GitLab CI files) | one distribution, not measured |
+| `EngineeringRuntimeFableRetentionSdkLayer` (`bedrock-sdk-deps`) | Processing, with the engineering agents and `engineeringFableRetention` (both on by default) | 1: the Bedrock data retention resource (its own boto3 + botocore pair, `keepSdk`) | not measured |
 | `EmailIntakeDepsLayer` (`email-intake-deps`) | Ingestion, only with `-c inboundEmailDomain` | 1: the email intake | 12.4 / 5.2 MB |
 
-Earlier releases shipped one 39 MB layer to every API and processing function; cryptography (17 MB with its
-dependencies) and lxml (12 MB) now go only to the functions that use them.
+cryptography (17 MB with its dependencies) and lxml (12 MB) go only to the functions that use them.
 
-- **Who gets the signing layer.** `SIGNING_LAYER_FUNCTION_IDS` lists the API stack's signers (the projects API and
-  its assist worker); the MCP endpoint takes the same layer to verify tokens (`api-mcp-oauth.ts`), and the Cognito
-  custom-message trigger has its own copy in VocCoreStack (`UserMessagesSigningDepsLayer`, `core-auth.ts`).
+- **Who gets the signing layer.** In VocApiStack, `SIGNING_LAYER_FUNCTION_IDS` (the projects API and its assist
+  worker) and the MCP endpoint, which `api-mcp-oauth.ts` attaches; the engineering broker builds its own copy.
   `py_layers` fails the gate when a function's live code imports a library none of its layers ships
-  (`missing-distribution`), and when a function gets a layer it reaches nothing of (`unused-layer`). So the list
-  follows the code.
-  `dependency-layers.test.ts` checks the templates against the list.
+  (`missing-distribution`), and when a function gets a layer it reaches nothing of (`unused-layer`), so the list
+  follows the code. `dependency-layers.test.ts` checks the templates against the list.
 - **What the bundling strips.** `LAYER_STRIP` in `lib/utils/python-layer-bundling.ts`, in lockstep with
   `scripts/build-layers.sh`:
   - the SDK closure the Python 3.15 runtime already ships: boto3, botocore, s3transfer, jmespath,
     python-dateutil, six, urllib3. Every dependent's version range accepts the runtime's versions; `py_layers`
-    reports a `runtime-conflict` the day one does not;
-  - files that never run in Lambda: `bin/`, `*.pyi`, `*-stubs`, and the `tests/` some wheels ship.
+    reports a `runtime-conflict` the day one does not. The layers in `SDK_LAYERS` (`bedrock-sdk-deps`) keep it:
+    they ship a matched boto3 + botocore pair on purpose;
+  - files that never run in Lambda, from every layer: `bin/`, `*.pyi`, `*-stubs`, and the `tests/` some wheels ship.
   - `.pyc` (compiled for 3.15 by the same image) and `*.dist-info` stay.
-- **What is kept everywhere.** websocket-client (0.4 MB) and the requests stack (requests, charset-normalizer, idna,
-  certifi: 1.8 MB together) are each under the 2 MB size at which `py_layers` calls a library a split candidate.
+- **What stays in the shared layers.** websocket-client (0.4 MB, `ingestion-deps`) and the requests stack (requests,
+  charset-normalizer, idna, certifi: 1.8 MB together) are each under the 2 MB size (`NARROW_MB`) at which `py_layers`
+  calls a library a split candidate.
 
 <a id="snapstart-on-for-the-four-slow-apis"></a>
 <a id="snapstart-off-by-default"></a>
@@ -289,11 +300,9 @@ dependencies) and lxml (12 MB) now go only to the functions that use them.
 
 SnapStart is **off by default**. It is a fixed monthly cost (the snapshot cache below bills for as long as a version
 is active, used or not), and this project runs fully serverless with no fixed cost by default
-([TENETS.md](../TENETS.md), tenet 7). We would rather a first request wait a couple of seconds longer and make the
-function start faster (the import trimming above, right-sized memory) than pay to hide a slow start. SnapStart, like
-provisioned concurrency, can come later, once the functions are well architected. The opt-in flags are where that lands: a
-deployment that chooses performance over the lowest bill turns them on, and the default stays the cost-optimised
-sample.
+([TENETS.md](../TENETS.md), tenet 7). The project prefers to make a function start faster (the import trimming
+above, right-sized memory) over paying to hide a slow start. A deployment that chooses performance over the lowest
+bill turns the opt-in flags on; the default stays the cost-optimised sample.
 
 **Opting in.** Deploy with `-c snapStart=true` (or `"snapStart": true` in `voc-datalake/cdk.context.json`); absent or
 `false` = off, anything else fails the synth. `lib/utils/snapstart.ts` is the one place the flag is read. With it off,
@@ -310,9 +319,10 @@ example the platform run as a managed service instead of a proof of concept. It 
 carries a fixed monthly cost, and the paid security features. Today that is SnapStart for the four functions below
 (the same as `-c snapStart=true`), AWS WAF on the SPA distribution and the API stage (`-c enableWaf=true`) and the
 Cognito Plus plan on both user pools (`-c cognitoPlus=true`); see
-[deployment.md → AWS WAF and Cognito Plus](deployment.md#aws-waf-and-cognito-plus-opt-in). The flag keeps its name
-although it now covers security too. Absent or `false` leaves each feature to its own flag; anything else fails the
-synth (`lib/utils/performance-tier.ts`).
+[deployment.md → AWS WAF and Cognito Plus](deployment.md#aws-waf-and-cognito-plus-opt-in). The flag is named for
+performance but covers the security features too. A feature's own flag decides when it is set, so
+`-c performanceTier=true -c cognitoPlus=false` leaves Cognito Plus out (`enabledByOwnFlagOrTier`). Absent or
+`false` leaves each feature to its own flag; anything else fails the synth (`lib/utils/performance-tier.ts`).
 
 Not in the tier yet, and why: SnapStart on further functions and provisioned concurrency need production
 cold-start and traffic data to pick the functions and the numbers; DynamoDB Accelerator (DAX) runs inside a VPC, a
@@ -334,17 +344,16 @@ What `-c snapStart=true` deploys:
   invoke runs `$LATEST`, which is never snapshotted. Internal callers that invoke these functions by name
   (the AI assistant, MCP, agents) still run `$LATEST`, so their behaviour and IAM are unchanged and they
   pay a normal cold start.
-- **Resource budget:** each function adds two resources to VocApiStack (+8 in all), which must stay at least 75
-  resources under CloudFormation's 500 limit with the flag on (`api-stack-snapstart.test.ts` measures that shape).
-  SnapStart for every API Lambda does not fit.
+- **Resource budget:** each function adds two resources to VocApiStack (+8 in all), which must stay at least 74
+  resources under CloudFormation's 500 limit in its largest shape (every plugin, the flag on;
+  `api-stack-snapstart.test.ts`, `RESOURCE_HEADROOM`). SnapStart for every API Lambda does not fit.
 - **Priming:** `shared/snapstart.py` registers the hooks in all four handlers either way; Lambda calls them only when
   SnapStart takes a snapshot. It runs, in a before-snapshot hook, the table or client factories the slow
   route would otherwise build on its first request: memory and aggregates tables (memory), projects and jobs
   tables (tokens), the plugin-defaults parse (integrations). Feedback forms builds its clients at import. The
-  factories make no network call, and a failing factory is logged, never fatal. Two more warmers run in all four
-  handlers:
-  - `api_route_warmer(app)`: Powertools builds each route's request-validation model (pydantic) on that
-    route's first request; the warmer builds them before the snapshot.
+  factories make no network call, and a failing factory is logged, never fatal. Two more warmers:
+  - `api_route_warmer(app)`, in all four handlers: Powertools builds each route's request-validation model
+    (pydantic) on that route's first request; the warmer builds them before the snapshot.
   - `botocore_model_warmer('dynamodb', 'lambda')` (integrations): loads botocore's JSON model files into the
     session's loader cache. It creates no client, so it resolves no credential and caches no token. In local
     profiling this took the first `GET /sources/status?run_status=…` from 83 ms to 23 ms of CPU.

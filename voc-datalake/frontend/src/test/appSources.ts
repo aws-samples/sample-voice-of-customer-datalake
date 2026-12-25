@@ -19,6 +19,17 @@ function walk(dir: string, keep: (name: string) => boolean): string[] {
   })
 }
 
+const SOURCE_FILE = /\.(ts|tsx)$/
+
+/**
+ * Every production `.ts` / `.tsx` path under `dir`: what `spec` matches (the caller's specs, fixtures and test
+ * helpers, matched on the whole path) and `.d.ts` files left out. The source scans' walk (importCycles.test.ts,
+ * locationParams.test.ts).
+ */
+export function productionSourcePaths(dir: string, spec: RegExp): string[] {
+  return walk(dir, (name) => SOURCE_FILE.test(name) && !name.endsWith('.d.ts')).filter((path) => !spec.test(path))
+}
+
 const inAppUiScope = (name: string): boolean =>
   name.endsWith('.tsx') && !name.includes('.test.') && !OUT_OF_SCOPE.some((part) => name.includes(part))
 

@@ -2,7 +2,7 @@
  * @fileoverview A feedback form's collected figures: the submission count and
  * the average rating.
  *
- * One place for what the Prioritization evidence panel (and, before 7.04.00, the
+ * One place for what the Prioritization evidence panel (and, before 7.55.00, the
  * form card and the submissions dialog) built by hand: counts are grouped in
  * the app language ("26,622", de "26.622") and the average carries one decimal
  * with the locale's mark ("4.5", pl "4,5"). Not loaded and "no ratings" both

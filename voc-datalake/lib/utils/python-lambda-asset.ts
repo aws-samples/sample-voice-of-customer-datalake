@@ -14,6 +14,10 @@
  * last in every bundling command and removes them from `/asset-output`, which is
  * what actually deploys.
  */
+import { randomUUID } from 'node:crypto';
+import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import * as path from 'node:path';
+
 import * as cdk from 'aws-cdk-lib';
 import * as lambda from 'aws-cdk-lib/aws-lambda';
 
@@ -57,6 +61,49 @@ export function pythonBundleScript(copySteps: readonly string[]): string {
   return [...copySteps, PYTHON_BUNDLE_PRUNE, PYTHON_BUNDLE_COMPILE].join(' && ');
 }
 
+/**
+ * The orchestration bundle's one committed copy, relative to the CDK app's directory (`voc-datalake/`, the directory
+ * every `Code.fromAsset` here resolves from): compiled by `npm run orchestration:compile`, imported by the web app,
+ * copied into every agent image by its Dockerfile.
+ */
+export const ORCHESTRATION_BUNDLE = path.join('templates', 'orchestration', 'bundle.json');
+
+/**
+ * Where a Lambda reads it: `shared/orchestration_bundle.json` (shared/engineering_templates.py, shared/agent_seed.py,
+ * engineering/orchestration/bundle.py, engineering/skills/templates.py and the harness's skills.py read it there in a
+ * Lambda). Not committed (.gitignore): {@link stageOrchestrationBundle} writes it before each asset is staged.
+ */
+export const ORCHESTRATION_BUNDLE_LAMBDA_COPY = path.join('lambda', 'shared', 'orchestration_bundle.json');
+
+/**
+ * Puts the committed orchestration bundle at {@link ORCHESTRATION_BUNDLE_LAMBDA_COPY} under `root`, byte for byte,
+ * unless an equal copy is already there; returns the copy's path. Throws when the bundle is missing, so a synth never
+ * stages a Lambda without it.
+ *
+ * WHY here: every Python asset rooted at `lambda/` (or the project root) ships `shared/` by `cp -r`, and Docker
+ * bundling mounts only the asset's own directory, so the bundle must be inside `lambda/` before the asset is staged.
+ * Being a plain file there, it is in the hash of every asset staged from `lambda/` (PY_LAMBDA_ASSET_EXCLUDES names
+ * no `.json`), so a recompiled bundle redeploys the Lambdas that carry it, as the committed copy did. The write goes to a scratch file under `shared/__pycache__/`
+ * (excluded from every hash, pruned from every bundle) and is renamed into place, so a parallel synth's hash walk
+ * never sees a half-written copy.
+ */
+export function stageOrchestrationBundle(root: string = process.cwd()): string {
+  const source = path.resolve(root, ORCHESTRATION_BUNDLE);
+  const target = path.resolve(root, ORCHESTRATION_BUNDLE_LAMBDA_COPY);
+  if (!existsSync(source)) {
+    throw new Error(`${source} is missing: run \`npm run orchestration:compile\` (every Lambda that ships shared/ needs it)`);
+  }
+  const bytes = readFileSync(source);
+  if (!existsSync(target) || !readFileSync(target).equals(bytes)) {
+    const scratchDir = path.join(path.dirname(target), '__pycache__');
+    mkdirSync(scratchDir, { recursive: true });
+    const scratch = path.join(scratchDir, `orchestration_bundle.${process.pid}.${randomUUID()}.json`);
+    writeFileSync(scratch, bytes);
+    renameSync(scratch, target);
+  }
+  return target;
+}
+
 export interface PythonLambdaAssetOptions {
   /**
    * Staging excludes (gitignore syntax, see lambda-asset-excludes.ts). They
@@ -70,9 +117,12 @@ export interface PythonLambdaAssetOptions {
 /**
  * A Python 3.15 / arm64 code asset staged from `root` (`'lambda'`, or `'.'` for
  * bundles that span `plugins/` and `lambda/shared`), always in
- * `IgnoreMode.GIT`, always ending with {@link PYTHON_BUNDLE_PRUNE} and then {@link PYTHON_BUNDLE_COMPILE}.
+ * `IgnoreMode.GIT`, always ending with {@link PYTHON_BUNDLE_PRUNE} and then {@link PYTHON_BUNDLE_COMPILE}, and
+ * always after {@link stageOrchestrationBundle}, so a bundle that copies `shared/` whole carries the orchestration
+ * bundle.
  */
 export function pythonLambdaAsset(root: 'lambda' | '.', options: PythonLambdaAssetOptions): lambda.Code {
+  stageOrchestrationBundle();
   return lambda.Code.fromAsset(root, {
     exclude: options.exclude,
     ignoreMode: cdk.IgnoreMode.GIT,

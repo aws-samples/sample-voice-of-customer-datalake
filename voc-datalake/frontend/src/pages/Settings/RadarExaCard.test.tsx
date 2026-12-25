@@ -14,10 +14,12 @@ vi.mock('../../api/client', () => import('@test/fetchApiRoutes').then((m) => m.f
 import { fetchApi, resetFetchApi, routeFetchApi } from '@test/fetchApiRoutes'
 import { ApiError } from '../../lib/errors'
 import { radarApi, radarKeys } from '../../api/radarApi'
+import { setCurrentWorkspace } from '../../workspace/currentWorkspace'
 import RadarExaCard from './RadarExaCard'
 import { parsedJson } from '@test/jsonText'
 
 const KEY = 'exa_example_key_1234'
+const SCOPE_NOTE = "This key is this workspace's own: only its Radar scans use it, and Remove removes it here only."
 
 /** The card as RadarSection mounts it: its status from the shared GET /radar entry. */
 function Harness() {
@@ -107,5 +109,20 @@ describe('RadarExaCard', () => {
     expect(await screen.findByText('Not configured')).toBeInTheDocument()
     expect(callsTo('DELETE')).toHaveLength(1)
     expect(screen.getByText('Exa key removed.')).toBeInTheDocument()
+  })
+
+  it("in a workspace, says the key is the workspace's own; outside one, says nothing of it", async () => {
+    route(false)
+    setCurrentWorkspace({ id: 'ws_acme', slug: 'acme', name: 'Acme Outfitters', role: 'admin' })
+    try {
+      const { unmount } = renderCard()
+      expect(await screen.findByText(SCOPE_NOTE)).toBeInTheDocument()
+      unmount()
+    } finally {
+      setCurrentWorkspace(null)
+    }
+    renderCard()
+    await screen.findByText('Not configured')
+    expect(screen.queryByText(SCOPE_NOTE)).toBeNull()
   })
 })

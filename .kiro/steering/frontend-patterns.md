@@ -16,24 +16,23 @@ This guide applies when working with React/TypeScript files in the frontend.
 5. Styles/assets
 
 ```typescript
-import { useState, useEffect } from 'react'
+import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
+import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
-import { Search, Filter } from 'lucide-react'
-import { format } from 'date-fns'
+import { Search } from 'lucide-react'
 import clsx from 'clsx'
 
-import FeedbackCard from '../components/FeedbackCard'
-import { api, getDaysFromRange } from '../api/client'
-import { useConfigStore } from '../store/configStore'
-import { useAuthStore } from '../store/authStore'
+import FeedbackCard from '../../components/FeedbackCard/FeedbackCard'
+import { api } from '../../api/client'
+import { useConfigStore } from '../../store/configStore'
 
-import type { FeedbackItem } from '../api/client'
+import type { FeedbackItem } from '../../api/client'
 ```
 
 ## Type-Only Imports
 
-Always use `type` keyword for type-only imports (required by verbatimModuleSyntax):
+Always use the `type` keyword for type-only imports (required by `verbatimModuleSyntax`, `tsconfig.app.json`):
 
 ```typescript
 // ✅ Correct
@@ -43,7 +42,6 @@ import type { ReactNode } from 'react'
 // ❌ Wrong - will cause build errors
 import { FeedbackItem } from '../api/client'
 ```
-
 
 ## Component Structure
 
@@ -56,65 +54,69 @@ interface Props {
 
 export default function MyComponent({ feedback, showActions = true, onSelect }: Props) {
   // 1. Hooks (state, queries, effects)
+  const { t } = useTranslation('dashboard')
   const [isOpen, setIsOpen] = useState(false)
   const { config } = useConfigStore()
-  const { isAuthenticated } = useAuthStore()
-  
+
   const { data, isLoading, error } = useQuery({
     queryKey: ['feedback', feedback.feedback_id],
     queryFn: () => api.getFeedbackById(feedback.feedback_id),
-    enabled: isAuthenticated && !!config.apiEndpoint,
+    enabled: !!config.apiEndpoint,
   })
-  
+
   // 2. Event handlers
   const handleClick = () => {
     onSelect?.(feedback.feedback_id)
   }
-  
+
   // 3. Early returns for loading/error states
-  if (isLoading) {
-    return <div className="animate-pulse">Loading...</div>
-  }
-  
-  if (error) {
-    return <div className="text-red-500">Error loading data</div>
-  }
-  
+  if (isLoading) return <PageLoader />
+  if (error) return <p className="text-danger">{t('loadError')}</p>
+
   // 4. Main render
   return (
-    <div className={clsx('card', isOpen && 'ring-2 ring-blue-500')}>
+    <div className={clsx('card', isOpen && 'ring-2 ring-ring')}>
       {/* Content */}
     </div>
   )
 }
 ```
 
+UI text comes from the locale files through `react-i18next` (`t('key')`), never a literal string;
+`npm run check:i18n` fails on a key the source uses that English lacks, or on a locale with missing, extra or empty
+keys.
+
 ## Data Fetching with TanStack Query
+
+Caching is set per query-key family in `src/api/queryPolicies.ts` (`feedbackData`, `config`, `live`, `polled`,
+`standard`). A new query-key root must be listed in `ROOT_FAMILIES` (`queryPolicies.test.ts` fails otherwise); set
+`staleTime` on a query only when it truly differs from its family.
 
 ```typescript
 // Basic query
 const { data, isLoading, error } = useQuery({
-  queryKey: ['feedback', days, source],  // Cache key
+  queryKey: ['feedback', days, source],  // Cache key; its root picks the family
   queryFn: () => api.getFeedback({ days, source }),
   enabled: !!config.apiEndpoint,  // Only run when configured
-  staleTime: 30000,  // Consider fresh for 30s
 })
 
 // Mutation
 const mutation = useMutation({
   mutationFn: (data: CreateInput) => api.create(data),
   onSuccess: () => {
-    queryClient.invalidateQueries({ queryKey: ['feedback'] })
+    void invalidateFeedbackData(queryClient)  // after any write that moves feedback (api/invalidateFeedbackData.ts)
   },
 })
 ```
+
+Normalize every list/query boundary through a lenient Zod schema (`formSchema.ts`, `scrapersSchema.ts`,
+`categoriesSchema.ts` are the precedents) and use type guards, not `as`.
 
 > **New or changed API call?** Mock it in the same change and list it in
 > `frontend/mock-coverage.json`; `npm run check:mock` fails otherwise. The full
 > rule is "Every frontend API call must be mocked" in `tech.md`.
 
-##
- State Management
+## State Management
 
 ### Local State (useState)
 For component-specific state:
@@ -136,22 +138,23 @@ For API data - handles caching, refetching, loading states.
 
 ## Styling with Tailwind
 
-Use utility classes directly:
+Use the design system's theme tokens (`src/index.css`, docs/kiro-design-system.md), never a raw palette colour such
+as `text-gray-500` or `bg-blue-600`: the tokens follow the active theme. Text: `text-text`, `text-text-strong`,
+`text-muted`; surfaces: `bg-bg`, `bg-card`, `bg-panel`, `border-border`; tones: `ok`, `warn`, `danger`, `info`,
+`accent` (`text-danger`, `bg-danger-subtle`, `src/theme/tones.ts`). The component recipes `card`, `btn`,
+`btn-primary`, `btn-secondary`, `btn-ghost` and `btn-danger` are plain classes:
+
 ```tsx
-<div className="bg-white rounded-lg shadow-sm p-4 hover:shadow-md transition-shadow">
-  <h2 className="text-lg font-semibold text-gray-900">Title</h2>
-  <p className="text-sm text-gray-500 mt-1">Description</p>
+<div className="card">
+  <h2 className="text-lg font-semibold text-text-strong">Title</h2>
+  <p className="text-sm text-muted mt-1">Description</p>
 </div>
 ```
 
 Use `clsx` for conditional classes:
 ```tsx
-<button className={clsx(
-  'px-4 py-2 rounded-lg font-medium',
-  isActive ? 'bg-blue-600 text-white' : 'bg-gray-100 text-gray-700',
-  disabled && 'opacity-50 cursor-not-allowed'
-)}>
-  Click me
+<button className={clsx('btn', isActive ? 'btn-primary' : 'btn-secondary', disabled && 'opacity-50 cursor-not-allowed')}>
+  {t('save')}
 </button>
 ```
 
@@ -159,13 +162,7 @@ Use `clsx` for conditional classes:
 
 ### Loading State
 ```tsx
-if (isLoading) {
-  return (
-    <div className="flex items-center justify-center h-full">
-      <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600" />
-    </div>
-  )
-}
+if (isLoading) return <PageLoader />  // components/PageLoader/PageLoader
 ```
 
 ### Empty State
@@ -173,7 +170,7 @@ if (isLoading) {
 if (!data?.items.length) {
   return (
     <div className="text-center py-12">
-      <p className="text-gray-500">No feedback found</p>
+      <p className="text-muted">{t('noFeedback')}</p>
     </div>
   )
 }
@@ -183,40 +180,36 @@ if (!data?.items.length) {
 ```tsx
 if (error) {
   return (
-    <div className="bg-red-50 text-red-700 p-4 rounded-lg">
-      <p>Failed to load data. Please try again.</p>
+    <div className="bg-danger-subtle text-danger p-4 rounded-lg">
+      <p>{t('loadError')}</p>
     </div>
   )
 }
 ```
+
+A route-level crash is contained by `RouteErrorBoundary`, so one bad page never blanks the app.
 
 ### Configuration Check
 ```tsx
 if (!config.apiEndpoint) {
   return (
     <div className="text-center py-12">
-      <p className="text-gray-500 mb-4">Please configure your API endpoint</p>
-      <Link to="/settings" className="btn btn-primary">Go to Settings</Link>
+      <p className="text-muted mb-4">{t('configureApi')}</p>
+      <Link to="/admin" className="btn btn-primary">{t('goToAdministration')}</Link>
     </div>
   )
 }
 ```
 
-### Authentication Check
-```tsx
-import { Navigate } from 'react-router-dom'
-import { useAuthStore } from '../store/authStore'
-
-const { isAuthenticated } = useAuthStore()
-
-if (!isAuthenticated) {
-  return <Navigate to="/login" replace />
-}
-```
+### Authentication and Admin Routes
+Signed-in pages do not check authentication themselves: `ProtectedRoute` wraps them in `src/routes.tsx` and
+redirects to `/login`, and `AdminRoute` wraps the admin-only pages. The UI gate is only a convenience: every rule is
+enforced again by the API.
 
 ## File Naming
 
-- Components: `PascalCase.tsx` (e.g., `FeedbackCard.tsx`)
+- Components: one folder each, `components/FeedbackCard/FeedbackCard.tsx` (import the file, not the folder)
+- Pages: one folder each under `pages/`, `pages/Dashboard/Dashboard.tsx`, routed from `src/routes.tsx`
 - Utilities: `camelCase.ts` (e.g., `client.ts`)
 - Stores: `camelCase.ts` (e.g., `configStore.ts`)
-- Pages: `PascalCase.tsx` (e.g., `Dashboard.tsx`)
+- Tests beside the file: `FeedbackCard.test.tsx`

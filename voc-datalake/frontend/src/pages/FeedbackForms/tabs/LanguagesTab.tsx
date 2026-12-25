@@ -12,6 +12,7 @@ import i18n from 'i18next'
 import { ChevronDown, Info, Languages, Plus } from 'lucide-react'
 import Notice from '../../../components/Notice/Notice'
 import ConfirmModal from '../../../components/ConfirmModal/ConfirmModal'
+import { RowActionsMenu } from '../../../components/RowActionsMenu/RowActionsMenu'
 import { languageNames } from '../../../i18n/languages'
 import { useDraft } from '../builder/formDraftContext'
 import { useBuilderUi } from '../builder/builderUi'
@@ -24,7 +25,6 @@ import LanguageConfirmNotice from './LanguageConfirmNotice'
 import LanguageRows from './languages/LanguageRows'
 import { catalogueLookup, completeness } from './languages/languageEdits'
 import InfoNote from './hidden/InfoNote'
-import ActionsMenu from '../ui/ActionsMenu'
 
 /** "+ Add language…": a menu button of the languages the form does not have yet (a button, not a select dressed as one). */
 function AddLanguage({ form, onAdd }: Readonly<{ form: FormV2; onAdd: (language: FormLanguage) => void }>) {
@@ -32,9 +32,9 @@ function AddLanguage({ form, onAdd }: Readonly<{ form: FormV2; onAdd: (language:
   const left = FORM_LANGUAGES.filter((language) => !form.languages.includes(language))
   if (left.length === 0) return null
   return (
-    <ActionsMenu label={t('languages.add')}
+    <RowActionsMenu label={t('languages.add')} className="btn btn-secondary btn-sm"
       face={<><Plus size={14} aria-hidden="true" />{t('languages.add')}<ChevronDown size={14} aria-hidden="true" /></>}
-      items={left.map((language) => ({ label: languageNames[language], onSelect: () => onAdd(language) }))} />
+      entries={left.map((language) => ({ kind: 'action', id: language, label: languageNames[language], onSelect: () => onAdd(language) }))} />
   )
 }
 

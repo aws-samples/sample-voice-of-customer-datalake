@@ -14,6 +14,7 @@ import type { ClipboardEvent, DragEvent, KeyboardEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import clsx from 'clsx'
 import { ArrowDown, ArrowUp, Copy, GripVertical, Trash2 } from 'lucide-react'
+import { TruncatedText } from '../../../components/Tooltip/TruncatedText'
 import { codeProblem, isReservedCode } from '../model/codes'
 import ActionsMenu from '../ui/ActionsMenu'
 import { FieldProblems } from './fields'
@@ -75,7 +76,7 @@ export default function OptionRow(props: OptionRowProps) {
         <span className="min-w-0 text-[12px] text-muted">
           {jump !== null && (
             <span role="img" className="block" aria-label={t('choice.goesTo', { target: jump })}>
-              <span className="block truncate" title={`→ ${jump}`}>→ {jump}</span>
+              <TruncatedText as="span" className="block truncate" text={`→ ${jump}`} />
             </span>
           )}
         </span>

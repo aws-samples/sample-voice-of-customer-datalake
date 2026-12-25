@@ -3,18 +3,24 @@
  * @module pages/ProjectDetail/DocumentPrototypeView
  */
 
-import { Loader2, Wand2, AlertCircle } from 'lucide-react'
+import { AlertCircle, Download, ExternalLink, Loader2, MessagesSquare, Sparkles, Wand2 } from 'lucide-react'
 import { useCallback, useId, useMemo, useState } from 'react'
 import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
 import { projectsApi } from '../../api/projectsApi'
 import { useTransientFlag } from './useTransientFlag'
 import ModalShell from '../../components/ModalShell/ModalShell'
-import PrototypeLinkActions, { PrototypeLinkLifetimeNote } from '../../components/PrototypeLinkActions'
+import { PrototypeLinkLifetimeNote } from '../../components/PrototypeLinkActions'
+import { signedUrlExpiresAt } from '../../components/prototypeLinkLifetime'
+import { openAssistant } from '../../assistant/store/openAssistant'
+import type { PrototypeAction } from '../../components/PrototypePins/PrototypeActionsBar'
 import PrototypeRenderer from '../../components/PrototypeRenderer'
 import PrototypePinsReview from '../../components/PrototypePins/PrototypePinsReview'
+import PrototypeFeedbackDialog from '../../components/PrototypeFeedback/PrototypeFeedbackDialog'
 import { parsePrototypeSpec, looksLikeHtmlDocument } from '../../components/prototypeSpec'
 import type { InheritedExtraSources } from './documentLineage'
+import type { ProjectDocument } from '../../api/types'
+import { downloadFile } from '../../utils/file'
 
 // ── Prototype feedback → regenerate ──────────────────────────────────────────
 // The generated prototype is usually a user-facing view. This lets the reviewer
@@ -22,9 +28,9 @@ import type { InheritedExtraSources } from './documentLineage'
 // prototype that still honors the PRD/PR/FAQ but is re-centered on the feedback.
 
 
-function PrototypeFeedbackButton({
+function PrototypeReviseDialog({
   projectId, basePrototypeId, title, sourcePrdId, sourcePrfaqId, sourcesDropped, extraSources,
-  onJobStarted, t,
+  onJobStarted, t, open, onClose,
 }: {
   readonly projectId: string
   readonly basePrototypeId: string
@@ -44,9 +50,11 @@ function PrototypeFeedbackButton({
   /** Tells the Background Jobs panel to pick the revision up. */
   readonly onJobStarted?: () => void
   readonly t: TFunction<'projectDetail'>
+  /** (7.627.00) Opened by the prototype's actions bar (its Review menu and toolbar's Revise with feedback). */
+  readonly open: boolean
+  readonly onClose: () => void
 }) {
   const { i18n } = useTranslation('projectDetail')
-  const [open, setOpen] = useState(false)
   const [feedback, setFeedback] = useState('')
   const [busy, setBusy] = useState(false)
   // Lowers itself, so it cannot still claim "started" after the panel has
@@ -102,7 +110,7 @@ function PrototypeFeedbackButton({
       // The form closes but the text is kept: the revision can still fail
       // minutes later, in the jobs panel, and clearing it would mean retyping
       // the feedback to retry.
-      setOpen(false)
+      onClose()
       started.set()
       onJobStarted?.()
     } catch (e: unknown) {
@@ -111,23 +119,12 @@ function PrototypeFeedbackButton({
       setBusy(false)
     }
   }, [feedback, projectId, basePrototypeId, title, sourcePrdId, sourcePrfaqId, extraSources,
-      i18n.language, onJobStarted, started])
+      i18n.language, onJobStarted, onClose, started])
 
   if (!open) {
-    return (
-      <span className="inline-flex items-center gap-2">
-        <button
-          onClick={() => setOpen(true)}
-          className="inline-flex items-center gap-1 text-warn underline underline-offset-2"
-          title={t('documents.prototype.feedbackTitle', { defaultValue: 'Give feedback to regenerate this prototype' })}
-        >
-          <Wand2 size={12} /> {t('documents.prototype.feedbackButton', { defaultValue: 'Revise with feedback' })}
-        </button>
-        {/* The panel is the real progress report, but it is a refetch away and
-            renders nothing until the job appears — so say something here too. */}
-        {started.isSet ? <span className="text-ok">{t('documents.prototype.started')}</span> : null}
-      </span>
-    )
+    // The panel is the real progress report, but it is a refetch away and renders nothing until the job appears — so
+    // say something here too.
+    return started.isSet ? <span className="text-xs text-ok">{t('documents.prototype.started')}</span> : null
   }
 
   return (
@@ -136,7 +133,7 @@ function PrototypeFeedbackButton({
     // click was before.
     <ModalShell
       isOpen
-      onClose={() => setOpen(false)}
+      onClose={onClose}
       ariaLabelledBy={headingId}
       panelClassName="max-w-lg max-h-[90vh]"
       dismissable={!busy}
@@ -166,7 +163,7 @@ function PrototypeFeedbackButton({
           {error ? <p className="text-xs text-danger mt-2 inline-flex items-center gap-1"><AlertCircle size={12} /> {error}</p> : null}
         </div>
         <div className="dialog-footer">
-          <button onClick={() => setOpen(false)} disabled={busy} className="btn btn-secondary">
+          <button onClick={onClose} disabled={busy} className="btn btn-secondary">
             {t('cancel', { defaultValue: 'Cancel', ns: 'common' })}
           </button>
           <button
@@ -191,32 +188,37 @@ function PrototypeFeedbackButton({
 // has the APP's origin, so model-written HTML opened that way would run beside the
 // signed-in session. A downloaded file opens as `file://`, with no access to the app.
 
-function LegacyHtmlActions({
-  html, safeName,
-}: {
-  readonly html: string
-  readonly safeName: string
-}) {
-  // Reads `components` rather than taking this page's `projectDetail` `t`, because
-  // the labels below are the SAME two labels `PrototypeLinkActions` renders for the
-  // non-legacy branch a few lines down. They were a `projectDetail` copy of them,
-  // which is how one branch of one control ends up worded differently from the
-  // other in seven translations and nobody notices.
-  const { t } = useTranslation('components')
-  const onDownloadHtml = useCallback(() => {
-    const blob = new Blob([html], { type: 'text/html;charset=utf-8' })
-    const blobUrl = URL.createObjectURL(blob)
-    const a = document.createElement('a')
-    a.href = blobUrl
-    a.download = `${safeName}.html`
-    a.click()
-    URL.revokeObjectURL(blobUrl)
-  }, [html, safeName])
-  return (
-    <button onClick={onDownloadHtml} className="link">
-      {t('prototypeLink.downloadHtml')}
-    </button>
-  )
+/**
+ * The prototype's own actions in the review's one bar (7.627.00, the owner's item 3b), worded as the row of links and
+ * buttons was. The Prototype menu: Open in new tab and Download .html, anchors on the signed URL (described by its
+ * lifetime note, when it has one); a legacy inline prototype downloads its HTML from a button, and has no Open in new
+ * tab (a `blob:` URL would run beside the signed-in session, above). The review actions, an editor's only: Edit with
+ * the assistant, Feedback and Revise with feedback (each opens its panel or dialog).
+ */
+function usePrototypeActions({ url, html, safeName, noteId, canEdit, onDialog }: Readonly<{
+  url: string | undefined; html: string; safeName: string; noteId: string; canEdit: boolean
+  onDialog: (dialog: 'feedback' | 'revise') => void
+}>): { prototype: PrototypeAction[]; review: PrototypeAction[] } {
+  const { t } = useTranslation('projectDetail')
+  // The two link labels are `components`' (PrototypeLinkActions'): one wording for one control on every page.
+  const { t: tc } = useTranslation('components')
+  const describedBy = url !== undefined && signedUrlExpiresAt(url) != null ? noteId : undefined
+  const download = { id: 'download', label: tc('prototypeLink.downloadHtml'), hint: t('documents.prototype.downloadHtmlHint'), icon: Download }
+  const prototype: PrototypeAction[] = url ? [
+    { kind: 'link', id: 'open', label: tc('prototypeLink.openNewTab'), hint: t('documents.prototype.openNewTabHint'),
+      icon: ExternalLink, href: url, describedBy },
+    { kind: 'link', ...download, href: url, download: `${safeName}.html`, describedBy },
+  ] : [{ kind: 'button', ...download, run: () => { downloadFile(html, `${safeName}.html`, 'text/html;charset=utf-8') } }]
+  const review: PrototypeAction[] = canEdit ? [
+    { kind: 'button', id: 'assistant', label: t('documents.prototype.assistant.button'), hint: t('documents.prototype.assistantHint'),
+      icon: Sparkles, run: () => { openAssistant({ prompt: t('documents.prototype.assistant.prompt') }) } },
+    { kind: 'button', id: 'feedback', label: tc('prototypeFeedback.open'), hint: tc('prototypeFeedback.hint'),
+      icon: MessagesSquare, opensDialog: true, run: () => { onDialog('feedback') } },
+    { kind: 'button', id: 'revise', label: t('documents.prototype.feedbackButton', { defaultValue: 'Revise with feedback' }),
+      hint: t('documents.prototype.feedbackTitle', { defaultValue: 'Give feedback to regenerate this prototype' }),
+      icon: Wand2, opensDialog: true, run: () => { onDialog('revise') } },
+  ] : []
+  return { prototype, review }
 }
 
 // ── Prototype view: render the JSON spec natively (no iframe) ────────────────
@@ -227,11 +229,13 @@ function LegacyHtmlActions({
 // these must stay anchors is documented there rather than rediscovered per page.
 
 export function PrototypeView({
-  projectId, documentId, html, url, title, prototypeFormat, sourcePrdId, sourcePrfaqId,
-  sourcesDropped, extraSources, canEdit, onJobStarted,
+  projectId, documentId, pinFormId, html, url, title, prototypeFormat, sourcePrdId, sourcePrfaqId,
+  sourcesDropped, extraSources, canEdit, onJobStarted, seriesKey, onSelectDoc,
 }: {
   readonly projectId: string
   readonly documentId: string
+  /** The document's pin form (`pin_form_id`): the only form the frame's pins are forwarded to. */
+  readonly pinFormId?: string
   readonly html: string
   readonly url?: string
   readonly title: string
@@ -246,16 +250,23 @@ export function PrototypeView({
   /** False for a viewer: no "revise with feedback" (it starts a billable job the gate would refuse). */
   readonly canEdit: boolean
   readonly onJobStarted?: () => void
+  /** The prototype series (the walkthrough's "don't show again" is per series). */
+  readonly seriesKey?: string
+  /** Selects the version a saved walkthrough wrote (editors' walkthrough editor). */
+  readonly onSelectDoc?: (doc: ProjectDocument) => void
 }) {
   const { t } = useTranslation('projectDetail')
   // Shared by the lifetime note and the anchors that describe themselves with it.
   // `useId` rather than a constant so two prototype panes cannot collide.
   const lifetimeNoteId = useId()
+  // The review's dialogs (an editor's), opened from the actions bar.
+  const [dialog, setDialog] = useState<'feedback' | 'revise' | null>(null)
 
   const isHtml = prototypeFormat === 'html' || Boolean(url) || (prototypeFormat === undefined && looksLikeHtmlDocument(html))
   const spec = useMemo(() => (isHtml ? null : parsePrototypeSpec(html)), [isHtml, html])
 
   const safeName = title.replace(/[^\w\-가-힣]+/g, '_')
+  const actions = usePrototypeActions({ url, html, safeName, noteId: lifetimeNoteId, canEdit, onDialog: setDialog })
   const onDownload = useCallback(() => {
     const blob = new Blob([html], { type: 'application/json;charset=utf-8' })
     const blobUrl = URL.createObjectURL(blob)
@@ -281,35 +292,30 @@ export function PrototypeView({
                 ones are rendered from `content` and never expire. */}
             {url ? <PrototypeLinkLifetimeNote url={url} noteId={lifetimeNoteId} /> : null}
           </span>
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 min-w-0">
-            {canEdit ? (
-              <PrototypeFeedbackButton
-                projectId={projectId}
-                basePrototypeId={documentId}
-                title={title}
-                sourcePrdId={sourcePrdId}
-                sourcePrfaqId={sourcePrfaqId}
-                sourcesDropped={sourcesDropped}
-                extraSources={extraSources}
-                onJobStarted={onJobStarted}
-                t={t}
-              />
-            ) : null}
-            {url ? (
-              // New prototypes are served from a stable, same-origin CDN URL —
-              // plain links, no Blob/createObjectURL indirection needed. Shared with
-              // the Prioritization row, which offers the open half of this.
-              <PrototypeLinkActions url={url} noteId={lifetimeNoteId} downloadName={safeName} />
-            ) : (
-              // Legacy prototypes only have inline `content` — fall back to blobbing it.
-              // No `t`: it reads the same shared `components` labels the branch above
-              // does, so the two spellings of one control cannot drift apart.
-              <LegacyHtmlActions html={html} safeName={safeName} />
-            )}
-          </div>
         </div>
-        <PrototypePinsReview projectId={projectId} documentId={documentId} url={url} html={html} title={title}
-          canEdit={canEdit} />
+        {/* Every pin of the series, grouped (docs/prototype-builder.md Part 3), and the revision from feedback: the
+            routes are EDIT, so a viewer is never offered them (usePrototypeActions). */}
+        {canEdit ? (
+          <>
+            <PrototypeFeedbackDialog projectId={projectId} documentId={documentId} open={dialog === 'feedback'}
+              onClose={() => { setDialog(null) }} />
+            <PrototypeReviseDialog
+              projectId={projectId}
+              basePrototypeId={documentId}
+              title={title}
+              sourcePrdId={sourcePrdId}
+              sourcePrfaqId={sourcePrfaqId}
+              sourcesDropped={sourcesDropped}
+              extraSources={extraSources}
+              onJobStarted={onJobStarted}
+              t={t}
+              open={dialog === 'revise'}
+              onClose={() => { setDialog(null) }}
+            />
+          </>
+        ) : null}
+        <PrototypePinsReview projectId={projectId} documentId={documentId} formId={pinFormId} url={url} html={html} title={title}
+          canEdit={canEdit} seriesKey={seriesKey} onSelectDoc={onSelectDoc} actions={actions} />
       </div>
     )
   }

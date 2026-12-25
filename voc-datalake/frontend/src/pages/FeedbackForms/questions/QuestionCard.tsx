@@ -15,13 +15,14 @@ import type { DragEvent, KeyboardEvent, ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import clsx from 'clsx'
 import { CircleX, GitBranch, GripVertical, Languages, Sparkles } from 'lucide-react'
+import { TruncatedText } from '../../../components/Tooltip/TruncatedText'
 import type { FormLanguage, Question } from '../model/formsV2'
-import { textIn } from '../model/i18nText'
+import { headlineShown } from '../model/recall'
 import { splitOtherwise } from '../model/rules'
 import TypeChip from '../ui/TypeChip'
 import ActionsMenu from '../ui/ActionsMenu'
 import type { MenuAction } from '../ui/ActionsMenu'
-import { cardMeta } from './cardMeta'
+import { questionCardMeta } from './cardMeta'
 import { moveOnArrowKeys } from '../../../lib/reorderKeys'
 
 export interface CardDrag {
@@ -104,8 +105,7 @@ function CardBadges({ question, missing, hasError, aiMarked, secondary }: Readon
 export default function QuestionCard(props: QuestionCardProps) {
   const { question, index, total, language, selected, onSelect, onMove, menu, drag, gap = null } = props
   const { t } = useTranslation('feedbackForms')
-  const headline = textIn(question.headline, language)
-  const shown = headline === '' ? t('question.newQuestion') : headline
+  const headline = headlineShown(question.headline, language)
   const number = index + 1
   const onKey = (event: KeyboardEvent<HTMLLIElement>) => { moveOnArrowKeys(event, index, total, onMove) }
   const allowDrop = (event: DragEvent<HTMLLIElement>) => { event.preventDefault(); drag.onDragOver() }
@@ -127,8 +127,8 @@ export default function QuestionCard(props: QuestionCardProps) {
             <span className="sr-only">{t('questionList.cardName', { number, total })}</span>
           </span>
           {/* (no `block` beside the clamp: it would win over line-clamp's -webkit-box, and the headline grow) */}
-          <span className="line-clamp-2 text-sm text-text-strong" title={shown}>{shown}</span>
-          <span className={clsx('block text-[12px]', secondary)}>{cardMeta(t, question)}</span>
+          <TruncatedText as="span" className="line-clamp-2 text-sm text-text-strong" text={headline === '' ? t('question.newQuestion') : headline} />
+          <span className={clsx('block text-[12px]', secondary)}>{questionCardMeta(t, question)}</span>
           <CardBadges {...props} secondary={secondary} />
         </button>
         <ActionsMenu label={t('questionList.cardMenu', { number })} items={menu} />

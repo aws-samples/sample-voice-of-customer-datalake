@@ -71,9 +71,16 @@ export function depthBlock({ tier, sensitive }) {
   return { tag: 'depth', body: `deep, because of: ${sensitive.slice(0, 12).join(', ')}${sensitive.length > 12 ? ', …' : ''}` }
 }
 
-/** Changed paths between `base` and `head`, review pathspec applied. */
+/** `git`'s output, or an Error when it returned null: a list the review needs whole is never read as empty. */
+function whole(git, root, args) {
+  const out = git(root, args)
+  if (out === null || out === undefined) throw new Error(`git ${args.slice(0, 2).join(' ')} failed: the list could not be read`)
+  return out
+}
+
+/** Changed paths between `base` and `head`, review pathspec applied. Throws when git cannot list them. */
 export function changedPaths(git, root, base, head) {
-  return (git(root, ['diff', '--name-only', base, head, '--', ...REVIEW_PATHSPEC]) ?? '').split('\n').filter(Boolean)
+  return whole(git, root, ['diff', '--name-only', base, head, '--', ...REVIEW_PATHSPEC]).split('\n').filter(Boolean)
 }
 
 /**
@@ -125,7 +132,7 @@ const EMPTY_TREE = '4b825dc642cb6eb9a060e54bf8d69288fbee4904'
  * translations or images) and no binary content.
  */
 export function contextFiles(git, root, head, { changed, referenced, maxChars }) {
-  const allowed = new Set((git(root, ['diff', '--name-only', '--no-renames', EMPTY_TREE, head, '--', ...REVIEW_PATHSPEC]) ?? '').split('\n').filter(Boolean))
+  const allowed = new Set(whole(git, root, ['diff', '--name-only', '--no-renames', EMPTY_TREE, head, '--', ...REVIEW_PATHSPEC]).split('\n').filter(Boolean))
   const included = []
   const skipped = []
   const parts = []

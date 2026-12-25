@@ -1,0 +1,21 @@
+schema: voc-agent-card/1
+id: commit-reviewer
+version: 6
+purpose: Reviews one submitted change against the repository's review guide before the quality gate; scope creep is blocking.
+harness: converse
+model: {id: global.anthropic.claude-opus-5-5, effort: high, kiro: {main: claude-opus-5.5, backup: claude-sonnet-5.5}}
+inputs:
+  - {name: change, from: fixer.submit_work, required: true}
+  - {name: task, from: task, required: true}
+  - {name: review_guide, from: knowledge}
+  - {name: checkout, from: checkout, required: true}
+outputs:
+  - {name: findings, schema: voc-finding/1, recorded_on: task}
+  - {name: verdict, schema: voc-review/1, recorded_on: task}
+tools: [read_file, list_files, write_findings, read_patch, write_review, read_skill, report_progress, save_checkpoint,
+        finish]
+skills: [code-review, anti-slop, security-audit, aws-security, red-team, verification-before-completion]
+broker_ops: [read]
+caps: {max_turns: 150, max_input_tokens: 120000}
+trust: {untrusted: [repository, knowledge, board], fence: nonce}
+evals: [bug-hunt-and-fix/divide-floor-bug, bug-hunt-and-fix/slug-cut-bug]

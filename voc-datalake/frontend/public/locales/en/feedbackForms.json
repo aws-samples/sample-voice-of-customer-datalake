@@ -257,7 +257,8 @@
       "failed": "Couldn't save: {{reason}}.",
       "failedGeneric": "Couldn't save. Check your connection and try again.",
       "retry": "Try again",
-      "placeholderRefused": "Couldn't save: a live form can't show a {…} placeholder as written. Fix the texts listed in Problems, or save it Off."
+      "placeholderRefused": "Couldn't save: a live form can't show a {…} placeholder as written. Fix the texts listed in Problems, or save it Off.",
+      "trialPaused": "This trial is paused: a form goes live once a platform admin extends or converts the trial."
     },
     "published": "Live. Respondents see this version from now on.",
     "firstSave": "Saved. This form is Off: its link shows “Feedback form unavailable.” until you publish it.",
@@ -313,6 +314,7 @@
     },
     "conflict": {
       "messageAnonymous": "Someone else saved this form while you were editing it.",
+      "messageSelf": "You saved this form at {{time}}, in another tab or window.",
       "explain": "Saving now would overwrite their version. Compare them, reload theirs, or save yours over it.",
       "compare": "Compare",
       "reload": "Reload theirs",
@@ -324,8 +326,7 @@
       "added": "Yours adds",
       "removed": "Yours removes",
       "changed": "Yours changes",
-      "close": "Close",
-      "messageSelf": "You saved this form at {{time}}, in another tab or window."
+      "close": "Close"
     },
     "migrated": "This form now uses the new builder: its rating and its text box are questions 1 and 2. Saving stores it in the new format; respondents see the same questions.",
     "tabs": {
@@ -394,7 +395,9 @@
       "title": "Turn off “{{name}}”?",
       "message": "Its link and embeds will show “Feedback form unavailable.” to the next respondents.",
       "confirm": "Turn off"
-    }
+    },
+    "imported": "Imported",
+    "importedFrom": "Imported from {{filename}}: it stays off, with no public link"
   },
   "configureApiFirst": "Configure the API endpoint in Administration → General to manage feedback forms.",
   "deleteConfirmLabel": "Delete",
@@ -1019,6 +1022,164 @@
           "description": "We read every message."
         }
       }
+    },
+    "workshop": {
+      "name": "Event or workshop feedback",
+      "purpose": "Ask attendees after a workshop or an event how it went, part by part, why a score was low, and what they'll apply. Comparable across events.",
+      "welcome": {
+        "title": "Thanks for joining {{event|the workshop}}",
+        "description": "A few short questions, about three minutes. Your answers shape the next session.",
+        "button": "Start"
+      },
+      "hidden": {
+        "customer": "Customer",
+        "event": "Event",
+        "event_date": "Event date",
+        "presenter": "Presenter"
+      },
+      "q": {
+        "q_role": {
+          "headline": "What's your role?",
+          "other": "Something else",
+          "options": {
+            "product": "Product",
+            "engineering": "Engineering",
+            "qa": "QA",
+            "scrum_master": "Scrum master",
+            "design": "Design",
+            "ops": "Ops",
+            "leadership": "Leadership"
+          }
+        },
+        "q_familiarity": {
+          "headline": "How familiar were you with the topic before the session?",
+          "options": {
+            "not": "Not familiar",
+            "somewhat": "Somewhat familiar",
+            "very": "Very familiar"
+          }
+        },
+        "q_value": {
+          "headline": "How valuable was {{event|the workshop}} for your work?",
+          "lower": "Not valuable",
+          "upper": "Very valuable"
+        },
+        "q_phases": {
+          "headline": "How effective was each part?",
+          "rows": {
+            "introduction": "Introduction",
+            "demo": "Demonstration",
+            "hands_on": "Hands-on exercises",
+            "wrap_up": "Wrap-up and Q&A"
+          },
+          "columns": {
+            "needs_improvement": "Needs improvement",
+            "satisfactory": "Satisfactory",
+            "very_effective": "Very effective",
+            "exceptional": "Exceptional"
+          }
+        },
+        "q_tooling": {
+          "headline": "How well did the tools and setup work for you?",
+          "lower": "Not well",
+          "upper": "Very well"
+        },
+        "q_tooling_why": {
+          "headline": "You rated the tools {{q_tooling}}. What got in the way?",
+          "placeholder": "Your answer"
+        },
+        "q_content": {
+          "headline": "How relevant was the content to your work?",
+          "lower": "Not relevant",
+          "upper": "Very relevant"
+        },
+        "q_content_why": {
+          "headline": "You rated the content {{q_content}}. What would have made it more relevant?",
+          "placeholder": "Your answer"
+        },
+        "q_presenter": {
+          "headline": "How clear was {{presenter|the presenter}}?",
+          "lower": "Not clear",
+          "upper": "Very clear"
+        },
+        "q_presenter_why": {
+          "headline": "You rated {{presenter|the presenter}} {{q_presenter}}. What could be better?",
+          "placeholder": "Your answer"
+        },
+        "q_nps": {
+          "headline": "How likely are you to recommend {{event|this workshop}} to a colleague?",
+          "lower": "Not at all likely",
+          "upper": "Extremely likely"
+        },
+        "q_nps_reason": {
+          "headline": "What's the main reason for your score of {{q_nps}}?",
+          "placeholder": "Your answer"
+        },
+        "q_apply": {
+          "headline": "Will you apply what you learned in the next month?",
+          "options": {
+            "definitely": "Yes, definitely",
+            "probably": "Probably",
+            "not_sure": "Not sure yet",
+            "unlikely": "Unlikely"
+          }
+        },
+        "q_barriers": {
+          "headline": "What could stop you from applying it?",
+          "other": "Something else",
+          "none": "Nothing",
+          "options": {
+            "time": "Not enough time",
+            "tool_access": "No access to the tools",
+            "skills": "I need more practice",
+            "team_buy_in": "My team isn't on board",
+            "security": "Security or compliance rules"
+          }
+        },
+        "q_takeaway": {
+          "headline": "What's your main takeaway?",
+          "placeholder": "Your answer"
+        },
+        "q_improve": {
+          "headline": "What should we improve next time?",
+          "placeholder": "Your answer"
+        }
+      },
+      "endings": {
+        "end_thanks": {
+          "title": "Thank you!",
+          "description": "Your feedback helps us make the next session better."
+        }
+      }
+    },
+    "app_micro_feedback": {
+      "name": "In-app micro-feedback",
+      "purpose": "Feedback about this VoC app from its in-app thumbs. Tagged voc_app and left out of the dashboards.",
+      "q": {
+        "q_verdict": {
+          "headline": "Was this useful?",
+          "options": {
+            "up": "Yes",
+            "down": "No"
+          }
+        },
+        "q_missing": {
+          "headline": "What's missing?",
+          "placeholder": "What would have made it useful"
+        }
+      },
+      "endings": {
+        "end_thanks": {
+          "title": "Thank you",
+          "description": "The team reads every answer."
+        }
+      },
+      "hidden": {
+        "action": "Action",
+        "page": "Page",
+        "app_version": "App version",
+        "workspace_role": "Workspace role"
+      }
     }
   },
   "picker": {
@@ -1034,7 +1195,9 @@
       "dropoffs": "Drop-offs",
       "product": "Product",
       "onboarding": "Onboarding",
-      "blank": "Blank"
+      "blank": "Blank",
+      "events": "Events",
+      "app": "This app"
     },
     "runs": {
       "link": "Link",
@@ -1057,6 +1220,11 @@
       "restart": "Restart",
       "loading": "Loading the template in this language…",
       "frameTitle": "Form preview, phone size, {{language}}"
+    },
+    "stopDraft": {
+      "title": "Stop drafting?",
+      "message": "The AI is still drafting your form. Use this template instead? The draft is dropped.",
+      "confirm": "Use this template"
     }
   },
   "describe": {
@@ -1472,6 +1640,12 @@
       "detractor": "What's the main reason for your score?",
       "promoter": "What do you value most?",
       "done": "Two follow-up questions added: detractors and promoters each get their own."
+    },
+    "askWhy": {
+      "button": "Ask why when the score is low",
+      "hint": "Adds an optional question after this one for scores of {{threshold}} or less, showing the score. You can edit it.",
+      "done": "Follow-up added: only a low score is asked why.",
+      "headline": "What's the main reason for your score of {{recall}}?"
     }
   },
   "text": {
@@ -1518,7 +1692,10 @@
     },
     "showField": "Show {{field}}",
     "requireField": "{{field}} required",
-    "personalData": "This question collects personal data. Respondents see it only if they reach it, and it's stored with the response."
+    "personalData": "This question collects personal data. Respondents see it only if they reach it, and it's stored with the response.",
+    "redacted": "Contact answers will not be kept as typed: the Feedback form source redacts personal data, so names are dropped and emails replaced.",
+    "summaryOnly": "Contact answers will not be kept: the Feedback form source keeps a summary only, so the contact details are dropped with the rest of the answers.",
+    "redactedLink": "Change the forms' personal data policy"
   },
   "welcome": {
     "show": "Show a welcome screen",
@@ -2010,6 +2187,15 @@
       "from": "Missing from: {{channels}}.",
       "channel": "{{channel}} {{missing}}",
       "unknown": "Unknown"
+    },
+    "reportView": "Report",
+    "skipRate": "Skip rate {{percent}}",
+    "followUpOf": "Follow-up to question {{position}}",
+    "followUpAnswered": "Answered by {{percent}} of those asked",
+    "order": {
+      "label": "Order of the questions",
+      "form": "Form order",
+      "skipped": "Most skipped"
     }
   },
   "theme": {
@@ -2203,5 +2389,96 @@
     "nothing": "Nothing to insert here",
     "nothingHint": "Add a hidden field, or a score or single-choice question before this text.",
     "preview": "Respondents see: {{text}}"
+  },
+  "report": {
+    "loading": "Loading the report…",
+    "responses": "Responses",
+    "kpiAnswered_one": "{{formatted}} answered",
+    "kpiAnswered_other": "{{formatted}} answered",
+    "segmentBy": "Segment by",
+    "noSegments": "No segments",
+    "emptyTitle": "Nothing to report yet",
+    "empty": "Once responses come in under these filters, the report shows their scores, segments and themes.",
+    "segments": {
+      "title": "By {{segment}}",
+      "hint": "Segments of fewer than {{minimum}} responses are grouped together, so no one can be picked out. While that group is too small to show, the smallest segment's scores are hidden too.",
+      "caption": "Scores by segment",
+      "segment": "Segment",
+      "responses": "Responses",
+      "noValue": "No value",
+      "other": "Other",
+      "merged_one": "Other ({{count, number}} segment of fewer than {{minimum}})",
+      "merged_other": "Other ({{count, number}} segments of fewer than {{minimum}})",
+      "withheld": "Too few responses to show their scores",
+      "complement": "Hidden with the small group, so its scores can't be worked out",
+      "none": "No responses to segment."
+    },
+    "heatmap": {
+      "row": "Row",
+      "average": "Average"
+    },
+    "sentiment": {
+      "positive": "Positive",
+      "neutral": "Neutral",
+      "mixed": "Mixed",
+      "negative": "Negative",
+      "unknown": "Not processed"
+    },
+    "themes": {
+      "title": "Themes",
+      "hint": "Grouped by the category each response was filed under, with real quotes. Select a quote to open its response.",
+      "none": "No open answers to group yet.",
+      "unprocessed": "Not processed yet",
+      "answers_one": "{{formatted}} answer",
+      "answers_other": "{{formatted}} answers",
+      "openQuote": "Open the response: {{text}}"
+    },
+    "ai": {
+      "title": "AI summary",
+      "badge": "AI",
+      "stale": "Newer responses since",
+      "start": "Summarize with AI",
+      "again": "Summarize again",
+      "thisView": "Summarize this view",
+      "working": "Summarizing…",
+      "intro": "The AI reads up to 300 of the open answers shown here, with your access, names their themes and picks quotes. The quotes are always real responses.",
+      "nothing": "There are no open answers to summarize.",
+      "withheld": "This summary read responses you can't see, so it isn't shown to you. Summarize again to make your own.",
+      "otherView": "Made for another view: {{view}}",
+      "made_one": "Made {{date}} from {{formatted}} response",
+      "made_other": "Made {{date}} from {{formatted}} responses",
+      "since": "Since {{date}}",
+      "rateLimited": "That's 20 AI summaries this hour. Try again later.",
+      "noModel": "No AI model is available in this deployment.",
+      "noSummary": "The AI found no themes in these answers.",
+      "failed": "The AI summary couldn't be made. Try again."
+    },
+    "pdf": {
+      "download": "Download PDF",
+      "failed": "The PDF couldn't be prepared. Try again.",
+      "title": "{{name}}: report",
+      "subtitle_one": "{{formatted}} response · {{dates}}",
+      "subtitle_other": "{{formatted}} responses · {{dates}}",
+      "responses": "Responses",
+      "segments": "Scores by segment",
+      "themes": "Themes and quotes",
+      "footer": "Generated {{date}}. No contact details are included."
+    },
+    "compare": {
+      "title": "Compare",
+      "intro": "Put this form beside up to {{max, number}} others, each split by a hidden field if you like. Questions are matched by id and what their scores mean; a point of fewer than 5 responses shows no scores.",
+      "forms": "Forms",
+      "noForms": "No other form to compare with.",
+      "sameTemplate": "Same template",
+      "by": "Split by",
+      "byNone": "Don't split",
+      "caption": "Scores by form",
+      "point": "Form",
+      "missing": "Not asked",
+      "different": "Asked differently",
+      "few": "Fewer than {{minimum}}",
+      "merged": "Other values (fewer than {{minimum}} each)",
+      "failed": "The comparison couldn't be loaded."
+    }
   }
 }

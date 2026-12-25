@@ -1,0 +1,60 @@
+# Engineering agent image: Node.js toolchain (docs/autonomous-engineering.md → Runtime), pinned to the typescript gate
+# pack's [image] version (templates/orchestration/gates/typescript: Node 26; test_engineering_images.py holds it).
+# Build from voc-datalake/ (docs/deployment.md, "engineeringImages"):  docker buildx build --platform linux/arm64 \
+#   -f templates/orchestration/images/node/Dockerfile --build-arg MOUNTPOINT_VERSION=<x.y.z> \
+#   --build-arg MOUNTPOINT_SHA256=<sha256 of that release's arm64 .deb> --build-arg BOTO3_VERSION=<x.y.z> .
+# AgentCore Runtime (platform version V2) runs arm64 images: built for linux/arm64 (docs/deployment.md).
+FROM --platform=linux/arm64 public.ecr.aws/docker/library/node:26.13.1-bookworm-slim
+
+ARG MOUNTPOINT_VERSION
+ARG MOUNTPOINT_SHA256
+ARG BOTO3_VERSION
+COPY templates/orchestration/images/common/install-base.sh /tmp/install-base.sh
+RUN sh /tmp/install-base.sh "$MOUNTPOINT_VERSION" "$MOUNTPOINT_SHA256" "$BOTO3_VERSION" && rm /tmp/install-base.sh
+
+# Kiro CLI (7.53.00, the Kiro harness: -c engineeringHarness), pinned, its archive checked against the sha256 Kiro
+# publishes in its release index (templates/orchestration/images/common/install-kiro.sh; test_engineering_images.py
+# holds the version equal to harness/kiro.py KIRO_CLI_VERSION).
+COPY templates/orchestration/images/common/install-kiro.sh /tmp/install-kiro.sh
+RUN sh /tmp/install-kiro.sh 3.12.0 8a2cb33eedd3f151a35b3c5a615da7d6419fbab161193f5ae2a983a9f356400e \
+ && rm /tmp/install-kiro.sh
+
+# The code knowledge base's indexer (KB-2): tree-sitter and 15 grammar wheels for 16 languages (common/kb/requirements.txt: wheels only,
+# each pinned with its sha256) root-owned in /opt/voc/kb/site for the system python3, their licences in
+# /opt/voc/kb/licenses; the codekb package without its tests and eval, the package detector it reads
+# (knowledge/workspaces.py) and /opt/voc/kb.py (check, index). test_engineering_kb_images.py holds the pins to
+# codekb/languages.py and the copies to the package.
+COPY templates/orchestration/images/common/kb/requirements.txt templates/orchestration/images/common/kb/install-kb.sh /tmp/kb/
+RUN sh /tmp/kb/install-kb.sh /tmp/kb/requirements.txt && rm -rf /tmp/kb
+
+COPY lambda/engineering/runtime/unit_runner.py /opt/voc/unit_runner.py
+# The harness, root-owned and outside the checkout: the runtime's pure modules and the harness package.
+COPY lambda/engineering/__init__.py /opt/voc/engineering/__init__.py
+COPY lambda/engineering/runtime/__init__.py lambda/engineering/runtime/interface.py lambda/engineering/runtime/tokens.py lambda/engineering/runtime/checkout.py lambda/engineering/runtime/checkpoints.py lambda/engineering/runtime/outputs.py lambda/engineering/runtime/unit_runner.py /opt/voc/engineering/runtime/
+COPY lambda/engineering/connectors/__init__.py lambda/engineering/connectors/identity.py /opt/voc/engineering/connectors/
+# The engineering scope's one reader (identity.py's WORKSPACE, -c engineeringWorkspace) and the workspace id check.
+COPY lambda/shared/__init__.py lambda/shared/engineering_scope.py lambda/shared/workspace_ids.py lambda/shared/plugin_identity.py /opt/voc/shared/
+COPY lambda/engineering/runtime/harness/*.py /opt/voc/engineering/runtime/harness/
+# The deterministic gate (7.50.00, the gate runner's run_gate): the stdlib-only gate modules, the orchestration loader
+# (bundle.py, never the compiler) and its bundle, and the gate packs at /opt/voc/gates
+# (quality_gate/packs.py default_packs_dir in an image).
+COPY lambda/engineering/quality_gate/__init__.py lambda/engineering/quality_gate/packs.py lambda/engineering/quality_gate/checks.py lambda/engineering/quality_gate/runner.py lambda/engineering/quality_gate/text.py /opt/voc/engineering/quality_gate/
+COPY lambda/engineering/orchestration/__init__.py lambda/engineering/orchestration/bundle.py /opt/voc/engineering/orchestration/
+COPY templates/orchestration/bundle.json /opt/voc/orchestration/bundle.json
+# The compiled Kiro agent configs (7.53.00): the Kiro harness writes a session's agent from its role's.
+COPY templates/orchestration/kiro-agents/ /opt/voc/orchestration/kiro-agents/
+COPY templates/orchestration/gates/ /opt/voc/gates/
+COPY templates/orchestration/images/common/harness.py /opt/voc/harness.py
+COPY lambda/engineering/codekb/*.py /opt/voc/engineering/codekb/
+COPY lambda/engineering/codekb/index/*.py /opt/voc/engineering/codekb/index/
+COPY lambda/engineering/codekb/queries/ /opt/voc/engineering/codekb/queries/
+COPY lambda/engineering/knowledge/__init__.py lambda/engineering/knowledge/workspaces.py /opt/voc/engineering/knowledge/
+COPY templates/orchestration/images/common/kb/kb.py /opt/voc/kb.py
+COPY templates/orchestration/images/common/entrypoint.sh templates/orchestration/images/common/walls.sh /opt/voc/
+COPY templates/orchestration/images/common/check-runner.sh templates/orchestration/images/node/ready.sh templates/orchestration/images/node/validate.sh /opt/voc/hooks/
+
+ENV NPM_CONFIG_CACHE=/opt/voc/cache/npm
+WORKDIR /work
+EXPOSE 8080
+# The runner starts as root only to drop every command to `code` or `unit` (unit_runner.sandboxed_argv).
+ENTRYPOINT ["sh", "/opt/voc/entrypoint.sh"]

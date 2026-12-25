@@ -6,6 +6,7 @@
 import { askRoute } from './mock-participants-asks.js';
 import { legalBasisError } from './mock-legal-basis.js';
 import { newId, now, personView, state, syncMemberCounts } from './mock-participants-data.js';
+import { refuseDeploymentWrite } from './mock-workspaces.js';
 
 const KINDS = ['employees', 'paid', 'beta', 'sales', 'customers', 'requesters', 'custom'];
 const MAX_PEOPLE_PER_ADD = 200;
@@ -259,7 +260,20 @@ const EXACT = {
 };
 const EXACT_PATHS = new Set(Object.keys(EXACT).map((key) => key.split(' ')[1]));
 
+// The deployment's participants are its administrators' to read (the owner's privacy fix, 12-02:
+// lambda/shared/participants_access.py). The mock's caller is its admin, so no other spec changes; `x-mock-board-viewer:
+// user` (the non-admin app user, as the boards' mock reads it) is refused each read, with the API's own sentence.
+const ADMIN_ONLY = 'Participants are shared across the deployment, so only an administrator can see people, lists and asks.';
+const READS = [/^\/participants\/lists(?:\/[^/]+)?$/u, /^\/participants\/people(?:\/[^/]+)?$/u,
+  /^\/participants\/projects\/[^/]+$/u, /^\/participants\/asks(?:\/[^/]+)?$/u];
+
+function refusedRead(req, url) {
+  return req.method === 'GET' && req.headers['x-mock-board-viewer'] === 'user'
+    && READS.some((pattern) => pattern.test(url.pathname));
+}
+
 function route(req, url, body) {
+  if (refusedRead(req, url)) return fail(403, ADMIN_ONLY);
   const handler = EXACT[`${req.method} ${url.pathname}`];
   if (handler) return handler(url, body);
   if (EXACT_PATHS.has(url.pathname)) return fail(405, 'Method not allowed');
@@ -282,7 +296,11 @@ function subRoute(req, url, body) {
 export function handleParticipantsRoutes(req, res, url, send, shared) {
   if (url.pathname !== '/unsubscribe' && !url.pathname.startsWith('/participants/')) return false;
   shared.collectJson(req, res, (body) => {
-    const [status, payload] = route(req, url, body ?? {});
+    // The settings save is the deployment's row: refused from a workspace other than default before the flip, as
+    // lambda/shared/participants_routes.py put_settings refuses it (refuse_deployment_write_in_workspace, 7.448.00).
+    const refusal = req.method === 'PUT' && url.pathname === '/participants/settings'
+      ? refuseDeploymentWrite(req, shared) : null;
+    const [status, payload] = refusal ?? route(req, url, body ?? {});
     send(status, payload);
   });
   return true;

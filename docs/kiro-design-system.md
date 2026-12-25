@@ -29,14 +29,18 @@ Ported from KiroCrew `main` at `5bb27bd` (2026-10-04). Colour tokens, status ton
 |---|---|
 | `src/index.css` | The Kiro tokens, the Tailwind bridge (`@theme inline`), base styles and every component recipe |
 | `src/styles/theme-palettes.css` | The Nord, Dracula, High contrast and Quick palettes, and Quick's component look ([Themes](#themes)) |
+| `src/styles/theme-marks.css` | Tokens of the per-theme brand marks (the Quick spark's `--mark-quick-*` gradient) |
 | `src/theme/themeCatalog.ts` | The colour theme ids and the `data-theme` value they key on |
 | `public/theme-init.js` | Applies the saved theme to `<html>` before first paint |
 | `src/theme/themeStore.ts` | Theme preference (system / light / dark), persisted as `voc-theme` |
 | `src/theme/useThemeSync.ts` | Keeps `<html>` attributes in step with the store and the OS |
 | `src/theme/tones.ts` | The `Tone` type for colour variant props |
 | `src/components/ThemeToggle/` | Header button: system → light → dark |
-| `src/components/KiroGhost/` | Brand mark (inherits `currentColor`) |
+| `src/components/KiroGhost/` | Kiro's brand mark (inherits `currentColor`) |
+| `src/components/ThemeMark/` | The active theme's brand mark ([Icons and brand](#icons-and-brand)) |
+| `src/components/ThemePicker/` | The theme picker with its live previews (Account → Preferences, Administration → General) |
 | `src/components/DialogClose/` | Labelled icon-only dialog close button |
+| `src/components/Tooltip/` | `Tooltip`, `InfoTip`, `TruncatedText` and `positionFloating` ([Tooltips](#tooltips)) |
 | `public/kiro-ghost.svg` | Favicon |
 | `src/theme/*.test.ts(x)` | Pin the theme-init ↔ store contract, the layering fixes, the tone contrast and the [labels vs status](#labels-vs-status) rule (`badgeTones.test.ts`) |
 
@@ -50,7 +54,7 @@ These are KiroCrew's UI rules (`website/AGENTS.md`, `website/AUTOSDE.yaml`, `web
 | 2 | **MUST** pick colour by **meaning** — accent / ok / warn / danger / info / aim / muted — never by hue. Variant props take a `Tone` (`src/theme/tones.ts`), never `'blue'`/`'green'`. | Adopted |
 | 3 | **MUST** use the recipe classes below for buttons, inputs, selects, cards, badges, tabs, dialogs, menus and switches instead of hand-rolling them. | Adopted |
 | 4 | **MUST** use `lucide-react` for every icon. Never a hand-rolled inline `<svg viewBox>` (exception: `KiroGhost`). | Adopted |
-| 5 | **MUST** give every icon-only button an `aria-label` (and `title`). Dialog X buttons use `<DialogClose>`. | Adopted |
+| 5 | **MUST** give every icon-only button an `aria-label` and a `<Tooltip kind="label">` with the same text. Dialog X buttons use `<DialogClose>`. | Adopted |
 | 6 | **MUST NOT** scale or translate on hover — hover only paints (colour, border, shadow). Press feedback is `active:scale-[0.97]`. | Adopted |
 | 7 | A hover state **MUST NOT** reuse the selected-state colour (hover `bg-bg-hover`; selected `nav-active` / `tab-active` / `bg-accent-subtle`). | Adopted |
 | 8 | **MUST** keep text ≥ 12px for content; 10–11px only for decorative meta (section labels, counts). KiroCrew additionally bans the `text-xs` class in favour of `text-[12px]`. | `text-xs` (also 12px) is still allowed in VoC |
@@ -61,10 +65,11 @@ These are KiroCrew's UI rules (`website/AGENTS.md`, `website/AUTOSDE.yaml`, `web
 | 13 | **MUST** keep user-facing strings in i18n catalogs (`public/locales/*`). | Existing VoC rule (`npm run i18n:check`) |
 | 14 | **MUST** respect `prefers-reduced-motion` (handled globally — don't override it). | Adopted |
 | 15 | **MUST** tone a badge or chip by **meaning**, never to tell labels apart: a descriptive label (category, subcategory, journey stage, persona, dimension value, tag, source, version, count) is `badge-muted`; at most ONE label per row — its primary classification — is `badge-accent`; `ok` / `warn` / `danger` / `info` / `aim` are for **state** only. See [Labels vs status](#labels-vs-status). | Adopted; `theme/badgeTones.test.ts` pins them |
+| 16 | **MUST NOT** put `title` on DOM elements (iframe excepted), nor on `Link` / `NavLink`; use `<Tooltip>` ([Tooltips](#tooltips)). A native title waits 1–2 s and never shows on keyboard focus or touch. | Adopted; ESLint `no-restricted-syntax` and `theme/tooltipUsage.test.ts` hold the files still listed in `scripts/audit/allowlists/native_title.json` |
 
 ## Themes
 
-The app ships five colour themes, each in a dark and a light mode. A person picks one on `/account` or keeps the workspace default an administrator picked (`src/theme/themeCatalog.ts`); the mode (system / light / dark) is a separate, personal preference.
+The app ships five colour themes, each in a dark and a light mode. A person picks one on `/account` or keeps the deployment's default, which a platform admin picks (`src/theme/themeCatalog.ts`; the choice `workspace` means "the default"); the mode (system / light / dark) is a separate, personal preference.
 
 | Theme | Id | Lives in | Upstream |
 |---|---|---|---|
@@ -82,7 +87,7 @@ The app ships five colour themes, each in a dark and a light mode. A person pick
 
 - A visitor who has never chosen gets **Kiro Dark** (`DEFAULT_THEME_PREFERENCE` in `themeStore.ts`, mirrored by `DEFAULT_PREF` in `theme-init.js`); a saved choice always wins.
 - Tokens are keyed on `data-theme`; `:root` falls back to Kiro Dark. Because `theme-palettes.css` is imported at the top of `index.css` (before that fallback), its blocks are keyed `:root[data-theme="…"]`, one step more specific, and also `[data-theme="…"]`, so a nested element with its own `data-theme` (the theme picker's previews, `components/ThemePicker`) paints that palette.
-- Who picks: an administrator sets the start theme for everyone in Administration → General (`GET` / `PUT /settings/appearance`, the PUT admin-only server-side); each person may override it in Account → Preferences, kept in this browser. The cached workspace theme lets `theme-init.js` paint it before the first request.
+- Who picks: a platform admin sets the start theme for everyone in Administration → General (`GET` / `PUT /settings/appearance`, the PUT platform-admin-only server-side, checked live: one colour scheme per deployment, [Multi-workspace](multi-workspace.md#per-workspace-configuration)); each person may override it in Account → Preferences, kept in this browser. The theme store caches the default (`workspaceTheme`, refreshed by `theme/useWorkspaceThemeSync.ts`), so `theme-init.js` paints it before the first request.
 - The `dark:` variant matches `[data-mode="dark"]`. Prefer tokens; reach for `dark:` only when a value genuinely differs per mode and there is no token for it.
 - `theme-init.js` is an external file because the CloudFront CSP is `script-src 'self'` (no inline scripts). Its storage key and attributes are pinned to `themeStore.ts` by `themeInit.test.ts`.
 - Print and PDF exports stay on the Kiro light palette whatever the theme (`theme/printPalette.ts`, `pages/Categories/types.ts`).
@@ -107,9 +112,9 @@ A value that missed AA moved in lightness only (OKLCH hue and chroma kept); each
 | High contrast dark | `--danger` / `--aim` / `--accent-text` | `#ff0000` / `#bf5af2` / `#00d4ff` → `#fdbeb3` / `#ebcffd` / `#85e2fe` | to 7:1 on a hovered row and its tint (pure red cannot reach 7:1 there) |
 | High contrast light | every status tone, `--accent-text` | e.g. `#cc0000` → `#800503`, `#007a1e` → `#024a10` | to 7:1 on their tints |
 | Quick light | `--link` / `--ok` / `--danger` / `--info` | `#0062d1` / `#037f0c` / `#d91515` / `#0067c7` → `#085fc8` / `#07780e` / `#cc1615` / `#0863be` | 4.1–4.3:1 on their tints over a hovered row |
-| Kiro dark | `--accent-hover`; `--muted-strong` | `#9f63ff` → `#7a35e0`; `#8a8592` → `#8f8a97` | white text on a hovered primary button was 3.68:1 (now 6.15:1: the hover darkens, as in Kiro light); `--muted-strong` on a hovered row was 4.23:1 (now 4.52:1) |
+| Kiro dark | `--accent-hover`; `--muted-strong` | `#9f63ff` → `#7a35e0`; `#5e5966` → `#8f8a97` | white text on a hovered primary button was 3.68:1 (now 6.15:1: the hover darkens, as in Kiro light); `--muted-strong` is 4.52:1 on a hovered row |
 
-Also: `--shadow-sm` is `0 0 #0000` where upstream says `none` (High contrast, Quick), because `none` is invalid inside the `.card` shadow list; High contrast gains a dark-cyan selected-row fill edged in `--accent`.
+Also: `--shadow-sm` is `0 0 #0000` where upstream says `none` (High contrast dark, Quick), because `none` is invalid inside the `.card` shadow list; High contrast dark gains a dark-cyan selected-row fill edged in `--accent`.
 
 ### Quick component look
 
@@ -119,7 +124,8 @@ Quick is more than a palette. Under `[data-color-theme="quick"]` (the end of `th
 - **Buttons**: every `.btn` is a pill; `.btn-primary` is `--ink` with `--on-ink` text (`--ink-hover` on hover), with no light sweep or accent glow; `.btn-secondary` has an `--ink` edge and text.
 - **Focus**: outlines take `--focus` (blue), and `--ring` is `--focus`, so every ring recipe follows; fields drop the accent glow around the ring.
 - **Links**: `.link` and markdown links take `--link`, underlined 4px below.
-- **Shape and depth**: `--radius-sm` is 4px; shadows are flat (`--shadow-sm` is empty, menus and dialogs a soft `1px 1px 20px` shadow); selected nav items are also bold; the selected tab is strong text over a 2px `--ink` bar.
+- **Shape and depth**: `--radius-sm` is 4px; shadows are flat (`--shadow-sm` is `0 0 #0000`; `--shadow-md` and `--shadow-lg` a soft `1px 1px 20px` shadow); `.nav-active` sets `font-weight: 500`; the selected tab is strong text over a 2px `--ink` bar; `.stat-accent` draws no hover line.
+- **Wordmark**: the sidebar's `.brand-wordmark` tracks `.04em`, because Inter is wider than Space Grotesk.
 - Quick's own tokens: `--ink`, `--on-ink`, `--ink-hover`, `--link`, `--focus` (both Quick blocks; no other theme declares them).
 
 ### Adding a theme
@@ -180,7 +186,6 @@ In Kiro Light `--card` equals `--bg`, so cards **must** keep their border.
 |---|---|---|---|
 | `border-border` | `#352f3d` | `#e4e4e7` | Default 1px border, dividers (`divide-border`) |
 | `border-border-strong` | `#4a464f` | `#d4d4d8` | Hover border, emphasised edges |
-| `--border-hover` (no utility) | `#5e5966` | `#a1a1aa` | Strongest neutral edge: React Flow edges (`workflowCanvas.css`) |
 | `border-control-border` | `#77727f` | `#86818e` | The edge that **identifies a form control** (`.input`, `.select`, textarea, checkbox, radio). Not for dividers or cards |
 | `border-control-border-hover` | `#938f9b` | `#5e5966` | That edge on hover |
 
@@ -221,7 +226,7 @@ In Kiro Light `--card` equals `--bg`, so cards **must** keep their border.
 | `--aim` | light | `#8041e6` | `#7337d6` | 4.10 → 4.76 |
 | `--nav-active-bg` | light | `#d8d2e0` | `#ebe5f3` | `#723acc` label 4.45 → 5.34 |
 
-`theme/statusTones.test.ts` computes these from index.css: each tone within 6° of KiroCrew's hue, ≥ 4.5:1 on `--bg`, `--bg-accent`, `--card`, `--bg-hover` and its own tint over the card and over a hovered row, and its `-fg` ≥ 4.5:1 on the solid fill. (Dark `--ok` was once `#22c55e` — the green of KiroCrew's generic `dark` theme, not of Kiro — and that hue pin now catches the mix-up.) When porting a token from upstream, re-check it on its subtle tint, on `bg-bg-accent` **and on `bg-bg-hover`** (badges sit on hovered rows). **Secondary text on a selected (`bg-accent-subtle`) surface uses `text-text`, not `text-muted`**: dark `--muted` is only 4.05:1 there (`VisibilityChoice`, the invite candidate list).
+`theme/statusTones.test.ts` computes these from index.css: each tone within 6° of KiroCrew's hue, ≥ 4.5:1 on `--bg`, `--bg-accent`, `--card`, `--bg-hover` and its own tint over the card and over a hovered row, and its `-fg` ≥ 4.5:1 on the solid fill. The hue pin keeps a tone from drifting to a hue of another KiroCrew theme (dark `--ok` stays Kiro's green, not the generic `dark` theme's `#22c55e`). When porting a token from upstream, re-check it on its subtle tint, on `bg-bg-accent` **and on `bg-bg-hover`** (badges sit on hovered rows). **Secondary text on a selected (`bg-accent-subtle`) surface uses `text-text`, not `text-muted`**: dark `--muted` is only 4.05:1 there (`VisibilityChoice`, the invite candidate list).
 
 Borders on tinted elements use the tone at 30%: `border-ok/30`, `border-danger/30`, … Opacity modifiers work on every token (`bg-accent/10`, `ring-accent/40`).
 
@@ -245,20 +250,20 @@ So, in VoC (rule 15):
 - A status tone on a row is earned by state and keeps its icon: `SentimentBadge` (`ok` / `danger` / `warn`), Urgent (`badge-warn` + `AlertTriangle`), Redacted / Summary only (`badge-warn` + `ShieldCheck` / `EyeOff`).
 - Categorical hues for **data** (the chart ramp, a source stripe on a feed card) are a different channel — see [Sentiment and data visualisation](#sentiment-and-data-visualisation). A label is not data.
 
-**Worked example — the feedback card** (`components/FeedbackCard/FeedbackCard.tsx` `CardTags`, `components/FeedbackDimensions/FeedbackDimensionChips.tsx`, `components/CategoryChangeControl` `ManualCategoryBadge`), 3.14.00 → 3.14.01:
+**Worked example — the feedback card** (`components/FeedbackCard/FeedbackCard.tsx` `CardTags`, `components/FeedbackDimensions/FeedbackDimensionChips.tsx`, `components/CategoryChangeControl` `ManualCategoryBadge`):
 
 | Label | Without the rule | With the rule |
 |---|---|---|
 | category | `badge-accent` | `badge-accent` — the one emphasised label |
-| "Changed by …" (hand-set category) | `badge-info` | `badge-info` — provenance **state**, kept small as icon (`UserPen`) + text; the previous category and the date stay in its `title` |
+| "Changed by …" (hand-set category) | `badge-info` | `badge-info` — provenance **state**, kept small as icon (`UserPen`) + text; the previous category and the date stay in its Tooltip (`kind="description"`) |
 | subcategory | `badge-aim` | `badge-muted` |
 | journey stage | `badge-muted` | `badge-muted` |
 | persona | `badge-info` | `badge-muted` |
-| dimension (`Product: Mobile app`) | `badge-info` | `badge-muted`; the key stays muted and the value is `text-text`; a hand-set value keeps its `title` and the `UserPen` icon |
+| dimension (`Product: Mobile app`) | `badge-info` | `badge-muted`; the key stays muted and the value is `text-text`; a hand-set value keeps its Tooltip and the `UserPen` icon |
 | tag | `badge-muted` + `Hash` | unchanged |
 | sentiment · Urgent · Redacted / Summary only | status tones | unchanged |
 
-With the rule, a card with a subcategory, a persona and two dimensions shows one accent label, grey labels, and colour only where there is state, instead of five labels in four tones. The same applies to the detail page's **Tags & filters** chips (`pages/FeedbackDetail/FeedbackDetail.tsx`: subcategory and persona neutral, the category chip accent), the Problem Analysis `+N` similar-problems count (`badge-muted`), the feedback-form type pill (`badge-muted`), a scraper template's extraction method ("JSON-LD", `badge-muted`) and a company objective's horizon (`badge-muted`). Rows that tone by state keep their tones (`pages/Memory/MemoryCard.tsx`: status by state, kind = the one accent, `aim` only for an AI-written memory; `pages/Connect/TokenList.tsx`; `pages/FeedbackDetail/FeedbackDetailSections.tsx`).
+With the rule, a card with a subcategory, a persona and two dimensions shows one accent label, grey labels, and colour only where there is state, instead of five labels in four tones. The same applies to the detail page's **Tags & filters** chips (`pages/FeedbackDetail/FeedbackTags.tsx`: subcategory and persona neutral, the category chip the one emphasised filter, urgent `warn` with `Flame`), the Problem Analysis `+N` similar-problems count (`badge-muted`), the feedback-form type pill (`badge-muted`) and a company objective's horizon (`badge-muted`). A scraper template's extraction method is carried by its icon (`FileJson` for JSON-LD, `Code2` for CSS selectors), not a tone. Rows that tone by state keep their tones (`pages/Memory/MemoryCard.tsx`: status by state, kind = the one accent, `aim` only for an AI-written memory; `pages/Connect/TokenList.tsx`; `pages/FeedbackDetail/FeedbackDetailSections.tsx`).
 
 **The rest of the app.** The same rule, where a *kind* would otherwise be painted as if it were a state:
 
@@ -273,7 +278,7 @@ With the rule, a card with a subcategory, a persona and two dimensions shows one
 
 Kept, because they are states: a selected sentiment filter in its sentiment colour; running / completed / failed / pending badges; `badge-info` for built-in, restored-from, older-revision and public; `aim` for AI-generated content (the synthetic generator's note, "Copy to Kiro", an AI-written memory, a token that may run agents) and for the admin role as the elevated privilege; the approval card's `badge-warn` on a **company**-scope memory write (a heads-up, not a kind); the rating star's `warn` where it is a rating; informational `info` callouts (how forms work, read-only notices). `theme/badgeTones.test.ts` pins each surface above.
 
-**How to verify.** `theme/badgeTones.test.ts` reads the feedback surfaces (`FeedbackCard`, `FeedbackDimensionChips`, `FeedbackDetail`, `FeedbackDetailSections`) and fails when a category, subcategory, journey stage, persona, dimension or tag sits in `badge-info` / `badge-aim` (or a hand-rolled `bg-info-subtle` / `bg-aim-subtle` pill), when a card row has more than one `badge-accent`, or when `ManualCategoryBadge` drops its icon or its `info` tone. For any other list, the grep in [Verifying a change](#verifying-a-change) prints every `info` / `aim` pill whose content is a descriptive field.
+**How to verify.** `theme/badgeTones.test.ts` reads the feedback surfaces (`FeedbackCard`, `FeedbackDimensionChips`, `FeedbackDetail`, `FeedbackDetailSections`, `FeedbackTags`) and fails when a category, subcategory, journey stage, persona, dimension or tag sits in `badge-info` / `badge-aim` (or a hand-rolled `bg-info-subtle` / `bg-aim-subtle` pill), when a card row has more than one `badge-accent`, or when `ManualCategoryBadge` drops its icon or its `info` tone. For any other list, the grep in [Verifying a change](#verifying-a-change) prints every `info` / `aim` pill whose content is a descriptive field.
 
 ### Sentiment and data visualisation
 
@@ -309,9 +314,9 @@ On screen use `sentimentCssVar(label)` (`lib/sentiment.ts`; there are no `*-sent
 
 Order is a VoC choice: KiroCrew keys hues by source, not rank. The accent leads (as KiroCrew's primary series does), and green and amber come **last** so a short category list never reads as a row of ok / warn statuses. Closest pair: 10.3 ΔE2000 dark (steps 1–5), 10.9 light (3–7).
 
-**Ramp steps are fills, never text.** Light steps sit at 3.2:1, under the 4.5:1 text floor, so there is no `text-chart-*` in app UI (the previous VoC-only purple→pink ramp was text-grade; that is the trade for KiroCrew's hues). Label a bar with `text-text` next to a swatch. `theme/chartRamp.test.ts` pins: every step ≥ 3:1 on `--card`; every pair ≥ 10 ΔE2000; dark steps equal KiroCrew's 74% mix of the hues above; light steps within 3° of those hues; step 1 = the accent; `--chart-6` = `--muted`; no `text-chart-*` utility in `src/**/*.tsx`. Colour is still never the only cue: category bars carry their name and value, the Dashboard charts are single-series, and teal / green (steps 3 and 7) are close for deuteranopes.
+**Ramp steps are fills, never text.** Light steps sit at 3.2:1, under the 4.5:1 text floor, so there is no `text-chart-*` in app UI. Label a bar with `text-text` next to a swatch. `theme/chartRamp.test.ts` pins: every step ≥ 3:1 on `--card`; every pair ≥ 10 ΔE2000; dark steps equal KiroCrew's 74% mix of the hues above; light steps within 3° of those hues; step 1 = the accent; `--chart-6` = `--muted`; no `text-chart-*` utility in `src/**/*.tsx`. Colour is still never the only cue: category bars carry their name and value, the two-series charts (Dashboard and GitHub insights: a count with its average sentiment) draw one series as bars and the other as a line, each named in the legend, and teal / green (steps 3 and 7) are close for deuteranopes.
 
-**Categories.** `categoryChartSteps(rankedNames)` (`pages/Categories/types.ts`) gives every category in a ranked list (largest first, ties by name) its ramp step: names from the shipped taxonomies keep a **fixed** step on every page; every other name takes the next chromatic step not already used in that list, **by rank**, so the same ordered list always gets the same colours. `other`, and any name after the seven chromatic steps are spent, is the neutral `--chart-6`. (Before, every non-taxonomy name was grey, and on production every category is custom — design audit D-14.) Paint with `chartStepVar(step)` on screen; `CategoryData.color` carries `chartStepPrintHex(step)` — the **Kiro Light** hex of the same step — for the print/PDF export only (the print window has no app stylesheet). `types.test.ts` pins that mirror to the `[data-theme="kiro-light"]` block. Each distribution row shows a legend swatch in its bar's colour next to the name and count; the bar is `aria-hidden`, so colour is never the only cue.
+**Categories.** `categoryChartSteps(rankedNames)` (`pages/Categories/types.ts`) gives every category in a ranked list (largest first, ties by name) its ramp step: names from the shipped taxonomies keep a **fixed** step on every page; every other name takes the next chromatic step not already used in that list, **by rank**, so the same ordered list always gets the same colours. `other`, and any name after the seven chromatic steps are spent, is the neutral `--chart-6`. Paint with `chartStepVar(step)` on screen; `CategoryData.color` carries `chartStepPrintHex(step)` — the **Kiro Light** hex of the same step — for the print/PDF export only (the print window has no app stylesheet). `types.test.ts` pins that mirror to the `[data-theme="kiro-light"]` block. Each distribution row shows a legend swatch in its bar's colour next to the name and count; the bar is `aria-hidden`, so colour is never the only cue.
 
 ### Mapping from Tailwind palette classes
 
@@ -361,9 +366,9 @@ Spacing uses the Tailwind 4px scale; there are no spacing tokens.
 | Element | Value |
 |---|---|
 | App shell | Sidebar rail + main column (`app-ambient h-screen flex`) |
-| Sidebar rail | `w-[236px]` expanded, `lg:w-[74px]` collapsed, `bg-panel border-r`, 150ms width transition, items `px-3` |
+| Sidebar rail | `w-[14.75rem]` (236px at 100 %, in rem so it grows with the text) expanded, `lg:w-[74px]` collapsed, `bg-panel border-r`, 150ms width transition, items `px-3` |
 | Nav item | `rounded-md py-2 px-3 gap-2.5 text-sm font-medium`, 16px icon; active `.nav-active`; idle `text-muted hover:text-text hover:bg-bg-hover` |
-| Header | `.chrome-glass border-b px-4 sm:px-6 py-3`; time-range picker only on time-scoped routes (Dashboard, Categories, Problems, Chat, Data Explorer), theme toggle at the right |
+| Header | `.chrome-glass border-b px-4 sm:px-6 py-3`; time-range picker only on time-scoped routes (Dashboard, Categories, Problems, Data Explorer: `TIME_SCOPED_ROUTES` in `components/Layout/Layout.tsx`); the workspace menu, theme toggle and account menu at the right; every header control is 2.25rem high (`.header-control`, round ones `.header-icon-btn`) |
 | Page body | `p-4 sm:p-6` |
 | Card | `.card` → `p-5`; compact cards `p-4`; stacked sections `space-y-4 sm:space-y-6` |
 | Stat grid | `grid gap-3 sm:gap-4` (KiroCrew: `gap-3.5 grid-cols-[repeat(auto-fit,minmax(150px,1fr))]`) |
@@ -391,13 +396,13 @@ Spacing uses the Tailwind 4px scale; there are no spacing tokens.
 
 Borders separate surfaces; shadows are reserved for things that float.
 
-Layering: page content has **no z-index**. The sidebar `<aside>` is `z-50` (it only overlaps content when it slides in on mobile, over the `z-40` backdrop); the assistant launcher and floating panel are `z-50`, the fullscreen assistant `z-[60]`. `ModalShell` dialogs are **`z-[70]`** so an `aria-modal` dialog covers all of them — at `z-50` the launcher, later in the DOM, painted over the backdrop and stayed clickable (pinned by `designSystemCss.test.ts`). Menus are `z-20`–`z-50`. Don't put a z-index on `<main>` or the shell — it creates a stacking context that traps page modals under the sidebar (pinned by `designSystemCss.test.ts`). KiroCrew's own literals are `z-[100]`/`z-[101]` for dialogs and `z-[9999]` for portalled menus.
+Layering: page content has **no z-index**. The sidebar `<aside>` is `z-50` (it only overlaps content when it slides in on mobile, over the `z-40` backdrop); the assistant launcher and floating panel are `z-50`, the fullscreen assistant `z-[60]`. `ModalShell` dialogs are **`z-[70]`** so an `aria-modal` dialog covers all of them, the launcher included (pinned by `designSystemCss.test.ts`). Menus are `z-20`–`z-50`. Don't put a z-index on `<main>` or the shell — it creates a stacking context that traps page modals under the sidebar (pinned by `designSystemCss.test.ts`). KiroCrew's own literals are `z-[100]`/`z-[101]` for dialogs and `z-[9999]` for portalled menus.
 
 ## Icons and brand
 
 - **Library:** `lucide-react`, default stroke (2). Colour comes from `currentColor`: put `text-muted` / `text-accent` on the icon or its parent.
 - **Sizes:** 16 nav, toolbars and icon buttons · 14 inline with text, tabs and menu items · 12–13 inside badges and meta · 18–20 empty states and feature tiles · 24 metric tiles.
-- **Icon-only buttons:** `.icon-btn` (muted → text on hover); always `aria-label` + `title`.
+- **Icon-only buttons:** `.icon-btn` (muted → text on hover); always `aria-label` + `<Tooltip kind="label">` (rule 5).
 - **Brand mark:** the active theme's mark, `components/ThemeMark` — `<ThemeMark className="w-7 h-7 text-accent-text" />` in the sidebar (28px), login (48px), the assistant's bubble and panel header; `ThemeMarkIdle` greets an empty conversation and `ThemeMarkThinking` is the assistant's busy indicator. They follow the theme live (`useActiveColorTheme()`):
 
   | Theme | Mark | Thinking pose |
@@ -436,7 +441,7 @@ Disabled: `opacity-40`, no press scale.
 | Class | Use |
 |---|---|
 | `input` | Text inputs and textareas: `bg-bg-elevated border border-control-border rounded-md px-3 py-2 text-sm`, hover `border-control-border-hover`, focus ring glow |
-| `select` / `select-sm` | Native `<select>` with a theme-aware chevron (`--select-chevron`); same `--control-border` edge as `input` |
+| `select` / `select-sm` | Native `<select>` with a theme-aware chevron (`--select-chevron`); same `--control-border` edge as `input`. Where the browser supports `appearance: base-select` (Chrome 135+, Safari 27+), the open list is drawn in the app's menu look with the native keyboard and screen-reader behaviour; other browsers keep the OS popup |
 | `focus-ring` | The 2px `--ring` outline (offset 2px) on `:focus-visible` for any non-text-field focusable. Never a tint alone: the `--accent-subtle` glow is 1.28:1 on the card |
 | `switch` + `switch-knob` | On/off pill: `w-9 h-5`, `bg-border` → `bg-accent` when `aria-checked="true"` or `switch-on`; white knob slides 16px. Off, the track also draws a 1px inset `--control-border` edge (`box-shadow`, so the knob keeps its 2px inset): the `--border` track alone is 1.27:1 on the light card, and a control's boundary needs 3:1 (WCAG 1.4.11). On, the accent fill is the edge (`theme/controlBorder.test.ts`). A label that flips ("Live" / "Off") passes `widthOf` to `components/Switch` so it keeps the widest word's width and the controls after it never move |
 | `range` (+ `range-unscored`) | Native `<input type="range">`: thin `bg-border` track, 18px accent thumb with a card-coloured ring, `h-8` hit area; `range-unscored` = hollow muted thumb for "not chosen yet" |
@@ -461,7 +466,7 @@ only on hover leaves colour as the only cue at rest, which fails WCAG 1.4.1 (axe
 `link-in-text-block`). `src/theme/linkStyle.test.ts` bans that spelling. Rendered
 markdown gets the same treatment from `.md-content a`.
 
-`link-quiet` (7.04.00) is the one exception, for a title that is the link of a whole card
+`link-quiet` is the one exception, for a title that is the link of a whole card
 and never sits among words: `--text-strong`, no underline at rest, underlined on hover
 and on keyboard focus, with the focus ring. WCAG 1.4.1 asks a cue besides colour of a
 link *in a block of text*; a card title has no surrounding text to tell it from, and a
@@ -493,7 +498,7 @@ The tone is chosen by **meaning** ([Labels vs status](#labels-vs-status)): a des
 
 The track is `rounded-lg border bg-bg-elevated p-0.5`. Segments are `rounded-md px-2.5 py-1.5 text-[12px] font-medium text-muted`. The active segment is a raised card (`bg-card border shadow-sm text-accent-text`); `aria-selected="true"` also activates it. Use the same recipe for segmented filters (grid/list, sort, range pickers).
 
-A row of tabs wider than its screen scrolls sideways and says so: `IconTabs`' `scrollLabels` (7.04.00, the form builder's tabs) gives it the `.tab-strip` end fade and the two scroll buttons of `components/TabStrip/`, and scrolls the active tab into view.
+A row of tabs wider than its screen scrolls sideways and says so: `IconTabs`' `scrollLabels` (the form builder's tabs) gives it the `.tab-strip` end fade and the two scroll buttons of `components/TabStrip/` (shared with the run workspace's agent tabs), and scrolls the active tab into view. With `panel` (Administration's tab row and section switch) `IconTabs` is the whole APG tabs pattern: each tab names the panel it controls, only the selected tab is a tab stop, and the arrow keys, Home and End select the tab they reach; `rail={false}` leaves out the `tabs-rail` hairline for a second row of tabs under a first.
 
 ### Dialogs
 
@@ -513,18 +518,90 @@ A row of tabs wider than its screen scrolls sideways and says so: `IconTabs`' `s
 </div>
 ```
 
-- Overlay: `fixed inset-0 z-50 bg-overlay backdrop-blur-md`, fades in. Panel: `rounded-xl border bg-card shadow-2xl`, scales in.
+- Overlay: `.dialog-overlay` is `fixed inset-0 z-50 bg-overlay backdrop-blur-md` and fades in; inside `ModalShell` its wrapper is `z-[70]` ([layering](#radius-borders-elevation-layering)). Panel: `rounded-xl border bg-card shadow-2xl`, scales in.
 - Prefer `ModalShell` (focus trap, Escape, stacking); it applies `dialog-overlay`/`dialog-panel` itself, and callers pass width via `panelClassName`.
 - Confirmations use `ConfirmModal` (title, description, footer with `btn-danger-solid` or `btn-primary`).
 - Don't invent a header or footer for a dialog that has none.
+
+### Side sheets
+
+`SideSheet` (`components/SideSheet/SideSheet.tsx`, KiroCrew's `SideSheet.tsx` ported onto `ModalShell`) edits or shows one item beside its list or page: People's person editor (`components/UserAdmin/UserEditorSheet.tsx`), an automation's Set up drawer, a form response, a Library preview. It is `ModalShell` with `placement="end"`: the same focus trap, Escape, backdrop, stacking (`z-[70]`) and focus return to the element that opened it, with the panel at the inline end.
+
+```tsx
+<SideSheet isOpen onClose={close} title="Edit person" description="analyst@example-air.com" icon={UserCog}
+  footer={<><SavedStatus saved={saved} /><button className="btn btn-danger btn-sm">Delete person…</button></>}>
+  …sections…
+</SideSheet>
+```
+
+- `.sheet-panel`: full height, the viewport's width below `sm` and `max-w-[30rem]` from it, `border-s` and `shadow-2xl`, sliding in from the end (`animate-slide-in-end`). Its header, body and footer are `dialog-header` / `dialog-body` / `dialog-footer`: only the body scrolls, so the footer stays in view whatever the sheet holds.
+- `size="wide"` (`sm:max-w-[44rem]`) holds a document: the document component's `sheet` variant is this sheet ([Documents](#documents): the History's Open and Compare), so the app has one side sheet.
+- The title is the sheet's `h2` and its accessible name; the header's `DialogClose` ("Dismiss") closes it. A confirmation opened from inside it (`ConfirmModal`) stacks above it.
+- Prefer a sheet to a stepped dialog when the row it edits should stay in view; a sheet whose item is a place is a path (`/admin/access/users/<username>`), so Back closes it.
+- `dismissable={false}` while a save is on its way: Escape, the backdrop and its close button wait. An engineering automation's **Set up drawer** (`pages/Agents/Automations/SetupDrawer.tsx`) is one: numbered steps, its readiness under a heading it focuses when opened from "N to fix", and Save / Save and enable in its footer (the form's submit by its id).
+
+### Saving: one "Saved" per card
+
+Every settings card saves itself: there is no page-level Save. After a save the server accepted, the card says so with `SavedStatus` (`components/SavedStatus/SavedStatus.tsx`): a polite `role="status"`, rendered only while it has something to say (as the app's other status lines), that reads "Saved" (or the card's own words, "Password reset email sent"), and **stays until the card is edited again**, never on a timer. A failed save says why in words (`role="alert"`). A card or sheet whose controls save the moment they change (a switch, a select, a radio group) shows one `SavedStatus` for all of them, beside its foot.
 
 ### Menus and popovers
 
 `menu` (container: `rounded-lg border bg-bg-elevated p-1 shadow-lg`, scales in) · `menu-item` (`rounded-md px-3 py-1.5 text-[13px]`, hover `bg-bg-hover`) · `menu-label` · `menu-separator`. Position with utilities (`absolute right-0 top-full mt-1 w-52`).
 
-The form builder's ⋯ menus (`pages/FeedbackForms/ui/ActionsMenu.tsx`, whose `face` makes a text menu button such as "Open in window ▾") and its Add question type menu open fixed, in a portal, placed by `utils/fixedMenu.ts` (shared with the assistant's "More actions" menu) and closed when a scroll moves their trigger or the window resizes (a scroll that only brought the trigger into view, whose event comes after the press, keeps the menu open), so a pane that scrolls on its own never clips them (7.04.00). `placeFixedMenu` measures the menu with its scale-in transform turned off, so a tall menu is not placed off by the animation.
+**A row's actions: `RowActionsMenu`** (`components/RowActionsMenu/`): the "⋯" `icon-btn` named "Actions for <item>" (its Tooltip the same words), opening a `menu` fixed in a portal (a list card's `overflow-hidden` never clips it), the WAI-ARIA menu button pattern (the first item focused, arrows, Home/End, Escape back to the button, Tab on to the next control). Entries are actions or separators (`rowMenuEntries.ts`; a separator is never first, last or doubled); a destructive one is last, in the danger tone; one that cannot act now stays focusable (`aria-disabled`) with its reason as visible text. `face` makes it a text menu button ("Run another flow ▾"). Automations' rows and an automation's page header use it.
 
-**Keep-clear zones** (7.04.00, `components/StickyActionBar/actionBarRegistry.ts`): floating UI keeps clear of what a page registers with `useRegisterKeepClear(ref, { mode })`. `lift` is a sticky action bar (the assistant launcher rises above it; `useRegisterActionBar` is its shorthand); `beside` is a tall pane at the end edge, such as a form's preview, which the launcher stands beside, on its inline-start side, instead of covering its Next. A spot the person dragged the launcher to stays theirs unless it covers a zone. Save bars (`StickyActionBar` `bar`) are an opaque `bg-card`, never `backdrop-blur`: a backdrop filter makes the bar the containing block of a fixed dialog opened from it, and traps the dialog inside the bar.
+The form builder's ⋯ menus (`pages/FeedbackForms/ui/ActionsMenu.tsx`) and its Add question type menu open the same way (fixed, in a portal, placed by `utils/fixedMenu.ts`, closed when the page scrolls or the window resizes), so a pane that scrolls on its own never clips them. A scroll closes one only when it moved the trigger (`hooks/useCloseOnViewportChange.ts`): the event of the scroll that brought the trigger into view, dispatched at the next frame, comes after the press and would otherwise close the menu that press opened. `placeFixedMenu` measures the menu with its scale-in transform turned off, so a tall menu is not placed off by the animation.
+
+**Keep-clear zones** (`components/StickyActionBar/actionBarRegistry.ts`): floating UI keeps clear of what a page registers with `useRegisterKeepClear(ref, { mode })`. `lift` is a sticky action bar (the assistant launcher rises above it; `useRegisterActionBar` is its shorthand); `beside` is a tall pane at the end edge, such as a form's preview, which the launcher stands beside, on its inline-start side, instead of covering its Next. A spot the person dragged the launcher to stays theirs unless it covers a zone. Save bars (`StickyActionBar` `bar`) are an opaque `bg-card`, never `backdrop-blur`: a backdrop filter makes the bar the containing block of a fixed dialog opened from it, and traps the dialog inside the bar. A settings card's own save row (`StickyActionBar` `footer`: Administration's and the workspace settings' cards) is not sticky: it sits in the flow after the card's fields, so no field of a card taller than the screen scrolls under it; `inline` stays sticky for an editor page's own rows.
+
+### Tooltips
+
+One hint for hover and keyboard focus, in place of the native `title` (rule 16), which waits for the browser's own
+delay (1–2 s on macOS) and never shows on focus or touch. In `src/components/Tooltip/`:
+
+```tsx
+<Tooltip kind="label" content={t('delete')}>
+  <button type="button" className="icon-btn" aria-label={t('delete')} onClick={remove}><Trash2 size={16} /></button>
+</Tooltip>
+<Tooltip kind="description" content={t('changedBy', { user, date })}>
+  <span className="badge badge-info"><UserPen size={12} aria-hidden="true" />{t('manual')}</span>
+</Tooltip>
+```
+
+- **API:** `<Tooltip content kind="label|description" placement="top|start|end">` wraps exactly one element and
+  composes its handlers and ref. An empty `content` shows nothing (`content={off ? reason : undefined}`), without
+  remounting the trigger.
+  - `kind="label"`: the trigger's name, which it already carries (`aria-label`, or `sr-only` text); the bubble is
+    `aria-hidden`, so a screen reader does not hear it twice.
+  - `kind="description"`: extra information (a date, who changed it, the raw id behind a label); the trigger is
+    `aria-describedby` the bubble (`role="tooltip"`), which stays in the page while hidden.
+- **Timing** (`tooltipTiming.ts`): shows 80 ms after a mouse rests on the trigger (a pointer that only crosses it opens
+  nothing); at once while another tooltip is open or less than 300 ms after one closed (the delay group, moving along
+  a toolbar); at once on keyboard focus, the focus a person moves with Tab or an arrow key (`:focus-visible`), not the
+  focus a click brings nor the focus a dialog gives its first control as it opens (that tooltip would take the Escape
+  meant for the dialog). Hides 100 ms after the pointer leaves trigger and bubble (it is hoverable, WCAG 1.4.13), at
+  once on blur or a press. **Escape** closes it without moving focus and goes no further, so the dialog or menu under
+  it stays (in a text field the key still reaches the field: an inline rename cancels). One tooltip at a time. Touch never
+  opens one: a tap performs the action, and the accessible name is what a touch screen reader hears.
+- **Positioning:** the bubble is a `popover="manual"` in the **top layer**, so no ancestor's overflow clips it and no
+  z-index competes with it (the layering rule above is untouched); it is portalled to `document.body`, so it never
+  becomes a sibling that `space-x-*`, `divide-*` or `last:` count. `positionFloating.ts` places it with
+  `@floating-ui/dom` (`vendor-floating` chunk): on the side asked for, **flipped** when there is no room, **shifted** to
+  stay 8 px inside the viewport, `start` / `end` by reading direction. It traps no focus.
+- **Look:** `.tooltip` = `rounded-md bg-text-strong text-card px-2 py-1 text-[0.75rem] leading-snug shadow-md max-w-64` (12 px, in rem so it scales with the text size),
+  inverted in both modes, entering with `animate-fade-in` (reduced motion is handled globally). `theme/tooltip.test.ts`
+  pins the recipe and its contrast in every theme.
+- **Content rule:** a tooltip is **never the only place important information lives**. A consequence, a mode's meaning
+  or why something is off is visible text, or an **InfoTip**. A control that is off and says why in a tooltip uses
+  `aria-disabled`, not `disabled`, so it stays focusable (`.btn` and `.icon-btn` style both alike).
+- **InfoTip** (a port of KiroCrew's): `<InfoTip text={…} />`, the ⓘ glyph ("More information", described by its text)
+  for an explanation that would not fit as visible text. Hover and focus show it like a Tooltip; a click or a tap pins
+  it until another click or tap, a press outside, Escape or blur.
+- **TruncatedText:** `<TruncatedText as="p" className="truncate …" text={name} />` for text cut by `truncate` or
+  `line-clamp-*`: its tooltip shows **only while the text is actually cut**. It is not focusable, so the whole text
+  must also be on the item's detail view.
+- **Not tooltips** (they stay): an `iframe`'s `title` (its accessible name), SVG `<title>`, and a component's own
+  `title` prop (ConfirmModal's, a card's heading).
 
 ### Navigation
 
@@ -532,7 +609,60 @@ The form builder's ⋯ menus (`pages/FeedbackForms/ui/ActionsMenu.tsx`, whose `f
 
 ### Markdown
 
-`.md-content` styles rendered markdown: headings, lists with muted markers, accent links, inline code in `bg-bg-hover`/`text-accent-text`, bordered `pre` and tables, and blockquotes with an accent rule.
+`.md-content` styles rendered markdown: headings, lists with muted markers, accent links, inline code in `bg-bg-hover`/`text-accent-text`, bordered `pre` and tables, and blockquotes with an accent rule. It also styles the canvas's callouts (`[data-callout]`), to-dos (`.contains-task-list`) and raw source (`pre.canvas-raw`, `code.canvas-raw-inline`) in the light reader, so a text reads alike in both engines. `.md-content-compact` is the same recipe a size down for a 360 px panel: 13 px body, h1 15 px, h2 14 px, h3 13 px semibold.
+
+### Documents
+
+**What a document is.** A text is a document when it is Markdown, or versioned, or reviewed or approved by someone other than its writer, or over 4,000 characters. A document uses `DocumentSurface` (`components/Document/`). Everything else is a form field (`.input`), a chat composer or a log.
+
+**One surface, an adapter per feature.** A feature passes a `DocumentAdapter` (`components/Document/types.ts`: permissions, how a version is named, load, save with the version it was made on, rename, conflict and refusal rules); the surface never names a route. Projects documents (`pages/ProjectDetail/documentAdapter.ts`), the review page and History are on it.
+
+| Variant | Use | Layout |
+|---|---|---|
+| `page` | a document's own page | the page frame: bar, sheet at the reading width or full width, focus view; Contents from three headings |
+| `panel` | a 360 px inspector | compact title, the text scrolling inside `max-h-[min(70vh,40rem)]`, `.md-content-compact`, Open full page; edits plain text only |
+| `sheet` | a document beside its list or page (the History's Open and Compare) | the app's one side sheet, `SideSheet size="wide"` ([Side sheets](#side-sheets)): its title, the details as its description, the decision or Close in its footer, the body scrolling between |
+| `inline` | inside a card or a `<details>` | no chrome |
+
+| Mode | Shows |
+|---|---|
+| Read | the light reader with **Rendered · Source** (`tabs-track`, `aria-pressed`); Source is the code view |
+| Edit | the save row (status, Discard, Save, ⌘/Ctrl+S), the canvas (its chunk loaded on Edit) or, for plain text and prompts, the field with its count; the unsaved-changes guard |
+| Compare | `DocumentDiff`: rendered blocks by default, the line diff under Source |
+
+**States.** Loading shows the heading and three `skeleton h-4` lines; an empty text says "Nothing written yet."; a stale save (409) is a `role="alert"` banner with **Compare and merge** (the latest version's changes taken into the draft where they still apply, by Revise's exactly-once rule; a true conflict is shown side by side and never applied), **Load the latest** and **Save mine anyway**, all waiting while a save or a load is on its way; a text past its limit turns its count `text-danger` and Save says why.
+
+**Read-only reasons are visible text, never disabled inputs** (an `info` note with at most one action): `viewer`, `olderVersion` (the version banner: Back to latest, Restore), `managedByTemplate`, `decided`, `rejected`, `proposalOnly`, `editedElsewhere` (`ReadOnlyReason`, `components/Document/types.ts`).
+
+**Safe Markdown.** Every rendered text goes through `components/Document/read/markdownPolicy.ts`: `stored` (links only where the canvas writes them: http(s), mailto, in-app paths; images only from a safe address, never `data:`) and `model` (safe links, no images). Raw HTML is never rendered: it shows as its inert source, as on the canvas. ESLint forbids `rehype-raw` and `dangerouslySetInnerHTML` under `components/Document/**`. An adapter picks its policy (`policy: 'model'` for text an agent wrote: skills, knowledge packs, tenets, run reports, the docs preview; `stored`, the default, otherwise), and a stream that is no document (the run workspace's thread) reads through `MarkdownRead` with `markdownPolicy.model`.
+
+**Agents documents.** One adapter per feature (`pages/Agents/documents/*`, `pages/Agents/Registry/gateBriefAdapter.ts`): a skill version reads as a SKILL.md whose properties are a split front-matter (Compare diffs the bodies; the properties' changes are listed beside it); a proposal opens on its changes, with Accept the one primary; a person's own version is written on the canvas, reviewed as a diff, then proposed (never applied by itself). Tenets compare by id and are never edited (accept or reject with a reason). A prompt that is a field of a larger document (an automation's or a flow step's instructions) is `PromptField` (`components/Document/text/`): the plain-text editor with its count and "Sent to the model as written.", plain text when read only, saved by its parent.
+
+**Code view** (`.code-view`): the text exactly as stored, 12 px mono, decorative line numbers (`aria-hidden`, never selected), Wrap lines, Copy, a named focusable `region`. No syntax highlighting. A SKILL.md's YAML front-matter is split off byte for byte and shown read only as **Properties** (a definition list when every line is a flat `key: value`, else the code view).
+
+**Bundle.** Reading never loads the editor: nothing under `components/Document/{read,text,diff}` and no Agents page imports `@tiptap/*` statically (`src/build/readEngineImports.test.ts`).
+
+### Flow canvas
+
+One canvas and one inspector draw a flow everywhere (`components/WorkflowEditor/FlowCanvas.tsx`, `FlowInspector.tsx`), in `mode` `build` (an administrator edits), `view` (read only: a viewer, an agent's Flow tab, a template preview) or `run` (a run's state, inert: a click selects, never acts). The node language is `nodes/nodeKinds.ts` (pure) and its renderers in `nodes/`.
+
+**Kind is shape plus icon** (never colour alone), each centred in a 220 px column so stored positions never move:
+
+| Kind | Shape | Size | Tile (who acts) |
+|---|---|---|---|
+| Trigger, End, Stop at PR | pill | 180 × 44 | neutral |
+| Agent, Team (a board) | rounded card, `rounded-lg`, a round avatar with the role's glyph | 220 × 88 | `aim` |
+| Gate | elongated hexagon (clip-path; the outer layer is the outline) | 220 × 76 | strong neutral |
+| Calls a flow | stacked card: two sheets at 4 and 8 px | 220 × 88 | neutral |
+| A person decides | pill with a `warn` diamond holding `Hand` | 200 × 52 | `warn` |
+| Platform step (map, reduce, memory) | square-cornered card, `rounded-sm` | 200 × 56 | neutral |
+
+- **Tone says who acts, never which kind**, on the icon tile only: `aim` where a model does the step, `warn` where a person must, neutral where the platform does. The tile never changes with a run's state (a gate's shield shows its verdict, the one exception).
+- **Four channels that never share one line:** state is the outline (`data-state`: running 2 px `--accent`, waiting 2 px `--warn`, paused dashed `--warn`, failed 2 px `--danger`, planned dashed, skipped dotted `--border-strong`) and a 20 px corner badge (icon and words); selection is the `--accent-subtle` fill (plus a 2 px accent outline unless a state holds it); focus is the `--ring` at 3 px on the React Flow wrapper; hover is an outline step (`--control-border-hover`). "You are here" and "Stopped here" are tags above the node, never a ring. Nothing is dimmed by opacity.
+- **Outlines, arrows and handles' rings are `--control-border`**, 3:1 or more on the canvas and on a node in every theme (`theme/canvasContrast.test.ts`); handles look 10 px with a 24 px target. A gate's GO and NO-GO are two source handles at a quarter and three quarters of its bottom edge, each with its word, so the verdict is set by where you drag (the arrow's `label`, `pass` / `fail`).
+- **The minimap** fills by kind while building or viewing (agents `--aim`, gates `--text-strong`, decisions `--warn`, the rest `--muted`) and by state in a run; it adds nothing the canvas does not show.
+- **The stacked sheets are the one exception to "shadows are for things that float"**: a shape, not elevation, and no `--shadow-*` token (Quick's flat shadows leave it).
+- **The inspector** keeps **In this flow** (the step's own fields: inputs while building, a definition list otherwise, never disabled inputs) apart from **From the card** (always read only: a `bg-bg-accent` panel with a lock). It is a 360 px docked column from `lg` and the app's `SideSheet` below it; Escape closes it and returns focus to the step. The palette is grouped by kind, each row a 20 × 14 mini shape (`.voc-mini-shape-*`), its hints visible text; a drag shows the node it makes (`NodePreview`).
 
 ### Choosing a component
 
@@ -545,6 +675,10 @@ The form builder's ⋯ menus (`pages/FeedbackForms/ui/ActionsMenu.tsx`, whose `f
 | Multiple independent booleans | Checkboxes |
 | Actions on an item | `menu` from an `icon-btn` |
 | Confirm a destructive action | `ConfirmModal` |
+| Name an icon button, or add a date or an id on hover and focus | `Tooltip` (`kind="label"` / `kind="description"`) |
+| Explain something that would not fit as visible text | `InfoTip` |
+| Text that may be cut | `TruncatedText` |
+| Edit one row of a list beside it | `SideSheet` |
 | Status | `badge` + a status tone (`ok` / `warn` / `danger` / `info` / `aim`) |
 | Name, kind or value (a label) | `badge badge-muted`; the row's one primary classification `badge badge-accent` |
 
@@ -562,6 +696,8 @@ House easing: **`cubic-bezier(.16, 1, .3, 1)`** (fast out, soft settle). Duratio
 | Focus | Every control: `:focus-visible` 2px `--ring` outline, offset 2px (`.focus-ring`, `.link`, `.tab`, `.switch`, the `.range` thumb, React Flow nodes; `.menu-item` insets it, offset -2px). Text fields (`.input`/`.select`): `border-ring` + a 1px inset `--ring` outline (survives `border-*` utilities) + the `0 0 0 3px var(--accent-subtle)` glow. `--ring` clears 3:1 on every surface in both themes (`theme/focusRing.test.ts`); a tint alone is never a focus state |
 | Theme change | `body` cross-fades background and colour over .25s |
 | Dialog / menu entrance | `animate-scale-in` (.2s, scale .92 → 1); overlay `animate-fade-in` (.15s) |
+| Tooltip | 80 ms in (0 ms in a group), 100 ms out, instant on focus; `animate-fade-in` ([Tooltips](#tooltips)) |
+| Side sheet entrance | `animate-slide-in-end` (.24s, house easing, from 100% to 0 along the inline axis) |
 | Content entrance | `animate-rise` (.35s, 8px up) |
 | Loading | `skeleton` (pulse) · `animate-spin` spinners in `border-accent` |
 | Switch | Track `transition-colors`, knob `transition-transform` |
@@ -598,7 +734,8 @@ Rules:
 
 ## Accessibility
 
-- Icon-only buttons need `aria-label` (and `title`); dialog X buttons use `<DialogClose>` ("Dismiss", so it never collides with a footer "Close"/"Cancel").
+- Icon-only buttons need `aria-label` and a `<Tooltip kind="label">`; dialog X buttons use `<DialogClose>` ("Dismiss", so it never collides with a footer "Close"/"Cancel").
+- A tooltip is never the only place important information lives: a consequence, a mode's meaning or why a control is off is visible text or an `InfoTip`, and an explained control that is off is `aria-disabled` (focusable), not `disabled` ([Tooltips](#tooltips)).
 - Dialogs: focus trap and Escape via `ModalShell`.
 - Switches keep the real control: an sr-only checkbox or `role="switch" aria-checked`.
 - Colour is never the only signal: pair tones with text or an icon (e.g. "Urgent" badge + `AlertTriangle`).
@@ -629,7 +766,7 @@ grep -rnE "(bg|text|border|ring|from|to|via|fill|stroke|divide|outline|placehold
 grep -rnE -A3 "badge-(info|aim)|bg-(info|aim)-subtle" src --include='*.tsx' | grep -v '\.test\.' | grep -E "\.(category|subcategory|journey_stage|persona_name|source_platform|tags)\b|chip\.(label|value)|\{tag\}"
 ```
 
-Then check the change visually in **both** themes (header toggle, or set the OS appearance).
+Then check the change visually in **both** modes (header toggle, or set the OS appearance); the `src/theme` suites check the token contrast of every theme.
 
 ## Upstream references
 

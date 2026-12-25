@@ -8,8 +8,10 @@ import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { renderWithQueryClient } from '../../test/query-client'
 import SourceCard from './SourceCard'
-import { ADMIN_ONLY_TITLE } from '../../constants/admin'
+import { ADMIN_ONLY } from '@test/adminOnly'
 import type { PluginManifest } from '../../plugins/types'
+import { setCurrentWorkspace } from '../../workspace/currentWorkspace'
+import { ACME } from '../../test/workspaceFixtures'
 
 const mockGetSourcesStatus = vi.fn<(...args: unknown[]) => unknown>()
 const mockEnableSource = vi.fn<(source: string) => unknown>()
@@ -110,7 +112,7 @@ describe('SourceCard circuit breaker notice', () => {
     expect(screen.queryByText(/Last error/)).not.toBeInTheDocument()
   })
 
-  it('cuts a long reason to one short line and keeps the full text as its title', async () => {
+  it('cuts a long reason to one short line and keeps the full text as its description', async () => {
     const long = `ValueError: ${'x'.repeat(400)}\nTraceback line`
     mockGetSourcesStatus.mockResolvedValue(statusWith({ ...TRIPPED, last_error: long }))
     renderCard()
@@ -118,7 +120,7 @@ describe('SourceCard circuit breaker notice', () => {
     const reason = await screen.findByText(/^Last error:/)
     expect(reason.textContent.length).toBeLessThan(200)
     expect(reason.textContent).not.toContain('Traceback')
-    expect(reason).toHaveAttribute('title', long)
+    expect(reason).toHaveAccessibleDescription(/^ValueError: x{400}\s+Traceback line$/)
   })
 
   it('Reset closes the breaker without enabling the schedule', async () => {
@@ -146,21 +148,43 @@ describe('SourceCard circuit breaker notice', () => {
     expect(await screen.findByRole('alert')).toBeInTheDocument()
   })
 
-  it('Reset is disabled for a non-admin, with the admin-only explanation', async () => {
+  it('Reset is off for a non-admin, focusable, with the admin-only explanation', async () => {
     renderCard(false)
 
     const reset = await screen.findByRole('button', { name: 'Reset' })
-    expect(reset).toBeDisabled()
-    expect(reset).toHaveAttribute('title', ADMIN_ONLY_TITLE)
+    expect(reset).toHaveAttribute('aria-disabled', 'true')
+    expect(reset).toHaveAccessibleDescription(ADMIN_ONLY)
+    await userEvent.click(reset)
+    expect(mockResetSource).not.toHaveBeenCalled()
   })
 
-  it('enabling the source also clears the notice', async () => {
-    mockEnableSource.mockResolvedValue({ success: true, source: 'app_reviews_android', enabled: true })
+  it('enabling the source also clears the notice (before the move: the answer carries the closed circuit)', async () => {
+    mockEnableSource.mockResolvedValue({ success: true, source: 'app_reviews_android', enabled: true, circuit: CLOSED })
     await renderAndEnable()
 
     expect(mockEnableSource).toHaveBeenCalledWith('app_reviews_android')
     await waitFor(() => expect(screen.queryByText('Paused after repeated failures')).not.toBeInTheDocument())
     expect(mockResetSource).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    // The route split: the deployment's breaker is default's, and an enable answers `circuit_reset: false` with no
+    // circuit (api/sourcesStatusSchema.ts normalizeToggleSource leaves it out).
+    ['after the move, an enable that closed no breaker', null, {}],
+    // The schedule is the deployment's (enable goes without X-Workspace-Id and, before the move, closes the
+    // deployment's breaker and answers it); the card shows the workspace's own breaker, which enabling does not close.
+    ["inside a workspace, enabling (which closed only the deployment's)", ACME, { circuit: CLOSED }],
+  ])('%s keeps the notice and reads the status again', async (_case, workspace, answer) => {
+    setCurrentWorkspace(workspace)
+    try {
+      mockEnableSource.mockResolvedValue({ success: true, source: 'app_reviews_android', enabled: true, ...answer })
+      await renderAndEnable()
+
+      await waitFor(() => expect(mockGetSourcesStatus).toHaveBeenCalledTimes(2))
+      expect(screen.getByText('Paused after repeated failures')).toBeInTheDocument()
+    } finally {
+      setCurrentWorkspace(null)
+    }
   })
 
   it('a failed enable leaves the notice in place', async () => {

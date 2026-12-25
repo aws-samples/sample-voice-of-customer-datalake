@@ -3,12 +3,13 @@
  * warnings?, channel?}`, a feedback form in schema version 2 that the assistant drafts for the person with its notes
  * and warnings (each a sentence, or `{message, target?}` naming a question or ending id) and where it is meant to run,
  * shown on an approval card they edit (its name, a question left out) before Approve creates it Off
- * (`POST /feedback-forms` with `enabled: false`); the SPA's card reads the same shape with its own parser
+ * (`POST /feedback-forms` with `enabled: false`); the SPA's card reads the same shape
  * (frontend/src/assistant/approvals/formSchemas.ts). The route runs
  * the one validator (lambda/shared/forms_v2.py `validate_definition`), so this schema checks the shape, the
  * types, the id patterns and the limits a card can show problems for, and leaves the rest to the server.
  *
- * Bounds are lambda/shared/forms_v2.py's (form-draft.test.ts pins them).
+ * Bounds are lambda/shared/forms_v2.py's (form-draft.test.ts pins them). Browser-safe (zod only): the SPA's approval
+ * boundary imports it through `@stream`.
  */
 import { z } from 'zod';
 

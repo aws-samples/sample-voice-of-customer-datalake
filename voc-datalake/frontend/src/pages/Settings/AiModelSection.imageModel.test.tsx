@@ -36,6 +36,8 @@ function settingsWith(imageModel: ImageModelInfo | null) {
   return {
     available_models: [{ key: 'sonnet55', id: SONNET55, label: 'Claude Sonnet 5.5', description: 'Flagship' }],
     surfaces: [{ key: 'chat', default_id: SONNET55, selected: null }],
+    web_search_models: [],
+    custom_models: [],
     model_id: null,
     image_model: imageModel,
   }
@@ -52,7 +54,7 @@ function imageCapacity(status: ImageAccessStatus, extra: Partial<ImageModelCapac
 }
 
 function result(modelId: string, status: ModelTestResult['status']): ModelTestResult {
-  return { model_id: modelId, invoked_id: modelId, status, latency_ms: 900, message: '', quota: null, checked_at: '2026-10-28T00:00:00+00:00' }
+  return { model_id: modelId, invoked_id: modelId, status, probe: 'basic', latency_ms: 900, message: '', quota: null, checked_at: '2026-10-28T00:00:00+00:00' }
 }
 
 async function imageRow(): Promise<HTMLElement> {
@@ -124,12 +126,12 @@ describe('the image model row', () => {
 })
 
 describe('testing the image model', () => {
-  it('tests only the image model, telling the cost in the button title', async () => {
+  it('tests only the image model, telling the cost in the button\'s description', async () => {
     const user = userEvent.setup()
     const row = await imageRow()
     const button = within(row).getByRole('button', { name: 'Test' })
 
-    expect(button).toHaveAttribute('title', expect.stringContaining('costs a few US cents'))
+    expect(button).toHaveAccessibleDescription(/costs a few US cents/)
     await user.click(button)
 
     expect(testModel.mock.calls).toStrictEqual([[IMAGE_ID]])
@@ -156,6 +158,8 @@ const agreementSettings = {
     { key: 'haiku45', id: HAIKU45, label: 'Claude Haiku 4.5', description: 'Fast' },
   ],
   surfaces: [{ key: 'chat', default_id: OPUS55, selected: null }],
+  web_search_models: [],
+  custom_models: [],
   model_id: null,
 }
 
@@ -207,7 +211,7 @@ describe('AiModelSection — model agreements', () => {
   it('Test checks exactly the listed model and shows its result in the notice', async () => {
     getCapacity.mockResolvedValue(capacity(agreementAccess('not_subscribed')))
     testModel.mockResolvedValue({
-      model_id: HAIKU45, invoked_id: HAIKU45, status: 'no_access', latency_ms: null, message: '', quota: null, checked_at: '',
+      model_id: HAIKU45, invoked_id: HAIKU45, status: 'no_access', probe: 'basic', latency_ms: null, message: '', quota: null, checked_at: '',
     })
     const user = userEvent.setup()
     await renderCard()

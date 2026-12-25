@@ -5,7 +5,7 @@
  * @module pages/FeedbackForms/test/blankForm
  */
 import type { FormLanguage, FormV2 } from '../model/formsV2'
-import { newFormSettings, newQuestion } from '../model/defaults'
+import { newQuestion, unsetFormFields } from '../model/defaults'
 
 /** A blank form in `language`. */
 export function blankForm(language: FormLanguage): FormV2 {
@@ -15,6 +15,6 @@ export function blankForm(language: FormLanguage): FormV2 {
     questions: [newQuestion('open_text', 'q_feedback')],
     hidden_fields: [],
     endings: [{ id: 'end_thanks', title: {} }],
-    ...newFormSettings(),
+    ...unsetFormFields(),
   }
 }

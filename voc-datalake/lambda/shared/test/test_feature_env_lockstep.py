@@ -25,11 +25,13 @@ _MODULES = (
     'shared/embeddings.py', 'shared/company_context.py', 'shared/design_references.py',
     'shared/user_flags.py', 'shared/mcp_delegate.py', 'shared/assist_jobs.py',
     'shared/briefing_subscription.py', 'shared/briefing_requests.py',
-    'api/radar_handler.py', 'jobs/radar_scan/handler.py',
+    'api/radar_handler.py', 'jobs/radar_scan/handler.py', 'shared/engineering_agents.py',
 )
 # Names that are legitimately absent from the stack, each with its reason.
 _NOT_SET_BY_CDK = {
     'AWS_LAMBDA_FUNCTION_NAME': 'provided by the Lambda runtime',
+    # (7.50.00: the engineering readiness check's region, for its model and quota reads)
+    'AWS_REGION': 'provided by the Lambda runtime',
 }
 
 _ENV_READ = re.compile(r"environ(?:\.get)?[(\[]\s*'([A-Z0-9_]+)'")

@@ -8,6 +8,7 @@ own credential chain (`AWS_PROFILE`, env vars, SSO) decides who runs it.
 from __future__ import annotations
 
 import argparse
+import re
 from dataclasses import dataclass
 from typing import Any
 
@@ -24,6 +25,9 @@ class Deployment:
     bucket: str
     user_pool_id: str
     api_base: str | None  # e.g. https://abc.execute-api.<region>.amazonaws.com/v1, no trailing slash
+    # voc-workspaces has no stack output: read from the core stack's resources when an import names a workspace
+    # (`workspaces_table_name`), unless given here.
+    workspaces_table: str | None = None
 
 
 def stack_name(prefix: str, base: str) -> str:
@@ -69,6 +73,23 @@ def resolve(session: Any, prefix: str) -> Deployment:
         user_pool_id=_required(outputs, core, 'UserPoolId'),
         api_base=_api_base(cloudformation, stack_name(prefix, API_STACK)),
     )
+
+
+#: The core stack's voc-workspaces (lib/stacks/core-stack.ts `createEncryptedTable('WorkspacesTable', …)`): its logical id
+#: is the construct's id and CloudFormation's eight-character hash, exactly.
+_WORKSPACES_TABLE_ID = re.compile(r'WorkspacesTable[0-9A-F]{8}')
+
+
+def workspaces_table_name(session: Any, prefix: str) -> str:
+    """The physical name of the core stack's voc-workspaces table (CloudFormation `ListStackResources`)."""
+    core = stack_name(prefix, CORE_STACK)
+    pages = session.client('cloudformation').get_paginator('list_stack_resources').paginate(StackName=core)
+    for page in pages:
+        for resource in page.get('StackResourceSummaries', []):
+            if (resource.get('ResourceType') == 'AWS::DynamoDB::Table'
+                    and _WORKSPACES_TABLE_ID.fullmatch(str(resource.get('LogicalResourceId', '')))):
+                return str(resource['PhysicalResourceId'])
+    raise SystemExit(f'{core} has no WorkspacesTable; is this the right --prefix / --region?')
 
 
 def session_for(region: str) -> Any:

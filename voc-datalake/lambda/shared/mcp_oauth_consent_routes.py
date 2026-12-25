@@ -12,7 +12,7 @@ Served through the existing ``/connect/{proxy+}`` (Cognito authorizer), so no ne
 * ``DELETE /connect/oauth/grants/{grant_id}`` — revoke at once: the next request of every token is a 401.
 
 The grant gets the SAME identity as a token the person mints: never admin, ≤ editor, ``minted_by_admin``
-from the caller's groups (``run_agent`` is still re-checked in Cognito per call), the pin checked for
+from the caller's groups (``agents_run`` is still re-checked in Cognito per call), the pin checked for
 view access. A delegated credential (an MCP token or grant) can do none of this.
 
 Cognito signs the person in AGAIN after consent (the SPA signs in with SRP, so there is no hosted-UI
@@ -26,11 +26,11 @@ from typing import Any, Final
 
 from aws_lambda_powertools.event_handler.api_gateway import Router
 
+from shared import deployment_freeze, project_gate
 from shared import mcp_global_tokens as gt
 from shared import mcp_oauth_grants as grants
 from shared import mcp_oauth_relay as relay
 from shared import mcp_oauth_store as store
-from shared import project_gate
 from shared.exceptions import NotFoundError, ValidationError
 from shared.logging import logger, tracer
 from shared.mcp_oauth_authorize import (
@@ -41,6 +41,7 @@ from shared.mcp_oauth_authorize import (
     parse_authorize_query,
 )
 from shared.mcp_oauth_config import CLIENT_DISPLAY_NAMES, OAuthConfig, oauth_config
+from shared.mcp_workspace_pin import pinned_context, require_pin
 from shared.project_access import Caller
 from shared.request_body import json_object_body
 from shared.tables import configured_table, get_jobs_table, get_projects_table
@@ -49,6 +50,10 @@ app = Router()
 
 GRANT_NOT_FOUND: Final = 'Sign-in not found'
 OAUTH_OFF: Final = 'OAuth sign-in is not configured on this deployment'
+
+
+#: A consent whose workspace could not be resolved (a DynamoDB fault).
+FAILED_CONSENT = 'Failed to record the approval'
 
 
 def _now() -> datetime:
@@ -117,30 +122,59 @@ def _consented_scope(body: dict, request: AuthorizeRequest) -> str:
     return str(scope)
 
 
+def _refuse_replacing_a_frozen_grant(grant_id: str) -> tuple[bool, str | None] | None:
+    """M3's freeze (the owner's yes of 12-15 15:30): a consent replaces the person's grant for this client whatever
+    workspace it named (one grant per person and client), so a consent approved in another workspace would move a
+    grant M3's step 5 routed to default, or the deployment's own. While the freeze stands, replacing a grant that names
+    the marked workspace or the deployment refuses with the freeze's retryable 503 (``refuse_while_frozen`` with the
+    grant's own scope); a consent that replaces nothing, or another workspace's grant, goes through. After the move
+    nothing changes (the freeze's refusal only).
+
+    (7.610.00) The replaced grant is read only while the freeze stands or cannot be told (the container's cached
+    answer, ``move_state``): with no freeze a consent pays no read, and None is returned; None too for the deployment's
+    own grant the freeze's check let through (no freeze stands then). Otherwise what the check read (whether a grant
+    is stored, the workspace it names), for the write's condition (``store.put_grant``)."""
+    state = deployment_freeze.move_state()
+    if state is not None and not state.frozen:
+        return None
+    exists, named = store.replaced_grant(_projects(), grant_id)
+    if exists:
+        deployment_freeze.refuse_while_frozen(named)
+        if named is None:   # (the deployment's grant let through: no freeze stands now, so the write is as before)
+            return None
+    return exists, named
+
+
 @app.post('/connect/oauth/consent')
 @tracer.capture_method
 def approve_consent():
     caller = _person()
     config = _config()
+    # A sign-in approved inside a workspace acts there, as the person who approved it (shared/mcp_workspace_pin.py).
+    context = pinned_context(app.current_event.raw_event, FAILED_CONSENT)
+    workspace = None if context is None else context.ws
     body = json_object_body(app)
     try:
         request = _request(config, body.get('authorize_query'))
     except AuthorizeRefused as refused:
         raise ValidationError(refused.description) from refused
     scope = _consented_scope(body, request)
-    project_id = project_gate.require_viewable_pin(_projects(), body.get('project_id'), caller)
+    # The pin is checked in the workspace the sign-in is approved in (shared/mcp_workspace_pin.py ``require_pin``).
+    project_id = require_pin(_projects(), body.get('project_id'), caller, context, public_error=FAILED_CONSENT)
+    checked = _refuse_replacing_a_frozen_grant(grants.grant_id(caller.subject, request.client_id))
     now = _now()
-    store.put_grant(_projects(), grants.grant_item(
-        subject=caller.subject, username=caller.username, is_admin=caller.is_admin, client_id=request.client_id,
-        client_kind=request.kind, scope=scope, project_id=project_id, code_challenge=request.code_challenge,
-        now=now))
+    if not store.put_grant(_projects(), grants.grant_item(
+            subject=caller.subject, username=caller.username, is_admin=caller.is_admin, client_id=request.client_id,
+            client_kind=request.kind, scope=scope, project_id=project_id, code_challenge=request.code_challenge,
+            now=now, workspace=workspace), replaces=checked):
+        deployment_freeze.refuse_after_the_check()   # (the grant routed since the check: logged, counted, retried)
     relay_id = None
     if request.uses_relay:
         relay_id = relay.new_relay_id()
         relay.store_relay(configured_table(get_jobs_table(), 'Jobs'), relay_id,
                           relay.Delivery(request.client_id, request.redirect_uri, request.state), now)
     logger.info('MCP OAuth consent recorded', extra={'client_kind': request.kind, 'scope': scope,
-                                                      'pinned': bool(project_id)})
+                                                      'pinned': bool(project_id), 'in_workspace': workspace is not None})
     return {'redirect_to': cognito_authorize_url(request, config, consented_scope=scope, relay_id=relay_id)}
 
 

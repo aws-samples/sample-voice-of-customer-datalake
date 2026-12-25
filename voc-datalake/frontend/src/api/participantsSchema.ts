@@ -18,10 +18,10 @@ export type ListKind = typeof LIST_KINDS[number]
 const PERSON_STATUSES = ['active', 'unsubscribed'] as const
 export type PersonStatus = typeof PERSON_STATUSES[number]
 
-const ASK_STATUSES = ['queued', 'sending', 'sent', 'failed'] as const
+const ASK_STATUSES = ['queued', 'sending', 'sent', 'failed', 'cancelled'] as const
 export type AskStatus = typeof ASK_STATUSES[number]
 
-const RECIPIENT_STATUSES = ['queued', 'sent', 'failed', 'skipped_unsubscribed', 'responded'] as const
+const RECIPIENT_STATUSES = ['queued', 'sent', 'failed', 'skipped_unsubscribed', 'responded', 'cancelled'] as const
 export type RecipientStatus = typeof RECIPIENT_STATUSES[number]
 
 const REJECT_REASONS = ['invalid_email', 'external_not_allowed', 'unsubscribed'] as const
@@ -155,6 +155,14 @@ const savedSettingsResponse = z.object({ settings: settingsSchema })
 const addMembersResponse = z.object({
   added: count, already: count, created: count, rejected: parsedList(rejectedSchema),
 }).catch({ added: 0, already: 0, created: 0, rejected: [] })
+/** A non-administrator's answer (the email probes): how many went ahead, never who was already a person or already
+ *  on the list (shared/participants_routes.py `post_members`). */
+const acceptedMembersResponse = z.object({ accepted: count, rejected: parsedList(rejectedSchema) })
+
+/** The non-administrator's answer: `accepted` and no `added`. */
+function isAcceptedAnswer(raw: unknown): boolean {
+  return typeof raw === 'object' && raw !== null && 'accepted' in raw && !('added' in raw)
+}
 const formsResponse = z.object({
   forms: parsedList(z.object({ form_id: z.string().min(1), name: text, enabled: z.boolean().catch(false) })),
 }).catch({ forms: [] })
@@ -165,7 +173,10 @@ export type ProjectParticipants = z.infer<typeof projectResponse>
 export type ProjectLinkResult = z.infer<typeof projectLinkResponse>
 export type AskDetail = z.infer<typeof askDetailResponse>
 export type SettingsView = z.infer<typeof settingsResponse>
-export type AddMembersResult = z.infer<typeof addMembersResponse>
+/** An administrator's answer: who was added, already there or newly created (the page's notice reads it). */
+export type AdminAddMembersResult = z.infer<typeof addMembersResponse>
+/** An administrator's `{added, already, created}`, or anyone else's `{accepted}`; both with `rejected`. */
+export type AddMembersResult = AdminAddMembersResult | z.infer<typeof acceptedMembersResponse>
 export type FormOption = z.infer<typeof formsResponse>['forms'][number]
 
 /** A response that must carry its record: a missing or id-less one is an error, not a blank record. */
@@ -189,6 +200,8 @@ export const normalize = {
   askDetail: (raw: unknown): AskDetail => required(askDetailResponse, raw, 'ask'),
   settings: (raw: unknown): SettingsView => settingsResponse.parse(raw),
   savedSettings: (raw: unknown): EngagementSettings => required(savedSettingsResponse, raw, 'settings').settings,
-  addMembers: (raw: unknown): AddMembersResult => addMembersResponse.parse(raw),
+  addMembers: (raw: unknown): AddMembersResult => (isAcceptedAnswer(raw)
+    ? acceptedMembersResponse.parse(raw)
+    : addMembersResponse.parse(raw)),
   forms: (raw: unknown): FormOption[] => formsResponse.parse(raw).forms,
 }

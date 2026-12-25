@@ -42,9 +42,17 @@ _FIRST_TAGS = (
     'author_draft',
     'feature_requests',
 )
-# A feedback form's AI draft (7.04.00, shared/forms_v2_draft.py): the person's request and their current form.
+# The Prototype builder's blocks: the outline (6.14.00) and the walkthrough draft's source (6.17.00).
+_PROTOTYPE_TAGS = ('prototype_outline', 'walkthrough_source')
+# A feedback form's AI draft (7.55.00, shared/forms_v2_draft.py): the person's request and their current form.
 _FORM_DRAFT_TAGS = ('form_brief', 'current_form')
-EVERY_TAG = (*_FIRST_TAGS, *_FORM_DRAFT_TAGS)
+# A form report's AI summary (7.63.00, shared/forms_v2_report_ai.py): the open-text answers it groups.
+_FORM_REPORT_TAGS = ('form_answers',)
+# The Validate step (7.68.00, shared/validation_ai.py): the criteria and tasks, and the real testers' results.
+_VALIDATION_TAGS = ('validation_script', 'validation_results')
+# The product description in the PRD / PR-FAQ / prototype prompts (7.104.00, api/product_context.py).
+_PRODUCT_TAGS = ('product_context',)
+EVERY_TAG = (*_FIRST_TAGS, *_PROTOTYPE_TAGS, *_FORM_DRAFT_TAGS, *_FORM_REPORT_TAGS, *_VALIDATION_TAGS, *_PRODUCT_TAGS)
 
 class TestEveryDataBlockTagIsFenced:
     def test_the_tag_tuple_is_exactly_this_in_this_order(self):

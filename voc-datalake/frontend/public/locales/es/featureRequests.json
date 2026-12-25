@@ -135,6 +135,8 @@
     "deleteMessage": "«{{title}}» y todos sus apoyos se eliminan para todas las personas."
   },
   "promote": {
+    "notInWorkspace": "«Convertir en proyecto» aún no está disponible en un espacio de trabajo: solo lee las solicitudes de los tableros de la implementación.",
+    "notOpenAfterMove": "Desde que esta implementación se trasladó a su espacio de trabajo predeterminado, «Convertir en proyecto» aún no está disponible en un espacio de trabajo: volverá en una versión posterior.",
     "title": "Convertir en proyecto",
     "hint": "Cada apoyo y contacto de cliente entra en una lista de participantes vinculada al proyecto, para pedirles opinión por correo.",
     "project": "Proyecto",
@@ -298,7 +300,7 @@
     "configure": "Configurar tableros",
     "emptyTitle": "Aún no hay tableros",
     "empty": "Todavía no se ha compartido ningún tablero contigo.",
-    "emptyAdmin": "Crea un tablero en <admin>Administración, Privacidad y acceso, Tableros</admin>.",
+    "emptyAdmin": "Crea un tablero en <admin>Administración → Privacidad y acceso → Tableros</admin>.",
     "loadFailed": "No se pudieron cargar los tableros.",
     "notFoundTitle": "Tablero no encontrado",
     "notFound": "Este tablero no existe o no se ha compartido contigo.",

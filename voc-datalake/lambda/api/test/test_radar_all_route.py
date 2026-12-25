@@ -12,7 +12,8 @@ import pytest
 from test_radar_handler import ADMIN, PROFILES, _call, _review, radar_tables
 
 from shared import radar_all
-from shared.radar_brands import BRAND_LIST_KEY, validate_brand_list
+from shared.radar_brands import validate_brand_list
+from shared.radar_keys import radar_settings_key
 from shared.radar_releases import ReleaseCandidate, store_candidate
 from shared.radar_store import radar_item, store_item
 
@@ -27,7 +28,7 @@ def _ago(days):
 def _release(radar, brand, label, feature, days_ago, vector=VECTOR):
     store_candidate(radar, ReleaseCandidate(brand, label, feature, f'{feature} shipped.', _ago(days_ago),
                                             (f'https://{brand}.example.com/{days_ago}',), ('News',), 'official'),
-                    vector, datetime.now(UTC).date(), datetime.now(UTC).isoformat())
+                    vector, datetime.now(UTC).date(), datetime.now(UTC).isoformat(), workspace=None)
 
 
 @pytest.fixture
@@ -35,11 +36,11 @@ def all_tables():
     """Acme (visible: 2 reviews today, 1 forty days ago; 2 releases), Globex (restricted; 1 release),
     Initech (listed, no reviews, no releases)."""
     with radar_tables() as (radar, aggregates):
-        radar.put_item(Item={**BRAND_LIST_KEY, 'brands': [{'label': 'Initech', 'domains': []}]})
+        radar.put_item(Item={**radar_settings_key('brands', workspace=None), 'brands': [{'label': 'Initech', 'domains': []}]})
         for n, label in enumerate(('positive', 'negative')):
-            store_item(radar, 'acme', radar_item(_review(n, label, 'delivery', f'Quote {n}'), 'acme', 'Acme'))
+            store_item(radar, 'acme', radar_item(_review(n, label, 'delivery', f'Quote {n}'), 'acme', 'Acme', workspace=None), workspace=None)
         old = {**_review(5, 'positive', 'billing', 'Old quote'), 'date': _ago(40)}
-        store_item(radar, 'acme', radar_item(old, 'acme', 'Acme'))
+        store_item(radar, 'acme', radar_item(old, 'acme', 'Acme', workspace=None), workspace=None)
         _release(radar, 'acme', 'Acme', 'Dark mode', 10)
         _release(radar, 'acme', 'Acme', 'Offline sync', 3, ORTHOGONAL)
         _release(radar, 'globex', 'Globex', 'Secret launch', 1)
@@ -165,9 +166,10 @@ def test_count_releases_follows_every_page_reads_only_the_name_and_counts_one_pe
         {'Items': [{'feature': ' loops.'}, {'feature': 'Dark mode'}, {}]},
     ]
     # Loops twice is one row (the read-time collapse); a record without a name is one of its own.
-    assert count_releases(table, 'acme', datetime(2026, 1, 1, tzinfo=UTC).date()) == 4
+    assert count_releases(table, 'acme', datetime(2026, 1, 1, tzinfo=UTC).date(), workspace=None) == 4
     first, second = (call.kwargs for call in table.query.call_args_list)
     assert first['ProjectionExpression'] == second['ProjectionExpression'] == '#f'
-    assert first['ExpressionAttributeNames'] == {'#f': 'feature'}
+    # The projection's one name, beside the key condition's (shared/radar_reads.py).
+    assert first['ExpressionAttributeNames'] == {'#f': 'feature', '#p': 'pk', '#radar_sk': 'sk'}
     assert 'ExclusiveStartKey' not in first
     assert second['ExclusiveStartKey'] == {'sk': 'x'}

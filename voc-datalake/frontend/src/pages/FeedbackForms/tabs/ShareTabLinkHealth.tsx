@@ -1,5 +1,5 @@
 /**
- * @fileoverview The Share tab's link checks (docs/feedback-forms.md "Link checks"): the same banner Results
+ * @fileoverview The Share tab's link checks (7.61.00, docs/feedback-forms.md "Link checks"): the same banner Results
  * shows, over every real response, so whoever shares the form sees a link that never filled a hidden field before
  * sharing it again. Nothing while the results load or cannot be read (Results says why), or when nothing is wrong.
  *

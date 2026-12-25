@@ -4,30 +4,39 @@ Each tool calls ONE existing route as the token's minter, like every tool in
 ``shared/mcp_global_tools.py`` (never admin, capped at editor); the route decides
 every rule:
 
-* ``get_feedback_catalogue``: ``GET /feedback/catalogue`` (what every stored field of
+* ``feedback_get_catalogue``: ``GET /feedback/catalogue`` (what every stored field of
   a feedback item means); ``sources: true`` reads ``GET /sources/status`` instead
   (each source's schedule and circuit breaker; enable / disable / run are
   admin-only routes, so no tool reaches them).
-* ``get_prioritization``: ``GET /projects/prioritization`` (rows the minter can view,
+* ``prioritization_get``: ``GET /projects/prioritization`` (rows the minter can view,
   the minter's own scores, the team aggregate, the scoring axes); with a project
   (or a pinned token) only that project's rows.
-* ``score_prioritization``: ``PATCH /projects/prioritization`` for ONE row: the
+* ``prioritization_score``: ``PATCH /projects/prioritization`` for ONE row: the
   minter's own ballot (the route keys a delegated ballot on the minter, never on
   the token). It reaches rows of any project the minter can view, so a
   project-pinned token is refused (``workspace_wide``). The scoring axes
   (``PUT /projects/prioritization/config``) are admin-only: no tool.
-* ``write_feature_request``: ``POST /feature-requests`` (a new request on a board the
+* ``feature_requests_write``: ``POST /feature-requests`` (a new request on a board the
   minter can see) or, with ``request_id``, ``POST /feature-requests/{id}/supports``
   (a +1). The board's audience, pause / archive state, fields and rate limit
-  apply; the +1 is recorded as the credential's service address (one per token
-  and request). Status changes are admin-only (``require_board_admin``): no tool.
+  apply; the request or +1 is recorded under the minter's verified email (one +1
+  per person and request, ``board_route_claims``). Status changes are admin-only (``require_board_admin``): no tool.
+
+* ``insights_get_adoption`` (7.70.00): ``GET /metrics/adoption``, the leadership view (docs/leadership-view.md):
+  counts only, never a person; its time saved is an estimate the answer labels with its baselines and assumptions. The
+  route is an administrator's, so the tool is ``admin_only`` (a token an administrator minted, live-checked per call,
+  never a project-pinned one) and reads the deployment's view: inside a workspace a credential is never an admin, and
+  the route refuses it.
 
 No import tool: every CSV / JSON / paste / S3 import route is admin-only (the
-manual-import and S3-import handlers' ``admins_only`` middleware), and an MCP
-token is never admin.
+manual-import and S3-import handlers gate every route with
+``ResolvedRoutes.require_request_admin``: the deployment's ``admins`` group, or
+the caller's admin role in the request's workspace), and an MCP token is never
+admin.
 """
 from __future__ import annotations
 
+import re
 from collections.abc import Mapping
 from typing import Any, Final, TypeGuard
 
@@ -99,7 +108,7 @@ def _axis_scores(value: object) -> dict[str, int]:
     for axis, score in value.items():
         if (not isinstance(axis, str) or not axis or len(axis) > MAX_BOARD_REF_CHARS or isinstance(score, bool)
                 or not isinstance(score, int) or not MIN_SCORE <= score <= MAX_SCORE):
-            raise InvalidToolArgument(f'scores must map axis ids (from get_prioritization) to {MIN_SCORE}-{MAX_SCORE}')
+            raise InvalidToolArgument(f'scores must map axis ids (from prioritization_get) to {MIN_SCORE}-{MAX_SCORE}')
         scores[axis] = score
     return scores
 
@@ -140,30 +149,59 @@ def _feature_request(args: Mapping[str, Any], _project: str | None) -> RouteRequ
     return RouteRequest(DOMAIN_ENGAGEMENT, 'POST', '/feature-requests', body=body)
 
 
+#: A month as ``GET /metrics/adoption`` reads it (shared/adoption_view.py); the tool reads by month.
+_MONTH_RE: Final = re.compile(r'\d{4}-(0[1-9]|1[0-2])')
+
+
+def _adoption(args: Mapping[str, Any], _project: str | None) -> RouteRequest:
+    query: dict[str, Any] = {}
+    for name in ('from', 'to'):
+        month = text_arg(args, name, max_length=7)
+        if month is not None and _MONTH_RE.fullmatch(month) is None:
+            raise InvalidToolArgument(f'{name} must be a month, YYYY-MM')
+        query[name] = month
+    return RouteRequest(DOMAIN_METRICS, 'GET', '/metrics/adoption', query=query)
+
+
 WORK_TOOLS: Final[tuple[GlobalTool, ...]] = (
     GlobalTool(
-        'get_feedback_catalogue', 'Get the feedback catalogue',
-        'What each stored feedback field means (type, origin, personal data, values). `sources: true`: source status.',
+        'feedback_get_catalogue', 'Get the feedback data catalogue',
+        "A feedback item's data dictionary: each stored field's type, meaning, the step that sets it, PII class, "
+        'what a redact / summary_only source policy does to it, allowed values. Read it before filtering on or '
+        "quoting an unfamiliar field. `sources: true`: each data source's schedule (enabled or not) and circuit "
+        'breaker.',
         schema({'sources': BOOL_SCHEMA}), _catalogue, stripped),
     GlobalTool(
-        'get_prioritization', 'Get prioritization',
-        'Prioritization rows you can see, your and the team\'s scores, the axes; a project narrows the rows.',
+        'prioritization_get', 'Get prioritization',
+        'Read the Prioritization board (roadmap ranking): rows (a project and its documents), your own scores, the '
+        "team's aggregate, the scoring `axes` (the keys of prioritization_score). A `project_id` (or a pinned "
+        "token) keeps only that project's rows.",
         schema({'project_id': PROJECT_ID_SCHEMA}), _prioritization, _project_rows, project_scoped=True),
     GlobalTool(
-        'score_prioritization', 'Score a prioritization row',
-        'Your own scores on one row, {axis id: 1-5} (write token, not project-pinned).',
+        'prioritization_score', 'Score a prioritization row',
+        'Vote: set your own scores on one Prioritization row: `row_id`, `scores` = {axis id: 1-5} from '
+        'prioritization_get. Replaces only the axes given, on your one ballot (never a second vote). Confirm with '
+        'the user first.',
         schema({'row_id': ID_SCHEMA,
                 'scores': {'type': 'object',
                            'additionalProperties': {'type': 'integer', 'minimum': MIN_SCORE, 'maximum': MAX_SCORE}}},
                ('row_id', 'scores')),
         _score, stripped, write=True, workspace_wide=True),
     GlobalTool(
-        'write_feature_request', 'Post a board request',
-        'Post a board request, or +1 one by `request_id` (write token); `fields`: the board\'s fields.',
+        'feature_requests_write', 'Post or support a feature request',
+        'Post a feature request (idea) on a feedback board you can see, or +1 (upvote, support) one by '
+        '`request_id`. New: `title`, `description`, `board` (id or slug; default board if omitted), `fields` (the '
+        "board's own); a +1: only `fields`. Recorded as you; a paused or archived board refuses it. Confirm with "
+        'the user first.',
         schema({'board': {'type': 'string', 'maxLength': MAX_BOARD_REF_CHARS},
                 'title': {'type': 'string', 'maxLength': MAX_REQUEST_TITLE_CHARS},
                 'description': {'type': 'string', 'maxLength': MAX_REQUEST_DESCRIPTION_CHARS},
                 'request_id': ID_SCHEMA,
                 'fields': {'type': 'object'}}),
         _feature_request, stripped, write=True, board_route=True),
+    GlobalTool(
+        'insights_get_adoption', 'Get the leadership view',
+        'Method use by month, counts only; time saved is an ESTIMATE: quote its assumptions. `from`/`to` YYYY-MM.',
+        schema({'from': {'type': 'string'}, 'to': {'type': 'string'}}),
+        _adoption, stripped, admin_only=True),
 )

@@ -1,12 +1,13 @@
 /**
- * Feedback Forms schema version 2 (7.04.00, docs/feedback-forms.md): its signed-in routes, and least privilege for the
+ * Feedback Forms schema version 2 (7.55.00, docs/feedback-forms.md): its signed-in routes, and least privilege for the
  * forms Lambda's role.
  *
  * - One form is GET on the item. The results, responses (and the test responses' delete) and test link ride ONE
  *   Cognito proxy under `/feedback-forms/{form_id}` serving only GET, POST and DELETE: every method
  *   Cognito-authorized, never ANY (api-routes.ts). The three public routes are unchanged.
- * - The AI draft (`POST /feedback-forms/draft`, `GET /feedback-forms/draft/{job_id}`) is the SETTINGS Lambda's, on a
- *   static `draft` resource: its role owns the job rows, its assist twin and the Bedrock grant.
+ * - The AI draft (`POST /settings/form-drafts`, `GET /settings/form-drafts/{job_id}`, since the AI review's round 1) is
+ *   the SETTINGS Lambda's, on its own `/settings/{proxy+}`: its role owns the job rows, its assist twin and the Bedrock
+ *   grant. Nothing under `/feedback-forms` serves it any more (the item's POST is gone).
  * - The forms role serves the three unauthenticated routes, so it holds NO lambda:InvokeFunction, NO action on the
  *   jobs table and no model grant (TENETS.md tenet 6; the AI review's round 1), and its environment names neither.
  */
@@ -45,27 +46,24 @@ function roleLogicalId(prefix: string): string {
 
 describe('the schema version 2 routes', () => {
   it.each([
-    ['GET', '/feedback-forms/{form_id}', FORMS_HANDLER],
-    ['GET', '/feedback-forms/{form_id}/results', FORMS_HANDLER],
-    ['GET', '/feedback-forms/{form_id}/responses', FORMS_HANDLER],
-    ['DELETE', '/feedback-forms/{form_id}/responses', FORMS_HANDLER],
-    ['POST', '/feedback-forms/{form_id}/test-link', FORMS_HANDLER],
-    ['POST', '/feedback-forms/draft', SETTINGS_HANDLER],
-    ['GET', '/feedback-forms/draft/job_0123456789abcdef', SETTINGS_HANDLER],
-  ])('%s %s reaches %s behind Cognito', (verb, path, handlerFile) => {
+    ['GET', '/feedback-forms/{form_id}', FORMS_HANDLER, 'GET'],
+    ['GET', '/feedback-forms/{form_id}/results', FORMS_HANDLER, 'GET'],
+    ['GET', '/feedback-forms/{form_id}/responses', FORMS_HANDLER, 'GET'],
+    ['DELETE', '/feedback-forms/{form_id}/responses', FORMS_HANDLER, 'DELETE'],
+    ['POST', '/feedback-forms/{form_id}/test-link', FORMS_HANDLER, 'POST'],
+    // The settings API's own proxy (ANY): no resource of its own.
+    ['POST', '/settings/form-drafts', SETTINGS_HANDLER, 'ANY'],
+    ['GET', '/settings/form-drafts/job_0123456789abcdef', SETTINGS_HANDLER, 'ANY'],
+  ])('%s %s reaches %s behind Cognito', (verb, path, handlerFile, served) => {
     const method = resolveMethod(apiMethods(apiTemplate()), verb, path);
     expect(method, `${verb} ${path} is not wired`).toBeDefined();
     expect({ auth: method?.authorizationType, authorizer: method?.hasAuthorizerId, verb: method?.httpMethod })
-      .toStrictEqual({ auth: 'COGNITO_USER_POOLS', authorizer: true, verb });
+      .toStrictEqual({ auth: 'COGNITO_USER_POOLS', authorizer: true, verb: served });
     expect(method?.integrationFunctionId).toBe(functionIdForHandler(apiTemplate(), handlerFile));
   });
 
-  it('serves the AI draft on a static resource beside the item, POST and GET only', () => {
-    const draft = apiMethods(apiTemplate()).filter((m) => m.path.startsWith('/feedback-forms/draft'))
-      .map((m) => m.route).sort(byCodeUnit);
-    expect(draft).toStrictEqual(['GET /feedback-forms/draft/{job_id}', 'OPTIONS /feedback-forms/draft',
-      'OPTIONS /feedback-forms/draft/{job_id}', 'POST /feedback-forms/draft']);
-    // The item no longer takes a POST (it only started a draft).
+  it('serves no AI draft under /feedback-forms: no draft resource, and the item takes no POST', () => {
+    expect(apiMethods(apiTemplate()).filter((m) => m.path.startsWith('/feedback-forms/draft'))).toStrictEqual([]);
     expect(apiMethods(apiTemplate()).filter((m) => m.path === '/feedback-forms/{form_id}').map((m) => m.httpMethod)
       .sort(byCodeUnit)).toStrictEqual(['DELETE', 'GET', 'OPTIONS', 'PUT']);
   });
@@ -124,9 +122,14 @@ describe('the forms role, which serves the public routes, holds no AI and no job
     expect(env.PRIMARY_LANGUAGE).toBe('en');
   });
 
-  it('the settings role, which serves the draft, already holds the job rows and its twin', () => {
+  it('the settings role, which serves the draft, already holds the job rows, its twin and the forms partitions', () => {
     const settings = roleStatements(apiTemplate(), roleLogicalId('SettingsLambdaRole'));
-    expect(settings.some((s) => /Jobs/.test(s.resource) && s.actions.includes('dynamodb:PutItem'))).toBe(true);
+    // The job rows of every scope (ASSIST#{sub}, WS#{ws}#ASSIST#{sub}: shared/assist_jobs.py owner_pk) and the hourly
+    // counter in any forms partition (FEEDBACK_FORM, WS#{ws}#FEEDBACK_FORM): both grants are the tables' own.
+    const allows = (table: RegExp, action: string) => settings.some((s) => s.effect === 'Allow'
+      && table.test(s.resource) && s.actions.includes(action));
+    expect([allows(/Jobs/, 'dynamodb:PutItem'), allows(/Aggregates/, 'dynamodb:UpdateItem')])
+      .toStrictEqual([true, true]);
     expect(settings.some((s) => s.actions.includes('lambda:InvokeFunction')
       && s.resource.includes(':function:voc-settings-assist-'))).toBe(true);
   });

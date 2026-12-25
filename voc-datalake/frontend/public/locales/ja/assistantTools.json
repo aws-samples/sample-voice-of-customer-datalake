@@ -31,7 +31,7 @@
     },
     "openScraper": "データソースページでこのスクレイパーを開く",
     "openScrapers": "データソースページを開く",
-    "openUsers": "プライバシーとアクセス → ユーザーを開く",
+    "openUsers": "管理 → プライバシーとアクセス → ユーザー を開く",
     "approvePlan": "承認して実行",
     "change": "変更",
     "changeLabel": "何を変更しますか?",
@@ -40,6 +40,8 @@
     "openFeedback": "フィードバック一覧を開く",
     "openRadar": "Radar を開く",
     "openRadarSettings": "管理 → ソース → レーダー を開く",
+    "openCategories": "管理 → 分類体系 → カテゴリ を開く",
+    "openWorkspaceCategories": "ワークスペースの設定でカテゴリを開く",
     "approveCreate": "承認して作成",
     "openForm": "ビルダーでフォームを開く"
   },
@@ -87,14 +89,7 @@
     "unknownCategory": "カテゴリ「{{category}}」はあなたが閲覧できるカテゴリではないため、変更は拒否されます。",
     "brandMerged": "保存後の設定（指定されていない項目は現在の値のままです）：",
     "diff": {
-      "label": "ドキュメントの変更",
-      "stats": "{{added, number}} 行追加、{{removed, number}} 行削除",
-      "unchanged": "… 変更のない {{n, number}} 行 …",
-      "same": "変更なし：",
-      "add": "追加：",
-      "del": "削除：",
       "noChanges": "提案された内容は現在のドキュメントと同一です。",
-      "tooLarge": "ドキュメントが大きすぎるため行ごとに比較できません。各バージョンの冒頭を表示しています。",
       "currentUnavailable": "現在のドキュメントを読み込めませんでした。提案された内容："
     },
     "job": {
@@ -144,6 +139,9 @@
     },
     "workflow": {
       "unchanged": "提案された定義は現在のものと同じです。",
+      "budgetSet": "月間予算を {{now}} に設定",
+      "budgetChanged": "月間予算：{{was}} → {{now}}",
+      "budgetRemoved": "月間予算を削除（以前は {{was}}）",
       "meta": "変更: {{fields}}",
       "addedSteps": "追加されたステップ",
       "removedSteps": "削除されたステップ",
@@ -157,6 +155,52 @@
       "revision": "{{name}}: リビジョン {{from}} → {{to}}",
       "stale": "この提案はリビジョン {{expected}} を基に作成されましたが、現在のリビジョンは {{current}} です — 保存は拒否されます。アシスタントに再作成を依頼してください。",
       "counts": "{{nodes, number}} ステップ、{{edges, number}} 矢印、{{loops, number}} ループ"
+    },
+    "knowledgeRefresh": {
+      "label": "ナレッジパックの更新",
+      "actionLabel": "操作",
+      "action": "Understand the repository フローの実行を開始します。ランタイムがフローのステップに従うようになるまで、この実行はまだ何も読み取らず、ナレッジパックの下書きも作成しません。見積もりは上限で許される範囲です。",
+      "repository": "リポジトリ接続",
+      "commit": "コミット",
+      "head": "デフォルトブランチの最新コミット",
+      "commitHint": "デフォルトブランチの最新コミットの完全な ID を入力してください。このデプロイではまだブランチを読み取れません。",
+      "flow": "フロー",
+      "flowName": "{{name}}（リビジョン {{revision, number}}）",
+      "estimateLabel": "見積もり",
+      "estimate": "約 {{minutes, number}} 分、エージェントのセッション時間で約 {{cost}}",
+      "estimateBasis": "見積もりです。フローは 1 回の実行で最大 {{shards, number}} 個の断片をそれぞれ約 {{seconds, number}} 秒で読み取り、その後約 {{draft, number}} 分かけて下書きを作成します。実行全体を通して {{sessions, number}} 個のエージェントセッション（実行のコーディネーターと、エージェントの各ステップに 1 つずつ。各 {{vcpus, number}} vCPU、{{gb, number}} GB）を数え、AgentCore の公開料金でそれぞれ 1 時間あたり約 {{rate}} です。モデルのトークンは別途かかり、実行はコストとトークンの上限で止まります。",
+      "asYou": "承認すると、あなたとして実行が開始され、開始した人としてあなたが記録されます。",
+      "moduleOff": "このデプロイにはエンジニアリングモジュールがないため、承認できません。拒否することはできます。",
+      "readFailed": "保存済みのフローを読み取れなかったため、承認できません。拒否してから、もう一度依頼してください。",
+      "looking": "保存済みの Understand フローを探しています…",
+      "notSaved": "Understand フローがまだ保存されていないため、{{connection}} のナレッジパックを更新できません。",
+      "createNote": "承認すると、テンプレートから Understand フローが保存されますが、何も開始されません。その後、アシスタントにもう一度更新の開始を依頼してください。"
+    },
+    "saveCategories": {
+      "label": "追加するカテゴリ",
+      "reading": "現在設定されているカテゴリを読み込み中…",
+      "readFailed": "現在設定されているカテゴリを読み込めなかったため、承認しても何も保存されません。却下して、後でもう一度依頼してください。",
+      "noneConfigured": "カテゴリはまだ設定されていません。これらが、新しいレビューを分類するカテゴリになります。",
+      "someConfigured": "現在設定されているカテゴリ: {{number, number}} 件。これらはその後ろに追加され、既存のカテゴリは変わりません。",
+      "category": "カテゴリ {{number, number}}",
+      "labelField": "ラベル",
+      "storedAs": "{{name}} として保存",
+      "productField": "製品または領域（任意）",
+      "subcategories": "サブカテゴリ",
+      "subcategoryField": "サブカテゴリ {{number, number}}",
+      "removeSubcategory": "サブカテゴリ {{label}} を削除",
+      "addSubcategory": "サブカテゴリを追加",
+      "removeCategory": "{{label}} を除外",
+      "fixFirst": "承認するには、マークされた項目を修正してください。",
+      "intoWorkspace": "承認すると、このワークスペースのカテゴリに追加されます。新しいレビューはこれらに分類されます。既存のレビューは再処理した場合にのみ変わります。",
+      "intoDeployment": "承認すると、デプロイのカテゴリ（どのワークスペースにも属さないもの）に追加されます。新しいレビューはこれらに分類されます。既存のレビューは再処理した場合にのみ変わります。",
+      "problems": {
+        "label": "1～64 文字で、「#」は使えません。",
+        "product": "120 文字以内です。",
+        "repeated": "この名前が 2 回あります。名前はそれぞれ 1 回にしてください。",
+        "taken": "この名前のカテゴリはすでに設定されています。除外してください。",
+        "none": "カテゴリを少なくとも 1 件残してください。"
+      }
     },
     "radar": {
       "notTracked": "追跡していません",
@@ -266,6 +310,8 @@
       "goal": "目的",
       "result": {
         "label": "結果",
+        "picked": "選択されたオプション",
+        "why": "理由",
         "showMore": "結果をすべて表示",
         "showLess": "表示を減らす",
         "none": "この手順は結果を保存せずに終了しました。"
@@ -281,10 +327,17 @@
       "invalid": "このプランには問題があるため開始されません:",
       "runsInBackground": "承認すると、表示どおりにすべての手順がバックグラウンドで実行されます。内容が異なる変更や「再度確認します」と表示された手順は、実行前に確認します。その間ブラウザを閉じてもかまいません。",
       "think": "このページの読み取り専用ツールで分析",
+      "chooseFrom": "承認済みの次の選択肢から1つを選びます:",
+      "choiceList": "承認済みの選択肢",
+      "choiceFields": {
+        "feature_idea": "機能のアイデア",
+        "custom_instructions": "ペルソナへの指示"
+      },
       "waitFor": {
         "source_run": "取り込みの完了を待機",
         "project_job": "プロジェクトのジョブ完了を待機",
-        "scraper_run": "スクレイパーの実行完了を待機"
+        "scraper_run": "スクレイパーの実行完了を待機",
+        "agent_run": "エージェントの実行完了を待機"
       },
       "kinds": {
         "write": "変更",
@@ -300,7 +353,7 @@
         "scrapers": "データソース",
         "settings": "設定",
         "memory": "メモリ",
-        "agents": "エージェント",
+        "agents": "エージェントオーケストレーション",
         "company": "会社"
       }
     },
@@ -335,6 +388,24 @@
       "onNote": "スケジュールされたインポートが再開し、作動中のサーキットブレーカーが閉じられます。",
       "offNote": "スケジュールされたインポートが停止します。インポート済みのデータは変わりません。"
     },
+    "prototypeDraft": {
+      "prototype": "プロトタイプ：",
+      "instruction": "下書きに渡す指示",
+      "note": "これは下書きを作成するだけです。準備ができるとプロトタイプのページに表示され、そこで適用するまで何も保存されません。",
+      "pins_one": "選択したテスターのピン {{count, number}} 件",
+      "pins_other": "選択したテスターのピン {{count, number}} 件",
+      "noScreen": "（画面なし）",
+      "pinsInstruction": "送信するのはピンの ID だけです。サーバーがこれらのピンを読み、指示を書きます（選択したテスターのフィードバックを反映し、ピンごとに対応済みか未対応かを回答）。"
+    },
+    "walkthrough": {
+      "remove": "ウォークスルーを削除します。",
+      "step": "ステップ {{n}} / {{total}}",
+      "position": "{{screen}} 上の位置",
+      "thisScreen": "この画面",
+      "replaces_one": "保存済みの {{count, number}} 個のステップを置き換えます。",
+      "replaces_other": "保存済みの {{count, number}} 個のステップを置き換えます。",
+      "note": "保存するとプロトタイプの新しいバージョンが作成され、開いた人にステップが表示されます。"
+    },
     "feedbackFormDraft": {
       "label": "下書きされたフィードバックフォーム",
       "name": "名前",
@@ -357,6 +428,7 @@
       "remove": "削除",
       "removeAddress": "アドレス {{url}} を削除",
       "createsOff": "承認するとオフの状態で作成されます。公開するまで誰にも表示されません。",
+      "notAllowed": "フォームを作成できるのは編集者と管理者だけです。却下することはできます。",
       "openInBuilder": "ビルダーで開く",
       "notAForm": "この下書きは、このアプリで読み取れるフォームではありません。",
       "questionCount_one": "質問 {{count, number}} 件",
@@ -458,6 +530,11 @@
     "update_company_memory": {
       "title": "会社のメモリを変更"
     },
+    "save_categories": {
+      "title": "カテゴリを追加",
+      "titleWith_one": "カテゴリを {{count, number}} 件追加",
+      "titleWith_other": "カテゴリを {{count, number}} 件追加"
+    },
     "forget_memory": {
       "title": "メモリを削除"
     },
@@ -500,6 +577,10 @@
     },
     "duplicate_workflow": {
       "title": "ワークフローを複製"
+    },
+    "propose_knowledge_refresh": {
+      "title": "ナレッジパックを更新",
+      "titleWith": "{{connection}} のナレッジパックを更新"
     },
     "update_company_context": {
       "title": "会社のビジョンと目標を変更"
@@ -558,6 +639,13 @@
       "title": "ユーザーを作成",
       "titleWith_one": "{{count, number}} 人のユーザーを作成",
       "titleWith_other": "{{count, number}} 人のユーザーを作成"
+    },
+    "draft_prototype_revision": {
+      "title": "プロトタイプの改訂案を作成"
+    },
+    "set_prototype_walkthrough": {
+      "title": "プロトタイプのウォークスルーを保存",
+      "titleRemove": "プロトタイプのウォークスルーを削除"
     },
     "draft_feedback_form": {
       "title": "フィードバックフォームを作成",

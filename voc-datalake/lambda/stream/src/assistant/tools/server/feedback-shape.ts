@@ -7,7 +7,8 @@ import { isRecord } from '../../../lib/is-record.js';
 import { pick } from '../format.js';
 import { withPlainReviewText } from '../../../tools/review-text.js';
 
-/** Fields the model needs to reason about an item; storage keys never pass. */
+/** Fields the model needs to reason about an item; storage keys never pass (the two dates reach it renamed:
+ *  {@link SUMMARY_DATE_NAMES}). */
 const FEEDBACK_SUMMARY_FIELDS = [
   'feedback_id',
   'source_platform',
@@ -67,8 +68,16 @@ const PROJECTED_KEYS: Readonly<Record<string, (value: unknown) => Record<string,
 const MAX_SOURCES_PER_CALL = 10;
 const SOURCE_TEXT_MAX = 2000;
 
+/**
+ * The stored dates as the model reads them, each by what it is (7.614.00: the chat called review dates "imported
+ * on"): `source_created_at`, when the customer wrote it, as `review_date`; `date`, the day it was imported, as
+ * `imported_on`.
+ */
+const SUMMARY_DATE_NAMES: Readonly<Record<string, string>> = { source_created_at: 'review_date', date: 'imported_on' };
+
 export function summarizeFeedback(record: Record<string, unknown>, textMax = 600): Record<string, unknown> {
-  return pick(withPlainReviewText(record), FEEDBACK_SUMMARY_FIELDS, textMax);
+  const picked = pick(withPlainReviewText(record), FEEDBACK_SUMMARY_FIELDS, textMax);
+  return Object.fromEntries(Object.entries(picked).map(([key, value]) => [SUMMARY_DATE_NAMES[key] ?? key, value]));
 }
 
 /** A source card for the SPA, or undefined when the record has no id. */

@@ -230,7 +230,9 @@ import secrets
 import sys
 import time
 from collections import Counter
-from collections.abc import Mapping
+from collections.abc import Generator, Mapping
+from contextlib import contextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass
 from dataclasses import field as dataclass_field
 from datetime import UTC, datetime
@@ -245,7 +247,8 @@ from aws_lambda_powertools.utilities.data_classes.dynamo_db_stream_event import 
 from boto3.dynamodb.types import DYNAMODB_CONTEXT
 from botocore.exceptions import BotoCoreError, ClientError
 
-from shared.aws import get_dynamodb_resource, is_conditional_check_failure
+from shared.app_feedback_tag import is_app_feedback
+from shared.aws import CONDITION_FAILED, TRANSACTION_CONFLICT, get_dynamodb_resource, is_conditional_check_failure
 from shared.batch import batch_lambda_handler
 from shared.data_version import BatchBump, bump_data_version
 from shared.dimension_config import DIMENSION_KEY_RE, DIMENSION_VALUE_RE, MAX_DIMENSIONS, MAX_TAGS
@@ -265,10 +268,12 @@ from shared.feedback import (
     persona_bucket,
 )
 from shared.idempotency import dedupe_claim_item
+from shared.ingest_tables import table_view, update_with_key
 
 # Shared module imports
 from shared.logging import logger, metrics, tracer
 from shared.metric_keys import (
+    APP_FEEDBACK_SENTINEL_FIELD,
     CATEGORY_PREFIX,
     CHANNEL_PREFIX,
     DAILY_TOTAL_PK,
@@ -281,15 +286,28 @@ from shared.metric_keys import (
     SOURCE_PREFIX,
     SUBCATEGORY_PREFIX,
     TAG_PREFIX,
+    URGENT_PK,
     USEFULNESS_METRIC_TYPE,
     USEFULNESS_PREFIX,
+    WORKSPACE_COUNTER_ATTRIBUTE,
+    metric_partition,
+    metric_type_partition,
+    workspace_counter_partition,
 )
+from shared.migration_writes import is_migration_write
 from shared.source_profile import profile_counter_pks
 from shared.stream_claims import claim as claim_reversal
 from shared.stream_claims import release as release_reversal
 from shared.stream_claims import reversal_key
 from shared.timestamps import now_iso
 from shared.usefulness import USEFULNESS_UNRATED, stored_band
+from shared.ws_repo import (
+    WorkspaceScope,
+    WorkspaceStatusCheck,
+    is_workspace_key,
+    scope_from_key,
+    ws_table,
+)
 
 if TYPE_CHECKING:
     from mypy_boto3_dynamodb.type_defs import TransactWriteItemTypeDef
@@ -300,6 +318,11 @@ dynamodb = get_dynamodb_resource()
 # Configuration
 AGGREGATES_TABLE = os.environ['AGGREGATES_TABLE']
 aggregates_table = dynamodb.Table(AGGREGATES_TABLE)
+# voc-workspaces, read only for a workspace record's META status (shared/ws_repo.py WorkspaceStatusCheck: one strongly
+# consistent GetItem per workspace per 300 s, 30 s when not active, per container). A failed read raises, so the record
+# fails and the stream retries it. A deployment-wide record reads nothing new.
+WORKSPACES_TABLE = os.environ['WORKSPACES_TABLE']
+workspace_active = WorkspaceStatusCheck(dynamodb.Table(WORKSPACES_TABLE))
 
 # The dedupe table for stream records (issue #264). Empty when the function has not
 # been given it, which is not fatal: the aggregates are still written, exactly as
@@ -362,12 +385,90 @@ REFUSED_METRIC = "AggregateWriteRefused"
 DECLINED_METRIC = "AggregateWriteDeclined"
 REPLAYED_METRIC = "AggregateRecordReplayed"
 CONFLICTED_METRIC = "AggregateTransactionConflicted"
+# WORKSPACE_SKIPPED_METRIC counts a stream record whose `pk` starts `WS#` but names no
+# workspace (docs/multi-workspace.md): it is left out of every counter, never counted
+# deployment-wide. A WELL-FORMED workspace record (`WS#{ws}#…`) is aggregated into that
+# workspace's own counters — see "Two paths" below.
+WORKSPACE_SKIPPED_METRIC = "AggregatorWorkspaceRecordsSkipped"
+# INACTIVE_WORKSPACE_METRIC counts a record of a workspace that is not active (`deleting`, or no `META`): its
+# counters are not moved, because the hard delete removes them (and the delete's own REMOVE records arrive here too).
+INACTIVE_WORKSPACE_METRIC = "AggregatorInactiveWorkspaceRecordsSkipped"
+# The migration into default's own inserts and modifies (shared/migration_writes.py): skipped, counted here, never
+# counted into a counter (default's counters are rebuilt from its items, not counted from the copy).
+MIGRATION_WRITE_METRIC = "AggregatorMigrationWritesSkipped"
+
+# --- Two paths: the deployment's counters and each workspace's ----------------
+# 🔑 A STREAM RECORD'S WORKSPACE COMES FROM ITS KEY (docs/multi-workspace.md, "Request
+# flow": DynamoDB Stream records carry the workspace in the key prefix). A record whose
+# `pk` is `WS#{ws}#…` is applied in that workspace; every other record deployment-wide,
+# exactly as before. Everything below is written for ONE scope and reads it from
+# `_record_scope` at the request boundary only: `_counter_request` / `_average_request` /
+# `_day_has_aggregates` / the watermark name the rows (`metric_partition`: `METRIC#x`
+# becomes `WS#{ws}#METRIC#x`, `metric_type` `WS#{ws}#<type>`), and `_send_update`,
+# `_get_aggregate` and `_check_transaction` send them through `ws_table`, which refuses a
+# key outside the workspace before DynamoDB. Every key inside this module (the outcomes the
+# persona compatibility reads, the coalesced runs' demand) stays in the deployment's
+# spelling, so the two paths share one description of every counter.
+#
+# The scope is a ContextVar set around one record (`record_handler`) or one coalesced run
+# (`_RunCoalescingProcessor`, whose runs never mix scopes: they group by it), never a
+# parameter threaded through forty functions whose one-record and coalesced paths must stay
+# outcome-for-outcome equal. The claims (`aggregator#stream#{eventID}`, the reversal claim)
+# keep their keys: an `eventID` is unique per record, so two workspaces never share one.
+_record_scope: ContextVar[WorkspaceScope | None] = ContextVar('aggregator_record_scope', default=None)
+
+
+@contextmanager
+def in_scope(scope: WorkspaceScope | None) -> Generator[None]:
+    """Apply what runs inside to `scope`'s counters (None: the deployment's)."""
+    token = _record_scope.set(scope)
+    try:
+        yield
+    finally:
+        _record_scope.reset(token)
+
+
+def _scope() -> WorkspaceScope | None:
+    return _record_scope.get()
+
+
+def _aggregates_view() -> Any:
+    """voc-aggregates in the record's scope (shared/ingest_tables.py `table_view`: the table itself deployment-wide,
+    `ws_table` in a workspace, which refuses a key outside it before DynamoDB)."""
+    return table_view(_scope(), aggregates_table)
+
+
+def _send_update(request: Mapping[str, Any]) -> None:
+    """One `update_item` of an aggregates row, in the record's scope (the same request deployment-wide)."""
+    update_with_key(_aggregates_view(), request)
+
+
+def _get_aggregate(key: Mapping[str, str]) -> Mapping[str, Any]:
+    """One `get_item` of an aggregates row (its key already the scope's), in the record's scope."""
+    return _aggregates_view().get_item(key)
+
+
+def _check_transaction(items: 'list[TransactWriteItemTypeDef]') -> None:
+    """In a workspace, every aggregates `Update` of a transaction passes `ws_table`'s update checks first
+    (`OutOfScopeError` otherwise, before anything is sent); the claims are the idempotency table's."""
+    scope = _scope()
+    if scope is None:
+        return
+    view = ws_table(scope, aggregates_table)
+    for item in items:
+        update = item.get('Update')
+        if update is not None and update.get('TableName') == AGGREGATES_TABLE:
+            view.check_update(update['Key'], **{name: value for name, value in update.items()
+                                                if name not in ('Key', 'TableName')})
 
 # The metric partitions are declared once in `shared.metric_keys`, which every reader
 # (`/metrics/*`, the agent heartbeat, the briefing) imports too, for the reason
 # PERSONA_FIELD is named: a second unmarked copy of one of these strings is what makes an
 # argument elsewhere true or false.
 #
+# APP_FEEDBACK_SENTINEL_FIELD (shared.metric_keys) is the field of the daily total's row a VoC app micro-feedback item
+# adds to (7.66.00, `counter_dimensions`): its day's sentinel, as every item writes one, but never the `count` a
+# reader sums.
 # DAILY_TOTAL_PK is the sentinel `_day_has_aggregates` reads, and that read is only
 # a sound test of "is this day still here?" because this is the ONE counter every
 # item writes unconditionally — see that docstring. Spelling it twice would leave a
@@ -485,8 +586,8 @@ _TRANSIENT_READ_ERRORS = frozenset({
 # a plain request, the reason code inside a cancelled transaction. Neither is
 # derivable from the other, so both are named, and this one is a constant because
 # matching it wrongly is silent — an unmatched reason simply never retries, which
-# looks exactly like a system under no contention.
-TRANSACTION_CONFLICT_REASON = 'TransactionConflict'
+# looks exactly like a system under no contention. Its one home is `shared/aws.py`
+# (`TRANSACTION_CONFLICT`, 7.104.00), beside `CONDITION_FAILED`.
 
 # The reason code DynamoDB uses for an item that caused no failure. Every cancelled
 # transaction's reasons list has one entry per item, so most entries are this — which
@@ -519,7 +620,7 @@ NO_CANCELLATION_REASON = 'None'
 # A `ValidationError` is deliberately NOT here: it will fail identically on the next
 # attempt, so re-sending it only spends the invocation and delays the record.
 _RETRYABLE_CANCELLATION_REASONS = frozenset({
-    TRANSACTION_CONFLICT_REASON,
+    TRANSACTION_CONFLICT,
     'ThrottlingError',
     'ProvisionedThroughputExceeded',
 })
@@ -702,10 +803,15 @@ def _counter_request(pk: str, sk: str, field: str, increment: int) -> _UpdateReq
     so how it was assembled is the only thing a reader has to go on.
     """
     now = datetime.now(UTC)
+    scope = _scope()
 
-    # Build update expression - include metric_type for GSI if applicable
+    # Build update expression - include metric_type for GSI if applicable. Derived from the
+    # deployment's spelling of `pk`, then named in the record's scope (see "Two paths").
     metric_type = get_metric_type(pk)
-    metric_type_values = {':metric_type': metric_type} if metric_type else {}
+    metric_type_values = {':metric_type': metric_type_partition(scope, metric_type)} if metric_type else {}
+    # (7.616.00, P3-3) A workspace's row names its workspace on the keys-only counters index, so its delete lists
+    # it whatever its items: set on every write, the index written only when the row is made (KEYS_ONLY).
+    workspace_values = {':ws_counter': workspace_counter_partition(scope)} if scope is not None else {}
     # A DEcrement may not create a row and may not go below zero — see
     # `update_counter`. Decided here rather than bolted on afterwards, so the
     # condition, its `:floor` and the refused-item request travel together.
@@ -720,11 +826,12 @@ def _counter_request(pk: str, sk: str, field: str, increment: int) -> _UpdateReq
     floor_value = {':floor': -increment} if increment < 0 else {}  # pragma: no mutate - as above
 
     return {
-        'Key': {'pk': pk, 'sk': sk},
+        'Key': {'pk': metric_partition(scope, pk), 'sk': sk},
         'UpdateExpression': (
             'SET #field = if_not_exists(#field, :zero) + :inc, '
             'updated_at = :now'
             + (', metric_type = :metric_type' if metric_type else '')
+            + (f', {WORKSPACE_COUNTER_ATTRIBUTE} = :ws_counter' if workspace_values else '')
         ),
         'ExpressionAttributeNames': {'#field': field},
         'ExpressionAttributeValues': {
@@ -732,6 +839,7 @@ def _counter_request(pk: str, sk: str, field: str, increment: int) -> _UpdateReq
             ':zero': 0,
             ':now': now.isoformat(),
             **metric_type_values,
+            **workspace_values,
             **floor_value,
         },
         **conditional,
@@ -762,12 +870,15 @@ def _average_request(pk: str, sk: str, value: Decimal, sign: int) -> _UpdateRequ
     may not.
     """
     now = datetime.now(UTC)
+    scope = _scope()
+    workspace_values = {':ws_counter': workspace_counter_partition(scope)} if scope is not None else {}
     return {
-        'Key': {'pk': pk, 'sk': sk},
+        'Key': {'pk': metric_partition(scope, pk), 'sk': sk},
         'UpdateExpression': (
             'SET #sum = if_not_exists(#sum, :zero) + :val, '
             '#count = if_not_exists(#count, :zero) + :one, '
             'updated_at = :now'
+            + (f', {WORKSPACE_COUNTER_ATTRIBUTE} = :ws_counter' if workspace_values else '')
         ),
         'ExpressionAttributeNames': {'#sum': 'sum', '#count': 'count'},
         'ExpressionAttributeValues': {
@@ -775,11 +886,12 @@ def _average_request(pk: str, sk: str, value: Decimal, sign: int) -> _UpdateRequ
             ':one': sign,
             ':zero': Decimal('0'),
             ':now': now.isoformat(),
+            **workspace_values,
         },
     }
 
 
-def update_counter(pk: str, sk: str, field: str, increment: int = 1) -> CounterWrite:
+def update_counter(pk: str, sk: str, field: str, increment: int = 1) -> 'CounterWrite':
     """Atomically update a counter in the aggregates table.
 
     Returns HOW the write ended, as one of the three `CounterWrite` outcomes —
@@ -839,7 +951,7 @@ def update_counter(pk: str, sk: str, field: str, increment: int = 1) -> CounterW
     """
     request = _counter_request(pk, sk, field, increment)
     if 'ConditionExpression' not in request:
-        aggregates_table.update_item(**request)
+        _send_update(request)
         return CounterWrite.LANDED
     outcome = _conditional_counter_write(request)
     if outcome is not CounterWrite.LANDED:
@@ -847,7 +959,7 @@ def update_counter(pk: str, sk: str, field: str, increment: int = 1) -> CounterW
     return outcome
 
 
-def _conditional_counter_write(request: _UpdateRequest) -> CounterWrite:
+def _conditional_counter_write(request: _UpdateRequest) -> 'CounterWrite':
     """Send one CONDITIONAL counter request and say how it ended, without logging.
 
     `update_counter`'s refusal classification, split out so the coalesced reversal of a
@@ -855,7 +967,7 @@ def _conditional_counter_write(request: _UpdateRequest) -> CounterWrite:
     for itself how many refusals to report. A non-conditional failure propagates.
     """
     try:
-        aggregates_table.update_item(**request)
+        _send_update(request)
     except ClientError as e:
         if not is_conditional_check_failure(e):
             raise
@@ -927,7 +1039,7 @@ def update_average(pk: str, sk: str, value: Decimal, sign: int = 1) -> bool:
         request['ExpressionAttributeValues'][':floor'] = 1
 
     try:
-        aggregates_table.update_item(**request)
+        _send_update(request)
     except ClientError as e:
         if not conditional or not is_conditional_check_failure(e):
             raise
@@ -974,7 +1086,7 @@ def _day_has_aggregates(date: str) -> bool:
     direction is unchanged, its cause is not silent.
     """
     try:
-        response = aggregates_table.get_item(Key={'pk': DAILY_TOTAL_PK, 'sk': date})
+        response = _get_aggregate({'pk': metric_partition(_scope(), DAILY_TOTAL_PK), 'sk': date})
     except ClientError as e:
         code = (_error_response(e) or {}).get('Error', {}).get('Code', '')  # pragma: no mutate - the fallback is only ever logged; no code is as non-transient as an unknown one
         message = (
@@ -1016,16 +1128,20 @@ def _image_date(item: dict) -> str:
 
 
 def _image_score(item: dict) -> Decimal:
-    """The sentiment score an image contributes to the running average.
+    """The sentiment score an image contributes to the running average (none for the VoC app's own micro-feedback,
+    which counts in no aggregate: `counter_dimensions`).
 
     A score stored as numeric TEXT is read as the number it spells (from a user's report and patch, #600): a processor
     result answered from its idempotency store was serialised by Powertools, which writes a Decimal as a string, so a
     row stored from a replay before the processor's fix (processor/handler.py ``_restored_numbers``) can hold
-    ``sentiment_score`` as S, and an S operand to ``+`` fails the whole TransactWriteItems. Anything else is returned
-    as stored, so text that is not a finite number still fails its own record alone (``_summable_score``).
+    ``sentiment_score`` as S, and an S operand to ``+`` fails the whole TransactWriteItems. Anything that is not a
+    finite number is returned unchanged, so it still fails its own record alone (``_summable_score``): typed as the
+    number its callers sum, as the image's value always was (DynamoDB refuses it, which is that record's failure).
     """
-    stored = item.get('sentiment_score', Decimal('0'))
-    parsed = finite_number_in(stored)
+    if is_app_feedback(item):
+        return Decimal('0')
+    stored = item.get('sentiment_score', Decimal('0'))  # returned as stored unless it is finite numeric text
+    parsed = finite_number_in(stored)   # (shared/dynamo_values.py: the one rule, Problem Analysis's too)
     return stored if parsed is None else parsed
 
 
@@ -1113,7 +1229,17 @@ def counter_dimensions(item: dict) -> list[tuple[str, str]]:
     LEGACY_PERSONA_FIELD and `_reverse_a_pre_deploy_persona_row`, which is the whole
     of the compatibility, needs nothing configured, and is deletable once the
     pre-deploy rows have aged out.
+
+    THE VoC APP'S OWN MICRO-FEEDBACK COUNTS NOWHERE (7.66.00, shared/app_feedback_tag.py): an item tagged
+    ``voc_app`` is feedback about this tool, never about the customer's product (TENETS.md tenet 1), so it
+    contributes no counter here and no score to the average (`_image_score`). Both directions read this one
+    function, so an edit that adds the tag takes the item's counters back out (the MODIFY's decrements are every
+    counter the old image held) and one that removes it counts the item from then on. It still keeps its day's
+    SENTINEL: one field of the daily total's row that no reader sums (`APP_FEEDBACK_SENTINEL_FIELD`, never
+    `count`), so `_day_has_aggregates` sees a day of micro-feedback alone as live, as it does every other day.
     """
+    if is_app_feedback(item):
+        return [(DAILY_TOTAL_PK, APP_FEEDBACK_SENTINEL_FIELD)]
     source_platform = item.get('source_platform', 'unknown')
     category = item.get('category', 'other')
     sentiment_label = item.get('sentiment_label', 'neutral')
@@ -1141,7 +1267,7 @@ def counter_dimensions(item: dict) -> list[tuple[str, str]]:
     # Urgency counts (for alerts) — only urgent items have a row at all, so a
     # non-high item must not write one in either direction.
     if urgency == 'high':
-        dimensions.append(('METRIC#urgent', 'count'))
+        dimensions.append((URGENT_PK, 'count'))
 
     # Category + sentiment combo
     dimensions.append((f'METRIC#category_sentiment#{category}#{sentiment_label}', 'count'))
@@ -1273,7 +1399,7 @@ def counter_keys(item: dict, date: str) -> set[tuple[str, str, str]]:
 
 def apply_counter_keys(
     keys: set[tuple[str, str, str]], sign: int,
-) -> tuple[int, dict[tuple[str, str, str], CounterWrite]]:
+) -> tuple[int, dict[tuple[str, str, str], 'CounterWrite']]:
     """Move every named counter by `sign`.
 
     The ONE place a counter key is unpacked into an `update_counter` call, so
@@ -1307,7 +1433,7 @@ def apply_counter_keys(
 
 def counter_transaction_items(
     keys: set[tuple[str, str, str]],
-) -> list[TransactWriteItemTypeDef]:
+) -> 'list[TransactWriteItemTypeDef]':
     """Every named counter's INCREMENT, as `TransactWriteItems` entries.
 
     `apply_counter_keys`' counterpart for the transactional path, and it is a
@@ -1344,7 +1470,7 @@ def counter_transaction_items(
             for pk, date, field in sorted(keys)]
 
 
-def _counter_transaction_item(pk: str, sk: str, field: str, increment: int = 1) -> TransactWriteItemTypeDef:
+def _counter_transaction_item(pk: str, sk: str, field: str, increment: int = 1) -> 'TransactWriteItemTypeDef':
     """One counter INCREMENT as a `TransactWriteItems` entry.
 
     The same request `update_counter` issues on its own — `_counter_request` builds
@@ -1370,7 +1496,7 @@ def _counter_transaction_item(pk: str, sk: str, field: str, increment: int = 1) 
                        **_counter_request(pk, sk, field, increment)}}
 
 
-def _average_transaction_item(pk: str, sk: str, value: Decimal, count: int = 1) -> TransactWriteItemTypeDef:
+def _average_transaction_item(pk: str, sk: str, value: Decimal, count: int = 1) -> 'TransactWriteItemTypeDef':
     """The running average's INCREMENT half as a `TransactWriteItems` entry.
 
     `value` is the score sum and `count` the number of scored items it adds: 1 for one
@@ -1398,7 +1524,7 @@ def _average_transaction_item(pk: str, sk: str, value: Decimal, count: int = 1) 
     return {'Update': {'TableName': AGGREGATES_TABLE, **request}}
 
 
-def _claimed_transaction(dedupe_key: str, items: list[TransactWriteItemTypeDef]) -> bool:
+def _claimed_transaction(dedupe_key: str, items: 'list[TransactWriteItemTypeDef]') -> bool:
     """Apply `items` and claim `dedupe_key`, together or not at all.
 
     🔑 THE WHOLE OF THE IDEMPOTENCY, and it is one request. The marker's `Put` carries
@@ -1460,6 +1586,7 @@ def _claimed_transaction(dedupe_key: str, items: list[TransactWriteItemTypeDef])
     batch is applied one record at a time, deliberately, since the alternative would
     make one poison record fail every other record's writes with it.
     """
+    _check_transaction(items)
     for attempt in range(TRANSACT_WRITE_ATTEMPTS):
         now = int(datetime.now(UTC).timestamp())
         try:
@@ -1535,7 +1662,9 @@ def _cancellation_reasons(error: ClientError) -> list | None:
 
     None whenever the response is not a cancellation or its reasons cannot be
     read; both predicates built on this answer False in that case (see each for
-    why that is the safe direction).
+    why that is the safe direction). The raw entries, not `shared.aws.cancellation_codes`,
+    on purpose: `_conflicted` tells an unreadable entry (a veto) from a fine one
+    (`NO_CANCELLATION_REASON`), which that reader folds together.
     """
     response = _error_response(error)
     if response is None:
@@ -1573,7 +1702,7 @@ def _claim_was_refused(error: ClientError) -> bool:
     if reasons is None:
         return False
     first = reasons[0]
-    return isinstance(first, Mapping) and first.get('Code') == 'ConditionalCheckFailed'
+    return isinstance(first, Mapping) and first.get('Code') == CONDITION_FAILED
 
 
 def _conflicted(error: ClientError) -> bool:
@@ -1626,7 +1755,7 @@ def _conflicted(error: ClientError) -> bool:
 
 
 def _reverse_a_pre_deploy_persona_row(
-    item: dict, outcomes: dict[tuple[str, str, str], CounterWrite],
+    item: dict, outcomes: dict[tuple[str, str, str], 'CounterWrite'],
 ) -> int:
     """Bring down the persona row an item's PRE-DEPLOY insert really created.
 
@@ -1865,6 +1994,26 @@ def process_new_feedback(item: dict, dedupe_key: str | None = None) -> bool:
 # for a date at or after it cannot win the condition, so it is skipped — after the
 # first few arrivals of a container's life, the watermark costs no write at all.
 _known_earliest_date: str | None = None
+# The same per workspace (its own watermark, `WS#{ws}#METRIC#meta`), by workspace id; emptied when it grows past
+# `_MAX_KNOWN_WORKSPACES`, which only costs a refused write per workspace.
+_known_workspace_earliest: dict[str, str] = {}
+_MAX_KNOWN_WORKSPACES = 1024
+
+
+def _known_earliest(scope: WorkspaceScope | None) -> str | None:
+    return _known_earliest_date if scope is None else _known_workspace_earliest.get(scope.ws)
+
+
+def _remember_earliest(scope: WorkspaceScope | None, date: str | None) -> None:
+    global _known_earliest_date
+    if scope is None:
+        _known_earliest_date = date
+        return
+    if date is None:
+        return
+    if len(_known_workspace_earliest) >= _MAX_KNOWN_WORKSPACES:
+        _known_workspace_earliest.clear()
+    _known_workspace_earliest[scope.ws] = date
 
 
 def lower_earliest_date(date: str) -> None:
@@ -1875,27 +2024,29 @@ def lower_earliest_date(date: str) -> None:
     update — set when absent or when `date` is earlier — so concurrent arrivals
     converge on the minimum. A refused condition is the common, benign outcome;
     its `ALL_OLD` response tells this container the stored date so later arrivals
-    skip the write.
+    skip the write. A workspace's record lowers the workspace's own watermark
+    (see "Two paths"), never the deployment's.
 
     Any OTHER failure propagates: the record is then retried by the batch
     processor, and this runs before the counters, so nothing is half-applied.
     """
-    global _known_earliest_date
     if parse_iso_date(date) is None:
         return
-    if _known_earliest_date is not None and date >= _known_earliest_date:
+    scope = _scope()
+    known = _known_earliest(scope)
+    if known is not None and date >= known:
         return
-    request = lower_watermark_request(date, now_iso())
+    request = lower_watermark_request(date, now_iso(), scope)
     try:
-        aggregates_table.update_item(**request)
+        _send_update(request)
     except ClientError as e:
         if not is_conditional_check_failure(e):
             raise
         response = _error_response(e) or {}
         stored = earliest_date_from_item(response.get('Item'))
-        _known_earliest_date = stored if stored is not None else _known_earliest_date
+        _remember_earliest(scope, stored if stored is not None else known)
         return
-    _known_earliest_date = date
+    _remember_earliest(scope, date)
 
 
 @tracer.capture_method
@@ -1926,8 +2077,10 @@ def process_deleted_feedback(item: dict) -> bool:
 def process_modified_feedback(old_item: dict, new_item: dict) -> int | None:
     """Move an item between buckets after an in-place edit.
 
-    The ingestion path cannot emit MODIFY (`processor/handler.py` writes with a
-    single `put_item`), but the Data Explorer's `PUT /data-explorer/feedback`
+    The ingestion path writes a new item with a single `put_item`; its in-place
+    writes (an issue refresh, a CSV correction, and since follow-up d a re-upload's
+    `also_in_files` link, which changes no counted field and so writes nothing
+    here) and the Data Explorer's `PUT /data-explorer/feedback`
     edits records in place and its allowlist includes `category`,
     `sentiment_label`, `sentiment_score` and `urgency` — four of the dimensions
     `counter_dimensions` buckets on. So MODIFY is not hypothetical, and skipping
@@ -2254,6 +2407,70 @@ def _dedupe_key(record: DynamoDBRecord) -> str | None:
     return f'aggregator#stream#{event_id}' if isinstance(event_id, str) and event_id else None
 
 
+def _stream_partition_key(raw: object) -> object:
+    """The record's item `pk`, read from the EVENT (`Keys`, else either image), as `_event_name` reads its
+    name: the attribute-value shape `{'S': '…'}`; None when the record carries none."""
+    if not isinstance(raw, Mapping):
+        return None
+    stream = raw.get('dynamodb')
+    if not isinstance(stream, Mapping):
+        return None
+    for part in ('Keys', 'NewImage', 'OldImage'):
+        image = stream.get(part)
+        value = image.get('pk') if isinstance(image, Mapping) else None
+        if isinstance(value, Mapping) and isinstance(value.get('S'), str):
+            return value['S']
+    return None
+
+
+def record_scope(raw: object) -> tuple[bool, WorkspaceScope | None]:
+    """`(refused, scope)` of a stream record, by its item's `pk` (see "Two paths").
+
+    `WS#{ws}#…` is that workspace's record; any other key the deployment's (`scope` None); a key that starts `WS#`
+    but names no workspace is refused: never counted deployment-wide, where every workspace's item would then sit.
+    """
+    pk = _stream_partition_key(raw)
+    if not is_workspace_key(pk):
+        return False, None
+    try:
+        return False, scope_from_key(pk)
+    except ValueError:
+        return True, None
+
+
+def _skip_unscoped_workspace_record() -> dict:
+    """A record whose `pk` starts `WS#` but names no workspace: counted (`WORKSPACE_SKIPPED_METRIC`) and left alone,
+    no data version moved."""
+    logger.warning("Skipping a feedback record whose key starts WS# but names no workspace")
+    metrics.add_metric(name=WORKSPACE_SKIPPED_METRIC, unit="Count", value=1)
+    return {"status": "skipped", "reason": "unscoped workspace key"}
+
+
+def _is_migration_record(raw: object) -> bool:
+    """Whether the raw stream record is the migration's own insert or modify (shared/migration_writes.py), read
+    from the event's shape (its ``eventName`` and ``dynamodb`` images), as ``record_scope`` reads its key."""
+    if not isinstance(raw, Mapping):
+        return False
+    stream = raw.get('dynamodb')
+    images = stream if isinstance(stream, Mapping) else {}
+    return is_migration_write(raw.get('eventName'), images.get('NewImage'), images.get('OldImage'))
+
+
+def _skip_migration_write() -> dict:
+    """The migration's own insert or modify: counted (``MIGRATION_WRITE_METRIC``) and left alone, no counter and no
+    data version moved."""
+    metrics.add_metric(name=MIGRATION_WRITE_METRIC, unit="Count", value=1)
+    return {"status": "skipped", "reason": "the migration's own write"}
+
+
+def _skip_inactive_workspace_record(scope: WorkspaceScope) -> dict:
+    """A record of a workspace that is not active: counted (`INACTIVE_WORKSPACE_METRIC`) and left alone, no counter
+    and no data version moved (its hard delete removes the workspace's counters)."""
+    logger.info("Skipping a feedback record of a workspace that is not active", extra={"workspace_id": scope.ws})
+    metrics.add_metric(name=INACTIVE_WORKSPACE_METRIC, unit="Count", value=1)
+    return {"status": "skipped", "reason": "workspace not active"}
+
+
 def record_handler(record: DynamoDBRecord) -> dict:
     """Process a single DynamoDB Stream record.
 
@@ -2269,10 +2486,36 @@ def record_handler(record: DynamoDBRecord) -> dict:
     "a rebucket was attempted": `process_modified_feedback` returns writes that
     landed, and an edit whose every write was refused by its condition moved nothing
     while still being separately visible as REFUSED_METRIC.
+
+    A workspace's record (`pk` `WS#{ws}#…`) does all of this in that workspace's counters
+    (see "Two paths"); a `WS#` key naming no workspace is skipped and counted, and so is a record of a workspace that
+    is not active (`workspace_active`).
     """
     event_name = _event_name(record)
     logger.info(f"Processing record: event_name={event_name}")
 
+    if _is_migration_record(getattr(record, 'raw_event', None)):
+        return _skip_migration_write()
+    refused, scope = record_scope(getattr(record, 'raw_event', None))
+    if refused:
+        return _skip_unscoped_workspace_record()
+    if scope is not None and not workspace_active(scope):
+        return _skip_inactive_workspace_record(scope)
+    with in_scope(scope):
+        return _handle_record(record, event_name)
+
+
+def _mark_data_changed() -> None:
+    """This batch changed the scope's feedback: its data_version is bumped once after the batch."""
+    scope = _scope()
+    if scope is None:
+        data_changed.mark()
+    else:
+        data_changed.mark(scope)
+
+
+def _handle_record(record: DynamoDBRecord, event_name: str | None) -> dict:
+    """`record_handler`'s body, in the record's scope."""
     if event_name not in ('INSERT', 'REMOVE', 'MODIFY'):
         logger.info(f"Skipping unrecognized event: {event_name}")
         return {"status": "skipped", "reason": "unrecognized event"}
@@ -2285,8 +2528,8 @@ def record_handler(record: DynamoDBRecord) -> dict:
         logger.warning("Skipping a test response's stream record: test responses are never counted")
         return {"status": "skipped", "reason": "test response"}
     # Every recognized record is a feedback-table write the read routes can see (a list
-    # shows text a counter never moves on), so the batch bumps data_version once.
-    data_changed.mark()
+    # shows text a counter never moves on), so the batch bumps data_version once (per scope).
+    _mark_data_changed()
 
     if event_name == 'REMOVE':
         return _handle_remove(record, old_image)
@@ -2356,7 +2599,7 @@ class _Skipped:
     result: dict
 
 
-def _removal_to_reverse(record: DynamoDBRecord, old_image: dict[str, Any] | None) -> dict | _Skipped:
+def _removal_to_reverse(record: DynamoDBRecord, old_image: dict[str, Any] | None) -> 'dict | _Skipped':
     """The deserialized image a REMOVE reverses, or the skip result it ends with instead.
 
     Shared by the one-record path (`_handle_remove`) and the coalesced run
@@ -2488,7 +2731,7 @@ def _plan_removal(plan: _PlannedReversal) -> None:
     """`record_handler` + `_handle_remove` for one REMOVE, up to its first write."""
     record = plan.record
     logger.info("Processing record: event_name=REMOVE")
-    data_changed.mark()
+    _mark_data_changed()
     stream = record.dynamodb
     item = _removal_to_reverse(record, stream.old_image if stream else None)
     if isinstance(item, _Skipped):
@@ -2565,7 +2808,7 @@ def _decrement_for_each(pk: str, date: str, field: str, plans: list[_PlannedReve
             plan.fail()
 
 
-def _decrement_together(pk: str, date: str, field: str, count: int) -> CounterWrite | None:
+def _decrement_together(pk: str, date: str, field: str, count: int) -> 'CounterWrite | None':
     """`count` decrements of one counter as ONE conditional request, or None to send them one by one.
 
     LANDED and ROW_ABSENT are every decrement's outcome (see the section comment);
@@ -2631,7 +2874,7 @@ def _reverse_average_together(date: str, scores: list[Decimal]) -> bool:
     request['ExpressionAttributeValues'][':one'] = -len(scores)
     request['ExpressionAttributeValues'][':floor'] = len(scores)
     try:
-        aggregates_table.update_item(**request)
+        _send_update(request)
     except (ClientError, BotoCoreError):
         return False
     return True
@@ -2691,7 +2934,7 @@ def _plan_arrival(plan: _PlannedArrival) -> None:
     """`record_handler` + `_handle_insert` for one INSERT, up to its writes."""
     record = plan.record
     logger.info("Processing record: event_name=INSERT")
-    data_changed.mark()
+    _mark_data_changed()
     stream = record.dynamodb
     new_image = stream.new_image if stream else None
     if not new_image:
@@ -2746,14 +2989,14 @@ def _arrival_groups(plans: list[_PlannedArrival]) -> list[list[_PlannedArrival]]
     return groups
 
 
-def _summed_counter_items(counts: Counter[tuple[str, str, str]]) -> list[TransactWriteItemTypeDef]:
+def _summed_counter_items(counts: Counter[tuple[str, str, str]]) -> 'list[TransactWriteItemTypeDef]':
     """One increment per distinct counter, by the number of the group's records that move it."""
     keys = set(counts)
     return [_counter_transaction_item(pk, date, field, counts[(pk, date, field)])
             for pk, date, field in sorted(keys)]
 
 
-def _summed_average_item(date: str, scores: list[Decimal]) -> TransactWriteItemTypeDef:
+def _summed_average_item(date: str, scores: list[Decimal]) -> 'TransactWriteItemTypeDef':
     """One day's scores as ONE average increment, summed in DynamoDB's own decimal context.
 
     That context traps rounding, so the sum is exactly what the row would reach one score
@@ -2764,7 +3007,7 @@ def _summed_average_item(date: str, scores: list[Decimal]) -> TransactWriteItemT
     return _average_transaction_item(SENTIMENT_AVG_PK, date, total, count=len(scores))
 
 
-def _arrival_group_items(group: list[_PlannedArrival]) -> list[TransactWriteItemTypeDef]:
+def _arrival_group_items(group: list[_PlannedArrival]) -> 'list[TransactWriteItemTypeDef]':
     """The group's transaction: every claim FIRST (so index i is record i), then the summed rows."""
     now = int(datetime.now(UTC).timestamp())
     claims = [dedupe_claim_item(IDEMPOTENCY_TABLE, plan.dedupe_key, now) for plan in group]
@@ -2788,7 +3031,7 @@ def _refused_claims(error: ClientError, claims: int) -> set[int]:
     """
     reasons = _cancellation_reasons(error) or []
     return {index for index, reason in enumerate(reasons[:claims])
-            if isinstance(reason, Mapping) and reason.get('Code') == 'ConditionalCheckFailed'}
+            if isinstance(reason, Mapping) and reason.get('Code') == CONDITION_FAILED}
 
 
 def _arrival_applied(plan: _PlannedArrival) -> None:
@@ -2821,8 +3064,10 @@ def _apply_alone(plan: _PlannedArrival) -> None:
 
 def _send_arrival_group(group: list[_PlannedArrival]) -> ClientError | None:
     """Send the group's transaction; the cancellation it met, or None when it committed."""
+    items = _arrival_group_items(group)
+    _check_transaction(items)
     try:
-        aggregates_table.meta.client.transact_write_items(TransactItems=_arrival_group_items(group))
+        aggregates_table.meta.client.transact_write_items(TransactItems=items)
     except ClientError as error:
         return error
     return None
@@ -2873,12 +3118,26 @@ def apply_arrivals(plans: list[_PlannedArrival]) -> None:
 _COALESCED_EVENTS = ('INSERT', 'REMOVE')
 
 
-def _run_kind(raw: object) -> str | None:
-    """The event a record joins a run of (INSERT or REMOVE), or None for one handled alone."""
-    if not isinstance(raw, Mapping):
+def _run_kind(raw: object) -> tuple[str, WorkspaceScope | None] | None:
+    """The run a record joins: its event (INSERT or REMOVE) AND its scope, so a run never mixes the deployment's
+    records with a workspace's, nor two workspaces' (see "Two paths"). None for a record handled alone (a `WS#` key
+    naming no workspace too, and a record of a workspace that is not active or whose status cannot be read:
+    `record_handler` skips the first two and fails the third, so none joins a run's transaction)."""
+    if not isinstance(raw, Mapping) or _is_migration_record(raw):  # the migration's own write: handled alone, skipped
         return None
+    refused, scope = record_scope(raw)
     name = raw.get('eventName')
-    return name if name in _COALESCED_EVENTS else None
+    if refused or name not in _COALESCED_EVENTS:
+        return None
+    if scope is not None:
+        try:
+            if not workspace_active(scope):
+                return None
+        except (BotoCoreError, ClientError):
+            # Handled alone: `record_handler` reads the status again (a failed read is never cached) and fails this
+            # one record, not the whole batch.
+            return None
+    return name, scope
 
 
 class _RunCoalescingProcessor(BatchProcessor):
@@ -2888,19 +3147,21 @@ class _RunCoalescingProcessor(BatchProcessor):
     exactly as before. INSERT runs are joined only when the dedupe table is configured
     (their exactly-once claim is what the joint transaction carries). A run reports each
     record as the one-record path would: success with the same result dict, or failure
-    with the exception that stopped it.
+    with the exception that stopped it. A run is one scope's (`_run_kind`), applied in it.
     """
 
     def process(self) -> list[tuple]:
         results: list[tuple] = []
-        for kind, group in groupby(self.records, key=_run_kind):
+        for run_key, group in groupby(self.records, key=_run_kind):
             run = list(group)
-            if kind == 'REMOVE' and len(run) > 1:
-                results.extend(self._reverse_run(run))
-            elif kind == 'INSERT' and len(run) > 1 and IDEMPOTENCY_TABLE:
-                results.extend(self._arrival_run(run))
-            else:
-                results.extend(self._process_record(record) for record in run)
+            kind, scope = run_key if run_key is not None else (None, None)
+            with in_scope(scope):
+                if kind == 'REMOVE' and len(run) > 1:
+                    results.extend(self._reverse_run(run))
+                elif kind == 'INSERT' and len(run) > 1 and IDEMPOTENCY_TABLE:
+                    results.extend(self._arrival_run(run))
+                else:
+                    results.extend(self._process_record(record) for record in run)
         return results
 
     def _reverse_run(self, run: list[dict]) -> list[tuple]:
@@ -2934,7 +3195,7 @@ class _RunCoalescingProcessor(BatchProcessor):
         apply_arrivals(plans)
         return [self._report(plan) for plan in plans]
 
-    def _report(self, plan: _PlannedReversal | _PlannedArrival) -> tuple:
+    def _report(self, plan: '_PlannedReversal | _PlannedArrival') -> tuple:
         if plan.error is not None:
             return self.failure_handler(record=plan.record, exception=plan.error)
         return self.success_handler(record=plan.raw, result=plan.result)
@@ -2942,7 +3203,8 @@ class _RunCoalescingProcessor(BatchProcessor):
 
 processor = _RunCoalescingProcessor(event_type=EventType.DynamoDBStreams)
 
-# One data_version bump per stream batch that carried a feedback write (docs/caching.md).
+# One data_version bump per stream batch that carried a feedback write (docs/caching.md): the
+# deployment's for its records, each workspace's own (`WS#{ws}#METRIC#meta`) for that workspace's.
 data_changed = BatchBump(bump_data_version)
 
 

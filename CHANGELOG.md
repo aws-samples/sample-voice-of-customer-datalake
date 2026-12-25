@@ -17,6 +17,280 @@ the platform package version.
 
 ## [Unreleased]
 
+## [8.00.00] - 2026-12-24
+
+Workspaces: one deployment serves many teams or customers, each with its own data, settings, members and credentials.
+The release also adds autonomous engineering agents, talking to personas by voice, the Validate step, persona focus
+groups, the prototype builder and the import wizard, and makes us-east-1 the default region for a new deployment.
+**Major:** it re-keys two feedback indexes, so it cannot be deployed over an existing stack in one update, and it
+changes an account-wide Bedrock setting by default. Read the Upgrade notes before deploying over 7.09.05 or earlier.
+
+### Added
+
+- **Workspaces** ([multi-workspace.md](docs/multi-workspace.md)): one deployment holds many workspaces in the same
+  tables, buckets and Lambdas (the pool model). Inside a workspace every DynamoDB key starts with `WS#{ws}#`, every S3
+  object sits under `ws/{ws}/`, and the app's addresses are `/workspace/{slug}/…`. A person who belongs to several
+  workspaces chooses one in the workspace picker. Isolation is enforced in code, on the API and MCP as well as in
+  the web app. A new deployment starts on workspaces with no flag needed: a platform admin who signs in first is asked
+  to create one.
+- **Platform admins and the platform console:** the Cognito group `platform-admins` creates workspaces, lists every
+  workspace in Administration → Workspaces → All workspaces, and can enter any workspace as its admin. Each entry is
+  audited, and so is each grant and revoke of the group (`PUT /users/{username}/platform-admin`). Platform admins also
+  set what every workspace shares: the default theme and the operational alerts.
+- **Members and roles per workspace:** a person is a viewer, an editor or an admin in each workspace, with a different
+  role in each. The deployment's `admins` group grants nothing inside a workspace. Workspace admins add people by email
+  on the Members page, change roles and remove members, and any member can leave. With `-c emailFrom`, an existing
+  account added to a workspace gets one notice email. Deleting a user first removes their memberships, each audited.
+- **Configuration per workspace** ([multi-workspace.md → Per-workspace configuration](docs/multi-workspace.md#per-workspace-configuration)):
+  brand, categories, dimensions, source profiles, category access, model picks, which plugins run (Workspace settings →
+  Plugins, within what the deployment offers), Radar with its own Exa key, memory, conversations, logs, MCP tokens,
+  feedback forms and boards, review links, the Documents Library, company context and design references, the email
+  intake and the Data Explorer. The S3 import stays deployment-wide, and its API serves a workspace's own files. A
+  workspace's general agents and workflows are its own and run in it.
+- **Credentials per workspace** ([multi-workspace.md → Credentials](docs/multi-workspace.md#credentials)): one SSM
+  Parameter Store SecureString per plugin, `/voc/ws/{ws}/credentials/{plugin}`, standard tier, encrypted with the
+  deployment's KMS key and made by the plugin's first save. The deployment's shared Secrets Manager secret is
+  unchanged.
+- **Workspace export** ([multi-workspace.md → Export and delete](docs/multi-workspace.md#export-and-delete)):
+  workspace admins export the whole workspace as one ZIP (JSONL per entity, the workspace's objects and a
+  `manifest.json` of what it holds and leaves out), downloaded through an audited 15-minute link for 7 days. Members'
+  conversations, personal memories and credentials are never exported.
+- **Project import into a workspace** ([project-export.md](docs/project-export.md)): the operator script
+  `project-import.py` takes `--workspace <id or slug>` and writes a bundle's projects into that active workspace, its
+  owner an editor or admin there and its members kept only if they belong to it. On a deployment on workspaces an
+  import without `--workspace` is refused before anything is written, and `--workspace` on one that is not is refused
+  too (its app would never show those projects).
+- **Workspace hard delete**, on by default: Workspace settings → Delete workspace offers an export first, needs the
+  slug typed and a legal basis, and removes everything in the workspace, with a tombstone per deleted item, after a
+  21-minute fence during which a platform admin can cancel it. `-c workspaceHardDelete=false` turns it off (the
+  request then answers 403).
+- **Trial workspaces** ([multi-workspace.md → Trial workspaces](docs/multi-workspace.md#trial-workspaces)): a platform
+  admin creates a trial of 14, 30 or 60 days with a starter pack (forms, categories, people with a role playbook). At
+  its end the trial pauses its plugins and forms and deletes nothing, until a platform admin extends or converts it.
+- **Cost per workspace** ([multi-workspace.md → Cost per workspace](docs/multi-workspace.md#cost-per-workspace)):
+  every Bedrock call is counted to its workspace, and a daily rollup gives platform admins an estimate from list prices
+  in Administration → Workspaces → Costs. It is an estimate, never a bill.
+- **The migration into `default`** ([multi-workspace.md → The migration into default](docs/multi-workspace.md#the-migration-into-default-3h-m0-to-m4)):
+  operator scripts in `voc-datalake/scripts/workspaces/` move an existing deployment's own data into a workspace named
+  Default, whose members are the deployment's people with the roles they had. Every command is a dry run until
+  `--apply`, and nothing runs from the app or by itself.
+- **Autonomous engineering agents**, deployed by default
+  ([autonomous-engineering.md](docs/autonomous-engineering.md)): connect a GitHub or GitLab repository, and agents
+  (builder, fixer, reviewers, gate runner, coach and more) turn an issue into a reviewed pull request. Each agent runs in
+  its own Amazon Bedrock AgentCore Runtime session behind deterministic quality gates, review rounds and a person's go,
+  and a person always merges. They run on the native harness or on Kiro CLI, on the model chosen per role or per run,
+  Claude Fable 5.2 included. Nothing costs anything until an administrator connects a repository and starts a run.
+  `-c engineeringAgents=false` leaves them out.
+- **Engineering connections:** an in-app GitHub App flow, a fine-grained token for one repository, and work on any
+  public GitHub repository, read only or through a fork (Agents → Connections). A connected repository can also feed
+  the GitHub Issues source.
+- **The engineering run workspace and registry:** each run has a live page at `/agents/engineering/<run>` with its
+  flow, its agents' sessions, steering and an inspector; the Registry composes every role's card; a library of 30
+  skills is read on demand; and the cards, skills, flows, gates and agent images are files in
+  `voc-datalake/templates/orchestration/`, checked by `npm run orchestration:validate`.
+- **The code knowledge base** ([code-knowledge-base.md](docs/code-knowledge-base.md)): the engineering agents' index of
+  a repository at each commit (tree-sitter, 16 languages), and knowledge packs an administrator approves or rejects.
+- **Cross-run Learn**, weekly by default (`-c engineeringCrossRunLearn=weekly|off`): once a week each flow's runs of
+  the last 28 days are read for recurring failures, times and costs, within the flow's budget. Lessons and skill changes
+  are only proposed and wait for an administrator.
+- **Talk to the personas by voice**, on by default where Amazon Nova Sonic runs: us-east-1, us-west-2, eu-north-1 and
+  ap-northeast-1 ([voice-personas.md](docs/voice-personas.md)). Press **Talk** on a persona and interview it out loud
+  in your language. It answers in a synthetic voice, grounded in its profile and in reviews it cites, and the transcript
+  is saved as a project document. **Talk it through** on the Product tab interviews the product team. The deployment
+  has 3,000 minutes a month (`voiceMonthlyMinutes`), with per-session and daily limits. `-c voicePersonas=false`
+  leaves it out.
+- **Persona focus groups** ([project-workspace.md → Persona focus groups](docs/project-workspace.md#persona-focus-groups)):
+  2 to 6 personas discuss a topic over up to 3 rounds, each citing reviews from its own evidence, and the synthesis can
+  be saved as a document. It is always marked synthetic, never feedback.
+- **A persona's evidence refreshed without regenerating it**
+  ([persona-generation.md](docs/persona-generation.md#refreshing-a-personas-evidence-no-regeneration)): the newest
+  matching reviews are added to a persona's evidence, and the persona says how many new ones it does not hold yet.
+- **The Product tab's sources** ([project-workspace.md → Product tab](docs/project-workspace.md#product-tab)): files
+  (PDF, Word, PowerPoint), public links, typed answers and voice interviews become the product's sources. An extract
+  proposes each field of the product description with citations, and nothing is written until a person accepts it.
+- **Validate** ([project-workspace.md → Validate](docs/project-workspace.md#validate)): test a prototype against the
+  PRD's success criteria, with personas (synthetic) and with real testers inside the prototype, then decide from a
+  report that judges each criterion on real testers only.
+- **The prototype builder** ([prototype-builder.md](docs/prototype-builder.md)): revise a prototype from the
+  assistant's chat bubble as a previewed draft, pick tester pins into a revision, restore an earlier version, and add a
+  skippable guided walkthrough.
+- **The document canvas** ([document-canvas.md](docs/document-canvas.md)): each project document is a page with an
+  outline and its evidence, edited in place (blocks, a "/" menu, Markdown shortcuts). Every save is a new version.
+  **Revise from comments** turns review comments into a new version, and the Review menu's persona review asks the
+  company personas when the project has none.
+- **Feedback form reports** ([feedback-forms.md → Report](docs/feedback-forms.md#report)): an event feedback template,
+  "Ask why when the score is low" with skip rates, and a report per form (KPIs, segments of at least 5, heatmaps,
+  themes with real quotes, an optional AI summary, a one-page PDF) with a comparison across forms.
+- **The import wizard** ([import-wizard.md](docs/import-wizard.md)): Data sources → Import a file takes a CSV, TSV,
+  JSON or Excel file, says what each column holds, and imports it once a person confirms. A survey export becomes an
+  imported form.
+- **In-app micro-feedback**, off by default ([micro-feedback.md](docs/micro-feedback.md)): a thumbs up or down and
+  "What's missing?" after key actions, sent to a feedback form you choose and left out of the dashboards.
+- **Role playbooks** ([playbooks.md](docs/playbooks.md)): a first week on Home for a product manager, a Scrum master,
+  QA or engineering, with steps ticked from real activity, and the `playbook` MCP prompt.
+- **The leadership view** ([leadership-view.md](docs/leadership-view.md)): Insights → Leadership counts ideas taken to
+  prototype, validated decisions and cycle times by month or quarter, with the time saved as a labelled estimate.
+- **Bring your own model** ([deployment.md](docs/deployment.md#bring-your-own-model--c-custommodels)):
+  `-c customModels` offers up to four Bedrock models, inference profiles or imported models on the AI surfaces each
+  declares, beside the Claude allowlist. Off by default.
+- **The model check:** the deployment checks which models it can call (each model's agreement, access and quota),
+  and the model pickers, the assistant, plan steps and engineering runs use only models that pass. Administration → AI
+  models shows the result and offers a new check (`GET`/`POST /settings/model/check`); `-c modelCheckEnforce=false`
+  keeps it shown but lets no call read it ([deployment.md](docs/deployment.md)).
+- **Web Reviews methods** ([web-reviews.md → Methods](docs/web-reviews.md#methods)): a review page can be read by the
+  signed AgentCore browser, from the Amazon Bedrock web search cache through an OpenAI GPT model (chosen in
+  Administration → AI models), or as AgentCore Web Search excerpts. **Automatic**, the default, tries them in that
+  order, and each workspace learns from its own runs which method reads each site.
+- **MCP tools** ([mcp.md](docs/mcp.md)): read-only feedback form tools (`forms_list`, `forms_get`,
+  `forms_get_results`, `forms_get_responses`, `forms_get_report`), the Product tab (`product_get`, `product_write`),
+  the Documents Library (`library_search`), the prototype drafts and walkthrough, the leadership view
+  (`insights_get_adoption`) and the engineering runs. A token made inside a workspace acts on that workspace only.
+- **Plan mode** ([assistant-plan-mode.md](docs/assistant-plan-mode.md)): a step can pick among options the user
+  approved, wait for an agent run it started, and import a company's reviews before it builds from them. On the chat
+  page the assistant reads what is set up and running.
+- **Expiring project rows** (`-c enableProjectsTtl=true`, off by default,
+  [deployment.md](docs/deployment.md#enableprojectsttl)): voc-projects expires review links 30 days past their expiry,
+  their routing rows and reviewers' daily rate rows.
+
+### Changed
+
+- **Region** ([deployment.md → Region](docs/deployment.md#region)): us-east-1 is the default region for a new
+  deployment. A new deployment in another region needs `-c region=<that region>`, and an existing deployment stays in
+  the region of its VocCoreStack with no flag. A CDK CLI synth with an account checks this before it builds any stack.
+- **Web search's OpenAI GPT models are always called in us-east-1**, from every app region (IAM, model agreements and
+  requests all point there), and never under `-c inferenceScope=eu`: an EU deployment does not offer the Bedrock web
+  search method, and a page set to it is refused ([eu-deployment.md](docs/eu-deployment.md)).
+- **Administration has eight tabs** ([account-vs-admin.md](docs/account-vs-admin.md)): General, Sources, Taxonomy,
+  Privacy & access, AI models, Workspaces, Engineering agents and System. Each section has its own path,
+  `/admin/<tab>/<section>`, and the Account page's tabs are `/account/<id>`. Across the app a tab, a section or the
+  item open is part of the path, so Back and Forward move between them and a copied link opens the same place.
+- **Privacy by default** ([source-policies.md → Sources without a profile](docs/source-policies.md#sources-without-a-profile)):
+  a new deployment redacts the personal data of every source without a profile, and a new source profile starts at
+  Redact on every deployment. Administration → Privacy & access → Source policies → Sources without a profile sets each
+  scope's default.
+- **Retention windows are a platform setting:** a source's window and its legal basis live in one platform row that
+  every workspace's items take, edited by the deployment's admins through `GET`/`PUT /settings/retention-windows`
+  ([multi-workspace.md → The retention windows' platform home](docs/multi-workspace.md#the-retention-windows-platform-home)).
+- **The feedback indexes** `gsi4-by-feedback-id` and `gsi5-by-channel` are keyed on `gsi4pk` and `gsi5pk` instead of
+  `feedback_id` and `source_channel` ([data-lake-structure.md](docs/data-lake-structure.md)).
+- **MCP tools are named by area** (`feedback_`, `projects_`, `documents_`, …) ([mcp.md](docs/mcp.md)).
+- **Signing out in one browser tab ends the session in the other tabs too.**
+- **The workspace export and delete jobs reserve Lambda concurrency:** `voc-workspace-export` 10 and
+  `voc-workspace-delete` 2, beside the MCP endpoint's 20
+  ([deployment.md](docs/deployment.md#reserved-concurrency-of-the-mcp-endpoint--c-mcpreservedconcurrency)).
+- **The CDK app reads AWS at synth:** to detect the region and the projects' switch (`workspacesNative`) it calls
+  CloudFormation `DescribeStacks` on VocCoreStack and SSM `GetParameter`, with the new dependency
+  `@aws-sdk/client-cloudformation`.
+- **VocCoreStack holds the engineering managed policies of the Agents API and the workspaces API**
+  (`AgentsApiEngineeringPolicy`, `AgentsApiKiroKeyWrites`, `DenyKiroListingWritesPolicy`, `WorkspacesApiJobsPolicy`),
+  which keeps VocApiStack under its resource and policy-size limits.
+- **Docs:** every doc was checked against the code and corrected, and the duplication gate stays at zero clones.
+- **The quality gate on CI** ([CONTRIBUTING.md → Quality gates](CONTRIBUTING.md)): pytest runs in two jobs at once
+  (`validate (py1)`, `validate (py2)`), and `validate (pycov)` combines their coverage and runs the same per-file
+  coverage gate on it, refusing shard data from another tree; the synth-based audit steps and the detector tests run
+  in a `validate (audit)` job of their own. A local `bash scripts/validate.sh` still runs pytest as one step and the
+  audit steps in the test lane. The test suites share what they used to rebuild per test or per file (seeded test
+  worlds, CDK synths, parsed source trees, one botocore data loader), with the same tests and assertions. The dev-mock
+  e2e run (`scripts/mock-e2e.sh`) takes three shards by default, about 6 GB of memory; `MOCK_E2E_SHARDS=1` runs one
+  (about 2.5 GB).
+
+### Deprecated
+
+- The MCP tool names of 7.09.05 and earlier (`list_projects`, `search_feedback`, …) still answer but are no longer
+  listed in `tools/list`; use the new names ([mcp.md](docs/mcp.md)).
+
+### Removed
+
+- The plugin manifest key `infrastructure.ingestor.selfInvoke`: every scheduled ingestor may invoke its own function,
+  and a manifest that still sets the key fails to load ([plugin-architecture.md](docs/plugin-architecture.md)).
+- In-app query links (`?tab=`, `?section=`, `?doc=`, `?view=`, Company's `?tab=mine`) are no longer read; each place
+  is a path instead.
+
+### Fixed
+
+- **A project's delete removes its review links and their comment threads**, each recorded; before, both outlived the
+  project ([document-review.md](docs/document-review.md)).
+- **A fresh install of VocApiStack no longer fails on API Gateway's throttle**: the public routes' request models are
+  created before every route (and deleted after them). Before, CloudFormation created them alongside the root's
+  resources, and the model gave up on a `429 Too Many Requests`, so a first deploy rolled back. Updates were never
+  affected.
+
+### Security
+
+- **Workspace isolation is tested on every route:** each API route is classified as workspace-scoped or not, and the
+  scoped ones answer another workspace's ids with the same 404 as a missing item. A new route that is not classified
+  fails the suite.
+- **The engineering agents are sandboxed:** each session is its own microVM with nothing in and only TCP 443 out, each
+  of its users held to its own allowlist through a proxy, and a person's go before a pull request.
+- **A project-pinned MCP token** gets no feedback form tools, and its feedback reads leave out the stored contact
+  fields (a form submitter's email and name, a form's contact answers, an inbox email's sender).
+
+### Upgrade notes
+
+- **Do not deploy over an existing stack in one update.** The re-key of `gsi4-by-feedback-id` and `gsi5-by-channel`
+  takes four deploys (remove gsi4, add it on `gsi4pk`, remove gsi5, add it on `gsi5pk`), then a backfill of both keys
+  on every stored feedback item; no script ships for it. Until the backfill ends, reads by id and by channel miss the
+  older items ([multi-workspace.md → Upgrading](docs/multi-workspace.md#upgrading)).
+- **The deploy changes an account-wide Bedrock setting.** With the engineering agents on (the default) and outside
+  `-c inferenceScope=eu`, the deploy sets Amazon Bedrock's data retention in the app region to `aws_review` for the
+  whole AWS account, so that Claude Fable 5.2 can run. This affects every application in that account and region:
+  AWS may review prompts and responses for abuse and keep Fable 5.2's request data for up to 30 days, and Bedrock then
+  invokes only models that support the mode. Every model the deployment grants was checked live under `aws_review` in
+  us-west-2 or us-east-1, and the synth warns of what was not (any `-c customModels`, and a region other than those
+  two). The deploy never lowers the setting and leaves it as it is when the stacks are removed.
+  `-c engineeringFableRetention=false` leaves the setting alone (Fable is then refused unless the account is already
+  set); how to set it back is in [deployment.md](docs/deployment.md#engineeringfableretention).
+- **New defaults on an upgrade**, each with its own flag: the engineering agents (`-c engineeringAgents=false`),
+  voice personas in us-east-1, us-west-2, eu-north-1 and ap-northeast-1 (`-c voicePersonas=false`; 3,000 minutes a
+  month, at most about $150), the workspace hard delete (`-c workspaceHardDelete=false`) and the weekly cross-run
+  Learn (`-c engineeringCrossRunLearn=off`). The agents run sessions only once their images are pushed and named
+  (`-c engineeringImages`) and the sessions have a network (`-c engineeringAgentNetwork`, which needs a NAT gateway
+  you pay for) ([deployment.md](docs/deployment.md#engineeringagents)).
+- **Workspaces on an existing deployment:** the deploy detects an existing deployment and keeps `workspacesNative`
+  off, with an info line on VocCoreStack saying so; it keeps working in its own scope as before. Moving it into
+  workspaces is the operator-run [migration into `default`](docs/multi-workspace.md#the-migration-into-default-3h-m0-to-m4);
+  nothing migrates by itself. The deploying credentials need `cloudformation:DescribeStacks` and `ssm:GetParameter`,
+  and a read the synth cannot trust stops it ([deployment.md](docs/deployment.md#workspacesnative)).
+- **Region:** an existing deployment stays where its VocCoreStack is. A new deployment outside us-east-1, and a CI or
+  packaging synth that the CDK CLI runs with an account, needs `-c region=<its region>`. Web search's stack deploys to
+  us-east-1, so an app in another region also needs `npm run cdk:bootstrap -- aws://unknown-account/us-east-1`
+  ([deployment.md → Region](docs/deployment.md#region)).
+- **Add the first platform admin by hand.** An upgraded deployment gets the `platform-admins` group with no member:
+  `aws cognito-idp admin-add-user-to-group --user-pool-id <UserPoolId> --username <user> --group-name platform-admins`.
+  After that a platform admin grants it in Administration → Privacy & access → Users.
+- **The retention windows' move:** right after the first deploy, run
+  `cd voc-datalake && .venv/bin/python scripts/retention/move_windows.py --apply` (a dry run without `--apply`; about
+  20 minutes). Until it has run the daily retention run fails by name and deletes nothing, and uploads, form imports
+  and plugin runs of sources that keep personal data are refused and retried
+  ([deployment.md](docs/deployment.md#source-policies-and-the-retention-worker)).
+- **The review registries' backfill:** deploy, wait for the drain the script names, then run
+  `.venv/bin/python scripts/projects/backfill_review_registries.py --apply` from `voc-datalake/`, even if its dry run
+  says the marker is there. Until then an erasure by email of the deployment fails by name before it deletes anything.
+  `scripts/projects/sweep_deleted_project_reviews.py` removes the review links and threads that projects deleted
+  before the upgrade left behind ([deployment.md](docs/deployment.md)).
+- **Two more one-off backfills**, each a dry run first and then `--apply`, safe to re-run:
+  `scripts/workspaces/plans_registry_backfill.py` (plans approved in a workspace) and
+  `scripts/retention/backfill_ws_counter.py` (workspace counters). Both are in [deployment.md](docs/deployment.md),
+  "Upgrading from 7.09.05 or earlier".
+- **Lambda concurrency:** the account's concurrency quota must be at least 132, or 130 with
+  `-c workspaceHardDelete=false`; otherwise raise it first or lower `-c mcpReservedConcurrency`
+  ([deployment.md](docs/deployment.md#reserved-concurrency-of-the-mcp-endpoint--c-mcpreservedconcurrency)).
+- **New Bedrock models:** Claude Fable 5.2 (engineering agents), Amazon Nova Sonic (voice), and the OpenAI GPT models
+  of web search in us-east-1. Each deploy accepts their model agreements, best effort; Administration → AI models shows
+  what is missing, and `-c modelAgreementRetry=<value>` runs them again. The deploy needs Docker or Finch for the new
+  container images (the engineering checkout cache).
+- **Sources without a profile:** an upgraded deployment keeps personal data for them, as before, until an admin
+  switches the default to Redact. New source profiles start at Redact.
+- **Routed MCP tokens lose the agents tools:** after the move into default, a deployment-wide MCP token routed into
+  default is refused and says to make a new token inside the default workspace. A token made in a workspace is not
+  offered the agents tools that start runs (`agents_run`), so no MCP token can start an agent run after the move; a
+  workspace's admins start runs in the app ([mcp.md](docs/mcp.md)).
+- **Turning the engineering agents off later:** deploy VocProcessingStack and VocApiStack first with
+  `-c engineeringAgents=false --exclusively`, then the rest, because they import policies that VocCoreStack holds
+  ([deployment.md](docs/deployment.md#engineeringagents)).
+- **Bookmarks:** links with `?tab=` or `?section=` are not read (an unknown Administration tab opens General, an
+  unknown Account tab opens Preferences); save the new paths.
+
 ## [7.09.05] - 2026-12-24
 
 A new data lake tenet, D8: each workspace is its own boundary. Tenets only; nothing in the platform changes.

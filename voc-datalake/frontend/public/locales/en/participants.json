@@ -35,14 +35,16 @@
     "queued": "Queued",
     "sending": "Sending",
     "sent": "Sent",
-    "failed": "Failed"
+    "failed": "Failed",
+    "cancelled": "Cancelled"
   },
   "recipientStatus": {
     "queued": "Queued",
     "sent": "Sent",
     "failed": "Failed",
     "skipped_unsubscribed": "Skipped (unsubscribed)",
-    "responded": "Responded"
+    "responded": "Responded",
+    "cancelled": "Cancelled"
   },
   "lists": {
     "intro": "A list groups the people you ask for feedback together. A person can be on several lists.",
@@ -178,6 +180,7 @@
   "errors": {
     "generic": "Something went wrong. Please try again.",
     "forbidden": "You are not allowed to do this.",
+    "adminOnly": "Participants are shared across the deployment, so only an administrator can see people, lists and asks.",
     "notFound": "It no longer exists.",
     "conflict": "Someone with this email already exists.",
     "throttled": "Too many requests. Wait a moment and try again.",
@@ -209,7 +212,6 @@
     "emailOff": "not configured (deploy with an email sender address)",
     "boardLink": "Feedback boards link:",
     "boardOff": "not deployed",
-    "saved": "Saved.",
     "loadFailed": "The participant settings could not be loaded."
   },
   "unsubscribe": {

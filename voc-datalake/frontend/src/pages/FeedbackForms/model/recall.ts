@@ -1,5 +1,5 @@
 /**
- * @fileoverview Recall in a form's texts (docs/feedback-forms.md "Recall"): `{{id}}` or `{{id|fallback}}`
+ * @fileoverview Recall in a form's texts (7.61.00, docs/feedback-forms.md "Recall"): `{{id}}` or `{{id|fallback}}`
  * shows a hidden field's value, or an earlier question's answer, where it stands.
  *
  * ONE grammar, three implementations pinned by `schemas/form-recall-cases.json` (`parse`): lambda/shared/forms_recall.py
@@ -15,8 +15,9 @@
  *
  * @module pages/FeedbackForms/model/recall
  */
-import type { FormV2, HiddenField, I18nText, Question } from './formsV2'
+import type { FormLanguage, FormV2, HiddenField, I18nText, Question } from './formsV2'
 import { isChoice, isMatrix, isScale } from './formsV2'
+import { textIn } from './i18nText'
 
 /** One `{{…}}`: as written, its id and its fallback (both trimmed; '' for none). */
 export interface Placeholder {
@@ -70,6 +71,12 @@ export function renderRecall(text: string, values: Readonly<Record<string, strin
 export const shownAsIds = (text: string): string =>
   text.replace(PLACEHOLDER, (_raw, inner: string) => `[${(inner.split('|')[0] ?? '').trim()}]`)
 
+/** A question's headline or an ending's title in `language` (`''` for none) with each placeholder shown as `[id]`
+ * (`shownAsIds`): how a question or an ending is named everywhere but its own field and what respondents see (Results,
+ * the reports, and the builder's lists, logic targets, menus and summaries; 7.71.03, an ending's title 7.71.04). */
+export const headlineShown = (text: I18nText | undefined, language: FormLanguage): string =>
+  shownAsIds(textIn(text, language))
+
 /** Where a text is, in the builder's terms (validateForm.ts `ProblemLocation`). */
 export interface TextLocation {
   readonly kind: 'welcome' | 'question' | 'ending'
@@ -89,10 +96,14 @@ export interface FormText {
   readonly before?: number
 }
 
-/** The recall texts: the welcome's, each question's headline and subheader, each ending's title and description. */
+/**
+ * The recall texts respondents can be shown: the welcome's (when it is on), each question's headline and subheader,
+ * each ending's title and description. A welcome that is off is never shown, so its texts never block Publish.
+ */
 export function recallTexts(form: FormV2): FormText[] {
+  const welcome = form.welcome.enabled ? (['title', 'description'] as const) : []
   return [
-    ...(['title', 'description'] as const).map((field) => ({ at: { kind: 'welcome' as const, field }, text: form.welcome[field], before: 0 })),
+    ...welcome.map((field) => ({ at: { kind: 'welcome' as const, field }, text: form.welcome[field], before: 0 })),
     ...form.questions.flatMap((q, index) => (['headline', 'subheader'] as const).map((field) =>
       ({ at: { kind: 'question' as const, id: q.id, field }, text: q[field], before: index }))),
     ...form.endings.flatMap((e) => (['title', 'description'] as const).map((field) =>
@@ -106,9 +117,10 @@ const questionText = (q: Question, field: string, text: ShownText, optionIndex?:
 /** A choice's or a matrix's own lists and labels (none for any other type). */
 function listTexts(q: Question): FormText[] {
   if (isChoice(q)) {
+    // (an Other or None row that is off is never shown: its texts never block Publish, 7.66.00)
     return [...q.options.map((option, index) => questionText(q, 'option', option.label, index)),
-      questionText(q, 'other_label', q.other.label), questionText(q, 'other_placeholder', q.other.placeholder),
-      questionText(q, 'none_label', q.none.label)]
+      ...(q.other.enabled ? [questionText(q, 'other_label', q.other.label), questionText(q, 'other_placeholder', q.other.placeholder)] : []),
+      ...(q.none.enabled ? [questionText(q, 'none_label', q.none.label)] : [])]
   }
   if (isMatrix(q)) {
     return [...q.rows.map((row, index) => questionText(q, 'row', row.label, index)),
@@ -130,7 +142,7 @@ function questionOtherTexts(q: Question): FormText[] {
 /** Every text respondents may be shown where recall never works. */
 export function otherTexts(form: FormV2): FormText[] {
   return [
-    { at: { kind: 'welcome', field: 'button_label' }, text: form.welcome.button_label },
+    ...(form.welcome.enabled ? [{ at: { kind: 'welcome' as const, field: 'button_label' }, text: form.welcome.button_label }] : []),
     ...form.questions.flatMap(questionOtherTexts),
     ...form.endings.flatMap((e) => (e.button === undefined ? [] : [
       { at: { kind: 'ending' as const, id: e.id, field: 'button_label' }, text: e.button.label },

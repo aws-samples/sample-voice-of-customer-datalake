@@ -5,9 +5,6 @@ import {
   useState, useCallback,
 } from 'react'
 import type {
-  ProjectDocument,
-} from '../../api/types'
-import type {
   ProjectPersona,
 } from '../../api/projectTypes'
 
@@ -20,50 +17,6 @@ export function useSelectionState() {
     setSelectedPersona,
     editingPersona,
     setEditingPersona,
-  }
-}
-
-export function useDocModalState() {
-  const [showDocModal, setShowDocModal] = useState(false)
-  const [editingDoc, setEditingDoc] = useState<ProjectDocument | null>(null)
-  const [newDocTitle, setNewDocTitle] = useState('')
-  const [newDocContent, setNewDocContent] = useState('')
-
-  const openCreateModal = useCallback(() => {
-    setShowDocModal(true)
-  }, [])
-
-  const openEditModal = useCallback((doc: ProjectDocument) => {
-    setEditingDoc(doc)
-    setNewDocTitle(doc.title)
-    setNewDocContent(doc.content)
-  }, [])
-
-  const closeModal = useCallback(() => {
-    setShowDocModal(false)
-    setEditingDoc(null)
-    setNewDocTitle('')
-    setNewDocContent('')
-  }, [])
-
-  const resetAfterSave = useCallback(() => {
-    setEditingDoc(null)
-    setNewDocTitle('')
-    setNewDocContent('')
-  }, [])
-
-  return {
-    showDocModal,
-    setShowDocModal,
-    editingDoc,
-    newDocTitle,
-    setNewDocTitle,
-    newDocContent,
-    setNewDocContent,
-    openCreateModal,
-    openEditModal,
-    closeModal,
-    resetAfterSave,
   }
 }
 

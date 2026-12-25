@@ -2,10 +2,13 @@
  * @fileoverview Source card component for Settings page.
  * @module pages/Settings/SourceCard
  * 
- * Renders a data source configuration card based on plugin manifest.
+ * Renders a data source configuration card based on plugin manifest. Its reads and writes are the current
+ * workspace's, or in the deployment's scope (Administration → Sources → Source settings → Deployment, workspace/configScope.ts) the
+ * deployment's, inside a workspace too: they then never send `X-Workspace-Id`. A card the address opens
+ * (`/admin/sources/plugins/<source>`, `initiallyOpen`) starts expanded and is scrolled into view.
  */
 
-import { useState, useId, type ReactNode } from 'react'
+import { useEffect, useRef, useState, useId, type ReactNode } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { usePluginCopy } from '../../plugins/pluginCopy'
@@ -15,12 +18,17 @@ import {
 import { IconGlyph } from '../../components/SourceIcon/SourceIcon'
 import { manifestIcon } from '../../components/SourceIcon/sourceIcons'
 import { api } from '../../api/client'
-import { ADMIN_ONLY_TITLE } from '../../constants/admin'
-import { CredentialsSection, SetupInstructionsSection, WebhooksSection } from './SourceCardSections'
+import { Tooltip } from '../../components/Tooltip/Tooltip'
+import { useAdminOnlyReason } from '../../hooks/useAdminOnlyReason'
+import { SetupInstructionsSection, WebhooksSection } from './SourceCardSections'
+import SourceCredentials from './SourceCredentials'
+import { storedCredentialsKey } from './githubSignIn'
 import SourceCircuitNotice from './SourceCircuitNotice'
 import { useSourceSchedule } from './useSourceSchedule'
+import { useBrandEditRight } from './useBrandEditRight'
 import { useCopyToClipboard } from '../../hooks/useCopyToClipboard'
 import S3ImportExplorer from '../../components/S3ImportExplorer/S3ImportExplorer'
+import { scopedKey, useConfigScope } from '../../workspace/configScope'
 import clsx from 'clsx'
 import type { PluginManifest } from '../../plugins/types'
 
@@ -47,6 +55,8 @@ interface SourceCardProps {
    *  indication it had been refused. A disabled control fails visibly; that one
    *  failed silently. */
   readonly isAdmin: boolean
+  /** The card the address opens (`/admin/sources/plugins/<source>`): it starts expanded, scrolled into view. */
+  readonly initiallyOpen?: boolean
 }
 
 /**
@@ -55,6 +65,18 @@ interface SourceCardProps {
  * "Advanced", never deleted. Every other source's token stays in view.
  */
 const RAW_CONFIG_SOURCES: ReadonlySet<string> = new Set(['webscraper'])
+
+/** Which sources have credentials set (`GET /integrations/status`), scoped per request scope (`scopedKey`). */
+const INTEGRATION_STATUS_KEY = ['integration-status'] as const
+
+/** The card's element, scrolled into view once, on mount, when the address opens it (a later expand scrolls nothing). */
+function useOpenedCard(opened: boolean) {
+  const ref = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (opened) ref.current?.scrollIntoView({ block: 'start', behavior: 'smooth' })
+  }, [opened])
+  return ref
+}
 
 function AdvancedWhenRaw({ sourceId, children }: Readonly<{ sourceId: string; children: ReactNode }>) {
   const { t } = useTranslation('settings')
@@ -68,20 +90,22 @@ function AdvancedWhenRaw({ sourceId, children }: Readonly<{ sourceId: string; ch
   )
 }
 
-export default function SourceCard({ manifest, apiEndpoint, isAdmin }: SourceCardProps) {
-  const { t } = useTranslation('settings')
+export default function SourceCard({ manifest, apiEndpoint, isAdmin, initiallyOpen }: SourceCardProps) {
   const queryClient = useQueryClient()
-  const [isExpanded, setIsExpanded] = useState(false)
+  const scope = useConfigScope()
+  const [isExpanded, setIsExpanded] = useState(initiallyOpen === true)
+  const cardRef = useOpenedCard(initiallyOpen === true)
   const [showSecrets, setShowSecrets] = useState(false)
   const [credentials, setCredentials] = useState<Record<string, string>>({})
+  // "Saved" until the next edit of the credentials (components/SavedStatus).
   const [saveSuccess, setSaveSuccess] = useState(false)
   const { copy: copyToClipboard, copiedKey: copiedUrl } = useCopyToClipboard()
 
   // GET /integrations/status is admin-gated server-side; only issue the query
   // for admin users to prevent a 403 for regular authenticated users.
   const { data: integrationStatus } = useQuery({
-    queryKey: ['integration-status'],
-    queryFn: () => api.getIntegrationStatus(),
+    queryKey: scopedKey(INTEGRATION_STATUS_KEY, scope),
+    queryFn: () => api.getIntegrationStatus(scope),
     enabled: isAdmin && !!apiEndpoint,
   })
 
@@ -89,18 +113,19 @@ export default function SourceCard({ manifest, apiEndpoint, isAdmin }: SourceCar
   const { serverStatus, toggleEnabled, resetCircuit } = useSourceSchedule(manifest.id, apiEndpoint)
 
   const updateCredentialsMutation = useMutation({
-    mutationFn: (creds: Record<string, string>) => api.updateIntegrationCredentials(manifest.id, creds),
+    mutationFn: (creds: Record<string, string>) => api.updateIntegrationCredentials(manifest.id, creds, scope),
     onSuccess: () => {
       setSaveSuccess(true)
-      setTimeout(() => setSaveSuccess(false), 3000)
-      void queryClient.invalidateQueries({ queryKey: ['integration-status'] })
+      void queryClient.invalidateQueries({ queryKey: scopedKey(INTEGRATION_STATUS_KEY, scope) })
+      // (what the card read of its stored values, the GitHub Issues card's sign-in: githubSignIn.ts)
+      void queryClient.invalidateQueries({ queryKey: storedCredentialsKey(manifest.id) })
     },
   })
 
   const webhookBaseUrl = apiEndpoint ? `${apiEndpoint}webhooks/` : ''
 
   return (
-    <div className="border border-border rounded-lg overflow-hidden">
+    <div ref={cardRef} className="border border-border rounded-lg overflow-hidden scroll-mt-4">
       <SourceCardHeader
         manifest={manifest}
         sourceStatus={sourceStatus}
@@ -134,14 +159,15 @@ export default function SourceCard({ manifest, apiEndpoint, isAdmin }: SourceCar
 
           {manifest.config.length > 0 && (
             <AdvancedWhenRaw sourceId={manifest.id}>
-              <CredentialsSection
-                fields={manifest.config}
+              <SourceCredentials
+                manifest={manifest}
+                apiEndpoint={apiEndpoint}
                 credentials={credentials}
                 showSecrets={showSecrets}
                 saveSuccess={saveSuccess}
                 isAdmin={isAdmin}
                 updateCredentialsMutation={updateCredentialsMutation}
-                onCredentialsChange={setCredentials}
+                onCredentialsChange={(next) => { setSaveSuccess(false); setCredentials(next) }}
                 onToggleSecrets={() => setShowSecrets(!showSecrets)}
               />
             </AdvancedWhenRaw>
@@ -151,18 +177,7 @@ export default function SourceCard({ manifest, apiEndpoint, isAdmin }: SourceCar
             <SetupInstructionsSection setup={manifest.setup} />
           )}
 
-          {manifest.id === 's3_import' && apiEndpoint && (
-            <div>
-              <h4 className="text-sm font-semibold text-text mb-2 sm:mb-3 flex items-center gap-2">
-                {t('sourceCard.fileExplorer')}
-              </h4>
-              {/* Every /s3-import/* route is admin-only (#242): a
-                  non-admin is told so instead of an explorer whose every call 403s. */}
-              {isAdmin
-                ? <S3ImportExplorer />
-                : <p className="text-sm text-muted" title={ADMIN_ONLY_TITLE}>{t('components:s3Import.adminOnly')}</p>}
-            </div>
-          )}
+          {manifest.id === 's3_import' && apiEndpoint && <S3ImportSection isDeploymentAdmin={isAdmin} />}
         </div>
       )}
     </div>
@@ -173,10 +188,32 @@ export default function SourceCard({ manifest, apiEndpoint, isAdmin }: SourceCar
 // Sub-Components
 // ============================================
 
+/**
+ * The S3 import card's file explorer. Every /s3-import/* route is admin-only (#242), so a non-admin is told so
+ * instead of an explorer whose every call 403s. The API acts in the workspace the header names, for its admins
+ * (7.86.00): in the workspace scope the workspace's admin role decides (`useBrandEditRight`: outside a workspace, the
+ * deployment's `admins`); in the deployment's scope, which sends no header, the deployment's `admins`, as before.
+ */
+function S3ImportSection({ isDeploymentAdmin }: Readonly<{ isDeploymentAdmin: boolean }>) {
+  const { t } = useTranslation('settings')
+  const workspaceAdmin = useBrandEditRight(isDeploymentAdmin)
+  const mayImport = useConfigScope() === 'deployment' ? isDeploymentAdmin : workspaceAdmin
+  return (
+    <div>
+      <h4 className="text-sm font-semibold text-text mb-2 sm:mb-3 flex items-center gap-2">
+        {t('sourceCard.fileExplorer')}
+      </h4>
+      {mayImport
+        ? <S3ImportExplorer />
+        : <p className="text-sm text-muted">{t('components:s3Import.adminOnly')}</p>}
+    </div>
+  )
+}
+
 interface SourceCardHeaderProps {
   readonly manifest: PluginManifest
   readonly sourceStatus: { configured?: boolean } | undefined
-  readonly serverStatus: { enabled: boolean; loading?: boolean }
+  readonly serverStatus: { enabled: boolean; exists?: boolean; loading?: boolean }
   readonly apiEndpoint: string
   /** `PUT /sources/{source}/enable|disable` is admin-gated server-side, so the
    *  toggle below is disabled for a non-admin rather than issuing a request whose
@@ -205,11 +242,23 @@ function ManifestIconTile({ icon, category }: Readonly<{ icon: string; category?
   )
 }
 
+/**
+ * A source with no schedule rule (`GET /sources/status` answers `exists: false`: its manifest declares no
+ * `schedule`) has nothing to switch on or off, and `PUT /sources/{source}/enable` answers 400 for it. It says how it
+ * runs instead: the S3 import on an upload to its bucket, the others when someone starts them.
+ */
+function NoScheduleLabel({ manifest }: Readonly<{ manifest: PluginManifest }>) {
+  const { t } = useTranslation('settings')
+  const label = manifest.hasS3Trigger ? t('sourceCard.runsOnUpload') : t('sourceCard.runsOnDemand')
+  return <span className="text-xs sm:text-sm text-muted min-h-9 inline-flex items-center">{label}</span>
+}
+
 function SourceCardHeader({ manifest, sourceStatus, serverStatus, apiEndpoint, isAdmin, isExpanded, onToggleExpand, onToggleEnabled }: SourceCardHeaderProps) {
   const { t } = useTranslation('settings')
   const copy = usePluginCopy()(manifest)
   const nameId = useId()
   const statusId = useId()
+  const adminOnly = useAdminOnlyReason(isAdmin)
   // The row is a plain container with two independent controls — the expand
   // button (name, description, chevron) and the enable switch — so neither is nested inside the other.
   return (
@@ -234,10 +283,9 @@ function SourceCardHeader({ manifest, sourceStatus, serverStatus, apiEndpoint, i
             <CheckCircle2 size={12} /> {t('sourceCard.connected')}
           </span>
         )}
-        <label
-          className="flex items-center gap-2 min-h-9"
-          title={isAdmin ? undefined : ADMIN_ONLY_TITLE}
-        >
+        {serverStatus.exists === false ? <NoScheduleLabel manifest={manifest} /> : (
+        // (the reason on the label, the switch's visible part: its input is the sr-only peer)
+        <Tooltip kind="description" content={adminOnly}><label className="flex items-center gap-2 min-h-9">
           {serverStatus.loading ? (
             <Loader2 size={16} className="animate-spin text-accent" />
           ) : (
@@ -245,8 +293,9 @@ function SourceCardHeader({ manifest, sourceStatus, serverStatus, apiEndpoint, i
               <input
                 type="checkbox"
                 checked={serverStatus.enabled}
-                onChange={(e) => onToggleEnabled(e.target.checked)}
-                disabled={!apiEndpoint || !isAdmin}
+                onChange={(e) => { if (isAdmin) onToggleEnabled(e.target.checked) }}
+                disabled={!apiEndpoint}
+                aria-disabled={isAdmin ? undefined : true}
                 aria-labelledby={`${nameId} ${statusId}`}
                 className="peer sr-only"
               />
@@ -255,6 +304,7 @@ function SourceCardHeader({ manifest, sourceStatus, serverStatus, apiEndpoint, i
                 aria-hidden="true"
                 className={clsx(
                   'switch peer-focus-visible:ring-2 peer-focus-visible:ring-ring peer-disabled:opacity-50 peer-disabled:cursor-not-allowed',
+                  'peer-aria-disabled:opacity-50 peer-aria-disabled:cursor-not-allowed',
                   serverStatus.enabled && 'switch-on'
                 )}
               >
@@ -263,7 +313,8 @@ function SourceCardHeader({ manifest, sourceStatus, serverStatus, apiEndpoint, i
             </span>
           )}
           <span id={statusId} className="text-xs sm:text-sm text-text w-16">{serverStatus.enabled ? t('sourceCard.enabled') : t('sourceCard.disabled')}</span>
-        </label>
+        </label></Tooltip>
+        )}
       </div>
     </div>
   )

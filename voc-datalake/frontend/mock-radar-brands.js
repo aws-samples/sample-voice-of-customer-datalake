@@ -2,7 +2,12 @@
 // wire shape, with each brand's search `language` (null = auto), `effective_language` and `feed_urls`. The list lives at voc-radar `SETTINGS#radar/brands`; the effective brands are the
 // list, then legacy source-profile brands (`radar_brand` on a profile) merged by key, each with
 // its `origin`. Also the `radar_brand` slug check the scraper and connector saves apply.
-// Stateful for the life of the mock process. Used by mock-radar.js and mock-server.js.
+// Inside a workspace (a non-empty X-Workspace-Id, 7.339.00, Radar's brand claims R3a) GET|PUT /radar/brands read and
+// write that workspace's own list (keyed by the header, origin 'list', never a profile brand), and a source saved there
+// may name only a key of it (`radarBrandRefusal`, lambda/shared/workspace_request.py `check_radar_brand`).
+// Stateful for the life of the mock process. Used by mock-radar.js, mock-server.js and mock-sources.js.
+
+import { NOT_WORKSPACE_ADMIN, resolve } from './mock-workspaces.js';
 
 const MAX_BRANDS = 25;
 const MAX_DOMAINS = 10;
@@ -29,6 +34,43 @@ const state = {
   ],
 };
 
+/** Each workspace's own brand list by its X-Workspace-Id (empty until a PUT there sets it). */
+const workspaceLists = new Map();
+
+/** shared/workspace_request.py RADAR_BRAND_NOT_IN_WORKSPACE: a workspace's source naming a key its list does not. */
+const RADAR_BRAND_NOT_IN_WORKSPACE ="This workspace's Radar has no brand with this key. Add the brand to this "
+  + "workspace's Radar brand list first, or save this without radar_brand.";
+
+/** The workspace X-Workspace-Id names (a blank one is the deployment, as request_workspace.py reads it), or null. */
+export function workspaceOf(req) {
+  const header = req?.headers?.['x-workspace-id'];
+  return typeof header === 'string' && header.trim() !== '' ? header.trim() : null;
+}
+
+/**
+ * The scope each saved scraper or app connector was saved in, by its plugin and id (`webscraper:<id>`,
+ * `app_reviews_ios:<id>`), to the X-Workspace-Id it was saved with; none: the deployment's. Keyed by id, not by the
+ * stored object, so a route that replaces or copies a source keeps its scope without calling this; every route that
+ * saves a source in a scope must still call it (one that moved a source without it would keep the old scope). The mock keeps one
+ * list of sources for every scope, where the API keeps each workspace's own config rows, so a workspace's brand-list
+ * save judges only the sources saved in it. Still one list: an id saved in acme and then deployment-wide moves to the
+ * deployment (the server keeps two rows), and a create with an id another scope holds is the mock's 409, never the
+ * server's. A deleted source's entry stays until its id is saved again; it names nothing while no source holds the id.
+ */
+const sourceScopes = new Map();
+
+const scopeKey = (plugin, id) => `${plugin}:${id}`;
+
+/** Records the scope the source `plugin`/`id` was just saved in, from its request's header. */
+export function noteSourceScope(plugin, id, req) {
+  const workspace = workspaceOf(req);
+  if (workspace === null) sourceScopes.delete(scopeKey(plugin, id));
+  else sourceScopes.set(scopeKey(plugin, id), workspace);
+}
+
+/** The workspace the source `plugin`/`id` was last saved in, or null (the deployment's). */
+export const sourceScopeOf = (plugin, id) => sourceScopes.get(scopeKey(plugin, id)) ?? null;
+
 /** The language Auto resolves to: the set one, else the first domain's TLD, else English. */
 function effectiveLanguage(language, domains) {
   if (language) return language;
@@ -40,7 +82,7 @@ function effectiveLanguage(language, domains) {
 const brandKey = (name) => name.trim().toLowerCase().split(/[^\p{L}\p{N}_]+/u).filter(Boolean).join('-');
 
 /** The 400 message for a `radar_brand` that is not a brand key, or null (absent / empty = an ordinary source). */
-export function radarBrandError(value) {
+function radarBrandError(value) {
   if (value === undefined || value === null || value === '') return null;
   return typeof value === 'string' && BRAND_SLUG.test(value) ? null : 'radar_brand must be a Radar brand key';
 }
@@ -62,14 +104,36 @@ function profileBrands(shared) {
   return byKey;
 }
 
+/** A stored list's brands in the wire shape (origin 'list'). */
+const listedBrands = (list) => list.map(({ label, domains, language, feed_urls: feeds, search_terms: search = [], exclude_terms: exclude = [] }) => ({
+  key: brandKey(label), label, domains: [...domains], origin: 'list', sources: [],
+  language, effective_language: effectiveLanguage(language, domains), feed_urls: [...feeds],
+  search_terms: [...search], exclude_terms: [...exclude],
+}));
+
+/** Workspace `workspace`'s brands: its own list only (a workspace's source profile names no Radar brand). */
+const workspaceBrands = (workspace) => listedBrands(workspaceLists.get(workspace) ?? []);
+
+/**
+ * The 400 message for a source's `radar_brand`, or null: the key's format, then inside a workspace a key of that
+ * workspace's own list only (check_radar_brand). Deployment-wide only the format, as before 7.339.00. A header that
+ * is there but blank is the 400 the source routes' resolver answers (shared/workspace.py: never deployment-wide).
+ */
+export function radarBrandRefusal(value, req) {
+  const error = radarBrandError(value);
+  if (error || value === undefined || value === null || value === '') return error;
+  if (typeof req?.headers?.['x-workspace-id'] === 'string' && workspaceOf(req) === null) {
+    return 'The X-Workspace-Id header is required';
+  }
+  const workspace = workspaceOf(req);
+  if (workspace === null) return null;
+  return workspaceBrands(workspace).some((brand) => brand.key === value) ? null : RADAR_BRAND_NOT_IN_WORKSPACE;
+}
+
 /** The effective brands: the list first, then the legacy profile brands it does not already name. */
 export function effectiveBrands(shared) {
   const legacy = profileBrands(shared);
-  const listed = state.list.map(({ label, domains, language, feed_urls: feeds, search_terms: search = [], exclude_terms: exclude = [] }) => ({
-    key: brandKey(label), label, domains: [...domains], origin: 'list', sources: [],
-    language, effective_language: effectiveLanguage(language, domains), feed_urls: [...feeds],
-    search_terms: [...search], exclude_terms: [...exclude],
-  }));
+  const listed = listedBrands(state.list);
   const keys = new Set(listed.map((brand) => brand.key));
   return [...listed, ...[...legacy.values()].filter((brand) => !keys.has(brand.key))];
 }
@@ -157,7 +221,7 @@ function validBrand(raw, index, seen) {
   } };
 }
 
-function putBrands(body, shared) {
+function putBrands(body, shared, workspace) {
   const raw = body?.brands;
   if (!Array.isArray(raw)) return [400, { success: false, error: 'brands must be a list' }];
   if (raw.length > MAX_BRANDS) return [400, { success: false, error: `at most ${MAX_BRANDS} brands` }];
@@ -168,13 +232,50 @@ function putBrands(body, shared) {
     if (error) return [400, { success: false, error }];
     list.push(brand);
   }
+  if (workspace !== null) {
+    // api/radar_handler.py `_refuse_dropping_named_brands`: every key the workspace's own saved sources name
+    // (`noteSourceScope`) that this list does not hold is refused, whether the save drops it or it was never listed.
+    // A stored brand holds its label, not its key (`listedBrands` derives it), as the API keys it by `brand_key`.
+    const kept = new Set(list.map((brand) => brandKey(brand.label)));
+    const missing = new Set();
+    const names = (plugin) => (source) => {
+      if (!source || sourceScopeOf(plugin, source.id) !== workspace) return false;
+      const key = String(source.radar_brand ?? '').trim();
+      if (key === '' || kept.has(key)) return false;
+      missing.add(key);
+      return true;
+    };
+    const named = [
+      ...(shared.mockScrapers ?? []).filter(names('webscraper'))
+        .map((scraper) => `${scraper.name || scraper.id || 'an unnamed source'} (webscraper)`),
+      ...Object.entries(shared.mockAppConfigs ?? {}).flatMap(([plugin, apps]) => (Array.isArray(apps) ? apps : [])
+        .filter(names(plugin)).map((app) => `${app.app_name || app.id || 'an unnamed source'} (${plugin})`)),
+    ];
+    if (named.length > 0) {
+      const keys = [...missing].sort().join(', ');
+      return [409, { success: false, error: `These sources name a Radar brand this list does not hold (${keys}): ${named.join(', ')}. `
+        + 'Remove the Radar brand from each of them first, or keep the brand in the list (renaming a brand changes its key).' }];
+    }
+    workspaceLists.set(workspace, list);
+    return [200, { success: true, brands: workspaceBrands(workspace) }];
+  }
   state.list = list;
   return [200, { success: true, brands: effectiveBrands(shared) }];
 }
 
-/** [status, payload] for /radar/brands: GET, PUT, else 405. */
-export function brandListRoute(method, body, shared) {
-  if (method === 'GET') return [200, { brands: effectiveBrands(shared) }];
-  if (method === 'PUT') return putBrands(body, shared);
+/** [status, payload] for /radar/brands: GET, PUT, else 405; inside a workspace (`req`'s header) its own list. */
+export function brandListRoute(method, body, shared, req) {
+  let workspace = null;
+  // A blank header is the deployment, as the Radar API's resolver reads it (shared/request_workspace.py); a named
+  // workspace the caller cannot enter is its 404, so no list is kept for it. The list is keyed by the resolved
+  // workspace's id, and only its admins may PUT it (the API's settings-admin gate: 403 otherwise).
+  if (workspaceOf(req) !== null) {
+    const entry = resolve(req, shared);
+    if (entry.refusal) return [entry.refusal[0], { success: false, error: entry.refusal[1] }];
+    if (method === 'PUT' && entry.role !== 'admin') return [403, { success: false, error: NOT_WORKSPACE_ADMIN }];
+    workspace = entry.workspace.id;
+  }
+  if (method === 'GET') return [200, { brands: workspace === null ? effectiveBrands(shared) : workspaceBrands(workspace) }];
+  if (method === 'PUT') return putBrands(body, shared, workspace);
   return [405, { success: false, error: 'Method not allowed' }];
 }

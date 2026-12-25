@@ -39,6 +39,13 @@ import { GLOBAL_MCP_METHOD_THROTTLE } from './global-mcp';
  */
 const MCP_TRANSPORT_HEADERS = ['MCP-Protocol-Version', 'Mcp-Method', 'Mcp-Name'];
 
+/** The request header naming the workspace (lambda/shared/workspace.py `WORKSPACE_HEADER`, case-insensitive). */
+export const WORKSPACE_HEADER = 'X-Workspace-Id';
+
+/** The header a workspace's public board page names its workspace in, by slug (lambda/shared/request_workspace.py
+ *  `BOARD_WORKSPACE_HEADER`, case-insensitive; 7.514.00). */
+export const BOARD_WORKSPACE_HEADER = 'X-Board-Workspace';
+
 /** The REST API's name and its access-log group's, before `uniqueName`. */
 const API_NAME_BASE = 'voc-analytics-api';
 
@@ -50,12 +57,18 @@ const API_NAME_BASE = 'voc-analytics-api';
  * preflight and refused on the error path, or vice versa. The string form below is
  * derived from this array rather than typed again.
  */
-const CORS_ALLOW_HEADERS = [
+export const CORS_ALLOW_HEADERS = [
   'Content-Type',
   'Authorization',
   'X-Requested-With',
   'X-Amz-Date',
   'X-Amz-Security-Token',
+  // The current workspace (docs/multi-workspace.md, Request flow): the web app sends it with every call in one. Also
+  // in the Lambdas' own CORS answer (lambda/shared/api.py create_cors_config), pinned to this list by
+  // api-stack-cors-preflight.test.ts.
+  WORKSPACE_HEADER,
+  // A workspace's public board page (7.514.00), in the Lambdas' own CORS answer too, pinned the same way.
+  BOARD_WORKSPACE_HEADER,
   ...MCP_TRANSPORT_HEADERS,
 ];
 
@@ -210,7 +223,7 @@ export function createApiGateway(ctx: ApiStackContext, webhookPlugins: PluginMan
   // two things that are declared far apart: whether the `{form_id}` item
   // resources are created at all (see /feedback-forms/* below, which is where
   // the flag is explained in full) and whether this stage carries method
-  // settings for the three public routes under them.
+  // settings for the four public routes under them.
   // Read ONCE into a const — the value is compared twice, not fetched twice.
   // `true` and `'true'` are the accepted spellings ('TRUE', '1', 'yes' are
   // "off"); "off" means "deploy the routes", so a typo fails loudly on the
@@ -325,7 +338,7 @@ export function createApiGateway(ctx: ApiStackContext, webhookPlugins: PluginMan
     throttlingBurstLimit: 200,
   };
 
-  /** 100 rps / burst 200 for the widget's funnel beacons, `POST …/events` (7.04.00).
+  /** 100 rps / burst 200 for the widget's funnel beacons, `POST …/events` (7.55.00).
    *
    *  Their own route and pair so a beacon never spends the submit route's 20 rps,
    *  which is for real responses only (the AI review's round 2: an `opened` per page
@@ -361,14 +374,20 @@ export function createApiGateway(ctx: ApiStackContext, webhookPlugins: PluginMan
     };
 
   /** 10 rps / burst 20 for each enabled plugin's webhook receiver
-   *  (`/webhooks/<plugin_id>/<METHOD>`).
+   *  (`/webhooks/<plugin_id>/<METHOD>`), and the same again, its own bucket, for
+   *  the workspaces' endpoints of that plugin (`/webhooks/<plugin_id>/{ws}/<METHOD>`:
+   *  one method key shared by every workspace, so one workspace's provider can
+   *  slow another's deliveries but never the deployment's).
    *
    *  Unauthenticated at the gateway by necessity — a provider such as GitHub
    *  cannot present a Cognito token — and authenticated in the handler instead,
    *  by the provider's signature (`X-Hub-Signature-256` for github_issues),
    *  which is checked before anything is parsed or enqueued. Every request, even
-   *  a forged one, still costs a Lambda invocation and a Secrets Manager read, so
-   *  the ceiling is held well below the stage default. LEGITIMATE demand is one
+   *  a forged one, still costs a Lambda invocation (on the deployment's route a
+   *  Secrets Manager read too; a workspace's secret is kept by a warm container and
+   *  read again within 60 s, so a forged delivery to `{ws}` costs no extra read and
+   *  a rotated secret takes effect within 60 s), so the ceiling is held well below
+   *  the stage default. LEGITIMATE demand is one
    *  provider's event rate for the configured repos, which is low; a repo busy
    *  enough to exceed it loses nothing, because the scheduled ingestor polls the
    *  same issues and the processor de-duplicates by id.
@@ -382,7 +401,10 @@ export function createApiGateway(ctx: ApiStackContext, webhookPlugins: PluginMan
   };
   const publicWebhookMethodOptions: Record<string, apigateway.MethodDeploymentOptions> = Object.fromEntries(
     webhookPlugins.flatMap((plugin) => (plugin.infrastructure.webhook?.methods ?? [])
-      .map((method) => [`/webhooks/${plugin.id}/${method}`, publicWebhookThrottle] as const)),
+      .flatMap((method) => [
+        [`/webhooks/${plugin.id}/${method}`, publicWebhookThrottle] as const,
+        [`/webhooks/${plugin.id}/{ws}/${method}`, publicWebhookThrottle] as const,
+      ])),
   );
 
   // API Gateway CloudWatch Logs

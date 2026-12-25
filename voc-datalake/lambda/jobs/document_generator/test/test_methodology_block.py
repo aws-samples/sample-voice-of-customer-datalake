@@ -48,8 +48,8 @@ class TestCappedReferenceIds:
 
 class TestItemFields:
     def test_the_block_is_stored_on_the_document(self):
-        fields = H._document_item_fields('p', 'j', 'idea', 'C', {}, {}, {}, {}, {'step': 'prd'})
+        fields = H._document_item_fields('p', 'j', 'idea', 'C', {}, {}, {}, {}, {'step': 'prd'}, workspace=None)
         assert fields['methodology'] == {'step': 'prd'}
 
     def test_no_block_no_field(self):
-        assert 'methodology' not in H._document_item_fields('p', 'j', 'idea', 'C', {}, {}, {}, {})
+        assert 'methodology' not in H._document_item_fields('p', 'j', 'idea', 'C', {}, {}, {}, {}, workspace=None)

@@ -210,7 +210,7 @@
   {
     "file": "api/agentsApi.ts",
     "method": "POST",
-    "call": "agentPath(id, '/disable')",
+    "call": "agentApiPath(id, '/disable')",
     "probes": [
       {
         "path": "/agents/ag_5d1e0c9a7b3f/disable"
@@ -220,7 +220,7 @@
   {
     "file": "api/agentsApi.ts",
     "method": "POST",
-    "call": "agentPath(id, '/enable')",
+    "call": "agentApiPath(id, '/enable')",
     "probes": [
       {
         "path": "/agents/ag_5d1e0c9a7b3f/enable"
@@ -230,7 +230,27 @@
   {
     "file": "api/agentsApi.ts",
     "method": "POST",
-    "call": "agentPath(id, '/run')",
+    "call": "agentApiPath(id, '/pause')",
+    "probes": [
+      {
+        "path": "/agents/ag_5d1e0c9a7b3f/pause"
+      }
+    ]
+  },
+  {
+    "file": "api/agentsApi.ts",
+    "method": "POST",
+    "call": "agentApiPath(id, '/resume')",
+    "probes": [
+      {
+        "path": "/agents/ag_5d1e0c9a7b3f/resume"
+      }
+    ]
+  },
+  {
+    "file": "api/agentsApi.ts",
+    "method": "POST",
+    "call": "agentApiPath(id, '/run')",
     "probes": [
       {
         "path": "/agents/ag_5d1e0c9a7b3f/run"
@@ -240,7 +260,7 @@
   {
     "file": "api/agentsApi.ts",
     "method": "GET",
-    "call": "agentPath(id, `/runs${query}`)",
+    "call": "agentApiPath(id, `/runs${query}`)",
     "probes": [
       {
         "path": "/agents/ag_5d1e0c9a7b3f/runs?cursor=c1"
@@ -250,7 +270,7 @@
   {
     "file": "api/agentsApi.ts",
     "method": "DELETE",
-    "call": "agentPath(id)",
+    "call": "agentApiPath(id)",
     "probes": [
       {
         "path": "/agents/ag_c0ffee123456"
@@ -260,7 +280,7 @@
   {
     "file": "api/agentsApi.ts",
     "method": "GET",
-    "call": "agentPath(id)",
+    "call": "agentApiPath(id)",
     "probes": [
       {
         "path": "/agents/ag_5d1e0c9a7b3f"
@@ -270,7 +290,7 @@
   {
     "file": "api/agentsApi.ts",
     "method": "PUT",
-    "call": "agentPath(id)",
+    "call": "agentApiPath(id)",
     "probes": [
       {
         "path": "/agents/ag_5d1e0c9a7b3f",
@@ -320,6 +340,38 @@
     "probes": [
       {
         "path": "/agents/ag_5d1e0c9a7b3f/runs/ar_01a10627a1bce16c"
+      }
+    ]
+  },
+  {
+    "file": "api/brandApi.ts",
+    "method": "GET",
+    "call": "'/settings/brand'",
+    "probes": [
+      {
+        "path": "/settings/brand"
+      }
+    ]
+  },
+  {
+    "file": "api/brandApi.ts",
+    "method": "PUT",
+    "call": "'/settings/brand'",
+    "probes": [
+      {
+        "path": "/settings/brand",
+        "body": {
+          "brand_name": "Acme Outfitters",
+          "brand_handles": [
+            "@acme"
+          ],
+          "hashtags": [
+            "#acme"
+          ],
+          "urls_to_track": [
+            "https://example.com/reviews"
+          ]
+        }
       }
     ]
   },
@@ -555,6 +607,1103 @@
           "persona_ids": [
             "cpersona_1"
           ]
+        }
+      }
+    ]
+  },
+  {
+    "file": "api/engineeringConnectionsApi.ts",
+    "method": "GET",
+    "call": "'/agents/engineering/connections'",
+    "probes": [
+      {
+        "path": "/agents/engineering/connections"
+      }
+    ]
+  },
+  {
+    "file": "api/engineeringConnectionsApi.ts",
+    "method": "PUT",
+    "call": "connectionPath(connectionId)",
+    "probes": [
+      {
+        "path": "/agents/engineering/connections/storefront",
+        "body": {
+          "host": "github",
+          "repository": "example-org/storefront",
+          "default_branch": "trunk"
+        }
+      }
+    ]
+  },
+  {
+    "file": "api/engineeringConnectionsApi.ts",
+    "method": "DELETE",
+    "call": "connectionPath(connectionId)",
+    "probes": [
+      {
+        "path": "/agents/engineering/connections/retired"
+      }
+    ]
+  },
+  {
+    "file": "api/engineeringConnectionsApi.ts",
+    "method": "POST",
+    "call": "attestationPath(connection.connection_id)",
+    "probes": [
+      {
+        "path": "/agents/engineering/connections/storefront/ci-attestation",
+        "body": {
+          "points": [
+            "protected_secrets",
+            "read_only_token",
+            "oidc_pinned",
+            "no_self_hosted_runner",
+            "no_privileged_pull_request",
+            "branch_rules"
+          ],
+          "repository": "example-org/storefront",
+          "version": 3
+        }
+      }
+    ]
+  },
+  {
+    "file": "api/engineeringConnectionsApi.ts",
+    "method": "DELETE",
+    "call": "attestationPath(connectionId)",
+    "probes": [
+      {
+        "path": "/agents/engineering/connections/storefront/ci-attestation"
+      }
+    ]
+  },
+  {
+    "file": "api/engineeringConnectionsApi.ts",
+    "method": "POST",
+    "call": "`${connectionPath(connectionId)}/fork`",
+    "probes": [
+      {
+        "path": "/agents/engineering/connections/lint-kit/fork",
+        "body": {
+          "account": "user",
+          "licence": "MIT"
+        }
+      }
+    ]
+  },
+  {
+    "file": "api/engineeringConnectionsApi.ts",
+    "method": "PUT",
+    "call": "`${connectionPath(connectionId)}/upstream`",
+    "probes": [
+      {
+        "path": "/agents/engineering/connections/lint-kit-fork/upstream",
+        "body": {
+          "licence": "MIT"
+        }
+      }
+    ]
+  },
+  {
+    "file": "api/engineeringGoApi.ts",
+    "method": "POST",
+    "call": "`/agents/engineering/${encodeURIComponent(runId)}/go`",
+    "probes": [
+      {
+        "path": "/agents/engineering/01JDA7K3M9Q2R5T8V0W4X6Y1Z3/go",
+        "body": {}
+      }
+    ]
+  },
+  {
+    "file": "api/personaGroundingApi.ts",
+    "method": "GET",
+    "call": "`${projectPersonaPath(projectId, personaId)}/evidence-freshness`",
+    "probes": [
+      {
+        "path": "/projects/proj_1/personas/persona_1/evidence-freshness"
+      }
+    ]
+  },
+  {
+    "file": "api/personaGroundingApi.ts",
+    "method": "POST",
+    "call": "`${projectPersonaPath(projectId, personaId)}/evidence/refresh`",
+    "probes": [
+      {
+        "path": "/projects/proj_1/personas/persona_2/evidence/refresh"
+      }
+    ]
+  },
+  {
+    "file": "api/personaGroundingApi.ts",
+    "method": "POST",
+    "call": "`/projects/${encodeURIComponent(projectId)}/documents`",
+    "probes": [
+      {
+        "path": "/projects/proj_1/documents",
+        "body": {
+          "document_type": "focus_group",
+          "title": "Focus group: delivery",
+          "content": "# Focus group\n\n**Ada:** late [fb:fb_1]",
+          "derivation": {
+            "persona_ids": [
+              "persona_1",
+              "persona_2"
+            ],
+            "feedback_ids": [
+              "fb_1"
+            ],
+            "document_ids": [],
+            "library_item_ids": [],
+            "rounds": 2
+          }
+        }
+      }
+    ]
+  },
+  {
+    "file": "api/tokenConnectionsApi.ts",
+    "method": "POST",
+    "call": "CREATE_PATH",
+    "probes": [
+      {
+        "path": "/agents/engineering/token-connections",
+        "body": {
+          "repository": "partner-org/widgets",
+          "token": "github_pat_mock_000000000000000000000000",
+          "only_this_repository": true
+        }
+      }
+    ]
+  },
+  {
+    "file": "api/tokenConnectionsApi.ts",
+    "method": "PUT",
+    "call": "tokenPath(connectionId)",
+    "probes": [
+      {
+        "path": "/agents/engineering/connections/partner-sdk/token",
+        "body": {
+          "token": "github_pat_mock_000000000000000000000000",
+          "only_this_repository": true
+        }
+      }
+    ]
+  },
+  {
+    "file": "api/engineeringReactionsApi.ts",
+    "method": "POST",
+    "call": "`/agents/engineering/${encodeURIComponent(runId)}/reactions`",
+    "probes": [
+      {
+        "path": "/agents/engineering/01JDA7K3M9Q2R5T8V0W4X6Y1Z3/reactions",
+        "body": {}
+      }
+    ]
+  },
+  {
+    "file": "api/engineeringReadinessApi.ts",
+    "method": "GET",
+    "call": "readinessPath(subject)",
+    "probes": [
+      {
+        "path": "/agents/engineering/readiness?automation=ag_b0f1e2d3c4a5"
+      },
+      {
+        "path": "/agents/engineering/readiness?automation=ag_b0f1e2d3c4a5&connection=storefront&language=python"
+      },
+      {
+        "path": "/agents/engineering/readiness?flow=bug-hunt-and-fix"
+      }
+    ]
+  },
+  {
+    "file": "api/engineeringRunRequestsApi.ts",
+    "method": "GET",
+    "call": "'/agents/engineering/requests'",
+    "probes": [
+      {
+        "path": "/agents/engineering/requests"
+      }
+    ]
+  },
+  {
+    "file": "api/engineeringRunRequestsApi.ts",
+    "method": "POST",
+    "call": "`/agents/engineering/requests/${encodeURIComponent(requestId)}/confirm`",
+    "probes": [
+      {
+        "path": "/agents/engineering/requests/01JDB2000000000000000REQ03/confirm",
+        "body": {}
+      }
+    ]
+  },
+  {
+    "file": "api/engineeringRunRequestsApi.ts",
+    "method": "POST",
+    "call": "`/agents/engineering/requests/${encodeURIComponent(requestId)}/decline`",
+    "probes": [
+      {
+        "path": "/agents/engineering/requests/01JDB1000000000000000REQ02/decline",
+        "body": {}
+      }
+    ]
+  },
+  {
+    "file": "api/engineeringRunsApi.ts",
+    "method": "POST",
+    "call": "'/agents/engineering/runs'",
+    "probes": [
+      {
+        "path": "/agents/engineering/runs",
+        "body": {
+          "workflow_id": "wf_7c2d9e41a0b3",
+          "connection": "conn-storefront",
+          "commit": "0123456789abcdef0123456789abcdef01234567",
+          "language": "node",
+          "goal": "Fix the paging bugs"
+        }
+      }
+    ]
+  },
+  {
+    "file": "api/engineeringRunsApi.ts",
+    "method": "GET",
+    "call": "engineeringRunPath(runId)",
+    "probes": [
+      {
+        "path": "/agents/engineering/01JDA7K3M9Q2R5T8V0W4X6Y1Z3"
+      },
+      {
+        "path": "/agents/engineering/01JDAF5Q0C8R2N7W4X6Y1Z3K9M"
+      }
+    ]
+  },
+  {
+    "file": "api/engineeringRunsApi.ts",
+    "method": "GET",
+    "call": "engineeringRunPath(runId, '/board')",
+    "probes": [
+      {
+        "path": "/agents/engineering/01JDA7K3M9Q2R5T8V0W4X6Y1Z3/board"
+      }
+    ]
+  },
+  {
+    "file": "api/engineeringRunsApi.ts",
+    "method": "GET",
+    "call": "engineeringRunPath(runId, `/conversation?after=${after}`)",
+    "probes": [
+      {
+        "path": "/agents/engineering/01JDA7K3M9Q2R5T8V0W4X6Y1Z3/conversation?after=0"
+      }
+    ]
+  },
+  {
+    "file": "api/engineeringRunsApi.ts",
+    "method": "GET",
+    "call": "engineeringRunPath(runId, '/reports')",
+    "probes": [
+      {
+        "path": "/agents/engineering/01JDA7K3M9Q2R5T8V0W4X6Y1Z3/reports"
+      }
+    ]
+  },
+  {
+    "file": "api/engineeringRunsApi.ts",
+    "method": "GET",
+    "call": "engineeringRunPath(runId, path)",
+    "probes": [
+      {
+        "path": "/agents/engineering/01JDA7K3M9Q2R5T8V0W4X6Y1Z3/reports/goal/01JDA7K3M9Q2R5T8V0W4X6Y1Z3?version=2"
+      }
+    ]
+  },
+  {
+    "file": "api/engineeringRunsApi.ts",
+    "method": "POST",
+    "call": "engineeringRunPath(runId, '/signals')",
+    "probes": [
+      {
+        "path": "/agents/engineering/01JDA7K3M9Q2R5T8V0W4X6Y1Z3/signals",
+        "body": {
+          "signal": "save"
+        }
+      }
+    ]
+  },
+  {
+    "file": "api/engineeringRunsApi.ts",
+    "method": "POST",
+    "call": "engineeringRunPath(runId, '/messages')",
+    "probes": [
+      {
+        "path": "/agents/engineering/01JDA7K3M9Q2R5T8V0W4X6Y1Z3/messages",
+        "body": {
+          "to": "conductor",
+          "text": "Skip the docs task"
+        }
+      }
+    ]
+  },
+  {
+    "file": "api/engineeringRunsApi.ts",
+    "method": "POST",
+    "call": "engineeringRunPath(runId, '/stop')",
+    "probes": [
+      {
+        "path": "/agents/engineering/01JDA7K3M9Q2R5T8V0W4X6Y1Z3/stop",
+        "body": {
+          "now": "x"
+        }
+      }
+    ]
+  },
+  {
+    "file": "api/engineeringRunWorkspaceApi.ts",
+    "method": "GET",
+    "call": "agentRoute(runId, agent, `/thread${query}`)",
+    "probes": [
+      {
+        "path": "/agents/engineering/01JDA7K3M9Q2R5T8V0W4X6Y1Z3/agents/fixer-3/thread?limit=200"
+      },
+      {
+        "path": "/agents/engineering/01JDA7K3M9Q2R5T8V0W4X6Y1Z3/agents/fixer-3/thread?after=eyJrIjoxLCJvIjoyNDQxLCJwIjoiMi4xLjIyNjAiLCJzIjoyLCJ2IjoxfQ&limit=200"
+      },
+      {
+        "path": "/agents/engineering/01JDAF5Q0C8R2N7W4X6Y1Z3K9M/agents/coordinator-1/thread?limit=200"
+      }
+    ]
+  },
+  {
+    "file": "api/engineeringRunWorkspaceApi.ts",
+    "method": "GET",
+    "call": "agentRoute(runId, agent, `/thread/${encodeURIComponent(ref)}`)",
+    "probes": [
+      {
+        "path": "/agents/engineering/01JDA7K3M9Q2R5T8V0W4X6Y1Z3/agents/fixer-3/thread/2.1.2260"
+      }
+    ]
+  },
+  {
+    "file": "api/engineeringRunWorkspaceApi.ts",
+    "method": "GET",
+    "call": "agentRoute(runId, agent, `/changes${queryOf({ key })}`)",
+    "probes": [
+      {
+        "path": "/agents/engineering/01JDA7K3M9Q2R5T8V0W4X6Y1Z3/agents/fixer-3/changes"
+      },
+      {
+        "path": "/agents/engineering/01JDA7K3M9Q2R5T8V0W4X6Y1Z3/agents/fixer-3/changes?key=ws%2Fdefault%2Fruns%2F01JDA7K3M9Q2R5T8V0W4X6Y1Z3%2Ffixer-3%2Fcommits%2F0123456789abcdef0123456789abcdef01234567%2F_patches%2Fattempt-2%2Fcheckpoint-000002-5e6f7a8b.diff"
+      }
+    ]
+  },
+  {
+    "file": "api/engineeringRunWorkspaceApi.ts",
+    "method": "GET",
+    "call": "agentRoute(runId, agent, `/changes/file${queryOf({ key, path })}`)",
+    "probes": [
+      {
+        "path": "/agents/engineering/01JDA7K3M9Q2R5T8V0W4X6Y1Z3/agents/fixer-3/changes/file?key=ws%2Fdefault%2Fruns%2F01JDA7K3M9Q2R5T8V0W4X6Y1Z3%2Ffixer-3%2Fcommits%2F0123456789abcdef0123456789abcdef01234567%2F_patches%2Fattempt-2%2Ftask-fix-page-size-1a2b3c4d.diff&path=src%2Fpaging.py"
+      }
+    ]
+  },
+  {
+    "file": "api/engineeringRunWorkspaceApi.ts",
+    "method": "GET",
+    "call": "agentRoute(runId, agent, '/files')",
+    "probes": [
+      {
+        "path": "/agents/engineering/01JDA7K3M9Q2R5T8V0W4X6Y1Z3/agents/fixer-3/files"
+      }
+    ]
+  },
+  {
+    "file": "api/engineeringRunWorkspaceApi.ts",
+    "method": "GET",
+    "call": "agentRoute(runId, agent, '/gate')",
+    "probes": [
+      {
+        "path": "/agents/engineering/01JDA7K3M9Q2R5T8V0W4X6Y1Z3/agents/gate-runner-4/gate"
+      }
+    ]
+  },
+  {
+    "file": "api/engineeringRunWorkspaceApi.ts",
+    "method": "GET",
+    "call": "agentRoute(runId, agent, '/memory')",
+    "probes": [
+      {
+        "path": "/agents/engineering/01JDA7K3M9Q2R5T8V0W4X6Y1Z3/agents/fixer-3/memory"
+      }
+    ]
+  },
+  {
+    "file": "api/engineeringRunWorkspaceApi.ts",
+    "method": "GET",
+    "call": "runRoute(runId, '/assertions')",
+    "probes": [
+      {
+        "path": "/agents/engineering/01JDA7K3M9Q2R5T8V0W4X6Y1Z3/assertions"
+      }
+    ]
+  },
+  {
+    "file": "api/engineeringRunWorkspaceApi.ts",
+    "method": "GET",
+    "call": "`/agents/engineering/runs${search}`",
+    "probes": [
+      {
+        "path": "/agents/engineering/runs?month=2026-11"
+      },
+      {
+        "path": "/agents/engineering/runs?month=2026-11&status=stopped"
+      }
+    ]
+  },
+  {
+    "file": "api/engineeringRunWorkspaceApi.ts",
+    "method": "POST",
+    "call": "runRoute(runId, '/steer')",
+    "probes": [
+      {
+        "path": "/agents/engineering/01JDA7K3M9Q2R5T8V0W4X6Y1Z3/steer",
+        "body": {
+          "text": "Leave the docs for a later change.",
+          "about": "fixer-3"
+        }
+      }
+    ]
+  },
+  {
+    "file": "api/engineeringRunWorkspaceApi.ts",
+    "method": "POST",
+    "call": "runRoute(runId, '/restart')",
+    "probes": [
+      {
+        "path": "/agents/engineering/01JDA0B1C2D3E4F5G6H7J8K9M0/restart",
+        "body": {
+          "mode": "resume",
+          "base": "same",
+          "confirm": true
+        }
+      }
+    ]
+  },
+  {
+    "file": "api/engineeringSetupApi.ts",
+    "method": "GET",
+    "call": "SETUP_PATH",
+    "probes": [
+      {
+        "path": "/agents/engineering/setup"
+      }
+    ]
+  },
+  {
+    "file": "api/engineeringSetupApi.ts",
+    "method": "PUT",
+    "call": "SETUP_PATH",
+    "probes": [
+      {
+        "path": "/agents/engineering/setup",
+        "body": {
+          "revision": 0,
+          "steps": {
+            "understand": "skipped"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "file": "api/engineeringSkillActionsApi.ts",
+    "method": "POST",
+    "call": "adoptPath(connection, role)",
+    "probes": [
+      {
+        "path": "/agents/engineering/skills/fixer/template/adopt?connection=",
+        "body": {
+          "expected_current": 3,
+          "template_version": 2
+        }
+      }
+    ]
+  },
+  {
+    "file": "api/engineeringSkillActionsApi.ts",
+    "method": "POST",
+    "call": "actionPath(connection, role, version, action)",
+    "probes": [
+      {
+        "path": "/agents/engineering/skills/fixer/versions/2/benchmark?connection=storefront",
+        "body": {
+          "expected_status": "proposed",
+          "before": 1,
+          "after": 1,
+          "cases": [
+            "pagination-review"
+          ],
+          "passed": true,
+          "reasons": [
+            "no regression"
+          ],
+          "failure_case": "pagination-review"
+        }
+      },
+      {
+        "path": "/agents/engineering/skills/fixer/versions/2/reject?connection=storefront",
+        "body": {
+          "expected_status": "proposed",
+          "reason": "Too slow for small fixes."
+        }
+      },
+      {
+        "path": "/agents/engineering/skills/fixer/versions/1/rollback?connection=",
+        "body": {
+          "expected_current": 3
+        }
+      },
+      {
+        "path": "/agents/engineering/skills/coordinator/versions/1/accept?connection=",
+        "body": {
+          "expected_status": "accepted",
+          "expected_current": 1
+        }
+      }
+    ]
+  },
+  {
+    "file": "api/engineeringSkillActionsApi.ts",
+    "method": "POST",
+    "call": "proposePath(connection, role)",
+    "probes": [
+      {
+        "path": "/agents/engineering/skills/fixer/versions?connection=",
+        "body": {
+          "base_version": 3,
+          "instructions": "Plan the smallest fix.",
+          "examples": [],
+          "summary": "A probe version"
+        }
+      }
+    ]
+  },
+  {
+    "file": "api/engineeringSkillsApi.ts",
+    "method": "GET",
+    "call": "historyPath(connection, role, page)",
+    "probes": [
+      {
+        "path": "/agents/engineering/skills/fixer/versions?connection="
+      },
+      {
+        "path": "/agents/engineering/skills/fixer/versions?connection=storefront"
+      }
+    ]
+  },
+  {
+    "file": "api/engineeringSkillsApi.ts",
+    "method": "GET",
+    "call": "scorecardsPath(connection, role, versions)",
+    "probes": [
+      {
+        "path": "/agents/engineering/scorecards/fixer?connection=storefront"
+      },
+      {
+        "path": "/agents/engineering/scorecards/fixer?connection=storefront&versions=2%2C1"
+      }
+    ]
+  },
+  {
+    "file": "api/engineeringSkillsApi.ts",
+    "method": "GET",
+    "call": "skillsPath(connection)",
+    "probes": [
+      {
+        "path": "/agents/engineering/skills?connection="
+      },
+      {
+        "path": "/agents/engineering/skills?connection=storefront"
+      }
+    ]
+  },
+  {
+    "file": "api/engineeringSkillsApi.ts",
+    "method": "GET",
+    "call": "templatePath(connection, role)",
+    "probes": [
+      {
+        "path": "/agents/engineering/skills/fixer/template?connection="
+      },
+      {
+        "path": "/agents/engineering/skills/fixer/template?connection=storefront"
+      }
+    ]
+  },
+  {
+    "file": "api/engineeringSkillsApi.ts",
+    "method": "GET",
+    "call": "versionPath(connection, role, version)",
+    "probes": [
+      {
+        "path": "/agents/engineering/skills/fixer/versions/2?connection="
+      }
+    ]
+  },
+  {
+    "file": "api/engineeringSpendApi.ts",
+    "method": "GET",
+    "call": "'/agents/engineering/settings'",
+    "probes": [
+      {
+        "path": "/agents/engineering/settings"
+      }
+    ]
+  },
+  {
+    "file": "api/engineeringSpendApi.ts",
+    "method": "PUT",
+    "call": "'/agents/engineering/settings'",
+    "probes": [
+      {
+        "path": "/agents/engineering/settings",
+        "body": {
+          "hard_cap": false
+        }
+      }
+    ]
+  },
+  {
+    "file": "api/engineeringSpendApi.ts",
+    "method": "GET",
+    "call": "`/agents/engineering/spend?${params.toString()}`",
+    "probes": [
+      {
+        "path": "/agents/engineering/spend?month=2026-11&by=workflow"
+      },
+      {
+        "path": "/agents/engineering/spend?month=2026-11&by=run&workflow=wf_7c2d9e41a0b3"
+      }
+    ]
+  },
+  {
+    "file": "api/engineeringTemplates.ts",
+    "method": "GET",
+    "call": "'/workflows/templates'",
+    "probes": [
+      {
+        "path": "/workflows/templates"
+      }
+    ]
+  },
+  {
+    "file": "api/feedbackFormsV2Api.ts",
+    "method": "GET",
+    "call": "formPath(formId)",
+    "probes": [
+      {
+        "path": "/feedback-forms/fv2_old_ui"
+      },
+      {
+        "path": "/feedback-forms/fv1_legacy"
+      }
+    ]
+  },
+  {
+    "file": "api/feedbackFormsV2Api.ts",
+    "method": "POST",
+    "call": "'/feedback-forms'",
+    "probes": [
+      {
+        "path": "/feedback-forms",
+        "body": {
+          "schema_version": 2,
+          "name": "Probe form",
+          "language": "en",
+          "languages": [
+            "en"
+          ],
+          "welcome": {
+            "enabled": false,
+            "title": {}
+          },
+          "questions": [
+            {
+              "id": "q_feedback",
+              "type": "open_text",
+              "headline": {
+                "en": "What would you like to tell us?"
+              },
+              "required": true,
+              "long": true,
+              "input_type": "text"
+            }
+          ],
+          "hidden_fields": [],
+          "endings": [
+            {
+              "id": "end_thanks",
+              "title": {
+                "en": "Thank you!"
+              }
+            }
+          ],
+          "settings": {
+            "test": {
+              "link_enabled": false,
+              "record": "tag"
+            }
+          },
+          "enabled": false
+        }
+      }
+    ]
+  },
+  {
+    "file": "api/feedbackFormsV2Api.ts",
+    "method": "PUT",
+    "call": "formPath(formId)",
+    "probes": [
+      {
+        "path": "/feedback-forms/fv2_nps",
+        "body": {
+          "schema_version": 2,
+          "name": "Mobile app NPS",
+          "language": "en",
+          "languages": [
+            "en"
+          ],
+          "welcome": {
+            "enabled": false,
+            "title": {}
+          },
+          "questions": [
+            {
+              "id": "q_feedback",
+              "type": "open_text",
+              "headline": {
+                "en": "What would you like to tell us?"
+              },
+              "required": true,
+              "long": true,
+              "input_type": "text"
+            }
+          ],
+          "hidden_fields": [],
+          "endings": [
+            {
+              "id": "end_thanks",
+              "title": {
+                "en": "Thank you!"
+              }
+            }
+          ],
+          "settings": {
+            "test": {
+              "link_enabled": false,
+              "record": "tag"
+            }
+          },
+          "expected_revision": 0
+        }
+      },
+      {
+        "path": "/feedback-forms/fv2_nps",
+        "body": {
+          "enabled": false
+        }
+      }
+    ]
+  },
+  {
+    "file": "api/feedbackFormsV2Api.ts",
+    "method": "POST",
+    "call": "`${formPath(formId)}/test-link`",
+    "probes": [
+      {
+        "path": "/feedback-forms/fv2_nps/test-link",
+        "body": {
+          "rotate": true
+        }
+      },
+      {
+        "path": "/feedback-forms/fv2_old_ui/test-link",
+        "body": {
+          "link_enabled": true,
+          "record": "tag"
+        }
+      }
+    ]
+  },
+  {
+    "file": "api/feedbackFormsV2Api.ts",
+    "method": "DELETE",
+    "call": "`${formPath(formId)}/responses?test=true`",
+    "probes": [
+      {
+        "path": "/feedback-forms/fv2_nps/responses?test=true"
+      }
+    ]
+  },
+  {
+    "file": "api/feedbackFormsV2Api.ts",
+    "method": "GET",
+    "call": "`${formPath(formId)}/results?${filterQuery(filters)}`",
+    "probes": [
+      {
+        "path": "/feedback-forms/fv2_old_ui/results?include_test=false"
+      },
+      {
+        "path": "/feedback-forms/fv2_old_ui/results?include_test=true&language=pl"
+      }
+    ]
+  },
+  {
+    "file": "api/feedbackFormsV2Api.ts",
+    "method": "GET",
+    "call": "`${formPath(formId)}/responses?${query.toString()}`",
+    "probes": [
+      {
+        "path": "/feedback-forms/fv2_old_ui/responses?limit=20&include_test=false"
+      },
+      {
+        "path": "/feedback-forms/fv2_old_ui/responses?limit=20&include_test=only"
+      }
+    ]
+  },
+  {
+    "file": "api/feedbackFormsV2Api.ts",
+    "method": "GET",
+    "call": "`${getBaseUrl()}${formPath(formId)}/responses?${filterQuery(filters, csvParams(choice))}`",
+    "probes": [
+      {
+        "path": "/feedback-forms/fv2_old_ui/responses?format=csv&layout=familiar&include_test=false"
+      },
+      {
+        "path": "/feedback-forms/fv2_workshop/responses?format=csv&layout=familiar&ids=true&include_test=false"
+      },
+      {
+        "path": "/feedback-forms/fv2_old_ui/responses?format=csv&layout=detailed&include_test=false"
+      }
+    ]
+  },
+  {
+    "file": "api/feedbackFormsV2Api.ts",
+    "method": "POST",
+    "call": "'/settings/form-drafts'",
+    "probes": [
+      {
+        "path": "/settings/form-drafts",
+        "body": {
+          "description": "Ask app users who switch back to the old UI why.",
+          "language": "pl",
+          "channel": "in_app"
+        }
+      },
+      {
+        "path": "/settings/form-drafts",
+        "body": {
+          "description": "An NPS form #rate",
+          "language": "en",
+          "channel": "link"
+        }
+      }
+    ]
+  },
+  {
+    "file": "api/feedbackFormsV2Api.ts",
+    "method": "GET",
+    "call": "'/feedback-forms'",
+    "probes": [
+      {
+        "path": "/feedback-forms"
+      }
+    ]
+  },
+  {
+    "file": "api/feedbackFormsV2Api.ts",
+    "method": "GET",
+    "call": "`${formPath(formId)}/stats`",
+    "probes": [
+      {
+        "path": "/feedback-forms/fv2_old_ui/stats"
+      }
+    ]
+  },
+  {
+    "file": "api/feedbackFormsV2Api.ts",
+    "method": "GET",
+    "call": "`/settings/form-drafts/${encodeURIComponent(jobId)}`",
+    "probes": [
+      {
+        "path": "/settings/form-drafts/job_probe"
+      }
+    ]
+  },
+  {
+    "file": "api/feedbackFormsV2Api.ts",
+    "method": "GET",
+    "call": "`${formPath(formId)}/report?${filterQuery(filters, groupBy === null ? {} : { group_by: groupBy })}`",
+    "probes": [
+      {
+        "path": "/feedback-forms/fv2_event_a/report?include_test=false"
+      },
+      {
+        "path": "/feedback-forms/fv2_event_a/report?include_test=false&group_by=hidden.event_date"
+      }
+    ]
+  },
+  {
+    "file": "api/feedbackFormsV2Api.ts",
+    "method": "GET",
+    "call": "`${formPath(formId)}/compare?${filterQuery(filters, extra)}`",
+    "probes": [
+      {
+        "path": "/feedback-forms/fv2_event_a/compare?with=fv2_event_b&include_test=false"
+      },
+      {
+        "path": "/feedback-forms/fv2_event_a/compare?by=hidden.event_date&include_test=false"
+      }
+    ]
+  },
+  {
+    "file": "api/feedbackFormsV2Api.ts",
+    "method": "POST",
+    "call": "'/settings/form-reports'",
+    "probes": [
+      {
+        "path": "/settings/form-reports",
+        "body": {
+          "form_id": "fv2_event_a",
+          "answers": [
+            {
+              "response_id": "fb_fv2_event_a_0",
+              "text": "The hands-on labs made it click"
+            }
+          ],
+          "filters": {},
+          "responses": 14,
+          "last_response_at": null
+        }
+      }
+    ]
+  },
+  {
+    "file": "api/feedbackFormsV2Api.ts",
+    "method": "GET",
+    "call": "`/settings/form-reports/${encodeURIComponent(jobId)}`",
+    "probes": [
+      {
+        "path": "/settings/form-reports/job_probe"
+      }
+    ]
+  },
+  {
+    "file": "api/githubAppsApi.ts",
+    "method": "GET",
+    "call": "APPS_PATH",
+    "probes": [
+      {
+        "path": "/agents/engineering/github-apps"
+      }
+    ]
+  },
+  {
+    "file": "api/githubAppsApi.ts",
+    "method": "POST",
+    "call": "`${APPS_PATH}/manifest`",
+    "probes": [
+      {
+        "path": "/agents/engineering/github-apps/manifest",
+        "body": {
+          "account": "user"
+        }
+      }
+    ]
+  },
+  {
+    "file": "api/githubAppsApi.ts",
+    "method": "POST",
+    "call": "`${APPS_PATH}/conversions`",
+    "probes": [
+      {
+        "path": "/agents/engineering/github-apps/conversions",
+        "body": {
+          "code": "demo-code",
+          "state": "demo-create-state"
+        }
+      }
+    ]
+  },
+  {
+    "file": "api/githubAppsApi.ts",
+    "method": "POST",
+    "call": "`${appPath(appId)}/install`",
+    "probes": [
+      {
+        "path": "/agents/engineering/github-apps/271828/install",
+        "body": {}
+      }
+    ]
+  },
+  {
+    "file": "api/githubAppsApi.ts",
+    "method": "POST",
+    "call": "`${APPS_PATH}/installations`",
+    "probes": [
+      {
+        "path": "/agents/engineering/github-apps/installations",
+        "body": {
+          "installation_id": 31415926,
+          "setup_action": "install",
+          "state": "demo-install-state"
+        }
+      }
+    ]
+  },
+  {
+    "file": "api/githubAppsApi.ts",
+    "method": "POST",
+    "call": "`${appPath(appId)}/check`",
+    "probes": [
+      {
+        "path": "/agents/engineering/github-apps/271828/check",
+        "body": {}
+      }
+    ]
+  },
+  {
+    "file": "api/githubAppsApi.ts",
+    "method": "DELETE",
+    "call": "appPath(appId)",
+    "probes": [
+      {
+        "path": "/agents/engineering/github-apps/271828"
+      }
+    ]
+  },
+  {
+    "file": "api/issuesSourceApi.ts",
+    "method": "GET",
+    "call": "ISSUES_SOURCE_PATH",
+    "probes": [
+      {
+        "path": "/agents/engineering/issues-source"
+      }
+    ]
+  },
+  {
+    "file": "api/issuesSourceApi.ts",
+    "method": "PUT",
+    "call": "connectionIssuesPath(connectionId)",
+    "probes": [
+      {
+        "path": "/agents/engineering/connections/billing-api/issues",
+        "body": {
+          "read": true
         }
       }
     ]
@@ -950,24 +2099,6 @@
     ]
   },
   {
-    "file": "api/formBrandApi.ts",
-    "method": "PUT",
-    "call": "'/settings/brand'",
-    "probes": [
-      {
-        "path": "/settings/brand",
-        "body": {
-          "form_theme": {
-            "primary_color": "#0552c2",
-            "background_color": "#ffffff",
-            "text_color": "#19161d",
-            "border_radius": "8px"
-          }
-        }
-      }
-    ]
-  },
-  {
     "file": "api/client.ts",
     "method": "GET",
     "call": "'/settings/categories'",
@@ -1044,6 +2175,16 @@
   {
     "file": "api/client.ts",
     "method": "POST",
+    "call": "'/settings/model/check'",
+    "probes": [
+      {
+        "path": "/settings/model/check"
+      }
+    ]
+  },
+  {
+    "file": "api/client.ts",
+    "method": "POST",
     "call": "'/settings/model/test'",
     "probes": [
       {
@@ -1062,6 +2203,39 @@
         "path": "/settings/model/test",
         "body": {
           "model_id": "stability.stable-image-core-v1:1"
+        }
+      },
+      {
+        "path": "/settings/model/test",
+        "body": {
+          "model_id": "openai.gpt-5.6-luna"
+        }
+      },
+      {
+        "path": "/settings/model/test",
+        "body": {
+          "model_id": "openai.gpt-5.4"
+        }
+      },
+      {
+        "path": "/settings/model/test",
+        "body": {
+          "model_id": "us.meta.llama3-3-70b-instruct-v1:0",
+          "probe": "json"
+        }
+      },
+      {
+        "path": "/settings/model/test",
+        "body": {
+          "model_id": "arn:aws:bedrock:us-east-1:111111111111:imported-model/abcd1234efgh",
+          "probe": "tools"
+        }
+      },
+      {
+        "path": "/settings/model/test",
+        "body": {
+          "model_id": "global.anthropic.claude-haiku-5-5",
+          "probe": "json"
         }
       }
     ]
@@ -1221,6 +2395,222 @@
       },
       {
         "path": "/feedback/urgent?days=7&limit=5&source=webscraper,manual_import"
+      }
+    ]
+  },
+  {
+    "file": "api/publicRepositoriesApi.ts",
+    "method": "GET",
+    "call": "`${SEARCH_PATH}?${new URLSearchParams({ q: query.trim() }).toString()}`",
+    "probes": [
+      {
+        "path": "/agents/engineering/public-repositories?q=lint"
+      }
+    ]
+  },
+  {
+    "file": "api/publicRepositoriesApi.ts",
+    "method": "POST",
+    "call": "CONNECT_PATH",
+    "probes": [
+      {
+        "path": "/agents/engineering/public-connections",
+        "body": {
+          "repository": "open-tools/old-cli"
+        }
+      }
+    ]
+  },
+  {
+    "file": "api/validationApi.ts",
+    "method": "GET",
+    "call": "base(projectId)",
+    "probes": [
+      {
+        "path": "/projects/proj_1/validation"
+      }
+    ]
+  },
+  {
+    "file": "api/validationApi.ts",
+    "method": "PUT",
+    "call": "`${base(projectId)}/criteria`",
+    "probes": [
+      {
+        "path": "/projects/proj_1/validation/criteria",
+        "body": {
+          "criteria": [
+            {
+              "text": "Tracking a delivery is quick"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "file": "api/validationApi.ts",
+    "method": "POST",
+    "call": "`${base(projectId)}/criteria`",
+    "probes": [
+      {
+        "path": "/projects/proj_1/validation/criteria",
+        "body": {
+          "replace": true,
+          "response_language": "en"
+        }
+      }
+    ]
+  },
+  {
+    "file": "api/validationApi.ts",
+    "method": "POST",
+    "call": "`${base(projectId)}/plan`",
+    "probes": [
+      {
+        "path": "/projects/proj_1/validation/plan",
+        "body": {
+          "mode": "blank"
+        }
+      }
+    ]
+  },
+  {
+    "file": "api/validationApi.ts",
+    "method": "POST",
+    "call": "`${base(projectId)}/synthetic`",
+    "probes": [
+      {
+        "path": "/projects/proj_1/validation/synthetic",
+        "body": {}
+      }
+    ]
+  },
+  {
+    "file": "api/validationApi.ts",
+    "method": "PUT",
+    "call": "`${base(projectId)}/form`",
+    "probes": [
+      {
+        "path": "/projects/proj_1/validation/form",
+        "body": {
+          "tasks": [
+            {
+              "text": "Find your delivery"
+            }
+          ],
+          "open": true,
+          "language": "en"
+        }
+      }
+    ]
+  },
+  {
+    "file": "api/validationApi.ts",
+    "method": "POST",
+    "call": "`${base(projectId)}/report`",
+    "probes": [
+      {
+        "path": "/projects/proj_1/validation/report",
+        "body": {
+          "response_language": "en"
+        }
+      }
+    ]
+  },
+  {
+    "file": "api/voiceSessionsApi.ts",
+    "method": "GET",
+    "call": "sessionsPath(projectId, subject)",
+    "probes": [
+      {
+        "path": "/projects/proj_1/personas/persona_1/voice-sessions"
+      },
+      {
+        "path": "/projects/proj_1/product-interview/voice-sessions"
+      }
+    ]
+  },
+  {
+    "file": "api/voiceSessionsApi.ts",
+    "method": "POST",
+    "call": "sessionsPath(projectId, subject)",
+    "probes": [
+      {
+        "path": "/projects/proj_1/personas/persona_1/voice-sessions",
+        "body": {
+          "consent": true,
+          "language": "en"
+        }
+      },
+      {
+        "path": "/projects/proj_1/product-interview/voice-sessions",
+        "body": {
+          "consent": true,
+          "language": "en",
+          "questions": [
+            {
+              "field": "product_name",
+              "question": "What is the product called?"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "file": "api/voiceSessionsApi.ts",
+    "method": "GET",
+    "call": "sessionPath(projectId, subject, sessionId)",
+    "probes": [
+      {
+        "path": "/projects/proj_1/personas/persona_1/voice-sessions/voice_1"
+      },
+      {
+        "path": "/projects/proj_1/product-interview/voice-sessions/voice_1"
+      }
+    ]
+  },
+  {
+    "file": "api/voiceSessionsApi.ts",
+    "method": "POST",
+    "call": "`${sessionPath(projectId, subject, sessionId)}/end`",
+    "probes": [
+      {
+        "path": "/projects/proj_1/personas/persona_1/voice-sessions/voice_1/end"
+      },
+      {
+        "path": "/projects/proj_1/product-interview/voice-sessions/voice_1/end"
+      }
+    ]
+  },
+  {
+    "file": "api/voiceSessionsApi.ts",
+    "method": "GET",
+    "call": "'/projects/voice/usage'",
+    "probes": [
+      {
+        "path": "/projects/voice/usage"
+      }
+    ]
+  },
+  {
+    "file": "api/webReviewMethodsApi.ts",
+    "method": "GET",
+    "call": "'/integrations/web_reviews/methods'",
+    "probes": [
+      {
+        "path": "/integrations/web_reviews/methods"
+      }
+    ]
+  },
+  {
+    "file": "api/webReviewMethodsApi.ts",
+    "method": "DELETE",
+    "call": "`/integrations/web_reviews/methods/${encodeURIComponent(domain)}`",
+    "probes": [
+      {
+        "path": "/integrations/web_reviews/methods/example.com"
       }
     ]
   },
@@ -1391,10 +2781,16 @@
   {
     "file": "api/client.ts",
     "method": "GET",
-    "call": "`/sources/status?run_status=${source}`",
+    "call": "`/sources/status?${query}`",
     "probes": [
       {
-        "path": "/sources/status"
+        "path": "/sources/status?run_status=synthetic_reviews"
+      },
+      {
+        "path": "/sources/status?run_status=web_reviews&app_id=https%3A%2F%2Fwww.yelp.com%2Fbiz%2Facme-example"
+      },
+      {
+        "path": "/sources/status?run_status=web_reviews&app_id=a1&execution_id=run_web_reviews_20261014090000_0a0b0c0d"
       }
     ]
   },
@@ -1497,6 +2893,104 @@
         "path": "/settings/my-onboarding",
         "body": {
           "dismiss_decision_run": "ar_019a0000000011112222"
+        }
+      },
+      {
+        "path": "/settings/my-onboarding",
+        "body": {
+          "playbook": "qa"
+        }
+      },
+      {
+        "path": "/settings/my-onboarding",
+        "body": {
+          "playbook_done": [
+            "test_form"
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "file": "api/adoptionApi.ts",
+    "method": "GET",
+    "call": "`${VIEW_PATH}?${query.toString()}`",
+    "probes": [
+      {
+        "path": "/metrics/adoption?from=2026-06&to=2026-11&grain=month"
+      },
+      {
+        "path": "/metrics/adoption?grain=quarter"
+      }
+    ]
+  },
+  {
+    "file": "api/adoptionApi.ts",
+    "method": "PUT",
+    "call": "SETTINGS_PATH",
+    "probes": [
+      {
+        "path": "/settings/adoption",
+        "body": {
+          "baselines": {
+            "prd": 10
+          },
+          "note": "From our own survey"
+        }
+      }
+    ]
+  },
+  {
+    "file": "api/appFeedbackApi.ts",
+    "method": "GET",
+    "call": "PATH",
+    "probes": [
+      {
+        "path": "/settings/app-feedback"
+      }
+    ]
+  },
+  {
+    "file": "api/appFeedbackApi.ts",
+    "method": "PUT",
+    "call": "PATH",
+    "probes": [
+      {
+        "path": "/settings/app-feedback",
+        "body": {
+          "form_id": "fv2_app_feedback",
+          "enabled": true
+        }
+      },
+      {
+        "path": "/settings/app-feedback",
+        "body": {
+          "actions": [
+            "prd"
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "file": "api/appFeedbackApi.ts",
+    "method": "POST",
+    "call": "`${getBaseUrl()}/feedback-forms/${encodeURIComponent(formId)}/submit`",
+    "probes": [
+      {
+        "path": "/feedback-forms/fv2_app_feedback/submit",
+        "body": {
+          "answers": {
+            "q_verdict": {
+              "code": "up"
+            }
+          },
+          "hidden": {
+            "action": "prd",
+            "page": "projects",
+            "app_version": "7.66.0",
+            "workspace_role": "none"
+          }
         }
       }
     ]
@@ -2135,6 +3629,76 @@
   },
   {
     "file": "api/projectsApi.ts",
+    "method": "GET",
+    "call": "walkthroughPath(projectId, documentId)",
+    "probes": [
+      {
+        "path": "/projects/proj_1/prototypes/proto_1/walkthrough"
+      }
+    ]
+  },
+  {
+    "file": "api/projectsApi.ts",
+    "method": "PUT",
+    "call": "walkthroughPath(projectId, documentId)",
+    "probes": [
+      {
+        "path": "/projects/proj_1/prototypes/proto_1/walkthrough",
+        "body": {
+          "steps": [],
+          "edit_id": "probe-1"
+        }
+      }
+    ]
+  },
+  {
+    "file": "api/projectsApi.ts",
+    "method": "POST",
+    "call": "`/projects/${projectId}/prototypes/${encodeURIComponent(documentId)}/walkthrough/draft`",
+    "probes": [
+      {
+        "path": "/projects/proj_1/prototypes/proto_1/walkthrough/draft",
+        "body": {
+          "response_language": "en"
+        }
+      }
+    ]
+  },
+  {
+    "file": "api/projectsApi.ts",
+    "method": "POST",
+    "call": "`/projects/${projectId}/prototypes/${encodeURIComponent(documentId)}/drafts`",
+    "probes": [
+      {
+        "path": "/projects/proj_1/prototypes/proto_1/drafts",
+        "body": {
+          "instruction": "make the summary sticky"
+        }
+      }
+    ]
+  },
+  {
+    "file": "api/projectsApi.ts",
+    "method": "GET",
+    "call": "`/projects/${projectId}/prototypes/${encodeURIComponent(documentId)}/drafts/${encodeURIComponent(draftId)}`",
+    "probes": [
+      {
+        "path": "/projects/proj_1/prototypes/proto_1/drafts/job_probe"
+      }
+    ]
+  },
+  {
+    "file": "api/projectsApi.ts",
+    "method": "POST",
+    "call": "`/projects/${projectId}/prototypes/${encodeURIComponent(documentId)}/drafts/${encodeURIComponent(draftId)}/apply`",
+    "probes": [
+      {
+        "path": "/projects/proj_1/prototypes/proto_1/drafts/job_probe/apply"
+      }
+    ]
+  },
+  {
+    "file": "api/projectsApi.ts",
     "method": "POST",
     "call": "`/projects/${projectId}/document`",
     "probes": [
@@ -2492,6 +4056,110 @@
   {
     "file": "api/projectsApi.ts",
     "method": "POST",
+    "call": "`/projects/${projectId}/product-docs/${docId}/uploaded`",
+    "probes": [
+      {
+        "path": "/projects/proj_1/product-docs/doc_x/uploaded"
+      }
+    ]
+  },
+  {
+    "file": "api/projectsApi.ts",
+    "method": "POST",
+    "call": "`/projects/${projectId}/product-docs/urls`",
+    "probes": [
+      {
+        "path": "/projects/proj_1/product-docs/urls",
+        "body": {
+          "url": "https://example.com/product"
+        }
+      }
+    ]
+  },
+  {
+    "file": "api/projectsApi.ts",
+    "method": "POST",
+    "call": "`/projects/${projectId}/product-docs/${docId}/refresh`",
+    "probes": [
+      {
+        "path": "/projects/proj_1/product-docs/doc_x/refresh"
+      }
+    ]
+  },
+  {
+    "file": "api/projectsApi.ts",
+    "method": "POST",
+    "call": "`/projects/${projectId}/product-docs/answers`",
+    "probes": [
+      {
+        "path": "/projects/proj_1/product-docs/answers",
+        "body": {
+          "mode": "typed",
+          "answers": [
+            {
+              "field": "product_name",
+              "question": "What is the product called?",
+              "answer": "Parcel Pilot"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "file": "api/projectsApi.ts",
+    "method": "POST",
+    "call": "`/projects/${projectId}/product-extract`",
+    "probes": [
+      {
+        "path": "/projects/proj_1/product-extract",
+        "body": {
+          "response_language": "en",
+          "effort": "max"
+        }
+      }
+    ]
+  },
+  {
+    "file": "api/projectsApi.ts",
+    "method": "GET",
+    "call": "`/projects/${projectId}/product-proposals/latest`",
+    "probes": [
+      {
+        "path": "/projects/proj_1/product-proposals/latest"
+      }
+    ]
+  },
+  {
+    "file": "api/projectsApi.ts",
+    "method": "POST",
+    "call": "`/projects/${projectId}/product-proposals/${encodeURIComponent(proposalId)}/accept`",
+    "probes": [
+      {
+        "path": "/projects/proj_1/product-proposals/pp_x/accept",
+        "body": {
+          "fields": {
+            "product_name": {
+              "seen": ""
+            }
+          }
+        }
+      }
+    ]
+  },
+  {
+    "file": "api/projectsApi.ts",
+    "method": "POST",
+    "call": "`/projects/${projectId}/product-proposals/${encodeURIComponent(proposalId)}/dismiss`",
+    "probes": [
+      {
+        "path": "/projects/proj_1/product-proposals/pp_x/dismiss"
+      }
+    ]
+  },
+  {
+    "file": "api/projectsApi.ts",
+    "method": "POST",
     "call": "`/projects/${projectId}/product-report`",
     "probes": [
       {
@@ -2557,6 +4225,16 @@
     "probes": [
       {
         "path": "/projects/proj_1/prototypes/proto_1/pins"
+      }
+    ]
+  },
+  {
+    "file": "api/prototypeFeedbackSchema.ts",
+    "method": "GET",
+    "call": "feedbackPath(projectId, documentId)",
+    "probes": [
+      {
+        "path": "/projects/proj_1/prototypes/proto_1/feedback"
       }
     ]
   },
@@ -2798,12 +4476,35 @@
     ]
   },
   {
+    "file": "api/scrapersApi.ts",
+    "method": "GET",
+    "call": "`/integrations/${encodeURIComponent(id)}/apps`",
+    "probes": [
+      {
+        "path": "/integrations/web_reviews/apps"
+      }
+    ]
+  },
+  {
     "file": "api/aiModeApi.ts",
     "method": "GET",
     "call": "'/users/me/ai-mode'",
     "probes": [
       {
         "path": "/users/me/ai-mode"
+      }
+    ]
+  },
+  {
+    "file": "api/aiModeApi.ts",
+    "method": "PUT",
+    "call": "'/users/me/ai-mode'",
+    "probes": [
+      {
+        "path": "/users/me/ai-mode",
+        "body": {
+          "ai_mode": "ai_driven"
+        }
       }
     ]
   },
@@ -3018,6 +4719,248 @@
     ]
   },
   {
+    "file": "api/workspaceExportApi.ts",
+    "method": "GET",
+    "call": "'/me/workspaces/current/export'",
+    "probes": [
+      {
+        "path": "/me/workspaces/current/export"
+      }
+    ]
+  },
+  {
+    "file": "api/workspaceExportApi.ts",
+    "method": "POST",
+    "call": "'/me/workspaces/current/export'",
+    "probes": [
+      {
+        "path": "/me/workspaces/current/export",
+        "body": {}
+      }
+    ]
+  },
+  {
+    "file": "api/workspaceExportApi.ts",
+    "method": "POST",
+    "call": "'/me/workspaces/current/export/link'",
+    "probes": [
+      {
+        "path": "/me/workspaces/current/export/link",
+        "body": {}
+      }
+    ]
+  },
+  {
+    "file": "api/workspaceDeleteApi.ts",
+    "method": "POST",
+    "call": "'/me/workspaces/current/delete'",
+    "probes": [
+      {
+        "path": "/me/workspaces/current/delete",
+        "body": {
+          "confirm_slug": "acme",
+          "legal_basis": "Team closed, ticket #123"
+        }
+      }
+    ]
+  },
+  {
+    "file": "api/workspacePluginsApi.ts",
+    "method": "GET",
+    "call": "'/me/workspaces/current/plugins'",
+    "probes": [
+      {
+        "path": "/me/workspaces/current/plugins"
+      }
+    ]
+  },
+  {
+    "file": "api/workspacePluginsApi.ts",
+    "method": "PUT",
+    "call": "`/me/workspaces/current/plugins/${encodeURIComponent(pluginId)}`",
+    "probes": [
+      {
+        "path": "/me/workspaces/current/plugins/webscraper",
+        "body": {
+          "enabled": false
+        }
+      },
+      {
+        "path": "/me/workspaces/current/plugins/webscraper",
+        "body": {
+          "enabled": true
+        }
+      }
+    ]
+  },
+  {
+    "file": "api/workspacesApi.ts",
+    "method": "GET",
+    "call": "'/me/workspaces'",
+    "probes": [
+      {
+        "path": "/me/workspaces"
+      }
+    ]
+  },
+  {
+    "file": "api/workspacesApi.ts",
+    "method": "GET",
+    "call": "'/me/workspaces/current'",
+    "probes": [
+      {
+        "path": "/me/workspaces/current"
+      }
+    ]
+  },
+  {
+    "file": "api/workspacesApi.ts",
+    "method": "PUT",
+    "call": "'/me/workspaces/current'",
+    "probes": [
+      {
+        "path": "/me/workspaces/current",
+        "body": {
+          "name": "Acme Outfitters"
+        }
+      }
+    ]
+  },
+  {
+    "file": "api/workspaceMembersApi.ts",
+    "method": "GET",
+    "call": "'/me/workspaces/current/members'",
+    "probes": [
+      {
+        "path": "/me/workspaces/current/members"
+      }
+    ]
+  },
+  {
+    "file": "api/workspaceMembersApi.ts",
+    "method": "GET",
+    "call": "`/me/workspaces/current/members?${cursorQuery(cursor)}`",
+    "probes": [
+      {
+        "path": "/me/workspaces/current/members?cursor=25"
+      }
+    ]
+  },
+  {
+    "file": "api/workspaceMembersApi.ts",
+    "method": "POST",
+    "call": "'/me/workspaces/current/members'",
+    "probes": [
+      {
+        "path": "/me/workspaces/current/members",
+        "body": {
+          "email": "viewer@example.com",
+          "role": "viewer"
+        }
+      }
+    ]
+  },
+  {
+    "file": "api/workspaceMembersApi.ts",
+    "method": "PUT",
+    "call": "`/me/workspaces/current/members/${encodeURIComponent(sub)}`",
+    "probes": [
+      {
+        "path": "/me/workspaces/current/members/sub-viewer-demo",
+        "body": {
+          "role": "editor"
+        }
+      }
+    ]
+  },
+  {
+    "file": "api/workspaceMembersApi.ts",
+    "method": "DELETE",
+    "call": "`/me/workspaces/current/members/${encodeURIComponent(sub)}`",
+    "probes": [
+      {
+        "path": "/me/workspaces/current/members/sub-viewer-demo"
+      }
+    ]
+  },
+  {
+    "file": "api/platformWorkspacesApi.ts",
+    "method": "GET",
+    "call": "asked === '' ? '/platform/workspaces' : `/platform/workspaces?${asked}`",
+    "probes": [
+      {
+        "path": "/platform/workspaces"
+      },
+      {
+        "path": "/platform/workspaces?cursor=25"
+      }
+    ]
+  },
+  {
+    "file": "api/platformCostsApi.ts",
+    "method": "GET",
+    "call": "`/platform/costs?${query.toString()}`",
+    "probes": [
+      {
+        "path": "/platform/costs?from=2026-10-01&to=2026-10-31"
+      },
+      {
+        "path": "/platform/costs?from=2026-10-01&to=2026-10-31&cursor=20"
+      }
+    ]
+  },
+  {
+    "file": "api/platformWorkspacesApi.ts",
+    "method": "POST",
+    "call": "'/platform/workspaces'",
+    "probes": [
+      {
+        "path": "/platform/workspaces",
+        "body": {
+          "name": "Acme Outfitters Field Team",
+          "slug": "acme-field"
+        }
+      }
+    ]
+  },
+  {
+    "file": "api/platformWorkspacesApi.ts",
+    "method": "POST",
+    "call": "`/platform/workspaces/${encodeURIComponent(workspaceId)}/trial/extend`",
+    "probes": [
+      {
+        "path": "/platform/workspaces/ws_01JCACME0000000000000000A1/trial/extend",
+        "body": {
+          "days": 30
+        }
+      }
+    ]
+  },
+  {
+    "file": "api/platformWorkspacesApi.ts",
+    "method": "POST",
+    "call": "`/platform/workspaces/${encodeURIComponent(workspaceId)}/trial/convert`",
+    "probes": [
+      {
+        "path": "/platform/workspaces/ws_01JCACME0000000000000000A1/trial/convert",
+        "body": {}
+      }
+    ]
+  },
+  {
+    "file": "api/adminEndpoints.ts",
+    "method": "PUT",
+    "call": "userPath(username, '/platform-admin')",
+    "probes": [
+      {
+        "path": "/users/admin-demo/platform-admin",
+        "body": {
+          "platform_admin": true
+        }
+      }
+    ]
+  },
+  {
     "file": "api/memoryApi.ts",
     "method": "PUT",
     "call": "item(id)",
@@ -3221,6 +5164,35 @@
           },
           "tags": [
             "vip"
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "file": "api/sourceProfilesApi.ts",
+    "method": "GET",
+    "call": "'/settings/retention-windows'",
+    "probes": [
+      {
+        "path": "/settings/retention-windows"
+      }
+    ]
+  },
+  {
+    "file": "api/sourceProfilesApi.ts",
+    "method": "PUT",
+    "call": "'/settings/retention-windows'",
+    "probes": [
+      {
+        "path": "/settings/retention-windows",
+        "body": {
+          "windows": [
+            {
+              "id": "support_tickets",
+              "retention_days": 365,
+              "retention_legal_basis": "Support terms, ticket retention"
+            }
           ]
         }
       }
@@ -3773,6 +5745,73 @@
     ]
   },
   {
+    "file": "api/engineeringKiroApi.ts",
+    "method": "GET",
+    "call": "'/agents/engineering/kiro'",
+    "probes": [
+      {
+        "path": "/agents/engineering/kiro"
+      }
+    ]
+  },
+  {
+    "file": "api/engineeringKiroApi.ts",
+    "method": "PUT",
+    "call": "'/agents/engineering/kiro-key'",
+    "probes": [
+      {
+        "path": "/agents/engineering/kiro-key",
+        "body": {
+          "key": "kiro-mock-0000000000000000"
+        }
+      }
+    ]
+  },
+  {
+    "file": "api/engineeringKiroApi.ts",
+    "method": "DELETE",
+    "call": "'/agents/engineering/kiro-key'",
+    "probes": [
+      {
+        "path": "/agents/engineering/kiro-key"
+      }
+    ]
+  },
+  {
+    "file": "api/engineeringJudgementApi.ts",
+    "method": "GET",
+    "call": "'/agents/engineering/judgement-fable'",
+    "probes": [
+      {
+        "path": "/agents/engineering/judgement-fable"
+      }
+    ]
+  },
+  {
+    "file": "api/engineeringJudgementApi.ts",
+    "method": "PUT",
+    "call": "'/agents/engineering/judgement-fable'",
+    "probes": [
+      {
+        "path": "/agents/engineering/judgement-fable",
+        "body": {
+          "on": true
+        }
+      }
+    ]
+  },
+  {
+    "file": "api/engineeringKiroApi.ts",
+    "method": "POST",
+    "call": "'/agents/engineering/kiro/refresh'",
+    "probes": [
+      {
+        "path": "/agents/engineering/kiro/refresh",
+        "body": {}
+      }
+    ]
+  },
+  {
     "file": "api/radarApi.ts",
     "method": "POST",
     "call": "'/radar/scan'",
@@ -4252,6 +6291,33 @@
   },
   {
     "file": "api/documentReviewApi.ts",
+    "method": "POST",
+    "call": "`${documentPath(projectId, documentId)}/revise-from-comments`",
+    "probes": [
+      {
+        "path": "/projects/proj_1/documents/prd_1/revise-from-comments",
+        "body": {}
+      }
+    ]
+  },
+  {
+    "file": "api/documentReviewApi.ts",
+    "method": "POST",
+    "call": "`${documentPath(projectId, documentId)}/comments/addressed`",
+    "probes": [
+      {
+        "path": "/projects/proj_1/documents/prd_1/comments/addressed",
+        "body": {
+          "thread_ids": [
+            "dc_00000000000000000000000000"
+          ],
+          "addressed": true
+        }
+      }
+    ]
+  },
+  {
+    "file": "api/documentReviewApi.ts",
     "method": "GET",
     "call": "reviewPath(shareId)",
     "probes": [
@@ -4407,20 +6473,352 @@
     ]
   },
   {
-    "file": "api/feedbackFormsV2Api.ts",
+    "file": "api/flowSetupApi.ts",
     "method": "GET",
-    "call": "formPath(formId)",
+    "call": "scoped(REGISTRY, connection)",
     "probes": [
       {
-        "path": "/feedback-forms/fv2_old_ui"
+        "path": "/agents/engineering/registry"
       },
       {
-        "path": "/feedback-forms/fv1_legacy"
+        "path": "/agents/engineering/registry?connection=storefront"
       }
     ]
   },
   {
-    "file": "api/feedbackFormsV2Api.ts",
+    "file": "api/flowSetupApi.ts",
+    "method": "GET",
+    "call": "scoped(`${REGISTRY}/${encodeURIComponent(card)}`, connection)",
+    "probes": [
+      {
+        "path": "/agents/engineering/registry/fixer"
+      },
+      {
+        "path": "/agents/engineering/registry/fixer-careful?connection=storefront"
+      }
+    ]
+  },
+  {
+    "file": "api/flowSetupApi.ts",
+    "method": "GET",
+    "call": "scoped(GATES, connection)",
+    "probes": [
+      {
+        "path": "/agents/engineering/gates"
+      },
+      {
+        "path": "/agents/engineering/gates?connection=storefront"
+      }
+    ]
+  },
+  {
+    "file": "api/flowSetupApi.ts",
+    "method": "GET",
+    "call": "'/agents/engineering/assertions'",
+    "probes": [
+      {
+        "path": "/agents/engineering/assertions"
+      }
+    ]
+  },
+  {
+    "file": "api/workflowsApi.ts",
+    "method": "GET",
+    "call": "path(id, revision === undefined ? '/expanded' : `/expanded?revision=${revision}`)",
+    "probes": [
+      {
+        "path": "/workflows/wf_b0f1e2d3c4a5/expanded"
+      }
+    ]
+  },
+  {
+    "file": "api/engineeringRegistryApi.ts",
+    "method": "GET",
+    "call": "cardsListPath(connection)",
+    "probes": [
+      {
+        "path": "/agents/engineering/registry"
+      },
+      {
+        "path": "/agents/engineering/registry?connection=storefront"
+      }
+    ]
+  },
+  {
+    "file": "api/engineeringRegistryApi.ts",
+    "method": "GET",
+    "call": "cardsListPath('')",
+    "probes": [
+      {
+        "path": "/agents/engineering/registry"
+      }
+    ]
+  },
+  {
+    "file": "api/engineeringRegistryApi.ts",
+    "method": "GET",
+    "call": "cardPath(card, connection)",
+    "probes": [
+      {
+        "path": "/agents/engineering/registry/fixer"
+      },
+      {
+        "path": "/agents/engineering/registry/fixer-careful?connection=storefront"
+      }
+    ]
+  },
+  {
+    "file": "api/engineeringRegistryApi.ts",
+    "method": "POST",
+    "call": "'/agents/engineering/registry/cards'",
+    "probes": [
+      {
+        "path": "/agents/engineering/registry/cards",
+        "body": {
+          "from_skill": {
+            "role": "fixer",
+            "version": 3
+          },
+          "slug": "probe",
+          "purpose": "A probe card."
+        }
+      }
+    ]
+  },
+  {
+    "file": "api/engineeringRegistryApi.ts",
+    "method": "PUT",
+    "call": "modelPath(role)",
+    "probes": [
+      {
+        "path": "/agents/engineering/registry/fixer/model",
+        "body": {
+          "model": "sonnet"
+        }
+      }
+    ]
+  },
+  {
+    "file": "api/engineeringRegistryApi.ts",
+    "method": "GET",
+    "call": "gatesPath(connection)",
+    "probes": [
+      {
+        "path": "/agents/engineering/gates"
+      },
+      {
+        "path": "/agents/engineering/gates?connection=storefront"
+      }
+    ]
+  },
+  {
+    "file": "api/engineeringRegistryApi.ts",
+    "method": "GET",
+    "call": "briefPath(brief)",
+    "probes": [
+      {
+        "path": "/agents/engineering/gates/briefs/python-ts"
+      }
+    ]
+  },
+  {
+    "file": "api/engineeringRegistryApi.ts",
+    "method": "GET",
+    "call": "sourcePath(kind, id)",
+    "probes": [
+      {
+        "path": "/agents/engineering/templates/skill/fixer/source"
+      },
+      {
+        "path": "/agents/engineering/templates/card/fixer/source"
+      }
+    ]
+  },
+  {
+    "file": "api/engineeringSkillLibraryApi.ts",
+    "method": "GET",
+    "call": "LIBRARY_PATH",
+    "probes": [
+      {
+        "path": "/agents/engineering/skill-library"
+      }
+    ]
+  },
+  {
+    "file": "api/engineeringSkillLibraryApi.ts",
+    "method": "GET",
+    "call": "filePath(name, reference)",
+    "probes": [
+      {
+        "path": "/agents/engineering/skill-library/tdd"
+      },
+      {
+        "path": "/agents/engineering/skill-library/tdd?reference=references%2Fsources.md"
+      }
+    ]
+  },
+  {
+    "file": "api/engineeringKnowledgeApi.ts",
+    "method": "GET",
+    "call": "knowledgePath(connection)",
+    "probes": [
+      {
+        "path": "/agents/engineering/knowledge/storefront"
+      }
+    ]
+  },
+  {
+    "file": "api/engineeringKnowledgeApi.ts",
+    "method": "GET",
+    "call": "packVersionPath(connection, segment, version)",
+    "probes": [
+      {
+        "path": "/agents/engineering/knowledge/storefront/%3D2E/versions/2"
+      }
+    ]
+  },
+  {
+    "file": "api/engineeringKnowledgeApi.ts",
+    "method": "POST",
+    "call": "approvePath(connection, segment, version)",
+    "probes": [
+      {
+        "path": "/agents/engineering/knowledge/storefront/packages%3D2Fweb/versions/1/approve",
+        "body": {}
+      }
+    ]
+  },
+  {
+    "file": "api/engineeringKnowledgeApi.ts",
+    "method": "POST",
+    "call": "rejectPath(connection, segment, version)",
+    "probes": [
+      {
+        "path": "/agents/engineering/knowledge/storefront/packages%3D2Fapi/versions/1/reject",
+        "body": { "reason": "The architecture misreads the routes." }
+      }
+    ]
+  },
+  {
+    "file": "api/engineeringKnowledgeApi.ts",
+    "method": "GET",
+    "call": "tenetsPath(connection)",
+    "probes": [
+      {
+        "path": "/agents/engineering/tenets/storefront"
+      }
+    ]
+  },
+  {
+    "file": "api/engineeringKnowledgeApi.ts",
+    "method": "GET",
+    "call": "tenetsVersionPath(connection, version)",
+    "probes": [
+      {
+        "path": "/agents/engineering/tenets/storefront/versions/2"
+      }
+    ]
+  },
+  {
+    "file": "api/engineeringKnowledgeApi.ts",
+    "method": "POST",
+    "call": "decisionPath(connection, version, decision)",
+    "probes": [
+      {
+        "path": "/agents/engineering/tenets/storefront/versions/2/reject",
+        "body": {
+          "expected_accepted": 1,
+          "reason": "probe"
+        }
+      }
+    ]
+  },
+  {
+    "file": "api/engineeringKnowledgeApi.ts",
+    "method": "GET",
+    "call": "previewPath(connection, kind)",
+    "probes": [
+      {
+        "path": "/agents/engineering/docs/storefront/preview?kind=knowledge"
+      },
+      {
+        "path": "/agents/engineering/docs/storefront/preview?kind=tenets"
+      }
+    ]
+  },
+  {
+    "file": "api/engineeringKnowledgeApi.ts",
+    "method": "POST",
+    "call": "publishPath(connection)",
+    "probes": [
+      {
+        "path": "/agents/engineering/docs/storefront/publish",
+        "body": {
+          "kind": "knowledge",
+          "digest": "0000000000000000000000000000000000000000000000000000000000000000"
+        }
+      }
+    ]
+  },
+  {
+    "file": "api/importWizardApi.ts",
+    "method": "POST",
+    "call": "'/scrapers/manual/detect'",
+    "probes": [
+      {
+        "path": "/scrapers/manual/detect",
+        "body": {
+          "format": "csv",
+          "sample": "Comment;Stars\nGreat app;5\nLogin fails;1\n",
+          "truncated": false,
+          "language": "en"
+        }
+      },
+      {
+        "path": "/scrapers/manual/detect",
+        "body": {
+          "format": "csv",
+          "sample": "Recommend us?,Plan\n9,Pro\n6,Free\n",
+          "truncated": false,
+          "mapping": {
+            "Recommend us?": "nps_0_10",
+            "Plan": "choice"
+          },
+          "values": {
+            "Plan": [
+              "Pro",
+              "Free"
+            ]
+          },
+          "target": "survey",
+          "date_order": "dmy"
+        }
+      }
+    ]
+  },
+  {
+    "file": "api/importWizardApi.ts",
+    "method": "POST",
+    "call": "'/scrapers/manual/csv-upload'",
+    "probes": [
+      {
+        "path": "/scrapers/manual/csv-upload",
+        "body": {
+          "csv_text": "Comment;Stars;Email\nGreat app;5;ana@example.com\n",
+          "delimiter": ";",
+          "mapping": {
+            "Comment": "open_text",
+            "Stars": "rating_1_5",
+            "Email": "email"
+          },
+          "date_order": "dmy",
+          "import_tag": "import-2026-11-21-abcd"
+        }
+      }
+    ]
+  },
+  {
+    "file": "api/importWizardApi.ts",
     "method": "POST",
     "call": "'/feedback-forms'",
     "probes": [
@@ -4428,27 +6826,14 @@
         "path": "/feedback-forms",
         "body": {
           "schema_version": 2,
-          "name": "Probe form",
+          "name": "Workshop results",
           "language": "en",
           "languages": [
             "en"
           ],
           "welcome": {
-            "enabled": false,
-            "title": {}
+            "enabled": false
           },
-          "questions": [
-            {
-              "id": "q_feedback",
-              "type": "open_text",
-              "headline": {
-                "en": "What would you like to tell us?"
-              },
-              "required": true,
-              "long": true,
-              "input_type": "text"
-            }
-          ],
           "hidden_fields": [],
           "endings": [
             {
@@ -4458,189 +6843,45 @@
               }
             }
           ],
-          "settings": {
-            "test": {
-              "link_enabled": false,
-              "record": "tag"
-            }
-          },
-          "enabled": false
-        }
-      }
-    ]
-  },
-  {
-    "file": "api/feedbackFormsV2Api.ts",
-    "method": "PUT",
-    "call": "formPath(formId)",
-    "probes": [
-      {
-        "path": "/feedback-forms/fv2_nps",
-        "body": {
-          "schema_version": 2,
-          "name": "Mobile app NPS",
-          "language": "en",
-          "languages": [
-            "en"
-          ],
-          "welcome": {
-            "enabled": false,
-            "title": {}
-          },
           "questions": [
             {
-              "id": "q_feedback",
-              "type": "open_text",
+              "id": "q_recommend_us",
+              "type": "nps",
               "headline": {
-                "en": "What would you like to tell us?"
+                "en": "Recommend us?"
               },
-              "required": true,
-              "long": true,
-              "input_type": "text"
+              "required": false
             }
           ],
-          "hidden_fields": [],
-          "endings": [
-            {
-              "id": "end_thanks",
-              "title": {
-                "en": "Thank you!"
-              }
-            }
-          ],
-          "settings": {
-            "test": {
-              "link_enabled": false,
-              "record": "tag"
-            }
+          "imported": {
+            "from": "file",
+            "at": "2026-11-21T09:00:00Z",
+            "filename": "workshop-results.csv"
           },
-          "expected_revision": 0
-        }
-      },
-      {
-        "path": "/feedback-forms/fv2_nps",
-        "body": {
           "enabled": false
         }
       }
     ]
   },
   {
-    "file": "api/feedbackFormsV2Api.ts",
+    "file": "api/importWizardApi.ts",
     "method": "POST",
-    "call": "`${formPath(formId)}/test-link`",
+    "call": "`/feedback-forms/${encodeURIComponent(formId)}/import`",
     "probes": [
       {
-        "path": "/feedback-forms/fv2_nps/test-link",
+        "path": "/feedback-forms/fv2_nps/import",
         "body": {
-          "rotate": true
+          "rows": [
+            {
+              "Recommend us?": "9"
+            }
+          ],
+          "mapping": {
+            "Recommend us?": "q_nps"
+          },
+          "date_order": "dmy",
+          "offset": 0
         }
-      },
-      {
-        "path": "/feedback-forms/fv2_old_ui/test-link",
-        "body": {
-          "link_enabled": true,
-          "record": "tag"
-        }
-      }
-    ]
-  },
-  {
-    "file": "api/feedbackFormsV2Api.ts",
-    "method": "DELETE",
-    "call": "`${formPath(formId)}/responses?test=true`",
-    "probes": [
-      {
-        "path": "/feedback-forms/fv2_nps/responses?test=true"
-      }
-    ]
-  },
-  {
-    "file": "api/feedbackFormsV2Api.ts",
-    "method": "GET",
-    "call": "`${formPath(formId)}/results?${filterQuery(filters)}`",
-    "probes": [
-      {
-        "path": "/feedback-forms/fv2_old_ui/results?include_test=false"
-      },
-      {
-        "path": "/feedback-forms/fv2_old_ui/results?include_test=true&language=pl"
-      }
-    ]
-  },
-  {
-    "file": "api/feedbackFormsV2Api.ts",
-    "method": "GET",
-    "call": "`${formPath(formId)}/responses?${query.toString()}`",
-    "probes": [
-      {
-        "path": "/feedback-forms/fv2_old_ui/responses?limit=20&include_test=false"
-      },
-      {
-        "path": "/feedback-forms/fv2_old_ui/responses?limit=20&include_test=only"
-      }
-    ]
-  },
-  {
-    "file": "api/feedbackFormsV2Api.ts",
-    "method": "GET",
-    "call": "`${getBaseUrl()}${formPath(formId)}/responses?${filterQuery(filters, csvParams(choice))}`",
-    "probes": [
-      {
-        "path": "/feedback-forms/fv2_old_ui/responses?format=csv&layout=familiar&include_test=false"
-      }
-    ]
-  },
-  {
-    "file": "api/feedbackFormsV2Api.ts",
-    "method": "POST",
-    "call": "'/feedback-forms/draft'",
-    "probes": [
-      {
-        "path": "/feedback-forms/draft",
-        "body": {
-          "description": "Ask app users who switch back to the old UI why.",
-          "language": "pl",
-          "channel": "in_app"
-        }
-      },
-      {
-        "path": "/feedback-forms/draft",
-        "body": {
-          "description": "An NPS form #rate",
-          "language": "en",
-          "channel": "link"
-        }
-      }
-    ]
-  },
-  {
-    "file": "api/feedbackFormsV2Api.ts",
-    "method": "GET",
-    "call": "'/feedback-forms'",
-    "probes": [
-      {
-        "path": "/feedback-forms"
-      }
-    ]
-  },
-  {
-    "file": "api/feedbackFormsV2Api.ts",
-    "method": "GET",
-    "call": "`${formPath(formId)}/stats`",
-    "probes": [
-      {
-        "path": "/feedback-forms/fv2_old_ui/stats"
-      }
-    ]
-  },
-  {
-    "file": "api/feedbackFormsV2Api.ts",
-    "method": "GET",
-    "call": "`/feedback-forms/draft/${encodeURIComponent(jobId)}`",
-    "probes": [
-      {
-        "path": "/feedback-forms/draft/job_probe"
       }
     ]
   },
@@ -4747,6 +6988,55 @@
     "probes": [
       {
         "path": "/projects/library/lib_20260101000000_00000000"
+      }
+    ]
+  },
+  {
+    "file": "pages/Settings/trial/trialPackApi.ts",
+    "method": "POST",
+    "call": "'/me/workspaces/current/members'",
+    "probes": [
+      {
+        "path": "/me/workspaces/current/members",
+        "body": {
+          "email": "x@example.com",
+          "role": "viewer",
+          "playbook": "qa"
+        }
+      }
+    ]
+  },
+  {
+    "file": "pages/Settings/trial/trialPackApi.ts",
+    "method": "POST",
+    "call": "'/feedback-forms'",
+    "probes": [
+      {
+        "path": "/feedback-forms",
+        "body": {
+          "name": "Workshop feedback",
+          "enabled": false
+        }
+      }
+    ]
+  },
+  {
+    "file": "pages/Settings/trial/trialPackApi.ts",
+    "method": "PUT",
+    "call": "'/settings/categories'",
+    "probes": [
+      {
+        "path": "/settings/categories",
+        "body": {
+          "categories": [
+            {
+              "id": "cat_events",
+              "name": "events",
+              "description": "",
+              "subcategories": []
+            }
+          ]
+        }
       }
     ]
   }

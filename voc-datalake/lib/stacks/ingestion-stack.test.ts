@@ -20,10 +20,15 @@ import {
   SCHEDULE_TARGET_MAX_EVENT_AGE,
   SCHEDULE_TARGET_RETRY_ATTEMPTS,
 } from './ingestion-stack';
+import { PROCESSING_QUEUE_MAX_MESSAGE_BYTES } from './ingestion-processing-queue';
 import { itemAt } from '../test-support/guards';
+import {
+  IamStatementSchema, MIGRATION_FREEZE_READ_CONDITION, MIGRATION_MARK_READ_CONDITION, WORKSPACE_STATUS_READ_CONDITION,
+} from '../test-support/iam-statements';
 import { capitalize } from '../plugin-loader';
 import { synthIngestionStacks, synthIngestionTemplate } from '../test-support/ingestion-stack-fixture';
 import { SYNTH_ACCOUNT, SYNTH_REGION } from '../test-support/synth-app';
+import { byCodeUnit } from '../utils/compare';
 
 
 const BucketSchema = z.object({
@@ -128,6 +133,8 @@ const QueueSchema = z.object({
     KmsMasterKeyId: z.unknown(),
   }),
 });
+/** A queue's size limit, in bytes (`maxMessageSizeBytes`). */
+const QueueSizeSchema = z.object({ Properties: z.object({ MaximumMessageSize: z.number().optional() }) });
 /** `{ 'Fn::Join': ['', parts] }` — a name built from the account/region pseudo parameters. */
 const JoinSchema = z.object({ 'Fn::Join': z.tuple([z.literal(''), z.array(z.unknown())]) });
 const RefSchema = z.object({ Ref: z.string() });
@@ -172,6 +179,16 @@ describe('VocIngestionStack scheduled ingestion dead-letter queue', () => {
     itemAt(logicalIdsStartingWith(template, 'AWS::SQS::Queue', prefix), 0)
   ]).Properties.KmsMasterKeyId;
 
+  it('sizes the processing queue and its DLQ at the one limit the ingestors send to (7.624.00)', () => {
+    // b-'s queues are 1 MiB; the ingestors' MAX_MESSAGE_BYTES (plugins/_shared/sqs_utils.py) is the same constant,
+    // which plugins/_shared/test/test_sqs_queue_limit.py pins.
+    const sizes = ['ProcessingQueue', 'ProcessingDLQ'].map((prefix) => QueueSizeSchema.parse(
+      template.findResources('AWS::SQS::Queue')[itemAt(logicalIdsStartingWith(template, 'AWS::SQS::Queue', prefix), 0)],
+    ).Properties.MaximumMessageSize);
+    expect(sizes).toStrictEqual([1_048_576, 1_048_576]);
+    expect(PROCESSING_QUEUE_MAX_MESSAGE_BYTES).toBe(1_048_576);
+  });
+
   it('encrypts the DLQ with the Core key and creates no key of its own', () => {
     // One customer-managed key per deployment (tenet 7 baseline): the EventBridge grant
     // lives on the Core key's policy (dlq-alarms.test.ts pins that statement and its queue ARN).
@@ -206,12 +223,18 @@ describe('VocIngestionStack scheduled ingestion dead-letter queue', () => {
   });
 });
 
-// ── Circuit breaker: each ingestor may disable its OWN schedule, and only it ───
-// plugins/_shared/circuit_breaker.py calls events:DisableRule with
-// INGEST_SCHEDULE_RULE_NAME after repeated failures. It once never could (no
-// client factory, no grant), so a tripped plugin kept being invoked every tick.
-// A grant on the SHARED role, or a wildcard, would instead let any plugin switch
-// off a sibling's ingestion.
+// ── The scheduled tick fans out over the workspaces (docs/multi-workspace.md) ───
+// One rule per plugin fires for every workspace: the ingestor claims the tick in
+// voc-idempotency (ingestor#fanout#{plugin}#{event id}, so a retried delivery fans
+// out no second time), reads the workspaces that enabled it (voc-workspaces,
+// PLUGIN#{plugin}) and invokes its OWN function once per workspace
+// (plugins/_shared/base_ingestor.py fan_out_once), then runs its deployment-wide run.
+// So a scheduled role may put only its own claim keys, Query only the PLUGIN#
+// partitions and invoke only its own function, never on the shared role. A
+// workspace's tripped breaker stops that workspace's runs and disables no rule; a
+// deployment-wide trip still disables the plugin's own rule (and with it every
+// workspace's scheduled runs), so each scheduled role keeps events:DisableRule on
+// exactly that rule.
 
 const ScheduledRuleSchema = z.object({
   Properties: z.object({
@@ -225,28 +248,39 @@ const IngestorFunctionSchema = z.object({
     Environment: z.object({ Variables: z.record(z.string(), z.unknown()) }),
   }),
 });
-const PolicyStatementSchema = z.object({
-  Action: z.union([z.string(), z.array(z.string())]),
-  Resource: z.unknown(),
-});
 const IamPolicySchema = z.object({
   Properties: z.object({
     Roles: z.array(RefSchema),
-    PolicyDocument: z.object({ Statement: z.array(PolicyStatementSchema) }),
+    PolicyDocument: z.object({ Statement: z.array(IamStatementSchema) }),
   }),
 });
 
-/** Every `events:DisableRule` statement, with the role(s) its policy is attached to. */
-function disableRuleGrants(template: Template): { roles: string[]; resource: unknown }[] {
+/** One workspace id in an IAM pattern: `ws_` and one `?` per ULID character (26), never `*` (it crosses `/` and `#`). */
+const ONE_WORKSPACE = 'ws_??????????????????????????';
+
+const LeadingKeysConditionSchema = z.object({
+  'ForAllValues:StringLike': z.object({ 'dynamodb:LeadingKeys': z.union([z.string(), z.array(z.string())]) }).strict(),
+}).strict();
+
+/** The `dynamodb:LeadingKeys` patterns of a statement's only condition (a list; undefined when it has none). */
+function leadingKeys(condition: unknown): string[] | undefined {
+  if (condition === undefined) return undefined;
+  return [LeadingKeysConditionSchema.parse(condition)['ForAllValues:StringLike']['dynamodb:LeadingKeys']].flat();
+}
+
+/** Every Allow statement naming `action`, with the role(s) its policy is attached to (the audit-row Denies left out). */
+function grantsOf(template: Template, action: string): { roles: string[]; resource: unknown; condition: unknown }[] {
   return Object.values(template.findResources('AWS::IAM::Policy')).flatMap((resource) => {
     const policy = IamPolicySchema.parse(resource).Properties;
     return policy.PolicyDocument.Statement
-      .filter((statement) => [statement.Action].flat().includes('events:DisableRule'))
-      .map((statement) => ({ roles: policy.Roles.map((role) => role.Ref), resource: statement.Resource }));
+      .filter((statement) => statement.Effect !== 'Deny' && [statement.Action].flat().includes(action))
+      .map((statement) => ({
+        roles: policy.Roles.map((role) => role.Ref), resource: statement.Resource, condition: statement.Condition,
+      }));
   });
 }
 
-describe('VocIngestionStack circuit-breaker DisableRule grants', () => {
+describe('VocIngestionStack scheduled tick fan-out grants', () => {
   // Two scheduled plugins and one unscheduled one.
   let template: Template;
   beforeAll(() => {
@@ -255,54 +289,281 @@ describe('VocIngestionStack circuit-breaker DisableRule grants', () => {
 
   const functionResource = (logicalId: string) =>
     IngestorFunctionSchema.parse(template.findResources('AWS::Lambda::Function')[logicalId]).Properties;
+  const FunctionNameSchema = z.object({ Properties: z.object({ FunctionName: z.unknown() }) });
 
-  /** Per schedule rule: its name, the ingestor it invokes, and that ingestor's env and role. */
+  /** Per schedule rule: the ingestor it invokes, that ingestor's name, env and role. */
   const scheduledIngestors = () => Object.values(template.findResources('AWS::Events::Rule'))
     .map((resource) => {
       const rule = ScheduledRuleSchema.parse(resource).Properties;
       const [functionId] = itemAt(rule.Targets, 0).Arn['Fn::GetAtt'];
       const fn = functionResource(functionId);
+      const name = FunctionNameSchema.parse(template.findResources('AWS::Lambda::Function')[functionId]);
       return {
         ruleName: flattenJoin(rule.Name),
-        envRuleName: flattenJoin(fn.Environment.Variables.INGEST_SCHEDULE_RULE_NAME),
+        functionName: flattenJoin(name.Properties.FunctionName),
+        env: fn.Environment.Variables,
         roleId: fn.Role['Fn::GetAtt'][0],
       };
     });
-
-  it('names each ingestor its own schedule rule, for the breaker to disable', () => {
-    const scheduled = scheduledIngestors();
-    expect(scheduled).toHaveLength(2);
-    expect(scheduled.map((s) => s.envRuleName)).toStrictEqual(scheduled.map((s) => s.ruleName));
-  });
-
-  it('grants each scheduled ingestor DisableRule on exactly its own rule ARN, on its own role', () => {
-    const grants = disableRuleGrants(template);
-    const scheduled = scheduledIngestors();
-    expect(grants, 'one DisableRule statement per schedule rule').toHaveLength(scheduled.length);
-    expect(new Set(scheduled.map((s) => s.roleId)).size, 'one role per scheduled ingestor')
-      .toBe(scheduled.length);
-
-    const granted = scheduled.map(({ roleId }) => grants
-      .filter((grant) => grant.roles.includes(roleId))
-      .map((grant) => ({ roles: grant.roles, resource: flattenJoin(grant.resource) })));
-    expect(granted).toStrictEqual(scheduled.map(({ roleId, ruleName }) => [{
-      roles: [roleId],
-      resource: `arn:aws:events:${SYNTH_REGION}:${SYNTH_ACCOUNT}:rule/${ruleName}`,
-    }]));
-  });
-
-  it('never grants DisableRule on a wildcard or to an unscheduled ingestor', () => {
-    const grants = disableRuleGrants(template);
-    expect(grants.map((grant) => flattenJoin(grant.resource)).filter((arn) => arn.includes('*')))
-      .toStrictEqual([]);
-
+  /** Every GetItem grant on voc-workspaces. */
+  const workspaceGetItems = () => grantsOf(template, 'dynamodb:GetItem')
+    .filter((grant) => JSON.stringify(grant.resource).includes('Workspaces'));
+  const isFreezeRead = (grant: { condition: unknown }) =>
+    JSON.stringify(grant.condition) === JSON.stringify(MIGRATION_FREEZE_READ_CONDITION);
+  const isMarkRead = (grant: { condition: unknown }) =>
+    JSON.stringify(grant.condition) === JSON.stringify(MIGRATION_MARK_READ_CONDITION);
+  const s3ImportIngestor = () => {
     const unscheduled = Object.keys(template.findResources('AWS::Lambda::Function'))
       .filter((id) => id.startsWith(`Ingestor${capitalize('s3_import')}`));
     expect(unscheduled).toHaveLength(1);
-    const fn = functionResource(itemAt(unscheduled, 0));
-    expect(fn.Environment.Variables).not.toHaveProperty('INGEST_SCHEDULE_RULE_NAME');
-    const [roleId] = fn.Role['Fn::GetAtt'];
+    return functionResource(itemAt(unscheduled, 0));
+  };
+
+  it('hands each scheduled ingestor voc-workspaces, voc-idempotency and its own schedule rule', () => {
+    const scheduled = scheduledIngestors();
+    expect(scheduled).toHaveLength(2);
+    for (const { env, ruleName } of scheduled) {
+      expect({
+        workspaces: env['WORKSPACES_TABLE'], idempotency: env['IDEMPOTENCY_TABLE'],
+        rule: flattenJoin(env['INGEST_SCHEDULE_RULE_NAME']),
+      }).toStrictEqual({
+        workspaces: { 'Fn::ImportValue': expect.stringContaining('Workspaces') },
+        idempotency: { 'Fn::ImportValue': expect.stringContaining('Idempotency') },
+        rule: ruleName,
+      });
+    }
+    // An unscheduled ingestor has voc-workspaces too (a run in a workspace reads its META status), never the tick's.
+    const unscheduled = s3ImportIngestor().Environment.Variables;
+    expect(Object.keys(unscheduled).filter((name) => ['WORKSPACES_TABLE', 'IDEMPOTENCY_TABLE', 'INGEST_SCHEDULE_RULE_NAME']
+      .includes(name))).toStrictEqual(['WORKSPACES_TABLE']);
+    expect(unscheduled['WORKSPACES_TABLE']).toStrictEqual({ 'Fn::ImportValue': expect.stringContaining('Workspaces') });
+  });
+
+  it('lets every ingestor role GetItem voc-workspaces WS# rows held to pk, sk and status, and nothing more', () => {
+    // plugins/_shared/base_ingestor.py workspace_active (lambda/shared/ws_repo.py workspace_is_active): a run in a
+    // workspace, and the tick per workspace, stop for one that is not active (slice 4d-1 of the hard delete).
+    // And voc-design-capture's (7.341.00): a workspace's capture or logo render writes only while it is active.
+    const capture = Object.keys(template.findResources('AWS::IAM::Role')).filter((id) => id.startsWith('DesignCaptureRole'));
+    const roles = [...new Set([...scheduledIngestors().map((s) => s.roleId), s3ImportIngestor().Role['Fn::GetAtt'][0],
+      ...capture])];
+    expect(roles).toHaveLength(4);
+    const reads = workspaceGetItems().filter((grant) => !isFreezeRead(grant) && !isMarkRead(grant));
+    expect(reads.map((grant) => grant.roles).flat().sort(byCodeUnit)).toStrictEqual([...roles].sort(byCodeUnit));
+    for (const grant of reads) {
+      expect(grant.condition).toStrictEqual(WORKSPACE_STATUS_READ_CONDITION);
+    }
+    // No other read of voc-workspaces than the scheduled roles' PLUGIN# Query (pinned below).
+    for (const action of ['dynamodb:BatchGetItem', 'dynamodb:Scan', 'dynamodb:PutItem', 'dynamodb:DeleteItem']) {
+      expect(grantsOf(template, action).filter((grant) => JSON.stringify(grant.resource).includes('Workspaces')),
+        action).toStrictEqual([]);
+    }
+  });
+
+  it('names each plugin\'s schedule rule as the migration\'s dry run counts its deployment skip', () => {
+    // scripts/workspaces/migration_quiet.py ingest_schedule_name (LOCKSTEP): the logical id without
+    // CloudFormation's eight-character suffix is `Schedule` and the plugin's capitalized id.
+    const ids = Object.keys(template.findResources('AWS::Events::Rule')).sort(byCodeUnit);
+    expect(ids.map((id) => id.replace(/[0-9A-F]{8}$/, ''))).toStrictEqual(
+      ['app_reviews_ios', 'webscraper'].map((plugin) => `Schedule${capitalize(plugin)}`));
+    for (const id of ids) expect(id).toMatch(/^Schedule[A-Z][A-Za-z0-9]*[0-9A-F]{8}$/);
+  });
+
+  it('lets each scheduled role put only its own plugin\'s tick claims in voc-idempotency, and nothing else there', () => {
+    const scheduled = scheduledIngestors();
+    const onIdempotency = (action: string) => grantsOf(template, action)
+      .filter((grant) => JSON.stringify(grant.resource).includes('Idempotency'));
+    expect(onIdempotency('dynamodb:PutItem').map((grant) => ({ roles: grant.roles, partitions: leadingKeys(grant.condition) })))
+      .toStrictEqual(scheduled.map(({ roleId, env }) => ({
+        roles: [roleId], partitions: [`ingestor#fanout#${String(env['SOURCE_PLATFORM'])}#*`],
+      })));
+    for (const action of ['dynamodb:GetItem', 'dynamodb:UpdateItem', 'dynamodb:DeleteItem', 'dynamodb:Query']) {
+      expect(onIdempotency(action), action).toStrictEqual([]);
+    }
+  });
+
+  it('lets each scheduled role Query voc-workspaces for its own plugin\'s PLUGIN# partition only, on its own role', () => {
+    const scheduled = scheduledIngestors();
+    const queries = grantsOf(template, 'dynamodb:Query')
+      .filter((grant) => JSON.stringify(grant.resource).includes('Workspaces'));
+    expect(new Set(scheduled.map((s) => s.roleId)).size, 'one role per scheduled ingestor').toBe(scheduled.length);
+    expect(scheduled.map(({ roleId }) => queries.filter((grant) => grant.roles.includes(roleId))
+      .map((grant) => ({ roles: grant.roles, partitions: leadingKeys(grant.condition) }))))
+      .toStrictEqual(scheduled.map(({ roleId, env }) => [{
+        roles: [roleId], partitions: [`PLUGIN#${String(env['SOURCE_PLATFORM'])}`],
+      }]));
+    expect(queries).toHaveLength(scheduled.length);
+  });
+
+  it('lets each scheduled role invoke exactly its own function, and the unscheduled one nothing', () => {
+    const invokes = grantsOf(template, 'lambda:InvokeFunction');
+    const scheduled = scheduledIngestors();
+    expect(scheduled.map(({ roleId }) => invokes.filter((grant) => grant.roles.includes(roleId))
+      .map((grant) => ({ roles: grant.roles, resource: flattenJoin(grant.resource) }))))
+      .toStrictEqual(scheduled.map(({ roleId, functionName }) => [{
+        roles: [roleId], resource: `arn:aws:lambda:${SYNTH_REGION}:${SYNTH_ACCOUNT}:function:${functionName}`,
+      }]));
+    const [roleId] = s3ImportIngestor().Role['Fn::GetAtt'];
+    expect(invokes.filter((grant) => grant.roles.includes(roleId))).toStrictEqual([]);
+    expect(grantsOf(template, 'dynamodb:Query').filter((grant) => grant.roles.includes(roleId)
+      && JSON.stringify(grant.resource).includes('Workspaces'))).toStrictEqual([]);
+  });
+
+  it('grants each scheduled ingestor DisableRule on exactly its own rule ARN, on its own role, and no other', () => {
+    // A deployment-wide run's breaker disables the plugin's own schedule (plugins/_shared/circuit_breaker.py); a
+    // grant on the shared role, or a wildcard, would let a plugin switch off a sibling's ingestion.
+    const grants = grantsOf(template, 'events:DisableRule');
+    const scheduled = scheduledIngestors();
+    expect(grants.map((grant) => ({ roles: grant.roles, resource: flattenJoin(grant.resource) })))
+      .toStrictEqual(scheduled.map(({ roleId, ruleName }) => ({
+        roles: [roleId], resource: `arn:aws:events:${SYNTH_REGION}:${SYNTH_ACCOUNT}:rule/${ruleName}`,
+      })));
+    const [roleId] = s3ImportIngestor().Role['Fn::GetAtt'];
     expect(grants.filter((grant) => grant.roles.includes(roleId))).toStrictEqual([]);
+  });
+});
+
+// Every deployment-wide run reads the migration's freeze row and the cut-over's mark (plugins/_shared/base_ingestor.py
+// `_deployment_frozen`): the tick skips its own while frozen (3h-M3s-1) and once moved (7.581.00); any other, an upload
+// outside `ws/` included, is refused once moved (7.585.00). So every ingestor role holds both reads, the unscheduled
+// ones too (lib/stacks/ingestion-roles.ts `newRole`).
+describe('VocIngestionStack ingestor roles: the migration\'s rows', () => {
+  let template: Template;
+  beforeAll(() => {
+    template = synthIngestionTemplate(['webscraper', 'app_reviews_ios', 's3_import']);
+  });
+
+  it('lets every ingestor role GetItem the migration\'s freeze row and the cut-over\'s mark, their keys only', () => {
+    // The synth's three ingestors each have a role of their own: webscraper's and app_reviews_ios' (scheduled) and
+    // s3_import's (unscheduled, its own for its job notices); no plugin here uses the shared IngestionLambdaRole, and
+    // synthetic_reviews (unscheduled, its own role for Bedrock) is not in this synth: newRole gives its role the same.
+    const roleOf = (resource: unknown) => IngestorFunctionSchema.parse(resource).Properties.Role['Fn::GetAtt'][0];
+    const roles = [...new Set(Object.entries(template.findResources('AWS::Lambda::Function'))
+      .filter(([id]) => id.startsWith('Ingestor')).map(([, resource]) => roleOf(resource)))].sort(byCodeUnit);
+    expect(roles).toHaveLength(3);
+    const reads = grantsOf(template, 'dynamodb:GetItem')
+      .filter((grant) => JSON.stringify(grant.resource).includes('Workspaces'));
+    for (const condition of [MIGRATION_FREEZE_READ_CONDITION, MIGRATION_MARK_READ_CONDITION]) {
+      expect(reads.filter((grant) => JSON.stringify(grant.condition) === JSON.stringify(condition))
+        .map((grant) => grant.roles.join(' and ')).sort(byCodeUnit)).toStrictEqual(roles);
+    }
+  });
+});
+
+// ── Both runs' credentials and bronze layers (docs/multi-workspace.md) ───
+// A run in a workspace reads its own plugin's `voc/ws/{ws}/credentials/{plugin}` (decision 19) for the workspace its
+// event names and writes under ws/{ws}/raw/; a deployment-wide run (an event naming none) reads the shared secret and
+// writes under raw/, as before.
+describe('VocIngestionStack ingestor secrets and raw writes', () => {
+  const PLUGINS = ['webscraper', 'app_reviews_ios', 's3_import'];
+  let template: Template;
+  beforeAll(() => {
+    template = synthIngestionTemplate(PLUGINS);
+  });
+
+  const ingestorFunctions = () => Object.entries(template.findResources('AWS::Lambda::Function'))
+    .filter(([id]) => id.startsWith('Ingestor'))
+    .map(([, resource]) => IngestorFunctionSchema.parse(resource).Properties);
+
+  /** Each ingestor role and the plugins whose functions run as it (the shared role may serve several). */
+  const pluginsByRole = (): Map<string, string[]> => {
+    const functions = Object.entries(template.findResources('AWS::Lambda::Function'));
+    const byRole = new Map<string, string[]>();
+    for (const plugin of PLUGINS) {
+      const found = functions.find(([id]) => id.startsWith(`Ingestor${capitalize(plugin)}`));
+      expect(found, `no ingestor for ${plugin}`).toBeDefined();
+      const role = IngestorFunctionSchema.parse(found?.[1]).Properties.Role['Fn::GetAtt'][0];
+      byRole.set(role, [...(byRole.get(role) ?? []), plugin]);
+    }
+    return byRole;
+  };
+  const parameterArn = (plugin: string) =>
+    `arn:aws:ssm:${SYNTH_REGION}:${SYNTH_ACCOUNT}:parameter/voc/ws/${ONE_WORKSPACE}/credentials/${plugin}`;
+  const rendered = (resource: unknown): string[] => [resource].flat().map((r) => (typeof r === 'string' ? r : JSON.stringify(r)));
+  const KeyThroughSsmSchema = z.object({
+    StringEquals: z.object({ 'kms:ViaService': z.string() }).strict(),
+    StringLike: z.object({ 'kms:EncryptionContext:PARAMETER_ARN': z.union([z.string(), z.array(z.string())]) }).strict(),
+  }).strict();
+
+  it('names the workspace parameter prefix and the shared secret on every ingestor', () => {
+    const functions = ingestorFunctions();
+    expect(functions).toHaveLength(3);
+    for (const fn of functions) {
+      expect(fn.Environment.Variables['WORKSPACE_PARAMETER_PREFIX']).toBe('/voc/ws');
+      expect(fn.Environment.Variables).not.toHaveProperty('WORKSPACE_SECRET_PREFIX');
+      expect(fn.Environment.Variables['SECRETS_ARN']).toStrictEqual({ Ref: expect.stringMatching(/^VocApiSecrets/) });
+    }
+  });
+
+  /** What `role` may read in SSM and decrypt through it: the parameter ARNs and the key conditions' ARNs and services. */
+  const ssmReachOf = (role: string) => {
+    const decrypts = grantsOf(template, 'kms:Decrypt')
+      .filter((grant) => grant.roles.includes(role) && JSON.stringify(grant.condition ?? {}).includes('kms:ViaService'))
+      .map((grant) => KeyThroughSsmSchema.parse(grant.condition));
+    return {
+      reads: grantsOf(template, 'ssm:GetParameter').filter((grant) => grant.roles.includes(role))
+        .flatMap((grant) => rendered(grant.resource)).sort(byCodeUnit),
+      decrypts: decrypts.flatMap((condition) => [condition.StringLike['kms:EncryptionContext:PARAMETER_ARN']].flat())
+        .sort(byCodeUnit),
+      services: [...new Set(decrypts.map((condition) => condition.StringEquals['kms:ViaService']))],
+    };
+  };
+
+  it("lets each ingestor role read only its own plugins' credentials parameters, of one workspace id", () => {
+    const byRole = pluginsByRole();
+    expect([...byRole.values()].flat().sort(byCodeUnit)).toStrictEqual([...PLUGINS].sort(byCodeUnit));
+    // Per role: GetParameter and kms:Decrypt (through SSM only) on exactly its plugins' names.
+    expect(new Map([...byRole].map(([role]) => [role, ssmReachOf(role)]))).toStrictEqual(new Map([...byRole]
+      .map(([role, plugins]) => {
+        const arns = plugins.map((plugin) => parameterArn(plugin)).sort(byCodeUnit);
+        return [role, { reads: arns, decrypts: arns, services: [`ssm.${SYNTH_REGION}.amazonaws.com`] }];
+      })));
+  });
+
+  it('gives no ingestor role a write, a listing or a delete of a parameter', () => {
+    const roleIds = new Set(pluginsByRole().keys());
+    const touching = ['ssm:PutParameter', 'ssm:GetParametersByPath', 'ssm:DeleteParameter', 'kms:Encrypt']
+      .flatMap((action) => grantsOf(template, action))
+      .filter((grant) => grant.roles.some((role) => roleIds.has(role)) && JSON.stringify(grant).includes(':parameter/'));
+    expect(touching).toStrictEqual([]);
+  });
+
+  it('lets every ingestor role read the shared secret and no workspace secret, and write no secret', () => {
+    const roleIds = new Set(ingestorFunctions().map((fn) => fn.Role['Fn::GetAtt'][0]));
+    const reads = grantsOf(template, 'secretsmanager:GetSecretValue')
+      .filter((grant) => grant.roles.some((role) => roleIds.has(role)))
+      .map((grant) => JSON.stringify(grant.resource));
+    expect(reads.filter((resource) => resource.includes('VocApiSecrets'))).toHaveLength(roleIds.size);
+    expect(reads.filter((resource) => !resource.includes('VocApiSecrets'))).toStrictEqual([]);
+    expect(reads.some((resource) => resource.includes('voc/ws'))).toBe(false);
+    for (const action of ['secretsmanager:PutSecretValue', 'secretsmanager:CreateSecret']) {
+      expect(grantsOf(template, action).filter((grant) => grant.roles.some((role) => roleIds.has(role)))).toStrictEqual([]);
+    }
+  });
+
+  it('lets every ingestor role delete only its breaker rows in voc-aggregates, deployment-wide and per workspace', () => {
+    const roleIds = new Set(ingestorFunctions().map((fn) => fn.Role['Fn::GetAtt'][0]));
+    const deletes = grantsOf(template, 'dynamodb:DeleteItem')
+      .filter((grant) => grant.roles.some((role) => roleIds.has(role)) && JSON.stringify(grant.resource).includes('Aggregates'));
+    expect(deletes).toHaveLength(roleIds.size);
+    expect(deletes.map((grant) => leadingKeys(grant.condition)))
+      .toStrictEqual(deletes.map(() => ['CIRCUIT#*', `WS#${ONE_WORKSPACE}#CIRCUIT#*`]));
+  });
+
+  it('lets every ingestor role put raw objects only under raw/ and ws/{one id}/raw/ (no read, no delete)', () => {
+    const roleIds = new Set(ingestorFunctions().map((fn) => fn.Role['Fn::GetAtt'][0]));
+    const rawGrants = (action: string) => grantsOf(template, action)
+      .filter((grant) => grant.roles.some((role) => roleIds.has(role)) && JSON.stringify(grant.resource).includes('RawData'));
+    // One statement per role (the two prefixes folded into one by CDK's policy minimization).
+    const puts = rawGrants('s3:PutObject').map((grant) => JSON.stringify(grant.resource));
+    expect(puts).toHaveLength(roleIds.size);
+    const workspaceRaw = `/ws/${ONE_WORKSPACE}/raw/*`;
+    for (const resource of puts) {
+      expect([resource.includes(workspaceRaw), resource.includes('"/raw/*"')]).toStrictEqual([true, true]);
+      expect(resource.split(workspaceRaw).join('').split('"/raw/*"').join(''), 'no other raw-bucket prefix')
+        .not.toMatch(/\/[a-z*?_]+\/?\*?"/);
+    }
+    const readsOrDeletes = ['s3:GetObject*', 's3:DeleteObject*', 's3:DeleteObject'].flatMap((action) => rawGrants(action));
+    expect(readsOrDeletes).toStrictEqual([]);
   });
 });
 

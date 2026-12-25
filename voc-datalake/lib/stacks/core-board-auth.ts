@@ -37,7 +37,9 @@ import { acknowledgeNagOnResource } from '../utils/nag-ack';
 import { boardPoolMfaSuppressions, cognitoPlusOffSuppressions } from '../utils/nag-suppressions';
 import { cognitoPlusEnabled, userPoolFeaturePlan } from '../utils/cognito-plus';
 import { retainOnReplace } from '../utils/retain-on-replace';
-import { selfContainedTriggerCode } from '../utils/self-contained-trigger';
+import { PY_LAMBDA_ASSET_EXCLUDES, WORKER_TREE_ASSET_EXCLUDES } from '../utils/lambda-asset-excludes';
+import { pythonLambdaAsset } from '../utils/python-lambda-asset';
+import { grantWorkspaceSlugGuardRead, grantWorkspaceStatusRead } from '../utils/workspace-resolution-grants';
 import type { EmailSender } from '../utils/email-sender';
 import type { CoreBuildContext } from './core-cdn';
 import { USER_POOL_STANDARD_ATTRIBUTES, lambdaLogGroup } from './core-auth';
@@ -63,8 +65,13 @@ const BOARD_PASSWORD_MIN_LENGTH = 16;
 
 export interface BoardAuthInputs {
   participantsTable: dynamodb.Table;
-  /** Review links (`DOCSHARE#{id}`) the PreSignUp trigger reads, one item per sign-up. */
+  /** Review links (`DOCSHARE#{id}`, a workspace's `WS#{ws}#DOCSHARE#{id}`) the PreSignUp trigger reads, one or two
+   *  items per sign-up. */
   projectsTable: dynamodb.Table;
+  /** A workspace's status (`WS#{ws}` / `META`, its keys and `status` only), read before its link or its settings,
+   *  and a slug's guard (`SLUG#{slug}` / `META`, its keys, `workspace_id` and `deleted_at`), the workspace a board
+   *  sign-up names (7.513.00). */
+  workspacesTable: dynamodb.ITable;
   kmsKey: kms.Key;
   frontendDomainName: string;
   /** `-c emailFrom`: SES + EMAIL_OTP; undefined: Cognito's default email + the code sign-in. */
@@ -95,6 +102,57 @@ export const BOARD_TRIGGER_FILES = [
   'shared/review_share_audience.py',
 ] as const;
 
+/**
+ * The voc-projects partitions the PreSignUp trigger may read: a review link's `DOCSHARE#{id}` row (a deployment's
+ * link, or a workspace link's routing row, lambda/shared/review_share_audience.py) and, since 3h-S5, a workspace's
+ * link row `WS#{ws}#DOCSHARE#{id}`, read only once that workspace's status says active; nothing else. Each pattern
+ * names the id prefixes (`shr_`, `ws_`), so no other key family that might hold `#DOCSHARE#` falls inside it.
+ */
+const BOARD_TRIGGER_PROJECT_KEYS = ['DOCSHARE#shr_*', 'WS#ws_*#DOCSHARE#shr_*'] as const;
+
+/** The partitions of voc-participants the PreSignUp trigger reads: the deployment's `SETTINGS` (its engagement settings
+ *  and its boards' audience row) and, for a sign-up that names a workspace (7.513.00), that workspace's own
+ *  `WS#{ws}#SETTINGS` (lambda/shared/participants_settings.py `settings_partition`; the id's 26 characters as `?`,
+ *  so no other key shape matches); never a person's row. */
+const BOARD_TRIGGER_SETTINGS_KEYS = ['SETTINGS', `WS#ws_${'?'.repeat(26)}#SETTINGS`] as const;
+
+/** The top-level directories of {@link BOARD_TRIGGER_FILES} (`auth`, `shared`). */
+function boardTriggerDirs(): string[] {
+  return [...new Set(BOARD_TRIGGER_FILES.map((file) => file.split('/')[0] ?? ''))];
+}
+
+/**
+ * Staging rules past the shared lists (they shape the asset hash): everything under `lambda/` is
+ * excluded except {@link BOARD_TRIGGER_FILES} — exclude all, re-include each file's directory,
+ * exclude its other entries, re-include the file — so an edit elsewhere never redeploys the triggers.
+ */
+export function onlyTheTriggerFiles(): string[] {
+  return [
+    '*',
+    ...boardTriggerDirs().flatMap((dir) => [`!/${dir}/`, `/${dir}/*`]),
+    ...BOARD_TRIGGER_FILES.map((file) => `!/${file}`),
+  ];
+}
+
+/**
+ * The bundling copy steps (what ships): one `mkdir` per directory, one `cp` per file, so the
+ * zip holds exactly {@link BOARD_TRIGGER_FILES} beside each other as the path-style handler expects.
+ */
+export function boardTriggerCopySteps(): string[] {
+  return [
+    ...boardTriggerDirs().map((dir) => `mkdir -p /asset-output/${dir}`),
+    ...BOARD_TRIGGER_FILES.map((file) => `cp /asset-input/${file} /asset-output/${file}`),
+  ];
+}
+
+/** The trigger asset: `lambda/` staged and bundled down to {@link BOARD_TRIGGER_FILES}. */
+function boardTriggerCode(): lambda.Code {
+  return pythonLambdaAsset('lambda', {
+    exclude: [...PY_LAMBDA_ASSET_EXCLUDES, ...WORKER_TREE_ASSET_EXCLUDES, ...onlyTheTriggerFiles()],
+    copy: boardTriggerCopySteps(),
+  });
+}
+
 /** One board trigger (stdlib + boto3, no layer), Python 3.15 ARM64, 30-day logs. */
 function boardTrigger(
   ctx: CoreBuildContext,
@@ -108,7 +166,7 @@ function boardTrigger(
     // Path-style (the runtime turns `/` into `.`): `auth.board_triggers` beside `shared/`. One entry
     // point for both triggers (it dispatches on the trigger source); each function keeps its own role.
     handler: 'auth/board_triggers.handler',
-    code: selfContainedTriggerCode(BOARD_TRIGGER_FILES),
+    code: boardTriggerCode(),
     memorySize: BOARD_TRIGGER_MEMORY_MB,
     timeout: BOARD_TRIGGER_TIMEOUT,
     description: spec.description,
@@ -140,12 +198,13 @@ function signInSettings(sender: EmailSender | undefined): Pick<cognito.UserPoolP
 
 export function createBoardAuth(ctx: CoreBuildContext, inputs: BoardAuthInputs): BoardAuth {
   const { stack } = ctx;
-  const { participantsTable, projectsTable, kmsKey, frontendDomainName, sender } = inputs;
+  const { participantsTable, projectsTable, workspacesTable, kmsKey, frontendDomainName, sender } = inputs;
   // Both functions run the same dispatching entry point, so both carry what it reads; only the
   // pre-sign-up role may use the tables (the custom-message one has no table or key grant at all).
   const environment = {
     PARTICIPANTS_TABLE: participantsTable.tableName,
     PROJECTS_TABLE: projectsTable.tableName,
+    WORKSPACES_TABLE: workspacesTable.tableName,
     FRONTEND_URL: `https://${frontendDomainName}`,
   };
 
@@ -154,11 +213,24 @@ export function createBoardAuth(ctx: CoreBuildContext, inputs: BoardAuthInputs):
     description: 'Board sign-up: an address some board or an active review link admits',
     environment,
   });
-  // Exactly the item reads it needs (SETTINGS rows; one DOCSHARE#{id} / META) and the key — no index, no write.
+  // Exactly the item reads it needs and the key — no index, no write: the settings rows of voc-participants, the
+  // deployment's and a workspace's (BOARD_TRIGGER_SETTINGS_KEYS), in voc-projects a review link's rows only
+  // (BOARD_TRIGGER_PROJECT_KEYS), and in voc-workspaces a slug's guard (the workspace a board sign-up names, 7.513.00)
+  // and a workspace's status (its keys and `status`, a writer's status read) before anything of a workspace is read.
   preSignUp.addToRolePolicy(new iam.PolicyStatement({
     actions: ['dynamodb:GetItem'],
-    resources: [participantsTable.tableArn, projectsTable.tableArn],
+    resources: [participantsTable.tableArn],
+    conditions: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [...BOARD_TRIGGER_SETTINGS_KEYS] } },
   }));
+  preSignUp.addToRolePolicy(new iam.PolicyStatement({
+    actions: ['dynamodb:GetItem'],
+    resources: [projectsTable.tableArn],
+    conditions: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [...BOARD_TRIGGER_PROJECT_KEYS] } },
+  }));
+  const preSignUpRole = preSignUp.role;
+  if (preSignUpRole === undefined) throw new Error('The board pre-sign-up trigger has no role of its own');
+  grantWorkspaceStatusRead(preSignUpRole, workspacesTable);
+  grantWorkspaceSlugGuardRead(preSignUpRole, workspacesTable);
   kmsKey.grantDecrypt(preSignUp);
 
   const customMessage = boardTrigger(ctx, 'BoardCustomMessageLambda', {

@@ -14,7 +14,7 @@ REQUEST = {'request_id': 'fr_00000000000000cc', 'board_id': 'brd_sales', 'title'
 def _gather(doc_config: dict, load: MagicMock) -> handler.GatheredContext:
     with patch('shared.feature_request_context.load_feature_request_evidence', load), \
             patch.object(handler, '_feedback_context', return_value=handler.FeedbackSample('REVIEWS', 1, False)):
-        return handler._gather_context(MagicMock(), MagicMock(), MagicMock(), 'p1', doc_config)
+        return handler._gather_context(MagicMock(), MagicMock(), MagicMock(), 'p1', doc_config, workspace=None)
 
 
 def test_requests_follow_the_reviews_and_reach_the_derivation():

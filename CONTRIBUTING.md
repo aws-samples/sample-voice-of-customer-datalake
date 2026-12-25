@@ -49,14 +49,19 @@ GitHub provides additional document on [forking a repository](https://help.githu
 
 
 ## Development setup
-From the repository root (Node.js 26.13+ (the Node.js 26 LTS line), Python 3.15, the version the Lambdas run (`.python-version`), Docker or Finch for layer builds):
+From the repository root (Node.js 26, 26.13 or later and below 27 (CI runs 26.13.1, pinned in `.nvmrc`; the Node Lambdas run 26.x), Python 3.12+ for the local tooling (3.12 is ruff's and pyright's target; the Lambdas run Python 3.15, and CI tests on `.python-version`, 3.15), Docker or Finch for layer builds):
 
 ```bash
 npm run install:all                               # root, CDK and frontend packages
 npm install --prefix voc-datalake/lambda/stream   # the AI assistant Lambda
+npm ci --prefix tools/kiro-acp-bridge             # the browser bridge (validate runs its tests)
+npm ci --prefix voc-datalake/frontend/e2e         # the e2e suite (validate type-checks it and runs its own checks)
+npx --prefix voc-datalake/frontend/e2e playwright install chromium   # the one browser those checks use
 cd voc-datalake && python3 -m venv .venv && .venv/bin/pip install -r requirements-dev.txt \
   -r lambda/layers/ingestion-deps/requirements.txt -r lambda/layers/processing-deps/requirements.txt \
-  -r lambda/layers/signing-deps/requirements.txt -r lambda/layers/email-intake-deps/requirements.txt && cd ..
+  -r lambda/layers/signing-deps/requirements.txt -r lambda/layers/email-intake-deps/requirements.txt \
+  -r lambda/layers/engineering-ci-deps/requirements.txt \
+  -r lambda/layers/bedrock-sdk-deps/requirements.txt && cd ..
 npm run dev                                       # frontend + local mock API with sample data
 ```
 
@@ -75,11 +80,13 @@ each commit lands on `main` as it is and `main` keeps a linear history: bring a 
 Every pull request that lands on `main` bumps the version once and records its changes in
 [CHANGELOG.md](CHANGELOG.md), usually in its last commit: **major** for a redesign or a breaking API/stack/data
 change, **minor** for new or changed behaviour, **patch** for fixes, tests, docs and tooling. Several changes in
-one pull request take one bump, the highest kind among them. The changelog writes releases as `2.09.00` with
+one pull request take one bump, the highest kind among them. The changelog writes releases as `2.09.00` (minor
+and patch of at least two digits: `7.100.00` follows `7.99.00`) with
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) groups (Added, Changed, Deprecated, Removed, Fixed,
 Security, Upgrade notes); the three `package.json` files (root, `voc-datalake/`, `voc-datalake/frontend/`) carry
 the same number in strict SemVer (`2.9.0`, via `npm version 2.9.0 --no-git-tag-version` in each directory).
-`scripts/check-version.mjs`, a `validate.sh` step, fails when they disagree. Branches that feed a release branch
+`scripts/check-version.mjs`, a `validate.sh` step, fails when they disagree (each `package-lock.json` included), or
+when the newest release is not above every release already in the changelog. Branches that feed a release branch
 add their bullets under `[Unreleased]`, and whoever merges them cuts the release.
 
 ## Tenets
@@ -91,8 +98,10 @@ reviewers report a tenet violation as blocking.
 
 ### AI reviews in `validate.sh`
 
-Two steps of the full gate ask YOUR coding agent to read the change since `origin/main` (the working tree, untracked
-files included), so their findings are fixed before the push instead of one round per push on GitHub:
+Two steps of the full gate ask YOUR coding agent to read the change since the merge base with the branch's upstream,
+else `origin/main`, else `main` (`AI_REVIEW_BASE` overrides; the working tree, untracked files included; once the
+branch is pushed its upstream is itself, so only unpushed work is reviewed), so their findings are fixed before the
+push instead of one round per push on GitHub:
 
 - `tenets: AI review` (`npm run validate:tenets`): does the change move the platform away from a tenet? A complete
   `VIOLATION` (a tenet id, a trigger and an outcome) fails the step; a `CONCERN` only prints.
@@ -102,12 +111,13 @@ files included), so their findings are fixed before the push instead of one roun
 
 Both live in `scripts/ai-review/review.mjs` (`--kind tenets|commit`). They use `kiro-cli` when it is installed, else
 `claude` (Claude Code), with your own sign-in: no key or token lives in the repository. Neither installed, not signed
-in, a timeout, or CI = the step prints why and passes, so the gate runs on every machine.
+in, a timeout, no base to diff against, or CI = the step prints why and passes, so the gate runs on every machine.
 
 - `AI_REVIEW=kiro|claude` forces one CLI (and fails when it is missing); `AI_REVIEW=off` skips both steps.
 - `AI_REVIEW_MODEL=<id>` passes `--model`; `AI_REVIEW_TIMEOUT=<seconds>` (default 600) bounds a run;
   `AI_REVIEW_BASE=<ref>` diffs against another base.
-- The same change is reviewed once: answers are cached in `.cache/ai-review/` (`AI_REVIEW_CACHE=0` re-runs).
+- The same change is reviewed once: answers are cached in `.cache/ai-review/` (`AI_REVIEW_CACHE=0` re-runs; answers
+  older than 30 days are pruned).
 - The agents can only read, and only inside the repository (Kiro: `.kiro/agents/tenets-reviewer.json` and
   `commit-reviewer.json`, the read tool with `./**` allowed and nothing trusted, run on kiro-cli's V2 engine
   (`--agent-engine v2`), which keeps headless reads inside the repository; Claude Code: Read and Glob in `dontAsk`
@@ -121,26 +131,28 @@ in, a timeout, or CI = the step prints why and passes, so the gate runs on every
   the repository (`git init`, dummy files only, never real secrets), copy an agent file, give it a prompt that calls
   the tool as asked and prints errors verbatim, and run
   `kiro-cli chat --agent <copy> --agent-engine v2|v3 --no-interactive --trust-tools= --wrap never` once per engine
-  for a repository read, a `.env` read and the shell commands in question. The diff is
-  treated as data. They are
-  language models: a PASS is not proof, and two runs can differ. `validate-affected.sh` never runs them (groups
-  `tenets` and `commit`).
+  for a repository read, a `.env` read and the shell commands in question.
+- The diff is treated as data. The reviewers are language models: a PASS is not proof, and two runs can differ.
+  `validate-affected.sh` never runs them (groups `tenets` and `commit`).
 
 ### AI review on pull requests
 
 The `AI review` workflow (`.github/workflows/ai-review.yml`, `scripts/ai-review/ci-review.mjs`) runs the same two
-reviews on every pull request, the tenets first and then the code, and posts them as one comment. It is advisory: it
-fails no check.
+reviews on every pull request, the tenets first and then the code, and posts them as one comment. It is advisory:
+the workflow sets `AI_REVIEW_ENFORCED: 'false'`, so it fails no check (`'true'` would fail it on a complete
+`VIOLATION` or `MUST-FIX`).
 
 - **Same prompts as `validate.sh`.** They are read from `main`, so a pull request cannot change the review it gets.
-  The model is Claude Opus 5.5 on Amazon Bedrock, called directly with no tools. It sees:
+  The model is Claude Opus 5.5 on Amazon Bedrock (`global.anthropic.claude-opus-5-5`; the repository variable
+  `AI_REVIEW_MODEL` overrides it), called directly with no tools. It sees:
   - TENETS.md and [REVIEW.md](REVIEW.md), the guide to what failure looks like in each area of the repository;
   - the pull request's title, description and comments, and the commit messages;
   - the diff, cut at 150,000 characters (the comment says so when it is cut);
   - the current text of the changed files and of the files the change names by path, within a size limit.
 
   What it cannot check, it reports as a `CONCERN` or a `SHOULD-FIX`.
-- **Depth follows the changed paths.** A documentation-only change gets a short review. A change to CI, the git
+- **Depth follows the changed paths** (`riskTier`, `scripts/ai-review/context.mjs`). A documentation-only change
+  gets a short review, unless it touches TENETS.md, REVIEW.md, this file or `.kiro/`. A change to CI, the git
   hooks and the gates that enforce the tenets, the reviewers, TENETS.md or REVIEW.md, IAM and stacks, data deletion, authentication and
   access checks, or the AI-writing guard gets a deep one with a larger budget.
 - **Rounds converge.** The first push gets a full review. Every later push gets a new round that:
@@ -178,9 +190,62 @@ fails no check.
 full run before it. It also trusts that a fix did not break a step that already passed; the full run before the push
 is still the gate.
 
+## Workspaces
+
+One deployment holds many workspaces (docs/multi-workspace.md). A member of one workspace must never read or change
+another's data, so three checks hold every change to that rule. Keep them green; never weaken them to make a change
+pass.
+
+**Every API route is classified.** `voc-datalake/lambda/api/test/test_cross_workspace_routes.py` reads every
+`@app.get/post/put/patch/delete` route of every `lambda/api/*_handler.py` and `shared/*_routes.py`, and each one must
+be named in exactly one of three tables:
+
+- **Workspace-scoped**: the keys of `CASES` in `lambda/api/test/cross_workspace_worlds.py`. The route acts in the
+  workspace `X-Workspace-Id` names, and it resolves that workspace (`resolve_workspace`, `lambda/shared/workspace.py`)
+  before it can read, write or answer. The suite checks this in the code. Each route has a two-workspace case that
+  names every id its request carries (path, body, query) in workspace A, in workspace B and in neither. From it the
+  suite checks that:
+  - B's workspace id in the header answers the same 404 as a workspace that does not exist, and changes nothing;
+  - B's ids under A's header are refused exactly as ids that exist nowhere, and change nothing;
+  - with no header the route answers the 400 of `shared/workspace.py` and changes nothing, unless its case says why
+    it keeps the deployment's row for a request that names no workspace;
+  - the same request inside A works, and B's ids work inside B for B's admin, so the refusals come from the isolation;
+  - no answer to A's member holds anything of B's.
+
+  A route anywhere in `lambda/` that reaches `resolve_workspace` through helpers in any module must be in this table.
+- **Outside a workspace by design**: `BY_DESIGN`, each route with its reason (the caller's own workspaces or tokens,
+  the platform console, the public OAuth endpoints).
+- **Pending**: `lambda/api/test/cross_workspace_pending.py`, routes not yet keyed by workspace, each with the phase
+  that moves it (`PHASE_2`: the data path; `PHASE_3`: everything else).
+
+A new route fails the suite until it is classified, and so does a table entry for a route that no longer exists. The
+pending lists only shrink: the change that makes a route resolve the workspace removes it from
+`cross_workspace_pending.py` and adds its case to `CASES` in the same change. A pending route that already resolves
+the workspace fails too.
+
+**Data keys go through the workspace layer.** `voc-datalake/lambda/shared/test/test_ws_raw_access.py` parses every
+production module under `lambda/` and `plugins/` and counts each raw access: a table or bucket call made without
+`lambda/shared/ws_repo.py`, a key that starts a data partition or an object path without the workspace prefix
+(`'SOURCE#…'`, `'raw/'`), a low-level client, a batch or transaction call outside the layer's own view. The counts per
+module, in `ALLOWED`, must match exactly. Write new data access through `ws_repo.py` (`WS#{ws}#…` keys, `ws/{ws}/…`
+objects). Don't raise a count. A request's workspace comes from its resolved membership, never from a field, a path
+or a cursor the client sent.
+
+**The address of another workspace shows not-found.** The e2e spec
+`voc-datalake/frontend/e2e/tests/cross-workspace.spec.ts` runs against the dev mock's two fictional workspaces, as a
+member of one of them. It opens the other's `/workspace/{slug}/members` and expects "Workspace not found", with no app
+rendered. It runs with the dev-mock e2e suite (`bash scripts/validate.sh --only e2e-mock`).
+
+```bash
+(cd voc-datalake && bash ../scripts/pinned.sh pytest -q lambda/api/test/test_cross_workspace_routes.py \
+  lambda/shared/test/test_ws_raw_access.py)
+```
+
 ## Quality gates
-`npm run validate` (`scripts/validate.sh`) runs every gate: ruff, vulture (dead code), pyright, a check that every
-pytest test asserts, tsc for each TypeScript program (all with `noUncheckedIndexedAccess`, specs included), ESLint in
+`npm run validate` (`scripts/validate.sh`) runs every gate: ruff, vulture (dead code), pyright (and a second pass
+over production code that refuses another module's private names), checks that every pytest test asserts and that a
+test bounding its own running time is marked `timing`, the orchestration templates' validation
+(`python -m engineering.orchestration validate`), tsc for each TypeScript program (all with `noUncheckedIndexedAccess`, specs included), ESLint in
 each package (`voc-datalake/`, `frontend/`, `lambda/stream/`, sharing `eslint-rules/quality-gates.mjs`; specs linted
 too, and `eslint-rules/` itself linted under the same rules), knip (default and `--production --strict`), jscpd over code and tests, the i18n audit (`npm run check:i18n` on its own: no missing, extra or empty locale keys, every source key in English; it is read-only, while the frontend's `i18n:validate` also runs `i18next-cli extract`, which rewrites the locale files), a gitleaks scan of the
 working tree (`scripts/gitleaks-tree.sh`; install gitleaks 8.30+, e.g. `brew install gitleaks`), CodeQL's
@@ -189,9 +254,12 @@ CLI with `brew install codeql`; about 5 minutes; skipped on GitHub Actions, wher
 analysis on every PR), the code-audit detectors in `scripts/audit/` (dead code, renamed clones and re-implemented
 helpers; one `audit: …` step each, plus their own tests and lint: [docs/code-audit.md](docs/code-audit.md#in-the-gate)),
 pytest and vitest with a per-file coverage floor and a shrink-only baseline ([docs/coverage-gate.md](docs/coverage-gate.md)),
+the e2e suite's own offline checks (`playwright.unit.config.ts`), the `tools/kiro-acp-bridge` tests,
 and actionlint + zizmor over `.github/workflows` (`scripts/actions-lint.sh`; install both, e.g. `brew install actionlint zizmor`).
 CI (`.github/workflows/quality-gates.yml`) runs that script and nothing else. Each gate allows zero findings.
-Outside `validate.sh`, pull requests also get the license gate and the dependency vulnerability audit; Dependabot PRs
+Outside `validate.sh`, pull requests also get the license gate (`dependency-review.yml`), the raw-event logging
+guard (`no-event-logging-guard.yml`) and, when they change a lockfile, manifest or requirements file, the dependency
+vulnerability audit (`dependency-audit.yml`, also weekly); Dependabot PRs
 need a release bump before they merge ([docs/dependencies.md](docs/dependencies.md)). Before starting a feature
 (and at least once a week), run `npm run deps:freshness`: it lists every dependency, Lambda runtime, toolchain and workflow pin
 behind its newest release, so the work starts from current versions.
@@ -200,21 +268,98 @@ behind its newest release, so the work starts from current versions.
 - **Topic branches: the affected gates only.** `bash scripts/validate-affected.sh [<base>]`
   (base defaults to `origin/main`) maps the changed paths (committed, uncommitted and untracked) to the steps that
   matter for them, and `--explain` prints that mapping without running anything. While iterating, run the single
-  tool you need (`ruff check <files>`, `pytest <test files>`, `npx vitest run <spec>`).
+  tool you need (`ruff check <files>`, `pytest <test files>`, `npx vitest run <spec>`); on a shared big machine every
+  pytest, vitest or eslint run by hand goes through `bash scripts/pinned.sh` (see "On a big machine" below).
 - **The release branch: the full `scripts/validate.sh`, once, just before it is pushed for its pull request**
   (after any topic branches are merged into it). It is the backstop for anything the affected mapping misses, so
   it is never skipped; CI runs it again on the pull request.
 
 ### How validate.sh runs
-The steps run in six parallel lanes: `py` (ruff, vulture, pyright, pytest with pytest-xdist), `tsc` (type checks,
-knip, small node checks, most code-audit detectors), `lint` (ESLint on worker threads, `--concurrency auto`, jscpd, gitleaks, `ts_reachability`), `test` (vite build, the synth-based audit detectors, then the CDK
-and stream vitest suites), `web` (the frontend vitest suite), `sec` (CodeQL). CI runs each lane except `sec` as its own job on its own
-runner (`--lane <name>`; the repository's CodeQL code scanning stands in for `sec`), and a final `scripts/validate.sh` job is green only when every lane is. The first failing step stops the other lanes and its log tail is printed; every run ends with a table
+`validate.sh` knows eleven lanes (`--lane` takes any of them): `py`, `py1`, `py2`, `pycov`, `tsc`, `lint`, `test`,
+`audit`, `web`, `sec` and `e2e`. A plain run takes six, in parallel: `py` (pytest with pytest-xdist, alone: the gate's
+longest step), `tsc` (type checks, knip, small node checks, the tenets AI review, most code-audit detectors), `lint`
+(the Python static checks first: ruff, vulture, pyright and the test checks; then ESLint on worker threads,
+`--concurrency $VALIDATE_ESLINT_CONCURRENCY`: half the CPUs, at most 8, jscpd, gitleaks, actionlint + zizmor, the
+commit AI review, `ts_reachability`), `test` (vite build, then the CDK and stream vitest suites, with the `audit`
+lane's steps folded in after the build), `web` (the frontend vitest suite and the e2e suite's own checks), `sec`
+(CodeQL). The `audit` lane (the synth-based audit detectors and their tests) runs on its own only when named without
+`test` (`--lane audit`, as CI does), and then runs the vite build first itself; any other run folds it into the `test`
+lane, so one machine never builds `frontend/dist` twice at once. The `e2e` lane runs only when named and never in CI:
+the dev-mock e2e run (`--only e2e-mock`; three shards side by side by default, about 6 GB of memory,
+`MOCK_E2E_SHARDS=1` runs one in about 2.5 GB) and the
+assistant evals on their recorded models (`--only evals`). CI runs `py1`, `py2`, `tsc`, `lint`, `test`, `audit`,
+`web` and `pycov` each as its own job on its own runner (`--lane <name>`; the repository's CodeQL code scanning stands
+in for `sec`), the `py` lane as CI's split of it: lanes `py1` and `py2` run the Python suite's two shards at once (`scripts/pytest-suite.sh`, shard 1 = the test
+modules under `lambda/api/` and `lambda/jobs/` but `lambda/jobs/retention/` and `lambda/jobs/workspace_delete/`, shard 2
+= every other, balanced by measured time), and `pycov` combines their coverage data and
+runs the per-file coverage gate on it ([docs/coverage-gate.md](docs/coverage-gate.md)). These three lanes run only
+when named (`--lane py1,py2,pycov` runs them one after another, as CI's jobs would); any other run keeps the one
+`pytest` step. A final `scripts/validate.sh` job is green only when every lane is. The first failing step stops the other lanes and its log tail is printed; every run ends with a table
 of each step's status and duration, and every step's full log is in `.cache/validate/logs/<run>/`. Options:
 `--serial` (one step after another), `--keep-going` (let the other lanes finish after a failure), `--only <groups>`,
 `--lane <lanes>` (only those lanes' steps, as one CI job runs them), `--list`, `--pytest-first` (pytest alone, then the
 other lanes, see [docs/coverage-gate.md](docs/coverage-gate.md#tests-that-assert-a-time-budget)), `--dry-run` (every
-command a no-op, to test the runner). `VALIDATE_PYTEST_WORKERS` sets the pytest-xdist worker count (default: CPUs − 4).
+command a no-op, to test the runner). `VALIDATE_PYTEST_WORKERS` sets the pytest-xdist worker count (default: CPUs − 4,
+at least 2, at most 32).
+
+#### On a big machine: the pool and the caches in RAM
+A build machine with many cores and a lot of RAM sets one line in its shell profile, `export VOC_VALIDATE_JOBS=32`
+(a laptop and CI leave it unset and keep the lanes above). Then `npm run validate` runs every step as a job of its
+own, up to that many at once, the longest chain first (by the last run's step timings), and keeps the only orders
+the lanes kept: the vite build before the audit synth and the CDK suite (both stage `frontend/dist`), the synth before
+the detector tests (they read its cache). The steps, their commands, the report and the exit code are the same; the
+first failure stops the run and is named (`--keep-going` runs every step whose prerequisites passed). CodeQL's two
+languages run side by side. With the pool, when `/dev/shm` exists, the rebuildable caches (`.cache/codeql`,
+`.cache/coverage`, `.cache/audit`, `.cache/validate/tsc`) move to `/dev/shm/voc-validate-<uid>/<tree>/` with links at
+their old paths, and every step's `TMPDIR` (the CDK synths' asset staging, pytest's `tmp_path`) is a folder of the
+run's own there, removed when it ends (`scripts/validate-ram.sh`; `VOC_VALIDATE_RAM=<absolute dir>` picks another
+folder, `off` leaves the caches where they are). Only folders this user made and nobody else can open are used.
+With the pool the CDK suite and the detector tests run on more workers (CPUs / 6 and CPUs / 12), pytest on CPUs / 2
+(at most 32) and each CodeQL language on CPUs / 4 threads (at most 16), unless set by hand. The step logs stay on disk, so `--failed` works after a reboot. After a reboot `/dev/shm`
+is empty: the next run makes the folders again and runs cold (CodeQL's databases and the audit synth are rebuilt),
+nothing to do by hand. To put a cache back on disk, remove its link (`rm .cache/codeql`); the next run without RAM
+makes it a plain folder. Measured on a 192-core machine that other work kept busy: the lanes 498-534 s, the pool
+257-310 s, both green on the same tree. The banner says which mode ran (`validate: pool of 32 jobs, …, caches and TMPDIR in RAM (…)`).
+
+A machine shared with other work keeps the gate to its share. `validate.sh` counts the CPUs it may run
+on with `nproc` (taskset's affinity counts; `getconf` would count every core of the machine), caps pytest-xdist at 32
+workers in both modes (`VALIDATE_PYTEST_WORKERS` still overrides), runs eslint on half the CPUs, at most 8 worker
+threads (`VALIDATE_ESLINT_CONCURRENCY`, not `--concurrency auto`, which takes half of every core) and CodeQL on at most
+16 threads a language (`CODEQL_THREADS` overrides); the frontend's and the stream Lambda's vitest cap themselves at 32
+workers, and jscpd runs on one. The CodeQL step runs under `scripts/suite-lock.sh codeql` (one CodeQL run at a time on
+the machine; the waiters start in turn; `bash scripts/suite-lock.sh <name> -- <command…>` does the same for any suite) and, before it starts, waits while the machine's 5-minute load average (the
+second field of `/proc/loadavg`, or `sysctl -n vm.loadavg` on macOS) is at or over `VOC_CODEQL_MAX_LOAD` (default
+0.85 x the machine's online CPUs, `getconf _NPROCESSORS_ONLN`: the load is the whole machine's, so never the CPUs the
+run is pinned to): it prints one line saying so, checks every 30 s, and after `VOC_CODEQL_MAX_WAIT` minutes (60) starts
+anyway with a warning (`scripts/lib/load-wait.sh`). In CI it does not wait. On a machine of more than one NUMA node (`/sys/devices/system/node/node1` exists) a run not already pinned re-runs
+itself under `taskset -c <node 0's cpulist>` (`VALIDATE_PINNED=1` marks the re-run; a caller's own `taskset` that
+leaves fewer CPUs than the machine has counts as pinned), so the gate shares node 0's CPUs and leaves the other nodes'
+to the machine's other work (its memory is not bound to node 0); CI (`GITHUB_ACTIONS`) and a machine without `taskset` never re-run. A laptop and CI (one node, fewer than 32 CPUs) keep their worker counts but for small differences
+(eslint on a small package, the stream suite's vitest), with the same results.
+
+Every test or lint run by hand on such a machine goes through `bash scripts/pinned.sh <command…>`, run from the folder
+the command itself runs in (a restricted shell that refuses a `taskset` or `VAR=value` prefix on a command line
+accepts this). It pins the command to node 0 exactly when `validate.sh` would pin itself (the rule lives in one place,
+`scripts/lib/pin.sh`, which both source), exports `PYTEST_XDIST_AUTO_NUM_WORKERS=32` (`-n auto` means 32),
+`VALIDATE_ESLINT_CONCURRENCY=8` and `CODEQL_THREADS=16` (a caller's own whole number from 1 to the cap is kept),
+lowers a pytest `-n`/`--numprocesses` above 32 to 32 and an eslint `--concurrency` above 8 (or `auto`) to 8, saying so
+on stderr, and passes the exit code through:
+
+```bash
+(cd voc-datalake && bash ../scripts/pinned.sh pytest -q lambda/api/test/test_example.py)      # one pytest file (pytest.ini's paths)
+(cd voc-datalake/frontend && bash ../../scripts/pinned.sh npx vitest run src/example.test.ts)  # one vitest file
+(cd voc-datalake && bash ../scripts/pinned.sh npx eslint lib/example.ts --concurrency 8)        # eslint
+```
+
+Run one Python suite at a time on the machine, across every session and worktree: a second full pytest run beside the
+first only doubles the contention. A command run through `pinned.sh` whose first word is `python`, `python3` or
+`pytest` (run as `<python> -m pytest`) uses `PYTHON_BIN` when set, else the interpreter `validate.sh` takes, in this
+order: the tree's own `voc-datalake/.venv`; else,
+in a git worktree that has none, the main checkout's `voc-datalake/.venv` (found through `git rev-parse
+--git-common-dir`, only when the tree is its own git top level); else `python3` on `PATH`; stderr names it when it is
+not the tree's own. `pinned.sh` puts the interpreter's folder first on `PATH` (the venv's ruff, vulture, pyright) only
+when it is an absolute path inside a `.venv/bin`. So a worktree needs no
+venv of its own, and `validate.sh`'s Python steps do not fall back to the system Python there.
 
 pytest runs in several processes in any order, so a test must not depend on another test having run or on a
 fixed path; tests that must share one process are marked `@pytest.mark.xdist_group('<name>')`. Parametrize ids
@@ -229,7 +374,8 @@ A new gate that arrives with existing findings can be pended while its findings 
 `scripts/quality-baseline.sh`, and move it into `validate.sh` in the change that brings it to zero. The list only
 shrinks:
 
-- Never add a pending entry, raise a limit (complexity 12, depth 3, 400 lines, 4 expects, 0 clones, vulture 60 %),
+- Never add a pending entry, raise a limit (complexity 12, depth 3, 400 lines (750 in a spec), 4 expects, 0 clones,
+  vulture 60 %),
   or add a suppression comment (`eslint-disable`, `@ts-ignore`, blanket `# noqa`, `# type: ignore`). Fix the code
   or make the type tell the truth.
 - Export only what another module imports. A function or export that only a test uses is dead.
@@ -270,6 +416,62 @@ review that did not finish ask before pushing (and block without a terminal). Th
 is not installed, or with `SKIP_AI_REVIEW=1`. Git does not run it until you install it in your clone:
 `cp scripts/git-hooks/pre-push .git/hooks/pre-push && chmod +x .git/hooks/pre-push`. Its parsing of the agents'
 output is tested by `node --test scripts/git-hooks/pre-push.test.mjs`.
+
+### Review gate before commit
+The rule for every commit is the review gate, in this order (the pre-commit hook below enforces the record of it once
+installed):
+
+1. The deterministic gate is green for the change: `scripts/validate-affected.sh` for the touched groups (and the
+   single tools you need while the rounds go on). The full `npm run validate` (`scripts/validate.sh`) runs once per
+   release, on the release branch just before it is pushed for its pull request ([When to run what](#when-to-run-what);
+   `.kiro/steering/deployment.md` → Quality Checks), not before every commit or push.
+2. At most three review rounds, each on exactly the change about to be committed: `AI_REVIEW_CACHE=0 npm run
+   validate:tenets`, `AI_REVIEW_CACHE=0 npm run validate:commit`, and the `security-reviewer`, `quality-reviewer` and
+   `first-principles-reviewer` agents (`.kiro/agents/`). Every blocking finding is fixed (or rejected with a reason);
+   a round with no blocking finding ends the loop. The two `validate:` reviews read the working tree (unstaged and
+   untracked files included) against the merge base, so stage the whole change first and leave nothing else in the
+   working tree. A review that printed `skipped:` (a timeout, no CLI, no base to diff against) did not run, even
+   though it exited 0: rerun it before its round counts. If the third round still has a blocking finding, there is
+   no GO for this change: split or rework it and start the gate again at round 1.
+3. One fresh agent, which took no part in the rounds, answers GO or NO-GO. Only a GO is committed; after a NO-GO,
+   rework the change and start again at round 1.
+4. The GO is recorded: write the record as JSON outside the working tree (or in an ignored path) and run `node
+   scripts/ai-review/gate.mjs record --file <record.json>`. `record` refuses while the working tree differs from the
+   index: an unstaged change to a tracked file (`git diff --quiet` fails) or an untracked file that is not ignored
+   (`git ls-files --others --exclude-standard` lists it). So the tree the reviews read is the tree that is committed.
+
+The record is `{ tree, rounds: [{ round, reviews: [{ reviewer, findings: [{ id, severity, summary,
+outcome, note }] }] }], go: { verdict, reasons }, recordedAt? }`: `tree` is `git write-tree` of the index (what is
+staged), `reviewer` one of `tenets`, `commit`, `security`, `quality`, `first-principles` (each exactly once per
+round), `severity` one of `blocking`, `should-fix`, `nit`, `outcome` one of `fixed`, `rejected`, `deferred`.
+`record` refuses it unless the verdict is GO with its reasons, there are one to three rounds numbered in order, every
+round but the last had a blocking finding and the last has none, no blocking finding is deferred, a rejected one has a
+note, `tree` is the tree staged now and the working tree is the index. It always records the staged tree (it takes no
+`--tree`). It keeps the record in `.cache/ai-review/gate/<tree>.json` (ignored by git; `recordedAt` is filled in when
+absent). `gate.mjs check` exits 0 when the staged tree has a GO record and 1 with what to do when it has none;
+`gate.mjs show` prints the record and the line for the commit message (`review gate: 2 rounds, GO`); both
+take `--tree <hash>` to look at another tree's record. Stage anything after the record and the tree changes: review that change and record again.
+
+`scripts/git-hooks/pre-commit` calls `gate.mjs`'s `main(['check'])` (with `NODE_OPTIONS` unset) and lets the commit
+through only when it answers 0: a gate that exits without answering, a missing node or a missing `gate.mjs` is a
+refusal. It judges the index git commits, so `git commit -a` with changes that were not staged at review time is
+refused. No environment variable skips it; only git's own `git commit --no-verify` does. Git does not run it until
+you install it in your clone, into `core.hooksPath` when that is set, else the clone's hooks directory (run from the
+top level, where a relative `core.hooksPath` is resolved):
+
+```bash
+hooks=$(git config core.hooksPath || git rev-parse --git-path hooks)
+cp scripts/git-hooks/pre-commit "$hooks/pre-commit" && chmod +x "$hooks/pre-commit"
+```
+
+The hooks directory belongs to the clone and is shared by all its worktrees, so the hook then checks every commit in
+every worktree and on every branch, as intended: a branch whose checkout has no `scripts/ai-review/gate.mjs` is refused
+(fail closed). Tested by `node --test scripts/ai-review/gate.test.mjs scripts/git-hooks/pre-commit.test.mjs` (both
+are `validate.sh` steps).
+
+The record is written by you or your agent and lives only on your machine: the gate checks its shape and that it names
+the staged tree, not that the reviews it lists ran or found what it says. The hook runs the `gate.mjs` of the
+checked-out tree, so a local edit to that file changes the check. CI does not see any of it.
 
 
 ## Finding contributions to work on

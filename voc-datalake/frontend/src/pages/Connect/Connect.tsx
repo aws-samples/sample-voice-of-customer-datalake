@@ -25,6 +25,7 @@ import { MintTokenForm } from './MintTokenForm'
 import { OAuthSignInCard } from './OAuthSignInCard'
 import { TokenList } from './TokenList'
 import type { ProjectChoice } from './MintTokenForm'
+import DeploymentDataNotice from '../../workspace/DeploymentDataNotice'
 
 function useProjectChoices(): readonly ProjectChoice[] {
   // The shared projects list entry (Projects page, pickers, breadcrumbs).
@@ -73,6 +74,7 @@ export default function Connect() {
         </h1>
         <p className="text-sm text-muted mt-1">{t('connect.subtitle')}</p>
       </div>
+      <DeploymentDataNotice />
       <div className="card text-sm text-text space-y-1">
         <p className="font-medium text-text-strong">{t('connect.actsAsTitle')}</p>
         <p>{t('connect.actsAsBody')}</p>

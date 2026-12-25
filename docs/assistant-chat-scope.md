@@ -40,10 +40,12 @@ Analysis, `page.filters` holds the page's URL filters. A run from `/chat` also c
 ```
 
 - `filters` uses the same keys and spelling as `page.filters` (`PAGE_FILTER_KEYS`: `q`, `category`,
-  `subcategory`, `source`, `sentiment`, `usefulness`, `rating`, `rating_dir`, `urgent`, `channel`, `dims`, `tag`;
+  `subcategory`, `source`, `sentiment`, `usefulness`, `rating`, `rating_dir`, `urgent`, `channel`, `dims`, `tag`,
+  `resolved`, `similarity`;
   each value a string: at most 6,500 characters for the comma-list facets `source`, `category`,
   `subcategory`, `sentiment` and `usefulness` (a full 50-value list), at most 200 for the rest). An
-  overlong facet list is cut after its last whole value, so the cut only narrows. A comma list (`category=a,b`) means any of the
+  overlong facet list is cut after its last whole value, and a single overlong facet value becomes `~none`, which no
+  review has, so the cut only narrows. A comma list (`category=a,b`) means any of the
   values, as on the Categories page. `dims` is `key:value,…` with `key:a|b` for either value and
   `~unset` for no value.
 - `limit` caps how many matching reviews one feedback read may use: 1 to 1,000, default 1,000. A

@@ -30,7 +30,7 @@ def _queried_partitions(table):
 
 def test_restricted_scope_queries_only_its_categories():
     table = _table([{'category': 'delivery', 'date': today_utc()}])
-    items = get_feedback_context(table, {'days': 7, 'category_scope': RESTRICTED})
+    items = get_feedback_context(table, {'days': 7, 'category_scope': RESTRICTED}, workspace=None)
     assert items == [{'category': 'delivery', 'date': today_utc()}]
     assert _queried_partitions(table) == ['CATEGORY#delivery']
 
@@ -38,7 +38,7 @@ def test_restricted_scope_queries_only_its_categories():
 def test_requested_categories_outside_the_scope_yield_nothing():
     table = _table([{'category': 'billing'}])
     assert get_feedback_context(
-        table, {'days': 7, 'categories': ['billing'], 'category_scope': RESTRICTED}) == []
+        table, {'days': 7, 'categories': ['billing'], 'category_scope': RESTRICTED}, workspace=None) == []
     table.query.assert_not_called()
 
 
@@ -48,18 +48,18 @@ def test_items_are_filtered_even_on_the_source_path():
         {'category': 'delivery', 'source_platform': 'web', 'date': today_utc()},
     ])
     items = get_feedback_context(
-        table, {'days': 1, 'sources': ['web'], 'category_scope': RESTRICTED})
+        table, {'days': 1, 'sources': ['web'], 'category_scope': RESTRICTED}, workspace=None)
     assert [i['category'] for i in items] == ['delivery']
 
 
 def test_no_scope_key_is_a_legacy_unrestricted_job():
     table = _table([{'category': 'billing', 'date': today_utc()}])
-    assert len(get_feedback_context(table, {'days': 1})) == 1
+    assert len(get_feedback_context(table, {'days': 1}, workspace=None)) == 1
 
 
 def test_malformed_scope_fails_closed():
     table = _table([{'category': 'billing'}])
-    assert get_feedback_context(table, {'days': 1, 'category_scope': 'everything'}) == []
+    assert get_feedback_context(table, {'days': 1, 'category_scope': 'everything'}, workspace=None) == []
 
 
 def test_a_source_restricted_job_still_gets_its_visible_feedback():
@@ -69,5 +69,5 @@ def test_a_source_restricted_job_still_gets_its_visible_feedback():
         {'category': 'billing', 'source_platform': 'web', 'date': today_utc()},
         {'category': 'billing', 'source_platform': 'support_tickets', 'date': today_utc()},
     ])
-    items = get_feedback_context(table, {'days': 1, 'category_scope': scope})
+    items = get_feedback_context(table, {'days': 1, 'category_scope': scope}, workspace=None)
     assert [i['source_platform'] for i in items] == ['web']

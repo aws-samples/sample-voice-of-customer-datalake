@@ -6,7 +6,9 @@
 2. **Event-Driven**: Use async patterns (SQS, Streams) over synchronous calls where possible
 3. **Idempotent**: All operations should be safe to retry
 4. **Observable**: Include logging, tracing, and metrics in all Lambda functions
-5. **Lambda IAM Policy Size Limit**: AWS has a 20KB limit on Lambda execution role policies - split Lambdas by concern to avoid hitting this limit
+5. **IAM policy size limits**: a role's inline policies may total 10,240 characters (whitespace not counted) and one
+   managed policy 6,144. `lib/stacks/api-stack-mcp.test.ts` measures every VocApiStack policy and fails at 70% of its
+   quota. Split Lambdas by concern, or move statements into a customer-managed policy, to stay under it.
 6. **Quality gates are human-owned (read-only for agents)**: `eslint-rules/quality-gates.mjs` and every gate setting
    (`max-lines` = 400 for production files, 750 for specs; complexity; ruff/pyright/jscpd/knip thresholds) are never
    raised, relaxed, pended or suppressed to make a change pass. Fix the code instead: split the file, extract a helper,
@@ -16,58 +18,55 @@
 
 ### File Structure
 
+Every Lambda logs through the shared Powertools instances in `shared/logging.py` (metrics namespace `VoC`) and gets
+its AWS clients from `shared/aws.py` (module-level, reused across invocations). A worker or job handler takes the
+whole decorator stack from `instrumented_handler` (`shared/invocation_cost.py`); an API handler takes it from
+`api_handler` (below).
+
 ```python
 """
 Module docstring explaining purpose.
 """
-import json
 import os
-import boto3
-from datetime import datetime, timezone
-from decimal import Decimal
-from typing import Any, Generator
-from aws_lambda_powertools import Logger, Tracer, Metrics
-from aws_lambda_powertools.event_handler import APIGatewayRestResolver, CORSConfig
+from typing import Any
 
-logger = Logger()
-tracer = Tracer()
-metrics = Metrics(namespace="VoC-Processor")
+from shared.aws import get_dynamodb_resource, get_s3_client
+from shared.invocation_cost import instrumented_handler
+from shared.logging import logger, tracer
 
-# AWS Clients (module-level for connection reuse)
-dynamodb = boto3.resource('dynamodb')
-s3 = boto3.client('s3')
-bedrock_runtime = boto3.client('bedrock-runtime')
+# AWS clients (module-level for connection reuse)
+dynamodb = get_dynamodb_resource()
+s3 = get_s3_client()
 
 # Configuration from environment
 TABLE_NAME = os.environ['TABLE_NAME']
 RAW_DATA_BUCKET = os.environ.get('RAW_DATA_BUCKET', '')
 
-# Helper functions with tracing
 @tracer.capture_method
 def helper_function():
     pass
 
-# Main handler with all decorators
-@logger.inject_lambda_context
-@tracer.capture_lambda_handler
-@metrics.log_metrics(capture_cold_start_metric=True)
+# logger.inject_lambda_context, tracer.capture_lambda_handler, metrics.log_metrics (cold start)
+# and the per-invocation cost line, in one decorator
+@instrumented_handler
 def lambda_handler(event: dict, context: Any) -> dict:
     pass
 ```
 
 ### API Lambda Pattern (using Powertools)
 
+`create_api_resolver()` (`shared/api.py`) builds the Powertools REST resolver with the standard CORS config
+(`ALLOWED_ORIGIN`, the `X-Workspace-Id` header), ETag/304 on GETs, the app-client check and the exception handlers.
+`@api_handler` applies the logging, tracing, metrics and cost decorators. Never build a `CORSConfig` by hand.
+
 ```python
-from aws_lambda_powertools.event_handler import APIGatewayRestResolver, CORSConfig
+from typing import Any
 
-cors_config = CORSConfig(
-    allow_origin="*",
-    allow_headers=["Content-Type", "Authorization"],
-    max_age=300,
-    allow_credentials=False
-)
+from shared.api import api_handler, create_api_resolver
+from shared.exceptions import NotFoundError
+from shared.logging import tracer
 
-app = APIGatewayRestResolver(cors=cors_config, enable_validation=True)
+app = create_api_resolver()
 
 @app.get("/feedback")
 @tracer.capture_method
@@ -76,16 +75,15 @@ def list_feedback():
     # ... implementation
     return {'count': len(items), 'items': items}
 
-@app.post("/chat")
+@app.get("/feedback/<feedback_id>")
 @tracer.capture_method
-def chat():
-    body = app.current_event.json_body
-    # ... implementation
-    return {'response': response_text}
+def get_feedback(feedback_id: str):
+    item = load(feedback_id)
+    if item is None:
+        raise NotFoundError('Feedback not found')  # answered 404 {success: false, error}
+    return item
 
-@logger.inject_lambda_context
-@tracer.capture_lambda_handler
-@metrics.log_metrics(capture_cold_start_metric=True)
+@api_handler
 def lambda_handler(event: dict, context: Any) -> dict:
     return app.resolve(event, context)
 ```
@@ -107,13 +105,17 @@ def lambda_handler(event: dict, context: Any) -> dict:
     return process_partial_response(event=event, record_handler=record_handler, processor=processor, context=context)
 ```
 
+The processor and the aggregator build their handler with `batch_lambda_handler` (`shared/batch.py`), which wraps
+`process_partial_response` with the shared decorators; the processor runs a batch's records in parallel with
+`ConcurrentSqsBatchProcessor`.
+
 ### Bedrock Invocation
 
-Never hardcode model ids — resolution goes through
-`shared/model_config.py` (the admin model picker's per-surface overrides
-apply automatically), and `shared/converse.py` shapes requests per model
-capability (Sonnet 5 / 5.5, Haiku 5.5 and every Opus generation reject `temperature`; they also reject an
-explicit thinking budget). Pass a `surface` and let the helper resolve:
+Never hardcode model ids. Resolution goes through `shared/model_config.py` (the admin model picker's per-surface
+overrides apply automatically), and `shared/converse.py` shapes the request per model: a model flagged
+`omit_temperature` or `adaptive_thinking` in the model table (Sonnet 5 / 5.5, Haiku 5.5, every Opus) gets no
+`temperature` and no explicit thinking budget. Pass a `surface` (one of `PICKER_SURFACES`: `chat`, `documents`,
+`product_extract`, `prototype`, `enrichment`, `utility`, ...) and let the helper resolve:
 
 ```python
 from shared.converse import converse
@@ -124,7 +126,7 @@ def invoke_bedrock_llm(prompt: str) -> str:
         prompt=prompt,
         system_prompt=SYSTEM_PROMPT,
         max_tokens=800,
-        surface='utilities',  # resolved via shared/model_config.py
+        surface='utility',  # resolved via shared/model_config.py
         step_name='my_feature',
     )
 ```
@@ -133,7 +135,9 @@ def invoke_bedrock_llm(prompt: str) -> str:
 
 > **⚠️ CRITICAL**: This pattern is MANDATORY for all API Lambda development. Never create monolithic API handlers.
 
-AWS Lambda execution roles have a **20KB policy size limit**. When a single Lambda needs permissions for many resources (DynamoDB tables, S3, Secrets Manager, Bedrock, EventBridge, etc.), the policy can exceed this limit and deployment will fail.
+An IAM role's inline policies are capped at 10,240 characters (General Principles, item 5). When a single Lambda needs
+permissions for many resources (DynamoDB tables, S3, Secrets Manager, Bedrock, EventBridge, etc.), its policy passes
+that cap and the deploy fails.
 
 **Rules for Lambda API Development:**
 
@@ -142,7 +146,7 @@ AWS Lambda execution roles have a **20KB policy size limit**. When a single Lamb
 3. **Minimal permissions** - Each Lambda only gets IAM permissions for resources it actually uses
 4. **Naming convention** - Use `{domain}_handler.py` naming (e.g., `metrics_handler.py`, `chat_handler.py`)
 
-**Current API Lambda Structure (20 handlers):**
+**Current API Lambda Structure (21 handlers):**
 
 ```
 lambda/api/
@@ -167,46 +171,54 @@ lambda/api/
 ├── engagement_handler.py     # /participants/*, /feature-requests/*, POST /unsubscribe
 ├── ballots_handler.py        # /voting-sessions/*
 ├── radar_handler.py          # /radar/*
+├── workspaces_handler.py     # /me/* (the caller's workspaces, a workspace's members), /platform/* (create and list workspaces)
 └── projects.py               # Shared business logic for projects
 
 lambda/jobs/category_reprocess/handler.py  # voc-category-reprocess worker (async, Processing stack)
 ```
 
-**Domain-to-Permission Mapping (20 handlers; the full per-Lambda grants are in tech.md "API Lambda Split"):**
+**Domain-to-Permission Mapping (21 handlers; the full per-Lambda grants are in tech.md "API Lambda Split"):**
+
+"Workspace resolution" below is the stack's workspace-resolution grant (`lib/utils/workspace-resolution-grants.ts`):
+the caller's membership read in voc-workspaces and, where a platform admin may enter, that entry audited in
+`AUDIT#WS#*` and live-checked in Cognito.
 
 | Domain | Handler | AWS Permissions |
 |--------|---------|-----------------|
-| Metrics | `metrics_handler.py` | DynamoDB read (feedback, aggregates) |
-| Feedback Edit (`voc-feedback-edit-api`) | `feedback_edit_handler.py` | DynamoDB RW (feedback), read (aggregates) |
-| Chat | `chat_handler.py` | DynamoDB RW (conversations) |
-| Chat Stream (AI assistant) | `lambda/stream` (TypeScript) | DynamoDB read (feedback, aggregates), Bedrock streaming, invoke ProjectsApi/MetricsApi/FeedbackFormApi/SettingsApi/ScrapersApi/MemoryApi/AgentsApi/UsersApi/EngagementApi (users: admin-only directory reads), conversations GetItem/PutItem (the caller's own session only, partition enforced in code) — no projects table, no business-data writes |
-| Integrations | `integrations_handler.py` | Secrets Manager, EventBridge |
-| Scrapers | `scrapers_handler.py` | Secrets Manager, Lambda invoke, Bedrock |
-| Manual Import | `manual_import_handler.py` | DynamoDB, SQS, S3 |
+| Metrics | `metrics_handler.py` | DynamoDB read (feedback, aggregates), KMS, workspace resolution |
+| Feedback Edit (`voc-feedback-edit-api`) | `feedback_edit_handler.py` | DynamoDB feedback GetItem/Query/UpdateItem (no Put or Delete), aggregates read and the cache-version bump, S3 PutObject of the silver history (`silver/*`, `ws/{ws}/silver/*`), workspace resolution |
+| Chat | `chat_handler.py` | DynamoDB conversations read, PutItem/UpdateItem/DeleteItem; workspace membership reads |
+| Chat Stream (AI assistant) | `lambda/stream` (TypeScript) | DynamoDB read (feedback, aggregates), Bedrock streaming, invoke ProjectsApi/MetricsApi/FeedbackFormApi/SettingsApi/ScrapersApi/MemoryApi/AgentsApi/UsersApi/RadarApi/EngagementApi/ManualImportApi, conversations GetItem/PutItem on `USER#*` and `WS#{one id}#USER#*` and PutItem on `WS#{one id}#CONVERSANTS` (`dynamodb:LeadingKeys`; the caller's own session and their row in the workspace's owner list only, the sub enforced in code), the web-search gateway when deployed. No projects table, no business-data writes |
+| Integrations | `integrations_handler.py` | Secrets Manager Get/Put (the deployment's shared secret), SSM parameters of one workspace's `/voc/ws/{ws}/credentials/*`, DynamoDB aggregates read and PutItem (DeleteItem only on the circuit-breaker and web-review-method rows), EventBridge Enable/Disable/DescribeRule on the plugins' schedule rules, invoke the enabled ingestors, workspace resolution |
+| Scrapers | `scrapers_handler.py` | Secrets Manager Get/Put (the deployment's shared secret), SSM parameters of one workspace's credentials path, DynamoDB aggregates read and PutItem, jobs table (assist jobs), watermarks BatchGetItem (last runs), invoke the webscraper ingestor and its assist twin, Bedrock, workspace resolution |
+| Manual Import | `manual_import_handler.py` | DynamoDB aggregates read and Put/Update, feedback BatchGetItem, SQS, S3 PutObject (`raw/*`, `ws/{ws}/raw/*`), Comprehend PII detection, workspace resolution |
 | S3 Import | `s3_import_handler.py` | S3 import bucket RW, KMS; reprocess: invoke the `s3_import` ingestor, aggregates `SOURCE_RUN#s3_import` rows only |
-| Settings | `settings_handler.py` | DynamoDB (aggregates), Bedrock |
-| Projects | `projects_handler.py` | DynamoDB (projects, jobs), Step Functions, Bedrock, S3 |
-| Users | `users_handler.py` | Cognito admin |
-| Feedback Forms | `feedback_form_handler.py` | DynamoDB (aggregates), SQS |
-| Data Explorer | `data_explorer_handler.py` | S3, DynamoDB (feedback) |
-| Logs | `logs_handler.py` | CloudWatch Logs read, its own CloudWatch alarms, the ops SNS topic |
-| Memory | `memory_handler.py` | DynamoDB (memory, aggregates read), SQS memory-extract, S3 `memory-imports/*`, Bedrock |
-| Agents | `agents_handler.py` | DynamoDB (agents, aggregates read), Step Functions `voc-agent-run` |
-| Global MCP | `mcp_global_handler.py` | DynamoDB (projects tokens, jobs audit), Cognito read, invoke nine domain APIs (metrics, settings, memory, projects, agents, engagement, radar, feedback edit, integrations) |
-| MCP tokens | `mcp_tokens_handler.py` | DynamoDB (projects tokens, jobs audit) |
-| Engagement | `engagement_handler.py` | DynamoDB (participants, feature requests RW; projects, aggregates read), KMS, SES (with `-c emailFrom`), self-invoke |
-| Ballots | `ballots_handler.py` | DynamoDB (aggregates Get/Put/Update, projects GetItem), KMS |
-| Radar | `radar_handler.py` | DynamoDB (radar RW, aggregates read), KMS, invoke the Radar scan worker |
-| Category Reprocess worker (`voc-category-reprocess`) | `jobs/category_reprocess/handler.py` | DynamoDB (feedback Scan/Get/Update, aggregates), S3 read (`raw/*`), KMS, Bedrock, Comprehend, Translate, self-invoke |
+| Settings | `settings_handler.py` | DynamoDB aggregates read and Put/Update (DeleteItem only on `BRIEFSUB` and `EMAIL_INBOX#*`), jobs table (assist jobs), Bedrock, Service Quotas reads, invoke its workers (category reprocess, retention, its assist twin), workspace resolution (the erasure routes read a member admin's membership without a platform-admin entry) |
+| Projects | `projects_handler.py` | DynamoDB projects and jobs read and every write, feedback read, aggregates read and Put/Update, Step Functions, Bedrock, S3 (avatars, product docs, prototypes; every version of a deleted object, `lib/utils/workspace-object-deletes.ts`), workspace resolution |
+| Users | `users_handler.py` | Cognito admin; platform admin (live check) for `PUT /users/{username}/platform-admin` and for acting on a platform admin; DynamoDB aggregates GetItem/PutItem/BatchGetItem; DynamoDB workspaces (a deleted user's memberships: Query `USER#*`/`WS#*`, GetItem `WS#*`/`AUDIT#WS#*`, ConditionCheckItem `WS#*`, PutItem `AUDIT#WS#*`, DeleteItem `USER#*`/`WS#*`) |
+| Feedback Forms | `feedback_form_handler.py` | DynamoDB aggregates read and Put/Update (DeleteItem only on form rows), feedback read, participants GetItem/UpdateItem, SQS, S3 PutObject (`raw/feedback_form/*`), workspace form routing |
+| Data Explorer | `data_explorer_handler.py` | S3 read and put (an explicit Deny on prototypes), DynamoDB feedback read and UpdateItem, SQS, Comprehend PII detection, workspace resolution |
+| Logs | `logs_handler.py` | CloudWatch Logs read and Logs Insights, its own CloudWatch alarms, the ops SNS topic, failure-queue peek, aggregates validation rows |
+| Memory | `memory_handler.py` | DynamoDB (memory Get/Put/Update/Query, aggregates read), SQS memory-extract, S3 `memory-imports/*`, Bedrock and Titan Embed, workspace resolution |
+| Agents | `agents_handler.py` | DynamoDB (agents Get/Put/Update/Query, aggregates GetItem), Step Functions start/stop/describe on `voc-agent-run` only, workspace membership reads; the engineering module's reads (on by default, `-c engineeringAgents=false` opts out) in `AgentsApiEngineeringPolicy`, held by VocCoreStack (`lib/stacks/api-core-policies.ts`) |
+| Global MCP | `mcp_global_handler.py` | DynamoDB (projects tokens, jobs audit), Cognito read, invoke ten domain APIs (metrics, settings, memory, projects, agents, engagement, radar, feedback edit, integrations, feedback forms) |
+| MCP tokens | `mcp_tokens_handler.py` | DynamoDB (projects tokens, jobs audit), workspace membership reads |
+| Engagement | `engagement_handler.py` | DynamoDB (participants, feature requests RW; projects, aggregates read), KMS, Bedrock, S3 PutObject (`raw/feature_requests/*`), SES (with `-c emailFrom`), self-invoke |
+| Ballots | `ballots_handler.py` | DynamoDB (aggregates Get/Put/Update, projects GetItem), KMS, workspace membership reads |
+| Radar | `radar_handler.py` | DynamoDB radar reads and PutItem of its settings rows only, aggregates read, KMS, SSM (the Exa key), invoke the Radar scan worker, workspace resolution |
+| Workspaces | `workspaces_handler.py` | DynamoDB workspaces Query/GetItem; Put, Update, Delete and ConditionCheck held by `dynamodb:LeadingKeys` to the control-plane partitions (`AUDIT#WS#*`, `PLUGIN#*`, `SLUG#*`, `USER#*`, `WORKSPACES`, `WS#*`), each UpdateItem to named attributes; aggregates rows of one workspace's export and erasure jobs; S3 GetObject under `ws/{one id}/exports/*` (the download link); invoke `voc-workspace-export` and `voc-workspace-delete` by name (in `WorkspacesApiJobsPolicy`, held by VocCoreStack); KMS; Cognito (live platform-admin check, adding a member); SES with `-c emailFrom`; no Secrets Manager or SSM |
+| Category Reprocess worker (`voc-category-reprocess`) | `jobs/category_reprocess/handler.py` | DynamoDB (feedback Scan/GetItem/UpdateItem and a workspace's date-index Query, aggregates GetItem/UpdateItem), S3 read (`raw/*`, one workspace's `ws/{ws}/raw/*`), S3 PutObject (`silver/*`, one workspace's `ws/{ws}/silver/*`), KMS, Bedrock, Comprehend, Translate, self-invoke |
 
 **When adding new API endpoints:**
 
 1. Identify which domain the endpoint belongs to
 2. Add the route to the appropriate existing handler
 3. If creating a new domain, create a new `{domain}_handler.py` file
-4. Create the Lambda in the matching `lib/stacks/api-*-lambdas.ts` builder and wire its routes in `api-routes.ts`
+4. Create the Lambda in the matching VocApiStack builder (`lib/stacks/api-*-lambdas.ts`, `api-*-lambda.ts`, or
+   `global-mcp.ts` for the MCP endpoint) and wire its routes in `api-routes.ts`
 5. Grant only the minimum required permissions
 6. If the frontend calls it, mock it for local dev and add it to `frontend/mock-coverage.json` (see "Every frontend API call must be mocked" in tech.md); `npm run check:mock` gates this
+
 **Example - Adding a new endpoint to existing domain:**
 
 ```python
@@ -224,25 +236,25 @@ def get_trends():
 ```python
 # New file: reports_handler.py
 """Reports API Lambda - Handles /reports/*"""
-from aws_lambda_powertools import Logger, Tracer
-from aws_lambda_powertools.event_handler import APIGatewayRestResolver, CORSConfig
+import os
+from typing import Any
 
-logger = Logger()
-tracer = Tracer()
+from shared.api import api_handler, create_api_resolver
+from shared.aws import get_dynamodb_resource
+from shared.logging import tracer
 
-# Only import clients this Lambda needs
-dynamodb = boto3.resource('dynamodb')
+# Only the clients this Lambda needs
+dynamodb = get_dynamodb_resource()
 REPORTS_TABLE = os.environ.get('REPORTS_TABLE', '')
 
-app = APIGatewayRestResolver(cors=cors_config, enable_validation=True)
+app = create_api_resolver()
 
 @app.get("/reports")
 @tracer.capture_method
 def list_reports():
     ...
 
-@logger.inject_lambda_context
-@tracer.capture_lambda_handler
+@api_handler
 def lambda_handler(event: dict, context: Any) -> dict:
     return app.resolve(event, context)
 ```
@@ -255,6 +267,10 @@ def lambda_handler(event: dict, context: Any) -> dict:
 - Constants: `UPPER_SNAKE_CASE`
 
 ### Error Handling
+
+In an API handler, raise the `shared/exceptions.py` errors (`ValidationError` 400, `AuthorizationError` 403,
+`NotFoundError` 404, `ConflictError` 409, ...): the resolver's handlers answer them as `{success: false, error}` with
+the right status and log a 4xx at INFO. Elsewhere:
 
 ```python
 try:
@@ -301,13 +317,17 @@ export class MyStack extends cdk.Stack {
 
 > **⚠️ CRITICAL**: Always create separate Lambdas per domain. Never create monolithic API Lambdas.
 
-AWS Lambda execution roles have a **20KB policy size limit**. The CDK stack must create separate Lambdas for each domain with isolated permissions.
+A role's inline policies are capped at 10,240 characters (General Principles, item 5). The CDK app creates a separate
+Lambda and role for each domain with isolated permissions. When a role still nears the cap, its statements that name
+only VocCoreStack's resources (or deterministic names) can move into a customer-managed policy made in VocCoreStack
+(`lib/stacks/api-core-policies.ts`), which also costs VocApiStack no resource.
 
-**Current Lambda Architecture (the `lib/stacks/api-*-lambdas.ts` builders composed by `api-stack.ts`):**
+**Current Lambda Architecture (the `lib/stacks/api-*-lambda(s).ts` builders composed by `api-stack.ts`; a simplified
+sketch, the real builders take their names from `ctx.uniqueName` and their code from `createApiLambdaCode`):**
 
 ```typescript
 // 1. Metrics Lambda - read-only feedback/metrics queries
-const metricsLambda = new lambda.Function(this, 'MetricsApi', {
+const metricsLambda = new lambda.Function(stack, 'MetricsApi', {
   handler: 'metrics_handler.lambda_handler',
   // ...
 });
@@ -315,69 +335,73 @@ feedbackTable.grantReadData(metricsRole);
 aggregatesTable.grantReadData(metricsRole);
 
 // 2. Chat Lambda - chat conversations
-const chatLambda = new lambda.Function(this, 'ChatApi', {
+const chatLambda = new lambda.Function(stack, 'ChatApi', {
   handler: 'chat_handler.lambda_handler',
   // ...
 });
 grantReadAndWrites(conversationsTable, chatRole, ['PutItem', 'UpdateItem', 'DeleteItem']); // lib/utils/table-write-grants.ts
 
 // 3. Integrations Lambda - credentials and source schedules
-const integrationsLambda = new lambda.Function(this, 'IntegrationsApi', {
+const integrationsLambda = new lambda.Function(stack, 'IntegrationsApi', {
   handler: 'integrations_handler.lambda_handler',
   // ...
 });
-// Secrets Manager + EventBridge permissions only
+// Secrets Manager + SSM (workspace credentials) + EventBridge (schedule rules) + invoke the ingestors
+grantReadAndWrites(aggregatesTable, integrationsRole, ['PutItem']);
 
 // 4. Scrapers Lambda - web scraper management
-const scrapersLambda = new lambda.Function(this, 'ScrapersApi', {
+const scrapersLambda = new lambda.Function(stack, 'ScrapersApi', {
   handler: 'scrapers_handler.lambda_handler',
   // ...
 });
 // Secrets Manager + Lambda invoke + Bedrock
 
 // 5. Settings Lambda - brand/category configuration
-const settingsLambda = new lambda.Function(this, 'SettingsApi', {
+const settingsLambda = new lambda.Function(stack, 'SettingsApi', {
   handler: 'settings_handler.lambda_handler',
   // ...
 });
 grantReadAndWrites(aggregatesTable, settingsRole, ['PutItem', 'UpdateItem']);
-grantKeyScopedWrites(aggregatesTable, settingsRole, ['DeleteItem'], ['BRIEFSUB']); // its one delete, by partition
+grantKeyScopedWrites(aggregatesTable, settingsRole, ['DeleteItem'], ['BRIEFSUB', INBOX_CLAIM_PARTITION]); // its deletes, by partition
 // + Bedrock for category generation
 
 // 6. Projects Lambda - research projects
-const projectsLambda = new lambda.Function(this, 'ProjectsApi', {
+const projectsLambda = new lambda.Function(stack, 'ProjectsApi', {
   handler: 'projects_handler.lambda_handler',
   // ...
 });
-projectsTable.grantReadWriteData(projectsRole); // workspace deletes: every write, batches included
-jobsTable.grantReadWriteData(projectsRole);
+// A project delete sweeps its rows and jobs with batch writes: every write, no stream reads
+projectsTable.grant(projectsRole, ...TABLE_READS, ...TABLE_WRITES);
+jobsTable.grant(projectsRole, ...TABLE_READS, ...TABLE_WRITES);
 // + Step Functions + Bedrock + S3 (avatars; every version of a deleted object, lib/utils/workspace-object-deletes.ts)
 
 // 7. Users Lambda - Cognito user administration
-const usersLambda = new lambda.Function(this, 'UsersApi', {
+const usersLambda = new lambda.Function(stack, 'UsersApi', {
   handler: 'users_handler.lambda_handler',
   // ...
 });
-// Cognito admin permissions only
+// Cognito admin + aggregates (platform-admin audit rows) + a deleted user's workspace memberships
 
 // 8. Feedback Form Lambda - embeddable forms
-const feedbackFormLambda = new lambda.Function(this, 'FeedbackFormApi', {
+const feedbackFormLambda = new lambda.Function(stack, 'FeedbackFormApi', {
   handler: 'feedback_form_handler.lambda_handler',
   // ...
 });
 grantReadAndWrites(aggregatesTable, feedbackFormRole, ['PutItem', 'UpdateItem']);
-grantKeyScopedWrites(aggregatesTable, feedbackFormRole, ['DeleteItem'], ['FEEDBACK_FORM']);
+grantKeyScopedWrites(aggregatesTable, feedbackFormRole, ['DeleteItem'], [
+  'FEEDBACK_FORM', `WS#${WORKSPACE_ID_PATTERN}#FEEDBACK_FORM`,
+  'FEEDBACK_FORM_TEST', `WS#${WORKSPACE_ID_PATTERN}#FEEDBACK_FORM_TEST`]);
 // + SQS for processing queue
 
 // 9. Data Explorer Lambda - S3 raw data and DynamoDB browser
-const dataExplorerLambda = new lambda.Function(this, 'DataExplorerApi', {
+const dataExplorerLambda = new lambda.Function(stack, 'DataExplorerApi', {
   handler: 'data_explorer_handler.lambda_handler',
   // ...
 });
 rawDataBucket.grantRead(dataExplorerRole);
+rawDataBucket.grantPut(dataExplorerRole); // with an explicit Deny on prototypes/*
 feedbackTable.grantReadData(dataExplorerRole);
 feedbackTable.grant(dataExplorerRole, 'dynamodb:UpdateItem'); // in-place edit only, no delete
-// S3 + DynamoDB permissions
 ```
 
 **API Gateway Route Mapping:**
@@ -420,7 +444,7 @@ feedbackFormSubmitResource.addMethod('POST', feedbackFormIntegration);
    `applyAppAspects`): a new code path that writes an audit row names its role in `AUDIT_WRITERS` there
 
 **Benefits:**
-- Each Lambda stays under 20KB policy limit
+- Each role stays under the IAM policy size limit
 - Faster cold starts (smaller deployment packages)
 - Independent scaling per endpoint type
 - Easier to reason about and audit permissions
@@ -430,20 +454,18 @@ feedbackFormSubmitResource.addMethod('POST', feedbackFormIntegration);
 
 ```typescript
 import { useQuery } from '@tanstack/react-query'
-import { LineChart, Line, XAxis, YAxis, ResponsiveContainer } from 'recharts'
-import { MessageSquare, TrendingUp } from 'lucide-react'
-import { api, getDaysFromRange } from '../api/client'
+import { api } from '../api/client'
+import { getDaysFromRange } from '../api/baseUrl'
 import { useConfigStore } from '../store/configStore'
-import type { FeedbackItem } from '../api/client'
 
 export default function Dashboard() {
-  const { timeRange, customDateRange, config } = useConfigStore()
-  const days = getDaysFromRange(timeRange, customDateRange)
+  const { timeRange, customDays, dateBasis, config } = useConfigStore()
+  const days = getDaysFromRange(timeRange, customDays)
   const isConfigured = !!config.apiEndpoint
 
   const { data: summary, isLoading } = useQuery({
-    queryKey: ['summary', days],
-    queryFn: () => api.getSummary(days),
+    queryKey: ['summary', days, dateBasis],
+    queryFn: () => api.getSummary({ days, date_basis: dateBasis }),
     enabled: isConfigured,
   })
 
@@ -466,30 +488,33 @@ export default function Dashboard() {
 ### API Client Pattern
 
 ```typescript
-const getBaseUrl = () => {
+// api/baseUrl.ts
+export function getBaseUrl(): string {
   const { config } = useConfigStore.getState()
-  return config.apiEndpoint || '/api'
+  return stripTrailingSlashes(config.apiEndpoint === '' ? '/api' : config.apiEndpoint)
 }
 
-async function fetchApi<T>(endpoint: string, options?: RequestInit): Promise<T> {
-  const baseUrl = getBaseUrl().replace(/\/+$/, '')
-  const response = await fetch(`${baseUrl}${endpoint}`, {
-    ...options,
-    headers: { 'Content-Type': 'application/json', ...options?.headers },
-  })
-  if (!response.ok) throw new Error(`API Error: ${response.status}`)
-  return response.json()
+// api/client.ts
+export async function fetchApi<T>(endpoint: string, options?: RequestInit, scope: HeaderScope = 'workspace'): Promise<T> {
+  const fullUrl = `${getBaseUrl()}${endpoint}`
+  const response = await fetch(fullUrl, { ...options, headers: getAuthHeaders(fullUrl, extraHeaders, scope) })
+  if (response.ok) return parseJsonResponse<T>(response)
+  // a 401 refreshes the session once and retries; otherwise:
+  throw await apiErrorFor(response)
 }
 
 export const api = {
-  getFeedback: (params) => fetchApi<{ count: number; items: FeedbackItem[] }>(`/feedback?${new URLSearchParams(params)}`),
-  getSummary: (days: number) => fetchApi<MetricsSummary>(`/metrics/summary?days=${days}`),
-  saveBrandSettings: (settings: BrandSettings) => fetchApi<{ success: boolean }>('/settings/brand', {
-    method: 'PUT',
-    body: JSON.stringify(settings)
-  }),
+  getSummary: (range: DateRangeParams, source?: string, filters?: MetricFilterParams) =>
+    fetchApi<MetricsSummary>(`/metrics/summary?${buildSearchParams({ ...range, source, ...filters })}`),
 }
 ```
+
+A simplified sketch of `frontend/src/api/client.ts`: `getAuthHeaders` (`api/baseUrl.ts`) adds the Cognito token and,
+inside a workspace, `X-Workspace-Id` (`workspace/currentWorkspace.ts`), both only for a trusted origin. A transport
+that sets its own headers (the feedback boards' `boardTransport`, `api/featureRequestsApi.ts`) adds
+`workspaceHeader(url)` the same way. A call that must reach the deployment-wide row even inside a workspace passes
+the request scope `'deployment'` (`fetchApi(path, options, 'deployment')`, `RequestScope` in `api/baseUrl.ts`; e.g.
+the platform console's default brand, `api/brandApi.ts`): never strip the header by hand.
 
 ### Zustand Store Pattern
 
@@ -499,23 +524,26 @@ import { persist } from 'zustand/middleware'
 
 interface ConfigState {
   config: { apiEndpoint: string; brandName: string }
-  timeRange: '24h' | '48h' | '7d' | '30d' | 'custom'
+  timeRange: TimeRange // store/timeRanges.ts TIME_RANGES: '24h' | '48h' | '7d' | '14d' | '30d' | '90d' | 'custom' | 'all'
   setConfig: (config: Partial<ConfigState['config']>) => void
-  setTimeRange: (range: ConfigState['timeRange']) => void
+  setTimeRange: (range: TimeRange) => void
 }
 
 export const useConfigStore = create<ConfigState>()(
   persist(
     (set) => ({
       config: { apiEndpoint: '', brandName: '' },
-      timeRange: '7d',
+      timeRange: DEFAULT_TIME_RANGE,
       setConfig: (config) => set((state) => ({ config: { ...state.config, ...config } })),
       setTimeRange: (timeRange) => set({ timeRange }),
     }),
-    { name: 'voc-config' }
+    { name: workspaceStorageName('voc-config') }
   )
 )
 ```
+
+The real `store/configStore.ts` keeps its storage per workspace (`workspaceStorageName`), validates the persisted
+state with Zod and refuses an `apiEndpoint` outside the trusted-origin allowlist.
 
 ### Naming Conventions
 
@@ -530,50 +558,55 @@ export const useConfigStore = create<ConfigState>()(
 ### Key Design
 
 ```
-# Single-table design with composite keys
+# One table per entity kind, composite keys
 PK: TYPE#identifier
 SK: SUBTYPE#identifier
 
-# Examples:
-PK: SOURCE#webscraper       SK: FEEDBACK#abc123
-PK: DATE#2024-01-15      SK: 1705312800#abc123
-PK: CATEGORY#delivery    SK: -0.75#1705312800
-PK: METRIC#daily_total   SK: 2024-01-15
+# Examples (voc-feedback and its indexes; voc-aggregates):
+PK: SOURCE#webscraper          SK: FEEDBACK#abc123                       (base table)
+gsi1pk: DATE#2024-01-15        gsi1sk: 2024-01-15T09:30:00+00:00#abc123  (gsi1-by-date)
+gsi2pk: CATEGORY#delivery      gsi2sk: -0.75#2024-01-15T09:30:00+00:00   (gsi2-by-category)
+gsi3pk: URGENCY#high           gsi3sk: 2024-01-15T09:30:00+00:00         (gsi3-by-urgency)
+PK: METRIC#daily_total         SK: 2024-01-15
 ```
+
+A workspace's rows carry the same keys behind its prefix, `WS#{ws}#` (`WS#{ws}#SOURCE#webscraper`,
+`WS#{ws}#DATE#…`), built only by `lambda/shared/ws_repo.py` and `lambda/shared/feedback_partitions.py`.
 
 ### GSI Strategy
 
-- GSI1: Query by date (time-series)
-- GSI2: Query by category (issue analysis)
-- GSI3: Query by urgency (alerts)
+- `gsi1-by-date`: query by date (time-series)
+- `gsi2-by-category`: query by category (issue analysis)
+- `gsi3-by-urgency`: query by urgency (alerts)
+- `gsi4-by-feedback-id`: find an item by its id
+- `gsi5-by-channel`: one channel's items, newest first
 
 ## S3 Raw Data Lake Patterns
 
 ### Partitioned Key Structure
 
 ```
-raw/{source}/{year}/{month}/{day}/{id}.json
+raw/{source}/{year}/{month}/{day}/{id}/{sha16}.json
+ws/{ws}/raw/{source}/{year}/{month}/{day}/{id}/{sha16}.json   (a workspace's items)
 
 # Examples:
-raw/webscraper/2025/11/28/abc123.json
-raw/webscraper/2025/11/28/def456.json
+raw/webscraper/2025/11/28/abc123/3f9a1c0b7d2e4a58.json
+raw/webscraper/2025/11/28/def456/a01b2c3d4e5f6071.json
 ```
+
+`{sha16}` is the first 16 hex characters of the SHA-256 of the item's content, so the archive is write-once: an item
+received again with different content is a new object in its folder, and nothing under `raw/` is overwritten.
+Objects written before this layout (`…/{day}/{id}.json`) stay where they are.
 
 ### Storing Raw Data
 
+Never call `put_object` under `raw/` yourself: the bucket policy refuses a put without `If-None-Match: *`. A plugin
+calls `BaseIngestor.store_raw_to_s3` (`plugins/_shared/base_ingestor.py`, through `plugins/_shared/raw_archive.py`);
+an API writer uses `shared/ingest_archive.py`. Both end in `put_raw_version` (`lambda/shared/raw_versions.py`), which
+sends `If-None-Match: *`, treats a 412 (already archived) as success and returns the `s3://` URI.
+
 ```python
-def store_raw_to_s3(item: dict, raw_content: str = None) -> str | None:
-    """Store raw data to S3 with partitioned structure."""
-    now = datetime.now(timezone.utc)
-    s3_key = f"raw/{source}/{now.year}/{now.month:02d}/{now.day:02d}/{item_id}.json"
-    
-    s3.put_object(
-        Bucket=RAW_DATA_BUCKET,
-        Key=s3_key,
-        Body=json.dumps(payload, default=str),
-        ContentType='application/json'
-    )
-    return f"s3://{RAW_DATA_BUCKET}/{s3_key}"
+s3_raw_uri = self.store_raw_to_s3(item, raw_content)  # raw/ or the workspace's ws/{ws}/raw/
 ```
 
 ### SQS Message with S3 Reference
@@ -584,10 +617,13 @@ def store_raw_to_s3(item: dict, raw_content: str = None) -> str | None:
     'id': 'abc123',
     'source_platform': 'webscraper',
     'text': 'Review text...',
-    's3_raw_uri': 's3://voc-raw-data-123456789-us-east-1/raw/webscraper/2025/11/28/abc123.json',
+    's3_raw_uri': 's3://voc-raw-data-123456789-us-east-1/raw/webscraper/2025/11/28/abc123/3f9a1c0b7d2e4a58.json',
     'raw_data': None  # Only populated if S3 storage failed
 }
 ```
+
+A run in a workspace adds `workspace_id` to every message, set last from the run's scope. The processor validates
+every message with the Pydantic schemas in `shared/ingest_schemas.py`.
 
 ### Write Patterns
 
@@ -662,9 +698,12 @@ POST /projects/{id}/research      # Run research job (Step Functions)
 ```json
 {
   "success": false,
-  "message": "Error description"
+  "error": "Error description"
 }
 ```
+
+The resolver's exception handlers (`shared/api.py`) add `code` when the error carries one; a 413 also repeats the
+text as `message`.
 
 ## Testing Guidelines
 
@@ -677,10 +716,11 @@ POST /projects/{id}/research      # Run research job (Step Functions)
 
 ### Lambda Layer Building
 
-Lambda layers with native dependencies (pydantic, etc.) must be built using Docker for Linux ARM64 compatibility:
+Lambda layers with native dependencies (pydantic, etc.) must be built in a container (Docker, or Finch through
+`CONTAINER_CMD`) for Linux ARM64:
 
 ```bash
-# Build layers using Docker (ARM64/Graviton)
+# From voc-datalake/: build layers in a container (ARM64/Graviton)
 ./scripts/build-layers.sh
 ```
 
@@ -688,14 +728,16 @@ All Lambdas use ARM64 (Graviton) architecture for better price/performance.
 
 ### Post-Deployment API Validation
 
-**ALWAYS validate API endpoints after deployment** using the test script:
+**ALWAYS validate API endpoints after deployment** using the test script (`voc-datalake/scripts/test-api.sh`). It
+signs in as `VOC_TEST_USER` (default `deployment-test`) with `VOC_TEST_PASS` (required) and reads the endpoints from
+the stacks in the credentials' region:
 
 ```bash
-# Run full API validation (includes the streaming API at {api}/chat/stream)
-./scripts/test-api.sh
+# From voc-datalake/: run full API validation (includes the streaming API at {api}/chat/stream)
+VOC_TEST_PASS=... ./scripts/test-api.sh
 
 # Or against a given API endpoint
-./scripts/test-api.sh "https://your-api.execute-api.us-west-2.amazonaws.com/v1"
+./scripts/test-api.sh "https://your-api.execute-api.us-east-1.amazonaws.com/v1"
 ```
 
 ### Bash Scripting - Special Character Escaping
@@ -716,9 +758,10 @@ aws cognito-idp initiate-auth \
 
 ### Manual Streaming API Test
 
-Streaming chat is SSE through API Gateway at `POST {api}/chat/stream`
-(the old SigV4 Lambda Function URL / `ChatStreamUrl` output no longer
-exists):
+Streaming chat is SSE through API Gateway at `POST {api}/chat/stream`. The body is an AG-UI `RunAgentInput`
+(`threadId`, `runId`, `messages`, and `forwardedProps.page`); any other body still answers HTTP 200 with a single
+`RUN_ERROR` event, because the SSE headers are sent first. A successful run is saved to the test user's
+conversation history. For a prefixed deployment, the stacks are `<prefix>-VocCoreStack` and `<prefix>-VocApiStack`.
 
 ```bash
 # Get endpoints from CloudFormation
@@ -736,23 +779,24 @@ TOKEN=$(aws cognito-idp initiate-auth \
   --query 'AuthenticationResult.IdToken' \
   --output text)
 
-# Test streaming API — expect SSE events (metadata, text..., done)
+# Test streaming API — expect RUN_STARTED, CUSTOM assistant.context, TEXT_MESSAGE_* events, RUN_FINISHED
 curl -N -X POST "${API_URL%/}/chat/stream" \
   -H "Content-Type: application/json" \
   -H "Accept: text/event-stream" \
   -H "Authorization: Bearer $TOKEN" \
-  -d '{"message":"hello"}'
+  -d '{"threadId":"smoke-test","runId":"run-1","messages":[{"id":"m1","role":"user","content":"hello"}],"tools":[],"context":[],"forwardedProps":{"page":{"kind":"chat","path":"/chat"}}}'
 ```
 
 ### Deployment Checklist
 
-1. Build Lambda layers with Docker: `./scripts/build-layers.sh`
+1. Build Lambda layers in a container: `./scripts/build-layers.sh` (from `voc-datalake/`)
 2. Deploy stacks: `npm run deploy:infra` (from the repo root;
    it ends with `scripts/refresh-api-stage.sh` — after a bare `npx cdk deploy --all` run
    `bash voc-datalake/scripts/refresh-api-stage.sh` yourself, or removed routes stay live)
-   — a clean synth/deploy prints **zero warnings**; treat new warnings as
-   regressions. Pre-#105 environments additionally need
-   `-c omitUserPoolUsernameConfiguration=true` (see docs/deployment.md
+   — a clean synth/deploy prints **zero warnings** (`lib/app-baseline.test.ts`); treat new warnings as
+   regressions. A new deployment goes to us-east-1; another region needs `-c region=<r>`, equal to the
+   credentials' region, and an existing deployment stays where it is (docs/deployment.md "Region"). A user pool
+   created before 0.2.0 also needs `-c omitUserPoolUsernameConfiguration=true` (see docs/deployment.md
    troubleshooting).
 3. Validate API endpoints: `./scripts/test-api.sh <api_url>`
 4. Check Lambda logs if any endpoint fails: `aws logs tail /aws/lambda/<function-name> --since 5m`. When sweeping
@@ -766,4 +810,4 @@ curl -N -X POST "${API_URL%/}/chat/stream" \
 | `No module named 'pydantic_core._pydantic_core'` | Layer built for wrong architecture | Rebuild with `./scripts/build-layers.sh` (uses ARM64) |
 | `No module named 'shared'` | Lambda code bundling issue | Check `createApiLambdaCode` bundling in api-stack.ts |
 | 502 errors | Lambda import/runtime error | Check CloudWatch logs for specific error |
-| CORS errors on 4XX/5XX | Missing gateway responses | Ensure `addGatewayResponse` for DEFAULT_4XX/5XX |
+| CORS errors on 4XX/5XX | Missing gateway responses | Ensure `addGatewayResponse` for DEFAULT_4XX/5XX (`lib/stacks/api-gateway.ts`) |

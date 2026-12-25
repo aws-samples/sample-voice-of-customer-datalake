@@ -7,10 +7,11 @@ import {
   useQuery, useMutation, useQueryClient,
 } from '@tanstack/react-query'
 import {
-  Plus, Globe, AlertCircle, Loader2, RefreshCw,
+  Plus, Globe, AlertCircle, Loader2, RefreshCw, FileUp,
 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { Link } from 'react-router-dom'
 import { accountTabPath } from '../Account/accountSections'
 import { api } from '../../api/client'
 import { scrapersApi } from '../../api/scrapersApi'
@@ -22,6 +23,7 @@ import { useIsAdmin } from '../../store/authStore'
 import { useConfigStore } from '../../store/configStore'
 import { useManualImportStore } from '../../store/manualImportStore'
 import { serverReason } from '../../lib/errors'
+import { isPluginNotEnabled } from '../../workspace/workspaceRefusals'
 import GeneratorConfigModal from './GeneratorConfigModal'
 import JsonUploadModal from './JsonUploadModal'
 import CsvUploadModal from './CsvUploadModal'
@@ -32,10 +34,12 @@ import PluginConfigModal from './PluginConfigModal'
 import ScraperCard from './ScraperCard'
 import ScraperEditor from './ScraperEditor'
 import { supportsAppConfigs } from './scraper-helpers'
+import type { AppConfig } from './scraper-helpers'
 import SyntheticSourceCard from './SyntheticSourceCard'
 import TemplateSelector from './TemplateSelector'
 import { useScrollToHash } from './scraperAnchor'
 import { useRadarBrandLabeler } from './useRadarBrands'
+import { useCanImport } from './ImportWizard/useCanImport'
 import { appCopy } from './appCopy'
 import type {
   ScraperConfig, ScraperTemplate,
@@ -43,7 +47,7 @@ import type {
 import type { PluginManifest } from '../../plugins/types'
 import { PageTitle } from '../../components/PageTitle/PageTitle'
 import { allAppConfigsKey, appConfigsKey, scrapersKey, sourceRunStatusKey } from '../../api/queryKeys'
-import { importHistoryKey } from '../../api/importHistoryApi'
+import { useRefreshImportHistory } from '../../api/importHistoryApi'
 
 function getAppConfigPlugins(): PluginManifest[] {
   return getPluginManifests().filter((p) => supportsAppConfigs(p.id))
@@ -93,11 +97,13 @@ function useScraperMutations() {
     saveMutation,
     deleteMutation,
     runMutation,
+    /** The scraper whose Run the workspace refused (it has not enabled the webscraper plugin), if any. */
+    refusedRun: isPluginNotEnabled(runMutation.error) ? runMutation.variables : undefined,
   }
 }
 
 function ScrapersContent({
-  scrapers, isLoading, appConfigPlugins, syntheticPlugins, isAdmin, onRefresh, onShowTemplates, onEdit, onDelete, onRun, onEditPlugin, onDeleteApp, onRunApp, onGenerate, failure,
+  scrapers, isLoading, appConfigPlugins, syntheticPlugins, isAdmin, onRefresh, onShowTemplates, onEdit, onDelete, onRun, refusedRun, onEditPlugin, onDeleteApp, onRunApp, onGenerate, failure,
 }: {
   readonly scrapers: ScraperConfig[]
   readonly isLoading: boolean
@@ -109,6 +115,8 @@ function ScrapersContent({
   readonly onEdit: (s: ScraperConfig) => void
   readonly onDelete: (id: string) => void
   readonly onRun: (id: string) => void
+  /** The scraper whose Run the workspace refused because it has not enabled the webscraper plugin, if any. */
+  readonly refusedRun?: string
   readonly onEditPlugin: (p: PluginManifest, appId: string) => void
   readonly onDeleteApp: (pluginId: string, appId: string) => void
   readonly onRunApp: (pluginId: string, appIdentifier: string) => Promise<unknown>
@@ -118,6 +126,7 @@ function ScrapersContent({
 }) {
   const { t } = useTranslation('scrapers')
   const radarLabel = useRadarBrandLabeler()
+  const canImport = useCanImport()
 
   return (
     <div className="max-w-4xl mx-auto space-y-4 sm:space-y-6">
@@ -130,6 +139,12 @@ function ScrapersContent({
           {/* Open to everyone, unlike the empty-state button: New Source is the entrance to the app-source
               tiles too, and those stay usable for a non-admin (reading an app's configs is not gated). The
               admin-only tiles inside the selector are disabled with their reason. */}
+          {/* The import wizard (7.67.00): importing is admin-only, like every import route (in a workspace, its admins). */}
+          {canImport && (
+            <Link to="/scrapers/import" className="btn btn-secondary justify-center flex-1 sm:flex-none">
+              <FileUp size={16} aria-hidden="true" /> {t('importWizard.open')}
+            </Link>
+          )}
           <button onClick={onShowTemplates} className="btn btn-primary justify-center flex-1 sm:flex-none">
             <Plus size={16} /> {t('newSource')}
           </button>
@@ -143,7 +158,8 @@ function ScrapersContent({
         <div className="grid grid-cols-1 gap-4">
           <AppConfigList plugins={appConfigPlugins} isAdmin={isAdmin} onEditPlugin={onEditPlugin} onDeleteApp={onDeleteApp} onRunApp={onRunApp} />
           {scrapers.map((scraper) => (
-            <ScraperCard key={scraper.id} scraper={scraper} radarBrandLabel={radarLabel(scraper.radar_brand)} isAdmin={isAdmin} onEdit={() => onEdit(scraper)} onDelete={() => onDelete(scraper.id)} onRun={() => onRun(scraper.id)} />
+            <ScraperCard key={scraper.id} scraper={scraper} radarBrandLabel={radarLabel(scraper.radar_brand)} isAdmin={isAdmin} onEdit={() => onEdit(scraper)} onDelete={() => onDelete(scraper.id)} onRun={() => onRun(scraper.id)}
+              runRefusal={refusedRun === scraper.id ? t('workspaces.errors.pluginNotEnabled', { ns: 'common' }) : undefined} />
           ))}
           {syntheticPlugins.length > 0 ? (
             <section aria-labelledby="synthetic-sources-heading" className="pt-2">
@@ -215,6 +231,8 @@ export default function Scrapers() {
   const [selectedPlugin, setSelectedPlugin] = useState<PluginManifest | null>(null)
   // Set when a card's Edit opened the dialog: it shows just that app / page.
   const [focusAppId, setFocusAppId] = useState<string | undefined>(undefined)
+  // Set when a source tile presets the new app (the Bedrock web search page): the dialog opens on its add form.
+  const [addPreset, setAddPreset] = useState<AppConfig | undefined>(undefined)
   const [selectedGenerator, setSelectedGenerator] = useState<PluginManifest | null>(null)
   const [showJsonUpload, setShowJsonUpload] = useState(false)
   const [showCsvUpload, setShowCsvUpload] = useState(false)
@@ -239,12 +257,13 @@ export default function Scrapers() {
     saveMutation,
     deleteMutation,
     runMutation,
+    refusedRun,
   } = useScraperMutations()
   const scrapers = data?.scrapers ?? []
 
   const queryClient = useQueryClient()
   // A finished upload is the newest import run (docs/import-history.md).
-  const refreshImportHistory = () => void queryClient.invalidateQueries({ queryKey: importHistoryKey() })
+  const refreshImportHistory = useRefreshImportHistory()
   useOnClose(isManualImportOpen, refreshImportHistory)
   const deleteAppMutation = useMutation({
     mutationFn: ({
@@ -266,9 +285,10 @@ export default function Scrapers() {
     setIsCreating(true)
   }
 
-  const handleSelectPlugin = (plugin: PluginManifest) => {
+  const handleSelectPlugin = (plugin: PluginManifest, preset?: Readonly<AppConfig>) => {
     setShowTemplates(false)
     setFocusAppId(undefined)
+    setAddPreset(preset === undefined ? undefined : { ...preset })
     setSelectedPlugin(plugin)
   }
 
@@ -318,8 +338,9 @@ export default function Scrapers() {
         onEdit={setEditingScraper}
         onDelete={setDeleteScraperId}
         onRun={(id) => runMutation.mutate(id)}
+        refusedRun={refusedRun}
         onEditPlugin={(plugin, appId) => {
-          setFocusAppId(appId); setSelectedPlugin(plugin)
+          setFocusAppId(appId); setAddPreset(undefined); setSelectedPlugin(plugin)
         }}
         onDeleteApp={(pluginId, appId) => setDeleteAppInfo({
           pluginId,
@@ -351,6 +372,7 @@ export default function Scrapers() {
         plugin={selectedPlugin}
         isAdmin={isAdmin}
         focusAppId={focusAppId}
+        addPreset={addPreset}
         onClose={() => setSelectedPlugin(null)}
       />}
 

@@ -1,5 +1,5 @@
 /**
- * @fileoverview Why an AI draft did not come back (UX §12.4), from the error `POST /feedback-forms/draft` answered:
+ * @fileoverview Why an AI draft did not come back (UX §12.4), from the error `POST /settings/form-drafts` answered:
  *
  * | Answer | Case |
  * |---|---|

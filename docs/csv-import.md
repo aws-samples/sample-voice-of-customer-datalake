@@ -1,7 +1,9 @@
 # CSV import: row identity and correcting a re-upload
 
 An administrator imports feedback from a spreadsheet on **Data sources → New source →
-Spreadsheet (CSV)** (`POST /scrapers/manual/csv-upload`, admin-only, `manual_import_handler.py`).
+Spreadsheet (CSV)** (`POST /scrapers/manual/csv-upload`, admin-only, `manual_import_handler.py`), or through the
+import wizard (**Data sources → Import a file**), which sends its own `mapping` of each column's kind instead
+of `column_map` ([import-wizard.md](import-wizard.md)). In a workspace, the upload is that workspace's.
 This page covers how each row is identified, and how a corrected file updates the rows it
 imported before instead of adding them a second time. Column mapping and
 dimension columns are in [dimensions.md](dimensions.md); the source profile and its PII
@@ -15,7 +17,7 @@ produce that id, chosen per row:
 
 | Recipe | When | Id | Effect of editing the row |
 |---|---|---|---|
-| `csv-row-v1` | No dataset name on the upload, or the row has no `id` column value | SHA-256 of the row's content (`id`, position when there is no id, text, rating, date, author, title, url, channel) | A new id: the corrected row is stored as an **additional** record |
+| `csv-row-v1` | No dataset name on the upload, or the row has no `id` column value | SHA-256 of the row's content (`id` or `review_id`, position when there is no id, text, rating, date, author, title, url, channel) | A new id: the corrected row is stored as an **additional** record |
 | `csv-row-v2` | A dataset name on the upload AND the row has an `id` | SHA-256 of `['csv-row-v2', <dataset key>, <id>]` | Same id: the stored row is **updated** after you confirm |
 
 Both recipes stay supported indefinitely and stored rows are never re-keyed. A file can mix
@@ -99,15 +101,17 @@ item; every other record naming a stored item is still a duplicate and skipped
   before the model is called (`CsvUpdatesRefused`), so its retries cost no Bedrock call; the
   conditional write stays the authoritative guard. Each applied correction counts one metric:
   `CsvUpdatesApplied` (row fields only), `CsvUpdatesReenriched`, or `CsvUpdatesFieldsOnly`
-  (the re-enrichment failed, alongside `CsvUpdateEnrichmentFailed`).
+  (the re-enrichment failed, alongside `CsvUpdateEnrichmentFailed`). A replace that finds nothing left to change
+  counts `CsvUpdatesUnchanged`, a dataset mismatch `CsvUpdatesRefused`.
 - **Metrics:** the item keeps its import day, so the aggregator moves the counters of the
   stream's MODIFY on that day (category, sentiment, urgency, channel), as for an in-place GitHub
   issue refresh ([processing-pipeline.md](processing-pipeline.md)).
-- **Raw archive:** under a retention period (per-item archives) the new copy is a NEW object in
+- **Raw archive:** when the source has a retention window (per-item archives) the new copy is a NEW object in
   the stored item's own folder (`…/<stem>/<sha16>.json`; for an item archived before that layout,
   the folder next to its `…/<stem>.json`). The old version is kept, never overwritten; the item's
   `s3_raw_uri` points at the newest, and retention deletes every version with the item. A
-  kept-forever source archives the whole new file under `raw/csv_upload/…` as before.
+  kept-forever source archives the whole new file under `raw/csv_upload/…`. In a workspace both live under
+  `ws/{ws}/raw/`.
 - **Idempotency:** the correction's key is `<source>:<id>:csv:<digest>`, so the first import's
   idempotency record does not swallow it, while a redelivery of the same correction does.
 
@@ -144,7 +148,9 @@ deterministic pattern set (`shared/pii_redaction.py`).
 2. `csv-row-v2` applies only to rows with an id under a dataset name; everything else keeps
    `csv-row-v1` exactly, and nothing stored is migrated.
 3. Reusing a dataset with different content is a visible update: a preview first, then an
-   explicit confirmation (`apply_updates`); unchanged rows are skipped.
+   explicit confirmation (`apply_updates`); unchanged rows are skipped. Each unchanged row's stored
+   item links the file this upload archived (`links_queued` in the answer and the import history), so an erasure of
+   the item lists that file too ([processing-pipeline.md](processing-pipeline.md)).
 4. The form says how many rows cannot be updated later (no id, or no dataset name).
 
 ## Not covered

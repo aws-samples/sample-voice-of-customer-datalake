@@ -102,6 +102,23 @@ describe('streaming utilities with awslambda global', () => {
 
     delete process.env.ALLOWED_ORIGIN;
   });
+
+  it("writeJsonResponse answers one JSON body with its status, CORS and own headers, and closes (M3's freeze)", async () => {
+    delete process.env.ALLOWED_ORIGIN;
+    const { writeJsonResponse } = await import('./streaming.js');
+    const stream = mockWritable();
+    writeJsonResponse(stream, 503, { 'Retry-After': '60' }, '{"code":"deployment_moving"}');
+
+    expect(mockHttpResponseStreamFrom.mock.calls).toStrictEqual([[stream, {
+      statusCode: 503,
+      headers: {
+        'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': '*',
+        'Retry-After': '60',
+      },
+    }]]);
+    expect(vi.mocked(stream.write).mock.calls).toStrictEqual([['{"code":"deployment_moving"}']]);
+    expect(stream.end).toHaveBeenCalledExactlyOnceWith();
+  });
 });
 
 describe('streaming utilities without awslambda global', () => {

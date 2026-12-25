@@ -308,7 +308,7 @@ class TestGetConfiguredCategories:
             }
         }
 
-        result = get_configured_categories(mock_table)
+        result = get_configured_categories(mock_table, workspace=None)
 
         assert result == ['delivery', 'support', 'pricing']
 
@@ -321,7 +321,7 @@ class TestGetConfiguredCategories:
         )
         clear_categories_cache()
 
-        result = get_configured_categories(None)
+        result = get_configured_categories(None, workspace=None)
 
         assert result == DEFAULT_CATEGORIES
 
@@ -337,7 +337,7 @@ class TestGetConfiguredCategories:
         mock_table = MagicMock()
         mock_table.get_item.side_effect = Exception('DynamoDB error')
 
-        result = get_configured_categories(mock_table)
+        result = get_configured_categories(mock_table, workspace=None)
 
         assert result == DEFAULT_CATEGORIES
 
@@ -352,9 +352,9 @@ class TestGetConfiguredCategories:
         }
 
         # First call
-        result1 = get_configured_categories(mock_table)
+        result1 = get_configured_categories(mock_table, workspace=None)
         # Second call should use cache
-        result2 = get_configured_categories(mock_table)
+        result2 = get_configured_categories(mock_table, workspace=None)
 
         assert result1 == result2
         assert mock_table.get_item.call_count == 1
@@ -371,7 +371,7 @@ class TestGetConfiguredCategories:
         mock_table = MagicMock()
         mock_table.get_item.return_value = {}
 
-        result = get_configured_categories(mock_table)
+        result = get_configured_categories(mock_table, workspace=None)
 
         assert result == DEFAULT_CATEGORIES
 
@@ -390,7 +390,7 @@ class TestClearCategoriesCache:
         }
 
         # First call
-        get_configured_categories(mock_table)
+        get_configured_categories(mock_table, workspace=None)
 
         # Clear cache
         clear_categories_cache()
@@ -401,7 +401,7 @@ class TestClearCategoriesCache:
         }
 
         # Second call should fetch again
-        result = get_configured_categories(mock_table)
+        result = get_configured_categories(mock_table, workspace=None)
 
         assert result == ['new']
         assert mock_table.get_item.call_count == 2

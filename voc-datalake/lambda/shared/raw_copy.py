@@ -46,6 +46,7 @@ from shared.raw_versions import (
 )
 from shared.source_policy import ARCHIVE_NONE, archive_mode
 from shared.source_profiles import SourceProfilesUnavailable, cached_source_profile_strict, source_profile_configured
+from shared.ws_repo import WorkspaceScope
 
 __all__ = [
     'RawTarget',
@@ -60,15 +61,17 @@ _AWS_ERRORS = (ClientError, BotoCoreError)
 
 @dataclass(frozen=True)
 class RawTarget:
-    """Where one item's copies go: the bucket, the source folder, the partition day and the item stem."""
+    """Where one item's copies go: the bucket, the source folder, the partition day and the item stem, under the
+    workspace's ``ws/{ws}/raw/`` when a ``scope`` is given (the plugin ingestors), else the deployment-wide ``raw/``."""
 
     bucket: str
     source: str
     day: date
     stem: str
+    scope: WorkspaceScope | None = None
 
     def key(self, digest: str, extension: str) -> str:
-        return version_key(item_folder(self.source, self.day, self.stem), digest, extension)
+        return version_key(item_folder(self.source, self.day, self.stem, self.scope), digest, extension)
 
 
 def _unreadable[T](source: str, fallback: T) -> T:
@@ -77,31 +80,36 @@ def _unreadable[T](source: str, fallback: T) -> T:
     return fallback
 
 
-def source_archive_mode(source: str) -> str:
-    """``source``'s archive mode (``shared.source_policy.archive_mode``: ``none`` / ``item`` / ``file``).
+def source_archive_mode(source: str, scope: WorkspaceScope | None = None) -> str:
+    """``source``'s archive mode (``shared.source_policy.archive_mode``: ``none`` / ``item`` / ``file``), under
+    ``scope``'s workspace's profile for a writer in a workspace, the deployment's without one, each with the platform's
+    retention window (``cached_source_profile_strict``, 7.133.00).
 
     Read strictly: an unreadable profile is ``none`` (logged), so nothing is archived under the
     allow default. Never raises.
     """
     try:
-        return archive_mode(cached_source_profile_strict(source))
+        return archive_mode(cached_source_profile_strict(source, scope))
     except SourceProfilesUnavailable:
         return _unreadable(source, ARCHIVE_NONE)
 
 
-def source_permits_raw_copy(source: str, *, require_profile: bool = False) -> bool:
-    """True when ``source``'s profile permits a raw copy (see ``source_archive_mode``). Never raises.
+def source_permits_raw_copy(source: str, *, require_profile: bool = False,
+                            scope: WorkspaceScope | None = None) -> bool:
+    """True when ``source``'s profile permits a raw copy (see ``source_archive_mode``; ``scope``: a writer in a
+    workspace, under that workspace's profile). Never raises.
 
     ``require_profile``: also require an admin-saved profile for ``source`` (an opt-in copy, e.g.
-    the feedback boards, whose copies hold personal data that erasure by email does not reach).
+    the feedback boards, whose copies hold reporters' and supporters' addresses), in ``scope``'s
+    workspace for a writer in one: the deployment's profile opts no workspace in.
     """
     if require_profile:
         try:
-            if not source_profile_configured(source):
+            if not source_profile_configured(source, scope):
                 return False
         except SourceProfilesUnavailable:
             return _unreadable(source, False)
-    return source_archive_mode(source) != ARCHIVE_NONE
+    return source_archive_mode(source, scope) != ARCHIVE_NONE
 
 
 def bytes_digest(body: bytes) -> str:
@@ -140,10 +148,13 @@ def bytes_copy(s3: Any, target: RawTarget, body: bytes, connector: Connector, *,
     return _write(s3, target, key, body, connector, content_type=content_type, metadata=metadata)
 
 
-def app_json_copy(source: str, day: date, stem: str, content: object, connector_id: str) -> str | None:
+def app_json_copy(source: str, day: date, stem: str, content: object, connector_id: str,
+                  scope: WorkspaceScope | None = None) -> str | None:
     """An API-side writer's JSON copy in this Lambda's raw bucket (``RAW_DATA_BUCKET``), recorded as
-    ``connector_id`` at the app release (``APP_VERSION``); its URI, or None (no bucket, failed)."""
+    ``connector_id`` at the app release (``APP_VERSION``), under ``ws/{ws}/raw/`` for a ``scope`` (the processor's
+    workspace message); its URI, or None (no bucket, failed)."""
     bucket = os.environ.get('RAW_DATA_BUCKET', '')
     if not bucket:
         return None
-    return json_copy(get_s3_client(), RawTarget(bucket, source, day, stem), content, app_connector(connector_id))
+    return json_copy(get_s3_client(), RawTarget(bucket, source, day, stem, scope), content,
+                     app_connector(connector_id))

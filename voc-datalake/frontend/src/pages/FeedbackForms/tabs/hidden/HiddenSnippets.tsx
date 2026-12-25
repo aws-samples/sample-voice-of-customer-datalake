@@ -9,7 +9,7 @@
 import { useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { FlaskConical, Save } from 'lucide-react'
-import SnippetBlock from '../../ui/SnippetBlock'
+import CodeView from '../../../../components/Document/text/CodeView'
 import { useConfigStore } from '../../../../store/configStore'
 import Segmented from '../../ui/Segmented'
 import { useDraft } from '../../builder/formDraftContext'
@@ -60,7 +60,7 @@ function SnippetBody({ kind, input, testShown, testReady }: Readonly<{ kind: Sni
       {testShown && <TestNotice ready />}
       {text === null
         ? <p className="text-[13px] text-muted">{t('hidden.noEndpoint')}</p>
-        : <SnippetBlock text={text} label={t('hidden.codeLabel', { kind: t(`hidden.kinds.${kind}`) })} />}
+        : <CodeView text={text} label={t('hidden.codeLabel', { kind: t(`hidden.kinds.${kind}`) })} />}
     </>
   )
 }

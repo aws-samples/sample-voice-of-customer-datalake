@@ -35,6 +35,9 @@ from shared.converse import (
     converse_detailed,
 )
 from shared.test.converse_fixtures import metric_recorder
+from shared.test.deployment_tables import empty_deployment_tables  # noqa: F401 - a fixture, by its name
+
+pytestmark = pytest.mark.usefixtures('empty_deployment_tables')
 
 # Accepts temperature AND takes an explicit thinking budget.
 MODEL = 'global.anthropic.claude-sonnet-4-6'

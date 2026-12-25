@@ -25,8 +25,8 @@ function renderTab() {
 
 const preview = () => screen.queryByRole('complementary', { name: 'Preview' })
 
-/** The tab with its form's preview window open on the session the builder keeps; what that window says on it. */
-function renderWithWindow(): (action: 'alive' | 'closed') => void {
+/** The tab while this browser tab's preview window has its channel: `say` is the window telling the builder. */
+function renderTabWithWindow(): (action: 'alive' | 'closed') => void {
   window.sessionStorage.setItem('voc-form-preview-session:f_test', SESSION)
   renderTab()
   const previewWindow = listen(`voc-form-preview:${SESSION}`)
@@ -70,19 +70,18 @@ describe('the in-pane preview from xl', () => {
   })
 
   it('collapses while the preview window is open, and comes back when it closes', () => {
-    const windowSays = renderWithWindow()
+    const say = renderTabWithWindow()
     expect(preview()).toBeInTheDocument()
-    windowSays('alive')
+    say('alive')
     expect(preview()).not.toBeInTheDocument()
     expect(screen.getByText('The preview is open in its window.')).toBeInTheDocument()
-    windowSays('closed')
+    say('closed')
     expect(preview()).toBeInTheDocument()
   })
 
   it('takes a window that went silent (its tab killed) as closed', () => {
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] })
-    const windowSays = renderWithWindow()
-    windowSays('alive')
+    renderTabWithWindow()('alive')
     expect(preview()).not.toBeInTheDocument()
     act(() => { vi.advanceTimersByTime(7500) })
     expect(preview()).toBeInTheDocument()
@@ -91,11 +90,11 @@ describe('the in-pane preview from xl', () => {
 
   it('shows beside an open window when asked, until the next window', async () => {
     const user = userEvent.setup()
-    const windowSays = renderWithWindow()
-    windowSays('alive')
+    const say = renderTabWithWindow()
+    say('alive')
     await user.click(screen.getByRole('button', { name: 'Show preview' }))
     expect(preview()).toBeInTheDocument()
-    windowSays('closed')
+    say('closed')
     expect(preview()).toBeInTheDocument()
   })
 })

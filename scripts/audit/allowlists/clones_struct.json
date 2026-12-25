@@ -3,32 +3,34 @@
   "entries": [
     {
       "files": [
+        "voc-datalake/lambda/engineering/orchestration/bundle.py",
+        "voc-datalake/lambda/shared/engineering_templates.py"
+      ],
+      "reason": "the orchestration bundle's two readers, each checking the schema of the one committed bundle.json: engineering/orchestration/bundle.py stays standard library only because it ships in every agent image (harness/skills.py; templates/orchestration/images/*/Dockerfile copy it with four lambda/shared modules, not engineering_templates.py); shared/engineering_templates.py ships in 68 Lambda bundles, 58 of which carry no lambda/engineering (py_bundles), so neither can import the other"
+    },
+    {
+      "files": [
+        "voc-datalake/lambda/engineering/connectors/github.py",
+        "voc-datalake/lambda/engineering/connectors/gitlab.py"
+      ],
+      "name": "read",
+      "reason": "each host's RepositoryHost.read: one call of the shared dispatch (hosts.read_page) with its own file, history and thread readers; the readers differ, the call's shape cannot"
+    },
+    {
+      "files": [
+        "voc-datalake/lambda/engineering/connectors/github.py",
+        "voc-datalake/lambda/engineering/connectors/gitlab.py"
+      ],
+      "name": "_read_history",
+      "reason": "each host's history read: the same page shape over different query names (sha vs ref_name), item fields (commit.committer.date vs committed_date) and pagination (Link vs X-Next-Page); folding them would move the host's API into a parameter table"
+    },
+    {
+      "files": [
         "voc-datalake/scripts/mcp_tokens/backfill_creator_index.py",
         "voc-datalake/scripts/memory/backfill_categories.py"
       ],
       "name": "parse_args",
       "reason": "operator scripts: parse_args declares each script's own flags (env defaults, table names, --dry-run/--apply wording); the CloudFormation output lookups are one helper since scripts/operator_common.py (scripts/audit/stack_outputs.py follows its callers across files)"
-    },
-    {
-      "files": [
-        "voc-datalake/lambda/api/projects_handler.py",
-        "voc-datalake/lambda/shared/radar_brands.py"
-      ],
-      "reason": "projects_handler._validated_source_ids (document ids: keyed ownership read per id, ValidationError, 'names more than N documents') vs radar_brands._domains (host names: URL/www stripping and a regex, ValueError the brand-list route words as '{brand} radar_domains may hold at most N domains'); a common helper would take the parser, the exception and both messages as parameters"
-    },
-    {
-      "files": [
-        "voc-datalake/lambda/api/ballots_handler.py",
-        "voc-datalake/lambda/api/product_context.py"
-      ],
-      "reason": "wire DTOs of two unrelated records (a voting session's facilitator view with derived row/state fields and created_by left out on purpose; an uploaded product document); equal only in being field-by-field dict projections with defaults"
-    },
-    {
-      "files": [
-        "voc-datalake/lambda/api/projects.py",
-        "voc-datalake/lambda/shared/decision_records.py"
-      ],
-      "reason": "two keyed reads of different records with different checks: a source document resolved by id through _find_document's stored sort key and checked by document_id; a decision addressed as DOC#<id> after an EVIDENCE_ID_RE check and checked by document_type; each answers its own 404 text"
     },
     {
       "files": [
@@ -40,16 +42,65 @@
         "voc-datalake/lambda/shared/forms_v2_draft.py",
         "voc-datalake/lambda/shared/prioritization_axes.py"
       ],
-      "reason": "optional-field validators whose 400 wording and rules are each route's contract: form fields checked unstripped ('must be a string'), company-context lists ('may hold at most N entries'), dimension config lists raising ValueError ('At most N <what> are allowed'), draft intent text ('must be text' / 'is too long (at most N characters)', stripped after the check), Prioritization axis text (stripped before the check, '' -> None); one helper would need the type, exception, strip order and both messages as parameters; and since 7.04.00 the forms schema's own (shared/forms_v2.py, forms_v2_draft.py), which name the field path in their 400 (questions[2].required must be true or false) and import nothing but the standard library and two pure shared modules"
+      "reason": "optional-field validators whose 400 wording and rules are each route's contract: form fields checked unstripped ('must be a string'), company-context lists ('may hold at most N entries'), dimension config lists raising ValueError ('At most N <what> are allowed'), draft intent text ('must be text' / 'is too long (at most N characters)', stripped after the check), Prioritization axis text (stripped before the check, '' -> None); one helper would need the type, exception, strip order and both messages as parameters; and since 7.55.00 the forms schema's own (shared/forms_v2.py, forms_v2_draft.py), which name the field path in their 400 (questions[2].required must be true or false) and import nothing but the standard library and two pure shared modules (portable to main)"
+    },
+    {
+      "files": [
+        "voc-datalake/lambda/shared/radar_exa_key.py",
+        "voc-datalake/lambda/shared/ws_repo.py"
+      ],
+      "name": "_deleted_key",
+      "reason": "unrelated: a batch delete's re-sent key, checked to be a DeleteRequest (the workspace layer), and an Exa API key's format check; they only share the nested-get-and-raise shape"
+    },
+    {
+      "files": [
+        "voc-datalake/lambda/api/agents_handler.py",
+        "voc-datalake/lambda/shared/mcp_global_tools_engineering.py"
+      ],
+      "name": "_run_prd",
+      "reason": "a run's PRD ids checked at each of its two boundaries: the global MCP server's engineering_request_run tool (_prd_arg) answers the model with its own InvalidToolArgument and its id_arg before it calls the Agents API route, which checks the body again with the API's ValidationError and validated_row_id (_run_prd); one shape, each layer's own refusal (7.53.00)"
+    },
+    {
+      "files": [
+        "voc-datalake/lambda/engineering/connectors/credentials.py",
+        "voc-datalake/lambda/shared/radar_routing.py"
+      ],
+      "name": "__init__",
+      "reason": "two unrelated time-boxed caches whose constructors only store their settings and an empty dict: the GitHub App keys' and connection credentials' SSM reads (credentials._CachedParameters) and the Radar's brand labels (radar_routing.BrandLabels); nothing to share but the assignments"
     },
     {
       "files": [
         "voc-datalake/lambda/api/settings_handler.py",
+        "voc-datalake/lambda/engineering/codekb/query.py",
+        "voc-datalake/lambda/engineering/registry/cards.py",
         "voc-datalake/lambda/shared/agents_store.py",
         "voc-datalake/lambda/shared/feature_board_fields.py",
         "voc-datalake/lambda/shared/forms_v2.py"
       ],
-      "reason": "whole-number readers whose refusals are each module's contract: a reprocess window's days, an agent's limit, a board field's number, and the forms schema's integers (forms_v2.py `_int`: a bool is not a number, the field path in the 400, standard library only)"
+      "reason": "whole-number readers whose refusals are each module's contract: a reprocess window's days, a registry card's count, an agent's limit, a board field's number, and the forms schema's integers (forms_v2.py `_int`: a bool is not a number, the field path in the 400, standard library only so the module ports to main as is); and the code knowledge base's reader (codekb/query.py `_bounded`: a tool's number within its range, refused with KbError, standard library only so it runs in the images)"
+    },
+    {
+      "files": [
+        "voc-datalake/lambda/api/projects.py",
+        "voc-datalake/lambda/shared/persona_grounding.py"
+      ],
+      "name": "_assist_prompt_inputs",
+      "reason": "two different reads that share only their shape, a chain of keyword calls in one workspace returning a tuple: an assist's sampled feedback, labels, statistics and product context (projects.py), and a persona's match and fresh reviews since its generation (persona_grounding.py `_new_matches`); no step of one is a step of the other"
+    },
+    {
+      "files": [
+        "voc-datalake/lambda/engineering/codekb/query.py",
+        "voc-datalake/lambda/shared/product_proposals.py"
+      ],
+      "reason": "two walks over a JSON value with opposite rules: codekb's reader cuts every text of an untrusted KB file to its last bound (query.py `_cut`), and a product proposal's text is made plain (product_proposals.py `_plain`); the reader must stay standard library only, for the images (KB-2, 7.207.00)"
+    },
+    {
+      "files": [
+        "voc-datalake/lambda/custom_resources/retention_defaults_born.py",
+        "voc-datalake/lambda/shared/retention_defaults.py"
+      ],
+      "name": "holding_windows",
+      "reason": "the inline seed's copy of the shared rule (it cannot import shared/); test_retention_defaults_born.py holds the two equal"
     }
   ]
 }

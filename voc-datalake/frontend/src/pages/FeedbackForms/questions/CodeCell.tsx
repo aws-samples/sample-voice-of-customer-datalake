@@ -7,7 +7,8 @@
  */
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Info, Lock } from 'lucide-react'
+import { Lock } from 'lucide-react'
+import { InfoTip } from '../../../components/Tooltip/InfoTip'
 
 export default function CodeCell({ code, name, locked, lockedText, problemOf, onCode }: Readonly<{
   code: string
@@ -27,7 +28,7 @@ export default function CodeCell({ code, name, locked, lockedText, problemOf, on
     return (
       <span className="inline-flex items-center gap-1 font-mono text-[12px] text-muted">
         <Lock size={12} aria-hidden="true" /><span aria-label={name}>{code}</span>
-        <span className="inline-flex text-muted" title={lockedText}><Info size={14} aria-hidden="true" /><span className="sr-only">{lockedText}</span></span>
+        <InfoTip text={lockedText} />
       </span>
     )
   }

@@ -82,7 +82,7 @@ function TestLink({ snippet }: Readonly<{ snippet: SnippetInput }>) {
     <>
       <LinkField label={t('test.linkLabel')} url={link} qrTitle={t('test.qrTitle')} formName={snippet.formName}>
         {/* (opening the test link is the commonest thing done here: beside Copy and QR, not in ⋯) */}
-        <OpenLink url={link} />
+        {link !== null && <OpenLink url={link} />}
         <ActionsMenu label={t('test.linkMenu')} items={[
           { label: t('test.copyWithHidden'), onSelect: () => { if (withHidden !== null) copy(withHidden, 'hidden') } },
           { label: t('test.reset'), icon: RotateCcw, onSelect: () => setConfirming(true) },

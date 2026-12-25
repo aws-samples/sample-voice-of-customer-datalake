@@ -1,27 +1,16 @@
 /**
- * Wave 4 copy findings: the Sources tab opened under the heading "Data Sources &
- * Integrations" while its section switch said "Source settings", and the Radar
- * notes sent people to a "Scrapers page" the navigation no longer has (it is
- * "Data sources" since 5.x).
+ * Wave 4 copy findings: the Radar notes sent people to a "Scrapers page" the navigation no longer has (it is "Data
+ * sources" since 5.x). Administration's sources tab has main's names again (7.59.00): the tab "Sources", its cards'
+ * section "Source settings", so neither reads as the sidebar's "Data sources" page.
  */
-import { describe, it, expect, vi } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { describe, it, expect } from 'vitest'
 import i18n from 'i18next'
-import { DataSourcesSection } from './SettingsSections'
-import { resolveAdminLocation } from './adminTabs'
-
-vi.mock('../../plugins', () => ({ getEnabledPlugins: () => [] }))
 
 const say = (key: string, ns: string) => i18n.t(key, { ns })
 
 describe('Administration → Sources copy', () => {
-  it('heads the section with its own name, "Source settings"', () => {
-    render(<DataSourcesSection apiEndpoint="" isAdmin />)
-    expect(screen.getByRole('heading', { level: 2, name: say('sections.plugins', 'settings') })).toHaveTextContent('Source settings')
-  })
-
-  it('opens ?tab=sources on that section', () => {
-    expect(resolveAdminLocation('sources', null, true)).toStrictEqual({ tab: 'sources', section: 'plugins' })
+  it('names the tab and its cards\' section with main\'s names, "Sources" and "Source settings"', () => {
+    expect([say('tabs.sources', 'settings'), say('sections.plugins', 'settings')]).toStrictEqual(['Sources', 'Source settings'])
   })
 
   it.each([
@@ -35,11 +24,5 @@ describe('Administration → Sources copy', () => {
     const text = say(key, ns)
     expect(text).toContain('Data sources page')
     expect(text).not.toContain('Scrapers page')
-  })
-
-  // verify5/V6: de "Datenquellen-Zeitpläne aktivieren/deaktivieren" overflowed at 390 px / 200 %.
-  it('lets the section description break long words', () => {
-    render(<DataSourcesSection apiEndpoint="" isAdmin />)
-    expect(screen.getByTestId('data-sources-description')).toHaveClass('hyphens-auto', '[overflow-wrap:break-word]')
   })
 })

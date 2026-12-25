@@ -8,7 +8,7 @@ import json
 from collections.abc import Callable, Generator
 from contextlib import contextmanager
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Any
 from unittest.mock import patch
 
@@ -45,6 +45,21 @@ def think_step(step_id: str, *, pack: str = 'insights', produces: list[str] | No
 
 def plan_of(*steps: dict) -> dict:
     return {'schema': 'voc-plan/1', 'goal': 'Test plan', 'steps': list(steps)}
+
+
+def two_independent_chains() -> dict:
+    """s1 → s2 (s2 needs s1's project), and s3 on its own: what a failure of s1 leaves running."""
+    return plan_of(
+        write_step('s1', 'create_project', {'name': 'A'}, produces=['project_id']),
+        write_step('s2', 'update_project', {'project_id': '{{s1.project_id}}', 'description': 'x'},
+                   pack='project', after=['s1']),
+        write_step('s3', 'create_project', {'name': 'B'}, produces=['project_id']),
+    )
+
+
+def later(minutes: int) -> Any:
+    """The conductor's clock, ``minutes`` from now."""
+    return patch.object(agents_store, 'utc_now', return_value=agents_store.utc_now() + timedelta(minutes=minutes))
 
 
 @dataclass
@@ -137,7 +152,7 @@ def _table(resource: Any, name: str, *, index: bool) -> Any:
 
 
 @contextmanager
-def plan_env() -> Generator[PlanEnv]:
+def plan_env() -> Generator[PlanEnv, None, None]:
     import shared.aws
     # The table env vars the conductor reads, so lambda/shared/test/strict_iam.py judges every call
     # against the conductor role's grants (memory-agents-dynamodb-grants.json).
@@ -162,6 +177,12 @@ def conduct(event: dict) -> dict:
     result = handler.handle(event)
     json.dumps(result)  # Step Functions must be able to carry it
     return result
+
+
+def decide_at(plan_id: str, moment: datetime) -> dict:
+    """One ``plan_decide`` of ``plan_id`` with the agents store's clock at ``moment``."""
+    with patch.object(agents_store, 'utc_now', return_value=moment):
+        return conduct({'action': 'plan_decide', 'plan_id': plan_id})
 
 
 def run_steps(env: PlanEnv, plan_id: str, step_ids: list[str]) -> None:

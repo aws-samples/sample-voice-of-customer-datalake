@@ -6,6 +6,13 @@ personas, ``PERSONA_CONCURRENCY`` at a time, ONE model call each on the ``docume
 (``shared.converse``; the model comes from ``shared.model_config``). Each persona answers a
 verdict and at most ``MAX_COMMENTS_PER_PERSONA`` comments, each quoting the document.
 
+Who reviews (``reviewers``, since 7.104.00): the project's own personas; a project with none is
+reviewed by the company persona library of the project's OWN scope (``shared.company_personas``:
+the workspace's library for a workspace's project, the deployment's for the deployment's; never
+another workspace's), at most ``MAX_REVIEW_PERSONAS`` of them, newest first, at the same cost.
+The job's result says which (``persona_source``: ``project`` or ``company``); with neither, the
+start is a 400 ``no_personas``.
+
 The server keeps only quotes found VERBATIM (whitespace collapsed) in the document's plain text
 (``shared.document_series.plain_text``) and files them as persona comment threads anchored by that
 quote; the verdict becomes a persona's comment on the whole document. It never edits the
@@ -16,19 +23,20 @@ from __future__ import annotations
 
 from collections.abc import Callable, Mapping, Sequence
 from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass
 from typing import Any, Final
 
-from boto3.dynamodb.conditions import Key
-
 from shared import document_comments as comments
+from shared.company_personas import company_persona_items
 from shared.converse import converse
 from shared.document_series import collapse, plain_text
-from shared.dynamo_paging import iter_query
 from shared.exceptions import ValidationError
 from shared.logging import logger
 from shared.memory_store import parse_json_object
 from shared.persona_context import persona_prompt_block
+from shared.project_tables import iter_project_rows
 from shared.prompt_safety import DATA_NOTICE, data_block
+from shared.ws_repo import WorkspaceScope
 
 MAX_REVIEW_PERSONAS: Final = 6
 PERSONA_CONCURRENCY: Final = 3
@@ -42,8 +50,13 @@ MAX_DOCUMENT_CHARS: Final = 60_000
 CONTEXT_CHARS: Final = 32
 STANCES: Final = ('positive', 'mixed', 'negative')
 SURFACE: Final = 'documents'
+#: Who reviewed (the job result's ``persona_source``): the project's own personas, or its scope's company library.
+SOURCE_PROJECT: Final = 'project'
+SOURCE_COMPANY: Final = 'company'
+#: The 400's code when there is nobody to ask: no persona in the project, none in its scope's company library.
+NO_PERSONAS: Final = 'no_personas'
 
-_TYPE_LABELS: Final = {'prfaq': 'PR/FAQ (press release and FAQ)', 'prd': 'product requirements document (PRD)'}
+TYPE_LABELS: Final = {'prfaq': 'PR/FAQ (press release and FAQ)', 'prd': 'product requirements document (PRD)'}
 
 _INSTRUCTIONS: Final = (
     'Review the document as yourself: your goals, frustrations and context. You review; you never '
@@ -57,7 +70,7 @@ _INSTRUCTIONS: Final = (
 
 
 def validate_persona_ids(body: Mapping[str, Any]) -> list[str] | None:
-    """``{persona_ids?: [≤6 ids]}``; None = the project's first personas."""
+    """``{persona_ids?: [≤6 ids]}``; None = the first personas of whoever reviews (``reviewers``)."""
     if set(body) - {'persona_ids'}:
         raise ValidationError('body must be {persona_ids?}')
     raw = body.get('persona_ids')
@@ -69,10 +82,11 @@ def validate_persona_ids(body: Mapping[str, Any]) -> list[str] | None:
     return list(dict.fromkeys(raw))
 
 
-def project_personas(table: Any, project_id: str) -> list[dict[str, Any]]:
-    query = {'KeyConditionExpression': Key('pk').eq(f'PROJECT#{project_id}') & Key('sk').begins_with('PERSONA#'),
-             'ConsistentRead': True}
-    return [row for row in iter_query(table, query) if isinstance(row.get('persona_id'), str)]
+def project_personas(table: Any, project_id: str, *,
+                     workspace: WorkspaceScope | None) -> list[dict[str, Any]]:
+    """The project's personas (``workspace``'s project when given, shared/project_tables.py)."""
+    rows = iter_project_rows(table, project_id, workspace=workspace, sort_prefix='PERSONA#', ConsistentRead=True)
+    return [row for row in rows if isinstance(row.get('persona_id'), str)]
 
 
 def pick_personas(personas: Sequence[dict[str, Any]], wanted: list[str] | None) -> list[dict[str, Any]]:
@@ -82,8 +96,42 @@ def pick_personas(personas: Sequence[dict[str, Any]], wanted: list[str] | None) 
     return [by_id[pid] for pid in wanted if pid in by_id]
 
 
+@dataclass(frozen=True)
+class Reviewers:
+    """The personas a review asks (at most ``MAX_REVIEW_PERSONAS``) and where they come from (``SOURCE_*``)."""
+
+    source: str
+    personas: list[dict[str, Any]]
+    #: How many personas the source holds (0: nobody to ask, the project and its company library both empty).
+    available: int
+
+
+def reviewers(table: Any, project_id: str, wanted: list[str] | None, *,
+              workspace: WorkspaceScope | None) -> Reviewers:
+    """Who reviews: the project's own personas when it has any (``wanted`` picks among them); else the company
+    library of the project's own scope, ``workspace``'s (the deployment's when None), newest first, ``wanted``
+    picking among those. Never another scope's library: the reads are ``workspace``'s partitions only."""
+    own = project_personas(table, project_id, workspace=workspace)
+    if own:
+        return Reviewers(SOURCE_PROJECT, pick_personas(own, wanted), len(own))
+    company = [row for row in company_persona_items(table, workspace=workspace)
+               if isinstance(row.get('persona_id'), str)]
+    return Reviewers(SOURCE_COMPANY, pick_personas(company, wanted), len(company))
+
+
+def require_reviewers(chosen: Reviewers) -> None:
+    """A 400 unless ``chosen`` asks someone: ``no_personas`` when neither the project nor its company library has a
+    persona, a plain one when ``persona_ids`` named none of them."""
+    if chosen.personas:
+        return
+    if chosen.available == 0:
+        raise ValidationError('This project has no personas to ask yet, and the company has none either. '
+                              'Add personas on the Personas tab first', code=NO_PERSONAS)
+    raise ValidationError('persona_ids names none of the personas who can review this document')
+
+
 def system_prompt(persona: Mapping[str, Any], document_type: str) -> str:
-    label = _TYPE_LABELS.get(document_type, 'document')
+    label = TYPE_LABELS.get(document_type, 'document')
     return (f'You are a synthetic customer persona asked to review a {label}. Stay in character.\n\n'
             f'{data_block("reference", persona_prompt_block(dict(persona)))}\n\n{_INSTRUCTIONS}')
 
@@ -133,14 +181,20 @@ def _default_invoke(prompt: str, system: str) -> str:
                     surface=SURFACE, step_name='document_persona_review')
 
 
+def guarded_reply(call: Callable[[], str], failure: str) -> str | None:
+    """One persona's model reply, or None when its call failed (logged by error type only): one persona failing never
+    sinks the others (this review, and the Validate step's synthetic run, shared/validation_ai.py)."""
+    try:
+        return call()
+    except Exception as exc:  # noqa: BLE001 - one persona failing must not sink the rest
+        logger.warning(failure, extra={'error_type': type(exc).__name__})
+        return None
+
+
 def _consult(persona: Mapping[str, Any], document_type: str, prompt: str, text: str,
              invoke: Invoke) -> dict[str, Any] | None:
-    try:
-        reply = invoke(prompt, system_prompt(persona, document_type))
-    except Exception as exc:  # noqa: BLE001 - one persona failing must not sink the review
-        logger.warning('Persona review call failed', extra={'error_type': type(exc).__name__})
-        return None
-    return parse_review(reply, text)
+    reply = guarded_reply(lambda: invoke(prompt, system_prompt(persona, document_type)), 'Persona review call failed')
+    return None if reply is None else parse_review(reply, text)
 
 
 def _dedupe_key(persona_id: str, document_id: str, exact: str) -> tuple[str, str, str]:
@@ -160,7 +214,8 @@ def _existing_keys(threads: Sequence[Mapping[str, Any]]) -> set[tuple[str, str, 
 
 
 def _file(table: Any, *, project_id: str, series_id: str, document: Mapping[str, Any], persona: Mapping[str, Any],
-          review: Mapping[str, Any], seen: set[tuple[str, str, str]]) -> int:
+          review: Mapping[str, Any], seen: set[tuple[str, str, str]], workspace: WorkspaceScope | None,
+          listed: list[bool]) -> int:
     author = comments.persona_author(str(persona['persona_id']), str(persona.get('name') or ''))
     document_id = str(document.get('document_id'))
     filed = 0
@@ -174,32 +229,41 @@ def _file(table: Any, *, project_id: str, series_id: str, document: Mapping[str,
         if key in seen:
             continue
         seen.add(key)
+        # The series is listed by the review's first thread (``listed``, shared across the run's personas): a review
+        # that files many threads of one series reads, and at most writes, its registry row once (7.48.00).
         comments.put_thread(table, comments.thread_item(
             project_id=project_id, series_id=series_id, document=document, author=author,
-            text=text, anchor=anchor, extra=extra))
+            text=text, anchor=anchor, extra=extra, workspace=workspace), workspace=workspace,
+            series_listed=listed[0])
+        listed[0] = True
         filed += 1
     return filed
 
 
 def run_review(table: Any, *, project_id: str, series_id: str, document: Mapping[str, Any], document_type: str,
-               personas: Sequence[Mapping[str, Any]], invoke: Invoke = _default_invoke) -> dict[str, Any]:
-    """Consult ``personas`` on ``document`` and file their comments; the job's ``result``."""
+               personas: Sequence[Mapping[str, Any]], invoke: Invoke = _default_invoke,
+               workspace: WorkspaceScope | None, source: str = SOURCE_PROJECT) -> dict[str, Any]:
+    """Consult ``personas`` on ``document`` and file their comments; the job's ``result``, which names where the
+    personas came from (``source``, ``reviewers``). The threads are read and filed in ``workspace``'s series
+    partition when given (shared/document_comments.py, since 7.37.00), the deployment's otherwise (the persona
+    review's assist runs in its job's workspace since 3h-S8 part 3)."""
     text = plain_text(document.get('content'))[:MAX_DOCUMENT_CHARS]
     if not text:
         raise ValidationError('The document is empty; write something to review first')
     prompt = data_block('document', text)
     with ThreadPoolExecutor(max_workers=PERSONA_CONCURRENCY) as pool:
         reviews = list(pool.map(lambda p: _consult(p, document_type, prompt, text, invoke), personas))
-    seen = _existing_keys(comments.list_threads(table, project_id, series_id))
+    seen = _existing_keys(comments.list_threads(table, project_id, series_id, workspace=workspace))
     results = []
+    listed = [False]
     for persona, review in zip(personas, reviews, strict=True):
         name = str(persona.get('name') or 'Persona')[:comments.MAX_NAME_CHARS]
         if review is None:
             results.append({'persona_id': persona['persona_id'], 'name': name, 'ok': False, 'filed': 0, 'dropped': 0})
             continue
         filed = _file(table, project_id=project_id, series_id=series_id, document=document, persona=persona,
-                      review=review, seen=seen)
+                      review=review, seen=seen, workspace=workspace, listed=listed)
         results.append({'persona_id': persona['persona_id'], 'name': name, 'ok': True, 'stance': review['stance'],
                         'filed': filed, 'dropped': review['dropped']})
     return {'document_id': document.get('document_id'), 'version': document.get('version'),
-            'personas': results, 'filed': sum(r['filed'] for r in results)}
+            'personas': results, 'filed': sum(r['filed'] for r in results), 'persona_source': source}

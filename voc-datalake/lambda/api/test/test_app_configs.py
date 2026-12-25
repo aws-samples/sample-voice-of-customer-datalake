@@ -111,6 +111,30 @@ class TestSaveAppConfig:
         assert len(saved_configs) == 1
         assert saved_configs[0]['app_name'] == 'NewName'
 
+    @pytest.mark.parametrize('source', ['app_reviews_ios', 'app_reviews_android'])
+    @patch('integrations_handler.secretsmanager')
+    def test_a_blank_app_name_is_a_400(self, mock_secrets, source, api_gateway_event, lambda_context):
+        """A name of spaces would import its reviews as plain `_iOS` / `_Android` (the plugin strips it)."""
+        _stored_configs(mock_secrets)
+        response, body = _apps_route(api_gateway_event, lambda_context, 'POST', source,
+                                     body={'app': {'app_name': '   ', 'app_id': '1', 'package_name': 'com.example.a'}})
+        assert response['statusCode'] == 400
+        assert 'app_name is required' in json.dumps(body)
+        mock_secrets.put_secret_value.assert_not_called()
+
+    @pytest.mark.parametrize('name', ['Example #1', 'x' * 253, 7, ['x'], '\u200b'])
+    @patch('integrations_handler.secretsmanager')
+    def test_a_name_its_reviews_could_never_be_stored_under_is_a_400(self, mock_secrets, name, api_gateway_event,
+                                                                      lambda_context):
+        """A `#`, a name too long once `_iOS` is added, or not text: the import would refuse every review (or, for a
+        non-text name, stop the plugin's other apps), so the connector is refused before it is saved."""
+        _stored_configs(mock_secrets)
+        response, body = _apps_route(api_gateway_event, lambda_context, 'POST', 'app_reviews_ios',
+                                     body={'app': {'app_name': name, 'app_id': '1'}})
+        assert response['statusCode'] == 400
+        assert 'cannot be imported under that app_name' in json.dumps(body)
+        mock_secrets.put_secret_value.assert_not_called()
+
     @pytest.mark.parametrize('value', ['web', ['x'], 42, True])
     @patch('integrations_handler.secretsmanager')
     def test_a_non_object_app_is_a_400(self, mock_secrets, value, api_gateway_event, lambda_context):
@@ -145,9 +169,66 @@ class TestSaveWebReviewsTarget:
         saved = _saved_configs(mock_secrets, 'web_reviews')[0]
         assert {k: v for k, v in saved.items() if k != 'id'} == {
             **WEB_TARGET, 'max_pages': '3', 'max_reviews': '0', 'frequency_minutes': '0', 'enabled': 'true',
-            'source_id': 'web_trustpilot_trustpilot'}
+            'method': 'auto', 'source_id': 'web_trustpilot_trustpilot'}
         assert saved['id'] == body['app']['id']
         assert body['app']['source_id'] == 'web_trustpilot_trustpilot'
+        mock_validate_url.assert_called_once_with(WEB_TARGET['url'])
+
+    @patch('shared.web_review_targets.validate_url', return_value=(True, ''))
+    @patch('integrations_handler.secretsmanager')
+    def test_a_bedrock_web_search_target_round_trips_its_method_and_drops_a_model(
+        self, mock_secrets, mock_validate_url, api_gateway_event, lambda_context,
+    ):
+        """A 7.41.00 client may still send the page's ``model``: it saves, and the model stays the web search
+        surface's (Administration -> AI models)."""
+        _stored_configs(mock_secrets)
+        app = {**WEB_TARGET, 'method': 'bedrock_web_search', 'model': 'openai.gpt-5.6-terra', 'max_reviews': '10'}
+        response, body = _apps_route(api_gateway_event, lambda_context, 'POST', 'web_reviews', body={'app': app})
+        assert response['statusCode'] == 200
+        saved = _saved_configs(mock_secrets, 'web_reviews')[0]
+        assert (saved['method'], saved['max_reviews']) == ('bedrock_web_search', '10')
+        assert 'model' not in saved
+        assert body['app']['method'] == 'bedrock_web_search'
+        assert 'model' not in body['app']
+        mock_validate_url.assert_called_once_with(WEB_TARGET['url'])
+
+    @patch('integrations_handler.secretsmanager')
+    def test_an_unknown_method_is_a_400_naming_the_allowed_ones(self, mock_secrets, api_gateway_event, lambda_context):
+        _stored_configs(mock_secrets)
+        response, body = _apps_route(
+            api_gateway_event, lambda_context, 'POST', 'web_reviews', body={'app': {**WEB_TARGET, 'method': 'http'}},
+        )
+        assert response['statusCode'] == 400
+        assert 'method must be one of auto, browser, bedrock_web_search' in json.dumps(body)
+        mock_secrets.put_secret_value.assert_not_called()
+
+    @patch('shared.web_review_targets.validate_url', return_value=(True, ''))
+    @patch('integrations_handler.secretsmanager')
+    def test_under_the_eu_scope_a_bedrock_web_search_target_is_a_400_and_nothing_is_saved(
+        self, mock_secrets, mock_validate_url, api_gateway_event, lambda_context, monkeypatch,
+    ):
+        """Under -c inferenceScope=eu the method never runs (its requests would leave the EU), so it is not stored."""
+        monkeypatch.setenv('BEDROCK_INFERENCE_SCOPE', 'eu')
+        _stored_configs(mock_secrets)
+        app = {**WEB_TARGET, 'method': 'bedrock_web_search'}
+        response, body = _apps_route(api_gateway_event, lambda_context, 'POST', 'web_reviews', body={'app': app})
+        assert response['statusCode'] == 400
+        assert 'not offered under the EU inference scope' in json.dumps(body)
+        mock_secrets.put_secret_value.assert_not_called()
+        mock_validate_url.assert_called_once_with(WEB_TARGET['url'])
+
+    @pytest.mark.parametrize('method', ['auto', 'browser'])
+    @patch('shared.web_review_targets.validate_url', return_value=(True, ''))
+    @patch('integrations_handler.secretsmanager')
+    def test_under_the_eu_scope_auto_and_browser_targets_still_save(
+        self, mock_secrets, mock_validate_url, method, api_gateway_event, lambda_context, monkeypatch,
+    ):
+        monkeypatch.setenv('BEDROCK_INFERENCE_SCOPE', 'eu')
+        _stored_configs(mock_secrets)
+        response, _ = _apps_route(api_gateway_event, lambda_context, 'POST', 'web_reviews',
+                                  body={'app': {**WEB_TARGET, 'method': method}})
+        assert response['statusCode'] == 200
+        assert _saved_configs(mock_secrets, 'web_reviews')[0]['method'] == method
         mock_validate_url.assert_called_once_with(WEB_TARGET['url'])
 
     @patch('integrations_handler.secretsmanager')
@@ -256,6 +337,40 @@ class TestTheWebReviewsSourceLabel:
         assert 'source_id' not in _saved_configs(mock_secrets, 'app_reviews_ios')[0]
 
 
+@pytest.mark.usefixtures('_public_dns')
+class TestTheSourcePlatformAnswer:
+    """A save answers the `source_platform` the connector's reviews will be stored under (a plan step's output)."""
+
+    @pytest.mark.parametrize(('source', 'app', 'expected'), [
+        ('app_reviews_ios', {'app_name': ' Example Air ', 'app_id': '1'}, 'Example Air_iOS'),
+        ('app_reviews_android', {'app_name': 'Example Air', 'package_name': 'com.example.air'}, 'Example Air_Android'),
+        ('web_reviews', EXAMPLE_AIR, 'web_trustpilot_example_air'),
+    ])
+    @patch('integrations_handler.secretsmanager')
+    def test_a_save_answers_it(self, mock_secrets, source, app, expected, api_gateway_event, lambda_context):
+        _stored_configs(mock_secrets)
+        response, body = _apps_route(api_gateway_event, lambda_context, 'POST', source, body={'app': app})
+        assert response['statusCode'] == 200
+        assert body['source_platform'] == expected
+
+    @patch('integrations_handler.secretsmanager')
+    def test_a_rename_answers_the_new_name(self, mock_secrets, api_gateway_event, lambda_context):
+        _stored_configs(mock_secrets, {'app_reviews_ios': [{'id': 'x1', 'app_name': 'Old', 'app_id': '1'}]})
+        _, body = _apps_route(api_gateway_event, lambda_context, 'POST', 'app_reviews_ios',
+                              body={'app': {'id': 'x1', 'app_name': 'New', 'app_id': '1'}})
+        assert body['source_platform'] == 'New_iOS'
+
+    @pytest.mark.parametrize('stored', [
+        {**EXAMPLE_AIR, 'id': 't1', 'source_id': 'web_trustpilot_example_air'},
+        {**EXAMPLE_AIR, 'id': 't1'},  # saved before source ids: minted from the stored values
+    ])
+    @patch('integrations_handler.secretsmanager')
+    def test_a_web_target_rename_answers_its_kept_source(self, mock_secrets, stored, api_gateway_event, lambda_context):
+        """The reviews stay under the target's first label, so the answer is that one, not one minted from the new name."""
+        _stored_configs(mock_secrets, {'web_reviews': [stored]})
+        _, body = _apps_route(api_gateway_event, lambda_context, 'POST', 'web_reviews',
+                              body={'app': {**EXAMPLE_AIR, 'id': 't1', 'app_name': 'Example Air main'}})
+        assert body['source_platform'] == 'web_trustpilot_example_air'
 
 
 class TestDeleteAppConfig:
@@ -297,13 +412,15 @@ class TestRunSourceWithAppId:
     def _run_payload(mock_boto3, api_gateway_event, lambda_context, **event_kwargs) -> dict:
         """POST /sources/app_reviews_android/run; assert it succeeded and return the invoke payload."""
         mock_lambda = ingestor_behind(mock_boto3)
-        response, body = call_route(
-            lambda_handler, api_gateway_event, lambda_context,
-            method='POST',
-            path='/sources/app_reviews_android/run',
-            path_params={'source': 'app_reviews_android'},
-            **event_kwargs,
-        )
+        # The run row is written before the invoke (no row, no run): a table that takes it.
+        with patch('shared.tables.get_aggregates_table', return_value=MagicMock()):
+            response, body = call_route(
+                lambda_handler, api_gateway_event, lambda_context,
+                method='POST',
+                path='/sources/app_reviews_android/run',
+                path_params={'source': 'app_reviews_android'},
+                **event_kwargs,
+            )
         assert response['statusCode'] == 200
         assert body['success'] is True
         return json.loads(mock_lambda.invoke.call_args.kwargs['Payload'])

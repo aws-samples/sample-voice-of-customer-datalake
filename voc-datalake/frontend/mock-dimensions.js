@@ -3,17 +3,26 @@
 // settings_handler / metrics_handler / feedback_edit_handler):
 //
 //   GET|PUT /settings/dimensions        {dimensions, updated_at} / {success, dimensions}
-//   GET|PUT /settings/sources           {sources} / {success, sources}  (the mock caller is an admin; a
-//                                       retention period needs retention_legal_basis on PUT)
+//   GET|PUT /settings/sources           {sources, default_pii, default_pii_saved, feedback_form_pii} / {success,
+//                                       sources, default_pii, default_pii_saved, feedback_form_pii}  (the mock caller
+//                                       is an admin; a profile sets no retention window since 7.133.00: 400;
+//                                       `default_pii` and `default_pii_read` optional on PUT, 7.122.00)
+//   GET|PUT /settings/retention-windows {windows, state, updated_at} / {success, windows}  (the platform's
+//                                       retention defaults; a window needs retention_legal_basis on PUT;
+//                                       X-Workspace-Id: 400)
 //   GET|POST /settings/erasure          {jobs, sources} / 202 {job}  (only the value's sha256 is kept;
 //                                       field 'source' = a whole source, with `confirm` repeating it;
-//                                       `legal_basis` required, mock-legal-basis.js)
+//                                       `legal_basis` required, mock-legal-basis.js; X-Workspace-Id: that
+//                                       workspace's jobs only, and no whole-source erasure but in default; once
+//                                       moved, the deployment takes an erasure by email only (409
+//                                       moved_into_default, 7.606.00); an erasure by email
+//                                       without a source walks the ballots phase, 7.170.00: BALLOT_ACCOUNTS)
 //   GET /metrics/dimensions?key=…       {key, period_days, is_partial, values, unassigned}
 //   PUT /feedback/{id}/dimensions       {success, feedback_id, dimensions, tags}
 //
 // Stateful for the life of the process. The fixtures: `product` with a child
 // `module` (parent link + parent_value), `user_type`; profiles including a
-// restricted `support_tickets` (pii redact, retention 365, saved before 6.00.00 so it has no
+// restricted `support_tickets` (pii redact, a platform window of 365 days, set before 6.00.00 so it has no
 // retention_legal_basis: the Sources page flags it, and a save must add one). Fixture feedback is
 // stamped by seedDimensionFixtures so filters and chips have data in dev.
 // The `channel` / `dims` / `tag` filters and the entities additions are shared
@@ -25,6 +34,7 @@ import { REASON_DIMENSIONS_EDIT, stampManualEdit } from './mock-edit-stamp.js';
 import { facetFilterOf } from './mock-facets.js';
 import { legalBasisError } from './mock-legal-basis.js';
 import { feedbackTypeDimension, isBuiltinDimension, stampFeedbackTypes } from './mock-feedback-types.js';
+import { isDeploymentMoved } from './mock-workspaces.js';
 
 const MAX_DIMENSIONS = 10;
 const MAX_VALUES = 200;
@@ -70,19 +80,43 @@ const state = {
     },
   ],
   dimensionsUpdatedAt: now(),
+  // No profile holds a retention window (7.133.00): the windows are the platform row's, `windows` below.
   sources: [
-    { id: 'webscraper', label: 'Web scraper', pii: 'allow', retention_days: null, restricted: false, dimension_defaults: {}, tags: [] },
-    { id: 'manual_import', label: 'Manual import', pii: 'allow', retention_days: null, restricted: false, dimension_defaults: {}, tags: [] },
-    { id: 'feedback_form', label: 'Feedback forms', pii: 'allow', retention_days: null, restricted: false, dimension_defaults: { user_type: 'customer' }, tags: [] },
-    { id: 'sales_csv', label: 'Sales CSV', pii: 'allow', retention_days: null, restricted: false, dimension_defaults: { user_type: 'partner' }, tags: ['sales'] },
-    { id: 'support_tickets', label: 'Support tickets', pii: 'redact', retention_days: 365, restricted: true, dimension_defaults: {}, tags: ['support'] },
+    { id: 'webscraper', label: 'Web scraper', pii: 'allow', restricted: false, dimension_defaults: {}, tags: [] },
+    { id: 'manual_import', label: 'Manual import', pii: 'allow', restricted: false, dimension_defaults: {}, tags: [] },
+    { id: 'feedback_form', label: 'Feedback forms', pii: 'allow', restricted: false, dimension_defaults: { user_type: 'customer' }, tags: [] },
+    { id: 'sales_csv', label: 'Sales CSV', pii: 'allow', restricted: false, dimension_defaults: { user_type: 'partner' }, tags: ['sales'] },
+    { id: 'support_tickets', label: 'Support tickets', pii: 'redact', restricted: true, dimension_defaults: {}, tags: ['support'] },
     // A Radar source (docs/radar.md): another brand's reviews, served by mock-radar.js.
     {
-      id: 'rival_reviews', label: 'Rival reviews', pii: 'redact', retention_days: null, restricted: false, dimension_defaults: {}, tags: [],
+      id: 'rival_reviews', label: 'Rival reviews', pii: 'redact', restricted: false, dimension_defaults: {}, tags: [],
       radar_brand: 'Acme', radar_domains: ['acme.example'],
     },
   ],
-  erasureJobs: [], // newest first
+  // The default PII policy of the sources without a profile (7.122.00): absent, as on a deployment made before it,
+  // so the Sources page shows Keep as received with its legacy hint until a save names one.
+  sourcesDefaultPii: undefined,
+  // The platform's retention defaults (`PLATFORM#retention`, shared/retention_defaults.py), as the upgrade step left
+  // them (`stripped`): support_tickets' window, moved from a profile saved before 6.00.00 (no basis).
+  windows: [{ id: 'support_tickets', retention_days: 365, retention_legal_basis: null }],
+  windowsUpdatedAt: now(),
+  // Newest first. One finished deployment erasure is seeded so the panel's preview shows a job that owes its lineage
+  // marks (the registries not backfilled: the operator's) and kept an upload for review (7.97.00, 3g-ui).
+  erasureJobs: [{
+    job_id: 'er_mockowed0001', status: 'completed', field: 'author', value_hash: 'e'.repeat(64),
+    legal_basis: 'Erasure request (preview)', deleted_items: 2, deleted_objects: 2, deleted_radar_items: 0,
+    artifacts_marked: 0, started_by: 'admin@example.com', created_at: '2026-01-05T09:00:00Z',
+    finished_at: '2026-01-05T09:02:00Z', phase: 'lineage', review_registries: 'not_backfilled', lineage_owed: true,
+    incomplete_reason: "this run's lineage marks are owed, the review registries are not backfilled: ask the "
+      + "deployment's operator to run scripts/projects/backfill_review_registries.py --apply; then the next erasure "
+      + 'of the deployment, or the next daily retention window, makes them on its own',
+    lineage_owed_reason: 'not_backfilled', lineage_owed_mode: 'erase',
+    // An upload (it holds others' rows too) and a stored copy (7.178.00: under an item's raw root, not its own
+    // archive; it may hold only the erased row): the panel lists each apart.
+    files_needing_review: {
+      count: 2, keys: ['raw/csv_upload/2026/01/05/survey.csv', 'raw/web_reviews/2026/01/05/r-17.json'], more: false,
+    },
+  }],
 };
 
 // ── Fixtures on the shared feedback ──────────────────────────────────────────
@@ -164,33 +198,63 @@ function validateProfile(profile, ids) {
   if (ids.has(profile.id)) return `Duplicate source id "${profile.id}"`;
   ids.add(profile.id);
   if (!PII.includes(profile.pii ?? 'allow')) return 'pii must be allow, redact or summary_only';
-  const days = profile.retention_days ?? null;
-  if (days !== null && (!Number.isInteger(days) || days < 30 || days > 3650)) return 'retention_days must be null or 30-3650';
-  if (days !== null) {
-    const what = `Source "${profile.id}" retention_legal_basis`;
-    const basis = profile.retention_legal_basis;
-    if (typeof basis !== 'string' || !basis.trim()) return `${what} is required when retention_days is set`;
-    const basisError = legalBasisError(basis, what);
-    if (basisError) return basisError;
-  }
+  // A profile sets no window (shared/source_profiles.py `window_fields_problem`): PUT /settings/retention-windows does.
+  const windowField = ['retention_days', 'retention_legal_basis'].find((field) => isSet(profile[field]));
+  if (windowField) return `Source "${profile.id}": retention windows are the platform's retention defaults, set through PUT /settings/retention-windows, so a source profile cannot set ${windowField}`;
   const defaults = profile.dimension_defaults ?? {};
   if (Object.entries(defaults).some(([key, value]) => !resolves(key, value))) return `Unknown dimension default on "${profile.id}"`;
   if (!validTags(profile.tags ?? [])) return `Invalid tags on "${profile.id}"`;
   return null;
 }
 
-/** A profile's retention basis as stored: kept only with a period, like shared/source_profiles.py (null when absent). */
-function storedRetentionBasis(p) {
-  if (p.retention_days == null || typeof p.retention_legal_basis !== 'string') return null;
-  return p.retention_legal_basis.trim() || null;
+/** Whether a field as sent names something (null, a blank string and an empty list name nothing). */
+function isSet(value) {
+  if (value === null || value === undefined) return false;
+  if (typeof value === 'string') return value.trim() !== '';
+  return !(Array.isArray(value) && value.length === 0);
+}
+
+/** One window as sent, or an error: whole days 30-3650 and a legal basis (shared/retention_defaults.py). */
+function windowError(window, ids) {
+  if (!window || typeof window.id !== 'string' || !SOURCE_ID_RE.test(window.id)) return 'A retention window names a source id of 1-48 characters of a-z, 0-9, "_" or "-"';
+  if (ids.has(window.id)) return 'Each source has at most one retention window';
+  ids.add(window.id);
+  const days = window.retention_days ?? null;
+  if (days === null) return null;
+  if (!Number.isInteger(days) || days < 30 || days > 3650) return 'retention_days must be null or 30-3650';
+  const what = `Source "${window.id}" retention_legal_basis`;
+  const basis = window.retention_legal_basis;
+  if (typeof basis !== 'string' || !basis.trim()) return `${what} is required when retention_days is set`;
+  return legalBasisError(basis, what);
+}
+
+/** The platform's windows (`PUT /settings/retention-windows`): the deployment's admins only, never in a workspace. */
+function putWindows(req, body) {
+  if (erasureWorkspace(req) !== null) return [400, { success: false, error: "The retention windows are the platform's and apply to every workspace's items: set them in Administration, not in a workspace" }];
+  const windows = body?.windows;
+  if (!Array.isArray(windows) || windows.length > MAX_PROFILES) return [400, { success: false, error: `At most ${MAX_PROFILES} retention windows` }];
+  const ids = new Set();
+  for (const window of windows) {
+    const error = windowError(window, ids);
+    if (error) return [400, { success: false, error }];
+  }
+  state.windows = windows.filter((w) => (w.retention_days ?? null) !== null)
+    .map((w) => ({ id: w.id, retention_days: w.retention_days, retention_legal_basis: w.retention_legal_basis.trim() }))
+    .sort((a, b) => a.id.localeCompare(b.id));
+  state.windowsUpdatedAt = now();
+  return [200, { success: true, windows: state.windows }];
+}
+
+function getWindows(req) {
+  if (erasureWorkspace(req) !== null) return [400, { success: false, error: "The retention windows are the platform's and apply to every workspace's items: set them in Administration, not in a workspace" }];
+  return [200, { windows: state.windows, state: 'stripped', updated_at: state.windowsUpdatedAt }];
 }
 
 function normalizedProfile(p) {
   const brand = typeof p.radar_brand === 'string' ? p.radar_brand.trim() : '';
   return {
     id: p.id, label: typeof p.label === 'string' && p.label.trim() ? p.label.trim() : p.id,
-    pii: p.pii ?? 'allow', retention_days: p.retention_days ?? null,
-    retention_legal_basis: storedRetentionBasis(p),
+    pii: p.pii ?? 'allow',
     restricted: p.restricted === true,
     dimension_defaults: { ...(p.dimension_defaults ?? {}) }, tags: [...(p.tags ?? [])],
     // Radar fields only on a Radar source, like shared/radar_brands.radar_profile_fields.
@@ -293,16 +357,42 @@ function putDimensions(body) {
   return [200, { success: true, dimensions: state.dimensions }];
 }
 
+/** `{default_pii, default_pii_saved, feedback_form_pii}` (settings_handler.py `_default_view` and the forms
+ *  source's policy): the stored default, else the legacy one (the mock's sources are the deployment's: `allow`, a
+ *  deployment made before 7.122.00); the forms' own profile, else that default. */
+function defaultView() {
+  const defaultPii = state.sourcesDefaultPii ?? 'allow';
+  const forms = state.sources.find((p) => p.id === 'feedback_form');
+  return { default_pii: defaultPii, default_pii_saved: state.sourcesDefaultPii !== undefined, feedback_form_pii: forms?.pii ?? defaultPii };
+}
+
+/**
+ * PUT /settings/sources as put_sources_route: `default_pii` optional, one of the three (400 otherwise), kept as
+ * stored when absent (absent stays absent); with it, `default_pii_read` (null or one of the three, 400 otherwise),
+ * a 409 when the stored default is not the one read; a profile sent without `pii` keeps its stored policy, or, new,
+ * starts at the default once saved, else `redact`.
+ */
 function putSources(body) {
   const sources = body?.sources;
   if (!Array.isArray(sources) || sources.length > MAX_PROFILES) return [400, { success: false, error: `At most ${MAX_PROFILES} source profiles` }];
+  const requested = body && Object.hasOwn(body, 'default_pii') ? body.default_pii : undefined;
+  if (requested !== undefined && !PII.includes(requested)) return [400, { success: false, error: `default_pii must be one of ${PII.join(', ')}` }];
+  if (requested !== undefined && Object.hasOwn(body, 'default_pii_read')) {
+    const read = body.default_pii_read;
+    if (read !== null && !PII.includes(read)) return [400, { success: false, error: `default_pii_read must be null or one of ${PII.join(', ')}` }];
+    if (read !== (state.sourcesDefaultPii ?? null)) return [409, { success: false, error: 'The default PII policy was changed by someone else meanwhile; reload and save again' }];
+  }
   const ids = new Set();
   for (const profile of sources) {
     const error = validateProfile(profile, ids);
     if (error) return [400, { success: false, error }];
   }
-  state.sources = sources.map(normalizedProfile);
-  return [200, { success: true, sources: state.sources }];
+  const storedPii = new Map(state.sources.map((p) => [p.id, p.pii]));
+  const saved = requested ?? state.sourcesDefaultPii;
+  const newPii = saved ?? 'redact';
+  state.sources = sources.map((p) => normalizedProfile({ ...p, pii: p.pii ?? storedPii.get(p.id) ?? newPii }));
+  state.sourcesDefaultPii = saved;
+  return [200, { success: true, sources: state.sources, ...defaultView() }];
 }
 
 /**
@@ -314,7 +404,73 @@ function putSources(body) {
 function erasurePhases(job) {
   const touched = job.deleted_items + job.deleted_radar_items + (job.board_items_deidentified ?? 0) > 0;
   const boards = job.field === 'email' && (job.source === undefined || job.source === 'feature_requests');
-  return ['items', 'radar', ...(boards ? ['boards'] : []), ...(job.field === 'source' ? ['raw'] : []), ...(touched ? ['lineage'] : [])];
+  // 7.170.00: an erasure by email without a source, the deployment's or a workspace's, walks the prioritization
+  // boards' ballots (jobs/retention/board_ballots.py).
+  const ballots = job.field === 'email' && job.source === undefined;
+  return ['items', 'radar', ...(boards ? ['boards'] : []), ...(ballots ? ['board_ballots'] : []),
+    ...(job.field === 'source' ? ['raw'] : []), ...(touched ? ['lineage'] : [])];
+}
+
+/** (7.591.00) The live child run that holds the held account's run back (a run id, as the job's row names it). */
+const HOLDING_RUN = '01JE00000000000000000000C0';
+
+/**
+ * (7.588.00) Reviews by address whose erasure deletes them and reaches the voice sessions whose evidence cited them
+ * (jobs/retention/voice_scratch.py, in the lineage pass): counted, as the mock counts its phases, not stored as
+ * feedback (the shared fixtures name no author, and the other pages read them).
+ */
+const VOICE_REVIEWERS = new Map([
+  ['rowan.reviewer@example.com', { reviews: 2, voiceSessions: 1 }],
+].map(([address, reviewer]) => [createHash('sha256').update(address).digest('hex'), reviewer]));
+
+/**
+ * The mock's user directory for the ballots phase (7.170.00), by the sha256 of the address as typed: a verified
+ * account whose two ballots the erasure erases, an account that holds its address unverified (nothing is erased;
+ * the deployment's job counts it), and (7.582.00) a verified account that started an ended engineering run, whose
+ * files' twelve versions the deployment's job deletes in the same phase (jobs/retention/engineering_objects.py). Any
+ * other address names nobody: the phase walks and finds nothing.
+ */
+const BALLOT_ACCOUNTS = new Map([
+  ['avery.reviewer@example.com', { verified: true, ballots: 2 }],
+  ['unverified.reviewer@example.com', { verified: false, ballots: 1 }],
+  ['devon.engineer@example.com', { verified: true, ballots: 0, engineeringObjects: 12 }],
+  // 7.591.00: a verified account whose ended engineering run is held back by a child run it restarted, still under way
+  // (it reads the run's seeds): the first erasure leaves the run, counted apart and the child named; a later one finds
+  // the child ended and reaches the run's files.
+  ['harper.engineer@example.com', { verified: true, ballots: 0, heldBy: HOLDING_RUN, engineeringObjects: 6 }],
+].map(([address, account]) => [createHash('sha256').update(address).digest('hex'), account]));
+
+/** The address hashes whose held run's child has ended since a first erasure (the mock process's own state). */
+const childEnded = new Set();
+/** The jobs the ballots phase left a run held in: their row says `engineering_runs_complete: false`. */
+const heldJobs = new Set();
+
+/** The ballots phase's counts: on the job row only once above 0, as the worker writes its optional counters. */
+function runBallotsPhase(job) {
+  const account = BALLOT_ACCOUNTS.get(job.value_hash);
+  if (account === undefined) return;
+  if (account.verified) job.board_ballots_erased = account.ballots;
+  // A workspace's own job reads a deployment account held unverified as no account (no count, complete).
+  else if (!job.workspace_id) job.board_ballots_accounts_not_erased = 1;
+  if (!account.verified || job.workspace_id) return;
+  // The engineering runs are the deployment's: its job alone reaches their files.
+  if (account.heldBy !== undefined && !childEnded.has(job.value_hash)) {
+    // (7.591.00) Held: the run is left as it was, counted apart and its holding child named; the next erasure of the
+    // address finds the child ended.
+    job.engineering_runs_held_by_child = 1;
+    job.engineering_runs_holding = { count: 1, keys: [account.heldBy], more: false };
+    heldJobs.add(job.job_id);
+    childEnded.add(job.value_hash);
+    return;
+  }
+  if (account.engineeringObjects) job.engineering_objects_erased = account.engineeringObjects;
+}
+
+/** Whether the ballots phase left an account holding the address unverified (the worker's `board_ballots_complete`):
+ *  the deployment's job only. */
+function ballotsHeld(job) {
+  const account = BALLOT_ACCOUNTS.get(job.value_hash);
+  return !job.workspace_id && account !== undefined && !account.verified;
 }
 
 function erasedIds(job, shared) {
@@ -334,19 +490,43 @@ function citingArtifacts(ids, shared) {
 function runErasurePhase(job, phase, shared) {
   const ids = erasedIds(job, shared);
   if (phase === 'items') {
-    job.deleted_items = ids.size;
+    // (7.588.00) A voice reviewer's reviews, counted (VOICE_REVIEWERS).
+    job.deleted_items = ids.size + (VOICE_REVIEWERS.get(job.value_hash)?.reviews ?? 0);
     // An item's raw archive goes with it; a whole source's raw folder is swept in its own phase.
-    if (job.field !== 'source') job.deleted_objects = ids.size;
+    if (job.field !== 'source') job.deleted_objects = job.deleted_items;
   } else if (phase === 'radar') {
     job.deleted_radar_items = 0; // the mock holds no Radar review written by a person
   } else if (phase === 'boards') {
     // The boards' fixtures live in mock-feature-requests.js, outside `shared`: the mock de-identifies none, and,
     // like the worker (jobs/retention/runs.py), writes `board_items_deidentified` only once it is above 0.
+  } else if (phase === 'board_ballots') {
+    runBallotsPhase(job);
   } else if (phase === 'raw') {
     job.deleted_objects = ids.size;
   } else {
     job.artifacts_marked = citingArtifacts(ids, shared);
+    // (7.588.00) The voice sessions whose evidence cited an erased review: on the row only once above 0.
+    const voiceSessions = VOICE_REVIEWERS.get(job.value_hash)?.voiceSessions ?? 0;
+    if (voiceSessions > 0) job.voice_sessions_erased = voiceSessions;
   }
+}
+
+/**
+ * What a finished job's row says of its walks (lambda/jobs/retention/runs.py `_job_fields`): an erasure by email
+ * without a source walked the participants (and, the deployment's, its own projects) and erased everyone it found;
+ * a run that names no workspace read complete review registries (registries.py `fields`). The mock owes no lineage.
+ */
+function outcomeFields(job) {
+  const fields = job.workspace_id ? {} : { review_registries: 'complete' };
+  if (job.field !== 'email' || job.source) return fields;
+  // 7.170.00: the ballots phase walked; complete unless an account held the address unverified (runs.py
+  // `board_ballots_fields`).
+  return { ...fields, participants_walked: true, participants_complete: true,
+    ...(job.workspace_id ? {} : { deployment_projects_walked: true, pins_walked: true }),
+    board_ballots_walked: true, board_ballots_complete: !ballotsHeld(job),
+    // 7.591.00: the held account's runs (runs.py `board_ballots_fields`): false while a run is held, true once reached.
+    ...(BALLOT_ACCOUNTS.get(job.value_hash)?.heldBy === undefined ? {}
+      : { engineering_runs_complete: !heldJobs.has(job.job_id) }) };
 }
 
 /** A poll moves a live job one phase: queued → running (items) → … → completed. */
@@ -357,6 +537,7 @@ function advanceErasure(job, shared) {
   if (next === undefined) {
     job.status = 'completed';
     job.finished_at = now();
+    Object.assign(job, outcomeFields(job));
     return;
   }
   job.status = 'running';
@@ -371,13 +552,16 @@ function erasableSources(shared) {
   return [...ids].sort();
 }
 
-/** The whole-source checks of the real route (shared/source_erasure.py): 400s and the live-job 409. */
-function sourceErasureProblem(body, value, shared) {
+/** The whole-source checks of the real route (shared/source_erasure.py): 400s and the deployment's live-job 409 for
+ *  a live job of the source among its own (`workspace` null: its source lock ignores a workspace's jobs). A
+ *  workspace's lock is `queueErasure`'s, for every field. */
+function sourceErasureProblem(body, value, shared, workspace) {
   if (!SOURCE_ID_RE.test(value)) return [400, { success: false, error: 'value must be a source id when field is source' }];
   if (body.source !== undefined && body.source !== value) return [400, { success: false, error: 'source must equal value when field is source' }];
   if (body.confirm !== value) return [400, { success: false, error: 'confirm must repeat the source id' }];
   if (!erasableSources(shared).includes(value)) return [400, { success: false, error: 'Unknown source' }];
-  if (state.erasureJobs.some((j) => j.source === value && (j.status === 'queued' || j.status === 'running'))) {
+  const deploymentsLive = (j) => j.source === value && isLive(j) && j.workspace_id === undefined;
+  if (workspace === null && state.erasureJobs.some(deploymentsLive)) {
     return [409, { success: false, error: 'An erasure of this source is already running' }];
   }
   return null;
@@ -385,7 +569,14 @@ function sourceErasureProblem(body, value, shared) {
 
 const sha256 = (value) => createHash('sha256').update(value).digest('hex');
 
-function startErasure(body, shared) {
+/** The workspace an erasure route acts in: the one X-Workspace-Id names (the mock does not model the membership
+ *  checks of shared/erasure_scope.py), else null, the deployment. */
+function erasureWorkspace(req) {
+  const header = req.headers['x-workspace-id'];
+  return typeof header === 'string' && header.trim() !== '' ? header.trim() : null;
+}
+
+function startErasure(body, shared, workspace) {
   const field = body?.field;
   const value = typeof body?.value === 'string' ? body.value.trim() : '';
   if (!ERASURE_FIELDS.includes(field) || !value || value.length > 512) {
@@ -394,23 +585,53 @@ function startErasure(body, shared) {
   const basisError = legalBasisError(body?.legal_basis);
   if (basisError) return [400, { success: false, error: basisError }];
   const legalBasis = body.legal_basis.trim();
-  if (field === 'source') {
-    const problem = sourceErasureProblem(body, value, shared);
-    if (problem) return problem;
-    return queueErasure(field, value, value, legalBasis);
-  }
+  const pastTheMove = pastTheMoveRefusal(field, workspace);
+  if (pastTheMove) return pastTheMove;
+  if (field === 'source') return startSourceErasure(body, value, shared, { legalBasis, workspace });
   const source = typeof body.source === 'string' && body.source !== '' ? body.source : undefined;
-  if (source && !state.sources.some((p) => p.id === source)) return [400, { success: false, error: 'Unknown source' }];
+  // Any source id, as the real route's `_erasure_target` (SOURCE_ID_RE only): a person's erasure within a source names
+  // any the scope has, a profile or not (7.613.00 `person_sources`).
+  if (source && !SOURCE_ID_RE.test(source)) return [400, { success: false, error: 'source must be a source id' }];
   if (!source && (field === 'source_id' || field === 'csv_row_id')) {
     return [400, { success: false, error: `source is required when field is ${field}` }];
   }
-  return queueErasure(field, value, source, legalBasis);
+  return queueErasure({ field, value, source, legalBasis, workspace });
 }
 
-function queueErasure(field, value, source, legalBasis) {
+/** The real route's 409 while a workspace's erasure is live (shared/erasure_scope.py WORKSPACE_ERASURE_RUNNING). */
+const WORKSPACE_ERASURE_RUNNING = 'An erasure is already running in this workspace; wait for it to finish';
+
+/** A whole source's erasure: the deployment's, or a workspace's own inside it (default's, 7.475.00; acme's and
+ *  juniper's, 7.615.00, as shared/erasure_scope.py `whole_source_in`). */
+function startSourceErasure(body, value, shared, { legalBasis, workspace }) {
+  const problem = sourceErasureProblem(body, value, shared, workspace);
+  if (problem) return problem;
+  return queueErasure({ field: 'source', value, source: value, legalBasis, workspace });
+}
+
+/** The deployment's refusal once moved (lambda/api/settings_handler.py `_refuse_a_deployment_erasure_past_the_move`):
+ *  only an erasure by email runs without a workspace; its words shortened. */
+function pastTheMoveRefusal(field, workspace) {
+  if (workspace !== null || field === 'email' || !isDeploymentMoved()) return null;
+  const error = field === 'source'
+    ? 'This deployment has moved into its default workspace: erase a whole source from the default workspace.'
+    : 'This deployment has moved into its default workspace: start an erasure by author, source id or row from the default workspace.';
+  return [409, { success: false, error, code: 'moved_into_default' }];
+}
+
+/** Whether an erasure job is still live (the real locks' holders). */
+const isLive = (job) => job.status === 'queued' || job.status === 'running';
+
+/** Store a new job; in a workspace, first its one-live-erasure lock, every field alike (shared/erasure_scope.py
+ *  `put_job_row`: 409 while another erasure of the workspace is live). */
+function queueErasure({ field, value, source, legalBasis, workspace }) {
+  if (workspace !== null && state.erasureJobs.some((j) => isLive(j) && j.workspace_id === workspace)) {
+    return [409, { success: false, error: WORKSPACE_ERASURE_RUNNING }];
+  }
   const job = {
     job_id: `er_${randomHex()}`, status: 'queued', field, source, value_hash: sha256(value), legal_basis: legalBasis,
     deleted_items: 0, deleted_objects: 0, deleted_radar_items: 0, artifacts_marked: 0, started_by: CALLER, created_at: now(),
+    ...(workspace === null ? {} : { workspace_id: workspace }),
   };
   if (!source) delete job.source;
   state.erasureJobs.unshift(job);
@@ -465,12 +686,21 @@ function route(req, url, body, shared) {
   switch (key) {
     case 'GET /settings/dimensions': return [200, { dimensions: state.dimensions, updated_at: state.dimensionsUpdatedAt }];
     case 'PUT /settings/dimensions': return putDimensions(body);
-    case 'GET /settings/sources': return [200, { sources: state.sources }];
+    case 'GET /settings/sources': return [200, { sources: state.sources, ...defaultView() }];
     case 'PUT /settings/sources': return putSources(body);
-    case 'POST /settings/erasure': return startErasure(body, shared);
-    case 'GET /settings/erasure':
+    case 'GET /settings/retention-windows': return getWindows(req);
+    case 'PUT /settings/retention-windows': return putWindows(req, body);
+    case 'POST /settings/erasure': return startErasure(body, shared, erasureWorkspace(req));
+    case 'GET /settings/erasure': {
+      // Each scope lists its own jobs (shared/erasure_scope.py `listed_jobs`): a workspace's, or the deployment's,
+      // which name none; every scope names the sources a whole-source erasure (its own, 7.615.00) and a person's
+      // erasure within a source (`person_sources`, 7.613.00) may name (the mock keeps one set of sources).
+      const workspace = erasureWorkspace(req);
       state.erasureJobs.forEach((job) => advanceErasure(job, shared));
-      return [200, { jobs: state.erasureJobs.slice(0, 20), sources: erasableSources(shared) }];
+      const jobs = state.erasureJobs.filter((job) => (job.workspace_id ?? null) === workspace);
+      const sources = erasableSources(shared);
+      return [200, { jobs: jobs.slice(0, 20), sources, person_sources: sources }];
+    }
     case 'GET /metrics/dimensions': return dimensionMetrics(url, shared);
     default: break;
   }
@@ -479,7 +709,7 @@ function route(req, url, body, shared) {
   return [405, { success: false, error: 'Method not allowed' }];
 }
 
-const ROUTE = /^\/(settings\/(dimensions|sources|erasure)|metrics\/dimensions|feedback\/[^/]+\/dimensions)$/;
+const ROUTE = /^\/(settings\/(dimensions|sources|erasure|retention-windows)|metrics\/dimensions|feedback\/[^/]+\/dimensions)$/;
 
 /** Handle this module's routes; returns true when the request was taken. */
 export function handleDimensionRoutes(req, res, url, send, shared) {

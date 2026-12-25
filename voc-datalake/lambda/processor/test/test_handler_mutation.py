@@ -31,6 +31,7 @@ import sys
 from collections.abc import Mapping
 from datetime import UTC, datetime
 from decimal import Decimal
+from typing import Any
 from unittest.mock import MagicMock, call, patch
 
 import boto3
@@ -46,7 +47,10 @@ from processor.test.sqs_fixtures import sqs_record
 from shared.converse import BedrockThrottlingError
 from shared.feedback_types import feedback_type_dimension
 from shared.silver_provenance import PIPELINE_VERSION
+from shared.test.deployment_tables import empty_deployment_tables  # noqa: F401 - a fixture, by its name
 from shared.test.moto_tables import create_idempotency_table
+
+pytestmark = pytest.mark.usefixtures('empty_deployment_tables')
 
 FIXED_NOW = datetime(2026, 1, 2, 3, 4, 5, tzinfo=UTC)
 FIXED_ISO = '2026-01-02T03:04:05+00:00'
@@ -148,19 +152,22 @@ class TestModuleWiring:
         assert fresh.comprehend is clients['comprehend']
         assert fresh.translate is clients['translate']
 
-    def test_binds_the_feedback_and_aggregates_tables_from_the_env(self, reload_handler):
-        tables = {'fb-table': MagicMock(name='feedback'), 'agg-table': MagicMock(name='aggregates')}
+    def test_binds_the_feedback_aggregates_and_workspaces_tables_from_the_env(self, reload_handler):
+        tables = {'fb-table': MagicMock(name='feedback'), 'agg-table': MagicMock(name='aggregates'),
+                  'ws-table': MagicMock(name='workspaces')}
         resource = MagicMock()
         resource.Table.side_effect = lambda name: tables[name]
-        with patch.dict(os.environ, {'FEEDBACK_TABLE': 'fb-table', 'AGGREGATES_TABLE': 'agg-table'}), \
+        with patch.dict(os.environ, {'FEEDBACK_TABLE': 'fb-table', 'AGGREGATES_TABLE': 'agg-table',
+                                     'WORKSPACES_TABLE': 'ws-table'}), \
              patch('shared.aws.get_dynamodb_resource', return_value=resource):
             fresh = reload_handler()
 
-        assert resource.Table.call_args_list == [call('fb-table'), call('agg-table')]
+        assert resource.Table.call_args_list == [call('fb-table'), call('agg-table'), call('ws-table')]
         assert fresh.FEEDBACK_TABLE == 'fb-table'
         assert fresh.AGGREGATES_TABLE == 'agg-table'
         assert fresh.feedback_table is tables['fb-table']
         assert fresh.aggregates_table is tables['agg-table']
+        assert fresh.WORKSPACES_TABLE == 'ws-table'  # bound into the status check (shared/ws_repo.py)
 
     @pytest.mark.parametrize(('env', 'expected'), [({'PRIMARY_LANGUAGE': 'fr'}, 'fr'), ({}, 'en')])
     def test_primary_language_comes_from_the_env_and_defaults_to_en(self, reload_handler, env, expected):
@@ -240,7 +247,7 @@ class TestModuleWiring:
         ]
 
 
-def _fail_b_by_id(record: dict) -> dict:
+def _fail_b_by_id(record: dict, _scope: object = None) -> dict:
     """`process_feedback` stand-in: record `b` raises, the others become items."""
     if record['id'] == 'b':
         raise ValueError('boom')
@@ -260,16 +267,19 @@ class TestLambdaHandler:
         )
         with patch('processor.handler.persistence_layer', None), \
              patch('processor.handler.idempotency_config', None), \
-             patch('processor.handler.validate_sqs_message', side_effect=lambda r: (r, [])), \
+             patch('processor.handler.validate_sqs_message', side_effect=lambda r, _scope: (r, [])), \
              patch('processor.handler.process_feedback',
                    # Keyed by record, not by call order: records run concurrently.
                    side_effect=_fail_b_by_id), \
-             patch('processor.handler.write_to_dynamodb') as write, \
+             patch('processor.handler.write_to_dynamodb', return_value=True) as write, \
              patch('processor.handler.log_processing_error'):
+            # (a plain True: the records run on several threads, and a MagicMock's first __bool__ is not thread-safe)
             response = handler.lambda_handler(event, context)
 
         assert response == {'batchItemFailures': [{'itemIdentifier': 'm2'}]}
-        assert write.call_args_list == [call({'feedback_id': 'fa'}), call({'feedback_id': 'fc'})]
+        # Written in whichever order the records finished.
+        assert sorted(write.call_args_list, key=lambda written: written.args[0]['feedback_id']) == [
+            call({'feedback_id': 'fa'}, None), call({'feedback_id': 'fc'}, None)]
 
 
 # ============================================
@@ -401,7 +411,7 @@ class TestValidateSqsMessage:
         validate.assert_called_once_with(raw)
         log_failure.assert_called_once_with(
             'webscraper', 'msg-1', ['(message): invalid'],
-            {'record_keys': ['id', 'source_platform', 'text'], 'text_length': 600},
+            {'record_keys': ['id', 'source_platform', 'text'], 'text_length': 600}, None,
         )
         metrics.add_metric.assert_called_once_with(name="ValidationFailures", unit="Count", value=1)
 
@@ -414,7 +424,7 @@ class TestValidateSqsMessage:
 
         log_failure.assert_called_once_with(
             'unknown', 'unknown', ['id: missing', 'source_platform: missing'],
-            {'record_keys': ['text'], 'text_length': 5},
+            {'record_keys': ['text'], 'text_length': 5}, None,
         )
         metrics.add_metric.assert_called_once_with(name="ValidationFailures", unit="Count", value=1)
 
@@ -543,10 +553,14 @@ class TestInvokeBedrockLlm:
 
         assert handler.invoke_bedrock_llm(record, **kwargs) == {'insights': {}, 'metadata': {}}
 
-        instruction.assert_called_once_with()
+        # The deployment's categories: no workspace scope.
+        instruction.assert_called_once_with(None)
+        # (its model step walks the data path: never refused by the check, only re-ordered and counted)
+        converse_fn = enrich.call_args.kwargs.pop('converse_fn')
+        assert (converse_fn.func, converse_fn.args, converse_fn.keywords) == (
+            handler.converse_detailed, (), {'never_refused': True})
         enrich.assert_called_once_with(
-            record, 'CATEGORIES', converse_fn=handler.converse_detailed, raise_on_throttle=raise_on_throttle,
-            dimensions_config=[feedback_type_dimension()],
+            record, 'CATEGORIES', raise_on_throttle=raise_on_throttle, dimensions_config=[feedback_type_dimension()],
         )
 
 
@@ -642,6 +656,8 @@ class TestProcessFeedbackItem:
             'gsi2sk': f'0.85#{FIXED_ISO}',
             'gsi3pk': 'URGENCY#low',
             'gsi3sk': FIXED_ISO,
+            'gsi4pk': f'FEEDBACK#{ID_SAMPLE_RECORD}',
+            'gsi5pk': 'CHANNEL#reviews',
             'feedback_id': ID_SAMPLE_RECORD,
             'source_id': 'test-source-id-123',
             'source_platform': 'webscraper',
@@ -672,7 +688,7 @@ class TestProcessFeedbackItem:
             'usefulness': 'medium',
         }
 
-        enrichment_steps['dup'].assert_called_once_with('TestBrand', ID_SAMPLE_RECORD)
+        enrichment_steps['dup'].assert_called_once_with('TestBrand', ID_SAMPLE_RECORD, None)
         enrichment_steps['detect'].assert_called_once_with(text)
         enrichment_steps['translate'].assert_called_once_with(text, 'en', 'en')
         enrichment_steps['sentiment'].assert_called_once_with(text, 'en')
@@ -693,6 +709,8 @@ class TestProcessFeedbackItem:
             'gsi2sk': f'0.0#{FIXED_ISO}',
             'gsi3pk': 'URGENCY#low',
             'gsi3sk': FIXED_ISO,
+            'gsi4pk': f'FEEDBACK#{ID_ALL_EMPTY}',
+            'gsi5pk': 'CHANNEL#unknown',
             'feedback_id': ID_ALL_EMPTY,
             'source_id': '',
             'source_platform': 'unknown',
@@ -714,7 +732,7 @@ class TestProcessFeedbackItem:
             'usefulness': 'low',
         }
 
-        enrichment_steps['dup'].assert_called_once_with('unknown', ID_ALL_EMPTY)
+        enrichment_steps['dup'].assert_called_once_with('unknown', ID_ALL_EMPTY, None)
         enrichment_steps['detect'].assert_called_once_with('')
         metrics.add_metric.assert_not_called()
 
@@ -728,7 +746,7 @@ class TestProcessFeedbackItem:
         assert item['feedback_id'] == ID_FALLBACK
         assert item['sk'] == f'FEEDBACK#{ID_FALLBACK}'
         assert item['source_id'] == ''
-        enrichment_steps['dup'].assert_called_once_with('TestBrand', ID_FALLBACK)
+        enrichment_steps['dup'].assert_called_once_with('TestBrand', ID_FALLBACK, None)
 
     def test_without_a_brand_the_platform_is_the_partition(self, enrichment_steps, sample_sqs_record):
         del sample_sqs_record['brand_name']
@@ -738,7 +756,7 @@ class TestProcessFeedbackItem:
         assert item is not None
         assert item['pk'] == 'SOURCE#webscraper'
         assert item['brand_name'] == 'webscraper'
-        enrichment_steps['dup'].assert_called_once_with('webscraper', ID_SAMPLE_RECORD)
+        enrichment_steps['dup'].assert_called_once_with('webscraper', ID_SAMPLE_RECORD, None)
 
     def test_enrichment_targets_the_configured_primary_language(self, enrichment_steps, sample_sqs_record):
         text = sample_sqs_record['text']
@@ -833,7 +851,7 @@ class TestRecordHandlerResponses:
 
         assert str(raised.value) == f"Message {who} failed validation: text: missing"
         assert raised.value.errors == ['text: missing']
-        validate.assert_called_once_with(body)
+        validate.assert_called_once_with(body, None)
         assert log.warning.call_args_list == [call(f"Validation failed for {who}: ['text: missing']")]
         process.assert_not_called()
 
@@ -859,8 +877,8 @@ class TestRecordHandlerResponses:
             result = handler.record_handler(_record(sample_sqs_record))
 
         assert result == {"status": "success", "feedback_id": 'fid-1'}
-        process.assert_called_once_with(validated)
-        write.assert_called_once_with({'feedback_id': 'fid-1', 'llm_metadata': {'model_name': 'haiku'}})
+        process.assert_called_once_with(validated, None)
+        write.assert_called_once_with({'feedback_id': 'fid-1', 'llm_metadata': {'model_name': 'haiku'}}, None)
         assert metrics.add_metric.call_args_list == [
             call(name="FeedbackProcessed", unit="Count", value=1),
             call(name="FeedbackProcessedWithLLM", unit="Count", value=1),
@@ -879,7 +897,7 @@ class TestRecordHandlerResponses:
             result = handler.record_handler(_record(sample_sqs_record))
 
         assert result == {"status": "success", "feedback_id": 'fid-2'}
-        write.assert_called_once_with(item)
+        write.assert_called_once_with(item, None)
         assert metrics.add_metric.call_args_list == [
             call(name="FeedbackProcessed", unit="Count", value=1),
             call(name=second_metric, unit="Count", value=1),
@@ -892,7 +910,7 @@ class TestRecordHandlerResponses:
             result = handler.record_handler(_record(sample_sqs_record))
 
         assert result == {"status": "skipped", "reason": "duplicate"}
-        process.assert_called_once_with(sample_sqs_record)
+        process.assert_called_once_with(sample_sqs_record, None)
         write.assert_not_called()
         metrics.add_metric.assert_not_called()
 
@@ -912,9 +930,37 @@ class TestRecordHandlerResponses:
             call("Bedrock throttled for webscraper, message will be retried by SQS"),
         ]
         metrics.add_metric.assert_called_once_with(name="BedrockThrottleRetry", unit="Count", value=1)
-        log_error.assert_called_once_with('webscraper', 'test-source-id-123', error)
+        log_error.assert_called_once_with('webscraper', 'test-source-id-123', error, None)
         write.assert_not_called()
         log.exception.assert_not_called()
+
+    @patch('processor.handler.log_processing_error')
+    @patch('processor.handler.write_to_dynamodb')
+    def test_a_refusal_by_the_model_check_is_warned_once_in_its_words_recorded_and_re_raised(
+        self, write, log_error, metrics, log, sample_sqs_record,
+    ):
+        from shared.model_pick import NO_MODEL, NoModelAvailable
+        error = NoModelAvailable()
+        with patch('processor.handler.validate_sqs_message', return_value=(sample_sqs_record, [])), \
+             patch('processor.handler.process_feedback', side_effect=error), \
+             pytest.raises(NoModelAvailable) as raised:
+            handler.record_handler(_record(sample_sqs_record))
+
+        assert raised.value is error
+        assert log.warning.call_args_list == [call(
+            f"Model check refused webscraper/test-source-id-123: {NO_MODEL} "
+            "SQS retries it, then the processing DLQ keeps it.")]
+        log_error.assert_called_once_with('webscraper', 'test-source-id-123', error, None)
+        metrics.add_metric.assert_not_called()  # (counted ModelRefused by its walk, not again here)
+        log.exception.assert_not_called()
+        write.assert_not_called()
+
+    def test_each_processing_error_has_its_own_fixed_words(self):
+        from shared.model_pick import NoModelAvailable
+        from shared.processing_logs import MODEL_REFUSED_MESSAGE, PROCESSING_FAILED_MESSAGE, THROTTLED_MESSAGE
+        assert [handler._error_message(e) for e in (
+            BedrockThrottlingError('slow'), NoModelAvailable(), ValueError('x'))] == [
+            THROTTLED_MESSAGE, MODEL_REFUSED_MESSAGE, PROCESSING_FAILED_MESSAGE]
 
     @patch('processor.handler.log_processing_error')
     @patch('processor.handler.write_to_dynamodb')
@@ -929,29 +975,69 @@ class TestRecordHandlerResponses:
         assert log.exception.call_args_list == [
             call("Unexpected error processing webscraper/test-source-id-123: bad payload"),
         ]
-        log_error.assert_called_once_with('webscraper', 'test-source-id-123', error)
+        log_error.assert_called_once_with('webscraper', 'test-source-id-123', error, None)
         metrics.add_metric.assert_not_called()
         write.assert_not_called()
 
 
+def _first_run(**call: Any) -> dict:
+    """A stand-in idempotent call that ran its body (it marks the caller's ``ran``, as the real ``_inner`` does) and
+    answers the write's outcome (7.604.00: the idempotent call writes the item itself)."""
+    call['ran'].append(True)
+    return {'status': 'success', 'feedback_id': 'fid-3'}
+
+
+def _replayed_metrics(metrics: MagicMock) -> list:
+    return [entry for entry in metrics.add_metric.call_args_list if entry.kwargs.get('name') == 'IdempotencyReplayed']
+
+
+def _idempotent_run(record: dict) -> tuple[dict, dict, MagicMock, MagicMock]:
+    """``record`` through ``record_handler`` with a store and a config set and validation answering a copy marked
+    validated: the outcome, that copy, the store and the config."""
+    layer, config = MagicMock(name='layer'), MagicMock(name='config')
+    validated = {**record, 'validated': True}
+    return _handle_with_idempotency(record, layer=layer, config=config, validated=validated), validated, layer, config
+
+
 class TestRecordHandlerIdempotency:
+    @patch('processor.handler._link_skipped')
     @patch('processor.handler.write_to_dynamodb')
     @patch('processor.handler.process_feedback')
-    @patch('processor.handler._process_feedback_idempotent', return_value={'feedback_id': 'fid-3'})
+    @patch('processor.handler._process_feedback_idempotent', side_effect=_first_run)
     def test_with_a_store_and_a_config_the_idempotent_path_is_keyed_platform_colon_id(
-        self, idempotent, process, write, sample_sqs_record,
+        self, idempotent, process, write, link, metrics, sample_sqs_record,
     ):
-        layer, config = MagicMock(name='layer'), MagicMock(name='config')
-        validated = {**sample_sqs_record, 'validated': True}
-        result = _handle_with_idempotency(sample_sqs_record, layer=layer, config=config, validated=validated)
+        """(7.610.00) The call's own run: keyed source:id, answered with its outcome, and no replay's work done (no
+        file linked, no replay counted)."""
+        result, validated, layer, config = _idempotent_run(sample_sqs_record)
 
         assert result == {"status": "success", "feedback_id": 'fid-3'}
         idempotent.assert_called_once_with(
             raw_record=validated, idempotency_key='webscraper:test-source-id-123',
-            persistence_store=layer, config=config,
+            persistence_store=layer, config=config, scope=None, ran=[True],   # (7.604.00) the run marked itself
         )
         process.assert_not_called()
-        write.assert_called_once_with({'feedback_id': 'fid-3'})
+        write.assert_not_called()
+        link.assert_not_called()
+        assert _replayed_metrics(metrics) == []
+
+    @patch('processor.handler._link_skipped')
+    @patch('processor.handler.write_to_dynamodb')
+    @patch('processor.handler.process_feedback')
+    @patch('processor.handler._process_feedback_idempotent', return_value={'status': 'success', 'feedback_id': 'fid-3'})
+    def test_an_answer_from_the_store_is_a_replay_that_links_its_file_and_is_counted(
+        self, idempotent, process, write, link, metrics, sample_sqs_record,
+    ):
+        """(7.610.00) No run marked: the store answered (a redelivery, or the same row in another upload file within
+        the hour). Nothing is processed or written; this copy's file is linked and the replay counted once."""
+        result, validated, _layer, _config = _idempotent_run(sample_sqs_record)
+
+        assert result == {"status": "success", "feedback_id": 'fid-3'}
+        idempotent.assert_called_once()
+        process.assert_not_called()
+        write.assert_not_called()
+        link.assert_called_once_with(validated, None)   # the record as validated, the one processing reads
+        assert _replayed_metrics(metrics) == [call(name='IdempotencyReplayed', unit='Count', value=1)]
 
     @pytest.mark.parametrize(('layer', 'config'), [(MagicMock(name='layer'), None), (None, MagicMock(name='config'))])
     @patch('processor.handler.write_to_dynamodb')
@@ -964,8 +1050,8 @@ class TestRecordHandlerIdempotency:
 
         assert result == {"status": "success", "feedback_id": 'fid-4'}
         idempotent.assert_not_called()
-        process.assert_called_once_with(sample_sqs_record)
-        write.assert_called_once_with({'feedback_id': 'fid-4'})
+        process.assert_called_once_with(sample_sqs_record, None)
+        write.assert_called_once_with({'feedback_id': 'fid-4'}, None)
 
     @patch('processor.handler.write_to_dynamodb')
     @patch('processor.handler._process_feedback_idempotent', side_effect=IdempotencyAlreadyInProgressError('busy'))
@@ -976,7 +1062,7 @@ class TestRecordHandlerIdempotency:
         assert result == {"status": "skipped", "reason": "idempotency_in_progress"}
         idempotent.assert_called_once_with(
             raw_record=sample_sqs_record, idempotency_key='webscraper:test-source-id-123',
-            persistence_store=layer, config=config,
+            persistence_store=layer, config=config, scope=None, ran=[],   # (7.604.00) the replay flag, unset
         )
         assert log.info.call_args_list == [
             call("Processing feedback from webscraper/test-source-id-123"),
@@ -987,8 +1073,9 @@ class TestRecordHandlerIdempotency:
 
 
 class TestProcessFeedbackIdempotentWrapper:
-    @patch('processor.handler.process_feedback', return_value={'feedback_id': 'fid-5'})
-    def test_the_second_call_with_the_same_key_is_answered_from_the_store(self, process):
+    @patch('processor.handler.write_to_dynamodb', return_value=True)
+    @patch('processor.handler.process_feedback', return_value={'feedback_id': 'fid-5', 'llm_metadata': {}})
+    def test_the_second_call_with_the_same_key_is_answered_from_the_store(self, process, write):
         with mock_aws():
             client = boto3.client('dynamodb', region_name='us-east-1')
             create_idempotency_table('idem', client)
@@ -1000,15 +1087,17 @@ class TestProcessFeedbackIdempotentWrapper:
             second = handler._process_feedback_idempotent(**kwargs)
             rows = client.scan(TableName='idem')['Items']
 
-        assert first == {'feedback_id': 'fid-5'}
-        assert second == {'feedback_id': 'fid-5'}
-        process.assert_called_once_with({'id': 'abc'})
+        # (7.604.00) the outcome, never the item, is what the store answers and keeps
+        assert first == {'status': 'success', 'feedback_id': 'fid-5'}
+        assert second == {'status': 'success', 'feedback_id': 'fid-5'}
+        process.assert_called_once_with({'id': 'abc'}, None)
+        write.assert_called_once()
         key_hash = hashlib.md5(json.dumps('webscraper:abc', sort_keys=True).encode(), usedforsecurity=False).hexdigest()
         (row,) = rows
         assert _string_attribute(row, 'id').endswith(
             f'processor.handler._process_feedback_idempotent.<locals>._inner#{key_hash}')
         assert _string_attribute(row, 'status') == 'COMPLETED'
-        assert json.loads(_string_attribute(row, 'data')) == {'feedback_id': 'fid-5'}
+        assert json.loads(_string_attribute(row, 'data')) == {'status': 'success', 'feedback_id': 'fid-5'}
 
 
 class TestSafeSegmentRefusesATrailingNewline:

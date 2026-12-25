@@ -2,8 +2,10 @@
 // Run with: node mock-server.js
 
 import http from 'http';
+import { readFileSync } from 'node:fs';
 import { randomBytes } from 'node:crypto';
 import { handleConnectRoutes } from './mock-connect.js';
+import { MOCK_CUSTOM_MODELS, mockCustomModelTest, mockCustomModelsFor, mockProbeOf } from './mock-custom-models.js';
 import { handleOAuthRoutes } from './mock-oauth.js';
 import {
   GITHUB_REFERENCE, WEBSITE_REFERENCE, draftedLogoUrl, duplicateMockReference, publicDesignSystem, routeDesignExtract, serveMockLogo,
@@ -14,23 +16,47 @@ import {
 } from './mock-prioritization-axes.js';
 import { handleSourceRoutes } from './mock-sources.js';
 import { handleImportHistoryRoutes } from './mock-import-history.js';
+import { handleWebReviewMethodRoutes } from './mock-web-review-methods.js';
+import { planRunEvents } from './mock-assistant-plans.js';
+import { appReviewNameError, appSourcePlatform, pyStrip } from './mock-app-names.js';
 import { handleFormRoutes } from './mock-forms.js';
 import { SEED_FORMS as FORMS_V2_SEEDS, seedStats as formsV2SeedStats } from './mock-forms-seeds.js';
 import { brandFormTheme, listedForm, listedStats } from './mock-forms-v2.js';
 import { handleOnboardingRoutes } from './mock-onboarding.js';
+import { handleAppFeedbackRoutes } from './mock-app-feedback.js';
+import { handleAdoptionRoutes } from './mock-adoption.js';
 import { handleAppearanceRoutes } from './mock-appearance.js';
 import { handleBriefingRoutes } from './mock-briefing.js';
 import { handleAlertRoutes } from './mock-alerts.js';
 import { handleEmailInboxRoutes } from './mock-email-inbox.js';
 import { handlePlanRoutes } from './mock-plans.js';
+import { SAMPLE_FLOW_ID, SAMPLE_RUN_ID, handleEngineeringRunRoutes, isStoredConnection, sampleEngineeringFlow } from './mock-engineering-runs.js';
+import { handleEngineeringSkillRoutes } from './mock-engineering-skills.js';
+import { handleFlowSetupRoutes } from './mock-flow-setup.js';
+import { handleEngineeringRegistryRoutes } from './mock-engineering-registry.js';
+import { handleEngineeringKnowledgeRoutes } from './mock-engineering-knowledge.js';
+import { handleEngineeringRunRequestRoutes } from './mock-engineering-run-requests.js';
+import { bindSetupAgents, handleEngineeringSetupRoutes, readinessRefusal } from './mock-engineering-setup.js';
 import { handleDecisionRoutes } from './mock-decisions.js';
 import { handleRadarRoutes } from './mock-radar.js';
 import { handleParticipantsRoutes } from './mock-participants.js';
 import { handleFeatureRequestRoutes } from './mock-feature-requests.js';
+import {
+  NOT_WORKSPACE_ADMIN, handleWorkspaceRoutes, isDeploymentMoved, named, ownDataWorkspace, resolve as resolveWorkspace,
+} from './mock-workspaces.js';
+import { handleWorkspaceSettingsRoutes } from './mock-workspace-settings.js';
+import { handleWorkspaceExportRoutes } from './mock-workspace-export.js';
+import { handleWorkspaceDeleteRoutes } from './mock-workspace-delete.js';
 import { handleDataQualityRoutes, stampBands } from './mock-data-quality.js';
 import { handleFeedbackCatalogueRoutes } from './mock-feedback-catalogue.js';
 import { handlePersonaRoutes } from './mock-personas.js';
-import { radarBrandError } from './mock-radar-brands.js';
+import { focusGroupEvents, handleFocusGroupRoutes } from './mock-focus-groups.js';
+import { handleValidationRoutes } from './mock-validation.js';
+import { handleVoiceRoutes, handleVoiceUpgrade } from './mock-voice.js';
+import {
+  advanceProductDocs, handleProductSourceRoutes, isTwinRead, markPersonFields, productDocRow,
+} from './mock-product-sources.js';
+import { noteSourceScope, radarBrandRefusal } from './mock-radar-brands.js';
 import {
   attributeFilterOf, dimensionsConfig, entityExtras, handleDimensionRoutes, seedDimensionFixtures, sourceProfiles,
 } from './mock-dimensions.js';
@@ -40,11 +66,11 @@ import { corpusFeedback } from './mock-feedback-corpus.js';
 import { problemTree } from './mock-problems.js';
 import { facetedMetric, seedUsefulness, withoutParams } from './mock-facets.js';
 import { callerAccess, handleScopeRoutes, scopeAdmits, scopedCategoriesConfig, scopedMetric } from './mock-scope.js';
-import { handleProjectActionRoutes, startProjectAssistJob } from './mock-project-actions.js';
-import { handleLibraryRoutes } from './mock-library.js';
+import { handleProjectActionRoutes, pinFormView, startMockProjectJob, startProjectAssistJob } from './mock-project-actions.js';
 import { humanMethodology, projectMethodology, workflowMethodologyWarnings } from './mock-methodology.js';
-import { handleCompanyPersonaRoutes } from './mock-company-personas.js';
+import { companyLibraryPersonas, handleCompanyPersonaRoutes } from './mock-company-personas.js';
 import { handleDocumentReviewRoutes } from './mock-document-review.js';
+import { handleLibraryRoutes } from './mock-library.js';
 import { handleAssistJobRoutes, startOwnerAssistJob } from './mock-assist-jobs.js';
 
 // Helper: answer with a status and a JSON body (headers set earlier still apply).
@@ -211,8 +237,14 @@ const mockSourcesStatus = {
         last_error: 'HTTPError: 429 Too Many Requests from the Play Store reviews endpoint',
       },
     },
+    // web_reviews' rule is created disabled (docs/web-reviews.md); github_issues polls on its schedule too.
+    web_reviews: { enabled: false, schedule: 'rate(15 minutes)', rule_name: 'voc-ingest-web_reviews-schedule', exists: true },
+    github_issues: { enabled: true, schedule: 'rate(30 minutes)', rule_name: 'voc-ingest-github_issues-schedule', exists: true },
     manual_import: { enabled: false, exists: false },
+    // No schedule in their manifests, so no rule: Administration shows "Runs on upload" / "Runs on demand" and
+    // enable/disable answer 400 (integrations_handler require_schedule).
     s3_import: { enabled: false, exists: false },
+    synthetic_reviews: { enabled: false, exists: false },
   },
 };
 // The backend's default list: the deployment's enabled plugins plus manual_import (#256).
@@ -243,6 +275,61 @@ const mockSourceRunStatuses = {
     errors: ['Yelp - Acme: blocked by DataDome'],
   },
 };
+
+// Every run of ONE app (Run now on a card: its `app_id`), newest first: what
+// `?run_status=<source>&app_id=<app>` and `&execution_id=<run>` answer. Seeded so the
+// review page cards show their last result on load (a blocked site among them), and how each
+// was read (`reads`, plugins/web_reviews/ingestor: an Automatic page's steps, the learned method).
+const mockSourceRuns = [
+  {
+    source: 'web_reviews', app_id: 'https://www.yelp.com/biz/acme-example', execution_id: 'run_web_reviews_20261014090000_0a0b0c0d',
+    status: 'completed', started_at: '2026-10-14T09:00:00Z', completed_at: '2026-10-14T09:01:10Z', items_found: 0,
+    errors: ['Yelp - Acme: no method read it (browser: blocked by DataDome; Bedrock web index: could not open the page; AgentCore web search: no review in the snippets)'],
+    reads: [{
+      target: 'Yelp - Acme', target_id: 'web02def', method: 'auto', method_used: null, reviews: 0, plan: 'cascade',
+      known_method: null, learned_at: null, excerpt: false,
+      steps: [
+        { method: 'browser', outcome: 'blocked', vendor: 'DataDome', reviews: 0 },
+        { method: 'bedrock_web_search', outcome: 'error', reviews: 0, detail: 'could not open the page' },
+        { method: 'agentcore_web_search', outcome: 'no_reviews', reviews: 0 },
+      ],
+    }],
+  },
+  {
+    source: 'web_reviews', app_id: 'https://www.g2.com/products/acme-example/reviews', execution_id: 'run_web_reviews_20261014085800_0e0f0a0b',
+    status: 'completed', started_at: '2026-10-14T08:58:00Z', completed_at: '2026-10-14T08:59:10Z', items_found: 11, errors: [],
+    reads: [{
+      target: 'G2 - Acme', target_id: 'web04jkl', method: 'bedrock_web_search', method_used: 'bedrock_web_search', reviews: 11,
+      plan: null, known_method: null, learned_at: null, excerpt: false,
+      steps: [{ method: 'bedrock_web_search', outcome: 'readable', reviews: 11 }],
+    }],
+  },
+  {
+    source: 'web_reviews', app_id: 'https://www.trustpilot.com/review/acme.example', execution_id: 'run_web_reviews_20261014085500_0d0c0b0a',
+    status: 'completed', started_at: '2026-10-14T08:55:00Z', completed_at: '2026-10-14T08:57:40Z', items_found: 40, errors: [],
+    reads: [{
+      target: 'Trustpilot - Acme', target_id: 'web01abc', method: 'auto', method_used: 'browser', reviews: 40, plan: 'known',
+      known_method: 'browser', learned_at: '2026-10-01T09:00:00Z', excerpt: false,
+      steps: [{ method: 'browser', outcome: 'readable', reviews: 40 }],
+    }],
+  },
+];
+
+/** The run `?run_status=` names: one by its id (with `app_id`, only that app's), an app's newest, or the source's latest. */
+function mockSourceRunStatus(source, query) {
+  const appId = query.get('app_id') || null;
+  const executionId = query.get('execution_id') || null;
+  const neverRun = { source, status: 'never_run' };
+  if (executionId !== null) {
+    // A run started with no app (the assistant's run_source) is kept as the source's latest only: look there too.
+    const latest = mockSourceRunStatuses[source];
+    const run = mockSourceRuns.find((r) => r.source === source && r.execution_id === executionId)
+      ?? (latest?.execution_id === executionId ? latest : undefined);
+    return run && (appId === null || run.app_id === appId) ? run : neverRun;
+  }
+  if (appId !== null) return mockSourceRuns.find((r) => r.source === source && r.app_id === appId) ?? neverRun;
+  return mockSourceRunStatuses[source] ?? neverRun;
+}
 
 // Mock categories config
 // Problem resolution state (issue #66) — mutable so the toggle round-trips.
@@ -293,6 +380,7 @@ function mockModelAccess(modelId) {
 const mockSurfaceDefaults = {
   chat: 'global.anthropic.claude-sonnet-5-5',
   documents: 'global.anthropic.claude-sonnet-5-5',
+  product_extract: 'global.anthropic.claude-sonnet-5-5',
   prototype: 'global.anthropic.claude-opus-5-5',
   enrichment: 'global.anthropic.claude-haiku-5-5',
   utility: 'global.anthropic.claude-sonnet-5-5',
@@ -301,7 +389,25 @@ const mockSurfaceDefaults = {
   agent_worker: 'global.anthropic.claude-sonnet-5-5',
   agent_reviewer: 'global.anthropic.claude-opus-5-5',
   agent_persona: 'global.anthropic.claude-sonnet-5-5',
+  web_reviews_search: 'openai.gpt-5.6-luna',
 };
+// The web search surface's own allowlist (shared/model_config.py WEB_SEARCH_MODELS, lockstep-tested there): OpenAI
+// GPT models on bedrock-mantle, picked by web_reviews_search alone. The mock deploys web_reviews, so it is offered.
+const WEB_SEARCH_SURFACE = 'web_reviews_search';
+const mockWebSearchModels = [
+  { key: 'gpt56luna', id: 'openai.gpt-5.6-luna', label: 'OpenAI GPT-5.6 Luna', description: 'Lowest price per token of the family — the default for review pages read from the Bedrock web search index' },
+  { key: 'gpt56terra', id: 'openai.gpt-5.6-terra', label: 'OpenAI GPT-5.6 Terra', description: "GPT-5.6 at about ten times Luna's price per token" },
+  { key: 'gpt56sol', id: 'openai.gpt-5.6-sol', label: 'OpenAI GPT-5.6 Sol', description: 'The highest-priced GPT-5.6' },
+  { key: 'gpt55', id: 'openai.gpt-5.5', label: 'OpenAI GPT-5.5', description: 'Previous-generation GPT' },
+  { key: 'gpt54', id: 'openai.gpt-5.4', label: 'OpenAI GPT-5.4', description: 'Older-generation GPT' },
+];
+// The GPT model the mock account "has no capacity for" (its test answers no_capacity, HTTP 429).
+const MOCK_NO_CAPACITY_WEB_SEARCH_MODEL = 'openai.gpt-5.4';
+/** The models `surface` may pick (shared/model_config.py surface_allowlist): the Claude list plus the deployment's
+ *  own models that declare it (7.65.00, mock-custom-models.js), or the web search surface's GPT models. */
+function mockSurfaceModels(surface) {
+  return surface === WEB_SEARCH_SURFACE ? mockWebSearchModels : [...mockAvailableModels, ...mockCustomModelsFor(surface)];
+}
 
 // Categories config — real contract shape (id + subcategories, issue #181).
 // The last entry is a deliberately sparse legacy row ({name, display_name,
@@ -396,7 +502,7 @@ const mockFeedbackForms = [
     created_at: new Date().toISOString(),
     project_id: 'proj_1', document_id: 'prfaq_1',
   },
-  // Forms v2 (7.04.00, mock-forms-seeds.js): a Live Polish form with test responses, an Off NPS form, and a v1 form
+  // Forms v2 (7.55.00, mock-forms-seeds.js): a Live Polish form with test responses, an Off NPS form, and a v1 form
   // whose language is '' (the builder migrates it). Copied, so the routes' edits never touch the seed module.
   ...JSON.parse(JSON.stringify(FORMS_V2_SEEDS)),
 ];
@@ -415,7 +521,8 @@ const mockUsers = [
   {
     username: 'admin-demo', email: 'admin@example.com', name: 'Ada Admin',
     given_name: 'Ada', family_name: 'Admin', status: 'CONFIRMED', enabled: true,
-    groups: ['admins'], created_at: new Date(Date.now() - 30 * 86400000).toISOString(),
+    // The bootstrapped first admin is also a platform admin (docs/multi-workspace.md).
+    groups: ['admins', 'platform-admins'], created_at: new Date(Date.now() - 30 * 86400000).toISOString(),
     last_modified: new Date().toISOString(),
   },
   {
@@ -439,15 +546,42 @@ const mockUsers = [
   },
 ];
 
+// PUT /users/{username}/platform-admin {platform_admin} (users_handler.put_user_platform_admin): platform admins
+// only (403), a grant only to a member of `admins` (400), never a revoke of the last enabled platform admin (409,
+// shared/user_admin_guard.py), and asking for what already holds changes nothing.
+const PLATFORM_ADMINS = 'platform-admins';
+function platformAdminChange(user, body) {
+  const refuse = (status, error) => ({ status, payload: { success: false, error } });
+  if (typeof body?.platform_admin !== 'boolean') return refuse(400, 'platform_admin must be true or false');
+  const caller = mockUsers.find((u) => u.username === MOCK_CALLER.username);
+  if (!caller?.enabled || !caller.groups.includes(PLATFORM_ADMINS)) return refuse(403, 'Platform admin access required');
+  const grant = body.platform_admin;
+  const answer = { success: true, username: user.username, platform_admin: grant };
+  if (grant === user.groups.includes(PLATFORM_ADMINS)) return { status: 200, payload: { ...answer, message: 'Platform admin membership unchanged' } };
+  if (grant && !user.groups.includes('admins')) {
+    return refuse(400, 'Only an administrator can be a platform admin: make the user an administrator first');
+  }
+  const others = mockUsers.filter((u) => u !== user && u.enabled && u.groups.includes(PLATFORM_ADMINS));
+  if (!grant && others.length === 0) {
+    return refuse(409, 'This is the last enabled platform admin: make another administrator a platform admin first.');
+  }
+  user.groups = grant ? [...user.groups, PLATFORM_ADMINS] : user.groups.filter((g) => g !== PLATFORM_ADMINS);
+  user.last_modified = new Date().toISOString();
+  return { status: 200, payload: { ...answer, message: grant ? 'Platform admin granted' : 'Platform admin revoked' } };
+}
+
 // Apply a user-admin mutation (issue #177). Returns { status, payload };
 // keeps the dispatch block small and the mutations in one auditable place.
 // Error payloads use the `error` key, matching the real API's shape
 // ({'success': False, 'error': ...} from lambda/shared/api.py).
 function handleUserAction(method, user, action, body) {
   const touch = () => { user.last_modified = new Date().toISOString(); };
+  if (method === 'PUT' && action === 'platform-admin') return platformAdminChange(user, body);
   if (method === 'PUT' && action === 'group') {
     const group = body?.group === 'admins' ? 'admins' : 'users';
-    user.groups = [group];
+    // Like users_handler: the role groups are replaced, other groups kept, and a demotion also revokes platform-admins.
+    const kept = user.groups.filter((g) => g !== 'admins' && g !== 'users' && !(group === 'users' && g === 'platform-admins'));
+    user.groups = [...kept, group];
     touch();
     return { status: 200, payload: { success: true, message: `Moved ${user.username} to ${group}` } };
   }
@@ -524,11 +658,13 @@ const handlers = {
 
   // Sources status. With ?run_status=<source> returns the persisted last-run
   // record for that source (backend _get_source_run_status shape) — used by
-  // GeneratorConfigModal polling and SyntheticSourceCard (#146).
+  // GeneratorConfigModal polling and SyntheticSourceCard (#146) — or, with
+  // &app_id= / &execution_id=, one app's newest run / one run (the app cards).
   'GET /sources/status': (body, query) => {
     const source = query instanceof URLSearchParams ? query.get('run_status') : null;
-    if (typeof source === 'string' && source !== '') {
-      return mockSourceRunStatuses[source] ?? { source, status: 'never_run' };
+    if (typeof source === 'string' && source !== '') return mockSourceRunStatus(source, query);
+    if (query instanceof URLSearchParams && (query.get('app_id') || query.get('execution_id'))) {
+      return { __status: 400, body: { success: false, error: "app_id and execution_id filter one source's runs: name it with run_status." } };
     }
     // ?sources=a,b (de-duplicated, order kept) or the backend's three defaults.
     const requested = query instanceof URLSearchParams ? query.get('sources') : null;
@@ -543,7 +679,10 @@ const handlers = {
   // User administration (issue #177) — stateful list; mutations live in the
   // parameterized /users/:username dispatch block.
   // `sub` is what category ownership and access grants are keyed by.
-  'GET /users': () => ({ success: true, users: mockUsers.map((u) => ({ ...u, sub: mockSub(u.username) })) }),
+  // `platform_admin` mirrors users_handler._user_row: membership of the platform-admins group.
+  'GET /users': () => ({ success: true, users: mockUsers.map((u) => ({
+    ...u, sub: mockSub(u.username), platform_admin: u.groups.includes('platform-admins'),
+  })) }),
   'POST /users': (body) => {
     if (!body || typeof body.username !== 'string' || body.username.trim() === '') {
       return { __status: 400, body: { success: false, error: 'username is required' } };
@@ -572,12 +711,22 @@ const handlers = {
   // Settings - Per-surface AI model picker (issue #96)
   'GET /settings/model': () => ({
     available_models: mockAvailableModels,
+    web_search_models: mockWebSearchModels,
+    // The deployment's own models (7.65.00, -c customModels), each with the surfaces it may serve.
+    custom_models: MOCK_CUSTOM_MODELS,
     surfaces: Object.entries(mockSurfaceDefaults).map(([key, defaultId]) => ({
       key,
       default_id: defaultId,
+      // The model tuned for the surface (the page's "Recommended"); the mock deploys no pin, so it is default_id too.
+      built_in_default: defaultId,
       selected: mockModelSurfaces[key] ?? null,
+      allowlist: key === WEB_SEARCH_SURFACE ? 'web_search' : 'claude',
+      // shared/model_config.py keeps_own_default: the product extract and the web search surface keep their own default.
+      own_default: key === WEB_SEARCH_SURFACE || key === 'product_extract',
     })),
     model_id: null,
+    // The model pinned at deploy (SETTINGS#model_default, 7.01.00): none, as a deployment without -c defaultModelId.
+    deployment_default: null,
     image_model: mockImageModel,
   }),
   'PUT /settings/model': (body) => {
@@ -586,8 +735,8 @@ const handlers = {
     if (!surface || !(surface in mockSurfaceDefaults)) {
       return { __status: 400, body: { success: false, error: 'surface must be a known picker surface' } };
     }
-    if (modelId !== null && !mockAvailableModels.some((m) => m.id === modelId)) {
-      return { __status: 400, body: { success: false, error: 'model_id must be null or allowlisted' } };
+    if (modelId !== null && !mockSurfaceModels(surface).some((m) => m.id === modelId)) {
+      return { __status: 400, body: { success: false, error: "model_id must be null or one of the surface's models" } };
     }
     if (modelId === null) {
       delete mockModelSurfaces[surface];
@@ -596,9 +745,22 @@ const handlers = {
     }
     return { success: true, surface, model_id: modelId };
   },
+  // Check again (settings_handler.py start_model_check): the dev mock starts nothing and says it did.
+  'POST /settings/model/check': () => ({ status: 'started' }),
   // Model test + capacity (shared/model_capacity.py). Opus 4.8 is the deliberate
   // zero-quota model so local dev always shows the "No capacity — wait" state.
   'POST /settings/model/test': (body) => {
+    // 7.65.00: `probe` (basic | json | tools); the image and web search models take the basic test only.
+    const probe = mockProbeOf(body);
+    const basicOnly = body?.model_id === mockImageModel.id || mockWebSearchModels.some((m) => m.id === body?.model_id);
+    if (probe === null || (probe !== 'basic' && basicOnly)) {
+      return { __status: 400, body: { success: false, message: 'probe must be basic, json or tools (basic only for this model)' } };
+    }
+    const custom = mockCustomModelTest(body?.model_id, probe, mockModelTestRuns);
+    if (custom) {
+      mockModelTestRuns += 1;
+      return custom;
+    }
     if (body?.model_id === mockImageModel.id) {
       // shared/image_model_status.py probe_image_model: one image call, no token quota.
       mockModelTestRuns += 1;
@@ -606,6 +768,20 @@ const handlers = {
         model_id: mockImageModel.id, invoked_id: mockImageModel.id, status: 'available', ok: true,
         latency_ms: 2400 + (mockModelTestRuns % 5) * 200, message: 'The model answered.', quota: null,
         checked_at: new Date().toISOString(),
+      };
+    }
+    const webSearchModel = mockWebSearchModels.find((m) => m.id === body?.model_id);
+    if (webSearchModel) {
+      // shared/web_search_model_probe.py: one tiny Responses request on bedrock-mantle, no tool, no quota.
+      mockModelTestRuns += 1;
+      const noCapacity = webSearchModel.id === MOCK_NO_CAPACITY_WEB_SEARCH_MODEL;
+      return {
+        model_id: webSearchModel.id, invoked_id: webSearchModel.id, status: noCapacity ? 'no_capacity' : 'available',
+        ok: !noCapacity, latency_ms: noCapacity ? null : 900 + (mockModelTestRuns % 5) * 120,
+        message: noCapacity
+          ? 'The token quota for this model is 0 in this account; nothing to do but wait. (HTTP 429)'
+          : 'The model answered.',
+        quota: null, checked_at: new Date().toISOString(),
       };
     }
     const model = mockAvailableModels.find((m) => m.id === body?.model_id);
@@ -616,7 +792,7 @@ const handlers = {
     mockModelTestRuns += 1;
     if (model.id === MOCK_NO_AGREEMENT_MODEL) {
       return {
-        model_id: model.id, invoked_id: model.id, status: 'no_access', ok: false, latency_ms: null,
+        model_id: model.id, invoked_id: model.id, status: 'no_access', ok: false, probe, latency_ms: null,
         message: 'This account has no access to the model (model access, use case or agreement). (AccessDeniedException)',
         quota, checked_at: new Date().toISOString(),
       };
@@ -627,6 +803,7 @@ const handlers = {
       invoked_id: model.id,
       status: noCapacity ? 'no_capacity' : 'available',
       ok: !noCapacity,
+      probe,
       latency_ms: noCapacity ? null : 300 + (mockModelTestRuns % 7) * 90,
       message: noCapacity
         ? 'The token quota for this model is 0 in this account; nothing to do but wait. (ThrottlingException)'
@@ -667,13 +844,14 @@ const handlers = {
   'GET /scrapers': () => ({ scrapers: mockScrapers }),
   // Stateful upsert by id (scrapers_handler.save_scraper: `{scraper}` body, id 1-64 [A-Za-z0-9_-],
   // stored as sent); the Scrapers page and the assistant's create/update cards read it back.
-  'POST /scrapers': (body) => {
+  // In a workspace (X-Workspace-Id) `radar_brand` names a key of its own Radar brand list only (7.339.00).
+  'POST /scrapers': (body, _searchParams, req) => {
     const scraper = body && typeof body.scraper === 'object' && body.scraper && !Array.isArray(body.scraper) ? body.scraper : null;
     if (!scraper) return { __status: 400, body: { success: false, error: 'No scraper config provided' } };
     if (typeof scraper.id !== 'string' || !/^[A-Za-z0-9_-]{1,64}$/.test(scraper.id)) {
       return { __status: 400, body: { success: false, error: 'id must be 1-64 letters, digits, "_" or "-"' } };
     }
-    const radarError = radarBrandError(scraper.radar_brand);
+    const radarError = radarBrandRefusal(scraper.radar_brand, req);
     if (radarError) return { __status: 400, body: { success: false, error: radarError } };
     const index = mockScrapers.findIndex((s) => s.id === scraper.id);
     // The write rules (shared/config_write_guard.py); the mock does not compute etags, so base_etag is not checked.
@@ -685,16 +863,20 @@ const handlers = {
     }
     if (index >= 0) mockScrapers[index] = scraper;
     else mockScrapers.push(scraper);
+    noteSourceScope('webscraper', scraper.id, req);
     return { success: true, scraper };
   },
 
   'GET /feedback': (_body, searchParams) => {
     const { items, error } = filterFeedbackRequest(mockFeedback, searchParams);
     if (error) return badDims(error);
-    // offset/limit paging like metrics_handler.list_feedback.
+    // offset/limit paging like metrics_handler.list_feedback, newest import first as its walk of
+    // gsi1-by-date reads it (days newest first, each day's `processed_at#id` descending); a stable
+    // sort, so reviews imported in the same instant keep their stored order.
     const limit = Math.min(Math.max(Number(searchParams.get('limit')) || 50, 1), 100);
     const offset = Math.max(Number(searchParams.get('offset')) || 0, 0);
-    const page = items.slice(offset, offset + limit);
+    const newestFirst = [...items].sort((a, b) => String(b.processed_at ?? '').localeCompare(String(a.processed_at ?? '')));
+    const page = newestFirst.slice(offset, offset + limit);
     return { count: page.length, total: items.length, offset, limit, is_partial_window: false, items: page };
   },
   'GET /feedback/problems': (_body, searchParams) => {
@@ -879,7 +1061,8 @@ const handlers = {
   'POST /projects/prioritization/rows': (body) => ensureDefaultRows(body),
   'POST /projects/prioritization/rows/compose': (body) => composeRow(body),
 
-  // Brand settings (settings_handler.py) — stateful so Settings round-trips.
+  // Brand settings (settings_handler.py) — stateful so Settings round-trips. This is the deployment's brand, the
+  // request without X-Workspace-Id: one that names a workspace is that workspace's (mock-workspace-settings.js).
   // PUT is admin-only on the real API (#242); the mock caller is always admin-demo, so it never 403s here.
   // `form_theme` is the form brand (the forms builder's "Your brand"): a PUT of only it sets only it, a full brand
   // PUT keeps it unless it names one.
@@ -934,6 +1117,8 @@ const mockAppConfigs = {
     { id: 'web02def', app_name: 'Yelp - Acme', url: 'https://www.yelp.com/biz/acme-example', max_pages: '0', max_reviews: '200', frequency_minutes: '1440', enabled: 'true', source_id: 'web_yelp_yelp_acme' },
     // A Radar source (docs/radar.md): `radar_brand` names a brand of the Radar brand list (mock-radar-brands.js).
     { id: 'web03ghi', app_name: 'Trustpilot - Globex', url: 'https://www.trustpilot.com/review/globex.example', max_pages: '5', max_reviews: '0', frequency_minutes: '0', enabled: 'true', source_id: 'web_trustpilot_trustpilot_globex', radar_brand: 'globex' },
+    // A page read from Amazon Bedrock's web search index alone (`method`; absent = auto, Automatic).
+    { id: 'web04jkl', app_name: 'G2 - Acme', url: 'https://www.g2.com/products/acme-example/reviews', max_reviews: '50', frequency_minutes: '0', enabled: 'true', source_id: 'web_g2_g2_acme', method: 'bedrock_web_search' },
   ],
 };
 
@@ -955,13 +1140,17 @@ function mockWebSourceId(url, appName) {
 const storedNumber = (value, fallback) => (value === undefined || value === '' ? fallback : Number(value));
 const inRange = (n, min, max) => Number.isInteger(n) && n >= min && n <= max;
 
-/** web_review_targets.validated_target, the checks the SPA can trip: https only, 0-100 pages, 0-5000 reviews. */
+/** How a review page is read: Automatic (the default), the managed browser only, or Amazon Bedrock's web index only. */
+const WEB_REVIEW_METHODS = new Set(['auto', 'browser', 'bedrock_web_search']);
+
+/** web_review_targets.validated_target, the checks the SPA can trip: https only, 0-100 pages, 0-5000 reviews, the method. */
 function webTargetError(app) {
   if (typeof app.url !== 'string' || !app.url.startsWith('https://')) return 'Only https URLs are allowed';
   if (!inRange(storedNumber(app.max_pages, 10), 0, 100)) return 'max_pages must be between 0 and 100';
   const reviews = storedNumber(app.max_reviews, 0);
   if (!Number.isInteger(reviews)) return 'max_reviews must be a whole number';
   if (!inRange(reviews, 0, 5000)) return 'max_reviews must be between 0 and 5000';
+  if (app.method !== undefined && !WEB_REVIEW_METHODS.has(app.method)) return 'method must be one of auto, browser, bedrock_web_search';
   return null;
 }
 
@@ -1031,7 +1220,8 @@ function prioritizationRead() {
   const aggregates = Object.fromEntries(Object.keys(mockPrioritizationRows)
     .map((rowId) => [rowId, aggregateFor(rowId)])
     .filter(([, agg]) => agg !== null));
-  return { rows, scores, aggregates, ...axesPayload() };
+  // `board_admin`: the board's own gate (projects_handler.py is_board_admin), the mock caller's admin flag.
+  return { rows, scores, aggregates, ...axesPayload(), board_admin: MOCK_CALLER.isAdmin };
 }
 
 /** Validate one ballot's axes/notes like ballots_handler: ints 0..5, notes ≤ 2000. */
@@ -1348,11 +1538,15 @@ function submitAnonymousBallot(session, body) {
 function handleDomainModules(req, res, url) {
   const send = (status, payload) => sendJson(res, status, payload);
   const shared = {
-    collectJson, nextMockId, mockFeedback, mockSourcesStatus, mockSourceRunStatuses,
-    mockScrapers, mockScraperRuns, mockCategoriesConfig,
+    collectJson, nextMockId, mockFeedback, mockSourcesStatus, mockSourceRunStatuses, mockSourceRuns,
+    mockScrapers, mockScraperRuns, mockCategoriesConfig, mockAppConfigs,
     mockFeedbackForms, mockFormStats, mockProjectDetails, mockProductJobs,
     attributeFilterOf, sourceProfiles, dimensionsConfig, startOwnerAssistJob, startProjectAssistJob,
-    mockProjectSharing, mockCaller: MOCK_CALLER,
+    mockProjectSharing, mockCaller: MOCK_CALLER, mockUsers, mockSub,
+    // (7.104.00: the Product tab's sources, extract and proposals, mock-product-sources.js)
+    mockProductDocs, getProductContext, startMockProjectJob,
+    // (7.104.00: a persona review of a project without personas asks the company library's, mock-document-review.js)
+    companyLibraryPersonas,
   };
   // (the Documents Library first: `/projects/library…` and its upload target `/mock-upload/library/…` are its own,
   // never a project's id or a product doc's upload)
@@ -1364,22 +1558,47 @@ function handleDomainModules(req, res, url) {
     || handleScopeRoutes(req, res, url, send, shared)
     || handleAssistJobRoutes(req, res, url, send)
     || handleImportHistoryRoutes(req, res, url, send)
+    || handleWebReviewMethodRoutes(req, res, url, send)
     || handleSourceRoutes(req, res, url, send, shared)
     || handleFormRoutes(req, res, url, send, shared)
     || handleDocumentReviewRoutes(req, res, url, send, shared)
     || handleCompanyPersonaRoutes(req, res, url, send, shared)
+    // (7.69.00: voice sessions and `/projects/voice/usage`, before the persona routes and any project-id route)
+    || handleVoiceRoutes(req, res, url, send, shared)
+    // (7.104.00: the Product tab's links, answers, extract and proposals, before any project-id route)
+    || handleProductSourceRoutes(req, res, url, send, shared)
     || handlePersonaRoutes(req, res, url, send, shared)
+    || handleFocusGroupRoutes(req, res, url, send, shared)
+    || handleValidationRoutes(req, res, url, send, shared)
     || handleProjectActionRoutes(req, res, url, send, shared)
     || handleOnboardingRoutes(req, res, url, send, shared)
+    || handleAppFeedbackRoutes(req, res, url, send, shared)
+    || handleAdoptionRoutes(req, res, url, send, shared)
     || handleAppearanceRoutes(req, res, url, send, shared)
     || handleBriefingRoutes(req, res, url, send, shared)
     || handleAlertRoutes(req, res, url, send, shared)
     || handleEmailInboxRoutes(req, res, url, send, shared)
     || handlePlanRoutes(req, res, url, send, shared)
+    || handleEngineeringSkillRoutes(req, res, url, send, shared)
+    // (7.52.00: the Registry, the quality gates and the templates' sources; the knowledge, tenets and docs — before
+    // the runs' routes too, which would read `registry`, `gates`, `knowledge` … as a run id)
+    || handleEngineeringRegistryRoutes(req, res, url, send, shared)
+    || handleEngineeringKnowledgeRoutes(req, res, url, send, shared)
+    // (7.52.00 C2: the assertions' vocabulary)
+    || handleFlowSetupRoutes(req, res, url, send)
+    // (before the runs' routes, which would read `setup` and `readiness` as a run id)
+    || handleEngineeringSetupRoutes(req, res, url, send, shared)
+    // (7.53.00: the run requests, before the runs' routes too)
+    || handleEngineeringRunRequestRoutes(req, res, url, send, shared)
+    || handleEngineeringRunRoutes(req, res, url, send, shared)
     || handleDecisionRoutes(req, res, url, send, shared)
     || handleRadarRoutes(req, res, url, send, shared)
     || handleParticipantsRoutes(req, res, url, send, shared)
-    || handleFeatureRequestRoutes(req, res, url, send, shared);
+    || handleFeatureRequestRoutes(req, res, url, send, shared)
+    || handleWorkspaceRoutes(req, res, url, send, shared)
+    || handleWorkspaceSettingsRoutes(req, res, url, send, shared)
+    || handleWorkspaceExportRoutes(req, res, url, send, shared)
+    || handleWorkspaceDeleteRoutes(req, res, url, send, shared);
 }
 
 function handleParameterizedExtras(req, res, url) {
@@ -1390,7 +1609,8 @@ function handleParameterizedExtras(req, res, url) {
     || handleCategoryRoutes(req, res, url, send)
     || handleMemoryContextRoutes(req, res, url, send)
     || handleAgentsWorkflowsRoutes(req, res, url, send)
-    || handleConnectRoutes(req, res, url, send, collectJson)
+    // (3h-S9: a mint inside a workspace checks its pin there, so it reads the projects, the caller and the users)
+    || handleConnectRoutes(req, res, url, send, collectJson, { mockProjectDetails, mockCaller: MOCK_CALLER, mockUsers })
     || handleOAuthRoutes(req, res, url, send, collectJson);
 }
 
@@ -1598,12 +1818,31 @@ function changeFeedbackCategory(id, body) {
   return [200, { success: true, feedback: { feedback_id, category, subcategory: item.subcategory, category_source, category_override } }];
 }
 
+/**
+ * Whose row a category-access route acts on: the deployment's (no X-Workspace-Id: `mockCategoryAccess`, by username),
+ * or, inside a workspace (7.456.00), that workspace's own: its admins only (403), one of its members only (the one
+ * 404), the person named by a member's sub (the Members page's, 7.458.00) or else by username or email (an alias the
+ * user pool resolves), kept on the workspace (a switch resets it).
+ */
+function accessRows(req, name) {
+  const notFound = { refusal: [404, { success: false, error: 'User not found' }] };
+  if (!named(req)) return mockUsers.some((u) => u.username === name) ? { rows: mockCategoryAccess, username: name } : notFound;
+  const entry = resolveWorkspace(req, { mockUsers, mockCaller: MOCK_CALLER, mockSub });
+  if (entry.refusal) return { refusal: [entry.refusal[0], { success: false, error: entry.refusal[1] }] };
+  if (entry.role !== 'admin') return { refusal: [403, { success: false, error: NOT_WORKSPACE_ADMIN }] };
+  const user = mockUsers.find((u) => mockSub(u.username) === name || u.username === name || u.email === name);
+  if (!user || !entry.workspace.members.some((member) => member.sub === mockSub(user.username))) return notFound;
+  entry.workspace.categoryAccess ??= new Map();
+  return { rows: entry.workspace.categoryAccess, username: user.username };
+}
+
 function handleUserAccessRoutes(req, url, body) {
   const match = url.pathname.match(/^\/users\/([^/]+)\/category-access$/);
   if (!match) return null;
-  const username = decodeURIComponent(match[1]);
-  if (!mockUsers.some((u) => u.username === username)) return [404, { success: false, error: 'User not found' }];
-  if (req.method === 'GET') return [200, userAccessResponse(username, mockCategoryAccess.get(username))];
+  const place = accessRows(req, decodeURIComponent(match[1]));
+  if (place.refusal) return place.refusal;
+  const { rows, username } = place;
+  if (req.method === 'GET') return [200, userAccessResponse(username, rows.get(username))];
   if (req.method !== 'PUT') return [405, { success: false, error: 'Method not allowed' }];
   const categories = body?.categories;
   const valid = Array.isArray(categories) && categories.length > 0
@@ -1616,10 +1855,10 @@ function handleUserAccessRoutes(req, url, body) {
   if (!validSources) return [400, { success: false, error: "sources must be ['*'] or configured source profile ids" }];
   // Omitted sources = unchanged (the contract), so the stored list survives a categories-only PUT;
   // null clears it back to the default rule.
-  const previous = mockCategoryAccess.get(username)?.sources;
+  const previous = rows.get(username)?.sources;
   const kept = sources === undefined ? previous : sources ?? undefined;
   const grant = { categories, ...(kept === undefined ? {} : { sources: kept }), updated_at: new Date().toISOString() };
-  mockCategoryAccess.set(username, grant);
+  rows.set(username, grant);
   return [200, userAccessResponse(username, grant)];
 }
 
@@ -1736,6 +1975,14 @@ function handleVotingSessionRoutes(req, res, url, send) {
   return false;
 }
 
+/** The stored app or page a create of `app` would repeat: its id, its name, or its app / page (case and spaces aside). */
+function mockAppTwin(source, apps, app, index) {
+  if (index >= 0) return apps[index];
+  const field = { app_reviews_ios: 'app_id', app_reviews_android: 'package_name', web_reviews: 'url' }[source];
+  const same = (a, b) => typeof a === 'string' && typeof b === 'string' && a.trim() !== '' && a.trim().toLowerCase() === b.trim().toLowerCase();
+  return apps.find((stored) => same(stored.app_name, app.app_name) || (field !== undefined && same(stored[field], app[field]))) ?? null;
+}
+
 function handleAppConfigRoutes(req, res, url, send) {
   const appsMatch = url.pathname.match(/^\/integrations\/([^/]+)\/apps(?:\/([^/]+))?$/);
   if (appsMatch) {
@@ -1755,11 +2002,16 @@ function handleAppConfigRoutes(req, res, url, send) {
           send(400, { success: false, error: 'No app config provided' });
           return;
         }
-        if (typeof app.app_name !== 'string' || app.app_name.trim() === '') {
+        if (typeof app.app_name !== 'string' || pyStrip(app.app_name) === '') {
           send(400, { success: false, error: 'app_name is required' });
           return;
         }
-        const targetError = (source === 'web_reviews' ? webTargetError(app) : null) ?? radarBrandError(app.radar_brand);
+        const nameError = appReviewNameError(source, app);
+        if (nameError) {
+          send(400, { success: false, error: nameError });
+          return;
+        }
+        const targetError = (source === 'web_reviews' ? webTargetError(app) : null) ?? radarBrandRefusal(app.radar_brand, req);
         if (targetError) {
           send(400, { success: false, error: targetError });
           return;
@@ -1768,6 +2020,13 @@ function handleAppConfigRoutes(req, res, url, send) {
         const clean = Object.fromEntries(Object.entries(app).filter(([, v]) => typeof v === 'string'));
         if (!clean.id) clean.id = nextMockId('app').slice(-8);
         const index = apps.findIndex((a) => a.id === clean.id);
+        // mode 'create' never overwrites, nor stores the same app or page twice (integrations_handler._check_app_write).
+        const twin = body.mode === 'create' ? mockAppTwin(source, apps, clean, index) : null;
+        if (twin) {
+          const kind = source === 'web_reviews' ? 'The review page' : 'The app connector';
+          send(409, { success: false, error: `${kind} "${twin.app_name}" already exists; nothing was saved. A create never overwrites.` });
+          return;
+        }
         if (source === 'web_reviews') {
           // Minted on create, the stored label kept on update; a client's source_id is ignored.
           const stored = index >= 0 ? apps[index] : null;
@@ -1777,7 +2036,10 @@ function handleAppConfigRoutes(req, res, url, send) {
         }
         if (index >= 0) apps[index] = clean;
         else apps.push(clean);
-        send(200, { success: true, app: clean });
+        noteSourceScope(source, clean.id, req);
+        // `source_platform`: the source its reviews are stored under (a web target's minted source_id).
+        const sourcePlatform = source === 'web_reviews' ? clean.source_id : appSourcePlatform(source, clean);
+        send(200, { success: true, app: clean, source_platform: sourcePlatform });
       });
     } else if (req.method === 'DELETE' && appId) {
       mockAppConfigs[source] = apps.filter((a) => a.id !== appId);
@@ -1791,13 +2053,235 @@ function handleAppConfigRoutes(req, res, url, send) {
   return false;
 }
 
+// ── proj_1's PRD and PR/FAQ series (the document canvas's demo) ────────────
+// Each is three stored versions (v1, v2 and the head v3: every save is a new row,
+// shared/document_history.py), and the heads use every block the canvas has:
+// headings h1-h3, bullet / numbered / to-do lists, a quote, NOTE and WARNING callouts,
+// a fenced code block, a GFM table, a divider, an image, links and [FR:<id>] citations
+// to the feature-request fixtures (mock-feature-requests.js). Their comment threads
+// are seeded in mock-document-review.js on quotes found in the head's text.
+const PRD_DELIVERY_V1 = `# PRD: Proactive Delivery Updates
+
+## Problem
+
+Customers find out about late parcels from a tracking page that stopped moving.
+
+## Requirements
+
+- Notify the customer when the estimate changes
+- Show the new estimate
+`;
+
+const PRD_DELIVERY_V2 = `# PRD: Proactive Delivery Updates
+
+## 1. Executive summary
+
+A late parcel is annoying; not knowing is what makes customers leave. This PRD covers proactive delivery updates for every order [FR:fr_0000000000000004].
+
+## 2. Goals
+
+- [ ] Tell the customer about a delay within 5 minutes of the carrier event
+- [ ] Show a new, honest estimate with the reason
+
+## 3. Requirements
+
+| Priority | Requirement |
+|:---|:---|
+| P0 | Notify on every estimate change |
+| P1 | Show the reason for the delay |
+`;
+
+const PRD_DELIVERY_V3 = `# PRD: Proactive Delivery Updates
+
+## 1. Executive summary
+
+Our customers tell us the same thing in different words: a late parcel is annoying, but **not knowing** is what makes them leave. This PRD covers the first release of proactive delivery updates for every order shipped from our two distribution centres [FR:fr_0000000000000004].
+
+> [!NOTE]
+> This version folds in the design walkthrough: the message copy and the quiet-hours rule changed (section 4.2).
+
+## 2. Problem
+
+### 2.1 What customers say
+
+Delivery is the largest negative theme of the quarter: 236 negative delivery reviews against 31 positive ones. The words customers use are about silence, not speed:
+
+> "Really disappointed with the delivery time. Ordered 2 weeks ago and still waiting!"
+
+- Tracking pages that stop updating for days
+- Deliveries rescheduled with no message
+- Support contacts that start with *where is my order?*
+
+### 2.2 Who feels it most
+
+1. **Deadline-Driven Dana** orders gear a few days before a trip and needs to know early when it will not arrive.
+2. **Value-Hunter Victor** picks the cheapest shipping and accepts a slower parcel, but not a surprise.
+
+## 3. Goals and non-goals
+
+### 3.1 Goals
+
+- [x] Tell the customer about a delay within minutes of the carrier event
+- [x] Show a new, honest estimate with the reason
+- [ ] Offer a pickup point when the parcel is still at the hub
+- [ ] Cut delivery contacts to support by 30% in the first quarter
+
+### 3.2 Non-goals
+
+- Changing carriers or the shipping options at checkout
+- Same-day delivery
+
+## 4. Requirements
+
+### 4.1 Functional requirements
+
+| Priority | Requirement | Evidence |
+|:---|:---|:---|
+| P0 | Notify on every estimate change of more than 12 hours | [FR:fr_0000000000000004] |
+| P0 | Show the reason: weather, hub delay or address problem | Reviews 1 and 3 |
+| P1 | Offer a pickup point when the parcel is at the hub | [FR:fr_0000000000000003] |
+| P2 | At most one message a day, unless the estimate moves again | Persona review |
+
+### 4.2 Message rules
+
+Messages go out by email and, for app users, as a push notification. Quiet hours are 21:00 to 08:00 in the customer's time zone; a delay found during quiet hours is sent at 08:00.
+
+The estimate service publishes one event per change:
+
+\`\`\`json
+{
+  "order_id": "ord_1042",
+  "previous_estimate": "2027-03-04",
+  "new_estimate": "2027-03-06",
+  "reason_code": "hub_delay"
+}
+\`\`\`
+
+### 4.3 What the update looks like
+
+![Delivery update card placeholder: the new date, the reason and one action](/kiro-ghost.svg)
+
+The card leads with the new date, then the reason in one sentence, then a single action. The wording follows the [delivery message guidelines](https://example.com/guidelines/delivery-messages).
+
+> [!WARNING]
+> Carrier events arrive late for about 4% of parcels (p95 4 minutes, p99 40 minutes). For those parcels the message says "about" instead of an exact time.
+
+## 5. Rollout
+
+1. Internal pilot on staff orders for two weeks.
+2. Ten percent of the orders from the north distribution centre.
+3. Every order, once delivery contacts per 1,000 orders fall.
+
+---
+
+## 6. Open questions
+
+- Should a delay of less than 12 hours ever be sent?
+- Do we name the carrier in the message, or only ourselves?
+`;
+
+const PRFAQ_DELIVERY_V1 = '# PR/FAQ: Proactive Delivery Updates\n\n## Press Release\nToday we announced proactive delivery updates: customers are notified the moment a delay is detected, with an honest new estimate.\n\n## Customer FAQ\n**Q: Will I be spammed with notifications?**\nA: No — you are only notified when the estimate actually changes.\n\n## Internal FAQ\n**Q: What is the hardest technical dependency?**\nA: Carrier webhook latency and estimate recalculation.';
+
+const PRFAQ_DELIVERY_V2 = `# PR/FAQ: Proactive Delivery Updates
+
+## Press Release
+
+Today we launched proactive delivery updates: when a parcel is held up, customers get a message with a new estimate and the reason.
+
+## Frequently Asked Questions
+
+**Q: Will I be spammed with notifications?**
+
+No. You hear from us only when the estimate changes.
+
+**Q: What is the hardest technical dependency?**
+
+Carrier webhook latency and recalculating the estimate.
+`;
+
+const PRFAQ_DELIVERY_V3 = `# PR/FAQ: Proactive Delivery Updates
+
+## Press Release
+
+### We tell you about a delay before you have to ask
+
+*Every order now comes with honest delivery updates: a new date and the reason, the moment we know.*
+
+**PORTLAND, 2027-03-01.** Acme Outfitters today launched proactive delivery updates. When a parcel is held up, customers get a message within minutes with a new estimate and the reason, instead of finding out from a tracking page that stopped moving [FR:fr_0000000000000004].
+
+> "We read thousands of reviews, and the message was clear: people forgive a late tent, not a silent one," said the head of fulfilment.
+
+**How it works:**
+
+1. You place an order as usual.
+2. We watch every carrier event for your parcel.
+3. When the estimate moves, you get one message with the new date and why.
+
+> [!NOTE]
+> Available on every order shipped within the country from launch day, by email and in the app.
+
+---
+
+## Frequently Asked Questions
+
+### Customer FAQ
+
+**Q: Will I be spammed with notifications?**
+
+No. You hear from us only when the estimate changes, and at most once a day unless it moves again.
+
+**Q: Can I collect the parcel instead?**
+
+Yes. While it is still at the hub you can choose a pickup point from the message; see [pickup points](https://example.com/help/pickup-points).
+
+### Internal FAQ
+
+**Q: What is the hardest technical dependency?**
+
+Carrier webhook latency (p95 4 minutes) and recalculating the estimate. The event we consume:
+
+\`\`\`text
+order_id, previous_estimate, new_estimate, reason_code
+\`\`\`
+
+**Q: How will we know it works?**
+
+| Metric | Today | Target |
+|:---|---:|---:|
+| Delivery contacts per 1,000 orders | 42 | 29 |
+| Negative delivery reviews per week | 34 | 24 |
+
+> [!WARNING]
+> About 4% of parcels have late carrier events; their messages say "about" instead of an exact time.
+
+- [x] Estimate model v2 shipped
+- [ ] Message copy approved by the support team
+`;
+
+// The reviews and requests the series were written from: the delivery reviews of the corpus
+// (mock-feedback-corpus.js numbers them from 4, delivery first) and the hand-written 1 and 3.
+const DELIVERY_FEEDBACK_IDS = ['1', '3', '5', '36', '76', '77', '80'];
+const DELIVERY_REQUEST_IDS = ['fr_0000000000000004', 'fr_0000000000000003'];
+
+/** One stored version of a managed series (persist_versioned_document's row). */
+const seriesVersion = (fields) => ({
+  ...fields, title: `${fields.base_title} (v${fields.version})`,
+  updated_at: fields.created_at, ...(fields.version > 1 ? { edit_kind: 'edit' } : {}),
+});
+
+/** The read's `section` of a document type (docs/prototype-builder.md "Part 4"); unknown types are Documents. */
+const MOCK_SECTION_OF_TYPE = { prd: 'prd', prfaq: 'prfaq', prototype: 'prototypes' };
+// focus_group (7.64.00) and every other type are Documents.
+const mockDocumentSection = (documentType) => (Object.hasOwn(MOCK_SECTION_OF_TYPE, documentType)
+  ? MOCK_SECTION_OF_TYPE[documentType] : 'documents');
+
 // Project detail fixtures for /projects/:id — shape mirrors ProjectDetail
 // ({ project, personas, documents }) so the Project Detail page works
 // against the mock in local dev. Timestamps are frozen at server start on
 // purpose: stable fixtures beat fake freshness for a mock.
 const mockProjectDetails = {
   proj_1: {
-    project: { project_id: 'proj_1', name: 'Q1 Product Improvements', description: 'Customer-driven improvements', status: 'active', created_at: new Date().toISOString(), updated_at: new Date().toISOString(), persona_count: 2, document_count: 2 },
+    project: { project_id: 'proj_1', name: 'Q1 Product Improvements', description: 'Customer-driven improvements', status: 'active', created_at: new Date().toISOString(), updated_at: new Date().toISOString(), persona_count: 2, document_count: 7 },
     personas: [
       {
         persona_id: 'persona_1',
@@ -1840,18 +2324,49 @@ const mockProjectDetails = {
         input_feedback_ids: ['3', '1'],
         created_at: new Date().toISOString(),
       },
-      {
-        document_id: 'prfaq_1',
-        document_type: 'prfaq',
-        title: 'Proactive Delivery Updates',
-        feature_idea: 'Proactive delivery delay notifications',
-        content: '# PR/FAQ: Proactive Delivery Updates\n\n## Press Release\nToday we announced proactive delivery updates: customers are notified the moment a delay is detected, with an honest new estimate.\n\n## Customer FAQ\n**Q: Will I be spammed with notifications?**\nA: No — you are only notified when the estimate actually changes.\n\n## Internal FAQ\n**Q: What is the hardest technical dependency?**\nA: Carrier webhook latency and estimate recalculation.',
+      seriesVersion({
+        document_id: 'prfaq_1_v1', document_type: 'prfaq', base_title: 'Proactive Delivery Updates', version: 1,
+        feature_idea: 'Proactive delivery delay notifications', content: PRFAQ_DELIVERY_V1,
+        input_feedback_ids: ['1', '3'], created_at: daysAgo(9),
+      }),
+      seriesVersion({
+        document_id: 'prfaq_1_v2', document_type: 'prfaq', base_title: 'Proactive Delivery Updates', version: 2,
+        feature_idea: 'Proactive delivery delay notifications', content: PRFAQ_DELIVERY_V2, edited_from_id: 'prfaq_1_v1',
+        input_feedback_ids: ['1', '3'], created_at: daysAgo(5),
+      }),
+      seriesVersion({
+        // The head keeps the id every probe and test names.
+        document_id: 'prfaq_1', document_type: 'prfaq', base_title: 'Proactive Delivery Updates', version: 3,
+        feature_idea: 'Proactive delivery delay notifications', content: PRFAQ_DELIVERY_V3, edited_from_id: 'prfaq_1_v2',
+        input_feedback_ids: DELIVERY_FEEDBACK_IDS, feedback_count: DELIVERY_FEEDBACK_IDS.length,
         // Written from a persona deleted since (lambda/shared/deleted_sources.py): the page shows the notice.
-        derivation: { sources: [], selected_document_count: 0, feedback_count: 0, persona_ids: ['persona_gone'],
-          visual_document_ids: [], product_context_included: false },
+        derivation: { sources: [], selected_document_count: 0, feedback_count: DELIVERY_FEEDBACK_IDS.length,
+          persona_ids: ['persona_gone'], visual_document_ids: [], product_context_included: false,
+          input_feature_request_ids: DELIVERY_REQUEST_IDS },
         deleted_sources: [{ kind: 'persona', id: 'persona_gone', name: 'Weekend Walt', deleted_at: new Date().toISOString() }],
-        created_at: new Date().toISOString(),
-      },
+        created_at: daysAgo(2),
+      }),
+      seriesVersion({
+        document_id: 'prd_1_v1', document_type: 'prd', base_title: 'Proactive Delivery Updates', version: 1,
+        feature_idea: 'Proactive delivery delay notifications', content: PRD_DELIVERY_V1,
+        input_feedback_ids: ['1', '3'], created_at: daysAgo(8),
+      }),
+      seriesVersion({
+        document_id: 'prd_1_v2', document_type: 'prd', base_title: 'Proactive Delivery Updates', version: 2,
+        feature_idea: 'Proactive delivery delay notifications', content: PRD_DELIVERY_V2, edited_from_id: 'prd_1_v1',
+        input_feedback_ids: ['1', '3', '76'], created_at: daysAgo(4),
+      }),
+      seriesVersion({
+        document_id: 'prd_1', document_type: 'prd', base_title: 'Proactive Delivery Updates', version: 3,
+        feature_idea: 'Proactive delivery delay notifications', content: PRD_DELIVERY_V3, edited_from_id: 'prd_1_v2',
+        input_feedback_ids: DELIVERY_FEEDBACK_IDS, feedback_count: DELIVERY_FEEDBACK_IDS.length,
+        derivation: {
+          sources: [{ document_id: 'research_1', role: 'reference' }, { document_id: 'prfaq_1', role: 'reference' }],
+          selected_document_count: 2, feedback_count: DELIVERY_FEEDBACK_IDS.length, persona_ids: ['persona_1', 'persona_2'],
+          visual_document_ids: [], product_context_included: true, input_feature_request_ids: DELIVERY_REQUEST_IDS,
+        },
+        created_at: daysAgo(1),
+      }),
     ],
   },
   proj_2: {
@@ -2013,7 +2528,11 @@ function mockProjectDetailBatch(rawIds) {
   }
   const details = ids
     .filter((id) => mockProjectDetails[id] && projectAccess(id).can_view)
-    .map((id) => ({ project: decorateProject(mockProjectDetails[id].project), documents: mockProjectDetails[id].documents }));
+    // The batch read goes through get_project, so its documents carry `section` as the single read's do.
+    .map((id) => ({
+      project: decorateProject(mockProjectDetails[id].project),
+      documents: mockProjectDetails[id].documents.map((document) => ({ ...document, section: mockDocumentSection(document.document_type), ...pinFormView(document) })),
+    }));
   return { details };
 }
 
@@ -2138,7 +2657,7 @@ function handleProjectSharing(method, projectId, rest, body, params) {
 // exercisable against the mock.
 
 const emptyProductContext = () => ({
-  product_name: '', one_liner: '', target_users: '', problem_solved: '',
+  product_name: '', one_liner: '', product_summary: '', target_users: '', problem_solved: '',
   current_state: '', key_features: '', differentiators: '',
   known_limitations: '', non_goals: '', success_metrics: '', free_form_notes: '',
 });
@@ -2282,8 +2801,25 @@ function toolCallEvents(toolCallId, toolCallName, parentMessageId, args) {
   ];
 }
 
-/** The write a project-page request proposes: create_document for "create/write/draft", else update_project. */
-function proposedWrite(projectId, message) {
+/** The draft_prototype_revision bound on the instruction (the drafts route's 1–2,000 characters). */
+const MOCK_DRAFT_INSTRUCTION_CHARS = 2000;
+
+/**
+ * The write a project-page request proposes. With a prototype open (`page.documentId`, docs/prototype-builder.md
+ * part 2): draft_prototype_revision with the request as the instruction. Else create_document for
+ * "create/write/draft", else update_project.
+ */
+function proposedWrite(projectId, message, page) {
+  if (typeof page.documentId === 'string' && page.documentId !== '') {
+    const instruction = message.trim().slice(0, MOCK_DRAFT_INSTRUCTION_CHARS);
+    const args = { project_id: projectId, document_id: page.documentId, instruction };
+    // The stream's default interrupt message (tools/client/prototype-draft.ts `summarize`); the card names the title.
+    const quoted = `'${instruction.replace(/\s+/g, ' ').trim().slice(0, 300)}'`;
+    return {
+      name: 'draft_prototype_revision', args,
+      summary: `Draft a revision of prototype ${page.documentId} in project ${projectId} (a preview to apply on its page): ${quoted}`,
+    };
+  }
   if (/\b(create|write|draft)\b/i.test(message)) {
     const args = { project_id: projectId, title: 'Assistant summary', content: '# Summary\n\nDelivery delays dominate negative feedback this week.' };
     return { name: 'create_document', args, summary: `Create document 'Assistant summary' in project ${projectId}.` };
@@ -2332,7 +2868,7 @@ function firstRunEvents(page, message, ids) {
     { type: 'TOOL_CALL_RESULT', messageId: ids.lookupResult, toolCallId: ids.lookupCall, content: lookup.result, role: 'tool' },
   ];
   if (projectId && WRITE_INTENT.test(message)) {
-    const write = proposedWrite(projectId, message);
+    const write = proposedWrite(projectId, message, page);
     return {
       events: [
         ...events,
@@ -2417,7 +2953,7 @@ function mentionRoundEvents(page, mentions, question) {
   return [...starts, ...results];
 }
 
-function handleAssistantStream(body, res) {
+function handleAssistantStream(body, res, req) {
   const input = body && typeof body === 'object' ? body : {};
   const threadId = typeof input.threadId === 'string' ? input.threadId : nextMockId('thread');
   const runId = typeof input.runId === 'string' ? input.runId : nextMockId('run');
@@ -2438,11 +2974,22 @@ function handleAssistantStream(body, res) {
     return;
   }
   const outcomes = Array.isArray(input.resume) && input.resume.length > 0 ? resumeOutcomes(messages) : [];
+  // The owner's request as one plan: a card, or from a workspace that shares the deployment's data the server's
+  // sentence and no card (mock-assistant-plans.js).
+  const planned = outcomes.length > 0 ? null : planRunEvents(req, { mockCaller: MOCK_CALLER, mockUsers, mockSub },
+    lastUserText(messages), ids, { textEvents, toolCallEvents });
   const { events, outcome } = outcomes.length > 0
     ? resumeRunEvents(outcomes, ids)
-    : firstRunEvents(page, lastUserText(messages), ids);
+    : planned ?? firstRunEvents(page, lastUserText(messages), ids);
   const round = outcomes.length > 0 ? [] : mentionRoundEvents(page, input.forwardedProps && input.forwardedProps.mentions, lastUserText(messages));
   const usage = [{ provider: 'anthropic', model: ASSISTANT_MODEL, inputTokens: 1200, outputTokens: 80, totalTokens: 1280, cachedInputTokens: 900, cacheWriteInputTokens: 0 }];
+  // A persona focus group replaces the model's own turn (runtime/focus-group.ts), on its project's page only.
+  const focusGroup = input.forwardedProps && input.forwardedProps.focusGroup;
+  if (focusGroup && outcomes.length === 0 && page.kind === 'project') {
+    const group = focusGroupEvents(mockProjectDetails[page.projectId], focusGroup, lastUserText(messages), { mockFeedback, nextMockId });
+    writeSseEvents(res, [...head, ...group, { type: 'RUN_FINISHED', threadId, runId, outcome: { type: 'success' }, usage }]);
+    return;
+  }
   writeSseEvents(res, [...head, ...round, ...events, { type: 'RUN_FINISHED', threadId, runId, outcome, usage }]);
 }
 
@@ -2890,6 +3437,7 @@ function routeContextAndFlags(req, url, body) {
     return [200, { ...listed, users: listed.users.map((u) => ({ ...u, flags: userFlagsOf(u.username), ai_mode: aiModeOf(u.username) })) }];
   }
   if (key === 'GET /users/me/ai-mode') return [200, { success: true, ai_mode: aiModeOf(MOCK_MEMORY_CALLER) }];
+  if (key === 'PUT /users/me/ai-mode') return setMyMockAiMode(body);
   const flagsMatch = url.pathname.match(/^\/users\/([^/]+)\/flags$/);
   if (flagsMatch && req.method === 'PUT') return setMockUserFlags(decodeURIComponent(flagsMatch[1]), body);
   if (url.pathname.startsWith('/settings/design-system')) return routeDesignSystem(req, url, body);
@@ -2914,6 +3462,14 @@ function setMockAiMode(username, body) {
   };
   mockAiModes.set(username, next);
   return [null, next];
+}
+
+/** PUT /users/me/ai-mode (7.50.02): `{ai_mode}`, the caller's own way of working, never another person's. */
+function setMyMockAiMode(body) {
+  if (!body || Object.keys(body).join() !== 'ai_mode') return [400, { success: false, error: 'the body is {ai_mode}' }];
+  const [modeError, aiMode] = setMockAiMode(MOCK_MEMORY_CALLER, body);
+  if (modeError) return modeError;
+  return [200, { success: true, ai_mode: { ...aiMode, saved: true } }];
 }
 
 function setMockUserFlags(username, body) {
@@ -2971,15 +3527,32 @@ function handleMemoryContextRoutes(req, res, url, send) {
 // completes after its last step, so the run timeline can be watched live.
 const MOCK_AGENTS_ADMIN = process.env.MOCK_AGENTS_NON_ADMIN !== '1';
 const AGENTS_FORBIDDEN = [403, { success: false, error: 'Admin access required' }];
+// The default engineering flows: the orchestration bundle's, as the agents API lists them
+// (lambda/shared/engineering_templates.py reads its Lambda copy).
+const ENGINEERING_TEMPLATES = JSON.parse(
+  readFileSync(new URL('../templates/orchestration/bundle.json', import.meta.url), 'utf8'),
+).flows.map(({ template_id, name, description, definition }) => ({ template_id, name, description, definition }));
 const AGENT_NOT_FOUND = [404, { success: false, error: 'Agent not found' }];
 const RUN_NOT_FOUND = [404, { success: false, error: 'Run not found' }];
 const WORKFLOW_NOT_FOUND = [404, { success: false, error: 'Workflow not found' }];
-const AGENT_EDITABLE_FIELDS = ['name', 'description', 'enabled', 'owner_sub', 'scope', 'instructions', 'personas', 'triggers', 'models', 'output', 'workflow_id', 'budget'];
+const AGENT_EDITABLE_FIELDS = ['name', 'description', 'enabled', 'owner_sub', 'scope', 'instructions', 'personas', 'triggers', 'models', 'output', 'workflow_id', 'budget', 'engineering'];
+// The engineering agents' seeded flows (lambda/shared/agent_seed.py): each with a $50 monthly budget.
+const BUG_FIXER_FLOW_ID = 'wf_b0f1e2d3c4a5';
+const ISSUE_TRIAGE_FLOW_ID = 'wf_17a9e5c3b2d0';
+const FEATURE_BUILDER_FLOW_ID = 'wf_fe4b1d2c3a5e';
+const SEEDED_MONTHLY_BUDGET_USD = 50;
+const NOT_SET_UP = "set the agent up first: its repository connection, its language and its flow's monthly budget (Agents → Connections adds a connection)";
 const WORKFLOW_NODE_TYPES = new Set([
   'start', 'aggregate_reviews', 'select_or_create_project', 'select_personas', 'generate_personas',
   'deep_research', 'write_prfaq', 'write_prd', 'persona_review', 'revise_document', 'build_prototype',
   'collect_prototype_feedback', 'revise_prototype', 'final_review', 'duplicate_document', 'handoff', 'custom_llm', 'end',
 ]);
+// An engineering flow (voc-workflow/2): start, end and these steps (lambda/shared/workflow_engineering.py).
+const ENGINEERING_NODE_TYPES = new Set([
+  'start', 'agent', 'map', 'reduce', 'board', 'quality_gate', 'plan_check', 'learning_loop', 'self_improvement', 'memory',
+  'call_flow', 'stop_at_pr', 'end',
+]);
+const WORKFLOW_SCHEMAS = new Set(['voc-workflow/1', 'voc-workflow/2']);
 const WORKFLOW_ELEMENT_ID = /^[A-Za-z0-9_-]{1,64}$/;
 const WORKFLOW_MAX_NODES = 60;
 const ACTIVE_RUN_STATUSES = new Set(['queued', 'running']);
@@ -3042,17 +3615,27 @@ function fastWorkflowDefinition(maxRounds) {
 }
 
 function checkWorkflowShape(def, add) {
-  if (def.schema !== 'voc-workflow/1') add("schema must be 'voc-workflow/1'");
+  if (!WORKFLOW_SCHEMAS.has(def.schema)) {
+    add("schema must be 'voc-workflow/1' (an agents workflow) or 'voc-workflow/2' (an engineering flow)");
+  }
+  const stepTypes = def.schema === 'voc-workflow/2' ? ENGINEERING_NODE_TYPES : WORKFLOW_NODE_TYPES;
   if (typeof def.name !== 'string' || !def.name.trim() || def.name.length > 120) add('name must be 1–120 characters');
   if (!Array.isArray(def.nodes) || def.nodes.length === 0) { add('nodes must be a non-empty list'); return null; }
   if (def.nodes.length > WORKFLOW_MAX_NODES) add(`a workflow can have at most ${WORKFLOW_MAX_NODES} steps`);
   if (!Array.isArray(def.edges)) add('edges must be a list');
   if (def.loops !== undefined && !Array.isArray(def.loops)) add('loops must be a list');
+  // An engineering flow's monthly budget (workflow_engineering.py budget_of): dollars and cents, 0.01 to 100,000.
+  if (def.budget !== undefined && def.budget !== null) {
+    const amount = isPlainObject(def.budget) && Object.keys(def.budget).length === 1 ? def.budget.monthly_usd : undefined;
+    const cents = typeof amount === 'number' && Number.isFinite(amount) && Math.round(amount * 100) / 100 === amount;
+    if (!cents || amount < 0.01 || amount > 100_000) add('budget is {monthly_usd}: what its runs may spend in a month, in dollars and cents from 0.01 to 100,000');
+    else if (def.schema !== 'voc-workflow/2') add('only an engineering flow has a budget');
+  }
   const types = new Map();
   for (const node of def.nodes) {
     if (!isPlainObject(node) || typeof node.id !== 'string' || !WORKFLOW_ELEMENT_ID.test(node.id)) { add('every step needs an id of 1-64 letters, digits, "_" or "-"'); continue; }
     if (types.has(node.id)) add('two steps share this id', node.id);
-    if (!WORKFLOW_NODE_TYPES.has(node.type)) add(`unknown step type '${String(node.type)}'`, node.id);
+    if (!stepTypes.has(node.type)) add(`unknown step type '${String(node.type)}'`, node.id);
     if (!isPlainObject(node.data) || typeof node.data.title !== 'string' || !node.data.title.trim()) add('every step needs a title', node.id);
     types.set(node.id, node.type);
   }
@@ -3072,6 +3655,7 @@ function checkWorkflowGraph(def, types, add) {
   for (const edge of def.edges) {
     if (!isPlainObject(edge) || !types.has(edge.source) || !types.has(edge.target)) { add('edge connects a step that does not exist', types.has(edge?.source) ? edge.source : undefined); continue; }
     if (types.get(edge.source) === 'end') add('an end step cannot have outgoing arrows', edge.source);
+    if (types.get(edge.source) === 'stop_at_pr') add('a stop at PR ends the flow: no arrow leaves it', edge.source);
     if (types.get(edge.target) === 'start') add('the start step cannot have incoming arrows', edge.target);
     if ((edge.label === 'pass' || edge.label === 'fail') && types.get(edge.source) === 'custom_llm') {
       add(`a custom step reports no pass/fail verdict, so its arrows cannot be '${edge.label}' — use a plain arrow`, edge.source);
@@ -3080,7 +3664,8 @@ function checkWorkflowGraph(def, types, add) {
     backward.get(edge.target).push(edge.source);
   }
   const starts = [...types].filter(([, type]) => type === 'start').map(([id]) => id);
-  const ends = [...types].filter(([, type]) => type === 'end').map(([id]) => id);
+  // A stop at PR ends an engineering flow too.
+  const ends = [...types].filter(([, type]) => type === 'end' || type === 'stop_at_pr').map(([id]) => id);
   if (starts.length !== 1) add('a workflow needs exactly one start step');
   if (ends.length === 0) add('a workflow needs at least one end step');
   if (starts.length !== 1 || ends.length === 0) return;
@@ -3127,22 +3712,54 @@ function storeMockWorkflow(workflowId, definition, { derivedFrom = null, builtin
 
 const currentRevision = (entry) => entry.revisions.at(-1);
 
+/** (7.52.00) Who uses a workflow: the automations that run it and the saved flows whose current revision calls it. */
+function mockUsedBy(workflowId) {
+  const automations = [...mockAgents.values()]
+    .filter((agent) => agent.workflow_id === workflowId && agent.status !== 'archived')
+    .map((agent) => ({
+      agent_id: agent.agent_id, name: agent.name, kind: agent.engineering ? 'engineering' : 'agents',
+      connection: agent.engineering?.connection ?? null, language: agent.engineering?.language ?? null,
+    }))
+    .sort((a, b) => a.name.toLowerCase().localeCompare(b.name.toLowerCase()));
+  const flows = [...mockWorkflows.values()].filter((other) => !other.archived).flatMap((other) => {
+    const pins = currentRevision(other).definition.nodes
+      .filter((node) => node.type === 'call_flow' && String(node.data?.params?.flow ?? '').startsWith(`${workflowId}@`));
+    return pins.map((node) => ({
+      workflow_id: other.workflow_id, name: currentRevision(other).definition.name, revision: Number(String(node.data.params.flow).split('@')[1]),
+    }));
+  });
+  return { automations, flows };
+}
+
 function workflowView(entry, { withDefinition = true } = {}) {
   const current = currentRevision(entry);
   return {
+    used_by: mockUsedBy(entry.workflow_id),
     workflow_id: entry.workflow_id, slug: entry.slug, name: current.definition.name,
     description: current.definition.description ?? '', revision: current.revision,
     derived_from: entry.derived_from, builtin: entry.builtin, created_at: entry.created_at,
     updated_at: current.saved_at, updated_by_username: current.saved_by_username,
     status: entry.archived ? 'archived' : 'active',
+    kind: current.definition.schema === 'voc-workflow/2' ? 'engineering' : 'agents',
+    monthly_budget_usd: current.definition.budget?.monthly_usd ?? null,
     ...(withDefinition ? { definition: structuredClone(current.definition) } : {}),
   };
 }
 
 storeMockWorkflow('wf_default', defaultWorkflowDefinition(), { builtin: true });
+// The sample engineering run's flow (mock-engineering-runs.js), so its run monitor draws its graph.
+storeMockWorkflow(SAMPLE_FLOW_ID, sampleEngineeringFlow(), { at: daysAgo(3) });
 {
   const fast = storeMockWorkflow('wf_3b9e1c0d7a42', fastWorkflowDefinition(2), { derivedFrom: 'wf_default', at: daysAgo(9) });
   fast.revisions.push({ revision: 2, saved_at: daysAgo(2), saved_by_username: 'admin-demo', definition: fastWorkflowDefinition(3) });
+}
+// The seeded engineering agents' flows, from the default engineering flow templates (agent_seed.py: each its
+// automation's flow, named for the agent, with its monthly budget).
+for (const [workflowId, templateId, name] of [[BUG_FIXER_FLOW_ID, 'bug-hunt-and-fix', 'Bug fixer workflow'],
+  [FEATURE_BUILDER_FLOW_ID, 'feature', 'Feature builder workflow'], [ISSUE_TRIAGE_FLOW_ID, 'issue-triage', 'Issue triage workflow']]) {
+  const template = ENGINEERING_TEMPLATES.find((entry) => entry.template_id === templateId);
+  storeMockWorkflow(workflowId, { ...structuredClone(template.definition), name, budget: { monthly_usd: SEEDED_MONTHLY_BUDGET_USD } },
+    { at: daysAgo(1) });
 }
 
 // ── Agents ──
@@ -3156,6 +3773,18 @@ const defaultAgentFields = () => ({
   instructions: '', personas: { fixed: [], allow_generate: true }, triggers: [],
   models: { orchestrator: null, worker: null, reviewer: null, persona: null }, output: { visibility: 'private' },
   workflow_id: 'wf_default', budget: { max_scheduled_runs_per_day: 2, max_model_calls_per_run: 150, monthly_call_cap: 5000 },
+  engineering: null, owner_username: null,
+});
+/** A seeded engineering agent (agent_seed.py): disabled, no connection or language yet. */
+// (the seeds' issue triggers, 7.50.00: Issue triage's at its triage stage; Bug fixer's and Feature builder's acting on
+// an issue once its triage says their kind; Issue triage has no reviews trigger)
+const seededEngineeringAgent = (agentId, name, description, feedbackType, workflowId, minNew, issue) => ({
+  ...defaultAgentFields(), agent_id: agentId, name, description, workflow_id: workflowId,
+  triggers: [{ kind: 'github_issue', label: 'voc-agent', trusted_authors: false, lookback_days: 7, ...issue },
+    ...(minNew === null ? [] : [{ kind: 'new_reviews', min_new: minNew, cooldown_hours: 24 }])],
+  budget: { max_scheduled_runs_per_day: 1, max_model_calls_per_run: 150, monthly_call_cap: 5000 },
+  engineering: { connection: null, language: null, feedback_type: feedbackType },
+  status: 'active', created_by: MOCK_CALLER.sub, created_at: daysAgo(1), updated_at: daysAgo(1), stats: emptyAgentStats(),
 });
 
 const mockAgents = new Map([
@@ -3180,20 +3809,122 @@ const mockAgents = new Map([
   },
   // Sparse legacy row: no stats, budget, models, personas, output or timestamps.
   { agent_id: 'ag_c0ffee123456', name: 'Legacy packaging agent', enabled: false, scope: { all: true }, triggers: [{ kind: 'schedule', every: '12h' }], workflow_id: 'wf_default' },
+  // The engineering agents the seed adds with the engineering module on (7.47.00): "Set up" on their page.
+  seededEngineeringAgent('ag_b0f1e2d3c4a5', 'Bug fixer', 'Fixes the bugs customers report: a labelled GitHub issue, or a run of bug reports, becomes a draft pull request that says "Fixes #N"', 'bug', BUG_FIXER_FLOW_ID, 5, { requires_triage: 'bug' }),
+  seededEngineeringAgent('ag_fe4b1d2c3a5e', 'Feature builder', "Builds what customers ask for: a labelled GitHub feature issue, a run of feature requests or a project's PRD becomes a draft pull request", 'feature_request', FEATURE_BUILDER_FLOW_ID, 10, { requires_triage: 'feature' }),
+  // The Issue triage automation 7.50.00 seeds (the setup guide's step 3): it classifies a labelled issue first.
+  seededEngineeringAgent('ag_17a9e5c3b2d0', 'Issue triage', 'Reads each labelled GitHub issue, classifies it (bug, feature, investigation), rates its severity and comments the triage on the issue', 'bug', ISSUE_TRIAGE_FLOW_ID, null, { stage: 'triage' }),
 ].map((agent) => [agent.agent_id, agent]));
 
-const agentView = (agent) => structuredClone(agent);
+// The setup guide's readiness fixture (mock-engineering-setup.js) reads the agents and their flows' budgets here.
+bindSetupAgents({
+  agent: (agentId) => mockAgents.get(agentId),
+  connectionStored: isStoredConnection,
+  budgetOf: (agent) => {
+    const flow = mockWorkflows.get(agent.workflow_id);
+    return flow ? currentRevision(flow).definition.budget?.monthly_usd ?? null : null;
+  },
+});
 
-function agentFieldsError(body) {
+// The agent view answers its exact Paused state (7.52.00, agents_store.agent_view): paused, paused_at, paused_by.
+const agentView = (agent) => ({ paused: false, paused_at: null, paused_by: null, ...structuredClone(agent) });
+
+/**
+ * POST /agents/<id>/pause|resume (7.52.00, agents_engineering_registry_routes._pause): only an automation that is on is
+ * paused (409 otherwise); pausing a paused one, or resuming one that is not, answers it as it is; turning it off ends
+ * its pause (routeAgentItem's disable).
+ */
+function pauseMockAgent(agent, paused) {
+  if ((agent.paused === true) === paused) return [200, { agent: agentView(agent) }];
+  if (paused && agent.enabled !== true) return [409, { success: false, error: 'only an automation that is on is paused: this one is off' }];
+  const stamp = new Date().toISOString();
+  Object.assign(agent, paused
+    ? { paused: true, paused_at: stamp, paused_by: MOCK_CALLER.username, updated_at: stamp }
+    : { paused: false, paused_at: null, paused_by: null, updated_at: stamp });
+  return [200, { agent: agentView(agent) }];
+}
+
+/** agents_handler.py's checks of an engineering agent's settings: a stored connection, a language with an image. */
+function engineeringSettingsError(engineering) {
+  if (engineering === null || engineering === undefined) return null;
+  if (!isPlainObject(engineering)) return 'engineering must be an object';
+  if (engineering.connection != null && !['storefront', 'docs-site'].includes(engineering.connection)) {
+    return 'engineering.connection names no stored repository connection: add it under Agents → Connections';
+  }
+  if (engineering.language != null && !['java', 'node', 'python', 'rust'].includes(engineering.language)) {
+    return 'engineering.language is one of java, node, python, rust';
+  }
+  return null;
+}
+
+function agentFieldsError(body, agent = null) {
   if (!isPlainObject(body)) return 'Request body must be a JSON object';
   const unknown = Object.keys(body).filter((key) => !AGENT_EDITABLE_FIELDS.includes(key));
   if (unknown.length) return `Unknown fields: ${unknown.join(', ')}`;
   if ('name' in body && (typeof body.name !== 'string' || !body.name.trim() || body.name.length > 80)) return 'name must be 1–80 characters';
   if ('workflow_id' in body && body.workflow_id !== null && !mockWorkflows.has(body.workflow_id)) return 'workflow_id does not name a workflow';
-  return null;
+  const engineering = ('engineering' in body ? body.engineering : agent?.engineering) != null;
+  if ('workflow_id' in body && body.workflow_id !== null) {
+    const v2 = currentRevision(mockWorkflows.get(body.workflow_id)).definition.schema === 'voc-workflow/2';
+    if (v2 && !engineering) return 'an engineering flow is not run by an agent without engineering settings: pick an agents workflow, or give the agent its engineering settings';
+    if (!v2 && engineering) return 'an engineering agent runs an engineering flow: pick one';
+  }
+  if (engineering && 'owner_sub' in body) return 'an engineering agent runs as the administrator who enabled it: owner_sub is not set by hand';
+  return engineeringSettingsError(body.engineering);
 }
 
-function createMockAgent(body) {
+/** An engineering agent is enabled only once it is set up (agents_handler.py _check_engineering). */
+function engineeringSetUp(agent) {
+  const settings = agent.engineering;
+  const flow = mockWorkflows.get(agent.workflow_id);
+  return Boolean(settings?.connection && settings?.language && flow && currentRevision(flow).definition.budget?.monthly_usd);
+}
+
+/** Run now of an engineering agent: an engineering run (the engineering runs mock's sample) and the agent's run. */
+function startMockEngineeringRun(agent, body) {
+  if (!engineeringSetUp(agent)) return [409, { success: false, error: NOT_SET_UP }];
+  if (activeRunOf(agent.agent_id)) return [409, { success: false, error: 'This agent already has a run in progress' }];
+  const issue = Number.isInteger(body?.issue) && body.issue > 0 ? body.issue : null;
+  // (7.58.00: the run's model for every role, as the API checks its shape; left out, each role runs its own)
+  if (body?.model !== undefined && (typeof body.model !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$/.test(body.model) || body.model.includes('//'))) {
+    return [400, { success: false, error: 'model is auto, opus, sonnet, haiku or a model id (a letter or digit, then letters, digits and ._:/-, at most 128)' }];
+  }
+  const prd = isPlainObject(body?.prd) ? { project_id: String(body.prd.project_id), document_id: String(body.prd.document_id) } : null;
+  if (prd && agent.engineering.feedback_type !== 'feature_request') {
+    return [400, { success: false, error: 'a PRD is built by a feature agent (engineering.feedback_type feature_request)' }];
+  }
+  if (!issue && !prd && agent.engineering.feedback_type !== 'bug') {
+    return [400, { success: false, error: 'a feature agent runs on an issue or a PRD: give its issue number or the PRD' }];
+  }
+  const repository = agent.engineering.connection === 'docs-site' ? 'example-group/web/docs-site' : 'example-org/storefront';
+  const run = newMockRun(agent, mockWorkflows.get(agent.workflow_id));
+  Object.assign(run, {
+    status: 'running', kind: 'engineering', engineering_run_id: SAMPLE_RUN_ID, _steps: [],
+    issue: issue === null ? null : { repository, number: issue }, prd, feedback_count: null,
+  });
+  appendRunEvent(run, { kind: 'decision', role: 'system', summary: `Engineering run ${SAMPLE_RUN_ID} started (manual)` });
+  if (agent.stats) Object.assign(agent.stats, { runs_total: agent.stats.runs_total + 1, last_run_at: run.started_at });
+  noteRunOnAgent(run);
+  return [202, { run: runView(run) }];
+}
+
+/**
+ * The agents a request reads: a workspace's own once the switch's `ownData` is on and the request names it (7.617.00,
+ * agents_store's `WS#{ws}#AGENT#…`: acme holds one, any other none, kept on the workspace until the next switch),
+ * else the deployment's. Workflows and runs stay the deployment's in the mock.
+ */
+function agentsOf(req) {
+  const workspace = ownDataWorkspace(req);
+  if (workspace === null) return mockAgents;
+  workspace.agents ??= new Map(workspace.slug === 'acme' ? [['ag_acme7d2e9f01', {
+    ...defaultAgentFields(), agent_id: 'ag_acme7d2e9f01', name: 'Trail gear returns watch', enabled: true,
+    description: 'Writes a PR/FAQ when returns of trail gear pile up.', owner_sub: MOCK_CALLER.sub, status: 'active',
+    created_by: MOCK_CALLER.sub, created_at: daysAgo(5), updated_at: daysAgo(5), stats: emptyAgentStats(),
+  }]] : []);
+  return workspace.agents;
+}
+
+function createMockAgent(agents, body) {
   if (!MOCK_AGENTS_ADMIN) return AGENTS_FORBIDDEN;
   const error = agentFieldsError(body) ?? (typeof body?.name === 'string' ? null : 'name is required');
   if (error) return [400, { success: false, error }];
@@ -3201,18 +3932,29 @@ function createMockAgent(body) {
   const agent = {
     ...defaultAgentFields(), ...body, enabled: false, workflow_id: body.workflow_id ?? 'wf_default',
     agent_id: `ag_${mockHex(12)}`, name: body.name.trim(), status: 'active',
+    // (as agents_store.create_agent: the owner named, else its creator)
+    owner_sub: body.owner_sub ?? MOCK_CALLER.sub,
     created_by: MOCK_CALLER.sub, created_at: stamp, updated_at: stamp, stats: emptyAgentStats(),
   };
-  mockAgents.set(agent.agent_id, agent);
+  agents.set(agent.agent_id, agent);
   return [201, { agent: agentView(agent) }];
 }
 
-function listMockAgents(params) {
+// GET /agents' order (agent_seed.list_order, 7.50.01): the agents that are not engineering ones by name, then the
+// engineering ones, the seeded automations first in the loop's order, then any other by name.
+const LOOP_NAMES = ['issue triage', 'bug fixer', 'feature builder'];
+function listRank(agent) {
+  if (!agent.engineering) return 0;
+  const seeded = LOOP_NAMES.indexOf(String(agent.name).trim().toLowerCase());
+  return 1 + (seeded === -1 ? LOOP_NAMES.length : seeded);
+}
+
+function listMockAgents(agents, params) {
   const includeArchived = params.get('include_archived') === 'true';
   if (includeArchived && !MOCK_AGENTS_ADMIN) return AGENTS_FORBIDDEN;
-  const items = [...mockAgents.values()]
+  const items = [...agents.values()]
     .filter((agent) => includeArchived || agent.status !== 'archived')
-    .sort((a, b) => String(a.name).toLowerCase().localeCompare(String(b.name).toLowerCase()))
+    .sort((a, b) => listRank(a) - listRank(b) || String(a.name).toLowerCase().localeCompare(String(b.name).toLowerCase()))
     .map(agentView);
   return [200, { items, count: items.length }];
 }
@@ -3227,22 +3969,38 @@ function routeAgentItem(req, agent, action, body) {
   }
   if (agent.status === 'archived') return AGENT_NOT_FOUND;
   if (req.method === 'PUT' && !action) {
-    const error = agentFieldsError(body);
+    const error = agentFieldsError(body, agent);
     if (error) return [400, { success: false, error }];
     Object.assign(agent, body, { updated_at: stamp });
     return [200, { agent: agentView(agent) }];
   }
   if (req.method === 'POST' && (action === 'enable' || action === 'disable')) {
-    Object.assign(agent, { enabled: action === 'enable', updated_at: stamp });
+    const enabling = action === 'enable';
+    if (enabling && agent.engineering && !engineeringSetUp(agent)) return [400, { success: false, error: NOT_SET_UP }];
+    // (7.50.00: an engineering agent's Enable waits for the readiness checks a run needs: 409 with the failing ones)
+    const refused = enabling && agent.engineering && !agent.enabled ? readinessRefusal(agent) : null;
+    if (refused) return refused;
+    // An engineering agent runs as the administrator who enabled it (or who enables it while it has no owner); any
+    // other agent with no owner takes them too (agents_handler.py _owner_when_turned_on, 7.462.00).
+    const engineeringRunsAs = enabling && agent.engineering && (!agent.enabled || !agent.owner_sub)
+      ? { owner_sub: MOCK_CALLER.sub, owner_username: 'admin-demo' } : {};
+    const adopted = enabling && !agent.engineering && !agent.owner_sub ? { owner_sub: MOCK_CALLER.sub } : {};
+    const runsAs = { ...engineeringRunsAs, ...adopted };
+    // (turning it off ends a pause)
+    const unpaused = enabling ? {} : { paused: false, paused_at: null, paused_by: null };
+    Object.assign(agent, { enabled: enabling, updated_at: stamp, ...runsAs, ...unpaused });
     return [200, { agent: agentView(agent) }];
   }
-  if (req.method === 'POST' && action === 'run') return startMockRun(agent);
+  if (req.method === 'POST' && (action === 'pause' || action === 'resume')) return pauseMockAgent(agent, action === 'pause');
+  if (req.method === 'POST' && action === 'run') {
+    return agent.engineering ? startMockEngineeringRun(agent, body) : startMockRun(agent);
+  }
   return [405, { success: false, error: 'Method not allowed' }];
 }
 
 // ── Runs: a scripted journal, released one workflow step per events poll ──
 const mockAgentRuns = new Map(); // run_id → run (+ internal _events, _steps, _cursor)
-const RUN_VIEW_KEYS = ['run_id', 'agent_id', 'status', 'trigger', 'trigger_detail', 'started_at', 'finished_at', 'project_id', 'current_node_id', 'model_calls', 'error', 'workflow_id', 'workflow_revision', 'needs_human', 'decision'];
+const RUN_VIEW_KEYS = ['run_id', 'agent_id', 'status', 'trigger', 'trigger_detail', 'started_at', 'finished_at', 'project_id', 'current_node_id', 'model_calls', 'error', 'workflow_id', 'workflow_revision', 'kind', 'engineering_run_id', 'issue', 'prd', 'feedback_count', 'needs_human', 'decision'];
 const RUN_DECISIONS = ['accept', 'another_round', 'stop'];
 // `actions`: what an admin may still decide — only on an undecided needs_human run.
 const runView = (run) => ({
@@ -3365,7 +4123,7 @@ function startMockRun(agent) {
 }
 
 // ag_8a2f4b6c1d0e's last run stopped for a person: the personas did not agree
-// on the PR/FAQ within the loop's rounds (decide it on /agents/ag_8a2f4b6c1d0e?tab=runs).
+// on the PR/FAQ within the loop's rounds (decide it on /agents/ag_8a2f4b6c1d0e/runs).
 {
   const agent = mockAgents.get('ag_8a2f4b6c1d0e');
   const workflow = mockWorkflows.get('wf_3b9e1c0d7a42');
@@ -3422,13 +4180,14 @@ function routeAgentRuns(req, url, agent, rest, body) {
   if (!run || run.agent_id !== agent.agent_id) return RUN_NOT_FOUND;
   if (req.method === 'GET' && !sub) return [200, { run: runView(run) }];
   if (req.method === 'GET' && sub === 'events') {
-    advanceMockRun(run);
+    if (run.kind !== 'engineering') advanceMockRun(run);   // (an engineering run moves on its run monitor)
     const after = Math.max(Number(url.searchParams.get('after')) || 0, 0);
     const items = run._events.filter((e) => e.seq > after).slice(0, 200);
     return [200, { items, next_after: items.length ? items.at(-1).seq : after }];
   }
   if (req.method === 'POST' && sub === 'cancel') {
     if (!MOCK_AGENTS_ADMIN) return AGENTS_FORBIDDEN;
+    if (run.kind === 'engineering') return [409, { success: false, error: 'This is an engineering run: stop it from its run monitor' }];
     if (!ACTIVE_RUN_STATUSES.has(run.status)) return [409, { success: false, error: 'This run has already finished' }];
     finishMockRun(run, 'cancelled');
     appendRunEvent(run, { kind: 'decision', role: 'system', summary: 'Run cancelled by an admin' });
@@ -3440,16 +4199,17 @@ function routeAgentRuns(req, url, agent, rest, body) {
 
 function routeAgents(req, url, body) {
   const [, agentId, action, ...rest] = url.pathname.split('/').filter(Boolean).map(decodeURIComponent);
+  const agents = agentsOf(req);
   if (!agentId) {
-    if (req.method === 'GET') return listMockAgents(url.searchParams);
-    if (req.method === 'POST') return createMockAgent(body);
+    if (req.method === 'GET') return listMockAgents(agents, url.searchParams);
+    if (req.method === 'POST') return createMockAgent(agents, body);
     return [405, { success: false, error: 'Method not allowed' }];
   }
-  const agent = mockAgents.get(agentId);
+  const agent = agents.get(agentId);
   const hidden = !agent || (agent.status === 'archived' && !MOCK_AGENTS_ADMIN);
   if (hidden) return AGENT_NOT_FOUND;
   if (action === 'runs') return routeAgentRuns(req, url, agent, rest, body);
-  if (rest.length || (action && !['enable', 'disable', 'run'].includes(action))) return [404, { success: false, error: 'Not found' }];
+  if (rest.length || (action && !['enable', 'disable', 'pause', 'resume', 'run'].includes(action))) return [404, { success: false, error: 'Not found' }];
   return routeAgentItem(req, agent, action, body);
 }
 
@@ -3470,6 +4230,14 @@ function saveMockWorkflow(entry, body) {
   if (errors.length) return [400, { success: false, error: 'The workflow is not valid', valid: false, errors }];
   if (entry.builtin) return [409, { success: false, error: 'The built-in workflow is read-only; duplicate it to edit' }];
   if (expected !== currentRevision(entry).revision) return [409, { success: false, error: 'The workflow was changed by someone else; reload and retry' }];
+  if (body.definition.schema !== currentRevision(entry).definition.schema) {
+    return [400, { success: false, error: 'a workflow keeps its kind: save an engineering flow as a new workflow, not over an agents one (or the other way round)' }];
+  }
+  // (7.52.00) A flow other automations run is saved only with confirm_shared (agents_handler save_workflow).
+  const usedBy = mockUsedBy(entry.workflow_id);
+  if (body.confirm_shared !== true && usedBy.automations.some((user) => user.agent_id !== body.agent_id)) {
+    return [409, { success: false, error: 'other automations run this flow: saving changes each of them from its next run. Save again with confirm_shared: true to change them all', code: 'shared_flow', used_by: usedBy }];
+  }
   entry.revisions.push({ revision: expected + 1, saved_at: new Date().toISOString(), saved_by_username: MOCK_CALLER.username, definition: structuredClone(body.definition) });
   entry.slug = slugifyWorkflow(body.definition.name);
   return [200, { workflow: workflowView(entry) }];
@@ -3517,11 +4285,29 @@ function routeWorkflowItem(req, entry, action, body) {
     definition.name = typeof body?.name === 'string' ? body.name : `${definition.name} (copy)`.slice(0, 120);
     return createMockWorkflowFrom(definition, entry.workflow_id);
   }
+  if (key === 'GET expanded') return expandMockWorkflow(entry);
   if (key === 'GET export') {
     const current = currentRevision(entry);
     return [200, { ...structuredClone(current.definition), exported_from: { workflow_id: entry.workflow_id, revision: current.revision, slug: entry.slug } }];
   }
   return [405, { success: false, error: 'Method not allowed' }];
+}
+
+/** `GET /workflows/{id}/expanded` (7.52.00): the current revision with each call's steps as `<call>.<child>` steps. */
+function expandMockWorkflow(entry) {
+  const definition = structuredClone(currentRevision(entry).definition);
+  if (definition.schema !== 'voc-workflow/2') return [400, { success: false, error: 'an agents workflow calls no flow: only an engineering flow is expanded' }];
+  const expansion = [];
+  const nodes = definition.nodes.flatMap((node) => {
+    if (node.type !== 'call_flow') return [node];
+    const [childId, revision] = String(node.data?.params?.flow ?? '').split('@');
+    const child = mockWorkflows.get(childId);
+    if (!child) return [node];
+    expansion.push({ step: node.id, flow: childId, revision: Number(revision) });
+    return currentRevision(child).definition.nodes.filter((each) => each.type !== 'start' && each.type !== 'end')
+      .map((each) => ({ ...each, id: `${node.id}.${each.id}` }));
+  });
+  return [200, { workflow_id: entry.workflow_id, revision: currentRevision(entry).revision, definition: { ...definition, nodes }, expansion, calls: expansion.length, steps: nodes.length }];
 }
 
 /** `GET /workflows/{id}/revisions/{revision}`: one saved revision (agents_handler.get_workflow_revision). */
@@ -3549,6 +4335,11 @@ function routeWorkflows(req, url, body) {
     const items = [builtin, ...stored].map((entry) => workflowView(entry, { withDefinition: false }));
     return [200, { items, count: items.length }];
   }
+  if (req.method === 'GET' && workflowId === 'templates' && !action) {
+    // GET /workflows/templates (agents_handler.list_workflow_templates): administrators only.
+    if (!MOCK_AGENTS_ADMIN) return AGENTS_FORBIDDEN;
+    return [200, { items: ENGINEERING_TEMPLATES, count: ENGINEERING_TEMPLATES.length }];
+  }
   if (req.method === 'POST' && workflowId === 'validate' && !action) {
     const errors = validateWorkflowDefinition(body?.definition);
     // Methodology warnings only for a valid graph (agents_handler validate, shared/workflow_methodology.py).
@@ -3564,9 +4355,22 @@ function routeWorkflows(req, url, body) {
 
 const AGENTS_WORKFLOWS_ROUTE = /^\/(agents|workflows)(\/.*)?$/;
 
+/** The move's 409 for a call naming no workspace (lambda/shared/deployment_freeze.py `workspace_required`). */
+const MOVED_WORKSPACE_REQUIRED = 'This deployment has moved into its default workspace: open a workspace first.';
+
+/** Once the mock deployment has moved into default (mock-workspaces.js), an agents or workflows write naming no
+ *  workspace is refused, as slice A's middleware refuses it; a cancel stays shared there (`SHARED_AFTER_THE_MOVE`). */
+function refusedAfterTheMove(req, url) {
+  return isDeploymentMoved() && req.method !== 'GET' && !named(req) && !url.pathname.endsWith('/cancel');
+}
+
 function handleAgentsWorkflowsRoutes(req, res, url, send) {
   const match = url.pathname.match(AGENTS_WORKFLOWS_ROUTE);
   if (!match) return false;
+  if (refusedAfterTheMove(req, url)) {
+    send(409, { success: false, error: MOVED_WORKSPACE_REQUIRED, code: 'workspace_required' });
+    return true;
+  }
   collectJson(req, res, (body) => {
     const result = match[1] === 'agents' ? routeAgents(req, url, body) : routeWorkflows(req, url, body);
     send(result[0], result[1]);
@@ -3580,8 +4384,11 @@ const server = http.createServer((req, res) => {
   // PATCH is used by prioritization ballots and row edits; without it the
   // browser's preflight rejects them before they reach this server.
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, PATCH, DELETE, OPTIONS');
-  // If-None-Match: the Documents Library's presigned PUT (written once, mock-library.js).
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, If-None-Match');
+  // X-Workspace-Id: the current workspace, sent on every call inside one (mock-workspaces.js). If-None-Match: the
+  // Documents Library's presigned PUT (written once, mock-library.js). x-amz-checksum-sha256: a product source's
+  // PDF, DOCX or PPTX PUT (its signed checksum, 7.104.00). X-Board-Workspace: a workspace's public board page
+  // (mock-boards.js, 7.514.00).
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-Workspace-Id, X-Board-Workspace, If-None-Match, x-amz-checksum-sha256');
   res.setHeader('Content-Type', 'application/json');
 
   if (req.method === 'OPTIONS') {
@@ -3619,7 +4426,7 @@ const server = http.createServer((req, res) => {
 
   // Unified AI assistant: AG-UI SSE stream and per-user sessions.
   if (key === 'POST /chat/stream') {
-    collectJson(req, res, (body) => handleAssistantStream(body, res));
+    collectJson(req, res, (body) => handleAssistantStream(body, res, req));
     return;
   }
   const sessionMatch = url.pathname.match(/^\/chat\/conversations\/([^/]+)$/);
@@ -3696,9 +4503,16 @@ const server = http.createServer((req, res) => {
     withEditableProject(projectDocumentsMatch[1], (detail, body) => {
       // prfaq / prd = written by hand from the blank template (shared/human_documents.py).
       const handWritten = body.document_type === 'prfaq' || body.document_type === 'prd';
+      // A saved persona focus group (shared/focus_group_documents.py): always synthetic, its cited reviews its lineage.
+      const focusGroup = body.document_type === 'focus_group';
+      const derivation = focusGroup && body.derivation && typeof body.derivation === 'object' ? body.derivation : null;
       const document = {
         document_id: `doc_${Date.now()}`,
-        document_type: handWritten ? body.document_type : 'custom',
+        document_type: handWritten || focusGroup ? body.document_type : 'custom',
+        ...(focusGroup ? {
+          synthetic: true, derivation: { kind: 'focus_group', ...derivation },
+          input_feedback_ids: Array.isArray(derivation?.feedback_ids) ? derivation.feedback_ids : [],
+        } : {}),
         title: typeof body.title === 'string' ? body.title : 'Untitled',
         content: typeof body.content === 'string' && body.content !== ''
           ? body.content
@@ -3720,6 +4534,9 @@ const server = http.createServer((req, res) => {
     if (detail && projectAccess(projectId).can_view) {
       sendJson(res, 200, {
         ...detail, project: decorateProject(detail.project, { withMembers: true }), methodology: projectMethodology(detail),
+        // Each document's list section and a prototype's pin form, computed on read and never stored
+        // (lambda/shared/document_sections.py, prototype_pins.py pin_form_view).
+        documents: detail.documents.map((document) => ({ ...document, section: mockDocumentSection(document.document_type), ...pinFormView(document) })),
       });
     } else {
       sendJson(res, 404, { error: 'Project not found' });
@@ -3783,6 +4600,8 @@ const server = http.createServer((req, res) => {
             context[field] = body[field];
           }
         }
+        // field_meta: the form's saves are a person's (7.104.00; GET …/product-proposals/latest answers it).
+        markPersonFields(projectId, body, MOCK_CALLER.sub);
         sendJson(res, 200, { context });
       });
       return;
@@ -3793,7 +4612,8 @@ const server = http.createServer((req, res) => {
 
   // Product docs: list / presigned upload / delete (issue #179). The
   // "presigned URL" points back at this mock (/mock-upload/...), where the
-  // PUT flips the doc from pending to ready.
+  // PUT flips the doc from pending to ready. The 7.104.00 source routes (links,
+  // answers, …/uploaded, …/refresh) are mock-product-sources.js's.
   const productDocsMatch = url.pathname.match(/^\/projects\/([^/]+)\/product-docs(?:\/([^/]+))?$/);
   if (productDocsMatch) {
     const projectId = productDocsMatch[1];
@@ -3804,6 +4624,7 @@ const server = http.createServer((req, res) => {
     }
     const docs = mockProductDocs[projectId] ?? (mockProductDocs[projectId] = []);
     if (req.method === 'GET' && !docSegment) {
+      advanceProductDocs(docs);
       sendJson(res, 200, { docs });
       return;
     }
@@ -3813,19 +4634,30 @@ const server = http.createServer((req, res) => {
           sendJson(res, 400, { success: false, error: 'filename is required' });
           return;
         }
+        const contentType = typeof body.content_type === 'string' ? body.content_type : 'application/octet-stream';
+        // A PDF, DOCX or PPTX declares its SHA-256 (hex), which the server signs into the PUT as S3's checksum header
+        // (api/product_context.py create_upload_url); without one it is refused.
+        const sha256 = typeof body.sha256 === 'string' && /^[0-9a-fA-F]{64}$/.test(body.sha256) ? body.sha256.toLowerCase() : null;
+        if (isTwinRead(contentType) && sha256 === null) {
+          sendJson(res, 400, { success: false, error: 'sha256 must be 64 hexadecimal characters' });
+          return;
+        }
         const docId = nextMockId('doc');
-        docs.push({
+        // Every source carries the nine 7.104.00 fields (mock-product-sources.js productDocRow).
+        docs.push(productDocRow({
           doc_id: docId, filename: body.filename,
-          content_type: typeof body.content_type === 'string' ? body.content_type : 'application/octet-stream',
+          content_type: contentType,
           size_bytes: Number.isFinite(body.size_bytes) ? body.size_bytes : 0,
-          status: 'pending', error: null, extracted_chars: 0,
-          created_at: new Date().toISOString(),
-        });
+          status: 'pending',
+        }));
+        const checksum = isTwinRead(contentType) && sha256 !== null
+          ? { 'x-amz-checksum-sha256': Buffer.from(sha256, 'hex').toString('base64') }
+          : {};
         res.writeHead(200);
         res.end(JSON.stringify({
           doc_id: docId,
           presigned_url: `http://${req.headers.host}/mock-upload/${projectId}/${docId}`,
-          headers: { 'Content-Type': typeof body.content_type === 'string' ? body.content_type : 'application/octet-stream' },
+          headers: { 'Content-Type': contentType, ...checksum },
         }));
       });
       return;
@@ -3856,8 +4688,13 @@ const server = http.createServer((req, res) => {
         sendJson(res, 404, { success: false, error: 'Upload target not found' });
         return;
       }
-      doc.status = 'ready';
-      doc.extracted_chars = bytes; // bytes ≈ chars is close enough for a mock
+      // A PDF, DOCX or PPTX waits for its POST …/uploaded (the twin reads it, mock-product-sources.js); MD, TXT
+      // and images are read by the S3 extractor, which the PUT stands for here.
+      if (!isTwinRead(doc.content_type)) {
+        doc.status = 'ready';
+        doc.extracted_chars = bytes; // bytes ≈ chars is close enough for a mock
+        doc.method = doc.content_type.startsWith('image/') ? 'model' : 'text';
+      }
       sendJson(res, 200, { success: true });
     });
     return;
@@ -3904,7 +4741,7 @@ const server = http.createServer((req, res) => {
 
   // User admin by username (issue #177). Exact-key routes ('GET /users',
   // 'POST /users') win; unknown usernames 404 like the real API.
-  const userMatch = url.pathname.match(/^\/users\/([^/]+)(?:\/(group|reset-password|enable|disable))?$/);
+  const userMatch = url.pathname.match(/^\/users\/([^/]+)(?:\/(group|reset-password|enable|disable|platform-admin))?$/);
   if (userMatch && !(key in handlers)) {
     const username = decodeURIComponent(userMatch[1]);
     const action = userMatch[2];
@@ -3950,7 +4787,7 @@ const server = http.createServer((req, res) => {
           return;
         }
       }
-      const result = scopedMetric(key, handler(parsedBody, url.searchParams), {
+      const result = scopedMetric(key, handler(parsedBody, url.searchParams, req), {
         categoryCounts: handlers['GET /metrics/categories']().categories,
         searchParams: url.searchParams,
       });
@@ -3968,11 +4805,19 @@ const server = http.createServer((req, res) => {
   }
 });
 
-const PORT = Number(process.env.PORT) || 3001;
+// The fake voice session's WebSocket (mock-voice.js, 7.69.00); any other upgrade is refused.
+server.on('upgrade', (req, socket) => {
+  if (!handleVoiceUpgrade(req, socket)) socket.destroy();
+});
+
+// PORT unset, empty or not a number: 3001. PORT=0: any free port, which the ready line below names (the mock tests use it, so no port is
+// chosen first and bound later, the gap another process could take it in).
+const PORT = process.env.PORT === '0' ? 0 : Number(process.env.PORT) || 3001;
 // Loopback only: this dev mock has no authentication (every caller is an admin),
 // so it must never be reachable from other machines on the network.
 const HOST = '127.0.0.1';
 server.listen(PORT, HOST, () => {
-  console.log(`Mock API server running at http://localhost:${PORT} (bound to ${HOST})`);
+  const { port } = server.address();
+  console.log(`Mock API server running at http://localhost:${port} (bound to ${HOST})`);
   console.log('Use this URL in the frontend Settings page');
 });

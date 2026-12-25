@@ -21,12 +21,13 @@ async function handedForm() {
 const railButton = (name: RegExp) => within(screen.getByRole('group', { name: 'Goals' })).getByRole('button', { name })
 
 describe('TemplatePicker', () => {
-  it('starts with "Describe your form", then the twelve templates under All, with each goal and its count', () => {
+  it('starts with "Describe your form", then the fourteen templates under All, with each goal and its count', () => {
     renderPicker()
     expect(screen.getByRole('textbox', { name: 'Describe your form' })).toBeInTheDocument()
-    expect(screen.getAllByTestId(/^template-/)).toHaveLength(12)
-    expect(railButton(/^All\s*12$/)).toHaveAttribute('aria-pressed', 'true')
-    expect([railButton(/^Loyalty\s*3$/), railButton(/^Drop-offs\s*3$/), railButton(/^Product\s*4$/), railButton(/^Onboarding\s*1$/)]).toHaveLength(4)
+    expect(screen.getAllByTestId(/^template-/)).toHaveLength(14)
+    expect(railButton(/^All\s*14$/)).toHaveAttribute('aria-pressed', 'true')
+    expect([railButton(/^Loyalty\s*3$/), railButton(/^Drop-offs\s*3$/), railButton(/^Product\s*4$/), railButton(/^Onboarding\s*1$/),
+      railButton(/^Events\s*1$/), railButton(/^This app\s*1$/)]).toHaveLength(6)
   })
 
   it('shows only the templates of the goal picked', async () => {
@@ -80,6 +81,14 @@ describe('TemplatePicker', () => {
     expect(within(preview).getByRole('heading', { name: 'Switching back to the old interface' })).toBeInTheDocument()
     expect(within(preview).getByText('If the answer includes any of “A function I use is missing” → 2 · Which function is missing?')).toBeInTheDocument()
     expect(within(preview).getByText('Otherwise → 3 · Which task are you working on right now?')).toBeInTheDocument()
+  })
+
+  it("lists a question whose headline recalls a value with it as [id] (Q5, 7.71.03)", async () => {
+    const user = userEvent.setup()
+    renderPicker()
+    await user.click(screen.getByTestId('template-workshop'))
+    const preview = screen.getByRole('complementary', { name: 'Preview' })
+    expect(within(preview).getByText('How valuable was [event] for your work?')).toBeInTheDocument()
   })
 
   it('opens the builder with the template as an unsaved form, Off, in the "Create in" language', async () => {

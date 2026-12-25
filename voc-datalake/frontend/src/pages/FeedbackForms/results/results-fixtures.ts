@@ -5,7 +5,7 @@ import type { LinkHealth } from '../../../api/feedbackFormsV2Results'
 import type { FormV2, MatrixQuestion } from '../model/formsV2'
 import { blankForm } from '../test/blankForm'
 
-/** A workshop's phases rated on one scale, scored 1 to 4, its headline recalling the `event` hidden field. */
+/** A workshop's phases rated on one scale, scored 1 to 4 (7.61.00), its headline recalling the `event` hidden field. */
 export const PHASES: MatrixQuestion = {
   id: 'q_phases', type: 'matrix', headline: { en: 'How was each part of {{event|the workshop}}?' }, required: true,
   rows: [{ code: 'intro', label: { en: 'Introduction' } }, { code: 'lab', label: { en: 'Hands-on lab' } }],

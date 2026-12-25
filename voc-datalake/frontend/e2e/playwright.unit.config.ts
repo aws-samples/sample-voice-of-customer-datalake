@@ -9,8 +9,10 @@ import path from 'node:path'
 import { defineConfig } from '@playwright/test'
 import { browserUserAgent, pinRunTag } from './lib/trafficTag'
 
-process.env['E2E_API'] ??= 'https://api.unit.example/v1'
-const OUT = process.env['E2E_OUT'] ??= fs.mkdtempSync(path.join(os.tmpdir(), 'voc-e2e-unit-'))
+// Always these, whatever the shell exported: an e2e session's real E2E_API or E2E_OUT must never reach the offline
+// checks (validate.sh runs them in whichever shell calls it).
+process.env['E2E_API'] = 'https://api.unit.example/v1'
+const OUT = process.env['E2E_OUT'] = fs.mkdtempSync(path.join(os.tmpdir(), 'voc-e2e-unit-'))
 process.env['E2E_RUN_ID'] ??= 'unit-1'
 pinRunTag()
 

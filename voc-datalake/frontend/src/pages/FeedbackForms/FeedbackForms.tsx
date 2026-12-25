@@ -1,9 +1,9 @@
 /**
- * @fileoverview The Feedback Forms pages (7.04.00, the forms builder): the list, the template picker and the
+ * @fileoverview The Feedback Forms pages (7.55.00, the forms builder): the list, the template picker and the
  * builder, as paths this page reads itself (builder/builderPaths.ts):
  * `/feedback-forms`, `/feedback-forms/new`, `/feedback-forms/new/<tab>` (an unsaved new form) and
- * `/feedback-forms/<id>/<tab>[/…]`. `/feedback-forms/<id>/preview` goes on to the builder's Questions tab (the
- * preview window, preview/previewChannel.ts, is the full-size preview).
+ * `/feedback-forms/<id>/<tab>[/…]`. The old full-screen preview's `/feedback-forms/<id>/preview` goes on to the
+ * builder's Questions tab (the preview window replaced it, 7.55.01).
  *
  * @module pages/FeedbackForms
  */

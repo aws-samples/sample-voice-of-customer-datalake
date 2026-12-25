@@ -3,7 +3,8 @@
 One reference, one page, one browser session of at most ``SESSION_SECONDS``:
 
 1. the reference row is read; anything but a pending/ready/error ``website`` row is skipped;
-2. its URL is re-checked with the SSRF guard (``shared.url_policy.validate_url``, https only);
+2. its URL is re-checked with the public-only guard (``shared.url_policy.require_public``, https only; the guard a
+   product source's link takes too);
 3. a tab navigates to it and waits (bounded) for the page to settle;
 4. the FINAL URL after navigation and redirects is checked again the same way — a page that
    ended on a private, loopback or non-http(s) address is refused and nothing it showed is read;
@@ -34,8 +35,9 @@ One reference, one page, one browser session of at most ``SESSION_SECONDS``:
    preview_key, svg_preview_key?, backdrop?}``; a raster file downloaded in 6b (≤ 5 MB, PNG/JPEG/WebP by its bytes)
    is stored as a PREVIEW when it is ≤ 1 MB (``shared.design_logo.store_preview``), drawn smaller first when over
    it (``raster_logo``). Either way the key is ``company-context/design/logo_preview_<ref id>.<ext>``;
-   the icons go to ``company-context/design/icons_<ref id>/`` and are recorded as ``extracted_design.icons``.
-   Those two prefixes are the only S3 writes this worker may do.
+   the icons go to ``company-context/design/icons_<ref id>/`` and are recorded as ``extracted_design.icons``;
+   for a workspace's event (7.322.00) both are under its own ``ws/{ws}/company-context/design/``.
+   Those two prefixes, the deployment's and one workspace's, are the only S3 writes this worker may do.
 
 ``fetched_at`` is stamped when the read finishes, ready or error.
 
@@ -75,7 +77,8 @@ from shared.css_tokens import custom_properties, tokens_from_css
 from shared.logging import logger
 from shared.tailwind_components import Theme
 from shared.timestamps import now_iso
-from shared.url_policy import validate_url
+from shared.url_policy import NotPublicURLError, require_public
+from shared.ws_repo import WorkspaceScope
 
 #: The managed browser session lives at most this long (seconds) — one page.
 SESSION_SECONDS: Final = 120
@@ -119,6 +122,13 @@ class CaptureDeps:
     sleep: Callable[[float], None] = field(default_factory=lambda: time.sleep)
     clock: Callable[[], float] = field(default_factory=lambda: time.monotonic)
     now: Callable[[], str] = field(default_factory=lambda: now_iso)
+    #: Whether a workspace is active (shared/ws_repo.py ``WorkspaceStatusCheck``): a workspace's capture runs only while
+    #: it is, as every writer of a workspace's data. None, never handed one: a workspace's event is skipped.
+    workspace_active: Callable[[WorkspaceScope], bool] | None = None
+
+
+#: shared/design_references.py's, the one rule of every design worker (the settings worker's too).
+workspace_may_be_written = design_references.workspace_may_be_written
 
 
 @dataclass
@@ -134,20 +144,13 @@ class CapturedPage:
 
 # ── The page ────────────────────────────────────────────────────────────────
 
-#: Schemes a URL may have: the configured page must be https; where it ends up may be http(s) (no file:, data:, chrome:).
-_START_SCHEMES: Final = ('https://',)
-_FINAL_SCHEMES: Final = ('https://', 'http://')
-
-
 def _require_public(url: str, *, final: bool) -> None:
-    """The SSRF guard: a public address with an allowed scheme, else CaptureError naming why."""
-    where = 'The page ended on an address that is not allowed' if final else 'This address is not allowed'
-    code = 'final_url_not_allowed' if final else 'url_not_allowed'
-    if not url.startswith(_FINAL_SCHEMES if final else _START_SCHEMES):
-        raise CaptureError(f'{where} (only public https pages can be read)', reason=code)
-    is_valid, reason = validate_url(url)
-    if not is_valid:
-        raise CaptureError(f'{where} ({reason})', reason=code)
+    """The public-only guard (``shared.url_policy.require_public``), its refusal a CaptureError with the same words
+    and reason code."""
+    try:
+        require_public(url, final=final)
+    except NotPublicURLError as exc:
+        raise CaptureError(str(exc), reason=exc.reason) from exc
 
 
 class _Tab:
@@ -326,8 +329,9 @@ def with_page_logo(design: dict | None, logo: PageLogo) -> dict | None:
     return without
 
 
-def _target(deps: CaptureDeps, ref_id: object) -> dict | None:
-    item = company_context.get_reference(deps.table, ref_id)
+def _target(deps: CaptureDeps, ref_id: object, workspace: WorkspaceScope | None) -> dict | None:
+    """The website reference to capture, read in the scope the event names (another scope's id reads as none)."""
+    item = company_context.get_reference(deps.table, ref_id, workspace=workspace)
     if not item or item.get('kind') != 'website' or item.get('status') not in PROCESSABLE_STATUSES:
         return None
     return item
@@ -360,7 +364,7 @@ def page_host(url: str) -> str:
         return ''
 
 
-def _read(item: dict, deps: CaptureDeps, trace: _Trace) -> tuple[str, dict | None]:
+def _read(item: dict, deps: CaptureDeps, trace: _Trace, workspace: WorkspaceScope | None) -> tuple[str, dict | None]:
     url = str(item.get('url') or '')
     _require_public(url, final=False)
     try:
@@ -374,31 +378,45 @@ def _read(item: dict, deps: CaptureDeps, trace: _Trace) -> tuple[str, dict | Non
                            reason=f'browser_{type(exc).__name__}') from exc
     summary, design = design_from_page(page, deps)
     ref_id = str(item['id'])
-    design = stored_logo(design, page.logo.rendered, ref_id, deps.s3, deps.bucket)
+    # Every copy in the reference's scope (a workspace's under its ``ws/{ws}/``, since part 2b).
+    design = stored_logo(design, page.logo.rendered, ref_id, deps.s3, deps.bucket, workspace=workspace)
     design = design_logo.store_preview(design, ref_id, deps.s3, deps.bucket, deps.logo_fetch, page.logo.downloaded,
-                                       page.logo.refused_url)
+                                       page.logo.refused_url, workspace=workspace)
     design = with_pick_record(design, page.logo)
-    return summary, with_icons(design, page, ref_id, deps)
+    return summary, with_icons(design, page, ref_id, deps, workspace)
 
 
-def with_icons(design: dict | None, page: CapturedPage, ref_id: str, deps: CaptureDeps) -> dict | None:
-    """``design`` with the page's icons stored and recorded as ``icons`` (local entries; none = no key)."""
+def with_icons(design: dict | None, page: CapturedPage, ref_id: str, deps: CaptureDeps,
+               workspace: WorkspaceScope | None) -> dict | None:
+    """``design`` with the page's icons stored in the reference's scope and recorded as ``icons`` (local entries;
+    none = no key)."""
     if not isinstance(design, dict):
         return design
-    entries = design_icons.store_icons(page.icons, ref_id, deps.s3, deps.bucket)
+    entries = design_icons.store_icons(page.icons, ref_id, deps.s3, deps.bucket, workspace=workspace)
     return {**design, 'icons': entries} if entries else design
 
 
 def run_capture(event: dict, deps: CaptureDeps) -> dict:
-    """Capture one website reference and record the outcome; never raises for a page problem."""
-    item = _target(deps, event.get('ref_id'))
+    """Capture one website reference and record the outcome, in the scope its event names (``workspace_id``, written
+    by the settings API from the request's resolved membership; none: the deployment's); never raises for a page
+    problem. An event whose workspace field names no workspace, or a reference not in that scope, is skipped."""
+    try:
+        # Its Bedrock calls (the vision summary, the logo pick) and log lines are counted to that scope.
+        workspace = design_references.attributed_event_scope(event)
+    except ValueError:
+        logger.warning('Design capture skipped (the event names no valid workspace)')
+        return {'status': 'skipped'}
+    if not workspace_may_be_written(workspace, deps.workspace_active):
+        logger.info('Design capture skipped (the workspace is not active)')
+        return {'status': 'skipped'}
+    item = _target(deps, event.get('ref_id'), workspace)
     if item is None:
         logger.info('Design capture skipped (missing, archived or not a website)')
         return {'status': 'skipped'}
     ref_id = str(item['id'])
     trace = _Trace()
     try:
-        summary, design = _read(item, deps, trace)
+        summary, design = _read(item, deps, trace, workspace)
         outcome = design_references.ready_outcome(summary, design, deps.now())
     except CaptureError as exc:
         trace.failed(exc.reason, exc.http_status)
@@ -410,7 +428,7 @@ def run_capture(event: dict, deps: CaptureDeps) -> dict:
         logger.warning(f'Design capture failed: {type(exc).__name__}')
         trace.failed(f'unexpected_{type(exc).__name__}')
         outcome = design_references.error_outcome('The page could not be processed; try Fetch again later', deps.now())
-    design_references.record_outcome(deps.table, ref_id, outcome, str(outcome['fetched_at']))
+    design_references.record_outcome(deps.table, ref_id, outcome, str(outcome['fetched_at']), workspace=workspace)
     logger.info('Design capture finished', extra={'status': outcome['status'], 'ref_id': ref_id,
                                                   'host': page_host(str(item.get('url') or '')), **trace.log_fields()})
     return {'status': outcome['status']}

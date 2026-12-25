@@ -6,14 +6,28 @@ import os
 from unittest.mock import ANY, patch
 
 import pytest
+from admin_live import a_live_project_for_admins  # noqa: F401  (autouse: a live project for admins, 7.197.00)
 from handler_events_fixtures import call_route
 
 from projects_handler import lambda_handler
+from shared.test.deployment_tables import empty_deployment_tables  # noqa: F401 - a fixture, by its name
+
+pytestmark = pytest.mark.usefixtures('empty_deployment_tables')
 
 # The handler passes the gate's Caller through; its shape is pinned in
 # test_project_permissions.py, so these routing tests only check it is passed.
 ANY_CALLER = ANY
 
+
+
+def _run_document_post(event, lambda_context):
+    """``event`` through the handler with the job store, the no-feedback check and the generator's invoke doubled:
+    the response and the job-creation and invoke mocks, so a refusal can assert nothing was started."""
+    with patch('projects_handler.create_job', return_value=('job-1', {})) as mock_create_job, \
+            patch('projects_handler.ensure_document_feedback'), \
+            patch('projects_handler.invoke_lambda_async') as mock_invoke:
+        response = lambda_handler(event, lambda_context)
+    return response, mock_create_job, mock_invoke
 
 
 def _post_document_with_raw_body(api_gateway_event, lambda_context, raw_body):
@@ -30,11 +44,7 @@ def _post_document_with_raw_body(api_gateway_event, lambda_context, raw_body):
         path_params={'project_id': 'proj-123'},
     )
     event['body'] = raw_body
-
-    with patch('projects_handler.create_job', return_value=('job-1', {})) as mock_create_job, \
-            patch('projects_handler.invoke_lambda_async') as mock_invoke:
-        response = lambda_handler(event, lambda_context)
-    return response, mock_create_job, mock_invoke
+    return _run_document_post(event, lambda_context)
 
 class TestValidatePersonaCount:
     """Tests for validate_persona_count helper function."""
@@ -145,7 +155,7 @@ class TestGetProjectEndpoint:
             path_params={'project_id': 'proj-123'},
         )
 
-        mock_get_project.assert_called_once_with('proj-123', ANY_CALLER)
+        mock_get_project.assert_called_once_with('proj-123', ANY_CALLER, workspace=None, membership=None)
         assert body['project']['project_id'] == 'proj-123'
 
 
@@ -195,7 +205,8 @@ class TestDeleteProjectEndpoint:
         )
 
         assert body['success'] is True
-        mock_delete_project.assert_called_once_with('proj-123', actor={'sub': 'test-user-id', 'kind': 'admin'})
+        mock_delete_project.assert_called_once_with('proj-123', workspace=None,
+                                                    actor={'sub': 'test-user-id', 'kind': 'admin'})
 
 
 class TestPersonaCRUDEndpoints:
@@ -443,10 +454,7 @@ class TestGenerateDocumentDocType:
             path_params={'project_id': 'proj-123'},
             body=body,
         )
-        with patch('projects_handler.create_job', return_value=('job-1', {})) as mock_create_job, \
-                patch('projects_handler.invoke_lambda_async') as mock_invoke:
-            response = lambda_handler(event, lambda_context)
-        return response, mock_create_job, mock_invoke
+        return _run_document_post(event, lambda_context)
 
     @pytest.mark.parametrize('doc_type', ['prd', 'prfaq'])
     def test_an_accepted_doc_type_still_starts_a_job(
@@ -656,6 +664,7 @@ class TestGenerateDocumentDocType:
             body={'doc_type': None, 'title': 'A feature'},
         )
         with patch('projects_handler.create_job', return_value=('job-1', {})) as mock_create_job, \
+                patch('projects_handler.ensure_document_feedback'), \
                 patch('projects_handler.invoke_lambda_async'):
             lambda_handler(event, lambda_context)
 
@@ -683,6 +692,7 @@ class TestGenerateDocumentDocType:
         )
         with patch.dict(os.environ, {'DOCUMENT_STATE_MACHINE_ARN': 'arn:aws:states:us-east-1:1:sm/doc'}), \
                 patch('projects_handler.create_job', return_value=('job-1', {})), \
+                patch('projects_handler.ensure_document_feedback'), \
                 patch('projects_handler.boto3.client') as mock_client, \
                 patch('projects_handler.invoke_lambda_async') as mock_invoke:
             response = lambda_handler(event, lambda_context)
@@ -925,7 +935,7 @@ class TestProjectChatContextEndpoint:
         )
 
         assert response['statusCode'] == 200
-        mock_get_context.assert_called_once_with('proj-123', ['d1'], ANY_CALLER)
+        mock_get_context.assert_called_once_with('proj-123', ['d1'], ANY_CALLER, workspace=None, membership=None)
 
     @patch('projects_handler.get_project_chat_context')
     def test_replaces_an_oversized_proxy_response_with_a_small_413(
@@ -994,6 +1004,7 @@ class TestManagedDocumentTitleBoundaries:
                 'projects_handler.create_job',
                 return_value=('job-1', {}),
             ) as mock_create_job,
+            patch('projects_handler.ensure_document_feedback'),
             patch('projects_handler.invoke_lambda_async') as mock_invoke,
         ):
             response = lambda_handler(event, lambda_context)

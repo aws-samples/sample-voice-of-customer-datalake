@@ -3,6 +3,18 @@
 Every production file of the three test suites (Python, frontend, stream Lambda) must reach a minimum **line
 coverage of 80 %**, except the files a suite's baseline lists, and a baselined file may not lose coverage. The
 baselines only ever shrink. `scripts/validate.sh` checks it right after each suite runs, in the same step.
+On CI the Python suite runs in two shards at once (lanes `py1` and `py2`, jobs `validate (py1)` and `validate (py2)`,
+8.00.00): each keeps its coverage data and checks nothing, and a third job, `validate (pycov)`, combines the two data
+files and runs the same reports and the same per-file check on the combined data (`scripts/pytest-suite.sh combine`),
+so the gate judges the whole suite's coverage as the one local `pytest` step does. Without both shards' data that job
+fails; it never judges one shard alone, nor two shards of different trees: each shard stamps its data with what it
+tested (on CI the run's commit, `GITHUB_SHA`, so a re-run of only the failed jobs still combines; locally `HEAD` with a
+digest of the uncommitted tracked changes and of the untracked files under `voc-datalake/`), and the combine refuses,
+naming it, a shard whose stamp is not the tree's now; `validate.sh --failed` re-runs both shards with the combine. The
+shards split the test modules by path
+(`voc-datalake/lambda/shared/test/pytest_shard.py`: shard 1 is `lambda/api/` and `lambda/jobs/` but `lambda/jobs/retention/` and
+`lambda/jobs/workspace_delete/`, shard 2 every other),
+and `test_pytest_shard.py` checks that every test module is in exactly one shard.
 
 ## Why
 
@@ -16,7 +28,7 @@ the handful of files that were under the floor when the gate started from gettin
 | Suite | Report | Measured files | Not measured |
 |---|---|---|---|
 | Python (`voc-datalake/`) | coverage.py JSON, statements | `lambda/`, `plugins/` | tests (`test/`, `tests/`, `test_*.py`, `*_test.py`, `conftest.py`), `plugins/_template/`, `lambda/layers/` (`scripts/coverage/python.coveragerc`) |
-| Frontend | vitest v8 `json-summary`, lines | `frontend/src/**/*.{ts,tsx}` | specs, `*-fixtures.*`, `__fixtures__/`, `src/test/`, `*.d.ts`, `main.tsx` (the `coverage` block of `frontend/vitest.config.ts`) |
+| Frontend | vitest v8 `json-summary`, lines | `frontend/src/**/*.{ts,tsx}` | specs, `*-fixtures.*`, `__fixtures__/`, `src/test/`, `*.d.ts`, `*.config.*`, `main.tsx` (the `coverage` block of `frontend/vitest.config.ts`) |
 | Stream Lambda | vitest v8 `json-summary`, lines | `lambda/stream/src/**/*.ts` | `*.test.ts`, `*-fixtures.ts`, `__fixtures__/` (the `coverage` block of `lambda/stream/vitest.config.ts`) |
 
 The frontend and stream configs list every source file (`coverage.include`), so a file no test imports reports
@@ -99,9 +111,10 @@ So a test that bounds its time is marked `@pytest.mark.timing` (on the test, its
 - `conftest.py` adds `no_cover` to it, so it runs untraced wherever it runs.
 - The `pytest` step of `scripts/validate.sh` leaves it out of the parallel, traced run (`-m "not timing"`) and runs
   every `timing` test afterwards in ONE process, untraced (`-p no:xdist --no-cov -m timing`).
-- CI runs each `validate.sh` lane as its own job (`--lane py`, …), so the `pytest` step, the separate timing run
-  included, has the py job's runner to itself (its lane runs one step at a time) with 4 workers. Locally the lanes
-  run together; `--pytest-first` gives pytest the machine to itself first when a local run is loaded.
+- CI runs each `validate.sh` lane as its own job (`--lane py1`, …), so each pytest shard has its job's runner to
+  itself (its lane runs one step at a time) with 4 workers; shard 2 also runs every `timing` test, afterwards, as the
+  one `pytest` step does. Locally the lanes run together; `--pytest-first` gives pytest the machine to itself first
+  when a local run is loaded.
 - `voc-datalake/scripts/check_timing_tests.py` (the `check_timing_tests` step) fails on a test that reads `time.perf_counter`,
   `monotonic` or `process_time` (directly or through a helper in its module) and asserts an ordering, unless it is
   marked.

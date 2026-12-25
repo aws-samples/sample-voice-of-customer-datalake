@@ -10,6 +10,18 @@ string, and are written by ``POST /integrations/web_reviews/apps``.
 review limit: "the latest 10 pages" is 10 / 0, "the latest 200 reviews" 0 / 200,
 "everything" 0 / 0.
 
+``method`` says how the page is read (docs/web-reviews.md → Methods): ``auto`` (the default since
+7.44.00, and what a target saved without a ``method`` is), the signed browser first, then Amazon
+Bedrock web search, then AgentCore Web Search's snippets, each later step only when the one before
+was blocked or read nothing, learning per workspace which one works for each site
+(shared/web_review_methods.py); ``browser``, the deployment's AgentCore browser page by page and
+nothing else; or ``bedrock_web_search``, the page as Amazon Bedrock web search's cache holds it,
+opened by an OpenAI GPT model on the Responses API, one page per run. A stored ``browser`` or
+``bedrock_web_search`` is kept as it is (7.41.00 and 7.42.00 stored ``browser`` for every page they
+saved). The model is the ``web_reviews_search`` surface's (Administration -> AI models,
+shared/model_config.py), never the target's: a target's ``model`` (7.41.00) is accepted
+and dropped like any unknown key, so a client of that release still saves.
+
 Shared by both sides of that boundary: ``api/integrations_handler.py`` validates a
 target here before it is saved, and the plugin re-validates every stored target
 here before it is read (a hand-edited secret must not reach the browser).
@@ -48,6 +60,12 @@ DEFAULT_REVIEWS: Final = 0
 #: The manifest's ``frequency_minutes`` options (0 = manual runs only).
 FREQUENCY_MINUTES: Final = (0, 15, 30, 60, 180, 360, 720, 1440)
 DEFAULT_FREQUENCY_MINUTES: Final = 0
+
+#: How a target is read (docs/web-reviews.md → Methods); a target without one is read automatically.
+METHOD_AUTO: Final = 'auto'
+METHOD_BROWSER: Final = 'browser'
+METHOD_BEDROCK_WEB_SEARCH: Final = 'bedrock_web_search'
+METHODS: Final = (METHOD_AUTO, METHOD_BROWSER, METHOD_BEDROCK_WEB_SEARCH)
 
 NAME_RE: Final = re.compile(r'^[A-Za-z0-9][\w .-]*\Z')
 _SOURCE_PREFIX: Final = 'web_'
@@ -173,6 +191,24 @@ def _enabled(target: Mapping[str, object]) -> str:
     raise TargetError('enabled must be true or false')
 
 
+def _method(target: Mapping[str, object]) -> str:
+    method = _text(target, 'method') or METHOD_AUTO
+    if method not in METHODS:
+        raise TargetError(f'method must be one of {", ".join(METHODS)}')
+    return method
+
+
+def check_method_offered(method: str, scope: str) -> None:
+    """``TargetError`` when *method* cannot run under the inference *scope* (``shared.model_config.inference_scope``).
+
+    Under ``eu`` the Bedrock web search method never runs: its requests go to ``WEB_SEARCH_REGION`` (us-east-1),
+    outside the EU, and the deploy grants no such call. So the API refuses to save a target with it, rather than
+    store one that never reads anything. ``auto`` keeps working there (its web search step reports not offered).
+    """
+    if scope == 'eu' and method == METHOD_BEDROCK_WEB_SEARCH:
+        raise TargetError('method bedrock_web_search is not offered under the EU inference scope: use auto or browser')
+
+
 def validated_target(target: object) -> dict[str, str]:
     """The stored form of *target* (string values only, unknown keys dropped), or ``TargetError``.
 
@@ -188,6 +224,7 @@ def validated_target(target: object) -> dict[str, str]:
         'max_reviews': str(_bounded_int(target, 'max_reviews', DEFAULT_REVIEWS, MIN_REVIEWS, MAX_REVIEWS)),
         'frequency_minutes': str(_frequency(target)),
         'enabled': _enabled(target),
+        'method': _method(target),
     }
     target_id = _text(target, 'id')
     if target_id:

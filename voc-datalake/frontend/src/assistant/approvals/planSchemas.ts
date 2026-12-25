@@ -1,6 +1,6 @@
 /**
  * @fileoverview Argument schemas of the plan-mode client tools
- * (docs/assistant-plan-mode.md → "New tools"): `run_source`, `set_source_enabled`, `build_prototype`,
+ * (docs/assistant-plan-mode.md → "Tools used by plans"): `run_source`, `set_source_enabled`, `build_prototype`,
  * `cancel_plan` and `propose_plan`.
  *
  * LOCKSTEP with the stream Lambda's tool schemas (`lambda/stream/src/assistant/

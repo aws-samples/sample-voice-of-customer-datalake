@@ -470,20 +470,20 @@ def s3():
 
 class TestStoredLogo:
     def test_records_the_backdrop_of_a_light_logo(self, s3):
-        design = pl.stored_logo({'summary': 'S'}, RenderedLogo(IMG_URL, PNG, None, '#101020'), REF_ID, s3, 'raw')
+        design = pl.stored_logo({'summary': 'S'}, RenderedLogo(IMG_URL, PNG, None, '#101020'), REF_ID, s3, 'raw', workspace=None)
         assert design is not None
         assert design['logo'] == {'source_url': IMG_URL, 'content_type': 'image/png', 'rendered': True,
                                   'preview_key': f'company-context/design/logo_preview_{REF_ID}.png',
                                   'backdrop': '#101020'}
 
     def test_records_no_backdrop_for_a_logo_drawn_on_nothing(self, s3):
-        design = pl.stored_logo({}, RenderedLogo(IMG_URL, PNG), REF_ID, s3, 'raw')
+        design = pl.stored_logo({}, RenderedLogo(IMG_URL, PNG), REF_ID, s3, 'raw', workspace=None)
         assert design is not None
         assert 'backdrop' not in design['logo']
 
     def test_drops_a_rendered_flag_it_did_not_set(self, s3):
         design = {'logo': {'source_url': IMG_URL, 'rendered': True}}
-        assert pl.stored_logo(design, None, REF_ID, s3, 'raw') == {'logo': {'source_url': IMG_URL}}
+        assert pl.stored_logo(design, None, REF_ID, s3, 'raw', workspace=None) == {'logo': {'source_url': IMG_URL}}
 
     def test_returns_a_non_dict_design_unchanged(self, s3):
-        assert pl.stored_logo(None, RenderedLogo(IMG_URL, PNG), REF_ID, s3, 'raw') is None
+        assert pl.stored_logo(None, RenderedLogo(IMG_URL, PNG), REF_ID, s3, 'raw', workspace=None) is None

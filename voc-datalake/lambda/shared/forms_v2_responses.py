@@ -48,23 +48,26 @@ from shared.forms_v2 import (
 )
 
 __all__ = [
+    'EMAIL_PATTERN',
     'answer_category',
     'check_envelope',
     'contact_of',
+    'free_text',
     'headline_of',
     'is_v2_response',
     'item_rating',
     'matrix_label',
     'response_text',
+    'validate_imported',
     'validate_response',
 ]
 
 #: The keys a version 2 submission may carry; anything else is refused.
 RESPONSE_KEYS: Final = frozenset({'answers', 'hidden', 'form_revision', 'language', 'ending_id', 'test', 'form_id',
                                   'page_url', 'dimensions', 'participant_token', 'custom_fields', 'session', 'channel'})
-#: How the widget that sent a response runs (7.04.00, the forms list's "Link · Website script · Embedded"): the API's
+#: How the widget that sent a response runs (7.55.01, the forms list's "Link · Website script · Embedded"): the API's
 #: own page opened as it is, that page framed in another (the iframe snippet), or a script embed. Optional: a widget
-#: from before 7.04.00 sends none.
+#: from before 7.55.01 sends none.
 CHANNELS: Final = ('link', 'iframe', 'script')
 #: The widget's random id of one visit (never stored with anything that names a person): the funnel leaves out a
 #: ``left`` beacon of a session that submitted.
@@ -74,7 +77,7 @@ MAX_RESPONSE_TEXT_CHARS: Final = 20_000
 MAX_TEST_TOKEN_CHARS: Final = 64
 _MAX_ID_CHARS: Final = 44
 _CONTACT_LIMITS: Final = {'name': 200, 'email': 254, 'phone': 40, 'company': 200}
-_EMAIL: Final = re.compile(r'[^@\s]+@[^@\s]+\.[^@\s]+')
+EMAIL_PATTERN: Final = re.compile(r'[^@\s]+@[^@\s]+\.[^@\s]+')
 _PHONE: Final = re.compile(r'\+?[0-9 ().\-/]{3,40}')
 
 
@@ -151,7 +154,7 @@ def check_envelope(body: Mapping[str, Any]) -> None:
 def _check_input(question: Mapping[str, Any], text: str) -> None:
     """The open-text ``input_type``'s format (text: any; a long text is always text, as the widget draws it)."""
     kind = 'text' if question.get('long') is True else question.get('input_type')
-    if kind == 'email' and (len(text) > _CONTACT_LIMITS['email'] or not _EMAIL.fullmatch(text)):
+    if kind == 'email' and (len(text) > _CONTACT_LIMITS['email'] or not EMAIL_PATTERN.fullmatch(text)):
         raise _bad(question, ' must be an email address')
     if kind == 'phone' and (not _PHONE.fullmatch(text) or sum(ch.isdigit() for ch in text) < 3):
         raise _bad(question, ' must be a phone number')
@@ -250,7 +253,7 @@ def _contact_value(question: Mapping[str, Any], name: str, value: object) -> str
     if not isinstance(value, str) or len(value.strip()) > limit:
         raise _bad(question, f'.{name} must be a string of at most {limit} characters')
     text = value.strip()
-    if text and name == 'email' and not _EMAIL.fullmatch(text):
+    if text and name == 'email' and not EMAIL_PATTERN.fullmatch(text):
         raise _bad(question, '.email must be an email address')
     return text
 
@@ -427,7 +430,7 @@ def _answers(definition: Mapping[str, Any], raw: Mapping[str, Any]) -> dict[str,
     return answers
 
 
-def _free_text(question: Mapping[str, Any], answer: object) -> str | None:
+def free_text(question: Mapping[str, Any], answer: object) -> str | None:
     """The customer's own words in an answer: an open text, or a choice's "Other"."""
     if question['type'] == OPEN_TEXT and isinstance(answer, str):
         return answer
@@ -445,9 +448,14 @@ def _check_path(definition: Mapping[str, Any], answers: Mapping[str, Any], path:
     missing = [qid for qid in path if questions[qid].get('required') and qid not in answers]
     if missing:
         raise _fail(f'answers.{missing[0]} is required', ANSWER_REQUIRED, missing[0])
+    _check_amount(questions, answers)
+
+
+def _check_amount(questions: Mapping[str, Mapping[str, Any]], answers: Mapping[str, Any]) -> None:
+    """At least one answer, and at most ``MAX_RESPONSE_TEXT_CHARS`` of free text together."""
     if not answers:
         raise _fail('Answer at least one question', EMPTY_RESPONSE)
-    total = sum(len(text) for qid, answer in answers.items() if (text := _free_text(questions[qid], answer)))
+    total = sum(len(text) for qid, answer in answers.items() if (text := free_text(questions[qid], answer)))
     if total > MAX_RESPONSE_TEXT_CHARS:
         raise _fail(f'the answers hold more than {MAX_RESPONSE_TEXT_CHARS} characters of text together', RESPONSE_TOO_LONG)
 
@@ -481,6 +489,22 @@ def validate_response(definition: Mapping[str, Any], body: Mapping[str, Any]) ->
     if body.get('ending_id') is not None and body['ending_id'] != ending:
         raise _fail("ending_id is not the ending the form's logic reaches for these answers", ENDING_MISMATCH)
     return Response(answers, _hidden(definition, body.get('hidden')), path, ending, str(language))
+
+
+def validate_imported(definition: Mapping[str, Any], answers: Mapping[str, Any], hidden: Mapping[str, Any]
+                      ) -> Response:
+    """A row of another tool's export imported into ``definition`` (7.67.00, docs/import-wizard.md): each answer
+    checked for its type and range as any response's (option codes, scales, matrix rows and columns, the character
+    limits) and the hidden values as declared, with at least one answer and the text bound. The logic path is NOT
+    enforced and no answer is required: the row followed the other tool's logic, not this form's (owner decision).
+    Its path is the answered questions in the form's order, its ending the form's first, its language the form's."""
+    normalized = _answers(definition, answers)
+    questions = {question['id']: question for question in definition.get('questions') or []}
+    _check_amount(questions, normalized)
+    path = [question['id'] for question in definition.get('questions') or [] if question['id'] in normalized]
+    endings = [str(ending['id']) for ending in definition.get('endings') or []]
+    return Response(normalized, _hidden(definition, hidden), path, endings[0] if endings else '',
+                    str(definition.get('language')))
 
 
 # ── The feedback item ───────────────────────────────────────────────────────────────────────────────────────────
@@ -535,7 +559,7 @@ def response_text(definition: Mapping[str, Any], response: Response) -> str:
     primary = str(definition.get('language'))
     questions = {question['id']: question for question in definition.get('questions') or []}
     answered = [(questions[qid], response.answers[qid]) for qid in response.path if qid in response.answers]
-    blocks = [f'{headline_of(q, primary)}\n{text}' for q, a in answered if (text := _free_text(q, a))]
+    blocks = [f'{headline_of(q, primary)}\n{text}' for q, a in answered if (text := free_text(q, a))]
     if blocks:
         return '\n\n'.join(blocks)
     return '\n'.join(line for q, a in answered for line in _summary_lines(q, a, primary))

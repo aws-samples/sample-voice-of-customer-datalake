@@ -9,6 +9,9 @@ import pytest
 from botocore.exceptions import ClientError
 
 from shared.converse import ConverseResult
+from shared.test.deployment_tables import empty_deployment_tables  # noqa: F401 - a fixture, by its name
+
+pytestmark = pytest.mark.usefixtures('empty_deployment_tables')
 
 
 class TestConverseClientCreationFailure:

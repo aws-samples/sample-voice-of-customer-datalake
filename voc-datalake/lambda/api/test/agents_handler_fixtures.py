@@ -9,10 +9,12 @@ and the handler call cannot drift apart between the two files.
 from __future__ import annotations
 
 import json
-from collections.abc import Generator
+from collections.abc import Generator, Iterable
 from contextlib import contextmanager
 from typing import Any
 from unittest.mock import patch
+
+import pytest
 
 import agents_handler
 from shared import agent_seed, agents_store, workflow_schema
@@ -23,12 +25,12 @@ USER = {'sub': 'user-sub', 'cognito:username': 'bob'}
 
 
 def event(method: str, path: str, *, claims: dict = ADMIN, body: object = None,
-          query: dict | None = None) -> dict:
+          query: dict | None = None, headers: dict | None = None) -> dict:
     """The REST API Gateway proxy event the handler resolves: ``path`` doubles as the resource
-    (the resolver matches on it), ``body`` is JSON-encoded only when given."""
+    (the resolver matches on it), ``body`` is JSON-encoded only when given; ``headers`` adds request headers."""
     return {
         'httpMethod': method, 'path': path, 'resource': path,
-        'headers': {'Content-Type': 'application/json'},
+        'headers': {'Content-Type': 'application/json', **(headers or {})},
         'requestContext': {'authorizer': {'claims': claims}, 'requestId': 'r', 'stage': 'test',
                            'httpMethod': method, 'path': path},
         'body': json.dumps(body) if body is not None else None,
@@ -38,7 +40,7 @@ def event(method: str, path: str, *, claims: dict = ADMIN, body: object = None,
 
 
 @contextmanager
-def api(**env_kwargs: Any) -> Generator[AgentsEnv]:
+def api(**env_kwargs: Any) -> Generator[AgentsEnv, None, None]:
     """The agents tables under moto, with the handler's aggregates lookup pointed at them.
 
     The default-agent seed's warm-container memo is reset, so each test starts as a fresh deployment.
@@ -49,10 +51,39 @@ def api(**env_kwargs: Any) -> Generator[AgentsEnv]:
         yield env
 
 
+def engineering_agents(monkeypatch: pytest.MonkeyPatch) -> Generator[AgentsEnv, None, None]:
+    """``api()`` with the engineering agents on, their table named ``test-engineering``: a suite's fixture
+    (``env = pytest.fixture(engineering_agents, name='env')``). Through ``monkeypatch``, so a test's own change of the
+    same variables is undone with it."""
+    with api() as env:
+        monkeypatch.setenv('ENGINEERING_AGENTS', 'on')
+        monkeypatch.setenv('ENGINEERING_TABLE', 'test-engineering')
+        yield env
+
+
+def deployment_projects(env: AgentsEnv, monkeypatch: pytest.MonkeyPatch, *project_ids: str) -> Any:
+    """voc-projects on moto, the one a PRD's project is checked in (7.80.00, ``agents_handler._require_deployment_prd``
+    through shared/project_writes.py ``deployment_project_live``), with the deployment's ``PROJECT#{id}`` ``META`` of
+    each of ``project_ids``; the table, for a test's own rows."""
+    projects = env.resource.create_table(
+        TableName='test-projects-agents', BillingMode='PAY_PER_REQUEST',
+        KeySchema=[{'AttributeName': 'pk', 'KeyType': 'HASH'}, {'AttributeName': 'sk', 'KeyType': 'RANGE'}],
+        AttributeDefinitions=[{'AttributeName': name, 'AttributeType': 'S'} for name in ('pk', 'sk')])
+    for project_id in project_ids:
+        projects.put_item(Item={'pk': f'PROJECT#{project_id}', 'sk': 'META', 'status': 'active'})
+    monkeypatch.setattr(agents_handler, 'get_projects_table', lambda: projects)
+    return projects
+
+
 def call(lambda_context: Any, method: str, path: str, **kwargs: Any) -> tuple[int, dict]:
     """One handler call; the status code and the decoded JSON body."""
     response = agents_handler.lambda_handler(event(method, path, **kwargs), lambda_context)
     return response['statusCode'], json.loads(response['body'])
+
+
+def route_statuses(lambda_context: Any, routes: Iterable[tuple[str, str]], claims: dict) -> dict[tuple[str, str], int]:
+    """Each of ``routes`` (method, path) and the status it answers ``claims``, with an empty body."""
+    return {(method, path): call(lambda_context, method, path, body={}, claims=claims)[0] for method, path in routes}
 
 
 def create(lambda_context: Any, **overrides: Any) -> dict:
@@ -75,7 +106,7 @@ def start_run(lambda_context: Any) -> tuple[str, str]:
 def create_without_workflow(env: AgentsEnv, lambda_context: Any) -> dict:
     """An agent created through the route whose workflow's CURRENT row has since been deleted."""
     agent = create(lambda_context)
-    env.agents.delete_item(Key=agents_store.workflow_current_key(agent['workflow_id']))
+    env.agents.delete_item(Key=agents_store.workflow_current_key(agent['workflow_id'], workspace=None))
     return agent
 
 

@@ -31,7 +31,7 @@
     },
     "openScraper": "데이터 소스 페이지에서 이 스크레이퍼 열기",
     "openScrapers": "데이터 소스 페이지 열기",
-    "openUsers": "개인정보 및 액세스 → 사용자 열기",
+    "openUsers": "관리 → 개인정보 및 액세스 → 사용자 열기",
     "approvePlan": "승인하고 실행",
     "change": "변경",
     "changeLabel": "무엇을 바꿀까요?",
@@ -40,6 +40,8 @@
     "openFeedback": "피드백 목록 열기",
     "openRadar": "Radar 열기",
     "openRadarSettings": "관리 → 소스 → 레이더 열기",
+    "openCategories": "관리 → 분류 체계 → 카테고리 열기",
+    "openWorkspaceCategories": "워크스페이스 설정의 카테고리 열기",
     "approveCreate": "승인하고 만들기",
     "openForm": "빌더에서 양식 열기"
   },
@@ -87,14 +89,7 @@
     "unknownCategory": "“{{category}}” 카테고리는 볼 수 있는 카테고리가 아니므로 변경이 거부됩니다.",
     "brandMerged": "저장 후 설정 (언급되지 않은 항목은 현재 값을 유지합니다):",
     "diff": {
-      "label": "문서 변경 사항",
-      "stats": "{{added, number}}줄 추가, {{removed, number}}줄 삭제",
-      "unchanged": "… 변경 없는 {{n, number}}줄 …",
-      "same": "변경 없음:",
-      "add": "추가됨:",
-      "del": "삭제됨:",
       "noChanges": "제안된 내용이 현재 문서와 동일합니다.",
-      "tooLarge": "문서가 너무 커서 줄 단위로 비교할 수 없습니다. 각 버전의 앞부분을 표시합니다.",
       "currentUnavailable": "현재 문서를 불러오지 못했습니다. 제안된 내용:"
     },
     "job": {
@@ -144,6 +139,9 @@
     },
     "workflow": {
       "unchanged": "제안된 정의가 현재 정의와 동일합니다.",
+      "budgetSet": "월 예산을 {{now}}(으)로 설정",
+      "budgetChanged": "월 예산: {{was}} → {{now}}",
+      "budgetRemoved": "월 예산 삭제(이전 {{was}})",
       "meta": "변경됨: {{fields}}",
       "addedSteps": "추가된 단계",
       "removedSteps": "삭제된 단계",
@@ -157,6 +155,52 @@
       "revision": "{{name}}: 리비전 {{from}} → {{to}}",
       "stale": "이 제안은 리비전 {{expected}} 기준이지만 현재 리비전은 {{current}}입니다 — 저장이 거부되니 어시스턴트에게 다시 만들어 달라고 요청하세요.",
       "counts": "단계 {{nodes, number}}개, 화살표 {{edges, number}}개, 루프 {{loops, number}}개"
+    },
+    "knowledgeRefresh": {
+      "label": "지식 팩 새로 고침",
+      "actionLabel": "작업",
+      "action": "Understand the repository 흐름의 실행을 시작합니다. 런타임이 흐름의 단계를 따르기 전까지는 실행이 아직 아무것도 살펴보지 않고 지식 팩 초안도 작성하지 않습니다. 예상치는 한도가 허용하는 범위입니다.",
+      "repository": "저장소 연결",
+      "commit": "커밋",
+      "head": "기본 브랜치의 최신 커밋",
+      "commitHint": "기본 브랜치 최신 커밋의 전체 ID를 입력하세요. 이 배포는 아직 브랜치를 읽을 수 없습니다.",
+      "flow": "흐름",
+      "flowName": "{{name}}, 리비전 {{revision, number}}",
+      "estimateLabel": "예상",
+      "estimate": "약 {{minutes, number}}분, 에이전트 세션 시간 약 {{cost}}",
+      "estimateBasis": "예상치입니다. 흐름은 실행당 최대 {{shards, number}}개의 조각을 각각 약 {{seconds, number}}초 동안 살펴본 뒤 약 {{draft, number}}분 동안 초안을 작성합니다. 실행 전체에 걸쳐 에이전트 세션 {{sessions, number}}개(실행의 코디네이터와 에이전트 단계마다 하나씩, 각각 {{vcpus, number}} vCPU, {{gb, number}} GB)를 계산하며, AgentCore 공개 요금으로 각각 시간당 약 {{rate}}입니다. 모델 토큰은 별도이며, 실행은 비용 및 토큰 한도에서 멈춥니다.",
+      "asYou": "승인하면 내가 실행을 시작하며, 실행에는 내가 시작한 사람으로 기록됩니다.",
+      "moduleOff": "이 배포에는 엔지니어링 모듈이 없어 승인할 수 없습니다. 거절은 할 수 있습니다.",
+      "readFailed": "저장된 흐름을 읽을 수 없어 승인할 수 없습니다. 거절한 뒤 다시 요청하세요.",
+      "looking": "저장된 Understand 흐름을 찾는 중…",
+      "notSaved": "아직 저장된 Understand 흐름이 없어 {{connection}}의 지식 팩을 새로 고칠 수 없습니다.",
+      "createNote": "승인하면 템플릿에서 Understand 흐름을 저장하며 아무것도 시작하지 않습니다. 그런 다음 어시스턴트에게 새로 고침을 다시 요청하세요."
+    },
+    "saveCategories": {
+      "label": "추가할 카테고리",
+      "reading": "현재 설정된 카테고리를 읽는 중…",
+      "readFailed": "현재 설정된 카테고리를 읽을 수 없어 승인해도 아무것도 저장되지 않습니다. 거절하고 나중에 다시 요청하세요.",
+      "noneConfigured": "아직 설정된 카테고리가 없습니다. 이 카테고리들이 새 리뷰를 분류할 카테고리가 됩니다.",
+      "someConfigured": "현재 설정된 카테고리: {{number, number}}개. 이 카테고리들은 그 뒤에 추가되며, 기존 카테고리는 바뀌지 않습니다.",
+      "category": "카테고리 {{number, number}}",
+      "labelField": "레이블",
+      "storedAs": "{{name}}(으)로 저장",
+      "productField": "제품 또는 영역(선택)",
+      "subcategories": "하위 카테고리",
+      "subcategoryField": "하위 카테고리 {{number, number}}",
+      "removeSubcategory": "하위 카테고리 {{label}} 삭제",
+      "addSubcategory": "하위 카테고리 추가",
+      "removeCategory": "{{label}} 제외",
+      "fixFirst": "승인하려면 표시된 항목을 수정하세요.",
+      "intoWorkspace": "승인하면 이 워크스페이스의 카테고리에 추가됩니다. 새 리뷰는 이 카테고리로 분류되며, 이미 있는 리뷰는 재처리해야만 바뀝니다.",
+      "intoDeployment": "승인하면 배포의 카테고리(모든 워크스페이스 밖)에 추가됩니다. 새 리뷰는 이 카테고리로 분류되며, 이미 있는 리뷰는 재처리해야만 바뀝니다.",
+      "problems": {
+        "label": "1~64자이며 \"#\"는 쓸 수 없습니다.",
+        "product": "최대 120자입니다.",
+        "repeated": "이 이름이 두 번 있습니다. 이름은 하나씩만 쓰세요.",
+        "taken": "이 이름의 카테고리가 이미 설정되어 있습니다. 제외하세요.",
+        "none": "카테고리를 하나 이상 남겨 두세요."
+      }
     },
     "radar": {
       "notTracked": "추적 안 함",
@@ -266,6 +310,8 @@
       "goal": "목표",
       "result": {
         "label": "결과",
+        "picked": "선택한 옵션",
+        "why": "이유",
         "showMore": "전체 결과 보기",
         "showLess": "간단히 보기",
         "none": "이 단계는 결과를 저장하지 않고 끝났습니다."
@@ -281,10 +327,17 @@
       "invalid": "이 계획에는 문제가 있어 시작되지 않습니다:",
       "runsInBackground": "승인하면 표시된 대로 모든 단계가 백그라운드에서 실행됩니다. 내용이 다른 변경이나 “다시 묻습니다”로 표시된 단계는 먼저 확인합니다. 그동안 브라우저를 닫아도 됩니다.",
       "think": "이 페이지의 읽기 전용 도구로 분석",
+      "chooseFrom": "승인된 다음 옵션 중 하나를 선택합니다:",
+      "choiceList": "승인된 옵션",
+      "choiceFields": {
+        "feature_idea": "기능 아이디어",
+        "custom_instructions": "페르소나 지침"
+      },
       "waitFor": {
         "source_run": "가져오기가 끝날 때까지 대기",
         "project_job": "프로젝트 작업이 끝날 때까지 대기",
-        "scraper_run": "스크레이퍼 실행이 끝날 때까지 대기"
+        "scraper_run": "스크레이퍼 실행이 끝날 때까지 대기",
+        "agent_run": "에이전트 실행이 끝날 때까지 대기"
       },
       "kinds": {
         "write": "변경",
@@ -300,7 +353,7 @@
         "scrapers": "데이터 소스",
         "settings": "설정",
         "memory": "메모리",
-        "agents": "에이전트",
+        "agents": "에이전트 오케스트레이션",
         "company": "회사"
       }
     },
@@ -335,6 +388,24 @@
       "onNote": "예약된 가져오기가 다시 실행되고, 작동한 회로 차단기가 닫힙니다.",
       "offNote": "예약된 가져오기가 중지됩니다. 이미 가져온 데이터는 바뀌지 않습니다."
     },
+    "prototypeDraft": {
+      "prototype": "프로토타입:",
+      "instruction": "초안에 전달되는 지시",
+      "note": "초안만 만듭니다. 준비되면 프로토타입 페이지에 표시되며, 그곳에서 적용하기 전에는 아무것도 저장되지 않습니다.",
+      "pins_one": "선택한 테스터 핀 {{count, number}}개",
+      "pins_other": "선택한 테스터 핀 {{count, number}}개",
+      "noScreen": "(화면 없음)",
+      "pinsInstruction": "핀 ID만 보냅니다. 서버가 이 핀들을 직접 읽고 지시를 작성합니다(선택한 테스터 피드백 반영, 핀마다 완료 또는 미완료로 답변)."
+    },
+    "walkthrough": {
+      "remove": "둘러보기를 삭제합니다.",
+      "step": "{{n}}/{{total}}단계",
+      "position": "{{screen}}의 위치",
+      "thisScreen": "이 화면",
+      "replaces_one": "저장된 단계 {{count, number}}개를 대체합니다.",
+      "replaces_other": "저장된 단계 {{count, number}}개를 대체합니다.",
+      "note": "저장하면 프로토타입의 새 버전이 만들어지고, 여는 사람에게 단계가 표시됩니다."
+    },
     "feedbackFormDraft": {
       "label": "초안으로 작성된 피드백 양식",
       "name": "이름",
@@ -357,6 +428,7 @@
       "remove": "제거",
       "removeAddress": "주소 {{url}} 제거",
       "createsOff": "승인하면 꺼진 상태로 만들어집니다. 게시하기 전까지는 공개되지 않습니다.",
+      "notAllowed": "편집자와 관리자만 양식을 만들 수 있습니다. 거절은 할 수 있습니다.",
       "openInBuilder": "빌더에서 열기",
       "notAForm": "이 초안은 이 앱이 읽을 수 있는 양식이 아닙니다.",
       "questionCount_one": "질문 {{count, number}}개",
@@ -458,6 +530,11 @@
     "update_company_memory": {
       "title": "회사 메모리 변경"
     },
+    "save_categories": {
+      "title": "카테고리 추가",
+      "titleWith_one": "카테고리 {{count, number}}개 추가",
+      "titleWith_other": "카테고리 {{count, number}}개 추가"
+    },
     "forget_memory": {
       "title": "메모리 삭제"
     },
@@ -500,6 +577,10 @@
     },
     "duplicate_workflow": {
       "title": "워크플로 복제"
+    },
+    "propose_knowledge_refresh": {
+      "title": "지식 팩 새로 고침",
+      "titleWith": "{{connection}}의 지식 팩 새로 고침"
     },
     "update_company_context": {
       "title": "회사 비전 및 목표 변경"
@@ -558,6 +639,13 @@
       "title": "사용자 만들기",
       "titleWith_one": "사용자 {{count, number}}명 만들기",
       "titleWith_other": "사용자 {{count, number}}명 만들기"
+    },
+    "draft_prototype_revision": {
+      "title": "프로토타입 수정 초안 만들기"
+    },
+    "set_prototype_walkthrough": {
+      "title": "프로토타입 둘러보기 저장",
+      "titleRemove": "프로토타입 둘러보기 삭제"
     },
     "draft_feedback_form": {
       "title": "피드백 양식 만들기",

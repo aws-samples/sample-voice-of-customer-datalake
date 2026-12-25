@@ -6,8 +6,8 @@ the network. ``Requires-Dist`` markers are evaluated for the Lambda runtime (:da
 machine running the audit, so a macOS venv resolves the layer the arm64 Linux build installs.
 
 :data:`RUNTIME_PROVIDED` is what ``public.ecr.aws/lambda/python:3.15`` ships in
-``/var/lang/lib/python3.15/site-packages`` (measured 2026-12-06, image Python 3.15.2: ``importlib.metadata.distributions()`` in
-the image, ``pip`` left out). ``test_py_layers.py`` re-checks the names and import names against the image
+``/var/lang/lib/python3.15/site-packages`` (measured 2026-11-26 on the arm64 image, Python 3.15.2:
+``importlib.metadata.distributions()`` in the image, ``pip`` left out). ``test_py_layers.py`` re-checks the names and import names against the image
 when Docker and the image are present (skipped otherwise). A layer that ships one of these shadows the
 runtime's copy, because ``/opt/python`` precedes the runtime's site-packages on ``sys.path``.
 """
@@ -44,7 +44,7 @@ class RuntimeDist:
 
 #: Distributions the Lambda Python 3.15 runtime provides (see the module docstring).
 RUNTIME_PROVIDED: dict[str, RuntimeDist] = {
-    'awslambdaric': RuntimeDist('4.2.3', ('awslambdaric',)),
+    'awslambdaric': RuntimeDist('4.2.3', ('awslambdaric', 'runtime_client')),
     'boto3': RuntimeDist('1.43.127', ('boto3',)),
     'botocore': RuntimeDist('1.43.127', ('botocore',)),
     'jmespath': RuntimeDist('1.1.0', ('jmespath',)),

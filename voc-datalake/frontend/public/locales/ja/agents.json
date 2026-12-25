@@ -1,49 +1,176 @@
 {
   "nav": {
-    "label": "自律エージェント",
+    "label": "エージェントオーケストレーション",
     "needsDecision_one": "判断が必要なエージェント {{count, number}} 件",
     "needsDecision_other": "判断が必要なエージェント {{count, number}} 件"
+  },
+  "shell": {
+    "title": "エージェントオーケストレーション",
+    "subtitle": "フィードバックと GitHub の Issue に取り組むエージェントを、設定した予算の範囲で動かします。",
+    "create": "新しいオートメーション",
+    "createTitle": "プロダクトのオートメーションを作成",
+    "createSubmit": "オートメーションを作成",
+    "setupGuideProgress": "セットアップガイド · {{total, number}} 件中 {{done, number}} 件完了",
+    "tabs": {
+      "label": "エージェントオーケストレーションのセクション",
+      "agents": "オートメーション",
+      "runs": "実行",
+      "skills": "スキル",
+      "spend": "費用",
+      "workflows": "フロー",
+      "registry": "レジストリ",
+      "connections": "接続"
+    },
+    "empty": {
+      "runsTitle": "まだ実行はありません。",
+      "runsHint": "オートメーションが実行を開始すると、ここに表示されます。",
+      "goToAutomations": "オートメーションへ",
+      "runsNeedsYou": "対応待ちのものはありません。",
+      "runsNeedsYouHint": "人の判断を待っている実行がここに表示されます。",
+      "showAllRuns": "すべての実行を表示"
+    },
+    "counts": {
+      "runs_one": "{{count, number}} 件が対応待ち",
+      "runs_other": "{{count, number}} 件が対応待ち",
+      "skills_one": "{{count, number}} 件がレビュー待ち",
+      "skills_other": "{{count, number}} 件がレビュー待ち"
+    }
+  },
+  "automations": {
+    "state": {
+      "needs_setup": "要セットアップ",
+      "cant_run": "実行できません",
+      "paused": "一時停止中",
+      "ready": "準備完了",
+      "enabled": "有効",
+      "loading": "状態を読み込み中"
+    },
+    "unchecked": "確認できませんでした",
+    "reason": {
+      "connection_gone": "リポジトリ接続が削除されました。",
+      "monthly_cap": "月間上限に達しました。実行は翌月まで待ちます。",
+      "daily_cap": "1 日の実行上限に達しました。",
+      "no_owner": "実行時の名義となる所有者がいません。有効にした管理者が所有者になります。"
+    },
+    "actions": {
+      "set_up": "セットアップ",
+      "fix": "修正",
+      "resume": "再開",
+      "enable": "有効にする",
+      "run_now": "今すぐ実行",
+      "review": "確認"
+    },
+    "menu": {
+      "label": "{{name}} の操作",
+      "open": "開く",
+      "editSettings": "設定を編集",
+      "changeSetup": "セットアップを変更…",
+      "rename": "名前を変更…",
+      "pause": "一時停止",
+      "resume": "再開",
+      "turnOff": "オフにする",
+      "runNow": "今すぐ実行",
+      "allRuns": "すべての実行",
+      "delete": "削除…",
+      "archive": "アーカイブ…"
+    },
+    "columns": {
+      "automation": "オートメーション",
+      "status": "状態",
+      "lastRun": "前回の実行",
+      "usage": "使用量"
+    },
+    "activity": {
+      "none": "まだ実行なし",
+      "running": "実行中 · {{when}}に開始",
+      "ended": "{{status}} · {{when}}",
+      "needsDecision": "あなたの判断が必要です",
+      "spentOf": "{{budget}} 中 {{amount}}",
+      "callsOf": "モデル呼び出し {{cap, number}} 回中 {{calls, number}} 回",
+      "calls_one": "モデル呼び出し {{calls, number}} 回",
+      "calls_other": "モデル呼び出し {{calls, number}} 回",
+      "scheduledToday_one": "本日の予定実行 {{count, number}} 回",
+      "scheduledToday_other": "本日の予定実行 {{count, number}} 回"
+    },
+    "notice": {
+      "enabled": "{{name}} を有効にしました。",
+      "enabledRunsAsYou": "{{name}} を有効にしました。あなたとして実行されます。",
+      "paused": "{{name}} を一時停止しました。再開するまで実行は自動で始まりません。",
+      "resumed": "{{name}} を再開しました。",
+      "turnedOff": "{{name}} をオフにしました。",
+      "started": "{{name}} の実行を開始しました。",
+      "saved": "{{name}} のセットアップを保存しました。"
+    },
+    "pauseFailed": "オートメーションを一時停止または再開できませんでした。",
+    "groups": {
+      "engineering": {
+        "title": "エンジニアリングのオートメーション",
+        "hint": "ラベル付きの GitHub Issue が、人がレビューするプルリクエストになります：トリアージ → 修正または実装。"
+      },
+      "product": {
+        "title": "プロダクトのオートメーション",
+        "hint": "新しいフィードバックが、調査済みのプロジェクトになります：ペルソナ、PR/FAQ、PRD、プロトタイプ。"
+      }
+    },
+    "blocked": {
+      "noConnection": "これらのオートメーションには GitHub 接続が必要です。",
+      "connect": "GitHub に接続"
+    },
+    "firstRun": {
+      "title": "バグ対応ループをセットアップ",
+      "body": "GitHub に接続してリポジトリの CI を確認し、トリアージ・修正・実装をオンにします。どの手順も後回しにできます。",
+      "start": "セットアップガイドを開始",
+      "skip": "今はしない"
+    },
+    "needsYou": {
+      "review": "確認",
+      "decision": "あなたの判断が必要です",
+      "decisionLine": "{{name}} · 前回の実行があなたを待っています · {{when}}",
+      "waiting": "レビュー待ち",
+      "title_one": "対応待ち（{{count, number}}）",
+      "title_other": "対応待ち（{{count, number}}）",
+      "skillsLine_one": "スキル · レビュー待ちのバージョン {{count, number}} 件",
+      "skillsLine_other": "スキル · レビュー待ちのバージョン {{count, number}} 件"
+    },
+    "drawer": {
+      "description": "あなたとして、デプロイメントのフィードバックに対して実行されます。",
+      "repository": "リポジトリ",
+      "noRepository": "使えるリポジトリはまだありません",
+      "changeRepository": "接続で変更",
+      "language": "言語",
+      "budget": "月間予算（USD）",
+      "readiness": "実行の前に",
+      "openConnections": "接続を開く",
+      "enableWaits_one": "有効化は {{count, number}} 件の修正を待っています。",
+      "enableWaits_other": "有効化は {{count, number}} 件の修正を待っています。"
+    },
+    "toFix_one": "要修正 {{count, number}} 件",
+    "toFix_other": "要修正 {{count, number}} 件",
+    "warnings_one": "警告 {{count, number}} 件",
+    "warnings_other": "警告 {{count, number}} 件"
   },
   "common": {
     "cancel": "キャンセル"
   },
-  "status": {
-    "enabled": "有効",
-    "disabled": "無効"
-  },
   "scope": {
     "all": "すべてのカテゴリ",
-    "some": "監視対象: {{list}}"
-  },
-  "views": {
-    "label": "エージェントページのセクション",
-    "agents": "エージェント",
-    "workflows": "ワークフロー"
+    "some": "監視対象: {{list}}",
+    "sources": "対象のソースのみ",
+    "sourcesHint": "何も選ばなければすべてのソースを監視します。しきい値トリガーはすべてのソースを数えるため、ソースを指定すると選べません。"
   },
   "list": {
-    "title": "自律エージェント",
-    "subtitle": "エージェントは担当範囲のフィードバックを監視し、トリガーが発火するとワークフローを実行します。リサーチ、ペルソナ、PR/FAQ、PRD、プロトタイプを作成し、ペルソナによるレビューを経てプロジェクトを引き渡します。",
-    "create": "新規エージェント",
-    "createTitle": "自律エージェントを作成",
     "createHint": "「レビュー → プロトタイプ」ワークフローの編集可能な専用コピー付きで、無効の状態で作成されます。トリガーとワークフローを設定してから有効にしてください。",
     "createFailed": "エージェントを作成できませんでした。",
-    "emptyTitle": "自律エージェントはまだありません",
+    "emptyTitle": "オートメーションはまだありません",
     "emptyAdmin": "エージェントを作成すると、新しいフィードバックからリサーチ済みのプロジェクトやプロトタイプを自動で作成できます。",
-    "emptyUser": "表示できるエージェントはまだ管理者によって設定されていません。",
+    "emptyUser": "あなたが見られるオートメーションは、まだ管理者が設定していません。",
     "loadFailed": "エージェントを読み込めませんでした。",
-    "spend": "本日のスケジュール実行 {{runs, number}} 回 · 今月のモデル呼び出し {{calls, number}} 回",
-    "spendHint": "手動実行は1日のスケジュール実行上限に含まれません。",
-    "needsDecision": "判断が必要です",
-    "reviewRun": "{{name}} の実行を確認",
     "rename": "名前を変更",
-    "renameNamed": "{{name}} の名前を変更",
-    "renameTitle": "エージェントの名前を変更",
+    "renameTitle": "このオートメーションの名前を変更",
     "renameFailed": "エージェントの名前を変更できませんでした。",
     "delete": "削除",
-    "deleteNamed": "{{name}} を削除",
-    "deleteTitle": "このエージェントを削除しますか？",
-    "deleteMessage": "「{{name}}」は実行されなくなり、エージェント一覧から外れます。過去の実行と、作成したプロジェクトや文書は残ります。実行中のものは先に完了します。",
-    "deleteFailed": "エージェントを削除できませんでした。"
+    "deleteTitle": "このオートメーションを削除しますか？",
+    "deleteMessage": "「{{name}}」は実行を停止し、オートメーションの一覧から外れます。過去の実行と、作成したプロジェクトやドキュメントは残ります。実行中のものは先に完了します。"
   },
   "library": {
     "title": "ワークフローライブラリ",
@@ -66,7 +193,14 @@
     "renameNamed": "{{name}} の名前を変更",
     "renameTitle": "ワークフローの名前を変更",
     "renameConflict": "その間に誰かがこのワークフローを変更したか、組み込みのワークフローです。再読み込みしてやり直してください。",
-    "renameFailed": "ワークフローの名前を変更できませんでした。"
+    "renameFailed": "ワークフローの名前を変更できませんでした。",
+    "newEngineeringFlow": "新しいエンジニアリングフロー",
+    "createEngineeringTitle": "新しいエンジニアリングフロー",
+    "createEngineeringHint": "エンジニアリングフローは、自律エンジニアリングエージェントをリポジトリで動かし、人がレビューするプルリクエストで終わります。開始 → 終了 から始め、パレットからエンジニアリングのステップを追加してください。",
+    "engineeringKind": "エンジニアリング",
+    "fromTemplate": "テンプレートから開始",
+    "templatesTitle": "テンプレートから開始",
+    "templatesHint": "出発点となる既定のエンジニアリングフローが 5 つあります。選ぶとコピーがエディターで開きます。保存するまで何も保存されません。"
   },
   "fields": {
     "name": "名前",
@@ -78,35 +212,57 @@
     "visibilityHint": "非公開プロジェクトは、オーナー、メンバー、管理者のみが閲覧できます。",
     "workflow": "ワークフロー",
     "workflowDefault": "レビュー → プロトタイプ（組み込み）",
-    "workflowHint": "ステップは「ワークフロー」タブで編集します。"
+    "workflowHint": "ステップは「ワークフロー」タブで編集します。",
+    "engineeringInstructionsHint": "各実行の目標の冒頭になります（最大 {{n, number}} 文字）。レビューや Issue の本文をここに貼り付けないでください。"
   },
   "visibility": {
     "private": "非公開",
     "public": "公開"
   },
   "detail": {
-    "back": "すべてのエージェント",
+    "back": "エージェントオーケストレーション",
     "tabs": "エージェントのセクション",
-    "enabledLabel": "有効",
     "toggleFailed": "エージェントの有効/無効を切り替えられませんでした。",
     "save": "保存",
     "saved": "保存しました",
     "saveFailed": "変更を保存できませんでした。",
     "discard": "変更を破棄",
     "archive": "アーカイブ",
-    "archiveTitle": "このエージェントをアーカイブしますか？",
+    "archiveTitle": "このオートメーションをアーカイブしますか？",
     "archiveMessage": "実行が停止し、一覧から消えます。作成されたプロジェクトは残ります。",
-    "notFound": "このエージェントは存在しないか、閲覧権限がありません。",
-    "stats": "合計 {{runs, number}} 回実行 · 本日のスケジュール {{today, number}} 回 · 今月のモデル呼び出し {{calls, number}} 回"
+    "notFound": "このオートメーションは存在しないか、表示する権限がありません。",
+    "backToAutomations": "オートメーション",
+    "tab": {
+      "flow": "フロー",
+      "budgetModels": "予算とモデル"
+    },
+    "meta": {
+      "actsAs": "有効にした {{name}} として動作",
+      "deploymentFeedback": "デプロイメントのフィードバック",
+      "runs_one": "実行 {{count, number}} 回",
+      "runs_other": "実行 {{count, number}} 回",
+      "today_one": "本日の予定 {{count, number}} 回",
+      "today_other": "本日の予定 {{count, number}} 回",
+      "calls_one": "今月のモデル呼び出し {{calls, number}} 回",
+      "calls_other": "今月のモデル呼び出し {{calls, number}} 回"
+    },
+    "flow": {
+      "another": "別のフローを実行",
+      "edit": "フローで編集",
+      "revision": "リビジョン {{revision, number}}",
+      "readOnly": "ここでは読み取り専用です。フローは複数のオートメーションで共有されることがあるため、フローで変更します。",
+      "loadFailed": "フローを読み込めませんでした。",
+      "unreadableTitle": "このフローは表示できません",
+      "unreadable": "保存された定義を読み取れませんでした。",
+      "switchMessage": "{{name}} は次回の実行から「{{flow}}」を実行します。"
+    },
+    "runsEmptyHint": "トリガー、または誰かが「今すぐ実行」を押すと実行が始まり、ここに表示されます。"
   },
   "tabs": {
     "settings": "設定",
     "triggers": "トリガー",
     "personas": "ペルソナ",
-    "instructions": "指示",
-    "models": "モデル",
     "budget": "予算",
-    "workflow": "ワークフロー",
     "runs": "実行"
   },
   "triggers": {
@@ -125,12 +281,14 @@
     "kinds": {
       "new_reviews": "新規レビュー",
       "schedule": "スケジュール",
-      "threshold": "しきい値"
+      "threshold": "しきい値",
+      "github_issue": "GitHub Issue"
     },
     "kindHints": {
       "new_reviews": "前回の実行以降、担当範囲に十分な新規フィードバックが届いたときに実行します。",
       "schedule": "決まったスケジュールで実行します。",
-      "threshold": "カテゴリまたはサブカテゴリのレビュー数が期間内に一定数に達したときに実行します。"
+      "threshold": "カテゴリまたはサブカテゴリのレビュー数が期間内に一定数に達したときに実行します。",
+      "github_issue": "データレイクが取り込み、このエージェントの種類に分類した、リポジトリのオープンな Issue で実行します。"
     },
     "everyOptions": {
       "12h": "12時間",
@@ -140,7 +298,15 @@
     "perOptions": {
       "category": "カテゴリ",
       "subcategory": "サブカテゴリ"
-    }
+    },
+    "engineeringHint": "エンジニアリングエージェントを起動する条件です。実行は一度に 1 つで、同じ Issue で 2 回実行することはありません。",
+    "thresholdWithSources": "しきい値はすべてのソースを数えます。しきい値を削除するか、設定タブでソースを解除してください。",
+    "label": "ラベル",
+    "labelHint": "公開リポジトリでは、メンテナーが付けたこのラベルのある Issue だけが実行を開始します。",
+    "lookbackDays": "対象期間（日）",
+    "lookbackHint": "この日数以内に取り込まれた Issue。期間を過ぎてから付けたラベルは見逃されます。",
+    "trustedAuthors": "リポジトリのオーナー、メンバー、コラボレーターが作成した Issue も対象にする",
+    "trustedAuthorsHint": "非公開リポジトリのみ。公開リポジトリでは常にラベルが必要です。"
   },
   "personas": {
     "fixed": "固定ペルソナ（{{n, number}} / {{max, number}}）",
@@ -175,7 +341,9 @@
     "callsPerRun": "1回の実行あたりのモデル呼び出し数",
     "monthlyCap": "月間モデル呼び出し上限",
     "monthlyCapHint": "当月の呼び出し数がこの上限に達すると、エージェントは新しい実行を開始しません。",
-    "uncapped": "月間上限なし"
+    "uncapped": "月間上限なし",
+    "engineeringRunsPerDayHint": "トリガーによる実行は 1 日最大 {{n, number}} 回です。「今すぐ実行」は数えません。",
+    "engineeringSpend": "実行の支出は、ワークフローの月間予算（セットアップで設定）とデプロイの実行上限で制限されます。このエージェントの実行では常にハードキャップが有効です。"
   },
   "run": {
     "hint": "各実行はワークフローに従います。グラフは実行中のステップを強調表示します。表示専用で、操作はできません。",
@@ -200,8 +368,8 @@
     "hideTechnical": "技術ログを隠す",
     "summary": {
       "title": "何が起きたか",
-      "started": { "manual": "手動で開始しました。", "schedule": "スケジュールで開始しました。", "new_reviews": "新しいレビューが届いたため開始しました。", "threshold": "しきい値を超えたため開始しました。" },
-      "startedAt": { "manual": "{{when}} に手動で開始しました。", "schedule": "{{when}} にスケジュールで開始しました。", "new_reviews": "新しいレビューが届いたため {{when}} に開始しました。", "threshold": "しきい値を超えたため {{when}} に開始しました。" },
+      "started": { "manual": "手動で開始しました。", "schedule": "スケジュールで開始しました。", "new_reviews": "新しいレビューが届いたため開始しました。", "threshold": "しきい値を超えたため開始しました。", "github_issue": "GitHub Issue から開始しました。" },
+      "startedAt": { "manual": "{{when}} に手動で開始しました。", "schedule": "{{when}} にスケジュールで開始しました。", "new_reviews": "新しいレビューが届いたため {{when}} に開始しました。", "threshold": "しきい値を超えたため {{when}} に開始しました。", "github_issue": "{{when}} に GitHub Issue から開始しました。" },
       "outcome": { "queued": "開始を待っています。", "running": "現在作業中です。", "runningStep": "現在「{{step}}」に取り組んでいます。", "completed": "完了しました。", "completedAt": "{{when}} に完了しました。", "cancelled": "キャンセルされました。", "cancelledAt": "{{when}} にキャンセルされました。", "failed": "完了前に停止しました。", "failedBecause": "完了前に停止しました：{{reason}}", "needs_human": "一時停止中：あなたの判断が必要です。" },
       "produced": "作成したもの",
       "producedNothing": "まだありません。",
@@ -218,7 +386,6 @@
     "olderRevision": "この実行ではワークフローのリビジョン {{n}} が使用されました。",
     "graphLabel": "実行進捗グラフ",
     "showAll": "すべてのイベントを表示（{{step}} で絞り込み中）",
-    "rounds": "ラウンド {{n}}",
     "status": {
       "queued": "待機中",
       "running": "実行中",
@@ -231,13 +398,19 @@
       "manual": "手動",
       "schedule": "スケジュール",
       "new_reviews": "新規レビュー",
-      "threshold": "しきい値"
+      "threshold": "しきい値",
+      "github_issue": "GitHub Issue"
     },
     "stepStatus": {
       "idle": "未開始",
       "running": "実行中",
       "done": "完了",
-      "failed": "失敗"
+      "failed": "失敗",
+      "waiting": "人の対応が必要",
+      "paused": "一時停止中",
+      "stopped": "停止",
+      "skipped": "スキップ",
+      "ready": "順番が来ていますが、作業中のエージェントはまだいません"
     },
     "eventKinds": {
       "node_started": "ステップ開始",
@@ -247,6 +420,38 @@
       "verdict": "判定",
       "decision": "決定",
       "artifact": "成果物"
+    },
+    "engineeringConfirmBug": "エージェントがリポジトリでエンジニアリング実行を開始します。専用のブランチで作業し、レビュー用のプルリクエストを作成します（フローで指定されていればドラフト）。マージは人が行います。Issue 番号を指定するとその Issue を修正します（以前に実行した Issue でも再実行します）。空欄ならバグを探します。",
+    "engineeringConfirmFeature": "エージェントが Issue からリポジトリでエンジニアリング実行を開始します。専用のブランチで機能を構築し、レビュー用のプルリクエストを作成します（フローで指定されていればドラフト）。マージは人が行います。PRD から構築するには、PRD を開いて「この PRD から構築」を選んでください。",
+    "issueOptional": "Issue 番号（任意）",
+    "issueRequired": "Issue 番号",
+    "issueInvalid": "Issue の番号：1 以上の整数。",
+    "issueHint": "エージェントのリポジトリの Issue。",
+    "engineering": {
+      "title": "エンジニアリング実行",
+      "fromIssue": "{{repository}} の Issue #{{number}} から開始しました。",
+      "fromPrd": "プロジェクト {{project}} の PRD {{document}} から開始しました。",
+      "fromReviews": "対象範囲の {{n, number}} 件の報告から開始しました。",
+      "fromNothing": "リポジトリのバグを探すために開始しました。",
+      "followHint": "実行モニターで進行を確認するか、ここで停止できます。エンジニアリング実行が終わると、この実行も終わります。",
+      "openMonitor": "実行モニターを開く"
+    },
+    "here": "現在地",
+    "laneStates": {
+      "ran_ok": "完了",
+      "ran_failed": "失敗",
+      "running": "作業中",
+      "stopped": "停止",
+      "planned": "予定",
+      "waiting": "人の対応が必要",
+      "paused": "一時停止中"
+    },
+    "laneAttempt": "{{role}} · 試行 {{n, number}}",
+    "stoppedHere": "ここで停止",
+    "stoppedHereAs": "ここで停止: {{state}}",
+    "model": {
+      "label": "この実行のモデル",
+      "default": "各ロール自身のモデル"
     }
   },
   "editor": {
@@ -337,6 +542,10 @@
       "until": "終了条件",
       "maxRounds": "最大ラウンド数",
       "description": "説明",
+      "monthlyBudget": "月間予算（米ドル）",
+      "monthlyBudgetHint": "このフローの実行が 1 か月（UTC の暦月）に使える金額です。フローと一緒に保存されますが、まだ停止や通知は行いません。",
+      "monthlyBudgetInvalid": "ドルとセント（小数点以下 2 桁まで）で 0.01 ドルから {{largest}} までの金額を入力するか、予算なしの場合は空欄にしてください。",
+      "monthlyBudgetNone": "予算なし",
       "arrowTarget": "接続先ステップ",
       "arrowTargetNone": "ステップを選択…",
       "joinLoop": "ループ"
@@ -362,7 +571,6 @@
       "endStatus": "実行の終了ステータス"
     },
     "loopFrameLabel": "ループ {{n}}：{{until}}まで、最大 {{rounds, number}} ラウンド",
-    "loopFrameHint": "クリックしてこのループを設定",
     "arrowLabel": "{{source}} から {{target}} への矢印（{{condition}}）",
     "conditionHint": "ステップがこの結果を返したときに矢印が使われます。「常に」は既定の経路です。",
     "noConditions": "このステップは判定を返さないため、矢印は常に使われます。",
@@ -390,15 +598,50 @@
     "clear": "キャンバスをクリア",
     "clearTitle": "キャンバスをクリアしますか？",
     "clearMessage": "ワークフローを一から作れるよう、下書きからすべてのステップ・矢印・ループを削除します。保存するまで何も保存されません。",
-    "savedAsAgent": "「{{name}}」として保存しました。このエージェントは今後これを実行します。",
-    "savedAsSwitchFailed": "コピーは保存されましたが、このエージェントを切り替えられませんでした。エージェントの設定で選択してください。",
     "savedAsOpened": "「{{name}}」として保存しました。",
-    "switchLabel": "ワークフロー",
     "switchTitle": "ワークフローを切り替えますか？",
-    "switchMessage": "{{name}} への未保存の変更は失われます。",
     "switchConfirm": "ワークフローを切り替え",
     "switched": "このエージェントは {{name}} を実行するようになりました。",
-    "switchFailed": "エージェントをそのワークフローに切り替えられませんでした。"
+    "switchFailed": "エージェントをそのワークフローに切り替えられませんでした。",
+    "engineering": {
+      "role": "ロール",
+      "skillVersion": "スキルのバージョン",
+      "skillVersionHint": "'latest'（最新の承認済み）または v3 のようなバージョン。",
+      "model": "モデル",
+      "modelHint": "モデル ID。空欄なら既定のモデル。",
+      "budgetShare": "実行予算の配分",
+      "budgetShareHint": "0.01 から 1 までの割合。エージェントの配分の合計は 1 以下。空欄なら独自の配分なし。",
+      "shardBy": "分割の単位",
+      "shardByOptions": {
+        "packages": "パッケージ",
+        "history": "履歴の期間",
+        "pr_pages": "PR のページ"
+      },
+      "shardCap": "シャードの上限",
+      "posters": "タスクを投稿するロール",
+      "claimers": "タスクを引き受けるロール",
+      "until": "終了条件",
+      "untilOptions": {
+        "drained": "すべてのタスクが完了",
+        "caps": "上限に到達"
+      },
+      "maxRounds": "レビューの回数（上限）",
+      "packsAuto": "リポジトリのゲートパックを自動検出",
+      "packs": "ゲートパック",
+      "finalGoModel": "最終承認のモデル",
+      "mode": "モード",
+      "modeOptions": {
+        "read": "読み取り",
+        "write": "書き込み"
+      },
+      "scope": "誰のメモリ",
+      "scopeOptions": {
+        "repo": "リポジトリ",
+        "role": "ロール",
+        "person": "個人"
+      },
+      "limit": "読み取るメモリの上限"
+    }
   },
   "paletteGroups": {
     "flow": "フロー",
@@ -406,7 +649,8 @@
     "documents": "ドキュメント",
     "review": "レビュー",
     "prototype": "プロトタイプ",
-    "delivery": "引き渡し"
+    "delivery": "引き渡し",
+    "engineering": "エンジニアリング"
   },
   "edgeLabels": {
     "pass": "合格",
@@ -499,6 +743,50 @@
     "end": {
       "label": "終了",
       "description": "実行の終了点。"
+    },
+    "agent": {
+      "label": "エージェント",
+      "description": "ロール（fixer、hunter、committer など）、スキルのバージョン、予算の配分を持つエージェント。"
+    },
+    "map": {
+      "label": "分割",
+      "description": "作業をシャード（パッケージ、履歴の期間、PR のページ）に分け、エージェントが並行して処理します。"
+    },
+    "reduce": {
+      "label": "集約",
+      "description": "分割したシャードが再び合流し、1 つの結果になります。"
+    },
+    "board": {
+      "label": "ボード",
+      "description": "タスクボード。あるロールがタスクを投稿し、別のロールが引き受けて実行し、空になるまで続きます。"
+    },
+    "quality_gate": {
+      "label": "品質ゲート",
+      "description": "変更へのチェックとレビュー。GO なら PR へ、NO-GO なら担当者の判断へ進みます。"
+    },
+    "plan_check": {
+      "label": "プランチェック",
+      "description": "ビルドの前にレビュアーがプランナーのプランを確認します。承認されればボードへ、規定のラウンドを超えて差し戻されれば人へ回ります。"
+    },
+    "learning_loop": {
+      "label": "学習ループ",
+      "description": "実行から学んだことをメモリに書き込む振り返り。"
+    },
+    "self_improvement": {
+      "label": "自己改善",
+      "description": "コーチがより良いスキルのバージョンを提案し、ベンチマークします。"
+    },
+    "memory": {
+      "label": "メモリ",
+      "description": "リポジトリ、ロール、または個人のメモリを読み書きします。"
+    },
+    "call_flow": {
+      "label": "フローを呼び出す",
+      "description": "このステップの代わりに、指定したリビジョンの保存済みエンジニアリングフローを実行します。"
+    },
+    "stop_at_pr": {
+      "label": "PR で停止",
+      "description": "フローは人がレビューするプルリクエストで終わります。何もマージされません。"
     }
   },
   "loopUntilHint": {
@@ -519,6 +807,46 @@
   "workflowPage": {
     "title": "ワークフロー",
     "subtitle": "ライブラリのワークフローです。これを実行するエージェントは、最新の保存済みリビジョンを使用します。"
+  },
+  "startRun": {
+    "action": "実行を開始",
+    "title": "{{name}} の実行を開始",
+    "description": "最後に保存したこのフローを、接続済みリポジトリの 1 つのコミットで開始します。接続の認証情報が保存されるまで、リポジトリには届きません。",
+    "fields": {
+      "connection": "リポジトリ接続",
+      "commit": "コミット",
+      "language": "言語",
+      "goal": "目的",
+      "issue": "Issue（任意）"
+    },
+    "hints": {
+      "connection": "接続の ID：英数字とハイフン、63 文字以内。",
+      "commit": "実行を開始するコミットの完全な ID：16 進数 40 文字。",
+      "language": "リポジトリのツールチェーン：エージェントはその言語のサンドボックスイメージで作業します。",
+      "goal": "実行の目的を 1 行、500 文字以内で。",
+      "issue": "実行の起点となる、リポジトリの Issue の番号。入力されたとおりに記録されます。"
+    },
+    "invalid": {
+      "connection": "接続の ID を入力してください：英数字またはハイフンで 1〜63 文字。",
+      "commit": "完全なコミット ID を入力してください：0〜9 と a〜f の 40 文字。",
+      "goalEmpty": "実行の目的を入力してください。",
+      "goalLong": "目的は {{max, number}} 文字以内にしてください。",
+      "issue": "Issue の番号を 1 以上の整数で入力するか、空のままにしてください。"
+    },
+    "languages": {
+      "java": "Java",
+      "node": "JavaScript と TypeScript",
+      "python": "Python",
+      "rust": "Rust"
+    },
+    "budget": "月間予算はフローのものです：{{amount}}。",
+    "noBudget": "このフローには月間予算がありません。",
+    "modelNote": "実行の開始時にモデルが記録され、実行の再開や再起動でもそのまま使われます。",
+    "submit": "実行を開始",
+    "openRun": "実行を開く",
+    "mayHaveStarted": "実行が開始された可能性があります。別の実行を開始する前に、実行の一覧を確認してください。",
+    "openRuns": "フローの実行を見る",
+    "saveFirst": "先にフローを保存してください。実行には保存済みのバージョンが使われます。"
   },
   "validation": {
     "scope": "カテゴリまたはサブカテゴリを 1 つ以上選ぶか、すべてのカテゴリを対象にしてください。",
@@ -585,6 +913,2297 @@
         "label": "実行を終了する",
         "help": "これ以上何も実行されません。作成された成果物はプロジェクトに残ります。"
       }
+    }
+  },
+  "spend": {
+    "hint": "エンジニアリングのオートメーションが今月使った費用（このデプロイメントの料金、UTC）。",
+    "month": "月",
+    "groupBy": "グループ化",
+    "by": {
+      "workflow": "ワークフロー",
+      "repo": "リポジトリ",
+      "run": "実行",
+      "agent": "エージェント",
+      "model": "モデル",
+      "day": "日"
+    },
+    "cost": "費用",
+    "tokensIn": "入力トークン",
+    "tokensOut": "出力トークン",
+    "microvm": "MicroVM 時間",
+    "credits": "Kiro クレジット",
+    "budget": "月間予算",
+    "budgetHint": "各ワークフローの現在の月間予算と、今月使った割合（セッション時間とモデルのトークン）。",
+    "budgetShare": "{{percent}}%",
+    "noBudget": "予算なし",
+    "overBudget": "予算超過",
+    "hardCap": "各ワークフローの月間予算で厳密に上限を設ける",
+    "hardCapHint": "既定ではオフです。オンにすると、予算のあるワークフローから開始した実行には、そのワークフローの当月の残り額を費用上限として設定し、残りがなければ開始しません。上限は各実行の開始時に決まるため、同じワークフローの実行が同時に動くと合計で予算を超えることがあります（セッション時間とモデルのトークン）。 セッション時間はデプロイの AgentCore 料金で計算されます。モデルのトークンはモデルごとの料金で計算されます。",
+    "hardCapFailed": "上限を保存できませんでした。もう一度お試しください。",
+    "hardCapSaving": "保存しています…",
+    "hardCapUnread": "上限の設定を読み込めませんでした。",
+    "none": "記録なし",
+    "otherModels": "その他のモデル",
+    "workflowRuns": "{{name}}：実行を表示",
+    "onlyWorkflow": "ワークフロー：{{name}}",
+    "allWorkflows": "すべてのワークフローを表示",
+    "tableCaption": "{{month}}の費用（グループ：{{by}}）",
+    "loadFailed": "費用を読み込めませんでした。",
+    "truncated": "この月の行数は 1 回の読み取りの上限を超えています。表示の数値は下限です。",
+    "empty": "{{month}}の費用はありません。"
+  },
+  "connections": {
+    "githubApp": {
+      "title": "GitHub を接続",
+      "intro": "鍵をコピーせずに、2 ステップでプライベートな GitHub App を作成します。要求する権限は Contents、Pull requests、Issues（読み取りと書き込み）と Metadata（読み取りのみ）です。鍵はこのデプロイの暗号化されたストアに直接保存されます。",
+      "accountLegend": "App の作成先",
+      "accountUser": "自分の個人アカウント",
+      "accountOrganization": "組織",
+      "orgLabel": "組織",
+      "orgHint": "github.com のアドレスに表示される組織のログイン名です。組織に App を作成できるのはオーナーだけです。",
+      "orgInvalid": "組織のログイン名を入力してください（英数字と単独のハイフン、39 文字以内）。",
+      "create": "GitHub で App を作成",
+      "limitReached": "このデプロイで保持できる GitHub App は最大 {{limit, number}} 個です。別の App を作成するには 1 つ削除してください。",
+      "loadFailed": "GitHub App を読み込めませんでした。",
+      "listLabel": "GitHub App",
+      "ownerUser": "{{owner}}（個人アカウント）",
+      "ownerOrganization": "{{owner}}（組織）",
+      "webhookOn": "Issue のイベントを送信",
+      "webhookOff": "Webhook なし",
+      "notInstalled": "未インストール",
+      "openOnGitHub": "GitHub で {{slug}} を開く",
+      "check": "インストールを確認",
+      "checkCovered": "インストールは {{slug}} のすべての接続を対象にしています（インストール済みのリポジトリ {{repositories, number}} 件）。",
+      "checkMissing": "インストールの対象外になった接続: {{connections}}。これらのリポジトリに App を再びインストールするか、接続を削除するまで、その実行は拒否されます。",
+      "removeTitle": "{{slug}} を削除しますか？",
+      "removeMessage": "鍵と Webhook シークレットはこのデプロイから削除されます。App 自体は GitHub に残るため、GitHub の設定でも削除してください。",
+      "removeConfirm": "App を削除",
+      "removed": "{{slug}} をこのデプロイから削除しました。GitHub の設定でも削除してください。",
+      "menuLabel": "{{slug}} の操作",
+      "removeApp": "App を削除…",
+      "addRepositories": "リポジトリを追加",
+      "installOnGitHub": "GitHub でインストール",
+      "checked": "{{when}}に確認",
+      "reinstall": "GitHub で再インストール",
+      "checking": "インストールを確認しています…",
+      "repositoriesLabel": "{{slug}} 経由のリポジトリ",
+      "installed_one": "インストール済み · リポジトリ {{count, number}} 件",
+      "installed_other": "インストール済み · リポジトリ {{count, number}} 件"
+    },
+    "issues": {
+      "switch": "このリポジトリの Issue を読み取る",
+      "reasons": {
+        "off": "Issue は読み取られていません: スイッチがオフです。",
+        "token": "GitHub Issues ソースはトークンでサインインしています: 管理 → ソース → ソース設定でこのリポジトリを追加してください。",
+        "other_app": "GitHub Issues ソースは別の GitHub App でサインインしています: このリポジトリの Issue はそれでは読み取られません。",
+        "limit": "GitHub Issues ソースが読み取るリポジトリは最大 {{limit, number}} 件です: このリポジトリを読み取るには、管理 → ソース → ソース設定で 1 件外してください。",
+        "not_app": "デプロイの GitHub App 経由の接続だけが、Issue を自動で読み取ります。",
+        "not_deployed": "ここには GitHub Issues ソースがデプロイされていないため、Issue は読み取られません。",
+        "pending": "まだ読み取られていません: GitHub Issues ソースの一覧にありません。",
+        "unknown": "Issue は読み取られていません。"
+      },
+      "openSources": "管理 → ソース → ソース設定を開く",
+      "readNow": "今すぐ Issue を読み取る",
+      "label": {
+        "created": "ラベル {{label}}: 作成済み。",
+        "present": "ラベル {{label}}: リポジトリにあります。",
+        "failed": "ラベル {{label}} を作成できませんでした: 「インストールを確認」で再試行されます。"
+      },
+      "follow": {
+        "reading_one": "Issue: {{count, number}} 件のリポジトリから自動で読み取ります。",
+        "reading_other": "Issue: {{count, number}} 件のリポジトリから自動で読み取ります。",
+        "token": "GitHub Issues ソースはトークンでサインインしています: 管理 → ソース → ソース設定でこれらのリポジトリを追加してください。",
+        "labelsCreated": "ラベル {{label}}: {{list}} にあります。",
+        "labelsFailed": "{{list}} にラベル {{label}} を作成できませんでした: 「インストールを確認」で再試行されます。",
+        "skipped": {
+          "off": "読み取りなし (オフ): {{list}}。",
+          "other_app": "読み取りなし (ソースは別の GitHub App でサインイン): {{list}}。",
+          "limit": "読み取りなし (ソースはすでに {{limit, number}} 件のリポジトリを読み取り中): {{list}}。"
+        },
+        "scheduleOff": "GitHub Issues ソースのスケジュールがオフです: 管理 → ソース → ソース設定でオンにしてください。",
+        "error": "GitHub Issues ソースを自動で設定できませんでした: {{error}}"
+      },
+      "state": {
+        "reading": "読み取り中",
+        "notRead": "未読み取り",
+        "off": "オフ"
+      },
+      "githubOnly": "GitHub のみ",
+      "appOnly": "デプロイの GitHub App 経由でのみ読み取ります",
+      "labelFailed": "作成できません",
+      "fromUpstream": "Issue は {{upstream}} から、上流リポジトリ自身の読み取り専用接続で読み取られます。",
+      "noLabelReadOnly": "ラベルなし: 読み取り専用のリポジトリには何も書き込みません。"
+    },
+    "githubReturn": {
+      "back": "エージェントオーケストレーション → 接続 に戻る",
+      "createdTitle": "GitHub App を作成しました",
+      "creating": "App の鍵を保存しています…",
+      "createdBody": "{{slug}} を作成し、鍵を保存しました。次に、エージェントが作業してよいリポジトリにインストールしてください。",
+      "installOnGitHub": "GitHub でインストール",
+      "noCode": "このページには、App の作成後に GitHub が返すリンクが必要です。エージェントオーケストレーション → 接続 からやり直してください。",
+      "installedTitle": "GitHub App をインストールしました",
+      "installing": "接続を保存しています…",
+      "installedBody_one": "{{slug}} 経由でリポジトリ {{count, number}} 件を接続しました。",
+      "installedBody_other": "{{slug}} 経由でリポジトリ {{count, number}} 件を接続しました。",
+      "account": "{{account}} にインストールしました。",
+      "connectedList": "接続したリポジトリ",
+      "ciNext": "エージェントがプッシュする前に、各リポジトリの CI を確認してください。",
+      "skippedTitle": "接続していないリポジトリ",
+      "skipped": {
+        "archived": "{{repository}}: アーカイブ済み",
+        "already_connected": "{{repository}}: 接続済み",
+        "limit": "{{repository}}: 接続数の上限を超えています",
+        "not_saved": "{{repository}}: 保存できませんでした"
+      },
+      "approval": "インストールにはオーナーの承認が必要です。承認されたら、エージェントオーケストレーション → 接続 を開き、App の「リポジトリを追加」でリポジトリを保存してください。",
+      "noState": "GitHub からこのデプロイのリンクなしで戻ったため、何も保存されていません。エージェントオーケストレーション → 接続 を開き、App の「インストールを確認」または「リポジトリを追加」を使ってください。",
+      "forkConnected": "フォークを接続しました: {{repository}} ({{upstream}} のフォーク)。"
+    },
+    "title": "リポジトリ接続",
+    "intro": "エンジニアリングエージェントの作業先: 各リポジトリ、そこへのアクセス方法、プッシュしてよいかどうか。",
+    "limitReached": "このデプロイで保持できる接続は最大 {{limit, number}} 件です。追加するには、いずれかを削除してください。",
+    "loadFailed": "リポジトリ接続を読み込めませんでした。",
+    "branch": "デフォルトブランチ：{{branch}}",
+    "kind": "GitHub App",
+    "kindToken": "GitLab プロジェクトアクセストークン",
+    "hostLabel": "リポジトリのホスト",
+    "hosts": {
+      "github": "GitHub",
+      "gitlab": "GitLab"
+    },
+    "expiry": {
+      "on": "トークンの有効期限は {{date}} です。",
+      "soonBadge": "トークンの期限が近づいています",
+      "soon": "{{date}} に期限が切れます（{{days, number}} 日以内）。新しいトークンを作成し、この接続に保存してください。",
+      "expiredBadge": "トークンの期限切れ",
+      "expired": "{{date}} に期限が切れました。この接続に新しいトークンを保存するまで、エージェントはプロジェクトにアクセスできません。",
+      "unknown": "トークンの有効期限が不明です。トークンを付けて接続をもう一度保存してください。"
+    },
+    "gitlab": {
+      "keepHint": "保存されたトークンは表示されません。保持するにはトークンを空のままにしてください。ホストやプロジェクトを変える場合は、トークンがもう一度必要です。",
+      "fields": {
+        "project": "プロジェクトのパス",
+        "token": "プロジェクトアクセストークン"
+      },
+      "hints": {
+        "project": "アドレスに表示されるプロジェクトのパス: group/project または group/subgroup/project。",
+        "token": "作成時に一度だけ表示されるプロジェクトアクセストークン（glpat-…）。GitLab で確認され、一度だけ送信され、二度と表示されません。"
+      },
+      "invalid": {
+        "repository": "アドレスに表示されるプロジェクトのパスを入力してください: group/project または group/subgroup/project。",
+        "tokenEmpty": "プロジェクトアクセストークンを貼り付けてください。新しい接続には認証情報が必要です。",
+        "tokenNeeded": "プロジェクトアクセストークンをもう一度貼り付けてください。新しいホストやプロジェクトはトークンと一緒に保存されます。",
+        "token": "プロジェクトアクセストークン全体を貼り付けてください。glpat- で始まります。"
+      },
+      "guidance": {
+        "title": "GitLab トークンに必要なもの",
+        "token": "このプロジェクトだけでプロジェクトアクセストークンを作成してください（プロジェクトの設定の「アクセストークン」で）。ロールは Developer、スコープは api、read_repository、write_repository。Maintainer や Owner、グループトークンや個人トークンは使わないでください。",
+        "expiry": "GitLab のトークンには期限があり、作成から最長 1 年です。期限が切れる前に次のトークンを作成して接続に保存してください。このページは 30 日前にお知らせします。",
+        "branch": "デフォルトブランチを保護し（force push なし、push とマージは Maintainer のみ）、マージ前にパイプラインの成功を必須にし、voc-agent/* ブランチは保護しないでください。"
+      },
+      "ci": {
+        "points": {
+          "protected_secrets": "シークレットを持つ CI/CD 変数は保護されており、保護ブランチのパイプラインだけが受け取ります。",
+          "read_only_token": "CI/CD ジョブトークンのアクセスは最小限です。許可リストにはパイプラインに必要なプロジェクトだけがあり、それを使って push するジョブはありません。",
+          "oidc_pinned": "OIDC（id_tokens）によるクラウドへのアクセスは保護ブランチに限定されています（トークンの ref_protected クレーム）。",
+          "no_self_hosted_runner": "シークレットやプライベートネットワークにアクセスできる共有・グループ・インスタンスのランナーは、保護されていないブランチのジョブを実行しません。そうしたランナーは保護されています。",
+          "no_privileged_pull_request": "シークレットを使ってマージリクエストのコードを実行するパイプラインはありません。このプロジェクトにフォーク向けのマージリクエストパイプラインはなく、保護変数がそれに渡ることもありません。",
+          "branch_rules": "デフォルトブランチは保護され（force push なし、push とマージは Maintainer）、マージ前にパイプラインの成功が必須で（スキップされたパイプラインは成功とみなされません）、CI 設定は単純なローカル include と GitLab 自身のテンプレートだけを使い（他プロジェクトの共有 CI、リモート include、コンポーネントは未対応）、voc-agent/* ブランチは保護されていません。"
+        },
+        "checked": "ブローカーも push とマージリクエストのたびに保護ブランチを読み取ります。デフォルトブランチが force push なしで保護され、push とマージが Maintainer のみ、パイプラインの成功が必須、voc-agent/* ブランチが保護されていないことです。"
+      }
+    },
+    "appIds": "App {{appId}}、インストール {{installationId}}",
+    "set": "設定済み",
+    "notSet": "未設定",
+    "notSetHint": "保存された認証情報がありません。接続を編集し、認証情報を入力して保存し直してください。",
+    "updated": "{{when}} に {{who}} が更新",
+    "unknownEditor": "不明",
+    "created": "{{repository}} を追加しました。",
+    "saved": "{{repository}} を保存しました。",
+    "removed": "{{repository}} を削除しました。",
+    "guidance": {
+      "title": "認証情報に必要なもの",
+      "app": "GitHub App を作成し、このリポジトリだけにインストールしてください。リポジトリの権限: Contents、Pull requests、Issues を Read and write、Metadata を Read-only に設定します。それ以外は付けないでください（Administration、Workflows、Secrets、Actions、組織の権限は不要です）。",
+      "token": "App そのものがエージェントに渡されることはありません。ブローカーがステップごとに 1 時間有効なトークンを発行し、このリポジトリだけを対象に、App の権限のうちそのステップに必要なもの（Contents、Pull requests、Issues の読み書き、Metadata の読み取りのみ。管理権限は一切なし）だけを持たせます。",
+      "branch": "デフォルトブランチを保護し、エージェントが push できるのを voc-agent/* という名前のブランチだけに制限してください。"
+    },
+    "dialog": {
+      "addTitle": "リポジトリ接続を追加",
+      "editTitle": "{{repository}} への接続を編集",
+      "description": "エンジニアリングエージェントはこの接続を使ってリポジトリを読み取り、変更を提案します。",
+      "stored": "保存済みの認証情報:",
+      "keepHint": "保存済みの認証情報は表示されません。そのまま使うには秘密鍵を空のままにしてください。リポジトリ、App ID、インストール ID を変更する場合は、秘密鍵をもう一度入力する必要があります。",
+      "save": "接続を保存",
+      "appCreatedTitle": "このデプロイの GitHub App 経由",
+      "appCreatedHint": "App のインストール時に保存されました。App、インストール、リポジトリは固定で、鍵は App のものです。ここで変更できるのはデフォルトブランチだけです。",
+      "repositoryFixed": "App のインストールで保存されたため変更できません。別のリポジトリを接続するには、そこに App をインストールしてください。",
+      "reason": "理由（任意）",
+      "reasonHint": "変更する理由。接続の履歴に保存されます。1 行、最大 {{max, number}} 文字。"
+    },
+    "fields": {
+      "connectionId": "接続 ID",
+      "repository": "リポジトリ",
+      "defaultBranch": "デフォルトブランチ",
+      "appId": "App ID",
+      "installationId": "インストール ID",
+      "privateKey": "秘密鍵"
+    },
+    "hints": {
+      "connectionId": "小文字、数字、ハイフンで 63 文字まで。接続を追加した後は変更できません。",
+      "connectionIdFixed": "接続の追加時に決めたもので、変更できません。",
+      "repository": "リポジトリのアドレスと同じ owner/name の形式。",
+      "defaultBranch": "エージェントが作業を始め、変更を提案する先のブランチ。",
+      "appId": "App の数値 ID。",
+      "installationId": "このリポジトリへの App のインストールの数値 ID。",
+      "privateKey": "App の秘密鍵: GitHub が生成した .pem ファイル全体（約 4 KB まで）。送信は 1 回だけで、二度と表示されません。"
+    },
+    "invalid": {
+      "connectionId": "英字か数字で始まる、1〜63 文字の小文字、数字、ハイフンの ID を入力してください。",
+      "repository": "リポジトリを owner/name の形式で入力してください。",
+      "defaultBranch": "ブランチ名を入力してください。英字、数字、「.」「_」「-」「/」のみ、{{max, number}} 文字以内で、「..」を含まず、voc-agent/ のブランチ以外にしてください。",
+      "appId": "App ID を数字だけで入力してください。",
+      "installationId": "インストール ID を数字だけで入力してください。",
+      "privateKeyEmpty": "App の秘密鍵を貼り付けてください。新しい接続には認証情報が必要です。",
+      "privateKeyNeeded": "App の秘密鍵をもう一度貼り付けてください。新しいリポジトリ、App ID、インストール ID は秘密鍵と一緒に保存されます。",
+      "privateKey": "暗号化されていない RSA 鍵の PEM ブロック全体を、BEGIN 行から END 行まで貼り付けてください。",
+      "privateKeyLarge": "鍵が認証情報に収まるサイズ（約 4 KB）を超えています。App 自身の秘密鍵を使ってください。"
+    },
+    "confirm": {
+      "title": "{{repository}} を削除しますか？",
+      "message": "接続と保存された認証情報が削除されます。{{repository}} で作業中の実行は5 分以内にアクセスを失い、接続が再び保存されるまで読み取りも書き込みも失敗します。",
+      "confirm": "接続を削除"
+    },
+    "errors": {
+      "invalid": "入力が拒否されました。各項目を確認して、もう一度保存してください。",
+      "forbidden": "接続を変更できるのは管理者だけです。",
+      "notFound": "接続が見つからないか、エンジニアリングエージェントがオフになっています。",
+      "conflict": "今はこの接続を変更できません。先に実行中の実行を停止するか、ほかの接続を削除してください。",
+      "unavailable": "現在、接続を利用できません。しばらくしてからもう一度お試しください。",
+      "generic": "接続を変更できませんでした。もう一度お試しください。"
+    },
+    "ci": {
+      "attested": "CI 確認済み",
+      "notAttested": "CI 未確認",
+      "attestedBy": "{{who}} が {{when}} に証明: エージェントは voc-agent/* ブランチへのプッシュとレビュー用のプルリクエストの作成ができます。マージは人が行います。",
+      "none": "このリポジトリの CI がエージェントのブランチに価値あるものを渡さないことを管理者が確認するまで、エージェントは何もプッシュしません。",
+      "withdrawnBy": "{{who}} が取り消し（{{when}}）: 再び確認されるまで、エージェントは何もプッシュしません。",
+      "voidedRepository": "接続のリポジトリが変わったため無効になりました。このリポジトリの CI を確認してください。",
+      "voidedRemoved": "接続が削除されたため無効になりました。CI をもう一度確認してください。",
+      "unknownPerson": "管理者",
+      "attest": "CI を確認",
+      "recorded": "{{repository}} の CI 確認を記録しました。",
+      "withdrawn": "{{repository}} の CI 確認を取り消しました。",
+      "points": {
+        "protected_secrets": "CI のシークレットは保護されたブランチ（ブランチルール付きの環境）に限られ、エージェントのブランチには渡りません。",
+        "read_only_token": "ワークフローの既定トークンは読み取り専用で、書き込み権限を求めるワークフローはありません。",
+        "oidc_pinned": "OIDC（id-token: write）によるクラウドへのアクセスは、保護されたブランチまたは環境に限られています。",
+        "no_self_hosted_runner": "保護されていないブランチのジョブを受けるセルフホストランナーはありません。",
+        "no_privileged_pull_request": "プルリクエストで既定ブランチのコンテキストで動くワークフロー（pull_request_target、またはトリガー元の実行のアーティファクトを使う workflow_run）は、プルリクエストのコードやアーティファクトをチェックアウト、実行、ダウンロードしません。",
+        "branch_rules": "既定ブランチはリポジトリの必須チェック付きで保護され、App は voc-agent/* ブランチにのみプッシュできます。"
+      },
+      "dialog": {
+        "title": "{{repository}} の CI を確認",
+        "description": "エージェントのブランチへのプッシュはリポジトリ自身のパイプラインを起動することがあり、パイプラインはエージェントが変更できるコードを実行します。このリポジトリについて各項目を確認してください。お名前と日時が記録されます。",
+        "legend": "保護されていないブランチでは、リポジトリの CI に価値あるものは渡りません:",
+        "allPoints": "すべての項目を確認してください。すべてが満たされるまでエージェントはプッシュしません。",
+        "note": "メモ（任意）",
+        "noteHint": "確認した内容や理由。確認と一緒に保存されます。1 行、{{max, number}} 文字まで。",
+        "checked": "ブローカーはプッシュとプルリクエストのたびにブランチルールも読み取ります。既定ブランチが必須チェック付きで保護され、voc-agent/* ブランチが保護されていないことが条件です。",
+        "save": "確認を記録"
+      },
+      "withdraw": {
+        "title": "{{repository}} の CI 確認を取り消しますか？",
+        "message": "管理者が CI をもう一度確認するまで、{{repository}} でのエージェントの次のプッシュやプルリクエストは拒否されます。",
+        "confirm": "確認を取り消す"
+      }
+    },
+    "checkNow": "今すぐ確認",
+    "summary": {
+      "connected": "接続済み",
+      "attention": "対応が必要",
+      "issuesRead": "Issue を自動で読み取り中",
+      "through_one": "{{slug}} 経由のリポジトリ {{count, number}} 件",
+      "through_other": "{{slug}} 経由のリポジトリ {{count, number}} 件",
+      "others_one": "その他の接続 {{count, number}} 件",
+      "others_other": "その他の接続 {{count, number}} 件",
+      "ciNeeded_one": "{{count, number}} 件はエージェントがプッシュする前に CI の確認が必要",
+      "ciNeeded_other": "{{count, number}} 件はエージェントがプッシュする前に CI の確認が必要",
+      "publicRead_one": "読み取り専用の公開リポジトリ {{count, number}} 件",
+      "publicRead_other": "読み取り専用の公開リポジトリ {{count, number}} 件",
+      "tokens_one": "Fine-grained トークンのリポジトリ {{count, number}} 件",
+      "tokens_other": "Fine-grained トークンのリポジトリ {{count, number}} 件"
+    },
+    "columns": {
+      "repository": "リポジトリ",
+      "ci": "CI",
+      "issues": "Issue",
+      "label": "ラベル"
+    },
+    "others": {
+      "title": "その他の接続",
+      "hint": "貼り付けた GitHub App のキー、または GitLab トークンで接続しています。"
+    },
+    "actions": {
+      "storeKey": "キーを保存",
+      "replaceToken": "トークンを置き換え",
+      "createLabel": "ラベルを作成"
+    },
+    "menu": {
+      "label": "{{repository}} の操作",
+      "changeBranch": "デフォルトブランチを変更…",
+      "edit": "接続を編集…",
+      "attest": "CI を確認…",
+      "withdraw": "CI の確認を取り消す…",
+      "remove": "接続を削除…",
+      "replaceToken": "トークンを置き換える…"
+    },
+    "details": {
+      "button": "{{repository}} の接続の詳細",
+      "title": "接続の詳細",
+      "connectionId": "接続 ID",
+      "appId": "GitHub App ID",
+      "installationId": "インストール ID",
+      "branch": "デフォルトブランチ",
+      "host": "ホストと認証情報",
+      "key": "キー",
+      "keyStored": "保存済み、表示されません",
+      "keyMissing": "なし: もう一度保存してください",
+      "tokenExpiry": "トークンの有効期限",
+      "ci": "CI の確認",
+      "label": "ラベル",
+      "updated": "最終変更",
+      "copy": "{{field}}をコピー",
+      "copied": "コピーしました"
+    },
+    "more": {
+      "title": "その他の接続方法",
+      "anotherApp": "別の GitHub App を追加",
+      "anotherAppHint": "2 回のクリック: GitHub で非公開の App を作成し、インストールします。",
+      "manual": "手動で接続 (上級者向け)",
+      "manualHint": "GitHub App の ID と秘密鍵を自分で貼り付けます。",
+      "gitlab": "GitLab",
+      "gitlabHint": "プロジェクトアクセストークンで GitLab プロジェクトを接続します。",
+      "addGithub": "GitHub の接続を追加",
+      "addGitlab": "GitLab の接続を追加"
+    },
+    "fork": {
+      "badge": "{{upstream}} のフォーク",
+      "owner": "所有者: {{owner}}",
+      "licence": "確認済みのライセンス: {{licence}}",
+      "outcome": "実行は {{upstream}} へのワンクリックのプルリクエストで終わります。{{owner}} が GitHub で Create をクリックします。マージするのはアップストリームのメンテナーだけです。",
+      "ownerOnly": "アップストリームのライセンスを確認し直せるのは、接続の所有者 {{owner}} だけです。",
+      "acknowledge": "現在のライセンスを確認…",
+      "licenceReading": "GitHub でアップストリームのライセンスを読み取っています…",
+      "licenceUnread": "GitHub でアップストリームのライセンスを読み取れませんでした。もう一度お試しください。",
+      "licenceNone": "{{upstream}} には現在 GitHub が認識するライセンスがありません。ここからの貢献は受け付けられません。",
+      "licenceNow": "{{upstream}} の現在のライセンス: {{licence}}。",
+      "licenceUnchanged": "確認済みのライセンスと同じです。",
+      "licenceConfirm": "{{licence}} を確認"
+    },
+    "public": {
+      "title": "公開リポジトリを追加",
+      "intro": "公開されている GitHub リポジトリを読み取り専用で接続できます。Issue はフィードバックとして読み取られ、Understand とナレッジドキュメント、トリアージ、バグ探しは VoC 内にとどまります。GitHub には何も書き込みません (ラベル、コメント、プルリクエストなし)。プライベートリポジトリは App のインストールで接続します。",
+      "searchLabel": "リポジトリ",
+      "searchPlaceholder": "名前、owner/name、または GitHub のアドレス",
+      "search": "検索",
+      "searching": "GitHub を検索しています…",
+      "none": "{{query}} に一致する公開リポジトリはありません。",
+      "resultsLabel": "見つかった公開リポジトリ",
+      "stars_one": "スター {{count, number}}",
+      "stars_other": "スター {{count, number}}",
+      "licence": "ライセンス {{licence}}",
+      "noLicence": "ライセンスなし",
+      "pushed": "最終プッシュ {{when}}",
+      "archived": "アーカイブ済み",
+      "connected": "接続済み",
+      "connect": "読み取り専用で接続",
+      "connectedNotice": "{{repository}} を読み取り専用で接続しました。",
+      "full": "接続数が上限です。別の接続を追加するには 1 つ削除してください。",
+      "badge": "読み取り専用 (公開)",
+      "staysInVoc": "このリポジトリのトリアージとバグ探しは VoC 内にとどまります。GitHub には何も書き込みません (ラベル、コメント、プルリクエストなし)。",
+      "listTitle": "公開リポジトリ (読み取り専用)",
+      "listHint": "デプロイの GitHub App の読み取り専用トークンで読み取ります。エージェントは読むだけで、何もプッシュしません。"
+    },
+    "contribute": {
+      "title": "{{repository}} に貢献",
+      "description": "フォークの作成先と、貢献に適用されるライセンス。その後 GitHub でアプリのインストールページが開きます。フォークだけを選んでください。",
+      "destination": "フォーク先",
+      "myAccount": "自分のアカウント",
+      "organization": "自分が管理する組織",
+      "orgHint": "組織の GitHub ログイン。あなたが管理しており、App がインストールされている組織です。",
+      "app": "GitHub App",
+      "licence": "{{licence}} ライセンスを読み、その条件で貢献します",
+      "licenceHint": "必須: 貢献はリポジトリのライセンスの下で行われます。",
+      "licenceRequired": "リポジトリのライセンスの下で貢献するには、これにチェックを入れてください。",
+      "continue": "続ける",
+      "archived": "アーカイブ済み: このリポジトリは貢献を受け付けません。",
+      "noLicence": "ライセンスなし: このリポジトリにはプラットフォームから貢献できません。",
+      "step1": "GitHub でフォークする",
+      "step1Hint": "GitHub のフォークページが新しいタブで開きます。そこで自分のアカウントか組織を選びます。",
+      "forkOnGitHub": "GitHub でフォーク",
+      "step2": "エージェントがフォークにプッシュできるようにする",
+      "step2Hint": "フォークにアプリをインストールし、そのリポジトリだけを選びます。戻ってくるとアプリがフォークを検出します。",
+      "installOnFork": "フォークにアプリをインストール",
+      "stepTitle": "{{number}}. {{title}}",
+      "statusDone": "完了",
+      "statusTodo": "未完了",
+      "cardTitle": "{{upstream}} に貢献する",
+      "cardIntro": "アップストリームは {{owner}} のものです。フォークとそのプルリクエストはあなたのものです。",
+      "summaryReads": "読み取り: {{upstream}} (公開、読み取り専用)。",
+      "summaryPushes": "エージェントのプッシュ先: {{fork}} (あなたのフォーク)。",
+      "summaryPushesPending": "エージェントのプッシュ先: 接続後のあなたのフォーク。",
+      "summaryPullRequests": "{{upstream}} へのプルリクエストはあなたから送られます。実行はワンクリックのリンクで終わり、あなたが GitHub で Create をクリックします。"
+    },
+    "add": {
+      "title": "リポジトリを追加",
+      "intro": "リポジトリでできることに応じて、3 つの方法があります。",
+      "useWhen": "使う場面",
+      "endsWith": "実行の結果",
+      "needsApp": "まず、このデプロイの GitHub App をご自身のリポジトリのどれかにインストールしてください。その読み取り専用トークンでリポジトリを読み取ります。",
+      "app": {
+        "title": "GitHub App をインストール",
+        "when": "リポジトリを管理している、またはその組織で App をインストールできる場合。",
+        "ends": "リポジトリ上のブランチとプルリクエスト。",
+        "action": "{{slug}} にリポジトリを追加"
+      },
+      "token": {
+        "title": "Fine-grained トークンを使う",
+        "when": "公開リポジトリにプッシュできるが、App をインストールできない場合（オーナーが App を承認する組織など）。",
+        "ends": "リポジトリ上のブランチとプルリクエスト。あなたの承認の後、あなたのトークンでプッシュされます。",
+        "action": "トークンを使う…"
+      },
+      "fork": {
+        "title": "フォークで貢献する",
+        "when": "他の人の公開リポジトリの場合。",
+        "ends": "あなたのフォーク上のプルリクエストと、それを元のリポジトリでワンクリックで開くリンク。",
+        "action": "リポジトリを探す"
+      }
+    },
+    "token": {
+      "kind": "Fine-grained トークン",
+      "loginUnknown": "ログイン不明",
+      "expires_one": "{{date}} に期限切れ（あと {{count, number}} 日）",
+      "expires_other": "{{date}} に期限切れ（あと {{count, number}} 日）",
+      "expiredOn": "{{date}} に期限切れ",
+      "expiryUnknown": "有効期限不明",
+      "soonBadge_one": "あと {{count, number}} 日で期限切れ",
+      "soonBadge_other": "あと {{count, number}} 日で期限切れ",
+      "expiredBadge": "トークンの期限切れ",
+      "notSet": "Fine-grained トークンが保存されていません。置き換えないと、エージェントはこのリポジトリに何もプッシュしません。",
+      "owner": "{{owner}} が保存：この接続での実行を承認できるのはその人だけです。",
+      "ownerYou": "あなたが保存：この接続での実行を承認できるのはあなただけです。",
+      "revoke": "ここに保存されたトークンを削除します。GitHub でも取り消してください：Settings → Developer settings → Personal access tokens → Fine-grained tokens。",
+      "saved": "{{repository}} をあなたの Fine-grained トークンで接続しました。",
+      "replaced": "{{repository}} のトークンを置き換えました。",
+      "list": {
+        "title": "Fine-grained トークン",
+        "hint": "個人のトークンでプッシュする公開リポジトリ：トークンの所有者の承認の後、ブランチとプルリクエストを作成します。"
+      },
+      "dialog": {
+        "addTitle": "Fine-grained トークンでリポジトリを接続",
+        "replaceTitle": "{{repository}} のトークンを置き換える",
+        "description": "プッシュはできるが App をインストールできない公開リポジトリ向けです。読み取りにはこのデプロイの GitHub App の読み取り専用トークンを使い、あなたのトークンはチェックとあなたの承認の後、実行の最後のプッシュとプルリクエストにだけ使います。",
+        "save": "確認して接続",
+        "replace": "確認して置き換え"
+      },
+      "repository": {
+        "label": "リポジトリ",
+        "hint": "プッシュできる GitHub の公開リポジトリ：owner/name または GitHub のアドレス。",
+        "find": "GitHub で探す",
+        "use": "{{repository}} を使う",
+        "noToken": "アーカイブ済み：プッシュを受け付けません",
+        "fixed": "トークンはこの接続のリポジトリ {{repository}} 用です。新しいトークンにも同じチェックを行います。"
+      },
+      "steps": {
+        "title": "GitHub でトークンを作成",
+        "owner": "Resource owner：{{owner}}。",
+        "access": "Repository access：Only select repositories を選び、{{repository}} だけを指定。",
+        "permissions": "Repository permissions：Contents と Pull requests をどちらも Read and write（Metadata の読み取り専用は自動で付きます）。それ以外は不要です。",
+        "expiry": "Expiration：{{days, number}} 日以内。",
+        "approval": "{{owner}} が Fine-grained トークンを承認制にしている組織なら、プッシュできるようになる前に組織のオーナーがトークンを承認します。",
+        "link": "GitHub の新しいトークンのページを開く",
+        "prefilled": "リンクで名前、オーナー、90 日、2 つの権限が入力されます。リポジトリはそのページでご自身で選んでください（GitHub のリンクでは指定できません）。"
+      },
+      "field": {
+        "label": "Fine-grained トークン",
+        "hint": "トークン（github_pat_…）を貼り付けてください。GitHub で確認され、暗号化して保存され、二度と表示されません。"
+      },
+      "invalid": {
+        "repository": "GitHub のリポジトリを owner/name で指定するか、そのアドレスを貼り付けてください。",
+        "tokenEmpty": "Fine-grained トークンを貼り付けてください。",
+        "classic": "これはクラシック、OAuth、または App のトークンで、Fine-grained トークンではありません。Fine-grained トークンを作成してください。",
+        "shape": "Fine-grained トークンは github_pat_ で始まります。全体を貼り付けてください。"
+      },
+      "tick": "このトークンが届くのは {{repository}} だけです",
+      "tickHint": "GitHub はトークンにどのリポジトリが与えられたかを教えません。あなたが確認します。非公開リポジトリに届くトークンは拒否されます。",
+      "tickRequired": "トークンが {{repository}} だけに届くことを確認してください。",
+      "refused": {
+        "classic_token": "GitHub によると Fine-grained トークンではありません。Fine-grained トークンを作成してください。",
+        "not_accepted": "GitHub がトークンを受け付けません（取り消し、期限切れ、または入力ミス）。新しいトークンを作成し、全体を貼り付けてください。",
+        "no_expiry": "トークンに有効期限がありません。90 日以内に期限が切れるものを作成してください。",
+        "expires_too_late": "トークンの有効期間が 90 日を超えています。90 日以内に期限が切れるものを作成してください。",
+        "expired": "トークンの期限が切れています。新しいものを作成してください。",
+        "not_found": "トークンから GitHub 上の {{repository}} が見えません。名前と、トークンのリポジトリアクセスにそれが含まれていることを確認してください。",
+        "private_repository": "{{repository}} は非公開です。トークンで接続できるのは公開リポジトリだけです。代わりに GitHub App をインストールしてください。",
+        "archived": "{{repository}} はアーカイブ済みで、プッシュを受け付けません。",
+        "no_push": "トークンで {{repository}} にプッシュできません。Contents と Pull requests に Read and write を与え、そこにプッシュできることを確認してください。",
+        "org_pending_approval": "トークンは組織の承認待ちです。組織のオーナーに承認を依頼するか、フォークで貢献してください。",
+        "other_repositories": "トークンが他のリポジトリにも届きます。Only select repositories で {{repository}} だけを指定したものを作成してください。"
+      }
+    }
+  },
+  "skills": {
+    "hint": "各ロールのスキルはバージョン管理されます。すべての変更はここで提案、確認、承認されます。",
+    "scope": "スキルの範囲",
+    "shared": "共有スキル",
+    "connection": "接続 {{name}}",
+    "connectionsFailed": "接続を読み込めなかったため、共有スキルとアドレスで指定された接続のみを表示しています。",
+    "rolesCaption": "この範囲にスキルのバージョンがあるエージェントのロール",
+    "columns": {
+      "role": "ロール",
+      "current": "現在のバージョン",
+      "waiting": "確認待ち",
+      "template": "テンプレート",
+      "lastChange": "最終変更"
+    },
+    "openRole": "{{role}} の履歴を開く",
+    "role": {
+      "mapper": "マッパー",
+      "understander": "課題の理解担当",
+      "hunter": "バグハンター",
+      "fixer": "修正担当",
+      "builder": "機能開発担当",
+      "committer": "コミット担当",
+      "commit-reviewer": "コミットレビュー担当",
+      "gate-runner": "ゲート実行担当",
+      "pr-author": "プルリクエスト作成担当",
+      "pr-reviewer": "プルリクエストレビュー担当",
+      "final-go": "最終承認",
+      "coordinator": "実行コーディネーター",
+      "plan-reviewer": "プランレビュアー",
+      "coach": "コーチ"
+    },
+    "noneAccepted": "まだ承認されたものはありません",
+    "version": "バージョン {{version}}",
+    "current": "現在",
+    "loading": "スキルを読み込んでいます…",
+    "rolesFailed": "スキルを読み込めませんでした。しばらくしてからもう一度お試しください。",
+    "emptyShared": "共有スキルにはまだバージョンがありません。エージェントはこのリリースに同梱されたスキルを使います。",
+    "emptyConnection": "この接続には独自のスキルバージョンがありません。エージェントは共有スキルを使います。",
+    "library": {
+      "views": "表示",
+      "view": {
+        "roles": "ロール",
+        "library": "ライブラリ"
+      },
+      "hint": "このリリースがエンジニアリングエージェント向けに同梱する既定のスキルです。各ロールのプロンプトにはそのカードが指定するスキルが並び、エージェントは手順に合うときに read_skill で読みます。ライブラリはどのスコープでも同じです。",
+      "loading": "ライブラリを読み込んでいます…",
+      "failed": "スキルライブラリを読み込めませんでした。しばらくしてからもう一度お試しください。",
+      "empty": "このリリースにはライブラリのスキルがありません。",
+      "listLabel": "ライブラリのスキル",
+      "open": "スキル {{name}} を開く",
+      "sourceLine": "出典 {{source}} · ライセンス {{license}}",
+      "adaptedLine": "変更点: {{adapted}}",
+      "usedBy": "使用するロール",
+      "usedByNone": "使用するロールはありません",
+      "back": "ライブラリのすべてのスキル",
+      "missing": "ライブラリにスキル {{name}} はありません。ライブラリに戻って別のスキルを選んでください。",
+      "files": "ファイル",
+      "filesLabel": "読むファイル",
+      "fileMissing": "このスキルにファイル {{file}} はありません。別のファイルを選んでください。",
+      "fileFailed": "ファイルを読み込めませんでした。しばらくしてからもう一度お試しください。"
+    },
+    "backToRoles": "すべてのロール",
+    "roleTitle": "{{role}} · {{scope}}",
+    "status": {
+      "accepted": "承認済み",
+      "proposed": "提案中",
+      "rejected": "却下"
+    },
+    "byCoach": "コーチ（{{who}}）",
+    "proposedBy": "提案者: {{who}}、{{at}}",
+    "notMeasured": "ベンチマークは記録されていません。",
+    "measured": "管理者の記録",
+    "rates": "合格率 {{before}} → {{after}}",
+    "benchmarkPassed": "合格",
+    "benchmarkFailed": "不合格",
+    "failureCase": "失敗ケース {{name}}",
+    "measuredBy": "記録者: {{who}}、{{at}}",
+    "runRef": "実行 {{ref}}",
+    "claimed": "申告値",
+    "claimedHint": "提案者が示した値で、測定されていません",
+    "event": {
+      "accepted": "承認: {{who}}、{{at}}",
+      "rejected": "却下: {{who}}、{{at}}",
+      "rolled_back": "ロールバック: {{who}}、{{at}}",
+      "benchmarked": "ベンチマーク記録: {{who}}、{{at}}",
+      "other": "{{event}}: {{who}}、{{at}}"
+    },
+    "restores": "バージョン {{version}} を復元します。",
+    "fromRun": "実行 {{run}}（{{failure}}）から。",
+    "openVersion": "バージョン {{version}} とその変更を開く",
+    "historyTitle": "履歴",
+    "historyFailed": "履歴を読み込めませんでした。しばらくしてからもう一度お試しください。",
+    "historyEmpty": "このロールにはこの範囲のバージョンがありません。",
+    "moreFailed": "古いバージョンを読み込めませんでした。「古いバージョンを読み込む」を選んでもう一度お試しください。",
+    "loadMore": "古いバージョンを読み込む",
+    "diff": {
+      "added": "追加:",
+      "removed": "削除:",
+      "examples": "例",
+      "example": "状況: {{situation}} | 行動: {{action}}",
+      "tools": "ツールポリシー",
+      "reordered": "ツールポリシーのツールは同じで、順序だけが異なります。",
+      "model": "モデル: {{from}} → {{to}}",
+      "harness": "ハーネス: {{from}} → {{to}}",
+      "nothing": "（なし）"
+    },
+    "noBase": "以前のバージョンなしで作成されました。",
+    "baseShared": "共有バージョン {{version}} をもとに作成されました。",
+    "base": "バージョン {{version}} をもとに作成されました。",
+    "expectedCase": "ケース {{name}} の修正を想定",
+    "madeWith": "{{model}} とプロンプト {{prompt}} で作成",
+    "backToHistory": "履歴に戻る",
+    "versionMissing": "バージョン {{version}} はこの範囲にありません。履歴に戻って別のバージョンを選んでください。",
+    "versionFailed": "バージョンを読み込めませんでした。しばらくしてからもう一度お試しください。",
+    "actions": {
+      "label": "このバージョンの操作",
+      "reason": "理由（任意）",
+      "noCurrent": "現在のバージョンなし",
+      "sharedVersion": "共有 v{{version}}",
+      "connectionVersion": "この接続の v{{version}}",
+      "writtenOn": "{{version}} をもとに作成されました。",
+      "baseNotInUse": "このバージョンのベースは現在使われているバージョン（{{current}}）ではありません。承認は拒否されます。使われているバージョンをもとに提案し直してください。",
+      "changed": "開いた後に変更されました。画面を読み込み直しました。これを閉じ、バージョンを確認してからもう一度お試しください。",
+      "refused": "操作は拒否されました: {{message}}",
+      "held": {
+        "unmeasured": "承認できません: コーチのバージョンは、管理者によるベンチマーク実行の記録（管理者が入力した合格率、ケース、判定）が、合格し合格率が上がったことを想定ケースを示して記録した後にのみ承認されます。先にベンチマークを記録してください。",
+        "failed": "承認できません: ベンチマーク実行の記録が不合格を示しているため、コーチのバージョンが承認されることはありません。新しい提案は新しい失敗から生まれます。または修正を自分のバージョンとして書いてください。",
+        "noGain": "承認できません: ベンチマーク実行の記録で合格率が上がっていないか、想定ケースが示されていません。そのため、コーチのバージョンが承認されることはありません。"
+      },
+      "accept": {
+        "button": "承認",
+        "title": "バージョン {{version}} を承認しますか？",
+        "message": "この範囲の現在のバージョンが {{from}} から {{to}} に変わります。",
+        "confirm": "バージョンを承認"
+      },
+      "reject": {
+        "button": "却下",
+        "title": "バージョン {{version}} を却下しますか？",
+        "message": "バージョン {{version}} は却下済みとして履歴に残ります。現在のバージョンは変わりません。",
+        "confirm": "バージョンを却下"
+      },
+      "rollback": {
+        "button": "このバージョンに戻す",
+        "title": "バージョン {{version}} に戻しますか？",
+        "message": "バージョン {{version}} を復元する新しいバージョンが、{{from}} に代わって現在のバージョンになります。すべてのバージョンは履歴に残ります。",
+        "confirm": "戻す"
+      },
+      "benchmark": {
+        "button": "ベンチマークを記録",
+        "title": "バージョン {{version}} のベンチマークを記録",
+        "message": "これは管理者によるベンチマーク実行の記録です。合格率、ケース、判定は入力したとおりに記録され、ここで測定されることはありません。一度だけ記録され、変更されません。コーチのバージョンでは、失敗ケースは想定ケースでなければならず、承認には合格率の上昇が必要です。",
+        "runRef": "実行への参照（任意: ID またはリンク）",
+        "confirm": "ベンチマークを記録",
+        "before": "変更前の合格率（%）",
+        "after": "変更後の合格率（%）",
+        "cases": "ケース（1 行に 1 つ、またはカンマ区切り）",
+        "passed": "ゲートに合格した",
+        "reasons": "理由（1 行に 1 つ）",
+        "failureCase": "失敗ケース",
+        "invalid": {
+          "rates": "両方の合格率を 0 から 100 の数値で入力してください。",
+          "cases": "各ケースを 1 回ずつ、小文字・数字・ハイフンで入力してください。",
+          "reasons": "理由を 1 行に 1 つ、少なくとも 1 つ入力してください。",
+          "failureCase": "失敗ケースはケースのいずれかでなければなりません。",
+          "regressed": "合格した実行で、変更後の合格率が変更前より低くなることはありません。不合格として記録するか、合格率を確認してください。"
+        }
+      }
+    },
+    "scores": {
+      "title": "スコアカード",
+      "hint": "この接続での最近の実行における各バージョンの成績です。合格率は、終了したタスクのうち完了したタスクの割合です。",
+      "pickConnection": "スコアカードは接続ごとのものです。上で接続を選ぶと、そのバージョンを比較できます。",
+      "compareLabel": "比較するバージョン",
+      "compareHint": "最大 {{max, number}} 個のバージョン番号をカンマ区切りで入力します。空欄にすると最新のものを表示します。",
+      "compare": "比較",
+      "invalid": {
+        "empty": "バージョン番号を 1 つ以上入力してください（例: 3, 2）。",
+        "notNumbers": "1 以上の整数のバージョン番号をカンマ区切りで入力してください。",
+        "tooMany": "一度に比較できるのは最大 {{max, number}} バージョンです。",
+        "repeated": "各バージョンは 1 回だけ指定してください。"
+      },
+      "caption": "{{role}} のスコアカード",
+      "version": "バージョン",
+      "passRate": "合格率",
+      "runs": "実行数",
+      "done": "完了",
+      "failed": "失敗",
+      "needsHuman": "人の対応が必要",
+      "reviewRounds": "レビュー回数",
+      "attempts": "試行回数",
+      "cost": "コスト",
+      "time": "時間",
+      "sourceColumn": "番号の出所",
+      "source": {
+        "shipped": "同梱スキル",
+        "not_shipped": "同梱されたことがない番号です（この番号で動いたセッションはありません）",
+        "shared": "共有スキル",
+        "connection": "この接続のスキル",
+        "unknown": "不明"
+      },
+      "scopeUnknown": "これらの番号は同梱スキルのバージョンで、上の履歴のバージョンではありません。エージェントのセッションはバージョンを番号だけで示し、どのスキルのものかは示しません。エージェントがこの履歴からスキルを読むようになるまで、すべてのセッションは同梱スキルを使います。",
+      "latestOnly": "最近の実行のみ",
+      "loadFailed": "スコアカードを読み込めませんでした。しばらくしてからもう一度お試しください。",
+      "empty": "この接続では、これらのバージョンのスコアカードはまだありません。"
+    },
+    "template": {
+      "title": "テンプレートが更新されました",
+      "badge": "更新あり（v{{version}}）",
+      "explain": "このロールのリポジトリのテンプレートは、この範囲のバージョンより新しくなっています。使用中のバージョンと比較してから提案してください。管理者が承認するまで実行されません。自動的には何も変わりません。",
+      "show": "変更内容を表示",
+      "loading": "テンプレートを読み込んでいます",
+      "readFailed": "テンプレートを読み込めませんでした。",
+      "diffTitle": "テンプレート v{{version}} と現在のバージョン v{{current}} の比較",
+      "diffTitleFirst": "テンプレート v{{version}}(現在のバージョンはまだありません)",
+      "adopt": "テンプレートから v{{version}} を提案",
+      "adoptHint": "あなたの提案になります。管理者は他のバージョンと同様に承認または却下します。",
+      "adoptFailed": "テンプレートを採用できませんでした。",
+      "notNewer": "このテンプレートはすでに提案済みか承認済みです。",
+      "proposed": "テンプレートはバージョン {{version}} として提案されました。開いて承認または却下してください。",
+      "openProposed": "提案を開く",
+      "documentTitle": "テンプレート v{{version}}",
+      "label": "テンプレート v{{version}}"
+    },
+    "connectionRepository": "{{repository}}（{{name}}）",
+    "toReview": "v{{version}} を確認",
+    "review": "確認",
+    "reviewVersion": "{{role}} のバージョン {{version}} を確認",
+    "templateUnknown": "未読",
+    "document": {
+      "title": "{{role}} · v{{version}}",
+      "instructions": "指示",
+      "examples": "例（{{n, number}}）",
+      "noExamples": "例はありません。",
+      "situation": "状況",
+      "action": "行動",
+      "view": {
+        "label": "表示",
+        "read": "読む",
+        "changes": "変更"
+      },
+      "comparedWith": "書かれた元のバージョン v{{version}} と比較しています。",
+      "nothing": "なし",
+      "identical": "指示は同じです。",
+      "baseFailed": "元のバージョンを読み込めなかったため、変更を表示できません。しばらくしてからもう一度お試しください。"
+    },
+    "provenance": {
+      "coach": "コーチの提案"
+    },
+    "changes": {
+      "title": "例、ツール、モデル、ハーネス",
+      "none": "例、ツール、モデル、ハーネス: 変更なし。"
+    },
+    "propose": {
+      "button": "バージョンを提案",
+      "title": "{{role}} のバージョンを提案",
+      "writtenOn": "使用中のバージョン v{{version}} をもとに書きます。これは提案です。管理者がほかの提案と同じように承認します。",
+      "summary": "概要: 何を変えるかを 1 行で",
+      "instructions": "指示",
+      "examples": "例",
+      "exampleN": "例 {{n, number}}",
+      "removeExample": "例 {{n, number}} を削除",
+      "addExample": "例を追加",
+      "examplesFull": "スキルの例は最大 {{max, number}} 件です。",
+      "reason": "理由（任意）",
+      "cancel": "キャンセル",
+      "review": "変更を確認",
+      "reviewHint": "あなたのバージョンが v{{version}} から変える内容です。何も適用されません。提案され、ほかのバージョンと同じように承認または却下されます。",
+      "outOfDate": "v{{base}} をもとに書かれましたが、現在は v{{current}} が使用中です。以下の変更は v{{current}} との比較です。提案する前に確認してください。",
+      "yours": "あなたの版",
+      "back": "編集に戻る",
+      "submit": "このバージョンを提案",
+      "stale": "開いた後に使用中のバージョンが変わりました。もう一度読み込んでください。下書きは保持され、確認画面で使用中のバージョンと比較されます。",
+      "readAgain": "もう一度読み込む",
+      "refused": "提案は拒否されました: {{message}}",
+      "failed": "提案を送信できませんでした。しばらくしてからもう一度お試しください。",
+      "noBase": "この範囲ではまだ使用中のバージョンがないため、もとにするバージョンがありません。",
+      "loading": "使用中のバージョンを読み込んでいます…",
+      "issues": {
+        "summaryMissing": "概要を書いてください: バージョンが何を変えるかを 1 行で。",
+        "summaryLong": "概要は 200 文字以内にしてください。",
+        "summaryLines": "概要は 1 行にしてください。",
+        "instructionsMissing": "指示を空にすることはできません。",
+        "instructionsLong": "指示は最大 20,000 文字です。",
+        "instructionsLines": "指示は最大 500 行です。",
+        "examplesHeading": "「## Examples」見出しを削除してください。例は下のリストで、見出しがあると本文が例に移動します。",
+        "examplesTooMany": "スキルの例は最大 {{max, number}} 件です。",
+        "exampleMissing": "各例に状況と行動の両方を入力するか、削除してください。",
+        "exampleLong": "例の各項目は最大 2,000 文字です。",
+        "reasonLong": "理由は 400 文字以内にしてください。",
+        "unchanged": "このバージョンはまだ何も変えていません。指示か例を編集してください。"
+      },
+      "discard": {
+        "title": "下書きを破棄しますか?",
+        "message": "まだ何も提案していません。概要、指示、例は失われます。",
+        "confirm": "破棄",
+        "keep": "編集を続ける"
+      }
+    }
+  },
+  "engineeringRun": {
+    "untitled": "エンジニアリング実行",
+    "statusUnknown": "状態不明",
+    "started": "開始: {{when}}",
+    "ended": "終了: {{when}}",
+    "totals": "MicroVM 時間: {{seconds, number}} 秒 · メッセージ: {{messages, number}}",
+    "byModel": "モデル別のトークン",
+    "budget": "フローの予算：月 {{amount}}",
+    "budgetPassed": "{{month}}：予算の {{percent}}% を使用",
+    "reactions": {
+      "title": "ホスト上での人々の反応",
+      "none": "まだ反応は読み取られていません。実行の終了時と、その数日後にもう一度読み取られます。",
+      "readAt": "{{when}} に読み取り（{{by}}）",
+      "by": { "run_end": "実行の終了時", "schedule": "スケジュールによる", "person": "管理者の依頼による" },
+      "state": { "open": "オープン", "closed": "クローズ", "merged": "マージ済み" },
+      "merged": "{{when}} にマージ",
+      "reverted": "マージ後にコミット {{commit}} で取り消されました",
+      "counts": "レビュー: 承認 {{approved}}、変更要求 {{changes}}、コメント {{commented}}。レビューコメント: {{reviewComments}}。コメント: {{comments}}。",
+      "edits_one": "マージ後の編集: 14 日以内に {{count, number}} 件のコミットがファイルを変更しました: {{files}}",
+      "edits_other": "マージ後の編集: 14 日以内に {{count, number}} 件のコミットがファイルを変更しました: {{files}}",
+      "noEdits": "マージ後にファイルの編集はありません。",
+      "dropped": "除外: 書き込み権限のない人から {{outsiders}} 件、ボットから {{bots}} 件。",
+      "more": "古い反応やコミットは読み取っていません。",
+      "reviewers": "各レビュアーの最新のレビュー",
+      "items": "反応（新しい順）",
+      "itemLine": "{{author}} による{{kind}}、{{when}}",
+      "kind": { "review": "レビュー", "review_comment": "レビューコメント", "comment": "コメント" },
+      "reviewState": { "approved": "承認", "changes_requested": "変更要求", "commented": "コメント" },
+      "ask": {
+        "button": "今すぐ反応を読み取る",
+        "notEnded": "実行が終了すると利用できます。",
+        "confirmTitle": "今すぐ反応を読み取りますか？",
+        "confirmMessage": "ホスト上のプルリクエストのレビューとコメントをもう一度読み取り、書き込み権限のある人の発言を記録します。実行の反応を手動で読み取れるのは 1 時間に 1 回までです。",
+        "confirm": "今すぐ読み取る",
+        "asked": "依頼しました。読み取られるとここに反応が表示されます。",
+        "tooSoon": "この実行の反応はこの 1 時間ですでに依頼されています。後でもう一度お試しください。",
+        "failed": "読み取りを依頼できませんでした: {{reason}}",
+        "retry": "しばらくしてからもう一度お試しください。"
+      }
+    },
+    "links": {
+      "issue": "Issue #{{number}}",
+      "pullRequest": "プルリクエスト #{{number}}",
+      "mergeRequest": "マージリクエスト !{{number}}",
+      "asGiven": "開始時に入力されたとおり、ホストでは未確認",
+      "opens": "{{label}}（新しいタブで開きます）",
+      "upstream": "上流のプルリクエスト {{upstream}}#{{number}}",
+      "upstreamOpened": "{{upstream}} への上流プルリクエスト",
+      "upstreamAs": "@{{login}} として",
+      "upstreamRefused": "{{upstream}} へのプルリクエストなし:",
+      "upstreamUnknown": "{{upstream}} へのプルリクエスト: 結果不明です。GitHub を確認してください。",
+      "upstreamCompare": "{{upstream}} でプルリクエストを開く",
+      "upstreamCopy": "説明をコピー",
+      "upstreamCopied": "コピーしました",
+      "upstreamYours": "GitHub で Create をクリックします。プルリクエストはあなたのものです。",
+      "upstreamShortened": "リンクの説明は短縮されています。「説明をコピー」で全文を貼り付けてください。",
+      "endNotice": "実行が終了し、{{upstream}} へのプルリクエストはワンクリックで開けます。"
+    },
+    "runSignals": "実行の操作",
+    "agentSignals": "エージェント {{agent}}",
+    "signals": {
+      "pause": "一時停止",
+      "resume": "再開",
+      "shutdown": "停止",
+      "stop_now": "保存せずに今すぐ停止"
+    },
+    "signalSent": "送信しました。",
+    "stopNowTitle": "保存せずに今すぐ停止しますか？",
+    "stopNowMessage": "作業はチェックポイントなしで直ちに停止し、まだ保存されていない内容は失われます。残したい場合は「停止」を使ってください。",
+    "stopNowAgentMessage": "エージェントはチェックポイントなしで直ちに停止し、まだ保存していない内容は失われます。残したい場合は「停止」を使ってください。",
+    "stop": {
+      "unavailable": "このデプロイからはこの実行を停止できません。開始関数が指定されていません。",
+      "agentSaving": "{{agent}} がチェックポイントを保存中…",
+      "stopping": "停止を送信しました。{{agents}} がチェックポイントを保存した後、実行は停止します。",
+      "stopped_one": "停止しました。未完了のタスク {{count, number}} 件を閉じました。",
+      "stopped_other": "停止しました。未完了のタスク {{count, number}} 件を閉じました。",
+      "fellBack": "すぐに停止しました。エージェントに先に保存するよう依頼できませんでした。",
+      "agentRunEnded": "自動化の実行はキャンセルされたので、自動化は再び実行できます。",
+      "already": "この実行はすでに終了していました（{{status}}）。"
+    },
+    "errors": {
+      "forbidden": "この操作は管理者のみ行えます。",
+      "notFound": "この実行またはタスクはもうありません。実行を再読み込みしてください。",
+      "movedOn": "確認した後に状況が変わりました（別の試行、または実行の終了）。実行を再読み込みして、もう一度お試しください。",
+      "unavailable": "今は実行に接続できませんでした。少し待ってからもう一度お試しください。",
+      "generic": "処理できませんでした。もう一度お試しください。"
+    },
+    "agent": {
+      "step": "ステップ",
+      "vm": "MicroVM",
+      "heartbeat": "ハートビート",
+      "progress": "最新の進捗",
+      "metering": "使用量",
+      "stuck": "停滞しているようです: {{reason}}",
+      "for": "{{age}} 経過",
+      "ago": "{{age}} 前",
+      "started": "開始",
+      "microvmTime": "MicroVM 時間 {{seconds, number}} 秒",
+      "modelFallback": {
+        "refusal": "{{from}} が途中でこのセッションのタスクを続けることを断ったため、そこからは {{to}} がメモをもとに新しい会話で続けました。継続ではまた {{from}} から始まります。両方のモデルのトークンは {{cost}} タブにあります。",
+        "retention_mode": "アカウントのデータ保持のため Bedrock がこのセッションの一部で {{from}} を拒否したので、そこからは {{to}} がメモをもとに新しい会話で続けました。継続ではまた {{from}} から始まります。前回のデプロイが aws_review を記録した後に、アカウントのデータ保持が変わった可能性があります。{{page}} → {{tab}} → {{setUp}} または {{changeSetup}} → {{readiness}} に、記録されたモードと読み直す方法が表示されます。"
+      }
+    },
+    "noAgents": "まだ開始したエージェントはいません。",
+    "noTasks": "ボードにはまだタスクがありません。",
+    "task": {
+      "meta": "{{role}} · 試行 {{attempt}}",
+      "heldBy": "担当: {{agent}}",
+      "history": "履歴（{{n, number}}）",
+      "move": "{{state}} · {{by}} · {{when}}（試行 {{attempt}}）"
+    },
+    "states": {
+      "open": "未着手",
+      "claimed": "担当済み",
+      "in_progress": "進行中",
+      "in_review": "レビュー中",
+      "needs_human": "人の対応が必要",
+      "failed": "失敗",
+      "done": "完了"
+    },
+    "reply": "返信",
+    "replyTo": "{{who}} に返信",
+    "answer": "メッセージ",
+    "bytes": "{{used, number}} / {{max, number}} バイト",
+    "send": "送信",
+    "reports": {
+      "title": "レポート: {{subject}}",
+      "version": "バージョン",
+      "latest": "最新 (v{{n, number}})",
+      "versionN": "v{{n, number}}",
+      "builtAt": "作成 {{when}}",
+      "readFailed": "このレポートを読み込めませんでした。",
+      "missing": "このバージョンは書き込まれませんでした (作成が完了しませんでした)。別のバージョンを選んでください。",
+      "loadFailed": "レポートを読み込めませんでした。",
+      "none": "まだレポートはありません。",
+      "entry": "{{subject}} (v{{n, number}})",
+      "levels": {
+        "goal": "ゴール",
+        "pr": "プルリクエスト",
+        "commit": "コミット"
+      }
+    },
+    "flow": "実行のフロー（エージェントがいるステップを表示）",
+    "noFlow": "実行のフローを読み込めませんでした。その他の情報は表示されています。",
+    "notFound": "エンジニアリング実行が見つかりません",
+    "notFoundHint": "実行 ID を確認してください。エンジニアリング実行は、エンジニアリングエージェントが有効な環境でのみ、すべてのカテゴリを閲覧できる人に表示されます。",
+    "modelTokens": "{{model}}: 入力 {{input, number}}、出力 {{output, number}}",
+    "modelCredits": "{{model}}: Kiro クレジット {{credits, number}} ({{cost}})",
+    "agentStatus": "{{agent}}: {{status}}",
+    "agentNotApplied": "{{agent}}: {{status}}（未適用）",
+    "status": {
+      "booting": "起動中",
+      "working": "作業中",
+      "pause_requested": "一時停止を要求済み",
+      "waiting": "待機中",
+      "paused": "一時停止中",
+      "done": "完了",
+      "failed": "失敗",
+      "stopped": "停止",
+      "reposted": "再投稿",
+      "needs_human": "担当者の判断待ち"
+    }
+  },
+  "templatePage": {
+    "title": "テンプレートから新しいエンジニアリングフロー",
+    "subtitle": "既定のフローのコピーです。必要な部分を変更し、保存するとワークフローライブラリに追加されます。",
+    "notFound": "このテンプレートはここでは利用できません。テンプレートは、エンジニアリングエージェントモジュールがデプロイされている環境でのみ提供されます。",
+    "adminOnly": "テンプレートからエンジニアリングフローを作成できるのは管理者だけです。管理者に依頼するか、ワークフローライブラリに戻ってください。",
+    "loadFailed": "テンプレートを読み込めませんでした。",
+    "backToLibrary": "ワークフローライブラリに戻る"
+  },
+  "templates": {
+    "understandRepository": {
+      "name": "リポジトリを理解する",
+      "description": "リポジトリをパッケージごとに読み取り、ナレッジパック、原則、レビューガイドの下書きを作成して、管理者の承認を待ちます。"
+    },
+    "tenets": {
+      "name": "原則",
+      "description": "承認済みのナレッジパック、TENETS.md、受け入れ済みの原則からリポジトリの原則の下書きを作成して、管理者の受け入れを待ちます。TENETS.md はプルリクエストで届きます。"
+    },
+    "issueTriage": {
+      "name": "Issue のトリアージ",
+      "description": "Issue を読み、バグ・機能・調査のいずれかに分類し、再現または特定して、次の手順を Issue に提案します。"
+    },
+    "bugHunt": {
+      "name": "バグの探索と修正",
+      "description": "指定したパッケージのバグを探し、1 件ずつ修正とレビューを行い、品質ゲートを通して、レビュー待ちのプルリクエストで止まります。"
+    },
+    "feature": {
+      "name": "Issue または PRD から機能を作る",
+      "description": "Issue または PRD から機能を作ります。理解、計画、実装、コミット、レビューを行い、品質ゲートを通して、レビュー待ちのプルリクエストで止まります。"
+    },
+    "prReview": {
+      "name": "PR レビュー",
+      "description": "リポジトリの原則とレビューガイドに沿って、プルリクエストのページを並行して一度でレビューし、レビューコメントを残します。"
+    }
+  },
+  "engineeringAgent": {
+    "deploymentFeedback": "デプロイのフィードバックで動作します。",
+    "setupTitle": "{{name}} をセットアップ",
+    "connectionHint": "GitHub Issue トリガーがある場合は、GitHub の接続だけが表示されます。",
+    "budgetHint": "ワークフローに保存されます。暦月の間にすべての実行で使える金額です。",
+    "budgetInvalid": "ドルとセントで、0.01 から 100,000 まで。",
+    "setupFailed": "エージェントをセットアップできませんでした。",
+    "saveAndEnable": "保存して有効にする",
+    "save": "保存",
+    "loadFailed": "エージェントのセットアップを読み込めませんでした。",
+    "loading": "エージェントのセットアップを読み込んでいます",
+    "enableFailed": "エージェントを有効にできませんでした。"
+  },
+  "prdBuild": {
+    "button": "この PRD から構築",
+    "started": "実行モニターを開く",
+    "title": "この PRD から構築しますか？",
+    "message": "{{name}} がエンジニアリング実行を開始し、この PRD に書かれた機能を専用のブランチで構築して、レビュー用のプルリクエストを作成します（フローで指定されていればドラフト）。マージは人が行います。",
+    "confirm": "構築を開始",
+    "agent": "エージェント",
+    "inputHint": "実行にはこの PRD が ID で入力として渡されます。"
+  },
+  "readiness": {
+    "title": "準備状況",
+    "label": "準備状況のチェック",
+    "failingLabel": "失敗しているチェック",
+    "summary": "失敗: {{fail}} · 不明: {{unknown}} · 警告: {{warn}} · 合格: {{pass}}",
+    "loading": "実行に必要なものを確認しています",
+    "loadFailed": "準備状況のチェックを読み込めませんでした。有効化の際にはチェックされます。",
+    "none": "サーバーはチェックを返しませんでした。",
+    "fix": "対処:",
+    "docs": "ドキュメント",
+    "opensNewTab": "(新しいタブで開きます)",
+    "setWayOfWorking": "ユーザーで作業スタイルを設定",
+    "setDialMine": "自分の働き方を AI 主導にする",
+    "dialConfirm": "あなたが有効にした自動化が voc-agent/* ブランチへプッシュしてプルリクエストを作成できるようになり、AI があなたの PR/FAQ と PRD を書けるようになります。",
+    "dialConfirmAction": "AI 主導にする",
+    "dialSaved": "保存しました: AI 主導。",
+    "dialFailed": "働き方を保存できませんでした。もう一度お試しください。",
+    "enableRefused": "有効化されませんでした: 実行に必要な次のチェックが失敗しています。",
+    "passedFolded": "合格したチェック ({{count, number}})",
+    "passedLabel": "合格したチェック",
+    "status": {
+      "pass": "合格",
+      "fail": "失敗",
+      "warn": "警告",
+      "unknown": "不明"
+    },
+    "check": {
+      "connection": "リポジトリ接続",
+      "app_installation": "GitHub App のインストール",
+      "ci_attestation": "CI の証明",
+      "ci_protection": "ブランチ保護",
+      "image": "エージェントイメージ",
+      "pack": "ナレッジパック",
+      "tenets": "原則",
+      "issues_source": "GitHub Issues ソース",
+      "issue_label": "Issue ラベル",
+      "dial": "作業スタイル",
+      "budget": "月間予算",
+      "hard_cap": "ハードキャップ",
+      "bedrock_models": "Bedrock モデル",
+      "agentcore_quota": "AgentCore のクォータ",
+      "memory_setting": "ビルドメモリの構成",
+      "network": "ネットワーク",
+      "session_storage": "セッションストレージ",
+      "fable_retention": "Fable 5.2 のデータ保持",
+      "fable_price": "Fable 5.2 の料金",
+      "sandbox": "セッションのサンドボックス",
+      "kiro": "Kiro CLI",
+      "fork": "フォーク",
+      "upstream_pr": "上流へのプルリクエスト",
+      "write_token": "Fine-grained トークン"
+    },
+    "required": "実行に必要"
+  },
+  "setupGuide": {
+    "title": "セットアップガイド",
+    "open": "セットアップガイド",
+    "subtitle": "自律バグループをセットアップします。GitHub でラベルを付けた Issue がトリアージされ、修正され、人がレビューしてマージするプルリクエストとして開かれます。手順は推奨順に並んでおり、どの手順も今はスキップできます。",
+    "notAvailable": "セットアップガイドは、エンジニアリングエージェントが有効なデプロイの管理者向けです。",
+    "loading": "セットアップ済みの内容を読み込んでいます",
+    "loadFailed": "セットアップ済みの内容を読み込めませんでした。",
+    "stepsLabel": "セットアップの手順",
+    "stepNumber": "手順 {{n}}",
+    "progress": "{{total, number}} 手順中 {{done, number}} 完了",
+    "status": {
+      "done": "完了",
+      "skipped": "今はスキップ",
+      "todo": "未完了",
+      "review": "レビュー"
+    },
+    "skip": "今はスキップ",
+    "unskip": "スキップを取り消す",
+    "next": "次へ: {{step}}",
+    "saveFailed": "選択を保存できませんでした。",
+    "saveConflict": "別の管理者がその間にガイドを変更しました。再読み込みしたので、もう一度選択してください。",
+    "skipCostTitle": "スキップによる影響",
+    "order": "推奨順: 前提条件、リポジトリの理解、原則、Issue トリアージ、Bug fixer、Feature builder。",
+    "orderFine": "この手順より前の手順はすべて完了しています。",
+    "orderMissing": "この手順より前で未完了: {{list}}。",
+    "readinessFor": "設定後の {{name}} の準備状況",
+    "steps": {
+      "prerequisites": {
+        "title": "前提条件",
+        "summary": "すべての自動化の土台です。デプロイの GitHub App で接続したリポジトリ、証明済みの CI、デプロイ全体として取り込んだ Issue。",
+        "skipCost": "これがないと自動化は実行できません。実行には App で接続したリポジトリと証明済みの CI が必要で、Issue の自動化には取り込んだ Issue が必要です。実行に必要なチェックが合格するまで有効化はオフのままです。"
+      },
+      "understand": {
+        "title": "リポジトリの理解",
+        "summary": "リポジトリを一通り調べ、エージェントが知っておくべきこと(パッケージ、それぞれのビルドとテストの方法、どこに何があるか)を書き留めます。そのプルリクエストは人がレビューします。",
+        "skipCost": "これがないと、エージェントは実行のたびにリポジトリを一から学びます。調査結果は浅くなり、修正が誤った場所に及ぶことが増え、実行時間もコストも増えます。"
+      },
+      "tenets": {
+        "title": "原則",
+        "summary": "プロジェクトの原則を書き出し、管理者が承認したもの。トリアージとレビューが Issue と変更を判断する基準です。",
+        "skipCost": "原則がないと、トリアージには Issue を判断する明確な優先順位がなく、レビューは変更をコードだけで判断します。重大度の一貫性が下がり、修正がプロジェクトの重視する点に反することがあります。"
+      },
+      "triage": {
+        "title": "Issue トリアージ",
+        "summary": "ラベル付きの各 Issue を読み、バグ・機能・調査に分類し、重大度を評価し、受け入れ基準を書いてから、Issue にコメントとラベルを付けます。Bug fixer と Feature builder はそのトリアージから始めます。",
+        "skipCost": "トリアージがないと、Bug fixer と Feature builder は Issue 自身のラベルと文面だけで判断します。機能要望が Bug fixer に届くことがあり、重大度は推測になり、修正は受け入れ基準なしで始まります。"
+      },
+      "bug_fixer": {
+        "title": "Bug fixer",
+        "summary": "Issue が報告するバグを探し、修正なしでは失敗するテストとともに修正し、リポジトリの品質ゲートを実行してから、push して Fixes #N と記したプルリクエストを開きます。人が GitHub で承認してマージします。",
+        "skipCost": "これがないと、ラベル付きのバグはトリアージされますが、修正もプルリクエストの作成も行われません。"
+      },
+      "feature_builder": {
+        "title": "Feature builder",
+        "summary": "機能の Issue やプロジェクトの PRD が求めるものを同じ品質ゲートを通して作り、人がレビューしてマージするプルリクエストを開きます。",
+        "skipCost": "これがないと、機能要望はトリアージされますが作られず、PRD の「この PRD から作成」には引き渡すエージェントがありません。"
+      },
+      "ready": {
+        "title": "準備完了",
+        "summary": "各手順の状況と、最初の実行。"
+      }
+    },
+    "prerequisites": {
+      "label": "前提条件",
+      "github": "デプロイの GitHub App で GitHub を接続します。App を作成し、リポジトリにインストールします(2 クリック)。",
+      "ci": "接続でリポジトリの CI を証明します。保護されたシークレット、読み取り専用トークン、固定された OIDC、セルフホストランナーなし、特権付きのプルリクエストワークフローなし。",
+      "met": "完了",
+      "notMet": "未完了",
+      "unknown": "まだ不明",
+      "openConnections": "接続を開く",
+      "openDeploymentSources": "管理 → ソース → ソース設定 を開く",
+      "openSources": "管理 → ソース → ソース設定 を開く",
+      "sourcesOutside": "どのワークスペースにも入らずに行います。自動化はデプロイのソースだけを読みます。",
+      "deploymentTitle": "このデプロイ",
+      "connectedAs": "App で接続済み: {{list}}。",
+      "ciFor": "CI を証明済み: {{list}}。",
+      "noReadiness": "ソースとそのラベルは自動化の準備状況でチェックされます。自動化はまだ見つかっていません。",
+      "automatic": "自動",
+      "issuesRead_one": "Issue: {{count, number}} 件のリポジトリから自動で読み取ります。",
+      "issuesRead_other": "Issue: {{count, number}} 件のリポジトリから自動で読み取ります。",
+      "issuesNone": "Issue: App 経由でリポジトリを接続すると自動で読み取ります。",
+      "issuesUnknown": "Issue: App 経由で接続した各リポジトリから自動で読み取ります。",
+      "issuesNotDeployed": "Issue: ここには GitHub Issues ソースがデプロイされていません。",
+      "issuesToken": "Issue: GitHub Issues ソースはトークンでサインインしているため、リポジトリは手動で一覧に入れます。",
+      "labelCreated": "ラベル {{label}}: 作成済み。",
+      "labelPending": "ラベル {{label}}: Issue を読み取る各リポジトリに自動で作成されます。"
+    },
+    "automation": {
+      "missing": {
+        "triage": "Issue triage はこのデプロイのエージェントにありません。管理者が初めてエージェントオーケストレーションを開いたときに追加されます。名前を変更したものはここでは見つかりません。",
+        "bug_fixer": "Bug fixer はこのデプロイのエージェントにありません。管理者が初めてエージェントオーケストレーションを開いたときに追加されます。名前を変更したものは扱う対象(バグ)で見つけます。",
+        "feature_builder": "Feature builder はこのデプロイのエージェントにありません。管理者が初めてエージェントオーケストレーションを開いたときに追加されます。名前を変更したものは扱う対象(機能要望)で見つけます。"
+      }
+    },
+    "ready": {
+      "summaryTitle": "各手順の状況",
+      "runTitle": "今すぐ Issue で実行",
+      "runHint": "次のハートビートを待たずに、リポジトリの Issue 1 件で {{name}} の実行を今すぐ開始します。",
+      "run": "今すぐ Issue で実行",
+      "runNone": "先に Issue triage か Bug fixer を有効にしてください。Issue での実行はそのどちらかから始まります。",
+      "learnTitle": "すべての実行が学習します",
+      "learn": "各実行は Learn で終わります。振り返り、教訓、エージェントのスキルを改善する提案です。提案はスキルで管理者の承認を待ちます。自動では何も変わりません。",
+      "openSkills": "スキルを開く",
+      "finish": "ガイドを完了",
+      "finished": "ガイドは完了しました。エージェントオーケストレーションのセットアップガイドから再び開けます。"
+    }
+  },
+  "runWorkspace": {
+    "orchestrator": "オーケストレーター",
+    "working": "作業中",
+    "loading": "読み込み中…",
+    "flow": {
+      "canvas": "キャンバス",
+      "timeline": "タイムライン",
+      "view": "フローの表示方法",
+      "openSession": "セッションを開く"
+    },
+    "canvas": {
+      "lane": "{{label}}: {{state}}"
+    },
+    "timeline": {
+      "label": "これまでの出来事（ステップごと）",
+      "empty": "まだ何も起きていません。",
+      "offFlow": "フローのどのステップにも属さない",
+      "agents": "エージェント: {{count, number}}",
+      "attemptNow": "試行 {{n, number}}（現在）",
+      "attempt": "試行 {{n, number}}",
+      "states": {
+        "running": "進行中",
+        "ok": "完了",
+        "failed": "失敗",
+        "stopped": "停止",
+        "planned": "未実行",
+        "ready": "順番が来ていますが、作業中のエージェントはまだいません",
+        "waiting": "人の対応が必要",
+        "paused": "一時停止中",
+        "skipped": "スキップ"
+      },
+      "noAgentsYet": "まだエージェントはいません",
+      "notStarted": "未開始",
+      "noAgents": "エージェントなし"
+    },
+    "sessions": {
+      "title": "セッション",
+      "label": "開いているセッション一覧",
+      "layout": "レイアウト",
+      "asTabs": "タブ",
+      "asGrid": "{{count, number}} 分割",
+      "tabs": "開いているセッション",
+      "close": "{{name}} を閉じる",
+      "choose": "選択…",
+      "noAgent": "この実行にはエージェント {{agent}} はいません。",
+      "grid": "セッションを並べて表示",
+      "divider": "区切り線を移動",
+      "paneAgent": "このペインのエージェント",
+      "closePane": "このペインを閉じる",
+      "emptyPane": "このペインに表示するエージェントを選んでください。",
+      "openAnother": "別のエージェントを開く",
+      "open": "開く…",
+      "closeHint": "Delete キーでこのタブを閉じます。",
+      "scrollStart": "前のタブへスクロール",
+      "scrollEnd": "ほかのタブへスクロール",
+      "showThinking": "思考を表示",
+      "closePaneOf": "{{name}} のペインを閉じる"
+    },
+    "thread": {
+      "label": "{{agent}} のスレッド",
+      "empty": "このスレッドにはまだ何もありません。",
+      "ended": "このセッションは終了しました。",
+      "notFound": "このエージェントのスレッドが見つかりません。",
+      "cut": "ここで省略しています。続きはトランスクリプトにあります。",
+      "thought": "思考…",
+      "showMore": "もっと見る",
+      "showLess": "折りたたむ",
+      "toModel": "モデルへ（送信元: {{id}}）",
+      "steering": "指示",
+      "senders": {
+        "agent": "{{id}}",
+        "human": "{{id}}（人）",
+        "conductor": "オーケストレーター（{{id}}）",
+        "system": "{{id}}（プラットフォーム）",
+        "supervisor": "スーパーバイザー"
+      },
+      "kinds": {
+        "gate": "ゲート",
+        "finding": "指摘",
+        "signal": "シグナル",
+        "checkpoint": "チェックポイント",
+        "crash": "クラッシュ",
+        "end": "終了",
+        "fallback": "モデルの切り替え"
+      },
+      "tool": {
+        "event": "呼び出し",
+        "result": "結果",
+        "noResult": "まだ結果はありません。",
+        "ok": "成功",
+        "failed": "失敗",
+        "running": "実行中",
+        "endedFirst": "結果なし: 先にセッションが終了しました",
+        "loadFailed": "呼び出しを読み込めませんでした。もう一度お試しください。"
+      },
+      "endedDone": "このセッションは終了しました。作業は完了しています。",
+      "endedFailed": "このセッションは終了しました。失敗しました。",
+      "endedStopped": "このセッションは終了しました。停止されました。",
+      "supervisor": {
+        "health": "{{states}} · {{cost}}",
+        "count": "{{status}}: {{count, number}}",
+        "status": {
+          "booting": "起動中…",
+          "working": "作業中",
+          "pause_requested": "一時停止中…",
+          "waiting": "待機中",
+          "paused": "一時停止中",
+          "done": "完了",
+          "failed": "失敗",
+          "crashed": "クラッシュ",
+          "stopped": "停止",
+          "reposted": "引き継ぎ済み",
+          "needs_human": "担当者の判断待ち"
+        },
+        "restarted": "{{agent}} が予期せず停止し、再起動されました（{{max, number}} 回中 {{n, number}} 回目）",
+        "restartedAgain": "{{agent}} が予期せず停止し、再起動されました（{{n, number}} 回目）",
+        "continued": "{{agent}} は一時停止の後、新しいセッションで続行しました",
+        "failedOutRun": "{{agent}} が {{n, number}} 回失敗しました。実行には人の対応が必要です",
+        "failedOutTask": "{{agent}} が {{n, number}} 回失敗しました。タスクは新しいエージェントに渡されます",
+        "couldNotStart": "{{agent}} を開始できませんでした: {{reason}}",
+        "notAnswering": "{{agent}} が応答しなくなりました",
+        "noRoom": "{{n, number}} 回試しても {{agent}} の空きセッションがありません。人の対応を待っています",
+        "stopped": "実行は停止され、セッションは終了しました（{{n, number}}）",
+        "repeats": "{{count, number}} 回",
+        "details": "詳細"
+      }
+    },
+    "composer": {
+      "label": "オーケストレーターに指示する",
+      "placeholder": "オーケストレーターへのメッセージ。エージェントに何を伝えるかはオーケストレーターが決めます…",
+      "placeholderAbout": "{{agent}} についてのオーケストレーターへのメッセージ。何を伝えるかはオーケストレーターが決めます…",
+      "about": "{{agent}} について",
+      "send": "オーケストレーターに送信",
+      "hint": "Enter で送信、Shift+Enter で改行します。",
+      "sent": "オーケストレーターに送信しました。",
+      "unavailable": "このデプロイからは指示や回答を送信できません。エージェント API にエンジニアリングのバスが指定されていません。"
+    },
+    "agentControls": {
+      "restart": "再起動",
+      "restartTitle": "{{agent}} を再起動しますか？",
+      "restartMessage": "セッションが終了し、もう一度始まります。最初からやり直す場合は、最後のチェックポイント以降の作業も失われます。",
+      "from": "再起動の起点",
+      "fromChoices": {
+        "checkpoint": "最新のチェックポイント",
+        "fresh": "タスクを最初から"
+      },
+      "more": "{{agent}} のその他の操作",
+      "restartItem": "再起動…"
+    },
+    "restartRun": {
+      "open": "実行をやり直す",
+      "ended": "この実行は終了しました。新しい実行としてやり直せます。",
+      "title": "この実行をやり直しますか？",
+      "message": "この実行をもとに新しい実行が始まります。上限、接続、フローを引き継ぎ、完了済みのステップもそのまま引き継がれます。",
+      "confirm": "新しい実行を開始",
+      "mode": "方法",
+      "modes": {
+        "resume": "再開: 各エージェントを最新のチェックポイントから",
+        "restart": "やり直し: タスクを最初から"
+      },
+      "base": "どのコミットで",
+      "bases": {
+        "same": "この実行自体のコミット",
+        "head": "リポジトリの現在の最新状態（リベースあり。競合はエージェントに渡されます）"
+      },
+      "agents": "エージェント",
+      "agentsHint": "何も選ばない場合: 未完了のすべてのタスク",
+      "model": "新しい実行のモデル",
+      "modelDefault": "この実行と同じモデル"
+    },
+    "header": {
+      "cost": "これまでの費用: {{cost}}",
+      "costOfCap": "これまでの費用: {{cost}}（上限 {{budget}}）",
+      "share": "上限の {{percent}}%",
+      "learn": "Learn: {{cost}}",
+      "budgetUsed": "使用済みの予算",
+      "manifest": "終了時: {{cost}}、{{tokens}} トークン",
+      "lineage": "この実行の元になった実行と、この実行から生まれた実行",
+      "parent": {
+        "resume": "再開元の実行",
+        "restart": "やり直し元の実行"
+      },
+      "child": {
+        "resume": "再開先の実行",
+        "restart": "やり直し先の実行"
+      },
+      "model": "この実行のモデル: {{model}}（すべてのロール）",
+      "modelFallback_one": "{{count, number}} 件のセッションが、作業の一部を別のモデルで続けました: {{agents}}",
+      "modelFallback_other": "{{count, number}} 件のセッションが、作業の一部を別のモデルで続けました: {{agents}}"
+    },
+    "inspector": {
+      "label": "インスペクター",
+      "title": "インスペクター",
+      "of": "インスペクター: {{agent}}",
+      "none": "エージェントのセッションを開くと、ここで確認できます。",
+      "tabs": "確認する項目",
+      "tab": {
+        "changes": "変更",
+        "files": "ファイル",
+        "gate": "ゲート",
+        "assertions": "アサーション",
+        "board": "ボード",
+        "reports": "レポート",
+        "cost": "費用",
+        "memory": "メモリと Learn"
+      }
+    },
+    "changes": {
+      "patch": "パッチ",
+      "sources": {
+        "submitted": "提出済み",
+        "checkpoint": "チェックポイント"
+      },
+      "split": "左右に並べて表示",
+      "unified": "統合表示",
+      "compareOn": "{{host}} で変更を開く",
+      "pullOn": "{{host}} でプルリクエストを開く",
+      "partial": "ファイル一覧は一部だけです。すべて見るにはホストで変更を開いてください。",
+      "large": "この変更は大きいため、全体はホストで表示されます。",
+      "none": "このエージェントのパッチはまだありません。",
+      "files": "変更されたファイル",
+      "renamed": "{{from}} → {{to}}",
+      "status": {
+        "added": "追加",
+        "deleted": "削除",
+        "renamed": "名前変更",
+        "copied": "コピー",
+        "modified": "変更"
+      },
+      "binaryShort": "バイナリ",
+      "binary": "バイナリファイルのため表示しません。",
+      "fileFailed": "このファイルの変更を読み込めませんでした。もう一度お試しください。",
+      "fileCut": "1 MB で切り詰めました。残りはホストで表示されます。",
+      "noLines": "変更された行はありません（モードの変更または空のファイル）。",
+      "noNewline": "ファイル末尾に改行がありません",
+      "mode": {
+        "executable": "実行可能になりました",
+        "notExecutable": "実行可能ではなくなりました",
+        "changed": "モードが変更されました"
+      },
+      "unfold": "変更のない行を表示（{{count, number}}）"
+    },
+    "files": {
+      "none": "まだ読み書きしたファイルはありません。",
+      "partial": "最初のファイルのみ一覧表示しています。",
+      "read": "読み取り: {{count, number}}",
+      "written": "書き込み: {{count, number}}",
+      "listed": "一覧取得: {{count, number}}"
+    },
+    "gate": {
+      "none": "このエージェントはゲートを実行していません。",
+      "open": "{{agent}} のゲートを見る",
+      "verdict": "判定: {{verdict}}",
+      "passed": "チェック合格",
+      "failed": "チェック不合格",
+      "ranAt": "実行: {{when}}",
+      "checks": "決定的チェック",
+      "findings": "レビュアーの指摘",
+      "exit": "終了コード {{code}}",
+      "duration": "{{seconds, number}} 秒",
+      "noOutput": "出力はありません。",
+      "finding": "{{reviewer}}: {{outcome}}"
+    },
+    "assertions": {
+      "none": "この実行のフローにはアサーションがありません。",
+      "status": {
+        "pass": "合格",
+        "fail": "不合格",
+        "pending": "保留中",
+        "unread": "未取得"
+      },
+      "onFail": {
+        "block": "ブロック",
+        "warn": "警告"
+      },
+      "attempt": "試行 {{n, number}}"
+    },
+    "cost": {
+      "cost": "費用",
+      "model": "モデル",
+      "skill": "スキル",
+      "attempt": "試行",
+      "commit": "コミット",
+      "byAgent": "エージェントごとの費用",
+      "agent": "エージェント"
+    },
+    "memory": {
+      "recalled": "呼び出された教訓",
+      "noneRecalled": "ブリーフで呼び出された教訓はありません。",
+      "learned": "Learn がこのタスクから得たこと",
+      "noneLearned": "Learn はまだ何も得ていません。",
+      "coach": "スキルコーチ: {{coach}}",
+      "proposed": "提案バージョン {{n, number}}"
+    },
+    "runs": {
+      "hint": "ある月に開始されたエンジニアリング実行（新しい順）。開くと、実行を見守り、指示を出せます。",
+      "month": "月",
+      "flow": "フロー",
+      "allFlows": "すべてのフロー",
+      "status": "ステータス",
+      "allStatuses": "すべてのステータス",
+      "statuses": {
+        "active": "アクティブ",
+        "needs_human": "人の対応が必要",
+        "done": "完了",
+        "failed": "失敗",
+        "stopped": "停止"
+      },
+      "loadFailed": "実行を読み込めませんでした。",
+      "more": "さらに表示",
+      "moreFailed": "次のページを読み込めませんでした。",
+      "empty": "この月に開始された実行はありません。"
+    },
+    "requests": {
+      "title": "実行リクエスト",
+      "hint": "ローカルのアシスタントが MCP 経由でこれらの実行をリクエストしました。確認するまで何も開始されません。確認すると、「今すぐ実行」と同じくあなたとして実行が開始されます。",
+      "onIssue": "Issue #{{number}}",
+      "onPrd": "プロジェクト {{project}} の PRD {{document}}",
+      "onHunt": "リポジトリのバグ探し",
+      "note": "メモ: {{note}}",
+      "asked": "{{via}} が MCP 経由でリクエスト ({{when}})",
+      "expires": "期限 {{when}}",
+      "confirm": "確認して実行",
+      "decline": "却下",
+      "confirmed": "確認しました: 実行を開始しています。",
+      "openRun": "実行を開く",
+      "declined": "却下しました: 何も開始されていません。",
+      "loadFailed": "実行リクエストを読み込めませんでした。"
+    },
+    "controls": {
+      "stopping": "停止中…",
+      "moreStop": "その他の停止方法",
+      "stopNow": "保存せずに今すぐ停止…",
+      "more": "その他の実行の操作",
+      "save": "チェックポイントを保存",
+      "limited": "このデプロイからはこの実行を一時停止、再開、保存できません。開始関数が指定されていません。",
+      "refreshFailed": "この実行を更新できませんでした。表示は最後に取得できた状態です。",
+      "retry": "再試行",
+      "stopSent": "停止を送信しました"
+    },
+    "end": {
+      "what": {
+        "checkoutFailed": "リポジトリのチェックアウトに失敗しました。実行は人の対応を待っています。",
+        "orchestratorFailed": "オーケストレーター {{agent}} が失敗しました。実行は人の対応を待っています。",
+        "agentFailed": "{{agent}} が失敗しました。実行は人の対応を待っています。",
+        "flowStep": "フローは「{{step}}」で人の判断を待っています。",
+        "budget": "実行は予算を使い切りました。実行は人の対応を待っています。",
+        "thirtyDays": "実行は 30 日に達しました。実行は人の対応を待っています。",
+        "checkoutCache": "チェックアウトキャッシュに実行のコミットの使えるコピーがありません。実行は人の対応を待っています。",
+        "orchestratorNotStarted": "オーケストレーターを開始できませんでした。実行は人の対応を待っています。",
+        "waiting": "実行は人の対応を待っています。",
+        "runFailed": "実行は失敗しました。",
+        "runFailedOrchestrator": "実行は失敗しました。オーケストレーター {{agent}} が失敗しました。",
+        "runFailedAgent": "実行は失敗しました。{{agent}} が失敗しました。",
+        "stopped": "実行は停止されました。",
+        "stoppedNow": "実行は保存せずにすぐ停止されました。"
+      },
+      "next": {
+        "restart": "やり直すには、「実行をやり直す」でこの実行のチェックポイントから、または最初から新しい実行として開始します。",
+        "resume": "原因を解決したら、実行のコントロールから再開してください（失敗したオーケストレーターは新しいものに置き換わります）。または停止してください。",
+        "resumeBudget": "フローの予算を増やしてから実行のコントロールで再開するか、停止してください。",
+        "stopThenRestart": "このデプロイではまだ再開を送れません。実行のコントロールで停止してから、「実行をやり直す」で新しい実行として開始してください。",
+        "nothing": "このデプロイでは、まだここから実行を操作できません。"
+      },
+      "agent": "エージェント: {{agent}}",
+      "agentOrchestrator": "エージェント: {{agent}}（オーケストレーター）",
+      "step": "ステップ: {{step}}",
+      "cost": "これまでの費用: {{cost}}",
+      "why": "理由:",
+      "exitCode": "最後のコマンドはコード {{code}} で終了しました。",
+      "exitNoCode": "最後のコマンドが失敗しました。",
+      "timedOut": "最後のコマンドがタイムアウトしました。",
+      "noReason": "理由は記録されていません。セッションに詳しい情報があるかもしれません。",
+      "details": "詳細を表示",
+      "detailStep": "その時点の作業",
+      "detailExit": "終了コード",
+      "detailDuration": "実行時間",
+      "stderr": "エラー出力の末尾",
+      "noStderr": "エラー出力はありません。",
+      "toControls": "実行のコントロールへ移動",
+      "openSession": "{{agent}} のセッションを開く"
+    },
+    "tokenGo": {
+      "hint": "この実行は {{login}} の Fine-grained トークンでプッシュします。ブランチとプルリクエストは、チェックの後に {{login}} の承認を待ちます。",
+      "push": "{{login}} のトークンでプッシュ",
+      "ownerOnly": "この実行を承認できるのは、トークンを保存した {{owner}} だけです。",
+      "given": "承認しました。チェックを通過すると、実行は {{login}} のトークンでプッシュします。",
+      "already": "この実行はすでに承認されています。",
+      "refused": "この実行を承認できるのはトークンの所有者だけです。",
+      "failed": "承認できませんでした。もう一度お試しください。"
+    },
+    "startWarnings": {
+      "title": "実行は警告付きで開始されました",
+      "dismiss": "閉じる"
+    }
+  },
+  "canvas": {
+    "kinds": {
+      "trigger": "トリガー",
+      "agent": "エージェント",
+      "team": "チーム",
+      "gate": "ゲート",
+      "call": "フローを呼び出す",
+      "decision": "人が判断",
+      "end": "終了",
+      "platform": "プラットフォームのステップ"
+    },
+    "nodeName": "{{kind}}: {{rest}}",
+    "state": {
+      "invalid": "問題あり",
+      "waitingForYou": "あなたの対応待ち"
+    },
+    "chips": {
+      "pinned": "{{version}} に固定",
+      "updateAvailable": "更新あり",
+      "share": "{{percent}}%",
+      "cost": "${{amount}}",
+      "agents_one": "{{count, number}} エージェント",
+      "agents_other": "{{count, number}} エージェント",
+      "more": "+{{n, number}}"
+    },
+    "team": {
+      "line": "{{claimers}} · 投稿: {{posters}}"
+    },
+    "gate": {
+      "go": "GO",
+      "noGo": "NO-GO",
+      "autoDetect": "自動検出",
+      "rounds": "≤ {{n, number}} ラウンド",
+      "reviewers_one": "レビュアー {{count, number}} 人",
+      "reviewers_other": "レビュアー {{count, number}} 人"
+    },
+    "handles": {
+      "go": "GO",
+      "noGo": "NO-GO",
+      "agreed": "合意",
+      "notAgreed": "不合意",
+      "arrow": "{{word}} の矢印"
+    },
+    "call": {
+      "line": "{{name}} · r{{revision}}",
+      "noFlow": "フローがまだ選択されていません",
+      "progress": "{{total, number}} ステップ中 {{done, number}} ステップ完了"
+    },
+    "decision": {
+      "title": "人が判断",
+      "line": "実行は人の判断を待ちます",
+      "waiting": "あなたの対応待ち"
+    },
+    "trigger": {
+      "line": "実行を開始します"
+    },
+    "end": {
+      "completed": "完了",
+      "prReady": "プルリクエスト · レビュー可能",
+      "prDraft": "プルリクエスト · 下書き"
+    },
+    "platform": {
+      "map": "{{by}}ごと · 最大 {{n, number}}",
+      "memoryRead": "{{whose}}のメモリを読み取り · {{n, number}}",
+      "memoryWrite": "{{whose}}のメモリに書き込み",
+      "reduce": "シャードを集約"
+    },
+    "drop": "ドロップして {{name}} を追加",
+    "dropAny": "ドロップしてステップを追加",
+    "aria": {
+      "node": "Enter キーまたは Space キーでステップを選択し、設定を開きます。Delete キーで削除、Escape キーでキャンセルします。",
+      "nodeKeyboard": "Enter キーまたは Space キーでステップを選択し、設定を開きます。その後は矢印キーで移動できます。Delete キーで削除、Escape キーでキャンセルします。",
+      "moved": "選択したステップを移動しました（{{direction}}）。新しい位置: x {{x}}、y {{y}}",
+      "edge": "Enter キーまたは Space キーで矢印を選択します。Delete キーで削除、Escape キーでキャンセルします。",
+      "controls": "キャンバスの操作",
+      "zoomIn": "拡大",
+      "zoomOut": "縮小",
+      "fitView": "フロー全体を表示",
+      "interactive": "キャンバスのロック / ロック解除",
+      "handle": "接続ポイント"
+    },
+    "shared": {
+      "banner_one": "{{count, number}} 件の自動化が使用中: {{names}}。保存すると、次回の実行から変更が反映されます。",
+      "banner_other": "{{count, number}} 件の自動化が使用中: {{names}}。保存すると、それぞれ次回の実行から変更が反映されます。",
+      "confirmTitle": "共有フローを保存しますか？",
+      "confirmMessage": "{{names}} がこのフローを実行しています。保存すると、それぞれ次回の実行から変更が反映されます。",
+      "confirmAction": "すべてに保存",
+      "usedByLine": "使用元: {{names}}",
+      "calledBy": "呼び出し元: {{names}}",
+      "approvalNote": "承認すると、このフローを実行するすべての自動化に保存されます: {{names}}。",
+      "approvalRefused": "{{names}} がこのフローを実行しています。すべてについて変更が確認されない限り、保存は拒否されます。"
+    }
+  },
+  "inspector": {
+    "close": "インスペクターを閉じる",
+    "tabs": "ステップの設定",
+    "sheetTitle": "ステップの設定",
+    "inFlow": "このフロー内",
+    "fromCard": "カード {{card}} v{{n}} から",
+    "fromCardAny": "カード {{card}} から",
+    "fromCardLabel": "カードから",
+    "readOnly": "読み取り専用です。",
+    "readOnlyShort": "読み取り専用",
+    "editInFlows": "フローで編集",
+    "asRun": "この実行で使われた内容 · r{{n}}",
+    "asRunUsed": "この実行で使われた内容",
+    "openCard": "レジストリで開く",
+    "loop": "ループ",
+    "tab": {
+      "agents": "エージェント",
+      "setup": "設定",
+      "assertions": "アサーション",
+      "arrows": "矢印",
+      "checks": "チェック",
+      "reviewers": "レビュアー",
+      "packs": "パック",
+      "preview": "プレビュー"
+    },
+    "agent": {
+      "card": "カード",
+      "latest": "最新の承認済み",
+      "cardModel": "カードの設定どおり",
+      "share": "各実行の予算の配分",
+      "sharesInAll": "エージェントの配分の合計: {{used, number}}%（上限 100%）",
+      "overrides": "カードの {{model}} を上書き",
+      "useCards": "カードのモデルを使う",
+      "cardsModel": "カードのモデル: {{model}}",
+      "purpose": "目的",
+      "skill": "スキル",
+      "skillVersion": "v{{version}} · {{provenance}}",
+      "model": "モデル",
+      "tools": "ツール",
+      "host": "ホスト",
+      "hostBroker": "読み取り専用、ブローカー経由（{{ops}}）",
+      "caps": "上限",
+      "turns": "{{n, number}} ターン",
+      "tokens": "入力トークン {{n, number}}k",
+      "reads": "読み取り",
+      "writes": "書き込み",
+      "scorecard": "スコアカード",
+      "scorecardLine": "{{runs, number}} 回実行 · 合格率 {{rate}}%",
+      "thisMonth": "今月",
+      "usd": "${{amount}}"
+    },
+    "gate": {
+      "packs": "パック",
+      "rounds": "ラウンドの上限",
+      "reviewers": "レビュアー",
+      "blocks": "ブロック",
+      "advisory": "助言のみ",
+      "addReviewer": "レビュアーを追加",
+      "reviewerName": "レビュアーの名前",
+      "reviewerFocus": "確認する観点",
+      "reviewerRole": "{{name}}: ブロックまたは助言のみ",
+      "removeReviewer": "{{name}} を削除",
+      "runsIt": "実行担当",
+      "finalGo": "最終承認",
+      "arrows": "矢印",
+      "pack": "パック {{name}}",
+      "image": "イメージ",
+      "network": "ネットワーク（セットアップ時のみ）",
+      "tools": "ツール",
+      "ownPins": "リポジトリ自身が固定したバージョン。",
+      "ownPinsRecorded": "リポジトリ自身が固定したバージョン。最後の記録: {{list}}",
+      "steps": "ステップ",
+      "always": "常に",
+      "whenFile": "{{file}} がある場合",
+      "whenContains": "{{file}} に {{text}} が含まれる場合",
+      "whenScript": "{{file}} に {{script}} スクリプトがある場合",
+      "or": " または ",
+      "lookedAtNothing": "何も確認しなかった場合は失敗します。",
+      "forAutomation": "{{automation}} 用: {{pack}}",
+      "briefOpen": "オーナーのブリーフ（{{path}}）",
+      "stepKinds": {
+        "setup": "セットアップ",
+        "lint": "lint",
+        "format": "フォーマット",
+        "types": "型",
+        "test": "テスト"
+      },
+      "stops": {
+        "check_failed": "チェックが失敗し、修正しても合格しませんでした。",
+        "looked_at_nothing": "ゲートは何も確認しませんでした。リポジトリを対象とするチェックがないか、チェックが確認対象を見つけられませんでした。",
+        "own_gate_changed": "変更がリポジトリ自身のゲートに及んでいます。",
+        "review_blocked": "レビューでブロックされました。最終承認は NO-GO でした。",
+        "rounds_used_up": "最後のラウンドの後もブロッキングの指摘が残りました。"
+      }
+    },
+    "assertions": {
+      "add": "アサーションを追加",
+      "check": "チェック",
+      "choose": "チェックを選択",
+      "argument": "{{name}}",
+      "onFail": "{{check}}: 失敗したとき",
+      "remove": "{{check}} を削除",
+      "full": "アサーションは最大 {{max, number}} 件です。",
+      "noneApply": "この種類のステップに適用できるチェックはありません。",
+      "checks": {
+        "findings_cite_evidence": "すべての指摘がファイル、行、根拠を示している",
+        "gate_pack_checks_ran": "ゲート実行担当が少なくとも 1 つのチェックを記録した",
+        "gate_passed": "ゲート実行担当と最終承認の両方が GO と判定した",
+        "learn_proposals_name_case": "コーチの提案がすべて既存の評価ケースを示している",
+        "notes_cite_sources": "すべてのメモが出典を示している",
+        "patch_max_lines": "提出されたパッチがどれも max 行を超えて変更していない",
+        "patch_no_ci_changes": "提出されたパッチがどれも CI 定義を変更していない",
+        "patch_submitted": "パッチが提出された",
+        "patch_touches_tests": "提出されたパッチがすべてテストを変更している",
+        "pr_links_issue": "すべてのプルリクエストが、実行の Issue を修正すると明記している",
+        "pr_opened": "プルリクエストが作成された",
+        "pr_state_as_flow": "すべてのプルリクエストがフローの指定どおり（レビュー可能または下書き）に作成された",
+        "push_tree_is_judged_tree": "すべてのプッシュが、最終承認で判定されたツリーと一致している",
+        "review_commented": "プルリクエストにレビューコメントが投稿された",
+        "review_no_blocking": "「by」で指定したロールがブロッキングの指摘を書いていない（レビュアーの場合: 実施できたレビューを記録している）",
+        "tasks_posted": "そのロール向けに少なくとも min 件のタスクが投稿された",
+        "tenets_recorded": "1〜30 件の原則を含む原則の記録が保存された",
+        "triage_commented": "トリアージが実行の Issue にコメントされた",
+        "triage_labelled": "Issue にトリアージの種類と重大度のラベルが付いている",
+        "triage_recorded": "種類と重大度を含むトリアージの記録が保存された"
+      }
+    },
+    "call": {
+      "flow": "フロー",
+      "revision": "リビジョン",
+      "inputs": "入力",
+      "noInputs": "呼び出すフローには入力が宣言されていません。",
+      "inputRequired": "{{name}}（必須）",
+      "inputUnset": "未指定",
+      "steps": "含まれるステップ",
+      "childSteps_one": "{{count, number}} ステップ",
+      "childSteps_other": "{{count, number}} ステップ",
+      "expands": "展開後",
+      "inAll": "合計 {{total, number}} / {{max, number}} ステップ",
+      "usedBy": "使用元",
+      "openFlow": "フローを開く",
+      "preview": "{{name}}（読み取り専用）",
+      "noPreview": "フローを選択するとプレビューできます。"
+    },
+    "decision": {
+      "happens": "どうなるか",
+      "happensText": "実行は停止し、人の判断を待ちます。Issue にコメントが付き、「自動化」にあなたの判断が必要であることが表示されます。",
+      "reachedFrom": "到達元",
+      "fromVerdict": "{{step}}（{{verdict}}）",
+      "ifNobody": "誰も判断しない場合",
+      "ifNobodyText": "{{hours}} 時間後に Learn が読み取ります"
+    },
+    "trigger": {
+      "startedBy": "開始元",
+      "nobody": "このフローを使う自動化はまだありません。",
+      "inputs": "入力",
+      "inputMax": "{{name}}、最大 {{max, number}}",
+      "memory": "メモリ",
+      "recall": "開始時にリポジトリのメモリを呼び出す",
+      "recallOn": "開始時に呼び出す",
+      "recallOff": "呼び出さない",
+      "learn": "Learn",
+      "learnEnabled": "各実行から学習する",
+      "learnOn": "オン",
+      "learnOff": "オフ",
+      "roles_one": "{{count, number}} ロール",
+      "roles_other": "{{count, number}} ロール",
+      "after": "{{hours}} 時間後",
+      "learnAssertions": "Learn のアサーション",
+      "pr": "プルリクエスト",
+      "prReady": "レビュー可能",
+      "prDraft": "下書き"
+    },
+    "end": {
+      "happens": "どうなるか",
+      "completed": "実行はここで終わります。何もマージされません。",
+      "stopAtPr": "実行はプルリクエストを作成して停止します。自動では何もマージされず、マージは人が行います。",
+      "pullRequest": "プルリクエスト",
+      "prNumber": "PR #{{n}}"
+    },
+    "platform": {
+      "setting": "設定"
+    },
+    "edge": {
+      "title": "矢印",
+      "from": "接続元",
+      "to": "接続先",
+      "condition": "条件",
+      "always": "常に: このステップは判定を返しません",
+      "inRun": "この実行では",
+      "taken": "通過",
+      "notTaken": "未通過"
+    },
+    "run": {
+      "agents": "このステップのエージェント",
+      "ran": "{{skill}} · {{model}} を実行",
+      "round": "ラウンド {{n}}",
+      "finalGo": "最終承認: {{verdict}} {{reasons}}"
+    },
+    "empty": {
+      "selectStep": "ステップを選択すると設定が表示されます。Enter キーで開き、Escape キーで閉じます。",
+      "cardMissing": "このステップは {{card}} を指定していますが、レジストリにありません。",
+      "cardAdmins": "その設定内容は、エンジニアリングエージェントが有効になっている場所で管理者に表示されます。",
+      "autoDetect": "パックは実行の開始時にリポジトリから検出されます。このフローを使う自動化はまだありません。",
+      "notRun": "まだ実行されていません。",
+      "gateNotRun": "ゲートはまだ実行されていません。",
+      "noAssertions": "アサーションはありません。",
+      "noAssertionsBuild": "アサーションはありません。追加すると、このステップが記録した内容を確認できます。"
+    }
+  },
+  "palette": {
+    "search": "ステップを検索",
+    "noMatch": "一致するステップはありません。",
+    "madeFromSkill": "スキルから作成",
+    "gateOf": "品質ゲート: {{pack}}",
+    "revision": "r{{n}}",
+    "cycle": "このフローを呼び出しています。ここから呼び出すと循環になります。",
+    "groups": {
+      "startEnd": "開始と終了",
+      "agents": "エージェント",
+      "gates": "品質ゲート",
+      "flows": "フロー",
+      "platform": "プラットフォームのステップ"
+    },
+    "hints": {
+      "startEnd": "実行の開始点と終了点。NO-GO はすべて人の判断に回ります。",
+      "agents": "レジストリのカード: 各ロールのカードと、スキルから作成したカード。",
+      "gates": "変更に対するチェックとレビュー。「自動検出」はリポジトリのパックを選びます。",
+      "flows": "保存済みの別のフローを、そのリビジョンで呼び出します。",
+      "platform": "プラットフォームが実行するステップ: シャード分割、シャードの集約、ボード、メモリ、Learn。"
+    }
+  },
+  "registry": {
+    "judgementFable": {
+      "title": "判断ロールの Fable",
+      "description": "6 つの判断ロール (コーディネーター、ハンター、計画・コミット・プルリクエストのレビュアー、最終承認) は Opus 5.5 で動作します。オンにすると、このデプロイで可能な場合は Fable 5.2 で動作します。ネイティブでは、アカウントのデータ保持が許可した時点で、Kiro では、キーのモデル一覧に Fable モデルが含まれた時点で適用されます。ロール個別のモデル選択が引き続き優先されます。",
+      "label": "判断ロールに Fable を使用",
+      "seats": "各ロールへの影響",
+      "seatNative": "ネイティブハーネスで Fable 5.2 を使用",
+      "seatKiro": "Kiro で {{model}} を使用",
+      "seatKeeps": "現在のモデルを維持: {{reason}}",
+      "turnedOn": "{{who}} が {{when}} にオンにしました",
+      "turnedOff": "{{who}} が {{when}} にオフにしました",
+      "failed": "設定を保存できませんでした。もう一度お試しください。",
+      "unread": "判断ロールの設定を読み込めませんでした。"
+    },
+    "hint": "各エージェントはカードです。ロールとそのスキルバージョンの 1 つに、モデル、ツール、上限、入力、出力が付きます。承認済みのスキルバージョンからカードを作成し、名前と目的を付けましょう。",
+    "notAvailable": "レジストリは、エンジニアリングエージェントが有効な環境の管理者向けです。",
+    "loading": "レジストリを読み込んでいます…",
+    "failed": "レジストリを読み込めませんでした。しばらくしてからもう一度お試しください。",
+    "scope": "カードの範囲",
+    "filters": {
+      "label": "表示",
+      "cards": "エージェント",
+      "gates": "品質ゲート"
+    },
+    "roles": "ロール",
+    "rolesHint": "各ロール固有のカード。その範囲で実行されるスキルに基づきます。",
+    "made": "スキルから作成",
+    "empty": {
+      "title": "エージェントカードはまだありません。",
+      "hint": "スキルバージョンから作成しましょう。"
+    },
+    "open": "{{title}} を開く",
+    "kind": {
+      "role": "ロール",
+      "card": "スキルから作成"
+    },
+    "card": {
+      "back": "すべてのカード",
+      "missing": "レジストリにカード {{card}} はありません。",
+      "failed": "カードを読み込めませんでした。しばらくしてからもう一度お試しください。",
+      "purpose": "目的",
+      "skill": "スキル",
+      "skillTemplate": "テンプレート（{{label}}）",
+      "skillStore": "{{label}}: v{{version}}、{{status}}",
+      "openSkill": "スキルバージョンを開く",
+      "fromTemplate": "テンプレート v{{version}} から",
+      "model": "モデル",
+      "tools": "ツール",
+      "usesSkills": "使用するスキル",
+      "harness": "ハーネス",
+      "caps": "上限",
+      "inputs": "読み取り",
+      "outputs": "書き込み",
+      "from": "{{from}} から",
+      "recordedOn": "{{on}} に記録",
+      "required": "必須",
+      "trust": "{{trust}} として扱う",
+      "gates": "ゲートパック",
+      "template": "テンプレート",
+      "scorecard": "スコアカード",
+      "noScorecard": "スコアカードは接続ごとです。上で接続を選んでください。",
+      "scorecardLine": "{{runs, number}} 回実行 · 成功率 {{rate}} · {{cost}}",
+      "spend": "今月",
+      "spendLine": "{{usd}}（{{month}}）",
+      "made": "作成",
+      "madeBy": "{{who}} が作成、{{at}}",
+      "versions": "バージョン",
+      "source": "ソース",
+      "sourceHint": "リポジトリにあるロールのテンプレートそのままで、読み取り専用です。リリースとともに templates/orchestration で変わります。",
+      "sourceFile": "ファイル",
+      "sourceFailed": "ソースを読み込めませんでした。"
+    },
+    "create": {
+      "button": "スキルから作成",
+      "title": "スキルからエージェントカードを作成",
+      "description": "ロールとその承認済みスキルバージョンの 1 つに、名前と目的を付けます。モデル、ツール、ハーネスはそのバージョンのものです。",
+      "role": "ロール",
+      "scope": "スキルの範囲",
+      "version": "スキルバージョン",
+      "versionPick": "承認済みのバージョンを選択",
+      "versionNone": "このロールにはこの範囲で承認済みのバージョンがありません。先にスキルで承認してください。",
+      "versionLabel": "v{{version}} · {{summary}}",
+      "versionsFailed": "ロールのバージョンを読み込めませんでした。",
+      "slug": "スラッグ",
+      "slugHint": "小文字、数字、ハイフン。カードの ID は {{id}} です。",
+      "cardTitle": "タイトル（任意）",
+      "purpose": "目的",
+      "caps": "上限（任意）",
+      "capsHint": "空欄の上限はテンプレートの値のままです。上限はテンプレートの値以下です。",
+      "cap": "{{name}}（最大 {{max, number}}）",
+      "cancel": "キャンセル",
+      "submit": "カードを作成",
+      "refused": "カードは作成されませんでした: {{message}}",
+      "failed": "カードを作成できませんでした。しばらくしてからもう一度お試しください。",
+      "issues": {
+        "role": "ロールを選んでください。",
+        "version": "承認済みのスキルバージョンを選んでください。",
+        "slugMissing": "カードにスラッグを付けてください。",
+        "slugShape": "1〜40 文字の小文字、数字、ハイフンを使ってください（先頭と末尾にハイフン不可）。",
+        "titleLong": "タイトルは 80 文字以内にしてください。",
+        "titleText": "タイトルは 1 行のプレーンテキストにしてください。",
+        "purposeMissing": "カードの目的を書いてください。",
+        "purposeLong": "目的は {{max, number}} 文字以内にしてください。",
+        "purposeText": "目的は 1 行のプレーンテキストにしてください。",
+        "capShape": "上限は 0 より大きい整数です。",
+        "capOver": "上限はテンプレートの値以下です。"
+      }
+    },
+    "model": {
+      "title": "モデル",
+      "label": "このロールが動くモデル",
+      "default": "ロールの既定（{{model}}）",
+      "roleDefault": "ロールの既定",
+      "runsKiro": "このデプロイはこのロールを Kiro で動かします: {{model}}（{{id}}）で動きます。",
+      "runsKiroAuto": "このデプロイはこのロールを Kiro で動かします: Kiro がタスクごとにモデルを選びます。",
+      "kiroStops": "Kiro がこのアカウントでそのモデルを使えない場合、ステップはその旨を示して担当者の判断を待ちます。",
+      "runsNative": "このデプロイはこのロールをネイティブハーネス（Amazon Bedrock）で動かします: {{model}}（{{id}}）で動きます。",
+      "nextRun": "実行の開始時にモデルが記録されるため、変更は次の実行から適用されます。独自のモデルで開始した実行では、すべてのロールがそのモデルで動きます。",
+      "changed": "{{who}} が {{at}} に変更しました。",
+      "save": "モデルを保存",
+      "saved": "保存しました。",
+      "failed": "モデルを保存できませんでした。もう一度お試しください。",
+      "refused": "保存されませんでした: {{message}}",
+      "madeCard": "ロールのモデルで動きます: {{model}}。",
+      "chosen": "モデル: {{model}}",
+      "effort": "推論レベル {{level}}"
+    }
+  },
+  "gates": {
+    "hint": "品質ゲートが実行するチェックを言語パックごとに、各パックのオーナーによるガイドとともに示します。読み取り専用です。リリースとともに templates/orchestration/gates で提供されます。",
+    "loading": "品質ゲートを読み込んでいます…",
+    "failed": "品質ゲートを読み込めませんでした。しばらくしてからもう一度お試しください。",
+    "ownGate": "リポジトリ独自のゲートも実行されます: {{file}}。",
+    "packs": "ゲートパック",
+    "languages": "言語",
+    "image": "イメージ",
+    "network": "ネットワーク（セットアップのみ）",
+    "tools": "ツール",
+    "toolsPins": "リポジトリ自身が固定したバージョン。",
+    "toolsRecorded": "リポジトリ自身が固定したバージョン。最終記録: {{list}}",
+    "steps": "ステップ",
+    "stepsOf": "{{pack}} のステップ",
+    "stepAlways": "常に",
+    "stepWhen": "リポジトリに {{list}} がある場合",
+    "lookedAtNothing": "何もチェックしなかった場合は失敗: {{rule}}",
+    "stopsTitle": "ゲートが人の判断で止まるとき",
+    "stops": {
+      "check_failed": "チェックが失敗し、修正しても通りませんでした。",
+      "looked_at_nothing": "ゲートは何もチェックしませんでした。リポジトリを対象とするチェックがないか、チェック対象が見つかりませんでした。",
+      "own_gate_changed": "変更がリポジトリ独自のゲート（{{own_gate}}）に触れています。",
+      "review_blocked": "レビューがブロックしました。最終判定は NO-GO でした。",
+      "rounds_used_up": "最終ラウンドの後もブロッキングの指摘が残りました。"
+    },
+    "runners": "誰も指定しないゲートは {{list}} が実行します。",
+    "brief": {
+      "toggle": "オーナーのガイド · {{file}} · {{kb}} KB",
+      "fromTemplate": "テンプレートから",
+      "packs": "{{list}} 用",
+      "missing": "このリリースにはガイド {{id}} がありません。",
+      "failed": "ガイドを読み込めませんでした。",
+      "back": "品質ゲート"
+    }
+  },
+  "knowledge": {
+    "label": "ナレッジパック",
+    "loading": "ナレッジパックを読み込んでいます…",
+    "failed": "ナレッジパックを読み込めませんでした。しばらくしてからもう一度お試しください。",
+    "none": "ナレッジパックはまだありません。この接続で「リポジトリの理解」を実行してください。パックはここで承認できます。",
+    "noConnection": "まずリポジトリを接続してください（前提条件）。そのナレッジと原則がここに表示されます。",
+    "repository": "リポジトリ",
+    "for": "{{repository}} 用",
+    "rendering": "承認済みドキュメントを生成済み: 生成 {{version}}。",
+    "publishButton": "プルリクエストとして開く",
+    "rootPackage": "リポジトリ",
+    "package": "パッケージ {{name}}",
+    "version": "バージョン",
+    "versionOption": "v{{version}} · {{status}}",
+    "status": {
+      "draft": "下書き",
+      "approved": "承認済み",
+      "rejected": "却下"
+    },
+    "inUse": "使用中",
+    "byAgent": "エージェントが作成",
+    "written": "作成 {{at}}",
+    "approvedBy": "{{who}} が承認、{{at}}",
+    "builtFrom": "{{commit}} から",
+    "view": {
+      "label": "表示",
+      "read": "読む",
+      "compare": "v{{version}} と比較"
+    },
+    "kinds": {
+      "label": "ドキュメント",
+      "architecture": "アーキテクチャ",
+      "convention": "規約",
+      "review-guide": "レビューガイド",
+      "test-strategy": "テスト戦略",
+      "ci": "CI",
+      "glossary": "用語集",
+      "how-we-work": "私たちの働き方"
+    },
+    "kindMissing": "このバージョンにはこの種類のドキュメントがありません。",
+    "identical": "ドキュメントは両バージョンで同じです。",
+    "versionFailed": "バージョンを読み込めませんでした。しばらくしてからもう一度お試しください。",
+    "approve": "v{{version}} を承認",
+    "approved": "v{{version}} を承認しました。",
+    "stale": "読み込んだ後に、このバージョンか承認済みのバージョンが変わりました。承認する前にもう一度読み込んでください。",
+    "readAgain": "もう一度読み込む",
+    "approveFailed": "承認を保存できませんでした。しばらくしてからもう一度お試しください。",
+    "reject": "v{{version}} を却下",
+    "rejectReason": "却下する理由は何ですか?",
+    "rejectConfirm": "却下",
+    "rejectCancel": "キャンセル",
+    "rejectReasonRequired": "理由を短く書いてください。",
+    "rejected": "v{{version}} を却下しました。",
+    "rejectedBy": "{{who}} が却下 ({{at}}): {{reason}}",
+    "rejectStale": "読み込んだ後にバージョンが変わりました。却下する前にもう一度読み込んでください。",
+    "rejectFailed": "却下を保存できませんでした。しばらくしてからもう一度お試しください。",
+    "refused": "承認は拒否されました: {{message}}",
+    "publish": {
+      "title": {
+        "knowledge": "ナレッジドキュメントをプルリクエストとして開く",
+        "tenets": "TENETS.md をプルリクエストとして開く"
+      },
+      "branch": "ブランチ {{branch}}、承認済みバージョン {{version}} から。マージするのは人だけです。",
+      "loading": "承認済みドキュメントを生成しています…",
+      "previewFailed": "ドキュメントをプレビューできませんでした。しばらくしてからもう一度お試しください。",
+      "hint": "承認済みドキュメントの現在の生成結果をファイルごとに示します。プルリクエストはレビュー可能な状態で開かれ、ホスト上でマージするのは人だけです。",
+      "mismatch": "保存されたレコードはもう承認時の内容を生成しないため、公開は拒否されます。バージョンをもう一度承認してください。",
+      "files": "ファイル（{{n, number}}）",
+      "size": "{{kb}} KB",
+      "textsCut": "一部のファイルは大きすぎてここに表示できません。パッチに含まれています。",
+      "inPatch": "このファイルは大きすぎてここに表示できません。パッチに含まれています。",
+      "submit": "プルリクエストを開く",
+      "close": "閉じる",
+      "opened": "プルリクエスト #{{number}} をレビュー可能な状態で開きました。",
+      "openedDraft": "プルリクエスト #{{number}} を下書きとして開きました。",
+      "personMerges": "ホスト上でマージするのは人だけです。",
+      "openPr": "プルリクエストを開く",
+      "failed": "プルリクエストを開けませんでした。もう一度公開しても安全です。開かれるのは最大 1 件です。",
+      "readAgain": "もう一度読み込む",
+      "download": "パッチをダウンロード",
+      "patchCut": "パッチはここで途切れています。全体を表示するには大きすぎます。",
+      "patchLabel": "ドキュメントを追加するパッチ",
+      "refused": {
+        "human_driven": "あなたは「人が主導」で作業しています。プラットフォームはあなたの代わりに何もプッシュしません。このパッチを自分で適用するか、作業方法を変更してください。",
+        "already_published": "このバージョンのドキュメントにはすでにプルリクエストがあります。新しい承認済みバージョンで新しいものが開かれます。",
+        "digest_mismatch": "このプレビュー以降にドキュメントが変わりました。もう一度読み込んでから公開してください。",
+        "not_approved": "まだ何も承認されていません。先にバージョンを承認してください。"
+      }
+    }
+  },
+  "tenets": {
+    "label": "原則",
+    "loading": "原則を読み込んでいます…",
+    "failed": "原則を読み込めませんでした。しばらくしてからもう一度お試しください。",
+    "none": "原則の下書きはまだありません。この接続で原則フローを実行してください。下書きはここで承認または却下できます。",
+    "version": "バージョン",
+    "versionOption": "v{{version}} · {{status}}",
+    "status": {
+      "draft": "下書き",
+      "accepted": "承認済み",
+      "rejected": "却下"
+    },
+    "noneAccepted": "まだ承認済みのバージョンはありません。承認されるまで、トリアージは原則を引用しません。",
+    "accepted": "v{{version}} が承認済みです。トリアージが引用できるのはこの内容です。",
+    "publish": "プルリクエストとして開く",
+    "title": "原則 v{{version}}",
+    "byAgent": "エージェントが作成",
+    "drafted": "下書き {{at}}",
+    "decided": "{{who}} が決定、{{at}}",
+    "comparedWith": "v{{version}} と比較しています。",
+    "reason": "理由（任意）",
+    "reject": "却下",
+    "accept": "v{{version}} を承認",
+    "stale": "読み込んだ後に承認済みの原則が変わりました。決定する前にもう一度読み込んでください。",
+    "readAgain": "もう一度読み込む",
+    "refused": "決定は拒否されました: {{message}}",
+    "decideFailed": "決定を保存できませんでした。しばらくしてからもう一度お試しください。",
+    "versionFailed": "バージョンを読み込めませんでした。しばらくしてからもう一度お試しください。",
+    "projection": {
+      "summary": "概要",
+      "why": "理由:",
+      "cites": "引用:"
+    },
+    "changes": {
+      "label": "変更",
+      "first": "すべての原則が新規です",
+      "none": "変更された原則はありません。",
+      "added": "追加",
+      "changed": "変更",
+      "removed": "削除",
+      "fields": "変更箇所: {{list}}"
+    },
+    "fields": {
+      "title": "タイトル",
+      "statement": "内容",
+      "rationale": "根拠",
+      "citations": "引用"
+    }
+  },
+  "modelChoice": {
+    "auto": "Auto",
+    "kiroCredits": "Kiro クレジットで 1 クレジットあたり {{price}} で課金され、コスト上限に含まれます。",
+    "onHarness": "{{model}} · {{harness}}",
+    "harnessLabel": {
+      "native": "ネイティブハーネス (Bedrock)",
+      "kiro": "Kiro CLI"
+    },
+    "harnessLine": {
+      "native": "エージェントはこの AWS アカウントの Amazon Bedrock 上で VoC 独自のループで実行されます。モデルはこのアカウントのもので、トークン単位で課金されます。",
+      "kiro": "エージェントはこのデプロイメントの Kiro キーを使い、Kiro のコマンドラインエージェントで実行されます。モデルとクレジットはそのキーのアカウントのものです。"
+    },
+    "options": {
+      "auto": "Auto（Kiro のみ）",
+      "opus": "Opus 5.5（Kiro とネイティブ）",
+      "sonnet": "Sonnet 5.5（Kiro とネイティブ）",
+      "haiku": "Haiku 5.5（Kiro とネイティブ）",
+      "fable": "Fable 5.2（ネイティブのみ）",
+      "sol": "GPT 5.6 Sol（Kiro のみ）",
+      "terra": "GPT 5.6 Terra（Kiro のみ）",
+      "luna": "GPT 5.6 Luna（Kiro のみ）",
+      "other": "その他のモデル…"
+    },
+    "notes": {
+      "auto": "Kiro がタスクごとにモデルを選びます。Kiro のみ: ネイティブハーネスではロールの既定のモデルが動きます。",
+      "named": "両方のハーネスで {{model}}: Kiro では {{kiro}}、ネイティブハーネス（Amazon Bedrock）では {{bedrock}}。",
+      "other": "入力したモデル ID を、ロールが動くハーネスでそのまま使います。",
+      "otherNative": "このデプロイが有効にし料金を設定している、ほかの Bedrock モデル（一覧から選択）。",
+      "nativeOnly": "ネイティブハーネスのみで {{model}}（{{bedrock}}、Amazon Bedrock）。Kiro では動きません。アカウントの Bedrock での 30 日間のデータ保持が必要で、このデプロイが有効にし料金を設定している場合にのみ動きます。",
+      "kiroOnly": "Kiro のみで {{model}}（{{kiro}}）。ネイティブハーネスは Claude だけを動かします。Kiro が自身のレートでクレジットとして課金します。"
+    },
+    "other": {
+      "label": "モデル ID",
+      "enabledLabel": "有効なモデル",
+      "choose": "モデルを選択…",
+      "noneEnabled": "このデプロイで有効なほかのモデルはありません。管理者が -c engineeringModelPrices で追加します（docs/deployment.md）。",
+      "hint": {
+        "kiro": "Kiro のモデル ID（`kiro-cli chat --list-models` が一覧表示するもの。例: claude-sonnet-5.5）。",
+        "native": "上に名前のあるモデル以外に、このデプロイが有効にし料金を設定している Bedrock モデル。管理者が -c engineeringModelPrices で追加します（docs/deployment.md）。",
+        "any": "Kiro 上のロールには Kiro のモデル ID（`kiro-cli chat --list-models` が一覧表示するもの。例: claude-sonnet-5.5）、ネイティブハーネス上のロールにはこのデプロイが有効にしている Bedrock のモデル ID（例: global.anthropic.claude-sonnet-5-5）。"
+      }
+    },
+    "issues": {
+      "empty": "モデル ID を入力してください。",
+      "format": "モデル ID は英字か数字で始まり、英字、数字と . _ : / - だけを含みます（128 文字以内、空白と URL は不可）。",
+      "notEnabled": "{{id}} はこのデプロイで有効になっていません。管理者が -c engineeringModelPrices で追加します（docs/deployment.md）。",
+      "checkFails": "{{model}} は現在このデプロイのモデルチェックに合格していません。管理者は「管理 → AIモデル」で理由を確認できます。",
+      "notOffered": "{{model}} はここではこの実行のロールで動きません。別のモデルを選んでください。",
+      "fableRetention": "Fable には、このアカウントの Bedrock データ保持を aws_review に設定する必要があります（エージェントオーケストレーション → オートメーション → セットアップ または セットアップを変更… → 実行の前に）。または別のモデルを選択してください。前回のデプロイ時の記録は {{mode}} です。その後変更しましたか？ 新しい -c modelAgreementRetry=<value>（英字、数字、. _ -。例: 20261218）を付けて、いつもの完全なデプロイを実行してください（同じ -c フラグで npm run deploy:infra。CDK_DEPLOY_CHANGED=1 ではありません）。スイッチがオンなら inherit または default は aws_review に設定されます。読み取りだけにするには -c engineeringFableRetention=false を付けます。"
     }
   }
 }

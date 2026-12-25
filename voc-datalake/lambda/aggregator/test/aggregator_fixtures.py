@@ -1,4 +1,5 @@
 """Shared builders for the aggregator tests."""
+from collections.abc import Iterator
 from decimal import Decimal
 from typing import TYPE_CHECKING, Any, cast
 
@@ -79,3 +80,19 @@ def stream_record(event_name: str, *, new=None, old=None, user_identity=None,
     if event_id is not None:
         body['eventID'] = event_id
     return DynamoDBRecord(body)
+
+
+def moto_aggregates_with_dedupe(table: str, dedupe: str) -> Iterator[Any]:
+    """Inside moto: voc-aggregates (``table``, pk/sk) and the dedupe table that lets INSERTs join a coalesced run
+    (production sets it), yielding voc-aggregates. For a test module's own fixture: ``yield from`` it."""
+    import boto3
+    from moto import mock_aws
+
+    from shared.test.moto_tables import create_pk_sk_table
+
+    with mock_aws():
+        resource = boto3.resource('dynamodb', region_name='us-east-1')
+        resource.create_table(
+            TableName=dedupe, KeySchema=[{'AttributeName': 'id', 'KeyType': 'HASH'}],
+            AttributeDefinitions=[{'AttributeName': 'id', 'AttributeType': 'S'}], BillingMode='PAY_PER_REQUEST')
+        yield create_pk_sk_table(table, resource)

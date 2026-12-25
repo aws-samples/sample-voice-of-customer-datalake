@@ -99,7 +99,7 @@ knip / vulture / the `scripts/audit/` detectors. Do not repeat them.
 
 A change mandated by a documented invariant or design decision is derived by definition. In this repository
 those include: the Lambda-per-domain split (20 KB IAM policy limit), the five-stack cap (a downstream packaging
-consumer), no WAF (cost), admin-only scraper / brand / import writes (#242: shared secrets, config and Bedrock spend), assist twins for
+consumer), no WAF by default (cost), admin-only scraper / brand / import writes (#242: shared secrets, config and Bedrock spend), assist twins for
 every model-backed route (29 s REST limit), every frontend API call mocked and listed in `mock-coverage.json`, the
 human-owned quality gates, a CHANGELOG entry and version bump per change, Zod normalisation at every list/query
 boundary, and the tenets in `TENETS.md` (for example: no fixed monthly cost by default, performance features

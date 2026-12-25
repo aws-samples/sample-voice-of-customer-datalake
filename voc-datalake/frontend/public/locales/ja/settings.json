@@ -35,9 +35,44 @@
       }
     },
     "automaticOption": "自動 — {{model}}",
+    "check": {
+      "checkedAt": "このアカウントが呼び出せるモデルの最終チェック: {{when}}。",
+      "expired": "最終チェックは {{when}}（1 日以上前）: 合格したモデルは次のチェックまで維持されます。",
+      "never": "このリリースのチェックはまだありません: 完了するまですべてのモデルが表示されます。",
+      "otherRelease": "保存されているチェックは以前のリリースのものです: このリリースのチェックが完了するまですべてのモデルが表示されます。",
+      "unread": "チェックを今読み取れませんでした: 一覧はこのサーバーが最後に読み取った内容です。",
+      "enforcementOff": "このデプロイではモデルチェックがオフです: すべてのモデルが表示され、実行されます。",
+      "underWay": "チェックを実行中です。",
+      "checkAgain": "再チェック",
+      "started": "チェックを開始しました: 完了すると一覧が更新されます。",
+      "alreadyRunning": "チェックはすでに実行中です。",
+      "notStarted": "チェックを開始できませんでした。1 分後にもう一度お試しください。",
+      "fallsTo": "{{from}} は現在モデルチェックに合格していません: この機能は {{to}} を使います。",
+      "fallsToNothing": "{{from}} は現在モデルチェックに合格しておらず、代替モデルも合格していません: この機能の呼び出しは拒否されます。",
+      "why": "理由: {{why}}",
+      "defaultUnusable": "この機能の既定のモデルも代替モデルも現在モデルチェックに合格していません: 呼び出しは拒否されます。",
+      "notConfirmed": "{{model}} は未確認です: チェックで今は明確な結果が得られなかったため、表示されたままです。",
+      "notChecked": "{{model}} は独自のモデルです: モデルチェックの対象外です。",
+      "notPassingOption": "{{model}}（現在モデルチェックに不合格）"
+    },
+    "custom": {
+      "badge": "独自のモデル",
+      "euBadge": "EU 内で処理",
+      "runsIn": "{{regions}} で実行 · {{source}}",
+      "runsAnywhere": "任意の商用 AWS リージョンで実行 · {{source}}",
+      "source": {
+        "model": "Bedrock モデル",
+        "profile": "推論プロファイル",
+        "imported": "インポートしたモデル"
+      },
+      "price": "100 万トークンあたり {{in}} / {{out}} USD（入力 / 出力）",
+      "claudeTuned": "プロンプトは Claude 向けに調整されています。この画面でこのモデルの回答を確認してから利用してください。",
+      "coldStart": "インポートしたモデルはゼロまでスケールします。しばらく使われないと、最初のリクエストに数十秒から数分かかることがあります。"
+    },
     "groupOther": "その他のモデル",
+    "groupCustom": "独自のモデル",
     "groupRecommended": "おすすめ",
-    "intro": "各AI機能を動かすClaudeモデルを選択するか、「自動」のままにして各機能に最適化されたデフォルトを使用します。実行中の関数は1分以内に変更を反映します。",
+    "intro": "各AI機能を動かすモデル（Claude、または Bedrock ウェブ検索インデックスから読み取るレビューページには OpenAI GPT）を選択するか、「自動」のままにして各機能に最適化されたデフォルトを使用します。実行中の関数は1分以内に変更を反映します。",
     "loadFailed": "モデル設定を読み込めませんでした。",
     "loading": "モデルを読み込んでいます...",
     "saveFailed": "モデル選択の保存に失敗しました。もう一度お試しください。",
@@ -50,6 +85,10 @@
       "documents": {
         "description": "PRD、PR/FAQ、ペルソナ、調査レポート",
         "label": "ドキュメント生成"
+      },
+      "product_extract": {
+        "description": "プロジェクトの製品ソース（ドキュメント、リンク、画像、回答）を読み、製品説明を提案します",
+        "label": "製品説明の抽出"
       },
       "enrichment": {
         "description": "取り込んだ全項目のセンチメント・カテゴリ・緊急度",
@@ -82,6 +121,10 @@
       "agent_persona": {
         "label": "ペルソナパネル",
         "description": "実行中にドキュメントやプロトタイプを採点し、異議を唱えるペルソナ"
+      },
+      "web_reviews_search": {
+        "label": "レビューページ: Bedrock ウェブ検索",
+        "description": "Amazon Bedrock ウェブ検索インデックスから OpenAI GPT モデルでレビューページを読み取ります。容量のないモデルは次のモデルにページを引き継ぎます"
       }
     },
     "title": "AIモデル",
@@ -89,6 +132,14 @@
       "test": "テスト",
       "testTitle": "{{surface}} 用に {{model}} へテストリクエストを 1 件送信",
       "testing": "テスト中...",
+      "probe": {
+        "json": "JSON を確認",
+        "tools": "ツールを確認",
+        "jsonTitle": "{{model}} に JSON オブジェクトを 1 回求める",
+        "toolsTitle": "{{model}} にツールの呼び出しを 1 回求める",
+        "jsonResult": "JSON の確認",
+        "toolsResult": "ツールの確認"
+      },
       "notTested": "未テスト",
       "unsaved": "未保存の変更",
       "save": "保存",
@@ -115,6 +166,7 @@
         "throttled": "スロットリング中",
         "not_ready": "準備中",
         "unavailable": "一時的に利用不可",
+        "probe_failed": "確認に失敗",
         "error": "エラー"
       },
       "detail": {
@@ -125,6 +177,7 @@
         "throttled": "モデルが現在リクエストを制限しています。しばらくしてから再試行してください。",
         "not_ready": "モデルはまだ準備ができていません。数分後に再試行してください。",
         "unavailable": "モデルは一時的に利用できません。後で再試行してください。",
+        "probe_failed": "モデルは応答しましたが、確認が求めた形ではありませんでした（JSON オブジェクト、または確認用ツールの呼び出し）。",
         "error": "テストリクエストが失敗しました。"
       },
       "confirm": {
@@ -148,21 +201,17 @@
     "handlesPlaceholder": "@あなたのブランド, ブランド名, BrandName",
     "hashtagsLabel": "追跡するハッシュタグ（カンマ区切り）",
     "hashtagsPlaceholder": "#あなたのブランド, #製品名",
-    "loadingSettings": "サーバーから設定を読み込み中...",
     "nameLabel": "ブランド名",
     "namePlaceholder": "ブランド名を入力",
     "syncedToBackend": "バックエンドと同期済み",
     "title": "ブランド設定",
     "urlsHint": "ウェブ検索で監視する特定のURL",
     "urlsLabel": "追跡するURL（1行に1つ）",
-    "loadFailed": "サーバーからブランド設定を読み込めませんでした。このブラウザーに保存された値を表示しています。",
-    "retry": "再試行",
     "notSynced": "未同期",
-    "saveFailed": "サーバーに保存できませんでした。もう一度お試しください。",
     "adminOnlyNotice": "ブランド設定を変更できるのは管理者のみです。ここで内容を確認できます。"
   },
   "categories": {
-    "configureFirst": "カテゴリを管理するには、一般タブでAPIエンドポイントを設定してください。",
+    "configureFirst": "カテゴリを管理するには、一般 → 詳細設定 で API エンドポイントを構成してください。",
     "description": "フィードバック分類のカテゴリとサブカテゴリを設定します。",
     "title": "フィードバックカテゴリ"
   },
@@ -174,13 +223,12 @@
     "resetTitle": "すべての設定をリセット"
   },
   "dataSources": {
-    "configureFirst": "データソースを管理するには、一般タブでAPIエンドポイントを設定してください。",
-    "description": "API認証情報、Webhookの設定、データソーススケジュールの有効化/無効化。",
+    "configureFirst": "データソースを管理するには、一般 → 詳細設定 で API エンドポイントを構成してください。",
     "noPlugins": "データソースプラグインが見つかりません。<code>npm run generate:manifests</code> を実行してプラグインマニフェストを生成してください。"
   },
   "logs": {
     "clear": "クリア",
-    "configureFirst": "ログを表示するには、一般タブでAPIエンドポイントを設定してください。",
+    "configureFirst": "ログを表示するには、一般 → 詳細設定 で API エンドポイントを構成してください。",
     "daysAgo_one": "{{count, number}}日前",
     "daysAgo_other": "{{count, number}}日前",
     "errorLabel": "エラー:",
@@ -222,6 +270,7 @@
     "validationFailures": "バリデーションエラー",
     "periodLabel": "期間",
     "alerts": {
+      "platformAdminOnly": "アラートを変更できるのはプラットフォーム管理者だけです（アラームはデプロイ全体を監視します）。ここで確認できます。",
       "title": "アラート",
       "on": "オン",
       "off": "オフ",
@@ -231,6 +280,8 @@
       "switchLabel": "メールアラート",
       "costHint": "アラーム {{alarms, number}} 件、月額約 {{cost}} 米ドル(毎月最初の 10 アラームメトリクスは無料)",
       "offDeletesAlarms": "アラートをオフにするとアラームは削除されます。再びオンにすると新しく作成されます。受信者はそのまま残ります。",
+      "alarmsShort": "{{expected}} 件中 {{present}} 件のアラームが設定されています: アップデートの新しいアラームは、アラートを保存し直したときにのみ追加されます。",
+      "addMissing": "不足しているアラームを追加",
       "updated": "最終変更: {{when}}({{who}})",
       "nobodyListening": "アラートはオンですが、まだ確認済みの受信者がいないため、誰にも通知されません。",
       "recipients": "受信者",
@@ -275,6 +326,9 @@
       "download": "ダウンロード",
       "downloadTitle": "分析のために共有できるよう、これらのエラーを JSON ファイルでダウンロードします",
       "adminOnly": "システムエラーは管理者のみが表示できます。",
+      "withheld_one": "ワークスペースを示す {{count, number}} 行は表示されません。",
+      "withheld_other": "ワークスペースを示す {{count, number}} 行は表示されません。",
+      "detailsWithheld": "詳細は非表示です。この行はワークスペースを示している可能性があります。",
       "times": "×{{n, number}}",
       "occurrences_one": "{{count, number}} 回発生",
       "occurrences_other": "{{count, number}} 回発生",
@@ -291,6 +345,7 @@
         "failed": "このリクエストの検索に失敗しました。もう一度お試しください。",
         "retry": "再試行",
         "empty": "このリクエストの行が見つかりません（ログの保持期間が過ぎた可能性があります）。",
+        "withheld": "このリクエストはワークスペース内で実行されました。その行はここには表示されません。",
         "truncated": "最初の {{lines, number}} 行を表示しています",
         "linesLabel": "このリクエストのログ行",
         "title_one": "このリクエストの {{count, number}} 行",
@@ -302,6 +357,8 @@
         "loadFailed": "失敗キューを読み取れませんでした。",
         "oldest": "最古: {{age}}",
         "noSample": "サンプルとして読み取れるメッセージがありませんでした。",
+        "withheld_one": "ワークスペースを示す可能性のある {{count, number}} 件のメッセージは表示されません。",
+        "withheld_other": "ワークスペースを示す可能性のある {{count, number}} 件のメッセージは表示されません。",
         "unreadable": "読み取れませんでした",
         "peekNote": "これらのメッセージはすべての再試行に失敗し、再試行されません。サンプルを読んでも削除されません。",
         "empty_one": "失敗キューは空です",
@@ -348,7 +405,6 @@
     "fileExplorer": "ファイルエクスプローラー",
     "hide": "非表示",
     "save": "保存",
-    "saved": "保存しました！",
     "saveToSecrets": "Secrets Managerに保存",
     "selectOption": "選択...",
     "show": "表示",
@@ -365,18 +421,85 @@
       "resetFailed": "このソースをリセットできませんでした。もう一度お試しください。"
     },
     "advanced": "詳細設定",
-    "advancedRawHint": "データソースページのスクレイパーの元の設定です。スクレイパーの追加と編集はそちらで行ってください。"
+    "advancedRawHint": "データソースページのスクレイパーの元の設定です。スクレイパーの追加と編集はそちらで行ってください。",
+    "runsOnUpload": "アップロード時に実行",
+    "runsOnDemand": "必要時に実行 — スケジュールなし",
+    "githubSignIn": {
+      "appIntro": "GitHub App でサインインします。貼り付けるトークンはありません。Issue とコメントは、短期間の読み取り専用トークンで読み取ります。",
+      "appLabel": "GitHub App",
+      "oneApp": "GitHub App: {{app}}",
+      "chooseApp": "App を選択",
+      "appHint": "App はインストールされているリポジトリだけを読み取ります。ほかのリポジトリには エージェントオーケストレーション → 接続 でインストールしてください。",
+      "useToken": "代わりに Fine-grained トークンを使う",
+      "tokenHint": "これらのリポジトリの Issues と Metadata を読み取りのみで許可した Fine-grained 個人アクセストークン。",
+      "useApp": "代わりに GitHub App でサインインする",
+      "connectHint": "または エージェントオーケストレーション → 接続 で GitHub を接続してください。デプロイの GitHub App が 2 クリックで作成され、このソースは接続したリポジトリの Issue を自動で読み取ります。",
+      "connect": "GitHub を接続",
+      "managed_one": "GitHub 接続で管理されています: {{count, number}} 件のリポジトリの Issue。",
+      "managed_other": "GitHub 接続で管理されています: {{count, number}} 件のリポジトリの Issue。",
+      "managedHint": "エージェントオーケストレーション → 接続 で GitHub App を通じて接続した各リポジトリは自動で読み取られます。オフにするのもそこからです。",
+      "openConnections": "エージェントオーケストレーション → 接続 を開く",
+      "manual": "手動で設定（詳細）"
+    }
   },
-  "subtitle": "VoCプラットフォームを設定",
+  "subtitle": "全員のためにプラットフォームを設定します（管理者のみ）。",
   "tabs": {
     "general": "一般",
     "sources": "ソース",
     "taxonomy": "分類体系",
     "access": "プライバシーとアクセス",
     "ai": "AIモデル",
+    "workspaces": "ワークスペース",
+    "agents": "エンジニアリングエージェント",
     "system": "システム"
   },
+  "platformCosts": {
+    "title": "コスト",
+    "description": "各ワークスペースの AI モデル呼び出しにかかるコストです。トークン数とモデルの定価から見積もります。呼び出しは 1 日 1 回、早朝（UTC）に集計されるため、今日の分は明日表示されます。",
+    "estimate": "定価による見積もりで、請求額ではありません。",
+    "pricesAsOf": "定価の取得日：{{date}}。",
+    "priceSource": "価格表を見る",
+    "newTab": "（新しいタブで開きます）",
+    "period": "期間",
+    "periods": {
+      "last30": "過去 30 日間",
+      "thisMonth": "今月",
+      "lastMonth": "先月",
+      "last90": "過去 90 日間"
+    },
+    "range": "{{from}}〜{{to}}（UTC の日付）",
+    "caption": "{{from}}〜{{to}} の見積もりコスト",
+    "columns": {
+      "name": "名前",
+      "calls": "呼び出し",
+      "input": "入力トークン",
+      "output": "出力トークン",
+      "cost": "見積もりコスト"
+    },
+    "outside": "ワークスペース外",
+    "workspaces": "ワークスペース",
+    "deployment": "デプロイ自身の呼び出し",
+    "deleted": "現在アクティブでないワークスペース",
+    "unattributed": "どのワークスペースにも割り当てられていない呼び出し",
+    "noWorkspaces": "ワークスペースはまだありません。",
+    "unpriced": "価格なし",
+    "incomplete": "不完全",
+    "notPriced": "価格なし：{{models}}",
+    "partlyEstimate": "一部は、インポートしたモデルに対するデプロイ独自の見積もりです。",
+    "belowPrecision": "{{smallest}} 未満",
+    "byMonth": "月別",
+    "monthTotal": "{{month}}：{{cost}}",
+    "monthIncomplete": "{{month}}：{{cost}}（不完全）",
+    "loading": "コストを読み込んでいます…",
+    "loadFailed": "コストを読み込めませんでした。もう一度試すか、数分後にお試しください。",
+    "more": "さらにワークスペースを表示",
+    "moreFailed": "ほかのワークスペースを読み込めませんでした。もう一度お試しください。",
+    "refreshFailed": "コストを再取得できませんでした。表示が最新でない可能性があります。",
+    "unreadable_one": "{{count, number}} 件のワークスペースの行を読み取れなかったため、表示していません。",
+    "unreadable_other": "{{count, number}} 件のワークスペースの行を読み取れなかったため、表示していません。"
+  },
   "sections": {
+    "costs": "コスト",
     "plugins": "ソース設定",
     "integrations": "連携",
     "inbox": "メール受信箱",
@@ -385,15 +508,31 @@
     "dimensions": "ディメンション",
     "policies": "ソースポリシー",
     "users": "ユーザー",
+    "boards": "ボード",
+    "workspace": "このワークスペース",
+    "members": "メンバー",
+    "allWorkspaces": "すべてのワークスペース",
+    "deploymentBrand": "デプロイのブランド",
     "logs": "ログ",
     "version": "バージョン",
-    "boards": "ボード"
+    "brand": "ブランド",
+    "theme": "既定のテーマ",
+    "api": "APIエンドポイント",
+    "erasure": "消去",
+    "domains": "会社のドメイン",
+    "participants": "参加者へのメール",
+    "hardCap": "厳密な上限",
+    "models": "ロールのモデル",
+    "connections": "GitHub接続",
+    "advanced": "詳細設定",
+    "appFeedback": "アプリ内フィードバック",
+    "kiro": "Kiro CLI"
   },
   "title": "設定",
   "users": {
     "configureFirst": "ユーザーを管理するには、一般タブでAPIエンドポイントを設定してください。",
-    "description": "VoCプラットフォームのユーザー、ロール、権限を管理します。",
-    "title": "ユーザー管理"
+    "title": "ユーザー管理",
+    "description": "VoCプラットフォームのユーザー、ロール、権限を管理します。"
   },
   "company": {
     "title": "会社",
@@ -781,7 +920,12 @@
   },
   "sources": {
     "title": "ソースポリシー",
-    "description": "ソースごとのデータ保護: 個人データの扱い、保持期間、閲覧できる人、消去。"
+    "description": "ソースごとのデータ保護: 個人データの扱い、保持期間、閲覧できる人、消去。",
+    "scope": {
+      "label": "ソースの範囲",
+      "workspace": "このワークスペース",
+      "deployment": "デプロイ"
+    }
   },
   "version": {
     "title": "バージョン",
@@ -838,7 +982,7 @@
     "participantCard": {
       "domains": "会社のドメイン: {{list}}。",
       "noDomains": "会社のドメインはまだありません。",
-      "editInBoards": "ボードで編集"
+      "editInBoards": "会社のドメインで編集"
     },
     "list": {
       "title": "フィードバックボード",
@@ -966,11 +1110,204 @@
   "appearance": {
     "title": "既定のテーマ",
     "hint": "各自がアカウント → 設定で自分のテーマを選ぶまで、全員に表示されるカラーテーマです。",
-    "adminOnlyNotice": "既定のテーマを変更できるのは管理者だけです。ここで確認できます。",
+    "adminOnlyNotice": "既定のテーマを変更できるのはプラットフォーム管理者だけです（すべてのワークスペースで共有されます）。ここで確認できます。",
     "loading": "既定のテーマを読み込んでいます…",
     "loadFailed": "サーバーから既定のテーマを読み込めませんでした。",
     "save": "テーマを保存",
     "saving": "保存中…",
     "saveFailed": "既定のテーマを保存できませんでした。もう一度お試しください。"
+  },
+  "deploymentSources": {
+    "notice": "これらのソースは、どのワークスペースにも属さないデプロイ全体のフィードバックを取り込みます。エンジニアリングの自動化が読むのはこのフィードバックだけです。"
+  },
+  "tabsLabel": "管理のタブ",
+  "tabsScrollStart": "前のタブへスクロール",
+  "tabsScrollEnd": "ほかのタブへスクロール",
+  "tabHints": {
+    "general": "ブランドと既定のテーマ",
+    "sources": "ソースの接続、スケジュール、確認。メール受信箱、レーダー、連携も",
+    "taxonomy": "フィードバックの分類とタグ付け",
+    "access": "ソースポリシーと消去、ユーザーとそのアクセス、フィードバックボード",
+    "ai": "各 AI 機能のモデルとその容量",
+    "workspaces": "このワークスペース独自の設定とメンバー、そしてデプロイのすべてのワークスペース",
+    "agents": "エンジニアリングエージェントの厳密な上限、各ロールのモデル、GitHub接続",
+    "system": "エラー、失敗した項目、アラート。このビルドとリリースノート"
+  },
+  "attention": {
+    "title": "対応が必要",
+    "sourcesPaused_one": "エラーで一時停止したソース {{count, number}} 件: {{list}}",
+    "sourcesPaused_other": "エラーで一時停止したソース {{count, number}} 件: {{list}}",
+    "waysUnset_one": "AI との働き方が未設定のユーザー {{count, number}} 人",
+    "waysUnset_other": "AI との働き方が未設定のユーザー {{count, number}} 人",
+    "modelsBlocked_one": "このアカウントで呼び出せない AI モデル {{count, number}} 件",
+    "modelsBlocked_other": "このアカウントで呼び出せない AI モデル {{count, number}} 件",
+    "tokensToReplace_one": "まもなく期限切れ、または置き換えが必要な Fine-grained トークン {{count, number}} 件",
+    "tokensToReplace_other": "まもなく期限切れ、または置き換えが必要な Fine-grained トークン {{count, number}} 件",
+    "reviewSources": "ソースを確認",
+    "openUsers": "ユーザーを開く",
+    "openModels": "AIモデルを開く",
+    "openConnections": "GitHub接続を開く",
+    "badge_one": "{{count, number}}件の確認が必要",
+    "badge_other": "{{count, number}}件の確認が必要",
+    "option": "{{tab}}（{{count, number}}）"
+  },
+  "header": {
+    "inWorkspace": "ワークスペース {{name}} にいます。このワークスペース自身の設定は<settings>ワークスペース → このワークスペース</settings>にあります。"
+  },
+  "general": {
+    "formBrand": "新しいフィードバックフォームはフォームブランドから始まります。<forms>フィードバックフォーム</forms>でフォームのスタイルパネルから設定します。"
+  },
+  "agentsTab": {
+    "roleDefault": "ロールの既定（{{model}}）",
+    "change": "変更",
+    "changeModel": "{{role}}のモデルを変更",
+    "modelsDescription": "このデプロイで各ロールが実行されるハーネスと使用するモデル。変更はロールのレジストリカードで行い、次の実行から適用されます。",
+    "modelsUnread": "ロールのモデルを読み込めませんでした。",
+    "connectionsDescription": "エンジニアリングエージェントがリポジトリを得る場所、その費用、最初の実行までの手順。",
+    "links": {
+      "connections": "エージェントオーケストレーション › 接続",
+      "connectionsHint": "GitHubを接続し、エージェントが作業するリポジトリを選ぶ（App、Fine-grained トークン、またはフォーク経由）",
+      "spend": "エージェントオーケストレーション › 費用",
+      "spendHint": "各ワークフローの月間予算と実行の費用",
+      "setup": "セットアップガイド",
+      "setupHint": "最初のエンジニアリング実行までの手順"
+    },
+    "kiroPick": "Kiro: {{main}}、予備 {{backup}}",
+    "kiroMainOnly": "Kiro: {{main}}(予備のモデルは一覧にありません)",
+    "kiroNoKey": "Kiro: Kiro キーが保存されていないため、ネイティブハーネスで動作します",
+    "kiroNotYetListed": "Kiro: このキーのモデルがまだ取得されていないため、ネイティブハーネスで動作します",
+    "kiroNotListed": "Kiro: {{main}} も {{backup}} もこのキーの一覧にないため、ネイティブハーネスで実行されます"
+  },
+  "search": {
+    "titles": {
+      "spend": "費用",
+      "preferences": "設定"
+    },
+    "places": {
+      "agents": "エージェントオーケストレーション",
+      "account": "アカウント"
+    },
+    "label": "設定を検索",
+    "placeholder": "設定を検索…",
+    "empty": "「{{q}}」に一致する設定はありません",
+    "result": "{{tab}} の {{title}}",
+    "count_one": "{{count, number}} 件の設定が見つかりました",
+    "count_other": "{{count, number}} 件の設定が見つかりました",
+    "terms": {
+      "costs": "コスト, ワークスペースごとのコスト, 見積もり, 定価, トークン, 支出, 使用量, 請求",
+      "general": "設定, 一般, 外観",
+      "ai": "モデル, Bedrock, Claude, Anthropic, GPT, クォータ, 容量, モデルをテスト, 1 分あたりのトークン, 契約",
+      "agents": "エンジニアリング, 自律エージェント, 実行",
+      "plugins": "接続, ソース, スクレイパー, 認証情報, トークン, スケジュール, 一時停止, 再開, プラグイン, Webhook, アプリレビュー, S3 インポート, GitHub Issues, デプロイ",
+      "integrations": "Figma, GitHub トークン, デザインシステム, 連携",
+      "inbox": "メール, メールボックス, 転送, 受信メール, 上限",
+      "radar": "競合, ブランド, ニュース, リリース, Exa, スキャン",
+      "categories": "分類体系, カテゴリ, サブカテゴリ, 再処理, 分類, AI の提案",
+      "dimensions": "ディメンション, 製品, モジュール, ユーザー種別, タグ, フィルター",
+      "policies": "ソースポリシー, 保持, 個人データ, PII, 制限, GDPR, データ保護",
+      "users": "招待, ユーザー追加, ユーザー, 削除, ロール, 管理者, 働き方, AI モード, 代理オーナー, メモリーレビュアー, プラットフォーム管理者, パスワード, 無効化, アクセス, invite",
+      "boards": "機能リクエスト, ボード, 投票, ロードマップ, アイデア",
+      "workspace": "ワークスペース, 名前の変更, プラグイン, エクスポート, ワークスペースの削除, ワークスペースのブランド",
+      "members": "メンバー, メンバーを招待, ロール, 閲覧者, 編集者, ワークスペースを離れる",
+      "allWorkspaces": "ワークスペース, 新しいチーム, ワークスペースを作成, プラットフォーム管理者, ワークスペースに入る",
+      "deploymentBrand": "既定のブランド, デプロイ, ワークスペースの外",
+      "logs": "エラー, 失敗, 検証, 処理, スクレイパーの実行, アラート, CloudWatch, システムログ",
+      "version": "リリースノート, 変更履歴, コミット, ビルド, 新機能",
+      "brand": "ブランド名, ロゴ, ハンドル, ハッシュタグ, 追跡する URL, リブランド, API エンドポイント",
+      "theme": "テーマ, 色, ダーク, ライト, 外観",
+      "api": "APIエンドポイント, URL, 開発, ローカル",
+      "erasure": "消去, データ削除, GDPR, 忘れられる権利, ソースの削除",
+      "domains": "会社のドメイン, メールドメイン, 同僚, 対象",
+      "participants": "参加者, 送信者名, 1 日の上限, 外部の人, メール送信",
+      "hardCap": "厳密な上限, 予算, コスト上限, 実行を止める, 支出の上限",
+      "models": "モデル, Kiro, ネイティブハーネス, Opus, Sonnet, Haiku, ロール, レジストリ",
+      "connections": "GitHub, GitHub App, リポジトリ, 接続, インストール, Issue, Fine-grained トークン, 個人用アクセストークン, フォーク",
+      "spend": "コスト, 費用, 予算, 上限, 請求",
+      "preferences": "言語, テーマ, 自分の設定, ダークモード",
+      "appFeedback": "アプリ内フィードバック, マイクロフィードバック, 評価ボタン, サムズアップ, 役に立った, 足りないもの, voc_app",
+      "kiro": "Kiro, Kiro CLI, API キー, キー, モデル, 一覧"
+    }
+  },
+  "appFeedback": {
+    "title": "アプリ内フィードバック",
+    "hint": "重要な操作の直後に、役に立ったか、何が足りないかを 2 秒で尋ねます。回答はこのワークスペースのフィードバックフォームに voc_app タグ付きで届き、ダッシュボードからは除外されます。オンにするまではオフです。",
+    "readOnly": "アプリ内フィードバックを変更できるのは管理者だけです（ワークスペース内では、そのワークスペースの管理者）。",
+    "loading": "アプリ内フィードバックの設定を読み込んでいます…",
+    "loadFailed": "アプリ内フィードバックの設定を読み込めませんでした。",
+    "form": "回答を受け取るフォーム",
+    "noFormOption": "フォーム未選択",
+    "createForm": "「アプリ内マイクロフィードバック」テンプレートから作成",
+    "noForm": "「アプリ内マイクロフィードバック」テンプレートから作成したフォームを選んでください。",
+    "formDeleted": "選んだフォームは削除されました。別のフォームを選んでください。",
+    "active": "以下の操作の後に評価ボタンが表示され、回答は「{{name}}」に届きます。",
+    "inactive": "評価ボタンは非表示です。「{{name}}」が選ばれていますが、アプリ内フィードバックがオフか、フォームがまだ回答を受け付けられません。",
+    "enabled": "重要な操作の後に尋ねる",
+    "actionsLegend": "尋ねるタイミング",
+    "actions": {
+      "personas": "ペルソナの生成後",
+      "research": "リサーチの完了後",
+      "prfaq": "PR/FAQ の作成後",
+      "prd": "PRD の作成後",
+      "prototype": "プロトタイプの作成後",
+      "form_draft": "フォームの AI 下書き後",
+      "import": "インポートの完了後",
+      "engineering_run": "エンジニアリング実行の終了後"
+    },
+    "problems": {
+      "not_tagged": "フォームに voc_app タグが付いていないため、回答がダッシュボードに集計されてしまいます。",
+      "no_verdict": "フォームに「役に立ちましたか？」の選択式質問（q_verdict、up と down）がありません。",
+      "no_missing": "フォームに「何が足りませんか？」のテキスト質問（q_missing）がありません。",
+      "hidden_fields": "アプリが送信する非表示フィールド（action、page、app_version、workspace_role）のいずれかがフォームにありません。",
+      "form_off": "フォームが「オフ」になっています。収集を始めるには、フィードバックフォームでオンにしてください。"
+    },
+    "errors": {
+      "unfit": "このフォームではアプリ内フィードバックを受け取れません。「アプリ内マイクロフィードバック」テンプレートから作成したフォームを選んでください。",
+      "required": "先にフォームを選んでから、オンにしてください。",
+      "notFound": "そのフォームはもうこのワークスペースにありません。",
+      "saveFailed": "アプリ内フィードバックの設定を保存できませんでした。"
+    }
+  },
+  "voiceUsage": {
+    "title": "音声ペルソナ",
+    "intro": "このデプロイ全体でペルソナとの会話に使った音声時間 (対象月 {{month}})。音声は一切保存されません。",
+    "loading": "音声の利用状況を読み込んでいます…",
+    "failed": "音声の利用状況を読み込めませんでした。",
+    "minutes": "使用時間 (分)",
+    "ofTotal": "{{used, number}} / {{total, number}}",
+    "sessions": "今月のセッション数",
+    "cost": "推定費用",
+    "live": "現在ライブ中",
+    "sessionMinutes": "最長セッション (分)",
+    "dailySessions": "1 人 1 日あたりのセッション数",
+    "model": "モデル"
+  },
+  "kiroCard": {
+    "title": "Kiro CLI",
+    "description": "デプロイメントの Kiro API キーです。Kiro CLI 上のエージェントはこのキーで実行されます。書き込み専用で保存され、保存後は二度と表示されません(末尾 4 文字のみ表示)。",
+    "set": "保存済み (…{{last4}})",
+    "notSet": "未保存",
+    "keyLabel": "Kiro API キー",
+    "placeholder": "Kiro API キーを貼り付け",
+    "replacePlaceholder": "保存済みのキーを置き換える新しいキーを貼り付け",
+    "save": "キーを保存",
+    "remove": "キーを削除",
+    "saved": "キーを保存しました",
+    "removed": "キーを削除しました",
+    "invalidKey": "Kiro API キーは空白を含まない 16〜4,096 文字です。",
+    "saveFailed": "キーを保存できませんでした。もう一度お試しください。",
+    "removeFailed": "キーを削除できませんでした。もう一度お試しください。",
+    "removeTitle": "Kiro API キーを削除しますか?",
+    "removeMessage": "誰が保存したかにかかわらず、キーはこのデプロイメントから削除され、モデルの一覧も破棄されます。キーが再び保存されるまで、すべてのロールはネイティブハーネスで実行されます。",
+    "storedBy": "{{who}} が {{when}} に保存",
+    "removedBy": "{{who}} が {{when}} に削除",
+    "listed": "このキーのモデル({{when}} に一覧取得):",
+    "listedLabel": "このキーのモデル",
+    "notListed": "このキーのモデルはまだ一覧取得されていないため、すべてのロールはネイティブハーネスで実行されます。",
+    "namesNote": "Kiro のモデル名は 12/14 の一覧以降確認されていません。このキーの一覧に 2 つのモデルがこの綴りで載っていないロールは、ネイティブハーネスのままです。",
+    "unread": "Kiro キーを読み取れませんでした。",
+    "refresh": "モデルを更新",
+    "refreshing": "このキーのモデルを取得しています。数分、最長で 15 分かかります。",
+    "listingUnread": "前回の取得ではモデルを読み取れませんでした ({{reason}})。そのため、すべてのロールはネイティブハーネスで動作します。",
+    "refreshFailed": "モデルを取得できませんでした。もう一度お試しください。"
   }
 }

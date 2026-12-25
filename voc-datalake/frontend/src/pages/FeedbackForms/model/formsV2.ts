@@ -1,5 +1,5 @@
 /**
- * @fileoverview A feedback form in schema version 2 (7.04.00, docs/feedback-forms.md): the questions, their
+ * @fileoverview A feedback form in schema version 2 (7.55.00, docs/feedback-forms.md): the questions, their
  * logic, the hidden fields, the endings, the languages and the test settings, plus what a form keeps from v1 (theme,
  * category routing, the linked project, dimension defaults and tags).
  *
@@ -29,7 +29,7 @@ export const LIMITS = {
   maxChars: 5000,
   headlineChars: 300,
   describeChars: 2000,
-  /** A matrix's rows and columns. */
+  /** A matrix's rows and columns (7.61.00). */
   matrixRows: 20,
   matrixColumns: 10,
   minMatrixColumns: 2,
@@ -176,7 +176,7 @@ export const MATRIX_DISPLAYS = ['auto', 'grid', 'stacked'] as const
 export type MatrixDisplay = (typeof MATRIX_DISPLAYS)[number]
 
 /**
- * Several rows rated on one scale: one choice per row. `required` asks for every row; an optional matrix
+ * Several rows rated on one scale (7.61.00): one choice per row. `required` asks for every row; an optional matrix
  * may ask for at least `min_rows` once any row is answered. Its answer is `{rows: {<row code>: <column code>}}`.
  */
 export interface MatrixQuestion extends QuestionBase {
@@ -237,7 +237,7 @@ export type ThemeTextSize = (typeof THEME_TEXT_SIZES)[number]
 /**
  * The customer's widget theme (data rendered on their page: the out-of-scope colours of the design system). The three
  * top-level colours are the LIGHT palette and `dark` the dark one (lambda/shared/form_theme.py, the same schema); the
- * editor always holds every field, a stored theme without the 7.04.00 ones read with their defaults.
+ * editor always holds every field, a stored theme without the 7.55.01 ones read with their defaults.
  */
 export interface FormTheme extends ThemePalette {
   readonly border_radius: string
@@ -272,12 +272,20 @@ export interface FormV2 {
   readonly dimension_defaults: Readonly<Record<string, string>>
   readonly tags: readonly string[]
   readonly form_type?: 'standard' | 'prototype_pin'
+  /** The app template it was made from (7.63.00: Compare matches the forms one template made); stored on create. */
+  readonly template?: TemplateRef
+}
+
+/** An app template and its version, as a form made from it stores them. */
+interface TemplateRef {
+  readonly id: string
+  readonly version: number
 }
 
 /** What the server says about a stored form beside its content. */
 export interface StoredFormMeta {
   readonly form_id: string
-  /** The revision this copy is; a save sends it as `expected_revision` (D7). */
+  /** The revision this copy is: the definition's number (a save sends `write_count` as its precondition, 7.58.01). */
   readonly revision: number
   /** How many saves the stored form has taken; a save sends it as `expected_write_count`, so any save since (an Enable,
    * a theme, not only a definition) is the stale-save conflict (D7). */
@@ -308,7 +316,7 @@ export interface LoadedForm {
   readonly meta: StoredFormMeta
 }
 
-/** VoC light: Kiro Light's accent, page background and strong text (pinned to index.css by printPalette.test.ts). */
+/** VoC light: Kiro Light's accent, page background and strong text (theme/printPalette.ts, pinned to index.css). */
 export const VOC_LIGHT_PALETTE: ThemePalette = {
   primary_color: KIRO_LIGHT_HEX.accent, background_color: KIRO_LIGHT_HEX.bg, text_color: KIRO_LIGHT_HEX.textStrong,
 }

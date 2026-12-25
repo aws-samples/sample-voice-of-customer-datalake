@@ -2,16 +2,17 @@
  * @fileoverview Plugin configuration modal for the Scrapers page.
  * @module pages/Scrapers/PluginConfigModal
  *
- * Supports multiple app configurations per plugin (e.g. track 2 iOS apps).
- * Configs are stored as a JSON array in Secrets Manager via the
- * /integrations/{source}/apps CRUD endpoints.
+ * Supports multiple app configurations per plugin (e.g. track 2 iOS apps), through the
+ * /integrations/{source}/apps CRUD endpoints: deployment-wide a JSON array in the shared secret,
+ * inside a workspace that workspace's own config row (decision 19). Run now inside a workspace runs
+ * only a plugin the workspace enabled; otherwise it says to enable it first (`isPluginNotEnabled`).
  */
 
 import {
   useMutation, useQuery, useQueryClient,
 } from '@tanstack/react-query'
 import clsx from 'clsx'
-import { Save, Loader2, Play, Plus, Trash2, Pencil } from 'lucide-react'
+import { Loader2, Play, Plus, Trash2, Pencil } from 'lucide-react'
 import { manifestIcon } from '../../components/SourceIcon/sourceIcons'
 import {
   useId, useState, useEffect,
@@ -21,20 +22,23 @@ import { usePluginCopy } from '../../plugins/pluginCopy'
 import { Link } from 'react-router-dom'
 import { api } from '../../api/client'
 import ConfirmModal from '../../components/ConfirmModal/ConfirmModal'
-import { ADMIN_ONLY_TITLE } from '../../constants/admin'
-import {
-  SetupInstructions, PluginFieldGrid, ResultMessage,
-} from './PluginConfigParts'
+import { useAdminOnlyReason } from '../../hooks/useAdminOnlyReason'
+import { SetupInstructions, ResultMessage } from './PluginConfigParts'
+import AppEditorForm from './AppEditorForm'
+import { appSaveMessage, saveAppFromForm } from './appSave'
 import { appField, getAppIdentifier, ownValue, supportsAppConfigs } from './scraper-helpers'
 import type { AppConfig } from './scraper-helpers'
 import type { PluginManifest } from '../../plugins/types'
 import ModalShell from '../../components/ModalShell/ModalShell'
 import SourceDialogHeader from './SourceDialogHeader'
 import { appCopy } from './appCopy'
-import RadarSourcePicker from './RadarSourcePicker'
 import { RadarBadge } from './SourceCardParts'
+import { BEDROCK_WEB_SEARCH, reviewMethod } from './webReviewMethod'
 import { useRadarBrandLabel } from './useRadarBrands'
 import { allAppConfigsKey, appConfigsKey } from '../../api/queryKeys'
+import { isPluginNotEnabled } from '../../workspace/workspaceRefusals'
+import { adminPath } from '../Settings/adminPaths'
+import { Tooltip } from '../../components/Tooltip/Tooltip'
 
 interface PluginConfigModalProps {
   readonly plugin: PluginManifest
@@ -50,6 +54,9 @@ interface PluginConfigModalProps {
   readonly isAdmin: boolean
   /** Opened from one card's Edit: show just that app / review page's form, and close when it is saved or cancelled. */
   readonly focusAppId?: string
+  /** Opened from a source tile that presets the new app (the Bedrock web search page's `method`): just the add form,
+   *  starting with these values, closed when it is saved or cancelled. */
+  readonly addPreset?: AppConfig
 }
 
 
@@ -62,6 +69,7 @@ function ScheduleToggle({
   readonly onToggle: (enabled: boolean) => void
 }) {
   const { t } = useTranslation('scrapers')
+  const adminOnly = useAdminOnlyReason(isAdmin)
   return (
     <div className="flex items-center justify-between p-3 bg-bg-accent rounded-lg">
       <div>
@@ -69,13 +77,59 @@ function ScheduleToggle({
         <p className="text-xs text-muted">{t('pluginConfig.scheduleDescription')}</p>
       </div>
       {scheduleLoading ? <Loader2 size={16} className="animate-spin text-accent" /> : (
-        <label className={clsx('flex items-center gap-2', isAdmin ? 'cursor-pointer' : 'cursor-not-allowed')} title={isAdmin ? undefined : ADMIN_ONLY_TITLE}>
-          <input type="checkbox" checked={scheduleEnabled} disabled={!isAdmin} onChange={(e) => onToggle(e.target.checked)} className="rounded-sm accent-accent focus-ring disabled:opacity-50" />
+        <label className={clsx('flex items-center gap-2', isAdmin ? 'cursor-pointer' : 'cursor-not-allowed')}>
+          <Tooltip kind="description" content={adminOnly}>
+            <input type="checkbox" checked={scheduleEnabled} aria-disabled={isAdmin ? undefined : true}
+              onChange={(e) => { if (isAdmin) onToggle(e.target.checked) }}
+              className="rounded-sm accent-accent focus-ring aria-disabled:cursor-not-allowed aria-disabled:opacity-50" />
+          </Tooltip>
           <span className="text-sm text-text">{scheduleEnabled ? t('pluginConfig.enabled') : t('pluginConfig.disabled')}</span>
         </label>
       )}
     </div>
   )
+}
+
+/**
+ * The plugin's schedule switch, read from `GET /sources/status`. A plugin without a schedule rule (`exists: false`:
+ * its manifest declares no `schedule`, like `s3_import`) shows none: enabling it would only be refused (400).
+ */
+function ScheduleSection({ pluginId, isAdmin }: Readonly<{ pluginId: string; isAdmin: boolean }>) {
+  const [scheduleEnabled, setScheduleEnabled] = useState(false)
+  const [scheduleExists, setScheduleExists] = useState(true)
+  const [scheduleLoading, setScheduleLoading] = useState(true)
+
+  useEffect(() => {
+    const fetchStatus = async () => {
+      try {
+        const response = await api.getSourcesStatus([pluginId])
+        const status = ownValue(response.sources, pluginId)
+        if (status != null) {
+          setScheduleEnabled(status.enabled)
+          setScheduleExists(status.exists !== false)
+        }
+      } catch {
+        // ignored — schedule status is non-critical
+      } finally {
+        setScheduleLoading(false)
+      }
+    }
+    void fetchStatus()
+  }, [pluginId])
+
+  const handleToggleSchedule = async (enabled: boolean) => {
+    setScheduleLoading(true)
+    try {
+      const response = enabled ? await api.enableSource(pluginId) : await api.disableSource(pluginId)
+      setScheduleEnabled(response.enabled)
+    } catch {
+      // ignored — toggle failure is non-critical
+    }
+    setScheduleLoading(false)
+  }
+
+  if (!scheduleExists) return null
+  return <ScheduleToggle scheduleLoading={scheduleLoading} scheduleEnabled={scheduleEnabled} isAdmin={isAdmin} onToggle={(e) => void handleToggleSchedule(e)} />
 }
 
 function AppCard({
@@ -88,6 +142,7 @@ function AppCard({
   readonly onDelete: () => void
 }) {
   const { t } = useTranslation('scrapers')
+  const adminOnly = useAdminOnlyReason(isAdmin)
   const copy = appCopy(pluginId)
   const Icon = copy.icon
   const radarBrandLabel = useRadarBrandLabel(appField(app, 'radar_brand'))
@@ -107,56 +162,22 @@ function AppCard({
         {/* Edit stays enabled for everyone: it only opens the form. The SAVE inside
             it is what writes, and that is disabled below — so a non-admin can read
             an app's settings without being handed a button that 403s. */}
-        <button type="button" onClick={onEdit} className="icon-btn p-2" aria-label={t('card.edit')} title={t('card.edit')}><Pencil size={16} /></button>
-        <button type="button" onClick={onDelete} disabled={!isAdmin} aria-label={t('card.delete')} title={isAdmin ? t('card.delete') : ADMIN_ONLY_TITLE} className="icon-btn p-2 hover:text-danger hover:bg-danger-subtle disabled:opacity-40 disabled:cursor-not-allowed"><Trash2 size={16} /></button>
-      </div>
-    </div>
-  )
-}
-
-function AppEditorForm({
-  plugin, initialValues, isAdmin, onSave, onCancel, isPending,
-}: {
-  readonly plugin: PluginManifest;
-  readonly initialValues: AppConfig;
-  readonly isAdmin: boolean;
-  readonly onSave: (v: AppConfig) => void;
-  readonly onCancel: () => void;
-  readonly isPending: boolean
-}) {
-  const { t } = useTranslation('scrapers')
-  const [values, setValues] = useState<AppConfig>(initialValues)
-  const isEditing = appField(initialValues, 'id') !== ''
-  const copy = appCopy(plugin.id)
-  const hasRequired = plugin.config.filter((f) => f.required === true).every((f) => appField(values, f.key).trim() !== '')
-
-  return (
-    <div className="space-y-4 p-4 border border-accent/30 bg-accent-subtle rounded-lg">
-      <h3 className="text-sm font-semibold text-text-strong">{isEditing ? t(copy.edit) : t(copy.addNew)}</h3>
-      <PluginFieldGrid
-        fields={plugin.config}
-        values={values}
-        onChange={(key, v) => setValues((prev) => ({
-          ...prev,
-          [key]: v,
-        }))}
-      />
-      {/* `radar_brand` (docs/radar.md): this page or app is another brand's, its reviews go to Radar. */}
-      <RadarSourcePicker value={appField(values, 'radar_brand')} disabled={!isAdmin}
-        onChange={(radarBrand) => setValues((prev) => ({ ...prev, radar_brand: radarBrand }))} />
-      <div className="flex items-center gap-2">
-        <button onClick={() => onSave({ ...values })} disabled={isPending || !hasRequired || !isAdmin} title={isAdmin ? undefined : ADMIN_ONLY_TITLE} className="btn btn-primary">
-          {isPending ? <Loader2 size={14} className="animate-spin" /> : <Save size={14} />}
-          {isEditing ? t('pluginConfig.save') : t(copy.add)}
-        </button>
-        <button type="button" onClick={onCancel} className="btn btn-secondary">{t('editor.cancel')}</button>
+        <Tooltip kind="label" content={t('card.edit')}>
+          <button type="button" onClick={onEdit} className="icon-btn p-2" aria-label={t('card.edit')}><Pencil size={16} /></button>
+        </Tooltip>
+        <Tooltip kind={isAdmin ? 'label' : 'description'} content={adminOnly ?? t('card.delete')}>
+          <button type="button" onClick={isAdmin ? onDelete : undefined} aria-disabled={isAdmin ? undefined : true}
+            aria-label={t('card.delete')} className="icon-btn p-2 hover:text-danger hover:bg-danger-subtle">
+            <Trash2 size={16} />
+          </button>
+        </Tooltip>
       </div>
     </div>
   )
 }
 
 function AppListSection({
-  plugin, apps, appsLoading, showEditor, editorInitialValues, savePending, isAdmin, onStartAdd, onStartEdit, onDelete, onSaveApp, onCancelEditor,
+  plugin, apps, appsLoading, showEditor, editorInitialValues, savePending, saveError, isAdmin, onStartAdd, onStartEdit, onDelete, onSaveApp, onCancelEditor,
 }: {
   readonly plugin: PluginManifest;
   readonly apps: AppConfig[];
@@ -164,6 +185,7 @@ function AppListSection({
   readonly showEditor: boolean
   readonly editorInitialValues: AppConfig;
   readonly savePending: boolean
+  readonly saveError: string | null
   readonly isAdmin: boolean
   readonly onStartAdd: () => void;
   readonly onStartEdit: (app: AppConfig) => void;
@@ -172,13 +194,20 @@ function AppListSection({
   readonly onCancelEditor: () => void
 }) {
   const { t } = useTranslation('scrapers')
+  const adminOnly = useAdminOnlyReason(isAdmin)
   const copy = appCopy(plugin.id)
   const EmptyIcon = copy.icon
   return (
     <div className="space-y-3">
       <div className="flex items-center justify-between">
         <h3 className="text-sm font-semibold text-text-strong">{t(copy.list)}</h3>
-        {!showEditor && <button type="button" onClick={onStartAdd} disabled={!isAdmin} title={isAdmin ? undefined : ADMIN_ONLY_TITLE} className="btn btn-secondary btn-sm"><Plus size={14} /> {t(copy.add)}</button>}
+        {!showEditor && (
+          <Tooltip kind="description" content={adminOnly}>
+            <button type="button" onClick={isAdmin ? onStartAdd : undefined} aria-disabled={isAdmin ? undefined : true} className="btn btn-secondary btn-sm">
+              <Plus size={14} /> {t(copy.add)}
+            </button>
+          </Tooltip>
+        )}
       </div>
       {appsLoading ? <div className="flex items-center justify-center py-6"><Loader2 className="animate-spin h-6 w-6 text-accent" /></div> : null}
       {!appsLoading && apps.length === 0 && !showEditor && (
@@ -196,7 +225,7 @@ function AppListSection({
           {apps.map((app) => <AppCard key={appField(app, 'id')} app={app} pluginId={plugin.id} isAdmin={isAdmin} onEdit={() => onStartEdit(app)} onDelete={() => onDelete(appField(app, 'id'))} />)}
         </div>
       )}
-      {showEditor ? <AppEditorForm plugin={plugin} initialValues={editorInitialValues} isAdmin={isAdmin} onSave={onSaveApp} onCancel={onCancelEditor} isPending={savePending} /> : null}
+      {showEditor ? <AppEditorForm plugin={plugin} initialValues={editorInitialValues} isAdmin={isAdmin} onSave={onSaveApp} onCancel={onCancelEditor} isPending={savePending} saveError={saveError} /> : null}
     </div>
   )
 }
@@ -218,26 +247,36 @@ function SettingsPointer({ plugin }: Readonly<{ plugin: PluginManifest }>) {
   return (
     <div className="p-3 rounded-lg border border-border bg-bg-accent space-y-2">
       <p className="text-sm text-text">{t(copy, { name, where })}</p>
-      <Link to="/admin?tab=sources&section=plugins" className="btn btn-primary btn-sm">{t('pluginConfig.openDataSourceSettings')}</Link>
+      <Link to={adminPath({ tab: 'sources', section: 'plugins' })} className="btn btn-primary btn-sm">{t('pluginConfig.openDataSourceSettings')}</Link>
     </div>
   )
 }
 
 function RunNowRow({
-  isAdmin, isPending, result, onRun,
+  isAdmin, isPending, result, error, onRun,
 }: {
   readonly isAdmin: boolean
   readonly isPending: boolean
   readonly result: { success: boolean; message: string } | undefined
+  /** The failed run's error: a workspace that has not enabled the plugin is shown as its own reason. */
+  readonly error: unknown
   readonly onRun: () => void
 }) {
   const { t } = useTranslation('scrapers')
+  const adminOnly = useAdminOnlyReason(isAdmin)
+  const { t: tCommon } = useTranslation('common')
+  // Inside a workspace, Run now runs only a plugin the workspace enabled (PLUGIN_NOT_ENABLED, workspaceRefusals.ts):
+  // the reason points to Workspace settings, and the button stays for the run once it is enabled there.
+  const notEnabled = isPluginNotEnabled(error)
   return (
     <div className="flex items-center gap-2">
-      <button onClick={onRun} disabled={isPending || !isAdmin} title={isAdmin ? undefined : ADMIN_ONLY_TITLE} className="btn btn-secondary">
-        {isPending ? <Loader2 size={14} className="animate-spin" /> : <Play size={14} />}
-        {t('pluginConfig.runNow')}
-      </button>
+      <Tooltip kind="description" content={adminOnly}>
+        <button onClick={isAdmin ? onRun : undefined} disabled={isPending} aria-disabled={isAdmin ? undefined : true} className="btn btn-secondary">
+          {isPending ? <Loader2 size={14} className="animate-spin" /> : <Play size={14} />}
+          {t('pluginConfig.runNow')}
+        </button>
+      </Tooltip>
+      {notEnabled ? <ResultMessage success={false} message={tCommon('workspaces.errors.pluginNotEnabled')} /> : null}
       {result == null ? null : <ResultMessage success={result.success} message={result.message === '' ? t('pluginConfig.runTriggered') : result.message} />}
     </div>
   )
@@ -251,7 +290,20 @@ function focusState(apps: readonly AppConfig[], appsLoading: boolean, focusAppId
   const focusedApp = focusAppId === undefined ? undefined : apps.find((app) => appField(app, 'id') === focusAppId)
   const focused = focusAppId !== undefined && (appsLoading || focusedApp !== undefined)
   const focusedName = focusedApp === undefined ? '' : appField(focusedApp, 'app_name')
-  return { focused, focusedApp, title: focusedName === '' ? pluginName : focusedName }
+  return { focused, focusedApp, loading: appsLoading, title: focusedName === '' ? pluginName : focusedName }
+}
+
+/**
+ * What the dialog focuses on: a card's app (`focusState`), or, opened from a tile that presets the new app (the
+ * Bedrock web search page), that new app's form, titled after the tile.
+ */
+function useDialogFocus(apps: readonly AppConfig[], appsLoading: boolean, focusAppId: string | undefined,
+  addPreset: AppConfig | undefined, pluginName: string) {
+  const { t } = useTranslation('scrapers')
+  const focus = focusState(apps, appsLoading, focusAppId, pluginName)
+  if (addPreset === undefined || focusAppId !== undefined) return focus
+  const title = reviewMethod(addPreset) === BEDROCK_WEB_SEARCH ? t('sourceMenu.items.webReviewsBedrock.title') : pluginName
+  return { focused: true, focusedApp: addPreset, loading: false, title }
 }
 
 /** The manifest's setup steps; only app-config plugins show them here (the others are set up in Administration). */
@@ -272,28 +324,27 @@ function DeleteAppConfirm({ appId, pluginId, onConfirm, onCancel }: Readonly<{
 }
 
 /** The one-app form a card's Edit opens; a spinner while the configs load. */
-function FocusedAppEditor({ plugin, app, loading, isAdmin, isPending, onSave, onCancel }: Readonly<{
+function FocusedAppEditor({ plugin, app, loading, isAdmin, isPending, saveError, onSave, onCancel }: Readonly<{
   plugin: PluginManifest
   app: AppConfig | undefined
   loading: boolean
   isAdmin: boolean
   isPending: boolean
+  saveError: string | null
   onSave: (v: AppConfig) => void
   onCancel: () => void
 }>) {
   if (loading || app === undefined) return <div className="flex items-center justify-center py-6"><Loader2 className="animate-spin h-6 w-6 text-accent" aria-hidden="true" /></div>
-  return <AppEditorForm plugin={plugin} initialValues={app} isAdmin={isAdmin} onSave={onSave} onCancel={onCancel} isPending={isPending} />
+  return <AppEditorForm plugin={plugin} initialValues={app} isAdmin={isAdmin} onSave={onSave} onCancel={onCancel} isPending={isPending} saveError={saveError} />
 }
 
 export default function PluginConfigModal({
-  plugin, onClose, isAdmin, focusAppId,
+  plugin, onClose, isAdmin, focusAppId, addPreset,
 }: PluginConfigModalProps) {
   const { t } = useTranslation('scrapers')
   const pluginCopy = usePluginCopy()(plugin)
   const titleId = useId()
   const queryClient = useQueryClient()
-  const [scheduleEnabled, setScheduleEnabled] = useState(false)
-  const [scheduleLoading, setScheduleLoading] = useState(true)
   const [editingApp, setEditingApp] = useState<AppConfig | null>(null)
   const [isAdding, setIsAdding] = useState(false)
   const [deleteAppId, setDeleteAppId] = useState<string | null>(null)
@@ -309,23 +360,9 @@ export default function PluginConfigModal({
   })
   const apps = appConfigsData?.apps ?? []
 
-  useEffect(() => {
-    const fetchStatus = async () => {
-      try {
-        const response = await api.getSourcesStatus([plugin.id])
-        const status = ownValue(response.sources, plugin.id)
-        if (status != null) setScheduleEnabled(status.enabled)
-      } catch {
-        // ignored — schedule status is non-critical
-      } finally {
-        setScheduleLoading(false)
-      }
-    }
-    void fetchStatus()
-  }, [plugin.id])
-
   const saveMutation = useMutation({
-    mutationFn: (app: AppConfig) => api.saveAppConfig(plugin.id, app),
+    // A new app or page is a create: one the workspace already has is a 409, said in the form (appSave.ts).
+    mutationFn: (app: AppConfig) => saveAppFromForm(plugin.id, app),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: appConfigsKey(plugin.id) })
       void queryClient.invalidateQueries({ queryKey: allAppConfigsKey() })
@@ -343,19 +380,10 @@ export default function PluginConfigModal({
   })
   const runMutation = useMutation({ mutationFn: () => api.runSource(plugin.id) })
 
-  const handleToggleSchedule = async (enabled: boolean) => {
-    setScheduleLoading(true)
-    try {
-      const response = enabled ? await api.enableSource(plugin.id) : await api.disableSource(plugin.id)
-      setScheduleEnabled(response.enabled)
-    } catch {
-      // ignored — toggle failure is non-critical
-    }
-    setScheduleLoading(false)
-  }
-
   const showEditor = isAdding || editingApp !== null
-  const { focused, focusedApp, title } = focusState(apps, appsLoading, focusAppId, pluginCopy.name)
+  const saveError = appSaveMessage(t, { error: saveMutation.error, sent: saveMutation.variables, apps, pluginId: plugin.id })
+  // A preset add is a focused form too: the one new app, closed when saved or cancelled.
+  const { focused, focusedApp, loading: focusLoading, title } = useDialogFocus(apps, appsLoading, focusAppId, addPreset, pluginCopy.name)
 
   return (
     // Escape / backdrop close only when no app form is open — a half-filled
@@ -364,24 +392,24 @@ export default function PluginConfigModal({
         <SourceDialogHeader titleId={titleId} title={title} description={focused ? undefined : pluginCopy.description} icon={manifestIcon(plugin.icon, plugin.category)} onClose={onClose} />
         {focused ? (
           <div className="dialog-body">
-            <FocusedAppEditor plugin={plugin} app={focusedApp} loading={appsLoading} isAdmin={isAdmin} isPending={saveMutation.isPending}
-              onSave={(v) => saveMutation.mutate(v, { onSuccess: onClose })} onCancel={onClose} />
+            <FocusedAppEditor plugin={plugin} app={focusedApp} loading={focusLoading} isAdmin={isAdmin}
+              isPending={saveMutation.isPending} saveError={saveError} onSave={(v) => saveMutation.mutate(v, { onSuccess: onClose })} onCancel={onClose} />
           </div>
         ) : (
         <div className="dialog-body space-y-5">
-          <ScheduleToggle scheduleLoading={scheduleLoading} scheduleEnabled={scheduleEnabled} isAdmin={isAdmin} onToggle={(e) => void handleToggleSchedule(e)} />
+          <ScheduleSection pluginId={plugin.id} isAdmin={isAdmin} />
           {hasApps ? (
-            <AppListSection plugin={plugin} apps={apps} appsLoading={appsLoading} showEditor={showEditor} editorInitialValues={editingApp ?? {}} savePending={saveMutation.isPending} isAdmin={isAdmin}
+            <AppListSection plugin={plugin} apps={apps} appsLoading={appsLoading} showEditor={showEditor} editorInitialValues={editingApp ?? {}} savePending={saveMutation.isPending} saveError={saveError} isAdmin={isAdmin}
               onStartAdd={() => {
-                setEditingApp(null); setIsAdding(true)
+                saveMutation.reset(); setEditingApp(null); setIsAdding(true)
               }} onStartEdit={(app) => {
-                setIsAdding(false); setEditingApp(app)
+                saveMutation.reset(); setIsAdding(false); setEditingApp(app)
               }}
               onDelete={(id) => setDeleteAppId(id)} onSaveApp={(v) => saveMutation.mutate(v)} onCancelEditor={() => {
-                setEditingApp(null); setIsAdding(false)
+                saveMutation.reset(); setEditingApp(null); setIsAdding(false)
               }} />
           ) : <SettingsPointer plugin={plugin} />}
-          {apps.length > 0 && <RunNowRow isAdmin={isAdmin} isPending={runMutation.isPending} result={runMutation.data} onRun={() => runMutation.mutate()} />}
+          {apps.length > 0 && <RunNowRow isAdmin={isAdmin} isPending={runMutation.isPending} result={runMutation.data} error={runMutation.error} onRun={() => runMutation.mutate()} />}
           {hasApps ? <AppSetup plugin={plugin} /> : null}
         </div>
         )}

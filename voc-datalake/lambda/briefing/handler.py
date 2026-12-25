@@ -3,7 +3,8 @@
 Two entry points on one function:
 
 - EventBridge, every 15 minutes: the dispatcher queues the subscribers whose local
-  brief hour has passed (``briefing/dispatch.py``). Nobody subscribed = one empty Query.
+  brief hour has passed (``briefing/dispatch.py``). Nobody subscribed = one empty Query (and the migration's
+  freeze row read first: while it is set nobody is queued, ``run_dispatch``).
 - SQS ``voc-briefing`` (batch 1, at most 2 concurrent — the Bedrock quota is shared):
   build one user's brief (``briefing/build.py``), from a scheduled dispatch or a
   Refresh (``POST /settings/my-briefing/refresh``).
@@ -33,6 +34,9 @@ from shared.briefing_requests import REASON_REFRESH, REASON_SCHEDULED
 from shared.exceptions import ApiError
 from shared.invocation_cost import instrumented_handler
 from shared.logging import logger, metrics
+from shared.migration_freeze import deployment_frozen
+from shared.migration_mark import BranchClosed, branch_closed_because, branch_skip, deployment_branch_closed
+from shared.scheduled_runs import recorded_run
 from shared.warm_init import warm_at_init
 
 REASONS: Final = (REASON_REFRESH, REASON_SCHEDULED)
@@ -44,9 +48,13 @@ _TABLE_ENVS: Final = {
 
 
 def tables() -> Tables:
-    resource = get_dynamodb_resource()
     names = {field: os.environ.get(env, '') for field, env in _TABLE_ENVS.items()}
-    return Tables(**{field: resource.Table(name) if name else None for field, name in names.items()})
+    return Tables(**{field: _table(name) if name else None for field, name in names.items()})
+
+
+def _table(name: str) -> Any:
+    """The DynamoDB table ``name`` (one resource, built at INIT)."""
+    return get_dynamodb_resource().Table(name)
 
 
 def parse_request(body: str) -> BuildRequest | None:
@@ -88,15 +96,38 @@ def consume(event: Mapping[str, Any], now: datetime) -> dict[str, list[dict[str,
     return {'batchItemFailures': failures}
 
 
-def run_dispatch(now: datetime) -> dict[str, int]:
+def run_dispatch(now: datetime) -> dict[str, Any]:
+    """The schedule's tick: queue the subscribers whose brief is due (``briefing/dispatch.py``). Every brief is the
+    deployment's (a workspace's comes with S10), so while the migration's freeze is set (``_deployment_frozen``, M3's
+    cut-over: docs/multi-workspace.md "The scheduled jobs") nobody is queued (``BriefDispatchDeploymentFrozen``), and
+    once the deployment moved (a mark and no freeze, 7.581.00) nobody is either, counted the same and named
+    ``deployment_moved`` (question 12: the briefs stay the deployment's until S10, so none is built from the old keys
+    after the move); a freeze or a mark that cannot be read fails the tick, the next one tries again. A Refresh is
+    not a schedule (the settings API refuses it while frozen, shared/deployment_freeze.py), and a build already
+    queued is drained by M3's quiescence."""
     queue_url = os.environ.get('BRIEFING_QUEUE_URL', '')
     resources = tables()
     if not queue_url or resources.aggregates is None:
         logger.warning('Brief dispatcher not configured; nothing to do')
         return {'subscribers': 0, 'queued': 0}
+    if closed := _deployment_frozen():
+        logger.info(f'Brief dispatch skipped: {branch_closed_because(closed)}')
+        metrics.add_metric(name='BriefDispatchDeploymentFrozen', unit='Count', value=1)
+        return {'subscribers': 0, 'queued': 0, 'skipped': branch_skip(closed)}
     summary = dispatch(resources.aggregates, get_sqs_client(), queue_url, now)
     metrics.add_metric(name='BriefsQueued', unit='Count', value=summary['queued'])
     return summary
+
+
+def _deployment_frozen() -> BranchClosed | None:
+    """Why the dispatch is closed, else None: ``'frozen'`` while the migration's freeze is set, ``'moved'`` once the
+    cut-over's mark stands with no freeze (shared/migration_mark.py ``deployment_branch_closed``: the freeze row, then
+    the mark, each one strongly consistent GetItem in voc-workspaces; the name kept from before the mark, 7.581.00).
+    Without ``WORKSPACES_TABLE`` nothing can tell, so it raises, as a failed read does: never read as open."""
+    name = os.environ.get('WORKSPACES_TABLE', '')
+    if not name:
+        raise RuntimeError("WORKSPACES_TABLE is not configured: the migration's freeze or the mark cannot be read")
+    return deployment_branch_closed(_table(name), read_freeze=deployment_frozen)
 
 
 def _is_sqs(event: Mapping[str, Any]) -> bool:
@@ -110,8 +141,13 @@ warm_at_init(get_dynamodb_resource, get_sqs_client)
 
 
 @instrumented_handler
-def lambda_handler(event: dict, _context: Any) -> dict:
+def lambda_handler(event: dict, context: Any) -> dict:
     now = datetime.now(UTC)
     if _is_sqs(event):
         return consume(event, now)
-    return run_dispatch(now)
+    # The tick's run is recorded in voc-aggregates before ``run_dispatch`` reads the freeze, and ended after it,
+    # whatever happened (shared/scheduled_runs.py): so the migration sees a dispatch already under way when its freeze
+    # lands. Without ``AGGREGATES_TABLE`` the tick fails before it dispatches.
+    aggregates = os.environ.get('AGGREGATES_TABLE', '')
+    with recorded_run(_table(aggregates) if aggregates else None, 'briefing_dispatch', context, now):
+        return run_dispatch(now)

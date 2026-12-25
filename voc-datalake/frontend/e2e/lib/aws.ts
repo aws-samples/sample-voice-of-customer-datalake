@@ -8,8 +8,18 @@
 import { execFileSync } from 'node:child_process'
 import { isRecord } from './guards'
 
-/** Region of the deployment: E2E_AWS_REGION, else AWS_REGION, else us-west-2. */
-export const REGION = process.env['E2E_AWS_REGION'] ?? process.env['AWS_REGION'] ?? 'us-west-2'
+/** Region a new deployment goes to when its credentials name none (voc-datalake/lib/utils/deploy-region.ts). */
+const DEFAULT_REGION = 'us-east-1'
+
+/** The deployment's region: E2E_AWS_REGION, else AWS_REGION, else AWS_DEFAULT_REGION (the AWS CLI's order), else
+ *  us-east-1; an empty value counts as unset. */
+export function deploymentRegion(env: Readonly<Record<string, string | undefined>> = process.env): string {
+  const named = ['E2E_AWS_REGION', 'AWS_REGION', 'AWS_DEFAULT_REGION'].map((name) => env[name]?.trim() ?? '')
+  return named.find((value) => value !== '') ?? DEFAULT_REGION
+}
+
+/** Region of the deployment, read once (deploymentRegion). */
+export const REGION = deploymentRegion()
 
 /** `aws <args> --region <REGION> --output json`, parsed (null for an empty body). Throws when the CLI fails. */
 export function aws(args: readonly string[]): unknown {

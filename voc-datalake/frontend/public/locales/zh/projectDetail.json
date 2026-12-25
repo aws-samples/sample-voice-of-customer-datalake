@@ -6,25 +6,16 @@
     "personaMessage": "确定要删除此人物角色吗？此操作无法撤销。",
     "personaTitle": "删除人物角色？"
   },
-  "documentModal": {
-    "cancel": "取消",
-    "conflict": "在此期间，有人保存了此文档的更新版本。",
-    "conflictReload": "加载最新版本",
-    "conflictSaveAnyway": "仍然保存我的修改",
-    "contentLabel": "内容（Markdown）",
-    "contentPlaceholder": "用 Markdown 编写您的文档...",
-    "create": "创建",
-    "createDocument": "创建文档",
-    "creating": "创建中...",
-    "editDocument": "编辑文档",
-    "preview": "预览",
-    "saveChanges": "保存更改",
-    "saving": "保存中...",
-    "titleLabel": "标题",
-    "titlePlaceholder": "文档标题..."
-  },
   "documents": {
+    "syntheticNotice": "这是由合成用户画像组成的焦点小组：其发言是有待验证的假设，绝不是客户反馈或证据。只有其引用的评论是真实的。",
     "deleteDocument": "删除文档",
+    "card": {
+      "more": "更多操作",
+      "menu": "“{{title}}”的操作",
+      "open": "打开",
+      "renameFailed": "无法保存新名称。请重试。",
+      "renameConflict": "文档在此期间已被更改，因此新名称未保存。请重试。"
+    },
     "derivation": {
       "builtFrom": "构建来源",
       "feedbackUsed_one": "已使用 {{count, number}} 条反馈",
@@ -51,8 +42,27 @@
       "visualsUsed_one": "已使用 {{count, number}} 份视觉稿",
       "visualsUsed_other": "已使用 {{count, number}} 份视觉稿"
     },
-    "editDocument": "编辑文档",
     "newDocument": "新建文档",
+    "sections": {
+      "label": "文档分区",
+      "prd": "PRD",
+      "prfaq": "PR/FAQ",
+      "prototypes": "原型",
+      "documents": "文档",
+      "toggle_one": "{{name}}，{{count, number}} 个文档",
+      "toggle_other": "{{name}}，{{count, number}} 个文档",
+      "new": "新建",
+      "newPrd": "新建 PRD",
+      "newPrfaq": "新建 PR/FAQ",
+      "newPrototype": "新建原型",
+      "newBlank": "空白",
+      "newBlankHint": "只有大纲的空白 {{type}}：在页面上为它命名并撰写。",
+      "newWizard": "使用向导",
+      "newWizardHint": "先选择证据，再回答引导问题。",
+      "newBuild": "构建原型",
+      "newBuildHint": "选择构建依据，然后它会在后台构建。",
+      "newBlankDocumentHint": "空白文档：命名后在页面上撰写。"
+    },
     "noDocuments": "无文档",
     "ordinal": "第 {{ordinal}} 个，共 {{total, number}} 个",
     "versions": {
@@ -61,6 +71,8 @@
       "label": "v{{n}}",
       "current": "当前",
       "edited": "已编辑",
+      "revised": "根据评论修订",
+      "revisedWith": "根据评论修订 · {{model}}",
       "restoredFrom": "从 v{{n}} 恢复",
       "open": "打开",
       "openNamed": "打开 {{label}}",
@@ -109,6 +121,9 @@
       "feedbackPlaceholder": "例如：把这个改成管理员仪表板视图 — 显示审批、用户管理和指标，而不是最终用户界面。",
       "feedbackRebased": "此原型所基于的文档已不存在，因此修订将使用该类型的最新文档。",
       "feedbackSubmit": "重新生成",
+      "backTo": "恢复到 v{{n}}",
+      "restoreThis": "恢复 v{{n}}",
+      "backHint": "将 v{{n}} 重新保存为最新版本。不会删除任何内容。",
       "feedbackTitle": "提供反馈以重新生成此原型",
       "needsDocs": "请先创建 PRD 或 PR/FAQ 以启用原型构建",
       "previewLabel": "实时预览",
@@ -123,7 +138,62 @@
       "visuals": "视觉稿（{{total, number}}）",
       "visualsFailed": "{{total, number}} 份处理失败 — 请重新上传后使用",
       "visualsLimit": "每次构建最多 {{max, number}} 份视觉稿",
-      "visualsNotReady": "{{total, number}} 份仍在处理中"
+      "visualsNotReady": "{{total, number}} 份仍在处理中",
+      "draft": {
+        "heading": "草稿已就绪：已应用到预览，尚未保存",
+        "previewHeading": "草稿预览",
+        "previewLabel": "预览",
+        "showDraft": "草稿",
+        "showCurrent": "当前",
+        "instructionLabel": "指令：",
+        "summaryLabel": "更改内容",
+        "stale": "此草稿生成后原型已更改：请在最新版本上重新提出",
+        "apply": "应用为 v{{n}}",
+        "discard": "丢弃",
+        "applyFailed": "无法应用草稿，请重试。",
+        "discardFailed": "无法丢弃草稿，请重试。",
+        "noPreview": "此处无法查看此草稿的预览。",
+        "frameTitle": "{{title}}（草稿）",
+        "outcomesLabel": "逐项结果",
+        "done": "已完成",
+        "notDone": "未完成",
+        "outcomeItem": "{{screen}}：“{{text}}”",
+        "outcomePin": "图钉 {{n}}",
+        "noScreen": "（无屏幕）",
+        "withheld_one": "已保留 {{count, number}} 个所选图钉（像指令的文本）：未发送给 AI",
+        "withheld_other": "已保留 {{count, number}} 个所选图钉（像指令的文本）：未发送给 AI",
+        "incorporationResult": "已应用为 v{{version}}：{{marked}}，{{replied}}。",
+        "markedCount_one": "{{count, number}} 个图钉标记为已采纳",
+        "markedCount_other": "{{count, number}} 个图钉标记为已采纳",
+        "repliedCount_one": "{{count, number}} 条 AI 理由已作为回复发布",
+        "repliedCount_other": "{{count, number}} 条 AI 理由已作为回复发布",
+        "notWritten": "未写入：{{place}}：{{reason}}",
+        "dismissResult": "关闭",
+        "notWrittenReason": {
+          "pin_gone": "该图钉已不存在",
+          "already_addressed": "它已被标记为已处理",
+          "already_resolved": "它已被解决",
+          "thread_full": "其讨论串已满（50 条回复）",
+          "note_withheld": "理由读起来像指令，因此未发布",
+          "other": "无法写入",
+          "reopened": "此后有编辑者重新打开了它"
+        },
+        "incorporationResultNoVersion": "已应用：{{marked}}，{{replied}}。"
+      },
+      "menu": "原型",
+      "actionsLabel": "原型操作",
+      "menubarLabel": "原型菜单",
+      "toolbarLabel": "原型工具",
+      "assistantHint": "打开助手，为此原型提出草稿。",
+      "openNewTabHint": "在新标签页中单独打开原型。",
+      "downloadHtmlHint": "将原型保存为一个 HTML 文件。",
+      "pinsHint": "测试者在此版本上标记的内容，显示在预览旁。",
+      "walkthroughHint": "在预览旁编辑演示的步骤。",
+      "showWalkthroughHint": "在预览中从第一步播放演示。",
+      "assistant": {
+        "button": "使用助手编辑",
+        "prompt": "修改此原型："
+      }
     },
     "revision": {
       "feedback": "反馈：{{feedback}}",
@@ -147,8 +217,30 @@
       "noEvidence": "未引用任何客户证据。",
       "documentsSkipped_one": "有 {{count, number}} 份所选参考文档被省略(只读取前 {{cap, number}} 份)。",
       "documentsSkipped_other": "有 {{count, number}} 份所选参考文档被省略(只读取前 {{cap, number}} 份)。",
-      "handWritten": "手动撰写:尚未引用任何客户反馈。"
-    }
+      "handWritten": "手动撰写:尚未引用任何客户反馈。",
+      "missingPrototype": "未基于原型生成：项目中没有原型。"
+    },
+    "blank": {
+      "untitled": {
+        "custom": "无标题文档",
+        "prd": "无标题 PRD",
+        "prfaq": "无标题 PR/FAQ"
+      },
+      "numbered": "{{title}} {{n}}",
+      "nameRequired": "请先为它命名。",
+      "nameTaken": "此项目中已有名为“{{title}}”的 {{type}}：使用这个名称只会为它增加一个版本。请换一个名称。",
+      "createFailed": "无法创建 {{type}}。请重试。",
+      "createDocumentFailed": "无法创建文档。请重试。",
+      "draftLabel": "新建 {{type}}",
+      "handWritten": "手动撰写",
+      "nameHint": "为你的 {{type}} 命名，然后按 Enter 开始撰写。名称会保留在每个版本中，因此 {{type}} 创建后无法更改。",
+      "creating": "正在创建…",
+      "startWriting": "开始撰写",
+      "cancel": "取消",
+      "outlineNote": "{{type}} 将带着大纲在这里打开，供你直接撰写。"
+    },
+    "syntheticRunNotice": "一次合成验证运行：画像试用了原型的界面。它们的结论是需要用真实测试者检验的假设，绝非客户反馈，也绝不计入标准是否达成。",
+    "interviewSyntheticNotice": "这是与合成画像的语音访谈：其回答是有待验证的假设，绝不是客户反馈或证据。只有其引用的评论是真实的，音频从未被存储。"
   },
   "imageErrors": {
     "tooLarge": "{{name}} 压缩后仍然过大。请使用更小的截图，或先裁剪。",
@@ -228,7 +320,9 @@
       "generateProductReport": "产品报告生成",
       "importPersona": "用户角色导入",
       "mergeDocuments": "文档合并",
-      "research": "研究"
+      "research": "研究",
+      "draftPrototype": "原型草稿",
+      "extractProductDescription": "产品描述提取"
     }
   },
   "notFound": {
@@ -246,7 +340,8 @@
       "documentsNeedContext": "有人物角色或调研，这些文档会更充实。",
       "researchNeedsPersonas": "先生成人物角色，调研即可以其为依据。",
       "documentsNeedPersonas": "请先生成用户画像:方法论基于它们撰写 PR/FAQ 和 PRD。",
-      "prdNeedsPrfaq": "请在 PRD 之前撰写 PR/FAQ:方法论会读取它。"
+      "prdNeedsPrfaq": "请在 PRD 之前撰写 PR/FAQ:方法论会读取它。",
+      "validationSkipped": "在未验证原型的情况下做出了决策。"
     },
     "needAtLeast2Docs": "需要至少 2 个文档",
     "nextStep": {
@@ -254,7 +349,8 @@
       "personas": "根据反馈生成人物角色。",
       "product": "描述您的产品或服务。",
       "prototype": "根据您的文档创建可点击的原型。",
-      "research": "运行调研——您的人物角色可以为其提供依据。"
+      "research": "运行调研——您的人物角色可以为其提供依据。",
+      "validate": "对照成功标准验证原型。"
     },
     "nextStepLabel": "下一步：",
     "openProductTool": "打开",
@@ -277,8 +373,13 @@
       "prototypes": "已创建原型：{{total, number}}",
       "prototypesNone": "暂无",
       "research": "调研文档：{{total, number}}",
-      "researchNone": "尚未运行"
-    }
+      "researchNone": "尚未运行",
+      "validation": "验证文档：{{total, number}}",
+      "validationNone": "尚未验证"
+    },
+    "validate": "验证",
+    "validateDesc": "对照 PRD 的成功标准测试原型，借助画像和真实测试者",
+    "openValidation": "打开验证"
   },
   "personaEdit": {
     "ageRange": "年龄范围",
@@ -314,9 +415,27 @@
     "workarounds": "变通方案（每行一个）",
     "workaroundsPlaceholder": "他们目前的应对方式...",
     "locationPlaceholder": "城市，中国",
-    "occupationPlaceholder": "产品经理"
+    "occupationPlaceholder": "产品经理",
+    "voice": "与此画像对话时使用的声音",
+    "voiceDefault": "默认（为此画像选择）",
+    "voiceHelp": "默认声音遵循生成画像时设定的性别，绝不根据名字推测。Tiffany 和 Matthew 会说所有支持的语言；其他声音说各自的语言。",
+    "voiceOption": "{{name}}（{{gender}}，{{speaks}}）",
+    "voiceFeminine": "女声",
+    "voiceMasculine": "男声",
+    "voiceEveryLanguage": "所有语言"
   },
   "personas": {
+    "evidence": {
+      "new_one": "自 {{date}} 起有 {{count, number}} 条新的匹配评论",
+      "new_other": "自 {{date}} 起有 {{count, number}} 条新的匹配评论",
+      "atLeastNew_one": "自 {{date}} 起至少有 {{count, number}} 条新的匹配评论",
+      "atLeastNew_other": "自 {{date}} 起至少有 {{count, number}} 条新的匹配评论",
+      "upToDate": "自 {{date}} 起没有新的匹配评论",
+      "refresh": "刷新证据",
+      "added_one": "已向其证据添加 {{count, number}} 条评论",
+      "added_other": "已向其证据添加 {{count, number}} 条评论",
+      "refreshFailed": "无法刷新证据，请重试。"
+    },
     "addNote": "添加备注",
     "addResearchNotes": "添加研究笔记",
     "addResearchNotesDesc": "记录您对该用户角色的观察、洞察和假设",
@@ -344,6 +463,8 @@
     "regenerateAvatarConfirmMessage": "AI 将为此用户画像绘制新图片并替换当前图片。需要几秒钟。",
     "regeneratingAvatar": "正在生成新头像…",
     "regenerateAvatarFailed": "无法重新生成头像，请重试。",
+    "avatarNotMade": "无法生成头像。",
+    "avatarNotMadeRetry": "重新生成",
     "promote": {
       "button": "提升到公司",
       "done": "已复制到公司用户画像库。",
@@ -427,6 +548,7 @@
       "oneLiner": "一句话描述",
       "problemSolved": "解决的问题",
       "productName": "产品名称",
+      "productSummary": "产品能做什么",
       "successMetrics": "成功指标",
       "targetUsers": "目标用户"
     },
@@ -452,27 +574,6 @@
     },
     "subtitle": "此处的信息将作为当前产品上下文自动注入 PRD 和 PR/FAQ 的生成。",
     "title": "产品/服务描述",
-    "upload": {
-      "accepted": "PNG、JPEG、GIF、WebP 最大 3.5 MB · MD、TXT 最大 10 MB",
-      "delete": "删除文档",
-      "dropZone": "将文件拖放到此处、粘贴截图，或点击上传",
-      "empty": "暂无文档。",
-      "errors": {
-        "tooLarge": "文件过大（>10 MB）：{{name}}",
-        "unsupportedType": "不支持的类型：{{name}}（{{type}}）。支持：{{accepted}}",
-        "uploadFailed": "{{name}}：上传失败 — {{message}}"
-      },
-      "extractedChars_one": "已提取 {{count, number}} 个字符",
-      "extractedChars_other": "已提取 {{count, number}} 个字符",
-      "heading": "内部文档",
-      "hint": "图片和文本 — 最多 20 个",
-      "loading": "加载中…",
-      "notYet": "暂不支持 PDF 和 Word (.docx)。",
-      "statusExtracting": "提取中…",
-      "statusFailed": "失败",
-      "statusReady": "就绪",
-      "statusUploading": "上传中…"
-    },
     "assistant": {
       "button": "用 AI 助手填写",
       "hint": "助手会逐一询问每个空白字段，每次一个问题，最后把所有回答汇总在一张卡片上供你批准。",
@@ -502,15 +603,190 @@
         "title": "备注",
         "description": "PRD 和 PR/FAQ 撰写者还需要了解的其他信息。"
       }
+    },
+    "sources": {
+      "title": "来源",
+      "description": "提取时读取的文件、链接和回答，用来描述产品。",
+      "hint": "最多 20 个",
+      "empty": "添加文档、图片或链接，或者回答几个问题。",
+      "emptyViewer": "还没有来源。",
+      "answerQuestions": "回答问题",
+      "dropZone": "将文件拖放到此处、粘贴截图，或点击上传",
+      "accepted": "PDF、Word (.docx)、PowerPoint (.pptx) 最大 25 MB · MD、TXT 最大 10 MB · PNG、JPEG、GIF、WebP 最大 3.5 MB",
+      "loading": "加载中…",
+      "loadFailed": "无法加载来源。请检查网络连接后重试。",
+      "typedAnswers": "输入的回答",
+      "voiceInterview": "语音访谈",
+      "status": {
+        "uploading": "上传中…",
+        "pending": "等待读取",
+        "extracting": "读取中…",
+        "fetching": "获取中…",
+        "ready": "就绪",
+        "failed": "失败"
+      },
+      "chars_one": "已读取 {{count, number}} 个字符",
+      "chars_other": "已读取 {{count, number}} 个字符",
+      "pages_one": "{{count, number}} 页",
+      "pages_other": "{{count, number}} 页",
+      "cut": "已在读取上限处截断",
+      "readByModel": "由 AI 读取",
+      "injection": "这段文本的部分内容看起来像给 AI 模型的指令。它只作为数据读取，绝不会被执行。",
+      "retry": "重试",
+      "refetch": "重新获取",
+      "delete": "删除来源",
+      "link": {
+        "label": "添加链接",
+        "placeholder": "https://example.com/product",
+        "add": "添加链接",
+        "adding": "添加中…",
+        "invalid": "请输入以 https:// 开头的公开页面地址。",
+        "tooLong": "链接超过 2,048 个字符。"
+      },
+      "errors": {
+        "unsupportedType": "不支持的类型：{{name}}（{{type}}）。支持：{{accepted}}",
+        "tooLarge": "文件过大（超过 {{mb}} MB）：{{name}}",
+        "uploadFailed": "{{name}}：{{message}}",
+        "linkFailed": "未能添加链接：{{message}}",
+        "refreshFailed": "未能重新读取该来源：{{message}}",
+        "deleteFailed": "未能删除该来源：{{message}}",
+        "tryAgain": "请重试。"
+      }
+    },
+    "extract": {
+      "button": "提取产品描述",
+      "running": "提取中…",
+      "hint": "读取每个就绪的来源，为每个字段提出一个值并附上来源。接受之前不会有任何改动。",
+      "noReady": "请添加来源，并等待它就绪。",
+      "confirmTitle": "现在提取吗？",
+      "confirmLeftOut_one": "有 {{count, number}} 个来源仍在读取，将被排除。现在提取吗？",
+      "confirmLeftOut_other": "有 {{count, number}} 个来源仍在读取，将被排除。现在提取吗？",
+      "confirm": "现在提取",
+      "steps": {
+        "queued": "等待开始…",
+        "starting": "正在启动…",
+        "readingSources": "正在读取来源…",
+        "thinking": "思考中（{{elapsed}}）…",
+        "checkingCitations": "正在核对引用…",
+        "saved": "提议已保存，正在完成…"
+      },
+      "failed": {
+        "refused": "模型拒绝读取这些来源。请移除可能导致此问题的来源后重试。",
+        "timedOut": "提取超过 12 分钟，已停止。请减少来源或使用更短的来源重试，或以 xhigh 重试。",
+        "cut": "回答空间不足。请减少来源或使用更短的来源重试。",
+        "unreadable": "无法读取回答。请重试。",
+        "stale": "此提取已停止报告进度。请重试。",
+        "generic": "提取失败。请重试。"
+      },
+      "tryAgain": "重试",
+      "retryXhigh": "以 xhigh 重试",
+      "retryXhighHint": "降低推理强度：模型思考时间更短，因此更快完成。",
+      "errors": {
+        "noReadySources": "还没有就绪的来源：请添加一个，或等待读取完成。",
+        "busy": "此项目已有提取在运行。请在“后台任务”中查看。",
+        "busyStale": "已停止的提取在开始后约 16 分钟内仍会占用此项目。请到时再试。",
+        "rateLimited": "提取次数过多：每个项目每分钟最多 1 次、每天 10 次，每人每天 20 次。请稍后重试。",
+        "generic": "无法开始提取。请重试。"
+      }
+    },
+    "review": {
+      "title": "建议的产品描述",
+      "loadFailed": "无法加载提取的建议。请检查网络连接后重试。",
+      "subtitle_one": "来自 {{count, number}} 个来源，{{at}}。接受之前不会写入任何内容。",
+      "subtitle_other": "来自 {{count, number}} 个来源，{{at}}。接受之前不会写入任何内容。",
+      "skipped_one": "有 {{count, number}} 个来源超出提取的读取上限，已被排除：{{names}}",
+      "skipped_other": "有 {{count, number}} 个来源超出提取的读取上限，已被排除：{{names}}",
+      "partlyApplied": "已部分应用",
+      "groups": {
+        "proposed": "建议",
+        "conflict": "冲突",
+        "gap": "空缺",
+        "unchanged": "未变"
+      },
+      "current": "当前",
+      "proposed": "建议",
+      "empty": "（空）",
+      "by": {
+        "you": "由你输入",
+        "teammate": "由队友输入",
+        "extract": "来自提取",
+        "assistant": "来自 AI 助手"
+      },
+      "confidence": {
+        "high": "置信度高",
+        "medium": "置信度中",
+        "low": "置信度低"
+      },
+      "noVerified": "没有已核实的来源",
+      "accepted": "已接受",
+      "changed": "提取后已更改：“接受全部建议”会跳过它，单独接受会替换新值。",
+      "citations": "引用",
+      "page": "第 {{page}} 页",
+      "sourceDeleted": "来源已删除",
+      "unverified": "在来源中没有找到这段引用。",
+      "editLabel": "{{field}} 的建议值",
+      "select": "接受 {{field}}",
+      "gapNote": "没有来源回答这些字段：请查看表单旁的问题。",
+      "acceptSelected": "接受所选",
+      "acceptAll": "接受全部建议",
+      "dismiss": "忽略",
+      "readOnly": "只有此项目的编辑者可以接受或忽略这份建议。",
+      "result": {
+        "applied_one": "已应用 {{count, number}} 个字段。",
+        "applied_other": "已应用 {{count, number}} 个字段。",
+        "changed": "{{field}} 在提取后已更改，未应用。",
+        "personValue": "{{field}} 的值由人输入，未被替换。",
+        "allChanged": "所选的每个字段在提取后都已更改，因此没有应用任何内容。各行显示的是新值。",
+        "closed": "此提议已被更新的提取取代或已被忽略。请重新提取以获得新的提议。",
+        "replaced": "此提议已被下方更新的提议取代。",
+        "failed": "无法接受这份建议。请重试。",
+        "dismissFailed": "无法忽略该提议。请重试。"
+      },
+      "proposedBadge": "有建议",
+      "proposedBadgeLabel": "有建议：查看 {{field}} 的建议值",
+      "newSources_one": "此次提取没有读取 {{count, number}} 个就绪的来源：再次提取即可使用。",
+      "newSources_other": "此次提取没有读取 {{count, number}} 个就绪的来源：再次提取即可使用。"
+    },
+    "gaps": {
+      "title": "问题",
+      "description": "来源没有回答这些问题。你的回答会成为又一个来源；然后再次提取。",
+      "defaultDescription": "回答几个关于产品的问题。你的回答会成为提取读取的来源。",
+      "type": "输入回答",
+      "talk": "口头回答",
+      "chat": "在 AI 聊天中回答",
+      "save": "保存回答",
+      "saving": "保存中…",
+      "cancel": "取消",
+      "saved": "你的回答已保存为来源。",
+      "extractAgain": "再次提取",
+      "errors": {
+        "save": "回答未能保存：{{message}}"
+      }
+    },
+    "questions": {
+      "productName": "这个产品或服务叫什么名字？",
+      "oneLiner": "用一句话说，它为谁做什么？",
+      "productSummary": "用一小段话说，这个产品做什么，人们如何使用它？",
+      "targetUsers": "它的目标客户或用户是谁？",
+      "problemSolved": "它为他们解决了什么问题？",
+      "currentState": "它处在生命周期的哪个阶段：想法、MVP、测试版、正式发布还是成熟？",
+      "keyFeatures": "它的主要功能有哪些？",
+      "differentiators": "客户会拿它和哪些竞品或替代方案比较，它有什么不同？",
+      "successMetrics": "它的目标是什么，哪些指标能体现成功？",
+      "knownLimitations": "它有哪些约束或已知限制？",
+      "nonGoals": "哪些内容是有意不在范围内的（非目标）？",
+      "freeFormNotes": "撰写 PRD 和 PR/FAQ 的人还应该知道什么？"
     }
   },
   "tabs": {
+    "focusGroups": "焦点小组",
     "aiChat": "AI 对话",
     "documents": "文档",
     "overview": "概览",
     "personas": "用户角色",
     "product": "产品",
-    "label": "项目分区"
+    "label": "项目分区",
+    "validation": "验证"
   },
   "wizards": {
     "amazonQuestions": "亚马逊 5 个客户问题",
@@ -570,6 +846,9 @@
     "researchSuggest": "AI 建议",
     "researchSuggestEmpty": "暂无建议 — 请先添加或收集更多反馈。",
     "startFailed": "无法启动，请重试。",
+    "docNotStarted": "{{docType}} 未能启动：{{reason}}",
+    "docNotStartedRetry": "{{docType}} 未能启动。请重试。",
+    "docStartedRunning": "{{docType}} 已启动并正在运行。再次生成只会启动尚未启动的项。",
     "researchSuggesting": "正在提出建议…",
     "researchSuggestPick": "点按一条建议即可使用：",
     "researchSuggestTitle": "让 AI 根据项目反馈提出研究问题",
@@ -658,5 +937,273 @@
     "featureRequestLink": "需求 {{id}}",
     "erasedSummary_one": "{{count, number}} 条引用的评论或看板请求已被删除（已记录法律依据）",
     "erasedSummary_other": "{{count, number}} 条引用的评论或看板请求已被删除（已记录法律依据）"
+  },
+  "canvas": {
+    "revise": {
+      "addressedBy": {
+        "ai": "已由 AI 修订的版本处理",
+        "user": "已由根据建议更改保存的版本处理"
+      },
+      "addressedIn": "已在 v{{version}} 中处理",
+      "applied": {
+        "banner_one": "已根据 {{count, number}} 条评论修订为 v{{version}}",
+        "banner_other": "已根据 {{count, number}} 条评论修订为 v{{version}}",
+        "reviewAgain": "再次评审",
+        "status": "按照你与 AI 的工作方式，AI 可以写作：它已将修订保存为新版本。撤销会恢复上一个版本。",
+        "undo": "撤销",
+        "undoAnyway": "仍然撤销",
+        "undoFailed": "无法恢复上一个版本。请从历史记录中恢复。",
+        "undoKeep": "保留",
+        "undoNewer": "此修订之后已保存 v{{version}}。撤销会恢复此修订所依据的版本，因此也会移除之后保存的更改。",
+        "undoing": "正在恢复上一个版本…",
+        "undone": "已撤销：上一个版本已恢复为新版本。"
+      },
+      "close": "关闭",
+      "failed": "根据评论修订失败。请重试。",
+      "filterAddressed": "已处理",
+      "hint": "根据评论和文档的依据，针对已回复或已解决的评论所涉及的部分提出更改建议",
+      "noThreads": "请先回复或解决一条评论。",
+      "saveFirst": "请先保存或放弃已接受的更改。",
+      "proposal": {
+        "accept": "接受",
+        "acceptAll": "全部接受",
+        "acceptNamed": "接受更改 {{position}}",
+        "added": "新增",
+        "answers": "对应评论：",
+        "change": "更改 {{position}}",
+        "deleted": "（此段落将被删除）",
+        "dropped_one": "已略去 {{count, number}} 条建议：其段落不在正文中。",
+        "dropped_other": "已略去 {{count, number}} 条建议：其段落不在正文中。",
+        "intro": "逐条接受或拒绝更改。接受的更改会进入你的草稿；保存后成为新版本。",
+        "listLabel": "建议的更改",
+        "markFailed": "已保存，但无法将评论标记为已处理。请稍后重试。",
+        "markPartial": "已保存，但部分评论的已处理标记已达上限，无法标记为已处理；其他评论已标记。请为这些评论新建评论。",
+        "marked_one": "已保存：{{count, number}} 条评论已标记为在 v{{version}} 中处理。",
+        "marked_other": "已保存：{{count, number}} 条评论已标记为在 v{{version}} 中处理。",
+        "none": "无法根据这些评论提出更改。建议说明了可以改做什么。",
+        "reject": "拒绝",
+        "rejectAll": "全部拒绝",
+        "rejectNamed": "拒绝更改 {{position}}",
+        "removed": "删除",
+        "saveNote": "接受的更改已在你的草稿中。保存即可成为新版本。",
+        "state": {
+          "accepted": "已接受",
+          "addressed": "已保存",
+          "outOfDate": "已过时：该段落已更改",
+          "rejected": "已拒绝"
+        },
+        "status_one": "建议了 {{count, number}} 处更改。",
+        "status_other": "建议了 {{count, number}} 处更改。",
+        "title": "建议的更改"
+      },
+      "refused": {
+        "explain": "未保存任何内容：你的更改仍在这里。请改为将其保存为你自己的编辑。",
+        "fallback": "此次保存无法记录为修订。",
+        "saveAsOwn": "保存为我自己的编辑"
+      },
+      "recommendations": {
+        "listLabel": "建议",
+        "status_one": "{{count, number}} 条建议。文档未做任何更改。",
+        "status_other": "{{count, number}} 条建议。文档未做任何更改。",
+        "title": "来自评论的建议",
+        "why": "按照你与 AI 的工作方式，只提供建议：AI 不会替你撰写此文档。"
+      },
+      "reviewAgain": "请角色再次评审",
+      "running": "正在根据评论修订…",
+      "showThread": "显示评论：{{label}}",
+      "threadGone": "（评论已删除）"
+    }
+  },
+  "focusGroups": {
+    "intro": "把本项目的 2 到 6 个用户画像放进一个小组，并给出一个话题。第 1 轮各自独立回答；从第 2 轮起，在主持人追问一次之后，每个画像阅读其他人（已匿名）的观点，并表示同意、反对或补充。每个回答都会引用该画像证据中的真实评论，最后给出总结。它在助手中运行。",
+    "needPersonas_one": "焦点小组至少需要 {{count, number}} 个用户画像。请先在“用户画像”标签页中生成或添加画像。",
+    "needPersonas_other": "焦点小组至少需要 {{count, number}} 个用户画像。请先在“用户画像”标签页中生成或添加画像。",
+    "newGroup": "新建焦点小组",
+    "personas_one": "用户画像：已选 {{count, number}} 个，最多 {{max, number}} 个",
+    "personas_other": "用户画像：已选 {{count, number}} 个，最多 {{max, number}} 个",
+    "topic": "话题",
+    "topicHint": "希望用户画像讨论什么？这将是对话的第一条消息。",
+    "rounds": "轮次",
+    "roundCount_one": "{{count, number}} 轮",
+    "roundCount_other": "{{count, number}} 轮",
+    "roundsHint": "第 1 轮相互独立，任何回答都不会被其他回答带偏。从第 2 轮起，在主持人追问一次之后，每个画像会阅读其他人已匿名的观点。",
+    "documents": "每个画像阅读的项目文档（最多 {{max, number}} 个）",
+    "library": "每个画像阅读的文档库条目（最多 {{max, number}} 个）",
+    "cost": "大约调用助手模型 {{calls, number}} 次，约 {{input, number}} 个输入令牌和 {{output, number}} 个输出令牌。",
+    "synthetic": "所有发言都是合成的，不会成为反馈；每个画像引用的都是你可以打开查看的真实评论。",
+    "start": "开始焦点小组",
+    "saved": "已保存的焦点小组",
+    "noneSaved": "还没有保存的焦点小组。可在助手的总结卡片中保存。"
+  },
+  "validation": {
+    "intro": "验证是方法论的最后一步：对照 PRD 的成功标准测试原型，先用画像(合成)，再在原型内用真实测试者，并根据真实测试者的反馈做出决策。",
+    "noPrototype": "此项目还没有原型：现在就设定标准，然后构建一个原型来测试。",
+    "readOnly": "只有项目编辑者可以打开验证：其结果会引用测试者输入的内容。",
+    "loadFailed": "无法加载验证，请重试。",
+    "criteria": {
+      "title": "1. 成功标准",
+      "hint": "每条标准是测试者按 1 到 5 打分的陈述。在至少 5 条回答中，真实测试者的平均分达到目标(未设定时为 5 分中的 4 分)即为达成。",
+      "text": "标准 {{number}}",
+      "target": "目标(满分 5)",
+      "add": "添加标准",
+      "remove": "删除标准 {{number}}",
+      "save": "保存标准",
+      "fromPrd": "从 PRD 读取",
+      "reading": "正在读取 PRD…",
+      "replaceConfirm": "用从 PRD 读取的标准替换已保存的标准吗？"
+    },
+    "plan": {
+      "title": "2. 验证计划",
+      "hint": "每条标准的中立问题访谈指南(并为每个画像准备一个追问)，以及在原型上尝试的任务测试脚本。调用一次 AI，或自行编写。",
+      "ai": "用 AI 编写计划",
+      "blank": "自行编写",
+      "writing": "正在编写计划…",
+      "open": "打开计划"
+    },
+    "card": {
+      "title": "3. 真实测试者",
+      "hint": "原型会向测试者显示“告诉我们使用情况”卡片：每个任务的“您能完成这项操作吗？”、难易程度、每条标准的评分以及缺少了什么。他们的回答是客户反馈；图钉仍是图钉。",
+      "task": "任务 {{number}}",
+      "addTask": "添加任务",
+      "removeTask": "删除任务 {{number}}",
+      "open": "在原型中显示卡片",
+      "save": "保存卡片",
+      "live": "卡片已在原型自身的反馈表单上启用(修订 {{revision, number}})。",
+      "closed": "卡片已保存，但未显示。",
+      "stale": "保存卡片后标准或任务已更改：请重新保存。",
+      "newerVersion": "原型的较新版本不显示卡片：保存卡片即可将其移至该版本（此版本上的卡片将关闭）。",
+      "oldWidget": "此原型版本早于卡片功能，其小组件无法显示卡片：请保存其导览或重新构建，然后保存卡片。"
+    },
+    "synthetic": {
+      "title": "画像合成运行",
+      "label": "合成",
+      "hint": "画像在原型界面上试用测试脚本。合成：绝非测试者的回答，也绝不计入标准是否达成。",
+      "run": "用画像运行",
+      "running": "画像正在试用原型…",
+      "lastRun": "最近一次运行于 {{date}}，共 {{personas, number}} 个画像。"
+    },
+    "results": {
+      "title": "结果",
+      "responses": "真实测试者回答：{{n, number}}",
+      "criterion": "标准",
+      "target": "目标",
+      "real": "真实测试者",
+      "status": "状态",
+      "personas": "画像",
+      "average": "{{average}} / 5 ({{n, number}})",
+      "noAnswers": "尚无回答",
+      "met": "已达成",
+      "not_met": "未达成",
+      "not_enough_data": "数据不足",
+      "task": "任务",
+      "rate": "{{percent}}% 能完成 ({{n, number}})",
+      "personasDone": "{{total, number}} 个画像中有 {{completed, number}} 个完成",
+      "ces": "易用度 (CES)：{{n, number}} 位测试者，{{average}} / 7",
+      "missing": "缺少了什么？",
+      "noMissing": "尚无回答。"
+    },
+    "report": {
+      "title": "4. 报告与决策",
+      "hint": "报告仅依据真实测试者评判每条标准，并在旁列出合成运行结果，然后提供预填的决策。摘要调用一次 AI。",
+      "write": "编写报告",
+      "writing": "正在编写报告…",
+      "open": "打开报告",
+      "decide": "创建决策"
+    }
+  },
+  "voice": {
+    "talk": "语音对话",
+    "talkTo": "与 {{name}} 语音对话",
+    "consent": {
+      "title": "与 {{name}} 对话",
+      "transcript": "对话的文字记录会作为本项目的文档保留。音频绝不会被存储。",
+      "synthetic": "{{name}} 使用合成语音：这是根据真实客户评论构建的 AI 画像，而不是客户本人。它说的内容是有待验证的假设，绝不会成为反馈。",
+      "budget": "本月剩余语音时长：{{minutes}} 分钟。每次会话最长 {{session}} 分钟，每分钟约 {{cost}}。",
+      "sessionsToday": "你今天还可以开始的会话数：{{left}}",
+      "language": "语音功能暂不支持你的界面语言。请使用{{supported}}说话，画像会用同一种语言回答。",
+      "headphones": "请使用耳机，以免画像听到自己的声音。",
+      "agree": "我已了解，并同意保留文字记录",
+      "start": "开始对话",
+      "starting": "正在开始…",
+      "cancel": "取消",
+      "loading": "正在检查剩余语音时长…",
+      "loadFailed": "无法检查语音功能是否可用，请重试。",
+      "off": "此部署未开启语音功能。",
+      "noMinutes": "本月的语音时长已用完。",
+      "noSessions": "你今天的语音会话已全部用完。",
+      "errors": {
+        "microphone": "无法使用麦克风。请在浏览器中允许此网站使用麦克风，然后重试。",
+        "rateLimited": "过去一分钟内已开始多次会话。请稍候再试。",
+        "dailyLimit": "你今天的语音会话已全部用完。",
+        "busy": "语音功能繁忙：进行中的对话太多。请几分钟后再试。",
+        "budgetExhausted": "本月的语音时长已用完。",
+        "voiceOff": "此部署未开启语音功能。",
+        "generic": "无法开始会话，请重试。"
+      }
+    },
+    "session": {
+      "title": "正在与 {{name}} 对话",
+      "synthetic": "合成语音",
+      "syntheticNote": "这是根据真实评论发言的 AI 画像，而不是客户本人。它说的任何内容都不会成为反馈，音频也绝不会被存储。",
+      "connecting": "正在连接…",
+      "live": "进行中：随时都可以说话，也可以随时打断画像。",
+      "ending": "正在结束会话…",
+      "you": "你",
+      "interrupted": "已打断",
+      "captions": "实时字幕",
+      "noCaptions": "双方的字幕会显示在这里。",
+      "micLevel": "麦克风音量",
+      "time": "时间：",
+      "cost": "目前费用：",
+      "minutesLeft": "本月剩余分钟数：",
+      "end": "结束",
+      "close": "关闭",
+      "notice": {
+        "timeAlmostUp": "本次会话还剩一分钟。",
+        "budgetAlmostUp": "本月的语音时长即将用完。",
+        "wrappingUp": "时间到了：画像正在道别。"
+      },
+      "ended": {
+        "byPerson": "你结束了会话。",
+        "sessionLimit": "会话已达到时长上限。",
+        "costLimit": "此会话已达到费用上限。",
+        "budget": "本月的语音时长已用完。",
+        "busy": "语音功能目前繁忙。请几分钟后再试。",
+        "error": "会话因出错而停止。",
+        "disconnected": "连接已断开。",
+        "refused": "会话链接已过期或已被使用。请开始新的会话。"
+      },
+      "filing": "正在归档文字记录…",
+      "filed": "文字记录已保存为本项目的文档。",
+      "filedFailed": "无法归档文字记录。",
+      "endFailed": "无法记录会话结束，因此文字记录未归档。",
+      "openTranscript": "打开文字记录",
+      "saveToLibrary": "保存到资料库",
+      "savingToLibrary": "正在保存到资料库…",
+      "savedToLibrary": "已保存到资料库。",
+      "savedToLibraryUnlinked": "已保存到资料库，但未关联到此项目：工作区的资料库暂时无法关联项目。",
+      "libraryFailed": "无法保存到资料库。"
+    },
+    "product": {
+      "consent": {
+        "title": "口头回答",
+        "transcript": "对话的文字记录会作为此项目的来源保存，你回答中的个人数据会被遮盖。音频绝不会被保存。",
+        "interviewer": "由 AI 访谈者大声提问，你为自己的产品作答。它是 AI，不是真人。",
+        "language": "语音功能还不支持你的界面语言。请说{{supported}}，访谈者会跟随你。",
+        "headphones": "请使用耳机，以免访谈者听到自己的声音。",
+        "sourcesFull": "此项目已有 20 个来源，已达上限，因此访谈无法保存为来源。请先删除一个来源，然后再进行访谈。"
+      },
+      "session": {
+        "title": "产品访谈",
+        "badge": "AI 访谈者",
+        "note": "由 AI 提问。你的回答会成为此项目的来源；音频绝不会被保存。",
+        "interviewer": "访谈者",
+        "saving": "正在将你的回答保存为来源…",
+        "saved": "你的回答已保存为此项目的来源。再次提取即可使用。",
+        "savedOverCap": "你的回答已保存为此项目的一个来源。访谈期间添加了来源，项目现在的来源超过 20 个：添加新来源前请先删除一个。",
+        "nothingSaved": "没有说任何内容，因此没有保存任何内容。",
+        "savedFailed": "无法保存你的回答。"
+      }
+    }
   }
 }

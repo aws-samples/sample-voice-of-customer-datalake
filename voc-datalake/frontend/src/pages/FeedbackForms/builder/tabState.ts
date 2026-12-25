@@ -7,7 +7,7 @@ import type { BuilderTab } from './builderPaths'
 import type { FormDraft } from './formDraftContext'
 
 /** The tab a form opens on (UX §1, §3.1): Results for a Live form with responses, Questions otherwise. */
-export function defaultTab(draft: Pick<FormDraft, 'form' | 'meta'>): BuilderTab {
+export function defaultBuilderTab(draft: Pick<FormDraft, 'form' | 'meta'>): BuilderTab {
   return draft.form.enabled && (draft.meta?.response_count ?? 0) > 0 ? 'results' : 'questions'
 }
 

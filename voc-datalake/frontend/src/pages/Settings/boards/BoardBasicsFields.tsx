@@ -9,6 +9,7 @@ import { Copy } from 'lucide-react'
 import { BOARD_LIMITS, isValidSlug } from '../../../api/boardFields'
 import { useCopyToClipboard } from '../../../hooks/useCopyToClipboard'
 import { sharePreview } from './boardDraft'
+import { useCurrentWorkspace } from '../../../workspace/currentWorkspace'
 import type { BoardDraft } from './boardDraft'
 
 type BasicsPatch = Partial<Pick<BoardDraft, 'name' | 'slug' | 'description'>>
@@ -17,6 +18,10 @@ type BasicsPatch = Partial<Pick<BoardDraft, 'name' | 'slug' | 'description'>>
 function ShareLink({ savedUrl, slug }: Readonly<{ savedUrl: string; slug: string | null }>) {
   const { t } = useTranslation('settings')
   const { tryCopy, copiedKey } = useCopyToClipboard()
+  // In a workspace only once the API gives the board its own public page (`share_url` /board/{workspace}/{slug},
+  // 7.515.00): without it, a preview of /board/{slug} would open the deployment's board of that slug.
+  const inWorkspace = useCurrentWorkspace() !== null
+  if (inWorkspace && savedUrl === '') return null
   const preview = slug === null ? savedUrl : sharePreview(savedUrl, slug)
   const changed = savedUrl !== '' && preview !== savedUrl
   const copy = () => { void tryCopy(savedUrl === '' ? preview : savedUrl) }

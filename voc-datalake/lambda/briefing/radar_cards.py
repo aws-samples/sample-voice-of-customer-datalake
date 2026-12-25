@@ -38,6 +38,7 @@ from shared.radar_releases import list_releases
 from shared.radar_store import counter_pk, sum_counter
 from shared.radar_views import compare, configured_category_names, ours_visible, themes
 from shared.source_profiles import load_source_profiles
+from shared.ws_repo import WorkspaceScope
 
 KIND_RELEASE: Final = 'radar_release'
 KIND_COMPLAINTS: Final = 'radar_complaints'
@@ -71,19 +72,21 @@ class RadarRead:
     radar_sources: tuple[str, ...]
 
 
-def effective_brands(aggregates_table: Any, radar_table: Any) -> list[RadarBrand]:
+def effective_brands(aggregates_table: Any, radar_table: Any,
+                     scope: WorkspaceScope | None = None) -> list[RadarBrand]:
     """Every tracked brand. The ONE place the brief learns the brand list.
 
     The stored list (voc-radar ``SETTINGS#radar/brands``) merged with the legacy
-    source-profile brands by key (docs/radar.md). A malformed stored list must not
+    source-profile brands by key (docs/radar.md), both ``scope``'s workspace's (the
+    deployment's without one; the brief passes none yet). A malformed stored list must not
     fail the whole brief: it reads as empty, so only the legacy brands remain.
     """
     try:
-        listed = load_brand_list(radar_table)
+        listed = load_brand_list(radar_table, workspace=scope)
     except ValueError:
         logger.warning('The stored Radar brand list is malformed; the brief uses the legacy profile brands only')
         listed = []
-    return merged_brands(listed, load_source_profiles(aggregates_table))
+    return merged_brands(listed, load_source_profiles(aggregates_table, scope))
 
 
 def visible_brands(brands: Sequence[RadarBrand], scope: CategoryScope) -> list[RadarBrand]:
@@ -143,7 +146,7 @@ def safe_urls(raw: object) -> tuple[str, ...]:
 
 def _new_releases(read: RadarRead, brand: RadarBrand, since: datetime, today: date) -> list[dict[str, Any]]:
     rows = list_releases(read.table, brand.key, today - timedelta(days=RELEASE_QUERY_DAYS), MAX_RELEASES_READ,
-                         brand.citation_match)
+                         brand.citation_match, workspace=None)
     fresh = []
     for row in rows:
         seen = parse_datetime(row.get('first_seen'))
@@ -203,7 +206,7 @@ class ShareShift:
 
 
 def _count(read: RadarRead, brand: str, metric: str, start: date, end: date) -> int:
-    return int(sum_counter(read.table, counter_pk(brand, metric), start, end))
+    return int(sum_counter(read.table, counter_pk(brand, metric), start, end, workspace=None))
 
 
 def share_shift(read: RadarRead, brand: RadarBrand, today: date) -> ShareShift | None:
@@ -223,7 +226,8 @@ def share_shift(read: RadarRead, brand: RadarBrand, today: date) -> ShareShift |
 def _top_complaint(read: RadarRead, brand: str, today: date, scope: CategoryScope,
                    config: Sequence[Mapping[str, Any]]) -> dict[str, Any] | None:
     start = today - timedelta(days=COMPLAINT_WINDOW_DAYS - 1)
-    hate = themes(read.table, brand, start, today, scope)['hate']
+    hate = themes(read.table, brand, start, today, scope,
+                  workspace=None)['hate']  # deployment: `scope` is the category scope; the brief is the deployment's
     if not hate:
         return None
     top = hate[0]
@@ -246,7 +250,7 @@ def complaint_cards(ctx: BriefContext) -> list[BriefCard]:
         return []
     top = max(shifts, key=lambda s: s.shift)
     complaint = _top_complaint(read, top.brand.key, today, ctx.scope,
-                               get_raw_categories_config(ctx.aggregates_table))
+                               get_raw_categories_config(ctx.aggregates_table, workspace=None))
     facts: dict[str, Any] = {
         'brand': top.brand.label, 'brand_key': top.brand.key, 'window_days': COMPLAINT_WINDOW_DAYS,
         'reviews': top.current, 'previous_reviews': top.previous,
@@ -300,12 +304,12 @@ def beats_us_cards(ctx: BriefContext) -> list[BriefCard]:
         return []
     today = _today(ctx)
     start = today - timedelta(days=COMPARE_DAYS - 1)
-    config = get_raw_categories_config(ctx.aggregates_table)
+    config = get_raw_categories_config(ctx.aggregates_table, workspace=None)
     categories = configured_category_names(config)
     best: tuple[Decimal, RadarBrand, list[Mapping[str, Any]]] | None = None
     for brand in _busiest(read, start, today):
         result = compare(read.table, ctx.aggregates_table, brand.key, categories, start, today, ctx.scope,
-                         ours_available=True)
+                         ours_available=True, workspace=None)
         wins = beats_us_rows(result['categories'])
         if wins and (best is None or _lead(wins[0]) > best[0]):
             best = (_lead(wins[0]), brand, wins)

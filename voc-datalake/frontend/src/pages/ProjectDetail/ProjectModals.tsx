@@ -3,16 +3,9 @@
  */
 import { useTranslation } from 'react-i18next'
 import ConfirmModal from '../../components/ConfirmModal/ConfirmModal'
-import DocumentModal from './DocumentModal'
-import type { DocumentEditorProps } from './DocumentModal'
-import { isVersionManagedDocument } from '../../api/documentLineage'
-import { documentRevision } from './documentEdit'
 import ImportPersonaModal from './ImportPersonaModal'
 import CopyPersonasModal from './CopyPersonasModal'
 import PersonaEditModal from './PersonaEditModal'
-import type {
-  ProjectDocument,
-} from '../../api/types'
 import type {
   ProjectPersona,
 } from '../../api/projectTypes'
@@ -23,6 +16,8 @@ interface PersonaEditModalWrapperProps {
   readonly onChange: (p: ProjectPersona | null) => void
   readonly onSave: () => Promise<unknown>
   readonly onClose: () => void
+  /** The persona's voice is editable (a project persona with `features.voice`, 7.69.00). */
+  readonly showVoice?: boolean
 }
 
 export function PersonaEditModalWrapper({
@@ -31,6 +26,7 @@ export function PersonaEditModalWrapper({
   onChange,
   onSave,
   onClose,
+  showVoice,
 }: PersonaEditModalWrapperProps) {
   if (!editingPersona) return null
 
@@ -41,6 +37,7 @@ export function PersonaEditModalWrapper({
       onSave={onSave}
       onClose={onClose}
       isSaving={isSaving}
+      showVoice={showVoice}
     />
   )
 }
@@ -96,44 +93,6 @@ export function CopyPersonasModalWrapper({ showModal, projectId, onClose, onCopi
 }>) {
   if (!showModal) return null
   return <CopyPersonasModal projectId={projectId} onClose={onClose} onCopied={onCopied} />
-}
-
-interface DocumentModalWrapperProps extends DocumentEditorProps {
-  readonly showModal: boolean
-  readonly editingDoc: ProjectDocument | null
-}
-
-export function DocumentModalWrapper({
-  showModal,
-  editingDoc,
-  title,
-  content,
-  isSaving,
-  onTitleChange,
-  onContentChange,
-  onSave,
-  onClose,
-  conflict,
-}: DocumentModalWrapperProps) {
-  if (!showModal && !editingDoc) return null
-
-  return (
-    <DocumentModal
-      // A new key per loaded revision: "Load the latest" reopens the editor on fresh
-      // text, which its unsaved-changes guard must take as the new baseline.
-      key={editingDoc === null ? 'new' : `${editingDoc.document_id}:${documentRevision(editingDoc) ?? 0}`}
-      isEditing={!!editingDoc}
-      title={title}
-      titleReadOnly={editingDoc != null && isVersionManagedDocument(editingDoc)}
-      content={content}
-      isSaving={isSaving}
-      onTitleChange={onTitleChange}
-      onContentChange={onContentChange}
-      onSave={onSave}
-      onClose={onClose}
-      conflict={conflict}
-    />
-  )
 }
 
 interface ConfirmModalWrapperProps {

@@ -2,7 +2,7 @@
  * The Scoring setup: admins edit the workspace metrics (save with base_version, 409 →
  * reload), everyone else reads "How scoring works".
  */
-import { describe, it, expect, vi, beforeAll, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -26,11 +26,9 @@ vi.mock('../../api/prioritizationConfigApi', async (importOriginal) => ({
 import { ScoringSetupButton } from './ScoringSetupButton'
 
 // The dialog and view are lazy-loaded: the FIRST open pays their cold module transform, which on a loaded runner
-// under coverage took longer than a test's own wait (5.60.01). Load both here, under the hook timeout, so every
-// test's `findBy*` measures the open itself.
-beforeAll(async () => {
-  await Promise.all([import('./ScoringSetupDialog'), import('./ScoringSetupView')])
-})
+// under coverage took longer than a test's own wait (5.60.01). Load both with the file's other modules (no hook
+// timeout, which a full run's shared module server outlasted), so every test's `findBy*` measures the open itself.
+await Promise.all([import('./ScoringSetupDialog'), import('./ScoringSetupView')])
 
 const p = (key: string, options?: Record<string, unknown>) =>
   options === undefined ? i18n.t(`prioritization:${key}`) : i18n.t(`prioritization:${key}`, options)
@@ -38,15 +36,16 @@ const p = (key: string, options?: Record<string, unknown>) =>
 const numbered = (n: number, name: string) => new RegExp(`^${String(n)}\\.\\s*${name}$`)
 const STORED: PrioritizationConfig = { axes: DEFAULT_AXES, configVersion: 3, updatedAt: '2026-10-20T10:00:00Z', updatedBy: 'Ana' }
 
-function renderButton(onSaved = vi.fn<() => void>()) {
+function renderButton(onSaved = vi.fn<() => void>(), canEdit = auth.isAdmin) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  render(<QueryClientProvider client={client}><ScoringSetupButton onSaved={onSaved} /></QueryClientProvider>)
+  render(<QueryClientProvider client={client}><ScoringSetupButton canEdit={canEdit} onSaved={onSaved} /></QueryClientProvider>)
   return onSaved
 }
 
-async function openEditor() {
+/** Open the editor; `canEdit`: what the board's answer says (by default, as the admins mock). */
+async function openEditor(canEdit = auth.isAdmin) {
   const user = userEvent.setup()
-  const onSaved = renderButton()
+  const onSaved = renderButton(vi.fn<() => void>(), canEdit)
   await user.click(screen.getByRole('button', { name: p('setup.open') }))
   // The dialog is lazy-loaded on first open, so allow for a cold import under a loaded runner.
   const dialog = await screen.findByRole('dialog', { name: p('setup.title') }, { timeout: 10000 })
@@ -123,6 +122,26 @@ describe('the editor (admins)', () => {
     await user.click(within(dialog).getByRole('button', { name: p('setup.moveDown', { name: p('scores.impact') }) }))
 
     expect(within(dialog).getByRole('heading', { name: numbered(2, p('scores.impact')) })).toBeInTheDocument()
+  })
+})
+
+describe('who is offered the editor: the board\'s own answer, never the admins group', () => {
+  it('opens the editor for a workspace admin outside the admins group, and saves', async () => {
+    auth.isAdmin = false
+    const { user, dialog, onSaved } = await openEditor(true)
+    await user.click(within(dialog).getByRole('button', { name: p('setup.save') }))
+    expect(mockSaveConfig).toHaveBeenCalledWith(expect.any(Array), 3)
+    expect(onSaved).toHaveBeenCalledWith()
+  })
+
+  it('offers only the read-only view to an admins-group member the board does not let save', async () => {
+    auth.isAdmin = true
+    const user = userEvent.setup()
+    renderButton(vi.fn<() => void>(), false)
+    expect(screen.queryByRole('button', { name: p('setup.open') })).toBeNull()
+    await user.click(screen.getByRole('button', { name: p('setup.viewOpen') }))
+    const dialog = await screen.findByRole('dialog', { name: p('setup.viewTitle') }, { timeout: 10000 })
+    expect(within(dialog).queryByRole('button', { name: p('setup.save') })).toBeNull()
   })
 })
 

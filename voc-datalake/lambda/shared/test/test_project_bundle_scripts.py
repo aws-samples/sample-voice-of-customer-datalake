@@ -37,6 +37,8 @@ SRC_API = 'https://abcdefghij.execute-api.us-east-1.amazonaws.com/v1'
 TGT_API = 'https://klmnopqrst.execute-api.us-east-1.amazonaws.com/v1'
 SUBMIT_URL = f'{SRC_API}/feedback-forms/{FORM_ID}/submit'
 AVATAR_KEY = f'avatars/{PERSONAS[0]}/0123abcd.png'
+# A prototype draft (docs/prototype-builder.md, part 2): never in a bundle.
+DRAFT_KEY = f'prototypes/{PID}/drafts/job_0123456789abcdef.html'
 OWNER, EDITOR, GONE = 'sub-src-owner', 'sub-src-editor', 'sub-src-gone'
 
 
@@ -119,6 +121,7 @@ def _seed_source(projects: Any, aggregates: Any, s3: Any) -> None:
     aggregates.put_item(Item={'pk': f'PINS#{FORM_ID}', 'sk': 'PIN#pin_1', 'comment': 'Button is hidden'})
     s3.put_object(Bucket='src-bucket', Key=f'prototypes/{PID}/{PROTO_ID}.html', ContentType='text/html',
                   Body=f'<script>{json.dumps(SUBMIT_URL)}</script>'.encode(), Metadata={'pin-submit-url': SUBMIT_URL})
+    s3.put_object(Bucket='src-bucket', Key=DRAFT_KEY, ContentType='text/html', Body=b'<html>draft</html>')
     s3.put_object(Bucket='src-bucket', Key=f'projects/{PID}/product_docs/raw/brief.pdf', Body=b'%PDF')
     s3.put_object(Bucket='src-bucket', Key=AVATAR_KEY, Body=b'png', Metadata={'project-id': PID})
 
@@ -179,6 +182,18 @@ class TestRoundTrip:
         assert 'DOCSHARE#' not in exported
         assert OTHER_PID not in exported
 
+    def test_export_carries_the_product_proposals_but_not_the_extract_lock(self, world):
+        pk = f'PROJECT#{PID}'
+        world['tables']['src-p'].put_item(Item={'pk': pk, 'sk': 'PRODUCT_PROPOSAL#20261126T120000000000Z#a1b2c3',
+                                                'status': 'open', 'created_by': {'sub': 'sub-src-owner'}})
+        world['tables']['src-p'].put_item(Item={'pk': pk, 'sk': 'PRODUCT_EXTRACT', 'lock_id': 'lock-1'})
+        assert _export(world, PID) == 0
+        exported = (world['bundle'] / 'items.jsonl').read_text()
+        assert 'PRODUCT_PROPOSAL#20261126T120000000000Z#a1b2c3' in exported
+        assert ('PRODUCT_EXTRACT' in exported, 'lock-1' in exported) == (False, False)
+        manifest = json.loads((world['bundle'] / 'manifest.json').read_text())
+        assert manifest['projects'][0]['skipped_credentials'] == 2
+
     def test_import_carries_every_row_type_and_object_with_subs_and_bucket_remapped(self, world):
         _export(world, PID)
         assert _import(world) == 0
@@ -201,6 +216,43 @@ class TestRoundTrip:
         assert sorted(_target_keys(world)) == sorted(
             [AVATAR_KEY, f'prototypes/{PID}/{PROTO_ID}.html', f'projects/{PID}/product_docs/raw/brief.pdf'])
 
+    def test_import_lists_each_imported_series_in_the_deployments_series_registry(self, world):
+        """7.48.00 (3g-d): an erasure by email finds a deployment's comment partitions through COMMENT_SERIES_IDS, so
+        an imported thread's series is listed before the threads are written; a row already there is kept."""
+        _export(world, PID)
+        assert _import(world) == 0
+        listed = _partition(world['tables']['tgt-p'], 'COMMENT_SERIES_IDS')
+        assert [(row['sk'], row['project_id'], row['series_id']) for row in listed] == [
+            (f'{PID}#{SERIES}', PID, SERIES)]
+
+    def test_import_lists_the_project_in_the_deployments_project_registry(self, world):
+        """7.48.00 (3g-d): an erasure by email finds a deployment's projects, a deleted one too, through PROJECT_IDS,
+        so an imported project is listed (with its META's created_at, else the import's time) before its rows are
+        written."""
+        _export(world, PID)
+        assert _import(world) == 0
+        [listed] = _partition(world['tables']['tgt-p'], 'PROJECT_IDS')
+        assert (listed['sk'], sorted(listed), bool(listed['created_at'])) == (PID, ['created_at', 'pk', 'sk'], True)
+
+    def test_an_imported_series_already_listed_keeps_its_row(self, world):
+        _export(world, PID)
+        kept = {'pk': 'COMMENT_SERIES_IDS', 'sk': f'{PID}#{SERIES}', 'project_id': PID, 'series_id': SERIES,
+                'listed_at': 'earlier'}
+        world['tables']['tgt-p'].put_item(Item=kept)
+        assert _import(world) == 0
+        assert _partition(world['tables']['tgt-p'], 'COMMENT_SERIES_IDS') == [kept]
+
+    def test_a_prototype_draft_is_in_no_bundle(self, world):
+        assert _export(world, PID) == 0
+        bundle = world['bundle']
+        written = [path.relative_to(bundle).as_posix() for path in bundle.rglob('*') if path.is_file()]
+        # The live prototype beside it is carried (objects sit at their source key under objects/).
+        assert f'objects/prototypes/{PID}/{PROTO_ID}.html' in written
+        assert [path for path in written if '/drafts/' in path] == []
+        carried = [json.loads(line)['key'] for line in (bundle / 'objects.jsonl').read_text().splitlines()]
+        assert f'prototypes/{PID}/{PROTO_ID}.html' in carried
+        assert DRAFT_KEY not in carried
+
     def test_the_prototype_pin_url_points_at_the_target_api(self, world):
         _export(world, PID)
         _import(world)
@@ -217,6 +269,74 @@ class TestRoundTrip:
         out = capsys.readouterr().out
         assert 'member gone@example.com is not in the target pool' in out
         assert 'dry run' in out
+
+
+def _manifest(world: dict[str, Any]) -> dict[str, Any]:
+    return json.loads((world['bundle'] / 'manifest.json').read_text())
+
+
+class TestDocumentSections:
+    """docs/prototype-builder.md part 4: the manifest counts documents per section; the rows are as stored."""
+
+    def test_a_project_without_documents_counts_zero_in_every_section(self, world):
+        pk = f'PROJECT#{OTHER_PID}'
+        world['tables']['src-p'].put_item(Item={'pk': pk, 'sk': 'PERSONA#p1', 'persona_id': 'p1'})
+        assert _export(world, OTHER_PID) == 0
+        assert _manifest(world)['projects'][0]['document_sections'] == {
+            'prd': 0, 'prfaq': 0, 'prototypes': 0, 'documents': 0}
+
+    def test_each_document_row_counts_in_its_section_and_nothing_else_does(self, world):
+        pk = f'PROJECT#{PID}'
+        for sk, document_type in (('PRFAQ#f1', 'prfaq'), ('DOC#c1', 'custom'), ('DOC#d1', 'decision'),
+                                  ('RESEARCH#r1', 'research'), ('PRODUCT_REPORT#p1', 'product_report'),
+                                  ('DOC#u1', 'a_type_added_later'), ('PRODUCT_DOC#x1', 'prd'),
+                                  ('PERSONA#x', 'prototype')):
+            world['tables']['src-p'].put_item(Item={'pk': pk, 'sk': sk, 'document_id': sk.split('#')[1],
+                                                    'document_type': document_type})
+        assert _export(world, PID) == 0
+        # The DOCUMENT_VERSIONS allocation (document_type prd), the product doc and the persona are not documents.
+        assert _manifest(world)['projects'][0]['document_sections'] == {
+            'prd': 1, 'prfaq': 1, 'prototypes': 1, 'documents': 5}
+        assert list(_manifest(world)['projects'][0]['document_sections']) == [
+            'prd', 'prfaq', 'prototypes', 'documents']
+
+    def test_a_legacy_row_with_no_type_counts_in_its_sort_keys_section(self, world):
+        """A managed row awaiting the metadata backfill (no `document_type`), as the project read lists it."""
+        pk = f'PROJECT#{OTHER_PID}'
+        for sk in ('PRD#j', 'PROTOTYPE#k', 'PRFAQ#l', 'DOC#m'):
+            world['tables']['src-p'].put_item(Item={'pk': pk, 'sk': sk, 'document_id': sk.split('#')[1]})
+        assert _export(world, OTHER_PID) == 0
+        assert _manifest(world)['projects'][0]['document_sections'] == {
+            'prd': 1, 'prfaq': 1, 'prototypes': 1, 'documents': 1}
+
+    def test_the_rows_are_exported_as_stored(self, world):
+        assert _export(world, PID) == 0
+        summary = _manifest(world)['projects'][0]
+        lines = [json.loads(line) for line in (world['bundle'] / 'items.jsonl').read_text().splitlines()]
+        assert len(lines) == summary['rows']
+        codec = sys.modules['project_bundle.codec']
+        stored = {(r['pk'], r['sk']): r for name in ('src-p', 'src-a') for r in _rows(world['tables'][name])}
+        for line in lines:
+            item = codec.decode(line['item'])
+            assert 'section' not in item
+            assert item == stored[(item['pk'], item['sk'])]
+
+    def test_a_bundle_without_the_counts_still_imports(self, world):
+        """A bundle written before the counts: the importer never reads them."""
+        _export(world, PID)
+        manifest_path = world['bundle'] / 'manifest.json'
+        manifest = json.loads(manifest_path.read_text())
+        for summary in manifest['projects']:
+            del summary['document_sections']
+        manifest_path.write_text(json.dumps(manifest))
+        assert _import(world) == 0
+        assert world['tables']['tgt-p'].get_item(Key={'pk': f'PROJECT#{PID}', 'sk': f'PRD#{PRD_ID}'}).get('Item')
+
+    @pytest.mark.usefixtures('scripts')
+    def test_the_document_rows_are_the_ones_the_project_read_lists(self):
+        from shared.deleted_sources import DOCUMENT_SORT_KEY_PREFIXES
+
+        assert sys.modules['project_bundle.exporter'].DOCUMENT_SORT_KEY_PREFIXES == DOCUMENT_SORT_KEY_PREFIXES
 
 
 class TestRefusals:
@@ -239,6 +359,28 @@ class TestRefusals:
         _export(world, PID)
         assert _import(world, '--owner-email', 'nobody@example.com') == 2
         assert 'matches no single user' in capsys.readouterr().out
+
+    @pytest.mark.usefixtures('scripts')
+    def test_a_verification_fixtures_id_is_refused_unless_new_ids_remaps_it(self):
+        """7.93.00 (3g-d2): the retention worker's gap check passes a project of the verification fixture provider's
+        exact id shape (shared/project_writes.py ``is_verification_fixture_project``), so no import may write one."""
+        importer, remap = sys.modules['project_bundle.importer'], sys.modules['project_bundle.remap']
+        reserved = f'proj_vf_{"a" * 24}'
+        assert 'reserved for the verification fixture' in str(importer.reserved_id_refusal(reserved))
+        assert '--new-ids' in str(importer.reserved_id_refusal(reserved))
+        assert importer.reserved_id_refusal(PID) is None
+        assert importer.reserved_id_refusal(remap.new_id_map([], reserved, workspace=None)[reserved]) is None
+        source = Path(str(importer.__file__)).read_text(encoding='utf-8')
+        assert 'refusal := reserved_id_refusal(plan.project_id)' in source
+
+    @pytest.mark.usefixtures('scripts')
+    def test_the_exporter_refuses_a_workspace(self):
+        """7.99.00 (3h-S1): a bundle holds the deployment's projects; a workspace given to the exporter is refused
+        before any key is built or any table is reached (the importer takes one with --workspace, 8.00.00)."""
+        remap, exporter = sys.modules['project_bundle.remap'], sys.modules['project_bundle.exporter']
+        with pytest.raises(remap.WorkspaceRefusedError, match='deployment'):
+            exporter.Exporter(object(), object(), workspace=object())
+        remap.deployment_only(None)
 
     def test_an_existing_project_id_is_refused_without_new_ids(self, world, capsys):
         world['tables']['tgt-p'].put_item(Item={'pk': f'PROJECT#{PID}', 'sk': 'META', 'status': 'deleted'})
@@ -289,6 +431,10 @@ class TestNewIds:
         prd = next(r for r in rows if r['sk'].startswith('PRD#'))
         assert prd['document_id'] == versioned_document_id(new_pid, 'prd', 'alloc_1')
         assert any(r['pk'] == f'DCOMMENTS#{new_pid}#{series_id(new_pid, "prd", "Checkout PRD")}' for r in rows)
+        # The series registry names the rewritten series (7.48.00).
+        assert [r['sk'] for r in rows if r['pk'] == 'COMMENT_SERIES_IDS'] == [
+            f'{new_pid}#{series_id(new_pid, "prd", "Checkout PRD")}']
+        assert [r['sk'] for r in rows if r['pk'] == 'PROJECT_IDS'] == [new_pid]
         proto = next(r for r in rows if r['sk'].startswith('PROTOTYPE#'))
         assert proto['source_document_id'] == prd['document_id']
         form = world['tables']['tgt-a'].get_item(Key={'pk': 'FEEDBACK_FORM', 'sk': f'FORM#{pin_form_id(proto["document_id"])}'})
@@ -315,3 +461,109 @@ class TestPieces:
         fixed = _remap().fix_legacy_assignment({'sk': 'LEGACY_ASSIGNMENT#PRD#abc#old', 'source_document_sk': 'PRD#d2'})
         assert fixed['sk'].startswith('LEGACY_ASSIGNMENT#PRD#abc#')
         assert not fixed['sk'].endswith('#old')
+
+
+class TestTheRegistryRowsOfAPlainImport:
+    """A plain import needs Python 3.12 and boto3 only (docs/project-export.md): its registry puts are boto3's own,
+    their rows the shared builders', and they come before any object or row of the project (7.48.00)."""
+
+    def test_the_rows_are_the_ones_the_stores_put(self, world):
+        from shared.document_comments import list_deployment_series
+        from shared.project_writes import register_deployment_project
+
+        importer = sys.modules['project_bundle.importer']
+        projects = world['tables']['tgt-p']
+        importer.list_imported_project(projects, 'proj_imported_0001', '2026-01-01T00:00:00+00:00')
+        register_deployment_project(world['tables']['src-p'], 'proj_imported_0001', '2026-01-01T00:00:00+00:00')
+        thread = {'pk': f'DCOMMENTS#proj_imported_0001#{SERIES}', 'sk': 'C#dc_1'}
+        importer.list_copied_series(projects, [thread], listed_at='2026-01-02T00:00:00+00:00')
+        list_deployment_series(world['tables']['src-p'], 'proj_imported_0001', SERIES)
+
+        def registries(table: Any) -> list[dict[str, Any]]:
+            return [row for row in _rows(table) if row['pk'] in ('PROJECT_IDS', 'COMMENT_SERIES_IDS')]
+
+        imported, stored = registries(projects), registries(world['tables']['src-p'])
+        assert sorted(sorted(row) for row in imported) == sorted(sorted(row) for row in stored)
+        assert [{k: v for k, v in row.items() if k != 'listed_at'} for row in sorted(imported, key=str)] == [
+            {k: v for k, v in row.items() if k != 'listed_at'} for row in sorted(stored, key=str)]
+
+    def test_a_row_already_there_is_kept(self, world):
+        importer = sys.modules['project_bundle.importer']
+        kept = {'pk': 'PROJECT_IDS', 'sk': PID, 'created_at': 'earlier'}
+        world['tables']['tgt-p'].put_item(Item=kept)
+        importer.list_imported_project(world['tables']['tgt-p'], PID, 'later')
+        assert _partition(world['tables']['tgt-p'], 'PROJECT_IDS') == [kept]
+
+    def test_the_registry_rows_go_before_the_objects(self, world):
+        _export(world, PID)
+        importer_module = sys.modules['project_bundle.importer']
+        seen: list[int] = []
+        real = importer_module.Importer.write
+
+        def noted(self: Any, plan: Any) -> None:
+            put_object = self.s3.put_object
+
+            def first_put(**kwargs: Any) -> Any:
+                seen.append(len(_partition(world['tables']['tgt-p'], 'PROJECT_IDS')))
+                return put_object(**kwargs)
+
+            self.s3 = type('S3', (), {'put_object': staticmethod(first_put)})()
+            real(self, plan)
+
+        with pytest.MonkeyPatch.context() as patch:
+            patch.setattr(importer_module.Importer, 'write', noted)
+            assert _import(world) == 0
+        assert seen
+        assert all(count == 1 for count in seen)
+
+    def test_the_plain_path_imports_no_lambda_dependency(self, tmp_path):
+        """In a fresh interpreter with the Lambda dependencies refused (powertools, shared/aws.py, shared/logging.py),
+        the importer's registry puts run, and the only modules of shared/ loaded are project_keys and its stdlib
+        helpers."""
+        import subprocess
+
+        probe = tmp_path / 'probe.py'
+        probe.write_text(PLAIN_PATH_PROBE)
+        scripts_dir = repo_root() / 'scripts'
+        done = subprocess.run(  # noqa: S603 (this interpreter, a fixed program)
+            [sys.executable, '-I', str(probe), str(scripts_dir)], capture_output=True, text=True, timeout=60,
+            check=False)
+        assert (done.returncode, done.stderr) == (0, '')
+        assert json.loads(done.stdout) == {
+            'puts': 2, 'shared': ['shared', 'shared.digests', 'shared.project_keys', 'shared.review_share_audience',
+                                  'shared.scoped_keys']}
+
+
+PLAIN_PATH_PROBE = """
+import importlib.abc
+import json
+import sys
+
+REFUSED = ('aws_lambda_powertools', 'shared.aws', 'shared.logging', 'shared.project_writes',
+           'shared.document_comments')
+
+
+class Refuse(importlib.abc.MetaPathFinder):
+    def find_spec(self, name, path=None, target=None):
+        if name in REFUSED or name.startswith(REFUSED[0] + '.'):
+            raise ImportError(f'{name} is a Lambda dependency')
+        return None
+
+
+sys.meta_path.insert(0, Refuse())
+sys.path.insert(0, sys.argv[1])
+from project_bundle import importer
+
+
+class Table:
+    puts = 0
+
+    def put_item(self, **kwargs):
+        Table.puts += 1
+
+
+table = Table()
+importer.list_imported_project(table, 'proj_plain_0001', '2026-01-01T00:00:00+00:00')
+importer.list_copied_series(table, [{'pk': 'DCOMMENTS#proj_plain_0001#ser_' + 'a' * 24, 'sk': 'C#dc_1'}])
+print(json.dumps({'puts': Table.puts, 'shared': sorted(n for n in sys.modules if n.split('.')[0] == 'shared')}))
+"""

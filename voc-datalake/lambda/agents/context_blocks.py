@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from agents import principal
+from agents import principal, store
 from shared.aws import get_dynamodb_resource
 from shared.company_context import company_context_block as _company_context_block
 from shared.company_context import design_system_block as _design_system_block
@@ -45,14 +45,18 @@ def _aggregates_table() -> Any:
 def company_context() -> str:
     """The ``<company_context>`` block (vision + objectives), or ''.
 
-    Agents act as a principal, not a person, so no personal context (``sub``) is added.
+    Agents act as a principal, not a person, so no personal context (``sub``) is added. The run's own scope's (W1,
+    7.617.00: a workspace's run reads its workspace's, ``store.bound_scope``).
     """
-    return _safe(lambda: _company_context_block(_aggregates_table()))
+    return _safe(lambda: _company_context_block(_aggregates_table(), workspace=store.bound_scope()))
 
 
 def design_system() -> str:
-    """The ``<design_system>`` block (tokens, guidelines, reference summaries), or ''."""
-    return _safe(lambda: _design_system_block(_aggregates_table()))
+    """The ``<design_system>`` block (tokens, guidelines, reference summaries), or ''.
+
+    The run's own scope's, as the company context (W1).
+    """
+    return _safe(lambda: _design_system_block(_aggregates_table(), workspace=store.bound_scope()))
 
 
 def memories(claims: dict[str, str], query: str, project_id: str | None = None) -> str:

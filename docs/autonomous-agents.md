@@ -11,33 +11,46 @@ The crew model follows KiroCrew: a **conductor** decides and verifies but never 
 (worker, reviewer, persona) are Bedrock tool loops with their own transcript, and they talk only through the
 conductor (`[sent by conductor]` envelopes). Default models: conductor and final reviewer Claude Opus 5.5, workers
 and personas Claude Sonnet 5.5. Each is overridable per surface (`agent_orchestrator`, `agent_worker`,
-`agent_reviewer`, `agent_persona`) in Administration → AI models (`/admin?tab=ai`), and per agent.
+`agent_reviewer`, `agent_persona`) in Administration → AI models (`/admin/ai`), and per agent (an agent's own
+override names a Claude model). A surface may also pick one of the deployment's own models that declares it
+(`-c customModels`, [deployment.md](deployment.md#bring-your-own-model--c-custommodels)).
 
 ## Using agents
 
-Open the agents page from the sidebar (`/agents`, titled **Autonomous agents**). It lists the agents you can see,
-each with its status and its spend (scheduled runs today, model calls this month); a run that waits for a person
-shows **Needs your decision**. Administrators also get **New agent**, an **Agents** / **Workflows** switch for the
-workflow library, and Rename and Delete on each row. The **Plans** section lists the multi-step requests you
-approved in the AI assistant ([plan mode](assistant-plan-mode.md)).
+Open **Agent orchestration** from the sidebar (`/agents`). Its tabs, in their order, are paths:
+**Automations** `/agents` · **Runs** `/agents/runs` (with how many runs wait for a person) · **Skills** `/agents/skills`
+(with how many versions wait for review) · **Spend** `/agents/spend` · **Flows** `/agents/workflows` · **Registry**
+`/agents/registry` (Quality gates is its filter) · **Connections** `/agents/connections`. Runs, Skills, Spend, Registry
+and Connections are an administrator's, while the engineering agents are on; anyone else sees Automations only, read
+only.
 
-An agent's page has an **Enabled** switch and these tabs:
+**Automations** lists the automations you can see in two groups, Engineering first (for an administrator with the
+engineering agents on), then Product, above a **Needs you** strip (a last run waiting for a decision, skill versions
+waiting for review). Each row has one state chip (Needs setup, Can't run, Paused, Ready or Enabled), "N to fix" when a
+check a run needs does not pass, its last run, its usage (an engineering automation's month against its flow's
+budget, a product one's model calls), at most one button (its state's action: Set up, Fix, Resume, Enable, Run now or
+Review) and a ⋯ menu (Open, Edit settings, Change setup…, Rename…, Pause or Resume, Turn off, Run now, All runs,
+Delete…). An engineering automation is set up in the **Set up drawer** (a side sheet: its repository, language,
+monthly budget and readiness; Save while a check holds Enable, Save and enable once nothing does). Administrators
+also get **New automation** (a product automation, created off). Your assistant plans
+([plan mode](assistant-plan-mode.md)) are under Runs, or under Automations for whoever has no Runs tab.
+
+An automation's page has its state chip, its state's one action and a ⋯ menu (Pause or Resume, Turn off, Run now,
+Change setup…, Rename…, Archive…), and these tabs (Runs opens first once it has run, Settings before):
 
 | Tab | What you set or see |
 |---|---|
-| Settings | name, description, workflow, output visibility (private or public), scope (all reviews, or chosen categories and subcategories) |
-| Triggers | up to 5 triggers (below) |
-| Personas | up to 6 fixed personas picked from projects, and whether the agent may generate new personas when none fit |
-| Instructions | free-text instructions (up to 8,000 characters) that reach every writing step |
-| Models | a model per role (planner, worker, reviewer, persona), overriding the deployment default |
-| Budget | scheduled runs per day (at most 2), model calls per run (10–500, default 150), monthly model-call cap (default 5,000, or none) |
-| Workflow | the agent's workflow in the editor (below) |
 | Runs | each run's journal, what it produced, and the decision a paused run needs ([below](#when-a-run-needs-a-human)) |
+| Triggers | up to 5 triggers (below) |
+| Settings | name, description, workflow, output visibility (private or public), scope (all reviews, or chosen categories and subcategories), and free-text instructions (up to 8,000 characters) that reach every writing step |
+| Personas | (a product automation's) up to 6 fixed personas picked from projects, and whether the agent may generate new personas when none fit |
+| Flow | the flow it runs, read only (a flow may be shared): **Edit in Flows** opens its page, **Run another flow** points the automation at another flow of its kind from its next run |
+| Budget (& models) | scheduled runs per day (at most 2), model calls per run (10–500, default 150), monthly model-call cap (default 5,000, or none); a product automation's model per role (planner, worker, reviewer, persona) too, overriding the deployment default |
 
 A new agent is created **disabled** with its own editable copy of the "Reviews → Prototype" workflow. It never runs,
 and costs nothing, until an administrator enables it. **Run now** starts a run at once.
 
-## Default agent
+## Default agents
 
 Every deployment starts with one agent, **Autonomous Product** ("Turns recurring review problems into a PR/FAQ,
 PRD and prototype"). It is created the first time an admin opens the agents list (`GET /agents`; a non-admin
@@ -53,17 +66,358 @@ included, is `skipped` and gets nothing. Archiving the default agent never bring
 `state: failed`, so the next admin listing tries again; the listing itself still answers. A `seeding` claim
 older than 15 minutes counts as abandoned and is taken over. Code: `lambda/shared/agent_seed.py`.
 
+With the engineering agents on (the default; `-c engineeringAgents=false` turns them off) the same listing also
+seeds the [engineering agents](#engineering-agents), each under a marker of its own (`AGENTSEED#issue-triage`,
+`AGENTSEED#bug-fixer` and `AGENTSEED#feature-builder` / `META`, the same claim, states and stale-claim rule), so a
+deployment that has run for a while gets each once on upgrade. They are built from the orchestration templates'
+automations (`voc-datalake/templates/orchestration/automations/`). A marker is `skipped` when an active agent of that
+name already exists (one an admin made is never doubled); archiving or deleting a seeded one never brings it back.
+With the module off they are not seeded and the page does not mention them. Each is created **disabled**, with its
+own editable copy of its engineering flow (visible and editable in the Flows tab like any workflow) carrying a
+starting monthly budget of $50 (each automation template's `budget.monthly_usd`, changed in Set up or in the flow):
+
+| Agent | Works on | Workflow | Triggers |
+|---|---|---|---|
+| **Issue triage** | any labelled issue | *Issue triage* (classify, locate): the issue's kind, severity, code involved and acceptance criteria, commented and labelled on the issue and kept as its trusted triage row | `github_issue` at its `triage` stage (label `voc-agent`, any kind, its own claim); no reviews trigger, no schedule |
+| **Bug fixer** | `feedback_type` `bug` | *Bug hunt and fix*, to a pull request that says `Fixes #N` (ready for review unless the flow says `pr: draft`; a person approves and merges) | `github_issue` (label `voc-agent`, `requires_triage: bug`: an issue triaged as a bug while Issue triage watches the connection, else one classified as a bug), `new_reviews` (5 bug reports, 24 h cooldown); no schedule |
+| **Feature builder** | `feedback_type` `feature_request` | *Feature from an issue or a PRD*, to a pull request (ready for review unless the flow says `pr: draft`) | `github_issue` (label `voc-agent`, `requires_triage: feature`: an issue triaged as a feature while Issue triage watches the connection, else one classified as a feature request), `new_reviews` (10 feature requests, 24 h cooldown); and **Build from this PRD** on a project's PRD (a Run now with the PRD's ids) |
+
+Each runs at most once a day by default, scopes all reviews, has no instructions, and needs a repository connection and
+a language before it can be enabled (their card says so, on the Agents list for an administrator too:
+**Set up**, or **Connect a repository first**). The Agents list (`GET /agents`) shows the agents that are not
+engineering agents by name, then the engineering ones: these three first, in the loop's order of this table and the
+setup guide (each found by its seeded name), then any other by name.
+
+**To enable Bug fixer** (Feature builder alike, with feature requests; the [setup guide](#setup-guide) walks
+these steps, with Issue triage first):
+
+1. **Connect the repository** with the deployment's GitHub App: Agents → Connections, make the App and install it on
+   the repository ([A GitHub App in two clicks](autonomous-engineering.md#a-github-app-in-two-clicks-74500)). Each
+   installed repository becomes a connection whose row carries `repository_private` as GitHub says, which decides the
+   `github_issue` label rule below. A connection saved with a pasted token says nothing of it and is taken as public.
+2. **Attest its CI** on the connection (the broker serves no push or pull request until then).
+3. **Ingest its issues**: the [GitHub Issues source](github-issues.md#signing-in-with-a-github-app-74500),
+   deployment-wide (Administration → Sources → Source settings, its Deployment scope `/admin/sources/plugins?scope=deployment`,
+   for a platform admin from any address; outside any workspace the page is the deployment's), with the
+   repository listed and **Sign in with** → GitHub App, that App, in place of a fine-grained token (each run then reads with installation
+   tokens of `{issues: read, metadata: read}` alone). A pasted token still works.
+4. **Set up** on Bug fixer's card (on the Agents list or its page): the connection, the language and the monthly budget ($50 prefilled), then
+   **Enable**. It runs as you from then. Enable checks first what a run needs (the connection, the CI
+   attestation, an image for the language, Bedrock access to every model its flow runs on, the budget and your stored
+   way of working: AI-assisted or AI-driven for a flow that pushes), and answers 409 naming each that fails;
+   `GET /agents/engineering/readiness?automation=<agent id>` lists every check, the advisory ones too
+   ([autonomous-engineering.md](autonomous-engineering.md#readiness-75000)); the Set up dialog asks it of the
+   connection and language you selected (`&connection=<id>&language=<language>`), before anything is saved.
+5. **Label an issue** `voc-agent`. Once the source has ingested it, the next heartbeat (every 15 minutes) starts one
+   run on it. On a public repository the label is the only way in; on a private one (`repository_private`) the
+   trigger may also take a trusted author's issue (`trusted_authors`, off as seeded) or, with its label cleared, any
+   issue.
+
+## Engineering agents
+
+An agent with `engineering` settings runs an engineering flow (`voc-workflow/2`) on a repository,
+through voc-engineering-start (docs/autonomous-engineering.md, "How a flow starts"), instead of the agents' runtime.
+Only where the module is on, and for administrators only: any other caller, a delegated credential included, never
+lists or reads one (404).
+
+- **Settings** (`engineering`, an editable field): `{connection, language, feedback_type}`. `connection` names a
+  stored, not removed repository connection (Agents → Connections), `language` one of the runtime's toolchains
+  (`python`, `node`, `rust`, `java`), `feedback_type` what the agent works on, `bug` (the default) or
+  `feature_request`. The connection and language may be empty while the agent is disabled; refused with 400 when the
+  module is off, the connection is not stored, or the language has no image. An engineering agent's workflow must be
+  an engineering flow, and an agents workflow's agent has no `engineering` settings (400 either way): the two kinds
+  of agent never mix their workflows.
+- **Enabling** needs the connection, the language and the flow's monthly budget (`budget.monthly_usd`, 400 "set the
+  agent up first" otherwise), and the readiness checks a run needs (409 `{error, checks}` otherwise:
+  [Readiness before Enable](#readiness-before-enable)). The administrator who enables it is who it runs as from then (`owner_sub`,
+  `owner_username`; `owner_sub` is never set by hand on an engineering agent): their way of working is the dial its
+  pushes follow, and the heartbeat re-checks in Cognito before each start that they are still an enabled admin of the
+  same account (else the agent skips with `owner_not_admin`). A run of a flow that pushes on a fine-grained token
+  that expired, or is not set, is refused before anything is written: the tick skips with `token_expired` until the
+  token's owner replaces it (Agents → Connections).
+- **Instructions** at most 300 characters: they become the trusted start of the run's goal, followed by one sentence
+  the server writes from numbers and names only ("Fix the bug reported in issue #7 of owner/name.", "Hunt the defects
+  behind 12 bug reports in all reviews.", "Build the feature the PRD … of project … describes."); never an issue's or a
+  review's text (the run's agents read the issue's thread through the broker). A goal over 500 characters is refused,
+  never cut.
+- **Budget**: runs per day 0-5 (default 1); what a run may spend is its flow's monthly budget, the hard cap forced on
+  every run of it (capped at what is left of the flow's month even with the administrators' hard cap off), and the
+  per-run caps ($50, 10 million tokens, 100 tasks by default).
+- **Runs**: one active run per agent, the lock held while the engineering run is live (active, or waiting for a person);
+  the heartbeat reads the engineering run's `META` and ends the agent's run when it ends (done → completed, failed,
+  stopped → cancelled), for a disabled agent too. The agent's run row has `kind: engineering`, its
+  `engineering_run_id` (the run monitor's), and what it started from (`issue`, `prd`, `feedback_count`). Cancelling it
+  from the agent's page answers 409; its Runs tab shows the run monitor's own **Stop** while the run is
+  live (`POST /agents/engineering/{run_id}/stop`, below), which ends the engineering run, and the API then ends the
+  agent's run at once (cancelled, its lock released: the agent may run again without waiting for the heartbeat). **Run now** (`POST /agents/{id}/run`, an
+  administrator acting for themselves) takes `{issue}` (rerun an issue, the only way to), `{prd: {project_id,
+  document_id}}` (a feature agent) or nothing (a bug agent's hunt); a feature agent needs one of the two. Its run's
+  actor is the administrator who pressed it. The PRD is one of the deployment's own projects' (its
+  `PROJECT#{id}` `META`, not being deleted): a workspace's project, no project or one being deleted is 404 and nothing
+  starts, for a Run now and a run request alike.
+- **Only the engineering scope's feedback** starts a run (D8). The engineering agents and their runs are the
+  deployment's, or, once a deployment is redeployed with `-c engineeringWorkspace=<id>` at the migration's cut-over
+  ([multi-workspace.md](multi-workspace.md#the-project-plan-phase-3)), the default workspace's
+  (`shared/agent_runs_scope.py` `runs_workspace`). Anywhere else an agent with `engineering` settings is refused (400) and an engineering flow
+  (409), the agents routes list them only in that scope, and an `/agents/engineering/*` route that does not work per
+  workspace answers 409 to a request naming another workspace. A workspace's own product
+  agents and workflows are its own (`WS#{ws}#…` rows): the web app's agents calls name the current workspace when it
+  holds its own data or the deployment has moved into default, and the deployment's scope otherwise
+  (`frontend/src/workspace/agentsCallScope.ts`). "Build from this PRD" is not offered inside a workspace, and a run on a
+  PRD builds only one of the deployment's own projects. An engineering agent's Settings say "Runs on the deployment's
+  feedback".
+- The assistant's agent tools have no engineering field, and every agent write is an administrator's acting for
+  themselves, so no delegated credential sets or changes one.
+- **Readiness**: before Enable, each check with its fix and doc link; Enable waits while a required one
+  does not pass ([Readiness before Enable](#readiness-before-enable)).
+
+## Setup guide
+
+For administrators where the engineering agents are on. **Setup guide · N of M done** in the Agents header
+(`/agents/setup`, beside **New automation**) walks the deployment through the autonomous bug loop, in the owner's
+recommended order. Each step is a path, `/agents/setup/<step>`, so Back walks them; `/agents/setup` opens the step it
+recommends (the first one neither done nor skipped).
+
+| Step | What it sets up | Done when |
+|---|---|---|
+| 0. Prerequisites | GitHub connected with the deployment's GitHub App in two clicks (Agents → Connections), the repository's CI points attested on its connection, and its issues ingested: the GitHub Issues source for the whole deployment (Administration → Sources → Source settings, its Deployment scope `/admin/sources/plugins?scope=deployment`, for a platform admin; outside any workspace, `/admin/sources/plugins`) signed in with that App, with the `voc-agent` label on the issues the agents may take | a GitHub connection made through an App has its CI attested, the deployment's GitHub Issues source is not reported unconfigured, and no prerequisite check of an automation's readiness fails (the source's reads and the label are known only from those) |
+| 1. Understand the repository | the repository's knowledge pack, a draft its flow makes for review | any connection has an approved knowledge pack |
+| 2. Tenets | the repository's tenets, a draft its flow makes for review | any connection has an accepted tenets version |
+| 3. Issue triage | the seeded Issue triage automation: its Set up and Enabled control, and its readiness | the automation is enabled |
+| 4. Bug fixer | the same for Bug fixer | enabled |
+| 5. Feature builder | the same for Feature builder | enabled |
+| 6. Ready to go | where each step stands, **Run on an issue now** (a Run now of Issue triage when enabled, else Bug fixer, on one issue), and that every run learns: its proposals wait in Skills for an administrator | **Finish the guide** |
+
+- **Never a lock.** Every step but the last offers **Skip for now**, and says plainly what skipping costs in the
+  quality of the results (without triage, for example, Bug fixer decides from the issue's own label and words, guesses
+  the severity and starts without acceptance criteria) and which steps before it are not done. A skipped step can be
+  taken back. What gates Enable is the readiness a run needs (below), never the guide's order.
+- **What is set up is read, not stored.** The guide reads only routes that already serve the deployment (the agents
+  list, `GET /agents/engineering/connections`, `GET /agents/engineering/github-apps`, each automation's readiness, and
+  `GET /integrations/status` in the deployment's scope, no workspace header) and its own progress. The
+  prerequisites step shows the deployment's own facts (GitHub connected through an App, and which connections; the CI
+  attested, and for which connections; the GitHub Issues source, **Not configured** while the deployment's integration
+  status says so, with the link to Administration → Sources → Source settings) apart from each automation's prerequisite checks,
+  "Readiness for <automation>, once set up". While an automation names no connection and the deployment has one it
+  could use, its readiness is asked of that connection (the readiness preview), so the two never contradict each
+  other. It finds each automation by its seeded name, then a renamed Bug fixer or Feature builder by what it works on;
+  a renamed Issue triage is not found until the agents API names an agent's seed.
+- **The progress** is the person's choices only: `GET /agents/engineering/setup` →
+  `{steps: {<step>: pending | skipped | done}, intro: unseen | started | skipped, revision, updated_at, updated_by}`,
+  and `PUT` `{revision, steps?, intro?}`, which changes only the steps it names, from the revision read (409 once
+  another administrator saved since). One voc-agents row, `SETTINGS#engineering_setup` / `config` (the deployment's; a workspace's own,
+  `WS#{ws}#SETTINGS#engineering_setup`, behind the projects seam), written with a
+  create-only `LOG#<at>#<n>` row (who, when, what changed) in the same transaction, as the hard cap's
+  (D1, D4; `lambda/shared/agents_engineering_setup_routes.py`). Administrators acting for themselves only (403 for
+  anyone else, a delegated credential included), 404 while the module is off. A detected step is done whatever was
+  chosen; only the last step is marked done by hand.
+- **The first visit.** While nothing is set up (no GitHub connection, no engineering automation enabled) and no
+  choice was made, Automations' Engineering group offers **Start the setup guide** or **Not now**. The choice is the deployment's,
+  so another administrator is not asked again; **Setup guide** stays one click away.
+
+### Readiness before Enable
+
+An engineering automation's readiness (`GET /agents/engineering/readiness?automation=<agent id>`; every check, what it
+reads and its fix: [autonomous-engineering.md](autonomous-engineering.md#readiness-75000)) answers `{subject, ready,
+checks: [{id, status, detail, fix, docs, required}]}`, `status` `pass`, `fail`, `warn` or `unknown` (a read the server
+could not make, never taken for a pass). The **required** checks are what a run truly needs: the connection, the CI
+attestation, an image for the language, Bedrock access to the flow's models, the budget and the enabling
+administrator's stored way of working. The others are advice.
+
+- **Where it shows.** The Set up dialog, the agents list's card (folded under its summary: a set-up, disabled agent
+  keeps its card while a required check does not pass), the Enabled switch on an agent's page and the setup guide
+  show each check passed, failing, with a warning or unknown, whether a run needs it, what the server found, its fix
+  in the server's words and its doc link (a repository doc or an https address; anything else is not linked). The
+  way-of-working check also links to Administration → Privacy & access → Users (the person's editor), where the administrator sets
+  AI-driven: the agents fix, push and open the pull request, and a person approves and merges it on GitHub.
+- **The Set up dialog reads the readiness of its selection**:
+  `GET /agents/engineering/readiness?automation=<agent id>&connection=<id>&language=<language>` answers for the agent
+  as if it were set up with the connection and language selected, read-only (nothing is saved; 400 for a connection that is not stored or was removed, or a
+  language with no agent image), and the dialog reads it again whenever either changes. So on a first set-up the
+  connection's App installation, CI attestation and branch rules, the Issues source and the language's image are
+  those of the selection, never the stored agent's empty settings. The dialog fits the window: its checks scroll
+  between the title and **Cancel** and **Save and enable**, which stay in view; the summary line (Failing · Unknown ·
+  Warnings · Passed) heads them, the checks that do not pass come first (those a run needs first) and those that
+  passed are folded under one line.
+- **Enable waits** while a required check does not pass, an unknown one included; an advisory check never holds it.
+  In the Set up dialog only the budget, which the dialog saves itself (and checks as you type), does not hold its
+  **Save and enable**: it is checked again by the Enable after the save; every other required check, the way of
+  working of the administrator enabling it included, holds it for the selection. An Enable the server refuses answers
+  409 `{error, checks}`, and the dialog or the switch shows those checks. A readiness that cannot be read is said so,
+  and Enable stays the server's to refuse.
+
+### Template updated
+
+A role's skill (Agents → Skills) is made from its bundled template (`voc-datalake/templates/orchestration/agents/
+<role>/`). A role's history (`GET /agents/engineering/skills/<role>/versions`) names it, `template: {version, label,
+newer}`, `newer` when the scope has versions and none was seeded from a template this recent; Skills then shows
+**Template updated (vN)** on the role's panel.
+
+- **Show what it changes** reads `GET /agents/engineering/skills/<role>/template?connection=` →
+  `{template, current_version, record, diff}`: the template's record and its diff against the version the scope runs
+  (its own current one, else the shared skill's), shown as a version's diff is (instruction lines and examples added
+  and removed, tools, the model and the harness); 404 for a role with no template.
+- **Adopt as a proposal** (`POST …/skills/<role>/template/adopt?connection=` `{expected_current, template_version}`,
+  409 when either moved since the screen read them, or when that template is proposed or accepted already) makes the
+  template a new version proposed by the administrator who pressed it, on the version the scope runs (provenance
+  `template`, `engineering/skills/actions.py` `adopt_template`). It runs only once an administrator accepts it in the
+  role's history, like any proposal; nothing is ever adopted or accepted by itself. Both routes are an administrator's
+  acting for themselves (403 otherwise, an MCP credential included), 404 while the module is off.
+
+## Registry
+
+For administrators where the engineering agents are on. The Registry is the catalogue of the building blocks a flow is
+made of: every role's agent card, the cards administrators make from a skill, and, as a filter of the same tab
+(**Agents | Quality gates**, `/agents/registry/gates`), the quality gates. It is the app's own: nothing is
+published to AWS Agent Registry (no client, no grant). Routes: `lambda/shared/agents_engineering_registry_routes.py`,
+the views and the card store in `lambda/engineering/registry/`; the web app's pages in
+`frontend/src/pages/Agents/Registry/`.
+
+- **A role's card** (`GET /agents/engineering/registry?connection=&month=` → `{month, connection, cards}`), composed on
+  the server for the scope (the shared skills by default, or a connection's): the role's bundled template (purpose,
+  harness, inputs and outputs, caps, trust, eval cases; its version, label and digest); the skill the scope runs (the
+  scope's current version, the connection's own else the shared one, or the template: `skill {source, label,
+  version, status, provenance, template_version, template_newer}`, the last one Skills' "Template updated"); its model
+  and tools (the running skill's); `gates {packs}` for the gate runner and the final go (the packs they run); the
+  scorecard of the running label over its latest runs on the connection (none for the shared scope: a scorecard is a
+  connection's); the month's spend by role (`spend {month, usd, tokens_in, tokens_out, microvm_seconds}`, the ledger's
+  agents `<role>-<n>` summed); and `node`, the agent step the Flows palette drops (`{role, skill_version: latest}`;
+  none for the coach, Learn's card, which is never launched). `kind: role`. **The contract**: every role has a card
+  whose id is the role, so a step that names only a role resolves to it. A flow belongs to no connection, so
+  `?connection=<id>` answers that connection's skill head (its own current version, else the shared one), and without
+  it each card answers the shared head plus `heads_by_connection` (`{<connection>: {source, own, label, connection,
+  version}}`, for every stored connection: `own` false where it runs the shared skill or the template).
+- **Create from a skill** (`POST /agents/engineering/registry/cards` `{from_skill: {role, connection?, version},
+  slug, purpose, title?, model?, caps?, expected_version?}` → 201 `{card}`): a card of the role (`base_role`) on one
+  of its ACCEPTED skill versions, in the scope named. Its id is `<role>-<slug>`; its model, tools and harness are the
+  skill version's, read when it is made (the model one of `ALLOWED_MODEL_IDS`, a `model` given must be it, the tools
+  a subset of what the role may have, `role_specs`), so a card says what runs; its caps, recorded with it, are each
+  at most the template's. 400 for a body off its shape, 404 for a version the scope does not have, 409 for a
+  proposal (not accepted), a model or a tool off its rule, a slug already taken (without `expected_version`) or a
+  card that moved since the version named. `kind: card`, with `node` `{role: base_role, skill_version: 'v<n>',
+  model, card: '<id>@v<version>'}`.
+- **A card** (`GET …/registry/<card>` → `{card, versions, events}`): a role's card (no versions), or a card made from
+  a skill at its current version, every version newest first and who made each.
+- **A role's model** (`PUT …/registry/<role>/model` `{model: <choice> | null}` → `{role, model_choice, updated_at,
+  updated_by}`): the model a launchable role runs on in this deployment (`auto`, `opus`, `sonnet`, `haiku` or a model
+  id; null for its default), saved with its history row; a run's start records it
+  ([autonomous-engineering.md](autonomous-engineering.md#choosing-the-model-75800)). 404 for a role that is not
+  launched, 400 for a choice off its shape or a Bedrock model the deployment does not grant and price.
+- **Storage** (voc-engineering, D1/D4 as for skills): `WS#default#AGENTCARD#<id>` / `HEAD` (the counter, the current
+  version), `VER#<n>` (the card's record, `voc-registry-card/1`, create-only), `LOG#<n>#created` (who and when,
+  create-only), and the listing's `WS#default#AGENTCARD#_list` / `CARD#<id>` (the current record), written in one
+  transaction. Nothing is deleted. The Agents API's role writes these partitions only (PutItem, UpdateItem,
+  ConditionCheckItem by `dynamodb:LeadingKeys`, beside the skills').
+- **In a flow.** A step from a card is an agent step whose `params.card` names it (`<card>@v<n>`) and which pins its
+  skill version (the card's, never `latest`; the rules and the editor refuse it otherwise). A save checks the card
+  is the Registry's and the step carries its role, skill version and model. IAM stays per role: the run launches
+  the role on that pinned version, resolved as any pin is (the run's connection's version first, then the shared
+  one: autonomous-engineering.md, "Which skill an agent runs"), so a card made from a connection's version is for
+  that connection's runs.
+- **Quality gates** (`GET /agents/engineering/gates` → `{packs, aliases, own_gate, briefs, runners, defaults,
+  stops}`, read only): each pack's steps (every field of its manifest; `messages`, what the gate record says when the
+  step does not pass, in the gate's own words: a missing tool, the time limit, an empty check, a failing exit, a
+  failed setup step for the later ones; and `looked_at_nothing`, its vacuous-pass rule in words, from its
+  `empty_exit_codes` and `expect_output`, or none), its `tools` (the tools whose versions a gate records: the packs pin
+  none, a repository's own pins decide them), image pins, registries and briefs; the repository's own gate; the
+  owner's briefs (`templates/orchestration/gates/briefs/<id>.md`: the packs each is the source of truth for, its text
+  and its digest), from the orchestration bundle's `gates`; who runs a gate that names nobody (`defaults`:
+  `gate-runner@latest`, `final-go@latest`); and why a gate stops at a person (`stops`: `check_failed`,
+  `looked_at_nothing`, `own_gate_changed`, `review_blocked`, `rounds_used_up`, each with its decision payload, its
+  actions, a text key `gates.stops.<code>` and the English words). Each brief there is
+  `{id, path, packs, digest, bytes}` without its text (the briefs are 45-156 KB each): **one brief** is `GET
+  /agents/engineering/gates/briefs/<id>` → `{id, path, packs, digest, bytes, text}` (404 for none). And
+  `?connection=<id>` gives each pack `recorded`: the versions of its tools the connection's newest gate record holds,
+  and when (`{tool_versions: {<tool>: <its version's first line>}, run_id, at}`, `at` when its gate runner's task
+  recorded it; None for a pack none of whose tools the record names, and for every pack without `?connection=`,
+  with `connection` echoed). It reads the runs list of this month and the two before, newest first, each run's
+  `META` for its connection (at most 10 of the connection's runs, 100 list rows), their done tasks' gate record keys
+  and the record objects: the role's own reads of the table and of `…/_gate/*`, no other grant. A gate runner's
+  record carries the versions (`run_gate`'s, kept by the harness: an older image records none).
+- **Template sources** (`GET /agents/engineering/templates/<kind>/<id>/source` → `{kind, id, path, text, digest,
+  template_version}`, read only): a template's source text as the repository holds it, from
+  the orchestration bundle's `sources`: a role's `SKILL.md` (`skill`) or `agent.yaml` (`card`), with its card's
+  version, a flow's YAML (`flow`), with its template version, or an owner's gate brief (`brief`, `template_version`
+  null). 400 for another kind, 404 for no such template.
+- **Who runs a gate.** A quality gate step's `runner` and `final_go` name the gate runner and the final go: the role
+  at `latest` or a version (`gate-runner@v3`, which the launch pins), or a Registry card of the role at a version
+  (`gate-runner-strict@v2`, checked at the save: a card of that role the Registry has; the launch runs the role's
+  current skill for it). Left out, the defaults. The templates set both.
+- **Assertions** (`GET /agents/engineering/assertions` → `{checks: [{check, asks, label_key, description_key, args,
+  args_schema, kinds, on_fail}], on_fail, default_on_fail, max, roles}`): the closed vocabulary a step's
+  `params.assert` takes, each check with what it asks, its text keys (`assertions.checks.<check>.label`, its dots as
+  `_`), its arguments and their JSON Schema (`tasks.posted {role, min}`, `review.no_blocking {by}`, `patch.max_lines
+  {max}`), the steps it is checked on (`kinds`: `gate.*` on a quality gate, `learn.*` on the flow's Learn, the others
+  on an agent or a board) and the `on_fail` it takes there (`fail_arrow` on a quality gate only). A save holds a flow
+  to the same rules (`shared/workflow_engineering.py`), and the editor's `engineeringRules.ts` mirrors them. The vocabulary has `tenets.recorded` (a `voc-tenets/1` record of 1-30 tenets, each with an
+  id, a title and a statement, held to the record's own rules), on the Tenets flow's draft step.
+
+Every Registry route is an administrator's acting for themselves (403 otherwise, an MCP credential included), 404
+while the module is off, 503 when a table cannot be read.
+
+## Paused
+
+An automation that is on can be **paused** by an administrator (`POST /agents/<id>/pause`), and is
+then exactly that, not inferred from whether it ever ran: the agent row carries `paused`, `paused_at` and `paused_by`
+(answered with the agent), and the heartbeat starts no run of it (no schedule, no new reviews, no threshold, no issue)
+until someone resumes it (`POST /agents/<id>/resume`); a run under way finishes, and Run now still runs it. Only an
+automation that is on is paused (409 for one that is off); pausing a paused one, or resuming one that is not, answers
+it as it is and writes nothing. Turning a paused automation off ends its pause. Each change is audited: a
+create-only `AGENT#<id>` / `LOG#<at>#<n>` row (`paused` or `resumed`, who, when, and `via`: the route, or `disabled`),
+written in the same transaction as the agent row (`shared/agents_store.py` `set_paused`). A paused Issue triage still
+counts as watching its connection, so the Bug fixer and Feature builder on it wait for its triage rather than acting
+on untriaged issues. Administrators acting for themselves only; 404 for an unknown or archived agent.
+
+The web app's states: off is **Ready**, on and paused **Paused** (its one action **Resume**), on **Enabled**;
+Pause and Resume are also in the automation's ⋯ menu, on its row and on its page.
+
 ## Triggers and budgets
 
 | Trigger | Fires when |
 |---|---|
-| `new_reviews` | ≥ `min_new` in-scope reviews since the agent's cursor, and `cooldown_hours` have passed |
+| `new_reviews` | ≥ `min_new` in-scope reviews since the agent's cursor, and `cooldown_hours` have passed; an engineering agent counts only those of its kind (`dimensions.feedback_type`) |
 | `schedule` | every 12 h / 24 h / cron, in the agent's timezone |
-| `threshold` | `count` reviews per category or subcategory within `window_days` (`METRIC#daily_subcategory#{cat}#{sub}` rows written by the aggregator) |
+| `threshold` | `count` reviews per category or subcategory within `window_days` (the aggregator's `METRIC#daily_category#{cat}` and `METRIC#daily_subcategory#{cat}#{sub}` rows); refused with `scope.sources` (its counters have no source); an engineering agent with none of its kind in the window skips (`no_bug_reports`, `no_feature_requests`) and its baseline moves on |
+| `github_issue` (engineering agents with a GitHub connection) | an open issue of the connection's repository, ingested by the [GitHub Issues connector](github-issues.md) within `lookback_days` (1-30, default 7), classified as the agent's kind (or triaged as it, `requires_triage`; any kind for a `triage` stage) and in scope, that may start a run (below); at most one such trigger per agent |
+
+`scope.sources` (any agent): the `source_platform` ids its reviews must come from, at most 20 (none: every
+source).
+
+**`github_issue`** (`agents/heartbeat/issues.py`): `{label, trusted_authors, lookback_days}`, label `voc-agent` by
+default. The heartbeat reads the deployment's `CHANNEL#issue` partition of the feedback table's channel index, items
+first ingested within the look-back, newest first, at most 500 a tick. On a **public** repository (a connection that
+does not say `repository_private`) only an issue carrying the label starts a run: anyone may open an issue,
+only a maintainer labels one; the label is then mandatory (400 when empty). On a private repository the label, else,
+with `trusted_authors`, an issue by the repository's `OWNER`, a `MEMBER` or a `COLLABORATOR`, else (no label set) any
+issue. **One run per issue, ever**: the run takes the issue's claim (`ISSUE_RUN#default` / `<owner/name>#<n>`, for every
+agent) in its start's own transaction, so two ticks or two agents never start the same issue; a start refused later
+keeps the claim (it is never retried), and only an administrator's Run now `{issue}` reruns one. The oldest unclaimed
+issue starts first. A label added after the look-back has passed is missed: the item's time is its first ingest.
+
+**Stages and the triage**: a `github_issue` trigger may also say `stage` (`act`, the default, or `triage`)
+and, on an act trigger, `requires_triage` (`bug` for an agent of `feedback_type` `bug`, `feature` for one of
+`feature_request`; 400 for any other pairing). A **triage** trigger (the seeded Issue triage automation's) takes any
+kind of issue (its run decides the kind; the label rule and the scope hold as above) under a claim of its own,
+`ISSUE_RUN#default` / `<owner/name>#<n>#triage`, beside the act claim, so triaging an issue never keeps the Bug fixer
+or the Feature builder from it; its run's goal asks for the triage (kind, severity, priority, the code involved, the
+acceptance criteria), and its understander records it (`write_triage`, `voc-triage/1`), comments it and labels the issue
+(`voc-triage/<kind>`, `voc-severity/s<n>`: the broker's `label_issue`, those labels only). At that run's end
+voc-engineering-runtime copies the record to the issue's **trusted row**, `ISSUE_TRIAGE#default` / `<owner/name>#<n>`,
+create-only (a rerun's later triage is kept out). An **act** trigger with `requires_triage`, while an enabled agent with
+a triage trigger watches the same connection, takes an issue only once that row says its kind (whatever the item's
+`dimensions.feedback_type`); with no triage agent enabled there it keeps the rule above (the agent's kind). The GitHub
+labels are informative only: a `voc-triage/*` label never stands in for the row. A Run now `{issue}` of a triage agent
+triages the issue under the triage claim.
 
 The heartbeat (EventBridge every 15 minutes) evaluates triggers. Limits: one active run per agent, at most 2
-**scheduled** runs per agent per day, a per-run model-call cap (150 by default) and a monthly cap. **Run now** is
-unlimited and does not count against the daily limit.
+**scheduled** runs per agent per day (an engineering agent: 0-5, default 1), a per-run model-call cap (150 by default)
+and a monthly cap. **Run now** is unlimited and does not count against the daily limit. An agent with no owner to
+run as skips (`no_owner`), and a run active for more than 24 hours is failed as stale (an engineering agent's lock
+follows its engineering run instead). Each tick first reads the migration's freeze and cut-over mark from
+voc-workspaces ([the scheduled jobs](multi-workspace.md#quiescence)): while the freeze is set, the tick wakes no agent;
+once the mark stands, it skips the deployment's own agents. Each tick also wakes the product agents of every
+workspace that has one turned on, from the `AGENTS_ON` registry row in voc-agents (`shared/agents_on.py`), never a
+scan.
 
 ## Workflows
 
@@ -82,7 +436,7 @@ Building a workflow by hand (the built-in can be rebuilt from an empty canvas, p
   `fail` out of a final review, otherwise none ("Always", the default path). A **custom step** (`custom_llm`)
   reports no verdict, so it offers no pass / fail arrows and cannot be the reviewer of a `review_pass` loop; a save
   or `POST /workflows/validate` with a `pass` / `fail` arrow out of one is refused (400, the error names the step).
-  Workflows saved by releases before 3.00.00 may still hold such arrows. They are read the way the runtime always
+  Older saved workflows may still hold such arrows. They are read the way the runtime always
   treated them: the `pass` arrow becomes a plain arrow, and a `fail` arrow or a `pass` arrow beside a plain one (both
   never taken) is dropped, so those workflows keep running unchanged and re-save cleanly. Edit a condition on the
   arrow or in the step's "Arrows out".
@@ -110,6 +464,263 @@ Building a workflow by hand (the built-in can be rebuilt from an empty canvas, p
   saved. Duplicating one (`POST /workflows/{id}/duplicate`) validates the copy, so fix it first.
 - With nothing selected the panel shows the workflow's name, description and an outline that selects any step or
   loop, so every setting is reachable from the keyboard.
+
+### Shared flows: Used by
+
+Several automations may run one flow, so editing it from one automation's page changes every one of them from its
+next run. The server says so and asks first, and the web app shows it: the library's "Used by" line, the editor's
+banner naming the other automations, and a confirmation before Save:
+
+- **Used by.** `GET /workflows/<id>` and the library's list (`GET /workflows`) answer each flow's `used_by`:
+  `{automations: [{agent_id, name, kind, connection, language}], flows: [{workflow_id, name, revision}]}`. The
+  automations that run it (`kind` `engineering` or `agents`; an engineering one's connection and language), by name,
+  archived ones left out, and only those the caller may see (an engineering automation is an administrator's; a
+  product one is read by its category scope, as the agents list is); and the saved flows whose current revision calls
+  it (`call_flow`), each with the revision of it that it pins.
+- **The guard.** `PUT /workflows/<id>` of a flow other automations run (any in `used_by.automations` but `agent_id`,
+  the automation whose page the edit comes from, when the body names it) needs `confirm_shared: true`; without it the
+  answer is 409 `{code: shared_flow, used_by}` (the same shape) and nothing is saved. A flow nobody else runs saves as
+  before. A rename changes no step and needs no confirmation; a flow that calls this one pins its revision
+  (`call_flow`, autonomous-engineering.md), so a save never changes its callers and never needs confirming for them.
+- **A flow's inputs**: an engineering flow may declare what a run of it takes, `definition.inputs`
+  (`{<name>: {type, max?, required?, description?}}`, at most 10; the templates declare theirs: `issue`, `triage`,
+  `feedback`, `prd`, `pull_request`), kept with the definition and answered by `GET /workflows/<id>`; a call of it may
+  name only those (`call_flow` `inputs`).
+
+### Engineering flows (`voc-workflow/2`)
+
+The engineering agents' flows are workflows too, with `schema: 'voc-workflow/2'` (`shared/workflow_engineering.py`
+holds their steps and rules; `shared/workflow_schema.py` validates both kinds). An engineering flow has `start`, `end`
+(an end with `status: needs_human` is the human decision point) and the engineering steps: `agent` (`role`,
+`skill_version`, `model`, `budget_share`), `map` (`shard_by`, `shard_cap`) and `reduce`, `board` (`posters`,
+`claimers`, `until`), `quality_gate` (the gate's own settings: `max_rounds`, `packs`, `final_go_model`, `reviewers`),
+`plan_check` (`reviewer`, `planner`, `max_rounds` 1 to 3), `learning_loop`, `self_improvement`, `memory` (`mode`,
+`scope`, `limit`), `stop_at_pr` and `call_flow` (another saved engineering flow at a pinned revision, `wf_<id>@<n>`,
+expanded into this one before the run starts, `shared/flow_expand.py`). A save or
+`POST /workflows/validate` refuses, pinned to the step: a setting off its range; a map that does not meet exactly one
+reduce on every way out (a way to an end without one would leave its shards unreduced), or a reduce with no map; a
+quality gate or a plan check without its `pass` (GO) and `fail` (NO-GO) arrows, or whose `fail`
+arrow does not go to a human decision point; a label on any other arrow; a learning loop that is neither last nor
+right after a board; self-improvement that is neither alone in its flow nor last; an arrow out of a stop at PR; agents'
+budget shares above 1 in all; and a committer or PR author (an agent, or a board's claimers) whose work can end
+anywhere but a stop at PR or a human decision point. There is no merge step. An engineering flow declares no loops (its
+board does the repeating) and holds no agents step; an agents workflow holds no engineering step.
+
+An engineering flow may carry `budget: {monthly_usd}`: what its runs may spend in a calendar month (UTC),
+in dollars and cents from 0.01 to 100,000 (more decimals are refused, not rounded, so the amount approved is the
+amount kept; else 400, and 400 on an agents workflow; the editor's Monthly budget field
+under the flow's description, empty for none; leave `budget` out for none, never `null` in the assistant's draft). It
+is recorded with the flow. A run started with it (`POST /agents/engineering/runs`, below, which reads it from the
+stored flow, never from the request) says so in
+its conversation as its flow's month passes 80%, 100% and every further 50% up to 1,000%
+(docs/autonomous-engineering.md, Cost),
+session time only until tokens are priced (a deployment that sets every AgentCore rate to 0 never alerts); it
+stops nothing unless an administrator turns the hard cap on (`PUT /agents/engineering/settings`): then a run's first
+start is capped at what is left of the month, or refused when nothing is. A flow saved without one reads and saves as before. Only a signed-in administrator saves a workflow
+(a delegated credential, an MCP token or an agent, gets 403), so the assistant changes a budget only through its
+`create_workflow` and `update_workflow` cards, which say it in dollars ("Monthly budget set to $80.00", "Monthly
+budget: $50.00 → $80.00", or removed) for the person approving it; a duplicate keeps its source's budget.
+
+The two kinds never mix in one run: an agents workflow's agent runs no engineering flow (`POST`/`PUT /agents` refuse
+one), and an [engineering agent](#engineering-agents) (one with `engineering` settings) runs only an
+engineering flow, through the engineering runtime, never the agents' one; a saved workflow keeps
+its kind (a save of the other kind over it is refused: save it as a new workflow), and the agents' runtime refuses a
+`voc-workflow/2` definition. `GET /workflows` lists both kinds, each with its `kind` (`agents` | `engineering`): the
+editor opens either, and an agent's workflow picker offers the agent's own kind only. An engineering flow is a
+definition, like any workflow: one already saved opens and saves in every deployment, a new one (`POST /workflows`: New, the
+editor's Save as, an imported draft saved as new; and the assistant's `…/duplicate`) is created only where the engineering module is on (409 elsewhere,
+on the server, whoever asks), and it runs only there. The library has **New workflow** (an agents workflow) and, only where the module is
+on (`config.json` `features.engineering`), **New engineering flow**; an engineering flow's palette shows **Engineering** (with Start and
+End), its settings panels set each step's settings (no step role and no loops: its board does the repeating), and its
+graph rules are mirrored as you edit (`WorkflowEditor/engineeringRules.ts`, held to the
+server by the shared fixture `frontend/src/test/engineeringFlows.json`). The AI assistant drafts one too, with its
+workflow tools (`validate_workflow`, then `create_workflow` or `update_workflow` behind an approval card), and the
+web app's card for a new one checks the module too, before the server does (one already saved is changed anywhere,
+as in the editor).
+
+**The default engineering flows.** Six templates are compiled from `voc-datalake/templates/orchestration/flows/`
+into the orchestration bundle (`templates/orchestration/bundle.json`, the one committed copy), which the web app
+imports and the server reads (a CDK synth copies it into each Lambda's `shared/` folder; read by
+`shared/engineering_templates.py`), every one validated by
+the server's own rules in `shared/test/test_engineering_templates.py`: Understand the repository, Tenets, Issue
+triage, Bug hunt and fix, Feature from an issue or a PRD and PR review ([docs/autonomous-engineering.md](autonomous-engineering.md#how-the-agents-work-together)).
+`GET /workflows/templates` lists them, each with its `template_id`, `name`, `description` and `definition`, for an
+administrator (403 for anyone else, a delegated credential included) where the module is on (404 elsewhere). A
+template is never stored and there is no "create from template" route: a copy is created by `POST /workflows` with
+its definition, so it gets that route's validation and its 409 where the module is off. In the library, beside
+**New engineering flow**, **Start from a template** lists the six with their descriptions; choosing one opens the
+editor on an unsaved copy of the server's definition (`/agents/workflows/templates/<template_id>`, read with
+`GET /workflows/templates`, named and described in the person's language), with no Save as, Reset or History until **Save** creates it and opens it on its own page.
+
+### An engineering run: monitor, board, conversation, reports
+
+Where the engineering agents are on (the Agents API's `ENGINEERING_AGENTS=on`, with their table and workspace bucket), the Agents API
+lets an administrator acting for themselves read a run and act on it (403 for anyone else, a delegated MCP or agent
+credential included, like a run's decision; 404 for an unknown run, and for everyone while the module is off). The
+one exception is the global MCP server's engineering tools: a write token minted by an administrator who still is one
+may list runs, read a run and its retrospective, steer a run's orchestrator and ask for a Run now that waits for an
+administrator's confirmation, and nothing else ([docs/mcp.md](mcp.md), "Engineering runs"). The web app's AI assistant answers "what is agent X doing" for an
+administrator with `get_engineering_run {run_id?, agent?}` (read only, the run on screen by default: the run and each
+agent's status, task, step, why it looks stuck and recent tool calls, live agents first, the agents' words passed to
+the model as data), through these same routes and gate (in a plan, only a think step whose approver the conductor
+re-checks as an administrator before the step, as with the assistant's other admin-only reads). "Refresh the knowledge pack" through the assistant:
+`propose_knowledge_refresh {connection, commit?, language?}` (administrators) only proposes, as a card naming the action,
+the repository connection, the commit (or the default branch's head, whose full id the administrator enters on the card),
+the saved Understand flow and an estimate of the minutes and cost; only an administrator's Approve starts the flow, with
+`POST /agents/engineering/runs` in that administrator's own session (the same gate: anyone else and a delegated credential
+get 403; the run records who started it), never the model and never a plan step; with no Understand flow saved, the card's
+Approve saves one from its template and starts nothing ([autonomous-engineering.md](autonomous-engineering.md#how-the-agents-work-together)). An administrator starts a run from a saved engineering flow's page (**Start a run**:
+the repository connection, the commit, the language and the goal, checked as the server checks them) or with
+`POST /agents/engineering/runs` (below); the run's workspace then opens on it ([The run workspace](#the-run-workspace)). The web app's page for a run is `/agents/engineering/<run_id>`:
+its flow (the run's own copy, as its start wrote it, each step lit as the conductor reads it: done, under way, waiting at a
+person, not run yet; for a run without a copy, the steps its agents are on: [autonomous-engineering.md](autonomous-engineering.md#the-flow-a-run-follows)),
+its agents' sessions, and the inspector's Board and Reports (the reports by
+level, goal first; the one chosen shows its latest version's Markdown, rendered as Markdown only, with a picker for
+the earlier versions). On a run that has not ended, an administrator always has **Stop** (Stop has the agents
+save a checkpoint, then ends the run, at once when no agent has a session to save; its menu holds "Stop now, without
+saving", which asks first; "Stopping…" while the agents save), and acts from the page: Pause or Resume (one toggle by the
+run's state), Save a checkpoint (⋯), each agent's Stop and ⋯, steering and answers. Its Board tab is read only: a person acts on no task from it (their actions' `task.*` events would go out from the
+API's source, which the bus takes only steering and answers from).
+The reads work wherever the module is on. Each action reaches the run by its own path, and the page
+shows each control from its own flag: steering and answers over the bus, which the stack names to the Agents API with
+a grant held to those two types (`steer_available`); the signals and the Stop through the start function, which the
+stack names and grants (`signals_available`, `stop_available`: [autonomous-engineering.md](autonomous-engineering.md#run-controls-reach-the-agents-75102)). All of it works in every
+deployment with the module on, a page whose last read failed included (the page keeps its last good read and its
+controls, says "Couldn't refresh" with a Retry, and polls on with a backoff; only a 404 stops it).
+
+| Method | Path | Answers |
+|---|---|---|
+| POST | `/agents/engineering/runs` `{workflow_id, connection, commit, language, goal, issue?, model?}` | an administrator acting for themselves starts a run of a saved engineering flow: each field checked (a saved `voc-workflow/2` flow, else 400; a connection's short id, 1 to 63 letters, digits or `-`; a full commit id of 40 hexadecimal characters, kept in lower case; a language with an agent runtime, `java`, `node`, `python` or `rust`; a goal on one line of 1 to 500 characters, credential-shaped text redacted; an optional `issue`, the number of the issue the run starts from, a whole number from 1 to 2,147,483,647, recorded on the run's META as given with its address on the stored connection's host, labelled unverified ([docs/autonomous-engineering.md](autonomous-engineering.md), "The run's issue and pull request"); an optional `model`, one model for every role of the run, as Run now's (a named choice or a model id; 400 off its shape, or for a Bedrock model this deployment does not grant and price while a role runs on the native harness), recorded on the run's META as `model_choice` and kept by a Resume or a Restart ([docs/autonomous-engineering.md](autonomous-engineering.md#choosing-the-model-75800)); any other field 400, so the request sets neither the budget, the caps, the repository nor the actor). The API mints the run's id (a ULID) and invokes the start function (`ENGINEERING_START_FUNCTION`, voc-engineering-start: the runtime's code, which takes `start_run` and refuses every other action; the API's role may invoke it and never the runtime itself) with the stored flow's monthly budget, a task cap of 100, the deployment's cost cap (`-c engineeringRunCapUsd`, 50 USD by default; with the hard cap on, the runtime keeps the smaller of it and what is left of the flow's month) and token cap (`-c engineeringRunTokenCap`, 10 million by default), the stored connection's repository (`owner/name`, or GitLab's project path) as the run's `repo` and its default branch as the run's `default_branch` (400 for a connection that is not stored), with an `issue` the connection's host too, and the person as the actor (`started_by` on the run and its `RUNLOG#` row: who and when, D4). The start function writes the run, switches the supervisor's rule on and hands the coordinator's launch on to voc-engineering-runtime (`launch_coordinator`, asynchronous; a launch that fails sends the run to a person), so the API answers 202 `{run: {run_id, status, workflow_id, started_by}}` as soon as the run is written. The runtime's refusals, all before anything is written, are 409 in its words (no image for the language in this deployment, the hard cap with nothing left of the flow's month); a read the start needed that failed (the hard cap's setting, the flow's month total) is 503 "start the run again" (nothing written); any start that wrote or may have written its run is 503 naming it, with `run_id` beside the message (a failure once the run is written: the rule, the hand-on, a launch under way; a failure whose read back of the run failed too; a failure of an unknown kind; no answer within 25 s; a dropped connection): open its monitor, never start another, and the dialog offers **Open the run** with Start kept off; only a start known to have written nothing (its write failed, the function never reached or refused by the service) is 503 "start it again". The web app's flow page has **Start a run** (administrators, with `features.engineering`), which opens the new run's monitor. No MCP tool |
+| GET | `/agents/engineering/{run_id}` | the run monitor (`lambda/engineering/monitor.py`): the run (goal, repository, flow, status, times, messages numbered), and each agent as the supervisor last saw it (its session row in the run's partition of the engineering table, `WS#<ws>#RUN#<run>` / `AGENT#<agent>`: role, task, status, continuation, step, session state and age, heartbeat age, last progress, why it looks stuck, its recent tool calls, session-seconds, tokens in and out per model), with the totals per model and for the run, and the run's flow budget (`run.budget`: `{monthly_usd, alert_percent, alert_month}`: the highest level this run saw its flow's month pass, until it ended; null for no budget), and the flow it follows (`run.flow_definition`, the run's own copy, which the page draws; `run.flow_revision`, `run.flow_copied_at`, `run.flow_steps` `{<step>: <status>}` and `run.flow_outcome` `{outcome, at, reason}`, from the run's own copy and the conductor; all null for a run started without a flow), and the issue it was started from (`run.issue` `{host, number, url, verified}`) and its draft pull request (`run.pull_request` `{host, number, url, head, base, superseded}`, `superseded` the earlier numbers on the same branch; GitLab's merge request), each null for none and read back only when its address is the run's repository's own on its host's own domain; the page links them in a new tab; and `reactions`: the latest read of people's reactions on the host to that pull request (null for none; its state, the reviews and comments kept by the trust filter, each body plain text, the counts, each reviewer's latest state, a revert, people's commits after the merge (`edits_after_merge.people_commits`: no bot's, no agent's), what was dropped, when and who asked (`schedule` or `human:<subject>`): docs/autonomous-engineering.md, "People's reactions on the host"). |
+| POST | `…/reactions` `{}` | an administrator acting for themselves asks for an ended run's reactions to be read now (the run monitor's "Read reactions now", behind a confirmation): 202 `{reactions: {status: 'asked'}}`, the read handed on and shown once recorded; 409 while the run has not ended; 429 `{error, retry_after}` when this run's read was asked for in the last 60 minutes (a hand-on that failed releases its ask); 503 when the read could not be handed on; 403 for anyone else, a delegated credential included; 404 while the module is off or for an unknown run |
+| GET | `…/board`, `…/conversation?after=&limit=`, `…/reports`, `…/reports/{level}/{subject}?version=` | the task board with each task's history (and, in a run that follows its flow, the step it was posted for, `flow_step`, and the map's shard it works on, `shard`; null for none), a page of the conversation, the report index, one report (each conversation page reads the 20 below `after` again, then at most `limit` above it, and moves on to its last seq: keep each message once by `seq`) |
+| POST | `…/stop` `{now?, confirm?}` | an administrator acting for themselves stops the whole run, through the start function's `stop_run` (`ENGINEERING_START_FUNCTION`; neither the runtime nor the bus is needed here), whatever its agents are doing, a run waiting for a person with no session included. A Stop has the agents with a session save a checkpoint and stop (the Shut down signal, handed on to voc-engineering-runtime), answered `status: stopping`, and the run ends once none has a session left, or 10 minutes after the request at the latest; with no agent that has a session it ends at once (`stopped`). `now: true` with `confirm: true` ends it at once without a checkpoint. Ending it writes META `stopped` with its `RUNLOG#` row (the person and how), closes every task that has not ended (`failed`, a `stop` history row naming the person: never an agent's failure for the coach), runs out its launch holds and ends its sessions; the issue's `ISSUE_RUN#` claim is kept (one run per issue, ever). While it stops the run launches no agent and takes no Resume. Answers `{stop: {status, mode, tasks_closed, saving, already, fell_back, agent_run}}`: `agent_run` is the engineering agent's run, ended at once once the run has (`{agent_id, run_id, ended}`; null for a run no agent started, or still stopping). Its record is the run's `RUNLOG#` row; nothing is said on the bus. 409 for a run that has ended; 503 when the start function cannot be reached or is not named (send it again: every step is idempotent); 403 for anyone else, a delegated credential included; 404 while the module is off or for an unknown run |
+| POST | `…/signals` `{signal, task_id?, attempt?, note?, confirm?}` | `save`, `pause`, `resume`, `shutdown` or `stop_now` (no checkpoint: needs `confirm: true`), to the agent on a task at the attempt you saw, or (no `task_id`) Save, Pause or Resume to the whole run: 409 when the task has moved on since (another attempt, no holder, back to open, or ended), the run has ended or a Stop of it is under way. It goes through the start function's `signal_run` (`ENGINEERING_START_FUNCTION`; never the runtime's own function), which checks the run, the agent and the state again (its refusals 409 in its words), records the request on a `RUNLOG#` row of the run (who asked what of whom, the note: D4; nothing in the conversation) and hands it on to the supervisor (`voc-engineering-runtime`, `{action: signal}` with the attempt for one agent; idempotent per agent), asynchronously. Answers `{signal: {signal, target, attempt, status: sent, agents: {}, applied: {}, at}}`: the overview shows what came of it (an agent another move holds, or on another attempt by then, is left as it was: send it again). An unreachable start function answers 503 "send the signal again"; a deployment that names none, 503. A whole run's `shutdown` or `stop_now` is the run's Stop (`…/stop`, above, its answer in `signal.run`), where the start function is named. `restart` `{from: 'checkpoint' \| 'fresh', task_id, attempt, confirm: true}` restarts one agent (sent to the runtime as `restart_from`), refused while a Stop of the run is under way |
+| POST | `…/go` `{}` | a person's go on the run, which an AI-assisted run's push and pull request wait for (TENETS.md tenet 3; the broker reads it, docs/autonomous-engineering.md "Repository connectors"): the board's function writes one create-only `GO#person` row `{by: human:<subject>, at}` while the run is live (the API invokes it directly, `ENGINEERING_BOARD_FUNCTION`, and its role writes none of the table; without it, or when it fails, 503: send it again, a go already written is answered as it stands), answered `{go: {by, at, created}}`; a go already there is answered as it stands (`created: false`), whoever asks, never replaced; 409 for an ended run. No event and no bus needed: the row is the record (an event the board hands back for it is the board's fault: 503, nothing sent). REST only (no MCP tool, no button yet). It is the one board action a person takes here: `…/board/tasks` and `…/board/tasks/{task_id}/{action}` (a post, a take, a block, a priority, a move, a release) are no route (404) |
+| POST | `…/messages` `{to: 'conductor' \| 'agent', agent?, text, thread_id?}` | a person's answer (`msg.answer`, at most 1 KB, refused if it holds something shaped like a credential) to the run's conductor or one of its agents, on the thread it answers (a new one if left out), published from the API's own source (one of the two detail types its grant allows); the conversation records it. An answer to an agent needs the `thread_id` its own `msg.question` opened (400 without one, 404 for a thread it did not open): anything else for an agent is steering |
+| POST | `…/steer` `{text, about?, thread_id?}` | an administrator's steering, sent to the run's orchestrator only (`msg.steer` from the person to the conductor, never to an agent; at most 1 KB with its "About <agent>: ", which `about` adds for an agent of the run; credential-shaped text refused): 202 `{message: {event_id, thread_id, at}}`; the conversation records it and the API logs who sent it. 409 for an ended run, 404 for an agent not in the run, 503 where the Agents API does not name the bus (`ENGINEERING_BUS_NAME`) |
+| POST | `…/restart` `{mode: 'resume' \| 'restart', agents?, base: 'same' \| 'head', confirm: true}` | an administrator resumes or restarts an ended, stopped, spent or 30-day run as a new child run (voc-engineering-start's `restart_run`, docs/autonomous-engineering.md "Steering, Restart and the runs list"): 202 `{run: {run_id, parent_run_id, status}}`; 409 while the run is live (its signals resume and restart its agents) |
+| GET | `/agents/engineering/runs?month=&flow=&status=&cursor=&limit=` | a month's runs (default this one), newest first, from the runs list rows (`WS#default#RUNLIST#<yyyy-mm>`), `limit` 1 to 100 (default 50), `status` one of `active`, `needs_human`, `done`, `failed`, `stopped`: `{runs: [{run_id, flow, goal, status, started_at, ended_at, cost_usd, parent?}], next}` |
+| GET | `…/{run_id}/retrospective` | the run's retrospective as Learn builds it from the run's own record, by rule, with no model call: its failures (most severe first, at most 50), a scorecard line per skill version, the failures Learn took to the coach and what came of each, and the cross-run summary; a live run's is its record so far (`ended` false) |
+| GET | `…/agents/{agent}/thread?after=&limit=`, `…/agents/{agent}/thread/{ref}` | one agent's thread, its transcript and the conversation's messages about it in time order (`{items, next, done}`, at most 200 a page; `after` the overview's `transcript_cursor` opens it at its tail; refs `<attempt>.<chunk>.<byte offset>[.1]` or `c<seq>`), and one item whole (a tool call with its result, or the message) |
+| GET | `…/agents/{agent}/changes?source=submitted\|checkpoint&attempt=&key=`, `…/changes/file?key=&path=` | an agent's changes from the exact S3 patches the gate judged (`{source, key, commit, attempt, files, truncated, patches, commit_url, pr_url}`), and one file's diff (`{path, key, patch, truncated}`, at most 1 MB) |
+| GET | `…/agents/{agent}/files`, `…/agents/{agent}/gate`, `…/agents/{agent}/memory`, `…/assertions` | the files an agent read and wrote (from its tool events), its gate records with each check's output, the lessons it recalled and what Learn made of its task, and the run's assertion records (a bare list) |
+| GET | `/agents/engineering/settings` | the administrators' hard cap on engineering runs (`engineering/settings.py`, its row in voc-agents): `{hard_cap, updated_at, updated_by}`, off by default (docs/autonomous-engineering.md, Cost). Administrators only (a delegated credential gets 403); 404 while the module is off; 503 when the read fails (retry) |
+| PUT | `/agents/engineering/settings` | `{hard_cap: true \| false}`: an administrator turns the hard cap on or off, saved with its history row; the runtime reads it at a budgeted start. 400 for any other body, 403 for anyone but a signed-in administrator, 404 while the module is off, 503 when the write fails |
+| GET | `/agents/engineering/readiness?automation=<agent id>` or `?flow=<template id>`, either `[&connection=&language=]` | whether an engineering agent, or a default flow, can run here ([autonomous-engineering.md](autonomous-engineering.md#readiness-75000)), on the connection and language named as if it were set up with them (read-only): `{subject, ready, checks: [{id, status, detail, fix, docs, required}]}`, `ready` when no required check fails; Enable runs the required ones and answers 409 `{error, checks}` with those that fail. 400 for neither or both of `automation` and `flow`, an agent without engineering settings, a connection that is not stored or was removed, a language with no agent image; 503 when the connection cannot be read; 404 for an unknown agent or template and while the module is off; 403 for anyone but an administrator acting for themselves |
+| GET | `/agents/engineering/spend?month=YYYY-MM&by=&workflow=` | what the runs spent in a month (default this one, UTC), from the spend ledger (docs/autonomous-engineering.md, Cost): its totals (dollars priced, tokens in and out, session seconds as `microvm_seconds`) and the same per group, `by` workflow (default), repo, run, agent (as `<run>/<agent>`: each run numbers its own), model or day, biggest first, only one workflow's with `workflow`; one Query of the month, `truncated` past 20,000 rows. 400 for a bad month, grouping or workflow, 503 when the table refuses the read (retry) |
+
+A failed call to the start function or the bus answers 503 (retry: the signal is idempotent), and so does a
+deployment without the start function (`ENGINEERING_START_FUNCTION`, for signals and the Stop) or the bus
+(`ENGINEERING_BUS_NAME`, for answers and steering). The overview says which reach the run, each by its own
+flag (`steer_available`, `signals_available`, `stop_available`).
+The overview (`GET …/{run_id}`) also carries `lanes` (each flow step's tasks and
+their agents), `gates` (`{step: verdict}`), `children`, each agent's `cost_usd`, `attempt`, `commit`, `skill_label`,
+`model` and `transcript_cursor`, and the run's `cost_usd`, `learn_cost_usd`, `cost_cap_usd`, `parent` and (ended)
+`manifest`; the Agents API reads the runs' transcripts, patches, gate records and manifests for them, and lists only the
+transcript and patch prefixes (`lib/stacks/api-engineering-run-reads.ts`). Each agent also carries why it
+last failed, as the supervisor keeps it: `last_exit` (`{exit_code, timed_out, duration_seconds, stderr_tail}`, never
+its stdout) and `last_failure`; and a run at a person carries `waiting_detail`, the plain reason its supervisor stored
+(META's `needs_human_detail`; null otherwise). Each is redacted and stripped of control characters as a thread
+is, and at most 500 characters. The run also carries
+`expansion` (`[{step, flow, revision, inputs?}]`: the calls its flow expanded, as its copy records them on its start
+step, in the order they were expanded; empty for a flow that calls none or a run with no flow), so the canvas regroups a
+call's `<call>.<step>` steps under it; and each agent `card` and `card_version` (the Registry card its step was made
+from, as its launch recorded it on its session row: an id and a whole number, both null for a role's own step). The
+gate read (`…/agents/{agent}/gate`) adds each check's `pack` and `language` (the bundle's gate steps by the check's
+`<step>@<root>` key; the repository's own gate is no pack's, in `repo`), `round` (the latest gate run's number among the
+agent's runs of the gate), `tool_versions` (what that run found of its packs' tools, else the record's), and the
+record's `verdict`, `stop` (`{code, text_key, recorded}`: `code` one of `GET …/gates`' `stops`, null when the record
+does not tell it apart, `recorded` its own `stop_reason`; null for a GO) and `final_go` (`{verdict, agent, model_id,
+reasons}`, a final go's decision; null otherwise). It stays per agent: a step's view reads its gate runner's lane and
+its final go's.
+
+### The run workspace
+
+A run's page is its **workspace**: one live screen, interactive like Slack rather than cards, at
+`/agents/engineering/<run_id>` (the orchestrator's session) or `/agents/engineering/<run_id>/a/<agent>` (one agent's
+session open in it); inside a workspace the address is `/workspace/<slug>/agents/engineering/…`. Where a person is lives
+in the path: the agent open is a path segment, never a query. **Agents → Runs** (`/agents/runs`, administrators, with
+the engineering agents on) lists the runs started in a month, newest first, a page at a time, with the month, the flow
+and the status as filters in the query (`?month=&flow=&status=`); a flow's page links its runs there, and each row
+opens its workspace and names the run it was resumed from. Above the list, the run requests a local assistant made
+over MCP wait for an administrator's **Confirm** (which runs the automation's Run now as them) or **Decline**
+(`GET /agents/engineering/requests`, `POST …/requests/<id>/confirm|decline`). Everything on the screen is polled (no
+push): the overview every 5 s while the run is under way, an open thread every 5 s by its cursor, the inspector every
+15 s.
+
+- **Header:** the run's goal, repository, issue and pull request, the budget it used against its cap (its tokens at
+  their prices, Learn's apart), an ended run's manifest, and the runs it was resumed or restarted from and as. At its
+  foot, the **run controls**: the run's status in its tone (at work, waiting or paused, done, failed, stopped), and for
+  an administrator on a run under way **Pause** or **Resume** (one toggle, by the run's state), **Stop** (a checkpoint,
+  then the end) with "Stop now, without saving" in its menu (asked first), and Save a checkpoint under ⋯. Stop is the
+  run's Stop (`POST …/stop` through the start function, never a signal), there on every run that has not ended
+  wherever the deployment names the start function (`stop_available`), even where it does not connect the runtime and
+  the bus (a line then says Pause, Resume and Save need them). While a Stop is under way the status reads Stopping…, Stop
+  is inert, a status line gives each agent's part ("fixer-2 saving a checkpoint…") and no agent is signalled, restarted
+  or steered; what the Stop did stays said ("Stopped. 1 open task was closed."). A read of the run that fails keeps the
+  controls (its last good state), says so with Retry, and is tried again later and later. Once the run has ended,
+  **Restart run**.
+- **Canvas** (left): the run's own copy of its flow on the workflow editor's read-only canvas. Each step is a stage; the
+  agents on a step are sibling **lanes** under it (one per task posted for the step, placed from its `flow_step`), with
+  no edges between them, a spinner on an agent at work, dashed while planned and solid once it ran. A gate step shows
+  the board's verdict as pass or fail, and "You are here" marks the step the run is on. The canvas is inert: a click
+  opens a session, it never signals, restarts or spends anything. A toggle switches to the **timeline**: the steps in
+  the flow's order, the agents on each with their attempts, newest first, and the agents on no step of the flow last.
+  Both read the run's real state: once it ended or waits for a person, the step where it stopped is
+  marked "Stopped here" as failed (an agent or its checkout failed), as needing a person, or as stopped, and nothing
+  spins; while it is under way, a step spins only while an agent is at work on it. The orchestrator is the run's own:
+  a strip above the canvas and the timeline's first row, never "on no step of the flow". A step with no agent has no
+  chevron ("No agents yet", "Not started").
+- **End banner** (administrators): at the top of a run that waits for a person, failed or was stopped, what
+  happened in plain words, which agent and step, why (the supervisor's stored reason, else the agent's last word or
+  exit code; its last command's exit and the end of its error output behind "Show details"), the cost so far, and what
+  to do next with the run controls it moves to (Resume, Stop, Restart run); danger for a failure, warn for a decision,
+  muted for a person's Stop. The supervisor's own lines in a thread read in plain words ("Starting… · $0.00",
+  "coordinator-1 stopped unexpectedly and was restarted (attempt 2 of 3)"), a run of the same line once, the raw text
+  behind "Details".
+- **Sessions** (centre; first on a narrow screen): the open agents' threads, as tabs (the app's tabs, which scroll;
+  the close button beside the tablist, and one "Open another agent" menu) or a grid of 1, 2 or 4 panes whose dividers
+  move; the layout is kept for the run in this browser tab (sessionStorage, per
+  workspace, forgotten at sign-out). A thread is that agent's transcript and the conversation's messages about it, in
+  time order, kept once by each item's ref (a tool's result on a later page replaces its call in place): the agent's
+  words as Markdown, its thinking collapsed, each tool call on one line (tool, whether it worked, a one-line input)
+  that opens on a click into its whole event and result, the harness's messages to the model folded, a person's
+  steering, gate results, findings, signals, checkpoints, a crash and the end inline. An agent's own question carries
+  **Reply**, an administrator's answer on the thread that question opened (`POST …/messages {to: agent, agent, text,
+  thread_id}`, the one message a person sends an agent directly). Transcript text is rendered as Markdown with no raw
+  HTML and no images, its links opened apart, and cut to 4 KB per item.
+- **Composer:** an administrator's steering goes to the run's **orchestrator**, never to an agent
+  (`POST …/steer {text, about?}`, at most 1 KB with its "About <agent>: "); on an agent's thread it is about that agent
+  unless unticked, and its placeholder says so. The orchestrator decides what to relay. Send is the primary button only
+  in the session in focus. Steering and Reply go over the engineering bus: where the deployment does not name it to
+  the Agents API (`steer_available` false; every deployment with the module names it), the composer is
+  shown off with the reason, and no Reply is offered.
+- **An agent's controls** (an administrator's, on a run under way, for an agent whose task is not over), in the run's
+  words: **Stop** (a checkpoint, then the end), and under ⋯ Save a checkpoint, "Stop now, without saving" (asked first)
+  and **Restart**, which asks whether it starts again from its newest checkpoint or its task afresh (`signal: restart,
+  from`), all on the agent's task at the attempt it is on, shown where the signals reach the run (`signals_available`).
+- **Inspector** (right; last on a narrow screen), for the agent open: **Changes** (its patches in S3, the submitted one or a checkpoint's: the
+  files collapsed, each file's part of the patch read only when opened, unified or side by side, long unchanged runs
+  folded, renames, binary files and a missing final newline shown; links to the change and the pull request on GitHub
+  or GitLab, for a change too large to read here, offered only on the host's own domain under the run's repository),
+  **Files** (a tree of the files its tool calls read, listed or wrote), **Gate** (its gate record's verdict and findings,
+  and each deterministic check with its exit code, time and output tail; an agent that ran none offers the run's gate
+  agents), **Cost** (its cost, model, skill and commit, and its session as the supervisor keeps it: step, MicroVM,
+  heartbeat, last progress, start, MicroVM time and tokens per model; beside every agent's cost) and **Memory and
+  Learn** (the lessons its brief recalled, and what Learn made of its task); and the run's own **Assertions** (by step:
+  pass, fail, pending or unread, blocking or warning), **Board** (with a person's actions on its tasks) and **Reports**
+  (each version's Markdown).
+- **Restart run** (an ended, stopped, spent or 30-day run): a new **child** run of it (`POST …/restart`), resuming
+  each agent from its newest checkpoint or restarting their tasks afresh, for the agents ticked (none: every unfinished
+  task), on the run's own commit or the repository's head; the child opens once started. An answer that could not be
+  read names the child to open rather than to start again.
+- Below the three panes, people's reactions on the host. The run monitor's Agents and Conversation panels are gone:
+  the sessions and the inspector hold what they showed.
+
+The diff parser and renderer are the app's own (no diff library). The canvas's stage and lane model, the timeline,
+the collapsed changes, the fold, the split toggle and the tabs and grid are adapted from kirodotdev/KiroCrew
+(Apache-2.0, [THIRD-PARTY-LICENSES.md](../THIRD-PARTY-LICENSES.md)).
 
 ### Methodology warnings
 
@@ -226,15 +837,17 @@ refuses it unless the agent's owner, and the project's owner when that is someon
 ## Runtime — `voc-agent-run` (Processing stack)
 
 ```
-Decide ─▶ Choice($.decision.next)
-  execute      ─▶ ExecuteNode ─────────────────────────────┐
-  panel        ─▶ Map(persona panel, ≤ 3 at once) ─▶ Collect┤
-  wait         ─▶ Wait(wait_seconds) ─▶ Poll ───────────────┤
-  complete | needs_human ─▶ Succeed                         │
-  fail | anything else   ─▶ Fail                            │
-◀──────────────────────────── back to Decide ───────────────┘
-Any task error ─▶ RecordFailure (conductor, action 'fail') ─▶ Fail
+RunScope ─▶ Start ─▶ (agent run) Init(conductor) ─▶ Route
+  execute + persona_review ─▶ PersonaPanel ──────────────┐
+  execute (any other step) ─▶ ExecuteNode (nodes) ───────┤
+  wait ─▶ WaitForJob(wait_seconds) ─▶ PollNode (nodes) ──┤
+  finish (anything else)   ─▶ Done                       │
+  Advance(conductor) ◀───────────────────────────────────┘ ─▶ Route
+Any task error ─▶ RecordFailure (conductor, action 'fail') ─▶ Failed
 ```
+
+The definition is data: `lambda/agents/state_machine.py` builds it and renders `state_machine.asl.json`, which the
+stack (`lib/stacks/agent-runtime.ts`) loads as is; a test keeps the two equal.
 
 **What the journal says.** People read the run log, so the journal uses plain words, names and labels:
 
@@ -247,11 +860,15 @@ Any task error ─▶ RecordFailure (conductor, action 'fail') ─▶ Fail
 
 Contract with the conductor (`agents/conductor/handler.lambda_handler`):
 
-- input `{action: 'decide'|'execute'|'poll'|'collect_panel'|'fail', run_id, agent_id, node_id?, panel_results?, error?}`;
-- `decide` returns **all four** of `{next, node_id, wait_seconds, panel}` (`node_id` may be null, `wait_seconds` ≥ 1,
-  `panel` is `[]` unless `next = 'panel'`); the other actions' results are discarded — state lives in `voc-agents`;
-- each `panel` item is passed unchanged to the persona panel (`agents/persona_panel/handler.lambda_handler`), which
-  returns `{persona_id, score, objections, blocking, would_use}`.
+- input `{action: 'init'|'advance'|'fail', agent_id, run_id, run_scope, node?, error?}` (`init` starts the run and
+  pins the workflow revision; `advance` judges one step's result; `fail` is the catch-all), or a plan action
+  (`plan_decide`, `plan_prepare`, `plan_record`, `plan_fail`, below);
+- every answer is the next directive: `{kind: 'execute', node_id, node_type, mate_seq}`,
+  `{kind: 'wait', node_id, node_type, pending, wait_seconds}` or `{kind: 'finish', status}`; state lives in
+  `voc-agents`, so the state machine carries only ids, the latest directive and the last step result;
+- the nodes Lambda (`agents/nodes/handler.lambda_handler`) takes `start` and `poll`; the persona panel
+  (`agents/persona_panel/handler.lambda_handler`) takes `start` and asks up to 6 personas, 3 at a time, each returning
+  `{persona_id, name, score, objections, blocking, would_use}`.
 
 The execution input is `{run_id, agent_id}`; start executions with `name = run_id` so a duplicate start is refused.
 Timeout 24 h. Step Functions logs every transition but **never execution data** (documents and reviews).
@@ -285,7 +902,7 @@ decided) or the agent already has another active run. The run view carries `need
 
 - **stop** — the run becomes `completed` (its `finished_at` kept, no execution started), journalled "Closed by
   {username}: {note or 'no further action'}." Its pause reason (`error`) is removed — a completed run carries no
-  error, and the run view answers `error: null` for one closed by an older release, while the journal keeps the pause.
+  error, and the run view answers `error: null` for a closed run whose row still holds one, while the journal keeps the pause.
 - **accept** / **another_round** — one transaction takes the agent's run lock and moves the run back to `queued`
   (`resume = {decision, note}`, `resume_count + 1`), then a new execution `{run_id}-r{resume_count}` starts. The
   conductor continues from the stopped review instead of from start: `accept` takes the review's passing arrow
@@ -304,23 +921,41 @@ decided) or the agent already has another active run. The run view carries `need
 |---|---|---|
 | `AGENT#{agent_id}` | `META` | agent (`gsi1pk=AGENTS`, `gsi1sk={name}`) |
 | `WORKFLOW#{workflow_id}` | `REV#{revision:06d}` / `CURRENT` | definition revision / current pointer (`gsi1pk=WORKFLOWS`) |
-| `AGENT#{agent_id}` | `RUN#{run_id}` | run (`gsi1pk=RUNS_ACTIVE` while running) |
+| `AGENT#{agent_id}` | `RUN#{run_id}` | run (`gsi1pk=RUNS_ACTIVE` while running); an engineering agent's records the calls its flow expanded, `expansion` |
+| `AGENT#{agent_id}` | `LOG#{at}#{n}` | a pause or a resume: `event`, `by`, `username`, `at`, `via`; create-only — see "Paused" |
 | `RUN#{run_id}` | `EVT#{seq:08d}` | run event (the Runs tab journal): `summary` for people, `detail` (failed steps only) for the technical log |
 | `RUN#{run_id}` | `MATE#{role}#{seq:06d}` | crewmate transcript |
 | `PLAN#{plan_id}` | `META` / `STEP#{step_id}` / `EVT#{seq:08d}` | approved assistant plan, its steps, its journal (`gsi1pk=PLANS#{approver_sub}`) — see "Plans" |
 | `PLANCAP#{approver_sub}` | `META` | `active`: the approver's plans holding one of the 3 active-plan slots — see "Plans" |
-| `AGENTSEED` | `META` | the default-agent marker (`state`, `agent_id`) — see "Default agent" |
+| `AGENTSEED` | `META` | the default-agent marker (`state`, `agent_id`) — see "Default agents" |
+| `AGENTSEED#issue-triage`, `AGENTSEED#bug-fixer`, `AGENTSEED#feature-builder` | `META` | the engineering agents' markers (the same shape) |
+| `AGENTS_ON` | `WS#{ws}`, `CURSOR` | the workspaces with a product agent turned on, which the heartbeat walks, and where a tick out of time stopped (`shared/agents_on.py`) |
+| `ISSUE_RUN#default` | `<owner/name>#<n>` (lower case), `<owner/name>#<n>#triage` | one GitHub issue's run of each stage, ever (the triage stage's beside the act one): `agent_id`, `agent_run_id`, `engineering_run_id`, `feedback_id`, `claimed_at`, `stage`; create-only, written in the run's start transaction — see "Triggers and budgets" |
+| `ISSUE_TRIAGE#default` | `<owner/name>#<n>` (lower case) | an issue's trusted triage: `kind`, `severity`, `priority`, `triage` (the `voc-triage/1` record as JSON), `run_id`, `task_id`, `agent_id`, `written_at`, `written_by`; create-only, written by voc-engineering-runtime alone at a triage run's end (every other voc-agents writer is denied it) — see "Triggers and budgets" |
 
-Index: `gsi1-by-agents-listing`. Agents are archived, never deleted. The table (`createEncryptedTable` in
+Index: `gsi1-by-agents-listing`. Inside a workspace the agent, workflow, run and event keys start `WS#{ws}#`, and each
+agent and workflow also has a `WS#{ws}#AGENT_REGISTRY` row, which the workspace's export and hard delete walk
+(`shared/agents_store.py`). The engineering keys (`ISSUE_RUN#`, `ISSUE_TRIAGE#`) carry the engineering scope,
+`default` unless `-c engineeringWorkspace` names the default workspace. Agents are archived, never deleted. The table (`createEncryptedTable` in
 `core-stack.ts`) is encrypted with the stack's customer-managed KMS key, has point-in-time recovery and is
-kept while the platform runs (no TTL), kept on stack deletion by default (`protectData`) and deleted with the stack only
+kept while the platform runs (its TTL attribute `ttl` is set only on the GitHub App flow's single-use setup states,
+a day after they are made), kept on stack deletion by default (`protectData`) and deleted with the stack only
 under `-c protectData=false` (pinned by `lib/stacks/memory-agents-stack.test.ts`; back up first, [Deployment → Teardown](deployment.md#teardown-with--c-protectdatafalse-back-up-first)); plan rows inherit that.
 
 ## Plans — approved assistant plans on the same runtime
 
 An approved AI-assistant plan (`voc-plan/1`, [docs/assistant-plan-mode.md](assistant-plan-mode.md)) runs on
 `voc-agent-run` too. The execution input `{run_kind: 'plan', plan_id}` (execution name = plan id) takes the
-`Start` choice to the plan branch; agent runs keep `{agent_id, run_id}` and `Init`.
+`Start` choice to the plan branch; agent runs keep `{agent_id, run_id}` and `Init`. Before `Start`, the `RunScope`
+choice sets `$.run_scope` (`{workspace_id}` for a run in a workspace, whose input names it; `{}` for the deployment's),
+which every Lambda payload passes on beside its ids, so the conductor and the
+steps bind a state's workspace before any read, and the two failure states mark the run's or the plan's
+own row failed only when it is of the run's scope ([multi-workspace.md](multi-workspace.md#the-project-plan-phase-3)). A plan
+approved in a workspace waits on its source and scraper runs in that workspace (its META's `workspace_id`); approving
+it needs membership there, and the approver's membership is re-checked before every step and wait. Its agent steps
+and its `agent_run` wait are kept only in the one workspace an engineering run may be in (default's, with
+`-c engineeringWorkspace` set), where the wait reads the run in that workspace's keys; any other workspace's plan is refused
+them when proposed and fails the wait without a read.
 
 ```
 Start ─▶ (run_kind = plan) PlanDecide ─▶ PlanRoute
@@ -340,11 +975,10 @@ Any task error ─▶ PlanRecordFailure (conductor, action 'plan_fail') ─▶ F
 - **`plan_prepare`** (`plan_execution.py`) claims the step (`pending` → `running`), applies the caps (model
   calls 60, background jobs 6 per plan), re-checks the approver in Cognito (`agents/plan_identity.py`:
   `AdminGetUser` — exists, enabled, same `sub`; `AdminListGroupsForUser` for an admin-only tool or pack, and for
-a think step in a pack with admin-only reads, `admin_read_packs` = scrapers, settings) and
+a think step in a pack with admin-only reads, `admin_read_packs` = scrapers, settings, agents) and
   builds the plan-step event: `{plan_id, step, resolved, think_outputs, claims, approved_pending?}`. The claims
   are the approver's (`sub`, `cognito:username`, `voc:acting_subject` = sub, `voc:principal = plan:{plan_id}`);
-  `cognito:groups` is `users`, and `admins,users` only for an admin-only step whose re-check confirmed it (or a
-  scrapers/settings think step while the approver is still an admin — otherwise it reads as a user). A
+  `cognito:groups` is `users`, and `admins,users` only for an admin-only step whose re-check confirmed it (or a think step of those packs while the approver is still an admin — otherwise it reads as a user). A
   refused approver (disabled, deleted, demoted) fails the step and stops the plan (`failed`, open steps skipped);
   a directory fault fails just that step, closed.
 - **`voc-plan-step`** (TypeScript, built from `lambda/stream`: `src/plan-step/handler.ts`) does the matching and
@@ -367,8 +1001,8 @@ a think step in a pack with admin-only reads, `admin_read_packs` = scrapers, set
   never-pre-approvable write reported done without an approval, and any card-only write (`CARD_ONLY_WRITE_TOOLS`
   in `plan_contract.json`) reported done at all (tripwires: the plan step must pause or refuse them).
 - **Waits** (`agents/plan_waits.py`) read status rows by key — `SOURCE_RUN#{source}` / `SCRAPER_RUN#{id}`
-  (aggregates) and `PROJECT#{id}` / `JOB#{id}` (jobs) — and learn a status and a count, never content. Default
-  timeout 60 minutes (`timeout_minutes` up to 24 h).
+  (aggregates), `PROJECT#{id}` / `JOB#{id}` (jobs) and `AGENT#{id}` / `RUN#{run_id}` (agents, an `agent_run` wait)
+  — and learn a status and a count, never content. Default timeout 60 minutes (`timeout_minutes` up to 24 h).
 
 Rows (`voc-agents`, `shared/plans_store.py`): `PLAN#{plan_id}` / `META` (approved plan as canonical JSON, its
 sha256 `fingerprint`, approver sub + username — never in a view —, status, conversation id, timestamps,
@@ -399,13 +1033,15 @@ approval). An approved plan that has not started within 24 h is `expired` — wr
 
 | Lambda | Stack | Trigger | Grants (exact) |
 |---|---|---|---|
-| `voc-agents-api` (`agents_handler.py`) | Api | `/agents`, `/agents/{proxy+}`, `/workflows`, `/workflows/{proxy+}` (Cognito) | agents Get/Put/Update/Query; aggregates Get/Query; StartExecution on voc-agent-run (agent runs and plans); Stop/DescribeExecution on its executions only |
-| `voc-agent-heartbeat` | Processing | EventBridge `rate(15 minutes)` | agents Get/Put/Update/Query; feedback Query; aggregates Get/Query; StartExecution |
-| `voc-agent-conductor` | Processing | voc-agent-run tasks | agents Get/Put/Update/Query; feedback Get/BatchGet/Query; aggregates Get/Query; jobs GetItem (plan waits); Cognito AdminGetUser + AdminListGroupsForUser on the user pool (plan approver re-check); raw `prototypes/*` read; SendMessage memory-extract; invoke `voc-projects-api` + `voc-memory-api` by unqualified name; Bedrock allowlist |
-| `voc-agent-persona-panel` | Processing | voc-agent-run Map | agents Get/Put/Update/Query; aggregates Get; raw `prototypes/*` read; invoke `voc-projects-api`; Bedrock allowlist |
-| `voc-plan-step` (Node.js, `lambda/stream/src/plan-step/handler.ts`) | Processing | voc-agent-run plan Map (invoked by the state machine, never by the conductor) | aggregates GetItem + Query; feedback read (think steps' `search_feedback`); KMS decrypt; Bedrock allowlist (InvokeModel + stream); invoke by unqualified name exactly the projects, metrics, feedback-form, settings, scrapers, memory, agents, integrations and feedback-edit API Lambdas (`PLAN_STEP_DELEGATES`; never the users API — user writes are card-only and think steps never get the directory); no table writes |
+| `voc-agents-api` (`agents_handler.py`) | Api | `/agents`, `/agents/{proxy+}`, `/workflows`, `/workflows/{proxy+}` (Cognito) | agents Get/Put/Update/Query (no DeleteItem; an issue's triage rows and a Kiro key's model listings write-denied); aggregates GetItem; KMS through DynamoDB; StartExecution on voc-agent-run (agent runs and plans); Stop/DescribeExecution on its executions only; voc-workspaces membership, freeze and mark reads; with the engineering agents on, the module's reads and writes (`engineeringReads` in `lib/stacks/api-assistant-lambdas.ts`, `lib/stacks/api-engineering-run-reads.ts`), part of them in VocCoreStack's customer-managed policies `AgentsApiEngineeringPolicy`, `AgentsApiKiroKeyWrites` and `DenyKiroListingWritesPolicy` (`lib/stacks/api-core-policies.ts`) |
+| `voc-agent-heartbeat` | Processing | EventBridge `rate(15 minutes)` | agents Get/Put/Update/Query (the rows other roles own write-denied: the hard cap, the connections, the triage rows, the Kiro listings); feedback Query; aggregates Get/Query and its scheduled-run record; StartExecution; voc-workspaces freeze, mark and membership reads; with the engineering agents on (the default; `lib/stacks/agent-heartbeat-engineering.ts`): invoke `voc-engineering-start` by unqualified name, voc-engineering GetItem on `WS#*#RUN#*` only, Cognito AdminGetUser + AdminListGroupsForUser on the user pool (the owner's re-check) |
+| `voc-agent-conductor` | Processing | voc-agent-run tasks | agents Get/Put/Update/Query (the same Denies); aggregates GetItem; jobs GetItem (plan waits); Cognito AdminGetUser + AdminListGroupsForUser on the user pool (plan approver re-check); voc-workspaces membership reads; SendMessage memory-extract; publish on the realtime `runs` namespace; invoke `voc-projects-api` by unqualified name (it verifies every claimed result as the agent); Bedrock allowlist |
+| `voc-agent-nodes` | Processing | voc-agent-run `ExecuteNode` / `PollNode` | agents Get/Put/Update/Query (the same Denies); aggregates Get/Query; raw `prototypes/*` and `ws/*/prototypes/*` read; `bedrock-agentcore:InvokeGateway` on the web-search gateway when it is deployed; invoke `voc-projects-api`, `voc-metrics-api` and `voc-memory-api` by unqualified name; Bedrock allowlist |
+| `voc-agent-persona-panel` | Processing | voc-agent-run `PersonaPanel` | agents Get/Put/Update/Query (the same Denies); aggregates GetItem; raw `prototypes/*` and `ws/*/prototypes/*` read; invoke `voc-projects-api`; Bedrock allowlist |
+| `voc-plan-step` (Node.js, `lambda/stream/src/plan-step/handler.ts`) | Processing | voc-agent-run plan Map (invoked by the state machine, never by the conductor) | aggregates GetItem + Query; feedback read (think steps' `search_feedback`); voc-workspaces reads of the approver's membership, the workspace's status and slug, and the freeze and mark; KMS decrypt; Bedrock allowlist (InvokeModel + stream); invoke by unqualified name exactly the projects, metrics, feedback-form, settings, scrapers, memory, agents, integrations and feedback-edit API Lambdas (`PLAN_STEP_DELEGATES`; never the users API — user writes are card-only and think steps never get the directory); no table writes |
 
-The Projects and Memory API names come from `lib/utils/function-names.ts`, which both stacks use: Processing deploys
+No runtime role holds a projects-table grant, and only the heartbeat and `voc-plan-step` read the feedback table.
+The Projects, Metrics and Memory API names come from `lib/utils/function-names.ts`, which both stacks use: Processing deploys
 before Api, so a construct reference would be a cycle. `voc-plan-step`'s delegate names come from the same file.
 
 ## Prototype tester pins

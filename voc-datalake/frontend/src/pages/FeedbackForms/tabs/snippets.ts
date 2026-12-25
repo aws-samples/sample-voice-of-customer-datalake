@@ -1,7 +1,7 @@
 /**
  * @fileoverview The ready-to-copy links and code a form is shared with (UX §6, §9.4), built from its own public
  * address (`feedbackFormPublicUrl`): the link (with `hf_<id>={PLACEHOLDER}` for each hidden field and `lang=`, D4, or
- * with the values the Share tab's link builder was given),
+ * with the values the Share tab's link builder was given, 7.61.00),
  * the iframe (with the resizer that grows it to the form's height), the script embed and the in-app SDK call. Live |
  * Test swaps the live link for the test link (`test=<token>`, D2). Null when the configured endpoint cannot address
  * the form (nothing to share yet).

@@ -15,6 +15,7 @@ import logging
 import os
 import re
 import struct
+from pathlib import Path
 
 import pytest
 
@@ -28,6 +29,7 @@ from shared.model_config import ALLOWED_MODEL_IDS, SURFACE_DEFAULTS
 TEST_BUCKET = 'test-raw-data-bucket'
 TEST_PROJECTS_TABLE = 'test-projects'
 TEST_AGGREGATES_TABLE = 'test-aggregates'
+TEST_WORKSPACES_TABLE = 'test-workspaces'
 
 DOCUMENTS_DEFAULT_MODEL = SURFACE_DEFAULTS['documents']
 OTHER_ALLOWED_MODEL = next(m for m in sorted(ALLOWED_MODEL_IDS) if m != DOCUMENTS_DEFAULT_MODEL)
@@ -35,10 +37,15 @@ OTHER_ALLOWED_MODEL = next(m for m in sorted(ALLOWED_MODEL_IDS) if m != DOCUMENT
 os.environ['RAW_DATA_BUCKET'] = TEST_BUCKET
 os.environ['PROJECTS_TABLE'] = TEST_PROJECTS_TABLE
 os.environ['AGGREGATES_TABLE'] = TEST_AGGREGATES_TABLE
+os.environ['WORKSPACES_TABLE'] = TEST_WORKSPACES_TABLE
 os.environ['MODEL_ALLOWLIST'] = json.dumps(sorted(ALLOWED_MODEL_IDS))
 os.environ['DEFAULT_MODEL_ID'] = DOCUMENTS_DEFAULT_MODEL
 os.environ['MAX_IMAGE_BYTES'] = '3750000'
 os.environ['MAX_IMAGE_DIMENSION_PX'] = '8000'
+
+#: voc-datalake/schemas/project-keys-cases.json: the keys this function spells, which shared/'s tests read too.
+PROJECT_KEYS_SPEC: dict = json.loads(
+    (Path(__file__).resolve().parents[3] / 'schemas' / 'project-keys-cases.json').read_text(encoding='utf-8'))
 
 MAX_IMAGE_BYTES = int(os.environ['MAX_IMAGE_BYTES'])
 MAX_IMAGE_DIMENSION_PX = int(os.environ['MAX_IMAGE_DIMENSION_PX'])
@@ -70,18 +77,26 @@ class FakeS3:
 
 
 class FakeTable:
-    """A single-item DynamoDB table stand-in."""
+    """A single-item DynamoDB table stand-in; ``by_pk`` answers some partition keys with their own item, or an
+    exception to raise (the model picks and the deployment default are two rows)."""
 
     def __init__(self, item: dict | None = None, get_error: Exception | None = None,
-                 update_error: Exception | None = None):
+                 update_error: Exception | None = None, by_pk: dict | None = None):
         self.item = item
         self.get_error = get_error
         self.update_error = update_error
+        self.by_pk = by_pk or {}
         self.updates: list[dict] = []
 
-    def get_item(self, **_kwargs):
+    def get_item(self, **kwargs):
         if self.get_error is not None:
             raise self.get_error
+        pk = kwargs.get('Key', {}).get('pk')
+        if pk in self.by_pk:
+            answer = self.by_pk[pk]
+            if isinstance(answer, Exception):
+                raise answer
+            return {'Item': answer} if answer is not None else {}
         return {'Item': self.item} if self.item is not None else {}
 
     def update_item(self, **kwargs):
@@ -267,6 +282,39 @@ def _extractor_lines_reach_caplog(caplog):
 
 
 @pytest.fixture
+def json_logs(extractor):
+    """Capture what the handler's OWN formatter writes, one dict per line.
+
+    Attached to the same logger the handler uses, with the module's formatter, so
+    this exercises the real thing rather than a re-implementation of it. The level
+    is forced to INFO belt-and-braces: the module sets it at import, but a reload
+    under a monkeypatched LOG_LEVEL could leave it somewhere else. (Formatted at
+    emit time, not afterwards: the context fields are merged from a dict that is
+    cleared when the record finishes.)
+    """
+    stream = io.StringIO()
+    handler = logging.StreamHandler(stream)
+    handler.setFormatter(extractor.JsonFormatter())
+    logger = extractor.logger
+    previous_level = logger.level
+    logger.addHandler(handler)
+    logger.setLevel(logging.INFO)
+
+    def _lines() -> list[dict]:
+        handler.flush()
+        return [json.loads(line) for line in stream.getvalue().splitlines() if line.strip()]
+
+    try:
+        yield _lines
+    finally:
+        logger.removeHandler(handler)
+        logger.setLevel(previous_level)
+        # The handler clears this itself; belt and braces, so one failing test
+        # cannot leak a doc_id into the next.
+        extractor._log_context.clear()
+
+
+@pytest.fixture
 def wire(extractor):
     """Inject fakes for S3, DynamoDB and Bedrock; return them for assertions."""
     from unittest.mock import MagicMock
@@ -274,21 +322,28 @@ def wire(extractor):
     def _wire(*, body: bytes = b'', doc: dict | None = None,
               model_text: str = 'description', settings: dict | None = None,
               settings_error: Exception | None = None,
-              update_error: Exception | None = None):
+              update_error: Exception | None = None, deployment_default: object = None):
         s3 = FakeS3(body)
         projects = FakeTable(doc, update_error=update_error)
-        aggregates = FakeTable(settings, get_error=settings_error)
+        # The picks are `settings`; the deployment default (SETTINGS#model_default) is its own row, absent unless given.
+        aggregates = FakeTable(settings, get_error=settings_error,
+                               by_pk={'SETTINGS#model_default': deployment_default})
         bedrock = MagicMock()
         bedrock.converse.return_value = {
             'output': {'message': {'content': [{'text': model_text}]}}
         }
+        # voc-workspaces with no freeze row and no mark: the deployment has not moved (7.585.00), so its uploads are
+        # extracted as before.
+        workspaces = FakeTable()
         extractor._clients.update({
             's3': s3,
             'bedrock': bedrock,
             f'table:{TEST_PROJECTS_TABLE}': projects,
             f'table:{TEST_AGGREGATES_TABLE}': aggregates,
+            f'table:{TEST_WORKSPACES_TABLE}': workspaces,
         })
-        return {'s3': s3, 'projects': projects, 'aggregates': aggregates, 'bedrock': bedrock}
+        return {'s3': s3, 'projects': projects, 'aggregates': aggregates, 'bedrock': bedrock,
+                'workspaces': workspaces}
 
     return _wire
 

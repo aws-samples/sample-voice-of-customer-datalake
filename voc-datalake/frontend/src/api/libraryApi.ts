@@ -1,6 +1,7 @@
 /**
  * @fileoverview The Documents Library's routes (docs/documents-library.md), on the projects API's
- * `/projects/{proxy+}` (lambda/shared/library_routes.py): one library for the deployment.
+ * `/projects/{proxy+}` (lambda/shared/library_routes.py). Workspace-scoped like every `fetchApi` call
+ * (`X-Workspace-Id`): a workspace's library is its own; without one, the deployment's.
  *
  * An upload is three steps: `create` (a pending item and a 15-minute presigned PUT bound to the file's
  * exact length and type, written once), the PUT itself (`putLibraryFile`, which reports progress), then

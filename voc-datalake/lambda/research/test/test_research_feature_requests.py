@@ -5,6 +5,9 @@ from unittest.mock import MagicMock, patch
 import pytest
 
 from shared.feature_request_evidence import FeatureRequestEvidence
+from shared.test.deployment_tables import empty_deployment_tables  # noqa: F401 - a fixture, by its name
+
+pytestmark = pytest.mark.usefixtures('empty_deployment_tables')
 
 REQUEST = {'request_id': 'fr_00000000000000bb', 'board_id': 'brd_sales', 'title': 'Family seating',
            'description': 'Seat families together', 'status': 'planned', 'supporters': 3, 'category': 'Booking',
@@ -17,7 +20,7 @@ def _initialize(config: dict, mock_get_fb: MagicMock, load: MagicMock) -> dict:
     from research_step_handler import step_initialize
     mock_get_fb.return_value = [{'original_text': f'review {i}', 'feedback_id': f'fb{i}'} for i in range(3)]
     with patch('shared.feature_request_context.load_feature_request_evidence', load):
-        return step_initialize({'project_id': 'p1', 'job_id': 'job_1', 'research_config': config})
+        return step_initialize({'project_id': 'p1', 'job_id': 'job_1', 'research_config': config}, workspace=None)
 
 
 @pytest.mark.usefixtures('mock_tables', 'mock_job_status')

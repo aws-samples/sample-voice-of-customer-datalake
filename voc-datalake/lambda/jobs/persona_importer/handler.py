@@ -21,10 +21,11 @@ from shared.converse import converse_blocks
 from shared.ids import timestamped_id
 from shared.image_limits import converse_image_format
 from shared.invocation_cost import instrumented_handler
-from shared.jobs import JobContext, job_handler
+from shared.jobs import JobContext, every_work, job_handler
 from shared.logging import logger
-from shared.model_config import get_active_model_id
+from shared.model_config import get_active_model_id, model_for_documents
 from shared.persona_import import validate_import_config
+from shared.project_keys import persona_keys
 from shared.project_writes import put_project_item_and_increment
 from shared.prompts import PERSONA_IMPORT_PROMPTS, format_prompt, load_prompt_file
 
@@ -33,12 +34,15 @@ PROJECTS_TABLE = os.environ.get('PROJECTS_TABLE', '')
 RAW_DATA_BUCKET = os.environ.get('RAW_DATA_BUCKET', '')
 
 
-@job_handler(error_message='Persona import failed')
+# All of the import's work is per workspace (3h-S8, part 5): the persona row, its listing and the persona count are
+# the job's scope's, its avatar too (3h-S6: under ``ws/{ws}/avatars/``, api/projects.py ``generate_persona_avatar``).
+@job_handler(error_message='Persona import failed', per_workspace=every_work)
 def handle_job(ctx: JobContext, project_id: str, _job_id: str, import_config: dict) -> dict:
     """Handle async persona import job.
 
     Args:
-        ctx: Job context for progress updates
+        ctx: Job context for progress updates (``ctx.workspace``: the job's scope, None the deployment's; every
+            write below is that scope's)
         project_id: Project ID
         _job_id: Job ID (unused; part of the job_handler callback signature)
         import_config: Import configuration (input_type, content, media_type)
@@ -46,6 +50,7 @@ def handle_job(ctx: JobContext, project_id: str, _job_id: str, import_config: di
     Returns:
         Result dict with persona_id and title
     """
+    workspace = ctx.workspace
     dynamodb = get_dynamodb_resource()
     projects_table = dynamodb.Table(PROJECTS_TABLE)
 
@@ -121,7 +126,10 @@ def handle_job(ctx: JobContext, project_id: str, _job_id: str, import_config: di
     # converse_blocks (the shared shaping and retry policy: without the retry a
     # single throttle would fail the import job outright, and this surface is
     # reached straight after an upload). No temperature is sent.
-    model_id = get_active_model_id('documents')
+    model_id = get_active_model_id('documents', call=True)  # (its own request: a fall the check forced, counted)
+    if input_type == 'image':
+        # The model that reads the image: a picked custom model that reads none leaves it to the surface default.
+        model_id = model_for_documents(model_id, 'documents')
     logger.info(f"[IMPORT_PERSONA_JOB] Invoking Bedrock with model {model_id}")
     response = converse_blocks(
         get_bedrock_client(), converse_content, surface='documents', model_id=model_id, system_prompt=system_prompt,
@@ -159,10 +167,7 @@ def handle_job(ctx: JobContext, project_id: str, _job_id: str, import_config: di
     persona_id = timestamped_id('persona', now_dt)
 
     item = {
-        'pk': f'PROJECT#{project_id}',
-        'sk': f'PERSONA#{persona_id}',
-        'gsi1pk': f'PROJECT#{project_id}#PERSONAS',
-        'gsi1sk': now,
+        **persona_keys(project_id, persona_id, now, workspace=workspace),
         'persona_id': persona_id,
         'name': persona_data.get('name', 'Imported Persona'),
         'tagline': persona_data.get('tagline', ''),
@@ -192,8 +197,9 @@ def handle_job(ctx: JobContext, project_id: str, _job_id: str, import_config: di
 
     # Generate avatar. A copy, so what the generator was shown stays distinct from
     # the row the avatar fields are added to below. The project is stamped on the
-    # object so a project delete removes only avatars it owns (flat key space).
-    avatar_result = generate_persona_avatar(dict(item), RAW_DATA_BUCKET, project_id=project_id)
+    # object so a project delete removes only avatars it owns (flat key space). In a workspace it is stored under that
+    # workspace's own avatar prefix (3h-S6).
+    avatar_result = generate_persona_avatar(dict(item), RAW_DATA_BUCKET, project_id=project_id, workspace=workspace)
     if avatar_result.get('avatar_url'):
         item['avatar_url'] = avatar_result['avatar_url']
         item['avatar_prompt'] = avatar_result.get('avatar_prompt', '')
@@ -201,7 +207,7 @@ def handle_job(ctx: JobContext, project_id: str, _job_id: str, import_config: di
     ctx.update_progress(90, 'saving_persona')
 
     put_project_item_and_increment(
-        projects_table, project_id, item, 'persona_count',
+        projects_table, project_id, item, 'persona_count', workspace=workspace,
     )
 
     # Always set above (the model's name or the 'Imported Persona' default).

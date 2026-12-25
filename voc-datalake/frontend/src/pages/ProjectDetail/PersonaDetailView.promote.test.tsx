@@ -15,7 +15,9 @@ import type { PersonaScope } from './personaScope'
 import type { ProjectPersona } from '../../api/projectTypes'
 
 vi.mock('../../api/client', () => import('@test/fetchApiRoutes').then((m) => m.fetchApiClientModule()))
-vi.mock('../../store/authStore', () => import('@test/fetchApiRoutes').then((m) => m.authStoreModule()))
+// (the real store beside the doubles: 7.66.00's in-app micro-feedback reads useAuthStore under the persona)
+vi.mock('../../store/authStore', (importOriginal) =>
+  import('@test/fetchApiRoutes').then((m) => m.authStoreWithOriginal(importOriginal)))
 
 const { default: PersonaDetailView } = await import('./PersonaDetailView')
 
@@ -69,7 +71,7 @@ describe('Promote to company', () => {
     const user = userEvent.setup()
     const { invalidate } = renderDetail(DANA)
     await user.click(screen.getByRole('button', { name: 'Promote to company' }))
-    expect(await screen.findByRole('link', { name: 'Open the library' })).toHaveAttribute('href', '/company?tab=personas')
+    expect(await screen.findByRole('link', { name: 'Open the library' })).toHaveAttribute('href', '/company/personas')
     expect(fetchApi).toHaveBeenCalledWith('/projects/proj_1/personas/persona_1/promote', expect.objectContaining({ method: 'POST' }))
     await waitFor(() => expect(invalidate).toHaveBeenCalledWith({ queryKey: ['company-personas'] }))
   })

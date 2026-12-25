@@ -1,6 +1,40 @@
 """
 Integrations API Lambda - Handles /integrations/*, /sources/*
 Manages API credentials and data source schedules.
+
+Two paths (docs/multi-workspace.md, "Request flow"; shared/workspace_request.py): a request that sends
+``X-Workspace-Id`` acts in that workspace, resolved before any route runs (``_request.middleware``: 400 for an empty
+header, the one 404 for a non-member and an unknown or deleting workspace; a platform admin enters as admin,
+live-checked and audited; a write resolves the role from the table, never the 30 s cache). In a workspace:
+
+* the admin routes need the caller's admin role THERE (``_request.require_request_admin``: a member admin or an entered platform
+  admin; the deployment's ``admins`` group grants nothing, an editor or a viewer gets 403);
+* credentials are read from and written to the workspace's own SSM parameter of the plugin (decision 19),
+  ``{prefix}/{ws}/credentials/{source}``, and app connectors to its config row ``WS#{ws}#PLUGIN_CONFIG`` /
+  ``{source}`` (shared/workspace_plugin_store.py: the names from the resolved workspace and the route's validated
+  source only), seen by the routes as ``<plugin>_<key>`` as before; nothing saved yet reads as nothing configured, and
+  credentials over the 4096 bytes of one parameter are refused (400); an app connector or a page naming a Radar brand its workspace's own brand list does not name is refused (400,
+  ``ResolvedRoutes.check_radar_brand``, 7.339.00), and so is a
+  ``configs`` key on the credentials route (``CONFIGS_HAVE_THEIR_OWN_ROUTES``: the lists are saved through the
+  routes that check each entry);
+* Run now invokes the plugin's ingestor with the RESOLVED workspace's id in ``workspace_id``
+  (shared/workspace_routing.py ``workspace_payload``: never a body field), so the run reads that workspace's
+  credentials and writes its own rows; its ``running`` row and ``GET /sources/status?run_status=`` are the
+  workspace's ``WS#{ws}#SOURCE_RUN#{source}`` (shared/run_rows.py; ``&app_id=`` / ``&execution_id=`` filter that
+  partition, so another workspace's id answers ``never_run``); ``s3_import`` is refused there (400);
+* ``GET /sources/status`` reports the shared schedule rule and the workspace's own breaker, and
+  ``POST /sources/{source}/reset`` clears the workspace's ``WS#{ws}#CIRCUIT#{source}`` row only (shared/plugin_circuit.py);
+* ``PUT /sources/{source}/enable`` and ``/disable`` are refused (400): they turn the plugin's one EventBridge rule
+  on and off, which serves every workspace; which plugins a workspace runs is its plugin settings' (``PLUGIN#`` rows
+  in voc-workspaces, since 7.14.00), and Run now there answers 409 ``PLUGIN_NOT_ENABLED`` for a plugin it has not
+  enabled (shared/workspace_plugin_settings.py).
+
+* ``GET /integrations/web_reviews/methods`` (any member) lists the workspace's learned review-site methods and
+  ``DELETE /integrations/web_reviews/methods/{domain}`` (its admins: "Re-check methods") clears one site's, both in its
+  own ``WS#{ws}#WEB_REVIEWS#METHODS`` partition only (shared/web_review_methods.py), the clear audited in
+  ``AUDIT#WS#{ws}`` (kind ``web_review_methods_cleared``) before it.
+
+A request without the header acts deployment-wide, exactly as before (the methods in ``WEB_REVIEWS#METHODS``).
 """
 
 import json
@@ -9,14 +43,15 @@ from collections.abc import Mapping
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC
 from functools import cache
-from typing import Any
+from typing import Any, Final
 
 import boto3
 from botocore.exceptions import BotoCoreError, ClientError
 
-from shared import config_write_guard
-from shared.api import api_handler, create_api_resolver, is_admin, require_admin
-from shared.aws import get_dynamodb_resource, get_secrets_client, put_secret_json, read_secret_json
+from shared import config_write_guard, deployment_freeze
+from shared.api import api_handler, create_api_resolver, get_caller_subject, is_admin
+from shared.audit_rows import put_new_audit_row
+from shared.aws import get_dynamodb_resource, get_secrets_client, get_ssm_client, put_secret_json
 from shared.enabled_sources import default_source_ids
 from shared.exceptions import (
     ApiError,
@@ -25,20 +60,31 @@ from shared.exceptions import (
     ValidationError,
 )
 from shared.ids import timestamped_id
+from shared.ingest_schemas import MAX_SOURCE_PLATFORM_LENGTH
+from shared.ingest_tables import table_view
 from shared.logging import logger, metrics, tracer
+from shared.model_config import inference_scope
 from shared.plugin_circuit import clear_circuit, closed_circuit, read_circuits
-from shared.plugin_identity import PLUGIN_IDENTIFIER_RULES, is_valid_plugin_identifier
+from shared.plugin_identity import PLUGIN_IDENTIFIER_RULES, S3_IMPORT_SOURCE, is_valid_plugin_identifier
 from shared.radar_brands import radar_brand_setting
 from shared.request_body import json_body_value, json_object_body
-from shared.scraper_limits import INVALID_CONFIGS, scraper_list_error
+from shared.run_rows import run_app_id_error, run_execution_id_error, run_status, source_run_partition
+from shared.scraper_limits import INVALID_CONFIGS, reserved_name_error, scraper_list_error
 from shared.snapstart import api_route_warmer, botocore_model_warmer, register_snapshot_hooks
+from shared.source_platforms import APP_REVIEW_SUFFIXES, app_source_platform
 from shared.timestamps import now_iso
 from shared.url_policy import scraper_url_error, validate_url
 from shared.warm_init import warm_at_init
+from shared.web_review_methods import clear_record, is_site_domain, methods_answer
 from shared.web_review_targets import PLUGIN_ID as WEB_REVIEWS_PLUGIN
-from shared.web_review_targets import TargetError, target_source_id, validated_target
+from shared.web_review_targets import TargetError, check_method_offered, target_source_id, validated_target
+from shared.workspace import audit_key, audit_sort_key, is_workspace_admin
+from shared.workspace_plugin_store import CredentialsStore, StoreClients
+from shared.workspace_request import DEPLOYMENT_ONLY, ResolvedRoutes
+from shared.workspace_routing import workspace_payload
 
 secretsmanager = get_secrets_client()
+ssm = get_ssm_client()
 events_client = boto3.client("events")
 
 SECRETS_ARN = os.environ.get("SECRETS_ARN", "")
@@ -86,6 +132,23 @@ PLUGIN_DEFAULTS_ENV_VAR = "PLUGIN_SECRET_DEFAULTS"
 WRITE_ONLY_FIELDS_ENV_VAR = "PLUGIN_SECRET_KEYS"
 
 app = create_api_resolver()
+
+#: The answer of the schedule routes in a workspace (the module docstring).
+SCHEDULE_IS_THE_DEPLOYMENTS: Final = (
+    "A source's schedule is the deployment's and serves every workspace: send this request without "
+    "X-Workspace-Id. To let this workspace's runs go ahead again, use POST /sources/{source}/reset.")
+#: The credentials route's answer, in a workspace, to a `configs` value (the module docstring).
+CONFIGS_HAVE_THEIR_OWN_ROUTES: Final = (
+    'In a workspace, scraper and app connector lists are saved through their own routes, which check every entry: '
+    'use POST /scrapers for scrapers and POST /integrations/{source}/apps for app connectors and review pages, not '
+    'the configs key of PUT /integrations/{source}/credentials.')
+
+# The request's workspace, the one implementation the scrapers API shares (shared/workspace_request.py
+# ResolvedRoutes): its resolver middleware, installed here before every route, the admin gate and the request's
+# stored credentials (this module's shared secret and clients, read at each call).
+_request = ResolvedRoutes(app)
+app.use(middlewares=[_request.middleware])
+_request.clients = lambda: StoreClients(SECRETS_ARN, secretsmanager, ssm, put_secret_json)
 
 # ---------------------------------------------------------------------------
 # Credential key validation
@@ -144,7 +207,8 @@ def _validate_credential_key(key: object) -> None:
 
 
 WEBSCRAPER_SOURCE = 'webscraper'
-#: The credentials key the webscraper ingestor reads its scraper list from (``webscraper_configs``).
+#: The credentials key the webscraper ingestor reads its scraper list from (``webscraper_configs``), and the app
+#: plugins their connector lists (``<source>_configs``, ``_get_app_configs_key``).
 WEBSCRAPER_CONFIGS_KEY = 'configs'
 
 
@@ -171,6 +235,30 @@ def _validate_webscraper_configs(source: str, body: dict) -> None:
         raise ValidationError(error)
     for config in configs:
         error = scraper_url_error(config, validate_url)
+        if error:
+            raise ValidationError(error)
+
+
+def _refuse_reserved_scraper_names(source: str, body: dict, secrets: dict) -> None:
+    """400 when a scraper of a ``webscraper`` ``configs`` value takes a reserved source id as a new name, with
+    ``POST /scrapers``'s words (``shared.scraper_limits.reserved_name_error``): a name stays only when the stored
+    scraper with the same id (``secrets``' ``webscraper_configs``, as read) already had it. Runs after
+    ``_validate_webscraper_configs``, so the value is a bounded list of scrapers. A config with no id, and any config
+    over a stored value that cannot be read, keeps no name (the safe side)."""
+    raw = body.get(WEBSCRAPER_CONFIGS_KEY) if source == WEBSCRAPER_SOURCE else None
+    if not raw:
+        return
+    try:
+        stored_configs = json.loads(secrets.get(f'{WEBSCRAPER_SOURCE}_{WEBSCRAPER_CONFIGS_KEY}') or '[]')
+    except (TypeError, ValueError):
+        stored_configs = []
+    if not isinstance(stored_configs, list):
+        stored_configs = []
+    for config in json.loads(raw):
+        scraper_id = config.get('id')
+        stored = None if scraper_id is None else config_write_guard.find_existing(
+            stored_configs, lambda c, scraper_id=scraper_id: c.get('id') == scraper_id)
+        error = reserved_name_error(config, stored)
         if error:
             raise ValidationError(error)
 
@@ -438,15 +526,15 @@ def get_integration_status():
     """Get status of all integrations.
 
     Requires admin access — the response contains names of configured
-    credential keys, which reveals what integrations are active.
+    credential keys, which reveals what integrations are active. In a workspace:
+    its admins, from the workspace's own parameters.
     """
-    require_admin(app.current_event.raw_event)
+    _request.require_request_admin()
 
-    if not SECRETS_ARN:
-        raise ConfigurationError('Secrets not configured')
+    store = _request.credentials()
 
     try:
-        secrets = read_secret_json(secretsmanager, SECRETS_ARN)
+        secrets = store.read()
 
         # Report status for every source CDK told us about.  For each one, scan
         # the shared secret for keys named "{source}_*" — a prefix scan rather
@@ -485,10 +573,12 @@ def get_integration_status():
                 'configured': len(configured_keys) > 0,
                 'credentials_set': configured_keys,
             }
-    except ConfigurationError:
+    except ApiError:
         raise
     except Exception as e:
-        logger.exception(f"Failed to get integration status: {e}")
+        # The error TYPE only, no traceback: an SSM or Secrets Manager error's text names the parameter, the account
+        # and the role (here and on every credentials route below).
+        logger.warning('Failed to get integration status', extra={'error_type': type(e).__name__})
         raise ServiceError('Failed to retrieve integration status') from e
     else:
         return status
@@ -511,9 +601,10 @@ def get_credentials(source: str):
     The caller must specify which keys to retrieve via the `keys` query
     parameter (comma-separated). Only matching keys are returned.
 
-    Requires admin access — credential management is an administrative operation.
+    Requires admin access — credential management is an administrative operation
+    (in a workspace: its admins, from its own secret).
     """
-    require_admin(app.current_event.raw_event)
+    _request.require_request_admin()
 
     # Validate source before building the namespace prefix.  Without this
     # a caller sending source='foo_bar' + key='baz' would reach the same
@@ -523,8 +614,7 @@ def get_credentials(source: str):
     # app_reviews_ios's namespace.
     _validate_source_parameter(source)
 
-    if not SECRETS_ARN:
-        raise ConfigurationError('Secrets not configured')
+    store = _request.credentials(source)
 
     params = app.current_event.query_string_parameters or {}
     keys_param = params.get('keys', '')
@@ -545,7 +635,7 @@ def get_credentials(source: str):
     write_only = write_only_by_source.get(source, frozenset())
 
     try:
-        secrets = read_secret_json(secretsmanager, SECRETS_ARN)
+        secrets = store.read()
 
         prefix = f"{source}_"
         result = {}
@@ -557,10 +647,10 @@ def get_credentials(source: str):
             # by the scrapers handler as a top-level secret key).
             if key not in write_only and secrets.get(prefixed_key):
                 result[key] = secrets[prefixed_key]
-    except (ConfigurationError, ValidationError):
+    except ApiError:
         raise
     except Exception as e:
-        logger.exception(f"Failed to get credentials for {source}: {e}")
+        logger.warning(f'Failed to get credentials for {source}', extra={'error_type': type(e).__name__})
         raise ServiceError('Failed to retrieve credentials') from e
     else:
         return result
@@ -580,10 +670,17 @@ def update_credentials(source: str):
 
     At most MAX_CREDENTIAL_KEYS_PER_REQUEST keys may be written per request.
 
+    The webscraper's ``configs`` (the list ``POST /scrapers`` edits) is held to that route's list bounds and URL
+    policy before the secret is read, and, once it is read, to its reserved names: no scraper takes ``csv_upload`` or
+    ``json_upload`` as a new name (``_refuse_reserved_scraper_names``).
+
     NOTE: Credential deletion is not currently supported.  Sending null or an
     empty string for a key silently skips it, leaving the stored value unchanged.
+
+    In a workspace: its admins, into the workspace's own parameter (``{prefix}/{ws}/credentials/{source}``, named
+    from the resolved workspace only), which that workspace's runs read; 400 when it would pass 4096 bytes.
     """
-    require_admin(app.current_event.raw_event)
+    _request.require_request_admin()
 
     # The write is the dangerous direction: without the allowlist half of this,
     # a caller could inject a value into another plugin's namespace
@@ -591,8 +688,7 @@ def update_credentials(source: str):
     # plugin's next run would use it as its own credential.
     _validate_source_parameter(source)
 
-    if not SECRETS_ARN:
-        raise ConfigurationError('Secrets not configured')
+    store = _request.credentials(source)
 
     body = json_body_value(app)
 
@@ -617,10 +713,16 @@ def update_credentials(source: str):
             raise ValidationError(
                 f"Value for key {key[:40]!r} must be a string."
             )
+    # In a workspace a `configs` list (`<source>_configs`: the webscraper's scrapers, an app plugin's connectors) is
+    # saved only through its own route, which checks each entry (a Radar brand among them would send every message
+    # of the workspace's runs to the DLQ): refused here whatever its value.
+    if _request.context() is not None and WEBSCRAPER_CONFIGS_KEY in body:
+        raise ValidationError(CONFIGS_HAVE_THEIR_OWN_ROUTES)
     _validate_webscraper_configs(source, body)
 
     try:
-        secrets = read_secret_json(secretsmanager, SECRETS_ARN)
+        secrets = store.read()
+        _refuse_reserved_scraper_names(source, body, secrets)
 
         prefix = f"{source}_"
         for key, value in body.items():
@@ -630,11 +732,11 @@ def update_credentials(source: str):
             if value:
                 secrets[f"{prefix}{key}"] = value
 
-        put_secret_json(secretsmanager, SECRETS_ARN, secrets)
-    except (ConfigurationError, ValidationError):
+        store.write(secrets)
+    except ApiError:
         raise
     except Exception as e:
-        logger.exception(f"Failed to update credentials: {e}")
+        logger.warning('Failed to update credentials', extra={'error_type': type(e).__name__})
         raise ServiceError('Failed to update credentials') from e
     else:
         return {'success': True, 'message': f'Credentials updated for {source}'}
@@ -651,14 +753,27 @@ def _validated_app_config(source: str, app_config: dict) -> dict:
     """The config as stored. A web_reviews target is checked in full (https, public host, bounds —
     `shared.web_review_targets`); the app-review connectors keep their app_name-only check.
 
-    A client's `source_id` is dropped: the route mints it (`_with_source_id`)."""
+    A client's `source_id` is dropped: the route mints it (`_with_source_id`). A method this deployment cannot run
+    (Bedrock web search under the EU inference scope) is a 400."""
     if source == WEB_REVIEWS_PLUGIN:
         try:
             cleaned = validated_target({k: v for k, v in app_config.items() if k != 'source_id'})
+            check_method_offered(cleaned['method'], inference_scope())
         except TargetError as error:
             raise ValidationError(str(error)) from error
         return cleaned
     return _with_radar_brand(app_config)
+
+
+def _check_app_review_name(source: str, app_config: dict) -> None:
+    """An app-review connector's name must be text its reviews can be stored under (shared/source_platforms.py): with
+    a `#`, too long once its `_iOS` / `_Android` is added, or not text, the import would refuse every review (or stop
+    the plugin's other apps); of invisible characters only, they would land under a bare suffix. So the save is a
+    400 instead."""
+    if source in APP_REVIEW_SUFFIXES and app_source_platform(source, app_config) is None:
+        raise ValidationError(
+            f'Reviews cannot be imported under that app_name: use visible text with no "#", at most '
+            f'{MAX_SOURCE_PLATFORM_LENGTH - len(APP_REVIEW_SUFFIXES[source])} characters once normalised.')
 
 
 def _with_radar_brand(app_config: dict) -> dict:
@@ -681,20 +796,21 @@ def _with_source_id(source: str, app_config: dict, stored: dict | None) -> dict:
     return {**app_config, 'source_id': target_source_id(app_config if stored is None else stored)}
 
 
-def _app_configs_in_secret(source: str) -> tuple[dict, str, list]:
-    """The shared secret as stored, the key `source`'s app configs live under, and those configs.
+def _app_configs_in_store(store: CredentialsStore, source: str) -> tuple[dict, str, list]:
+    """The request's stored settings as read (the shared secret, or the workspace's parameters of `source`), the
+    key `source`'s app configs live under, and those configs.
 
     The read half of every app-config route's read-modify-write; the write half is
-    `put_secret_json` on the same `secrets` dict.
+    `store.write` of the same `secrets` dict.
     """
-    secrets = read_secret_json(secretsmanager, SECRETS_ARN)
+    secrets = store.read()
     configs_key = _get_app_configs_key(source)
     configs = json.loads(secrets.get(configs_key, '[]'))
     return secrets, configs_key, configs
 
 
 def _get_app_configs_key(source: str) -> str:
-    """Get the Secrets Manager key for a plugin's app configs array."""
+    """Get the stored key for a plugin's app configs array."""
     return f"{source}_configs"
 
 
@@ -706,7 +822,8 @@ def list_app_configs(source: str):
     NOT admin-gated, unlike the two write routes below. The Scrapers page renders
     this list for every authenticated user, and an app config holds a public app
     store id and a display name — not a credential. The write routes are the ones
-    that reach the shared secret with caller-supplied content.
+    that reach the shared secret with caller-supplied content. In a workspace: any
+    member, from the workspace's own config row of `source` (no credentials parameter is read).
     """
     # Both source checks even though APP_CONFIG_PLUGINS is narrower and runs
     # below: `source` reaches `_get_app_configs_key` and becomes a Secrets Manager
@@ -716,16 +833,18 @@ def list_app_configs(source: str):
     _validate_source_parameter(source)
     if source not in APP_CONFIG_PLUGINS:
         raise ValidationError(f'Source {source} does not support multiple app configs')
-    if not SECRETS_ARN:
+    store = _request.credentials_or_none(source)
+    if store is None:
         return {'apps': []}
 
     try:
-        _secrets, _configs_key, configs = _app_configs_in_secret(source)
-    except (ConfigurationError, ValidationError):
+        # The list alone: a member-open read never reaches a credentials parameter in a workspace.
+        configs = json.loads(store.read_lists().get(_get_app_configs_key(source), '[]'))
+    except ApiError:
         raise
     except (ClientError, BotoCoreError, ValueError, TypeError, AttributeError) as e:
         # An AWS failure, or a secret whose JSON is not the {key: str} shape.
-        logger.warning(f"Could not read app configs for {source}: {e}")
+        logger.warning(f'Could not read app configs for {source}', extra={'error_type': type(e).__name__})
         return {'apps': []}
     else:
         # Each with its computed `etag`, the version a save's `base_etag` names.
@@ -742,13 +861,14 @@ def save_app_config(source: str):
     caller supplied. Gating the credentials route while leaving this one open made
     the boundary depend on which key a write happened to land under, and a
     `users`-group caller could write `<source>_configs` on it — measured, 200.
+    In a workspace: its admins, into the workspace's own config row of `source` (400 past the shared secret's own
+    64 KiB, shared/plugin_configs.py).
     """
-    require_admin(app.current_event.raw_event)
+    _request.require_request_admin()
     _validate_source_parameter(source)
     if source not in APP_CONFIG_PLUGINS:
         raise ValidationError(f'Source {source} does not support multiple app configs')
-    if not SECRETS_ARN:
-        raise ConfigurationError('Secrets not configured')
+    store = _request.credentials(source)
 
     body = json_object_body(app)
     # Optional write rules (shared/config_write_guard.py); absent = the upsert.
@@ -765,12 +885,17 @@ def save_app_config(source: str):
     if not app_config.get('id'):
         import uuid
         app_config['id'] = str(uuid.uuid4())[:8]
-    if not app_config.get('app_name'):
+    name = app_config.get('app_name')
+    # A name of spaces too: an app-review plugin strips it, so its reviews would import as plain `_iOS` / `_Android`.
+    if not name or (isinstance(name, str) and not name.strip()):
         raise ValidationError('app_name is required')
+    _check_app_review_name(source, app_config)
     app_config = _validated_app_config(source, app_config)
+    # In a workspace only a brand of its own brand list (its Radar stores the reviews; any other key is dead-lettered).
+    _request.check_radar_brand(app_config.get('radar_brand'))
 
     try:
-        secrets, configs_key, configs = _app_configs_in_secret(source)
+        secrets, configs_key, configs = _app_configs_in_store(store, source)
 
         existing_idx = next((i for i, c in enumerate(configs) if c.get('id') == app_config['id']), None)
         stored = configs[existing_idx] if existing_idx is not None else None
@@ -782,14 +907,15 @@ def save_app_config(source: str):
             configs[existing_idx] = app_config
 
         secrets[configs_key] = json.dumps(configs)
-        put_secret_json(secretsmanager, SECRETS_ARN, secrets)
+        store.write(secrets)
     except ApiError:
         raise
     except Exception as e:
-        logger.exception(f"Failed to save app config for {source}: {e}")
+        logger.warning(f'Failed to save app config for {source}', extra={'error_type': type(e).__name__})
         raise ServiceError('Failed to save app configuration') from e
     else:
-        return {'success': True, 'app': app_config}
+        # `source_platform`: the source its reviews are stored under, a plan step's output (shared/source_platforms.py).
+        return {'success': True, 'app': app_config, 'source_platform': app_source_platform(source, app_config)}
 
 
 #: The field that names the same app / page twice, per connector (frontend APP_ID_FIELD).
@@ -800,15 +926,29 @@ def _same_text(a: object, b: object) -> bool:
     return isinstance(a, str) and isinstance(b, str) and bool(a.strip()) and a.strip().lower() == b.strip().lower()
 
 
+def _app_described(source: str, record: Mapping[str, Any]) -> str:
+    """How a refusal names a connector's record: the review page or app connector, its name and its page / app
+    (``The review page "Trustpilot - Acme" (https://…)``)."""
+    kind = 'The review page' if source == WEB_REVIEWS_PLUGIN else 'The app connector'
+    named = f'{kind} "{record.get("app_name") or ""}"'
+    field = APP_IDENTITY_FIELD.get(source)
+    identity = record.get(field) if field is not None else None
+    return f'{named} ({identity.strip()})' if isinstance(identity, str) and identity.strip() else named
+
+
 def _check_app_write(source: str, configs: list, app_config: dict, stored: Mapping[str, Any] | None,
                      mode: str | None, base: str | None) -> None:
-    """The write rules for an app connector: a create also refuses the same app under a new id."""
-    name = app_config.get('app_name')
+    """The write rules for an app connector: a create also refuses the same app under a new id.
+
+    A refusal names the record it is about: the one stored when there is one (a create of a page the workspace has
+    under another name used to name the NEW name, as if that existed), else the one sent."""
     if mode == config_write_guard.MODE_CREATE and stored is None:
+        name = app_config.get('app_name')
         field = APP_IDENTITY_FIELD.get(source)
         stored = config_write_guard.find_existing(configs, lambda c: _same_text(c.get('app_name'), name) or (
             field is not None and _same_text(c.get(field), app_config.get(field))))
-    config_write_guard.check_write(stored, mode=mode, base=base, what=f'An app connector for "{name}"')
+    what = _app_described(source, app_config if stored is None else stored)
+    config_write_guard.check_write(stored, mode=mode, base=base, what=what)
 
 
 @app.delete("/integrations/<source>/apps/<app_id>")
@@ -819,27 +959,50 @@ def delete_app_config(source: str, app_id: str):
     Admin-gated for the same reason as the POST above — it writes the shared
     secret — and additionally because it is destructive: it rewrites
     `<source>_configs` with one entry removed, which stops that app being
-    ingested.
+    ingested. In a workspace: its admins, in the workspace's own config row of `source`.
     """
-    require_admin(app.current_event.raw_event)
+    _request.require_request_admin()
     _validate_source_parameter(source)
     if source not in APP_CONFIG_PLUGINS:
         raise ValidationError(f'Source {source} does not support multiple app configs')
-    if not SECRETS_ARN:
-        raise ConfigurationError('Secrets not configured')
+    store = _request.credentials(source)
 
     try:
-        secrets, configs_key, configs = _app_configs_in_secret(source)
+        secrets, configs_key, configs = _app_configs_in_store(store, source)
         configs = [c for c in configs if c.get('id') != app_id]
         secrets[configs_key] = json.dumps(configs)
-        put_secret_json(secretsmanager, SECRETS_ARN, secrets)
-    except (ConfigurationError, ValidationError):
+        store.write(secrets)
+    except ApiError:
         raise
     except Exception as e:
-        logger.exception(f"Failed to delete app config for {source}: {e}")
+        logger.warning(f'Failed to delete app config for {source}', extra={'error_type': type(e).__name__})
         raise ServiceError('Failed to delete app configuration') from e
     else:
         return {'success': True}
+
+
+def _run_app_id() -> str | None:
+    """The one app a Run now names (the body's ``app_id``), or None to run every app config.
+
+    The body is optional: a missing or malformed one (not JSON, or not an object) runs every app config —
+    deliberately not a 400. An ``app_id`` that is not an app's name (``run_app_id_error``) is a 400: a run the
+    ingestor could not match would run nothing, or every page."""
+    try:
+        body = json_object_body(app)
+    except ValidationError:
+        return None
+    app_id = body.get("app_id")
+    if not app_id:
+        return None
+    error = run_app_id_error(app_id)
+    if error:
+        raise ValidationError(error)
+    return app_id
+
+
+def _run_not_recorded(source: str) -> str:
+    """The 500 a Run now answers when its run row could not be written: nothing was invoked."""
+    return f"The {source} run could not be recorded, so it was not started. Try again."
 
 
 @app.post("/sources/<source>/run")
@@ -848,7 +1011,11 @@ def run_source(source: str):
     """Manually trigger a data source ingestor Lambda.
 
     Optionally accepts a JSON body with `app_id` to run a single app
-    config instead of all configs for the source.
+    config instead of all configs for the source: the app, package or review
+    page the ingestor runs (`shared.run_rows.run_app_id_error`; malformed is a
+    400, before anything is written or invoked). The run row keeps it, so
+    `GET /sources/status?run_status=<source>&app_id=<app_id>` answers that
+    app's run, never another page's of the same plugin.
 
     Admin-gated: this invokes a Lambda that fetches from a third-party API and
     writes to the data lake, so every call costs money and consumes whatever rate
@@ -861,38 +1028,62 @@ def run_source(source: str):
     `_build_ingestor_function_name`, so an arbitrary value both named a function
     to invoke and wrote a `SOURCE_RUN#<source>` partition that nothing ever reads
     or expires.
+
+    The ``running`` row is written before the ingestor is invoked, and a row that cannot be written (no aggregates
+    table, or the write fails) is a 500 (``_run_not_recorded``) with nothing invoked: an answer of success always
+    names a run ``GET /sources/status?run_status=<source>&execution_id=<id>`` finds.
+
+    In a workspace: its admins. The ingestor runs in the workspace (its credentials, watermarks, breaker, raw
+    objects and queued messages are the workspace's; plugins/_shared/base_ingestor.py ``run_in_workspace``): the
+    payload's ``workspace_id`` is the RESOLVED workspace (``workspace_payload``), never a body field, and the
+    ``running`` row is ``WS#{ws}#SOURCE_RUN#{source}``, the one the run moves. A workspace runs only a plugin it
+    enabled (its ``PLUGIN#{source}`` / ``WS#{ws}`` row, shared/workspace_plugin_settings.py): otherwise the route
+    answers 409 ``PLUGIN_NOT_ENABLED`` after the source is validated and ``s3_import`` refused, before anything is
+    read or written. A run whose workspace holds none of the plugin's credentials (no parameter saved for it) ends ``error``
+    on its run row,
+    naming ``WorkspaceCredentialsNotSet``, and is not counted against the workspace's breaker (plugins/_shared/
+    base_ingestor.py). ``s3_import`` is refused there (400 ``DEPLOYMENT_ONLY``: it is no workspace plugin, and a
+    workspace's S3 import runs from its upload or its reprocess, through the S3 import API), before anything is
+    written or invoked. A deployment source profile that names a Radar
+    brand does not claim a workspace's messages (lambda/processor/handler.py ``_radar_result``): they are the
+    workspace's own feedback.
     """
     from datetime import datetime
 
-    from shared.tables import get_aggregates_table
-
-    require_admin(app.current_event.raw_event)
+    _request.require_request_admin()
+    context, scope = _request.context(), _request.scope()
     _validate_source_parameter(source)
+    if context is not None:
+        if source == S3_IMPORT_SOURCE:
+            raise ValidationError(DEPLOYMENT_ONLY)
+        # A workspace runs only the plugins its admins enabled there (409 otherwise, nothing read or written).
+        _request.require_plugin_enabled(source)
 
     function_name = _build_ingestor_function_name(source)
 
     execution_id = timestamped_id(f'run_{source}', datetime.now(UTC))
-    payload: dict = {"execution_id": execution_id}
-    # The body is optional: a missing or malformed one (not JSON, or not an
-    # object) runs every app config — deliberately not a 400.
-    try:
-        body = json_object_body(app)
-    except ValidationError:
-        body = {}
-    if body.get("app_id"):
-        payload["app_id"] = body["app_id"]
+    fields: dict = {"execution_id": execution_id}
+    app_id = _run_app_id()
+    if app_id:
+        fields["app_id"] = app_id
+    payload = workspace_payload(fields, context)
 
-    # Create initial run status record
+    # The run's row first (with the app it runs, which the status route filters on): a run nobody can find is
+    # never started, so a row that cannot be written (no table, or the write fails) is a 500 and nothing is invoked.
+    table = _aggregates()
+    if not table:
+        logger.error("No aggregates table: the run could not be recorded", extra={"source": source})
+        raise ServiceError(_run_not_recorded(source))
     try:
-        table = get_aggregates_table()
-        if table:
-            table.put_item(Item={
-                'pk': f'SOURCE_RUN#{source}', 'sk': execution_id,
-                'status': 'running', 'items_found': 0,
-                'started_at': now_iso(),
-            })
+        table_view(scope, table).put_item({
+            'pk': source_run_partition(scope, source), 'sk': execution_id,
+            'status': 'running', 'items_found': 0,
+            'started_at': now_iso(),
+            **({'app_id': app_id} if app_id else {}),
+        })
     except (ClientError, BotoCoreError) as e:
-        logger.warning(f"Failed to create run status: {e}")
+        logger.exception(f"Failed to create run status: {e}")
+        raise ServiceError(_run_not_recorded(source)) from e
 
     lambda_client = boto3.client("lambda")
     try:
@@ -926,17 +1117,47 @@ def run_source(source: str):
     return {"success": True, "message": f"Triggered {source} ingestor", "source": source, "execution_id": execution_id}
 
 
-def _get_source_run_status(source: str):
-    """Get the latest run status for a data source plugin."""
-    from shared.run_rows import run_status
-    from shared.tables import get_aggregates_table
-
+def _get_source_run_status(source: str, app_id: str | None = None, execution_id: str | None = None):
+    """Get the latest run status for a data source plugin (in a workspace: its ``WS#{ws}#SOURCE_RUN#`` rows), or
+    of one app's runs (``app_id``, as ``run_source`` stored it) or one run (``execution_id``): the same answer shape,
+    ``never_run`` when the request's partition holds no such run (another workspace's id included)."""
+    scope = _request.scope()
     try:
-        return run_status(get_aggregates_table(), f'SOURCE_RUN#{source}', {'source': source},
-                          lambda run: {'errors': run.get('errors', [])})
+        return run_status(_aggregates(), source_run_partition(scope, source), {'source': source}, _run_extra, scope,
+                          app_id=app_id, execution_id=execution_id)
     except (ClientError, BotoCoreError) as e:
         logger.warning(f"Failed to get source run status: {e}")
         return {'source': source, 'status': 'unknown'}
+
+
+def _aggregates() -> Any:
+    """voc-aggregates (None when the Lambda has none): Run now's run row, the run status, the learned methods; each
+    caller sees it through the request's scope (``table_view``)."""
+    from shared.tables import get_aggregates_table
+
+    return get_aggregates_table()
+
+
+def _run_extra(run: Mapping[str, Any]) -> dict[str, Any]:
+    """What a run's status adds to its fields: its errors, and a web_reviews run's ``reads`` (how each page was read:
+    plugins/web_reviews/ingestor/cascade.py ``read_row``) when it has them."""
+    return {'errors': run.get('errors', []), **({'reads': run['reads']} if isinstance(run.get('reads'), list) else {})}
+
+
+#: The run filters of ``GET /sources/status?run_status=<source>`` (one app's runs, one run).
+RUN_FILTER_PARAMS: Final = ('app_id', 'execution_id')
+RUN_FILTERS_NEED_A_SOURCE: Final = "app_id and execution_id filter one source's runs: name it with run_status."
+
+
+def _run_filters(source: str, params: Mapping[str, str]) -> tuple[str | None, str | None]:
+    """The request's ``app_id`` and ``execution_id`` (an empty value is none), each validated (400 otherwise)."""
+    app_id = params.get('app_id') or None
+    execution_id = params.get('execution_id') or None
+    if app_id is not None and (error := run_app_id_error(app_id)):
+        raise ValidationError(error)
+    if execution_id is not None and (error := run_execution_id_error(source, execution_id)):
+        raise ValidationError(error)
+    return app_id, execution_id
 
 
 # Concurrent DescribeRule calls one GET /sources/status makes. Each worker opens its own TLS connection,
@@ -991,6 +1212,12 @@ def get_sources_status():
     — so "is this a real plugin?" is as much the question here as on
     `enable`/`disable`, of which this is the read-side mirror.
 
+    `?run_status=<source>` also takes `app_id` (that app's newest run, as `run_source`
+    stored it) and `execution_id` (that run; with `app_id` too, only when it is that
+    app's), each validated (400): the same answer, `never_run` when the request's run
+    partition holds no such run, another workspace's id included. Either filter
+    without `run_status` is a 400.
+
     The two branches answer it differently because only one of them can raise; see
     `_is_addressable_source`. Open to any authenticated user, deliberately and as
     before: `SourceCard.tsx` and `PluginConfigModal.tsx` both read it for ordinary
@@ -1012,7 +1239,9 @@ def get_sources_status():
         # there (and the two states this stops short of): see `_is_addressable_source`.
         # Pinned in both directions by TestTheQueryStringSourceRouteIsValidated.
         _validate_source_parameter(run_status_source)
-        return _get_source_run_status(run_status_source)
+        return _get_source_run_status(run_status_source, *_run_filters(run_status_source, params))
+    if any(params.get(name) for name in RUN_FILTER_PARAMS):
+        raise ValidationError(RUN_FILTERS_NEED_A_SOURCE)
 
     sources_param = params.get('sources', '')
 
@@ -1053,6 +1282,8 @@ def get_sources_status():
     # No rule can exist for a source that is not a plugin, so that entry is the
     # answer `describe_rule` would have given — see `_is_addressable_source` for
     # why that makes it output-identical, and why it must not raise.
+    # In a workspace the schedule is still the deployment's one rule (shared by every workspace) and the circuit
+    # the workspace's own; the breaker's error text only for its admins.
     circuits = _circuit_states(addressable, include_error=_caller_is_admin())
     status = {
         source: {
@@ -1065,8 +1296,107 @@ def get_sources_status():
     return {'sources': status}
 
 
+# ---------------------------------------------------------------------------
+# The web_reviews plugin's learned methods (docs/web-reviews.md, "Learning which method works")
+# ---------------------------------------------------------------------------
+
+#: The audit kind of a cleared site record (``AUDIT#WS#{ws}``).
+WEB_REVIEW_METHODS_CLEARED: Final = 'web_review_methods_cleared'
+
+
+def _web_reviews_only(source: str) -> None:
+    """A validated ``<source>`` (``_validate_source_parameter``) that is not web_reviews has no learned methods (400)."""
+    if source != WEB_REVIEWS_PLUGIN:
+        raise ValidationError(f'Source {source} has no learned reading methods')
+
+
+def _methods_view() -> tuple[Any, Any]:
+    """The request's scope and voc-aggregates seen through it (a ``ServiceError`` when the Lambda has no table)."""
+    table = _aggregates()
+    if table is None:
+        raise ConfigurationError('The learned methods are not configured')
+    scope = _request.scope()
+    return scope, table_view(scope, table)
+
+
+@app.get("/integrations/<source>/methods")
+@tracer.capture_method
+def list_review_methods(source: str):
+    """The learned reading method of each review site, in the request's workspace (deployment-wide without
+    X-Workspace-Id): any member, like the run status. A record names a site and how it was read, no review."""
+    _validate_source_parameter(source)
+    _web_reviews_only(source)
+    scope, view = _methods_view()
+    try:
+        return methods_answer(view, scope)
+    except (ClientError, BotoCoreError) as e:
+        logger.warning('Could not read the learned methods', extra={'error_type': type(e).__name__})
+        raise ServiceError('Failed to read the learned methods') from e
+
+
+def _record_methods_cleared(scope: Any, domain: str) -> None:
+    """The ``AUDIT#WS#{ws}`` row of a cleared site record, written before the clear (a new row, never an overwrite)."""
+    from shared.tables import configured_table, get_workspaces_table
+
+    at = now_iso()
+    put_new_audit_row(configured_table(get_workspaces_table(), 'Workspaces'), {
+        'pk': audit_key(scope.ws), 'sk': audit_sort_key(at), 'kind': WEB_REVIEW_METHODS_CLEARED,
+        'actor': get_caller_subject(app.current_event.raw_event), 'domain': domain, 'at': at})
+
+
+@app.delete("/integrations/<source>/methods/<domain>")
+@tracer.capture_method
+def clear_review_method(source: str, domain: str):
+    """"Re-check methods": forget what the request's workspace learned of one review site, so its next run tries the
+    whole cascade again. Its admins in a workspace (the deployment's admins without X-Workspace-Id); only the
+    workspace's own record is reached. In a workspace the clear is audited first (kind ``web_review_methods_cleared``,
+    the actor's sub, the site): a row that cannot be written clears nothing."""
+    _request.require_request_admin()
+    _validate_source_parameter(source)
+    _web_reviews_only(source)
+    site = domain.strip().lower()
+    if not is_site_domain(site):
+        raise ValidationError('domain must be a site\'s host name, such as g2.com')
+    scope, view = _methods_view()
+    try:
+        if scope is not None:
+            _record_methods_cleared(scope, site)
+        cleared = clear_record(view, scope, site)
+    except (ClientError, BotoCoreError) as e:
+        logger.warning('Could not clear the learned methods', extra={'error_type': type(e).__name__})
+        raise ServiceError('Failed to clear the learned methods') from e
+    logger.info('Cleared the learned methods of a review site', extra={'cleared': cleared})
+    return {'success': True, 'domain': site, 'cleared': cleared}
+
+
 def _caller_is_admin() -> bool:
-    return is_admin(app.current_event.raw_event)
+    """An admin on the request's path: the deployment's ``admins`` group, or the workspace's admin role."""
+    context = _request.context()
+    return is_admin(app.current_event.raw_event) if context is None else is_workspace_admin(context)
+
+
+def refuse_in_workspace() -> None:
+    """400 for a request in a workspace (``SCHEDULE_IS_THE_DEPLOYMENTS``): the schedule routes act on the plugin's
+    one EventBridge rule, which serves every workspace, so only a deployment-wide request may turn it on or off."""
+    if _request.context() is not None:
+        raise ValidationError(SCHEDULE_IS_THE_DEPLOYMENTS)
+
+
+#: The answer of enable and disable for a plugin with no schedule rule (``s3_import``, ``synthetic_reviews``: their
+#: manifests declare no ``schedule``, so the ingestion stack creates none).
+NO_SCHEDULE: Final = 'This plugin has no schedule: it runs when started (Run now, or an upload for the S3 import).'
+
+
+def require_schedule(source: str) -> None:
+    """400 ``NO_SCHEDULE`` when ``source`` has no schedule rule, before EnableRule or DisableRule is called (which
+    answered AccessDenied, a 500, for a rule that does not exist).
+
+    The handler is not told which manifests declare a schedule, so it asks the one place that knows what exists,
+    exactly as ``GET /sources/status`` does (``_schedule_status``): the role may describe only the rules the
+    ingestion stack created, so a plugin without one is ``exists: False``. A describe that fails otherwise (a
+    throttle) is no answer: the toggle goes ahead and reports its own failure, as before."""
+    if _schedule_status(source).get('exists') is False:
+        raise ValidationError(NO_SCHEDULE)
 
 
 CIRCUIT_STATE_UNAVAILABLE = 'Failed to retrieve circuit state'
@@ -1078,19 +1408,21 @@ def _circuit_states(sources: list[str], *, include_error: bool) -> dict[str, dic
     The same per-item boundary as `_schedule_status`: a failed read degrades the
     `circuit` entries (closed, plus `error`) and the schedule half still answers.
     Only ADDRESSABLE sources are read: a query-string value that is not a plugin
-    has no breaker, and must not become a DynamoDB key.
+    has no breaker, and must not become a DynamoDB key. In a workspace: its own rows only.
     """
+    scope = _request.scope()
     try:
-        return read_circuits(sources, include_error=include_error)
+        return read_circuits(sources, include_error=include_error, scope=scope)
     except Exception:
         logger.exception("Failed to read circuit breaker state")
         return {source: {**closed_circuit(), 'error': CIRCUIT_STATE_UNAVAILABLE} for source in sources}
 
 
 def _clear_tripped_circuit(source: str) -> None:
-    """Delete *source*'s TRIPPED row, or raise a ServiceError naming what failed."""
+    """Delete *source*'s TRIPPED row (in a workspace: its own), or raise a ServiceError naming what failed."""
+    scope = _request.scope()
     try:
-        clear_circuit(source)
+        clear_circuit(source, scope)
     except Exception as e:
         logger.exception(f"Failed to reset the circuit breaker for {source}: {e}")
         metrics.add_metric(name="CircuitResetFailed", unit="Count", value=1)
@@ -1104,21 +1436,36 @@ def enable_source(source: str):
 
     Admin-gated and validated — see `run_source`. `source` reaches
     `_build_rule_name`, so an arbitrary value named an EventBridge rule to
-    enable.
+    enable. Refused in a workspace (400, `refuse_in_workspace`): use reset there.
+    A plugin without a schedule is a 400 (`require_schedule`), before anything is
+    cleared or toggled. After the deployment's move into default (the route split,
+    7.566.00) it turns the schedule on and leaves the deployment's moved breaker row,
+    answering `circuit_reset: false`; while the move cannot be told, a retryable 503.
     """
-    require_admin(app.current_event.raw_event)
+    _request.require_request_admin()
+    refuse_in_workspace()
     _validate_source_parameter(source)
+    require_schedule(source)
 
     # The TRIPPED row first: re-enabling only the schedule left every run skipped
     # at `is_open` until someone deleted the row by hand (pending §8). Both steps
-    # are idempotent, so a failure of either is safe to retry.
-    _clear_tripped_circuit(source)
+    # are idempotent, so a failure of either is safe to retry. After the move the deployment's breaker row is in the
+    # old keys, its family moved into default: it is left, only the shared schedule rule is turned on, and the answer
+    # says the breaker was not reset (default's is reset with POST /sources/<source>/reset in default). While the move
+    # cannot be told, the retryable 503, before anything is done (shared/deployment_freeze_routes.py).
+    moved = deployment_freeze.deployment_moved(reason='write')
+    if moved is None:
+        raise deployment_freeze.DeploymentMoving
+    if not moved:
+        _clear_tripped_circuit(source)
     rule_name = _build_rule_name(source)
     try:
         events_client.enable_rule(Name=rule_name)
     except Exception as e:
         logger.exception(f"Failed to enable source {source}: {e}")
         raise ServiceError('Failed to enable data source') from e
+    if moved:
+        return {'success': True, 'source': source, 'enabled': True, 'circuit_reset': False}
     return {'success': True, 'source': source, 'enabled': True, 'circuit': closed_circuit()}
 
 
@@ -1131,8 +1478,12 @@ def reset_source(source: str):
     to go ahead, but not necessarily the schedule. Admin-gated and validated like
     `enable_source`: `source` names a DynamoDB key. Answers the source's state
     afterwards — the schedule as `GET /sources/status` reports it, circuit closed.
+
+    In a workspace: its admins, and the workspace's own TRIPPED row only
+    (`WS#{ws}#CIRCUIT#{source}`); the deployment's breaker and every other
+    workspace's stay as they are, and the shared schedule rule is only described.
     """
-    require_admin(app.current_event.raw_event)
+    _request.require_request_admin()
     _validate_source_parameter(source)
 
     _clear_tripped_circuit(source)
@@ -1146,10 +1497,14 @@ def disable_source(source: str):
 
     Admin-gated and validated — see `run_source`. This is the direction that
     silently stops ingestion, so leaving it open was a denial-of-data any
-    authenticated user could cause.
+    authenticated user could cause. Refused in a workspace (400, `refuse_in_workspace`):
+    the rule serves every workspace. A plugin without a schedule is a 400
+    (`require_schedule`).
     """
-    require_admin(app.current_event.raw_event)
+    _request.require_request_admin()
+    refuse_in_workspace()
     _validate_source_parameter(source)
+    require_schedule(source)
 
     rule_name = _build_rule_name(source)
     try:

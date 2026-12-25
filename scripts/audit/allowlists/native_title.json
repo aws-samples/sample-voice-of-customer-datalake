@@ -1,0 +1,9 @@
+{
+  "$comment": "Native `title` attributes still on DOM elements (iframe excepted) and on Link / NavLink, per file: rule 16 of docs/kiro-design-system.md (use <Tooltip>). A ratchet: theme/tooltipUsage.test.ts fails when a file has more than its count, when a file not listed has any, and when a count falls without its entry falling with it (lower it; delete the entry at zero). The lint rule (voc-datalake/frontend/eslint.config.js, no-restricted-syntax) skips exactly these files. 253 in 154 files before 7.51.01. The 7.54.00 settings paths (pages/Settings, components/UserAdmin, pages/Account) were migrated once 7.54.00 landed.",
+  "entries": [
+    { "key": "voc-datalake/frontend/src/components/DocumentCanvas/actions/DocumentActionsBar.tsx", "count": 2, "reason": "Document editor: wave 1 only (its icon buttons); the document-component extraction restructures it next (ToolbarTip moves onto Tooltip then)." },
+    { "key": "voc-datalake/frontend/src/components/DocumentCanvas/page/InlineTitle.tsx", "count": 1, "reason": "Document editor: wave 1 only (its icon buttons); the document-component extraction restructures it next (ToolbarTip moves onto Tooltip then)." },
+    { "key": "voc-datalake/frontend/src/components/WorkflowEditor/ArrowSettings.tsx", "count": 1, "reason": "Flow canvas: wave 1 only (its icon buttons); the 7.52 canvas rework restructures these nodes and inspectors next." },
+    { "key": "voc-datalake/frontend/src/components/WorkflowEditor/LoopSettings.tsx", "count": 1, "reason": "Flow canvas: wave 1 only (its icon buttons); the 7.52 canvas rework restructures these nodes and inspectors next." }
+  ]
+}

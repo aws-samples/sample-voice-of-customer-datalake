@@ -1,0 +1,8 @@
+{
+ "files": {
+  "Cargo.toml": "[package]\nname = \"calc\"\nversion = \"0.1.0\"\n",
+  "src/lib.rs": "//! The calculator crate.\npub mod ops;\nmod util;\n\npub use crate::ops::add;\n",
+  "src/ops.rs": "use crate::util::clamp;\n\n/// Adds two numbers.\npub fn add(a: i32, b: i32) -> i32 {\n    clamp(a + b)\n}\n\nfn hidden() {}\n\npub struct Calculator {\n    pub base: i32,\n}\n\nimpl Calculator {\n    pub fn total(&self, v: i32) -> i32 {\n        add(self.base, v)\n    }\n}\n\npub trait Shape {\n    fn area(&self) -> i32;\n}\n\n#[cfg(test)]\nmod tests {\n    use super::*;\n\n    #[test]\n    fn test_add() {\n        assert_eq!(add(1, 2), 3);\n    }\n}\n",
+  "src/util.rs": "pub fn clamp(v: i32) -> i32 {\n    v.max(0)\n}\n"
+ }
+}

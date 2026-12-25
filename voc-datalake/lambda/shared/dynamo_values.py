@@ -5,7 +5,11 @@ values ``json.dumps`` and the Lambda runtime accept: a whole Decimal becomes an
 int, any other a float; a set becomes a sorted list; every mapping key a str.
 ``shared.api.decimal_default`` (Decimal → always float) is a different rule on
 purpose and stays separate.
+
+The small readers below take one stored (or JSON) value as its type, or a neutral value when it is not: a count, a
+text, a trimmed text, a non-empty text, a mapping, a list of strings, a pattern's match.
 """
+import re
 from collections.abc import Mapping
 from decimal import Decimal
 from typing import Any, Final, TypeGuard
@@ -36,6 +40,49 @@ def as_count(value: object) -> int:
     return int(value) if isinstance(value, int | Decimal) and not isinstance(value, bool) else 0
 
 
+def json_count(value: object) -> int:
+    """A count as JSON holds it: a non-negative int (never a bool); 0 for anything else."""
+    return value if isinstance(value, int) and not isinstance(value, bool) and value >= 0 else 0
+
+
+def as_text(item: Mapping[str, Any], field: str) -> str:
+    """A stored item's string attribute; '' when it is missing or not a string."""
+    value = item.get(field)
+    return value if isinstance(value, str) else ''
+
+
+def text_field(item: Mapping[str, Any], field: str) -> str | None:
+    """A stored item's string attribute (an empty one too); None when it is missing or not a string."""
+    value = item.get(field)
+    return value if isinstance(value, str) else None
+
+
+def mapping_or_empty(value: object) -> Mapping[str, Any]:
+    """A stored value as a mapping; {} when it is not one."""
+    return value if isinstance(value, Mapping) else {}
+
+
+def string_list(value: object) -> list[str]:
+    """A stored list's string members, in order; [] when it is not a list."""
+    return [member for member in value if isinstance(member, str)] if isinstance(value, list) else []
+
+
+def matches_text(value: object, pattern: re.Pattern[str]) -> bool:
+    """Whether a stored value is a string that ``pattern`` matches at its start (``re.match``)."""
+    return isinstance(value, str) and pattern.match(value) is not None
+
+
+def text_or_none(value: object) -> str | None:
+    """A stored value as a non-empty string; None when it is missing, empty or not a string."""
+    return value if isinstance(value, str) and value else None
+
+
+def trimmed_text(item: Mapping[str, Any], field: str) -> str:
+    """A mapping's string ``field``, trimmed; '' when it is missing or not a string."""
+    value = item.get(field)
+    return value.strip() if isinstance(value, str) else ''
+
+
 #: The sizes a DynamoDB N number can hold: 0, or from 1E-130 up to 9.99...E+125 (38 nines), either sign.
 N_SMALLEST: Final = Decimal('1E-130')
 N_LARGEST: Final = Decimal('9.9999999999999999999999999999999999999E+125')
@@ -51,7 +98,8 @@ def finite_number_in(value: object) -> Decimal | None:
     (``shared/problem_aggregation.py``) read a text ``sentiment_score`` through it. It parses with boto3's own
     ``DYNAMODB_CONTEXT`` (which refuses a rounded, clamped, overflowing or underflowing value) and holds the result to
     N's documented sizes. That is the bound both readers need: DynamoDB refuses an operand outside it, and inside it a
-    float sum of any number of scores stays finite (two of ``'1E308'``, inside float's range, would sum to infinity)."""
+    float sum of scores stays finite for any count a table could hold (it would take more than 10**182 of the largest;
+    two of ``'1E308'``, inside float's range, sum to infinity)."""
     if not isinstance(value, str):
         return None
     try:

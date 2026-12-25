@@ -257,7 +257,8 @@
       "failed": "Não foi possível salvar: {{reason}}.",
       "failedGeneric": "Não foi possível salvar. Verifique sua conexão e tente novamente.",
       "retry": "Tentar novamente",
-      "placeholderRefused": "Não foi possível guardar: um formulário ativo não pode mostrar um marcador {…} tal como está escrito. Corrija os textos indicados em Problemas ou guarde-o desativado."
+      "placeholderRefused": "Não foi possível guardar: um formulário ativo não pode mostrar um marcador {…} tal como está escrito. Corrija os textos indicados em Problemas ou guarde-o desativado.",
+      "trialPaused": "Este teste está em pausa: um formulário fica ativo quando um administrador da plataforma prolongar ou converter o teste."
     },
     "published": "Ativo. Os respondentes veem esta versão a partir de agora.",
     "firstSave": "Salvo. Este formulário está Desligado: o link mostra “Formulário de feedback indisponível.” até você publicá-lo.",
@@ -313,6 +314,7 @@
     },
     "conflict": {
       "messageAnonymous": "Outra pessoa salvou este formulário enquanto você o editava.",
+      "messageSelf": "Você salvou este formulário às {{time}}, em outra aba ou janela.",
       "explain": "Salvar agora substituiria a outra versão. Compare as duas, recarregue a outra ou salve a sua por cima.",
       "compare": "Comparar",
       "reload": "Recarregar a outra",
@@ -324,8 +326,7 @@
       "added": "A sua adiciona",
       "removed": "A sua remove",
       "changed": "A sua altera",
-      "close": "Fechar",
-      "messageSelf": "Você salvou este formulário às {{time}}, em outra aba ou janela."
+      "close": "Fechar"
     },
     "migrated": "Este formulário agora usa o novo editor: a avaliação e a caixa de texto são as perguntas 1 e 2. Ao salvar, ele é armazenado no novo formato; os respondentes veem as mesmas perguntas.",
     "tabs": {
@@ -394,7 +395,9 @@
       "title": "Desligar “{{name}}”?",
       "message": "O link e as incorporações vão mostrar “Formulário de feedback indisponível.” às próximas pessoas que responderem.",
       "confirm": "Desligar"
-    }
+    },
+    "imported": "Importado",
+    "importedFrom": "Importado de {{filename}}: fica desligado, sem link público"
   },
   "configureApiFirst": "Configure o endpoint da API em Administração → Geral para gerenciar formulários de feedback.",
   "deleteConfirmLabel": "Excluir",
@@ -1019,6 +1022,164 @@
           "description": "Lemos todas as mensagens."
         }
       }
+    },
+    "workshop": {
+      "name": "Feedback de evento ou workshop",
+      "purpose": "Pergunte aos participantes, depois de um workshop ou evento, como foi cada parte, por que uma nota foi baixa e o que eles vão aplicar. Comparável entre eventos.",
+      "welcome": {
+        "title": "Obrigado por participar de {{event|nosso workshop}}",
+        "description": "Algumas perguntas curtas, cerca de três minutos. Suas respostas vão moldar a próxima sessão.",
+        "button": "Começar"
+      },
+      "hidden": {
+        "customer": "Cliente",
+        "event": "Evento",
+        "event_date": "Data do evento",
+        "presenter": "Apresentador"
+      },
+      "q": {
+        "q_role": {
+          "headline": "Qual é a sua função?",
+          "other": "Outra coisa",
+          "options": {
+            "product": "Produto",
+            "engineering": "Engenharia",
+            "qa": "QA",
+            "scrum_master": "Scrum Master",
+            "design": "Design",
+            "ops": "Ops",
+            "leadership": "Liderança"
+          }
+        },
+        "q_familiarity": {
+          "headline": "Quanto você conhecia o tema antes da sessão?",
+          "options": {
+            "not": "Nada",
+            "somewhat": "Um pouco",
+            "very": "Muito"
+          }
+        },
+        "q_value": {
+          "headline": "Quão valioso foi {{event|o workshop}} para o seu trabalho?",
+          "lower": "Nada valioso",
+          "upper": "Muito valioso"
+        },
+        "q_phases": {
+          "headline": "Quão eficaz foi cada parte?",
+          "rows": {
+            "introduction": "Introdução",
+            "demo": "Demonstração",
+            "hands_on": "Exercícios práticos",
+            "wrap_up": "Encerramento e perguntas"
+          },
+          "columns": {
+            "needs_improvement": "Precisa melhorar",
+            "satisfactory": "Satisfatória",
+            "very_effective": "Muito eficaz",
+            "exceptional": "Excepcional"
+          }
+        },
+        "q_tooling": {
+          "headline": "Quão bem as ferramentas e a configuração funcionaram para você?",
+          "lower": "Nada bem",
+          "upper": "Muito bem"
+        },
+        "q_tooling_why": {
+          "headline": "Você deu nota {{q_tooling}} para as ferramentas. O que atrapalhou?",
+          "placeholder": "Sua resposta"
+        },
+        "q_content": {
+          "headline": "Quão relevante foi o conteúdo para o seu trabalho?",
+          "lower": "Nada relevante",
+          "upper": "Muito relevante"
+        },
+        "q_content_why": {
+          "headline": "Você deu nota {{q_content}} para o conteúdo. O que o teria tornado mais relevante?",
+          "placeholder": "Sua resposta"
+        },
+        "q_presenter": {
+          "headline": "Quão clara foi a explicação de {{presenter|quem apresentou}}?",
+          "lower": "Nada clara",
+          "upper": "Muito clara"
+        },
+        "q_presenter_why": {
+          "headline": "Você deu nota {{q_presenter}} para {{presenter|quem apresentou}}. O que poderia ser melhor?",
+          "placeholder": "Sua resposta"
+        },
+        "q_nps": {
+          "headline": "Qual é a probabilidade de você recomendar {{event|este workshop}} a um colega?",
+          "lower": "Nada provável",
+          "upper": "Extremamente provável"
+        },
+        "q_nps_reason": {
+          "headline": "Qual é o principal motivo da sua nota {{q_nps}}?",
+          "placeholder": "Sua resposta"
+        },
+        "q_apply": {
+          "headline": "Você vai aplicar o que aprendeu no próximo mês?",
+          "options": {
+            "definitely": "Sim, com certeza",
+            "probably": "Provavelmente",
+            "not_sure": "Ainda não sei",
+            "unlikely": "Pouco provável"
+          }
+        },
+        "q_barriers": {
+          "headline": "O que poderia impedir você de aplicar isso?",
+          "other": "Outra coisa",
+          "none": "Nada",
+          "options": {
+            "time": "Falta de tempo",
+            "tool_access": "Sem acesso às ferramentas",
+            "skills": "Preciso de mais prática",
+            "team_buy_in": "Minha equipe não está convencida",
+            "security": "Regras de segurança ou conformidade"
+          }
+        },
+        "q_takeaway": {
+          "headline": "Qual é o seu principal aprendizado?",
+          "placeholder": "Sua resposta"
+        },
+        "q_improve": {
+          "headline": "O que devemos melhorar na próxima vez?",
+          "placeholder": "Sua resposta"
+        }
+      },
+      "endings": {
+        "end_thanks": {
+          "title": "Obrigado!",
+          "description": "Seu feedback nos ajuda a melhorar a próxima sessão."
+        }
+      }
+    },
+    "app_micro_feedback": {
+      "name": "Microfeedback no app",
+      "purpose": "Feedback sobre este app VoC vindo dos polegares dentro do app. Com a etiqueta voc_app e fora dos painéis.",
+      "q": {
+        "q_verdict": {
+          "headline": "Isto foi útil?",
+          "options": {
+            "up": "Sim",
+            "down": "Não"
+          }
+        },
+        "q_missing": {
+          "headline": "O que está faltando?",
+          "placeholder": "O que o teria tornado útil"
+        }
+      },
+      "endings": {
+        "end_thanks": {
+          "title": "Obrigado",
+          "description": "A equipe lê todas as respostas."
+        }
+      },
+      "hidden": {
+        "action": "Ação",
+        "page": "Página",
+        "app_version": "Versão do app",
+        "workspace_role": "Papel no espaço de trabalho"
+      }
     }
   },
   "picker": {
@@ -1034,7 +1195,9 @@
       "dropoffs": "Abandonos",
       "product": "Produto",
       "onboarding": "Primeiros passos",
-      "blank": "Em branco"
+      "blank": "Em branco",
+      "events": "Eventos",
+      "app": "Este app"
     },
     "runs": {
       "link": "Link",
@@ -1057,6 +1220,11 @@
       "restart": "Reiniciar",
       "loading": "Carregando o modelo neste idioma…",
       "frameTitle": "Prévia do formulário, tamanho celular, {{language}}"
+    },
+    "stopDraft": {
+      "title": "Parar o rascunho?",
+      "message": "A IA ainda está criando o rascunho do seu formulário. Usar este modelo em vez disso? O rascunho será descartado.",
+      "confirm": "Usar este modelo"
     }
   },
   "describe": {
@@ -1472,6 +1640,12 @@
       "detractor": "Qual é o principal motivo da sua nota?",
       "promoter": "O que você mais valoriza?",
       "done": "Duas perguntas de acompanhamento adicionadas: detratores e promotores recebem cada um a sua."
+    },
+    "askWhy": {
+      "button": "Perguntar o motivo quando a nota for baixa",
+      "hint": "Adiciona uma pergunta opcional depois desta para notas de {{threshold}} ou menos, mostrando a nota. Você pode editá-la.",
+      "done": "Pergunta de acompanhamento adicionada: o motivo só é perguntado quando a nota é baixa.",
+      "headline": "Qual é o principal motivo da sua nota {{recall}}?"
     }
   },
   "text": {
@@ -1518,7 +1692,10 @@
     },
     "showField": "Mostrar {{field}}",
     "requireField": "{{field}} obrigatório",
-    "personalData": "Esta pergunta coleta dados pessoais. Os respondentes só a veem se chegarem a ela, e os dados são armazenados com a resposta."
+    "personalData": "Esta pergunta coleta dados pessoais. Os respondentes só a veem se chegarem a ela, e os dados são armazenados com a resposta.",
+    "redacted": "As respostas de contato não serão guardadas como foram digitadas: a fonte Formulário de opinião oculta os dados pessoais, então os nomes são descartados e os e-mails substituídos.",
+    "summaryOnly": "As respostas de contato não serão guardadas: a fonte Formulário de opinião guarda apenas um resumo, então os dados de contato são descartados com o restante das respostas.",
+    "redactedLink": "Alterar a política de dados pessoais dos formulários"
   },
   "welcome": {
     "show": "Mostrar uma tela de boas-vindas",
@@ -2010,6 +2187,15 @@
       "from": "Falta em: {{channels}}.",
       "channel": "{{channel}} {{missing}}",
       "unknown": "Desconhecido"
+    },
+    "reportView": "Relatório",
+    "skipRate": "Pulada por {{percent}}",
+    "followUpOf": "Acompanhamento da pergunta {{position}}",
+    "followUpAnswered": "Respondida por {{percent}} das pessoas a quem foi feita",
+    "order": {
+      "label": "Ordem das perguntas",
+      "form": "Ordem do formulário",
+      "skipped": "Mais puladas"
     }
   },
   "theme": {
@@ -2203,5 +2389,96 @@
     "nothing": "Nada para inserir aqui",
     "nothingHint": "Adicione um campo oculto, ou uma pergunta de pontuação ou de escolha única antes deste texto.",
     "preview": "As pessoas veem: {{text}}"
+  },
+  "report": {
+    "loading": "Carregando o relatório…",
+    "responses": "Respostas",
+    "kpiAnswered_one": "{{formatted}} respondeu",
+    "kpiAnswered_other": "{{formatted}} responderam",
+    "segmentBy": "Segmentar por",
+    "noSegments": "Sem segmentos",
+    "emptyTitle": "Nada para mostrar ainda",
+    "empty": "Quando chegarem respostas com estes filtros, o relatório mostrará as notas, os segmentos e os temas delas.",
+    "segments": {
+      "title": "Por {{segment}}",
+      "hint": "Segmentos com menos de {{minimum}} respostas são agrupados, para que ninguém possa ser identificado. Enquanto esse grupo for pequeno demais, as notas do menor segmento também ficam ocultas.",
+      "caption": "Notas por segmento",
+      "segment": "Segmento",
+      "responses": "Respostas",
+      "noValue": "Sem valor",
+      "other": "Outros",
+      "merged_one": "Outros ({{count, number}} segmento com menos de {{minimum}})",
+      "merged_other": "Outros ({{count, number}} segmentos com menos de {{minimum}})",
+      "withheld": "Poucas respostas para mostrar as notas",
+      "complement": "Oculto junto com o grupo pequeno, para que suas notas não possam ser deduzidas",
+      "none": "Nenhuma resposta para segmentar."
+    },
+    "heatmap": {
+      "row": "Linha",
+      "average": "Média"
+    },
+    "sentiment": {
+      "positive": "Positivo",
+      "neutral": "Neutro",
+      "mixed": "Misto",
+      "negative": "Negativo",
+      "unknown": "Não processado"
+    },
+    "themes": {
+      "title": "Temas",
+      "hint": "Agrupadas pela categoria em que cada resposta foi classificada, com citações reais. Selecione uma citação para abrir a resposta.",
+      "none": "Ainda não há respostas abertas para agrupar.",
+      "unprocessed": "Ainda não processado",
+      "answers_one": "{{formatted}} resposta",
+      "answers_other": "{{formatted}} respostas",
+      "openQuote": "Abrir a resposta: {{text}}"
+    },
+    "ai": {
+      "title": "Resumo da IA",
+      "badge": "IA",
+      "stale": "Há respostas mais recentes",
+      "start": "Resumir com IA",
+      "again": "Resumir de novo",
+      "thisView": "Resumir esta visualização",
+      "working": "Resumindo…",
+      "intro": "A IA lê até 300 das respostas abertas mostradas aqui, com o seu acesso, dá nome aos temas e escolhe citações. As citações são sempre respostas reais.",
+      "nothing": "Não há respostas abertas para resumir.",
+      "withheld": "Este resumo leu respostas que você não pode ver, por isso não é mostrado a você. Resuma de novo para criar o seu.",
+      "otherView": "Feito para outra visualização: {{view}}",
+      "made_one": "Criado em {{date}} a partir de {{formatted}} resposta",
+      "made_other": "Criado em {{date}} a partir de {{formatted}} respostas",
+      "since": "Desde {{date}}",
+      "rateLimited": "Já foram 20 resumos de IA nesta hora. Tente novamente mais tarde.",
+      "noModel": "Nenhum modelo de IA está disponível nesta implantação.",
+      "noSummary": "A IA não encontrou temas nestas respostas.",
+      "failed": "Não foi possível criar o resumo da IA. Tente novamente."
+    },
+    "pdf": {
+      "download": "Baixar PDF",
+      "failed": "Não foi possível preparar o PDF. Tente novamente.",
+      "title": "{{name}}: relatório",
+      "subtitle_one": "{{formatted}} resposta · {{dates}}",
+      "subtitle_other": "{{formatted}} respostas · {{dates}}",
+      "responses": "Respostas",
+      "segments": "Notas por segmento",
+      "themes": "Temas e citações",
+      "footer": "Gerado em {{date}}. Nenhum dado de contato está incluído."
+    },
+    "compare": {
+      "title": "Comparar",
+      "intro": "Coloque este formulário ao lado de até {{max, number}} outros, cada um dividido por um campo oculto se quiser. As perguntas são pareadas por id e pelo que suas notas significam; um ponto com menos de 5 respostas não mostra notas.",
+      "forms": "Formulários",
+      "noForms": "Nenhum outro formulário para comparar.",
+      "sameTemplate": "Mesmo modelo",
+      "by": "Dividir por",
+      "byNone": "Não dividir",
+      "caption": "Notas por formulário",
+      "point": "Formulário",
+      "missing": "Não perguntada",
+      "different": "Perguntada de outra forma",
+      "few": "Menos de {{minimum}}",
+      "merged": "Outros valores (menos de {{minimum}} cada)",
+      "failed": "Não foi possível carregar a comparação."
+    }
   }
 }

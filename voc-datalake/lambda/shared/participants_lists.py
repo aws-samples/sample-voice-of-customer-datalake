@@ -7,14 +7,23 @@ or remove never counts twice). The person META's ``list_ids`` set moves with it 
 so a page of up to 500 people shows their lists from the one read that fetched them
 (no Query per person). A project link is ``PROJECT#{project}`` /
 ``LIST#{list}`` or ``PERSON#{person}``; the linked list / person keeps the project in
-its ``project_ids`` set, so deleting a list or erasing a person can find its links.
+its ``project_ids`` set, so deleting a list or erasing a person can find its links, and a project's delete
+removes them all (``delete_project_links``, since 7.558.00).
+
+Its scope works as shared/participants_store.py's docstring says: a required keyword-only ``workspace``, and with
+``workspace=None`` each request is the one sent before. In a workspace every key is the workspace's (shared/participants_keys.py: a project link in ``WS#{ws}#PROJECT#{project}``,
+so a project's links are its workspace's), every call goes through the workspace layer
+(shared/participants_tables.py), a new list is listed first in the workspace's index (``WS#{ws}#PARTICIPANTS``), where
+it stays after the list is deleted (the hard delete sweeps it).
 """
 from __future__ import annotations
 
-from collections.abc import Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from typing import Any, Final
 
-from shared.dynamo_paging import iter_query, query_all
+from botocore.exceptions import ClientError
+
+from shared.aws import CONDITION_FAILED, TRANSACTION_CONFLICT, cancellation_codes
 from shared.engagement_common import (
     conditional_write,
     new_id,
@@ -22,27 +31,51 @@ from shared.engagement_common import (
     optional_text,
     public_fields,
     required_text,
-    rows_by_id,
     update_existing,
 )
 from shared.exceptions import NotFoundError, ValidationError
 from shared.indexes import PARTICIPANTS_LISTING_INDEX
-from shared.participants_store import person_key
+from shared.ingest_tables import scoped_calls
+from shared.participants_keys import (
+    LIST_PARTITION_PREFIX,
+    list_key,
+    list_members,
+    list_partition,
+    lists_index_pk,
+    member_key,
+    membership_key,
+    participants_index_key,
+    person_key,
+    person_partition,
+    project_link_key,
+)
+from shared.participants_store import PERSON_NOT_FOUND
+from shared.participants_tables import (
+    delete_many,
+    rows_by_id_in,
+    scoped_rows,
+    transact,
+)
+from shared.project_keys import project_pk
+from shared.scoped_query import iter_partition
+from shared.ws_repo import WorkspaceScope
 
 LIST_PREFIX: Final = 'lst'
-LISTS_PARTITION: Final = 'LISTS'
 LIST_KINDS: Final = frozenset({'employees', 'paid', 'beta', 'sales', 'customers', 'requesters', 'custom'})
 MAX_LIST_NAME: Final = 120
 MAX_LIST_DESCRIPTION: Final = 1000
 MAX_LISTS: Final = 1000
 MAX_MEMBERS_LISTED: Final = 2000
 MAX_PROJECT_LINKS: Final = 1000
+#: The kinds of a project's link (its sort key's start, ``project_link_key``): a list, a person.
+PROJECT_LINK_KINDS: Final = ('LIST', 'PERSON')
+#: How a project's delete reads its links: strongly consistent, the keys alone (the projects API's grant on
+#: voc-participants, lib/stacks/api-projects-participant-links.ts).
+PROJECT_LINKS_READ: Final = {'ConsistentRead': True, 'ProjectionExpression': 'pk, sk', 'Select': 'SPECIFIC_ATTRIBUTES'}
+#: How many times ``add_member`` sends its transaction when a concurrent write cancels it.
+ADD_ATTEMPTS: Final = 3
 LIST_NOT_FOUND: Final = 'List not found'
 _HIDDEN: Final = frozenset({'project_ids'})
-
-
-def list_key(list_id: str) -> dict[str, str]:
-    return {'pk': f'LIST#{list_id}', 'sk': 'META'}
 
 
 def list_view(item: Mapping[str, Any]) -> dict[str, Any]:
@@ -67,140 +100,285 @@ def list_fields(body: Mapping[str, Any], *, partial: bool) -> dict[str, Any]:
     return fields
 
 
-def create_list(table: Any, fields: Mapping[str, Any], created_by: str, **extra: Any) -> dict[str, Any]:
+def create_list(table: Any, fields: Mapping[str, Any], created_by: str, *, workspace: WorkspaceScope | None,
+                **extra: Any) -> dict[str, Any]:
     list_id = new_id(LIST_PREFIX)
     now = now_iso()
-    item = {**list_key(list_id), 'list_id': list_id, 'member_count': 0, 'created_by': created_by,
-            'created_at': now, 'updated_at': now, 'gsi1pk': LISTS_PARTITION, **fields, **extra}
-    table.put_item(Item=item, ConditionExpression='attribute_not_exists(pk)')
+    item = {**list_key(list_id, workspace=workspace), 'list_id': list_id, 'member_count': 0,
+            'created_by': created_by, 'created_at': now, 'updated_at': now,
+            'gsi1pk': lists_index_pk(workspace=workspace), **fields, **extra}
+    view = scoped_calls(table, workspace)
+    if workspace is not None:
+        # Listed first: a list the index does not name is never written.
+        view.put_item(Item=participants_index_key(list_partition(list_id, workspace=workspace), workspace=workspace))
+    view.put_item(Item=item, ConditionExpression='attribute_not_exists(pk)')
     return item
 
 
-def get_list(table: Any, list_id: str) -> dict[str, Any] | None:
-    item = table.get_item(Key=list_key(list_id)).get('Item')
+def get_list(table: Any, list_id: str, *, workspace: WorkspaceScope | None) -> dict[str, Any] | None:
+    item = scoped_calls(table, workspace).get_item(Key=list_key(list_id, workspace=workspace)).get('Item')
     return item if isinstance(item, dict) else None
 
 
-def require_list(table: Any, list_id: str) -> dict[str, Any]:
-    item = get_list(table, list_id)
+def require_list(table: Any, list_id: str, *, workspace: WorkspaceScope | None) -> dict[str, Any]:
+    item = get_list(table, list_id, workspace=workspace)
     if item is None:
         raise NotFoundError(LIST_NOT_FOUND)
     return item
 
 
-def get_lists(table: Any, list_ids: Iterable[str]) -> dict[str, dict[str, Any]]:
-    return rows_by_id(table, [list_key(list_id) for list_id in dict.fromkeys(list_ids)], 'list_id', 'lists')
+def get_lists(table: Any, list_ids: Iterable[str], *,
+              workspace: WorkspaceScope | None) -> dict[str, dict[str, Any]]:
+    return rows_by_id_in(table, [list_key(list_id, workspace=workspace) for list_id in dict.fromkeys(list_ids)],
+                         'list_id', 'lists', workspace=workspace)
 
 
-def all_lists(table: Any) -> list[dict[str, Any]]:
+def all_lists(table: Any, *, workspace: WorkspaceScope | None) -> list[dict[str, Any]]:
     """Every list, by name."""
-    return query_all(table, {
-        'IndexName': PARTICIPANTS_LISTING_INDEX, 'KeyConditionExpression': 'gsi1pk = :p',
-        'ExpressionAttributeValues': {':p': LISTS_PARTITION},
-    }, max_items=MAX_LISTS)
+    return list(scoped_rows(table, lists_index_pk(workspace=workspace), attribute='gsi1pk',
+                            limit=MAX_LISTS, index=PARTICIPANTS_LISTING_INDEX, placeholders=(':p', ':s'),
+                            workspace=workspace))
 
 
-def update_list(table: Any, list_id: str, fields: Mapping[str, Any]) -> dict[str, Any]:
-    return update_existing(table, list_key(list_id), fields, LIST_NOT_FOUND)
+def update_list(table: Any, list_id: str, fields: Mapping[str, Any], *,
+                workspace: WorkspaceScope | None) -> dict[str, Any]:
+    return update_existing(scoped_calls(table, workspace), list_key(list_id, workspace=workspace), fields, LIST_NOT_FOUND)
 
 
-def _rows(table: Any, pk: str, prefix: str, limit: int | None) -> list[dict[str, Any]]:
-    return query_all(table, {
-        'KeyConditionExpression': 'pk = :pk AND begins_with(sk, :prefix)',
-        'ExpressionAttributeValues': {':pk': pk, ':prefix': prefix},
-    }, max_items=limit)
+def _rows(table: Any, pk: str, prefix: str, limit: int | None, workspace: WorkspaceScope | None) -> list[dict[str, Any]]:
+    return list(scoped_rows(table, pk, sort_prefix=prefix, limit=limit, workspace=workspace))
 
 
-def member_ids(table: Any, list_id: str, limit: int | None = MAX_MEMBERS_LISTED) -> list[str]:
+def member_ids(table: Any, list_id: str, limit: int | None = MAX_MEMBERS_LISTED, *,
+               workspace: WorkspaceScope | None) -> list[str]:
     """The list's member ids (at most ``limit``; None = every one, for deletion)."""
-    return [str(row['person_id']) for row in _rows(table, f'LIST#{list_id}', 'MEMBER#', limit) if row.get('person_id')]
+    partition, prefix = list_members(list_id, workspace=workspace)
+    found = _rows(table, partition, prefix, limit, workspace)
+    return [str(row['person_id']) for row in found if row.get('person_id')]
 
 
-def list_ids_of_person(table: Any, person_id: str) -> list[str]:
-    return [str(row['list_id']) for row in _rows(table, f'PERSON#{person_id}', 'LIST#', MAX_LISTS) if row.get('list_id')]
+def list_ids_of_person(table: Any, person_id: str, *, workspace: WorkspaceScope | None) -> list[str]:
+    found = _rows(table, person_partition(person_id, workspace=workspace), LIST_PARTITION_PREFIX, MAX_LISTS, workspace)
+    return [str(row['list_id']) for row in found if row.get('list_id')]
 
 
-def _count(table: Any, list_id: str, delta: int) -> None:
+def _count(table: Any, list_id: str, delta: int, workspace: WorkspaceScope | None) -> None:
     """Move ``member_count`` (a list deleted meanwhile has nothing to count)."""
-    conditional_write(table.update_item, Key=list_key(list_id), UpdateExpression='ADD member_count :d',
-                      ConditionExpression='attribute_exists(pk)', ExpressionAttributeValues={':d': delta})
+    conditional_write(scoped_calls(table, workspace).update_item, Key=list_key(list_id, workspace=workspace),
+                      UpdateExpression='ADD member_count :d', ConditionExpression='attribute_exists(pk)',
+                      ExpressionAttributeValues={':d': delta})
 
 
-def _track_membership(table: Any, person_id: str, list_id: str, *, member: bool) -> None:
+def _track_membership(table: Any, person_id: str, list_id: str, *, member: bool,
+                      workspace: WorkspaceScope | None) -> None:
     """Keep the person META's ``list_ids`` set in step (a person erased meanwhile is fine)."""
-    conditional_write(table.update_item, Key=person_key(person_id),
+    conditional_write(scoped_calls(table, workspace).update_item, Key=person_key(person_id, workspace=workspace),
                       UpdateExpression=f'{"ADD" if member else "DELETE"} list_ids :l',
                       ConditionExpression='attribute_exists(pk)', ExpressionAttributeValues={':l': {list_id}})
 
 
-def add_member(table: Any, list_id: str, person_id: str, added_by: str) -> bool:
-    """True when the person joined now, False when they already were a member."""
+def add_member(table: Any, list_id: str, person_id: str, added_by: str, *,
+               workspace: WorkspaceScope | None) -> bool:
+    """True when the person joined now, False when they already were a member; NotFoundError when the person is gone.
+
+    The member row and its mirror are written in ONE transaction that also checks the person's ``META`` is there,
+    so an add racing the person's erasure fails instead of leaving the erased id in the list (since 7.31.00)."""
     now = now_iso()
-    if not conditional_write(table.put_item, ConditionExpression='attribute_not_exists(pk)',
-                             Item={'pk': f'LIST#{list_id}', 'sk': f'MEMBER#{person_id}', 'person_id': person_id,
-                                   'added_at': now, 'added_by': added_by}):
-        return False
-    table.put_item(Item={'pk': f'PERSON#{person_id}', 'sk': f'LIST#{list_id}', 'list_id': list_id, 'added_at': now})
-    _count(table, list_id, 1)
-    _track_membership(table, person_id, list_id, member=True)
+    entries = [
+        {'Put': {'Item': {**member_key(list_id, person_id, workspace=workspace), 'person_id': person_id,
+                          'added_at': now, 'added_by': added_by},
+                 'ConditionExpression': 'attribute_not_exists(pk)'}},
+        {'Put': {'Item': {**membership_key(person_id, list_id, workspace=workspace), 'list_id': list_id,
+                          'added_at': now}}},
+        {'ConditionCheck': {'Key': person_key(person_id, workspace=workspace),
+                            'ConditionExpression': 'attribute_exists(pk)'}},
+    ]
+    for attempt in range(ADD_ATTEMPTS):
+        try:
+            transact(table, entries, workspace=workspace)
+            break
+        except ClientError as error:
+            codes = cancellation_codes(error)
+            if len(codes) > 2 and codes[2] == CONDITION_FAILED:
+                raise NotFoundError(PERSON_NOT_FOUND) from error
+            if codes[:1] == [CONDITION_FAILED]:
+                return False
+            # A cancel for a concurrent write (TransactionConflict) is tried again, a bounded number of times.
+            if TRANSACTION_CONFLICT not in codes or attempt == ADD_ATTEMPTS - 1:
+                raise
+    _count(table, list_id, 1, workspace)
+    _track_membership(table, person_id, list_id, member=True, workspace=workspace)
     return True
 
 
-def remove_member(table: Any, list_id: str, person_id: str) -> bool:
+def remove_member(table: Any, list_id: str, person_id: str, *, workspace: WorkspaceScope | None) -> bool:
     """True when the person was a member (both rows gone, the count down by one)."""
-    old = table.delete_item(Key={'pk': f'LIST#{list_id}', 'sk': f'MEMBER#{person_id}'},
-                            ReturnValues='ALL_OLD').get('Attributes')
-    table.delete_item(Key={'pk': f'PERSON#{person_id}', 'sk': f'LIST#{list_id}'})
-    _track_membership(table, person_id, list_id, member=False)
+    view = scoped_calls(table, workspace)
+    old = view.delete_item(Key=member_key(list_id, person_id, workspace=workspace),
+                           ReturnValues='ALL_OLD').get('Attributes')
+    view.delete_item(Key=membership_key(person_id, list_id, workspace=workspace))
+    _track_membership(table, person_id, list_id, member=False, workspace=workspace)
     if not old:
         return False
-    _count(table, list_id, -1)
+    _count(table, list_id, -1, workspace)
     return True
 
 
-def delete_list(table: Any, list_id: str) -> None:
-    """The list, every membership (both sides) and every project link. People stay."""
-    item = require_list(table, list_id)
-    members = member_ids(table, list_id, limit=None)
-    with table.batch_writer() as batch:
-        for person_id in members:
-            batch.delete_item(Key={'pk': f'PERSON#{person_id}', 'sk': f'LIST#{list_id}'})
-            batch.delete_item(Key={'pk': f'LIST#{list_id}', 'sk': f'MEMBER#{person_id}'})
-        for project_id in item.get('project_ids') or ():
-            batch.delete_item(Key={'pk': f'PROJECT#{project_id}', 'sk': f'LIST#{list_id}'})
+def delete_list(table: Any, list_id: str, *, workspace: WorkspaceScope | None) -> None:
+    """The list, every membership (both sides) and every project link. People stay. In a workspace its row in the
+    workspace's index (an opaque id) stays: a membership a concurrent add writes into the deleted list's partition is
+    still found by the hard delete."""
+    item = require_list(table, list_id, workspace=workspace)
+    members = member_ids(table, list_id, limit=None, workspace=workspace)
+    projects = [str(project_id) for project_id in item.get('project_ids') or ()]
+    if workspace is None:
+        with table.batch_writer() as batch:
+            for person_id in members:
+                batch.delete_item(Key=membership_key(person_id, list_id, workspace=workspace))
+                batch.delete_item(Key=member_key(list_id, person_id, workspace=workspace))
+            for project_id in projects:
+                batch.delete_item(Key=project_link_key(project_id, 'LIST', list_id, workspace=workspace))
+    else:
+        delete_many(table, [
+            *(key for person_id in members for key in (membership_key(person_id, list_id, workspace=workspace),
+                                                       member_key(list_id, person_id, workspace=workspace))),
+            *(project_link_key(project_id, 'LIST', list_id, workspace=workspace) for project_id in projects)],
+            workspace=workspace)
     for person_id in members:
-        _track_membership(table, person_id, list_id, member=False)
-    table.delete_item(Key=list_key(list_id))
+        _track_membership(table, person_id, list_id, member=False, workspace=workspace)
+    scoped_calls(table, workspace).delete_item(Key=list_key(list_id, workspace=workspace))
 
 
 # ── Project links ─────────────────────────────────────────────────────────────
 
-def _track(table: Any, kind: str, target_id: str, project_id: str, *, linked: bool) -> None:
+def _track(table: Any, kind: str, target_id: str, project_id: str, *, linked: bool,
+           workspace: WorkspaceScope | None) -> None:
     """Keep the linked list's / person's ``project_ids`` in step (a row already gone is fine)."""
-    key = list_key(target_id) if kind == 'LIST' else person_key(target_id)
-    conditional_write(table.update_item, Key=key, UpdateExpression=f'{"ADD" if linked else "DELETE"} project_ids :p',
+    key = list_key(target_id, workspace=workspace) if kind == 'LIST' else person_key(target_id, workspace=workspace)
+    conditional_write(scoped_calls(table, workspace).update_item, Key=key,
+                      UpdateExpression=f'{"ADD" if linked else "DELETE"} project_ids :p',
                       ConditionExpression='attribute_exists(pk)', ExpressionAttributeValues={':p': {project_id}})
 
 
-def link(table: Any, project_id: str, kind: str, target_id: str, added_by: str) -> None:
+def link(table: Any, project_id: str, kind: str, target_id: str, added_by: str, *,
+         workspace: WorkspaceScope | None) -> None:
     """Link a list (``kind`` 'LIST') or a person ('PERSON') to a project (idempotent)."""
-    table.put_item(Item={'pk': f'PROJECT#{project_id}', 'sk': f'{kind}#{target_id}', 'target_id': target_id,
-                         'added_at': now_iso(), 'added_by': added_by})
-    _track(table, kind, target_id, project_id, linked=True)
+    scoped_calls(table, workspace).put_item(Item=_link_item(project_id, kind, target_id, added_by,
+                                                       workspace=workspace))
+    _track(table, kind, target_id, project_id, linked=True, workspace=workspace)
 
 
-def unlink(table: Any, project_id: str, kind: str, target_id: str) -> None:
-    table.delete_item(Key={'pk': f'PROJECT#{project_id}', 'sk': f'{kind}#{target_id}'})
-    _track(table, kind, target_id, project_id, linked=False)
+def link_while_live(table: Any, project_id: str, targets: Sequence[tuple[str, str]], added_by: str, *,
+                    stands: Callable[[], bool]) -> bool:
+    """Link each ``(kind, target)`` of ``targets`` to a deployment project, then ask again whether the project
+    still stands (``stands``: its ``META`` read strongly consistent after every put, shared/engagement_identity.py
+    ``deployment_project_stands``). A delete whose fence landed since the route's gate may have read the project's
+    links before these were put (api/projects.py ``delete_project`` reads them after its fence), so they are taken
+    back (7.558.00): a put is either read by the delete or sees its fence here. True when the links stand; False
+    when they were taken back (the caller answers the project's 404).
+
+    A put or the check that fails takes back the links this call created (each put says whether its key held a link
+    already: ``ReturnValues`` ``ALL_OLD``, so a link the delete removed and this call put again counts as created,
+    and one another request made counts as not), then re-raises: a link that stood when this call put it is never
+    removed by its failure (the caller's retry links again). Every take-back goes in the delete's order
+    (``_take_back``), and one that fails does not stop the others: the first error is raised after them all. Open: a
+    writer killed between its puts and its check (its Lambda's timeout) takes nothing back;
+    scripts/projects/backfill_deleted_project_links.py, rerun, removes what such a writer left."""
+    created: list[tuple[str, str]] = []
+    try:
+        for kind, target in targets:
+            if _put_link(table, project_id, kind, target, added_by):
+                created.append((kind, target))
+        if stands():
+            return True
+    except Exception:
+        _take_back_all(table, project_id, created)
+        raise
+    _take_back_all(table, project_id, list(targets))
+    return False
 
 
-def project_links(table: Any, project_id: str) -> tuple[list[str], list[str]]:
+def _link_item(project_id: str, kind: str, target_id: str, added_by: str, *,
+               workspace: WorkspaceScope | None) -> dict[str, Any]:
+    """A project's link row (``link``'s and ``_put_link``'s one shape)."""
+    return {**project_link_key(project_id, kind, target_id, workspace=workspace), 'target_id': target_id,
+            'added_at': now_iso(), 'added_by': added_by}
+
+
+def _put_link(table: Any, project_id: str, kind: str, target_id: str, added_by: str) -> bool:
+    """``link`` for a deployment project, saying whether the put created the link (its key held none). A link this put
+    created is taken back when the list's or person's ``project_ids`` update after it fails, then the error goes up:
+    the caller learns of a put only once this returns, so it could not take that one back."""
+    calls = scoped_calls(table, None)
+    item = _link_item(project_id, kind, target_id, added_by, workspace=None)
+    old = calls.put_item(Item=item, ReturnValues='ALL_OLD').get('Attributes')
+    try:
+        _track(table, kind, target_id, project_id, linked=True, workspace=None)
+    except Exception:
+        if not old:   # the link this put created: its list or person never named the project, so the link alone goes
+            calls.delete_item(Key={'pk': item['pk'], 'sk': item['sk']})
+        raise
+    return not old
+
+
+def _take_back_all(table: Any, project_id: str, targets: Sequence[tuple[str, str]]) -> None:
+    """``_take_back`` each of a deployment project's ``targets``; one that fails does not stop the others, and the
+    first error is raised after them all."""
+    failure: Exception | None = None
+    for kind, target in targets:
+        try:
+            _take_back(table, project_id, kind, target, workspace=None)
+        except Exception as error:  # noqa: BLE001 (every take-back is tried; the first error is raised after)
+            failure = failure or error
+    if failure is not None:
+        raise failure
+
+
+def _take_back(table: Any, project_id: str, kind: str, target: str, *, workspace: WorkspaceScope | None) -> None:
+    """One link removed in the delete's order: the list's or person's ``project_ids`` first, then the link, so a stop
+    between the two leaves the link, which a rerun reads again (``unlink``, the route's, goes the other way)."""
+    _track(table, kind, target, project_id, linked=False, workspace=workspace)
+    scoped_calls(table, workspace).delete_item(Key=project_link_key(project_id, kind, target, workspace=workspace))
+
+
+def unlink(table: Any, project_id: str, kind: str, target_id: str, *, workspace: WorkspaceScope | None) -> None:
+    scoped_calls(table, workspace).delete_item(Key=project_link_key(project_id, kind, target_id, workspace=workspace))
+    _track(table, kind, target_id, project_id, linked=False, workspace=workspace)
+
+
+def project_links(table: Any, project_id: str, *,
+                  workspace: WorkspaceScope | None) -> tuple[list[str], list[str]]:
     """``(list_ids, person_ids)`` linked to the project."""
     lists: list[str] = []
     people: list[str] = []
-    for row in iter_query(table, {'KeyConditionExpression': 'pk = :pk',
-                                  'ExpressionAttributeValues': {':pk': f'PROJECT#{project_id}'}},
-                          max_items=MAX_PROJECT_LINKS):
+    for row in scoped_rows(table, project_pk(project_id, workspace=workspace), limit=MAX_PROJECT_LINKS,
+                           workspace=workspace):
         kind, _, target = str(row.get('sk', '')).partition('#')
         (lists if kind == 'LIST' else people).append(target)
     return lists, people
+
+
+def is_project_link(sort_key: object) -> bool:
+    """Whether a sort key of a project's partition here is a link (``LIST#{id}`` or ``PERSON#{id}``, an id after the
+    ``#``): the one rule the delete and the backfill's count share."""
+    if not isinstance(sort_key, str):
+        return False
+    kind, _, target = sort_key.partition('#')
+    return kind in PROJECT_LINK_KINDS and bool(target)
+
+
+def delete_project_links(table: Any, project_id: str, *, workspace: WorkspaceScope | None) -> int:
+    """Every link of a deleted project (its partition here, ``PROJECT#{project}`` or ``WS#{ws}#PROJECT#{project}``),
+    for its delete (api/projects.py ``delete_project``, since 7.558.00) and for a project deleted before that
+    (scripts/projects/backfill_deleted_project_links.py): each linked list's or person's ``project_ids`` loses the
+    project first, then the link goes, so a delete stopped in between leaves the link, which its retry reads again.
+    Every page, read as ``PROJECT_LINKS_READ`` says, before any write. A row of the partition that is no link (none
+    is written) is left. The number of links deleted."""
+    keys = [str(row['sk']) for row in iter_partition(workspace, table, 'pk', project_pk(project_id, workspace=workspace),
+                                                    **PROJECT_LINKS_READ) if is_project_link(row.get('sk'))]
+    deleted = 0
+    for sort_key in keys:
+        kind, _, target = sort_key.partition('#')
+        _take_back(table, project_id, kind, target, workspace=workspace)
+        deleted += 1
+    return deleted

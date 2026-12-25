@@ -11,6 +11,7 @@ import pytest
 from boto3.dynamodb.conditions import Key
 from moto import mock_aws
 from moto_helpers import projects_module_world
+from participant_links_stub import no_participant_links  # noqa: F401 (autouse: the delete's voc-participants)
 
 from shared.avatar import AVATAR_OWNER_METADATA_KEY
 
@@ -66,7 +67,7 @@ class TestPersonaDelete:
         world.projects.put_item(Item=_doc('d2', derivation={'persona_ids': ['x2']}))
         world.put_versions('avatars/x1/abc.png', owner=P)
 
-        assert delete_persona(P, 'x1', actor=ACTOR) == {'success': True}
+        assert delete_persona(P, 'x1', actor=ACTOR, workspace=None) == {'success': True}
 
         assert world.row('PERSONA#x1') is None
         assert world.versions('avatars/') == []
@@ -85,7 +86,7 @@ class TestPersonaDelete:
 
         world.projects.put_item(Item={'pk': f'PROJECT#{C}', 'sk': 'META', 'project_id': C, 'persona_count': 1})
         world.projects.put_item(Item={'pk': f'PROJECT#{C}', 'sk': 'PERSONA#c1', 'persona_id': 'c1'})
-        delete_persona(C, 'c1', actor={'sub': 'a-1', 'kind': 'admin'})
+        delete_persona(C, 'c1', actor={'sub': 'a-1', 'kind': 'admin'}, workspace=None)
         assert [a['kind'] for a in world.audit()] == ['company_persona']
 
 
@@ -98,7 +99,7 @@ class TestReplaceRegeneration:
         world.projects.put_item(Item={'pk': f'PROJECT#{P}', 'sk': 'PERSONA#b', 'persona_id': 'b', 'protected': True})
         world.projects.put_item(Item=_doc('d1', derivation={'persona_ids': ['a', 'b']}))
 
-        projects._clear_existing_personas(P, actor=projects._requested_by({'requested_by': ACTOR}))
+        projects._clear_existing_personas(P, actor=projects._requested_by({'requested_by': ACTOR}), workspace=None)
 
         assert [(a['kind'], a['target']['persona_id'], a['actor']) for a in world.audit()] == [
             ('persona_replaced', 'a', ACTOR)]
@@ -122,7 +123,7 @@ class TestDocumentDelete:
         world.put_versions(f'prototypes/{P}/p1.html')
         world.put_versions(f'prototypes/{P}/p10.html')
 
-        assert delete_document(P, 'p1', actor=ACTOR) == {'success': True}
+        assert delete_document(P, 'p1', actor=ACTOR, workspace=None) == {'success': True}
 
         assert world.versions('prototypes/') == [f'prototypes/{P}/p10.html'] * 2
         assert [(a['kind'], a['target']) for a in world.audit()] == [
@@ -135,7 +136,7 @@ class TestDocumentDelete:
 
         world.seed(documents=1)
         world.projects.put_item(Item=_doc('d1'))
-        delete_document(P, 'd1', actor=ACTOR)
+        delete_document(P, 'd1', actor=ACTOR, workspace=None)
         assert sorted(a['kind'] for a in world.audit()) == ['document', 'document_revisions']
 
 
@@ -148,7 +149,7 @@ class TestProjectDelete:
         world.put_versions(f'projects/{P}/product_docs/x/raw.pdf')
         world.put_versions('prototypes/proj-10/keep.html')
 
-        delete_project(P, actor=ACTOR)
+        delete_project(P, workspace=None, actor=ACTOR)
 
         assert world.versions() == ['prototypes/proj-10/keep.html'] * 2
         assert [(a['kind'], a['actor']) for a in world.audit()] == [('project', ACTOR)]
@@ -160,5 +161,5 @@ class TestSupersededAvatar:
 
         world.put_versions('avatars/x1/old.png', owner=P)
         world.put_versions('avatars/x1/new.png', owner=P)
-        delete_superseded_avatars(world.s3, BUCKET, 'x1', keep='avatars/x1/new.png', project_id=P)
+        delete_superseded_avatars(world.s3, BUCKET, 'x1', keep='avatars/x1/new.png', project_id=P, workspace=None)
         assert world.versions('avatars/') == ['avatars/x1/new.png'] * 2

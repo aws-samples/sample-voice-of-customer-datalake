@@ -8,6 +8,10 @@ after the first copies were erased) returned every number as a string, and `writ
 transaction (aggregator/test/test_text_score.py). The processor's result now goes through a serializer that keeps each
 Decimal a Decimal, at any depth, and nothing else changes type (`_RESULT_SERIALIZER`).
 
+Since 7.604.00 the store holds the outcome, never the item (`_process_and_write`, idempotency's body, processes and
+writes); these cases stand in a record a release before it stored, the item (or None), through `_process_and_write`:
+what the serializer must still read back with its numbers' types, for the store's hour after that deploy.
+
 Against moto: the idempotency table (Powertools' own layout, `id` its key) and a feedback table, the real store, the
 real conditional put.
 """
@@ -87,7 +91,7 @@ def _attribute_types(client: Any, key: dict) -> dict:
 def test_a_replayed_result_is_the_first_runs_item_with_every_number_a_decimal(stores):
     layer, config, _feedback = stores
     built = CountingBuild(FIRST_RUN)
-    with patch.object(handler, 'process_feedback', side_effect=built):
+    with patch.object(handler, '_process_and_write', side_effect=built):
         first = _run(layer, config)
         replayed = _run(layer, config)
     assert built.calls == 1   # (the replay is the store's, never a second run)
@@ -100,7 +104,7 @@ def test_a_replay_stored_after_the_first_copy_is_gone_keeps_every_numbers_type(s
     layer, config, feedback = stores
     client = boto3.client('dynamodb', region_name='us-east-1')
     key = {'pk': FIRST_RUN['pk'], 'sk': FIRST_RUN['sk']}
-    with patch.object(handler, 'process_feedback', side_effect=CountingBuild(FIRST_RUN)), \
+    with patch.object(handler, '_process_and_write', side_effect=CountingBuild(FIRST_RUN)), \
             patch.object(handler, 'feedback_table', feedback):
         first = _run(layer, config)
         assert first is not None
@@ -120,7 +124,7 @@ def test_a_replay_stored_after_the_first_copy_is_gone_keeps_every_numbers_type(s
 
 def test_no_result_is_stored_as_none_and_replays_as_none(stores):
     layer, config, _feedback = stores
-    with patch.object(handler, 'process_feedback', return_value=None):
+    with patch.object(handler, '_process_and_write', return_value=None):
         assert _run(layer, config) is None
         assert _run(layer, config) is None
 
@@ -138,7 +142,8 @@ def test_the_serializer_round_trips_any_result(value):
 
 
 class CountingBuild:
-    """A `process_feedback` double that returns a fresh copy of ``item`` and counts its calls."""
+    """A `_process_and_write` double (a release before 7.604.00: the item) that returns a fresh copy of ``item`` and
+    counts its calls."""
 
     def __init__(self, item: dict) -> None:
         self.item, self.calls = item, 0

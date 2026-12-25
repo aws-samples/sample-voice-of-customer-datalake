@@ -16,11 +16,13 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { Loader2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
+import { Link } from 'react-router-dom'
 import { isMenuItemEnabled } from '../../config/menuConfig'
 import clsx from 'clsx'
 import { useAssistant } from '../runtime/useAssistant'
 import { shownMode, useAssistantUiStore, useThreadStore } from '../store/assistantStore'
 import { sessionTitle } from '../sessions/serialize'
+import { useIsUnsaved } from '../sessions/unsavedThreads'
 import ApprovalList from './ApprovalList'
 import Composer from './Composer'
 import EmptyState from './EmptyState'
@@ -31,9 +33,11 @@ import SessionsSidebar from './SessionsSidebar'
 import { downloadMarkdown, threadToMarkdown } from './exportMarkdown'
 import { useFocusTrap } from './useFocusTrap'
 import { FOLLOW_TIMEOUT_CODE } from '../runtime/followServerRun'
+import { adminPath } from '../../pages/Settings/adminPaths'
+import { useIsAdmin } from '../../store/authStore'
 import type { TFunction } from 'i18next'
 import type { ThreadState } from '../thread/types'
-import type { PageContext } from '@stream/assistant/contract'
+import { MODEL_UNAVAILABLE_CODE, type PageContext } from '@stream/assistant/contract'
 import type { PanelVariant } from './PanelHeader'
 import type { PanelMode } from '../store/assistantStore'
 import type { PanelAnchor } from '../bubble/geometry'
@@ -87,6 +91,7 @@ function useErrorText(code: string | undefined, message: string | undefined): st
   const { t } = useTranslation('assistant')
   if (message === undefined) return null
   if (code === 'STREAM_CLOSED') return t('errors.streamClosed')
+  if (code === MODEL_UNAVAILABLE_CODE) return t('errors.modelUnavailable')
   if (code === FOLLOW_TIMEOUT_CODE) return t('errors.followTimeout')
   return t('errors.generic', { message })
 }
@@ -135,9 +140,13 @@ function ConversationPane({ column, draft, onDraft, accessory }: Readonly<{
   const { t } = useTranslation('assistant')
   const { thread, page, send, stop, resolve, regenerate, webSearchAvailable } = useAssistant()
   const errorText = useErrorText(thread.error?.code, thread.error?.message)
+  const isAdmin = useIsAdmin()
+  // (an administrator can act on a refusal there: the model check's verdicts and Check again)
+  const aiModelsLink = thread.error?.code === MODEL_UNAVAILABLE_CODE && isAdmin
   // The last conversation is still loading after a reload: typing now would start a throwaway one.
   const restoring = useThreadStore((s) => s.restore.status === 'pending')
   const blockedReason = blockedReasonFor(thread.status, restoring, t)
+  const unsaved = useIsUnsaved(thread.threadId)
   return (
     <div className="flex min-w-0 flex-1 flex-col">
       <div className="relative flex-1 overflow-y-auto px-3 py-3">
@@ -146,7 +155,17 @@ function ConversationPane({ column, draft, onDraft, accessory }: Readonly<{
           <div className="mt-3">
             <ApprovalList thread={thread} page={page} onResolve={resolve} />
           </div>
-          {errorText !== null && <p role="alert" className="mt-3 rounded-lg border border-danger/30 bg-danger-subtle px-3 py-2 text-[12px] text-danger">{errorText}</p>}
+          {unsaved && (
+            <p role="status" className="mt-3 rounded-lg border border-warn/30 bg-warn-subtle px-3 py-2 text-[12px] text-text">
+              {t('sessions.notSavedHere')}
+            </p>
+          )}
+          {errorText !== null && (
+            <p role="alert" className="mt-3 rounded-lg border border-danger/30 bg-danger-subtle px-3 py-2 text-[12px] text-danger">
+              {errorText}
+              {aiModelsLink && <> <Link to={adminPath({ tab: 'ai' })} className="font-medium underline">{t('errors.openAiModels')}</Link></>}
+            </p>
+          )}
         </div>
       </div>
       {accessory !== undefined && <div className={column}>{accessory(thread.threadId)}</div>}

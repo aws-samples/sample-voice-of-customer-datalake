@@ -4,9 +4,10 @@
  */
 import type { BaseEvent } from '@ag-ui/core';
 import { EventType } from '@ag-ui/core';
-import { beforeEach, vi } from 'vitest';
+import { afterEach, beforeEach, vi } from 'vitest';
 import type { ContentBlock } from '@aws-sdk/client-bedrock-runtime';
 import type { ConverseStreamParams } from '../../../bedrock/converse-stream.js';
+import { cooldownUntil } from '../../../bedrock/model-fallback.js';
 import { ServiceError } from '../../../lib/errors.js';
 import type { AssistantToolset, ToolsetOptions } from '../../types.js';
 import { UNSET } from '../../tools/test-fixtures.js';
@@ -72,6 +73,8 @@ export function harness(
       toolGuidance: () => 'TOOL GUIDANCE',
       // No admin override configured: the runtime falls back to the default model.
       resolveModel: () => Promise.resolve(UNSET.value),
+      // No model check yet: every model usable unless a spec gives verdicts.
+      checkVerdicts: () => Promise.resolve(undefined),
       webSearchConfigured: () => false,
       // No memories recalled unless a spec scripts them.
       recallMemory: () => Promise.resolve([]),
@@ -84,6 +87,16 @@ export async function run(body: unknown, h: Harness, claims?: Record<string, str
   const { emitter, events } = recordingEmitter();
   await runAssistant(parseLambdaEvent(lambdaEvent(body, claims)), emitter, h.deps);
   return events;
+}
+
+/**
+ * A model-run suite's quiet start: the console silenced, its log spy cleared before each case (the suite reads the
+ * EMF lines it writes), and every model's cooldown forgotten after each.
+ */
+export function quietModelRuns(): void {
+  silenceConsole();
+  beforeEach(() => vi.mocked(console.log).mockClear());
+  afterEach(() => cooldownUntil.clear());
 }
 
 /** Silence the runtime's structured logs and warnings for every case of the enclosing file. */

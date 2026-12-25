@@ -2,6 +2,7 @@
   "title": "Biblioteka dokumentów",
   "subtitle": "Raporty, badania, prezentacje i obrazy, które asystent może przeczytać, gdy wskażesz je w czacie.",
   "configureFirst": "Najpierw podłącz endpoint API w Administracja → Ogólne.",
+  "readOnly": "Możesz czytać tę bibliotekę. Dodawanie i zmienianie elementów wymaga roli edytora lub administratora w tym obszarze roboczym.",
   "intro": {
     "label": "O bibliotece",
     "notFeedback": "Elementy biblioteki to dokumenty referencyjne, a nie opinie: nigdy nie trafiają do metryk, sentymentu ani kategorii. Aby zaimportować opinie z pliku CSV lub JSON, użyj sekcji",
@@ -28,7 +29,8 @@
     "pending": "Czeka na plik",
     "extracting": "Odczytywanie",
     "ready": "Gotowy",
-    "failed": "Błąd"
+    "failed": "Błąd",
+    "stale": "Zatrzymano"
   },
   "row": {
     "dated": "Data: {{date}}",
@@ -97,7 +99,7 @@
     "stale": "Ten element zmienił się, odkąd go otwarto. Wczytaj go ponownie i spróbuj jeszcze raz.",
     "notUploaded": "Plik nie dotarł. Spróbuj ponownie.",
     "uploadMismatch": "Przesłany plik nie jest tym zapowiedzianym. Spróbuj ponownie.",
-    "writeForbidden": "Tylko administrator lub osoba, która przesłała ten element, może go zmienić lub usunąć.",
+    "writeForbidden": "Dodawanie i zmienianie elementów biblioteki wymaga roli edytora lub administratora w tym obszarze roboczym.",
     "deleteForbidden": "Ten element może usunąć tylko administrator lub osoba, która go przesłała.",
     "notFound": "Ten element biblioteki już nie istnieje.",
     "notFailed": "Ponownie odczytać można tylko element z błędem.",
@@ -112,6 +114,7 @@
     "notFound": "Ten element biblioteki nie istnieje lub został usunięty.",
     "pending": "Czeka na swój plik. Jeśli przesyłanie się nie zakończyło, usuń ten element i prześlij plik ponownie.",
     "extracting": "Jego tekst jest odczytywany. Ta strona odświeży się, gdy będzie gotowy.",
+    "stale": "Jego tekst nie został odczytany po 16 minutach: odczyt się zatrzymał. Odczytaj go ponownie.",
     "failed": "Nie udało się odczytać jego tekstu.",
     "download": "Pobierz oryginał",
     "newTab": "(otwiera się w nowej karcie)",

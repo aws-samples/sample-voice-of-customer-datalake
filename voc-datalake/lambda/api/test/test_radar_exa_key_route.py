@@ -2,8 +2,8 @@
 import logging
 from unittest.mock import patch
 
-import boto3
 import pytest
+from radar_exa_fixtures import saved_parameter, stored_parameter
 from test_radar_handler import ADMIN, _call, radar_tables
 
 from shared import radar_exa_key
@@ -21,11 +21,7 @@ def tables():
 
 
 def _stored():
-    ssm = boto3.client('ssm')
-    try:
-        return ssm.get_parameter(Name=PARAMETER, WithDecryption=True)['Parameter']
-    except ssm.exceptions.ParameterNotFound:
-        return None
+    return stored_parameter(PARAMETER)
 
 
 def _configured(tables, lambda_context, path='/radar/settings'):
@@ -44,9 +40,7 @@ def test_put_stores_a_secure_string_and_every_settings_read_reports_it(tables, l
     assert _configured(tables, lambda_context) is False
     status, body, _ = _call(tables, lambda_context, 'PUT', '/radar/settings/exa-key', claims=ADMIN,
                             body={'api_key': f'  {KEY} '})
-    assert (status, body) == (200, {'success': True, 'exa_configured': True})
-    stored = _stored()
-    assert stored is not None
+    stored = saved_parameter(status, body, PARAMETER)
     assert (stored['Type'], stored['Value']) == ('SecureString', KEY)
     assert _configured(tables, lambda_context) is True
     assert _configured(tables, lambda_context, '/radar') is True

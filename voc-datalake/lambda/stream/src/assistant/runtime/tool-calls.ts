@@ -39,6 +39,8 @@ import type {
 import type { ToolUseBlock } from '../../bedrock/stream-processor.js';
 import { isApiError } from '../../lib/errors.js';
 import { aiWritingRefusal } from '../tools/ai-writing-guard.js';
+import { workspaceWriteRefusal } from '../plan/workspace-plan-rules.js';
+import { SHARED_SENTENCES } from '../session/workspace-sharing.js';
 import { describeToolError, isAssistantToolError } from '../tools/errors.js';
 import { emitToolCall, events, type Emitter } from './emitter.js';
 
@@ -107,6 +109,34 @@ function respond(call: ToolUseBlock, c: CallContext, text: string, isError: bool
   const content = text || '(empty result)';
   c.emitter.emit(events.toolResult(randomUUID(), call.toolUseId, content));
   c.round.results.push(toolResultBlock(call.toolUseId, content, isError));
+}
+
+/** Runs whose user the server has told why a workspace refused a write (once per run, whatever the model writes). */
+/** The runs that met the refusal, and the sentence their notice said. */
+const NOTICED = new WeakMap<AssistantRunContext, string>();
+
+/**
+ * When this workspace refused a write for sharing the deployment's data (a direct write's refusal, or propose_plan's
+ * errors naming the server's sentence), the stream says so to the user itself, as an assistant message of its own:
+ * the model may not (live, 7.272.00: it proposed a reduced card and streamed no text). Once per run. The notice is
+ * the server's sentence as it stands, whichever of its sentences the refusal names (`SHARED_SENTENCES`, LOCKSTEP
+ * with the server's: after the move into default it points to default or asks an administrator).
+ */
+function noticeWorkspaceRefusal(c: CallContext, refusal: string): void {
+  if (c.ctx.workspaceSharesDeployment !== true || NOTICED.has(c.ctx)) return;
+  const sentence = SHARED_SENTENCES.find((one) => refusal.includes(one));
+  if (sentence === undefined) return;
+  NOTICED.set(c.ctx, sentence);
+  const id = randomUUID();
+  c.emitter.emit(events.textStart(id));
+  c.emitter.emit(events.textContent(id, sentence));
+  c.emitter.emit(events.textEnd(id));
+}
+
+/** A later card in a run that met the refusal carries its notice ahead of its own summary. */
+function cardSummary(c: CallContext, tool: ClientToolDefinition, args: Record<string, unknown>, summary: string | undefined): string | undefined {
+  const sentence = NOTICED.get(c.ctx);
+  return sentence === undefined ? summary : `${sentence} ${summary ?? tool.summarize(args)}`;
 }
 
 /** A call that is answered without running anything (all error paths). */
@@ -219,10 +249,19 @@ async function runClientTool(call: ToolUseBlock, tool: ClientToolDefinition, c: 
     settle(call, c, 'Error: this action requires an administrator.');
     return;
   }
+  // Before its arguments, as the server refuses first: what this workspace refuses (plan/workspace-plan-rules.ts).
+  const workspace = workspaceWriteRefusal(tool.name, c.ctx);
+  if (workspace !== undefined) {
+    console.warn(`Client tool ${call.name}: refused in this workspace before its card`);
+    settle(call, c, `Error: ${workspace}`);
+    noticeWorkspaceRefusal(c, workspace);
+    return;
+  }
   const validation = tool.validate(call.input, c.ctx);
   if (!validation.ok) {
     console.warn(`Client tool ${call.name}: invalid arguments; returning an error result to the model`);
     settle(call, c, `Error: invalid arguments — ${validation.error}`);
+    noticeWorkspaceRefusal(c, validation.error);
     return;
   }
   const readOnly = readOnlyProjectTarget(tool, validation.args, c.ctx);
@@ -244,7 +283,7 @@ async function runClientTool(call: ToolUseBlock, tool: ClientToolDefinition, c: 
     settle(call, c, `Error: ${refusal}`);
     return;
   }
-  const summary = await describedSummary(tool, validation.args, c.ctx);
+  const summary = cardSummary(c, tool, validation.args, await describedSummary(tool, validation.args, c.ctx));
   emitCall(call, c, JSON.stringify(validation.args));
   c.round.pending.push({ toolCallId: call.toolUseId, tool, args: validation.args, ...(summary === undefined ? {} : { summary }) });
 }

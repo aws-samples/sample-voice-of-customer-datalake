@@ -2,7 +2,11 @@
 
 Every tool is a thin translation from MCP arguments to ONE route of the domain
 Lambda that owns the data (``shared.mcp_delegate``): metrics, settings, memory,
-projects, agents, engagement (the feedback boards), radar, feedback edits or integrations (source status). The tool never reads a table itself, so the route's own
+projects, agents (and, since 7.53.00, the engineering runs: shared/mcp_global_tools_engineering.py), engagement (the
+feedback boards), radar, feedback edits, integrations (source status) or, since 7.63.00, the feedback forms (read only:
+since 7.104.00 a form's list, definition, Results, responses and report, shared/mcp_global_tools_forms.py), and,
+since 7.104.00 too, a project's product description (shared/mcp_global_tools_product.py). The tool
+never reads a table itself, so the route's own
 validation, category filtering and per-project access rules apply to the call,
 evaluated for the token's minter (never admin, capped at editor).
 
@@ -10,8 +14,8 @@ What this module adds on top of the route is only what a bearer credential needs
 
 * strict argument validation, so caller text never becomes a path segment
   (``is_path_id``) or an unbounded body;
-* ``write`` / ``admin_only`` / ``project_scoped`` flags the handler gates on
-  (token scope, the admin-minted check for ``run_agent``, the project pin);
+* ``write`` / ``admin_only`` / ``project_scoped`` / ``engineering_op`` flags the handler gates on
+  (token scope, the admin-minted check for ``agents_run`` and the engineering tools, the project pin);
 * output projections that drop storage keys and signed URLs — a credential
   pasted into a third-party client must not carry pre-signed CDN links out.
 
@@ -27,12 +31,16 @@ from dataclasses import dataclass
 from typing import Any, Final
 
 from shared.dimension_config import DIMENSION_KEY_RE, MAX_DIMENSIONS, parse_dims_param
+from shared.document_sections import SECTION_ORDER, newest_edit_first, row_section
+from shared.email_intake_settings import EMAIL_INTAKE_SOURCE
+from shared.forms_v2 import CONTACT_FIELDS
 from shared.library_keys import is_item_id
 from shared.mcp_global_kit import (
     BOOL_SCHEMA,
     DOMAIN_AGENTS,
     DOMAIN_ENGAGEMENT,
     DOMAIN_FEEDBACK_EDIT,
+    DOMAIN_FORMS,
     DOMAIN_INTEGRATIONS,
     DOMAIN_MEMORY,
     DOMAIN_METRICS,
@@ -55,8 +63,12 @@ from shared.mcp_global_kit import (
     stripped,
     text_arg,
 )
-from shared.mcp_global_tools_steps import STEP_TOOLS
+from shared.mcp_global_tools_engineering import ENGINEERING_TOOLS
+from shared.mcp_global_tools_forms import FORMS_TOOLS
+from shared.mcp_global_tools_product import PRODUCT_TOOLS
+from shared.mcp_global_tools_steps import LEGACY_REVISE_STEP, STEP_TOOLS, legacy_revise
 from shared.mcp_global_tools_work import WORK_TOOLS
+from shared.prototype_pins import STATUSES as PIN_STATUSES
 
 DOMAIN_FUNCTION_ENV: Final[dict[str, str]] = {
     DOMAIN_METRICS: 'METRICS_FUNCTION',
@@ -68,6 +80,7 @@ DOMAIN_FUNCTION_ENV: Final[dict[str, str]] = {
     DOMAIN_RADAR: 'RADAR_FUNCTION',
     DOMAIN_FEEDBACK_EDIT: 'FEEDBACK_EDIT_FUNCTION',
     DOMAIN_INTEGRATIONS: 'INTEGRATIONS_FUNCTION',
+    DOMAIN_FORMS: 'FORMS_FUNCTION',
 }
 
 MAX_DAYS: Final = 9999           # shared.api.MAX_FEEDBACK_WINDOW_DAYS; 0 = all time
@@ -87,14 +100,14 @@ METRIC_VIEWS: Final[tuple[str, ...]] = ('summary', 'sentiment', 'categories', 's
                                          'github', 'entities')
 # The views a route other than `/metrics/{view}` serves: the filter values with their counts.
 _VIEW_PATHS: Final[dict[str, str]] = {'entities': '/feedback/entities'}
-# `get_feedback include_similar`: at most this many neighbours, each with a bounded text.
+# `feedback_get include_similar`: at most this many neighbours, each with a bounded text.
 MAX_SIMILAR: Final = 5
 MAX_SIMILAR_TEXT_CHARS: Final = 500
 _SIMILAR_FIELDS: Final[tuple[str, ...]] = ('feedback_id', 'source_platform', 'source_created_at', 'category',
                                            'sentiment_label', 'urgency', 'rating', 'title', 'problem_summary')
 # Post-query filters every feedback/metrics route takes (docs/dimensions.md); `dims` is serialised.
 ITEM_FILTERS: Final[tuple[str, ...]] = ('channel', 'tag')
-# `search_feature_requests` (GET /feature-requests/search): the slim item, a page of at most 50, a window of
+# `feature_requests_search` (GET /feature-requests/search): the slim item, a page of at most 50, a window of
 # at most 3650 days (0 = all time), board / category / status as comma lists.
 FEATURE_REQUEST_FIELDS: Final[tuple[str, ...]] = ('request_id', 'board_id', 'title', 'description', 'status',
                                                   'supporters', 'category', 'sentiment', 'problem_summary',
@@ -105,6 +118,27 @@ DEFAULT_FEATURE_REQUEST_LIMIT: Final = 25
 MAX_FEATURE_REQUEST_DAYS: Final = 3650
 MAX_FEATURE_REQUEST_FILTER_LENGTH: Final = 500
 MAX_FEATURE_REQUEST_TEXT_CHARS: Final = 1000
+# `documents_list_prototype_feedback` (GET /projects/{id}/prototypes/{doc}/feedback, shared/prototype_feedback.py):
+# the answer field by field; the last fields of a pin and of an item (its text, its replies) are never sent for a
+# flagged one, so instruction-shaped tester text does not reach a model through the tool; nor does an anchor field
+# the route names in an item's `unsafe_fields`, or a group's route unless its `route_unsafe` is exactly False.
+_FEEDBACK_FIELDS: Final[tuple[str, ...]] = ('document_id', 'versions_read', 'partial', 'cut',
+                                            'older_versions_unread', 'pin_count')
+_FEEDBACK_ITEM_FIELDS: Final[tuple[str, ...]] = ('item_id', 'pin_ids', 'count', 'first_at', 'text')
+_FEEDBACK_PIN_FIELDS: Final[tuple[str, ...]] = ('pin_id', 'document_id', 'version', 'status', 'created_at',
+                                                'addressed_by', 'text', 'replies')
+# A pin's replies as the assistant's tool gives them: the newest five, each capped; the comment capped too.
+_FEEDBACK_REPLIES: Final = 5
+_FEEDBACK_TEXT_CHARS: Final = 600
+_FEEDBACK_REPLY_CHARS: Final = 300
+_FEEDBACK_PLACE_CHARS: Final = 200
+# The contact fields of a stored feedback item that a project-pinned token never reads (7.104.00, ``without_contact``):
+# the metadata keys a person's address and name are kept under (the feedback-form submit route's ``submitter_email`` and
+# ``submitter_name``, the email inbox's sender ``email``; an erasure by email matches the two addresses,
+# shared/source_policy.py ``EMAIL_METADATA_FIELDS``), a form response's contact_info answers (``_is_contact_answer``)
+# and an email inbox item's top-level ``author``, its sender's name or address (email_intake/compose.py). Nothing
+# else: the rest of an item is what its source's PII policy stored.
+CONTACT_METADATA_KEYS: Final[tuple[str, ...]] = ('email', 'submitter_email', 'submitter_name')
 
 # ── Argument readers ────────────────────────────────────────────────────────
 def _dims_arg(args: Mapping[str, Any]) -> str | None:
@@ -130,7 +164,7 @@ def _item_filters(args: Mapping[str, Any]) -> dict[str, Any]:
 
 
 _DAYS = {'type': 'integer', 'minimum': 0, 'maximum': MAX_DAYS, 'default': DEFAULT_DAYS,
-         'description': 'Days back; 0 = all time.'}
+         'description': '0 = all time.'}
 _LIMIT = {'type': 'integer', 'minimum': 1, 'maximum': MAX_LIST_LIMIT, 'default': DEFAULT_LIST_LIMIT}
 _FILTER = {'type': 'string', 'maxLength': MAX_FILTER_LENGTH}
 _ITEM_FILTERS = {
@@ -147,12 +181,28 @@ def _document_summary(document: Mapping[str, Any]) -> dict:
             if document.get(key) is not None}
 
 
+def _document_sections(payload: object) -> list[dict]:
+    """The read's documents in the four sections, in SECTION_ORDER (an empty one kept), last edit first inside each.
+
+    A legacy row with no ``document_type`` is in its sort key's section (``row_section``).
+    """
+    grouped: dict[str, list[Mapping[str, Any]]] = {section: [] for section in SECTION_ORDER}
+    for document in rows_at(payload, 'documents'):
+        if isinstance(document, Mapping):
+            grouped[row_section(document)].append(document)
+    return [{'section': section, 'documents': [_document_summary(row) for row in newest_edit_first(rows)]}
+            for section, rows in grouped.items()]
+
+
 def _project_overview(payload: object, _args: Mapping[str, Any]) -> dict:
     project = payload.get('project') if isinstance(payload, Mapping) else None
     return {
         'project': public(project),
         'personas': [{'persona_id': p.get('persona_id'), 'name': p.get('name'), 'tagline': p.get('tagline')}
                      for p in rows_at(payload, 'personas') if isinstance(p, Mapping)],
+        'document_sections': _document_sections(payload),
+        # Deprecated in 6.16.00: the flat list clients read before sections, kept for one release so an upgrade
+        # breaks no client or saved prompt (docs/mcp.md); a later release removes it, as 6.10.00's renames did.
         'documents': [_document_summary(d) for d in rows_at(payload, 'documents') if isinstance(d, Mapping)],
     }
 
@@ -165,9 +215,119 @@ def _one_document(payload: object, args: Mapping[str, Any]) -> dict:
     raise InvalidToolArgument(f'document {wanted} is not in this project')
 
 
+def _feedback_reply(reply: Mapping[str, Any]) -> dict:
+    """One reply: its name, text (capped) and time; an AI reason (Incorporate's Not done) keeps ``kind: 'ai'``,
+    so a client never reads it as a person's words."""
+    view = {'name': reply.get('name'), 'text': _clipped(reply.get('text'), _FEEDBACK_REPLY_CHARS), 'at': reply.get('at')}
+    return {**view, 'kind': 'ai'} if reply.get('kind') == 'ai' else view
+
+
+def _feedback_pin(pin: Mapping[str, Any]) -> dict:
+    """One pin of the feedback answer; a flagged one (or one not marked unflagged) without text and replies."""
+    flagged = pin.get('flagged') is not False
+    view = {key: pin.get(key) for key in _FEEDBACK_PIN_FIELDS[:-2]}
+    if not flagged:
+        replies = [r for r in rows_at(pin, 'replies') if isinstance(r, Mapping)][-_FEEDBACK_REPLIES:]
+        view |= {'text': _clipped(pin.get('text'), _FEEDBACK_TEXT_CHARS),
+                 'replies': [_feedback_reply(r) for r in replies]}
+    return {**view, 'flagged': flagged}
+
+
+def _clipped(value: object, limit: int) -> object:
+    """A text field within ``limit`` characters (as the assistant's tool caps it); anything else as it is."""
+    return value if not isinstance(value, str) or len(value) <= limit else value[:limit - 1] + '…'
+
+
+def _feedback_item(item: Mapping[str, Any]) -> dict:
+    """One item; a flagged one (instruction-shaped text) keeps only its ids, place and pins' status."""
+    flagged = item.get('flagged') is not False
+    keys = _FEEDBACK_ITEM_FIELDS[:-1] if flagged else _FEEDBACK_ITEM_FIELDS
+    anchor = item.get('anchor')
+    # Never a field the route judged unsafe for a model (an unmarked item: none of its text), nor a flagged item's
+    # element text: as the assistant's tool gives it.
+    raw_unsafe = item.get('unsafe_fields')
+    unsafe = set(raw_unsafe) if isinstance(raw_unsafe, list) else {'route', 'selector', 'text_snippet'}
+    anchor_keys = [key for key in ('route', 'selector', 'text_snippet')
+                   if key not in unsafe and not (flagged and key == 'text_snippet')]
+    view = {key: item.get(key) for key in keys}
+    if 'text' in view:
+        view['text'] = _clipped(view['text'], _FEEDBACK_TEXT_CHARS)
+    return {
+        **view, 'flagged': flagged,
+        'anchor': {key: _clipped(anchor.get(key), _FEEDBACK_PLACE_CHARS) for key in anchor_keys}
+        if isinstance(anchor, Mapping) else {},
+        'pins': [_feedback_pin(p) for p in rows_at(item, 'pins') if isinstance(p, Mapping)],
+    }
+
+
+def _prototype_feedback(payload: object, _args: Mapping[str, Any]) -> dict:
+    """The route's answer, field by field, with no text or reply of a flagged item or pin."""
+    answer = payload if isinstance(payload, Mapping) else {}
+    return {
+        **{key: answer.get(key) for key in _FEEDBACK_FIELDS},
+        'groups': [{'route': '' if group.get('route_unsafe') is not False else group.get('route'),
+                    'items': [_feedback_item(i) for i in rows_at(group, 'items') if isinstance(i, Mapping)]}
+                   for group in rows_at(answer, 'groups') if isinstance(group, Mapping)],
+    }
+
+
 def _project_list(payload: object, _args: Mapping[str, Any]) -> dict:
     projects = [public(p) for p in rows_at(payload, 'projects') if isinstance(p, Mapping)]
     return {'count': len(projects), 'projects': projects}
+
+
+def _pinned_project_list(payload: object, pin: str) -> object:
+    """``projects_list`` for a token pinned to ``pin``: only its project."""
+    if not isinstance(payload, Mapping) or not isinstance(payload.get('projects'), list):
+        return payload
+    projects = [p for p in payload['projects'] if isinstance(p, Mapping) and p.get('project_id') == pin]
+    return {**payload, 'projects': projects, 'count': len(projects)}
+
+
+def _is_contact_answer(answer: object) -> bool:
+    """A contact_info answer of ``metadata.form_answers``, ``{name?, email?, phone?, company?}``: no other question
+    type's answer has that shape (a choice is ``{code}`` or ``{codes}`` with ``other``, a matrix ``{rows}``, the rest
+    a text, a number or true)."""
+    return isinstance(answer, Mapping) and bool(answer) and set(answer) <= set(CONTACT_FIELDS)
+
+
+def _metadata_without_contact(metadata: Mapping[str, Any]) -> dict[str, Any]:
+    """``metadata`` without ``CONTACT_METADATA_KEYS`` and without the contact_info answers of its ``form_answers``."""
+    kept = {key: value for key, value in metadata.items() if key not in CONTACT_METADATA_KEYS}
+    answers = kept.get('form_answers')
+    if isinstance(answers, Mapping):
+        kept['form_answers'] = {qid: answer for qid, answer in answers.items() if not _is_contact_answer(answer)}
+    return kept
+
+
+def without_contact(item: object) -> object:
+    """A stored feedback item without its contact fields: ``metadata`` without ``CONTACT_METADATA_KEYS`` and without
+    the contact_info answers of its ``form_answers``, and an email inbox item without its top-level ``author``. The
+    inbox item is told by its ``source_platform``, which the inbox sets on every item it queues and no PII policy
+    changes; ``metadata.email`` is not the inbox's alone (the queue schema takes it from any producer). Anything else
+    as it is."""
+    if not isinstance(item, Mapping):
+        return item
+    inbox_author = item.get('source_platform') == EMAIL_INTAKE_SOURCE and 'author' in item
+    metadata = item.get('metadata')
+    if not inbox_author and not isinstance(metadata, Mapping):
+        return item
+    out = {key: value for key, value in item.items() if not (inbox_author and key == 'author')}
+    if isinstance(metadata, Mapping):
+        out['metadata'] = _metadata_without_contact(metadata)
+    return out
+
+
+def _item_without_contact(payload: object, _pin: str) -> object:
+    """``feedback_get`` for a pinned token: the item ``without_contact``."""
+    return without_contact(payload)
+
+
+def _items_without_contact(payload: object, _pin: str) -> object:
+    """``feedback_search`` for a pinned token: each of its ``items`` ``without_contact``."""
+    if not isinstance(payload, Mapping) or not isinstance(payload.get('items'), list):
+        return payload
+    return {**payload, 'items': [without_contact(item) for item in payload['items']]}
 
 
 def _feature_requests(payload: object, args: Mapping[str, Any]) -> object:
@@ -285,7 +445,7 @@ def _get_metrics(args: Mapping[str, Any], _project: str | None) -> RouteRequest:
     if view == 'dimensions':
         key = text_arg(args, 'key', max_length=MAX_FILTER_LENGTH, required=True)
         if not DIMENSION_KEY_RE.match(key or ''):
-            raise InvalidToolArgument('key must be a dimension key (from list_dimensions)')
+            raise InvalidToolArgument('key must be a dimension key (from feedback_list_dimensions)')
         query['key'] = key
     return RouteRequest(DOMAIN_METRICS, 'GET', _VIEW_PATHS.get(view, f'/metrics/{view}'), query=query)
 
@@ -319,6 +479,16 @@ def _get_project(_args: Mapping[str, Any], project: str | None) -> RouteRequest:
 def _get_document(args: Mapping[str, Any], project: str | None) -> RouteRequest:
     id_arg(args, 'document_id')
     return _get_project(args, project)
+
+
+def _list_prototype_feedback(args: Mapping[str, Any], project: str | None) -> RouteRequest:
+    document_id = id_arg(args, 'document_id')
+    status = args.get('status')
+    if status is not None and status not in PIN_STATUSES:
+        raise InvalidToolArgument(f'status must be one of: {", ".join(PIN_STATUSES)}')
+    return RouteRequest(DOMAIN_PROJECTS, 'GET',
+                        f'/projects/{require_project(project)}/prototypes/{document_id}/feedback',
+                        query={'status': status})
 
 
 def _create_document(args: Mapping[str, Any], project: str | None) -> RouteRequest:
@@ -395,114 +565,219 @@ def _run_agent(args: Mapping[str, Any], _project: str | None) -> RouteRequest:
 
 
 # ── Catalogue ───────────────────────────────────────────────────────────────
-TOOLS: Final[tuple[GlobalTool, ...]] = (
+# Every name starts with its area (AREAS), so a client that lists or searches tools finds an area's tools
+# together; each description says what the tool does, its nouns and verbs, when to use it and its key
+# arguments (the whole list's budget: test_mcp_global_tools_budget.py).
+AREAS: Final[tuple[str, ...]] = ('feedback', 'forms', 'memory', 'company', 'projects', 'product', 'documents', 'library',
+                                 'agents', 'engineering', 'feature_requests', 'radar', 'prioritization', 'insights')
+
+_CATALOGUE: Final[tuple[GlobalTool, ...]] = (
     GlobalTool(
-        'search_feedback', 'Search feedback',
-        'Search (`query`, 2+ characters) or list the newest customer feedback you can see; `urgent: true` keeps '
-        'high urgency only. Ground claims about customers here.',
+        'feedback_search', 'Search customer feedback',
+        'Search customer feedback (reviews, ratings, survey and form answers, support messages) by `query` (2+ '
+        'characters), or list the newest: what customers say, the evidence for any claim about them. Filters: '
+        '`days`, `category`, `sentiment` (positive, negative, neutral, mixed), `source`, `channel`, `tag`, `dims` '
+        '(see feedback_list_dimensions), `urgent: true` (high urgency only), `limit`. Cite each feedback_id.',
         schema({'query': {'type': 'string', 'maxLength': MAX_QUERY_LENGTH}, 'days': _DAYS, 'limit': _LIMIT,
                  'category': _FILTER, 'sentiment': _FILTER, 'source': _FILTER, 'urgent': BOOL_SCHEMA, **_ITEM_FILTERS}),
-        _search_feedback, stripped),
+        _search_feedback, stripped, pinned_shape=_items_without_contact),
     GlobalTool(
-        'get_feedback', 'Get one feedback item',
-        f'One feedback item by `feedback_id`; `include_similar: true` adds up to {MAX_SIMILAR} similar items.',
+        'feedback_get', 'Get one feedback item',
+        'Read a feedback item (review) in full by `feedback_id`: text, source, date, rating, sentiment, category, '
+        f'urgency, persona, dimensions, tags. `include_similar: true` adds up to {MAX_SIMILAR} similar items (short '
+        'text): is a problem isolated or a pattern?',
         schema({'feedback_id': ID_SCHEMA, 'include_similar': BOOL_SCHEMA}, ('feedback_id',)), _get_feedback, stripped,
-        follow_ups=_similar_follow_up),
+        follow_ups=_similar_follow_up, pinned_shape=_item_without_contact),
     GlobalTool(
-        'get_metrics', 'Get feedback metrics',
-        'Metrics over a window. `view`: summary, sentiment, categories, sources, personas, dimensions (+ `key`), '
-        'github (issues per release and label) or entities (filter values with counts).',
+        'feedback_get_metrics', 'Get feedback metrics',
+        'Count and trend customer feedback over `days`: `view` summary (volume, sentiment, daily series), '
+        'sentiment, categories, sources, personas, dimensions (counts per value of dimension `key`), github (issues '
+        'per release and label) or entities (filter values in use, with counts). Filters: `source`, `channel`, '
+        '`tag`, `dims`. Prefer it to counting search results.',
         schema({'view': {'type': 'string', 'enum': list(METRIC_VIEWS), 'default': 'summary'}, 'days': _DAYS,
                  'key': _FILTER, 'source': _FILTER, **_ITEM_FILTERS}),
         _get_metrics),
     GlobalTool(
-        'list_categories', 'List categories',
-        'Categories you can see, with subcategories.',
+        'feedback_list_categories', 'List feedback categories',
+        'List the feedback categories you can see, with descriptions and subcategories: the exact `category` names '
+        'of feedback_search and feedback_edit.',
         schema({}), _list_categories),
     GlobalTool(
-        'list_dimensions', 'List dimensions',
-        'Dimensions (key, label, values) for `dims`.',
+        'feedback_list_dimensions', 'List feedback dimensions',
+        'List the feedback dimensions (key, label, allowed values; e.g. product, module, user type): the exact keys '
+        "and values of `dims` and of feedback_get_metrics' dimensions `key`.",
         schema({}), _list_dimensions),
     GlobalTool(
-        'search_memory', 'Search memory',
-        'Semantic search over company and personal memory (decisions, facts, preferences) you can see.',
+        'memory_search', 'Search memory',
+        'Semantic search of the company and personal memory you can see: decisions, facts, preferences, lessons. '
+        'Use it before proposing something, to respect what was decided.',
         schema({'query': {'type': 'string', 'maxLength': MAX_QUERY_LENGTH},
                  'k': {'type': 'integer', 'minimum': 1, 'maximum': MAX_MEMORY_K, 'default': DEFAULT_MEMORY_K}}, ('query',)),
         _search_memory),
     GlobalTool(
-        'search_library', 'Search the library',
+        'company_get_context', 'Get company context',
+        "Read the company's vision and strategic objectives (goals), to align a proposal, PR/FAQ, PRD or "
+        'prioritization with them.',
+        schema({}), _company_context),
+    GlobalTool(
+        'projects_list', 'List projects',
+        'List the research projects you can see: names and the `project_id` the projects_ and documents_ tools '
+        'take.',
+        schema({}), _list_projects, _project_list, pinned_shape=_pinned_project_list),
+    GlobalTool(
+        'projects_get', 'Get a project',
+        'Read a research project: details, personas (name, tagline) and `document_sections` prd, prfaq, prototypes, '
+        'documents, last edit first (ids, types, titles, versions; bodies via documents_get). The flat `documents` '
+        'list is deprecated.',
+        schema({'project_id': PROJECT_ID_SCHEMA}), _get_project, _project_overview, project_scoped=True),
+    GlobalTool(
+        'documents_get', 'Get a document',
+        'Read a project document in full by `document_id` (a PR/FAQ, PRD, research report or custom document): '
+        'type, title, version, content.',
+        schema({'project_id': PROJECT_ID_SCHEMA, 'document_id': ID_SCHEMA}, ('document_id',)),
+        _get_document, _one_document, project_scoped=True),
+    GlobalTool(
+        'documents_list_prototype_feedback', 'List prototype feedback',
+        'Read testers\' pins on every version of a prototype `document_id`, by screen and folded ("3 testers said '
+        'this"), with replies, status, version, pin ids; optional `status`. `partial` names versions not fully '
+        'read; a flagged item has no text.',
+        schema({'project_id': PROJECT_ID_SCHEMA, 'document_id': ID_SCHEMA,
+                'status': {'type': 'string', 'enum': list(PIN_STATUSES)}}, ('document_id',)),
+        _list_prototype_feedback, _prototype_feedback, project_scoped=True),
+    GlobalTool(
+        'library_search', 'Search the library',
         'Search the Documents Library (uploaded reports, transcripts, decks; not feedback) for passages answering '
-        f'`query`, in `items` (up to {MAX_LIBRARY_ITEMS} ids or slugs) or the items whose title or tags match. '
-        'Cite [#slug p.N].',
+        f'`query`, in `items` (up to {MAX_LIBRARY_ITEMS} ids or slugs) or the items whose title or tags match. Cite '
+        '[#slug p.N].',
         schema({'query': {'type': 'string', 'maxLength': MAX_QUERY_LENGTH},
                 'items': {'type': 'array', 'maxItems': MAX_LIBRARY_ITEMS, 'items': {'type': 'string'}}},
                ('query',)),
         _search_library, stripped),
+    # A feedback form's list, definition, Results, responses and report, read only (shared/mcp_global_tools_forms.py).
+    *FORMS_TOOLS,
     GlobalTool(
-        'get_company_context', 'Get company context',
-        'The company vision and objectives.',
-        schema({}), _company_context),
-    GlobalTool(
-        'list_projects', 'List projects',
-        'Projects you can see.',
-        schema({}), _list_projects, _project_list),
-    GlobalTool(
-        'get_project', 'Get a project',
-        'A project: its personas and documents (bodies via get_document).',
-        schema({'project_id': PROJECT_ID_SCHEMA}), _get_project, _project_overview, project_scoped=True),
-    GlobalTool(
-        'get_document', 'Get a document',
-        'One project document in full, by `document_id`.',
-        schema({'project_id': PROJECT_ID_SCHEMA, 'document_id': ID_SCHEMA}, ('document_id',)),
-        _get_document, _one_document, project_scoped=True),
-    GlobalTool(
-        'list_agents', 'List agents',
-        'Agents you can see, with their status.',
+        'agents_list', 'List agents',
+        'List the autonomous agents you can see, with their status: the `agent_id` the agents_ tools take.',
         schema({}), _list_agents, stripped),
     GlobalTool(
-        'get_agent_run', 'Get agent runs',
-        "An agent's run by `run_id`, or its newest runs.",
+        'agents_get_run', 'Get agent runs',
+        "Follow an agent's run: `agent_id` with `run_id` (from agents_run) for its status, current step, project "
+        "and error; without `run_id`, the agent's newest runs (`limit`).",
         schema({'agent_id': ID_SCHEMA, 'run_id': ID_SCHEMA,
                  'limit': {'type': 'integer', 'minimum': 1, 'maximum': MAX_RUNS_LIMIT,
                            'default': DEFAULT_RUNS_LIMIT}}, ('agent_id',)),
         _get_agent_run, stripped),
     GlobalTool(
-        'search_feature_requests', 'Search board requests',
-        'Search feedback-board requests you can see (NOT reviews: never in feedback metrics); cite as '
-        '[FR:<request_id>]. `board`, `category`, `status`: comma lists. `boards: true` lists the boards.',
+        'feature_requests_search', 'Search feature requests',
+        'Search feature requests and ideas posted on feedback boards, with their +1 count (`supporters`). NOT '
+        'customer reviews: never in feedback counts or metrics; cite each as [FR:<request_id>]. `query`; `board`, '
+        '`category`, `status` (comma lists); `days`; `limit`. `boards: true` lists the boards instead.',
         schema({'query': {'type': 'string', 'maxLength': MAX_QUERY_LENGTH},
                  'board': {'type': 'string', 'maxLength': MAX_FEATURE_REQUEST_FILTER_LENGTH,
                            'description': 'Board id or slug.'},
                  'category': {'type': 'string', 'maxLength': MAX_FEATURE_REQUEST_FILTER_LENGTH},
                  'status': {'type': 'string', 'maxLength': MAX_FEATURE_REQUEST_FILTER_LENGTH},
                  'days': {'type': 'integer', 'minimum': 0, 'maximum': MAX_FEATURE_REQUEST_DAYS, 'default': 0,
-                          'description': 'Created in the last N days; 0 = all time.'},
+                          'description': '0 = all time.'},
                  'limit': {'type': 'integer', 'minimum': 1, 'maximum': MAX_FEATURE_REQUEST_LIMIT,
                            'default': DEFAULT_FEATURE_REQUEST_LIMIT},
                  'boards': BOOL_SCHEMA}),
         _search_feature_requests, _feature_requests, board_route=True),
     GlobalTool(
-        'create_document', 'Create a document',
-        'Create a custom markdown document in a project you can edit (write token). Cite feedback ids for claims.',
+        'documents_create', 'Create a document',
+        'Create a markdown document (notes, analysis, report) in a project you can edit: `title`, `content`. Cite '
+        'the feedback ids its claims rest on. Confirm with the user first.',
         schema({'project_id': PROJECT_ID_SCHEMA, 'title': {'type': 'string', 'maxLength': MAX_TITLE_LENGTH},
                  'content': {'type': 'string', 'maxLength': MAX_DOCUMENT_CHARS}}, ('title', 'content')),
         _create_document, stripped, write=True, project_scoped=True),
     GlobalTool(
-        'update_document', 'Update a document',
-        "Replace a document's title and/or content (write token). PRD / PR/FAQ titles keep their series; "
-        'not prototypes.',
+        'documents_update', 'Update a document',
+        'Edit a project document `document_id`: its `title` and/or `content`, saved as a new version. A PRD or '
+        'PR/FAQ keeps its series title and needs the user and the project owner to work AI-driven; a prototype '
+        'cannot be edited. Confirm with the user first.',
         schema({'project_id': PROJECT_ID_SCHEMA, 'document_id': ID_SCHEMA,
                  'title': {'type': 'string', 'maxLength': MAX_TITLE_LENGTH},
                  'content': {'type': 'string', 'maxLength': MAX_DOCUMENT_CHARS}}, ('document_id',)),
         _update_document, stripped, write=True, project_scoped=True),
     GlobalTool(
-        'run_agent', 'Run an agent',
-        'Run an agent now (write token minted by a current admin). Confirm first: it spends model budget.',
+        'agents_run', 'Run an agent',
+        'Start an autonomous agent run now by `agent_id`. It spends model budget: confirm with the user first; '
+        'follow it with agents_get_run.',
         schema({'agent_id': ID_SCHEMA}, ('agent_id',)), _run_agent, stripped, write=True, admin_only=True),
-    # Methodology steps, their jobs, Radar and feedback edits (shared/mcp_global_tools_steps.py).
+    # Methodology steps, their jobs, Revise from comments, Radar and feedback edits (mcp_global_tools_steps.py).
     *STEP_TOOLS,
-    # The feedback catalogue and sources, Prioritization and board writes (shared/mcp_global_tools_work.py).
+    # The feedback catalogue and sources, Prioritization, board writes and the leadership view
+    # (shared/mcp_global_tools_work.py).
     *WORK_TOOLS,
+    # A project's product description: its form, sources, extract and proposal (7.104.00,
+    # shared/mcp_global_tools_product.py).
+    *PRODUCT_TOOLS,
+    # The engineering runs, for an administrator's write token only (7.53.00, shared/mcp_global_tools_engineering.py).
+    *ENGINEERING_TOOLS,
 )
 
+
+def area_of(name: str) -> str | None:
+    """The area a tool name starts with (``feedback_search`` → ``feedback``), or None."""
+    return next((area for area in AREAS if name.startswith(f'{area}_')), None)
+
+
+def _area_rank(tool: GlobalTool) -> int:
+    area = area_of(tool.name)
+    return AREAS.index(area) if area is not None else len(AREAS)
+
+
+#: tools/list's order: by area (AREAS), and within an area in catalogue order.
+TOOLS: Final[tuple[GlobalTool, ...]] = tuple(sorted(_CATALOGUE, key=_area_rank))
 TOOLS_BY_NAME: Final[dict[str, GlobalTool]] = {tool.name: tool for tool in TOOLS}
+
+# ── Renamed in 6.10.00 ──────────────────────────────────────────────────────
+#: Each name before 6.10.00 → its tool now. ``tools/call`` still accepts them, never listed; a later
+#: release removes them (docs/mcp.md → Renamed in 6.10.00).
+RENAMED: Final[dict[str, str]] = {
+    'search_feedback': 'feedback_search',
+    'get_feedback': 'feedback_get',
+    'get_metrics': 'feedback_get_metrics',
+    'list_categories': 'feedback_list_categories',
+    'list_dimensions': 'feedback_list_dimensions',
+    'get_feedback_catalogue': 'feedback_get_catalogue',
+    'edit_feedback': 'feedback_edit',
+    'search_memory': 'memory_search',
+    'search_library': 'library_search',
+    'get_company_context': 'company_get_context',
+    'list_projects': 'projects_list',
+    'get_project': 'projects_get',
+    'generate': 'projects_generate',
+    'get_job': 'projects_get_job',
+    'get_document': 'documents_get',
+    'create_document': 'documents_create',
+    'update_document': 'documents_update',
+    'list_agents': 'agents_list',
+    'get_agent_run': 'agents_get_run',
+    'run_agent': 'agents_run',
+    'search_feature_requests': 'feature_requests_search',
+    'write_feature_request': 'feature_requests_write',
+    'read_radar': 'radar_read',
+    'get_prioritization': 'prioritization_get',
+    'score_prioritization': 'prioritization_score',
+}
+
+
+def resolve_tool(name: object, arguments: object) -> tuple[GlobalTool, object] | None:
+    """The tool a ``tools/call`` of ``name`` runs and the arguments it gets, or None for an unknown name.
+
+    A listed name runs as is; a name of ``RENAMED`` runs its tool with the same arguments, except the old
+    ``generate`` with ``step: revise`` ("Revise from comments"), which is now its own two tools
+    (``legacy_revise``). Arguments that are not an object pass unchanged (the handler refuses them).
+    """
+    if not isinstance(name, str):
+        return None
+    tool = TOOLS_BY_NAME.get(name)
+    if tool is not None:
+        return tool, arguments
+    current = RENAMED.get(name)
+    if current is None:
+        return None
+    if name == 'generate' and isinstance(arguments, Mapping) and arguments.get('step') == LEGACY_REVISE_STEP:
+        current, arguments = legacy_revise(arguments)
+    return TOOLS_BY_NAME[current], arguments

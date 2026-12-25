@@ -7,7 +7,7 @@ import { useDeferredValue, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { Search } from 'lucide-react'
-import LoadFailed from '../../components/LoadFailed/LoadFailed'
+import ParticipantsReadFailed from './ParticipantsReadFailed'
 import { participantsApi, participantsKeys } from '../../api/participantsApi'
 import type { ParticipantList, Person } from '../../api/participantsSchema'
 import { PersonStatusBadge } from './ParticipantBadges'
@@ -70,7 +70,7 @@ export default function PeopleTab() {
 
   const body = () => {
     if (people.isPending) return <p role="status" className="text-sm text-muted">{t('loading')}</p>
-    if (people.isError) return <LoadFailed onRetry={() => void people.refetch()} retrying={people.isFetching} message={t('people.loadFailed')} />
+    if (people.isError) return <ParticipantsReadFailed error={people.error} onRetry={() => void people.refetch()} retrying={people.isFetching} message={t('people.loadFailed')} />
     if (people.data.length === 0) return <p className="card text-sm text-muted">{q === '' && listId === '' ? t('people.empty') : t('people.noMatch')}</p>
     return <PeopleTable people={people.data} lists={lists.data ?? []} onOpen={setOpenId} />
   }

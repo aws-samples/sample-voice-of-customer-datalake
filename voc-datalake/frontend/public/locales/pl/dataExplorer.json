@@ -78,13 +78,17 @@
   "notConfigured": "Skonfiguruj endpoint API w Administracja → Ogólne, aby przeglądać dane",
   "refresh": "Odśwież",
   "title": "Eksplorator danych",
+  "workspaceAdminsOnly": {
+    "title": "Dla administratorów tego obszaru roboczego",
+    "body": "Tylko administratorzy obszaru roboczego {{name}} mogą w nim używać Eksploratora danych. Poproś jednego z nich, aby nadał Ci rolę administratora obszaru roboczego, albo otwórz Eksplorator danych poza obszarem roboczym, aby zobaczyć dane wdrożenia."
+  },
   "dataQuality": {
     "title": "Jakość danych",
     "description": "Na ile przydatne są opinie z każdego źródła: poziom wyznaczany regułami na podstawie długości, szczegółów (liczby, nazwy produktów) i tego, czy opisują konkretny problem lub prośbę. Źródło z przewagą niskich opinii często oznacza źle skonfigurowany scraper lub pomijane pole formularza.",
     "loading": "Wczytywanie jakości danych…",
     "empty": "Brak opinii w tym okresie.",
     "unratedShare": "{{share}} opinii z tego okresu nie ma jeszcze oceny.",
-    "backfillHint": "Opinie zapisane przed wprowadzeniem ocen nie mają poziomu; ponowne przetworzenie kategorii (Administracja → Taksonomia) je oceni.",
+    "backfillHint": "Opinie zapisane przed wprowadzeniem ocen nie mają poziomu; ponowne przetworzenie kategorii (Administracja → Taksonomia → Kategorie) je oceni.",
     "chartTop_one": "Wykres pokazuje najbardziej aktywne źródło; tabela zawiera wszystkie źródła.",
     "chartTop_few": "Wykres pokazuje {{count, number}} najbardziej aktywne źródła; tabela zawiera wszystkie źródła.",
     "chartTop_many": "Wykres pokazuje {{count, number}} najbardziej aktywnych źródeł; tabela zawiera wszystkie źródła.",

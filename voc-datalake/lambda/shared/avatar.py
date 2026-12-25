@@ -10,9 +10,12 @@ import hashlib
 import json
 import os
 import threading
-from typing import TYPE_CHECKING
+import time
+from typing import TYPE_CHECKING, Final, NamedTuple
+from urllib.parse import urlsplit
 
 import boto3
+from botocore.exceptions import ClientError
 
 from shared.avatar_failure import (
     CONTENT_FILTERED,
@@ -28,9 +31,13 @@ from shared.avatar_failure import (
 from shared.logging import logger, tracer
 from shared.prompts import format_prompt, get_avatar_prompt_config
 from shared.s3_versions import delete_every_version
+from shared.scoped_keys import scoped_object_key
+from shared.ws_repo import has_plain_segments
 
 if TYPE_CHECKING:
     from mypy_boto3_bedrock_runtime import BedrockRuntimeClient
+
+    from shared.ws_repo import WorkspaceScope
 
 # `shared.cloudfront_signing` (and through it `cryptography`) is imported LAZILY
 # inside get_avatar_cdn_url — the only function here that signs. The rest of this
@@ -118,10 +125,22 @@ IMAGE_CLIENT_POOL_CONNECTIONS = 16
 # Retries: botocore's default is the `legacy` mode, which does not back off on
 # throttling. A 10-wide fan-out against on-demand image-model quota makes
 # ThrottlingException the expected failure, and `standard` is what turns it into a retry
-# instead of an avatar that silently comes back empty.
+# instead of an avatar that silently comes back empty. The calls in all, the first one included
+# (`total_max_attempts`; `max_attempts` counts only the retries: 4 calls, 7.628.00).
 IMAGE_CLIENT_MAX_ATTEMPTS = 3
 IMAGE_CLIENT_READ_TIMEOUT = 120
 IMAGE_CLIENT_CONNECT_TIMEOUT = 10
+
+# The image model's own answers worth another try (7.627.00): its 424 when it failed on the request
+# (ModelErrorException) and its 408 (ModelTimeoutException). The client's `standard` mode retries throttling, the 5xx
+# and ModelNotReadyException (modeled retryable) itself, IMAGE_CLIENT_MAX_ATTEMPTS in all, but never these two, so one
+# bad answer left the persona with only its initial. Each is tried IMAGE_MODEL_TRIES times in all, waiting the backoff
+# between; only these, so no call is retried in both layers (7.628.00: up to 12 calls under throttling before).
+TRANSIENT_IMAGE_ERRORS: Final = frozenset({'ModelErrorException', 'ModelTimeoutException'})
+IMAGE_MODEL_TRIES: Final = 3
+IMAGE_MODEL_BACKOFF_SECONDS: Final = (2.0, 4.0)
+#: The wait between tries (``time.sleep``; bound here for the tests).
+_sleep = time.sleep
 
 
 def get_image_model_client(region: str) -> BedrockRuntimeClient:
@@ -149,7 +168,7 @@ def get_image_model_client(region: str) -> BedrockRuntimeClient:
                     region_name=region,
                     config=Config(
                         max_pool_connections=IMAGE_CLIENT_POOL_CONNECTIONS,
-                        retries={'mode': 'standard', 'max_attempts': IMAGE_CLIENT_MAX_ATTEMPTS},
+                        retries={'mode': 'standard', 'total_max_attempts': IMAGE_CLIENT_MAX_ATTEMPTS},
                         read_timeout=IMAGE_CLIENT_READ_TIMEOUT,
                         connect_timeout=IMAGE_CLIENT_CONNECT_TIMEOUT,
                     ),
@@ -193,10 +212,17 @@ AVATAR_CACHE_CONTROL = 'public, max-age=31536000, immutable'
 AVATAR_DIGEST_CHARS = 24
 
 
-def avatar_object_key(persona_id: str, image_data: bytes, image_format: str) -> str:
+def avatar_prefix(*, workspace: WorkspaceScope | None) -> str:
+    """Where a scope's avatar objects live: ``avatars/`` for the deployment, ``ws/{ws}/avatars/`` in a workspace
+    (shared/scoped_keys.py ``scoped_object_key``; docs/multi-workspace.md, the project plan, 3d and 3e)."""
+    return scoped_object_key(workspace, AVATAR_KEY_PREFIX)
+
+
+def avatar_object_key(persona_id: str, image_data: bytes, image_format: str, *,
+                      workspace: WorkspaceScope | None) -> str:
     """The S3 key one generated image is stored under: new per image, never reused.
 
-    Content-addressed (`avatars/{persona_id}/{sha256}.{ext}`). The key used to be
+    Content-addressed (`avatars/{persona_id}/{sha256}.{ext}`; under ``ws/{ws}/`` in a workspace). The key used to be
     `avatars/{persona_id}.{ext}`, overwritten by every regeneration, while the
     object is served `immutable` for a year and the `/avatars/*` CloudFront cache
     key ignores the query string (so the signature does not bust it either): a
@@ -205,10 +231,10 @@ def avatar_object_key(persona_id: str, image_data: bytes, image_format: str) -> 
     long-lived immutable caching becomes correct rather than harmful.
     """
     digest = hashlib.sha256(image_data).hexdigest()[:AVATAR_DIGEST_CHARS]
-    return f'{AVATAR_KEY_PREFIX}{persona_id}/{digest}.{image_format}'
+    return f'{avatar_prefix(workspace=workspace)}{persona_id}/{digest}.{image_format}'
 
 
-def avatar_object_keys(persona_id: str) -> tuple[str, ...]:
+def avatar_object_keys(persona_id: str, *, workspace: WorkspaceScope | None) -> tuple[str, ...]:
     """Every LEGACY flat key one persona's avatar may occupy (`avatars/{id}.{ext}`).
 
     The flat key embedded the image format, so a persona regenerated across an
@@ -216,31 +242,84 @@ def avatar_object_keys(persona_id: str) -> tuple[str, ...]:
     Current images live under the persona's prefix instead; see
     ``persona_avatar_keys`` for the complete inventory. A caller deleting on behalf
     of a project must still check ownership (see AVATAR_OWNER_METADATA_KEY).
+    A workspace has none: its avatars are all content-addressed (the flat keys predate it).
     """
+    if workspace is not None:
+        return ()
     return tuple(f'{AVATAR_KEY_PREFIX}{persona_id}.{extension}' for extension in _HISTORICAL_EXTENSIONS)
 
 
-def persona_avatar_keys(s3_client, bucket: str, persona_id: str) -> list[str]:
-    """Every key one persona's avatar may occupy: the legacy flat keys + its prefix.
+def persona_avatar_keys(s3_client, bucket: str, persona_id: str, *,
+                        workspace: WorkspaceScope | None) -> list[str]:
+    """Every key one persona's avatar may occupy: the legacy flat keys + its prefix (the workspace's when given).
 
     The flat keys are candidates (they may not exist — the owner HEAD answers
     that); the per-persona prefix is listed, so every image ever generated for the
     persona is found, however many regenerations ago. A listing failure raises: a
     sweep that silently saw nothing would leave the objects behind for good.
     """
-    keys = list(avatar_object_keys(persona_id))
+    keys = list(avatar_object_keys(persona_id, workspace=workspace))
     paginator = s3_client.get_paginator('list_objects_v2')
-    for page in paginator.paginate(Bucket=bucket, Prefix=f'{AVATAR_KEY_PREFIX}{persona_id}/'):
+    for page in paginator.paginate(Bucket=bucket, Prefix=f'{avatar_prefix(workspace=workspace)}{persona_id}/'):
         keys.extend(entry['Key'] for entry in page.get('Contents', []) if isinstance(entry.get('Key'), str))
     return keys
 
 
-def avatar_key_from_uri(s3_uri: object, bucket: str) -> str | None:
-    """The key an `s3://{bucket}/avatars/...` URI names, or None for anything else."""
-    prefix = f's3://{bucket}/{AVATAR_KEY_PREFIX}'
+def avatar_key_from_uri(s3_uri: object, bucket: str, *, workspace: WorkspaceScope | None) -> str | None:
+    """The key an `s3://{bucket}/avatars/...` URI names (``ws/{ws}/avatars/…`` in a workspace), or None for anything
+    else: another bucket's, another scope's avatar, or a key that is not a plain path (``is_plain_key``), which could
+    name another place than its prefix says (``ws/A/avatars/../../B/…``)."""
+    prefix = f's3://{bucket}/{avatar_prefix(workspace=workspace)}'
     if not isinstance(s3_uri, str) or not s3_uri.startswith(prefix):
         return None
-    return s3_uri.removeprefix(f's3://{bucket}/')
+    key = s3_uri.removeprefix(f's3://{bucket}/')
+    return key if is_plain_key(key) else None
+
+
+#: Characters a stored avatar key never holds: an escape (``%2e%2e``), a Windows separator or a query, each of which a
+#: reader of the key (S3, CloudFront, a browser) may read as something else.
+_NOT_IN_A_KEY: Final = frozenset('%\\?')
+
+
+def is_plain_key(key: str) -> bool:
+    """Whether ``key`` names only what it reads: plain segments (shared/ws_repo.py ``has_plain_segments``: none empty,
+    ``.`` or ``..``) and none of ``%``, ``\\`` or ``?``."""
+    return has_plain_segments(key) and not _NOT_IN_A_KEY.intersection(key)
+
+
+class AvatarOwner(NamedTuple):
+    """What a HEAD of an avatar object says (``read_avatar_owner``): its stamped ``owner`` (None when it cannot be
+    told), and whether the bucket ``refused`` the HEAD (403: the caller's role may not read the object, which is not
+    the same as no object, so a deleting caller counts and logs it; since 3h-S4 part 2)."""
+
+    owner: str | None
+    refused: bool
+
+
+#: The codes of a refused HEAD (a HEAD has no body, so S3 answers its status as the code).
+_REFUSED_CODES: Final = frozenset({'403', 'AccessDenied', 'Forbidden'})
+
+
+def _is_refusal(error: ClientError) -> bool:
+    response = error.response or {}
+    code = str(response.get('Error', {}).get('Code', ''))
+    return code in _REFUSED_CODES or response.get('ResponseMetadata', {}).get('HTTPStatusCode') == 403
+
+
+def read_avatar_owner(s3_client, bucket: str, key: str) -> AvatarOwner:
+    """``avatar_object_owner``'s reading, and whether the HEAD was refused (``AvatarOwner``): the owner is None in the
+    same three cases, a refusal among them, told apart only so a caller can say so."""
+    try:
+        response = s3_client.head_object(Bucket=bucket, Key=key)
+    except ClientError as error:
+        return AvatarOwner(None, _is_refusal(error))
+    except Exception:  # noqa: BLE001 - absent or unreadable both mean "cannot tell"
+        return AvatarOwner(None, False)
+    metadata = response.get('Metadata') if isinstance(response, dict) else None
+    if not isinstance(metadata, dict):
+        return AvatarOwner(None, False)
+    owner = metadata.get(AVATAR_OWNER_METADATA_KEY)
+    return AvatarOwner(owner if isinstance(owner, str) and owner else None, False)
 
 
 def avatar_object_owner(s3_client, bucket: str, key: str) -> str | None:
@@ -251,20 +330,12 @@ def avatar_object_owner(s3_client, bucket: str, key: str) -> str | None:
     None would reintroduce the cross-project deletion this exists to prevent, so
     the safe reading leaves an ambiguous object alone.
     """
-    try:
-        response = s3_client.head_object(Bucket=bucket, Key=key)
-    except Exception:  # noqa: BLE001 - absent or unreadable both mean "cannot tell"
-        return None
-    metadata = response.get('Metadata') if isinstance(response, dict) else None
-    if not isinstance(metadata, dict):
-        return None
-    owner = metadata.get(AVATAR_OWNER_METADATA_KEY)
-    return owner if isinstance(owner, str) and owner else None
+    return read_avatar_owner(s3_client, bucket, key).owner
 
 
 def delete_superseded_avatars(
     s3_client, bucket: str, persona_id: str, *, keep: str, project_id: str | None,
-    previous_key: str | None = None,
+    previous_key: str | None = None, workspace: WorkspaceScope | None,
 ) -> None:
     """Remove this persona's earlier avatar images once a new one is referenced.
 
@@ -280,10 +351,11 @@ def delete_superseded_avatars(
     An object stamped by ANOTHER project is always kept: persona ids are not
     unique across projects. Every version of a removed image goes
     (``shared.s3_versions``). Best-effort: a failure is logged, never raised —
-    the new avatar is already live.
+    the new avatar is already live. In a workspace only its own avatars are candidates (``persona_avatar_keys`` of
+    the workspace).
     """
     try:
-        candidates = persona_avatar_keys(s3_client, bucket, persona_id)
+        candidates = persona_avatar_keys(s3_client, bucket, persona_id, workspace=workspace)
     except Exception as e:  # noqa: BLE001 - cleanup must not fail the regeneration
         logger.warning(f"[PERSONA_AVATAR] Could not list superseded avatars of {persona_id}: {e}")
         candidates = []
@@ -334,8 +406,10 @@ def generate_avatar_prompt_with_llm(persona_data: dict) -> str:
     """
     # Lazy, like shared.aws below: keeps this module's import graph narrow.
     from shared.converse import converse, with_thinking_headroom
+    from shared.persona_gender import avatar_gender
 
     name = persona_data.get('name', 'Unknown')
+    gender = avatar_gender(persona_data.get('gender'))
     tagline = persona_data.get('tagline', '')
     identity = persona_data.get('identity', {})
     bio = identity.get('bio', '')
@@ -351,6 +425,7 @@ def generate_avatar_prompt_with_llm(persona_data: dict) -> str:
     user_msg = format_prompt(
         user_template,
         name=name,
+        gender=gender,
         tagline=tagline,
         age_range=age_range,
         occupation=occupation,
@@ -397,7 +472,8 @@ def avatars_enabled() -> bool:
 
 @tracer.capture_method
 def generate_persona_avatar(
-    persona_data: dict, s3_bucket: str | None = None, project_id: str | None = None,
+    persona_data: dict, s3_bucket: str | None = None, project_id: str | None = None, *,
+    workspace: WorkspaceScope | None,
 ) -> dict:
     """
     Generate an AI avatar image for a persona.
@@ -411,6 +487,8 @@ def generate_persona_avatar(
         project_id: The owning project, stamped on the object as
             AVATAR_OWNER_METADATA_KEY. Without it the object carries no owner and
             a project delete declines to remove it (the safe direction).
+        workspace: The project's workspace: the image is stored under ``ws/{ws}/avatars/`` (``avatar_object_key``;
+            a workspace's generation, import and regenerate since 3h-S6); None keeps the deployment's ``avatars/``.
 
     Returns:
         dict with 'avatar_url' (S3 URI or None) and 'avatar_prompt' (the prompt used);
@@ -454,7 +532,7 @@ def generate_persona_avatar(
     # never read as "the image model is not enabled".
     stage = 'invoke'
     try:
-        result = _invoke_image_model(image_model, avatar_prompt, persona_id)
+        result = _invoke_with_retries(image_model, avatar_prompt, persona_id)
         images = result.get('images') or []
         if not images:
             return _no_image(result, image_model, persona_id, avatar_prompt)
@@ -464,7 +542,7 @@ def generate_persona_avatar(
         image_data = base64.b64decode(images[0])
         stage = 'upload'
         avatar_url = _store_avatar_image(
-            image_data, image_model['output_format'], persona_id, s3_bucket, project_id,
+            image_data, image_model['output_format'], persona_id, s3_bucket, project_id, workspace=workspace,
         )
     except Exception as e:  # noqa: BLE001 - every failure degrades to "no avatar", with its reason
         failure = failure_from_exception(e, model_id=model_id, region=model_region, stage=stage)
@@ -511,6 +589,23 @@ def _invoke_image_model(image_model: dict, avatar_prompt: str, persona_id: str) 
     return result if isinstance(result, dict) else {}
 
 
+def _invoke_with_retries(image_model: dict, avatar_prompt: str, persona_id: str) -> dict:
+    """``_invoke_image_model``, tried again on a transient error (``TRANSIENT_IMAGE_ERRORS``) after its backoff, at most
+    ``IMAGE_MODEL_TRIES`` times in all; the last error, or any other, is raised as it came."""
+    for attempt in range(IMAGE_MODEL_TRIES):
+        try:
+            return _invoke_image_model(image_model, avatar_prompt, persona_id)
+        except ClientError as error:
+            code = error.response.get('Error', {}).get('Code')
+            if code not in TRANSIENT_IMAGE_ERRORS or attempt == IMAGE_MODEL_TRIES - 1:
+                raise
+            wait = IMAGE_MODEL_BACKOFF_SECONDS[attempt]
+            logger.warning(f"[PERSONA_AVATAR] {code} from the image model on try {attempt + 1} of "
+                           f"{IMAGE_MODEL_TRIES}; trying again in {wait:g} s")
+            _sleep(wait)
+    raise AssertionError('unreachable: the last try returns or raises')
+
+
 def _no_image(result: dict, image_model: dict, persona_id: str, avatar_prompt: str) -> dict:
     """A 200 answer without an image: finish_reasons says why (a content filter, mostly)."""
     finish_reasons = str(result.get('finish_reasons'))
@@ -523,10 +618,11 @@ def _no_image(result: dict, image_model: dict, persona_id: str, avatar_prompt: s
 
 
 def _store_avatar_image(
-    image_data: bytes, image_format: str, persona_id: str, s3_bucket: str, project_id: str | None,
+    image_data: bytes, image_format: str, persona_id: str, s3_bucket: str, project_id: str | None, *,
+    workspace: WorkspaceScope | None,
 ) -> str:
-    """Upload one generated image; its ``s3://`` URI."""
-    s3_key = avatar_object_key(persona_id, image_data, image_format)
+    """Upload one generated image (under the workspace's prefix when given); its ``s3://`` URI."""
+    s3_key = avatar_object_key(persona_id, image_data, image_format, workspace=workspace)
 
     logger.info(f"[PERSONA_AVATAR] Uploading avatar to S3: s3://{s3_bucket}/{s3_key}")
 
@@ -562,7 +658,34 @@ def _store_avatar_image(
     return f"s3://{s3_bucket}/{s3_key}"
 
 
-def get_avatar_cdn_url(s3_uri: str | None, cdn_url: str | None = None) -> str | None:
+#: The deployment's avatars path on the CDN (``AVATARS_CDN_URL`` ends in it): a workspace's avatars are served beside
+#: it, from the distribution's root, by the ``/ws/{one id}/avatars/*`` behaviour (lib/stacks/core-cdn.ts
+#: ``WORKSPACE_AVATARS_PATH``, 3h-S6).
+_AVATARS_PATH: Final = '/avatars'
+
+
+def _workspace_avatar_url(key: str, avatars_cdn_url: str) -> str | None:
+    """A workspace avatar's signed URL, ``key`` already checked to be the reader's own (``ws/{ws}/avatars/…`` of the
+    avatars bucket, a plain path): ``https://{cdn}/{key}``, which the ``/ws/{one id}/avatars/*`` behaviour maps 1:1 to
+    the key and serves only signed (its trusted key group, as ``/avatars/*``), so the URL names that one object and no
+    other (3h-S6). None when the CDN's avatars URL is not exactly the distribution's root and its ``/avatars`` path (no
+    root the workspace path sits under), logged."""
+    base = urlsplit(avatars_cdn_url.rstrip('/'))
+    if base.path != _AVATARS_PATH or not base.scheme or not base.netloc or base.query or base.fragment:
+        logger.warning('AVATARS_CDN_URL is not the distribution root and /avatars: a workspace avatar is not signed')
+        return None
+    # Lazy on purpose — see the note beside the imports at the top.
+    from shared.cloudfront_signing import sign_url
+
+    return sign_url(f'{base.scheme}://{base.netloc}/{key}')
+
+
+#: How every workspace's object key starts (shared/ws_repo.py ``s3_prefix``): the deployment's reader signs none.
+_WORKSPACE_OBJECTS: Final = 'ws/'
+
+
+def get_avatar_cdn_url(s3_uri: str | None, cdn_url: str | None = None, *,
+                       workspace: WorkspaceScope | None, bucket: str | None = None) -> str | None:
     """Convert S3 URI to a SIGNED CloudFront CDN URL for avatar images.
 
     S3 URI format: s3://bucket/avatars/{persona_id}/{digest}.{ext}
@@ -585,6 +708,13 @@ def get_avatar_cdn_url(s3_uri: str | None, cdn_url: str | None = None) -> str | 
     Args:
         s3_uri: S3 URI of the avatar image
         cdn_url: Optional CDN URL override, defaults to AVATARS_CDN_URL env var
+        workspace: The reader's workspace (3e). A persona's ``avatar_url`` is editable, so only a key of the reader's
+            own scope is accepted (a workspace's signed for the ``/ws/{one id}/avatars/*`` behaviour, 3h-S6): in a
+            workspace a key under its own
+            ``ws/{ws}/avatars/`` of the avatars bucket (``avatar_key_from_uri``: a URI naming another bucket is
+            refused), for the deployment never a workspace's ``ws/…`` key; anything else is None.
+        bucket: The avatars bucket a workspace's URI must name (default: RAW_DATA_BUCKET, where avatars are
+            written); with none known, a workspace's avatar is not signed.
 
     Returns:
         Signed CloudFront CDN URL, or None if it cannot be produced
@@ -603,9 +733,20 @@ def get_avatar_cdn_url(s3_uri: str | None, cdn_url: str | None = None) -> str | 
         # `avatars/`: `{persona_id}/{digest}.jpeg`, or a legacy `{persona_id}.jpeg`.
         # A URI outside that prefix keeps the old reading (its last segment).
         key = s3_uri.removeprefix('s3://').partition('/')[2]
+        if workspace is not None:
+            # A workspace's avatar (3e): only a key under its own `ws/{ws}/avatars/` of the avatars bucket reaches
+            # `_workspace_avatar_url`, which signs it for the `/ws/{one id}/avatars/*` behaviour (3h-S6). Another
+            # bucket, another workspace's key, the deployment's, or a key that is not a plain path
+            # (`avatar_key_from_uri`) is refused before it.
+            avatars_bucket = bucket or os.environ.get('RAW_DATA_BUCKET', '')
+            own = avatar_key_from_uri(s3_uri, avatars_bucket, workspace=workspace) if avatars_bucket else None
+            return _workspace_avatar_url(own, avatars_cdn_url) if own else None
+        # The deployment's reader: never a workspace's key, and never a key that is not a plain path (one could climb
+        # out of `avatars/`, `avatars/../ws/A/…`, or hide a `ws/` behind an empty segment, `//ws/…`).
+        if key.startswith(_WORKSPACE_OBJECTS) or not is_plain_key(key):
+            return None
         filename = (key.removeprefix(AVATAR_KEY_PREFIX) if key.startswith(AVATAR_KEY_PREFIX)
                     else s3_uri.split('/')[-1])
-
         # Lazy on purpose — see the note beside the imports at the top.
         from shared.cloudfront_signing import sign_url
 

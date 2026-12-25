@@ -1,8 +1,8 @@
 /**
  * `draft_feedback_form` (`forms` pack; docs/feedback-forms.md "AI drafts"): a feedback form the assistant drafts
- * for what the person describes, in schema version 2. Saved only through its approval card, which the person edits:
- * the card shows the questions, endings and hidden fields, lets the person rename the form or leave a question out
- * (the rules that went to it dropped with it), holds Approve until every suggested address is checked,
+ * for what the person describes, in schema version 2. Saved only through its approval card (the `save_categories`
+ * pattern): the card shows the questions, endings and hidden fields, lets the person rename the form or leave a
+ * question out (the rules that went to it dropped with it), holds Approve until every suggested address is checked,
  * and its Approve creates the form OFF (`POST /feedback-forms`, `enabled: false`): nothing is public until they
  * publish it. "Open in builder" opens the card's draft, unsaved, instead.
  *

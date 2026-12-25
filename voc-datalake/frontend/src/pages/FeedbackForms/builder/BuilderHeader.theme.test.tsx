@@ -1,5 +1,5 @@
 /**
- * The header's save status on a live form kept on its own unreadable theme (saved before 7.04.00): a warning in
+ * The header's save status on a live form kept on its own unreadable theme (saved before 7.55.01): a warning in
  * words with the way to its colours, never the error that blocks Update live form; a draft whose colours become
  * unreadable is told instead that publishing waits.
  */

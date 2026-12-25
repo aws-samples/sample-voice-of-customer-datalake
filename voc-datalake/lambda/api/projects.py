@@ -6,52 +6,72 @@ import hashlib
 import json
 import os
 import re
-from collections.abc import Callable, Iterable, Iterator, Mapping
+from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass
 from dataclasses import field as dataclass_field
 from datetime import UTC, datetime
-from typing import Any
+from typing import Any, Final
 
 from boto3.dynamodb.conditions import Key
 from botocore.exceptions import ClientError
 
 from shared import (
     category_access,
+    custom_models,
+    document_series,
+    document_share,
     draft_intent,
     methodology,
     persona_feedback_preview,
+    persona_grounding,
     persona_overlap,
     persona_replace,
     persona_save,
     project_access,
 )
-from shared.api import MAX_PERSONAS_PER_GENERATION, validate_days
+from shared.api import (
+    FEEDBACK_REQUEST_DAYS,
+    MAX_PERSONAS_PER_GENERATION,
+    RESEARCH_FEEDBACK_DAYS,
+    validate_days,
+    validate_string_list,
+)
 from shared.avatar import (
     avatar_key_from_uri,
-    avatar_object_owner,
     delete_superseded_avatars,
     get_avatar_cdn_url,
     persona_avatar_keys,
+    read_avatar_owner,
 )
 from shared.avatar import (
     generate_persona_avatar as _generate_persona_avatar,
 )
 from shared.avatar_failure import AvatarGenerationFailed
+from shared.aws import CONDITION_FAILED, cancellation_codes, get_s3_client
 from shared.aws import get_cognito_idp_client as _get_cognito_client
-from shared.aws import get_s3_client
 from shared.batch_get import batch_get_all
+from shared.comment_series_delete import (
+    delete_deployment_series,
+    delete_workspace_series,
+    deployment_series_ids,
+    workspace_series_ids,
+)
 from shared.company_personas import is_company_container
-from shared.converse import ConverseResult, converse_chain, converse_detailed
+from shared.converse import ConverseResult, answering_model, converse_chain, converse_detailed
 from shared.decision_records import DECISION_DOCUMENT_TYPE
-from shared.delete_audit import record_delete
+from shared.delete_audit import delete_target, record_delete, record_delete_once
 from shared.deleted_sources import DOCUMENT_SORT_KEY_PREFIXES, DeletedSource, mark_citing_documents
+from shared.document_feedback import document_feedback_filters
 from shared.document_history import (
     delete_document_revisions,
     edit_document,
     list_document_versions,
     restore_document_version,
+    saves_nothing,
 )
+from shared.document_revision import ProposalSave, verify_saved_proposal
+from shared.document_sections import row_section
 from shared.document_versions import (
     VERSIONED_DOCUMENT_TYPES,
     get_versioned_document_by_allocation,
@@ -62,7 +82,6 @@ from shared.document_versions import (
     persist_versioned_document,
     preserve_versioned_document_allocation,
     split_versioned_title,
-    version_partition_key,
     versioned_document_id,
 )
 from shared.dynamo_paging import iter_query
@@ -76,6 +95,7 @@ from shared.exceptions import (
     ValidationError,
 )
 from shared.feature_request_context import (
+    DATA_SOURCE_KEY,
     FALLBACK_SKIPPED_FIELD,
     config_context,
     fallback_skipped_note,
@@ -96,6 +116,7 @@ from shared.feedback import (
     get_feedback_context as _get_feedback_context,
 )
 from shared.feedback_sampling import input_feedback_fields, input_feedback_ids
+from shared.focus_group_documents import FOCUS_GROUP_TYPE, citable_ids, cited_only, focus_group_fields
 from shared.grounding import Grounding
 from shared.human_documents import HUMAN_DOC_TYPES, create_human_document
 from shared.ids import timestamped_id, write_with_fresh_id
@@ -103,22 +124,54 @@ from shared.indexes import PROJECTS_BY_TYPE_INDEX
 
 # Shared module imports
 from shared.logging import logger, metrics, tracer
-from shared.model_config import get_active_model_id, surface_context_window_tokens
+from shared.model_config import surface_context_window_tokens
+from shared.participants_lists import delete_project_links
 from shared.persona_context import personas_prompt_context
 from shared.persona_evidence import EVIDENCE_FEEDBACK_IDS_FIELD, resolve_evidence_ids
+from shared.persona_gender import persona_gender
 from shared.persona_knowledge import PERSONA_KNOWLEDGE_STEP, persona_knowledge_fields, with_persona_knowledge
 from shared.project_access import Caller
+from shared.project_delete_record import (
+    UNKNOWN_DELETE_TIME,
+    finish_time,
+    project_record_id,
+    record_missing_project_delete,
+    record_missing_workspace_project_delete,
+)
+from shared.project_keys import (
+    REFERENCE_DOCUMENT_PREFIXES,
+    document_keys,
+    document_listing,
+    persona_keys,
+    project_id_of,
+    project_pk,
+    project_registry_key,
+    project_type_pk,
+    version_partition_key,
+)
+from shared.project_request_scope import (
+    NOT_PER_WORKSPACE_YET_CODE,
+    is_workspace_member,
+    workspace_members,
+    workspace_role,
+)
+from shared.project_rows import project_row
+from shared.project_validation import RUN_TYPE as VALIDATION_RUN_TYPE
 from shared.project_writes import (
+    NEW_ROW_CONDITION,
+    PROJECT_DELETED_STATUS,
     PROJECT_DELETION_ATTRIBUTE,
     PROJECT_WRITABLE_ATTRIBUTE_NAMES,
     PROJECT_WRITABLE_ATTRIBUTE_VALUES,
     PROJECT_WRITABLE_CONDITION,
     create_counted_project_child,
+    create_workspace_project,
     is_project_tombstone,
     is_verification_fixture,
     project_meta_key,
     projects_table_name,
     put_project_item_and_increment,
+    register_deployment_project,
 )
 from shared.prompt_labels import LABEL_INSTRUCTION
 from shared.prompt_labels_store import load_prompt_labels
@@ -131,12 +184,26 @@ from shared.prompts import (
     get_persona_generation_steps,
     get_research_analysis_steps,
 )
+from shared.prototype_pins import PIN_FORM_FIELD, PIN_SUBMIT_API_BASE_ENV, pin_form_view
+from shared.prototype_versions import PrototypeStore, restore_prototype_version
 from shared.prototypes import prototype_s3_key, prototype_signed_url
 from shared.research_title import research_document_title
 from shared.row_ids import LONG_OPAQUE_ID_RE
 from shared.s3_versions import delete_every_version, delete_every_version_of_keys
-from shared.tables import get_feedback_table, get_jobs_table, get_projects_table
+from shared.scoped_keys import scoped_object_key
+from shared.tables import (
+    configured_table,
+    get_aggregates_table,
+    get_feedback_table,
+    get_jobs_table,
+    get_participants_table,
+    get_projects_table,
+    get_workspaces_table,
+)
 from shared.timestamps import now_iso
+from shared.voice_sessions import release_workspace_session, session_keys_of_pointers, validated_voice_id
+from shared.workspace import EDITING_ROLES
+from shared.ws_repo import OUTSIDE_ENTRY_INDEX, WorkspaceScope
 
 # The instructions "Copy to Kiro" on a document pastes ahead of that document.
 # ONE definition only: the frontend reads it from the get_project response's
@@ -265,14 +332,14 @@ def persona_context_budget() -> tuple[int, int]:
 # raising this one would be a change with no user-visible effect. Named rather
 # than bare so the value is at least visible to a reader.
 FEEDBACK_LIMIT_RESEARCH: int = 100  # fallback path only — see run_research
-# Quick single-call helpers. These ARE live (imported by projects_handler.py)
-# but run synchronously behind API Gateway, whose 29 s timeout — not the token
-# budget — is what bounds them. Unchanged: #231 is about corpus loss in
+# Quick single-call helpers. These ARE live (imported by projects_handler.py):
+# each runs as one assist job (shared/assist_jobs.py), sized when they still ran
+# behind API Gateway's 29 s timeout, and kept so. Unchanged: #231 is about corpus loss in
 # generated artifacts, and trading interactive latency for a bigger sample in a
 # suggestion box is a different tradeoff that deserves its own measurement.
-FEEDBACK_LIMIT_AUTOFILL: int = 20   # bounded by API Gateway 29 s timeout
-FEEDBACK_LIMIT_BRIEF: int = 40      # bounded by API Gateway 29 s timeout
-FEEDBACK_LIMIT_RESEARCH_SUGGEST: int = 40  # bounded by API Gateway 29 s timeout
+FEEDBACK_LIMIT_AUTOFILL: int = 20   # sized for the old 29 s request
+FEEDBACK_LIMIT_BRIEF: int = 40      # sized for the old 29 s request
+FEEDBACK_LIMIT_RESEARCH_SUGGEST: int = 40  # sized for the old 29 s request
 # ---------------------------------------------------------------------------
 
 # Ceiling on parallel avatar generations inside one persona generation. Derived from the
@@ -290,7 +357,7 @@ AVATAR_MAX_CONCURRENCY = MAX_PERSONAS_PER_GENERATION
 # Must equal persona-generation.json's "version"; a lockstep test pins the pair, since this
 # is a literal in the house style of processor/handler.py's PROMPT_VERSION rather than a
 # value read back out of the file.
-PERSONA_PROMPT_VERSION = '2.3.0'
+PERSONA_PROMPT_VERSION = '2.4.0'
 
 # The AI surface (shared/model_config.py) persona generation's chain runs on. The
 # provenance stamp (`llm_metadata.model`) does NOT re-resolve it: it is the model the
@@ -304,7 +371,8 @@ REQUESTED_BY_FILTER = 'requested_by'
 
 
 def generate_persona_avatar(
-    persona_data: dict, s3_bucket: str | None = None, project_id: str | None = None,
+    persona_data: dict, s3_bucket: str | None = None, project_id: str | None = None, *,
+    workspace: WorkspaceScope | None,
 ) -> dict:
     """Generate a persona avatar via shared.avatar (the patch point jobs and tests use).
 
@@ -314,34 +382,49 @@ def generate_persona_avatar(
         project_id: The owning project, stamped on the S3 object so a project
             delete can tell its own avatars from a neighbour's (the key space is
             flat and persona ids are not globally unique)
+        workspace: The persona's project's scope (required). The deployment's (None) is generated and stored under
+            ``avatars/`` as before; a workspace's under its own ``ws/{ws}/avatars/`` (shared/avatar.py
+            ``avatar_prefix``), served signed by the ``/ws/{one id}/avatars/*`` behaviour (3h-S6).
 
     Returns:
         dict with 'avatar_url' and 'avatar_prompt'
     """
-    return _generate_persona_avatar(persona_data, s3_bucket, project_id)
+    return _generate_persona_avatar(persona_data, s3_bucket, project_id, workspace=workspace)
 
 
-def get_feedback_context(filters: dict, limit: int) -> list[dict]:
-    """An even sample of the feedback ``filters`` match, across the whole window, for LLM context."""
-    return _get_feedback_context(feedback_table, filters, limit)
+def get_feedback_context(filters: dict, limit: int, *, workspace: WorkspaceScope | None) -> list[dict]:
+    """An even sample of the feedback ``filters`` match in ``workspace``, across the whole window, for LLM context."""
+    return _get_feedback_context(feedback_table, filters, limit, workspace=workspace)
 
 
-def feedback_exists(filters: dict) -> bool:
-    """Does any feedback match ``filters``? Stops at the first match (the routes' pre-checks)."""
-    return feedback_context_exists(feedback_table, filters)
+def feedback_exists(filters: dict, *, workspace: WorkspaceScope | None) -> bool:
+    """Does any feedback match ``filters`` in ``workspace``? Stops at the first match (the routes' pre-checks)."""
+    return feedback_context_exists(feedback_table, filters, workspace=workspace)
+
+
+def _assist_prompt_inputs(project_id: str, filters: object, limit: int, category_scope: dict | None, *,
+                          workspace: WorkspaceScope | None) -> tuple[str, str, str, int]:
+    """A single-call assist's sampled feedback as prompt text, its statistics, the product context and how many
+    reviews were sampled, all read in ``workspace`` (the document brief's and the research questions'; 3h-S8)."""
+    feedback_items = get_scoped_feedback_context(filters, limit, category_scope, workspace=workspace)
+    labels = load_prompt_labels(workspace=workspace)
+    feedback_context = format_feedback_for_llm(feedback_items, labels)
+    feedback_stats = get_feedback_statistics(feedback_items, labels) if feedback_items else "(no feedback yet)"
+    product_context = _product_context_or_placeholder(project_id, workspace=workspace)
+    return feedback_context, feedback_stats, product_context, len(feedback_items)
 
 
 def get_scoped_feedback_context(
-    filters: object, limit: int, category_scope: dict | None,
+    filters: object, limit: int, category_scope: dict | None, *, workspace: WorkspaceScope | None,
 ) -> list[dict]:
-    """Feedback for a SYNCHRONOUS request, read under the caller's category scope.
+    """Feedback for a single-call assist, read under its starter's category scope, in ``workspace`` (3h-S8).
 
     ``filters`` may come from the request body, so a client-supplied scope key is
     discarded and replaced by ``category_scope`` (the caller's scope as
     ``category_access.scope_to_config`` stores it; None reads unrestricted), and
-    ``date_basis`` is validated here — the one boundary every synchronous
-    feedback read (PR-FAQ autofill, document brief, research questions,
-    research fallback) crosses — so ``'REVIEW'`` windows by review date rather
+    ``date_basis`` is validated here — the one boundary every single-call
+    feedback read (the PR-FAQ autofill, document brief and research questions
+    assists, the research fallback) crosses — so ``'REVIEW'`` windows by review date rather
     than silently falling back to import date (#258).
     """
     scoped = {
@@ -351,7 +434,7 @@ def get_scoped_feedback_context(
     scoped['date_basis'] = validate_date_basis(scoped.get('date_basis'))
     if category_scope is not None:
         scoped[category_access.SCOPE_CONFIG_KEY] = category_scope
-    return get_feedback_context(scoped, limit=limit)
+    return get_feedback_context(scoped, limit=limit, workspace=workspace)
 
 
 projects_table = get_projects_table()
@@ -363,17 +446,19 @@ feedback_table = get_feedback_table()
 FEEDBACK_PREVIEW_PURPOSES = ('personas', 'research')
 
 
-def preview_feedback(project_id: str, filters: dict, mode: object, purpose: object) -> dict:
+def preview_feedback(project_id: str, filters: dict, mode: object, purpose: object, *,
+                     workspace: WorkspaceScope | None) -> dict:
     """``POST /projects/{id}/feedback-preview``: how many reviews the wizard's filters match.
 
     ``filters`` is built like the generation route's (the caller's category scope
-    included), so the count is the generation's own read (shared/persona_feedback_preview.py).
+    included), so the count is the generation's own read (shared/persona_feedback_preview.py), of ``workspace``'s
+    feedback (the request's scope, 3h-S8 part 5; the deployment's for None).
     """
     if not isinstance(mode, str) or mode not in persona_feedback_preview.PREVIEW_MODES:
         raise ValidationError(f"mode must be one of: {', '.join(persona_feedback_preview.PREVIEW_MODES)}")
     if purpose not in FEEDBACK_PREVIEW_PURPOSES:
         raise ValidationError(f"purpose must be one of: {', '.join(FEEDBACK_PREVIEW_PURPOSES)}")
-    answer = persona_feedback_preview.preview_feedback(feedback_table, project_id, filters, mode)
+    answer = persona_feedback_preview.preview_feedback(feedback_table, project_id, filters, mode, workspace=workspace)
     sample_limit = persona_context_budget()[1] if purpose == 'personas' else None
     return {**answer, 'sample_limit': sample_limit}
 
@@ -388,17 +473,21 @@ def fix_persona_name(name: str) -> str:
 
 
 @tracer.capture_method
-def list_projects(caller: Caller) -> dict:
-    """List the projects ``caller`` can view, with accurate counts.
+def list_projects(caller: Caller, *, workspace: WorkspaceScope | None,
+                  membership: project_access.WorkspaceMembership | None) -> dict:
+    """List the projects ``caller`` can view in ``workspace`` (the deployment's when None), with accurate counts.
 
     Filtering happens before the per-project count query, so a private project
-    the caller cannot see costs nothing beyond its index row.
+    the caller cannot see costs nothing beyond its index row. A workspace's list
+    reads only its own index partition (``WS#{ws}#TYPE#PROJECT``) and decides
+    each project from ``membership`` (since 7.103.00, 3h-S3a).
     """
+    project_access.require_membership(caller, workspace=workspace, membership=membership)
     if not projects_table:
         return {'projects': []}
 
     projects = []
-    for item in _iter_project_index_rows():
+    for item in _iter_project_index_rows(workspace):
         if is_project_tombstone(item):
             continue
         # Verification fixtures are indexed like real projects on purpose, so the
@@ -406,10 +495,10 @@ def list_projects(caller: Caller) -> dict:
         # excluding them from the by-id reads below would defeat that purpose.
         if is_verification_fixture(item):
             continue
-        if not project_access.resolve_access(item, caller).can_view:
+        if not project_access.resolve_access(item, caller, workspace=workspace, membership=membership).can_view:
             continue
         project_id = item.get('project_id')
-        persona_count, document_count = _count_project_children(project_id)
+        persona_count, document_count = _count_project_children(project_id, workspace)
 
         projects.append(_without_emails_unless_manager({
             'project_id': project_id,
@@ -423,8 +512,8 @@ def list_projects(caller: Caller) -> dict:
             'document_count': document_count,
             **({'created_by_agent': item['created_by_agent']}
                if isinstance(item.get('created_by_agent'), str) else {}),
-            **project_access.sharing_summary(item, caller),
-        }, item, caller))
+            **project_access.sharing_summary(item, caller, workspace=workspace, membership=membership),
+        }, item, caller, workspace=workspace, membership=membership))
 
     return {'projects': projects}
 
@@ -437,21 +526,21 @@ def _paginated_items(query: dict) -> Iterator[dict]:
     return iter_query(projects_table, query)
 
 
-def _iter_project_index_rows() -> Iterator[dict]:
-    """Every project META row on the by-type index, newest first, all pages."""
+def _iter_project_index_rows(workspace: WorkspaceScope | None) -> Iterator[dict]:
+    """Every project META row of the scope on the by-type index, newest first, all pages."""
     return _paginated_items({
         'IndexName': PROJECTS_BY_TYPE_INDEX,
-        'KeyConditionExpression': Key('gsi1pk').eq('TYPE#PROJECT'),
+        'KeyConditionExpression': Key('gsi1pk').eq(project_type_pk(workspace=workspace)),
         'ScanIndexForward': False,
     })
 
 
-def _count_project_children(project_id: object) -> tuple[int, int]:
-    """(persona_count, document_count) over the project's whole partition."""
+def _count_project_children(project_id: object, workspace: WorkspaceScope | None) -> tuple[int, int]:
+    """(persona_count, document_count) over the project's whole partition (in its scope)."""
     persona_count = 0
     document_count = 0
     for child in _paginated_items({
-        'KeyConditionExpression': Key('pk').eq(f'PROJECT#{project_id}'),
+        'KeyConditionExpression': Key('pk').eq(project_pk(str(project_id), workspace=workspace)),
         'ProjectionExpression': 'sk',
     }):
         sk = child.get('sk')
@@ -464,14 +553,40 @@ def _count_project_children(project_id: object) -> tuple[int, int]:
     return persona_count, document_count
 
 
+#: The create's refusal in a workspace of a caller its gate would not admit (an agent).
+AGENT_CREATE_REFUSED = 'Only a member of this workspace can create a project here: an agent cannot'
+#: The create's refusal of a workspace's viewer (docs/multi-workspace.md, "Roles": a viewer reads, an editor writes).
+CREATE_NEEDS_AN_EDITOR = 'Creating a project needs the editor or admin role in this workspace'
+
+
 @tracer.capture_method
-def create_project(body: dict, caller: Caller) -> dict:
+def create_project(body: dict, caller: Caller, *, workspace: WorkspaceScope | None,
+                   membership: project_access.WorkspaceMembership | None) -> dict:
     """Create a new project owned by ``caller`` (private unless asked otherwise).
 
     An autonomous-agent principal creates it for the run's handoff target
     (``project_access.agent_project_owner_sub``) with its invited editors, and
     the project records which agent created it.
+
+    ``workspace`` (plumbing since 7.26.00: no route passes one): None writes the
+    deployment's ``META`` with the one conditional put it always made; a
+    workspace writes the id's deployment-wide claim, the ``META`` and the
+    registry row in one scoped transaction
+    (shared/project_writes.py ``create_workspace_project``). Either way a
+    refused id (a same-second collision, or a claim already held) is retried
+    once with a fresh one. ``membership`` (since 7.101.00) is the caller's of
+    that workspace (None for the deployment), checked before anything is
+    written: the answer's sharing fields are decided in the project's scope.
+    In a workspace a caller the gate would not admit there (an agent: no agent
+    runs in a workspace, 3g3-a's owner decision 1; or no role) is refused
+    before anything is written, and so is a viewer, who reads only (since
+    7.103.00, 3h-S3a; both 403).
     """
+    project_access.require_membership(caller, workspace=workspace, membership=membership)
+    if membership is not None and not project_access.workspace_admits(caller, membership):
+        raise AuthorizationError(AGENT_CREATE_REFUSED)
+    if membership is not None and not project_access.membership_edits(membership):
+        raise AuthorizationError(CREATE_NEEDS_AN_EDITOR)
     if not projects_table:
         raise ConfigurationError('Projects table not configured')
     if caller.agent_id:
@@ -485,15 +600,16 @@ def create_project(body: dict, caller: Caller) -> dict:
         body.get('visibility', project_access.DEFAULT_NEW_PROJECT_VISIBILITY)
     )
     purpose = _validated_purpose(body.get('purpose', ''))
+    saved_filters = validated_project_filters(body.get('filters'))
 
     now_dt = datetime.now(UTC)
     now = now_dt.isoformat()
 
     def put_project(project_id: str) -> dict:
         item = {
-            'pk': f'PROJECT#{project_id}',
+            'pk': project_pk(project_id, workspace=workspace),
             'sk': 'META',
-            'gsi1pk': 'TYPE#PROJECT',
+            'gsi1pk': project_type_pk(workspace=workspace),
             'gsi1sk': now,
             'project_id': project_id,
             'name': body.get('name', 'New Project'),
@@ -504,20 +620,27 @@ def create_project(body: dict, caller: Caller) -> dict:
             'updated_at': now,
             'persona_count': 0,
             'document_count': 0,
-            'filters': body.get('filters', {}),
+            'filters': saved_filters,
             **sharing,
             'visibility': visibility,
         }
+        if workspace is not None:
+            create_workspace_project(projects_table, item, workspace=workspace)
+            return item
+        register_deployment_project(projects_table, project_id, now)
         projects_table.put_item(
             Item=item,
-            ConditionExpression='attribute_not_exists(pk) AND attribute_not_exists(sk)',
+            ConditionExpression=NEW_ROW_CONDITION,
         )
         return item
 
     # Two creates in the same second used to mint the same `proj_<stamp>` and
-    # the second one 500'd on this condition (shared/ids.py).
-    item = write_with_fresh_id('proj', put_project, now=now_dt)
-    return {'success': True, 'project': _with_sharing_fields(item, caller)}
+    # the second one 500'd on this condition (shared/ids.py). In a workspace a
+    # claim already held cancels the one transaction at the claim's index, and
+    # is retried the same way; nothing was written.
+    put_index = None if workspace is None else OUTSIDE_ENTRY_INDEX
+    item = write_with_fresh_id('proj', put_project, put_index=put_index, now=now_dt)
+    return {'success': True, 'project': _with_sharing_fields(item, caller, workspace=workspace, membership=membership)}
 
 
 # What an agent maintains about a project so later runs can match issues to it.
@@ -597,17 +720,18 @@ def _validated_visibility(value: object) -> str:
         raise ValidationError(str(exc)) from exc
 
 
-def _with_sharing_fields(meta: dict, caller: Caller) -> dict:
-    """A response copy of META with the computed sharing fields attached.
+def _with_sharing_fields(meta: dict, caller: Caller, *, workspace: WorkspaceScope | None,
+                         membership: project_access.WorkspaceMembership | None) -> dict:
+    """A response copy of META with the computed sharing fields attached, decided in the project's scope.
 
     The stored ``members`` map is replaced by the client-facing list. These
     fields are COMPUTED, never written back (update_project is allowlisted).
     """
     return _without_emails_unless_manager({
         **meta,
-        **project_access.sharing_summary(meta, caller),
+        **project_access.sharing_summary(meta, caller, workspace=workspace, membership=membership),
         'members': project_access.public_members(meta),
-    }, meta, caller)
+    }, meta, caller, workspace=workspace, membership=membership)
 
 
 def _without_email(entry: object) -> object:
@@ -617,15 +741,19 @@ def _without_email(entry: object) -> object:
     return {key: value for key, value in entry.items() if key != 'email'}
 
 
-def _without_emails_unless_manager(payload: dict, meta: dict, caller: Caller) -> dict:
-    """`payload` with every owner/member email removed unless `caller` can manage.
+def _without_emails_unless_manager(payload: dict, meta: dict, caller: Caller, *, workspace: WorkspaceScope | None,
+                                   membership: project_access.WorkspaceMembership | None) -> dict:
+    """`payload` with every owner/member email removed unless `caller` can manage (in the project's scope).
 
     An email is a contact detail, needed only by whoever manages membership (the
     owner and admins); a viewer or editor gets the same owner and member entries
     without it. Covers the raw `owner_email` a META copy carries, the computed
     `owner`, and each entry of a `members` list.
     """
-    if project_access.resolve_access(meta, caller).can_manage:
+    # Decided by the caller's OWN access (``member_allows``): showing an email is not an access, so a member platform
+    # admin sees them where their own role manages, and no elevation is audited for a list or a page.
+    access = project_access.resolve_access(meta, caller, workspace=workspace, membership=membership)
+    if access.member_allows(project_access.LEVEL_MANAGE):
         return payload
     redacted = {key: value for key, value in payload.items() if key != 'owner_email'}
     if 'owner' in redacted:
@@ -649,7 +777,7 @@ def _without_stored_emails(meta: dict) -> dict:
     return redacted
 
 
-def _with_signed_prototype_url(item: dict, project_id: str) -> dict:
+def _with_signed_prototype_url(item: dict, project_id: str, workspace: WorkspaceScope | None) -> dict:
     """Attach a freshly signed `prototype_url` to a prototype document.
 
     Only HTML prototypes have one; PRDs, PR-FAQs and legacy JSON-spec
@@ -667,6 +795,9 @@ def _with_signed_prototype_url(item: dict, project_id: str) -> dict:
     `content`, so inventing one would swap a working inline render for a broken
     iframe. Presence of `content` is the discriminator (S3-only storage stopped
     writing it), NOT `prototype_format`, which is 'html' in both cases.
+
+    A workspace's prototype is signed on its own ``/ws/{ws}/prototypes/`` path
+    (``prototype_signed_url``, 3h-S7: the distribution serves it since 7.356.00).
     """
     if item.get('document_type') != 'prototype':
         return item
@@ -677,7 +808,7 @@ def _with_signed_prototype_url(item: dict, project_id: str) -> dict:
         # Legacy inline prototype: leave it for the frontend's `srcDoc` path.
         item.pop('prototype_url', None)
         return item
-    signed = prototype_signed_url(project_id, doc_id)
+    signed = prototype_signed_url(project_id, doc_id, workspace=workspace)
     if signed:
         item['prototype_url'] = signed
     else:
@@ -695,10 +826,10 @@ def _query_partition_items(partition_key: str) -> list[dict]:
     }))
 
 
-def _find_document(project_id: str, document_id: str) -> dict | None:
-    """Find one document using projected pages and stop at the first match."""
+def _find_document(project_id: str, document_id: str, workspace: WorkspaceScope | None) -> dict | None:
+    """Find one document (in the project's scope) using projected pages and stop at the first match."""
     query = {
-        'KeyConditionExpression': Key('pk').eq(f'PROJECT#{project_id}'),
+        'KeyConditionExpression': Key('pk').eq(project_pk(project_id, workspace=workspace)),
         'ConsistentRead': True,
         'ProjectionExpression': (
             'pk, sk, document_id, #type, #title, base_title, #version'
@@ -731,11 +862,11 @@ MAX_CHAT_CONTEXT_SELECTED_DOCUMENTS = 20
 MAX_CHAT_CONTEXT_ID_LENGTH = 128
 DOCUMENT_DELETE_ATTEMPTS = 4
 PROJECT_DELETE_FENCE_ATTEMPTS = 4
-def _product_context_or_placeholder(project_id: str) -> str:
-    """The project's product-context block for a prompt, or the placeholder when it cannot be built."""
+def _product_context_or_placeholder(project_id: str, *, workspace: WorkspaceScope | None) -> str:
+    """The project's product-context block in ``workspace`` for a prompt, or the placeholder when it cannot be built."""
     try:
         from product_context import build_product_context_block
-        return build_product_context_block(project_id)
+        return build_product_context_block(project_id, workspace=workspace)
     except Exception:
         # Best effort: the prompt degrades to the placeholder, logged with its traceback.
         logger.exception("Failed to build product context")
@@ -769,10 +900,17 @@ def _fenced_json(raw: str | None, failure_message: str) -> dict:
     return parsed
 
 
-def _stored_persona(project_id: str, persona_id: str) -> dict:
-    """The persona record, or a 404."""
+def _refuse_a_missing_persona(error: Exception) -> None:
+    """A persona write whose row condition (``attribute_exists``) failed: the persona is not the project's, so the
+    read's 404 (``_stored_persona``), never the 500 of a failed write. Any other error is left to the caller."""
+    if isinstance(error, ClientError) and _is_conditional_failure(error):
+        raise NotFoundError('Persona not found') from error
+
+
+def _stored_persona(project_id: str, persona_id: str, workspace: WorkspaceScope | None) -> dict:
+    """The persona record (in the project's scope), or a 404."""
     response = projects_table.get_item(
-        Key={'pk': f'PROJECT#{project_id}', 'sk': f'PERSONA#{persona_id}'}
+        Key={'pk': project_pk(project_id, workspace=workspace), 'sk': f'PERSONA#{persona_id}'}
     )
     item = response.get('Item')
     if not item:
@@ -820,18 +958,55 @@ _CHAT_CONTEXT_DOCUMENT_FIELDS = (
 )
 
 
+#: The feedback-selection lists a request or a project's saved filters carry.
+SELECTION_FIELDS: Final = ('sources', 'categories', 'sentiments')
+
+
 def feedback_filters_from_body(body: dict) -> dict:
     """The feedback-selection filters a research / persona request carries.
 
     ``sources``/``categories``/``sentiments`` default to "all" (empty lists) and
-    ``days`` is validated with a 30-day default. Routes add their own extra fields.
+    ``days`` is validated with ``FEEDBACK_REQUEST_DAYS`` (30) as its default. Routes add their own extra fields.
     """
     return {
-        'sources': body.get('sources', []),
-        'categories': body.get('categories', []),
-        'sentiments': body.get('sentiments', []),
-        'days': validate_days(body.get('days'), default=30),
+        # Each a list of strings within the caps, absent or null all, else a 400 (validate_string_list, 7.619.00).
+        **{field: validate_string_list(body.get(field), field) for field in SELECTION_FIELDS},
+        'days': validate_days(body.get('days'), default=FEEDBACK_REQUEST_DAYS),
     }
+
+
+def validated_project_filters(value: object) -> dict:
+    """A project's saved filters as they may be stored: an object (absent or null ``{}``) whose selection lists,
+    those it names, are checked by ``validate_string_list`` (7.619.00); its other keys are kept as sent.
+
+    Read by the research fallback's swap when a request names no list (``run_research``), so what is saved is what a
+    run may read.
+    """
+    if value is None:
+        return {}
+    if not isinstance(value, dict):
+        raise ValidationError('filters must be an object')
+    return {**value, **{field: validate_string_list(value[field], field) for field in SELECTION_FIELDS
+                        if field in value}}
+
+
+def saved_project_filters(value: object) -> dict:
+    """A project's saved filters as a run reads them, checked as a save checks them (7.619.00: a project saved before
+    that may hold any value); a refusal says it is the project's saved filters, which the request never sent."""
+    try:
+        return validated_project_filters(value)
+    except ValidationError as refusal:
+        raise ValidationError(f"This project's saved filters: {refusal.message}") from refusal
+
+
+def _assist_filters(body: dict | None, project: dict) -> dict:
+    """A feedback assist's selection: the project's saved filters (``saved_project_filters``) when the wizard sends
+    none (absent, null or ``{}``), else the wizard's, checked (at the route, and here again for a job queued before
+    7.619.00): a falsy value that is no object (``[]``, ``''``, ``0``) is refused, never read as none (7.620.00)."""
+    wizards = (body or {}).get('filters')
+    if wizards is None or wizards == {}:
+        return saved_project_filters(project.get('filters', {}))
+    return validated_project_filters(wizards)
 
 
 #: Filter fields whose values are small scalars a log line may carry as-is.
@@ -867,8 +1042,10 @@ def filters_log_summary(filters: object) -> dict:
 
 
 @tracer.capture_method
-def get_project(project_id: str, caller: Caller | None = None, *, include_personas: bool = True) -> dict:
-    """Get a project with all its data.
+def get_project(project_id: str, caller: Caller | None = None, *, workspace: WorkspaceScope | None,
+                membership: project_access.WorkspaceMembership | None, include_personas: bool = True) -> dict:
+    """Get a project with all its data, read in ``workspace`` (the deployment's when None) and decided there from
+    ``membership`` (since 7.103.00, 3h-S3a; an internal read, without a caller, passes no membership).
 
     With ``caller`` (the HTTP route) the response carries the computed sharing
     fields and a caller without view gets the same 404 as a missing project.
@@ -885,7 +1062,7 @@ def get_project(project_id: str, caller: Caller | None = None, *, include_person
 
     # Read the complete partition before assigning legacy versions. A partial
     # collection can give two same-title documents the same apparent position.
-    items = _query_partition_items(f'PROJECT#{project_id}')
+    items = _query_partition_items(project_pk(project_id, workspace=workspace))
     if not items:
         raise NotFoundError('Project not found')
 
@@ -909,15 +1086,18 @@ def get_project(project_id: str, caller: Caller | None = None, *, include_person
     if caller is None:
         project = _without_stored_emails(project)
     else:
-        if not project_access.resolve_access(project, caller).can_view:
+        if not project_access.resolve_access(project, caller, workspace=workspace, membership=membership).can_view:
             raise NotFoundError('Project not found')
-        project = _with_sharing_fields(project, caller)
+        project = _with_sharing_fields(project, caller, workspace=workspace, membership=membership)
 
-    documents = [_with_signed_prototype_url(item, project_id) for item in documents]
+    documents = [_with_signed_prototype_url(item, project_id, workspace) for item in documents]
 
     # Normalize copies for this response only. GET must remain read-only and
     # latency-bounded; durable legacy assignment happens on managed mutations.
     documents = normalize_document_versions(documents)
+    # The list's section (docs/prototype-builder.md, part 4) and a prototype's pin form (the SPA's pin bridge forwards
+    # to it only): computed on read, never stored; a legacy row with no document_type is in its sort key's section.
+    documents = [{**document, 'section': row_section(document), **pin_form_view(document)} for document in documents]
 
     # "Copy to Kiro" reads the prompt from here, so the constant is not duplicated
     # in the frontend bundle. COMPUTED, never stored: keep it out of every update
@@ -930,18 +1110,19 @@ def get_project(project_id: str, caller: Caller | None = None, *, include_person
         return {'project': project, 'documents': documents}
     return {
         'project': project,
-        'personas': with_signed_avatars(personas),
+        'personas': with_signed_avatars(personas, workspace=workspace),
         'documents': documents,
         # The per-step upstream gaps the Overview cards render (tenet 2, shared/methodology.py).
         'methodology': methodology.overview(items),
     }
 
 
-def with_signed_avatars(personas: list[dict]) -> list[dict]:
-    """Each persona's S3 avatar URI swapped for a signed CloudFront CDN URL (in place)."""
+def with_signed_avatars(personas: list[dict], *, workspace: WorkspaceScope | None) -> list[dict]:
+    """Each persona's S3 avatar URI swapped for a signed CloudFront CDN URL (in place), for a reader in ``workspace``
+    (a workspace's own avatar signed for the ``/ws/{one id}/avatars/*`` behaviour, 3h-S6; any other key gives None)."""
     for persona in personas:
         if persona.get('avatar_url') and persona['avatar_url'].startswith('s3://'):
-            persona['avatar_url'] = get_avatar_cdn_url(persona['avatar_url'])
+            persona['avatar_url'] = get_avatar_cdn_url(persona['avatar_url'], workspace=workspace)
     return personas
 
 
@@ -961,20 +1142,24 @@ def parse_project_detail_ids(raw: str) -> list[str]:
     return ids
 
 
-def _viewable_ids(project_ids: list[str], caller: Caller) -> set[str]:
-    """Which ids name a live project ``caller`` may VIEW — decided on META alone,
+def _viewable_ids(project_ids: list[str], caller: Caller, *, workspace: WorkspaceScope | None,
+                  membership: project_access.WorkspaceMembership | None) -> set[str]:
+    """Which ids name a live project of ``workspace`` ``caller`` may VIEW — decided on META alone,
     before any partition read or URL signing on the caller's behalf."""
-    keys = [{'pk': f'PROJECT#{project_id}', 'sk': 'META'} for project_id in project_ids]
+    keys = [{'pk': project_pk(project_id, workspace=workspace), 'sk': 'META'} for project_id in project_ids]
     metas = batch_get_all(projects_table, keys, failure=ServiceError('Failed to read projects'))
+    # The ids were checked (LONG_OPAQUE_ID_RE: no `#`), so each META read back names its project's id.
     return {
-        str(meta['pk'])[len('PROJECT#'):] for meta in metas
-        if isinstance(meta.get('pk'), str) and not is_project_tombstone(meta)
-        and project_access.resolve_access(meta, caller).can_view
+        project_id for meta in metas
+        if (project_id := project_id_of(meta.get('pk'), workspace=workspace)) is not None
+        and not is_project_tombstone(meta)
+        and project_access.resolve_access(meta, caller, workspace=workspace, membership=membership).can_view
     }
 
 
-def get_project_details(project_ids: list[str], caller: Caller) -> dict:
-    """``{'details': [{project, documents}, …]}`` for the ids ``caller`` can view.
+def get_project_details(project_ids: list[str], caller: Caller, *, workspace: WorkspaceScope | None,
+                        membership: project_access.WorkspaceMembership | None) -> dict:
+    """``{'details': [{project, documents}, …]}`` for the ids ``caller`` can view (in ``workspace``).
 
     Same answer per project as ``GET /projects/{id}`` minus personas. An id that is
     missing, deleted or not viewable is simply absent — the reply never says which,
@@ -984,11 +1169,14 @@ def get_project_details(project_ids: list[str], caller: Caller) -> dict:
         raise ConfigurationError('Projects table not configured')
     # The company persona library's container is not a project (shared/company_personas.py).
     project_ids = [project_id for project_id in project_ids if not is_company_container(project_id)]
-    viewable = _viewable_ids(project_ids, caller) if project_ids else set()
+    project_access.require_membership(caller, workspace=workspace, membership=membership)
+    viewable = (_viewable_ids(project_ids, caller, workspace=workspace, membership=membership) if project_ids
+                else set())
     details = []
     for project_id in (pid for pid in project_ids if pid in viewable):
         try:
-            details.append(get_project(project_id, caller, include_personas=False))
+            details.append(get_project(project_id, caller, workspace=workspace, membership=membership,
+                                       include_personas=False))
         except NotFoundError:
             continue  # deleted or unshared between the two reads
     return {'details': details}
@@ -1022,11 +1210,11 @@ def _validated_chat_context_document_ids(raw: object) -> list[str]:
 
 
 @tracer.capture_method
-def _query_project_chat_items(project_id: str) -> list[dict]:
+def _query_project_chat_items(project_id: str, workspace: WorkspaceScope | None) -> list[dict]:
     # `created_at` is load-bearing for normalize_document_versions; `status`
     # preserves compatibility with status-only historical tombstones.
     query = {
-        'KeyConditionExpression': Key('pk').eq(f'PROJECT#{project_id}'),
+        'KeyConditionExpression': Key('pk').eq(project_pk(project_id, workspace=workspace)),
         'ConsistentRead': True,
         'ProjectionExpression': (
             'pk, sk, project_id, #name, #status, #deleting, persona_id, '
@@ -1052,13 +1240,16 @@ def _query_project_chat_items(project_id: str) -> list[dict]:
 
 @tracer.capture_method
 def get_project_chat_context(
-    project_id: object, selected_document_ids: object, caller: Caller,
+    project_id: object, selected_document_ids: object, caller: Caller, *, workspace: WorkspaceScope | None,
+    membership: project_access.WorkspaceMembership | None,
 ) -> dict:
-    """Canonical project context bounded for synchronous Lambda transport.
+    """Canonical project context bounded for synchronous Lambda transport, read in ``workspace`` (the
+    deployment's when None) and decided there from ``membership``.
 
     The top-level ``access`` tells the streaming assistant what the person it
     is acting for may do, so it never offers an edit that would be refused.
     """
+    project_access.require_membership(caller, workspace=workspace, membership=membership)
     if (
         not isinstance(project_id, str)
         or not project_id
@@ -1072,14 +1263,14 @@ def get_project_chat_context(
     selected_ids = set(
         _validated_chat_context_document_ids(selected_document_ids)
     )
-    items = _query_project_chat_items(project_id)
+    items = _query_project_chat_items(project_id, workspace)
     project = next(
         (item for item in items if item.get('sk') == 'META'),
         None,
     )
     if project is None or is_project_tombstone(project):
         raise NotFoundError('Project not found')
-    access = project_access.resolve_access(project, caller)
+    access = project_access.resolve_access(project, caller, workspace=workspace, membership=membership)
     if not access.can_view:
         raise NotFoundError('Project not found')
     personas = [
@@ -1106,6 +1297,15 @@ def get_project_chat_context(
         }
         for persona in personas
     ]
+    if workspace is not None:
+        # A workspace's avatars are signed here, for the request's own workspace (3h-S6): the assistant keeps such a
+        # signature and never signs one itself (lambda/stream/src/context/avatar-url.ts). An `avatar_url` that is not
+        # an `s3://` key (editable: a CDN URL typed in) is answered as None, never passed on for the stream to sign as
+        # the deployment's. The deployment's stay the stored `s3://` keys, which the assistant signs as before.
+        for persona in persona_summaries:
+            if persona.get('avatar_url') and not str(persona['avatar_url']).startswith('s3://'):
+                persona['avatar_url'] = None
+        with_signed_avatars(persona_summaries, workspace=workspace)
 
     document_summaries = []
     for document in documents:
@@ -1130,7 +1330,7 @@ def get_project_chat_context(
             and isinstance(document_sk, str)
         ):
             response = projects_table.get_item(
-                Key={'pk': f'PROJECT#{project_id}', 'sk': document_sk},
+                Key={'pk': project_pk(project_id, workspace=workspace), 'sk': document_sk},
                 ConsistentRead=True,
                 ProjectionExpression='document_id, content',
             )
@@ -1152,8 +1352,8 @@ def get_project_chat_context(
 
 
 @tracer.capture_method
-def update_project(project_id: str, body: dict) -> dict:
-    """Update a project."""
+def update_project(project_id: str, body: dict, *, workspace: WorkspaceScope | None) -> dict:
+    """Update a project (its ``META`` in ``workspace``, the deployment's when None)."""
     if not projects_table:
         raise ConfigurationError('Projects table not configured')
 
@@ -1187,10 +1387,10 @@ def update_project(project_id: str, body: dict) -> dict:
         expr_values[':status'] = status
     if 'filters' in body:
         update_expr += ', filters = :filters'
-        expr_values[':filters'] = body['filters']
+        expr_values[':filters'] = validated_project_filters(body['filters'])
 
     update_params = {
-        'Key': {'pk': f'PROJECT#{project_id}', 'sk': 'META'},
+        'Key': {'pk': project_pk(project_id, workspace=workspace), 'sk': 'META'},
         'UpdateExpression': update_expr,
         'ConditionExpression': PROJECT_WRITABLE_CONDITION,
         'ExpressionAttributeValues': expr_values,
@@ -1217,11 +1417,15 @@ def _conditional_write(write: Callable[[], object]) -> bool:
 @tracer.capture_method
 def _start_project_deletion(
     project_id: str, meta_key: dict[str, str], now: str,
-) -> None:
+) -> dict[str, Any] | None:
     """Atomically install the deletion marker before any destructive sweep.
 
     Marks an existing META, or — when META vanished in between — creates the
     marker row; the pair is retried while the two conditions race each other.
+    Answers None once the fence is down, or the finished ``META`` when another
+    run finished the delete meanwhile: the mark refuses a ``deleted`` META
+    (never set back to ``deleting``), and the caller takes the finished
+    delete's path with it.
     """
     def mark_existing() -> object:
         return projects_table.update_item(
@@ -1231,7 +1435,8 @@ def _start_project_deletion(
                 '#status = :deleting_status '
                 'REMOVE gsi1pk, gsi1sk'
             ),
-            ConditionExpression='attribute_exists(pk) AND attribute_exists(sk)',
+            ConditionExpression=('attribute_exists(pk) AND attribute_exists(sk) '
+                                 'AND (attribute_not_exists(#status) OR #status <> :deleted_status)'),
             ExpressionAttributeNames={
                 '#deleting': PROJECT_DELETION_ATTRIBUTE,
                 '#status': 'status',
@@ -1239,6 +1444,7 @@ def _start_project_deletion(
             ExpressionAttributeValues={
                 ':now': now,
                 ':deleting_status': 'deleting',
+                ':deleted_status': PROJECT_DELETED_STATUS,
             },
         )
 
@@ -1250,43 +1456,77 @@ def _start_project_deletion(
                 'status': 'deleting',
                 PROJECT_DELETION_ATTRIBUTE: now,
             },
-            ConditionExpression=(
-                'attribute_not_exists(pk) AND attribute_not_exists(sk)'
-            ),
+            ConditionExpression=NEW_ROW_CONDITION,
         )
 
     for _attempt in range(PROJECT_DELETE_FENCE_ATTEMPTS):
         if _conditional_write(mark_existing) or _conditional_write(create_marker):
-            return
+            return None
+        # Both refused: a META is there now. A finished one is answered; any other raced into existence: try again.
+        meta = projects_table.get_item(Key=meta_key, ConsistentRead=True).get('Item') or {}
+        if meta.get('status') == PROJECT_DELETED_STATUS:
+            return meta
     raise ServiceError('Could not establish the project deletion fence. Please retry.')
 
 
-def prototype_project_prefix(project_id: str) -> str:
-    """Every prototype object one project owns, and nothing another owns.
+def _delete_workspace_session_rows(project_id: str, keys: list[dict[str, str]], *, workspace: WorkspaceScope) -> None:
+    """Each voice session row a workspace project's pointers name (``session_keys_of_pointers``: ``VOICE#{session}`` /
+    ``SESSION``, deployment-wide keys; since 7.295.00 a workspace's row names the workspace that started it,
+    ``workspace_id``), deleted only while it names this workspace and this project: one conditional DeleteItem each
+    (since 3h-S4 part 2). A deployment's row (no ``workspace_id``) or another workspace's, or another project's, is
+    never deleted, whatever a pointer says; a row already gone is skipped. Before the pointers, which go with the
+    partition, so a delete stopped in between finds the rows again. The rule is shared/voice_sessions.py
+    ``release_workspace_session``'s, the one the workspace's hard delete uses (7.325.00)."""
+    for key in session_keys_of_pointers(keys):
+        release_workspace_session(projects_table, key, project_id, workspace=workspace)
+
+
+def _mark_registry_row_deleted(project_id: str, at: str, *, workspace: WorkspaceScope) -> bool:
+    """A workspace project's row in its workspace's registry (``WS#{ws}#PROJECT_IDS`` / ``{id}``), marked deleted
+    (``deleted_at``: ``at``, the delete's start as its META keeps it, so a retry writes the same time, and
+    ``if_not_exists`` keeps a mark already there) right after the fence and before any sweep (since 3h-S4 part 2).
+    The readers that skip a deleted project then skip it, a stopped delete's too: the workspace export
+    (shared/project_walk.py ``registry_page``'s ``live``, its ``_is_live``) and the adoption roll-up. The retention
+    worker's lineage walk (``registry_step``) and the workspace's hard delete still walk it, on purpose: they must
+    reach a deleted project's rows. The row is kept, as the id's claim is (the workspace's own delete removes both).
+    A registry that lacks the row is no error, and none is made (``attribute_exists``): False then, True when the
+    row is there (marked now, or already)."""
+    return _conditional_write(lambda: projects_table.update_item(
+        Key=project_registry_key(project_id, workspace=workspace),
+        UpdateExpression='SET deleted_at = if_not_exists(deleted_at, :now)',
+        ConditionExpression='attribute_exists(pk)',
+        ExpressionAttributeValues={':now': at},
+    ))
+
+
+def prototype_project_prefix(project_id: str, *, workspace: WorkspaceScope | None) -> str:
+    """Every prototype object one project owns, and nothing another owns (under `ws/{ws}/` in a workspace).
 
     The trailing slash is load-bearing: `prototypes/proj_1` alone also matches
     `prototypes/proj_10/...`. Pinned to `prototype_s3_key` by a lockstep test.
     """
-    return f'prototypes/{project_id}/'
+    return scoped_object_key(workspace, f'prototypes/{project_id}/')
 
 
-def product_docs_project_prefix(project_id: str) -> str:
-    """Every product-doc object (raw upload and extracted text) one project owns.
+def product_docs_project_prefix(project_id: str, *, workspace: WorkspaceScope | None) -> str:
+    """Every product-doc object (raw upload and extracted text) one project owns (under `ws/{ws}/` in a workspace).
 
     Trailing slash for the same reason as `prototype_project_prefix`. Pinned to
     product_context / product_doc_extractor's key builders by a lockstep test.
     """
-    return f'projects/{project_id}/product_docs/'
+    return scoped_object_key(workspace, f'projects/{project_id}/product_docs/')
 
 
 @tracer.capture_method
-def _delete_project_job_rows(project_id: str) -> None:
+def _delete_project_job_rows(project_id: str, *, workspace: WorkspaceScope | None) -> None:
     """Remove every job row this project owns, page by page.
 
     Jobs live in their OWN table, so the partition sweep never reached them: a
     deleted project's rows sat there until their TTL, and a recreated project id
     showed a stranger's job history. Absent JOBS_TABLE is logged, not fatal — the
-    rest of the lifecycle still has to run.
+    rest of the lifecycle still has to run. ``workspace``'s rows (since 3h-S4 part 2): a workspace's project keeps
+    its jobs under ``WS#{ws}#PROJECT#{id}`` in voc-jobs (shared/jobs.py, since 3h-S8), the deployment's under
+    ``PROJECT#{id}``.
     """
     jobs_table = get_jobs_table()
     if jobs_table is None:
@@ -1296,7 +1536,7 @@ def _delete_project_job_rows(project_id: str) -> None:
         )
         return
     query: dict[str, Any] = {
-        'KeyConditionExpression': Key('pk').eq(f'PROJECT#{project_id}'),
+        'KeyConditionExpression': Key('pk').eq(project_pk(project_id, workspace=workspace)),
         'ConsistentRead': True,
         'ProjectionExpression': 'pk, sk',
     }
@@ -1305,6 +1545,16 @@ def _delete_project_job_rows(project_id: str) -> None:
             pk, sk = item.get('pk'), item.get('sk')
             if isinstance(pk, str) and isinstance(sk, str):
                 batch.delete_item(Key={'pk': pk, 'sk': sk})
+
+
+@tracer.capture_method
+def _delete_project_participant_links(participants: Any, project_id: str, *, workspace: WorkspaceScope | None) -> None:
+    """The project's links to lists and people in voc-participants (since 7.558.00, TENETS.md D5): each linked
+    list's or person's ``project_ids`` loses the project, then the link goes (shared/participants_lists.py
+    ``delete_project_links``), the deployment's ``PROJECT#{id}`` partition or a workspace's
+    ``WS#{ws}#PROJECT#{id}``. The lists and people stay. ``participants`` is the table ``delete_project`` required
+    before its fence."""
+    delete_project_links(participants, project_id, workspace=workspace)
 
 
 def _report_failed_deletes(refused: int, project_id: str, what: str) -> None:
@@ -1333,7 +1583,8 @@ def _delete_objects_under_prefix(project_id: str, bucket: str, prefix: str) -> N
     _report_failed_deletes(refused, project_id, f'objects under {prefix}')
 
 
-def _owned_avatar_keys(client: Any, bucket: str, project_id: str, persona_ids: list[str]) -> list[str]:
+def _owned_avatar_keys(client: Any, bucket: str, project_id: str, persona_ids: list[str], *,
+                       workspace: WorkspaceScope | None) -> list[str]:
     """The avatar keys of these personas whose stamped owner IS this project.
 
     The `avatars/` keys carry no project and persona ids are not globally unique,
@@ -1341,32 +1592,43 @@ def _owned_avatar_keys(client: Any, bucket: str, project_id: str, persona_ids: l
     legacy flat `avatars/{id}.{ext}` and every image under `avatars/{id}/`. An
     object that cannot answer (absent, or written before the owner stamp) is left
     alone: the other reading of "cannot tell" is deleting a surviving project's
-    avatar.
+    avatar. One whose HEAD the bucket refused (403: the role may not read there, a
+    grant missing; a workspace's ``ws/{ws}/avatars/`` is granted since 3h-S6) is left
+    alone too, and counted and logged (since 3h-S4 part 2), so it is not kept in silence.
     """
     owned: list[str] = []
-    foreign = 0
+    foreign = refused = 0
     for persona_id in persona_ids:
-        for key in persona_avatar_keys(client, bucket, persona_id):
-            owner = avatar_object_owner(client, bucket, key)
+        for key in persona_avatar_keys(client, bucket, persona_id, workspace=workspace):
+            owner, head_refused = read_avatar_owner(client, bucket, key)
             if owner == project_id:
                 owned.append(key)
             elif owner is not None:
                 foreign += 1
+            elif head_refused:
+                refused += 1
     if foreign:
         logger.warning(
             'Some avatar objects are owned by another project and were kept',
             extra={'project_id': project_id, 'foreign_object_count': foreign},
         )
+    if refused:
+        logger.warning(
+            'Some avatar objects could not be read (access denied) and were kept',
+            extra={'project_id': project_id, 'refused_object_count': refused},
+        )
     return owned
 
 
 @tracer.capture_method
-def _delete_project_avatar_objects(project_id: str, bucket: str, persona_ids: list[str]) -> None:
-    """Remove the avatar objects of this project's personas — only those it owns, every version."""
+def _delete_project_avatar_objects(project_id: str, bucket: str, persona_ids: list[str], *,
+                                   workspace: WorkspaceScope | None) -> None:
+    """Remove the avatar objects of this project's personas — only those it owns, every version — under
+    ``workspace``'s avatar prefix (the deployment's ``avatars/``, a workspace's ``ws/{ws}/avatars/``)."""
     if not persona_ids:
         return
     client = get_s3_client()
-    owned = _owned_avatar_keys(client, bucket, project_id, persona_ids)
+    owned = _owned_avatar_keys(client, bucket, project_id, persona_ids, workspace=workspace)
     if owned:
         _report_failed_deletes(delete_every_version_of_keys(client, bucket, owned), project_id, 'persona avatars')
 
@@ -1383,8 +1645,9 @@ def _persona_id_from_sort_key(sk: str) -> str | None:
     return persona_id
 
 
-def _sweep_project_objects(project_id: str, persona_ids: list[str]) -> None:
-    """Every S3 object the project owns: prototypes, product docs, its own avatars.
+def _sweep_project_objects(project_id: str, persona_ids: list[str], *, workspace: WorkspaceScope | None) -> None:
+    """Every S3 object the project owns: prototypes, product docs, its own avatars (under ``ws/{ws}/`` for a
+    workspace's project, since 3h-S4 part 2; the deployment's prefixes otherwise).
 
     The raw-data bucket has no lifecycle expiration, so an object missed here is
     billed forever and stays reachable through any signed URL until it expires.
@@ -1397,50 +1660,211 @@ def _sweep_project_objects(project_id: str, persona_ids: list[str]) -> None:
             extra={'project_id': project_id},
         )
         return
-    _delete_objects_under_prefix(project_id, bucket, prototype_project_prefix(project_id))
-    _delete_objects_under_prefix(project_id, bucket, product_docs_project_prefix(project_id))
-    _delete_project_avatar_objects(project_id, bucket, persona_ids)
+    _delete_objects_under_prefix(project_id, bucket, prototype_project_prefix(project_id, workspace=workspace))
+    _delete_objects_under_prefix(project_id, bucket, product_docs_project_prefix(project_id, workspace=workspace))
+    _delete_project_avatar_objects(project_id, bucket, persona_ids, workspace=workspace)
+
+
+def _commented_series_ids(project_id: str, project_key: str) -> set[str]:
+    """The series ids of the project's PR/FAQs and PRDs (its partition, projected to what names a series)."""
+    query = {'KeyConditionExpression': Key('pk').eq(project_key), 'ConsistentRead': True,
+             'ProjectionExpression': 'sk, document_type, base_title, title'}
+    found = set()
+    for item in _paginated_items(query):
+        if managed_document_type(item) in document_series.COMMENTABLE_TYPES:
+            found.add(document_series.series_of(project_id, item)['series_id'])
+    return found
+
+
+def _delete_project_review_links(project_id: str, project_key: str, actor: Mapping[str, str] | None, *,
+                                  workspace: WorkspaceScope | None) -> None:
+    """The deployment project's review data: every review link, deleted (shared/document_share.py
+    ``delete_deployment_link``), each recorded BEFORE its delete as a ``review_link`` delete naming the project and the
+    link (``record_delete_once``: one row per link however often the delete is retried, and a record that cannot be
+    written stops the delete while the link can still be found); then, since 7.200.00 (TENETS.md D5), the comment
+    threads of every series the project's documents name or the series registry lists for it, each series recorded
+    once, its comment partition, then its registry row last (shared/comment_series_delete.py).
+
+    A workspace's project (since 3h-S4 part 2) the same way in its workspace: the links its workspace's registry or its
+    series' pointers name (``workspace_project_links``), each recorded first, its record naming the workspace, then
+    deleted (``delete_workspace_link``: its routing row released first); then each series its documents name or its
+    own partition lists (``workspace_series_ids``), recorded, its comment partition, its listing row last
+    (``delete_workspace_series``), before the partition sweep that would take the list with it."""
+    series_ids = _commented_series_ids(project_id, project_key)
+    if workspace is not None:
+        for link in document_share.workspace_project_links(projects_table, project_id, workspace=workspace,
+                                                           series_ids=series_ids):
+            record_delete_once(projects_table, kind='review_link', record_id=link.digest,
+                               target=delete_target(workspace, **link.audit_target(project_id)), actor=actor)
+            document_share.delete_workspace_link(projects_table, project_id, link, workspace=workspace)
+        delete_workspace_series(projects_table, project_id,
+                                series_ids | workspace_series_ids(projects_table, project_id, workspace=workspace),
+                                workspace=workspace, actor=actor)
+        return
+    for link in document_share.deployment_project_links(projects_table, project_id, series_ids=series_ids):
+        record_delete_once(projects_table, kind='review_link', record_id=link.digest,
+                           target=link.audit_target(project_id), actor=actor)
+        document_share.delete_deployment_link(projects_table, project_id, link)
+    delete_deployment_series(projects_table, project_id,
+                             series_ids | deployment_series_ids(projects_table, project_id), actor=actor)
+
+
+#: The reason a finished delete's audit row says it was written late (7.199.00): its ``deleted_at`` is the delete's
+#: own (the project's META), its ``recorded_at`` the retry's, and its ``actor`` the admin who retried, not the person
+#: who deleted (unknown once the row was lost).
+LATE_DELETE_RECORD_REASON = ('recorded on a retry: the delete finished without its record; the actor is the admin who '
+                             'retried, not who deleted (unknown), and recorded_at is the retry')
+#: The reason of a row a stopped delete gets when it is resumed without one (7.199.00): the actor is who resumed it,
+#: who may not be who decided it (unknown once that run's row was not written).
+RESUMED_DELETE_RECORD_REASON = ('recorded when a stopped delete was resumed without its record; the actor is who '
+                                'resumed it, not necessarily who decided it (unknown)')
+
+
+def _record_a_finished_delete(project_id: str, meta: Mapping[str, Any], actor: Mapping[str, str] | None, *,
+                              workspace: WorkspaceScope | None) -> dict:
+    """A retry of a delete that finished (``status: deleted``, ``meta``): the one missing audit row, and nothing else
+    (``recorded`` True); nothing at all when the row is there (``recorded`` False), a concurrent retry's included (the
+    row's key is deterministic, put only if absent), which the route answers with the project's 404. Reached by a
+    deployment admin's retry of a finished delete (the gate refuses a deleted project to anyone else, and lets the
+    project's own delete through to here), and since 7.201.00 by any run of the delete that another run finished
+    between its read of META and its fence (``_start_project_deletion``): its row is the finishing run's, written at
+    the decision, so that run writes nothing. The lookup and the late row are shared.project_delete_record's (the
+    audit backfill writes the same row, scripts/projects/backfill_project_delete_audit.py).
+
+    A workspace's (since 3h-S4 part 2): its row is the workspace's own (``project#{ws}#{id}``, its target naming the
+    workspace), looked for by that key alone (``record_missing_workspace_project_delete``). The gate answers a
+    workspace's deleted project with its 404 to every member, so only the race above reaches here in a workspace."""
+    if workspace is None:
+        recorded = record_missing_project_delete(projects_table, project_id, meta, actor=actor,
+                                                 reason=LATE_DELETE_RECORD_REASON)
+    else:
+        recorded = record_missing_workspace_project_delete(projects_table, project_id, meta, workspace=workspace,
+                                                           actor=actor, reason=LATE_DELETE_RECORD_REASON)
+    if recorded:
+        logger.info('Recorded a finished project delete that had no audit row', extra={'project_id': project_id})
+    return {'success': True, 'recorded': recorded}
 
 
 @tracer.capture_method
-def delete_project(project_id: str, *, actor: Mapping[str, str] | None = None) -> dict:
-    """Retain a tombstone while deleting every project-owned artifact.
+def delete_project(project_id: str, *, workspace: WorkspaceScope | None,
+                   actor: Mapping[str, str] | None = None) -> dict:
+    """Retain a tombstone while deleting every project-owned artifact of ``workspace``'s project (None: the
+    deployment's).
 
-    The project partition, the version partition, the job rows in their own
-    table, and the project's S3 objects (prototypes, product docs, and the
-    avatars it owns; every version). The fence goes down first; every sweep then
+    The project's S3 objects (prototypes, product docs, and the avatars it owns;
+    every version) first, then the project partition, the version partition and
+    the job rows in their own table. Its links to lists and people in
+    voc-participants go after its review links (``_delete_project_participant_links``,
+    since 7.558.00). The fence goes down first; every sweep then
     deletes only what it still finds, so a retry resumes after a partial failure.
     The tombstoned META is the project's own delete record; an ``AUDIT#delete``
-    row (``shared.delete_audit``) also records who deleted it.
+    row (``shared.delete_audit``) also records who decided it: since 7.199.00
+    one row (``project#{id}``), written right after the fence and before any
+    sweep, so a delete that cannot write it deletes nothing and one that stops
+    later keeps the first attempt's actor. The project's review links go next,
+    each with its own audit row (``_delete_project_review_links``), then, since
+    7.200.00, its comment threads, recorded per series with their registry row
+    last (``shared.comment_series_delete``). A finished delete (``status: deleted``) is never reopened: its
+    retry writes only a lost audit row (``_record_a_finished_delete``).
+
+    In a workspace (since 3h-S4 part 2) every step acts on that workspace's keys and nothing of the deployment's: its
+    ``META`` and fence, its review links and comment threads (``_delete_project_review_links``), its partition, its
+    ``ws/{ws}/`` objects, its version partition and its job rows; each ``AUDIT#delete`` row names the workspace
+    (``delete_target``), the project's keyed with it (``project_record_id``: ``project#{ws}#{id}``), in the
+    deployment's audit partition as every workspace delete's row is. Its voice sessions' rows (``VOICE#{session}``,
+    since 7.295.00 naming their workspace) go with its pointers, each only while it names this workspace and this
+    project (``_delete_workspace_session_rows``): a deployment's or another workspace's row stays.
+    The id's claim (``PROJECT_ID#{id}``) and the workspace's registry row
+    (``WS#{ws}#PROJECT_IDS``) are kept with the tombstone, as the deployment's registry row is, the registry row
+    marked ``deleted_at`` at the fence (``_mark_registry_row_deleted``): the id stays the workspace's, so no other
+    project takes it, the export and the adoption roll-up skip the project from the mark on (the retention worker's
+    lineage walk and the hard delete still walk it, on purpose), and the workspace's own delete still finds it and
+    releases both (shared/project_keys.py ``project_partitions``).
     """
     if not projects_table:
         raise ConfigurationError('Projects table not configured')
+    # Required before the fence (7.558.00, fail-closed): a delete that cannot remove the project's links deletes
+    # nothing, rather than finishing ``deleted`` (never reopened) with its links left behind.
+    participants = configured_table(get_participants_table(), 'Participants')
 
-    project_key = f'PROJECT#{project_id}'
-    meta_key = project_meta_key(project_id)
+    project_key = project_pk(project_id, workspace=workspace)
+    meta_key = project_meta_key(project_id, workspace=workspace)
+    # Read for ``resumed`` below (a delete begun before this run); whether the delete is finished is the fence's answer.
+    meta = projects_table.get_item(Key=meta_key, ConsistentRead=True).get('Item') or {}
     now = now_iso()
-    _start_project_deletion(project_id, meta_key, now)
+    if finished := _start_project_deletion(project_id, meta_key, now):
+        # A finished delete (7.199.00), found by the fence (7.201.00: one path, whether it was finished before this run
+        # read META or another run finished it since): only its audit row, if that was lost; never reopened.
+        return _record_a_finished_delete(project_id, finished, actor, workspace=workspace)
+    marked = False
+    if workspace is not None:
+        # The registry's mark with the fence, before any sweep: from here the export skips the project. Its time is
+        # the delete's start as META keeps it (the fence's ``if_not_exists``): a resumed delete's first run's, or,
+        # when two first runs race, the run whose fence landed first, so META is read again after the fence.
+        fenced = projects_table.get_item(Key=meta_key, ConsistentRead=True).get('Item') or {}
+        marked = _mark_registry_row_deleted(project_id, fenced.get(PROJECT_DELETION_ATTRIBUTE) or now,
+                                            workspace=workspace)
+    # The audit row at the decision (7.199.00): after the fence, before any sweep, once only (``record_delete_once``,
+    # a deterministic key). A delete that cannot write it stops with nothing deleted; one that stops later has its
+    # row while META says ``deleting``, and its retry finishes it without a second row, the first actor kept.
+    # A delete that had begun before this run (its fence's mark, as ``is_project_tombstone`` reads it) and has no row
+    # yet (stopped before 7.199.00, or its row's write failed) gets it now: the actor is who resumed it, the time the
+    # delete's own start with ``recorded_at`` now; a row already there is kept as it is. A second first delete racing
+    # the first one may read its fence and be labelled so too: over-cautious, never false.
+    resumed = PROJECT_DELETION_ATTRIBUTE in meta
+    began = finish_time(meta, PROJECT_DELETION_ATTRIBUTE) if resumed else None
+    try:
+        record_delete_once(projects_table, kind='project',
+                           record_id=project_record_id(project_id, workspace=workspace),
+                           target=delete_target(workspace, project_id=project_id),
+                           actor=actor, reason=RESUMED_DELETE_RECORD_REASON if resumed else None,
+                           deleted_at=(now_iso(began) if began else UNKNOWN_DELETE_TIME) if resumed else None)
+    except Exception:
+        if marked and workspace is not None:
+            # The mark is down: the project is hidden from the export and the adoption roll-up, and nothing is
+            # deleted or recorded until a retry (which writes the row with the resumed reason). Said, so an
+            # operator sees the state. (A project with no registry row is hidden from nothing: the error alone.)
+            logger.exception('A workspace project delete marked its registry row but could not write its audit row: '
+                             'the project is hidden until the delete is retried',
+                             extra={'project_id': project_id, 'workspace_id': workspace.ws})
+        raise
+    # The review links before any other sweep: a link outliving its project would still take a reviewer's reply into
+    # the deleted series. Each link's audit row first, then its rows; then the series' comment threads (7.200.00),
+    # before the documents that name a series go with the partition below.
+    _delete_project_review_links(project_id, project_key, actor, workspace=workspace)
+    # Its links to lists and people in voc-participants (7.558.00): before ``deleted``, so a stopped delete's retry
+    # reads them again.
+    _delete_project_participant_links(participants, project_id, workspace=workspace)
 
     # Keep tombstoned META forever. Guarded writers either committed before the
     # fence (and are visible to these strongly consistent scans) or fail after
-    # it; retries repeat both idempotent sweeps. Avatar keys carry no project, so
-    # their persona ids are collected from this pass — the only one that sees them.
-    persona_ids: list[str] = []
+    # it; retries repeat every idempotent sweep. Avatar keys carry no project, so
+    # their persona ids are read from the partition's keys (one read) before its rows go.
+    keys = [key for key in _iter_partition_keys(project_key) if key != meta_key]
+    persona_ids = [persona_id for key in keys if (persona_id := _persona_id_from_sort_key(key['sk'])) is not None]
+    # The objects BEFORE the rows (7.48.00): a delete stopped in between leaves a product document's record without
+    # its objects, which an erasure by email lists as not checked, never its extracted text without a record, which
+    # no erasure would list. An object S3 refuses to delete is logged and the delete still finishes (``deleted``); the
+    # erasure lists a deleted project's product documents folder as not checked, since objects may outlive it.
+    _sweep_project_objects(project_id, persona_ids, workspace=workspace)
+
+    # A voice session's own row (VOICE#<session>, 7.69.00) goes with the project's pointer to it; its scratch files
+    # expire by themselves within 2 days (shared/voice_sessions.py). A workspace's (7.295.00) goes only while it
+    # names this workspace and this project, first, one conditional delete each: never a deployment's or another's.
+    if workspace is None:
+        sessions = session_keys_of_pointers(keys)
+    else:
+        _delete_workspace_session_rows(project_id, keys, workspace=workspace)
+        sessions = []
     with projects_table.batch_writer() as batch:
-        for key in _iter_partition_keys(project_key):
-            if key == meta_key:
-                continue
-            persona_id = _persona_id_from_sort_key(key['sk'])
-            if persona_id is not None:
-                persona_ids.append(persona_id)
+        for key in [*keys, *sessions]:
             batch.delete_item(Key=key)
 
     with projects_table.batch_writer() as batch:
-        for key in _iter_partition_keys(version_partition_key(project_id)):
+        for key in _iter_partition_keys(version_partition_key(project_id, workspace=workspace)):
             batch.delete_item(Key=key)
 
-    _delete_project_job_rows(project_id)
-    _sweep_project_objects(project_id, persona_ids)
+    _delete_project_job_rows(project_id, workspace=workspace)
 
     projects_table.update_item(
         Key=meta_key,
@@ -1457,7 +1881,6 @@ def delete_project(project_id: str, *, actor: Mapping[str, str] | None = None) -
             ':now': now,
         },
     )
-    record_delete(projects_table, kind='project', target={'project_id': project_id}, actor=actor)
     return {'success': True}
 
 
@@ -1514,10 +1937,10 @@ def _persona_progress_reporter(progress_callback: Callable[[int, str], object] |
     return update_progress
 
 
-def _fetch_persona_feedback(filters: dict, fetch_limit: int) -> list[dict]:
-    """The feedback matching ``filters`` (at most ``fetch_limit``); 400 when there is none."""
+def _fetch_persona_feedback(filters: dict, fetch_limit: int, *, workspace: WorkspaceScope | None) -> list[dict]:
+    """The feedback matching ``filters`` in ``workspace`` (at most ``fetch_limit``); 400 when there is none."""
     try:
-        feedback_items = get_feedback_context(filters, limit=fetch_limit)
+        feedback_items = get_feedback_context(filters, limit=fetch_limit, workspace=workspace)
     except Exception:
         logger.exception("[PERSONA] Failed to fetch feedback")
         raise
@@ -1530,16 +1953,16 @@ def _fetch_persona_feedback(filters: dict, fetch_limit: int) -> list[dict]:
 
 PERSONA_NO_FEEDBACK_MESSAGE = 'No feedback data found for the given filters'
 
-def ensure_persona_feedback(filters: dict) -> None:
+def ensure_persona_feedback(filters: dict, *, workspace: WorkspaceScope | None) -> None:
     """Synchronous pre-check for ``POST /projects/{id}/personas/generate`` (F1).
 
-    The SAME window, filters and category scope the persona job reads, stopping
-    at the first match (``feedback_exists``: never the whole sampled pool), so
+    The SAME window, filters, category scope and workspace (the request's, 3h-S8 part 5) the persona job reads,
+    stopping at the first match (``feedback_exists``: never the whole sampled pool), so
     the route answers 400 with the job's own message before a job row exists or
     the generator is invoked. The job keeps its check: feedback can vanish
     between the two reads, and a replayed invoke never passes here.
     """
-    if not feedback_exists(filters):
+    if not feedback_exists(filters, workspace=workspace):
         logger.warning("[PERSONA] No feedback data found for filters")
         raise ValidationError(PERSONA_NO_FEEDBACK_MESSAGE)
 
@@ -1549,32 +1972,82 @@ RESEARCH_NO_FEEDBACK_MESSAGE = (
 )
 
 
-def ensure_research_feedback(research_config: dict) -> None:
+def ensure_research_feedback(research_config: dict, *, workspace: WorkspaceScope | None) -> None:
     """Synchronous pre-check for ``POST /projects/{id}/research`` (F1).
 
     Reads with exactly the filters the Step Functions research step builds from
     the same config (``research/research_step_handler.py``: sources, categories,
-    sentiments, days, date_basis and the captured category scope), stopping at
-    the first match. That step fails the whole execution on an empty read, so the route
-    answers 400 first with the message the synchronous fallback already uses.
+    sentiments, days, date_basis and the captured category scope), in ``workspace`` (the request's, which the run's
+    steps read in, 3h-S8 part 5), stopping at the first match. That step fails the whole execution on an empty read,
+    so the route answers 400 first with the message the synchronous fallback already uses.
     """
     filters = {
         'sources': research_config.get('sources', []),
         'categories': research_config.get('categories', []),
         'sentiments': research_config.get('sentiments', []),
-        'days': research_config.get('days', 30),
+        'days': research_config.get('days', RESEARCH_FEEDBACK_DAYS),
         'date_basis': validate_date_basis(research_config.get('date_basis')),
         category_access.SCOPE_CONFIG_KEY: research_config.get(category_access.SCOPE_CONFIG_KEY),
     }
-    if not feedback_exists(filters):
+    if not feedback_exists(filters, workspace=workspace):
         logger.warning("[RESEARCH] No feedback data found for filters")
         raise ValidationError(RESEARCH_NO_FEEDBACK_MESSAGE)
 
 
-def _format_persona_feedback(feedback_items: list[dict]) -> tuple[str, str]:
-    """(LLM-formatted feedback context, statistics block) for the persona prompts."""
+def _selected(items: Iterable[Mapping[str, Any]], prefixes: tuple[str, ...], id_key: str, selected: object) -> bool:
+    """Whether ``items`` hold an artifact of ``prefixes`` the request reads: one of ``selected`` when it names any,
+    else any (the generator's ``_persona_context`` and ``_selected_reference_docs``)."""
+    chosen = {str(i) for i in selected} if isinstance(selected, list) else set()
+    return any(str(item.get('sk', '')).startswith(prefixes) and (not chosen or str(item.get(id_key)) in chosen)
+               for item in items)
+
+
+def document_has_other_evidence(doc_config: Mapping[str, Any], project_items: Iterable[Mapping[str, Any]]) -> bool:
+    """Whether a PR/FAQ or a PRD has evidence beside the feedback that its job will read: a persona the request reads
+    (``personas`` on), a reference document it reads (``documents`` or ``research`` on), or the board requests it asks
+    for (``feature_requests`` on: the deployment's boards, which only their own read can count, so asking counts).
+    ``project_items`` are the project's artifact keys (``sk``, ``document_id``, ``persona_id``), as the methodology
+    forecast reads them."""
+    data_sources = doc_config.get('data_sources')
+    sources = data_sources if isinstance(data_sources, Mapping) else {}
+    items = list(project_items)
+    personas = bool(sources.get('personas')) and _selected(
+        items, ('PERSONA#',), 'persona_id', doc_config.get('selected_persona_ids'))
+    documents = bool(sources.get('documents') or sources.get('research')) and _selected(
+        items, REFERENCE_DOCUMENT_PREFIXES, 'document_id', doc_config.get('selected_document_ids'))
+    return personas or documents or bool(sources.get(DATA_SOURCE_KEY))
+
+
+def ensure_document_feedback(doc_config: Mapping[str, Any], project_items: Iterable[Mapping[str, Any]], *,
+                             workspace: WorkspaceScope | None) -> None:
+    """Synchronous pre-check for a PR/FAQ or a PRD with the feedback as its only evidence (7.616.00, P3-1's follow-up).
+
+    The document job never refused an empty read: it wrote its document from no review at all, the brief-only document
+    the owner's P3-1 ruling refuses. So when ``data_sources`` keeps the feedback on (its default) and the job would read
+    nothing else (:func:`document_has_other_evidence`: a persona or a reference document present, not only asked for),
+    the route reads with exactly the filters the job reads (both from shared/document_feedback.py
+    ``document_feedback_filters``: ``feedback_sources``, ``feedback_categories``, ``days``, ``date_basis`` and the
+    captured category scope), in
+    ``workspace``, stopping at the first match (``feedback_exists``: never the whole sampled pool; a read it could not
+    finish counts as a match, as for personas and research), and answers 400 with the import to make before a job row
+    exists or the generator is invoked. A document with other evidence, or with the feedback off, is not read here.
+    ``days`` is the window the route stored (``validate_days``, as research's; Pursue stores its integer
+    ``PURSUE_FEEDBACK_DAYS``), and the job bounds it the same way, so the read and the job read one.
+    """
+    data_sources = doc_config.get('data_sources')
+    sources = data_sources if isinstance(data_sources, Mapping) else {}
+    if sources.get('feedback', True) is False or document_has_other_evidence(doc_config, project_items):
+        return
+    if not feedback_exists(document_feedback_filters(doc_config), workspace=workspace):
+        logger.warning("[DOCUMENT] No feedback data found for filters")
+        raise ValidationError(methodology.DOCUMENT_NO_FEEDBACK_MESSAGE)
+
+
+def _format_persona_feedback(feedback_items: list[dict], *, workspace: WorkspaceScope | None) -> tuple[str, str]:
+    """(LLM-formatted feedback context, statistics block) for the persona prompts, with ``workspace``'s category and
+    source names."""
     try:
-        labels = load_prompt_labels()
+        labels = load_prompt_labels(workspace=workspace)
         feedback_context = format_feedback_for_llm(feedback_items, labels)
         feedback_stats = get_feedback_statistics(feedback_items, labels)
     except Exception:
@@ -1585,8 +2058,9 @@ def _format_persona_feedback(feedback_items: list[dict]) -> tuple[str, str]:
     return feedback_context, feedback_stats
 
 
-def _load_persona_corpus(filters: dict, update_progress: PersonaProgress) -> _PersonaCorpus:
-    """Steps 1-2: fetch the feedback, format it, and trim it to the model's budget."""
+def _load_persona_corpus(filters: dict, update_progress: PersonaProgress, *,
+                         workspace: WorkspaceScope | None) -> _PersonaCorpus:
+    """Steps 1-2: fetch ``workspace``'s feedback, format it, and trim it to the model's budget."""
     logger.info("[PERSONA] Step 1/5: Fetching feedback data...")
     update_progress(5, 'fetching_feedback')
 
@@ -1599,11 +2073,11 @@ def _load_persona_corpus(filters: dict, update_progress: PersonaProgress) -> _Pe
         f"[PERSONA] Context budget: {context_budget} chars, fetch limit: {fetch_limit} items"
     )
 
-    feedback_items = _fetch_persona_feedback(filters, fetch_limit)
+    feedback_items = _fetch_persona_feedback(filters, fetch_limit, workspace=workspace)
 
     logger.info("[PERSONA] Step 2/5: Formatting feedback data for LLM...")
     update_progress(10, 'formatting_data')
-    feedback_context, feedback_stats = _format_persona_feedback(feedback_items)
+    feedback_context, feedback_stats = _format_persona_feedback(feedback_items, workspace=workspace)
 
     # The fetch limit is a cap in its own right, and the one that bounds a large
     # project: filters matching thousands of records yield exactly fetch_limit of
@@ -1681,15 +2155,15 @@ MAX_AVOID_PERSONA_NAMES = 30
 MAX_AVOID_NAME_CHARS = 60
 
 
-def _existing_persona_names(project_id: str) -> list[str]:
-    """The project's current persona names, newest last, de-duplicated and bounded.
+def _existing_persona_names(project_id: str, *, workspace: WorkspaceScope | None) -> list[str]:
+    """``workspace``'s project's current persona names, newest last, de-duplicated and bounded.
 
     Read BEFORE generation clears them (replace semantics), which is the only
     moment they exist. Best effort: a failed read just means no avoid list.
     """
     try:
         items = projects_table.query(
-            KeyConditionExpression=Key('pk').eq(f'PROJECT#{project_id}')
+            KeyConditionExpression=Key('pk').eq(project_pk(project_id, workspace=workspace))
             & Key('sk').begins_with('PERSONA#'),
             ProjectionExpression='#name',
             ExpressionAttributeNames={'#name': 'name'},
@@ -1715,11 +2189,13 @@ def _is_additive(filters: dict) -> bool:
     return filters.get('keep_existing_personas') is True
 
 
-def _avoid_names(project_id: str, filters: dict, kept: persona_overlap.ExistingPersonas) -> list[str]:
-    """The names-to-avoid list. Add mode takes it from the kept-personas read (one query, #353)."""
+def _avoid_names(project_id: str, filters: dict, kept: persona_overlap.ExistingPersonas, *,
+                 workspace: WorkspaceScope | None) -> list[str]:
+    """The names-to-avoid list of ``workspace``'s project. Add mode takes it from the kept-personas read (one query,
+    #353)."""
     if _is_additive(filters):
         return _bounded_avoid_names(kept.names)
-    return _existing_persona_names(project_id)
+    return _existing_persona_names(project_id, workspace=workspace)
 
 
 def _one_line_name(value: object) -> str:
@@ -1824,28 +2300,15 @@ def _run_persona_step(step: dict, user: str | None = None) -> ConverseResult:
     )
 
 
-def _persona_model_id(result: ConverseResult | None) -> str:
-    """The model a persona-writing call reported running on.
-
-    Re-resolving the picker after the run is wrong: it caches per container
-    (~60 s), so an admin switching the AI model during a multi-minute run would
-    make the stamp name a model that never wrote these personas. The picker is
-    consulted only when the result carries no model (a stand-in that does not
-    report one); converse_detailed always sets it.
-    """
-    if result is not None and result.model_id:
-        return result.model_id
-    return get_active_model_id(PERSONA_SURFACE)
-
-
 @dataclass(frozen=True)
 class _PlannedPersona:
-    """One persona the plan step assigned: who it is and which evidence it covers."""
+    """One persona the plan step assigned: who it is, the gender it was planned with, and which evidence it covers."""
 
     name: str
     archetype: str
     segment: str
     evidence: str
+    gender: str | None = None
 
 
 def _plan_text(value: object) -> str:
@@ -1870,6 +2333,7 @@ def _plan_entries(text: str, persona_count: int) -> list[_PlannedPersona]:
         entries.append(_PlannedPersona(
             name=name, archetype=_plan_text(raw.get('archetype')),
             segment=_plan_text(raw.get('segment')), evidence=_plan_text(raw.get('evidence')),
+            gender=persona_gender(raw.get('gender')),
         ))
     return entries[:persona_count]
 
@@ -1932,6 +2396,7 @@ def _assignment_section(entry: _PlannedPersona, planned: list[_PlannedPersona]) 
     assigned = neutralise_tags(json.dumps({
         'name': entry.name, 'archetype': entry.archetype,
         'segment': entry.segment, 'evidence': entry.evidence,
+        **({} if entry.gender is None else {'gender': entry.gender}),
     }, ensure_ascii=False))
     section = (
         '\n\n## YOUR PERSONA (from the plan)\n'
@@ -2004,7 +2469,7 @@ def _write_one_persona(
     """Write one planned persona; retried once, never raises (runs on a worker thread).
 
     The stored name is the PLANNED name, so the set stays distinct even when a
-    model drifts from its assignment. Metrics are not touched here: the caller
+    model drifts from its assignment; so is the planned gender, when the plan gave one. Metrics are not touched here: the caller
     counts outcomes on the main thread.
     """
     user = synthesis_step.get('user', '').replace('{previous}', analysis_text)
@@ -2020,7 +2485,8 @@ def _write_one_persona(
         parsed = _parse_single_persona(result.text)
         if parsed is not None:
             persona, tier = parsed
-            return _PersonaWrite(entry, {**persona, 'name': entry.name}, result, tier)
+            planned_as = {'name': entry.name, **({} if entry.gender is None else {'gender': entry.gender})}
+            return _PersonaWrite(entry, {**persona, **planned_as}, result, tier)
         logger.warning(f"[PERSONA] Output for '{entry.name}' did not parse (attempt {attempt})")
         outcome = _PersonaWrite(entry, failure='parse')
     return outcome
@@ -2104,7 +2570,7 @@ def _surviving_personas(outcomes: list[_PersonaWrite]) -> _PersonaBatch:
         personas=[outcome.persona for outcome in survivors if outcome.persona is not None],
         tiers=[outcome.tier for outcome in survivors],
         dropped=len(outcomes) - len(survivors),
-        model_id=_persona_model_id(survivors[0].result),
+        model_id=answering_model(survivors[0].result, PERSONA_SURFACE),
     )
 
 
@@ -2265,7 +2731,8 @@ def _persona_ids_of(keys: list[dict]) -> list[str]:
     return [persona_id for persona_id in ids if persona_id is not None]
 
 
-def _sweep_removed_persona_avatars(project_id: str, persona_ids: list[str]) -> None:
+def _sweep_removed_persona_avatars(project_id: str, persona_ids: list[str], *,
+                                   workspace: WorkspaceScope | None) -> None:
     """Best effort: delete the avatar objects of personas whose rows were just removed.
 
     Without this a persona removed by regeneration or by delete_persona leaves its
@@ -2279,7 +2746,7 @@ def _sweep_removed_persona_avatars(project_id: str, persona_ids: list[str]) -> N
     if not bucket or not persona_ids:
         return
     try:
-        _delete_project_avatar_objects(project_id, bucket, persona_ids)
+        _delete_project_avatar_objects(project_id, bucket, persona_ids, workspace=workspace)
     except Exception:
         logger.exception(
             '[PERSONA] Failed to delete the avatars of removed personas (continuing)',
@@ -2296,8 +2763,9 @@ def _requested_by(filters: Mapping[str, Any]) -> dict[str, str] | None:
     return {'sub': sub, 'kind': kind} if isinstance(sub, str) and isinstance(kind, str) else None
 
 
-def _clear_existing_personas(project_id: str, actor: Mapping[str, str] | None = None) -> None:
-    """Replace semantics: delete the project's existing personas before saving new ones.
+def _clear_existing_personas(project_id: str, actor: Mapping[str, str] | None = None, *,
+                             workspace: WorkspaceScope | None) -> None:
+    """Replace semantics: delete ``workspace``'s project's existing personas before saving new ones.
 
     Re-running generation must not accumulate duplicates (e.g. "김지수" x2): each
     generation used to append a fresh set, and @all roundtable chat would have the
@@ -2306,10 +2774,10 @@ def _clear_existing_personas(project_id: str, actor: Mapping[str, str] | None = 
     is logged and the rest still go. Only the personas actually deleted take their
     avatar objects with them. Protected personas are kept (``shared.persona_replace``).
     Each removed persona is recorded (``persona_replaced``, by the person who started the
-    generation) and the documents written from it say so.
+    generation, the workspace's delete) and the workspace's documents written from it say so.
     """
     try:
-        cleared = persona_replace.clear_personas(projects_table, project_id)
+        cleared = persona_replace.clear_personas(projects_table, project_id, workspace=workspace)
     except Exception:
         logger.exception("[PERSONA] Failed to read the existing personas to clear (continuing)")
         return
@@ -2323,11 +2791,11 @@ def _clear_existing_personas(project_id: str, actor: Mapping[str, str] | None = 
     if cleared.deleted:
         logger.info(f"[PERSONA] Cleared {len(cleared.deleted)} existing persona(s) before regeneration")
         removed = _persona_ids_of([{'sk': sk} for sk in cleared.deleted])
-        _sweep_removed_persona_avatars(project_id, removed)
+        _sweep_removed_persona_avatars(project_id, removed, workspace=workspace)
         _after_personas_deleted(
             project_id,
             [DeletedSource('persona', pid, cleared.names.get(f'PERSONA#{pid}')) for pid in removed],
-            kind='persona_replaced', actor=actor,
+            kind='persona_replaced', actor=actor, workspace=workspace,
         )
 
 
@@ -2344,8 +2812,9 @@ def _build_persona_items(
     project_id: str, personas_data: list, feedback_items: list[dict], *,
     persona_count: int, source_breakdown: dict[str, int], llm_time: int, now_dt: datetime,
     model_id: str, date_basis: str, input_ids: list[str] | None = None, items_seen: int | None = None,
+    workspace: WorkspaceScope | None,
 ) -> list[tuple[str, dict, dict]]:
-    """``(persona_id, parsed persona, item to store)`` per persona, in parsed order.
+    """``(persona_id, parsed persona, item to store)`` per persona, in parsed order, keyed in ``workspace``'s project.
 
     One tz-aware reading drives BOTH the stored timestamps and the id stamp, so a
     persona id can never disagree with its own created_at about which day it is.
@@ -2369,12 +2838,11 @@ def _build_persona_items(
 
         # Build the full persona item with all 8 sections
         item = {
-            'pk': f'PROJECT#{project_id}',
-            'sk': f'PERSONA#{persona_id}',
-            'gsi1pk': f'PROJECT#{project_id}#PERSONAS',
-            'gsi1sk': now,
+            **persona_keys(project_id, persona_id, now, workspace=workspace),
             'persona_id': persona_id,
             'name': fix_persona_name(persona.get('name', f'Persona {i+1}')),
+            # The gender the generator stated with the name (7.627.00): its avatar and its default voice follow it.
+            **({} if (gender := persona_gender(persona.get('gender'))) is None else {'gender': gender}),
             'tagline': persona.get('tagline', ''),
             'confidence': persona.get('confidence', 'medium'),
             'feedback_count': persona.get('feedback_count', len(feedback_items) // persona_count),
@@ -2408,7 +2876,8 @@ def _build_persona_items(
             'created_at': now,
             'updated_at': now,
             'llm_metadata': {
-                'model': model_id,
+                # (an imported model by its key, never its ARN: every reader of the persona sees this)
+                'model': custom_models.stored_id(model_id),
                 'prompt_version': PERSONA_PROMPT_VERSION,
                 'generation_time_ms': llm_time
             },
@@ -2418,8 +2887,9 @@ def _build_persona_items(
     return persona_items
 
 
-def _avatar_for(project_id: str, persona_id: str, persona: dict) -> dict:
-    return generate_persona_avatar({'persona_id': persona_id, **persona}, project_id=project_id)
+def _avatar_for(project_id: str, persona_id: str, persona: dict, *, workspace: WorkspaceScope | None) -> dict:
+    """One persona's avatar in ``workspace`` (stored under that scope's avatar prefix, 3h-S6)."""
+    return generate_persona_avatar({'persona_id': persona_id, **persona}, project_id=project_id, workspace=workspace)
 
 
 def _count_avatar_failure(persona_id: str, reason: str) -> None:
@@ -2456,6 +2926,12 @@ def _record_avatar(item: dict, avatar_result: dict) -> None:
     """
     item['avatar_url'] = avatar_result.get('avatar_url')
     item['avatar_prompt'] = avatar_result.get('avatar_prompt')
+    failure = avatar_result.get('failure')
+    if not item['avatar_url'] and (failure or {}).get('reason') != 'disabled':
+        # (7.627.00: a persona left without its avatar is marked here and in _attach_avatars' two failure branches,
+        # 7.627.00 (2), so it says its avatar could not be made and offers Regenerate; avatars switched off is a
+        # setting, not a failure)
+        item['avatar_failed'] = True
     if item['avatar_url']:
         metrics.add_metric(name='AvatarGenerationSucceeded', unit='Count', value=1)
         logger.info(
@@ -2468,9 +2944,11 @@ def _record_avatar(item: dict, avatar_result: dict) -> None:
 
 
 def _attach_avatars(
-    project_id: str, persona_items: list[tuple[str, dict, dict]], update_progress: PersonaProgress,
+    project_id: str, persona_items: list[tuple[str, dict, dict]], update_progress: PersonaProgress, *,
+    workspace: WorkspaceScope | None,
 ) -> None:
-    """Generate every persona's avatar concurrently, attaching each to its item.
+    """Generate every persona's avatar concurrently, attaching each to its item (in ``workspace``: its own
+    ``ws/{ws}/avatars/``, 3h-S6).
 
     One unit of work per persona. Each call is ~5s of waiting on Bedrock (prompt
     writer + image model) and they don't touch each other, so a sequential loop
@@ -2507,8 +2985,11 @@ def _attach_avatars(
         futures = {}
         for persona_id, persona, item in persona_items:
             try:
-                futures[pool.submit(_avatar_for, project_id, persona_id, persona)] = item
+                futures[pool.submit(
+                    lambda pid=persona_id, data=persona: _avatar_for(project_id, pid, data, workspace=workspace),
+                )] = item
             except RuntimeError as e:
+                item['avatar_failed'] = True
                 _count_avatar_failure(item['persona_id'], f'could not start a worker: {e}')
 
         for future, item in futures.items():
@@ -2518,11 +2999,13 @@ def _attach_avatars(
                 # Unexpected (the generator handles its known failures itself):
                 # keep the traceback, and still save the persona without an avatar.
                 logger.exception(f"[PERSONA] Avatar worker for {item['persona_id']} raised")
+                item['avatar_failed'] = True
                 _count_avatar_failure(item['persona_id'], str(e))
 
 
-def _save_personas(project_id: str, persona_items: list[tuple[str, dict, dict]], now: str) -> list[dict]:
-    """Write the personas and set the project's persona count; the saved items.
+def _save_personas(project_id: str, persona_items: list[tuple[str, dict, dict]], now: str, *,
+                   workspace: WorkspaceScope | None) -> list[dict]:
+    """Write the personas in ``workspace``'s project and set its persona count; the saved items.
 
     Written in parsed order so the stored order and the response order match the
     LLM's order regardless of avatar completion order. A project deleted
@@ -2531,16 +3014,18 @@ def _save_personas(project_id: str, persona_items: list[tuple[str, dict, dict]],
     """
     items = [item for _pid, _persona, item in persona_items]
     try:
-        saved_personas = persona_save.save_persona_items(projects_table, project_id, items)
-        persona_save.store_persona_count(projects_table, project_id, now)
+        saved_personas = persona_save.save_persona_items(projects_table, project_id, items, workspace=workspace)
+        persona_save.store_persona_count(projects_table, project_id, now, workspace=workspace)
     except persona_save.ProjectNotWritableError:
-        _sweep_removed_persona_avatars(project_id, [str(item['persona_id']) for item in items if item.get('avatar_url')])
+        _sweep_removed_persona_avatars(project_id, [str(item['persona_id']) for item in items if item.get('avatar_url')],
+                                       workspace=workspace)
         raise
     return saved_personas
 
 
-def _kept_personas(project_id: str, filters: dict) -> persona_overlap.ExistingPersonas:
-    """The personas the project keeps, described for the prompt: every one in additive mode (#353),
+def _kept_personas(project_id: str, filters: dict, *,
+                   workspace: WorkspaceScope | None) -> persona_overlap.ExistingPersonas:
+    """The personas ``workspace``'s project keeps, described for the prompt: every one in additive mode (#353),
     the protected ones in replace mode (ported from #429 by @aws-bryan).
 
     A failed read is no description: the read is best effort like the names-to-avoid list,
@@ -2549,7 +3034,7 @@ def _kept_personas(project_id: str, filters: dict) -> persona_overlap.ExistingPe
     """
     try:
         return persona_overlap.read_existing_personas(
-            projects_table, project_id, only_protected=not _is_additive(filters),
+            projects_table, project_id, only_protected=not _is_additive(filters), workspace=workspace,
         )
     except Exception:
         logger.exception("[PERSONA] Could not read the kept personas (continuing)")
@@ -2557,9 +3042,11 @@ def _kept_personas(project_id: str, filters: dict) -> persona_overlap.ExistingPe
 
 
 def _personas_to_add(
-    project_id: str, filters: dict, personas: list[dict], kept: persona_overlap.ExistingPersonas,
+    project_id: str, filters: dict, personas: list[dict], kept: persona_overlap.ExistingPersonas, *,
+    workspace: WorkspaceScope | None,
 ) -> tuple[list[dict], int]:
-    """``(the personas to save, name clashes dropped)``; replace mode clears the unprotected set first.
+    """``(the personas to save, name clashes dropped)``; replace mode clears ``workspace``'s project's unprotected set
+    first.
 
     A new persona whose name repeats a kept one (every persona when adding, a protected one
     when replacing) is dropped. A repeat inside the new set cannot reach here in either mode:
@@ -2567,7 +3054,7 @@ def _personas_to_add(
     persona to its planned name.
     """
     if not _is_additive(filters):
-        _clear_existing_personas(project_id, actor=_requested_by(filters))
+        _clear_existing_personas(project_id, actor=_requested_by(filters), workspace=workspace)
     kept_personas, clashes = persona_overlap.drop_name_clashes(personas, kept.name_keys)
     if clashes:
         logger.warning(
@@ -2580,7 +3067,7 @@ def _personas_to_add(
 @tracer.capture_method
 def generate_personas(
     project_id: str, filters: dict, progress_callback: Callable[[int, str], object] | None = None,
-    knowledge: Grounding | None = None,
+    knowledge: Grounding | None = None, *, workspace: WorkspaceScope | None,
 ) -> dict:
     """Generate full UX research personas from feedback data using multi-step LLM chain.
 
@@ -2597,6 +3084,11 @@ def generate_personas(
     ``knowledge`` (company context + product/customer company memories, from
     ``shared.persona_knowledge.persona_grounding``) is context for the analysis
     step only; None generates from the feedback alone.
+
+    ``workspace``: the job's (None: the deployment's; 3h-S8 part 5). Every read and write is its: the feedback and the
+    labels, the names to avoid and the kept personas, the replace (its avatar sweep and its delete records), the
+    persona rows and the project's count. In a workspace the personas' avatars are its own (3h-S6) and the feedback
+    boards' requests are never read (their one table is the deployment's; ``config_context``).
     """
     import time
 
@@ -2615,19 +3107,20 @@ def generate_personas(
     generate_avatars = filters.get('generate_avatars', True)
     logger.info(f"[PERSONA] Config: persona_count={persona_count}, generate_avatars={generate_avatars}")
 
-    corpus = _load_persona_corpus(filters, update_progress)
+    corpus = _load_persona_corpus(filters, update_progress, workspace=workspace)
     feedback_items = corpus.items
 
     try:
         logger.info("[PERSONA] Step 3/5: Building LLM chain steps from prompts...")
         update_progress(15, 'building_prompts')
-        kept = _kept_personas(project_id, filters)
-        avoid_names = _avoid_names(project_id, filters, kept)
+        kept = _kept_personas(project_id, filters, workspace=workspace)
+        avoid_names = _avoid_names(project_id, filters, kept, workspace=workspace)
         chain_steps = with_persona_knowledge(
             _build_persona_chain(corpus, filters, persona_count, avoid_names, kept.section), knowledge,
         )
-        # Board requests (opt-in, a separate source): the analysis and every persona call read them.
-        feature_requests = config_context(filters)
+        # Board requests (opt-in, a separate source): the analysis and every persona call read them (never in a
+        # workspace: the boards' one table is the deployment's).
+        feature_requests = config_context(filters, workspace=workspace)
         chain_steps = with_feature_requests(
             chain_steps, feature_requests, (PERSONA_KNOWLEDGE_STEP, PERSONA_SYNTHESIS_STEP),
         )
@@ -2650,7 +3143,8 @@ def generate_personas(
         # Additive mode (``keep_existing_personas``: autonomous agents always, people by
         # choice) never removes a persona someone may have edited (5.34.00 live: a run
         # replaced them); replace mode (the default) clears them so nothing accumulates.
-        new_personas, name_clashes = _personas_to_add(project_id, filters, run.batch.personas, kept)
+        new_personas, name_clashes = _personas_to_add(project_id, filters, run.batch.personas, kept,
+                                                      workspace=workspace)
 
         source_breakdown = _source_breakdown(feedback_items)
 
@@ -2664,7 +3158,7 @@ def generate_personas(
             llm_time=llm_time, now_dt=now_dt, model_id=model_id,
             date_basis=validate_date_basis(filters.get('date_basis')),
             input_ids=input_feedback_ids(feedback_items, feedback_items_used),
-            items_seen=feedback_items_used,
+            items_seen=feedback_items_used, workspace=workspace,
         )
         for _pid, _persona, persona_item in persona_items:
             persona_item.update(persona_knowledge_fields(knowledge, feedback_items_used))
@@ -2672,10 +3166,10 @@ def generate_personas(
 
         if generate_avatars and persona_items:
             # The avatars are the billed tail: none for a project deleted during the model calls.
-            persona_save.require_writable_project(projects_table, project_id)
-            _attach_avatars(project_id, persona_items, update_progress)
+            persona_save.require_writable_project(projects_table, project_id, workspace=workspace)
+            _attach_avatars(project_id, persona_items, update_progress, workspace=workspace)
 
-        saved_personas = _save_personas(project_id, persona_items, now)
+        saved_personas = _save_personas(project_id, persona_items, now, workspace=workspace)
         overall_elapsed = time.time() - overall_start
         logger.info("[PERSONA] ========== PERSONA GENERATION COMPLETE ==========")
         logger.info(f"[PERSONA] Total time: {overall_elapsed:.2f}s, Personas created: {len(saved_personas)}")
@@ -2763,11 +3257,12 @@ def _persona_generation_failure(error: Exception, corpus: _PersonaCorpus, elapse
 
 
 @tracer.capture_method
-def autofill_prfaq_questions(project_id: str, body: dict, *, category_scope: dict | None) -> dict:
+def autofill_prfaq_questions(project_id: str, body: dict, *, category_scope: dict | None,
+                             workspace: WorkspaceScope | None) -> dict:
     """
     Pre-populate the 5 Working-Backwards customer questions from existing project
-    context (personas, feedback, uploaded product context). Synchronous because
-    the user is interactively waiting in the wizard; runs in well under 30s.
+    context (personas, feedback, uploaded product context), all of ``workspace``'s project (3h-S8). Run as an assist
+    job (the wizard polls it).
 
     Returns: {"answers": [str, str, str, str, str]} — empty strings for any
     field the model can't reasonably draft.
@@ -2777,13 +3272,13 @@ def autofill_prfaq_questions(project_id: str, body: dict, *, category_scope: dic
 
     from shared.converse import converse
 
-    project_data = get_project(project_id)
+    project_data = get_project(project_id, workspace=workspace, membership=None)
     personas = project_data.get('personas', [])
-    # The wizard's selected feedback when it sends one, else the project's saved filters.
-    filters = (body or {}).get('filters') or project_data.get('project', {}).get('filters', {})
+    # The wizard's selected feedback when it sends one, else the project's saved filters (checked, 7.619.00).
+    filters = _assist_filters(body, project_data.get('project', {}))
 
-    feedback_items = get_scoped_feedback_context(filters, FEEDBACK_LIMIT_AUTOFILL, category_scope)
-    labels = load_prompt_labels()
+    feedback_items = get_scoped_feedback_context(filters, FEEDBACK_LIMIT_AUTOFILL, category_scope, workspace=workspace)
+    labels = load_prompt_labels(workspace=workspace)
     feedback_context = format_feedback_for_llm(feedback_items, labels)
 
     # `goals`, `frustrations` and singular `quote` are keys no writer produces, so
@@ -2799,7 +3294,7 @@ def autofill_prfaq_questions(project_id: str, body: dict, *, category_scope: dic
     typed = draft_intent.typed_answers(body)
     response_language = (body or {}).get('response_language')
 
-    product_context = _product_context_or_placeholder(project_id)
+    product_context = _product_context_or_placeholder(project_id, workspace=workspace)
 
     from shared.prompts import get_response_language_instruction
     language_instruction = get_response_language_instruction(response_language)
@@ -2870,8 +3365,9 @@ def _brief_author_section(brief: draft_intent.BriefDraft) -> str:
 
 
 @tracer.capture_method
-def suggest_document_brief(project_id: str, body: dict, *, category_scope: dict | None) -> dict:
-    """Draft a feature title + description for a PRD/PR-FAQ from project context.
+def suggest_document_brief(project_id: str, body: dict, *, category_scope: dict | None,
+                           workspace: WorkspaceScope | None) -> dict:
+    """Draft a feature title + description for a PRD/PR-FAQ from ``workspace``'s project context (3h-S8).
 
     A single fast LLM call (within API Gateway's 29s budget). Looks at the
     project's product context and a sample of its customer feedback, then
@@ -2884,15 +3380,11 @@ def suggest_document_brief(project_id: str, body: dict, *, category_scope: dict 
 
     from shared.converse import converse
 
-    project_data = get_project(project_id)
-    filters = (body or {}).get('filters') or project_data.get('project', {}).get('filters', {})
+    project_data = get_project(project_id, workspace=workspace, membership=None)
+    filters = _assist_filters(body, project_data.get('project', {}))
 
-    feedback_items = get_scoped_feedback_context(filters, FEEDBACK_LIMIT_BRIEF, category_scope)
-    labels = load_prompt_labels()
-    feedback_context = format_feedback_for_llm(feedback_items, labels)
-    feedback_stats = get_feedback_statistics(feedback_items, labels) if feedback_items else "(no feedback yet)"
-
-    product_context = _product_context_or_placeholder(project_id)
+    feedback_context, feedback_stats, product_context, sampled = _assist_prompt_inputs(
+        project_id, filters, FEEDBACK_LIMIT_BRIEF, category_scope, workspace=workspace)
 
     doc_type = (body or {}).get('doc_type', 'prd')  # pragma: no mutate  only ever compared with 'prfaq'; any other default behaves the same
     doc_label = 'PR-FAQ' if doc_type == 'prfaq' else 'PRD'
@@ -2920,7 +3412,7 @@ def suggest_document_brief(project_id: str, body: dict, *, category_scope: dict 
         _brief_author_section(brief)
         + f"PRODUCT CONTEXT:\n{product_context}\n\n"
         f"FEEDBACK STATISTICS:\n{feedback_stats}\n\n"
-        f"CUSTOMER FEEDBACK SAMPLE ({len(feedback_items)} reviews):\n{feedback_context or '(none)'}\n\n"
+        f"CUSTOMER FEEDBACK SAMPLE ({sampled} reviews):\n{feedback_context or '(none)'}\n\n"
         + (f"Improve the author's {doc_label} brief above." if brief.has_text
            else f"Propose one feature worth writing a {doc_label} for.")
     )
@@ -2942,8 +3434,9 @@ def suggest_document_brief(project_id: str, body: dict, *, category_scope: dict 
 
 
 @tracer.capture_method
-def suggest_research_questions(project_id: str, body: dict, *, category_scope: dict | None) -> dict:
-    """Suggest research questions tailored to this project's feedback + context.
+def suggest_research_questions(project_id: str, body: dict, *, category_scope: dict | None,
+                               workspace: WorkspaceScope | None) -> dict:
+    """Suggest research questions tailored to ``workspace``'s project's feedback + context (3h-S8).
 
     A single fast LLM call (well within API Gateway's 29s budget) that looks at
     the project's product context and a sample of its actual customer feedback,
@@ -2956,17 +3449,13 @@ def suggest_research_questions(project_id: str, body: dict, *, category_scope: d
 
     from shared.converse import converse
 
-    project_data = get_project(project_id)
+    project_data = get_project(project_id, workspace=workspace, membership=None)
     project = project_data.get('project', {})
-    filters = (body or {}).get('filters') or project.get('filters', {})
+    filters = _assist_filters(body, project)
 
     # Sample real feedback so suggestions are grounded in what was actually said.
-    feedback_items = get_scoped_feedback_context(filters, FEEDBACK_LIMIT_RESEARCH_SUGGEST, category_scope)
-    labels = load_prompt_labels()
-    feedback_context = format_feedback_for_llm(feedback_items, labels)
-    feedback_stats = get_feedback_statistics(feedback_items, labels) if feedback_items else "(no feedback yet)"
-
-    product_context = _product_context_or_placeholder(project_id)
+    feedback_context, feedback_stats, product_context, sampled = _assist_prompt_inputs(
+        project_id, filters, FEEDBACK_LIMIT_RESEARCH_SUGGEST, category_scope, workspace=workspace)
 
     response_language = (body or {}).get('response_language')
     from shared.prompts import get_response_language_instruction
@@ -2991,7 +3480,7 @@ def suggest_research_questions(project_id: str, body: dict, *, category_scope: d
     user_prompt = (
         f"PRODUCT CONTEXT:\n{product_context}\n\n"
         f"FEEDBACK STATISTICS:\n{feedback_stats}\n\n"
-        f"CUSTOMER FEEDBACK SAMPLE ({len(feedback_items)} reviews):\n{feedback_context or '(none)'}\n\n"
+        f"CUSTOMER FEEDBACK SAMPLE ({sampled} reviews):\n{feedback_context or '(none)'}\n\n"
         "Based on the above, propose 3 research questions worth running on this feedback."
     )
 
@@ -3019,12 +3508,38 @@ def suggest_research_questions(project_id: str, body: dict, *, category_scope: d
     return {'suggestions': cleaned[:3]}
 
 
+def _visible_feedback(category_scope: dict | None) -> Callable[[Sequence[str]], list[str]]:
+    """The review ids of ``category_scope`` (the caller's; None: every review) that exist, for a focus group's save."""
+    reader = persona_grounding.Reader(
+        projects_table=projects_table, feedback_table=feedback_table,
+        scope=category_access.scope_from_config(category_scope) or category_access.UNRESTRICTED,
+    )
+    return lambda ids: persona_grounding.visible_ids(reader, ids)
+
+
+#: A saved focus group's transcript (shared/focus_group_documents.py) has its cited reviews checked against the
+#: deployment's feedback, so it is not per workspace yet (with the personas' grounding, 3h's jobs slice): inside a
+#: workspace its save answers this 409 ``not_per_workspace_yet``, as a projects route not per workspace yet does
+#: (projects_handler.py ``not_per_workspace_yet``).
+FOCUS_GROUPS_NOT_PER_WORKSPACE: Final = 'Saving a focus group is not available inside a workspace yet.'
+
+
 @tracer.capture_method
-def create_document(project_id: str, body: dict, *, creator_sub: str = '') -> dict:
+def create_document(project_id: str, body: dict, *, creator_sub: str = '', category_scope: dict | None = None,
+                    workspace: WorkspaceScope | None) -> dict:
     """Create a custom document, or a hand-written PR/FAQ / PRD from a blank template.
 
     ``prfaq`` / ``prd`` join their series as a person's draft (shared/human_documents.py);
-    the route gates an autonomous caller first (shared/ai_writing.py).
+    the route gates an autonomous caller first (shared/ai_writing.py). A custom document may
+    start blank (``content`` absent or ``''``: the page's "New" opens an empty canvas, written
+    and saved there); it records its creator's ``created_by_sub`` like a hand-written one. A
+    ``focus_group`` is a saved focus group's transcript (shared/focus_group_documents.py):
+    always ``synthetic``, with its derivation of persona and document ids, and of the cited reviews
+    the saver may see (``category_scope``, the caller's as stored config; None reads unrestricted).
+    Written in ``workspace`` (the deployment's when None); a focus group's is refused there with the 409
+    ``not_per_workspace_yet`` (``FOCUS_GROUPS_NOT_PER_WORKSPACE``): its cited reviews are checked against the
+    deployment's
+    feedback.
     """
     if not projects_table:
         raise ConfigurationError('Projects table not configured')
@@ -3034,35 +3549,37 @@ def create_document(project_id: str, body: dict, *, creator_sub: str = '') -> di
     document_type = body.get('document_type', 'custom')
 
     if document_type in HUMAN_DOC_TYPES:
-        item = create_human_document(projects_table, project_id, document_type, body, creator_sub=creator_sub)
+        item = create_human_document(projects_table, project_id, document_type, body, creator_sub=creator_sub,
+                                     workspace=workspace)
         return {'success': True, 'document': item}
-    if document_type != 'custom':
+    if document_type == FOCUS_GROUP_TYPE and workspace is not None:
+        raise ConflictError(FOCUS_GROUPS_NOT_PER_WORKSPACE, code=NOT_PER_WORKSPACE_YET_CODE)
+    if document_type not in ('custom', FOCUS_GROUP_TYPE):
         raise ValidationError(
-            'Only custom, prfaq and prd documents can be created directly. Every other '
+            'Only custom, focus_group, prfaq and prd documents can be created directly. Every other '
             'managed or workflow document type must use its dedicated route.'
         )
-    if not content:
-        raise ValidationError('Content is required')
+    # A focus group's transcript (shared/focus_group_documents.py): synthetic, its derivation validated.
+    fields = (focus_group_fields(body, _visible_feedback(category_scope)) if document_type == FOCUS_GROUP_TYPE
+              else {'document_type': document_type, 'title': title, 'content': content})
+    if not isinstance(fields['content'], str):
+        raise ValidationError('content must be a string')
 
     now_dt = datetime.now(UTC)
     now = now_dt.isoformat()
 
     def build(doc_id: str) -> dict:
         return {
-            'pk': f'PROJECT#{project_id}',
-            'sk': f'DOC#{doc_id}',
-            'gsi1pk': f'PROJECT#{project_id}#DOCUMENTS',
-            'gsi1sk': now,
+            **document_keys(project_id, f'DOC#{doc_id}', now, workspace=workspace),
             'document_id': doc_id,
-            'document_type': document_type,
-            'title': title,
-            'content': content,
+            **fields,
             'created_at': now,
             'updated_at': now,
+            **({'created_by_sub': creator_sub} if creator_sub else {}),
         }
 
     item = create_counted_project_child(
-        projects_table, project_id, 'doc', build, now=now_dt,
+        projects_table, project_id, 'doc', build, now=now_dt, workspace=workspace,
     )
     return {'success': True, 'document': item}
 
@@ -3072,25 +3589,34 @@ def _is_prototype(document: dict) -> bool:
 
 
 def _refuse_decision_edit(document: dict) -> None:
-    """A decision's content is rendered from its fields: edit it through its own route."""
+    """A decision's content is rendered from its fields: edit it through its own route. A synthetic validation run
+    (7.68.00) is the personas' record of one run: never edited, so nothing it says can read as a tester's."""
     if document.get('document_type') == DECISION_DOCUMENT_TYPE:
         raise ValidationError(
             'Decision records are edited through PUT /projects/{id}/decisions/{document_id}.'
         )
+    if document.get('document_type') == VALIDATION_RUN_TYPE:
+        raise ValidationError('A synthetic validation run is not edited: run the personas again instead.')
 
 
 @tracer.capture_method
-def update_document(project_id: str, document_id: str, body: dict) -> dict:
+def update_document(project_id: str, document_id: str, body: dict, *,
+                    proposal: ProposalSave | None = None, workspace: WorkspaceScope | None) -> dict:
     """Save an edit as a NEW version; the previous content stays retrievable.
 
     A PRD / PR/FAQ edit is the next version of its series (a new document, like a
     regeneration); a research / custom edit keeps its id and saves what it replaces
-    as a revision. See ``shared.document_history``. Answers the saved document.
+    as a revision. See ``shared.document_history``. ``proposal``: the save names the
+    "Revise from comments" pass whose proposal it holds (``revise_job_id``); it is recorded
+    as a revise only when ``shared.document_revision.verify_saved_proposal`` says so (else
+    400), with the pass's model and prompt version. Answers the
+    saved document. Saved in ``workspace`` (the deployment's when None), a proposal's pass read there too (its job
+    row, the route's ``_project_job_row`` in the request's scope; since 3h-S8 part 3).
     """
     if not projects_table:
         raise ConfigurationError('Projects table not configured')
 
-    document = _source_document_item(project_id, document_id)
+    document = _source_document_item(project_id, document_id, workspace)
     _refuse_decision_edit(document)
     document_type = managed_document_type(document)
     title: str | None = None
@@ -3114,47 +3640,102 @@ def update_document(project_id: str, document_id: str, body: dict) -> dict:
             'Prototype content is stored in S3 and cannot be updated through '
             'generic document CRUD. Use the prototype revision workflow.'
         )
-    return edit_document(projects_table, project_id, document, body, now=now_iso(), title=title)
+    citable = citable_ids(document)
+    if citable is not None and isinstance(body.get('content'), str):
+        # (a saved focus group's edit cites only the reviews its lineage names, as its save: focus_group_documents)
+        body = {**body, 'content': cited_only(body['content'], citable)}
+    revise = None
+    # An unchanged save is edit_document's no-op, whatever pass it names.
+    if proposal is not None and not saves_nothing(document, body, title):
+        content = body.get('content') if isinstance(body.get('content'), str) else document.get('content') or ''
+        revise = verify_saved_proposal(proposal, project_id=project_id, document=document, content=str(content))
+    return edit_document(projects_table, project_id, document, body, now=now_iso(), title=title, revise=revise,
+                         workspace=workspace)
 
 
 @tracer.capture_method
-def get_document_versions(project_id: str, document_id: str) -> dict:
-    """The document's versions, newest first (content included, for open / compare)."""
+def get_document_versions(project_id: str, document_id: str, *, workspace: WorkspaceScope | None) -> dict:
+    """The document's versions (in ``workspace``), newest first (content included, for open / compare)."""
     if not projects_table:
         raise ConfigurationError('Projects table not configured')
-    return {'success': True, **list_document_versions(projects_table, project_id, _source_document_item(project_id, document_id))}
+    source = _source_document_item(project_id, document_id, workspace)
+    return {'success': True, **list_document_versions(projects_table, project_id, source, workspace=workspace)}
 
 
-def stored_document_type(project_id: str, document_id: str) -> str | None:
+def stored_document_type(project_id: str, document_id: str, *, workspace: WorkspaceScope | None) -> str | None:
     """The managed type (prd / prfaq / prototype) of a stored document, else None (404 when absent)."""
-    return managed_document_type(_source_document_item(project_id, document_id))
+    return managed_document_type(_source_document_item(project_id, document_id, workspace))
+
+
+def prototype_store(*, workspace: WorkspaceScope | None) -> PrototypeStore:
+    """Where this Lambda's prototype versions and drafts live in ``workspace`` (the pin forms are in the aggregates
+    table)."""
+    if not projects_table:
+        raise ConfigurationError('Projects table not configured')
+    pins_table = get_aggregates_table()
+    if not pins_table:
+        raise ConfigurationError('Aggregates table not configured')
+    # A workspace's pin forms claim their public lookup rows in voc-workspaces (the store refuses one without them).
+    lookups = configured_table(get_workspaces_table(), 'Workspaces') if workspace is not None else None
+    return PrototypeStore(table=projects_table, pins_table=pins_table, s3=get_s3_client(),
+                          bucket=os.environ.get('RAW_DATA_BUCKET', ''),
+                          api_base=os.environ.get(PIN_SUBMIT_API_BASE_ENV), workspace=workspace, lookups=lookups)
+
+
+def prototype_document(project_id: str, document_id: str, *, workspace: WorkspaceScope | None) -> dict:
+    """The ``PROTOTYPE#`` row ``document_id`` names in ``workspace``'s project; 404 for anything else (another
+    scope's row of the same ids included)."""
+    if not projects_table:
+        raise ConfigurationError('Projects table not configured')
+    return project_row(projects_table, project_id, f'PROTOTYPE#{document_id}', 'Prototype not found', workspace=workspace)
+
+
+def signed_prototype_document(item: dict, project_id: str, *, workspace: WorkspaceScope | None) -> dict:
+    """A prototype row as a route answers it: with the fresh signed URL the project read would mint (none in a
+    workspace until its prototypes are served, 3h-S7)."""
+    return _with_signed_prototype_url(dict(item), project_id, workspace=workspace)
 
 
 @tracer.capture_method
-def restore_document(project_id: str, document_id: str, version_id: str, body: dict) -> dict:
-    """Restore = a new version with an earlier version's content."""
+def restore_document(project_id: str, document_id: str, version_id: str, body: dict, *,
+                     actor: Mapping[str, str], workspace: WorkspaceScope | None) -> dict:
+    """Restore = a new version with an earlier version's content (in ``workspace``, the deployment's when None).
+
+    A prototype's is Back to vN (docs/prototype-builder.md): vN's HTML as a new version
+    with its own pin form (shared/prototype_versions.py; the pin forms live in the
+    aggregates table), recorded ``edited_by`` ``actor``, in ``workspace`` (its rows, its object under ``ws/{ws}/``
+    and its own pin form, since 3h-S7's part 2c).
+    """
     if not projects_table:
         raise ConfigurationError('Projects table not configured')
-    document = _source_document_item(project_id, document_id)
+    document = _source_document_item(project_id, document_id, workspace)
     _refuse_decision_edit(document)
+    if managed_document_type(document) == 'prototype':
+        answer = restore_prototype_version(prototype_store(workspace=workspace), project_id, document, version_id,
+                                           body, now=now_iso(), actor=actor)
+        # The SPA shows the answered row at once: it needs the fresh signed URL the project read would mint.
+        return {**answer, 'document': _with_signed_prototype_url(dict(answer['document']), project_id, workspace)}
     return restore_document_version(projects_table, project_id, document, version_id, body,
-                                    now=now_iso())
+                                    now=now_iso(), workspace=workspace)
 
 
 @tracer.capture_method
 def delete_document(
-    project_id: str, document_id: str, _attempt: int = 0, *, actor: Mapping[str, str] | None = None,
+    project_id: str, document_id: str, _attempt: int = 0, *, workspace: WorkspaceScope | None,
+    actor: Mapping[str, str] | None = None,
 ) -> dict:
-    """Delete one document without discarding version-allocation history.
+    """Delete one document of ``workspace``'s project (None: the deployment's) without discarding version-allocation
+    history.
 
-    An unmanaged document's saved revisions and a prototype's HTML (every version)
-    go with it; the delete is recorded and the documents that cited it say so
-    (``_after_document_deleted``).
+    An unmanaged document's saved revisions and a prototype's HTML (every version, ``workspace``'s object under
+    ``ws/{ws}/`` since 3h-S7's part 2b) go with it; the delete is recorded and the documents that cited it say so
+    (``_after_document_deleted``). A prototype's pin form stays, as the deployment's does (only the forms page
+    deletes one).
     """
     if not projects_table:
         raise ConfigurationError('Projects table not configured')
 
-    project_key = f'PROJECT#{project_id}'
+    project_key = project_pk(project_id, workspace=workspace)
     items = _query_partition_items(project_key)
     document = _require_document(next(
         (
@@ -3189,12 +3770,12 @@ def delete_document(
         # keeps surviving legacy siblings on their assigned versions. Counters
         # and assignment rows intentionally remain as allocation history.
         persist_legacy_document_versions(
-            projects_table, project_id, project_documents,
+            projects_table, project_id, project_documents, workspace=workspace,
         )
         allocation_id = document.get('version_allocation_id')
         if isinstance(allocation_id, str) and allocation_id:
             preserve_versioned_document_allocation(
-                projects_table, project_id, document,
+                projects_table, project_id, document, workspace=workspace,
             )
 
     try:
@@ -3256,7 +3837,7 @@ def delete_document(
         if not current or current.get('document_id') != document_id:
             raise NotFoundError('Document no longer exists') from error
         current_meta_response = projects_table.get_item(
-            Key=project_meta_key(project_id),
+            Key=project_meta_key(project_id, workspace=workspace),
             ConsistentRead=True,
         )
         current_meta = (
@@ -3272,25 +3853,26 @@ def delete_document(
             # migration is assignment/lease-idempotent and allocation-history
             # preservation is conditional winner-checked. Both have focused
             # replay tests in shared/test/test_document_versions.py.
-            return delete_document(project_id, document_id, _attempt + 1, actor=actor)
+            return delete_document(project_id, document_id, _attempt + 1, workspace=workspace, actor=actor)
         raise ServiceError(
             'Document could not be deleted because the project is being deleted '
             'or its document count changed repeatedly.'
         ) from error
 
     if not is_managed:
-        _delete_saved_revisions(project_id, document_id)
-    _after_document_deleted(project_id, document_id, sk, actor=actor, revisions=not is_managed)
+        _delete_saved_revisions(project_id, document_id, workspace=workspace)
+    _after_document_deleted(project_id, document_id, sk, actor=actor, revisions=not is_managed, workspace=workspace)
     return {'success': True}
 
 
-def _delete_prototype_html(project_id: str, document_id: str) -> None:
-    """Best effort: every version of a deleted prototype's HTML object."""
+def _delete_prototype_html(project_id: str, document_id: str, *, workspace: WorkspaceScope | None) -> None:
+    """Best effort: every version of a deleted prototype's HTML object, ``workspace``'s (under ``ws/{ws}/``)."""
     bucket = os.environ.get('RAW_DATA_BUCKET', '')
     if not bucket:
         return
     try:
-        refused = delete_every_version(get_s3_client(), bucket, prototype_s3_key(project_id, document_id), exact=True)
+        refused = delete_every_version(get_s3_client(), bucket,
+                                       prototype_s3_key(project_id, document_id, workspace=workspace), exact=True)
     except Exception:
         logger.exception('Could not delete the HTML of a deleted prototype',
                          extra={'project_id': project_id, 'document_id': document_id})
@@ -3300,25 +3882,28 @@ def _delete_prototype_html(project_id: str, document_id: str) -> None:
 
 def _after_document_deleted(
     project_id: str, document_id: str, sort_key: str, *, actor: Mapping[str, str] | None, revisions: bool,
+    workspace: WorkspaceScope | None,
 ) -> None:
-    """What follows a committed document delete: its prototype HTML, the record, the citing documents."""
+    """What follows a committed document delete: its prototype HTML (``workspace``'s object), the record (naming
+    ``workspace``), the citing documents (``workspace``'s)."""
     if sort_key.startswith('PROTOTYPE#'):
-        _delete_prototype_html(project_id, document_id)
-    target = {'project_id': project_id, 'document_id': document_id}
+        _delete_prototype_html(project_id, document_id, workspace=workspace)
+    target = delete_target(workspace, project_id=project_id, document_id=document_id)
     record_delete(projects_table, kind='document', target=target, actor=actor)
     if revisions:
         record_delete(projects_table, kind='document_revisions', target=target, actor=actor)
-    mark_citing_documents(projects_table, project_id, [DeletedSource('document', document_id)], deleted_at=now_iso())
+    mark_citing_documents(projects_table, project_id, [DeletedSource('document', document_id)], deleted_at=now_iso(),
+                          workspace=workspace)
 
 
-def _delete_saved_revisions(project_id: str, document_id: str) -> None:
+def _delete_saved_revisions(project_id: str, document_id: str, *, workspace: WorkspaceScope | None) -> None:
     """Best effort: an unmanaged document's earlier versions go with it.
 
     The document is already gone, so a failure only leaves revision rows that the
     project delete sweeps with the version partition; it must not fail this call.
     """
     try:
-        delete_document_revisions(projects_table, project_id, document_id)
+        delete_document_revisions(projects_table, project_id, document_id, workspace=workspace)
     except Exception:
         logger.exception('Could not delete the saved revisions of a deleted document',
                          extra={'project_id': project_id, 'document_id': document_id})
@@ -3333,14 +3918,17 @@ _DUPLICATE_DROPPED_FIELDS = frozenset({
     'pk', 'sk', 'gsi1pk', 'gsi1sk', 'document_id', 'title', 'base_title', 'version',
     'version_allocation_id', 'prototype_etag', 'prototype_version_id', 'prototype_url',
     'created_at', 'updated_at', 'job_id',
+    # A workspace version's own pin form id: a copy's row names none, as a deployment copy's never did, so its readers
+    # fall back to the deployment's ``pin_form_id`` of the copy's id.
+    PIN_FORM_FIELD,
 })
 _MANAGED_DUPLICATE_TYPES = {'PRD#': 'prd', 'PRFAQ#': 'prfaq', 'PROTOTYPE#': 'prototype'}
 
 
-def _source_document_item(project_id: str, document_id: str) -> dict:
-    sk = _stored_document_sort_key(_find_document(project_id, document_id))
+def _source_document_item(project_id: str, document_id: str, workspace: WorkspaceScope | None) -> dict:
+    sk = _stored_document_sort_key(_find_document(project_id, document_id, workspace))
     item = projects_table.get_item(
-        Key={'pk': f'PROJECT#{project_id}', 'sk': sk}, ConsistentRead=True,
+        Key={'pk': project_pk(project_id, workspace=workspace), 'sk': sk}, ConsistentRead=True,
     ).get('Item')
     if not isinstance(item, dict) or item.get('document_id') != document_id:
         raise NotFoundError('Document not found')
@@ -3348,16 +3936,17 @@ def _source_document_item(project_id: str, document_id: str) -> dict:
 
 
 def _copy_prototype_html(source_project: str, source_doc: str,
-                         target_project: str, target_doc: str) -> dict[str, str]:
-    """Copy the prototype HTML object; the copy is a new object, the source is untouched."""
+                         target_project: str, target_doc: str, *, workspace: WorkspaceScope | None) -> dict[str, str]:
+    """Copy the prototype HTML object within ``workspace`` (both keys its own, under ``ws/{ws}/`` in a workspace); the
+    copy is a new object, the source is untouched."""
     bucket = os.environ.get('RAW_DATA_BUCKET', '')
     if not bucket:
         raise ConfigurationError('Prototype storage not configured')
     try:
         response = get_s3_client().copy_object(
             Bucket=bucket,
-            Key=prototype_s3_key(target_project, target_doc),
-            CopySource={'Bucket': bucket, 'Key': prototype_s3_key(source_project, source_doc)},
+            Key=prototype_s3_key(target_project, target_doc, workspace=workspace),
+            CopySource={'Bucket': bucket, 'Key': prototype_s3_key(source_project, source_doc, workspace=workspace)},
             ContentType='text/html; charset=utf-8',
             MetadataDirective='REPLACE',
         )
@@ -3382,28 +3971,29 @@ def _duplicate_summary(item: dict, target_project_id: str) -> dict:
 
 
 @tracer.capture_method
-def duplicate_document(project_id: str, document_id: str, target_project_id: str) -> dict:
-    """Copy one document into ``target_project_id``.
+def duplicate_document(project_id: str, document_id: str, target_project_id: str, *,
+                       workspace: WorkspaceScope | None) -> dict:
+    """Copy one document into ``target_project_id``, both projects of ``workspace`` (the deployment's when None).
 
     Access (edit on BOTH projects) is the route's job. The copy is idempotent:
     the target id derives from (source project, document, target), so a retry —
     or an agent re-running the same step — returns the existing copy instead of
     a second one. Managed types (PRD, PR/FAQ, prototype) join the target's
     version series for their title; the prototype HTML is copied to the
-    target's own S3 key. The source document is never modified.
+    target's own S3 key (``workspace``'s, under ``ws/{ws}/``, since 3h-S7's
+    part 2c). The source document is never modified.
     """
     if not projects_table:
         raise ConfigurationError('Projects table not configured')
     if target_project_id == project_id:
         raise ValidationError('target_project_id must name a different project')
-    source = _source_document_item(project_id, document_id)
+    source = _source_document_item(project_id, document_id, workspace)
     sk = str(source['sk'])
     allocation_id = f'duplicate:{project_id}:{document_id}'
     now = now_iso()
     fields = {key: value for key, value in source.items() if key not in _DUPLICATE_DROPPED_FIELDS}
     fields.update({
-        'gsi1pk': f'PROJECT#{target_project_id}#DOCUMENTS',
-        'gsi1sk': now,
+        **document_listing(target_project_id, now, workspace=workspace),
         'created_at': now,
         'updated_at': now,
         'duplicated_from': {'project_id': project_id, 'document_id': document_id},
@@ -3416,14 +4006,15 @@ def duplicate_document(project_id: str, document_id: str, target_project_id: str
         title, _ = split_versioned_title(source.get('base_title') or source.get('title') or 'Untitled')
         if managed_type == 'prototype':
             existing = get_versioned_document_by_allocation(
-                projects_table, target_project_id, 'prototype', allocation_id,
+                projects_table, target_project_id, 'prototype', allocation_id, workspace=workspace,
             )
             if existing is not None:
                 return {'success': True, 'document': _duplicate_summary(existing, target_project_id)}
             target_doc = versioned_document_id(target_project_id, 'prototype', allocation_id)
-            fields.update(_copy_prototype_html(project_id, document_id, target_project_id, target_doc))
+            fields.update(_copy_prototype_html(project_id, document_id, target_project_id, target_doc,
+                                               workspace=workspace))
         item = persist_versioned_document(
-            projects_table, target_project_id, managed_type, title, allocation_id, fields,
+            projects_table, target_project_id, managed_type, title, allocation_id, fields, workspace=workspace,
         )
         return {'success': True, 'document': _duplicate_summary(item, target_project_id)}
 
@@ -3432,13 +4023,14 @@ def duplicate_document(project_id: str, document_id: str, target_project_id: str
     new_id = f'dup_{digest}'
     item = {
         **fields,
-        'pk': f'PROJECT#{target_project_id}',
+        'pk': project_pk(target_project_id, workspace=workspace),
         'sk': f'{prefix}{new_id}',
         'document_id': new_id,
         'title': source.get('title') or 'Untitled',
     }
     try:
-        put_project_item_and_increment(projects_table, target_project_id, item, 'document_count')
+        put_project_item_and_increment(projects_table, target_project_id, item, 'document_count',
+                                       workspace=workspace)
     except ClientError as error:
         if error.response.get('Error', {}).get('Code') != 'TransactionCanceledException':
             raise
@@ -3452,8 +4044,8 @@ def duplicate_document(project_id: str, document_id: str, target_project_id: str
 
 
 @tracer.capture_method
-def update_persona(project_id: str, persona_id: str, body: dict) -> dict:
-    """Update a persona with support for all 8 sections."""
+def update_persona(project_id: str, persona_id: str, body: dict, *, workspace: WorkspaceScope | None) -> dict:
+    """Update a persona (of the project in ``workspace``) with support for all 8 sections."""
     if not projects_table:
         raise ConfigurationError('Projects table not configured')
 
@@ -3473,8 +4065,11 @@ def update_persona(project_id: str, persona_id: str, body: dict) -> dict:
         'name', 'tagline', 'confidence',
         'identity', 'goals_motivations', 'pain_points', 'behaviors',
         'context_environment', 'quotes', 'scenario', 'research_notes',
-        'avatar_url', 'avatar_prompt',
+        'avatar_url', 'avatar_prompt', 'voice_id',
     ]
+    # The voice it speaks with in a voice session (7.69.00): one of the model's voices, or null for its default.
+    if 'voice_id' in body:
+        body['voice_id'] = validated_voice_id(body['voice_id'])
 
     for field in updatable_fields:
         if field in body:
@@ -3484,7 +4079,7 @@ def update_persona(project_id: str, persona_id: str, body: dict) -> dict:
             expr_values[f':{field}'] = body[field]
 
     update_params = {
-        'Key': {'pk': f'PROJECT#{project_id}', 'sk': f'PERSONA#{persona_id}'},
+        'Key': {'pk': project_pk(project_id, workspace=workspace), 'sk': f'PERSONA#{persona_id}'},
         'UpdateExpression': update_expr,
         'ConditionExpression': 'attribute_exists(pk) AND attribute_exists(sk)',
         'ExpressionAttributeValues': expr_values,
@@ -3495,14 +4090,15 @@ def update_persona(project_id: str, persona_id: str, body: dict) -> dict:
     try:
         projects_table.update_item(**update_params)
     except Exception as e:
+        _refuse_a_missing_persona(e)
         logger.exception(f"Failed to update persona: {e}")
         raise ServiceError('Failed to update persona') from e
     return {'success': True}
 
 
 @tracer.capture_method
-def add_persona_note(project_id: str, persona_id: str, body: dict) -> dict:
-    """Add a research note to a persona."""
+def add_persona_note(project_id: str, persona_id: str, body: dict, *, workspace: WorkspaceScope | None) -> dict:
+    """Add a research note to a persona (of the project in ``workspace``)."""
     if not projects_table:
         raise ConfigurationError('Projects table not configured')
 
@@ -3525,7 +4121,7 @@ def add_persona_note(project_id: str, persona_id: str, body: dict) -> dict:
 
     try:
         projects_table.update_item(
-            Key={'pk': f'PROJECT#{project_id}', 'sk': f'PERSONA#{persona_id}'},
+            Key={'pk': project_pk(project_id, workspace=workspace), 'sk': f'PERSONA#{persona_id}'},
             UpdateExpression='SET research_notes = list_append(if_not_exists(research_notes, :empty), :note), updated_at = :now',
             ConditionExpression='attribute_exists(pk) AND attribute_exists(sk)',
             ExpressionAttributeValues={
@@ -3535,12 +4131,14 @@ def add_persona_note(project_id: str, persona_id: str, body: dict) -> dict:
             }
         )
     except Exception as e:
+        _refuse_a_missing_persona(e)
         logger.exception(f"Failed to add persona note: {e}")
         raise ServiceError('Failed to add note') from e
     return {'success': True, 'note': new_note}
 
 
-def set_persona_protection(project_id: str, persona_id: str, body: dict) -> dict:
+def set_persona_protection(project_id: str, persona_id: str, body: dict, *,
+                           workspace: WorkspaceScope | None) -> dict:
     """``PUT /projects/{id}/personas/{pid}/protection``: a protected persona survives a replace run.
 
     ``protected`` must be a real boolean: ``"false"`` read as truthy would protect a persona the
@@ -3550,28 +4148,30 @@ def set_persona_protection(project_id: str, persona_id: str, body: dict) -> dict
     protected = body.get('protected')
     if not isinstance(protected, bool):
         raise ValidationError('protected must be true or false')
-    persona_replace.set_protection(projects_table, project_id, persona_id, protected, now_iso())
+    persona_replace.set_protection(projects_table, project_id, persona_id, protected, now_iso(), workspace=workspace)
     return {'success': True, 'persona_id': persona_id, 'protected': protected}
 
 
-def require_persona(project_id: str, persona_id: str) -> None:
-    """404 unless the persona exists: the regenerate route's check before its assist job starts."""
+def require_persona(project_id: str, persona_id: str, *, workspace: WorkspaceScope | None) -> None:
+    """404 unless the persona exists (in ``workspace``): the regenerate route's check before its assist job starts."""
     if not projects_table:
         raise ConfigurationError('Projects table not configured')
-    _stored_persona(project_id, persona_id)
+    _stored_persona(project_id, persona_id, workspace)
 
 
 @tracer.capture_method
-def regenerate_persona_avatar(project_id: str, persona_id: str) -> dict:
-    """Regenerate the avatar for a persona (the assist worker's work; the route only checks and starts)."""
+def regenerate_persona_avatar(project_id: str, persona_id: str, *, workspace: WorkspaceScope | None) -> dict:
+    """Regenerate the avatar for a persona (the assist worker's work; the route only checks and starts), in its job's
+    ``workspace`` (3h-S6; None the deployment's): the persona read, the new image under that scope's avatar prefix,
+    the row's update, the superseded images' sweep and the signed URL are all that scope's."""
     if not projects_table:
         raise ConfigurationError('Projects table not configured')
 
-    item = _stored_persona(project_id, persona_id)
+    item = _stored_persona(project_id, persona_id, workspace)
 
     # Generate new avatar, stamping the owner: a regeneration also re-stamps an
     # object written before ownership was recorded.
-    avatar_result = generate_persona_avatar(item, project_id=project_id)
+    avatar_result = generate_persona_avatar(item, project_id=project_id, workspace=workspace)
 
     if not avatar_result.get('avatar_url'):
         raise _avatar_job_error(avatar_result.get('failure'))
@@ -3580,8 +4180,9 @@ def regenerate_persona_avatar(project_id: str, persona_id: str) -> dict:
     # serve the previous one), then sweep the images it no longer names.
     now = now_iso()
     projects_table.update_item(
-        Key={'pk': f'PROJECT#{project_id}', 'sk': f'PERSONA#{persona_id}'},
-        UpdateExpression='SET avatar_url = :url, avatar_prompt = :prompt, updated_at = :now',
+        Key={'pk': project_pk(project_id, workspace=workspace), 'sk': f'PERSONA#{persona_id}'},
+        # (an avatar made: the persona no longer says it could not be)
+        UpdateExpression='SET avatar_url = :url, avatar_prompt = :prompt, updated_at = :now REMOVE avatar_failed',
         ConditionExpression='attribute_exists(pk) AND attribute_exists(sk)',
         ExpressionAttributeValues={
             ':url': avatar_result['avatar_url'],
@@ -3589,13 +4190,14 @@ def regenerate_persona_avatar(project_id: str, persona_id: str) -> dict:
             ':now': now
         }
     )
-    _sweep_superseded_avatar(project_id, persona_id, item.get('avatar_url'), avatar_result['avatar_url'])
+    _sweep_superseded_avatar(project_id, persona_id, item.get('avatar_url'), avatar_result['avatar_url'],
+                             workspace=workspace)
 
     # Signed for the browser, like every persona read: the stored `s3://` URI is
     # not loadable, and the SPA shows the new image straight from this answer.
     return {
         'success': True,
-        'avatar_url': get_avatar_cdn_url(avatar_result['avatar_url']),
+        'avatar_url': get_avatar_cdn_url(avatar_result['avatar_url'], workspace=workspace),
         'avatar_prompt': avatar_result['avatar_prompt']
     }
 
@@ -3614,15 +4216,17 @@ def _avatar_job_error(failure: object) -> ApiError:
     return ServiceError('Avatar generation failed')
 
 
-def _sweep_superseded_avatar(project_id: str, persona_id: str, previous_url: object, current_url: str) -> None:
-    """Best effort: remove the persona's earlier images now that ``current_url`` is saved."""
+def _sweep_superseded_avatar(project_id: str, persona_id: str, previous_url: object, current_url: str, *,
+                             workspace: WorkspaceScope | None) -> None:
+    """Best effort: remove the persona's earlier images now that ``current_url`` is saved, only keys under
+    ``workspace``'s avatar prefix (``avatar_key_from_uri`` refuses any other)."""
     bucket = os.environ.get('RAW_DATA_BUCKET', '')
-    keep = avatar_key_from_uri(current_url, bucket) if bucket else None
+    keep = avatar_key_from_uri(current_url, bucket, workspace=workspace) if bucket else None
     if keep is None:
         return
     delete_superseded_avatars(
         get_s3_client(), bucket, persona_id, keep=keep, project_id=project_id,
-        previous_key=avatar_key_from_uri(previous_url, bucket),
+        previous_key=avatar_key_from_uri(previous_url, bucket, workspace=workspace), workspace=workspace,
     )
 
 
@@ -3631,7 +4235,7 @@ _PERSONA_DELETE_COUNTER_INDEX = 1
 
 
 def _persona_delete_transaction(
-    table_name: str, project_id: str, persona_id: str, now: str, *, floor: bool,
+    table_name: str, project_id: str, persona_id: str, now: str, *, floor: bool, workspace: WorkspaceScope | None,
 ) -> list[dict]:
     """Delete one persona and move the project's ``persona_count`` with it.
 
@@ -3653,7 +4257,7 @@ def _persona_delete_transaction(
             'Delete': {
                 'TableName': table_name,
                 'Key': {
-                    'pk': f'PROJECT#{project_id}',
+                    'pk': project_pk(project_id, workspace=workspace),
                     'sk': f'PERSONA#{persona_id}',
                 },
                 'ConditionExpression': (
@@ -3664,7 +4268,7 @@ def _persona_delete_transaction(
         {
             'Update': {
                 'TableName': table_name,
-                'Key': project_meta_key(project_id),
+                'Key': project_meta_key(project_id, workspace=workspace),
                 'UpdateExpression': update_expression,
                 'ConditionExpression': (
                     f'{PROJECT_WRITABLE_CONDITION} AND {counter_condition}'
@@ -3685,31 +4289,31 @@ def _persona_delete_transaction(
 def _only_the_counter_refused(error: Exception) -> bool:
     """True when a cancelled persona delete failed on the counter guard alone.
 
-    The persona row's own condition passed (``None``), so the persona exists and
-    only the project update refused: a drifted counter, or a project that is
-    being deleted. The floor write re-checks writability, so retrying it is safe
-    in both cases. Anything unreadable answers False and is reported as is.
+    The persona row's own entry was fine (``None`` in ``cancellation_codes``), so
+    the persona exists and only the project update refused: a drifted counter, or
+    a project that is being deleted. The floor write re-checks writability, so
+    retrying it is safe in both cases. Anything else (another error, too few
+    entries, any other code) answers False and is reported as is.
     """
-    if not isinstance(error, ClientError):
-        return False
-    if error.response.get('Error', {}).get('Code') != 'TransactionCanceledException':
-        return False
-    reasons = error.response.get('CancellationReasons')
-    if not isinstance(reasons, list) or len(reasons) <= _PERSONA_DELETE_COUNTER_INDEX:
-        return False
-    codes = [reason.get('Code') for reason in reasons]
-    return codes[0] == 'None' and codes[_PERSONA_DELETE_COUNTER_INDEX] == 'ConditionalCheckFailed'
+    codes = cancellation_codes(error)
+    return (codes[:1] == [None] and len(codes) > _PERSONA_DELETE_COUNTER_INDEX
+            and codes[_PERSONA_DELETE_COUNTER_INDEX] == CONDITION_FAILED)
 
 
-def _persona_name(project_id: str, persona_id: str) -> str | None:
-    """The persona's name (a fictional archetype), read before a delete; None when unreadable."""
+def _persona_name(project_id: str, persona_id: str, *, workspace: WorkspaceScope | None) -> str | None:
+    """The persona's name (a fictional archetype), read before a delete; None when unreadable (the delete goes on, its
+    transaction decides). A read that finds no persona is the persona's 404, so the delete writes nothing."""
     try:
         response = projects_table.get_item(
-            Key={'pk': f'PROJECT#{project_id}', 'sk': f'PERSONA#{persona_id}'},
-            ProjectionExpression='#name', ExpressionAttributeNames={'#name': 'name'},
+            Key={'pk': project_pk(project_id, workspace=workspace), 'sk': f'PERSONA#{persona_id}'},
+            # sk too: every row has one, so a persona without a name still reads as there; strongly, so one written
+            # a moment ago is never refused as missing (the 404 below stops the delete).
+            ProjectionExpression='#name, sk', ExpressionAttributeNames={'#name': 'name'}, ConsistentRead=True,
         )
     except ClientError:
         return None
+    if isinstance(response, dict) and not response.get('Item'):
+        raise NotFoundError('Persona not found')
     item = response.get('Item') if isinstance(response, dict) else None
     name = item.get('name') if isinstance(item, dict) else None
     return name if isinstance(name, str) and name else None
@@ -3717,35 +4321,40 @@ def _persona_name(project_id: str, persona_id: str) -> str | None:
 
 def _after_personas_deleted(
     project_id: str, deleted: list[DeletedSource], *, kind: str, actor: Mapping[str, str] | None,
+    workspace: WorkspaceScope | None,
 ) -> None:
-    """Record each persona delete and mark the documents that cited one (``shared.deleted_sources``)."""
+    """Record each persona delete (naming ``workspace``) and mark ``workspace``'s documents that cited one
+    (``shared.deleted_sources``)."""
     if not deleted:
         return
     now = now_iso()
     for source in deleted:
         record_delete(projects_table, kind=kind,
-                      target={'project_id': project_id, 'persona_id': source.id}, actor=actor)
-    mark_citing_documents(projects_table, project_id, deleted, deleted_at=now)
+                      target=delete_target(workspace, project_id=project_id, persona_id=source.id), actor=actor)
+    mark_citing_documents(projects_table, project_id, deleted, deleted_at=now, workspace=workspace)
 
 
 @tracer.capture_method
-def delete_persona(project_id: str, persona_id: str, *, actor: Mapping[str, str] | None = None) -> dict:
-    """Delete a persona, keeping the project's ``persona_count`` at zero or above.
+def delete_persona(project_id: str, persona_id: str, *, workspace: WorkspaceScope | None,
+                   actor: Mapping[str, str] | None = None) -> dict:
+    """Delete a persona of ``workspace``'s project (None: the deployment's), keeping the project's ``persona_count``
+    at zero or above.
 
-    Its avatar objects go (every version), the delete is recorded, and the documents
-    that were written from it gain a ``deleted_sources`` entry.
+    Its avatar objects go (every version, under the scope's avatar prefix), the delete is recorded, and the documents
+    that were written from it gain a ``deleted_sources`` entry. A persona the project does not hold is its 404
+    ("Persona not found", as the read answers), before any write.
     """
     if not projects_table:
         raise ConfigurationError('Projects table not configured')
 
-    name = _persona_name(project_id, persona_id)
+    name = _persona_name(project_id, persona_id, workspace=workspace)
     try:
         now = now_iso()
         table_name = projects_table_name(projects_table)
         transact = projects_table.meta.client.transact_write_items
         try:
             transact(TransactItems=_persona_delete_transaction(
-                table_name, project_id, persona_id, now, floor=False,
+                table_name, project_id, persona_id, now, floor=False, workspace=workspace,
             ))
         except ClientError as error:
             if not _only_the_counter_refused(error):
@@ -3755,20 +4364,22 @@ def delete_persona(project_id: str, persona_id: str, *, actor: Mapping[str, str]
                 extra={'project_id': project_id},
             )
             transact(TransactItems=_persona_delete_transaction(
-                table_name, project_id, persona_id, now, floor=True,
+                table_name, project_id, persona_id, now, floor=True, workspace=workspace,
             ))
 
     except Exception as e:
         logger.exception(f"Failed to delete persona: {e}")
         raise ServiceError('Failed to delete persona') from e
-    _sweep_removed_persona_avatars(project_id, [persona_id])
+    _sweep_removed_persona_avatars(project_id, [persona_id], workspace=workspace)
     kind = 'company_persona' if is_company_container(project_id) else 'persona'
-    _after_personas_deleted(project_id, [DeletedSource('persona', persona_id, name)], kind=kind, actor=actor)
+    _after_personas_deleted(project_id, [DeletedSource('persona', persona_id, name)], kind=kind, actor=actor,
+                            workspace=workspace)
     return {'success': True}
 
 
 @tracer.capture_method
-def run_research(project_id: str, body: dict, *, category_scope: dict | None) -> dict:
+def run_research(project_id: str, body: dict, *, category_scope: dict | None,
+                 workspace: WorkspaceScope | None) -> dict:
     """Run deep research analysis on feedback data.
 
     FALLBACK PATH ONLY. ``projects_handler.py`` prefers the Step Functions
@@ -3784,6 +4395,9 @@ def run_research(project_id: str, body: dict, *, category_scope: dict | None) ->
     unset (local runs and tests), and a synchronous three-step chain behind the
     29 s API Gateway limit could not use a bigger budget anyway. It shares the
     saved-title format with the Step Functions path (``research_document_title``).
+
+    ``workspace``: the request's (None: the deployment's; 3h-S8 part 5): the project, its feedback and labels are read
+    there and the report is saved and counted there.
     """
     if not projects_table:
         raise ConfigurationError('Projects table not configured')
@@ -3794,27 +4408,31 @@ def run_research(project_id: str, body: dict, *, category_scope: dict | None) ->
     skipped_note = f"\n{fallback_skipped_note(body.get('response_language'))}\n" if skipped_requests else ''
 
     # Get project data - exceptions will propagate
-    project_data = get_project(project_id)
+    project_data = get_project(project_id, workspace=workspace, membership=None)
 
     # Use filters from request body, fallback to project filters. date_basis is
     # carried either way: it decides WHICH dates the window applies to, and the
     # Step Functions path already honours it (#258).
     date_basis = validate_date_basis(body.get('date_basis'))
     filters = feedback_filters_from_body(body)
-    # If no filters provided, use project defaults
+    # If no filters provided, use project defaults, but never their window: the request's (the route's stored one) is
+    # kept, as the Step Functions path reads it (7.618.00); date_basis is the request's either way. The saved lists
+    # are checked as a save checks them (saved_project_filters, 7.619.00).
     if not any([filters['sources'], filters['categories'], filters['sentiments']]):
-        filters = project_data.get('project', {}).get('filters', filters)
+        saved = saved_project_filters(project_data.get('project', {}).get('filters', filters))
+        filters = {**saved, 'days': filters['days']}
     filters = {**filters, 'date_basis': date_basis}
 
     # Get feedback for research - this is the PRIMARY data source
     logger.info("Fetching research feedback", extra={'filters': filters_log_summary(filters)})
-    feedback_items = get_scoped_feedback_context(filters, FEEDBACK_LIMIT_RESEARCH, category_scope)
+    feedback_items = get_scoped_feedback_context(filters, FEEDBACK_LIMIT_RESEARCH, category_scope,
+                                                 workspace=workspace)
     logger.info(f"Found {len(feedback_items)} feedback items for research")
 
     if not feedback_items:
         raise ValidationError(RESEARCH_NO_FEEDBACK_MESSAGE)
 
-    labels = load_prompt_labels()
+    labels = load_prompt_labels(workspace=workspace)
     feedback_context = format_feedback_for_llm(feedback_items, labels)
     feedback_stats = get_feedback_statistics(feedback_items, labels)
 
@@ -3839,7 +4457,7 @@ def run_research(project_id: str, body: dict, *, category_scope: dict | None) ->
 
 **Generated:** {now[:10]}
 **Feedback Analyzed:** {len(feedback_items)} items
-**Filters:** Sources: {', '.join(filters.get('sources', [])) or 'All'} | Categories: {', '.join(filters.get('categories', [])) or 'All'} | Sentiments: {', '.join(filters.get('sentiments', [])) or 'All'} | Days: {filters.get('days', 30)} | Date basis: {date_basis}
+**Filters:** Sources: {', '.join(filters.get('sources', [])) or 'All'} | Categories: {', '.join(filters.get('categories', [])) or 'All'} | Sentiments: {', '.join(filters.get('sentiments', [])) or 'All'} | Days: {filters.get('days', RESEARCH_FEEDBACK_DAYS)} | Date basis: {date_basis}
 {skipped_note}
 ---
 
@@ -3875,10 +4493,7 @@ def run_research(project_id: str, body: dict, *, category_scope: dict | None) ->
 
         def build(research_id: str) -> dict:
             return {
-                'pk': f'PROJECT#{project_id}',
-                'sk': f'RESEARCH#{research_id}',
-                'gsi1pk': f'PROJECT#{project_id}#DOCUMENTS',
-                'gsi1sk': now,
+                **document_keys(project_id, f'RESEARCH#{research_id}', now, workspace=workspace),
                 'document_id': research_id,
                 'document_type': 'research',
                 'title': research_document_title(body.get('title'), research_question, now_dt),
@@ -3891,7 +4506,7 @@ def run_research(project_id: str, body: dict, *, category_scope: dict | None) ->
 
         logger.info(f"Saving research document, content size: {len(full_report)} chars, feedback items: {len(feedback_items)}")
         item = create_counted_project_child(
-            projects_table, project_id, 'research', build, now=now_dt,
+            projects_table, project_id, 'research', build, now=now_dt, workspace=workspace,
         )
 
     except Exception as e:
@@ -3950,12 +4565,12 @@ def _member_limit_error() -> ValidationError:
 
 
 @tracer.capture_method
-def read_project_meta(project_id: str) -> dict:
-    """Strongly consistent META read; missing or tombstoned -> 404."""
+def read_project_meta(project_id: str, *, workspace: WorkspaceScope | None) -> dict:
+    """Strongly consistent META read (in ``workspace``); missing or tombstoned -> 404."""
     if not projects_table:
         raise ConfigurationError('Projects table not configured')
     response = projects_table.get_item(
-        Key=project_meta_key(project_id), ConsistentRead=True,
+        Key=project_meta_key(project_id, workspace=workspace), ConsistentRead=True,
     )
     meta = response.get('Item') if isinstance(response, dict) else None
     if not isinstance(meta, dict) or is_project_tombstone(meta):
@@ -3967,12 +4582,13 @@ def _guarded_meta_update(
     project_id: str,
     update_expression: str,
     *,
+    workspace: WorkspaceScope | None,
     condition: str = '',
     names: dict | None = None,
     values: dict | None = None,
     return_values: str = 'NONE',
 ) -> dict:
-    """update_item on META under PROJECT_WRITABLE_CONDITION (+ ``condition``).
+    """update_item on META (in ``workspace``) under PROJECT_WRITABLE_CONDITION (+ ``condition``).
 
     Lets ClientError (including ConditionalCheckFailedException) propagate so
     each caller can classify its own failure.
@@ -3981,7 +4597,7 @@ def _guarded_meta_update(
     if condition:
         full_condition = f'({full_condition}) AND ({condition})'
     params = {
-        'Key': project_meta_key(project_id),
+        'Key': project_meta_key(project_id, workspace=workspace),
         'UpdateExpression': update_expression,
         'ConditionExpression': full_condition,
         'ExpressionAttributeNames': {**PROJECT_WRITABLE_ATTRIBUTE_NAMES, **(names or {})},
@@ -3991,7 +4607,7 @@ def _guarded_meta_update(
     return projects_table.update_item(**params)
 
 
-def _ensure_members_map(project_id: str, meta: dict) -> None:
+def _ensure_members_map(project_id: str, meta: dict, workspace: WorkspaceScope | None) -> None:
     """Legacy META has no ``members`` map, and `SET members.#sub` needs one."""
     if isinstance(meta.get('members'), dict):
         return
@@ -3999,6 +4615,7 @@ def _ensure_members_map(project_id: str, meta: dict) -> None:
         _guarded_meta_update(
             project_id,
             'SET #members = :empty',
+            workspace=workspace,
             condition='attribute_not_exists(#members)',
             names={'#members': 'members'},
             values={':empty': {}},
@@ -4008,7 +4625,7 @@ def _ensure_members_map(project_id: str, meta: dict) -> None:
             raise
         # Either a concurrent writer created the map (fine) or the project is
         # gone; the re-read distinguishes the two.
-        read_project_meta(project_id)
+        read_project_meta(project_id, workspace=workspace)
 
 
 # --------------------------------------------
@@ -4016,7 +4633,8 @@ def _ensure_members_map(project_id: str, meta: dict) -> None:
 # --------------------------------------------
 
 @tracer.capture_method
-def set_project_visibility(project_id: str, body: object) -> dict:
+def set_project_visibility(project_id: str, body: object, *, workspace: WorkspaceScope | None) -> dict:
+    """``public`` (in a workspace: every member of the workspace) or ``private``, on the project in ``workspace``."""
     if not isinstance(body, dict):
         raise ValidationError('Request body must be a JSON object')
     visibility = _validated_visibility(body.get('visibility'))
@@ -4024,6 +4642,7 @@ def set_project_visibility(project_id: str, body: object) -> dict:
         _guarded_meta_update(
             project_id,
             'SET #visibility = :visibility, updated_at = :now',
+            workspace=workspace,
             names={'#visibility': 'visibility'},
             values={':visibility': visibility, ':now': now_iso()},
         )
@@ -4096,11 +4715,30 @@ def _resolve_user(sub: str) -> dict:
     return users[0]
 
 
+#: Who a workspace's project can have as a member or an owner: that workspace's current members only (the gate would
+#: give anyone else nothing there).
+NOT_A_WORKSPACE_MEMBER = 'Only a member of this workspace can be added to its projects'
+
+
+def _require_workspace_member(sub: str, workspace: WorkspaceScope | None) -> None:
+    """400 unless ``sub`` is a current member of ``workspace`` (their ``MEMBER#`` row, read strongly consistent);
+    nothing to check for the deployment's project."""
+    if workspace is not None and not is_workspace_member(workspace, sub):
+        raise ValidationError(NOT_A_WORKSPACE_MEMBER)
+
+
 @tracer.capture_method
-def search_member_candidates(project_id: str, query: object) -> dict:
+def search_member_candidates(project_id: str, query: object, *, workspace: WorkspaceScope | None) -> dict:
     """Enabled users matching ``query`` by username or email prefix.
 
-    Excludes the owner and existing members, so every row is invitable.
+    Excludes the owner and existing members, so every row is invitable. For a
+    workspace's project only that workspace's current members are listed: of
+    the directory's matches (its first page of ``MAX_CANDIDATE_RESULTS`` per
+    search, as for the deployment), the workspace's status is read once and
+    each match's ``MEMBER#`` row once (at most 1 + 2 x ``MAX_CANDIDATE_RESULTS``
+    reads, strongly consistent), so every row can be added there too. A member
+    the directory's first page does not reach is not listed (a narrower search
+    finds them).
     """
     prefix = _validated_filter_value(
         query if query is not None else '', 'q', MAX_CANDIDATE_QUERY_LENGTH,
@@ -4113,7 +4751,7 @@ def search_member_candidates(project_id: str, query: object) -> dict:
         raise ValidationError(
             f'Type at least {MIN_CANDIDATE_QUERY_LENGTH} characters to search for people'
         )
-    meta = read_project_meta(project_id)
+    meta = read_project_meta(project_id, workspace=workspace)
     excluded = set(project_access.project_members(meta))
     owner = meta.get('owner_sub')
     if isinstance(owner, str):
@@ -4128,6 +4766,9 @@ def search_member_candidates(project_id: str, query: object) -> dict:
     for user in found:
         if user['sub'] not in excluded and user['sub'] not in users:
             users[user['sub']] = user
+    if workspace is not None:
+        members = workspace_members(workspace, users)
+        users = {sub: user for sub, user in users.items() if sub in members}
     ordered = sorted(users.values(), key=lambda user: (user['username'].lower(), user['sub']))
     return {'users': ordered[:MAX_CANDIDATE_RESULTS]}
 
@@ -4149,14 +4790,15 @@ def _public_member(sub: str, entry: dict) -> dict:
 
 
 @tracer.capture_method
-def get_project_members(project_id: str, caller: Caller) -> dict:
-    meta = read_project_meta(project_id)
+def get_project_members(project_id: str, caller: Caller, *, workspace: WorkspaceScope | None,
+                        membership: project_access.WorkspaceMembership | None) -> dict:
+    meta = read_project_meta(project_id, workspace=workspace)
     return _without_emails_unless_manager({
         'visibility': project_access.project_visibility(meta),
         'owner': project_access.public_owner(meta),
         'members': project_access.public_members(meta),
-        'access': project_access.resolve_access(meta, caller).to_dict(),
-    }, meta, caller)
+        'access': project_access.resolve_access(meta, caller, workspace=workspace, membership=membership).to_dict(),
+    }, meta, caller, workspace=workspace, membership=membership)
 
 
 def _member_add_refusal(meta: dict, sub: str) -> None:
@@ -4171,14 +4813,16 @@ def _member_add_refusal(meta: dict, sub: str) -> None:
 
 
 @tracer.capture_method
-def add_project_member(project_id: str, body: object, caller: Caller) -> dict:
+def add_project_member(project_id: str, body: object, caller: Caller, *, workspace: WorkspaceScope | None) -> dict:
+    """Add ``sub`` to the project in ``workspace``: in a workspace only a current member of it (400 otherwise)."""
     if not isinstance(body, dict):
         raise ValidationError('Request body must be a JSON object')
     sub = _validated_user_sub(body.get('sub'))
     role = _validated_role(body.get('role'))
 
-    meta = read_project_meta(project_id)
+    meta = read_project_meta(project_id, workspace=workspace)
     _member_add_refusal(meta, sub)
+    _require_workspace_member(sub, workspace)
     user = _resolve_user(sub)
     entry = {
         'role': role,
@@ -4187,11 +4831,12 @@ def add_project_member(project_id: str, body: object, caller: Caller) -> dict:
         'added_by': caller.subject,
         'added_at': now_iso(),
     }
-    _ensure_members_map(project_id, meta)
+    _ensure_members_map(project_id, meta, workspace)
     try:
         _guarded_meta_update(
             project_id,
             'SET #members.#sub = :entry, updated_at = :now',
+            workspace=workspace,
             condition=(
                 'attribute_not_exists(#members.#sub) AND size(#members) < :max '
                 'AND (attribute_not_exists(owner_sub) OR owner_sub <> :sub)'
@@ -4208,13 +4853,14 @@ def add_project_member(project_id: str, body: object, caller: Caller) -> dict:
         if not _is_conditional_failure(error):
             raise
         # Lost a race: report the reason the current state gives.
-        _member_add_refusal(read_project_meta(project_id), sub)
+        _member_add_refusal(read_project_meta(project_id, workspace=workspace), sub)
         raise ConflictError('Project changed while adding the member; please retry') from error
     return {'success': True, 'member': _public_member(sub, entry)}
 
 
 @tracer.capture_method
-def update_project_member(project_id: str, member_sub: str, body: object) -> dict:
+def update_project_member(project_id: str, member_sub: str, body: object, *,
+                          workspace: WorkspaceScope | None) -> dict:
     if not isinstance(body, dict):
         raise ValidationError('Request body must be a JSON object')
     role = _validated_role(body.get('role'))
@@ -4222,6 +4868,7 @@ def update_project_member(project_id: str, member_sub: str, body: object) -> dic
         response = _guarded_meta_update(
             project_id,
             'SET #members.#sub.#role = :role, updated_at = :now',
+            workspace=workspace,
             condition='attribute_exists(#members.#sub)',
             names={'#members': 'members', '#sub': member_sub, '#role': 'role'},
             values={':role': role, ':now': now_iso()},
@@ -4229,7 +4876,7 @@ def update_project_member(project_id: str, member_sub: str, body: object) -> dic
         )
     except ClientError as error:
         if _is_missing_member_failure(error):
-            read_project_meta(project_id)  # 404s a missing project first
+            read_project_meta(project_id, workspace=workspace)  # 404s a missing project first
             raise NotFoundError('Member not found') from error
         raise
     attributes = response.get('Attributes')
@@ -4245,6 +4892,8 @@ def remove_project_member(
     member_sub: str,
     caller: Caller,
     access: project_access.ProjectAccess,
+    *,
+    workspace: WorkspaceScope | None,
 ) -> dict:
     """Remove a member. Managers may remove anyone; a member may leave.
 
@@ -4261,13 +4910,14 @@ def remove_project_member(
         _guarded_meta_update(
             project_id,
             'REMOVE #members.#sub SET updated_at = :now',
+            workspace=workspace,
             condition='attribute_exists(#members.#sub)',
             names={'#members': 'members', '#sub': member_sub},
             values={':now': now_iso()},
         )
     except ClientError as error:
         if _is_missing_member_failure(error):
-            read_project_meta(project_id)
+            read_project_meta(project_id, workspace=workspace)
             raise NotFoundError('Member not found') from error
         raise
     return {'success': True}
@@ -4278,6 +4928,8 @@ def remove_project_member(
 # --------------------------------------------
 
 OWNERSHIP_CHANGED_MESSAGE = 'Project ownership changed; reload and retry'
+#: A workspace's project is owned by someone who writes there (docs/multi-workspace.md, "Roles").
+OWNER_NEEDS_AN_EDITOR = 'The owner must be an editor or admin of this workspace'
 
 
 def _new_owner_identity(sub: str) -> dict:
@@ -4292,7 +4944,8 @@ def _new_owner_identity(sub: str) -> dict:
 
 
 def _owner_transfer_update(
-    previous: dict | None, new_owner: dict, caller: Caller, now: str,
+    previous: dict | None, new_owner: dict, caller: Caller, now: str, *, is_admin: bool,
+    readd_previous: bool = True,
 ) -> tuple[str, str, dict, dict]:
     """(update expression, condition, names, values) for one ownership transfer.
 
@@ -4304,6 +4957,10 @@ def _owner_transfer_update(
         not race a second transfer through;
       * re-adding the previous owner as a member must respect the member cap,
         unless the new owner's entry (removed in the same write) frees a slot.
+
+    ``readd_previous`` False (a workspace's previous owner who is no longer
+    its member): the previous owner is not re-added, so neither the entry nor
+    the cap; the compare-and-swap on them stays.
     """
     set_clauses = [
         'owner_sub = :new_sub', 'owner_username = :new_username',
@@ -4317,7 +4974,10 @@ def _owner_transfer_update(
         ':now': now,
     }
     conditions = []
-    if previous is not None:
+    if previous is not None and not readd_previous:
+        values[':prev_sub'] = previous['sub']
+        conditions.append('owner_sub = :prev_sub')
+    elif previous is not None:
         set_clauses.append('#members.#prev = :prev_entry')
         names['#prev'] = previous['sub']
         values[':prev_entry'] = {
@@ -4333,7 +4993,7 @@ def _owner_transfer_update(
         conditions.append('(attribute_exists(#members.#new) OR size(#members) < :max)')
     else:
         conditions.append('attribute_not_exists(owner_sub)')
-    if not caller.is_admin:
+    if not is_admin:
         values[':caller_sub'] = caller.subject
         conditions.append('owner_sub = :caller_sub')
     update = f'SET {", ".join(set_clauses)} REMOVE #members.#new'
@@ -4341,36 +5001,44 @@ def _owner_transfer_update(
 
 
 @tracer.capture_method
-def transfer_project_owner(project_id: str, body: object, caller: Caller) -> dict:
-    """Make ``sub`` the owner; the previous owner (if any) becomes an editor."""
+def transfer_project_owner(project_id: str, body: object, caller: Caller, *, workspace: WorkspaceScope | None,
+                           membership: project_access.WorkspaceMembership | None) -> dict:
+    """Make ``sub`` the owner; the previous owner (if any) becomes an editor. In a workspace the new owner must hold
+    an editing role there (an editor or an admin: 400 otherwise), the previous owner is re-added only while still a
+    member of it, and only the workspace's admin role stands in for the owner (``project_access.admin_bypass``)."""
+    project_access.require_membership(caller, workspace=workspace, membership=membership)
     if not isinstance(body, dict):
         raise ValidationError('Request body must be a JSON object')
     new_sub = _validated_user_sub(body.get('sub'))
-    meta = read_project_meta(project_id)
+    is_admin = project_access.admin_bypass(caller, membership)
+    meta = read_project_meta(project_id, workspace=workspace)
     previous = project_access.public_owner(meta)
-    if not caller.is_admin and (previous is None or previous['sub'] != caller.subject):
+    if not is_admin and (previous is None or previous['sub'] != caller.subject):
         # The gate passed on an earlier read; ownership has moved since.
         raise ConflictError(OWNERSHIP_CHANGED_MESSAGE)
     if previous and previous['sub'] == new_sub:
         return {'success': True, 'owner': previous}
 
+    readd_previous = previous is not None and (workspace is None or is_workspace_member(workspace, previous['sub']))
     members = project_access.project_members(meta)
-    grows = previous is not None and new_sub not in members
+    grows = readd_previous and new_sub not in members
     if grows and len(members) >= project_access.MAX_PROJECT_MEMBERS:
         raise _member_limit_error()
+    if workspace is not None and workspace_role(workspace, new_sub) not in EDITING_ROLES:
+        raise ValidationError(OWNER_NEEDS_AN_EDITOR)
     new_owner = _new_owner_identity(new_sub)
     update, condition, names, values = _owner_transfer_update(
-        previous, new_owner, caller, now_iso(),
+        previous, new_owner, caller, now_iso(), is_admin=is_admin, readd_previous=readd_previous,
     )
 
-    _ensure_members_map(project_id, meta)
+    _ensure_members_map(project_id, meta, workspace)
     try:
         _guarded_meta_update(
-            project_id, update, condition=condition, names=names, values=values,
+            project_id, update, workspace=workspace, condition=condition, names=names, values=values,
         )
     except ClientError as error:
         if _is_conditional_failure(error):
-            read_project_meta(project_id)
+            read_project_meta(project_id, workspace=workspace)
             raise ConflictError(OWNERSHIP_CHANGED_MESSAGE) from error
         raise
     return {'success': True, 'owner': new_owner}

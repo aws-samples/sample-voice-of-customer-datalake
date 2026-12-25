@@ -1,0 +1,844 @@
+{
+ "about": "The model check's pick rules: one set of cases for both languages: shared/test/test_model_pick.py runs them (Python, shared/model_pick.py), and the stream Lambda's suite will (S2b), so a rule of the walk changed in one language and not the other is red (what each surface hands the walk, its home, allowed set and capacity order, is each language's own). ranked: every model's [line, rank] (1 the oldest; the newest the highest), shared/model_config.py's RANKED; each suite holds its own rows to it, a subset with the same (line, rank) (the stream Lambda's holds only the Claude ids chat walks). row: the stored check (null: no check yet); home: the surface default whose line a failing pick falls to (null: a held surface, no home-line step); allowed: the models a line-mate must be in (null: any; the chain comes filtered); expect: the models the call tries, in order (empty: refused).",
+ "statuses": {
+  "about": "Every status a reader can find in a stored entry: the ones the check writes, plus malformed for an entry it cannot read. Usable (a pass, a transient read, or a quota not listed: ruling S16-2, no evidence the model cannot be called) or not (a lasting failure). Each suite holds its own status rule to this table, so a status one language counts usable and the other does not is red.",
+  "usable": [
+   "available",
+   "access_unknown",
+   "quota_unknown",
+   "throttled",
+   "no_capacity",
+   "unavailable",
+   "not_ready",
+   "error",
+   "quota_not_listed"
+  ],
+  "not_usable": [
+   "no_access",
+   "not_subscribed",
+   "not_in_region",
+   "no_quota",
+   "malformed"
+  ]
+ },
+ "release": {
+  "about": "Whether a stored row is this release's, by its own release stamp (ruling S16-3): another release's row, or one with no stamp, is no check yet on the call path and the pickers (every model usable) until this release's check lands; never judged by its age.",
+  "now": "7.620.0",
+  "rows": [
+   {
+    "name": "this release's row is enforced",
+    "row": {
+     "release": "7.620.0",
+     "models": {}
+    },
+    "this_release": true
+   },
+   {
+    "name": "another release's row is no check yet",
+    "row": {
+     "release": "7.619.0",
+     "models": {}
+    },
+    "this_release": false
+   },
+   {
+    "name": "a row with no stamp is another release's",
+    "row": {
+     "models": {}
+    },
+    "this_release": false
+   },
+   {
+    "name": "a stamp that is not a string is another release's",
+    "row": {
+     "release": 7620,
+     "models": {}
+    },
+    "this_release": false
+   },
+   {
+    "name": "no row",
+    "row": null,
+    "this_release": false
+   }
+  ]
+ },
+ "counts": {
+  "about": "The model check's three counts (ModelRefused, which shared/ops_alerts.py's alarms read, ModelCheckFall and ModelCheckOverruled): one EMF line per call, the namespace, a metric name, and the one dimension set [[\"Deployment\", \"Surface\"]] (no service: a Powertools metric adds one, which no alarm reads). Deployment is the variable's value, the deployment's aggregates table name (unique per deployment), else unknown, which no alarm reads (ruling F1). Each suite writes exactly this.",
+  "namespace": "VoC",
+  "refused": "ModelRefused",
+  "fall": "ModelCheckFall",
+  "overruled": "ModelCheckOverruled",
+  "dimensions": [
+   [
+    "Deployment",
+    "Surface"
+   ]
+  ],
+  "deployment": {
+   "variable": "AGGREGATES_TABLE",
+   "unknown": "unknown"
+  }
+ },
+ "ranked": {
+  "global.anthropic.claude-fable-5-2": [
+   "fable",
+   1
+  ],
+  "global.anthropic.claude-haiku-4-5-20251001-v1:0": [
+   "haiku",
+   1
+  ],
+  "global.anthropic.claude-haiku-5-5": [
+   "haiku",
+   2
+  ],
+  "global.anthropic.claude-opus-4-8": [
+   "opus",
+   1
+  ],
+  "global.anthropic.claude-opus-5": [
+   "opus",
+   2
+  ],
+  "global.anthropic.claude-opus-5-5": [
+   "opus",
+   3
+  ],
+  "global.anthropic.claude-sonnet-4-6": [
+   "sonnet",
+   1
+  ],
+  "global.anthropic.claude-sonnet-5": [
+   "sonnet",
+   2
+  ],
+  "global.anthropic.claude-sonnet-5-5": [
+   "sonnet",
+   3
+  ],
+  "openai.gpt-5.4": [
+   "gpt",
+   1
+  ],
+  "openai.gpt-5.5": [
+   "gpt",
+   2
+  ],
+  "openai.gpt-5.6-luna": [
+   "gpt",
+   5
+  ],
+  "openai.gpt-5.6-sol": [
+   "gpt",
+   3
+  ],
+  "openai.gpt-5.6-terra": [
+   "gpt",
+   4
+  ]
+ },
+ "cases": [
+  {
+   "name": "no check yet: every model usable, the capacity fallback as it was",
+   "row": null,
+   "primary": "global.anthropic.claude-haiku-5-5",
+   "fallbacks": [
+    "global.anthropic.claude-sonnet-5-5",
+    "global.anthropic.claude-sonnet-5",
+    "global.anthropic.claude-haiku-5-5"
+   ],
+   "allowed": null,
+   "expect": [
+    "global.anthropic.claude-haiku-5-5",
+    "global.anthropic.claude-sonnet-5-5",
+    "global.anthropic.claude-sonnet-5"
+   ],
+   "home": "global.anthropic.claude-haiku-5-5"
+  },
+  {
+   "name": "every model passes: the same walk",
+   "row": {
+    "models": {
+     "global.anthropic.claude-haiku-5-5": {
+      "family": "claude",
+      "status": "available",
+      "read": "available",
+      "carried": false
+     },
+     "global.anthropic.claude-haiku-4-5-20251001-v1:0": {
+      "family": "claude",
+      "status": "available",
+      "read": "available",
+      "carried": false
+     },
+     "global.anthropic.claude-sonnet-5-5": {
+      "family": "claude",
+      "status": "available",
+      "read": "available",
+      "carried": false
+     },
+     "global.anthropic.claude-sonnet-5": {
+      "family": "claude",
+      "status": "available",
+      "read": "available",
+      "carried": false
+     }
+    }
+   },
+   "primary": "global.anthropic.claude-haiku-5-5",
+   "fallbacks": [
+    "global.anthropic.claude-sonnet-5-5",
+    "global.anthropic.claude-sonnet-5",
+    "global.anthropic.claude-haiku-5-5"
+   ],
+   "allowed": null,
+   "expect": [
+    "global.anthropic.claude-haiku-5-5",
+    "global.anthropic.claude-sonnet-5-5",
+    "global.anthropic.claude-sonnet-5"
+   ],
+   "home": "global.anthropic.claude-haiku-5-5"
+  },
+  {
+   "name": "the primary fails: its line's next newest first",
+   "row": {
+    "models": {
+     "global.anthropic.claude-haiku-5-5": {
+      "family": "claude",
+      "status": "no_quota",
+      "read": "no_quota",
+      "carried": false
+     },
+     "global.anthropic.claude-haiku-4-5-20251001-v1:0": {
+      "family": "claude",
+      "status": "available",
+      "read": "available",
+      "carried": false
+     },
+     "global.anthropic.claude-sonnet-5-5": {
+      "family": "claude",
+      "status": "available",
+      "read": "available",
+      "carried": false
+     },
+     "global.anthropic.claude-sonnet-5": {
+      "family": "claude",
+      "status": "available",
+      "read": "available",
+      "carried": false
+     }
+    }
+   },
+   "primary": "global.anthropic.claude-haiku-5-5",
+   "fallbacks": [
+    "global.anthropic.claude-sonnet-5-5",
+    "global.anthropic.claude-sonnet-5",
+    "global.anthropic.claude-haiku-5-5"
+   ],
+   "allowed": null,
+   "expect": [
+    "global.anthropic.claude-haiku-4-5-20251001-v1:0",
+    "global.anthropic.claude-sonnet-5-5",
+    "global.anthropic.claude-sonnet-5"
+   ],
+   "home": "global.anthropic.claude-haiku-5-5"
+  },
+  {
+   "name": "the whole line fails: the capacity fallback's passing models",
+   "row": {
+    "models": {
+     "global.anthropic.claude-haiku-5-5": {
+      "family": "claude",
+      "status": "no_access",
+      "read": "no_access",
+      "carried": false
+     },
+     "global.anthropic.claude-haiku-4-5-20251001-v1:0": {
+      "family": "claude",
+      "status": "no_quota",
+      "read": "no_quota",
+      "carried": false
+     },
+     "global.anthropic.claude-sonnet-5-5": {
+      "family": "claude",
+      "status": "available",
+      "read": "available",
+      "carried": false
+     },
+     "global.anthropic.claude-sonnet-5": {
+      "family": "claude",
+      "status": "not_subscribed",
+      "read": "not_subscribed",
+      "carried": false
+     }
+    }
+   },
+   "primary": "global.anthropic.claude-haiku-5-5",
+   "fallbacks": [
+    "global.anthropic.claude-sonnet-5-5",
+    "global.anthropic.claude-sonnet-5",
+    "global.anthropic.claude-haiku-5-5"
+   ],
+   "allowed": null,
+   "expect": [
+    "global.anthropic.claude-sonnet-5-5"
+   ],
+   "home": "global.anthropic.claude-haiku-5-5"
+  },
+  {
+   "name": "nothing passes: refused",
+   "row": {
+    "models": {
+     "global.anthropic.claude-haiku-5-5": {
+      "family": "claude",
+      "status": "no_access",
+      "read": "no_access",
+      "carried": false
+     },
+     "global.anthropic.claude-haiku-4-5-20251001-v1:0": {
+      "family": "claude",
+      "status": "no_access",
+      "read": "no_access",
+      "carried": false
+     },
+     "global.anthropic.claude-sonnet-5-5": {
+      "family": "claude",
+      "status": "no_access",
+      "read": "no_access",
+      "carried": false
+     },
+     "global.anthropic.claude-sonnet-5": {
+      "family": "claude",
+      "status": "no_access",
+      "read": "no_access",
+      "carried": false
+     }
+    }
+   },
+   "primary": "global.anthropic.claude-haiku-5-5",
+   "fallbacks": [
+    "global.anthropic.claude-sonnet-5-5",
+    "global.anthropic.claude-sonnet-5"
+   ],
+   "allowed": null,
+   "expect": [],
+   "home": "global.anthropic.claude-haiku-5-5"
+  },
+  {
+   "name": "a row with no models: what it does not hold is usable",
+   "row": {
+    "models": {}
+   },
+   "primary": "global.anthropic.claude-sonnet-5-5",
+   "fallbacks": [
+    "global.anthropic.claude-sonnet-5"
+   ],
+   "allowed": null,
+   "expect": [
+    "global.anthropic.claude-sonnet-5-5",
+    "global.anthropic.claude-sonnet-5"
+   ],
+   "home": "global.anthropic.claude-sonnet-5-5"
+  },
+  {
+   "name": "a custom model the check does not hold: usable, not checked; it has no line",
+   "row": {
+    "models": {
+     "global.anthropic.claude-sonnet-5-5": {
+      "family": "claude",
+      "status": "no_quota",
+      "read": "no_quota",
+      "carried": false
+     }
+    }
+   },
+   "primary": "arn:aws:bedrock:us-east-1:111111111111:imported-model/example",
+   "fallbacks": [
+    "global.anthropic.claude-sonnet-5-5",
+    "global.anthropic.claude-sonnet-5"
+   ],
+   "allowed": null,
+   "expect": [
+    "arn:aws:bedrock:us-east-1:111111111111:imported-model/example",
+    "global.anthropic.claude-sonnet-5"
+   ],
+   "home": "arn:aws:bedrock:us-east-1:111111111111:imported-model/example"
+  },
+  {
+   "name": "a held surface walks only its own chain: a passing line-mate outside it never joins",
+   "row": {
+    "models": {
+     "global.anthropic.claude-sonnet-5-5": {
+      "family": "claude",
+      "status": "no_quota",
+      "read": "no_quota",
+      "carried": false
+     },
+     "global.anthropic.claude-sonnet-5": {
+      "family": "claude",
+      "status": "available",
+      "read": "available",
+      "carried": false
+     },
+     "global.anthropic.claude-sonnet-4-6": {
+      "family": "claude",
+      "status": "available",
+      "read": "available",
+      "carried": false
+     }
+    }
+   },
+   "primary": "global.anthropic.claude-sonnet-5-5",
+   "fallbacks": [
+    "global.anthropic.claude-sonnet-5-5",
+    "global.anthropic.claude-sonnet-5"
+   ],
+   "allowed": null,
+   "expect": [
+    "global.anthropic.claude-sonnet-5"
+   ],
+   "home": null
+  },
+  {
+   "name": "an Opus pick that passes walks the capacity fallback as before",
+   "row": null,
+   "primary": "global.anthropic.claude-opus-5-5",
+   "fallbacks": [
+    "global.anthropic.claude-sonnet-5-5"
+   ],
+   "allowed": null,
+   "expect": [
+    "global.anthropic.claude-opus-5-5",
+    "global.anthropic.claude-sonnet-5-5"
+   ],
+   "home": "global.anthropic.claude-opus-5-5"
+  },
+  {
+   "name": "the gpt line: its own order, a throttled read usable, a lasting failure left out",
+   "row": {
+    "models": {
+     "openai.gpt-5.6-luna": {
+      "family": "web_search",
+      "status": "throttled",
+      "read": "throttled",
+      "carried": false
+     },
+     "openai.gpt-5.6-terra": {
+      "family": "web_search",
+      "status": "available",
+      "read": "available",
+      "carried": false
+     },
+     "openai.gpt-5.6-sol": {
+      "family": "web_search",
+      "status": "available",
+      "read": "available",
+      "carried": false
+     },
+     "openai.gpt-5.5": {
+      "family": "web_search",
+      "status": "no_access",
+      "read": "no_access",
+      "carried": false
+     },
+     "openai.gpt-5.4": {
+      "family": "web_search",
+      "status": "available",
+      "read": "available",
+      "carried": false
+     }
+    }
+   },
+   "primary": "openai.gpt-5.6-luna",
+   "fallbacks": [
+    "openai.gpt-5.6-luna",
+    "openai.gpt-5.6-terra",
+    "openai.gpt-5.6-sol",
+    "openai.gpt-5.5",
+    "openai.gpt-5.4"
+   ],
+   "allowed": null,
+   "expect": [
+    "openai.gpt-5.6-luna",
+    "openai.gpt-5.6-terra",
+    "openai.gpt-5.6-sol",
+    "openai.gpt-5.4"
+   ],
+   "home": null
+  },
+  {
+   "name": "a pass carried over a transient read stands as a pass",
+   "row": {
+    "models": {
+     "global.anthropic.claude-sonnet-5-5": {
+      "family": "claude",
+      "status": "available",
+      "read": "throttled",
+      "carried": true
+     }
+    }
+   },
+   "primary": "global.anthropic.claude-sonnet-5-5",
+   "fallbacks": [],
+   "allowed": [
+    "global.anthropic.claude-sonnet-5-5"
+   ],
+   "expect": [
+    "global.anthropic.claude-sonnet-5-5"
+   ],
+   "home": "global.anthropic.claude-sonnet-5-5"
+  },
+  {
+   "name": "an Opus pick that stopped passing falls to the next newest Opus first",
+   "row": {
+    "models": {
+     "global.anthropic.claude-opus-5-5": {
+      "family": "claude",
+      "status": "no_quota",
+      "read": "no_quota",
+      "carried": false
+     }
+    }
+   },
+   "primary": "global.anthropic.claude-opus-5-5",
+   "fallbacks": [
+    "global.anthropic.claude-sonnet-5-5"
+   ],
+   "allowed": null,
+   "expect": [
+    "global.anthropic.claude-opus-5",
+    "global.anthropic.claude-opus-4-8",
+    "global.anthropic.claude-sonnet-5-5"
+   ],
+   "home": "global.anthropic.claude-opus-5-5"
+  },
+  {
+   "name": "a first check whose quotas were not read: every model usable (a transient read is no failure)",
+   "row": {
+    "models": {
+     "global.anthropic.claude-haiku-5-5": {
+      "family": "claude",
+      "status": "quota_unknown",
+      "read": "quota_unknown",
+      "carried": false
+     },
+     "global.anthropic.claude-haiku-4-5-20251001-v1:0": {
+      "family": "claude",
+      "status": "quota_unknown",
+      "read": "quota_unknown",
+      "carried": false
+     },
+     "global.anthropic.claude-sonnet-5-5": {
+      "family": "claude",
+      "status": "quota_unknown",
+      "read": "quota_unknown",
+      "carried": false
+     },
+     "global.anthropic.claude-sonnet-5": {
+      "family": "claude",
+      "status": "quota_unknown",
+      "read": "quota_unknown",
+      "carried": false
+     }
+    }
+   },
+   "primary": "global.anthropic.claude-haiku-5-5",
+   "fallbacks": [
+    "global.anthropic.claude-sonnet-5-5",
+    "global.anthropic.claude-sonnet-5"
+   ],
+   "allowed": null,
+   "home": "global.anthropic.claude-haiku-5-5",
+   "expect": [
+    "global.anthropic.claude-haiku-5-5",
+    "global.anthropic.claude-sonnet-5-5",
+    "global.anthropic.claude-sonnet-5"
+   ]
+  },
+  {
+   "name": "a failing pick falls to the surface default's line, never its own (enrichment's Opus pick: Haiku)",
+   "row": {
+    "models": {
+     "global.anthropic.claude-opus-5-5": {
+      "family": "claude",
+      "status": "no_access",
+      "read": "no_access",
+      "carried": false
+     }
+    }
+   },
+   "primary": "global.anthropic.claude-opus-5-5",
+   "fallbacks": [
+    "global.anthropic.claude-sonnet-5-5"
+   ],
+   "allowed": null,
+   "home": "global.anthropic.claude-haiku-5-5",
+   "expect": [
+    "global.anthropic.claude-haiku-5-5",
+    "global.anthropic.claude-haiku-4-5-20251001-v1:0",
+    "global.anthropic.claude-sonnet-5-5"
+   ]
+  },
+  {
+   "name": "a line's other models are held to the surface's allowlist",
+   "row": {
+    "models": {
+     "global.anthropic.claude-haiku-5-5": {
+      "family": "claude",
+      "status": "no_quota",
+      "read": "no_quota",
+      "carried": false
+     }
+    }
+   },
+   "primary": "global.anthropic.claude-haiku-5-5",
+   "fallbacks": [
+    "global.anthropic.claude-sonnet-5-5"
+   ],
+   "allowed": [
+    "global.anthropic.claude-sonnet-5-5"
+   ],
+   "home": "global.anthropic.claude-haiku-5-5",
+   "expect": [
+    "global.anthropic.claude-sonnet-5-5"
+   ]
+  },
+  {
+   "name": "a lasting failure carried over a transient read stays a failure (the status rules, not the read)",
+   "row": {
+    "models": {
+     "global.anthropic.claude-sonnet-5-5": {
+      "family": "claude",
+      "status": "no_access",
+      "read": "throttled",
+      "carried": true
+     }
+    }
+   },
+   "primary": "global.anthropic.claude-sonnet-5-5",
+   "fallbacks": [
+    "global.anthropic.claude-sonnet-5"
+   ],
+   "allowed": null,
+   "home": "global.anthropic.claude-sonnet-5-5",
+   "expect": [
+    "global.anthropic.claude-sonnet-5",
+    "global.anthropic.claude-sonnet-4-6"
+   ]
+  },
+  {
+   "name": "an entry that is not a map is not usable (never read as a pass)",
+   "row": {
+    "models": {
+     "global.anthropic.claude-haiku-5-5": "available",
+     "global.anthropic.claude-haiku-4-5-20251001-v1:0": {
+      "family": "claude",
+      "status": "available",
+      "read": "available",
+      "carried": false
+     },
+     "global.anthropic.claude-sonnet-5-5": {
+      "family": "claude",
+      "status": "available",
+      "read": "available",
+      "carried": false
+     },
+     "global.anthropic.claude-sonnet-5": {
+      "family": "claude",
+      "status": "available",
+      "read": "available",
+      "carried": false
+     }
+    }
+   },
+   "primary": "global.anthropic.claude-haiku-5-5",
+   "fallbacks": [
+    "global.anthropic.claude-sonnet-5-5",
+    "global.anthropic.claude-sonnet-5",
+    "global.anthropic.claude-haiku-5-5"
+   ],
+   "allowed": null,
+   "home": "global.anthropic.claude-haiku-5-5",
+   "expect": [
+    "global.anthropic.claude-haiku-4-5-20251001-v1:0",
+    "global.anthropic.claude-sonnet-5-5",
+    "global.anthropic.claude-sonnet-5"
+   ]
+  },
+  {
+   "name": "an entry with no status is not usable (never read as a pass)",
+   "row": {
+    "models": {
+     "global.anthropic.claude-haiku-5-5": {
+      "family": "claude",
+      "read": "available"
+     },
+     "global.anthropic.claude-haiku-4-5-20251001-v1:0": {
+      "family": "claude",
+      "status": "available",
+      "read": "available",
+      "carried": false
+     },
+     "global.anthropic.claude-sonnet-5-5": {
+      "family": "claude",
+      "status": "available",
+      "read": "available",
+      "carried": false
+     },
+     "global.anthropic.claude-sonnet-5": {
+      "family": "claude",
+      "status": "available",
+      "read": "available",
+      "carried": false
+     }
+    }
+   },
+   "primary": "global.anthropic.claude-haiku-5-5",
+   "fallbacks": [
+    "global.anthropic.claude-sonnet-5-5",
+    "global.anthropic.claude-sonnet-5",
+    "global.anthropic.claude-haiku-5-5"
+   ],
+   "allowed": null,
+   "home": "global.anthropic.claude-haiku-5-5",
+   "expect": [
+    "global.anthropic.claude-haiku-4-5-20251001-v1:0",
+    "global.anthropic.claude-sonnet-5-5",
+    "global.anthropic.claude-sonnet-5"
+   ]
+  },
+  {
+   "name": "a row whose models is not a map holds nothing: every model usable",
+   "row": {
+    "models": "available"
+   },
+   "primary": "global.anthropic.claude-haiku-5-5",
+   "fallbacks": [
+    "global.anthropic.claude-sonnet-5-5",
+    "global.anthropic.claude-sonnet-5",
+    "global.anthropic.claude-haiku-5-5"
+   ],
+   "allowed": null,
+   "home": "global.anthropic.claude-haiku-5-5",
+   "expect": [
+    "global.anthropic.claude-haiku-5-5",
+    "global.anthropic.claude-sonnet-5-5",
+    "global.anthropic.claude-sonnet-5"
+   ]
+  },
+  {
+   "name": "an expired row keeps its passes and fails what it says failed (its age is not a verdict)",
+   "row": {
+    "checked_at": 1,
+    "full_at": 1,
+    "models": {
+     "global.anthropic.claude-haiku-5-5": {
+      "family": "claude",
+      "status": "no_access",
+      "read": "no_access",
+      "carried": false
+     },
+     "global.anthropic.claude-haiku-4-5-20251001-v1:0": {
+      "family": "claude",
+      "status": "available",
+      "read": "available",
+      "carried": false
+     },
+     "global.anthropic.claude-sonnet-5-5": {
+      "family": "claude",
+      "status": "available",
+      "read": "available",
+      "carried": false
+     },
+     "global.anthropic.claude-sonnet-5": {
+      "family": "claude",
+      "status": "available",
+      "read": "available",
+      "carried": false
+     }
+    }
+   },
+   "primary": "global.anthropic.claude-haiku-5-5",
+   "fallbacks": [
+    "global.anthropic.claude-sonnet-5-5",
+    "global.anthropic.claude-sonnet-5",
+    "global.anthropic.claude-haiku-5-5"
+   ],
+   "allowed": null,
+   "home": "global.anthropic.claude-haiku-5-5",
+   "expect": [
+    "global.anthropic.claude-haiku-4-5-20251001-v1:0",
+    "global.anthropic.claude-sonnet-5-5",
+    "global.anthropic.claude-sonnet-5"
+   ]
+  },
+  {
+   "name": "a held surface (home null) walks its own chain: no line-mate goes ahead of its order",
+   "row": {
+    "models": {
+     "global.anthropic.claude-opus-5-5": {
+      "family": "claude",
+      "status": "no_quota",
+      "read": "no_quota",
+      "carried": false
+     }
+    }
+   },
+   "primary": "global.anthropic.claude-opus-5-5",
+   "fallbacks": [
+    "global.anthropic.claude-sonnet-5-5"
+   ],
+   "allowed": null,
+   "expect": [
+    "global.anthropic.claude-sonnet-5-5"
+   ],
+   "home": null
+  },
+  {
+   "name": "an entry whose status is not a string is not usable (never read as a pass, never an error)",
+   "row": {
+    "models": {
+     "global.anthropic.claude-haiku-5-5": {
+      "family": "claude",
+      "status": [
+       "available"
+      ],
+      "read": "available"
+     },
+     "global.anthropic.claude-haiku-4-5-20251001-v1:0": {
+      "family": "claude",
+      "status": "available",
+      "read": "available",
+      "carried": false
+     },
+     "global.anthropic.claude-sonnet-5-5": {
+      "family": "claude",
+      "status": "available",
+      "read": "available",
+      "carried": false
+     },
+     "global.anthropic.claude-sonnet-5": {
+      "family": "claude",
+      "status": "available",
+      "read": "available",
+      "carried": false
+     }
+    }
+   },
+   "primary": "global.anthropic.claude-haiku-5-5",
+   "fallbacks": [
+    "global.anthropic.claude-sonnet-5-5",
+    "global.anthropic.claude-sonnet-5",
+    "global.anthropic.claude-haiku-5-5"
+   ],
+   "allowed": null,
+   "home": "global.anthropic.claude-haiku-5-5",
+   "expect": [
+    "global.anthropic.claude-haiku-4-5-20251001-v1:0",
+    "global.anthropic.claude-sonnet-5-5",
+    "global.anthropic.claude-sonnet-5"
+   ]
+  }
+ ]
+}

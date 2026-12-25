@@ -5,6 +5,7 @@
  */
 import { describe, expect, it } from 'vitest'
 import { apiErrorFor } from '../../api/client'
+import { SHARED_UNTIL_SWITCHED_TEXT, sharedUntilSwitchedRefusal } from '../../test/sharedUntilSwitchedRefusal'
 import { participantErrorMessage } from './participantErrors'
 
 const t = (key: string) => key
@@ -33,5 +34,9 @@ describe('participantErrorMessage, from a backend-shaped error body', () => {
     [400, 'subject is required', 'participants:errors.generic'],
   ])('a sentence (%i %s) falls back to the status: %s', async (status, error, key) => {
     expect(participantErrorMessage(await apiErrorFor(backendRefusal(status, error)), t)).toBe(key)
+  })
+
+  it("says the server's refusal of a write from a workspace that still shares the deployment's data, translated", async () => {
+    expect(participantErrorMessage(await apiErrorFor(sharedUntilSwitchedRefusal()), t)).toMatch(SHARED_UNTIL_SWITCHED_TEXT)
   })
 })

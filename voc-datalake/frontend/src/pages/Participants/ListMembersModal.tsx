@@ -13,7 +13,7 @@ import LoadFailed from '../../components/LoadFailed/LoadFailed'
 import { openAssistant } from '../../assistant/store/openAssistant'
 import { participantsApi, participantsKeys } from '../../api/participantsApi'
 import type { NewPersonInput } from '../../api/participantsApi'
-import type { AddMembersResult, ParticipantList, Person } from '../../api/participantsSchema'
+import type { AdminAddMembersResult, ParticipantList, Person } from '../../api/participantsSchema'
 import AddPersonForm from './AddPersonForm'
 import { KindBadge } from './ParticipantBadges'
 import { participantErrorMessage } from './participantErrors'
@@ -67,13 +67,17 @@ function MemberCount({ list }: Readonly<{ list: ParticipantList }>) {
   return <span>{t('lists.memberCount', { count: detail.data?.list.member_count ?? list.member_count })}</span>
 }
 
-export default function ListMembersModal({ list, onClose }: Readonly<{ list: ParticipantList; onClose: () => void }>) {
+/** What a dialog about one list takes: the list, and how to close it. */
+export type ListDialogProps = Readonly<{ list: ParticipantList; onClose: () => void }>
+
+export default function ListMembersModal({ list, onClose }: ListDialogProps) {
   const { t } = useTranslation('participants')
   const queryClient = useQueryClient()
-  const [result, setResult] = useState<AddMembersResult | null>(null)
+  // (the page is an administrator's: its answer always carries added / already / created)
+  const [result, setResult] = useState<AdminAddMembersResult | null>(null)
   const add = useMutation({
     mutationFn: (person: NewPersonInput) => participantsApi.addMembers(list.list_id, { people: [person] }),
-    onSuccess: (answer) => setResult(answer),
+    onSuccess: (answer) => setResult('accepted' in answer ? null : answer),
     onSettled: () => queryClient.invalidateQueries({ queryKey: participantsKeys.all() }),
   })
   const addOne = async (person: NewPersonInput): Promise<boolean> => {

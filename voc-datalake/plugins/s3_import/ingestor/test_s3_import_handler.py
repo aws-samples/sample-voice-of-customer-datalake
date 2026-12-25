@@ -15,6 +15,7 @@ from unittest.mock import MagicMock, patch
 import pytest
 
 from _shared.test.ingestor_fixtures import offline_ingestor_construction
+from _shared.test.workspace_fixtures import EVENTS_WITH_A_MALFORMED_WORKSPACE, REFUSED, SCOPE, WS, WS_PREFIX
 
 # ---------------------------------------------------------------------------
 # Helpers
@@ -37,7 +38,9 @@ def _stream(data: bytes):
 
 
 def _make_s3_event(bucket: str, key: str) -> dict:
+    """The S3-shaped event of a run in ``WS`` (the API names the workspace; a bare trigger names none)."""
     return {
+        "workspace_id": WS,
         "Records": [{
             "eventSource": "aws:s3",
             "s3": {"bucket": {"name": bucket}, "object": {"key": key}},
@@ -103,6 +106,27 @@ class TestGetSourceFromKey:
     def test_returns_default_for_root_file(self):
         from s3_import.ingestor.handler import _get_source_from_key
         assert _get_source_from_key("data.csv") == "S3 - Import"
+
+    def test_a_folder_named_csv_upload_is_not_a_reserved_source_id(self):
+        """An S3 import's source id is always `S3 - <folder>`, so no folder name can make it one of the ids
+        reserved for whole-file uploads (shared/source_profiles.py `RESERVED_SOURCE_IDS`)."""
+        from s3_import.ingestor.handler import _get_source_from_key
+        from shared.source_profiles import RESERVED_SOURCE_IDS
+        source = _get_source_from_key("csv_upload/data.csv")
+        assert (source, source in RESERVED_SOURCE_IDS) == ("S3 - csv_upload", False)
+
+    def test_a_reprocessed_file_of_a_json_upload_folder_is_not_a_reserved_source_id(self):
+        from s3_import.ingestor.handler import _get_source_from_key
+        from shared.source_profiles import RESERVED_SOURCE_IDS
+        source = _get_source_from_key("processed/json_upload/data.json", reprocess=True)
+        assert (source, source in RESERVED_SOURCE_IDS) == ("S3 - json_upload", False)
+
+    def test_a_row_carries_its_files_source_id_as_its_source(self):
+        """The source id above is the item's `source_platform_override`, as given: nothing turns it into a bare
+        folder name on the way."""
+        from s3_import.ingestor.handler import _normalize_row
+        item = _normalize_row({"text": "Fictional review"}, "S3 - csv_upload", "csv_import")
+        assert (item or {}).get("source_platform_override") == "S3 - csv_upload"
 
 
 class TestNormalizeRow:
@@ -177,7 +201,7 @@ def ingestor():
             def normalize_item(self, item: dict, raw_content: str | None = None) -> dict:
                 return {**item, "_normalized": True}
 
-        ing = _MarkingS3ImportIngestor()
+        ing = _MarkingS3ImportIngestor(SCOPE)
         # Mirror the real contract: send_to_queue returns the number of items SQS
         # confirmed, and raises rather than losing any.  A bare MagicMock() would
         # return a MagicMock, so process_file's count would silently stop being a
@@ -201,7 +225,7 @@ class TestProcessFile:
         mock_s3.head_object.return_value = {"ContentLength": len(csv_data)}
         mock_s3.get_object.return_value = {"Body": _stream(csv_data)}
 
-        assert ingestor.process_file("bucket", "surveys/data.csv") == 3
+        assert ingestor.process_file("bucket", f"{WS_PREFIX}surveys/data.csv") == 3
         ingestor.send_to_queue.assert_called_once()
 
     @patch("s3_import.ingestor.handler.s3_client")
@@ -210,7 +234,7 @@ class TestProcessFile:
         mock_s3.head_object.return_value = {"ContentLength": len(json_data)}
         mock_s3.get_object.return_value = {"Body": _stream(json_data)}
 
-        assert ingestor.process_file("bucket", "src/data.json") == 2
+        assert ingestor.process_file("bucket", f"{WS_PREFIX}src/data.json") == 2
 
     @patch("s3_import.ingestor.handler.s3_client")
     def test_processes_jsonl(self, mock_s3, ingestor):
@@ -218,7 +242,7 @@ class TestProcessFile:
         mock_s3.head_object.return_value = {"ContentLength": len(jsonl_data)}
         mock_s3.get_object.return_value = {"Body": _stream(jsonl_data)}
 
-        assert ingestor.process_file("bucket", "src/data.jsonl") == 3
+        assert ingestor.process_file("bucket", f"{WS_PREFIX}src/data.jsonl") == 3
 
     @patch("s3_import.ingestor.handler.metrics")
     @patch("s3_import.ingestor.handler.s3_client")
@@ -243,7 +267,7 @@ class TestProcessFile:
         )
 
         with pytest.raises(RuntimeError):
-            ingestor.process_file("bucket", "src/big.csv")
+            ingestor.process_file("bucket", f"{WS_PREFIX}src/big.csv")
 
         mock_metrics.add_metric.assert_called_once_with(
             name="ItemsImported", unit="Count", value=200
@@ -265,3 +289,105 @@ class TestLambdaHandler:
         with patch("s3_import.ingestor.handler.IMPORT_BUCKET", "bucket"):
             lambda_handler(_make_s3_event("bucket", "my+folder/my+file.csv"), lambda_context)
         mock_inst.process_file.assert_called_once_with("bucket", "my folder/my file.csv", reprocess=False)
+        MockIngestor.assert_called_once_with(SCOPE, execution_id=None, started_by=None)
+
+    @pytest.mark.parametrize("malformed", EVENTS_WITH_A_MALFORMED_WORKSPACE)
+    @patch("s3_import.ingestor.handler.S3ImportIngestor")
+    @patch("s3_import.ingestor.handler.s3_client")
+    def test_a_trigger_event_naming_a_malformed_workspace_is_refused_unread(
+        self, mock_s3, MockIngestor, malformed, lambda_context,
+    ):
+        """A malformed workspace: refused, and nothing is read, built, queued or written."""
+        from s3_import.ingestor.handler import lambda_handler
+        event = {**_make_s3_event("bucket", "surveys/data.csv"), **malformed}
+
+        with patch("s3_import.ingestor.handler.IMPORT_BUCKET", "bucket"):
+            assert lambda_handler(event, lambda_context) == REFUSED
+        MockIngestor.assert_not_called()
+        assert mock_s3.mock_calls == []
+
+    @patch("s3_import.ingestor.handler.S3ImportIngestor")
+    def test_a_trigger_event_naming_no_workspace_runs_deployment_wide(self, MockIngestor, lambda_context):
+        """A plain S3 trigger names no workspace: the file is read by a deployment-wide run, as before workspaces."""
+        from s3_import.ingestor.handler import lambda_handler
+        MockIngestor.return_value.process_file.return_value = 3
+        event = _make_s3_event("bucket", "surveys/data.csv")
+        del event["workspace_id"]
+
+        with patch("s3_import.ingestor.handler.IMPORT_BUCKET", "bucket"):
+            result = lambda_handler(event, lambda_context)
+        assert result == {"status": "success", "files_processed": 1, "items_processed": 3,
+                          "results": [{"file": "surveys/data.csv", "items_processed": 3}]}
+        MockIngestor.assert_called_once_with(None, execution_id=None, started_by=None)
+        MockIngestor.return_value.process_file.assert_called_once_with("bucket", "surveys/data.csv", reprocess=False)
+
+
+class TestADeploymentWideRunLeavesWorkspaceFolders:
+    """A deployment-wide run (no scope) never reads a workspace's folder: a key of 3+ segments under `ws/` that
+    reaches it (an upload's only with a malformed id) is refused unread; a 2-segment key (`<source>/<file>`) imports
+    as before."""
+
+    @pytest.fixture
+    def deployment_run(self, lambda_context):
+        recorded: list = []
+        with offline_ingestor_construction(), \
+                patch("s3_import.ingestor.handler.s3_client") as mock_s3, \
+                patch("s3_import.ingestor.handler.IMPORT_BUCKET", "bucket"), \
+                patch("s3_import.ingestor.handler.record_import_run", side_effect=lambda _t, run: recorded.append(run)), \
+                patch("s3_import.ingestor.handler.S3ImportIngestor.send_to_queue", side_effect=len), \
+                patch("s3_import.ingestor.handler.S3ImportIngestor.normalize_item", side_effect=lambda item, *_: item):
+            from s3_import.ingestor.handler import lambda_handler
+
+            def invoke(key: str) -> dict:
+                event = _make_s3_event("bucket", key)
+                del event["workspace_id"]
+                return lambda_handler(event, lambda_context)
+
+            yield invoke, mock_s3, recorded
+
+    def test_a_workspace_folder_key_is_refused_unread(self, deployment_run):
+        """A malformed workspace id: the upload is not routed (a well-formed one runs in its workspace,
+        test_s3_import_upload_routing.py), so the deployment-wide run refuses it."""
+        invoke, mock_s3, recorded = deployment_run
+        key = f"ws/{WS}x/reviews/a.csv"
+
+        with patch("s3_import.ingestor.handler.metrics") as m:
+            result = invoke(key)
+
+        assert result["results"] == [{"file": key, "items_processed": 0}]
+        assert mock_s3.mock_calls == []
+        m.add_metric.assert_any_call(name="ImportFileInWorkspaceFolder", unit="Count", value=1)
+        [run] = recorded
+        assert run.errors == ["a.csv: file is in a workspace's import folder"]
+        assert (run.source, run.raw_s3_key) == ("S3 - Import", None)
+
+    @pytest.mark.parametrize(("key", "error"), [
+        ("ws/a/b.txt", "file is in a workspace's import folder"),
+        ("ws//x.csv", "x.csv: file is in a workspace's import folder"),
+        ("ws/./x.csv", "x.csv: file is in a workspace's import folder"),
+        ("ws/../x.csv", "x.csv: file is in a workspace's import folder"),
+    ])
+    def test_other_workspace_folder_keys_are_refused_with_no_folder_and_no_raw_file(self, deployment_run, key, error):
+        invoke, mock_s3, recorded = deployment_run
+
+        result = invoke(key)
+
+        assert result["results"] == [{"file": key, "items_processed": 0}]
+        assert mock_s3.mock_calls == []
+        [run] = recorded
+        assert (run.source, run.raw_s3_key, run.errors) == ("S3 - Import", None, [error])
+        folder = key.rsplit("/", 1)[0]
+        assert all(folder not in text for text in (run.source, *run.errors))
+
+    def test_a_two_segment_ws_key_still_imports(self, deployment_run):
+        invoke, mock_s3, recorded = deployment_run
+        data = _csv_bytes("id,text", "1,Great")
+        mock_s3.head_object.return_value = {"ContentLength": len(data)}
+        mock_s3.get_object.return_value = {"Body": _stream(data)}
+
+        result = invoke("ws/x.csv")
+
+        assert result["results"] == [{"file": "ws/x.csv", "items_processed": 1}]
+        mock_s3.get_object.assert_called_once_with(Bucket="bucket", Key="ws/x.csv")
+        [run] = recorded
+        assert (run.source, run.raw_s3_key, run.errors) == ("S3 - ws", "s3://bucket/ws/x.csv", [])

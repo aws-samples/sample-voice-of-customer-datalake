@@ -33,6 +33,7 @@ import prioritizationEn from '../../public/locales/en/prioritization.json'
 import problemAnalysisEn from '../../public/locales/en/problemAnalysis.json'
 import scrapersEn from '../../public/locales/en/scrapers.json'
 import projectDetailEn from '../../public/locales/en/projectDetail.json'
+import documentsEn from '../../public/locales/en/documents.json'
 import memoryEn from '../../public/locales/en/memory.json'
 import agentsEn from '../../public/locales/en/agents.json'
 import decisionsEn from '../../public/locales/en/decisions.json'
@@ -41,6 +42,8 @@ import emailInboxEn from '../../public/locales/en/emailInbox.json'
 import participantsEn from '../../public/locales/en/participants.json'
 import featureRequestsEn from '../../public/locales/en/featureRequests.json'
 import libraryEn from '../../public/locales/en/library.json'
+import playbooksEn from '../../public/locales/en/playbooks.json'
+import leadershipEn from '../../public/locales/en/leadership.json'
 
 // Single source of truth for namespaces and their resources.
 // Adding a new locale namespace only requires one entry here.
@@ -62,6 +65,7 @@ const namespaceResources = {
   problemAnalysis: problemAnalysisEn,
   scrapers: scrapersEn,
   projectDetail: projectDetailEn,
+  documents: documentsEn,
   memory: memoryEn,
   agents: agentsEn,
   decisions: decisionsEn,
@@ -70,6 +74,8 @@ const namespaceResources = {
   participants: participantsEn,
   featureRequests: featureRequestsEn,
   library: libraryEn,
+  playbooks: playbooksEn,
+  leadership: leadershipEn,
 } as const
 
 void i18n.use(initReactI18next).init({
@@ -132,14 +138,14 @@ class ResizeObserverStub {
 }
 global.ResizeObserver = ResizeObserverStub
 
-// Stub IntersectionObserver for lazy loading. Its constructor takes the DOM's two arguments, as the real one does
-// (CodeQL reads the app's `new IntersectionObserver(callback, options)` against this stub).
+// Stub IntersectionObserver for lazy loading
 class IntersectionObserverStub {
-  constructor(_callback?: IntersectionObserverCallback, _options?: IntersectionObserverInit) {}
   readonly root = null
   readonly rootMargin = ''
   readonly scrollMargin = ''
   readonly thresholds: readonly number[] = []
+  // The real constructor takes the callback and the options; accepting them keeps call sites honest.
+  constructor(_callback?: IntersectionObserverCallback, _options?: IntersectionObserverInit) {}
   observe = vi.fn()
   unobserve = vi.fn()
   disconnect = vi.fn()

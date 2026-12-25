@@ -42,17 +42,19 @@ a re-enrichment.
 import hashlib
 import json
 import os
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from datetime import UTC, datetime
 from functools import cache
-from typing import Any
+from typing import Any, Final
 
 from shared.categorization import Enrichment
 from shared.csv_datasets import is_csv_replace
 from shared.feedback_category import CATEGORY_SOURCE_MANUAL
+from shared.feedback_partitions import category_partition, urgency_partition
 from shared.silver_provenance import REASON_SOURCE_UPDATE, SYSTEM_ACTOR, change_stamp, provenance
 from shared.source_profiles import PII_SUMMARY_ONLY
 from shared.usefulness import USEFULNESS_FIELD, item_usefulness
+from shared.ws_repo import WorkspaceScope
 
 UPDATE_APPLY = 'apply'
 UPDATE_STALE = 'stale'
@@ -62,6 +64,10 @@ UPDATE_UNCHANGED = 'unchanged'
 #: record's idempotency key (Powertools hashes the whole key again before storing it).
 FINGERPRINT_LENGTH = 16
 ISSUE_ATTRIBUTES = 'issue_attributes'
+#: The most members ``ItemUpdate.add_to_set`` lets a string set hold (follow-up d: an item's ``also_in_files``, the
+#: whole files it was also in). Each member is an S3 URI of at most about 1 KiB, so a full set stays far under
+#: DynamoDB's 400 KB item limit, and one item's links can never fill an erasure's review list (200 keys).
+MAX_SET_MEMBERS: Final = 20
 
 
 #: The processor env var naming the update-capable sources, a JSON array the CDK renders from the
@@ -170,6 +176,7 @@ class ItemUpdate:
         self.values: dict[str, Any] = {}
         self.sets: list[str] = []
         self.removes: list[str] = []
+        self.adds: list[str] = []
         self.conditions: list[str] = ['attribute_exists(#pk)']
 
     def assign(self, fields: Mapping[str, Any]) -> None:
@@ -183,6 +190,22 @@ class ItemUpdate:
             placeholder = f':f{len(self.values)}'
             self.values[placeholder] = value
             self.sets.append(f'{alias} = {placeholder}')
+
+    def add_to_set(self, field: str, values: Iterable[str]) -> None:
+        """ADD ``values`` to the string set ``field`` (follow-up d), the update held by its condition to a set of
+        at most ``MAX_SET_MEMBERS`` members afterwards (counting each value as new: a value already there only makes the bound
+        tighter): an update that could pass the cap fails its condition, as a concurrent one's would. Nothing for no
+        (non-empty) values."""
+        members = {value for value in values if value}
+        if not members:
+            return
+        alias = f'#a{len(self.names)}'
+        self.names[alias] = field
+        placeholder, bound = f':a{len(self.values)}', f':b{len(self.values)}'
+        self.values[placeholder] = members
+        self.values[bound] = MAX_SET_MEMBERS - len(members) + 1
+        self.adds.append(f'{alias} {placeholder}')
+        self.conditions.append(f'(attribute_not_exists({alias}) OR size({alias}) < {bound})')
 
     def require_unchanged(self, stored: Mapping[str, Any], field: str) -> None:
         """The update only lands if ``field`` is still what was read (absent stays absent)."""
@@ -207,9 +230,12 @@ class ItemUpdate:
         self.conditions.append('(attribute_not_exists(#category_source) OR #category_source <> :manual)')
 
     def kwargs(self) -> dict:
-        expression = 'SET ' + ', '.join(self.sets)
+        clauses = [f'SET {", ".join(self.sets)}'] if self.sets else []
         if self.removes:
-            expression = f"{expression} REMOVE {', '.join(self.removes)}"
+            clauses.append(f"REMOVE {', '.join(self.removes)}")
+        if self.adds:
+            clauses.append(f"ADD {', '.join(self.adds)}")
+        expression = ' '.join(clauses)
         return {
             'Key': self.key,
             'UpdateExpression': expression,
@@ -243,9 +269,10 @@ def _sentiment_index_key(stored: Mapping[str, Any], score: object) -> str:
 
 def reenriched_fields(
     stored: Mapping[str, Any], raw_record: Mapping[str, Any], enrichment: Enrichment,
-    dimensions: tuple[dict, dict],
+    dimensions: tuple[dict, dict], scope: WorkspaceScope | None = None,
 ) -> dict:
-    """The stored fields a re-enrichment replaces (None = REMOVE)."""
+    """The stored fields a re-enrichment replaces (None = REMOVE); the index partitions in ``scope``'s workspace
+    for an item of one (shared/feedback_partitions.py)."""
     enriched = dict(enrichment.attributes)
     keep_category = keeps_stored_category(stored, enrichment)
     if keep_category:
@@ -261,10 +288,10 @@ def reenriched_fields(
         'dimensions': resolved or None,
         'dimension_sources': sources or None,
         'gsi2sk': _sentiment_index_key(stored, enriched['sentiment_score']),
-        'gsi3pk': f"URGENCY#{enriched['urgency']}",
+        'gsi3pk': urgency_partition(scope, enriched['urgency']),
     }
     if not keep_category:
-        fields['gsi2pk'] = f"CATEGORY#{enriched['category']}"
+        fields['gsi2pk'] = category_partition(scope, enriched['category'])
     # The text changed, so its usefulness band may have (the aggregator re-buckets the MODIFY).
     # Rated from the fields being written, like the processor rates the item it builds: never the
     # stored item, whose translation or summary may belong to the old text.
@@ -274,9 +301,10 @@ def reenriched_fields(
 
 def reenrichment_update(
     stored: Mapping[str, Any], raw_record: Mapping[str, Any], enrichment: Enrichment,
-    dimensions: tuple[dict, dict], now_iso: str,
+    dimensions: tuple[dict, dict], now_iso: str, scope: WorkspaceScope | None = None,
 ) -> dict:
-    """Refresh ``issue_attributes``, the text and the enriched fields after a text edit.
+    """Refresh ``issue_attributes``, the text and the enriched fields after a text edit (an item of the workspace
+    ``scope``: its index partitions there).
 
     Besides the attributes guard, the update is conditional on the dimensions being
     what was read and — when the category is being moved — on nobody having
@@ -287,7 +315,7 @@ def reenrichment_update(
     update.assign({
         ISSUE_ATTRIBUTES: raw_record[ISSUE_ATTRIBUTES],
         'source_refreshed_at': now_iso,
-        **reenriched_fields(stored, raw_record, enrichment, dimensions),
+        **reenriched_fields(stored, raw_record, enrichment, dimensions, scope),
         **change_stamp(SYSTEM_ACTOR, REASON_SOURCE_UPDATE, now_iso),
     })
     update.require_unchanged(stored, ISSUE_ATTRIBUTES)

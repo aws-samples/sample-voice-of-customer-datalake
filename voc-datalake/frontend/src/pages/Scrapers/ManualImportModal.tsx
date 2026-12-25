@@ -1,14 +1,18 @@
 import { Loader2, AlertCircle, AlertTriangle, CalendarClock, CheckCircle, Plus, ArrowLeft, Upload, ClipboardPaste } from 'lucide-react'
-import {
-  useEffect, useId, useRef, useCallback, useState,
-} from 'react'
+import { useEffect, useId, useRef, useCallback, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { scrapersApi } from '../../api/scrapersApi'
+import { useRefreshImportHistory } from '../../api/importHistoryApi'
 import { useInvalidateFeedbackData } from '../../api/invalidateFeedbackData'
 import { ApiError } from '../../lib/errors'
 import { MANUAL_IMPORT_MAX_CHARACTERS as MAX_CHARACTERS, useManualImportStore } from '../../store/manualImportStore'
 import ParsedReviewCard from './ParsedReviewCard'
-import { countDefaultedDates, countMissingDates } from './scraper-helpers'
+import LeftOutNotice from './ManualImportLeftOut'
+import AlreadyImportedNotice from './ManualImportAlready'
+import { alreadyImportedOf, type AlreadyImported } from './pasteImportedAlready'
+import ImportPolicyNote from './ImportPolicyNote'
+import type { LeftOut } from './ManualImportLeftOut'
+import { countDefaultedDates, countMissingDates, leftOutNames } from './scraper-helpers'
 import ModalShell from '../../components/ModalShell/ModalShell'
 import SourceDialogHeader from './SourceDialogHeader'
 import { isHttpUrl } from './scraperUrl'
@@ -64,7 +68,7 @@ function SourceUrlField({ id }: Readonly<{ id: string }>) {
   )
 }
 
-function InputStep() {
+function InputStep({ leftOut, already }: Readonly<{ leftOut: LeftOut | null; already: AlreadyImported | null }>) {
   const { t, i18n } = useTranslation('scrapers')
   const id = useId()
   const { rawText, setRawText, processingError, draftDropped } = useManualImportStore()
@@ -74,6 +78,8 @@ function InputStep() {
 
   return (
     <div className="space-y-4">
+      {leftOut === null ? null : <LeftOutNotice leftOut={leftOut} />}
+      {already === null ? null : <AlreadyImportedNotice already={already} />}
       {draftDropped ? <p role="status" className="p-3 rounded-lg border border-warn/30 bg-warn-subtle text-sm text-text">
         {t('manualImport.draftDropped', { max })}
       </p> : null}
@@ -89,7 +95,7 @@ function InputStep() {
           </span>
         </div>
         <textarea
-          id={`${id}-text`}
+          id={`${id}-text`} aria-describedby={`${id}-policy`}
           required
           value={rawText}
           onChange={(e) => setRawText(e.target.value)}
@@ -97,9 +103,8 @@ function InputStep() {
           rows={12}
           className={`input resize-none ${isOverLimit ? 'border-danger' : ''}`}
         />
-        {isOverLimit ? <p className="mt-1 text-sm text-danger">
-          {t('manualImport.exceedsMax', { max })}
-        </p> : null}
+        {isOverLimit ? <p className="mt-1 text-sm text-danger">{t('manualImport.exceedsMax', { max })}</p> : null}
+        <ImportPolicyNote id={`${id}-policy`} className="mt-1 text-xs text-muted" />
       </div>
 
       {processingError != null && processingError !== '' ? <div className="p-3 bg-danger-subtle border border-danger/30 rounded-lg text-sm text-danger flex items-start gap-2">
@@ -268,6 +273,7 @@ export default function ManualImportModal() {
     rawText,
     jobId,
     parsedReviews,
+    setSourceUrl,
     setStep,
     setJobId,
     setSourceOrigin,
@@ -279,12 +285,15 @@ export default function ManualImportModal() {
   } = useManualImportStore()
   const draftPresent = hasDraft({ sourceUrl, rawText, parsedReviews })
   const invalidateFeedbackData = useInvalidateFeedbackData()
+  const refreshImportHistory = useRefreshImportHistory()
 
   const pollIntervalRef = useRef<number | null>(null)
   // State (not a ref): the value is read during render to drive the disabled +
   // "Importing…" button UI, and mutating a ref never re-renders — with a ref
   // the in-flight state silently never showed.
   const [isConfirming, setIsConfirming] = useState(false)
+  const [leftOut, setLeftOut] = useState<LeftOut | null>(null)
+  const [already, setAlready] = useState<AlreadyImported | null>(null)
 
   const stopPolling = useCallback(() => {
     if (pollIntervalRef.current != null) {
@@ -330,6 +339,8 @@ export default function ManualImportModal() {
 
   const handleClose = () => {
     stopPolling()
+    setLeftOut(null)
+    setAlready(null)
     resetModal()
   }
 
@@ -350,6 +361,8 @@ export default function ManualImportModal() {
     }
 
     setProcessingError(null)
+    setLeftOut(null)
+    setAlready(null)
     setStep('processing')
 
     try {
@@ -380,16 +393,30 @@ export default function ManualImportModal() {
       const result = await scrapersApi.confirmManualImport(jobId, validReviews)
 
       if (result.success) {
+        const left = result.redaction_unavailable
         clearDraft()
-        resetModal()
         invalidateFeedbackData({ afterIngest: true }) // the pages behind show the new reviews without a full reload
+        if (left === undefined) {
+          resetModal()
+        } else {
+          setSourceUrl(sourceUrl)
+          setLeftOut({ imported: result.imported_count ?? 0, count: left.count, names: leftOutNames(t, parsedReviews, left.rows) })
+        }
       } else {
         setProcessingError(result.error ?? t('manualImport.importFailed'))
       }
     } catch (error) {
-      setProcessingError(confirmErrorText(error, t('manualImport.importFailed')))
+      // (7.184.00) a paste imported already: said as information on the paste step, its draft cleared
+      const first = alreadyImportedOf(error)
+      if (first === null) {
+        setProcessingError(confirmErrorText(error, t('manualImport.importFailed')))
+      } else {
+        clearDraft()
+        setSourceUrl(sourceUrl)
+        setAlready(first)
+      }
     } finally {
-      setIsConfirming(false)
+      setIsConfirming(false); refreshImportHistory() // the paste's run, done or failed, behind the dialog still open
     }
   }
 
@@ -404,7 +431,7 @@ export default function ManualImportModal() {
         <SourceDialogHeader titleId={titleId} title={t('manualImport.title')} icon={ClipboardPaste} onClose={handleClose} />
 
         <div className="dialog-body">
-          {step === 'input' && <InputStep />}
+          {step === 'input' && <InputStep leftOut={leftOut} already={already} />}
           {step === 'processing' && <ProcessingStep />}
           {step === 'preview' && <PreviewStep onConfirm={() => void handleConfirm()} isConfirming={isConfirming} />}
         </div>

@@ -39,6 +39,10 @@ const PendingSchema = z.object({
   reason: z.string().catch(''),
   // '' when absent or malformed: the step can then only be declined (the server would refuse the approve).
   fingerprint: z.string().regex(FINGERPRINT_RE).catch(''),
+  // The step failed and offers its one retry (shared/plans_store.py offer_retry), not a write that differs from the plan.
+  retry: z.boolean().catch(false),
+  // A retry of the exact write the step tried (true), or of the step as planned: its free fields are written again.
+  pinned: z.boolean().catch(false),
 })
 export type PlanPending = z.output<typeof PendingSchema>
 

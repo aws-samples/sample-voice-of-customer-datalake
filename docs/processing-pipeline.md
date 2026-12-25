@@ -21,13 +21,22 @@ feedback forms, email inbox      └──────────┬───�
                                                                                          voc-aggregates (METRIC#…)
 ```
 
-Reviews from a Radar source (a message with `radar_brand_key`) are stored in `voc-radar` instead
-of `voc-feedback` and never reach the aggregates ([radar.md](radar.md)).
+Reviews of a Radar source (a message stamped with `radar_brand_key`, or, deployment-wide, a source
+whose profile names a Radar brand) are stored in `voc-radar` instead of `voc-feedback` and never
+reach the aggregates ([radar.md](radar.md)).
+
+A message that carries `workspace_id` is processed in that workspace
+([multi-workspace.md](multi-workspace.md)): its item, index partitions, log rows and idempotency
+key are prefixed `WS#{ws}#`, its raw and Silver copies live under `ws/{ws}/`, and it is
+classified with the workspace's own categories, dimensions and source profiles (the built-in
+defaults when the workspace saved none, never the deployment's). A stamped Radar message goes to
+the workspace's own Radar only when the brand is one of its own. A message without
+`workspace_id` is stored deployment-wide.
 
 ## Step 1: Ingestion
 
-Producers archive the raw item to S3, apply the source's PII policy
-([source-policies.md](source-policies.md)) and send a normalized message to
+Producers archive the raw item to S3 (`raw/<source>/…`, a workspace's under `ws/{ws}/raw/`), apply
+the source's PII policy ([source-policies.md](source-policies.md)) and send a normalized message to
 `voc-processing-queue`. A typical message:
 
 ```json
@@ -41,11 +50,12 @@ Producers archive the raw item to S3, apply the source's PII policy
   "ingested_at": "2026-01-08T10:35:00Z",
   "brand_name": "Example Air",
   "url": "https://www.example-air.com/reviews/123",
-  "s3_raw_uri": "s3://voc-raw-data-<account>-<region>/raw/webscraper/2026/01/08/abc123.json"
+  "s3_raw_uri": "s3://voc-raw-data-<account>-<region>/raw/webscraper/2026/01/08/abc123/<sha16>.json"
 }
 ```
 
-The queue is KMS-encrypted and refuses non-TLS access. Its visibility timeout is 6 times the
+The queue and its DLQ are KMS-encrypted, refuse non-TLS access and take messages up to 1 MiB
+(`lib/stacks/ingestion-processing-queue.ts`). The queue's visibility timeout is 6 times the
 processor timeout plus the batching window (1,805 seconds). A message received 3 times without
 success moves to `voc-processing-dlq`, which keeps it for 14 days.
 
@@ -55,22 +65,24 @@ Every message is validated against `IngestMessage` in `lambda/shared/ingest_sche
 bundled with the processor. If the schema cannot be imported, the processor fails at cold start
 instead of running unvalidated. Unknown fields are rejected, so every field a producer sends is
 declared. `plugins/_shared/test/test_schemas.py::TestProducerShapes` pins one message per producer
-(webscraper, app reviews iOS/Android, s3_import, synthetic_reviews, GitHub webhook, manual-import
-confirm/CSV/JSON, feedback-form submit); when you add a field to a producer, add it to that case.
+(webscraper, app reviews iOS/Android, the Radar variants, s3_import, synthetic_reviews,
+web_reviews, the GitHub webhook, manual-import confirm/CSV/JSON, feedback-form submit v1 and v2);
+when you add a field to a producer, add it to that case.
 
 | Field | Rule |
 |-------|------|
 | `id` | Required, non-blank, max 256 chars |
 | `source_platform` | Required, non-blank display name, max 256 (for example `MyApp_iOS`, `S3 - surveys`, a scraper's name) |
-| `text` | Required, max 50,000 chars; control characters removed |
+| `text` | Required, max 50,000 chars; control characters removed, runs of 3+ newlines collapsed |
 | `created_at` | Not more than 1 day in the future. A blank or unparseable value (s3_import's `""`, a scraped "3 days ago") falls back to `ingested_at`, else now |
 | `rating` | Optional, 1-10 (the feedback widget's numeric scale is 1-10) |
 | `url`, `source_url` | Optional, http/https, max 4,096 |
 | `source_channel` | Optional, max 128 (`form_<form id>` for feedback forms) |
 | `ingestion_method`, `source_origin`, `manual_import_job_id` | Optional manual-import provenance (64 / 256 / 256) |
 | `preset_category`, `preset_subcategory` | Optional feedback-form routing, max 128 |
-| `metadata` | Flat primitives, plus `custom_fields`: ≤ 20 scalar answers, keys ≤ 64, values ≤ 1,000 |
+| `metadata` | At most 192 KB as JSON. Flat primitives (strings ≤ 1,000), plus `custom_fields` (≤ 20 scalar answers, keys ≤ 64) and a version 2 form's `form_answers` (≤ 30, texts ≤ 5,000) |
 | `dimensions` | Optional, ≤ 10 entries, keys ≤ 32, values ≤ 64 ([dimensions.md](dimensions.md)) |
+| `workspace_id` | Optional; a well-formed workspace id or the message is rejected, never stored deployment-wide instead |
 
 The full field list is in [Plugin Architecture → The queue message contract](plugin-architecture.md#the-queue-message-contract).
 
@@ -78,22 +90,27 @@ The full field list is in [Plugin Architecture → The queue message contract](p
 
 A message that fails validation is:
 
-- logged to the aggregates table (`LOGS#validation#<source>`, 7-day TTL) and counted in the
-  `ValidationFailures` metric;
+- logged to the aggregates table (`LOGS#validation#<source>`, a workspace's
+  `WS#{ws}#LOGS#validation#<source>`, 7-day TTL) and counted in the `ValidationFailures` metric.
+  The row holds the field paths and error types, never the record's content;
 - failed as a batch item (`MessageRejectedError`), so SQS keeps it and, after 3 receives, moves it
   to the processing DLQ for inspection and re-drive. It is never deleted;
 - listed under **Administration → System → Logs**.
+
+A form's test response (`is_test` on the message or its metadata) is dropped before validation
+and counted in `TestResponseDropped`.
 
 The aggregator's DynamoDB stream source likewise retries a failing batch 3 times and then records
 the discarded shard range on the `voc-aggregator-stream-failures` queue instead of dropping it.
 
 ## Step 3: De-duplication
 
-The processor derives a deterministic feedback id from the message:
+The processor derives a deterministic feedback id from the message
+(`lambda/shared/feedback_keys.py`, `generate_deterministic_id` in the processor):
 
 ```python
 # The source provides an id
-feedback_id = sha256(f"{source_platform}:{source_id}")[:FEEDBACK_ID_LENGTH]
+feedback_id = sha256(f"{source_platform}:{source_id}")[:FEEDBACK_ID_LENGTH]   # 32
 
 # Fallback for content without an id
 text_hash = sha256(text[:500])[:16]
@@ -102,16 +119,45 @@ feedback_id = sha256(f"{source_platform}:{created_at}:{text_hash}:{url}")[:FEEDB
 
 Before any Comprehend, Translate or Bedrock call, the processor checks whether that item is
 already stored. A duplicate is skipped (`DuplicatesSkipped`). Two kinds of message update the
-stored item in place instead: an issue-tracker item whose content changed (`github_issues`), and a
-CSV dataset row the uploader confirmed as an update ([csv-import.md](csv-import.md)).
+stored item in place instead: an item of a source whose manifest sets
+`capabilities.updatesItems` (`github_issues`) whose content changed (`SourceUpdatesApplied`), and
+a CSV dataset row the uploader confirmed as an update ([csv-import.md](csv-import.md)). Once an
+in-place update lands, the item as it was before is kept under `silver/`.
+
+A skipped duplicate that came in another upload file (a CSV / JSON upload, or a form import's
+original, of the item's own scope) keeps that file on the stored item: one conditional
+`UpdateItem` adds its URI to the item's `also_in_files` (`UploadFileLinked`), so an erasure of the
+item lists the file for review ([source-policies.md](source-policies.md)). A CSV correction keeps
+its earlier file there in the same update. The set holds at most 20 files (`MAX_SET_MEMBERS`).
+Past that the file is not recorded and the item is marked `linked_files_more`
+(`UploadFilesPastTheCap`, set once). An erasure of a marked item lists its scope's upload folders
+(the CSV and JSON upload folders and the form imports' originals folder,
+`retention.upload_folders`) for review besides the files it names, so the unrecorded file is still
+covered. The cost is one conditional write per re-uploaded row on the source's partition, spread
+across items; a write refused because the file is already linked changes nothing and emits no
+stream record. The stream `MODIFY` a link emits costs the aggregator one claim write and no
+counter write.
+
+A CSV dataset upload's unchanged rows are never queued as records, but the file the upload
+archived holds them too, so their items link it. The API queues one `csv_links` message per 100 of
+their ids (`MAX_LINK_BATCH_IDS`, `lambda/shared/csv_links.py`: the source, the ids and the file's
+URI, no key and no text), and the processor runs the same conditional link write per id, deriving
+the key from the message's workspace, the source and the id (`_link_batch`). It creates nothing (an
+item erased meanwhile stays gone), and a redelivered batch writes nothing twice. A write that fails
+for any other reason fails the message after the batch's other ids, so SQS delivers the batch
+again; a malformed batch goes to the DLQ. `voc-datalake/scripts/retention/redrive_csv_links.py`
+replays link batches from the DLQ (a dry run unless `--apply --operator <id>`). Cost per re-upload
+of an N-row file with no change: ceil(N / 100) messages (500 for 50,000 rows) and N conditional
+`UpdateItem`s, spread across the items; the upload's answer and its import run count them
+(`links_queued`).
 
 ## Step 4: Language processing
 
-- **Language detection:** Amazon Comprehend detects the original language.
-- **Translation:** if it differs from the primary language (default English), Amazon Translate
-  translates the text.
+- **Language detection:** Amazon Comprehend detects the original language (`en` on failure).
+- **Translation:** if it differs from the primary language (`-c primaryLanguage`, default `en`),
+  Amazon Translate translates the text, stored as `normalized_text`.
 - **Sentiment:** Comprehend provides a baseline label (positive, negative, neutral, mixed) and
-  score (-1.0 to 1.0).
+  score (-1.0 to 1.0). The model's label and score replace it when the model returns them.
 
 Comprehend and Translate receive at most 5,000 characters of text.
 
@@ -121,13 +167,14 @@ The processor asks Bedrock (the `enrichment` model surface, Claude Haiku 5.5 by 
 structured fields. The prompts are `SYSTEM_PROMPT` and `USER_PROMPT_TEMPLATE` in
 `lambda/shared/categorization.py`, shared with the category reprocess worker. The feedback text is
 wrapped in `<reviews>` tags and the system prompt tells the model to treat it as data, never as
-instructions. At most 3,000 characters of text go into the prompt.
+instructions. At most 3,000 characters of text go into the prompt. When the model call fails
+(other than throttling), the item is stored with default values (`FeedbackProcessedWithoutLLM`).
 
 ### Extracted fields
 
 | Field | Description |
 |-------|-------------|
-| `category` | Feedback category (from the configured list) |
+| `category` | Feedback category (from the configured list; an unknown answer becomes `other`) |
 | `subcategory` | More specific classification |
 | `journey_stage` | awareness, consideration, purchase, delivery, usage, support, retention, advocacy, unknown |
 | `sentiment_label` | positive, neutral, negative, mixed |
@@ -137,17 +184,19 @@ instructions. At most 3,000 characters of text go into the prompt.
 | `problem_summary` | Brief description of the issue |
 | `problem_root_cause_hypothesis` | Potential root cause |
 | `direct_customer_quote` | Key quote from the feedback |
-| `persona` | Inferred persona: name, type (existing_customer, prospect, churn_risk, advocate, unknown), segment, confidence |
+| `persona` | Inferred persona: name, type (existing_customer, prospect, churn_risk, advocate, unknown), segment, confidence; stored as `persona_name`, `persona_type`, `persona_attributes` |
 
-When dimensions are configured, the same call also infers their values.
+When dimensions are configured, the same call also infers their values. A feedback form's
+`preset_category` / `preset_subcategory` replace the model's category.
 
 ### Categories
 
-Categories are read from the aggregates table (`SETTINGS#categories`) and cached for 5 minutes.
-Configure them in **Administration → Taxonomy → Categories**, where each category is also mapped
-to a product and its owners ([categories.md](categories.md)). Changes apply to new feedback within
-the cache period. To re-categorize stored feedback, use **Reprocess existing feedback** in the same
-editor ([Categories → Reprocess](categories.md#reprocessing-existing-feedback)).
+Categories are read from the aggregates table (`SETTINGS#categories`, a workspace's
+`WS#{ws}#SETTINGS#categories`) and cached for 5 minutes. Configure them in
+**Administration → Taxonomy → Categories** (a workspace's in its Workspace settings), where each
+category is also mapped to a product and its owners ([categories.md](categories.md)). Changes apply
+to new feedback within the cache period. To re-categorize stored feedback, use **Reprocess existing
+feedback** in the same editor ([Categories → Reprocess](categories.md#reprocessing-existing-feedback)).
 
 Without a configuration the categories are:
 
@@ -159,13 +208,15 @@ website | app | billing | returns | communication | other
 ### Changing the model
 
 Model selection is configuration-driven; do not set `BEDROCK_MODEL_ID` on a Lambda. In
-**Administration → AI models** (`/admin?tab=ai`), an administrator chooses a curated Claude model
-per surface. `lambda/shared/model_config.py` applies those choices to every caller.
+**Administration → AI models** (`/admin/ai`), an administrator chooses a curated Claude model
+per surface (and an OpenAI GPT model for review pages read from the Bedrock web search index, a surface with
+its own list: [deployment.md](deployment.md#review-pages-bedrock-web-search-openai-gpt-in-administration--ai-models)).
+`lambda/shared/model_config.py` applies those choices to every caller.
 
 For accounts that can invoke only one model, pin the deployment-wide default at deploy time:
 
 ```bash
-cdk deploy --all -c defaultModelId=global.anthropic.claude-sonnet-4-6
+npm run deploy:infra -- -c defaultModelId=global.anthropic.claude-sonnet-4-6
 ```
 
 The id must be in the curated allowlist, the pin is write-once, and later per-surface admin choices
@@ -173,12 +224,13 @@ still take precedence. See [Pinning All AI Surfaces to One Model](deployment.md#
 
 ## Step 6: Storage
 
-The enriched item is written to `voc-feedback`.
+The enriched item is written to `voc-feedback` with a conditional put (`attribute_not_exists(pk)`),
+so it never overwrites a stored item.
 
 ### Primary key
 
 ```
-pk: SOURCE#{brand_name, else source_platform}
+pk: SOURCE#{brand_name, else source_platform}      (a workspace's: WS#{ws}#SOURCE#…)
 sk: FEEDBACK#{feedback_id}
 ```
 
@@ -191,8 +243,11 @@ Query by source through `source_platform`, not by `pk`.
 gsi1pk: DATE#{processing date}      gsi1sk: {processing timestamp}#{feedback_id}
 gsi2pk: CATEGORY#{category}         gsi2sk: {sentiment_score}#{processing timestamp}
 gsi3pk: URGENCY#{urgency}           gsi3sk: {processing timestamp}
+gsi4pk: FEEDBACK#{feedback_id}
+gsi5pk: CHANNEL#{source_channel}    (sort key gsi1sk)
 ```
 
+A workspace's item carries `WS#{ws}#` in front of every partition (`lambda/shared/feedback_partitions.py`).
 The date index is keyed by when the item was processed, not by `created_at`. The indexes are
 listed in [Data Lake Structure → Feedback table indexes](data-lake-structure.md#feedback-table-indexes).
 
@@ -206,7 +261,8 @@ Bedrock is still throttling, the record fails (`BedrockThrottleRetry`), is logge
 
 ### Processing errors
 
-Other errors are logged to the aggregates table (`LOGS#processing#<source>`, 7-day TTL) and shown in
+Other errors are logged to the aggregates table (`LOGS#processing#<source>`, 7-day TTL: the error
+class and a fixed message, never the record's content) and shown in
 **Administration → System → Logs**. The record fails and SQS retries it.
 
 ## Idempotency
@@ -219,13 +275,29 @@ deliver at least once.
 AWS Lambda Powertools idempotency:
 
 - Idempotency key: `{source_platform}:{source_id}`, plus a content fingerprint for issue-tracker
-  records
+  records and the content digest for a CSV correction; a workspace's key is prefixed `WS#{ws}#`, so
+  one source item in two workspaces is processed in each
 - Records kept for 1 hour
 - Prevents duplicate writes on SQS retries
+- The record holds the outcome (`{status, feedback_id}`), never the item: the write runs inside the
+  idempotent function, so a redelivery within the hour writes nothing (`IdempotencyReplayed`). The
+  table keeps no point-in-time recovery: a one-hour cache whose backups would keep erased data.
+- An erased item is never written back (`shared/erased_items.py`). The processor reads the
+  item's tombstone before the enrichment and again before the put. A message queued before the removal
+  (its body's `ingested_at`, or the earlier of it and SQS's `SentTimestamp`), or with no `ingested_at`,
+  is refused whatever removed the item; one queued after it only when a person's or an item's erasure
+  request removed it, never after a whole-source erase or a retention window (`ErasedItemRefused`).
+  A refusal is never stored as the record's outcome, and a re-import the rule lets through is processed
+  again even within the hour. Every producer of an item's message sets `ingested_at`
+  (`shared/queued_stamp.py`).
 
 Without `IDEMPOTENCY_TABLE` the processor logs a warning and runs without this protection.
 
 ### Aggregator (DynamoDB Streams)
+
+A stream record whose `pk` is `WS#{ws}#…` is counted into that workspace's own rows
+(`WS#{ws}#METRIC#…`); every other record into the deployment's. A record whose key starts `WS#`
+but names no workspace is left out of every counter (`AggregatorWorkspaceRecordsSkipped`).
 
 The aggregator applies one counter update per dimension (`counter_dimensions` in
 `voc-datalake/lambda/aggregator/handler.py`; the number varies with the item and the list is
@@ -247,21 +319,21 @@ inside the *same* `TransactWriteItems` as its counters:
 A **reversal** (`REMOVE`, and the decrement half of a `MODIFY`) is *not* transacted, by design.
 Every decrement is a conditional write (`attribute_exists(pk) AND #field >= :floor`) whose refusal
 the code reads to decide what to do next, while `TransactWriteItems` reports no per-item outcome:
-one refused item cancels the whole transaction. Since 6.03.00 a reversal is claimed once all the
-same, by a claim that is not a transaction participant (`shared/stream_claims.py`):
+one refused item cancels the whole transaction. A reversal is claimed all the same, by a claim
+that is not a transaction participant (`shared/stream_claims.py`):
 
 - Before its writes, the reversal puts `aggregator#reversal#{eventID}` in the idempotency table
   (conditional, 48-hour expiry). Refused = an earlier delivery reversed this record, and the
   redelivery writes nothing.
 - When the writes fail, the claim is released (`claim_state: released`), so the stream's retry runs
-  the record again as before.
+  the record again.
 - A run of `REMOVE`s claims each record before the joint writes and releases the ones that failed.
 - Residuals, in the "a missed `-1` beats a second `-1`" direction: a function that dies between its
   claim and its writes (a timeout) leaves the claim, and the retry skips that reversal; a claim that
-  cannot be written at all fails open (the reversal runs unclaimed, bounded by the floor as before);
-  and a reversal whose writes fail part-way (a throttle after some counters moved) is released, so the
-  retry moves the counters that had landed a second time, bounded by the floor. That last one is the
-  pre-6.03.00 behaviour for that case; `rebuild_aggregates.py` repairs either drift.
+  cannot be written at all fails open (the reversal runs unclaimed, bounded by the floor); and a
+  reversal whose writes fail part-way (a throttle after some counters moved) is released, so the
+  retry moves the counters that had landed a second time, bounded by the floor.
+  `rebuild_aggregates.py` repairs either drift.
 
 `AggregateRecordReplayed` in CloudWatch counts the arrivals and the reversals a claim refused.
 
@@ -270,8 +342,8 @@ conditional `update_item` per distinct counter (`-n` under `#field >= n`) and on
 average, instead of one per record. The result is the same as one at a time: the combined write is
 kept only when its outcome is every record's (the row held all `n`, or there is no row at all); a
 row below `n`, or a failed request, falls back to one `-1` per record in record order. An `INSERT`
-or `MODIFY` ends the run, and each record still succeeds or fails on its own
-(`_RunCoalescingProcessor`; pinned against moto by `aggregator/test/test_removal_run.py`).
+or `MODIFY`, or a record of another scope, ends the run, and each record still succeeds or fails on
+its own (`_RunCoalescingProcessor`; pinned against moto by `aggregator/test/test_removal_run.py`).
 
 A **run of consecutive `INSERT` records** (a bulk import) is applied in joint transactions. Each
 carries every record's dedupe claim plus ONE increment per distinct counter, summed over the
@@ -315,7 +387,7 @@ shards and Lambda runs one invocation per shard at once. Every record of the imp
 same rows (`METRIC#daily_total`, the day's sentiment average, its sentiment and category
 counters), and two transactions on one item at the same moment cancel with `TransactionConflict`.
 The joint arrival transactions above reduce this: on a batch of 100 same-day arrivals, 100
-transactions become 2, 839 aggregate-row writes become 64, and the transactions touching
+transactions become 2, 1,139 aggregate-row writes become 100, and the transactions touching
 `METRIC#daily_total` go from 100 to 2 (`test_arrival_run.py` pins the numbers). If the metric still
 climbs during an import, the levers are the event source's `batchSize` (currently 100; larger
 batches join more records per transaction), `maxBatchingWindow` (30 seconds) and
@@ -363,13 +435,22 @@ by design, and they are the only steps that do.
 `voc-datalake/scripts/retention/rebuild_aggregates.py` implements this procedure (same CLI as
 `remove_ttl.py`: `--stack`/`--region` or explicit table names, `--from`/`--to` to limit the window).
 It is a dry run unless `--apply` is passed, and prints a per-dimension summary, including whether
-the sum of the daily totals equals the dated items. Two guards make it safe beside the live
-aggregator: `--apply` refuses while any item was processed within `--settle-hours` (default 24, the
-stream retention: such an item's INSERT may still be in flight and would be counted twice), and
-every put is conditional on the row being unchanged since the run started, so an aggregator write
-that lands mid-run is reported, not overwritten (a re-run recomputes it). No dedupe claim is needed:
-the aggregator's claim is per stream record and the rebuild consumes none. A re-run writes only rows
+the sum of the daily totals equals the dated items. It also lowers the earliest-data watermark
+(`METRIC#meta` / `earliest_date`) to the oldest rebuilt date. Two guards make it safe beside the
+live aggregator: `--apply` refuses while any item was processed within `--settle-hours` (default
+24, the stream retention: such an item's INSERT may still be in flight and would be counted twice;
+`--allow-recent` overrides once the aggregator's `IteratorAge` is zero), and every put is
+conditional on the row being unchanged since the run started, so an aggregator write that lands
+mid-run is reported, not overwritten (a re-run recomputes it). No dedupe claim is needed: the
+aggregator's claim is per stream record and the rebuild consumes none. A re-run writes only rows
 whose stored value differs, so it is idempotent and resumable.
+
+One scope per run ([Multi-workspace](multi-workspace.md)): by default it rebuilds the deployment's
+`METRIC#…` counters from the deployment's items only (a workspace's item is reported as "workspace
+items (not counted)"); `--workspace ws_…` rebuilds that workspace's counters (`WS#{ws}#METRIC#…`,
+`metric_type` `WS#{ws}#<type>`, its own watermark `WS#{ws}#METRIC#meta`) from that workspace's items
+only, every row put through the workspace layer. An item whose key starts `WS#` but names no
+workspace is counted in neither and reported. Rebuild each workspace that needs it with its own run.
 
 ## Monitoring
 
@@ -385,9 +466,16 @@ Processor metrics (CloudWatch namespace `VoC`):
 | `ValidationFailures` | Messages that failed validation |
 | `DuplicatesSkipped` | Duplicate items skipped |
 | `IdempotencySkipped` | Records skipped because the same record was already in progress |
+| `IdempotencyReplayed` | Redelivered records answered from the idempotency store, nothing written |
 | `BedrockThrottleRetry` | Records returned to the queue after Bedrock throttling |
 | `SourceUpdatesApplied` | Stored issue-tracker items refreshed in place |
+| `CsvUpdatesApplied`, `CsvUpdatesReenriched`, `CsvUpdatesFieldsOnly` | Confirmed CSV corrections applied (fields only when the re-enrichment failed) |
+| `UploadFileLinked`, `UploadFilesPastTheCap` | Upload files linked to a stored item, and links past the 20-file cap |
+| `ErasedItemRefused` | Messages not written because their item was erased |
+| `TestResponseDropped` | Form test responses dropped before processing |
 | `RadarFeedbackProcessed` | Radar reviews stored in `voc-radar` |
+| `WorkspaceMessagesDropped` | Messages of a workspace that is not active (being deleted), acked without being stored |
+| `WorkspaceMessagesRefused` | Messages whose `workspace_id` is not a workspace id, rejected to the DLQ |
 
 Aggregator metrics (one per behaviour, so a reversal is not hidden behind an insert):
 
@@ -400,16 +488,20 @@ Aggregator metrics (one per behaviour, so a reversal is not hidden behind an ins
 | `AggregateWriteDeclined` | Writes the handler chose not to attempt |
 | `AggregateRecordReplayed` | Redelivered stream records the dedupe claim refused |
 | `AggregateTransactionConflicted` | Transactions re-attempted after contention or throttling on a shared row |
+| `AggregatorInactiveWorkspaceRecordsSkipped` | Records of a workspace that is not active (being deleted), left out of every counter |
+| `AggregatorWorkspaceRecordsSkipped` | Records whose key starts `WS#` but names no workspace, left out of every counter |
 
 ### Logs and alarms
 
 - CloudWatch Logs: `/aws/lambda/voc-feedback-processor-<account>-<region>` and
   `/aws/lambda/voc-aggregation-processor-<account>-<region>`.
 - **Administration → System → Logs**: validation and processing errors, and **System errors**
-  (every Lambda ERROR and timeout from CloudWatch, grouped; [deployment.md](deployment.md)).
+  (this deployment's Lambda errors, workflow failures and API 5xx from CloudWatch, grouped by
+  source; [deployment.md](deployment.md)).
 - **Administration → System → Logs → Alerts** creates CloudWatch alarms on the processor and
-  aggregator errors, the processing DLQ and the stream-failure queue. None exists until an
-  administrator turns alerting on.
+  aggregator errors, the aggregator falling more than 15 minutes behind its stream (`IteratorAge`),
+  the processing DLQ and the stream-failure queue (`lambda/shared/ops_alerts.py`). None exists until
+  an administrator turns alerting on.
 
 ## Performance
 
@@ -421,4 +513,19 @@ ten. Each record succeeds or fails on its own: a failed or throttled record is r
 5-minute timeout and 1,769 MB (one vCPU). The Bedrock call dominates the time per item.
 
 The aggregator reads the feedback table's stream in batches of up to 100 records, gathered for at
-most 30 seconds, from `TRIM_HORIZON`, and bisects a failing batch to isolate a poison record.
+most 30 seconds, from `TRIM_HORIZON`, and bisects a failing batch to isolate a poison record. It
+runs with a 1-minute timeout and 1,536 MB.
+
+Both read a workspace's status before they write its data (a message or a record of a workspace that is
+not `active` is dropped or skipped: [multi-workspace.md](multi-workspace.md), "Export and delete"): one
+strongly consistent GetItem of the workspace's `META` (one read request unit), at most once per workspace
+per 300 seconds per warm container (30 seconds for one that is not active), on the hot path of each. A
+deployment-wide message or record reads nothing new.
+
+The processor also reads each item's erasure tombstone ("Idempotency" above): two strongly
+consistent GetItems of voc-aggregates per item it writes (before the enrichment, before the put; one or
+two more for a tombstone with no `kind`, as 7.09.05 and earlier wrote them: its job row), and one for an
+item it refuses, a duplicate or a replay with no tombstone. They land on `AUDIT#tombstone#{source}`, one
+partition per source, the one its erasures write: a burst import of one source reads it twice per
+message, at most at the queue's pace (20 invocations, 5 enrichments each, Bedrock's own rate), far under
+a partition's 3,000 reads a second.

@@ -28,33 +28,44 @@ and writes the right row, but a mutation run found what they cannot see:
 """
 import json
 import os
+from collections.abc import Iterator
 from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 from typing import ClassVar
-from unittest.mock import MagicMock, call, patch
+from unittest.mock import ANY, MagicMock, call, patch
 
 import pytest
 from botocore.exceptions import ClientError
 from handler_events_fixtures import call_route
 from module_reload_fixtures import reload_cycle
+from workspace_fixtures import WS, act_in_workspace
 
 import settings_handler
 from settings_handler import lambda_handler
 from shared import form_theme
 from shared.category_access import CategoryScope
 from shared.exceptions import AuthorizationError, ServiceError, ValidationError
-from shared.model_config import ALLOWED_MODEL_IDS, PICKER_SURFACES
+from shared.model_config import ALLOWED_MODEL_IDS, offered_picker_surfaces
+from shared.project_request_scope import DEPLOYMENT
 from shared.reprocess_slices import ReprocessSlice
 from shared.test.clock import frozen_clock
 from shared.test.instrumentation_fixtures import assert_tracer_wrapped
+from shared.test.model_config_fixtures import MODEL_ROWS_READ
+
+
+@pytest.fixture(autouse=True)
+def _in_a_workspace(monkeypatch):
+    """The resolved-problems routes act in a workspace (shared/request_workspace.py, stubbed here)."""
+    act_in_workspace(monkeypatch, settings_handler)
 
 HAIKU = 'global.anthropic.claude-haiku-4-5-20251001-v1:0'
 OPUS = 'global.anthropic.claude-opus-5'
 FIXED_NOW = datetime(2026, 10, 5, 12, 0, 0, 1, tzinfo=UTC)
 FIXED_NOW_ISO = '2026-10-05T12:00:00.000001+00:00'
 USER = {'sub': 'user-sub', 'cognito:username': 'bob', 'cognito:groups': 'users'}
-RESOLVED_KEY = {'pk': 'SETTINGS#resolved_problems', 'sk': 'config'}
-BRAND_KEY = {'pk': 'SETTINGS#brand', 'sk': 'config'}
+RESOLVED_KEY = {'pk': f'WS#{WS}#SETTINGS#resolved_problems', 'sk': 'config'}
+#: The workspace's brand row (the request acts in WS, stubbed above).
+BRAND_KEY = {'pk': f'WS#{WS}#SETTINGS#brand', 'sk': 'config'}
 
 
 def _client_error(code: str, message: str = 'from the table') -> ClientError:
@@ -70,12 +81,15 @@ def _entry(days_old: int, now: datetime | None = None) -> dict:
     return {'resolved_at': ((now or datetime.now(UTC)) - timedelta(days=days_old)).isoformat()}
 
 
-@pytest.fixture
-def table():
+def aggregates_mock() -> Iterator[MagicMock]:
+    """The handler's aggregates table as a MagicMock that stores nothing: a suite's ``table`` fixture."""
     mock = MagicMock()
     mock.get_item.return_value = {}
     with patch.object(settings_handler, 'aggregates_table', mock):
         yield mock
+
+
+table = pytest.fixture(aggregates_mock, name='table')
 
 
 @pytest.fixture
@@ -138,10 +152,11 @@ class TestTheColdStartModuleState:
             sys.path[:] = saved
 
     def test_the_module_constants_are_the_documented_values(self):
-        assert (settings_handler.SETTINGS_PK, settings_handler.SETTINGS_SK) == ('SETTINGS#brand', 'config')
-        assert (settings_handler.CATEGORIES_PK, settings_handler.CATEGORIES_SK) == ('SETTINGS#categories', 'config')
-        assert (settings_handler.RESOLVED_PROBLEMS_PK, settings_handler.RESOLVED_PROBLEMS_SK) == (
-            'SETTINGS#resolved_problems', 'config')
+        assert settings_handler.BRAND_KIND == 'brand'
+        assert settings_handler.CATEGORIES_SETTINGS_KEY == {'pk': 'SETTINGS#categories', 'sk': 'config'}
+        assert (settings_handler.CATEGORIES_KIND, settings_handler.DIMENSIONS_KIND, settings_handler.SOURCES_KIND) == (
+            'categories', 'dimensions', 'sources')
+        assert settings_handler.RESOLVED_PROBLEMS_KIND == 'resolved_problems'
         assert (settings_handler.MAX_PROBLEM_KEY_LEN, settings_handler.MAX_PROBLEM_KEY_BYTES,
                 settings_handler.MAX_RESOLVED_ENTRIES, settings_handler._PRUNE_CHUNK_SIZE) == (255, 255, 500, 20)
         assert settings_handler.RESOLVED_PROBLEMS_TTL_DAYS == 180
@@ -316,9 +331,9 @@ class TestEveryRefusalNamesItsCause:
         ('/settings/model', {'model_id': 'anthropic.evil'},
          f"model_id must be null or one of: {', '.join(sorted(ALLOWED_MODEL_IDS))}"),
         ('/settings/model', {'surface': 'bogus', 'model_id': None},
-         f"surface must be null or one of: {', '.join(PICKER_SURFACES)}"),
+         f"surface must be null or one of: {', '.join(offered_picker_surfaces())}"),
         ('/settings/model', {'surface': 'default', 'model_id': None},
-         f"surface must be null or one of: {', '.join(PICKER_SURFACES)}"),
+         f"surface must be null or one of: {', '.join(offered_picker_surfaces())}"),
         ('/settings/model', {'surface': 'chat', 'model_id': 'global.anthropic.claude-sonnet-4-5-20250929-v1:0'},
          f"model_id must be null or one of: {', '.join(sorted(ALLOWED_MODEL_IDS))}"),
         ('/settings/resolved-problems', {'resolved': True}, 'key must be a non-empty string'),
@@ -403,6 +418,7 @@ class TestEveryRefusalNamesItsCause:
         assert payload['error'] == ('Resolved-problem limit reached (500). '
                                     'Unresolve entries you no longer need first.')
 
+    @pytest.mark.usefixtures('no_workspace')
     def test_a_malformed_job_id_is_not_even_read(self, route, table):
         response, payload = route('POST', '/settings/categories/reprocess/not-a-job/cancel',
                                   path_params={'job_id': 'not-a-job'},
@@ -412,6 +428,7 @@ class TestEveryRefusalNamesItsCause:
         table.get_item.assert_not_called()
         table.update_item.assert_not_called()
 
+    @pytest.mark.usefixtures('no_workspace')
     def test_a_cancel_of_a_missing_job_is_named(self, route, table):
         with patch.object(settings_handler.reprocess_jobs, 'cancel_job', return_value=None) as cancel_job:
             response, payload = route('POST', '/settings/categories/reprocess/rp_000000000000/cancel',
@@ -432,7 +449,10 @@ class TestEveryRefusalNamesItsCause:
         invoke.assert_not_called()
 
 
+@pytest.mark.usefixtures('no_workspace')
 class TestStartingAReprocess:
+    """The deployment's reprocess (a request that names no workspace), exactly as before 7.13.00."""
+
     JOB: ClassVar[dict[str, object]] = {'pk': 'JOB#category_reprocess', 'sk': 'rp_0123456789ab', 'status': 'queued', 'mode': 'raw', 'days': 0,
                                        'include_manual': False, 'started_by': 'alice', 'created_at': FIXED_NOW_ISO, 'updated_at': FIXED_NOW_ISO}
     CLAIMS: ClassVar[dict[str, object]] = {'sub': 'admin-sub', 'cognito:username': 'alice', 'cognito:groups': 'admins'}
@@ -582,7 +602,7 @@ class TestTheResolveWrites:
         table.update_item.side_effect = attempts
         table.get_item.return_value = {'Item': {'resolved': stored}}
         with pytest.raises(ValidationError) as raised:
-            settings_handler._resolve_problem_key('new')
+            settings_handler._resolve_problem_key(RESOLVED_KEY, 'new')
         assert raised.value.__cause__ is attempts[-1]
 
     def test_the_unresolve_write(self, route, table):
@@ -645,7 +665,7 @@ class TestThePrune:
     def test_the_chunked_remove_expressions_cover_every_stale_key_in_order(self, table, logger):
         stale = {f'old {i:02d}': _entry(300) for i in range(45)}
         table.get_item.return_value = {'Item': {'resolved': {**stale, 'live': _entry(1)}}}
-        assert settings_handler._prune_expired_entries() == 45
+        assert settings_handler._prune_expired_entries(RESOLVED_KEY) == 45
         table.get_item.assert_called_once_with(Key=RESOLVED_KEY)
         calls = table.update_item.call_args_list
         assert [len(c.kwargs['ExpressionAttributeNames']) - 1 for c in calls] == [20, 20, 5]
@@ -663,20 +683,20 @@ class TestThePrune:
 
     def test_nothing_stale_means_no_write_and_no_log(self, table, logger):
         table.get_item.return_value = {'Item': {'resolved': {'live': _entry(1)}}}
-        assert settings_handler._prune_expired_entries() == 0
+        assert settings_handler._prune_expired_entries(RESOLVED_KEY) == 0
         table.update_item.assert_not_called()
         logger.info.assert_not_called()
 
     def test_a_disabled_ttl_prunes_nothing_without_reading(self, table):
         with patch.object(settings_handler, 'RESOLVED_PROBLEMS_TTL_DAYS', 0):
-            assert settings_handler._prune_expired_entries() == 0
+            assert settings_handler._prune_expired_entries(RESOLVED_KEY) == 0
         table.get_item.assert_not_called()
 
     @pytest.mark.parametrize('stored', [{}, {'Item': {}}, {'Item': {'resolved': 'corrupted'}},
                                         {'Item': {'resolved': ['a']}}])
     def test_malformed_or_missing_storage_prunes_nothing(self, table, stored):
         table.get_item.return_value = stored
-        assert settings_handler._prune_expired_entries() == 0
+        assert settings_handler._prune_expired_entries(RESOLVED_KEY) == 0
         table.update_item.assert_not_called()
 
 
@@ -724,19 +744,78 @@ class TestExpiry:
         table.get_item.assert_called_once_with(Key=RESOLVED_KEY)
 
 
+#: The deployment's row: a request that names no workspace keeps it, as before (shared/request_workspace.py).
+DEPLOYMENT_RESOLVED_KEY = {'pk': 'SETTINGS#resolved_problems', 'sk': 'config'}
+
+
+@pytest.fixture
+def no_workspace(monkeypatch):
+    """The request names no workspace: the deployment as before (shared/request_workspace.py answers None)."""
+    monkeypatch.setattr(settings_handler, 'request_workspace', lambda _event, _public_error, **_options: None)
+
+
+@pytest.mark.usefixtures('no_workspace')
+class TestWithoutAWorkspace:
+    def test_get_reads_the_deployment_row(self, route, table):
+        table.get_item.return_value = {'Item': {'resolved': {}}}
+        response, _ = route('GET', '/settings/resolved-problems')
+        assert response['statusCode'] == 200
+        table.get_item.assert_called_once_with(Key=DEPLOYMENT_RESOLVED_KEY)
+
+    def test_put_writes_the_deployment_row_for_any_signed_in_user(self, route, table):
+        response, _ = route('PUT', '/settings/resolved-problems', {'key': 'k', 'resolved': True})
+        assert response['statusCode'] == 200
+        assert table.update_item.call_args.kwargs['Key'] == DEPLOYMENT_RESOLVED_KEY
+
+
+@pytest.mark.parametrize(('role', 'status'), [('viewer', 403), ('editor', 200), ('admin', 200)])
+def test_in_a_workspace_a_viewer_reads_and_an_editor_marks(monkeypatch, route, table, role, status):
+    act_in_workspace(monkeypatch, settings_handler, role)
+    table.get_item.return_value = {'Item': {'resolved': {}}}
+    assert route('GET', '/settings/resolved-problems')[0]['statusCode'] == 200
+    response, _ = route('PUT', '/settings/resolved-problems', {'key': 'k', 'resolved': True})
+    assert response['statusCode'] == status
+    assert table.update_item.called is (status == 200)
+
+
 # ── Model settings ───────────────────────────────────────────────────────────
 
 class TestTheModelSettingsRow:
     def test_the_row_is_read_by_its_key(self, route, table):
         route('GET', '/settings/model')
-        table.get_item.assert_called_once_with(Key={'pk': 'SETTINGS#model', 'sk': 'config'})
+        # The picks, then the deployment's default (pinned at deploy), which the answer names.
+        # (the model check first, read strongly consistent, then the picks and the default)
+        assert [call.kwargs for call in table.get_item.call_args_list] == [
+            {'Key': {'pk': 'SETTINGS#model_check', 'sk': 'current'}, 'ConsistentRead': True}, *MODEL_ROWS_READ[:2]]
+
+    def test_a_failed_read_of_the_default_still_answers_the_picks(self, route, table):
+        failure = ClientError({'Error': {'Code': 'ThrottlingException', 'Message': 'slow down'}}, 'GetItem')
+
+        def picks_only(Key, **_kwargs):
+            if Key['pk'] == 'SETTINGS#model_default':
+                raise failure
+            return {'Item': {'model_id': OPUS}}
+
+        table.get_item.side_effect = picks_only
+        response, payload = route('GET', '/settings/model')
+        assert (response['statusCode'], payload['model_id'], payload['deployment_default']) == (200, OPUS, None)
+
+    def test_a_default_outside_the_allowlist_is_not_named(self, route, table):
+        table.get_item.side_effect = lambda Key, **_kwargs: (
+            {'Item': {'model_id': 'anthropic.unknown'}} if Key['pk'] == 'SETTINGS#model_default' else {})
+        assert route('GET', '/settings/model')[1]['deployment_default'] is None
+
+    def test_the_answer_names_the_deployment_s_default(self, route, table):
+        table.get_item.side_effect = lambda Key, **_kwargs: {'Item': {'model_id': OPUS}} if Key['pk'] == 'SETTINGS#model_default' else {}
+        _, payload = route('GET', '/settings/model')
+        assert (payload['model_id'], payload['deployment_default']) == (None, OPUS)
 
     def test_a_non_dict_surfaces_attribute_reads_as_automatic(self, route, table):
         table.get_item.return_value = {'Item': {'surfaces': 'chat=haiku', 'model_id': OPUS}}
         _, payload = route('GET', '/settings/model')
         assert all(s['selected'] is None for s in payload['surfaces'])
         assert payload['model_id'] == OPUS
-        assert [s['key'] for s in payload['surfaces']] == list(PICKER_SURFACES)
+        assert [s['key'] for s in payload['surfaces']] == list(offered_picker_surfaces())
 
     @pytest.mark.usefixtures('fixed_now')
     def test_pinning_a_surface_writes_the_whole_tidy_row(self, route, table):
@@ -770,9 +849,12 @@ class TestTheModelSettingsRow:
 
     @pytest.mark.usefixtures('fixed_now')
     def test_setting_the_global_override_keeps_the_surfaces(self, route, table):
-        table.get_item.return_value = {'Item': {'surfaces': {'chat': HAIKU}}}
+        picks = {'surfaces': {'chat': HAIKU}}
+        table.get_item.side_effect = lambda Key, **_k: {'Item': picks} if Key['pk'] == 'SETTINGS#model' else {}
         route('PUT', '/settings/model', {'model_id': OPUS})
-        table.get_item.assert_called_once_with(Key={'pk': 'SETTINGS#model', 'sk': 'config'})
+        # (the picks' row read once; the model check's row is read beside it)
+        assert [call for call in table.get_item.call_args_list if call.kwargs['Key']['pk'] == 'SETTINGS#model'] == [
+            call(Key={'pk': 'SETTINGS#model', 'sk': 'config'})]
         table.put_item.assert_called_once_with(Item={
             'pk': 'SETTINGS#model', 'sk': 'config', 'surfaces': {'chat': HAIKU}, 'model_id': OPUS,
             'updated_at': FIXED_NOW_ISO,
@@ -811,7 +893,7 @@ def _brand_write(table: MagicMock) -> tuple[str, dict]:
     return kwargs['UpdateExpression'], written
 
 
-#: The deployment's form brand as stored and read: every field of a form theme (shared/form_theme.py).
+#: The workspace's form brand as stored and read: every field of a form theme (shared/form_theme.py).
 FORM_BRAND = {'primary_color': '#0552c2', 'background_color': '#ffffff', 'text_color': '#000000',
               'border_radius': '16px', 'mode': 'auto',
               'dark': {'primary_color': '#00d4ff', 'background_color': '#000000', 'text_color': '#ffffff'},
@@ -820,7 +902,7 @@ FORM_BRAND = {'primary_color': '#0552c2', 'background_color': '#ffffff', 'text_c
 
 class TestBrand:
     def test_a_row_missing_every_field_reads_as_the_defaults(self, route, table):
-        table.get_item.return_value = {'Item': {'pk': 'SETTINGS#brand', 'sk': 'config'}}
+        table.get_item.return_value = {'Item': BRAND_KEY}
         response, payload = route('GET', '/settings/brand')
         assert response['statusCode'] == 200
         assert payload == {'brand_name': '', 'brand_handles': [], 'hashtags': [], 'urls_to_track': [],
@@ -858,7 +940,7 @@ class TestBrand:
 
 
 class TestTheFormBrand:
-    """The deployment's feedback-form brand (``form_theme`` on the brand row): the forms builder's "Your brand"."""
+    """The workspace's feedback-form brand (``form_theme`` on the brand row): the forms builder's "Your brand"."""
 
     def test_it_reads_whole_and_null_when_none_was_saved(self, route, table):
         table.get_item.return_value = {'Item': {**BRAND_KEY, 'brand_name': 'Acme',
@@ -895,15 +977,19 @@ class TestTheFormBrand:
         assert payload['error'].startswith('form_theme')
         table.update_item.assert_not_called()
 
-    def test_only_admins_save_it(self, route, table):
-        response, _ = route('PUT', '/settings/brand', {'form_theme': FORM_BRAND}, claims=USER)
+    def test_only_the_workspace_s_admins_save_it(self, monkeypatch, route, table):
+        act_in_workspace(monkeypatch, settings_handler, 'editor')
+        response, _ = route('PUT', '/settings/brand', {'form_theme': FORM_BRAND})
         assert response['statusCode'] == 403
         table.update_item.assert_not_called()
 
 
 # ── Categories ───────────────────────────────────────────────────────────────
 
+@pytest.mark.usefixtures('no_workspace')
 class TestCategories:
+    """The deployment's categories (a request that names no workspace); a workspace's: test_settings_workspace_config.py."""
+
     OWNER: ClassVar[dict[str, object]] = {'sub': 'owner-sub', 'username': 'olga', 'email': 'olga@example.com'}
 
     def test_no_row_reads_as_an_empty_config_with_a_null_timestamp(self, route, table):
@@ -968,6 +1054,7 @@ class TestCategories:
         assert payload == {'success': True, 'message': 'Saved 2 categories'}
         table.put_item.assert_called_once_with(Item={
             'pk': 'SETTINGS#categories', 'sk': 'config', 'updated_at': FIXED_NOW_ISO,
+            'updated_by': ANY,  # who saved it, as the dimensions and the source profiles record (7.08.00)
             'categories': [
                 {'name': 'a', 'description': '', 'subcategories': []},
                 {'name': 'b', 'description': '', 'subcategories': []},
@@ -1213,7 +1300,7 @@ def _assert_the_view_reads_references(route, table, secrets, include_archived: b
                       return_value={'tokens': {}}) as get_design_system:
         response, payload = route(*args, **kwargs)
     assert response['statusCode'] == 200
-    get_design_system.assert_called_once_with(table, include_archived=include_archived)
+    get_design_system.assert_called_once_with(table, include_archived=include_archived, workspace=None)
     assert payload == {'tokens': {}, 'integrations': {'figma': False, 'github': False}}
 
 
@@ -1243,7 +1330,7 @@ class TestTheDesignView:
 
     def test_no_bucket_means_no_logo_and_no_logo_read(self, table):
         with patch.object(settings_handler, 'RAW_DATA_BUCKET', ''):
-            assert settings_handler._current_logo_key(table) is None
+            assert settings_handler._current_logo_key(table, None) is None
         table.get_item.assert_not_called()
 
     @pytest.mark.parametrize('stored', [{}, {'Item': {}}, {'Item': {'logo_s3_key': 'company-context/design/ref_x.png'}},
@@ -1251,21 +1338,21 @@ class TestTheDesignView:
     @pytest.mark.usefixtures('s3')
     def test_no_logo_key_or_one_outside_the_logo_prefix_is_no_logo(self, table, stored):
         table.get_item.return_value = stored
-        assert settings_handler._current_logo_key(table) is None
+        assert settings_handler._current_logo_key(table, None) is None
         table.get_item.assert_called_once_with(Key=DESIGN_KEY)
         table.update_item.assert_not_called()
 
     def test_a_pending_upload_that_has_not_landed_leaves_the_current_logo(self, table, s3):
         table.get_item.return_value = {'Item': {'logo_s3_key': LOGO_KEY, 'logo_pending_s3_key': PENDING_KEY}}
         s3.head_object.side_effect = ClientError({'Error': {'Code': '404'}}, 'HeadObject')
-        assert settings_handler._current_logo_key(table) == LOGO_KEY
+        assert settings_handler._current_logo_key(table, None) == LOGO_KEY
         s3.head_object.assert_called_once_with(Bucket='the-bucket', Key=PENDING_KEY)
         table.update_item.assert_not_called()
 
     @pytest.mark.usefixtures('s3')
     def test_a_landed_upload_is_promoted_with_a_guarded_write(self, table):
         table.get_item.return_value = {'Item': {'logo_s3_key': LOGO_KEY, 'logo_pending_s3_key': PENDING_KEY}}
-        assert settings_handler._current_logo_key(table) == PENDING_KEY
+        assert settings_handler._current_logo_key(table, None) == PENDING_KEY
         table.update_item.assert_called_once_with(
             Key=DESIGN_KEY,
             UpdateExpression='SET #k = :p REMOVE #pk',
@@ -1276,21 +1363,21 @@ class TestTheDesignView:
 
     def test_a_pending_key_outside_the_prefix_is_never_promoted(self, table, s3):
         table.get_item.return_value = {'Item': {'logo_s3_key': LOGO_KEY, 'logo_pending_s3_key': 'elsewhere/x.png'}}
-        assert settings_handler._current_logo_key(table) == LOGO_KEY
+        assert settings_handler._current_logo_key(table, None) == LOGO_KEY
         s3.head_object.assert_not_called()
 
     @pytest.mark.usefixtures('s3')
     def test_a_promotion_lost_to_another_reader_still_shows_the_new_logo(self, table):
         table.get_item.return_value = {'Item': {'logo_pending_s3_key': PENDING_KEY}}
         table.update_item.side_effect = _ccfe('already promoted')
-        assert settings_handler._current_logo_key(table) == PENDING_KEY
+        assert settings_handler._current_logo_key(table, None) == PENDING_KEY
 
     @pytest.mark.usefixtures('s3')
     def test_any_other_promotion_failure_raises(self, table):
         table.get_item.return_value = {'Item': {'logo_pending_s3_key': PENDING_KEY}}
         table.update_item.side_effect = _client_error('ProvisionedThroughputExceededException')
         with pytest.raises(ClientError):
-            settings_handler._current_logo_key(table)
+            settings_handler._current_logo_key(table, None)
 
     def test_the_head_check_is_true_only_when_the_object_exists(self, s3):
         assert settings_handler._uploaded(PENDING_KEY) is True
@@ -1515,25 +1602,27 @@ class TestStartingARefresh:
             monkeypatch.setenv(name, value)
         with patch.object(settings_handler, 'invoke_lambda_async') as invoke, \
                 patch.object(settings_handler.design_references, 'record_outcome') as record_outcome:
-            settings_handler._start_reference_refresh(table, REF_ID)
+            settings_handler._start_reference_refresh(table, REF_ID, None, DEPLOYMENT)
         invoke.assert_not_called()
         logger.warning.assert_called_once_with('Could not start design reference refresh: RuntimeError')
         record_outcome.assert_called_once_with(
-            table, REF_ID, {'status': 'error', 'error': 'Could not start the refresh; try again'}, FIXED_NOW_ISO)
+            table, REF_ID, {'status': 'error', 'error': 'Could not start the refresh; try again'}, FIXED_NOW_ISO,
+            workspace=None)
 
     @pytest.mark.usefixtures('fixed_now')
     def test_a_refused_invoke_is_recorded_with_its_type(self, table, logger, invoke):
         invoke.side_effect = PermissionError('AccessDenied')
         with patch.object(settings_handler.design_references, 'record_outcome') as record_outcome:
-            settings_handler._start_reference_refresh(table, REF_ID)
+            settings_handler._start_reference_refresh(table, REF_ID, None, DEPLOYMENT)
         logger.warning.assert_called_once_with('Could not start design reference refresh: PermissionError')
         record_outcome.assert_called_once_with(
-            table, REF_ID, {'status': 'error', 'error': 'Could not start the refresh; try again'}, FIXED_NOW_ISO)
+            table, REF_ID, {'status': 'error', 'error': 'Could not start the refresh; try again'}, FIXED_NOW_ISO,
+            workspace=None)
 
     @pytest.mark.usefixtures('invoke')
     def test_a_started_refresh_records_nothing(self, table, logger):
         with patch.object(settings_handler.design_references, 'record_outcome') as record_outcome:
-            settings_handler._start_reference_refresh(table, REF_ID)
+            settings_handler._start_reference_refresh(table, REF_ID, None, DEPLOYMENT)
         record_outcome.assert_not_called()
         logger.warning.assert_not_called()
 
@@ -1541,30 +1630,33 @@ class TestStartingARefresh:
 class TestTheWorkerBranch:
     EVENT: ClassVar[dict[str, object]] = {'action': 'design_reference_refresh', 'ref_id': REF_ID}
 
-    def test_the_reference_is_processed_with_the_named_collaborators(self, table, s3, secrets, logger, lambda_context):
+    def test_the_reference_is_processed_with_the_named_collaborators(self, table, s3, secrets, lambda_context):
         secrets.get_secret_value.return_value = {'SecretString': '{"github_token": "gh"}'}
         item = {'id': REF_ID, 'kind': 'github', 'status': 'pending'}
         table.get_item.return_value = {'Item': item}
         with patch.object(settings_handler.design_references, 'process_reference',
-                          return_value={'status': 'ready', 'extracted_summary': 'x'}) as process:
+                          return_value={'status': 'ready', 'extracted_summary': 'x'}) as process, \
+                patch.object(settings_handler.design_references, 'logger') as worker_logger:
             assert lambda_handler(self.EVENT, lambda_context) == {'status': 'ready'}
         process.assert_called_once()
         passed_table, passed_item, deps = process.call_args.args
         assert passed_table is table
         assert passed_item == item
-        assert (deps.s3, deps.bucket, deps.secrets) == (s3, 'the-bucket', {'github_token': 'gh'})
+        assert (deps.s3, deps.bucket, deps.secrets, deps.workspace) == (s3, 'the-bucket', {'github_token': 'gh'}, None)
         assert deps.summarise is settings_handler.design_references.summarise_text
         assert deps.summarise_image is settings_handler.design_references.summarise_image
-        logger.info.assert_called_once_with('Design reference processed', extra={'kind': 'github', 'status': 'ready'})
+        worker_logger.info.assert_called_once_with('Design reference processed',
+                                                   extra={'kind': 'github', 'status': 'ready'})
         table.get_item.assert_called_once_with(Key=REF_KEY)
 
     @pytest.mark.parametrize('stored', [{}, {'Item': {'id': REF_ID, 'status': 'archived'}}])
-    def test_a_missing_or_archived_reference_is_skipped(self, table, logger, lambda_context, stored):
+    def test_a_missing_or_archived_reference_is_skipped(self, table, lambda_context, stored):
         table.get_item.return_value = stored
-        with patch.object(settings_handler.design_references, 'process_reference') as process:
+        with patch.object(settings_handler.design_references, 'process_reference') as process, \
+                patch.object(settings_handler.design_references, 'logger') as worker_logger:
             assert lambda_handler(self.EVENT, lambda_context) == {'status': 'skipped'}
         process.assert_not_called()
-        logger.info.assert_called_once_with('Design reference refresh skipped (missing or archived)')
+        worker_logger.info.assert_called_once_with('Design reference refresh skipped (missing or archived)')
 
     @pytest.mark.parametrize('ref_id', [None, 7, ['ref_0123456789ab']])
     def test_a_non_string_id_is_skipped_without_a_read(self, table, lambda_context, ref_id):
@@ -1586,3 +1678,48 @@ class TestTheWorkerBranch:
             assert lambda_handler({'action': 'other', 'ref_id': REF_ID}, lambda_context) == {'statusCode': 200}
         process.assert_not_called()
         resolve.assert_called_once_with({'action': 'other', 'ref_id': REF_ID}, lambda_context)
+
+
+@pytest.mark.usefixtures('no_workspace')
+class TestTheBrandWithoutAWorkspace:
+    """A request that names no workspace keeps the deployment's brand row and its admins (as before)."""
+
+    def test_get_reads_the_deployment_row(self, route, table):
+        table.get_item.return_value = {'Item': {'brand_name': 'Acme'}}
+        assert route('GET', '/settings/brand')[1]['brand_name'] == 'Acme'
+        table.get_item.assert_called_once_with(Key={'pk': 'SETTINGS#brand', 'sk': 'config'})
+
+    def test_put_is_the_deployment_admins_and_writes_the_deployment_row(self, route, table):
+        response, _ = route('PUT', '/settings/brand', {'brand_name': 'Acme'})
+        assert response['statusCode'] == 200
+        assert table.update_item.call_args_list[0].kwargs['Key'] == {'pk': 'SETTINGS#brand', 'sk': 'config'}
+
+    def test_put_is_refused_to_a_user_outside_the_admins_group(self, route, table):
+        response, _ = route('PUT', '/settings/brand', {'brand_name': 'Acme'}, claims=USER)
+        assert response['statusCode'] == 403
+        table.update_item.assert_not_called()
+
+
+@pytest.mark.parametrize(('role', 'status'), [('viewer', 403), ('editor', 403), ('admin', 200)])
+def test_in_a_workspace_only_its_admins_change_the_brand(monkeypatch, route, table, role, status):
+    """The route's caller is in the deployment's admins group: it grants nothing inside a workspace."""
+    act_in_workspace(monkeypatch, settings_handler, role)
+    response, _ = route('PUT', '/settings/brand', {'brand_name': 'Acme'})
+    assert response['statusCode'] == status
+    assert table.update_item.called is (status == 200)
+
+
+def test_the_brand_s_write_resolves_the_role_fresh_and_its_read_from_the_cache(monkeypatch, route, table):
+    """A workspace admin demoted a moment ago cannot change the brand from another container's warm cache."""
+    seen: list[dict] = []
+    context = act_in_workspace(monkeypatch, settings_handler)
+
+    def recording(_event, _public_error, **options):
+        seen.append(options)
+        return context
+
+    monkeypatch.setattr(settings_handler, 'request_workspace', recording)
+    table.get_item.return_value = {'Item': {}}
+    route('GET', '/settings/brand')
+    route('PUT', '/settings/brand', {'brand_name': 'Acme'})
+    assert seen == [{}, {'fresh': True}]

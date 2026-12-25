@@ -1,5 +1,5 @@
 /**
- * Results › Responses (UX §10.4): the rows under the filters, Load more, and one response in its dialog with
+ * Results › Responses (UX §10.4): the rows under the filters, Load more, and one response in the side sheet with
  * every answer in form order.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
@@ -100,5 +100,29 @@ describe('Results responses', () => {
     await user.click(await screen.findByRole('button', { name: 'Load more' }))
     await waitFor(() => expect(screen.getAllByRole('row')).toHaveLength(3))
     expect(getResponses).toHaveBeenLastCalledWith('f_test', { days: 30, language: '', ending: '', hidden: {}, includeTest: false }, { limit: 50, cursor: 'c_2' })
+  })
+
+  it('opens a response past the loaded pages (a Report quote\'s) by reading on until it is found', async () => {
+    // (review round 1 of the second gate, 7.66.00: the theme's quote names a response on the third page)
+    getResponses
+      .mockResolvedValueOnce({ responses: [response('r_1')], next_cursor: 'c_2' })
+      .mockResolvedValueOnce({ responses: [response('r_2')], next_cursor: 'c_3' })
+      .mockResolvedValueOnce({ responses: [response('r_quoted', { answers: { q_comment: 'Quoted in the report' } })], next_cursor: 'c_4' })
+    renderWithDraft(<ResultsTab />, RESULTS_FORM, { rest: ['responses', 'r_quoted'] })
+    const sheet = await screen.findByRole('dialog')
+    expect(within(sheet).getByText('Quoted in the report')).toBeInTheDocument()
+    expect(getResponses).toHaveBeenCalledTimes(3)   // (found on the third page: no fourth read)
+  })
+
+  it('stops reading on for an open response once a page fails, and leaves Load more to retry it', async () => {
+    // (7.71.00: a failing page 2 was asked for again without end)
+    getResponses
+      .mockResolvedValueOnce({ responses: [response('r_1')], next_cursor: 'c_2' })
+      .mockRejectedValueOnce(new Error('throttled'))
+    renderWithDraft(<ResultsTab />, RESULTS_FORM, { rest: ['responses', 'r_far'] })
+    await waitFor(() => expect(getResponses).toHaveBeenCalledTimes(2))
+    await new Promise((resolve) => { setTimeout(resolve, 100) })
+    expect(getResponses).toHaveBeenCalledTimes(2)
+    expect(await screen.findByRole('button', { name: 'Load more' })).toBeEnabled()
   })
 })

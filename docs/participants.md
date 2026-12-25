@@ -1,26 +1,28 @@
 # Participants
 
 Participants are the people a product team can email to ask for feedback: employees, paid participants, beta
-customers, sales people, customers. Every signed-in user can keep lists of them. People can be brought into a project (directly or through a list), and an **ask** emails
+customers, sales people, customers. They are shared across the deployment, so only an administrator reads them
+(people, lists, asks); every signed-in user can still add them. People can be brought into a project (directly or through a list), and an **ask** emails
 them a feedback form or a link. Answers to a form link are attributed to the person and the ask.
 
-Pages: **Participants** in the sidebar (Validate section, `/participants`), and a project's **Participants** tab
-(`/projects/{id}?tab=participants`). The unsubscribe page is `/unsubscribe` (public).
+Pages: **Participants** in the sidebar (Validate section, `/participants`; an administrator's: anyone else's page
+says why and shows no participant), and a project's **Participants** tab (`/projects/{id}/participants`; for anyone
+else the same notice). The unsubscribe page is `/unsubscribe` (public).
 
 ## Setup
 
 | What | Where |
 |---|---|
 | Sending email | Deploy with `-c emailFrom=noreply@your-domain.example`. The SES identity of that domain must be **verified**, and the account **out of the SES sandbox** in the deployment region; otherwise SES refuses every send. Without `emailFrom`, everything works except asks (`409 email_not_configured`); the feedback boards' sign-in then uses Cognito's own sender ([feature-requests.md](feature-requests.md#sign-in-a-separate-user-pool)). |
-| External people, daily cap, sender name | Administration → Privacy & access → Users → participant email card, or `PUT /participants/settings` (admin) |
-| Company domains | Administration → Privacy & access → **Boards**, or `PUT /participants/settings` (admin) |
+| External people, daily cap, sender name | Administration → Privacy & access → Boards → Participant email (`/admin/access/boards#participants`), or `PUT /participants/settings` (admin) |
+| Company domains | Administration → Privacy & access → Boards → **Company domains** (`/admin/access/boards#domains`), or `PUT /participants/settings` (admin) |
 
 Settings (`SETTINGS` / `engagement` in the participants table):
 
 | Field | Default | Rule |
 |---|---|---|
 | `company_domains` | `[]` | Up to 20 lower-case domains. Also the audience of every `company` [feedback board](feature-requests.md#who-sees-a-board) and part of the boards' sign-up rule (an exact domain match; a subdomain is a different domain). Edited with the boards in the UI. |
-| `allow_external_people` | `true` | When false, a NEW person must have a company-domain address. Existing people are never removed. |
+| `allow_external_people` | `true` | When false, a NEW person must have a company-domain address (for anyone but an administrator, a known one too: the email probes). Existing people are never removed. |
 | `daily_send_cap` | `500` | 1–5000 emails per UTC day, for the whole deployment. A non-administrator's own asks also stop at **50 emails a UTC day** (fixed; an administrator, who sets this cap, is bounded by it alone; `PER_SENDER_DAILY_CAP` in `shared/participants_asks.py`): checked before queueing (429 `sender_daily_cap`) and on every send (that recipient fails with `sender_daily_cap`), counted in `SENDCOUNT#{day}` / `SENDER#{sub}` |
 | `sender_name` | the brand name | Up to 80 characters, the From display name |
 
@@ -28,39 +30,89 @@ Settings (`SETTINGS` / `engagement` in the participants table):
 
 All routes need the app's Cognito sign-in (`/participants/*` is behind the main authorizer), except
 `POST /unsubscribe`. Errors use the API's usual `{success: false, error}` body. Access is "every signed-in
-user" unless the table says otherwise. Project routes use the project's access (view for reads, edit for
-writes; 404 without view).
+user" unless the table says otherwise; every read of people, lists or asks is an administrator's
+(`shared/participants_access.py`), refused to anyone else with **403** "Participants are shared across the
+deployment, so only an administrator can see people, lists and asks." The gate stays when workspaces are on, as
+long as participants are the deployment's. A write that lands in the deployment's participants (the settings PUT, a
+new list, a members add, the people POST, a project link) from a request naming a workspace other than `default` is
+refused first with a **400** ("Projects, people and agents are shared across the deployment until workspaces are
+switched on: …"; `refuse_deployment_write_in_workspace`, `shared/project_request_scope.py`). Project writes use the
+project's access (edit; 404 without view); the project read is an administrator's.
 
 | Method | Path | Access | Body → answer |
 |---|---|---|---|
 | GET | `/participants/settings` | any | `{settings, email_enabled, board_enabled, board_url}` |
 | PUT | `/participants/settings` | **admin** | any settings fields → `{settings}` |
-| GET | `/participants/lists` | any | `{lists}` (by name) |
+| GET | `/participants/lists` | **admin** (read) | `{lists}` (by name) |
 | POST | `/participants/lists` | any | `{name, description?, kind}` → 201 `{list}`. `kind`: `employees`, `paid`, `beta`, `sales`, `customers`, `requesters`, `custom` |
-| GET | `/participants/lists/{list_id}` | any | `{list, members}` (up to 2000) |
-| PUT | `/participants/lists/{list_id}` | any | `{name?, description?, kind?}` → `{list}` |
+| GET | `/participants/lists/{list_id}` | **admin** (read) | `{list, members}` (up to 2000) |
+| PUT | `/participants/lists/{list_id}` | any (their own list; an admin, any) | `{name?, description?, kind?}` → `{list}` (an administrator's: the stored list; anyone else's: `list_id` and the fields sent) |
 | DELETE | `/participants/lists/{list_id}` | **admin** | the list, its memberships and project links. The people stay. |
-| POST | `/participants/lists/{list_id}/members` | any | `{person_ids?, people?: [{email, name?, company?, title?, tags?}], origin?: 'manual' \| 'assistant'}` (≤ 200; `origin` of the people it creates, default `manual`, the assistant's card sends `assistant`, anything else 400 — `feature_request` is set by the board only) → `{added, already, created, rejected: [{email, reason}]}` |
-| DELETE | `/participants/lists/{list_id}/members/{person_id}` | any | `{success: true}` |
-| GET | `/participants/people?q=&list_id=` | any | `{people}` (≤ 500; `q` matches email, name, company) |
-| POST | `/participants/people` | any | `{email, name?, company?, title?, notes?, tags?, list_ids?}` → 201 `{person}`; 409 for a known email; 400 `external_not_allowed` |
-| GET | `/participants/people/{person_id}` | any | `{person, lists, asks}` |
-| PUT | `/participants/people/{person_id}` | any | `{name?, company?, title?, notes?, tags?}` → `{person}`. The email cannot change. |
+| POST | `/participants/lists/{list_id}/members` | any (their own list; an admin, any) | `{person_ids? (an administrator's), people?: [{email, name?, company?, title?, tags?}], origin?: 'manual' \| 'assistant'}` (≤ 200; `origin` of the people it creates, default `manual`, the assistant's card sends `assistant`, anything else 400 — `feature_request` is set by the board only) → an administrator's `{added, already, created, rejected: [{email, reason}]}`; anyone else's `{accepted, rejected}` (the email probes, below) |
+| DELETE | `/participants/lists/{list_id}/members/{person_id}` | **admin** (by id: the email probes) | `{success: true}` |
+| GET | `/participants/people?q=&list_id=` | **admin** (read) | `{people}` (≤ 500; `q` matches email, name, company) |
+| POST | `/participants/people` | any | `{email, name?, company?, title?, notes?, tags?, list_ids? (their own; an admin's, any)}` → an administrator's 201 `{person}` or 409 for a known email; anyone else's 201 `{person: {email, the fields sent, list_ids}}` either way, a known person joining the lists named, their stored fields untouched (the email probes, below); 400 `external_not_allowed` |
+| GET | `/participants/people/{person_id}` | **admin** (read) | `{person, lists, asks}` |
+| PUT | `/participants/people/{person_id}` | **admin** (by id: the email probes) | `{name?, company?, title?, notes?, tags?}` → `{person}`. The email cannot change. |
 | DELETE | `/participants/people/{person_id}` | **admin** | erasure (below) |
-| GET | `/participants/projects/{project_id}` | view | `{lists, people, reach}`. `reach` = distinct active people across the linked lists and people. |
-| POST | `/participants/projects/{project_id}` | edit | `{list_ids?, person_ids?, people?}` → the GET shape + `created`, `rejected` |
+| GET | `/participants/projects/{project_id}` | **admin** (read) | `{lists, people, reach}`. `reach` = distinct active people across the linked lists and people. |
+| POST | `/participants/projects/{project_id}` | edit | `{list_ids? (their own; an admin's, any), person_ids? (an administrator's), people?}` → an administrator's: the GET shape + `created`, `rejected`; anyone else's `{accepted, rejected}` (the email probes, below) |
 | DELETE | `/participants/projects/{project_id}/lists/{list_id}`, `/people/{person_id}` | edit | `{success: true}` |
-| POST | `/participants/asks` | any (edit when `project_id`) | `{project_id?, list_ids?, person_ids?, subject (≤ 160), message (≤ 4000), link: {kind: 'form', form_id} \| {kind: 'url', url}}` → 202 `{ask}` |
-| GET | `/participants/asks?project_id=` | any (a project's asks need view) | `{asks}` (newest first, ≤ 200) |
-| GET | `/participants/asks/{ask_id}` | any (view when it has a project) | `{ask, recipients: [{person_id, email, name, status, sent_at, responded_at, error}]}` |
+| POST | `/participants/asks` | any (edit when `project_id`) | `{project_id?, list_ids?, person_ids? (an administrator's), subject (≤ 160), message (≤ 4000), link: {kind: 'form', form_id} \| {kind: 'url', url}, dry_run? (an administrator's)}` → 202 `{ask}` (with `dry_run: true`: every check, nothing written or sent, 200 `{dry_run: true, ask}`; anyone else's dry run: 403) (without its `counts` to anyone but an administrator when it names lists, which must be their own: the email probes) |
+| GET | `/participants/asks?project_id=` | **admin** (read) | `{asks}` (newest first, ≤ 200) |
+| GET | `/participants/asks/{ask_id}` | **admin** (read) | `{ask, recipients: [{person_id, email, name, status, sent_at, responded_at, error}]}` |
+| POST | `/participants/asks/{ask_id}/cancel` | its sender or an admin (anyone else: 404, as for an unknown ask) | while `queued` or `sending` → `{ask}` (`cancelled`; without `counts` to anyone but an administrator); `409 ask_finished` after |
+| DELETE | `/participants/asks/{ask_id}` | its sender or an admin (anyone else: 404) | once finished or cancelled → `{success: true}`: the ask, its recipients, their mirrors and response tokens go, the unsubscribe tokens stay, and its `AUDIT#delete` record keeps who deleted it, when, who sent it and its counts; `409 ask_sending` while it is queued or sends |
 | POST | `/unsubscribe` | **public** | `{token}` or `?t=` → always 200 `{success: true}` |
 
 Every Person carries `list_ids`. `rejected` / `skipped` reasons: `invalid_email`, `external_not_allowed`. An address that is already known
 resolves to that person, unsubscribed or not; they stay a member and are skipped when an ask is sent.
 
-Ask refusals: `409 email_not_configured`, `400 no_recipients` (nobody active), `400 too_many_recipients`
+**The email probes:** a write by anyone but an administrator never tells whether an email is already one
+of the deployment's people. A known address and a new one get the same status and the same body:
+- the people POST answers what was sent (no stored row, no id, never the 409); a known address joins the lists named,
+  and the fields sent for it are not stored (its stored ones stay: the person is the deployment's);
+- an add or a project link answers only how many went ahead (`accepted`: the distinct addresses taken) and what was
+  refused;
+- an external address is refused whether it is known or not, so anyone else can no longer add a known external person
+  (an administrator's add still takes a known external person whatever the settings; a new external address is
+  refused for an administrator too while outside people are off);
+- an ask naming lists answers no recipients' count, and anyone else's ask is refused (`no_recipients`) and capped
+  (`sender_daily_cap`, `daily_cap`) on the people it names, active or not, so a list holding one known, unsubscribed
+  address answers as one holding a new address (the send still skips the unsubscribed, and charges the sender's own
+  and the deployment's daily counts for the skip as for a send, so neither count tells who was skipped);
+- an ask may name only the lists its sender made: another's list is answered as an unknown one (`404`), so its size
+  cannot be measured through `too_many_recipients` (a project's editor who is not an administrator asks a linked
+  list they did not make the same way);
+- `person_ids` are an administrator's to send: anyone else's members add, project link or ask that names one is
+  refused with a 403 that says so ("…only an administrator can name people by their id: add them by email instead.",
+  `shared/participants_access.py` `refuse_person_ids`, after the route's own checks (the workspace refusal, the list or project access, an ask's fields),
+  before any people lookup). A list's members and an ask's recipients merge an id with its own address, so a held id
+  would otherwise test an address against it.
+
+An administrator's answers are unchanged. What still differs, by design: an ask naming only empty lists is refused
+(`no_recipients`), which tells a sender that the lists they named are empty, not whether an email is known; a
+request that races an erasure or a concurrent create, or the time a write takes, can still differ. The deployment's
+daily count (`SENDCOUNT#{day}`) is charged for a non-administrator's skip as for a send, as their own count is,
+through the same claim (both counts or neither), so `daily_cap` does not tell a skip from a send (an administrator's
+ask is charged only what it sends).
+A member's removal by id (`DELETE /participants/lists/{list_id}/members/{person_id}`) and a person's edit by id
+(`PUT /participants/people/{person_id}`) are an administrator's too (`require_admin`, a 403 "Admin access
+required"): a removal then an ask on the caller's own list would test a held id, and an edit would answer whether one
+exists. A project's unlink of a person by id stays its editors'
+(`DELETE /participants/projects/{project_id}/people/{person_id}`): it answers the same whether the id is linked,
+exists or not, and an ask never reads a project's links. A list anyone but an administrator names or changes must be
+their own (`shared/participants_access.py` `refuse_others_lists`): a members add, a list's edit, the people POST's
+`list_ids` and a project link's, as an ask's already must; another's is answered as an unknown list (`404 List not
+found`), and so is a list that names no maker (a legacy row: an administrator's only).
+A list's unlink from a project (`DELETE /participants/projects/{project_id}/lists/{list_id}`) stays its project's
+editors', whoever made the list: it answers the same whether the list was linked, and it changes the project only.
+
+Ask refusals: `404 List not found` (an unknown list, or for anyone but an administrator, another's),
+`409 email_not_configured`, `400 no_recipients` (nobody active; for anyone but an
+administrator, nobody named: the email probes), `400 too_many_recipients`
 (more than 500 after de-duplication), `400 form_not_found`, `429 daily_cap` (today's sends plus the active
-recipients would pass the cap; logged at info level, it is not a fault).
+recipients, for anyone but an administrator every named one, would pass the cap; logged at info level, it is not a fault).
 
 ## With the AI assistant
 
@@ -71,7 +123,9 @@ attach a list and ask, for example "make a beta list and add these". Each write 
 names the list and shows every row, scrollable; a repeated email collapses to its first row with a note. Invalid
 addresses, more than 200 rows and an unknown list are refused before any card. After approval the card reports
 added, already on the list, created and rejected (with the reason). Known addresses are reused and nobody is
-emailed. Every signed-in user can use these tools; they are not plan steps and not on `/mcp/global`. Removing
+emailed. In practice only an administrator can use these tools: each precheck reads the lists, which only an
+administrator may read, and anyone else's assistant reports the API's 403 in its words. They are not plan steps and
+not on `/mcp/global`. Removing
 people, deleting lists and sending asks stay on the page. `voc-chat-stream` invokes `voc-engagement-api` as the
 caller for them (`ENGAGEMENT_FUNCTION`).
 
@@ -88,15 +142,41 @@ and continues in a new invocation from the last recipient it handled. Per recipi
 | Today's cap reached while sending | `failed` (`daily_cap`) |
 | SES refused the email | `failed` with the SES error code only (for example `MessageRejected`), never the message |
 | Sent | `sent`, then `responded` when they answer the form |
+| Still queued when the ask was cancelled | `cancelled` |
 
-The ask ends `sent`, or `failed` when nothing was sent and something failed. A recipient moves out of
-`queued` only once, so a repeated job never emails anyone twice.
+The ask ends `sent`, or `failed` when nothing was sent and something failed, or `cancelled` (its sender's or an
+administrator's cancel, which the job's finish never overwrites). A recipient moves out of `queued` only once, so
+a repeated job never emails anyone twice.
+
+**Cancelling and deleting.** The job reads the ask (one strongly consistent GetItem of its `META`, projected to
+its status) before each queued recipient, so a cancel stops the send before the next email; whatever was already
+handed to SES is sent, and an administrator's answer counts it. What is still queued settles `cancelled` when the job
+meets the cancel (at its next send, or at its next invocation); there is no `cancelled` count, the recipients' own
+status says it (the five counts stay as every reader knows them). The cancel records who and when (`cancelled_by`,
+not shown; `cancelled_at`). Load: one more read per queued recipient (at most 500 an ask, 10 a second). A cancelled
+ask can be deleted at once: its job, if still running, writes nothing to it afterwards (each count, settle, token
+mark and finish is conditional on its row existing), and a response token it minted while the delete ran is left
+but attributes no answer (the form's attribution reads the token's recipient row too: one more GetItem per
+attributed answer). One email may still go: the one whose check came just before the delete, as with a cancel; it is
+in no recipient row and in no count but the day's, and the job logs it ("Ask email sent to a recipient no longer
+queued", ids only). The delete's `AUDIT#delete` record is written first and once.
+An email already sent keeps a working unsubscribe link: a delete never removes an unsubscribe token. Answers already
+submitted are feedback data: a delete leaves them. A sender's delete also removes the deployment's record of whom
+the ask emailed, by design (its `AUDIT#delete` record keeps who sent it and the counts). An administrator may cancel or delete any ask, one the
+ask's detail hides for its deleted project included. A dry run (`dry_run: true`), an administrator's, answers exactly
+what the real ask would, refusals included, so a live check can run the ask route without sending or leaving
+anything; anyone else's is a 403, since a free, traceless run would let a caller repeat an ask's answers. Known and accepted:
+a cancel's or a delete's 200 or 409 tells the sender whether their ask's job has finished, which their own inbox
+also does. A skipped (unsubscribed) recipient is not paced like a sent one (10 a second), so when the job finishes
+depends a little on how many of the sender's own list are unsubscribed.
 
 ## The email
 
 One email per recipient, through Amazon SES v2 (`SendEmail`):
 
-- From `"{sender_name}" <emailFrom>`, Reply-To the asker's verified email.
+- From `"{sender_name}" <emailFrom>`, Reply-To the asker's verified email (`created_by_email`, never shown), as
+  the ask holds it when each email goes: once an erasure by email of that address removed it (below), the ask's
+  later emails have no Reply-To; those already sent keep theirs.
 - Subject = the ask's subject. A text and an HTML body: the message (HTML-escaped), one button to the link,
   and the footer "You get this because {sender_name} added you to a participant list. Unsubscribe: …".
 - `List-Unsubscribe: <{api}/unsubscribe?t=…>` and `List-Unsubscribe-Post: List-Unsubscribe=One-Click`
@@ -120,17 +200,27 @@ Table `voc-participants-<suffix>` (pk/sk, index `gsi1`, TTL `ttl`, the Core KMS 
 | `EMAIL#{sha256(lower-case email)}` | `PERSON` | uniqueness guard, written in the same transaction as the person |
 | `PERSON#{id}` | `LIST#{list}` / `ASK#{ask}` | the person's memberships and asks |
 | `LIST#{id}` | `META` / `MEMBER#{person}` | the list (with `member_count`, `project_ids`) and its members |
-| `PROJECT#{project}` | `LIST#{list}` / `PERSON#{person}` | the project's linked lists and people |
+| `PROJECT#{project}` | `LIST#{list}` / `PERSON#{person}` | the project's linked lists and people; a project's delete removes them, each list's and person's `project_ids` first ([project-workspace.md](project-workspace.md#deleting)) |
 | `ASK#{id}` | `META` / `RCPT#{person}` | the ask (with `counts`) and each recipient's status |
 | `TOKEN#{sha256(token)}` | `RESPONSE` / `UNSUB` | what a token in an email may do |
 | `SETTINGS` | `engagement` | the settings above |
 | `SENDCOUNT#{day}` | `COUNT` | emails sent that UTC day (expires after 3 days) |
 | `AUDIT#delete` | `{iso time}#{uuid}` | one row per deleted list (`participant_list`, `{list_id}`) and per removed member (`participant_list_member`, `{list_id, person_id}`): ids and the actor's `{sub, kind}` only, no `ttl` ([project-workspace.md](project-workspace.md#deleting)) |
+| `AUDIT#delete` | `participant_ask#{ask_id}` | one row per deleted ask (`participant_ask`, `{ask_id, created_by, created_at, project_id?}`, the actor, its counts), put only if absent, so a retried delete keeps one |
+| `AUDIT#delete` | `participant#{sha256(person id)}` | one row per erased person (`participant`, `{person_id}`, the legal basis as `reason`), put only if absent, so a retried erasure keeps exactly one |
+
+Every key above is built in `voc-datalake/lambda/shared/participants_keys.py` (the asks' and tokens' in
+`participants_asks.py`), except `SETTINGS` (`participants_settings.py`) and `AUDIT#delete` (`delete_audit.py`). The people and lists stores can also keep their rows inside a workspace (`WS#{ws}#PERSON#…`,
+`WS#{ws}#EMAIL#…`, `WS#{ws}#LIST#…`, `WS#{ws}#LISTS`, `WS#{ws}#PEOPLE`, `WS#{ws}#PROJECT#…`), listed in the
+workspace's index `WS#{ws}#PARTICIPANTS`; so can the engagement settings (`WS#{ws}#SETTINGS`), the asks
+(`WS#{ws}#ASK#…`, `WS#{ws}#ASKS`) and the tokens (deployment-wide `TOKEN#…` rows naming the workspace, listed
+in its index). No route passes a workspace yet, and the daily send counters stay the deployment's
+([multi-workspace.md](multi-workspace.md#the-project-plan-phase-3)).
 
 ## Privacy
 
-- **Personal data**: people's emails, names, companies, titles, notes and tags. Readable by every signed-in app
-  user (participants are shared team state), never by a feedback board. Logs carry ids and counts,
+- **Personal data**: people's emails, names, companies, titles, notes and tags. Readable by a deployment
+  administrator only, never by a feedback board. Logs carry ids and counts,
   never an address or a token.
 - **Tokens**: each email carries two random tokens (32 characters): one unsubscribes the person, one attributes a
   form answer to the recipient. They grant nothing else and are not sign-in credentials. Only their SHA-256 is
@@ -141,10 +231,10 @@ Table `voc-participants-<suffix>` (pk/sk, index `gsi1`, TTL `ttl`, the Core KMS 
 - **Erasure** (`DELETE /participants/people/{id}`, admin) deletes the person, the email guard, every
   membership (both sides, `member_count` adjusted), the project links, every token and the person's ask mirrors.
   Each recipient row keeps only `person_id` and its status, so an ask's counts stay correct while nothing on it
-  identifies the person. Answers already submitted are feedback data: erase them with Administration → Privacy &
-  access → Source policies ([source-policies.md](source-policies.md)).
-  The request body states the erasure's legal basis, `{"legal_basis": "GDPR art. 17 request #123"}` (required since
-  6.00.00, at most 300 characters, never the person's name or email; **400** without it; the person's dialog asks
+  identifies the person. Answers already submitted are feedback data: erase them with Administration → Privacy & access → Source policies
+  (the erasure panels, [source-policies.md](source-policies.md)).
+  The request body states the erasure's legal basis, `{"legal_basis": "GDPR art. 17 request #123"}` (required, at
+  most 300 characters, never the person's name or email; **400** without it; the person's dialog asks
   for it). Before anything is deleted the erasure is recorded in voc-participants, with no email or name: a
   tombstone `AUDIT#tombstone#participant` / `<sha256 of the person id>` (`legal_basis`, `actor` `{sub, kind}`,
   `deleted_at`) and the `AUDIT#delete` row every workspace delete writes (`kind: participant`, target `{person_id}`
@@ -152,3 +242,21 @@ Table `voc-participants-<suffix>` (pk/sk, index `gsi1`, TTL `ttl`, the Core KMS 
   Some HTTP clients, proxies and API tools drop the body of a `DELETE` request (RFC 9110 gives it no defined
   meaning) and send none: the route then answers **400** (no `legal_basis`) and deletes nothing. Send the body with
   `Content-Type: application/json` from a client that keeps it (the SPA, `curl -X DELETE -d '{…}'`, `fetch`).
+- **Erasure by email**: an erasure by email without a source (Administration → Privacy & access,
+  `POST /settings/erasure`) erases, the same way, every person the address names in the deployment and in every
+  listed workspace (a workspace's own erasure: in that workspace): the one its guard names and any the scope's people
+  index lists under the address (a person whose cut erasure already removed its guard), with the job as the actor
+  (`{sub, kind: erasure, job_id}`). The deployment's erasure also de-identifies the person's board +1s first (the
+  boards are the deployment's: a workspace's own erasure has no boards step), its customer contacts included, so a
+  later promote of a request they supported, or named as its contact, does not make them a participant again. An
+  erasure by id here leaves their +1s: for a board supporter or contact, erase by email
+  ([source-policies.md](source-policies.md)). The deployment's erasure also removes the address from every ask its
+  holder sent (`created_by_email`, the emails' Reply-To; matched as the guard matches, any case), reading the asks'
+  listing a page a step (`gsi1`, `ASKS`, the keys and that address only), each ask recorded first
+  (`AUDIT#tombstone#asks` / the ask id in voc-aggregates: the job, its legal basis, the field and `deidentified_at`,
+  never the address, and no `deleted_at`: nothing is deleted), then the address removed while the ask still holds it;
+  counted as `ask_senders_cleared`. Nothing else of the ask changes. Every workspace's asks are reached too:
+  a workspace's own erasure walks its `WS#{ws}#ASKS` listing the same way, and the deployment's walks each
+  workspace it lists, a workspace ask's record naming its workspace. `asks` is therefore a reserved source id: no source profile or scraper takes it
+  (`shared/source_profiles.py` `RECORD_SOURCE_IDS`), and so is `participant`, the partition of a participant's
+  erasure tombstones ([source-policies.md](source-policies.md), the record sources).

@@ -1,4 +1,4 @@
-// Forms v2 mocks (7.04.00): the builder's and the widget's routes, in the shapes lambda/api/feedback_form_handler.py
+// Forms v2 mocks (7.55.00): the builder's and the widget's routes, in the shapes lambda/api/feedback_form_handler.py
 // answers (docs/feedback-forms.md; the handler is the authority, src/api/feedbackFormsV2Api.ts reads it).
 //
 //   GET    /feedback-forms/{id}                      {form}: one form with `response_count` (only this read counts);
@@ -8,9 +8,9 @@
 //                                                    question's type does not take is 400 as the server words it
 //                                                    (schemas/form-logic-ops.json: a consent takes only submitted /
 //                                                    skipped), on a save too
-//   PUT    /feedback-forms/{id}       (schema 2, or a v2 form's {enabled})  save over `expected_revision` and
-//                                                    `expected_write_count` (every save counts one, the revision moves
-//                                                    with the definition only); a stale one is 409 {code:
+//   PUT    /feedback-forms/{id}       (schema 2, or a v2 form's {enabled})  save over `expected_write_count`
+//                                                    (every save counts one, the revision moves with the definition
+//                                                    only; an old client's `expected_revision` is ignored); a stale one is 409 {code:
 //                                                    'revision_conflict', revision, write_count, updated_by, updated_at};
 //                                                    a removed question's id (`retired_ids`) is never taken again (400
 //                                                    question_id_reused); on an answered form, a question id or option
@@ -30,11 +30,15 @@
 //   GET    /feedback-forms/{id}/results?…            per-question results (include_test, language, ending, hidden.<id>,
 //                                                    from) and the funnel {opened, left: {qid: n}, completed}
 //   GET    /feedback-forms/{id}/responses?…          paged responses (limit, cursor, include_test=false|true|only)
-//   GET    /feedback-forms/{id}/responses?format=csv the same as CSV: layout=familiar (the default: a BOM, one
-//                                                    header row, `ids=true` adds the row of ids) or detailed
-//   POST   /feedback-forms/draft                     an AI draft: 202 {job_id}, a marker in the description or the
-//                                                    instruction refuses (mock-forms-draft.js)
-//   GET    /feedback-forms/draft/{job_id}            the draft job: {status, result, error}
+//   GET    /feedback-forms/{id}/responses?format=csv the same as CSV: layout=familiar (the default, 7.61.00: a BOM, one
+//                                                    header row, `ids=true` adds the row of ids) or detailed (7.55.00's)
+//   POST   /settings/form-drafts                     an AI draft: 202 {job_id}, a marker in the description or the
+//                                                    instruction refuses (mock-forms-draft.js); the settings API's
+//                                                    route (shared/forms_v2_draft_routes.py), served here beside the
+//                                                    builder's other routes
+//   GET    /settings/form-drafts/{job_id}            the draft job: {status, result, error}
+//   GET    /feedback-forms/{id}/report?…             the Report (7.63.00, mock-forms-report.js), and …/compare?with=&by=
+//   POST   /settings/form-reports                    the Report's AI summary: 202 {job_id}; GET …/{job_id} polls it
 //   GET    /feedback-forms/{id}/config  (a v2 form)  {config, test?: {valid, record?}}: the public v2 config, and the
 //                                                    test link's state when `test=<token>` is given
 //   POST   /feedback-forms/{id}/submit  (a v2 form)  a v2 response (`test`: the test token); a body with `event` is
@@ -45,14 +49,16 @@
 //
 // Wired by mock-forms.js handleFormRoutes, which owns the v1 routes and passes v1 requests through.
 
-import { randomBytes, randomUUID } from 'node:crypto';
+import { randomBytes } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { seedResponses } from './mock-forms-seeds.js';
+import { importRows } from './mock-import-wizard.js';
 import { formResults, filteredResponses, headlineOf, responseView, responsesCsv } from './mock-forms-results.js';
 import { draftAnswer, draftJob } from './mock-forms-draft.js';
 import { familiarCsv, familiarFilename } from './mock-forms-csv.js';
+import { formCompare, formReport, startSummary, summaryJob } from './mock-forms-report.js';
 
-const ROUTE = /^\/feedback-forms\/([^/]+)(?:\/(test-link|responses|results|config|submit|events))?$/;
+const ROUTE = /^\/feedback-forms\/([^/]+)(?:\/(test-link|responses|results|report|compare|config|submit|events|import))?$/;
 /** A beacon's visit id and question id (lambda/shared/forms_v2_responses.py SESSION_ID, forms_v2.py QUESTION_ID). */
 const SESSION_ID = /^[A-Za-z0-9_-]{8,64}$/;
 const QUESTION_ID = /^q_[a-z0-9_]{1,40}$/;
@@ -66,7 +72,7 @@ const newToken = () => randomBytes(24).toString('base64url');
 /** `item` without `keys` (a projection that drops the stored-only fields). */
 const without = (item, keys) => Object.fromEntries(Object.entries(item).filter(([key]) => !keys.includes(key)));
 /** What the mock keeps on a form that no answer carries: the token, when it was issued, the funnel flag. */
-const STORED_ONLY = ['test_token', 'test_token_issued_at', 'funnel', 'created_by'];
+const STORED_ONLY = ['test_token', 'test_token_issued_at', 'funnel'];
 const CHANGED_MEANWHILE = 'The form was changed by someone else: reload it, then save again';
 
 const responsesByForm = seedResponses();
@@ -118,7 +124,7 @@ function formRecord(item, shared, projectV1, counted) {
  */
 export function listedStats(item, stats) {
   if (isV2(item)) {
-    // `last_response_at` and `channels` (7.04.00): the latest real response's time, and per channel the widget said
+    // `last_response_at` and `channels` (7.55.01): the latest real response's time, and per channel the widget said
     // (`channel`) its latest one, each absent without one (handler _RatingTally).
     const real = responsesOf(item.form_id).filter((r) => !r.is_test);
     const last = real.map((r) => r.submitted_at).sort().at(-1);
@@ -187,7 +193,7 @@ function v2BodyError(body) {
 const THEME_COLOURS = ['primary_color', 'background_color', 'text_color'];
 const THEME_CHOICES = { mode: ['light', 'dark', 'auto'], font: ['system', 'inherit', 'serif', 'rounded', 'mono'], text_size: ['default', 'large'] };
 const THEME_FIELDS = [...THEME_COLOURS, 'border_radius', 'dark', ...Object.keys(THEME_CHOICES)];
-/** `#rgb`, `#rrggbb`, or an old form's `#rrggbbaa`; the dark palette (new in 7.04.00) has no alpha. */
+/** `#rgb`, `#rrggbb`, or an old form's `#rrggbbaa`; the dark palette (new in 7.55.01) has no alpha. */
 const STORED_HEX = /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/;
 const PALETTE_HEX = /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/;
 const RADIUS = /^\d{1,2}px$/;
@@ -259,7 +265,7 @@ function unreadablePalettes(theme) {
 }
 
 /**
- * A brand PUT's `form_theme`, the deployment's form brand (settings_handler.py `_form_theme_of`): `{ theme }` (stored
+ * A brand PUT's `form_theme`, the workspace's form brand (settings_handler.py `_form_theme_of`): `{ theme }` (stored
  * whole, or null to remove it) or `{ error }`; undefined when the body names none. The brand mocks share it.
  */
 export function brandFormTheme(body) {
@@ -297,20 +303,17 @@ function savedSettings(item, settings) {
   } };
 }
 
-/** The mock's signed-in caller (mock-server.js MOCK_CALLER, `sub-admin-demo`). */
-const MOCK_CALLER_SUB = 'sub-admin-demo';
-
 function createV2(shared, body, projectV1) {
   const error = v2BodyError(body) ?? (body.theme === undefined ? null : themeError(body.theme));
   if (error) return fail(400, error);
   const now = new Date().toISOString();
-  // str(uuid.uuid4())[:8] in build_form_item.
-  // created_by / updated_by: the caller's Cognito sub, as build_form_item records get_caller_subject.
-  const item = { form_id: randomUUID().slice(0, 8), schema_version: 2, revision: 1, write_count: 0,
-    retired_ids: [], created_by: MOCK_CALLER_SUB, updated_by: MOCK_CALLER_SUB, created_at: now, updated_at: now };
+  const item = { form_id: `fd_${randomBytes(16).toString('hex')}`, schema_version: 2, revision: 1, write_count: 0,
+    retired_ids: [], updated_by: 'admin@example.com', created_at: now, updated_at: now };
   for (const field of V2_FIELDS) if (body[field] !== undefined) item[field] = copy(body[field]);
   item.settings = savedSettings(item, body.settings);
-  item.enabled = body.enabled === true; // as build_form_item: the body's, else Off (the builder always sends Off)
+  item.enabled = false; // a create is always Off
+  // The survey export it was made from (7.67.00, the import wizard): kept once; the form stays off, with no public link.
+  if (isPlainObject(body.imported)) item.imported = copy(body.imported);
   shared.mockFeedbackForms.unshift(item);
   shared.mockFormStats[item.form_id] = { total_submissions: 0, avg_rating: null, rating_count: 0 };
   return [200, { success: true, form: formRecord(item, shared, projectV1, false) }];
@@ -364,11 +367,11 @@ function unnamedRemovals(item, body) {
   return questions.length > 0 || Object.keys(options).length > 0 ? { questions, options } : {};
 }
 
-/** A stale save (`expected_revision` or `expected_write_count` other than the stored ones), or null. */
+/** A stale save (`expected_write_count` other than the stored one), or null; an old client's `expected_revision` is
+ * ignored (7.58.01: the count moves with every save, a definition's among them). */
 function staleSave(item, body) {
-  const staleRevision = body.expected_revision !== undefined && body.expected_revision !== (item.revision ?? 1);
   const staleCount = body.expected_write_count !== undefined && body.expected_write_count !== (item.write_count ?? 0);
-  return staleRevision || staleCount ? staleError(item) : null;
+  return staleCount ? staleError(item) : null;
 }
 
 /** A 400 of the body itself (its shape, its theme, a retired question id taken again), or null. */
@@ -404,11 +407,11 @@ function applySave(item, body, fields) {
   item.revision = (item.revision ?? 1) + (newRevision ? 1 : 0);
   item.write_count = (item.write_count ?? 0) + 1;
   item.updated_at = new Date().toISOString();
-  item.updated_by = MOCK_CALLER_SUB;
+  item.updated_by = 'admin@example.com';
 }
 
 /**
- * A v2 save (or a v2 form's partial `{enabled}`): over `expected_revision` and `expected_write_count` when given;
+ * A v2 save (or a v2 form's partial `{enabled}`): over `expected_write_count` when given;
  * counts one more save, and a new revision when the definition changed (its dropped question ids retired).
  */
 function updateV2(shared, item, body, projectV1) {
@@ -564,6 +567,10 @@ function readRoute(shared, op, item, url, projectV1) {
       ?? [200, { success: true, form_id: item.form_id, revision: item.revision ?? 1, include_test: url.searchParams.get('include_test') === 'true',
         ...formResults(item, responsesOf(item.form_id), url.searchParams) }];
     case 'responses': return includeTestError(url, true) ?? pageOf(item, url, filteredResponses(responsesOf(item.form_id), url.searchParams));
+    case 'report': return includeTestError(url, false)
+      ?? formReport(item, filteredResponses(responsesOf(item.form_id), url.searchParams), responsesOf(item.form_id), url.searchParams);
+    case 'compare': return includeTestError(url, false)
+      ?? formCompare(item, shared.mockFeedbackForms, (formId) => filteredResponses(responsesOf(formId), url.searchParams), url.searchParams);
     case 'config': return v2Config(item, url);
     default: return null;
   }
@@ -595,22 +602,37 @@ function deleteTest(item, url) {
   return [200, { success: true, form_id: item.form_id, deleted: all.length - kept.length }];
 }
 
+/** The AI draft's routes: the settings API's (POST to start, GET `/{job_id}` to poll); the Report's AI summary's too. */
+const DRAFTS_ROUTE = '/settings/form-drafts';
+const SUMMARIES_ROUTE = '/settings/form-reports';
+
+/** The settings API's two assist routes these mocks serve (an AI draft, a report's AI summary), each a POST to
+ * start and a GET of `/{job_id}` to poll: the op, null for another method, undefined for another path. */
+function classifyAssist(method, pathname) {
+  for (const [route, start, poll] of [[DRAFTS_ROUTE, 'draft', 'draftJob'], [SUMMARIES_ROUTE, 'summary', 'summaryJob']]) {
+    if (pathname === route) return method === 'POST' ? { op: start } : null;
+    if (pathname.startsWith(`${route}/`)) return method === 'GET' ? { op: poll, jobId: decodeURIComponent(pathname.slice(route.length + 1)) } : null;
+  }
+  return undefined;
+}
+
 /** Which v2 route this is: an op and the form it is about, or null (a v1 route, or none of ours). */
 function classify(method, pathname, shared) {
-  if (pathname === '/feedback-forms/draft') return method === 'POST' ? { op: 'draft' } : null;
-  if (pathname.startsWith('/feedback-forms/draft/')) {
-    return method === 'GET' ? { op: 'draftJob', jobId: decodeURIComponent(pathname.slice('/feedback-forms/draft/'.length)) } : null;
-  }
+  const assist = classifyAssist(method, pathname);
+  if (assist !== undefined) return assist;
   if (pathname === '/feedback-forms') return method === 'POST' ? { op: 'create' } : null;
   const match = pathname.match(ROUTE);
   if (!match) return null;
   const item = shared.mockFeedbackForms.find((form) => form.form_id === decodeURIComponent(match[1])) ?? null;
   const ops = {
     '': { GET: 'get', PUT: 'update' }, 'test-link': { POST: 'testLink' }, responses: { DELETE: 'deleteTest', GET: 'responses' },
-    results: { GET: 'results' }, config: { GET: 'config' }, submit: { POST: 'submit' }, events: { POST: 'event' },
+    results: { GET: 'results' }, report: { GET: 'report' }, compare: { GET: 'compare' }, config: { GET: 'config' },
+    submit: { POST: 'submit' }, events: { POST: 'event' }, import: { POST: 'importRows' },
   };
   const op = ops[match[2] ?? '']?.[method];
   if (op === undefined) return null;
+  // An imported form has no public link: its public routes answer as for an unknown id.
+  if ((op === 'config' || op === 'submit' || op === 'event') && item?.imported) return { op, item: null, formId: match[1] };
   // The widget's config and submit stay v1's for a v1 form (whose widget sends no beacon).
   if ((op === 'config' || op === 'submit' || op === 'event') && !isV2(item)) return null;
   return { op, item, formId: match[1] };
@@ -639,8 +661,15 @@ function sendCsv(res, item, url) {
 function writeRoute(shared, route, url, body, projectV1) {
   const input = isPlainObject(body) ? body : {};
   if (route.op === 'draft') return draftAnswer(input);
+  if (route.op === 'summary') return startSummary(shared.mockFeedbackForms, input);
   if (route.op === 'create') return createV2(shared, input, projectV1);
+  if (route.op === 'update' && route.item.imported && input.enabled === true) {
+    return fail(409, 'An imported form stays off: it has no public link', { code: 'imported_form' });
+  }
   if (route.op === 'update') return updateV2(shared, route.item, input, projectV1);
+  if (route.op === 'importRows') {
+    return importRows(route.item, input, (rows) => responsesByForm.set(route.item.form_id, [...rows, ...responsesOf(route.item.form_id)]));
+  }
   if (route.op === 'submit') return v2Submit(route.item, input);
   if (route.op === 'event') return v2Event(route.item, input);
   if (route.op === 'testLink') return testLink(route.item, input);
@@ -654,11 +683,11 @@ function writeRoute(shared, route, url, body, projectV1) {
 export function handleFormV2Routes(req, res, url, send, shared, projectV1) {
   const route = classify(req.method, url.pathname, shared);
   if (route === null) return false;
-  if (route.op === 'draftJob') {
-    send(...draftJob(route.jobId));
+  if (route.op === 'draftJob' || route.op === 'summaryJob') {
+    send(...(route.op === 'draftJob' ? draftJob(route.jobId) : summaryJob(route.jobId)));
     return true;
   }
-  if (route.op !== 'create' && route.op !== 'draft' && route.item === null) {
+  if (route.op !== 'create' && route.op !== 'draft' && route.op !== 'summary' && route.item === null) {
     send(404, { success: false, error: 'Form not found' });
     return true;
   }
@@ -689,6 +718,7 @@ export function handleFormV2Write(req, url, shared, body, projectV1) {
   if (route === null) return false;
   const v2Body = isPlainObject(body) && body.schema_version === 2;
   if (route.op === 'create' && !v2Body) return false;
+  if (route.op === 'importRows') return writeRoute(shared, route, url, body, projectV1);
   if (route.op === 'update' && !v2Body && !isV2(route.item)) return false;
   return writeRoute(shared, route, url, body, projectV1);
 }

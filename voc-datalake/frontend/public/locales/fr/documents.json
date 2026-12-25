@@ -1,0 +1,275 @@
+{
+  "editor": {
+    "placeholder": "Écrivez, ou tapez / pour les blocs",
+    "task": "Fait",
+    "slash": {
+      "label": "Blocs",
+      "empty": "Aucun bloc ne correspond à « {{query}} »"
+    },
+    "blocks": {
+      "paragraph": "Texte",
+      "heading1": "Titre 1",
+      "heading2": "Titre 2",
+      "heading3": "Titre 3",
+      "bulletList": "Liste à puces",
+      "orderedList": "Liste numérotée",
+      "taskList": "Liste de tâches",
+      "blockquote": "Citation",
+      "callout": "Encadré",
+      "codeBlock": "Code",
+      "table": "Tableau",
+      "divider": "Séparateur",
+      "image": "Image"
+    },
+    "callout": {
+      "note": "Remarque",
+      "tip": "Astuce",
+      "important": "Important",
+      "warning": "Avertissement",
+      "caution": "Attention"
+    },
+    "format": {
+      "toolbar": "Mise en forme du texte",
+      "bold": "Gras",
+      "italic": "Italique",
+      "strike": "Barré",
+      "code": "Code en ligne",
+      "link": "Lien",
+      "turnInto": "Transformer en",
+      "comment": "Commenter"
+    },
+    "link": {
+      "title": "Lien",
+      "url": "Adresse du lien",
+      "placeholder": "https://… ou /chemin",
+      "apply": "Appliquer",
+      "remove": "Supprimer le lien",
+      "cancel": "Annuler",
+      "invalid": "Utilisez une adresse web (https://…), une adresse e-mail ou un chemin de cette application (/…)."
+    },
+    "image": {
+      "title": "Insérer une image",
+      "url": "Adresse de l'image",
+      "alt": "Texte alternatif",
+      "altHint": "Décrivez l'image pour les personnes qui ne peuvent pas la voir.",
+      "insert": "Insérer",
+      "cancel": "Annuler",
+      "invalidUrl": "Utilisez une adresse web (https://…) ou un chemin de cette application (/…).",
+      "altRequired": "Ajoutez un texte alternatif : c'est ce que reçoivent les personnes qui ne peuvent pas voir l'image."
+    },
+    "handle": {
+      "label": "Faites glisser pour déplacer le bloc, ou cliquez pour son menu",
+      "menu": "Actions du bloc",
+      "moveUp": "Monter",
+      "moveDown": "Descendre",
+      "turnInto": "Transformer en",
+      "duplicate": "Dupliquer",
+      "delete": "Supprimer",
+      "back": "Retour"
+    }
+  },
+  "page": {
+    "loading": "Chargement du document…",
+    "titleLabel": "Titre du document",
+    "contents": "Sommaire",
+    "evidence": "Éléments probants",
+    "evidenceEmpty": "Aucun avis ni aucune demande de fonctionnalité n’a été enregistré pour ce document.",
+    "showAll": "Tout afficher ({{n, number}})",
+    "featureRequests": "Demandes de fonctionnalités",
+    "titleHint": "Cliquez pour renommer. Entrée enregistre, Échap annule.",
+    "titleRequired": "Un document a besoin d’un nom."
+  },
+  "comments": {
+    "hint": "Pour commenter un passage, sélectionnez-le et appuyez sur Commenter, ou appuyez sur Ctrl+Alt+M (⌘⌥M sur un Mac).",
+    "draftOpen": "Terminez ou annulez d’abord le commentaire que vous êtes en train d’écrire.",
+    "selectFirst": "Sélectionnez d’abord un passage du document (500 caractères au plus), puis commentez-le.",
+    "tabs": {
+      "label": "Commentaires et preuves",
+      "comments": "Commentaires",
+      "evidence": "Preuves"
+    }
+  },
+  "actions": {
+    "assistant": {
+      "added": "Ajouté",
+      "banner": "L’assistant propose des modifications de ce document",
+      "diffLabel": "Modifications proposées",
+      "draftNote": "Vous avez des modifications non enregistrées. La proposition est comparée à la version enregistrée ; l’approuver enregistre une nouvelle version par-dessus celle-ci.",
+      "hide": "Masquer les modifications",
+      "newTitle": "Nouveau titre : {{title}}",
+      "noChanges": "La proposition correspond au texte enregistré.",
+      "otherVersion": "Proposé sur la v{{proposed}} ; cette page affiche la v{{current}}.",
+      "removed": "Supprimé",
+      "replacesSince": "L'approuver enregistre la suggestion comme version suivante et remplace les modifications faites depuis la v{{proposed}} (elles restent dans l'Historique). Les modifications ci-dessous la comparent à cette page.",
+      "review": "Examiner",
+      "stats": "Blocs ajoutés : {{added, number}} · supprimés : {{removed, number}}",
+      "tooLarge": "Trop long pour une comparaison bloc par bloc. La proposition complète :",
+      "unchanged": "Blocs inchangés : {{count, number}}"
+    },
+    "discard": "Annuler les modifications",
+    "discardHint": "Abandonner vos modifications et revenir à la version enregistrée",
+    "exportSavedHint": "L’export utilise la version enregistrée. Enregistrez d’abord pour inclure vos modifications.",
+    "history": "Historique",
+    "save": "Enregistrer",
+    "saveHint": "Enregistrer une nouvelle version (Ctrl+S ou ⌘S)",
+    "status": {
+      "saved": "Enregistré · {{version}} · {{when}}",
+      "savedNoVersion": "Enregistré · {{when}}",
+      "saving": "Enregistrement…",
+      "unsaved": "Modifications non enregistrées"
+    },
+    "toolbarLabel": "Actions du document"
+  },
+  "focus": {
+    "announce": "Plein écran. Appuyez sur Échap pour quitter.",
+    "button": "Plein écran",
+    "hint": "Plein écran (Ctrl+Maj+F ou ⌘⇧F)"
+  },
+  "menu": {
+    "commentsHeading": "Commentaires ouverts",
+    "includeComments": "Inclure les commentaires ouverts",
+    "saved": "Enregistré",
+    "trigger": "Document",
+    "wholeDocument": "Sur l’ensemble du document",
+    "rename": "Renommer"
+  },
+  "menubar": {
+    "label": "Menus du document",
+    "edit": "Édition",
+    "format": "Format",
+    "insert": "Insertion",
+    "review": "Relecture",
+    "view": "Affichage",
+    "undo": "Annuler",
+    "redo": "Rétablir",
+    "link": "Lien…",
+    "image": "Image…",
+    "comments": "Commentaires",
+    "fullWidth": "Pleine largeur",
+    "commentsButton_one": "Commentaires, {{count, number}} ouvert",
+    "commentsButton_other": "Commentaires, {{count, number}} ouverts",
+    "commentsHint": "Afficher ou masquer les commentaires"
+  },
+  "meta": {
+    "label": "Détails du document",
+    "author": "Par {{name}}",
+    "owner": "Propriétaire : {{name}}",
+    "edited": "Modifié : {{when}}",
+    "words_one": "{{count, number}} mot",
+    "words_other": "{{count, number}} mots",
+    "minutes_one": "{{count, number}} min de lecture",
+    "minutes_other": "{{count, number}} min de lecture",
+    "wordsAndMinutes": "{{words}} · {{minutes}}"
+  },
+  "toolbar": {
+    "label": "Outils du document",
+    "more": "Plus d'outils",
+    "share": "Partager",
+    "aiReview": "Relecture par les personas",
+    "aiRewrite": "Réécrire à partir des commentaires",
+    "addPersonas": "Ajouter des personas",
+    "addPersonasHint": "Ni ce projet ni l'entreprise n'ont encore de personas. Ouvrez l'onglet « Profils » pour en ajouter, puis demandez-leur une relecture.",
+    "addPersonasNote": "Aucun persona dans ce projet ni dans la bibliothèque de l'entreprise",
+    "companyPersonasHint": "Ce projet n'a pas de personas à lui : jusqu'à 6 personas de l'entreprise lisent cette version et laissent des commentaires citant le texte. Ils ne modifient jamais le document. Coûte un appel au modèle par persona.",
+    "companyPersonasNote": "Les personas de l'entreprise relisent (ce projet n'en a pas)",
+    "historyHint": "Toutes les versions de ce document : en ouvrir, en comparer ou en restaurer une",
+    "contentsHint": "Afficher ou masquer le sommaire",
+    "fullWidthHint": "Laisser le texte occuper toute la largeur",
+    "version": "Version {{version}}",
+    "versionHint": "Lire une version antérieure",
+    "versionsLoading": "Chargement des versions…",
+    "latest": "Dernière"
+  },
+  "versions": {
+    "bannerLabel": "Version antérieure",
+    "viewing": "Vous lisez {{version}} sur {{latest}}",
+    "viewingOne": "Vous lisez {{version}}",
+    "readOnly": "lecture seule",
+    "backToLatest": "Revenir à la dernière",
+    "announce": "{{version}} est affichée : une version antérieure, en lecture seule.",
+    "number": "v{{number}}",
+    "restore": "Restaurer",
+    "restoreNamed": "Restaurer {{version}}"
+  },
+  "view": {
+    "label": "Afficher le texte",
+    "rendered": "Mis en forme",
+    "source": "Source",
+    "sourceOf": "Source de {{title}}"
+  },
+  "code": {
+    "wrap": "Renvoyer à la ligne",
+    "copy": "Copier",
+    "copied": "Copié",
+    "lines": "Lignes : {{n, number}}"
+  },
+  "count": {
+    "chars": "Caractères : {{n, number}} sur {{max, number}}",
+    "lines": "Lignes : {{n, number}} sur {{max, number}}",
+    "over": {
+      "chars": "Trop long : raccourcissez-le pour enregistrer.",
+      "lines": "Trop de lignes : raccourcissez-le pour enregistrer."
+    }
+  },
+  "prompt": {
+    "asWritten": "Envoyé au modèle tel quel."
+  },
+  "properties": {
+    "label": "Propriétés"
+  },
+  "diff": {
+    "lines": {
+      "stats": "{{added, number}} lignes ajoutées, {{removed, number}} lignes supprimées",
+      "unchanged": "… {{n, number}} lignes inchangées …",
+      "same": "Inchangé :",
+      "add": "Ajouté :",
+      "del": "Supprimé :",
+      "tooLarge": "Le document est trop volumineux pour une comparaison ligne par ligne. Le début de chaque version est affiché.",
+      "label": "Modifications du document"
+    }
+  },
+  "readOnly": {
+    "viewer": "Vous pouvez lire et commenter ce document.",
+    "olderVersion": "Une version antérieure, en lecture seule.",
+    "managedByTemplate": "Issu du modèle. Il change avec une version, dans templates/orchestration.",
+    "decided": "Acceptée. Une version acceptée ne change jamais.",
+    "rejected": "Refusée. Une version refusée ne change jamais, et les agents ne la lisent jamais.",
+    "proposalOnly": "Les modifications sont proposées, puis acceptées par un administrateur.",
+    "editedElsewhere": "Ce contenu se modifie ailleurs."
+  },
+  "conflict": {
+    "merge": "Comparer et fusionner",
+    "mergeTitle": "Fusionner la dernière version dans votre brouillon",
+    "mergeIntro": "Les modifications qui s'appliquent encore à votre brouillon sont cochées. Rien n'est enregistré tant que vous n'enregistrez pas.",
+    "take": "Reprendre cette modification",
+    "status": {
+      "applies": "S'applique à votre brouillon",
+      "already": "Déjà dans votre brouillon",
+      "conflict": "En conflit avec votre brouillon : le vôtre est conservé"
+    },
+    "before": "Avant",
+    "theirs": "Dans la dernière version",
+    "tooLarge": "Trop long pour une comparaison bloc par bloc. Chargez la dernière version ou enregistrez la vôtre quand même.",
+    "nothing": "La dernière version ne change rien que votre brouillon n'ait déjà.",
+    "cancel": "Annuler",
+    "takeChosen": "Fusionner dans mon brouillon",
+    "title": "Entre-temps, quelqu’un a enregistré une version plus récente de ce document.",
+    "loadLatest": "Charger la plus récente",
+    "saveAnyway": "Enregistrer la mienne quand même"
+  },
+  "surface": {
+    "loading": "Chargement du document…",
+    "empty": "Rien d'écrit pour l'instant."
+  },
+  "save": {
+    "saved": "Enregistré",
+    "refused": "Le serveur n'a pas enregistré ce contenu. Rien n'a été enregistré ; votre brouillon est conservé."
+  },
+  "panel": {
+    "openFull": "Ouvrir en pleine page"
+  },
+  "live": {
+    "newer": "Une version plus récente est prête : {{version}}.",
+    "show": "Afficher {{version}}"
+  }
+}

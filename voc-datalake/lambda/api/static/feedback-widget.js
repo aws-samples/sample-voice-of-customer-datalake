@@ -40,9 +40,9 @@
  * of shared/form_theme.py: text under 3:1 on its background is replaced by one that reads, the option edge is raised
  * until it holds 3:1, and a primary under 3:1 gets its focus ring and selected edges drawn in the text colour.
  *
- * A matrix rates several rows on one scale, one choice per row: each row its own radio group, a grid where
+ * A matrix (7.61.00) rates several rows on one scale, one choice per row: each row its own radio group, a grid where
  * the form is at least 600 px wide (with at most 7 columns, `display: 'auto'`) and stacked rows on a phone; its answer
- * is `{rows: {<row code>: <column code>}}`. Recall: `{{id}}` or `{{id|fallback}}` in the welcome's title or
+ * is `{rows: {<row code>: <column code>}}`. Recall (7.61.00): `{{id}}` or `{{id|fallback}}` in the welcome's title or
  * description, a question's headline or subheader, or an ending's title or description shows a declared hidden
  * field's value, or the answer of an earlier question on the respondent's path (a score's number, a single choice's
  * label), else the fallback, else nothing with the text tidied around the gap (`recallText`, the rules of
@@ -63,7 +63,7 @@
  * tells its parent how tall the form is, for the iframe snippet's resizer: `{ type: 'voc-form-height', height }`
  * (px, the height only) to `window.parent`, whenever it changes.
  *
- * The drop-off funnel takes two small beacons on its own route, `…/events` (`eventsEndpoint`;
+ * The drop-off funnel (D6) takes two small beacons on its own route, `…/events` (`eventsEndpoint`;
  * navigator.sendBeacon, a text body), with its own throttle, so a beacon never spends the submit route's limit: one
  * `opened` once per page load per form, when the form is shown (the config read itself never counts or writes
  * anything), and, for a respondent who started and leaves without submitting, a `left` naming the furthest question
@@ -603,7 +603,7 @@
   var V1_SCALES = { stars: 'star', emoji: 'smiley', numeric: 'number' };
   // A version 1 form's default button text (shared/forms_v2.py V1_DEFAULTS), never shown by the version 1 widget.
   var V1_DEFAULT_SUBMIT = 'Submit Feedback';
-  // The I18nText key of a version 1 form that names no language (the visitor's browser).
+  // The I18nText key of a version 1 form that names no language (7.54.00's "the visitor's browser", D15).
   var NO_LANGUAGE = '_';
 
   /** A config the server sent as schema version 2. */
@@ -620,9 +620,9 @@
   /**
    * A version 1 config (title, question, rating_*, text_question, placeholder, collect_*, success_message,
    * submit_button_text) as version 2, by the contract's migration rules (shared/forms_v2.py migrate_v1), so a
-   * config cached from before 7.04, or served by a version 1 server, keeps working. Two differences, on purpose:
+   * config cached from before 7.55, or served by a version 1 server, keeps working. Two differences, on purpose:
    * a star rating keeps its exact `rating_max` (such a config goes back to a version 1 server, which checks the
-   * rating against it), a follow-up left over from a rating that was turned off is not shown, and the
+   * rating against it), a follow-up left over from a rating that was turned off is not shown (7.54.00), and the
    * untouched default button text is not shown either (the version 1 widget never showed it).
    *
    * Its fields are read as `c.<field>` (`c = this.config`) and nowhere else in this file: the API's test of its
@@ -650,7 +650,7 @@
       });
     }
     // With a rating, `question` is the rating's and the text step has the follow-up (`text_question`); without
-    // one, the text step is the form's question and a follow-up left over from a rating is not shown.
+    // one, the text step is the form's question and a follow-up left over from a rating is not shown (7.54.00).
     var followUp = nonBlank(c.text_question) ? c.text_question.trim() : '';
     var text = {
       id: V1_TEXT_ID, type: 'open_text', required: true, long: true, input_type: 'text',
@@ -679,7 +679,7 @@
     };
   };
 
-  /** The words a version 1 form without a language migrates with: the browser's, else English. */
+  /** The words a version 1 form without a language migrates with: the browser's, else English (7.54.00). */
   function uiFallbackLocale() {
     return browserLocales()[0] || 'en';
   }
@@ -734,18 +734,18 @@
       questions: questions,
       hiddenIds: hiddenIds,
       endings: endings,
-      // A version 1 form without a language, migrated to the deployment's, which its author has not
+      // D15: a version 1 form without a language, migrated to the deployment's, which its author has not
       // confirmed yet. The response is in that language; the widget's own words keep the browser's pick.
       languageAssumed: v2 && served.language_assumed === true,
       theme: isObject(served.theme) ? served.theme : {},
-      // The `opened` and `left` beacons: a server that serves version 2 takes them on its events route.
+      // D6's `opened` and `left` beacons: a server that serves version 2 takes them on its events route.
       beacon: served.schema_version === 2 || served.beacon === true,
       test: testInfo(isObject(data) ? data : {}, served)
     };
   }
 
-  /** The respondent's language: the link or SDK's, then the browser's first the form has, then the primary.
-   * A version 1 form without a language keeps the browser's pick for the widget's own words. */
+  /** The respondent's language (D4): the link or SDK's, then the browser's first the form has, then the primary.
+   * A version 1 form without a language keeps 7.54.00's pick for the widget's own words: the browser's. */
   function chooseLanguage(form, requested) {
     var wanted = knownLocale(requested);
     if (wanted && form.languages.indexOf(wanted) >= 0) return wanted;
@@ -758,7 +758,7 @@
   }
 
   /** The language of the widget's own words: the respondent's, except while the form's language is only assumed
-   *, when they keep the version 1 pick (the link's or SDK's, else the browser's). */
+   * (D15), when they keep 7.54.00's pick (the link's or SDK's, else the browser's). */
   function wordsLanguage(form, requested) {
     var lang = chooseLanguage(form, requested);
     if (!form.languageAssumed) return lang;
@@ -871,7 +871,7 @@
     return a.shuffle === b.shuffle && codes(a) === codes(b);
   }
 
-  // ── Matrix: several rows rated on one scale, one choice per row ──────────────────────────────────
+  // ── Matrix (7.61.00): several rows rated on one scale, one choice per row ──────────────────────────────────
 
   // A row's or a column's code (shared/forms_v2.py): never a name of an object's own machinery, since an answer is an
   // object keyed by row code.
@@ -935,7 +935,7 @@
     return typeof value === 'number' && isFinite(value) ? Math.floor(Math.abs(value)) % 4294967296 : null;
   }
 
-  // ── Recall: {{id}} or {{id|fallback}} in a form's texts ───────────────────────────────────────────
+  // ── Recall (7.61.00): {{id}} or {{id|fallback}} in a form's texts ───────────────────────────────────────────
   //
   // ONE grammar, pinned by schemas/form-recall-cases.json (`parse`) with lambda/shared/forms_recall.py (the server's
   // checks) and frontend/src/pages/FeedbackForms/model/recall.ts (the builder's), and one way to show a text with a
@@ -1088,10 +1088,10 @@
     if (onOwnPage(formId) && typeof URLSearchParams === 'function') {
       var params = new URLSearchParams(LOAD_QUERY);
       params.forEach(function(value, key) {
-        // Only a hidden field's id shape (`^[a-z][a-z0-9_]{0,39}$`), never `__proto__`, `constructor` or
-        // `prototype` (the names that reach the object's prototype, which no hidden field takes).
-        var id = key.indexOf('hf_') === 0 ? key.slice(3) : '';
-        if (HIDDEN_ID.test(id) && id !== 'constructor' && id !== 'prototype') out.hidden[id] = value;
+        // (a hidden field's id only, never a name that reaches the object's prototype: the link only fills fields)
+        var id = key.slice(3);
+        if (key.indexOf('hf_') === 0 && HIDDEN_ID.test(id) && id !== '__proto__' && id !== 'constructor' &&
+            id !== 'prototype') out.hidden[id] = value;
       });
       out.test = params.get('test');
       out.lang = params.get('lang');
@@ -1317,7 +1317,7 @@
     this.hidden = mergeInto(mergeInto({}, opts.linkHidden), opts.hidden);
     this.requestedLanguage = opts.language;
     this.session = sessionId();
-    // Whether the respondent started (passed the welcome card or touched an answer), the furthest question shown,
+    // D6: whether the respondent started (passed the welcome card or touched an answer), the furthest question shown,
     // the furthest one a `left` beacon named (-1: none sent), and whether the response went.
     this.started = false;
     this.furthest = -1;
@@ -2147,11 +2147,14 @@
    * A choice: the real checkbox or radio, visually hidden but focused, toggled and announced as usual (so Space and
    * the arrow keys keep their native behaviour), and the box the widget draws beside it (`box`: a square, round for
    * a radio). No native box at all, so neither a page's forms reset nor the platform decides how a choice looks:
-   * the same in Safari, Chrome and Firefox. `chip`: no box, the chip itself shows the choice.
+   * the same in Safari, Chrome and Firefox. `chip`: no box, the chip itself shows the choice. `label`: the row's
+   * label (`voc-opt`), which the caller fills.
    */
   Widget.prototype.choiceEntry = function(type, chip) {
     var self = this;
-    var entry = { input: el('input', SR_ONLY), box: null, mark: null, radio: type === 'radio', focused: false };
+    var entry = { input: el('input', SR_ONLY), label: el('label', ''), box: null, mark: null, radio: type === 'radio',
+      focused: false };
+    entry.label.className = 'voc-opt';
     entry.input.type = type;
     if (!chip) {
       entry.box = el('span', '');
@@ -2231,20 +2234,18 @@
     this.refreshNext();
   };
 
-  /** A choice row: its `choiceEntry` (a `type` checkbox or radio; `chip`: no drawn box) inside its label with the
-   * option's words, with `row` and `label` set on the entry and `entry.paint()` painting it with `paint`. The input's
-   * value is the option's code, or `#other` / `#none`. */
+  /** A choice row: its `choiceEntry` (a `type` checkbox or radio; `chip`: no drawn box) whose label holds the input,
+   * the box and the option's words, with `row` set on the entry and `entry.paint()` painting it with `paint`. The
+   * input's value is the option's code, or `#other` / `#none`. */
   Widget.prototype.optionRow = function(ctx, row, i, type, chip, paint) {
-    var label = el('label', '');
-    label.className = 'voc-opt';
     var entry = this.choiceEntry(type, chip);
+    var label = entry.label;
     entry.input.value = row.kind === 'option' ? row.code : '#' + row.kind;
     entry.input.id = this.id('q' + ctx.index + '-' + i);
     label.appendChild(entry.input);
     if (entry.box) label.appendChild(entry.box);
     label.appendChild(this.setText(el('span', 'flex:1 1 auto;' + this.ink()), row.i18n, row.label));
     entry.row = row;
-    entry.label = label;
     entry.paint = function() { paint(entry); };
     return entry;
   };
@@ -2554,9 +2555,8 @@
 
   Widget.prototype.buildConsent = function(ctx) {
     var self = this, q = ctx.q, s = this.stateOf(q);
-    var label = el('label', '');
-    label.className = 'voc-opt';
     var entry = this.choiceEntry('checkbox', false);
+    var label = entry.label;
     var box = entry.input;
     box.id = this.id('i' + ctx.index);
     box.checked = s.checked;
@@ -2714,8 +2714,6 @@
     };
     columns.forEach(function(column, c) {
       var entry = self.choiceEntry('radio', false);
-      entry.label = el('label', '');
-      entry.label.className = 'voc-opt';
       var input = entry.input;
       input.name = self.id('q' + ctx.index + '-r' + r);
       input.value = column.code;
@@ -3085,7 +3083,7 @@
     this.showNotice(this.words.submitFailed, this.words.retry, function() { self.submit(endingIndex); });
   };
 
-  /** A refused answer (`code` and `question_id`): back to that question with its reason in the respondent's
+  /** A refused answer (D8: `code` and `question_id`): back to that question with its reason in the respondent's
    * words. The server's own English is never shown. */
   Widget.prototype.refused = function(result) {
     var qid = typeof result.question_id === 'string' ? result.question_id
@@ -3316,7 +3314,7 @@
     });
   };
 
-  // ── The funnel's two beacons: the open, and where a respondent who started left; never an answer ─────────
+  // ── D6's two beacons: the open, and where a respondent who started left; never an answer ─────────────────
 
   /** Leaving is `pagehide`, or the page going hidden (the one a phone reliably fires). Never in the preview. */
   Widget.prototype.watchLeaving = function() {
@@ -3409,8 +3407,8 @@
     };
   }
 
-  // The forms whose open this page load has counted (by config address, the test link's token included): a reload
-  // after "This form was updated", or a second init, shows the form again without a second `opened` beacon.
+  // The forms whose open this page load has counted (D6; by config address, the test link's token included): a
+  // reload after "This form was updated", or a second init, shows the form again without a second `opened` beacon.
   var OPEN_COUNTED = {};
 
   /** Fetch the config and start the widget in `container`; `onCreated` gets the widget once it exists. */
@@ -3430,7 +3428,7 @@
           message(container, words.testInvalid, colours);
           return;
         }
-        // A test link opens the form even while it's off; its token is checked again on submit.
+        // A test link opens the form even while it's off (D2); its token is checked again on submit.
         var usable = answer.success === true && (form.enabled || opts.testToken) && form.questions.length > 0;
         if (!usable) {
           message(container, words.unavailable, colours);

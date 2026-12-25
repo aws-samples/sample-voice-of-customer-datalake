@@ -1,13 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import type { ChoiceQuestion, FormV2, OpenTextQuestion, Question } from './formsV2'
 import { blankForm } from '../test/blankForm'
+import { PRICE_OR_BUGS } from '../test/questionFixtures'
 import { answerShape, removalsOf, reshapedIds } from './removals'
 
-const reason: ChoiceQuestion = {
-  id: 'q_reason', type: 'single_select', headline: { en: 'Why?' }, required: true,
-  options: [{ code: 'price', label: { en: 'Price' } }, { code: 'bugs', label: { en: 'Bugs' } }],
-  other: { enabled: false }, none: { enabled: false }, shuffle: 'none', display: 'list',
-}
+const reason: ChoiceQuestion = PRICE_OR_BUGS
 const comment: OpenTextQuestion = {
   id: 'q_comment', type: 'open_text', headline: { en: 'Anything else?' }, required: false, long: true, input_type: 'text',
 }

@@ -31,7 +31,7 @@
     "unknownToolTitle": "Akcja nieznana tej aplikacji",
     "openScraper": "Otwórz ten scraper na stronie Źródła danych",
     "openScrapers": "Otwórz stronę Źródła danych",
-    "openUsers": "Otwórz Prywatność i dostęp → Użytkownicy",
+    "openUsers": "Otwórz Administracja → Prywatność i dostęp → Użytkownicy",
     "approvePlan": "Zatwierdź i uruchom",
     "change": "Zmień",
     "changeLabel": "Co należy zmienić?",
@@ -40,6 +40,8 @@
     "openFeedback": "Otwórz listę opinii",
     "openRadar": "Otwórz Radar",
     "openRadarSettings": "Otwórz Administracja → Źródła → Radar",
+    "openCategories": "Otwórz Administracja → Taksonomia → Kategorie",
+    "openWorkspaceCategories": "Otwórz Ustawienia obszaru roboczego → Kategorie",
     "approveCreate": "Zatwierdź i utwórz",
     "openForm": "Otwórz formularz w kreatorze"
   },
@@ -78,14 +80,7 @@
       "listReadFailed": "Nie udało się odczytać list uczestników, więc lista jest pokazana po identyfikatorze; sprawdź ją w Uczestnikach przed zatwierdzeniem."
     },
     "diff": {
-      "label": "Zmiany w dokumencie",
-      "stats": "Dodano wierszy: {{added, number}}, usunięto wierszy: {{removed, number}}",
-      "unchanged": "… {{n, number}} niezmienionych wierszy …",
-      "same": "Bez zmian:",
-      "add": "Dodano:",
-      "del": "Usunięto:",
       "noChanges": "Proponowana treść jest identyczna z bieżącym dokumentem.",
-      "tooLarge": "Dokument jest zbyt duży, aby porównać go wiersz po wierszu. Pokazano początek każdej wersji.",
       "currentUnavailable": "Nie udało się wczytać bieżącego dokumentu. Proponowana treść:"
     },
     "job": {
@@ -139,6 +134,9 @@
     },
     "workflow": {
       "unchanged": "Proponowana definicja jest identyczna z obecną.",
+      "budgetSet": "Miesięczny budżet ustawiony na {{now}}",
+      "budgetChanged": "Miesięczny budżet: {{was}} → {{now}}",
+      "budgetRemoved": "Miesięczny budżet usunięty (wynosił {{was}})",
       "meta": "Zmieniono: {{fields}}",
       "addedSteps": "Dodane kroki",
       "removedSteps": "Usunięte kroki",
@@ -152,6 +150,52 @@
       "revision": "{{name}}: wersja {{from}} → {{to}}",
       "stale": "Ta propozycja została przygotowana na podstawie wersji {{expected}}, ale aktualna to {{current}} — zapis zostanie odrzucony; poproś asystenta o ponowne przygotowanie.",
       "counts": "{{nodes, number}} kroków, {{edges, number}} strzałek, {{loops, number}} pętli"
+    },
+    "knowledgeRefresh": {
+      "label": "Odświeżenie pakietu wiedzy",
+      "actionLabel": "Działanie",
+      "action": "Uruchom przepływ Understand the repository. Dopóki środowisko uruchomieniowe nie wykonuje kroków przepływu, uruchomienie jeszcze niczego nie przegląda i nie przygotowuje pakietu wiedzy; szacunek to tyle, na ile pozwalają jego limity.",
+      "repository": "Połączenie z repozytorium",
+      "commit": "Commit",
+      "head": "Najnowszy commit gałęzi domyślnej",
+      "commitHint": "Wpisz pełny identyfikator najnowszego commita gałęzi domyślnej: to wdrożenie nie umie jeszcze odczytać gałęzi.",
+      "flow": "Przepływ",
+      "flowName": "{{name}}, wersja {{revision, number}}",
+      "estimateLabel": "Szacunek",
+      "estimate": "Około {{minutes, number}} min i około {{cost}} za czas sesji agentów",
+      "estimateBasis": "To szacunek: przepływ przegląda najwyżej {{shards, number}} fragmentów w jednym uruchomieniu, każdy przez około {{seconds, number}} s, a potem przez około {{draft, number}} min przygotowuje projekt. Liczy {{sessions, number}} sesji agentów (koordynatora uruchomienia i po jednej na każdy krok agenta, każda po {{vcpus, number}} vCPU i {{gb, number}} GB) przez całe uruchomienie, każdą po około {{rate}} za godzinę według opublikowanych stawek AgentCore. Tokeny modelu są liczone osobno, a uruchomienie zatrzymuje się na swoich limitach kosztu i tokenów.",
+      "asYou": "Zatwierdzenie uruchamia przepływ w Twoim imieniu, a uruchomienie zapisuje, że to Ty je rozpocząłeś.",
+      "moduleOff": "To wdrożenie nie ma modułu inżynieryjnego, więc nie można tego zatwierdzić. Nadal możesz to odrzucić.",
+      "readFailed": "Nie udało się odczytać zapisanych przepływów, więc nie można tego zatwierdzić. Odrzuć to i poproś ponownie.",
+      "looking": "Szukanie zapisanego przepływu Understand…",
+      "notSaved": "Nie zapisano jeszcze przepływu Understand, więc nie można odświeżyć pakietu wiedzy repozytorium {{connection}}.",
+      "createNote": "Zatwierdzenie zapisuje przepływ Understand z jego szablonu i niczego nie uruchamia. Potem poproś asystenta ponownie o uruchomienie odświeżenia."
+    },
+    "saveCategories": {
+      "label": "Kategorie do dodania",
+      "reading": "Wczytywanie kategorii skonfigurowanych teraz…",
+      "readFailed": "Nie udało się wczytać kategorii skonfigurowanych teraz, więc Zatwierdź niczego nie zapisze. Odrzuć i poproś ponownie później.",
+      "noneConfigured": "Nie skonfigurowano jeszcze żadnych kategorii: te staną się kategoriami, do których trafiają nowe opinie.",
+      "someConfigured": "Kategorie skonfigurowane teraz: {{number, number}}. Te zostaną dodane po nich i żadna z nich się nie zmieni.",
+      "category": "Kategoria {{number, number}}",
+      "labelField": "Etykieta",
+      "storedAs": "Zapisana jako {{name}}",
+      "productField": "Produkt lub obszar (opcjonalnie)",
+      "subcategories": "Podkategorie",
+      "subcategoryField": "Podkategoria {{number, number}}",
+      "removeSubcategory": "Usuń podkategorię {{label}}",
+      "addSubcategory": "Dodaj podkategorię",
+      "removeCategory": "Pomiń {{label}}",
+      "fixFirst": "Popraw zaznaczone pola, aby zatwierdzić.",
+      "intoWorkspace": "Zatwierdź dodaje je do kategorii tego obszaru roboczego. Nowe opinie są do nich przypisywane; opinie już zapisane zmieniają się tylko po ponownym przetworzeniu.",
+      "intoDeployment": "Zatwierdź dodaje je do kategorii wdrożenia (poza wszystkimi obszarami roboczymi). Nowe opinie są do nich przypisywane; opinie już zapisane zmieniają się tylko po ponownym przetworzeniu.",
+      "problems": {
+        "label": "Od 1 do 64 znaków, bez „#”.",
+        "product": "Najwyżej 120 znaków.",
+        "repeated": "Ta nazwa występuje dwa razy: użyj każdej nazwy tylko raz.",
+        "taken": "Kategoria o tej nazwie jest już skonfigurowana: pomiń ją.",
+        "none": "Zostaw co najmniej jedną kategorię."
+      }
     },
     "radar": {
       "notTracked": "Nieśledzona",
@@ -264,6 +308,8 @@
     "plan": {
       "result": {
         "label": "Wynik",
+        "picked": "Wybrana opcja",
+        "why": "Dlaczego",
         "showMore": "Pokaż pełny wynik",
         "showLess": "Pokaż mniej",
         "none": "Ten krok zakończył się bez zapisania wyniku."
@@ -271,7 +317,8 @@
       "waitFor": {
         "source_run": "Czeka na zakończenie importu",
         "project_job": "Czeka na zakończenie zadania projektu",
-        "scraper_run": "Czeka na zakończenie przebiegu scrapera"
+        "scraper_run": "Czeka na zakończenie przebiegu scrapera",
+        "agent_run": "Czeka na zakończenie przebiegu agenta"
       },
       "kinds": {
         "write": "Zmiana",
@@ -287,7 +334,7 @@
         "scrapers": "Źródła danych",
         "settings": "Ustawienia",
         "memory": "Pamięć",
-        "agents": "Agenci",
+        "agents": "Orkiestracja agentów",
         "company": "Firma"
       },
       "goal": "Cel",
@@ -301,7 +348,13 @@
       "limits": "{{steps, number}} z {{maxSteps, number}} kroków · {{writes, number}} z {{maxWrites, number}} zmian · {{waits, number}} z {{maxWaits, number}} oczekiwań · {{thinks, number}} z {{maxThinks, number}} analiz",
       "invalid": "Ten plan zawiera błędy i nie zostanie uruchomiony:",
       "runsInBackground": "Zatwierdzenie uruchamia wszystkie kroki w tle, zgodnie z podglądem. Zmiana dowolnej operacji zapisu oraz każdego kroku oznaczonego jako „zapyta ponownie” wymaga Twojej zgody. W międzyczasie możesz zamknąć przeglądarkę.",
-      "think": "Analiza z narzędziami tylko do odczytu na tej stronie"
+      "think": "Analiza z narzędziami tylko do odczytu na tej stronie",
+      "chooseFrom": "Wybiera jedną z tych zatwierdzonych opcji:",
+      "choiceList": "Zatwierdzone opcje",
+      "choiceFields": {
+        "feature_idea": "Pomysł na funkcję",
+        "custom_instructions": "Instrukcje dla person"
+      }
     },
     "reviewImport": {
       "summaryLabel": "Szczegóły importu",
@@ -355,6 +408,28 @@
     "brandMerged": "Ustawienia po zapisaniu (pola, których nie wymieniono, zachowają bieżącą wartość):",
     "agent": "Agent",
     "run": "Uruchomienie",
+    "prototypeDraft": {
+      "prototype": "Prototyp:",
+      "instruction": "Polecenie dla wersji roboczej",
+      "note": "To tworzy tylko wersję roboczą. Pojawi się na stronie prototypu, gdy będzie gotowa, a nic nie zostanie zapisane, dopóki jej tam nie zastosujesz.",
+      "pins_one": "{{count, number}} wybrana pinezka testera",
+      "pins_few": "{{count, number}} wybrane pinezki testerów",
+      "pins_many": "{{count, number}} wybranych pinezek testerów",
+      "pins_other": "{{count, number}} wybranej pinezki testerów",
+      "noScreen": "(brak ekranu)",
+      "pinsInstruction": "Wysyłane są tylko identyfikatory pinezek: serwer sam je odczytuje i pisze polecenie (uwzględnić wybrane opinie testerów, z odpowiedzią dla każdej pinezki: zrobione lub niezrobione)."
+    },
+    "walkthrough": {
+      "remove": "Przewodnik zostanie usunięty.",
+      "step": "Krok {{n}} z {{total}}",
+      "position": "pozycję na ekranie {{screen}}",
+      "thisScreen": "ten ekran",
+      "replaces_one": "Zastępuje {{count, number}} zapisany krok.",
+      "replaces_few": "Zastępuje {{count, number}} zapisane kroki.",
+      "replaces_many": "Zastępuje {{count, number}} zapisanych kroków.",
+      "replaces_other": "Zastępuje {{count, number}} zapisanego kroku.",
+      "note": "Zapis tworzy nową wersję prototypu; osoby, które go otworzą, zobaczą kroki."
+    },
     "feedbackFormDraft": {
       "label": "Przygotowany formularz opinii",
       "name": "Nazwa",
@@ -377,6 +452,7 @@
       "remove": "Usuń",
       "removeAddress": "Usuń adres {{url}}",
       "createsOff": "Zatwierdzenie utworzy formularz wyłączony: nic nie będzie publiczne, dopóki go nie opublikujesz.",
+      "notAllowed": "Formularze mogą tworzyć tylko edytorzy i administratorzy. Nadal można odrzucić tę propozycję.",
       "openInBuilder": "Otwórz w kreatorze",
       "notAForm": "Ten szkic nie jest formularzem, który ta aplikacja potrafi odczytać.",
       "questionCount_one": "{{count, number}} pytanie",
@@ -494,6 +570,13 @@
     "update_company_memory": {
       "title": "Zmień wspomnienie firmy"
     },
+    "save_categories": {
+      "title": "Dodaj kategorie",
+      "titleWith_one": "Dodaj {{count, number}} kategorię",
+      "titleWith_few": "Dodaj {{count, number}} kategorie",
+      "titleWith_many": "Dodaj {{count, number}} kategorii",
+      "titleWith_other": "Dodaj {{count, number}} kategorii"
+    },
     "forget_memory": {
       "title": "Zapomnij wspomnienie"
     },
@@ -536,6 +619,10 @@
     },
     "duplicate_workflow": {
       "title": "Duplikuj przepływ pracy"
+    },
+    "propose_knowledge_refresh": {
+      "title": "Odśwież pakiet wiedzy",
+      "titleWith": "Odśwież pakiet wiedzy repozytorium {{connection}}"
     },
     "update_company_context": {
       "title": "Zmień wizję i cele firmy"
@@ -598,6 +685,13 @@
       "titleWith_other": "Utwórz {{count, number}} użytkowników",
       "titleWith_few": "Utwórz {{count, number}} użytkowników",
       "titleWith_many": "Utwórz {{count, number}} użytkowników"
+    },
+    "draft_prototype_revision": {
+      "title": "Przygotuj wersję roboczą zmian prototypu"
+    },
+    "set_prototype_walkthrough": {
+      "title": "Zapisz przewodnik prototypu",
+      "titleRemove": "Usuń przewodnik prototypu"
     },
     "draft_feedback_form": {
       "title": "Utwórz formularz opinii",

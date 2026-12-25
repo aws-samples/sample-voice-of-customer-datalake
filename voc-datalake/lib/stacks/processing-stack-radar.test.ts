@@ -4,19 +4,15 @@
  */
 import { beforeAll, describe, expect, it } from 'vitest';
 import type { Template } from 'aws-cdk-lib/assertions';
-import { z } from 'zod';
 
 import { synthProcessingTemplate } from '../test-support/processing-stack-fixture';
-import { allowedActions, roleStatements } from '../test-support/iam-statements';
-import { findWorkerFunction, reachesTable, scheduleRules } from '../test-support/worker-function';
-
-/** The radar schedule's expression and its target's input event. */
-const ScheduleSchema = z.object({
-  Properties: z.object({ ScheduleExpression: z.string(), Targets: z.tuple([z.object({ Input: z.string() })]) }),
-}).transform(({ Properties }) => ({ expression: Properties.ScheduleExpression, input: Properties.Targets[0].Input }));
+import { SCHEDULED_RUN_RECORD_CONDITION } from '../test-support/scheduled-run-statements';
+import { allowedActions, allowedWithConditions, roleStatements } from '../test-support/iam-statements';
+import { ScheduleSchema, findWorkerFunction, reachesTable } from '../test-support/worker-function';
+import { SYNTH_TIMEOUT_MS } from '../test-support/synth-app';
 
 let template: Template;
-beforeAll(() => { template = synthProcessingTemplate({ withIndexes: true }); });
+beforeAll(() => { template = synthProcessingTemplate({ withIndexes: true }); }, SYNTH_TIMEOUT_MS);
 
 const scanner = () => findWorkerFunction(template, 'voc-radar-scan-');
 const scannerStatements = () => roleStatements(template, scanner().Role['Fn::GetAtt'][0]);
@@ -37,10 +33,19 @@ describe('voc-radar-scan worker', () => {
     expect(Object.keys(scanner().Environment.Variables)).toStrictEqual(expect.arrayContaining(['RADAR_TABLE', 'AGGREGATES_TABLE']));
   });
 
-  it('holds exactly GetItem/PutItem/Query (+ the version bump) on voc-radar and GetItem on aggregates — never a delete', () => {
+  it('holds exactly GetItem/PutItem/Query (+ the version bump) on voc-radar and GetItem (+ its run row\'s put) on aggregates — never a delete', () => {
     expect(allowedActions(scannerStatements(), 'dynamodb:', 'Radar'))
       .toStrictEqual(['dynamodb:GetItem', 'dynamodb:PutItem', 'dynamodb:Query', 'dynamodb:UpdateItem']);
-    expect(allowedActions(scannerStatements(), 'dynamodb:', 'Aggregates')).toStrictEqual(['dynamodb:GetItem']);
+    expect(allowedActions(scannerStatements(), 'dynamodb:', 'Aggregates')).toStrictEqual(['dynamodb:GetItem', 'dynamodb:PutItem']);
+  });
+
+  it('puts on aggregates only its run row in MIGRATION#job_runs, its fields only (3h-M1 item 6, scheduled_runs.py)', () => {
+    const puts = allowedWithConditions(template, scanner().Role['Fn::GetAtt'][0])
+      .filter((s) => s.resource.includes('Aggregates') && s.actions.includes('dynamodb:PutItem'));
+    expect(puts.map((s) => ({ actions: s.actions, condition: s.condition }))).toStrictEqual([{
+      actions: ['dynamodb:PutItem'],
+      condition: SCHEDULED_RUN_RECORD_CONDITION,   // the run row's fields only (the one pinned list)
+    }]);
   });
 
   it('cannot reach our feedback or any other customer table', () => {
@@ -50,7 +55,10 @@ describe('voc-radar-scan worker', () => {
   });
 
   it('ticks daily in scheduled mode (the handler decides whether the cadence is due)', () => {
-    const schedules = scheduleRules(template, 'RadarScanWorkerRadarScanSchedule').map((rule) => ScheduleSchema.parse(rule));
+    const schedules = Object.keys(template.findResources('AWS::Events::Rule'))
+      // The exact logical id and its suffix: M1 names it as skipping (migration_quiet.py SCHEDULE_SKIPS, LOCKSTEP).
+      .filter((id) => /^RadarScanWorkerRadarScanSchedule[0-9A-F]{8}$/.test(id))
+      .map((id) => ScheduleSchema.parse(template.toJSON().Resources[id]));
     expect(schedules).toStrictEqual([{ expression: 'cron(45 5 * * ? *)', input: JSON.stringify({ mode: 'scheduled' }) }]);
   });
 });

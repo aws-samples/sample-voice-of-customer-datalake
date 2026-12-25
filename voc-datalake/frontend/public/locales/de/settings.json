@@ -35,9 +35,44 @@
       }
     },
     "automaticOption": "Automatisch — {{model}}",
+    "check": {
+      "checkedAt": "Zuletzt geprüft, welche Modelle dieses Konto aufrufen kann: {{when}}.",
+      "expired": "Zuletzt geprüft {{when}}, vor mehr als einem Tag: die bestandenen Modelle bleiben bis zur nächsten Prüfung.",
+      "never": "Noch keine Prüfung dieser Version: jedes Modell wird angeboten, bis sie vorliegt.",
+      "otherRelease": "Die gespeicherte Prüfung stammt aus einer früheren Version: jedes Modell wird angeboten, bis die dieser Version vorliegt.",
+      "unread": "Die Prüfung konnte gerade nicht gelesen werden: die Listen zeigen, was dieser Server zuletzt gelesen hat.",
+      "enforcementOff": "Die Modellprüfung ist für diese Bereitstellung ausgeschaltet: jedes Modell wird angeboten und ausgeführt.",
+      "underWay": "Eine Prüfung läuft.",
+      "checkAgain": "Erneut prüfen",
+      "started": "Prüfung gestartet: die Listen werden aktualisiert, sobald sie vorliegt.",
+      "alreadyRunning": "Es läuft bereits eine Prüfung.",
+      "notStarted": "Die Prüfung konnte nicht starten. Versuchen Sie es in einer Minute erneut.",
+      "fallsTo": "{{from}} besteht die Modellprüfung derzeit nicht: diese Funktion verwendet {{to}}.",
+      "fallsToNothing": "{{from}} besteht die Modellprüfung derzeit nicht, und auch kein Ausweichmodell besteht sie: die Aufrufe dieser Funktion werden abgelehnt.",
+      "why": "Grund: {{why}}",
+      "defaultUnusable": "Weder das Standardmodell dieser Funktion noch ein Ausweichmodell besteht die Modellprüfung derzeit: ihre Aufrufe werden abgelehnt.",
+      "notConfirmed": "{{model}} ist nicht bestätigt: die Prüfung erhielt gerade keine eindeutige Antwort, daher bleibt es angeboten.",
+      "notChecked": "{{model}} ist eines Ihrer eigenen Modelle: die Modellprüfung testet es nicht.",
+      "notPassingOption": "{{model}} (besteht die Modellprüfung derzeit nicht)"
+    },
+    "custom": {
+      "badge": "Ihr Modell",
+      "euBadge": "EU-Datenresidenz",
+      "runsIn": "Läuft in {{regions}} · {{source}}",
+      "runsAnywhere": "Läuft in jeder kommerziellen AWS-Region · {{source}}",
+      "source": {
+        "model": "Bedrock-Modell",
+        "profile": "Inferenzprofil",
+        "imported": "importiertes Modell"
+      },
+      "price": "{{in}} / {{out}} USD pro Million Tokens (Eingabe / Ausgabe)",
+      "claudeTuned": "Die Prompts sind auf Claude abgestimmt: Prüfen Sie die Antworten dieses Modells für diesen Bereich, bevor Sie sich darauf verlassen.",
+      "coldStart": "Ein importiertes Modell skaliert auf null: Nach einer Pause kann die erste Anfrage Dutzende Sekunden bis Minuten dauern."
+    },
     "groupOther": "Weitere Modelle",
+    "groupCustom": "Ihre Modelle",
     "groupRecommended": "Empfohlen",
-    "intro": "Wählen Sie, welches Claude-Modell die einzelnen KI-Funktionen antreibt, oder behalten Sie „Automatisch“ bei, um die abgestimmte Voreinstellung jeder Funktion zu nutzen. Laufende Funktionen übernehmen Änderungen innerhalb einer Minute.",
+    "intro": "Wählen Sie, welches Modell die einzelnen KI-Funktionen antreibt (Claude, oder OpenAI GPT für Bewertungsseiten aus dem Bedrock-Websuchindex), oder behalten Sie „Automatisch“ bei, um die abgestimmte Voreinstellung jeder Funktion zu nutzen. Laufende Funktionen übernehmen Änderungen innerhalb einer Minute.",
     "loadFailed": "Modelleinstellungen konnten nicht geladen werden.",
     "loading": "Modelle werden geladen...",
     "saveFailed": "Modellauswahl konnte nicht gespeichert werden. Bitte erneut versuchen.",
@@ -50,6 +85,10 @@
       "documents": {
         "description": "PRDs, PR/FAQs, Personas und Forschungsberichte",
         "label": "Dokumenterstellung"
+      },
+      "product_extract": {
+        "description": "Liest die Produktquellen eines Projekts (Dokumente, Links, Bilder, Antworten) und schlägt seine Produktbeschreibung vor",
+        "label": "Produktbeschreibung aus Quellen"
       },
       "enrichment": {
         "description": "Stimmung, Kategorien und Dringlichkeit für jedes erfasste Element",
@@ -82,6 +121,10 @@
       "agent_persona": {
         "label": "Persona-Gremium",
         "description": "Personas, die Dokumente und Prototypen während eines Laufs bewerten und beanstanden"
+      },
+      "web_reviews_search": {
+        "label": "Bewertungsseiten: Bedrock-Websuche",
+        "description": "Liest Bewertungsseiten aus dem Amazon Bedrock-Websuchindex mit einem OpenAI-GPT-Modell; hat ein Modell keine Kapazität, übernimmt das nächste die Seite"
       }
     },
     "title": "KI-Modelle",
@@ -89,6 +132,14 @@
       "test": "Testen",
       "testTitle": "Eine Testanfrage an {{model}} für {{surface}} senden",
       "testing": "Wird getestet...",
+      "probe": {
+        "json": "JSON prüfen",
+        "tools": "Tools prüfen",
+        "jsonTitle": "{{model}} einmal um ein JSON-Objekt bitten",
+        "toolsTitle": "{{model}} einmal ein Tool aufrufen lassen",
+        "jsonResult": "JSON-Prüfung",
+        "toolsResult": "Tool-Prüfung"
+      },
       "notTested": "Nicht getestet",
       "unsaved": "Nicht gespeicherte Änderung",
       "save": "Speichern",
@@ -115,6 +166,7 @@
         "throttled": "Gedrosselt",
         "not_ready": "Nicht bereit",
         "unavailable": "Nicht erreichbar",
+        "probe_failed": "Prüfung fehlgeschlagen",
         "error": "Fehler"
       },
       "detail": {
@@ -125,6 +177,7 @@
         "throttled": "Das Modell drosselt gerade Anfragen; versuchen Sie es gleich noch einmal.",
         "not_ready": "Das Modell ist noch nicht bereit; versuchen Sie es in einigen Minuten erneut.",
         "unavailable": "Das Modell ist vorübergehend nicht erreichbar; versuchen Sie es später erneut.",
+        "probe_failed": "Das Modell hat geantwortet, aber nicht wie von der Prüfung verlangt (ein JSON-Objekt oder ein Aufruf des Prüf-Tools).",
         "error": "Die Testanfrage ist fehlgeschlagen."
       },
       "confirm": {
@@ -148,21 +201,17 @@
     "handlesPlaceholder": "@ihremarke, ihremarke, IhreMarke",
     "hashtagsLabel": "Hashtags zum Verfolgen (kommagetrennt)",
     "hashtagsPlaceholder": "#ihremarke, #ihrprodukt",
-    "loadingSettings": "Einstellungen werden vom Server geladen...",
     "nameLabel": "Markenname",
     "namePlaceholder": "Ihr Markenname",
     "syncedToBackend": "Mit Backend synchronisiert",
     "title": "Markenkonfiguration",
     "urlsHint": "Bestimmte URLs zur Überwachung per Websuche",
     "urlsLabel": "URLs zum Verfolgen (eine pro Zeile)",
-    "loadFailed": "Markeneinstellungen konnten nicht vom Server geladen werden. Es werden die in diesem Browser gespeicherten Werte angezeigt.",
-    "retry": "Erneut versuchen",
     "notSynced": "Nicht synchronisiert",
-    "saveFailed": "Speichern auf dem Server fehlgeschlagen. Bitte erneut versuchen.",
     "adminOnlyNotice": "Nur Administratoren können die Markenkonfiguration ändern. Sie können sie hier ansehen."
   },
   "categories": {
-    "configureFirst": "Konfigurieren Sie den API-Endpunkt im Tab Allgemein, um Kategorien zu verwalten.",
+    "configureFirst": "Konfigurieren Sie den API-Endpunkt unter Allgemein → Erweitert, um Kategorien zu verwalten.",
     "description": "Kategorien und Unterkategorien für die Feedback-Klassifizierung konfigurieren.",
     "title": "Feedback-Kategorien"
   },
@@ -174,13 +223,12 @@
     "resetTitle": "Alle Einstellungen zurücksetzen"
   },
   "dataSources": {
-    "configureFirst": "Konfigurieren Sie den API-Endpunkt im Tab Allgemein, um Datenquellen zu verwalten.",
-    "description": "API-Anmeldedaten, Webhooks konfigurieren und Datenquellen-Zeitpläne aktivieren/deaktivieren.",
+    "configureFirst": "Konfigurieren Sie den API-Endpunkt unter Allgemein → Erweitert, um Datenquellen zu verwalten.",
     "noPlugins": "Keine Datenquellen-Plugins gefunden. Führen Sie <code>npm run generate:manifests</code> aus, um die Plugin-Manifeste zu erzeugen."
   },
   "logs": {
     "clear": "Löschen",
-    "configureFirst": "Konfigurieren Sie den API-Endpunkt im Tab Allgemein, um Protokolle anzuzeigen.",
+    "configureFirst": "Konfigurieren Sie den API-Endpunkt unter Allgemein → Erweitert, um Protokolle anzuzeigen.",
     "daysAgo_one": "vor {{count, number}} T.",
     "daysAgo_other": "vor {{count, number}} T.",
     "errorLabel": "Fehler:",
@@ -222,6 +270,7 @@
     "validationFailures": "Validierungsfehler",
     "periodLabel": "Zeitraum",
     "alerts": {
+      "platformAdminOnly": "Nur Plattform-Administratoren können Benachrichtigungen ändern: Die Alarme überwachen die gesamte Bereitstellung. Sie können den Status hier ansehen.",
       "title": "Benachrichtigungen",
       "on": "An",
       "off": "Aus",
@@ -231,6 +280,8 @@
       "switchLabel": "E-Mail-Benachrichtigungen",
       "costHint": "{{alarms, number}} Alarme, etwa {{cost}} US$ pro Monat (die ersten 10 Alarmmetriken pro Monat sind kostenlos)",
       "offDeletesAlarms": "Wenn Sie die Warnungen ausschalten, werden die Alarme gelöscht. Beim erneuten Einschalten werden sie neu angelegt; die Empfänger bleiben erhalten.",
+      "alarmsShort": "{{present}} der {{expected}} Alarme sind eingerichtet: ein Update fügt seine neuen Alarme erst hinzu, wenn die Benachrichtigungen erneut gespeichert werden.",
+      "addMissing": "Fehlende Alarme hinzufügen",
       "updated": "Zuletzt geändert am {{when}} von {{who}}",
       "nobodyListening": "Benachrichtigungen sind an, aber noch kein Empfänger hat bestätigt, daher wird niemand benachrichtigt.",
       "recipients": "Empfänger",
@@ -275,6 +326,9 @@
       "download": "Herunterladen",
       "downloadTitle": "Diese Fehler als JSON-Datei herunterladen, um sie zur Analyse weiterzugeben",
       "adminOnly": "Systemfehler sind nur für Administratoren sichtbar.",
+      "withheld_one": "{{count, number}} Zeile, die einen Arbeitsbereich nennt, wird nicht angezeigt.",
+      "withheld_other": "{{count, number}} Zeilen, die einen Arbeitsbereich nennen, werden nicht angezeigt.",
+      "detailsWithheld": "Details ausgeblendet: Diese Zeile kann einen Arbeitsbereich nennen.",
       "times": "×{{n, number}}",
       "occurrences_one": "{{count, number}} Vorkommen",
       "occurrences_other": "{{count, number}} Vorkommen",
@@ -291,6 +345,7 @@
         "failed": "Die Suche nach dieser Anfrage ist fehlgeschlagen. Versuchen Sie es erneut.",
         "retry": "Erneut versuchen",
         "empty": "Für diese Anfrage wurden keine Zeilen gefunden (ihre Logs sind möglicherweise abgelaufen).",
+        "withheld": "Diese Anfrage lief in einem Arbeitsbereich: Ihre Zeilen werden hier nicht angezeigt.",
         "truncated": "Die ersten {{lines, number}} Zeilen werden angezeigt",
         "linesLabel": "Logzeilen dieser Anfrage",
         "title_one": "{{count, number}} Zeile dieser Anfrage",
@@ -302,6 +357,8 @@
         "loadFailed": "Die Fehlerwarteschlangen konnten nicht gelesen werden.",
         "oldest": "älteste {{age}}",
         "noSample": "Für ein Beispiel konnte keine Nachricht gelesen werden.",
+        "withheld_one": "{{count, number}} Nachricht, die einen Arbeitsbereich nennen kann, wird nicht angezeigt.",
+        "withheld_other": "{{count, number}} Nachrichten, die einen Arbeitsbereich nennen können, werden nicht angezeigt.",
         "unreadable": "Konnte nicht gelesen werden",
         "peekNote": "Diese Nachrichten sind bei jedem Wiederholungsversuch fehlgeschlagen und werden nicht erneut versucht. Das Lesen eines Beispiels entfernt es nicht.",
         "empty_one": "Die Fehlerwarteschlange ist leer",
@@ -348,7 +405,6 @@
     "fileExplorer": "Datei-Explorer",
     "hide": "Ausblenden",
     "save": "Speichern",
-    "saved": "Gespeichert!",
     "saveToSecrets": "In Secrets Manager speichern",
     "selectOption": "Auswählen...",
     "show": "Anzeigen",
@@ -365,18 +421,85 @@
       "resetFailed": "Die Quelle konnte nicht zurückgesetzt werden. Bitte erneut versuchen."
     },
     "advanced": "Erweitert",
-    "advancedRawHint": "Die Rohkonfiguration der Scraper auf der Seite Datenquellen. Fügen Sie Scraper dort hinzu und bearbeiten Sie sie dort."
+    "advancedRawHint": "Die Rohkonfiguration der Scraper auf der Seite Datenquellen. Fügen Sie Scraper dort hinzu und bearbeiten Sie sie dort.",
+    "runsOnUpload": "Läuft beim Hochladen",
+    "runsOnDemand": "Läuft bei Bedarf – kein Zeitplan",
+    "githubSignIn": {
+      "appIntro": "Meldet sich mit Ihrer GitHub App an: kein Token zum Einfügen. Issues und Kommentare werden mit kurzlebigen Tokens nur zum Lesen gelesen.",
+      "appLabel": "GitHub App",
+      "oneApp": "GitHub App: {{app}}",
+      "chooseApp": "App wählen",
+      "appHint": "Die App liest nur die Repositorys, auf denen sie installiert ist: Installieren Sie sie unter Agenten-Orchestrierung → Verbindungen auf weiteren.",
+      "useToken": "Stattdessen ein feingranulares Token verwenden",
+      "tokenHint": "Ein feingranulares persönliches Zugriffstoken mit Issues und Metadata nur zum Lesen auf diesen Repositorys.",
+      "useApp": "Stattdessen mit Ihrer GitHub App anmelden",
+      "connectHint": "Oder verbinden Sie GitHub unter Agenten-Orchestrierung → Verbindungen: Die GitHub App der Bereitstellung entsteht mit zwei Klicks, und diese Quelle liest dann die Issues der verbundenen Repositorys von selbst.",
+      "connect": "GitHub verbinden",
+      "managed_one": "Von Ihrer GitHub-Verbindung verwaltet: Issues aus {{count, number}} Repository.",
+      "managed_other": "Von Ihrer GitHub-Verbindung verwaltet: Issues aus {{count, number}} Repositorys.",
+      "managedHint": "Jedes über die GitHub App unter Agenten-Orchestrierung → Verbindungen verbundene Repository wird automatisch gelesen; schalten Sie es dort ab.",
+      "openConnections": "Agenten-Orchestrierung → Verbindungen öffnen",
+      "manual": "Manuell konfigurieren (erweitert)"
+    }
   },
-  "subtitle": "Konfigurieren Sie Ihre VoC-Plattform",
+  "subtitle": "Die Plattform für alle konfigurieren (nur Administratoren).",
   "tabs": {
     "general": "Allgemein",
     "sources": "Quellen",
     "taxonomy": "Taxonomie",
     "access": "Datenschutz & Zugriff",
     "ai": "KI-Modelle",
+    "workspaces": "Arbeitsbereiche",
+    "agents": "Engineering-Agenten",
     "system": "System"
   },
+  "platformCosts": {
+    "title": "Kosten",
+    "description": "Was die KI-Modellaufrufe jedes Arbeitsbereichs kosten, geschätzt aus ihren Tokens und den Listenpreisen der Modelle. Die Aufrufe werden einmal täglich am frühen Morgen (UTC) gezählt: die von heute erscheinen morgen.",
+    "estimate": "Schätzung nach Listenpreisen, keine Rechnung.",
+    "pricesAsOf": "Listenpreise gelesen am {{date}}.",
+    "priceSource": "Zur Preisliste",
+    "newTab": "(öffnet in einem neuen Tab)",
+    "period": "Zeitraum",
+    "periods": {
+      "last30": "Letzte 30 Tage",
+      "thisMonth": "Dieser Monat",
+      "lastMonth": "Letzter Monat",
+      "last90": "Letzte 90 Tage"
+    },
+    "range": "{{from}} bis {{to}} (UTC-Tage)",
+    "caption": "Geschätzte Kosten vom {{from}} bis {{to}}",
+    "columns": {
+      "name": "Name",
+      "calls": "Aufrufe",
+      "input": "Eingabe-Tokens",
+      "output": "Ausgabe-Tokens",
+      "cost": "Geschätzte Kosten"
+    },
+    "outside": "Außerhalb der Arbeitsbereiche",
+    "workspaces": "Arbeitsbereiche",
+    "deployment": "Eigene Aufrufe des Deployments",
+    "deleted": "Nicht mehr aktive Arbeitsbereiche",
+    "unattributed": "Keinem Arbeitsbereich zugeordnet",
+    "noWorkspaces": "Noch keine Arbeitsbereiche.",
+    "unpriced": "Ohne Preis",
+    "incomplete": "Unvollständig",
+    "notPriced": "Ohne Preis: {{models}}",
+    "partlyEstimate": "Ein Teil davon ist die eigene Schätzung des Deployments für ein importiertes Modell.",
+    "belowPrecision": "unter {{smallest}}",
+    "byMonth": "Nach Monat",
+    "monthTotal": "{{month}}: {{cost}}",
+    "monthIncomplete": "{{month}}: {{cost}} (unvollständig)",
+    "loading": "Kosten werden geladen…",
+    "loadFailed": "Die Kosten konnten nicht geladen werden. Versuchen Sie es erneut oder in ein paar Minuten.",
+    "more": "Weitere Arbeitsbereiche anzeigen",
+    "moreFailed": "Weitere Arbeitsbereiche konnten nicht geladen werden. Versuchen Sie es erneut.",
+    "refreshFailed": "Die Kosten konnten nicht neu gelesen werden: Die Anzeige ist möglicherweise veraltet.",
+    "unreadable_one": "Die Zeile von {{count, number}} Arbeitsbereich konnte nicht gelesen werden und wird nicht angezeigt.",
+    "unreadable_other": "Die Zeilen von {{count, number}} Arbeitsbereichen konnten nicht gelesen werden und werden nicht angezeigt."
+  },
   "sections": {
+    "costs": "Kosten",
     "plugins": "Quelleneinstellungen",
     "integrations": "Integrationen",
     "inbox": "E-Mail-Posteingang",
@@ -385,15 +508,31 @@
     "dimensions": "Dimensionen",
     "policies": "Quellenrichtlinien",
     "users": "Benutzer",
+    "boards": "Boards",
+    "workspace": "Dieser Arbeitsbereich",
+    "members": "Mitglieder",
+    "allWorkspaces": "Alle Arbeitsbereiche",
+    "deploymentBrand": "Marke der Bereitstellung",
     "logs": "Protokolle",
     "version": "Version",
-    "boards": "Boards"
+    "brand": "Marke",
+    "theme": "Standard-Farbschema",
+    "api": "API-Endpunkt",
+    "erasure": "Löschung",
+    "domains": "Firmendomains",
+    "participants": "E-Mail an Teilnehmende",
+    "hardCap": "Harte Obergrenze",
+    "models": "Modelle der Rollen",
+    "connections": "GitHub-Verbindungen",
+    "advanced": "Erweitert",
+    "appFeedback": "In-App-Feedback",
+    "kiro": "Kiro CLI"
   },
   "title": "Einstellungen",
   "users": {
     "configureFirst": "Konfigurieren Sie den API-Endpunkt im Tab Allgemein, um Benutzer zu verwalten.",
-    "description": "Benutzer, Rollen und Berechtigungen für die VoC-Plattform verwalten.",
-    "title": "Benutzerverwaltung"
+    "title": "Benutzerverwaltung",
+    "description": "Benutzer, Rollen und Berechtigungen für die VoC-Plattform verwalten."
   },
   "company": {
     "title": "Unternehmen",
@@ -781,7 +920,12 @@
   },
   "sources": {
     "title": "Quellenrichtlinien",
-    "description": "Datenschutz pro Quelle: Umgang mit personenbezogenen Daten, Aufbewahrung, Sichtbarkeit und Löschung."
+    "description": "Datenschutz pro Quelle: Umgang mit personenbezogenen Daten, Aufbewahrung, Sichtbarkeit und Löschung.",
+    "scope": {
+      "label": "Quellen von",
+      "workspace": "Dieser Arbeitsbereich",
+      "deployment": "Bereitstellung"
+    }
   },
   "version": {
     "title": "Version",
@@ -838,7 +982,7 @@
     "participantCard": {
       "domains": "Firmendomains: {{list}}.",
       "noDomains": "Noch keine Firmendomains.",
-      "editInBoards": "Unter Boards bearbeiten"
+      "editInBoards": "Unter Firmendomains bearbeiten"
     },
     "list": {
       "title": "Feedback-Boards",
@@ -966,11 +1110,204 @@
   "appearance": {
     "title": "Standard-Farbschema",
     "hint": "Das Farbschema, das alle sehen, bis sie unter Konto → Einstellungen ein eigenes wählen.",
-    "adminOnlyNotice": "Nur Administratoren können das Standard-Farbschema ändern. Sie können es hier ansehen.",
+    "adminOnlyNotice": "Nur Plattform-Administratoren können das Standard-Farbschema ändern: Alle Arbeitsbereiche teilen es. Sie können es hier ansehen.",
     "loading": "Standard-Farbschema wird geladen…",
     "loadFailed": "Das Standard-Farbschema konnte nicht vom Server geladen werden.",
     "save": "Farbschema speichern",
     "saving": "Wird gespeichert…",
     "saveFailed": "Das Standard-Farbschema konnte nicht gespeichert werden. Bitte versuchen Sie es erneut."
+  },
+  "deploymentSources": {
+    "notice": "Diese Quellen bringen bereitstellungsweites Feedback ein, außerhalb jedes Arbeitsbereichs. Es ist das einzige Feedback, das die Engineering-Automationen lesen."
+  },
+  "tabsLabel": "Tabs der Administration",
+  "tabsScrollStart": "Zu früheren Tabs blättern",
+  "tabsScrollEnd": "Zu weiteren Tabs blättern",
+  "tabHints": {
+    "general": "Ihre Marke und das Standard-Farbschema",
+    "sources": "Quellen verbinden, planen und prüfen; der E-Mail-Posteingang, Radar und die Integrationen",
+    "taxonomy": "Wie Feedback klassifiziert und getaggt wird",
+    "access": "Quellenrichtlinien und Löschung, Benutzer und ihr Zugriff sowie die Feedback-Boards",
+    "ai": "Das Modell hinter jeder KI-Funktion und seine Kapazität",
+    "workspaces": "Die eigenen Einstellungen und Mitglieder dieses Arbeitsbereichs und alle Arbeitsbereiche der Bereitstellung",
+    "agents": "Die harte Obergrenze der Engineering-Agenten, das Modell jeder Rolle und die GitHub-Verbindungen",
+    "system": "Fehler, fehlgeschlagene Einträge und Warnungen; dieser Build und seine Versionshinweise"
+  },
+  "attention": {
+    "title": "Braucht Aufmerksamkeit",
+    "sourcesPaused_one": "{{count, number}} Quelle nach Fehlern pausiert: {{list}}",
+    "sourcesPaused_other": "{{count, number}} Quellen nach Fehlern pausiert: {{list}}",
+    "waysUnset_one": "{{count, number}} Person hat keine Arbeitsweise mit KI festgelegt",
+    "waysUnset_other": "{{count, number}} Personen haben keine Arbeitsweise mit KI festgelegt",
+    "modelsBlocked_one": "{{count, number}} KI-Modell kann in diesem Konto nicht aufgerufen werden",
+    "modelsBlocked_other": "{{count, number}} KI-Modelle können in diesem Konto nicht aufgerufen werden",
+    "tokensToReplace_one": "{{count, number}} Fine-grained Token läuft bald ab oder muss ersetzt werden",
+    "tokensToReplace_other": "{{count, number}} Fine-grained Tokens laufen bald ab oder müssen ersetzt werden",
+    "reviewSources": "Quellen prüfen",
+    "openUsers": "Benutzer öffnen",
+    "openModels": "KI-Modelle öffnen",
+    "openConnections": "GitHub-Verbindungen öffnen",
+    "badge_one": "{{count, number}} braucht Aufmerksamkeit",
+    "badge_other": "{{count, number}} brauchen Aufmerksamkeit",
+    "option": "{{tab}} ({{count, number}})"
+  },
+  "header": {
+    "inWorkspace": "Sie sind im Arbeitsbereich {{name}}: seine eigenen Einstellungen stehen unter <settings>Arbeitsbereiche → Dieser Arbeitsbereich</settings>."
+  },
+  "general": {
+    "formBrand": "Neue Feedback-Formulare starten mit Ihrer Formularmarke, festgelegt im Stil-Bereich eines Formulars unter <forms>Feedback-Formulare</forms>."
+  },
+  "agentsTab": {
+    "roleDefault": "Standard der Rolle ({{model}})",
+    "change": "Ändern",
+    "changeModel": "Modell von {{role}} ändern",
+    "modelsDescription": "Die Laufzeitumgebung jeder Rolle in dieser Bereitstellung und das Modell, das sie nutzt. Geändert wird es auf der Registry-Karte der Rolle; es gilt ab dem nächsten Lauf.",
+    "modelsUnread": "Die Modelle der Rollen konnten nicht gelesen werden.",
+    "connectionsDescription": "Woher die Engineering-Agenten ihre Repositories bekommen, was sie kosten und die Schritte vor dem ersten Lauf.",
+    "links": {
+      "connections": "Agenten-Orchestrierung › Verbindungen",
+      "connectionsHint": "GitHub verbinden und die Repositories wählen, an denen die Agenten arbeiten: über die App, mit einem Fine-grained Token oder über einen Fork",
+      "spend": "Agenten-Orchestrierung › Ausgaben",
+      "spendHint": "Das Monatsbudget jedes Workflows und was die Läufe kosten",
+      "setup": "Einrichtungsassistent",
+      "setupHint": "Die Schritte vor dem ersten Engineering-Lauf"
+    },
+    "kiroPick": "Auf Kiro: {{main}}, Ersatz {{backup}}",
+    "kiroMainOnly": "Auf Kiro: {{main}} (sein Ersatzmodell ist nicht gelistet)",
+    "kiroNoKey": "Auf Kiro: Es ist kein Kiro-Schlüssel gespeichert, daher läuft die Rolle im nativen Harness",
+    "kiroNotYetListed": "Auf Kiro: Die Modelle dieses Schlüssels wurden noch nicht abgerufen, daher läuft die Rolle im nativen Harness",
+    "kiroNotListed": "Auf Kiro: weder {{main}} noch {{backup}} steht in der Liste dieses Schlüssels, daher läuft die Rolle auf dem nativen Harness"
+  },
+  "search": {
+    "titles": {
+      "spend": "Ausgaben",
+      "preferences": "Einstellungen"
+    },
+    "places": {
+      "agents": "Agenten-Orchestrierung",
+      "account": "Konto"
+    },
+    "label": "Einstellungen durchsuchen",
+    "placeholder": "Einstellungen durchsuchen…",
+    "empty": "Keine Einstellung passt zu „{{q}}“",
+    "result": "{{title}} in {{tab}}",
+    "count_one": "{{count, number}} Einstellung gefunden",
+    "count_other": "{{count, number}} Einstellungen gefunden",
+    "terms": {
+      "costs": "Kosten, Kosten pro Arbeitsbereich, Schätzung, Listenpreis, Tokens, Ausgaben, Nutzung, Abrechnung",
+      "general": "Einstellungen, allgemein, Darstellung",
+      "ai": "Modell, Bedrock, Claude, Anthropic, GPT, Kontingent, Kapazität, Modell testen, Tokens pro Minute, Vereinbarung",
+      "agents": "Engineering, autonome Agenten, Läufe",
+      "plugins": "verbinden, Quelle, Scraper, Zugangsdaten, Token, Zeitplan, pausieren, fortsetzen, Plugin, Webhook, App-Bewertungen, S3-Import, GitHub Issues, Bereitstellung",
+      "integrations": "Figma, GitHub-Token, Design-System, Integrationen",
+      "inbox": "E-Mail, Postfach, weiterleiten, eingehende E-Mail, Limits",
+      "radar": "Wettbewerber, Marken, News, Releases, Exa, Scan",
+      "categories": "Taxonomie, Kategorie, Unterkategorie, neu verarbeiten, klassifizieren, KI-Vorschläge",
+      "dimensions": "Dimension, Produkt, Modul, Nutzertyp, Tags, Filter",
+      "policies": "Quellenrichtlinien, Aufbewahrung, personenbezogene Daten, PII, eingeschränkt, DSGVO, GDPR, Datenschutz",
+      "users": "einladen, Person hinzufügen, Benutzer, entfernen, löschen, Rolle, Admin, Arbeitsweise, KI-Modus, Ersatzverantwortliche, Memory-Prüfer, Plattform-Admin, Passwort, deaktivieren, Zugriff, invite",
+      "boards": "Feature-Wünsche, Board, Abstimmung, Roadmap, Ideen",
+      "workspace": "Arbeitsbereich, umbenennen, Plugins, Export, Arbeitsbereich löschen, Marke des Arbeitsbereichs",
+      "members": "Mitglieder, Mitglied einladen, Rolle, Betrachter, Bearbeiter, Arbeitsbereich verlassen",
+      "allWorkspaces": "Arbeitsbereiche, neues Team, Arbeitsbereich anlegen, Plattform-Admins, Arbeitsbereich betreten",
+      "deploymentBrand": "Standardmarke, Bereitstellung, außerhalb der Arbeitsbereiche",
+      "logs": "Fehler, fehlgeschlagen, Validierung, Verarbeitung, Scraper-Läufe, Warnungen, CloudWatch, Systemprotokolle",
+      "version": "Versionshinweise, Changelog, Commit, Build, Neuigkeiten",
+      "brand": "Markenname, Logo, Handles, Hashtags, zu verfolgende URLs, Rebranding, API-Endpunkt",
+      "theme": "Farbschema, Theme, Farbe, dunkel, hell, Darstellung",
+      "api": "API-Endpunkt, URL, Entwicklung, lokal",
+      "erasure": "löschen, Daten löschen, DSGVO, GDPR, Recht auf Vergessenwerden, Quelle löschen",
+      "domains": "Firmendomain, E-Mail-Domain, Kollegen, Zielgruppe",
+      "participants": "Teilnehmende, Absendername, Tageslimit, externe Personen, E-Mail-Versand",
+      "hardCap": "harte Obergrenze, Budget, Kostengrenze, Läufe stoppen, Ausgabenlimit",
+      "models": "Modell, Kiro, native Laufzeitumgebung, Opus, Sonnet, Haiku, Rolle, Registry",
+      "connections": "GitHub, GitHub-App, Repository, Verbindung, installieren, Issues, Fine-grained Token, persönliches Zugriffstoken, Fork",
+      "spend": "Kosten, Ausgaben, Budget, Obergrenze, Abrechnung",
+      "preferences": "Sprache, Farbschema, meine Einstellungen, Dunkelmodus",
+      "appFeedback": "In-App-Feedback, Mikro-Feedback, Daumen, hilfreich, nützlich, was fehlt, voc_app",
+      "kiro": "Kiro, Kiro CLI, API-Schlüssel, Schlüssel, Modelle, Liste"
+    }
+  },
+  "appFeedback": {
+    "title": "In-App-Feedback",
+    "hint": "Fragen Sie Personen direkt nach einer wichtigen Aktion in zwei Sekunden, ob sie hilfreich war und was fehlt. Die Antworten gehen an ein Feedback-Formular dieses Arbeitsbereichs, mit dem Tag voc_app, und die Dashboards berücksichtigen sie nicht. Aus, bis Sie es einschalten.",
+    "readOnly": "Nur Administratoren ändern das In-App-Feedback (in einem Arbeitsbereich dessen eigene Administratoren).",
+    "loading": "Einstellungen für In-App-Feedback werden geladen…",
+    "loadFailed": "Die Einstellungen für In-App-Feedback konnten nicht geladen werden.",
+    "form": "Formular, das die Antworten erhält",
+    "noFormOption": "Kein Formular gewählt",
+    "createForm": "Eines aus der Vorlage „In-App-Mikro-Feedback“ erstellen",
+    "noForm": "Wählen Sie ein Formular, das aus der Vorlage „In-App-Mikro-Feedback“ erstellt wurde.",
+    "formDeleted": "Das gewählte Formular wurde gelöscht: Wählen Sie ein anderes.",
+    "active": "Die Daumen-Buttons erscheinen nach den unten ausgewählten Aktionen, und die Antworten gehen an „{{name}}“.",
+    "inactive": "Die Daumen-Buttons sind ausgeblendet: „{{name}}“ ist gewählt, aber das In-App-Feedback ist aus oder das Formular kann noch keine Antworten annehmen.",
+    "enabled": "Nach wichtigen Aktionen fragen",
+    "actionsLegend": "Fragen nach",
+    "actions": {
+      "personas": "Personas erstellt",
+      "research": "Recherche abgeschlossen",
+      "prfaq": "Ein PR/FAQ geschrieben",
+      "prd": "Ein PRD geschrieben",
+      "prototype": "Ein Prototyp gebaut",
+      "form_draft": "KI-Entwurf eines Formulars",
+      "import": "Ein Import abgeschlossen",
+      "engineering_run": "Ein Engineering-Lauf beendet"
+    },
+    "problems": {
+      "not_tagged": "Das Formular hat nicht den Tag voc_app, daher würden seine Antworten in den Dashboards zählen.",
+      "no_verdict": "Das Formular hat keine Auswahl „War das hilfreich?“ (q_verdict, mit up und down).",
+      "no_missing": "Das Formular hat keine Textfrage „Was fehlt?“ (q_missing).",
+      "hidden_fields": "Dem Formular fehlt ein verstecktes Feld, das die App sendet: action, page, app_version oder workspace_role.",
+      "form_off": "Das Formular steht auf „Aus“: Schalten Sie es unter Feedback-Formulare ein, um mit dem Sammeln zu beginnen."
+    },
+    "errors": {
+      "unfit": "Dieses Formular kann kein In-App-Feedback empfangen: Wählen Sie eines, das aus der Vorlage „In-App-Mikro-Feedback“ erstellt wurde.",
+      "required": "Wählen Sie zuerst das Formular und schalten Sie es dann ein.",
+      "notFound": "Dieses Formular ist nicht mehr in diesem Arbeitsbereich.",
+      "saveFailed": "Die Einstellungen für In-App-Feedback konnten nicht gespeichert werden."
+    }
+  },
+  "voiceUsage": {
+    "title": "Sprach-Personas",
+    "intro": "Sprachminuten für Gespräche mit Personas in der gesamten Bereitstellung (Monat {{month}}). Die Audioaufnahme wird nie gespeichert.",
+    "loading": "Sprachnutzung wird geladen…",
+    "failed": "Die Sprachnutzung konnte nicht geladen werden.",
+    "minutes": "Genutzte Minuten",
+    "ofTotal": "{{used, number}} von {{total, number}}",
+    "sessions": "Sitzungen in diesem Monat",
+    "cost": "Geschätzte Kosten",
+    "live": "Gerade live",
+    "sessionMinutes": "Längste Sitzung (Min.)",
+    "dailySessions": "Sitzungen pro Person und Tag",
+    "model": "Modell"
+  },
+  "kiroCard": {
+    "title": "Kiro CLI",
+    "description": "Der Kiro-API-Schlüssel des Deployments, mit dem die Agenten auf Kiro CLI laufen. Er wird nur geschrieben: einmal gespeichert, wird er nie wieder angezeigt, nur seine letzten vier Zeichen.",
+    "set": "Gespeichert (…{{last4}})",
+    "notSet": "Nicht gespeichert",
+    "keyLabel": "Kiro-API-Schlüssel",
+    "placeholder": "Kiro-API-Schlüssel einfügen",
+    "replacePlaceholder": "Neuen Schlüssel einfügen, um den gespeicherten zu ersetzen",
+    "save": "Schlüssel speichern",
+    "remove": "Schlüssel entfernen",
+    "saved": "Schlüssel gespeichert",
+    "removed": "Schlüssel entfernt",
+    "invalidKey": "Ein Kiro-API-Schlüssel hat 16 bis 4.096 Zeichen, ohne Leerzeichen.",
+    "saveFailed": "Der Schlüssel konnte nicht gespeichert werden. Versuchen Sie es erneut.",
+    "removeFailed": "Der Schlüssel konnte nicht entfernt werden. Versuchen Sie es erneut.",
+    "removeTitle": "Kiro-API-Schlüssel entfernen?",
+    "removeMessage": "Der Schlüssel wird aus diesem Deployment gelöscht, gleich wer ihn gespeichert hat, und seine Modellliste wird verworfen. Jede Rolle läuft dann auf dem nativen Harness, bis wieder ein Schlüssel gespeichert wird.",
+    "storedBy": "Gespeichert von {{who}} am {{when}}",
+    "removedBy": "Entfernt von {{who}} am {{when}}",
+    "listed": "Die Modelle dieses Schlüssels, gelistet am {{when}}:",
+    "listedLabel": "Die Modelle dieses Schlüssels",
+    "notListed": "Die Modelle dieses Schlüssels wurden noch nicht gelistet, daher läuft jede Rolle auf dem nativen Harness.",
+    "namesNote": "Die Kiro-Modellnamen sind seit der Liste vom 14.12. nicht überprüft: Eine Rolle, deren zwei Modelle die Liste dieses Schlüssels nicht so geschrieben nennt, bleibt auf dem nativen Harness.",
+    "unread": "Der Kiro-Schlüssel konnte nicht gelesen werden.",
+    "refresh": "Modelle aktualisieren",
+    "refreshing": "Die Modelle dieses Schlüssels werden abgerufen: Das dauert einige Minuten, höchstens 15.",
+    "listingUnread": "Die letzte Abfrage hat keine Modelle gelesen ({{reason}}), daher läuft jede Rolle im nativen Harness.",
+    "refreshFailed": "Die Modelle konnten nicht abgerufen werden. Versuchen Sie es erneut."
   }
 }

@@ -14,14 +14,27 @@ The streaming Lambda has its own TypeScript mirror
 
 # voc-feedback table
 FEEDBACK_BY_DATE_INDEX = 'gsi1-by-date'
+# A review's position in gsi1-by-date: the table's key and the index's, what a Query's ExclusiveStartKey names
+# (the reprocess day walk's cursor, shared/reprocess_slices.py; the workspace export's, jobs/workspace_export).
+FEEDBACK_BY_DATE_POSITION = ('pk', 'sk', 'gsi1pk', 'gsi1sk')
+# A gsi1 Query's LastEvaluatedKey on a pk/sk table, as a set (the memories' company page, shared/memory_store.py; the
+# asks' listing at erasure, jobs/retention/participants.py).
+GSI1_PAGE_KEYS = frozenset({'pk', 'sk', 'gsi1pk', 'gsi1sk'})
 FEEDBACK_BY_CATEGORY_INDEX = 'gsi2-by-category'
 FEEDBACK_BY_URGENCY_INDEX = 'gsi3-by-urgency'
+# gsi4pk (FEEDBACK#{id}, or WS#{ws}#FEEDBACK#{id} in a workspace)
 FEEDBACK_BY_ID_INDEX = 'gsi4-by-feedback-id'
-# source_channel + gsi1sk, slim projection (shared/channel_index.py)
+# A review's position in gsi4-by-feedback-id (no sort key): the table's key and the index's (a workspace erasure's
+# keys-only read by source id, jobs/retention/item_walk.py).
+FEEDBACK_BY_ID_POSITION = ('pk', 'sk', 'gsi4pk')
+# gsi5pk (CHANNEL#{channel}, or WS#{ws}#CHANNEL#{channel}) + gsi1sk, slim projection (shared/channel_index.py)
 FEEDBACK_BY_CHANNEL_INDEX = 'gsi5-by-channel'
 
 # voc-aggregates table
 AGGREGATES_BY_METRIC_TYPE_INDEX = 'gsi1-by-metric-type'
+# (7.616.00, P3-3) A workspace's every counter row, keys only: ``ws_counter`` = ``WS#{ws}#COUNTERS``, sorted by ``pk``
+# (shared/metric_keys.py ``WORKSPACE_COUNTER_ATTRIBUTE``), the workspace's delete's one complete listing of them.
+AGGREGATES_BY_WORKSPACE_COUNTER_INDEX = 'gsi2-by-workspace-counter'
 
 # voc-projects table
 PROJECTS_BY_TYPE_INDEX = 'gsi1-by-type'

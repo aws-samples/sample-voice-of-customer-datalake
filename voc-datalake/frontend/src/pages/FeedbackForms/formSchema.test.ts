@@ -139,7 +139,7 @@ describe('normalizeFeedbackForm (issue #171)', () => {
     expect(form.document_id).toBe('')
   })
 
-  it('reads a form saved before 7.04.00 as no follow-up and the browser language, and a stray language as that', () => {
+  it('reads a form saved before 7.54.00 as no follow-up and the browser language, and a stray language as that', () => {
     expect(normalizeFeedbackForm(sparseForm)).toMatchObject({ text_question: '', language: '' })
     expect(normalizeFeedbackForm({ ...sparseForm, text_question: null, language: 'pl-PL' }))
       .toMatchObject({ text_question: '', language: '' })

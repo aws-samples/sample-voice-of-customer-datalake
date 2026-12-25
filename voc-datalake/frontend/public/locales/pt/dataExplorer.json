@@ -64,6 +64,10 @@
     "label": "Visualização de dados"
   },
   "title": "Explorador de Dados",
+  "workspaceAdminsOnly": {
+    "title": "Para os administradores deste espaço de trabalho",
+    "body": "Somente os administradores de {{name}} podem usar o Explorador de Dados nele. Peça a um deles que torne você administrador do espaço de trabalho, ou abra o Explorador de Dados fora do espaço de trabalho para ver os dados da implantação."
+  },
   "details": {
     "title": "Título",
     "text": "Avaliação",
@@ -84,7 +88,7 @@
     "loading": "Carregando a qualidade dos dados…",
     "empty": "Nenhum feedback neste período.",
     "unratedShare": "{{share}} do feedback deste período ainda não foi avaliado.",
-    "backfillHint": "O feedback salvo antes de existirem avaliações não tem faixa; um reprocessamento de categorias (Administração → Taxonomia) o avalia.",
+    "backfillHint": "O feedback salvo antes de existirem avaliações não tem faixa; um reprocessamento de categorias (Administração → Taxonomia → Categorias) o avalia.",
     "chartTop_one": "O gráfico mostra a fonte mais ativa; a tabela lista todas as fontes.",
     "chartTop_other": "O gráfico mostra as {{count, number}} fontes mais ativas; a tabela lista todas as fontes.",
     "chartTop_many": "O gráfico mostra as {{count, number}} fontes mais movimentadas; a tabela lista todas as fontes.",

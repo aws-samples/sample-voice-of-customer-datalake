@@ -43,15 +43,34 @@ SYNTH_REGION = 'us-east-1'
 # as long as us-east-1, so the prefixed names stay within the 64-character limits the default region meets.
 GATED_REGION = 'eu-west-1'
 GATED_PREFIX = 'b'  # a one-letter prefix: plugin rule names hit the 64-char limit otherwise
+# The app's entry (the gated synth too: its context turns the hard delete on, lib/utils/workspace-hard-delete.ts).
+APP_ENTRY = 'bin/voc-datalake.ts'
 # Context that switches on every optional Lambda (each key is a `tryGetContext` in bin/ or lib/).
 GATED_CONTEXT: dict[str, object] = {
     'deploymentPrefix': GATED_PREFIX,
     'enableVerificationFixtureProvider': True,
+    # the engineering agents' connector broker, bus and board (lib/stacks/engineering-broker.ts, engineering-bus.ts)
+    # and their MicroVM runtime (lib/stacks/engineering-runtime.ts)
+    'engineeringAgents': True,
+    # every launchable role on the Kiro harness (7.53.00, lib/stacks/engineering-kiro.ts): the runtime's and the
+    # Agents API's ENGINEERING_KIRO_KEY_PARAMETER and the Kiro key's grants
+    'engineeringHarness': 'kiro',
     'defaultModelId': 'global.anthropic.claude-sonnet-5-5',
     'inboundEmailDomain': 'voc.example.com',
     'emailFrom': 'noreply@voc.example.com',  # participant email + the board pool and its triggers
     'inferenceScope': 'eu',          # BEDROCK_INFERENCE_SCOPE / AVATARS_ENABLED on every Lambda
     'enableWebSearch': False,        # the one default-ON feature: its env must look optional too
+    'workspaceHardDelete': True,     # voc-workspace-delete and the delete routes' DELETE_FUNCTION
+    # off here only so this synth sets MODEL_CHECK_ENFORCE on every Lambda (lib/utils/model-check-enforce.ts): the audit
+    # reads the env contract, not the check's behaviour. The shipped default stays on (the switch unset: nothing set).
+    'modelCheckEnforce': False,
+    # CUSTOM_MODELS on the custom-granted functions and the two readers (lib/utils/custom-models.ts, 7.65.00): an
+    # eu. profile, as the eu scope above requires
+    'customModels': [{
+        'key': 'novaeu', 'id': 'eu.amazon.nova-pro-v1:0', 'label': 'Amazon Nova Pro', 'kind': 'bedrock',
+        'surfaces': ['documents'], 'eu': True, 'price': {'in': 0.8, 'out': 3.2},
+        'capabilities': {'tools': False, 'documents': True, 'json': True, 'temperature': True},
+    }],
     'anthropicUseCase': {
         'companyName': 'Example Air', 'companyWebsite': 'https://example.com', 'intendedUsers': '0',
         'industryOption': 'Technology', 'useCases': 'Audit synth.', 'otherIndustryOption': '',
@@ -168,14 +187,18 @@ def _base_context(cdk_dir: Path) -> dict[str, object]:
     return {**cdk_json, **committed, 'aws:cdk:bundling-stacks': [], 'skipFrontendBuildCheck': True}
 
 
-def _synth(cdk_dir: Path, extra: dict[str, object], region: str = SYNTH_REGION) -> tuple[dict[str, dict], list[dict]]:
+def _synth(cdk_dir: Path, extra: dict[str, object], region: str = SYNTH_REGION, *,
+           entry: str = APP_ENTRY) -> tuple[dict[str, dict], list[dict]]:
     with tempfile.TemporaryDirectory(prefix='voc-audit-synth-') as outdir:
         capture_out = Path(outdir) / 'bundling.json'
-        env = {**os.environ, 'TS_NODE_PREFER_TS_EXTS': 'true', 'CDK_OUTDIR': outdir,
+        # Never CDK_CLI_VERSION: bin/ reads the projects' switch's deployed record from SSM only under it
+        # (lib/utils/workspaces-native.ts), and an audit synth reads nothing, as synth-app.ts's does.
+        inherited = {key: value for key, value in os.environ.items() if key != 'CDK_CLI_VERSION'}
+        env = {**inherited, 'TS_NODE_PREFER_TS_EXTS': 'true', 'CDK_OUTDIR': outdir,
                'CDK_DEFAULT_ACCOUNT': SYNTH_ACCOUNT, 'CDK_DEFAULT_REGION': region,
                'CDK_CONTEXT_JSON': json.dumps({**_base_context(cdk_dir), **extra}),
                'VOC_AUDIT_BUNDLING_OUT': str(capture_out)}
-        command = ['node', '-r', str(CAPTURE), '-r', 'ts-node/register', 'bin/voc-datalake.ts']
+        command = ['node', '-r', str(CAPTURE), '-r', 'ts-node/register', entry]
         done = subprocess.run(command, cwd=cdk_dir, env=env, capture_output=True, text=True, check=False)  # noqa: S603 — fixed argv: docker and the pinned build command
         if done.returncode != 0:
             raise AuditError(f'cdk synth failed ({done.returncode}):\n{done.stdout[-2000:]}\n{done.stderr[-2000:]}')
@@ -238,6 +261,30 @@ def _functions(templates: dict[str, dict], records: list[dict], cdk_dir: Path, p
     return found
 
 
+def merge_gated(functions: dict[str, Function], gated: dict[str, Function]) -> None:
+    """Fold the gated synth's functions into the default synth's, in place.
+
+    A function in both keeps its default env (``default_env``) and gains the names only a gated feature sets
+    (``gated_env``). Its bundle is the gated synth's when that one is staged by another command: a gated feature only
+    ships more code into a bundle (the agents API's lambda/engineering/ with the engineering agents), so the larger
+    bundle is the one every reachability judgement must see. A function only the gated synth has is ``context_only``.
+    """
+    for fn in functions.values():
+        fn.default_env = set(fn.env)
+    for fid, fn in gated.items():
+        known = functions.get(fid)
+        if known is None:
+            fn.context_only = True
+            functions[fid] = fn
+            continue
+        known.gated_env = set(fn.env)
+        for name, value in fn.env.items():   # vars only a gated feature sets
+            known.env.setdefault(name, value)
+        if fn.asset_command is not None and fn.asset_command != known.asset_command \
+                and fn.asset_source == known.asset_source:
+            known.asset_command = fn.asset_command
+
+
 def _strip_prefix(templates: dict[str, dict], prefix: str) -> dict[str, dict]:
     return {k.removeprefix(f'{prefix}-'): v for k, v in templates.items()}
 
@@ -249,6 +296,13 @@ def cache_key(cdk_dir: Path) -> str:
     for sub in ('bin', 'lib'):
         paths += [p for p in (cdk_dir / sub).rglob('*.ts') if not p.name.endswith('.test.ts')]
     paths += list((cdk_dir / 'plugins').glob('*/manifest.json'))
+    # Files the stacks read at synth time, outside bin/ and lib/: the inlined custom-resource handlers
+    # (core-auth.ts, Code.fromInline), the agent run's state machine (agent-runtime.ts) and the root package.json
+    # (utils/connector-version.ts). An edit to an inlined handler alone left the cached synth's ZipFile stale, and
+    # py_reachability then found no bundle for that file.
+    paths += list((cdk_dir / 'lambda' / 'custom_resources').glob('*.py'))
+    paths += list((cdk_dir / 'lambda' / 'agents').glob('*.asl.json'))
+    paths.append(cdk_dir.parent / 'package.json')
     for path in sorted(paths):
         if path.exists():
             digest.update(str(path.relative_to(cdk_dir) if path.is_relative_to(cdk_dir) else path.name).encode())
@@ -268,16 +322,7 @@ def load_assembly(cdk_dir: Path = CDK_DIR, *, refresh: bool = False, cache_dir: 
     gated_templates, gated_records = _synth(cdk_dir, GATED_CONTEXT, GATED_REGION)
     gated = _functions(gated_templates, gated_records, cdk_dir, GATED_PREFIX)
     layers = {**_layers(gated_templates, gated_records, cdk_dir, GATED_PREFIX), **_layers(templates, records, cdk_dir)}
-    for fn in functions.values():
-        fn.default_env = set(fn.env)
-    for fid, fn in gated.items():
-        if fid in functions:
-            functions[fid].gated_env = set(fn.env)
-            for name, value in fn.env.items():   # vars only a gated feature sets
-                functions[fid].env.setdefault(name, value)
-        else:
-            fn.context_only = True
-            functions[fid] = fn
+    merge_gated(functions, gated)
     for stack, template in _strip_prefix(gated_templates, GATED_PREFIX).items():
         merged = templates.setdefault(stack, {'Resources': {}, 'Outputs': {}})
         for section in ('Resources', 'Outputs'):
@@ -285,7 +330,11 @@ def load_assembly(cdk_dir: Path = CDK_DIR, *, refresh: bool = False, cache_dir: 
                 merged.setdefault(section, {}).setdefault(logical, body)
     assembly = Assembly(templates, functions, layers)
     cache_file.parent.mkdir(parents=True, exist_ok=True)
-    cache_file.write_text(json.dumps(_encode(assembly, key, cdk_dir)), encoding='utf-8')
+    # Written beside it, then renamed over it: a reader in another process (validate.sh's pool runs the detector
+    # tests on several workers) sees the old file or the new one, never half of one.
+    partial = cache_file.with_name(f'{cache_file.name}.{os.getpid()}.tmp')
+    partial.write_text(json.dumps(_encode(assembly, key, cdk_dir)), encoding='utf-8')
+    os.replace(partial, cache_file)
     return assembly
 
 

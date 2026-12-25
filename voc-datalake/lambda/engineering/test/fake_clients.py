@@ -1,0 +1,37 @@
+"""Test support: fake AWS clients the engineering suites share (a recorded call, the voc-engineering rows)."""
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from typing import Any
+
+
+def recorded(asked: list[dict[str, Any]], request: dict[str, Any], error: Exception | None) -> None:
+    """A fake client's call: ``request`` kept in ``asked``, then ``error`` raised when there is one."""
+    asked.append(request)
+    if error is not None:
+        raise error
+
+
+@dataclass
+class FakeRows:
+    """A low-level DynamoDB client's ``put_item`` and consistent ``get_item`` of one table's rows (``table``), by
+    (pk, sk); ``error``: raised by a read instead of its answer."""
+
+    items: dict[tuple[str, str], dict[str, Any]] = field(default_factory=dict)
+    error: Exception | None = None
+    table: str = 'voc-engineering'
+
+    def _check(self, table: str, consistent: bool = True) -> None:
+        if (table, consistent) != (self.table, True):
+            raise AssertionError(f'a call on {table} (consistent: {consistent}), not a consistent one on {self.table}')
+
+    def put_item(self, *, TableName: str, Item: dict[str, Any]) -> None:
+        self._check(TableName)
+        self.items[(Item['pk']['S'], Item['sk']['S'])] = Item
+
+    def get_item(self, *, TableName: str, Key: dict[str, Any], ConsistentRead: bool) -> dict[str, Any]:
+        self._check(TableName, ConsistentRead)
+        if self.error is not None:
+            raise self.error
+        found = self.items.get((Key['pk']['S'], Key['sk']['S']))
+        return {} if found is None else {'Item': found}

@@ -98,7 +98,7 @@ describe('write-tool executors', () => {
   })
 
   it('update_document sends content (+title) and refreshes the project record', async () => {
-    projectsApiMock.updateDocument.mockResolvedValue({ success: true, document: null })
+    projectsApiMock.updateDocument.mockResolvedValue({ document: null })
     const { run, invalidatedKeys } = setup()
     await run('update_document', { project_id: P, document_id: 'd1', content: 'body', title: 'New', change_summary: 's' })
     const [projectId, documentId, body] = projectsApiMock.updateDocument.mock.calls[0] ?? ['', '', {}]
@@ -109,7 +109,7 @@ describe('write-tool executors', () => {
 
   // QA s3 F4: an edit is a new version, so the model must be told the NEW id.
   it('update_document reports the saved version and its id', async () => {
-    projectsApiMock.updateDocument.mockResolvedValue({ success: true, document: { document_id: 'prd_v3', version: 3 } })
+    projectsApiMock.updateDocument.mockResolvedValue({ document: { document_id: 'prd_v3', version: 3 } })
     const { run } = setup()
     const result = await run('update_document', { project_id: P, document_id: 'prd_v2', content: 'body', change_summary: 'tightened scope' })
     expect(result.data).toStrictEqual({ document_id: 'prd_v3' })
@@ -117,11 +117,18 @@ describe('write-tool executors', () => {
   })
 
   it('create_document creates a custom document', async () => {
-    projectsApiMock.createDocument.mockResolvedValue({ success: true, document: { document_id: 'doc_7' } })
+    projectsApiMock.createDocument.mockResolvedValue({ document: { document_id: 'doc_7' } })
     const { run } = setup()
     const result = await run('create_document', { project_id: P, title: 'T', content: 'C' })
     expect(projectsApiMock.createDocument).toHaveBeenCalledWith(P, { title: 'T', content: 'C', document_type: 'custom' })
     expect(result.data).toStrictEqual({ document_id: 'doc_7' })
+  })
+
+  it('create_document names no id when the answer carried no document the client can read', async () => {
+    projectsApiMock.createDocument.mockResolvedValue({ document: null })
+    const { run } = setup()
+    const result = await run('create_document', { project_id: P, title: 'T', content: 'C' })
+    expect([result.summary, result.data]).toStrictEqual(['Created document "T".', undefined])
   })
 
   it('delete_document → projectsApi.deleteDocument', async () => {
@@ -198,6 +205,16 @@ describe('write-tool executors', () => {
       feedback_sources: [],
       feedback_categories: [],
       days: 7,
+    }))
+  })
+
+  it('generate_document with all_personas turns personas on with none named', async () => {
+    const { run } = setup()
+    const args = { project_id: P, doc_type: 'prfaq', title: 'T', feature_idea: 'I', all_personas: true }
+    await run('generate_document', args)
+    expect(projectsApiMock.generateDocument).toHaveBeenCalledWith(P, expect.objectContaining({
+      data_sources: { feedback: true, personas: true, documents: false, research: false },
+      selected_persona_ids: [],
     }))
   })
 

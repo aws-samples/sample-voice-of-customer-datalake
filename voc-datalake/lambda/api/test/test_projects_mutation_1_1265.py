@@ -54,6 +54,9 @@ from shared.project_writes import (
 )
 from shared.tables import get_feedback_table, get_projects_table
 from shared.test.clock import frozen_clock as freeze_clock
+from shared.test.deployment_tables import empty_deployment_tables  # noqa: F401 - a fixture, by its name
+
+pytestmark = pytest.mark.usefixtures('empty_deployment_tables')
 
 OWNER = Caller(subject='owner-sub', username='owner', email='owner@example.com')
 ADMIN = Caller(subject='admin-sub', is_admin=True, username='admin', email='admin@example.com')
@@ -176,7 +179,7 @@ class TestNamedConstants:
         ('FEEDBACK_LIMIT_AUTOFILL', 20),
         ('FEEDBACK_LIMIT_BRIEF', 40),
         ('FEEDBACK_LIMIT_RESEARCH_SUGGEST', 40),
-        ('PERSONA_PROMPT_VERSION', '2.3.0'),
+        ('PERSONA_PROMPT_VERSION', '2.4.0'),
         ('PERSONA_SURFACE', 'documents'),
         ('MAX_PROJECT_PURPOSE_CHARS', 2000),
         ('MAX_CHAT_CONTEXT_SELECTED_DOCUMENTS', 20),
@@ -238,15 +241,16 @@ class TestModuleWiring:
 class TestWrappers:
     def test_the_avatar_wrapper_forwards_every_argument_in_order(self):
         with patch.object(projects, '_generate_persona_avatar', return_value={'avatar_url': 'u'}) as inner:
-            result = projects.generate_persona_avatar({'name': 'A'}, 'bucket', 'proj_1')
+            result = projects.generate_persona_avatar({'name': 'A'}, 'bucket', 'proj_1', workspace=None)
         assert result == {'avatar_url': 'u'}
-        inner.assert_called_once_with({'name': 'A'}, 'bucket', 'proj_1')
+        # The deployment's scope is forwarded too, as a workspace's is (3h-S6, test_workspace_avatar_skip.py).
+        inner.assert_called_once_with({'name': 'A'}, 'bucket', 'proj_1', workspace=None)
 
     def test_the_feedback_wrapper_reads_the_module_table_with_the_given_limit(self):
         with patch.object(projects, '_get_feedback_context', return_value=[{'id': 1}]) as inner, \
                 patch.object(projects, 'feedback_table') as feedback_table:
-            assert projects.get_feedback_context({'days': 3}, 7) == [{'id': 1}]
-        inner.assert_called_once_with(feedback_table, {'days': 3}, 7)
+            assert projects.get_feedback_context({'days': 3}, 7, workspace=None) == [{'id': 1}]
+        inner.assert_called_once_with(feedback_table, {'days': 3}, 7, workspace=None)
 
 
 class TestScopedFeedbackContext:
@@ -254,28 +258,28 @@ class TestScopedFeedbackContext:
         with patch.object(projects, 'get_feedback_context', return_value=['row']) as read:
             result = projects.get_scoped_feedback_context(
                 {'days': 7, category_access.SCOPE_CONFIG_KEY: {'all': True}, 'date_basis': 'REVIEW'},
-                25, {'all': False, 'categories': ['billing']},
+                25, {'all': False, 'categories': ['billing']}, workspace=None,
             )
         assert result == ['row']
         read.assert_called_once_with(
             {'days': 7, 'date_basis': 'review', 'category_scope': {'all': False, 'categories': ['billing']}},
-            limit=25,
+            limit=25, workspace=None,
         )
 
     def test_a_none_scope_reads_unrestricted_and_an_empty_scope_is_still_a_scope(self):
         with patch.object(projects, 'get_feedback_context', return_value=[]) as read:
-            projects.get_scoped_feedback_context({'days': 1}, 5, None)
-            projects.get_scoped_feedback_context({'days': 1}, 5, {})
+            projects.get_scoped_feedback_context({'days': 1}, 5, None, workspace=None)
+            projects.get_scoped_feedback_context({'days': 1}, 5, {}, workspace=None)
         assert read.call_args_list == [
-            call({'days': 1, 'date_basis': 'imported'}, limit=5),
-            call({'days': 1, 'date_basis': 'imported', 'category_scope': {}}, limit=5),
+            call({'days': 1, 'date_basis': 'imported'}, limit=5, workspace=None),
+            call({'days': 1, 'date_basis': 'imported', 'category_scope': {}}, limit=5, workspace=None),
         ]
 
     @pytest.mark.parametrize('filters', ['not-a-dict', None, ['days']])
     def test_non_dict_filters_read_only_the_default_basis(self, filters):
         with patch.object(projects, 'get_feedback_context', return_value=[]) as read:
-            projects.get_scoped_feedback_context(filters, 3, None)
-        read.assert_called_once_with({'date_basis': 'imported'}, limit=3)
+            projects.get_scoped_feedback_context(filters, 3, None, workspace=None)
+        read.assert_called_once_with({'date_basis': 'imported'}, limit=3, workspace=None)
 
 
 class TestFixPersonaName:
@@ -302,6 +306,22 @@ class TestFeedbackFiltersFromBody:
             'sources': ['web'], 'categories': ['billing'], 'sentiments': ['negative'],
             'days': '14', 'extra': 'dropped',
         }) == {'sources': ['web'], 'categories': ['billing'], 'sentiments': ['negative'], 'days': 14}
+
+    def test_a_null_list_reads_all(self):
+        # 7.619.00: through validate_string_list, as the research route reads one.
+        assert projects.feedback_filters_from_body({'sources': None, 'categories': None, 'sentiments': None}) == {
+            'sources': [], 'categories': [], 'sentiments': [], 'days': 30,
+        }
+
+    @pytest.mark.parametrize(('field', 'sent', 'message'), [
+        ('sources', 'web', 'sources must be a list of strings, got str'),
+        ('categories', ['billing', 2], 'categories must be a list of strings'),
+        ('sentiments', ['negative'] * 101, 'sentiments must hold at most 100 entries'),
+    ])
+    def test_a_list_that_is_no_list_of_strings_within_the_caps_is_refused(self, field, sent, message):
+        with pytest.raises(ValidationError) as refusal:
+            projects.feedback_filters_from_body({field: sent})
+        assert refusal.value.message == message
 
 
 # ---------------------------------------------------------------------------
@@ -339,7 +359,7 @@ class TestPaginatedItems:
 class TestIndexAndPartitionReads:
     def test_the_project_index_is_read_newest_first(self, table):
         table.query.return_value = {'Items': [{'sk': 'META'}]}
-        assert list(projects._iter_project_index_rows()) == [{'sk': 'META'}]
+        assert list(projects._iter_project_index_rows(None)) == [{'sk': 'META'}]
         table.query.assert_called_once_with(
             IndexName='gsi1-by-type',
             KeyConditionExpression=Key('gsi1pk').eq('TYPE#PROJECT'),
@@ -352,7 +372,7 @@ class TestIndexAndPartitionReads:
             {'sk': 'RESEARCH#1'}, {'sk': 'VOTE#1'}, {'sk': 'DOC#1'}, {'sk': 'PRODUCT_REPORT#1'},
             {'sk': 'PROTOTYPE#1'}, {'sk': 'PERSONA#b'},
         ]}
-        assert projects._count_project_children('proj_1') == (2, 6)
+        assert projects._count_project_children('proj_1', None) == (2, 6)
         table.query.assert_called_once_with(
             KeyConditionExpression=Key('pk').eq('PROJECT#proj_1'),
             ProjectionExpression='sk',
@@ -372,7 +392,7 @@ class TestIndexAndPartitionReads:
              'LastEvaluatedKey': {'pk': 'p', 'sk': 'y'}},
             {'Items': [{'document_id': 'doc_3'}]},
         ]
-        assert projects._find_document('proj_1', 'doc_1') == {'document_id': 'doc_1', 'sk': 'PRD#doc_1'}
+        assert projects._find_document('proj_1', 'doc_1', None) == {'document_id': 'doc_1', 'sk': 'PRD#doc_1'}
         expected = {
             'KeyConditionExpression': Key('pk').eq('PROJECT#proj_1'),
             'ConsistentRead': True,
@@ -385,7 +405,7 @@ class TestIndexAndPartitionReads:
 
     def test_a_missing_document_is_none_after_every_page(self, table):
         table.query.return_value = {'Items': [{'document_id': 'other'}]}
-        assert projects._find_document('proj_1', 'doc_1') is None
+        assert projects._find_document('proj_1', 'doc_1', None) is None
 
     def test_partition_keys_project_pk_and_sk_and_drop_malformed_rows(self, table):
         table.query.return_value = {'Items': [
@@ -407,7 +427,7 @@ class TestIndexAndPartitionReads:
 class TestListProjects:
     def test_without_a_table_the_list_is_empty(self):
         with patch.object(projects, 'projects_table', None):
-            assert projects.list_projects(ADMIN) == {'projects': []}
+            assert projects.list_projects(ADMIN, workspace=None, membership=None) == {'projects': []}
 
     @pytest.mark.usefixtures('table')
     def test_each_visible_row_is_built_key_by_key_for_a_manager(self):
@@ -417,8 +437,8 @@ class TestListProjects:
             _meta(project_id='hidden', owner_sub='someone-else', members={}),
             _meta(purpose='Keep the lights on', status='archived', created_by_agent='agent-1'),
         ])), patch.object(projects, '_count_project_children', return_value=(3, 4)) as counts:
-            result = projects.list_projects(OWNER)
-        counts.assert_called_once_with('proj_1')
+            result = projects.list_projects(OWNER, workspace=None, membership=None)
+        counts.assert_called_once_with('proj_1', None)
         assert result == {'projects': [{
             'project_id': 'proj_1', 'name': 'Project One', 'description': 'desc',
             'purpose': 'Keep the lights on', 'status': 'archived',
@@ -435,7 +455,7 @@ class TestListProjects:
         meta = _meta(created_by_agent=7)
         with patch.object(projects, '_iter_project_index_rows', return_value=iter([meta])), \
                 patch.object(projects, '_count_project_children', return_value=(0, 0)):
-            [row] = projects.list_projects(VIEWER)['projects']
+            [row] = projects.list_projects(VIEWER, workspace=None, membership=None)['projects']
         assert row['purpose'] == ''
         assert row['status'] == 'active'
         assert 'created_by_agent' not in row
@@ -446,7 +466,7 @@ class TestListProjects:
     def test_a_hidden_project_costs_no_count_query(self):
         with patch.object(projects, '_iter_project_index_rows', return_value=iter([_meta()])), \
                 patch.object(projects, '_count_project_children') as counts:
-            assert projects.list_projects(STRANGER) == {'projects': []}
+            assert projects.list_projects(STRANGER, workspace=None, membership=None) == {'projects': []}
         counts.assert_not_called()
 
 
@@ -459,7 +479,7 @@ class TestCreateProject:
     def test_without_a_table_the_create_is_a_configuration_error(self):
         with patch.object(projects, 'projects_table', None), \
                 pytest.raises(ConfigurationError, match=r'^Projects table not configured$'):
-            projects.create_project({}, OWNER)
+            projects.create_project({}, OWNER, workspace=None, membership=None)
 
     @pytest.mark.parametrize('caller', [
         Caller(subject='minter-sub', delegated=True),
@@ -468,11 +488,11 @@ class TestCreateProject:
     ])
     def test_a_credential_or_subjectless_caller_cannot_own_a_project(self, table, caller):
         with pytest.raises(AuthorizationError, match=r'^Only a signed-in user can create a project$'):
-            projects.create_project({}, caller)
+            projects.create_project({}, caller, workspace=None, membership=None)
         table.put_item.assert_not_called()
 
     def test_the_stored_item_and_the_response_for_a_bare_body(self, table, frozen_clock, fixed_id_suffix):
-        result = projects.create_project({}, OWNER)
+        result = projects.create_project({}, OWNER, workspace=None, membership=None)
         project_id = f'proj_20260304050607_{fixed_id_suffix}'
         item = {
             'pk': f'PROJECT#{project_id}', 'sk': 'META', 'gsi1pk': 'TYPE#PROJECT',
@@ -482,9 +502,12 @@ class TestCreateProject:
             'owner_sub': 'owner-sub', 'owner_username': 'owner',
             'owner_email': 'owner@example.com', 'members': {}, 'visibility': 'private',
         }
-        table.put_item.assert_called_once_with(
-            Item=item, ConditionExpression='attribute_not_exists(pk) AND attribute_not_exists(sk)',
-        )
+        # The deployment's project registry row first (7.48.00), then the META.
+        assert table.put_item.call_args_list == [
+            call(Item={'pk': 'PROJECT_IDS', 'sk': project_id, 'created_at': FIXED_ISO},
+                 ConditionExpression='attribute_not_exists(pk)'),
+            call(Item=item, ConditionExpression='attribute_not_exists(pk) AND attribute_not_exists(sk)'),
+        ]
         assert result == {'success': True, 'project': {
             **item,
             'members': [],
@@ -501,7 +524,7 @@ class TestCreateProject:
         projects.create_project({
             'name': 'Named', 'description': 'Described', 'purpose': '  why  ', 'visibility': 'public',
             'filters': {'days': 7}, 'kiro_export_prompt': 'Do this', 'ignored': 'x',
-        }, OWNER)
+        }, OWNER, workspace=None, membership=None)
         item = table.put_item.call_args.kwargs['Item']
         assert item['name'] == 'Named'
         assert item['description'] == 'Described'
@@ -512,9 +535,28 @@ class TestCreateProject:
         assert 'kiro_export_prompt' not in item
         assert 'ignored' not in item
 
+    @pytest.mark.usefixtures('frozen_clock')
+    def test_the_saved_filters_lists_are_checked_and_other_keys_kept(self, table):
+        # 7.619.00: a null list is stored as all; a key that is no list is kept as sent.
+        projects.create_project({'filters': {'sources': ['web'], 'categories': None, 'days': 7}}, OWNER,
+                                workspace=None, membership=None)
+        stored = table.put_item.call_args.kwargs['Item']['filters']
+        assert stored == {'sources': ['web'], 'categories': [], 'days': 7}
+
+    @pytest.mark.parametrize(('filters', 'message'), [
+        ('web', 'filters must be an object'),
+        ({'sentiments': 'negative'}, 'sentiments must be a list of strings, got str'),
+    ])
+    def test_saved_filters_that_are_no_object_or_hold_a_bad_list_are_refused_before_the_write(
+            self, table, filters, message):
+        with pytest.raises(ValidationError) as refusal:
+            projects.create_project({'filters': filters}, OWNER, workspace=None, membership=None)
+        assert refusal.value.message == message
+        table.put_item.assert_not_called()
+
     def test_an_invalid_visibility_is_the_validators_message(self, table):
         with pytest.raises(ValidationError) as refusal:
-            projects.create_project({'visibility': 'secret'}, OWNER)
+            projects.create_project({'visibility': 'secret'}, OWNER, workspace=None, membership=None)
         with pytest.raises(ValueError, match=r'visibility') as original:
             project_access.validate_visibility('secret')
         assert str(refusal.value) == str(original.value)
@@ -526,7 +568,7 @@ class TestCreateProject:
         sharing = {'owner_sub': 'target', 'owner_username': 't', 'owner_email': 't@x', 'members': {},
                    'created_by_agent': 'agent-1'}
         with patch.object(projects, '_agent_created_sharing', return_value=sharing) as shared:
-            result = projects.create_project({}, agent)
+            result = projects.create_project({}, agent, workspace=None, membership=None)
         shared.assert_called_once_with(agent)
         item = table.put_item.call_args.kwargs['Item']
         assert item['owner_sub'] == 'target'
@@ -600,18 +642,20 @@ class TestEmailRedaction:
             'owner_email': 'owner@example.com', 'owner': {'sub': 'o', 'email': 'o@x', 'username': 'o'},
             'members': [{'sub': 'm', 'email': 'm@x'}, 'odd'], 'name': 'kept',
         }
-        assert projects._without_emails_unless_manager(payload, meta, VIEWER) == {
+        assert projects._without_emails_unless_manager(payload, meta, VIEWER, workspace=None, membership=None) == {
             'owner': {'sub': 'o', 'username': 'o'}, 'members': [{'sub': 'm'}, 'odd'], 'name': 'kept',
         }
 
     def test_a_manager_gets_the_payload_object_untouched(self):
         payload = {'owner_email': 'owner@example.com'}
-        assert projects._without_emails_unless_manager(payload, _meta(), OWNER) is payload
-        assert projects._without_emails_unless_manager(payload, _meta(), ADMIN) is payload
+        for caller in (OWNER, ADMIN):
+            assert projects._without_emails_unless_manager(payload, _meta(), caller, workspace=None,
+                                                           membership=None) is payload
 
     def test_a_payload_without_owner_or_list_members_is_only_stripped_of_owner_email(self):
         assert projects._without_emails_unless_manager(
-            {'owner_email': 'x', 'members': {'m': {'email': 'kept'}}}, _meta(), VIEWER,
+            {'owner_email': 'x', 'members': {'m': {'email': 'kept'}}}, _meta(), VIEWER, workspace=None,
+            membership=None,
         ) == {'members': {'m': {'email': 'kept'}}}
 
     @pytest.mark.parametrize('entry', ['text', None, 3])
@@ -630,7 +674,7 @@ class TestEmailRedaction:
         assert projects._without_stored_emails({'members': ['x'], 'owner_email': 'o'}) == {'members': ['x']}
 
     def test_with_sharing_fields_replaces_the_member_map_by_the_public_list(self):
-        result = projects._with_sharing_fields(_meta(), OWNER)
+        result = projects._with_sharing_fields(_meta(), OWNER, workspace=None, membership=None)
         assert result['members'] == [{
             'sub': 'viewer-sub', 'role': 'viewer', 'username': 'viewer', 'email': 'viewer@example.com',
             'added_by': 'owner-sub', 'added_at': '2026-01-01T00:00:00+00:00',
@@ -649,22 +693,22 @@ class TestSignedPrototypeUrl:
     def test_a_signed_url_overwrites_the_stored_one_for_an_s3_backed_prototype(self):
         item = {'document_type': 'prototype', 'document_id': 'd1', 'prototype_url': 'stale'}
         with patch.object(projects, 'prototype_signed_url', return_value='https://signed') as sign:
-            assert projects._with_signed_prototype_url(item, 'proj_1') == {
+            assert projects._with_signed_prototype_url(item, 'proj_1', None) == {
                 'document_type': 'prototype', 'document_id': 'd1', 'prototype_url': 'https://signed',
             }
-        sign.assert_called_once_with('proj_1', 'd1')
+        sign.assert_called_once_with('proj_1', 'd1', workspace=None)
 
     def test_an_unsignable_prototype_loses_its_stale_url(self):
         item = {'document_type': 'prototype', 'document_id': 'd1', 'prototype_url': 'stale'}
         with patch.object(projects, 'prototype_signed_url', return_value=None):
-            assert projects._with_signed_prototype_url(item, 'proj_1') == {
+            assert projects._with_signed_prototype_url(item, 'proj_1', None) == {
                 'document_type': 'prototype', 'document_id': 'd1',
             }
 
     def test_an_inline_prototype_is_never_signed(self):
         item = {'document_type': 'prototype', 'document_id': 'd1', 'content': '<html>', 'prototype_url': 'stale'}
         with patch.object(projects, 'prototype_signed_url') as sign:
-            assert projects._with_signed_prototype_url(item, 'proj_1') == {
+            assert projects._with_signed_prototype_url(item, 'proj_1', None) == {
                 'document_type': 'prototype', 'document_id': 'd1', 'content': '<html>',
             }
         sign.assert_not_called()
@@ -676,7 +720,7 @@ class TestSignedPrototypeUrl:
     ])
     def test_other_documents_and_id_less_prototypes_are_returned_as_is(self, item):
         with patch.object(projects, 'prototype_signed_url') as sign:
-            assert projects._with_signed_prototype_url(item, 'proj_1') is item
+            assert projects._with_signed_prototype_url(item, 'proj_1', None) is item
         sign.assert_not_called()
         assert item['prototype_url'] == 'kept'
 
@@ -689,12 +733,12 @@ class TestSignedPrototypeUrl:
 class TestProductContextOrPlaceholder:
     def test_a_built_block_is_returned_for_the_project(self):
         with patch('product_context.build_product_context_block', return_value='BLOCK') as build:
-            assert projects._product_context_or_placeholder('proj_1') == 'BLOCK'
-        build.assert_called_once_with('proj_1')
+            assert projects._product_context_or_placeholder('proj_1', workspace=None) == 'BLOCK'
+        build.assert_called_once_with('proj_1', workspace=None)
 
     def test_a_failure_logs_its_traceback_and_degrades_to_the_placeholder(self, log):
         with patch('product_context.build_product_context_block', side_effect=RuntimeError('boom')):
-            assert projects._product_context_or_placeholder('proj_1') == '(No product context provided.)'
+            assert projects._product_context_or_placeholder('proj_1', workspace=None) == '(No product context provided.)'
         log.exception.assert_called_once_with('Failed to build product context')
 
 
@@ -735,14 +779,14 @@ class TestFencedJson:
 class TestStoredRecordHelpers:
     def test_a_stored_persona_is_read_by_its_exact_key(self, table):
         table.get_item.return_value = {'Item': {'sk': 'PERSONA#p1'}}
-        assert projects._stored_persona('proj_1', 'p1') == {'sk': 'PERSONA#p1'}
+        assert projects._stored_persona('proj_1', 'p1', None) == {'sk': 'PERSONA#p1'}
         table.get_item.assert_called_once_with(Key={'pk': 'PROJECT#proj_1', 'sk': 'PERSONA#p1'})
 
     @pytest.mark.parametrize('response', [{}, {'Item': None}, {'Item': {}}])
     def test_a_missing_persona_is_a_named_404(self, table, response):
         table.get_item.return_value = response
         with pytest.raises(NotFoundError, match=r'^Persona not found$'):
-            projects._stored_persona('proj_1', 'p1')
+            projects._stored_persona('proj_1', 'p1', None)
 
     def test_require_document_returns_the_found_document_or_a_named_404(self):
         assert projects._require_document({'sk': 'PRD#1'}) == {'sk': 'PRD#1'}
@@ -783,12 +827,12 @@ class TestGetProject:
     def test_without_a_table_the_read_is_a_configuration_error(self):
         with patch.object(projects, 'projects_table', None), \
                 pytest.raises(ConfigurationError, match=r'^Projects table not configured$'):
-            projects.get_project('proj_1', OWNER)
+            projects.get_project('proj_1', OWNER, workspace=None, membership=None)
 
     def test_an_empty_partition_is_a_named_404(self):
         with patch.object(projects, '_query_partition_items', return_value=[]) as read, \
                 pytest.raises(NotFoundError, match=r'^Project not found$'):
-            projects.get_project('proj_1', OWNER)
+            projects.get_project('proj_1', OWNER, workspace=None, membership=None)
         read.assert_called_once_with('PROJECT#proj_1')
 
     @pytest.mark.parametrize('rows', [
@@ -799,31 +843,31 @@ class TestGetProject:
     def test_a_partition_without_a_live_meta_is_a_metadata_404(self, rows):
         with patch.object(projects, '_query_partition_items', return_value=rows), \
                 pytest.raises(NotFoundError, match=r'^Project metadata not found$'):
-            projects.get_project('proj_1', OWNER)
+            projects.get_project('proj_1', OWNER, workspace=None, membership=None)
 
     def test_a_refused_caller_gets_the_generic_404_before_any_signing(self):
         with patch.object(projects, '_query_partition_items', return_value=self._partition()), \
                 patch.object(projects, 'get_avatar_cdn_url') as sign_avatar, \
                 patch.object(projects, '_with_signed_prototype_url') as sign_prototype, \
                 pytest.raises(NotFoundError, match=r'^Project not found$'):
-            projects.get_project('proj_1', STRANGER)
+            projects.get_project('proj_1', STRANGER, workspace=None, membership=None)
         sign_avatar.assert_not_called()
         sign_prototype.assert_not_called()
 
     def test_a_manager_gets_sharing_fields_signed_avatars_and_the_default_prompt(self):
         with patch.object(projects, '_query_partition_items', return_value=self._partition()), \
                 patch.object(projects, 'get_avatar_cdn_url', return_value='https://cdn/signed') as sign_avatar, \
-                patch.object(projects, '_with_signed_prototype_url', side_effect=lambda item, _pid: {**item, 'signed': True}) as sign_prototype, \
+                patch.object(projects, '_with_signed_prototype_url', side_effect=lambda item, _pid, _ws: {**item, 'signed': True}) as sign_prototype, \
                 patch.object(projects, 'normalize_document_versions', side_effect=lambda docs: [{**d, 'normalized': True} for d in docs]):
-            result = projects.get_project('proj_1', OWNER)
-        sign_avatar.assert_called_once_with('s3://bucket/avatars/p1.png')
-        sign_prototype.assert_called_once_with(self._partition()[4], 'proj_1')
+            result = projects.get_project('proj_1', OWNER, workspace=None, membership=None)
+        sign_avatar.assert_called_once_with('s3://bucket/avatars/p1.png', workspace=None)
+        sign_prototype.assert_called_once_with(self._partition()[4], 'proj_1', None)
         assert result['personas'] == [
             {'sk': 'PERSONA#p1', 'persona_id': 'p1', 'avatar_url': 'https://cdn/signed'},
             {'sk': 'PERSONA#p2', 'persona_id': 'p2', 'avatar_url': 'https://cdn/kept.png'},
             {'sk': 'PERSONA#p3', 'persona_id': 'p3'},
         ]
-        assert result['documents'] == [{**self._partition()[4], 'signed': True, 'normalized': True}]
+        assert result['documents'] == [{**self._partition()[4], 'signed': True, 'normalized': True, 'section': 'prd'}]
         project = result['project']
         assert project['kiro_default_export_prompt'] == projects.KIRO_DEFAULT_EXPORT_PROMPT
         assert project['owner_email'] == 'owner@example.com'
@@ -834,7 +878,7 @@ class TestGetProject:
     def test_an_internal_read_redacts_every_email_and_computes_no_sharing(self):
         with patch.object(projects, '_query_partition_items', return_value=self._partition()), \
                 patch.object(projects, 'get_avatar_cdn_url', return_value='signed'):
-            project = projects.get_project('proj_1')['project']
+            project = projects.get_project('proj_1', workspace=None, membership=None)['project']
         assert 'owner_email' not in project
         assert project['members'] == {'viewer-sub': {
             'role': 'viewer', 'username': 'viewer', 'added_by': 'owner-sub',
@@ -899,7 +943,7 @@ class TestQueryProjectChatItems:
             {'Items': [{'sk': 'META'}, 'junk'], 'LastEvaluatedKey': {'pk': 'p', 'sk': 'META'}},
             {'Items': [{'sk': 'PRD#1'}], 'LastEvaluatedKey': {}},
         ]
-        assert projects._query_project_chat_items('proj_1') == [{'sk': 'META'}, {'sk': 'PRD#1'}]
+        assert projects._query_project_chat_items('proj_1', None) == [{'sk': 'META'}, {'sk': 'PRD#1'}]
         assert table.query.call_args_list == [
             call(**self.EXPECTED_QUERY),
             call(**self.EXPECTED_QUERY, ExclusiveStartKey={'pk': 'p', 'sk': 'META'}),
@@ -909,7 +953,7 @@ class TestQueryProjectChatItems:
     def test_a_malformed_page_or_cursor_ends_the_walk(self, table, response):
         table.query.side_effect = [response]
         expected = [{'sk': 'A'}] if isinstance(response, dict) and isinstance(response['Items'], list) else []
-        assert projects._query_project_chat_items('proj_1') == expected
+        assert projects._query_project_chat_items('proj_1', None) == expected
         table.query.assert_called_once()
 
 
@@ -930,30 +974,30 @@ class TestGetProjectChatContext:
     @pytest.mark.parametrize('project_id', [7, None, '', ' p1', 'p1 ', 'p' * 129])
     def test_a_malformed_project_id_is_refused_before_the_ids_are_checked(self, table, project_id):
         with pytest.raises(ValidationError, match=r'^project_id must be 1-128 characters$'):
-            projects.get_project_chat_context(project_id, 'not-a-list', OWNER)
+            projects.get_project_chat_context(project_id, 'not-a-list', OWNER, workspace=None, membership=None)
         table.query.assert_not_called()
 
     def test_a_128_character_project_id_reaches_the_read(self, table):
         table.query.return_value = {'Items': []}
         with pytest.raises(NotFoundError, match=r'^Project not found$'):
-            projects.get_project_chat_context('p' * 128, [], OWNER)
+            projects.get_project_chat_context('p' * 128, [], OWNER, workspace=None, membership=None)
         table.query.assert_called_once()
 
     @pytest.mark.parametrize('items', [[], [_meta(deletion_started_at='x')], [_meta(status='deleting')]])
     def test_a_missing_or_tombstoned_project_is_a_named_404(self, table, items):
         table.query.return_value = {'Items': items}
         with pytest.raises(NotFoundError, match=r'^Project not found$'):
-            projects.get_project_chat_context('proj_1', [], OWNER)
+            projects.get_project_chat_context('proj_1', [], OWNER, workspace=None, membership=None)
 
     def test_a_refused_caller_gets_the_same_404(self, table):
         table.query.return_value = {'Items': self.ITEMS}
         with pytest.raises(NotFoundError, match=r'^Project not found$'):
-            projects.get_project_chat_context('proj_1', [], STRANGER)
+            projects.get_project_chat_context('proj_1', [], STRANGER, workspace=None, membership=None)
         table.get_item.assert_not_called()
 
     def test_summaries_carry_exactly_the_allowlisted_fields_and_the_access(self, table):
         table.query.return_value = {'Items': self.ITEMS}
-        result = projects.get_project_chat_context('proj_1', [], VIEWER)
+        result = projects.get_project_chat_context('proj_1', [], VIEWER, workspace=None, membership=None)
         assert result == {
             'project': {'sk': 'META', 'name': 'Project One'},
             'personas': [{
@@ -975,7 +1019,8 @@ class TestGetProjectChatContext:
     def test_a_selected_document_is_read_consistently_for_its_content_only(self, table):
         table.query.return_value = {'Items': self.ITEMS}
         table.get_item.return_value = {'Item': {'document_id': 'd1', 'content': 'BODY'}}
-        result = projects.get_project_chat_context('proj_1', ['d1', 'd2', 'd3'], OWNER)
+        result = projects.get_project_chat_context('proj_1', ['d1', 'd2', 'd3'], OWNER, workspace=None,
+                                                   membership=None)
         table.get_item.assert_called_once_with(
             Key={'pk': 'PROJECT#proj_1', 'sk': 'PRD#d1'}, ConsistentRead=True,
             ProjectionExpression='document_id, content',
@@ -990,7 +1035,7 @@ class TestGetProjectChatContext:
     def test_a_mismatched_or_non_text_point_read_adds_no_content(self, table, response):
         table.query.return_value = {'Items': self.ITEMS}
         table.get_item.return_value = response
-        result = projects.get_project_chat_context('proj_1', ['d1'], OWNER)
+        result = projects.get_project_chat_context('proj_1', ['d1'], OWNER, workspace=None, membership=None)
         assert 'content' not in result['documents'][0]
 
 
@@ -1003,17 +1048,17 @@ class TestUpdateProject:
     def test_without_a_table_the_update_is_a_configuration_error(self):
         with patch.object(projects, 'projects_table', None), \
                 pytest.raises(ConfigurationError, match=r'^Projects table not configured$'):
-            projects.update_project('proj_1', {'name': 'x'})
+            projects.update_project('proj_1', {'name': 'x'}, workspace=None)
 
     @pytest.mark.parametrize('status', [None, 7, 'deleting', 'deleted', 'Active', ''])
     def test_a_status_outside_the_public_pair_is_refused(self, table, status):
         with pytest.raises(ValidationError, match=r'^Project status must be active or archived$'):
-            projects.update_project('proj_1', {'status': status})
+            projects.update_project('proj_1', {'status': status}, workspace=None)
         table.update_item.assert_not_called()
 
     @pytest.mark.usefixtures('frozen_clock')
     def test_an_empty_body_still_touches_updated_at_under_the_writable_condition(self, table):
-        assert projects.update_project('proj_1', {}) == {'success': True}
+        assert projects.update_project('proj_1', {}, workspace=None) == {'success': True}
         table.update_item.assert_called_once_with(
             Key={'pk': 'PROJECT#proj_1', 'sk': 'META'},
             UpdateExpression='SET updated_at = :now',
@@ -1027,7 +1072,7 @@ class TestUpdateProject:
         projects.update_project('proj_1', {
             'name': 'N', 'description': 'D', 'purpose': ' P ', 'status': 'archived',
             'filters': {'days': 3}, 'kiro_export_prompt': 'K', 'owner_sub': 'ignored',
-        })
+        }, workspace=None)
         params = table.update_item.call_args.kwargs
         assert params['UpdateExpression'] == (
             'SET updated_at = :now, #name = :name, description = :desc, purpose = :purpose, '
@@ -1048,37 +1093,57 @@ class TestUpdateProject:
     ])
     @pytest.mark.usefixtures('frozen_clock')
     def test_each_field_alone_adds_only_its_clause(self, table, body, clause, values):
-        projects.update_project('proj_1', body)
+        projects.update_project('proj_1', body, workspace=None)
         params = table.update_item.call_args.kwargs
         assert params['UpdateExpression'] == 'SET updated_at = :now' + clause
         assert params['ExpressionAttributeValues'] == {
             **PROJECT_WRITABLE_ATTRIBUTE_VALUES, ':now': FIXED_ISO, **values,
         }
 
+    @pytest.mark.parametrize(('filters', 'stored'), [
+        (None, {}), ({'categories': ['billing'], 'sources': None}, {'categories': ['billing'], 'sources': []}),
+    ])
+    @pytest.mark.usefixtures('frozen_clock')
+    def test_updated_filters_are_stored_checked(self, table, filters, stored):
+        # 7.619.00: what the research fallback's swap reads.
+        projects.update_project('proj_1', {'filters': filters}, workspace=None)
+        assert table.update_item.call_args.kwargs['ExpressionAttributeValues'][':filters'] == stored
+
+    @pytest.mark.parametrize(('filters', 'message'), [
+        (['sources'], 'filters must be an object'),
+        ({'sources': ['x' * 257]}, 'sources entries must be at most 256 characters'),
+    ])
+    def test_updated_filters_that_are_no_object_or_hold_a_bad_list_are_refused_before_the_write(
+            self, table, filters, message):
+        with pytest.raises(ValidationError) as refusal:
+            projects.update_project('proj_1', {'filters': filters}, workspace=None)
+        assert refusal.value.message == message
+        table.update_item.assert_not_called()
+
     @pytest.mark.parametrize('name', ['', '   ', None, 7, ['x']])
     def test_a_blank_or_non_string_name_is_refused_before_the_write(self, table, name):
         with pytest.raises(ValidationError, match=r'^Project name must be a non-empty string$'):
-            projects.update_project('proj_1', {'name': name})
+            projects.update_project('proj_1', {'name': name}, workspace=None)
         table.update_item.assert_not_called()
 
     @pytest.mark.usefixtures('frozen_clock')
     def test_the_name_is_stored_trimmed(self, table):
-        projects.update_project('proj_1', {'name': '  Renamed  '})
+        projects.update_project('proj_1', {'name': '  Renamed  '}, workspace=None)
         assert table.update_item.call_args.kwargs['ExpressionAttributeValues'][':name'] == 'Renamed'
 
     @pytest.mark.parametrize('description', [None, 3, {'text': 'x'}])
     def test_a_non_string_description_is_refused_before_the_write(self, table, description):
         with pytest.raises(ValidationError, match=r'^Project description must be a string$'):
-            projects.update_project('proj_1', {'description': description})
+            projects.update_project('proj_1', {'description': description}, workspace=None)
         table.update_item.assert_not_called()
 
     def test_an_empty_description_clears_it(self, table):
-        projects.update_project('proj_1', {'description': ''})
+        projects.update_project('proj_1', {'description': ''}, workspace=None)
         assert table.update_item.call_args.kwargs['ExpressionAttributeValues'][':desc'] == ''
 
     def test_an_over_long_purpose_is_refused_before_the_write(self, table):
         with pytest.raises(ValidationError, match=r'^purpose must be at most 2000 characters$'):
-            projects.update_project('proj_1', {'purpose': 'p' * 2001})
+            projects.update_project('proj_1', {'purpose': 'p' * 2001}, workspace=None)
         table.update_item.assert_not_called()
 
 
@@ -1110,18 +1175,30 @@ class TestStartProjectDeletion:
     META_KEY: ClassVar[dict[str, str]] = {'pk': 'PROJECT#proj_1', 'sk': 'META'}
 
     def test_an_existing_meta_is_marked_with_the_exact_update(self, table):
-        projects._start_project_deletion('proj_1', self.META_KEY, 'NOW')
+        assert projects._start_project_deletion('proj_1', self.META_KEY, 'NOW') is None
         table.update_item.assert_called_once_with(
             Key=self.META_KEY,
             UpdateExpression=(
                 'SET #deleting = if_not_exists(#deleting, :now), #status = :deleting_status '
                 'REMOVE gsi1pk, gsi1sk'
             ),
-            ConditionExpression='attribute_exists(pk) AND attribute_exists(sk)',
+            # Never a finished delete back to ``deleting`` (a retry racing the run that finished it).
+            ConditionExpression=('attribute_exists(pk) AND attribute_exists(sk) '
+                                 'AND (attribute_not_exists(#status) OR #status <> :deleted_status)'),
             ExpressionAttributeNames={'#deleting': 'deletion_started_at', '#status': 'status'},
-            ExpressionAttributeValues={':now': 'NOW', ':deleting_status': 'deleting'},
+            ExpressionAttributeValues={':now': 'NOW', ':deleting_status': 'deleting', ':deleted_status': 'deleted'},
         )
         table.put_item.assert_not_called()
+
+    def test_a_finished_meta_is_answered_after_one_try(self, table):
+        """The finished META itself, after one try (the caller's finished path reads no second time)."""
+        table.update_item.side_effect = _client_error('ConditionalCheckFailedException')
+        table.put_item.side_effect = _client_error('ConditionalCheckFailedException')
+        finished = {**self.META_KEY, 'status': 'deleted'}
+        table.get_item.return_value = {'Item': finished}
+        assert projects._start_project_deletion('proj_1', self.META_KEY, 'NOW') == finished
+        assert (table.update_item.call_count, table.put_item.call_count) == (1, 1)
+        table.get_item.assert_called_once_with(Key=self.META_KEY, ConsistentRead=True)
 
     def test_a_vanished_meta_gets_a_marker_row(self, table):
         table.update_item.side_effect = _client_error('ConditionalCheckFailedException')
@@ -1161,14 +1238,14 @@ class TestStartProjectDeletion:
 
 class TestProjectPrefixes:
     def test_each_prefix_ends_with_a_slash_after_the_project_id(self):
-        assert projects.prototype_project_prefix('proj_1') == 'prototypes/proj_1/'
-        assert projects.product_docs_project_prefix('proj_1') == 'projects/proj_1/product_docs/'
+        assert projects.prototype_project_prefix('proj_1', workspace=None) == 'prototypes/proj_1/'
+        assert projects.product_docs_project_prefix('proj_1', workspace=None) == 'projects/proj_1/product_docs/'
 
 
 class TestDeleteProjectJobRows:
     def test_without_a_jobs_table_the_warning_names_the_variable_and_the_project(self, log):
         with patch.object(projects, 'get_jobs_table', return_value=None):
-            projects._delete_project_job_rows('proj_1')
+            projects._delete_project_job_rows('proj_1', workspace=None)
         log.warning.assert_called_once_with(
             'JOBS_TABLE is not configured; project job rows were not deleted',
             extra={'project_id': 'proj_1'},
@@ -1186,7 +1263,7 @@ class TestDeleteProjectJobRows:
             {'Items': [{'pk': 'PROJECT#proj_1', 'sk': 'JOB#3'}]},
         ]
         with patch.object(projects, 'get_jobs_table', return_value=jobs):
-            projects._delete_project_job_rows('proj_1')
+            projects._delete_project_job_rows('proj_1', workspace=None)
         base = {
             'KeyConditionExpression': Key('pk').eq('PROJECT#proj_1'), 'ConsistentRead': True,
             'ProjectionExpression': 'pk, sk',
@@ -1233,9 +1310,12 @@ class TestOwnedAvatarKeys:
             'avatars/p1.webp': 'proj_1', 'avatars/p2.png': 'other', 'avatars/p2.jpeg': None,
             'avatars/p2.jpg': None, 'avatars/p2.webp': None,
         }
+        from shared.avatar import AvatarOwner
+
         client = MagicMock()
-        with patch.object(projects, 'avatar_object_owner', side_effect=lambda _c, _b, key: owners[key]) as owner:
-            owned = projects._owned_avatar_keys(client, 'the-bucket', 'proj_1', ['p1', 'p2'])
+        with patch.object(projects, 'read_avatar_owner',
+                          side_effect=lambda _c, _b, key: AvatarOwner(owners[key], False)) as owner:
+            owned = projects._owned_avatar_keys(client, 'the-bucket', 'proj_1', ['p1', 'p2'], workspace=None)
         assert owned == ['avatars/p1.png', 'avatars/p1.webp']
         assert owner.call_args_list == [call(client, 'the-bucket', key) for key in owners]
         log.warning.assert_called_once_with(
@@ -1244,15 +1324,29 @@ class TestOwnedAvatarKeys:
         )
 
     def test_unknown_owners_are_neither_owned_nor_foreign(self, log):
-        with patch.object(projects, 'avatar_object_owner', return_value=None):
-            assert projects._owned_avatar_keys(MagicMock(), 'b', 'proj_1', ['p1']) == []
+        from shared.avatar import AvatarOwner
+
+        with patch.object(projects, 'read_avatar_owner', return_value=AvatarOwner(None, False)):
+            assert projects._owned_avatar_keys(MagicMock(), 'b', 'proj_1', ['p1'], workspace=None) == []
         log.warning.assert_not_called()
+
+    def test_a_refused_head_is_kept_and_counted_in_a_warning(self, log):
+        """3h-S4 part 2: an object the role may not read (403) is kept, as an unknown owner is, but said."""
+        from shared.avatar import AvatarOwner
+
+        with patch.object(projects, 'persona_avatar_keys', return_value=['a', 'b']), \
+                patch.object(projects, 'read_avatar_owner', return_value=AvatarOwner(None, True)):
+            assert projects._owned_avatar_keys(MagicMock(), 'b', 'proj_1', ['p1'], workspace=None) == []
+        log.warning.assert_called_once_with(
+            'Some avatar objects could not be read (access denied) and were kept',
+            extra={'project_id': 'proj_1', 'refused_object_count': 2},
+        )
 
 
 class TestDeleteProjectAvatarObjects:
     def test_no_personas_means_no_client_at_all(self):
         with patch.object(projects, 'get_s3_client') as client:
-            projects._delete_project_avatar_objects('proj_1', 'b', [])
+            projects._delete_project_avatar_objects('proj_1', 'b', [], workspace=None)
         client.assert_not_called()
 
     def test_every_version_of_each_owned_key_goes_and_the_refused_count_is_reported(self):
@@ -1262,8 +1356,8 @@ class TestDeleteProjectAvatarObjects:
                 patch.object(projects, '_owned_avatar_keys', return_value=keys) as owned, \
                 patch.object(projects, 'delete_every_version_of_keys', return_value=1) as sweep, \
                 patch.object(projects, '_report_failed_deletes') as report:
-            projects._delete_project_avatar_objects('proj_1', 'the-bucket', ['p1'])
-        owned.assert_called_once_with(client, 'the-bucket', 'proj_1', ['p1'])
+            projects._delete_project_avatar_objects('proj_1', 'the-bucket', ['p1'], workspace=None)
+        owned.assert_called_once_with(client, 'the-bucket', 'proj_1', ['p1'], workspace=None)
         sweep.assert_called_once_with(client, 'the-bucket', keys)
         report.assert_called_once_with(1, 'proj_1', 'persona avatars')
 
@@ -1271,7 +1365,7 @@ class TestDeleteProjectAvatarObjects:
         client = MagicMock()
         with patch.object(projects, 'get_s3_client', return_value=client), \
                 patch.object(projects, '_owned_avatar_keys', return_value=[]):
-            projects._delete_project_avatar_objects('proj_1', 'b', ['p1'])
+            projects._delete_project_avatar_objects('proj_1', 'b', ['p1'], workspace=None)
         client.delete_objects.assert_not_called()
 
 

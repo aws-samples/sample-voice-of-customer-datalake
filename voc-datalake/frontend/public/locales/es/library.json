@@ -2,6 +2,7 @@
   "title": "Biblioteca de documentos",
   "subtitle": "Informes, estudios, presentaciones e imágenes que el asistente puede leer cuando los nombras en un chat.",
   "configureFirst": "Conecta primero el endpoint de la API en Administración → Configuración general.",
+  "readOnly": "Puedes leer esta biblioteca. Para añadir o cambiar elementos necesitas el rol de editor o de administrador en este espacio de trabajo.",
   "intro": {
     "label": "Acerca de la biblioteca",
     "notFeedback": "Los elementos de la biblioteca son documentos de referencia, no feedback: nunca llegan a las métricas, al sentimiento ni a las categorías. Para importar feedback desde un archivo CSV o JSON, usa",
@@ -28,7 +29,8 @@
     "pending": "Esperando el archivo",
     "extracting": "Leyendo",
     "ready": "Listo",
-    "failed": "Error"
+    "failed": "Error",
+    "stale": "Detenido"
   },
   "row": {
     "dated": "Fecha: {{date}}",
@@ -97,7 +99,7 @@
     "stale": "Este elemento cambió desde que lo abriste. Vuelve a cargarlo e inténtalo de nuevo.",
     "notUploaded": "El archivo no llegó. Inténtalo de nuevo.",
     "uploadMismatch": "El archivo subido no es el anunciado. Inténtalo de nuevo.",
-    "writeForbidden": "Solo un administrador o la persona que subió este elemento puede cambiarlo o eliminarlo.",
+    "writeForbidden": "Para añadir o cambiar elementos de la biblioteca necesitas el rol de editor o de administrador en este espacio de trabajo.",
     "deleteForbidden": "Solo un administrador o la persona que lo subió puede eliminar este elemento.",
     "notFound": "Este elemento de la biblioteca ya no existe.",
     "notFailed": "Solo se puede volver a leer un elemento con error.",
@@ -112,6 +114,7 @@
     "notFound": "Este elemento de la biblioteca no existe o se eliminó.",
     "pending": "Esperando su archivo. Si la subida no terminó, elimina este elemento y vuelve a subir el archivo.",
     "extracting": "Se está leyendo su texto. Esta página se actualiza cuando esté listo.",
+    "stale": "Su texto no se ha leído tras 16 minutos: la lectura se detuvo. Vuelve a leerlo.",
     "failed": "No se pudo leer su texto.",
     "download": "Descargar el original",
     "newTab": "(se abre en una pestaña nueva)",

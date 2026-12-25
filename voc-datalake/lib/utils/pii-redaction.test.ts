@@ -15,6 +15,7 @@ import { z } from 'zod';
 import { apiTemplateAllPlugins, discoverPluginIds } from '../test-support/api-stack-template';
 import { synthIngestionTemplate } from '../test-support/ingestion-stack-fixture';
 import { roleStatements } from '../test-support/iam-statements';
+import { LambdaEnvironmentSchema } from '../test-support/template-resources';
 import { SYNTH_TIMEOUT_MS } from '../test-support/synth-app';
 import { PII_REDACTION_ENV } from './pii-redaction';
 
@@ -22,7 +23,7 @@ const FunctionSchema = z.object({
   Properties: z.object({
     FunctionName: z.unknown().optional(),
     Role: z.object({ 'Fn::GetAtt': z.tuple([z.string(), z.string()]) }),
-    Environment: z.object({ Variables: z.record(z.string(), z.unknown()) }).optional(),
+    Environment: LambdaEnvironmentSchema.optional(),
   }),
 });
 

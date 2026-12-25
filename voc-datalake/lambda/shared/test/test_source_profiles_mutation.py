@@ -25,6 +25,9 @@ from shared.source_profiles import (
     profile_for,
     validate_source_profiles,
 )
+from shared.test.deployment_tables import empty_deployment_tables  # noqa: F401 - a fixture, by its name
+
+pytestmark = pytest.mark.usefixtures('empty_deployment_tables')
 
 _MODULE_PATH = Path(__file__).resolve().parents[1] / 'source_profiles.py'
 _ID_MESSAGE = 'Source ids must be 1-48 characters of a-z, 0-9, "_" or "-", starting with a letter or digit'
@@ -77,7 +80,7 @@ class TestStoredDefaultsAreKeptWhole:
 
     def test_profile_for_returns_the_stored_defaults_and_tags(self):
         profiles = [{'id': 'a', 'dimension_defaults': {'product': 'app'}, 'tags': ['x']}]
-        profile = profile_for(profiles, 'a')
+        profile = profile_for(profiles, 'a', default_pii=None)
         assert profile['dimension_defaults'] == {'product': 'app'}
         assert profile['tags'] == ['x']
 

@@ -1,12 +1,12 @@
 /**
- * @fileoverview The `draft_feedback_form` card (UX §12.5): the form the assistant drafted, editable as far as an
- * approval card goes — its name, and leaving a question out (the rules that went to it go too, and the
+ * @fileoverview The `draft_feedback_form` card (UX §12.5): the form the assistant drafted, editable as far as the
+ * `save_categories` pattern goes — its name, and leaving a question out (the rules that went to it go too, and the
  * card says so). Anything more is **Open in builder**: the form opens in the builder, unsaved, with the AI draft
  * banner, and the card is declined with the reason (so the assistant does not try again).
  *
  * Approve ("Approve and create") is held until the form has a name, every address the AI suggested is ticked "I've
- * checked this address" or removed. What the card shows when it is approved is what the executor creates (shown.ts
- * `feedbackFormDraft`), always Off.
+ * checked this address" or removed, and the person may create forms (a workspace's admins and editors). What the
+ * card shows when it is approved is what the executor creates (shown.ts `feedbackFormDraft`), always Off.
  *
  * @module assistant/approvals/previews/FeedbackFormDraftPreview
  */
@@ -22,6 +22,7 @@ import { handoffState } from '../../../pages/FeedbackForms/builder/newFormHandof
 import { onBrand, useSavedFormBrand } from '../../../pages/FeedbackForms/theme/useFormBrand'
 import type { ProblemLocation } from '../../../pages/FeedbackForms/model/validateForm'
 import { languageNames } from '../../../i18n/languages'
+import { useCurrentWorkspace } from '../../../workspace/currentWorkspace'
 import { ApprovalDeclineContext, ApprovalHoldContext, ShownContext, recordFeedbackFormDraft } from '../shown'
 import { suggestedAddresses, withoutSuggestedAddress } from '../formSchemas'
 import type { DraftFeedbackFormArgs, SuggestedAddress } from '../formSchemas'
@@ -84,17 +85,20 @@ export function FeedbackFormDraftPreview({ args }: Readonly<{ args: DraftFeedbac
   const hold = useContext(ApprovalHoldContext)
   const decline = useContext(ApprovalDeclineContext)
   const navigate = useNavigate()
+  const workspace = useCurrentWorkspace()
   const nameId = useId()
   const [form, setForm] = useState<FormV2>(args.form)
-  // A new form starts on the form brand when one is saved, as a template or the picker's draft does.
+  // A new form starts on the workspace's form brand when one is saved, as a template or the picker's draft does.
   const brand = useSavedFormBrand()
   const branded = useMemo(() => onBrand(form, brand), [form, brand])
   const [checked, setChecked] = useState<ReadonlySet<string>>(() => new Set())
   const [leftOut, setLeftOut] = useState<LeftOut | null>(null)
+  // (a workspace's admins and editors; outside a workspace, whoever may open the forms page)
+  const allowed = workspace?.role !== 'viewer'
   const addresses = useMemo(() => suggestedAddresses(form), [form])
   const unchecked = addresses.filter((address) => !checked.has(address.key))
   const named = form.name.trim() !== ''
-  const ready = named && unchecked.length === 0
+  const ready = allowed && named && unchecked.length === 0
 
   // What Approve creates, recorded as the card shows it (the executor creates exactly this form, or nothing).
   useEffect(() => {
@@ -131,10 +135,14 @@ export function FeedbackFormDraftPreview({ args }: Readonly<{ args: DraftFeedbac
       <ModelNotes notes={args.notes} warnings={args.warnings} />
       <AddressChecks addresses={addresses} checked={checked} onCheck={check}
         onRemove={(address) => setForm(withoutSuggestedAddress(form, address))} />
-      <CardNote text={t(`${K}.createsOff`)} />
-      <button type="button" className="btn btn-secondary btn-sm" onClick={openInBuilder}>
-        <ExternalLink size={14} aria-hidden="true" /> {t(`${K}.openInBuilder`)}
-      </button>
+      {allowed
+        ? <CardNote text={t(`${K}.createsOff`)} />
+        : <p role="note" className="text-[12px] text-warn">{t(`${K}.notAllowed`)}</p>}
+      {allowed && (
+        <button type="button" className="btn btn-secondary btn-sm" onClick={openInBuilder}>
+          <ExternalLink size={14} aria-hidden="true" /> {t(`${K}.openInBuilder`)}
+        </button>
+      )}
     </div>
   )
 }

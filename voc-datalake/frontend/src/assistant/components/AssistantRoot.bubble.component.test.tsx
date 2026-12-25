@@ -92,10 +92,12 @@ function drag(dx: number, dy: number) {
   fireEvent.click(el)
 }
 
-beforeAll(async () => {
+// The panel is a lazy chunk (AssistantRoot): loaded with the file's other modules, so no test's wait (nor a hook's
+// timeout) pays for its first transform, which a full run's shared module server can take seconds to serve.
+await import('./AssistantPanel')
+
+beforeAll(() => {
   vi.stubGlobal('PointerEvent', TestPointerEvent)
-  // The panel is a lazy chunk (AssistantRoot): transform it once here, not inside a test's wait.
-  await import('./AssistantPanel')
 })
 
 beforeEach(() => {
@@ -253,7 +255,7 @@ describe('assistant launcher position', () => {
   })
 })
 
-describe('the launcher beside a form\'s preview (7.04.00, forms audit F4)', () => {
+describe('the launcher beside a form\'s preview (7.55.01, forms audit F4)', () => {
   const besideRight = 1440 - PANE.x + BESIDE_GAP
 
   it('stands at the pane\'s inline-start side, at its own height, and goes back to its corner once the pane goes', async () => {
@@ -283,7 +285,7 @@ describe('the launcher under the mobile navigation drawer', () => {
     expect(launcher()).toHaveClass('hidden')
   })
 
-  it('is hidden while a page offers the assistant in its own menu, and back once none does (7.04.00)', () => {
+  it('is hidden while a page offers the assistant in its own menu, and back once none does (7.55.01)', () => {
     function Yielding({ active }: Readonly<{ active: boolean }>) {
       useYieldLauncher(active)
       return null

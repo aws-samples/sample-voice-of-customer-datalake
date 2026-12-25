@@ -35,14 +35,16 @@
     "queued": "En file d'attente",
     "sending": "Envoi en cours",
     "sent": "Envoyée",
-    "failed": "Échec"
+    "failed": "Échec",
+    "cancelled": "Annulée"
   },
   "recipientStatus": {
     "queued": "En file d'attente",
     "sent": "Envoyée",
     "failed": "Échec",
     "skipped_unsubscribed": "Ignorée (désinscrite)",
-    "responded": "A répondu"
+    "responded": "A répondu",
+    "cancelled": "Annulée"
   },
   "lists": {
     "intro": "Une liste regroupe les personnes à qui vous demandez leur avis. Une personne peut figurer dans plusieurs listes.",
@@ -182,6 +184,7 @@
   "errors": {
     "generic": "Une erreur s'est produite. Veuillez réessayer.",
     "forbidden": "Vous n'êtes pas autorisé à effectuer cette action.",
+    "adminOnly": "Les participants sont partagés dans tout le déploiement : seul un administrateur peut donc voir les personnes, les listes et les demandes.",
     "notFound": "Cet élément n'existe plus.",
     "conflict": "Une personne avec cette adresse e-mail existe déjà.",
     "throttled": "Trop de requêtes. Patientez un instant puis réessayez.",
@@ -214,7 +217,6 @@
     "emailOff": "non configuré (déployez avec une adresse d'expéditeur)",
     "boardLink": "Lien des tableaux de retours :",
     "boardOff": "non déployé",
-    "saved": "Enregistré.",
     "loadFailed": "Impossible de charger les paramètres des participants."
   },
   "unsubscribe": {

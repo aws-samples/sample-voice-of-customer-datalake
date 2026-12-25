@@ -32,6 +32,10 @@ import ProjectListControls from './ProjectListControls'
 import { viewProjects } from './projectListFilter'
 import type { ProjectListView } from './projectListFilter'
 import type { CreateProjectBody, Project } from '../../api/projectTypes'
+import DeploymentDataNotice from '../../workspace/DeploymentDataNotice'
+import {
+  sharedUntilSwitchedMessage, sharedUntilSwitchedText, useProjectWriteRefused, useProjectsShared, useWorkspaceCheckFailed,
+} from '../../workspace/sharedUntilSwitched'
 
 interface CreateProjectModalProps {
   readonly isOpen: boolean
@@ -40,14 +44,20 @@ interface CreateProjectModalProps {
   readonly onChange: (value: NewProjectDraft) => void
   readonly onCancel: () => void
   readonly onCreate: () => void
+  /** A refusal to say in the dialog (the server's, in the reader's language), or none. */
+  readonly error?: string | null
+  /** Create stays off whatever is typed (a workspace that still shares the deployment's data, before the flip). */
+  readonly blocked?: boolean
+  /** Public means everyone in the deployment (VisibilityChoice). */
+  readonly deploymentShared?: boolean
 }
 
 function CreateProjectModal({
-  isOpen, value, isPending, onChange, onCancel, onCreate,
+  isOpen, value, isPending, onChange, onCancel, onCreate, error = null, blocked = false, deploymentShared = false,
 }: CreateProjectModalProps) {
   const { t } = useTranslation('projects')
   const titleId = useId()
-  const canCreate = value.name.trim() !== '' && !isPending
+  const canCreate = value.name.trim() !== '' && !isPending && !blocked
   return (
     <ModalShell isOpen={isOpen} onClose={onCancel} ariaLabelledBy={titleId} panelClassName="sm:max-w-md max-h-[90vh]">
       <form
@@ -69,12 +79,14 @@ function CreateProjectModal({
             onDescriptionChange={(description) => onChange({ ...value, description })}
           />
           <VisibilityChoice
+            deploymentShared={deploymentShared}
             value={value.visibility}
             onChange={(visibility) => onChange({
               ...value,
               visibility,
             })}
           />
+          {error === null ? null : <p role="alert" className="text-sm text-danger">{error}</p>}
         </div>
         <div className="dialog-footer flex-col-reverse sm:flex-row">
           <button
@@ -158,8 +170,17 @@ export default function Projects() {
     },
   })
 
+  // Before the flip, a workspace other than default refuses a new project (the server too): said as the dialog opens.
+  const refused = useProjectWriteRefused()
+  const deploymentShared = useProjectsShared()
+  // Said only for what the server answered: shared (the refusal), the read failed (that), or, after a create, the
+  // server's refusal; while the answer is coming, Create is simply off.
+  const checkFailed = useWorkspaceCheckFailed()
+  const serverRefusal = createMutation.isError ? sharedUntilSwitchedMessage(createMutation.error) : null
+  const notice = checkFailed ? t('createModal.workspaceCheckFailed') : serverRefusal
+  const createError = deploymentShared ? sharedUntilSwitchedText() : notice
   const handleCreate = () => {
-    if (newProject.name.trim() !== '') {
+    if (!refused && newProject.name.trim() !== '') {
       createMutation.mutate(newProject)
     }
   }
@@ -229,14 +250,18 @@ export default function Projects() {
           {t('newProject')}
         </button>
       </div>
+      <DeploymentDataNotice projects />
 
       <CreateProjectModal
         isOpen={showCreate}
         value={newProject}
         isPending={createMutation.isPending}
         onChange={setNewProject}
-        onCancel={() => setShowCreate(false)}
+        onCancel={() => { setShowCreate(false); createMutation.reset() }}
         onCreate={handleCreate}
+        error={createError}
+        blocked={refused}
+        deploymentShared={deploymentShared}
       />
 
       {renderProjectsContent()}

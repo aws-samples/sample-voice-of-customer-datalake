@@ -8,6 +8,7 @@ import { Match, Template } from 'aws-cdk-lib/assertions';
 
 import { BRIEFING_MAX_CONCURRENCY } from './briefing-worker';
 import { actionsWithPrefix, apiTemplateAllPlugins, policyStatementsOf, serviceEnvironment } from '../test-support/api-stack-template';
+import { MIGRATION_FREEZE_READ_CONDITION, MIGRATION_MARK_READ_CONDITION } from '../test-support/iam-statements';
 import { synthProcessingTemplate } from '../test-support/processing-stack-fixture';
 import { SYNTH_TIMEOUT_MS } from '../test-support/synth-app';
 
@@ -75,6 +76,26 @@ describe('VocProcessingStack: the brief worker', () => {
     const radar = policyStatementsOf(processing(), 'BriefingWorkerBriefingRole').filter((s) => /Radar/.test(s.resource));
     expect(actionsWithPrefix(radar, 'dynamodb:')).toStrictEqual(['dynamodb:GetItem', 'dynamodb:Query']);
   });
+
+  it("reads voc-workspaces' migration freeze row only, its keys (3h-M3s-4: the dispatch skips while frozen)", () => {
+    const env = serviceEnvironment(processing(), 'voc-briefing');
+    expect(JSON.stringify(env.WORKSPACES_TABLE)).toMatch(/Workspaces/);
+    const onWorkspaces = policyStatementsOf(processing(), 'BriefingWorkerBriefingRole')
+      .filter((s) => /Workspaces/.test(s.resource));
+    // ... and, beside it, the cut-over's mark, its keys and migrated_to (7.581.00: the dispatch skips once moved).
+    expect(onWorkspaces.map((s) => ({ actions: s.actions, condition: s.condition }))).toStrictEqual([
+      { actions: ['dynamodb:GetItem'], condition: MIGRATION_FREEZE_READ_CONDITION },
+      { actions: ['dynamodb:GetItem'], condition: MIGRATION_MARK_READ_CONDITION },
+    ]);
+  });
+
+  it("names its schedule as the migration's dry run counts its deployment skip", () => {
+    // scripts/workspaces/migration_quiet.py SCHEDULE_SKIPS (LOCKSTEP): the rule's exact id and its suffix.
+    expect(Object.keys(processing().findResources('AWS::Events::Rule'))
+      .filter((id) => id.startsWith('BriefingWorker'))
+      .map((id) => /^(BriefingWorkerDispatchSchedule)[0-9A-F]{8}$/.exec(id)?.[1] ?? id))
+      .toStrictEqual(['BriefingWorkerDispatchSchedule']);
+  });
 });
 
 describe('VocApiStack: the settings API serves /settings/my-briefing', () => {
@@ -91,7 +112,10 @@ describe('VocApiStack: the settings API serves /settings/my-briefing', () => {
     expect(snsStatements.map((s) => [s.actions, s.resource.includes('voc-briefing-')])).toStrictEqual([
       [['sns:Subscribe', 'sns:Unsubscribe', 'sns:GetSubscriptionAttributes'], true],
     ]);
-    expect(actionsWithPrefix(statements, 'cognito-idp:')).toStrictEqual(['cognito-idp:AdminGetUser']);
+    // AdminGetUser: the brief's email; with AdminListGroupsForUser, the live platform-admin check of
+    // PUT /settings/appearance (lambda/shared/platform_admin_gate.py). Reads only.
+    expect([...actionsWithPrefix(statements, 'cognito-idp:')].sort((a, b) => a.localeCompare(b))).toStrictEqual(
+      ['cognito-idp:AdminGetUser', 'cognito-idp:AdminListGroupsForUser']);
     expect(actionsWithPrefix(statements, 'sns:')).not.toContain('sns:Publish');
   });
 });

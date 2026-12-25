@@ -39,7 +39,7 @@ def test_scanner_enqueues_only_ended_sessions_with_new_messages(world, worker_co
     _conv(world, 'legacy', minutes_ago=45, kind=None)
     _conv(world, 'ancient', minutes_ago=60 * 24 * 30)
     _conv(world, 'done', minutes_ago=45)
-    store.save_cursor(world.memory, 'done', {'extracted_count': 4}, now=NOW)
+    store.save_cursor(world.memory, 'done', {'extracted_count': 4}, now=NOW, workspace=None)
     result = scanner.lambda_handler({'source': 'aws.events'}, worker_context)
     assert result == {'scanned': 2, 'enqueued': 1}
     assert world.queued() == [{'kind': 'session', 'session_id': 'ended', 'owner_sub': 'sub-a'}]

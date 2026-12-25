@@ -4,6 +4,7 @@
  *
  * @module assistant/components/messageParts
  */
+import clsx from 'clsx'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
@@ -11,11 +12,15 @@ import {
   XCircle,
 } from 'lucide-react'
 import { humanizeToolName } from './messageHelpers'
-import { classifyHref } from './safeHref'
+import { classifyHref } from '../../components/Document/read/safeHref'
 import ReviewLink from '../../components/ReviewLink/ReviewLink'
 import { useDisplayLabels } from '../../hooks/useDisplayLabels'
 import { useReviewModal } from '../../hooks/useReviewModal'
 import { useRouteNavigate } from '../../hooks/useRouteNavigate'
+import { TruncatedText } from '../../components/Tooltip/TruncatedText'
+import { Tooltip } from '../../components/Tooltip/Tooltip'
+import { CitedText } from './focusGroupParts'
+import { citationsOf } from './focusGroupModel'
 import type { PersonaResponse } from './messageHelpers'
 import type { ToolCall } from '@ag-ui/core'
 import type { Tone } from '../../theme/tones'
@@ -138,16 +143,17 @@ function LibraryChips({ items }: Readonly<{ items: readonly LibrarySourceRef[] }
           const marker = item.page === undefined ? `#${item.slug}` : `#${item.slug} p.${String(item.page)}`
           return (
             <li key={`${item.item_id}-${String(item.page)}`}>
-              <button
-                type="button"
-                onClick={() => openRoute(libraryHref(item))}
-                title={item.title || item.slug}
-                aria-label={t('message.openLibraryItem', { name: item.title || item.slug, marker })}
-                className="inline-flex max-w-full items-center gap-1 rounded-full border border-border bg-card px-2.5 py-1 text-[12px] text-text hover:border-border-strong hover:bg-bg-hover"
-              >
-                <Library size={12} aria-hidden />
-                <span className="truncate">{marker}</span>
-              </button>
+              <Tooltip kind="label" content={item.title || item.slug}>
+                <button
+                  type="button"
+                  onClick={() => openRoute(libraryHref(item))}
+                  aria-label={t('message.openLibraryItem', { name: item.title || item.slug, marker })}
+                  className="inline-flex max-w-full items-center gap-1 rounded-full border border-border bg-card px-2.5 py-1 text-[12px] text-text hover:border-border-strong hover:bg-bg-hover"
+                >
+                  <Library size={12} aria-hidden />
+                  <span className="truncate">{marker}</span>
+                </button>
+              </Tooltip>
             </li>
           )
         })}
@@ -175,7 +181,7 @@ export function SourcesBlock({ sources }: Readonly<{ sources: MessageSources }>)
                   className="card block p-2.5 text-[12px] hover:border-border-strong hover:bg-bg-hover"
                 >
                   {/* Two lines here; the full review is one click away (the review modal) and in the tooltip. */}
-                  <span className="line-clamp-2 text-text" title={item.text}>{item.text ?? item.feedback_id}</span>
+                  <TruncatedText className="line-clamp-2 text-text" text={item.text ?? item.feedback_id} />
                   <span className="mt-0.5 block text-muted">
                     {[labels.source(item.source_platform ?? ''), item.sentiment_label].filter(Boolean).join(' · ')}
                   </span>
@@ -195,7 +201,7 @@ export function SourcesBlock({ sources }: Readonly<{ sources: MessageSources }>)
             {sources.web.map((source) => (
               // Titles wrap and a long bare URL breaks anywhere: nothing is cut off (wave 4).
               <li key={source.url} className="break-words text-[12px] [overflow-wrap:anywhere]">
-                <a href={source.url} target="_blank" rel="noopener noreferrer" className="link" title={source.url}>
+                <a href={source.url} target="_blank" rel="noopener noreferrer" className="link">
                   {source.title === '' ? source.url : source.title}
                 </a>
               </li>
@@ -242,26 +248,57 @@ function isSafeAvatar(url: string | undefined): url is string {
   return url !== undefined && (/^https:\/\//i.test(url) || (url.startsWith('/') && !url.startsWith('//')))
 }
 
-export function PersonaAnswers({ responses }: Readonly<{ responses: readonly PersonaResponse[] }>) {
+/**
+ * A persona answer's picture, or its icon: also when the image fails, as a saved conversation's signed link has
+ * expired once it is reopened (a workspace's lasts 15 minutes, 7.615.00), as pages/ProjectDetail/PersonaAvatar.tsx.
+ */
+function AnswerAvatar({ url }: Readonly<{ url: string | undefined }>) {
+  const [failed, setFailed] = useState(false)
+  if (isSafeAvatar(url) && !failed) {
+    return (
+      <img src={url} alt="" className="h-8 w-8 flex-shrink-0 rounded-full object-cover"
+        onError={() => setFailed(true)} />
+    )
+  }
+  const icon = 'flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full bg-accent-subtle text-accent-text'
+  return <span className={icon}><MessageSquareQuote size={16} aria-hidden /></span>
+}
+
+/** A focus group's round label, when the answers are one (they all carry the same `round`). */
+function RoundLabel({ responses }: Readonly<{ responses: readonly PersonaResponse[] }>) {
+  const { t } = useTranslation('assistant')
+  const round = responses.find((response) => response.round !== undefined)?.round
+  if (round === undefined) return null
+  return <p className="mb-1 text-[12px] font-semibold uppercase tracking-wide text-muted">{t('focusGroup.round', { round })}</p>
+}
+
+/** One answer's text: a focus group's with its citations as chips, any other as written. */
+function AnswerText({ response }: Readonly<{ response: PersonaResponse }>) {
+  if (response.citations === undefined) return <p className="whitespace-pre-wrap text-text">{response.answer}</p>
+  return <p className="whitespace-pre-wrap text-text"><CitedText text={response.answer} citations={citationsOf([response])} /></p>
+}
+
+export function PersonaAnswers({ responses, colours }: Readonly<{
+  responses: readonly PersonaResponse[]
+  /** A focus group's persona colours (focusGroupModel.ts `personaColours`), by persona id. */
+  colours?: ReadonlyMap<string, string>
+}>) {
   const { t } = useTranslation('assistant')
   if (responses.length === 0) return null
   return (
-    <ul className="mb-2 space-y-2" aria-label={t('message.personaAnswers')}>
-      {responses.map((r) => (
-        <li key={r.persona_id} className="card flex gap-2.5 p-3">
-          {isSafeAvatar(r.avatar_url)
-            ? <img src={r.avatar_url} alt="" className="h-8 w-8 flex-shrink-0 rounded-full object-cover" />
-            : (
-              <span className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full bg-accent-subtle text-accent-text">
-                <MessageSquareQuote size={16} aria-hidden />
-              </span>
-            )}
-          <div className="min-w-0 text-sm">
-            <p className="font-medium text-text-strong">{r.name}</p>
-            <p className="whitespace-pre-wrap text-text">{r.answer}</p>
-          </div>
-        </li>
-      ))}
-    </ul>
+    <div className="mb-2">
+      <RoundLabel responses={responses} />
+      <ul className="space-y-2" aria-label={t('message.personaAnswers')}>
+        {responses.map((r) => (
+          <li key={r.persona_id} className={clsx('card flex gap-2.5 p-3', colours?.has(r.persona_id) === true && ['border-l-4', colours.get(r.persona_id)])}>
+            <AnswerAvatar url={r.avatar_url} />
+            <div className="min-w-0 text-sm">
+              <p className="font-medium text-text-strong">{r.name}</p>
+              <AnswerText response={r} />
+            </div>
+          </li>
+        ))}
+      </ul>
+    </div>
   )
 }

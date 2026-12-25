@@ -8,7 +8,7 @@ import { approvedPlanIds, createdProjectId } from './planIds'
 import { planNoticeBetween } from './usePlanProgress'
 import type { PlanView } from '../../api/plansApi'
 
-function plan(status: string, steps: { id: string; status: string; outputs?: Record<string, string> }[]): PlanView {
+function plan(status: string, steps: { id: string; status: string; outputs?: Record<string, string>; pending?: unknown }[]): PlanView {
   const view = normalizePlanView({ plan: { plan_id: 'pl_a1b2c3d4e5f6', status, goal: 'G', created_at: '', updated_at: '', steps } })
   if (view === null) throw new Error('fixture did not parse')
   return view
@@ -28,6 +28,16 @@ describe('planNoticeBetween', () => {
     const asking = plan('running', [{ id: 's1', status: 'needs_approval' }])
     expect(planNoticeBetween(plan('running', [{ id: 's1', status: 'running' }]), asking)).toBe('approval')
     expect(planNoticeBetween(asking, asking)).toBeNull()
+  })
+
+  it('a step that stopped and offers its retry announces a failure, not an approval', () => {
+    const retry = { tool: 'create_project', args: {}, reason: 'Taken', fingerprint: 'c'.repeat(64), retry: true }
+    const write = { ...retry, retry: false }
+    const before = plan('running', [{ id: 's1', status: 'running' }, { id: 's2', status: 'running' }])
+    expect(planNoticeBetween(before, plan('running', [{ id: 's1', status: 'needs_approval', pending: retry }, { id: 's2', status: 'running' }]))).toBe('retry')
+    expect(planNoticeBetween(before, plan('running', [
+      { id: 's1', status: 'needs_approval', pending: retry }, { id: 's2', status: 'needs_approval', pending: write },
+    ]))).toBe('approval')
   })
 
   it('says nothing on the first read or between two terminal reads', () => {

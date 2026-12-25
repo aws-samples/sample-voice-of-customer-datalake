@@ -1,0 +1,56 @@
+/**
+ * (7.615.00, slice D2b-2) The runtime role's grants for a Kiro key's models listing, out of
+ * engineering-runtime.test.ts by concern: its one create-only result row in voc-agents (`KIRO_LISTING#*`, PutItem
+ * alone), nothing else there, and the hard cap's Deny on `SETTINGS#engineering` as it was (the listing's lock is the
+ * Agents API's).
+ */
+import { describe, expect, it } from 'vitest';
+import { z } from 'zod';
+
+import { engineeringOnStack, policyText } from '../test-support/engineering-runtime-fixture';
+import { SYNTH_TIMEOUT_MS } from '../test-support/synth-app';
+
+const StatementsSchema = z.array(z.looseObject({ Sid: z.string().optional(), Resource: z.unknown() }));
+const PoliciesSchema = z.array(z.looseObject({
+  Type: z.string(),
+  Properties: z.looseObject({
+    Roles: z.unknown().optional(),
+    PolicyDocument: z.looseObject({ Statement: z.unknown().optional() }).optional(),
+  }).optional(),
+}));
+const AGENTS_TABLE = /"Agents[0-9A-F]{8}"/;
+
+describe('a Kiro key\'s models listing, on the runtime\'s role', { timeout: SYNTH_TIMEOUT_MS }, () => {
+  const on = engineeringOnStack();
+
+  /** Every statement of the policies, inline or managed, that name the supervisor's role. */
+  function supervisorStatements(): Record<string, unknown>[] {
+    const policies = PoliciesSchema.parse(Object.values(on.template.toJSON().Resources ?? {}));
+    return policies.filter((resource) => /^AWS::IAM::(Managed)?Policy$/.test(resource.Type)
+      && /EngineeringSupervisorRole/.test(JSON.stringify(resource.Properties?.Roles ?? [])))
+      .flatMap((resource) => StatementsSchema.parse(resource.Properties?.PolicyDocument?.Statement ?? []));
+  }
+
+  const statement = (sid: string) => supervisorStatements().find((found) => found.Sid === sid);
+
+  it('writes a Kiro models listing\'s one row create-only: PutItem on KIRO_LISTING#* alone (7.615.00, D2b-2)', () => {
+    expect(statement('KiroListingRows')).toMatchObject({
+      Effect: 'Allow', Action: 'dynamodb:PutItem',
+      Condition: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['KIRO_LISTING#*'] } },
+    });
+    expect(JSON.stringify(statement('KiroListingRows')?.Resource)).toMatch(AGENTS_TABLE);
+    // (the listing's lock stays the Agents API's: the runtime writes nothing under SETTINGS#engineering)
+    expect(JSON.stringify(statement('DenyHardCapWrites'))).toMatch(/SETTINGS#engineering/);
+    expect(policyText(on.template, 'EngineeringDeliveryRole')).not.toMatch(/KIRO_LISTING/);
+  });
+
+  it('holds nothing else on KIRO_LISTING#*: no update, delete or read, the hard cap\'s Deny as it was (voc-lead 09:52)', () => {
+    const onListings = supervisorStatements().filter((found) => /KIRO_LISTING/.test(JSON.stringify(found.Condition ?? {})));
+    expect(onListings.map((found) => [found.Sid, found.Effect, found.Action])).toStrictEqual([
+      ['KiroListingRows', 'Allow', 'dynamodb:PutItem']]);
+    expect(statement('DenyHardCapWrites')).toMatchObject({
+      Effect: 'Deny', Action: ['dynamodb:PutItem', 'dynamodb:UpdateItem', 'dynamodb:DeleteItem', 'dynamodb:BatchWriteItem'],
+    });
+    // (create-only is the put's own attribute_not_exists, which IAM cannot hold: test_kiro_models_run.py pins it)
+  });
+});

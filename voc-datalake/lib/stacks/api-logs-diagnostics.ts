@@ -1,5 +1,5 @@
 /**
- * Administration → System → Logs diagnostics on the LogsApi role (lambda/shared/system_*.py):
+ * Administration → Logs diagnostics on the LogsApi role (lambda/shared/system_*.py):
  * what `GET /logs/system`, `/logs/system/request`, `/logs/system/queues` and
  * `/logs/system/environment` read, and the env vars that name it.
  *
@@ -16,7 +16,7 @@
  * - the failure queues alerting watches (OPS_ALERTS_QUEUES, dlq-alarms.ts): peeked, never consumed.
  */
 import * as iam from 'aws-cdk-lib/aws-iam';
-import { logGroupArn } from '../utils/lambda-log-grants';
+import { grantLogsInsightsQueries, logGroupArn } from '../utils/lambda-log-grants';
 import { acknowledgeNag, resourceFinding } from '../utils/nag-ack';
 import type { ApiStackContext } from './api-context';
 
@@ -62,15 +62,12 @@ function grantLogSearch(ctx: ApiStackContext, role: iam.Role, inputs: LogsDiagno
   const apiAccessLog = `/aws/apigateway/${ctx.uniqueName('voc-analytics-api')}`;
   const extras = Object.entries(CORE_LAMBDA_LOG_GROUPS)
     .map(([fn, constructId]) => [fn, `${inputs.coreStackName}-${constructId}`] as const);
-  const allGroups = logGroupArn(stack, '*');
   const queried = [
     ...[lambdaPattern, workflowPattern, apiAccessLog].flatMap((name) => [logGroupArn(stack, name), logGroupArn(stack, `${name}:*`)]),
     // `<prefix>*` already covers the `:*` stream form.
     ...extras.map(([, prefix]) => logGroupArn(stack, `${prefix}*`)),
   ];
-  role.addToPolicy(new iam.PolicyStatement({ actions: ['logs:DescribeLogGroups'], resources: [allGroups] }));
-  role.addToPolicy(new iam.PolicyStatement({ actions: ['logs:StartQuery'], resources: queried }));
-  role.addToPolicy(new iam.PolicyStatement({ actions: ['logs:GetQueryResults', 'logs:StopQuery'], resources: ['*'] }));
+  const allGroups = grantLogsInsightsQueries(stack, role, queried);
   return {
     environment: {
       SYSTEM_LOG_GROUP_PATTERN: lambdaPattern,

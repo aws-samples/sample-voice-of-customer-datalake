@@ -7,16 +7,20 @@
  * @module components/DataSourceWizard/featureRequestEvidence
  */
 import { useQuery } from '@tanstack/react-query'
-import { appFeatureRequestsApi, featureRequestKeys } from '../../api/featureRequestsApi'
+import { deploymentFeatureRequestsApi, featureRequestKeys } from '../../api/featureRequestsApi'
 import { MAX_EVIDENCE_BOARDS } from './types'
 import type { ContextConfig } from './types'
 import type { FeatureBoard } from '../../api/featureBoardsSchema'
 
-/** The non-archived boards this person may use, read only while `enabled` (the box is ticked). */
+/**
+ * The non-archived boards this person may use, read only while `enabled` (the box is ticked): the deployment's, from
+ * any page (7.455.00: a workspace's boards are its own, but a project's board evidence still reads the deployment's
+ * requests while the projects' switch is off; with it on a workspace refuses the evidence altogether).
+ */
 export function useEvidenceBoards(enabled: boolean): { boards: readonly FeatureBoard[]; isLoading: boolean; isError: boolean } {
   const query = useQuery({
-    queryKey: featureRequestKeys.boards('app'),
-    queryFn: () => appFeatureRequestsApi.listBoards(),
+    queryKey: [...featureRequestKeys.boards('app'), 'deployment'],
+    queryFn: () => deploymentFeatureRequestsApi.listBoards(),
     enabled,
   })
   const boards = (query.data?.boards ?? []).filter((board) => !board.archived)

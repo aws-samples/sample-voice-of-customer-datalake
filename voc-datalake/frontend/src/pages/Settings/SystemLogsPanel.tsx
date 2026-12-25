@@ -12,6 +12,8 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { CheckCircle, ChevronDown, Download, Info, Loader2, RefreshCw } from 'lucide-react'
 import clsx from 'clsx'
+import { Tooltip } from '../../components/Tooltip/Tooltip'
+import { TruncatedText } from '../../components/Tooltip/TruncatedText'
 import { useIsAdmin } from '../../store/authStore'
 import { formatDateTime } from '../../utils/dateUtils'
 import { SYSTEM_LOG_FILTERS, canShowRequest, type SystemLogFilter, type SystemLogGroup, type SystemLogLevel } from '../../api/systemLogs'
@@ -37,6 +39,12 @@ const LEVEL_BADGE: Record<SystemLogLevel, string> = {
 
 const groupKey = (group: SystemLogGroup) => `${group.function}|${group.level}|${group.message}`
 
+/** A group's text: a withheld one's error type (when it has one) and a note saying why the rest is not shown. */
+function shownMessage(group: SystemLogGroup, note: string): string {
+  if (!group.withheld) return group.message
+  return group.message === '' ? note : `${group.message} — ${note}`
+}
+
 export default function SystemLogsPanel({ days }: { readonly days: number }) {
   const { t } = useTranslation('settings')
   const isAdmin = useIsAdmin()
@@ -46,16 +54,17 @@ export default function SystemLogsPanel({ days }: { readonly days: number }) {
 
   return (
     <div className="space-y-3">
-      <select
-        value={level}
-        onChange={(e) => setLevel(SYSTEM_LOG_FILTERS.find((f) => f === e.target.value) ?? 'error')}
-        aria-label={t('logs.system.levelLabel')}
-        title={t('logs.system.levelLabel')}
-        className="select-sm select w-auto"
-      >
-        <option value="error">{t('logs.system.levelError')}</option>
-        <option value="warning">{t('logs.system.levelWarning')}</option>
-      </select>
+      <Tooltip kind="label" content={t('logs.system.levelLabel')}>
+        <select
+          value={level}
+          onChange={(e) => setLevel(SYSTEM_LOG_FILTERS.find((f) => f === e.target.value) ?? 'error')}
+          aria-label={t('logs.system.levelLabel')}
+          className="select-sm select w-auto"
+        >
+          <option value="error">{t('logs.system.levelError')}</option>
+          <option value="warning">{t('logs.system.levelWarning')}</option>
+        </select>
+      </Tooltip>
       <SystemFailureQueues />
       <SystemEnvironment />
       <SystemLogsResult days={days} level={level} />
@@ -85,21 +94,20 @@ function SystemLogsResult({ days, level }: { readonly days: number; readonly lev
           {t('logs.system.searched', { count: data.log_groups })}
         </p>
         <div className="flex items-center gap-2">
-          <button
+          <Tooltip kind="description" content={t('logs.system.downloadTitle')}><button
             type="button"
             onClick={() => {
               setExporting(true)
               void downloadSystemLogs(queryClient, { data, days, level }).finally(() => setExporting(false))
             }}
             disabled={exporting}
-            title={t('logs.system.downloadTitle')}
             className="btn btn-secondary btn-sm flex items-center gap-1.5"
           >
             {exporting
               ? <Loader2 size={14} className="animate-spin" aria-hidden="true" />
               : <Download size={14} aria-hidden="true" />}
             {t('logs.system.download')}
-          </button>
+          </button></Tooltip>
           <button
             type="button"
             onClick={() => {
@@ -118,6 +126,12 @@ function SystemLogsResult({ days, level }: { readonly days: number; readonly lev
         <p className="flex items-center gap-2 text-xs text-muted">
           <Info size={14} aria-hidden="true" />
           {t('logs.system.truncated', { rows: INSIGHTS_ROW_CAP })}
+        </p>
+      )}
+      {data.withheld_workspace_lines > 0 && (
+        <p className="flex items-center gap-2 text-xs text-muted">
+          <Info size={14} aria-hidden="true" />
+          {t('logs.system.withheld', { count: data.withheld_workspace_lines })}
         </p>
       )}
       {data.groups.length === 0
@@ -173,17 +187,21 @@ function SystemLogRow({ group, isExpanded, onToggle }: Readonly<{
         <div className="flex items-center gap-2 min-w-0">
           <span className={clsx('badge font-mono flex-shrink-0', LEVEL_BADGE[group.level])}>{group.level}</span>
           {group.source !== 'lambda' && (
-            <span className="badge badge-muted flex-shrink-0" title={t('logs.system.sourceTitle')}>
-              {group.source === 'api' ? t('logs.system.sourceApi') : t('logs.system.sourceWorkflow')}
-            </span>
+            <Tooltip kind="description" content={t('logs.system.sourceTitle')}>
+              <span className="badge badge-muted flex-shrink-0">
+                {group.source === 'api' ? t('logs.system.sourceApi') : t('logs.system.sourceWorkflow')}
+              </span>
+            </Tooltip>
           )}
           <span className="text-xs font-mono text-text-strong flex-shrink-0">{group.function}</span>
-          <span className="text-sm text-text truncate" title={group.message}>{group.message}</span>
+          <TruncatedText className="text-sm text-text truncate" text={shownMessage(group, t('logs.system.detailsWithheld'))} />
         </div>
         <div className="flex items-center gap-2 flex-shrink-0">
-          <span className="text-xs font-mono text-muted" title={t('logs.system.occurrences', { count: group.count })}>
-            {t('logs.system.times', { n: group.count })}
-          </span>
+          <Tooltip kind="description" content={t('logs.system.occurrences', { count: group.count })}>
+            <span className="text-xs font-mono text-muted">
+              {t('logs.system.times', { n: group.count })}
+            </span>
+          </Tooltip>
           <span className="text-xs text-muted">{formatTimestamp(group.last_seen, t, i18n.language)}</span>
           <ChevronDown size={14} className={clsx('text-muted transition-transform', isExpanded && 'rotate-180')} aria-hidden="true" />
         </div>
@@ -197,7 +215,9 @@ function SystemLogDetail({ group }: { readonly group: SystemLogGroup }) {
   const { t, i18n } = useTranslation('settings')
   return (
     <div className="p-3 bg-bg-accent border-t border-border text-sm space-y-2">
-      <pre className="max-h-64 overflow-auto whitespace-pre-wrap break-words font-mono text-xs text-text">{group.sample || group.message}</pre>
+      <pre className="max-h-64 overflow-auto whitespace-pre-wrap break-words font-mono text-xs text-text">
+        {group.sample || shownMessage(group, t('logs.system.detailsWithheld'))}
+      </pre>
       <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs">
         <dt className="font-medium text-text">{t('logs.system.firstSeen')}</dt>
         <dd className="text-muted">{formatDateTime(group.first_seen, i18n.language, group.first_seen)}</dd>

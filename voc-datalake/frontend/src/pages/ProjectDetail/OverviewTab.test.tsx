@@ -133,6 +133,7 @@ describe('OverviewTab', () => {
         expect.stringContaining('Run Research'),
         expect.stringContaining('Generate PRD / PR/FAQ'),
         expect.stringContaining('Clickable Prototype'),
+        expect.stringContaining('Validate'),
         expect.stringContaining('Remix Documents'),
       ])
     })
@@ -148,7 +149,7 @@ describe('OverviewTab', () => {
       expect(titles[0]).toBe('1. Product / Service Description')
       expect(titles[2]).toBe('3. Run Research')
       expect(titles[4]).toBe('5. Clickable Prototype')
-      expect(titles[5]).toBe('6. Remix Documents')
+      expect(titles[6]).toBe('7. Remix Documents')
     })
   })
 
@@ -163,7 +164,7 @@ describe('OverviewTab', () => {
      */
     it('reports every step differently for an empty project and a populated one', () => {
       const populatedStates = [
-        '2 of 11 fields filled',
+        '2 of 12 fields filled',
         'Personas created: 3',
         'Research documents: 1',
         'PRD / PR/FAQ documents: 2',
@@ -186,10 +187,10 @@ describe('OverviewTab', () => {
     it('reports what each step has produced', () => {
       renderPopulatedTab()
 
-      // The "of 11" is deliberately a literal: it is the number the user reads, so
+      // The "of 12" is deliberately a literal: it is the number the user reads, so
       // adding a product-context field should fail here and make someone look at
       // the copy rather than silently shifting it.
-      expect(screen.getByText('2 of 11 fields filled')).toBeInTheDocument()
+      expect(screen.getByText('2 of 12 fields filled')).toBeInTheDocument()
       expect(screen.getByText('Personas created: 3')).toBeInTheDocument()
       expect(screen.getByText('Research documents: 1')).toBeInTheDocument()
       expect(screen.getByText('PRD / PR/FAQ documents: 2')).toBeInTheDocument()
@@ -263,8 +264,9 @@ describe('OverviewTab', () => {
           personas={[persona('p1')]}
           // A prototype is now one of the recommendable steps, so "every step has
           // output" needs one — without it the recommendation correctly points at
-          // the prototype and this test would be asserting the wrong thing.
-          documents={[doc('d1', 'research'), doc('d2', 'prd'), doc('d3', 'prototype')]}
+          // the prototype and this test would be asserting the wrong thing. So is
+          // Validate (7.68.00): its report.
+          documents={[doc('d1', 'research'), doc('d2', 'prd'), doc('d3', 'prototype'), doc('d4', 'validation_report')]}
           productContext={contextWith({ product_name: 'VoC' })}
         />,
       )

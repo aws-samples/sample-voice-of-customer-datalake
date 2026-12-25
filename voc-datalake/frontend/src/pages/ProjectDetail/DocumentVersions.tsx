@@ -5,23 +5,24 @@
  * Every edit is a new version (a PRD / PR/FAQ edit is the next `(vN)` of its
  * series; a research / custom edit saves what it replaced), so nothing a user or
  * the assistant overwrote is lost. Restoring adds a NEW version with the old
- * content — history is only added to. Collapsed by default: the list (with each
- * version's content) is fetched only when opened.
+ * content — history is only added to. Shown in the document page's History dialog:
+ * the list (with each version's content) is fetched only when it opens. A version opened
+ * or compared opens beside it in the document component's sheet (SideSheet, wide).
  *
  * @module pages/ProjectDetail/DocumentVersions
  */
-import { useId, useState } from 'react'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ChevronDown, ChevronRight, History, Loader2, RotateCcw } from 'lucide-react'
-import ReactMarkdown from 'react-markdown'
-import remarkGfm from 'remark-gfm'
+import { useMemo, useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
+import { Loader2, RotateCcw } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
+import type { TFunction } from 'i18next'
 import ConfirmModal from '../../components/ConfirmModal/ConfirmModal'
-import ModalShell from '../../components/ModalShell/ModalShell'
-import { ContentDiff } from '../../assistant/approvals/previews/DocumentDiffPreview'
+import DocumentSurface from '../../components/Document/DocumentSurface'
 import { projectsApi } from '../../api/projectsApi'
-import { projectKey } from '../../api/projectQueryKeys'
+import { useVersionRestore } from './useVersionRestore'
 import { formatDateTime } from '../../utils/dateUtils'
+import { documentVersionsKey } from './documentEdit'
+import type { DocumentAdapter } from '../../components/Document/types'
 import type { DocumentVersion } from '../../api/projectDetailSchema'
 import type { ProjectDocument } from '../../api/types'
 
@@ -34,9 +35,6 @@ interface DocumentVersionsProps {
 
 type ViewMode = 'content' | 'compare'
 
-const versionsKey = (projectId: string, documentId: string) =>
-  [...projectKey(projectId), 'document-versions', documentId] as const
-
 function VersionBadges({ version }: Readonly<{ version: DocumentVersion }>) {
   const { t } = useTranslation('projectDetail')
   return (
@@ -46,8 +44,17 @@ function VersionBadges({ version }: Readonly<{ version: DocumentVersion }>) {
         <span className="badge badge-info">{t('documents.versions.restoredFrom', { n: version.restored_from_version })}</span>
       ) : null}
       {version.edit_kind === 'edit' ? <span className="badge badge-muted">{t('documents.versions.edited')}</span> : null}
+      {/* Saved from the changes a person accepted from "Revise from comments", or applied by the pass (D4). */}
+      {version.edit_kind === 'revise' ? <span className="badge badge-info">{revisedLabel(version, t)}</span> : null}
     </>
   )
+}
+
+/** "Revised from comments", with the model that wrote it when the version records one (its label, else its id). */
+function revisedLabel(version: DocumentVersion, t: TFunction<'projectDetail'>): string {
+  const llm = version.llm_metadata
+  const model = llm ? (llm.model_label ?? llm.model) : null
+  return model === null ? t('documents.versions.revised') : t('documents.versions.revisedWith', { model })
 }
 
 function VersionRow({ version, canRestore, restoring, onOpen, onRestore }: Readonly<{
@@ -88,49 +95,45 @@ function VersionDialog({ version, current, mode, onClose }: Readonly<{
   version: DocumentVersion; current: DocumentVersion | undefined; mode: ViewMode; onClose: () => void
 }>) {
   const { t, i18n } = useTranslation('projectDetail')
-  const titleId = useId()
   const label = t('documents.versions.label', { n: version.version })
+  const comparing = mode === 'compare' && current !== undefined
+  const title = comparing ? t('documents.versions.compareTitle', { label }) : `${version.title} · ${label}`
+  const adapter = useMemo(() => versionAdapter(version), [version])
   return (
-    <ModalShell isOpen onClose={onClose} ariaLabelledBy={titleId} panelClassName="w-full max-w-3xl">
-      <div className="dialog-header">
-        <div>
-          <h2 id={titleId} className="dialog-title">
-            {mode === 'compare' ? t('documents.versions.compareTitle', { label }) : `${version.title} · ${label}`}
-          </h2>
-          <p className="dialog-description">{formatDateTime(version.created_at, i18n.language)}</p>
-        </div>
-      </div>
-      <div className="dialog-body max-h-[70vh] overflow-y-auto">
-        {mode === 'compare' && current !== undefined ? (
-          <ContentDiff before={version.content} after={current.content} identicalText={t('documents.versions.identical')} />
-        ) : (
-          <div className="md-content"><ReactMarkdown remarkPlugins={[remarkGfm]}>{version.content}</ReactMarkdown></div>
-        )}
-      </div>
-      <div className="dialog-footer">
-        <button type="button" className="btn btn-secondary" onClick={onClose}>{t('documents.versions.close')}</button>
-      </div>
-    </ModalShell>
+    // (the document component's sheet: the app's side sheet, SideSheet size="wide", 7.54.00)
+    <DocumentSurface adapter={adapter} variant="sheet" title={title} headingLevel={2} stored={comparing ? current : version}
+      meta={formatDateTime(version.created_at, i18n.language)}
+      mode={comparing ? 'compare' : 'read'} comments={null} onSaved={onClose} onClose={onClose} fullPath={null} page={null}
+      compare={comparing ? {
+        before: version.content, beforeLabel: label, afterLabel: t('documents.versions.current'),
+        identicalText: t('documents.versions.identical'),
+      } : null}
+      footer={<button type="button" className="btn btn-secondary ms-auto" onClick={onClose}>{t('documents.versions.close')}</button>}>
+      {null}
+    </DocumentSurface>
   )
 }
 
-function useVersionRestore(projectId: string, documentId: string, onSelectDoc: (doc: ProjectDocument) => void) {
-  const queryClient = useQueryClient()
-  return useMutation({
-    mutationFn: (versionId: string) =>
-      projectsApi.restoreDocumentVersion(projectId, documentId, versionId, crypto.randomUUID()),
-    onSuccess: (restored) => {
-      // The project prefix also covers every versions list of this project.
-      void queryClient.invalidateQueries({ queryKey: projectKey(projectId) })
-      if (restored !== null) onSelectDoc(restored)
-    },
-  })
+/** A version opened from History, as a read-only document (an earlier one says so; the current one needs no note). */
+function versionAdapter(version: DocumentVersion): DocumentAdapter<DocumentVersion> {
+  return {
+    id: `version:${version.version_id}`,
+    contentType: 'markdown',
+    permissions: { edit: version.current ? true : 'olderVersion' },
+    versionOf: (stored) => ({ token: stored.version_id, number: stored.version }),
+    load: (stored) => Promise.resolve(stored),
+  }
 }
 
-function VersionsBody({ projectId, document, canEdit, onSelectDoc }: DocumentVersionsProps) {
+/**
+ * The versions (open, compare, restore), fetched when mounted: the body of the document
+ * page's History dialog (DocumentCanvas/actions/DocumentActionsBar). A restore selects the
+ * restored version through `onSelectDoc`, which reloads the canvas on it.
+ */
+export default function DocumentVersions({ projectId, document, canEdit, onSelectDoc }: DocumentVersionsProps) {
   const { t } = useTranslation('projectDetail')
   const { data: versions, isLoading, isError } = useQuery({
-    queryKey: versionsKey(projectId, document.document_id),
+    queryKey: documentVersionsKey(projectId, document.document_id),
     queryFn: () => projectsApi.getDocumentVersions(projectId, document.document_id),
   })
   const restore = useVersionRestore(projectId, document.document_id, onSelectDoc)
@@ -168,27 +171,5 @@ function VersionsBody({ projectId, document, canEdit, onSelectDoc }: DocumentVer
         onCancel={() => setConfirming(null)}
       />
     </>
-  )
-}
-
-export default function DocumentVersions(props: DocumentVersionsProps) {
-  const { t } = useTranslation('projectDetail')
-  const [open, setOpen] = useState(false)
-  const panelId = useId()
-  return (
-    <section className="mt-4 border-t border-border pt-3">
-      <button type="button" className="btn btn-ghost btn-sm" aria-expanded={open} aria-controls={panelId}
-        onClick={() => setOpen((value) => !value)}>
-        {open ? <ChevronDown size={14} aria-hidden /> : <ChevronRight size={14} aria-hidden />}
-        <History size={14} aria-hidden />
-        {t('documents.versions.title')}
-      </button>
-      {open ? (
-        <div id={panelId} className="mt-2 space-y-2">
-          <p className="text-[12px] text-muted">{t('documents.versions.hint')}</p>
-          <VersionsBody {...props} />
-        </div>
-      ) : null}
-    </section>
   )
 }

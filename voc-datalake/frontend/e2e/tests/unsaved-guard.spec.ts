@@ -3,7 +3,7 @@
  * Save / Discard / Cancel), both roles where they can edit.
  *
  * Given an editor with a changed field, When the user leaves by a sidebar link,
- * the Back button, a `?tab=` switch that drops the draft, or closing the tab,
+ * the Back button, a tab switch that drops the draft, or closing the tab,
  * Then the same named dialog (or, for tab close, the browser's own prompt)
  * appears. Cancel stays with the edits; Discard leaves and sends nothing;
  * Save sends the PUT, then leaves.
@@ -97,7 +97,7 @@ test.describe('agent page (e2e-admin, e2e-owned agent)', () => {
     expect(await agentName(agent?.id ?? '')).toBe(agent?.name)
   })
 
-  test('F6-a3: a ?tab= switch that drops the draft asks; Escape is Cancel', async ({ page }) => {
+  test('F6-a3: a tab switch that drops the draft asks; Escape is Cancel', async ({ page }) => {
     await openAgentWithEdit(page)
     // Config tabs share the draft and switch freely…
     await page.getByRole('tab', { name: /Instructions/ }).click()
@@ -107,7 +107,7 @@ test.describe('agent page (e2e-admin, e2e-owned agent)', () => {
     await expectGuardButtons(page)
     await page.keyboard.press('Escape')
     await expect(guard(page)).toBeHidden()
-    await expect(page).toHaveURL(/tab=instructions/)
+    await expect(page).toHaveURL(/\/instructions(\?|$)/)
   })
 
   test('F6-a4: Save sends the PUT, then navigates', async ({ page }) => {
@@ -156,14 +156,15 @@ test.describe('admin settings (Cancel / Discard only, never saved)', () => {
   test('F6-s1: brand edits ask before leaving; nothing is written', async ({ page }, testInfo) => {
     test.skip(roleOf(testInfo) !== 'admin', '/admin is admin-only')
     const writes = recordWrites(page)
-    await page.goto(site('/admin'))
+    // Administration → General: the brand card's unsaved edit (`/admin` opens General, 7.59.00).
+    await page.goto(site('/admin/general'))
     const brand = page.getByLabel('Brand Name')
     await expect(brand).toBeVisible()
     await brand.fill(`${await brand.inputValue()} e2e-unsaved`)
     await sidebarHome(page).click()
     await expectGuardButtons(page)
     await guard(page).getByRole('button', { name: 'Cancel', exact: true }).click()
-    await expect(page).toHaveURL(/\/admin/)
+    await expect(page).toHaveURL(/\/admin\/general$/)
     await sidebarHome(page).click()
     await guard(page).getByRole('button', { name: 'Discard', exact: true }).click()
     await expect(page).toHaveURL(/\/$/)
@@ -174,7 +175,7 @@ test.describe('admin settings (Cancel / Discard only, never saved)', () => {
 test.describe('account objectives (both roles, Cancel / Discard only)', () => {
   test('F6-o1: an unsaved objective asks before leaving; nothing is written', async ({ page }) => {
     const writes = recordWrites(page)
-    await page.goto(site('/account?tab=objectives'))
+    await page.goto(site('/account/objectives'))
     await settle(page)
     await page.getByRole('button', { name: 'Add objective' }).click()
     // A blank objective is dropped from the save body (myContextBody), so it is not dirty: type a title.

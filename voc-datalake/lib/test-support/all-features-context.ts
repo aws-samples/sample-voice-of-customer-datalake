@@ -2,11 +2,15 @@
  * Test support: synth context with every context-gated feature on.
  *
  * The default synth leaves out the inbound-email intake, participant email + the board pool, the
- * verification fixture provider, a model pin and Bedrock model access (data protection is on by default since
- * 5.74.00; this shape sets it explicitly). A template gate that
+ * verification fixture provider, a model pin and Bedrock model access (the engineering agents, the voice personas'
+ * relay in the synth's Region and the hard delete are in it by default; this shape names the first two explicitly)
+ * (data protection is on by default since 5.74.00; this shape sets it explicitly). A template gate that
  * reads only the default shape never sees those resources, so suites that judge the WHOLE app (the nag
  * suppression audit, the template gates) synthesize this shape as well. It mirrors the audit synth's
  * GATED_CONTEXT (scripts/audit/py_assembly.py) plus data protection.
+ *
+ * The hard delete (on by default, lib/utils/workspace-hard-delete.ts) is named explicitly by the suites that judge
+ * the whole app, with this shape, through the harness's option (lib/test-support/synth-app.ts `HARD_DELETE_BUILD`).
  *
  * Every feature here is FREE when idle. The opt-in fixed costs (`snapStart`, `enableWaf`, `performanceTier`) are
  * deliberately left out: lib/fixed-cost-guard.test.ts requires this shape to have no fixed cost, and synthesizes each
@@ -18,10 +22,14 @@
  */
 export const ALL_FEATURES_CONTEXT: Readonly<Record<string, unknown>> = {
   enableVerificationFixtureProvider: true,
+  engineeringAgents: true,
   defaultModelId: 'global.anthropic.claude-sonnet-5-5',
   inboundEmailDomain: 'voc.example.com',
   emailFrom: 'noreply@voc.example.com',
   protectData: true,
+  // The voice personas' relay (7.69.00, lib/stacks/voice-relay.ts): an AgentCore Runtime billed per session only.
+  // Not in the audit synth's GATED_CONTEXT, whose eu scope and Region refuse it (lib/utils/voice-personas.ts).
+  voicePersonas: true,
   anthropicUseCase: {
     companyName: 'Example Air', companyWebsite: 'https://example.com', intendedUsers: '0',
     industryOption: 'Technology', useCases: 'Nag suppression audit synth.', otherIndustryOption: '',

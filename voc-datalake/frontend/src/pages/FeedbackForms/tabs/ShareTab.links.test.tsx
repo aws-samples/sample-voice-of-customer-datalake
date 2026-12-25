@@ -1,5 +1,5 @@
 /**
- * Share's link builder and link checks: a value for each hidden field goes into the link and the embeds, a
+ * Share's link builder and link checks (7.61.00): a value for each hidden field goes into the link and the embeds, a
  * hidden field the form's texts recall that the link leaves empty is warned about (and no longer once filled, nor a
  * field no text recalls), and a link that never filled a hidden field is said, with the way to Hidden fields.
  */

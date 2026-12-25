@@ -68,3 +68,23 @@ describe('importHistoryApi', () => {
     expect(fetchApi).toHaveBeenCalledWith('/scrapers/manual/history/run%201%2F2', undefined)
   })
 })
+
+
+describe('useRefreshImportHistory (7.614.00)', () => {
+  it('marks every page and run of the import history stale, and nothing else', async () => {
+    const { renderHook } = await import('@testing-library/react')
+    const { createQueryWrapper, createTestQueryClient } = await import('@test/query-client')
+    const { importHistoryKey, importRunKey, useRefreshImportHistory } = await import('./importHistoryApi')
+    const client = createTestQueryClient()
+    client.setQueryData(importHistoryKey(), { runs: [] })
+    client.setQueryData(importRunKey('run_1'), { run: RUN })
+    client.setQueryData(['feedback'], [])
+    const { result } = renderHook(() => useRefreshImportHistory(), { wrapper: createQueryWrapper(client) })
+
+    result.current()
+
+    const stale = (key: readonly unknown[]) => client.getQueryState(key)?.isInvalidated
+    expect([stale(importHistoryKey()), stale(importRunKey('run_1')), stale(['feedback'])])
+      .toStrictEqual([true, true, false])
+  })
+})

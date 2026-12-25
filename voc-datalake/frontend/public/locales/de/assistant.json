@@ -8,6 +8,7 @@
   },
   "panel": {
     "title": "Assistent",
+    "editing": "Bearbeitung: {{title}}",
     "using": "Kontext: {{context}}",
     "newChat": "Neuer Chat",
     "sessions": "Frühere Unterhaltungen",
@@ -38,7 +39,7 @@
     "settings": "Einstellungen",
     "admin": "Administration",
     "memory": "Gedächtnis",
-    "agents": "Autonome Agenten",
+    "agents": "Agenten-Orchestrierung",
     "agent": "Agent",
     "workflow": "Workflow",
     "company": "Unternehmen",
@@ -52,6 +53,8 @@
     "toolSteps": "Ausgeführte Schritte",
     "feedbackSources": "Zugehöriges Feedback",
     "webSources": "Webquellen",
+    "librarySources": "Verwendete Bibliotheksdokumente",
+    "openLibraryItem": "{{name}} ({{marker}}) in der Bibliothek öffnen",
     "personaAnswers": "Antworten der Personas",
     "toolGroupRunning_other": "{{count, number}} Quellen werden geprüft…",
     "toolGroupRunning_one": "{{count, number}} Quelle wird geprüft…",
@@ -68,9 +71,7 @@
       "saving": "Wird gespeichert…",
       "saved": "In Dokumenten gespeichert",
       "error": "Speichern fehlgeschlagen – erneut versuchen"
-    },
-    "librarySources": "Verwendete Bibliotheksdokumente",
-    "openLibraryItem": "{{name}} ({{marker}}) in der Bibliothek öffnen"
+    }
   },
   "toolStatus": {
     "streaming": "wird vorbereitet",
@@ -112,7 +113,9 @@
   "errors": {
     "streamClosed": "Die Verbindung wurde vor dem Ende der Antwort getrennt. Bitte versuchen Sie es erneut.",
     "generic": "Etwas ist schiefgelaufen: {{message}}",
-    "followTimeout": "Die Antwort dauert länger als erwartet. Öffnen Sie diese Unterhaltung später erneut, um sie zu sehen."
+    "followTimeout": "Die Antwort dauert länger als erwartet. Öffnen Sie diese Unterhaltung später erneut, um sie zu sehen.",
+    "modelUnavailable": "Derzeit kann kein KI-Modell den Assistenten ausführen. Ein Administrator kann unter Administration → KI-Modelle prüfen, welche Modelle diese Bereitstellung aufrufen kann.",
+    "openAiModels": "KI-Modelle öffnen"
   },
   "export": {
     "user": "Sie",
@@ -124,6 +127,11 @@
     "loading": "Unterhaltungen werden geladen",
     "error": "Unterhaltungen konnten nicht geladen werden.",
     "empty": "Noch keine gespeicherten Unterhaltungen.",
+    "notSavedHere": "Unterhaltungen werden hier nicht gespeichert: Sie sind kein Mitglied dieses Arbeitsbereichs. Fügen Sie sich als Mitglied hinzu, um sie zu behalten.",
+    "beforeWorkspaces": "Unterhaltungen von vor den Arbeitsbereichen",
+    "beforeWorkspacesHint": "Nur lesen: vor diesem Arbeitsbereich gespeichert; neue Unterhaltungen bleiben hier.",
+    "beforeWorkspacesEmpty": "Keine.",
+    "beforeWorkspacesTranscript": "Unterhaltung",
     "untitled": "Unbenannte Unterhaltung",
     "deleteConfirmTitle": "„{{title}}“ löschen?",
     "deleteConfirmMessage": "Die Unterhaltung und ihre Nachrichten werden endgültig gelöscht. Das lässt sich nicht rückgängig machen.",
@@ -242,6 +250,10 @@
     "planApproval": {
       "title": "Ein Planschritt braucht Ihre Freigabe",
       "body": "Ein laufender Plan wartet darauf, dass Sie einen Schritt freigeben."
+    },
+    "planRetry": {
+      "title": "Ein Planschritt ist fehlgeschlagen",
+      "body": "Wiederholen Sie ihn oder lassen Sie den Plan ohne ihn weiterlaufen."
     }
   },
   "plan": {
@@ -258,6 +270,16 @@
       "destructive": "Dadurch werden Daten dauerhaft gelöscht; das lässt sich nicht rückgängig machen.",
       "approve": "Schritt freigeben",
       "decline": "Schritt ablehnen"
+    },
+    "retry": {
+      "title": "Dieser Schritt ist fehlgeschlagen. Erneut ausführen?",
+      "body": "Er läuft noch einmal mit diesen Argumenten. Schlägt er wieder fehl, werden die Schritte übersprungen, die ihn brauchen.",
+      "fields": "Was der Schritt erneut ausführt",
+      "bodyPlanned": "Er läuft noch einmal so, wie der Plan ihn vorsieht: Was der Assistent dafür schreibt, wird neu geschrieben. Schlägt er wieder fehl, werden die Schritte übersprungen, die ihn brauchen.",
+      "fieldsPlanned": "Der Schritt im Plan",
+      "mayHaveWritten": "Hat er vor dem Fehler schon etwas geschrieben, schreibt eine Wiederholung es erneut. Prüfen Sie das zuerst.",
+      "approve": "Schritt wiederholen",
+      "decline": "Nicht wiederholen"
     },
     "stepStatus": {
       "pending": "Ausstehend",
@@ -282,11 +304,19 @@
   },
   "mentions": {
     "placeholder": "Fragen Sie zu diesem Projekt. @ für eine Persona, # für ein Dokument…",
+    "placeholderLibrary": "Fragen Sie zu Ihrem Feedback, Ihren Projekten oder dieser Seite. Tippen Sie # für ein Bibliotheksdokument…",
     "allLabel": "Alle Personas",
     "allHint": "alle Personas antworten",
     "heading": {
       "persona": "Personas",
       "document": "Dokumente"
+    },
+    "sections": {
+      "prd": "PRD",
+      "prfaq": "PR/FAQ",
+      "prototypes": "Prototypen",
+      "documents": "Dokumente",
+      "library": "Bibliothek"
     },
     "limit": {
       "persona": "Höchstens {{max, number}} Personas pro Nachricht.",
@@ -294,6 +324,7 @@
       "library": "Höchstens {{max, number}} Bibliotheksdokumente pro Nachricht."
     },
     "loading": "Projekt wird geladen…",
+    "loadingLibrary": "Bibliothek wird geladen…",
     "empty": {
       "persona": "Keine passende Persona.",
       "document": "Kein passendes Dokument.",
@@ -305,14 +336,9 @@
     "remove": "{{name}} entfernen",
     "insertPersona": "Persona erwähnen",
     "insertDocument": "Dokument markieren",
-    "allCapped": "@all fragt die ersten {{max, number}} von {{total, number}} Personas: {{names}}.",
-    "placeholderLibrary": "Fragen Sie zu Ihrem Feedback, Ihren Projekten oder dieser Seite. Tippen Sie # für ein Bibliotheksdokument…",
-    "sections": {
-      "library": "Bibliothek"
-    },
-    "loadingLibrary": "Bibliothek wird geladen…",
     "insertLibrary": "Ein Bibliotheksdokument erwähnen",
-    "largeItem": "{{name}} ist groß: etwa {{tokens, number}} Tokens bei jedem Senden."
+    "largeItem": "{{name}} ist groß: etwa {{tokens, number}} Tokens bei jedem Senden.",
+    "allCapped": "@all fragt die ersten {{max, number}} von {{total, number}} Personas: {{names}}."
   },
   "scope": {
     "title": "Feedback-Umfang",
@@ -351,5 +377,35 @@
     "urgentOnly": "Nur dringende",
     "categories": "Kategorien",
     "noCategories": "Keine Kategorien in diesem Zeitraum."
+  },
+  "focusGroup": {
+    "round": "Runde {{round, number}}",
+    "moderator": "Moderation",
+    "citation": "Bewertung {{index, number}}",
+    "openCitation": "Zitierte Bewertung {{index, number}} öffnen",
+    "synthetic": "Synthetisch",
+    "stoppedNote": "Vor dem Ende angehalten: Die bisherigen Antworten sind alles, ohne Synthese.",
+    "missingPersonas_one": "{{count, number}} gewählte Persona ist nicht mehr in diesem Projekt.",
+    "missingPersonas_other": "{{count, number}} gewählte Personas sind nicht mehr in diesem Projekt.",
+    "referenceOnly": "Die Personas sind synthetisch: Behandeln Sie ihre Aussagen als Hypothesen zum Prüfen. Eine gespeicherte Fokusgruppe ist eine Referenz, nie ein Beleg; nur die zitierten Bewertungen sind Kundenfeedback.",
+    "synthesis": {
+      "title": "Synthese der Fokusgruppe",
+      "agreements": "Übereinstimmungen",
+      "disagreements": "Meinungsverschiedenheiten",
+      "openQuestions": "Offene Fragen",
+      "unavailable": "Die Synthese konnte nicht geschrieben werden; die Antworten oben sind die ganze Fokusgruppe."
+    },
+    "save": {
+      "idle": "Fokusgruppe speichern",
+      "saving": "Wird gespeichert…",
+      "saved": "In Dokumenten gespeichert",
+      "error": "Speichern fehlgeschlagen – erneut versuchen"
+    },
+    "document": {
+      "title": "Fokusgruppe: {{topic}} – {{date}}",
+      "heading": "Fokusgruppe: {{topic}}",
+      "banner": "Synthetisch: Jede Aussage unten stammt von einer Persona, eine Hypothese zum Prüfen, nie Kundenfeedback. Die zitierten Bewertungen sind echt.",
+      "cited": "Zitierte Bewertungen"
+    }
   }
 }

@@ -1,0 +1,275 @@
+{
+  "editor": {
+    "placeholder": "输入内容，或键入 / 选择块",
+    "task": "已完成",
+    "slash": {
+      "label": "块",
+      "empty": "没有与“{{query}}”匹配的块"
+    },
+    "blocks": {
+      "paragraph": "文本",
+      "heading1": "标题 1",
+      "heading2": "标题 2",
+      "heading3": "标题 3",
+      "bulletList": "项目符号列表",
+      "orderedList": "编号列表",
+      "taskList": "待办事项列表",
+      "blockquote": "引用",
+      "callout": "标注",
+      "codeBlock": "代码",
+      "table": "表格",
+      "divider": "分隔线",
+      "image": "图片"
+    },
+    "callout": {
+      "note": "注释",
+      "tip": "提示",
+      "important": "重要",
+      "warning": "警告",
+      "caution": "注意"
+    },
+    "format": {
+      "toolbar": "文本格式",
+      "bold": "粗体",
+      "italic": "斜体",
+      "strike": "删除线",
+      "code": "行内代码",
+      "link": "链接",
+      "turnInto": "转换为",
+      "comment": "评论"
+    },
+    "link": {
+      "title": "链接",
+      "url": "链接地址",
+      "placeholder": "https://… 或 /路径",
+      "apply": "应用",
+      "remove": "移除链接",
+      "cancel": "取消",
+      "invalid": "请使用网址（https://…）、电子邮件地址或本应用中的路径（/…）。"
+    },
+    "image": {
+      "title": "插入图片",
+      "url": "图片地址",
+      "alt": "替代文本",
+      "altHint": "为看不到图片的人描述这张图片。",
+      "insert": "插入",
+      "cancel": "取消",
+      "invalidUrl": "请使用网址（https://…）或本应用中的路径（/…）。",
+      "altRequired": "请添加替代文本：看不到图片的人将获得这段文字。"
+    },
+    "handle": {
+      "label": "拖动以移动该块，或点击打开其菜单",
+      "menu": "块操作",
+      "moveUp": "上移",
+      "moveDown": "下移",
+      "turnInto": "转换为",
+      "duplicate": "复制",
+      "delete": "删除",
+      "back": "返回"
+    }
+  },
+  "page": {
+    "loading": "正在加载文档…",
+    "titleLabel": "文档标题",
+    "contents": "目录",
+    "evidence": "依据",
+    "evidenceEmpty": "此文档没有记录任何评价或功能需求。",
+    "showAll": "全部显示（{{n, number}}）",
+    "featureRequests": "功能需求",
+    "titleHint": "点击即可重命名。按 Enter 保存，按 Escape 取消。",
+    "titleRequired": "文档需要一个名称。"
+  },
+  "comments": {
+    "hint": "要评论某段文字，请选中它并按“评论”，或按 Ctrl+Alt+M（Mac 上为 ⌘⌥M）。",
+    "draftOpen": "请先完成或取消正在撰写的评论。",
+    "selectFirst": "请先选中文档中的一段文字（最多 500 个字符），然后再评论。",
+    "tabs": {
+      "label": "评论和依据",
+      "comments": "评论",
+      "evidence": "依据"
+    }
+  },
+  "actions": {
+    "assistant": {
+      "added": "已添加",
+      "banner": "助手建议修改此文档",
+      "diffLabel": "建议的修改",
+      "draftNote": "你有未保存的更改。建议与已保存的版本进行比较，批准后将在该版本之上保存一个新版本。",
+      "hide": "隐藏修改",
+      "newTitle": "新标题：{{title}}",
+      "noChanges": "建议与已保存的文本相同。",
+      "otherVersion": "针对 v{{proposed}} 提出；此页面显示的是 v{{current}}。",
+      "removed": "已删除",
+      "replacesSince": "批准后，该建议将保存为下一个版本，并替换自 v{{proposed}} 以来所做的更改（这些更改仍保留在历史记录中）。下方的更改是与此页面的对比。",
+      "review": "查看",
+      "stats": "添加的块：{{added, number}} · 删除：{{removed, number}}",
+      "tooLarge": "内容太长，无法逐块比较。完整建议：",
+      "unchanged": "未更改的块：{{count, number}}"
+    },
+    "discard": "放弃",
+    "discardHint": "放弃你的更改并返回已保存的版本",
+    "exportSavedHint": "导出使用已保存的版本。请先保存以包含你的更改。",
+    "history": "历史记录",
+    "save": "保存",
+    "saveHint": "保存新版本（Ctrl+S 或 ⌘S）",
+    "status": {
+      "saved": "已保存 · {{version}} · {{when}}",
+      "savedNoVersion": "已保存 · {{when}}",
+      "saving": "正在保存…",
+      "unsaved": "未保存的更改"
+    },
+    "toolbarLabel": "文档操作"
+  },
+  "focus": {
+    "announce": "全屏。按 Esc 键退出。",
+    "button": "全屏",
+    "hint": "全屏（Ctrl+Shift+F 或 ⌘⇧F）"
+  },
+  "menu": {
+    "commentsHeading": "未解决的评论",
+    "includeComments": "包含未解决的评论",
+    "saved": "已保存",
+    "trigger": "文档",
+    "wholeDocument": "针对整个文档",
+    "rename": "重命名"
+  },
+  "menubar": {
+    "label": "文档菜单",
+    "edit": "编辑",
+    "format": "格式",
+    "insert": "插入",
+    "review": "评审",
+    "view": "视图",
+    "undo": "撤销",
+    "redo": "重做",
+    "link": "链接…",
+    "image": "图片…",
+    "comments": "评论",
+    "fullWidth": "全宽",
+    "commentsButton_one": "评论，{{count, number}} 条未解决",
+    "commentsButton_other": "评论，{{count, number}} 条未解决",
+    "commentsHint": "显示或隐藏评论"
+  },
+  "meta": {
+    "label": "文档详情",
+    "author": "作者：{{name}}",
+    "owner": "所有者：{{name}}",
+    "edited": "编辑于 {{when}}",
+    "words_one": "{{count, number}} 个字词",
+    "words_other": "{{count, number}} 个字词",
+    "minutes_one": "阅读约 {{count, number}} 分钟",
+    "minutes_other": "阅读约 {{count, number}} 分钟",
+    "wordsAndMinutes": "{{words}} · {{minutes}}"
+  },
+  "toolbar": {
+    "label": "文档工具",
+    "more": "更多工具",
+    "share": "共享",
+    "aiReview": "用户画像评审",
+    "aiRewrite": "根据评论改写",
+    "addPersonas": "添加用户画像",
+    "addPersonasHint": "此项目和公司都还没有用户画像。请打开“用户角色”标签页添加，然后请它们评审。",
+    "addPersonasNote": "此项目和公司库中都没有用户画像",
+    "companyPersonasHint": "此项目没有自己的用户画像：公司最多 6 个用户画像会阅读此版本，并引用原文留下评论。它们从不修改文档。每个用户画像需调用一次模型。",
+    "companyPersonasNote": "由公司的用户画像评审（此项目没有用户画像）",
+    "historyHint": "此文档的所有版本：打开、比较或恢复",
+    "contentsHint": "显示或隐藏目录",
+    "fullWidthHint": "让文本占满整个宽度",
+    "version": "版本 {{version}}",
+    "versionHint": "阅读较早的版本",
+    "versionsLoading": "正在加载版本…",
+    "latest": "最新"
+  },
+  "versions": {
+    "bannerLabel": "较早的版本",
+    "viewing": "正在查看 {{version}}（共 {{latest}}）",
+    "viewingOne": "正在查看 {{version}}",
+    "readOnly": "只读",
+    "backToLatest": "回到最新版本",
+    "announce": "正在以只读方式显示较早的版本 {{version}}。",
+    "number": "v{{number}}",
+    "restore": "恢复",
+    "restoreNamed": "恢复 {{version}}"
+  },
+  "view": {
+    "label": "文本显示方式",
+    "rendered": "渲染",
+    "source": "源文本",
+    "sourceOf": "{{title}} 的源文本"
+  },
+  "code": {
+    "wrap": "自动换行",
+    "copy": "复制",
+    "copied": "已复制",
+    "lines": "行数：{{n, number}}"
+  },
+  "count": {
+    "chars": "字符数：{{n, number}} / {{max, number}}",
+    "lines": "行数：{{n, number}} / {{max, number}}",
+    "over": {
+      "chars": "过长：请缩短后再保存。",
+      "lines": "行数过多：请缩短后再保存。"
+    }
+  },
+  "prompt": {
+    "asWritten": "按原文发送给模型。"
+  },
+  "properties": {
+    "label": "属性"
+  },
+  "diff": {
+    "lines": {
+      "stats": "新增 {{added, number}} 行，删除 {{removed, number}} 行",
+      "unchanged": "… {{n, number}} 行未更改 …",
+      "same": "未更改：",
+      "add": "新增：",
+      "del": "删除：",
+      "tooLarge": "文档过大，无法逐行比较。显示每个版本的开头部分。",
+      "label": "文档更改"
+    }
+  },
+  "readOnly": {
+    "viewer": "您可以阅读并发表评论。",
+    "olderVersion": "较早的版本，只读。",
+    "managedByTemplate": "来自模板。它随版本发布在 templates/orchestration 中更改。",
+    "decided": "已接受。已接受的版本不会再更改。",
+    "rejected": "已拒绝。已拒绝的版本不会更改，代理也不会读取它。",
+    "proposalOnly": "对此的更改需先提议，再由管理员接受。",
+    "editedElsewhere": "此内容在其他位置编辑。"
+  },
+  "conflict": {
+    "merge": "比较并合并",
+    "mergeTitle": "将最新版本合并到您的草稿",
+    "mergeIntro": "仍适用于您草稿的更改已勾选。在您保存之前不会保存任何内容。",
+    "take": "采用此更改",
+    "status": {
+      "applies": "可应用于草稿",
+      "already": "草稿中已有",
+      "conflict": "与草稿冲突：保留您的内容"
+    },
+    "before": "之前",
+    "theirs": "最新版本中",
+    "tooLarge": "内容过长，无法逐块比较。请加载最新版本，或仍然保存您的版本。",
+    "nothing": "最新版本没有草稿中尚未包含的更改。",
+    "cancel": "取消",
+    "takeChosen": "合并到我的草稿",
+    "title": "在此期间，有人保存了此文档的更新版本。",
+    "loadLatest": "加载最新版本",
+    "saveAnyway": "仍然保存我的修改"
+  },
+  "surface": {
+    "loading": "正在加载文档…",
+    "empty": "尚未撰写任何内容。"
+  },
+  "save": {
+    "saved": "已保存",
+    "refused": "服务器未保存。未保存任何内容，您的草稿已保留。"
+  },
+  "panel": {
+    "openFull": "打开完整页面"
+  },
+  "live": {
+    "newer": "有更新的版本：{{version}}。",
+    "show": "显示 {{version}}"
+  }
+}

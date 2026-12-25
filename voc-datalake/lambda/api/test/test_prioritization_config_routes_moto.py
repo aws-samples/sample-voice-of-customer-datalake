@@ -123,6 +123,16 @@ class TestSavingTheSetup:
         assert (status, body['config_version'], body['updated_by']) == (200, 1, 'alice-name')
         assert [(a['id'], a['archived']) for a in body['axes'][-2:]] == [('value', False), ('effort', False)]
 
+    def test_the_setup_keeps_its_editor_s_sub_for_an_erasure_and_never_shows_it(self, tables, lambda_context):
+        """The label is a display name; an erasure matches the editor by the sub kept beside it (the ballots'
+        subject), so a colleague of the same name is never taken for them. No reader is shown the sub."""
+        _put_setup(tables, lambda_context, _value_effort(tables, lambda_context))
+        stored = tables[0].get_item(Key={'pk': PARTITION, 'sk': 'CONFIG'})['Item']
+        assert (stored['updated_by'], stored['updated_by_sub']) == ('alice-name', 'alice')
+        for path in ('/projects/prioritization/config', '/projects/prioritization'):
+            _, body = _call(tables, lambda_context, 'GET', path, admin=False, subject='bob')
+            assert 'alice' not in json.dumps(body).replace('alice-name', '')
+
     def test_the_saved_setup_is_what_every_reader_gets(self, tables, lambda_context):
         _put_setup(tables, lambda_context, _value_effort(tables, lambda_context))
         _, body = _call(tables, lambda_context, 'GET', '/projects/prioritization', admin=False, subject='bob')

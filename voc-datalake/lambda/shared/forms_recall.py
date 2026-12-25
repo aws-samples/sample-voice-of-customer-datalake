@@ -13,12 +13,12 @@ BEFORE the text (the welcome has none before it; an ending has every question). 
 multiple choice, a consent or a matrix answer, and never in an option label, a button, a placeholder or an address.
 
 Before a form goes (or stays) live, ``unresolved_placeholders`` lists every ``{{…}}`` respondents would see as it is
-written (the handler's 409 ``unresolved_placeholder``, the one rule: a draft's save is never refused for
+written (the handler's 409 ``unresolved_placeholder``, the one rule since 7.63.00: a draft's save is never refused for
 one): a recall text's placeholder that names nothing (``recall_unknown``), a question at or after the text
 (``recall_not_before``) or one whose answer is never recalled (``recall_type``), and any placeholder in a text where
 recall never works.
 ``shown_as_ids`` is how the server shows a text with placeholders to a reader of its results (a CSV header, an item's
-text): ``[id]``, never a respondent's value.
+text): ``[id]``, never a respondent's value. How a respondent sees a text is the widget's alone (the cases' ``render``).
 
 Pure: no AWS client, no I/O.
 """
@@ -85,11 +85,18 @@ def _texts(value: object) -> Iterator[tuple[str, str]]:
                 yield str(locale), text
 
 
+def _shown(part: object) -> bool:
+    """Whether a part that can be switched off (the welcome, a choice's Other or None row) is on: one that is off is
+    never shown, so its texts never block a publish (7.66.00)."""
+    return isinstance(part, Mapping) and part.get('enabled') is True
+
+
 def recall_texts(definition: Mapping[str, Any]) -> Iterator[tuple[str, int, Mapping[str, Any]]]:
-    """Each recall text: ``(where, before, i18n)``, ``before`` the number of questions placed before it."""
+    """Each recall text respondents can be shown: ``(where, before, i18n)``, ``before`` the number of questions placed
+    before it (a welcome that is off has none)."""
     questions = [q for q in definition.get('questions') or [] if isinstance(q, Mapping)]
     welcome = definition.get('welcome')
-    if isinstance(welcome, Mapping):
+    if isinstance(welcome, Mapping) and _shown(welcome):
         for key in _WELCOME_RECALL:
             yield f'welcome.{key}', 0, welcome.get(key) or {}
     for index, question in enumerate(questions):
@@ -102,13 +109,13 @@ def recall_texts(definition: Mapping[str, Any]) -> Iterator[tuple[str, int, Mapp
 
 
 def _question_other_texts(at: str, question: Mapping[str, Any]) -> Iterator[tuple[str, object]]:
-    """A question's texts where recall never works: its button, labels and placeholders, the Other and None rows, its
-    options, rows and columns, and its call to action."""
+    """A question's texts where recall never works: its button, labels and placeholders, the Other and None rows (when
+    on), its options, rows and columns, and its call to action."""
     for key in _QUESTION_OTHER:
         yield f'{at}.{key}', question.get(key)
     for toggle in ('other', 'none'):
         row = question.get(toggle)
-        if isinstance(row, Mapping):
+        if isinstance(row, Mapping) and _shown(row):
             yield f'{at}.{toggle}.label', row.get('label')
             yield f'{at}.{toggle}.placeholder', row.get('placeholder')
     for listed in _LISTS:
@@ -124,7 +131,7 @@ def _question_other_texts(at: str, question: Mapping[str, Any]) -> Iterator[tupl
 def _other_texts(definition: Mapping[str, Any]) -> Iterator[tuple[str, object]]:
     """Every other text respondents can be shown (``(where, I18nText or address)``): never a recall text."""
     welcome = definition.get('welcome')
-    if isinstance(welcome, Mapping):
+    if isinstance(welcome, Mapping) and _shown(welcome):
         yield 'welcome.button_label', welcome.get('button_label')
     for index, question in enumerate(definition.get('questions') or []):
         if isinstance(question, Mapping):

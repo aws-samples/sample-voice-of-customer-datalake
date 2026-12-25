@@ -18,16 +18,17 @@ import {
 } from '../contract.js';
 import type { AssistantRunContext, AssistantToolset, FeedbackSource, LibrarySourceRef, WebSourceRef } from '../types.js';
 import type { ConverseStreamParams } from '../../bedrock/converse-stream.js';
+import type { Verdicts } from '../../bedrock/model-pick.js';
 import type { TurnState } from '../../bedrock/stream-processor.js';
 import {
-  fallbackChain,
+  checkedChain,
   fallbackReason,
   isModelUnavailable,
   markUnavailable,
   orderForAttempt,
   recordFallback,
 } from '../../bedrock/model-fallback.js';
-import { profileForGroups } from '../../bedrock/model-profile.js';
+import { WorkspaceNotFoundError, workspaceStillLive } from '../session/workspace-member.js';
 import { events, type Emitter } from './emitter.js';
 import { encodeReasoning } from './reasoning.js';
 import { runToolCalls, type PendingApproval } from './tool-calls.js';
@@ -57,6 +58,8 @@ export interface LoopInput {
   systemPrompt: string;
   systemSuffix: string;
   modelId: string;
+  /** The model check's verdicts (run.ts): the capacity walk takes only usable models. Undefined: every model. */
+  verdicts: Verdicts;
   ctx: AssistantRunContext;
   emitter: Emitter;
   now: () => Date;
@@ -202,9 +205,8 @@ function switchModel(input: LoopInput, models: ModelSelection, modelId: string):
  * model fails, the first model's error is thrown.
  */
 async function runTurn(request: TurnRequest, allowFallback: boolean, models: ModelSelection): Promise<TurnOutcome> {
-  // The e2e profile (bedrock/model-profile.ts) keeps the fallback on its own models.
-  const profile = profileForGroups(request.input.ctx.claims['cognito:groups']);
-  const ordered = orderForAttempt(fallbackChain(models.modelId, profile));
+  // (the chat is not profiled, the owner 2026-12-04: an e2e user's chat falls back as anyone's does)
+  const ordered = orderForAttempt(checkedChain(models.modelId, request.input.verdicts));
   const head = ordered.at(0) ?? models.modelId;
   if (head !== models.modelId) recordFallback(models.modelId, head, 'cooldown');
   const failures: Error[] = [];
@@ -222,7 +224,8 @@ async function runTurn(request: TurnRequest, allowFallback: boolean, models: Mod
       if (next !== undefined) recordFallback(modelId, next, fallbackReason(err));
     }
   }
-  // The chain always holds the configured model, so the loop ran at least once and recorded a failure.
+  // The chain always holds the configured model (run.ts starts the run on the checked walk's first model, so the
+  // checked chain from it is never empty and starts with it), so the loop ran at least once and recorded a failure.
   throw failures.at(0) ?? new EmptyModelChainError(models.modelId);
 }
 
@@ -249,6 +252,14 @@ function emitNotice(emitter: Emitter, text: string): void {
 }
 
 /**
+ * Before a tool round reads anything: a workspace no longer `active` (deleted while the run runs) ends the run with
+ * the one 404, as its start would have (7.615.00); a failed read ends it with its own error, never a round unchecked.
+ */
+async function assertWorkspaceLive(ctx: AssistantRunContext): Promise<void> {
+  if (!await workspaceStillLive(ctx)) throw new WorkspaceNotFoundError();
+}
+
+/**
  * One Bedrock turn plus its tool calls. Mutates `result` (usage, sources, outcome).
  * Returns the next turn's messages, or null when the run is done.
  */
@@ -263,6 +274,7 @@ async function runRound(input: LoopInput, messages: Message[], round: number, re
   const encrypted = encodeReasoning(state.content);
   if (encrypted) input.emitter.emit(events.reasoningEncrypted(messageId, encrypted));
 
+  await assertWorkspaceLive(input.ctx);
   const toolRound = await runToolCalls(state.toolUses, input.toolset, input.ctx, input.emitter, messageId);
   result.sources.push(...toolRound.sources);
   result.webSources.push(...toolRound.webSources);

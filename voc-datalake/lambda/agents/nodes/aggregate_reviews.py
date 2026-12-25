@@ -17,7 +17,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from agents import context_blocks, principal
+from agents import context_blocks, principal, store
 from agents.nodes.base import DEFAULT_REVIEW_DAYS, NodeContext, NodeFailure, done, scope_categories
 from shared.display_labels import humanize_id
 from shared.prompt_labels import PromptLabels
@@ -148,7 +148,8 @@ def start(ctx: NodeContext) -> dict:
     if not reviews:
         return done(ctx, f'No reviews in scope in the last {days} days; nothing to do.', halt=True)
     selected = reviews[:MAX_REVIEWS_IN_PROMPT]
-    labels = load_prompt_labels(get_aggregates_table())  # names for the prompt; ids stay in the answer
+    # names for the prompt (the run's own scope's, W1); ids stay in the answer
+    labels = load_prompt_labels(get_aggregates_table(), workspace=store.bound_scope())
     memory_query = ' '.join(
         str(r.get('problem_summary') or r.get('original_text') or '')[:200] for r in selected[:10]
     )

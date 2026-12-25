@@ -64,10 +64,19 @@ describe('-c protectData=false: customer data kept while the platform runs, dele
     expect(byConstructId('AWS::DynamoDB::Table', id).Properties.DeletionProtectionEnabled).toBeUndefined();
   });
 
-  // Every table, the idempotency cache included (cdk-nag DDB3; PITR bills by size, no fixed cost).
-  it.each(ALL_TABLES)('keeps point-in-time recovery on %s', (id) => {
+  // Every table but the idempotency cache (cdk-nag DDB3; PITR bills by size, no fixed cost).
+  it.each(ALL_TABLES.filter((id) => id !== 'IdempotencyTable'))('keeps point-in-time recovery on %s', (id) => {
     expect(byConstructId('AWS::DynamoDB::Table', id).Properties.PointInTimeRecoverySpecification)
       .toStrictEqual({ PointInTimeRecoveryEnabled: true });
+  });
+
+  // (7.604.00, the owner's (d) (3)) a one-hour cache never restored: its backups would keep erased data (D5).
+  it('keeps no point-in-time recovery on the idempotency cache, acknowledged by its reason', () => {
+    expect(byConstructId('AWS::DynamoDB::Table', 'IdempotencyTable').Properties.PointInTimeRecoverySpecification)
+      .toStrictEqual({ PointInTimeRecoveryEnabled: false });
+    const off = Object.values(template.findResources('AWS::DynamoDB::Table'))
+      .filter((table) => table.Properties.PointInTimeRecoverySpecification?.PointInTimeRecoveryEnabled === false);
+    expect(off).toHaveLength(1);
   });
 
   it('deletes the raw-data bucket with the stack, emptying it first', () => {

@@ -278,7 +278,7 @@ class TestFeedback:
     def test_the_query_defaults(self, world):
         _run(use_feedback=True)
         world.query_feedback.assert_called_once_with(
-            world.feedback, days=30, sources=None, categories=None, limit=100, category_scope=None,
+            world.feedback, days=30, sources=None, categories=None, limit=100, category_scope=None, workspace=None,
         )
         assert _derivation(world)['feedback_count'] == 0
         assert f'{TWO_DOCS_BLOCK}\n\nCreate a new' in _prompt(world)
@@ -288,7 +288,7 @@ class TestFeedback:
              category_scope={'all': False, 'categories': ['billing']})
         world.query_feedback.assert_called_once_with(
             world.feedback, days=7, sources=['app'], categories=['billing'], limit=100,
-            category_scope=CategoryScope(all=False, categories=frozenset({'billing'})),
+            category_scope=CategoryScope(all=False, categories=frozenset({'billing'})), workspace=None,
         )
 
     def test_the_section_caps_reviews_and_text(self, world):
@@ -339,7 +339,7 @@ class TestTheSave:
             'title': 'T',
         }
         world.put_and_increment.assert_called_once_with(
-            world.projects, PROJECT_ID, expected_item, 'document_count',
+            world.projects, PROJECT_ID, expected_item, 'document_count', workspace=None,
         )
         world.persist.assert_not_called()
         world.lookup.assert_not_called()
@@ -348,7 +348,7 @@ class TestTheSave:
     def test_a_versioned_document_goes_through_the_allocator(self, world, output_type):
         result = _run(output_type=output_type, title='T')
 
-        world.lookup.assert_called_once_with(world.projects, PROJECT_ID, output_type, JOB_ID)
+        world.lookup.assert_called_once_with(world.projects, PROJECT_ID, output_type, JOB_ID, workspace=None)
         (table, project_id, document_type, title, allocation, fields), _ = world.persist.call_args
         assert (table, project_id, document_type, title, allocation) == (
             world.projects, PROJECT_ID, output_type, 'T', JOB_ID,

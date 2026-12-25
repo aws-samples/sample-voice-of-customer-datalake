@@ -5,26 +5,27 @@
  */
 import { Loader2 } from 'lucide-react'
 import {
-  useState, useCallback, useEffect,
+  useState, useCallback, useEffect, useRef,
 } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
-  useParams, useNavigate, useSearchParams,
+  useParams, useNavigate,
 } from 'react-router-dom'
-import { useDocumentSave } from './useDocumentSave'
+import { useFocusViewActive } from '../../components/DocumentCanvas/page/focusView'
 import ProjectSharingModal from '../../components/ProjectSharingModal/ProjectSharingModal'
+import { useGuardedAction } from '../../components/UnsavedChangesGuard/guardRegistry'
 import { useConfigStore } from '../../store/configStore'
 import JobsBadge from './JobsBadge'
 import ProjectHeader from './ProjectHeader'
 import {
-  DocumentModalWrapper, ConfirmModalWrapper, CopyPersonasModalWrapper,
+  ConfirmModalWrapper, CopyPersonasModalWrapper,
 } from './ProjectModals'
 import ProjectTabs from './ProjectTabs'
 import ReadOnlyBanner from './ReadOnlyBanner'
 import { canEditProject } from './projectAccess'
 import TabContent from './TabContent'
 import {
-  useSelectionState, useDocModalState, useImportModalState, useConfirmModalState, personaListHandlers,
+  useSelectionState, useImportModalState, useConfirmModalState, personaListHandlers,
 } from './useModalState'
 import {
   useProjectData, useProjectMutations, useDocumentMutations,
@@ -33,34 +34,65 @@ import { usePersonaMutations } from './usePersonaMutations'
 import PersonaModals from './PersonaModals'
 import { projectPersonaScope } from './personaScope'
 import { projectJobsKey } from '../../api/projectQueryKeys'
-import { projectDocumentPath, useDocumentSelection } from './useDocumentSelection'
+import { useDocumentSelection } from './useDocumentSelection'
+import { documentPlace, projectDocumentPath, tabPlace } from './projectPaths'
+import { useCanonicalProjectPath, useProjectPlace } from './useProjectPlace'
+import { useBlankDocument } from './useBlankDocument'
 import { useProjectWizardState } from './useProjectWizardState'
 import WizardSection from './WizardSection'
-import { parseTab } from './types'
+import { startedSoFar } from './docStarts'
 import type { Tab } from './types'
+import type { ProjectDocument } from '../../api/types'
+import type { Project } from '../../api/projectTypes'
+import type { ComponentProps } from 'react'
+import { isVoiceAvailable } from '../../runtimeConfig'
+import DeploymentDataNotice from '../../workspace/DeploymentDataNotice'
+
+/** The project's header (with its jobs badge) and, for a viewer, the read-only banner. */
+function ProjectHeading({ project, canEdit, jobs, onShare, onDismissJob, onBack }: Readonly<{
+  project: Project; canEdit: boolean; jobs: ComponentProps<typeof JobsBadge>['jobs']
+  onShare: () => void; onDismissJob: (jobId: string) => void; onBack: () => void
+}>) {
+  return (
+    <>
+      <ProjectHeader
+        name={project.name}
+        description={project.description}
+        visibility={project.visibility}
+        onShare={onShare}
+        projectId={project.project_id}
+        // Background jobs: one header badge on every tab, opening the jobs panel. Dismissing a
+        // job is a DELETE the gate refuses for viewers, so they get no handler and no button.
+        status={<JobsBadge jobs={jobs} onDismiss={canEdit ? onDismissJob : undefined} />}
+        onBack={onBack}
+      />
+      {canEdit ? null : <ReadOnlyBanner />}
+    </>
+  )
+}
 
 export default function ProjectDetail() {
   const { id } = useParams<{ id: string }>()
   const navigate = useNavigate()
   const { config } = useConfigStore()
 
-  // The active tab lives in `?tab=` so the assistant's page context can name it.
-  const [searchParams, setSearchParams] = useSearchParams()
-  const activeTab = parseTab(searchParams.get('tab'))
-  const setActiveTab = useCallback((tab: Tab) => {
-    setSearchParams((prev) => {
-      const next = new URLSearchParams(prev)
-      if (tab === 'overview') next.delete('tab')
-      else next.set('tab', tab)
-      return next
-    }, { replace: true })
-  }, [setSearchParams])
-  // An unknown `?tab=` (an old `mcp` or `chat` bookmark) renders Overview, so drop it
-  // from the URL too: the address bar and the assistant's page context then agree.
-  const rawTab = searchParams.get('tab')
+  // The tab, and on Documents the open document, are the path (`/projects/<id>/documents/<docId>`, projectPaths.ts):
+  // the assistant's page context names them, and Back and Forward walk them. An old `?tab=` / `?doc=` link is
+  // replaced by its path.
+  useCanonicalProjectPath()
+  const projectPlace = useProjectPlace()
+  const { place, go } = projectPlace
+  const activeTab = place.tab
+  // The document last open on Documents: the tab opens on it again.
+  const lastDocument = useRef<string | null>(null)
   useEffect(() => {
-    if (rawTab !== null && rawTab !== activeTab) setActiveTab(activeTab)
-  }, [rawTab, activeTab, setActiveTab])
+    if (place.documentId !== null) lastDocument.current = place.documentId
+  }, [place.documentId])
+  const setActiveTab = useCallback((tab: Tab) => {
+    if (tab === activeTab) return
+    const reopen = tab === 'documents' ? lastDocument.current : null
+    go(reopen === null ? tabPlace(tab) : documentPlace(reopen))
+  }, [activeTab, go])
   // When a long-running action last reported that it started a job. Keeps the
   // jobs poll alive while the new row becomes readable — see
   // JOB_START_POLL_WINDOW_MS in useProjectData.
@@ -72,7 +104,6 @@ export default function ProjectDetail() {
   // Custom hooks for state management
   const wizard = useProjectWizardState()
   const selection = useSelectionState()
-  const docModal = useDocModalState()
   const importModal = useImportModalState()
   const confirm = useConfirmModalState()
 
@@ -85,12 +116,28 @@ export default function ProjectDetail() {
     jobStartedAt,
   })
 
-  // The Documents tab's selection, deep-linkable as `?doc=<id>`.
-  const docSelection = useDocumentSelection(data?.documents)
+  // The Documents tab's selection, deep-linkable as `/projects/<id>/documents/<docId>`.
+  const loadedDocuments = data?.documents
+  const docSelection = useDocumentSelection(loadedDocuments, projectPlace)
+  // Selecting another document, or another tab, while the open one has unsaved changes asks
+  // first (its canvas registers the guard: DocumentCanvas/actions/useCanvasDocument). A route
+  // change and closing the window are caught by that guard itself.
+  const guarded = useGuardedAction()
+  const focusView = useFocusViewActive()
+  const { setSelectedDoc } = docSelection
+  // A blank document from a section's New (no modal): created at once, or named first (a PRD / PR/FAQ).
+  const blank = useBlankDocument({ projectId: id, documents: loadedDocuments, guarded, setSelectedDoc })
+  const { pending: blankPending, cancelPending } = blank
+  const selectDoc = useCallback((doc: ProjectDocument) => guarded(() => {
+    // Another document chosen while a blank PRD / PR/FAQ is being named: that draft goes (nothing was filed).
+    if (blankPending !== null) cancelPending()
+    setSelectedDoc(doc)
+  }), [blankPending, cancelPending, guarded, setSelectedDoc])
+  const changeTab = useCallback((tab: Tab) => guarded(() => setActiveTab(tab)), [guarded, setActiveTab])
 
   // Mutations
   const {
-    personaMut, docMut, resMut, mergeMut, dismissJobMut,
+    personaMut, docMut, resMut, mergeMut, dismissJobMut, resetStarts,
   } = useProjectMutations({
     id,
     contextConfig: wizard.contextConfig,
@@ -113,11 +160,11 @@ export default function ProjectDetail() {
   const { updatePersonaMut, deletePersonaMut, saveNotes } = personaMutations
 
   const {
-    createDocMut, deleteDocMut, updateDocMut,
+    deleteDocMut,
   } = useDocumentMutations({
     id,
     selectedDoc: docSelection.selectedDoc,
-    setSelectedDoc: docSelection.setSelectedDoc,
+    setSelectedDoc,
   })
 
   // Handlers
@@ -150,16 +197,6 @@ export default function ProjectDetail() {
     else if (type === 'document' && itemId != null && itemId !== '') deleteDocMut.mutate(itemId)
     confirm.closeConfirm()
   }, [confirm, deletePersonaMut, deleteDocMut])
-
-  // The document save returns its promise (resolve = saved, reject = failed), like the
-  // persona save (usePersonaMutations), so the editor's unsaved-changes guard can wait (E2E F6).
-  const documentSave = useDocumentSave({
-    projectId: id,
-    queryClient,
-    docModal,
-    updateDoc: updateDocMut.mutateAsync,
-    createDoc: createDocMut.mutateAsync,
-  })
 
   // Loading state
   if (isLoading) {
@@ -195,21 +232,16 @@ export default function ProjectDetail() {
   const canEdit = canEditProject(project)
 
   return (
-    <div className="space-y-6">
-      <ProjectHeader
-        name={project.name}
-        description={project.description}
-        visibility={project.visibility}
-        onShare={() => setShowSharing(true)}
-        projectId={project.project_id}
-        // Background jobs: one header badge on every tab, opening the jobs panel. Dismissing a
-        // job is a DELETE the gate refuses for viewers, so they get no handler and no button.
-        status={<JobsBadge jobs={jobs} onDismiss={canEdit ? (jobId: string) => dismissJobMut.mutate(jobId) : undefined} />}
-        onBack={() => {
-          void navigate('/projects')
-        }}
-      />
-      {canEdit ? null : <ReadOnlyBanner />}
+    // A document page in focus view has the window: the project's header, banner and tabs step aside (in place, so
+    // the tab's content never remounts).
+    <div className={focusView ? undefined : 'space-y-6'}>
+      {focusView ? null : (
+        <>
+          <ProjectHeading project={project} canEdit={canEdit} jobs={jobs} onShare={() => setShowSharing(true)}
+            onDismissJob={(jobId) => dismissJobMut.mutate(jobId)} onBack={() => { void navigate('/projects') }} />
+          <DeploymentDataNotice projects />
+        </>
+      )}
       <ProjectSharingModal
         isOpen={showSharing}
         onClose={() => setShowSharing(false)}
@@ -219,12 +251,14 @@ export default function ProjectDetail() {
           void navigate('/projects')
         }}
       />
-      <ProjectTabs
-        activeTab={activeTab}
-        personasCount={personas.length}
-        documentsCount={documents.length}
-        onTabChange={setActiveTab}
-      />
+      {focusView ? null : (
+        <ProjectTabs
+          activeTab={activeTab}
+          personasCount={personas.length}
+          documentsCount={documents.length}
+          onTabChange={changeTab}
+        />
+      )}
 
       <WizardSection
         activeWizard={wizard.activeWizard}
@@ -239,6 +273,8 @@ export default function ProjectDetail() {
         generating={wizard.generating}
         personaStartError={personaMut.error}
         researchStartError={resMut.error}
+        docStartError={docMut.error}
+        mergeStartError={mergeMut.error}
         onContextChange={wizard.setContextConfig}
         onPersonaConfigChange={wizard.setPersonaConfig}
         onResearchConfigChange={wizard.setResearchConfig}
@@ -246,7 +282,7 @@ export default function ProjectDetail() {
         onMergeConfigChange={wizard.setMergeConfig}
         onClose={() => {
           // A refusal belongs to the attempt it answered, not to the next opening.
-          personaMut.reset(); resMut.reset(); wizard.resetWizard()
+          resetStarts(); wizard.resetWizard()
         }}
         onSubmitPersona={() => {
           wizard.setGenerating('personas'); personaMut.mutate()
@@ -255,7 +291,8 @@ export default function ProjectDetail() {
           wizard.setGenerating('research'); resMut.mutate()
         }}
         onSubmitDoc={() => {
-          wizard.setGenerating('doc'); docMut.mutate()
+          // A retry asks only for the types the last attempt did not start (docStarts.ts).
+          wizard.setGenerating('doc'); docMut.mutate(startedSoFar(docMut.error))
         }}
         onSubmitMerge={() => {
           wizard.setGenerating('merge'); mergeMut.mutate()
@@ -282,18 +319,20 @@ export default function ProjectDetail() {
         onRunResearch={() => wizard.openResearchWizard(personas.map((p) => p.persona_id))}
         onRemixDocuments={wizard.openMergeWizard}
         onOpenProductTool={() => setActiveTab('product')}
+        onOpenValidation={() => setActiveTab('validation')}
         {...personaListHandlers(selection, confirm)}
         onSaveNotes={saveNotes}
         onImportPersona={() => importModal.setShowImportModal(true)}
         onCopyPersonas={() => setShowCopyPersonas(true)}
-        onSelectDoc={docSelection.setSelectedDoc}
-        onEditDoc={() => docSelection.selectedDoc && docModal.openEditModal(docSelection.selectedDoc)}
+        onSelectDoc={selectDoc}
         onDeleteDoc={() => docSelection.selectedDoc && confirm.openDocumentConfirm(docSelection.selectedDoc.document_id)}
-        onCreateDoc={docModal.openCreateModal}
+        onDeleteDocument={(doc) => confirm.openDocumentConfirm(doc.document_id)}
+        blank={blank}
+        onWriteDocument={wizard.openDocWizard}
         onJobStarted={handleJobStarted}
       />
 
-      <PersonaModals selection={selection} importModal={importModal} mutations={personaMutations} />
+      <PersonaModals selection={selection} importModal={importModal} mutations={personaMutations} showVoice={isVoiceAvailable()} />
 
       <CopyPersonasModalWrapper
         showModal={showCopyPersonas}
@@ -301,19 +340,6 @@ export default function ProjectDetail() {
         onClose={() => setShowCopyPersonas(false)}
         // Show the first copy, so the result of the copy is on screen.
         onCopied={(copies) => selection.setSelectedPersona(copies.at(0) ?? null)}
-      />
-
-      <DocumentModalWrapper
-        showModal={docModal.showDocModal}
-        editingDoc={docModal.editingDoc}
-        title={docModal.newDocTitle}
-        content={docModal.newDocContent}
-        isSaving={docModal.editingDoc ? updateDocMut.isPending : createDocMut.isPending}
-        onTitleChange={docModal.setNewDocTitle}
-        onContentChange={docModal.setNewDocContent}
-        onSave={documentSave.save}
-        onClose={docModal.closeModal}
-        conflict={documentSave.conflict}
       />
 
       <ConfirmModalWrapper

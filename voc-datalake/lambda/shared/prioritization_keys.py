@@ -37,3 +37,19 @@ ROW_BALLOT_WRITES_FIELD: Final = 'ballot_writes'
 # (its condition failed) from a write conflict: the ballot's own half carries no condition, so a
 # reason reported against index 0 is not a fact about the row.
 BALLOT_TRANSACT_ROW_INDEX: Final = 1
+
+
+def parse_ballot_sk(sk: str) -> tuple[str, str] | None:
+    """Split a ballot sort key into ``(row_id, reviewer_segment)``; None for anything that is not a ballot.
+
+    An unrelated item in the partition (a row record, the legacy SCORES map, or a future sibling) is skipped rather
+    than misread as a ballot. The ``rpartition`` is safe because neither half contains '#', an invariant the write
+    path ENFORCES on both halves (api/projects_handler.py). Read by the board's read and by voc-retention's ballot
+    erasure (jobs/retention/board_ballots.py).
+    """
+    if not sk.startswith(BALLOT_SK_PREFIX):
+        return None
+    row_id, _, reviewer = sk[len(BALLOT_SK_PREFIX):].rpartition('#')
+    if not row_id or not reviewer:
+        return None
+    return row_id, reviewer

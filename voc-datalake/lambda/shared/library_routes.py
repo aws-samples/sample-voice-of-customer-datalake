@@ -15,9 +15,15 @@ Every route rides the projects API's own ``/projects/{proxy+}`` (no API Gateway 
 shared/project_access.py ``NON_PROJECT_SEGMENTS``, as ``prioritization`` is, so the per-project gate skips it and
 these routes decide access themselves).
 
-One library for the deployment. A malformed id and a deleted item get the same 404. Every signed-in person reads,
-uploads, edits and retries, and asks the assistant about an item; a member of the ``admins`` group (acting for
-themselves) or the person who uploaded it deletes. A library item is never feedback.
+Scope: the workspace the request names (``X-Workspace-Id``, resolved by shared/request_workspace.py, from the table
+for a write), else the deployment's library. A member of another workspace, a malformed id and a deleted item all get
+the one 404. Roles: every member (viewers too) reads and asks the assistant about an item; an editor or an admin
+uploads, edits and retries; an admin of the scope (the deployment's ``admins`` group, acting for themselves, outside
+a workspace) or the person who uploaded it (while they still write there) deletes. A library item is never feedback.
+
+Project links (``_check_project``): a project the caller can see in the request's scope, as the project routes decide
+it; a workspace's own projects only once the projects' switch is on (``PROJECTS_RESOLVE``), until then a link from a
+workspace's library is refused by name and code (``NOT_IN_A_WORKSPACE_CODE``, 400 ``project_link_unavailable``).
 """
 from __future__ import annotations
 
@@ -30,7 +36,9 @@ from aws_lambda_powertools.event_handler import Response, content_types
 from aws_lambda_powertools.event_handler.api_gateway import Router
 
 from shared import library_store as store
+from shared import project_request_scope
 from shared.api import decimal_default
+from shared.audit_rows import put_new_audit_row
 from shared.aws import invoke_lambda_async
 from shared.delete_audit import actor_from_event, record_delete
 from shared.exceptions import (
@@ -40,6 +48,7 @@ from shared.exceptions import (
     ServiceUnavailableError,
     ValidationError,
 )
+from shared.ingest_tables import table_view
 from shared.library_extract import PAGE_BREAK
 from shared.library_index import MAX_PASSAGE_CHARS, delete_chunks, retrieve
 from shared.library_keys import SLUG_PATTERN, slug_key
@@ -49,11 +58,17 @@ from shared.logging import logger, tracer
 from shared.project_access import LEVEL_VIEW, claim_text, claims_from_event
 from shared.project_gate import acts_as_admin, caller_from_event, read_gate_meta, require_project_level
 from shared.request_body import json_object_body, validated_text
-from shared.tables import configured_table, get_projects_table
+from shared.request_workspace import request_workspace
+from shared.tables import configured_table, get_projects_table, get_workspaces_table
 from shared.timestamps import now_iso
+from shared.workspace import audit_key, audit_sort_key, can_edit, is_workspace_admin, membership_of
+from shared.workspace_routing import workspace_payload
+from shared.ws_repo import optional_scope
 
 if TYPE_CHECKING:
     from shared.project_access import Caller
+    from shared.workspace import WorkspaceContext
+    from shared.ws_repo import WorkspaceScope
 
 __all__ = ['app']
 
@@ -72,12 +87,20 @@ TEXT_PART_CHARS: Final = 20_000
 EXCERPT_CHARS: Final = 2000
 #: The extracted text a read loads at most (``MAX_TEXT_CHARS`` of UTF-8, with room for wide characters).
 MAX_TEXT_BYTES: Final = 13 * 1024 * 1024
+FAILED_WORKSPACE: Final = 'Failed to open the library'
+NEEDS_AN_EDITOR: Final = 'Adding or changing library items needs the editor or admin role in this workspace'
 DELETE_REFUSED: Final = 'Only an admin or the person who uploaded it can delete this item'
+#: A project link from a workspace's library while the projects' switch is off: a workspace holds no project yet.
+NOT_IN_A_WORKSPACE: Final = 'Linking a library item to a project is not available in a workspace yet.'
+#: Its code, for the frontend to read rather than the words above. Until the frontend matches it (a follow-up: the
+#: Library page's ``BY_CODE`` in src/pages/Library/libraryErrors.ts, and ``isLinkRefusedHere`` in
+#: workspace/projectLinks.ts), the interview save matches the words and the item editor shows its generic refusal.
+NOT_IN_A_WORKSPACE_CODE: Final = 'project_link_unavailable'
 _SORTS: Final = ('newest', 'oldest', 'title', 'doc_date')
 _WORD: Final = re.compile(r'[\w-]{3,}', re.UNICODE)
 
 
-# ── The request's caller and table ───────────────────────────────────────────────────────────────────────
+# ── The request's scope, caller and table ───────────────────────────────────────────────────────────────────────
 
 
 def _table() -> Any:
@@ -86,6 +109,12 @@ def _table() -> Any:
 
 def _event() -> dict:
     return app.current_event.raw_event
+
+
+def _context(*, write: bool) -> WorkspaceContext | None:
+    """The workspace the request names, as its member (a platform admin who is not one gets the one 404, as for the
+    assistant's conversations: no live Cognito check, which the projects role has no grant for); fresh for a write."""
+    return request_workspace(_event(), FAILED_WORKSPACE, fresh=write, elevate=False)
 
 
 def _caller() -> Caller:
@@ -99,6 +128,11 @@ def _actor(caller: Caller) -> store.Actor:
     return store.Actor(caller.subject, name.strip()[:200])
 
 
+def _require_writer(context: WorkspaceContext | None) -> None:
+    if context is not None and not can_edit(context):
+        raise AuthorizationError(NEEDS_AN_EDITOR)
+
+
 def _params() -> dict[str, str]:
     return dict(app.current_event.query_string_parameters or {})
 
@@ -108,11 +142,27 @@ def _answer(status: int, body: Mapping[str, Any]) -> Response:
                     body=json.dumps(body, default=decimal_default))
 
 
-def _check_project(project_id: str, caller: Caller) -> None:
-    """A project link names a project the caller can see."""
+def _check_project(project_id: str, context: WorkspaceContext | None, caller: Caller) -> None:
+    """A project link names a project the caller can see in the request's scope, as the project routes decide it
+    (api/projects_handler.py ``_request_scope_of``). An empty id clears the link and is never checked.
+
+    - The projects' switch off (shared/project_request_scope.py ``RESOLVE``, every deployment today): outside a
+      workspace, the deployment's projects; in a workspace, which holds no project of its own yet, refused by name
+      (``NOT_IN_A_WORKSPACE``).
+    - The switch on: in a workspace, the workspace's own, decided from the caller's membership there (the pairing
+      ``project_scope`` makes); another workspace's project, the deployment's, a deleted one or none is the one 404.
+      Outside a workspace the projects API's 409 (``WORKSPACE_REQUIRED``): the deployment holds no project then.
+    """
     if not project_id:
         return
-    require_project_level(lambda: read_gate_meta(_table(), project_id), caller, LEVEL_VIEW)
+    if project_request_scope.RESOLVE and context is None:
+        raise ConflictError(project_request_scope.WORKSPACE_REQUIRED,
+                            code=project_request_scope.WORKSPACE_REQUIRED_CODE)
+    if not project_request_scope.RESOLVE and context is not None:
+        raise ValidationError(NOT_IN_A_WORKSPACE, code=NOT_IN_A_WORKSPACE_CODE)
+    scope = optional_scope(context)
+    require_project_level(lambda: read_gate_meta(_table(), project_id, workspace=scope), caller, LEVEL_VIEW,
+                          workspace=scope, membership=None if context is None else membership_of(context))
 
 
 # ── The list and the composer's suggestions ─────────────────────────────────────────────────────────────────────
@@ -145,13 +195,15 @@ def _int_param(params: Mapping[str, str], name: str, default: int, high: int) ->
 @app.get('/projects/library')
 @tracer.capture_method
 def list_library():
-    """The items, filtered (``q`` in the title, slug, source, file name and tags; ``tag``; ``project_id``),
+    """The scope's items, filtered (``q`` in the title, slug, source, file name and tags; ``tag``; ``project_id``),
     sorted (``sort``: newest, oldest, title, doc_date) and paged (``cursor``, ``limit``); with every tag in use."""
+    context = _context(write=False)
+    scope = optional_scope(context)
     params = _params()
     sort = params.get('sort') or 'newest'
     if sort not in _SORTS:
         raise ValidationError(f"sort must be one of: {', '.join(_SORTS)}")
-    items = store.list_items(_table())
+    items = store.list_items(_table(), scope)
     tags = sorted({tag for item in items for tag in item.get('tags') or []})
     needle = params.get('q', '').strip().lower()[:200]
     tag = params.get('tag', '').strip().lower()
@@ -177,8 +229,10 @@ def _suggestion(item: Mapping[str, Any]) -> dict[str, Any]:
 def suggest_library():
     """At most ``MAX_SUGGESTIONS`` ready items for the composer's ``#`` (a slug that starts with ``q`` first, then any
     match, newest first)."""
+    context = _context(write=False)
+    scope = optional_scope(context)
     needle = _params().get('q', '').strip().lower()[:64]
-    ready = [item for item in store.list_items(_table()) if item.get('status') == 'ready']
+    ready = [item for item in store.list_items(_table(), scope) if item.get('status') == 'ready']
     newest = _sorted([item for item in ready if not needle or _matches(item, needle)], 'newest')
     newest.sort(key=lambda item: not str(item.get('slug') or '').startswith(needle))
     return {'items': [_suggestion(item) for item in newest[:MAX_SUGGESTIONS]]}
@@ -193,11 +247,14 @@ def create_library_item():
     """A pending item and its upload: ``{item, upload: {url, headers, expires_in}}`` (201). The browser PUTs the file
     to ``url`` with exactly ``headers`` (its length and type are signed, so another file is refused, and a second PUT
     too: ``If-None-Match: *``), then calls ``…/uploaded``."""
+    context = _context(write=True)
+    _require_writer(context)
+    scope = optional_scope(context)
     caller = _caller()
     new = store.validate_new_item(json_object_body(app))
-    _check_project(new.project_id, caller)
-    row = store.create_item(_table(), new, _actor(caller))
-    upload = LibraryObjects().upload_url(str(row['item_id']), content_type=new.content_type, length=new.size)
+    _check_project(new.project_id, context, caller)
+    row = store.create_item(_table(), scope, new, _actor(caller))
+    upload = LibraryObjects(scope).upload_url(str(row['item_id']), content_type=new.content_type, length=new.size)
     return _answer(201, {'item': store.public_view(row), 'upload': upload})
 
 
@@ -207,7 +264,8 @@ def _invoke_worker(function: str, payload: dict[str, Any]) -> None:
     invoke_lambda_async(function, payload)
 
 
-def _start_extraction(item: Mapping[str, Any], *, when: tuple[str, ...]) -> Response:
+def _start_extraction(scope: WorkspaceScope | None, context: WorkspaceContext | None, item: Mapping[str, Any],
+                      *, when: tuple[str, ...]) -> Response:
     """Claim the item for a new extraction (``when`` it is in one of those states) and hand it to the twin: 202 with
     the item, or 409 when another request moved it first."""
     import secrets
@@ -217,19 +275,20 @@ def _start_extraction(item: Mapping[str, Any], *, when: tuple[str, ...]) -> Resp
     item_id = str(item['item_id'])
     token = secrets.token_hex(8)
     now = now_iso()
-    if not store.set_status(_table(), item_id, 'extracting', when=when,
+    if not store.set_status(_table(), scope, item_id, 'extracting', when=when,
                             fields={'extract_token': token, 'extract_started_at': now, 'updated_at': now},
                             remove=('error',)):
         raise ConflictError('This item changed meanwhile. Reload it.', code='stale')
     function = worker_function()
     try:
-        _invoke_worker(function, {'action': EXTRACT_ACTION, 'item_id': item_id, 'token': token})
+        _invoke_worker(function, workspace_payload({'action': EXTRACT_ACTION, 'item_id': item_id, 'token': token},
+                                                   context))
     except Exception as exc:
         logger.exception('The library extraction could not be started')
-        store.set_status(_table(), item_id, 'failed', when=('extracting',), token=token,
+        store.set_status(_table(), scope, item_id, 'failed', when=('extracting',), token=token,
                          fields={'error': 'The extraction could not be started. Try again.'})
         raise ServiceError('The extraction could not be started. Try again.') from exc
-    fresh = store.require_item(_table(), item_id, consistent=True)
+    fresh = store.require_item(_table(), scope, item_id, consistent=True)
     return _answer(202, {'item': store.public_view(fresh)})
 
 
@@ -238,15 +297,18 @@ def _start_extraction(item: Mapping[str, Any], *, when: tuple[str, ...]) -> Resp
 def library_item_uploaded(item_id: str):
     """The browser's PUT landed: the object is checked (its length and type are the item's) and the extraction starts
     (202). Idempotent: an item already extracting or ready answers as it is (202)."""
-    item = store.require_item(_table(), item_id, consistent=True)
+    context = _context(write=True)
+    _require_writer(context)
+    scope = optional_scope(context)
+    item = store.require_item(_table(), scope, item_id, consistent=True)
     if item.get('status') != 'pending':
         return _answer(202, {'item': store.public_view(item)})
-    head = LibraryObjects().head(item_id)
+    head = LibraryObjects(scope).head(item_id)
     if head is None:
         raise ConflictError('The file has not arrived yet. Upload it again.', code='not_uploaded')
     if head['length'] != int(item.get('bytes') or 0) or head['content_type'] != item.get('content_type'):
         raise ConflictError('The uploaded file is not the one announced. Upload it again.', code='upload_mismatch')
-    return _start_extraction(item, when=('pending',))
+    return _start_extraction(scope, context, item, when=('pending',))
 
 
 @app.post('/projects/library/<item_id>/retry')
@@ -254,13 +316,16 @@ def library_item_uploaded(item_id: str):
 def retry_library_item(item_id: str):
     """Extract a failed item again, or one whose extraction outlived the worker (``stale``: 16 minutes or more since it
     started, library_store.py ``extraction_is_over``): 202, else 409 ``not_failed``."""
-    item = store.require_item(_table(), item_id, consistent=True)
+    context = _context(write=True)
+    _require_writer(context)
+    scope = optional_scope(context)
+    item = store.require_item(_table(), scope, item_id, consistent=True)
     status = item.get('status')
-    if status == 'failed' and LibraryObjects().head(item_id) is None:
+    if status == 'failed' and LibraryObjects(scope).head(item_id) is None:
         raise ConflictError('The file never arrived. Delete this item and upload it again.', code='not_uploaded')
     if status == 'failed' or store.extraction_is_over(item):
-        return _start_extraction(item, when=(str(status),))
-    raise ConflictError('Only a failed item, or one whose reading stopped, can be read again.', code='not_failed')
+        return _start_extraction(scope, context, item, when=(str(status),))
+    raise ConflictError('Only a failed item can be extracted again.', code='not_failed')
 
 
 # ── Read one ────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -276,8 +341,10 @@ def _text_parts(item: Mapping[str, Any], text: str) -> list[str]:
 @tracer.capture_method
 def get_library_item(item_id: str):
     """One item, its text's first ``EXCERPT_CHARS`` and a 5-minute link to the original."""
-    item = store.require_item(_table(), item_id)
-    objects = LibraryObjects()
+    context = _context(write=False)
+    scope = optional_scope(context)
+    item = store.require_item(_table(), scope, item_id)
+    objects = LibraryObjects(scope)
     preview: dict[str, Any] = {'text_excerpt': '', 'text_parts': 0, 'original_url': None}
     if item.get('status') == 'ready':
         text = objects.read_text(item_id, max_bytes=MAX_TEXT_BYTES) or ''
@@ -292,10 +359,12 @@ def get_library_item(item_id: str):
 @tracer.capture_method
 def get_library_text(item_id: str):
     """``page`` (from 1) of the extracted text: a PDF's page, a slide, else a part of ``TEXT_PART_CHARS``."""
-    item = store.require_item(_table(), item_id)
+    context = _context(write=False)
+    scope = optional_scope(context)
+    item = store.require_item(_table(), scope, item_id)
     if item.get('status') != 'ready':
         raise ConflictError('This item has no text yet.', code='not_ready')
-    text = LibraryObjects().read_text(item_id, max_bytes=MAX_TEXT_BYTES) or ''
+    text = LibraryObjects(scope).read_text(item_id, max_bytes=MAX_TEXT_BYTES) or ''
     parts = _text_parts(item, text)
     page = _int_param(_params(), 'page', 1, len(parts)) or 1
     return {'item_id': item_id, 'page': page, 'parts': len(parts), 'paged': bool(item.get('pages')),
@@ -310,26 +379,38 @@ def get_library_text(item_id: str):
 def update_library_item(item_id: str):
     """Change an item's metadata (``title``, ``slug``, ``source``, ``doc_date``, ``tags``, ``project_id``) with the
     ``expected_version`` it was read at: ``{item}``, or 409 ``stale`` / ``slug_taken``."""
+    context = _context(write=True)
+    _require_writer(context)
+    scope = optional_scope(context)
     caller = _caller()
-    item = store.require_item(_table(), item_id, consistent=True)
+    item = store.require_item(_table(), scope, item_id, consistent=True)
     body = json_object_body(app)
     if 'project_id' in body:
-        _check_project(validated_text(body.get('project_id'), 'project_id', 128), caller)
-    return {'item': store.public_view(store.update_item(_table(), item, body, _actor(caller)))}
+        _check_project(validated_text(body.get('project_id'), 'project_id', 128), context, caller)
+    return {'item': store.public_view(store.update_item(_table(), scope, item, body, _actor(caller)))}
 
 
-def _may_delete(caller: Caller, item: Mapping[str, Any]) -> bool:
+def _may_delete(context: WorkspaceContext | None, caller: Caller, item: Mapping[str, Any]) -> bool:
     if caller.delegated:
         return False
     uploader = (item.get('created_by') or {}).get('sub')
-    return acts_as_admin(caller) or uploader == caller.subject
+    if context is None:
+        return acts_as_admin(caller) or uploader == caller.subject
+    # (the uploader's own item first: an editor's own needs no admin, so no elevation is audited for it)
+    return (uploader == caller.subject and can_edit(context)) or is_workspace_admin(context)
 
 
-def _record_delete(item: Mapping[str, Any]) -> None:
-    """``AUDIT#delete`` (voc-projects), kind ``library_item``, with the actor and the item (its id and short name,
-    never its text)."""
+def _record_delete(scope: WorkspaceScope | None, item: Mapping[str, Any]) -> None:
+    """``AUDIT#delete`` (voc-projects) for the deployment's item, ``AUDIT#WS#{ws}`` (voc-workspaces) for a
+    workspace's, kind ``library_item``, with the actor and the item (its id and short name, never its text)."""
     target = {'item_id': str(item['item_id']), 'slug': str(item.get('slug') or '')}
-    record_delete(_table(), kind=DELETE_KIND, target=target, actor=actor_from_event(_event()))
+    if scope is None:
+        record_delete(_table(), kind=DELETE_KIND, target=target, actor=actor_from_event(_event()))
+        return
+    at = now_iso()
+    put_new_audit_row(configured_table(get_workspaces_table(), 'Workspaces'), {
+        'pk': audit_key(scope.ws), 'sk': audit_sort_key(at), 'kind': DELETE_KIND,
+        'actor': actor_from_event(_event()), 'target': target, 'at': at})
 
 
 @app.delete('/projects/library/<item_id>')
@@ -339,19 +420,21 @@ def delete_library_item(item_id: str):
     passages and every version of its objects next, its row, slug and count last, so a delete that fails part way
     leaves the item to delete again rather than passages or files no item names (a version the bucket refused to
     delete is a 503 before the rows go)."""
+    context = _context(write=True)
+    scope = optional_scope(context)
     caller = _caller()
-    item = store.require_item(_table(), item_id, consistent=True)
-    if not _may_delete(caller, item):
+    item = store.require_item(_table(), scope, item_id, consistent=True)
+    if not _may_delete(context, caller, item):
         raise AuthorizationError(DELETE_REFUSED)
-    store.revoke_claim(_table(), item_id)
-    delete_chunks(_table(), item_id)
-    refused = LibraryObjects().delete_item(item_id)
+    store.revoke_claim(_table(), scope, item_id)
+    delete_chunks(_table(), scope, item_id)
+    refused = LibraryObjects(scope).delete_item(item_id)
     if refused:
-        # (the rows stay, so the item is there to delete again: never files that no item names)
+        # (7.66.00: the rows stay, so the item is there to delete again: never files that no item names)
         logger.warning('Some versions of a deleted library item were refused', extra={'refused': refused})
         raise ServiceUnavailableError('Some of the file could not be deleted yet. Delete the item again.')
-    store.delete_item_rows(_table(), item)
-    _record_delete(item)
+    store.delete_item_rows(_table(), scope, item)
+    _record_delete(scope, item)
     return {'success': True, 'deleted': item_id}
 
 
@@ -367,18 +450,18 @@ def _strings(body: Mapping[str, Any], field: str) -> list[str]:
     raise ValidationError(f'{field} must be a list of at most {MAX_CONTEXT_ITEMS} strings')
 
 
-def _by_slug(slug: str) -> dict | None:
-    """The item a slug names (its guard row), or None."""
-    guard = _table().get_item(Key=slug_key(slug)).get('Item')
+def _by_slug(scope: WorkspaceScope | None, slug: str) -> dict | None:
+    """The item a slug names in the scope (its guard row), or None."""
+    guard = table_view(scope, _table()).get_item(slug_key(slug, workspace=scope)).get('Item')
     item_id = guard.get('item_id') if isinstance(guard, dict) else None
-    return store.get_item(_table(), item_id) if isinstance(item_id, str) else None
+    return store.get_item(_table(), scope, item_id) if isinstance(item_id, str) else None
 
 
-def _found_by_words(query: str) -> list[dict]:
+def _found_by_words(scope: WorkspaceScope | None, query: str) -> list[dict]:
     """Without ids: the (at most 3) ready items whose metadata shares the most words with ``query``."""
     words = {word.lower() for word in _WORD.findall(query)}
     scored = []
-    for item in store.list_items(_table()):
+    for item in store.list_items(_table(), scope):
         if item.get('status') != 'ready' or not words:
             continue
         score = sum(1 for word in words if _matches(item, word))
@@ -413,8 +496,10 @@ def library_context():
     format, an image of at most 3.75 MB; never a scanned PDF: ``library_store.sent_as_a_file``) come back as a
     5-minute presigned GET (``native``; never the bytes: a synchronous Lambda answer is capped at 6 MB); the others are searched for ``query`` (``passages``, the best 8 in at
     most ``budget`` characters). Without ``item_ids`` the items are the ready ones whose title, slug, tags or source
-    share the most words with ``query``. ``missing`` counts the ids the library does not hold (never naming them);
-    one not ready is in ``pending``."""
+    share the most words with ``query``. ``missing`` counts the ids the scope does not hold (never naming them: another
+    workspace's id and one that exists nowhere answer alike); one not ready is in ``pending``."""
+    context = _context(write=False)
+    scope = optional_scope(context)
     body = json_object_body(app)
     query = validated_text(body.get('query'), 'query', MAX_QUERY_CHARS)
     ids = _strings(body, 'item_ids')
@@ -427,15 +512,15 @@ def library_context():
     slugs = [slug for slug in _strings(body, 'slugs') if SLUG_PATTERN.fullmatch(slug)]
     if not ids and not slugs and not query:
         raise ValidationError('Give item_ids, slugs, a query, or both')
-    named = [store.get_item(_table(), item_id) for item_id in ids] + [_by_slug(slug) for slug in slugs]
-    found = named if ids or slugs else _found_by_words(query)
+    named = [store.get_item(_table(), scope, item_id) for item_id in ids] + [_by_slug(scope, slug) for slug in slugs]
+    found = named if ids or slugs else _found_by_words(scope, query)
     missing = sum(1 for item in found if item is None)
     present = list({str(item['item_id']): item for item in found if item is not None}.values())
     ready = [item for item in present if item.get('status') == 'ready']
     native = [item for item in ready if store.sent_as_a_file(item)][:slots]
     searched = [item for item in ready if item not in native and int(item.get('chunks') or 0) > 0]
-    objects = LibraryObjects()
-    passages = retrieve(_table(), [str(item['item_id']) for item in searched], query or ' '.join(
+    objects = LibraryObjects(scope)
+    passages = retrieve(_table(), scope, [str(item['item_id']) for item in searched], query or ' '.join(
         str(item.get('title') or '') for item in searched), budget=budget) if searched else []
     return {
         'items': [_brief(item) for item in present],

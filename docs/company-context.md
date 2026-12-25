@@ -9,12 +9,12 @@ copy from. Everyone can read them; administrators edit the company-wide parts.
 | What | Where | Who edits |
 |---|---|---|
 | Vision and company objectives | **Company** in the sidebar (Knowledge section, `/company`) → **Vision & objectives** | admins |
-| Design system (tokens, guidelines, components, logo, references) | Company → **Design system** (`/company?tab=design`) | admins |
-| Company personas | Company → **Personas** (`/company?tab=personas`; [project-workspace.md](project-workspace.md#company-personas)) | admins |
-| My objectives and KPIs | **Account → Objectives** (`/account?tab=objectives`) | each user, for themselves |
-| Figma and GitHub tokens for design references | Administration → Sources → Integrations ([below](#getting-the-figma-and-github-tokens)) | admins |
+| Design system (tokens, guidelines, components, logo, references) | Company → **Design system** (`/company/design`) | admins |
+| Company personas | Company → **Personas** (`/company/personas`; [project-workspace.md](project-workspace.md#company-personas)) | admins |
+| My objectives and KPIs | **Account → Objectives** (`/account/objectives`) | each user, for themselves |
+| Figma and GitHub tokens for design references | Administration → Sources → Integrations (`/admin/sources/integrations`; [below](#getting-the-figma-and-github-tokens)) | admins |
 
-A project's **Product** tab (`/projects/{id}?tab=product`) describes that one product. It shows the company context
+A project's **Product** tab (`/projects/{id}/product`) describes that one product. It shows the company context
 and design system it inherits, read-only, with a link to the Company page.
 
 ## How the AI uses them
@@ -24,10 +24,12 @@ prompt:
 
 - **Research, PR/FAQ, PRD, prototypes, personas and agent steps** (shared outputs) get the company vision and
   company objectives — never anyone's own objectives — together with the company memories
-  (`lambda/shared/grounding.py`, policy SHARED; see docs/memory.md → "Who recalls what"). Only **prototypes** get
-  the design system: research, PR/FAQs, PRDs and personas never read it, because it describes how a prototype looks
-  and a written document would otherwise treat reference summaries as requirements. For a prototype it is a choice: the Build prototype dialog's "Also read"
-  list has a **Design system** box (on by default when one is set up; disabled with a link to Knowledge → Design
+  (`lambda/shared/grounding.py`, policy SHARED; see [memory.md → Who recalls what](memory.md#who-recalls-what)).
+  Only **prototypes** get the design system, and an agent workflow's `final_review` node, which checks the
+  prototype against it (`lambda/agents/nodes/final_review.py`): research, PR/FAQs, PRDs and personas never read it,
+  because it describes how a prototype looks and a written document would otherwise treat reference summaries as
+  requirements. For a prototype it is a choice: the Build prototype dialog's "Also read"
+  list has a **Design system** box (on by default when one is set up; disabled with a link to Company → Design
   system when none is), sent as `use_design_system` on `POST /projects/{id}/build-prototype` — absent means on,
   so the agents runtime, the assistant and MCP keep reading it. The prototype's "Built from" footer says when it
   was read (`derivation.design_system_included`), and a revision keeps the base build's choice.
@@ -52,7 +54,11 @@ prompt:
   only a logo is not recorded as `design_system_included`. The document generator role reads the uploaded logos
   only: keys named `logo_` + 12 characters + `.png`, `.jpg` or `.webp` under `company-context/design/` (IAM
   `logo_????????????` with each extension; not the references' previews)
-  (`s3:GetObject`, VocCoreStack's `CompanyLogoReadPolicy` managed policy, attached in VocApiStack).
+  (`s3:GetObject`, VocCoreStack's `CompanyLogoReadPolicy` managed policy, attached in VocApiStack), and the same
+  keys under one workspace id's `ws/ws_<26>/`. A workspace's prototype build reads its own design
+  system and logo: its own row, and only a logo key under its own prefix (`shared/company_logo.py` `logo_keys`); a
+  row naming another scope's key gives no logo and reads nothing. Which workspace's logo a job may read is held by
+  that code, not IAM (soft isolation).
 - **Category scope applies to the design system too.** Like the vision and objectives, guideline paragraphs,
   token entries and references whose text names a category the reader may not see are left out
   (`shared.scope_names.scoped_design_system`) — in `GET /settings/design-system` for a restricted caller and in
@@ -60,18 +66,21 @@ prompt:
 - **The assistant** auto-injects a short `<company_context>` at the start of every run (`lambda/stream/src/assistant/runtime/company-brief.ts`):
   the vision (clipped), the company objective titles, and the caller's OWN objectives with their KPIs — read as the
   caller from `GET /settings/company-context` and `GET /settings/my-context` (keyed by the verified sub), at most
-  2 KB. The `get_company_context`, `get_my_context` and `get_design_system` tools stay for full detail.
-- **MCP** (`/mcp/global`) reads them through its tools.
+  2,000 characters (the vision clipped to 600). The `get_company_context`, `get_my_context` and `get_design_system`
+  tools give the full detail; `update_company_context`, `update_my_context` and `update_design_system` are client
+  tools, each applied only after the person approves its card.
+- **MCP** (`/mcp/global`) has one tool here, `company_get_context` (the vision and company objectives); it reads no
+  personal objectives and no design system.
 
 | What | Route (settings Lambda) | Read | Write |
 |---|---|---|---|
 | Vision (markdown ≤ 20k) + objectives (≤ 50; horizon long / quarter / date) | `GET/PUT /settings/company-context` | everyone | admins |
-| My objectives & KPIs | `GET/PUT /settings/my-context` | self | self (cannot touch company objectives) |
-| Design system: tokens, guidelines, **components**, logo, references | `GET/PUT /settings/design-system`, `POST …/references`, `POST …/references/{id}/refresh`, `DELETE …/references/{id}` (archives) | everyone | admins |
+| My objectives & KPIs (≤ 20 objectives, ≤ 10 KPIs each) | `GET/PUT /settings/my-context` | self | self (cannot touch company objectives) |
+| Design system: tokens, guidelines, **components**, logo, references (≤ 50 active) | `GET/PUT /settings/design-system`, `POST …/logo` (a presigned PUT for the logo, PNG/JPEG/WebP ≤ 1 MB), `POST …/references`, `POST …/references/{id}/refresh`, `DELETE …/references/{id}` (archives) | everyone | admins |
 | Company personas (Company → Personas; copied into projects, never linked; [project-workspace.md](project-workspace.md#company-personas)) | `GET /company-personas`, `POST …/generate`, `POST …/import`, `PUT/DELETE …/{persona_id}` (projects Lambda) | everyone | admins |
 | Use a reference as the design system | `POST …/references/{id}/apply` → 200 `{draft, changes}` (nothing saved), `POST …/references/{id}/logo` → 200 `{logo_id, logo_url}` (nothing saved; `PUT` with `logo_id` saves it) | — | admins |
 | Figma / GitHub tokens | `PUT /settings/design-system/integrations` | nobody (GET reports `{figma, github}` booleans only) | admins |
-| User flags `fallback_owner` (admins only, at most one), `memory_reviewer`; the way of working with AI `ai_mode`, `ai_writing_prfaq`, `ai_writing_prd` ([ways-of-working.md](ways-of-working.md)) | `PUT /users/{username}/flags` (users Lambda); own mode `GET /users/me/ai-mode` | admins (own mode: everyone) | admins |
+| User flags `fallback_owner` (admins only, at most one), `memory_reviewer`; the way of working with AI `ai_mode`, `ai_writing_prfaq`, `ai_writing_prd` ([ways-of-working.md](ways-of-working.md)) | `PUT /users/{username}/flags` (users Lambda); own mode `GET /users/me/ai-mode`, and for an admin `PUT /users/me/ai-mode` | admins (own mode: everyone) | admins |
 
 Every editor on the Company page and on Account → Objectives (vision & objectives, design system, my objectives)
 offers **Discard changes** beside Save while it holds unsaved edits: it drops the draft and shows the saved value again.
@@ -82,15 +91,43 @@ on the server). A refused field is marked and explained in place and nothing is 
 (`objectives[0].kpis[0].target is required`) is shown on that field.
 
 Storage: aggregates rows `SETTINGS#company_context`, `SETTINGS#design_system`, `USERCTX#{sub}`, `USERFLAGS#{sub}`
-(`sk = config`). Uploads (screenshots png/jpg/webp ≤ 5 MB, HTML ≤ 2 MB, the logo png/jpg/webp ≤ 1 MB) go to the raw bucket under
-`company-context/design/` by presigned PUT and are kept when a reference is archived; the reference's logo
+(`sk = config`). **In a workspace** (when the projects switch, `workspacesNative`, is on: on by default for a new
+deployment, see [deployment.md](deployment.md#workspacesnative); [multi-workspace](multi-workspace.md)): its vision and objectives, each person's own objectives there and its design
+system are its own rows, `WS#{ws}#SETTINGS#company_context`, `WS#{ws}#USERCTX#{sub}` (listed in
+`WS#{ws}#USERCTX_SUBS`) and `WS#{ws}#SETTINGS#design_system` (`config` and `REF#{id}`; `lambda/shared/company_context.py`).
+The routes above take the request's workspace from the projects seam (`api/settings_handler.py` `CONTEXT_ROUTES`):
+its members read, its admins write (the deployment's `admins` group grants nothing there), each person writes their
+own objectives, and a workspace that saved none has none. **Its design objects are its own too**:
+the uploaded logo, a drafted logo ("Use this logo"), a reference's upload and the copies made when it is read (logo
+previews, icons) live under `ws/{ws}/company-context/design/` and are signed, copied and (a
+reference's archive) deleted there only, the delete recorded in the workspace's audit (`AUDIT#WS#{ws}`) before it
+is made (no delete without its row), and the
+settings worker reads a workspace's reference in that workspace (its event names it); another workspace's reference
+id, or the deployment's, is the 404 of one that exists nowhere, and another scope's object is never signed or used.
+**Its Figma and GitHub tokens are its own too**: its admins set and clear them with the same
+`PUT /settings/design-system/integrations` (a string sets a token, `null` or `''` clears it; a change is recorded in
+the workspace's audit, the fields only, before it is written), kept in the workspace's own credentials parameter
+`/voc/ws/{ws}/credentials/_design_tools` (an SSM SecureString beside its plugins' credentials, no plugin's name; the
+workspace's hard delete removes it with them), never the deployment's secret; its design system's `integrations` say
+whether its own are set, and its Figma and GitHub references read with them (with none, a Figma file or a private
+repository reads as one the reader cannot open; tokens that cannot be read now, an SSM fault or throttle, make the
+refresh an error to try again). **Its website references and rendered logos too**:
+`voc-design-capture` reads a workspace's website reference, and draws its repository's SVG or large raster
+logo, in the workspace its event names (from the request's resolved membership, or the settings worker's own scope),
+storing the copies under the workspace's prefix and recording on its row; nothing of the design system is refused in
+a workspace. A workspace's prototype build reads the workspace's own design system and logo (above). A
+workspace memory's objective alignment reads the workspace's own company objectives once the switch is on
+([memory](memory.md)). Until the switch is on, every route is the deployment's. Uploads (screenshots png/jpg/webp ≤ 5 MB, HTML ≤ 2 MB, the logo png/jpg/webp ≤ 1 MB) go to the raw bucket under
+`company-context/design/` (a workspace's under its `ws/{ws}/`) by presigned PUT and are kept when a reference is archived; the reference's logo
 **preview** (`company-context/design/logo_preview_<ref id>.png|jpg|webp`, a copy made when it was read, and the
 sanitised `.svg` beside it), and a website reference's copied icons (everything under
 `company-context/design/icons_<ref id>/`, listed once), are deleted with the archive and their keys
-(`preview_key`, `svg_preview_key`, `icons`) dropped from the row (one idempotent `DeleteObjects`; an S3 failure answers
-503 with the reference already archived, and repeating the DELETE removes it). A PNG, JPEG or WebP logo
+(`preview_key`, `svg_preview_key`, `icons`) dropped from the row: every version and delete marker of each key, so a
+repeat is safe; an S3 failure answers 503 with the reference already archived, and repeating the DELETE removes them.
+The delete is recorded: a workspace's in its audit (`AUDIT#WS#{ws}`) before it is made, the deployment's in
+`AUDIT#delete` after. A PNG, JPEG or WebP logo
 over 1 MB is **made smaller, never refused for its size** (up to 25 MB): the browser decodes it and re-encodes it at
-most 1024 px on its longest side under 1 MB, PNG first, then WebP (`pages/Company/logoImage.ts`, the ladder of
+most 1024 px on its longest side under 1 MB, PNG first, then WebP, then 768 and 512 px (`pages/Company/logoImage.ts`, the ladder of
 `pages/ProjectDetail/resizeImage.ts`; never JPEG, which would put a white box behind a transparent logo; a rung the
 browser cannot encode, such as WebP where only PNG comes back, is skipped); one within 1 MB is uploaded as it is. A
 file that cannot get under 1 MB, or cannot be decoded, is explained and nothing is uploaded. The company logo is at
@@ -99,18 +136,26 @@ one with a 400 (`COMPANY_LOGO_MAX_BYTES`, `lambda/shared/design_logo.py`), so th
 the web app and every saved logo fits a prototype. The logo picker also takes an
 SVG (≤ 1 MB): the browser draws it to a PNG (longest side 1024 px, transparent background) and uploads only that PNG, so
 the API still never receives an SVG. The SVG is loaded into an `<img>` from a `data:image/svg+xml` URL, never a
-`blob:` one: the site's CSP allows `img-src 'self' data:` only, so a blob URL is blocked (before 7.00.00 every SVG
-upload failed that way, reported as unreadable); an SVG the browser cannot convert (some browsers refuse one with a
-`<foreignObject>`, or one without a size) is explained with "export it as PNG and upload that". Figma and GitHub tokens live
+`blob:` one: the site's CSP allows `img-src 'self' data:` only, so a blob URL is blocked; an SVG the browser cannot convert (some browsers refuse one with a
+`<foreignObject>`, or one without a size) is explained with "export it as PNG and upload that". The deployment's Figma and GitHub tokens live
 in the Secrets Manager secret `voc/design-integrations-<account>-<region>` (Core stack, KMS, kept on stack deletion unless `-c protectData=false`), JSON
-`{figma_token?, github_token?}`.
+`{figma_token?, github_token?}`; a workspace's in its own parameter (above), the same JSON.
 
 Infrastructure: the settings role gains `secretsmanager:GetSecretValue`/`PutSecretValue` on that one secret and
-S3 read + put on `company-context/*`, and one delete: `s3:DeleteObject` on `company-context/design/logo_preview_*`
-and `company-context/design/icons_*` only (the archive's clean-up of the copies made at read time; the icon folder
-is listed through the `s3:List*` on the bucket ARN that the `company-context/*` read grant includes, pinned in
-`lib/stacks/api-stack-lambda-iam.test.ts`); its environment gains `DESIGN_INTEGRATIONS_SECRET_ARN` and
-`RAW_DATA_BUCKET`. The users Lambda keeps its single-item aggregates grant (`GetItem`/`PutItem`).
+S3 read + put on `company-context/*`, and one delete: `s3:DeleteObject`, `s3:DeleteObjectVersion` and
+`s3:ListBucketVersions` on `company-context/design/logo_preview_*` and `company-context/design/icons_*` only (the
+archive's clean-up of the copies made at read time, every version; the icon folder is listed through the
+`s3:ListBucket` on the bucket ARN that the `company-context/*` read grant includes, pinned in
+`lib/stacks/api-stack-lambda-iam.test.ts`); and for a tenant workspace's design objects `s3:GetObject` and
+`s3:PutObject` on `ws/{one id}/company-context/design/*`, and the same delete on that prefix's `logo_preview_*`
+and `icons_*` only (`WORKSPACE_DESIGN_PREFIX`, one workspace id per pattern, never `ws/*`); and
+`ssm:GetParameter`/`PutParameter` on `/voc/ws/{one id}/credentials/_design_tools` only, with the deployment key
+through SSM for that name (`lib/utils/workspace-secrets.ts` `grantWorkspaceDesignToolsReadWrite`; no plugin's
+credentials, no delete). The other way round, the integrations and scrapers APIs' grant on every plugin's
+`credentials/*` reaches that name in IAM too; only their code, which builds plugin ids only, keeps them from it
+(soft isolation, as between plugins). Its environment gains `DESIGN_INTEGRATIONS_SECRET_ARN`, `DESIGN_CAPTURE_FUNCTION`,
+`RAW_DATA_BUCKET`, `WORKSPACE_PARAMETER_PREFIX` and `WORKSPACE_PARAMETER_KEY_ARN`. The users Lambda's aggregates grant
+stays item-level (`GetItem`, `PutItem`, `BatchGetItem` and the cache version bump).
 
 ## Components
 
@@ -189,9 +234,8 @@ paths, masks, text, `use` / `symbol`) and presentation / geometry attributes; `s
 `image`, `a`, `animate` / `set` go with their content, every `on*` handler goes, `href` survives only as `#id`,
 `url()` only as `url(#id)`, and the root gets a width / height (its own, the measured box, else its `viewBox`);
 at most 100,000 characters out. **A live website's logo is picked by a model and photographed by the browser**
-(`lambda/design_capture/`; measured on 64 live sites with the release code: a clean, correct logo on every one of the
-61 the browser could read (3 blocked it), where the earlier fixed ranking — header
-image, touch icon, `og:image` — was right on 28 and saved a photo, a flag or a share card on 27):
+(`lambda/design_capture/`; on a 64-site sample it found a clean, correct logo on all 61 the browser could read, where
+a fixed ranking — header image, touch icon, `og:image` — was right on 28):
 
 1. **Candidates** (`page_logo_candidates.py`, one evaluate before the design screenshots): every visible element
    whose box starts in the first 520 px, in reading order, at most 30: `<img>`, outermost inline `<svg>`, an element
@@ -202,8 +246,8 @@ image, touch icon, `og:image` — was right on 28 and saved a photo, a flag or a
    candidate (a share card). The answer is untrusted and re-checked in Python.
 2. **The pick** (`logo_pick.py`): the header photographed with every candidate outlined in pink and numbered (the
    marks in a closed shadow root, removed after the photo), plus the candidates' list, both fenced as `<reference>`
-   DATA, go to ONE Converse call on the **enrichment** surface (about 2,500 input tokens; measured at 3 to 6 s, not a bound: it runs within the 120 s session, and a failed call
-   falls back to the rules). The answer may only
+   DATA, go to ONE Converse call on the **enrichment** surface (about 2,500 input tokens; it starts no later than
+   50 s into the 120 s session and gives up after 25 s, and a failed call falls back to the rules). The answer may only
    NAME a listed number (or a listed `<head>` icon kind, or no logo): text a page plants in an `alt` or a class can
    at most make it pick another of the page's own elements, never a URL. When the call fails or answers anything
    else, scoring rules decide (home link, logo wording, in the header, near the top, logo-shaped, never a glyph icon
@@ -265,9 +309,10 @@ leaks a request when the source site changes; the stored design names a web addr
   to a PNG like the logo (at most two), both kept; one that cannot be sanitised or drawn is skipped. The design
   records `icons: [{kind, sizes, content_type, key, source_url, svg_key?}]`; GET swaps the keys for signed `url` /
   `svg_url`, and the reference preview shows them as thumbnails. Without a bucket nothing is fetched.
-- **Nothing else is hotlinked.** Component snippets already keep `img src` only as a `data:` image and CSS without
-  `url()` (`shared/html_sanitizer.py`, `shared/design_components.py`); the guidelines lose every remote image
-  (`![alt](https://…)` keeps its alt text, an `<img>` tag goes; links stay, nothing loads them). **Fonts are family
+- **Snippets, guidelines and fonts.** Component snippets keep `img src` only as `https://…` or a raster
+  `data:` image and CSS without `url()` (`shared/html_sanitizer.py`, `shared/design_components.py`); the guidelines
+  lose every remote image (`![alt](https://…)` keeps its alt text, an `<img>` tag goes; links stay, nothing loads
+  them). **Fonts are family
   names only:** no font file is ever copied (font licences rarely allow redistribution).
 
 | Kind | How it is read | Runs on |
@@ -351,18 +396,22 @@ read from it for a link.
 
 Infrastructure: `voc-design-capture` runs as its own role — the managed-browser statements (Start/Stop on
 `aws.browser.v1`, the stream connect on `*`), `bedrock:InvokeModel` on the model allowlist, aggregates `GetItem`
-on the `SETTINGS#design_system` and `SETTINGS#model` partitions and `UpdateItem` on `SETTINGS#design_system` only
-(`dynamodb:LeadingKeys`), KMS for the table and bucket, `s3:PutObject` on
+on the `SETTINGS#design_system` (and one workspace id's `WS#{ws}#SETTINGS#design_system`), `SETTINGS#model`,
+`SETTINGS#model_default` and `SETTINGS#model_check` partitions and `UpdateItem` on the two design-system partitions
+only (`dynamodb:LeadingKeys`), KMS for the table and bucket, `s3:PutObject` on
 `company-context/design/logo_preview_*` (the logo preview: a downloaded raster candidate, or the PNG the
-browser rendered from an SVG logo or from a raster logo over 1 MB, and the SVG's sanitised copy) and `company-context/design/icons_*` (the copied icons)
-only; env `RAW_DATA_BUCKET`; no read, no delete, no
-secrets. Its second action, `design_logo_render` (a GitHub reference's SVG logo, or its raster logo over 1 MB), uses the same grants. It is never retried (a retry opens another billed
+browser rendered from an SVG logo or from a raster logo over 1 MB, and the SVG's sanitised copy) and
+`company-context/design/icons_*` (the copied icons), and the same two under one workspace id's
+`ws/{ws}/company-context/design/`, only; a GetItem of a workspace's `META` status in voc-workspaces (a capture or
+render for a workspace that is not active writes nothing); env `AGGREGATES_TABLE`, `WORKSPACES_TABLE`,
+`RAW_DATA_BUCKET`; no S3 read, no delete, no secrets. Its second action, `design_logo_render` (a GitHub reference's
+SVG logo, or its raster logo over 1 MB), uses the same grants. It is never retried (a retry opens another billed
 session). The settings role may invoke it (`DESIGN_CAPTURE_FUNCTION`, by name: VocIngestionStack deploys before
 VocApiStack).
 
 ## Getting the Figma and GitHub tokens
 
-Administration → Sources → Integrations (`/admin?tab=sources&section=integrations`) carries the same steps in-page (a "Setup help"
+Administration → Sources → Integrations (`/admin/sources/integrations`, admins) carries the same steps in-page (a "Setup help"
 disclosure per token, in every locale). Summary:
 
 | Token | Needed for | Where to create it | Grant | Sent only to |

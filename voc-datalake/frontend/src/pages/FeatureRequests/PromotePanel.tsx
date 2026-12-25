@@ -15,6 +15,9 @@ import { projectsApi } from '../../api/projectsApi'
 import { projectsKey } from '../../api/projectQueryKeys'
 import { LabeledField } from '../../components/LabeledField/LabeledField'
 import WriteError from './WriteError'
+import { useDeploymentShared, useSharedRefusalText, useSharedStoreWriteRefused } from '../../workspace/sharedUntilSwitched'
+import { useCurrentWorkspace } from '../../workspace/currentWorkspace'
+import { useDeploymentMoved } from '../../workspace/workspacesRequired'
 import { useBoardWrite } from './useBoardQueries'
 import type { FeatureRequest, PromoteResult } from '../../api/featureRequestsApi'
 import { SKIP_REASON_LABELS } from './boardLabels'
@@ -52,6 +55,24 @@ function PromoteOutcome({ result }: Readonly<{ result: PromoteResult }>) {
   )
 }
 
+/**
+ * Why Promote is off here, or null outside a workspace. Said only once the server answered that it shares: while the
+ * answer is coming, Promote is simply off. Once the deployment has moved into default (the route split) Promote is
+ * off in every workspace, default too (the server's 409 moved_into_default, "not open there yet"), so the shared
+ * stores' "do this in the default workspace" would point there for nothing: the workspace's note says it.
+ */
+function usePromoteNote(inWorkspace: boolean): string | null {
+  const { t } = useTranslation('featureRequests')
+  const shared = useDeploymentShared()
+  const sharedText = useSharedRefusalText()
+  const moved = useDeploymentMoved()
+  if (shared && !moved) return sharedText
+  if (!inWorkspace) return null
+  // Once moved, the server's REQUESTS_MOVED_MESSAGE: Promote isn't open in a workspace yet (the deployment's requests
+  // are default's then, so "it reads only the deployment's board requests" would point nowhere).
+  return t(moved ? 'promote.notOpenAfterMove' : 'promote.notInWorkspace')
+}
+
 export default function PromotePanel({ request }: Readonly<{ request: FeatureRequest }>) {
   const { t } = useTranslation('featureRequests')
   const projects = useQuery({ queryKey: projectsKey(), queryFn: () => projectsApi.getProjects() })
@@ -63,7 +84,14 @@ export default function PromotePanel({ request }: Readonly<{ request: FeatureReq
       api.promote(request.request_id, await projectIdFor(input.choice, input.newName)),
     setResult,
   )
-  const ready = choice !== '' && (choice !== NEW_PROJECT || newName.trim() !== '')
+  // A Promote writes the deployment's people (a shared store): refused here up front, before a new project is made
+  // for it, as the server refuses the Promote (3h-S12a-1: with the projects' switch on the project would be made).
+  // And in any workspace, default too (7.455.00): its requests are its own, and a Promote reads the deployment's
+  // (the server's 400, feature_boards_access.py refuse_in_workspace), so it is off there, before any project is made.
+  const inWorkspace = useCurrentWorkspace() !== null
+  const refused = useSharedStoreWriteRefused() || inWorkspace
+  const note = usePromoteNote(inWorkspace)
+  const ready = !refused && choice !== '' && (choice !== NEW_PROJECT || newName.trim() !== '')
   return (
     <section className="card p-3 space-y-3" aria-label={t('promote.title')}>
       <h3 className="text-sm font-medium text-text">{t('promote.title')}</h3>
@@ -84,6 +112,7 @@ export default function PromotePanel({ request }: Readonly<{ request: FeatureReq
           {(id) => <input id={id} className="input w-full" value={newName} maxLength={200} onChange={(e) => setNewName(e.target.value)} />}
         </LabeledField>
       ) : null}
+      {note === null ? null : <p role="note" className="text-xs text-muted">{note}</p>}
       <WriteError error={promote.error} />
       {result ? <PromoteOutcome result={result} /> : null}
       <button type="button" className="btn btn-primary btn-sm" disabled={!ready || promote.isPending}

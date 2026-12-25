@@ -30,6 +30,7 @@ import { byCodeUnit } from '../utils/compare';
  * unexamined.
  */
 const NAME_PROPERTIES = [
+  'AgentRuntimeName', // AWS::BedrockAgentCore::Runtime — the voice personas' relay (voice-relay.ts)
   'AlarmName', // AWS::CloudWatch::Alarm
   'AliasName', // AWS::KMS::Alias
   'BucketName', // AWS::S3::Bucket
@@ -40,6 +41,9 @@ const NAME_PROPERTIES = [
   'LogGroupName', // AWS::Logs::LogGroup
   'Name', // AWS::Events::Rule, AWS::ApiGateway::RestApi, AWS::SecretsManager::Secret, …
   'QueueName', // AWS::SQS::Queue
+  'recordParameter', // Custom::FablePrice — the SSM parameter its handler writes (engineering-fable-price.ts)
+  'RepositoryName', // AWS::ECR::Repository — the engineering agents' images (engineering-agentcore.ts)
+  'RoleName', // AWS::IAM::Role — only a role named on purpose (7.71.00: the trials' scheduler role)
   'StateMachineName', // AWS::StepFunctions::StateMachine
   'TableName', // AWS::DynamoDB::Table
   'TopicName', // AWS::SNS::Topic

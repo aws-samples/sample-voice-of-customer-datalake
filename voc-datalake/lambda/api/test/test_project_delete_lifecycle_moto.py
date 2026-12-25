@@ -13,10 +13,12 @@ deleted.
 from collections.abc import Iterator
 from dataclasses import dataclass
 from typing import Any
+from unittest.mock import patch
 
 import pytest
 from moto import mock_aws
 from moto_helpers import bucket_keys, projects_module_world, put_owned_object
+from participant_links_stub import no_participant_links  # noqa: F401 (autouse: the delete's voc-participants)
 
 BUCKET = 'test-raw-data-bucket'
 SHARED_PERSONA = 'persona_20260101120000'
@@ -53,7 +55,7 @@ def world() -> Iterator[World]:
 def _delete(project_id: str) -> dict:
     from projects import delete_project
 
-    return delete_project(project_id)
+    return delete_project(project_id, workspace=None)
 
 
 class TestAvatarsAreDeletedOnlyByTheirOwner:
@@ -117,6 +119,17 @@ class TestRowsAndTombstone:
 
         assert [item['sk'] for item in world.jobs.scan()['Items']] == ['JOB#j2']
 
+    def test_a_voice_session_s_row_goes_with_its_pointer_and_another_project_s_stays(self, world):
+        world.seed_project('proj-1')
+        for project, session in (('proj-1', 's-1'), ('proj-2', 's-2')):
+            world.projects.put_item(Item={'pk': f'PROJECT#{project}', 'sk': f'VOICE#{session}'})
+            world.projects.put_item(Item={'pk': f'VOICE#{session}', 'sk': 'SESSION', 'project_id': project})
+
+        _delete('proj-1')
+
+        assert sorted(item['pk'] for item in world.projects.scan()['Items'] if item['pk'].startswith('VOICE#')) == [
+            'VOICE#s-2']
+
     def test_the_tombstone_is_finalized_after_the_sweeps(self, world):
         world.seed_project('proj-1', ('persona_1',))
         world.put('prototypes/proj-1/doc.html')
@@ -132,6 +145,41 @@ class TestRowsAndTombstone:
         assert (audit['kind'], audit['target'], audit['actor']) == (
             'project', {'project_id': 'proj-1'}, {'sub': 'system', 'kind': 'system'})
         assert 'ttl' not in audit
+
+    def test_the_objects_go_before_the_rows(self, world):
+        """7.48.00 (round 3): a delete stopped between the two leaves a product document's record without its
+        objects (which an erasure lists as not checked), never its extracted text without a record."""
+        import projects
+
+        world.seed_project('proj-1', ('persona_1',))
+        world.projects.put_item(Item={'pk': 'PROJECT#proj-1', 'sk': 'PRODUCT_DOC#d1'})
+        world.put('projects/proj-1/product_docs/extracted/d1.txt')
+        seen: list[bool] = []
+        real = projects._sweep_project_objects
+
+        def noted(project_id: str, persona_ids: list[str], *, workspace: Any) -> None:
+            seen.append('Item' in world.projects.get_item(Key={'pk': 'PROJECT#proj-1', 'sk': 'PRODUCT_DOC#d1'}))
+            assert (persona_ids, workspace) == (['persona_1'], None)
+            real(project_id, persona_ids, workspace=workspace)
+
+        with patch.object(projects, '_sweep_project_objects', noted):
+            _delete('proj-1')
+
+        assert seen == [True]
+        assert world.stored_keys() == set()
+
+    def test_the_delete_takes_the_project_off_the_index_and_keeps_its_registry_row(self, world):
+        """7.48.00 (3g-d): the tombstoned META leaves ``gsi1-by-type`` (the fence removes its index keys), so the
+        erasure finds a deleted project through ``PROJECT_IDS``, which the delete never touches."""
+        world.projects.put_item(Item={'pk': 'PROJECT#proj-1', 'sk': 'META', 'project_id': 'proj-1',
+                                      'gsi1pk': 'TYPE#PROJECT', 'gsi1sk': 'x', 'owner_email': 'lead@example.com'})
+        world.projects.put_item(Item={'pk': 'PROJECT_IDS', 'sk': 'proj-1', 'created_at': 'x'})
+
+        _delete('proj-1')
+
+        meta = world.projects.get_item(Key={'pk': 'PROJECT#proj-1', 'sk': 'META'})['Item']
+        assert ('gsi1pk' in meta, meta['owner_email']) == (False, 'lead@example.com')
+        assert 'Item' in world.projects.get_item(Key={'pk': 'PROJECT_IDS', 'sk': 'proj-1'})
 
 
 @pytest.mark.parametrize(('sort_key', 'expected'), [
@@ -149,13 +197,18 @@ def test_persona_ids_come_only_from_exact_persona_rows(sort_key, expected):
 def test_the_sweep_prefixes_match_the_writers_key_layout():
     """Lockstep with the code that WRITES those objects, so a layout change in one
     place cannot leave the sweep listing a prefix nothing is under."""
-    import inspect
-
-    import product_context
     from product_doc_extractor import handler as extractor
     from projects import product_docs_project_prefix, prototype_project_prefix
-    from shared.prototypes import prototype_s3_key
+    from shared.product_sources import product_doc_extracted_key, product_doc_raw_key, product_doc_source_key
+    from shared.prototypes import prototype_draft_s3_key, prototype_s3_key
 
-    assert prototype_s3_key('p1', 'd1').startswith(prototype_project_prefix('p1'))
-    assert extractor._extracted_key('p1', 'd1').startswith(product_docs_project_prefix('p1'))
-    assert "f'projects/{project_id}/product_docs/raw/" in inspect.getsource(product_context)
+    assert prototype_s3_key('p1', 'd1', workspace=None).startswith(prototype_project_prefix('p1', workspace=None))
+    # A prototype draft's object goes with its project too (docs/prototype-builder.md, part 2).
+    assert prototype_draft_s3_key('p1', 'job_1', workspace=None).startswith(prototype_project_prefix('p1',
+                                                                                                     workspace=None))
+    assert extractor._extracted_key('p1', 'd1', None).startswith(product_docs_project_prefix('p1', workspace=None))
+    # Every product source's objects (since 7.104.00: a PDF, DOCX or PPTX under source/ too) go with the project.
+    for key in (product_doc_raw_key('p1', 'd1', 'md', workspace=None),
+                product_doc_source_key('p1', 'd1', 'pdf', workspace=None),
+                product_doc_extracted_key('p1', 'd1', workspace=None)):
+        assert key.startswith(product_docs_project_prefix('p1', workspace=None))

@@ -87,32 +87,32 @@ def _request(**overrides: Any) -> store.RunStart:
 
 # Each store call, the table operation it goes through, and the step its ServiceError names.
 FAILING_CALLS: Final = [
-    (lambda t: store.get_agent(t, AGENT_ID), 'get_item', 'read the agent'),
-    (lambda t: store.create_agent(t, {'name': 'n'}, created_by='u', now=NOW), 'put_item', 'create the agent'),
-    (lambda t: store.update_agent(t, AGENT_ID, {'enabled': True}, updated_by='u', now=NOW), 'update_item',
+    (lambda t: store.get_agent(t, AGENT_ID, workspace=None), 'get_item', 'read the agent'),
+    (lambda t: store.create_agent(t, {'name': 'n'}, created_by='u', now=NOW, workspace=None), 'put_item', 'create the agent'),
+    (lambda t: store.update_agent(t, AGENT_ID, {'enabled': True}, updated_by='u', now=NOW, workspace=None), 'update_item',
      'update the agent'),
-    (lambda t: store.set_agent_attributes(t, AGENT_ID, {'x': 1}), 'update_item', 'update agent bookkeeping'),
-    (lambda t: store.clear_lock(t, AGENT_ID, RUN_ID), 'update_item', 'release the agent run lock'),
-    (lambda t: store.get_workflow(t, WF_ID), 'get_item', 'read the workflow'),
-    (store.list_workflows, 'query', 'list workflows'),
-    (lambda t: store.list_revisions(t, WF_ID), 'query', 'list workflow revisions'),
-    (lambda t: store.create_workflow(t, _template(), created_by='u', username='al', now=NOW),
+    (lambda t: store.set_agent_attributes(t, AGENT_ID, {'x': 1}, workspace=None), 'update_item', 'update agent bookkeeping'),
+    (lambda t: store.clear_lock(t, AGENT_ID, RUN_ID, workspace=None), 'update_item', 'release the agent run lock'),
+    (lambda t: store.get_workflow(t, WF_ID, workspace=None), 'get_item', 'read the workflow'),
+    (lambda t: store.list_workflows(t, workspace=None), 'query', 'list workflows'),
+    (lambda t: store.list_revisions(t, WF_ID, workspace=None), 'query', 'list workflow revisions'),
+    (lambda t: store.create_workflow(t, _template(), created_by='u', username='al', now=NOW, workspace=None),
      'meta.client.transact_write_items', 'create the workflow'),
     (lambda t: store.save_revision(t, WF_ID, _template(), expected_revision=1, saved_by='u', username='al',
-                                   now=NOW), 'meta.client.transact_write_items', 'save the workflow'),
-    (lambda t: store.archive_workflow(t, WF_ID, archived_by='u', username='al', now=NOW), 'update_item',
+                                   now=NOW, workspace=None), 'meta.client.transact_write_items', 'save the workflow'),
+    (lambda t: store.archive_workflow(t, WF_ID, archived_by='u', username='al', now=NOW, workspace=None), 'update_item',
      'archive the workflow'),
     (lambda t: store.start_run(t, {'agent_id': AGENT_ID}, _request(), now=NOW),
      'meta.client.transact_write_items', 'start the agent run'),
-    (lambda t: store.get_run(t, AGENT_ID, RUN_ID), 'get_item', 'read the run'),
-    (lambda t: store.list_runs(t, AGENT_ID, limit=5), 'query', 'list runs'),
-    (lambda t: store.attach_execution(t, AGENT_ID, RUN_ID, 'arn'), 'update_item', 'update the run'),
-    (lambda t: store.release_lock(t, AGENT_ID, RUN_ID, 'failed'), 'update_item', 'release the agent run lock'),
-    (lambda t: store.count_month_calls(t, {'agent_id': AGENT_ID}, 1, now=NOW), 'update_item',
+    (lambda t: store.get_run(t, AGENT_ID, RUN_ID, workspace=None), 'get_item', 'read the run'),
+    (lambda t: store.list_runs(t, AGENT_ID, limit=5, workspace=None), 'query', 'list runs'),
+    (lambda t: store.attach_execution(t, AGENT_ID, RUN_ID, 'arn', workspace=None), 'update_item', 'update the run'),
+    (lambda t: store.release_lock(t, AGENT_ID, RUN_ID, 'failed', workspace=None), 'update_item', 'release the agent run lock'),
+    (lambda t: store.count_month_calls(t, {'agent_id': AGENT_ID}, 1, now=NOW, workspace=None), 'update_item',
      'count model calls'),
-    (lambda t: store.append_event(t, AGENT_ID, RUN_ID, 'message', 's', now=NOW), 'put_item',
+    (lambda t: store.append_event(t, AGENT_ID, RUN_ID, 'message', 's', now=NOW, workspace=None), 'put_item',
      'record the run event'),
-    (lambda t: store.list_events(t, RUN_ID, after=0, limit=5), 'query', 'list run events'),
+    (lambda t: store.list_events(t, RUN_ID, after=0, limit=5, workspace=None), 'query', 'list run events'),
 ]
 
 
@@ -141,20 +141,20 @@ class TestAgentRows:
     def test_get_agent_reads_the_meta_row_consistently(self) -> None:
         table = _table()
         table.get_item.return_value = {'Item': {'agent_id': AGENT_ID}}
-        assert store.get_agent(table, AGENT_ID) == {'agent_id': AGENT_ID}
+        assert store.get_agent(table, AGENT_ID, workspace=None) == {'agent_id': AGENT_ID}
         table.get_item.assert_called_once_with(Key=AGENT_KEY, ConsistentRead=True)
 
     @pytest.mark.parametrize('response', [{}, {'Item': 'not-a-row'}])
     def test_get_agent_without_a_row_is_none(self, response: dict[str, Any]) -> None:
         table = _table()
         table.get_item.return_value = response
-        assert store.get_agent(table, AGENT_ID) is None
+        assert store.get_agent(table, AGENT_ID, workspace=None) is None
 
     def test_create_agent_writes_the_full_row_once(self) -> None:
         table = _table()
         with patch.object(store, 'new_agent_id', return_value=AGENT_ID):
             item = store.create_agent(table, {'name': 'Crew', 'enabled': True, 'owner_sub': None},
-                                      created_by='admin-sub', now=NOW)
+                                      created_by='admin-sub', now=NOW, workspace=None)
         expected = {
             **AGENT_KEY, 'gsi1pk': 'AGENTS', 'gsi1sk': 'Crew', 'agent_id': AGENT_ID, 'name': 'Crew', 'enabled': True,
             'owner_sub': 'admin-sub', 'status': 'active', 'created_by': 'admin-sub', 'created_at': STAMP,
@@ -164,7 +164,7 @@ class TestAgentRows:
         table.put_item.assert_called_once_with(Item=expected, ConditionExpression='attribute_not_exists(pk)')
 
     def test_create_agent_keeps_a_named_owner(self) -> None:
-        item = store.create_agent(_table(), {'name': 'n', 'owner_sub': 'owner-1'}, created_by='admin-sub', now=NOW)
+        item = store.create_agent(_table(), {'name': 'n', 'owner_sub': 'owner-1'}, created_by='admin-sub', now=NOW, workspace=None)
         assert item['owner_sub'] == 'owner-1'
         assert item['created_by'] == 'admin-sub'
 
@@ -175,7 +175,7 @@ class TestAgentRows:
     def test_update_agent_refuses_an_archived_row_and_moves_the_name_index(self) -> None:
         table = _table()
         table.update_item.return_value = {'Attributes': {'agent_id': AGENT_ID}}
-        result = store.update_agent(table, AGENT_ID, {'name': 'New', 'enabled': False}, updated_by='u', now=NOW)
+        result = store.update_agent(table, AGENT_ID, {'name': 'New', 'enabled': False}, updated_by='u', now=NOW, workspace=None)
         assert result == {'agent_id': AGENT_ID}
         table.update_item.assert_called_once_with(
             Key=AGENT_KEY, UpdateExpression=f'SET {_clause(5)}',
@@ -190,7 +190,7 @@ class TestAgentRows:
     def test_update_agent_may_touch_an_archived_row(self) -> None:
         table = _table()
         table.update_item.return_value = {'Attributes': {}}
-        store.update_agent(table, AGENT_ID, {'status': 'active'}, updated_by='u', now=NOW, allow_archived=True)
+        store.update_agent(table, AGENT_ID, {'status': 'active'}, updated_by='u', now=NOW, allow_archived=True, workspace=None)
         table.update_item.assert_called_once_with(
             Key=AGENT_KEY, UpdateExpression=f'SET {_clause(3)}', ConditionExpression='attribute_exists(pk)',
             ExpressionAttributeNames={'#f0': 'status', '#f1': 'updated_by', '#f2': 'updated_at'},
@@ -201,11 +201,11 @@ class TestAgentRows:
         table = _table()
         table.update_item.side_effect = _condition_failed()
         with pytest.raises(NotFoundError, match=r'^Agent not found$'):
-            store.update_agent(table, AGENT_ID, {'enabled': True}, updated_by='u', now=NOW)
+            store.update_agent(table, AGENT_ID, {'enabled': True}, updated_by='u', now=NOW, workspace=None)
 
     def test_bookkeeping_sets_only_the_given_fields(self) -> None:
         table = _table()
-        store.set_agent_attributes(table, AGENT_ID, {'last_skip_reason': 'cap', 'trigger_state': {}})
+        store.set_agent_attributes(table, AGENT_ID, {'last_skip_reason': 'cap', 'trigger_state': {}}, workspace=None)
         table.update_item.assert_called_once_with(
             Key=AGENT_KEY, UpdateExpression=f'SET {_clause(2)}', ConditionExpression='attribute_exists(pk)',
             ExpressionAttributeNames={'#f0': 'last_skip_reason', '#f1': 'trigger_state'},
@@ -213,14 +213,14 @@ class TestAgentRows:
 
     def test_clear_lock_removes_only_the_named_run(self) -> None:
         table = _table()
-        store.clear_lock(table, AGENT_ID, RUN_ID)
+        store.clear_lock(table, AGENT_ID, RUN_ID, workspace=None)
         table.update_item.assert_called_once_with(
             Key=AGENT_KEY, UpdateExpression='REMOVE active_run_id', ConditionExpression='active_run_id = :run',
             ExpressionAttributeValues={':run': RUN_ID})
 
     @pytest.mark.parametrize('invoke', [
-        lambda t: store.set_agent_attributes(t, AGENT_ID, {'x': 1}),
-        lambda t: store.clear_lock(t, AGENT_ID, RUN_ID),
+        lambda t: store.set_agent_attributes(t, AGENT_ID, {'x': 1}, workspace=None),
+        lambda t: store.clear_lock(t, AGENT_ID, RUN_ID, workspace=None),
     ])
     def test_a_conditional_miss_is_not_an_error(self, invoke: Any) -> None:
         table = _table()
@@ -262,8 +262,11 @@ class TestAgentShapes:
         assert store.agent_view(row, NOW) == {
             'agent_id': AGENT_ID, 'name': 'n', 'description': None, 'enabled': None, 'owner_sub': None,
             'scope': None, 'instructions': None, 'personas': None, 'triggers': None, 'models': None,
-            'output': None, 'workflow_id': None, 'budget': {'monthly_call_cap': 3}, 'status': 'active',
-            'created_by': 'c', 'created_at': 'ca', 'updated_at': 'ua', 'stats': EMPTY_STATS,
+            'output': None, 'workflow_id': None, 'budget': {'monthly_call_cap': 3}, 'engineering': None,
+            'status': 'active', 'owner_username': None,
+            'created_by': 'c', 'created_at': 'ca', 'updated_at': 'ua',
+            # (7.52.00: an administrator's pause, exact: never inferred from the runs)
+            'paused': False, 'paused_at': None, 'paused_by': None, 'stats': EMPTY_STATS,
         }
 
     def test_the_view_keeps_a_stored_status_and_defaults_the_clock(self) -> None:
@@ -286,8 +289,8 @@ class TestWorkflowRows:
 
     def test_the_builtin_is_never_read_from_the_table(self) -> None:
         table = _table()
-        assert store.get_workflow(table, 'wf_default') == store.builtin_workflow()
-        assert store.list_revisions(table, 'wf_default') == [
+        assert store.get_workflow(table, 'wf_default', workspace=None) == store.builtin_workflow()
+        assert store.list_revisions(table, 'wf_default', workspace=None) == [
             {'revision': 1, 'saved_at': None, 'saved_by_username': None}]
         table.get_item.assert_not_called()
         table.query.assert_not_called()
@@ -295,26 +298,26 @@ class TestWorkflowRows:
     def test_get_workflow_reads_the_current_row_consistently(self) -> None:
         table = _table()
         table.get_item.return_value = {'Item': {'workflow_id': WF_ID}}
-        assert store.get_workflow(table, WF_ID) == {'workflow_id': WF_ID}
+        assert store.get_workflow(table, WF_ID, workspace=None) == {'workflow_id': WF_ID}
         table.get_item.assert_called_once_with(Key=CURRENT_KEY, ConsistentRead=True)
 
     @pytest.mark.parametrize('response', [{}, {'Item': ['x']}])
     def test_get_workflow_without_a_row_is_none(self, response: dict[str, Any]) -> None:
         table = _table()
         table.get_item.return_value = response
-        assert store.get_workflow(table, WF_ID) is None
+        assert store.get_workflow(table, WF_ID, workspace=None) is None
 
     def test_the_library_lists_the_builtin_first(self) -> None:
         table = _table()
         table.query.side_effect = [{'Items': [{'workflow_id': WF_ID}]}]
-        assert store.list_workflows(table) == [store.builtin_workflow(), {'workflow_id': WF_ID}]
+        assert store.list_workflows(table, workspace=None) == [store.builtin_workflow(), {'workflow_id': WF_ID}]
         table.query.assert_called_once_with(IndexName='gsi1-by-agents-listing',
                                             KeyConditionExpression=Key('gsi1pk').eq('WORKFLOWS'))
 
     def test_revisions_are_newest_first_summaries(self) -> None:
         table = _table()
         table.query.return_value = {'Items': [{'revision': Decimal('2'), 'saved_at': 's', 'saved_by_username': 'a'}]}
-        assert store.list_revisions(table, WF_ID) == [{'revision': 2, 'saved_at': 's', 'saved_by_username': 'a'}]
+        assert store.list_revisions(table, WF_ID, workspace=None) == [{'revision': 2, 'saved_at': 's', 'saved_by_username': 'a'}]
         table.query.assert_called_once_with(
             KeyConditionExpression=Key('pk').eq(f'WORKFLOW#{WF_ID}') & Key('sk').begins_with('REV#'),
             ScanIndexForward=False, Limit=50, ProjectionExpression='revision, saved_at, saved_by_username')
@@ -322,7 +325,7 @@ class TestWorkflowRows:
     def test_no_revisions_is_an_empty_list(self) -> None:
         table = _table()
         table.query.return_value = {}
-        assert store.list_revisions(table, WF_ID, limit=3) == []
+        assert store.list_revisions(table, WF_ID, limit=3, workspace=None) == []
         assert table.query.call_args.kwargs['Limit'] == 3
 
     def test_revision_attributes(self) -> None:
@@ -337,7 +340,7 @@ class TestWorkflowRows:
         revision = {'revision': 1, 'definition': workflow_schema.encode_definition(definition), 'name': 'My Flow',
                     'saved_at': STAMP, 'saved_by': 'sub', 'saved_by_username': 'al'}
         with patch.object(store, 'new_workflow_id', return_value=WF_ID):
-            current = store.create_workflow(table, definition, created_by='sub', username='al', now=NOW)
+            current = store.create_workflow(table, definition, created_by='sub', username='al', now=NOW, workspace=None)
         expected = {
             **CURRENT_KEY, 'gsi1pk': 'WORKFLOWS', 'gsi1sk': f'my flow#{WF_ID}', 'workflow_id': WF_ID,
             'slug': 'my-flow', 'description': '', 'derived_from': None, 'created_at': STAMP, 'created_by': 'sub',
@@ -353,7 +356,7 @@ class TestWorkflowRows:
 
     def test_create_keeps_the_description_and_the_origin(self) -> None:
         current = store.create_workflow(_table(), {**_template(), 'description': 'd'}, created_by='sub',
-                                        username='al', now=NOW, derived_from='wf_default')
+                                        username='al', now=NOW, derived_from='wf_default', workspace=None)
         assert (current['description'], current['derived_from']) == ('d', 'wf_default')
 
 
@@ -361,7 +364,7 @@ class TestSaveRevision:
     def test_the_builtin_is_read_only(self) -> None:
         with pytest.raises(ConflictError, match=r'^The built-in workflow is read-only; duplicate it to edit$'):
             store.save_revision(_table(), 'wf_default', _template(), expected_revision=1, saved_by='u',
-                                username='al', now=NOW)
+                                username='al', now=NOW, workspace=None)
 
     def test_a_save_moves_current_and_appends_the_next_revision(self) -> None:
         table = _table()
@@ -369,7 +372,7 @@ class TestSaveRevision:
         definition = {**_template('Next One'), 'description': 'd'}
         encoded = workflow_schema.encode_definition(definition)
         saved = store.save_revision(table, WF_ID, definition, expected_revision=2, saved_by='sub', username='al',
-                                    now=NOW)
+                                    now=NOW, workspace=None)
         assert saved == {'workflow_id': WF_ID, 'revision': 3}
         table.get_item.assert_called_once_with(Key=CURRENT_KEY, ConsistentRead=True)
         names = ['revision', 'definition', 'name', 'saved_at', 'saved_by', 'saved_by_username', 'description',
@@ -396,7 +399,7 @@ class TestSaveRevision:
         table = _table()
         table.get_item.return_value = {'Item': {}}
         definition = {k: v for k, v in _template().items() if k != 'description'}
-        store.save_revision(table, WF_ID, definition, expected_revision=1, saved_by='u', username='al', now=NOW)
+        store.save_revision(table, WF_ID, definition, expected_revision=1, saved_by='u', username='al', now=NOW, workspace=None)
         update = _transact(table).call_args.kwargs['TransactItems'][0]['Update']
         assert update['ExpressionAttributeValues'][':v6'] == ''
 
@@ -412,14 +415,14 @@ class TestSaveRevision:
         table.get_item.return_value = current
         with pytest.raises(error, match=f'^{message}$'):
             store.save_revision(table, WF_ID, _template(), expected_revision=1, saved_by='u', username='al',
-                                now=NOW)
+                                now=NOW, workspace=None)
 
     def test_a_row_gone_after_the_save_is_not_found(self) -> None:
         table = _table()
         table.get_item.return_value = {}
         with pytest.raises(NotFoundError, match=r'^Workflow not found$'):
             store.save_revision(table, WF_ID, _template(), expected_revision=1, saved_by='u', username='al',
-                                now=NOW)
+                                now=NOW, workspace=None)
 
 
 class TestArchiveAndViewWorkflows:
@@ -430,12 +433,12 @@ class TestArchiveAndViewWorkflows:
 
     def test_the_builtin_cannot_be_archived(self) -> None:
         with pytest.raises(ConflictError, match=r'^The built-in workflow cannot be archived$'):
-            store.archive_workflow(_table(), 'wf_default', archived_by='u', username='al', now=NOW)
+            store.archive_workflow(_table(), 'wf_default', archived_by='u', username='al', now=NOW, workspace=None)
 
     def test_archiving_keeps_the_first_archive_stamp(self) -> None:
         table = _table()
         table.update_item.return_value = {'Attributes': {'status': 'archived'}}
-        assert store.archive_workflow(table, WF_ID, archived_by='sub', username='al', now=NOW) == {
+        assert store.archive_workflow(table, WF_ID, archived_by='sub', username='al', now=NOW, workspace=None) == {
             'status': 'archived'}
         table.update_item.assert_called_once_with(
             Key=CURRENT_KEY,
@@ -450,7 +453,7 @@ class TestArchiveAndViewWorkflows:
         table = _table()
         table.update_item.side_effect = _condition_failed()
         with pytest.raises(NotFoundError, match=r'^Workflow not found$'):
-            store.archive_workflow(table, WF_ID, archived_by='u', username='al', now=NOW)
+            store.archive_workflow(table, WF_ID, archived_by='u', username='al', now=NOW, workspace=None)
 
     def test_the_view_of_a_stored_row(self) -> None:
         definition = _template()
@@ -460,7 +463,8 @@ class TestArchiveAndViewWorkflows:
         assert store.workflow_view(row) == {
             'workflow_id': WF_ID, 'slug': 's', 'name': 'n', 'description': '', 'revision': 2,
             'derived_from': 'wf_default', 'builtin': False, 'created_at': 'ca', 'updated_at': 'ua',
-            'updated_by_username': 'al', 'status': 'archived', 'definition': definition,
+            'updated_by_username': 'al', 'status': 'archived', 'definition': definition, 'kind': 'agents',
+            'monthly_budget_usd': None,
         }
 
     def test_the_summary_view_of_the_builtin(self) -> None:
@@ -508,14 +512,15 @@ class TestStartRun:
             {'Update': {'TableName': TABLE_NAME, 'Key': AGENT_KEY,
                         'UpdateExpression': f'SET {_clause(6)}, runs_total = if_not_exists(runs_total, :zero) + :inc',
                         'ConditionExpression': ('attribute_exists(pk) AND #status <> :archived '
-                                                'AND attribute_not_exists(active_run_id)'),
+                                                'AND attribute_not_exists(active_run_id) '
+                                                'AND attribute_type(#owner, :text) AND #owner <> :nobody'),
                         'ExpressionAttributeNames': {
                             '#f0': 'active_run_id', '#f1': 'last_run_at', '#f2': 'last_run_id',
                             '#f3': 'last_run_status', '#f4': 'last_run_cursor', '#f5': 'trigger_state',
-                            '#status': 'status'},
+                            '#status': 'status', '#owner': 'owner_sub'},
                         'ExpressionAttributeValues': {
                             ':v0': RUN_ID, ':v1': STAMP, ':v2': RUN_ID, ':v3': 'queued', ':v4': STAMP, ':v5': 'x',
-                            ':archived': 'archived', ':zero': 0, ':inc': 1}}},
+                            ':archived': 'archived', ':zero': 0, ':inc': 1, ':text': 'S', ':nobody': ''}}},
             {'Put': {'TableName': TABLE_NAME, 'Item': expected_run, 'ConditionExpression': 'attribute_not_exists(pk)'}},
         ])
 
@@ -531,10 +536,11 @@ class TestStartRun:
                                               ':inc, scheduled_count = scheduled_count + :one')
         assert update['ConditionExpression'] == (
             'attribute_exists(pk) AND #status <> :archived AND attribute_not_exists(active_run_id) '
+            'AND attribute_type(#owner, :text) AND #owner <> :nobody '
             'AND scheduled_day = :today AND scheduled_count < :cap')
         assert update['ExpressionAttributeValues'] == {
             ':v0': RUN_ID, ':v1': STAMP, ':v2': RUN_ID, ':v3': 'queued', ':v4': STAMP, ':archived': 'archived',
-            ':zero': 0, ':inc': 1, ':today': '2026-10-04', ':cap': 2, ':one': 1}
+            ':zero': 0, ':inc': 1, ':text': 'S', ':nobody': '', ':today': '2026-10-04', ':cap': 2, ':one': 1}
 
     @pytest.mark.parametrize(('counts', 'cap', 'starts'), [(True, 0, False), (True, 1, True), (False, 0, True)])
     def test_a_zero_daily_cap_stops_only_scheduled_runs(self, counts: bool, cap: int, starts: bool) -> None:
@@ -550,8 +556,9 @@ class TestStartRun:
         logger = MagicMock()
         with patch.object(store, 'logger', logger):
             assert store.start_run(table, {'agent_id': AGENT_ID}, _request(), now=NOW) is None
+        # (7.104.00: the codes as shared.aws.cancellation_codes reads them, a fine entry None)
         logger.info.assert_called_once_with('Agent run not started', extra={
-            'agent_id': AGENT_ID, 'reasons': ['ConditionalCheckFailed', 'None']})
+            'agent_id': AGENT_ID, 'reasons': ['ConditionalCheckFailed', None]})
         logger.exception.assert_not_called()
 
 
@@ -559,20 +566,20 @@ class TestRunRows:
     def test_get_run_reads_consistently(self) -> None:
         table = _table()
         table.get_item.return_value = {'Item': {'run_id': RUN_ID}}
-        assert store.get_run(table, AGENT_ID, RUN_ID) == {'run_id': RUN_ID}
+        assert store.get_run(table, AGENT_ID, RUN_ID, workspace=None) == {'run_id': RUN_ID}
         table.get_item.assert_called_once_with(Key=RUN_KEY, ConsistentRead=True)
 
     @pytest.mark.parametrize('response', [{}, {'Item': 3}])
     def test_get_run_without_a_row_is_none(self, response: dict[str, Any]) -> None:
         table = _table()
         table.get_item.return_value = response
-        assert store.get_run(table, AGENT_ID, RUN_ID) is None
+        assert store.get_run(table, AGENT_ID, RUN_ID, workspace=None) is None
 
     def test_list_runs_newest_first_with_the_next_cursor(self) -> None:
         table = _table()
         last = {'pk': f'AGENT#{AGENT_ID}', 'sk': f'RUN#{RUN_ID}'}
         table.query.return_value = {'Items': [{'run_id': RUN_ID}], 'LastEvaluatedKey': last}
-        assert store.list_runs(table, AGENT_ID, limit=5) == ([{'run_id': RUN_ID}], store.encode_cursor(last))
+        assert store.list_runs(table, AGENT_ID, limit=5, workspace=None) == ([{'run_id': RUN_ID}], store.encode_cursor(last))
         table.query.assert_called_once_with(
             KeyConditionExpression=Key('pk').eq(f'AGENT#{AGENT_ID}') & Key('sk').begins_with('RUN#'),
             ScanIndexForward=False, Limit=5)
@@ -581,7 +588,7 @@ class TestRunRows:
         table = _table()
         start = {'pk': f'AGENT#{AGENT_ID}', 'sk': 'RUN#ar_1'}
         table.query.return_value = {}
-        assert store.list_runs(table, AGENT_ID, limit=2, cursor=store.encode_cursor(start)) == ([], None)
+        assert store.list_runs(table, AGENT_ID, limit=2, cursor=store.encode_cursor(start), workspace=None) == ([], None)
         assert table.query.call_args.kwargs['ExclusiveStartKey'] == start
 
     def test_the_run_view(self) -> None:
@@ -590,7 +597,8 @@ class TestRunRows:
             'run_id': RUN_ID, 'agent_id': None, 'status': None, 'trigger': None, 'trigger_detail': None,
             'started_at': None, 'finished_at': None, 'project_id': None, 'current_node_id': None,
             'model_calls': 4, 'error': None, 'workflow_id': None, 'workflow_revision': None,
-            'needs_human': None, 'decision': None, 'actions': [],
+            'kind': None, 'engineering_run_id': None, 'issue': None, 'prd': None, 'feedback_count': None,
+            'expansion': None, 'needs_human': None, 'decision': None, 'actions': [],
         }
 
     def test_a_needs_human_run_view_carries_its_payload_and_actions(self) -> None:
@@ -604,7 +612,7 @@ class TestRunRows:
     def test_a_run_update_sends_names_only_when_there_are_some(self) -> None:
         table = _table()
         table.update_item.return_value = {'Attributes': {'run_id': RUN_ID}}
-        assert store._run_update(table, AGENT_ID, RUN_ID, 'SET #a = :b', {'#a': 'a'}, {':b': 1}, 'c') == {
+        assert store._run_update(table, AGENT_ID, RUN_ID, 'SET #a = :b', {'#a': 'a'}, {':b': 1}, 'c', workspace=None) == {
             'run_id': RUN_ID}
         table.update_item.assert_called_once_with(
             Key=RUN_KEY, UpdateExpression='SET #a = :b', ConditionExpression='c', ExpressionAttributeValues={':b': 1},
@@ -612,7 +620,7 @@ class TestRunRows:
 
     def test_attach_execution(self) -> None:
         table = _table()
-        store.attach_execution(table, AGENT_ID, RUN_ID, 'arn:x')
+        store.attach_execution(table, AGENT_ID, RUN_ID, 'arn:x', workspace=None)
         table.update_item.assert_called_once_with(
             Key=RUN_KEY, UpdateExpression='SET execution_arn = :arn', ConditionExpression='attribute_exists(pk)',
             ExpressionAttributeValues={':arn': 'arn:x'}, ReturnValues='ALL_NEW')
@@ -620,7 +628,7 @@ class TestRunRows:
     def test_a_refused_run_update_is_none(self) -> None:
         table = _table()
         table.update_item.side_effect = _condition_failed()
-        assert store._run_update(table, AGENT_ID, RUN_ID, 'u', {}, {}, 'c') is None
+        assert store._run_update(table, AGENT_ID, RUN_ID, 'u', {}, {}, 'c', workspace=None) is None
 
 
 def _finish_call(values: dict[str, Any]) -> Any:
@@ -636,13 +644,13 @@ class TestFinishRun:
     @pytest.mark.parametrize('status', ['queued', 'running', 'done'])
     def test_only_a_terminal_status_finishes(self, status: str) -> None:
         with pytest.raises(ValueError, match=f'^not a terminal run status: {status}$'):
-            store.finish_run(_table(), AGENT_ID, RUN_ID, status, now=NOW)
+            store.finish_run(_table(), AGENT_ID, RUN_ID, status, now=NOW, workspace=None)
 
     @pytest.mark.parametrize('status', ['needs_human', 'completed', 'failed', 'cancelled'])
     def test_finishing_ends_the_run_then_frees_the_lock(self, status: str) -> None:
         table = _table()
         table.update_item.return_value = {'Attributes': {'run_id': RUN_ID}}
-        assert store.finish_run(table, AGENT_ID, RUN_ID, status, now=NOW) == {'run_id': RUN_ID}
+        assert store.finish_run(table, AGENT_ID, RUN_ID, status, now=NOW, workspace=None) == {'run_id': RUN_ID}
         assert table.update_item.call_args_list == [
             _finish_call({':v0': status, ':v1': STAMP}),
             call(Key=AGENT_KEY,
@@ -654,19 +662,19 @@ class TestFinishRun:
     def test_the_error_is_kept_to_500_characters(self) -> None:
         table = _table()
         table.update_item.return_value = {'Attributes': {}}
-        store.finish_run(table, AGENT_ID, RUN_ID, 'failed', now=NOW, error='e' * 501)
+        store.finish_run(table, AGENT_ID, RUN_ID, 'failed', now=NOW, error='e' * 501, workspace=None)
         assert table.update_item.call_args_list[0] == _finish_call({':v0': 'failed', ':v1': STAMP, ':v2': 'e' * 500})
 
     def test_an_empty_error_is_not_written(self) -> None:
         table = _table()
         table.update_item.return_value = {'Attributes': {}}
-        store.finish_run(table, AGENT_ID, RUN_ID, 'failed', now=NOW, error='')
+        store.finish_run(table, AGENT_ID, RUN_ID, 'failed', now=NOW, error='', workspace=None)
         assert table.update_item.call_args_list[0] == _finish_call({':v0': 'failed', ':v1': STAMP})
 
     def test_an_already_terminal_run_keeps_the_lock_alone(self) -> None:
         table = _table()
         table.update_item.side_effect = [_condition_failed()]
-        assert store.finish_run(table, AGENT_ID, RUN_ID, 'completed', now=NOW) is None
+        assert store.finish_run(table, AGENT_ID, RUN_ID, 'completed', now=NOW, workspace=None) is None
         assert table.update_item.call_count == 1
 
     def test_a_lock_held_by_another_run_is_logged_not_raised(self) -> None:
@@ -674,7 +682,7 @@ class TestFinishRun:
         table.update_item.side_effect = _condition_failed()
         logger = MagicMock()
         with patch.object(store, 'logger', logger):
-            store.release_lock(table, AGENT_ID, RUN_ID, 'failed')
+            store.release_lock(table, AGENT_ID, RUN_ID, 'failed', workspace=None)
         logger.info.assert_called_once_with('Agent lock already held by another run',
                                             extra={'agent_id': AGENT_ID, 'run_id': RUN_ID})
         logger.exception.assert_not_called()
@@ -683,14 +691,14 @@ class TestFinishRun:
 class TestMonthCalls:
     def test_the_same_month_adds(self) -> None:
         table = _table()
-        store.count_month_calls(table, {'agent_id': AGENT_ID, 'month_key': '2026-10'}, 3, now=NOW)
+        store.count_month_calls(table, {'agent_id': AGENT_ID, 'month_key': '2026-10'}, 3, now=NOW, workspace=None)
         table.update_item.assert_called_once_with(Key=AGENT_KEY, UpdateExpression='ADD month_calls :n',
                                                   ConditionExpression='month_key = :m',
                                                   ExpressionAttributeValues={':n': 3, ':m': '2026-10'})
 
     def test_a_new_month_resets(self) -> None:
         table = _table()
-        store.count_month_calls(table, {'agent_id': AGENT_ID, 'month_key': '2026-09'}, 3, now=NOW)
+        store.count_month_calls(table, {'agent_id': AGENT_ID, 'month_key': '2026-09'}, 3, now=NOW, workspace=None)
         table.update_item.assert_called_once_with(
             Key=AGENT_KEY, UpdateExpression='SET month_key = :m, month_calls = :n',
             ConditionExpression='(attribute_not_exists(month_key) OR month_key <> :m)',
@@ -701,7 +709,7 @@ class TestMonthCalls:
         table.update_item.side_effect = [_condition_failed(), {}]
         logger = MagicMock()
         with patch.object(store, 'logger', logger):
-            store.count_month_calls(table, {'agent_id': AGENT_ID}, 2, now=NOW)
+            store.count_month_calls(table, {'agent_id': AGENT_ID}, 2, now=NOW, workspace=None)
         assert table.update_item.call_args_list[1] == call(
             Key=AGENT_KEY, UpdateExpression='ADD month_calls :n', ConditionExpression='month_key = :m',
             ExpressionAttributeValues={':n': 2, ':m': '2026-10'})
@@ -714,7 +722,7 @@ class TestMonthCalls:
         table.update_item.side_effect = [_condition_failed(), retry_error]
         logger = MagicMock()
         with patch.object(store, 'logger', logger):
-            store.count_month_calls(table, {'agent_id': AGENT_ID}, 2, now=NOW)
+            store.count_month_calls(table, {'agent_id': AGENT_ID}, 2, now=NOW, workspace=None)
         logger.warning.assert_called_once_with('Model calls not counted against the month',
                                                extra={'agent_id': AGENT_ID})
 
@@ -724,7 +732,7 @@ class TestRunEvents:
         table = _table()
         table.update_item.return_value = {'Attributes': {'event_seq': Decimal('7')}}
         item = store.append_event(table, AGENT_ID, RUN_ID, 'message', 'hello', now=NOW, node_id='n1',
-                                  role='worker', ref={'project_id': 'p1'})
+                                  role='worker', ref={'project_id': 'p1'}, workspace=None)
         expected = {'pk': f'RUN#{RUN_ID}', 'sk': 'EVT#00000007', 'run_id': RUN_ID, 'seq': 7, 'at': STAMP,
                     'kind': 'message', 'summary': 'hello', 'node_id': 'n1', 'role': 'worker',
                     'ref': {'project_id': 'p1'}}
@@ -738,7 +746,7 @@ class TestRunEvents:
         table = _table()
         table.update_item.side_effect = _condition_failed()
         with pytest.raises(NotFoundError, match=r'^Run not found$'):
-            store.append_event(table, AGENT_ID, RUN_ID, 'message', 's', now=NOW)
+            store.append_event(table, AGENT_ID, RUN_ID, 'message', 's', now=NOW, workspace=None)
         table.put_item.assert_not_called()
 
     @pytest.mark.parametrize(('kind', 'role', 'message'), [
@@ -749,7 +757,7 @@ class TestRunEvents:
                                                                   message: str) -> None:
         table = _table()
         with pytest.raises(ValueError, match=f'^{message}$'):
-            store.append_event(table, AGENT_ID, RUN_ID, kind, 's', now=NOW, role=role)
+            store.append_event(table, AGENT_ID, RUN_ID, kind, 's', now=NOW, role=role, workspace=None)
         table.update_item.assert_not_called()
 
     def test_the_fields_drop_what_is_empty_and_cap_the_summary(self) -> None:
@@ -768,7 +776,7 @@ class TestRunEvents:
         table.query.return_value = {'Items': [{
             'pk': 'p', 'sk': 's', 'run_id': RUN_ID, 'seq': Decimal('4'), 'at': 'at', 'kind': 'k', 'node_id': 'n',
             'role': 'r', 'summary': 'sum', 'ref': {'job_id': 'j'}}]}
-        assert store.list_events(table, RUN_ID, after=3, limit=10) == [
+        assert store.list_events(table, RUN_ID, after=3, limit=10, workspace=None) == [
             {'seq': 4, 'at': 'at', 'kind': 'k', 'node_id': 'n', 'role': 'r', 'summary': 'sum', 'ref': {'job_id': 'j'}}]
         table.query.assert_called_once_with(
             KeyConditionExpression=Key('pk').eq(f'RUN#{RUN_ID}') & Key('sk').between('EVT#00000004', 'EVT#99999999'),
@@ -777,7 +785,7 @@ class TestRunEvents:
     def test_no_events_is_an_empty_list(self) -> None:
         table = _table()
         table.query.return_value = {}
-        assert store.list_events(table, RUN_ID, after=0, limit=1) == []
+        assert store.list_events(table, RUN_ID, after=0, limit=1, workspace=None) == []
 
 
 class TestStepFunctions:
@@ -824,7 +832,7 @@ class TestStepFunctions:
         sfn = MagicMock()
         sfn.start_execution.return_value = {'executionArn': 'arn:exec'}
         with patch.object(store, 'stepfunctions_client', return_value=sfn):
-            assert store.start_execution({'run_id': RUN_ID, 'agent_id': AGENT_ID, 'x': 1}) == 'arn:exec'
+            assert store.start_execution({'run_id': RUN_ID, 'agent_id': AGENT_ID, 'x': 1}, workspace=None) == 'arn:exec'
         sfn.start_execution.assert_called_once_with(
             stateMachineArn=MACHINE, name=RUN_ID, input=f'{{"run_id": "{RUN_ID}", "agent_id": "{AGENT_ID}"}}')
 

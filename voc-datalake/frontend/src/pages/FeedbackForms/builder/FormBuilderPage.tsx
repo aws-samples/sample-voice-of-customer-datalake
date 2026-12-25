@@ -29,7 +29,7 @@ import { useFormDraft } from './useFormDraft'
 import { builderPath, pickerPath } from './builderPaths'
 import type { BuilderTab } from './builderPaths'
 import { readHandoff } from './newFormHandoff'
-import { defaultTab } from './tabState'
+import { defaultBuilderTab } from './tabState'
 import type { NewFormHandoff } from './newFormHandoff'
 import BuilderHeader, { BackToForms, BuilderActionBar } from './BuilderHeader'
 import BuilderTabs from './BuilderTabs'
@@ -48,8 +48,9 @@ import ShareTab from '../tabs/ShareTab'
 import ResultsTab from '../results/ResultsTab'
 import SettingsTab from '../tabs/SettingsTab'
 
-/** The open tab's content. A switch, not a lookup by the URL's tab name: no name the address holds picks a call. */
-function tabContent(tab: BuilderTab): ReactNode {
+/** The active tab's content: a switch over the tab (the address's, checked by builderPaths.ts), never a method read off
+ * an object by a name from the address. */
+function TabContent({ tab }: Readonly<{ tab: BuilderTab }>): ReactNode {
   switch (tab) {
     case 'questions': return <QuestionsTab />
     case 'flow': return <FlowTab />
@@ -102,7 +103,7 @@ function BuilderSession({ loaded, handoff, tab, rest, onCreated, formId }: Sessi
     leave: (path, state) => { leaving.current = true; void navigate(path, { state }) },
   }), [formId, rest, navigate])
 
-  const active = tab ?? defaultTab(draft)
+  const active = tab ?? defaultBuilderTab(draft)
   const medium = useMedia(MEDIUM)
   useEffect(() => {
     if (tab === null) void navigate(builderPath(formId, active), { replace: true })
@@ -123,7 +124,7 @@ function BuilderSession({ loaded, handoff, tab, rest, onCreated, formId }: Sessi
             <LanguageConfirmNotice />
             <AiDraftBanner />
             <BuilderTabs active={active} onSelect={(next) => ui.go(next)} />
-            <div className={clsx(fullHeight && 'min-h-0 flex-1')}>{tabContent(active)}</div>
+            <div className={clsx(fullHeight && 'min-h-0 flex-1')}><TabContent tab={active} /></div>
             <BuilderActionBar />
           </div>
           <ImproveSheet isOpen={improving} onClose={() => setImproving(false)} />

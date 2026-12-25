@@ -90,6 +90,9 @@ test('saved sessions keep the login and drop the persisted UI state', () => {
         { name: 'voc-config', value: '{}' },
         { name: 'voc-assistant-ui', value: '{"state":{"open":true}}' },
         { name: 'voc-manual-import', value: '{}' },
+        // A workspace's own records (src/workspace/workspaceStorage.ts) go too.
+        { name: 'voc-assistant-ui:w/acme', value: '{"state":{"open":true}}' },
+        { name: 'voc-manual-import:w/juniper', value: '{}' },
       ],
     }],
   }
@@ -219,9 +222,12 @@ test('latency budgets: mode from E2E_BUDGETS, per-route overrides, and the slowe
   expect(endpointBudget('/projects/proj_1/members')).toEqual(ENDPOINT_DEFAULT)
   expect(screenDclBudget('login').p95Ms).toBeGreaterThan(screenDclBudget('dashboard').p95Ms)
   expect(screenSlowestCallBudget('dashboard').source).not.toBe('')
-  // The System errors screen waits on a Logs Insights search; no other admin screen inherits its budget.
+  // The Logs screen (System errors) waits on a Logs Insights search; no other admin screen inherits its budget. Its step
+  // is `admin-system-logs` again since 7.59.00 (`admin-logs` in 7.54.00, which no screen is called any more).
   expect(screenSlowestCallBudget('admin-system-logs').p95Ms).toBeGreaterThan(screenSlowestCallBudget('dashboard').p95Ms)
-  expect(screenSlowestCallBudget('admin-system')).toEqual(screenSlowestCallBudget('dashboard'))
+  expect(screenSlowestCallBudget('admin-home')).toEqual(screenSlowestCallBudget('dashboard'))
+  expect(screenSlowestCallBudget('admin-system-logsx')).toEqual(screenSlowestCallBudget('dashboard'))
+  expect(screenSlowestCallBudget('admin-logs')).toEqual(screenSlowestCallBudget('dashboard'))
 
   const budget = { p95Ms: 100, source: 'unit' }
   expect(breachOf('x', 100, budget)).toBeNull()
@@ -334,6 +340,20 @@ test('the ledger keeps tokens and memories with their owner, and drops unknown k
     ['memory', 'mem_1', 'admin'],
   ])
   expect(ENTITY_KINDS).toEqual(expect.arrayContaining(['agent', 'workflow', 'token', 'memory']))
+})
+
+test('the ledger keeps the workspace a review page lives in (cleanup acts in it), and drops a malformed one', () => {
+  const file = path.join(OUT_DIR, 'created.json')
+  fs.rmSync(file, { force: true })
+  recordCreated('workspace', 'ws_1', 'e2e-unit-1-workspace')
+  recordCreated('review-page', 'app_1', 'e2e-unit-1-review-page', undefined, 'ws_1')
+  const written: unknown = JSON.parse(fs.readFileSync(file, 'utf8'))
+  fs.writeFileSync(file, JSON.stringify([...(Array.isArray(written) ? written : []), { kind: 'review-page', id: 'app_2', name: 'e2e-unit-1-x', workspace: 7 }]))
+  expect(readLedger().map((e) => [e.kind, e.id, e.workspace ?? null])).toStrictEqual([
+    ['workspace', 'ws_1', null],
+    ['review-page', 'app_1', 'ws_1'],
+  ])
+  expect(ENTITY_KINDS).toEqual(expect.arrayContaining(['workspace', 'review-page']))
 })
 
 // ------------------------------------------------------ one mock switch ----
@@ -585,7 +605,11 @@ test('a spec that starts an agent run checks the target first and records what t
   expect(startsAgentRun("await apiCall('admin', 'POST', `/agents/${id}/run`, {})")).toBe(true)
   // A refused probe as the user starts nothing.
   expect(startsAgentRun("['POST', `/agents/${aid}/run`, {}]")).toBe(false)
-  const runners = specFiles().filter((file) => startsAgentRun(specSource(file)))
+  // A spec skipped everywhere but the dev mock runs the mock's agents, whose runs write no deployment's project.
+  const mockOnly = (source: string): boolean => /test\.skip\(!MOCK\b/.test(source)
+  expect(mockOnly("test.skip(!MOCK, 'dev mock only')")).toBe(true)
+  expect(mockOnly("test.skip(MOCK, 'not on the mock')")).toBe(false)
+  const runners = specFiles().filter((file) => startsAgentRun(specSource(file)) && !mockOnly(specSource(file)))
   expect(runners).toContain('s2-agents.spec.ts')
   for (const file of runners) {
     const source = specSource(file)

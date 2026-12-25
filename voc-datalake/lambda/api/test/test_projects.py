@@ -7,8 +7,12 @@ from unittest.mock import MagicMock, call, patch
 
 import pytest
 from botocore.exceptions import ClientError
+from participant_links_stub import no_participant_links  # noqa: F401 (autouse: the delete's voc-participants)
 
 from shared.project_access import Caller
+from shared.test.deployment_tables import empty_deployment_tables  # noqa: F401 - a fixture, by its name
+
+pytestmark = pytest.mark.usefixtures('empty_deployment_tables')
 
 # A signed-in workspace admin: sees every project, as before permissions.
 ADMIN_CALLER = Caller(
@@ -21,9 +25,11 @@ class TestDeleteProject:
 
     @patch('projects._sweep_project_objects')
     @patch('projects._delete_project_job_rows', MagicMock())
+    @patch('projects._delete_project_review_links', MagicMock())
     @patch('projects.projects_table')
     def test_deletes_project_and_version_assignment_partitions(self, mock_table, sweep):
-        """Deletes project rows, counters, and durable legacy assignments."""
+        """Deletes project rows, counters, and durable legacy assignments (the review links' own sweep:
+        test_project_delete_review_links.py)."""
         mock_table.query.side_effect = [
             {
                 'Items': [
@@ -46,7 +52,7 @@ class TestDeleteProject:
 
         from projects import delete_project
 
-        result = delete_project('proj-1')
+        result = delete_project('proj-1', workspace=None)
 
         assert result['success'] is True
         assert mock_table.query.call_count == 2
@@ -76,7 +82,7 @@ class TestDeleteProject:
         ])
         mock_table.delete_item.assert_not_called()
         # The persona id is collected from the row sweep for the avatar sweep.
-        sweep.assert_called_once_with('proj-1', ['p1'])
+        sweep.assert_called_once_with('proj-1', ['p1'], workspace=None)
 
     @patch('projects.projects_table', None)
     def test_returns_error_when_table_not_configured(self):
@@ -85,7 +91,7 @@ class TestDeleteProject:
         from shared.exceptions import ConfigurationError
 
         with pytest.raises(ConfigurationError):
-            delete_project('proj-1')
+            delete_project('proj-1', workspace=None)
 
 
 class TestGetAvatarCdnUrl:
@@ -97,7 +103,7 @@ class TestGetAvatarCdnUrl:
         from shared.avatar import get_avatar_cdn_url
 
         s3_uri = 's3://bucket/avatars/persona_123.png'
-        result = get_avatar_cdn_url(s3_uri, cdn_url='https://cdn.example.com')
+        result = get_avatar_cdn_url(s3_uri, cdn_url='https://cdn.example.com', workspace=None)
 
         assert result is not None
         assert result.startswith('https://cdn.example.com/persona_123.png?')
@@ -110,7 +116,7 @@ class TestGetAvatarCdnUrl:
 
         with patch.dict(os.environ, {}, clear=False):
             os.environ.pop('AVATARS_CDN_URL', None)
-            result = get_avatar_cdn_url('s3://bucket/avatars/test.png', cdn_url='')
+            result = get_avatar_cdn_url('s3://bucket/avatars/test.png', cdn_url='', workspace=None)
 
         assert result is None
 
@@ -118,7 +124,7 @@ class TestGetAvatarCdnUrl:
         """Returns None for invalid S3 URI."""
         from shared.avatar import get_avatar_cdn_url
 
-        result = get_avatar_cdn_url('not-an-s3-uri')
+        result = get_avatar_cdn_url('not-an-s3-uri', workspace=None)
 
         assert result is None
 
@@ -126,7 +132,7 @@ class TestGetAvatarCdnUrl:
         """Returns None for empty URI."""
         from shared.avatar import get_avatar_cdn_url
 
-        result = get_avatar_cdn_url('')
+        result = get_avatar_cdn_url('', workspace=None)
 
         assert result is None
 
@@ -179,7 +185,7 @@ class TestDocumentVersionBoundaries:
 
         from projects import get_project
 
-        documents = get_project('p1')['documents']
+        documents = get_project('p1', workspace=None, membership=None)['documents']
 
         assert {
             document['document_id']: (
@@ -203,6 +209,64 @@ class TestDocumentVersionBoundaries:
         mock_table.transact_write_items.assert_not_called()
         mock_table.meta.client.transact_write_items.assert_not_called()
 
+    @patch('projects.projects_table')
+    def test_get_project_carries_each_documents_section_computed_on_read(self, mock_table):
+        """docs/prototype-builder.md part 4: `section` on every document, an unknown type in Documents.
+
+        A legacy managed row with no `document_type` (awaiting the metadata backfill) is in its sort key's section.
+        """
+        rows = [
+            ('PRD#a', 'prd'), ('PRFAQ#b', 'prfaq'), ('PROTOTYPE#c', 'prototype'), ('RESEARCH#d', 'research'),
+            ('DOC#e', 'custom'), ('DOC#f', 'decision'), ('PRODUCT_REPORT#g', 'product_report'),
+            ('DOC#h', 'a_type_added_later'), ('DOC#i', None),
+            ('PRD#j', None), ('PROTOTYPE#k', None), ('PRFAQ#l', None),
+        ]
+        mock_table.query.return_value = {'Items': [
+            {'pk': 'PROJECT#p1', 'sk': 'META', 'project_id': 'p1', 'name': 'Project'},
+            {'pk': 'PROJECT#p1', 'sk': 'PERSONA#x', 'persona_id': 'x', 'name': 'Pat'},
+            *({'pk': 'PROJECT#p1', 'sk': sk, 'document_id': sk.split('#')[1], 'document_type': document_type,
+               'title': sk, 'created_at': '2026-01-01'} for sk, document_type in rows),
+        ]}
+
+        from projects import get_project
+
+        read = get_project('p1', workspace=None, membership=None)
+
+        assert {d['document_id']: d['section'] for d in read['documents']} == {
+            'a': 'prd', 'b': 'prfaq', 'c': 'prototypes', 'd': 'documents', 'e': 'documents', 'f': 'documents',
+            'g': 'documents', 'h': 'documents', 'i': 'documents', 'j': 'prd', 'k': 'prototypes', 'l': 'prfaq'}
+        assert 'section' not in read['personas'][0]
+        assert 'sections' not in read  # no second, derived list
+        # Computed on read: nothing is written, the legacy rows included.
+        writes = ('put_item', 'update_item', 'delete_item', 'transact_write_items')
+        assert [name for name in writes if getattr(mock_table, name).called] == []
+        assert not mock_table.meta.client.transact_write_items.called
+
+    @patch('projects.projects_table')
+    def test_get_project_names_each_prototypes_pin_form_and_no_other_documents(self, mock_table):
+        """The SPA's pin bridge forwards a framed prototype's pins to this form only: a workspace version's stored
+        form, else the deployment's formula of its document id (prototype_pins.form_id_of); computed, never written."""
+        from shared.prototype_pins import pin_form_id
+        stored = 'pf_0123456789abcdef'
+        mock_table.query.return_value = {'Items': [
+            {'pk': 'PROJECT#p1', 'sk': 'META', 'project_id': 'p1', 'name': 'Project'},
+            {'pk': 'PROJECT#p1', 'sk': 'PROTOTYPE#c', 'document_id': 'c', 'document_type': 'prototype', 'title': 'c',
+             'created_at': '2026-01-01'},
+            {'pk': 'PROJECT#p1', 'sk': 'PROTOTYPE#k', 'document_id': 'k', 'document_type': 'prototype', 'title': 'k',
+             'created_at': '2026-01-01', 'pin_form_id': stored},
+            {'pk': 'PROJECT#p1', 'sk': 'PRD#a', 'document_id': 'a', 'document_type': 'prd', 'title': 'a',
+             'created_at': '2026-01-01'},
+        ]}
+
+        from projects import get_project
+
+        read = get_project('p1', workspace=None, membership=None)
+
+        assert {d['document_id']: d.get('pin_form_id') for d in read['documents']} == {
+            'c': pin_form_id('c'), 'k': stored, 'a': None}
+        writes = ('put_item', 'update_item', 'delete_item', 'transact_write_items')
+        assert [name for name in writes if getattr(mock_table, name).called] == []
+
     @pytest.mark.parametrize('document_type', [
         'prototype', 'research', 'product_report', 'PRD', 'PRFAQ', 'custom ',
     ])
@@ -218,7 +282,7 @@ class TestDocumentVersionBoundaries:
                 'title': 'Launch',
                 'content': '# Document',
                 'document_type': document_type,
-            })
+            }, workspace=None)
 
         mock_table.put_item.assert_not_called()
         mock_table.update_item.assert_not_called()
@@ -232,7 +296,7 @@ class TestDocumentVersionBoundaries:
             'title': 'Operator notes',
             'content': '# Notes',
             'document_type': 'custom',
-        })
+        }, workspace=None)
 
         assert result['success'] is True
         assert result['document']['document_type'] == 'custom'
@@ -278,7 +342,7 @@ class TestDocumentVersionBoundaries:
 
         from projects import update_document
 
-        assert update_document('p1', 'd1', {'content': '# edited', 'edit_id': 'e1'}) == {
+        assert update_document('p1', 'd1', {'content': '# edited', 'edit_id': 'e1'}, workspace=None) == {
             'success': True, 'document': {'document_id': 'd2', 'version': 3},
         }
         # Never in place: the stored v2 is untouched, v3 is allocated like a regeneration.
@@ -306,7 +370,7 @@ class TestDocumentVersionBoundaries:
         from shared.exceptions import ValidationError
 
         with pytest.raises(ValidationError, match=refusal):
-            update_document('p1', 'd1', body)
+            update_document('p1', 'd1', body, workspace=None)
 
         mock_table.update_item.assert_not_called()
 
@@ -345,14 +409,14 @@ class TestDocumentVersionBoundaries:
 
         from projects import delete_document
 
-        assert delete_document('p1', 'generated') == {'success': True}
+        assert delete_document('p1', 'generated', workspace=None) == {'success': True}
         assert [event[0] for event in events.method_calls] == [
             'persist', 'preserve', 'transact',
         ]
         mock_persist.assert_called_once_with(
-            mock_table, 'p1', [target, sibling, custom],
+            mock_table, 'p1', [target, sibling, custom], workspace=None,
         )
-        mock_preserve.assert_called_once_with(mock_table, 'p1', target)
+        mock_preserve.assert_called_once_with(mock_table, 'p1', target, workspace=None)
         transaction = mock_table.meta.client.transact_write_items.call_args.kwargs[
             'TransactItems'
         ]
@@ -407,7 +471,7 @@ class TestDocumentVersionBoundaries:
         from shared.exceptions import NotFoundError
 
         with pytest.raises(NotFoundError, match='no longer exists'):
-            delete_document('p1', 'd1')
+            delete_document('p1', 'd1', workspace=None)
 
         mock_table.update_item.assert_not_called()
         mock_table.delete_item.assert_not_called()
@@ -436,7 +500,7 @@ class TestDocumentVersionBoundaries:
 
         from projects import update_document
 
-        result = update_document('p1', 'd1', {'content': '# edited'})
+        result = update_document('p1', 'd1', {'content': '# edited'}, workspace=None)
 
         assert result['success'] is True
         assert result['document']['content'] == '# edited'
@@ -473,7 +537,7 @@ class TestDocumentVersionBoundaries:
         from shared.exceptions import NotFoundError
 
         with pytest.raises(NotFoundError, match='not found'):
-            update_document('p1', 'd1', {'content': '# edited'})
+            update_document('p1', 'd1', {'content': '# edited'}, workspace=None)
 
     @patch('projects.projects_table')
     def test_content_edit_cannot_rename_a_versioned_series(self, mock_table):
@@ -492,7 +556,7 @@ class TestDocumentVersionBoundaries:
         from shared.exceptions import ValidationError
 
         with pytest.raises(ValidationError, match='cannot change series'):
-            update_document('p1', 'd1', {'title': 'Different series', 'content': '# edited'})
+            update_document('p1', 'd1', {'title': 'Different series', 'content': '# edited'}, workspace=None)
 
         mock_table.update_item.assert_not_called()
 
@@ -555,7 +619,7 @@ class TestProjectChatContext:
         from projects import get_project_chat_context
 
         result = get_project_chat_context(
-            'p1', ['prd', 'product_report', 'prototype', 'prd'], ADMIN_CALLER,
+            'p1', ['prd', 'product_report', 'prototype', 'prd'], ADMIN_CALLER, workspace=None, membership=None,
         )
 
         assert result['project'] == {'sk': 'META', 'name': 'Project'}
@@ -615,7 +679,7 @@ class TestProjectChatContext:
         from shared.exceptions import ValidationError
 
         with pytest.raises(ValidationError):
-            get_project_chat_context(project_id, selected_document_ids, ADMIN_CALLER)
+            get_project_chat_context(project_id, selected_document_ids, ADMIN_CALLER, workspace=None, membership=None)
 
         mock_table.query.assert_not_called()
 
@@ -649,7 +713,7 @@ def test_document_delete_transaction_failure_preserves_document_and_count(
     from shared.exceptions import ServiceError
 
     with pytest.raises(ServiceError, match='count changed repeatedly'):
-        delete_document('p1', 'd1')
+        delete_document('p1', 'd1', workspace=None)
 
     mock_table.delete_item.assert_not_called()
     mock_table.update_item.assert_not_called()
@@ -674,7 +738,7 @@ def test_document_delete_repairs_a_stale_zero_count_instead_of_blocking(mock_tab
 
     from projects import delete_document
 
-    assert delete_document('p1', 'd1') == {'success': True}
+    assert delete_document('p1', 'd1', workspace=None) == {'success': True}
     update = mock_table.meta.client.transact_write_items.call_args.kwargs[
         'TransactItems'
     ][1]['Update']
@@ -685,6 +749,7 @@ def test_document_delete_repairs_a_stale_zero_count_instead_of_blocking(mock_tab
 
 @patch('projects._sweep_project_objects', MagicMock())
 @patch('projects._delete_project_job_rows', MagicMock())
+@patch('projects._delete_project_review_links', MagicMock())
 @patch('projects.projects_table')
 def test_project_delete_retries_fence_when_tombstone_insert_loses(mock_table):
     conditional = ClientError(
@@ -707,7 +772,7 @@ def test_project_delete_retries_fence_when_tombstone_insert_loses(mock_table):
 
     from projects import delete_project
 
-    assert delete_project('p1') == {'success': True}
+    assert delete_project('p1', workspace=None) == {'success': True}
     assert mock_table.update_item.call_count == 3
     # The fence's tombstone insert, then the AUDIT#delete record (which the mock also refuses).
     assert mock_table.put_item.call_count == 2
@@ -723,7 +788,7 @@ def test_persona_delete_transaction_carries_status_tombstone_fence(mock_table):
 
     from projects import delete_persona
 
-    assert delete_persona('p1', 'persona-1') == {'success': True}
+    assert delete_persona('p1', 'persona-1', workspace=None) == {'success': True}
     update = mock_table.meta.client.transact_write_items.call_args.kwargs[
         'TransactItems'
     ][1]['Update']

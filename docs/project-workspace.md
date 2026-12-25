@@ -6,10 +6,16 @@ the Prioritization board, and hand the result to an external agent through the a
 ([mcp.md](mcp.md)). Projects are private to their owner and invited members by default; see
 [Sharing and permissions](#sharing-and-permissions).
 
-Open **Projects** in the sidebar (`/projects`). A project page (`/projects/{id}`) has these tabs (`?tab=`):
-**Overview**, **Personas**, **Product**, **Documents**, **Decisions** ([decision records](decisions-and-release-watch.md))
-and **Participants** ([participants](participants.md)). The AI assistant knows which project you are on and can use
-its personas and documents ([mentions](assistant-mentions.md)).
+Open **Projects** in the sidebar (`/projects`). A project page (`/projects/{id}`) has these tabs, each a path (`/projects/{id}/<tab>`):
+**Overview**, **Personas**, **Focus groups** ([persona focus groups](#persona-focus-groups)), **Product**, **Documents**,
+**Validate** (`/validation`, [Validate](#validate)), **Decisions** ([decision records](decisions-and-release-watch.md))
+and **Participants** ([participants](participants.md)). An unknown tab path, such as an old `mcp` or `chat` bookmark,
+opens the Overview. The AI assistant knows which project you are on and can use its personas and documents
+([mentions](assistant-mentions.md)).
+
+With `workspacesNative` on ([multi-workspace.md](multi-workspace.md)), a project lives in a workspace
+(`WS#{ws}#PROJECT#{id}`) and every route below acts in the workspace the request names; a request that names none is
+refused (409 `workspace_required`). With it off, projects are the deployment's.
 
 ## Workflow
 
@@ -24,14 +30,17 @@ Long-running research, persona, document, merge, and prototype operations run as
 
 ## Methodology
 
-The platform teaches one path: customer evidence → personas → PR/FAQ → PRD → prototype (TENETS.md, tenet 2).
+The platform teaches one path: customer evidence → personas → PR/FAQ → PRD → prototype → review (TENETS.md, tenet 2),
+the last step labelled **Validate** ([Validate](#validate)).
 Steps may be done out of order, because a document without its upstream still has value, but no client skips a step
 silently. The server says which steps were skipped, in one module, `lambda/shared/methodology.py`, so the web app,
 the AI assistant, agents and MCP clients all see the same list.
 
 **The per-step overview.** `GET /projects/{id}` carries `methodology: {order, steps}`. `steps.<step>` is
-`{missing: [upstream steps the project has not produced], count}` for `personas`, `research`, `prfaq`, `prd` and
-`prototype`. `prototype` also has `blocked` (no PRD and no PR/FAQ). The upstream of each step:
+`{missing: [upstream steps the project has not produced], count}` for `personas`, `research`, `prfaq`, `prd`,
+`prototype` and `validation`. `prototype` also has `blocked` (no PRD and no PR/FAQ); `validation` has `skipped`, true when
+the project holds a decision and a prototype but no validation report (reported, never refused). `validation`'s count is
+its plans and reports: a synthetic run never counts. The upstream of each step:
 
 | Step | Reads |
 |---|---|
@@ -40,10 +49,11 @@ the AI assistant, agents and MCP clients all see the same list.
 | PR/FAQ | customer feedback, personas |
 | PRD | customer feedback, personas, the PR/FAQ |
 | prototype | the PRD and/or the PR/FAQ |
+| validation | the prototype, and the PRD (its Success Metrics are the criteria) |
 
 The Overview cards render this list: the research card's hint and the PR/FAQ + PRD card's hint name the missing
 steps ("Generate personas first", "Write the PR/FAQ before the PRD"), and the prototype card is disabled while
-`blocked`. Against an API from before 6.04.00 (no `methodology`) the cards keep their earlier local hints.
+`blocked`. The Validate card shows a hint while `validation.skipped` is true.
 
 **The block a step answers and stores.** `POST /projects/{id}/research`, `POST /projects/{id}/document`
 (PR/FAQ, PRD; also "Pursue" on a decision) and `POST /projects/{id}/build-prototype` answer, next to `job_id`,
@@ -61,12 +71,11 @@ steps ("Generate personas first", "Write the PR/FAQ before the PRD"), and the pr
   (the job has not read anything yet), `0` for a hand-written document.
 
 The document generator stores the final block on the PR/FAQ, PRD or prototype it writes (and in the job result,
-so `GET /projects/{id}/jobs/{job_id}` and MCP `get_job` show it). The Documents tab shows a document's warnings under
-it ("Methodology gaps"). Documents made before 6.04.00 have no block and show nothing.
+so `GET /projects/{id}/jobs/{job_id}` and MCP `projects_get_job` show it). The Documents tab shows a document's warnings under
+it ("Methodology gaps"). A document with no stored block shows nothing.
 
 **Feedback by default.** A PR/FAQ or PRD request reads customer feedback unless its `data_sources.feedback` is
-`false` (an explicit `false` is honoured and reported as `upstream_not_selected` / `no_evidence`). Before 6.04.00 a
-request that named no data sources read no feedback.
+`false` (an explicit `false` is honoured and reported as `upstream_not_selected` / `no_evidence`).
 
 **Hand-written documents.** A PR/FAQ or PRD written from a blank template (`POST /projects/{id}/documents` with
 `document_type: prfaq | prd`, `origin: human`) is stored with `methodology: {evidence: 0}` and a `no_evidence`
@@ -87,37 +96,151 @@ the company library) is not generated from feedback, so it stores an evidence ma
 The import START answer carries the same `methodology` block. Evidence is never invented: the marker repeats no
 review id (the ids stay in the two existing fields, which an erasure already clears). The persona header shows
 "No customer evidence: imported" (or "copied from an imported persona" / "copied from a persona without reviews").
-A persona imported before 6.04.00 has no marker; its `imported_from` still shows the imported note.
+An imported persona with no marker still shows the imported note from its `imported_from`.
 
-**The one refusal.** `POST /projects/{id}/build-prototype` on a project with no PRD and no PR/FAQ answers **409**
-`No PRD or PR/FAQ found for this project. Generate at least one first.` before any job row. It used to answer 202 and
-fail inside the job.
+**The one methodology refusal.** `POST /projects/{id}/build-prototype` on a project with no PRD and no PR/FAQ answers
+**409** `No PRD or PR/FAQ found for this project. Generate at least one first.` before any job row. Apart from the
+methodology, a run with nothing to read is refused with a 400 before any job row: persona generation and research
+when no review matches (`ensure_persona_feedback`, `ensure_research_feedback` in `lambda/api/projects.py`), and a
+PR/FAQ or PRD whose only evidence is the feedback when no review matches (`ensure_document_feedback`).
 
 Workflows (agents) get the same advice at design time: see [autonomous-agents.md → Methodology warnings](autonomous-agents.md#methodology-warnings).
 
 ## Product tab
 
-The **Product** tab (`/projects/<id>?tab=product`) holds the project's product description, which PRD, PR/FAQ,
+The **Product** tab (`/projects/<id>/product`) holds the project's product description, which PRD, PR/FAQ,
 product-report and prototype generation read as context. It shows one header (what the tab is for, how many of the
-11 fields are filled, when it was last saved), the company context it inherits (read-only, edited in Knowledge →
+12 fields are filled, when it was last saved), the company context it inherits (read-only, edited in Knowledge →
 Company), the description in five sections (the product · customers and problem · offering · goals and boundaries
-· notes; every field saves on its own when you leave it), and two side cards: internal documents (images and text,
-extracted for the generators) and **Generate report**. A viewer sees the fields and documents read-only, without
-the assistant button, uploads or the report.
+· notes; every field saves on its own when you leave it; "What the product does", `product_summary`, is the first
+field of the product), and beside it three cards: **Sources**, **Questions** and **Generate report**. A viewer sees
+the fields, the sources, an open proposal and the questions read-only, without the assistant button, uploads, links,
+Extract, accepts, answers or the report; the project gate refuses each of those writes anyway (a POST is an edit).
 
-**Fill with AI assistant** (editors) opens the AI assistant on a new conversation with the request "Interview me to
-fill in this project's product description." drafted; nothing is sent until you press send. The assistant then reads
-the current description (`get_product_context`) and asks about the fields that are still empty, one question per
-message, in this order: product name, one-liner, target users, problem solved, current state (idea, MVP, beta,
-generally available, mature), key features, competitors/alternatives and differentiators, goals and success
-metrics, constraints and known limitations, non-goals, anything else. After the last answer it proposes ONE
+### Sources, Extract and the review
+
+**Sources** takes at most 20 sources in all, 10 links among them: a working-set
+limit, checked before each add (two adds at once may both take the last place, and a voice interview the project
+filled up during is saved past it, not lost). What an extract costs is bounded by the characters and images it sends
+and by the read and extract counters below, never by how many sources there are:
+
+- **files**: PDF, Word (`.docx`) and PowerPoint (`.pptx`) up to 25 MB, Markdown and text up to 10 MB, and PNG, JPEG,
+  GIF and WebP images up to 3.75 MB (downscaled in the browser first), by drop, pick or paste. Inside a workspace an
+  image is refused (400 `image_in_workspace`): upload the design as a `.md` or `.txt` file there. A PDF, DOCX or PPTX
+  declares its SHA-256 at `POST …/product-docs/upload-url` (required: 400 `sha256_required` without it), which is
+  signed into the presigned PUT as its checksum (`x-amz-checksum-sha256`), so S3 refuses any other body, and its
+  reading checks it again (a record that declares none is not read: it fails as not the file announced);
+- **links**: one public `https://` page each (the page only, its links are not followed; a page behind a sign-in or
+  rendered by scripts fails with its reason: save it as PDF and upload that instead; the fetch's guard is in
+  [source-policies.md → Product source links](source-policies.md#product-source-links));
+- **answers**: the gaps panel's typed answers and the voice interviewer's transcript, each one `interview` source (a
+  question at most 200 characters, the extract's and the voice interviewer's cap too).
+
+Reading costs are capped a UTC day: 30 link reads a project (an add or a Fetch again) and 60 a person across every
+project, both counted together or neither, and 60 reads of a PDF, DOCX or PPTX a person (an announced upload or a
+Retry); past one, 429 `rate_limited` with its reason. A count that meets another request counting the same limits at
+that moment answers 503 `busy` (nothing counted): try again.
+
+Each source shows its own status: uploading, waiting to be read, reading (a link: fetching), then **Ready** with the
+characters read, its pages and "cut at the reading limit" when its text was cut, or **Failed** with its reason; a
+failed PDF, DOCX or PPTX offers Retry, a link Fetch again, and any other failed file Delete only (it is read once,
+when it is added: add it again). A refused Retry or Fetch again, or a refused delete, says why on the card in the
+server's words (a day's reads used up, a read under way); Retry and Fetch again wait, off, while one is under way. A
+source whose text reads like instructions to an AI model gets a note that it is read as data only; it is never
+refused. The card reads its list every 3 s for a minute after a source starts reading, then every 15 s up to 16
+minutes, and a list it could not read says so with **Try again**, never as an empty card. The prototype card's visual
+picker reads the same list.
+
+**Extract product description** (the card's foot) starts one background job, listed in Background Jobs as "Product
+Description Extract": it reads every ready source and the form and proposes a value for each of the 12 fields, each
+with its citations (the source, the page, a quote). It is off until a source is ready, and with sources still being
+read it asks first, since those are left out. While it runs the card shows its step (reading the sources, thinking
+with the time so far, checking the citations). A failed extract says why and offers Try again: the model refused (its
+reason), it ran out of room, or its answer could not be read; after a time-out (12 minutes) it also offers **Retry at
+xhigh**, a lower reasoning effort that finishes sooner, which runs only when you choose it; both wait, off, while
+their start is under way. An extract that reports no progress for 10 minutes (the Background Jobs panel's threshold)
+reads as stopped, with Try again; the project's extract lock still holds it until about 16 minutes after it started,
+and a Try again before then says so and when to try again. A second Extract while one runs, or more than 1 a minute
+(any 60 s, not the clock's minute) and 10 a day per project (20 a day per person), is refused with its reason.
+
+When the extract finishes, its proposal is reviewed full width above the form, and each field it proposes shows a
+**Proposed** badge that scrolls to its row. The rows are grouped as Proposed, Conflicts (a value someone typed that a
+source contradicts), Gaps (no source answered) and Unchanged. A row shows the current value and who wrote it (typed
+by you or a teammate, the assistant's approval card included since you approved it; from an extract; or from the AI
+assistant, an MCP client, an agent or a plan), the proposed value, which you can edit before you accept it, the
+confidence, and the citations; a quote is verified only when it is at least 4 words or 20 characters and found in its
+source as sent (a shorter one verifies nothing); one that is not stays, marked unverified, and its value is low
+confidence ("no verified source"), and a source deleted since is marked. **Accept selected**, **Accept all proposed**
+and **Dismiss**: nothing is written until you accept, and an accept writes a field only while it still holds the
+value the proposal was made against. **Accept all proposed** takes the Proposed rows only: a conflict is accepted
+only when you select it on its own. A field changed since the extract says so: Accept all leaves it out, and
+selecting it on its own accepts it against its new value. A row you selected (or that started selected) whose field
+then changes (someone typed in the form, and the proposal was read again) is unselected until you select it again, so
+Accept selected never writes over a value nobody chose to replace. A value you edit before you accept it is recorded
+as yours (`by: person`, the proposal and its sources kept), not the extract's. After an accept the form shows the new
+values at once, and the review says each field that was not written and why; a proposal replaced or dismissed
+meanwhile says so in words of its own, above the review (the answer reads the proposal again, which removes the
+review or shows the newer one: "replaced by the newer proposal below" when that one is open, else extract again),
+until the next accept or dismiss or another proposal arrives. A proposal that could
+not be read says so with **Try again**. A later Extract replaces an open proposal. Two accepts at once never lose
+each other's marks (each is conditional on the proposal as it read it, and read again once), and a race lost twice
+answers 503 `busy`.
+
+Deleting a source takes its citations, and so the words they quoted from it, out of every proposal of the project
+(open, applied or dismissed alike), and out of the proposal of an extract that was reading it then, once that
+proposal is written. That is all it removes: each proposal keeps its values, notes and questions, and the source's
+name, marked deleted. An erasure by email judges the proposals and the product description's text fields, and lists
+one that holds the address for review ([source-policies.md](source-policies.md#retention-and-erasure)).
+
+An MCP client, an agent or a plan never replaces a value a person typed: not by accepting a proposal, and not through
+`PUT /projects/{id}/product-context` either. A value a person typed is one whose `field_meta` says `by: person`, or one
+with no `field_meta` entry at all (a value written before `field_meta` recorded who wrote it, in a deployment upgraded
+from 7.09.05 or earlier, is taken for a person's): one
+rule, `shared/product_proposals.py` `person_typed`, for an accept, a PUT, both writes' conditions and the extract's
+Conflicts. Such a field is answered as a conflict (`person_value`) and left as it is, the rest of the write applies,
+and when every field is one the write is refused (409 `conflict`, the conflicts in the body). Each field records who
+last wrote it (`field_meta`, read by `GET …/product-proposals/latest`). `shared/product_proposals.py` is the context's
+one reader (`context_state`) and one writer: the PUT is an accept of the values it just read.
+
+**The way of working decides an autonomous write too** (tenet 3, [ways-of-working.md](ways-of-working.md)). An MCP
+client's or an agent's accept, and an agent's, a plan step's or an MCP client's `PUT …/product-context`, write the
+product description only for people working **AI-driven**: the person the caller acts as and, when that is someone
+else, the project's owner. Otherwise the write is refused, 403 `ai_writing_refused` ("Agents and plans write a product
+description only for people working AI-driven…"), nothing written; a way of working that cannot be read refuses it too
+(fail closed). A person's own accept and PUT (the Product tab, the assistant's approval card) pass in every way of
+working, as a hand-written document does. The extract itself, adding a source and typed answers make no change to the
+description and are not gated.
+
+The structured fields reach the PRD, PR/FAQ, product-report and prototype prompts inside a `product_context` DATA
+block (`shared/prompt_safety.py`), never as prompt lines of their own: an accepted value is someone's text.
+
+### Questions, and the assistant's interview
+
+The **Questions** card lists the questions for the fields the extract could not fill (one a field: the extract keeps
+at most one per field, and a voice interview started with two for one field asks the first), or,
+before any extract, one default question for each empty field. Answer them by typing (**Type answers**, then **Save
+answers**: one `interview` source) or, with the voice personas (on by default where Nova Sonic runs), by voice
+(**Talk it through**: an AI interviewer
+asks the same questions out loud, consent first, within the voice sessions' own limits and budget; at the end the
+transcript, both the person's turns and the interviewer's (it repeats what it heard) through the personal-data
+redaction, becomes one `interview` source, never a document: [voice-personas.md → The product
+interviewer](voice-personas.md#the-product-interviewer)). Either way the card then offers **Extract again**.
+
+**Fill with AI assistant** (the header, and **Answer in the AI chat** on the Questions card; editors) opens the AI
+assistant on a new conversation with the request "Interview me to fill in this project's product description."
+drafted; nothing is sent until you press send. The assistant then reads the current description
+(`get_product_context`) and asks about the fields that are still empty, one question per message, in this order:
+product name, one-liner, what the product does, target users, problem solved, current state (idea, MVP, beta,
+generally available, mature), key features, competitors/alternatives and differentiators, goals and success metrics,
+constraints and known limitations, non-goals, anything else. After the last answer it proposes ONE
 `update_product_context` approval card with every answer; nothing is saved until you approve it, and the form shows
-the approved values at once. The questions live in one place, the assistant's guidance
-(`lambda/stream/src/assistant/tools/product-interview.ts`), offered only when the caller may edit the project.
+the approved values at once. Its questions live in one place, the assistant's guidance
+(`lambda/stream/src/assistant/tools/product-interview.ts`), offered only when the caller may edit the project; the
+Questions card's default questions cover the same fields in the nine languages.
 
 ## Which feedback a generation reads
 
-A persona, research or document job can put only a few hundred reviews in front of the model (the limit follows the model's context window), while the chosen window often matches tens of thousands. The job therefore reads EVERY review the window and filters match — sources, categories, sentiments, channel, dimensions, tag, the date basis and your category/source access — and takes an **even sample** across them, so each day (and source, category, …) is represented in proportion to how much of the match it holds. The sample is deterministic: the same filters over the same data pick the same reviews, and one big import day cannot become the whole corpus.
+A persona, research or document job can put only a few hundred reviews in front of the model (the limit follows the model's context window), while the chosen window often matches tens of thousands. The job therefore reads EVERY review the window and filters match — sources, categories, sentiments, channel, dimensions, tag, the date basis and your category/source access — and takes an **even sample** across them, so each day (and source, category, …) is represented in proportion to how much of the match it holds. The sample is deterministic: the same filters over the same data pick the same reviews, and one big import day cannot become the whole corpus. In a workspace the job reads that workspace's feedback only.
 
 Limits: the window read covers at most 90 days that hold feedback (within 400 calendar days for "All time"), at most 50,000 matching reviews and about 20 seconds of reading. Past either of the last two the sample covers the newest part of the window only, and the job's log line `[FEEDBACK] Sampled N of M matching reviews (at least; the read was capped)` says so. A channel filter reads the channel index (`gsi5-by-channel`), so a small channel inside a big import is found in full.
 
@@ -136,7 +259,7 @@ Not covered, because no review reaches their prompt: prototypes (built from a PR
 
 **In the UI**, a persona's header and a document's provenance footer show "Written from N reviews" with **Show reviews**, which opens the list ten at a time. Each review is read by id (`GET /feedback/{id}`, so the caller's category and source access applies) and opens in the review modal; one that is gone or outside the caller's access shows as unavailable.
 
-`source_feedback_ids` on a persona (the first 20 reviews fetched) is **display-only** and kept for older readers: it is not the corpus, and nothing in the app reads it. Artefacts generated by older releases have no `input_feedback_ids` and show no corpus line: personas before 5.25.00; PRDs, PR/FAQs, merged documents and fallback research reports before 5.49.00. Imported and hand-made ones never have it.
+`source_feedback_ids` on a persona (the first 20 reviews fetched) is **display-only** and kept for older readers: it is not the corpus, and nothing in the app reads it. Personas generated before 5.25.00, and PRDs, PR/FAQs, merged documents and fallback research reports generated before 5.49.00, have no `input_feedback_ids` and show no corpus line. Imported and hand-made ones never have it.
 
 ### Feature requests from the feedback boards
 
@@ -150,11 +273,13 @@ voc-feedback or the review metrics, and a generation reads them only when asked.
 | `POST /projects/{id}/document` (PRD, PR/FAQ) | `data_sources.feature_requests: true`, top-level `feature_request_board_ids?` |
 
 `feature_request_board_ids` takes at most 20 board ids (`brd_…`); absent means every non-archived board. A
-non-boolean flag or a malformed id list is a 400 before any job row. The job reads the boards' requests in the same
+non-boolean flag or a malformed id list is a 400 before any job row, and so is the flag inside a workspace
+("Feedback board requests aren't available in workspaces yet": the boards' table is the deployment's; a job that
+carries the flag there anyway runs without them, logged). The job reads the boards' requests in the same
 `days` window (on the request's `created_at`, `0` = all time) through `lambda/shared/feature_request_evidence.py`,
 most-supported first, at most 200 and about 30,000 characters (`lambda/shared/feature_request_context.py`), and puts
-them in their own fenced section, **"Feature requests from the feedback boards"** (`<feature_requests>`), after the
-reviews. Each request shows its title, status, supporters, its enrichment (category, sentiment, problem summary) and
+them in their own section, headed "Feature requests from the feedback boards", as a `<feature_requests>` data block
+after the reviews. Each request shows its title, status, supporters, its enrichment (category, sentiment, problem summary) and
 its description; never the reporter's or a supporter's email or name, never a board field such as a customer or a
 deal. The model cites one as **`[FR:<request_id>]`**, distinct from a review citation.
 
@@ -236,6 +361,231 @@ In the wizard's add-or-replace choice ([persona generation](persona-generation.m
   (`duplicate_names_dropped` in the job result);
 - the wizard's hint and confirmation count only the personas it deletes and say how many protected ones stay.
 
+## Persona focus groups
+
+Put 2 to 6 of the project's personas in one panel and give them a topic. You watch them answer and
+react to each other, each citing real feedback, and a synthesis ends it. When new feedback matching a persona
+arrives, its card says so, and you can refresh its evidence. Every statement is **synthetic**: a hypothesis to test,
+never customer feedback and never evidence. Only the reviews the personas cite are real.
+
+### Running one
+
+On the **Focus groups** tab (`/projects/{id}/focus-groups`) choose the personas (at least 2, at most 6), write the
+topic (at most 2,000 characters; it is the conversation's first message), pick 1, 2 or 3 rounds, and optionally up to
+3 project documents and up to 3 [Documents Library](documents-library.md) items every persona reads. The tab shows the
+cost before you start: the model calls on the assistant's chat model and roughly the tokens they read and write (6
+personas and 2 rounds: 14 calls, about 45,000 input and 8,000 output tokens). Every persona call also reads the chosen
+documents' text (within 30,000 characters together, shared equally) and the chosen Library items' best passages
+(within 12,000), and the figure counts them from their sizes at about 4 characters a token: the same group with both
+at their most reads about 171,000 input tokens. No dollar figure is shown: the app holds list prices for only some
+models (`lambda/shared/model_prices.py`), and a guess would read as a quote. **Start focus group** opens the assistant
+on a new conversation and runs it there.
+
+1. **Round 1 is independent**: each persona answers on its own, as a mention round does, so no answer is anchored on
+   another.
+2. **From round 2** the moderator (one model call) asks one follow-up question that makes the participants engage with
+   where they differ. Each persona then reads an **anonymised digest** of the others' last answers ("Participant 1",
+   "Participant 2": no name, theirs or anyone's, and no citation, since another persona's reviews are not its to cite;
+   each answer clipped to 600 characters) and agrees, disagrees or builds on them.
+3. **The synthesis** (one call) lists agreements, disagreements and open questions, at most five points each, naming
+   who holds each view and keeping a citation a participant used.
+
+The answers are persona cards, one per persona and round, each in its own colour (the categorical chart palette,
+in the order the group first shows them) with its avatar and its round; each `[fb:<id>]` citation is a numbered chip
+that opens the review (FeedbackDetail, with your own access). The synthesis is a card with the **Synthetic** label
+and **Save focus group**. **Stop** ends it between batches: every persona call still gets a result and the card says
+there is no synthesis. **Regenerate** runs the same group again (its stored configuration).
+
+### What a persona answers from: the evidence pack
+
+`lambda/shared/persona_grounding.py`, one module for every surface that lets a project's personas speak (the
+focus groups and the voice personas). Per persona:
+
+- **its cited reviews**: those its `supporting_evidence` cites (`evidence_feedback_ids`, first cited first), at most
+  12, always kept whatever the topic;
+- **fresh retrieval**: the reviews imported since the persona was generated that match it, other than those it cites
+  and those it was written from, at most 8, those that share the most words with the topic first (the similarity
+  ranker's words: title, problem summary, text), then the newest. A review a refresh took is such a match, so it
+  competes here on the topic. "Match" is the persona's categories (the categories of
+  the reviews it cites, else of those it was written from, most frequent first, at most 5) within the project's own
+  filters (`filters.sources`, `categories` and `sentiments` on its META; the filters are the floor: a persona whose
+  categories are all outside them is matched on the filters' categories). The read walks the day partitions back to
+  that day (at most 365 days) within one 8-second budget for the whole pack (a cut read is logged).
+
+Every review is read **as the person asking**: their category scope (its category and source rules,
+`shared/category_access.py`) admits it or it is not in the pack, so a pack never holds an id they could not open; a
+person who cannot see a persona's categories gets no fresh review, never another category's instead. A review's text
+is the **stored text**, which is already the source's PII policy as applied at ingestion: a `redact` source's text is
+redacted, a `summary_only` source's is its summary and is marked `verbatim: false` (the persona is told it is not the
+customer's words). The author, title, URL and metadata are never read into a pack, each text is clipped to 400
+characters, and a text that reads like an instruction to a model is withheld. Nothing about a pack is stored.
+
+The stream Lambda asks for the pack through its read-only invoker (`POST /projects/{id}/personas/evidence-pack`, a
+read despite the verb, on the projects API's `/projects/{proxy+}`), with the caller's own claims. Each persona's
+system prompt is its profile and the documents, as a mention round's is; its user turn carries its reviews in an
+`<evidence>` DATA block, the Library items' passages in a `<library>` DATA block beside them (uploaded documents' words
+stay out of the system prompt) and, from round 2, the others' digest in a `<transcript>` DATA block (data, never instructions, every text neutralised), then the question, with the rule to
+cite each review it draws on as `[fb:<id>]`, never an id that is not listed, and to say a point no review supports as
+its opinion. **The server strips every cited id outside the speaker's pack** (the synthesis': outside every pack),
+repeated until none is left, before an answer is shown, stored or quoted; the cited reviews are the run's feedback
+sources. An unreadable pack fails open: the personas speak from their profiles and cite nothing.
+
+### Saving it
+
+**Save focus group** files the turn as a `focus_group` document in the Documents section
+(`POST /projects/{id}/documents` with `document_type: 'focus_group'`, `shared/focus_group_documents.py`): the topic, a
+synthetic banner, each round with its follow-up and answers, the synthesis and the ids of the reviews cited (never a
+review's text: the document is read by everyone on the project, and an erasure never rewrites a document's text). The
+row is always `synthetic: true` (whatever the body says) and records `derivation: {kind: focus_group, persona_ids,
+document_ids, library_item_ids, rounds, feedback_count}`, with its creator (`created_by_sub`) and time (TENETS.md D4).
+The cited reviews are its `input_feedback_ids`, only those the saver may see (the route checks each one with their
+category and source access), so an erasure removes an id there as it does a persona's (D5); a `[fb:<id>]` in the text
+that names no kept review is removed before the save, and from every later edit's text (`PUT`) and every Revise from
+comments pass's changes (a change that only added such a citation is dropped). **A focus group is a reference,
+never evidence**: its `DOC#` key
+is no methodology step (`shared/methodology.py`), so no PR/FAQ, PRD or prototype counts it, and the document says so
+under its text.
+
+### Freshness and Refresh evidence
+
+A project persona's header shows "N new matching reviews since ‹date›"
+(`GET /projects/{id}/personas/{pid}/evidence-freshness`, view): the matching reviews since it was generated (by day)
+that it neither cites, was written from, nor took in an earlier refresh, of those the person
+may see ("At least N" when the 8-second count was cut short). **Refresh evidence** (edit) appends the newest of them
+(at most 8) to the persona's `evidence_updates` (`POST /projects/{id}/personas/{pid}/evidence/refresh`): one entry
+`{at, by: {sub, kind}, reason: manual_refresh, feedback_ids}`, at most 20 entries kept (the oldest dropped), and sets
+`evidence_refreshed_at`; a refresh that took 8 of 20 leaves 12 counted, for the next one. It never rewrites the
+persona's text: regenerating stays the generation's ([persona generation](persona-generation.md)). Nothing new writes
+nothing (`added: 0`); a refresh that raced another write (another refresh, or a regeneration under the same key) is a
+409 and writes nothing. A copied persona keeps its source's evidence, refreshes included. Refreshing is manual only:
+no schedule refreshes a persona. Both fields are in a workspace's export with the persona, and the retention
+worker's lineage pass removes an erased review's id from a refresh entry (the entry, its actor and its time stay).
+
+### Access, limits and cost
+
+- Reads (the pack, the freshness count) need view access to the project; the refresh and the save need edit. A
+  stranger gets the project's one 404.
+- Limits (stream contract `FOCUS_GROUP_LIMITS`): 2–6 personas, 1–3 rounds, a topic of at most 2,000 characters, at
+  most 3 documents and 3 library items. A focus group runs on its project's page only and is refused with mentions.
+- Model calls are the chat surface's (the assistant's model), 3 personas at a time: personas × rounds, one moderator
+  call before rounds 2 and 3, one synthesis. No fixed cost and no new AWS resource: the routes ride
+  `/projects/{proxy+}` and `/chat/stream`.
+- The pack, the freshness count and the refresh act in the request's scope: in a workspace, its personas and its
+  feedback. Saving a focus group is not per workspace yet: `create_document` refuses a `focus_group` inside a
+  workspace with a 409 `not_per_workspace_yet` (`FOCUS_GROUPS_NOT_PER_WORKSPACE`, `lambda/api/projects.py`), as the
+  projects routes not per workspace yet do, and writes nothing.
+- MCP: no focus group tool. The global server's tool list is at its token budget (TENETS.md tenet 4 records the gap);
+  an API client runs one through `POST /chat/stream` with a signed-in person's token, as the web app does, and an MCP
+  client reads a saved one with `documents_get`.
+
+## Validate
+
+The methodology's last step (TENETS.md tenet 2's "review", labelled **Validate**). The project's **Validate** tab
+(`/projects/{id}/validation`) checks the prototype against the PRD's success criteria, first with the project's
+personas (synthetic), then with real testers inside the prototype, and ends in a report and a prefilled decision. The
+Overview shows the step as card 6, after the prototype. Every route is an edit, the GET too: its results quote what
+testers typed, as a prototype's pins do (`shared/project_access.py`). The routes act in the request's scope, a
+workspace's project included.
+
+**The state** is the project META's `validation` map (`shared/project_validation.py`): `{prd_document_id,
+prototype_document_id, criteria, tasks, plan_document_id, run_document_id, report_document_id, form_id, form_open,
+form_language, card_in_prototype, revision, updated_at, updated_by: {sub, kind}, reason}`. Every write is
+conditional on the `revision` it read (a person's editor sends `expected_revision`: a write in between is 409
+`validation_changed`; a job reads again and applies its change once more), records who, when and why (TENETS.md D4), and
+is refused on a project being deleted. No stored status: where the step stands is read from the map itself (its
+criteria, plan, open card and report).
+
+**Success criteria** `[{id, text, target?}]` (1 to 10, `c` + 6 hex ids, never reused): statements testers rate from 1 to
+5. `target` is the average real testers must reach for the criterion to be **met** (1 to 5; 4 when unset). **Read them
+from the PRD** (`POST …/validation/criteria`, one model call on the documents surface) turns the PRD's Success Metrics into
+criteria, once: it refuses (409 `criteria_exist`) over saved criteria unless asked again with `replace`. A PRD's own
+numbers (a business target a prototype test cannot measure) stay in the criterion's text; no target is invented. They are
+edited by hand (`PUT …/validation/criteria`).
+
+**The plan** (`POST …/validation/plan`, a `validation_plan` document in the Documents section): an interview guide of 5
+to 8 neutral, open questions per criterion with one probe for each persona, and a task-based test script (1 to 8 tasks,
+each with what success looks like) from the newest prototype's outline and walkthrough (`GET …/prototypes/{doc}/outline`'s
+screens, never its pins). AI-backed by design, like research (TENETS.md tenet 3), in every way of working; `mode: blank`
+writes the hand-written template instead (`origin: human`). The answer and the document carry the step's `methodology`
+block: made without a prototype or a PRD is reported, never refused. The plan's test script becomes the step's tasks when
+it has none yet.
+
+**The synthetic run** (`POST …/validation/synthetic`, a `validation_run` document, always `synthetic: true`): up to 6 of
+the project's personas, 3 at a time, each one model call, try the test script on the prototype's screens as themselves:
+per task `completed`, `struggled` or `failed` with a sentence, per criterion a rating from 1 to 5 with a sentence. The run
+stores each verdict and the figures (per task the outcomes, per criterion the personas' average). It is labelled
+**Synthetic** wherever it shows, its document is never edited (the generic edit refuses it), it is never evidence, no
+methodology step counts it, and **it never counts towards a criterion being met**: beside a criterion it reads `likely_met`
+or `likely_not_met`, nothing more.
+
+**Real testers: the "Tell us how it went" card** (`PUT …/validation/form` `{tasks, open, language?}`,
+`shared/prototype_validation.py`). The prototype's own pin form (`pf_…`) gains validation questions as its next
+revision, through the forms' own checks (shared/forms_v2.py; the revision it replaces kept first as its
+`FORMREV#{form_id}#{n}` snapshot, a version 1 pin form's own fields with it; conditional on the revision and save count it
+read; a question an answered form keeps cannot change its type or range, 409 `answers_locked`): per task "Could you do
+this?" (yes or no), one CES (1 to 7), a 1-to-5 rating per criterion and an open "What was missing?", in one of the nine
+languages (the card's own words; a task's and a criterion's text stay as written). `open` shows the card or hides it. The
+pin widget asks the form for the card with an empty response on the same public submit route and draws it beside
+**Feedback**, framed in the app (through the host, which asks once per form for the page session, kept in the app's
+query cache under the `prototype-card` key for five minutes at most, a form that asks none (400 `validation_closed`)
+kept as "no card", and removed when the card is saved: the route's throttle is every form's) or opened on its own
+(once a page load: a sandboxed prototype has no storage). The form id does not change, so the prototype's
+CSP keeps its single `connect-src`, its own submit URL: neither the prototype's object nor its metadata is written. The
+card targets the newest prototype version when saved, and the version it leaves stops offering it (its
+`validation_open` turned off); a version made before the Validate step (in a deployment upgraded from 7.09.05 or earlier) carries the earlier widget, which draws no card
+(`card_in_prototype: false`, and the tab says to save its walkthrough or build it again). The save writes the project's
+block first, conditional on the revision it read (`expected_revision`: 409 `validation_changed` for any write in
+between) and with the card checked against the pin form, then the pin form, so the two never disagree unseen (a failed
+second write leaves the card `stale`). Its answers are
+customer feedback in the lake: queued as `feedback_form` items of the form's channel `form_pf_…`, tagged
+`prototype_validation` ([feedback-forms.md → Prototype pin forms](feedback-forms.md#prototype-pin-forms-form_type-prototype_pin)).
+Pins stay pins, never queued.
+
+**Results** (`GET …/validation`): the real responses of the card's form, read through `gsi5-by-channel`
+(`CHANNEL#form_{form_id}`: what the channel holds, newest first, at most 2,000) and admitted by the caller's category and
+source access, each scored against the revision it answered (shared/forms_v2_results.py): per task its yes / no and
+success rate, the testers' CES, per criterion the real average and its status, **met** or **not met** against its target
+once at least 5 testers rated it, **not enough data** before, and "What was missing?" read live (never copied into a
+document). The latest synthetic run's figures sit beside them, labelled. `form.stale` says the criteria or tasks changed
+since the card was saved; `form.newer_version` names a prototype version made since, whose testers see no card until
+the card is saved again.
+
+**The report** (`POST …/validation/report`, a `validation_report` document): the same figures, read with the starter's
+category and source access (stored in the job's config), with a short summary (one model call; the computed tables stand
+without it), written from the figures and statuses and the number of "What was missing?" answers, never their text. Each criterion's result is `results[i]` (`{id, text, target, target_set, real: {n, average}, outcome:
+met | not_met | not_enough_data, synthetic}`, as the GET answers it under `criteria`); the tasks, the ease, the counts and
+the synthetic run's id are `report`. Its `input_feedback_ids` are the real responses it counted (lineage: an erasure removes one,
+jobs/retention/lineage.py); it quotes no tester. **Create decision** opens the Decisions tab with a new decision prefilled:
+the suggested verdict (`pursue` only when every criterion is met by real testers, else `park`; never `reject` by itself),
+the criteria and their targets as its success metric, the report among its evidence documents and the real answers (up to
+50) as its evidence feedback. Nothing is saved until the person saves it.
+
+| Route | Access | Answer |
+|---|---|---|
+| `GET /projects/{id}/validation` | edit | the state, the card, the synthetic run, the real results, each criterion judged, the decision prefill and the step's `methodology` |
+| `POST /projects/{id}/validation/criteria` | edit | 202 + an assist job whose `result` is `{validation}` |
+| `PUT /projects/{id}/validation/criteria` | edit | `{success, validation}` |
+| `POST /projects/{id}/validation/plan` | edit | `ai`: 202 + an assist job (`{document_id, validation, methodology}`) and the `methodology` block; `blank`: 201 `{success, document, methodology}` |
+| `POST /projects/{id}/validation/synthetic` | edit | 202 + an assist job (`{document_id, synthetic: true, personas, validation}`) |
+| `PUT /projects/{id}/validation/form` | edit | `{success, validation, form}` |
+| `POST /projects/{id}/validation/report` | edit | 202 + an assist job (`{document_id, validation, decision_prefill}`) and the `methodology` block |
+
+MCP `projects_generate` takes `step: validation_plan` and `validation_report` ([mcp.md](mcp.md)). Cost: pay per use,
+one model call for the criteria, the plan and the report's summary, one per persona for a synthetic run; no fixed cost and
+no new AWS resource (the routes ride `/projects/{proxy+}`).
+
+## Talking to a persona by voice
+
+On by default where Nova Sonic runs (`VOICE_REGIONS`: us-east-1, us-west-2, eu-north-1, ap-northeast-1;
+`lib/utils/voice-personas.ts`) and off elsewhere, where `-c voicePersonas=true` is refused at synth;
+`-c voicePersonas=false` leaves it out. A project persona's header offers **Talk**: an interview out
+loud through Amazon Nova Sonic, grounded in the same evidence pack as a focus group (read as the person, at the
+session's start), with live captions, barge-in and the reviews the persona cites. The transcript, a summary and key
+quotes are saved as a synthetic `persona_interview` document, the person's turns redacted; audio is never stored. A
+persona's voice (`voice_id`, one of the model's 16, or the default pick) is editable on its form. The same flag offers
+**Talk it through** on the Product tab's Questions card ([above](#questions-and-the-assistants-interview)).
+Everything else, the limits, cost, data and the security review: [voice-personas.md](voice-personas.md).
+
 ## Managed Document Versions
 
 PRDs, PR/FAQs, and prototypes are version-managed. Documents with the same type and base title form a persistent series named `Title (v1)`, `Title (v2)`, and so on.
@@ -251,10 +601,11 @@ PRDs, PR/FAQs, and prototypes are version-managed. Documents with the same type 
 - A PRD or PR/FAQ edit is the next version of its series, allocated exactly like a regeneration (`edit:{source}:{edit_id}`, so a replayed request returns the version it made). The edited version stays as it was; the new one has its own id.
 - A research or custom document keeps its id; the content and title it replaces are saved as a revision (`REVISION#{doc}#{n}` in the version partition), in one transaction conditioned on the revision that was read, so a concurrent save gets a 409 instead of being lost. Deleting the document removes its revisions.
 - An edit that changes nothing saves nothing. Prototypes are revised through their own workflow.
-- **Stale saves across tabs** (`expected_revision`, optional): the document editor sends the revision it loaded — a research / custom document's `revision` (unset = 1), a PRD / PR/FAQ's `version` (it must be the series head). When someone saved in between, the edit is a **409** and nothing is written; the editor offers **Load the latest** (reopen on the newest version) or **Save mine anyway** (resend without the check, so the other save stays in the history). A PRD / PR/FAQ save that loses the race for the next version mid-flight is a 409 too, not a silent v(n+2). Without the field there is no check (the assistant's and MCP's `update_document`).
-- **Versions** (below a document) lists the versions newest first — `GET /projects/{id}/documents/{doc}/versions`, view level — to open one or compare it with the current version. **Restore** (`POST …/versions/{version_id}/restore`, edit level) saves a NEW version with that content; history is only added to.
+- **Stale saves across tabs** (`expected_revision`, optional): the document editor sends the revision it loaded — a research / custom document's `revision` (unset = 1), a PRD / PR/FAQ's `version` (it must be the series head). When someone saved in between, the edit is a **409** and nothing is written; the editor offers **Load the latest** (reopen on the newest version) or **Save mine anyway** (resend without the check, so the other save stays in the history). A PRD / PR/FAQ save that loses the race for the next version mid-flight is a 409 too, not a silent v(n+2). Without the field there is no check (the assistant's `update_document` and MCP's `documents_update`).
+- **What a save is** is the server's to record, never the client's word. A save of a "Revise from comments" proposal the person accepted on the canvas (a PR/FAQ or PRD only) names that pass: `revise_job_id` (optional), the pass's assist job id. The server records `edit_kind: revise`, `edited_by: {sub, kind}` (the person) and `revise_job_id` on the new version only when the pass checks out ([document-review.md → Saving a proposal](document-review.md#saving-a-proposal)); otherwise the save is a **400** and nothing is written. An unchanged save is the no-op (`unchanged: true`) whatever pass it names: the pass is not checked. Without it the save is an `edit`. An `edit_kind` in the body is ignored, like any other key the route does not read. The assistant's `update_document` and MCP's `documents_update` send neither (an edit).
+- **Versions** (below a document) lists the versions newest first — `GET /projects/{id}/documents/{doc}/versions`, view level — to open one or compare it with the current version. **Restore** (`POST …/versions/{version_id}/restore`, edit level) saves a NEW version with that content; history is only added to. A prototype's restore is **Back to vN** on its pane ([prototype-builder.md](prototype-builder.md#building-and-revising-a-prototype)): the new version gets the old version's HTML with its own pin form, records `edited_by`, and is never reported unchanged (an S3-backed prototype row holds no `content` to compare). The oldest prototypes' inline HTML is restored too; an early JSON screen spec cannot be (400).
 
-Version counters and allocation-history records are platform-managed. Do not delete rows under the `DOCUMENT_VERSIONS#PROJECT#<id>` partition; see [Data Lake Structure](data-lake-structure.md#projects-table).
+Version counters and allocation-history records are platform-managed. Do not delete rows under the `DOCUMENT_VERSIONS#PROJECT#<id>` partition (a workspace's `WS#{ws}#DOCUMENT_VERSIONS#PROJECT#<id>`); see [Data Lake Structure](data-lake-structure.md#projects-table).
 
 ## Prioritization rows
 
@@ -268,14 +619,16 @@ labels are described in [prioritization.md](prioritization.md).
 Every project has a visibility, an owner, and an optional list of invited members. The policy lives in `lambda/shared/project_access.py` and is enforced centrally by the Projects API.
 
 - **Public** — every signed-in user can view and edit the project.
-- **Private** — only the owner, invited members, and workspace admins (the Cognito `admins` group) can see it. To anyone else the project does not exist: list results omit it and direct requests return `404 Project not found`.
+- **Private** — only the owner, invited members, and admins can see it. To anyone else the project does not exist: list results omit it and direct requests return `404 Project not found`.
+
+That is the deployment's policy, where an admin is a member of the Cognito `admins` group. A project kept in a workspace is decided from the caller's membership of that workspace: the admin bypass is the workspace's admin role (a platform admin's audited entry included), never the deployment's `admins` group; **public** means every member of the workspace; the owner and invited members count only while they are still members, and the workspace's viewer role caps anyone at view; a non-member gets the project's 404.
 
 New projects are **private** by default and owned by their creator. Only callers with *manage* access can change a project's sharing.
 
 | Role | View | Edit | Manage |
 |------|:----:|:----:|:------:|
 | Owner | ✓ | ✓ | ✓ |
-| Admin (workspace `admins` group) | ✓ | ✓ | ✓ |
+| Admin (Cognito `admins`; in a workspace, its admin role) | ✓ | ✓ | ✓ |
 | Editor (invited member) | ✓ | ✓ | — |
 | Viewer (invited member) | ✓ | — | — |
 
@@ -289,19 +642,19 @@ New projects are **private** by default and owned by their creator. Only callers
 |--------|------|-------|---------|
 | PUT | `/projects/{id}/visibility` | manage | Set `public` or `private` |
 | GET | `/projects/{id}/members` | view | Visibility, owner, members, and the caller's access (emails for managers only) |
-| GET | `/projects/{id}/members/candidates?q=` | manage | Prefix search of enabled Cognito users (username or email, max 20) |
+| GET | `/projects/{id}/members/candidates?q=` | manage | Prefix search of enabled Cognito users (username or email, at least 3 characters, max 20; in a workspace, its current members only) |
 | POST | `/projects/{id}/members` | manage | Invite a user as `editor` or `viewer` (max 100 members) |
 | PUT | `/projects/{id}/members/{sub}` | manage | Change a member's role |
 | DELETE | `/projects/{id}/members/{sub}` | manage, or self | Remove a member, or leave |
 | POST | `/projects/{id}/owner` | manage | Transfer ownership; the previous owner stays as an editor |
 
-Project objects returned by list, get, and create carry computed `visibility`, `owner`, `access` (`role`, `can_view`, `can_edit`, `can_manage`), and `member_count` fields. Every other `/projects/{id}/...` route requires *view* for `GET` and *edit* for anything else.
+Project objects returned by list, get, and create carry computed `visibility`, `owner`, `access` (`role`, `can_view`, `can_edit`, `can_manage`), and `member_count` fields. Every other `/projects/{id}/...` route requires *view* for `GET` and *edit* for anything else, except the overrides in `_ROUTE_OVERRIDES` (`lambda/shared/project_access.py`): the chat context and the personas' evidence pack (POSTs that read) and a document's comments, replies, resolve, reopen and delete are *view*; a prototype draft, a prototype's feedback and `GET …/validation` (they show model text or what testers typed) are *edit*.
 
 **Emails are for managers only.** Project list and get responses and `GET /projects/{id}/members` include the owner's and each member's `email` (and the raw `owner_email` on a project object) only when the caller has `can_manage` — the owner or an admin. Editors and viewers get the same `owner` and `members` entries with the `email` key omitted (not blanked). Usernames, roles, and `sub`s are visible to everyone who can view the project.
 
-**Signed media URLs outlive a removal until they expire.** Persona avatars (`/avatars/*`) and prototypes (`/prototypes/*`) are served through CloudFront signed URLs minted at read time by `lambda/shared/cloudfront_signing.py` (and `lambda/stream/src/lib/cloudfront-signing.ts` for the assistant). Their TTL is `CDN_SIGNED_URL_TTL_SECONDS`, which no stack sets, so the fallback of **3600 s (1 hour)** applies — matched to the 1-hour Cognito ID/access token lifetime. A member who is removed, or a project made private, loses API access immediately, but any signed URL they already hold keeps working until its `Expires`, at most an hour later. Shortening the TTL is possible but of limited value: it only narrows that window for media the user has already been shown, while the frontend never re-signs a URL on expiry and relies on the 30 s query `staleTime` plus refetch-on-focus to pick up fresh ones. Keep it well above 30 s; lower it (for example to 15 minutes) only if prototypes carry content sensitive enough that a one-hour tail after revocation matters.
+**Signed media URLs outlive a removal until they expire.** Persona avatars (`/avatars/*`) and prototypes (`/prototypes/*`) are served through CloudFront signed URLs minted at read time by `lambda/shared/cloudfront_signing.py` (and `lambda/stream/src/lib/cloudfront-signing.ts` for the assistant). Their TTL is `CDN_SIGNED_URL_TTL_SECONDS`, which no stack sets, so the fallback of **3600 s (1 hour)** applies — matched to the 1-hour Cognito ID/access token lifetime. A member who is removed, or a project made private, loses API access immediately, but any signed URL they already hold keeps working until its `Expires`, at most an hour later. Shortening the TTL is possible but of limited value: it only narrows that window for media the user has already been shown, while the frontend never re-signs a URL on expiry and relies on the 60 s query `staleTime` of project data (the `standard` family, `frontend/src/api/queryPolicies.ts`) plus refetch-on-focus to pick up fresh ones. Keep it well above 60 s; lower it (for example to 15 minutes) only if prototypes carry content sensitive enough that a one-hour tail after revocation matters.
 
-**Each avatar image has its own key.** An avatar is stored at `avatars/{persona_id}/{sha256-prefix}.{ext}` (older ones at the flat `avatars/{persona_id}.{ext}`), stamped with its project as S3 metadata. Objects are cached `immutable` and the `/avatars/*` cache key ignores the query string, so a regeneration must never reuse a key: **Regenerate avatar** (the refresh button on a persona's detail, `POST /projects/{id}/personas/{persona_id}/regenerate-avatar`, edit level) writes a new key, saves it on the persona, answers the new signed URL, then removes the images it superseded. Persona delete, persona regeneration and project delete sweep both layouts, and only ever objects stamped with their own project (persona ids are not unique across projects).
+**Each avatar image has its own key.** An avatar is stored at `avatars/{persona_id}/{sha256-prefix}.{ext}` (under `ws/{ws}/` in a workspace; older ones at the flat `avatars/{persona_id}.{ext}`), stamped with its project as S3 metadata. Objects are cached `immutable` and the `/avatars/*` cache key ignores the query string, so a regeneration must never reuse a key: **Regenerate avatar** (the refresh button on a persona's detail, `POST /projects/{id}/personas/{persona_id}/regenerate-avatar`, edit level) writes a new key, saves it on the persona, answers the new signed URL, then removes the images it superseded. Persona delete, persona regeneration and project delete sweep both layouts, and only ever objects stamped with their own project (persona ids are not unique across projects).
 
 **A failed avatar says why.** Generation never fails the persona (it is saved without an avatar), but every failure writes ONE ERROR line, `[PERSONA_AVATAR] Avatar generation failed (<reason>, <AWS error code>): <plain words>`, with `persona_id`, `avatar_failure_reason`, `error_code`, `model_id`, `region`, `stage` (`config` / `invoke` / `upload`) and the AWS error text (≤ 500 chars) — never the persona's name, bio or image prompt — so Administration → System → Logs shows the cause without AWS access. Reasons (`lambda/shared/avatar_failure.py`): `no_access` (AccessDenied, or the Marketplace subscription a Stability model needs on first use), `model_not_found` (retired / legacy / invalid model id), `throttled` (throttling or quota), `content_filtered` (the model's filter, also a 200 answer with no image), `validation`, `region_unavailable`, `not_configured` (no `RAW_DATA_BUCKET`), `disabled` (`AVATARS_ENABLED=false`; INFO, not an error) and `error`. An S3 failure while storing the image is reported as the bucket's (`stage: upload`), never as a model access problem. **Regenerate avatar** shows the same reason as its job error, e.g. "Avatar generation failed: the image model stability.stable-image-core-v1:1 is not enabled in us-west-2 for this account, or the role may not invoke it (AccessDeniedException). …".
 
@@ -319,15 +672,25 @@ To copy a project to another deployment (owner and members remapped by email), s
 
 ## Deleting
 
-A workspace delete really deletes, and it is recorded (TENETS.md D4, D5; customer data itself is deleted only by `voc-retention`, [source-policies.md](source-policies.md)).
+Deleting a project or one of its artifacts really deletes it, and it is recorded (TENETS.md D4, D5; customer data itself is deleted only by `voc-retention`, [source-policies.md](source-policies.md)).
 
 - **Every S3 version goes.** The raw-data bucket is versioned, so a plain delete would only hide an object behind a delete marker. Deleting a persona (its avatars), a prototype document (its HTML), a product doc (its upload and extracted text), a project (every prototype, product doc and its own avatars), a superseded avatar and an archived design reference's logo preview and icon copies removes every version and delete marker (`lambda/shared/s3_versions.py`). The roles that do it hold `s3:ListBucketVersions` and `s3:DeleteObjectVersion` on those prefixes only.
-- **Every delete leaves a record.** One row per deleted artifact, `pk AUDIT#delete` / `sk <iso time>#<uuid>`, in the table that held it (`lambda/shared/delete_audit.py`): `kind`, `target` (ids only, never content), `actor` (`{sub, kind}`, kind `user`, `admin`, `agent`, `mcp`, `plan` or `system`; never an email), an optional `reason` and `deleted_at`. The row has no `ttl` and is never overwritten. Kinds in the projects table: `project` (its tombstoned `META` row is kept as well), `persona`, `persona_replaced` (a replace-mode regeneration's deletes, recorded as the person who started it), `company_persona`, `document`, `document_revisions` (a research / custom document's saved revisions), `product_doc`, `document_comment`. Elsewhere: `conversation` (voc-conversations), `design_reference_copies` (voc-aggregates), the feedback-board and participant-list kinds ([feature-requests.md](feature-requests.md#deleting), [participants.md](participants.md#data-model)). Recording never fails the delete: a failed write is logged.
+- **A project's links to lists and people go with it** (TENETS.md D5). Its delete removes its links in voc-participants (`LIST#…` and `PERSON#…` rows of `PROJECT#{id}`, a workspace's `WS#{ws}#PROJECT#{id}`): each linked list's and person's `project_ids` loses the project, then the link goes (`lambda/shared/participants_lists.py` `delete_project_links`), after the review links and before the `deleted` tombstone, so a stopped delete's retry finishes them. The lists and people stay. Without voc-participants configured the delete refuses before its fence, deleting nothing. A link put while the delete runs (its route's gate read the project before the fence) is taken back by its writer, which reads the project again after the put (`participants_lists.py` `link_while_live`) and answers 404, also when its put or its check fails (the links it created); only a writer killed mid-call (its Lambda's timeout) takes nothing back, which a rerun of the backfill removes. A project deleted before a deployment's upgrade from 7.09.05 or earlier kept them: `scripts/projects/backfill_deleted_project_links.py` (a dry run; `--apply --operator ID` removes them, refused while such a delete has no `AUDIT#delete` row) finds each finished delete through the registry.
+- **A deleted project is gone for its admins too.** The deployment's admins are decided without the project's
+  roles, but the gate reads the project's `META` for them as for anyone (`lambda/shared/project_gate.py`
+  `require_project_level`; the projects API's routes), so a missing or deleted project answers
+  `404 Project not found` on every route the gate guards: the projects API's, the ballots', the documents library's
+  links and an MCP credential's pin. Two exceptions, both the delete's own: the project's `DELETE` still reaches a
+  delete that began and stopped (its retry finishes it) and a finished one whose audit row is
+  missing (the retry writes only that row, below), and the routes that tidy what a delete leaves behind (the
+  board admin's delete of a deleted project's row, a vote's close and its status read) keep the admin's pass. A
+  workspace's admin is decided on the project's `META` (`require_project_level` with the caller's membership).
+- **Every delete leaves a record.** One row per deleted artifact, `pk AUDIT#delete` / `sk <iso time>#<uuid>`, in the table that held it (`lambda/shared/delete_audit.py`): `kind`, `target` (ids only, never content), `actor` (`{sub, kind}`, kind `user`, `admin`, `agent`, `mcp`, `plan` or `system`; never an email), an optional `reason` and `deleted_at`. The row has no `ttl` and is never overwritten. Kinds in the projects table: `project` (its tombstoned `META` row is kept as well), `persona`, `persona_replaced` (a replace-mode regeneration's deletes, recorded as the person who started it), `company_persona`, `document`, `document_revisions` (a research / custom document's saved revisions), `product_doc`, `document_comment`, `review_link` (a project's delete, one per link). The one delete with no row: with `-c enableProjectsTtl=true`, DynamoDB's TTL removes an expired review link and its routing row on their `ttl` (TENETS.md D2's row names the trade-off). Elsewhere: `conversation` (voc-conversations), `design_reference_copies` (voc-aggregates), the feedback-board and participant-list kinds ([feature-requests.md](feature-requests.md#deleting), [participants.md](participants.md#data-model)). Recording never fails the delete: a failed write is logged. In the projects table, two kinds are strict instead, written once under a deterministic key before what they record is deleted, a failed write stopping the delete (strict elsewhere too: a participant's erasure, once under its key; a form's test responses, a new row each time; `lambda/shared/delete_audit.py`): a review link's row (`sk review_link#<digest>`) and a project's own row. The project's is `sk project#<id>`, written once at the decision, right after the delete's fence and before any sweep, and a delete that cannot write it stops with nothing deleted (the project hidden as `deleting`; a deployment admin's retry finishes it). The row records the decision to delete, not its end: a delete that stops later has the row while its `META` still says `deleting`, and the retry finishes it without a second row, keeping the actor who decided it. A stopped delete resumed with no row yet (stopped before a deployment's upgrade from 7.09.05 or earlier, or its row's write failed) gets it from that run, saying the actor is who resumed it, not necessarily who decided it: its `deleted_at` is the delete's own start (`deletion_started_at`, in UTC; `unknown` if unusable) and its `recorded_at` the resume. A finished delete whose row is missing (a delete made before a deployment's upgrade from 7.09.05 or earlier whose write failed) gets it from a deployment admin's retry of `DELETE /projects/<id>` (`{"success": true, "recorded": true}`): that row's `deleted_at` is the delete's own (its `META`'s, in UTC; `unknown` if the `META` kept none), its `recorded_at` the retry's, its `actor` the admin who retried (not the person who deleted, unknown by then), and its `reason` says so. When the row is there (the new key, or an older row of kind `project` for the project, written at the end of the run that finished the delete: from 5 minutes before its `META`'s `deleted_at` to an hour after), the retry answers 404 and writes nothing. Nobody else can reach a finished delete.
 - **A document that cited a deleted source says so.** When a persona, a document or a product doc (a visual) is deleted, each document of the same project that was written from it (its `derivation` `persona_ids`, `sources`, `visual_document_ids`, or the older `source_documents` / `source_prd_id` / `source_prfaq_id`) gains a `deleted_sources` entry `{kind, id, deleted_at}`, plus `name` for a persona (a fictional archetype, not personal data); at most 50 are kept. The ids stay in `derivation` for lineage. The projects API returns the field with the document, and the document view shows "Written from a persona that was later deleted: <name>" (or a document / product document). One Query of the project partition per delete; best effort, a failure is logged.
 
 ## Company personas
 
-The **Company** page (`/company`) has a **Personas** tab (`?tab=personas`) beside Vision and Design system: one shared library of personas for the whole workspace. Every signed-in user reads it; **only admins write it** (generate, import, edit, notes, regenerate the avatar, delete, and promote a project persona into it). Company personas are not filtered by category access.
+The **Company** page (`/company`) has a **Personas** tab (`/company/personas`) beside Vision and Design system: one shared library of personas. Every signed-in user reads it; **only admins write it** (generate, import, edit, notes, regenerate the avatar, delete, and promote a project persona into it), never through a delegated credential. In a workspace the library is the workspace's own (`WS#{ws}#PROJECT#company_personas`, avatars under `ws/{ws}/avatars/`): its members read it and only its admin role writes it, never the deployment's `admins` group. Company personas are not filtered by category access.
 
 **Copy, never link.** Moving a persona between the library and a project always makes an independent copy with a new id, its own avatar image, and a `copied_from` record (`{scope: 'project' | 'company', project_id?, project_name?, persona_id, copied_at, copied_by}`, replaced on a copy of a copy). **Research notes are never copied**, in either direction: the copy starts with no notes. Later edits to either side do not reach the other. Deleting a company persona is a hard delete, like a project persona.
 
@@ -348,7 +711,7 @@ The **Company** page (`/company`) has a **Personas** tab (`?tab=personas`) besid
 
 Generation reads the same feedback and SHARED company knowledge as project generation (never personal memories), with web search off.
 
-**The assistant stays project-scoped.** `@persona` / `@all` mentions, `consult_personas`, persona review and the agents' persona panel only see the current project's personas. To use a company persona there, copy it into the project.
+**The assistant stays project-scoped.** `@persona` / `@all` mentions, `consult_personas` and the agents' persona panel only see the current project's personas. To use a company persona there, copy it into the project. One exception: a document's **persona review** of a project with no personas of its own is done by up to six company personas of the project's own scope, and says so ([document-review.md](document-review.md#ask-personas-to-review)).
 
 **Storage.** The library is a reserved persona container, `company_personas` (`lambda/shared/company_personas.py`): rows `PROJECT#company_personas` / `PERSONA#{id}`, a META row created on the first write and never listed as a project, and jobs under the same partition in voc-jobs. The id is not a project: every `/projects/company_personas/...` route answers `404 Project not found`, for admins too, and `GET /projects?ids=` leaves it out.
 
@@ -356,7 +719,7 @@ Generation reads the same feedback and SHARED company knowledge as project gener
 
 External assistants reach projects through the **global MCP server** (`POST {api}/mcp/global`). Tokens are minted on **Connect** (`/connect`) and act as the minting user — their project access, never admin, at most editor — optionally pinned to one project. See [mcp.md](mcp.md).
 
-The project header's **Connect via MCP** link opens `/connect?project={id}`, which pre-selects that project as the token's pin. An old `?tab=mcp` link opens the Overview tab.
+The project header's **Connect via MCP** link opens `/connect?project={id}`, which pre-selects that project as the token's pin.
 
 ### Upgrading from a release before 3.00.00
 

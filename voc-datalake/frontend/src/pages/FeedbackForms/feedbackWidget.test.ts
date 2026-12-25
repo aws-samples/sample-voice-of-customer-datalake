@@ -1,7 +1,7 @@
 /**
  * The public widget (lambda/api/static/feedback-widget.js), run in jsdom: its no-HTML rule, its colours, its
  * states (unavailable, failed to load, sending, refused, changed), the `dimensions` option, and a version 1 config
- * (one cached from before 7.04.00), which it migrates by the contract's rules and answers with the version 1 body.
+ * (one cached from before 7.55), which it migrates by the contract's rules and answers with the version 1 body.
  *
  * axe once flagged a serious colour-contrast failure on the start button: the label was always white, and the old
  * default primary (#3B82F6) gives 3.68:1. The default is the Kiro accent, and the label picks whichever of white
@@ -226,7 +226,7 @@ describe('sending the answers', () => {
   })
 })
 
-describe('the question each step shows (a customer pilot, 7.04.00), from a version 1 config', () => {
+describe('the question each step shows (a customer pilot, 7.54.00), from a version 1 config', () => {
   // The pilot's Polish form had no rating, and its Question never appeared: the text step always read the hard-coded
   // English "Tell us more". A version 1 config is migrated in the widget by the contract's rules.
   it('titles the text step with the question when the form has no rating', async () => {

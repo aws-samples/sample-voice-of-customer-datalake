@@ -257,7 +257,8 @@
       "failed": "Speichern fehlgeschlagen: {{reason}}.",
       "failedGeneric": "Speichern fehlgeschlagen. Prüfen Sie Ihre Verbindung und versuchen Sie es erneut.",
       "retry": "Erneut versuchen",
-      "placeholderRefused": "Speichern nicht möglich: Ein aktives Formular darf keinen Platzhalter {…} so anzeigen, wie er geschrieben ist. Korrigieren Sie die Texte unter Probleme oder speichern Sie es deaktiviert."
+      "placeholderRefused": "Speichern nicht möglich: Ein aktives Formular darf keinen Platzhalter {…} so anzeigen, wie er geschrieben ist. Korrigieren Sie die Texte unter Probleme oder speichern Sie es deaktiviert.",
+      "trialPaused": "Diese Testphase ist pausiert: Ein Formular geht live, sobald ein Plattform-Admin die Testphase verlängert oder umwandelt."
     },
     "published": "Live. Befragte sehen ab jetzt diese Version.",
     "firstSave": "Gespeichert. Dieses Formular ist aus: Sein Link zeigt „Feedback-Formular nicht verfügbar.“, bis Sie es veröffentlichen.",
@@ -313,6 +314,7 @@
     },
     "conflict": {
       "messageAnonymous": "Jemand anderes hat dieses Formular gespeichert, während Sie es bearbeitet haben.",
+      "messageSelf": "Sie haben dieses Formular um {{time}} in einem anderen Tab oder Fenster gespeichert.",
       "explain": "Jetzt zu speichern würde die andere Version überschreiben. Vergleichen Sie beide, laden Sie die andere neu, oder speichern Sie Ihre darüber.",
       "compare": "Vergleichen",
       "reload": "Andere neu laden",
@@ -324,8 +326,7 @@
       "added": "Ihre fügt hinzu",
       "removed": "Ihre entfernt",
       "changed": "Ihre ändert",
-      "close": "Schließen",
-      "messageSelf": "Sie haben dieses Formular um {{time}} in einem anderen Tab oder Fenster gespeichert."
+      "close": "Schließen"
     },
     "migrated": "Dieses Formular nutzt jetzt den neuen Editor: Seine Bewertung und sein Textfeld sind die Fragen 1 und 2. Beim Speichern wird es im neuen Format abgelegt; Befragte sehen dieselben Fragen.",
     "tabs": {
@@ -394,7 +395,9 @@
       "title": "„{{name}}“ ausschalten?",
       "message": "Sein Link und seine Einbettungen zeigen den nächsten Befragten „Feedback-Formular nicht verfügbar.“",
       "confirm": "Ausschalten"
-    }
+    },
+    "imported": "Importiert",
+    "importedFrom": "Importiert aus {{filename}}: bleibt ausgeschaltet, ohne öffentlichen Link"
   },
   "configureApiFirst": "Konfigurieren Sie den API-Endpunkt unter Administration → Allgemein, um Feedback-Formulare zu verwalten.",
   "deleteConfirmLabel": "Löschen",
@@ -1019,6 +1022,164 @@
           "description": "Wir lesen jede Nachricht."
         }
       }
+    },
+    "workshop": {
+      "name": "Feedback zu Veranstaltung oder Workshop",
+      "purpose": "Teilnehmende nach einem Workshop oder einer Veranstaltung fragen, wie jeder Teil lief, warum eine Bewertung niedrig ausfiel und was sie umsetzen werden. Über Veranstaltungen hinweg vergleichbar.",
+      "welcome": {
+        "title": "Danke für Ihre Teilnahme an {{event|dem Workshop}}",
+        "description": "Ein paar kurze Fragen, etwa drei Minuten. Ihre Antworten prägen die nächste Session.",
+        "button": "Starten"
+      },
+      "hidden": {
+        "customer": "Kunde",
+        "event": "Veranstaltung",
+        "event_date": "Veranstaltungsdatum",
+        "presenter": "Vortragende Person"
+      },
+      "q": {
+        "q_role": {
+          "headline": "Was ist Ihre Rolle?",
+          "other": "Etwas anderes",
+          "options": {
+            "product": "Produkt",
+            "engineering": "Entwicklung",
+            "qa": "QA",
+            "scrum_master": "Scrum Master",
+            "design": "Design",
+            "ops": "Ops",
+            "leadership": "Führung"
+          }
+        },
+        "q_familiarity": {
+          "headline": "Wie vertraut waren Sie vor der Session mit dem Thema?",
+          "options": {
+            "not": "Nicht vertraut",
+            "somewhat": "Etwas vertraut",
+            "very": "Sehr vertraut"
+          }
+        },
+        "q_value": {
+          "headline": "Wie wertvoll war {{event|der Workshop}} für Ihre Arbeit?",
+          "lower": "Nicht wertvoll",
+          "upper": "Sehr wertvoll"
+        },
+        "q_phases": {
+          "headline": "Wie wirkungsvoll war jeder Teil?",
+          "rows": {
+            "introduction": "Einführung",
+            "demo": "Vorführung",
+            "hands_on": "Praktische Übungen",
+            "wrap_up": "Abschluss und Fragerunde"
+          },
+          "columns": {
+            "needs_improvement": "Verbesserungsbedürftig",
+            "satisfactory": "Zufriedenstellend",
+            "very_effective": "Sehr wirkungsvoll",
+            "exceptional": "Herausragend"
+          }
+        },
+        "q_tooling": {
+          "headline": "Wie gut haben die Tools und die Einrichtung für Sie funktioniert?",
+          "lower": "Nicht gut",
+          "upper": "Sehr gut"
+        },
+        "q_tooling_why": {
+          "headline": "Sie haben die Tools mit {{q_tooling}} bewertet. Was hat Sie behindert?",
+          "placeholder": "Ihre Antwort"
+        },
+        "q_content": {
+          "headline": "Wie relevant waren die Inhalte für Ihre Arbeit?",
+          "lower": "Nicht relevant",
+          "upper": "Sehr relevant"
+        },
+        "q_content_why": {
+          "headline": "Sie haben die Inhalte mit {{q_content}} bewertet. Was hätte sie relevanter gemacht?",
+          "placeholder": "Ihre Antwort"
+        },
+        "q_presenter": {
+          "headline": "Wie verständlich hat {{presenter|die vortragende Person}} erklärt?",
+          "lower": "Nicht verständlich",
+          "upper": "Sehr verständlich"
+        },
+        "q_presenter_why": {
+          "headline": "Sie haben {{presenter|die vortragende Person}} mit {{q_presenter}} bewertet. Was könnte besser sein?",
+          "placeholder": "Ihre Antwort"
+        },
+        "q_nps": {
+          "headline": "Wie wahrscheinlich ist es, dass Sie {{event|diesen Workshop}} einem Kollegen weiterempfehlen?",
+          "lower": "Überhaupt nicht wahrscheinlich",
+          "upper": "Äußerst wahrscheinlich"
+        },
+        "q_nps_reason": {
+          "headline": "Was ist der Hauptgrund für Ihre Bewertung von {{q_nps}}?",
+          "placeholder": "Ihre Antwort"
+        },
+        "q_apply": {
+          "headline": "Werden Sie das Gelernte im nächsten Monat anwenden?",
+          "options": {
+            "definitely": "Ja, auf jeden Fall",
+            "probably": "Wahrscheinlich",
+            "not_sure": "Weiß ich noch nicht",
+            "unlikely": "Eher nicht"
+          }
+        },
+        "q_barriers": {
+          "headline": "Was könnte Sie daran hindern, es anzuwenden?",
+          "other": "Etwas anderes",
+          "none": "Nichts",
+          "options": {
+            "time": "Nicht genug Zeit",
+            "tool_access": "Kein Zugang zu den Tools",
+            "skills": "Ich brauche mehr Übung",
+            "team_buy_in": "Mein Team zieht nicht mit",
+            "security": "Sicherheits- oder Compliance-Vorgaben"
+          }
+        },
+        "q_takeaway": {
+          "headline": "Was ist Ihre wichtigste Erkenntnis?",
+          "placeholder": "Ihre Antwort"
+        },
+        "q_improve": {
+          "headline": "Was sollten wir beim nächsten Mal verbessern?",
+          "placeholder": "Ihre Antwort"
+        }
+      },
+      "endings": {
+        "end_thanks": {
+          "title": "Vielen Dank!",
+          "description": "Ihr Feedback hilft uns, die nächste Session besser zu machen."
+        }
+      }
+    },
+    "app_micro_feedback": {
+      "name": "In-App-Mikro-Feedback",
+      "purpose": "Feedback zu dieser VoC-App über ihre Daumen-Buttons in der App. Mit dem Tag voc_app versehen und aus den Dashboards herausgehalten.",
+      "q": {
+        "q_verdict": {
+          "headline": "War das hilfreich?",
+          "options": {
+            "up": "Ja",
+            "down": "Nein"
+          }
+        },
+        "q_missing": {
+          "headline": "Was fehlt?",
+          "placeholder": "Was es hilfreich gemacht hätte"
+        }
+      },
+      "endings": {
+        "end_thanks": {
+          "title": "Vielen Dank",
+          "description": "Das Team liest jede Antwort."
+        }
+      },
+      "hidden": {
+        "action": "Aktion",
+        "page": "Seite",
+        "app_version": "App-Version",
+        "workspace_role": "Rolle im Arbeitsbereich"
+      }
     }
   },
   "picker": {
@@ -1034,7 +1195,9 @@
       "dropoffs": "Abbrüche",
       "product": "Produkt",
       "onboarding": "Onboarding",
-      "blank": "Leer"
+      "blank": "Leer",
+      "events": "Veranstaltungen",
+      "app": "Diese App"
     },
     "runs": {
       "link": "Link",
@@ -1057,6 +1220,11 @@
       "restart": "Neu starten",
       "loading": "Vorlage wird in dieser Sprache geladen…",
       "frameTitle": "Formularvorschau, Smartphone-Größe, {{language}}"
+    },
+    "stopDraft": {
+      "title": "Entwurf abbrechen?",
+      "message": "Die KI entwirft Ihr Formular noch. Stattdessen diese Vorlage verwenden? Der Entwurf wird verworfen.",
+      "confirm": "Vorlage verwenden"
     }
   },
   "describe": {
@@ -1472,6 +1640,12 @@
       "detractor": "Was ist der Hauptgrund für Ihre Bewertung?",
       "promoter": "Was schätzen Sie am meisten?",
       "done": "Zwei Folgefragen hinzugefügt: Kritiker und Promotoren erhalten jeweils eine eigene."
+    },
+    "askWhy": {
+      "button": "Bei niedrigem Wert nach dem Grund fragen",
+      "hint": "Fügt nach dieser Frage eine optionale Frage für Werte von {{threshold}} oder weniger hinzu, die den Wert anzeigt. Sie können sie bearbeiten.",
+      "done": "Folgefrage hinzugefügt: Nur bei einem niedrigen Wert wird nach dem Grund gefragt.",
+      "headline": "Was ist der Hauptgrund für Ihre Bewertung von {{recall}}?"
     }
   },
   "text": {
@@ -1518,7 +1692,10 @@
     },
     "showField": "{{field}} anzeigen",
     "requireField": "{{field}} erforderlich",
-    "personalData": "Diese Frage erfasst personenbezogene Daten. Befragte sehen sie nur, wenn sie sie erreichen, und die Daten werden mit der Einsendung gespeichert."
+    "personalData": "Diese Frage erfasst personenbezogene Daten. Befragte sehen sie nur, wenn sie sie erreichen, und die Daten werden mit der Einsendung gespeichert.",
+    "redacted": "Kontaktangaben werden nicht so gespeichert, wie sie eingegeben wurden: Die Quelle Feedback-Formular schwärzt personenbezogene Daten, Namen werden also entfernt und E-Mail-Adressen ersetzt.",
+    "summaryOnly": "Kontaktangaben werden nicht gespeichert: Die Quelle Feedback-Formular behält nur eine Zusammenfassung, die Kontaktdaten entfallen also mit den übrigen Antworten.",
+    "redactedLink": "Richtlinie der Formulare für personenbezogene Daten ändern"
   },
   "welcome": {
     "show": "Begrüßungsseite anzeigen",
@@ -2010,6 +2187,15 @@
       "from": "Fehlt bei: {{channels}}.",
       "channel": "{{channel}} {{missing}}",
       "unknown": "Unbekannt"
+    },
+    "reportView": "Bericht",
+    "skipRate": "Übersprungen: {{percent}}",
+    "followUpOf": "Folgefrage zu Frage {{position}}",
+    "followUpAnswered": "Beantwortet von {{percent}} der Gefragten",
+    "order": {
+      "label": "Reihenfolge der Fragen",
+      "form": "Wie im Formular",
+      "skipped": "Am häufigsten übersprungen"
     }
   },
   "theme": {
@@ -2203,5 +2389,96 @@
     "nothing": "Hier gibt es nichts einzufügen",
     "nothingHint": "Fügen Sie ein verstecktes Feld hinzu, oder vor diesem Text eine Bewertungs- oder Einfachauswahlfrage.",
     "preview": "Befragte sehen: {{text}}"
+  },
+  "report": {
+    "loading": "Bericht wird geladen…",
+    "responses": "Einsendungen",
+    "kpiAnswered_one": "{{formatted}} Antwort",
+    "kpiAnswered_other": "{{formatted}} Antworten",
+    "segmentBy": "Segmentieren nach",
+    "noSegments": "Keine Segmente",
+    "emptyTitle": "Noch nichts zu berichten",
+    "empty": "Sobald Einsendungen zu diesen Filtern eingehen, zeigt der Bericht ihre Werte, Segmente und Themen.",
+    "segments": {
+      "title": "Nach {{segment}}",
+      "hint": "Segmente mit weniger als {{minimum}} Einsendungen werden zusammengefasst, damit niemand herauszulesen ist. Solange diese Gruppe zu klein ist, werden auch die Werte des kleinsten Segments ausgeblendet.",
+      "caption": "Werte nach Segment",
+      "segment": "Segment",
+      "responses": "Einsendungen",
+      "noValue": "Kein Wert",
+      "other": "Sonstiges",
+      "merged_one": "Sonstiges ({{count, number}} Segment mit weniger als {{minimum}})",
+      "merged_other": "Sonstiges ({{count, number}} Segmente mit weniger als {{minimum}})",
+      "withheld": "Zu wenige Einsendungen, um ihre Werte anzuzeigen",
+      "complement": "Mit der kleinen Gruppe ausgeblendet, damit sich ihre Werte nicht errechnen lassen",
+      "none": "Keine Einsendungen zum Segmentieren."
+    },
+    "heatmap": {
+      "row": "Zeile",
+      "average": "Durchschnitt"
+    },
+    "sentiment": {
+      "positive": "Positiv",
+      "neutral": "Neutral",
+      "mixed": "Gemischt",
+      "negative": "Negativ",
+      "unknown": "Nicht verarbeitet"
+    },
+    "themes": {
+      "title": "Themen",
+      "hint": "Gruppiert nach der Kategorie, der jede Einsendung zugeordnet wurde, mit echten Zitaten. Wählen Sie ein Zitat, um seine Einsendung zu öffnen.",
+      "none": "Noch keine offenen Antworten zum Gruppieren.",
+      "unprocessed": "Noch nicht verarbeitet",
+      "answers_one": "{{formatted}} Antwort",
+      "answers_other": "{{formatted}} Antworten",
+      "openQuote": "Einsendung öffnen: {{text}}"
+    },
+    "ai": {
+      "title": "KI-Zusammenfassung",
+      "badge": "KI",
+      "stale": "Seitdem neue Einsendungen",
+      "start": "Mit KI zusammenfassen",
+      "again": "Erneut zusammenfassen",
+      "thisView": "Diese Ansicht zusammenfassen",
+      "working": "Wird zusammengefasst…",
+      "intro": "Die KI liest bis zu 300 der hier angezeigten offenen Antworten mit Ihren Zugriffsrechten, benennt ihre Themen und wählt Zitate aus. Die Zitate sind immer echte Einsendungen.",
+      "nothing": "Es gibt keine offenen Antworten zum Zusammenfassen.",
+      "withheld": "Diese Zusammenfassung hat Einsendungen gelesen, die Sie nicht sehen können, daher wird sie Ihnen nicht angezeigt. Fassen Sie erneut zusammen, um Ihre eigene zu erstellen.",
+      "otherView": "Für eine andere Ansicht erstellt: {{view}}",
+      "made_one": "Erstellt am {{date}} aus {{formatted}} Einsendung",
+      "made_other": "Erstellt am {{date}} aus {{formatted}} Einsendungen",
+      "since": "Seit {{date}}",
+      "rateLimited": "Das waren 20 KI-Zusammenfassungen in dieser Stunde. Versuchen Sie es später erneut.",
+      "noModel": "In dieser Bereitstellung ist kein KI-Modell verfügbar.",
+      "noSummary": "Die KI hat in diesen Antworten keine Themen gefunden.",
+      "failed": "Die KI-Zusammenfassung konnte nicht erstellt werden. Versuchen Sie es erneut."
+    },
+    "pdf": {
+      "download": "PDF herunterladen",
+      "failed": "Das PDF konnte nicht erstellt werden. Versuchen Sie es erneut.",
+      "title": "{{name}}: Bericht",
+      "subtitle_one": "{{formatted}} Einsendung · {{dates}}",
+      "subtitle_other": "{{formatted}} Einsendungen · {{dates}}",
+      "responses": "Einsendungen",
+      "segments": "Werte nach Segment",
+      "themes": "Themen und Zitate",
+      "footer": "Erstellt am {{date}}. Es sind keine Kontaktdaten enthalten."
+    },
+    "compare": {
+      "title": "Vergleichen",
+      "intro": "Stellen Sie dieses Formular bis zu {{max, number}} anderen gegenüber, auf Wunsch jeweils nach einem versteckten Feld aufgeteilt. Fragen werden nach ID und der Bedeutung ihrer Werte zugeordnet; ein Punkt mit weniger als 5 Einsendungen zeigt keine Werte.",
+      "forms": "Formulare",
+      "noForms": "Kein anderes Formular zum Vergleichen.",
+      "sameTemplate": "Gleiche Vorlage",
+      "by": "Aufteilen nach",
+      "byNone": "Nicht aufteilen",
+      "caption": "Werte nach Formular",
+      "point": "Formular",
+      "missing": "Nicht gefragt",
+      "different": "Anders gefragt",
+      "few": "Weniger als {{minimum}}",
+      "merged": "Sonstige Werte (je weniger als {{minimum}})",
+      "failed": "Der Vergleich konnte nicht geladen werden."
+    }
   }
 }

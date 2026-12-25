@@ -13,7 +13,9 @@ import { describe, it, expect } from 'vitest';
 import * as fs from 'fs';
 import * as path from 'path';
 import { z } from 'zod';
-import { BUILD_VENV, BUILD_VENV_SETUP, LAYER_BUILD_STAMP, LAYER_STRIP, layerStripSteps, pythonLayerCode } from './python-layer-bundling';
+import {
+  BUILD_VENV, BUILD_VENV_SETUP, LAYER_BUILD_STAMP, LAYER_STRIP, SDK_LAYERS, layerStripSteps, pythonLayerCode,
+} from './python-layer-bundling';
 
 // AssetCode keeps its constructor args in TypeScript-private fields, which
 // still exist at runtime; parse them with Zod instead of reaching in with
@@ -92,6 +94,32 @@ describe('pythonLayerCode', () => {
   });
 });
 
+describe('pythonLayerCode for a layer that ships its own SDK (7.614.00, keepSdk)', () => {
+  const kept = assetCodeSchema.parse(pythonLayerCode('lambda/layers/bedrock-sdk-deps', { keepSdk: true }));
+  const command = kept.options.bundling.command.join(' ');
+
+  it('keeps boto3, botocore and their closure (a matched pair, vendored together)', () => {
+    for (const entry of ['boto3', 'botocore', 's3transfer', 'jmespath', 'dateutil', 'six.py', 'urllib3']) {
+      expect(command).not.toContain(`/asset-output/python/${entry} `);
+    }
+  });
+
+  it('still drops what never runs (console scripts, type stubs, packaged tests)', () => {
+    expect(command).toContain(layerStripSteps('/asset-output/python', true));
+    expect(command).toContain('/asset-output/python/bin');
+    expect(command).toContain('-name "*.pyi" -type f -delete');
+  });
+
+  it('is the same recipe otherwise (the throwaway venv, the quiet flags, arm64)', () => {
+    expect(kept.options.bundling.platform).toBe('linux/arm64');
+    for (const token of REQUIRED_RECIPE_TOKENS) expect(command).toContain(token);
+  });
+
+  it('is refused for a layer build-layers.sh would strip the SDK of (one not in SDK_LAYERS)', () => {
+    expect(() => pythonLayerCode('lambda/layers/processing-deps', { keepSdk: true })).toThrow(/SDK_LAYERS/);
+  });
+});
+
 describe('lockstep with scripts/build-layers.sh', () => {
   const script = fs.readFileSync(path.join(process.cwd(), 'scripts', 'build-layers.sh'), 'utf8');
 
@@ -107,6 +135,12 @@ describe('lockstep with scripts/build-layers.sh', () => {
 
   it('manual builds run the identical strip steps', () => {
     expect(script).toContain(layerStripSteps('/var/task/python'));
+  });
+
+  it('manual builds keep the SDK of exactly the layers the stacks build with keepSdk (7.614.00)', () => {
+    expect(script).toContain(layerStripSteps('/var/task/python', true));
+    expect(script).toContain(`SDK_LAYERS="${SDK_LAYERS.join(' ')}"`);
+    expect(SDK_LAYERS).toStrictEqual(['bedrock-sdk-deps']);
   });
 
   it('manual builds build every layer dir, the split ones included', () => {

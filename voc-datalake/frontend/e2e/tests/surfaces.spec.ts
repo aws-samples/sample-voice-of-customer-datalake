@@ -1,15 +1,19 @@
 /**
  * 5.35 coverage — the URL-addressed surfaces of 5.00–5.34, read only, both roles where they differ.
  *
- * - Account `/account?tab=profile|preferences|briefing|objectives|access` (pages/Account/accountSections.ts):
- *   each tab is the selected one (`aria-selected`) and shows its own heading; a 5.09–5.11 `?section=mcp` is
- *   rewritten to `?tab=access`. Both roles (every Account tab is self-scoped).
- * - Administration `/admin?tab=…&section=…` (pages/Settings/adminTabs.ts): every tab and section (incl. inbox,
- *   radar, dimensions, policies, version) renders as the admin with its top tab pressed, its section tab selected
- *   and its heading; Version shows a `X.YY.ZZ` platform version. e2e-user is redirected off /admin (AdminRoute).
- * - Company `/company?tab=vision|design`; the retired `?tab=mine` lands on `/account?tab=objectives`.
- * - Agents `/agents` and `/agents?tab=workflows`: the admin gets both tabs; e2e-user gets no tabs and falls back
- *   to the agents list on `?tab=workflows`.
+ * - Account `/account/profile|preferences|briefing|objectives|access` (pages/Account/accountSections.ts):
+ *   each tab is the selected one (`aria-selected`) and shows its own heading. Both roles (every Account tab is
+ *   self-scoped).
+ * - Administration (7.59.00, main's tabs again: pages/Settings/adminTabs.ts, adminPaths.ts): `/admin` opens General
+ *   (h1 "Administration", the search, the "Needs attention" region); every tab `/admin/<tab>`, section
+ *   `/admin/<tab>/<section>` and card `#<card>` (Workspaces is workspace-admin.spec.ts's; Engineering agents shows only
+ *   where the engineering module is on) renders as the admin at its own address: the tab selected in the tab row (from
+ *   `md` up a tablist, below it a select), the section selected in its switch, the named card's anchor and a heading
+ *   of it; Version shows a `X.YY.ZZ` platform version. A 7.54.00 address (`/admin/people`, …) is replaced by its new
+ *   one. e2e-user is redirected off /admin (AdminRoute).
+ * - Company `/company/vision|design`.
+ * - Agents `/agents` and `/agents/workflows`: the admin gets both tabs; e2e-user gets no tabs and the agents
+ *   list on `/agents/workflows`.
  * - Home's morning brief (docs/briefing.md, mock-briefing.js): header, "Your brief" and "Things to do" render,
  *   never the "could not be built" error; on the mock its cards and the live "needs your decision" card show.
  *   Home is reached by the sidebar's Home link, so a user whose start page is the dashboard still sees it.
@@ -30,7 +34,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { expect, type Page } from '@playwright/test'
+import { expect, type Locator, type Page } from '@playwright/test'
 import { test } from '../lib/test'
 import { apiCall, listOf, stringField } from '../lib/api'
 import { dialogNamed } from '../lib/dialogs'
@@ -45,7 +49,7 @@ async function visit(page: Page, pathname: string): Promise<void> {
   await settle(page, 600)
 }
 
-/** The current path plus query (`/account?tab=access`). */
+/** The current path plus query (`/account/access`). */
 const where = (page: Page): string => {
   const url = new URL(page.url())
   return `${url.pathname}${url.search}`
@@ -70,75 +74,124 @@ async function expectTab(page: Page, label: string, heading: string): Promise<vo
 
 test.describe('Account tabs', () => {
   for (const tab of ACCOUNT_TABS) {
-    test(`?tab=${tab.id} is selected and shows "${tab.heading}"`, async ({ page }, testInfo) => {
+    test(`/account/${tab.id} is selected and shows "${tab.heading}"`, async ({ page }, testInfo) => {
       const role = roleOf(testInfo)
       await assertStep(page, role, `surfaces-account-${tab.id}`, async () => {
-        await visit(page, `/account?tab=${tab.id}`)
-        expect(where(page)).toBe(`/account?tab=${tab.id}`)
+        await visit(page, `/account/${tab.id}`)
+        expect(where(page)).toBe(`/account/${tab.id}`)
         await expectTab(page, tab.label, tab.heading)
       })
     })
   }
-
-  test('a legacy ?section=mcp is rewritten to ?tab=access', async ({ page }, testInfo) => {
-    const role = roleOf(testInfo)
-    await assertStep(page, role, 'surfaces-account-legacy-mcp', async () => {
-      await visit(page, '/account?section=mcp')
-      await expect.poll(() => where(page)).toBe('/account?tab=access')
-      await expectTab(page, 'Access & tokens', 'My access')
-      await expect(page.getByRole('heading', { name: 'My MCP tokens', exact: true })).toBeVisible()
-    })
-  })
 })
 
 // ── Administration ────────────────────────────────────────────────────────────
 
 interface AdminSurface {
-  query: string
-  /** The pressed top tab (settings:tabs.*). */
+  /** Under `/admin/`: `<tab>[/<section>][#<card>]` (pages/Settings/adminPaths.ts). */
+  location: string
+  /** The tab's name (settings:tabs.*), selected in the tab row. */
   tab: string
-  /** The selected section tab (settings:sections.*), when the tab has sections. */
-  section: string | null
+  /** The section's name (settings:sections.*), selected in the section switch; none on a tab without sections. */
+  section?: string
+  /** An h2 of the section (the card the location names, when it names one). */
   heading: string
 }
 
 const ADMIN_SURFACES: readonly AdminSurface[] = [
-  { query: 'tab=brand', tab: 'General', section: null, heading: 'Brand Configuration' },
-  { query: 'tab=sources&section=plugins', tab: 'Sources', section: 'Source settings', heading: 'Source settings' },
-  { query: 'tab=sources&section=integrations', tab: 'Sources', section: 'Integrations', heading: 'Integrations' },
-  { query: 'tab=sources&section=inbox', tab: 'Sources', section: 'Email inbox', heading: 'Email inbox' },
-  { query: 'tab=sources&section=radar', tab: 'Sources', section: 'Radar', heading: 'Radar' },
-  { query: 'tab=taxonomy&section=categories', tab: 'Taxonomy', section: 'Categories', heading: 'Feedback Categories' },
-  { query: 'tab=taxonomy&section=dimensions', tab: 'Taxonomy', section: 'Dimensions', heading: 'Dimensions' },
-  { query: 'tab=access&section=policies', tab: 'Privacy & access', section: 'Source policies', heading: 'Source policies' },
-  { query: 'tab=access&section=users', tab: 'Privacy & access', section: 'Users', heading: 'User Administration' },
-  { query: 'tab=access&section=boards', tab: 'Privacy & access', section: 'Boards', heading: 'Feedback boards' },
-  { query: 'tab=ai', tab: 'AI models', section: null, heading: 'AI Models' },
-  { query: 'tab=system&section=logs', tab: 'System', section: 'Logs', heading: 'System Logs' },
-  { query: 'tab=system&section=version', tab: 'System', section: 'Version', heading: 'Version' },
+  { location: 'general', tab: 'General', heading: 'Brand Configuration' },
+  { location: 'general#theme', tab: 'General', heading: 'Default theme' },
+  // The source cards carry no heading; the selected section names the place.
+  { location: 'sources/plugins', tab: 'Sources', section: 'Source settings', heading: '' },
+  { location: 'sources/integrations', tab: 'Sources', section: 'Integrations', heading: 'Integrations' },
+  { location: 'sources/inbox', tab: 'Sources', section: 'Email inbox', heading: 'Email inbox' },
+  { location: 'sources/radar', tab: 'Sources', section: 'Radar', heading: 'Radar' },
+  { location: 'taxonomy/categories', tab: 'Taxonomy', section: 'Categories', heading: 'Feedback Categories' },
+  { location: 'taxonomy/dimensions', tab: 'Taxonomy', section: 'Dimensions', heading: 'Dimensions' },
+  { location: 'access/policies', tab: 'Privacy & access', section: 'Source policies', heading: 'Source policies' },
+  { location: 'access/policies#erasure', tab: 'Privacy & access', section: 'Source policies', heading: 'Source policies' },
+  { location: 'access/users', tab: 'Privacy & access', section: 'Users', heading: 'User Administration' },
+  { location: 'access/boards', tab: 'Privacy & access', section: 'Boards', heading: 'Feedback boards' },
+  { location: 'access/boards#domains', tab: 'Privacy & access', section: 'Boards', heading: 'Company domains' },
+  { location: 'access/boards#participants', tab: 'Privacy & access', section: 'Boards', heading: 'Participant email' },
+  { location: 'ai', tab: 'AI models', heading: 'AI Models' },
+  { location: 'system/logs', tab: 'System', section: 'Logs', heading: 'System Logs' },
+  { location: 'system/version', tab: 'System', section: 'Version', heading: 'Version' },
 ]
 
-/** A padded platform version (`5.34.00`, buildInfo.ts `paddedVersion`). */
-const PLATFORM_VERSION = /^\d+\.\d{2}\.\d{2}$/
+/** A padded platform version (`5.34.00`, `7.100.00`; buildInfo.ts `paddedVersion`). */
+const PLATFORM_VERSION = /^\d+\.\d{2,}\.\d{2,}$/
 
-test.describe('Administration tabs and sections', () => {
+/** Tailwind's `md`: from here up the tabs are a tablist; below it a select (Settings.tsx). */
+const MD_WIDTH = 768
+
+const tabRow = (page: Page): Locator => page.getByRole('tablist', { name: 'Administration tabs', exact: true })
+
+/** The card a location names (`#<card>`), by its anchor (adminTabLabels.ts `cardAnchorId`), or null. */
+function cardAnchor(page: Page, location: string): Locator | null {
+  const [, card] = location.split('#')
+  return card === undefined ? null : page.locator(`#admin-card-${card}`)
+}
+
+/** Where the page says it is: the tab selected in the tab row (or the select, below `md`), the section in its switch. */
+async function expectPlace(page: Page, surface: AdminSurface): Promise<void> {
+  await expect(page.getByRole('heading', { name: 'Administration', exact: true, level: 1 })).toBeVisible()
+  if ((page.viewportSize()?.width ?? 0) < MD_WIDTH) {
+    const select = page.getByRole('combobox', { name: 'Administration tabs', exact: true })
+    await expect(select.locator('option:checked')).toHaveText(new RegExp(`^${surface.tab}`))
+  } else {
+    await expect(tabRow(page).getByRole('tab', { selected: true })).toHaveText(new RegExp(`^${surface.tab}`))
+  }
+  if (surface.section !== undefined) {
+    const sections = page.getByRole('tablist', { name: surface.tab, exact: true })
+    await expect(sections.getByRole('tab', { selected: true })).toHaveText(surface.section)
+  }
+}
+
+test.describe('Administration tabs, sections and cards', () => {
+  test('/admin opens General: the header, the search and the "Needs attention" region', async ({ page }, testInfo) => {
+    const role = roleOf(testInfo)
+    test.skip(role !== 'admin', 'admin-only route (the redirect is its own test)')
+    await assertStep(page, role, 'surfaces-admin-general', async () => {
+      await visit(page, '/admin')
+      await expect.poll(() => where(page), 'replaced by General').toBe('/admin/general')
+      await expect(page.getByRole('heading', { name: 'Administration', level: 1 })).toBeVisible()
+      await expect(page.getByRole('combobox', { name: 'Search settings', exact: true })).toBeVisible()
+      await expect(page.getByRole('tabpanel', { name: /^General/ }).getByRole('status').first()).toBeAttached()
+    })
+  })
+
+  test("a 7.54.00 address leads to its new place", async ({ page }, testInfo) => {
+    const role = roleOf(testInfo)
+    test.skip(role !== 'admin', 'admin-only route (the redirect is its own test)')
+    await assertStep(page, role, 'surfaces-admin-old-path', async (recorder) => {
+      const moved: readonly (readonly [string, string])[] = [
+        ['/admin/people', '/admin/access/users'], ['/admin/categories', '/admin/taxonomy/categories'],
+        ['/admin/logs', '/admin/system/logs'], ['/admin/brand', '/admin/general'],
+      ]
+      for (const [old, now] of moved) {
+        await visit(page, old)
+        await expect.poll(() => where(page), `${old} replaced`).toBe(now)
+        recorder.note(`${old} → ${where(page)}`)
+      }
+    })
+  })
+
   for (const surface of ADMIN_SURFACES) {
-    test(`/admin?${surface.query} renders "${surface.heading}" for the admin`, async ({ page }, testInfo) => {
+    test(`/admin/${surface.location} shows ${surface.section ?? surface.tab} for the admin`, async ({ page }, testInfo) => {
       const role = roleOf(testInfo)
       test.skip(role !== 'admin', 'admin-only route (the redirect is its own test)')
-      await assertStep(page, role, `surfaces-admin-${surface.query.replace(/[=&]/g, '-')}`, async (recorder) => {
-        await visit(page, `/admin?${surface.query}`)
-        expect(where(page), 'already the canonical form').toBe(`/admin?${surface.query}`)
-        await expect(page.getByRole('heading', { name: 'Administration', level: 1 })).toBeVisible()
-        await expect(page.getByRole('button', { name: surface.tab, exact: true, pressed: true })).toBeVisible()
-        if (surface.section === null) {
-          await expect(page.getByRole('tab')).toHaveCount(0)
-        } else {
-          await expect(page.getByRole('tab', { name: surface.section, exact: true })).toHaveAttribute('aria-selected', 'true')
-          await expect(page.getByRole('tab', { selected: true })).toHaveCount(1)
+      await assertStep(page, role, `surfaces-admin-${surface.location.split(/[/#]/).join('-')}`, async (recorder) => {
+        await visit(page, `/admin/${surface.location}`)
+        const url = new URL(page.url())
+        expect(`${url.pathname}${url.hash}`, 'already the canonical form').toBe(`/admin/${surface.location}`)
+        await expectPlace(page, surface)
+        if (surface.heading !== '') {
+          await expect(page.getByRole('heading', { name: surface.heading, exact: true, level: 2 }).first()).toBeVisible()
         }
-        await expect(page.getByRole('heading', { name: surface.heading, exact: true, level: 2 }).first()).toBeVisible()
-        if (surface.query.endsWith('section=version')) {
+        const anchor = cardAnchor(page, surface.location)
+        if (anchor !== null) await expect(anchor, 'the card the address names').toBeVisible()
+        if (surface.location === 'system/version') {
           const platform = page.getByTestId('platform-version')
           await expect(platform).toHaveText(PLATFORM_VERSION)
           recorder.note(`platform version ${await platform.innerText()}`)
@@ -147,16 +200,17 @@ test.describe('Administration tabs and sections', () => {
     })
   }
 
-  test('e2e-user is redirected away from every Administration section', async ({ page }, testInfo) => {
+  test('e2e-user is redirected away from every tab, section and card', async ({ page }, testInfo) => {
     const role = roleOf(testInfo)
     test.skip(MOCK, 'e2e-user needs a real login')
     test.skip(role !== 'user', 'the non-admin redirect')
     await assertStep(page, role, 'surfaces-admin-user-redirect', async (recorder) => {
-      for (const surface of ADMIN_SURFACES) {
-        await visit(page, `/admin?${surface.query}`)
-        await expect.poll(() => new URL(page.url()).pathname, `${surface.query} redirected`).not.toBe('/admin')
+      for (const pathname of ['/admin', ...ADMIN_SURFACES.map((surface) => `/admin/${surface.location}`)]) {
+        await visit(page, pathname)
+        await expect.poll(() => new URL(page.url()).pathname, `${pathname} redirected`).not.toMatch(/^\/admin(\/|$)/)
         await expect(page.getByRole('heading', { name: 'Administration', level: 1 })).toHaveCount(0)
-        recorder.note(`${surface.query} → ${where(page)}`)
+        await expect(tabRow(page)).toHaveCount(0)
+        recorder.note(`${pathname} → ${where(page)}`)
       }
     })
   })
@@ -170,24 +224,15 @@ test.describe('Company tabs', () => {
     { id: 'design', label: 'Design system', heading: 'Design system' },
   ]
   for (const tab of tabs) {
-    test(`/company?tab=${tab.id} is selected and shows "${tab.heading}"`, async ({ page }, testInfo) => {
+    test(`/company/${tab.id} is selected and shows "${tab.heading}"`, async ({ page }, testInfo) => {
       const role = roleOf(testInfo)
       await assertStep(page, role, `surfaces-company-${tab.id}`, async () => {
-        await visit(page, `/company?tab=${tab.id}`)
+        await visit(page, `/company/${tab.id}`)
         await expect(page.getByRole('heading', { name: 'Company', level: 1 })).toBeVisible()
         await expectTab(page, tab.label, tab.heading)
       })
     })
   }
-
-  test('/company?tab=mine lands on /account?tab=objectives', async ({ page }, testInfo) => {
-    const role = roleOf(testInfo)
-    await assertStep(page, role, 'surfaces-company-mine', async () => {
-      await visit(page, '/company?tab=mine')
-      await expect.poll(() => where(page)).toBe('/account?tab=objectives')
-      await expectTab(page, 'Objectives', 'My objectives & KPIs')
-    })
-  })
 })
 
 // ── Agents ────────────────────────────────────────────────────────────────────
@@ -200,19 +245,19 @@ test.describe('Agents list tabs', () => {
       await visit(page, '/agents')
       await expect(page.getByRole('tab', { name: 'Agents', exact: true })).toHaveAttribute('aria-selected', 'true')
       await expect(page.getByRole('heading', { name: 'Workflow library' })).toHaveCount(0)
-      await visit(page, '/agents?tab=workflows')
+      await visit(page, '/agents/workflows')
       await expect(page.getByRole('tab', { name: 'Workflows', exact: true })).toHaveAttribute('aria-selected', 'true')
       await expect(page.getByRole('tab', { selected: true })).toHaveCount(1)
       await expect(page.getByRole('heading', { name: 'Workflow library' })).toBeVisible()
     })
   })
 
-  test('e2e-user has no tabs and ?tab=workflows falls back to the agents list', async ({ page }, testInfo) => {
+  test('e2e-user has no tabs and /agents/workflows shows the agents list', async ({ page }, testInfo) => {
     const role = roleOf(testInfo)
     test.skip(MOCK, 'e2e-user needs a real login')
     test.skip(role !== 'user', 'the non-admin fallback')
     await assertStep(page, role, 'surfaces-agents-user', async () => {
-      await visit(page, '/agents?tab=workflows')
+      await visit(page, '/agents/workflows')
       await expect(page.getByRole('heading', { name: 'Autonomous agents', level: 1 })).toBeVisible()
       await expect(page.getByRole('tab')).toHaveCount(0)
       await expect(page.getByRole('heading', { name: 'Workflow library' })).toHaveCount(0)
@@ -227,7 +272,7 @@ test.describe('Home morning brief', () => {
     const role = roleOf(testInfo)
     await assertStep(page, role, 'surfaces-home-brief', async (recorder) => {
       // Reach Home in-app: a fresh load of `/` honours a "dashboard" start page.
-      await visit(page, '/account?tab=profile')
+      await visit(page, '/account/profile')
       await page.getByRole('navigation', { name: 'Main', exact: true }).getByRole('link', { name: 'Home', exact: true }).click()
       await expect.poll(() => new URL(page.url()).pathname).toBe('/')
       await settle(page, 800)

@@ -59,7 +59,7 @@ describe('ruleProblems: an op the server does not take, and a consent\'s two rul
   const problemsOf = (first: Question) => ruleProblems(formOf(first), 0).map((problem) => [problem.severity, problem.code, problem.ruleIndex])
 
   it('refuses, as an error, an op the server refuses for the type (schemas/form-logic-ops.json)', () => {
-    // (a consent's `equals`, as the templates once wrote it; a comparison on an open text; a statement's skipped)
+    // (a consent's `equals`, as the templates wrote it before 7.58.02; a comparison on an open text; a statement's skipped)
     expect(problemsOf(consent(false, [rule('equals', false, 'end_thanks')]))).toStrictEqual([['error', 'opInvalid', 0]])
     expect(problemsOf({ ...text('q_more'), logic: [rule('gte', 3, 'end_thanks')] })).toStrictEqual([['error', 'opInvalid', 0]])
     const statement: Question = { id: 'q_note', type: 'statement', headline: { en: 'Thanks' }, required: false, logic: [rule('skipped', undefined, 'end_thanks')] }

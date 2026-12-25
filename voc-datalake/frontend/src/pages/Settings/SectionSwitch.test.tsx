@@ -1,23 +1,21 @@
-/** The Administration section switch: WAI-ARIA tabs with arrow / Home / End keys and a roving tab stop. */
+/** The Administration section switch (main's, 7.59.00 again): WAI-ARIA tabs with arrow / Home / End keys and a roving tab stop. */
 import { describe, expect, it } from 'vitest'
 import { useState } from 'react'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { Layers, Plug, Radar } from 'lucide-react'
 import { SectionSwitch } from './SectionSwitch'
-import type { SectionItem } from './SectionSwitch'
 
 type Id = 'a' | 'b' | 'c'
 
-const SECTIONS: readonly SectionItem<Id>[] = [
-  { id: 'a', label: 'Alpha', icon: Plug },
-  { id: 'b', label: 'Beta', icon: Layers },
-  { id: 'c', label: 'Gamma', icon: Radar },
-]
+const SECTIONS: readonly Id[] = ['a', 'b', 'c']
+const ICONS = { a: Plug, b: Layers, c: Radar } as const
+const LABELS: Readonly<Record<Id, string>> = { a: 'Alpha', b: 'Beta', c: 'Gamma' }
 
-function Harness({ sections = SECTIONS }: Readonly<{ sections?: readonly SectionItem<Id>[] }>) {
+function Harness({ sections = SECTIONS }: Readonly<{ sections?: readonly Id[] }>) {
   const [active, setActive] = useState<Id>('a')
-  return <SectionSwitch sections={sections} active={active} onSelect={setActive} label="Sources" />
+  return <SectionSwitch sections={sections} icons={ICONS} labelOf={(id) => LABELS[id]} active={active} onSelect={setActive}
+    label="Sources" tabId={(id) => `tab-${id}`} />
 }
 
 /** Focuses Alpha, presses `keys`, and returns the selected, focused tab. */
@@ -37,11 +35,14 @@ describe('SectionSwitch', () => {
     expect(screen.getByRole('tablist', { name: 'Sources' })).toHaveClass('flex-wrap')
   })
 
-  it('is a named tablist with one tab stop, on the selected tab', () => {
+  it('is a named tablist with one tab stop, on the selected tab, each tab controlling the section panel', () => {
     render(<Harness />)
 
     expect(screen.getByRole('tablist', { name: 'Sources' })).toBeInTheDocument()
     expect(screen.getAllByRole('tab').map((tab) => tab.tabIndex)).toStrictEqual([0, -1, -1])
+    expect(screen.getAllByRole('tab').map((tab) => [tab.id, tab.getAttribute('aria-controls')])).toStrictEqual([
+      ['tab-a', 'admin-section-panel'], ['tab-b', 'admin-section-panel'], ['tab-c', 'admin-section-panel'],
+    ])
   })
 
   it.each([

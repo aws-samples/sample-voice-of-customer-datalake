@@ -1,0 +1,154 @@
+"""voc-workspace-export (W6b, 7.617.00, jobs/workspace_export/plans.py): the plans approved in a workspace in its export.
+
+The entity walks the workspace's agents registry's plan rows (``PLAN#{id}``), reads each plan's ``META`` and takes it
+only while it names this workspace (shared/plans_store.py ``workspace_plan``, the hard delete's check too), then its
+``META``, steps and journal, each with only the fields its kind lists: an allow-list, held here to every field the
+plan's writers set (``LEFT_OUT`` the decided rest)."""
+from __future__ import annotations
+
+import json
+from datetime import UTC, datetime
+from typing import Any
+from unittest.mock import patch
+
+from jobs.workspace_export import plans
+from jobs.workspace_export.test.conftest import OTHER, WS, World, seed
+from jobs.workspace_export.test.test_handler import _jsonl, _unzip
+from jobs.workspace_export.test.test_memory import _run
+from shared import plans_store as ps
+from shared.test.plan_fixture_plans import fixture_plan
+from shared.ws_repo import WorkspaceScope, agent_registry_pk
+
+NOW = datetime(2026, 12, 19, 15, 0, tzinfo=UTC)
+APPROVER = ps.Approver(sub='sub-ada', username='ada')
+
+
+def _approve(world: World, workspace: str | None) -> str:
+    return ps.create_plan(world.agents, fixture_plan(), approver=APPROVER, conversation_id='c_0123456789abcdef0123',
+                          now=NOW, approval_workspace=workspace)['plan_id']
+
+
+def _walk_every_writer(world: World, plan_id: str, seen=lambda: None) -> None:
+    """The plan through the writers that set its fields, ``seen()`` after each (so a field a later write removes is
+    still collected): started, a step run and finished with a methodology block, a step paused on a write, approved,
+    failed with its retry offered, the journal, the model calls, the plan finished, then hidden."""
+    table = world.agents
+    pending = json.dumps({'tool': 'create_project', 'args': {'name': 'x'}, 'fingerprint': 'a' * 64, 'reason': 'r'})
+    writes = (
+        lambda: ps.update_meta(table, plan_id, ps.Change({'status': ps.PLAN_RUNNING, 'started_at': NOW.isoformat()},
+                                                         (ps.PLAN_APPROVED,)), now=NOW),
+        lambda: ps.update_step(table, plan_id, 's1', ps.Change(
+            {'status': ps.STEP_RUNNING, 'started_at': NOW.isoformat()}, (ps.STEP_PENDING,)), now=NOW),
+        lambda: ps.update_step(table, plan_id, 's1', ps.Change(
+            {'status': ps.STEP_DONE, 'finished_at': NOW.isoformat(), 'outputs': {'id': 'proj_1'},
+             'fingerprint': 'f' * 64, 'methodology': {'skipped': []}}, (ps.STEP_RUNNING,)), now=NOW),
+        lambda: ps.update_step(table, plan_id, 's2', ps.Change(
+            {'status': ps.STEP_NEEDS_APPROVAL, 'pending_json': pending, 'pending_fingerprint': 'a' * 64,
+             'pending_since': NOW.isoformat()}, (ps.STEP_PENDING,)), now=NOW),
+        lambda: ps.approve_step(table, plan_id, 's2', fingerprint='a' * 64, now=NOW),
+        lambda: ps.update_step(table, plan_id, 's2', ps.Change(
+            {'status': ps.STEP_FAILED, 'error': 'it failed', 'retry_offered': True},
+            (ps.STEP_PENDING, ps.STEP_RUNNING)), now=NOW),
+        lambda: ps.append_event(table, plan_id, 'step_done', 'done', now=NOW, step_id='s1',
+                                methodology_block={'step': 'research', 'skipped': []}),
+        lambda: ps.update_meta(table, plan_id, ps.Change({}, ps.ACTIVE_PLAN_STATUSES, add={'model_calls': 3}), now=NOW),
+        lambda: ps.finish_plan(table, plan_id, ps.PLAN_COMPLETED_WITH_ERRORS, now=NOW, summary='one step failed'),
+        lambda: ps.hide_plan(table, plan_id, hidden_by='sub-ada', now=NOW),
+    )
+    seen()
+    for write in writes:
+        write()
+        seen()
+
+
+def _rows(world: World) -> tuple[list[dict[str, Any]], dict[str, Any]]:
+    _run(world)
+    files = _unzip(world)
+    return _jsonl(files, 'plans'), json.loads(files['manifest.json'])
+
+
+def _kind(row: dict[str, Any]) -> str:
+    return str(row['sk']).split('#')[0]
+
+
+def test_the_workspaces_plans_are_exported_with_their_steps_and_journal_and_the_listed_fields_only(world):
+    seed(world)
+    ours = _approve(world, WS)
+    _walk_every_writer(world, ours)
+    theirs, deployments = _approve(world, OTHER), _approve(world, None)
+    rows, manifest = _rows(world)
+    assert {row['plan_id'] for row in rows} == {ours}
+    assert {theirs, deployments}.isdisjoint(row['plan_id'] for row in rows)
+    by_kind: dict[str, list[dict[str, Any]]] = {}
+    for row in rows:
+        by_kind.setdefault(_kind(row), []).append(row)
+    [meta] = by_kind['META']
+    assert (meta['status'], meta['approver_sub'], meta['workspace_id']) == (ps.PLAN_COMPLETED_WITH_ERRORS, 'sub-ada', WS)
+    assert ps.stored_plan(meta) == fixture_plan()
+    assert [step['step_id'] for step in by_kind['STEP']] == ['s1', 's2']
+    assert by_kind['STEP'][1]['approved_pending_json']
+    assert len(by_kind['EVT']) == 1
+    for kind, fields in (('META', plans.META_FIELDS), ('STEP', plans.STEP_FIELDS), ('EVT', plans.EVENT_FIELDS)):
+        for row in by_kind[kind]:
+            assert set(row) <= set(fields), kind
+    assert manifest['plans']['not_this_workspaces'] == 0
+
+
+def test_every_field_the_plans_writers_set_is_exported_or_left_out_by_a_decision(world):
+    """An allow-list: a field a writer adds to a META, a step or a journal row fails here until it is listed in
+    plans.py, exported or ``LEFT_OUT``; a listed field no writer sets fails too."""
+    plan_id = _approve(world, WS)
+    written: dict[str, set[str]] = {'META': set(), 'STEP': set(), 'EVT': set()}
+
+    def seen() -> None:
+        for row in world.agents.scan()['Items']:
+            if row['pk'] == f'PLAN#{plan_id}':
+                written[_kind(row)].update(row)
+
+    _walk_every_writer(world, plan_id, seen)
+    listed = {'META': set(plans.META_FIELDS), 'STEP': set(plans.STEP_FIELDS), 'EVT': set(plans.EVENT_FIELDS)}
+    for kind, fields in written.items():
+        assert fields - listed[kind] == set(plans.LEFT_OUT[kind]), kind
+        assert listed[kind] - fields == set(), kind
+    assert {'approver_username', 'gsi1pk', 'gsi1sk', 'holds_slot'} <= plans.LEFT_OUT['META']
+
+
+def test_a_registry_row_naming_another_workspaces_plan_or_none_leaves_that_plan_unread(world):
+    seed(world)
+    theirs, deployments = _approve(world, OTHER), _approve(world, None)
+    for plan_id in (theirs, deployments):
+        world.agents.put_item(Item={'pk': agent_registry_pk(WorkspaceScope(WS)), 'sk': f'PLAN#{plan_id}'})
+    read: list[str] = []
+    real = ps.get_steps
+
+    def steps_read(table, plan_id):
+        read.append(plan_id)
+        return real(table, plan_id)
+
+    with patch.object(ps, 'get_steps', steps_read):
+        rows, manifest = _rows(world)
+    assert rows == []
+    assert read == []
+    assert manifest['plans']['not_this_workspaces'] == 2
+
+
+def test_until_the_backfill_has_run_the_manifest_says_plans_may_be_missing(world):
+    seed(world)
+    _approve(world, WS)
+    _rows_before, manifest = _rows(world)
+    assert (manifest['plans']['backfill_pending'], manifest['plans']['backfill_note']) == (
+        True, entities_backfill_note())
+
+
+def test_once_the_backfill_has_run_the_manifest_says_nothing_of_it(world):
+    seed(world)
+    world.agents.put_item(Item={**ps.BACKFILL_MARK, 'at': NOW.isoformat()})
+    _approve(world, WS)
+    _rows_after, manifest = _rows(world)
+    assert manifest['plans']['backfill_pending'] is False
+    assert 'backfill_note' not in manifest['plans']
+
+
+def entities_backfill_note() -> str:
+    from jobs.workspace_export.entities import PLANS_BACKFILL_PENDING
+    return PLANS_BACKFILL_PENDING

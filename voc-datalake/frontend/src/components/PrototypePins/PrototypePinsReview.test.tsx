@@ -5,10 +5,15 @@
  */
 import { act, fireEvent, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { renderWithQueryClient } from '../../test/query-client'
+import { ApiError } from '../../lib/errors'
+import { createAppQueryClient } from '../../api/queryPolicies'
+import { createTestQueryClient, renderWithQueryClient } from '../../test/query-client'
 import { hideMessage, parseWidgetMessage, showMessage } from './pinMessages'
 import PrototypePinsReview from './PrototypePinsReview'
 import type { PrototypePin } from '../../api/prototypePinsApi'
+
+// jsdom has no scrollIntoView, which the review calls to bring its frame into view as the pins panel opens (7.619.00).
+Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', { value: vi.fn(), configurable: true })
 
 const mocks = vi.hoisted(() => ({
   submit: vi.fn<(formId: string, body: unknown) => Promise<unknown>>(),
@@ -64,11 +69,28 @@ const submitMessage = {
   body: { text: 'Broken button', pin: { selector: '#pay' } },
 }
 
-function renderReview(canEdit: boolean) {
+function renderReview(canEdit: boolean, client = createTestQueryClient()) {
   return renderWithQueryClient(
-    <PrototypePinsReview projectId="proj_1" documentId="prototype_1" url="https://app.example/prototypes/p.html"
+    <PrototypePinsReview projectId="proj_1" documentId="prototype_1" formId={FORM_ID} url="https://app.example/prototypes/p.html"
       title="Prototype" canEdit={canEdit} />,
+    client,
   )
+}
+
+const cardMessage = (requestId: string) => ({ source: 'voc-pin-widget', type: 'card', formId: FORM_ID, requestId, body: { answers: {} } })
+
+/** Two frame loads, each asking for the card on its own port; what each port was answered. The app's own query client:
+ * the card is kept for its `prototype-card` family's five minutes, and its retries are the card's own. */
+async function askTwice(client = createAppQueryClient()) {
+  renderReview(false, client)
+  const answers = []
+  for (const requestId of ['v1', 'v2']) {
+    const port = readyWidget()
+    fromFrame(cardMessage(requestId))
+    await waitFor(() => { expect(port.postMessage).toHaveBeenCalledWith(expect.objectContaining({ type: 'card', requestId })) })
+    answers.push(port.postMessage.mock.calls.at(-1)?.[0])
+  }
+  return answers
 }
 
 beforeEach(() => {
@@ -104,6 +126,28 @@ describe('the bridge', () => {
 
     await waitFor(() => expect(port.postMessage).toHaveBeenCalledWith(
       expect.objectContaining({ type: 'result', ok: false })))
+  })
+
+  it('asks for the validation card once per form for the page session, and hands every frame load the same card', async () => {
+    mocks.submit.mockResolvedValue({ success: true, card: { revision: 2, questions: [{ id: 'q' }] } })
+    const answers = await askTwice()
+    expect(answers).toStrictEqual(['v1', 'v2'].map((requestId) => (
+      { source: 'voc-pin-host', type: 'card', requestId, ok: true, card: { revision: 2, questions: [{ id: 'q' }] } })))
+    expect(mocks.submit).toHaveBeenCalledExactlyOnceWith(FORM_ID, { answers: {} })
+  })
+
+  it("keeps a form's 400 validation_closed as no card", async () => {
+    mocks.submit.mockRejectedValue(new ApiError(400, 'This prototype asks no validation questions', 'validation_closed'))
+    expect(await askTwice()).toStrictEqual(['v1', 'v2'].map((requestId) => ({ source: 'voc-pin-host', type: 'card', requestId, ok: true })))
+    expect(mocks.submit).toHaveBeenCalledExactlyOnceWith(FORM_ID, { answers: {} })
+  })
+
+  it('asks for the card again after any other failure (a throttle, another 400)', async () => {
+    mocks.submit.mockRejectedValueOnce(new ApiError(429, 'Too many requests'))
+      .mockRejectedValueOnce(new ApiError(400, 'Invalid response', 'answer_invalid'))
+    expect(await askTwice()).toStrictEqual(['v1', 'v2'].map((requestId) => ({ source: 'voc-pin-host', type: 'card', requestId, ok: false })))
+    // Q5 (7.71.02): one request per frame load, never the app's retry of a 429 on the shared public throttle.
+    expect(mocks.submit).toHaveBeenCalledTimes(2)
   })
 
   it('swaps to the new port when the frame reloads, closing the old one', async () => {
@@ -234,5 +278,37 @@ describe('pin messages', () => {
       ],
     })
     expect(hideMessage()).toStrictEqual({ source: 'voc-pin-host', type: 'hide' })
+  })
+})
+
+describe('the prototype at its designed length (7.627.00, the owner\'s item 3a)', () => {
+  const box = () => screen.getByTestId('prototype-frame-box')
+  const sizeMessage = (height: number) => ({ source: 'voc-pin-widget', type: 'size', height })
+
+  it('keeps the row\'s own height while the page has told none (an older version)', () => {
+    renderReview(false)
+    readyWidget()
+    expect([box().style.height, box().parentElement?.className.includes('lg:h-[min(')]).toStrictEqual(['', true])
+  })
+
+  it('shows the frame at the height the page told, the row following it (the page scrolls, never the frame)', () => {
+    renderReview(false)
+    readyWidget()
+    fromFrame(sizeMessage(2400))
+    expect(box().style.height).toBe('2400px')
+    expect(box().parentElement?.className).not.toContain('lg:h-[min(')
+    expect(box().parentElement?.parentElement?.className).not.toContain('overflow-hidden')
+  })
+
+  it('takes a later height, caps one past 20,000 px and ignores what another window says', () => {
+    renderReview(false)
+    readyWidget()
+    fromFrame(sizeMessage(1800))
+    fromFrame(sizeMessage(99_999))
+    expect(box().style.height).toBe('20000px')
+    act(() => {
+      window.dispatchEvent(new MessageEvent('message', { data: sizeMessage(300), origin: 'null', source: window }))
+    })
+    expect(box().style.height).toBe('20000px')
   })
 })

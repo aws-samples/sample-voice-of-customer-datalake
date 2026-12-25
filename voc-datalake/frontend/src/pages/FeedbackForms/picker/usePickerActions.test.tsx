@@ -1,7 +1,7 @@
 /**
  * What the picker's two ways do (UX §2.1, §12.1): "Use this template" opens the builder with the template as an unsaved
- * new form. "Draft it" opens the builder only with a draft: a stopped draft (ai/StopDraftButton.tsx) answers null, and
- * nothing opens.
+ * new form, and while the AI drafts it asks first, then stops the draft. "Draft it" opens the builder only with a
+ * draft: a stopped draft (ai/StopDraftButton.tsx) answers null, and nothing opens.
  */
 import { describe, expect, it, vi } from 'vitest'
 import type { ReactNode } from 'react'
@@ -53,6 +53,32 @@ describe('usePickerActions: Use this template', () => {
     act(() => result.current.use())
     expect(handoff()).toContain('"templateId":"old_ui"')
     expect(handoff()).toContain('"name":"Form of old_ui"')
+  })
+
+  it('asks first while the AI drafts, and opens nothing until asked to stop the draft', () => {
+    const { result, request } = renderActions({ busy: true })
+    act(() => result.current.use())
+    expect(result.current.stopDraft).toBe(true)
+    expect(request.cancel).not.toHaveBeenCalled()
+    expect(handoff()).toBeNull()
+  })
+
+  it('stops the draft and opens the template once the stop is confirmed', () => {
+    const { result, request } = renderActions({ busy: true })
+    act(() => result.current.use())
+    act(() => result.current.confirmStop())
+    expect(request.cancel).toHaveBeenCalledTimes(1)
+    expect(result.current.stopDraft).toBe(false)
+    expect(handoff()).toContain('"templateId":"old_ui"')
+  })
+
+  it('keeps drafting, and stays on the picker, when the stop is cancelled', () => {
+    const { result, request } = renderActions({ busy: true })
+    act(() => result.current.use())
+    act(() => result.current.cancelStop())
+    expect(result.current.stopDraft).toBe(false)
+    expect(request.cancel).not.toHaveBeenCalled()
+    expect(handoff()).toBeNull()
   })
 
   it('does nothing without a template, or before the "Create in" language is loaded', () => {

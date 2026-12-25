@@ -4,10 +4,24 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import { ApiError, AuthError } from '../lib/errors'
 import {
-  boardTransport, createFeatureRequestsApi, normalizeRequestDetail, normalizeRequestList,
+  appFeatureRequestsApi, boardTransport, createFeatureRequestsApi, deploymentFeatureRequestsApi, normalizeRequestDetail,
+  normalizeRequestList,
 } from './featureRequestsApi'
+import { setCurrentWorkspace } from '../workspace/currentWorkspace'
+import { ACME } from '../test/workspaceFixtures'
 
-vi.mock('../lib/trustedOrigins', () => ({ isTrustedOrigin: () => true }))
+/** Whether the mocked origin check trusts the API's origin (a test flips it; every other test trusts it), and the URLs
+ *  it was asked about (the request's own, never another). */
+const origin = vi.hoisted(() => {
+  const asked: string[] = []
+  return { trusted: true, asked }
+})
+vi.mock('../lib/trustedOrigins', () => ({
+  isTrustedOrigin: (url: string) => {
+    origin.asked.push(url)
+    return origin.trusted
+  },
+}))
 vi.mock('./baseUrl', () => ({ getBaseUrl: () => 'https://api.example.com/v1' }))
 vi.mock('./client', () => ({
   fetchApi: vi.fn(),
@@ -22,6 +36,8 @@ const REQUEST = {
 
 afterEach(() => {
   vi.unstubAllGlobals()
+  origin.trusted = true
+  origin.asked.length = 0
 })
 
 describe('feature-request normalizers', () => {
@@ -84,6 +100,34 @@ describe('the board transport', () => {
     expect(new Headers(fetchMock.mock.calls[0]?.[1]?.headers).get('Authorization')).toBe('board-id-token')
   })
 
+  it("sends a workspace's public board header, as the token, only to a trusted origin (7.536.00)", async () => {
+    const fetchMock = stubFetch(new Response(JSON.stringify({ requests: [], viewer: {} })), new Response(JSON.stringify({ requests: [], viewer: {} })))
+    const api = createFeatureRequestsApi(boardTransport(() => Promise.resolve('board-id-token'), { 'X-Board-Workspace': 'northwind-labs' }))
+
+    await api.listRequests()
+    origin.trusted = false
+    await api.listRequests()
+
+    const sent = fetchMock.mock.calls.map((call) => new Headers(call[1]?.headers))
+    expect(sent.map((headers) => headers.get('X-Board-Workspace'))).toStrictEqual(['northwind-labs', null])
+    expect(sent.map((headers) => headers.get('Authorization'))).toStrictEqual(['board-id-token', null])
+    // The check is asked about each request's own URL, never the page's or the base alone.
+    expect(origin.asked).toStrictEqual(['https://api.example.com/v1/feature-requests', 'https://api.example.com/v1/feature-requests'])
+  })
+
+  it('names the current workspace like the app client does, and none outside one', async () => {
+    const fetchMock = stubFetch(new Response(JSON.stringify({ requests: [], viewer: {} })), new Response(JSON.stringify({ requests: [], viewer: {} })))
+    const api = createFeatureRequestsApi(boardTransport(() => Promise.resolve('board-id-token')))
+
+    setCurrentWorkspace(ACME)
+    await api.listRequests()
+    setCurrentWorkspace(null)
+    await api.listRequests()
+
+    expect(fetchMock.mock.calls.map((call) => new Headers(call[1]?.headers).get('X-Workspace-Id')))
+      .toStrictEqual([ACME.id, null])
+  })
+
   it('refreshes once on 401 and retries with the new token', async () => {
     const fetchMock = stubFetch(new Response('{}', { status: 401 }), new Response(JSON.stringify({ requests: [], viewer: {} })))
     const getToken = vi.fn((force: boolean) => Promise.resolve(force ? 'fresh' : 'stale'))
@@ -105,5 +149,22 @@ describe('the board transport', () => {
     stubFetch(new Response(JSON.stringify({ success: false, message: 'Only an admin can do that' }), { status: 403 }))
     const api = createFeatureRequestsApi(boardTransport(() => Promise.resolve('t')))
     await expect(api.setStatus('fr_1', 'planned')).rejects.toMatchObject({ status: 403, message: 'Only an admin can do that' })
+  })
+})
+
+describe('the deployment board API (7.455.00)', () => {
+  it('asks for the deployment’s boards, never the workspace’s, from inside a workspace', async () => {
+    const { fetchApi } = await import('./client')
+    vi.mocked(fetchApi).mockResolvedValue({ boards: [], viewer: {} })
+    setCurrentWorkspace(ACME)
+    try {
+      await deploymentFeatureRequestsApi.listBoards()
+      expect(fetchApi).toHaveBeenCalledWith('/feature-requests/boards', undefined, 'deployment')
+      vi.mocked(fetchApi).mockClear()
+      await appFeatureRequestsApi.listBoards()
+      expect(vi.mocked(fetchApi).mock.calls[0]?.[2]).toBeUndefined()
+    } finally {
+      setCurrentWorkspace(null)
+    }
   })
 })

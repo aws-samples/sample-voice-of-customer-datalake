@@ -93,6 +93,15 @@ def test_a_tombstoned_project_reads_as_missing_for_non_admins(tables):
     assert _open(tables, 'r-gone', STRANGER)[0] == 404
 
 
+def test_a_tombstoned_project_reads_as_missing_for_the_deployments_admins_too(tables):
+    """Since 7.198.00 the gate reads a deployment admin's project's META too: a deleted project's row answers its
+    admin the same missing-row 404 as anyone, and no vote opens."""
+    status, admin_body = _open(tables, 'r-gone', ADMIN)
+    _, missing_body = _open(tables, 'r-nope', STRANGER)
+    assert (status, admin_body) == (404, missing_body)
+    assert _session_count(tables) == 0
+
+
 @pytest.mark.parametrize('row_id', ['r-legacy', 'r-unscoped'])
 def test_legacy_projects_and_unscoped_rows_stay_open_to_every_signed_in_user(tables, row_id):
     assert _open(tables, row_id, STRANGER)[0] == 200
@@ -314,3 +323,14 @@ def test_a_stranger_gets_the_missing_row_404_from_the_lookup(tables):
 @pytest.mark.parametrize('row_id', [None, '', 'a#b'])
 def test_the_lookup_refuses_a_row_id_that_cannot_be_one(tables, row_id):
     assert _find(tables, row_id, OWNER)[0] == 400
+
+
+def test_an_admin_still_reads_and_closes_a_deleted_projects_vote(tables):
+    """The delete's clean-up keeps the admin's pass (``for_cleanup``, 7.198.00): a vote on a deleted project's row is
+    still readable and closable by an admin (a close the delete's own close missed), while anyone else gets 404."""
+    session_id = _session_for(tables, 'r-gone', project_id='gone')
+    path = f'/voting-sessions/{session_id}'
+    assert _facilitator(tables, 'GET', path, STRANGER)[0] == 404
+    assert _facilitator(tables, 'GET', path, ADMIN)[0] == 200
+    status, _body = _facilitator(tables, 'POST', f'{path}/close', ADMIN)
+    assert status == 200

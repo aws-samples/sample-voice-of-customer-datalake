@@ -6,25 +6,16 @@
     "personaMessage": "Are you sure you want to delete this persona? This action cannot be undone.",
     "personaTitle": "Delete Persona?"
   },
-  "documentModal": {
-    "cancel": "Cancel",
-    "conflict": "Someone saved a newer version of this document meanwhile.",
-    "conflictReload": "Load the latest",
-    "conflictSaveAnyway": "Save mine anyway",
-    "contentLabel": "Content (Markdown)",
-    "contentPlaceholder": "Write your document in Markdown...",
-    "create": "Create",
-    "createDocument": "Create Document",
-    "creating": "Creating...",
-    "editDocument": "Edit Document",
-    "preview": "Preview",
-    "saveChanges": "Save Changes",
-    "saving": "Saving...",
-    "titleLabel": "Title",
-    "titlePlaceholder": "Document title..."
-  },
   "documents": {
+    "syntheticNotice": "A focus group of synthetic personas: what they say are hypotheses to test, never customer feedback or evidence. Only the reviews it cites are real.",
     "deleteDocument": "Delete document",
+    "card": {
+      "more": "More actions",
+      "menu": "Actions for “{{title}}”",
+      "open": "Open",
+      "renameFailed": "The new name could not be saved. Try again.",
+      "renameConflict": "The document changed meanwhile, so the new name was not saved. Try again."
+    },
     "derivation": {
       "builtFrom": "Built from",
       "feedbackUsed_one": "{{count, number}} feedback item used",
@@ -51,8 +42,27 @@
       "visualsUsed_one": "{{count, number}} visual used",
       "visualsUsed_other": "{{count, number}} visuals used"
     },
-    "editDocument": "Edit document",
     "newDocument": "New Document",
+    "sections": {
+      "label": "Document sections",
+      "prd": "PRD",
+      "prfaq": "PR/FAQ",
+      "prototypes": "Prototypes",
+      "documents": "Documents",
+      "toggle_one": "{{name}}, {{count, number}} document",
+      "toggle_other": "{{name}}, {{count, number}} documents",
+      "new": "New",
+      "newPrd": "New PRD",
+      "newPrfaq": "New PR/FAQ",
+      "newPrototype": "New prototype",
+      "newBlank": "Blank",
+      "newBlankHint": "An empty {{type}} from its outline: you name it and write it on the page.",
+      "newWizard": "With the wizard",
+      "newWizardHint": "Choose the evidence and answer the guided questions first.",
+      "newBuild": "Build a prototype",
+      "newBuildHint": "Choose what it is built from, then it is built in the background.",
+      "newBlankDocumentHint": "An empty document: you name it and write it on the page."
+    },
     "noDocuments": "No documents",
     "ordinal": "{{ordinal}} of {{total, number}}",
     "versions": {
@@ -61,6 +71,8 @@
       "label": "v{{n}}",
       "current": "Current",
       "edited": "Edited",
+      "revised": "Revised from comments",
+      "revisedWith": "Revised from comments · {{model}}",
       "restoredFrom": "Restored from v{{n}}",
       "open": "Open",
       "openNamed": "Open {{label}}",
@@ -109,6 +121,9 @@
       "feedbackPlaceholder": "e.g. Change this to the admin dashboard view — show approvals, user management, and metrics instead of the end-user screens.",
       "feedbackRebased": "A document this prototype was built from no longer exists, so the revision will use the latest of that type instead.",
       "feedbackSubmit": "Regenerate",
+      "backTo": "Back to v{{n}}",
+      "restoreThis": "Restore v{{n}}",
+      "backHint": "Saves v{{n}} again as the newest version. Nothing is deleted.",
       "feedbackTitle": "Give feedback to regenerate this prototype",
       "needsDocs": "Create a PRD or a PR/FAQ first to enable prototype build",
       "previewLabel": "Live preview",
@@ -123,7 +138,62 @@
       "visuals": "Visual mockups ({{total, number}})",
       "visualsFailed": "{{total, number}} failed to process — upload again to use",
       "visualsLimit": "At most {{max, number}} visuals per build",
-      "visualsNotReady": "{{total, number}} still being processed"
+      "visualsNotReady": "{{total, number}} still being processed",
+      "draft": {
+        "heading": "Draft ready: applied to a preview, not saved",
+        "previewHeading": "Draft preview",
+        "previewLabel": "Preview",
+        "showDraft": "Draft",
+        "showCurrent": "Current",
+        "instructionLabel": "Instruction:",
+        "summaryLabel": "What changed",
+        "stale": "The prototype changed since this draft: ask again on the newest version",
+        "apply": "Apply as v{{n}}",
+        "discard": "Discard",
+        "applyFailed": "The draft couldn't be applied. Try again.",
+        "discardFailed": "The draft couldn't be discarded. Try again.",
+        "noPreview": "A preview of this draft is not available here.",
+        "frameTitle": "{{title}} (draft)",
+        "outcomesLabel": "Per item",
+        "done": "Done",
+        "notDone": "Not done",
+        "outcomeItem": "{{screen}}: “{{text}}”",
+        "outcomePin": "Pin {{n}}",
+        "noScreen": "(no screen)",
+        "withheld_one": "{{count, number}} selected pin withheld (instruction-shaped text): not sent to the AI",
+        "withheld_other": "{{count, number}} selected pins withheld (instruction-shaped text): not sent to the AI",
+        "incorporationResult": "Applied as v{{version}}: {{marked}}, {{replied}}.",
+        "markedCount_one": "{{count, number}} pin marked incorporated",
+        "markedCount_other": "{{count, number}} pins marked incorporated",
+        "repliedCount_one": "{{count, number}} AI reason posted as a reply",
+        "repliedCount_other": "{{count, number}} AI reasons posted as replies",
+        "notWritten": "Not written: {{place}}: {{reason}}",
+        "dismissResult": "Dismiss",
+        "notWrittenReason": {
+          "pin_gone": "the pin no longer exists",
+          "already_addressed": "it was already marked addressed",
+          "already_resolved": "it was already resolved",
+          "thread_full": "its thread is full (50 replies)",
+          "note_withheld": "the reason read like an instruction, so it was not posted",
+          "other": "it could not be written",
+          "reopened": "an editor reopened it since"
+        },
+        "incorporationResultNoVersion": "Applied: {{marked}}, {{replied}}."
+      },
+      "menu": "Prototype",
+      "actionsLabel": "Prototype actions",
+      "menubarLabel": "Prototype menus",
+      "toolbarLabel": "Prototype tools",
+      "assistantHint": "Opens the assistant to propose a draft of this prototype.",
+      "openNewTabHint": "Opens the prototype on its own, in a new tab.",
+      "downloadHtmlHint": "Saves the prototype as one HTML file.",
+      "pinsHint": "What testers pinned on this version, beside the preview.",
+      "walkthroughHint": "Edit the walkthrough's steps, beside the preview.",
+      "showWalkthroughHint": "Plays the walkthrough in the preview from its first step.",
+      "assistant": {
+        "button": "Edit with the assistant",
+        "prompt": "Change this prototype: "
+      }
     },
     "revision": {
       "feedback": "Feedback: {{feedback}}",
@@ -147,8 +217,30 @@
       "noEvidence": "Cites no customer evidence.",
       "documentsSkipped_one": "{{count, number}} selected reference document was left out (only the first {{cap, number}} are read).",
       "documentsSkipped_other": "{{count, number}} selected reference documents were left out (only the first {{cap, number}} are read).",
-      "handWritten": "Written by hand: cites no customer feedback yet."
-    }
+      "handWritten": "Written by hand: cites no customer feedback yet.",
+      "missingPrototype": "Made without a prototype: the project had none."
+    },
+    "blank": {
+      "untitled": {
+        "custom": "Untitled document",
+        "prd": "Untitled PRD",
+        "prfaq": "Untitled PR/FAQ"
+      },
+      "numbered": "{{title}} {{n}}",
+      "nameRequired": "Give it a name first.",
+      "nameTaken": "This project already has a {{type}} named “{{title}}”: this name would only add a version to it. Choose another name.",
+      "createFailed": "The {{type}} could not be created. Try again.",
+      "createDocumentFailed": "The document could not be created. Try again.",
+      "draftLabel": "New {{type}}",
+      "handWritten": "Written by hand",
+      "nameHint": "Name your {{type}}, then press Enter to start writing. Its name stays with every version, so it cannot change once the {{type}} is created.",
+      "creating": "Creating…",
+      "startWriting": "Start writing",
+      "cancel": "Cancel",
+      "outlineNote": "The {{type}} opens here with its outline, for you to write in."
+    },
+    "syntheticRunNotice": "A synthetic validation run: personas tried the prototype's screens. Their verdicts are hypotheses to test with real testers, never customer feedback, and never count towards a criterion being met.",
+    "interviewSyntheticNotice": "A voice interview with a synthetic persona: its answers are hypotheses to test, never customer feedback or evidence. Only the reviews it cites are real, and the audio was never stored."
   },
   "imageErrors": {
     "tooLarge": "{{name}} is still too large after resizing. Try a smaller screenshot, or crop it.",
@@ -228,7 +320,9 @@
       "generateProductReport": "Product Report Generation",
       "importPersona": "Persona Import",
       "mergeDocuments": "Document Merge",
-      "research": "Research"
+      "research": "Research",
+      "draftPrototype": "Prototype Draft",
+      "extractProductDescription": "Product Description Extract"
     }
   },
   "notFound": {
@@ -246,7 +340,8 @@
       "documentsNeedContext": "Personas or research make these documents stronger.",
       "researchNeedsPersonas": "Generate personas first to ground the research in them.",
       "documentsNeedPersonas": "Generate personas first: the methodology writes the PR/FAQ and PRD from them.",
-      "prdNeedsPrfaq": "Write the PR/FAQ before the PRD: the methodology reads it."
+      "prdNeedsPrfaq": "Write the PR/FAQ before the PRD: the methodology reads it.",
+      "validationSkipped": "A decision was made without validating the prototype."
     },
     "needAtLeast2Docs": "Need at least 2 documents",
     "nextStep": {
@@ -254,7 +349,8 @@
       "personas": "Generate personas from your feedback.",
       "product": "Describe your product or service.",
       "prototype": "Build a clickable prototype from your documents.",
-      "research": "Run research — your personas can ground it."
+      "research": "Run research — your personas can ground it.",
+      "validate": "Validate the prototype against its success criteria."
     },
     "nextStepLabel": "Next step:",
     "openProductTool": "Open",
@@ -277,8 +373,13 @@
       "prototypes": "Prototypes built: {{total, number}}",
       "prototypesNone": "None yet",
       "research": "Research documents: {{total, number}}",
-      "researchNone": "Not run yet"
-    }
+      "researchNone": "Not run yet",
+      "validation": "Validation documents: {{total, number}}",
+      "validationNone": "Not validated yet"
+    },
+    "validate": "Validate",
+    "validateDesc": "Test the prototype against the PRD's success criteria, with personas and real testers",
+    "openValidation": "Open Validate"
   },
   "personaEdit": {
     "ageRange": "Age Range",
@@ -314,9 +415,27 @@
     "workarounds": "Workarounds (one per line)",
     "workaroundsPlaceholder": "How they currently cope...",
     "locationPlaceholder": "Urban, US",
-    "occupationPlaceholder": "Product Manager"
+    "occupationPlaceholder": "Product Manager",
+    "voice": "Voice when you talk to this persona",
+    "voiceDefault": "Default (chosen for this persona)",
+    "voiceHelp": "The default follows the gender the persona was generated with, never one guessed from its name. Tiffany and Matthew speak every supported language; the other voices speak their own.",
+    "voiceOption": "{{name}} ({{gender}}, {{speaks}})",
+    "voiceFeminine": "feminine",
+    "voiceMasculine": "masculine",
+    "voiceEveryLanguage": "every language"
   },
   "personas": {
+    "evidence": {
+      "new_one": "{{count, number}} new matching review since {{date}}",
+      "new_other": "{{count, number}} new matching reviews since {{date}}",
+      "atLeastNew_one": "At least {{count, number}} new matching review since {{date}}",
+      "atLeastNew_other": "At least {{count, number}} new matching reviews since {{date}}",
+      "upToDate": "No new matching reviews since {{date}}",
+      "refresh": "Refresh evidence",
+      "added_one": "Added {{count, number}} review to its evidence",
+      "added_other": "Added {{count, number}} reviews to its evidence",
+      "refreshFailed": "The evidence could not be refreshed. Try again."
+    },
     "addNote": "Add Note",
     "addResearchNotes": "Add Your Research Notes",
     "addResearchNotesDesc": "Document your observations, insights, and hypotheses about this persona",
@@ -344,6 +463,8 @@
     "regenerateAvatarConfirmMessage": "AI draws a new picture for this persona and replaces the current one. It takes a few seconds.",
     "regeneratingAvatar": "Generating a new avatar…",
     "regenerateAvatarFailed": "The avatar couldn't be regenerated. Try again.",
+    "avatarNotMade": "The avatar couldn't be made.",
+    "avatarNotMadeRetry": "Regenerate",
     "promote": {
       "button": "Promote to company",
       "done": "Copied to the company persona library.",
@@ -427,6 +548,7 @@
       "oneLiner": "One-liner",
       "problemSolved": "Problem solved",
       "productName": "Product name",
+      "productSummary": "What the product does",
       "successMetrics": "Success metrics",
       "targetUsers": "Target users"
     },
@@ -452,27 +574,6 @@
     },
     "subtitle": "The information here is automatically injected into PRD & PR/FAQ generation as the current product context.",
     "title": "Product / Service Description",
-    "upload": {
-      "accepted": "PNG, JPEG, GIF, WebP up to 3.5 MB · MD, TXT up to 10 MB",
-      "delete": "Delete document",
-      "dropZone": "Drop files here, paste a screenshot, or click to upload",
-      "empty": "No documents yet.",
-      "errors": {
-        "tooLarge": "Too large (>10 MB): {{name}}",
-        "unsupportedType": "Unsupported type: {{name}} ({{type}}). Accepted: {{accepted}}",
-        "uploadFailed": "{{name}}: {{message}}"
-      },
-      "extractedChars_one": "{{count, number}} char extracted",
-      "extractedChars_other": "{{count, number}} chars extracted",
-      "heading": "Internal documents",
-      "hint": "Images and text — 20 max",
-      "loading": "Loading…",
-      "notYet": "PDF and Word (.docx) are not supported yet.",
-      "statusExtracting": "Extracting…",
-      "statusFailed": "Failed",
-      "statusReady": "Ready",
-      "statusUploading": "Uploading…"
-    },
     "assistant": {
       "button": "Fill with AI assistant",
       "hint": "The assistant asks about each empty field, one question at a time, then shows all your answers on one card for you to approve.",
@@ -502,15 +603,190 @@
         "title": "Notes",
         "description": "Anything else the PRD and PR/FAQ writers should know."
       }
+    },
+    "sources": {
+      "title": "Sources",
+      "description": "Files, links and answers the extract reads to describe the product.",
+      "hint": "20 at most",
+      "empty": "Add documents, images or links, or answer a few questions.",
+      "emptyViewer": "No sources yet.",
+      "answerQuestions": "Answer questions",
+      "dropZone": "Drop files here, paste a screenshot, or click to upload",
+      "accepted": "PDF, Word (.docx), PowerPoint (.pptx) up to 25 MB · MD, TXT up to 10 MB · PNG, JPEG, GIF, WebP up to 3.5 MB",
+      "loading": "Loading…",
+      "loadFailed": "The sources could not be loaded. Check your connection and try again.",
+      "typedAnswers": "Typed answers",
+      "voiceInterview": "Voice interview",
+      "status": {
+        "uploading": "Uploading…",
+        "pending": "Waiting to be read",
+        "extracting": "Reading…",
+        "fetching": "Fetching…",
+        "ready": "Ready",
+        "failed": "Failed"
+      },
+      "chars_one": "{{count, number}} character read",
+      "chars_other": "{{count, number}} characters read",
+      "pages_one": "{{count, number}} page",
+      "pages_other": "{{count, number}} pages",
+      "cut": "cut at the reading limit",
+      "readByModel": "read by AI",
+      "injection": "Parts of this text read like instructions to an AI model. It is read as data only, never followed.",
+      "retry": "Retry",
+      "refetch": "Fetch again",
+      "delete": "Delete source",
+      "link": {
+        "label": "Add a link",
+        "placeholder": "https://example.com/product",
+        "add": "Add link",
+        "adding": "Adding…",
+        "invalid": "Enter a public page's address that starts with https://.",
+        "tooLong": "The link is longer than 2,048 characters."
+      },
+      "errors": {
+        "unsupportedType": "Unsupported type: {{name}} ({{type}}). Accepted: {{accepted}}",
+        "tooLarge": "Too large (over {{mb}} MB): {{name}}",
+        "uploadFailed": "{{name}}: {{message}}",
+        "linkFailed": "The link was not added: {{message}}",
+        "refreshFailed": "The source was not read again: {{message}}",
+        "deleteFailed": "The source was not deleted: {{message}}",
+        "tryAgain": "Try again."
+      }
+    },
+    "extract": {
+      "button": "Extract product description",
+      "running": "Extracting…",
+      "hint": "Reads every ready source and proposes a value for each field, with its sources. Nothing changes until you accept it.",
+      "noReady": "Add a source and wait until it is ready.",
+      "confirmTitle": "Extract now?",
+      "confirmLeftOut_one": "{{count, number}} source is still being read and will be left out. Extract now?",
+      "confirmLeftOut_other": "{{count, number}} sources are still being read and will be left out. Extract now?",
+      "confirm": "Extract now",
+      "steps": {
+        "queued": "Waiting to start…",
+        "starting": "Starting…",
+        "readingSources": "Reading the sources…",
+        "thinking": "Thinking ({{elapsed}})…",
+        "checkingCitations": "Checking the citations…",
+        "saved": "Proposal saved, finishing…"
+      },
+      "failed": {
+        "refused": "The model declined to read these sources. Remove the source that may have caused it and try again.",
+        "timedOut": "The extract took more than 12 minutes and was stopped. Try again with fewer or shorter sources, or retry at xhigh.",
+        "cut": "The answer ran out of room. Try again with fewer or shorter sources.",
+        "unreadable": "The answer could not be read. Try again.",
+        "stale": "This extract stopped reporting progress. Try again.",
+        "generic": "The extract failed. Try again."
+      },
+      "tryAgain": "Try again",
+      "retryXhigh": "Retry at xhigh",
+      "retryXhighHint": "A lower reasoning effort: the model thinks for less long, so it finishes sooner.",
+      "errors": {
+        "noReadySources": "No source is ready yet: add one, or wait until it is read.",
+        "busy": "An extract is already running for this project. Follow it in Background Jobs.",
+        "busyStale": "The stopped extract still holds this project until about 16 minutes after it started. Try again then.",
+        "rateLimited": "Too many extracts: at most 1 a minute and 10 a day per project, and 20 a day per person. Try again later.",
+        "generic": "The extract could not start. Try again."
+      }
+    },
+    "review": {
+      "title": "Proposed product description",
+      "loadFailed": "The extract's proposal could not be loaded. Check your connection and try again.",
+      "subtitle_one": "From {{count, number}} source, {{at}}. Nothing is written until you accept it.",
+      "subtitle_other": "From {{count, number}} sources, {{at}}. Nothing is written until you accept it.",
+      "skipped_one": "{{count, number}} source was left out, over the extract's reading limit: {{names}}",
+      "skipped_other": "{{count, number}} sources were left out, over the extract's reading limit: {{names}}",
+      "partlyApplied": "Partly applied",
+      "groups": {
+        "proposed": "Proposed",
+        "conflict": "Conflicts",
+        "gap": "Gaps",
+        "unchanged": "Unchanged"
+      },
+      "current": "Current",
+      "proposed": "Proposed",
+      "empty": "(empty)",
+      "by": {
+        "you": "typed by you",
+        "teammate": "typed by a teammate",
+        "extract": "from an extract",
+        "assistant": "from the AI assistant"
+      },
+      "confidence": {
+        "high": "High confidence",
+        "medium": "Medium confidence",
+        "low": "Low confidence"
+      },
+      "noVerified": "No verified source",
+      "accepted": "Accepted",
+      "changed": "Changed since the extract: Accept all proposed leaves it out, and accepting it on its own replaces the new value.",
+      "citations": "Citations",
+      "page": "p. {{page}}",
+      "sourceDeleted": "source deleted",
+      "unverified": "This quote was not found in the source.",
+      "editLabel": "Proposed value for {{field}}",
+      "select": "Accept {{field}}",
+      "gapNote": "No source answered these fields: see the questions beside the form.",
+      "acceptSelected": "Accept selected",
+      "acceptAll": "Accept all proposed",
+      "dismiss": "Dismiss",
+      "readOnly": "Only an editor of this project can accept or dismiss the proposal.",
+      "result": {
+        "applied_one": "{{count, number}} field applied.",
+        "applied_other": "{{count, number}} fields applied.",
+        "changed": "{{field}} changed since the extract and was not applied.",
+        "personValue": "{{field}} holds a value a person typed and was not replaced.",
+        "allChanged": "Every selected field changed since the extract, so nothing was applied. The rows show the new values.",
+        "closed": "This proposal was replaced by a newer extract or dismissed. Extract again for a new one.",
+        "replaced": "This proposal was replaced by the newer proposal below.",
+        "failed": "The proposal could not be accepted. Try again.",
+        "dismissFailed": "The proposal could not be dismissed. Try again."
+      },
+      "proposedBadge": "Proposed",
+      "proposedBadgeLabel": "Proposed: review the proposed value of {{field}}",
+      "newSources_one": "{{count, number}} ready source was not read by this extract: extract again to use it.",
+      "newSources_other": "{{count, number}} ready sources were not read by this extract: extract again to use them."
+    },
+    "gaps": {
+      "title": "Questions",
+      "description": "The sources did not answer these. Your answers become one more source; then extract again.",
+      "defaultDescription": "Answer a few questions about the product. Your answers become a source the extract reads.",
+      "type": "Type answers",
+      "talk": "Talk it through",
+      "chat": "Answer in the AI chat",
+      "save": "Save answers",
+      "saving": "Saving…",
+      "cancel": "Cancel",
+      "saved": "Your answers are saved as a source.",
+      "extractAgain": "Extract again",
+      "errors": {
+        "save": "The answers were not saved: {{message}}"
+      }
+    },
+    "questions": {
+      "productName": "What is the product or service called?",
+      "oneLiner": "In one sentence, what does it do and for whom?",
+      "productSummary": "In a short paragraph, what does the product do, and how do people use it?",
+      "targetUsers": "Who are its target customers or users?",
+      "problemSolved": "What problem does it solve for them?",
+      "currentState": "Where is it in its lifecycle: an idea, an MVP, in beta, generally available or mature?",
+      "keyFeatures": "What are its key features?",
+      "differentiators": "Which competitors or alternatives do customers compare it with, and how is it different?",
+      "successMetrics": "What are its goals, and which metrics show success?",
+      "knownLimitations": "Which constraints or known limitations does it have?",
+      "nonGoals": "What is deliberately out of scope (non-goals)?",
+      "freeFormNotes": "Anything else the PRD and PR/FAQ writers should know?"
     }
   },
   "tabs": {
+    "focusGroups": "Focus groups",
     "aiChat": "AI Chat",
     "documents": "Documents",
     "overview": "Overview",
     "personas": "Personas",
     "product": "Product",
-    "label": "Project sections"
+    "label": "Project sections",
+    "validation": "Validate"
   },
   "wizards": {
     "amazonQuestions": "Amazon's 5 Customer Questions",
@@ -570,6 +846,9 @@
     "researchSuggest": "AI suggest",
     "researchSuggestEmpty": "No suggestions — add or collect more feedback first.",
     "startFailed": "This could not be started. Try again.",
+    "docNotStarted": "{{docType}} wasn't started: {{reason}}",
+    "docNotStartedRetry": "{{docType}} wasn't started. Try again.",
+    "docStartedRunning": "{{docType}} started and is running. Generating again starts only what wasn't started.",
     "researchSuggesting": "Suggesting…",
     "researchSuggestPick": "Tap a suggestion to use it:",
     "researchSuggestTitle": "Let AI suggest research questions from this project's feedback",
@@ -658,5 +937,273 @@
     "citedNote": "The reviews the persona's supporting evidence names. A citation that named no review it read is kept as text only.",
     "erasedSummary_one": "{{count, number}} cited review or board request was erased (legal basis recorded)",
     "erasedSummary_other": "{{count, number}} cited reviews or board requests were erased (legal basis recorded)"
+  },
+  "canvas": {
+    "revise": {
+      "addressedBy": {
+        "ai": "Answered by a version the AI revised",
+        "user": "Answered by a version saved from the suggested changes"
+      },
+      "addressedIn": "Addressed in v{{version}}",
+      "applied": {
+        "banner_one": "Revised from {{count, number}} comment as v{{version}}",
+        "banner_other": "Revised from {{count, number}} comments as v{{version}}",
+        "reviewAgain": "Review again",
+        "status": "Your way of working lets the AI write: it saved the revision as a new version. Undo restores the previous one.",
+        "undo": "Undo",
+        "undoAnyway": "Undo anyway",
+        "undoFailed": "The previous version could not be restored. Restore it from History.",
+        "undoKeep": "Keep it",
+        "undoNewer": "v{{version}} was saved after this revision. Undo restores the version the revision started from, so it would also remove the changes saved since.",
+        "undoing": "Restoring the previous version…",
+        "undone": "Undone: the previous version is restored as a new version."
+      },
+      "close": "Close",
+      "failed": "Revise from comments failed. Please try again.",
+      "filterAddressed": "Addressed",
+      "hint": "Suggests changes to the parts the answered or resolved comments are about, from the comments and the document's evidence",
+      "noThreads": "Reply to a comment or resolve it first.",
+      "saveFirst": "Save or discard the accepted changes first.",
+      "proposal": {
+        "accept": "Accept",
+        "acceptAll": "Accept all",
+        "acceptNamed": "Accept change {{position}}",
+        "added": "Added",
+        "answers": "Answers:",
+        "change": "Change {{position}}",
+        "deleted": "(the passage is removed)",
+        "dropped_one": "{{count, number}} suggestion was left out: its passage is not in the text.",
+        "dropped_other": "{{count, number}} suggestions were left out: their passages are not in the text.",
+        "intro": "Accept or reject each change. Accepted changes go into your draft; Save makes them a new version.",
+        "listLabel": "Suggested changes",
+        "markFailed": "Saved, but the comments could not be marked as addressed. Please try again later.",
+        "markPartial": "Saved, but some comments have reached their limit of addressed marks and could not be marked; the others were. Start a new comment for those.",
+        "marked_one": "Saved: {{count, number}} comment is marked as addressed in v{{version}}.",
+        "marked_other": "Saved: {{count, number}} comments are marked as addressed in v{{version}}.",
+        "none": "No change could be suggested from these comments. The recommendations say what to do instead.",
+        "reject": "Reject",
+        "rejectAll": "Reject all",
+        "rejectNamed": "Reject change {{position}}",
+        "removed": "Removed",
+        "saveNote": "Accepted changes are in your draft. Save to make them a new version.",
+        "state": {
+          "accepted": "Accepted",
+          "addressed": "Saved",
+          "outOfDate": "Out of date: the passage has changed",
+          "rejected": "Rejected"
+        },
+        "status_one": "{{count, number}} change suggested.",
+        "status_other": "{{count, number}} changes suggested.",
+        "title": "Suggested changes"
+      },
+      "refused": {
+        "explain": "Nothing was saved: your changes are still here. Save them as your own edit instead.",
+        "fallback": "This save could not be recorded as a revision.",
+        "saveAsOwn": "Save as my own edit"
+      },
+      "recommendations": {
+        "listLabel": "Recommendations",
+        "status_one": "{{count, number}} recommendation. Nothing in the document was changed.",
+        "status_other": "{{count, number}} recommendations. Nothing in the document was changed.",
+        "title": "Recommendations from the comments",
+        "why": "Your way of working with AI asks for recommendations only: the AI does not write this document for you."
+      },
+      "reviewAgain": "Ask personas to review again",
+      "running": "Revising from comments…",
+      "showThread": "Show the comment: {{label}}",
+      "threadGone": "(comment deleted)"
+    }
+  },
+  "focusGroups": {
+    "intro": "Put 2 to 6 of this project’s personas in one panel and give them a topic. In round 1 each answers on its own; from round 2 each reads the others’ points, anonymised, after one follow-up from the moderator, and agrees, disagrees or builds on them. Every answer cites real reviews from the persona’s evidence, and a synthesis ends it. It runs in the assistant.",
+    "needPersonas_one": "A focus group needs at least {{count, number}} personas. Generate or add personas on the Personas tab first.",
+    "needPersonas_other": "A focus group needs at least {{count, number}} personas. Generate or add personas on the Personas tab first.",
+    "newGroup": "New focus group",
+    "personas_one": "Personas: {{count, number}} chosen, at most {{max, number}}",
+    "personas_other": "Personas: {{count, number}} chosen, at most {{max, number}}",
+    "topic": "Topic",
+    "topicHint": "What should the personas discuss? This is the first message of the conversation.",
+    "rounds": "Rounds",
+    "roundCount_one": "{{count, number}} round",
+    "roundCount_other": "{{count, number}} rounds",
+    "roundsHint": "Round 1 is independent, so no answer is anchored on another. From round 2 each persona reads the others’ points, anonymised, after one follow-up from the moderator.",
+    "documents": "Project documents every persona reads (at most {{max, number}})",
+    "library": "Documents Library items every persona reads (at most {{max, number}})",
+    "cost": "About {{calls, number}} model calls on the assistant’s model, roughly {{input, number}} input and {{output, number}} output tokens.",
+    "synthetic": "Every statement is synthetic and nothing becomes feedback; each persona cites real reviews you can open.",
+    "start": "Start focus group",
+    "saved": "Saved focus groups",
+    "noneSaved": "No saved focus group yet. Save one from its synthesis card in the assistant."
+  },
+  "validation": {
+    "intro": "Validate is the methodology's last step: test the prototype against the PRD's success criteria, first with your personas (synthetic), then with real testers inside the prototype, and decide from what real testers say.",
+    "noPrototype": "This project has no prototype yet: set the criteria now, and build one to test.",
+    "readOnly": "Only the project's editors can open the validation: its results quote what testers typed.",
+    "loadFailed": "Could not load the validation. Try again.",
+    "criteria": {
+      "title": "1. Success criteria",
+      "hint": "Each criterion is a statement testers rate from 1 to 5. It is met when real testers' average reaches its target (4 of 5 when you set none) from at least 5 answers.",
+      "text": "Criterion {{number}}",
+      "target": "Target of 5",
+      "add": "Add a criterion",
+      "remove": "Remove criterion {{number}}",
+      "save": "Save criteria",
+      "fromPrd": "Read them from the PRD",
+      "reading": "Reading the PRD…",
+      "replaceConfirm": "Replace the saved criteria with the ones read from the PRD?"
+    },
+    "plan": {
+      "title": "2. Validation plan",
+      "hint": "An interview guide of neutral questions per criterion, with a probe for each persona, and a test script of tasks to try on the prototype. One AI call, or write it yourself.",
+      "ai": "Write the plan with AI",
+      "blank": "Write it myself",
+      "writing": "Writing the plan…",
+      "open": "Open the plan"
+    },
+    "card": {
+      "title": "3. Real testers",
+      "hint": "The prototype shows testers a \"Tell us how it went\" card: for each task \"Could you do this?\", how easy it was, a rating for each criterion and what was missing. Their answers are customer feedback; pins stay pins.",
+      "task": "Task {{number}}",
+      "addTask": "Add a task",
+      "removeTask": "Remove task {{number}}",
+      "open": "Show the card in the prototype",
+      "save": "Save the card",
+      "live": "The card is live on the prototype's own feedback form (revision {{revision, number}}).",
+      "closed": "The card is saved but not shown.",
+      "stale": "The criteria or tasks changed since the card was saved: save it again.",
+      "newerVersion": "A newer version of the prototype shows no card: save the card to move it there (it closes on this version).",
+      "oldWidget": "This prototype version was made before the card existed, so its widget cannot show it: save its walkthrough or build it again, then save the card."
+    },
+    "synthetic": {
+      "title": "Synthetic run with personas",
+      "label": "Synthetic",
+      "hint": "Personas try the test script on the prototype's screens. Synthetic: never testers' answers, and never counted towards a criterion being met.",
+      "run": "Run with personas",
+      "running": "The personas are trying the prototype…",
+      "lastRun": "Last run on {{date}} with {{personas, number}} personas."
+    },
+    "results": {
+      "title": "Results",
+      "responses": "Real tester responses: {{n, number}}",
+      "criterion": "Criterion",
+      "target": "Target",
+      "real": "Real testers",
+      "status": "Status",
+      "personas": "Personas",
+      "average": "{{average}} of 5 ({{n, number}})",
+      "noAnswers": "No answers yet",
+      "met": "Met",
+      "not_met": "Not met",
+      "not_enough_data": "Not enough data",
+      "task": "Tasks",
+      "rate": "{{percent}}% could ({{n, number}})",
+      "personasDone": "{{completed, number}} of {{total, number}} personas completed it",
+      "ces": "Ease (CES): {{average}} of 7 from {{n, number}} testers",
+      "missing": "What was missing?",
+      "noMissing": "No answers yet."
+    },
+    "report": {
+      "title": "4. Report and decision",
+      "hint": "The report judges each criterion on real testers only, with the synthetic run beside it, then offers the decision prefilled. One AI call for its summary.",
+      "write": "Write the report",
+      "writing": "Writing the report…",
+      "open": "Open the report",
+      "decide": "Create decision"
+    }
+  },
+  "voice": {
+    "talk": "Talk",
+    "talkTo": "Talk to {{name}} by voice",
+    "consent": {
+      "title": "Talk to {{name}}",
+      "transcript": "The conversation's transcript is kept as a document of this project. The audio is never stored.",
+      "synthetic": "{{name}} speaks with a synthetic voice: an AI persona built from real customer reviews, not a customer. What it says is a hypothesis to test, never feedback.",
+      "budget": "Voice minutes left this month: {{minutes}}. One session lasts at most {{session}} min and costs about {{cost}} a minute.",
+      "sessionsToday": "Sessions you can still start today: {{left}}",
+      "language": "Voice does not speak your interface language yet. Speak {{supported}} and the persona follows you.",
+      "headphones": "Use headphones so the persona does not hear itself.",
+      "agree": "I understand, and I agree that the transcript is kept",
+      "start": "Start talking",
+      "starting": "Starting…",
+      "cancel": "Cancel",
+      "loading": "Checking the voice minutes left…",
+      "loadFailed": "Could not check whether voice is available. Try again.",
+      "off": "Voice is not turned on in this deployment.",
+      "noMinutes": "This month's voice minutes are used up.",
+      "noSessions": "You have used all of today's voice sessions.",
+      "errors": {
+        "microphone": "The microphone could not be used. Allow it for this site in your browser, then try again.",
+        "rateLimited": "Several sessions were started in the last minute. Wait a moment, then try again.",
+        "dailyLimit": "You have used all of today's voice sessions.",
+        "busy": "Voice is busy: too many conversations are live. Try again in a few minutes.",
+        "budgetExhausted": "This month's voice minutes are used up.",
+        "voiceOff": "Voice is not turned on in this deployment.",
+        "generic": "The session could not start. Try again."
+      }
+    },
+    "session": {
+      "title": "Talking with {{name}}",
+      "synthetic": "Synthetic voice",
+      "syntheticNote": "An AI persona speaking from real reviews, not a customer. Nothing it says becomes feedback, and the audio is never stored.",
+      "connecting": "Connecting…",
+      "live": "Live: speak whenever you like, and interrupt the persona at any time.",
+      "ending": "Ending the session…",
+      "you": "You",
+      "interrupted": "interrupted",
+      "captions": "Live captions",
+      "noCaptions": "The captions of both sides appear here.",
+      "micLevel": "Microphone level",
+      "time": "Time:",
+      "cost": "Cost so far:",
+      "minutesLeft": "Minutes left this month:",
+      "end": "End",
+      "close": "Close",
+      "notice": {
+        "timeAlmostUp": "One minute left in this session.",
+        "budgetAlmostUp": "This month's voice minutes are nearly used up.",
+        "wrappingUp": "Time is up: the persona is saying goodbye."
+      },
+      "ended": {
+        "byPerson": "You ended the session.",
+        "sessionLimit": "The session reached its time limit.",
+        "costLimit": "This session reached its cost limit.",
+        "budget": "This month's voice minutes are used up.",
+        "busy": "Voice is busy right now. Try again in a few minutes.",
+        "error": "The session stopped because of an error.",
+        "disconnected": "The connection was lost.",
+        "refused": "The session link had expired or was already used. Start a new session."
+      },
+      "filing": "Filing the transcript…",
+      "filed": "The transcript is saved as a document of this project.",
+      "filedFailed": "The transcript could not be filed.",
+      "endFailed": "The end of the session could not be recorded, so the transcript was not filed.",
+      "openTranscript": "Open transcript",
+      "saveToLibrary": "Save to Library",
+      "savingToLibrary": "Saving to the Library…",
+      "savedToLibrary": "Saved to the Library.",
+      "savedToLibraryUnlinked": "Saved to the Library, not linked to this project: a workspace's library can't link projects yet.",
+      "libraryFailed": "It could not be saved to the Library."
+    },
+    "product": {
+      "consent": {
+        "title": "Talk it through",
+        "transcript": "The conversation's transcript is saved as a source of this project, with personal data in your answers redacted. The audio is never stored.",
+        "interviewer": "An AI interviewer asks the questions out loud, and you answer for your product. It is an AI, not a person.",
+        "language": "Voice does not speak your interface language yet. Speak {{supported}} and the interviewer follows you.",
+        "headphones": "Use headphones so the interviewer does not hear itself.",
+        "sourcesFull": "This project already holds 20 sources, the most it can, so the interview could not be saved as one. Delete a source first, then talk it through."
+      },
+      "session": {
+        "title": "Product interview",
+        "badge": "AI interviewer",
+        "note": "An AI asks the questions. Your answers become a source of this project; the audio is never stored.",
+        "interviewer": "Interviewer",
+        "saving": "Saving your answers as a source…",
+        "saved": "Your answers are saved as a source of this project. Extract again to use them.",
+        "savedOverCap": "Your answers are saved as a source of this project. Sources were added during the interview, so the project now holds more than 20: delete one before you add another.",
+        "nothingSaved": "Nothing was said, so nothing was saved.",
+        "savedFailed": "Your answers could not be saved."
+      }
+    }
   }
 }

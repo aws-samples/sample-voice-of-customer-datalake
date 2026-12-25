@@ -6,25 +6,16 @@
     "personaMessage": "このペルソナを削除してもよろしいですか? この操作は取り消せません。",
     "personaTitle": "ペルソナを削除しますか?"
   },
-  "documentModal": {
-    "cancel": "キャンセル",
-    "conflict": "この間に、誰かがこのドキュメントの新しいバージョンを保存しました。",
-    "conflictReload": "最新を読み込む",
-    "conflictSaveAnyway": "自分の変更をそのまま保存",
-    "contentLabel": "コンテンツ (Markdown)",
-    "contentPlaceholder": "ドキュメントをMarkdownで作成...",
-    "create": "作成",
-    "createDocument": "ドキュメントを作成",
-    "creating": "作成中...",
-    "editDocument": "ドキュメントを編集",
-    "preview": "プレビュー",
-    "saveChanges": "変更を保存",
-    "saving": "保存中...",
-    "titleLabel": "タイトル",
-    "titlePlaceholder": "ドキュメントのタイトル..."
-  },
   "documents": {
+    "syntheticNotice": "合成ペルソナによるフォーカスグループです。発言は検証すべき仮説であり、顧客フィードバックやエビデンスではありません。実在するのは引用されたレビューだけです。",
     "deleteDocument": "ドキュメントを削除",
+    "card": {
+      "more": "その他の操作",
+      "menu": "「{{title}}」の操作",
+      "open": "開く",
+      "renameFailed": "新しい名前を保存できませんでした。もう一度お試しください。",
+      "renameConflict": "その間にドキュメントが変更されたため、新しい名前は保存されませんでした。もう一度お試しください。"
+    },
     "derivation": {
       "builtFrom": "作成元",
       "feedbackUsed_one": "フィードバック{{count, number}}件を使用",
@@ -51,8 +42,27 @@
       "visualsUsed_one": "ビジュアル{{count, number}}件を使用",
       "visualsUsed_other": "ビジュアル{{count, number}}件を使用"
     },
-    "editDocument": "ドキュメントを編集",
     "newDocument": "新規ドキュメント",
+    "sections": {
+      "label": "ドキュメントのセクション",
+      "prd": "PRD",
+      "prfaq": "PR/FAQ",
+      "prototypes": "プロトタイプ",
+      "documents": "ドキュメント",
+      "toggle_one": "{{name}}、ドキュメント{{count, number}}件",
+      "toggle_other": "{{name}}、ドキュメント{{count, number}}件",
+      "new": "新規",
+      "newPrd": "新規PRD",
+      "newPrfaq": "新規PR/FAQ",
+      "newPrototype": "新規プロトタイプ",
+      "newBlank": "白紙",
+      "newBlankHint": "アウトラインだけの空の{{type}}。ページ上で名前を付けて書きます。",
+      "newWizard": "ウィザードで作成",
+      "newWizardHint": "先にエビデンスを選び、ガイド付きの質問に答えます。",
+      "newBuild": "プロトタイプを作成",
+      "newBuildHint": "作成の元になるものを選ぶと、バックグラウンドで作成されます。",
+      "newBlankDocumentHint": "空のドキュメント: 名前を付けて、ページ上で書きます。"
+    },
     "noDocuments": "ドキュメントなし",
     "ordinal": "{{total, number}} 件中 {{ordinal}} 件目",
     "versions": {
@@ -61,6 +71,8 @@
       "label": "v{{n}}",
       "current": "現在",
       "edited": "編集済み",
+      "revised": "コメントをもとに改訂",
+      "revisedWith": "コメントをもとに改訂 · {{model}}",
       "restoredFrom": "v{{n}} から復元",
       "open": "開く",
       "openNamed": "{{label}} を開く",
@@ -109,6 +121,9 @@
       "feedbackPlaceholder": "例: これを管理者ダッシュボード画面に変えて — エンドユーザー画面の代わりに承認、ユーザー管理、指標を表示して。",
       "feedbackRebased": "このプロトタイプのもとになった文書が存在しないため、改訂ではその種類の最新の文書を使用します。",
       "feedbackSubmit": "再生成",
+      "backTo": "v{{n}} に戻す",
+      "restoreThis": "v{{n}} を復元",
+      "backHint": "v{{n}} を最新バージョンとして保存し直します。何も削除されません。",
       "feedbackTitle": "フィードバックを与えてこのプロトタイプを再生成",
       "needsDocs": "プロトタイプ作成を有効にするには、まず PRD または PR/FAQ を作成してください",
       "previewLabel": "ライブプレビュー",
@@ -123,7 +138,62 @@
       "visuals": "ビジュアルモックアップ ({{total, number}})",
       "visualsFailed": "{{total, number}} 件は処理に失敗しました — 再アップロードしてください",
       "visualsLimit": "1 回のビルドで最大 {{max, number}} 件のモックアップ",
-      "visualsNotReady": "{{total, number}} 件は処理中です"
+      "visualsNotReady": "{{total, number}} 件は処理中です",
+      "draft": {
+        "heading": "下書きの準備ができました：プレビューに適用済み、未保存",
+        "previewHeading": "下書きのプレビュー",
+        "previewLabel": "プレビュー",
+        "showDraft": "下書き",
+        "showCurrent": "現在",
+        "instructionLabel": "指示：",
+        "summaryLabel": "変更点",
+        "stale": "この下書きの作成後にプロトタイプが変更されました：最新バージョンでもう一度依頼してください",
+        "apply": "v{{n}} として適用",
+        "discard": "破棄",
+        "applyFailed": "下書きを適用できませんでした。もう一度お試しください。",
+        "discardFailed": "下書きを破棄できませんでした。もう一度お試しください。",
+        "noPreview": "この下書きのプレビューはここでは利用できません。",
+        "frameTitle": "{{title}}（下書き）",
+        "outcomesLabel": "項目ごと",
+        "done": "対応済み",
+        "notDone": "未対応",
+        "outcomeItem": "{{screen}}：「{{text}}」",
+        "outcomePin": "ピン {{n}}",
+        "noScreen": "（画面なし）",
+        "withheld_one": "選択したピン {{count, number}} 件を保留しました（指示のようなテキスト）：AI には送信していません",
+        "withheld_other": "選択したピン {{count, number}} 件を保留しました（指示のようなテキスト）：AI には送信していません",
+        "incorporationResult": "v{{version}} として適用しました：{{marked}}、{{replied}}。",
+        "markedCount_one": "{{count, number}} 件のピンを反映済みにしました",
+        "markedCount_other": "{{count, number}} 件のピンを反映済みにしました",
+        "repliedCount_one": "{{count, number}} 件の AI の理由を返信として投稿しました",
+        "repliedCount_other": "{{count, number}} 件の AI の理由を返信として投稿しました",
+        "notWritten": "書き込めませんでした：{{place}}：{{reason}}",
+        "dismissResult": "閉じる",
+        "notWrittenReason": {
+          "pin_gone": "ピンがもう存在しません",
+          "already_addressed": "すでに対応済みになっていました",
+          "already_resolved": "すでに解決済みでした",
+          "thread_full": "スレッドがいっぱいです（返信 50 件）",
+          "note_withheld": "理由が指示のように読めたため、投稿しませんでした",
+          "other": "書き込めませんでした",
+          "reopened": "その後、編集者が再オープンしました"
+        },
+        "incorporationResultNoVersion": "適用しました：{{marked}}、{{replied}}。"
+      },
+      "menu": "プロトタイプ",
+      "actionsLabel": "プロトタイプの操作",
+      "menubarLabel": "プロトタイプのメニュー",
+      "toolbarLabel": "プロトタイプのツール",
+      "assistantHint": "アシスタントを開き、このプロトタイプの下書きを提案させます。",
+      "openNewTabHint": "プロトタイプを単独で新しいタブに開きます。",
+      "downloadHtmlHint": "プロトタイプを 1 つの HTML ファイルとして保存します。",
+      "pinsHint": "このバージョンにテスターが付けたピンを、プレビューの横に表示します。",
+      "walkthroughHint": "ウォークスルーの手順をプレビューの横で編集します。",
+      "showWalkthroughHint": "プレビューでウォークスルーを最初の手順から再生します。",
+      "assistant": {
+        "button": "アシスタントで編集",
+        "prompt": "このプロトタイプを変更してください："
+      }
     },
     "revision": {
       "feedback": "フィードバック: {{feedback}}",
@@ -147,8 +217,30 @@
       "noEvidence": "顧客の根拠を引用していません。",
       "documentsSkipped_one": "選択した参照ドキュメント {{count, number}} 件が除外されました(最初の {{cap, number}} 件のみ読み込まれます)。",
       "documentsSkipped_other": "選択した参照ドキュメント {{count, number}} 件が除外されました(最初の {{cap, number}} 件のみ読み込まれます)。",
-      "handWritten": "手書きの文書です。まだ顧客フィードバックを引用していません。"
-    }
+      "handWritten": "手書きの文書です。まだ顧客フィードバックを引用していません。",
+      "missingPrototype": "プロトタイプなしで作成: プロジェクトにプロトタイプがありませんでした。"
+    },
+    "blank": {
+      "untitled": {
+        "custom": "無題のドキュメント",
+        "prd": "無題のPRD",
+        "prfaq": "無題のPR/FAQ"
+      },
+      "numbered": "{{title}} {{n}}",
+      "nameRequired": "先に名前を付けてください。",
+      "nameTaken": "このプロジェクトには「{{title}}」という{{type}}がすでにあります。この名前ではそのバージョンが増えるだけです。別の名前を選んでください。",
+      "createFailed": "{{type}}を作成できませんでした。もう一度お試しください。",
+      "createDocumentFailed": "ドキュメントを作成できませんでした。もう一度お試しください。",
+      "draftLabel": "新規{{type}}",
+      "handWritten": "手書き",
+      "nameHint": "{{type}}に名前を付け、Enterキーを押して書き始めます。名前はすべてのバージョンで共通のため、{{type}}の作成後は変更できません。",
+      "creating": "作成中…",
+      "startWriting": "書き始める",
+      "cancel": "キャンセル",
+      "outlineNote": "{{type}}はここにアウトライン付きで開き、そのまま書き込めます。"
+    },
+    "syntheticRunNotice": "合成の検証実行: ペルソナがプロトタイプの画面を試しました。その判定は実際のテスターで確かめる仮説であり、顧客フィードバックではなく、基準の達成には一切数えられません。",
+    "interviewSyntheticNotice": "合成ペルソナとの音声インタビューです。回答は検証すべき仮説であり、顧客フィードバックやエビデンスではありません。実在するのは引用されたレビューだけで、音声は保存されていません。"
   },
   "imageErrors": {
     "tooLarge": "{{name}} は縮小してもまだサイズが大きすぎます。より小さいスクリーンショットを使うか、切り取ってください。",
@@ -228,7 +320,9 @@
       "generateProductReport": "製品レポート生成",
       "importPersona": "ペルソナインポート",
       "mergeDocuments": "ドキュメントマージ",
-      "research": "リサーチ"
+      "research": "リサーチ",
+      "draftPrototype": "プロトタイプの下書き",
+      "extractProductDescription": "製品の説明の抽出"
     }
   },
   "notFound": {
@@ -246,7 +340,8 @@
       "documentsNeedContext": "ペルソナやリサーチがあると、これらの文書はより充実します。",
       "researchNeedsPersonas": "先にペルソナを生成すると、リサーチをペルソナに基づけられます。",
       "documentsNeedPersonas": "先にペルソナを生成してください。方法論では PR/FAQ と PRD をペルソナに基づいて書きます。",
-      "prdNeedsPrfaq": "PRD の前に PR/FAQ を書いてください。方法論では PR/FAQ を読み込みます。"
+      "prdNeedsPrfaq": "PRD の前に PR/FAQ を書いてください。方法論では PR/FAQ を読み込みます。",
+      "validationSkipped": "プロトタイプを検証せずに決定が下されました。"
     },
     "needAtLeast2Docs": "最低 2 つのドキュメントが必要です",
     "nextStep": {
@@ -254,7 +349,8 @@
       "personas": "フィードバックからペルソナを生成します。",
       "product": "製品またはサービスを記述します。",
       "prototype": "ドキュメントからクリック可能なプロトタイプを作成します。",
-      "research": "リサーチを実行します（ペルソナで根拠づけられます）。"
+      "research": "リサーチを実行します（ペルソナで根拠づけられます）。",
+      "validate": "プロトタイプを成功基準に照らして検証しましょう。"
     },
     "nextStepLabel": "次のステップ:",
     "openProductTool": "開く",
@@ -277,8 +373,13 @@
       "prototypes": "作成されたプロトタイプ: {{total, number}}",
       "prototypesNone": "まだありません",
       "research": "リサーチ文書: {{total, number}}",
-      "researchNone": "未実行"
-    }
+      "researchNone": "未実行",
+      "validation": "検証ドキュメント: {{total, number}}",
+      "validationNone": "まだ検証していません"
+    },
+    "validate": "検証",
+    "validateDesc": "PRD の成功基準に照らしてプロトタイプを、ペルソナと実際のテスターで検証します",
+    "openValidation": "検証を開く"
   },
   "personaEdit": {
     "ageRange": "年齢層",
@@ -314,9 +415,27 @@
     "workarounds": "対処法（1 行に 1 つ）",
     "workaroundsPlaceholder": "現在の対応方法...",
     "locationPlaceholder": "都市部、日本",
-    "occupationPlaceholder": "プロダクトマネージャー"
+    "occupationPlaceholder": "プロダクトマネージャー",
+    "voice": "このペルソナと話すときの声",
+    "voiceDefault": "既定 (このペルソナ用に選択)",
+    "voiceHelp": "既定の声は、ペルソナの生成時に設定された性別に従います。名前から推測された性別には従いません。Tiffany と Matthew は対応するすべての言語を話し、ほかの声はそれぞれの言語を話します。",
+    "voiceOption": "{{name}} ({{gender}}、{{speaks}})",
+    "voiceFeminine": "女性",
+    "voiceMasculine": "男性",
+    "voiceEveryLanguage": "すべての言語"
   },
   "personas": {
+    "evidence": {
+      "new_one": "{{date}}以降に一致する新しいレビューが{{count, number}}件",
+      "new_other": "{{date}}以降に一致する新しいレビューが{{count, number}}件",
+      "atLeastNew_one": "{{date}}以降に一致する新しいレビューが{{count, number}}件以上",
+      "atLeastNew_other": "{{date}}以降に一致する新しいレビューが{{count, number}}件以上",
+      "upToDate": "{{date}}以降、一致する新しいレビューはありません",
+      "refresh": "エビデンスを更新",
+      "added_one": "エビデンスにレビューを{{count, number}}件追加しました",
+      "added_other": "エビデンスにレビューを{{count, number}}件追加しました",
+      "refreshFailed": "エビデンスを更新できませんでした。もう一度お試しください。"
+    },
     "addNote": "ノートを追加",
     "addResearchNotes": "リサーチノートを追加",
     "addResearchNotesDesc": "このペルソナに関する観察、インサイト、仮説を記録してください",
@@ -344,6 +463,8 @@
     "regenerateAvatarConfirmMessage": "AI がこのペルソナの新しい画像を描き、現在の画像と置き換えます。数秒かかります。",
     "regeneratingAvatar": "新しいアバターを生成しています…",
     "regenerateAvatarFailed": "アバターを再生成できませんでした。もう一度お試しください。",
+    "avatarNotMade": "アバターを作成できませんでした。",
+    "avatarNotMadeRetry": "再生成",
     "promote": {
       "button": "会社に昇格",
       "done": "会社のペルソナライブラリにコピーしました。",
@@ -427,6 +548,7 @@
       "oneLiner": "一行説明",
       "problemSolved": "解決する課題",
       "productName": "製品名",
+      "productSummary": "製品でできること",
       "successMetrics": "成功指標",
       "targetUsers": "対象ユーザー"
     },
@@ -452,27 +574,6 @@
     },
     "subtitle": "ここの情報は、現在の製品コンテキストとして PRD・PR/FAQ の生成に自動的に注入されます。",
     "title": "製品／サービス説明",
-    "upload": {
-      "accepted": "PNG、JPEG、GIF、WebP は 3.5 MB まで · MD、TXT は 10 MB まで",
-      "delete": "ドキュメントを削除",
-      "dropZone": "ファイルをここにドロップ、スクリーンショットを貼り付け、またはクリックしてアップロード",
-      "empty": "まだドキュメントがありません。",
-      "errors": {
-        "tooLarge": "サイズ超過（>10 MB）: {{name}}",
-        "unsupportedType": "未対応の形式: {{name}}（{{type}}）。対応形式: {{accepted}}",
-        "uploadFailed": "{{name}}: アップロード失敗 — {{message}}"
-      },
-      "extractedChars_one": "{{count, number}} 文字を抽出済み",
-      "extractedChars_other": "{{count, number}} 文字を抽出済み",
-      "heading": "社内ドキュメント",
-      "hint": "画像とテキスト — 最大 20 件",
-      "loading": "読み込み中…",
-      "notYet": "PDF と Word（.docx）はまだ対応していません。",
-      "statusExtracting": "抽出中…",
-      "statusFailed": "失敗",
-      "statusReady": "準備完了",
-      "statusUploading": "アップロード中…"
-    },
     "assistant": {
       "button": "AI アシスタントで入力",
       "hint": "アシスタントが空欄の項目について 1 問ずつ質問し、最後にすべての回答を 1 枚のカードにまとめて承認を求めます。",
@@ -502,15 +603,190 @@
         "title": "メモ",
         "description": "PRD と PR/FAQ の作成者が知っておくべきその他の情報。"
       }
+    },
+    "sources": {
+      "title": "ソース",
+      "description": "抽出が製品の説明を作るために読むファイル、リンク、回答です。",
+      "hint": "最大 20 件",
+      "empty": "ドキュメント、画像、リンクを追加するか、いくつかの質問に答えてください。",
+      "emptyViewer": "ソースはまだありません。",
+      "answerQuestions": "質問に答える",
+      "dropZone": "ここにファイルをドロップ、スクリーンショットを貼り付け、またはクリックしてアップロード",
+      "accepted": "PDF、Word (.docx)、PowerPoint (.pptx) は 25 MB まで · MD、TXT は 10 MB まで · PNG、JPEG、GIF、WebP は 3.5 MB まで",
+      "loading": "読み込み中…",
+      "loadFailed": "ソースを読み込めませんでした。接続を確認して、もう一度お試しください。",
+      "typedAnswers": "入力した回答",
+      "voiceInterview": "音声インタビュー",
+      "status": {
+        "uploading": "アップロード中…",
+        "pending": "読み取り待ち",
+        "extracting": "読み取り中…",
+        "fetching": "取得中…",
+        "ready": "準備完了",
+        "failed": "失敗"
+      },
+      "chars_one": "{{count, number}} 文字を読み取り",
+      "chars_other": "{{count, number}} 文字を読み取り",
+      "pages_one": "{{count, number}} ページ",
+      "pages_other": "{{count, number}} ページ",
+      "cut": "読み取り上限で切り詰め",
+      "readByModel": "AI が読み取り",
+      "injection": "このテキストの一部は AI モデルへの指示のように読めます。データとしてのみ読まれ、従われることはありません。",
+      "retry": "再試行",
+      "refetch": "再取得",
+      "delete": "ソースを削除",
+      "link": {
+        "label": "リンクを追加",
+        "placeholder": "https://example.com/product",
+        "add": "リンクを追加",
+        "adding": "追加中…",
+        "invalid": "https:// で始まる公開ページのアドレスを入力してください。",
+        "tooLong": "リンクが 2,048 文字を超えています。"
+      },
+      "errors": {
+        "unsupportedType": "未対応の形式: {{name}} ({{type}})。対応形式: {{accepted}}",
+        "tooLarge": "大きすぎます ({{mb}} MB 超): {{name}}",
+        "uploadFailed": "{{name}}: {{message}}",
+        "linkFailed": "リンクを追加できませんでした: {{message}}",
+        "refreshFailed": "ソースを読み直せませんでした: {{message}}",
+        "deleteFailed": "ソースを削除できませんでした: {{message}}",
+        "tryAgain": "もう一度お試しください。"
+      }
+    },
+    "extract": {
+      "button": "製品の説明を抽出",
+      "running": "抽出中…",
+      "hint": "準備完了のソースをすべて読み、各フィールドの値をそのソースとともに提案します。承認するまで何も変わりません。",
+      "noReady": "ソースを追加し、準備完了になるまでお待ちください。",
+      "confirmTitle": "今すぐ抽出しますか?",
+      "confirmLeftOut_one": "{{count, number}} 件のソースがまだ読み取り中のため除外されます。今すぐ抽出しますか?",
+      "confirmLeftOut_other": "{{count, number}} 件のソースがまだ読み取り中のため除外されます。今すぐ抽出しますか?",
+      "confirm": "今すぐ抽出",
+      "steps": {
+        "queued": "開始待ち…",
+        "starting": "開始しています…",
+        "readingSources": "ソースを読んでいます…",
+        "thinking": "考えています ({{elapsed}})…",
+        "checkingCitations": "引用を確認しています…",
+        "saved": "提案を保存しました。仕上げています…"
+      },
+      "failed": {
+        "refused": "モデルがこれらのソースの読み取りを拒否しました。原因になった可能性のあるソースを削除して、もう一度お試しください。",
+        "timedOut": "抽出が 12 分を超えたため停止しました。ソースを減らすか短くしてもう一度試すか、xhigh で再試行してください。",
+        "cut": "回答の容量が足りませんでした。ソースを減らすか短くして、もう一度お試しください。",
+        "unreadable": "回答を読み取れませんでした。もう一度お試しください。",
+        "stale": "この抽出は進捗の報告を停止しました。もう一度お試しください。",
+        "generic": "抽出に失敗しました。もう一度お試しください。"
+      },
+      "tryAgain": "もう一度試す",
+      "retryXhigh": "xhigh で再試行",
+      "retryXhighHint": "推論の負荷を下げます。モデルの思考時間が短くなり、早く終わります。",
+      "errors": {
+        "noReadySources": "準備完了のソースがまだありません。ソースを追加するか、読み取りが終わるまでお待ちください。",
+        "busy": "このプロジェクトでは抽出がすでに実行中です。バックグラウンドジョブで確認してください。",
+        "busyStale": "停止した抽出は、開始から約16分後までこのプロジェクトを占有します。その後でもう一度お試しください。",
+        "rateLimited": "抽出が多すぎます。プロジェクトごとに 1 分 1 回・1 日 10 回、1 人あたり 1 日 20 回までです。後でもう一度お試しください。",
+        "generic": "抽出を開始できませんでした。もう一度お試しください。"
+      }
+    },
+    "review": {
+      "title": "提案された製品の説明",
+      "loadFailed": "抽出の提案を読み込めませんでした。接続を確認して、もう一度お試しください。",
+      "subtitle_one": "{{count, number}} 件のソースから、{{at}}。承認するまで何も書き込まれません。",
+      "subtitle_other": "{{count, number}} 件のソースから、{{at}}。承認するまで何も書き込まれません。",
+      "skipped_one": "{{count, number}} 件のソースが抽出の読み取り上限を超えたため除外されました: {{names}}",
+      "skipped_other": "{{count, number}} 件のソースが抽出の読み取り上限を超えたため除外されました: {{names}}",
+      "partlyApplied": "一部適用済み",
+      "groups": {
+        "proposed": "提案",
+        "conflict": "競合",
+        "gap": "不足",
+        "unchanged": "変更なし"
+      },
+      "current": "現在",
+      "proposed": "提案",
+      "empty": "(空)",
+      "by": {
+        "you": "あなたが入力",
+        "teammate": "チームメンバーが入力",
+        "extract": "抽出から",
+        "assistant": "AI アシスタントから"
+      },
+      "confidence": {
+        "high": "確度: 高",
+        "medium": "確度: 中",
+        "low": "確度: 低"
+      },
+      "noVerified": "確認済みのソースなし",
+      "accepted": "承認済み",
+      "changed": "抽出後に変更されました。「提案をすべて承認」では対象外になり、個別に承認すると新しい値を置き換えます。",
+      "citations": "引用",
+      "page": "{{page}} ページ",
+      "sourceDeleted": "ソースは削除済み",
+      "unverified": "この引用はソース内に見つかりませんでした。",
+      "editLabel": "{{field}} の提案値",
+      "select": "{{field}} を承認",
+      "gapNote": "これらのフィールドに答えたソースはありません。フォームの横の質問をご覧ください。",
+      "acceptSelected": "選択したものを承認",
+      "acceptAll": "提案をすべて承認",
+      "dismiss": "却下",
+      "readOnly": "このプロジェクトの編集者だけが提案を承認または却下できます。",
+      "result": {
+        "applied_one": "{{count, number}} 件のフィールドを適用しました。",
+        "applied_other": "{{count, number}} 件のフィールドを適用しました。",
+        "changed": "{{field}} は抽出後に変更されたため適用されませんでした。",
+        "personValue": "{{field}} には人が入力した値があるため置き換えられませんでした。",
+        "allChanged": "選択したすべてのフィールドが抽出後に変更されたため、何も適用されませんでした。各行に新しい値が表示されています。",
+        "closed": "この提案は新しい抽出に置き換えられたか、却下されました。新しい提案を得るには、もう一度抽出してください。",
+        "replaced": "この提案は、下の新しい提案に置き換えられました。",
+        "failed": "提案を承認できませんでした。もう一度お試しください。",
+        "dismissFailed": "提案を却下できませんでした。もう一度お試しください。"
+      },
+      "proposedBadge": "提案あり",
+      "proposedBadgeLabel": "提案あり: {{field}} の提案値を確認",
+      "newSources_one": "この抽出は準備完了のソース {{count, number}} 件を読んでいません。使うにはもう一度抽出してください。",
+      "newSources_other": "この抽出は準備完了のソース {{count, number}} 件を読んでいません。使うにはもう一度抽出してください。"
+    },
+    "gaps": {
+      "title": "質問",
+      "description": "ソースはこれらに答えていません。回答は新しいソースになります。その後もう一度抽出してください。",
+      "defaultDescription": "製品についていくつかの質問に答えてください。回答は抽出が読むソースになります。",
+      "type": "回答を入力",
+      "talk": "話して答える",
+      "chat": "AI チャットで答える",
+      "save": "回答を保存",
+      "saving": "保存中…",
+      "cancel": "キャンセル",
+      "saved": "回答はソースとして保存されました。",
+      "extractAgain": "もう一度抽出",
+      "errors": {
+        "save": "回答を保存できませんでした: {{message}}"
+      }
+    },
+    "questions": {
+      "productName": "製品またはサービスの名前は何ですか?",
+      "oneLiner": "一文で言うと、何を誰のためにしますか?",
+      "productSummary": "短い段落で、製品は何をし、人々はどのように使っていますか?",
+      "targetUsers": "対象となる顧客やユーザーは誰ですか?",
+      "problemSolved": "彼らのどんな問題を解決しますか?",
+      "currentState": "ライフサイクルのどの段階ですか: アイデア、MVP、ベータ、一般提供、成熟のいずれですか?",
+      "keyFeatures": "主な機能は何ですか?",
+      "differentiators": "顧客はどの競合や代替手段と比較し、何が違いますか?",
+      "successMetrics": "目標は何で、成功を示す指標はどれですか?",
+      "knownLimitations": "どんな制約や既知の制限がありますか?",
+      "nonGoals": "意図的に対象外としているもの (非目標) は何ですか?",
+      "freeFormNotes": "PRD と PR/FAQ の作成者が知っておくべきことは他にありますか?"
     }
   },
   "tabs": {
+    "focusGroups": "フォーカスグループ",
     "aiChat": "AIチャット",
     "documents": "ドキュメント",
     "overview": "概要",
     "personas": "ペルソナ",
     "product": "製品",
-    "label": "プロジェクトのセクション"
+    "label": "プロジェクトのセクション",
+    "validation": "検証"
   },
   "wizards": {
     "amazonQuestions": "Amazonの5つの顧客質問",
@@ -570,6 +846,9 @@
     "researchSuggest": "AI 提案",
     "researchSuggestEmpty": "提案なし — まずフィードバックを追加または収集してください。",
     "startFailed": "開始できませんでした。もう一度お試しください。",
+    "docNotStarted": "{{docType}} を開始できませんでした: {{reason}}",
+    "docNotStartedRetry": "{{docType}} を開始できませんでした。もう一度お試しください。",
+    "docStartedRunning": "{{docType}} は開始され、実行中です。もう一度生成すると、開始されていないものだけが開始されます。",
     "researchSuggesting": "提案を作成中…",
     "researchSuggestPick": "提案をタップして使用:",
     "researchSuggestTitle": "プロジェクトのフィードバックから調査の問いを AI に提案させる",
@@ -658,5 +937,273 @@
     "featureRequestLink": "リクエスト {{id}}",
     "erasedSummary_one": "引用されたレビューまたはボードのリクエスト{{count, number}}件が消去されました（法的根拠を記録済み）",
     "erasedSummary_other": "引用されたレビューまたはボードのリクエスト{{count, number}}件が消去されました（法的根拠を記録済み）"
+  },
+  "canvas": {
+    "revise": {
+      "addressedBy": {
+        "ai": "AI が改訂したバージョンで対応済み",
+        "user": "提案された変更から保存したバージョンで対応済み"
+      },
+      "addressedIn": "v{{version}} で対応済み",
+      "applied": {
+        "banner_one": "{{count, number}} 件のコメントをもとに v{{version}} として改訂しました",
+        "banner_other": "{{count, number}} 件のコメントをもとに v{{version}} として改訂しました",
+        "reviewAgain": "もう一度レビュー",
+        "status": "あなたの AI との働き方では AI が書けるため、改訂を新しいバージョンとして保存しました。元に戻すと前のバージョンを復元します。",
+        "undo": "元に戻す",
+        "undoAnyway": "それでも元に戻す",
+        "undoFailed": "前のバージョンを復元できませんでした。履歴から復元してください。",
+        "undoKeep": "このままにする",
+        "undoNewer": "この改訂の後に v{{version}} が保存されています。元に戻すと改訂の元になったバージョンを復元するため、その後に保存された変更も取り消されます。",
+        "undoing": "前のバージョンを復元しています…",
+        "undone": "元に戻しました。前のバージョンを新しいバージョンとして復元しました。"
+      },
+      "close": "閉じる",
+      "failed": "コメントをもとにした改訂に失敗しました。もう一度お試しください。",
+      "filterAddressed": "対応済み",
+      "hint": "返信済みまたは解決済みのコメントが指摘している箇所について、コメントとドキュメントの根拠をもとに変更を提案します",
+      "noThreads": "まずコメントに返信するか、解決してください。",
+      "saveFirst": "まず承認した変更を保存するか、破棄してください。",
+      "proposal": {
+        "accept": "承認",
+        "acceptAll": "すべて承認",
+        "acceptNamed": "変更 {{position}} を承認",
+        "added": "追加",
+        "answers": "対応するコメント:",
+        "change": "変更 {{position}}",
+        "deleted": "(この箇所は削除されます)",
+        "dropped_one": "{{count, number}} 件の提案を除外しました。該当する箇所が本文にありません。",
+        "dropped_other": "{{count, number}} 件の提案を除外しました。該当する箇所が本文にありません。",
+        "intro": "変更ごとに承認または却下してください。承認した変更は下書きに入り、保存すると新しいバージョンになります。",
+        "listLabel": "提案された変更",
+        "markFailed": "保存しましたが、コメントを対応済みにできませんでした。後でもう一度お試しください。",
+        "markPartial": "保存しましたが、一部のコメントは対応済みの記録が上限に達しているため対応済みにできませんでした。その他のコメントは対応済みになりました。それらには新しいコメントを作成してください。",
+        "marked_one": "保存しました。{{count, number}} 件のコメントを v{{version}} で対応済みにしました。",
+        "marked_other": "保存しました。{{count, number}} 件のコメントを v{{version}} で対応済みにしました。",
+        "none": "これらのコメントからは変更を提案できませんでした。代わりに何をすべきかは推奨事項を参照してください。",
+        "reject": "却下",
+        "rejectAll": "すべて却下",
+        "rejectNamed": "変更 {{position}} を却下",
+        "removed": "削除",
+        "saveNote": "承認した変更は下書きに入っています。保存すると新しいバージョンになります。",
+        "state": {
+          "accepted": "承認済み",
+          "addressed": "保存済み",
+          "outOfDate": "古い提案: 該当箇所が変更されています",
+          "rejected": "却下済み"
+        },
+        "status_one": "{{count, number}} 件の変更が提案されました。",
+        "status_other": "{{count, number}} 件の変更が提案されました。",
+        "title": "提案された変更"
+      },
+      "refused": {
+        "explain": "何も保存されていません。変更内容はそのまま残っています。代わりに自分の編集として保存してください。",
+        "fallback": "この保存は改訂として記録できませんでした。",
+        "saveAsOwn": "自分の編集として保存"
+      },
+      "recommendations": {
+        "listLabel": "推奨事項",
+        "status_one": "推奨事項 {{count, number}} 件。ドキュメントは何も変更されていません。",
+        "status_other": "推奨事項 {{count, number}} 件。ドキュメントは何も変更されていません。",
+        "title": "コメントからの推奨事項",
+        "why": "あなたの AI との働き方では推奨事項のみです。AI がこのドキュメントを代わりに書くことはありません。"
+      },
+      "reviewAgain": "ペルソナにもう一度レビューを依頼",
+      "running": "コメントをもとに改訂しています…",
+      "showThread": "コメントを表示: {{label}}",
+      "threadGone": "(コメントは削除されました)"
+    }
+  },
+  "focusGroups": {
+    "intro": "このプロジェクトのペルソナを2～6人パネルに集め、テーマを与えます。ラウンド1では各自が単独で答え、ラウンド2以降はモデレーターのフォローアップの後、他の参加者の論点（匿名化）を読んで、賛成・反対・補足をします。各回答はペルソナのエビデンスにある実際のレビューを引用し、最後にまとめが出ます。アシスタント内で実行されます。",
+    "needPersonas_one": "フォーカスグループには少なくとも{{count, number}}人のペルソナが必要です。先に「ペルソナ」タブでペルソナを生成または追加してください。",
+    "needPersonas_other": "フォーカスグループには少なくとも{{count, number}}人のペルソナが必要です。先に「ペルソナ」タブでペルソナを生成または追加してください。",
+    "newGroup": "新しいフォーカスグループ",
+    "personas_one": "ペルソナ：{{count, number}}人選択（最大{{max, number}}人）",
+    "personas_other": "ペルソナ：{{count, number}}人選択（最大{{max, number}}人）",
+    "topic": "テーマ",
+    "topicHint": "ペルソナに何を話し合ってほしいですか？これが会話の最初のメッセージになります。",
+    "rounds": "ラウンド",
+    "roundCount_one": "{{count, number}}ラウンド",
+    "roundCount_other": "{{count, number}}ラウンド",
+    "roundsHint": "ラウンド1は独立しているため、回答が他の回答に引きずられません。ラウンド2以降は、モデレーターのフォローアップの後、各ペルソナが他の参加者の論点を匿名で読みます。",
+    "documents": "各ペルソナが読むプロジェクトドキュメント（最大{{max, number}}件）",
+    "library": "各ペルソナが読むドキュメントライブラリの項目（最大{{max, number}}件）",
+    "cost": "アシスタントのモデルを約{{calls, number}}回呼び出し、入力トークン約{{input, number}}、出力トークン約{{output, number}}です。",
+    "synthetic": "すべての発言は合成であり、フィードバックにはなりません。各ペルソナは開いて確認できる実際のレビューを引用します。",
+    "start": "フォーカスグループを開始",
+    "saved": "保存済みのフォーカスグループ",
+    "noneSaved": "保存済みのフォーカスグループはまだありません。アシスタントのまとめカードから保存してください。"
+  },
+  "validation": {
+    "intro": "検証はメソドロジーの最後のステップです。PRD の成功基準に照らしてプロトタイプを、まずペルソナで(合成)、次にプロトタイプ内の実際のテスターで試し、実際のテスターの声をもとに決定します。",
+    "noPrototype": "このプロジェクトにはまだプロトタイプがありません。今のうちに基準を決め、テスト用に作成してください。",
+    "readOnly": "検証を開けるのはプロジェクトの編集者だけです。結果にはテスターが入力した内容が含まれます。",
+    "loadFailed": "検証を読み込めませんでした。もう一度お試しください。",
+    "criteria": {
+      "title": "1. 成功基準",
+      "hint": "各基準はテスターが 1 から 5 で評価する文です。5 件以上の回答で実際のテスターの平均が目標(未設定なら 5 段階中 4)に達すると達成です。",
+      "text": "基準 {{number}}",
+      "target": "目標 (5 段階)",
+      "add": "基準を追加",
+      "remove": "基準 {{number}} を削除",
+      "save": "基準を保存",
+      "fromPrd": "PRD から読み取る",
+      "reading": "PRD を読み取り中…",
+      "replaceConfirm": "保存済みの基準を PRD から読み取った基準に置き換えますか?"
+    },
+    "plan": {
+      "title": "2. 検証プラン",
+      "hint": "基準ごとの中立的な質問によるインタビューガイド(ペルソナごとの深掘り質問付き)と、プロトタイプで試すタスクのテストスクリプト。AI を 1 回呼び出すか、自分で書きます。",
+      "ai": "AI でプランを書く",
+      "blank": "自分で書く",
+      "writing": "プランを作成中…",
+      "open": "プランを開く"
+    },
+    "card": {
+      "title": "3. 実際のテスター",
+      "hint": "プロトタイプはテスターに「ご感想をお聞かせください」カードを表示します。タスクごとの「これはできましたか?」、やりやすさ、基準ごとの評価、足りなかったもの。回答は顧客フィードバックになり、ピンはピンのままです。",
+      "task": "タスク {{number}}",
+      "addTask": "タスクを追加",
+      "removeTask": "タスク {{number}} を削除",
+      "open": "プロトタイプにカードを表示する",
+      "save": "カードを保存",
+      "live": "カードはプロトタイプ自身のフィードバックフォームで公開中です(リビジョン {{revision, number}})。",
+      "closed": "カードは保存されていますが、表示されていません。",
+      "stale": "カードの保存後に基準またはタスクが変わりました。もう一度保存してください。",
+      "newerVersion": "プロトタイプの新しいバージョンにはカードが表示されません。カードを保存すると新しいバージョンに移ります（このバージョンでは閉じられます）。",
+      "oldWidget": "このプロトタイプのバージョンはカード導入前に作成されたため、ウィジェットでカードを表示できません。ウォークスルーを保存するか再作成してから、カードを保存してください。"
+    },
+    "synthetic": {
+      "title": "ペルソナによる合成実行",
+      "label": "合成",
+      "hint": "ペルソナがプロトタイプの画面でテストスクリプトを試します。合成: テスターの回答ではなく、基準の達成には一切数えられません。",
+      "run": "ペルソナで実行",
+      "running": "ペルソナがプロトタイプを試しています…",
+      "lastRun": "最終実行 {{date}}、ペルソナ {{personas, number}} 人。"
+    },
+    "results": {
+      "title": "結果",
+      "responses": "実際のテスターの回答: {{n, number}}",
+      "criterion": "基準",
+      "target": "目標",
+      "real": "実際のテスター",
+      "status": "状態",
+      "personas": "ペルソナ",
+      "average": "5 段階中 {{average}} ({{n, number}})",
+      "noAnswers": "まだ回答がありません",
+      "met": "達成",
+      "not_met": "未達成",
+      "not_enough_data": "データ不足",
+      "task": "タスク",
+      "rate": "{{percent}}% ができた ({{n, number}})",
+      "personasDone": "ペルソナ {{total, number}} 人中 {{completed, number}} 人が完了",
+      "ces": "やりやすさ (CES): テスター {{n, number}} 人で 7 段階中 {{average}}",
+      "missing": "足りなかったものは何ですか?",
+      "noMissing": "まだ回答がありません。"
+    },
+    "report": {
+      "title": "4. レポートと決定",
+      "hint": "レポートは各基準を実際のテスターのみで判定し、合成実行を横に並べ、入力済みの決定を提示します。要約のために AI を 1 回呼び出します。",
+      "write": "レポートを書く",
+      "writing": "レポートを作成中…",
+      "open": "レポートを開く",
+      "decide": "決定を作成"
+    }
+  },
+  "voice": {
+    "talk": "話す",
+    "talkTo": "{{name}} と音声で話す",
+    "consent": {
+      "title": "{{name}} と話す",
+      "transcript": "会話の文字起こしはこのプロジェクトのドキュメントとして保存されます。音声は一切保存されません。",
+      "synthetic": "{{name}} は合成音声で話します。実際の顧客レビューから作られた AI ペルソナであり、顧客本人ではありません。発言は検証すべき仮説であり、フィードバックにはなりません。",
+      "budget": "今月の残り音声時間: {{minutes}} 分。1 セッションは最長 {{session}} 分で、1 分あたり約 {{cost}} かかります。",
+      "sessionsToday": "今日あと開始できるセッション数: {{left}}",
+      "language": "音声機能はまだ表示言語に対応していません。{{supported}}で話すと、ペルソナも同じ言語で答えます。",
+      "headphones": "ペルソナが自分の声を拾わないよう、ヘッドホンを使ってください。",
+      "agree": "内容を理解し、文字起こしが保存されることに同意します",
+      "start": "会話を始める",
+      "starting": "開始しています…",
+      "cancel": "キャンセル",
+      "loading": "残りの音声時間を確認しています…",
+      "loadFailed": "音声機能を利用できるか確認できませんでした。もう一度お試しください。",
+      "off": "このデプロイでは音声機能が有効になっていません。",
+      "noMinutes": "今月の音声時間を使い切りました。",
+      "noSessions": "今日の音声セッションをすべて使いました。",
+      "errors": {
+        "microphone": "マイクを使用できませんでした。ブラウザーでこのサイトのマイクを許可してから、もう一度お試しください。",
+        "rateLimited": "直近 1 分間に複数のセッションが開始されました。少し待ってから、もう一度お試しください。",
+        "dailyLimit": "今日の音声セッションをすべて使いました。",
+        "busy": "音声機能が混み合っています。進行中の会話が多すぎます。数分後にもう一度お試しください。",
+        "budgetExhausted": "今月の音声時間を使い切りました。",
+        "voiceOff": "このデプロイでは音声機能が有効になっていません。",
+        "generic": "セッションを開始できませんでした。もう一度お試しください。"
+      }
+    },
+    "session": {
+      "title": "{{name}} と会話中",
+      "synthetic": "合成音声",
+      "syntheticNote": "実際のレビューをもとに話す AI ペルソナであり、顧客本人ではありません。発言はフィードバックにならず、音声は一切保存されません。",
+      "connecting": "接続しています…",
+      "live": "ライブ: いつでも話しかけ、ペルソナの話をいつでも遮ることができます。",
+      "ending": "セッションを終了しています…",
+      "you": "あなた",
+      "interrupted": "中断",
+      "captions": "ライブ字幕",
+      "noCaptions": "ここに双方の字幕が表示されます。",
+      "micLevel": "マイクの音量",
+      "time": "時間:",
+      "cost": "これまでの費用:",
+      "minutesLeft": "今月の残り時間 (分):",
+      "end": "終了",
+      "close": "閉じる",
+      "notice": {
+        "timeAlmostUp": "このセッションの残りは 1 分です。",
+        "budgetAlmostUp": "今月の音声時間がもうすぐなくなります。",
+        "wrappingUp": "時間になりました。ペルソナがお別れのあいさつをしています。"
+      },
+      "ended": {
+        "byPerson": "セッションを終了しました。",
+        "sessionLimit": "セッションが時間の上限に達しました。",
+        "costLimit": "このセッションはコストの上限に達しました。",
+        "budget": "今月の音声時間を使い切りました。",
+        "busy": "現在、音声機能が混み合っています。数分後にもう一度お試しください。",
+        "error": "エラーのためセッションが停止しました。",
+        "disconnected": "接続が切れました。",
+        "refused": "セッションのリンクの有効期限が切れたか、すでに使用されています。新しいセッションを開始してください。"
+      },
+      "filing": "文字起こしを保存しています…",
+      "filed": "文字起こしをこのプロジェクトのドキュメントとして保存しました。",
+      "filedFailed": "文字起こしを保存できませんでした。",
+      "endFailed": "セッションの終了を記録できなかったため、文字起こしは保存されていません。",
+      "openTranscript": "文字起こしを開く",
+      "saveToLibrary": "ライブラリに保存",
+      "savingToLibrary": "ライブラリに保存しています…",
+      "savedToLibrary": "ライブラリに保存しました。",
+      "savedToLibraryUnlinked": "ライブラリに保存しました。このプロジェクトにはリンクされていません。ワークスペースのライブラリはまだプロジェクトにリンクできません。",
+      "libraryFailed": "ライブラリに保存できませんでした。"
+    },
+    "product": {
+      "consent": {
+        "title": "話して答える",
+        "transcript": "会話の文字起こしは、回答に含まれる個人データを伏せたうえで、このプロジェクトのソースとして保存されます。音声は保存されません。",
+        "interviewer": "AI のインタビュアーが質問を読み上げ、あなたが自分の製品について答えます。相手は人ではなく AI です。",
+        "language": "音声機能はまだインターフェースの言語を話せません。{{supported}}で話すと、インタビュアーが合わせます。",
+        "headphones": "インタビュアーが自分の声を拾わないよう、ヘッドホンをお使いください。",
+        "sourcesFull": "このプロジェクトにはすでに上限の 20 件のソースがあるため、インタビューをソースとして保存できません。先にソースを 1 件削除してから話してください。"
+      },
+      "session": {
+        "title": "製品インタビュー",
+        "badge": "AI インタビュアー",
+        "note": "質問するのは AI です。回答はこのプロジェクトのソースになります。音声は保存されません。",
+        "interviewer": "インタビュアー",
+        "saving": "回答をソースとして保存しています…",
+        "saved": "回答はこのプロジェクトのソースとして保存されました。使うにはもう一度抽出してください。",
+        "savedOverCap": "回答はこのプロジェクトのソースとして保存されました。インタビュー中にソースが追加されたため、プロジェクトのソースは 20 件を超えています。次を追加する前に 1 件削除してください。",
+        "nothingSaved": "何も話されなかったため、何も保存されませんでした。",
+        "savedFailed": "回答を保存できませんでした。"
+      }
+    }
   }
 }

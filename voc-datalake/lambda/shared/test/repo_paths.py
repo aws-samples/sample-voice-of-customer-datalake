@@ -44,6 +44,16 @@ def cdk_model_allowlist_source() -> str:
     return (repo_root() / 'lib' / 'utils' / 'model-allowlist.ts').read_text(encoding='utf-8')
 
 
+def doc_paragraph(doc: str, opening: str) -> str:
+    """The one paragraph of the repository's ``docs/<doc>`` that starts with *opening* (its bold lead-in, usually):
+    the operator-facing half of a pin. Fails, naming both, unless exactly one does."""
+    text = (repo_root().parent / 'docs' / doc).read_text(encoding='utf-8')
+    paragraphs = [part for part in text.split('\n\n') if part.startswith(opening)]
+    if len(paragraphs) != 1:
+        raise AssertionError(f'docs/{doc} has {len(paragraphs)} paragraphs opening {opening!r}, not one')
+    return paragraphs[0]
+
+
 def load_module_from_path(module_name: str, path: Path) -> ModuleType:
     """Execute the Python file at *path* as a module named *module_name*.
 

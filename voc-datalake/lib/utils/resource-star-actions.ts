@@ -34,6 +34,7 @@ const NO_RESOURCE_TYPE = 'has no resource type in the Service Authorization Refe
 const COMPREHEND_DETECT = `Comprehend real-time detection without a custom endpoint ${NO_RESOURCE_TYPE}; stateless text analysis (processor, category reprocess, source PII policy)`;
 const SFN_LOG_DELIVERY = 'CloudWatch Logs vended log delivery: the Step Functions logging role CDK generates for a state machine with `logs` set; the Step Functions developer guide (cw-logs.html) documents these actions on "*" because log delivery APIs have no resource type';
 const SFN_TRACING = `X-Ray tracing for a state machine with \`tracingEnabled\` (CDK-generated); the action ${NO_RESOURCE_TYPE}`;
+const WEB_SEARCH = 'Amazon Bedrock web search for a Web Reviews target read with method bedrock_web_search: the web search IAM guide (security-web-search.html) grants search and cached fetch on "*" and documents aws:RequestedRegion as their condition key, which holds them to the one region every web search request goes to (WEB_SEARCH_REGION, us-east-1); ExternalWebAccess is never granted';
 const MODEL_AGREEMENT = `Bedrock model access provider (account-level agreement API); the action ${NO_RESOURCE_TYPE}`;
 /**
  * The API Gateway account role (api-gateway-logging-role.ts): API Gateway refuses it unless these are on "*". The
@@ -69,8 +70,8 @@ export const RESOURCE_STAR_ACTIONS: Readonly<Record<string, ResourceStarGrant>> 
   'xray:GetSamplingTargets': { reason: SFN_TRACING },
   'xray:PutTelemetryRecords': { reason: SFN_TRACING },
   'xray:PutTraceSegments': { reason: SFN_TRACING },
-  'logs:GetQueryResults': { reason: `System -> Logs diagnostics polls a Logs Insights query by id; the action ${NO_RESOURCE_TYPE} (StartQuery is scoped to named log groups)` },
-  'logs:StopQuery': { reason: `System -> Logs diagnostics stops its own Logs Insights query by id; the action ${NO_RESOURCE_TYPE}` },
+  'logs:GetQueryResults': { reason: `System -> Logs diagnostics and the cost rollup (voc-cost-rollup) poll a Logs Insights query by id; the action ${NO_RESOURCE_TYPE} (StartQuery is scoped to named log groups)` },
+  'logs:StopQuery': { reason: `System -> Logs diagnostics and the cost rollup (voc-cost-rollup) stop their own Logs Insights query by id; the action ${NO_RESOURCE_TYPE}` },
   'cloudwatch:GetMetricData': { reason: `Failure-queue ages for System -> Logs; the action ${NO_RESOURCE_TYPE}` },
   'kms:Decrypt': {
     reason: 'Failure-queue peek decrypts through SQS only: the queue keys live in two stacks and no key ARN crosses a stack, so the grant is "*" narrowed by kms:ViaService and the SQS encryption context',
@@ -83,8 +84,10 @@ export const RESOURCE_STAR_ACTIONS: Readonly<Record<string, ResourceStarGrant>> 
     reason: 'CDK-managed: the aws-s3-deployment BucketDeployment singleton handler polls the invalidation it created; same grant as CreateInvalidation',
   },
   'bedrock-agentcore:ConnectBrowserAutomationStream': {
-    reason: `AgentCore managed browser (web reviews, design capture); the action ${NO_RESOURCE_TYPE}. Start/StopBrowserSession are scoped to aws.browser.v1`,
+    reason: `AgentCore browser sessions (web reviews, design capture); the action ${NO_RESOURCE_TYPE}. Start/StopBrowserSession are scoped to the one browser each role drives (the deployment's Web Bot Auth browser, or aws.browser.v1)`,
   },
+  'bedrock-websearch:InvokeSearch': { reason: WEB_SEARCH, requiredConditionKeys: ['aws:RequestedRegion'] },
+  'bedrock-websearch:InvokeFetch': { reason: WEB_SEARCH, requiredConditionKeys: ['aws:RequestedRegion'] },
   'servicequotas:ListServiceQuotas': { reason: `Read-only Bedrock quota listing for the Settings model test and capacity views; the action ${NO_RESOURCE_TYPE}` },
   'aws-marketplace:ViewSubscriptions': { reason: `Bedrock model EULA check; the action ${NO_RESOURCE_TYPE}` },
   'aws-marketplace:Subscribe': {
@@ -94,6 +97,18 @@ export const RESOURCE_STAR_ACTIONS: Readonly<Record<string, ResourceStarGrant>> 
   'bedrock:ListFoundationModelAgreementOffers': { reason: MODEL_AGREEMENT },
   'bedrock:CreateFoundationModelAgreement': { reason: MODEL_AGREEMENT },
   'bedrock:PutUseCaseForModelAccess': { reason: MODEL_AGREEMENT },
+  // (7.614.00) The Bedrock data retention resource's role alone (lib/stacks/engineering-fable-retention.ts).
+  'bedrock:GetAccountDataRetention': { reason: `The account's Bedrock data retention mode in the region, read by the Fable 5.2 retention resource; the action ${NO_RESOURCE_TYPE}` },
+  'bedrock:PutAccountDataRetention': {
+    reason: `The Fable 5.2 retention resource sets aws_review from a lower mode; the action ${NO_RESOURCE_TYPE}, and no condition key on the requested mode is verified, so its handler refuses any other mode before the call`,
+  },
+  // (7.617.00) The Fable price resource's role alone (lib/stacks/engineering-fable-price.ts), held to the Price List
+  // Query API's us-east-1 endpoint it calls.
+  'pricing:GetProducts': {
+    reason: 'Fable 5.2\'s public list price, read from the AWS Price List at deploy by the Fable price resource; the '
+      + `action ${NO_RESOURCE_TYPE}`,
+    requiredConditionKeys: ['aws:RequestedRegion'],
+  },
 };
 
 /** The condition keys an IAM `Condition` block tests: `{ StringEquals: { 'kms:ViaService': … } }` → `['kms:ViaService']`. */

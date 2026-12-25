@@ -8,6 +8,7 @@
   },
   "panel": {
     "title": "アシスタント",
+    "editing": "編集中：{{title}}",
     "using": "参照中: {{context}}",
     "newChat": "新しいチャット",
     "sessions": "過去の会話",
@@ -38,7 +39,7 @@
     "settings": "設定",
     "admin": "管理",
     "memory": "メモリ",
-    "agents": "自律エージェント",
+    "agents": "エージェントオーケストレーション",
     "agent": "エージェント",
     "workflow": "ワークフロー",
     "company": "会社",
@@ -52,6 +53,8 @@
     "toolSteps": "実行したステップ",
     "feedbackSources": "関連するフィードバック",
     "webSources": "Webソース",
+    "librarySources": "使用したライブラリの資料",
+    "openLibraryItem": "{{name}}（{{marker}}）をライブラリで開く",
     "personaAnswers": "ペルソナの回答",
     "toolGroupRunning_other": "{{count, number}} 件を確認中…",
     "toolGroupRunning_one": "{{count, number}} 件を確認中…",
@@ -68,9 +71,7 @@
       "saving": "保存中…",
       "saved": "ドキュメントに保存しました",
       "error": "保存に失敗しました – 再試行"
-    },
-    "librarySources": "使用したライブラリの資料",
-    "openLibraryItem": "{{name}}（{{marker}}）をライブラリで開く"
+    }
   },
   "toolStatus": {
     "streaming": "準備中",
@@ -112,7 +113,9 @@
   "errors": {
     "streamClosed": "回答の完了前に接続が切断されました。もう一度お試しください。",
     "generic": "問題が発生しました: {{message}}",
-    "followTimeout": "回答に予想以上の時間がかかっています。後でこの会話をもう一度開いて確認してください。"
+    "followTimeout": "回答に予想以上の時間がかかっています。後でこの会話をもう一度開いて確認してください。",
+    "modelUnavailable": "現在、アシスタントを実行できる AI モデルがありません。管理者は「管理 → AIモデル」で、このデプロイで呼び出せるモデルを確認できます。",
+    "openAiModels": "AIモデルを開く"
   },
   "export": {
     "user": "あなた",
@@ -124,6 +127,11 @@
     "loading": "会話を読み込み中",
     "error": "会話を読み込めませんでした。",
     "empty": "保存された会話はまだありません。",
+    "notSavedHere": "ここでは会話は保存されません。このワークスペースのメンバーではないためです。保存するには、自分をメンバーに追加してください。",
+    "beforeWorkspaces": "ワークスペース以前の会話",
+    "beforeWorkspacesHint": "読み取り専用：このワークスペースより前に保存された会話です。ここでの新しい会話はこのワークスペースに残ります。",
+    "beforeWorkspacesEmpty": "なし。",
+    "beforeWorkspacesTranscript": "会話",
     "untitled": "無題の会話",
     "deleteConfirmTitle": "「{{title}}」を削除しますか？",
     "deleteConfirmMessage": "この会話とメッセージは完全に削除されます。元に戻すことはできません。",
@@ -242,6 +250,10 @@
     "planApproval": {
       "title": "プランの手順に承認が必要です",
       "body": "実行中のプランが手順の承認を待っています。"
+    },
+    "planRetry": {
+      "title": "プランの手順が失敗しました",
+      "body": "再試行するか、この手順なしでプランを続けてください。"
     }
   },
   "plan": {
@@ -258,6 +270,16 @@
       "destructive": "データが完全に削除され、元に戻せません。",
       "approve": "手順を承認",
       "decline": "手順を拒否"
+    },
+    "retry": {
+      "title": "この手順は失敗しました。もう一度実行しますか？",
+      "body": "これらの引数でもう一度だけ実行します。再び失敗した場合、この手順を必要とする手順はスキップされます。",
+      "fields": "手順が再実行する内容",
+      "bodyPlanned": "プランどおりにもう一度だけ実行します。アシスタントがこの手順のために書く内容は書き直されます。再び失敗した場合、この手順を必要とする手順はスキップされます。",
+      "fieldsPlanned": "プランの手順",
+      "mayHaveWritten": "失敗する前に何か書き込んでいた場合、再試行するともう一度書き込まれます。先に確認してください。",
+      "approve": "手順を再試行",
+      "decline": "再試行しない"
     },
     "stepStatus": {
       "pending": "保留中",
@@ -282,11 +304,19 @@
   },
   "mentions": {
     "placeholder": "このプロジェクトについて質問できます。@ でペルソナ、# でドキュメントを指定…",
+    "placeholderLibrary": "フィードバック、プロジェクト、このページについて質問できます。# でライブラリの資料を指定…",
     "allLabel": "すべてのペルソナ",
     "allHint": "すべてのペルソナが回答します",
     "heading": {
       "persona": "ペルソナ",
       "document": "ドキュメント"
+    },
+    "sections": {
+      "prd": "PRD",
+      "prfaq": "PR/FAQ",
+      "prototypes": "プロトタイプ",
+      "documents": "ドキュメント",
+      "library": "ライブラリ"
     },
     "limit": {
       "persona": "1 回のメッセージで指定できるペルソナは最大 {{max, number}} 件です。",
@@ -294,6 +324,7 @@
       "library": "1 件のメッセージに含められるライブラリの資料は最大 {{max, number}} 件です。"
     },
     "loading": "プロジェクトを読み込み中…",
+    "loadingLibrary": "ライブラリを読み込んでいます…",
     "empty": {
       "persona": "一致するペルソナはありません。",
       "document": "一致するドキュメントはありません。",
@@ -305,14 +336,9 @@
     "remove": "{{name}} を削除",
     "insertPersona": "ペルソナを指定",
     "insertDocument": "ドキュメントを指定",
-    "allCapped": "@all は {{total, number}} 件中、最初の {{max, number}} 件のペルソナに質問します: {{names}}。",
-    "placeholderLibrary": "フィードバック、プロジェクト、このページについて質問できます。# でライブラリの資料を指定…",
-    "sections": {
-      "library": "ライブラリ"
-    },
-    "loadingLibrary": "ライブラリを読み込んでいます…",
     "insertLibrary": "ライブラリの資料を指定",
-    "largeItem": "{{name}} は大きな資料です。送信のたびに約 {{tokens, number}} トークンを使います。"
+    "largeItem": "{{name}} は大きな資料です。送信のたびに約 {{tokens, number}} トークンを使います。",
+    "allCapped": "@all は {{total, number}} 件中、最初の {{max, number}} 件のペルソナに質問します: {{names}}。"
   },
   "scope": {
     "title": "フィードバックの範囲",
@@ -351,5 +377,35 @@
     "urgentOnly": "緊急のみ",
     "categories": "カテゴリ",
     "noCategories": "この期間にカテゴリはありません。"
+  },
+  "focusGroup": {
+    "round": "ラウンド{{round, number}}",
+    "moderator": "モデレーター",
+    "citation": "レビュー{{index, number}}",
+    "openCitation": "引用されたレビュー{{index, number}}を開く",
+    "synthetic": "合成",
+    "stoppedNote": "最後まで終わらずに停止しました。ここまでの回答がすべてで、まとめはありません。",
+    "missingPersonas_one": "選択したペルソナのうち{{count, number}}人はこのプロジェクトにもういません。",
+    "missingPersonas_other": "選択したペルソナのうち{{count, number}}人はこのプロジェクトにもういません。",
+    "referenceOnly": "ペルソナは合成です。発言は検証すべき仮説として扱ってください。保存したフォーカスグループは参考資料であり、エビデンスではありません。顧客フィードバックは引用されたレビューだけです。",
+    "synthesis": {
+      "title": "フォーカスグループのまとめ",
+      "agreements": "合意点",
+      "disagreements": "相違点",
+      "openQuestions": "未解決の問い",
+      "unavailable": "まとめを作成できませんでした。上の回答がフォーカスグループのすべてです。"
+    },
+    "save": {
+      "idle": "フォーカスグループを保存",
+      "saving": "保存中…",
+      "saved": "ドキュメントに保存しました",
+      "error": "保存に失敗しました – 再試行"
+    },
+    "document": {
+      "title": "フォーカスグループ：{{topic}} – {{date}}",
+      "heading": "フォーカスグループ：{{topic}}",
+      "banner": "合成：以下の発言はすべてペルソナのもので、検証すべき仮説であり、顧客フィードバックではありません。引用されたレビューは実在します。",
+      "cited": "引用されたレビュー"
+    }
   }
 }

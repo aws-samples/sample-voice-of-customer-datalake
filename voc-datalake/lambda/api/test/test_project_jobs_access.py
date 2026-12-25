@@ -16,7 +16,9 @@ from unittest.mock import MagicMock, patch
 import pytest
 from moto import mock_aws
 from moto_helpers import pk_sk_table
+from projects_handler_tables import handler_on_tables
 
+from shared.api import DAYS_NOT_A_NUMBER_MESSAGE, RESEARCH_FEEDBACK_DAYS
 from shared.indexes import PROJECTS_BY_TYPE_INDEX
 
 EDITOR = {'sub': 'editor-sub', 'cognito:username': 'eddie', 'email': 'eddie@example.com'}
@@ -80,7 +82,6 @@ def call(tables, api_gateway_event, lambda_context, monkeypatch, feedback_read):
     """One request through lambda_handler as ``claims`` with every job side effect doubled."""
     import projects
     import projects_handler
-    from shared import jobs
 
     projects_table, jobs_table, aggregates_table = tables
     # Both async executors are configured, so the routes take their job path
@@ -92,12 +93,7 @@ def call(tables, api_gateway_event, lambda_context, monkeypatch, feedback_read):
         event = api_gateway_event(method=method, path=path, body=body, claims=claims,
                                   path_params={'project_id': path.split('/')[2]})
         with (
-            patch.object(projects_handler, 'get_projects_table', return_value=projects_table),
-            patch.object(projects_handler, 'get_aggregates_table', return_value=aggregates_table),
-            patch.object(projects, 'projects_table', projects_table),
-            patch.object(jobs, 'get_jobs_table', return_value=jobs_table),
-            patch.object(projects_handler, 'get_jobs_table', return_value=jobs_table),
-            patch.object(projects_handler, 'invoke_lambda_async') as invoke,
+            handler_on_tables(projects_table, jobs_table, aggregates_table) as invoke,
             patch.object(projects_handler.boto3, 'client', return_value=MagicMock()) as sfn,
             patch.object(projects, 'feedback_exists', feedback_read),
         ):
@@ -208,6 +204,43 @@ class TestTheJobsListIsNewestFirst:
         assert len(ids) == 50
         assert ids[0] == 'job_000'
         assert ids[-1] == 'job_049'
+
+
+@pytest.mark.usefixtures('existing_project')
+class TestAWindowThatIsNoNumberIsA400BeforeAnyRead:
+    """7.617.00: a research's or a document's ``days`` that is a bool or no whole number is refused with the window's
+    own 400, before the no-feedback probe or any job; ``validate_days`` used to read `true` as 1 day."""
+
+    @pytest.mark.parametrize('days', [True, 'thirty', [30], 30.5], ids=['a-bool', 'a-word', 'a-list', 'a-fraction'])
+    @pytest.mark.parametrize('path', [f'/projects/{PROJECT}/research', f'/projects/{PROJECT}/document'],
+                             ids=['research', 'document'])
+    def test_answers_400_and_starts_nothing(self, call, tables, feedback_read, path, days):
+        body = {'question': 'Why?', 'days': days} if path.endswith('/research') else {
+            'doc_type': 'prfaq', 'title': 'Faster refunds', 'feature_idea': 'Refund in a day', 'days': days}
+
+        status, response, started = call(EDITOR, 'POST', path, body)
+
+        assert (status, response) == (400, {'success': False, 'error': DAYS_NOT_A_NUMBER_MESSAGE})
+        assert (_job_rows(tables), started, feedback_read.call_count) == ([], 0, 0)
+
+
+@pytest.mark.usefixtures('existing_project')
+class TestTheResearchFallbackReadsTheRoutesWindow:
+    """7.618.00: with no state machine, the synchronous fallback (``run_research``) is given the window the route
+    stored, the one the recorded job holds (both checked here); it keeps that window through its swap to the
+    project's saved filters (test_projects_mutation_2672_3893.py)."""
+
+    @pytest.mark.parametrize(('days', 'stored'), [(None, RESEARCH_FEEDBACK_DAYS), ('45', 45), (99999, 9999)],
+                             ids=['absent', 'digits', 'over-the-cap'])
+    def test_the_fallback_reads_the_stored_window(self, call, tables, monkeypatch, days, stored):
+        monkeypatch.delenv('RESEARCH_STATE_MACHINE_ARN')
+        body = {'question': 'Why?'} if days is None else {'question': 'Why?', 'days': days}
+
+        with patch('projects_handler.run_research', return_value={'success': True}) as fallback:
+            call(EDITOR, 'POST', f'/projects/{PROJECT}/research', body)
+
+        recorded = [row['research_config']['days'] for row in _job_rows(tables) if 'research_config' in row]
+        assert (fallback.call_args.args[1].get('days'), recorded) == (stored, [stored])
 
 
 @pytest.mark.usefixtures('existing_project')

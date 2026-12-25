@@ -6,6 +6,7 @@ import type { DocumentDerivation } from './derivation'
 import type { DeletedSource } from './deletedSources'
 import type { ErasedEvidence } from './erasedEvidence'
 import type { MethodologyBlock } from './methodologySchema'
+import type { DocumentSectionId } from './documentSections'
 // The credential vocabulary lives with its schema for the same reason: the
 // declared type and the runtime validation cannot drift apart.
 import type { CategoryOverride } from './feedbackSchema'
@@ -497,6 +498,11 @@ export type DocTypeFieldPinWouldSeeDrift = MustBeTrue<BothWays<GenerateDocumentB
 // @ts-expect-error the field is narrower than itself plus a member, so NOT equal
 export type DocTypeFieldPinWouldSeeNarrowing = MustBeTrue<BothWays<GenerateDocumentBody['doc_type'], DocType | 'not-a-doc-type'>>
 
+/**
+ * Every document type the SPA knows; `focus_group` (7.64.00) is a saved persona focus group and `persona_interview`
+ * (7.69.00) a voice interview's transcript: both synthetic, a reference, never evidence.
+ * The Validate step's (7.68.00): its plan, a synthetic run (personas, never evidence) and its report.
+ */
 export type KnownProjectDocumentType =
   | 'prd'
   | 'prfaq'
@@ -505,6 +511,11 @@ export type KnownProjectDocumentType =
   | 'product_report'
   | 'prototype'
   | 'decision'
+  | 'focus_group'
+  | 'validation_plan'
+  | 'validation_run'
+  | 'validation_report'
+  | 'persona_interview'
 
 export interface ProjectDocument {
   document_id: string
@@ -513,6 +524,11 @@ export interface ProjectDocument {
    * while feature gates use KnownProjectDocumentType inventories explicitly.
    */
   document_type: string
+  /**
+   * The list section (`GET /projects/{id}`, computed from `document_type` on read; api/documentSections.ts). Absent
+   * from an older API and on documents built in the page: read it through `sectionOf`, which falls back to the table.
+   */
+  section?: DocumentSectionId
   /** Legacy DynamoDB sort key, retained for records awaiting metadata backfill. */
   sk?: string
   title: string
@@ -539,6 +555,12 @@ export interface ProjectDocument {
   // Absent on legacy prototypes; callers fall back to `content`/srcDoc.
   prototype_url?: string
   /**
+   * A prototype's pin form (`GET /projects/{id}`, computed on read: lambda/shared/prototype_pins.py `pin_form_view`):
+   * the only form the pin bridge forwards the frame's pins and validation card to. Absent on other documents, from an
+   * older API and on a document a mutation answered with: read it through the project's list.
+   */
+  pin_form_id?: string
+  /**
    * What this document was built from — the one shape every document type uses
    * (see api/derivation.ts). Absent on every document created before the field
    * existed, and written as a sparse record when a document has no inputs, so
@@ -554,6 +576,8 @@ export interface ProjectDocument {
   methodology?: MethodologyBlock
   /** `'human'` for a PR/FAQ / PRD written by hand from a blank template (shared/human_documents.py). */
   origin?: string
+  /** The person who created it (a hand-written PR/FAQ / PRD, a blank custom document); absent on generated ones. */
+  created_by_sub?: string
   // ── Pre-`derivation` lineage, still written, now declared ──
   // These were on the wire long before this interface acknowledged them, and
   // `resolveDerivation` reads them for documents that predate `derivation`.
@@ -582,8 +606,12 @@ export interface ProjectDocument {
    * "This replaces that" is a DIFFERENT relation from "this was built from
    * that", so these are deliberately not part of `derivation`.
    */
+  /** A saved persona focus group's (7.64.00) or a synthetic validation run's (7.68.00): never evidence. */
+  synthetic?: boolean
   revised_from_id?: string | null
   revision_feedback?: string
+  /** A prototype version written by applying a draft (docs/prototype-builder.md parts 2-3): that draft's id. */
+  revised_from_draft_id?: string | null
   /**
    * What this document cited and that was later deleted (api/deletedSources.ts); the ids stay
    * in `derivation`. Always a list after the boundary; absent on hand-built test documents.
@@ -666,7 +694,7 @@ export interface S3ImportFile {
 }
 
 /**
- * The version 1 form fields (before 7.04.00): the API now answers schema version 2 and migrates a version 1 form on
+ * The version 1 form fields (before 7.55.00): the API now answers schema version 2 and migrates a version 1 form on
  * read; the builder reads it through api/feedbackFormsV2Api.ts. Kept for the list's switch and the validation link.
  *
  * Internal identifiers — the project_id/document_id a form validates, for instance — go on FeedbackForm, never on
@@ -703,7 +731,7 @@ interface FeedbackFormFields {
   }>
 }
 
-// The public widget config of a version 2 form (7.04.00), pinned against the handler: feedbackFormsV2Types.ts.
+// The public widget config of a version 2 form (7.55.00), pinned against the handler: feedbackFormsV2Types.ts.
 
 export interface FeedbackForm extends FeedbackFormFields {
   form_id: string
@@ -731,6 +759,10 @@ export interface FeedbackForm extends FeedbackFormFields {
   dimension_defaults?: Record<string, string>
   /** Tags every submission carries. */
   tags?: string[]
+  /** The app template it was made from (7.63.00), when it was made from one: Compare puts its siblings first. */
+  template?: { id: string; version: number }
+  /** The survey export it was made from (7.67.00, the import wizard): such a form stays off, with no public link. */
+  imported?: { from: string; at: string; filename: string }
   created_at: string
   updated_at: string
 }
@@ -746,6 +778,8 @@ export interface CognitoUser {
   status: string
   enabled: boolean
   groups: string[]
+  /** Membership of `platform-admins` (`GET /users`; granted and revoked by platform admins only). */
+  platform_admin?: boolean
   created_at: string | null
   last_modified: string | null
 }

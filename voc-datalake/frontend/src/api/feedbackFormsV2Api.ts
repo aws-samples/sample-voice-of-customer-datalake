@@ -1,16 +1,16 @@
 /**
- * @fileoverview The forms builder's requests (7.04.00, docs/feedback-forms.md), with
+ * @fileoverview The forms builder's requests (7.55.00, docs/feedback-forms.md), with
  * every request and response shape in one place so they can be reconciled with the backend's (part A).
  *
  * - `GET /feedback-forms/{id}` → `{form}`: the stored form (v2; a v1 record, served migrated with `migrated_from:
  *   1`, is also migrated here as the server would) with its `revision`, `write_count` (every save counts one),
  *   `retired_ids` (the removed questions' ids, never taken again), `updated_by`, `has_responses` and
  *   `response_count` (the real responses `GET …/stats` counts; only this read carries it) and
- *   `can_delete_test_responses` (an admin or the form's creator: the owner's decision). When the count is
+ *   `can_delete_test_responses` (an admin or the form's creator: owner decision 2026-11-18). When the count is
  *   missing (`stats_error`), or the server has no such route (403/404/405: read from `GET /feedback-forms`' list
  *   instead), `GET …/stats`' `total_submissions` is asked for it: what locks codes and ids (D9).
- * - `POST /feedback-forms` (create, Off) and `PUT /feedback-forms/{id}` (save, with `expected_revision` and
- *   `expected_write_count`) → `{form}`, without `response_count` (the builder keeps the count it read:
+ * - `POST /feedback-forms` (create, Off) and `PUT /feedback-forms/{id}` (save, with `expected_write_count`; since
+ *   7.58.01 no `expected_revision`, which the server ignores) → `{form}`, without `response_count` (the builder keeps the count it read:
  *   useFormDraft.ts). A stale save (another save came in between, whatever it changed) is a 409 `{code:
  *   'revision_conflict', revision, write_count, updated_by, updated_at}` (D7); a 400 may carry `errors: [{message,
  *   question_id?}]`, and a retired id taken again is a 400 `{code: 'question_id_reused', question_id}`. On a form with
@@ -25,8 +25,12 @@
  *   `GET /feedback-forms/{id}/responses?…` (paged responses; `include_test=only` for the Test tab, `format=csv` for
  *   the export), all with the Results filters and `include_test`; part A's shapes are read through
  *   feedbackFormsResultsAdapter.ts.
- * - `POST /feedback-forms/draft` `{description, language, channel, base_form?, instruction?}` → 202 `{job_id}`,
- *   polled at `GET /feedback-forms/draft/{job_id}` until `{form, notes, warnings}` (feedbackFormsDraftJob.ts). A
+ * - `GET /feedback-forms/{id}/report?…` and `GET /feedback-forms/{id}/compare?…` (7.63.00, the Report, with the
+ *   Results filters; feedbackFormsReport.ts reads them), and the report's AI summary, `POST /settings/form-reports`
+ *   → 202 `{job_id}` polled at `GET /settings/form-reports/{job_id}` as the drafts are.
+ * - `POST /settings/form-drafts` `{description, language, channel, base_form?, instruction?, retired_ids?}` → 202 `{job_id}`,
+ *   polled at `GET /settings/form-drafts/{job_id}` until `{form, notes, warnings}` (feedbackFormsDraftJob.ts): the
+ *   settings API's, beside its assist worker, not the forms API's (whose Lambda also serves the public widget). A
  *   job's `invalid_draft` is a 422 with the validator's `errors`, its `no_model` a 503; the start refuses with 429
  *   `rate_limited` (`retry_after` seconds) or 403.
  *
@@ -40,6 +44,7 @@ import i18n from 'i18next'
 import { fetchApi as appFetchApi } from './client'
 import { getAuthHeaders, getBaseUrl } from './baseUrl'
 import { post, put, del } from './requestKit'
+import { UPDATED_STAMP } from './schemaList'
 import { ApiError, AuthError } from '../lib/errors'
 import { parseFormV2, toWireForm } from '../pages/FeedbackForms/model/formsV2Schema'
 import { migrateV1Form } from '../pages/FeedbackForms/model/migrateV1'
@@ -52,6 +57,8 @@ import type { FormResults, ResponsesPage } from './feedbackFormsV2Results'
 import { settleDraft } from './feedbackFormsDraftJob'
 import { FAMILIAR_CSV, dispositionFilename, csvParams } from './feedbackFormsCsv'
 import type { CsvChoice, CsvFile } from './feedbackFormsCsv'
+import { parseFormComparison, parseFormReport } from './feedbackFormsReport'
+import type { FormComparison, FormReport, SummaryAnswer } from './feedbackFormsReport'
 
 /** A refusal from a forms route, with what its body says beyond the message. */
 export class FormsApiError extends ApiError {
@@ -92,22 +99,18 @@ const fieldError = z.union([
   z.object({ message: z.string().min(1), question_id: z.string().optional().catch(undefined) })
     .transform((e): FormsFieldError => (e.question_id === undefined ? { message: e.message } : { message: e.message, questionId: e.question_id })),
 ])
-/** A text field of a refusal's body: absent, or anything but a string, reads as absent. */
-const bodyText = z.string().optional().catch(undefined)
 const errorBody = z.object({
-  message: bodyText,
-  error: bodyText,
+  message: z.string().optional().catch(undefined),
+  error: z.string().optional().catch(undefined),
   code: z.string().regex(/^[a-z][a-z0-9_]{0,63}$/).optional().catch(undefined),
   errors: z.array(z.unknown()).max(MAX_ERRORS).catch([]).transform((items) => items.flatMap((item) => {
     const parsed = fieldError.safeParse(item)
     return parsed.success ? [parsed.data] : []
   })),
   retry_after: z.coerce.number().nonnegative().optional().catch(undefined),
-  // A 409's stale revision: who saved it, when.
   revision: z.number().int().optional().catch(undefined),
   question_id: z.string().max(64).optional().catch(undefined),
-  updated_by: bodyText,
-  updated_at: bodyText,
+  ...UPDATED_STAMP,
 })
 
 type ErrorBody = z.infer<typeof errorBody>
@@ -292,6 +295,8 @@ export interface DraftRequest {
   readonly channel: Channel
   readonly base_form?: FormV2
   readonly instruction?: string
+  /** The question ids the form retired (and the draft removed): no question of the AI's takes one (7.58.01). */
+  readonly retired_ids?: readonly string[]
 }
 
 /** A model note or warning; `target` is the question or ending it names, when it names one. */
@@ -326,6 +331,34 @@ function draftRefusal(status: number, code: string | undefined, message: string 
   return new FormsApiError(status, message, code, { errors: fieldErrors, retryAfterSeconds: null, current: null })
 }
 
+/** What the report's AI summary is asked for: the answers read, and the view they were read under. */
+export interface SummaryRequest {
+  readonly answers: readonly SummaryAnswer[]
+  /** The view's filters as the query string names them (recorded with the summary). */
+  readonly filters: Readonly<Record<string, string>>
+  /** The newest response read (the summary is stale once a newer one comes in under its filters). */
+  readonly lastResponseAt: string | null
+}
+
+const summaryDone = z.object({ report_id: z.string().min(1) })
+
+/** The Results filters as a summary records them: the query's own names, without `include_test`, and `days` (the
+ * range: `all`, or its days), which the server keeps as it is: `from` is a time measured from the range. */
+export function summaryFilters(filters: ResultsFilters): Record<string, string> {
+  const params = new URLSearchParams(filterQuery(filters))
+  params.delete('include_test')
+  params.set('days', filters.days === null ? 'all' : String(filters.days))
+  return Object.fromEntries(params.entries())
+}
+
+/** Whether a stored summary was made for this view: the same range, language, ending and hidden values (its `from`,
+ * the time its range was measured from, aside). */
+export function isSummaryOfView(stored: Readonly<Record<string, string>>, filters: ResultsFilters): boolean {
+  const comparable = (record: Readonly<Record<string, string>>) => Object.entries(record).filter(([key]) => key !== 'from')
+    .sort(([a], [b]) => a.localeCompare(b)).map(([key, value]) => `${key}=${value}`).join('&')
+  return comparable(stored) === comparable(summaryFilters(filters))
+}
+
 function parseDraft(raw: unknown): DraftAnswer {
   const body = draftAnswer.safeParse(raw)
   const form = body.success ? parseFormV2(body.data.form) : null
@@ -337,28 +370,26 @@ export const feedbackFormsV2Api = {
   /** The stored form, with its real-response count (from its stats) so the editor knows what is locked (D9). */
   getForm: (formId: string): Promise<LoadedForm> => readStoredForm(formId),
 
-  /** Create the form (always Off: publishing is a separate save). */
+  /** Create the form (always Off: publishing is a separate save). Its creator may delete its test responses. */
   createForm: (form: FormV2): Promise<LoadedForm> =>
     fetchApi<unknown>('/feedback-forms', post({ ...toWireForm(form), enabled: false })).then(loadedFrom)
       .then((created) => ({ ...created, meta: { ...created.meta, can_delete_test_responses: true } })),
 
   /**
-   * Save the form over `expectedRevision` (and `expectedWriteCount`, the save count it was read at: any save since is
-   * a 409), naming what it `removes` from an answered form (model/removals.ts); a 409 (FormsApiError) when another
-   * save won (D7, `revision_conflict`) or a removal went unnamed or a type changed (`answers_locked`).
+   * Save the form over `expectedWriteCount` (the save count it was read at: any save since is a 409, a definition's
+   * among them, so no revision is sent: 7.58.01), naming what it `removes` from an answered form (model/removals.ts); a
+   * 409 (FormsApiError) when another save won (D7, `revision_conflict`) or a removal went unnamed or a type changed
+   * (`answers_locked`).
    */
-  saveForm: (formId: string, form: FormV2, expectedRevision: number, removes: FormRemovals | null = null,
-    expectedWriteCount: number | null = null): Promise<LoadedForm> =>
+  saveForm: (formId: string, form: FormV2, expectedWriteCount: number, removes: FormRemovals | null = null): Promise<LoadedForm> =>
     fetchApi<unknown>(formPath(formId), put({
-      ...toWireForm(form), expected_revision: expectedRevision, ...(removes === null ? {} : { removes }),
-      ...(expectedWriteCount === null ? {} : { expected_write_count: expectedWriteCount }),
+      ...toWireForm(form), expected_write_count: expectedWriteCount, ...(removes === null ? {} : { removes }),
     })).then(loadedFrom),
 
-  /** Turn the form on or off (the list's switch, Turn off): only `enabled` changes, over what the caller read. */
-  setEnabled: (formId: string, enabled: boolean, expectedRevision?: number, expectedWriteCount?: number): Promise<LoadedForm> =>
+  /** Turn the form on or off (the list's switch, Turn off): only `enabled` changes, over the save count the caller read. */
+  setEnabled: (formId: string, enabled: boolean, expectedWriteCount?: number): Promise<LoadedForm> =>
     fetchApi<unknown>(formPath(formId), put({
-      enabled, ...(expectedRevision === undefined ? {} : { expected_revision: expectedRevision }),
-      ...(expectedWriteCount === undefined ? {} : { expected_write_count: expectedWriteCount }),
+      enabled, ...(expectedWriteCount === undefined ? {} : { expected_write_count: expectedWriteCount }),
     })).then(loadedFrom),
 
   /**
@@ -402,23 +433,51 @@ export const feedbackFormsV2Api = {
     return { blob: await response.blob(), filename: dispositionFilename(response.headers.get('Content-Disposition')) }
   },
 
+  /** The form's Report under the Results filters (7.63.00), grouped by `groupBy` (`hidden.<id>`, `q_<id>`,
+   * `q_<id>.<row>`) when given. */
+  getReport: (formId: string, filters: ResultsFilters, groupBy: string | null): Promise<FormReport> =>
+    fetchApi<unknown>(`${formPath(formId)}/report?${filterQuery(filters, groupBy === null ? {} : { group_by: groupBy })}`)
+      .then(parseFormReport),
+
+  /** The form beside up to 10 others (`withIds`), split by a hidden field (`by`) when given. */
+  compareForms: (formId: string, filters: ResultsFilters, withIds: readonly string[], by: string | null): Promise<FormComparison> => {
+    const extra: Record<string, string> = withIds.length === 0 ? {} : { with: withIds.join(',') }
+    if (by !== null) extra['by'] = by
+    return fetchApi<unknown>(`${formPath(formId)}/compare?${filterQuery(filters, extra)}`).then(parseFormComparison)
+  },
+
+  /**
+   * The report's AI summary of `request.answers` (read by the caller with their own access): a 202 job polled until it
+   * ends; resolves to the stored report's id (the report then carries the summary). `signal` stops the wait.
+   */
+  summarizeReport: (formId: string, request: SummaryRequest, signal?: AbortSignal): Promise<string> =>
+    fetchApi<unknown>('/settings/form-reports', {
+      ...post({ form_id: formId, answers: request.answers, filters: request.filters, last_response_at: request.lastResponseAt }),
+      // (spelled out as well: the mock-coverage gate reads a request's method from its options' text)
+      method: 'POST',
+      signal,
+    }).then((raw) => settleDraft(raw, (jobId) => fetchApi<unknown>(`/settings/form-reports/${encodeURIComponent(jobId)}`, { method: 'GET', signal }),
+      draftRefusal, signal))
+      .then((raw) => summaryDone.parse(raw).report_id),
+
   /**
    * Ask the AI for a form (or for changes to `base_form`): never saved, never published. `signal` cancels it. The
    * server answers a 202 job the browser polls until it ends (feedbackFormsDraftJob.ts).
    */
   draftForm: (request: DraftRequest, signal?: AbortSignal): Promise<DraftAnswer> =>
-    fetchApi<unknown>('/feedback-forms/draft', {
+    fetchApi<unknown>('/settings/form-drafts', {
       ...post({
         description: request.description,
         language: request.language,
         channel: request.channel,
         ...(request.base_form === undefined ? {} : { base_form: toWireForm(request.base_form) }),
         ...(request.instruction === undefined ? {} : { instruction: request.instruction }),
+        ...(request.retired_ids === undefined || request.retired_ids.length === 0 ? {} : { retired_ids: request.retired_ids }),
       }),
       // (spelled out as well: the mock-coverage gate reads a request's method from its options' text)
       method: 'POST',
       signal,
-    }).then((raw) => settleDraft(raw, (jobId) => fetchApi<unknown>(`/feedback-forms/draft/${encodeURIComponent(jobId)}`, { method: 'GET', signal }),
+    }).then((raw) => settleDraft(raw, (jobId) => fetchApi<unknown>(`/settings/form-drafts/${encodeURIComponent(jobId)}`, { method: 'GET', signal }),
       draftRefusal, signal))
       .then(parseDraft),
 }

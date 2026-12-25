@@ -52,11 +52,13 @@ from shared.exceptions import (
 from shared.logging import logger, tracer
 from shared.mcp_oauth_config import token_minting_enabled
 from shared.mcp_oauth_consent_routes import oauth_summary
+from shared.mcp_workspace_pin import pinned_context, require_pin
 from shared.project_access import Caller
 from shared.request_body import json_object_body
 from shared.snapstart import api_route_warmer, register_snapshot_hooks
 from shared.tables import configured_table, get_jobs_table, get_projects_table
 from shared.warm_init import warm_at_init
+from shared.workspace import WorkspaceContext
 
 TOKEN_NOT_FOUND = 'Token not found'
 MINTING_DISABLED = 'Minting MCP tokens is turned off on this deployment; sign in with OAuth instead'
@@ -69,6 +71,10 @@ app = create_api_resolver()
 # Cognito-authenticated consent API and "my sign-ins" under /connect/oauth.
 app.include_router(mcp_oauth_routes.app)
 app.include_router(mcp_oauth_consent_routes.app)
+
+
+#: A mint whose workspace could not be resolved (a DynamoDB fault).
+FAILED_MINT = 'Failed to create the token'
 
 
 def _now() -> datetime:
@@ -189,9 +195,10 @@ def _token_expiry(body: dict, now: datetime) -> str:
         raise ValidationError(str(exc)) from exc
 
 
-def _token_project(body: dict, caller: Caller) -> str | None:
-    """The optional project pin, which the minter must be able to view (shared with OAuth consent)."""
-    return project_gate.require_viewable_pin(_projects_table(), body.get('project_id'), caller)
+def _token_project(body: dict, caller: Caller, context: WorkspaceContext | None) -> str | None:
+    """The optional project pin, which the minter must be able to view in the workspace the token is minted in (shared
+    with OAuth consent: shared/mcp_workspace_pin.py ``require_pin``)."""
+    return require_pin(_projects_table(), body.get('project_id'), caller, context, public_error=FAILED_MINT)
 
 
 def _require_room_for_another(caller: Caller, now: datetime) -> None:
@@ -228,7 +235,7 @@ def list_tokens():
     return {
         'tokens': tokens,
         'endpoint_path': GLOBAL_ENDPOINT_PATH,
-        # Only an admin's write token is offered run_agent (agent runs are admin-only).
+        # Only an admin's write token is offered agents_run (agent runs are admin-only).
         'can_mint_agent_runner': caller.is_admin,
         'limits': {
             'default_expiry_days': gt.DEFAULT_EXPIRY_DAYS,
@@ -247,12 +254,16 @@ def mint_token():
     caller = _caller()
     if not token_minting_enabled():
         raise AuthorizationError(MINTING_DISABLED)
+    # A token minted inside a workspace acts there, as its minter (shared/mcp_workspace_pin.py); one minted with no
+    # workspace stays the deployment's, as before.
+    context = pinned_context(app.current_event.raw_event, FAILED_MINT)
+    workspace = None if context is None else context.ws
     body = json_object_body(app)
     now = _now()
     name = _token_name(body)
     scope = _token_scope(body)
     expires_at = _token_expiry(body, now)
-    project_id = _token_project(body, caller)
+    project_id = _token_project(body, caller, context)
     _require_room_for_another(caller, now)
 
     minted = mcp_tokens.mint_token()
@@ -266,7 +277,7 @@ def mint_token():
         'scope': scope,
         'created_by': caller.subject,
         # Cognito usernames are immutable, so the MCP Lambda can re-check the
-        # minter's admin membership per run_agent call with one AdminListGroupsForUser.
+        # minter's admin membership per agents_run call with one AdminListGroupsForUser.
         'created_by_username': caller.username,
         'minted_by_admin': caller.is_admin,
         'created_at': now.isoformat(),
@@ -274,9 +285,11 @@ def mint_token():
     }
     if project_id:
         item['project_id'] = project_id
+    if workspace is not None:
+        item[gt.WORKSPACE_ATTRIBUTE] = workspace
     _put_with_creator_index(item)
     logger.info('Minted global MCP token', extra={'token_id': minted.token_id, 'scope': scope,
-                                                  'pinned': bool(project_id)})
+                                                  'pinned': bool(project_id), 'in_workspace': workspace is not None})
     # The one and only time the raw credential leaves this service.
     return {'token': minted.raw, **gt.token_view(item, now)}
 

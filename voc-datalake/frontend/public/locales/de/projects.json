@@ -31,7 +31,8 @@
     "descriptionPlaceholder": "Worum geht es in diesem Projekt?",
     "nameLabel": "Projektname",
     "namePlaceholder": "z.B. Q1 Produktverbesserungen",
-    "title": "Neues Projekt erstellen"
+    "title": "Neues Projekt erstellen",
+    "workspaceCheckFailed": "Es konnte nicht geprüft werden, ob dieser Arbeitsbereich noch die Daten der Bereitstellung teilt, daher kann hier gerade kein Projekt erstellt werden. Versuchen Sie es gleich noch einmal."
   },
   "deleteModal": {
     "confirm": "Löschen",
@@ -107,6 +108,7 @@
     "private": "Privat",
     "privateHint": "Nur der Inhaber, eingeladene Mitglieder und Administratoren können es sehen.",
     "public": "Öffentlich",
-    "publicHint": "Alle in diesem Arbeitsbereich können es ansehen und bearbeiten."
+    "publicHint": "Alle in diesem Arbeitsbereich können es ansehen und bearbeiten.",
+    "publicHintDeployment": "Alle in der Bereitstellung können es ansehen und bearbeiten: Projekte werden in der gesamten Bereitstellung geteilt, bis Arbeitsbereiche eingeschaltet sind."
   }
 }

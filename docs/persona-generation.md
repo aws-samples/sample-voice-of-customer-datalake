@@ -14,7 +14,7 @@ their ids as `input_feature_request_ids`
 
 | `keep_existing_personas` | Mode | What happens to the current personas |
 |---|---|---|
-| absent / `false` (API default) | replace | Deleted, with their avatar objects, just before the new set is saved, so a re-run never piles up duplicates (`_clear_existing_personas`, `shared/persona_replace.py`). A **protected** persona is kept, and the model is told about it. |
+| absent / `false` (API default) | replace | Deleted, with their avatar objects, just before the new set is saved, so a re-run never piles up duplicates (`_clear_existing_personas` in `lambda/api/projects.py`, the walk in `shared/persona_replace.py`). A **protected** persona is kept, and the model is told about it. |
 | `true` | add | Kept untouched, including any edits and avatars. The new personas are saved beside them. |
 
 Any other value is a 400 (`keep_existing_personas must be true or false, got str`). `persona_count` on the
@@ -36,6 +36,8 @@ unprotected, so a persona protected while a run is under way survives.
   the project's N existing personas". An approved plan step builds the same request (`write-requests-project.ts`).
 - **Autonomous agents** always add (`lambda/agents/nodes/generate_personas.py`), see
   [autonomous agents](autonomous-agents.md).
+- **MCP** (`projects_generate`, step `personas`) always adds (`lambda/shared/mcp_global_tools_steps.py`), and so does
+  a company persona generation ([project-workspace.md](project-workspace.md#company-personas)).
 - **API and scripts**: without the field a run replaces.
 
 ## How additive runs avoid repeating the kept personas
@@ -72,3 +74,11 @@ Adding personas never touches the kept personas' rows or avatars. Avatars are ma
 personas that survive the name check. `@all` in the project assistant asks the first 6 personas in project
 order ([assistant mentions](assistant-mentions.md)), so a larger set does not make a round more expensive.
 Because names never repeat, no persona answers twice.
+
+## Refreshing a persona's evidence (no regeneration)
+
+A project persona's header says how many new reviews matching it arrived since it was generated, and
+**Refresh evidence** adds the newest of them to its evidence (`evidence_updates`: who, when, why and which reviews)
+without touching its text. The focus groups ground each persona on that evidence plus fresh matches
+([project-workspace.md → Persona focus groups](project-workspace.md#persona-focus-groups)). Rewriting a persona from
+the new feedback stays a generation (add or replace, above); a refresh never rewrites anything.

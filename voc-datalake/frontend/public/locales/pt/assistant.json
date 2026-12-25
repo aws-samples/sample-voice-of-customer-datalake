@@ -8,6 +8,7 @@
   },
   "panel": {
     "title": "Assistente",
+    "editing": "Editando: {{title}}",
     "using": "Contexto: {{context}}",
     "newChat": "Nova conversa",
     "sessions": "Conversas anteriores",
@@ -38,7 +39,7 @@
     "settings": "Configurações",
     "admin": "Administração",
     "memory": "Memória",
-    "agents": "Agentes autônomos",
+    "agents": "Orquestração de agentes",
     "agent": "Agente",
     "workflow": "Fluxo",
     "company": "Empresa",
@@ -52,6 +53,8 @@
     "toolSteps": "Etapas executadas",
     "feedbackSources": "Feedback relacionado",
     "webSources": "Fontes da web",
+    "librarySources": "Documentos da biblioteca usados",
+    "openLibraryItem": "Abrir {{name}} ({{marker}}) na Biblioteca",
     "personaAnswers": "Respostas das personas",
     "toolGroupRunning_other": "Consultando {{count, number}} fontes…",
     "toolGroupRunning_many": "Analisando {{count, number}} de itens…",
@@ -70,9 +73,7 @@
       "saving": "Salvando…",
       "saved": "Salvo em documentos",
       "error": "Falha ao salvar – tentar novamente"
-    },
-    "librarySources": "Documentos da biblioteca usados",
-    "openLibraryItem": "Abrir {{name}} ({{marker}}) na Biblioteca"
+    }
   },
   "toolStatus": {
     "streaming": "preparando",
@@ -114,7 +115,9 @@
   "errors": {
     "streamClosed": "A conexão foi encerrada antes de a resposta terminar. Tente novamente.",
     "generic": "Algo deu errado: {{message}}",
-    "followTimeout": "A resposta está demorando mais do que o esperado. Reabra esta conversa mais tarde para vê-la."
+    "followTimeout": "A resposta está demorando mais do que o esperado. Reabra esta conversa mais tarde para vê-la.",
+    "modelUnavailable": "Nenhum modelo de IA pode executar o assistente agora. Um administrador pode verificar em Administração → Modelos de IA quais modelos esta implantação pode chamar.",
+    "openAiModels": "Abrir modelos de IA"
   },
   "export": {
     "user": "Você",
@@ -126,6 +129,11 @@
     "loading": "Carregando conversas",
     "error": "Não foi possível carregar as conversas.",
     "empty": "Nenhuma conversa salva ainda.",
+    "notSavedHere": "As conversas não são salvas aqui: você não é membro deste espaço de trabalho. Adicione-se como membro para mantê-las.",
+    "beforeWorkspaces": "Conversas de antes dos espaços de trabalho",
+    "beforeWorkspacesHint": "Somente leitura: salvas antes deste espaço de trabalho; as novas conversas ficam aqui.",
+    "beforeWorkspacesEmpty": "Nenhuma.",
+    "beforeWorkspacesTranscript": "Conversa",
     "untitled": "Conversa sem título",
     "deleteConfirmTitle": "Excluir “{{title}}”?",
     "deleteConfirmMessage": "A conversa e as mensagens dela são excluídas definitivamente. Não é possível desfazer.",
@@ -244,6 +252,10 @@
     "planApproval": {
       "title": "Uma etapa do plano precisa da sua aprovação",
       "body": "Um plano em execução aguarda sua aprovação de uma etapa."
+    },
+    "planRetry": {
+      "title": "Uma etapa do plano falhou",
+      "body": "Repita-a ou deixe o plano seguir sem ela."
     }
   },
   "plan": {
@@ -260,6 +272,16 @@
       "destructive": "Isto apaga dados permanentemente e não pode ser desfeito.",
       "approve": "Aprovar etapa",
       "decline": "Recusar etapa"
+    },
+    "retry": {
+      "title": "Esta etapa falhou. Executá-la novamente?",
+      "body": "Ela é executada mais uma vez com estes argumentos. Se falhar de novo, as etapas que dependem dela são ignoradas.",
+      "fields": "O que a etapa executa novamente",
+      "bodyPlanned": "Ela é executada mais uma vez como o plano prevê: o que o assistente escreve para ela é escrito de novo. Se falhar de novo, as etapas que dependem dela são ignoradas.",
+      "fieldsPlanned": "A etapa do plano",
+      "mayHaveWritten": "Se ela gravou algo antes de falhar, repeti-la grava de novo. Verifique primeiro.",
+      "approve": "Repetir etapa",
+      "decline": "Não repetir"
     },
     "stepStatus": {
       "pending": "Pendente",
@@ -284,11 +306,19 @@
   },
   "mentions": {
     "placeholder": "Pergunte sobre este projeto. Digite @ para uma persona, # para um documento…",
+    "placeholderLibrary": "Pergunte sobre seu feedback, projetos ou esta página. Digite # para um documento da biblioteca…",
     "allLabel": "Todas as personas",
     "allHint": "todas as personas respondem",
     "heading": {
       "persona": "Personas",
       "document": "Documentos"
+    },
+    "sections": {
+      "prd": "PRD",
+      "prfaq": "PR/FAQ",
+      "prototypes": "Protótipos",
+      "documents": "Documentos",
+      "library": "Biblioteca"
     },
     "limit": {
       "persona": "No máximo {{max, number}} personas por mensagem.",
@@ -296,6 +326,7 @@
       "library": "No máximo {{max, number}} documentos da biblioteca por mensagem."
     },
     "loading": "Carregando o projeto…",
+    "loadingLibrary": "Carregando a biblioteca…",
     "empty": {
       "persona": "Nenhuma persona corresponde.",
       "document": "Nenhum documento corresponde.",
@@ -308,14 +339,9 @@
     "remove": "Remover {{name}}",
     "insertPersona": "Mencionar uma persona",
     "insertDocument": "Marcar um documento",
-    "allCapped": "@all pergunta às primeiras {{max, number}} de {{total, number}} personas: {{names}}.",
-    "placeholderLibrary": "Pergunte sobre seu feedback, projetos ou esta página. Digite # para um documento da biblioteca…",
-    "sections": {
-      "library": "Biblioteca"
-    },
-    "loadingLibrary": "Carregando a biblioteca…",
     "insertLibrary": "Mencionar um documento da biblioteca",
-    "largeItem": "{{name}} é grande: cerca de {{tokens, number}} tokens a cada envio."
+    "largeItem": "{{name}} é grande: cerca de {{tokens, number}} tokens a cada envio.",
+    "allCapped": "@all pergunta às primeiras {{max, number}} de {{total, number}} personas: {{names}}."
   },
   "scope": {
     "title": "Escopo do feedback",
@@ -359,5 +385,35 @@
     "urgentOnly": "Somente urgentes",
     "categories": "Categorias",
     "noCategories": "Nenhuma categoria neste período."
+  },
+  "focusGroup": {
+    "round": "Rodada {{round, number}}",
+    "moderator": "Moderador",
+    "citation": "Avaliação {{index, number}}",
+    "openCitation": "Abrir a avaliação citada {{index, number}}",
+    "synthetic": "Sintético",
+    "stoppedNote": "Interrompido antes do fim: as respostas até agora são tudo o que há, sem síntese.",
+    "missingPersonas_one": "{{count, number}} persona escolhida já não está neste projeto.",
+    "missingPersonas_other": "{{count, number}} personas escolhidas já não estão neste projeto.",
+    "referenceOnly": "As personas são sintéticas: trate o que dizem como hipóteses a testar. Um grupo focal salvo é uma referência, nunca evidência; só as avaliações citadas são feedback de clientes.",
+    "synthesis": {
+      "title": "Síntese do grupo focal",
+      "agreements": "Concordâncias",
+      "disagreements": "Discordâncias",
+      "openQuestions": "Perguntas em aberto",
+      "unavailable": "Não foi possível escrever a síntese; as respostas acima são todo o grupo focal."
+    },
+    "save": {
+      "idle": "Salvar grupo focal",
+      "saving": "Salvando…",
+      "saved": "Salvo em documentos",
+      "error": "Falha ao salvar – tentar de novo"
+    },
+    "document": {
+      "title": "Grupo focal: {{topic}} – {{date}}",
+      "heading": "Grupo focal: {{topic}}",
+      "banner": "Sintético: cada afirmação abaixo é de uma persona, uma hipótese a testar, nunca feedback de clientes. As avaliações citadas são reais.",
+      "cited": "Avaliações citadas"
+    }
   }
 }

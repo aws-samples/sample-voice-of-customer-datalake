@@ -42,6 +42,13 @@ def permanent_failure_response(
     }
 
 
+def failing_last(**kwargs) -> dict:
+    """``send_message_batch`` side_effect that confirms a batch but its last entry (a permanent failure: never
+    retried)."""
+    entries = kwargs['Entries']
+    return permanent_failure_response(entries[-1]['Id'], 'lost', success_ids=tuple(e['Id'] for e in entries[:-1]))
+
+
 def metrics_after_one_of_two_is_too_large(sender: Any, sqs: MagicMock) -> MagicMock:
     """``sender.send_to_queue`` of two items where SQS takes the first and refuses the second
     as too large; the send must raise, and the patched ``_shared.sqs_utils.metrics`` is returned."""

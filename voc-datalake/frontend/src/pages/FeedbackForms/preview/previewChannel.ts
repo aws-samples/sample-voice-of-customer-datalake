@@ -1,5 +1,5 @@
 /**
- * @fileoverview The preview window's protocol (7.04.00, audit §1.4 B): how the builder (or the forms list, or the
+ * @fileoverview The preview window's protocol (7.55.01, audit §1.4 B): how the builder (or the forms list, or the
  * template picker) opens `/form-preview.html` and keeps it showing the draft.
  *
  * The window is a top-level page on the app's own origin, so CloudFront's `frame-ancestors 'none'` does not apply

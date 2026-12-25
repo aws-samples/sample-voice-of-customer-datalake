@@ -7,6 +7,11 @@ Python bundle, so every module can import it.
 from __future__ import annotations
 
 import hashlib
+import re
+from typing import Final
+
+#: What ``sha256_hex`` returns: 64 lowercase hex characters (a stored token's hash, a write's fingerprint).
+SHA256_HEX_RE: Final = re.compile(r'[0-9a-f]{64}')
 
 
 def sha256_hex(text: str) -> str:

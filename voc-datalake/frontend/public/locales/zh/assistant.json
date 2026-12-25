@@ -8,6 +8,7 @@
   },
   "panel": {
     "title": "助手",
+    "editing": "正在编辑：{{title}}",
     "using": "当前上下文：{{context}}",
     "newChat": "新对话",
     "sessions": "历史对话",
@@ -38,7 +39,7 @@
     "settings": "设置",
     "admin": "管理",
     "memory": "记忆",
-    "agents": "自主智能体",
+    "agents": "智能体编排",
     "agent": "智能体",
     "workflow": "工作流",
     "company": "公司",
@@ -52,6 +53,8 @@
     "toolSteps": "已执行的步骤",
     "feedbackSources": "相关反馈",
     "webSources": "网页来源",
+    "librarySources": "使用的资料库文档",
+    "openLibraryItem": "在资料库中打开 {{name}}（{{marker}}）",
     "personaAnswers": "用户画像的回答",
     "toolGroupRunning_other": "正在查看 {{count, number}} 项…",
     "toolGroupRunning_one": "正在查看 {{count, number}} 项…",
@@ -68,9 +71,7 @@
       "saving": "正在保存…",
       "saved": "已保存到文档",
       "error": "保存失败 – 重试"
-    },
-    "librarySources": "使用的资料库文档",
-    "openLibraryItem": "在资料库中打开 {{name}}（{{marker}}）"
+    }
   },
   "toolStatus": {
     "streaming": "准备中",
@@ -112,7 +113,9 @@
   "errors": {
     "streamClosed": "回答完成前连接已断开，请重试。",
     "generic": "出现问题：{{message}}",
-    "followTimeout": "回答所需时间比预期长。请稍后重新打开此对话查看。"
+    "followTimeout": "回答所需时间比预期长。请稍后重新打开此对话查看。",
+    "modelUnavailable": "目前没有 AI 模型可以运行助手。管理员可以在“管理 → AI 模型”中检查此部署可以调用哪些模型。",
+    "openAiModels": "打开 AI 模型"
   },
   "export": {
     "user": "您",
@@ -124,6 +127,11 @@
     "loading": "正在加载对话",
     "error": "无法加载对话。",
     "empty": "还没有已保存的对话。",
+    "notSavedHere": "此处不会保存对话：您不是此工作区的成员。将自己添加为成员即可保留对话。",
+    "beforeWorkspaces": "工作区之前的对话",
+    "beforeWorkspacesHint": "只读：在此工作区之前保存的对话；此处的新对话会保留在此工作区中。",
+    "beforeWorkspacesEmpty": "无。",
+    "beforeWorkspacesTranscript": "对话",
     "untitled": "未命名对话",
     "deleteConfirmTitle": "删除“{{title}}”？",
     "deleteConfirmMessage": "该对话及其消息将被永久删除，且无法撤销。",
@@ -242,6 +250,10 @@
     "planApproval": {
       "title": "计划中的一个步骤需要你的批准",
       "body": "一个正在运行的计划正在等待你批准某个步骤。"
+    },
+    "planRetry": {
+      "title": "计划中的一个步骤失败了",
+      "body": "重试它，或让计划在没有它的情况下继续。"
     }
   },
   "plan": {
@@ -258,6 +270,16 @@
       "destructive": "这会永久删除数据,且无法撤销。",
       "approve": "批准此步骤",
       "decline": "拒绝此步骤"
+    },
+    "retry": {
+      "title": "此步骤失败。要再运行一次吗？",
+      "body": "它将使用这些参数再运行一次。如果再次失败，依赖它的步骤将被跳过。",
+      "fields": "此步骤将再次运行的内容",
+      "bodyPlanned": "它将按计划再运行一次：助手为它撰写的内容会重新撰写。如果再次失败，依赖它的步骤将被跳过。",
+      "fieldsPlanned": "计划中的步骤",
+      "mayHaveWritten": "如果它在失败前已写入内容，重试会再写入一次。请先检查。",
+      "approve": "重试此步骤",
+      "decline": "不重试"
     },
     "stepStatus": {
       "pending": "待处理",
@@ -282,11 +304,19 @@
   },
   "mentions": {
     "placeholder": "询问有关此项目的问题。输入 @ 选择用户画像，输入 # 选择文档…",
+    "placeholderLibrary": "询问您的反馈、项目或此页面。输入 # 选择资料库文档…",
     "allLabel": "所有用户画像",
     "allHint": "所有用户画像都会回答",
     "heading": {
       "persona": "用户画像",
       "document": "文档"
+    },
+    "sections": {
+      "prd": "PRD",
+      "prfaq": "PR/FAQ",
+      "prototypes": "原型",
+      "documents": "文档",
+      "library": "资料库"
     },
     "limit": {
       "persona": "每条消息最多 {{max, number}} 个用户画像。",
@@ -294,6 +324,7 @@
       "library": "每条消息最多 {{max, number}} 个资料库文档。"
     },
     "loading": "正在加载项目…",
+    "loadingLibrary": "正在加载资料库…",
     "empty": {
       "persona": "没有匹配的用户画像。",
       "document": "没有匹配的文档。",
@@ -305,14 +336,9 @@
     "remove": "移除 {{name}}",
     "insertPersona": "提及用户画像",
     "insertDocument": "标记文档",
-    "allCapped": "@all 会询问 {{total, number}} 个用户画像中的前 {{max, number}} 个：{{names}}。",
-    "placeholderLibrary": "询问您的反馈、项目或此页面。输入 # 选择资料库文档…",
-    "sections": {
-      "library": "资料库"
-    },
-    "loadingLibrary": "正在加载资料库…",
     "insertLibrary": "提及资料库文档",
-    "largeItem": "{{name}} 较大：每次发送约 {{tokens, number}} 个 token。"
+    "largeItem": "{{name}} 较大：每次发送约 {{tokens, number}} 个 token。",
+    "allCapped": "@all 会询问 {{total, number}} 个用户画像中的前 {{max, number}} 个：{{names}}。"
   },
   "scope": {
     "title": "反馈范围",
@@ -351,5 +377,35 @@
     "urgentOnly": "仅紧急",
     "categories": "类别",
     "noCategories": "此时间范围内没有类别。"
+  },
+  "focusGroup": {
+    "round": "第 {{round, number}} 轮",
+    "moderator": "主持人",
+    "citation": "评论 {{index, number}}",
+    "openCitation": "打开引用的评论 {{index, number}}",
+    "synthetic": "合成",
+    "stoppedNote": "在结束前已停止：目前的回答就是全部，没有总结。",
+    "missingPersonas_one": "有 {{count, number}} 个所选画像已不在本项目中。",
+    "missingPersonas_other": "有 {{count, number}} 个所选画像已不在本项目中。",
+    "referenceOnly": "这些用户画像是合成的：请把它们的发言当作有待验证的假设。保存的焦点小组只是参考，绝不是证据；只有其引用的评论才是客户反馈。",
+    "synthesis": {
+      "title": "焦点小组总结",
+      "agreements": "共识",
+      "disagreements": "分歧",
+      "openQuestions": "待解决的问题",
+      "unavailable": "无法生成总结；上面的回答就是焦点小组的全部内容。"
+    },
+    "save": {
+      "idle": "保存焦点小组",
+      "saving": "正在保存…",
+      "saved": "已保存到文档",
+      "error": "保存失败 – 重试"
+    },
+    "document": {
+      "title": "焦点小组：{{topic}} – {{date}}",
+      "heading": "焦点小组：{{topic}}",
+      "banner": "合成：以下每条发言都来自用户画像，是有待验证的假设，绝不是客户反馈。所引用的评论是真实的。",
+      "cited": "引用的评论"
+    }
   }
 }

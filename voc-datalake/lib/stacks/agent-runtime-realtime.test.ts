@@ -6,17 +6,14 @@
  */
 import { Template } from 'aws-cdk-lib/assertions';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { z } from 'zod';
 
 import { FIXTURE_REALTIME_HTTP_DNS } from '../test-support/fixture-resources';
 import { synthProcessingTemplate } from '../test-support/processing-stack-fixture';
 import { byCodeUnit } from '../utils/compare';
 import { REALTIME_HTTP_DNS_ENV, type RealtimeNamespace } from '../utils/realtime';
 import { expectPublishesOnlyOn, realtimeNamespacesOfRole } from '../test-support/realtime-assertions';
-
-const FunctionSchema = z.object({
-  Properties: z.object({ FunctionName: z.unknown(), Environment: z.object({ Variables: z.record(z.string(), z.unknown()) }) }),
-});
+import { FunctionEnvironmentSchema as FunctionSchema } from '../test-support/template-resources';
+import { SYNTH_TIMEOUT_MS } from '../test-support/synth-app';
 
 /** Function base name → the logical id (prefix) of its role and the namespace it publishes on. */
 const PUBLISHERS: Record<string, [string, RealtimeNamespace]> = {
@@ -24,12 +21,14 @@ const PUBLISHERS: Record<string, [string, RealtimeNamespace]> = {
   'voc-research-step': ['ResearchLambdaRole', 'jobs'],
   'voc-category-reprocess': ['CategoryReprocessRole', 'jobs'],
   'voc-retention': ['RetentionWorkerRetentionRole', 'jobs'],
+  // A workspace export's end reaches its starter (lambda/jobs/workspace_export/handler.py).
+  'voc-workspace-export': ['WorkspaceExportWorkerExportRole', 'jobs'],
   'voc-memory-extractor': ['MemoryWorkersMemoryExtractorRole', 'jobs'],
   'voc-briefing': ['BriefingWorkerBriefingRole', 'jobs'],
 };
 
 let template: Template;
-beforeAll(() => { template = synthProcessingTemplate({ withIndexes: true }); });
+beforeAll(() => { template = synthProcessingTemplate({ withIndexes: true }); }, SYNTH_TIMEOUT_MS);
 
 function environmentsWith(key: string): { name: string; value: unknown }[] {
   return Object.values(template.findResources('AWS::Lambda::Function'))

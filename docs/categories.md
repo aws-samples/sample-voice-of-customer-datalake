@@ -9,44 +9,81 @@ the people who act on it. Setting categories up is an essential onboarding step
 ## Category configuration
 
 Stored in `voc-aggregates` at `pk=SETTINGS#categories`, `sk=config` as
-`{categories, updated_at}`. Each category:
+`{categories, updated_at}`; a workspace's own at `WS#{ws}#SETTINGS#categories`
+(validation: `lambda/shared/category_config.py`). Each category:
 
 | Field | Limit | Meaning |
 |-------|-------|---------|
-| `name` | snake_case, ≤64 chars, unique | The id stored on every feedback item (`category`) |
+| `name` | 1-64 chars, no whitespace or `#`, not `*`, unique | The id stored on every feedback item (`category`); non-ASCII is allowed |
+| `id` | optional, ≤128 chars | The editor's stable id (`cat_…`) |
 | `description` | ≤500 chars | Human label / explanation; also steers the classifier prompt |
 | `product` | optional, ≤120 chars | The product or area the category belongs to |
 | `owners` | optional, ≤20 × `{sub, username, email}` | Product owners accountable for the category |
-| `subcategories` | optional, `[{id?, name, description}]` | Finer classification within the category |
+| `subcategories` | optional, ≤50 × `{id?, name, description}` | Finer classification within the category (names unique within it) |
 
 At most 50 categories. `GET /settings/categories` is open to every signed-in
-user; `PUT /settings/categories` is **admin-only** and validates the limits
-above. `POST /settings/categories/generate` drafts categories with the model and
-is **admin-only** too (it spends Bedrock and feeds the admin-only editor; owner
-decision 2026-10-08, #242). Every mutating API route is classified as admin-only
-or open-by-decision in `lambda/api/test/test_route_admin_gates.py`.
+user (with `X-Workspace-Id`, every member); only its editors get the full
+config, everyone else gets the categories they may see with each owner reduced
+to `{username}`. `PUT /settings/categories` is **admin-only** (the deployment's
+`admins`; inside a workspace, its admins) and validates the limits above.
+`POST /settings/categories/generate` drafts categories with the model and is
+**admin-only** too: it answers 202 with an assist job, polled at
+`GET /settings/jobs/{job_id}`. Every mutating API route is classified as
+admin-only or open-by-decision in `lambda/api/test/test_route_admin_gates.py`.
 
 New feedback is classified against the current configuration by the processor
-(prompt helpers in `lambda/shared/categorization.py`). Changing the
-configuration does not touch stored feedback — use [reprocessing](#reprocessing-existing-feedback).
+(prompt helpers in `lambda/shared/categorization.py`). With no categories saved
+(the deployment, or a workspace that saved none), reviews go into the built-in
+defaults: `delivery`, `customer_support`, `product_quality`, `pricing`,
+`website`, `app`, `billing`, `returns`, `communication` and `other`. Changing the
+configuration does not touch stored feedback: use [reprocessing](#reprocessing-existing-feedback).
+
+### Proposed by the assistant
+
+When you ask the AI assistant for a new data source and no categories are configured, it asks what you review and
+proposes a category set first ([scrapers.md](scrapers.md), "Categories first"). Once you agree on the set it proposes
+`save_categories`, an approval card. The tool is offered to administrators only (the `admins` group), like the data
+source tools the rule comes before, and the route checks the person again at Approve.
+
+- **The card is the editor.** It shows each proposed category (at most 10 a card) with its label, the product or area
+  it belongs to and its subcategories, all editable. You can rename any of them, add or remove subcategories (at most 5 each) and leave a
+  category out. Under each label it shows the stored name, the label lower-cased with `_` for spaces, as the
+  categories editor makes it. Approve is held while a field is not right (a label of 1-64 characters without `#`, a
+  product of at most 120, each name once) or while the card is still reading the categories configured now.
+- **It adds, never replaces.** Approve sends the stored categories back as it read them, followed by the new ones,
+  through the categories editor's own route (`PUT /settings/categories`): the current workspace's categories inside a
+  workspace (with `X-Workspace-Id`, for its admins), the deployment's outside one. A category already configured is
+  never changed, and a proposed name that is configured already is refused, both by the tool's check before the card
+  and on the card. The label becomes the category's `description` (what every screen shows), and each category and
+  subcategory gets a new `cat_` / `sub_` id.
+- **It saves nothing when the categories changed.** If someone saved categories after the card read them, Approve
+  saves nothing and tells the assistant to read them again.
+- **A plan never saves categories.** `save_categories` is one of the writes only an approval card in the chat runs
+  ([assistant-plan-mode.md](assistant-plan-mode.md)), because you edit the set on its card.
+
+New reviews are classified into the saved categories. Reviews that are already stored keep their category until a
+[reprocess](#reprocessing-existing-feedback).
 
 ## Category access (who sees which reviews)
 
 One row per restricted user in `voc-aggregates`:
-`pk=CATEGORY_ACCESS`, `sk=USER#{sub}`, `{categories: ['*'] | [names…], updated_by, updated_at}`.
+`pk=CATEGORY_ACCESS`, `sk=USER#{sub}`, `{categories: ['*'] | [names…], sources?, updated_by, updated_at}`.
+Inside a workspace the row is the workspace's own, `pk=WS#{ws}#CATEGORY_ACCESS`, set by its admins on
+the workspace's Members page; the deployment's row never applies there
+([multi-workspace.md → Category access per workspace](multi-workspace.md#category-access-per-workspace)).
 
-- **No row = all categories.** Deploying the feature changes nobody's view.
+- **No row = all categories.**
 - **Admins** (`admins` group) always see everything.
 - A category's **owners** see it even when it is not in their row.
 - For a restricted user, an item whose category is outside their scope is hidden —
   including `other` and legacy/unknown categories.
 
-The policy is pure code in `lambda/shared/category_access.py`; the gate reads
-the row once per invocation. It is enforced on every metrics route (aggregate
-routes drop forbidden per-category partitions; global totals for restricted
-users come from the item path), `GET /feedback/{id}` and `/similar` (404 when
-forbidden — no existence leak), the legacy chat, feedback-form submissions and
-stats, the AI assistant's `search_feedback`, and the context sampled for
+The policy is pure code in `lambda/shared/category_access.py`; the gate
+(`lambda/shared/category_gate.py`) reads the row once per invocation. It is
+enforced on every metrics route (aggregate routes drop forbidden per-category
+partitions; global totals for restricted users come from the item path),
+`GET /feedback/{id}` and `/similar` (404 when forbidden, so no existence leak),
+feedback-form submissions and stats, the AI assistant's `search_feedback`, and the context sampled for
 research, persona and document jobs (the job captures the starting user's scope).
 MCP tokens resolve as their minter, never as admin.
 
@@ -71,9 +108,7 @@ before it.
 **The "Other" row.** `/metrics/categories` lists `other` — every review no
 configured category claims: no category, the classifier's `other` fallback, or a
 category since removed from the configuration — whenever it is non-zero and the
-caller may see it, so the rows add up to the `/metrics/summary` total. Before
-this, the route read only the configured categories' counters (prod all time:
-16,295 listed vs 17,066 reviews; 378 `other` + 393 under removed categories).
+caller may see it, so the rows add up to the `/metrics/summary` total.
 `shared/other_category.py` holds the rule:
 
 - Unrestricted, counter path: `other` = `METRIC#daily_total` minus the configured
@@ -98,21 +133,24 @@ To fold removed categories back into the taxonomy, run
 | Method | Path | Who | Description |
 |--------|------|-----|-------------|
 | GET | `/feedback/access` | any signed-in user | The caller's scope: `{all: bool, categories: [names], sources_all, sources, source_rule, sources_denied}` (source half: [source-policies.md](source-policies.md)) |
-| GET | `/users/{username}/category-access` | admin | A user's row (`['*']` when none) |
-| PUT | `/users/{username}/category-access` | admin | Body `{categories: ['*'] \| [names], sources?: ['*'] \| [ids] \| null}` (sources: [source-policies.md](source-policies.md)) |
+| GET | `/users/{username}/category-access` | admin | A user's row (`['*']` when none), with `owned_categories` |
+| PUT | `/users/{username}/category-access` | admin | Body `{categories: ['*'] \| [names], sources?: ['*'] \| [ids] \| null}` (sources: [source-policies.md](source-policies.md)). Names must be configured (the built-in defaults when none are) |
+
+With `X-Workspace-Id` the two user routes act on the workspace's row, for its admins acting as
+themselves and for its members only (404 otherwise), against its own categories and sources.
 
 Raw S3 data cannot be filtered by category, so the Data Explorer is admin-only.
 
 ### Category names stay hidden too
 
-A restricted user never sees another category's reviews, counts **or name** (owner rule 2026-10-21). Beyond the
+A restricted user never sees another category's reviews, counts **or name**. Beyond the
 routes above, text that names a category is filtered for them by `shared/scope_names.py` (ids and display labels,
 plus subcategory names, matched case-insensitively on word boundaries; details in
 [memory.md → Category access](memory.md#category-access)):
 
 | Where | What a restricted user gets |
 |---|---|
-| `GET /settings/categories`, the assistant's `list_categories`, MCP `list_categories` | Only their categories |
+| `GET /settings/categories`, the assistant's `list_categories`, MCP `feedback_list_categories` | Only their categories |
 | Memory: `GET /memory`, `POST /memory/retrieve` (assistant recall, `search_memory`, MCP, plan and agent steps), conflict check, review queue | No memory tagged with, or naming, another category |
 | `GET /settings/company-context` (Company page, the assistant's company brief and `get_company_context`, MCP) | Without the vision paragraphs and objectives that name another category |
 | `GET /settings/resolved-problems` (Problem Analysis, the assistant's `get_resolved_problems`) | Only problems under their categories |
@@ -123,7 +161,7 @@ Admins and unrestricted users are unaffected.
 
 ### With the AI assistant (administrators)
 
-On Administration → Privacy & access → Users (`/admin?tab=access&section=users`) the assistant can administer users for you, and you stay in control: it
+On Administration → Privacy & access → Users (`/admin/access/users`) the assistant can administer users for you, and you stay in control: it
 proposes, an approval card shows exactly what will be saved, and nothing changes until you
 approve. Every one of these tools is admin-only — a non-admin's assistant never has them, and
 the `/users/*` routes they end in are `require_admin` anyway.
@@ -138,8 +176,9 @@ the `/users/*` routes they end in are `require_admin` anyway.
 | `set_user_access` | write | The grant above, with `PUT /users/{u}/category-access`: `["*"]` or configured category names; sources omitted (unchanged), `null` (default rule), `["*"]` or configured profile ids. Refused for administrators (they always see everything) and for an unconfigured name; refused on approve if the grant changed since the card was shown. |
 
 Not available through the assistant, on purpose: deleting a user, password resets and the user
-flags (fallback owner, memory reviewer) — use Administration → Privacy & access → Users. These tools are not on the global
-MCP server (`/mcp/global`).
+flags (fallback owner, memory reviewer, way of working). Use the person's editor on
+Administration → Privacy & access → Users. These tools act on the deployment's access rows and are
+not on the global MCP server (`/mcp/global`).
 
 ## Filtering by several values
 
@@ -149,6 +188,14 @@ The read routes (`/feedback`, `/feedback/urgent`, `/feedback/search`, `/feedback
 values; different filters combine with AND (`source=web,app&sentiment=negative` = negative reviews
 from either source). One value means exactly what it always meant. Ported from PR #429
 (@aws-bryan); the code is `lambda/shared/item_facets.py`, used through `ItemFilters`.
+
+The same routes, and `PUT /feedback/{id}/category|dimensions`, take an optional `X-Workspace-Id` header: with it they
+read (and edit) only that workspace's feedback and counters, for its members (the one 404 otherwise; an edit needs the
+editor or admin role there); without it they read the deployment ([Multi-workspace](multi-workspace.md#request-flow)).
+The categories configuration, the restricted sources and each person's category access row those reads and edits
+check are the request's workspace's own: a workspace that saved none classifies into the built-in default
+categories, restricts no source and restricts nobody
+([Multi-workspace](multi-workspace.md#per-workspace-configuration)).
 
 | Parameter | Values |
 |---|---|
@@ -205,14 +252,22 @@ feedback id.
   and `category_override={previous_category, previous_subcategory, by_sub, by_username, at}`.
   A concurrent change returns 409. The aggregator's MODIFY path moves the counters.
 
-Served by its own Lambda, `voc-feedback-edit-api`, whose role holds only
-GetItem/Query/UpdateItem on the feedback table and read access to aggregates —
-the only feedback write path reachable from the browser.
+The review as it was is kept under `silver/` (a workspace's under `ws/{ws}/silver/`) before the update lands.
+Served by its own Lambda, `voc-feedback-edit-api` (also `PUT /feedback/{id}/dimensions`), whose role holds only
+GetItem/Query/UpdateItem on the feedback table (no Put or Delete), GetItem/Query on aggregates plus the cache-version
+bump, and the write-once put of that previous version. The only other feedback edit reachable from the browser is the
+admin-only Data Explorer's `PUT /data-explorer/feedback`.
 
 ## Reprocessing existing feedback
 
 When the categories change, an admin can re-categorise what is already stored
 (Administration → Taxonomy → Categories → "Reprocess existing feedback").
+Inside a workspace its admins do the same for that workspace on its
+Workspace settings page, beside its categories: the routes below with `X-Workspace-Id`
+start, show and cancel the workspace's own job (one at a time per workspace), which
+replays only that workspace's reviews with its own categories and dimensions
+([multi-workspace](multi-workspace.md)). Administration's panel stays
+the deployment's.
 Every mode also rates each review's usefulness band, which backfills reviews stored
 before the band existed ([data quality](data-quality.md#backfill-optional-field-not-rated)).
 
@@ -246,11 +301,13 @@ A job replays a slice of the stored reviews (TENETS.md D3), never more:
 
 Reviews outside the slice are read past and not counted. A job that reaches the per-job
 ceiling (50,000 reviews, `MAX_REPROCESS_ITEMS`) ends `partial` with a `resume_from` cursor
-(the last review it finished); `POST /settings/categories/reprocess {resume: <job_id>}`
+(the last review it finished). A job that the model check refuses after its first review (no allowlisted model
+usable) also ends `partial` with a cursor; one refused at its first review ends `failed`.
+`POST /settings/categories/reprocess {resume: <job_id>}`
 starts a new job with the same mode, `include_manual` and slice at that cursor, so it
 never restarts from the top. The new job carries `resumed_from`, the partial one
 `resumed_by`, and a partial job is resumed by one job at a time: a resumer that fails or is cancelled
-hands it back (its `resumed_by` is removed), so it can be resumed again. Administration → Taxonomy shows the
+hands it back (its `resumed_by` is removed), so it can be resumed again. Administration → Taxonomy → Categories shows the
 slice, and a **Resume** button on a partial job.
 
 ### What a reprocess records
@@ -265,7 +322,8 @@ slice, and a **Resume** button on a partial job.
   capacity fallback it differs from `requested_model`) and the prompt version, plus
   `updated_by {sub, kind: 'admin'}`, `updated_at` and `change_reason: 'reprocess'`. A
   band-only update (the usefulness backfill) carries the change stamps but no new provenance.
-- **The configuration it derived with.** The job row's `config` holds `config_version`,
+- **The configuration it derived with.** The job row's `config` holds `config_version` (a workspace's job: its
+  own workspace's counter),
   `categories_sha16` (the first 16 hex of the categories config's sha256), the enrichment
   model id and the prompt version. A hand-over that derives with another configuration keeps
   the first and sets `config_changed` with `last_config`.
@@ -283,23 +341,34 @@ Reviews corrected by a person (`category_source='manual'`) are skipped unless
 replaced — and stamped `category_source='reprocess'`, `category_reprocessed_at`.
 
 The work runs in the `voc-category-reprocess` worker (VocProcessingStack, 15-minute
-timeout): it scans `voc-feedback` page by page, checkpoints counters and its cursor
-on the job row (`pk=JOB#category_reprocess`, `sk=rp_<12 hex>`) every page, honours
-cancel between pages, and re-invokes itself before it runs out of time. Job fields:
+timeout, no async retry). The deployment's job scans `voc-feedback` page by page; a
+workspace's job queries that workspace's day partitions of `gsi1-by-date`
+(`WS#{ws}#DATE#{day}`) from the day before it was created. The worker checkpoints counters
+and its cursor on the job row (`pk=JOB#category_reprocess`, a workspace's
+`WS#{ws}#JOB#category_reprocess`; `sk=rp_<12 hex>`) every page, honours cancel
+between pages, stops a workspace's job once the workspace is not active, and
+re-invokes itself before it runs out of time. Its end is pushed to the starter on
+the `jobs` channel ([realtime.md](realtime.md)). Job fields:
 `job_id, status (queued|running|completed|partial|failed|cancelled), mode, days, include_manual,
 scanned, updated, unchanged, skipped_manual, failed, raw_fallback, raw_fallback_sources,
 sources?, categories?, date_from?, date_to?, date_basis, started_by, created_at, updated_at,
 stopped_at_ceiling, resumable, resumed_from?, resumed_by?, config, config_changed,
-finished_at?, error?`.
+finished_at?, error?`. `GET /settings/categories/reprocess` also names `resumable_job_id`
+when a failed or cancelled resumer handed its partial job back.
 
-The worker's role: Scan/GetItem/UpdateItem on feedback, GetItem/PutItem/UpdateItem/Query
-on aggregates, read on `raw/*`, put on `silver/*` (the kept versions), Bedrock (model allowlist), Comprehend, Translate, KMS,
-and invoke on itself only. The settings Lambda receives its name as
-`CATEGORY_REPROCESS_FUNCTION` and may invoke exactly that function.
+The worker's role: Scan/GetItem/UpdateItem on feedback and Query of one workspace's day
+partitions, GetItem/UpdateItem on aggregates (the settings API creates the job rows),
+read on `raw/*` and `ws/{ws}/raw/*`, the write-once put on `silver/*` and
+`ws/{ws}/silver/*` (the kept versions), a workspace's status and creation time in
+voc-workspaces, the allowlisted Claude models, Comprehend (DetectSentiment,
+DetectDominantLanguage), Translate, KMS, the `jobs` publish policy, and invoke on
+itself only. The settings Lambda receives its name as `CATEGORY_REPROCESS_FUNCTION`
+and may invoke exactly that function.
 
 ## Never delete
 
-Category changes, corrections and reprocessing only ever rewrite classification
-fields on existing items. Feedback, aggregates, projects and raw data have no
-expiry and survive stack deletion — see
-[Deployment → Data Retention](deployment.md#data-retention-nothing-is-ever-deleted).
+Category changes, corrections and reprocessing only ever update existing items in place, keeping the previous
+version under `silver/`. Feedback, aggregates, projects and raw data have no expiry, and with `protectData` (the
+default) they are kept when the stacks are deleted. Only `voc-retention` deletes customer data, for a configured
+retention period or an erasure ([source-policies.md](source-policies.md)). See
+[Deployment → Data Retention](deployment.md#data-retention-nothing-is-deleted-while-the-platform-runs).

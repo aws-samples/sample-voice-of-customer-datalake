@@ -19,6 +19,13 @@ past the cap in a big import (a 26,000-row CSV day: ``channel=google_play`` had
 70 reviews and listed 0). ``urgent`` is pushed down the same way. ``dims`` and
 ``tag`` match ignoring case, which a FilterExpression cannot do, so they stay in memory.
 
+The VoC app's own micro-feedback (items tagged ``voc_app``, shared/app_feedback_tag.py, 7.66.00) is no customer
+feedback: every reader that goes through these filters leaves it out, an instance with nothing set included
+(:meth:`ItemFilters.admits`, :meth:`ItemFilters.filter`), whatever the request asks (a ``tag=voc_app`` finds nothing),
+so it never counts in a metric, lists in the Feedback list or search, or reaches a persona, research, a document, a
+brief or an agent as evidence. The ways to see it read around them: the form's own Results, Report and CSV (the
+form's source partition), the Data Explorer, a review opened by its id, and a workspace's export and delete.
+
 The list facets ``source``, ``category``, ``subcategory``, ``sentiment`` and ``usefulness``
 (``shared/item_facets.py``) take one value or a comma-separated any-of list. The sources are
 pushed down through :meth:`ItemFilters.source_condition` (every index projects
@@ -37,6 +44,7 @@ from typing import Any
 
 from boto3.dynamodb.conditions import Attr, ConditionBase
 
+from shared.app_feedback_tag import has_tag, is_app_feedback
 from shared.category_scope_query import combine
 from shared.dimension_config import parse_dims_param
 from shared.item_facets import (
@@ -67,7 +75,7 @@ _URGENT_ON = frozenset({'1', 'true'})
 
 @dataclass(frozen=True)
 class ItemFilters:
-    """The parsed filters; an instance with nothing set admits every item."""
+    """The parsed filters; an instance with nothing set admits every item but the VoC app's own micro-feedback."""
 
     channel: str | None = None
     dims: Mapping[str, str] = field(default_factory=dict)
@@ -113,6 +121,8 @@ class ItemFilters:
         return self.rating_min is not None or self.rating_max is not None
 
     def admits(self, item: Mapping[str, Any]) -> bool:
+        if is_app_feedback(item):   # (the VoC app's own micro-feedback, never a customer's: the module docstring)
+            return False
         if self.channel and item.get('source_channel') != self.channel:
             return False
         if not self._facets_admit(item):
@@ -123,7 +133,7 @@ class ItemFilters:
             return False
         if self.rates and not self._rating_admits(item.get('rating')):
             return False
-        return not self.tag or _has_tag(item, self.tag)
+        return not self.tag or has_tag(item, self.tag)
 
     def _facets_admit(self, item: Mapping[str, Any]) -> bool:
         if self.sources and item.get('source_platform') not in self.sources:
@@ -167,11 +177,12 @@ class ItemFilters:
         return any_of('source_platform', self.sources)
 
     def filter(self, items: list[Any]) -> list[Any]:
-        """``items`` this admits, in order (``items`` itself when no filter is set)."""
-        return [item for item in items if self.admits(item)] if self.active else items
+        """``items`` this admits, in order: without the VoC app's own micro-feedback even when no filter is set."""
+        return [item for item in items if self.admits(item)]
 
 
-# The no-op filter (an immutable default for optional parameters).
+# The filter of a request that sets none (an immutable default for optional parameters): every item but the VoC
+# app's own micro-feedback.
 NO_ITEM_FILTERS = ItemFilters()
 
 
@@ -199,14 +210,6 @@ def _has_dimensions(item: Mapping[str, Any], wanted: Mapping[str, str]) -> bool:
     stored = item.get('dimensions')
     stored = stored if isinstance(stored, Mapping) else {}
     return all(_dimension_admits(stored.get(key), value) for key, value in wanted.items())
-
-
-def _has_tag(item: Mapping[str, Any], wanted: str) -> bool:
-    tags = item.get('tags')
-    if not isinstance(tags, list):
-        return False
-    folded = wanted.casefold()
-    return any(isinstance(tag, str) and tag.casefold() == folded for tag in tags)
 
 
 def _rating_value(raw: object) -> Decimal | None:

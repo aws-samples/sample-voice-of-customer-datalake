@@ -113,6 +113,7 @@
     "removeLabel": "Remover {{brand}}",
     "removeTitle": "Remover {{brand}} do Radar?",
     "removeMessage": "As avaliações e os lançamentos guardados são mantidos. A verificação de lançamentos deixa de procurá-la, e os scrapers e conectores ainda definidos para esta marca deixam de importar até que escolha outra marca para eles. Guarde as marcas para aplicar.",
+    "removeMessageWorkspace": "As avaliações e os lançamentos guardados são mantidos, e a verificação de lançamentos deixa de procurá-la. Enquanto um scraper, conector ou página de avaliações deste espaço de trabalho ainda estiver definido para esta marca, a gravação é recusada e indica-os: retire primeiro a marca do Radar de cada um deles, ou mantenha a marca na lista. Guarde as marcas para aplicar.",
     "originList": "Lista de marcas",
     "originProfile": "Perfil de fonte",
     "legacyNote": "Nomeada por um perfil de fonte ({{sources}}). Guardar as marcas adiciona-a à lista.",
@@ -270,6 +271,7 @@
   "exa": {
     "title": "Exa (segundo índice de pesquisa)",
     "description": "Quando a pesquisa na web do Radar não encontra notícias datadas de uma marca, o Exa também é pesquisado. Só nomes de marca, termos de pesquisa e domínios são enviados ao Exa. Cerca de US$ 5 por 1.000 pesquisas, cobrados pelo Exa.",
+    "workspaceScope": "Esta chave é só deste espaço de trabalho: só as varreduras do Radar dele a usam, e Remover a remove só aqui.",
     "configured": "Configurado",
     "notConfigured": "Não configurado",
     "keyLabel": "Chave de API do Exa",

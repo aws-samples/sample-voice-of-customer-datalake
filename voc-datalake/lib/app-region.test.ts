@@ -16,6 +16,7 @@ import { z } from 'zod';
 
 import { byCodeUnit } from './utils/compare';
 import { ALLOWED_FOUNDATION_MODEL_IDS, IMAGE_MODEL_ID } from './utils/model-allowlist';
+import { WEB_SEARCH_MODELS, WEB_SEARCH_REGION } from './utils/web-search-models';
 import { cleanupAssemblyDirs, synthApp, SYNTH_ACCOUNT, SYNTH_TIMEOUT_MS, type SynthResult } from './test-support/synth-app';
 
 const APP_REGION = 'us-west-2';
@@ -53,11 +54,18 @@ function stackArtifacts(result: SynthResult): Record<string, { environment?: str
 }
 
 /** The Claude agreements (not the image model's) of one stack. */
-function claudeAgreements(result: SynthResult, stack: string): z.infer<typeof AgreementPropsSchema>[] {
+function modelAgreements(result: SynthResult, stack: string): z.infer<typeof AgreementPropsSchema>[] {
   return Object.values(ResourcesSchema.parse(result.template(stack).Resources ?? {}))
     .filter((resource) => resource.Type === AGREEMENT)
-    .map((resource) => AgreementPropsSchema.parse(resource.Properties))
-    .filter((agreement) => agreement.modelId !== IMAGE_MODEL_ID);
+    .map((resource) => AgreementPropsSchema.parse(resource.Properties));
+}
+
+const isWebSearchModel = (modelId: string): boolean => WEB_SEARCH_MODELS.some((model) => model === modelId);
+
+/** The Claude models' agreements: neither the image model's nor the web search surface's GPT models'. */
+function claudeAgreements(result: SynthResult, stack: string): z.infer<typeof AgreementPropsSchema>[] {
+  return modelAgreements(result, stack)
+    .filter((agreement) => agreement.modelId !== IMAGE_MODEL_ID && !isWebSearchModel(agreement.modelId));
 }
 
 const appEnv = `aws://${SYNTH_ACCOUNT}/${APP_REGION}`;
@@ -82,17 +90,36 @@ describe('web search off and no use case form (the opt-out path)', () => {
     expect(new Set(Object.values(stacks).map((s) => s.environment))).toStrictEqual(new Set([appEnv]));
   });
 
-  it('mentions us-east-1 in no template', () => {
+  it('mentions us-east-1 in no template, but for the Fable price read and the web search GPT models', () => {
     // Catches a hard-coded region in a property (an SDK call, an ARN), which
-    // the stack environments above cannot see.
-    const mentioning = result.stackNames.filter((stack) => JSON.stringify(result.template(stack)).includes('us-east-1'));
-    expect(mentioning).toStrictEqual([]);
+    // the stack environments above cannot see. The exceptions: with the engineering agents (on by default), the
+    // Fable price resource reads the AWS Price List Query API, whose endpoint is us-east-1 (engineering-fable-price.ts
+    // PRICING_REGION): a read at deploy time, nothing stored or run there; and the web reviews plugin's GPT models
+    // (enabled by default, apart from this stack's AgentCore gateway), always called in WEB_SEARCH_REGION
+    // (web-search-models.ts): their agreements, the mantle project's ARN and the search grant's aws:RequestedRegion.
+    const FABLE_PRICE = /^EngineeringRuntimeFablePrice/;
+    const WEB_SEARCH_AGREEMENT = /WebSearchModelAgreement/;
+    const WEB_SEARCH_GRANTS = [`:bedrock-mantle:${WEB_SEARCH_REGION}:`, `"aws:RequestedRegion":"${WEB_SEARCH_REGION}"`];
+    const resourcesOf = (stack: string): [string, unknown][] => Object.entries(z.object({
+      Resources: z.record(z.string(), z.unknown()) }).loose().parse(result.template(stack)).Resources);
+    const unexpected = (stack: string): string => WEB_SEARCH_GRANTS.reduce((text, grant) => text.replaceAll(grant, ''),
+      JSON.stringify(resourcesOf(stack).filter(([id]) => !FABLE_PRICE.test(id) && !WEB_SEARCH_AGREEMENT.test(id))));
+    expect(result.stackNames.filter((stack) => unexpected(stack).includes('us-east-1'))).toStrictEqual([]);
+    expect(JSON.stringify(resourcesOf('VocProcessingStack').filter(([id]) => FABLE_PRICE.test(id)))).toContain('us-east-1');
+    expect(JSON.stringify(resourcesOf('VocIngestionStack'))).toContain(WEB_SEARCH_GRANTS[0]);
   });
 
   it('still creates every Claude agreement, in Core, in the app region, best effort', () => {
     const agreements = claudeAgreements(result, 'VocCoreStack');
     expect(agreements.map((a) => a.modelId).sort(byCodeUnit)).toStrictEqual([...ALLOWED_FOUNDATION_MODEL_IDS].sort(byCodeUnit));
     expect(new Set(agreements.map((a) => `${a.region}/${a.bestEffort}`))).toStrictEqual(new Set([`${APP_REGION}/true`]));
+  });
+
+  it('creates the web search surface\'s GPT agreements too, in the web search region, the plugin being enabled', () => {
+    const agreements = modelAgreements(result, 'VocCoreStack').filter((a) => isWebSearchModel(a.modelId));
+    expect(agreements.map((a) => a.modelId)).toStrictEqual([...WEB_SEARCH_MODELS]);
+    expect(new Set(agreements.map((a) => `${a.region}/${a.bestEffort}`))).toStrictEqual(
+      new Set([`${WEB_SEARCH_REGION}/true`]));
   });
 }, SYNTH_TIMEOUT_MS);
 

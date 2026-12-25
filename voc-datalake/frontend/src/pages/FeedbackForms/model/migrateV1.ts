@@ -9,7 +9,7 @@
  *   rating is off, else "Tell us more" in the form's language. Its placeholder is kept.
  * - `collect_name` / `collect_email` become one `contact_info` question.
  * - `success_message` becomes the first ending; `submit_button_text` the last question's button label.
- * - An empty `language` (a version 1 form's "the visitor's browser") takes the deployment's default, which the author
+ * - An empty `language` (7.54.00's "the visitor's browser") takes the deployment's default, which the author
  *   confirms in the builder (D15).
  *
  * @module pages/FeedbackForms/model/migrateV1
@@ -17,7 +17,7 @@
 import { z } from 'zod'
 import type { ContactQuestion, FormLanguage, FormV2, Question, RatingQuestion, RatingRange } from './formsV2'
 import { RATING_RANGES, isFormLanguage } from './formsV2'
-import { KEPT_FIELDS } from './keptFields'
+import { KEPT_FIELDS, themeSchema } from './formsV2Schema'
 import { textOf } from './i18nText'
 
 const v1 = z.object({
@@ -38,8 +38,11 @@ const v1 = z.object({
   collect_email: z.boolean().catch(false),
 })
 
-/** What a form keeps from v1 unchanged: the theme, the routing, the linked project, dimension defaults and tags. */
-const keptFields = z.object(KEPT_FIELDS)
+/**
+ * What a form keeps from v1 unchanged: the theme (its 7.55.01 fields filled with their defaults, as a v2 form's are),
+ * the routing, the linked project, dimension defaults and tags.
+ */
+const keptFields = z.object({ theme: themeSchema, ...KEPT_FIELDS })
 
 const SCALES = { stars: 'star', numeric: 'number', emoji: 'smiley' } as const
 

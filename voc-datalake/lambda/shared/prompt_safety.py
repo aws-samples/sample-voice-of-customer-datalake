@@ -44,9 +44,23 @@ DATA_BLOCK_TAGS = (
     'author_draft',
     # Feedback-board requests, a separate evidence source (shared/feature_request_context.py).
     'feature_requests',
+    # A prototype's screens, headings and visible text (shared/prototype_outline.py): model-written HTML,
+    # read by the assistant (its get_prototype_outline tool) and MCP clients as data.
+    'prototype_outline',
+    # The PRD / PR/FAQ text a walkthrough draft is written from (shared/prototype_walkthrough_draft.py).
+    'walkthrough_source',
     # A feedback form's AI draft (shared/forms_v2_draft.py): what the person asked for, and the form they have now.
     'form_brief',
     'current_form',
+    # A form report's AI summary (shared/forms_v2_report_ai.py): the open-text answers it groups into themes.
+    'form_answers',
+    # The Validate step (shared/validation_ai.py, 7.68.00): the criteria and tasks a person wrote, and the real
+    # testers' results (their "What was missing?" answers among them) a report's summary reads.
+    'validation_script',
+    'validation_results',
+    # A project's product description (api/product_context.py ``build_product_context_block``, 7.104.00): the fields a
+    # person typed or accepted from an extract of the product sources, in the PRD, PR/FAQ and prototype prompts.
+    'product_context',
 )
 
 _TAG_RE = re.compile(
@@ -84,6 +98,11 @@ _INJECTION_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
     ('chat_markup', re.compile(r'<\|?(im_start|im_end|system|endoftext)\|?>', re.IGNORECASE)),
     ('data_block_tag', _TAG_RE),
 )
+
+
+#: What a customer's text that reads like an instruction to a model shows in a prompt instead (the revise-from-comments
+#: evidence, a persona's evidence pack).
+WITHHELD = '[withheld: this text reads like an instruction to the AI]'
 
 
 def injection_findings(text: object) -> list[str]:

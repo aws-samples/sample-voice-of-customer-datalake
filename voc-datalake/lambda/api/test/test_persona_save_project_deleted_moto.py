@@ -15,6 +15,7 @@ import pytest
 from botocore.exceptions import ClientError
 from moto import mock_aws
 from moto_helpers import projects_module_world
+from participant_links_stub import no_participant_links  # noqa: F401 (autouse: the delete's voc-participants)
 from persona_fakes import FakePersonaModel, one_item_corpus
 
 import projects
@@ -59,12 +60,13 @@ def world() -> Iterator[World]:
 
 def _avatar_maker(world: World, *, delete_project_on_call: int | None = None):
     """A stand-in avatar generator that stores a real owner-stamped object (and can delete the project)."""
-    def make(project_id: str, persona_id: str, _persona: dict) -> dict:
+    def make(project_id: str, persona_id: str, _persona: dict, *, workspace: object) -> dict:
+        assert workspace is None
         world.avatar_calls += 1
         key = f'avatars/{persona_id}/a.jpeg'
         world.s3.put_object(Bucket=BUCKET, Key=key, Body=b'x', Metadata={AVATAR_OWNER_METADATA_KEY: project_id})
         if world.avatar_calls == delete_project_on_call:
-            projects.delete_project(project_id)
+            projects.delete_project(project_id, workspace=None)
         return {'avatar_url': f's3://{BUCKET}/{key}', 'avatar_prompt': 'p'}
     return make
 
@@ -74,7 +76,7 @@ def _generate(world: World, filters: dict, **avatar_kwargs) -> dict:
             patch.object(projects, 'converse_detailed', FakePersonaModel(NAMES)), \
             patch.object(projects, '_avatar_for', _avatar_maker(world, **avatar_kwargs)), \
             patch.object(projects, 'AVATAR_MAX_CONCURRENCY', 1):
-        return projects.generate_personas(PROJECT, {'persona_count': 3, **filters})
+        return projects.generate_personas(PROJECT, {'persona_count': 3, **filters}, workspace=None)
 
 
 class TestAProjectDeletedDuringGeneration:
@@ -93,13 +95,13 @@ class TestAProjectDeletedDuringGeneration:
         model = FakePersonaModel(NAMES)
         def delete_then_answer(**kwargs):
             if kwargs.get('step_name') == 'persona_plan':
-                projects.delete_project(PROJECT)
+                projects.delete_project(PROJECT, workspace=None)
             return model(**kwargs)
         with patch.object(projects, '_load_persona_corpus', return_value=one_item_corpus()), \
                 patch.object(projects, 'converse_detailed', delete_then_answer), \
                 patch.object(projects, '_avatar_for', _avatar_maker(world)), \
                 pytest.raises(persona_save.ProjectNotWritableError):
-            projects.generate_personas(PROJECT, {'persona_count': 3})
+            projects.generate_personas(PROJECT, {'persona_count': 3}, workspace=None)
         assert world.avatar_calls == 0
 
     def test_the_job_ends_as_a_terminal_not_found_without_raising_or_error_logs(self, world):
@@ -125,7 +127,7 @@ class TestTheSaveKeepsWhatItCan:
         world.seed(('p-1',))
         items = [{'pk': f'PROJECT#{PROJECT}', 'sk': f'PERSONA#p-{i}', 'persona_id': f'p-{i}', 'name': f'N{i}'} for i in (1, 2, 3)]
 
-        saved = persona_save.save_persona_items(world.projects, PROJECT, items)
+        saved = persona_save.save_persona_items(world.projects, PROJECT, items, workspace=None)
 
         assert [s['persona_id'] for s in saved] == ['p-1', 'p-2', 'p-3']
         assert sorted(r['persona_id'] for r in world.persona_rows()) == ['p-1', 'p-2', 'p-3']
@@ -137,13 +139,13 @@ class TestTheSaveKeepsWhatItCan:
                                'TransactWriteItems')
         real = persona_save.put_project_item
         calls = MagicMock(side_effect=[conflict, None])
-        def flaky(table, project_id, item):
+        def flaky(table, project_id, item, *, workspace):
             if calls() is None:
-                real(table, project_id, item)
+                real(table, project_id, item, workspace=workspace)
         item = {'pk': f'PROJECT#{PROJECT}', 'sk': 'PERSONA#p-1', 'persona_id': 'p-1'}
         sleep = MagicMock()
         with patch.object(persona_save, 'put_project_item', flaky):
-            saved = persona_save.save_persona_items(world.projects, PROJECT, [item], sleep=sleep)
+            saved = persona_save.save_persona_items(world.projects, PROJECT, [item], sleep=sleep, workspace=None)
         assert saved == [item]
         assert [r['persona_id'] for r in world.persona_rows()] == ['p-1']
         sleep.assert_called_once()
@@ -162,7 +164,7 @@ class TestTheSaveKeepsWhatItCan:
 class TestAJobRowThatIsGone:
     def test_a_status_update_for_a_deleted_job_is_info_not_an_error(self):
         with patch.object(shared_jobs, 'logger') as log:
-            shared_jobs.update_job_status(PROJECT, 'job-gone', 'running', 50, 'writing_personas')
+            shared_jobs.update_job_status(PROJECT, 'job-gone', 'running', 50, 'writing_personas', workspace=None)
 
         log.error.assert_not_called()
         (message,) = [c.args[0] for c in log.info.call_args_list]

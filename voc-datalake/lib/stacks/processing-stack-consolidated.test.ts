@@ -16,8 +16,12 @@ import { describe, it, expect, beforeAll } from 'vitest';
 import { Template } from 'aws-cdk-lib/assertions';
 import { stateMachineDefinition, synthProcessingTemplate } from '../test-support/processing-stack-fixture';
 import { isRecord, itemAt, recordAt } from '../test-support/guards';
-import { allowedActions, roleStatements } from '../test-support/iam-statements';
+import {
+  IamPolicySchema, WORKSPACE_STATUS_READ_CONDITION, allowedActions, allowedWithConditions, roleStatements,
+} from '../test-support/iam-statements';
+import { WORKSPACE_CREATED_AT_ATTRIBUTES } from '../utils/workspace-resolution-grants';
 import { expectSelfInvokeOnly, findWorkerFunction } from '../test-support/worker-function';
+import { SYNTH_TIMEOUT_MS } from '../test-support/synth-app';
 
 function researchDefinition(template: Template): string {
   return stateMachineDefinition(template, 'ResearchStateMachine');
@@ -34,7 +38,7 @@ describe('research state machine wiring (issue #157)', () => {
   const state: { definition: string } = { definition: '' };
   beforeAll(() => {
     state.definition = researchDefinition(synthProcessingTemplate());
-  });
+  }, SYNTH_TIMEOUT_MS);
 
   it('selects documents_context out of the initialize result', () => {
     expect(state.definition).toContain('"documents_context.$":"$.Payload.documents_context"');
@@ -104,7 +108,7 @@ describe('research Lambda keeps the maximum timeout its budgets assume', () => {
     researchFns = Object.values(fns)
       .map(propsOf)
       .filter((p) => typeof p.Handler === 'string' && p.Handler.includes('research_step_handler'));
-  });
+  }, SYNTH_TIMEOUT_MS);
 
   it('finds the research Lambda (positive control for the loops below)', () => {
     expect(researchFns.length, 'no Lambda with the research_step_handler handler')
@@ -357,7 +361,7 @@ describe('category reprocess worker', () => {
   // Synthesized in beforeAll (not at collection time) so a synth failure is a
   // named test failure, like the research suite above.
   let template: Template;
-  beforeAll(() => { template = synthProcessingTemplate(); });
+  beforeAll(() => { template = synthProcessingTemplate(); }, SYNTH_TIMEOUT_MS);
 
   const worker = () => findWorkerFunction(template, 'voc-category-reprocess');
 
@@ -375,8 +379,38 @@ describe('category reprocess worker', () => {
     ]));
   });
 
-  it('holds exactly Scan/GetItem/UpdateItem on feedback — never Put or Delete', () => {
-    expect(actionsOn('dynamodb:', 'Feedback')).toStrictEqual(['dynamodb:GetItem', 'dynamodb:Scan', 'dynamodb:UpdateItem']);
+  it('holds exactly Query/Scan/GetItem/UpdateItem on feedback — never Put or Delete', () => {
+    expect(actionsOn('dynamodb:', 'Feedback'))
+      .toStrictEqual(['dynamodb:GetItem', 'dynamodb:Query', 'dynamodb:Scan', 'dynamodb:UpdateItem']);
+  });
+
+  /** The role's Allow statements with their conditions (the audit-row guard's Denies left out). */
+  const allowed = () => allowedWithConditions(template, worker().Role['Fn::GetAtt'][0]);
+
+  it('queries only gsi1-by-date, only where the partition is one workspace\'s day (a workspace\'s own walk)', () => {
+    const queries = allowed().filter((s) => s.actions.includes('dynamodb:Query'));
+    expect(queries.map((s) => [s.actions, s.condition])).toStrictEqual([[['dynamodb:Query'], {
+      'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [`WS#ws_${'?'.repeat(26)}#DATE#*`] },
+    }]]);
+    expect(queries.map((s) => s.resource)).toStrictEqual([expect.stringContaining('/index/gsi1-by-date')]);
+    expect(itemAt(queries, 0).resource).toContain('Feedback');
+    // The Scan stays on the table itself (the deployment's job), never on an index.
+    const scans = allowed().filter((s) => s.actions.includes('dynamodb:Scan'));
+    expect(scans.map((s) => [s.resource.includes('/index/'), s.condition])).toStrictEqual([[false, undefined]]);
+  });
+
+  it('reads a workspace META\'s status and its created_at, each held to its own attributes, nothing else', () => {
+    const reads = allowed().filter((s) => s.resource.includes('Workspaces'));
+    expect(reads.map((s) => [s.actions, s.condition])).toStrictEqual([
+      [['dynamodb:GetItem'], WORKSPACE_STATUS_READ_CONDITION],
+      [['dynamodb:GetItem'], { ...WORKSPACE_STATUS_READ_CONDITION,
+        'ForAllValues:StringEquals': { 'dynamodb:Attributes': [...WORKSPACE_CREATED_AT_ATTRIBUTES] } }],
+    ]);
+    // LOCKSTEP: the attributes the Python layer projects (lambda/shared/ws_repo.py CREATED_AT_READ_ATTRIBUTES).
+    const source = readFileSync(join(__dirname, '../../lambda/shared/ws_repo.py'), 'utf-8');
+    const declared = /^CREATED_AT_READ_ATTRIBUTES: Final = \(([^)]*)\)/m.exec(source)?.[1] ?? '';
+    expect(declared.split(',').map((name) => name.trim().replaceAll("'", '')).filter(Boolean))
+      .toStrictEqual([...WORKSPACE_CREATED_AT_ATTRIBUTES]);
   });
 
   it('holds exactly GetItem/UpdateItem on aggregates — the worker never creates or lists jobs', () => {
@@ -384,13 +418,23 @@ describe('category reprocess worker', () => {
       .toStrictEqual(['dynamodb:GetItem', 'dynamodb:UpdateItem']);
   });
 
-  it('reads only raw/* in the raw bucket, and writes only a kept Silver version (PutObject on silver/*)', () => {
-    const s3 = statements().filter((s) => s.actions.some((a) => a.startsWith('s3:')));
-    expect(s3.length).toBeGreaterThan(0);
-    const writes = s3.filter((s) => s.actions.some((a) => /^s3:(Put|Delete|Abort)/.test(a)));
-    expect(writes.map((s) => [s.actions, s.resource.includes('/silver/*')])).toStrictEqual([[['s3:PutObject'], true]]);
-    const objectResources = s3.map((s) => s.resource).filter((r) => r.includes('/'));
+  const s3Statements = () => statements().filter((s) => s.actions.some((a) => a.startsWith('s3:')));
+  const ONE_WORKSPACE = `ws/ws_${'?'.repeat(26)}/`;
+
+  it('writes only a kept Silver version: PutObject on silver/* and one workspace\'s ws/{ws}/silver/*', () => {
+    const writes = s3Statements().filter((s) => s.actions.some((a) => /^s3:(Put|Delete|Abort)/.test(a)));
+    // silver/* for a deployment review, ws/{one id}/silver/* for a workspace's (7.13.00): PutObject only.
+    expect(writes.map((s) => [s.actions, s.resource.includes('/silver/*')]))
+      .toStrictEqual([[['s3:PutObject'], true], [['s3:PutObject'], true]]);
+    expect(writes.map((s) => s.resource.includes(`${ONE_WORKSPACE}silver/*`))).toStrictEqual([false, true]);
+  });
+
+  it('reads only raw/* and one workspace\'s ws/{ws}/raw/*, never a bucket-wide or every-workspace path', () => {
+    const objectResources = s3Statements().map((s) => s.resource).filter((r) => r.includes('/'));
     expect(objectResources.join(' ')).toContain('/raw/*');
+    // A workspace's bronze: exactly one workspace id segment, never `ws/*`.
+    expect(objectResources.join(' ')).toContain(`${ONE_WORKSPACE}raw/*`);
+    expect(objectResources.every((r) => !r.includes('ws/*')), 'a grant over every workspace path').toBe(true);
     expect(objectResources.every((r) => !r.includes('"/*"')), 'bucket-wide object grant').toBe(true);
   });
 
@@ -410,7 +454,7 @@ describe('the aggregator stream source keeps what it gives up on (#253)', () => 
   const state: { template: Template | undefined } = { template: undefined };
   beforeAll(() => {
     state.template = synthProcessingTemplate();
-  });
+  }, SYNTH_TIMEOUT_MS);
   const template = (): Template => {
     if (!state.template) throw new Error('template not synthesized');
     return state.template;
@@ -474,9 +518,11 @@ describe('processor bundle ships the validation schema it imports (#249)', () =>
 
   it('the handler imports the schema from shared/, unconditionally', () => {
     const lines = readFileSync(join(lambdaRoot, 'processor', 'handler.py'), 'utf8').split('\n');
-    const schemaImport = 'from shared.ingest_schemas import ';
-    const importedNames = lines.filter((line) => line.startsWith(schemaImport))
-      .flatMap((line) => line.slice(schemaImport.length).split(', '));
+    // The names a top-level `from shared.ingest_schemas import …` brings in, on one line or in a parenthesised block.
+    const source = lines.join('\n');
+    const importedNames = [...source.matchAll(/^from shared\.ingest_schemas import (\(([^)]*)\)|.*)$/gm)]
+      .flatMap((match) => (match[2] ?? match[1] ?? '').split(/[\s,]+/))
+      .filter((name) => name !== '');
     expect(importedNames).toContain('safe_validate_message');
     // The #249 failure mode: a plugins/ import the bundle cannot satisfy,
     // swallowed by `except ImportError` into a disabled-validation flag.
@@ -531,4 +577,30 @@ describe('the feedback processor picks up new feedback within seconds (QA 2.13.0
     const [, props] = processorFunction();
     expect(recordAt(props, 'Environment', 'Variables')?.ENRICHMENT_CONCURRENCY).toBe('5');
   });
+});
+
+describe('the processor and the aggregator read a workspace\'s status, and nothing more of voc-workspaces (4d-1)', () => {
+  // lambda/shared/ws_repo.py workspace_is_active: a message (processor) or a stream record (aggregator) of a workspace
+  // that is not active is dropped or skipped. Each role: GetItem of WS# rows held to pk, sk and status. (With the hard
+  // delete, on by default, the processor also counts a deleted workspace's drops: workspace-delete-worker.test.ts.)
+  const template = synthProcessingTemplate({ context: { workspaceHardDelete: false } });
+  const workspaceStatements = (rolePrefix: string) => Object.entries(template.findResources('AWS::IAM::Policy'))
+    .filter(([id]) => id.startsWith(rolePrefix))
+    .flatMap(([, resource]) => IamPolicySchema.parse(resource).Properties.PolicyDocument.Statement)
+    .filter((statement) => statement.Effect !== 'Deny' && JSON.stringify(statement.Resource).includes('Workspaces'));
+  const environment = (service: string) => Object.values(template.findResources('AWS::Lambda::Function'))
+    .map((fn) => recordAt(fn, 'Properties', 'Environment', 'Variables'))
+    .find((vars) => vars?.POWERTOOLS_SERVICE_NAME === service);
+
+  it.each([['ProcessingLambdaRole', 'voc-processor'], ['AggregatorLambdaRole', 'voc-aggregator']])(
+    '%s holds one GetItem of WS# rows, limited to pk, sk and status, and its function names the table',
+    (rolePrefix, service) => {
+      expect(workspaceStatements(rolePrefix)).toStrictEqual([{
+        Action: 'dynamodb:GetItem',
+        Effect: 'Allow',
+        Resource: expect.anything(),
+        Condition: WORKSPACE_STATUS_READ_CONDITION,
+      }]);
+      expect(JSON.stringify(environment(service)?.WORKSPACES_TABLE)).toContain('Workspaces');
+    });
 });

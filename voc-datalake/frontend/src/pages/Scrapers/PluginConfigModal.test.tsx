@@ -5,9 +5,10 @@ import { createQueryWrapper } from '../Categories/categories-fixtures'
 import { expectScheduleToggleLocked, sourceScheduleMocks } from './scrapers-fixtures'
 import PluginConfigModal from './PluginConfigModal'
 // Imported rather than restated: the subject of these assertions is the GATE, not
-// the wording, so a later decision to translate the tooltip must not fail a test
-// about admin access. See the constant's own docstring for why it is still English.
-import { ADMIN_ONLY_TITLE } from '../../constants/admin'
+// the wording (the English catalogue's common:adminOnly).
+import { ADMIN_ONLY } from '@test/adminOnly'
+import { ApiError } from '../../lib/errors'
+import { PLUGIN_NOT_ENABLED } from '../../workspace/workspaceRefusals'
 import type { PluginManifest } from '../../plugins/types'
 import { at } from '@test/defined'
 
@@ -139,7 +140,7 @@ describe('PluginConfigModal', () => {
     const user = userEvent.setup()
     render(<PluginConfigModal plugin={plugin} onClose={onClose} isAdmin />, { wrapper: createWrapper() })
     await waitFor(() => { expect(screen.getByText('Example Shop')).toBeInTheDocument() })
-    const deleteButtons = screen.getAllByTitle('Delete')
+    const deleteButtons = screen.getAllByRole('button', { name: 'Delete' })
     await user.click(at(deleteButtons, 0))
     expect(screen.getByText('Delete App')).toBeInTheDocument()
   })
@@ -191,10 +192,19 @@ describe('PluginConfigModal', () => {
       expect(screen.queryByText('Configured Apps')).not.toBeInTheDocument()
     })
 
+    // Its manifest declares no schedule, so no rule exists: no switch (enabling it is a 400).
+    it('shows no schedule switch when the source has no schedule rule', async () => {
+      mockGetSourcesStatus.mockResolvedValue({ sources: { s3_import: { enabled: false, exists: false } } })
+      render(<PluginConfigModal plugin={s3Plugin} onClose={onClose} isAdmin />, { wrapper: createQueryWrapper(['/scrapers']) })
+
+      await waitFor(() => { expect(screen.queryByText('Automatic Schedule')).not.toBeInTheDocument() })
+      expect(screen.getByRole('link', { name: 'Open Data sources' })).toBeInTheDocument()
+    })
+
     it('points to the source settings instead', async () => {
       render(<PluginConfigModal plugin={s3Plugin} onClose={onClose} isAdmin />, { wrapper: createQueryWrapper(['/scrapers']) })
       await waitFor(() => { expect(mockGetSourcesStatus).toHaveBeenCalledWith(['s3_import']) })
-      expect(screen.getByRole('link', { name: 'Open source settings' })).toHaveAttribute('href', '/admin?tab=sources&section=plugins')
+      expect(screen.getByRole('link', { name: 'Open Data sources' })).toHaveAttribute('href', '/admin/sources/plugins')
     })
 
     // 5.34.00 live finding: S3 Bulk Import has no token, yet its dialog said "paste the token".
@@ -220,6 +230,23 @@ describe('PluginConfigModal', () => {
     })
   })
 
+  // Inside a workspace, Run now runs only a plugin the workspace enabled (PLUGIN_NOT_ENABLED, the text
+  // workspaceRefusals.lockstep.test.ts holds to the server's).
+  describe('a Run now of a plugin the workspace has not enabled', () => {
+    it('says to enable it first, and nothing for any other failure', async () => {
+      mockRunSource.mockRejectedValueOnce(new ApiError(409, PLUGIN_NOT_ENABLED))
+      const user = await renderLoaded(true)
+
+      await user.click(screen.getByRole('button', { name: /run now/i }))
+
+      expect(await screen.findByText('Enable this plugin for the workspace first: Workspace settings → Plugins.'))
+        .toBeInTheDocument()
+      mockRunSource.mockRejectedValueOnce(new ApiError(409, 'Something else'))
+      await user.click(screen.getByRole('button', { name: /run now/i }))
+      await waitFor(() => { expect(screen.queryByText(/Enable this plugin for the workspace first/)).not.toBeInTheDocument() })
+    })
+  })
+
   /**
    * Every mutating route this modal calls is admin-gated server-side:
    * POST/DELETE `/integrations/{source}/apps`, `POST /sources/{source}/run` and
@@ -237,8 +264,8 @@ describe('PluginConfigModal', () => {
       const user = await renderLoaded(false)
 
       const run = screen.getByRole('button', { name: /run now/i })
-      expect(run).toBeDisabled()
-      expect(run).toHaveAttribute('title', ADMIN_ONLY_TITLE)
+      expect(run).toHaveAttribute('aria-disabled', 'true')
+      expect(run).toHaveAccessibleDescription(ADMIN_ONLY)
       await user.click(run)
       expect(mockRunSource).not.toHaveBeenCalled()
     })
@@ -253,7 +280,7 @@ describe('PluginConfigModal', () => {
       const user = await renderLoaded(false)
 
       const add = screen.getByRole('button', { name: /add app/i })
-      expect(add).toBeDisabled()
+      expect(add).toHaveAttribute('aria-disabled', 'true')
       await user.click(add)
       expect(screen.queryByText('Add New App')).not.toBeInTheDocument()
       expect(mockSaveAppConfig).not.toHaveBeenCalled()
@@ -271,8 +298,8 @@ describe('PluginConfigModal', () => {
       expect(screen.getByDisplayValue('Example Shop')).toBeInTheDocument()
 
       const save = screen.getByRole('button', { name: 'Save' })
-      expect(save).toBeDisabled()
-      expect(save).toHaveAttribute('title', ADMIN_ONLY_TITLE)
+      expect(save).toHaveAttribute('aria-disabled', 'true')
+      expect(save).toHaveAccessibleDescription(ADMIN_ONLY)
       await user.click(save)
       expect(mockSaveAppConfig).not.toHaveBeenCalled()
     })
@@ -280,14 +307,13 @@ describe('PluginConfigModal', () => {
     it('does not delete an app config', async () => {
       const user = await renderLoaded(false)
 
-      // Located by its position in the per-app row rather than by title: `title` is
-      // what the assertion is ABOUT, so selecting on it would find the Run button
-      // (which carries the same title) and pass with the delete gate removed. There
-      // is one delete button per app; the two apps are the loaded fixture.
-      const perApp = screen.getAllByRole('button')
-        .filter((el) => el.getAttribute('title') === ADMIN_ONLY_TITLE
-          && el.querySelector('svg.lucide-trash-2') !== null)
-      expect(perApp).toHaveLength(2)
+      // Located by its icon in the per-app row, then held to the gate: off (aria-disabled)
+      // and described by the admin-only reason. There is one delete button per app; the
+      // two apps are the loaded fixture.
+      const perApp = screen.getAllByRole('button').filter((el) => el.querySelector('svg.lucide-trash-2') !== null)
+      expect(perApp.map((el) => [el.getAttribute('aria-disabled'), el.getAttribute('aria-describedby') === null]))
+        .toStrictEqual([['true', false], ['true', false]])
+      expect(at(perApp, 0)).toHaveAccessibleDescription(ADMIN_ONLY)
 
       await user.click(at(perApp, 0))
       // No confirmation dialog, so the mutation is unreachable rather than merely

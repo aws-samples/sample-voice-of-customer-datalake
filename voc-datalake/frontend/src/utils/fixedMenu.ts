@@ -1,7 +1,7 @@
 /**
  * @fileoverview A `position: fixed` menu rendered in a portal: where it opens and where Tab leaves it for. Shared by
- * the assistant's "More actions" menu (under its button) and the forms builder's menus (each ⋯ menu, the Add
- * question type menu), which a scrolling pane would otherwise clip.
+ * the assistant's "More actions" menu (under its button) and the documents list's card menu (at the pointer, under
+ * the card or under its "⋯" button).
  *
  * @module utils/fixedMenu
  */

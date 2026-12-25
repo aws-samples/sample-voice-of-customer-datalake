@@ -1,49 +1,176 @@
 {
   "nav": {
-    "label": "Autonomous agents",
+    "label": "Agent orchestration",
     "needsDecision_one": "{{count, number}} agent needs a decision",
     "needsDecision_other": "{{count, number}} agents need a decision"
+  },
+  "shell": {
+    "title": "Agent orchestration",
+    "subtitle": "Agents that work on your feedback and GitHub issues, within the budgets you set.",
+    "create": "New automation",
+    "createTitle": "Create a product automation",
+    "createSubmit": "Create automation",
+    "setupGuideProgress": "Setup guide · {{done, number}} of {{total, number}} done",
+    "tabs": {
+      "label": "Agent orchestration sections",
+      "agents": "Automations",
+      "runs": "Runs",
+      "skills": "Skills",
+      "spend": "Spend",
+      "workflows": "Flows",
+      "registry": "Registry",
+      "connections": "Connections"
+    },
+    "empty": {
+      "runsTitle": "No runs yet.",
+      "runsHint": "Runs appear here when an automation starts one.",
+      "goToAutomations": "Go to Automations",
+      "runsNeedsYou": "Nothing needs you.",
+      "runsNeedsYouHint": "Runs that wait for a person's decision show here.",
+      "showAllRuns": "Show all runs"
+    },
+    "counts": {
+      "runs_one": "{{count, number}} needs you",
+      "runs_other": "{{count, number}} need you",
+      "skills_one": "{{count, number}} to review",
+      "skills_other": "{{count, number}} to review"
+    }
+  },
+  "automations": {
+    "state": {
+      "needs_setup": "Needs setup",
+      "cant_run": "Can't run",
+      "paused": "Paused",
+      "ready": "Ready",
+      "enabled": "Enabled",
+      "loading": "Reading its state"
+    },
+    "unchecked": "Couldn't check",
+    "reason": {
+      "connection_gone": "Its repository connection was removed.",
+      "monthly_cap": "Monthly cap reached: runs wait for next month.",
+      "daily_cap": "Daily run limit reached.",
+      "no_owner": "No owner to run as. The administrator who enables it becomes its owner."
+    },
+    "actions": {
+      "set_up": "Set up",
+      "fix": "Fix",
+      "resume": "Resume",
+      "enable": "Enable",
+      "run_now": "Run now",
+      "review": "Review"
+    },
+    "menu": {
+      "label": "Actions for {{name}}",
+      "open": "Open",
+      "editSettings": "Edit settings",
+      "changeSetup": "Change setup…",
+      "rename": "Rename…",
+      "pause": "Pause",
+      "resume": "Resume",
+      "turnOff": "Turn off",
+      "runNow": "Run now",
+      "allRuns": "All runs",
+      "delete": "Delete…",
+      "archive": "Archive…"
+    },
+    "columns": {
+      "automation": "Automation",
+      "status": "Status",
+      "lastRun": "Last run",
+      "usage": "Usage"
+    },
+    "activity": {
+      "none": "No runs yet",
+      "running": "Running · started {{when}}",
+      "ended": "{{status}} · {{when}}",
+      "needsDecision": "Needs your decision",
+      "spentOf": "{{amount}} of {{budget}}",
+      "callsOf": "{{calls, number}} of {{cap, number}} model calls",
+      "calls_one": "{{calls, number}} model call",
+      "calls_other": "{{calls, number}} model calls",
+      "scheduledToday_one": "{{count, number}} scheduled run today",
+      "scheduledToday_other": "{{count, number}} scheduled runs today"
+    },
+    "notice": {
+      "enabled": "{{name}} enabled.",
+      "enabledRunsAsYou": "{{name}} enabled. Runs as you.",
+      "paused": "{{name}} paused: no run starts by itself until you resume it.",
+      "resumed": "{{name}} resumed.",
+      "turnedOff": "{{name}} turned off.",
+      "started": "A run of {{name}} started.",
+      "saved": "The setup of {{name}} was saved."
+    },
+    "pauseFailed": "The automation couldn't be paused or resumed.",
+    "groups": {
+      "engineering": {
+        "title": "Engineering automations",
+        "hint": "A labelled GitHub issue becomes a pull request a person reviews: triage → fix or build."
+      },
+      "product": {
+        "title": "Product automations",
+        "hint": "New feedback becomes a researched project: personas, PR/FAQ, PRD and a prototype."
+      }
+    },
+    "blocked": {
+      "noConnection": "These automations need a GitHub connection.",
+      "connect": "Connect GitHub"
+    },
+    "firstRun": {
+      "title": "Set up the bug loop",
+      "body": "Connect GitHub and confirm the repository's CI, then switch on triage, fixing and building. Any step can wait.",
+      "start": "Start the setup guide",
+      "skip": "Not now"
+    },
+    "needsYou": {
+      "review": "Review",
+      "decision": "Needs your decision",
+      "decisionLine": "{{name}} · its last run waits for you · {{when}}",
+      "waiting": "Waiting for review",
+      "title_one": "Needs you ({{count, number}})",
+      "title_other": "Needs you ({{count, number}})",
+      "skillsLine_one": "Skills · {{count, number}} version to review",
+      "skillsLine_other": "Skills · {{count, number}} versions to review"
+    },
+    "drawer": {
+      "description": "It runs as you, on the deployment's feedback.",
+      "repository": "Repository",
+      "noRepository": "No repository it can use yet",
+      "changeRepository": "Change in Connections",
+      "language": "Language",
+      "budget": "Monthly budget (USD)",
+      "readiness": "Before it can run",
+      "openConnections": "Open Connections",
+      "enableWaits_one": "Enable waits for {{count, number}} fix.",
+      "enableWaits_other": "Enable waits for {{count, number}} fixes."
+    },
+    "toFix_one": "{{count, number}} to fix",
+    "toFix_other": "{{count, number}} to fix",
+    "warnings_one": "{{count, number}} warning",
+    "warnings_other": "{{count, number}} warnings"
   },
   "common": {
     "cancel": "Cancel"
   },
-  "status": {
-    "enabled": "Enabled",
-    "disabled": "Disabled"
-  },
   "scope": {
     "all": "All categories",
-    "some": "Watches: {{list}}"
-  },
-  "views": {
-    "label": "Agents page sections",
-    "agents": "Agents",
-    "workflows": "Workflows"
+    "some": "Watches: {{list}}",
+    "sources": "Only these sources",
+    "sourcesHint": "Leave all unticked to watch every source. A threshold trigger counts every source, so it is not offered with sources."
   },
   "list": {
-    "title": "Autonomous agents",
-    "subtitle": "Agents watch the feedback in their scope and, when a trigger fires, run a workflow: research, personas, PR/FAQ, PRD and a prototype, reviewed by personas before handing off a project.",
-    "create": "New agent",
-    "createTitle": "Create an autonomous agent",
     "createHint": "It is created disabled with its own editable copy of the “Reviews → Prototype” workflow. Configure triggers and the workflow, then enable it.",
     "createFailed": "The agent couldn't be created.",
-    "emptyTitle": "No autonomous agents yet",
+    "emptyTitle": "No automations yet",
     "emptyAdmin": "Create one to turn new feedback into researched projects and prototypes automatically.",
-    "emptyUser": "An administrator hasn't set up any agent you can see yet.",
+    "emptyUser": "An administrator hasn't set up any automation you can see yet.",
     "loadFailed": "Agents couldn't be loaded.",
-    "spend": "{{runs, number}} scheduled runs today · {{calls, number}} model calls this month",
-    "spendHint": "Manual runs are not counted against the daily scheduled-run limit.",
-    "needsDecision": "Needs your decision",
-    "reviewRun": "Review the run of {{name}}",
     "rename": "Rename",
-    "renameNamed": "Rename {{name}}",
-    "renameTitle": "Rename this agent",
+    "renameTitle": "Rename this automation",
     "renameFailed": "The agent couldn’t be renamed.",
     "delete": "Delete",
-    "deleteNamed": "Delete {{name}}",
-    "deleteTitle": "Delete this agent?",
-    "deleteMessage": "“{{name}}” stops running and leaves your agents. Its past runs and the projects and documents it made are kept. A run in progress finishes first.",
-    "deleteFailed": "The agent couldn’t be deleted."
+    "deleteTitle": "Delete this automation?",
+    "deleteMessage": "“{{name}}” stops running and leaves your automations. Its past runs and the projects and documents it made are kept. A run in progress finishes first."
   },
   "library": {
     "title": "Workflow library",
@@ -66,7 +193,14 @@
     "renameNamed": "Rename {{name}}",
     "renameTitle": "Rename this workflow",
     "renameConflict": "Someone changed this workflow meanwhile, or it is the built-in one. Reload and try again.",
-    "renameFailed": "The workflow couldn’t be renamed."
+    "renameFailed": "The workflow couldn’t be renamed.",
+    "newEngineeringFlow": "New engineering flow",
+    "createEngineeringTitle": "New engineering flow",
+    "createEngineeringHint": "An engineering flow runs autonomous engineering agents on a repository and ends on a pull request for people to review. It starts as Start → End: add the Engineering steps from the palette.",
+    "engineeringKind": "Engineering",
+    "fromTemplate": "Start from a template",
+    "templatesTitle": "Start from a template",
+    "templatesHint": "Five default engineering flows to start from. Choosing one opens a copy in the editor: nothing is saved until you save it."
   },
   "fields": {
     "name": "Name",
@@ -78,35 +212,57 @@
     "visibilityHint": "Private projects are visible to their owner, members and administrators only.",
     "workflow": "Workflow",
     "workflowDefault": "Reviews → Prototype (built-in)",
-    "workflowHint": "Edit the steps on the Workflow tab."
+    "workflowHint": "Edit the steps on the Workflow tab.",
+    "engineeringInstructionsHint": "They start every run's goal (up to {{n, number}} characters). Never paste a review's or an issue's text here."
   },
   "visibility": {
     "private": "Private",
     "public": "Public"
   },
   "detail": {
-    "back": "All agents",
+    "back": "Agent orchestration",
     "tabs": "Agent sections",
-    "enabledLabel": "Enabled",
     "toggleFailed": "The agent couldn't be enabled or disabled.",
     "save": "Save",
     "saved": "Saved",
     "saveFailed": "The changes couldn't be saved.",
     "discard": "Discard changes",
     "archive": "Archive",
-    "archiveTitle": "Archive this agent?",
+    "archiveTitle": "Archive this automation?",
     "archiveMessage": "It stops running and disappears from the list. Projects it created stay.",
-    "notFound": "This agent doesn't exist or you can't see it.",
-    "stats": "{{runs, number}} runs in total · {{today, number}} scheduled today · {{calls, number}} model calls this month"
+    "notFound": "This automation doesn't exist or you can't see it.",
+    "backToAutomations": "Automations",
+    "tab": {
+      "flow": "Flow",
+      "budgetModels": "Budget & models"
+    },
+    "meta": {
+      "actsAs": "Acts as {{name}}, who enabled it",
+      "deploymentFeedback": "Deployment feedback",
+      "runs_one": "{{count, number}} run",
+      "runs_other": "{{count, number}} runs",
+      "today_one": "{{count, number}} scheduled today",
+      "today_other": "{{count, number}} scheduled today",
+      "calls_one": "{{calls, number}} model call this month",
+      "calls_other": "{{calls, number}} model calls this month"
+    },
+    "flow": {
+      "another": "Run another flow",
+      "edit": "Edit in Flows",
+      "revision": "Revision {{revision, number}}",
+      "readOnly": "Read only here: a flow can be shared by several automations, so it is changed in Flows.",
+      "loadFailed": "Its flow couldn't be loaded.",
+      "unreadableTitle": "This flow can't be shown",
+      "unreadable": "Its saved definition couldn't be read.",
+      "switchMessage": "{{name}} runs “{{flow}}” from its next run."
+    },
+    "runsEmptyHint": "Runs appear here when it starts one: on a trigger, or when someone presses Run now."
   },
   "tabs": {
     "settings": "Settings",
     "triggers": "Triggers",
     "personas": "Personas",
-    "instructions": "Instructions",
-    "models": "Models",
     "budget": "Budget",
-    "workflow": "Workflow",
     "runs": "Runs"
   },
   "triggers": {
@@ -125,12 +281,14 @@
     "kinds": {
       "new_reviews": "New reviews",
       "schedule": "Schedule",
-      "threshold": "Threshold"
+      "threshold": "Threshold",
+      "github_issue": "GitHub issue"
     },
     "kindHints": {
       "new_reviews": "Runs when enough new feedback arrived in its scope since the last run.",
       "schedule": "Runs on a fixed schedule.",
-      "threshold": "Runs when a category or subcategory reaches a number of reviews within a window."
+      "threshold": "Runs when a category or subcategory reaches a number of reviews within a window.",
+      "github_issue": "Runs on an open issue of its repository that the data lake ingested and classified as its kind."
     },
     "everyOptions": {
       "12h": "12 hours",
@@ -140,7 +298,15 @@
     "perOptions": {
       "category": "Category",
       "subcategory": "Subcategory"
-    }
+    },
+    "engineeringHint": "What wakes the engineering agent. One run at a time, and never two runs for the same issue.",
+    "thresholdWithSources": "A threshold counts every source: remove it, or clear the sources on the Settings tab.",
+    "label": "Label",
+    "labelHint": "On a public repository, an issue starts a run only with this label, which a maintainer adds.",
+    "lookbackDays": "Look back (days)",
+    "lookbackHint": "Issues ingested in these last days. A label added after this is missed.",
+    "trustedAuthors": "Also issues opened by the repository's owners, members and collaborators",
+    "trustedAuthorsHint": "Only on a private repository: on a public one the label is always needed."
   },
   "personas": {
     "fixed": "Fixed personas ({{n, number}} of {{max, number}})",
@@ -175,7 +341,9 @@
     "callsPerRun": "Model calls per run",
     "monthlyCap": "Monthly model-call cap",
     "monthlyCapHint": "The agent stops starting runs once the month's calls reach this cap.",
-    "uncapped": "No monthly cap"
+    "uncapped": "No monthly cap",
+    "engineeringRunsPerDayHint": "At most {{n, number}} runs a day from its triggers. Run now is not counted.",
+    "engineeringSpend": "What its runs spend is bounded by its workflow's monthly budget (its set-up) and the deployment's run caps, with the hard cap always on for its runs."
   },
   "run": {
     "hint": "Each run follows the workflow. The graph lights up the steps as they run; it is a view, not a control.",
@@ -200,8 +368,8 @@
     "hideTechnical": "Hide technical log",
     "summary": {
       "title": "What happened",
-      "started": { "manual": "Started by hand.", "schedule": "Started on its schedule.", "new_reviews": "Started because new reviews arrived.", "threshold": "Started because a threshold was crossed." },
-      "startedAt": { "manual": "Started by hand on {{when}}.", "schedule": "Started on its schedule on {{when}}.", "new_reviews": "Started on {{when}} because new reviews arrived.", "threshold": "Started on {{when}} because a threshold was crossed." },
+      "started": { "manual": "Started by hand.", "schedule": "Started on its schedule.", "new_reviews": "Started because new reviews arrived.", "threshold": "Started because a threshold was crossed.", "github_issue": "Started from a GitHub issue." },
+      "startedAt": { "manual": "Started by hand on {{when}}.", "schedule": "Started on its schedule on {{when}}.", "new_reviews": "Started on {{when}} because new reviews arrived.", "threshold": "Started on {{when}} because a threshold was crossed.", "github_issue": "Started on {{when}} from a GitHub issue." },
       "outcome": { "queued": "Waiting to start.", "running": "Working on it now.", "runningStep": "Working on “{{step}}” now.", "completed": "Finished.", "completedAt": "Finished on {{when}}.", "cancelled": "Cancelled.", "cancelledAt": "Cancelled on {{when}}.", "failed": "Stopped before it finished.", "failedBecause": "Stopped before it finished: {{reason}}", "needs_human": "Paused — it needs your decision." },
       "produced": "What it produced",
       "producedNothing": "Nothing yet.",
@@ -218,7 +386,6 @@
     "olderRevision": "This run used revision {{n}} of the workflow.",
     "graphLabel": "Run progress graph",
     "showAll": "Show all events (filtered to {{step}})",
-    "rounds": "Round {{n}}",
     "status": {
       "queued": "Queued",
       "running": "Running",
@@ -231,13 +398,19 @@
       "manual": "Manual",
       "schedule": "Schedule",
       "new_reviews": "New reviews",
-      "threshold": "Threshold"
+      "threshold": "Threshold",
+      "github_issue": "GitHub issue"
     },
     "stepStatus": {
       "idle": "Not started",
       "running": "Running",
       "done": "Done",
-      "failed": "Failed"
+      "failed": "Failed",
+      "waiting": "Needs a person",
+      "paused": "Paused",
+      "stopped": "Stopped",
+      "skipped": "Skipped",
+      "ready": "Its turn, no agent at work yet"
     },
     "eventKinds": {
       "node_started": "Step started",
@@ -247,6 +420,38 @@
       "verdict": "Verdict",
       "decision": "Decision",
       "artifact": "Artifact"
+    },
+    "engineeringConfirmBug": "The agent starts an engineering run on its repository: it works on a branch of its own and opens a pull request for review (a draft when its flow says so); merging stays with a person. Give an issue number to fix that issue (even one it ran on before), or leave it empty to hunt for bugs.",
+    "engineeringConfirmFeature": "The agent starts an engineering run on its repository from an issue: it builds the feature on a branch of its own and opens a pull request for review (a draft when its flow says so); merging stays with a person. To build from a PRD, open the PRD and choose Build from this PRD.",
+    "issueOptional": "Issue number (optional)",
+    "issueRequired": "Issue number",
+    "issueInvalid": "The issue's number: a whole number from 1.",
+    "issueHint": "An issue of the agent's repository.",
+    "engineering": {
+      "title": "Engineering run",
+      "fromIssue": "Started from issue #{{number}} of {{repository}}.",
+      "fromPrd": "Started from the PRD {{document}} of project {{project}}.",
+      "fromReviews": "Started from {{n, number}} reports in its scope.",
+      "fromNothing": "Started to hunt for bugs in its repository.",
+      "followHint": "Follow it on its run monitor, or stop it here: this run ends when the engineering run does.",
+      "openMonitor": "Open the run monitor"
+    },
+    "here": "You are here",
+    "laneStates": {
+      "ran_ok": "Done",
+      "ran_failed": "Failed",
+      "running": "At work",
+      "stopped": "Stopped",
+      "planned": "Planned",
+      "waiting": "Needs a person",
+      "paused": "Paused"
+    },
+    "laneAttempt": "{{role}} · attempt {{n, number}}",
+    "stoppedHere": "Stopped here",
+    "stoppedHereAs": "Stopped here: {{state}}",
+    "model": {
+      "label": "Model for this run",
+      "default": "Each role's own model"
     }
   },
   "editor": {
@@ -265,7 +470,6 @@
     "panel": "Step settings",
     "nothingSelected": "Select a step, an arrow or a loop — on the canvas or in the outline below — to configure it.",
     "loopFrameLabel": "Loop {{n}}: until {{until}}, at most {{rounds, number}} rounds",
-    "loopFrameHint": "Click to configure this loop",
     "arrowLabel": "Arrow from {{source}} to {{target}} ({{condition}})",
     "conditionHint": "The arrow runs when the step reports this result; \"Always\" is the default path.",
     "noConditions": "This step reports no verdict, so its arrows always run.",
@@ -366,6 +570,10 @@
       "until": "Until",
       "maxRounds": "Maximum rounds",
       "description": "Description",
+      "monthlyBudget": "Monthly budget (US dollars)",
+      "monthlyBudgetHint": "What this flow’s runs may spend in a calendar month (UTC). Recorded with the flow: nothing is stopped or alerted on yet.",
+      "monthlyBudgetInvalid": "Enter an amount in dollars and cents from $0.01 to {{largest}}, or leave it empty for none.",
+      "monthlyBudgetNone": "No budget",
       "arrowTarget": "To step",
       "arrowTargetNone": "Choose a step…",
       "joinLoop": "Loop"
@@ -390,19 +598,94 @@
       "useWebSearchHint": "Counts toward the run's limit of {{limit, number}} web searches.",
       "endStatus": "Run ends as"
     },
-    "savedAsAgent": "Saved as “{{name}}”. This agent now runs it.",
-    "savedAsSwitchFailed": "The copy was saved, but this agent couldn't be switched to it. Pick it in the agent's settings.",
     "savedAsOpened": "Saved as “{{name}}”.",
-    "switchLabel": "Workflow",
     "switchTitle": "Switch workflow?",
-    "switchMessage": "Your unsaved changes to {{name}} will be lost.",
     "switchConfirm": "Switch workflow",
     "switched": "This agent now runs {{name}}.",
-    "switchFailed": "The agent couldn't be switched to that workflow."
+    "switchFailed": "The agent couldn't be switched to that workflow.",
+    "engineering": {
+      "role": "Role",
+      "skillVersion": "Skill version",
+      "skillVersionHint": "'latest' (the latest accepted) or a version such as v3.",
+      "model": "Model",
+      "modelHint": "A model id; leave it empty for the default.",
+      "budgetShare": "Share of the run budget",
+      "budgetShareHint": "A fraction from 0.01 to 1; the agents' shares add up to at most 1. Empty: no share of its own.",
+      "shardBy": "Shard by",
+      "shardByOptions": {
+        "packages": "Packages",
+        "history": "History windows",
+        "pr_pages": "PR pages"
+      },
+      "shardCap": "Most shards",
+      "posters": "Who posts tasks",
+      "claimers": "Who claims tasks",
+      "until": "Runs until",
+      "untilOptions": {
+        "drained": "Every task is done",
+        "caps": "A cap is reached"
+      },
+      "maxRounds": "Review rounds (most)",
+      "packsAuto": "Detect the gate packs in the repository",
+      "packs": "Gate packs",
+      "finalGoModel": "Final-go model",
+      "mode": "Mode",
+      "modeOptions": {
+        "read": "Read",
+        "write": "Write"
+      },
+      "scope": "Whose memory",
+      "scopeOptions": {
+        "repo": "The repository",
+        "role": "The role",
+        "person": "The person"
+      },
+      "limit": "Most memories read"
+    }
   },
   "workflowPage": {
     "title": "Workflow",
     "subtitle": "A workflow from the library. Agents that run it use its newest saved revision."
+  },
+  "startRun": {
+    "action": "Start a run",
+    "title": "Start a run of {{name}}",
+    "description": "The run starts this flow as last saved, on one commit of a connected repository. It reaches the repository only once the connection’s credential is stored.",
+    "fields": {
+      "connection": "Repository connection",
+      "commit": "Commit",
+      "language": "Language",
+      "goal": "Goal",
+      "issue": "Issue (optional)"
+    },
+    "hints": {
+      "connection": "The connection’s id: letters, digits and hyphens, at most 63.",
+      "commit": "The full commit id the run starts from: 40 hexadecimal characters.",
+      "language": "The repository’s toolchain: the agents work in that language’s sandbox image.",
+      "goal": "What the run is for, on one line of at most 500 characters.",
+      "issue": "The number of the repository’s issue the run works from. It is recorded as given."
+    },
+    "invalid": {
+      "connection": "Enter the connection’s id: 1 to 63 letters, digits or hyphens.",
+      "commit": "Enter the full commit id: 40 characters, 0 to 9 and a to f.",
+      "goalEmpty": "Say what the run is for.",
+      "goalLong": "Keep the goal to {{max, number}} characters or fewer.",
+      "issue": "Enter the issue’s number, a whole number from 1, or leave it empty."
+    },
+    "languages": {
+      "java": "Java",
+      "node": "JavaScript and TypeScript",
+      "python": "Python",
+      "rust": "Rust"
+    },
+    "budget": "Its monthly budget is the flow’s: {{amount}}.",
+    "noBudget": "The flow has no monthly budget.",
+    "modelNote": "The run's start records its model; a Resume or a Restart of the run keeps it.",
+    "submit": "Start the run",
+    "openRun": "Open the run",
+    "mayHaveStarted": "The run may have been started: check the runs list before you start another.",
+    "openRuns": "See the flow’s runs",
+    "saveFirst": "Save the flow first: a run uses the saved version."
   },
   "paletteGroups": {
     "flow": "Flow",
@@ -410,7 +693,8 @@
     "documents": "Documents",
     "review": "Review",
     "prototype": "Prototype",
-    "delivery": "Delivery"
+    "delivery": "Delivery",
+    "engineering": "Engineering"
   },
   "edgeLabels": {
     "pass": "Pass",
@@ -453,7 +737,51 @@
     "collect_prototype_feedback": { "label": "Collect tester pins", "description": "Reads the open pins testers dropped on the prototype, for the next revision." },
     "revise_prototype": { "label": "Revise prototype", "description": "Changes the prototype from the review's objections." },
     "handoff": { "label": "Hand off", "description": "Gives the project to the owner of its main category." },
-    "end": { "label": "End", "description": "Where the run finishes." }
+    "end": { "label": "End", "description": "Where the run finishes." },
+    "agent": {
+      "label": "Agent",
+      "description": "An agent with a role (fixer, hunter, committer…), its skill version and its share of the budget."
+    },
+    "map": {
+      "label": "Map",
+      "description": "Split the work into shards (packages, history windows, PR pages) that agents take in parallel."
+    },
+    "reduce": {
+      "label": "Reduce",
+      "description": "Where a map's shards meet again: one result from all of them."
+    },
+    "board": {
+      "label": "Board",
+      "description": "A task board: some roles post tasks, others claim and do them, until it is drained."
+    },
+    "quality_gate": {
+      "label": "Quality gate",
+      "description": "Checks and review rounds on the change: GO goes on to the PR, NO-GO to a person."
+    },
+    "plan_check": {
+      "label": "Plan check",
+      "description": "A reviewer checks the planner's plan before any build: approved goes on to the board, sent back past its rounds to a person."
+    },
+    "learning_loop": {
+      "label": "Learning loop",
+      "description": "A retrospective that writes what the run learned to memory."
+    },
+    "self_improvement": {
+      "label": "Self-improvement",
+      "description": "The coach proposes a better skill version and benchmarks it."
+    },
+    "memory": {
+      "label": "Memory",
+      "description": "Read from or write to the repository's, a role's or a person's memory."
+    },
+    "call_flow": {
+      "label": "Call a flow",
+      "description": "Runs another saved engineering flow, at the revision it names, in place of this step."
+    },
+    "stop_at_pr": {
+      "label": "Stop at PR",
+      "description": "The flow ends on a pull request for people to review: nothing is ever merged."
+    }
   },
   "plans": {
     "title": "Plans",
@@ -531,6 +859,2297 @@
         "label": "Close the run",
         "help": "Nothing more runs. What the run produced stays in the project."
       }
+    }
+  },
+  "spend": {
+    "hint": "What the engineering automations spent this month, at this deployment's prices (UTC).",
+    "month": "Month",
+    "groupBy": "Group by",
+    "by": {
+      "workflow": "Workflow",
+      "repo": "Repository",
+      "run": "Run",
+      "agent": "Agent",
+      "model": "Model",
+      "day": "Day"
+    },
+    "cost": "Cost",
+    "tokensIn": "Input tokens",
+    "tokensOut": "Output tokens",
+    "microvm": "MicroVM time",
+    "credits": "Kiro credits",
+    "budget": "Monthly budget",
+    "budgetHint": "Each workflow’s monthly budget as it is now, and the share of it spent this month (session time and model tokens).",
+    "budgetShare": "{{percent}}%",
+    "noBudget": "No budget",
+    "overBudget": "over budget",
+    "hardCap": "Hard cap at each workflow’s monthly budget",
+    "hardCapHint": "Off by default. On: a run started from a workflow with a budget gets a cost cap of what is left of the workflow’s month, and does not start when nothing is left. Each run’s cap is set when it starts, so runs of one workflow at the same time may together pass its budget (session time and model tokens). Session time is priced at the deployment’s AgentCore rates, model tokens at each model’s price.",
+    "hardCapFailed": "The hard cap could not be saved. Try again.",
+    "hardCapSaving": "Saving…",
+    "hardCapUnread": "The hard cap’s setting could not be loaded.",
+    "none": "Not recorded",
+    "otherModels": "Other models",
+    "workflowRuns": "{{name}}: show its runs",
+    "onlyWorkflow": "Workflow: {{name}}",
+    "allWorkflows": "Show every workflow",
+    "tableCaption": "Spend in {{month}}, grouped by: {{by}}",
+    "loadFailed": "The spend could not be loaded.",
+    "truncated": "This month has more ledger rows than one read takes: the figures shown are a lower bound.",
+    "empty": "Nothing was spent in {{month}}."
+  },
+  "connections": {
+    "githubApp": {
+      "title": "Connect GitHub",
+      "intro": "Create a private GitHub App in two steps, without copying a key. It asks for Contents, Pull requests and Issues (read and write) and Metadata (read-only). Its key goes straight to this deployment's encrypted store.",
+      "accountLegend": "Create the App in",
+      "accountUser": "My personal account",
+      "accountOrganization": "An organization",
+      "orgLabel": "Organization",
+      "orgHint": "The organization's login, as in its address on github.com. Only its owners can create an App in it.",
+      "orgInvalid": "Enter the organization's login: letters, digits and single hyphens, at most 39 characters.",
+      "create": "Create the App on GitHub",
+      "limitReached": "This deployment holds at most {{limit, number}} GitHub Apps. Remove one to create another.",
+      "loadFailed": "The GitHub Apps could not be loaded.",
+      "listLabel": "GitHub Apps",
+      "ownerUser": "{{owner}} (personal account)",
+      "ownerOrganization": "{{owner}} (organization)",
+      "webhookOn": "Sends issue events",
+      "webhookOff": "No webhook",
+      "notInstalled": "Not installed",
+      "openOnGitHub": "Open {{slug}} on GitHub",
+      "check": "Check installation",
+      "checkCovered": "The installation covers every connection of {{slug}} ({{repositories, number}} repositories installed).",
+      "checkMissing": "No longer covered by the installation: {{connections}}. Their runs are refused until the App is installed on those repositories again or the connections are removed.",
+      "removeTitle": "Remove {{slug}}?",
+      "removeMessage": "Its key and its webhook secret are deleted from this deployment. The App itself stays on GitHub: delete it in GitHub's settings too.",
+      "removeConfirm": "Remove the App",
+      "removed": "{{slug}} is removed from this deployment. Delete it in GitHub's settings too.",
+      "menuLabel": "Actions for {{slug}}",
+      "removeApp": "Remove App…",
+      "addRepositories": "Add repositories",
+      "installOnGitHub": "Install on GitHub",
+      "checked": "Checked {{when}}",
+      "reinstall": "Reinstall on GitHub",
+      "checking": "Checking the installation…",
+      "repositoriesLabel": "Repositories through {{slug}}",
+      "installed_one": "Installed · {{count, number}} repository",
+      "installed_other": "Installed · {{count, number}} repositories"
+    },
+    "issues": {
+      "switch": "Read this repository's issues",
+      "reasons": {
+        "off": "Its issues are not read: the switch is off.",
+        "token": "The GitHub Issues source signs in with a token: add this repository under Administration → Sources → Source settings.",
+        "other_app": "The GitHub Issues source signs in with another GitHub App: this repository's issues are not read through it.",
+        "limit": "The GitHub Issues source reads at most {{limit, number}} repositories: remove one under Administration → Sources → Source settings to read this one.",
+        "not_app": "Only a connection made through the deployment's GitHub App has its issues read automatically.",
+        "not_deployed": "The GitHub Issues source is not deployed here, so no issues are read.",
+        "pending": "Not read yet: it is not in the GitHub Issues source's list.",
+        "unknown": "Its issues are not read."
+      },
+      "openSources": "Open Administration → Sources → Source settings",
+      "readNow": "Read its issues now",
+      "label": {
+        "created": "Label {{label}}: created.",
+        "present": "Label {{label}}: on the repository.",
+        "failed": "The {{label}} label could not be created: Check installation tries again."
+      },
+      "follow": {
+        "reading_one": "Issues: read automatically from {{count, number}} repository.",
+        "reading_other": "Issues: read automatically from {{count, number}} repositories.",
+        "token": "The GitHub Issues source signs in with a token: add these repositories under Administration → Sources → Source settings.",
+        "labelsCreated": "Label {{label}}: on {{list}}.",
+        "labelsFailed": "The {{label}} label could not be created on {{list}}: Check installation tries again.",
+        "skipped": {
+          "off": "Not read (switched off): {{list}}.",
+          "other_app": "Not read (the source signs in with another GitHub App): {{list}}.",
+          "limit": "Not read (the source already reads {{limit, number}} repositories): {{list}}."
+        },
+        "scheduleOff": "The GitHub Issues source's schedule is off: turn it on under Administration → Sources → Source settings.",
+        "error": "The GitHub Issues source could not be set up automatically: {{error}}"
+      },
+      "state": {
+        "reading": "Reading",
+        "notRead": "Not read",
+        "off": "Off"
+      },
+      "githubOnly": "GitHub only",
+      "appOnly": "Read only through the deployment’s GitHub App",
+      "labelFailed": "Couldn’t create",
+      "fromUpstream": "Its issues are read from {{upstream}}, through the upstream's own read-only connection.",
+      "noLabelReadOnly": "No label: nothing is written to a read-only repository."
+    },
+    "githubReturn": {
+      "back": "Back to Agent orchestration → Connections",
+      "createdTitle": "GitHub App created",
+      "creating": "Storing the App's key…",
+      "createdBody": "{{slug}} is created and its key stored. Next, install it on the repositories the agents may work on.",
+      "installOnGitHub": "Install on GitHub",
+      "noCode": "This page needs the link GitHub sends back once it has created the App. Start again from Agent orchestration → Connections.",
+      "installedTitle": "GitHub App installed",
+      "installing": "Saving the connections…",
+      "installedBody_one": "Connected {{count, number}} repository through {{slug}}.",
+      "installedBody_other": "Connected {{count, number}} repositories through {{slug}}.",
+      "account": "Installed on {{account}}.",
+      "connectedList": "Connected repositories",
+      "ciNext": "Before the agents push, confirm each repository's CI.",
+      "skippedTitle": "Not connected",
+      "skipped": {
+        "archived": "{{repository}}: archived",
+        "already_connected": "{{repository}}: already connected",
+        "limit": "{{repository}}: past the connection limit",
+        "not_saved": "{{repository}}: could not be saved"
+      },
+      "approval": "An owner must approve the installation. Once they have, open Agent orchestration → Connections and use Add repositories on the App to save its repositories.",
+      "noState": "GitHub sent you back without this deployment's link, so nothing was saved. Open Agent orchestration → Connections and use Check installation or Add repositories on the App.",
+      "forkConnected": "Fork connected: {{repository}}, a fork of {{upstream}}."
+    },
+    "title": "Repository connections",
+    "intro": "Where the engineering agents work: each repository, how they reach it, and whether they may push.",
+    "limitReached": "This deployment holds at most {{limit, number}} connections. Remove one to add another.",
+    "loadFailed": "The repository connections could not be loaded.",
+    "branch": "Default branch: {{branch}}",
+    "kind": "GitHub App",
+    "kindToken": "GitLab project access token",
+    "hostLabel": "Repository host",
+    "hosts": {
+      "github": "GitHub",
+      "gitlab": "GitLab"
+    },
+    "expiry": {
+      "on": "Token expires on {{date}}.",
+      "soonBadge": "Token expires soon",
+      "soon": "It expires on {{date}}, within {{days, number}} days: make a new token and save it on this connection.",
+      "expiredBadge": "Token expired",
+      "expired": "It expired on {{date}}: the agents cannot reach the project until you save a new token on this connection.",
+      "unknown": "The token’s expiry is not known: save the connection with its token again."
+    },
+    "gitlab": {
+      "keepHint": "The stored token is never shown. Leave the token empty to keep it; a new host or project needs a token again.",
+      "fields": {
+        "project": "Project path",
+        "token": "Project access token"
+      },
+      "hints": {
+        "project": "The project’s path as in its address: group/project, or group/subgroup/project.",
+        "token": "The project access token (glpat-…), shown once when it is made. It is checked with GitLab, sent once and never shown again."
+      },
+      "invalid": {
+        "repository": "Enter the project’s path as in its address: group/project or group/subgroup/project.",
+        "tokenEmpty": "Paste the project access token: a new connection needs its credential.",
+        "tokenNeeded": "Paste the project access token again: a new host or project is stored with it.",
+        "token": "Paste the whole project access token: it starts with glpat-."
+      },
+      "guidance": {
+        "title": "What the GitLab token needs",
+        "token": "Create a project access token in this project only (in the project's settings, under Access tokens): role Developer, scopes api, read_repository and write_repository. Never Maintainer or Owner, and never a group or personal token.",
+        "expiry": "GitLab tokens expire, at most a year after they are made. Make the next token before this one expires and save it on the connection: the page warns you 30 days ahead.",
+        "branch": "Protect the default branch (no force push, push and merge for Maintainers only), require pipelines to succeed before a merge, and leave voc-agent/* branches unprotected."
+      },
+      "ci": {
+        "points": {
+          "protected_secrets": "CI/CD variables that hold secrets are protected, so only pipelines on protected branches get them.",
+          "read_only_token": "The CI/CD job token has the least access: its allowlist holds only the projects the pipelines need, and no job pushes with it.",
+          "oidc_pinned": "Cloud access through OIDC (id_tokens) is pinned to protected branches (the token’s ref_protected claim).",
+          "no_self_hosted_runner": "No shared, group or instance runner with access to secrets or private networks runs jobs for unprotected branches: such runners are protected.",
+          "no_privileged_pull_request": "No pipeline runs merge request code with secrets: no merge request pipeline for forks in this project, and no protected variable reaches one.",
+          "branch_rules": "The default branch is protected (no force push, push and merge for Maintainers), pipelines must succeed before a merge (a skipped pipeline does not count as a success), the CI configuration uses only plain local includes and GitLab's own templates (shared CI from other projects, remote includes and components are not supported), and voc-agent/* branches stay unprotected."
+        },
+        "checked": "The broker also reads the protected branches at each push and merge request: the default branch protected with no force push and push and merge for Maintainers, pipelines required to succeed, and voc-agent/* branches not protected."
+      }
+    },
+    "appIds": "App {{appId}}, installation {{installationId}}",
+    "set": "Set",
+    "notSet": "Not set",
+    "notSetHint": "The stored credential is missing: edit the connection and save it with its credential again.",
+    "updated": "Updated {{when}} by {{who}}",
+    "unknownEditor": "unknown",
+    "created": "{{repository}} is added.",
+    "saved": "{{repository}} is saved.",
+    "removed": "{{repository}} is removed.",
+    "guidance": {
+      "title": "What the credential needs",
+      "app": "Create a GitHub App and install it only on this repository. Repository permissions: Contents, Pull requests and Issues set to Read and write, Metadata to Read-only. Nothing else: no Administration, Workflows, Secrets, Actions or organization permission.",
+      "token": "The App is never handed to the agents: for each step the broker mints a token valid for one hour, for this one repository and only what the step needs of the App's permissions (Contents, Pull requests and Issues, read and write; Metadata, read-only; never admin).",
+      "branch": "Protect the default branch, and let the agents push only to branches named voc-agent/*."
+    },
+    "dialog": {
+      "addTitle": "Add a repository connection",
+      "editTitle": "Edit the connection to {{repository}}",
+      "description": "The engineering agents use this connection to read the repository and propose changes to it.",
+      "stored": "Stored credential:",
+      "keepHint": "The stored credential is never shown. Leave the private key empty to keep it; a new repository, App id or installation id needs the private key again.",
+      "save": "Save connection",
+      "appCreatedTitle": "Through the deployment’s GitHub App",
+      "appCreatedHint": "Saved when the App was installed: its App, installation and repository are fixed, and its key is the App’s own. Only the default branch can change here.",
+      "repositoryFixed": "Saved by the App’s installation: it cannot change. Install the App on another repository to connect it.",
+      "reason": "Reason (optional)",
+      "reasonHint": "Why the change is made: kept with the connection’s history. One line, at most {{max, number}} characters."
+    },
+    "fields": {
+      "connectionId": "Connection id",
+      "repository": "Repository",
+      "defaultBranch": "Default branch",
+      "appId": "App id",
+      "installationId": "Installation id",
+      "privateKey": "Private key"
+    },
+    "hints": {
+      "connectionId": "Lowercase letters, digits and hyphens, up to 63. It cannot change once the connection is added.",
+      "connectionIdFixed": "Chosen when the connection was added; it cannot change.",
+      "repository": "owner/name, as in the repository’s address.",
+      "defaultBranch": "The branch the agents start from and propose their changes to.",
+      "appId": "The App’s numeric id.",
+      "installationId": "The numeric id of the App’s installation on this repository.",
+      "privateKey": "The App’s private key: the whole .pem file GitHub generated, up to about 4 KB. It is sent once and never shown again."
+    },
+    "invalid": {
+      "connectionId": "Enter an id of 1 to 63 lowercase letters, digits or hyphens, starting with a letter or a digit.",
+      "repository": "Enter the repository as owner/name.",
+      "defaultBranch": "Enter a branch name: letters, digits, “.”, “_”, “-” and “/”, at most {{max, number}} characters, no “..”, not a voc-agent/ branch.",
+      "appId": "Enter the App id: digits only.",
+      "installationId": "Enter the installation id: digits only.",
+      "privateKeyEmpty": "Paste the App’s private key: a new connection needs its credential.",
+      "privateKeyNeeded": "Paste the App’s private key again: a new repository, App id or installation id is stored with it.",
+      "privateKey": "Paste the whole unencrypted RSA key in PEM, from its BEGIN line to its END line.",
+      "privateKeyLarge": "The key is larger than a credential holds (about 4 KB): use the App’s own private key."
+    },
+    "confirm": {
+      "title": "Remove {{repository}}?",
+      "message": "This removes the connection and its stored credential. Runs working on {{repository}} lose access within five minutes: their reads and writes fail until a connection is stored again.",
+      "confirm": "Remove connection"
+    },
+    "errors": {
+      "invalid": "A field was refused. Check the fields and save again.",
+      "forbidden": "Only an administrator can change the connections.",
+      "notFound": "The connection was not found, or the engineering agents are off.",
+      "conflict": "The connection cannot change now: stop its live runs first, or remove another connection.",
+      "unavailable": "The connections are unavailable right now. Try again in a moment.",
+      "generic": "The connection could not be changed. Try again."
+    },
+    "ci": {
+      "attested": "CI attested",
+      "notAttested": "CI not attested",
+      "attestedBy": "Attested by {{who}}, {{when}}: the agents may push to voc-agent/* branches and open pull requests for review; merging stays with a person.",
+      "none": "The agents push nothing to this repository until an administrator attests that its CI keeps agent branches harmless.",
+      "withdrawnBy": "Withdrawn by {{who}}, {{when}}: the agents push nothing until it is attested again.",
+      "voidedRepository": "Voided when the connection’s repository changed: attest this repository’s CI.",
+      "voidedRemoved": "Voided when the connection was removed: attest its CI again.",
+      "unknownPerson": "an administrator",
+      "attest": "Attest CI",
+      "recorded": "The CI attestation of {{repository}} is recorded.",
+      "withdrawn": "The CI attestation of {{repository}} is withdrawn.",
+      "points": {
+        "protected_secrets": "CI secrets are scoped to protected branches (environments with branch rules): an agent branch gets none.",
+        "read_only_token": "The default workflow token is read-only, and no workflow asks for write permissions.",
+        "oidc_pinned": "Cloud access through OIDC (id-token: write) is pinned to protected branches or environments.",
+        "no_self_hosted_runner": "No self-hosted runner takes jobs from unprotected branches.",
+        "no_privileged_pull_request": "No workflow that runs in the default branch’s context on a pull request (pull_request_target, or workflow_run with the triggering run’s artifacts) checks out, runs or downloads the pull request’s code or artifacts.",
+        "branch_rules": "The default branch is protected with the repository’s required checks, and the App can push only to voc-agent/* branches."
+      },
+      "dialog": {
+        "title": "Attest the CI of {{repository}}",
+        "description": "A push to an agent branch can start the repository’s own pipelines, which run code an agent can change. Confirm each point for this repository: your name and the time are recorded with it.",
+        "legend": "On branches that are not protected, the repository’s CI gets nothing worth taking:",
+        "allPoints": "Confirm every point: the agents push only once all of them hold.",
+        "note": "Note (optional)",
+        "noteHint": "What you checked, or why: kept with the attestation. One line, at most {{max, number}} characters.",
+        "checked": "The broker also reads the branch rules at each push and pull request: the default branch protected with required checks, and voc-agent/* branches not protected.",
+        "save": "Record attestation"
+      },
+      "withdraw": {
+        "title": "Withdraw the CI attestation of {{repository}}?",
+        "message": "The agents’ next push or pull request on {{repository}} is refused until an administrator attests its CI again.",
+        "confirm": "Withdraw attestation"
+      }
+    },
+    "checkNow": "Check now",
+    "summary": {
+      "connected": "Connected",
+      "attention": "Needs attention",
+      "issuesRead": "Issues read automatically",
+      "through_one": "{{count, number}} repository through {{slug}}",
+      "through_other": "{{count, number}} repositories through {{slug}}",
+      "others_one": "{{count, number}} other connection",
+      "others_other": "{{count, number}} other connections",
+      "ciNeeded_one": "{{count, number}} needs its CI attested before the agents push",
+      "ciNeeded_other": "{{count, number}} need their CI attested before the agents push",
+      "publicRead_one": "{{count, number}} public repository read only",
+      "publicRead_other": "{{count, number}} public repositories read only",
+      "tokens_one": "{{count, number}} repository with a fine-grained token",
+      "tokens_other": "{{count, number}} repositories with a fine-grained token"
+    },
+    "columns": {
+      "repository": "Repository",
+      "ci": "CI",
+      "issues": "Issues",
+      "label": "Label"
+    },
+    "others": {
+      "title": "Other connections",
+      "hint": "Connected with a pasted GitHub App key or a GitLab token."
+    },
+    "actions": {
+      "storeKey": "Store the key",
+      "replaceToken": "Replace token",
+      "createLabel": "Create label"
+    },
+    "menu": {
+      "label": "Actions for {{repository}}",
+      "changeBranch": "Change default branch…",
+      "edit": "Edit connection…",
+      "attest": "Attest CI…",
+      "withdraw": "Withdraw CI attestation…",
+      "remove": "Remove connection…",
+      "replaceToken": "Replace token…"
+    },
+    "details": {
+      "button": "Connection details for {{repository}}",
+      "title": "Connection details",
+      "connectionId": "Connection id",
+      "appId": "GitHub App id",
+      "installationId": "Installation id",
+      "branch": "Default branch",
+      "host": "Host and credential",
+      "key": "Key",
+      "keyStored": "Stored, never shown",
+      "keyMissing": "Missing: store it again",
+      "tokenExpiry": "Token expires",
+      "ci": "CI attestation",
+      "label": "Label",
+      "updated": "Last change",
+      "copy": "Copy {{field}}",
+      "copied": "Copied"
+    },
+    "more": {
+      "title": "More ways to connect",
+      "anotherApp": "Add another GitHub App",
+      "anotherAppHint": "Two clicks: create a private App on GitHub, then install it.",
+      "manual": "Connect manually (advanced)",
+      "manualHint": "Paste a GitHub App’s ids and private key yourself.",
+      "gitlab": "GitLab",
+      "gitlabHint": "Connect a GitLab project with a project access token.",
+      "addGithub": "Add a GitHub connection",
+      "addGitlab": "Add a GitLab connection"
+    },
+    "fork": {
+      "badge": "Fork of {{upstream}}",
+      "owner": "Owner: {{owner}}",
+      "licence": "Licence acknowledged: {{licence}}",
+      "outcome": "A run ends with a pull request on {{upstream}} one click away: {{owner}} clicks Create on GitHub. Only the upstream's maintainers merge it.",
+      "ownerOnly": "Only {{owner}}, the connection's owner, can acknowledge the upstream's licence again.",
+      "acknowledge": "Acknowledge the current licence…",
+      "licenceReading": "Reading the upstream's licence on GitHub…",
+      "licenceUnread": "The upstream's licence could not be read on GitHub: try again.",
+      "licenceNone": "{{upstream}} has no licence GitHub recognises now: it takes no contribution from here.",
+      "licenceNow": "{{upstream}}'s licence now: {{licence}}.",
+      "licenceUnchanged": "It is the one you acknowledged.",
+      "licenceConfirm": "Acknowledge {{licence}}"
+    },
+    "public": {
+      "title": "Add a public repository",
+      "intro": "Connect any public GitHub repository read-only: its issues are read as feedback, Understand and the knowledge docs stay in VoC, and so do triage and bug hunts. Nothing is written to GitHub: no labels, comments or pull requests. A private repository connects through the App's installation.",
+      "searchLabel": "Repository",
+      "searchPlaceholder": "A name, owner/name or a GitHub address",
+      "search": "Search",
+      "searching": "Searching GitHub…",
+      "none": "No public repository matches {{query}}.",
+      "resultsLabel": "Public repositories found",
+      "stars_one": "{{count, number}} star",
+      "stars_other": "{{count, number}} stars",
+      "licence": "Licence {{licence}}",
+      "noLicence": "No licence",
+      "pushed": "Last push {{when}}",
+      "archived": "Archived",
+      "connected": "Connected",
+      "connect": "Connect read-only",
+      "connectedNotice": "{{repository}} is connected read-only.",
+      "full": "The connections are at their limit: remove one to connect another.",
+      "badge": "Read-only (public)",
+      "staysInVoc": "Triage and bug hunts on this repository stay in VoC: nothing is written to GitHub (no labels, comments or pull requests).",
+      "listTitle": "Public repositories (read-only)",
+      "listHint": "Read with the deployment's GitHub App's read-only token: the agents read them and push nothing."
+    },
+    "contribute": {
+      "title": "Contribute to {{repository}}",
+      "description": "Where your fork goes, and the licence you contribute under. Then GitHub opens the App's install page: choose only your fork.",
+      "destination": "Where the fork goes",
+      "myAccount": "My account",
+      "organization": "An organization I administer",
+      "orgHint": "The organization's GitHub login: you administer it, and the App is installed there.",
+      "app": "GitHub App",
+      "licence": "I have read the {{licence}} licence and contribute under it",
+      "licenceHint": "Required: a contribution is made under the repository's licence.",
+      "licenceRequired": "Tick this to contribute under the repository's licence.",
+      "continue": "Continue",
+      "archived": "Archived: the repository takes no contributions.",
+      "noLicence": "No licence: the repository can't be contributed to through the platform.",
+      "step1": "Fork it on GitHub",
+      "step1Hint": "GitHub's fork page opens in a new tab: you choose your account or an organization there.",
+      "forkOnGitHub": "Fork on GitHub",
+      "step2": "Let the agents push to your fork",
+      "step2Hint": "Install the App on your fork, choosing only that repository. The app detects the fork when you come back.",
+      "installOnFork": "Install the App on your fork",
+      "stepTitle": "{{number}}. {{title}}",
+      "statusDone": "Done",
+      "statusTodo": "To do",
+      "cardTitle": "Contribute to {{upstream}}",
+      "cardIntro": "The upstream is {{owner}}'s; the fork and its pull requests are yours.",
+      "summaryReads": "Reads: {{upstream}} (public, read-only).",
+      "summaryPushes": "Agents push to: {{fork}} (your fork).",
+      "summaryPushesPending": "Agents push to: your fork, once it is connected.",
+      "summaryPullRequests": "Pull requests to {{upstream}} come from you: the run ends with a one-click link, and you click Create on GitHub."
+    },
+    "add": {
+      "title": "Add a repository",
+      "intro": "Three ways, by what you can do on the repository.",
+      "useWhen": "Use this when",
+      "endsWith": "The run ends with",
+      "needsApp": "Install this deployment's GitHub App on one of your repositories first: its read-only token reads the repository.",
+      "app": {
+        "title": "Install the GitHub App",
+        "when": "You administer the repository, or its organization lets you install apps.",
+        "ends": "A branch and a pull request on the repository.",
+        "action": "Add repositories to {{slug}}"
+      },
+      "token": {
+        "title": "Use a fine-grained token",
+        "when": "You can push to a public repository but can't install the App on it (an organization whose owners approve apps, say).",
+        "ends": "A branch and a pull request on the repository, pushed with your token after your go.",
+        "action": "Use a token…"
+      },
+      "fork": {
+        "title": "Contribute through a fork",
+        "when": "It is someone else's public repository.",
+        "ends": "A pull request on your fork, then a one-click link to open it on the repository.",
+        "action": "Find the repository"
+      }
+    },
+    "token": {
+      "kind": "Fine-grained token",
+      "loginUnknown": "login not known",
+      "expires_one": "expires {{date}} (in {{count, number}} day)",
+      "expires_other": "expires {{date}} (in {{count, number}} days)",
+      "expiredOn": "expired on {{date}}",
+      "expiryUnknown": "expiry not known",
+      "soonBadge_one": "Expires in {{count, number}} day",
+      "soonBadge_other": "Expires in {{count, number}} days",
+      "expiredBadge": "Token expired",
+      "notSet": "The fine-grained token is not set: replace it, or the agents push nothing to this repository.",
+      "owner": "Saved by {{owner}}: only they give a run on it its go.",
+      "ownerYou": "Saved by you: only you give a run on it its go.",
+      "revoke": "This deletes the stored token here. Revoke it on GitHub too: Settings → Developer settings → Personal access tokens → Fine-grained tokens.",
+      "saved": "{{repository}} is connected with your fine-grained token.",
+      "replaced": "The token of {{repository}} is replaced.",
+      "list": {
+        "title": "Fine-grained tokens",
+        "hint": "Public repositories pushed to with a person's own token: a branch and a pull request after the token owner's go."
+      },
+      "dialog": {
+        "addTitle": "Connect a repository with a fine-grained token",
+        "replaceTitle": "Replace the token of {{repository}}",
+        "description": "For a public repository you can push to but can't install the App on. It is read with this deployment's GitHub App's read-only token; your token is used only for a run's final push and pull request, after the gates and your go.",
+        "save": "Check and connect",
+        "replace": "Check and replace"
+      },
+      "repository": {
+        "label": "Repository",
+        "hint": "A public GitHub repository you can push to: owner/name, or its GitHub address.",
+        "find": "Find on GitHub",
+        "use": "Use {{repository}}",
+        "noToken": "Archived: it takes no pushes",
+        "fixed": "The token is for this connection's repository, {{repository}}: the same checks apply to the new one."
+      },
+      "steps": {
+        "title": "Make the token on GitHub",
+        "owner": "Resource owner: {{owner}}.",
+        "access": "Repository access: Only select repositories, then {{repository}} alone.",
+        "permissions": "Repository permissions: Contents and Pull requests, both Read and write (Metadata, read-only, comes with them). Nothing else.",
+        "expiry": "Expiration: {{days, number}} days or less.",
+        "approval": "If {{owner}} is an organization that approves fine-grained tokens, one of its owners approves the token before it can push.",
+        "link": "Open GitHub's new token page",
+        "prefilled": "The link fills in the name, the owner, 90 days and the two permissions. Choose the repository there yourself: GitHub's link cannot."
+      },
+      "field": {
+        "label": "Fine-grained token",
+        "hint": "Paste the token (github_pat_…): it is checked on GitHub, stored encrypted, and never shown again."
+      },
+      "invalid": {
+        "repository": "Name a GitHub repository as owner/name, or paste its address.",
+        "tokenEmpty": "Paste the fine-grained token.",
+        "classic": "This is a classic, OAuth or App token, not a fine-grained one: make a fine-grained token.",
+        "shape": "A fine-grained token starts with github_pat_: paste it whole."
+      },
+      "tick": "This token can reach only {{repository}}",
+      "tickHint": "GitHub does not tell which repositories a token was given: you confirm it. A token that reaches private repositories is refused.",
+      "tickRequired": "Confirm that the token can reach only {{repository}}.",
+      "refused": {
+        "classic_token": "GitHub says this is not a fine-grained token: make a fine-grained one.",
+        "not_accepted": "GitHub does not accept the token (revoked, expired or mistyped): make a new one and paste it whole.",
+        "no_expiry": "The token has no expiry: make one that expires in 90 days or less.",
+        "expires_too_late": "The token lasts more than 90 days: make one that expires in 90 days or less.",
+        "expired": "The token has expired: make a new one.",
+        "not_found": "The token cannot see {{repository}} on GitHub: check its name, and that the token's repository access names it.",
+        "private_repository": "{{repository}} is private: a token connects only a public repository. Install the GitHub App on it instead.",
+        "archived": "{{repository}} is archived: it takes no pushes.",
+        "no_push": "The token cannot push to {{repository}}: give it Contents and Pull requests, Read and write, and check that you can push there.",
+        "org_pending_approval": "The token waits for the organization's approval: ask an owner of the organization to approve it, or contribute through a fork.",
+        "other_repositories": "The token reaches other repositories: make one with Only select repositories and {{repository}} alone."
+      }
+    }
+  },
+  "skills": {
+    "hint": "Each role's skill is versioned; every change is proposed, reviewed and accepted here.",
+    "scope": "Skills of",
+    "shared": "Shared skills",
+    "connection": "Connection {{name}}",
+    "connectionsFailed": "The connections could not be loaded, so only the shared skills and the connection in the address are offered.",
+    "rolesCaption": "Agent roles with a skill version in this scope",
+    "columns": {
+      "role": "Role",
+      "current": "Current version",
+      "waiting": "Waiting for review",
+      "template": "Template",
+      "lastChange": "Last change"
+    },
+    "openRole": "Open the history of {{role}}",
+    "role": {
+      "mapper": "Mapper",
+      "understander": "Issue understander",
+      "hunter": "Bug hunter",
+      "fixer": "Fixer",
+      "builder": "Feature builder",
+      "committer": "Committer",
+      "commit-reviewer": "Commit reviewer",
+      "gate-runner": "Gate runner",
+      "pr-author": "Pull request author",
+      "pr-reviewer": "Pull request reviewer",
+      "final-go": "Final go",
+      "coordinator": "Run coordinator",
+      "plan-reviewer": "Plan reviewer",
+      "coach": "Coach"
+    },
+    "noneAccepted": "None accepted yet",
+    "version": "Version {{version}}",
+    "current": "Current",
+    "loading": "Loading the skills…",
+    "rolesFailed": "The skills could not be loaded. Try again in a moment.",
+    "emptyShared": "No shared skill has a version yet. The agents run the skills shipped with this release.",
+    "emptyConnection": "This connection has no skill versions of its own. Its agents use the shared skills.",
+    "library": {
+      "views": "Show",
+      "view": {
+        "roles": "Roles",
+        "library": "Library"
+      },
+      "hint": "The default skills this release ships for the engineering agents. Each role’s prompt lists the skills its card names, and the agent reads one with read_skill when it fits its step. The library is the same in every scope.",
+      "loading": "Loading the library…",
+      "failed": "The skills library could not be loaded. Try again in a moment.",
+      "empty": "This release ships no library skills.",
+      "listLabel": "Library skills",
+      "open": "Open the skill {{name}}",
+      "sourceLine": "From {{source}} · licence {{license}}",
+      "adaptedLine": "Adapted: {{adapted}}",
+      "usedBy": "Used by",
+      "usedByNone": "No role uses it",
+      "back": "All library skills",
+      "missing": "The library has no skill {{name}}. Go back to the library and pick another.",
+      "files": "Files",
+      "filesLabel": "File to read",
+      "fileMissing": "This skill has no file {{file}}. Pick another of its files.",
+      "fileFailed": "The file could not be loaded. Try again in a moment."
+    },
+    "backToRoles": "All roles",
+    "roleTitle": "{{role}} · {{scope}}",
+    "status": {
+      "accepted": "Accepted",
+      "proposed": "Proposed",
+      "rejected": "Rejected"
+    },
+    "byCoach": "the coach ({{who}})",
+    "proposedBy": "Proposed by {{who}}, {{at}}",
+    "notMeasured": "No benchmark recorded.",
+    "measured": "Administrator’s record",
+    "rates": "pass rate {{before}} → {{after}}",
+    "benchmarkPassed": "passed",
+    "benchmarkFailed": "failed",
+    "failureCase": "failure case {{name}}",
+    "measuredBy": "recorded by {{who}}, {{at}}",
+    "runRef": "run {{ref}}",
+    "claimed": "Claimed",
+    "claimedHint": "given by the proposer, not measured",
+    "event": {
+      "accepted": "Accepted by {{who}}, {{at}}",
+      "rejected": "Rejected by {{who}}, {{at}}",
+      "rolled_back": "Rolled back by {{who}}, {{at}}",
+      "benchmarked": "Benchmark recorded by {{who}}, {{at}}",
+      "other": "{{event}} by {{who}}, {{at}}"
+    },
+    "restores": "Restores version {{version}}.",
+    "fromRun": "From run {{run}} ({{failure}}).",
+    "openVersion": "Open version {{version}} and its changes",
+    "historyTitle": "History",
+    "historyFailed": "The history could not be loaded. Try again in a moment.",
+    "historyEmpty": "This role has no versions in this scope.",
+    "moreFailed": "The older versions could not be loaded. Select Load older versions to try again.",
+    "loadMore": "Load older versions",
+    "diff": {
+      "added": "Added:",
+      "removed": "Removed:",
+      "examples": "Examples",
+      "example": "When: {{situation}} | Do: {{action}}",
+      "tools": "Tool policy",
+      "reordered": "The tool policy has the same tools, in another order.",
+      "model": "Model: {{from}} → {{to}}",
+      "harness": "Harness: {{from}} → {{to}}",
+      "nothing": "(none)"
+    },
+    "noBase": "Written on no earlier version.",
+    "baseShared": "Written on shared version {{version}}.",
+    "base": "Written on version {{version}}.",
+    "expectedCase": "expected to fix case {{name}}",
+    "madeWith": "made with {{model}} and prompt {{prompt}}",
+    "backToHistory": "Back to the history",
+    "versionMissing": "Version {{version}} is not in this scope. Go back to the history and pick another.",
+    "versionFailed": "The version could not be loaded. Try again in a moment.",
+    "actions": {
+      "label": "Actions on this version",
+      "reason": "Reason (optional)",
+      "noCurrent": "no current version",
+      "sharedVersion": "shared v{{version}}",
+      "connectionVersion": "this connection’s v{{version}}",
+      "writtenOn": "Written on {{version}}.",
+      "baseNotInUse": "Its base is not the version in use now ({{current}}): accepting it will be refused. Propose it again on the version in use.",
+      "changed": "It changed since you opened it. The screen has read it again: close this, check the version and try again.",
+      "refused": "The action was refused: {{message}}",
+      "held": {
+        "unmeasured": "Accept is off: the coach’s version is accepted only once an administrator’s record of a benchmark run (its rates, cases and verdict as they enter them) shows it passed and the pass rate rose, naming its expected case. Record the benchmark first.",
+        "failed": "Accept is off: the administrator’s record of its benchmark run says it failed, so the coach’s version is never accepted. A new proposal comes from a new failure, or write the fix as your own version.",
+        "noGain": "Accept is off: in the administrator’s record of its benchmark run, the pass rate did not rise, or its expected case is not named, so the coach’s version is never accepted."
+      },
+      "accept": {
+        "button": "Accept",
+        "title": "Accept version {{version}}?",
+        "message": "The current version of this scope moves from {{from}} to {{to}}.",
+        "confirm": "Accept version"
+      },
+      "reject": {
+        "button": "Reject",
+        "title": "Reject version {{version}}?",
+        "message": "Version {{version}} stays in the history, marked rejected. The current version does not change.",
+        "confirm": "Reject version"
+      },
+      "rollback": {
+        "button": "Roll back to this version",
+        "title": "Roll back to version {{version}}?",
+        "message": "A new version restoring version {{version}} becomes current in place of {{from}}. Every version stays in the history.",
+        "confirm": "Roll back"
+      },
+      "benchmark": {
+        "button": "Record benchmark",
+        "title": "Record the benchmark of version {{version}}",
+        "message": "This is an administrator’s record of a benchmark run: its rates, cases and verdict as you enter them; nothing here measures them. It is recorded once and never changed. For the coach’s version, the failure’s case must be its expected case, and Accept needs a pass rate that rose.",
+        "runRef": "Reference to the run (optional: an id or a link)",
+        "confirm": "Record benchmark",
+        "before": "Pass rate before (%)",
+        "after": "Pass rate after (%)",
+        "cases": "Cases (one per line or comma)",
+        "passed": "The gate passed",
+        "reasons": "Reasons (one per line)",
+        "failureCase": "Failure’s case",
+        "invalid": {
+          "rates": "Give both pass rates as numbers from 0 to 100.",
+          "cases": "List each case once, in lower-case letters, digits and hyphens.",
+          "reasons": "Give at least one reason, one per line.",
+          "failureCase": "The failure’s case must be one of the cases.",
+          "regressed": "A run that passed cannot have a lower pass rate after than before: record it as failed, or check the rates."
+        }
+      }
+    },
+    "scores": {
+      "title": "Scorecards",
+      "hint": "How each version did over its latest runs on this connection. The pass rate is tasks done over the tasks it ended.",
+      "pickConnection": "Scorecards belong to a connection. Pick a connection above to compare its versions.",
+      "compareLabel": "Versions to compare",
+      "compareHint": "Up to {{max, number}} version numbers, separated by commas. Leave empty for the latest ones.",
+      "compare": "Compare",
+      "invalid": {
+        "empty": "Type at least one version number, such as 3, 2.",
+        "notNumbers": "Use whole version numbers from 1, separated by commas.",
+        "tooMany": "Compare at most {{max, number}} versions at once.",
+        "repeated": "Name each version once."
+      },
+      "caption": "Scorecards of {{role}}",
+      "version": "Version",
+      "passRate": "Pass rate",
+      "runs": "Runs",
+      "done": "Done",
+      "failed": "Failed",
+      "needsHuman": "Needed a person",
+      "reviewRounds": "Review rounds",
+      "attempts": "Attempts",
+      "cost": "Cost",
+      "time": "Time",
+      "sourceColumn": "Number of",
+      "source": {
+        "shipped": "Shipped skill",
+        "not_shipped": "Never shipped: no session ran this number",
+        "shared": "Shared skill",
+        "connection": "This connection’s skill",
+        "unknown": "Not known"
+      },
+      "scopeUnknown": "These numbers are the shipped skills’ versions, not the history’s above: an agent’s session names its version by number only, without saying whose it is, and every session runs the shipped skill until the agents read their skills from this history.",
+      "latestOnly": "latest runs only",
+      "loadFailed": "The scorecards could not be loaded. Try again in a moment.",
+      "empty": "No scorecards for these versions on this connection yet."
+    },
+    "template": {
+      "title": "Template updated",
+      "badge": "Update available (v{{version}})",
+      "explain": "The repository's template for this role is newer than the versions of this scope. Compare it with the version in use, then propose it: it runs only once an administrator accepts it. Nothing changes by itself.",
+      "show": "Show what it changes",
+      "loading": "Reading the template",
+      "readFailed": "The template couldn't be read.",
+      "diffTitle": "Template v{{version}} against the current version v{{current}}",
+      "diffTitleFirst": "Template v{{version}} (no version is current yet)",
+      "adopt": "Propose v{{version}} from the template",
+      "adoptHint": "Proposed by you; an administrator accepts or rejects it like any other version.",
+      "adoptFailed": "The template couldn't be adopted.",
+      "notNewer": "This template is proposed or accepted already.",
+      "proposed": "The template is proposed as version {{version}}. Open it to accept or reject it.",
+      "openProposed": "Open the proposal",
+      "documentTitle": "Template v{{version}}",
+      "label": "Template v{{version}}"
+    },
+    "connectionRepository": "{{repository}} ({{name}})",
+    "toReview": "v{{version}} to review",
+    "review": "Review",
+    "reviewVersion": "Review version {{version}} of {{role}}",
+    "templateUnknown": "Not read",
+    "document": {
+      "title": "{{role}} · v{{version}}",
+      "instructions": "Instructions",
+      "examples": "Examples ({{n, number}})",
+      "noExamples": "No examples.",
+      "situation": "When",
+      "action": "Do",
+      "view": {
+        "label": "Show",
+        "read": "Read",
+        "changes": "Changes"
+      },
+      "comparedWith": "Compared with v{{version}}, the version it was written on.",
+      "nothing": "Nothing",
+      "identical": "The instructions are the same.",
+      "baseFailed": "The version it was written on could not be read, so its changes cannot be shown. Try again in a moment."
+    },
+    "provenance": {
+      "coach": "Proposed by the coach"
+    },
+    "changes": {
+      "title": "Examples, tools, model and harness",
+      "none": "Examples, tools, model and harness: unchanged."
+    },
+    "propose": {
+      "button": "Propose a version",
+      "title": "Propose a version of {{role}}",
+      "writtenOn": "Written on v{{version}}, the version in use. It is a proposal: an administrator accepts it like any other.",
+      "summary": "Summary: what it changes, on one line",
+      "instructions": "Instructions",
+      "examples": "Examples",
+      "exampleN": "Example {{n, number}}",
+      "removeExample": "Remove example {{n, number}}",
+      "addExample": "Add an example",
+      "examplesFull": "A skill has at most {{max, number}} examples.",
+      "reason": "Reason (optional)",
+      "cancel": "Cancel",
+      "review": "Review your change",
+      "reviewHint": "What your version changes from v{{version}}. Nothing is applied: it is proposed, then accepted or rejected like any other version.",
+      "outOfDate": "Written on v{{base}}; v{{current}} is in use now. The changes below are against v{{current}}: check them before you propose.",
+      "yours": "Yours",
+      "back": "Back to editing",
+      "submit": "Propose this version",
+      "stale": "The version in use changed since you opened it. Read it again: your draft is kept, and the review then compares it with the version in use.",
+      "readAgain": "Read it again",
+      "refused": "The proposal was refused: {{message}}",
+      "failed": "The proposal could not be sent. Try again in a moment.",
+      "noBase": "No version is in use in this scope yet, so there is none to write a version on.",
+      "loading": "Reading the version in use…",
+      "issues": {
+        "summaryMissing": "Write a summary: one line that says what the version changes.",
+        "summaryLong": "Keep the summary to 200 characters.",
+        "summaryLines": "Keep the summary on one line.",
+        "instructionsMissing": "The instructions cannot be empty.",
+        "instructionsLong": "The instructions are at most 20,000 characters.",
+        "instructionsLines": "The instructions are at most 500 lines.",
+        "examplesHeading": "Take out the “## Examples” heading: the examples are the list below, and the heading would move your text into them.",
+        "examplesTooMany": "A skill has at most {{max, number}} examples.",
+        "exampleMissing": "Give every example both its situation and what to do, or remove it.",
+        "exampleLong": "Each half of an example is at most 2,000 characters.",
+        "reasonLong": "Keep the reason to 400 characters.",
+        "unchanged": "Your version changes nothing yet: edit its instructions or its examples."
+      },
+      "discard": {
+        "title": "Discard your draft?",
+        "message": "Nothing has been proposed. Your summary, instructions and examples will be lost.",
+        "confirm": "Discard",
+        "keep": "Keep editing"
+      }
+    }
+  },
+  "engineeringRun": {
+    "untitled": "Engineering run",
+    "statusUnknown": "status unknown",
+    "started": "Started {{when}}",
+    "ended": "Ended {{when}}",
+    "totals": "MicroVM time: {{seconds, number}} s · Messages: {{messages, number}}",
+    "byModel": "Tokens per model",
+    "budget": "Flow budget: {{amount}} a month",
+    "budgetPassed": "{{month}}: {{percent}}% of the budget spent",
+    "reactions": {
+      "title": "People's reactions on the host",
+      "none": "No reactions read yet. They are read when the run ends and again a few days later.",
+      "readAt": "Read {{when}}, {{by}}",
+      "by": { "run_end": "at the run's end", "schedule": "by the schedule", "person": "asked for by an administrator" },
+      "state": { "open": "Open", "closed": "Closed", "merged": "Merged" },
+      "merged": "Merged {{when}}",
+      "reverted": "Reverted after the merge, by commit {{commit}}",
+      "counts": "Reviews: {{approved}} approved, {{changes}} changes requested, {{commented}} commented. Review comments: {{reviewComments}}. Comments: {{comments}}.",
+      "edits_one": "Edits after the merge: {{count, number}} commit changed its files within 14 days: {{files}}",
+      "edits_other": "Edits after the merge: {{count, number}} commits changed its files within 14 days: {{files}}",
+      "noEdits": "No edits to its files after the merge.",
+      "dropped": "Left out: {{outsiders}} from people without write access, {{bots}} from bots.",
+      "more": "Older reactions or commits were not read.",
+      "reviewers": "Each reviewer's latest review",
+      "items": "Reactions, newest first",
+      "itemLine": "{{kind}} by {{author}}, {{when}}",
+      "kind": { "review": "Review", "review_comment": "Review comment", "comment": "Comment" },
+      "reviewState": { "approved": "Approved", "changes_requested": "Changes requested", "commented": "Commented" },
+      "ask": {
+        "button": "Read reactions now",
+        "notEnded": "Available once the run has ended.",
+        "confirmTitle": "Read the reactions now?",
+        "confirmMessage": "This reads the pull request's reviews and comments on the host again and records what people with write access said. A run's reactions can be read by hand at most once an hour.",
+        "confirm": "Read now",
+        "asked": "Asked for: the reactions show here once they are read.",
+        "tooSoon": "This run's reactions were already asked for in this hour. Ask again later.",
+        "failed": "The read could not be asked for: {{reason}}",
+        "retry": "try again in a moment."
+      }
+    },
+    "links": {
+      "issue": "Issue #{{number}}",
+      "pullRequest": "Pull request #{{number}}",
+      "mergeRequest": "Merge request !{{number}}",
+      "asGiven": "as given at the start, not checked on the host",
+      "opens": "{{label}} (opens in a new tab)",
+      "upstream": "Upstream pull request {{upstream}}#{{number}}",
+      "upstreamOpened": "Upstream pull request on {{upstream}}",
+      "upstreamAs": "as @{{login}}",
+      "upstreamRefused": "No pull request on {{upstream}}:",
+      "upstreamUnknown": "Pull request on {{upstream}}: outcome unknown, check GitHub.",
+      "upstreamCompare": "Open the pull request on {{upstream}}",
+      "upstreamCopy": "Copy the description",
+      "upstreamCopied": "Copied",
+      "upstreamYours": "You click Create on GitHub: the pull request is yours.",
+      "upstreamShortened": "The link carries a shorter description: paste the full one from Copy the description.",
+      "endNotice": "The run ended with its pull request on {{upstream}} one click away."
+    },
+    "runSignals": "Run controls",
+    "agentSignals": "Agent {{agent}}",
+    "signals": {
+      "pause": "Pause",
+      "resume": "Resume",
+      "shutdown": "Stop",
+      "stop_now": "Stop now, without saving"
+    },
+    "signalSent": "Sent.",
+    "stopNowTitle": "Stop now, without saving?",
+    "stopNowMessage": "The work is stopped at once, with no checkpoint: anything not saved yet is lost. To keep it, use Stop instead.",
+    "stopNowAgentMessage": "The agent is stopped at once, with no checkpoint: anything it has not saved yet is lost. To keep it, use Stop instead.",
+    "stop": {
+      "unavailable": "Stop can't reach this run from this deployment: it names no start function.",
+      "agentSaving": "{{agent}} saving a checkpoint…",
+      "stopping": "Stop sent: {{agents}} saving a checkpoint, then the run stops.",
+      "stopped_one": "Stopped. {{count, number}} open task was closed.",
+      "stopped_other": "Stopped. {{count, number}} open tasks were closed.",
+      "fellBack": "Stopped at once: the agents couldn't be asked to save first.",
+      "agentRunEnded": "Its automation's run is cancelled, so the automation can run again.",
+      "already": "This run had already ended ({{status}})."
+    },
+    "errors": {
+      "forbidden": "Only an admin can do this.",
+      "notFound": "This run or task is no longer there: reload the run.",
+      "movedOn": "This has moved on since you looked (another attempt, or the run ended): reload the run and try again.",
+      "unavailable": "The run could not be reached just now: try again in a moment.",
+      "generic": "That did not go through: try again."
+    },
+    "agent": {
+      "step": "Step",
+      "vm": "MicroVM",
+      "heartbeat": "Heartbeat",
+      "progress": "Last progress",
+      "metering": "Use",
+      "stuck": "Looks stuck: {{reason}}",
+      "for": "for {{age}}",
+      "ago": "{{age}} ago",
+      "started": "Started",
+      "microvmTime": "{{seconds, number}} s of MicroVM time",
+      "modelFallback": {
+        "refusal": "{{from}} declined to go on with this session's task at one point, so the session went on with {{to}} from there, in a new conversation from its notes; a continuation starts on {{from}} again. Both models' tokens are on the {{cost}} tab.",
+        "retention_mode": "Bedrock refused {{from}} for part of this session because of the account's data retention, so the session went on with {{to}} from there, in a new conversation from its notes; a continuation starts on {{from}} again. The account's retention may have changed since the last deploy recorded aws_review: {{page}} → {{tab}} → {{setUp}} or {{changeSetup}} → {{readiness}} shows the recorded mode and how to read it again."
+      }
+    },
+    "noAgents": "No agent has started yet.",
+    "noTasks": "The board has no tasks yet.",
+    "task": {
+      "meta": "{{role}} · attempt {{attempt}}",
+      "heldBy": "held by {{agent}}",
+      "history": "History ({{n, number}})",
+      "move": "{{state}} by {{by}}, {{when}} (attempt {{attempt}})"
+    },
+    "states": {
+      "open": "Open",
+      "claimed": "Claimed",
+      "in_progress": "In progress",
+      "in_review": "In review",
+      "needs_human": "Needs a person",
+      "failed": "Failed",
+      "done": "Done"
+    },
+    "reply": "Reply",
+    "replyTo": "Reply to {{who}}",
+    "answer": "Your message",
+    "bytes": "{{used, number}} / {{max, number}} bytes",
+    "send": "Send",
+    "reports": {
+      "title": "Report: {{subject}}",
+      "version": "Version",
+      "latest": "Latest (v{{n, number}})",
+      "versionN": "v{{n, number}}",
+      "builtAt": "Built {{when}}",
+      "readFailed": "This report could not be read.",
+      "missing": "This version was never written (its build did not finish). Pick another version.",
+      "loadFailed": "The reports could not be loaded.",
+      "none": "No report has been written yet.",
+      "entry": "{{subject}} (v{{n, number}})",
+      "levels": {
+        "goal": "Goal",
+        "pr": "Pull requests",
+        "commit": "Commits"
+      }
+    },
+    "flow": "The run’s flow, with the steps its agents are on",
+    "noFlow": "The run’s flow could not be read: the rest of the run is shown.",
+    "notFound": "Engineering run not found",
+    "notFoundHint": "Check the run id. Engineering runs are shown only where the engineering agents are turned on, to people who can see every category.",
+    "modelTokens": "{{model}}: {{input, number}} in, {{output, number}} out",
+    "modelCredits": "{{model}}: {{credits, number}} Kiro credits ({{cost}})",
+    "agentStatus": "{{agent}}: {{status}}",
+    "agentNotApplied": "{{agent}}: {{status}} (not applied)",
+    "status": {
+      "booting": "Booting",
+      "working": "Working",
+      "pause_requested": "Pause requested",
+      "waiting": "Waiting",
+      "paused": "Paused",
+      "done": "Done",
+      "failed": "Failed",
+      "stopped": "Stopped",
+      "reposted": "Posted again",
+      "needs_human": "Waiting for a person"
+    }
+  },
+  "templatePage": {
+    "title": "New engineering flow from a template",
+    "subtitle": "A copy of a default flow. Change what you need, then Save to add it to the workflow library.",
+    "notFound": "This template isn't available here: templates are offered only where the engineering agents module is deployed.",
+    "adminOnly": "Only administrators start engineering flows from a template. Ask an administrator, or go back to the workflow library.",
+    "loadFailed": "The template couldn't be loaded.",
+    "backToLibrary": "Back to the workflow library"
+  },
+  "templates": {
+    "understandRepository": {
+      "name": "Understand the repository",
+      "description": "Maps the repository package by package and drafts its knowledge pack, tenets and review guide for an administrator's approval."
+    },
+    "tenets": {
+      "name": "Tenets",
+      "description": "Drafts the repository's tenets from its approved knowledge pack, its TENETS.md and the accepted tenets, for an administrator to accept; TENETS.md follows in a pull request."
+    },
+    "issueTriage": {
+      "name": "Issue triage",
+      "description": "Reads an issue, classifies it as a bug, a feature or an investigation, reproduces or locates it and proposes the next step on the issue."
+    },
+    "bugHunt": {
+      "name": "Bug hunt and fix",
+      "description": "Hunts bugs in the packages it is given, fixes and reviews each one, runs the quality gate and stops at a pull request ready for review."
+    },
+    "feature": {
+      "name": "Feature from an issue or a PRD",
+      "description": "Builds a feature from an issue or a PRD: understands it, plans, builds, commits and reviews, runs the quality gate and stops at a pull request ready for review."
+    },
+    "prReview": {
+      "name": "PR review",
+      "description": "Reviews a pull request in one pass, its pages in parallel, against the repository's tenets and review guide, and leaves review comments."
+    }
+  },
+  "engineeringAgent": {
+    "deploymentFeedback": "Runs on the deployment's feedback.",
+    "setupTitle": "Set up {{name}}",
+    "connectionHint": "With a GitHub issue trigger, only GitHub connections are listed.",
+    "budgetHint": "Saved on its workflow: what all its runs may spend in a calendar month.",
+    "budgetInvalid": "Dollars and cents, from 0.01 to 100,000.",
+    "setupFailed": "The agent couldn't be set up.",
+    "saveAndEnable": "Save and enable",
+    "save": "Save",
+    "loadFailed": "The agent's set-up couldn't be read.",
+    "loading": "Reading the agent's set-up",
+    "enableFailed": "The agent couldn't be enabled."
+  },
+  "prdBuild": {
+    "button": "Build from this PRD",
+    "started": "Open the run monitor",
+    "title": "Build from this PRD?",
+    "message": "{{name}} starts an engineering run that builds the feature this PRD describes, on a branch of its own, and opens a pull request for review (a draft when its flow says so); merging stays with a person.",
+    "confirm": "Start the build",
+    "agent": "Agent",
+    "inputHint": "The run gets this PRD as its input, by its id."
+  },
+  "readiness": {
+    "title": "Readiness",
+    "label": "Readiness checks",
+    "failingLabel": "Failing checks",
+    "summary": "Failing: {{fail}} · Unknown: {{unknown}} · Warnings: {{warn}} · Passed: {{pass}}",
+    "loading": "Checking what a run needs",
+    "loadFailed": "The readiness checks couldn't be read; Enable still checks them.",
+    "none": "The server named no checks.",
+    "fix": "Fix:",
+    "docs": "Docs",
+    "opensNewTab": "(opens in a new tab)",
+    "setWayOfWorking": "Set your way of working in Users",
+    "setDialMine": "Set mine to AI-driven",
+    "dialConfirm": "This lets the automations you enable push to voc-agent/* branches and open pull requests, and lets AI write your PR/FAQs and PRDs.",
+    "dialConfirmAction": "Set to AI-driven",
+    "dialSaved": "Saved: AI-driven.",
+    "dialFailed": "Your way of working could not be saved: try again.",
+    "enableRefused": "Not enabled: these checks a run needs fail.",
+    "passedFolded": "Checks that passed ({{count, number}})",
+    "passedLabel": "Checks that passed",
+    "status": {
+      "pass": "Passed",
+      "fail": "Fails",
+      "warn": "Warning",
+      "unknown": "Unknown"
+    },
+    "check": {
+      "connection": "Repository connection",
+      "app_installation": "GitHub App installation",
+      "ci_attestation": "CI attestation",
+      "ci_protection": "Branch protection",
+      "image": "Agent image",
+      "pack": "Knowledge pack",
+      "tenets": "Tenets",
+      "issues_source": "GitHub Issues source",
+      "issue_label": "Issue label",
+      "dial": "Way of working",
+      "budget": "Monthly budget",
+      "hard_cap": "Hard cap",
+      "bedrock_models": "Bedrock models",
+      "agentcore_quota": "AgentCore quota",
+      "memory_setting": "Build memory setting",
+      "network": "Network",
+      "session_storage": "Session storage",
+      "fable_retention": "Fable 5.2 data retention",
+      "fable_price": "Fable 5.2 price",
+      "sandbox": "Session sandbox",
+      "kiro": "Kiro CLI",
+      "fork": "Fork",
+      "upstream_pr": "Upstream pull request",
+      "write_token": "Fine-grained token"
+    },
+    "required": "Needed to run"
+  },
+  "setupGuide": {
+    "title": "Setup guide",
+    "open": "Setup guide",
+    "subtitle": "Set up the autonomous bug loop: an issue labelled on GitHub is triaged, fixed and opened as a pull request that a person reviews and merges. The steps are in the recommended order; any step can be skipped for now.",
+    "notAvailable": "The setup guide is for administrators of a deployment where the engineering agents are on.",
+    "loading": "Reading what is set up",
+    "loadFailed": "What is set up couldn't be read.",
+    "stepsLabel": "Setup steps",
+    "stepNumber": "Step {{n}}",
+    "progress": "{{done, number}} of {{total, number}} steps done",
+    "status": {
+      "done": "Done",
+      "skipped": "Skipped for now",
+      "todo": "To do",
+      "review": "Review"
+    },
+    "skip": "Skip for now",
+    "unskip": "Take the skip back",
+    "next": "Next: {{step}}",
+    "saveFailed": "Your choice couldn't be saved.",
+    "saveConflict": "Another administrator changed the guide meanwhile. It was read again: choose once more.",
+    "skipCostTitle": "What skipping costs",
+    "order": "Recommended order: prerequisites, understand the repository, tenets, issue triage, bug fixer, feature builder.",
+    "orderFine": "Every step before this one is done.",
+    "orderMissing": "Not done before this one: {{list}}.",
+    "readinessFor": "Readiness for {{name}}, once set up",
+    "steps": {
+      "prerequisites": {
+        "title": "Prerequisites",
+        "summary": "What every automation stands on: the repository connected through the deployment's GitHub App, its CI attested, and its issues ingested for the whole deployment.",
+        "skipCost": "Without them no automation can run: a run needs the repository connected through the App and its CI attested, and the issue automations need its issues ingested. Enable stays off until the checks a run needs pass."
+      },
+      "understand": {
+        "title": "Understand the repository",
+        "summary": "A pass over the repository that writes down what the agents should know of it: its packages, how each builds and tests, and where things live. Its pull request is a person's to review.",
+        "skipCost": "Without it the agents learn the repository from scratch on every run: findings are shallower, a fix touches the wrong place more often, and runs take longer and cost more."
+      },
+      "tenets": {
+        "title": "Tenets",
+        "summary": "The project's tenets, written down and accepted by an administrator: what triage and reviews judge an issue and a change by.",
+        "skipCost": "Without tenets, triage has no stated priorities to judge an issue by, and reviews judge a change by the code alone: severities are less consistent, and a fix can go against what the project values."
+      },
+      "triage": {
+        "title": "Issue triage",
+        "summary": "Reads each labelled issue, classifies it as a bug, a feature or an investigation, rates its severity, writes its acceptance criteria, then comments and labels the issue. Bug fixer and Feature builder start from its triage.",
+        "skipCost": "Without triage, Bug fixer and Feature builder decide from the issue's own label and words: a feature request can reach the bug fixer, severity is guessed, and a fix starts without acceptance criteria."
+      },
+      "bug_fixer": {
+        "title": "Bug fixer",
+        "summary": "Hunts the bug an issue reports, fixes it with a test that fails without the fix, runs the repository's quality gate, then pushes and opens the pull request that says Fixes #N. A person approves and merges it on GitHub.",
+        "skipCost": "Without it, labelled bugs are triaged, but nothing fixes them or opens a pull request."
+      },
+      "feature_builder": {
+        "title": "Feature builder",
+        "summary": "Builds what a feature issue or a project's PRD asks for, through the same quality gate, then opens its pull request for a person to review and merge.",
+        "skipCost": "Without it, feature requests are triaged, but nothing builds them, and a PRD's Build from this PRD has no agent to hand it to."
+      },
+      "ready": {
+        "title": "Ready to go",
+        "summary": "Where each step stands, and the first run."
+      }
+    },
+    "prerequisites": {
+      "label": "Prerequisites",
+      "github": "Connect GitHub with the deployment's GitHub App: make the App, then install it on the repository (two clicks).",
+      "ci": "Attest the repository's CI on its connection: protected secrets, a read-only token, OIDC pinned, no self-hosted runner, no privileged pull request workflow.",
+      "met": "Done",
+      "notMet": "To do",
+      "unknown": "Not known yet",
+      "openConnections": "Open Connections",
+      "openDeploymentSources": "Open Administration → Sources → Source settings",
+      "openSources": "Open Administration → Sources → Source settings",
+      "sourcesOutside": "Outside any workspace: the automations read only the deployment's sources.",
+      "deploymentTitle": "This deployment",
+      "connectedAs": "Connected through an App: {{list}}.",
+      "ciFor": "CI attested for {{list}}.",
+      "noReadiness": "The source and its label are checked by an automation's readiness: no automation is found yet.",
+      "automatic": "Automatic",
+      "issuesRead_one": "Issues: read automatically from {{count, number}} repository.",
+      "issuesRead_other": "Issues: read automatically from {{count, number}} repositories.",
+      "issuesNone": "Issues: read automatically once a repository is connected through the App.",
+      "issuesUnknown": "Issues: read automatically from each repository connected through the App.",
+      "issuesNotDeployed": "Issues: the GitHub Issues source is not deployed here.",
+      "issuesToken": "Issues: the GitHub Issues source signs in with a token, so its repositories are listed by hand.",
+      "labelCreated": "Label {{label}}: created.",
+      "labelPending": "Label {{label}}: created automatically on each repository whose issues are read."
+    },
+    "automation": {
+      "missing": {
+        "triage": "Issue triage is not among this deployment's agents. It is added the first time an administrator opens Agent orchestration; a renamed one is not found here.",
+        "bug_fixer": "Bug fixer is not among this deployment's agents. It is added the first time an administrator opens Agent orchestration; a renamed one is found by what it works on (bugs).",
+        "feature_builder": "Feature builder is not among this deployment's agents. It is added the first time an administrator opens Agent orchestration; a renamed one is found by what it works on (feature requests)."
+      }
+    },
+    "ready": {
+      "summaryTitle": "Where each step stands",
+      "runTitle": "Run on an issue now",
+      "runHint": "Start a run of {{name}} on one issue of its repository now, without waiting for the next heartbeat.",
+      "run": "Run on an issue now",
+      "runNone": "Enable Issue triage or Bug fixer first: a run on an issue starts from one of them.",
+      "learnTitle": "Every run learns",
+      "learn": "Each run ends with Learn: a retrospective, lessons and proposals to improve the agents' skills. Proposals wait in Skills for an administrator to accept; nothing changes by itself.",
+      "openSkills": "Open Skills",
+      "finish": "Finish the guide",
+      "finished": "The guide is finished. Setup guide on Agent orchestration opens it again."
+    }
+  },
+  "runWorkspace": {
+    "orchestrator": "Orchestrator",
+    "working": "At work",
+    "loading": "Loading…",
+    "flow": {
+      "canvas": "Canvas",
+      "timeline": "Timeline",
+      "view": "How the flow is shown",
+      "openSession": "Open its session"
+    },
+    "canvas": {
+      "lane": "{{label}}: {{state}}"
+    },
+    "timeline": {
+      "label": "What has happened, step by step",
+      "empty": "Nothing has happened yet.",
+      "offFlow": "On no step of the flow",
+      "agents": "Agents: {{count, number}}",
+      "attemptNow": "attempt {{n, number}} (now)",
+      "attempt": "attempt {{n, number}}",
+      "states": {
+        "running": "Under way",
+        "ok": "Done",
+        "failed": "Failed",
+        "stopped": "Stopped",
+        "planned": "Not run yet",
+        "ready": "Its turn, no agent at work yet",
+        "waiting": "Needs a person",
+        "paused": "Paused",
+        "skipped": "Skipped"
+      },
+      "noAgentsYet": "No agents yet",
+      "notStarted": "Not started",
+      "noAgents": "No agents"
+    },
+    "sessions": {
+      "title": "Sessions",
+      "label": "The sessions open",
+      "layout": "Layout",
+      "asTabs": "Tabs",
+      "asGrid": "A grid of {{count, number}}",
+      "tabs": "Open sessions",
+      "close": "Close {{name}}",
+      "choose": "Choose…",
+      "noAgent": "This run has no agent {{agent}}.",
+      "grid": "The sessions side by side",
+      "divider": "Move the divider",
+      "paneAgent": "This pane's agent",
+      "closePane": "Close this pane",
+      "emptyPane": "Choose an agent for this pane.",
+      "openAnother": "Open another agent",
+      "open": "Open…",
+      "closeHint": "Delete closes this tab.",
+      "scrollStart": "Scroll to earlier tabs",
+      "scrollEnd": "Scroll to more tabs",
+      "showThinking": "Show thinking",
+      "closePaneOf": "Close {{name}}'s pane"
+    },
+    "thread": {
+      "label": "The thread of {{agent}}",
+      "empty": "Nothing in this thread yet.",
+      "ended": "This session has ended.",
+      "notFound": "This agent's thread is not there.",
+      "cut": "Cut here: the rest is in the transcript.",
+      "thought": "Thinking…",
+      "showMore": "Show more",
+      "showLess": "Show less",
+      "toModel": "To the model, from {{id}}",
+      "steering": "Steering",
+      "senders": {
+        "agent": "{{id}}",
+        "human": "{{id}} (a person)",
+        "conductor": "Orchestrator ({{id}})",
+        "system": "{{id}} (the platform)",
+        "supervisor": "The supervisor"
+      },
+      "kinds": {
+        "gate": "Gate",
+        "finding": "Finding",
+        "signal": "Signal",
+        "checkpoint": "Checkpoint",
+        "crash": "Crash",
+        "end": "End",
+        "fallback": "Model fallback"
+      },
+      "tool": {
+        "event": "The call",
+        "result": "Its result",
+        "noResult": "No result yet.",
+        "ok": "Worked",
+        "failed": "Failed",
+        "running": "Running",
+        "endedFirst": "No result: the session ended first",
+        "loadFailed": "The call could not be read: try again."
+      },
+      "endedDone": "This session has ended: its work is done.",
+      "endedFailed": "This session has ended: it failed.",
+      "endedStopped": "This session has ended: it was stopped.",
+      "supervisor": {
+        "health": "{{states}} · {{cost}}",
+        "count": "{{status}}: {{count, number}}",
+        "status": {
+          "booting": "Starting…",
+          "working": "At work",
+          "pause_requested": "Pausing…",
+          "waiting": "Waiting",
+          "paused": "Paused",
+          "done": "Done",
+          "failed": "Failed",
+          "crashed": "Crashed",
+          "stopped": "Stopped",
+          "reposted": "Handed on",
+          "needs_human": "Waiting for a person"
+        },
+        "restarted": "{{agent}} stopped unexpectedly and was restarted (attempt {{n, number}} of {{max, number}})",
+        "restartedAgain": "{{agent}} stopped unexpectedly and was restarted (attempt {{n, number}})",
+        "continued": "{{agent}} carried on in a new session after its pause",
+        "failedOutRun": "{{agent}} failed {{n, number}} times; the run needs a person",
+        "failedOutTask": "{{agent}} failed {{n, number}} times; its task goes to a new agent",
+        "couldNotStart": "{{agent}} could not start: {{reason}}",
+        "notAnswering": "{{agent}} stopped responding",
+        "noRoom": "No free session for {{agent}} after {{n, number}} tries; it waits for a person",
+        "stopped": "The run was stopped and its sessions ended ({{n, number}})",
+        "repeats": "said {{count, number}} times",
+        "details": "Details"
+      }
+    },
+    "composer": {
+      "label": "Steer the orchestrator",
+      "placeholder": "Message the orchestrator: it decides what to relay to its agents…",
+      "placeholderAbout": "Message the orchestrator about {{agent}}: it decides what to relay…",
+      "about": "About {{agent}}",
+      "send": "Send to the orchestrator",
+      "hint": "Enter sends; Shift+Enter starts a new line.",
+      "sent": "Sent to the orchestrator.",
+      "unavailable": "Steering and replies can't be sent from this deployment: it doesn't name the engineering bus to the Agents API."
+    },
+    "agentControls": {
+      "restart": "Restart",
+      "restartTitle": "Restart {{agent}}?",
+      "restartMessage": "Its session ends and starts again. Afresh, its work since its last checkpoint is lost too.",
+      "from": "Start again from",
+      "fromChoices": {
+        "checkpoint": "Its newest checkpoint",
+        "fresh": "Its task, afresh"
+      },
+      "more": "More for {{agent}}",
+      "restartItem": "Restart…"
+    },
+    "restartRun": {
+      "open": "Restart run",
+      "ended": "This run has ended: it can start again as a new run.",
+      "title": "Restart this run?",
+      "message": "A new run starts from this one, with its caps, its connection and its flow; the steps already done carry over.",
+      "confirm": "Start the new run",
+      "mode": "How",
+      "modes": {
+        "resume": "Resume: each agent from its newest checkpoint",
+        "restart": "Restart: their tasks afresh"
+      },
+      "base": "On which commit",
+      "bases": {
+        "same": "The run's own commit",
+        "head": "The repository's head now (rebased; a conflict goes to the agent)"
+      },
+      "agents": "Agents",
+      "agentsHint": "None ticked: every task not finished.",
+      "model": "Model for the new run",
+      "modelDefault": "The same models as this run"
+    },
+    "header": {
+      "cost": "Cost so far: {{cost}}",
+      "costOfCap": "Cost so far: {{cost}} of its {{budget}} cap",
+      "share": "{{percent}}% of the cap",
+      "learn": "Learn: {{cost}}",
+      "budgetUsed": "Budget used",
+      "manifest": "At its end: {{cost}}, {{tokens}} tokens",
+      "lineage": "The runs this one comes from or led to",
+      "parent": {
+        "resume": "Resumed from run",
+        "restart": "Restarted from run"
+      },
+      "child": {
+        "resume": "Resumed as run",
+        "restart": "Restarted as run"
+      },
+      "model": "Model for this run: {{model}} (every role)",
+      "modelFallback_one": "{{count, number}} session went on with another model for part of its work: {{agents}}",
+      "modelFallback_other": "{{count, number}} sessions went on with another model for part of their work: {{agents}}"
+    },
+    "inspector": {
+      "label": "Inspector",
+      "title": "Inspector",
+      "of": "Inspector: {{agent}}",
+      "none": "Open an agent's session to inspect it.",
+      "tabs": "What to inspect",
+      "tab": {
+        "changes": "Changes",
+        "files": "Files",
+        "gate": "Gate",
+        "assertions": "Assertions",
+        "board": "Board",
+        "reports": "Reports",
+        "cost": "Cost",
+        "memory": "Memory and Learn"
+      }
+    },
+    "changes": {
+      "patch": "Patch",
+      "sources": {
+        "submitted": "Submitted",
+        "checkpoint": "Checkpoint"
+      },
+      "split": "Side by side",
+      "unified": "Unified",
+      "compareOn": "Open the change on {{host}}",
+      "pullOn": "Open the pull request on {{host}}",
+      "partial": "The list of files is partial: open the change on the host for all of it.",
+      "large": "This change is large: the host shows it whole.",
+      "none": "No patch from this agent yet.",
+      "files": "Changed files",
+      "renamed": "{{from}} → {{to}}",
+      "status": {
+        "added": "Added",
+        "deleted": "Deleted",
+        "renamed": "Renamed",
+        "copied": "Copied",
+        "modified": "Modified"
+      },
+      "binaryShort": "binary",
+      "binary": "A binary file: not shown.",
+      "fileFailed": "This file's change could not be read: try again.",
+      "fileCut": "Cut at 1 MB: the host shows the rest.",
+      "noLines": "No lines changed (a mode change or an empty file).",
+      "noNewline": "No newline at end of file",
+      "mode": {
+        "executable": "now executable",
+        "notExecutable": "no longer executable",
+        "changed": "mode changed"
+      },
+      "unfold": "Show unchanged lines ({{count, number}})"
+    },
+    "files": {
+      "none": "No file read or written yet.",
+      "partial": "Only the first files are listed.",
+      "read": "read: {{count, number}}",
+      "written": "written: {{count, number}}",
+      "listed": "listed: {{count, number}}"
+    },
+    "gate": {
+      "none": "This agent ran no gate.",
+      "open": "See the gate of {{agent}}",
+      "verdict": "Verdict: {{verdict}}",
+      "passed": "Checks passed",
+      "failed": "Checks failed",
+      "ranAt": "Ran {{when}}",
+      "checks": "Deterministic checks",
+      "findings": "Reviewers' findings",
+      "exit": "exit {{code}}",
+      "duration": "{{seconds, number}} s",
+      "noOutput": "No output.",
+      "finding": "{{reviewer}}: {{outcome}}"
+    },
+    "assertions": {
+      "none": "This run's flow has no assertions.",
+      "status": {
+        "pass": "Pass",
+        "fail": "Fail",
+        "pending": "Pending",
+        "unread": "Unread"
+      },
+      "onFail": {
+        "block": "blocks",
+        "warn": "warns"
+      },
+      "attempt": "attempt {{n, number}}"
+    },
+    "cost": {
+      "cost": "Cost",
+      "model": "Model",
+      "skill": "Skill",
+      "attempt": "Attempt",
+      "commit": "Commit",
+      "byAgent": "Each agent's cost",
+      "agent": "Agent"
+    },
+    "memory": {
+      "recalled": "Lessons recalled",
+      "noneRecalled": "Its brief recalled no lesson.",
+      "learned": "What Learn made of its task",
+      "noneLearned": "Learn has made nothing of it yet.",
+      "coach": "Skill coach: {{coach}}",
+      "proposed": "proposed version {{n, number}}"
+    },
+    "runs": {
+      "hint": "The engineering runs started in a month, newest first. Open one to watch and steer it.",
+      "month": "Month",
+      "flow": "Flow",
+      "allFlows": "Every flow",
+      "status": "Status",
+      "allStatuses": "Every status",
+      "statuses": {
+        "active": "Active",
+        "needs_human": "Needs a person",
+        "done": "Done",
+        "failed": "Failed",
+        "stopped": "Stopped"
+      },
+      "loadFailed": "The runs could not be read.",
+      "more": "Show more",
+      "moreFailed": "The next page could not be read.",
+      "empty": "No run started in this month."
+    },
+    "requests": {
+      "title": "Run requests",
+      "hint": "A local assistant asked for these runs over MCP. Nothing starts until you confirm: the run then starts as you, as Run now does.",
+      "onIssue": "issue #{{number}}",
+      "onPrd": "PRD {{document}} of project {{project}}",
+      "onHunt": "a bug hunt of the repository",
+      "note": "Note: {{note}}",
+      "asked": "Asked over MCP by {{via}}, {{when}}",
+      "expires": "expires {{when}}",
+      "confirm": "Confirm and run",
+      "decline": "Decline",
+      "confirmed": "Confirmed: the run is starting.",
+      "openRun": "Open the run",
+      "declined": "Declined: nothing started.",
+      "loadFailed": "The run requests could not be read."
+    },
+    "controls": {
+      "stopping": "Stopping…",
+      "moreStop": "More ways to stop",
+      "stopNow": "Stop now, without saving…",
+      "more": "More run controls",
+      "save": "Save a checkpoint",
+      "limited": "Pause, Resume and Save can't reach this run from this deployment: it names no start function.",
+      "refreshFailed": "Couldn't refresh this run: what you see is its last good state.",
+      "retry": "Retry",
+      "stopSent": "Stop sent"
+    },
+    "end": {
+      "what": {
+        "checkoutFailed": "The repository checkout failed: the run is waiting for a person.",
+        "orchestratorFailed": "The orchestrator, {{agent}}, failed: the run is waiting for a person.",
+        "agentFailed": "{{agent}} failed: the run is waiting for a person.",
+        "flowStep": "The flow is waiting for a person's decision at “{{step}}”.",
+        "budget": "The run has spent its budget: the run is waiting for a person.",
+        "thirtyDays": "The run has reached its 30 days: the run is waiting for a person.",
+        "checkoutCache": "The checkout cache has no usable copy of the run's commit: the run is waiting for a person.",
+        "orchestratorNotStarted": "The orchestrator could not start: the run is waiting for a person.",
+        "waiting": "The run is waiting for a person.",
+        "runFailed": "The run failed.",
+        "runFailedOrchestrator": "The run failed: its orchestrator, {{agent}}, failed.",
+        "runFailedAgent": "The run failed: {{agent}} failed.",
+        "stopped": "The run was stopped.",
+        "stoppedNow": "The run was stopped at once, without saving."
+      },
+      "next": {
+        "restart": "To try again, Restart run starts it as a new run, from this one's checkpoints or afresh.",
+        "resume": "Once the cause is fixed, Resume the run from its controls (a new orchestrator replaces a failed one), or Stop it.",
+        "resumeBudget": "Raise the flow's budget, then Resume the run from its controls, or Stop it.",
+        "stopThenRestart": "This deployment can't send Resume yet: Stop the run from its controls, then Restart run starts it again as a new run.",
+        "nothing": "This deployment can't act on the run from here yet."
+      },
+      "agent": "Agent: {{agent}}",
+      "agentOrchestrator": "Agent: {{agent}} (the orchestrator)",
+      "step": "Step: {{step}}",
+      "cost": "Cost so far: {{cost}}",
+      "why": "Why:",
+      "exitCode": "Its last command exited with code {{code}}.",
+      "exitNoCode": "Its last command failed.",
+      "timedOut": "Its last command timed out.",
+      "noReason": "Nothing recorded why: its session may say more.",
+      "details": "Show details",
+      "detailStep": "Where it was",
+      "detailExit": "Exit code",
+      "detailDuration": "Ran for",
+      "stderr": "The end of its error output",
+      "noStderr": "No error output.",
+      "toControls": "Go to the run's controls",
+      "openSession": "Open {{agent}}'s session"
+    },
+    "tokenGo": {
+      "hint": "This run pushes with {{login}}'s fine-grained token: its branch and pull request wait for {{login}}'s go, after its gates.",
+      "push": "Push with {{login}}'s token",
+      "ownerOnly": "Only {{owner}}, who saved the token, gives this run its go.",
+      "given": "Your go is given: the run pushes with {{login}}'s token once its gates pass.",
+      "already": "A go was given on this run already.",
+      "refused": "Only the token's owner gives this run its go.",
+      "failed": "The go could not be given: try again."
+    },
+    "startWarnings": {
+      "title": "The run started with a warning",
+      "dismiss": "Dismiss"
+    }
+  },
+  "canvas": {
+    "kinds": {
+      "trigger": "Trigger",
+      "agent": "Agent",
+      "team": "Team",
+      "gate": "Gate",
+      "call": "Calls a flow",
+      "decision": "A person decides",
+      "end": "End",
+      "platform": "Platform step"
+    },
+    "nodeName": "{{kind}}: {{rest}}",
+    "state": {
+      "invalid": "Has an issue",
+      "waitingForYou": "Waiting for you"
+    },
+    "chips": {
+      "pinned": "{{version}} pinned",
+      "updateAvailable": "Update available",
+      "share": "{{percent}} %",
+      "cost": "${{amount}}",
+      "agents_one": "{{count, number}} agent",
+      "agents_other": "{{count, number}} agents",
+      "more": "+{{n, number}}"
+    },
+    "team": {
+      "line": "{{claimers}} · posted by {{posters}}"
+    },
+    "gate": {
+      "go": "GO",
+      "noGo": "NO-GO",
+      "autoDetect": "Auto-detect",
+      "rounds": "≤ {{n, number}} rounds",
+      "reviewers_one": "{{count, number}} reviewer",
+      "reviewers_other": "{{count, number}} reviewers"
+    },
+    "handles": {
+      "go": "GO",
+      "noGo": "NO-GO",
+      "agreed": "Agreed",
+      "notAgreed": "Not agreed",
+      "arrow": "{{word}} arrow"
+    },
+    "call": {
+      "line": "{{name}} · r{{revision}}",
+      "noFlow": "No flow chosen yet",
+      "progress": "{{done, number}} of {{total, number}} steps done"
+    },
+    "decision": {
+      "title": "A person decides",
+      "line": "The run waits for a person",
+      "waiting": "Waiting for you"
+    },
+    "trigger": {
+      "line": "Starts the run"
+    },
+    "end": {
+      "completed": "Completed",
+      "prReady": "Pull request · ready for review",
+      "prDraft": "Pull request · a draft"
+    },
+    "platform": {
+      "map": "By {{by}} · at most {{n, number}}",
+      "memoryRead": "Reads {{whose}} memory · {{n, number}}",
+      "memoryWrite": "Writes {{whose}} memory",
+      "reduce": "Brings the shards together"
+    },
+    "drop": "Drop to add {{name}}",
+    "dropAny": "Drop to add the step",
+    "aria": {
+      "node": "Press Enter or Space to select a step and open its setup. Press Delete to remove it and Escape to cancel.",
+      "nodeKeyboard": "Press Enter or Space to select a step and open its setup. The arrow keys then move it; press Delete to remove it and Escape to cancel.",
+      "moved": "Moved the selected step {{direction}}. New position: x {{x}}, y {{y}}",
+      "edge": "Press Enter or Space to select an arrow. Press Delete to remove it or Escape to cancel.",
+      "controls": "Canvas controls",
+      "zoomIn": "Zoom in",
+      "zoomOut": "Zoom out",
+      "fitView": "Fit the flow",
+      "interactive": "Lock or unlock the canvas",
+      "handle": "Connection point"
+    },
+    "shared": {
+      "banner_one": "Used by {{count, number}} automation: {{names}}. Saving changes it from its next run.",
+      "banner_other": "Used by {{count, number}} automations: {{names}}. Saving changes each of them from its next run.",
+      "confirmTitle": "Save a shared flow?",
+      "confirmMessage": "{{names}} run this flow. Saving changes each of them from its next run.",
+      "confirmAction": "Save for all of them",
+      "usedByLine": "Used by {{names}}",
+      "calledBy": "Called by {{names}}",
+      "approvalNote": "Approving saves it for every automation that runs it: {{names}}.",
+      "approvalRefused": "{{names}} run this flow: the save is refused unless the change is confirmed for all of them."
+    }
+  },
+  "inspector": {
+    "close": "Close inspector",
+    "tabs": "Step setup",
+    "sheetTitle": "Step setup",
+    "inFlow": "In this flow",
+    "fromCard": "From the card {{card}} v{{n}}",
+    "fromCardAny": "From the card {{card}}",
+    "fromCardLabel": "From the card",
+    "readOnly": "Read only.",
+    "readOnlyShort": "read only",
+    "editInFlows": "Edit in Flows",
+    "asRun": "As this run used it · r{{n}}",
+    "asRunUsed": "As this run used it",
+    "openCard": "Open it in the Registry",
+    "loop": "Loop",
+    "tab": {
+      "agents": "Agents",
+      "setup": "Setup",
+      "assertions": "Assertions",
+      "arrows": "Arrows",
+      "checks": "Checks",
+      "reviewers": "Reviewers",
+      "packs": "Packs",
+      "preview": "Preview"
+    },
+    "agent": {
+      "card": "Card",
+      "latest": "Latest accepted",
+      "cardModel": "The card's",
+      "share": "Share of each run's budget",
+      "sharesInAll": "The agents' shares: {{used, number}} of 100 %",
+      "overrides": "Overrides the card's {{model}}",
+      "useCards": "Use the card's",
+      "cardsModel": "The card's model: {{model}}",
+      "purpose": "Purpose",
+      "skill": "Skill",
+      "skillVersion": "v{{version}} · {{provenance}}",
+      "model": "Model",
+      "tools": "Tools",
+      "host": "Host",
+      "hostBroker": "Read only, through the broker ({{ops}})",
+      "caps": "Caps",
+      "turns": "{{n, number}} turns",
+      "tokens": "{{n, number}} k input tokens",
+      "reads": "Reads",
+      "writes": "Writes",
+      "scorecard": "Scorecard",
+      "scorecardLine": "{{runs, number}} runs · {{rate}} % passed",
+      "thisMonth": "This month",
+      "usd": "${{amount}}"
+    },
+    "gate": {
+      "packs": "Packs",
+      "rounds": "Rounds at most",
+      "reviewers": "Reviewers",
+      "blocks": "blocks",
+      "advisory": "advisory",
+      "addReviewer": "Add a reviewer",
+      "reviewerName": "Reviewer's name",
+      "reviewerFocus": "What it looks for",
+      "reviewerRole": "{{name}}: blocks or advisory",
+      "removeReviewer": "Remove {{name}}",
+      "runsIt": "Runs it",
+      "finalGo": "Final go",
+      "arrows": "Arrows",
+      "pack": "Pack {{name}}",
+      "image": "Image",
+      "network": "Network (setup only)",
+      "tools": "Tools",
+      "ownPins": "The repository's own pins.",
+      "ownPinsRecorded": "The repository's own pins. Last recorded: {{list}}",
+      "steps": "Steps",
+      "always": "always",
+      "whenFile": "if {{file}} is there",
+      "whenContains": "if {{file}} has {{text}}",
+      "whenScript": "if {{file}} has a {{script}} script",
+      "or": " or ",
+      "lookedAtNothing": "Fails if it looked at nothing.",
+      "forAutomation": "For {{automation}}: {{pack}}",
+      "briefOpen": "The owner's brief ({{path}})",
+      "stepKinds": {
+        "setup": "setup",
+        "lint": "lint",
+        "format": "format",
+        "types": "types",
+        "test": "test"
+      },
+      "stops": {
+        "check_failed": "A check failed, and the fixes did not make it pass.",
+        "looked_at_nothing": "The gate looked at nothing: no check covers the repository, or a check found nothing to check.",
+        "own_gate_changed": "The change touches the repository's own gate.",
+        "review_blocked": "A review blocked it: the final go said NO-GO.",
+        "rounds_used_up": "Blocking findings were left after the last round."
+      }
+    },
+    "assertions": {
+      "add": "Add an assertion",
+      "check": "Check",
+      "choose": "Choose a check",
+      "argument": "{{name}}",
+      "onFail": "{{check}}: when it fails",
+      "remove": "Remove {{check}}",
+      "full": "At most {{max, number}} assertions.",
+      "noneApply": "No check applies to this kind of step.",
+      "checks": {
+        "findings_cite_evidence": "Every finding cites a file, a line and its evidence",
+        "gate_pack_checks_ran": "The gate runner recorded at least one check",
+        "gate_passed": "The gate runner and the final go both said GO",
+        "learn_proposals_name_case": "Every coach proposal names an existing eval case",
+        "notes_cite_sources": "Every note cites a source",
+        "patch_max_lines": "No submitted patch changes more than max lines",
+        "patch_no_ci_changes": "No submitted patch changes a CI definition",
+        "patch_submitted": "A patch was submitted",
+        "patch_touches_tests": "Every submitted patch changes a test",
+        "pr_links_issue": "Every pull request says it fixes the run's issue",
+        "pr_opened": "A pull request was opened",
+        "pr_state_as_flow": "Every pull request opened as the flow says (ready or draft)",
+        "push_tree_is_judged_tree": "Every push is the tree the final go judged",
+        "review_commented": "A review comment was posted on the pull request",
+        "review_no_blocking": "The role named by \"by\" wrote no blocking finding (a reviewer: and recorded a review it could do)",
+        "tasks_posted": "At least min tasks were posted for the role",
+        "tenets_recorded": "A tenets record of 1 to 30 tenets was recorded",
+        "triage_commented": "The triage was commented on the run's issue",
+        "triage_labelled": "The issue carries the triage's kind and severity labels",
+        "triage_recorded": "A triage record with a kind and a severity was recorded"
+      }
+    },
+    "call": {
+      "flow": "Flow",
+      "revision": "Revision",
+      "inputs": "Inputs",
+      "noInputs": "The flow it calls declares no inputs.",
+      "inputRequired": "{{name}} (required)",
+      "inputUnset": "not given",
+      "steps": "Its steps",
+      "childSteps_one": "{{count, number}} step",
+      "childSteps_other": "{{count, number}} steps",
+      "expands": "Expands to",
+      "inAll": "{{total, number}} of {{max, number}} steps in all",
+      "usedBy": "Used by",
+      "openFlow": "Open flow",
+      "preview": "{{name}}, read only",
+      "noPreview": "Choose a flow to preview it."
+    },
+    "decision": {
+      "happens": "What happens",
+      "happensText": "The run stops and waits for a person. The issue gets a comment, and Automations shows it needs your decision.",
+      "reachedFrom": "Reached from",
+      "fromVerdict": "{{step}} ({{verdict}})",
+      "ifNobody": "If nobody decides",
+      "ifNobodyText": "Learn reads it after {{hours}} h"
+    },
+    "trigger": {
+      "startedBy": "Started by",
+      "nobody": "No automation uses this flow yet.",
+      "inputs": "Inputs",
+      "inputMax": "{{name}}, at most {{max, number}}",
+      "memory": "Memory",
+      "recall": "Recall the repository's memory at the start",
+      "recallOn": "Recalled at the start",
+      "recallOff": "Not recalled",
+      "learn": "Learn",
+      "learnEnabled": "Learn from each run",
+      "learnOn": "On",
+      "learnOff": "Off",
+      "roles_one": "{{count, number}} role",
+      "roles_other": "{{count, number}} roles",
+      "after": "after {{hours}} h",
+      "learnAssertions": "Learn's assertions",
+      "pr": "Pull request",
+      "prReady": "Ready for review",
+      "prDraft": "A draft"
+    },
+    "end": {
+      "happens": "What happens",
+      "completed": "The run ends here. Nothing is ever merged.",
+      "stopAtPr": "The run opens a pull request and stops. Nothing is ever merged: a person merges it.",
+      "pullRequest": "Pull request",
+      "prNumber": "PR #{{n}}"
+    },
+    "platform": {
+      "setting": "Setting"
+    },
+    "edge": {
+      "title": "Arrow",
+      "from": "From",
+      "to": "To",
+      "condition": "Condition",
+      "always": "Always: this step reports no verdict",
+      "inRun": "In this run",
+      "taken": "Taken",
+      "notTaken": "Not taken"
+    },
+    "run": {
+      "agents": "The step's agents",
+      "ran": "Ran {{skill}} · {{model}}",
+      "round": "Round {{n}}",
+      "finalGo": "Final go: {{verdict}} {{reasons}}"
+    },
+    "empty": {
+      "selectStep": "Select a step to see its setup. Enter opens it, Escape closes it.",
+      "cardMissing": "This step names {{card}}, which isn't in the Registry.",
+      "cardAdmins": "The setup behind it is shown to administrators where the engineering agents are on.",
+      "autoDetect": "Packs are detected in the repository when a run starts. No automation uses this flow yet.",
+      "notRun": "Not run yet.",
+      "gateNotRun": "The gate hasn't run yet.",
+      "noAssertions": "No assertions.",
+      "noAssertionsBuild": "No assertions. Add one to check what this step recorded."
+    }
+  },
+  "palette": {
+    "search": "Search the steps",
+    "noMatch": "No step matches.",
+    "madeFromSkill": "made from a skill",
+    "gateOf": "Quality gate: {{pack}}",
+    "revision": "r{{n}}",
+    "cycle": "It calls this flow: calling it from here would make a cycle.",
+    "groups": {
+      "startEnd": "Start and end",
+      "agents": "Agents",
+      "gates": "Quality gates",
+      "flows": "Flows",
+      "platform": "Platform steps"
+    },
+    "hints": {
+      "startEnd": "Where a run starts and ends; a person decides where every NO-GO goes.",
+      "agents": "The Registry's cards: each role's, and the ones made from a skill.",
+      "gates": "Checks and reviews on the change; Auto-detect picks the packs in the repository.",
+      "flows": "Another saved flow, called at its revision.",
+      "platform": "Steps the platform runs: sharding, bringing shards together, a board, memory, Learn."
+    }
+  },
+  "registry": {
+    "judgementFable": {
+      "title": "Fable for the judgement seats",
+      "description": "The six judgement seats (the coordinator, the hunter, the plan, commit and pull request reviewers and the final go) run Opus 5.5. Turned on, they run Fable 5.2 instead where this deployment can: natively once the account's data retention allows it, and on Kiro once the key's model list names a Fable model. A role's own model choice still wins.",
+      "label": "Use Fable for the judgement seats",
+      "seats": "What it does for each seat",
+      "seatNative": "runs Fable 5.2 on the native harness",
+      "seatKiro": "runs {{model}} on Kiro",
+      "seatKeeps": "keeps its model: {{reason}}",
+      "turnedOn": "Turned on by {{who}} on {{when}}",
+      "turnedOff": "Turned off by {{who}} on {{when}}",
+      "failed": "The setting could not be saved. Try again.",
+      "unread": "The judgement seats setting could not be read."
+    },
+    "hint": "Each agent is a card: a role on one of its skill versions, with its model, tools, caps, inputs and outputs. Make a card from an accepted skill version to give it a name and a purpose.",
+    "notAvailable": "The Registry is for administrators, where the engineering agents are on.",
+    "loading": "Loading the Registry…",
+    "failed": "The Registry could not be loaded. Try again in a moment.",
+    "scope": "Cards for",
+    "filters": {
+      "label": "Show",
+      "cards": "Agents",
+      "gates": "Quality gates"
+    },
+    "roles": "Roles",
+    "rolesHint": "Every role's own card, on the skill its scope runs.",
+    "made": "Made from a skill",
+    "empty": {
+      "title": "No agent cards yet.",
+      "hint": "Make one from a skill version."
+    },
+    "open": "Open {{title}}",
+    "kind": {
+      "role": "Role",
+      "card": "Made from a skill"
+    },
+    "card": {
+      "back": "All cards",
+      "missing": "The Registry has no card {{card}}.",
+      "failed": "The card could not be loaded. Try again in a moment.",
+      "purpose": "Purpose",
+      "skill": "Skill",
+      "skillTemplate": "The template ({{label}})",
+      "skillStore": "{{label}}: v{{version}}, {{status}}",
+      "openSkill": "Open the skill version",
+      "fromTemplate": "From the template v{{version}}",
+      "model": "Model",
+      "tools": "Tools",
+      "usesSkills": "Uses skills",
+      "harness": "Harness",
+      "caps": "Caps",
+      "inputs": "Reads",
+      "outputs": "Writes",
+      "from": "from {{from}}",
+      "recordedOn": "recorded on {{on}}",
+      "required": "required",
+      "trust": "trusted as {{trust}}",
+      "gates": "Gate packs",
+      "template": "Template",
+      "scorecard": "Scorecard",
+      "noScorecard": "Scorecards belong to a connection: pick one above.",
+      "scorecardLine": "{{runs, number}} runs · pass rate {{rate}} · {{cost}}",
+      "spend": "This month",
+      "spendLine": "{{usd}} ({{month}})",
+      "made": "Made",
+      "madeBy": "Made by {{who}}, {{at}}",
+      "versions": "Versions",
+      "source": "Source",
+      "sourceHint": "As the repository holds the role's template, read only: it changes with a release, in templates/orchestration.",
+      "sourceFile": "File",
+      "sourceFailed": "The source could not be read."
+    },
+    "create": {
+      "button": "Create from a skill",
+      "title": "Create an agent card from a skill",
+      "description": "A role on one of its accepted skill versions, with a name and a purpose. Its model, tools and harness are the version's.",
+      "role": "Role",
+      "scope": "Skill from",
+      "version": "Skill version",
+      "versionPick": "Pick an accepted version",
+      "versionNone": "This role has no accepted version in this scope: accept one in Skills first.",
+      "versionLabel": "v{{version}} · {{summary}}",
+      "versionsFailed": "The role's versions could not be read.",
+      "slug": "Slug",
+      "slugHint": "Lowercase letters, digits and dashes. The card's id is {{id}}.",
+      "cardTitle": "Title (optional)",
+      "purpose": "Purpose",
+      "caps": "Caps (optional)",
+      "capsHint": "Leave a cap empty to keep the template's. A cap is at most the template's.",
+      "cap": "{{name}} (at most {{max, number}})",
+      "cancel": "Cancel",
+      "submit": "Create card",
+      "refused": "The card was not made: {{message}}",
+      "failed": "The card could not be made. Try again in a moment.",
+      "issues": {
+        "role": "Pick a role.",
+        "version": "Pick an accepted skill version.",
+        "slugMissing": "Give the card a slug.",
+        "slugShape": "Use 1 to 40 lowercase letters, digits and dashes, not at either end.",
+        "titleLong": "Keep the title to 80 characters.",
+        "titleText": "Keep the title to plain text on one line.",
+        "purposeMissing": "Say what the card is for.",
+        "purposeLong": "Keep the purpose to {{max, number}} characters.",
+        "purposeText": "Keep the purpose to plain text on one line.",
+        "capShape": "A cap is a whole number above 0.",
+        "capOver": "A cap is at most the template's."
+      }
+    },
+    "model": {
+      "title": "Model",
+      "label": "The model this role runs on",
+      "default": "Role's default ({{model}})",
+      "roleDefault": "the role's default",
+      "runsKiro": "This deployment runs the role on Kiro: it runs on {{model}} ({{id}}).",
+      "runsKiroAuto": "This deployment runs the role on Kiro: Kiro chooses its model per task.",
+      "kiroStops": "If Kiro cannot use that model on this account, the step stops for a person, saying so.",
+      "runsNative": "This deployment runs the role on the native harness (Amazon Bedrock): it runs on {{model}} ({{id}}).",
+      "nextRun": "A run's start records the models, so a change applies from the next run; a run started with a model of its own runs every role on it.",
+      "changed": "Changed by {{who}}, {{at}}.",
+      "save": "Save model",
+      "saved": "Saved.",
+      "failed": "The model could not be saved. Try again.",
+      "refused": "Not saved: {{message}}",
+      "madeCard": "Runs its role's model: {{model}}.",
+      "chosen": "model: {{model}}",
+      "effort": "{{level}} effort"
+    }
+  },
+  "gates": {
+    "hint": "The checks a quality gate runs, by language pack, with the owner's brief for each. Read only: they ship with a release, in templates/orchestration/gates.",
+    "loading": "Loading the quality gates…",
+    "failed": "The quality gates could not be loaded. Try again in a moment.",
+    "ownGate": "A repository's own gate runs too: {{file}}.",
+    "packs": "Gate packs",
+    "languages": "Languages",
+    "image": "Image",
+    "network": "Network (setup only)",
+    "tools": "Tools",
+    "toolsPins": "The repository's own pins.",
+    "toolsRecorded": "The repository's own pins. Last recorded: {{list}}",
+    "steps": "Steps",
+    "stepsOf": "Steps of {{pack}}",
+    "stepAlways": "always",
+    "stepWhen": "if the repository has {{list}}",
+    "lookedAtNothing": "Fails if it looked at nothing: {{rule}}",
+    "stopsTitle": "When a gate stops at a person",
+    "stops": {
+      "check_failed": "A check failed, and the fixes did not make it pass.",
+      "looked_at_nothing": "The gate looked at nothing: no check covers the repository, or a check found nothing to check.",
+      "own_gate_changed": "The change touches the repository's own gate ({{own_gate}}).",
+      "review_blocked": "A review blocked it: the final go said NO-GO.",
+      "rounds_used_up": "Blocking findings were left after the last round."
+    },
+    "runners": "A gate that names nobody is run by {{list}}.",
+    "brief": {
+      "toggle": "The owner's brief · {{file}} · {{kb}} KB",
+      "fromTemplate": "From the template",
+      "packs": "For {{list}}",
+      "missing": "This release has no brief {{id}}.",
+      "failed": "The brief could not be read.",
+      "back": "Quality gates"
+    }
+  },
+  "knowledge": {
+    "label": "Knowledge pack",
+    "loading": "Loading the knowledge pack…",
+    "failed": "The knowledge pack could not be loaded. Try again in a moment.",
+    "none": "No knowledge pack yet. Run Understand the repository on this connection: its pack comes here to approve.",
+    "noConnection": "Connect a repository first (Prerequisites): its knowledge and tenets come here.",
+    "repository": "Repository",
+    "for": "For {{repository}}",
+    "rendering": "Approved docs rendered: rendering {{version}}.",
+    "publishButton": "Open as a pull request",
+    "rootPackage": "The repository",
+    "package": "Package {{name}}",
+    "version": "Version",
+    "versionOption": "v{{version}} · {{status}}",
+    "status": {
+      "draft": "Draft",
+      "approved": "Approved",
+      "rejected": "Rejected"
+    },
+    "inUse": "In use",
+    "byAgent": "Written by an agent",
+    "written": "Written {{at}}",
+    "approvedBy": "Approved by {{who}}, {{at}}",
+    "builtFrom": "from {{commit}}",
+    "view": {
+      "label": "Show",
+      "read": "Read",
+      "compare": "Compare with v{{version}}"
+    },
+    "kinds": {
+      "label": "Document",
+      "architecture": "Architecture",
+      "convention": "Conventions",
+      "review-guide": "Review guide",
+      "test-strategy": "Test strategy",
+      "ci": "CI",
+      "glossary": "Glossary",
+      "how-we-work": "How we work"
+    },
+    "kindMissing": "This version has no document of this kind.",
+    "identical": "The document is the same in both versions.",
+    "versionFailed": "The version could not be read. Try again in a moment.",
+    "approve": "Approve v{{version}}",
+    "approved": "Approved v{{version}}.",
+    "stale": "The version or the approved one changed since you read them. Read it again before you approve.",
+    "readAgain": "Read it again",
+    "approveFailed": "The approval could not be saved. Try again in a moment.",
+    "reject": "Reject v{{version}}",
+    "rejectReason": "Why are you rejecting it?",
+    "rejectConfirm": "Reject",
+    "rejectCancel": "Cancel",
+    "rejectReasonRequired": "Say why in a few words.",
+    "rejected": "Rejected v{{version}}.",
+    "rejectedBy": "Rejected by {{who}}, {{at}}: {{reason}}",
+    "rejectStale": "The version changed since you read it. Read it again before you reject it.",
+    "rejectFailed": "The rejection could not be saved. Try again in a moment.",
+    "refused": "The approval was refused: {{message}}",
+    "publish": {
+      "title": {
+        "knowledge": "Open the knowledge docs as a pull request",
+        "tenets": "Open TENETS.md as a pull request"
+      },
+      "branch": "Branch {{branch}}, from approved version {{version}}. Only a person merges it.",
+      "loading": "Rendering the approved docs…",
+      "previewFailed": "The docs could not be previewed. Try again in a moment.",
+      "hint": "What the approved docs render to now, file by file. The pull request is opened ready for review; only a person merges it, on the host.",
+      "mismatch": "The stored records no longer render to what was approved, so a publish will be refused. Approve the version again.",
+      "files": "Files ({{n, number}})",
+      "size": "{{kb}} KB",
+      "textsCut": "Some files are too large to show here: they are in the patch.",
+      "inPatch": "This file is too large to show here: it is in the patch.",
+      "submit": "Open the pull request",
+      "close": "Close",
+      "opened": "Pull request #{{number}} opened, ready for review.",
+      "openedDraft": "Pull request #{{number}} opened as a draft.",
+      "personMerges": "Only a person merges it, on the host.",
+      "openPr": "Open the pull request",
+      "failed": "The pull request could not be opened. Publishing again is safe: it opens one at most.",
+      "readAgain": "Read it again",
+      "download": "Download the patch",
+      "patchCut": "The patch is cut short here: it is too large to show whole.",
+      "patchLabel": "The patch adding the docs",
+      "refused": {
+        "human_driven": "You work Human-driven: the platform pushes nothing for you. Apply this patch yourself, or change your way of working.",
+        "already_published": "This version of the docs has its pull request already: a new approved version opens a new one.",
+        "digest_mismatch": "The docs changed since this preview. Read it again, then publish.",
+        "not_approved": "Nothing of this is approved yet: approve a version first."
+      }
+    }
+  },
+  "tenets": {
+    "label": "Tenets",
+    "loading": "Loading the tenets…",
+    "failed": "The tenets could not be loaded. Try again in a moment.",
+    "none": "No tenets drafted yet. Run the Tenets flow on this connection: its draft comes here to accept or reject.",
+    "version": "Version",
+    "versionOption": "v{{version}} · {{status}}",
+    "status": {
+      "draft": "Draft",
+      "accepted": "Accepted",
+      "rejected": "Rejected"
+    },
+    "noneAccepted": "No version is accepted yet: a triage cites no tenet until one is.",
+    "accepted": "v{{version}} is accepted: what a triage may cite.",
+    "publish": "Open as a pull request",
+    "title": "Tenets v{{version}}",
+    "byAgent": "Written by an agent",
+    "drafted": "Drafted {{at}}",
+    "decided": "Decided by {{who}}, {{at}}",
+    "comparedWith": "Compared with v{{version}}.",
+    "reason": "Reason (optional)",
+    "reject": "Reject",
+    "accept": "Accept v{{version}}",
+    "stale": "The accepted tenets changed since you read them. Read it again before you decide.",
+    "readAgain": "Read it again",
+    "refused": "The decision was refused: {{message}}",
+    "decideFailed": "The decision could not be saved. Try again in a moment.",
+    "versionFailed": "The version could not be read. Try again in a moment.",
+    "projection": {
+      "summary": "Summary",
+      "why": "Why:",
+      "cites": "Cites:"
+    },
+    "changes": {
+      "label": "Changes",
+      "first": "Every tenet is new",
+      "none": "No tenet changes.",
+      "added": "Added",
+      "changed": "Changed",
+      "removed": "Removed",
+      "fields": "its {{list}}"
+    },
+    "fields": {
+      "title": "title",
+      "statement": "statement",
+      "rationale": "rationale",
+      "citations": "citations"
+    }
+  },
+  "modelChoice": {
+    "auto": "Auto",
+    "kiroCredits": "Billed in Kiro credits at {{price}} a credit, which the cost cap counts.",
+    "onHarness": "{{model}} · {{harness}}",
+    "harnessLabel": {
+      "native": "Native harness (Bedrock)",
+      "kiro": "Kiro CLI"
+    },
+    "harnessLine": {
+      "native": "The agent runs in VoC's own loop on Amazon Bedrock in this AWS account: the models are this account's, billed per token.",
+      "kiro": "The agent runs in Kiro's command-line agent with this deployment's Kiro key: the models and credits are that key's account's."
+    },
+    "options": {
+      "auto": "Auto (Kiro only)",
+      "opus": "Opus 5.5 (Kiro and native)",
+      "sonnet": "Sonnet 5.5 (Kiro and native)",
+      "haiku": "Haiku 5.5 (Kiro and native)",
+      "fable": "Fable 5.2 (native only)",
+      "sol": "GPT 5.6 Sol (Kiro only)",
+      "terra": "GPT 5.6 Terra (Kiro only)",
+      "luna": "GPT 5.6 Luna (Kiro only)",
+      "other": "Other model…"
+    },
+    "notes": {
+      "auto": "Kiro chooses the model per task. Kiro only: on the native harness the role's default model runs.",
+      "named": "{{model}} on both harnesses: {{kiro}} on Kiro, {{bedrock}} on the native harness (Amazon Bedrock).",
+      "other": "A model ID you type, used as it is on the harness the role runs on.",
+      "otherNative": "Another Bedrock model this deployment grants and prices, from its list.",
+      "nativeOnly": "{{model}} on the native harness only ({{bedrock}}, Amazon Bedrock): Kiro does not run it. It needs the account's 30-day data retention on Bedrock, and runs only where this deployment grants and prices it.",
+      "kiroOnly": "{{model}} on Kiro only ({{kiro}}): the native harness runs Claude alone. Kiro bills it in credits at its own rate."
+    },
+    "other": {
+      "label": "Model ID",
+      "enabledLabel": "Enabled model",
+      "choose": "Choose a model…",
+      "noneEnabled": "No other model is enabled in this deployment. An admin adds one with -c engineeringModelPrices (docs/deployment.md).",
+      "hint": {
+        "kiro": "A Kiro model ID, as `kiro-cli chat --list-models` lists them (e.g. claude-sonnet-5.5).",
+        "native": "The Bedrock models this deployment grants and prices besides the named ones above. An admin adds one with -c engineeringModelPrices (docs/deployment.md).",
+        "any": "For roles on Kiro, a Kiro model ID as `kiro-cli chat --list-models` lists them (e.g. claude-sonnet-5.5); for roles on the native harness, a Bedrock model ID this deployment enables (e.g. global.anthropic.claude-sonnet-5-5)."
+      }
+    },
+    "issues": {
+      "empty": "Type a model ID.",
+      "format": "A model ID starts with a letter or a digit and holds only letters, digits and . _ : / - (at most 128 characters, no spaces, no URL).",
+      "notEnabled": "{{id}} isn't enabled in this deployment. An admin adds it with -c engineeringModelPrices (docs/deployment.md).",
+      "checkFails": "{{model}} doesn't pass this deployment's model check now. An administrator can see why in Administration → AI models.",
+      "notOffered": "{{model}} doesn't run on this run's roles here: choose another model.",
+      "fableRetention": "Fable needs this account's Bedrock data retention set to aws_review (Agent orchestration → Automations → Set up or Change setup… → Before it can run), or choose another model; recorded as {{mode}} at the last deploy. Changed since? Run your usual full deploy (npm run deploy:infra with the same -c flags, not CDK_DEPLOY_CHANGED=1) with a new -c modelAgreementRetry=<value> (letters, digits, . _ -; e.g. 20261218); with the switch on, inherit or default is set to aws_review; add -c engineeringFableRetention=false to only read it."
     }
   }
 }

@@ -41,8 +41,7 @@ category reprocess mode.
 
 ## Backfill: optional field, "Not rated"
 
-The field is optional, so no migration is needed. Reviews stored before the band existed (before
-5.54.00) have no
+The field is optional. Reviews stored before the band existed have no
 `usefulness` and count as **unrated** everywhere: the API answers them as `unrated`, the Data Explorer
 shows them as "Not rated", the aggregator writes no band row for them, and the LLM-context sample
 ranks them last among equals but never drops them.
@@ -53,7 +52,7 @@ the band from the stored text, with no extra model call for the band itself:
 
 - `processed` and `raw`: the band is written with the new category; when the category comes out
   unchanged but the band is missing or different, a band-only update is made. Reviews with a manual
-  category are skipped by these modes, as before (use `include_manual`, or the `dimensions` mode).
+  category are skipped by these modes (use `include_manual`, or the `dimensions` mode).
 - `dimensions`: the band is written with the re-inferred dimensions (it reads `feedback_type`); when
   the dimensions come out unchanged, a band-only update is made. Manual categories do not stop this
   mode.
@@ -80,8 +79,7 @@ before that have no band rows, so their reviews read as unrated until a reproces
 
 ## Per-source profile
 
-Next to the band, each source has a **profile** (`lambda/shared/source_profile.py`; contributed by
-@aws-bryan): how its reviews are rated, their sentiment, and how long their text is. No model call, no
+Next to the band, each source has a **profile** (`lambda/shared/source_profile.py`; contributed by @aws-bryan): how its reviews are rated, their sentiment, and how long their text is. No model call, no
 worker: the aggregator keeps three more daily counters per review, one per facet.
 
 ```
@@ -100,8 +98,7 @@ sk = YYYY-MM-DD    count
 Every profiled review has exactly one row per facet, so `profiled` (the sum of a source's rating rows)
 is how many of its reviews the profile covers.
 
-**Older days lack the profile.** The counters start when 5.66.00 (the release that added them) is
-deployed. Reviews stored
+**Older days lack the profile.** The counters start when the release that added them is deployed. Reviews stored
 before then have no profile rows: the API counts them in `total` but not in `profiled`, and the Data
 Explorer says how much of the range that is. A MODIFY or REMOVE of such a review is safe: its
 decrement finds no row and is refused like any absent counter (nothing goes negative), and the increment

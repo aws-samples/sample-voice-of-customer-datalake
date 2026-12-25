@@ -42,7 +42,10 @@ CANNOT_MANAGE = {'success': False, 'error': 'You do not have permission to manag
 HANDLER_SOURCE = Path(__file__).resolve().parent.parent / 'projects_handler.py'
 # Routers projects_handler includes that serve /projects/{id}/... routes: the gate covers them too.
 _SHARED_DIR = Path(__file__).resolve().parents[2] / 'shared'
-ROUTER_SOURCES = (_SHARED_DIR / 'document_review_routes.py', _SHARED_DIR / 'persona_copy_routes.py')
+ROUTER_SOURCES = (_SHARED_DIR / 'document_review_routes.py', _SHARED_DIR / 'persona_copy_routes.py',
+                  _SHARED_DIR / 'persona_grounding_routes.py', _SHARED_DIR / 'project_validation_routes.py',
+                  _SHARED_DIR / 'voice_session_routes.py', _SHARED_DIR / 'product_source_routes.py',
+                  _SHARED_DIR / 'product_proposal_routes.py')
 _ROUTE_PATTERN = re.compile(r'@app\.(get|post|put|patch|delete)\(\s*"([^"]+)"')
 
 
@@ -284,6 +287,41 @@ class TestGateRefusalsReachTheExceptionHandlers:
     def test_viewer_cannot_edit(self, call):
         assert call(VIEWER, 'PUT', '/projects/p1', body={'name': 'x'}) == (403, CANNOT_EDIT)
 
+    @pytest.mark.parametrize(('method', 'path'), [
+        # A prototype draft (docs/prototype-builder.md, part 2): its start, its GET (an EDIT override), Apply and Discard.
+        ('POST', '/projects/p1/prototypes/d1/drafts'),
+        ('GET', '/projects/p1/prototypes/d1/drafts/job_0123456789abcdef'),
+        ('POST', '/projects/p1/prototypes/d1/drafts/job_0123456789abcdef/apply'),
+        ('DELETE', '/projects/p1/prototypes/d1/drafts/job_0123456789abcdef'),
+        # The walkthrough (Part 1): its save and its draft.
+        ('PUT', '/projects/p1/prototypes/d1/walkthrough'),
+        ('POST', '/projects/p1/prototypes/d1/walkthrough/draft'),
+        # Back to vN of a prototype goes through the restore route, a write.
+        ('POST', '/projects/p1/documents/d1/versions/d0/restore'),
+    ])
+    @pytest.mark.usefixtures('private_project')
+    def test_viewer_cannot_draft_read_apply_or_discard_a_draft_or_restore(self, call, method, path):
+        assert call(VIEWER, method, path, body={'instruction': 'Blue'}) == (403, CANNOT_EDIT)
+
+    @pytest.mark.usefixtures('private_project')
+    def test_viewer_cannot_read_a_prototypes_feedback(self, call):
+        # A GET, so a viewer's by default: listed at edit in _ROUTE_OVERRIDES (it quotes what testers typed).
+        assert call(VIEWER, 'GET', '/projects/p1/prototypes/prototype_1/feedback') == (403, CANNOT_EDIT)
+
+    @pytest.mark.parametrize(('method', 'path'), [
+        # The Validate step (7.68.00): its results quote what testers typed, so its GET is an edit like every write.
+        ('GET', '/projects/p1/validation'),
+        ('POST', '/projects/p1/validation/criteria'),
+        ('PUT', '/projects/p1/validation/criteria'),
+        ('POST', '/projects/p1/validation/plan'),
+        ('POST', '/projects/p1/validation/synthetic'),
+        ('PUT', '/projects/p1/validation/form'),
+        ('POST', '/projects/p1/validation/report'),
+    ])
+    @pytest.mark.usefixtures('private_project')
+    def test_viewer_cannot_read_or_write_the_validation(self, call, method, path):
+        assert call(VIEWER, method, path, body={}) == (403, CANNOT_EDIT)
+
     @pytest.mark.usefixtures('private_project')
     def test_editor_cannot_manage(self, call):
         assert call(EDITOR, 'DELETE', '/projects/p1') == (403, CANNOT_MANAGE)
@@ -315,15 +353,18 @@ class TestGateRefusalsReachTheExceptionHandlers:
         assert call(STRANGER, 'DELETE', '/projects/p1') == (403, CANNOT_MANAGE)
 
     @pytest.mark.usefixtures('private_project', 'table')
-    def test_admins_skip_the_gate_read(self, call):
+    def test_an_admin_is_decided_without_a_role_but_reads_meta_once_for_its_existence(self, call):
+        """The gate still decides a deployment admin without the project's roles; since 7.197.00 the middleware reads
+        its META once, the gate's own read, so a missing or deleted project answers an admin 404 too
+        (test_admin_deleted_project_404.py)."""
         import projects_handler
 
-        with patch.object(projects_handler, '_gate_meta') as gate_read:
+        with patch.object(projects_handler, '_gate_meta', wraps=projects_handler._gate_meta) as gate_read:
             status, _ = call(ADMIN, 'POST', '/projects/p1/chat-context',
                              body={'selected_document_ids': []})
 
         assert status == 200
-        gate_read.assert_not_called()
+        assert gate_read.call_count == 1
 
 
 # ---------------------------------------------------------------------------
@@ -764,7 +805,8 @@ class TestOwnerTransferSafety:
             pytest.raises(projects.ConflictError, match='Project ownership changed; reload and retry'),
         ):
             projects.transfer_project_owner(
-                'p1', {'sub': 'stranger-sub'}, project_access.Caller(subject=OWNER['sub']),
+                'p1', {'sub': 'stranger-sub'}, project_access.Caller(subject=OWNER['sub']), workspace=None,
+                membership=None,
             )
         assert _meta(table)['owner_sub'] == VIEWER['sub']
 
@@ -776,10 +818,10 @@ class TestOwnerTransferSafety:
         real_read = projects.read_project_meta
         reads = []
 
-        def read_then_lose_ownership(project_id):
+        def read_then_lose_ownership(project_id, *, workspace):
             # Passes the gate and the fresh read as OLIVIA, then a concurrent
             # transfer lands before this request's conditional write.
-            meta = real_read(project_id)
+            meta = real_read(project_id, workspace=workspace)
             if not reads:
                 table.update_item(Key={'pk': 'PROJECT#p1', 'sk': 'META'},
                                   UpdateExpression='SET owner_sub = :v',
@@ -925,7 +967,7 @@ class TestTheInternalReadCarriesNoEmail:
                               EDITOR['sub']: _member(EDITOR, 'editor')},
               filters={'sources': ['webscraper']})
         with patch.object(projects, 'projects_table', table):
-            project = projects.get_project('p1')['project']
+            project = projects.get_project('p1', workspace=None, membership=None)['project']
 
         assert _emails_in(project) == []
         assert 'owner_email' not in project
@@ -939,7 +981,7 @@ class TestTheInternalReadCarriesNoEmail:
 
         _seed(table, members={VIEWER['sub']: _member(VIEWER, 'viewer')})
         with patch.object(projects, 'projects_table', table):
-            projects.get_project('p1')
+            projects.get_project('p1', workspace=None, membership=None)
 
         stored = table.get_item(Key={'pk': 'PROJECT#p1', 'sk': 'META'})['Item']
         assert stored['owner_email'] == OWNER['email']
@@ -964,7 +1006,8 @@ class TestGetProjectSigning:
             patch.object(projects, 'prototype_signed_url') as prototype_signer,
             pytest.raises(projects.NotFoundError),
         ):
-            projects.get_project('p1', project_access.Caller(subject=STRANGER['sub']))
+            projects.get_project('p1', project_access.Caller(subject=STRANGER['sub']), workspace=None,
+                                 membership=None)
 
         avatar_signer.assert_not_called()
         prototype_signer.assert_not_called()
@@ -978,12 +1021,13 @@ class TestGetProjectSigning:
             patch.object(projects, 'get_avatar_cdn_url', return_value='https://cdn/a') as avatar,
             patch.object(projects, 'prototype_signed_url', return_value='https://cdn/p') as proto,
         ):
-            result = projects.get_project('p1', project_access.Caller(subject=VIEWER['sub']))
+            result = projects.get_project('p1', project_access.Caller(subject=VIEWER['sub']), workspace=None,
+                                          membership=None)
 
         assert result['personas'][0]['avatar_url'] == 'https://cdn/a'
         assert result['documents'][0]['prototype_url'] == 'https://cdn/p'
         avatar.assert_called_once()
-        proto.assert_called_once_with('p1', 'd1')
+        proto.assert_called_once_with('p1', 'd1', workspace=None)
 
 
 class TestListProjectsPagination:
@@ -1019,7 +1063,8 @@ class TestListProjectsPagination:
         table = MagicMock()
         table.query.side_effect = query
         with patch.object(projects, 'projects_table', table):
-            result = projects.list_projects(project_access.Caller(subject=STRANGER['sub']))
+            result = projects.list_projects(project_access.Caller(subject=STRANGER['sub']), workspace=None,
+                                            membership=None)
 
         counts = {p['project_id']: (p['persona_count'], p['document_count'])
                   for p in result['projects']}

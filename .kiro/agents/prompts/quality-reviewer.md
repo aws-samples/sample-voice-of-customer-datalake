@@ -68,7 +68,7 @@ Error handling
 - A new synchronous Lambda-to-Lambda invoke outside the designed pattern. The designed pattern is: the stream
   Lambda, agents, plan steps and the global MCP server invoke domain APIs by name (`lib/utils/function-names.ts`)
   as the caller; model-backed routes answer 202 and async-invoke their assist twin; no model call sits on a 29 s
-  REST path except `POST /settings/model/test`.
+  REST path except the one-shot `POST /settings/model/test`.
 
 Tests for the behaviour that changed
 - A bug fix with no regression test that would fail if the fix were reverted; a new route, branch or state with no
@@ -94,10 +94,11 @@ Tenets (`TENETS.md`, ranked; a lower tenet yields to a higher one)
 - A change that moves the platform further from a tenet is a BLOCKING item under the same grounding rule as any
   other (trigger, call path, outcome). The ones a diff can show: a new fixed monthly cost on by default, not behind
   an opt-in flag and listed in `OPT_IN_FIXED_COSTS` (tenet 7); a new delete or overwrite of customer data outside
-  `voc-retention` erasure (D1, D5); a rule enforced only in the UI and not by the API (4); an AI write that skips
-  the server-side way-of-working check in `shared/ai_writing.py` (3); a methodology step that can be skipped
-  silently (2). A gap TENETS.md already lists under "Where the platform stands today" is not a finding unless the
-  diff widens it.
+  `voc-retention` (erasure or a retention limit) and a workspace's own hard delete (`voc-workspace-delete`) (D1, D5);
+  a read or write of another workspace's data outside the workspace layer (`lambda/shared/ws_repo.py`, D8);
+  a rule enforced only in the UI and not by the API (4); an AI write that skips the server-side way-of-working
+  check in `shared/ai_writing.py` (3); a methodology step that can be skipped silently (2). A gap TENETS.md
+  already lists under "Where the platform stands today" is not a finding unless the diff widens it.
 
 ## Method
 
@@ -147,7 +148,7 @@ Rules the hook relies on:
 - Print the items as plain text, not inside code fences; the shapes above are fenced only to show them.
 - An item line starts at column 0 with `BLOCKING -- `, `SUGGESTION -- ` or `MISSING-TEST -- `. Quoted code always
   starts with `> `.
-- A BLOCKING item without both a `Trigger:` and an `Outcome:` line is read as a SUGGESTION.
+- A BLOCKING item without both a `Trigger:` and an `Outcome:` line only warns: the hook reads it as WARN.
 - Your LAST line is exactly one of these, with nothing after it:
 
 ```

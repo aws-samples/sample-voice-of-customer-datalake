@@ -22,7 +22,7 @@ from __future__ import annotations
 
 import os
 from collections.abc import Generator
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
@@ -81,8 +81,9 @@ def _ctx(**overrides: Any) -> hb.Context:
 
 
 def _agent(**overrides: Any) -> dict[str, Any]:
+    # (an owner, as every agent made since 7.462.00 has: one without is skipped, test_heartbeat_no_owner.py)
     agent: dict[str, Any] = {'agent_id': AGENT_ID, 'enabled': True, 'status': 'active', 'scope': SCOPE,
-                             'created_at': _iso(NOW - timedelta(days=30)), 'triggers': []}
+                             'created_at': _iso(NOW - timedelta(days=30)), 'triggers': [], 'owner_sub': 'admin-sub'}
     agent.update(overrides)
     return agent
 
@@ -251,7 +252,8 @@ class TestWindow:
 # --------------------------------------------------------------------------
 
 def _gsi_call(day: str, cursor_key: str) -> tuple[str, str, str]:
-    return ('gsi1-by-date', f"(gsi1pk = 'DATE#{day}' AND gsi1sk > '{cursor_key}')", 'category, subcategory')
+    # (tags: the VoC app's own micro-feedback is never a new review, 7.66.00)
+    return ('gsi1-by-date', f"(gsi1pk = 'DATE#{day}' AND gsi1sk > '{cursor_key}')", 'category, subcategory, tags')
 
 
 def _rendered_queries(table: MagicMock) -> list[tuple[str, str, str]]:
@@ -321,8 +323,8 @@ class TestDailyCounts:
 # --------------------------------------------------------------------------
 
 @contextmanager
-def _counters(data: dict[str, dict[str, int]]) -> Generator[MagicMock]:
-    with patch.object(hb, 'daily_counts', side_effect=lambda _t, pk, _f, _l: dict(data.get(pk, {}))) as mock:
+def _counters(data: dict[str, dict[str, int]]) -> Generator[MagicMock, None, None]:
+    with patch.object(hb, 'daily_counts', side_effect=lambda _t, pk, _f, _l, _w=None: dict(data.get(pk, {}))) as mock:
         yield mock
 
 
@@ -337,9 +339,9 @@ class TestThreshold:
                        threshold_baseline={'shipping': 9})
         with _counters({SHIP_PK: {'2026-10-03': 9, '2026-10-04': 2, TODAY: 3}}) as reads:
             decision = hb.evaluate({**agent, 'triggers': [THRESHOLD]}, ctx)
-        assert reads.call_args_list == [call(ctx.aggregates_table, SHIP_PK, '2026-09-29', TODAY),
+        assert reads.call_args_list == [call(ctx.aggregates_table, SHIP_PK, '2026-09-29', TODAY, None),
                                         call(ctx.aggregates_table, 'METRIC#daily_category#billing',
-                                             '2026-09-29', TODAY)]
+                                             '2026-09-29', TODAY, None)]
         assert (decision.trigger, decision.detail) == ('threshold', {'bucket': 'shipping', 'count': 5})
         assert decision.agent_sets == {'threshold_since': TODAY, 'threshold_baseline': {'shipping': 3}}
 
@@ -397,7 +399,7 @@ class TestEvaluate:
         agent = _agent(last_run_cursor='2026-10-05T08:00:00+00:00', triggers=[self.NEW])
         with patch.object(hb, 'count_new_reviews', return_value=3) as count:
             decision = hb.evaluate(agent, ctx)
-        count.assert_called_once_with(ctx.feedback_table, SCOPE, '2026-10-05T08:00:00+00:00', NOW, 3)
+        count.assert_called_once_with(ctx.feedback_table, SCOPE, '2026-10-05T08:00:00+00:00', NOW, 3, None)
         assert (decision.trigger, decision.detail, decision.agent_sets) == ('new_reviews', {'new_reviews': 3}, {})
 
     def test_new_reviews_below_needed_does_not_fire(self):
@@ -408,7 +410,7 @@ class TestEvaluate:
         ctx = _ctx()
         with patch.object(hb, 'count_new_reviews', return_value=1) as count:
             decision = hb.evaluate(_agent(scope=None, triggers=[{'kind': 'new_reviews'}]), ctx)
-        count.assert_called_once_with(ctx.feedback_table, {}, None, NOW, 1)
+        count.assert_called_once_with(ctx.feedback_table, {}, None, NOW, 1, None)
         assert decision.detail == {'new_reviews': 1}
 
     def test_cooldown_skips_the_count(self):
@@ -471,7 +473,7 @@ class StoreMocks:
 
 
 @contextmanager
-def _store_mocks() -> Generator[StoreMocks]:
+def _store_mocks() -> Generator[StoreMocks, None, None]:
     names = ('get_run', 'clear_lock', 'finish_run', 'set_agent_attributes', 'get_workflow', 'start_run',
              'launch_run')
     patches = [patch.object(store, name) for name in names]
@@ -491,7 +493,7 @@ def _heal_active_lock() -> bool:
 
 def _assert_failed_as_stale(m: StoreMocks) -> None:
     m.finish_run.assert_called_once_with('T', AGENT_ID, RUN_ID, 'failed', now=NOW,
-                                         error='No progress for 24 hours')
+                                         error='No progress for 24 hours', workspace=None)
 
 
 class TestHealLock:
@@ -505,8 +507,8 @@ class TestHealLock:
         with _store_mocks() as m:
             m.get_run.return_value = run
             assert _heal_active_lock() is False
-        m.get_run.assert_called_once_with('T', AGENT_ID, RUN_ID)
-        m.clear_lock.assert_called_once_with('T', AGENT_ID, RUN_ID)
+        m.get_run.assert_called_once_with('T', AGENT_ID, RUN_ID, workspace=None)
+        m.clear_lock.assert_called_once_with('T', AGENT_ID, RUN_ID, workspace=None)
 
     @pytest.mark.parametrize(('status', 'age'), [
         ('queued', timedelta(hours=24)), ('running', timedelta(hours=1)), ('running', None)])
@@ -555,7 +557,8 @@ class TestProcessAgent:
             assert hb.process_agent('T', capped, _ctx()) == 'monthly_cap'
             assert hb.process_agent('T', {**capped, 'last_skip_reason': 'monthly_cap'}, _ctx()) == 'monthly_cap'
             assert hb.process_agent('T', {**capped, 'last_skip_reason': 'daily_cap'}, _ctx()) == 'monthly_cap'
-        assert m.set_agent_attributes.call_args_list == [call('T', AGENT_ID, {'last_skip_reason': 'monthly_cap'})] * 2
+        assert m.set_agent_attributes.call_args_list == [
+            call('T', AGENT_ID, {'last_skip_reason': 'monthly_cap'}, workspace=None)] * 2
         assert m.start_run.call_count == 0
 
     def test_nothing_due(self):
@@ -567,7 +570,7 @@ class TestProcessAgent:
         with _store_mocks() as m:
             m.get_workflow.return_value = None
             assert hb.process_agent('T', _agent(triggers=[SCHEDULED]), _ctx()) == 'workflow_missing'
-        m.get_workflow.assert_called_once_with('T', 'wf_default')
+        m.get_workflow.assert_called_once_with('T', 'wf_default', workspace=None)
         m.logger.warning.assert_called_once_with('Agent workflow missing; not starting',
                                                  extra={'agent_id': AGENT_ID})
         assert m.start_run.call_count == 0
@@ -579,7 +582,7 @@ class TestProcessAgent:
             m.get_workflow.return_value = {'revision': Decimal(3)}
             m.start_run.return_value = {'run_id': RUN_ID}
             assert hb.process_agent('T', agent, _ctx()) == 'started'
-        m.get_workflow.assert_called_once_with('T', 'wf_abcdefabcdef')
+        m.get_workflow.assert_called_once_with('T', 'wf_abcdefabcdef', workspace=None)
         m.start_run.assert_called_once_with('T', agent, store.RunStart(
             trigger='schedule', requested_by='heartbeat', trigger_detail={'every': '12h'}, workflow_revision=3,
             counts_against_daily_cap=True, daily_cap=1,
@@ -627,7 +630,7 @@ class Tick:
 
 @contextmanager
 def _tick(agents: list[dict], outcomes: list[Any] | None = None, *, feedback_name: str = 'fb',
-          aggregates_name: str = 'agg', arn: str = 'arn:sm', has_table: bool = True) -> Generator[Tick]:
+          aggregates_name: str = 'agg', arn: str = 'arn:sm', has_table: bool = True) -> Generator[Tick, None, None]:
     agents_table = MagicMock(name='agents') if has_table else None
     feedback, aggregates = MagicMock(name='feedback'), MagicMock(name='aggregates')
     resource = MagicMock()
@@ -660,7 +663,7 @@ class TestRunHeartbeat:
         agents = [_agent(enabled=1), _agent(status='archived'), _agent(agent_id='nope'), eligible]
         with _tick(agents, ['started']) as tick:
             summary = hb.run_heartbeat(_context(), now=NOW)
-        tick.categories.assert_called_once_with(tick.aggregates)
+        tick.categories.assert_called_once_with(tick.aggregates, workspace=None)
         tick.process.assert_called_once_with(tick.table, eligible, hb.Context(
             tick.feedback, tick.aggregates, CONFIG, NOW))
         assert summary == {'evaluated': 1, 'started': 1, 'outcomes': {'started': 1}}
@@ -712,8 +715,11 @@ class TestLambdaHandler:
             function_name='voc-agent-heartbeat', memory_limit_in_mb=256, aws_request_id='hb-req-1',
             invoked_function_arn='arn:aws:lambda:us-east-1:123456789012:function:voc-agent-heartbeat',
             get_remaining_time_in_millis=lambda: 60_000)
-        with patch.object(hb, 'run_heartbeat', return_value=EMPTY) as run:
+        with patch.object(hb, 'run_heartbeat', return_value=EMPTY) as run, \
+                patch.object(hb, 'recorded_run', return_value=nullcontext()) as recorded:
             assert hb.lambda_handler({'source': 'aws.events'}, context) == EMPTY
         run.assert_called_once_with(context)
+        # The tick is recorded for the migration around it (test_heartbeat_recorded.py runs the real record).
+        assert recorded.call_args.args[1:3] == ('agent_heartbeat', context)
         assert hb.logger.get_current_keys()['function_request_id'] == 'hb-req-1'
         assert '"ColdStart":[1.0]' in capsys.readouterr().out.replace(' ', '')

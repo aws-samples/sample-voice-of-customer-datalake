@@ -8,6 +8,7 @@
   },
   "panel": {
     "title": "Asystent",
+    "editing": "Edycja: {{title}}",
     "using": "Kontekst: {{context}}",
     "newChat": "Nowy czat",
     "sessions": "Poprzednie rozmowy",
@@ -38,7 +39,7 @@
     "settings": "Ustawienia",
     "admin": "Administracja",
     "memory": "Pamięć",
-    "agents": "Autonomiczni agenci",
+    "agents": "Orkiestracja agentów",
     "agent": "Agent",
     "workflow": "Przepływ pracy",
     "company": "Firma",
@@ -58,6 +59,8 @@
     "toolSteps": "Wykonane kroki",
     "feedbackSources": "Powiązane opinie",
     "webSources": "Źródła z sieci",
+    "librarySources": "Użyte dokumenty z biblioteki",
+    "openLibraryItem": "Otwórz {{name}} ({{marker}}) w Bibliotece",
     "personaAnswers": "Odpowiedzi person",
     "toolGroupRunning_other": "Przeglądam {{count, number}} rzeczy…",
     "toolGroupRunning_one": "Przeglądam {{count, number}} rzecz…",
@@ -72,9 +75,7 @@
     "toolGroupRunning_few": "Przeglądam {{count, number}} elementy…",
     "toolGroupRunning_many": "Przeglądam {{count, number}} elementów…",
     "toolGroup_few": "Przejrzano {{count, number}} elementy",
-    "toolGroup_many": "Przejrzano {{count, number}} elementów",
-    "librarySources": "Użyte dokumenty z biblioteki",
-    "openLibraryItem": "Otwórz {{name}} ({{marker}}) w Bibliotece"
+    "toolGroup_many": "Przejrzano {{count, number}} elementów"
   },
   "toolStatus": {
     "complete": "gotowe",
@@ -116,7 +117,9 @@
   "errors": {
     "streamClosed": "Połączenie zostało zamknięte, zanim odpowiedź została ukończona. Spróbuj ponownie.",
     "generic": "Coś poszło nie tak: {{message}}",
-    "followTimeout": "Odpowiedź trwa dłużej niż zwykle. Otwórz tę rozmowę później, aby ją zobaczyć."
+    "followTimeout": "Odpowiedź trwa dłużej niż zwykle. Otwórz tę rozmowę później, aby ją zobaczyć.",
+    "modelUnavailable": "Żaden model AI nie może teraz uruchomić asystenta. Administrator może sprawdzić w Administracja → Modele AI, które modele to wdrożenie może wywołać.",
+    "openAiModels": "Otwórz modele AI"
   },
   "export": {
     "user": "Ty",
@@ -128,6 +131,11 @@
     "loading": "Ładowanie rozmów",
     "error": "Nie udało się załadować rozmów.",
     "empty": "Brak zapisanych rozmów.",
+    "notSavedHere": "Rozmowy nie są tu zapisywane: nie jesteś członkiem tego obszaru roboczego. Dodaj siebie jako członka, aby je zachować.",
+    "beforeWorkspaces": "Rozmowy sprzed obszarów roboczych",
+    "beforeWorkspacesHint": "Tylko do odczytu: zapisane przed tym obszarem roboczym; nowe rozmowy zostają tutaj.",
+    "beforeWorkspacesEmpty": "Brak.",
+    "beforeWorkspacesTranscript": "Rozmowa",
     "untitled": "Rozmowa bez nazwy",
     "deleteConfirmTitle": "Usunąć „{{title}}”?",
     "deleteConfirmMessage": "Rozmowa i jej wiadomości zostaną trwale usunięte. Tej operacji nie można cofnąć.",
@@ -278,6 +286,10 @@
     "planApproval": {
       "title": "Krok planu wymaga Twojej akceptacji",
       "body": "Uruchomiony plan czeka, aż zatwierdzisz krok."
+    },
+    "planRetry": {
+      "title": "Krok planu się nie powiódł",
+      "body": "Ponów go albo pozwól, by plan działał dalej bez niego."
     }
   },
   "plan": {
@@ -287,6 +299,16 @@
       "destructive": "Ta operacja trwale usuwa dane i nie można jej cofnąć.",
       "approve": "Zatwierdź krok",
       "decline": "Odrzuć krok"
+    },
+    "retry": {
+      "title": "Ten krok się nie powiódł. Uruchomić go ponownie?",
+      "body": "Zostanie uruchomiony jeszcze raz z tymi argumentami. Jeśli znowu się nie powiedzie, kroki, które go potrzebują, zostaną pominięte.",
+      "fields": "Co krok uruchomi ponownie",
+      "bodyPlanned": "Zostanie uruchomiony jeszcze raz tak, jak przewiduje plan: to, co asystent dla niego pisze, zostanie napisane od nowa. Jeśli znowu się nie powiedzie, kroki, które go potrzebują, zostaną pominięte.",
+      "fieldsPlanned": "Krok planu",
+      "mayHaveWritten": "Jeśli przed błędem coś zapisał, ponowienie zapisze to jeszcze raz. Najpierw to sprawdź.",
+      "approve": "Ponów krok",
+      "decline": "Nie ponawiaj"
     },
     "stepStatus": {
       "pending": "Oczekuje",
@@ -318,11 +340,19 @@
   },
   "mentions": {
     "placeholder": "Zapytaj o ten projekt. Wpisz @, aby wskazać personę, # dla dokumentu…",
+    "placeholderLibrary": "Zapytaj o opinie, projekty lub tę stronę. Wpisz #, aby wybrać dokument z biblioteki…",
     "allLabel": "Wszystkie persony",
     "allHint": "odpowiadają wszystkie persony",
     "heading": {
       "persona": "Persony",
       "document": "Dokumenty"
+    },
+    "sections": {
+      "prd": "PRD",
+      "prfaq": "PR/FAQ",
+      "prototypes": "Prototypy",
+      "documents": "Dokumenty",
+      "library": "Biblioteka"
     },
     "limit": {
       "persona": "Najwyżej {{max, number}} person na wiadomość.",
@@ -330,6 +360,7 @@
       "library": "Najwyżej {{max, number}} dokumenty z biblioteki na wiadomość."
     },
     "loading": "Wczytywanie projektu…",
+    "loadingLibrary": "Wczytywanie biblioteki…",
     "empty": {
       "persona": "Brak pasującej persony.",
       "document": "Brak pasującego dokumentu.",
@@ -343,14 +374,9 @@
     "remove": "Usuń {{name}}",
     "insertPersona": "Wspomnij personę",
     "insertDocument": "Oznacz dokument",
-    "allCapped": "@all pyta pierwsze {{max, number}} z {{total, number}} person: {{names}}.",
-    "placeholderLibrary": "Zapytaj o opinie, projekty lub tę stronę. Wpisz #, aby wybrać dokument z biblioteki…",
-    "sections": {
-      "library": "Biblioteka"
-    },
-    "loadingLibrary": "Wczytywanie biblioteki…",
     "insertLibrary": "Wspomnij dokument z biblioteki",
-    "largeItem": "{{name}} jest duży: około {{tokens, number}} tokenów przy każdym wysłaniu."
+    "largeItem": "{{name}} jest duży: około {{tokens, number}} tokenów przy każdym wysłaniu.",
+    "allCapped": "@all pyta pierwsze {{max, number}} z {{total, number}} person: {{names}}."
   },
   "scope": {
     "title": "Zakres opinii",
@@ -399,5 +425,37 @@
     "urgentOnly": "Tylko pilne",
     "categories": "Kategorie",
     "noCategories": "Brak kategorii w tym zakresie czasu."
+  },
+  "focusGroup": {
+    "round": "Runda {{round, number}}",
+    "moderator": "Moderator",
+    "citation": "Opinia {{index, number}}",
+    "openCitation": "Otwórz cytowaną opinię {{index, number}}",
+    "synthetic": "Syntetyczne",
+    "stoppedNote": "Zatrzymano przed końcem: dotychczasowe odpowiedzi to wszystko, bez podsumowania.",
+    "missingPersonas_one": "{{count, number}} wybrana persona nie należy już do tego projektu.",
+    "missingPersonas_other": "{{count, number}} wybranych person nie należy już do tego projektu.",
+    "missingPersonas_few": "{{count, number}} wybrane persony nie należą już do tego projektu.",
+    "missingPersonas_many": "{{count, number}} wybranych person nie należy już do tego projektu.",
+    "referenceOnly": "Persony są syntetyczne: traktuj ich wypowiedzi jak hipotezy do sprawdzenia. Zapisana grupa fokusowa to materiał pomocniczy, nigdy dowód; opiniami klientów są tylko cytowane opinie.",
+    "synthesis": {
+      "title": "Podsumowanie grupy fokusowej",
+      "agreements": "Zgodności",
+      "disagreements": "Różnice zdań",
+      "openQuestions": "Otwarte pytania",
+      "unavailable": "Nie udało się napisać podsumowania; powyższe odpowiedzi to cała grupa fokusowa."
+    },
+    "save": {
+      "idle": "Zapisz grupę fokusową",
+      "saving": "Zapisywanie…",
+      "saved": "Zapisano w dokumentach",
+      "error": "Zapis nie powiódł się – ponów"
+    },
+    "document": {
+      "title": "Grupa fokusowa: {{topic}} – {{date}}",
+      "heading": "Grupa fokusowa: {{topic}}",
+      "banner": "Syntetyczne: każda wypowiedź poniżej należy do persony, to hipoteza do sprawdzenia, nigdy opinia klienta. Cytowane opinie są prawdziwe.",
+      "cited": "Cytowane opinie"
+    }
   }
 }

@@ -44,13 +44,13 @@ def executions() -> Iterator[MagicMock]:
 
 def _decide(table, decision: str, note: str | None = None) -> dict:
     """What POST …/decision does for accept / another_round."""
-    agent = agents_store.get_agent(table, AGENT_ID)
-    run = agents_store.get_run(table, AGENT_ID, RUN_ID)
+    agent = agents_store.get_agent(table, AGENT_ID, workspace=None)
+    run = agents_store.get_run(table, AGENT_ID, RUN_ID, workspace=None)
     assert agent is not None
     assert run is not None
     now = agents_store.utc_now()
     record = agent_run_resume.decision_record(decision, note, username='alice', sub='admin-sub', now=now)
-    return agent_run_resume.resume_run(table, agent, run, record, now=now)
+    return agent_run_resume.resume_run(table, agent, run, record, now=now, workspace=None)
 
 
 def _started(table, after_seq: int = 0) -> list[str]:
@@ -132,7 +132,7 @@ class TestAccept:
         assert resumed['execution_arn'] == 'arn:aws:states:x:execution:m:r'
         assert resumed['status'] == 'queued'
         assert int(resumed['resume_count']) == 1
-        agent = agents_store.get_agent(seeded, AGENT_ID)
+        agent = agents_store.get_agent(seeded, AGENT_ID, workspace=None)
         assert agent is not None
         assert agent['active_run_id'] == RUN_ID
 

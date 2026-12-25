@@ -8,6 +8,7 @@
 import { apiErrorStatus, messageKeyForStatus } from '../../api/apiErrorStatus'
 import { serverReason } from '../../lib/errors'
 import { CONFLICT_CODE_ERRORS, GENERIC_WRITE_ERROR, RATE_LIMITED_ERROR, WRITE_ERRORS } from './boardLabels'
+import { sharedUntilSwitchedMessage } from '../../workspace/sharedUntilSwitched'
 
 /** The message key of an error code the API sent, when the board has words for it. */
 function codeMessageKey(status: number | null, reason: string | null): string | undefined {
@@ -18,6 +19,9 @@ function codeMessageKey(status: number | null, reason: string | null): string | 
 
 /** The sentence for a failed board write, translated whenever a translation exists. */
 export function writeErrorText(error: unknown, t: (key: string) => string): string {
+  // A Promote from a workspace that still shares the deployment's data (project_request_scope.py).
+  const shared = sharedUntilSwitchedMessage(error)
+  if (shared !== null) return shared
   const status = apiErrorStatus(error)
   const reason = serverReason(error)
   const coded = codeMessageKey(status, reason)

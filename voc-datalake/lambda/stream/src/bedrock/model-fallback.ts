@@ -12,8 +12,9 @@
  * lambda/shared/test/test_model_fallback_lockstep.py reads this file and fails on
  * drift of the order, the cooldown, the error codes or the message patterns.
  */
+import { readsAttachments } from './custom-models.js';
 import { ALLOWED_MODEL_IDS } from './model-override.js';
-import { applyModelProfile, PROFILE_FALLBACKS, type ModelProfile } from './model-profile.js';
+import { RANKED, deploymentOf, walk, type Verdicts } from './model-pick.js';
 import { METRIC_NAMESPACE } from '../lib/metric-namespace.js';
 
 /**
@@ -63,16 +64,91 @@ const MODEL_UNAVAILABLE_PATTERNS: readonly RegExp[] = [
 ];
 
 /**
- * The configured model first, then the chat default, then the order — de-duplicated. Under a model
- * profile (model-profile.ts): the profile's model, then the profile's own fallbacks only.
+ * The configured model first, then the chat default, then the order — de-duplicated. The chat's capacity walk and,
+ * under the model check, the plan step's walk past its home line (`checkedChain`); the chat is not profiled
+ * (model-profile.ts), a plan step's e2e profile is.
  */
-export function fallbackChain(primary: string, profile?: ModelProfile): string[] {
-  const candidates = profile === undefined
-    ? [primary, CHAT_SURFACE_DEFAULT, ...MODEL_FALLBACK_ORDER]
-    : [applyModelProfile(primary, profile), ...PROFILE_FALLBACKS[profile]];
+export function fallbackChain(primary: string): string[] {
+  const candidates = [primary, CHAT_SURFACE_DEFAULT, ...MODEL_FALLBACK_ORDER];
   return candidates.filter(
     (model, index) => (index === 0 || ALLOWED_MODEL_IDS.has(model)) && candidates.indexOf(model) === index,
   );
+}
+
+/**
+ * The stream's walk under the model check (model-pick.ts `walk`): `primary`, then its capacity chain, only the
+ * usable models; when `primary` itself is not usable, the line of `home` (the surface's default: the chat's unless
+ * given) first, newest first, each in the allowlist. Empty: nothing usable (the run or step is refused). With no check
+ * (`verdicts` undefined) it is `fallbackChain`.
+ */
+export function checkedChain(primary: string, verdicts: Verdicts, home: string = CHAT_SURFACE_DEFAULT): string[] {
+  return walk(primary, fallbackChain(primary).slice(1), verdicts, RANKED, ALLOWED_MODEL_IDS, home);
+}
+
+/** The model check's counts (model_config.py MODEL_REFUSED_METRIC, MODEL_CHECK_FALL_METRIC). */
+export const MODEL_REFUSED_METRIC = 'ModelRefused';
+export const MODEL_CHECK_FALL_METRIC = 'ModelCheckFall';
+
+/** The falls this container logged (`surface:from>to`): each is logged once, as model_check.py's `_log_fall`. */
+const loggedFalls = new Set<string>();
+
+/**
+ * The model a run (the chat) or a step (agent_worker's) starts on under the model check: the walk's first (`asked`
+ * when it passes; `home` the surface's default, whose line a failing pick moves to); counted (ModelCheckFall by
+ * `surface`) every time the check moved it, logged once per container per move. Undefined: nothing usable, counted
+ * (ModelRefused by `surface`); the caller refuses before any model call.
+ */
+export function checkedStart(asked: string, verdicts: Verdicts, surface: string,
+  home: string = CHAT_SURFACE_DEFAULT): string | undefined {
+  const [first] = checkedChain(asked, verdicts, home);
+  if (first === undefined) {
+    countModelCheck(MODEL_REFUSED_METRIC, surface);
+    return undefined;
+  }
+  if (first !== asked) {
+    countModelCheck(MODEL_CHECK_FALL_METRIC, surface);
+    const fall = `${surface}:${asked}>${first}`;
+    if (!loggedFalls.has(fall)) {
+      loggedFalls.add(fall);
+      console.info(`Model check: ${asked} does not pass; the ${surface} surface runs on ${first}`);
+    }
+  }
+  return first;
+}
+
+/**
+ * One EMF line: `metric` = 1 by `Deployment` and `Surface`, as model_config.py count_model_check writes it (the shared
+ * cases' counts table). Never throws: a count must never fail or change a turn.
+ */
+export function countModelCheck(metric: string, surface: string): void {
+  try {
+    console.log(JSON.stringify({
+      _aws: {
+        Timestamp: Date.now(),
+        CloudWatchMetrics: [{
+          Namespace: METRIC_NAMESPACE,
+          Dimensions: [['Deployment', 'Surface']],
+          Metrics: [{ Name: metric, Unit: 'Count' }],
+        }],
+      },
+      Deployment: deploymentOf(),
+      Surface: surface,
+      [metric]: 1,
+    }));
+  } catch (error) {
+    console.warn('Model check count not written:', metric, error);
+  }
+}
+
+/**
+ * The model a chat turn runs on when the message carries an image or a document: `modelId`, unless it is a
+ * `-c customModels` model that reads none (custom-models.ts), then the chat default (logged). Mirrors
+ * model_config.py::model_for_documents.
+ */
+export function chatModelForAttachments(modelId: string, hasAttachments: boolean): string {
+  if (!hasAttachments || readsAttachments(modelId)) return modelId;
+  console.warn(`Model ${modelId} reads no attachments; this turn runs on ${CHAT_SURFACE_DEFAULT}`);
+  return CHAT_SURFACE_DEFAULT;
 }
 
 /** True when `err` means this model cannot serve now (try another model). */

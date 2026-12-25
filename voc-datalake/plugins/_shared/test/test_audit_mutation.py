@@ -40,6 +40,7 @@ EVERY_ACTION = (
     'plugin.invoked',
     'plugin.completed',
     'plugin.failed',
+    'plugin.skipped',
     'plugin.enabled',
     'plugin.disabled',
     'webhook.received',
@@ -83,7 +84,7 @@ class TestTheImportTimeContract:
     def test_the_plugins_root_is_put_at_the_front_of_sys_path(self, restored_sys_path):
         assert_loading_puts_root_first(_load_fresh_audit_module, restored_sys_path, PLUGINS_ROOT)
 
-    def test_the_action_literal_lists_exactly_these_thirteen_values_in_order(self):
+    def test_the_action_literal_lists_exactly_these_fourteen_values_in_order(self):
         assert get_args(AuditAction) == EVERY_ACTION
 
 

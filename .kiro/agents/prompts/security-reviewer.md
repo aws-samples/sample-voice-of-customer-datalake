@@ -35,8 +35,8 @@ Reading wide is expected; reporting stays narrow (changed lines only).
 
 ## The boundaries this codebase actually has
 
-Ground every finding in one of these. They are documented in `.kiro/steering/structure.md`, `tech.md` and
-`coding-standards.md` (loaded as resources); re-read the relevant section rather than guess.
+Ground every finding in one of these. They are documented in `.kiro/steering/tech.md` and `coding-standards.md`
+(loaded as resources) and `structure.md` (read it with `fs_read`); re-read the relevant section rather than guess.
 
 1. Authentication is not authorization. API Gateway's Cognito authorizer proves who the caller is; it does not
    decide what they may touch. Per-resource checks are code:
@@ -48,13 +48,22 @@ Ground every finding in one of these. They are documented in `.kiro/steering/str
      every mutating route must be classified ADMIN_ONLY or OPEN_BY_DECISION in
      `lambda/api/test/test_route_admin_gates.py`. A new mutating route with no gate and no classification, or a
      classification that does not match the code, is a finding.
-   - conversations: the stream Lambda writes only the caller's own `USER#{verified sub}` partition
-     (`lambda/stream/src/assistant/session/record.ts`); IAM cannot pin the partition, so code must. A key built
-     from the request body instead of the authorizer claims is CRITICAL.
-2. Public routes take untrusted input from anyone on the internet: feedback-form `config` / `submit` / `iframe`,
-   ballot `config` / `submit`, `POST /unsubscribe`, document review links (board authorizer), and
-   `POST /webhooks/{plugin}` (HMAC signature checked in constant time, body size cap). They are declared explicitly
-   in `lib/stacks/api-routes.ts`; a `{proxy+}` without method options defaults to no auth. A new public route, a
+   - conversations: the stream Lambda writes only the caller's own `USER#{verified sub}` partition, or
+     `WS#{ws}#USER#{verified sub}` inside a workspace the caller was verified a member of
+     (`lambda/stream/src/assistant/session/record.ts` `callerPartition`, `workspace-member.ts`); IAM cannot pin the
+     sub, so code must. A key built from the request body instead of the authorizer claims is CRITICAL.
+   - workspaces: a request's `X-Workspace-Id` is resolved against the caller's membership
+     (`lambda/shared/workspace.py` `resolve_workspace`, through `request_workspace.py` or `workspace_request.py`;
+     the one 404 for a non-member), and one workspace's data is read and written only through the workspace
+     layer (`lambda/shared/ws_repo.py`; TENETS.md D8). A path that trusts the header without that check, or reaches
+     another workspace's keys, is CRITICAL.
+2. Public routes take untrusted input from anyone on the internet: feedback-form `config` / `submit` / `events` /
+   `iframe`, ballot `config` / `submit`, `POST /unsubscribe`, `POST /webhooks/{plugin}` and
+   `/webhooks/{plugin}/{ws}` (the plugin checks the signature, for GitHub Issues an HMAC compared in constant time
+   with a 1 MB body cap), and the MCP OAuth discovery and sign-in routes (`/.well-known/*`, `/oauth/*`,
+   `lib/stacks/api-mcp-oauth.ts`). Document review links (`/review/*`) and `/feature-requests/*` take the board
+   authorizer, whose pool admits people outside the company. Routes are declared explicitly in
+   `lib/stacks/api-routes.ts`; a `{proxy+}` without method options defaults to no auth. A new public route, a
    removed authorizer, or a weakened signature check is in scope.
 3. MCP tokens and agents act as their minting user, never as admin, capped at editor; the minter is re-checked in
    Cognito on every call (`lambda/shared/mcp_tokens.py`, `mcp_global_tokens.py`, `mcp_delegate.py`). Anything that
@@ -76,15 +85,16 @@ Ground every finding in one of these. They are documented in `.kiro/steering/str
 9. Shell, paths, expressions: command construction from input, S3 keys or file paths from input without the
    existing `..` / leading `/` checks, DynamoDB expressions built by string concatenation of input.
 
-Deliberate decisions you must NOT flag: no WAF is deployed (a cost decision, documented); pay-per-use and on-demand
-billing choices; the three feedback-form routes, ballots and unsubscribe being public; `ALLOWED_ORIGIN` being `*`
-only in dev; `GET /settings/model` being open to any signed-in user (by design: the agent detail Models tab reads it; pinned with its reason in `OPEN_BY_DESIGN_READS`, `lambda/api/test/test_route_admin_gates.py`).
+Deliberate decisions you must NOT flag: no WAF by default (a fixed monthly cost, tenet 7; opt in with
+`-c enableWaf=true`); pay-per-use and on-demand billing choices; the four public feedback-form routes, ballots,
+unsubscribe and the MCP OAuth discovery routes being public; `ALLOWED_ORIGIN` being `*` only in dev; `GET /settings/model` being open to any signed-in user (by design: the agent detail Models tab reads it; pinned with its reason in `OPEN_BY_DESIGN_READS`, `lambda/api/test/test_route_admin_gates.py`).
 
 Tenets that are security boundaries (`TENETS.md`): customer data (raw items and the feedback records derived from
 them) is never deleted except for a legal obligation (an erasure request or a declared retention limit) carried out
-by `voc-retention` (D5), so a new delete grant or delete route on that data elsewhere is a finding, and a workspace
-delete that is not recorded is a finding; a permission or AI-mode rule enforced only in the SPA and not in the API is
-a finding (tenets 3 and 4).
+by `voc-retention` (D5), or a whole workspace's hard delete by `voc-workspace-delete` (its admin's request, with a
+basis, an audit row and a tombstone per item), so a new delete grant or delete route on that data elsewhere is a
+finding, and a workspace artifact deleted without a record is a finding; a permission or AI-mode rule enforced only
+in the SPA and not in the API is a finding (tenets 3 and 4).
 
 ## The reverse direction: a tightening that refuses legitimate work
 

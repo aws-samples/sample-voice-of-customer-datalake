@@ -1,5 +1,5 @@
 /**
- * @fileoverview The public widget config of a Feedback Form, schema version 2 (7.04.00): `FeedbackFormConfig`, the
+ * @fileoverview The public widget config of a Feedback Form, schema version 2 (7.55.00): `FeedbackFormConfig`, the
  * body of the UNAUTHENTICATED `GET /feedback-forms/{id}/config` that the widget reads on customers' own websites.
  * Nothing imports it: it is the wire shape lambda/api/test/test_widget_config_type_lockstep.py holds against the
  * handler's `item_to_widget_config`, and feedbackFormTypes.test.ts keeps the validation links off it. The builder's
@@ -37,7 +37,7 @@ interface FormOption {
 
 type FormContactField = 'name' | 'email' | 'phone' | 'company'
 
-/** A matrix's row or column: `code` matches `^[a-z0-9_]{1,40}$` and is never `__proto__`, `constructor` or
+/** A matrix's row or column (7.61.00): `code` matches `^[a-z0-9_]{1,40}$` and is never `__proto__`, `constructor` or
  * `prototype`; a column's optional `score` is a whole number from -100 to 100. */
 interface FormMatrixItem {
   code: string
@@ -78,7 +78,7 @@ interface FormQuestion {
   cta?: { label: I18nText; url?: string }
   label?: I18nText
   fields?: Record<FormContactField, { show: boolean; required: boolean }>
-  // matrix: 1 to 20 rows rated on 2 to 10 columns, one column per row; answered `{rows: {<row>: <column>}}`
+  // matrix (7.61.00): 1 to 20 rows rated on 2 to 10 columns, one column per row; answered `{rows: {<row>: <column>}}`
   rows?: FormMatrixItem[]
   columns?: FormMatrixItem[]
   shuffle_rows?: boolean
@@ -118,7 +118,7 @@ export interface FeedbackFormConfig {
   endings: FormEnding[]
   /** A version 1 form without a language, migrated to the deployment's: the widget keeps the browser's for its words. */
   language_assumed: boolean
-  /** Every field since 7.04.00 (a stored theme without its new ones is served with their defaults: form_theme.py). */
+  /** Every field since 7.55.01 (a stored theme without its new ones is served with their defaults: form_theme.py). */
   theme: {
     primary_color?: string
     background_color?: string

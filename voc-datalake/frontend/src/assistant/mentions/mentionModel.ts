@@ -9,6 +9,7 @@
  * @module assistant/mentions/mentionModel
  */
 import { MENTION_ALL_PERSONAS, MENTION_LIMITS } from '@stream/assistant/contract'
+import { DOCUMENT_SECTIONS, byNewestEdit, sectionOf, type DocumentSectionId } from '../../api/documentSections'
 import type { Mentions } from '@stream/assistant/contract'
 import { documentLabel } from '@stream/assistant/document-label'
 
@@ -23,9 +24,13 @@ export interface PersonaSource {
 export interface DocumentSource {
   document_id: string
   document_type: string
+  /** The project read's list section (api/documentSections.ts); absent = from the type. */
+  section?: string
   title: string
   version?: number
   created_at?: string
+  /** The last edit: newest first reads it before `created_at` (the Documents tab's own order). */
+  updated_at?: string
 }
 
 /** A Documents Library item `#` offers (the suggest route's ready items: api/libraryApi.ts). */
@@ -37,11 +42,14 @@ export interface LibrarySource {
   extracted_chars?: number
 }
 
+/** The menu's groups after the project's sections: the Documents Library (docs/documents-library.md). */
+export type MentionSectionId = DocumentSectionId | 'library'
+
 export type MentionOption =
   | { kind: 'all'; key: string; label: string }
   | { kind: 'persona'; key: string; label: string; personaId: string }
-  | { kind: 'document'; key: string; label: string; documentId: string; version?: number }
-  | { kind: 'library'; key: string; label: string; itemId: string; slug: string; chars: number }
+  | { kind: 'document'; key: string; label: string; documentId: string; version?: number; section: DocumentSectionId }
+  | { kind: 'library'; key: string; label: string; itemId: string; slug: string; chars: number; section: 'library' }
 
 /** A pick made in the menu, with the token it put in the text. */
 export type MentionPick = MentionOption & { token: string }
@@ -107,10 +115,9 @@ export function libraryFull(picks: readonly MentionPick[]): boolean {
 }
 
 /** Whether nothing more of a trigger's kinds may be picked (`#`: neither a document nor a library item; `@all` counts
- *  as full). `withDocuments` false: off a project page, `#` offers the library alone; `withLibrary` false: the
- *  Library is switched off (`menuStatus.library`), so `#` offers the project's documents alone. */
-export function atLimit(kind: MentionKind, picks: readonly MentionPick[], withDocuments = true, withLibrary = true): boolean {
-  if (kind === 'document') return (!withDocuments || documentsFull(picks)) && (!withLibrary || libraryFull(picks))
+ *  as full). `withDocuments` false: off a project page, `#` offers the library alone. */
+export function atLimit(kind: MentionKind, picks: readonly MentionPick[], withDocuments = true): boolean {
+  if (kind === 'document') return (!withDocuments || documentsFull(picks)) && libraryFull(picks)
   return picks.some((pick) => pick.kind === 'all')
     || picks.filter((pick) => pick.kind === 'persona').length >= MENTION_LIMITS.maxPersonas
 }
@@ -131,40 +138,60 @@ export function personaMentionOptions(personas: readonly PersonaSource[], query:
   return [...all, ...each].slice(0, MAX_OPTIONS)
 }
 
-/** Newest first; prototypes are left out (their HTML is not text a persona can read). */
+type DocumentOption = Extract<MentionOption, { kind: 'document' }>
+
+/**
+ * The most recently edited matching documents (at most MAX_OPTIONS), listed in the project's sections in order
+ * (PRD, PR/FAQ, Documents), last edit first within each (`byNewestEdit`, the Documents tab's order); prototypes are left out (their HTML is not text a persona can read).
+ */
 export function documentMentionOptions(documents: readonly DocumentSource[], query: string, picks: readonly MentionPick[]): MentionOption[] {
   const taken = pickedKeys(picks)
-  return documents
+  const newest = documents
     .filter((document) => !NON_TEXT_DOCUMENT_TYPES.has(document.document_type))
-    .sort((a, b) => (b.created_at ?? '').localeCompare(a.created_at ?? ''))
-    .map((document): MentionOption => ({
+    .sort(byNewestEdit)
+    .map((document): DocumentOption => ({
       kind: 'document', key: `document:${document.document_id}`, label: documentLabel(document),
-      documentId: document.document_id,
+      documentId: document.document_id, section: sectionOf(document),
       ...(document.version === undefined ? {} : { version: document.version }),
     }))
     .filter((option) => !taken.has(option.key) && matches(option.label, query))
     .slice(0, MAX_OPTIONS)
+  // A stable sort: the same documents as newest-first would offer, grouped, each group still newest first.
+  return newest.sort((a, b) => DOCUMENT_SECTIONS.indexOf(a.section) - DOCUMENT_SECTIONS.indexOf(b.section))
+}
+
+function sectionOfOption(option: MentionOption | undefined): MentionSectionId | null {
+  return option?.kind === 'document' || option?.kind === 'library' ? option.section : null
+}
+
+/** The section heading option `index` starts, or null when it continues the one above (or is a persona). */
+export function sectionStartingAt(options: readonly MentionOption[], index: number): MentionSectionId | null {
+  const section = sectionOfOption(options[index])
+  if (section === null) return null
+  return sectionOfOption(options[index - 1]) === section ? null : section
 }
 
 /**
  * The library items `#` offers (the suggest route's answer for the query, newest first), those not picked yet,
- * at most MAX_OPTIONS, after the project's documents (the menu heads them "Library").
+ * at most MAX_OPTIONS, after the project's documents (its own group, "Library").
  */
 export function libraryMentionOptions(items: readonly LibrarySource[], query: string, picks: readonly MentionPick[]): MentionOption[] {
   const taken = pickedKeys(picks)
   return items
     .map((item): MentionOption => ({
       kind: 'library', key: `library:${item.item_id}`, label: item.title.trim() || item.slug, itemId: item.item_id,
-      slug: item.slug, chars: item.extracted_chars ?? 0,
+      slug: item.slug, chars: item.extracted_chars ?? 0, section: 'library',
     }))
     .filter((option) => option.kind === 'library' && !taken.has(option.key)
       && (matches(option.slug, query) || matches(option.label, query)))
     .slice(0, MAX_OPTIONS)
 }
 
-/** The index of the first library option, where the menu's "Library" heading goes; -1 when there is none. */
-export function libraryStart(options: readonly MentionOption[]): number {
-  return options.findIndex((option) => option.kind === 'library')
+/** The token an option puts in the text: a library item's is its slug (`#q3-market`). */
+export function tokenOf(option: MentionOption): string {
+  if (option.kind === 'all') return `@${MENTION_ALL_PERSONAS}`
+  if (option.kind === 'library') return `#${option.slug}`
+  return `${option.kind === 'persona' ? '@' : '#'}${option.label}`
 }
 
 /** About how many tokens a library item's text is (4 characters a token, the usual rough rule). */
@@ -174,13 +201,6 @@ export function approximateTokens(chars: number): number {
 
 /** Past this many tokens the composer says the item is large (it costs that much input each time it is sent). */
 export const LARGE_ITEM_TOKENS = 20_000
-
-/** The token an option puts in the text: a library item's is its slug (`#q3-market`). */
-export function tokenOf(option: MentionOption): string {
-  if (option.kind === 'library') return `#${option.slug}`
-  if (option.kind === 'all') return `@${MENTION_ALL_PERSONAS}`
-  return `${option.kind === 'persona' ? '@' : '#'}${option.label}`
-}
 
 /** Replace the typed trigger with the option's token and a space; returns the text and the caret after it. */
 export function insertToken(text: string, trigger: MentionTrigger, caret: number, token: string): { text: string; caret: number } {

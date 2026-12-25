@@ -21,10 +21,23 @@ import { applyAppAspects } from '../utils/app-aspects';
 import { addGsi1 } from './api-stack-fixture';
 import { fixtureBucket, fixtureQueue, fixtureRealtime } from './fixture-resources';
 import { itemAt, valueAt } from './guards';
+import { sharedTemplate } from './shared-template';
 
-export function synthProcessingTemplate(options: { withIndexes?: boolean } = {}): Template {
+/** How a suite varies the processing stack. */
+interface ProcessingOptions {
+  withIndexes?: boolean; context?: Record<string, unknown>; deploymentPrefix?: string;
+  /** The deployment's plugins (pluginStatus); none by default. */
+  enabledSources?: string[];
+}
+
+/** The stack's template, synthesized once per run for these options and shared by every file (shared-template.ts). */
+export function synthProcessingTemplate(options: ProcessingOptions = {}): Template {
+  return sharedTemplate('processing-stack', options, () => buildProcessingTemplate(options));
+}
+
+function buildProcessingTemplate(options: ProcessingOptions): Template {
   // Skip asset bundling (Docker) — template assertions only need structure.
-  const app = new cdk.App({ context: { 'aws:cdk:bundling-stacks': [] } });
+  const app = new cdk.App({ context: { 'aws:cdk:bundling-stacks': [], ...options.context } });
   const env = { account: '111111111111', region: 'us-east-1' };
   const deps = new cdk.Stack(app, 'TestDeps', { env });
 
@@ -49,19 +62,27 @@ export function synthProcessingTemplate(options: { withIndexes?: boolean } = {})
     radarTable: makeTable('Radar'),
     featureRequestsTable: makeTable('FeatureRequests'),
     conversationsTable: makeTable('Conversations'),
+    workspacesTable: makeTable('Workspaces'),
+    watermarksTable: makeTable('Watermarks'),
+    participantsTable: makeTable('Participants'),
+    engineeringTable: makeTable('Engineering'),
   };
   const stack = new VocProcessingStack(app, 'TestProcessing', {
     env,
+    deploymentPrefix: options.deploymentPrefix,
     ...tables,
     userPool: new cognito.UserPool(deps, 'UserPool'),
     realtime: fixtureRealtime(deps),
     processingQueue: fixtureQueue(deps, 'Queue'),
     kmsKey: new kms.Key(deps, 'Key'),
     rawDataBucket: fixtureBucket(deps, 'RawData'),
+    s3ImportBucket: fixtureBucket(deps, 'S3Import'),
+    engineeringWorkspaceBucket: fixtureBucket(deps, 'EngineeringWorkspace'),
+    apiSecretsArn: 'arn:aws:secretsmanager:us-east-1:111111111111:secret:voc',
     config: {
       brandName: 'TestBrand',
       primaryLanguage: 'en',
-      enabledSources: [],
+      enabledSources: options.enabledSources ?? [],
     },
   });
   // The rewrites bin/voc-datalake.ts applies, so these suites assert the template that deploys.

@@ -4,7 +4,7 @@
  * form… (a ConfirmModal naming the form and its response count). A duplicate opens unsaved, like a template (UX §2.1).
  *
  * Below `md` the floating assistant launcher steps aside on the builder (a 48 px bubble over a one-column editor always
- * covers a control; 7.04.00, forms audit §4.2) and this menu offers "Ask the assistant" in its place, which opens the
+ * covers a control; 7.55.01, forms audit §4.2) and this menu offers "Ask the assistant" in its place, which opens the
  * assistant as the launcher would (the current conversation).
  *
  * @module pages/FeedbackForms/builder/FormMenu

@@ -12,7 +12,7 @@
  * (`blocks: 'publish'`; Save still works, so nothing is lost while the colours are fixed); text from 3 to 4.5:1, a
  * primary under 3:1 and a button label under 4.5:1 are warnings.
  *
- * This is the frontend's copy of the contract's rules; `formTemplates.test.ts` checks the twelve templates against
+ * This is the frontend's copy of the contract's rules; `formTemplates.test.ts` checks the fourteen templates against
  * it. The server's validator stays the authority (its 400 is mapped onto the same list).
  *
  * @module pages/FeedbackForms/model/validateForm
@@ -194,8 +194,8 @@ function hiddenProblems(form: FormV2): FormProblem[] {
   const found: FormProblem[] = form.hidden_fields.length > LIMITS.hiddenFields ? [formProblem('error', 'tooManyHidden', { kind: 'hidden' })] : []
   form.hidden_fields.forEach((field) => {
     const at: ProblemLocation = { kind: 'hidden', id: field.id }
-    // (a reserved name, which the widget never fills, as the server refuses it: a form stored with one still opens,
-    // and asks for another name before its next save)
+    // (a reserved name, which the widget never fills, as the server refuses it: a form stored with one before
+    // 7.58.00 still opens, and asks for another name before its next save)
     if (isReservedHiddenId(field.id)) found.push(formProblem('error', 'reservedHiddenId', at, { id: field.id }))
     else if (!isValidHiddenId(field.id)) found.push(formProblem('error', 'invalidHiddenId', at, { id: field.id }))
     else if (ids.has(field.id)) found.push(formProblem('error', 'duplicateHiddenId', at, { id: field.id }))

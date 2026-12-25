@@ -11,8 +11,11 @@ import pytest
 
 from shared.raw_fallback import archive_inline_raw
 from shared.raw_versions import content_digest
+from shared.test.deployment_tables import empty_deployment_tables  # noqa: F401 - a fixture, by its name
 from shared.test.raw_lake_fixtures import RAW_BUCKET, raw_keys, raw_lake
 from shared.test.source_profile_fixtures import seeded_source_profiles, unreadable_source_profiles
+
+pytestmark = pytest.mark.usefixtures('empty_deployment_tables')
 
 BUCKET = RAW_BUCKET
 NOW = datetime(2026, 3, 5, 12, tzinfo=UTC)

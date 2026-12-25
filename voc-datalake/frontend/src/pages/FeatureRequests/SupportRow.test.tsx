@@ -14,7 +14,7 @@ const SUPPORT = fixtureSupport('sup_2', { email: KIM.email, name: 'Kim', custome
 
 async function openRequest(viewer: BoardViewer) {
   const board = fakeBoard(viewer, [SSO], { fr_1: [SUPPORT] }, { board: fixtureBoard('sales', { paused: false }) })
-  renderBoard(board.api, '/feature-requests/sales-board?request=fr_1', 'app', 'sales-board')
+  renderBoard(board.api, '/feature-requests/sales-board/fr_1', 'app', 'sales-board')
   const dialog = within(await screen.findByRole('dialog', { name: 'Single sign-on' }))
   await dialog.findByText('Example Air')
   return { api: board.api, dialog, user: userEvent.setup() }

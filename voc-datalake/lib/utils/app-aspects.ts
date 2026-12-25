@@ -11,8 +11,20 @@
  *   1. every Lambda logs to its own retained log group and its role writes only that group (log-retention.ts);
  *   2. `protectData` (on unless `-c protectData=false`): every log group is retained on stack deletion;
  *   3. `-c inferenceScope=eu`: the EU inference env on every Lambda (inference-scope.ts; a no-op for `global`);
- *   4. CDK grant wildcards become the exact actions and index ARNs (exact-grants.ts). Not an aspect: it wraps
- *      the policies that exist when it is called, so call this once, after every stack is built.
+ *      then `-c customModels`: the checked registry (`CUSTOM_MODELS`) on every Lambda of a stack that grants the
+ *      models, but a Claude-only role's (custom-models.ts; a no-op without the key);
+ *      then `APP_VERSION` on every Lambda that names voc-aggregates (app-version-env.ts, 7.133.00: the retention
+ *      windows' upgrade step reads it);
+ *      then `-c workspacesNative=true`: `PROJECTS_RESOLVE=true` on every Lambda, the projects' switch
+ *      (workspaces-native.ts, 3h-S12a-1; a no-op when off; bin/ passes the value it checked against
+ *      cdk.context.json's per-prefix record, `workspacesNative` below, 3h-S12a-2a);
+ *      then `-c engineeringWorkspace=<id>`: `ENGINEERING_WORKSPACE` on every Lambda (engineering-workspace.ts,
+ *      docs/multi-workspace.md 3g3-c; a no-op without the flag; bin/ passes the id it checked against
+ *      cdk.context.json's per-prefix record, `engineeringWorkspace` below). The grants take the scope where each is
+ *      built (`engineeringScopeOf`), not from here;
+ *   4. CDK grant wildcards become the exact actions and index ARNs (exact-grants.ts). It wraps the policies that
+ *      exist when it is called, so call this once, after every stack is built; and (7.618.00) an aspect of the
+ *      lowest precedence wraps those CDK creates at synthesis (a role's overflow policies past IAM's inline size).
  *
  * Both switches are read from the scope's context, like bin/ reads them. The cdk-nag plugin and the reviewed
  * acknowledgements (bin/voc-datalake.ts) are NOT here: they judge the template rather than shape it, and the
@@ -20,10 +32,15 @@
  */
 import type { IConstruct } from 'constructs';
 import { applyAuditRowGuard, auditRowGuardFor, type AuditRowTables } from './audit-row-guard';
+import { applyCustomModelsEnv } from './custom-models';
 import { shouldProtectData } from './data-protection';
+import { applyEngineeringWorkspaceEnv } from './engineering-workspace';
 import { applyExactGrants } from './exact-grants';
+import { applyAppVersionEnv } from './app-version-env';
 import { applyInferenceScopeEnv } from './inference-scope';
+import { applyModelCheckEnforceEnv } from './model-check-enforce';
 import { applyLambdaLogRetention, applyProtectedLogRetention } from './log-retention';
+import { applyWorkspacesNativeEnv } from './workspaces-native';
 
 /** The scopes the rewrites were applied to: a second application over the same constructs would double-wrap. */
 const applied = new WeakSet<IConstruct>();
@@ -36,9 +53,16 @@ const applied = new WeakSet<IConstruct>();
 interface AppAspectsOptions {
   /** The tables holding `AUDIT#*` rows (step 0): VocCoreStack, a fixture's dependency props, or `{}`. */
   readonly auditRowTables: AuditRowTables;
+  /** The projects' switch as bin/ decided it (workspaces-native.ts `workspacesNativeSwitch`); a fixture leaves it out
+   *  and the scope's context decides, by the same function. */
+  readonly workspacesNative?: boolean;
+  /** The engineering scope's id as bin/ decided it (engineering-workspace.ts `engineeringWorkspaceSwitch`; undefined:
+   *  `default`, or a fixture's, whose context decides by the same function). */
+  readonly engineeringWorkspace?: string;
 }
 
-export function applyAppAspects(scope: IConstruct, { auditRowTables }: AppAspectsOptions): void {
+export function applyAppAspects(scope: IConstruct,
+  { auditRowTables, workspacesNative, engineeringWorkspace }: AppAspectsOptions): void {
   const overlapping = [...scope.node.scopes, ...scope.node.findAll()].find((node) => applied.has(node));
   if (overlapping !== undefined) {
     throw new Error(`applyAppAspects: ${scope.node.path || '<app>'} overlaps ${overlapping.node.path || '<app>'}, already rewritten`);
@@ -48,5 +72,10 @@ export function applyAppAspects(scope: IConstruct, { auditRowTables }: AppAspect
   applyLambdaLogRetention(scope);
   applyProtectedLogRetention(scope, shouldProtectData(scope.node.tryGetContext('protectData')));
   applyInferenceScopeEnv(scope);
+  applyModelCheckEnforceEnv(scope);
+  applyCustomModelsEnv(scope);
+  applyAppVersionEnv(scope);
+  applyWorkspacesNativeEnv(scope, workspacesNative);
+  applyEngineeringWorkspaceEnv(scope, engineeringWorkspace);
   applyExactGrants(scope);
 }

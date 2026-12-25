@@ -35,14 +35,16 @@
     "queued": "In der Warteschlange",
     "sending": "Wird gesendet",
     "sent": "Gesendet",
-    "failed": "Fehlgeschlagen"
+    "failed": "Fehlgeschlagen",
+    "cancelled": "Abgebrochen"
   },
   "recipientStatus": {
     "queued": "In der Warteschlange",
     "sent": "Gesendet",
     "failed": "Fehlgeschlagen",
     "skipped_unsubscribed": "Übersprungen (abgemeldet)",
-    "responded": "Geantwortet"
+    "responded": "Geantwortet",
+    "cancelled": "Abgebrochen"
   },
   "lists": {
     "intro": "Eine Liste fasst die Personen zusammen, die Sie um Feedback bitten. Eine Person kann auf mehreren Listen stehen.",
@@ -178,6 +180,7 @@
   "errors": {
     "generic": "Etwas ist schiefgelaufen. Bitte versuchen Sie es erneut.",
     "forbidden": "Dazu sind Sie nicht berechtigt.",
+    "adminOnly": "Teilnehmende werden in der gesamten Bereitstellung geteilt, daher können nur Administratoren Personen, Listen und Anfragen sehen.",
     "notFound": "Dies existiert nicht mehr.",
     "conflict": "Es gibt bereits eine Person mit dieser E-Mail-Adresse.",
     "throttled": "Zu viele Anfragen. Warten Sie einen Moment und versuchen Sie es erneut.",
@@ -209,7 +212,6 @@
     "emailOff": "nicht konfiguriert (mit einer Absenderadresse bereitstellen)",
     "boardLink": "Link zu den Feedback-Boards:",
     "boardOff": "nicht bereitgestellt",
-    "saved": "Gespeichert.",
     "loadFailed": "Die Einstellungen für Teilnehmende konnten nicht geladen werden."
   },
   "unsubscribe": {

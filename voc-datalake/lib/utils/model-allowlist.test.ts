@@ -8,6 +8,8 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  AGENT_ONLY_MODEL_IDS,
+  agentModelArns,
   ALLOWED_FOUNDATION_MODEL_IDS,
   ALLOWED_MODEL_IDS,
   allowlistedModelArns,
@@ -145,6 +147,27 @@ describe('allowlistedModelArns under inferenceScope=eu', () => {
     // A model added to the allowlist without being verified in the EU must be a
     // deliberate decision (exclude it from the EU picker), not an AccessDenied.
     expect([...EU_PROFILE_MODEL_IDS].sort(byCodeUnit)).toStrictEqual([...ALLOWED_MODEL_IDS].sort(byCodeUnit));
+  });
+});
+
+describe('AGENT_ONLY_MODEL_IDS (7.607.00)', () => {
+  const FABLE = 'global.anthropic.claude-fable-5-2';
+
+  it('is the agents\' own: Fable 5.2, never in the Settings allowlist nor its agreements', () => {
+    expect(AGENT_ONLY_MODEL_IDS).toStrictEqual([FABLE]);
+    expect(ALLOWED_MODEL_IDS).not.toContain(FABLE);
+    expect(ALLOWED_FOUNDATION_MODEL_IDS).not.toContain('anthropic.claude-fable-5-2');
+  });
+
+  it('emits the global three parts, and nothing under eu (Fable has no eu. profile)', () => {
+    expect(agentModelArns(REGION, ACCOUNT, 'global')).toStrictEqual([{
+      profile: `arn:aws:bedrock:${REGION}:${ACCOUNT}:inference-profile/${FABLE}`,
+      regionalModels: [`arn:aws:bedrock:${REGION}::foundation-model/anthropic.claude-fable-5-2`],
+      globalModel: 'arn:aws:bedrock:::foundation-model/anthropic.claude-fable-5-2',
+      requestingRegion: REGION,
+    }]);
+    expect(agentModelArns('eu-central-1', ACCOUNT, 'eu')).toStrictEqual([]);
+    expect(agentModelArns(REGION, ACCOUNT, 'global', [])).toStrictEqual([]);   // (none priced: none granted)
   });
 });
 

@@ -4,10 +4,13 @@ import userEvent from '@testing-library/user-event'
 import { useLocation } from 'react-router-dom'
 import type { FormV2, LoadedForm } from '../model/formsV2'
 
+/** The forms API the header saves through (a type only: `vi.hoisted` runs before the imports). */
+type FormsApi = typeof import('../../../api/feedbackFormsV2Api').feedbackFormsV2Api
+
 const formsApi = vi.hoisted(() => ({
-  saveForm: vi.fn<(formId: string, form: FormV2, revision: number) => Promise<LoadedForm>>(),
-  createForm: vi.fn<(form: FormV2) => Promise<LoadedForm>>(),
-  setEnabled: vi.fn<(formId: string, enabled: boolean, revision?: number) => Promise<LoadedForm>>(),
+  saveForm: vi.fn<FormsApi['saveForm']>(),
+  createForm: vi.fn<FormsApi['createForm']>(),
+  setEnabled: vi.fn<FormsApi['setEnabled']>(),
 }))
 vi.mock('../../../api/feedbackFormsV2Api', async (importOriginal) => (await import('../test/formsApiMock')).formsApiWith(importOriginal, formsApi))
 
@@ -247,7 +250,7 @@ describe('the ⋯ menu', () => {
     const { user } = renderHeader(sampleForm({ enabled: true }))
     await pick(user, /^Turn off/)
     expect(await screen.findByText('Turned off. Its link shows “Feedback form unavailable.”; the test link keeps working.')).toBeInTheDocument()
-    expect(formsApi.setEnabled).toHaveBeenCalledWith('f_test', false, 3, 5)
+    expect(formsApi.setEnabled).toHaveBeenCalledWith('f_test', false, 5)
   })
 
   it('offers no Turn off for a form that is off', async () => {

@@ -5,10 +5,10 @@ from unittest.mock import MagicMock, patch
 import pytest
 from botocore.exceptions import ClientError
 
-from shared import agent_seed
+from shared import agent_seed, workflow_schema
 from shared import agents_store as store
 from shared.project_access import Caller
-from shared.test.agents_fixtures import CATEGORIES, agents_env
+from shared.test.agents_fixtures import CATEGORIES, agents_env, stored_workflow
 
 ADMIN = Caller(subject='admin-sub', is_admin=True, username='alice')
 
@@ -41,7 +41,7 @@ def test_seeds_once_and_returns_the_agent_id():
         assert _marker(env).get('state') == 'done'
         agent_seed._settled.clear()
         assert agent_seed.ensure_default_agent(env.agents, ADMIN, _categories) is None
-        assert len(store.list_agents(env.agents)) == 1
+        assert len(store.list_agents(env.agents, workspace=None)) == 1
 
 
 def test_a_settled_marker_never_reads_the_categories():
@@ -56,7 +56,7 @@ def test_a_live_claim_is_left_alone_and_not_memoised():
     with agents_env() as env:
         _claimed(env, timedelta(seconds=5))
         assert agent_seed.ensure_default_agent(env.agents, ADMIN, _categories) is None
-        assert store.list_agents(env.agents) == []
+        assert store.list_agents(env.agents, workspace=None) == []
         # The other request failed meanwhile: this container still retries.
         env.agents.put_item(Item={**agent_seed.SEED_KEY, 'state': 'failed'})
         assert agent_seed.ensure_default_agent(env.agents, ADMIN, _categories) is not None
@@ -73,7 +73,7 @@ def test_a_failed_listing_releases_the_claim_without_a_workflow():
     with agents_env() as env, patch.object(store, 'list_agents', side_effect=RuntimeError('boom')):
         assert agent_seed.ensure_default_agent(env.agents, ADMIN, _categories) is None
         assert _marker(env).get('state') == 'failed'
-        assert [w for w in store.list_workflows(env.agents) if w.get('derived_from')] == []
+        assert [w for w in store.list_workflows(env.agents, workspace=None) if w.get('derived_from')] == []
 
 
 def test_an_unexpected_claim_error_never_raises_and_writes_nothing():
@@ -82,7 +82,7 @@ def test_an_unexpected_claim_error_never_raises_and_writes_nothing():
         with patch.object(env.agents, 'put_item', side_effect=error):
             assert agent_seed.ensure_default_agent(env.agents, ADMIN, _categories) is None
         assert _marker(env) == {}
-        assert store.list_agents(env.agents) == []
+        assert store.list_agents(env.agents, workspace=None) == []
 
 
 def test_a_release_that_fails_is_logged_not_raised():
@@ -93,3 +93,113 @@ def test_a_release_that_fails_is_logged_not_raised():
         messages = [c.args[0] for c in logged.call_args_list]
         assert 'Default agent seeding could not release its marker' in messages
         assert _marker(env).get('state') == 'seeding'
+
+
+# --- The engineering agents (7.47.00): each with its own marker, seeded once per deployment ---------------------------
+
+def _seeded(env) -> dict[str, dict]:
+    return {agent['name']: agent for agent in store.list_agents(env.agents, workspace=None)}
+
+
+def _marker_of(env, slug: str) -> dict:
+    return env.agents.get_item(Key={'pk': f'AGENTSEED#{slug}', 'sk': 'META'}).get('Item') or {}
+
+
+def test_the_engineering_agents_are_seeded_disabled_with_their_flows_and_a_starting_budget():
+    with agents_env() as env:
+        created = agent_seed.ensure_engineering_agents(env.agents, ADMIN, _categories)
+        agents = _seeded(env)
+        assert sorted(agents) == ['Bug fixer', 'Feature builder', 'Issue triage']
+        assert len(created) == 3
+        bug, feature, triage = agents['Bug fixer'], agents['Feature builder'], agents['Issue triage']
+        assert (bug['enabled'], feature['enabled'], triage['enabled']) == (False, False, False)
+        # Issue triage takes each labelled issue at its triage stage (its own claim); Bug fixer and Feature builder act
+        # on one once its trusted triage says their kind (the heartbeat reads requires_triage on the issue trigger).
+        assert triage['triggers'] == [{'kind': 'github_issue', 'label': 'voc-agent', 'trusted_authors': False,
+                                       'lookback_days': 7, 'stage': 'triage'}]
+        assert bug['engineering'] == {'connection': None, 'language': None, 'feedback_type': 'bug'}
+        assert feature['engineering'] == {'connection': None, 'language': None, 'feedback_type': 'feature_request'}
+        assert bug['triggers'] == [
+            {'kind': 'github_issue', 'label': 'voc-agent', 'trusted_authors': False, 'lookback_days': 7,
+             'requires_triage': 'bug'},
+            {'kind': 'new_reviews', 'min_new': 5, 'cooldown_hours': 24}]
+        assert feature['triggers'] == [
+            {'kind': 'github_issue', 'label': 'voc-agent', 'trusted_authors': False, 'lookback_days': 7,
+             'requires_triage': 'feature'},
+            {'kind': 'new_reviews', 'min_new': 10, 'cooldown_hours': 24}]
+        assert (bug['budget']['max_scheduled_runs_per_day'], bug['scope']) == (
+            1, {'all': True, 'categories': [], 'subcategories': []})
+        decoded = {name: workflow_schema.decode_definition(
+            stored_workflow(env.agents, agent['workflow_id'])['definition']) for name, agent in agents.items()}
+        flows = {name: flow for name, flow in decoded.items() if flow is not None}
+        assert flows.keys() == decoded.keys()
+        # Bug hunt and fix alone (Issue triage is its own agent since 7.50.00); Feature from an issue or a PRD; Issue
+        # triage, which ends on the issue: each its template, named for its agent.
+        # (7.608.00: the plan reviewed between the hunt and the board)
+        assert [node['id'] for node in flows['Bug fixer']['nodes']] == [
+            'start', 'hunt', 'check', 'board', 'gate', 'commit', 'pr_author', 'pr', 'human']
+        assert [node['id'] for node in flows['Issue triage']['nodes']] == ['start', 'classify', 'locate', 'end']
+        assert {name: flow['name'] for name, flow in flows.items()} == {
+            'Bug fixer': 'Bug fixer workflow', 'Feature builder': 'Feature builder workflow',
+            'Issue triage': 'Issue triage workflow'}
+        assert {flow['schema'] for flow in flows.values()} == {'voc-workflow/2'}
+        assert all(any(node['type'] == 'stop_at_pr' for node in flows[name]['nodes'])
+                   for name in ('Bug fixer', 'Feature builder'))
+        # The owner's starting budget (2026-11-16): $50 a month each, which Set up shows and an admin may change.
+        assert {flow['budget']['monthly_usd'] for flow in flows.values()} == {50}
+        assert all(workflow_schema.validate_definition(flow).definition is not None for flow in flows.values())
+        assert [_marker_of(env, slug)['state'] for slug in ('issue-triage', 'bug-fixer', 'feature-builder')] == [
+            'done', 'done', 'done']
+
+
+def test_an_existing_deployment_gets_them_once_beside_autonomous_product_and_never_again_once_archived():
+    with agents_env() as env:
+        # A deployment from before 7.47.00: its default agent seeded long ago, its marker done.
+        assert agent_seed.ensure_default_agent(env.agents, ADMIN, _categories) is not None
+        agent_seed._settled.clear()
+        assert len(agent_seed.ensure_engineering_agents(env.agents, ADMIN, _categories)) == 3
+        assert sorted(_seeded(env)) == ['Autonomous Product', 'Bug fixer', 'Feature builder', 'Issue triage']
+        bug = _seeded(env)['Bug fixer']
+        store.update_agent(env.agents, bug['agent_id'], {'status': 'archived', 'enabled': False},
+                           updated_by='admin-sub', now=store.utc_now(), allow_archived=True, workspace=None)
+        agent_seed._settled.clear()
+        assert agent_seed.ensure_engineering_agents(env.agents, ADMIN, _categories) == []
+        assert [a['name'] for a in store.list_agents(env.agents, workspace=None)].count('Bug fixer') == 1
+
+
+def test_an_engineering_agent_an_admin_already_made_is_not_doubled():
+    with agents_env() as env:
+        fields = store.normalize_agent({'name': 'Bug fixer', 'scope': {'all': True}}, CATEGORIES)
+        fields['workflow_id'] = 'wf_default'
+        store.create_agent(env.agents, fields, created_by='admin-sub', now=store.utc_now(), workspace=None)
+        assert len(agent_seed.ensure_engineering_agents(env.agents, ADMIN, _categories)) == 2
+        assert _marker_of(env, 'bug-fixer')['state'] == 'skipped'
+        assert [a['name'] for a in store.list_agents(env.agents, workspace=None)].count('Bug fixer') == 1
+
+
+def test_a_failed_engineering_seed_releases_its_own_marker_and_leaves_no_flow():
+    with agents_env() as env, patch.object(store, 'create_agent', side_effect=RuntimeError('boom')):
+        assert agent_seed.ensure_engineering_agents(env.agents, ADMIN, _categories) == []
+        assert [_marker_of(env, slug)['state'] for slug in ('issue-triage', 'bug-fixer', 'feature-builder')] == [
+            'failed', 'failed', 'failed']
+        assert _marker(env) == {}
+        assert [w for w in store.list_workflows(env.agents, workspace=None)[1:] if not store.is_archived_workflow(w)] == []
+
+
+def test_the_seeds_are_the_bundles_automations_with_7_47s_markers_bodies_and_budget():
+    seeds = {seed.key['pk']: seed for seed in (agent_seed.DEFAULT_SEED, *agent_seed.ENGINEERING_SEEDS)}
+    assert list(seeds) == ['AGENTSEED', 'AGENTSEED#issue-triage', 'AGENTSEED#bug-fixer', 'AGENTSEED#feature-builder']
+    assert agent_seed.SEED_KEY == {'pk': 'AGENTSEED', 'sk': 'META'}
+    assert seeds['AGENTSEED'].flow is None
+    assert seeds['AGENTSEED'].body['name'] == 'Autonomous Product'
+    for pk in ('AGENTSEED#issue-triage', 'AGENTSEED#bug-fixer', 'AGENTSEED#feature-builder'):
+        flow = seeds[pk].flow
+        assert flow is not None
+        assert flow()['budget'] == {'monthly_usd': 50}
+        store.normalize_agent(dict(seeds[pk].body), CATEGORIES)   # (a body the agents API takes)
+    assert agent_seed.seeded_flow('bug-fixer')['name'] == 'Bug fixer workflow'
+    assert agent_seed.seeded_flow('feature-builder')['nodes'][1]['id'] == 'understand'
+    with pytest.raises(LookupError, match='no automation nope'):
+        agent_seed.automation('nope')
+    with pytest.raises(LookupError, match='no engineering flow template nope'):
+        agent_seed._template('nope')

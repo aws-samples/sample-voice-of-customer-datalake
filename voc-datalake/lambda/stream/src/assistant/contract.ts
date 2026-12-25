@@ -92,6 +92,17 @@ export const PAGE_TOOL_PACKS: Record<PageKind, readonly ToolPack[]> = {
   other: ['core', 'insights'],
 };
 
+/**
+ * Read tools a page offers beyond its packs, none of them a write: on the chat, what is set up and what is running
+ * (the owner, 2026-12-02: "make sure the agent can read and see what's running"): the scrapers, app connectors and
+ * review pages, a scraper's latest run, a source's run (its newest, or one by execution_id; administrators), the
+ * recent import runs (administrators). Setting one up or starting an import stays a plan card. A tool here keeps its own pack (plans name it by that pack) and its
+ * admin gate.
+ */
+export const PAGE_READ_TOOLS: Partial<Record<PageKind, readonly ServerToolName[]>> = {
+  chat: ['list_scrapers', 'get_scraper_status', 'get_source_run', 'list_source_runs', 'list_import_runs'],
+};
+
 /** Packs whose tools are only offered to callers in the `admins` group. */
 export const ADMIN_ONLY_PACKS: readonly ToolPack[] = ['settings'];
 
@@ -110,20 +121,26 @@ export const SERVER_TOOLS = {
     'get_radar', 'search_feature_requests', 'library_search',
   ],
   insights: ['get_urgent_feedback', 'list_feedback', 'get_entities', 'get_resolved_problems'],
-  project: ['get_documents', 'get_persona', 'get_product_context', 'list_project_jobs', 'consult_personas'],
+  project: [
+    'get_documents', 'get_persona', 'get_product_context', 'list_project_jobs', 'consult_personas', 'get_prototype_feedback',
+    'get_prototype_outline',
+  ],
   forms: ['list_feedback_forms', 'get_feedback_form_stats', 'get_feedback_form_submissions'],
   prioritization: ['get_prioritization'],
-  scrapers: ['list_scrapers', 'get_scraper_status', 'analyze_scraper_url', 'get_source_run', 'find_app_store_app'],
+  scrapers: [
+    'list_scrapers', 'get_scraper_status', 'analyze_scraper_url', 'get_source_run', 'list_source_runs', 'find_app_store_app',
+    'list_review_site_methods', 'list_import_runs',
+  ],
   settings: ['get_categories_config', 'get_brand_settings', 'list_users', 'get_user_access'],
   memory: ['get_memory_review'],
-  agents: ['list_agents', 'get_agent', 'get_workflow', 'list_agent_runs', 'get_agent_run', 'validate_workflow'],
+  agents: ['list_agents', 'get_agent', 'get_workflow', 'list_agent_runs', 'get_agent_run', 'validate_workflow', 'get_engineering_run'],
   company: ['get_company_context', 'get_my_context', 'get_design_system'],
   participants: ['list_participant_lists'],
 } as const satisfies Record<ToolPack, readonly string[]>;
 
 /** Write tools: proposed by the model, approved by a human, executed by the SPA. */
 export const CLIENT_TOOLS = {
-  core: ['create_project', 'remember', 'update_company_memory', 'propose_plan', 'cancel_plan'],
+  core: ['create_project', 'remember', 'update_company_memory', 'save_categories', 'propose_plan', 'cancel_plan'],
   insights: ['set_problem_resolved', 'set_feedback_category'],
   project: [
     'update_document',
@@ -138,6 +155,8 @@ export const CLIENT_TOOLS = {
     'generate_personas',
     'merge_documents',
     'build_prototype',
+    'draft_prototype_revision',
+    'set_prototype_walkthrough',
   ],
   forms: ['update_feedback_form', 'draft_feedback_form'],
   prioritization: [],
@@ -154,6 +173,7 @@ export const CLIENT_TOOLS = {
     'create_workflow',
     'update_workflow',
     'duplicate_workflow',
+    'propose_knowledge_refresh',
   ],
   company: ['update_company_context', 'update_my_context', 'update_design_system'],
   participants: ['create_participant_list', 'add_participants'],
@@ -167,6 +187,9 @@ export const DESTRUCTIVE_CLIENT_TOOLS: readonly ClientToolName[] = ['delete_docu
 
 /** Client tools that need the `admins` group (on top of ADMIN_ONLY_PACKS). */
 export const ADMIN_ONLY_CLIENT_TOOLS: readonly ClientToolName[] = [
+  // PUT /settings/categories is an administrator's (require_settings_admin: in a workspace its admins, else the
+  // deployment's): offered to the `admins` group only, like the data source tools the categories-first rule precedes.
+  'save_categories',
   'run_scraper',
   'create_scraper',
   'update_scraper',
@@ -192,6 +215,8 @@ export const ADMIN_ONLY_CLIENT_TOOLS: readonly ClientToolName[] = [
   'create_workflow',
   'update_workflow',
   'duplicate_workflow',
+  // Its card starts an engineering run (POST /agents/engineering/runs, require_admin_caller): administrators only.
+  'propose_knowledge_refresh',
   'update_company_context',
   'update_design_system',
 ];
@@ -202,10 +227,13 @@ export const ADMIN_ONLY_CLIENT_TOOLS: readonly ClientToolName[] = [
  * the user listings expose the directory). Dropped from a non-admin's toolset
  * and refused when called.
  */
-export const ADMIN_ONLY_SERVER_TOOLS: readonly ServerToolName[] = ['analyze_scraper_url', 'list_users', 'get_user_access', 'get_source_run'];
+export const ADMIN_ONLY_SERVER_TOOLS: readonly ServerToolName[] = [
+  'analyze_scraper_url', 'list_users', 'get_user_access', 'get_source_run', 'get_engineering_run', 'list_import_runs',
+  'list_source_runs',
+];
 
 /**
- * Tools introduced for plan mode (docs/assistant-plan-mode.md → "New tools"),
+ * Tools introduced for plan mode (docs/assistant-plan-mode.md → "Tools used by plans"),
  * named here before they were implemented. Every one is now built and listed
  * in SERVER_TOOLS / CLIENT_TOOLS (and `run_source` in ADMIN_ONLY_CLIENT_TOOLS),
  * so the lists are empty; the export stays because the plan contract
@@ -278,6 +306,13 @@ export const CUSTOM_EVENTS = {
    * cancel marker the run polls, session/cancel.ts): the answer so far is all there is.
    */
   stopped: 'assistant.stopped',
+  /**
+   * A persona focus group's state (`FocusGroupEvent`, runtime/focus-group.ts): once when it starts (`status:
+   * 'running'`, its `config`) and once when it ends (`finished` with its `synthesis` and citations, or `stopped`).
+   * The session stores the last one on the run's last assistant message (`metadata.voc.focusGroup`), so the
+   * synthesis card, Save and Regenerate survive a reload.
+   */
+  focusGroup: 'assistant.focus_group',
 } as const;
 
 /**
@@ -297,12 +332,24 @@ export const SESSION_RUN_STATUSES = ['running', 'finished', 'failed', 'interrupt
  */
 export const STALE_RUN_SECONDS = 960;
 
+/**
+ * The RUN_ERROR code of a run the model check refused (no model of the chat's walk passes): the client shows its own
+ * words for it and an administrator the AI models page (runtime/errors.ts writes it; the SPA's panel reads it).
+ */
+export const MODEL_UNAVAILABLE_CODE = 'model_unavailable';
+
 // ── forwardedProps ─────────────────────────────────────────────────────────
 
 export const MAX_ID_LENGTH = 128;
+/** An engineering run's id: a ULID (lambda/engineering/bus/schema.py ULID, runtime/interface.py check_run_id). */
+export const ENGINEERING_RUN_ID = /^[0-9A-HJKMNP-TV-Z]{26}$/;
 
 /** `forwardedProps.days = 0` is the all-time window (lambda/shared/api.py `ALL_TIME_DAYS`). */
 export const ALL_TIME_DAYS = 0;
+/** The analysis window of a request that names none (a scheduled or API run): the browser's own default (frontend
+ * DEFAULT_TIME_RANGE, 14 days), the one the system prompt describes and the tools read. A plan step keeps its own
+ * (plan/write-requests.ts DEFAULT_PLAN_DAYS). */
+export const DEFAULT_WINDOW_DAYS = 14;
 
 /**
  * The filters a page shows, from its URL query, so the assistant sees what is on screen (5.35):
@@ -379,9 +426,16 @@ export const pageContextSchema = z.object({
   path: z.string().max(200),
   projectId: z.string().min(1).max(MAX_ID_LENGTH).optional(),
   feedbackId: z.string().min(1).max(MAX_ID_LENGTH).optional(),
+  /**
+   * The project document on screen: set on a prototype's pane (docs/prototype-builder.md, part 2), so
+   * "this prototype" names that version. A hint only: every route a tool calls with it checks access.
+   */
+  documentId: z.string().min(1).max(MAX_ID_LENGTH).optional(),
   /** The autonomous agent on screen (`agent` page: agent detail / workflow editor / runs). */
   agentId: z.string().min(1).max(MAX_ID_LENGTH).optional(),
-  /** Active tab on pages that have tabs (`?tab=` or local state). */
+  /** The engineering run on screen (its monitor, `/agents/engineering/<run_id>`): a ULID, get_engineering_run's default. */
+  engineeringRunId: z.string().regex(ENGINEERING_RUN_ID).optional(),
+  /** Active tab on pages that have tabs: its path segment (`/admin/<tab>/…`, `/memory/<tab>`; 7.49.00) or local state. */
   tab: z.string().max(64).optional(),
   /** Human title of the entity on screen (project name, …), ≤120 chars. */
   title: z.string().max(120).optional(),
@@ -407,6 +461,10 @@ export const MENTION_ALL_PERSONAS = 'all';
  */
 export const MENTION_TOOL_CALL_PREFIX = 'mention_';
 
+/** The Documents Library items a turn names, by id (docs/documents-library.md): its mentions' and a focus group's. */
+const libraryMentionsSchema = z.array(z.object({ item_id: z.string().regex(LIBRARY_ITEM_ID) }))
+  .min(1).max(MENTION_LIMITS.maxLibraryItems).optional();
+
 export const mentionsSchema = z.object({
   personas: z.union([
     z.literal(MENTION_ALL_PERSONAS),
@@ -418,15 +476,77 @@ export const mentionsSchema = z.object({
     version: z.number().int().min(1).max(MENTION_LIMITS.maxDocumentVersion).optional(),
   })).min(1).max(MENTION_LIMITS.maxDocuments).optional(),
   /** `#slug` of a Documents Library item (docs/documents-library.md), on every page the assistant runs on. */
-  library: z.array(z.object({ item_id: z.string().regex(LIBRARY_ITEM_ID) }))
-    .min(1).max(MENTION_LIMITS.maxLibraryItems).optional(),
+  library: libraryMentionsSchema,
 });
 export type Mentions = z.infer<typeof mentionsSchema>;
+
+/**
+ * A persona focus group (docs/project-workspace.md "Persona focus groups"), started from the project's Focus groups
+ * tab or its assistant: 2 to 6 of the project's personas, a topic (the message's own text), 1 to 3 rounds, and the
+ * project documents and Documents Library items every persona reads. Round 1 is independent; from round 2 each
+ * persona reads an anonymised digest of the others' points after one moderator follow-up; a synthesis ends it.
+ * Every statement is synthetic and cites real feedback as `[fb:<id>]` from the persona's evidence pack only.
+ */
+export const FOCUS_GROUP_LIMITS = { minPersonas: 2, maxPersonas: 6, maxRounds: 3, maxTopicChars: 2000 } as const;
+/**
+ * What every persona call reads besides its profile and evidence, in characters: the chosen project documents' text,
+ * all of them together, shared equally (`documents`), and a focus group's Documents Library passages (`library`). The
+ * stream bounds the prompts by these; the Focus groups tab's cost line counts them before the start.
+ */
+export const PERSONA_READING_CHARS = { documents: 30_000, library: 12_000 } as const;
+/**
+ * Tool call ids of a focus group's persona answers start with this, then the round (`focus_r2_…`): each answer is a
+ * `consult_personas` call the server makes itself, the persona round's shape (MENTION_TOOL_CALL_PREFIX).
+ */
+export const FOCUS_GROUP_TOOL_CALL_PREFIX = 'focus_';
+/**
+ * A review citation in a persona's answer or the synthesis: `[fb:<feedback_id>]`. The server strips every id outside
+ * the persona's evidence pack (runtime/focus-group.ts) before it is shown or stored; the SPA renders the rest as
+ * chips that open the review. LOCKSTEP with lambda/shared/focus_group_documents.py CITATION.
+ */
+export const FEEDBACK_CITATION = /\[fb:([A-Za-z0-9_-]{1,128})\]/g;
+
+export const focusGroupSchema = z.object({
+  persona_ids: z.array(z.string().min(1).max(MAX_ID_LENGTH))
+    .min(FOCUS_GROUP_LIMITS.minPersonas).max(FOCUS_GROUP_LIMITS.maxPersonas)
+    .refine((ids) => new Set(ids).size === ids.length, 'Each persona takes part once'),
+  rounds: z.number().int().min(1).max(FOCUS_GROUP_LIMITS.maxRounds),
+  documents: z.array(z.object({ document_id: z.string().min(1).max(MAX_ID_LENGTH) }))
+    .min(1).max(MENTION_LIMITS.maxDocuments).optional(),
+  library: libraryMentionsSchema,
+}).strict();
+export type FocusGroup = z.infer<typeof focusGroupSchema>;
+
+/** One point of a synthesis: a sentence, its citations inline. */
+const synthesisPoints = z.array(z.string().max(1000)).max(8);
+export const focusGroupSynthesisSchema = z.object({
+  agreements: synthesisPoints,
+  disagreements: synthesisPoints,
+  open_questions: synthesisPoints,
+});
+export type FocusGroupSynthesis = z.infer<typeof focusGroupSynthesisSchema>;
+
+export const FOCUS_GROUP_STATUSES = ['running', 'finished', 'stopped'] as const;
+/** The `assistant.focus_group` CUSTOM event's value (CUSTOM_EVENTS.focusGroup). */
+export const focusGroupEventSchema = z.object({
+  status: z.enum(FOCUS_GROUP_STATUSES),
+  config: focusGroupSchema,
+  /** The rounds every persona was asked (fewer than `config.rounds` when stopped). */
+  rounds_completed: z.number().int().min(0).max(FOCUS_GROUP_LIMITS.maxRounds),
+  synthesis: focusGroupSynthesisSchema.optional(),
+  /** Every review cited in the answers and the synthesis, each from a pack: the saved document's lineage. */
+  cited_feedback_ids: z.array(z.string().min(1).max(MAX_ID_LENGTH)).max(120),
+  /** Personas the project no longer has; personas without an answer are named in their cards. */
+  missing_persona_ids: z.array(z.string().min(1).max(MAX_ID_LENGTH)).max(FOCUS_GROUP_LIMITS.maxPersonas),
+});
+export type FocusGroupEvent = z.infer<typeof focusGroupEventSchema>;
 
 export const forwardedPropsSchema = z.object({
   page: pageContextSchema,
   /** Personas and documents (project pages only) and library items (any page) mentioned in THIS message. */
   mentions: mentionsSchema.optional(),
+  /** A persona focus group on this message's topic (project pages only; FOCUS_GROUP_LIMITS). */
+  focusGroup: focusGroupSchema.optional(),
   /** Global time-range picker, 0–9999 (0 = all time), default 7. 9999 = MAX_WINDOW_DAYS (pinned in server-tools.test.ts). */
   days: z.number().int().min(ALL_TIME_DAYS).max(9999).optional(),
   dateBasis: z.enum(['imported', 'review']).optional(),

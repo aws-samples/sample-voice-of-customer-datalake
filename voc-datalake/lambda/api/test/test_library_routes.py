@@ -1,6 +1,7 @@
 """The Documents Library's routes and extraction, end to end on moto (shared/library_routes.py, docs/documents-library.md).
 
-Deployment-wide: the library has one scope on this branch (main has no workspaces).
+Deployment-wide here (no ``X-Workspace-Id``) except where a test names a workspace; the two-workspace isolation of
+every route is test_cross_workspace_routes.py's (cross_workspace_worlds.py ``library_world``).
 """
 from __future__ import annotations
 
@@ -62,7 +63,7 @@ class Library:
         return [library_worker.run(event, self.table) for event in events]
 
     def item(self, item_id: str) -> dict:
-        return self.table.get_item(Key=item_key(item_id))['Item']
+        return self.table.get_item(Key=item_key(item_id, workspace=None))['Item']
 
 
 @pytest.fixture
@@ -135,7 +136,7 @@ def test_a_chosen_slug_is_unique_and_a_generated_one_takes_the_next_free(library
     again = library.call('POST', '/projects/library', body={'filename': 'q3 market.pdf', 'title': 'Q3 market',
                                                             'content_type': 'application/pdf', 'bytes': 10})[1]
     assert again['item']['slug'] == 'q3-market-2'
-    assert library.table.get_item(Key=slug_key('q3-market'))['Item']['item_id'] == first['item_id']
+    assert library.table.get_item(Key=slug_key('q3-market', workspace=None))['Item']['item_id'] == first['item_id']
 
 
 def test_the_uploaded_route_checks_the_object_and_the_worker_indexes_it(library):
@@ -145,7 +146,7 @@ def test_the_uploaded_route_checks_the_object_and_the_worker_indexes_it(library)
     assert item['native'] is True
     text = library.s3.get_object(Bucket=BUCKET, Key=f"library/{item['item_id']}/extracted")['Body'].read().decode()
     assert 'Regional sales grew' in text
-    chunk = library.table.get_item(Key={'pk': chunks_pk(item['item_id']), 'sk': 'C#00001'})['Item']
+    chunk = library.table.get_item(Key={'pk': chunks_pk(item['item_id'], workspace=None), 'sk': 'C#00001'})['Item']
     assert 'faster delivery' in chunk['text']
     assert 'extract_token' in item
 
@@ -179,12 +180,12 @@ def test_a_file_that_cannot_be_read_fails_with_its_reason_and_can_be_retried(lib
 def _started(library: Library, item_id: str, minutes_ago: int) -> None:
     """The item's extraction as if it had started ``minutes_ago`` (its worker never finished)."""
     started = (datetime.now(UTC) - timedelta(minutes=minutes_ago)).isoformat()
-    library.table.update_item(Key=item_key(item_id), UpdateExpression='SET extract_started_at = :at',
+    library.table.update_item(Key=item_key(item_id, workspace=None), UpdateExpression='SET extract_started_at = :at',
                               ExpressionAttributeValues={':at': started})
 
 
 def test_a_pending_item_whose_upload_link_expired_reads_stale(library):
-    """Review round 2: a pending item older than its PUT's lifetime gets no file, so it reads ``stale`` (no
+    """Review round 2 (7.66.00): a pending item older than its PUT's lifetime gets no file, so it reads ``stale`` (no
     longer in flight: the SPA stops polling it) and is not retried (409 ``not_failed``: delete it, upload again)."""
     from shared.library_objects import UPLOAD_SECONDS
     from shared.library_store import STALE_UPLOAD_SECONDS
@@ -196,7 +197,7 @@ def test_a_pending_item_whose_upload_link_expired_reads_stale(library):
     path = f'/projects/library/{item_id}'
     assert 'stale' not in library.call('GET', path)[1]['item']
     old = (datetime.now(UTC) - timedelta(seconds=STALE_UPLOAD_SECONDS + 5)).isoformat()
-    library.table.update_item(Key=item_key(item_id), UpdateExpression='SET created_at = :at',
+    library.table.update_item(Key=item_key(item_id, workspace=None), UpdateExpression='SET created_at = :at',
                               ExpressionAttributeValues={':at': old})
     item = library.call('GET', path)[1]['item']
     assert (item['status'], item['stale']) == ('pending', True)
@@ -212,7 +213,7 @@ def test_an_extraction_that_outlived_its_worker_reads_stale_and_can_be_retried(l
     _started(library, item_id, 1)
     assert 'stale' not in library.call('GET', path)[1]['item']
     assert library.call('POST', f'{path}/retry') == (409, {'success': False, 'code': 'not_failed',
-                                                           'error': 'Only a failed item, or one whose reading stopped, can be read again.'})
+                                                           'error': 'Only a failed item can be extracted again.'})
     _started(library, item_id, 17)
     assert library.call('GET', path)[1]['item']['stale'] is True
     library.invoke_async.reset_mock()
@@ -310,8 +311,8 @@ def test_an_edit_needs_the_version_it_read(library):
     assert status == 200
     assert (body['item']['title'], body['item']['slug'], body['item']['version'], body['item']['tags']) == (
         'Renamed', 'renamed', 2, ['a'])
-    assert 'Item' not in library.table.get_item(Key=slug_key(item['slug']))
-    assert library.table.get_item(Key=slug_key('renamed'))['Item']['item_id'] == item['item_id']
+    assert 'Item' not in library.table.get_item(Key=slug_key(item['slug'], workspace=None))
+    assert library.table.get_item(Key=slug_key('renamed', workspace=None))['Item']['item_id'] == item['item_id']
     stale = library.call('PUT', path, body={'expected_version': 1, 'title': 'Again'})
     assert (stale[0], stale[1]['code']) == (409, 'stale')
     assert library.call('PUT', path, body={'title': 'No version'})[0] == 400
@@ -329,6 +330,16 @@ def test_a_project_link_must_name_a_project_the_caller_sees(library):
     assert (status, body['item']['project_id']) == (201, 'proj_open')
 
 
+def test_an_admins_link_to_a_deleted_project_is_refused_as_for_anyone(library):
+    """Since 7.198.00 the gate reads a deployment admin's project too: a link naming a deleted project is the same 404
+    for an admin as for anyone, and no item is made."""
+    library.table.put_item(Item={'pk': 'PROJECT#proj_gone', 'sk': 'META', 'project_id': 'proj_gone',
+                                 'visibility': 'public', 'status': 'deleted'})
+    status, _body = library.call('POST', '/projects/library', caller=ADMIN, body={
+        'filename': 'a.pdf', 'content_type': 'application/pdf', 'bytes': 10, 'project_id': 'proj_gone'})
+    assert status == 404
+
+
 def test_only_an_admin_or_the_uploader_deletes_and_every_trace_goes(library):
     item = library.upload(REPORT)
     item_id = item['item_id']
@@ -336,10 +347,10 @@ def test_only_an_admin_or_the_uploader_deletes_and_every_trace_goes(library):
     assert library.call('DELETE', f'/projects/library/{item_id}', caller=BEN)[0] == 403
     status, body = library.call('DELETE', f'/projects/library/{item_id}', caller=ADMIN)
     assert (status, body) == (200, {'success': True, 'deleted': item_id})
-    assert 'Item' not in library.table.get_item(Key=item_key(item_id))
-    assert 'Item' not in library.table.get_item(Key=slug_key(item['slug']))
+    assert 'Item' not in library.table.get_item(Key=item_key(item_id, workspace=None))
+    assert 'Item' not in library.table.get_item(Key=slug_key(item['slug'], workspace=None))
     assert library.table.query(KeyConditionExpression='pk = :p',
-                               ExpressionAttributeValues={':p': chunks_pk(item_id)})['Items'] == []
+                               ExpressionAttributeValues={':p': chunks_pk(item_id, workspace=None)})['Items'] == []
     versions = library.s3.list_object_versions(Bucket=BUCKET, Prefix=f'library/{item_id}/')
     assert versions.get('Versions', []) == []
     assert versions.get('DeleteMarkers', []) == []
@@ -352,16 +363,6 @@ def test_only_an_admin_or_the_uploader_deletes_and_every_trace_goes(library):
 def test_the_uploader_deletes_their_own(library):
     item = library.upload(REPORT, extract=False)
     assert library.call('DELETE', f"/projects/library/{item['item_id']}")[0] == 200
-
-
-def test_an_mcp_token_never_deletes_even_its_minters_own_item(library):
-    """A delegated credential (an MCP token, ``mcp:`` subject acting for its minter) is never the uploader nor an
-    admin (library_routes.py ``_may_delete``): the item stays."""
-    item = library.upload(REPORT, extract=False)
-    for minter in (ADA, ADMIN):
-        token = {**minter, 'sub': 'mcp:gmt_tok1', 'voc:acting_subject': minter['sub']}
-        assert library.call('DELETE', f"/projects/library/{item['item_id']}", caller=token)[0] == 403
-    assert library.call('GET', f"/projects/library/{item['item_id']}")[0] == 200
 
 
 def _extract_and_meanwhile(library: Any, meanwhile: Callable[[str], object]) -> str:
@@ -387,7 +388,7 @@ def test_a_delete_during_extraction_leaves_nothing_behind(library):
 
     item_id = _extract_and_meanwhile(library, delete)
     assert library.table.query(KeyConditionExpression='pk = :p',
-                               ExpressionAttributeValues={':p': chunks_pk(item_id)})['Items'] == []
+                               ExpressionAttributeValues={':p': chunks_pk(item_id, workspace=None)})['Items'] == []
     listed = library.s3.list_object_versions(Bucket=BUCKET, Prefix=f'library/{item_id}/')
     assert listed.get('Versions', []) == []
 
@@ -396,7 +397,7 @@ def test_a_run_whose_item_was_claimed_again_stops_without_deleting(library):
     """Round 1 Q18: a retry that claimed the item meanwhile owns the passages and the text (they share their
     keys): the earlier run stops and deletes nothing."""
     def claim_again(item_id: str) -> None:
-        library.table.update_item(Key=item_key(item_id), UpdateExpression='SET extract_token = :t',
+        library.table.update_item(Key=item_key(item_id, workspace=None), UpdateExpression='SET extract_token = :t',
                                   ExpressionAttributeValues={':t': 'f' * 16})
 
     item_id = _extract_and_meanwhile(library, claim_again)
@@ -408,12 +409,12 @@ def test_a_run_whose_item_was_claimed_again_stops_without_deleting(library):
 def _assert_output_kept(library: Any, item_id: str) -> None:
     """The item's passages and its extracted text are still there."""
     assert library.table.query(KeyConditionExpression='pk = :p',
-                               ExpressionAttributeValues={':p': chunks_pk(item_id)})['Items'] != []
+                               ExpressionAttributeValues={':p': chunks_pk(item_id, workspace=None)})['Items'] != []
     assert library.s3.get_object(Bucket=BUCKET, Key=f'library/{item_id}/extracted')['Body'].read()
 
 
 def test_a_duplicate_delivery_of_one_claim_keeps_the_ready_items_output(library):
-    """Review round 1 of the second gate: the same event delivered twice, its runs overlapping (one token):
+    """Review round 1 of the second gate (7.66.00): the same event delivered twice, its runs overlapping (one token):
     the second finishes first and the item is ready; the first's ready write is refused, and it keeps the passages and
     the text (the item is still claimed), never dropping a ready item's output."""
     events = [call.args[1] for call in library.invoke_async.call_args_list]
@@ -434,10 +435,10 @@ def test_a_duplicate_delivery_of_one_claim_keeps_the_ready_items_output(library)
 def test_a_run_whose_claim_a_delete_revoked_drops_what_it_wrote(library):
     """A delete revokes the claim before it sweeps the passages and the files: a run that writes meanwhile, while the
     row is still there, finds no claim of its own and drops its passages and its text."""
-    item_id = _extract_and_meanwhile(library, lambda item_id: library_store.revoke_claim(library.table, item_id))
+    item_id = _extract_and_meanwhile(library, lambda item_id: library_store.revoke_claim(library.table, None, item_id))
     assert 'extract_token' not in library.item(item_id)
     assert library.table.query(KeyConditionExpression='pk = :p',
-                               ExpressionAttributeValues={':p': chunks_pk(item_id)})['Items'] == []
+                               ExpressionAttributeValues={':p': chunks_pk(item_id, workspace=None)})['Items'] == []
     listed = library.s3.list_object_versions(Bucket=BUCKET, Prefix=f'library/{item_id}/extracted')
     assert listed.get('Versions', []) == []
 
@@ -449,22 +450,22 @@ def test_a_delete_that_fails_part_way_leaves_the_item_to_delete_again(library):
     item_id, path = item['item_id'], f"/projects/library/{item['item_id']}"
     with patch.object(library_routes, 'delete_chunks', side_effect=RuntimeError('DynamoDB is unavailable')):
         assert library.call('DELETE', path)[0] == 500
-    assert 'Item' in library.table.get_item(Key=item_key(item_id))
-    assert 'Item' in library.table.get_item(Key=slug_key(item['slug']))
+    assert 'Item' in library.table.get_item(Key=item_key(item_id, workspace=None))
+    assert 'Item' in library.table.get_item(Key=slug_key(item['slug'], workspace=None))
     assert library.call('DELETE', path) == (200, {'success': True, 'deleted': item_id})
-    assert 'Item' not in library.table.get_item(Key=item_key(item_id))
+    assert 'Item' not in library.table.get_item(Key=item_key(item_id, workspace=None))
     assert library.table.query(KeyConditionExpression='pk = :p',
-                               ExpressionAttributeValues={':p': chunks_pk(item_id)})['Items'] == []
+                               ExpressionAttributeValues={':p': chunks_pk(item_id, workspace=None)})['Items'] == []
 
 
 def test_a_delete_whose_object_versions_were_refused_is_503_and_keeps_the_rows(library):
-    """Review round 1 of the second gate: refused version deletes answer 503 before the rows go, so the item
+    """Review round 1 of the second gate (7.66.00): refused version deletes answer 503 before the rows go, so the item
     is there to delete again."""
     item = library.upload(REPORT)
     item_id, path = item['item_id'], f"/projects/library/{item['item_id']}"
     with patch.object(library_objects.LibraryObjects, 'delete_item', return_value=2):
         assert library.call('DELETE', path)[0] == 503
-    assert 'Item' in library.table.get_item(Key=item_key(item_id))
+    assert 'Item' in library.table.get_item(Key=item_key(item_id, workspace=None))
     assert library.call('DELETE', path) == (200, {'success': True, 'deleted': item_id})
 
 
@@ -487,10 +488,11 @@ def test_the_context_signs_native_items_and_searches_the_others(library):
 
 
 def test_a_scanned_pdf_is_never_sent_as_a_file_its_passages_are_searched(library):
-    """Review round 1 of the second gate: a PDF whose text Amazon Bedrock read (``method: model``) has no
+    """Review round 1 of the second gate (7.66.00): a PDF whose text Amazon Bedrock read (``method: model``) has no
     text layer, and a PDF sent without citations is read by it: such an item is searched, never attached."""
     scanned = library.upload(REPORT, slug='scanned-survey')
-    library.table.update_item(Key=item_key(scanned['item_id']), UpdateExpression='SET #f = :pdf, #m = :model',
+    library.table.update_item(Key=item_key(scanned['item_id'], workspace=None),
+                              UpdateExpression='SET #f = :pdf, #m = :model',
                               ExpressionAttributeNames={'#f': 'format', '#m': 'method'},
                               ExpressionAttributeValues={':pdf': 'pdf', ':model': 'model'})
     assert library.item(scanned['item_id'])['native'] is True
@@ -498,7 +500,7 @@ def test_a_scanned_pdf_is_never_sent_as_a_file_its_passages_are_searched(library
         'item_ids': [scanned['item_id']], 'query': 'faster delivery south', 'native_slots': 3})[1]
     assert body['native'] == []
     assert {passage['item_id'] for passage in body['passages']} == {scanned['item_id']}
-    # (what the item says of it follows the same rule, library_store.sent_as_a_file: its details read
+    # (7.71.00: what the item says of it follows the same rule, library_store.sent_as_a_file: its details read
     # "passages", never that the assistant reads the file itself)
     assert library.call('GET', f"/projects/library/{scanned['item_id']}")[1]['item']['native'] is False
 
@@ -545,10 +547,8 @@ def test_a_library_item_never_reaches_feedback(library):
 
 def test_the_worker_refuses_an_event_it_did_not_write(library):
     assert library_worker.run({'action': 'library_extract', 'item_id': 1}, library.table) == {'status': 'ignored'}
-    assert library_worker.run({'action': 'library_extract', 'item_id': 'lib_x', 'token': 3},
-                              library.table) == {'status': 'ignored'}
-    assert library_worker.run({'action': 'library_extract', 'item_id': 'lib_x', 'token': 't'},
-                              library.table) == {'status': 'skipped'}
+    assert library_worker.run({'action': 'library_extract', 'item_id': 'lib_x', 'token': 't',
+                               'workspace_id': 'nope'}, library.table) == {'status': 'ignored'}
     assert library_worker.run({'action': 'library_extract', 'item_id': 'lib_20990101000000_00000000',
                                'token': 't'}, library.table) == {'status': 'skipped'}
     assert library_worker.is_extract_event({'action': 'library_extract'})

@@ -40,6 +40,7 @@ from shared.indexes import PROJECTS_BY_TYPE_INDEX
 from shared.logging import logger
 from shared.memory_policy import parse_datetime
 from shared.project_access import Caller
+from shared.project_keys import PROJECT_TYPE_PK
 
 #: An org layer with new reviews since it was built is rebuilt after this long.
 ORG_MAX_AGE: Final = timedelta(hours=3)
@@ -120,7 +121,8 @@ def org_layer(tables: Tables, scope: CategoryScope, now: datetime, marker: str) 
     alerts = [c for c in cards if c.kind.startswith(ALERT_PREFIX)]
     grounding = build_grounding(query='customer feedback trends, risks and opportunities this week',
                                 policy=POLICY_SHARED, aggregates_table=tables.aggregates,
-                                memory_table=tables.memory, scope=scope)
+                                memory_table=tables.memory, scope=scope,
+                                workspace=None)  # deployment: the briefing is the deployment's until 3h-S10
     words = write_org([c for c in cards if not c.kind.startswith(ALERT_PREFIX)], grounding.text, key['sk'])
     org = OrgLayer(alerts + words.cards + within_scope(words.extra, scope), words.summary, words.model_calls)
     tables.aggregates.put_item(Item=to_dynamo({
@@ -136,7 +138,7 @@ def my_project_names(projects_table: Any, sub: str) -> list[str]:
     if projects_table is None:
         return []
     page = projects_table.query(
-        IndexName=PROJECTS_BY_TYPE_INDEX, KeyConditionExpression=Key('gsi1pk').eq('TYPE#PROJECT'),
+        IndexName=PROJECTS_BY_TYPE_INDEX, KeyConditionExpression=Key('gsi1pk').eq(PROJECT_TYPE_PK),
         ScanIndexForward=False, Limit=MAX_PROJECT_ROWS,
         ProjectionExpression='#name, owner_sub, members', ExpressionAttributeNames={'#name': 'name'},
     )
@@ -160,7 +162,8 @@ def _write_for_reader(tables: Tables, reader: Reader, scope: CategoryScope, card
     instructions = str(settings['instructions'])
     grounding = build_grounding(query=instructions or 'what matters in customer feedback today',
                                 policy=POLICY_PRIVATE, aggregates_table=tables.aggregates,
-                                memory_table=tables.memory, caller_sub=reader.sub, scope=scope)
+                                memory_table=tables.memory, caller_sub=reader.sub, scope=scope,
+                                workspace=None)  # deployment: the briefing is the deployment's until 3h-S10
     return write_personal(PersonalInput(
         cards=cards, grounding_text=grounding.text, instructions=instructions, language=str(settings['language']),
         projects=my_project_names(tables.projects, reader.sub), day=day,
@@ -217,7 +220,7 @@ def build_for_user(tables: Tables, request: BuildRequest, now: datetime) -> dict
         notify_brief(request.sub, day, store.STATUS_FAILED)
         return {'outcome': 'reader_gone', 'model_calls': 0, 'cards': 0}
     scope = scope_for_caller(Caller(subject=reader.sub, is_admin=reader.is_admin, username=reader.username),
-                             tables.aggregates)
+                             tables.aggregates, workspace=None)  # deployment: the brief is the deployment's
     marker = store.feedback_marker(tables.aggregates, now)
     org = org_layer(tables, scope, now, marker)
     words = _write_for_reader(tables, reader, scope, org.cards + _personal_cards(tables, reader, scope, now),

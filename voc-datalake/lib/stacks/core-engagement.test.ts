@@ -17,11 +17,14 @@
  */
 import { beforeAll, describe, expect, it } from 'vitest';
 import { Match, type Template } from 'aws-cdk-lib/assertions';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { z } from 'zod';
 
 import { EncryptedTableShape, synthCoreTemplate } from '../test-support/core-stack-fixture';
 import { SYNTH_TIMEOUT_MS } from '../test-support/synth-app';
 import { itemAt } from '../test-support/guards';
+import { SLUG_GUARD_READ_CONDITION, WORKSPACE_STATUS_READ_CONDITION } from '../test-support/iam-statements';
 import { byCodeUnit } from '../utils/compare';
 
 const EMAIL_FROM = 'noreply@voc.example.com';
@@ -210,7 +213,7 @@ describe('board user pool', () => {
       Environment: z.object({ Variables: z.record(z.string(), z.unknown()) }),
     }) }).parse(fns[0]?.[1]).Properties;
     expect([fn.Handler, fn.Runtime, fn.Architectures, fn.MemorySize]).toStrictEqual([handler, 'python3.15', ['arm64'], 256]);
-    expect(Object.keys(fn.Environment.Variables).sort(byCodeUnit)).toStrictEqual(['FRONTEND_URL', 'LOG_LEVEL', 'PARTICIPANTS_TABLE', 'PROJECTS_TABLE']);
+    expect(Object.keys(fn.Environment.Variables).sort(byCodeUnit)).toStrictEqual(['FRONTEND_URL', 'LOG_LEVEL', 'PARTICIPANTS_TABLE', 'PROJECTS_TABLE', 'WORKSPACES_TABLE']);
   });
 
   it('the custom-message trigger links to the SPA origin', () => {
@@ -219,21 +222,32 @@ describe('board user pool', () => {
     expect(JSON.stringify(fn?.[1])).toMatch(/"FRONTEND_URL":\{"Fn::Join":\["",\["https:\/\/",\{"Fn::GetAtt":\["FrontendDistribution/);
   });
 
-  it('the pre-sign-up trigger may read participants + projects items (review links), decrypt and write its own logs — nothing else', () => {
+  it('the pre-sign-up trigger may read the settings rows, review links\' rows, a slug\'s guard and a workspace\'s status only, decrypt and write its own logs — nothing else', () => {
     const policy = Object.entries(coreWithBoard().findResources('AWS::IAM::Policy'))
       .find(([id]) => id.startsWith('BoardPreSignUpLambdaServiceRoleDefaultPolicy'));
     const statements = z.object({ Properties: z.object({ PolicyDocument: z.object({ Statement: z.array(z.object({
-      Action: z.union([z.string(), z.array(z.string())]), Resource: z.unknown(),
+      Action: z.union([z.string(), z.array(z.string())]), Resource: z.unknown(), Condition: z.unknown().optional(),
     })) }) }) }).parse(policy?.[1]).Properties.PolicyDocument.Statement;
-    expect(statements.map((s) => [s.Action, JSON.stringify(s.Resource)])).toStrictEqual([
-      ['dynamodb:GetItem', JSON.stringify([
-        { 'Fn::GetAtt': [tableNamed(coreWithBoard(), 'voc-participants').id, 'Arn'] },
-        { 'Fn::GetAtt': [tableNamed(coreWithBoard(), 'voc-projects').id, 'Arn'] },
-      ])],
-      ['kms:Decrypt', JSON.stringify({ 'Fn::GetAtt': [onlyKmsKeyId(coreWithBoard()), 'Arn'] })],
+    expect(statements.map((s) => [s.Action, JSON.stringify(s.Resource), s.Condition ?? null])).toStrictEqual([
+      ['dynamodb:GetItem', JSON.stringify({ 'Fn::GetAtt': [tableNamed(coreWithBoard(), 'voc-participants').id, 'Arn'] }),
+        { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['SETTINGS', `WS#ws_${'?'.repeat(26)}#SETTINGS`] } }],
+      ['dynamodb:GetItem', JSON.stringify({ 'Fn::GetAtt': [tableNamed(coreWithBoard(), 'voc-projects').id, 'Arn'] }),
+        { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['DOCSHARE#shr_*', 'WS#ws_*#DOCSHARE#shr_*'] } }],
+      ['dynamodb:GetItem', JSON.stringify({ 'Fn::GetAtt': [tableNamed(coreWithBoard(), 'voc-workspaces').id, 'Arn'] }),
+        WORKSPACE_STATUS_READ_CONDITION],
+      ['dynamodb:GetItem', JSON.stringify({ 'Fn::GetAtt': [tableNamed(coreWithBoard(), 'voc-workspaces').id, 'Arn'] }),
+        SLUG_GUARD_READ_CONDITION],
+      ['kms:Decrypt', JSON.stringify({ 'Fn::GetAtt': [onlyKmsKeyId(coreWithBoard()), 'Arn'] }), null],
       [['logs:CreateLogStream', 'logs:PutLogEvents'],
-        JSON.stringify({ 'Fn::GetAtt': [onlyLogGroupId(coreWithBoard(), 'BoardPreSignUpLambdaLogs'), 'Arn'] })],
+        JSON.stringify({ 'Fn::GetAtt': [onlyLogGroupId(coreWithBoard(), 'BoardPreSignUpLambdaLogs'), 'Arn'] }), null],
     ]);
+  });
+
+  it("grants the slug guard's attributes the trigger projects (LOCKSTEP with board_triggers.py SLUG_GUARD_ATTRIBUTES)", () => {
+    const declared = /^SLUG_GUARD_ATTRIBUTES: Final = \(([^)]*)\)/m
+      .exec(readFileSync(join(__dirname, '..', '..', 'lambda', 'auth', 'board_triggers.py'), 'utf-8'))?.[1] ?? '';
+    expect([...declared.matchAll(/'(\w+)'/g)].map((match) => match[1]))
+      .toStrictEqual(['pk', 'sk', 'workspace_id', 'deleted_at']);
   });
 
   it('is exported as BoardUserPoolId / BoardUserPoolClientId', () => {

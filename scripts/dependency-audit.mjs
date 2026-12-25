@@ -14,10 +14,13 @@
  *   Development tree (the rest): critical fails; high is reported only. Dev tools (vite, eslint, vitest)
  *   never ship to a Lambda or to the SPA bundle, so a high one should not block unrelated pull requests,
  *   but a critical one runs on every contributor's machine and in CI.
- * - Python, each Lambda layer's requirements.txt: pip resolves it the way the layer build would (Lambda
- *   target: manylinux2014 / manylinux_2_28 aarch64, CPython 3.15, wheels only) into exact pins, then `pip-audit` checks
- *   those pins against the PyPI advisory database. Any known vulnerability fails: pip-audit reports no
- *   severity. requirements-dev.txt (test and lint tools, resolved for this host) is reported only.
+ * - Python, each file in PIP_TARGETS: pip resolves it the way its build would into exact pins, then `pip-audit`
+ *   checks those pins against the PyPI advisory database. Any known vulnerability fails: pip-audit reports no
+ *   severity. The targets: each Lambda layer's requirements.txt (Lambda target: manylinux_2_28_aarch64 or
+ *   manylinux2014_aarch64, CPython 3.15, wheels only); the engineering images' code knowledge base pins
+ *   (templates/orchestration/images/common/kb/requirements.txt), once for each interpreter the images install them
+ *   for (CPython 3.11 and 3.12, arm64, hashed, wheels only and --no-deps, as install-kb.sh does); and
+ *   requirements-dev.txt (test and lint tools, resolved for this host), reported only.
  * - The reviewed-ignore file (.github/dependency-audit-ignore.json): every entry needs an advisory id,
  *   the package, a reason and an expiry date at most MAX_IGNORE_DAYS ahead. A malformed or expired entry
  *   fails; an entry that matched nothing is reported so it can be deleted. See docs/dependencies.md.
@@ -28,7 +31,7 @@
  * proves nothing about unreported flaws or malicious releases (Dependabot's cooldown and the license gate
  * are separate controls). Python resolution happens at audit time: an open range (`>=`) is audited at the
  * newest version pip picks today, which is what a fresh layer build installs, not what a past deploy
- * shipped. The Lambda target is emulated by pip's --platform flags, not by the build container.
+ * shipped. The Lambda and image targets are emulated by pip's --platform flags, not by the build containers.
  *
  * Usage: node scripts/dependency-audit.mjs [--skip-npm] [--skip-pip]
  *   PIP_AUDIT    pip-audit executable (default `pip-audit`; the workflow pins and installs it)
@@ -51,17 +54,41 @@ export const NPM_DIRS = [
   'voc-datalake/lambda/stream',
   'tools/kiro-acp-bridge',
 ]
-// python3.15 runs on Amazon Linux 2023 (glibc 2.34): manylinux_2_28 wheels load there, and lxml ships its cp315
-// aarch64 wheel only as manylinux_2_28.
+/**
+ * The Lambda target (Python 3.15 on Amazon Linux 2023, arm64). pip expands no PEP 600 tag to the older ones, so both
+ * are named: lxml tags its cp315 aarch64 wheels manylinux_2_26 and _2_28 only, pydantic-core and cffi manylinux2014 only.
+ */
 const LAMBDA_TARGET = [
-  '--platform', 'manylinux2014_aarch64', '--platform', 'manylinux_2_28_aarch64',
+  '--platform', 'manylinux_2_28_aarch64', '--platform', 'manylinux2014_aarch64',
   '--python-version', '3.15', '--implementation', 'cp', '--only-binary=:all:',
 ]
+/**
+ * The engineering images' code knowledge base pins (templates/orchestration/images/common/kb/requirements.txt), for the
+ * interpreters the images install them for: the system python3 of the Debian bookworm images (CPython 3.11) and of the
+ * java image on Ubuntu noble (3.12), arm64. Hashed and wheels only, as install-kb.sh installs them.
+ */
+const KB_IMAGE_TARGETS = ['3.11', '3.12'].map((version) => [
+  '--platform', 'manylinux2014_aarch64', '--platform', 'manylinux_2_17_aarch64',
+  '--python-version', version, '--implementation', 'cp', '--only-binary=:all:', '--no-deps', '--require-hashes',
+])
 export const PIP_TARGETS = [
-  ...['email-intake-deps', 'ingestion-deps', 'processing-deps', 'signing-deps'].map((layer) => ({
+  ...['bedrock-sdk-deps', 'email-intake-deps', 'engineering-ci-deps', 'ingestion-deps', 'processing-deps',
+    'signing-deps'].map((layer) => ({
     file: `voc-datalake/lambda/layers/${layer}/requirements.txt`,
     gating: true,
     resolveArgs: LAMBDA_TARGET,
+  })),
+  // voc-engineering-cache's image (engineering-cache/Dockerfile): Lambda's Python 3.15 arm64 base image (glibc 2.34, so
+  // its manylinux_2_34 wheels, cryptography's included), every pin hashed and installed with --no-deps.
+  {
+    file: 'voc-datalake/engineering-cache/requirements.txt',
+    gating: true,
+    resolveArgs: ['--platform', 'manylinux_2_34_aarch64', ...LAMBDA_TARGET, '--no-deps', '--require-hashes'],
+  },
+  ...KB_IMAGE_TARGETS.map((resolveArgs) => ({
+    file: 'voc-datalake/templates/orchestration/images/common/kb/requirements.txt',
+    gating: true,
+    resolveArgs,
   })),
   { file: 'voc-datalake/requirements-dev.txt', gating: false, resolveArgs: [] },
 ]

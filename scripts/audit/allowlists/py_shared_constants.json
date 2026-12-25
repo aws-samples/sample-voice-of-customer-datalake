@@ -1,16 +1,92 @@
 {
   "entries": [
     {
-      "key": "_B64URL_SEGMENT|_SOURCE_NAME::*",
-      "reason": "the base64url alphabet of a JWT segment (RFC 4648 section 5) and the characters an S3 import source folder name keeps; equal by coincidence, and the folder rule may change without the alphabet changing"
+      "key": "MESSAGE_GATED_CODES|RETENTION_CODES::lambda/engineering/runtime/harness/converse_loop.py,lambda/shared/model_fallback.py",
+      "reason": "(7.614.00) the same two Bedrock error codes by coincidence of the API, two rules that move apart: shared/model_fallback.py's are the codes whose message decides a model's unavailability (the platform's capacity fallback), the harness's RETENTION_CODES the ones whose message names the account's data retention (Fable's refusal, then Opus); the harness ships in the engineering images without shared/ (test_engineering_images.py SHIPPED_SHARED), so it could not import the other anyway"
     },
     {
-      "key": "ACCESS_SK_PREFIX|SUBSCRIBER_SK_PREFIX|USER_PK_PREFIX::*",
-      "reason": "three unrelated keys that happen to start with the user namespace: a conversations partition, a briefing subscriber row and a category-access row"
+      "key": "DENIED_CODES|_ACCESS_DENIED::*",
+      "reason": "the engineering workspace store's S3 refusals it reads as missing (engineering/workspace/store.py) and the workspace layer's own (shared/ws_repo.py, private to the layer): the same two AWS codes by coincidence of the API, two modules whose rules move apart (7.35.00 merge of voc-autonomous)"
+    },
+    {
+      "key": "_NOT_WORD|_PUNCTUATION_RE::*",
+      "reason": "the broker's prose check (engineering/connectors/write_policy.py) and the prototype feedback's folding of pin texts (shared/prototype_feedback.py): the same character class, unrelated rules (7.35.00 merge)"
+    },
+    {
+      "key": "ACTIVE::lambda/engineering/connectors/hosts.py,lambda/shared/workspace_ids.py",
+      "reason": "a repository host's branch-protection state (engineering/connectors/hosts.py) and a workspace's status (shared/workspace_ids.py): equal words, separate lifecycles (7.35.00 merge)"
+    },
+    {
+      "key": "CONNECTION_ID|CONNECTION_ID_RE::lambda/engineering/connectors/connections.py,lambda/shared/agents_store.py",
+      "reason": "a repository connection's id, the connections store's rule and an engineering agent's setting checked by shared/agents_store.py (7.47.00), which the agents' heartbeat imports and which cannot import engineering/ (its bundle is agents/ and shared/); held equal by shared/test/test_engineering_agent_runs.py"
+    },
+    {
+      "key": "CONNECTION_ROW_PREFIX|ROW_PREFIX::lambda/engineering/connectors/connections.py,lambda/shared/engineering_agent_runs.py",
+      "reason": "a connection row's sort key prefix: the connections store writes it, the shared run-start builder reads it for the agents' heartbeat, which ships without engineering/ (7.47.00); the plan's lockstep pin, shared/test/test_engineering_agent_runs.py"
+    },
+    {
+      "key": "APP_ROW|APP_ROW_PREFIX::lambda/engineering/connectors/github_apps.py,lambda/jobs/workspace_delete/sweeps.py",
+      "reason": "a GitHub App row's sort key prefix in CONNECTIONS#{ws}: the engineering module writes it, the workspace delete's engineering_agents sweep reads it to find the App credentials to delete (7.509.00, 3g3-c part 4); the delete job ships without engineering/ (WORKER_TREE_ASSET_EXCLUDES); held equal by jobs/workspace_delete/test/test_engineering_agents_sweep.py"
+    },
+    {
+      "key": "APP_PARAMETERS::lambda/engineering/connectors/connections.py,lambda/jobs/workspace_delete/sweeps.py",
+      "reason": "the GitHub Apps' SSM path under the connections' prefix: the engineering module writes the parameters, the workspace delete's engineering_agents sweep deletes the ones the scope's App rows name (7.509.00, 3g3-c part 4); the delete job ships without engineering/ (WORKER_TREE_ASSET_EXCLUDES); held equal, with the names built from it, by jobs/workspace_delete/test/test_engineering_agents_sweep.py"
+    },
+    {
+      "key": "ENGINEERING_OBJECTS|OBJECTS_ENTITY::lambda/jobs/workspace_delete/sweeps.py,lambda/jobs/workspace_export/engineering.py",
+      "reason": "the same word for two things: the delete job's count of the engineering objects it deleted (sweeps.py, 3g3-c part 3) and the export's entity, phase and zip folder for the objects it copies (workspace_export/engineering.py, 7.509.00); two jobs whose bundles do not ship each other's module, and names that may move apart"
+    },
+    {
+      "key": "GITHUB_WRITERS|TRUSTED_ASSOCIATIONS::lambda/agents/heartbeat/issues.py,lambda/engineering/connectors/reactions.py",
+      "reason": "GitHub's author associations of a repository's maintainers: the reactions read's trust filter (engineering/) and the github_issue trigger's trusted authors (the heartbeat, which ships without engineering/, 7.47.00); GitHub's own fixed list"
+    },
+    {
+      "key": "_CROCKFORD::lambda/engineering/bus/publish.py,lambda/shared/engineering_agent_runs.py,lambda/shared/platform_workspaces.py",
+      "reason": "Crockford base32, the ULID alphabet, in the bus's message ids, the platform's workspace ids and an engineering run's id the agents' heartbeat mints (7.47.00): a fixed standard each module spells privately; the bus ships in the engineering functions without the platform module (7.35.00 merge), and the heartbeat ships without engineering/ (its bundle is agents/ and shared/)"
+    },
+    {
+      "key": "ACCESS_SK_PREFIX|SUBSCRIBER_SK_PREFIX|USER_PARTITION_PREFIX::*",
+      "reason": "four unrelated keys that happen to start with the user namespace: a conversations partition, a briefing subscriber row, a category-access row and a member's voc-workspaces inverse row (the workspace layer builds it to delete it, shared/ws_repo.py WorkspaceControlRows)"
+    },
+    {
+      "key": "COMPLETED::lambda/shared/assist_jobs.py,lambda/shared/workspace_deletes.py",
+      "reason": "assist jobs and workspace deletes are separate job kinds with their own lifecycles; equal status words are not one contract"
+    },
+    {
+      "key": "FAILED::lambda/shared/assist_jobs.py,lambda/shared/workspace_deletes.py",
+      "reason": "assist jobs and workspace deletes are separate job kinds with their own lifecycles"
+    },
+    {
+      "key": "RUNNING::lambda/shared/assist_jobs.py,lambda/shared/workspace_deletes.py",
+      "reason": "assist jobs and workspace deletes are separate job kinds with their own lifecycles"
+    },
+    {
+      "key": "STEP_PREFIX|STEP_SK_PREFIX::*",
+      "reason": "two tables' sort-key prefixes that read alike: an engineering run's flow step rows in voc-engineering (engineering/flow/record.py) and an agent plan's steps in voc-agents (shared/plans_store.py); different rows, different meanings, never one key space"
+    },
+    {
+      "key": "MEMORY_MODES|SCOPE_NAMES::*",
+      "reason": "an engineering flow's memory step modes (shared/workflow_engineering.py) and the MCP OAuth scopes: both read and write by coincidence, different meanings"
+    },
+    {
+      "key": "ALIASES|GATE_PACK_ALIASES::*",
+      "reason": "the two-language gate pack ids a stored flow may still name (7.50.00) in the gate's packs (engineering/quality_gate/packs.py, which the agents' images ship without shared/) and in the workflow editor's rules (shared/workflow_engineering.py, which cannot import the engineering package); quality_gate/test/test_language_packs.py holds the two equal"
+    },
+    {
+      "key": "BUNDLE_SCHEMA|SCHEMA::*",
+      "reason": "the orchestration bundle's schema id, read by its two readers: shared/engineering_templates.py (the agents API, which ships without the engineering package) and engineering/orchestration/bundle.py (the harness's, which the agents' images ship without shared/); orchestration/test/test_orchestration_compile.py holds both to the compiled bundle's"
+    },
+    {
+      "key": "REVIEWER_KEYS|REVIEWER_SETTINGS::*",
+      "reason": "the quality gate's own reviewer settings (engineering/quality_gate/gate.py) and the workflow editor's copy (shared/workflow_engineering.py): shared/ ships in the agents API without the engineering package (only with the engineering agents, on by default, off with -c engineeringAgents=false), so it cannot import the gate's; engineering/test/test_workflow_lockstep.py holds the two equal"
+    },
+    {
+      "key": "_NAME|_REVIEWER_NAME::*",
+      "reason": "the quality gate's reviewer name shape and the workflow editor's copy: shared/ cannot import the engineering package (see REVIEWER_KEYS|REVIEWER_SETTINGS); test_workflow_lockstep.py's pairwise test holds the editor to the gate"
     },
     {
       "key": "BEDROCK_MODEL_ID|_SONNET55::*",
-      "reason": "the platform's last-resort default model and the name of one allowlisted model; the default moves without the alias table moving"
+      "reason": "the platform's last-resort default model (shared/aws.py) and the name of one allowlisted model (shared/model_config.py): the default moves without the alias table moving"
     },
     {
       "key": "OPEN_ROW_SESSION_SK_PREFIX|ROW_SK_PREFIX::*",
@@ -25,8 +101,8 @@
       "reason": "a memory extraction cursor (voc-memory) and a ballot session row (voc-aggregates): different tables, same word"
     },
     {
-      "key": "PROMPT_VERSION|SERVER_VERSION::*",
-      "reason": "the categorization prompt's version and the MCP server's advertised version; both 1.0.0 by coincidence"
+      "key": "PROMPT_VERSION|REVISE_PROMPT_VERSION|SERVER_VERSION::*",
+      "reason": "the feature-request enrichment prompt's version, the Revise from comments prompt's version and the MCP server's advertised version; each bumps on its own, all 1.0.0 by coincidence"
     },
     {
       "key": "DATA_SOURCE_KEY|FEATURE_REQUESTS_SOURCE::*",
@@ -69,16 +145,84 @@
       "reason": "erasure jobs and category-reprocess jobs are separate job kinds with their own lifecycles"
     },
     {
-      "key": "SURFACE::lambda/briefing/writer.py,lambda/email_intake/model_calls.py,lambda/shared/forms_v2_draft.py",
-      "reason": "each feature's own model-surface choice (all three the utility surface today, the feedback form's AI draft since 7.04.00); one may move without the others"
+      "key": "SURFACE::lambda/briefing/writer.py,lambda/email_intake/model_calls.py,lambda/shared/forms_v2_draft.py,lambda/shared/forms_v2_report_ai.py",
+      "reason": "each feature's own model-surface choice (all four the utility surface today: the feedback form's AI draft since 7.55.00, a form report's AI summary since 7.63.00); one may move without the others"
+    },
+    {
+      "key": "WORKSPACE_SLUG|WORKSPACE_SLUG_RE::lambda/auth/board_triggers.py,lambda/shared/workspace_ids.py",
+      "reason": "the board pool's trigger bundle (lib/stacks/core-board-auth.ts BOARD_TRIGGER_FILES) ships auth/board_triggers.py without workspace_ids.py, so the trigger spells the slug rule a sign-up's board_workspace is checked by (7.513.00); workspace_ids.py keeps the one home, and lambda/auth/test/test_board_triggers_board_workspace.py test_the_bundles_slug_rule_is_the_workspaces pins the two rules equal"
+    },
+    {
+      "key": "PLATFORM_SLUGS::lambda/auth/board_triggers.py,lambda/shared/workspace_ids.py",
+      "reason": "the board pool's trigger bundle (lib/stacks/core-board-auth.ts BOARD_TRIGGER_FILES) ships auth/board_triggers.py without workspace_ids.py, so the trigger spells the slug rule a sign-up's board_workspace is checked by (7.513.00); workspace_ids.py keeps the one home, and lambda/auth/test/test_board_triggers_board_workspace.py test_the_bundles_slug_rule_is_the_workspaces pins the two rules equal"
+    },
+    {
+      "key": "ROUTE_WORKSPACE_FIELD|WORKSPACE_FIELD::lambda/shared/review_share_audience.py,lambda/shared/workspace_ids.py",
+      "reason": "the board pool's trigger bundle (lib/stacks/core-board-auth.ts BOARD_TRIGGER_FILES) ships review_share_audience.py without workspace_ids.py, so the stdlib module spells the routing row's field itself; workspace_ids.py keeps the one home (ws_repo.py re-exports it, the log tag of shared/system_log_scope.py imports it), and lambda/shared/test/test_document_share_workspace.py pins the routing rows the layer writes to what review_share_audience.py reads"
+    },
+    {
+      "key": "ENDED|TASK_ENDED::lambda/engineering/flow/conductor.py,lambda/engineering/runtime/harness/waiting.py",
+      "reason": "a board task's ended states (board/model.py FINAL) as the coordinator's wait reads them (runtime/harness/waiting.py, 7.54.00): the harness ships in the engineering images without engineering/flow or engineering/board (test_engineering_images.py SHIPPED), so it keeps its own copy; test_engineering_coordinator_wait.py holds it to the board's FINAL"
+    },
+    {
+      "key": "EFFORT_LEVELS|_EVERY_EFFORT::lambda/engineering/runtime/harness/effort.py,lambda/shared/model_config.py",
+      "reason": "Claude's effort levels (7.607.00): shared/model_config.py keeps the one home for the platform's model rows; the harness's effort.py ships in the engineering images without shared/model_config.py (test_engineering_images.py SHIPPED_SHARED), so the harness's --effort choices and a skill's effort check keep their own copy; test_engineering_card_effort.py test_the_harnesss_levels_are_the_platforms holds it to _EVERY_EFFORT and to the agent card schema's enum"
+    },
+    {
+      "key": "REFUSALS|REFUSAL_STOP_REASONS::lambda/engineering/runtime/harness/converse_loop.py,lambda/shared/product_extract_model.py",
+      "reason": "the stop reasons that are a model declining (7.607.00): shared/product_extract_model.py keeps the one home for the product extract; the harness's Converse loop runs in the engineering images, which ship without shared/product_extract_model.py (test_engineering_images.py SHIPPED_SHARED), so it keeps its own copy; test_engineering_model_fallback.py test_the_harnesss_refusals_are_the_product_extracts holds the two equal"
+    },
+    {
+      "key": "PENDING::lambda/engineering/run_requests.py,lambda/shared/assist_jobs.py",
+      "reason": "an engineering run request waiting for an administrator (engineering/run_requests.py, 7.53.00) and an assist job its worker has not claimed yet (shared/assist_jobs.py, voc-jobs): the same word for two lifecycles whose states move apart (a request is confirmed, declined or expired; a job runs, then completes or fails)"
+    },
+    {
+      "key": "FORM_LOOKUP_PREFIX|_FORM_PREFIX::lambda/api/feedback_form_handler.py,lambda/shared/trial_pause.py,lambda/shared/ws_repo.py",
+      "reason": "the same text in two key spaces: a form's own row in its forms partition (FORM#{id}, which the handler's list and a trial's pause, shared/trial_pause.py 7.71.00, read with begins_with) and a workspace form's public-id lookup row in voc-workspaces (ws_repo.py); a change to one must not move the other"
     },
     {
       "key": "FORM_LOCALES|LANGUAGES::lambda/shared/briefing_prefs.py,lambda/shared/forms_v2.py",
-      "reason": "the app's nine locales, held twice on purpose: forms_v2.py imports nothing but the standard library and two pure shared modules (pinned by test_forms_v2.py), and test_forms_v2.py and test_feedback_form_handler.py hold FORM_LOCALES to frontend/public/locales and supportedLanguages"
+      "reason": "the app's nine locales, held twice on purpose: forms_v2.py imports nothing but the standard library and two pure shared modules (portable to main as is, pinned by test_forms_v2.py), and test_forms_v2.py and test_feedback_form_handler.py hold FORM_LOCALES to frontend/public/locales and supportedLanguages"
     },
     {
-      "key": "FEEDBACK_FORM_SOURCE|FORM_DELETE_KIND::lambda/api/feedback_form_handler.py,lambda/shared/feedback_form_raw.py",
-      "reason": "the same word in two vocabularies: the source id every form response is filed under (feedback_form_raw.py, stored on every item) and the kind of a form's AUDIT#delete row (shared/delete_audit.py kinds: persona, document, feedback_form...); one may change without the other"
+      "key": "FEEDBACK_FORM_SOURCE|FORM_DELETE_KIND::lambda/api/feedback_form_handler.py,lambda/shared/app_feedback_tag.py",
+      "reason": "the same word in two vocabularies: the source id every form response is filed under (shared/app_feedback_tag.py since 7.66.00, which reserves the voc_app tag to it; ingest_schemas.py and feedback_form_raw.py import it; stored on every item) and the kind of a deployment form's AUDIT#delete row (shared/delete_audit.py kinds: persona, document, feedback_form...); one may change without the other"
+    },
+    {
+      "key": "MICRO_CREDITS::lambda/engineering/runtime/interface.py,lambda/engineering/runtime/unit_runner.py",
+      "reason": "a Kiro session's credits count on its tokens per model (7.58.00): the runtime's rule (engineering/runtime/interface.py) and the unit runner's, which ships alone in the agent image and imports nothing of the repository; held equal by engineering/runtime/test/test_engineering_kiro_credits.py"
+    },
+    {
+      "key": "SLUG_PARTITION_PREFIX|SLUG_SK_PREFIX::lambda/shared/library_keys.py,lambda/shared/ws_repo.py",
+      "reason": "a Documents Library item's slug guard, a sort key inside one library partition of voc-projects (shared/library_keys.py, 7.62.00), and a workspace's slug guard, a partition of voc-workspaces (shared/ws_repo.py): the same word in two tables, separate keys and lifecycles"
+    },
+    {
+      "key": "FEEDBACK_BY_DATE_POSITION|INDEX_ATTRIBUTES|LISTING_KEYS::lambda/jobs/retention/boards.py,lambda/jobs/retention/registries.py,lambda/shared/indexes.py",
+      "reason": "what the retention worker's IAM lets its registries check read of voc-projects' gsi1-by-type (jobs/retention/registries.py, 7.93.00; held to lib/stacks/retention-worker.ts PROJECTS_INDEX_ATTRIBUTES by a test), what it lets a workspace's own erasure read of voc-feature-requests' listing (jobs/retention/boards.py LISTING_KEYS, 7.506.00; held to lib/stacks/retention-board-grants.ts BOARD_LISTING_ATTRIBUTES), and a voc-feedback row's key and gsi1-by-date position, the workspace export's resume key and the reprocess day walk's cursor (shared/indexes.py FEEDBACK_BY_DATE_POSITION, 7.94.00): the three tables name their keys and gsi1's alike, three tables and three rules that move apart"
+    },
+    {
+      "key": "MODES|TRIES_AGAIN::lambda/engineering/runtime/restart.py,lambda/engineering/runtime/run_signals.py",
+      "reason": "the same two words in two vocabularies: how a person starts a child run of an ended run (engineering/runtime/restart.py MODES, 7.51.00: a Resume inherits its done steps, a Restart starts over) and the two agent signals a task that ended needing a person answers with ENDED_AT_A_PERSON (engineering/runtime/run_signals.py TRIES_AGAIN, 7.104.00; a subset of AGENT_SIGNALS); a run's restart modes and an agent's signals move apart"
+    },
+    {
+      "key": "WHITESPACE_RE|_SPACE::*",
+      "reason": "a run of whitespace, folded in shared/text_clip.py and in codekb's parse (index/parse.py): codekb is copied alone into the engineering images (templates/orchestration/images/*/Dockerfile), which carry no lambda/shared, so it keeps its own copy; the two rules may move apart (KB-2, 7.207.00)"
+    },
+    {
+      "key": "EMAIL_RE|_EMAIL_RE::*",
+      "reason": "the e-mail pattern of shared/pii_redaction.py and of codekb's mask (text.py): codekb is copied alone into the engineering images (templates/orchestration/images/*/Dockerfile), which carry no lambda/shared, so it keeps its own copy, and codekb/test/test_text.py holds the two equal, so they cannot drift (KB-2, 7.207.00)"
+    },
+    {
+      "key": "_CONTROL::*",
+      "reason": "control characters, cut by views_thread.py and by codekb's text (text.py): codekb is copied alone into the engineering images (templates/orchestration/images/*/Dockerfile), which carry no lambda/shared, so it keeps its own copy; two unrelated rules that happen to share a class (KB-2, 7.207.00)"
+    },
+    {
+      "key": "FREEZE_READ_ATTRIBUTES|TABLE_KEY::lambda/jobs/workspace_export/pages.py,lambda/shared/migration_freeze.py",
+      "reason": "the migration's freeze row's read projection (shared/migration_freeze.py, held to its IAM grant by a LOCKSTEP test) and the export's page keys (jobs/workspace_export/pages.py): the same two key names by coincidence of two contracts whose rules move apart (3h-M3s-1)"
+    },
+    {
+      "key": "DEPLOYMENT_VOICE_PLACE|SCRATCH_PREFIX::*",
+      "reason": "the deployment's voice scratch place: jobs/retention/voice_scratch.py keeps its own copy so the retention worker does not import shared/voice_sessions.py's graph (persona grounding, product sources, SigV4) at its cold start; held equal by test_voice_scratch_erasure.py's test_the_places (LOCKSTEP), train 58's landing review"
     }
   ]
 }

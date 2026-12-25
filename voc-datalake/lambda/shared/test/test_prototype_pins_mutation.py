@@ -31,6 +31,7 @@ from shared import prototype_pins as pins
 from shared.exceptions import ValidationError
 from shared.test.clock import frozen_clock
 from shared.test.moto_tables import create_pk_sk_table
+from shared.ws_repo import WorkspaceScope
 
 DOC = 'prototype_abc123'
 FORM = 'pf_4aa445243bed06a9'
@@ -119,8 +120,14 @@ class TestIdentifiers:
         assert pins.is_pin_id(value) is True
 
     def test_keys(self):
-        assert pins.pins_pk(FORM) == f'PINS#{FORM}'
-        assert pins.pin_key(FORM, PIN_ID) == {'pk': f'PINS#{FORM}', 'sk': f'PIN#{PIN_ID}'}
+        assert pins.pins_pk(FORM, workspace=None) == f'PINS#{FORM}'
+        assert pins.pin_key(FORM, PIN_ID, workspace=None) == {'pk': f'PINS#{FORM}', 'sk': f'PIN#{PIN_ID}'}
+
+    def test_a_workspaces_pin_key_is_in_its_scope(self):
+        """7.99.00: ``pin_key`` takes its scope (every route passes the deployment's until the switch, 3h)."""
+        scope = WorkspaceScope('ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8')
+        assert pins.pin_key(FORM, PIN_ID, workspace=scope) == {
+            'pk': f'WS#ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8#PINS#{FORM}', 'sk': f'PIN#{PIN_ID}'}
 
 
 # ---------------------------------------------------------------------------
@@ -153,29 +160,62 @@ def _expected_form(name: str) -> dict:
 
 class TestTheFormRecord:
     def test_every_field(self):
-        assert pins.pin_form_item('proj_1', DOC, 'Checkout', 'T') == _expected_form('Pins: Checkout')
+        assert pins.pin_form_item('proj_1', DOC, 'Checkout', 'T', workspace=None) == _expected_form('Pins: Checkout')
 
     @pytest.mark.parametrize(('title_len', 'name_len'), [(114, 120), (115, 120), (113, 119)])
     def test_the_name_is_capped_at_120(self, title_len, name_len):
-        assert len(pins.pin_form_item('p', DOC, 't' * title_len, 'T')['name']) == name_len
+        assert len(pins.pin_form_item('p', DOC, 't' * title_len, 'T', workspace=None)['name']) == name_len
 
     @pytest.mark.usefixtures('frozen')
     def test_ensure_puts_conditionally_and_returns_the_id(self):
         table = MagicMock()
-        assert pins.ensure_pin_form(table, 'proj_1', DOC, 'Checkout') == FORM
+        assert pins.ensure_pin_form(table, 'proj_1', DOC, 'Checkout', workspace=None) == FORM
         expected = {**_expected_form('Pins: Checkout'), 'created_at': NOW_ISO, 'updated_at': NOW_ISO}
         table.put_item.assert_called_once_with(Item=expected, ConditionExpression='attribute_not_exists(sk)')
 
     def test_an_existing_form_is_not_an_error(self):
         table = MagicMock()
         table.put_item.side_effect = _client_error('ConditionalCheckFailedException')
-        assert pins.ensure_pin_form(table, 'proj_1', DOC, 'Checkout') == FORM
+        assert pins.ensure_pin_form(table, 'proj_1', DOC, 'Checkout', workspace=None) == FORM
 
     def test_any_other_failure_is_raised(self):
         table = MagicMock()
         table.put_item.side_effect = _client_error('ProvisionedThroughputExceededException')
         with pytest.raises(ClientError):
-            pins.ensure_pin_form(table, 'proj_1', DOC, 'Checkout')
+            pins.ensure_pin_form(table, 'proj_1', DOC, 'Checkout', workspace=None)
+
+    def test_two_workspaces_get_two_form_ids_for_one_document_id(self):
+        a, b = WorkspaceScope('ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8'), WorkspaceScope('ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D9')
+        assert pins.scoped_pin_form_id(DOC, workspace=a) != pins.scoped_pin_form_id(DOC, workspace=b)
+
+    def test_a_workspaces_form_id_is_not_the_deployments(self):
+        a = WorkspaceScope('ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8')
+        assert pins.scoped_pin_form_id(DOC, workspace=a) != FORM
+
+    def test_the_deployments_scoped_form_id_is_its_pin_form_id(self):
+        assert pins.scoped_pin_form_id(DOC, workspace=None) == FORM
+
+    def test_a_workspaces_form_id_has_the_pin_form_shape(self):
+        assert pins.is_pin_form_id(pins.scoped_pin_form_id(DOC, workspace=WorkspaceScope('ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8')))
+
+    def test_a_row_without_a_stored_form_id_reads_the_deployments_formula(self):
+        """Every row made before 3h-S7's store (the deployment's, and those the migration moves into default)."""
+        assert pins.form_id_of({'document_id': DOC}) == FORM
+
+    def test_a_row_reads_the_form_id_it_stores(self):
+        own = pins.scoped_pin_form_id(DOC, workspace=WorkspaceScope('ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8'))
+        assert pins.form_id_of({'document_id': DOC, pins.PIN_FORM_FIELD: own}) == own
+
+    def test_a_stored_value_of_another_shape_is_not_a_form_id(self):
+        assert pins.form_id_of({'document_id': DOC, pins.PIN_FORM_FIELD: 'junk'}) == FORM
+
+    def test_a_workspaces_form_is_in_its_forms_partition_under_its_own_id(self):
+        """The workspace's ``WS#{ws}#FEEDBACK_FORM`` and ``scoped_pin_form_id``, never the deployment's row or id."""
+        a = WorkspaceScope('ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8')
+        item = pins.pin_form_item('proj_1', DOC, 'Checkout', 'T', workspace=a)
+        own = pins.scoped_pin_form_id(DOC, workspace=a)
+        assert (item['pk'], item['sk'], item['form_id']) == (f'WS#{a.ws}#FEEDBACK_FORM', f'FORM#{own}', own)
+        assert own != FORM
 
 
 # ---------------------------------------------------------------------------
@@ -461,7 +501,7 @@ class TestThePinRow:
     @pytest.mark.usefixtures('frozen')
     def test_every_field(self):
         pin = _submission()
-        assert pins.pin_item(FORM_RECORD, pin, MOMENT) == {
+        assert pins.pin_item(FORM_RECORD, pin, MOMENT, workspace=None) == {
             'pk': f'PINS#{FORM}', 'sk': f'PIN#{PIN_ID}',
             'pin_id': PIN_ID, 'form_id': FORM, 'project_id': 'proj_1', 'document_id': DOC,
             'status': 'open', 'flagged': False, 'created_at': NOW_ISO, 'updated_at': NOW_ISO,
@@ -470,7 +510,7 @@ class TestThePinRow:
 
     @pytest.mark.usefixtures('frozen')
     def test_defaults_to_now_and_empty_ids_and_flags_a_screened_pin(self):
-        item = pins.pin_item({'form_id': FORM}, {**_submission(), 'screening': ['role_change']})
+        item = pins.pin_item({'form_id': FORM}, {**_submission(), 'screening': ['role_change']}, workspace=None)
         assert (item['pin_id'], item['created_at'], item['project_id'], item['document_id'], item['flagged']) == (
             PIN_ID, NOW_ISO, '', '', True)
 
@@ -511,7 +551,7 @@ class TestListPins:
             {'Items': _rows(0, 2) + _rows(2, 1, 'resolved'), 'LastEvaluatedKey': {'k': 1}},
             {'Items': _rows(3, 1)},
         ]
-        assert pins.list_pins(table, FORM, 'open') == [
+        assert pins.list_pins(table, FORM, 'open', workspace=None) == [
             {'n': 0, 'status': 'open'}, {'n': 1, 'status': 'open'}, {'n': 3, 'status': 'open'}]
         assert [c.kwargs for c in table.query.call_args_list] == [
             _query_kwargs(), _query_kwargs(ExclusiveStartKey={'k': 1})]
@@ -519,31 +559,31 @@ class TestListPins:
     def test_the_first_query_has_no_start_key(self):
         table = MagicMock()
         table.query.side_effect = [{}]
-        assert pins.list_pins(table, FORM) == []
+        assert pins.list_pins(table, FORM, workspace=None) == []
         table.query.assert_called_once_with(**_query_kwargs())
 
     def test_no_status_lists_every_status(self):
         table = MagicMock()
         table.query.side_effect = [{'Items': _rows(0, 1, 'resolved') + _rows(1, 1)}]
-        assert [p['n'] for p in pins.list_pins(table, FORM)] == [0, 1]
+        assert [p['n'] for p in pins.list_pins(table, FORM, workspace=None)] == [0, 1]
 
     def test_at_most_200_and_no_query_once_reached(self):
         table = MagicMock()
         table.query.side_effect = [{'Items': _rows(0, 150), 'LastEvaluatedKey': {'k': 1}},
                                    {'Items': _rows(150, 100), 'LastEvaluatedKey': {'k': 2}}]
-        assert [p['n'] for p in pins.list_pins(table, FORM)] == list(range(200))
+        assert [p['n'] for p in pins.list_pins(table, FORM, workspace=None)] == list(range(200))
         assert table.query.call_count == 2
 
     def test_199_queries_again(self):
         table = MagicMock()
         table.query.side_effect = [{'Items': _rows(0, 199), 'LastEvaluatedKey': {'k': 1}}, {'Items': _rows(199, 5)}]
-        assert len(pins.list_pins(table, FORM)) == 200
+        assert len(pins.list_pins(table, FORM, workspace=None)) == 200
         assert table.query.call_count == 2
 
     def test_exactly_200_stops(self):
         table = MagicMock()
         table.query.side_effect = [{'Items': _rows(0, 200), 'LastEvaluatedKey': {'k': 1}}]
-        assert len(pins.list_pins(table, FORM)) == 200
+        assert len(pins.list_pins(table, FORM, workspace=None)) == 200
         assert table.query.call_count == 1
 
 
@@ -568,7 +608,7 @@ class TestReplies:
         table = MagicMock()
         table.update_item.return_value = {'Attributes': {'pk': 'p', 'sk': 's', 'n': Decimal('2')}}
         reply = {'at': 'T', 'text': 'x'}
-        assert pins.append_reply(table, FORM, PIN_ID, reply) == {'n': 2}
+        assert pins.append_reply(table, FORM, PIN_ID, reply, workspace=None) == {'n': 2}
         table.update_item.assert_called_once_with(
             Key={'pk': f'PINS#{FORM}', 'sk': f'PIN#{PIN_ID}'},
             UpdateExpression='SET replies = list_append(if_not_exists(replies, :empty), :reply), updated_at = :now',
@@ -580,16 +620,17 @@ class TestReplies:
     def test_no_attributes_is_empty(self):
         table = MagicMock()
         table.update_item.return_value = {}
-        assert pins.append_reply(table, FORM, PIN_ID, {'at': 'T'}) == {}
-        assert pins.set_status(table, FORM, PIN_ID, 'open', actor='a') == {}
+        assert pins.append_reply(table, FORM, PIN_ID, {'at': 'T'}, workspace=None) == {}
+        assert pins.set_status(table, FORM, PIN_ID, 'open', actor='a', workspace=None) == {}
 
     def test_the_thread_holds_50_replies_against_dynamodb(self):
         with mock_aws():
             table = create_pk_sk_table('t')
-            table.put_item(Item={**pins.pin_key(FORM, PIN_ID), 'replies': [{'i': i} for i in range(49)]})
-            assert len(pins.append_reply(table, FORM, PIN_ID, {'at': 'T', 'i': 49})['replies']) == 50
+            table.put_item(Item={**pins.pin_key(FORM, PIN_ID,
+                                                workspace=None), 'replies': [{'i': i} for i in range(49)]})
+            assert len(pins.append_reply(table, FORM, PIN_ID, {'at': 'T', 'i': 49}, workspace=None)['replies']) == 50
             with pytest.raises(ClientError):
-                pins.append_reply(table, FORM, PIN_ID, {'at': 'T', 'i': 50})
+                pins.append_reply(table, FORM, PIN_ID, {'at': 'T', 'i': 50}, workspace=None)
 
 
 class TestSetStatus:
@@ -597,7 +638,7 @@ class TestSetStatus:
     def test_the_call(self):
         table = MagicMock()
         table.update_item.return_value = {'Attributes': {'pk': 'p', 'status': 'resolved'}}
-        result = pins.set_status(table, FORM, PIN_ID, 'resolved', actor='u' * 201)
+        result = pins.set_status(table, FORM, PIN_ID, 'resolved', actor='u' * 201, workspace=None)
         assert result == {'status': 'resolved'}
         table.update_item.assert_called_once_with(
             Key={'pk': f'PINS#{FORM}', 'sk': f'PIN#{PIN_ID}'},
@@ -614,7 +655,7 @@ class TestSetStatus:
     def test_only_from_and_extra(self):
         table = MagicMock()
         pins.set_status(table, FORM, PIN_ID, 'addressed', actor='a', only_from=('open',),
-                        extra={'addressed_by': 'rev'})
+                        extra={'addressed_by': 'rev'}, workspace=None)
         kwargs = table.update_item.call_args.kwargs
         assert kwargs['UpdateExpression'] == (
             'SET #status = :status, #updated_at = :updated_at, #status_by = :status_by, #addressed_by = :addressed_by')

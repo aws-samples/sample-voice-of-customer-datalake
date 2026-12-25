@@ -2,6 +2,7 @@
   "title": "Biblioteca de documentos",
   "subtitle": "Relatórios, pesquisas, apresentações e imagens que o assistente pode ler quando você os cita em um chat.",
   "configureFirst": "Conecte primeiro o endpoint da API em Administração → Geral.",
+  "readOnly": "Você pode ler esta biblioteca. Adicionar ou alterar itens exige a função de editor ou administrador neste espaço de trabalho.",
   "intro": {
     "label": "Sobre a biblioteca",
     "notFeedback": "Os itens da biblioteca são documentos de referência, não feedback: nunca entram nas métricas, no sentimento ou nas categorias. Para importar feedback de um arquivo CSV ou JSON, use",
@@ -28,7 +29,8 @@
     "pending": "Aguardando o arquivo",
     "extracting": "Lendo",
     "ready": "Pronto",
-    "failed": "Falhou"
+    "failed": "Falhou",
+    "stale": "Interrompido"
   },
   "row": {
     "dated": "Data: {{date}}",
@@ -97,7 +99,7 @@
     "stale": "Este item foi alterado desde que você o abriu. Recarregue-o e tente novamente.",
     "notUploaded": "O arquivo não chegou. Tente novamente.",
     "uploadMismatch": "O arquivo enviado não é o anunciado. Tente novamente.",
-    "writeForbidden": "Só um administrador ou a pessoa que carregou este item pode alterá-lo ou excluí-lo.",
+    "writeForbidden": "Adicionar ou alterar itens da biblioteca exige a função de editor ou administrador neste espaço de trabalho.",
     "deleteForbidden": "Somente um administrador ou a pessoa que o enviou pode excluir este item.",
     "notFound": "Este item da biblioteca não existe mais.",
     "notFailed": "Somente um item com falha pode ser lido novamente.",
@@ -112,6 +114,7 @@
     "notFound": "Este item da biblioteca não existe ou foi excluído.",
     "pending": "Aguardando o arquivo. Se o envio não terminou, exclua este item e envie o arquivo novamente.",
     "extracting": "O texto está sendo lido. Esta página é atualizada quando estiver pronto.",
+    "stale": "O texto não foi lido após 16 minutos: a leitura parou. Leia-o novamente.",
     "failed": "Não foi possível ler o texto.",
     "download": "Baixar o original",
     "newTab": "(abre em uma nova aba)",

@@ -35,7 +35,9 @@ export function strykerConfig({ mutate, vitestConfig, ignorePatterns = [] }) {
     mutate,
     inPlace: true,
     // `// @ts-nocheck` on the instrumented files only: the CDK suite synthesizes the app out of process
-    // through ts-node, which type-checks and rejects an instrumented file without it. The default glob
+    // through ts-node, which type-checked and rejected an instrumented file without it (since 7.613.00 the
+    // synth compiles without type-checking, TS_NODE_TRANSPILE_ONLY; kept until a mutation run shows it can
+    // go). The default glob
     // would rewrite (and, on restore, re-create without the exec bit) every .js/.ts/.mjs file of the
     // package in place; mutate-ts.sh passes the exact files it mutates.
     disableTypeChecks: env.STRYKER_TYPECHECK_OFF ?? false,

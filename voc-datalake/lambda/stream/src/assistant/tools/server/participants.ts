@@ -1,8 +1,9 @@
 /**
  * `participants` pack read (docs/participants.md): `list_participant_lists`, a
  * synchronous invoke of the engagement API (`voc-engagement-api`,
- * `GET /participants/lists`) as the caller — every signed-in user may read
- * the lists. Only the list fields reach the model (id, name, kind,
+ * `GET /participants/lists`) as the caller — an administrator's read (the
+ * privacy fix, 12-02): anyone else's assistant gets the API's 403, reported
+ * in its words (participants.refusal.test.ts). Only the list fields reach the model (id, name, kind,
  * description, member count): never a member, an email or who created it.
  *
  * Not a plan read: voc-plan-step holds no ENGAGEMENT_FUNCTION (plan-step/think.ts

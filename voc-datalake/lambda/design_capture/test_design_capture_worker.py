@@ -29,9 +29,10 @@ from page_inline_logo import INLINE_SVG_JS
 from page_logo_candidates import candidates_expression, clear_marks_expression, mark_expression
 from test_logo_pick import PICK_MODEL
 
-from shared import design_logo
+from shared import design_logo, design_references, tables, usage_meter
 from shared.company_context import DESIGN_SYSTEM_PK, get_reference
 from shared.test.moto_tables import create_pk_sk_table
+from shared.ws_repo import WorkspaceStatusCheck
 
 REF_ID = 'ref_0123456789ab'
 JPEG = b'\xff\xd8\xff' + b'1' * 64
@@ -225,11 +226,18 @@ def _run(table, cdp: FakeCdp, answer: str = ANSWER, public: bool = True, *,
     deps = cw.CaptureDeps(table=table, kit=_kit(cdp, sessions), summarise_images=vision, sleep=sleep,
                           clock=iter(range(1000)).__next__, now=now, s3=s3, bucket='raw' if s3 else '',
                           logo_fetch=fetch, pick_logo=pick_logo)
-    with patch.object(cw, 'validate_url', return_value=(True, '') if public else (False, 'private address')):
-        result = cw.run_capture({'action': 'design_capture', 'ref_id': REF_ID}, deps)
-    stored = get_reference(table, REF_ID)
-    assert stored is not None
+    result, stored = captured(table, deps, public=public)
     return result, stored, vision, sessions
+
+
+def captured(table, deps: cw.CaptureDeps, *, public: bool = True) -> tuple[dict, dict]:
+    """The deployment's reference captured with ``deps`` (its URL public, or refused as a private address when not
+    ``public``) → ``(result, its stored row)``."""
+    with patch('shared.url_policy.validate_url', return_value=(True, '') if public else (False, 'private address')):
+        result = cw.run_capture({'action': 'design_capture', 'ref_id': REF_ID}, deps)
+    stored = get_reference(table, REF_ID, workspace=None)
+    assert stored is not None
+    return result, stored
 
 
 class TestCapture:
@@ -259,11 +267,11 @@ class TestCapture:
 
     def test_final_url_on_a_private_address_is_refused_before_reading(self, table):
         cdp = FakeCdp(_styles(), final_url='http://169.254.169.254/latest/meta-data')
-        with patch.object(cw, 'validate_url', side_effect=[(True, ''), (False, 'private')]):
+        with patch('shared.url_policy.validate_url', side_effect=[(True, ''), (False, 'private')]):
             deps = cw.CaptureDeps(table=table, kit=_kit(cdp, []), summarise_images=MagicMock(), sleep=lambda _s: None,
                                   clock=iter(range(1000)).__next__)
             cw.run_capture({'ref_id': REF_ID}, deps)
-        stored = get_reference(table, REF_ID)
+        stored = get_reference(table, REF_ID, workspace=None)
         assert stored is not None
         assert stored['status'] == 'error'
         assert stored['error'].startswith('The page ended on an address that is not allowed')
@@ -451,6 +459,74 @@ class TestPreviewAndFetchedAt:
         assert stored['fetched_at'] == '2026-10-21T00:00:00+00:00'
 
 
+WS: str = 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8'
+WS_PK: str = f'WS#{WS}#SETTINGS#design_system'
+
+
+class TestAWorkspacesWebsiteReference:
+    """Part 2b's third slice: the capture reads, stores and records in the workspace its event names."""
+
+    def _capture(self, table, event: dict, s3, *, active: bool = True, sessions: list[int] | None = None) -> dict:
+        png = b'\x89PNG\r\n\x1a\n' + b'0' * 16
+        deps = cw.CaptureDeps(table=table, kit=_kit(FakeCdp(_styles()), sessions if sessions is not None else []),
+            summarise_images=MagicMock(return_value=ANSWER), sleep=lambda _s: None, clock=iter(range(1000)).__next__,
+            now=lambda: '2026-12-05T00:00:00+00:00', s3=s3, bucket='raw',
+            logo_fetch=MagicMock(return_value=MagicMock(status_code=200, content=png)),
+            workspace_active=lambda _scope: active)
+        with patch('shared.url_policy.validate_url', return_value=(True, '')):
+            return cw.run_capture(event, deps)
+
+    @staticmethod
+    def _reference_in_the_workspace(table):
+        """The raw bucket (its client) and a pending website reference in the workspace's own partition."""
+        s3 = boto3.client('s3', region_name='us-east-1')
+        s3.create_bucket(Bucket='raw')
+        table.put_item(Item={'pk': WS_PK, 'sk': f'REF#{REF_ID}', 'id': REF_ID, 'kind': 'website', 'title': 'W',
+                             'url': 'https://kirocrew.dev', 'status': 'pending', 'created_at': '1'})
+        return s3
+
+    def test_a_workspaces_reference_is_captured_and_stored_in_the_workspace(self, table):
+        s3 = self._reference_in_the_workspace(table)
+        result = self._capture(table, {'action': 'design_capture', 'ref_id': REF_ID, 'workspace_id': WS}, s3)
+        assert result == {'status': 'ready'}
+        assert usage_meter.current_attribution() == WS   # its Bedrock calls are the workspace's
+        own = table.get_item(Key={'pk': WS_PK, 'sk': f'REF#{REF_ID}'})['Item']
+        assert own['status'] == 'ready'
+        assert own['extracted_design']['logo']['preview_key'] == (
+            f'ws/{WS}/company-context/design/logo_preview_{REF_ID}.png')
+        assert table.get_item(Key={'pk': DESIGN_SYSTEM_PK, 'sk': f'REF#{REF_ID}'})['Item']['status'] == 'pending'
+        keys = [str(o.get('Key')) for o in s3.list_objects_v2(Bucket='raw').get('Contents', [])]
+        assert keys
+        assert all(key.startswith(f'ws/{WS}/company-context/design/') for key in keys)
+
+    def test_an_event_naming_a_workspace_never_captures_the_deployments_reference(self, table):
+        s3 = boto3.client('s3', region_name='us-east-1')
+        s3.create_bucket(Bucket='raw')
+        result = self._capture(table, {'action': 'design_capture', 'ref_id': REF_ID, 'workspace_id': WS}, s3)
+        assert result == {'status': 'skipped'}
+        assert table.get_item(Key={'pk': DESIGN_SYSTEM_PK, 'sk': f'REF#{REF_ID}'})['Item']['status'] == 'pending'
+        assert s3.list_objects_v2(Bucket='raw').get('KeyCount') == 0
+
+    def test_a_workspace_that_is_not_active_is_never_captured(self, table):
+        """A workspace being deleted gets nothing new (as every other writer: shared/ws_repo.py workspace_is_active):
+        no browser session, no object, its row unchanged (7.322.00's open item)."""
+        s3 = self._reference_in_the_workspace(table)
+        sessions: list[int] = []
+        result = self._capture(table, {'action': 'design_capture', 'ref_id': REF_ID, 'workspace_id': WS}, s3,
+                               active=False, sessions=sessions)
+        assert (result, sessions) == ({'status': 'skipped'}, [])
+        assert table.get_item(Key={'pk': WS_PK, 'sk': f'REF#{REF_ID}'})['Item']['status'] == 'pending'
+        assert s3.list_objects_v2(Bucket='raw').get('KeyCount') == 0
+
+    def test_an_event_whose_workspace_is_no_workspace_is_skipped(self, table):
+        s3 = boto3.client('s3', region_name='us-east-1')
+        s3.create_bucket(Bucket='raw')
+        result = self._capture(table, {'action': 'design_capture', 'ref_id': REF_ID, 'workspace_id': 'junk'}, s3)
+        assert result == {'status': 'skipped'}
+        assert usage_meter.current_attribution() == usage_meter.UNATTRIBUTED
+        assert table.get_item(Key={'pk': DESIGN_SYSTEM_PK, 'sk': f'REF#{REF_ID}'})['Item']['status'] == 'pending'
+
+
 def test_handler_passes_the_bucket_for_the_preview():
     with patch.object(capture_handler, 'run_capture', return_value={'status': 'ready'}) as run, \
             patch.object(capture_handler, 'get_dynamodb_resource'), patch.object(capture_handler, 'browser_kit'), \
@@ -459,6 +535,30 @@ def test_handler_passes_the_bucket_for_the_preview():
         capture_handler.lambda_handler({'action': 'design_capture', 'ref_id': REF_ID}, MagicMock())
     deps = run.call_args.args[1]
     assert (deps.s3, deps.bucket) == ('s3', 'raw')
+
+
+@pytest.mark.parametrize(('env', 'checked'), [
+    pytest.param({'WORKSPACES_TABLE': 'workspaces'}, True, id='with-the-workspaces-table'),
+    pytest.param({}, False, id='without-it'),
+])
+def test_handler_hands_both_actions_the_workspace_status_check(monkeypatch: pytest.MonkeyPatch, env: dict,
+                                                               checked: bool):
+    """Both actions get the container's one status check on voc-workspaces; without the table none, so a workspace's
+    event is skipped (``workspace_may_be_written`` fails closed)."""
+    monkeypatch.setattr(design_references, '_STATUS', [])
+    monkeypatch.setattr(tables, '_cache', {})   # its own table cache: none left bound to this test's environment
+    with patch.object(capture_handler, 'run_capture', return_value={'status': 'ready'}) as capture, \
+            patch.object(capture_handler, 'run_logo_render', return_value={'status': 'skipped'}) as render, \
+            patch.object(capture_handler, 'get_dynamodb_resource'), patch.object(capture_handler, 'browser_kit'), \
+            patch.dict('os.environ', {'AGGREGATES_TABLE': 't', **env}, clear=False):
+        if not env:
+            monkeypatch.delenv('WORKSPACES_TABLE', raising=False)
+        capture_handler.lambda_handler({'action': 'design_capture', 'ref_id': REF_ID}, MagicMock())
+        capture_handler.lambda_handler({'action': 'design_logo_render', 'ref_id': REF_ID}, MagicMock())
+    for given in (capture.call_args.args[1].workspace_active, render.call_args.kwargs['workspace_active']):
+        assert isinstance(given, WorkspaceStatusCheck) is checked
+    assert cw.workspace_may_be_written(None, None) is True
+    assert cw.workspace_may_be_written(cw.WorkspaceScope(WS), None) is False
 
 
 # ── The page's logo in the capture (7.01.00) ──

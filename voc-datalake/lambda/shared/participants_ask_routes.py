@@ -1,9 +1,11 @@
 """Participants routes, part 2: project links, asks and the public unsubscribe.
 
-Project routes need view (GET) or edit (writes) on the project
-(``shared/project_access.py``; 404 without view). An ask tied to a project needs edit
-to create and view to read; an ask list shows a project's asks only to callers who
-can view that project. ``POST /unsubscribe`` is PUBLIC and always answers 200.
+The reads (a project's participants, the asks) are a deployment administrator's
+(``shared/participants_access.py``, the privacy fix, 12-02). Project writes need edit on the project
+(``shared/project_access.py``; 404 without view), and a project link answers its view of the linked people to an
+administrator only. An ask tied to a project needs edit to create. ``POST /unsubscribe`` is PUBLIC and answers 200
+whether or not its token is known, M3's freeze or not: an opt-out removes access, so it goes through (the owner,
+2026-12-09; shared/deployment_freeze_routes.py ``REMOVES_ACCESS``).
 """
 from __future__ import annotations
 
@@ -15,7 +17,8 @@ from aws_lambda_powertools.event_handler.api_gateway import Router
 from botocore.exceptions import BotoCoreError, ClientError
 
 from shared import engagement_config, participants_send
-from shared.api import get_caller_subject, is_admin
+from shared.api import get_caller_subject
+from shared.delete_audit import actor_from_event
 from shared.engagement_common import (
     created,
     id_list,
@@ -23,10 +26,22 @@ from shared.engagement_common import (
     optional_text,
     required_text,
 )
-from shared.engagement_identity import can_view_project, require_project_access, verified_email
-from shared.exceptions import ConflictError, NotFoundError, TooManyRequestsError, ValidationError
+from shared.engagement_identity import (
+    can_view_project,
+    deployment_project_stands,
+    require_project_access,
+    verified_email,
+)
+from shared.exceptions import AuthorizationError, ConflictError, NotFoundError, TooManyRequestsError, ValidationError
 from shared.logging import logger, tracer
+from shared.participants_access import (
+    may_read_participants,
+    own_lists,
+    refuse_person_ids,
+    require_participants_reader,
+)
 from shared.participants_asks import (
+    CANCELLABLE,
     CAP_SENDER_FIELD,
     DAILY_CAP_REFUSAL,
     MAX_RECIPIENTS,
@@ -34,20 +49,23 @@ from shared.participants_asks import (
     SENDER_CAP_REFUSAL,
     UNSUBSCRIBE_SK,
     ask_view,
+    cancel_ask,
     create_ask,
+    delete_ask,
+    draft_ask,
     get_ask,
     list_asks,
     recipient_rows,
     resolve_token,
     sent_today,
     sent_today_by,
+    token_workspace,
 )
 from shared.participants_intake import collect_people
 from shared.participants_lists import (
-    LIST_NOT_FOUND,
     LIST_PREFIX,
     get_lists,
-    link,
+    link_while_live,
     list_view,
     member_ids,
     project_links,
@@ -63,6 +81,8 @@ from shared.participants_store import (
     person_view,
 )
 from shared.project_access import LEVEL_EDIT, LEVEL_VIEW
+from shared.project_gate import PROJECT_NOT_FOUND
+from shared.project_request_scope import refuse_deployment_write_in_workspace
 from shared.request_body import json_body_value, json_object_body
 from shared.tables import get_aggregates_table
 
@@ -86,10 +106,10 @@ def _table() -> Any:
 # ── Project links ─────────────────────────────────────────────────────────────
 
 def _project_view(table: Any, project_id: str) -> dict[str, Any]:
-    list_ids, person_ids = project_links(table, project_id)
-    lists = get_lists(table, list_ids)
-    reach_ids = {pid for list_id in lists for pid in member_ids(table, list_id)} | set(person_ids)
-    everyone = get_people(table, reach_ids)
+    list_ids, person_ids = project_links(table, project_id, workspace=None)
+    lists = get_lists(table, list_ids, workspace=None)
+    reach_ids = {pid for list_id in lists for pid in member_ids(table, list_id, workspace=None)} | set(person_ids)
+    everyone = get_people(table, reach_ids, workspace=None)
     return {
         'lists': sorted((list_view(item) for item in lists.values()), key=lambda entry: str(entry.get('name'))),
         'people': sorted((person_view(everyone[pid]) for pid in person_ids if pid in everyone),
@@ -101,46 +121,62 @@ def _project_view(table: Any, project_id: str) -> dict[str, Any]:
 @app.get('/participants/projects/<project_id>')
 @tracer.capture_method
 def get_project_participants(project_id: str):
-    project_id = require_project_access(_event(), project_id, LEVEL_VIEW)
+    require_participants_reader(_event())
+    project_id = require_project_access(_event(), project_id, LEVEL_VIEW, workspace=None)
     return _project_view(_table(), project_id)
 
 
 @app.post('/participants/projects/<project_id>')
 @tracer.capture_method
 def post_project_participants(project_id: str):
-    """Edit: link lists and people (existing ids, or new people by email) to the project."""
-    project_id = require_project_access(_event(), project_id, LEVEL_EDIT)
+    """Edit: link lists and people (existing ids, or new people by email) to the project. Refused first from a
+    workspace other than default before the flip: the project and its participants are the deployment's."""
+    refuse_deployment_write_in_workspace(_event())
+    project_id = require_project_access(_event(), project_id, LEVEL_EDIT, workspace=None)
     body = json_object_body(app)
+    refuse_person_ids(_event(), body)
     table = _table()
     sub = get_caller_subject(_event())
     list_ids = id_list(body.get('list_ids'), 'list_ids', LIST_PREFIX, MAX_LIST_IDS)
-    if len(get_lists(table, list_ids)) != len(list_ids):
-        raise NotFoundError(LIST_NOT_FOUND)
-    intake = collect_people(table, load_settings(table, engagement_config.brand_name()), body, created_by=sub)
-    for list_id in list_ids:
-        link(table, project_id, 'LIST', list_id, sub)
-    for person_id in intake.person_ids:
-        link(table, project_id, 'PERSON', person_id, sub)
+    # (anyone but an administrator links their own lists only: another's is answered as an unknown list)
+    own_lists(_event(), table, list_ids)
+    admin = may_read_participants(_event())
+    # Read again before the intake (option (A) of 2026-12-11): a delete begun since the gate creates no person. A delete
+    # whose fence lands during the intake itself still finds its people kept (as after any promote; a later erasure by
+    # email reaches them), its links taken back below.
+    if not deployment_project_stands(project_id):
+        raise NotFoundError(PROJECT_NOT_FOUND)
+    intake = collect_people(table, load_settings(table, engagement_config.brand_name(), workspace=None), body,
+                            created_by=sub, workspace=None, reader=admin)
+    # Read again after the puts (7.558.00): a delete begun since the read above takes no link it did not read.
+    targets = [*(('LIST', list_id) for list_id in list_ids), *(('PERSON', person_id) for person_id in intake.person_ids)]
+    if not link_while_live(table, project_id, targets, sub, stands=lambda: deployment_project_stands(project_id)):
+        raise NotFoundError(PROJECT_NOT_FOUND)
     logger.info('Project participants linked', extra={'project_id': project_id, 'lists': len(list_ids),
                                                       'people': len(intake.person_ids)})
-    return {**_project_view(table, project_id), 'created': intake.created, 'rejected': intake.rejected}
+    # (the owner's privacy fix: the project's view names every linked person's email, a read of the deployment's
+    # participants, so only an administrator is answered it; anyone else, what their own input did, never who was
+    # already a person: the email probes)
+    if admin:
+        return {**_project_view(table, project_id), 'created': intake.created, 'rejected': intake.rejected}
+    return {'accepted': intake.accepted, 'rejected': intake.rejected}
 
 
 @app.delete('/participants/projects/<project_id>/lists/<list_id>')
 @tracer.capture_method
 def unlink_project_list(project_id: str, list_id: str):
-    project_id = require_project_access(_event(), project_id, LEVEL_EDIT)
+    project_id = require_project_access(_event(), project_id, LEVEL_EDIT, workspace=None)
     if is_id(list_id, LIST_PREFIX):
-        unlink(_table(), project_id, 'LIST', list_id)
+        unlink(_table(), project_id, 'LIST', list_id, workspace=None)
     return {'success': True}
 
 
 @app.delete('/participants/projects/<project_id>/people/<person_id>')
 @tracer.capture_method
 def unlink_project_person(project_id: str, person_id: str):
-    project_id = require_project_access(_event(), project_id, LEVEL_EDIT)
+    project_id = require_project_access(_event(), project_id, LEVEL_EDIT, workspace=None)
     if is_id(person_id, PERSON_PREFIX):
-        unlink(_table(), project_id, 'PERSON', person_id)
+        unlink(_table(), project_id, 'PERSON', person_id, workspace=None)
     return {'success': True}
 
 
@@ -178,15 +214,17 @@ def _ask_link(raw: object, api_base: str) -> dict[str, str]:
     return {'kind': 'url', 'url': url}
 
 
-def _recipients(table: Any, body: Mapping[str, Any]) -> list[str]:
-    """Every person of the named lists plus the named people, de-duplicated (lists first)."""
+def _recipients(table: Any, body: Mapping[str, Any], event: dict[str, Any]) -> list[str]:
+    """Every person of the named lists plus the named people, de-duplicated (lists first). The lists are read as every
+    route that names one reads them (participants_access.py ``own_lists``): to anyone but an administrator only the
+    lists that caller made count, another's is answered as an unknown one (the email probes), so its size cannot be
+    measured through ``too_many_recipients`` against the sender's cap."""
     list_ids = id_list(body.get('list_ids'), 'list_ids', LIST_PREFIX, MAX_LIST_IDS)
     person_ids = id_list(body.get('person_ids'), 'person_ids', PERSON_PREFIX, MAX_RECIPIENTS)
-    if len(get_lists(table, list_ids)) != len(list_ids):
-        raise NotFoundError(LIST_NOT_FOUND)
+    own_lists(event, table, list_ids)
     ordered: dict[str, None] = {}
     for list_id in list_ids:
-        ordered.update(dict.fromkeys(member_ids(table, list_id, limit=MAX_RECIPIENTS + 1)))
+        ordered.update(dict.fromkeys(member_ids(table, list_id, limit=MAX_RECIPIENTS + 1, workspace=None)))
         if len(ordered) > MAX_RECIPIENTS:
             raise ValidationError('too_many_recipients')
     ordered.update(dict.fromkeys(person_ids))
@@ -200,7 +238,7 @@ def _ask_fields(body: Mapping[str, Any], event: dict[str, Any]) -> dict[str, Any
     fields: dict[str, Any] = {'subject': required_text(body, 'subject', MAX_SUBJECT),
                               'message': required_text(body, 'message', MAX_MESSAGE)}
     if body.get('project_id') is not None:
-        fields['project_id'] = require_project_access(event, body['project_id'], LEVEL_EDIT)
+        fields['project_id'] = require_project_access(event, body['project_id'], LEVEL_EDIT, workspace=None)
     api_base = _api_base()
     fields.update(link=_ask_link(body.get('link'), api_base), api_base=api_base,
                   created_by_email=verified_email(event))
@@ -213,37 +251,67 @@ def _check_capacity(table: Any, active: int, capped_sender: str) -> None:
         raise ValidationError('no_recipients')
     if capped_sender and sent_today_by(table, capped_sender) + active > PER_SENDER_DAILY_CAP:
         raise TooManyRequestsError(SENDER_CAP_REFUSAL)
-    settings = load_settings(table, engagement_config.brand_name())
+    settings = load_settings(table, engagement_config.brand_name(), workspace=None)
     if sent_today(table) + active > int(settings['daily_send_cap']):
         raise TooManyRequestsError(DAILY_CAP_REFUSAL)
 
 
+def _shown(view: dict[str, Any], body: Mapping[str, Any], admin: bool) -> dict[str, Any]:
+    """An ask's view as its caller is answered it: without ``counts`` for anyone but an administrator when it names
+    lists (the email probes: a count of a list's members is a read of the deployment's participants)."""
+    if body.get('list_ids') and not admin:
+        view.pop('counts', None)
+    return view
+
+
+#: A non-administrator's dry run (the landing review's s1).
+DRY_RUN_ADMIN_ONLY: Final = (
+    'Only an administrator can run an ask as a dry run: send it to see its answer.'
+)
+
 @app.post('/participants/asks')
 @tracer.capture_method
 def post_ask():
-    """Create an ask and start sending it (202): see shared/participants_send.py."""
+    """Create an ask and start sending it (202): see shared/participants_send.py. ``"dry_run": true`` (an
+    administrator's: anyone else's is a 403, ``DRY_RUN_ADMIN_ONLY``) runs every check the same way and answers 200 with
+    the ask it would have made, writing and sending nothing (a live check's ask)."""
     if not engagement_config.email_from():
         raise ConflictError('email_not_configured')
     body = json_object_body(app)
+    dry_run = body.get('dry_run', False)
+    if not isinstance(dry_run, bool):
+        raise ValidationError('dry_run must be true or false')
     event = _event()
+    if dry_run and not may_read_participants(event):
+        # (the landing review's s1: free and leaving nothing, a dry run would let anyone repeat an ask's answers at no
+        # cost, a still-open probe among them)
+        raise AuthorizationError(DRY_RUN_ADMIN_ONLY)
     fields = _ask_fields(body, event)
+    refuse_person_ids(event, body)
     table = _table()
-    recipients = _recipients(table, body)
-    people = get_people(table, recipients)
+    sender = get_caller_subject(event)  # never empty: it raises AuthorizationError without a sub
+    admin = may_read_participants(event)
+    recipients = _recipients(table, body, event)
+    people = get_people(table, recipients, workspace=None)
     if any(pid not in people for pid in body.get('person_ids') or ()):
         raise NotFoundError(PERSON_NOT_FOUND)
     recipients = [pid for pid in recipients if pid in people]
     active = sum(1 for pid in recipients if is_active(people[pid]))
-    sender = get_caller_subject(event)  # never empty: it raises AuthorizationError without a sub
     # The per-sender cap holds any signed-in user's asks to 50 emails a day; an administrator, who
     # already sets the deployment's own daily cap, is bounded by that cap only.
-    capped_sender = '' if is_admin(event) else sender
-    _check_capacity(table, active, capped_sender)
-    ask = create_ask(table, {**fields, **({CAP_SENDER_FIELD: capped_sender} if capped_sender else {})},
-                     recipients, sender)
+    capped_sender = '' if admin else sender
+    # (the email probes) Who is unsubscribed is the deployment's people to know: anyone else is refused and capped on
+    # the recipients they named, active or not, so a list holding one known, unsubscribed address answers as one
+    # holding a new address (the send still skips the unsubscribed); an administrator, on the active ones.
+    _check_capacity(table, active if admin else len(recipients), capped_sender)
+    stored = {**fields, **({CAP_SENDER_FIELD: capped_sender} if capped_sender else {})}
+    if dry_run:
+        logger.info('Ask dry run', extra={'recipients': len(recipients), 'active': active})
+        return {'dry_run': True, 'ask': _shown(ask_view(draft_ask(stored, recipients, sender)), body, admin)}
+    ask = create_ask(table, stored, recipients, sender, workspace=None)
     participants_send.start(ask['ask_id'])
     logger.info('Ask created', extra={'ask_id': ask['ask_id'], 'recipients': len(recipients), 'active': active})
-    return created({'ask': ask_view(ask)}, status_code=202)
+    return created({'ask': _shown(ask_view(ask), body, admin)}, status_code=202)
 
 
 def _listed(ask: Mapping[str, Any], wanted: str | None, event: dict[str, Any], seen: dict[str, bool]) -> bool:
@@ -254,20 +322,21 @@ def _listed(ask: Mapping[str, Any], wanted: str | None, event: dict[str, Any], s
     if not isinstance(project_id, str):
         return True
     if project_id not in seen:
-        seen[project_id] = can_view_project(event, project_id)
+        seen[project_id] = can_view_project(event, project_id, workspace=None)
     return seen[project_id]
 
 
 @app.get('/participants/asks')
 @tracer.capture_method
 def get_asks():
+    require_participants_reader(_event())
     params = app.current_event.query_string_parameters or {}
     event = _event()
     wanted = params.get('project_id')
     if wanted:
-        wanted = require_project_access(event, wanted, LEVEL_VIEW)
+        wanted = require_project_access(event, wanted, LEVEL_VIEW, workspace=None)
     seen: dict[str, bool] = {}
-    return {'asks': [ask_view(ask) for ask in list_asks(_table()) if _listed(ask, wanted, event, seen)]}
+    return {'asks': [ask_view(ask) for ask in list_asks(_table(), workspace=None) if _listed(ask, wanted, event, seen)]}
 
 
 def _recipient_view(row: Mapping[str, Any], person: Mapping[str, Any] | None) -> dict[str, Any]:
@@ -282,16 +351,65 @@ def _recipient_view(row: Mapping[str, Any], person: Mapping[str, Any] | None) ->
 @app.get('/participants/asks/<ask_id>')
 @tracer.capture_method
 def get_one_ask(ask_id: str):
+    require_participants_reader(_event())
     table = _table()
-    ask = get_ask(table, ask_id) if is_id(ask_id, 'ask') else None
+    ask = get_ask(table, ask_id, workspace=None) if is_id(ask_id, 'ask') else None
     if ask is None:
         raise NotFoundError(ASK_NOT_FOUND)
-    if isinstance(ask.get('project_id'), str) and not can_view_project(_event(), ask['project_id']):
+    if isinstance(ask.get('project_id'), str) and not can_view_project(_event(), ask['project_id'], workspace=None):
         raise NotFoundError(ASK_NOT_FOUND)
-    rows = recipient_rows(table, ask_id)
-    people = get_people(table, [str(row['person_id']) for row in rows])
+    # (the project check stays live for an administrator: an ask's project deleted since is not found, and hidden)
+    rows = recipient_rows(table, ask_id, workspace=None)
+    people = get_people(table, [str(row['person_id']) for row in rows], workspace=None)
     return {'ask': ask_view(ask), 'recipients': [_recipient_view(row, people.get(str(row['person_id'])))
                                                  for row in rows]}
+
+
+def _own_ask(ask_id: str) -> dict[str, Any]:
+    """The ask, for its sender or a deployment administrator; anyone else gets the unknown ask's not-found (an ask's
+    existence is the participants', the read gate's rule), never a 403."""
+    event = _event()
+    ask = get_ask(_table(), ask_id, workspace=None) if is_id(ask_id, 'ask') else None
+    if ask is None or not (may_read_participants(event) or ask.get('created_by') == get_caller_subject(event)):
+        raise NotFoundError(ASK_NOT_FOUND)
+    return ask
+
+
+@app.post('/participants/asks/<ask_id>/cancel')
+@tracer.capture_method
+def cancel_one_ask(ask_id: str):
+    """Cancel a queued or sending ask (409 ``ask_finished`` once it finished or was cancelled). The send job reads the
+    ask before each email, so it stops before the next one and settles what is still queued ``cancelled``; an email
+    already handed to SES is sent, and the answer's counts say how many went (an administrator's)."""
+    ask = _own_ask(ask_id)
+    table = _table()
+    event = _event()
+    if ask.get('status') not in CANCELLABLE or not cancel_ask(table, ask_id, get_caller_subject(event), workspace=None):
+        raise ConflictError('ask_finished')
+    logger.info('Ask cancelled', extra={'ask_id': ask_id})
+    view = ask_view(get_ask(table, ask_id, workspace=None) or ask)
+    if not may_read_participants(event):
+        # (the sender's answer, like an ask's that named lists: no counts, which can be a list's members)
+        view.pop('counts', None)
+    return {'ask': view}
+
+
+@app.delete('/participants/asks/<ask_id>')
+@tracer.capture_method
+def delete_one_ask(ask_id: str):
+    """Delete a finished or cancelled ask (409 ``ask_sending`` while it is queued or sends: cancel first). A cancelled
+    ask's job still running writes nothing to it once deleted (every count, settle and finish is conditional on the
+    rows existing), the token of an email it was sending attributes nothing (``live_response``), and that one email
+    is logged (the job's warning: in no recipient row). See
+    ``participants_asks.delete_ask``: the unsubscribe links stay working."""
+    ask = _own_ask(ask_id)
+    if ask.get('status') in CANCELLABLE:
+        raise ConflictError('ask_sending')
+    table = _table()
+    rows = recipient_rows(table, ask_id, limit=MAX_RECIPIENTS + 1, workspace=None)
+    recipients = delete_ask(table, ask, rows, actor_from_event(_event()), workspace=None)
+    logger.info('Ask deleted', extra={'ask_id': ask_id, 'recipients': recipients})
+    return {'success': True}
 
 
 # ── Unsubscribe (PUBLIC) ──────────────────────────────────────────────────────
@@ -311,12 +429,24 @@ def _unsubscribe_token() -> object:
 @app.post('/unsubscribe')
 @tracer.capture_method
 def unsubscribe():
-    """Always 200 ``{success: true}``: the answer never says whether the token was known."""
+    """200 ``{success: true}``: the answer never says whether the token was known.
+
+    The person is the one of the workspace the stored token row names (``token_workspace``: the deployment's when
+    it names none, every token today), never one the caller names; a row naming no workspace it may be used in
+    unsubscribes nobody.
+
+    M3's freeze does not refuse it (the owner, 2026-12-09): a mail provider's one-click request is sent once and never
+    retried, so a 503 would lose the opt-out. It writes the person's status only (``mark_unsubscribed``: one
+    conditional update of an existing row, never a new one); that a late opt-out reaches default's copy is M3's to
+    keep (docs/multi-workspace.md, the cut-over's preconditions)."""
     try:
         table = _table()
         row = resolve_token(table, _unsubscribe_token(), UNSUBSCRIBE_SK)
-        if row is not None and mark_unsubscribed(table, row['person_id']):
+        workspace = None if row is None else token_workspace(row)
+        if row is not None and mark_unsubscribed(table, row['person_id'], workspace=workspace):
             logger.info('Participant unsubscribed', extra={'person_id': row['person_id']})
     except (ClientError, BotoCoreError):
         logger.exception('Unsubscribe could not be recorded')
+    except ValueError:
+        logger.warning('Unsubscribe token names no workspace it may be used in')
     return {'success': True}

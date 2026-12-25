@@ -1,14 +1,16 @@
 """The Documents Library's items in voc-projects (docs/documents-library.md "Data model").
 
-The library (shared/library_keys.py) holds at most ``MAX_ITEMS`` items.
+One scope's library (the deployment's, or one workspace's: shared/library_keys.py) holds at most ``MAX_ITEMS`` items.
 An item row carries its metadata (``title``, ``slug``, ``source``, ``doc_date``, ``tags``, ``project_id``), the file
 (``filename``, ``content_type``, ``format``, ``bytes``, ``sha256``, ``s3_key``), its extraction (``status``
 ``pending → extracting → ready | failed``, ``error``, ``extracted_chars``, ``pages``, ``chunks``, ``native``,
 ``truncated``), who made and last changed it (``created_by`` / ``updated_by``: ``{sub, name}``, with ``*_at``) and
 ``version``, which every metadata change raises and must name (``expected_version``, 409 when stale).
 
-A create is one transaction: the item, its slug's guard (``SLUG#{slug}``, so a slug names one item) and the
-library's count (``META``, ``items`` below ``MAX_ITEMS``). A slug change moves the guard in the item's own transaction; a delete removes all
+Every write goes through the scope's table view (shared/ingest_tables.py ``table_view``, shared/participants_tables.py
+``transact``): a workspace's through its ``ws_table``, which refuses any key outside it. A create is one transaction:
+the item, its slug's guard (``SLUG#{slug}``, so a slug names one item of the scope) and the scope's count (``META``,
+``items`` below ``MAX_ITEMS``). A slug change moves the guard in the item's own transaction; a delete removes all
 three together.
 
 A library item is never feedback (TENETS.md tenet 1): nothing here writes voc-feedback, voc-aggregates or the
@@ -21,29 +23,33 @@ import string
 from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import UTC, date, datetime
-from typing import Any, Final
+from typing import TYPE_CHECKING, Any, Final
 
 from botocore.exceptions import ClientError
 
-from shared.dynamo_paging import iter_query
+from shared.aws import CONDITION_FAILED, cancellation_codes
 from shared.exceptions import ConflictError, NotFoundError, ValidationError
 from shared.ids import timestamped_id
+from shared.ingest_tables import table_view
 from shared.library_extract import FORMATS, MAX_NATIVE_IMAGE_BYTES, MAX_UPLOAD_BYTES, MODEL_METHOD, format_of, is_native
 from shared.library_keys import (
     ITEM_SK_PREFIX,
-    LIBRARY_PK,
     SLUG_PATTERN,
     is_item_id,
     item_key,
+    library_pk,
     original_key,
     slug_key,
 )
-from shared.persona_save import cancellation_codes
+from shared.participants_tables import transact
 from shared.request_body import validated_text
 from shared.timestamps import now_iso, parse_iso
 
+if TYPE_CHECKING:
+    from shared.ws_repo import WorkspaceScope
+
 __all__ = [
-    'MAX_ITEMS', 'Actor', 'create_item', 'delete_item_rows', 'get_item', 'list_items',
+    'MAX_ITEMS', 'PUBLIC_FIELDS', 'Actor', 'create_item', 'delete_item_rows', 'get_item', 'list_items',
     'public_view', 'require_item', 'sent_as_a_file', 'set_status', 'update_item', 'validate_new_item',
 ]
 
@@ -221,8 +227,8 @@ def upload_is_over(item: Mapping[str, Any]) -> bool:
 def sent_as_a_file(item: Mapping[str, Any]) -> bool:
     """Whether the assistant may get the item's file itself: a native one, but never a scanned PDF (its text came from
     Amazon Bedrock, ``MODEL_METHOD``: a PDF sent with no citations is read by its empty text layer), whose passages
-    are searched instead. The one rule of the assistant's context (shared/library_routes.py) and of what an
-    item says of it (``public_view``'s ``native``)."""
+    are searched instead (7.66.00). The one rule of the assistant's context (shared/library_routes.py) and of what an
+    item says of it (``public_view``'s ``native``, 7.71.00)."""
     return bool(item.get('native')) and not (item.get('format') == 'pdf' and item.get('method') == MODEL_METHOD)
 
 
@@ -245,43 +251,34 @@ def public_view(item: Mapping[str, Any]) -> dict[str, Any]:
     return view
 
 
-def get_item(table: Any, item_id: str, *, consistent: bool = False) -> dict | None:
+def get_item(table: Any, scope: WorkspaceScope | None, item_id: str, *, consistent: bool = False) -> dict | None:
     if not is_item_id(item_id):
         return None
-    item = table.get_item(Key=item_key(item_id), ConsistentRead=consistent).get('Item')
+    item = table_view(scope, table).get_item(item_key(item_id, workspace=scope), ConsistentRead=consistent).get('Item')
     return item if isinstance(item, dict) else None
 
 
-def require_item(table: Any, item_id: str, *, consistent: bool = False) -> dict:
-    """The item, or the one 404 (a malformed id and a deleted one look the same)."""
-    item = get_item(table, item_id, consistent=consistent)
+def require_item(table: Any, scope: WorkspaceScope | None, item_id: str, *, consistent: bool = False) -> dict:
+    """The item, or the one 404 (an id of another scope, a malformed one and a deleted one look the same)."""
+    item = get_item(table, scope, item_id, consistent=consistent)
     if item is None:
         raise NotFoundError('Library item not found')
     return item
 
 
-def list_items(table: Any) -> list[dict]:
-    """Every item row (at most ``MAX_ITEMS``, each a few hundred bytes), in creation order."""
-    return list(iter_query(table, {
-        'KeyConditionExpression': '#pk = :pk AND begins_with(#sk, :sk)',
-        'ExpressionAttributeNames': {'#pk': 'pk', '#sk': 'sk'},
-        'ExpressionAttributeValues': {':pk': LIBRARY_PK, ':sk': ITEM_SK_PREFIX},
-    }, max_items=MAX_ITEMS))
+def list_items(table: Any, scope: WorkspaceScope | None) -> list[dict]:
+    """Every item row of the scope (at most ``MAX_ITEMS``, each a few hundred bytes), in creation order."""
+    return list(table_view(scope, table).iter_query(
+        'pk', library_pk(workspace=scope), sort_condition='begins_with(#sk, :sk)', max_items=MAX_ITEMS,
+        ExpressionAttributeNames={'#sk': 'sk'}, ExpressionAttributeValues={':sk': ITEM_SK_PREFIX}))
 
 
 # ── Writes ──────────────────────────────────────────────────────────────────────────────────────────────────────
 
 
-def _transact(table: Any, entries: list[dict[str, Any]]) -> None:
-    """One TransactWriteItems of ``entries`` (each ``{action: body}``), each naming ``table``."""
-    table.meta.client.transact_write_items(
-        TransactItems=[{action: {'TableName': table.name, **body} for action, body in entry.items()}
-                       for entry in entries])
-
-
-def _count_entry(delta: int) -> dict[str, Any]:
+def _count_entry(scope: WorkspaceScope | None, delta: int) -> dict[str, Any]:
     update: dict[str, Any] = {
-        'Key': {'pk': LIBRARY_PK, 'sk': _COUNT_SK},
+        'Key': {'pk': library_pk(workspace=scope), 'sk': _COUNT_SK},
         'UpdateExpression': 'ADD #items :delta',
         'ExpressionAttributeNames': {'#items': 'items'},
         'ExpressionAttributeValues': {':delta': delta},
@@ -292,19 +289,19 @@ def _count_entry(delta: int) -> dict[str, Any]:
     return {'Update': update}
 
 
-def _slug_entry(slug: str, item_id: str) -> dict[str, Any]:
-    return {'Put': {'Item': {**slug_key(slug), 'item_id': item_id},
+def _slug_entry(scope: WorkspaceScope | None, slug: str, item_id: str) -> dict[str, Any]:
+    return {'Put': {'Item': {**slug_key(slug, workspace=scope), 'item_id': item_id},
                     'ConditionExpression': 'attribute_not_exists(pk)'}}
 
 
-def _new_row(item_id: str, new: NewItem, slug: str, actor: Actor) -> dict[str, Any]:
+def _new_row(scope: WorkspaceScope | None, item_id: str, new: NewItem, slug: str, actor: Actor) -> dict[str, Any]:
     fmt = FORMATS[new.content_type]
     now = now_iso()
     row: dict[str, Any] = {
-        **item_key(item_id), 'item_id': item_id, 'title': new.title, 'slug': slug,
+        **item_key(item_id, workspace=scope), 'item_id': item_id, 'title': new.title, 'slug': slug,
         'source': new.source, 'doc_date': new.doc_date, 'tags': new.tags, 'filename': new.filename,
         'content_type': new.content_type, 'format': fmt.name, 'bytes': new.size,
-        's3_key': original_key(item_id), 'status': 'pending', 'extracted_chars': 0, 'chunks': 0,
+        's3_key': original_key(item_id, workspace=scope), 'status': 'pending', 'extracted_chars': 0, 'chunks': 0,
         'native': is_native(fmt, new.size), 'created_by': actor.stored(), 'created_at': now,
         'updated_by': actor.stored(), 'updated_at': now, 'version': 1,
     }
@@ -315,25 +312,26 @@ def _new_row(item_id: str, new: NewItem, slug: str, actor: Actor) -> dict[str, A
 def _refusal(error: ClientError) -> str | None:
     """Which entry of a create refused it: ``count`` (the library is full) or ``slug`` (taken), else None."""
     codes = cancellation_codes(error)
-    if len(codes) >= 3 and codes[0] == 'ConditionalCheckFailed':
+    if len(codes) >= 3 and codes[0] == CONDITION_FAILED:
         return 'count'
-    if len(codes) >= 3 and codes[1] == 'ConditionalCheckFailed':
+    if len(codes) >= 3 and codes[1] == CONDITION_FAILED:
         return 'slug'
     return None
 
 
-def create_item(table: Any, new: NewItem, actor: Actor) -> dict[str, Any]:
-    """Write a pending item (its slug guarded, the library's count raised): the stored row. 409 ``slug_taken`` for a
+def create_item(table: Any, scope: WorkspaceScope | None, new: NewItem, actor: Actor) -> dict[str, Any]:
+    """Write a pending item (its slug guarded, the scope's count raised): the stored row. 409 ``slug_taken`` for a
     slug the person chose that another item has; a generated one takes the next free ``-2`` … ``-5``; 409
     ``library_full`` at ``MAX_ITEMS``."""
     item_id = timestamped_id('lib')
     attempts = 1 if new.slug_given else _SLUG_ATTEMPTS
     for attempt in range(attempts):
         slug = new.slug if attempt == 0 else f'{new.slug[:60]}-{attempt + 1}'
-        row = _new_row(item_id, new, slug, actor)
+        row = _new_row(scope, item_id, new, slug, actor)
         try:
-            _transact(table, [_count_entry(1), _slug_entry(slug, item_id),
-                                    {'Put': {'Item': row, 'ConditionExpression': 'attribute_not_exists(pk)'}}])
+            transact(table, [_count_entry(scope, 1), _slug_entry(scope, slug, item_id),
+                             {'Put': {'Item': row, 'ConditionExpression': 'attribute_not_exists(pk)'}}],
+                     workspace=scope)
         except ClientError as exc:
             refusal = _refusal(exc)
             if refusal == 'count':
@@ -360,7 +358,7 @@ def _changes(body: Mapping[str, Any]) -> dict[str, Any]:
     return changes
 
 
-def update_item(table: Any, item: Mapping[str, Any], body: Mapping[str, Any],
+def update_item(table: Any, scope: WorkspaceScope | None, item: Mapping[str, Any], body: Mapping[str, Any],
                 actor: Actor) -> dict[str, Any]:
     """Apply a ``PUT``'s metadata to ``item`` when ``expected_version`` is its version (409 ``stale`` otherwise; 409
     ``slug_taken`` for a taken slug): the new row."""
@@ -380,7 +378,7 @@ def update_item(table: Any, item: Mapping[str, Any], body: Mapping[str, Any],
     sets = [f'#f{index} = :v{index}' for index in range(len(changes))]
     names.update({'#version': 'version', '#ub': 'updated_by', '#ua': 'updated_at'})
     values.update({':expected': expected, ':one': 1, ':by': actor.stored(), ':at': now})
-    update = {'Key': item_key(item_id),
+    update = {'Key': item_key(item_id, workspace=scope),
               'UpdateExpression': 'SET ' + ', '.join([*sets, '#ub = :by', '#ua = :at']) + ' ADD #version :one',
               'ConditionExpression': 'attribute_exists(pk) AND #version = :expected',
               'ExpressionAttributeNames': names, 'ExpressionAttributeValues': values}
@@ -388,55 +386,55 @@ def update_item(table: Any, item: Mapping[str, Any], body: Mapping[str, Any],
     old_slug = str(item.get('slug') or '')
     moves_slug = 'slug' in changes and changes['slug'] != old_slug
     if moves_slug:
-        entries += [_slug_entry(changes['slug'], item_id),
-                    {'Delete': {'Key': slug_key(old_slug)}}]
+        entries += [_slug_entry(scope, changes['slug'], item_id),
+                    {'Delete': {'Key': slug_key(old_slug, workspace=scope)}}]
     try:
-        _transact(table, entries)
+        transact(table, entries, workspace=scope)
     except ClientError as exc:
         codes = cancellation_codes(exc)
-        if codes and codes[0] == 'ConditionalCheckFailed':
+        if codes and codes[0] == CONDITION_FAILED:
             raise ConflictError(STALE, code='stale', details={'version': int(item.get('version') or 0)}) from exc
-        if moves_slug and len(codes) > 1 and codes[1] == 'ConditionalCheckFailed':
+        if moves_slug and len(codes) > 1 and codes[1] == CONDITION_FAILED:
             raise ConflictError(SLUG_TAKEN, code='slug_taken') from exc
         raise
     return {**item, **changes, 'updated_by': actor.stored(), 'updated_at': now, 'version': expected + 1}
 
 
-def delete_item_rows(table: Any, item: Mapping[str, Any]) -> None:
+def delete_item_rows(table: Any, scope: WorkspaceScope | None, item: Mapping[str, Any]) -> None:
     """Remove the item, its slug guard and its place in the count, in one transaction (404 when another delete was
     first)."""
     item_id = str(item['item_id'])
     slug = str(item.get('slug') or '')
     entries: list[dict[str, Any]] = [
-        {'Delete': {'Key': item_key(item_id), 'ConditionExpression': 'attribute_exists(pk)'}},
-        _count_entry(-1),
+        {'Delete': {'Key': item_key(item_id, workspace=scope), 'ConditionExpression': 'attribute_exists(pk)'}},
+        _count_entry(scope, -1),
     ]
     if slug:
-        entries.append({'Delete': {'Key': slug_key(slug),
+        entries.append({'Delete': {'Key': slug_key(slug, workspace=scope),
                                    'ConditionExpression': 'attribute_not_exists(pk) OR item_id = :id',
                                    'ExpressionAttributeValues': {':id': item_id}}})
     try:
-        _transact(table, entries)
+        transact(table, entries, workspace=scope)
     except ClientError as exc:
-        if cancellation_codes(exc)[:1] == ['ConditionalCheckFailed']:
+        if cancellation_codes(exc)[:1] == [CONDITION_FAILED]:
             raise NotFoundError('Library item not found') from exc
         raise
 
 
-def revoke_claim(table: Any, item_id: str) -> None:
+def revoke_claim(table: Any, scope: WorkspaceScope | None, item_id: str) -> None:
     """Remove the item's extraction claim (a delete's first step): a run still in flight then finds its claim gone and
     drops what it wrote (library_worker.py). 404 when the item is gone."""
     try:
-        table.update_item(Key=item_key(item_id), UpdateExpression='REMOVE #tok',
-                          ConditionExpression='attribute_exists(pk)',
-                          ExpressionAttributeNames={'#tok': 'extract_token'})
+        table_view(scope, table).update_item(item_key(item_id, workspace=scope), UpdateExpression='REMOVE #tok',
+                                             ConditionExpression='attribute_exists(pk)',
+                                             ExpressionAttributeNames={'#tok': 'extract_token'})
     except ClientError as exc:
         if exc.response.get('Error', {}).get('Code') == 'ConditionalCheckFailedException':
             raise NotFoundError('Library item not found') from exc
         raise
 
 
-def set_status(table: Any, item_id: str, status: str, *,
+def set_status(table: Any, scope: WorkspaceScope | None, item_id: str, status: str, *,
                when: tuple[str, ...], fields: Mapping[str, Any] | None = None,
                remove: tuple[str, ...] = (), token: str | None = None) -> bool:
     """Move the item to ``status`` when it is in one of ``when`` (and, given ``token``, still claimed by it), with
@@ -456,9 +454,9 @@ def set_status(table: Any, item_id: str, status: str, *,
         names.update({f'#r{index}': name for index, name in enumerate(remove)})
         expression += ' REMOVE ' + ', '.join(f'#r{index}' for index in range(len(remove)))
     try:
-        table.update_item(Key=item_key(item_id), UpdateExpression=expression,
-                          ConditionExpression=condition, ExpressionAttributeNames=names,
-                          ExpressionAttributeValues=values)
+        table_view(scope, table).update_item(item_key(item_id, workspace=scope), UpdateExpression=expression,
+                                             ConditionExpression=condition, ExpressionAttributeNames=names,
+                                             ExpressionAttributeValues=values)
     except ClientError as exc:
         if exc.response.get('Error', {}).get('Code') == 'ConditionalCheckFailedException':
             return False

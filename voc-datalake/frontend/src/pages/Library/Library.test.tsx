@@ -1,9 +1,9 @@
 /**
- * @fileoverview The Library page: the list with its filters as the list's query, paging, the empty and
+ * @fileoverview The Library page (7.62.00): the list with its filters as the list's query, paging, the empty and
  * failed states, a viewer's read-only page, the refetch while an item is read, and the preview drawer opened by a
  * row and by `?item=&page=` (the assistant's citation chips), with its delete confirmation.
  */
-import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { render } from '@test/test-utils'
@@ -12,16 +12,24 @@ import LocationSearch from '@test/LocationSearch'
 import { fetchApi, resetFetchApi, routeFetchApi } from '@test/fetchApiRoutes'
 import type { RouteHandler } from '@test/fetchApiRoutes'
 import { ApiError } from '../../lib/errors'
+import { currentWorkspace, setCurrentWorkspace } from '../../workspace/currentWorkspace'
 import { Q3_ID, SURVEY_ID, detailOf, libraryItem, libraryPage, surveyItem } from './library-fixtures'
 
 vi.mock('../../api/client', () => import('@test/fetchApiRoutes').then((m) => m.fetchApiClientModule()))
+const perWorkspace = { on: false }
+vi.mock('../../runtimeConfig', async (importOriginal) => ({
+  ...await importOriginal<typeof import('../../runtimeConfig')>(),
+  isProjectsPerWorkspace: () => perWorkspace.on,
+}))
 
 const { default: Library } = await import('./Library')
 
 const PROJECTS = { projects: [{ project_id: 'p_1', name: 'Onboarding revamp' }] }
+const EDITOR_IN_A = { id: 'ws_1', slug: 'example-ltd', name: 'Example Ltd', role: 'editor' } as const
 
 const route = (routes: Record<string, RouteHandler>) => routeFetchApi({ 'GET /projects': () => PROJECTS, ...routes }, { ignoreQuery: true })
 const listCalls = () => fetchApi.mock.calls.map(([path]) => path).filter((path) => path.startsWith('/projects/library') && !path.startsWith('/projects/library/'))
+const projectReads = () => fetchApi.mock.calls.filter(([path]) => path === '/projects')
 
 function renderPage(entry = '/library') {
   return render(<><Library /><LocationSearch /></>, { initialEntries: [entry] })
@@ -30,6 +38,25 @@ function renderPage(entry = '/library') {
 beforeEach(() => {
   resetFetchApi()
 })
+
+afterEach(() => {
+  setCurrentWorkspace(null)
+  perWorkspace.on = false
+})
+
+/** The page listing `items` (the Q3 market report among them), once its row shows: the row. */
+async function pageListing(items: Parameters<typeof libraryPage>[0]): Promise<HTMLElement> {
+  route({ 'GET /projects/library': () => libraryPage(items) })
+  renderPage()
+  return screen.findByRole('button', { name: /Q3 market report/ })
+}
+
+/** The page lists one item with no project filter, and reads no projects. */
+async function expectListedWithoutProjects(): Promise<void> {
+  await pageListing([libraryItem()])
+  expect(screen.queryByRole('combobox', { name: 'Project' })).not.toBeInTheDocument()
+  expect(projectReads()).toHaveLength(0)
+}
 
 describe('the list', () => {
   it('shows each item with its short name, format, size, dates, tags and who added it', async () => {
@@ -44,18 +71,14 @@ describe('the list', () => {
   })
 
   it('says a failed item failed and why', async () => {
-    route({ 'GET /projects/library': () => libraryPage([libraryItem({ status: 'failed', error: 'This PDF is protected by a password.' })]) })
-    renderPage()
-    const row = await screen.findByRole('button', { name: /Q3 market report/ })
+    const row = await pageListing([libraryItem({ status: 'failed', error: 'This PDF is protected by a password.' })])
     expect(row).toHaveTextContent(/Failed/)
     expect(row).toHaveTextContent('This PDF is protected by a password.')
   })
 
   it('sends the search, tag, project and sort as the list\'s query', async () => {
-    route({ 'GET /projects/library': () => libraryPage([libraryItem()]) })
     const user = userEvent.setup()
-    renderPage()
-    await screen.findByRole('button', { name: /Q3 market report/ })
+    await pageListing([libraryItem()])
     await user.type(screen.getByRole('searchbox', { name: 'Search the library' }), 'market')
     await user.selectOptions(screen.getByRole('combobox', { name: 'Tag' }), 'q3')
     await user.selectOptions(await screen.findByRole('combobox', { name: 'Project' }), 'Onboarding revamp')
@@ -119,12 +142,80 @@ describe('the list', () => {
   it('reads the list again while an item is still being read', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     onTestFinished(() => { vi.useRealTimers() })
-    route({ 'GET /projects/library': () => libraryPage([libraryItem({ status: 'extracting' })]) })
-    renderPage()
-    await screen.findByRole('button', { name: /Q3 market report/ })
+    await pageListing([libraryItem({ status: 'extracting' })])
     const before = listCalls().length
     await act(async () => { await vi.advanceTimersByTimeAsync(4100) })
     expect(listCalls().length).toBeGreaterThan(before)
+  })
+
+  it.each([
+    ['an extraction', 'extracting'],
+    ['an upload whose link expired', 'pending'],
+  ] as const)('stops reading the list again once the server says %s is stale', async (_what, status) => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    onTestFinished(() => { vi.useRealTimers() })
+    await pageListing([libraryItem({ status, stale: true })])
+    const before = listCalls().length
+    await act(async () => { await vi.advanceTimersByTimeAsync(8200) })
+    expect(listCalls()).toHaveLength(before)
+  })
+
+  it.each(['extracting', 'pending'] as const)('shows a stale %s item as stopped, with no spinner', async (status) => {
+    const row = await pageListing([libraryItem({ status, stale: true })])
+    expect(within(row).getByText('Stopped')).toBeInTheDocument()
+    expect(row.querySelector('.animate-spin')).toBeNull()
+  })
+})
+
+describe('in a workspace', () => {
+  it('offers a viewer no upload and no project filter, and says why', async () => {
+    setCurrentWorkspace({ id: 'ws_1', slug: 'example-ltd', name: 'Example Ltd', role: 'viewer' })
+    await pageListing([libraryItem()])
+    expect(screen.queryByRole('button', { name: 'Upload files' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('combobox', { name: 'Project' })).not.toBeInTheDocument()
+    expect(screen.getByRole('note')).toHaveTextContent('needs the editor or admin role')
+  })
+
+  it('offers an editor no project filter before the projects\' switch, and reads no projects', async () => {
+    setCurrentWorkspace(EDITOR_IN_A)
+    await expectListedWithoutProjects()
+  })
+
+  it('filters by the workspace\'s own projects once projects are per workspace', async () => {
+    perWorkspace.on = true
+    setCurrentWorkspace(EDITOR_IN_A)
+    const user = userEvent.setup()
+    await pageListing([libraryItem()])
+    await user.selectOptions(await screen.findByRole('combobox', { name: 'Project' }), 'Onboarding revamp')
+    await waitFor(() => expect(listCalls().at(-1)).toBe('/projects/library?project_id=p_1&sort=newest'))
+    expect(projectReads()).not.toHaveLength(0)
+  })
+})
+
+describe('a workspace switch once projects are per workspace', () => {
+  it('lists the new workspace\'s projects, never the cached ones of the workspace it left', async () => {
+    perWorkspace.on = true
+    setCurrentWorkspace(EDITOR_IN_A)
+    route({
+      'GET /projects': () => ({ projects: [currentWorkspace()?.id === 'ws_2'
+        ? { project_id: 'p_2', name: 'Field kit refresh' } : { project_id: 'p_1', name: 'Onboarding revamp' }] }),
+      'GET /projects/library': () => libraryPage([libraryItem()]),
+    })
+    renderPage()
+    const field = await screen.findByRole('combobox', { name: 'Project' })
+    await within(field).findByRole('option', { name: 'Onboarding revamp' })
+    act(() => { setCurrentWorkspace({ ...EDITOR_IN_A, id: 'ws_2', slug: 'second' }) })
+    expect(await within(screen.getByRole('combobox', { name: 'Project' })).findByRole('option', { name: 'Field kit refresh' }))
+      .toBeInTheDocument()
+    expect(within(screen.getByRole('combobox', { name: 'Project' })).queryByRole('option', { name: 'Onboarding revamp' }))
+      .not.toBeInTheDocument()
+  })
+})
+
+describe('outside a workspace once projects are per workspace', () => {
+  it('offers no project filter and reads no projects (the projects API answers 409 there)', async () => {
+    perWorkspace.on = true
+    await expectListedWithoutProjects()
   })
 })
 

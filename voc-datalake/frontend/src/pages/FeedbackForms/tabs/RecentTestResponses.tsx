@@ -4,7 +4,7 @@
  * ending and hidden values (an empty value
  * reads "—" with a warning mark, so an integrator sees at once what the app did not pass). Open shows the response
  * in the Results sheet; Delete all… removes every test response (D2), offered only to an admin or the form's creator
- * (the owner's decision: test responses are kept until one of them deletes them). A delete that fails
+ * (the owner's decision of 2026-11-18: test responses are kept until one of them deletes them). A delete that fails
  * says so in its dialog (`role="alert"`), which stays open for another try.
  *
  * @module pages/FeedbackForms/tabs/RecentTestResponses

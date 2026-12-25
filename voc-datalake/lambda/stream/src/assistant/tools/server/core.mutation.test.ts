@@ -9,6 +9,7 @@
 import { EventType } from '@ag-ui/core';
 import { describe, expect, it } from 'vitest';
 import { isRecord } from '../../../lib/is-record.js';
+import { DEFAULT_WINDOW_DAYS } from '../../contract.js';
 import { fakeContext, fakeDeps, serverTool } from '../test-fixtures.js';
 import { isAllowedNavigationPath } from './core.js';
 
@@ -27,10 +28,10 @@ describe('every core tool tells the model what it does', () => {
   it.each([
     ['get_metrics', 'Pre-computed dashboard metrics over the whole dataset for a time window: summary (totals, average sentiment, urgent count, daily series), sentiment, categories, sources or personas breakdown, dimensions (counts and sentiment per value of one dimension, `key` from list_dimensions), or github (GitHub Issues per software release and per label: volume, sentiment, top complaints/errors, what is new in the latest release). Exact counts — prefer this over searching for "how many" / distribution questions. The window defaults to the page time range.'],
     ['get_feedback_item', 'Read one feedback item in full (defaults to the item open on the current page), optionally with similar items from the same category.'],
-    ['list_categories', 'The feedback categories the signed-in user can see: name (the id used in filters and in set_feedback_category), description, the product it belongs to, and its subcategories. Read this before proposing a category change or filtering by category.'],
+    ['list_categories', 'The feedback categories the signed-in user can see: name (the id used in filters and in set_feedback_category), description, the product it belongs to, and its subcategories. Read this before proposing a category change, filtering by category or proposing a new data source.'],
     ['list_dimensions', 'The feedback dimensions an admin configured (e.g. product, module, user type): key, label, description, parent dimension and allowed values. Read this before filtering with `dims` or reading get_metrics(metric="dimensions").'],
     ['list_projects', 'List the research projects the user can see (id, name, description, status, persona/document counts).'],
-    ['get_project', 'Overview of one project (defaults to the project open on the current page): the signed-in user\u2019s access (role, can_edit, can_manage), metadata, its personas (id, name, tagline) and its documents (id, title, type, size). Does not return document text — use get_documents for that.'],
+    ['get_project', 'Overview of one project (defaults to the project open on the current page): the signed-in user\u2019s access (role, can_edit, can_manage), metadata, its personas (id, name, tagline) and its documents (id, title, type, size) in document_sections, in order: prd, prfaq, prototypes, documents (everything else). Does not return document text — use get_documents for that.'],
     ['suggest_navigation', 'Offer the user a link chip to another page of the app (e.g. "/projects/<id>", "/feedback/<id>", "/problems"). Only app routes are accepted. The user decides whether to follow it.'],
   ])('%s', (name, description) => {
     expect(specOf(name).description).toBe(description);
@@ -77,7 +78,7 @@ describe('get_metrics arguments', () => {
     const deps = fakeDeps({ 'GET /metrics/summary': {} });
     await serverTool(deps, 'get_metrics').execute({ metric: 'summary', source: '  webscraper  ', key: 'product' }, fakeContext());
     const sent = Object.entries(deps.calls[0]?.call.query ?? {}).filter(([, value]) => value !== undefined);
-    expect(sent).toStrictEqual([['days', 30], ['source', 'webscraper']]);
+    expect(sent).toStrictEqual([['days', DEFAULT_WINDOW_DAYS], ['source', 'webscraper']]);
   });
 
   it('sends the trimmed key for metric=dimensions', async () => {

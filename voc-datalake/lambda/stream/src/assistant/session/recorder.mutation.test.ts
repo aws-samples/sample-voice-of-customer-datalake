@@ -30,7 +30,7 @@ function record() {
     settled: () => Promise.resolve(),
   };
   const recorder = createSessionRecorder({
-    callerSub: 'sub-9', threadId: 'thread-9', runId: 'run-9', page: { kind: 'dashboard', path: '/' },
+    owner: { sub: 'sub-9' }, threadId: 'thread-9', runId: 'run-9', page: { kind: 'dashboard', path: '/' },
     history: [{ id: 'h1', role: 'user', content: 'question' }], createdAt: 'created',
   }, writer, () => START_MS);
   const lastItem = (): Record<string, unknown> => {
@@ -160,6 +160,14 @@ describe('reasoning, sources and navigation', () => {
       { id: 'a1', role: 'assistant', content: 'x' },
       { id: 'a2', role: 'assistant', content: 'y', metadata: { voc: { sources: { web: ['s'] }, navigation: [{ path: '/a' }, { path: '/b' }] } } },
     ]);
+  });
+
+  it('stores a focus group\'s last state on the last assistant message', () => {
+    const { feed, output } = record();
+    feed(text('a1', 'x'), customEvent(CUSTOM_EVENTS.focusGroup, { status: 'running' }),
+      customEvent(CUSTOM_EVENTS.focusGroup, { status: 'finished', synthesis: { agreements: ['A'] } }));
+    expect(output()).toStrictEqual([{ id: 'a1', role: 'assistant', content: 'x',
+      metadata: { voc: { focusGroup: { status: 'finished', synthesis: { agreements: ['A'] } } } } }]);
   });
 
   it('stores navigation alone without a sources key', () => {

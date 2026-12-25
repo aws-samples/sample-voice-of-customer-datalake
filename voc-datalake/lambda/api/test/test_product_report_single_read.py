@@ -30,6 +30,8 @@ from unittest.mock import MagicMock, patch
 import pytest
 from product_report_fixtures import s3_serving, wire_transactions
 
+from shared.product_proposals import FIELD_ORDER
+
 DOC_BODY = 'Onboarding takes three steps and the primary colour is #0F62FE.'
 EXTRACTED_KEY = 'projects/proj-1/product_docs/extracted/notes.txt'
 
@@ -50,9 +52,8 @@ PLACEHOLDER = '(No product context provided.)'
 
 def _context(**filled) -> dict:
     """A product context with every field blank except those named."""
-    import product_context
 
-    ctx = product_context._empty_context()
+    ctx = dict.fromkeys(FIELD_ORDER, '')
     ctx.update(filled)
     return {'context': ctx}
 
@@ -79,7 +80,7 @@ def _run_report(table: MagicMock, ctx: dict, s3: MagicMock | None = None) -> dic
             patch.object(product_context, '_s3', return_value=s3 or _fake_s3()), \
             patch.object(shared.converse, 'converse',
                          return_value='# Product description') as converse:
-        result = product_context.generate_report('proj-1', {})
+        result = product_context.generate_report('proj-1', {}, workspace=None)
 
     return {
         'result': result,
@@ -238,7 +239,7 @@ class TestTheHandedListIsStillFiltered:
         with patch.dict(os.environ, {'RAW_DATA_BUCKET': 'test-bucket'}), \
                 patch.object(product_context, 'get_context', return_value=_context()), \
                 patch.object(product_context, '_s3', return_value=s3):
-            block = product_context.build_product_context_block('proj-1', docs=[image])
+            block = product_context.build_product_context_block('proj-1', docs=[image], workspace=None)
 
         assert block == PLACEHOLDER
 
@@ -253,7 +254,7 @@ class TestTheHandedListIsStillFiltered:
                 patch.object(product_context, 'projects_table', table), \
                 patch.object(product_context, 'get_context', return_value=_context()), \
                 patch.object(product_context, '_s3', return_value=_fake_s3()):
-            block = product_context.build_product_context_block('proj-1')
+            block = product_context.build_product_context_block('proj-1', workspace=None)
 
         assert DOC_BODY in block
         assert table.query.call_count == 1

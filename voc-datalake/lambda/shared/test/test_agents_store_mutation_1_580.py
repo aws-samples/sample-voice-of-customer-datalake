@@ -130,10 +130,10 @@ class TestIdsAndKeys:
         assert store.is_run_id(value) is expected
 
     def test_row_keys(self) -> None:
-        assert store.agent_key('ag_1') == {'pk': 'AGENT#ag_1', 'sk': 'META'}
-        assert store.run_key('ag_1', 'ar_2') == {'pk': 'AGENT#ag_1', 'sk': 'RUN#ar_2'}
-        assert store.workflow_current_key('wf_3') == {'pk': 'WORKFLOW#wf_3', 'sk': 'CURRENT'}
-        assert store.workflow_revision_key('wf_3', 42) == {'pk': 'WORKFLOW#wf_3', 'sk': 'REV#000042'}
+        assert store.agent_key('ag_1', workspace=None) == {'pk': 'AGENT#ag_1', 'sk': 'META'}
+        assert store.run_key('ag_1', 'ar_2', workspace=None) == {'pk': 'AGENT#ag_1', 'sk': 'RUN#ar_2'}
+        assert store.workflow_current_key('wf_3', workspace=None) == {'pk': 'WORKFLOW#wf_3', 'sk': 'CURRENT'}
+        assert store.workflow_revision_key('wf_3', 42, workspace=None) == {'pk': 'WORKFLOW#wf_3', 'sk': 'REV#000042'}
 
 
 class TestClockValues:
@@ -215,12 +215,6 @@ def _client_error(code: str, reasons: list[Any] | None = None) -> ClientError:
 
 
 class TestDynamoErrors:
-    def test_cancellation_codes_name_every_reason(self) -> None:
-        error = _client_error('TransactionCanceledException', [
-            {'Code': 'ConditionalCheckFailed'}, None, {}, {'Code': ''}])
-        assert store._cancellation_codes(error) == ['ConditionalCheckFailed', 'None', 'None', 'None']
-        assert store._cancellation_codes(_client_error('TransactionCanceledException')) == []
-
     def test_only_a_cancelled_transaction_is_one(self) -> None:
         assert store._is_cancelled_transaction(_client_error('TransactionCanceledException')) is True
         assert store._is_cancelled_transaction(_client_error('ConditionalCheckFailedException')) is False
@@ -236,7 +230,7 @@ class TestIndexPagination:
             {'LastEvaluatedKey': {'pk': 'b'}},
             {'Items': [{'id': 2}, {'id': 3}]},
         ]
-        assert store.list_agents(table) == [{'id': 1}, {'id': 2}, {'id': 3}]
+        assert store.list_agents(table, workspace=None) == [{'id': 1}, {'id': 2}, {'id': 3}]
         condition = Key('gsi1pk').eq('AGENTS')
         assert [call.kwargs for call in table.query.call_args_list] == [
             {'IndexName': 'gsi1-by-agents-listing', 'KeyConditionExpression': condition},
@@ -254,7 +248,7 @@ class TestIndexPagination:
         logger = MagicMock()
         with patch.object(store, 'logger', logger), \
                 pytest.raises(ServiceError, match=r'^Could not list agents\. Please retry\.$'):
-            store.list_agents(table)
+            store.list_agents(table, workspace=None)
         logger.exception.assert_called_once_with('Agents store: list agents failed',
                                                  extra={'error_type': type(error).__name__})
 
@@ -397,6 +391,7 @@ class TestTheAgentBody:
             'models': {'orchestrator': None, 'worker': A_MODEL_ID, 'reviewer': None, 'persona': None},
             'output': {'visibility': 'public'}, 'workflow_id': 'wf_default',
             'budget': {'max_scheduled_runs_per_day': 0, 'max_model_calls_per_run': 10, 'monthly_call_cap': 0},
+            'engineering': None,
         }
 
     def test_omitted_fields_take_their_defaults(self) -> None:
@@ -408,6 +403,7 @@ class TestTheAgentBody:
             'models': {'orchestrator': None, 'worker': None, 'reviewer': None, 'persona': None},
             'output': {'visibility': 'private'}, 'workflow_id': None,
             'budget': {'max_scheduled_runs_per_day': 2, 'max_model_calls_per_run': 150, 'monthly_call_cap': 5000},
+            'engineering': None,
         }
 
     def test_unknown_fields_are_named_in_order(self) -> None:
@@ -581,7 +577,7 @@ class TestTriggers:
         ('daily', 'triggers must be a list of at most 5'),
         ([{'kind': 'threshold'}] * 6, 'triggers must be a list of at most 5'),
         (['daily'], 'trigger must be an object'),
-        ([{}], 'trigger kind must be one of: new_reviews, schedule, threshold'),
+        ([{}], 'trigger kind must be one of: new_reviews, schedule, threshold, github_issue'),
         ([{'kind': 'new_reviews', 'min_new': 0}], 'min_new must be a whole number from 1 to 10000'),
         ([{'kind': 'new_reviews', 'min_new': 10_001}], 'min_new must be a whole number from 1 to 10000'),
         ([{'kind': 'new_reviews', 'cooldown_hours': -1}], 'cooldown_hours must be a whole number from 0 to 168'),

@@ -5,26 +5,30 @@
  * reads (`list_users`, `get_user_access`: the directory never reaches a plan's
  * model, so voc-plan-step holds no Users API grant), and admin-only reads only
  * for an admin approver. Its final text is the step's output,
- * keyed by `produces[0]` (default `THINK_DEFAULT_OUTPUT`, `summary`).
+ * keyed by `produces[0]` (default `THINK_DEFAULT_OUTPUT`, `summary`). A choosing step (`choose_from`) ends instead
+ * when the model picks one of its approved candidates (choose.ts); a final text without a pick fails it.
  */
-import type { ContentBlock, Message, ToolResultContentBlock } from '@aws-sdk/client-bedrock-runtime';
+import type { ContentBlock, Message, Tool, ToolResultContentBlock } from '@aws-sdk/client-bedrock-runtime';
 import { ADMIN_ONLY_PACKS, ADMIN_ONLY_SERVER_TOOLS } from '../assistant/contract.js';
 import { THINK_DEFAULT_OUTPUT } from '../assistant/plan/outputs.js';
 import type { PlanStep } from '../assistant/plan/schema.js';
 import type { AssistantRunContext, ServerToolDefinition } from '../assistant/types.js';
 import { describeToolError } from '../assistant/tools/errors.js';
-import { failed, type PlanStepResult } from './event.js';
+import { WORKSPACE_NOT_FOUND, workspaceStillLive } from '../assistant/session/workspace-member.js';
+import { failed, finalFailure, type PlanStepResult } from './event.js';
 import { answerText } from '../bedrock/answer-text.js';
+import { choiceAnswer, chooseTool, choosingBrief, pickIn } from './choose.js';
 import { converseCommand, type PlanStepDeps } from './deps.js';
 
 const MAX_THINK_ROUNDS = 8;
 const MAX_THINK_TOKENS = 4000;
 const MAX_THINK_OUTPUT_CHARS = 8000;
-// get_radar / list_participant_lists / search_feature_requests: voc-plan-step may not invoke the Radar or engagement API
-// (PLAN_STEP_DELEGATES has no RADAR_FUNCTION, no ENGAGEMENT_FUNCTION).
+// get_radar / list_participant_lists / search_feature_requests / list_import_runs: voc-plan-step may not invoke the
+// Radar, engagement or manual import API (PLAN_STEP_DELEGATES has no RADAR_FUNCTION, ENGAGEMENT_FUNCTION or
+// MANUAL_IMPORT_FUNCTION).
 const THINK_EXCLUDED_TOOLS: readonly string[] = [
   'web_search', 'get_plan', 'plan_catalogue', 'plan_lookup', 'list_users', 'get_user_access', 'get_radar',
-  'list_participant_lists', 'search_feature_requests',
+  'list_participant_lists', 'search_feature_requests', 'list_import_runs',
 ];
 const EXCLUDED: ReadonlySet<string> = new Set(THINK_EXCLUDED_TOOLS);
 const ADMIN_ONLY: ReadonlySet<string> = new Set(ADMIN_ONLY_SERVER_TOOLS);
@@ -68,24 +72,39 @@ export interface ThinkInput {
   modelId: string;
 }
 
+type Candidates = NonNullable<ThinkStep['think']['choose_from']>;
+
 interface Loop {
   input: ThinkInput;
-  tools: ServerToolDefinition[];
   byName: ReadonlyMap<string, ServerToolDefinition>;
+  /** The read tools' specs, and a choosing step's pick tool. */
+  specs: Tool[];
+  candidates: Candidates | undefined;
+}
+
+/** A choosing step's end: the pick's answer, a final failure for a last turn without one, or undefined (go on). */
+function choosingEnd(candidates: Candidates, content: readonly ContentBlock[], stopReason: string | undefined): PlanStepResult | undefined {
+  const pick = pickIn(content);
+  if (pick !== undefined) return choiceAnswer(candidates, pick);
+  return stopReason === 'tool_use' ? undefined : finalFailure('The choosing step ended without picking one of its approved options.');
 }
 
 async function round(deps: PlanStepDeps, loop: Loop, messages: readonly Message[], index: number): Promise<PlanStepResult> {
   if (index >= MAX_THINK_ROUNDS) return failed(`The analysis step did not finish within ${MAX_THINK_ROUNDS} tool rounds.`);
   const { input } = loop;
   const output = await deps.converse(converseCommand({
-    modelId: input.modelId, system: system(input.context), messages: [...messages], maxTokens: MAX_THINK_TOKENS, tools: loop.tools.map((tool) => tool.spec),
+    modelId: input.modelId, system: system(input.context), messages: [...messages], maxTokens: MAX_THINK_TOKENS, tools: loop.specs,
   }));
   const content = output.output?.message?.content ?? [];
+  const chosen = loop.candidates === undefined ? undefined : choosingEnd(loop.candidates, content, output.stopReason);
+  if (chosen !== undefined) return chosen;
   if (output.stopReason !== 'tool_use') {
     const text = answerText(output);
     if (text === '') return failed('The analysis step produced no text.');
     return { status: 'done', outputs: { [input.step.produces?.[0] ?? THINK_DEFAULT_OUTPUT]: text.slice(0, MAX_THINK_OUTPUT_CHARS) } };
   }
+  // A workspace deleted while the step runs: no further round reads anything of it (7.615.00).
+  if (!await workspaceStillLive(input.ctx)) return finalFailure(WORKSPACE_NOT_FOUND);
   const results = await runTools(content, loop.byName, input.ctx);
   return round(deps, loop, [...messages, { role: 'assistant', content }, { role: 'user', content: results }], index + 1);
 }
@@ -93,6 +112,9 @@ async function round(deps: PlanStepDeps, loop: Loop, messages: readonly Message[
 /** Run the step's agent loop; the final text is the output. */
 export async function runThinkStep(deps: PlanStepDeps, input: ThinkInput): Promise<PlanStepResult> {
   const tools = thinkTools(deps, input.step.pack, input.ctx.isAdmin);
-  const loop: Loop = { input, tools, byName: new Map(tools.map((tool) => [tool.name, tool])) };
-  return round(deps, loop, [{ role: 'user', content: [{ text: input.step.think.brief }] }], 0);
+  const { brief, choose_from: candidates } = input.step.think;
+  const specs = [...tools.map((tool) => tool.spec), ...(candidates === undefined ? [] : [chooseTool(candidates)])];
+  const loop: Loop = { input, byName: new Map(tools.map((tool) => [tool.name, tool])), specs, candidates };
+  const text = candidates === undefined ? brief : choosingBrief(brief, candidates);
+  return round(deps, loop, [{ role: 'user', content: [{ text }] }], 0);
 }

@@ -14,6 +14,11 @@ bound was reached.
 ``POST /feature-requests/insights/enrich`` (app admins): queue enrichment for up to
 ``MAX_BACKFILL`` requests with no enrichment, a stale one (title / description changed) or a failed
 one; answers ``{queued, remaining}``. Call it again once the queued jobs finished for the rest.
+
+In a workspace (7.492.00, B2b-1) the insights resolve the request's workspace first (``_scope``: a non-member gets the
+one 404) and count that workspace's boards and requests only; without the header the deployment's, as before. The
+enrich acts in it too (7.493.00, B2b-2): the workspace's own admin queues its requests, whose job's message names the
+workspace (shared/feature_requests_enrich.py).
 """
 from __future__ import annotations
 
@@ -23,9 +28,12 @@ from typing import Any, Final
 
 from aws_lambda_powertools.event_handler.api_gateway import Router
 
-from shared.engagement_identity import require_board_admin
 from shared.exceptions import ValidationError
-from shared.feature_boards_access import BoardScope, scope_for, scope_from_event
+from shared.feature_boards_access import (
+    BoardScope,
+    request_board_scope,
+    require_board_scope_admin,
+)
 from shared.feature_requests_enrich import (
     ENRICHMENT_FIELD,
     STATUS_OK,
@@ -124,17 +132,18 @@ def _scoped_requests(scope: BoardScope, ref: str | None) -> tuple[dict[str, Any]
     """``(the named board or None, its requests / every visible board's)``, newest first, bounded."""
     if ref:
         board = scope.board(ref)
-        return board, requests_of_board(scope.table, str(board['board_id']))
+        return board, requests_of_board(scope.table, str(board['board_id']), workspace=scope.workspace)
     visible = {str(board['board_id']) for board in scope.boards()}
-    return None, [request for request in list_requests(scope.table) if board_id_of(request) in visible]
+    return None, [request for request in list_requests(scope.table, workspace=scope.workspace)
+                  if board_id_of(request) in visible]
 
 
 @app.get('/feature-requests/insights')
 @tracer.capture_method
 def get_insights():
+    scope = request_board_scope(app.current_event.raw_event, public_read=True)  # a public board page may read it
     params = app.current_event.query_string_parameters or {}
     days = parse_days(params.get('days'))
-    scope = scope_from_event(app.current_event.raw_event)
     board, requests = _scoped_requests(scope, params.get('board') or None)
     truncated = len(requests) >= MAX_REQUESTS_LISTED
     cutoff = _cutoff(days)
@@ -147,16 +156,16 @@ def get_insights():
 @app.post('/feature-requests/insights/enrich')
 @tracer.capture_method
 def post_backfill():
-    """Admin: queue enrichment for the requests that have none (or a stale / failed one)."""
-    viewer = require_board_admin(app.current_event.raw_event)
-    scope = scope_for(viewer)
-    waiting = [str(request['request_id']) for request in list_requests(scope.table)
+    """Admin (the workspace's, in one): queue enrichment for the place's requests that have none (or a stale /
+    failed one)."""
+    scope = require_board_scope_admin(app.current_event.raw_event)
+    waiting = [str(request['request_id']) for request in list_requests(scope.table, workspace=scope.workspace)
                if isinstance(request.get('request_id'), str) and wants_backfill(request)]
-    claimed = claim_for_backfill(scope.table, waiting[:MAX_BACKFILL])
-    queued_ids = queue(claimed)
+    claimed = claim_for_backfill(scope.table, waiting[:MAX_BACKFILL], scope.workspace)
+    queued_ids = queue(claimed, scope.workspace)
     # A job that could not be queued must not hold its requests' lease: the next call retries them.
     taken = set(queued_ids)
-    release_claims(scope.table, [request_id for request_id in claimed if request_id not in taken])
+    release_claims(scope.table, [request_id for request_id in claimed if request_id not in taken], scope.workspace)
     queued = len(queued_ids)
     logger.info('Feature request enrichment backfill queued', extra={'queued': queued, 'waiting': len(waiting)})
     return {'success': True, 'queued': queued, 'remaining': len(waiting) - queued}

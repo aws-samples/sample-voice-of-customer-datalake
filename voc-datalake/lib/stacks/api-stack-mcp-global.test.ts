@@ -13,16 +13,30 @@ import {
   readRepoFile, resolveMethod, serviceEnvironment,
 } from '../test-support/api-stack-template';
 import { itemAt } from '../test-support/guards';
+import {
+  FREEZE_REFUSAL_READS, WORKSPACE_STATUS_READ_CONDITION,
+} from '../test-support/iam-statements';
 import { SYNTH_TIMEOUT_MS } from '../test-support/synth-app';
 import { byCodeUnit } from '../utils/compare';
 import { OAUTH_RELAY_PARTITION_PREFIX } from './api-mcp-oauth';
-import { MCP_ALLOWED_METHODS, METHOD_NOT_ALLOWED_VERBS } from './global-mcp';
+import { MCP_ALLOWED_METHODS, METHOD_NOT_ALLOWED_VERBS, PIN_WORKSPACE_PROJECT_PARTITION } from './global-mcp';
 
 const pythonString = (file: string, name: string) => {
   const value = new RegExp(`^${name}: Final = '([^']+)'`, 'm').exec(readRepoFile('lambda', 'shared', file))?.[1];
   expect(value, `could not read ${name} from ${file}`).toBeDefined();
   return value ?? '';
 };
+
+/** MEMBER_READ_ATTRIBUTES, then META_READ_ATTRIBUTES's others, of shared/workspace.py: what the resolver projects. */
+function resolverAttributes(): string[] {
+  const source = readRepoFile('lambda', 'shared', 'workspace.py');
+  const tuple = (name: string) => {
+    const body = new RegExp(`^${name}: Final = \\(([^)]*)\\)`, 'm').exec(source)?.[1];
+    expect(body, `could not read ${name} from workspace.py`).toBeDefined();
+    return [...(body ?? '').matchAll(/'([^']+)'/g)].map((m) => itemAt(m, 1));
+  };
+  return [...new Set([...tuple('MEMBER_READ_ATTRIBUTES'), ...tuple('META_READ_ATTRIBUTES')])];
+}
 
 /** DOMAIN_FUNCTION_ENV in mcp_global_tools.py: env key → domain. */
 function domainEnvKeys(): string[] {
@@ -34,8 +48,8 @@ function domainEnvKeys(): string[] {
 
 /** Every route a global tool builds (every catalogue module), as `METHOD /path` with `{}` for interpolated segments. */
 function toolRoutes(): string[] {
-  const source = ['mcp_global_tools.py', 'mcp_global_tools_steps.py', 'mcp_global_tools_work.py']
-    .map((file) => readRepoFile('lambda', 'shared', file)).join('\n');
+  const source = ['mcp_global_tools.py', 'mcp_global_tools_steps.py', 'mcp_global_tools_work.py', 'mcp_global_tools_forms.py',
+    'mcp_global_tools_product.py'].map((file) => readRepoFile('lambda', 'shared', file)).join('\n');
   return [...source.matchAll(/RouteRequest\(DOMAIN_[A-Z_]+, '([A-Z]+)', f?['"]([^'"]+)['"]/g)]
     .map((m) => `${itemAt(m, 1)} ${collapsePlaceholders(itemAt(m, 2))}`);
 }
@@ -159,6 +173,23 @@ describe('global MCP endpoint IAM', () => {
     });
   });
 
+  it('reads only a workspace META\'s status and a member row\'s role there, and names its table', () => {
+    // the status for a workspace credential (3h-S9); a MEMBER# row's role for an engineering tool's minter in the
+    // engineering scope's workspace (3g3-c slice 3, lambda/shared/request_workspace.py current_role_by_status: a
+    // status-only grant made every such re-check AccessDenied); and the freeze row, the cut-over's mark and the default
+    // slug's guard, for a token made outside any workspace (the route split, slice D: read as the Python APIs read it)
+    const reads = onTable(statements(), 'Workspaces').map(({ actions, condition }) => ({ actions, condition }));
+    const roleAndStatusRead = {
+      actions: ['dynamodb:GetItem'],
+      condition: {
+        ...WORKSPACE_STATUS_READ_CONDITION,
+        'ForAllValues:StringEquals': { 'dynamodb:Attributes': ['pk', 'sk', 'role', 'status'] },
+      },
+    };
+    expect(reads).toStrictEqual([roleAndStatusRead, ...FREEZE_REFUSAL_READS]);
+    expect(Object.keys(serviceEnvironment(apiTemplate(), 'voc-mcp-global-api'))).toContain('WORKSPACES_TABLE');
+  });
+
   it('reads no data table directly', () => {
     const tables = statements().filter((s) => s.actions.some((a) => a.startsWith('dynamodb:'))).map((s) => s.resource);
     for (const forbidden of ['Feedback', 'Aggregates', 'Memory', 'Agents', 'Conversations']) {
@@ -166,12 +197,12 @@ describe('global MCP endpoint IAM', () => {
     }
   });
 
-  it('may invoke exactly the nine domain functions, by unqualified ARN', () => {
+  it('may invoke exactly the ten domain functions, by unqualified ARN', () => {
     const invoke = statements().filter((s) => s.actions.includes('lambda:InvokeFunction'));
     expect(invoke).toHaveLength(1);
     const { resource } = itemAt(invoke, 0);
     expect(['MetricsApi', 'SettingsApi', 'MemoryApi', 'ProjectsApi', 'AgentsApi', 'EngagementApi', 'RadarApi', 'FeedbackEditApi',
-      'IntegrationsApi']
+      'IntegrationsApi', 'FeedbackFormApi']
       .filter((fn) => !resource.includes(fn)))
       .toStrictEqual([]);
     expect(resource.match(/Api[0-9A-F]{8}/g) ?? []).toHaveLength(domainEnvKeys().length);
@@ -189,7 +220,7 @@ describe('global MCP endpoint IAM', () => {
 describe('MCP token API IAM', () => {
   const statements = () => policyStatementsOf(apiTemplate(), TOKENS_ROLE);
 
-  it('writes only the global token partition, and reads project META only to check a pin', () => {
+  it('writes only the global token partition, and reads project META and claims only to check a pin', () => {
     const projects = onTable(statements(), 'Projects');
     const byPartition = Object.fromEntries(projects.map((s) => [JSON.stringify(s.condition), [...s.actions].sort(byCodeUnit)]));
     const tokenPartition = pythonString('mcp_global_tokens.py', 'GLOBAL_TOKEN_PK');
@@ -197,7 +228,47 @@ describe('MCP token API IAM', () => {
       [JSON.stringify({ 'ForAllValues:StringEquals': { 'dynamodb:LeadingKeys': [tokenPartition] } })]:
         ['dynamodb:BatchGetItem', 'dynamodb:GetItem', 'dynamodb:PutItem', 'dynamodb:Query', 'dynamodb:UpdateItem'],
       [JSON.stringify({ 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['PROJECT#*'] } })]: ['dynamodb:GetItem'],
+      // 3h-S9: the pin is checked in the workspace the credential is made in (a workspace project's META).
+      [JSON.stringify({ 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [PIN_WORKSPACE_PROJECT_PARTITION] } })]:
+        ['dynamodb:GetItem'],
+      // 3h-S9: where a refused pin's project lives, its id's claim, for its workspace id only.
+      [JSON.stringify({
+        'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['PROJECT_ID#*'] },
+        'ForAllValues:StringEquals': { 'dynamodb:Attributes': ['pk', 'sk', pythonString('workspace_ids.py', 'WORKSPACE_FIELD')] },
+        StringEqualsIfExists: { 'dynamodb:Select': 'SPECIFIC_ATTRIBUTES' },
+        Null: { 'dynamodb:Attributes': 'false' },
+      })]: ['dynamodb:GetItem'],
     });
+    expect(PIN_WORKSPACE_PROJECT_PARTITION).toBe(`WS#ws_${'?'.repeat(26)}#PROJECT#*`);
+  });
+
+  it('adds no Query, Scan or wildcard key for the pin', () => {
+    const projects = onTable(statements(), 'Projects');
+    const pinReads = projects.filter((s) => !JSON.stringify(s.condition).includes(pythonString('mcp_global_tokens.py', 'GLOBAL_TOKEN_PK')));
+    expect(actionsWithPrefix(pinReads, 'dynamodb:')).toStrictEqual(['dynamodb:GetItem']);
+    for (const statement of pinReads) {
+      const keys = JSON.stringify(statement.condition);
+      expect(keys).not.toContain('"*"');
+      expect(keys).not.toContain('"WS#*"');
+    }
+  });
+
+  it('reads only membership rows of voc-workspaces, held to the resolver\'s projections, and writes nothing there', () => {
+    const workspaces = onTable(statements(), 'Workspaces');
+    expect(workspaces.map((s) => ({ actions: s.actions, condition: s.condition }))).toStrictEqual([
+      { actions: ['dynamodb:GetItem'], condition: {
+        'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['WS#*'] },
+        'ForAllValues:StringEquals': { 'dynamodb:Attributes': resolverAttributes() },
+        StringEqualsIfExists: { 'dynamodb:Select': 'SPECIFIC_ATTRIBUTES' },
+        // A read naming no attributes (the whole row) is refused, not let through by an empty ForAllValues.
+        Null: { 'dynamodb:Attributes': 'false' },
+      } },
+      // M3's freeze row, its keys only (M3-2, 7.551.00): a mint, a consent or an OAuth register or token exchange
+      // outside a workspace is refused while it stands; and the cut-over's mark and the default slug's guard, such a
+      // write in default's workspace too.
+      ...FREEZE_REFUSAL_READS,
+    ]);
+    expect(resolverAttributes()).not.toContain('email');
   });
 
   it('queries the audit partitions and puts/consumes only OAuth relay rows; no other delete, Cognito or invoke', () => {

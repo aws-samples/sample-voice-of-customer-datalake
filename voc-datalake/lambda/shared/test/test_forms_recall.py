@@ -1,6 +1,6 @@
 """Recall in a form's texts (shared/forms_recall.py; docs/feedback-forms.md "Recall"): the grammar the builder and the
 widget share (schemas/form-recall-cases.json), and the publish guard's list of texts that would show a placeholder as
-written (the one rule: a definition save is never refused for one).
+written (since 7.63.00 the one rule: a definition save is never refused for one).
 """
 from __future__ import annotations
 
@@ -33,6 +33,12 @@ PICK = _q('q_pick', 'single_select', 'Pick', options=[{'code': 'a', 'label': {'e
 def test_the_grammar_is_the_builders_and_the_widgets(case):
     found = [{'raw': p.raw, 'id': p.id, 'fallback': p.fallback} for p in recall.placeholders(case['text'])]
     assert found == case['placeholders']
+
+
+@pytest.mark.parametrize('case', CASES['publish'], ids=[case['name'] for case in CASES['publish']])
+def test_only_what_respondents_can_be_shown_blocks_a_publish(case):
+    # (review round 1 of the second gate, 7.66.00: a switched-off welcome, Other or None row is never shown)
+    assert [found['placeholder'] for found in recall.unresolved_placeholders(case['definition'])] == case['blocked']
 
 
 def test_no_text_has_no_placeholder():

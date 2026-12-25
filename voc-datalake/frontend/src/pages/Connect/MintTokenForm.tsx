@@ -19,8 +19,22 @@ import { LabeledField } from '../../components/LabeledField/LabeledField'
 import { OptionsSelectField } from '../../components/LabeledField/OptionsSelectField'
 import { useCopyToClipboard } from '../../hooks/useCopyToClipboard'
 import { CopyButton } from './CopyButton'
+import { pinRefusalOf } from './pinRefusal'
 import type { ConnectScope, MintResponse } from '../../api/connectSchema'
 import StickyActionBar from '../../components/StickyActionBar/StickyActionBar'
+import { ApiError } from '../../lib/errors'
+import { useCurrentWorkspace } from '../../workspace/currentWorkspace'
+
+const PIN_MESSAGE = { elsewhere: 'connect.mintPinElsewhere', notFound: 'connect.mintPinNotFound' } as const
+
+/** Why the mint failed, each saying what to do (shared/mcp_workspace_pin.py): a 403 is "not a member of this
+ *  workspace" (`NOT_A_MEMBER`: a platform admin outside it); a refused pin says why (pinRefusal.ts); anything else,
+ *  the generic failure. */
+function mintFailure(error: unknown) {
+  if (error instanceof ApiError && error.status === 403) return 'connect.mintNotAMember'
+  const refusal = pinRefusalOf(error)
+  return refusal === null ? 'connect.mintFailed' : PIN_MESSAGE[refusal]
+}
 
 export interface ProjectChoice {
   readonly project_id: string
@@ -82,6 +96,8 @@ export function MintTokenForm({ projects, initialProjectId, canMintAgentRunner }
   const [days, setDays] = useState<number>(DEFAULT_EXPIRY_DAYS)
   const [projectId, setProjectId] = useState(initialProjectId)
   const [minted, setMinted] = useState<MintResponse | null>(null)
+  // The mint names the current workspace (X-Workspace-Id), and the token then acts there only.
+  const workspace = useCurrentWorkspace()
 
   const mint = useMutation({
     mutationFn: () => connectApi.mintToken({
@@ -124,7 +140,12 @@ export function MintTokenForm({ projects, initialProjectId, canMintAgentRunner }
             onChange={setProjectId} noneLabel={t('connect.projectAll')}
             options={projects.map((project) => ({ value: project.project_id, label: project.name || project.project_id }))} />
         </div>
-        {mint.isError && <p role="alert" className="text-sm text-danger">{t('connect.mintFailed')}</p>}
+        <p className="text-[12px] text-muted">
+          {workspace
+            ? t('connect.mintInWorkspace', { workspace: workspace.name || workspace.slug })
+            : t('connect.mintDeploymentWide')}
+        </p>
+        {mint.isError && <p role="alert" className="text-sm text-danger">{t(mintFailure(mint.error))}</p>}
         <StickyActionBar variant="inline" className="py-2">
           <button type="submit" className="btn btn-primary" disabled={!canSubmit}>
             {mint.isPending ? t('connect.minting') : t('connect.mint')}

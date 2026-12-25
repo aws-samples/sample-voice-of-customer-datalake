@@ -68,7 +68,7 @@ def _seed(projects: Any, aggregates: Any) -> None:
 
 
 @contextmanager
-def engagement_world(**env: str) -> Generator[World]:
+def engagement_world(**env: str) -> Generator[World, None, None]:
     """moto tables + patched AWS edges for one test (``env`` overrides the Lambda environment)."""
     values = {'PARTICIPANTS_TABLE': 'participants', 'FEATURE_REQUESTS_TABLE': 'requests',
               'EMAIL_FROM': EMAIL_FROM, 'FRONTEND_URL': FRONTEND, 'APP_USER_POOL_ID': APP_POOL,
@@ -101,12 +101,26 @@ COMPANY_DOMAIN = 'acme.example'
 
 
 @contextmanager
-def boards_world() -> Generator[World]:
+def boards_world() -> Generator[World, None, None]:
     """``engagement_world`` with the company domain set (the boards' ``company`` audience)."""
     from shared.participants_settings import SETTINGS_KEY
     with engagement_world() as world:
         world.participants.put_item(Item={**SETTINGS_KEY, 'company_domains': [COMPANY_DOMAIN]})
         yield world
+
+
+#: Board copies are opt-in: written only once an admin saves a ``feature_requests`` profile.
+BOARD_RAW_PROFILE: list[dict[str, str]] = [{'id': 'feature_requests', 'label': 'Feedback boards', 'pii': 'allow'}]
+
+
+@contextmanager
+def raw_boards_world() -> Generator[tuple[World, Any], None, None]:
+    """``boards_world`` with board raw copies on (a saved ``feature_requests`` profile, a moto raw bucket): the world
+    and the raw bucket's client."""
+    from shared.test.raw_lake_fixtures import raw_lake_client
+    from shared.test.source_profile_fixtures import seeded_source_profiles
+    with boards_world() as world, seeded_source_profiles(BOARD_RAW_PROFILE), raw_lake_client() as s3:
+        yield world, s3
 
 
 def event(method: str, path: str, *, claims: dict | None = None, body: object = None,

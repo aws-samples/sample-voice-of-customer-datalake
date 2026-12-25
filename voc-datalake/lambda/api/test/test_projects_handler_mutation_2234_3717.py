@@ -28,6 +28,7 @@ from unittest.mock import MagicMock, call, patch
 
 import pytest
 from ballots_fixtures import cancelled_transaction
+from board_scope import deployment_board
 from boto3.dynamodb.conditions import Key
 from botocore.exceptions import ClientError
 from test_projects_prioritization_ballots import (
@@ -57,7 +58,6 @@ from projects_handler import (
     ROW_ID_BYTES,
     _ballot_sk,
     _ballot_transact_items,
-    _cancelled_by_condition,
     _default_row_composition,
     _latest_prototype_id,
     _minted_row_id,
@@ -172,7 +172,8 @@ class TestTheProjectRead:
         aggregates = FakeAggregatesTable()
         status, body = _compose_row(aggregates, projects, api_gateway_event, lambda_context,
                                     body=P1_PRD1)
-        assert (status, body['error']) == (404, 'Project p1 not found')
+        # The gate's 404 comes first since 7.198.00 (it reads a deployment admin's project too).
+        assert (status, body['error']) == (404, 'Project not found')
         assert aggregates.put_item_calls == []
 
 
@@ -278,7 +279,7 @@ class TestTheComposeRoute:
 
 def _gate_refusing(refused_project_id: str) -> MagicMock:
     """A `_project_access_for` double that 404s `refused_project_id` and admits the rest."""
-    def gate(project_id, _caller, _level):
+    def gate(project_id, _caller, _level, _scope, **_keywords):
         if project_id == refused_project_id:
             raise NotFoundError(f'gated: {project_id}')
 
@@ -579,12 +580,8 @@ def _client_error(code):
 CONDITION_FAILED = {'Code': 'ConditionalCheckFailed'}
 
 
-class TestACancellationIsReadOffItsReasons:
-    def test_no_reason_list_is_not_a_condition(self):
-        assert _cancelled_by_condition(_client_error('TransactionCanceledException')) is False
-
-    def test_an_index_past_the_reasons_is_not_a_condition(self):
-        assert _cancelled_by_condition(cancelled_transaction([CONDITION_FAILED]), index=1) is False
+# (7.104.00) A cancellation with no reasons, or an index past them, is not a condition: shared/aws.py's
+# cancelled_by_condition, which the delete and the ballot save call, pinned in shared/test/test_aws.py.
 
 
 def _delete_through(error):
@@ -642,7 +639,7 @@ class TestTheDeleteRoute:
         with patch('projects_handler._require_row_project_edit', gate):
             status, body = _delete_row(_seeded_row1(), api_gateway_event, lambda_context, 'row-1')
         assert (status, body['error']) == (404, 'gated')
-        gate.assert_called_once_with('p1')
+        gate.assert_called_once_with('p1', for_cleanup=True)
 
     def test_a_row_without_a_project_is_not_gated(self, api_gateway_event, lambda_context):
         aggregates = _seeded_row1()
@@ -842,3 +839,7 @@ class TestTheBallotTransaction:
             'ExpressionAttributeValues': values,
             'UpdateExpression': expression,
         }}
+
+
+#: The board's helpers called outside a request act on the deployment's board (board_scope.py, 3h-S3c).
+_the_deployments_board = deployment_board

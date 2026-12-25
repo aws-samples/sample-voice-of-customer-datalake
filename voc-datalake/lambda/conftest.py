@@ -7,6 +7,7 @@ preventing conflicts between different test directories.
 import json
 import os
 import sys
+from typing import Any
 from unittest.mock import patch
 
 import pytest
@@ -44,6 +45,9 @@ os.environ.setdefault('POWERTOOLS_SERVICE_NAME', 'test-voc')
 os.environ.setdefault('POWERTOOLS_METRICS_NAMESPACE', 'TestVoC')
 os.environ.setdefault('FEEDBACK_TABLE', 'test-feedback')
 os.environ.setdefault('AGGREGATES_TABLE', 'test-aggregates')
+# Required by the processor and the aggregator (a workspace's status check, lambda/shared/ws_repo.py
+# workspace_is_active); their suites stand in for the check (processor/test, aggregator/test conftest.py).
+os.environ.setdefault('WORKSPACES_TABLE', 'test-workspaces')
 os.environ.setdefault('CONVERSATIONS_TABLE', 'test-conversations')
 os.environ.setdefault('PROJECTS_TABLE', 'test-projects')
 os.environ.setdefault('JOBS_TABLE', 'test-jobs')
@@ -129,6 +133,48 @@ def _clear_log_group_discovery() -> None:
         module.discovered_log_groups.clear()
 
 
+@pytest.fixture(autouse=True)
+def _reset_categories_cache():
+    """Forget shared.api's configured-categories cache between tests.
+
+    It is kept 5 minutes per warm Lambda, so a test that read a categories config without, say, `delivery` left
+    it for the next test on the same pytest-xdist worker, which then bucketed every `delivery` review under
+    `other` (the order-dependent `/metrics/categories` scan-branch failure). Cleared before and after each test
+    (only when the module is loaded).
+    """
+    _clear_categories_cache()
+    yield
+    _clear_categories_cache()
+
+
+def _clear_categories_cache() -> None:
+    module = sys.modules.get('shared.api')
+    if module is not None:
+        module.clear_categories_cache()
+
+
+@pytest.fixture(autouse=True)
+def _reset_aggregator_batch_state():
+    """Give the aggregator a fresh batch state around every test, in every tree.
+
+    `aggregator.handler.data_changed` collects one "this batch wrote" mark per scope until `lambda_handler`
+    flushes it, and `_known_workspace_earliest` remembers each workspace's watermark: a test that calls
+    `record_handler` directly (the rebuild script's, the read APIs' workspace world) would otherwise leave marks
+    that the next test's `lambda_handler` flushes as an extra data_version update. Replaced, never flushed, before
+    and after each test (only when the module is loaded).
+    """
+    _reset_aggregator_state()
+    yield
+    _reset_aggregator_state()
+
+
+def _reset_aggregator_state() -> None:
+    module: Any = sys.modules.get('aggregator.handler')  # its attributes are the handler's, not ModuleType's
+    if module is not None:
+        module.data_changed = type(module.data_changed)(module.bump_data_version)
+        module._known_workspace_earliest.clear()
+
+
 def _clear_counted_sources() -> None:
     module = sys.modules.get('shared.source_erasure')
     if module is not None:
@@ -146,6 +192,38 @@ def _reset_counted_sources():
     _clear_counted_sources()
     yield
     _clear_counted_sources()
+
+
+def _clear_source_profiles() -> None:
+    module = sys.modules.get('shared.source_profiles')
+    if module is not None:
+        module.clear_source_profiles_cache()
+
+
+@pytest.fixture(autouse=True)
+def _reset_source_profiles():
+    """Forget shared.source_profiles' warm-container cache of the source profiles.
+
+    A test whose read fails caches the failure for 30 seconds, and a later test in the
+    same worker then answered 503 from `cached_source_profile_strict` (the feedback-form
+    submits in api/test/test_prototype_pins.py, under pytest-xdist). Cleared only when the
+    module is already loaded, like the memos above.
+    """
+    _clear_source_profiles()
+    yield
+    _clear_source_profiles()
+
+
+
+@pytest.fixture(autouse=True)
+def the_deployment_is_not_frozen(monkeypatch):
+    """The migration's freeze is not set: every write the freeze governs (shared/deployment_freeze.py, the API
+    resolver's middleware and the row-routed public paths) reads "not frozen" without a voc-workspaces read, as
+    before M3-2. A test of the freeze puts its own ``FreezeCache`` there (lambda/shared/test/test_deployment_freeze.py)."""
+    from shared import deployment_freeze
+
+    monkeypatch.setattr(deployment_freeze, 'FREEZE', deployment_freeze.FreezeCache(
+        lambda: False, read_mark=lambda: None, read_guard=lambda: None))
 
 
 #: The random tail every `shared.ids.timestamped_id` gets under `fixed_id_suffix`.

@@ -298,7 +298,7 @@ def _feedback_form_message() -> dict:
 
 
 def _feedback_form_v2_message() -> dict:
-    # feedback_form_handler.py::_ingest of a schema version 2 response (7.04.00): the open-text answers as the text,
+    # feedback_form_handler.py::_ingest of a schema version 2 response (7.55.00): the open-text answers as the text,
     # the answers, hidden values, path and revision in the metadata, the option's category preset, the language.
     return {
         **_feedback_form_message(), 'text': 'What is missing?\nBulk invoice export', 'rating': 4,

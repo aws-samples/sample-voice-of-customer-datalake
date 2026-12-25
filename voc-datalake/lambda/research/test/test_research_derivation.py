@@ -15,6 +15,10 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
+from shared.test.deployment_tables import empty_deployment_tables  # noqa: F401 - a fixture, by its name
+
+pytestmark = pytest.mark.usefixtures('empty_deployment_tables')
+
 SELECTED_IDS = ['doc_a', 'doc_b', 'doc_c', 'doc_d', 'doc_e']
 
 PROJECT_ITEMS = [
@@ -59,7 +63,7 @@ class TestInitializeRecordsInputs:
         mock_get_fb.return_value = [{'original_text': f'review {i}'} for i in range(feedback_count)]
         return step_initialize({
             'project_id': 'proj_1', 'job_id': 'job_1', 'research_config': config,
-        })
+        }, workspace=None)
 
     @pytest.mark.usefixtures("mock_tables", "mock_job_status")
     def test_records_the_three_documents_used_not_the_five_selected(
@@ -165,7 +169,7 @@ class TestSaveWritesDerivation:
             'synthesis': 'S',
             'validation': 'V',
             **event_extra,
-        })
+        }, workspace=None)
         return mock_tables['projects'].put_item.call_args.kwargs['Item']
 
     @pytest.mark.usefixtures("mock_tables", "mock_job_status")

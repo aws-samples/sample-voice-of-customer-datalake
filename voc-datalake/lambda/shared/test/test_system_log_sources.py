@@ -84,6 +84,23 @@ class TestDiscovery:
         discover(fake, sources, clock=lambda: 1000.0 + DISCOVERY_TTL_SECONDS)
         assert len(fake.prefixes) == 2 * listings
 
+    def test_each_target_keeps_its_groups_creation_time(self):
+        """DescribeLogGroups' ``creationTime`` (epoch ms), which the cost rollup needs (a query over a past day must
+        not name a group created after it); anything that is not an integer reads as unknown, never as a time."""
+        created = {group('projects-assist'): 1_763_000_000_000, DOC_GROUP: True, MESSAGE_GROUP: '1763000000000'}
+
+        class Listing(FakeLogs):
+            def paginate(self, *, logGroupNamePrefix: str):
+                self.prefixes.append(logGroupNamePrefix)
+                yield {'logGroups': [{'logGroupName': name, **({'creationTime': created[name]} if name in created else {})}
+                                     for name in self.names if name.startswith(logGroupNamePrefix)]}
+
+        targets = {t.function: t.created_ms for t in discover(Listing(ALL_GROUPS), LogSources.from_env())}
+        assert targets == {'projects-assist': 1_763_000_000_000, 'cognito-custom-message': None,
+                           'product-doc-extractor': None, 'agent-run': None, 'api': None}
+        # Not part of a target's identity: equal with or without it.
+        assert discover(Listing(ALL_GROUPS), LogSources.from_env()) == discover(FakeLogs(ALL_GROUPS), LogSources.from_env())
+
     def test_a_listing_is_cached_per_client(self):
         sources = LogSources.from_env()
         one, two = FakeLogs(ALL_GROUPS), FakeLogs([group('projects-assist')])

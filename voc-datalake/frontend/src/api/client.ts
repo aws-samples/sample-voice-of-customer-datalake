@@ -7,11 +7,14 @@
 import { authService } from '../services/auth'
 import { endExpiredSession } from '../services/sessionExpiry'
 import { ApiError, AuthError } from '../lib/errors'
+import type { ImportedBefore } from '../lib/errors'
 import { getBaseUrl, getAuthHeaders, getDaysFromRange } from './baseUrl'
-import { buildSearchParams, del, patch, post, put } from './requestKit'
+import type { HeaderScope, RequestScope } from './baseUrl'
+import { buildSearchParams, del, patch, post, put, runScope } from './requestKit'
 import { logsEndpoints, userAdminEndpoints } from './adminEndpoints'
 import { dataExplorerEndpoints, s3ImportEndpoints } from './dataEndpoints'
 import { isRecord } from '../lib/typeGuards'
+import { engineeringCallScope } from '../workspace/workspacesRequired'
 import { runAssistJob } from './assistJobs'
 import { parseGeneratedCategories } from './assistResults'
 import type {
@@ -60,9 +63,9 @@ export interface DateRangeParams {
  * {@link getAuthHeaders}: the origin check is the point of this function, so a
  * call site that forgets the URL must not compile.
  */
-function buildHeaders(targetUrl: string, existingHeaders?: HeadersInit): Record<string, string> {
+function buildHeaders(targetUrl: string, existingHeaders: HeadersInit | undefined, scope: HeaderScope): Record<string, string> {
   const extra = existingHeaders ? Object.fromEntries(Object.entries(existingHeaders)) : undefined
-  return getAuthHeaders(targetUrl, extra)
+  return getAuthHeaders(targetUrl, extra, scope)
 }
 
 import { z } from 'zod'
@@ -70,9 +73,13 @@ import { normalizeFeedbackItem, normalizeFeedbackItems } from './feedbackSchema'
 import { cursorFieldsOf } from './feedbackPagination'
 import { normalizeGithubMetrics } from './githubMetricsSchema'
 import { normalizeFormStatsMap, parseFormStatsResponse } from './feedbackFormStatsSchema'
-import { normalizeModelCapacity, normalizeModelTestResult } from './modelTestSchema'
+import { normalizeModelCapacity, normalizeModelTestResult, type ModelTestProbe } from './modelTestSchema'
 import { normalizeImageModelCapacity, normalizeImageModelInfo } from './imageModelSchema'
-import { normalizeResetSource, normalizeSourcesStatus } from './sourcesStatusSchema'
+import {
+  normalizeCustomModels, normalizeModelCheck, normalizeOfferedModels, normalizeWebSearchModels, readFallback,
+  readSurfaceAllowlist,
+} from './modelSettingsSchema'
+import { normalizeResetSource, normalizeSourcesStatus, normalizeToggleSource } from './sourcesStatusSchema'
 
 // API response parser using Zod for runtime validation
 // This satisfies the no-type-assertions rule
@@ -93,24 +100,48 @@ async function parseJsonResponse<T>(response: Response): Promise<T> {
  * / 409 / 500, `lambda/shared/api.py`) with `{success: false, error}`, so `error`
  * is read when `message` is absent — without it a ValidationError's reason (e.g.
  * "No feedback data found for the given filters") never reached the screen and
- * the user saw "API Error: 400". Nothing else in the body is kept, and a reason
- * longer than a sentence or two is not one meant for a screen.
+ * the user saw "API Error: 400". Besides it only a machine-readable `code` (a
+ * snake_case word, `ApiError.code` in lambda/shared/exceptions.py), an engineering
+ * start's `run_id`, an engineering Enable's failing readiness checks (`checks`) and a
+ * repeated paste's first import (`imported`, 7.184.00) are kept, and a reason longer than a sentence or two is not one meant for a screen.
  */
 const MAX_SERVER_MESSAGE_CHARS = 300
 const reasonSchema = z.string().trim().min(1).max(MAX_SERVER_MESSAGE_CHARS)
+/** At most this many failing checks are kept from an error body (a readiness answers seventeen). */
+const MAX_FAILING_CHECKS = 50
 const errorBodySchema = z.object({
   message: reasonSchema.optional().catch(undefined),
   error: reasonSchema.optional().catch(undefined),
+  code: z.string().regex(/^[a-z][a-z0-9_]{0,63}$/).optional().catch(undefined),
+  // An engineering run's start that may have written its run names it (agents_handler.py start_engineering_run).
+  run_id: z.string().regex(/^[0-9A-HJKMNP-TV-Z]{26}$/).optional().catch(undefined),
+  // An engineering Enable's 409 names its failing readiness checks (api/engineeringReadinessApi.ts parses them).
+  checks: z.array(z.unknown()).max(MAX_FAILING_CHECKS).optional().catch(undefined),
+  // A paste confirmed again (7.184.00, manual_import_handler.py _claim_job): its first import's count and time.
+  imported: z.object({ count: z.number().int().nonnegative(), at: z.string().max(40) }).optional().catch(undefined),
 })
 
-async function serverMessage(response: Response): Promise<string | undefined> {
+interface ServerAnswer {
+  readonly message: string | undefined
+  readonly code: string | undefined
+  readonly runId: string | undefined
+  readonly checks: unknown[] | undefined
+  readonly imported: ImportedBefore | undefined
+}
+
+const NO_ANSWER: ServerAnswer = { message: undefined, code: undefined, runId: undefined, checks: undefined, imported: undefined }
+
+async function serverAnswer(response: Response): Promise<ServerAnswer> {
   try {
     const parsed = errorBodySchema.safeParse(JSON.parse(await response.text()))
-    return parsed.success ? (parsed.data.message ?? parsed.data.error) : undefined
+    return parsed.success
+      ? { message: parsed.data.message ?? parsed.data.error, code: parsed.data.code, runId: parsed.data.run_id,
+        checks: parsed.data.checks, imported: parsed.data.imported }
+      : NO_ANSWER
   } catch {
     // No body, a non-JSON body (an API Gateway error page), or a body that was
     // already consumed: the status alone is still a complete answer.
-    return undefined
+    return NO_ANSWER
   }
 }
 
@@ -122,20 +153,22 @@ async function serverMessage(response: Response): Promise<string | undefined> {
  * `fetchApi` for a board session (its 401 path ends the APP session).
  */
 export async function apiErrorFor(response: Response): Promise<ApiError> {
-  const message = await serverMessage(response)
-  return message === undefined ? new ApiError(response.status) : new ApiError(response.status, message)
+  const { message, code, runId, checks, imported } = await serverAnswer(response)
+  // An absent message takes ApiError's default (`API Error: {status}`).
+  return new ApiError(response.status, message, code, runId, checks, imported)
 }
 
 async function handleUnauthorized<T>(
   fullUrl: string,
   options: RequestInit | undefined,
+  scope: HeaderScope,
 ): Promise<T> {
   await authService.refreshSession()
   // Rebuild headers through buildHeaders so the origin check fires on the
   // retry path too — this prevents an attacker-controlled server from
   // receiving the refreshed token by responding 401 to the first request.
   // The assistant's AG-UI client (assistant/agui/client.ts) does the same.
-  const retryHeaders = buildHeaders(fullUrl, options?.headers)
+  const retryHeaders = buildHeaders(fullUrl, options?.headers, scope)
   const retryResponse = await fetch(fullUrl, { ...options, headers: retryHeaders })
   if (!retryResponse.ok) {
     throw await apiErrorFor(retryResponse)
@@ -143,10 +176,18 @@ async function handleUnauthorized<T>(
   return parseJsonResponse<T>(retryResponse)
 }
 
-export async function fetchApi<T>(endpoint: string, options?: RequestInit): Promise<T> {
+/**
+ * One API request. `scope` `'deployment'` sends no `X-Workspace-Id`, even inside a workspace (baseUrl.ts
+ * `RequestScope`), and `{workspaceId}` names that workspace instead of the current one (`WorkspaceTarget`), on the
+ * first try and on the 401 retry alike.
+ */
+export async function fetchApi<T>(
+  endpoint: string, options?: RequestInit, asked: HeaderScope = 'workspace',
+): Promise<T> {
   const baseUrl = getBaseUrl()
   const fullUrl = `${baseUrl}${endpoint}`
-  const headers = buildHeaders(fullUrl, options?.headers)
+  const scope = requestScope(endpoint, asked)
+  const headers = buildHeaders(fullUrl, options?.headers, scope)
 
   const response = await fetch(fullUrl, { ...options, headers })
   
@@ -156,7 +197,7 @@ export async function fetchApi<T>(endpoint: string, options?: RequestInit): Prom
   
   if (response.status === 401) {
     try {
-      return await handleUnauthorized<T>(fullUrl, options)
+      return await handleUnauthorized<T>(fullUrl, options, scope)
     } catch {
       // Carries the reason to /login so the user is told the session ended,
       // instead of meeting a bare login form after a working-looking app.
@@ -166,6 +207,24 @@ export async function fetchApi<T>(endpoint: string, options?: RequestInit): Prom
   }
   
   throw await apiErrorFor(response)
+}
+
+/** The engineering family's paths (LOCKSTEP: lambda/shared/engineering_workspace.py `_FAMILY`, e2e/tests/
+ *  workspaces.spec.ts `ENGINEERING_PATH`, the stream's
+ *  `ENGINEERING_PATH`), a query string allowed. */
+const ENGINEERING_PATH =
+  /^\/agents\/engineering(?:[/?]|$)|^\/workflows\/templates(?:[/?]|$)|^\/workflows\/[^/?]+\/expanded(?:\?|$)/
+/** The engineering pages per workspace (shared/engineering_workspace.py `MOVED`: settings and setup): the caller's
+ *  scope. */
+const PER_WORKSPACE_PATH = /^\/agents\/engineering\/(?:settings|setup)(?:[/?]|$)/
+
+/**
+ * The scope a request goes with (3g3-c slice 3b): an engineering call ({@link ENGINEERING_PATH}) the engineering
+ * agents' ({@link engineeringCallScope}: their workspace once the API names it, the deployment's before), whatever its
+ * caller asked, but the per-workspace settings and setup pages; every other request as asked.
+ */
+function requestScope(endpoint: string, asked: HeaderScope): HeaderScope {
+  return ENGINEERING_PATH.test(endpoint) && !PER_WORKSPACE_PATH.test(endpoint) ? engineeringCallScope() : asked
 }
 
 /** One category row as the settings API stores it (see contract C). */
@@ -266,19 +325,27 @@ export const api = {
   },
   
   // Data Source Schedules
-  getSourcesStatus: async (sources?: string[]) => {
+  // `scope` 'deployment' (the deployment's Data sources, workspace/configScope.ts) reads the deployment's breakers and
+  // resets one of them, inside a workspace too; the default is the current workspace's; a named workspace's
+  // (`{workspaceId}`: default's, for the whole-source erasure once moved, 7.606.00) reads that workspace's.
+  getSourcesStatus: async (sources?: string[], scope: HeaderScope = 'workspace') => {
     const params = sources?.length == null ? '' : `?sources=${sources.join(',')}`
-    return normalizeSourcesStatus(await fetchApi<unknown>(`/sources/status${params}`))
+    return normalizeSourcesStatus(await fetchApi<unknown>(`/sources/status${params}`, { method: 'GET' }, scope))
   },
   
-  /** Also closes the source's circuit breaker (the response carries `circuit`). */
-  enableSource: (source: string) => fetchApi<{ success: boolean; source: string; enabled: boolean; message?: string }>(`/sources/${source}/enable`, put()),
-  
-  disableSource: (source: string) => fetchApi<{ success: boolean; source: string; enabled: boolean; message?: string }>(`/sources/${source}/disable`, put()),
+  /** Before the move into default, also closes the deployment's circuit breaker (the answer's `circuit`); after it,
+   *  leaves it (`circuit_reset: false`, no `circuit`): sourcesStatusSchema.ts `normalizeToggleSource`. The schedule is
+   *  the deployment's (every workspace's tick fans out from it), so enable and disable go without `X-Workspace-Id`
+   *  (shared after the move too: lambda/shared/deployment_freeze_routes.py `SHARED_AFTER_THE_MOVE`). */
+  enableSource: async (source: string) =>
+    normalizeToggleSource(await fetchApi<unknown>(`/sources/${source}/enable`, put(), 'deployment')),
+
+  disableSource: async (source: string) =>
+    normalizeToggleSource(await fetchApi<unknown>(`/sources/${source}/disable`, put(), 'deployment')),
 
   /** Admin: close a tripped circuit breaker without turning the schedule back on. */
-  resetSource: async (source: string) =>
-    normalizeResetSource(await fetchApi<unknown>(`/sources/${encodeURIComponent(source)}/reset`, post())),
+  resetSource: async (source: string, scope: RequestScope = 'workspace') =>
+    normalizeResetSource(await fetchApi<unknown>(`/sources/${encodeURIComponent(source)}/reset`, post(), scope)),
 
   runSource: (source: string, appId?: string) => fetchApi<{
     success: boolean;
@@ -288,17 +355,23 @@ export const api = {
   }>(`/sources/${source}/run`, {
     method: 'POST',
     ...(appId != null && appId !== '' ? { body: JSON.stringify({ app_id: appId }) } : {}),
-  }),
+  }, runScope(source)),
 
-  getSourceRunStatus: (source: string) => fetchApi<{
-    source: string;
-    status: string;
-    execution_id?: string;
-    started_at?: string;
-    completed_at?: string;
-    items_found?: number;
-    errors?: string[]
-  }>(`/sources/status?run_status=${source}`),
+  /** A source's latest manual run; with `appId`, that app's newest run (the `app_id` its Run now sent), with
+   *  `executionId` that run (and with both, only when it is that app's). `never_run` when there is none.
+   *  `scope`: where the run was started (`runScope(source)`: S3 import's is the deployment's); default the workspace. */
+  getSourceRunStatus: (source: string, run?: { readonly appId?: string; readonly executionId?: string }, scope?: RequestScope) => {
+    const query = buildSearchParams({ run_status: source, app_id: run?.appId, execution_id: run?.executionId })
+    return fetchApi<{
+      source: string;
+      status: string;
+      execution_id?: string;
+      started_at?: string;
+      completed_at?: string;
+      items_found?: number;
+      errors?: string[]
+    }>(`/sources/status?${query}`, { method: 'GET' }, scope)
+  },
 
   // App Config CRUD (multi-instance plugins like iOS/Android app reviews)
   getAppConfigs: (source: string) =>
@@ -319,7 +392,7 @@ export const api = {
     brand_handles: string[]
     hashtags: string[]
     urls_to_track: string[]
-    /** The deployment's form brand (api/formBrandApi.ts `readFormBrand`); a full brand save keeps it. */
+    /** The workspace's form brand (api/brandApi.ts `readFormBrand`); a full brand save keeps it. */
     form_theme?: unknown
     error?: string
   }>('/settings/brand'),
@@ -336,15 +409,56 @@ export const api = {
   // admin-selected override (null = Automatic). `model_id` is a legacy global
   // override kept for backward compatibility.
   // `image_model` is the fixed persona-avatar image model (null on an older API).
+  // Each surface picks from its `allowlist`: `claude` (`available_models`) or, for the web search surface,
+  // `web_search` (`web_search_models`, OpenAI GPT models; api/modelSettingsSchema.ts).
+  // `custom_models` (7.65.00) are the deployment's own models (`-c customModels`), each naming the Claude-list
+  // surfaces it may serve; empty on an older API.
   getModelSettings: async () => {
     const raw = await fetchApi<{
       available_models: Array<{ key: string; id: string; label: string; description: string }>
-      surfaces: Array<{ key: string; default_id: string; selected: string | null }>
+      surfaces: Array<{ key: string; default_id: string; selected: string | null; allowlist?: unknown; own_default?: unknown
+        fallback?: unknown; default_usable?: unknown; built_in_default?: unknown }>
+      unavailable_models?: unknown
+      unavailable_web_search_models?: unknown
+      model_check?: unknown
+      model_id_fallback?: unknown
+      deployment_default_fallback?: unknown
+      web_search_models?: unknown
+      custom_models?: unknown
       model_id: string | null
+      // The deployment's default (`-c defaultModelId`, SETTINGS#model_default), below every pick; absent on an older API.
+      deployment_default?: string | null
       image_model?: unknown
     }>('/settings/model')
-    return { ...raw, image_model: normalizeImageModelInfo(raw.image_model) }
+    return {
+      ...raw,
+      // `own_default` (7.104.00): true when Automatic keeps the surface's own default under a pin (the product
+      // extract, the web search surface); absent on an older API, where every Claude surface runs the pin.
+      surfaces: raw.surfaces.map((surface) => ({
+        ...surface, allowlist: readSurfaceAllowlist(surface.allowlist), own_default: surface.own_default === true,
+        // The model check (S2a): a pick that stopped passing and what it falls to; whether Automatic's walk passes.
+        fallback: readFallback(surface.fallback), default_usable: surface.default_usable !== false,
+        // The model tuned for the surface ("Recommended"), apart from what Automatic runs; an older API: '', not known
+        // (never default_id, which since the model check may be a pin).
+        built_in_default: typeof surface.built_in_default === 'string' ? surface.built_in_default : '',
+      })),
+      available_models: normalizeOfferedModels(raw.available_models),
+      // The models the check fails, to label every id the answer names (S4a); absent on an older API.
+      unavailable_models: normalizeWebSearchModels(raw.unavailable_models),
+      unavailable_web_search_models: normalizeWebSearchModels(raw.unavailable_web_search_models),
+      model_check: normalizeModelCheck(raw.model_check),
+      // The legacy global pick, and the deployment's default, when the check fails it (S2a's; the page reads them
+      // since S4); absent: none.
+      model_id_fallback: readFallback(raw.model_id_fallback),
+      deployment_default_fallback: readFallback(raw.deployment_default_fallback),
+      web_search_models: normalizeOfferedModels(raw.web_search_models),
+      custom_models: normalizeCustomModels(raw.custom_models),
+      image_model: normalizeImageModelInfo(raw.image_model),
+    }
   },
+
+  // An administrator's Check again (POST /settings/model/check): 202 started; 409 one under way; 503 not started.
+  startModelCheck: () => fetchApi<{ status: string; reason?: string }>('/settings/model/check', post()),
 
   // Set (modelId = allowlisted id) or clear (modelId = null) the model for one
   // surface. Backend is admin-gated; the UI only shows this to admins.
@@ -353,9 +467,11 @@ export const api = {
 
   // Send ONE minimal request to exactly this allowlisted model (admin-only; no
   // fallback) and classify the outcome — see lambda/shared/model_capacity.py.
-  testModel: async (modelId: string) => normalizeModelTestResult(
-    await fetchApi<unknown>('/settings/model/test', post({ model_id: modelId })),
+  // `probe` (7.65.00): `basic` asks for a reply, `json` for a JSON object, `tools` for a call of the check's tool.
+  testModel: async (modelId: string, probe: ModelTestProbe = 'basic') => normalizeModelTestResult(
+    await fetchApi<unknown>('/settings/model/test', post(probe === 'basic' ? { model_id: modelId } : { model_id: modelId, probe })),
     modelId,
+    probe,
   ),
 
   // Tokens-per-minute quota of every allowlisted model, plus the image model's access and
@@ -385,7 +501,18 @@ export const api = {
   saveCategoriesConfig: (config: { 
     categories: CategoryConfigEntry[]
   }) => fetchApi<{ success: boolean; message: string }>('/settings/categories', put(config)),
-  
+
+  // The deployment's own categories from any address (no X-Workspace-Id: Administration's editor, for the
+  // deployment's admins; workspace/configScope.ts). The two above are the current workspace's.
+  getDeploymentCategoriesConfig: () => fetchApi<{
+    categories: CategoryConfigEntry[]
+    updated_at?: string
+  }>('/settings/categories', { method: 'GET' }, 'deployment'),
+
+  saveDeploymentCategoriesConfig: (config: {
+    categories: CategoryConfigEntry[]
+  }) => fetchApi<{ success: boolean; message: string }>('/settings/categories', put(config), 'deployment'),
+
   // An assist job (api/assistJobs): 202 + poll GET /settings/jobs/{id}, whose
   // `result` is the `{success, categories}` body this route used to answer.
   generateCategories: (companyDescription: string) => runAssistJob(
@@ -394,13 +521,15 @@ export const api = {
     parseGeneratedCategories,
   ),
 
-  // Integrations
-  getIntegrationStatus: () => fetchApi<IntegrationStatus>('/integrations/status'),
-  
-  updateIntegrationCredentials: (source: string, credentials: Record<string, string>) => 
-    fetchApi<{ success: boolean; message: string }>(`/integrations/${source}/credentials`, put(credentials)),
-  getIntegrationCredentials: (source: string, keys: string[]) =>
-    fetchApi<Record<string, string>>(`/integrations/${source}/credentials?keys=${keys.join(',')}`),
+  // Integrations: the current workspace's credentials by default; `scope` 'deployment' the deployment's, inside a
+  // workspace too (Administration → Sources → Source settings → Deployment, workspace/configScope.ts).
+  getIntegrationStatus: (scope: RequestScope = 'workspace') =>
+    fetchApi<IntegrationStatus>('/integrations/status', { method: 'GET' }, scope),
+
+  updateIntegrationCredentials: (source: string, credentials: Record<string, string>, scope: RequestScope = 'workspace') =>
+    fetchApi<{ success: boolean; message: string }>(`/integrations/${source}/credentials`, put(credentials), scope),
+  getIntegrationCredentials: (source: string, keys: string[], scope: RequestScope = 'workspace') =>
+    fetchApi<Record<string, string>>(`/integrations/${source}/credentials?keys=${keys.join(',')}`, { method: 'GET' }, scope),
   
   // Scrapers (raw list, for the logs page's scraper picker)
   getScrapers: () => fetchApi<{ scrapers: ScraperConfig[] }>('/scrapers'),
@@ -443,6 +572,9 @@ export const api = {
       /** The scoring setup (`api/prioritizationAxes`); absent on a deployment predating it. */
       axes?: unknown
       config_version?: unknown
+      /** Whether this caller administers the board (the setup save's and the row delete's own gate); absent on an
+       *  older handler. */
+      board_admin?: unknown
     }>('/projects/prioritization'),
 
   /**

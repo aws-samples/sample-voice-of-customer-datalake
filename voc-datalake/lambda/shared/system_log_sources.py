@@ -24,7 +24,7 @@ import os
 import re
 import time
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from operator import attrgetter
 from typing import Any, Final
 
@@ -40,7 +40,8 @@ SOURCE_LAMBDA: Final = 'lambda'
 SOURCE_WORKFLOW: Final = 'workflow'
 SOURCE_API: Final = 'api'
 API_FUNCTION: Final = 'api'
-_ACCOUNT_ID = re.compile(r'(?<!\d)\d{12}(?!\d)')
+#: An account id in a text (twelve digits alone): masked wherever a text is shown (here, the benchmark driver's).
+ACCOUNT_ID: Final = re.compile(r'(?<!\d)\d{12}(?!\d)')
 DISCOVERY_TTL_SECONDS: Final = 300.0
 # Entries are keyed by (client, sources): one in a Lambda (a cached client, fixed env), a few in tests.
 _MAX_CACHED_DISCOVERIES: Final = 8
@@ -72,11 +73,15 @@ class LogGroupPattern:
 
 @dataclass(frozen=True)
 class LogTarget:
-    """One log group the search reads, and how its rows are labelled."""
+    """One log group the search reads, and how its rows are labelled. ``created_ms``: DescribeLogGroups'
+    ``creationTime`` (epoch milliseconds; None when the listing gave none), which a query over a past window needs:
+    Insights refuses a query whose end is before a named group's creation (the cost rollup's days,
+    jobs/cost_rollup/handler.py). Not part of a target's identity."""
 
     name: str
     function: str
     source: str
+    created_ms: int | None = field(default=None, compare=False)
 
 
 def _pairs(raw: str) -> tuple[tuple[str, str], ...]:
@@ -128,27 +133,30 @@ class LogSources:
         """What this deployment's search can read, for the download's reader."""
         return {
             # The account id is masked: the answer names only its last four digits elsewhere.
-            'lambda_log_group_pattern': _ACCOUNT_ID.sub('<account>', self.lambdas.prefix + '*' + self.lambdas.suffix),
+            'lambda_log_group_pattern': ACCOUNT_ID.sub('<account>', self.lambdas.prefix + '*' + self.lambdas.suffix),
             'extra_lambda_functions': [function for function, _prefix in self.extras],
             'workflow_logs': self.workflows is not None,
             'api_access_log': bool(self.api_group),
         }
 
 
-def _listed(client: Any, prefix: str) -> list[str]:
-    names: list[str] = []
+def _listed(client: Any, prefix: str) -> list[tuple[str, int | None]]:
+    """(name, creationTime in epoch ms or None) of every group whose name starts with ``prefix``."""
+    groups: list[tuple[str, int | None]] = []
     paginator = client.get_paginator('describe_log_groups')
     for page in paginator.paginate(logGroupNamePrefix=prefix):
         for group in page.get('logGroups', []):
             name = group.get('logGroupName', '')
             if isinstance(name, str) and name:
-                names.append(name)
-    return names
+                created = group.get('creationTime')
+                # (a bool is an int to Python: never a creation time)
+                groups.append((name, created if isinstance(created, int) and not isinstance(created, bool) else None))
+    return groups
 
 
 def _pattern_targets(client: Any, pattern: LogGroupPattern, source: str) -> list[LogTarget]:
-    return [LogTarget(name, pattern.function_of(name), source)
-            for name in _listed(client, pattern.prefix) if pattern.matches(name)]
+    return [LogTarget(name, pattern.function_of(name), source, created)
+            for name, created in _listed(client, pattern.prefix) if pattern.matches(name)]
 
 
 def _extra_targets(client: Any, extras: tuple[tuple[str, str], ...]) -> list[LogTarget]:
@@ -157,10 +165,10 @@ def _extra_targets(client: Any, extras: tuple[tuple[str, str], ...]) -> list[Log
     if not prefix:
         return []
     targets: list[LogTarget] = []
-    for name in _listed(client, prefix):
+    for name, created in _listed(client, prefix):
         function = next((fn for fn, group_prefix in extras if name.startswith(group_prefix)), None)
         if function is not None:
-            targets.append(LogTarget(name, function, SOURCE_LAMBDA))
+            targets.append(LogTarget(name, function, SOURCE_LAMBDA, created))
     return targets
 
 
@@ -168,7 +176,8 @@ def _api_targets(client: Any, api_group: str) -> list[LogTarget]:
     """The access log group, only when it exists (exact name, listed by prefix)."""
     if not api_group:
         return []
-    return [LogTarget(name, API_FUNCTION, SOURCE_API) for name in _listed(client, api_group) if name == api_group]
+    return [LogTarget(name, API_FUNCTION, SOURCE_API, created) for name, created in _listed(client, api_group)
+            if name == api_group]
 
 
 def _listed_targets(client: Any, sources: LogSources) -> list[LogTarget]:

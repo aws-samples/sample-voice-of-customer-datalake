@@ -19,10 +19,10 @@ class ApiError(Exception):
         message: Human-readable error message
         status_code: HTTP status code to return
         code: A machine-readable word the answer's body carries beside ``success`` and ``error``
-            (e.g. ``'revision_conflict'``), so a client tells refusals apart without reading the
+            (e.g. ``'addressed_some_full'``), so a client tells refusals apart without reading the
             English ``error``; None (the default) adds nothing
         details: Further machine-readable fields the body carries beside ``code`` (e.g. a refused answer's
-            ``question_id``, a rate limit's ``retry_after``); never ``success``, ``error``, ``code`` or ``message``
+            ``question_id``, a rate limit's ``retry_after``); never ``success``, ``error`` or ``code``
     """
     status_code: int = 500
 
@@ -85,6 +85,19 @@ class SecretUnreadableError(ConfigurationError):
     read failed", and a plugin whose ingestion schedule is auto-disabled after N
     failures must not be disabled by an AWS-side throttle it did nothing to cause
     (see ``BaseIngestor._report_construction_failure``).
+
+    HTTP Status: 500 Internal Server Error
+    """
+
+
+class WorkspaceCredentialsNotSet(SecretUnreadableError):
+    """A plugin's run in a workspace whose secret holds none of the plugin's ``<plugin>_*`` keys (a new workspace's
+    ``{}``, or only other plugins' keys): nothing is saved for it there yet (or the read failed, which ``get_secret``
+    cannot tell apart from ``{}``).
+
+    A ``SecretUnreadableError``, so ``BaseIngestor`` does not count it against the workspace's circuit breaker: an
+    admin who has not saved this plugin's credentials in the workspace yet must not find the plugin stopped there
+    after a few runs. Its run row ends ``error`` naming this type (plugins/_shared/base_ingestor.py).
 
     HTTP Status: 500 Internal Server Error
     """

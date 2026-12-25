@@ -4,6 +4,14 @@ Read by the engagement API (sending, people creation) and by the board's PreSign
 trigger (``auth/board_triggers.py``: only an email whose domain is listed may sign
 up). Stdlib + a boto3 Table only, so the trigger bundle needs nothing else.
 
+In a workspace (7.448.00, working) its rows are the workspace's own, ``WS#{ws}#SETTINGS`` / ``engagement`` and
+``WS#{ws}#SETTINGS`` / ``board_audience`` (``settings_key``, ``board_audience_key``: the participants' prefix,
+shared/scoped_keys.py ``scoped_pk``, built from the scope's own ``key`` so no other module is imported): a person
+added in a workspace is judged by them (shared/participants_store.py ``upsert_person``), a workspace's boards write
+its ``board_audience`` (7.511.00) and its ``company`` boards read its company domains, and the board pool's trigger
+reads a named, active workspace's two rows (7.513.00, auth/board_triggers.py). The settings route and the asks still
+read the deployment's row (their workspace forms are their own slices).
+
 Fields and defaults:
     company_domains        lower-case domains, at most 20 (empty = nobody may join the board)
     allow_external_people  people outside company_domains may be added (default true)
@@ -15,9 +23,13 @@ from __future__ import annotations
 import re
 from collections.abc import Mapping
 from decimal import Decimal
-from typing import Any, Final
+from typing import TYPE_CHECKING, Any, Final
 
-SETTINGS_KEY: Final = {'pk': 'SETTINGS', 'sk': 'engagement'}
+if TYPE_CHECKING:  # the scope's type only: the trigger bundle ships no workspace module
+    from shared.ws_repo import WorkspaceScope
+
+SETTINGS_PARTITION: Final = 'SETTINGS'
+SETTINGS_KEY: Final = {'pk': SETTINGS_PARTITION, 'sk': 'engagement'}
 MAX_DOMAINS: Final = 20
 MAX_SENDER_NAME: Final = 80
 DEFAULT_DAILY_CAP: Final = 500
@@ -68,8 +80,23 @@ def from_item(item: Mapping[str, Any] | None, brand_name: str = '') -> dict[str,
     return settings
 
 
-def load_settings(table: Any, brand_name: str = '') -> dict[str, Any]:
-    return from_item(table.get_item(Key=SETTINGS_KEY).get('Item'), brand_name)
+def settings_partition(*, workspace: WorkspaceScope | None) -> str:
+    """The settings rows' partition: ``SETTINGS``, else the workspace's ``WS#{ws}#SETTINGS``."""
+    return SETTINGS_PARTITION if workspace is None else workspace.key(SETTINGS_PARTITION)
+
+
+def settings_key(*, workspace: WorkspaceScope | None) -> dict[str, str]:
+    """The engagement settings row of the deployment, or of ``workspace``."""
+    return {'pk': settings_partition(workspace=workspace), 'sk': SETTINGS_KEY['sk']}
+
+
+def load_settings(table: Any, brand_name: str = '', *, workspace: WorkspaceScope | None) -> dict[str, Any]:
+    """The effective settings of the deployment, or of ``workspace`` (its own row; the defaults while it has none).
+
+    In a workspace ``table`` is the participants' layer's view of it (``scoped_calls(table, workspace)``), which
+    refuses a key outside the workspace: this module cannot import the layer (the PreSignUp trigger's bundle ships it
+    alone, lib/stacks/core-board-auth.ts), so its callers pass the view (7.454.01)."""
+    return from_item(table.get_item(Key=settings_key(workspace=workspace)).get('Item'), brand_name)
 
 
 def validated_domains(value: object, field: str = 'company_domains', max_items: int = MAX_DOMAINS) -> list[str]:
@@ -139,7 +166,14 @@ def may_add_person(settings: Mapping[str, Any], email_lc: str) -> bool:
 # domains; ``anyone``: some board admits any verified email; ``domains`` / ``emails``: the union of
 # the ``list`` boards' allowed domains and addresses.
 
-BOARD_AUDIENCE_KEY: Final = {'pk': 'SETTINGS', 'sk': 'board_audience'}
+BOARD_AUDIENCE_KEY: Final = {'pk': SETTINGS_PARTITION, 'sk': 'board_audience'}
+
+
+def board_audience_key(*, workspace: WorkspaceScope | None) -> dict[str, str]:
+    """The board audience row of the deployment, or of ``workspace`` (D2: a workspace's boards write their own,
+    shared/feature_boards_audience.py ``write_derived_row``, 7.511.00; the trigger reads a workspace's by its id, spelled
+    in auth/board_triggers.py for the bundle, 7.513.00)."""
+    return {'pk': settings_partition(workspace=workspace), 'sk': BOARD_AUDIENCE_KEY['sk']}
 
 
 def _strings(value: object) -> frozenset[str]:

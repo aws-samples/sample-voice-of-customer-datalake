@@ -24,6 +24,7 @@ export function planStepDeps(scripted: Pick<PlanStepDeps, 'invoke' | 'converse'>
     ...scripted,
     catalogue: buildCatalogue(fakeDeps()),
     resolveModel: () => Promise.resolve(FIXTURE_MODEL_ID),
+    checkVerdicts: () => Promise.resolve(undefined),
     lookupStoreApp: () => Promise.resolve({ status: 'found', app: { name: '', developer: '' } }),
   };
 }

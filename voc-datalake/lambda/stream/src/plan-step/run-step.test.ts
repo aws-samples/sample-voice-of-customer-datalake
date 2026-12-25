@@ -6,6 +6,8 @@ import { buildCatalogue } from '../assistant/tools/catalogue.js';
 import { AssistantToolError } from '../assistant/tools/errors.js';
 import type { ApiCall } from '../assistant/tools/internal-api.js';
 import { fakeDeps } from '../assistant/tools/test-fixtures.js';
+import { SAMPLE_WORKFLOW } from '../assistant/tools/client/new-tools-fixtures.js';
+import { currentAttribution, resetAttribution } from '../lib/usage-meter.js';
 import type { PlanStepDeps } from './deps.js';
 import { FIXTURE_MODEL_ID, answerFromRoutes, planStepDeps } from './deps-fixtures.js';
 import { MAX_FREE_FIELD_CHARS, cleanFreeText } from './free-fields.js';
@@ -64,6 +66,23 @@ describe('write steps that match their definition', () => {
     expect(h.calls[0]?.call).toMatchObject({ fn: 'projects', method: 'POST', path: '/projects', body: { name: 'Ancillaries' } });
     expect(h.calls[0]?.claims).toStrictEqual(USER_CLAIMS);
   });
+
+  it('name the workspace the plan was approved in to the write, as the claims the invoker sends as a header', async () => {
+    const h = harness(CREATED);
+    const claims = { ...USER_CLAIMS, 'voc:workspace': 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8' };
+    await runPlanStep(event(writeStep('create_project', { name: 'Ancillaries' }), { claims }), h.deps);
+    expect(h.calls[0]?.claims).toStrictEqual(claims);
+  });
+
+  it("count the step's model calls to the workspace the plan was approved in, else the deployment (lib/usage-meter.ts)",
+    async () => {
+      resetAttribution();
+      const claims = { ...USER_CLAIMS, 'voc:workspace': 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8' };
+      await runPlanStep(event(writeStep('create_project', { name: 'Ancillaries' }), { claims }), harness(CREATED).deps);
+      expect(currentAttribution()).toBe('ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8');
+      await runPlanStep(event(writeStep('create_project', { name: 'Ancillaries' })), harness(CREATED).deps);
+      expect(currentAttribution()).toBe('DEPLOYMENT');
+    });
 
   it('report the methodology block a methodology step\u2019s route answered, for the conductor to journal', async () => {
     const block = { step: 'prd', skipped: [{ step: 'prfaq', reason: 'missing' }], warnings: [{ code: 'missing_upstream', message: 'm', step: 'prfaq' }], evidence: null };
@@ -239,6 +258,90 @@ describe('preconditions, fallbacks and admin gating', () => {
     expect(await runPlanStep(event(step), h.deps)).toMatchObject({ status: 'done', outputs: { memory_id: 'mem_2' }, model_calls: 0 });
   });
 
+  describe('a save of a flow other automations run (7.52.00, 409 shared_flow)', () => {
+    const args = { workflow_id: 'wf_1', expected_revision: 2, definition: SAMPLE_WORKFLOW, change_summary: 'Loop' };
+    const confirmed = { ...args, confirm_shared: true };
+    const step = { id: 's1', pack: 'agents', kind: 'write', title: 'Save the flow', write: { tool: 'update_workflow', args } };
+    const shared = (automations: readonly string[]) => new AssistantToolError('invalid_input', 'Invalid request: other automations run this flow.',
+      { serverCode: 'shared_flow', automations });
+
+    it('asks for an ordinary card with confirm_shared, naming the automations, and saves nothing', async () => {
+      const h = harness({ 'PUT /workflows/wf_1': shared(['Bug fixer', 'Feature builder']) });
+      const result = await runPlanStep(event(step, { claims: ADMIN_CLAIMS }), h.deps);
+      expect(result).toStrictEqual({ status: 'needs_approval', model_calls: 0, pending: {
+        tool: 'update_workflow', args: confirmed, fingerprint: canonicalWriteFingerprint('update_workflow', confirmed),
+        reason: 'Other automations run this flow (Bug fixer, Feature builder): approving saves it for all of them, each from its next run.',
+      } });
+      expect(h.calls.map((c) => c.call.body)).toStrictEqual([{ definition: SAMPLE_WORKFLOW, expected_revision: 2 }]);
+    });
+
+    it('saves the approved card with confirm_shared, the approved fingerprint reported', async () => {
+      const h = harness({ 'PUT /workflows/wf_1': { workflow: { workflow_id: 'wf_1', revision: 3 } } });
+      const approved = { tool: 'update_workflow', args: confirmed, fingerprint: canonicalWriteFingerprint('update_workflow', confirmed) };
+      const result = await runPlanStep(event(step, { claims: ADMIN_CLAIMS, approved_pending: approved }), h.deps);
+      expect(result).toMatchObject({ status: 'done', outputs: { workflow_id: 'wf_1' }, fingerprint: approved.fingerprint });
+      expect(h.calls[0]?.call.body).toStrictEqual({ definition: SAMPLE_WORKFLOW, expected_revision: 2, confirm_shared: true });
+    });
+
+    it('fails a save already confirmed that is refused again, and any other refusal stays a failure', async () => {
+      const approved = { tool: 'update_workflow', args: confirmed, fingerprint: canonicalWriteFingerprint('update_workflow', confirmed) };
+      const again = harness({ 'PUT /workflows/wf_1': shared([]) });
+      expect(await runPlanStep(event(step, { claims: ADMIN_CLAIMS, approved_pending: approved }), again.deps))
+        .toMatchObject({ status: 'failed', error: 'Invalid request: other automations run this flow.' });
+      const stale = harness({ 'PUT /workflows/wf_1': new AssistantToolError('invalid_input', 'Invalid request: stale.') });
+      expect(await runPlanStep(event(step, { claims: ADMIN_CLAIMS }), stale.deps)).toMatchObject({ status: 'failed' });
+    });
+  });
+
+  describe('how a failure may be retried (the conductor offers one retry: plan_execution.py _record_failed)', () => {
+    const create = writeStep('create_project', { name: 'Ancillaries' });
+    const tried = { tool: 'create_project', args: { name: 'Ancillaries' }, fingerprint: canonicalWriteFingerprint('create_project', { name: 'Ancillaries' }) };
+    const expectFinalWithNoRetry = (result: unknown) => {
+      expect(result).toMatchObject({ status: 'failed', final: true });
+      expect(result).not.toHaveProperty('tried');
+    };
+
+    it('a write the API could not take (unavailable) carries the exact write it sent', async () => {
+      const h = harness({ 'POST /projects': new AssistantToolError('unavailable', 'The projects service is unavailable.') });
+      expect(await runPlanStep(event(create), h.deps)).toStrictEqual({ status: 'failed', error: 'The projects service is unavailable.', tried, model_calls: 0 });
+    });
+
+    it('a write that timed out or lost its connection carries it too', async () => {
+      const h = harness({ 'POST /projects': new Error('socket hang up') });
+      expect(await runPlanStep(event(create), h.deps)).toMatchObject({ status: 'failed', tried });
+    });
+
+    it.each(['invalid_input', 'not_permitted', 'not_found', 'too_large', 'not_configured'] as const)(
+      'a write the API refused (%s) is final: the same write would be refused again', async (code) => {
+        const h = harness({ 'POST /projects': new AssistantToolError(code, 'Refused.') });
+        expectFinalWithNoRetry(await runPlanStep(event(create), h.deps));
+      });
+
+    it('a write its precondition refused before it was sent is final', async () => {
+      const h = harness({ 'GET /integrations/app_reviews_ios/apps': { apps: [{ app_name: 'ExampleAir iOS', app_id: '1234567890' }] } });
+      expectFinalWithNoRetry(await runPlanStep(event(connector, { claims: ADMIN_CLAIMS }), h.deps));
+    });
+
+    it('a failure a retry would meet again is final, with no write', async () => {
+      const h = harness();
+      const missing = writeStep('update_project', { project_id: '{{s1.project_id}}', description: 'x' }, { pack: 'project' });
+      for (const answer of [
+        await runPlanStep(event(writeStep('cancel_plan', { plan_id: PLAN })), h.deps),
+        await runPlanStep(event(connector), h.deps),
+        await runPlanStep(event(missing), h.deps),
+        await runPlanStep({ plan_id: 'nope' }, h.deps),
+      ]) expect(answer).toMatchObject({ status: 'failed', final: true });
+    });
+
+    it('a failure before the write was built (the model) carries neither: its retry runs as planned', async () => {
+      const free = writeStep('create_project', { name: 'Ancillaries', description: '{{free}}' });
+      const result = await runPlanStep(event(free), harness(CREATED).deps);
+      expect(result).toMatchObject({ status: 'failed' });
+      expect(result).not.toHaveProperty('final');
+      expect(result).not.toHaveProperty('tried');
+    });
+  });
+
   it('refuses a plan control tool, an invalid event and a wait step', async () => {
     const h = harness();
     expect(await runPlanStep(event(writeStep('cancel_plan', { plan_id: PLAN })), h.deps)).toMatchObject({ status: 'failed' });
@@ -269,6 +372,64 @@ describe('think steps', () => {
     expect(result).toStrictEqual({ status: 'done', outputs: { summary: 'Late flights and refunds.' }, model_calls: 2 });
     expect(JSON.stringify(h.commands[1]?.input.messages)).toContain('not available in this step');
     expect(h.calls).toStrictEqual([]);
+  });
+
+  describe('search_feedback in a workspace (B slice 1): the approver\'s membership, checked when a tool first asks', () => {
+    const WS = 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8';
+    const searchUse: ConverseCommandOutput = { output: { message: { role: 'assistant', content: [{ toolUse: { toolUseId: 't1', name: 'search_feedback', input: { query: 'late' } } }] } }, stopReason: 'tool_use', $metadata: {}, metrics: undefined, usage: undefined };
+
+    function searching(member: boolean | undefined) {
+      const searched: unknown[] = [];
+      const asked: unknown[] = [];
+      const tools = fakeDeps({ 'GET /feedback/access': { all: true, categories: [], sources_all: true, sources: [], source_rule: 'all', sources_denied: [] } }, {
+        searchFeedback: (_input, filters) => { searched.push(filters.workspace); return Promise.resolve({ items: [], formatted: 'none' }); },
+      });
+      const h = harness({}, [searchUse, text('Late flights.')]);
+      const deps: PlanStepDeps = {
+        ...h.deps, catalogue: buildCatalogue(tools),
+        ...(member === undefined ? {} : {
+          membership: {
+            isMember: (ws: string, sub: string) => { asked.push([ws, sub]); return Promise.resolve(member); },
+            isActive: () => Promise.resolve(true),
+          },
+        }),
+      };
+      return { searched, asked, deps, commands: h.commands };
+    }
+
+    it('reads a member\'s workspace', async () => {
+      const s = searching(true);
+      await runPlanStep(event(think, { claims: { ...USER_CLAIMS, 'voc:workspace': WS } }), s.deps);
+      expect([s.asked, s.searched]).toStrictEqual([[[WS, 'sub-1']], [WS]]);
+    });
+
+    it('refuses a non-member, an admin too, and reads nothing', async () => {
+      const s = searching(false);
+      await runPlanStep(event(think, { claims: { ...ADMIN_CLAIMS, 'voc:workspace': WS } }), s.deps);
+      expect(s.searched).toStrictEqual([]);
+      expect(JSON.stringify(s.commands[1]?.input.messages)).toContain('not a member of this workspace');
+    });
+
+    it('refuses a named workspace when no membership can be checked', async () => {
+      const s = searching(undefined);
+      await runPlanStep(event(think, { claims: { ...USER_CLAIMS, 'voc:workspace': WS } }), s.deps);
+      expect(s.searched).toStrictEqual([]);
+    });
+
+    it('makes no membership read in a step that reads nothing, so a failing read cannot fail it', async () => {
+      const asked: unknown[] = [];
+      const h = harness({}, [text('Summarised.')]);
+      const throttled = () => { asked.push('asked'); return Promise.reject(new Error('throttled')); };
+      const deps: PlanStepDeps = { ...h.deps, membership: { isMember: throttled, isActive: throttled } };
+      const result = await runPlanStep(event(think, { claims: { ...USER_CLAIMS, 'voc:workspace': WS } }), deps);
+      expect([result.status, asked]).toStrictEqual(['done', []]);
+    });
+
+    it('reads the deployment when the plan names no workspace, asking nobody', async () => {
+      const s = searching(true);
+      await runPlanStep(event(think), s.deps);
+      expect([s.asked, s.searched]).toStrictEqual([[], [undefined]]);
+    });
   });
 
   it('key the answer of a step without produces under the contract default the conductor stores', async () => {

@@ -6,11 +6,15 @@
 // and statuses its writes are checked against. Wired into mock-server.js by handleDomainModules.
 //
 // The viewer is the mock's admin app user. Send `x-mock-board-viewer: board` to act as a board-pool
-// user (never an admin), which is how the 403 paths of status / delete / promote are reached.
+// user (never an admin), which is how the 403 paths of status / delete / promote are reached, or
+// `x-mock-board-viewer: user` to act as a second, non-admin app user with its own email (the e2e
+// "user" role: its +1 on a request the admin filed is its own, never the admin's 409).
 import {
-  Refusal, SEEDED_BOARD_ID, SUPPORT_KEYS, boardFor, boardWire, fieldValues, handleBoardRoutes, refuse, refuseWhenPaused, registerRequestQueries, templateOfBoard,
+  PUBLIC_BOARD_ID, Refusal, SEEDED_BOARD_ID, SUPPORT_KEYS, boardFor, boardWire, enterPlace, fieldValues, handleBoardRoutes, refusalBody, refuse,
+  refuseWhenPaused, registerRequestQueries, templateOfBoard,
 } from './mock-boards.js';
 import { handleFeatureRequestInsightRoutes, textSha16 } from './mock-feature-request-insights.js';
+import { refuseDeploymentWrite } from './mock-workspaces.js';
 
 const PATH = /^\/feature-requests(?:\/([^/]+)(?:\/(status|promote|supports)(?:\/([^/]+))?)?)?$/;
 /** An `anyone` board's per-poster daily cap on new requests (the API's own; 429 `rate_limited`). */
@@ -21,8 +25,16 @@ const COMPANY_DOMAINS = ['example.com'];
 
 const ADMIN_VIEWER = { email: 'admin@example.com', name: 'Admin Demo', is_admin: true, pool: 'app' };
 const BOARD_VIEWER = { email: 'sam.seller@example.com', name: 'Sam Seller', is_admin: false, pool: 'board' };
+// The e2e "user" role in mock mode (the live suite's e2e-user): a signed-in app user who is not an admin.
+const APP_USER_VIEWER = { email: 'e2e.user@example.com', name: 'E2E User', is_admin: false, pool: 'app' };
 
 const fail = (status, error) => [status, { success: false, error }];
+/** lambda/shared/feature_boards_access.py NOT_IN_WORKSPACE_YET, word for word, with its code. */
+const NOT_IN_WORKSPACE_YET = "Promote isn't available in a workspace yet: it acts only on the deployment's "
+  + "requests and participants.";
+const notInWorkspace = (error) => [400, { success: false, error, code: 'not_per_workspace_yet' }];
+/** The request names a workspace (a non-blank X-Workspace-Id, as shared/request_workspace.py names_a_workspace). */
+const namesWorkspace = (req) => typeof req.headers['x-workspace-id'] === 'string' && req.headers['x-workspace-id'].trim() !== '';
 const counter = { next: 100 };
 const newId = (prefix) => `${prefix}_${(counter.next++).toString(16).padStart(16, '0')}`;
 const daysAgo = (days) => new Date(Date.now() - days * 86_400_000).toISOString();
@@ -110,6 +122,15 @@ const store = new Map([
     fields: { area: 'Checkout', outcome: 'confusing', rating: 3, link: 'https://beta.example.com/checkout' },
   }, [
     support('sup_0000000000000008', { email: 'sam.seller@example.com', name: 'Sam Seller', is_reporter: true }, daysAgo(1)),
+  ])],
+  // The fictional northwind-labs workspace's public board (mock-boards.js PUBLIC_BOARD_ID): read on /board/northwind-labs/….
+  ['fr_00000000000000a1', fixtureRequest('fr_00000000000000a1', {
+    title: 'Dark mode for the reports', board_id: PUBLIC_BOARD_ID,
+    description: 'Reading the weekly report at night is hard on the eyes.',
+    reporter_email: 'lee.park@example.com', reporter_name: 'Lee Park', created_at: daysAgo(2),
+    fields: { area: 'Reports', outcome: 'works', rating: 4 },
+  }, [
+    support('sup_00000000000000a1', { email: 'lee.park@example.com', name: 'Lee Park', is_reporter: true }, daysAgo(2)),
   ])],
 ]);
 // A fixture's enrichment was computed from its own text, so the Enrich button treats it as fresh (like the route).
@@ -332,14 +353,24 @@ const SUB_ROUTES = {
   'POST supports': (entry, body, viewer) => addSupport(entry, body, viewer),
 };
 
-function route(req, match, body, viewer, shared, url) {
-  const [, rawId, sub, rawSupportId] = match;
-  if (rawId === undefined) {
-    if (req.method === 'GET') return listRequests(viewer, url.searchParams.get('board') ?? undefined);
-    if (req.method === 'POST') return createRequest(body, viewer);
-    return fail(405, 'Method not allowed');
-  }
-  const entry = find(decodeURIComponent(rawId), viewer);
+function collectionRoute(req, body, viewer, url) {
+  if (req.method === 'GET') return listRequests(viewer, url.searchParams.get('board') ?? undefined);
+  // A new request, in a workspace too (7.557.00, the owner's F3).
+  if (req.method === 'POST') return createRequest(body, viewer);
+  return fail(405, 'Method not allowed');
+}
+
+// Promote makes the deployment's list and links its project: refused first from another workspace, before the
+// request is looked up or the caller's role is checked (the server's order, feature_requests_routes.py).
+function promoteRefusal(req, sub, shared) {
+  if (sub !== 'promote' || req.method !== 'POST') return null;
+  const refusal = refuseDeploymentWrite(req, shared);
+  if (refusal !== null) return refusal;
+  return namesWorkspace(req) ? notInWorkspace(NOT_IN_WORKSPACE_YET) : null;
+}
+
+function entryRoute(req, entry, sub, rawSupportId, rest) {
+  const { body, viewer, shared } = rest;
   if (sub === undefined) return requestRoute(req, entry, body, viewer);
   if (sub === 'supports' && rawSupportId !== undefined && (req.method === 'PUT' || req.method === 'DELETE')) {
     return changeSupport(entry, decodeURIComponent(rawSupportId), body, viewer, req.method);
@@ -348,8 +379,23 @@ function route(req, match, body, viewer, shared, url) {
   return handler ? handler(entry, body, viewer, shared) : fail(405, 'Method not allowed');
 }
 
-/** The board-pool user with `x-mock-board-viewer: board`, else the mock's admin app user. */
-const viewerOf = (req) => (req.headers['x-mock-board-viewer'] === 'board' ? BOARD_VIEWER : ADMIN_VIEWER);
+function route(req, match, body, viewer, shared, url) {
+  const [, rawId, sub, rawSupportId] = match;
+  if (rawId === undefined) return collectionRoute(req, body, viewer, url);
+  const refusal = promoteRefusal(req, sub, shared);
+  if (refusal !== null) return refusal;
+  const entry = find(decodeURIComponent(rawId), viewer);
+  return entryRoute(req, entry, sub, rawSupportId, { body, viewer, shared });
+}
+
+/** `x-mock-board-viewer`: `board` the board-pool user, `user` a second, non-admin app user (its own
+ *  email, so its +1 is not the admin's); anything else the mock's admin app user. */
+const VIEWERS = { board: BOARD_VIEWER, user: APP_USER_VIEWER };
+// Own keys only: a header such as `constructor` or `__proto__` is no viewer.
+const viewerOf = (req) => {
+  const header = req.headers['x-mock-board-viewer'];
+  return typeof header === 'string' && Object.hasOwn(VIEWERS, header) ? VIEWERS[header] : ADMIN_VIEWER;
+};
 
 /** The board `boardId` as `viewer` may use it as evidence (archived boards never), else null. */
 function evidenceBoard(boardId, viewer) {
@@ -373,17 +419,25 @@ function entriesFor(viewer, boardRef) {
   return { entries, board };
 }
 
-const refusalAnswer = (error) => (error instanceof Refusal ? fail(error.status, error.message) : fail(500, 'Mock error'));
+const refusalAnswer = (error) => (error instanceof Refusal ? [error.status, refusalBody(error)] : fail(500, 'Mock error'));
 
 /** Returns true when it handled the request. */
 export function handleFeatureRequestRoutes(req, res, url, send, shared) {
   if (handleBoardRoutes(req, res, url, send, shared, viewerOf)) return true;
-  if (handleFeatureRequestInsightRoutes(req, res, url, send, shared, { viewer: viewerOf(req), entriesFor, onRefusal: refusalAnswer })) return true;
+  // The insights and the search read the request's own place's boards (7.492.00): entered when their read runs,
+  // inside the body's callback, so another request's place cannot slip in between. (The mock's requests stay one
+  // list: in a workspace they are counted on that place's boards of the same ids.)
+  const placeEntries = (...args) => {
+    enterPlace(req, viewerOf(req));
+    return entriesFor(...args);
+  };
+  if (handleFeatureRequestInsightRoutes(req, res, url, send, shared, { viewer: viewerOf(req), entriesFor: placeEntries, onRefusal: refusalAnswer })) return true;
   const match = url.pathname.match(PATH);
   if (!match) return false;
   const viewer = viewerOf(req);
   shared.collectJson(req, res, (body) => {
     try {
+      enterPlace(req, viewer);  // a request's board is the place's own (mock-boards.js); a public page's reads only
       send(...route(req, match, body ?? {}, viewer, shared, url));
     } catch (error) {
       send(...refusalAnswer(error));

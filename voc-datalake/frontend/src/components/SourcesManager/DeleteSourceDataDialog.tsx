@@ -16,10 +16,14 @@ import ConfirmModal from '../ConfirmModal/ConfirmModal'
 import LegalBasisField from '../LegalBasisField/LegalBasisField'
 import { isLegalBasis } from '../../utils/legalBasis'
 
-export default function DeleteSourceDataDialog({ source, scheduleOn, isPending, onConfirm, onCancel }: Readonly<{
+export default function DeleteSourceDataDialog({
+  source, scheduleOn, scopeNote = null, isPending, onConfirm, onCancel,
+}: Readonly<{
   source: string
   /** True when the source's schedule is known to be on: new data will keep arriving. */
   scheduleOn: boolean
+  /** Where it erases, as the form says it (a workspace's own, 7.615.00; default's once moved), or nothing. */
+  scopeNote?: string | null
   isPending: boolean
   /** Called with what the person typed (equal to `source`) and the legal basis. */
   onConfirm: (typed: string, legalBasis: string) => void
@@ -33,6 +37,7 @@ export default function DeleteSourceDataDialog({ source, scheduleOn, isPending, 
     <ConfirmModal isOpen variant="danger" title={t('confirmTitle', { source })} message={t('confirmMessage', { source })}
       confirmLabel={t('confirm')} isLoading={isPending} confirmDisabled={typed !== source || !isLegalBasis(legalBasis)}
       onConfirm={() => onConfirm(typed, legalBasis.trim())} onCancel={onCancel}>
+      {scopeNote !== null && <p className="mt-3 text-sm text-text">{scopeNote}</p>}
       <p className="mt-3 text-sm text-muted">{t('keepsRunning')}</p>
       {scheduleOn && (
         <p role="alert" className="mt-2 flex items-start gap-2 text-sm text-warn">

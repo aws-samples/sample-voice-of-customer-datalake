@@ -1,5 +1,5 @@
 /**
- * @fileoverview One response in a dialog (UX §10.4): every answer in form order with its question
+ * @fileoverview One response in the app's one side sheet (UX §10.4): every answer in form order with its question
  * (a skipped question and one the respondent's path never showed are listed as such), the hidden values, the
  * language, the ending, the time and the form revision it was answered on, and Open in Feedback. A matrix answer is
  * a line per row ("Row: Column"); a headline that recalls a value shows its placeholder as `[id]`. Previous and Next
@@ -10,12 +10,11 @@
 import { useTranslation } from 'react-i18next'
 import { ChevronLeft, ChevronRight, ExternalLink, FlaskConical, MessageSquareText } from 'lucide-react'
 import { Link } from 'react-router-dom'
-import FormDialog from '../ui/FormDialog'
+import SideSheet from '../../../components/SideSheet/SideSheet'
 import type { AnswerValue, FormResponse } from '../../../api/feedbackFormsV2Results'
 import { formatDateTime } from '../../../utils/dateUtils'
 import type { FormV2, Question } from '../model/formsV2'
-import { textIn } from '../model/i18nText'
-import { shownAsIds } from '../model/recall'
+import { headlineShown } from '../model/recall'
 import { answerText, endingTitle, hiddenValues, matrixLines } from './answers'
 
 /** One answer: a matrix's rows each on a line, any other answer as one text. */
@@ -39,7 +38,7 @@ function AnswerList({ form, response }: Readonly<{ form: FormV2; response: FormR
         const value = response.answers[question.id]
         return (
           <li key={question.id} className="space-y-0.5">
-            <p className="text-[12px] text-muted">{t('results.sheet.question', { number: index + 1, headline: shownAsIds(textIn(question.headline, form.language)) })}</p>
+            <p className="text-[12px] text-muted">{t('results.sheet.question', { number: index + 1, headline: headlineShown(question.headline, form.language) })}</p>
             {value === undefined
               ? <p className="text-sm italic text-muted">{t('results.sheet.notAnswered')}</p>
               : <AnswerValueText form={form} question={question} value={value} />}
@@ -101,11 +100,11 @@ export default function ResponseSheet({ form, response, onClose, onPrevious, onN
     </>
   )
   return (
-    <FormDialog isOpen onClose={onClose} icon={MessageSquareText} footer={footer}
+    <SideSheet isOpen onClose={onClose} size="wide" icon={MessageSquareText} footer={footer}
       title={t('results.sheet.title', { time: formatDateTime(response.submitted_at, i18n.language, '—', 'short') })}
       description={response.is_test ? <span className="badge badge-info inline-flex items-center gap-1"><FlaskConical size={12} aria-hidden="true" />{t('results.test')}</span> : undefined}>
       <AnswerList form={form} response={response} />
       <Details form={form} response={response} />
-    </FormDialog>
+    </SideSheet>
   )
 }

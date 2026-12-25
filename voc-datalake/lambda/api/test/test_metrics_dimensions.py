@@ -48,9 +48,10 @@ def tables():
 
     def feedback_query(**kwargs):
         if kwargs['IndexName'] == 'gsi5-by-channel':
-            # (source_channel = :c) AND (gsi1sk >= :cutoff): the channel is the first condition's value.
+            # (gsi5pk = CHANNEL#:c) AND (gsi1sk >= :cutoff): the partition is the first condition's value.
             channel = kwargs['KeyConditionExpression'].get_expression()['values'][0].get_expression()['values'][1]
-            return {'Items': [i for i in _items() if i.get('source_channel') == channel], 'ScannedCount': 0}
+            return {'Items': [i for i in _items() if f"CHANNEL#{i.get('source_channel')}" == channel],
+                    'ScannedCount': 0}
         partition = kwargs['KeyConditionExpression'].get_expression()['values'][1]
         return {'Items': _items() if partition == f'DATE#{_today()}' else [], 'ScannedCount': 0}
 
@@ -219,6 +220,8 @@ class TestDimensionMetrics:
 
 def test_an_unreadable_dimensions_row_reads_as_none():
     metrics_handler.app.clear_context()
+    # A request that names no workspace, as the resolver middleware leaves it (the deployment's row).
+    metrics_handler.app.append_context(**{metrics_handler.WORKSPACE_CONTEXT_KEY: None})
     with patch('metrics_handler.aggregates_table') as agg:
         agg.get_item.return_value = {'Item': {'dimensions': 'corrupt'}}
         assert metrics_handler._dimensions_config() == []

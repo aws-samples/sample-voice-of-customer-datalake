@@ -25,20 +25,23 @@ Every answer is a ``next`` directive for the state machine::
 from __future__ import annotations
 
 import json
-from typing import Any
+from typing import Any, Final
 
 from agents import notices, pins, principal, run_memory, run_methodology, store
-from agents.conductor import plan_decide, plan_execution, planning, resume
+from agents.conductor import plan_decide, plan_execution, plan_state, planning, resume
 from agents.failure_reason import VERIFICATION_FAILURE, document_label, failure_summary
 from agents.fields import dict_field, list_field
 from agents.graph import FAILING_OUTCOMES, Node, WorkflowError, WorkflowGraph
 from agents.runtime import load_agent_and_run, load_graph, resolve_workflow
 from shared import agent_run_decisions as decisions
+from shared import plans_store as ps
+from shared.agent_runs_scope import run_scope
 from shared.aws import get_dynamodb_resource
 from shared.invocation_cost import instrumented_handler
 from shared.logging import logger
 from shared.model_profile import model_profile_scope, profile_from_payload
 from shared.warm_init import warm_at_init
+from shared.ws_repo import WORKSPACE_FIELD, WorkspaceScope, event_scope
 
 ENVELOPE_PREFIX = '[sent by conductor]'
 WAIT_SECONDS = 30
@@ -295,7 +298,8 @@ def _resolve_reviewed_pins(agent: dict, run_id: str, node: Node, outcome: Any, c
     """
     if not pins.addressed_groups(context) or not pins.passed_prototype_review(node.type, outcome, context):
         return context
-    remaining, resolved = pins.resolve_addressed(principal.agent_claims(agent), context)
+    remaining, resolved = pins.resolve_addressed(principal.agent_claims(agent, workspace=store.bound_scope()),
+                                                 context)
     if resolved:
         store.append_event(agent['agent_id'], run_id, 'decision',
                            f'{node.title} passed: {resolved} tester pin(s) resolved.', node_id=node.id)
@@ -324,7 +328,7 @@ def _advance(agent: dict, run: dict, graph: WorkflowGraph, result: dict) -> dict
             raise _Finish(store.RUN_NEEDS_HUMAN, 'The run spent its model-call budget.',
                           resume.payload(decisions.REASON_BUDGET, node))
         raise _Finish(store.RUN_FAILED, failure_summary(node.title, result.get('summary')))
-    problem = verify(result, principal.agent_claims(agent))
+    problem = verify(result, principal.agent_claims(agent, workspace=store.bound_scope()))
     if problem:
         store.append_event(agent_id, run_id, 'node_failed', VERIFICATION_FAILURE,
                            node_id=node.id, role=node.role, detail=f'Verification failed: {problem}')
@@ -432,9 +436,62 @@ _PLAN_ACTIONS = {
     'plan_fail': _plan_fail,
 }
 _ACTIONS = {'init': init, 'advance': advance, 'fail': fail}
+#: The actions of the two failure states (RecordFailure, PlanRecordFailure: no Catch), which ``_scope_gate`` lets
+#: record a failure on the run's or the plan's own row.
+_FAILURE_RECORDERS = frozenset({'fail', 'plan_fail'})
+#: What a failure recorder answers when it records nothing (the state goes on to ``Failed`` whatever it answers).
+_NOT_RECORDED: Final = {'kind': 'finish', 'status': store.RUN_FAILED}
+
+
+def _row_workspace(event: dict, action: str) -> object:
+    """The workspace the failing row names: a plan's META ``workspace_id``; an agent run's own row's (written by
+    shared/agents_store.py ``start_run`` in a workspace, 3g3-r2a), read in the bound scope."""
+    if action == 'plan_fail':
+        row = ps.get_meta(plan_state.table(), str(event.get('plan_id') or ''))
+    else:
+        row = store.get_run(str(event.get('agent_id') or ''), str(event.get('run_id') or ''))
+    return (row or {}).get(WORKSPACE_FIELD)
+
+
+def _recorder_scope(event: dict) -> tuple[bool, WorkspaceScope | None]:
+    """``(named, scope)`` of a failure state's ``run_scope``, parsed once: ``named`` False when it names no scope."""
+    try:
+        return True, event_scope(event)
+    except ValueError:
+        return False, None
+
+
+def _recorder_binding(workspace: WorkspaceScope | None) -> WorkspaceScope | None:
+    """The scope a failure recorder reads its run's row in: the run's own (W1: any workspace's, or the deployment's);
+    a row of another workspace is never read there, so its ``workspace_id`` cannot match and nothing is recorded."""
+    return run_scope(workspace)
+
+
+def _scope_gate(event: dict, action: str) -> bool:
+    """Whether ``handle`` may go on (since 7.29.00; the run's workspace is its state's ``run_scope``).
+
+    Every action but the failure recorders refuses a state whose ``run_scope`` names no scope (``ValueError``) before
+    anything is read, and binds the run's scope (W1: the deployment's or the workspace it names) for the runtime
+    store (``store.bind_scope``); a plan takes its workspace from its own META. A failure recorder records only on a row of the run's own scope: in
+    a workspace, a row whose ``workspace_id`` is that workspace's; for the deployment, as before. Otherwise, and for a
+    malformed ``run_scope`` (no scope to compare), it logs and records nothing, and the execution ends at ``Failed``:
+    an agent run left ``running`` is failed by the heartbeat's stale-run rule (agents/heartbeat, ``STALE_RUN_HOURS``),
+    and a plan's execution input never names a workspace (shared/plans_store.py ``launch_plan``), so its states
+    always carry ``run_scope: {}``."""
+    if action not in _FAILURE_RECORDERS:
+        store.bind_scope(run_scope(event_scope(event)))
+        return True
+    named, workspace = _recorder_scope(event)
+    store.bind_scope(_recorder_binding(workspace))
+    if named and (workspace is None or _row_workspace(event, action) == workspace.ws):
+        return True
+    logger.error('A failure state of another or no scope is not recorded', extra={'action': action, 'named': named})
+    return False
 
 
 def handle(event: dict) -> dict:
+    if not _scope_gate(event, str(event.get('action') or '')):
+        return dict(_NOT_RECORDED)
     plan_action = _PLAN_ACTIONS.get(str(event.get('action') or ''))
     if plan_action is not None:
         return store.plain(plan_action(event))

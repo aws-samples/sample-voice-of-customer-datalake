@@ -136,6 +136,8 @@
     "deleteMessage": "„{{title}}” i wszystkie poparcia zostaną usunięte dla wszystkich."
   },
   "promote": {
+    "notInWorkspace": "„Przenieś do projektu” nie jest jeszcze dostępne w obszarze roboczym: odczytuje tylko zgłoszenia z tablic wdrożenia.",
+    "notOpenAfterMove": "Odkąd to wdrożenie przeniesiono do domyślnego obszaru roboczego, „Przenieś do projektu” nie jest jeszcze dostępne w obszarze roboczym: wróci w późniejszej wersji.",
     "title": "Przenieś do projektu",
     "hint": "Każdy popierający i kontakt u klienta trafi na listę uczestników powiązaną z projektem, aby można było poprosić ich e-mailem o opinię.",
     "project": "Projekt",
@@ -305,7 +307,7 @@
     "configure": "Konfiguruj tablice",
     "emptyTitle": "Brak tablic",
     "empty": "Nie udostępniono Ci jeszcze żadnej tablicy.",
-    "emptyAdmin": "Utwórz tablicę w <admin>Administracja, Prywatność i dostęp, Tablice</admin>.",
+    "emptyAdmin": "Utwórz tablicę w <admin>Administracja → Prywatność i dostęp → Tablice</admin>.",
     "loadFailed": "Nie udało się wczytać tablic.",
     "notFoundTitle": "Nie znaleziono tablicy",
     "notFound": "Ta tablica nie istnieje lub nie została Ci udostępniona.",

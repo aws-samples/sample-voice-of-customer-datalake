@@ -18,6 +18,8 @@
 
 import { randomBytes } from 'node:crypto';
 
+import { WORKSPACE_REQUIRED, named, resolving, workspaceHome } from './mock-workspaces.js';
+
 const LIBRARY_PATH = /^\/projects\/library(?:\/([^/]+))?(?:\/(text|uploaded|retry))?$/;
 const UPLOAD_PATH = /^\/mock-upload\/library\/([^/]+)$/;
 const ITEM_ID = /^lib_\d{14}_[0-9a-f]{8}$/;
@@ -28,6 +30,11 @@ const MAX_IMAGE_BYTES = 3_750_000;
 const PAGE_SIZE = 50;
 const MAX_SUGGESTIONS = 8;
 const READING_MS = 2500;
+// = lambda/shared/library_store.py STALE_EXTRACTION_SECONDS: an extraction this old reads `stale` and can be retried.
+const STALE_EXTRACTION_MS = 16 * 60 * 1000;
+// = lambda/shared/library_store.py STALE_UPLOAD_SECONDS: a pending item this old (its PUT's link lasts 15 minutes) gets
+// no file: it reads `stale` too, and is no longer polled (7.66.00).
+const STALE_UPLOAD_MS = 16 * 60 * 1000;
 const PAGE_BREAK = '\f';
 const PART_CHARS = 20_000;
 const SORTS = ['newest', 'oldest', 'title', 'doc_date'];
@@ -49,6 +56,25 @@ const nowIso = () => new Date().toISOString();
 const stamp = (date = new Date()) => date.toISOString().replace(/\D/g, '').slice(0, 14);
 const newItemId = () => `lib_${stamp()}_${randomBytes(4).toString('hex')}`;
 const bad = (status, error, code) => [status, { success: false, error, ...(code ? { code } : {}) }];
+// = library_routes.py NOT_IN_A_WORKSPACE and project_gate.py PROJECT_NOT_FOUND (WORKSPACE_REQUIRED: mock-workspaces.js).
+const NOT_IN_A_WORKSPACE = 'Linking a library item to a project is not available in a workspace yet.';
+const PROJECT_NOT_FOUND = 'Project not found';
+
+/**
+ * The refusal of a project link as lambda/shared/library_routes.py `_check_project` gives it (voc-mp-c's P5, which
+ * the Library page's links ride after), null when it takes the link or none is asked; the projects' switch is the
+ * mock's one (`PUT /__mock/workspaces {"resolve": true}`, mock-workspaces.js `resolving`). Off: a workspace's library
+ * refuses a link by name, outside one any id is taken (the mock does not model the deployment's project gate). On:
+ * outside a workspace the 409 `workspace_required`; inside one only the workspace's own project, else the one 404.
+ */
+function linkRefusal(req, projectId, shared) {
+  if (!projectId) return null;
+  const inWorkspace = named(req);
+  if (!resolving()) return inWorkspace ? bad(400, NOT_IN_A_WORKSPACE) : null;
+  if (!inWorkspace) return bad(409, WORKSPACE_REQUIRED, 'workspace_required');
+  const home = workspaceHome(String(projectId), shared);
+  return home?.workspace.id === req.headers['x-workspace-id'] && home.canView ? null : bad(404, PROJECT_NOT_FOUND);
+}
 const IMAGES = new Set(['png', 'jpeg', 'gif', 'webp']);
 /** library_extract.py is_native: a Converse document of at most 4.5 MB, an image of at most 3.75 MB (never a pptx). */
 const isNative = (format, bytes) => (NATIVE_DOCUMENTS.has(format) && bytes <= 4_500_000) || (IMAGES.has(format) && bytes <= MAX_IMAGE_BYTES);
@@ -65,9 +91,13 @@ const PUBLIC_FIELDS = [
   'status', 'error', 'extracted_chars', 'pages', 'chunks', 'native', 'truncated', 'method', 'created_by', 'created_at',
   'updated_by', 'updated_at', 'version',
 ];
+/** library_store.py extraction_is_over (extracting since 16 minutes or more) or upload_is_over (pending as long). */
+const isStale = (item) => (item.status === 'extracting' && item.extract_started_at !== undefined
+  && Date.now() - Date.parse(item.extract_started_at) >= STALE_EXTRACTION_MS)
+  || (item.status === 'pending' && item.created_at !== undefined && Date.now() - Date.parse(item.created_at) >= STALE_UPLOAD_MS);
 function publicView(item) {
   const view = Object.fromEntries(PUBLIC_FIELDS.filter((field) => item[field] !== undefined).map((field) => [field, item[field]]));
-  return { ...view, tags: [...item.tags] };
+  return { ...view, tags: [...item.tags], ...(isStale(item) ? { stale: true } : {}) };
 }
 
 const pagesOf = (item) => (item.pages ? item.text.split(PAGE_BREAK) : partsOf(item.text));
@@ -188,8 +218,8 @@ function slugFor(body, title) {
     ?? bad(409, 'Another library item already has this short name.', 'slug_taken');
 }
 
-function createRoute(req, body) {
-  const refusal = fileRefusal(body);
+function createRoute(req, body, shared) {
+  const refusal = fileRefusal(body) ?? linkRefusal(req, body.project_id, shared);
   if (refusal) return refusal;
   const contentType = String(body.content_type).toLowerCase();
   const format = FORMATS[contentType];
@@ -219,6 +249,7 @@ function createRoute(req, body) {
 function startReading(item) {
   item.status = 'extracting';
   item.updated_at = nowIso();
+  item.extract_started_at = item.updated_at;
   delete item.error;
   setTimeout(() => {
     if (items.get(item.item_id) !== item || item.status !== 'extracting') return;
@@ -236,7 +267,7 @@ function textRoute(item, url) {
   if (item.status !== 'ready') return bad(409, 'This item has no text yet.', 'not_ready');
   const parts = pagesOf(item);
   const page = Number(url.searchParams.get('page') || 1);
-  if (!Number.isInteger(page) || page < 1 || page > parts.length) return bad(400, `page must be a whole number from 1 to ${parts.length}`);
+  if (!Number.isInteger(page) || page < 1 || page > parts.length) return bad(400, `page must be a whole number from 0 to ${parts.length}`);
   return [200, { item_id: item.item_id, page, parts: parts.length, paged: Boolean(item.pages), text: parts[page - 1] }];
 }
 
@@ -254,25 +285,26 @@ const ITEM_ACTIONS = {
     if (item.status !== 'pending') return [202, { item: publicView(item) }];
     return item.uploaded ? startReading(item) : bad(409, 'The file has not arrived yet. Upload it again.', 'not_uploaded');
   },
-  // As the server (library_routes.py retry): a failed item, or an extraction that outlived the worker (`stale`: the mock
-  // keeps no clock, so a fixture marks it).
-  'POST retry': (item) => (item.status === 'failed' || (item.status === 'extracting' && item.stale === true)
-    ? startReading(item) : bad(409, 'Only a failed item, or one whose reading stopped, can be read again.', 'not_failed')),
+  'POST retry': (item) => (item.status === 'failed' || isStale(item)
+    ? startReading(item) : bad(409, 'Only a failed item can be extracted again.', 'not_failed')),
   'GET text': (item, { url }) => textRoute(item, url),
   'GET ': (item, { req }) => detailRoute(req, item),
-  'PUT ': (item, { body }) => updateRoute(item, body),
+  'PUT ': (item, { req, body, shared }) => updateRoute(req, item, body, shared),
   'DELETE ': (item) => {
     items.delete(item.item_id);
     return [200, { success: true, deleted: item.item_id }];
   },
 };
 
-function itemRoute(req, item, action, body, url) {
+function itemRoute(req, item, action, body, url, shared) {
   const route = ITEM_ACTIONS[`${req.method} ${action ?? ''}`];
-  return route ? route(item, { req, body, url }) : NOT_ALLOWED;
+  return route ? route(item, { req, body, url, shared }) : NOT_ALLOWED;
 }
 
-function updateRoute(item, body) {
+function updateRoute(req, item, body, shared) {
+  // The link first, as library_routes.py update_library_item checks it before the version.
+  const refusal = linkRefusal(req, body?.project_id, shared);
+  if (refusal) return refusal;
   if (!Number.isInteger(body?.expected_version)) return bad(400, 'expected_version is required: the version you opened');
   if (body.expected_version !== item.version) {
     return bad(409, 'This item was changed since you opened it. Reload it and try again.', 'stale');
@@ -308,17 +340,17 @@ function contextRoute(body) {
   }];
 }
 
-function libraryRoute(req, match, body, url) {
+function libraryRoute(req, match, body, url, shared) {
   const [, segment, action] = match;
   if (!segment) {
     if (req.method === 'GET') return listRoute(url);
-    return req.method === 'POST' ? createRoute(req, body) : NOT_ALLOWED;
+    return req.method === 'POST' ? createRoute(req, body, shared) : NOT_ALLOWED;
   }
   if (segment === 'suggest' && !action) return req.method === 'GET' ? suggestRoute(url) : NOT_ALLOWED;
   if (segment === 'context' && !action) return req.method === 'POST' ? contextRoute(body) : NOT_ALLOWED;
   const item = ITEM_ID.test(segment) ? items.get(segment) : undefined;
   if (!item) return bad(404, 'Library item not found');
-  return itemRoute(req, item, action, body, url);
+  return itemRoute(req, item, action, body, url, shared);
 }
 
 /** The presigned PUT: the item's file, written once; a text file's words become its "extracted" text. */
@@ -356,7 +388,7 @@ export function handleLibraryRoutes(req, res, url, send, shared) {
   seed();
   const respond = (body) => {
     try {
-      send(...libraryRoute(req, match, body, url));
+      send(...libraryRoute(req, match, body, url, shared));
     } catch (error) {
       send(400, { success: false, error: error instanceof Error ? error.message : String(error) });
     }

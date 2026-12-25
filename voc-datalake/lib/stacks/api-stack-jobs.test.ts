@@ -5,13 +5,17 @@
  * template readers live in lib/test-support/api-stack-template.ts.
  */
 
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, it, expect, beforeAll } from 'vitest';
 import { Template } from 'aws-cdk-lib/assertions';
 import { AwsSolutionsChecks } from 'cdk-nag';
 import { z } from 'zod';
 
 import { BEDROCK_FAILURE_RECORDING_RESERVE_SECONDS, pythonIntConstant } from '../test-support/cross-language-invariants';
-import { IamPolicySchema, isAttachedToRole, isAuditRowGuardStatement, statementActions } from '../test-support/iam-statements';
+import {
+  FREEZE_REFUSAL_READS, IamPolicySchema, isAttachedToRole, isAuditRowGuardStatement, statementActions,
+} from '../test-support/iam-statements';
 import type { IamStatement } from '../test-support/iam-statements';
 import {
   RefSchema, apiTemplate, apiTemplatePrefixed, buildApiStack, serviceEnvironment, synthApiTemplate,
@@ -32,9 +36,10 @@ const FunctionRoleSchema = z.object({ 'Fn::GetAtt': z.tuple([z.string(), z.strin
 
 describe('ChatStream (AI assistant) delegation', () => {
   // The assistant is read-only server-side: its server tools read through the
-  // ten canonical domain APIs (internal invoke with forwarded claims; memory
+  // eleven canonical domain APIs (internal invoke with forwarded claims; memory
   // and agents joined for recall and the memory/agents read tools, users for
-  // the admin-only user-administration reads, engagement for the participant lists), and every write is a client
+  // the admin-only user-administration reads, engagement for the participant lists, manual import for the import
+  // runs' history), and every write is a client
   // tool the SPA executes after user approval. These cases pin that boundary
   // in the role, not just in the stream code.
   const FunctionSchema = z.object({
@@ -55,6 +60,7 @@ describe('ChatStream (AI assistant) delegation', () => {
     USERS_FUNCTION: 'UsersApi',
     RADAR_FUNCTION: 'RadarApi',
     ENGAGEMENT_FUNCTION: 'EngagementApi',
+    MANUAL_IMPORT_FUNCTION: 'ManualImportApi',
   } as const;
 
   type ParsedFunction = { logicalId: string; properties: z.infer<typeof FunctionSchema>['Properties'] };
@@ -103,7 +109,7 @@ describe('ChatStream (AI assistant) delegation', () => {
     expect(variables).not.toHaveProperty('PROJECTS_TABLE');
   });
 
-  it('may invoke exactly the ten delegate domain APIs, by unqualified ARN in one statement', () => {
+  it('may invoke exactly the eleven delegate domain APIs, by unqualified ARN in one statement', () => {
     const all = functions();
     const chat = byLogicalPrefix(all, 'ChatStreamApi');
     const invokeStatements = chatStatements(chat)
@@ -138,23 +144,90 @@ describe('ChatStream (AI assistant) delegation', () => {
     expect(dynamoStatements.filter((statement) => /[Pp]rojects/.test(JSON.stringify(statement.Resource)))).toStrictEqual([]);
   });
 
-  it('writes DynamoDB only through one Get/PutItem statement on the conversations table itself', () => {
+  it('writes DynamoDB only on the conversations table itself, by partition shape', () => {
     // Server-side session persistence (lambda/stream/src/assistant/session/):
-    // exactly one statement, exactly these two actions, exactly the conversations
-    // table (no index, no wildcard). The partition is enforced in the stream code.
-    const writes = chatWriteStatements();
-    expect(writes).toHaveLength(1);
-    const write = itemAt(writes, 0);
-    expect([...actionsOf(write)].sort(byCodeUnit)).toStrictEqual(['dynamodb:GetItem', 'dynamodb:PutItem']);
-    const resources: unknown[] = Array.isArray(write.Resource) ? write.Resource : [write.Resource];
-    expect(resources.map((resource) => JSON.stringify(resource))).toStrictEqual([
-      expect.stringMatching(/^\{"Fn::ImportValue":"[^"*]*Conversations[^"*]*Arn[^"*]*"\}$/),
+    // exactly two statements on exactly the conversations table (no index, no wildcard):
+    // Get/PutItem on the caller's conversation partitions, and PutItem alone on a workspace's
+    // list of conversation owners (7.19.00). The sub inside each is enforced in the stream code.
+    const oneId = `ws_${'?'.repeat(26)}`;
+    const writes = chatWriteStatements().map((write) => ({
+      actions: [...actionsOf(write)].sort(byCodeUnit),
+      resources: (Array.isArray(write.Resource) ? write.Resource : [write.Resource]).map((resource) => JSON.stringify(resource)),
+      condition: write.Condition,
+    }));
+    const onConversations = [expect.stringMatching(/^\{"Fn::ImportValue":"[^"*]*Conversations[^"*]*Arn[^"*]*"\}$/)];
+    expect(writes).toStrictEqual([
+      { actions: ['dynamodb:GetItem', 'dynamodb:PutItem'], resources: onConversations,
+        condition: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['USER#*', `WS#${oneId}#USER#*`] } } },
+      { actions: ['dynamodb:PutItem'], resources: onConversations,
+        condition: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [`WS#${oneId}#CONVERSANTS`] } } },
     ]);
+  });
+
+  it('grants exactly the partitions the key builders make (schemas/conversation-keys-cases.json)', () => {
+    // The cases both key builders are pinned to (lambda/shared/conversations.py, session/record.ts): a drift between
+    // them and the grant fails here, not in a deployed run. IAM's StringLike: `*` any run of characters, `?` one.
+    const LeadingKeysSchema = z.object({ 'ForAllValues:StringLike': z.object({ 'dynamodb:LeadingKeys': z.array(z.string()) }) });
+    const KeySchema = z.object({ pk: z.string(), sk: z.string() });
+    const { cases } = z.object({
+      cases: z.array(z.object({ conversation: KeySchema, cancel: KeySchema, conversant: KeySchema.nullable() })),
+    }).parse(JSON.parse(readFileSync(join(__dirname, '..', '..', 'schemas', 'conversation-keys-cases.json'), 'utf8')));
+    const globs = (patterns: string[]) => patterns.map((pattern) => new RegExp(`^${pattern.split('').map((c) => {
+      if (c === '*') return '.*';
+      return c === '?' ? '.' : c.replace(/[.+^${}()|[\]\\]/g, '\\$&');
+    }).join('')}$`));
+    const byActions = new Map(chatWriteStatements().map((write) => [
+      [...actionsOf(write)].sort(byCodeUnit).join(','),
+      globs(LeadingKeysSchema.parse(write.Condition)['ForAllValues:StringLike']['dynamodb:LeadingKeys']),
+    ]));
+    const sessionGrant = byActions.get('dynamodb:GetItem,dynamodb:PutItem') ?? [];
+    const ownerGrant = byActions.get('dynamodb:PutItem') ?? [];
+    const allowed = (grant: RegExp[], pk: string) => grant.some((glob) => glob.test(pk));
+
+    const sessionKeys = cases.flatMap((c) => [c.conversation.pk, c.cancel.pk]);
+    const ownerKeys = cases.flatMap((c) => (c.conversant === null ? [] : [c.conversant.pk]));
+    expect(ownerKeys.length).toBeGreaterThan(0);
+    const others = ['AUDIT#delete', 'WS#ws_short#USER#a', 'WS#ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8#x#CONVERSANTS'];
+    // Each grant reaches its own rows only: no session read or write of an owner list, no owner put on a session,
+    // and neither reaches another row of the table.
+    expect({
+      sessionsRefused: sessionKeys.filter((pk) => !allowed(sessionGrant, pk)),
+      ownersRefused: ownerKeys.filter((pk) => !allowed(ownerGrant, pk)),
+      ownersBySessionGrant: ownerKeys.filter((pk) => allowed(sessionGrant, pk)),
+      sessionsByOwnerGrant: sessionKeys.filter((pk) => allowed(ownerGrant, pk)),
+      othersAllowed: others.filter((pk) => allowed(sessionGrant, pk) || allowed(ownerGrant, pk)),
+    }).toStrictEqual({ sessionsRefused: [], ownersRefused: [], ownersBySessionGrant: [], sessionsByOwnerGrant: [], othersAllowed: [] });
   });
 
   it('names the conversations table for the session writes', () => {
     const chat = byLogicalPrefix(functions(), 'ChatStreamApi');
     expect(JSON.stringify(chat.properties.Environment.Variables.CONVERSATIONS_TABLE)).toMatch(/Conversations/);
+  });
+
+  // A conversation inside a workspace is the caller's there, only when they are a member: both its writers resolve
+  // membership without a platform admin's entry (session/workspace-member.ts; api/chat_handler.py, elevate=False).
+  // The read is 7.14.00's attribute-limited one, refused when it names none: the resolver's attributes for the chat
+  // routes; for the stream (since 7.25.00, which reads META's status again before each session write) the role and the
+  // status, the attributes session/workspace-member.ts and session/workspace-status.ts project, and since 7.272.00 a
+  // statement of its own for META's slug (session/workspace-sharing.ts), never merged into the first.
+  it.each([
+    ['ChatStreamApi', [['pk', 'sk', 'slug'], ['pk', 'sk', 'role', 'status']]],
+    ['ChatApi', [['pk', 'sk', 'role', 'status', 'name', 'slug']]],
+  ])('%s reads only membership rows of voc-workspaces and writes nothing there', (prefix, attributeLists) => {
+    const fn = byLogicalPrefix(functions(), prefix);
+    const onWorkspaces = chatGrants(fn).filter((statement) => JSON.stringify(statement.Resource).includes('Workspaces'));
+    expect(onWorkspaces.map((statement) => ({ actions: actionsOf(statement), condition: statement.Condition }))).toStrictEqual([
+      ...attributeLists.map((attributes) => ({ actions: ['dynamodb:GetItem'], condition: {
+        'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['WS#*'] },
+        'ForAllValues:StringEquals': { 'dynamodb:Attributes': attributes },
+        StringEqualsIfExists: { 'dynamodb:Select': 'SPECIFIC_ATTRIBUTES' },
+        Null: { 'dynamodb:Attributes': 'false' },
+      } })),
+      // M3's freeze row, its keys only (M3-2, 7.551.00): a run or a save outside a workspace is refused while it stands;
+      // and the cut-over's mark and the default slug's guard, for one in default's workspace.
+      ...FREEZE_REFUSAL_READS,
+    ]);
+    expect(JSON.stringify(fn.properties.Environment.Variables.WORKSPACES_TABLE)).toMatch(/Workspaces/);
   });
 
   it('keeps the ChatStream role policy well under the inline IAM quota', () => {
@@ -183,8 +256,9 @@ describe('prototype object IAM boundaries', () => {
     const deny = itemAt(denies, 0);
     expect([...statementActions(deny)].sort(byCodeUnit)).toStrictEqual(['s3:DeleteObject', 's3:PutObject']);
     const resources: unknown[] = Array.isArray(deny.Resource) ? deny.Resource : [deny.Resource];
-    expect(resources).toHaveLength(1);
-    expect(JSON.stringify(resources.at(0))).toContain('prototypes/*');
+    // The deployment's prototypes and (3h-S7, 7.355.00) one workspace id's, nothing else.
+    expect(resources.map((resource) => JSON.stringify(resource))).toStrictEqual([
+      expect.stringContaining('"/prototypes/*"'), expect.stringContaining(`/ws/ws_${'?'.repeat(26)}/prototypes/*`)]);
   });
 
   it('lets the projects Lambda copy prototype HTML (document duplication), never s3:*', () => {
@@ -219,6 +293,17 @@ describe('prototype object IAM boundaries', () => {
     // The job never removes a prototype: a document delete is the projects API's (wave C least privilege).
     expect([...actions].filter((action) => action.startsWith('s3:Delete'))).toStrictEqual([]);
     expect(actions).not.toContain('s3:*');
+  });
+
+  // 3h-S7's drafts part 2: a workspace's draft job reads its base and writes its draft under one workspace id's
+  // ws/{id}/prototypes/*, in the one statement of the deployment's prototypes/*; no delete, and no other folder of it.
+  it('gives the document generator one workspace id\'s prototypes beside the deployment\'s, read and put only', () => {
+    const prototypeStatements = statementsForRole('DocumentGeneratorRole')
+      .filter((statement) => JSON.stringify(statement.Resource).includes('prototypes/*'));
+    const resources = JSON.stringify(prototypeStatements.map((statement) => statement.Resource));
+    expect(resources).toContain(`/ws/ws_${'?'.repeat(26)}/prototypes/*`);
+    expect([...new Set(prototypeStatements.flatMap(statementActions))].sort(byCodeUnit))
+      .toStrictEqual(['s3:GetObject', 's3:ListBucket', 's3:PutObject']);
   });
 
   it('gives the document generator the company logo through VocCoreStack\'s managed policy, not its inline policy', () => {
@@ -614,11 +699,11 @@ describe('the private fixture provider', () => {
     });
   });
 
-  it('carries exactly its four environment variables, naming both tables', () => {
+  it('carries exactly its five environment variables, naming both tables', () => {
     const variables = provider.props.Environment.Variables;
     expect(Object.keys(variables).sort(byCodeUnit)).toStrictEqual([
-      'AGGREGATES_TABLE', 'LOG_LEVEL', 'POWERTOOLS_SERVICE_NAME', 'PROJECTS_TABLE',
-    ]);
+      'AGGREGATES_TABLE', 'APP_VERSION', 'LOG_LEVEL', 'POWERTOOLS_SERVICE_NAME', 'PROJECTS_TABLE',
+    ]); // APP_VERSION: every reader of voc-aggregates (7.133.00, lib/utils/app-version-env.ts)
     expect(variables).toMatchObject({ POWERTOOLS_SERVICE_NAME: 'voc-fixture-provider', LOG_LEVEL: 'INFO' });
     expect(JSON.stringify(variables.PROJECTS_TABLE)).toMatch(/Projects/);
     expect(JSON.stringify(variables.AGGREGATES_TABLE)).toMatch(/Aggregates/);
@@ -670,15 +755,20 @@ describe('the private fixture provider', () => {
   });
 });
 
-describe('the document generator knows where a standalone prototype posts its pins', () => {
-  it('holds this RestApi stage base URL, built from the RestApi id alone (no Stage dependency)', () => {
-    const template = apiTemplate();
-    const [restApiId] = Object.keys(template.findResources('AWS::ApiGateway::RestApi'));
-    const env = serviceEnvironment(template, 'voc-job-document-generator');
-    expect(env.PIN_SUBMIT_API_BASE).toStrictEqual({
-      'Fn::Join': ['', [
-        'https://', { Ref: restApiId }, '.execute-api.us-east-1.', { Ref: 'AWS::URLSuffix' }, '/v1',
-      ]],
-    });
-  });
+describe('every writer of prototype objects knows where a standalone prototype posts its pins', () => {
+  // The document generator builds prototypes; the projects API writes versions from
+  // HTML (Back to vN, shared/prototype_versions.py). Both write the object metadata
+  // the prototype CSP function trusts, so both must hold the same base URL.
+  it.each(['voc-job-document-generator', 'voc-projects-api'])(
+    '%s holds this RestApi stage base URL, built from the RestApi id alone (no Stage dependency)',
+    (service) => {
+      const template = apiTemplate();
+      const [restApiId] = Object.keys(template.findResources('AWS::ApiGateway::RestApi'));
+      expect(serviceEnvironment(template, service).PIN_SUBMIT_API_BASE).toStrictEqual({
+        'Fn::Join': ['', [
+          'https://', { Ref: restApiId }, '.execute-api.us-east-1.', { Ref: 'AWS::URLSuffix' }, '/v1',
+        ]],
+      });
+    },
+  );
 });

@@ -23,7 +23,8 @@ describe('normalizeSourceProfiles', () => {
 
   it('fills the contract defaults on the non-admin view', () => {
     expect(normalizeSourceProfiles({ sources: [{ id: 'sales_csv', restricted: false }] }))
-      .toStrictEqual([defaultSourceProfile('sales_csv')])
+      // (the restricted view carries no policy: it reads as allow; a new profile's default is redact since 7.122.00)
+      .toStrictEqual([defaultSourceProfile('sales_csv', 'sales_csv', 'allow')])
   })
 
   it('reads junk policy and retention as allow / keep forever, and drops rows without an id', () => {
@@ -70,15 +71,59 @@ describe('erasure jobs', () => {
     expect(before?.board_items_deidentified).toBe(0)
   })
 
+  it('reads how many deleted items were a workspace\'s, absent or malformed reading as 0', () => {
+    const [reached, before, odd] = normalizeErasureJobs({ jobs: [
+      { ...job, deleted_items: 3, deleted_workspace_items: 2 },
+      { ...job, job_id: 'er_2' },
+      { ...job, job_id: 'er_3', deleted_workspace_items: 'two' },
+    ] })
+    expect([reached?.deleted_items, reached?.deleted_workspace_items]).toStrictEqual([3, 2])
+    expect([before?.deleted_workspace_items, odd?.deleted_workspace_items]).toStrictEqual([0, 0])
+  })
+
+  it('reads both review lists with their more flag, the outcome flags and owed lineage (3g-ui)', () => {
+    // The outcome flags, each well formed, read as they are.
+    const OUTCOME_FLAGS = {
+      participants_walked: true, participants_complete: false, participants_erased: 2, participant_guards_malformed: 1,
+      deployment_projects_walked: false, agent_memory_walked: true, agent_memory_complete: true,
+      review_registries: 'not_backfilled', lineage_owed: true, incomplete_reason: 'run the backfill',
+      lineage_owed_replayed: true, lineage_owed_reason: 'not_backfilled', lineage_owed_mode: 'erase',
+    } as const
+    const [full, odd] = normalizeErasureJobs({ jobs: [
+      { ...job, status: 'completed',
+        files_needing_review: { count: 2, keys: ['a.csv', 3], more: true },
+        files_not_checked: { count: 1, keys: ['projects/p/product_docs/i/'] },
+        ...OUTCOME_FLAGS },
+      { ...job, job_id: 'er_2', files_not_checked: 'junk', participants_complete: 'yes', review_registries: 'maybe',
+        lineage_owed: 1, lineage_owed_reason: 'later', lineage_owed_mode: 'other' },
+    ] })
+    expect(full).toMatchObject({
+      files_needing_review: { count: 2, keys: ['a.csv'], more: true },
+      files_not_checked: { count: 1, keys: ['projects/p/product_docs/i/'], more: false },
+      ...OUTCOME_FLAGS,
+    })
+    expect([odd?.files_not_checked, odd?.participants_complete, odd?.review_registries, odd?.lineage_owed,
+      odd?.lineage_owed_reason, odd?.lineage_owed_mode]).toStrictEqual([undefined, undefined, undefined, undefined,
+      undefined, undefined])
+    expect(odd?.participants_erased).toBe(0)
+  })
+
   it('keeps only valid source ids in the erasable list', () => {
     expect(normalizeErasableSources({ jobs: [], sources: ['web_x', 'Bad Id', 7, 'manual_import'] }))
       .toStrictEqual(['web_x', 'manual_import'])
     expect(normalizeErasableSources({ jobs: [] })).toStrictEqual([])
   })
 
+  it("reads a person's erasure sources on their own, valid ids only, none when absent (7.613.00)", () => {
+    expect([
+      normalizeErasureList({ jobs: [], sources: [], person_sources: ['web_x', 'Bad Id', 7, 'manual_import'] }).personSources,
+      normalizeErasureList({ jobs: [], sources: ['web_x'] }).personSources,
+    ]).toStrictEqual([['web_x', 'manual_import'], []])
+  })
+
   it('reads jobs and sources from one envelope, each half falling back on its own', () => {
     expect(normalizeErasureList({ jobs: [job], sources: ['web_x'] })).toMatchObject({ jobs: [{ job_id: job.job_id }], sources: ['web_x'] })
-    expect(normalizeErasureList({ jobs: 'junk', sources: ['web_x'] })).toStrictEqual({ jobs: [], sources: ['web_x'] })
+    expect(normalizeErasureList({ jobs: 'junk', sources: ['web_x'] })).toStrictEqual({ jobs: [], sources: ['web_x'], sourcesUnread: false, personSources: [] })
   })
 
   const live = normalizeErasureJobs({ jobs: [job] })

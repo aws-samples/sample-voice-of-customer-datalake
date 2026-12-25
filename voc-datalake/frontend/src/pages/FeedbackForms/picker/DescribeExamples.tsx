@@ -1,7 +1,7 @@
 /**
  * @fileoverview The "Try" examples under the description (UX §12.1): a chip fills an empty description; over text of
  * the person's own it asks first, inline ("Replace your description? [Replace] [Keep mine]"). The first example is
- * a customer pilot's case: it also sets the language to Polski and Runs to In-app.
+ * the pilot's case: it also sets the language to Polski and Runs to In-app.
  *
  * @module pages/FeedbackForms/picker/DescribeExamples
  */

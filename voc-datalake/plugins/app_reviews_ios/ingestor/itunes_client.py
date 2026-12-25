@@ -11,6 +11,8 @@ page in the middle of a populated feed (e.g. kr page 4 is empty while pages
 We instead skip empty pages and only stop after several consecutive empties.
 """
 
+from collections.abc import Callable
+
 import urllib3
 from app_store_web_scraper import AppStoreSession
 from app_store_web_scraper._errors import AppStoreError
@@ -111,9 +113,11 @@ def _collect_pages(
     limit: int,
     sort_segment: str,
     reviews: list[dict],
+    has_time: Callable[[int], bool],
 ) -> str | None:
     """Append parsed reviews to *reviews* page by page until *limit*, the last
-    page, or `_MAX_CONSECUTIVE_EMPTY` blank/failed pages in a row.
+    page, `_MAX_CONSECUTIVE_EMPTY` blank/failed pages in a row, or a page more
+    *has_time* refuses, asked with the reviews it holds (the run's part is out of time).
 
     Returns the cause page 1 failed with (``HTTP 403`` ...), else None: a storefront
     whose FIRST page errors is a failed storefront, not an empty one."""
@@ -121,6 +125,8 @@ def _collect_pages(
     first_page_failure = None
     for page in range(1, _MAX_PAGES + 1):
         if len(reviews) >= limit or consecutive_empty >= _MAX_CONSECUTIVE_EMPTY:
+            return first_page_failure
+        if page > 1 and not has_time(len(reviews)):  # (asked only when a page more is wanted)
             return first_page_failure
         try:
             entries = _page_entries(session.get_json(_rss_path(country, app_id, page, sort_segment)))
@@ -151,6 +157,7 @@ def fetch_reviews_for_country(
     session: FeedSession,
     limit: int = 50,
     sort_by: str = _DEFAULT_SORT_BY,
+    has_time: Callable[[int], bool] = lambda _held: True,
 ) -> StorefrontFetch:
     """
     Fetch reviews for a single app in a single country.
@@ -170,7 +177,8 @@ def fetch_reviews_for_country(
     reviews: list[dict] = []
     failure = None
     try:
-        failure = _collect_pages(app_id, country, session, limit, rss_sort_segment(sort_by), reviews)
+        failure = _collect_pages(app_id, country, session, limit, rss_sort_segment(sort_by), reviews,
+                                 has_time)
     except (urllib3.exceptions.HTTPError, ValueError) as e:
         logger.warning(f"Failed to fetch iOS reviews for app {app_id} in {country}: {e}")
         if not reviews:

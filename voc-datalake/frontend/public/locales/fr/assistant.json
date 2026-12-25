@@ -8,6 +8,7 @@
   },
   "panel": {
     "title": "Assistant",
+    "editing": "Modification : {{title}}",
     "using": "Contexte : {{context}}",
     "newChat": "Nouvelle conversation",
     "sessions": "Conversations précédentes",
@@ -38,7 +39,7 @@
     "settings": "Paramètres",
     "admin": "Administration",
     "memory": "Mémoire",
-    "agents": "Agents autonomes",
+    "agents": "Orchestration d'agents",
     "agent": "Agent",
     "workflow": "Workflow",
     "company": "Entreprise",
@@ -52,6 +53,8 @@
     "toolSteps": "Étapes effectuées",
     "feedbackSources": "Retours associés",
     "webSources": "Sources web",
+    "librarySources": "Documents de la bibliothèque utilisés",
+    "openLibraryItem": "Ouvrir {{name}} ({{marker}}) dans la Bibliothèque",
     "personaAnswers": "Réponses des personas",
     "toolGroupRunning_other": "Consultation de {{count, number}} sources…",
     "toolGroupRunning_many": "Analyse de {{count, number}} d'éléments…",
@@ -70,9 +73,7 @@
       "saving": "Enregistrement…",
       "saved": "Enregistré dans les documents",
       "error": "Échec de l'enregistrement – réessayer"
-    },
-    "librarySources": "Documents de la bibliothèque utilisés",
-    "openLibraryItem": "Ouvrir {{name}} ({{marker}}) dans la Bibliothèque"
+    }
   },
   "toolStatus": {
     "streaming": "préparation",
@@ -114,7 +115,9 @@
   "errors": {
     "streamClosed": "La connexion a été interrompue avant la fin de la réponse. Veuillez réessayer.",
     "generic": "Une erreur s'est produite : {{message}}",
-    "followTimeout": "La réponse prend plus de temps que prévu. Rouvrez cette conversation plus tard pour la voir."
+    "followTimeout": "La réponse prend plus de temps que prévu. Rouvrez cette conversation plus tard pour la voir.",
+    "modelUnavailable": "Aucun modèle d'IA ne peut exécuter l'assistant pour le moment. Un administrateur peut vérifier dans Administration → Modèles d'IA quels modèles ce déploiement peut appeler.",
+    "openAiModels": "Ouvrir les modèles d'IA"
   },
   "export": {
     "user": "Vous",
@@ -126,6 +129,11 @@
     "loading": "Chargement des conversations",
     "error": "Impossible de charger les conversations.",
     "empty": "Aucune conversation enregistrée pour le moment.",
+    "notSavedHere": "Les conversations ne sont pas enregistrées ici : vous n’êtes pas membre de cet espace de travail. Ajoutez-vous comme membre pour les conserver.",
+    "beforeWorkspaces": "Conversations d’avant les espaces de travail",
+    "beforeWorkspacesHint": "Lecture seule : enregistrées avant cet espace de travail ; les nouvelles conversations restent ici.",
+    "beforeWorkspacesEmpty": "Aucune.",
+    "beforeWorkspacesTranscript": "Conversation",
     "untitled": "Conversation sans titre",
     "deleteConfirmTitle": "Supprimer « {{title}} » ?",
     "deleteConfirmMessage": "La conversation et ses messages sont supprimés définitivement. Cette action est irréversible.",
@@ -244,6 +252,10 @@
     "planApproval": {
       "title": "Une étape du plan attend votre approbation",
       "body": "Un plan en cours attend que vous approuviez une étape."
+    },
+    "planRetry": {
+      "title": "Une étape du plan a échoué",
+      "body": "Relancez-la, ou laissez le plan continuer sans elle."
     }
   },
   "plan": {
@@ -260,6 +272,16 @@
       "destructive": "Cela supprime définitivement des données et ne peut pas être annulé.",
       "approve": "Approuver l’étape",
       "decline": "Refuser l’étape"
+    },
+    "retry": {
+      "title": "Cette étape a échoué. La relancer ?",
+      "body": "Elle s’exécute une fois de plus avec ces arguments. Si elle échoue encore, les étapes qui en dépendent sont ignorées.",
+      "fields": "Ce que l’étape exécute à nouveau",
+      "bodyPlanned": "Elle s’exécute une fois de plus comme le prévoit le plan : ce que l’assistant rédige pour elle est rédigé à nouveau. Si elle échoue encore, les étapes qui en dépendent sont ignorées.",
+      "fieldsPlanned": "L’étape du plan",
+      "mayHaveWritten": "Si elle a écrit quelque chose avant d’échouer, la relancer l’écrit à nouveau. Vérifiez d’abord.",
+      "approve": "Relancer l’étape",
+      "decline": "Ne pas relancer"
     },
     "stepStatus": {
       "pending": "En attente",
@@ -284,11 +306,19 @@
   },
   "mentions": {
     "placeholder": "Posez une question sur ce projet. Tapez @ pour un persona, # pour un document…",
+    "placeholderLibrary": "Posez une question sur vos retours, vos projets ou cette page. Tapez # pour un document de la bibliothèque…",
     "allLabel": "Tous les personas",
     "allHint": "tous les personas répondent",
     "heading": {
       "persona": "Personas",
       "document": "Documents"
+    },
+    "sections": {
+      "prd": "PRD",
+      "prfaq": "PR/FAQ",
+      "prototypes": "Prototypes",
+      "documents": "Documents",
+      "library": "Bibliothèque"
     },
     "limit": {
       "persona": "Au plus {{max, number}} personas par message.",
@@ -296,6 +326,7 @@
       "library": "Au plus {{max, number}} documents de la bibliothèque par message."
     },
     "loading": "Chargement du projet…",
+    "loadingLibrary": "Chargement de la bibliothèque…",
     "empty": {
       "persona": "Aucun persona ne correspond.",
       "document": "Aucun document ne correspond.",
@@ -308,14 +339,9 @@
     "remove": "Retirer {{name}}",
     "insertPersona": "Mentionner un persona",
     "insertDocument": "Étiqueter un document",
-    "allCapped": "@all interroge les {{max, number}} premiers des {{total, number}} personas : {{names}}.",
-    "placeholderLibrary": "Posez une question sur vos retours, vos projets ou cette page. Tapez # pour un document de la bibliothèque…",
-    "sections": {
-      "library": "Bibliothèque"
-    },
-    "loadingLibrary": "Chargement de la bibliothèque…",
     "insertLibrary": "Mentionner un document de la bibliothèque",
-    "largeItem": "{{name}} est volumineux : environ {{tokens, number}} jetons à chaque envoi."
+    "largeItem": "{{name}} est volumineux : environ {{tokens, number}} jetons à chaque envoi.",
+    "allCapped": "@all interroge les {{max, number}} premiers des {{total, number}} personas : {{names}}."
   },
   "scope": {
     "title": "Périmètre des avis",
@@ -359,5 +385,35 @@
     "urgentOnly": "Urgents uniquement",
     "categories": "Catégories",
     "noCategories": "Aucune catégorie sur cette période."
+  },
+  "focusGroup": {
+    "round": "Tour {{round, number}}",
+    "moderator": "Modérateur",
+    "citation": "Avis {{index, number}}",
+    "openCitation": "Ouvrir l’avis cité {{index, number}}",
+    "synthetic": "Synthétique",
+    "stoppedNote": "Arrêté avant la fin : les réponses obtenues sont tout ce qu’il y a, sans synthèse.",
+    "missingPersonas_one": "{{count, number}} persona choisie ne fait plus partie de ce projet.",
+    "missingPersonas_other": "{{count, number}} personas choisies ne font plus partie de ce projet.",
+    "referenceOnly": "Les personas sont synthétiques : traitez leurs propos comme des hypothèses à vérifier. Un groupe de discussion enregistré est une référence, jamais une preuve ; seuls les avis cités sont du feedback client.",
+    "synthesis": {
+      "title": "Synthèse du groupe de discussion",
+      "agreements": "Points d’accord",
+      "disagreements": "Désaccords",
+      "openQuestions": "Questions ouvertes",
+      "unavailable": "La synthèse n’a pas pu être rédigée ; les réponses ci-dessus constituent tout le groupe de discussion."
+    },
+    "save": {
+      "idle": "Enregistrer le groupe de discussion",
+      "saving": "Enregistrement…",
+      "saved": "Enregistré dans les documents",
+      "error": "Échec de l’enregistrement – réessayer"
+    },
+    "document": {
+      "title": "Groupe de discussion : {{topic}} – {{date}}",
+      "heading": "Groupe de discussion : {{topic}}",
+      "banner": "Synthétique : chaque propos ci-dessous est celui d’une persona, une hypothèse à vérifier, jamais du feedback client. Les avis cités sont réels.",
+      "cited": "Avis cités"
+    }
   }
 }

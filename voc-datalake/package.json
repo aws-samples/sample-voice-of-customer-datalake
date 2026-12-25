@@ -1,6 +1,6 @@
 {
   "name": "voc-datalake",
-  "version": "7.9.5",
+  "version": "8.0.0",
   "description": "Voice of the Customer Data Lake - AWS CDK Infrastructure",
   "scripts": {
     "build": "tsc",
@@ -16,14 +16,18 @@
     "deploy": "bash scripts/cdk-deploy.sh --all",
     "deploy:api": "bash scripts/cdk-deploy.sh VocApiStack",
     "deploy:frontend": "npm run deploy:frontend --prefix frontend",
+    "images:build": "node scripts/images-build.mjs",
     "destroy": "cdk destroy --all",
     "generate:manifests": "ts-node scripts/generate-manifests.ts",
     "generate:menu": "ts-node scripts/generate-menu-config.ts",
     "generate:config": "npm run generate:manifests && npm run generate:menu",
     "generate:integrity": "ts-node scripts/generate-integrity.ts",
-    "generate:workshop-artifacts": "rm -rf cdk.out && rm -rf Workshop && npx cdk synth --all -c enableWebSearch=true -c defaultModelId=global.anthropic.claude-sonnet-4-6 -c protectData=false -c mcpReservedConcurrency=0 -c workshop=true && node scripts/convert-template.mjs VocWebSearchStack VocCoreStack VocIngestionStack VocProcessingStack VocApiStack",
+    "generate:workshop-artifacts": "rm -rf cdk.out && rm -rf Workshop && npx cdk synth --all -c enableWebSearch=true -c defaultModelId=global.anthropic.claude-sonnet-4-6 -c protectData=false -c mcpReservedConcurrency=0 -c workspaceHardDelete=false -c workshop=true && node scripts/convert-template.mjs VocWebSearchStack VocCoreStack VocIngestionStack VocProcessingStack VocApiStack",
     "validate:plugins": "ts-node scripts/validate-plugins.ts",
     "prebuild:frontend": "npm run generate:config"
+  },
+  "engines": {
+    "node": ">=26.13.0 <27"
   },
   "keywords": [
     "aws",
@@ -36,6 +40,8 @@
   "license": "ISC",
   "type": "commonjs",
   "dependencies": {
+    "@aws-sdk/client-cloudformation": "3.1192.0",
+    "@aws-sdk/client-ssm": "3.1192.0",
     "aws-cdk-lib": "2.279.0",
     "cdk-nag": "3.1.0",
     "constructs": "10.8.1",

@@ -7,12 +7,14 @@ import type { FormRemovals } from '../model/removals'
 const api = vi.hoisted(() => ({
   getForm: vi.fn<(formId: string) => Promise<LoadedForm>>(),
   createForm: vi.fn<(form: FormV2) => Promise<LoadedForm>>(),
-  saveForm: vi.fn<(formId: string, form: FormV2, revision: number, removes?: FormRemovals | null, writeCount?: number | null) => Promise<LoadedForm>>(),
+  saveForm: vi.fn<(formId: string, form: FormV2, writeCount: number, removes?: FormRemovals | null) => Promise<LoadedForm>>(),
   setEnabled: vi.fn<(formId: string, enabled: boolean, revision?: number, writeCount?: number) => Promise<LoadedForm>>(),
 }))
 
-vi.mock('../../../api/feedbackFormsV2Api', async (importOriginal) =>
-  (await import('../test/formsApiMock')).formsApiWith(importOriginal, api))
+vi.mock('../../../api/feedbackFormsV2Api', async (importOriginal) => {
+  const real = await importOriginal<typeof import('../../../api/feedbackFormsV2Api')>()
+  return { ...real, feedbackFormsV2Api: { ...real.feedbackFormsV2Api, ...api } }
+})
 
 import { FormsApiError } from '../../../api/feedbackFormsV2Api'
 import { useAuthStore } from '../../../store/authStore'
@@ -86,7 +88,7 @@ describe('saving the draft', () => {
     await waitFor(() => { expect(harness.probe.current).not.toBeNull() })
     act(() => { harness.probe.current?.update((form) => ({ ...form, questions: form.questions.slice(0, 1) })) })
     await user.click(await screen.findByRole('button', { name: 'Save' }))
-    await waitFor(() => { expect(api.saveForm).toHaveBeenCalledWith('f_test', expect.anything(), 3, null, 5) })
+    await waitFor(() => { expect(api.saveForm).toHaveBeenCalledWith('f_test', expect.anything(), 5, null) })
   })
 
   it('a save the lock refuses (answers_locked) is no stale save: it fails with the reason and locks the draft', async () => {
@@ -177,12 +179,12 @@ describe('the shortcut and what a save asks first', () => {
   it('lists what an update of a live form removes that people answered, and updates once confirmed', async () => {
     const { user, dialog } = await updateWithRemovals()
     expect(dialog).toHaveTextContent('Removed: question “What would you like to tell us?”, option “Bugs”, ending “Bye”. Their answers stay in Results.')
-    expect(api.saveForm).not.toHaveBeenCalledWith(expect.anything(), expect.anything(), expect.anything(), expect.anything(), expect.anything())
+    expect(api.saveForm).not.toHaveBeenCalled()
     await user.click(within(dialog).getByRole('button', { name: 'Update live form' }))
-    // The server is told what the person removed (D9): the question and the option, by id and code.
+    // The server is told what the person removed (D9): the question and the option, by id and code, over the save count read.
     await waitFor(() => {
-      expect(api.saveForm).toHaveBeenCalledWith('f_test', expect.objectContaining({ enabled: true, endings: live.endings.slice(0, 1) }), 3,
-        { questions: ['q_feedback'], options: { q_reason: ['bugs'] } }, 5)
+      expect(api.saveForm).toHaveBeenCalledWith('f_test', expect.objectContaining({ enabled: true, endings: live.endings.slice(0, 1) }), 5,
+        { questions: ['q_feedback'], options: { q_reason: ['bugs'] } })
     })
   })
 
@@ -199,7 +201,7 @@ describe('the shortcut and what a save asks first', () => {
     const { user, dialog } = await updateWithRemovals()
     await user.click(within(dialog).getByRole('button', { name: 'Cancel' }))
     expect(screen.queryByRole('dialog', { name: 'Update the live form?' })).not.toBeInTheDocument()
-    expect(api.saveForm).not.toHaveBeenCalledWith(expect.anything(), expect.anything(), expect.anything(), expect.anything(), expect.anything())
+    expect(api.saveForm).not.toHaveBeenCalled()
   })
 
   it('asks before publishing an AI draft nobody has saved, then publishes it', async () => {
@@ -210,6 +212,7 @@ describe('the shortcut and what a save asks first', () => {
     })
     await user.click(screen.getByRole('button', { name: 'Publish' }))
     const dialog = screen.getByRole('dialog', { name: 'Publish this AI draft?' })
+    expect(api.createForm).not.toHaveBeenCalled()
     await user.click(within(dialog).getByRole('button', { name: 'Publish' }))
     await expectNewFormPublished(api.saveForm)
   })
@@ -230,6 +233,14 @@ describe('a stale save (409, D7)', () => {
     return { user, harness, banner }
   }
 
+  /** Save mine, once the latest revision is `latest` (what the form reads again), saved as revision 6. */
+  async function saveMineOver(latest: LoadedForm) {
+    api.getForm.mockResolvedValue(latest)
+    api.saveForm.mockImplementation((_id, form) => Promise.resolve(stored(form, 6)))
+    const { user, banner } = await saveIntoConflict()
+    await user.click(within(banner).getByRole('button', { name: 'Save mine' }))
+  }
+
   it('says someone else saved first (the server names them by sub, never a name), with Compare, Reload theirs and Save mine', async () => {
     useAuthStore.setState({ user: { username: 'bo', email: 'bo@example.com', groups: ['users'], sub: 'bo' } })
     const { banner } = await saveIntoConflict()
@@ -244,25 +255,17 @@ describe('a stale save (409, D7)', () => {
     expect(banner).toHaveTextContent(/You saved this form at .+, in another tab or window\./)
   })
 
-  /** Run into the conflict with `theirs` stored, then press Save mine. */
-  async function saveMineOver(theirs: LoadedForm) {
-    api.getForm.mockResolvedValue(theirs)
-    api.saveForm.mockImplementation((_id, form) => Promise.resolve(stored(form, 6)))
-    const { user, banner } = await saveIntoConflict()
-    await user.click(within(banner).getByRole('button', { name: 'Save mine' }))
-  }
-
   it('Save mine saves this draft over the latest revision', async () => {
     await saveMineOver({ ...stored(sampleForm({ name: 'Theirs' }), 5), meta: { ...STORED_META, revision: 5, write_count: 9 } })
-    // Over theirs: its revision and its save count, read again.
-    await waitFor(() => { expect(api.saveForm).toHaveBeenLastCalledWith('f_test', expect.objectContaining({ name: 'Renamed' }), 5, null, 9) })
+    // Over theirs: its save count, read again (7.58.01: no revision is sent, the count implies it).
+    await waitFor(() => { expect(api.saveForm).toHaveBeenLastCalledWith('f_test', expect.objectContaining({ name: 'Renamed' }), 9, null) })
     await waitFor(() => { expect(screen.queryByRole('alert')).not.toBeInTheDocument() })
   })
 
-  it("Save mine names what it removes from theirs once theirs is answered", async () => {
+  it('Save mine names what it removes from theirs once theirs is answered', async () => {
     const theirs = sampleForm({ name: 'Theirs', questions: [...sampleForm().questions, { id: 'q_more', type: 'open_text', headline: { en: 'More?' }, required: false, long: false, input_type: 'text' }] })
     await saveMineOver({ form: theirs, meta: { ...STORED_META, revision: 5, has_responses: true, can_delete_test_responses: false } })
-    await waitFor(() => { expect(api.saveForm).toHaveBeenLastCalledWith('f_test', expect.objectContaining({ name: 'Renamed' }), 5, { questions: ['q_more'] }, 5) })
+    await waitFor(() => { expect(api.saveForm).toHaveBeenLastCalledWith('f_test', expect.objectContaining({ name: 'Renamed' }), 5, { questions: ['q_more'] }) })
   })
 
   it('Reload theirs drops this draft for the latest version', async () => {

@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from 'vitest'
 import type { ChoiceQuestion, Question, QuestionType, Rule } from './formsV2'
-import { convertQuestion, convertibleTypes, newEnding, newFormSettings, newQuestion } from './defaults'
+import { convertQuestion, convertibleTypes, newEnding, unsetFormFields, newQuestion } from './defaults'
 
 const jump = (op: Rule['when']['op'], value?: Rule['when']['value']): Rule => ({ when: { op, value }, then: { jump_to: 'end_thanks' } })
 
@@ -45,7 +45,7 @@ describe('new questions, endings and forms', () => {
   })
 
   it('starts a form with its test link off, test responses kept, and nothing routed', () => {
-    const settings = newFormSettings()
+    const settings = unsetFormFields()
     expect(settings.settings).toStrictEqual({ test: { link_enabled: false, record: 'tag' } })
     expect([settings.category, settings.tags, settings.custom_fields]).toStrictEqual(['', [], []])
   })

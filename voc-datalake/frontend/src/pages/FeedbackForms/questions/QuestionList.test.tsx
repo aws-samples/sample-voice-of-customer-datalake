@@ -253,6 +253,17 @@ describe('QuestionList: more of the list', () => {
   })
 })
 
+describe('QuestionList: a recalling headline', () => {
+  it('names its card and its move with each recall placeholder as [id] (Q5, 7.71.03)', async () => {
+    const user = userEvent.setup()
+    renderList(sampleForm({ questions: [text('q_first', 'First'), text('q_event', 'How was {{ event | the workshop }}?')], hidden_fields: [{ id: 'event' }] }))
+    expect(within(screen.getByRole('list', { name: 'Questions' })).getByText('How was [event]?')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'More actions for question 2' }))
+    await user.click(screen.getByRole('menuitem', { name: 'Move up' }))
+    expect(screen.getByRole('status')).toHaveTextContent('Moved “How was [event]?” to position 1 of 2.')
+  })
+})
+
 describe("QuestionList: a card's meta line", () => {
   it('says a choice’s options, Other and None, and a text’s length and limit', () => {
     const multi: Question = { ...reason, type: 'multi_select', logic: undefined, other: { enabled: true }, none: { enabled: true } }
@@ -357,6 +368,19 @@ describe('QuestionList: the endings', () => {
     renderList(sampleForm())
     await user.click(screen.getByRole('button', { name: 'More actions for ending “Thank you!”' }))
     expect(screen.getByRole('menuitem', { name: /^Delete…/ })).toHaveTextContent('A form needs at least one ending.')
+  })
+
+  it('names its card and its moves with each recall placeholder as [id] (F7, 7.71.04)', async () => {
+    const user = userEvent.setup()
+    const endings = [ending('end_thanks', 'Thank you!'), ending('end_sorry', 'Sorry'), ending('end_event', 'See you at {{ event | the next one }}')]
+    renderList(sampleForm({ endings, hidden_fields: [{ id: 'event' }] }))
+    expect(within(screen.getByRole('list', { name: 'Endings' })).getByText('See you at [event]')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'More actions for ending “See you at [event]”' }))
+    await user.click(screen.getByRole('menuitem', { name: 'Move up' }))
+    expect(screen.getByRole('status')).toHaveTextContent('Moved “See you at [event]” to position 2 of 3.')
+    await user.click(screen.getByRole('button', { name: 'More actions for ending “See you at [event]”' }))
+    await user.click(screen.getByRole('menuitem', { name: 'Move up' }))
+    expect(screen.getByRole('status')).toHaveTextContent('“See you at [event]” is now the default ending.')
   })
 
   it('says why it holds no more than 5 endings', async () => {

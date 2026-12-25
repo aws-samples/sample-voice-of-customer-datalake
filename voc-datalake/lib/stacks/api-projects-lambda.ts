@@ -6,12 +6,20 @@ import * as cdk from 'aws-cdk-lib';
 import * as iam from 'aws-cdk-lib/aws-iam';
 import * as lambda from 'aws-cdk-lib/aws-lambda';
 import { grantClaudeModels } from '../utils/claude-model-grant';
+import { appVersion } from '../utils/connector-version';
 import { PROJECTS_API_FUNCTION_BASE_NAME } from '../utils/function-names';
 import type { ApiStackContext } from './api-context';
 import { grantMarketplaceSubscription } from './api-marketplace';
-import { grantKeyScopedWrites, grantReadAndWrites } from '../utils/table-write-grants';
+import { TABLE_READS, grantKeyScopedWrites } from '../utils/table-write-grants';
 import { embeddingModelArn } from '../utils/model-allowlist';
 import { grantWorkspaceObjects } from '../utils/workspace-object-deletes';
+import { grantPinFormLookup, grantWorkspaceResolution } from '../utils/workspace-resolution-grants';
+import {
+  WORKSPACE_AVATAR_OBJECTS, WORKSPACE_ID_PATTERN, WORKSPACE_LIBRARY_PREFIX, WORKSPACE_PRODUCT_DOCS_OBJECTS,
+  WORKSPACE_PROTOTYPE_OBJECTS,
+} from './core-buckets';
+import { grantVoiceSessions } from './api-voice-sessions';
+import { grantProjectParticipantLinks } from './api-projects-participant-links';
 import {
   ASSIST_WORKER_ENV, PROJECTS_ASSIST_FUNCTION_BASE_NAME, assistWorkerName, createAssistWorker, grantAssistWorkerInvoke,
 } from './api-assist-workers';
@@ -25,9 +33,7 @@ export interface ProjectsLambda {
   projectTablesEnvironment: Record<string, string>;
 }
 
-/** CDK's `grantReadData` actions but its stream reads, and its `grantWriteData` writes (lib/utils/table-write-grants.ts). */
-const TABLE_READS = ['dynamodb:BatchGetItem', 'dynamodb:Query', 'dynamodb:GetItem', 'dynamodb:Scan',
-  'dynamodb:ConditionCheckItem', 'dynamodb:DescribeTable'] as const;
+/** CDK's `grantWriteData` writes (its reads but the stream's: lib/utils/table-write-grants.ts TABLE_READS). */
 const TABLE_WRITES = ['dynamodb:BatchWriteItem', 'dynamodb:PutItem', 'dynamodb:UpdateItem', 'dynamodb:DeleteItem'] as const;
 
 export function createProjectsLambda(ctx: ApiStackContext): ProjectsLambda {
@@ -35,18 +41,25 @@ export function createProjectsLambda(ctx: ApiStackContext): ProjectsLambda {
   const {
     feedbackTable, aggregatesTable, projectsTable, jobsTable, kmsKey, rawDataBucket, researchStateMachine,
     cdnSigningSecretArn, cdnSigningKeyPairId, avatarsCdnUrl, prototypesCdnUrl, userPool, boardUserPool,
+    participantsTable,
   } = ctx.props;
 
   // Projects API
   const projectsRole = ctx.role('ProjectsLambdaRole');
   // CDK's read grant without its stream reads: GetRecords and GetShardIterator act on a stream's ARN only, so on the
-  // table's and its indexes' they grant nothing and only cost the role's inline quota (api-stack-mcp.test.ts: the
-  // Documents Library's grants needed the room). The table's key: kmsKey.grantEncryptDecrypt below.
+  // table's and its indexes' they grant nothing and only cost the role's inline quota (api-stack-mcp.test.ts; 7.62.00
+  // made the room the Documents Library's grants need). The table's key: kmsKey.grantEncryptDecrypt below.
   feedbackTable.grant(projectsRole, ...TABLE_READS);
   // Prioritization rows, room votes, user flags (Put + Update). Its aggregates deletes are workspace rows only: a
-  // Prioritization row with its ballots (PRIORITIZATION) and a closed vote's pointer (VOTING_SESSION_ROW).
-  grantReadAndWrites(aggregatesTable, projectsRole, ['PutItem', 'UpdateItem']);
-  grantKeyScopedWrites(aggregatesTable, projectsRole, ['DeleteItem'], ['PRIORITIZATION', 'VOTING_SESSION_ROW']);
+  // Prioritization row with its ballots (PRIORITIZATION) and a closed vote's pointer (VOTING_SESSION_ROW), the
+  // deployment's and, since 7.301.00's per-workspace votes, one workspace's (`WS#{one id}#…`: a workspace project's
+  // delete closes its board's vote and drops the pointer, 3h-S4; a workspace's row delete drops its row).
+  // Its reads as voc-feedback's above (TABLE_READS: no stream reads, which on a table's own ARN grant nothing), for the
+  // role's inline quota: under the size at which CDK splits off an overflow policy, a VocApiStack resource, with
+  // with the voice personas on too (voice-relay.test.ts). The table's key: kmsKey.grantEncryptDecrypt below.
+  aggregatesTable.grant(projectsRole, ...TABLE_READS, 'dynamodb:PutItem', 'dynamodb:UpdateItem');
+  grantKeyScopedWrites(aggregatesTable, projectsRole, ['DeleteItem'], ['PRIORITIZATION', 'VOTING_SESSION_ROW',
+    `WS#${WORKSPACE_ID_PATTERN}#PRIORITIZATION`, `WS#${WORKSPACE_ID_PATTERN}#VOTING_SESSION_ROW`]);
   // Workspace artifacts (owner decision: really deleted when their owner deletes them): every write, batches included
   // (a project delete sweeps its rows and its jobs with batch_writer, lambda/api/projects.py delete_project).
   projectsTable.grant(projectsRole, ...TABLE_READS, ...TABLE_WRITES);
@@ -58,8 +71,8 @@ export function createProjectsLambda(ctx: ApiStackContext): ProjectsLambda {
   const projectsClaudePolicies = grantClaudeModels(projectsRole, 'stream');
   // Persona avatar image generation: the in-Region image model, exact ARN. Single-sourced in
   // model-allowlist.ts so the grant tracks the model through its EOL migration.
-  // With it, the Documents Library's embedder (lambda/shared/library_index.py): Titan Text Embeddings V2, in-Region
-  // and invoked directly, its exact ARN, in the same statement to spare the role's inline quota.
+  // With it, the Documents Library's embedder (7.62.00, lambda/shared/library_index.py): Titan Text Embeddings V2,
+  // in-Region and invoked directly, its exact ARN; in the same statement, as the inline quota asks (api-stack-mcp.test.ts).
   projectsRole.addToPolicy(new iam.PolicyStatement({
     actions: ['bedrock:InvokeModel'],
     resources: [ctx.avatarImageModelArn, embeddingModelArn(stack.region)],
@@ -69,10 +82,27 @@ export function createProjectsLambda(ctx: ApiStackContext): ProjectsLambda {
 
   // Avatars, product docs (presigned PUT URLs, extracted text, deletes) and prototypes (a duplicated document copies
   // its HTML, projects.py _copy_prototype_html): read, write and delete, every version of a deleted object, in one
-  // statement (lib/utils/workspace-object-deletes.ts). With them, the Documents Library's `library/` (the presigned
-  // PUT and GET, the extracted text, every version of a deleted item: lambda/shared/library_objects.py).
+  // statement (lib/utils/workspace-object-deletes.ts).
+  // The Documents Library's objects (7.62.00): the deployment's library/ and one workspace id's ws/{id}/library/ (the
+  // presigned PUT and GET, the extracted text, every version of a deleted item; lambda/shared/library_objects.py).
+  // With the voice personas (7.69.00, api-voice-sessions.ts): a voice session's scratch files (the deployment's and,
+  // since the owner's "Fix it first" of 12-13, one workspace id's ws/{id}/scratch/voice/*), and the relay's presign and
+  // stop grants; nothing without it.
+  // A workspace's projects' product documents (7.106.00, 3h-S3b): one workspace id's ws/{id}/projects/*/product_docs/*,
+  // as the deployment's projects/*/product_docs/* (the upload's presigned PUT, the twin's reading and text, the
+  // delete; the twin shares this role).
+  // A workspace's persona avatars (3h-S6): one workspace id's ws/{id}/avatars/*, as the deployment's avatars/* (the
+  // regenerate's new image and its superseded-avatar sweep, a persona copy's avatar copy, the persona deletes, and a
+  // workspace project's delete, 3h-S4 part 2: its avatars' HEADs and deletes).
+  // A workspace project's delete (3h-S4 part 2) reaches its ws/{id}/prototypes/ since 7.355.00 grants that prefix
+  // below; the role's object list pins it beside the product documents' and the avatars' (lib/app-exact-grants.test.ts).
+  const voice = grantVoiceSessions(ctx, projectsRole);
+  // A workspace's prototypes (3h-S7): one workspace id's ws/{id}/prototypes/*, as the deployment's prototypes/* (a
+  // version's save and Back to vN, a duplicate's copy, a delete; lambda/shared/prototype_versions.py, projects.py).
   grantWorkspaceObjects(rawDataBucket, projectsRole, ['avatars/*', 'projects/*/product_docs/*', 'prototypes/*',
-    'library/*']);
+    'library/*', `${WORKSPACE_LIBRARY_PREFIX}*`, WORKSPACE_PRODUCT_DOCS_OBJECTS, WORKSPACE_AVATAR_OBJECTS,
+    WORKSPACE_PROTOTYPE_OBJECTS,
+    ...voice.objectGlobs], { tagging: voice.objectGlobs.length > 0 });
   // Signs the avatar and prototype URLs returned by GET /projects/{id}.
   // Explicit statement rather than secret.grantRead(): that adds a KMS
   // key-policy entry naming this role, and the key lives in CoreStack, so it
@@ -89,6 +119,17 @@ export function createProjectsLambda(ctx: ApiStackContext): ProjectsLambda {
     actions: ['cognito-idp:ListUsers'],
     resources: [userPool.userPoolArn],
   }));
+  // The Documents Library is a workspace's (7.62.00, lambda/shared/library_routes.py): its routes resolve the request's
+  // X-Workspace-Id through the stack's one workspace-resolution policy (an attachment, no new resource) and write a
+  // workspace's delete audit row (AUDIT#WS#*) through it. Without a platform admin's elevation (a member's own
+  // membership only), so no Cognito Admin* read joins ListUsers above.
+  const libraryWorkspaceEnv = grantWorkspaceResolution(ctx.props.workspacesTable, projectsRole);
+  // Attached by the role (its ManagedPolicyArns Ref it), so both functions, which use the role, deploy after it: no
+  // DependsOn needed, unlike the Claude policies, which attach themselves from the policy's side (attachToRole).
+  grantPinFormLookup(projectsRole, ctx.props.workspacesTable);
+  // A project's delete removes its links to lists and people in voc-participants (7.558.00, TENETS.md D5): keys-only
+  // Query and DeleteItem of `PROJECT#*`, `project_ids` alone on `LIST#*` / `PERSON#*` (api-projects-participant-links.ts).
+  const participantLinksEnv = grantProjectParticipantLinks(projectsRole, participantsTable);
 
   // The tables the project workflows read or write — the Projects API and the
   // generation jobs it dispatches. The persona importer reads no feedback and
@@ -135,6 +176,12 @@ export function createProjectsLambda(ctx: ApiStackContext): ProjectsLambda {
       POWERTOOLS_SERVICE_NAME: 'voc-projects-api',
       LOG_LEVEL: 'INFO',
       [ASSIST_WORKER_ENV]: projectsWorkerName,
+      ...libraryWorkspaceEnv,
+      ...participantLinksEnv,
+      ...voice.environment,
+      // The release this function runs (7.48.00): the review registries' backfill reads it (with the operator's own
+      // credentials) and writes its marker only once every writer of links, threads and projects runs 7.48.0 or later.
+      APP_VERSION: appVersion(),
     },
     layers: [apiLayer],
     logGroup: ctx.logGroup('ProjectsApiLogs', ctx.uniqueName('voc-projects-api')),
