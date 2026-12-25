@@ -70,20 +70,20 @@ def switched(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
 def _names() -> dict[str, str]:
     """A sample of the names the scope is spelled in, as the modules hold them now."""
     return {
-        'scope': identity.WORKSPACE,
+        'scope': identity.current_ws(),
         'the one read': engineering_scope.ENGINEERING_SCOPE,
         'run partition': runs.run_pk(RUN_ID),
         'seeds': seed.seed_prefix(RUN_ID),
         'manifest': manifest.manifest_key(RUN_ID, 1),
         'index entry': manifest.index_key('bug-fixer', '2026-12-06', RUN_ID),
-        'index prefix': cross_run_input.INDEX_PREFIX,
-        'issue run': agents_store.ISSUE_RUN_PK,
-        'issue triage': agents_store.ISSUE_TRIAGE_PK,
-        'connections': engineering_agent_runs.CONNECTIONS_PARTITION,
-        'agent runs scope': engineering_agent_runs.ENGINEERING_WORKSPACE,
-        'readiness probe': readiness_aws.PROBE_KEY,
-        'knowledge routes scope': agents_engineering_knowledge_routes.WS,
-        'run routes scope': agents_engineering_run_routes._WS,
+        'index prefix': manifest.transcripts_index_prefix(),
+        'issue run': agents_store.issue_run_pk(),
+        'issue triage': agents_store.issue_triage_pk(),
+        'connections': engineering_agent_runs.connections_partition(),
+        'agent runs scope': engineering_agent_runs.engineering_workspace(),
+        'readiness probe': readiness_aws.probe_key(),
+        'current scope': engineering_scope.current_scope(),
+        'run routes scope': agents_engineering_run_routes._ws(),
         # The walk's last scope (``ERASURE_SCOPES``: ``default``, then the id with the setting), keys as it builds them.
         'retention claims': engineering_lineage._claims_partition(engineering_lineage.ERASURE_SCOPES[-1]),
         'retention runs': engineering_lineage._run_prefix(engineering_lineage.ERASURE_SCOPES[-1]),
@@ -120,7 +120,7 @@ def test_with_no_variable_every_sampled_name_is_todays():
         'connections': 'CONNECTIONS#default',
         'agent runs scope': 'default',
         'readiness probe': 'ws/default/_readiness/probe.json',
-        'knowledge routes scope': 'default',
+        'current scope': 'default',
         'run routes scope': 'default',
         'retention claims': 'ISSUE_RUN#default',
         'retention runs': 'WS#default#RUN#',
@@ -129,11 +129,11 @@ def test_with_no_variable_every_sampled_name_is_todays():
 
 
 def test_with_no_variable_the_gate_records_regex_matches_a_default_key():
-    assert gate_records._RECORD_KEY.fullmatch(_gate_record_key('default'))
+    assert gate_records._record_key().fullmatch(_gate_record_key('default'))
 
 
 def test_with_no_variable_the_harness_gate_regex_matches_a_default_key():
-    assert gate_tools._RECORD_KEY.fullmatch(_gate_record_key('default'))
+    assert gate_tools._record_key().fullmatch(_gate_record_key('default'))
 
 
 def test_with_no_variable_an_agents_session_is_handed_no_scope():
@@ -158,7 +158,7 @@ def test_with_the_variable_every_sampled_name_is_the_workspaces():
         'connections': f'CONNECTIONS#{WORKSPACE_ID}',
         'agent runs scope': WORKSPACE_ID,
         'readiness probe': f'ws/{WORKSPACE_ID}/_readiness/probe.json',
-        'knowledge routes scope': WORKSPACE_ID,
+        'current scope': WORKSPACE_ID,
         'run routes scope': WORKSPACE_ID,
         'retention claims': f'ISSUE_RUN#{WORKSPACE_ID}',
         'retention runs': f'WS#{WORKSPACE_ID}#RUN#',
@@ -168,8 +168,8 @@ def test_with_the_variable_every_sampled_name_is_the_workspaces():
 
 @pytest.mark.usefixtures('switched')
 def test_with_the_variable_the_gate_records_regex_takes_the_workspaces_key_only():
-    assert (bool(gate_records._RECORD_KEY.fullmatch(_gate_record_key(WORKSPACE_ID))),
-            bool(gate_records._RECORD_KEY.fullmatch(_gate_record_key('default')))) == (True, False)
+    assert (bool(gate_records._record_key().fullmatch(_gate_record_key(WORKSPACE_ID))),
+            bool(gate_records._record_key().fullmatch(_gate_record_key('default')))) == (True, False)
 
 
 @pytest.mark.usefixtures('switched')
@@ -177,8 +177,8 @@ def test_with_the_variable_the_harness_regexes_take_the_workspaces_keys_only():
     shard = f'ws/{{}}/runs/{RUN_ID}/hunter-1/commits/{COMMIT}/security/attempt-1/shard-1.jsonl'
     patch = f'ws/{{}}/runs/{RUN_ID}/fixer-1/commits/{COMMIT}/_patches/attempt-1/work.diff'
     found = [(bool(pattern.fullmatch(key.format(WORKSPACE_ID))), bool(pattern.fullmatch(key.format('default'))))
-             for pattern, key in ((gate_tools._RECORD_KEY, _gate_record_key('{}')), (gate_tools._SHARD_KEY, shard),
-                                  (outputs.SUBMITTED_PATCH, patch))]
+             for pattern, key in ((gate_tools._record_key(), _gate_record_key('{}')), (gate_tools._shard_key(), shard),
+                                  (outputs.submitted_patch(), patch))]
     assert found == [(True, False)] * 3
 
 
@@ -227,4 +227,53 @@ def test_a_malformed_value_fails_identity_at_import(monkeypatch):
         for module, namespace in saved:
             module.__dict__.clear()
             module.__dict__.update(namespace)
-    assert identity.WORKSPACE == engineering_scope.ENGINEERING_SCOPE == 'default'
+    assert identity.current_ws() == engineering_scope.ENGINEERING_SCOPE == 'default'
+
+
+# ── 8.00.00: the scope of the request or run (every workspace's own engineering agents) ─────────────────────────────
+
+OTHER_ID = 'ws_01JD8X6V3KQ0Z5R7T9W2M4N6PC'
+
+
+def test_inside_a_workspace_every_sampled_name_is_that_workspaces_without_a_reload():
+    with engineering_scope.use_scope(WORKSPACE_ID):
+        names = _names()
+    assert {key: names[key] for key in ('scope', 'current scope', 'run partition', 'seeds', 'index prefix',
+                                        'issue run', 'issue triage', 'connections', 'agent runs scope',
+                                        'readiness probe', 'run routes scope')} == {
+        'scope': WORKSPACE_ID, 'current scope': WORKSPACE_ID, 'run partition': f'WS#{WORKSPACE_ID}#RUN#{RUN_ID}',
+        'seeds': f'ws/{WORKSPACE_ID}/runs/{RUN_ID}/_seed/', 'index prefix': f'ws/{WORKSPACE_ID}/transcripts-index/',
+        'issue run': f'ISSUE_RUN#{WORKSPACE_ID}', 'issue triage': f'ISSUE_TRIAGE#{WORKSPACE_ID}',
+        'connections': f'CONNECTIONS#{WORKSPACE_ID}', 'agent runs scope': WORKSPACE_ID,
+        'readiness probe': f'ws/{WORKSPACE_ID}/_readiness/probe.json', 'run routes scope': WORKSPACE_ID}
+
+
+def test_the_deployments_own_scope_comes_back_after_a_workspaces_block_even_on_an_error():
+    with pytest.raises(RuntimeError), engineering_scope.use_scope(WORKSPACE_ID):
+        raise RuntimeError('boom')
+    assert (identity.current_ws(), runs.run_pk(RUN_ID)) == ('default', f'WS#default#RUN#{RUN_ID}')
+
+
+def test_two_workspaces_keys_never_mix():
+    with engineering_scope.use_scope(WORKSPACE_ID):
+        mine = (runs.run_pk(RUN_ID), gate_records._record_key().fullmatch(_gate_record_key(OTHER_ID)))
+        with engineering_scope.use_scope(OTHER_ID):
+            theirs = runs.run_pk(RUN_ID)
+        back = runs.run_pk(RUN_ID)
+    assert (mine, theirs, back) == ((f'WS#{WORKSPACE_ID}#RUN#{RUN_ID}', None), f'WS#{OTHER_ID}#RUN#{RUN_ID}',
+                                    f'WS#{WORKSPACE_ID}#RUN#{RUN_ID}')
+
+
+def test_a_workspaces_run_hands_its_agents_session_that_workspace():
+    with engineering_scope.use_scope(WORKSPACE_ID):
+        assert _session_env()[engineering_scope.ENGINEERING_WORKSPACE_ENV] == WORKSPACE_ID
+
+
+@pytest.mark.parametrize('value', ['ws_bad', '', 'WS#x', 'ws_01jd8x6v3kq0z5r7t9w2m4n6pa'])
+def test_a_scope_that_is_no_workspace_id_is_refused(value):
+    with pytest.raises(ValueError, match='default or a workspace id'), engineering_scope.use_scope(value):
+        pass
+
+
+def test_a_request_naming_no_workspace_keeps_the_deployments_scope():
+    assert (engineering_scope.scope_of(None), engineering_scope.scope_of(WORKSPACE_ID)) == ('default', WORKSPACE_ID)

@@ -19,7 +19,7 @@ import re
 from collections.abc import Mapping
 from typing import Any, Final
 
-from engineering.connectors.identity import WORKSPACE
+from engineering.connectors.identity import current_ws
 from engineering.runtime.interface import MAX_ATTEMPT, RuntimeRefused, check_id
 from engineering.runtime.tokens import TokenNotStorable
 
@@ -54,7 +54,7 @@ def assert_storable(value: object, path: str = 'checkpoint') -> None:
 def run_prefix(run_id: str) -> str:
     """The run's keys in its workspace (``ws/<ws>/runs/<run>/``): every agent's own keys of the run are under it, and
     every agent role may list it (never write it: ``agent_prefix``)."""
-    return f'ws/{WORKSPACE}/runs/{check_id("run_id", run_id)}/'
+    return f'ws/{current_ws()}/runs/{check_id("run_id", run_id)}/'
 
 
 def agent_prefix(run_id: str, agent_id: str) -> str:

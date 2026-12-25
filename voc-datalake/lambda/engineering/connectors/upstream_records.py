@@ -18,7 +18,7 @@ from typing import Any, Final
 from botocore.exceptions import BotoCoreError, ClientError
 
 from engineering.connectors.hosts import UPSTREAM_OPENED, Unavailable, UpstreamRecord
-from engineering.connectors.identity import WORKSPACE
+from engineering.connectors.identity import current_ws
 from engineering.connectors.records import WritesPartition
 from engineering.rows import string_attr
 from engineering.run_links import UPSTREAM_OP, UPSTREAM_SK, upstream_view, writes_pk
@@ -31,7 +31,7 @@ class UpstreamRecords(WritesPartition):
     """The ``UpstreamLedger`` over voc-engineering (a low-level DynamoDB client) and ``clock``."""
 
     def _run_key(self, run_id: str) -> dict[str, Any]:
-        return {'pk': {'S': writes_pk(WORKSPACE, run_id)}, 'sk': {'S': UPSTREAM_SK}}
+        return {'pk': {'S': writes_pk(current_ws(), run_id)}, 'sk': {'S': UPSTREAM_SK}}
 
     def recorded(self, run_id: str) -> UpstreamRecord | None:
         try:

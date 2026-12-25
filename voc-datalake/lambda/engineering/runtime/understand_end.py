@@ -37,7 +37,7 @@ from typing import Any, Final
 from botocore.exceptions import BotoCoreError, ClientError
 
 from engineering.board.model import Task
-from engineering.connectors.identity import WORKSPACE
+from engineering.connectors.identity import current_ws
 from engineering.flow.record import ADDED, STEP_PREFIX, board_state
 from engineering.knowledge.notes import MAX_LINE_BYTES, MAX_NOTES, CitationRules, Note, NoteBatch, parse_notes
 from engineering.knowledge.refresh import publish_refresh
@@ -95,7 +95,7 @@ def added_packages(client: Any, table: str, run_id: str) -> frozenset[str]:
     """(the fan-out fix) The packages the board added to the run's map steps because they already had a pack
     (``flow.record.ADDED`` on a fan_out row)."""
     added: set[str] = set()
-    for row in run_rows(client, table, WORKSPACE, run_id, STEP_PREFIX):
+    for row in run_rows(client, table, current_ws(), run_id, STEP_PREFIX):
         try:
             listed = json.loads(row.get(ADDED, {}).get('S', '[]'))
         except ValueError:
@@ -107,7 +107,7 @@ def added_packages(client: Any, table: str, run_id: str) -> frozenset[str]:
 
 def fanned_packages(client: Any, table: str, run_id: str) -> tuple[str, ...]:
     """The packages the run's map steps fanned out (``board_state``'s reading of the step rows), each once."""
-    state = board_state((), run_rows(client, table, WORKSPACE, run_id, STEP_PREFIX), cap_reached=False)
+    state = board_state((), run_rows(client, table, current_ws(), run_id, STEP_PREFIX), cap_reached=False)
     return tuple(dict.fromkeys(shard for shards in state.fanned_out.values() for shard in shards if shard))
 
 
@@ -122,7 +122,7 @@ def own_notes_agent(key: str, task: Task, run_id: str, commit: str) -> str | Non
     if parsed is None or not parsed.name.endswith('.jsonl'):
         return None
     agent_ok = parsed.agent == task.launched_agent if task.launched_agent else parsed.agent.startswith(f'{MAPPER}-')
-    own = (parsed.ws, parsed.run_id, parsed.sha, parsed.package) == (WORKSPACE, run_id, commit, task.shard)
+    own = (parsed.ws, parsed.run_id, parsed.sha, parsed.package) == (current_ws(), run_id, commit, task.shard)
     return parsed.agent if agent_ok and own else None
 
 
@@ -344,7 +344,7 @@ def waiting_meta(client: Any, table: str, run_id: str) -> dict[str, Any] | None:
     """The run's META while it waits at a decision point of its flow (``needs_human`` at ``flow:<step>``: the
     supervisor's ``TableRunControl`` hands the draft on only from the flow's approval step); None otherwise, read
     again here, since a Resume or a Stop may land between the hand-on and this read."""
-    meta = get_row(client, table, {'pk': {'S': run_pk(WORKSPACE, run_id)}, 'sk': {'S': 'META'}})
+    meta = get_row(client, table, {'pk': {'S': run_pk(current_ws(), run_id)}, 'sk': {'S': 'META'}})
     if meta is None or string_attr(meta, 'status') != 'needs_human':
         return None
     return meta if flow_step(string_attr(meta, 'needs_human')) else None
@@ -355,7 +355,7 @@ def _claimed(store: PackStore, connection: str, run_id: str, packages: list[str]
     """``PackStore.claim_run``; a claim that fails (one that may have been written before its answer was lost) says
     the run's notes first, so they are never lost to the next call's "drafted already" (round 1)."""
     try:
-        return store.claim_run(WORKSPACE, connection, run_id, packages=packages, unreadable=unreadable)
+        return store.claim_run(current_ws(), connection, run_id, packages=packages, unreadable=unreadable)
     except BaseException:
         _say(said)
         raise
@@ -409,7 +409,7 @@ def _draft(run_id: str, *, client: Any, table: str, workspace: Any, store: PackS
         ok = _publish(store, connection, commit, package, found, mapped[package].agents, listed, run_id)
         (drafted if ok else failed).append(package)
         try:
-            store.record_outcome(WORKSPACE, connection, run_id, package, drafted=ok)
+            store.record_outcome(current_ws(), connection, run_id, package, drafted=ok)
         except (ClientError, BotoCoreError):
             # (the draft stands; only its line on the run's row is missing, and the next package is still drafted)
             logger.exception('engineering pack: a package\'s outcome could not be recorded',
@@ -467,7 +467,7 @@ def say_undrafted(client: Any, table: str, run_id: str, meta: Mapping[str, Any],
         values[':before'] = {'S': before}
     try:
         client.update_item(
-            TableName=table, Key={'pk': {'S': run_pk(WORKSPACE, run_id)}, 'sk': {'S': 'META'}},
+            TableName=table, Key={'pk': {'S': run_pk(current_ws(), run_id)}, 'sk': {'S': 'META'}},
             UpdateExpression='SET #detail = :detail',
             ConditionExpression=f'#status = :human AND needs_human = :reason AND {same}',
             ExpressionAttributeNames={'#detail': NEEDS_HUMAN_DETAIL, '#status': 'status'},
@@ -498,7 +498,7 @@ def _publish(store: PackStore, connection: str, commit: str, package: str, notes
              packages: Sequence[Package], run_id: str) -> bool:
     """One package's draft (``publish_refresh``); False (logged) when the store refuses it or a call fails."""
     try:
-        publish_refresh(store, WORKSPACE, connection, package, notes, packages,
+        publish_refresh(store, current_ws(), connection, package, notes, packages,
                         author=Actor(author_of(agents), 'agent', connection=connection), built_from=commit)
     except (PackError, ClientError, BotoCoreError, OSError, ValueError):
         logger.exception('engineering pack: a package\'s draft failed', extra={'run_id': run_id, 'package': package})

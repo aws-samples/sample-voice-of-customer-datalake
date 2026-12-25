@@ -14,7 +14,7 @@ from typing import Any
 import pytest
 from moto import mock_aws
 
-from engineering.connectors.connections import PARTITION, Actor, ConnectionRefused
+from engineering.connectors.connections import Actor, ConnectionRefused, partition
 from engineering.connectors.issues_sync import (
     APP_KEY,
     LABEL,
@@ -156,7 +156,7 @@ class World:
 
     def audit(self) -> list[tuple[str, dict[str, Any]]]:
         rows = self.table.query(KeyConditionExpression='pk = :pk AND begins_with(sk, :log)',
-                                ExpressionAttributeValues={':pk': PARTITION, ':log': 'LOG#'})['Items']
+                                ExpressionAttributeValues={':pk': partition(), ':log': 'LOG#'})['Items']
         return [(row['action'], row['changes']) for row in sorted(rows, key=lambda row: row['sk'])]
 
 

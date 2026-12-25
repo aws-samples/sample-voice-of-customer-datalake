@@ -43,16 +43,24 @@ from botocore.exceptions import BotoCoreError, ClientError, ConnectTimeoutError,
 from shared import flow_expand, workflow_schema
 from shared.agent_runs_scope import runs_workspace
 from shared.dynamo_values import plain
-from shared.engineering_scope import ENGINEERING_SCOPE
+from shared.engineering_scope import current_scope
 from shared.exceptions import ConflictError, ServiceUnavailableError, ValidationError
 from shared.logging import logger
 from shared.workflow_engineering import budget_of, flow_pushes
 
+
 #: The engineering agents' scope (shared/engineering_scope.py, the one reader engineering/connectors/identity.py
 #: WORKSPACE reads too): ``default``, or the default workspace's id once ``ENGINEERING_WORKSPACE`` names it.
-ENGINEERING_WORKSPACE: Final = ENGINEERING_SCOPE
+def engineering_workspace() -> str:
+    """The current engineering scope (8.00.00: the request's or run's workspace)."""
+    return current_scope()
+
+
 #: The connections' rows in voc-agents (engineering/connectors/connections.py PARTITION and ROW_PREFIX).
-CONNECTIONS_PARTITION: Final = f'CONNECTIONS#{ENGINEERING_WORKSPACE}'
+def connections_partition() -> str:
+    return f'CONNECTIONS#{current_scope()}'
+
+
 CONNECTION_ROW_PREFIX: Final = 'CONNECTION#'
 #: (7.60.00) How many days before a fine-grained connection's token's expiry a start warns.
 TOKEN_START_WARN_DAYS: Final = 3
@@ -173,7 +181,7 @@ def stored_flow(workflow: Mapping[str, Any] | None,
 
 
 def connection_key(connection_id: str) -> dict[str, str]:
-    return {'pk': CONNECTIONS_PARTITION, 'sk': f'{CONNECTION_ROW_PREFIX}{connection_id}'}
+    return {'pk': connections_partition(), 'sk': f'{CONNECTION_ROW_PREFIX}{connection_id}'}
 
 
 def connection_row(table: Any, connection_id: str) -> dict[str, Any] | None:

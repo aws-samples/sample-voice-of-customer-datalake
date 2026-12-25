@@ -46,7 +46,7 @@ from collections import deque
 from collections.abc import Callable, Mapping, Sequence
 from typing import Any, Final
 
-from engineering.connectors.identity import WORKSPACE
+from engineering.connectors.identity import current_ws
 from engineering.quality_gate.packs import STOPS
 from engineering.quality_gate.text import redact
 from engineering.runtime import outputs
@@ -764,7 +764,7 @@ def submitted_patch(context: Built, key: str) -> str:
     reads it."""
     if not is_submitted_patch(key, context.run_id, context.commit):
         raise ValueError('patch is the key of the patch a fixer or builder of this run submitted '
-                         f'(ws/{WORKSPACE}/runs/{context.run_id}/<fixer-n or builder-n>/commits/<commit>/_patches/...)')
+                         f'(ws/{current_ws()}/runs/{context.run_id}/<fixer-n or builder-n>/commits/<commit>/_patches/...)')
     return key
 
 

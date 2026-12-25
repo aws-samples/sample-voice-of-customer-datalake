@@ -8,7 +8,7 @@ from typing import Any
 
 import pytest
 
-from engineering.connectors.identity import WORKSPACE
+from engineering.connectors.identity import DEFAULT_WORKSPACE as WORKSPACE
 from engineering.runtime.checkpoints import artifact_prefix
 from engineering.runtime.harness import role_tools
 from engineering.runtime.harness.plan_tools import MAX_PLANNER_KEYS, MAX_PLANS, NO_PLAN, NO_PLAN_APPROVED

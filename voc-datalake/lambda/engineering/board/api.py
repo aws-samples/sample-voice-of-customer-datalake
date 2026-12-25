@@ -71,11 +71,11 @@ from engineering.board.store import COORDINATE_TASK, COORDINATOR, BoardError, Bo
 from engineering.bus.publish import EventBridgePublisher, PublishError, change_event_id, new_event_id
 from engineering.bus.schema import ID, ROLES, ULID, Message, MessageError, Party, Refs, fit_summary, summary_text
 from engineering.connectors.identity import (
-    WORKSPACE,
     Caller,
     UnknownCaller,
     agent_id,
     caller_from_event,
+    current_ws,
     own_account,
 )
 from engineering.flow.conductor import FlowError
@@ -169,7 +169,7 @@ def _event(task: Task, run_id: str) -> Message:
     kind = 'task.posted' if task.state == OPEN else EVENT_OF[task.state]
     to = Party('role', task.role) if task.state == OPEN else Party('run', run_id)
     return Message(event_id=change_event_id(at, run_id, task.task_id, task.state, str(task.attempt), task.updated_at),
-                   ws=WORKSPACE, run_id=run_id, thread_id=task.task_id, task_id=task.task_id, attempt=task.attempt,
+                   ws=current_ws(), run_id=run_id, thread_id=task.task_id, task_id=task.task_id, attempt=task.attempt,
                    sender=Party('system', 'board'), to=to, type=kind,
                    summary=_summary(f'{task.title} ({task.state}, by {task.updated_by})'),
                    refs=Refs(s3=tuple(sorted(task.result_keys))),
@@ -185,7 +185,7 @@ def _person_event(task: Task, run_id: str, subject: str, action: str) -> Message
     at = datetime.fromisoformat(task.updated_at)
     kind = 'task.progress' if task.state == OPEN else EVENT_OF[task.state]
     return Message(event_id=change_event_id(at, run_id, task.task_id, 'person', action, task.updated_at),
-                   ws=WORKSPACE, run_id=run_id, thread_id=task.task_id, task_id=task.task_id, attempt=task.attempt,
+                   ws=current_ws(), run_id=run_id, thread_id=task.task_id, task_id=task.task_id, attempt=task.attempt,
                    sender=Party('human', subject), to=Party('run', run_id), type=kind,
                    summary=_summary(f'{task.title} ({task.state}): {action} by a person'),
                    at=at.astimezone(UTC).strftime('%Y-%m-%dT%H:%M:%S.%fZ'))
@@ -241,7 +241,7 @@ def _post(store: BoardStore, flows: FlowGuard, run_id: str, body: Mapping[str, A
     parent_task = _text(body, 'parent_task', required=False)
     flow = flows.post_fields(run_id, body, role=role, poster=poster, spec=spec, parent_task=parent_task,
                              person=person)
-    return store.post(WORKSPACE, run_id, role=role, title=title, spec=spec, parent_task=parent_task,
+    return store.post(current_ws(), run_id, role=role, title=title, spec=spec, parent_task=parent_task,
                       priority=_int(body, 'priority', 0), actor=actor, step=flow.step, shard=flow.shard,
                       slot=flow.slot, absent=flow.absent, answer_only=flow.retry)
 
@@ -264,7 +264,7 @@ def _progress_event(task: Task, run_id: str) -> Message:
     at = datetime.fromtimestamp(task.progress_at, UTC)
     return Message(event_id=change_event_id(at, task.task_id, 'progress', str(task.lease_epoch), str(task.progress_at),
                                             task.step, str(task.waiting)),
-                   ws=WORKSPACE, run_id=run_id, thread_id=task.task_id, task_id=task.task_id, attempt=task.attempt,
+                   ws=current_ws(), run_id=run_id, thread_id=task.task_id, task_id=task.task_id, attempt=task.attempt,
                    sender=Party('system', 'board'), to=Party('run', run_id), type='task.progress',
                    summary=_progress_summary(task), at=at.strftime('%Y-%m-%dT%H:%M:%S.%fZ'))
 
@@ -448,13 +448,13 @@ class BoardApi:
         connection = self._meta(run_id).get('connection', {}).get('S', '')
         if not connection or not callable(listing):
             return ()
-        listed: Any = listing(WORKSPACE, connection)
+        listed: Any = listing(current_ws(), connection)
         if not isinstance(listed, (list, tuple)):
             return ()
         return tuple(path for path in listed if isinstance(path, str))
 
     def _meta(self, run_id: str) -> Mapping[str, Any]:
-        meta = self.store.meta(WORKSPACE, run_id)
+        meta = self.store.meta(current_ws(), run_id)
         if meta is None:
             raise BoardError('not_found', 'no such run')
         return meta
@@ -468,7 +468,7 @@ class BoardApi:
                            # (a finished task's outputs: a fixer's or builder's submitted patch, which the
                            # coordinator names on the gate's and the committer's tasks)
                            'result_keys': list(t.result_keys), 'agent': _worker(t)}
-                          for t in self.store.tasks(WORKSPACE, caller.run_id)]}
+                          for t in self.store.tasks(current_ws(), caller.run_id)]}
 
     def _flow(self, caller: Caller, body: Mapping[str, Any]) -> dict[str, Any]:
         """``flow``: the conductor's plan for the run, as the run coordinator reads it (``FlowGuard.view``)."""
@@ -500,14 +500,14 @@ class BoardApi:
             # numbered, and the step still not closed in the launch record's own write; a retry of a launch that got
             # through is never refused for a step that moved on since.
             absent = self.flows.launch_check(caller.run_id,
-                                             self.store.task(WORKSPACE, caller.run_id, _text(body, 'task_id')))
+                                             self.store.task(current_ws(), caller.run_id, _text(body, 'task_id')))
         meta = self._meta(caller.run_id)
         commit, connection = meta.get('commit', {}).get('S', ''), meta.get('connection', {}).get('S', '')
         if not (commit and connection):
             # The run's start records them (RunStore.start), so a run without them never gets them: a conflict, not
             # a retry. Checked before an agent is numbered, so a launch the runtime must refuse records nothing.
             raise BoardError('conflict', NO_START_RECORD)
-        task = self.store.launch(WORKSPACE, caller.run_id, _text(body, 'task_id'), role=role,
+        task = self.store.launch(current_ws(), caller.run_id, _text(body, 'task_id'), role=role,
                                  actor=agent_id(caller), paths=paths, language=language, absent=absent)
         # A retry (the same agent at the same attempt) gets what the first launch's session answers.
         try:
@@ -539,7 +539,7 @@ class BoardApi:
         """The language and paths the launch will send, which its checks test, and whether it is a retry of a launch
         recorded at the task's attempt (which sends the recorded ones, whatever this request names, so a launch that
         got through is never refused on a retry); else the request's."""
-        current = self.store.task(WORKSPACE, caller.run_id, _text(body, 'task_id'))
+        current = self.store.task(current_ws(), caller.run_id, _text(body, 'task_id'))
         if current.launched_agent and current.launched_attempt == current.attempt:
             return current.launched_language or _text(body, 'language'), list(current.launched_paths), True
         return _text(body, 'language'), _paths(body), False
@@ -549,14 +549,14 @@ class BoardApi:
         A failure here is logged, never answered: the coordinator reads the runtime's refusal, which says what to
         change."""
         try:
-            self.store.clear_launch(WORKSPACE, caller.run_id, task, actor=agent_id(caller), reason=str(refused))
+            self.store.clear_launch(current_ws(), caller.run_id, task, actor=agent_id(caller), reason=str(refused))
         except (BoardError, ClientError, BotoCoreError):
             logger.exception('board: a refused launch could not be cleared', extra={'task_id': task.task_id})
 
     def _callers_task(self, caller: Caller, task_id: str) -> Task:
         """The task the caller names (one read of its row), when the caller holds its live lease: a task that has
         not ended, its lease the caller's and not run out (or held over an open wait)."""
-        task = self.store.task(WORKSPACE, caller.run_id, task_id)
+        task = self.store.task(current_ws(), caller.run_id, task_id)
         now = int(self.store.now().timestamp())
         if task.lease_agent != agent_id(caller) or task.state in FINAL or not (task.lease_expires >= now
                                                                                or task.waiting):
@@ -570,7 +570,7 @@ class BoardApi:
         if not task.flow_step:
             return False
         try:
-            flow = self.flows.record.flow(WORKSPACE, run_id)
+            flow = self.flows.record.flow(current_ws(), run_id)
         except FlowError:
             return False
         step = flow.steps.get(task.flow_step) if flow is not None else None
@@ -609,7 +609,7 @@ class BoardApi:
                 # The run's start records its connection (RunStore.start), so a run without one never gets one: a
                 # conflict, never "none approved" nor a retry.
                 raise BoardError('conflict', NO_START_RECORD)
-            pack = self.knowledge.for_agent(WORKSPACE, connection, package or ROOT)
+            pack = self.knowledge.for_agent(current_ws(), connection, package or ROOT)
         except PackError as exc:
             if exc.kind != 'invalid':
                 # An approved version whose object is missing, denied or unreadable, or whose row changed
@@ -633,7 +633,7 @@ class BoardApi:
         cannot serve (no session row, no label, a template this deployment no longer ships, a version not accepted)
         is refused, which the harness takes as a crash."""
         del body
-        row = self.store.agent_row(WORKSPACE, caller.run_id, agent_id(caller))
+        row = self.store.agent_row(current_ws(), caller.run_id, agent_id(caller))
         label = row.get('skill_version', {}).get('S', '') if row else ''
         if not label:
             raise BoardError('not_found', 'no skill is recorded for this agent\'s session')
@@ -662,14 +662,14 @@ class BoardApi:
         if not connection:
             raise BoardError('conflict', NO_START_RECORD)
         try:
-            settings = memory_settings(self.flows.record.definition(WORKSPACE, caller.run_id))
+            settings = memory_settings(self.flows.record.definition(current_ws(), caller.run_id))
         except FlowError as exc:
             raise BoardError('conflict', f'the run\'s copy of its flow cannot be read: {exc}') from exc
         if not settings.recall:
             return {'memories': []}
         try:
             recalled = self.memories.recall_for_task(
-                WORKSPACE, RunContext(agent=Actor(agent_id(caller), 'agent', connection=connection),
+                current_ws(), RunContext(agent=Actor(agent_id(caller), 'agent', connection=connection),
                                       run_id=caller.run_id, role=caller.role),
                 max_memories=settings.limit, kinds=frozenset(settings.scopes))
         except AgentMemoryError as exc:
@@ -680,7 +680,7 @@ class BoardApi:
         """``direction`` (7.51.00): the run's current direction, for any agent of the run (``{version, text}``;
         version 0 for none). Its harness reads it when an inbox page names a newer version, and at each start."""
         del body
-        found = directions.read(self.store.client, self.store.table, WORKSPACE, caller.run_id)
+        found = directions.read(self.store.client, self.store.table, current_ws(), caller.run_id)
         return {'version': found.version, 'text': found.text}
 
     def _set_direction(self, caller: Caller, body: Mapping[str, Any]) -> dict[str, Any]:
@@ -689,7 +689,7 @@ class BoardApi:
         if caller.role != COORDINATOR:
             raise BoardError('forbidden', 'only the run\'s coordinator sets its direction')
         self._meta(caller.run_id)
-        found = directions.write(self.store.client, self.store.table, WORKSPACE, caller.run_id, _text(body, 'text'),
+        found = directions.write(self.store.client, self.store.table, current_ws(), caller.run_id, _text(body, 'text'),
                                  by=agent_id(caller), at=self.store.now().isoformat())
         return {'version': found.version}
 
@@ -707,7 +707,7 @@ class BoardApi:
                 raise BoardError('invalid', '"to" names a role that claims tasks')
         elif kind == 'agent':
             if not isinstance(target, str) or not ID.fullmatch(target) or target.startswith(f'{COORDINATOR}-') \
-                    or self.store.agent_row(WORKSPACE, caller.run_id, target) is None:
+                    or self.store.agent_row(current_ws(), caller.run_id, target) is None:
                 raise BoardError('invalid', '"to" names an agent of this run (not its coordinator)')
         else:
             raise BoardError('invalid', '"to" is {kind: agent | role, id}')
@@ -716,7 +716,7 @@ class BoardApi:
         except MessageError as exc:
             raise BoardError('invalid', f'"text" is the instruction, at most 1 KB, nothing secret in it: {exc}') from exc
         at = self.store.now().astimezone(UTC)
-        message = Message(event_id=new_event_id(), ws=WORKSPACE, run_id=caller.run_id, thread_id='steering',
+        message = Message(event_id=new_event_id(), ws=current_ws(), run_id=caller.run_id, thread_id='steering',
                           attempt=0, sender=Party('conductor', agent_id(caller)), to=Party(str(kind), str(target)),
                           type='msg.steer', summary=text, at=at.strftime('%Y-%m-%dT%H:%M:%S.%fZ'))
         try:
@@ -744,10 +744,10 @@ class BoardApi:
         after, limit = _int(body, 'after', 0), _int(body, 'limit', MAX_LIMIT)
         if after < 0 or not 1 <= limit <= MAX_LIMIT:
             raise BoardError('invalid', f'"after" is a seq (0 or more) and "limit" 1 to {MAX_LIMIT}')
-        page = self.inbox.read(WORKSPACE, caller.run_id, role=caller.role, agent=agent_id(caller), after=after,
+        page = self.inbox.read(current_ws(), caller.run_id, role=caller.role, agent=agent_id(caller), after=after,
                                limit=limit)
         # (the run's direction version, 7.51.00: the harness reads the direction again only when it moved)
-        return {**page, 'direction': directions.current_version(self.store.meta(WORKSPACE, caller.run_id))}
+        return {**page, 'direction': directions.current_version(self.store.meta(current_ws(), caller.run_id))}
 
     def _post(self, caller: Caller, body: Mapping[str, Any]) -> Outcome:
         role = _post_role(body)
@@ -769,24 +769,24 @@ class BoardApi:
         task_id = _text(body, 'task_id')
         agent = agent_id(caller)
         if op == 'claim':
-            return Outcome(self.store.claim(WORKSPACE, caller.run_id, task_id, role=caller.role, agent=agent),
-                           run=_run_facts(self.store.meta(WORKSPACE, caller.run_id)))
+            return Outcome(self.store.claim(current_ws(), caller.run_id, task_id, role=caller.role, agent=agent),
+                           run=_run_facts(self.store.meta(current_ws(), caller.run_id)))
         epoch = _int(body, 'epoch', 0)
         if op == 'renew':
-            return Outcome(self.store.renew(WORKSPACE, caller.run_id, task_id, agent=agent, epoch=epoch),
+            return Outcome(self.store.renew(current_ws(), caller.run_id, task_id, agent=agent, epoch=epoch),
                            publish=False)
         if op == 'progress':
             waiting = body.get('waiting', False)
             if not isinstance(waiting, bool):
                 raise BoardError('invalid', '"waiting" is true or false')
-            task = self.store.progress(WORKSPACE, caller.run_id, task_id, agent=agent, epoch=epoch,
+            task = self.store.progress(current_ws(), caller.run_id, task_id, agent=agent, epoch=epoch,
                                        step=_text(body, 'step'), waiting=waiting)
             return Outcome(task, event=_progress_event(task, caller.run_id))
         if op == 'move':
             keys = body.get('result_keys', [])
             if not isinstance(keys, list):
                 raise BoardError('invalid', '"result_keys" is a list')
-            return Outcome(self.store.move(WORKSPACE, caller.run_id, task_id, agent=agent, epoch=epoch,
+            return Outcome(self.store.move(current_ws(), caller.run_id, task_id, agent=agent, epoch=epoch,
                                            to_state=_text(body, 'to'), result_keys=keys))
         raise BoardError('invalid', 'op is post, claim, renew, progress, move, inbox, knowledge, skill, memory, tasks, '
                                     'launch, flow, step, direction, set_direction or steer')
@@ -797,7 +797,7 @@ class BoardApi:
         the replaced one's session is refused every op, its claim included. A run whose start wrote no coordinate
         task (the runtime before its merge) has only its start's coordinator, so the role is all there is to check."""
         try:
-            task = self.store.task(WORKSPACE, caller.run_id, COORDINATE_TASK)
+            task = self.store.task(current_ws(), caller.run_id, COORDINATE_TASK)
         except BoardError as exc:
             if exc.kind != 'not_found':
                 raise
@@ -885,23 +885,23 @@ class PersonBoard:
         if action == 'priority':
             if 'priority' not in body:
                 raise BoardError('invalid', '"priority" is a whole number')
-            task = self.store.reprioritise(WORKSPACE, run_id, task_id, priority=_int(body, 'priority', 0), actor=actor)
+            task = self.store.reprioritise(current_ws(), run_id, task_id, priority=_int(body, 'priority', 0), actor=actor)
         elif action == 'block':
-            task = self.store.block(WORKSPACE, run_id, task_id, reason=_text(body, 'reason'), actor=actor,
+            task = self.store.block(current_ws(), run_id, task_id, reason=_text(body, 'reason'), actor=actor,
                                     over=_over(body))
         elif action == 'take':
-            task = self.store.take(WORKSPACE, run_id, task_id, actor=actor, over=_over(body))
+            task = self.store.take(current_ws(), run_id, task_id, actor=actor, over=_over(body))
         elif action == 'move':
             to_state = _text(body, 'to')
             if to_state == NEEDS_HUMAN:   # (a person's "needs a person" always says why: D4)
                 raise BoardError('invalid', 'a task needs a person by block, with a reason: not by a move')
-            held = self.store.task(WORKSPACE, run_id, task_id)
+            held = self.store.task(current_ws(), run_id, task_id)
             if held.lease_agent != actor:
                 raise BoardError('forbidden', 'only a task you took is moved by you: take it first')
-            task = self.store.move(WORKSPACE, run_id, task_id, agent=actor, epoch=held.attempt,
+            task = self.store.move(current_ws(), run_id, task_id, agent=actor, epoch=held.attempt,
                                    to_state=to_state, result_keys=())
         elif action == 'release':
-            task = self.store.release(WORKSPACE, run_id, task_id, actor=actor)
+            task = self.store.release(current_ws(), run_id, task_id, actor=actor)
         else:
             raise BoardError('invalid', 'the action is one of block, move, priority, release, take')
         # Only a change of theirs is published: this one, or their earlier try of it (the same op and time, so the
@@ -990,7 +990,7 @@ def person_request(store: BoardStore, request: Mapping[str, Any], flows: FlowGua
             answer = people.act(run_id, task_id, action, body, subject)
         elif op == 'go':
             # A person's go on the run (the row is the record: no board event, nothing for the API to publish).
-            answer = {'go': store.person_go(WORKSPACE, run_id, actor=PERSON_PREFIX + subject,
+            answer = {'go': store.person_go(current_ws(), run_id, actor=PERSON_PREFIX + subject,
                                             reason=_text(body, 'reason', required=False)).view()}
         else:
             return {'status': 'refused', 'kind': 'invalid',

@@ -24,7 +24,6 @@ from engineering.connectors.connections import (
     LOG_PREFIX,
     MAX_CONNECTIONS,
     MAX_PARAMETER_BYTES,
-    PARTITION,
     Actor,
     AttestationRequest,
     ConnectionRefused,
@@ -36,6 +35,7 @@ from engineering.connectors.connections import (
     parse_attestation,
     parse_reason,
     parse_request,
+    partition,
 )
 from engineering.connectors.credentials import (
     GitLabTokenCredential,
@@ -89,7 +89,6 @@ class Env:
         return self.ssm.get_parameter(Name=f'{PREFIX}{connection_id}', WithDecryption=True)['Parameter']
 
 
-
 @pytest.fixture
 def env() -> Iterator[Env]:
     with mock_aws():
@@ -141,7 +140,7 @@ def test_every_change_writes_a_create_only_audit_row_with_who_when_and_what(env:
     env.store().remove('refunds', Actor(subject='admin-2', name='dana'))
     created, updated, removed = env.audits()
     assert {key: created[key] for key in ('pk', 'connection_id', 'action', 'by', 'by_name', 'at', 'version')} == {
-        'pk': PARTITION, 'connection_id': 'refunds', 'action': 'created', 'by': 'admin-sub', 'by_name': 'alice',
+        'pk': partition(), 'connection_id': 'refunds', 'action': 'created', 'by': 'admin-sub', 'by_name': 'alice',
         'at': WHEN.isoformat(), 'version': 1}
     assert created['changes'] == {
         'host': {'from': None, 'to': 'github'},
@@ -410,10 +409,10 @@ def test_a_reason_is_text_of_at_most_its_limit(reason: object, error: str) -> No
 def test_two_saves_from_the_same_version_never_overwrite_each_other(env: Env) -> None:
     save(env)
     first, second = env.store(), env.store()
-    read = env.table.get_item(Key={'pk': PARTITION, 'sk': 'CONNECTION#refunds'})['Item']
+    read = env.table.get_item(Key={'pk': partition(), 'sk': 'CONNECTION#refunds'})['Item']
     first.save('refunds', parse_request(body(default_branch='one', credential=None)), ADMIN)
     with pytest.raises(ConnectionRefused, match='changed meanwhile'):
-        second._write({**read, 'default_branch': 'two'}, read, {'pk': PARTITION, 'sk': 'LOG#x', 'version': 2})
+        second._write({**read, 'default_branch': 'two'}, read, {'pk': partition(), 'sk': 'LOG#x', 'version': 2})
     assert env.store().list()[0]['default_branch'] == 'one'
 
 
@@ -523,12 +522,12 @@ def versions(env: Env, connection_id: str = 'refunds') -> list[dict[str, Any]]:
 
 
 def row_version(env: Env) -> int:
-    return int(env.table.get_item(Key={'pk': PARTITION, 'sk': 'CONNECTION#refunds'})['Item']['version'])
+    return int(env.table.get_item(Key={'pk': partition(), 'sk': 'CONNECTION#refunds'})['Item']['version'])
 
 
 def reviewed(env: Env) -> AttestationRequest:
     """What the dialog shows now: the connection's repository and version (the first ones for no connection)."""
-    row = env.table.get_item(Key={'pk': PARTITION, 'sk': 'CONNECTION#refunds'}).get('Item') or {}
+    row = env.table.get_item(Key={'pk': partition(), 'sk': 'CONNECTION#refunds'}).get('Item') or {}
     return AttestationRequest(points=POINTS, repository=str(row.get('repository', f'{OWNER}/{REPOSITORY}')),
                               version=int(row.get('version', 1)))
 

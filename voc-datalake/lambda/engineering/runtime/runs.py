@@ -48,7 +48,7 @@ from botocore.exceptions import BotoCoreError, ClientError
 
 from engineering.board.model import Task
 from engineering.board.store import BoardStore
-from engineering.connectors.identity import WORKSPACE
+from engineering.connectors.identity import current_ws
 from engineering.flow.conductor import DECISION_PREFIX, FINISHED, GO, HUMAN, NO_GO, Flow, FlowError, Plan, conduct
 from engineering.flow.ledger import FINAL_GO_ROLE, ReadRecord, newest_ended
 from engineering.flow.record import (
@@ -117,7 +117,7 @@ LEARN_SPEND_SK: Final = 'LEARN#spend'
 
 def run_pk(run_id: str) -> str:
     """The run's partition, as the board and the router key it (``WS#<ws>#RUN#<run>``)."""
-    return f'WS#{WORKSPACE}#RUN#{check_run_id(run_id)}'
+    return f'WS#{current_ws()}#RUN#{check_run_id(run_id)}'
 
 
 def meta_key(run_id: str) -> dict[str, str]:
@@ -125,11 +125,15 @@ def meta_key(run_id: str) -> dict[str, str]:
 
 
 def _registry_key(run_id: str) -> dict[str, str]:
-    return {'pk': f'WS#{WORKSPACE}#RUNS', 'sk': f'RUN#{check_run_id(run_id)}'}
+    return {'pk': f'WS#{current_ws()}#RUNS', 'sk': f'RUN#{check_run_id(run_id)}'}
 
 
 #: The runs list's partitions (7.51.00): one per month a run started in.
-RUNLIST_PREFIX: Final = f'WS#{WORKSPACE}#RUNLIST#'
+def runlist_prefix() -> str:
+    """In the current engineering scope (engineering/connectors/identity.py ``current_ws``)."""
+    return f'WS#{current_ws()}#RUNLIST#'
+
+
 #: A run's goal as its list row keeps it at most.
 MAX_LIST_GOAL: Final = 200
 
@@ -137,7 +141,7 @@ MAX_LIST_GOAL: Final = 200
 def runlist_key(run_id: str, started_epoch: int) -> dict[str, str]:
     """The run's row in its month's runs list: ``WS#<ws>#RUNLIST#<yyyy-mm>`` / ``RUN#<started_at>#<run>``."""
     started = utc(started_epoch)
-    return {'pk': f'{RUNLIST_PREFIX}{started.strftime("%Y-%m")}',
+    return {'pk': f'{runlist_prefix()}{started.strftime("%Y-%m")}',
             'sk': f'RUN#{started.strftime("%Y-%m-%dT%H:%M:%SZ")}#{check_run_id(run_id)}'}
 
 @dataclass(frozen=True)
@@ -288,7 +292,6 @@ def _history(run_id: str, *, status: str, actor: str, now: int, reason: str = ''
     if via:
         item['via'] = dict(via)
     return item
-
 
 
 def pull_request_mode(definition: str) -> str:
@@ -494,7 +497,7 @@ class RunStore:
             listed['parent'] = dict(parent)
         # The run coordinator's task, open for it alone (the board's: it claims it like any agent, so the supervisor
         # watches it by its lease).
-        coordinate = BoardStore.coordinate_items(WORKSPACE, run_id, at=_iso(now), seed_key=coordinator_seed)
+        coordinate = BoardStore.coordinate_items(current_ws(), run_id, at=_iso(now), seed_key=coordinator_seed)
         try:
             self._table.meta.client.transact_write_items(TransactItems=[
                 {'Put': {'TableName': name, 'Item': meta, 'ConditionExpression': 'attribute_not_exists(pk)'}},
@@ -830,11 +833,11 @@ class RunStore:
         rows = self.typed_rows(run_id, STEP_PREFIX)
         recorded = recorded_verdicts(rows)
         rounds = recorded_plan_rounds(rows)
-        verdicts = gate_verdicts(flow, tasks, WORKSPACE, run_id, self._gate_records, recorded)
+        verdicts = gate_verdicts(flow, tasks, current_ws(), run_id, self._gate_records, recorded)
         typed = _typed(meta) if meta else None
         plan = conduct(flow, board_state(tasks, rows, cap_reached=cap_reached(typed), verdicts=verdicts,
                                          draft_pr=draft_pull_request(typed),
-                                         plan_rounds=plan_rounds(flow, tasks, WORKSPACE, run_id, self._reviews,
+                                         plan_rounds=plan_rounds(flow, tasks, current_ws(), run_id, self._reviews,
                                                                  rounds)))
         if keep_verdicts and plan.decision_point and (self._gate_records is not None or self._reviews is not None):
             # (kept once the run is at its decision point: ``keep_verdicts``, best effort, never before it)
@@ -854,7 +857,7 @@ class RunStore:
         check round it read from its review, create-only (one already kept is never written over), as the
         supervisor."""
         at = _iso(int(time.time()))
-        for item in plan_round_items(WORKSPACE, run_id, plan, tasks, rounds, actor=SUPERVISOR, at=at):
+        for item in plan_round_items(current_ws(), run_id, plan, tasks, rounds, actor=SUPERVISOR, at=at):
             self._put_once(item)
         for step, verdict in plan.verdicts.items():
             # (the deciding task alone: which of its records the plan read is the plan's, never needed here)
@@ -879,7 +882,7 @@ class RunStore:
     def listed(self) -> list[str]:
         """The runs the supervisor watches (live, or ended with a live agent), oldest first (a ULID sorts by time)."""
         query = {'KeyConditionExpression': 'pk = :runs AND begins_with(sk, :run)', 'ConsistentRead': True,
-                 'ExpressionAttributeValues': {':runs': f'WS#{WORKSPACE}#RUNS', ':run': 'RUN#'}}
+                 'ExpressionAttributeValues': {':runs': f'WS#{current_ws()}#RUNS', ':run': 'RUN#'}}
         return [str(item['run_id']) for item in iter_query(self._table, query)]
 
     def spend(self, run_id: str) -> tuple[int, float]:

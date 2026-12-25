@@ -35,7 +35,7 @@ from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 from typing import Any, Final, NamedTuple
 
-from engineering.connectors.identity import WORKSPACE
+from engineering.connectors.identity import current_ws
 from engineering.quality_gate import checks, packs
 from engineering.quality_gate.runner import CommandResult
 from engineering.runtime.checkout import CHECKOUT_DIR
@@ -137,13 +137,27 @@ FINDINGS_PAST_CAP: Final = (f'the run\'s blocking findings at this commit fill m
 #: ``{what}``: the gate records or the findings; ``{where}``: the run's agents' folders or an agent's packages'.
 FOLDERS_PAST_PAGES: Final = (f'the run holds more than {MAX_FOLDER_PAGES} pages of {{where}} folders, so its {{what}} '
                              f'cannot all be found and none is read: {_NO_GO}.')
+
+
 #: The run workspace's keys in the engineering scope (connectors/identity.py WORKSPACE), escaped.
-_RUNS: Final = 'ws/' + re.escape(WORKSPACE) + '/runs/'
-_RECORD_KEY: Final = re.compile(_RUNS + r'(?P<run>[A-Za-z0-9_-]{1,64})/gate-runner-[0-9]{1,3}/commits/'
-                                r'(?P<commit>[0-9a-f]{40}|[0-9a-f]{64})/_gate/attempt-[1-9][0-9]{0,3}/record\.json\Z')
-_SHARD_KEY: Final = re.compile(_RUNS + r'(?P<run>[A-Za-z0-9_-]{1,64})/(?P<agent>(?:hunter|commit-reviewer|'
-                               r'pr-reviewer)-[0-9]{1,3})/commits/(?P<commit>[0-9a-f]{40}|[0-9a-f]{64})/[^_/][^/]*/'
-                               r'attempt-[1-9][0-9]{0,3}/[A-Za-z0-9][A-Za-z0-9_.-]{0,121}\.jsonl\Z')
+def _runs_prefix() -> str:
+    """In the current engineering scope (engineering/connectors/identity.py ``current_ws``)."""
+    return 'ws/' + re.escape(current_ws()) + '/runs/'
+
+
+def _record_key() -> re.Pattern[str]:
+    """In the current engineering scope (engineering/connectors/identity.py ``current_ws``)."""
+    return re.compile(_runs_prefix() + r'(?P<run>[A-Za-z0-9_-]{1,64})/gate-runner-[0-9]{1,3}/commits/'
+                      r'(?P<commit>[0-9a-f]{40}|[0-9a-f]{64})/_gate/attempt-[1-9][0-9]{0,3}/record\.json\Z')
+
+
+def _shard_key() -> re.Pattern[str]:
+    """In the current engineering scope (engineering/connectors/identity.py ``current_ws``)."""
+    return re.compile(_runs_prefix() + r'(?P<run>[A-Za-z0-9_-]{1,64})/(?P<agent>(?:hunter|commit-reviewer|'
+                      r'pr-reviewer)-[0-9]{1,3})/commits/(?P<commit>[0-9a-f]{40}|[0-9a-f]{64})/[^_/][^/]*/'
+                      r'attempt-[1-9][0-9]{0,3}/[A-Za-z0-9][A-Za-z0-9_.-]{0,121}\.jsonl\Z')
+
+
 #: A gate runner's folder in its run, and a hunter's or a reviewer's, as the run's delimited listing names them
 #: (``<run>/<agent>/``); a package's folder at a commit (``commits/<sha>/<package>/``: never ``_checkpoints/``).
 _GATE_RUNNER: Final = re.compile(r'gate-runner-[0-9]{1,3}/\Z')
@@ -258,7 +272,7 @@ def read_gate_record(context: Built, arguments: Mapping[str, Any], *, newest_onl
     (``RECORDS_TIED_PAST_READS``); never an older record read as the newest."""
     key = optional(arguments, 'key', 512)
     if key:
-        match = _RECORD_KEY.fullmatch(key)
+        match = _record_key().fullmatch(key)
         if match is None or match.group('run') != context.run_id or match.group('commit') != context.commit:
             raise ValueError("key is a gate runner's record of this run at its commit (…/_gate/attempt-<n>/record.json)")
         try:   # (a key of the right shape for no record is the model's to give again: an argument, never kept)
@@ -270,7 +284,7 @@ def read_gate_record(context: Built, arguments: Mapping[str, Any], *, newest_onl
                    RECORDS_PAST_CAP)
     # (the commit's check stays as a guard: only prefixes at the task's commit are listed)
     ordered = sorted((at, found) for found, at in listed
-                     if (match := _RECORD_KEY.fullmatch(found)) and match['commit'] == context.commit)
+                     if (match := _record_key().fullmatch(found)) and match['commit'] == context.commit)
     views: list[dict[str, Any]] = []
     for reads, (at, found) in enumerate(reversed(ordered)):
         # (the newest second read whole, past MAX_RECORDS when more of the tree share it: go_record's tie rule sees
@@ -394,7 +408,7 @@ def _shards(context: Built) -> list[tuple[str, str]]:
     """The findings shards at the task's commit with their times, in key order; ``ReadRefused`` past the caps."""
     # (the commit's check stays as a guard: only prefixes at the task's commit are listed)
     listed = sorted((found, at) for found, at in _keys(context, _packages(context), MAX_REVIEW_KEYS, REVIEWS_PAST_CAP)
-                    if (match := _SHARD_KEY.fullmatch(found)) and match.group('commit') == context.commit)
+                    if (match := _shard_key().fullmatch(found)) and match.group('commit') == context.commit)
     if len(listed) > MAX_SHARDS:
         raise ReadRefused(SHARDS_PAST_CAP)
     return listed
@@ -450,7 +464,7 @@ def take_reads(context: Built, state: object) -> None:
     if 'record' in state:   # (the newest read's answer, a GO record of the tree or none: '' clears an older GO)
         record = state.get('record')
         context.gate_record_go = record if (
-            isinstance(record, str) and (match := _RECORD_KEY.fullmatch(record))
+            isinstance(record, str) and (match := _record_key().fullmatch(record))
             and match['run'] == context.run_id and match['commit'] == context.commit) else ''
     if (_is_digest(digest) and isinstance(digest, str) and type(pages) is int
             and 1 <= pages <= MAX_FINDINGS_PAGES and isinstance(read, list)):

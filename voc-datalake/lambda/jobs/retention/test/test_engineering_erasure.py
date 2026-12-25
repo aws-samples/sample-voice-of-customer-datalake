@@ -36,7 +36,7 @@ from botocore.exceptions import ClientError
 from engineering.agent_memory import erasure as memory_erasure
 from engineering.agent_memory.model import MemoryInput, Provenance, RunContext, Scope
 from engineering.agent_memory.store import AgentMemoryStore
-from engineering.connectors.identity import WORKSPACE as ENGINEERING_WORKSPACE
+from engineering.connectors.identity import DEFAULT_WORKSPACE as ENGINEERING_WORKSPACE
 from engineering.knowledge.store import Actor
 from engineering.runtime import runs as engineering_runs
 from jobs.retention import agent_memory, engineering_lineage, engineering_objects, handler, runs
@@ -909,8 +909,8 @@ def test_the_engineering_keys_are_the_engineering_stores_own():
     """The retention bundle holds no runtime module: its keys are spelled again, and held to the runtime's here."""
     assert engineering_lineage.ENGINEERING_SCOPE == ENGINEERING_WORKSPACE
     scope = engineering_lineage.ERASURE_SCOPES[-1]
-    assert engineering_lineage._claims_partition(scope) == agents_store.ISSUE_RUN_PK
-    assert engineering_lineage._runlist_prefix(scope) == engineering_runs.RUNLIST_PREFIX
+    assert engineering_lineage._claims_partition(scope) == agents_store.issue_run_pk()
+    assert engineering_lineage._runlist_prefix(scope) == engineering_runs.runlist_prefix()
     assert f'{engineering_lineage._run_prefix(scope)}{RUN_ERASED}' == engineering_runs.run_pk(RUN_ERASED)
     assert memory_erasure.person_partition(ENGINEERING_WORKSPACE, 'p-1') == Scope('person', person='p-1').partition(
         ENGINEERING_WORKSPACE)

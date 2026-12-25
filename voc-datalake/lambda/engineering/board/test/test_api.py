@@ -19,7 +19,8 @@ from engineering.board.test.table import RUN, TABLE, board, engineering_table, s
 from engineering.board.test.test_inbox import notice
 from engineering.bus.publish import EventBridgePublisher, PublishError
 from engineering.bus.schema import MessageError, parse
-from engineering.connectors.identity import WORKSPACE, Caller
+from engineering.connectors.identity import DEFAULT_WORKSPACE as WORKSPACE
+from engineering.connectors.identity import Caller
 
 ACCOUNT = '123456789012'
 PATTERN = 'voc-eng-{role}-123456789012-us-east-1'

@@ -62,7 +62,7 @@ from engineering import run_overview
 from engineering.board.model import FINAL, NEEDS_HUMAN, OPEN, PERSON_PREFIX, Task
 from engineering.bus.publish import PublishError, new_event_id
 from engineering.bus.schema import MAX_SUMMARY_BYTES, Message, MessageError, Party, summary_text
-from engineering.connectors.identity import WORKSPACE
+from engineering.connectors.identity import current_ws
 from engineering.flow.record import run_flow
 from engineering.learning.reactions import ReactionsStore
 from engineering.learning.reactions import view as reactions_view
@@ -437,7 +437,7 @@ class RunMonitor:
         self.now = now
 
     def _get(self, run_id: str, sk: str) -> dict[str, Any] | None:
-        return self.client.get_item(TableName=self.table, Key={'pk': {'S': run_pk(WORKSPACE, run_id)},
+        return self.client.get_item(TableName=self.table, Key={'pk': {'S': run_pk(current_ws(), run_id)},
                                                                'sk': {'S': sk}}, ConsistentRead=True).get('Item')
 
     def overview(self, run_id: str) -> dict[str, Any] | None:
@@ -446,10 +446,10 @@ class RunMonitor:
         if meta is None:
             return None
         rows = {string_attr(row, 'sk').removeprefix('AGENT#'): row
-                for row in run_rows(self.client, self.table, WORKSPACE, run_id, 'AGENT#')}
+                for row in run_rows(self.client, self.table, current_ws(), run_id, 'AGENT#')}
         agents = sorted(({**_agent_view(session), **run_overview.agent_extras(run_id, session, rows.get(session.agent_id))}
                          for session in self.sessions.of_run(run_id)), key=lambda agent: agent['agent'])
-        tasks = [Task.from_item(item) for item in run_rows(self.client, self.table, WORKSPACE, run_id, 'TASK#')]
+        tasks = [Task.from_item(item) for item in run_rows(self.client, self.table, current_ws(), run_id, 'TASK#')]
         flow, gates = self._flow_view(run_id, meta, tasks)
         ended = string_attr(meta, 'status') in ENDED
         return {
@@ -469,7 +469,7 @@ class RunMonitor:
                     # Its flow's monthly budget and the highest level its flow's month passed (None: no budget).
                     'budget': budget_view(meta), **flow,
                     # The issue it was started from and its pull request (each None for none: run_links.py).
-                    **run_links(self.client, self.table, WORKSPACE, run_id, meta),
+                    **run_links(self.client, self.table, current_ws(), run_id, meta),
                     # (7.51.00) Its cost against its cap, the run it was restarted from, an ended run's manifest.
                     **run_overview.run_cost(meta, agents, self._get(run_id, 'LEARN#spend')),
                     'parent': run_overview.parent(meta),
@@ -480,7 +480,7 @@ class RunMonitor:
             # (7.51.00) Each flow step's tasks and their agents (the canvas's lanes), each gate's verdict as the board
             # recorded it, and the runs restarted from this one.
             'lanes': run_overview.lanes(tasks, agents), 'gates': gates,
-            'children': run_overview.children(run_rows(self.client, self.table, WORKSPACE, run_id, 'CHILD#')),
+            'children': run_overview.children(run_rows(self.client, self.table, current_ws(), run_id, 'CHILD#')),
             # What of it can be reached from here (7.51.02), each by its own flag: steering and answers (the bus
             # named), the signals and the Stop (the start function named: 7.50.03 for the Stop).
             'steer_available': self.publisher is not None,
@@ -492,7 +492,7 @@ class RunMonitor:
                        'by_model': _by_model(agents)},
             # People's reactions on the host to its pull request, the latest read (7.10.00; None for none: one Query
             # of one row, learning/reactions.py).
-            'reactions': reactions_view(ReactionsStore(self.client, self.table).latest(WORKSPACE, run_id)),
+            'reactions': reactions_view(ReactionsStore(self.client, self.table).latest(current_ws(), run_id)),
         }
 
     def ended(self, run_id: str) -> bool:
@@ -509,7 +509,7 @@ class RunMonitor:
         (the canvas's steps lit) and where the flow stands; all None for a run started without a flow, or whose copy
         cannot be followed (logged). And each quality gate's verdict (``{step: GO | NO-GO | unread}``, 7.51.00)."""
         # (no gate records read here: a gate's verdict as the board recorded it, else not yet read)
-        found = run_flow(self.client, self.table, WORKSPACE, run_id, meta, tasks=tasks)
+        found = run_flow(self.client, self.table, current_ws(), run_id, meta, tasks=tasks)
         if found is None:
             return {'flow_revision': None, 'flow_copied_at': None, 'flow_definition': None, 'flow_steps': None,
                     'flow_outcome': None, 'expansion': []}, {}
@@ -579,7 +579,7 @@ class RunMonitor:
         its run, 7.47.00), None for a run an administrator started by hand."""
         found = self.client.query(
             TableName=self.table, KeyConditionExpression='pk = :pk AND begins_with(sk, :log)', Limit=5,
-            ExpressionAttributeValues={':pk': {'S': run_pk(WORKSPACE, run_id)}, ':log': {'S': 'RUNLOG#'}},
+            ExpressionAttributeValues={':pk': {'S': run_pk(current_ws(), run_id)}, ':log': {'S': 'RUNLOG#'}},
             ConsistentRead=True).get('Items', [])
         for item in found:
             via = item.get('via', {}).get('M')
@@ -624,7 +624,7 @@ class RunMonitor:
                                             'agent replies on the thread its own question opened')
         event_id, at = new_event_id(), _at(self.now())
         _publish(publisher, Message(
-            event_id=event_id, ws=WORKSPACE, run_id=run_id, thread_id=answer.thread_id, attempt=0,
+            event_id=event_id, ws=current_ws(), run_id=run_id, thread_id=answer.thread_id, attempt=0,
             sender=Party('human', actor.subject), to=answer.to, type='msg.answer', summary=answer.text, at=at))
         return {'event_id': event_id, 'thread_id': answer.thread_id, 'at': at}
 
@@ -636,7 +636,7 @@ class RunMonitor:
             'TableName': self.table, 'ConsistentRead': True, 'ScanIndexForward': False, 'Limit': 500,
             'KeyConditionExpression': 'pk = :pk AND begins_with(sk, :msg)', 'FilterExpression': '#type = :question',
             'ExpressionAttributeNames': {'#type': 'type'},
-            'ExpressionAttributeValues': {':pk': {'S': run_pk(WORKSPACE, run_id)}, ':msg': {'S': 'MSG#'},
+            'ExpressionAttributeValues': {':pk': {'S': run_pk(current_ws(), run_id)}, ':msg': {'S': 'MSG#'},
                                           ':question': {'S': 'msg.question'}}}
         for item in iter_query(self.client, request, max_items=MAX_QUESTION_READ):
             try:
@@ -659,7 +659,7 @@ class RunMonitor:
             raise MonitorError('not_found', 'no such agent in this run')
         event_id, at = new_event_id(), _at(self.now())
         _publish(publisher, Message(
-            event_id=event_id, ws=WORKSPACE, run_id=run_id, thread_id=steer.thread_id, attempt=0,
+            event_id=event_id, ws=current_ws(), run_id=run_id, thread_id=steer.thread_id, attempt=0,
             sender=Party('human', actor.subject), to=Party('conductor', run_id), type='msg.steer',
             summary=_steering(steer.text, steer.about), at=at))
         logger.info('engineering: a person steered the run', extra={

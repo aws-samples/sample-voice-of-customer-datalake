@@ -24,7 +24,7 @@ from datetime import datetime
 from typing import Any, Final
 
 from engineering.board.model import Task
-from engineering.connectors.identity import WORKSPACE
+from engineering.connectors.identity import current_ws
 from engineering.rows import get_row, run_pk, run_rows, string_attr
 from engineering.run_objects import RunObjects
 from engineering.runtime.outputs import GATE_SCHEMA
@@ -35,9 +35,13 @@ MAX_RUNS: Final = 10
 MAX_LISTED: Final = 100
 MAX_RECORD_BYTES: Final = 1024 * 1024
 MAX_TOOLS: Final = 20
-_RECORD_KEY: Final = re.compile('ws/' + re.escape(WORKSPACE) + r'/runs/[A-Za-z0-9_-]{1,64}/'
-                                r'[a-z][a-z-]{0,39}-[0-9]{1,3}/commits/'
-                                r'(?:[0-9a-f]{40}|[0-9a-f]{64})/_gate/attempt-[1-9][0-9]{0,3}/record\.json\Z')
+
+
+def _record_key() -> re.Pattern[str]:
+    """In the current engineering scope (engineering/connectors/identity.py ``current_ws``)."""
+    return re.compile('ws/' + re.escape(current_ws()) + r'/runs/[A-Za-z0-9_-]{1,64}/'
+                      r'[a-z][a-z-]{0,39}-[0-9]{1,3}/commits/'
+                      r'(?:[0-9a-f]{40}|[0-9a-f]{64})/_gate/attempt-[1-9][0-9]{0,3}/record\.json\Z')
 
 
 def months(now: datetime, count: int = MONTHS) -> list[str]:
@@ -59,7 +63,7 @@ class GateRecords:
     def _listed(self, month: str, limit: int) -> list[str]:
         page = self.client.query(TableName=self.table, ConsistentRead=True, ScanIndexForward=False, Limit=limit,
                                  KeyConditionExpression='pk = :pk AND begins_with(sk, :run)',
-                                 ExpressionAttributeValues={':pk': {'S': f'WS#{WORKSPACE}#RUNLIST#{month}'},
+                                 ExpressionAttributeValues={':pk': {'S': f'WS#{current_ws()}#RUNLIST#{month}'},
                                                             ':run': {'S': 'RUN#'}})
         return [string_attr(item, 'run_id') or string_attr(item, 'sk').rpartition('#')[2]
                 for item in page.get('Items', [])]
@@ -72,7 +76,7 @@ class GateRecords:
             listed = self._listed(month, MAX_LISTED - read)
             read += len(listed)
             for run_id in listed:
-                meta = get_row(self.client, self.table, {'pk': {'S': run_pk(WORKSPACE, run_id)}, 'sk': {'S': 'META'}})
+                meta = get_row(self.client, self.table, {'pk': {'S': run_pk(current_ws(), run_id)}, 'sk': {'S': 'META'}})
                 if meta is None or string_attr(meta, 'connection') != connection:
                     continue
                 runs += 1
@@ -84,9 +88,9 @@ class GateRecords:
         return None
 
     def _of_run(self, run_id: str) -> dict[str, Any] | None:
-        tasks = [Task.from_item(item) for item in run_rows(self.client, self.table, WORKSPACE, run_id, 'TASK#')]
+        tasks = [Task.from_item(item) for item in run_rows(self.client, self.table, current_ws(), run_id, 'TASK#')]
         recorded = sorted(((task.updated_at, key) for task in tasks if task.state == 'done'
-                           for key in task.result_keys if _RECORD_KEY.fullmatch(key)), reverse=True)
+                           for key in task.result_keys if _record_key().fullmatch(key)), reverse=True)
         for at, key in recorded:
             versions = self._versions(key)
             if versions:

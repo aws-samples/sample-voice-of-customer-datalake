@@ -26,7 +26,7 @@ from unittest.mock import patch
 import pytest
 
 from engineering.board import directions
-from engineering.connectors.identity import WORKSPACE as ENGINEERING_WORKSPACE
+from engineering.connectors.identity import DEFAULT_WORKSPACE as ENGINEERING_WORKSPACE
 from engineering.runtime import runs as engineering_runs
 from jobs.retention import engineering_actors
 from jobs.retention.test import test_engineering_erasure as erasure

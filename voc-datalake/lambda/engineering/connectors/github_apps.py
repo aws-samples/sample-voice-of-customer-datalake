@@ -74,7 +74,6 @@ from engineering.connectors.connections import (
     KIND_PUBLIC_READ,
     MAX_CONNECTIONS,
     MAX_PARAMETER_BYTES,
-    PARTITION,
     Actor,
     AppReference,
     ConnectionRefused,
@@ -89,6 +88,7 @@ from engineering.connectors.connections import (
     display_name,
     is_branch_name,
     parse_reason,
+    partition,
     partition_rows,
     write_audited,
 )
@@ -111,7 +111,13 @@ WEBHOOK_URL_ENV: Final = 'GITHUB_APP_WEBHOOK_URL'
 #: The most GitHub Apps a deployment keeps (removed ones do not count).
 MAX_APPS: Final = 5
 APP_ROW_PREFIX: Final = 'GITHUB_APP#'
-SETUP_PARTITION: Final = f'{PARTITION}#SETUP'
+
+
+def setup_partition() -> str:
+    """In the current engineering scope (connectors/connections.py ``partition``)."""
+    return f'{partition()}#SETUP'
+
+
 STATE_PREFIX: Final = 'STATE#'
 CREATE: Final = 'create'
 INSTALL: Final = 'install'
@@ -286,7 +292,7 @@ class SetupStates:
 
     @staticmethod
     def _key(raw: str) -> dict[str, str]:
-        return {'pk': SETUP_PARTITION, 'sk': f'{STATE_PREFIX}{sha256_hex(raw)}'}
+        return {'pk': setup_partition(), 'sk': f'{STATE_PREFIX}{sha256_hex(raw)}'}
 
     def mint(self, purpose: str, actor: Actor, **facts: object) -> tuple[str, str]:
         """A new state for ``purpose`` and ``actor`` (``facts``: the account, the org, the App): (it, when it expires)."""
@@ -438,7 +444,7 @@ class GitHubApps:
 
     @staticmethod
     def _app_key(app_id: str) -> dict[str, str]:
-        return {'pk': PARTITION, 'sk': f'{APP_ROW_PREFIX}{app_id}'}
+        return {'pk': partition(), 'sk': f'{APP_ROW_PREFIX}{app_id}'}
 
     def list(self) -> list[dict[str, Any]]:
         """The stored Apps, oldest first, each with the connections that use it."""

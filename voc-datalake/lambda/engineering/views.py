@@ -28,7 +28,7 @@ from boto3.dynamodb.types import TypeDeserializer
 
 from engineering.board.store import BoardStore
 from engineering.bus.publish import new_event_id
-from engineering.connectors.identity import WORKSPACE
+from engineering.connectors.identity import current_ws
 from engineering.conversation.store import ConversationStore
 from engineering.flow.record import FLOW_SK, copied_definition
 from engineering.reports.store import ReportStore
@@ -49,7 +49,7 @@ class ListCursorError(ValueError):
 
 
 def runlist_pk(month: str) -> str:
-    return f'WS#{WORKSPACE}#RUNLIST#{month}'
+    return f'WS#{current_ws()}#RUNLIST#{month}'
 
 
 def _plain(item: Mapping[str, Any]) -> dict[str, Any]:
@@ -152,14 +152,14 @@ class EngineeringViews:
         self.report_store = ReportStore(client, table, workspace)
 
     def run_exists(self, run_id: str) -> bool:
-        return self.board_store.run_exists(WORKSPACE, run_id)
+        return self.board_store.run_exists(current_ws(), run_id)
 
     def board(self, run_id: str) -> dict[str, Any] | None:
         if not self.run_exists(run_id):
             return None
-        history = self.board_store.history(WORKSPACE, run_id)
+        history = self.board_store.history(current_ws(), run_id)
         return {'tasks': [{**task.view(), 'history': [move.view() for move in history.get(task.task_id, ())]}
-                          for task in self.board_store.tasks(WORKSPACE, run_id)]}
+                          for task in self.board_store.tasks(current_ws(), run_id)]}
 
     def conversation(self, run_id: str, *, after: int, limit: int) -> dict[str, Any] | None:
         """A page of the conversation after ``after`` (a seq); ``next_after`` is where the next page starts.
@@ -171,7 +171,7 @@ class EngineeringViews:
         """
         if not self.run_exists(run_id):
             return None
-        read = self.conversation_store.page(WORKSPACE, run_id, after=window_start(after), limit=limit + TAIL_WINDOW)
+        read = self.conversation_store.page(current_ws(), run_id, after=window_start(after), limit=limit + TAIL_WINDOW)
         items = window_page(after, read, limit, lambda item: item['seq'])
         return {'items': items, 'next_after': next_after(after, [item['seq'] for item in items])}
 
@@ -203,14 +203,14 @@ class EngineeringViews:
         attempt, at}]``, in the flow's order), none for a run without a flow; None for an unknown run."""
         if not self.run_exists(run_id):
             return None
-        copy = get_row(self.client, self.table, {'pk': {'S': run_pk(WORKSPACE, run_id)}, 'sk': {'S': FLOW_SK}})
+        copy = get_row(self.client, self.table, {'pk': {'S': run_pk(current_ws(), run_id)}, 'sk': {'S': FLOW_SK}})
         if copy is None:
             return []
         try:
             nodes = copied_definition(copy).get('nodes')
         except ValueError:
             return []
-        records = _records(run_rows(self.client, self.table, WORKSPACE, run_id, 'ASSERT#'))
+        records = _records(run_rows(self.client, self.table, current_ws(), run_id, 'ASSERT#'))
         found: list[dict[str, Any]] = []
         for node in nodes if isinstance(nodes, list) else ():
             step = node.get('id') if isinstance(node, Mapping) else None
@@ -231,18 +231,18 @@ class EngineeringViews:
         if not self.run_exists(run_id):
             return None
         return {'items': [{'level': entry.level, 'subject': entry.subject, 'latest_version': entry.latest_version}
-                          for entry in self.report_store.index(WORKSPACE, run_id)]}
+                          for entry in self.report_store.index(current_ws(), run_id)]}
 
     def report(self, run_id: str, level: str, subject: str, version: int | None) -> Report | None:
         """A version of a report (``None``: the latest written), or None when there is no such report or version."""
         if level not in REPORT_LEVELS:
             return None
-        latest = self.report_store.latest(WORKSPACE, run_id, level, subject)
+        latest = self.report_store.latest(current_ws(), run_id, level, subject)
         wanted = latest if version is None else version
         if not 1 <= wanted <= latest:
             return None   # (so a report was published under this subject, which makes it a valid key)
-        keys = (report_key(WORKSPACE, run_id, level, subject, wanted),
-                report_key(WORKSPACE, run_id, level, subject, wanted, 'md'))
+        keys = (report_key(current_ws(), run_id, level, subject, wanted),
+                report_key(current_ws(), run_id, level, subject, wanted, 'md'))
         # A version below the latest can have been counted and never written (its build failed between the counter and
         # the put): it reads as missing (the Agents API builds its store with denied_is_missing, having no ListBucket).
         document, markdown = (self.report_store.workspace.read_text(key) for key in keys)

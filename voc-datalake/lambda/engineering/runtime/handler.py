@@ -121,7 +121,7 @@ from botocore.exceptions import BotoCoreError, ClientError
 from engineering import judgement_fable, readiness
 from engineering.board.store import COORDINATE_TASK, COORDINATOR, MAX_AGENTS, BoardError, BoardStore
 from engineering.connectors.cache_layout import FSCK_REJECTED, NO_COMMIT
-from engineering.connectors.identity import AGENT_ROLES, WORKSPACE
+from engineering.connectors.identity import AGENT_ROLES, current_ws
 from engineering.flow.conductor import HUMAN, FlowError
 from engineering.flow.settings import LearnSettings, learn_settings
 from engineering.runtime import caps, egress, harness_switch, kiro_models_run, model_check_start, run_signals
@@ -1651,7 +1651,7 @@ def reactions_action(event: Mapping[str, Any]) -> dict[str, Any]:
     asked_by = _asked_by(event)
     try:
         check_run_id(run_id)
-        answer = _reactions_read().read(WORKSPACE, run_id, asked_by)
+        answer = _reactions_read().read(current_ws(), run_id, asked_by)
     except Exception:
         logger.exception('engineering reactions: the read failed', extra={'run_id': run_id, 'asked_by': asked_by})
         return {'run_id': run_id, 'status': 'failed'}
@@ -1667,7 +1667,7 @@ def _reactions_at_end(run_id: str) -> None:
     from engineering.learning.reactions_read import has_pull_request
     from shared.aws import get_dynamodb_client
     try:
-        if not has_pull_request(get_dynamodb_client(), os.environ['ENGINEERING_TABLE'], WORKSPACE, run_id):
+        if not has_pull_request(get_dynamodb_client(), os.environ['ENGINEERING_TABLE'], current_ws(), run_id):
             logger.info('engineering reactions: no recorded pull request, no schedule', extra={'run_id': run_id})
             return
         _schedule_reactions(run_id)
@@ -1709,7 +1709,7 @@ def _manifest_at_end(run_id: str) -> None:
         agents = list(iter_query(runs.table, query))
         learn = runs.table.get_item(Key={'pk': run_pk(run_id), 'sk': 'LEARN#spend'}, ConsistentRead=True).get('Item')
         tasks = BoardStore(get_dynamodb_client(), os.environ['ENGINEERING_TABLE'], new_id=lambda: '').tasks(
-            WORKSPACE, run_id)
+            current_ws(), run_id)
         built = manifest.build(run, agents, tasks, revision=runs.flow_revision(run_id),
                                learn_spend={name: str(value) for name, value in (learn or {}).items()
                                             if name in ('tokens_in', 'tokens_out', 'cost_usd')})
@@ -1727,7 +1727,7 @@ def _retrospect(run_id: str, *, at_a_person: bool = False) -> dict[str, Any]:
     draft_pack_at_end(run_id, remaining_ms=_remaining_ms)
     _manifest_at_end(run_id)
     _reactions_at_end(run_id)   # (the schedule only: no host read here)
-    summary = _learning().retrospective(WORKSPACE, run_id, at_a_person=at_a_person)
+    summary = _learning().retrospective(current_ws(), run_id, at_a_person=at_a_person)
     for key in summary.to_coach:
         _hand_on({'action': 'retrospective', 'run_id': run_id, 'failure': key,
                   **({'at_a_person': True} if at_a_person else {})})
@@ -1739,7 +1739,7 @@ def _retrospect(run_id: str, *, at_a_person: bool = False) -> dict[str, Any]:
 
 
 def _learn_from(run_id: str, failure: str, *, at_a_person: bool = False) -> dict[str, Any]:
-    learned = _learning().learn_from(WORKSPACE, run_id, failure, at_a_person=at_a_person)
+    learned = _learning().learn_from(current_ws(), run_id, failure, at_a_person=at_a_person)
     # The coach's skill.proposed message is the coach's to publish, and this role speaks only as the supervisor: it
     # is logged (its id), and the proposal is in the skills store's history.
     logger.info('engineering retrospective: a failure learned from', extra={
@@ -2113,7 +2113,7 @@ def _conversation(run_id: str) -> list[dict[str, Any]]:
     from shared.aws import get_dynamodb_client
     store, found, after = ConversationStore(get_dynamodb_client(), os.environ['ENGINEERING_TABLE']), [], 0
     for _ in range(20):
-        page = store.page(WORKSPACE, run_id, after=after, limit=200)
+        page = store.page(current_ws(), run_id, after=after, limit=200)
         found += page
         if len(page) < 200:
             break
@@ -2233,7 +2233,7 @@ def ask_reactions(event: Mapping[str, Any]) -> dict[str, Any]:
     if run.status not in ENDED:
         raise RuntimeRefused("the run has not ended: its pull request's reactions are read once it has")
     store = ReactionsStore(get_dynamodb_client(), os.environ['ENGINEERING_TABLE'])
-    asked = store.claim_ask(WORKSPACE, run_id, actor)
+    asked = store.claim_ask(current_ws(), run_id, actor)
     if asked.retry_after:
         return {'run_id': run_id, 'status': 'too_soon', 'retry_after': asked.retry_after}
     try:
@@ -2241,7 +2241,7 @@ def ask_reactions(event: Mapping[str, Any]) -> dict[str, Any]:
                                                                          'actor': actor})
     except Exception:
         with contextlib.suppress(Exception):   # (the claim stays until its hour ends when even this fails: logged)
-            store.release_ask(WORKSPACE, run_id, asked.claim)
+            store.release_ask(current_ws(), run_id, asked.claim)
         logger.exception('engineering reactions: the read was not handed on; the ask is released',
                          extra={'run_id': run_id})
         raise

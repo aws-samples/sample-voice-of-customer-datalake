@@ -33,12 +33,12 @@ from engineering.learning.cross_run import (
 )
 from engineering.learning.cross_run_answer import MAX_PROMPT_CHARS, SYSTEM, build_prompt, read_cross_run_answer
 from engineering.learning.cross_run_input import (
-    INDEX_PREFIX,
     RunInputReader,
     calibration,
     figures,
     flows,
     s3_lister,
+    transcripts_index_prefix,
 )
 from engineering.learning.test.fixtures import SECRET, price
 from engineering.learning.test.test_loop import ADMIN
@@ -102,7 +102,7 @@ def _manifest(spec: Spec) -> dict[str, Any]:
 
 def _seed(table: Any, s3: Any, spec: Spec, *, budget: str | None) -> None:
     run = run_id(spec.n)
-    s3.put_object(Bucket=BUCKET, Key=f'{INDEX_PREFIX}{FLOW}/{spec.day}/{run}.json', Body=b'{}')
+    s3.put_object(Bucket=BUCKET, Key=f'{transcripts_index_prefix()}{FLOW}/{spec.day}/{run}.json', Body=b'{}')
     s3.put_object(Bucket=BUCKET, Key=f'ws/default/runs/{run}/_manifest/v0001.json',
                   Body=json.dumps(_manifest(spec)).encode())
     meta = {'pk': run_pk(run), 'sk': 'META', 'run_id': run, 'status': spec.status, 'started_epoch': 1_763_000_000,
@@ -328,7 +328,7 @@ def test_the_index_lists_its_flows_and_leaves_runs_without_one_out() -> None:
         s3 = boto3.client('s3', region_name='us-east-1')
         s3.create_bucket(Bucket=BUCKET)
         for flow in (FLOW, 'no-flow', 'bug-hunt'):
-            s3.put_object(Bucket=BUCKET, Key=f'{INDEX_PREFIX}{flow}/2026-11-14/{run_id(1)}.json', Body=b'{}')
+            s3.put_object(Bucket=BUCKET, Key=f'{transcripts_index_prefix()}{flow}/2026-11-14/{run_id(1)}.json', Body=b'{}')
         assert flows(s3_lister(s3, BUCKET)) == ((FLOW, 'bug-hunt'), False)
 
 

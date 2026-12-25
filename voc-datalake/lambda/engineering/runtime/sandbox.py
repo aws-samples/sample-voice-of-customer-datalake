@@ -16,11 +16,16 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any, Final
 
-from engineering.connectors.identity import WORKSPACE
+from engineering.connectors.identity import current_ws
 from engineering.runtime.unit_runner import DECLARED_GUARD, EGRESS_WALLS, HARDLINK_GUARDS, KIRO_VERSION_RE
 
+
 #: The partition of the deployment's sandbox records (one row per language).
-RECORD_PK: Final = f'WS#{WORKSPACE}#SANDBOX'
+def record_pk() -> str:
+    """In the current engineering scope (engineering/connectors/identity.py ``current_ws``)."""
+    return f'WS#{current_ws()}#SANDBOX'
+
+
 NO_WALL: Final = 'none'
 MAX_LANGUAGE: Final = 40
 
@@ -72,7 +77,7 @@ class Recorded:
 def record_key(language: str) -> dict[str, dict[str, str]]:
     if not language or len(language) > MAX_LANGUAGE or not language.isalnum():
         raise ValueError('a language is a short plain name')
-    return {'pk': {'S': RECORD_PK}, 'sk': {'S': f'LANG#{language}'}}
+    return {'pk': {'S': record_pk()}, 'sk': {'S': f'LANG#{language}'}}
 
 
 def record(client: Any, table: str, language: str, walls: Walls, *, at: str, runtime: str = '') -> None:

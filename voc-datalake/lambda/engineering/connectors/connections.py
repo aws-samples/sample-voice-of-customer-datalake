@@ -80,7 +80,7 @@ from engineering.connectors.fine_grained import parameter_value as token_value
 from engineering.connectors.gitlab_api import TOKEN, TokenRefused, check_token, is_project_path
 from engineering.connectors.gitlab_api import TokenFacts as GitLabTokenFacts
 from engineering.connectors.hosts import FINE_GRAINED as KIND_FINE_GRAINED
-from engineering.connectors.identity import WORKSPACE
+from engineering.connectors.identity import current_ws
 from engineering.runtime.outputs import AGENT_BRANCH_PREFIX
 from engineering.settings import UNNAMED
 from shared.digests import sha256_hex
@@ -102,8 +102,14 @@ WRITE_TOKENS_PREFIX_ENV: Final = 'ENGINEERING_TOKEN_PARAMETER_PREFIX'
 APP_PARAMETERS: Final = '_github-app/'
 #: What a connection's parameter holds in place of a private key when its key is its App's (``AppReference``).
 APP_REFERENCE: Final = 'app'
+
+
 #: The connections' partition in voc-agents, and the prefixes of its rows.
-PARTITION: Final = f'CONNECTIONS#{WORKSPACE}'
+def partition() -> str:
+    """In the current engineering scope (engineering/connectors/identity.py ``current_ws``)."""
+    return f'CONNECTIONS#{current_ws()}'
+
+
 ROW_PREFIX: Final = 'CONNECTION#'
 LOG_PREFIX: Final = 'LOG#'
 #: The most connections a deployment keeps (removed ones do not count).
@@ -603,7 +609,7 @@ def _credential_fields(credential: AppCredential | AppReference | PublicRead | F
 
 
 def _key(connection_id: str) -> dict[str, str]:
-    return {'pk': PARTITION, 'sk': f'{ROW_PREFIX}{connection_id}'}
+    return {'pk': partition(), 'sk': f'{ROW_PREFIX}{connection_id}'}
 
 
 def _row(table: Any, connection_id: str) -> dict[str, Any] | None:
@@ -996,7 +1002,7 @@ def partition_rows(table: Any, prefix: str) -> list[dict[str, Any]]:
     ``GITHUB_APP#``, a connection's ``ISSUES#``), read consistently, every page; an AWS error raises as boto3 raised it."""
     return query_all(table, {
         'KeyConditionExpression': 'pk = :pk AND begins_with(sk, :prefix)', 'ConsistentRead': True,
-        'ExpressionAttributeValues': {':pk': PARTITION, ':prefix': prefix}})
+        'ExpressionAttributeValues': {':pk': partition(), ':prefix': prefix}})
 
 
 def delete_parameter(ssm: Any, name: str, *, logged: str, about: Mapping[str, str], refusal: str) -> None:
@@ -1015,7 +1021,7 @@ def audit_row(about: Mapping[str, str], action: str, changes: Mapping[str, Any],
               reason: str = '') -> dict[str, Any]:
     """A create-only audit row of the connections' partition (D4): what it is about (``{connection_id}``, or a GitHub
     App's ``{app_id}``: ``github_apps.py``), the action, the changes, who, when and, when given, why; never a secret."""
-    row = {'pk': PARTITION, 'sk': f'{LOG_PREFIX}{at}#{secrets.token_hex(4)}', **about, 'action': action,
+    row = {'pk': partition(), 'sk': f'{LOG_PREFIX}{at}#{secrets.token_hex(4)}', **about, 'action': action,
            'changes': dict(changes), 'by': _name(actor.subject), 'by_name': _name(actor.name), 'at': at,
            'version': version}
     return {**row, 'reason': reason} if reason else row

@@ -17,7 +17,7 @@ import pytest
 
 from engineering.board.model import Task
 from engineering.board.store import COORDINATE_TASK, BoardStore
-from engineering.connectors.identity import WORKSPACE
+from engineering.connectors.identity import DEFAULT_WORKSPACE as WORKSPACE
 from engineering.runtime import handler
 from engineering.runtime.caps import SessionPricing, SessionRates, TokenPrice, TokenPrices
 from engineering.runtime.interface import Command

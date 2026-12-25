@@ -113,7 +113,7 @@ def _role_in(ws: str, sub: str) -> str | None:
 def _meta_status(run_id: str) -> str | None:
     """The engineering run's status (its ``META``'s), None when it has none."""
     table = get_dynamodb_resource().Table(os.environ[ENGINEERING_TABLE_ENV])
-    item = table.get_item(Key={'pk': f'WS#{eng_runs.ENGINEERING_WORKSPACE}#RUN#{run_id}', 'sk': 'META'},
+    item = table.get_item(Key={'pk': f'WS#{eng_runs.engineering_workspace()}#RUN#{run_id}', 'sk': 'META'},
                           ConsistentRead=True, ProjectionExpression='#s', ExpressionAttributeNames={'#s': 'status'}
                           ).get('Item')
     status = item.get('status') if isinstance(item, dict) else None

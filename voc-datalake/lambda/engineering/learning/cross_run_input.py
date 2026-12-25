@@ -45,12 +45,12 @@ from datetime import date, timedelta
 from decimal import ROUND_CEILING, Decimal
 from typing import Any, Final, Protocol
 
-from engineering.connectors.identity import WORKSPACE
+from engineering.connectors.identity import current_ws
 from engineering.flow.ledger import FINAL_GO_ROLE, GATE_RECORD
 from engineering.learning.loop import CHOSEN_SK
 from engineering.quality_gate.record import GateRecord
 from engineering.runtime.interface import RuntimeRefused, check_run_id
-from engineering.runtime.manifest import INDEX_PREFIX, MANIFEST_SCHEMA, NO_FLOW, manifest_key
+from engineering.runtime.manifest import MANIFEST_SCHEMA, NO_FLOW, manifest_key, transcripts_index_prefix
 from engineering.runtime.runs import run_pk
 from engineering.thread_items import one_line
 from engineering.workspace.layout import parse_agent_key
@@ -126,13 +126,13 @@ def check_flow(flow: object) -> str:
 
 
 def index_prefix(flow: str) -> str:
-    return f'{INDEX_PREFIX}{check_flow(flow)}/'
+    return f'{transcripts_index_prefix()}{check_flow(flow)}/'
 
 
 def flows(lister: Lister) -> tuple[tuple[str, ...], bool]:
     """The index's flows the pass takes (at most ``MAX_FLOWS``, by name), and whether the listing had more."""
-    listed = lister(INDEX_PREFIX, delimiter='/')
-    names = sorted(prefix[len(INDEX_PREFIX):].rstrip('/') for prefix in listed.prefixes)
+    listed = lister(transcripts_index_prefix(), delimiter='/')
+    names = sorted(prefix[len(transcripts_index_prefix()):].rstrip('/') for prefix in listed.prefixes)
     taken = [name for name in names if FLOW.fullmatch(name) and name != NO_FLOW]
     return tuple(taken[:MAX_FLOWS]), listed.more or len(taken) > MAX_FLOWS
 
@@ -337,7 +337,7 @@ class RunInputReader:
         keys: list[tuple[int, str]] = []
         for raw in outputs:
             key = parse_agent_key(raw) if isinstance(raw, str) else None
-            if key is not None and (key.ws, key.run_id, key.kind, key.name) == (WORKSPACE, run_id, 'gate', GATE_RECORD):
+            if key is not None and (key.ws, key.run_id, key.kind, key.name) == (current_ws(), run_id, 'gate', GATE_RECORD):
                 keys.append((key.attempt, str(raw)))
         found = []
         for _attempt, raw in sorted(keys, reverse=True)[:MAX_GATES]:

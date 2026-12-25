@@ -31,7 +31,7 @@ from datetime import UTC, datetime
 from typing import Final
 
 from engineering.connectors.connections import CONNECTION_ID
-from engineering.connectors.identity import WORKSPACE
+from engineering.connectors.identity import current_ws
 from engineering.runtime.checkout import COMMIT_RE, GIT_DIR, check_generation
 
 CACHE_PREFIX: Final = 'engineering/cache/'
@@ -119,7 +119,7 @@ def file_key(connection: str, commit: str, generation: int, path: str) -> str:
 def claim_key(connection: str, commit: str, generation: int) -> dict[str, dict[str, str]]:
     """The claim row's key in voc-engineering (low-level form): one row per (connection, commit, generation)."""
     check_entry(connection, commit, generation)
-    return {'pk': {'S': CLAIM_PARTITION.format(ws=WORKSPACE, connection=connection)},
+    return {'pk': {'S': CLAIM_PARTITION.format(ws=current_ws(), connection=connection)},
             'sk': {'S': CLAIM_KEY.format(commit=commit, generation=generation)}}
 
 

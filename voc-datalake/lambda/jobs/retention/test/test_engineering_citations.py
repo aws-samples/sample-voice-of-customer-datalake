@@ -10,7 +10,7 @@ from unittest.mock import patch
 
 import pytest
 
-from engineering.connectors.identity import WORKSPACE as ENGINEERING_WORKSPACE
+from engineering.connectors.identity import DEFAULT_WORKSPACE as ENGINEERING_WORKSPACE
 from jobs.retention import (
     board_ballots,
     boards,

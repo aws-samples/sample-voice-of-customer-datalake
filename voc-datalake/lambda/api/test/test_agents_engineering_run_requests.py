@@ -26,7 +26,7 @@ from test_agents_engineering_agents import START_FUNCTION, Start
 
 import agents_handler
 from engineering.board.test.table import TABLE, create_table
-from engineering.run_requests import EXPIRES_HOURS, MAX_PENDING_PER_TOKEN, PK
+from engineering.run_requests import EXPIRES_HOURS, MAX_PENDING_PER_TOKEN, queue_pk
 
 REQUESTS = '/agents/engineering/requests'
 
@@ -94,7 +94,7 @@ def test_a_request_waits_for_an_administrator_who_confirms_it_and_the_run_starts
         'request_id': request['request_id'], 'agent_id': bug['agent_id'], 'via': 'mcp:tok_1', 'for': 'admin-sub'})
     assert client.requests == []   # (nothing has started)
     (row,) = engineering.query(TableName=TABLE, KeyConditionExpression='pk = :pk',
-                               ExpressionAttributeValues={':pk': {'S': PK}})['Items']
+                               ExpressionAttributeValues={':pk': {'S': queue_pk()}})['Items']
     assert row['sk']['S'] == f"REQ#{request['request_id']}"
     status, listed = _call(lambda_context, 'GET', REQUESTS)
     assert (status, [item['request_id'] for item in listed['requests']]) == (200, [request['request_id']])
@@ -200,7 +200,7 @@ def test_an_expired_request_reads_expired_and_cannot_be_confirmed(lambda_context
                                                                   automations: dict[str, dict]) -> None:
     _, client, engineering = env
     request_id = _ask(lambda_context, {'agent_id': automations['Bug fixer']['agent_id']})[1]['request']['request_id']
-    engineering.update_item(TableName=TABLE, Key={'pk': {'S': PK}, 'sk': {'S': f'REQ#{request_id}'}},
+    engineering.update_item(TableName=TABLE, Key={'pk': {'S': queue_pk()}, 'sk': {'S': f'REQ#{request_id}'}},
                             UpdateExpression='SET expires_at = :past',
                             ExpressionAttributeValues={':past': {'S': '2020-01-01T00:00:00Z'}})
     assert _call(lambda_context, 'GET', REQUESTS)[1]['requests'][0]['status'] == 'expired'
@@ -238,7 +238,7 @@ def test_a_prd_that_is_not_one_of_the_deployments_projects_is_neither_asked_nor_
                                                 'prd': {'project_id': project_id, 'document_id': 'prd_1'}})
         assert (status, refused['error']) == (404, agents_handler.PRD_PROJECT_NOT_FOUND)
     assert engineering.query(TableName=TABLE, KeyConditionExpression='pk = :pk',
-                             ExpressionAttributeValues={':pk': {'S': PK}})['Items'] == []
+                             ExpressionAttributeValues={':pk': {'S': queue_pk()}})['Items'] == []
     status, body = _ask(lambda_context, {'agent_id': feature, 'prd': {'project_id': 'proj_1', 'document_id': 'prd_1'}})
     assert status == 202, body
     projects.update_item(Key={'pk': 'PROJECT#proj_1', 'sk': 'META'}, UpdateExpression='SET deletion_started_at = :at',

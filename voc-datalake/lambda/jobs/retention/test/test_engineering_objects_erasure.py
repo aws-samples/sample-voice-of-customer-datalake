@@ -10,7 +10,7 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from engineering.connectors.identity import WORKSPACE as ENGINEERING_WORKSPACE
+from engineering.connectors.identity import DEFAULT_WORKSPACE as ENGINEERING_WORKSPACE
 from jobs.retention import engineering_actors, engineering_lineage, engineering_objects, handler
 from jobs.retention.test import test_engineering_erasure as erasure
 from jobs.retention.test.conftest import BUCKET

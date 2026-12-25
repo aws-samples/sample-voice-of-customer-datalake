@@ -478,11 +478,11 @@ def test_the_keys_are_the_engineering_modules_own():
     from engineering.connectors import attestations, connections, github_apps
     from shared import agents_store
 
-    assert sweeps.connections_pk('default') == connections.PARTITION
+    assert sweeps.connections_pk('default') == connections.partition()
     assert sweeps.attestations_pk('default', 'conn-1') == attestations.attestation_pk('conn-1')
-    assert sweeps.setup_pk('default') == github_apps.SETUP_PARTITION
-    assert sweeps.fixed_engineering_agents_partitions('default')[1:3] == (agents_store.ISSUE_RUN_PK,
-                                                                          agents_store.ISSUE_TRIAGE_PK)
+    assert sweeps.setup_pk('default') == github_apps.setup_partition()
+    assert sweeps.fixed_engineering_agents_partitions('default')[1:3] == (agents_store.issue_run_pk(),
+                                                                          agents_store.issue_triage_pk())
     assert (sweeps.CONNECTION_ROW, sweeps.APP_ROW) == (connections.ROW_PREFIX, github_apps.APP_ROW_PREFIX)
     assert sweeps.CONNECTION_ID.pattern == connections.CONNECTION_ID.pattern
     assert sweeps.APP_ID.pattern == connections.APP_NUMBER.pattern

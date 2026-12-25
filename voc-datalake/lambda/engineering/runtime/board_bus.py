@@ -21,7 +21,7 @@ from engineering.board.model import DONE, FINAL, OPEN
 from engineering.board.store import COORDINATE_TASK, LEASE_S, BoardError, BoardStore
 from engineering.bus.publish import EventBridgePublisher, new_event_id
 from engineering.bus.schema import Message, Party, fit_summary
-from engineering.connectors.identity import WORKSPACE
+from engineering.connectors.identity import current_ws
 from engineering.flow.conductor import decided_since, decided_until
 from engineering.quality_gate.text import redact
 from engineering.runtime.ports import Lease
@@ -53,7 +53,7 @@ class BoardLeases:
         if not task_id:
             return None  # a session with no task (the run coordinator's is ``coordinate``, read like any other)
         try:
-            task = self.store.task(WORKSPACE, run_id, task_id)
+            task = self.store.task(current_ws(), run_id, task_id)
         except BoardError as error:
             if error.kind == 'not_found':
                 return None
@@ -77,7 +77,7 @@ class BoardLeases:
         """The holder's lease runs ``LEASE_S`` from now, whether or not it ran out (``BoardStore.refresh``); False
         when the task is not ``agent_id``'s at ``attempt`` (its epoch) any more, or is open or has ended."""
         try:
-            self.store.refresh(WORKSPACE, run_id, task_id, agent=agent_id, epoch=attempt)
+            self.store.refresh(current_ws(), run_id, task_id, agent=agent_id, epoch=attempt)
         except BoardError as error:
             if error.kind == 'conflict':
                 return False
@@ -90,19 +90,19 @@ class BoardLeases:
         person's release, publishes nothing); a task that has ended meanwhile is left as it is, one still open at
         ``attempt`` (never claimed) is re-posted only if an agent was launched for it, and a newer attempt is refused
         by the board."""
-        task = self.store.task(WORKSPACE, run_id, task_id)
+        task = self.store.task(current_ws(), run_id, task_id)
         if task.state in FINAL:
             return
         if task.state == OPEN and task.attempt == attempt:
             # Never claimed at this attempt: the board re-posts it when an agent was launched for it (a new agent
             # gets the next attempt), and refuses otherwise (nobody launched: open for its role already).
             try:
-                repost_task(self.store, self.publisher, WORKSPACE, run_id, task_id, reason, attempt)
+                repost_task(self.store, self.publisher, current_ws(), run_id, task_id, reason, attempt)
             except BoardError as error:
                 if error.kind != 'conflict':
                     raise
             return
-        repost_task(self.store, self.publisher, WORKSPACE, run_id, task_id, reason, attempt)
+        repost_task(self.store, self.publisher, current_ws(), run_id, task_id, reason, attempt)
 
     def coordinator_to_start(self, run_id: str, session: Callable[[str], SessionState], *, actor: str,
                              launchable: Callable[[], None] = lambda: None,
@@ -131,17 +131,17 @@ class BoardLeases:
         whoever launches: the Resume itself or the fill it handed on, and never a start's retry or a board launch's
         fill since (7.71.04's ``resumed`` flag on the launch event is gone)."""
         try:
-            task = self.store.task(WORKSPACE, run_id, COORDINATE_TASK)
+            task = self.store.task(current_ws(), run_id, COORDINATE_TASK)
         except BoardError as error:
             if error.kind == 'not_found':
                 return None
             raise
         if task.state == DONE and decided_since(decided_until(resumed_at), task.updated_at) and unfinished():
             launchable()
-            task = self.store.repost(WORKSPACE, run_id, COORDINATE_TASK, attempt=task.attempt, actor=actor,
+            task = self.store.repost(current_ws(), run_id, COORDINATE_TASK, attempt=task.attempt, actor=actor,
                                      reopen=True, reason=f'{task.lease_agent or "the coordinator"} finished on a '
                                                          'flow that did not: a new coordinator')
-            launched = self.store.launch_coordinator(WORKSPACE, run_id, attempt=task.attempt, actor=actor)
+            launched = self.store.launch_coordinator(current_ws(), run_id, attempt=task.attempt, actor=actor)
             return launched.launched_agent, launched.attempt
         if task.state in FINAL:
             return None
@@ -156,9 +156,9 @@ class BoardLeases:
         if holder:
             # The store's re-post alone, never published: a task.posted is for the role that claims a task, and the
             # coordinate task is claimed only by the coordinator recorded next (the bus has no coordinator queue).
-            task = self.store.repost(WORKSPACE, run_id, COORDINATE_TASK, reason=f'{holder} is gone: a new coordinator',
+            task = self.store.repost(current_ws(), run_id, COORDINATE_TASK, reason=f'{holder} is gone: a new coordinator',
                                      attempt=task.attempt, actor=actor)
-        launched = self.store.launch_coordinator(WORKSPACE, run_id, attempt=task.attempt, actor=actor)
+        launched = self.store.launch_coordinator(current_ws(), run_id, attempt=task.attempt, actor=actor)
         return launched.launched_agent, launched.attempt
 
     def clear_coordinator(self, run_id: str, agent_id: str, attempt: int, *, actor: str, reason: str) -> None:
@@ -167,9 +167,9 @@ class BoardLeases:
         Only that record, at that attempt (a task that moved on is left as it is); a ``launch_refused`` history row
         says who and why (D4). A failure here is logged, never raised: the caller raises the runtime's refusal."""
         try:
-            task = self.store.task(WORKSPACE, run_id, COORDINATE_TASK)
+            task = self.store.task(current_ws(), run_id, COORDINATE_TASK)
             if task.launched_agent == agent_id and task.attempt == attempt == task.launched_attempt:
-                self.store.clear_launch(WORKSPACE, run_id, task, actor=actor, reason=reason)
+                self.store.clear_launch(current_ws(), run_id, task, actor=actor, reason=reason)
         except (BoardError, ClientError, BotoCoreError):
             logger.exception('engineering runtime: a refused coordinator launch could not be cleared',
                              extra={'run_id': run_id, 'agent_id': agent_id})
@@ -197,7 +197,7 @@ def message(run_id: str, to: str, kind_type: str, summary: str, refs: Mapping[st
     figures = ', '.join(f'{key} {value}' for key, value in (refs or {}).items())
     text = redact(f'{summary} ({figures})' if figures else summary)
     return Message(
-        event_id=new_event_id(), ws=WORKSPACE, run_id=run_id, thread_id=run_id, attempt=max(1, attempt),
+        event_id=new_event_id(), ws=current_ws(), run_id=run_id, thread_id=run_id, attempt=max(1, attempt),
         sender=_SUPERVISOR, to=Party('run', run_id) if to == 'run' else Party('agent', to), type=kind_type,
         summary=fit_summary(text), at=(at or datetime.now(UTC)).strftime('%Y-%m-%dT%H:%M:%S.%fZ'), task_id=task_id)
 

@@ -29,12 +29,13 @@ from shared.deployment_freeze import (
     refuse_after_the_move,
 )
 from shared.deployment_freeze_routes import ENGINEERING_MOVED_MESSAGE
-from shared.engineering_scope import DEFAULT_ENGINEERING_SCOPE, ENGINEERING_SCOPE
+from shared.engineering_scope import DEFAULT_ENGINEERING_SCOPE, current_scope
 
 
-def write_refusal(scope: str = ENGINEERING_SCOPE) -> dict[str, Any] | None:
+def write_refusal(scope: str | None = None) -> dict[str, Any] | None:
     """The function URL's answer refusing an engineering write now (its status, headers and JSON body), or None to
-    go on."""
+    go on. ``scope`` None: the current one (shared/engineering_scope.py ``current_scope``)."""
+    scope = current_scope() if scope is None else scope
     try:
         refuse_after_the_move(ROUTE_MOVED_EVEN, workspace=None if scope == DEFAULT_ENGINEERING_SCOPE else scope,
                               message=ENGINEERING_MOVED_MESSAGE)

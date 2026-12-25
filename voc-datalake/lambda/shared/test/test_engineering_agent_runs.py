@@ -13,7 +13,7 @@ from botocore.exceptions import ClientError, EndpointConnectionError, ReadTimeou
 
 from agents.heartbeat import issues
 from engineering.connectors import connections, reactions
-from engineering.connectors.identity import WORKSPACE
+from engineering.connectors.identity import current_ws
 from engineering.runtime import runs
 from shared import agents_store as store
 from shared import engineering_agent_runs as eng_runs
@@ -48,12 +48,12 @@ class Lambda:
 
 def test_the_connection_rows_and_the_scope_are_the_engineering_modules_own() -> None:
     # (the heartbeat ships without engineering/: these must stay the connections module's and the broker's spelling)
-    assert eng_runs.ENGINEERING_WORKSPACE == WORKSPACE
-    assert (eng_runs.CONNECTIONS_PARTITION, eng_runs.CONNECTION_ROW_PREFIX) == (connections.PARTITION,
+    assert eng_runs.engineering_workspace() == current_ws()
+    assert (eng_runs.connections_partition(), eng_runs.CONNECTION_ROW_PREFIX) == (connections.partition(),
                                                                                  connections.ROW_PREFIX)
     assert eng_runs.connection_key('shop') == connections._key('shop')
     assert store.CONNECTION_ID_RE.pattern == connections.CONNECTION_ID.pattern
-    assert f'ISSUE_RUN#{WORKSPACE}' == store.ISSUE_RUN_PK
+    assert f'ISSUE_RUN#{current_ws()}' == store.issue_run_pk()
     assert eng_runs.MAX_FEEDBACK_IDS == runs.MAX_FEEDBACK_IDS
     assert eng_runs.MAX_RUN_GOAL == runs.MAX_TEXT
     # (the github_issue trigger's trusted authors are the maintainers the reactions read trusts)

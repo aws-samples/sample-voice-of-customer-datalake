@@ -15,7 +15,7 @@ from typing import Any
 
 from engineering.board.store import BoardStore
 from engineering.bus.publish import new_event_id
-from engineering.connectors.identity import WORKSPACE
+from engineering.connectors.identity import current_ws
 from engineering.flow.ledger import read_gate_record
 from engineering.reports.build import build_report, gather
 from engineering.reports.facts import FactsReader
@@ -40,12 +40,12 @@ class Reports:
         self.store = ReportStore(client, table, workspace)
 
     def build(self, run_id: str, level: str, subject: str, head: str = '') -> dict[str, Any]:
-        facts = self.facts.read(WORKSPACE, run_id)
+        facts = self.facts.read(current_ws(), run_id)
         if facts is None:
             logger.warning('reports: no such run', extra={'run_id': run_id, 'level': level})
             return {'status': 'refused', 'reason': 'no such run'}
-        inputs = gather(facts, self.board.tasks(WORKSPACE, run_id), self.workspace.read_text, head=head,
-                        history=self.board.history(WORKSPACE, run_id))
+        inputs = gather(facts, self.board.tasks(current_ws(), run_id), self.workspace.read_text, head=head,
+                        history=self.board.history(current_ws(), run_id))
         if level == 'pr' and inputs.unread_gate:
             # Its Markdown is the pull request's description: never one that drops the gate record vouching for it.
             logger.error('reports: the gate record the run recorded last could not be read', extra={'run_id': run_id})
@@ -56,7 +56,7 @@ class Reports:
             report = build_report(level, subject, inputs, version=version, built_at=at, head=head)
             return report, render_markdown(report, inputs.gate)
 
-        published = self.store.publish(WORKSPACE, run_id, level, subject, document=document)
+        published = self.store.publish(current_ws(), run_id, level, subject, document=document)
         return {'status': 'published', 'version': published.version, 'key': published.key,
                 'markdown_key': published.markdown_key}
 

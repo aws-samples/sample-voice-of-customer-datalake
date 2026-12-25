@@ -25,7 +25,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Any, Final
 
-from engineering.connectors.identity import WORKSPACE
+from engineering.connectors.identity import current_ws
 
 #: The setup guide's points an administrator confirms, each by its id (what the API takes and answers), in order.
 POINTS: Final = (
@@ -56,7 +56,7 @@ BROKER_ATTRIBUTES: Final = ('pk', 'sk', 'state', 'repository', 'version')
 
 def attestation_pk(connection_id: str) -> str:
     """The partition of one connection's attestations (beside, never inside, the connections' own)."""
-    return f'CONNECTIONS#{WORKSPACE}#CI#{connection_id}'
+    return f'CONNECTIONS#{current_ws()}#CI#{connection_id}'
 
 
 def version_sk(version: int) -> str:
