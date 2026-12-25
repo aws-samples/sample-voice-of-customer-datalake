@@ -25,7 +25,8 @@ WS = 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8'
 #: deployment owns whatever the header says, and one the tables do not name (the default rule).
 EXEMPT_READ = '/workflows/validate'
 ROW_ROUTED = '/feedback-forms/<form_id>/submit'
-ALWAYS = '/participants/lists'
+#: A route the freeze refuses whatever the header says that the deployment keeps after the move (its model check).
+ALWAYS = '/settings/model/check'
 PLAIN = '/plain/<item_id>'
 #: ``frozen(answer)`` installs a freeze read answering ``answer`` (shared/test/freeze_fixtures.py); ``freeze`` the
 #: same fixture, by the name the mark's tests read better with (``freeze(True, mark=WS)``).
@@ -153,7 +154,8 @@ def test_marked_without_the_freeze_a_moved_write_naming_no_workspace_is_refused_
 
 def test_marked_without_the_freeze_a_route_the_deployment_owns_is_by_its_class(freeze):
     """A route the freeze refuses whatever the header says: a shared one goes on after the move, a moved-even one
-    answers 409 ``moved_into_default`` with a header too."""
+    answers 409 ``moved_into_default`` with a header too; Promote honours the header since 8.00.00 (refused naming no
+    workspace, going on with one)."""
     resolver = create_api_resolver(ORIGIN)
     ran: list[str] = []
     def named(path: str):
@@ -162,25 +164,29 @@ def test_marked_without_the_freeze_a_route_the_deployment_owns_is_by_its_class(f
             return {'ok': True}
         return handler
 
-    for path in ('/participants/lists', '/feature-requests/<request_id>/promote'):
+    for path in ('/participants/lists', '/users', '/feature-requests/<request_id>/promote'):
         resolver.post(path)(named(path))
     freeze(False, mark=WS)
     for workspace in (None, WS):
         assert resolver.resolve(_event('POST', '/participants/lists', workspace=workspace),
                                 MagicMock())['statusCode'] == 200
-        result = resolver.resolve(_event('POST', '/feature-requests/fr_1/promote', workspace=workspace), MagicMock())
+        result = resolver.resolve(_event('POST', '/users', workspace=workspace), MagicMock())
         body = json.loads(result['body'])
         assert (result['statusCode'], body['code']) == (409, 'moved_into_default')
         # its group's own sentence, through the middleware (never the class's general one)
-        assert body['error'] == deployment_freeze_routes.REQUESTS_MOVED_MESSAGE
-    assert ran == ['/participants/lists', '/participants/lists']
+        assert body['error'] == deployment_freeze_routes.MEMBERS_MOVED_MESSAGE
+    promote = '/feature-requests/fr_1/promote'
+    refused = resolver.resolve(_event('POST', promote), MagicMock())
+    assert (refused['statusCode'], json.loads(refused['body'])['code']) == (409, 'workspace_required')
+    assert resolver.resolve(_event('POST', promote, workspace=WS), MagicMock())['statusCode'] == 200
+    assert ran == ['/participants/lists', '/participants/lists', '/feature-requests/<request_id>/promote']
 
 
 def test_a_failed_mark_read_without_the_freeze_refuses_a_moved_write_503_and_a_shared_one_goes_on(app, freeze):
     freeze(False, mark=ClientError({'Error': {'Code': 'ProvisionedThroughputExceededException'}}, 'GetItem'))
     result = _call(app, 'POST', '/plain/i1')
     assert (result['statusCode'], json.loads(result['body'])['code']) == (503, 'deployment_moving')
-    assert _call(app, 'POST', ALWAYS)['statusCode'] == 200   # the participants' lists: shared
+    assert _call(app, 'POST', ALWAYS)['statusCode'] == 200   # the deployment's model check: shared
     assert _call(app, 'POST', '/plain/i1', workspace=WS)['statusCode'] == 200
     assert app.ran == ['always', 'post plain']
 

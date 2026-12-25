@@ -31,7 +31,9 @@ from shared.ws_repo import WorkspaceScope
 DEFAULT = 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8'
 OTHER = 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D9'
 CARDS = '/agents/engineering/registry/cards'
-PROMOTE = '/feature-requests/<request_id>/promote'
+#: Another family moved even with a header (a new user: default's members are its own; Promote honours the header
+#: since 8.00.00).
+NEW_USER = '/users'
 freeze = freeze_fixtures.freeze
 
 
@@ -42,12 +44,12 @@ def resolver():
     app.ran = []  # pyright: ignore[reportAttributeAccessIssue]  (read by the tests)
 
     def named(path: str):
-        def handler() -> dict:  # (promote's path parameter: refused before it runs)
+        def handler() -> dict:
             app.ran.append(path)  # pyright: ignore[reportAttributeAccessIssue]
             return {'ok': True}
         return handler
 
-    for path in (CARDS, PROMOTE):
+    for path in (CARDS, NEW_USER):
         app.post(path)(named(path))
     return app
 
@@ -102,9 +104,9 @@ class TestOnceTheScopeIsDefaultsId:
 
     def test_another_family_moved_even_keeps_its_409(self, resolver, freeze):
         freeze(False, mark=DEFAULT)
-        status, body = _post(resolver, '/feature-requests/fr_1/promote', DEFAULT)
+        status, body = _post(resolver, NEW_USER, DEFAULT)
         assert (status, body['code'], body['error']) == (
-            409, 'moved_into_default', deployment_freeze_routes.REQUESTS_MOVED_MESSAGE)
+            409, 'moved_into_default', deployment_freeze_routes.MEMBERS_MOVED_MESSAGE)
 
     def test_the_seam_lets_the_scopes_own_header_through_and_refuses_another(self, monkeypatch, resolved):
         """The scope's own header goes on, nothing resolved here (the gate resolves it); another is resolved first,
