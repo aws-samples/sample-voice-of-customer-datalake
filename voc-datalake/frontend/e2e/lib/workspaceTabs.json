@@ -19,14 +19,7 @@
         "GET /chat/conversations/<conversation_id>",
         "GET /me/workspaces/current"
       ],
-      "why": "reads only (the briefing, the checklist); the mock's onboarding and briefing are one store",
-      "knownGap": {
-        "slice": "3g3 and phase 3 settings: the briefing is still the deployment's",
-        "reads": [
-          "GET /settings/my-briefing",
-          "GET /settings/my-briefing/brief"
-        ]
-      }
+      "why": "reads only (the briefing, the checklist); the mock's onboarding and briefing are one store"
     },
     {
       "path": "dashboard",
@@ -229,7 +222,7 @@
       "path": "participants/*",
       "name": "Participants",
       "open": "participants/lists",
-      "mock": "shared",
+      "mock": "scoped",
       "reads": [
         "GET /participants/lists",
         "GET /participants/people",
@@ -244,17 +237,7 @@
       },
       "id": "list.list_id",
       "shows": "{name}",
-      "itemApi": "GET /participants/lists/{id}",
-      "why": "the mock's participant lists are one store",
-      "knownGap": {
-        "slice": "8.00.00 (the participants split per workspace): their routes move to the workspace's own rows in stream S1a",
-        "reads": [
-          "GET /participants/lists",
-          "GET /participants/people",
-          "GET /participants/asks"
-        ],
-        "leaksLive": true
-      }
+      "itemApi": "GET /participants/lists/{id}"
     },
     {
       "path": "feature-requests",
@@ -366,13 +349,7 @@
       "shows": "{name}",
       "item": "agents/{id}",
       "itemApi": "GET /agents/{id}",
-      "why": "the mock's agents are one store",
-      "knownGap": {
-        "slice": "3g3: the assistant's plans are still the deployment's",
-        "reads": [
-          "GET /agents/plans"
-        ]
-      }
+      "why": "the mock's agents are one store"
     },
     {
       "path": "members",

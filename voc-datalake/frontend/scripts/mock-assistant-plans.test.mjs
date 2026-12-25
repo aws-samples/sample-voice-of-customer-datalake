@@ -2,11 +2,10 @@
 
 /**
  * The dev mock's scripted assistant for the owner's request (mock-assistant-plans.js), as the stream answers it
- * (lambda/stream/src/assistant/plan/workspace-plan-rules.ts, 7.272.00):
+ * (8.00.00, every feature per workspace: no plan is refused or reduced for sharing the deployment's data):
  *
- * - outside a workspace, "import … project" is one plan card: propose_plan's call and its approval interrupt;
- * - from a workspace that still shares the deployment's data (acme: every mock workspace does, there is no flip),
- *   the stream's notice says the server's sentence, then a card with no refused write carries it;
+ * - "import … project" is one plan card, propose_plan's call and its approval interrupt, with the project's create
+ *   on it, outside a workspace and in one (acme) alike, with no sentence about sharing;
  * - any other message keeps the scripted search answer.
  *
  * Boots mock-server.js on a free port. Run: node --test scripts/mock-assistant-plans.test.mjs
@@ -18,8 +17,6 @@ import { enableWorkspacesAndFind, mockCaller, useMockServer } from './mock-serve
 
 const mock = useMockServer()
 const call = mockCaller(mock)
-const SHARED = 'Projects, people and agents are shared across the deployment until workspaces are switched on: do this '
-  + 'outside a workspace or in the default workspace.'
 
 /** The SSE events of one assistant run for `text`, from workspace `id` (none when undefined). */
 async function runEvents(text, id) {
@@ -36,32 +33,32 @@ const outcomeOf = (events) => events.find((e) => e.type === 'RUN_FINISHED')?.out
 const toolCalls = (events) => events.filter((e) => e.type === 'TOOL_CALL_START').map((e) => e.toolCallName)
 const REQUEST = 'Import the Example Air app reviews and make a project with personas, a PR/FAQ and a prototype.'
 
+/** The run for the owner's request is one plan card with the project's create on it, and says nothing of sharing. */
+function assertOnePlanCard(events) {
+  assert.deepEqual(toolCalls(events), ['propose_plan'])
+  assert.equal(outcomeOf(events).type, 'interrupt')
+  assert.equal(outcomeOf(events).interrupts[0].metadata.toolName, 'propose_plan')
+  const args = JSON.parse(events.find((e) => e.type === 'TOOL_CALL_ARGS').delta)
+  assert.equal(args.schema, 'voc-plan/1')
+  assert.deepEqual(args.steps.filter((step) => step.kind === 'write').map((step) => step.write.tool), ['create_project'])
+  assert.doesNotMatch(answerOf(events), /shared/i)
+  assert.equal(events.at(-1).type, 'RUN_FINISHED', 'the stream ends with its run, as the real one does')
+}
+
 describe('the mock assistant\'s plan for the owner\'s request', () => {
   it('is one plan card outside a workspace', async () => {
-    const events = await runEvents(REQUEST)
-    assert.deepEqual(toolCalls(events), ['propose_plan'])
-    assert.equal(outcomeOf(events).type, 'interrupt')
-    assert.equal(outcomeOf(events).interrupts[0].metadata.toolName, 'propose_plan')
-    const args = JSON.parse(events.find((e) => e.type === 'TOOL_CALL_ARGS').delta)
-    assert.equal(args.schema, 'voc-plan/1')
-    assert.equal(events.at(-1).type, 'RUN_FINISHED', 'the stream ends with its run, as the real one does')
+    assertOnePlanCard(await runEvents(REQUEST))
   })
 
-  describe('in a workspace that shares the deployment\'s data', () => {
+  describe('in a workspace', () => {
     let acme = ''
     before(async () => {
       acme = await enableWorkspacesAndFind(call)
     })
     after(async () => { await call('PUT', '/__mock/workspaces', { enabled: false }) })
 
-    it('shows the server\'s sentence as its notice, then a card with no refused write that carries it', async () => {
-      const events = await runEvents(REQUEST, acme)
-      assert.ok(answerOf(events).includes(SHARED), answerOf(events))
-      assert.deepEqual(toolCalls(events), ['propose_plan'])
-      const args = JSON.parse(events.find((e) => e.type === 'TOOL_CALL_ARGS').delta)
-      assert.deepEqual(args.steps.filter((step) => step.kind === 'write'), [], 'no write on the card')
-      assert.ok(outcomeOf(events).interrupts[0].message.startsWith(`${SHARED} `), outcomeOf(events).interrupts[0].message)
-      assert.equal(events.at(-1).type, 'RUN_FINISHED', 'the stream ends with its run, as the real one does')
+    it("is the same plan card, the project's create on it", async () => {
+      assertOnePlanCard(await runEvents(REQUEST, acme))
     })
   })
 

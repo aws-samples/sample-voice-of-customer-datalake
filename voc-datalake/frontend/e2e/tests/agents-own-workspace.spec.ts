@@ -5,7 +5,7 @@
  * agent sends that header too; Juniper Trail Co. lists none of either.
  *
  * MOCK ONLY: it needs the mock's fictional workspaces, turned on through its dev switch (`PUT /__mock/workspaces`) and
- * off again afterwards, as deployment-data-notice.spec.ts does.
+ * off again afterwards (lib/workspaces.ts).
  *
  *   E2E_MOCK=1 E2E_SITE=http://127.0.0.1:<VP> E2E_API=http://127.0.0.1:<MP> E2E_OUT=/tmp/e2e-mock \
  *     npx playwright test -c playwright.config.ts --reporter=line tests/agents-own-workspace.spec.ts
