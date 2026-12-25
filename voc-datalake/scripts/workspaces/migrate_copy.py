@@ -9,7 +9,9 @@ responses and the prototypes' pins, without the short-lived rows: a visit's dedu
 erasure reaches those copies since 7.386.00), ``feedback`` (M2h2: the feedback items, after ``objects``:
 their partitions under default's prefix, their object links rewritten to the copies, default's earliest-date
 watermark lowered before each page; ``feedback_item``; an erasure reaches them since 7.388.00), ``objectives``,
-``category-access`` (7.457.00: each person's category restriction into default's own row), ``briefs`` (8.00.00: the
+``category-access`` (7.457.00: each person's category restriction into default's own row), ``model-picks`` (8.00.00:
+the deployment's AI-model picks into default's ``WS#{d}#SETTINGS#model``, the deployment's row kept as the floor),
+``briefs`` (8.00.00: the
 morning brief's briefs, subscribers and preferences into default's ``WS#{d}#BRIEF``), ``participants``, ``memory``, ``conversations`` and ``watermarks`` (M2 #3 to #6 and the plugins' watermarks:
 ``COPY_STEPS``' notes), ``engineering`` (3g3-c E1: the engineering agents' rows),
 ``engineering-agents`` (E3: their rows in voc-agents, default's id in the scope's place after each head),
@@ -98,7 +100,8 @@ operator: no sub, no name. Exit status as M1's: 0 done (or would be),
 
 Usage (from voc-datalake/, a clean checkout of the deployed release):
     .venv/bin/python scripts/workspaces/migrate_copy.py
-        {create-default,members,runs,settings,forms,objects,feedback,objectives,category-access,briefs,participants,
+        {create-default,members,runs,settings,model-picks,forms,objects,feedback,objectives,category-access,briefs,
+         participants,
          participant-settings,participant-asks,
          memory,conversations,
          watermarks,email-intake,email-intake-dedupe,engineering,engineering-agents,engineering-objects,projects,
@@ -1731,6 +1734,11 @@ PARTICIPANTS_TABLE: Final = 'voc-participants'
 COPY_STEPS: Final[Mapping[str, tuple[str, tuple[str, ...]]]] = {
     'runs': ('voc-aggregates', ('source_runs', 'scraper_runs', 'import_runs', 'circuits', 'web_review_methods')),
     'settings': ('voc-aggregates', ('settings',)),
+    # (8.00.00) The AI-model picks (``SETTINGS#model`` / ``config``: each surface's pick and the pick for all surfaces)
+    # as default's ``WS#{d}#SETTINGS#model``, the key a workspace's calls and its AI models page read
+    # (shared/model_config.py ``picks_key``), as they are; default's delete sweeps it with its settings kinds, so no
+    # listing row. The deployment's row stays the deployment's: every workspace's floor (``COPIED_AND_KEPT``).
+    'model-picks': ('voc-aggregates', ('model_picks',)),
     'forms': ('voc-aggregates', ('feedback_forms', 'prototype_pins')),
     # M2 #5: a person's own objectives (``USERCTX#{sub}`` / ``config`` only: the onboarding and briefing rows stay the
     # person's, deployment-wide), each listed in ``WS#{d}#USERCTX_SUBS`` (migration_copy.py ``LISTINGS``).
@@ -3865,6 +3873,8 @@ GONE_POLICY: Final[Mapping[str, str]] = {
     # erasure, say) means placing these again: until then each such gone source stops M3.
     'memory': GONE_STOP, 'agents': GONE_STOP, 'agent_runs': GONE_STOP, agent_rules.SEED_FAMILY: GONE_STOP,
     'feedback': GONE_STOP,
+    # (8.00.00) the AI-model picks: put by the settings route, never deleted, so a gone source is a hand edit
+    'model_picks': GONE_STOP,
     # the Radar's rows (7.427.00, 7.435.00): kept, as the design keeps them; only voc-retention removes them
     'radar': GONE_STOP, RADAR_REVIEWS: GONE_STOP,
     # lose their source by design (voc-lead, 01:18 (a)): a breaker that closes deletes its CIRCUIT# row
