@@ -17,7 +17,8 @@ import { z } from 'zod';
 
 import { ALL_FEATURES_CONTEXT } from './test-support/all-features-context';
 import {
-  CDK_HANDLERS, DocumentSchema, ENGINEERING_WORKSPACE_VARIABLE as ENV, inlinePolicySizesByRole, mappedBack,
+  ANY_WORKSPACE_ID as ONE, CDK_HANDLERS, DocumentSchema, ENGINEERING_WORKSPACE_VARIABLE as ENV, inlinePolicySizesByRole,
+  mappedBack, withoutDefaultTwins,
   type StatementSchema,
 } from './test-support/engineering-scope-oracle';
 import { resolvedPolicySize as resolvedSize } from './test-support/policy-size';
@@ -98,44 +99,6 @@ function withoutRecord(template: Record<string, unknown>): unknown {
     .filter(([id]) => !id.startsWith('EngineeringWorkspaceRecord'))) };
 }
 
-/** What the flag alone adds to the workspace export (3g3-c part 3, workspace-export-worker.ts `grantEngineeringReads`):
- *  the scope's own workspace's export reaches its engineering rows and objects, which no workspace has unflagged; since
- *  3g3-c part 4 it also reads those objects' bytes (`s3:GetObject` under `ws/<id>/*`, and `kms:Decrypt` through S3). */
-const EXPORT_REACH_SIDS = new Set(['ScanEngineeringScope', 'ListEngineeringScopeObjects', 'ReadEngineeringScopeObjects',
-  'DecryptEngineeringScopeObjects']);
-const EXPORT_REACH_ENV = ['ENGINEERING_TABLE', 'ENGINEERING_WORKSPACE_BUCKET'];
-const EXPORT_WORKER = /^WorkspaceExportWorker/;
-/** The flag-only statements' Sids of the resource `id` (the export worker's), or null. (W1, 7.617.00: the heartbeat
- *  reads every workspace's members whatever the flag, so the flag adds nothing to its role.) */
-function reachSidsOf(id: string): ReadonlySet<string> | null {
-  return EXPORT_WORKER.test(id) ? EXPORT_REACH_SIDS : null;
-}
-
-/** `template` without the export's engineering reach, and how many of its 4 parts it held. */
-function withoutExportReach(template: unknown): { template: unknown; removed: number } {
-  const parsed = ResourcesSchema.parse(template);
-  let removed = 0;
-  const Resources = Object.fromEntries(Object.entries(parsed.Resources).map(([id, resource]) => {
-    const sids = reachSidsOf(id);
-    if (sids === null || resource.Properties === undefined) return [id, resource];
-    const properties = { ...resource.Properties };
-    if (POLICY_TYPES.has(resource.Type)) {
-      const document = DocumentSchema.parse(properties.PolicyDocument);
-      const kept = document.Statement.filter((statement) => !sids.has(statement.Sid ?? ''));
-      removed += document.Statement.length - kept.length;
-      properties.PolicyDocument = { ...document, Statement: kept };
-    }
-    const variables = EnvSchema.parse(properties).Environment?.Variables;
-    if (resource.Type === 'AWS::Lambda::Function' && variables !== undefined) {
-      removed += EXPORT_REACH_ENV.filter((name) => name in variables).length;
-      properties.Environment = { Variables: Object.fromEntries(Object.entries(variables)
-        .filter(([name]) => !EXPORT_REACH_ENV.includes(name))) };
-    }
-    return [id, { ...resource, Properties: properties }];
-  }));
-  return { template: { ...TemplateSchema.parse(template), Resources }, removed };
-}
-
 // Without the hard delete (on by default): with -c engineeringWorkspace it gains grants of its own for the scope's
 // delete, which workspace-delete-worker.test.ts pins; here every difference must be the scope's id alone.
 const scoped = synthApp({ ...ALL_FEATURES_CONTEXT, workspaceHardDelete: false, engineeringWorkspace: WORKSPACE_ID });
@@ -152,32 +115,38 @@ describe('engineeringWorkspace=<id>', () => {
   it("leaves no Allow spelling the default scope but voc-retention's erasure, which names both scopes", () => {
     // D5 (3g3-c part 3): M2 leaves the engineering rows it copied under `default` until its cleanup, so an erasure
     // walks both scopes' partitions (migration-default.ts `engineeringErasurePartitionsOf`); every other Allow names
-    // the id alone.
+    // any one workspace id's exact shape alone (8.00.00: every workspace's own engineering agents, the id's among them).
     const spelling = statements(scoped).filter(({ statement }) => statement.Effect === 'Allow'
       && OLD_SCOPE.test(JSON.stringify(statement)));
     const erasure = (id: string) => id.startsWith('VocProcessingStack/RetentionWorkerRetention');
-    expect(spelling.filter(({ id, statement }) => !(erasure(id) && NEW_SCOPE.test(JSON.stringify(statement))))
-      .map(named)).toStrictEqual([]);
+    // (8.00.00) The token function's read of an App's `removed` mark also in the deployment's `default` connections
+    // (W3a: an App made before the cut-over), projected to that mark alone (engineering-run-scopes.ts).
+    const appMark = (sid: string | undefined) => sid === 'GitHubAppRemovedMarks';
+    expect(spelling.filter(({ id, statement }) => !(erasure(id) && NEW_SCOPE.test(JSON.stringify(statement)))
+      && !appMark(statement.Sid)).map(named)).toStrictEqual([]);
     expect(spelling.filter(({ id }) => erasure(id)).length).toBeGreaterThan(0);
   }, SYNTH_TIMEOUT_MS);
 
-  it("names both scopes in every Deny that names either, so the old scope's rows stay write-denied", () => {
+  it("names default and any one workspace id in every engineering Deny, so the old scope's rows stay write-denied", () => {
+    const anyId = new RegExp(`WS#${ONE.replaceAll('?', '\\?')}#|ws/${ONE.replaceAll('?', '\\?')}/`);
     const denies = statements(scoped).filter(({ statement }) => statement.Effect === 'Deny');
     const naming = denies.filter(({ statement }) => OLD_SCOPE.test(JSON.stringify(statement))
       || NEW_SCOPE.test(JSON.stringify(statement)));
     expect(naming.map(({ statement }) => statement.Sid)).toContain('DenyCostRowWrites');
     expect(naming.filter(({ statement }) => !(OLD_SCOPE.test(JSON.stringify(statement))
-      && NEW_SCOPE.test(JSON.stringify(statement)))).map(named)).toStrictEqual([]);
+      && anyId.test(JSON.stringify(statement)))).map(named)).toStrictEqual([]);
   }, SYNTH_TIMEOUT_MS);
 
-  it("names the id in the engineering grants' keys and partitions", () => {
+  it("names any one workspace id's exact shape in the engineering grants' keys and partitions", () => {
     const text = JSON.stringify(statements(scoped).filter(({ statement }) => statement.Effect === 'Allow'));
-    expect([`ws/${WORKSPACE_ID}/runs/`, `WS#${WORKSPACE_ID}#REPO#*`, `ISSUE_RUN#${WORKSPACE_ID}`,
-      `ws/${WORKSPACE_ID}/reports/`, `ws/${WORKSPACE_ID}/_readiness/`].filter((name) => !text.includes(name)))
+    expect([`ws/${ONE}/runs/`, `WS#${ONE}#REPO#*`, `ISSUE_RUN#${WORKSPACE_ID}`,
+      `ws/${ONE}/reports/`, `ws/${ONE}/_readiness/`].filter((name) => !text.includes(name)))
       .toStrictEqual([]);
   }, SYNTH_TIMEOUT_MS);
 
-  it("is the unflagged synth by stack, the id spelled default again, but the record and the export's reach", () => {
+  it("is the unflagged synth by stack, the id spelled default again and default's any-id twins dropped, but the record", () => {
+    // (8.00.00: unflagged, an engineering grant names `default` and any one workspace id's shape; flagged, the shape
+    // alone; the workspace export reaches every workspace either way)
     expect(scoped.stackNames).toStrictEqual(unscoped.stackNames);
     // The canonical form (asset and code hashes masked, as the baseline compares), and a Lambda version's config hash
     // too: its logical id is `<fn>CurrentVersion<8 HEX of the function's config>…`, and the flag adds an environment
@@ -187,12 +156,11 @@ describe('engineeringWorkspace=<id>', () => {
         .replace(/(CurrentVersion)[0-9A-F]{8}/g, '$1<CONFIG_HASH>'));
       return parsed;
     };
-    let exportReach = 0;
     const differing = scoped.stackNames.flatMap((stack) => {
-      const reach = withoutExportReach(withoutRecord(TemplateSchema.parse(comparable(scoped, stack))));
-      exportReach += reach.removed;
-      const flagged = comparedParts(ResourcesSchema.parse(toDefault(reach.template)).Resources);
-      const plain = comparedParts(ResourcesSchema.parse(toDefault(comparable(unscoped, stack))).Resources);
+      const flagged = comparedParts(ResourcesSchema.parse(withoutDefaultTwins(toDefault(
+        withoutRecord(TemplateSchema.parse(comparable(scoped, stack)))))).Resources);
+      const plain = comparedParts(ResourcesSchema.parse(withoutDefaultTwins(toDefault(comparable(unscoped, stack))))
+        .Resources);
       const ids = [...new Set([...Object.keys(flagged.others), ...Object.keys(plain.others)])];
       const policies = JSON.stringify(flagged.statements) === JSON.stringify(plain.statements) ? []
         : [`${stack}/(its policies' statements)`];
@@ -200,8 +168,6 @@ describe('engineeringWorkspace=<id>', () => {
         .map((id) => `${stack}/${id}`)];
     });
     expect(differing).toStrictEqual([]);
-    // The export's engineering reach is there, all of it, and is all that was left out.
-    expect(exportReach).toBe(EXPORT_REACH_SIDS.size + EXPORT_REACH_ENV.length);
   }, SYNTH_TIMEOUT_MS);
 
   it("keeps every role's inline policies under 10,240 characters and every managed policy under 6,144", () => {

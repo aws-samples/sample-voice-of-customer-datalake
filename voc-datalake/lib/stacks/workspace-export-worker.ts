@@ -43,11 +43,11 @@
  *   - the workspace's own objects (slice 4b), read-only: `s3:ListBucket` only with the `s3:prefix` `ws/{one id}/*`,
  *     and `s3:GetObject` on `ws/{one id}/*` (its raw/, silver/ and any other folder; the code skips its exports and
  *     refuses another workspace's key); no write, tag or delete there;
- *   - with the engineering agents and -c engineeringWorkspace naming an id (3g3-c part 3, `grantEngineeringReads`):
- *     a Scan of voc-engineering (the one Scan of the job; the `default` originals M2 leaves are in its reach, and the
- *     code's prefix filter and row check keep the export to that id's rows), the listing of voc-eng-workspace
- *     under `ws/<that id>/` and (3g3-c part 4) `s3:GetObject` of its objects under `ws/<that id>/*`, with the
- *     bucket key's decrypt;
+ *   - with the engineering agents (3g3-c part 3, `grantEngineeringReads`; every workspace's since 8.00.00): a Scan of
+ *     voc-engineering (the one Scan of the job; the `default` scope's and other workspaces' rows are in its reach, and
+ *     the code's prefix filter and row check keep the export to the workspace's rows), the listing of
+ *     voc-eng-workspace under `ws/<one id>/` and (3g3-c part 4) `s3:GetObject` of its objects under `ws/<one id>/*`,
+ *     with the bucket key's decrypt;
  *   - KMS; its own invoke; the `jobs` channel's publish (processing-stack-consolidated.ts); no SSM and no Secrets
  *     Manager: a workspace's credentials are never exported.
  *
@@ -187,21 +187,22 @@ export interface WorkspaceExportWorkerProps {
   /** voc-radar (7.614.00): the workspace's own Radar rows (lambda/jobs/workspace_export/entities.py `radar`). */
   radarTable: dynamodb.ITable;
   rawDataBucket: s3.IBucket;
-  /** With the engineering agents and -c engineeringWorkspace=<id> only (3g3-c part 3): voc-engineering,
-   * voc-eng-workspace and that id, whose rows and objects the scope's own workspace's export carries
-   * (lambda/jobs/workspace_export/engineering.py). */
+  /** With the engineering agents (3g3-c part 3; every workspace since 8.00.00): voc-engineering and
+   * voc-eng-workspace, whose rows and objects each workspace's export carries (lambda/jobs/workspace_export/
+   * engineering.py). */
   engineering?: WorkspaceDeleteEngineering;
 }
 
 /**
- * The engineering entities' reads (3g3-c part 3), only with the engineering agents and -c engineeringWorkspace naming
- * an id: a Scan of voc-engineering, whole rows, which no condition can hold to a partition (`dynamodb:LeadingKeys`
- * does not bind a Scan). The `default` originals M2 leaves (the scope's rows copied, not moved) sit inside the Scan's
- * reach too: only the code holds it to the id's rows, its filter on `WS#{ws}#` and its row check (lambda/shared/
- * ws_repo.py `WorkspaceTable.scan`, which refuses any other row), run for the engineering scope's own workspace alone
- * (no credential is kept there: the connections' secrets are in SSM, which the job never reads). And the listing of
- * voc-eng-workspace under `ws/<that id>/` (`s3:prefix`) and (3g3-c part 4) `s3:GetObject` of its objects there, under
- * `ws/<that id>/*` only (the export copies them whole into the zip as `engineering_objects/…`), with `kms:Decrypt` of
+ * The engineering entities' reads (3g3-c part 3; every workspace's since 8.00.00), with the engineering agents: a Scan
+ * of voc-engineering, whole rows, which no condition can hold to a partition (`dynamodb:LeadingKeys` does not bind a
+ * Scan). The deployment's `default` scope and the other workspaces' rows sit inside the Scan's reach too: only the
+ * code holds it to the exported workspace's rows, its filter on `WS#{ws}#` and its row check (lambda/shared/
+ * ws_repo.py `WorkspaceTable.scan`, which refuses any other row; no credential is kept there: the connections'
+ * secrets are in SSM, which the job never reads). And the listing of voc-eng-workspace under `ws/<one id>/`
+ * (`s3:prefix`, `WORKSPACE_ID_PATTERN`: one workspace id's shape, never `default`'s) and (3g3-c part 4)
+ * `s3:GetObject` of its objects there, under `ws/<one id>/*` only (the export copies them whole into the zip as
+ * `engineering_objects/…`), with `kms:Decrypt` of
  * the bucket's key (the stack's) conditioned on `kms:ViaService` S3 in the stack's region: read-only, no write, tag or
  * delete. (The role's grant on the stack's key for the tables, `kmsKey.grantEncryptDecrypt`, predates this and is not
  * conditioned; this statement is the one the copy is written against.)
@@ -236,9 +237,9 @@ function grantEngineeringReads(role: iam.Role, { table, bucket, workspace }: Wor
   }));
   acknowledgeNag(role, [{
     id: 'AwsSolutions-IAM5',
-    reason: 'The engineering scope\'s workspace export copies that one workspace\'s engineering objects (every current '
-      + 'object under ws/{id}/ of the engineering workspace bucket, the one id -c engineeringWorkspace names); '
-      + 'GetObject only, no write, tag or delete',
+    reason: 'A workspace\'s export copies its engineering objects (every current object under ws/{id}/ of the '
+      + 'engineering workspace bucket, one workspace id\'s shape, never default\'s); GetObject only, no write, tag '
+      + 'or delete',
     findings: [resourceFinding(objects)],
   }]);
 }
@@ -431,8 +432,7 @@ export function createWorkspaceExportWorker(scope: Construct, id: string,
       AGENTS_TABLE: agentsTable.tableName,
       RADAR_TABLE: radarTable.tableName,
       RAW_DATA_BUCKET: rawDataBucket.bucketName,
-      // The engineering entities' table and bucket (lambda/jobs/workspace_export/handler.py), with the agents and
-      // -c engineeringWorkspace only.
+      // The engineering entities' table and bucket (lambda/jobs/workspace_export/handler.py), with the agents only.
       ...(props.engineering === undefined ? {} : {
         ENGINEERING_TABLE: props.engineering.table.tableName,
         ENGINEERING_WORKSPACE_BUCKET: props.engineering.bucket.bucketName,

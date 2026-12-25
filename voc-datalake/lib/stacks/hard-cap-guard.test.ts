@@ -71,13 +71,20 @@ describe('the hard delete\'s writes on voc-agents (it holds none of the Denies)'
     .map((partition) => partition.replace(/\*$/, ''));
   const KeysSchema = z.object({ 'ForAllValues:StringLike': z.object({ 'dynamodb:LeadingKeys': z.array(z.string()) }) });
 
-  it('binds every one to its own partitions, never one a Deny above guards', () => {
+  it('binds every one to its own partitions: of a guarded family only a workspace\'s own engineering rows, deleted', () => {
     const [, statements] = byRole.find(([role]) => role === HARD_DELETE) ?? [HARD_DELETE, []];
     const writes = statements.filter((statement) => writesAgentsTable([statement]));
     expect(writes.length).toBeGreaterThan(0);
-    const keys = writes.flatMap((statement) => KeysSchema.parse(statement.Condition)['ForAllValues:StringLike']
-      ['dynamodb:LeadingKeys']);
-    expect(keys.filter((key) => GUARDED_PREFIXES.some((prefix) => key.startsWith(prefix)))).toStrictEqual([]);
+    const keysOf = (statement: (typeof writes)[number]) => KeysSchema.parse(statement.Condition)['ForAllValues:StringLike']
+      ['dynamodb:LeadingKeys'];
+    const guarded = (key: string) => GUARDED_PREFIXES.some((prefix) => key.startsWith(prefix));
+    // (8.00.00: a deleted workspace's own connections and triage rows, `engineering_agents` sweep: DeleteItem alone,
+    // keyed by one workspace id's exact shape, never the deployment's, the hard cap's or the Kiro listing's)
+    const one = `ws_${'?'.repeat(26)}`;
+    const touching = writes.filter((statement) => keysOf(statement).some(guarded));
+    expect(touching.map((statement) => [statement.Action].flat())).toStrictEqual([['dynamodb:DeleteItem']]);
+    expect(touching.flatMap(keysOf).filter(guarded)).toStrictEqual([`CONNECTIONS#${one}`, `CONNECTIONS#${one}#CI#*`,
+      `CONNECTIONS#${one}#SETUP`, `ISSUE_TRIAGE#${one}`]);
   });
 });
 

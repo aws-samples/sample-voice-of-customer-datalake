@@ -22,7 +22,10 @@ import { SYNTH_TIMEOUT_MS } from '../test-support/synth-app';
 const SCOPE_ID = 'ws_01JD8X6V3KQ0Z5R7T9W2M4N6PA';
 
 let template: Template;
-beforeAll(() => { template = synthProcessingTemplate({ withIndexes: true }); }, SYNTH_TIMEOUT_MS);
+// Without the engineering agents: their grants (every workspace's since 8.00.00) are pinned below with them on.
+beforeAll(() => {
+  template = synthProcessingTemplate({ withIndexes: true, context: { engineeringAgents: false } });
+}, SYNTH_TIMEOUT_MS);
 
 const keys = leadingKeysLike;
 
@@ -201,34 +204,19 @@ describe('the voc-workspace-export job', () => {
   });
 });
 
-// 3g3-c part 3: with the engineering agents alone (the scope `default`, no workspace's id) the export gets nothing
-// engineering: no Scan, no listing, no variable.
-describe('the voc-workspace-export job with the engineering agents but no -c engineeringWorkspace', () => {
-  let agentsOnly: Template;
-  beforeAll(() => {
-    agentsOnly = synthProcessingTemplate({ withIndexes: true, context: { engineeringAgents: true } });
-  }, SYNTH_TIMEOUT_MS);
-
-  it('is told no engineering table or bucket, reaches neither and holds no Scan', () => {
-    const exportRole = findWorkerFunction(agentsOnly, 'voc-workspace-export-');
-    expect(exportRole.Environment.Variables).not.toHaveProperty('ENGINEERING_TABLE');
-    expect(exportRole.Environment.Variables).not.toHaveProperty('ENGINEERING_WORKSPACE_BUCKET');
-    const reach = allowedWithConditions(agentsOnly, exportRole.Role['Fn::GetAtt'][0]);
-    expect(reach.filter((s) => /Engineering/.test(s.resource))).toStrictEqual([]);
-    expect(reach.filter((s) => s.actions.some((action) => /Scan/.test(action)))).toStrictEqual([]);
-  });
-});
-
-// 3g3-c part 3: with -c engineeringAgents=true and -c engineeringWorkspace=<id> that one workspace's export carries its
-// rows and lists its objects (lambda/jobs/workspace_export/engineering.py): a Scan of voc-engineering (LeadingKeys
-// cannot bind a Scan; the code filters it to the workspace's keys and runs it for that one workspace alone) and the
-// listing of voc-eng-workspace under that id's prefix; since part 4 its objects read there (GetObject under that id's
-// folder alone, the bucket key's decrypt); no write.
-describe('the voc-workspace-export job with the engineering agents and -c engineeringWorkspace', () => {
+// 3g3-c part 3, 8.00.00: with the engineering agents on (the default) every workspace's export carries its engineering
+// rows and objects (lambda/jobs/workspace_export/engineering.py), with or without -c engineeringWorkspace: a Scan of
+// voc-engineering (LeadingKeys cannot bind a Scan; the code filters it to the exported workspace's keys) and the
+// listing of voc-eng-workspace under one workspace id's exact shape (`ONE_WORKSPACE`, never `default`, a literal id or
+// a bare `*`); since part 4 its objects read there (GetObject under that folder alone, the bucket key's decrypt); no
+// write.
+describe.each([
+  ['with the engineering agents', {}],
+  ['with the engineering agents and -c engineeringWorkspace', { engineeringWorkspace: SCOPE_ID }],
+])('the voc-workspace-export job %s', (_name, extra) => {
   let engineering: Template;
   beforeAll(() => {
-    engineering = synthProcessingTemplate({ withIndexes: true,
-      context: { engineeringAgents: true, engineeringWorkspace: SCOPE_ID } });
+    engineering = synthProcessingTemplate({ withIndexes: true, context: { engineeringAgents: true, ...extra } });
   }, SYNTH_TIMEOUT_MS);
   const exportRole = () => findWorkerFunction(engineering, 'voc-workspace-export-');
   const reaching = () => allowedWithConditions(engineering, exportRole().Role['Fn::GetAtt'][0])
@@ -239,19 +227,19 @@ describe('the voc-workspace-export job with the engineering agents and -c engine
       'ENGINEERING_TABLE', 'ENGINEERING_WORKSPACE_BUCKET']));
   });
 
-  it('Scans voc-engineering, lists and reads the scope id\'s folder of voc-eng-workspace, nothing else there', () => {
-    // (3g3-c part 4: GetObject of the objects under that one id's folder, which the export copies into the zip)
+  it('Scans voc-engineering, lists and reads one workspace id\'s folder of voc-eng-workspace, nothing else there', () => {
+    // (3g3-c part 4: GetObject of the objects under that folder, which the export copies into the zip)
     expect(reaching().filter((s) => !s.actions.some((action) => action.startsWith('kms:')))
       .map((s) => ({ actions: [...s.actions].sort(byCodeUnit), condition: s.condition,
         objects: s.resource.includes('/*') }))).toStrictEqual([
       { actions: ['dynamodb:Scan'], condition: undefined, objects: false },
-      { actions: ['s3:ListBucket'], condition: { StringLike: { 's3:prefix': [`ws/${SCOPE_ID}/*`] } },
+      { actions: ['s3:ListBucket'], condition: { StringLike: { 's3:prefix': [`ws/${ONE_WORKSPACE}/*`] } },
         objects: false },
       { actions: ['s3:GetObject'], condition: undefined, objects: true },
     ]);
     const read = reaching().find((s) => s.actions.includes('s3:GetObject'));
-    expect(read?.resource).toContain(`/ws/${SCOPE_ID}/*`);
-    expect(read?.resource).not.toContain('ws_??');
+    expect(read?.resource).toContain(`/ws/${ONE_WORKSPACE}/*`);
+    expect(JSON.stringify(reaching())).not.toMatch(new RegExp(`${SCOPE_ID}|ws/default/|ws/\\*`));
   });
 
   // The statement the copy is written against. It restricts nothing on its own: the bucket's key is the stack's, on

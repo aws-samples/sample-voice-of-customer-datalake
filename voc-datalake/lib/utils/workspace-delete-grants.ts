@@ -76,19 +76,18 @@
  *     outside every workspace's partitions) and UpdateItem of `PLANCAP#*` (an active plan's cancel gives its approver's
  *     slot back in the same transaction): the code reads or writes a plan's rows only once its META names this
  *     workspace (lambda/shared/plans_store.py `workspace_plan`, the export's check too);
- *   - `engineering` (3g3-c part 3), built only with the engineering agents (on by default) and
- *     -c engineeringWorkspace naming the scope's workspace id: in voc-engineering, a keys-only Scan (`dynamodb:Attributes`
- *     `pk` and `sk`, named, and `dynamodb:Select` `SPECIFIC_ATTRIBUTES`) and BatchWriteItem of `WS#<that id>#*`
- *     (`dynamodb:LeadingKeys` binds the BatchWriteItem; a Scan names no partition, so it does not bind the Scan, which
- *     may read every key of the table, the `default` originals M2 leaves included: the code's prefix filter on
- *     `WS#{ws}#` and its per-key check hold it to the id's keys, and it runs only for that one workspace); in
- *     voc-eng-workspace the `objects` statements, under `ws/<that id>/`;
+ *   - `engineering` (3g3-c part 3; every workspace since 8.00.00), built with the engineering agents (on by default):
+ *     in voc-engineering, a keys-only Scan (`dynamodb:Attributes` `pk` and `sk`, named, and `dynamodb:Select`
+ *     `SPECIFIC_ATTRIBUTES`) and BatchWriteItem of `WS#{one id}#*` (`dynamodb:LeadingKeys` binds the BatchWriteItem; a
+ *     Scan names no partition, so it does not bind the Scan, which may read every key of the table, the `default`
+ *     scope's included: the code's prefix filter on `WS#{ws}#` and its per-key check hold it to the deleted
+ *     workspace's keys); in voc-eng-workspace the `objects` statements, under `ws/{one id}/`;
  *   - `engineeringAgents` (3g3-c part 4), built with the same settings: in voc-agents a keys-only Query and DeleteItem
- *     of that id's own engineering partitions, `CONNECTIONS#<that id>`, `CONNECTIONS#<that id>#CI#*`,
- *     `CONNECTIONS#<that id>#SETUP`, `ISSUE_RUN#<that id>` and `ISSUE_TRIAGE#<that id>` (keyed outside `WS#{id}#` by
+ *     of one id's own engineering partitions, `CONNECTIONS#{one id}`, `CONNECTIONS#{one id}#CI#*`,
+ *     `CONNECTIONS#{one id}#SETUP`, `ISSUE_RUN#{one id}` and `ISSUE_TRIAGE#{one id}` (keyed outside `WS#{id}#` by
  *     the engineering module); `ssm:DeleteParameters` on the engineering parameters' two paths, which carry no
  *     workspace segment (`/[<prefix>-]voc/engineering/*`, `/[<prefix>-]voc/engineering-token/*`: the code deletes
- *     only the names the scope's connection and App rows give), never a read.
+ *     only the names the workspace's connection and App rows give, none in M4's discard), never a read.
  *   - `featureRequests`: in voc-feature-requests, Query of the listing index (`gsi1`) on the workspace's two listings
  *     only, `WS#{id}#BOARDS` (a board's key and slug) and `WS#{id}#FRS` (a request's key), held to the attributes
  *     `pk`, `sk`, the index's own keys and `slug`, then GetItem, Query and BatchWriteItem of `WS#{id}#*` partitions (its boards, slug guards,

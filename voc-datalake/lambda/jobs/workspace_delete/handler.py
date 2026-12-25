@@ -281,6 +281,8 @@ class DeleteRun:
             agents=ingest_table(scope, resource, AGENTS_TABLE),
             feature_requests=ingest_table(scope, resource, FEATURE_REQUESTS_TABLE),
             engineering=ingest_table(scope, resource, ENGINEERING_TABLE) if ENGINEERING_TABLE else None,
+            # voc-engineering itself for the runs' routing rows (sweeps.py Context.engineering_routing, 8.00.00).
+            engineering_routing=resource.Table(ENGINEERING_TABLE) if ENGINEERING_TABLE else None,
             engineering_objects=(WorkspaceObjectVersions(scope, s3, ENGINEERING_WORKSPACE_BUCKET)
                                  if ENGINEERING_WORKSPACE_BUCKET else None),
             # voc-agents itself for the engineering scope's families outside WS#{ws}# (sweeps.py

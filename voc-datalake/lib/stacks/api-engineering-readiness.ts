@@ -77,17 +77,17 @@ export function grantEngineeringReadiness(
       Null: { 'dynamodb:LeadingKeys': 'false' },
     },
   }));
-  const probeKeys = engineeringKeysOf(role).readiness;
-  const probe = bucket.arnForObjects(probeKeys);
-  policy.addStatements(new iam.PolicyStatement({ sid: 'EngineeringReadinessProbe', actions: ['s3:PutObject'], resources: [probe] }));
+  const probeKeys = engineeringKeysOf(role, (keys) => keys.readiness);
+  const probes = probeKeys.map((pattern) => bucket.arnForObjects(pattern));
+  policy.addStatements(new iam.PolicyStatement({ sid: 'EngineeringReadinessProbe', actions: ['s3:PutObject'], resources: probes }));
   policy.addStatements(new iam.PolicyStatement({
     sid: 'EngineeringReadinessProbeKey', actions: ['kms:GenerateDataKey'], resources: [ctx.props.kmsKey.keyArn],
     conditions: { StringEquals: { 'kms:ViaService': `s3.${core.region}.amazonaws.com` } },
   }));
   acknowledgeNag(policy, [{
     id: 'AwsSolutions-IAM5',
-    reason: `The readiness probe's one create-only object (${probeKeys}, beside the runs' keys): put only, never a read or a delete`,
-    findings: [resourceFinding(probe)],
+    reason: `The readiness probe's one create-only object (${probeKeys.join(', ')}, beside the runs' keys): put only, never a read or a delete`,
+    findings: probes.map(resourceFinding),
   }]);
   const harness = engineeringHarness(stack, AGENT_ROLES);
   if (harness.kiroRoles.length > 0) {

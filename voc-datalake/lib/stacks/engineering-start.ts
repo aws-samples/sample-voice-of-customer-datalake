@@ -30,6 +30,7 @@ import type { Construct } from 'constructs';
 import { ENGINEERING_START_FUNCTION_BASE_NAME } from '../utils/function-names';
 import { createWorkerFunction, grantInvokeByName, workerRole } from '../utils/worker-lambda';
 import { engineeringKeysOf } from './core-buckets';
+import { grantRunScopeStart } from './engineering-run-scopes';
 import { HARD_CAP_PARTITION, grantKiroListingReads, viaServices } from './engineering-runtime-grants';
 
 /** `-c engineeringRunCapUsd` and `-c engineeringRunTokenCap`: every run's cost and token caps (TENETS.md tenet 7). */
@@ -82,7 +83,7 @@ interface StartProps {
  * What a start writes (lambda/engineering/runtime/runs.py RunStore.start, needs_human): its run's partition, the registry
  * and (7.51.00) its month's runs list.
  */
-const startPartitions = (runlistPartitions: string): string[] => ['WS#*#RUN#*', 'WS#*#RUNS', runlistPartitions];
+const startPartitions = (runlistPartitions: readonly string[]): string[] => ['WS#*#RUN#*', 'WS#*#RUNS', ...runlistPartitions];
 /**
  * The runs' partitions alone, never the registry: a Stop reads its run's tasks and agents there (7.50.03:
  * runtime/stop.py), a restart its parent's flow plan (its tasks and step rows, 7.51.00).
@@ -92,11 +93,12 @@ const RUN_PARTITIONS = 'WS#*#RUN#*';
 /** The model check's row's partition (lambda/shared/model_pick.py CHECK_KEY's pk). */
 const MODEL_CHECK_PARTITION = 'SETTINGS#model_check';
 
-/** One read `action` on `table`, held by `dynamodb:LeadingKeys` (`StringLike`) to the partition pattern `partition`. */
-function keyedRead(sid: string, action: string, table: dynamodb.ITable, partition: string): iam.PolicyStatement {
+/** One read `action` on `table`, held by `dynamodb:LeadingKeys` (`StringLike`) to the partition patterns `partitions`. */
+function keyedRead(sid: string, action: string, table: dynamodb.ITable,
+  partitions: string | readonly string[]): iam.PolicyStatement {
   return new iam.PolicyStatement({
     sid, actions: [action], resources: [table.tableArn],
-    conditions: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [partition] } },
+    conditions: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [partitions].flat() } },
   });
 }
 
@@ -115,19 +117,21 @@ function keyedRead(sid: string, action: string, table: dynamodb.ITable, partitio
 function startRole(scope: Construct, props: StartProps): iam.Role {
   const role = workerRole(scope, 'EngineeringStartRole');
   const stack = cdk.Stack.of(scope);
-  const keys = engineeringKeysOf(role);
   role.addToPrincipalPolicy(new iam.PolicyStatement({
     sid: 'StartRunRows',
     actions: ['dynamodb:GetItem', 'dynamodb:PutItem', 'dynamodb:UpdateItem'],
     resources: [props.engineeringTable.tableArn],
-    conditions: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': startPartitions(keys.runlistPartitions) } },
+    conditions: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': startPartitions(engineeringKeysOf(role, (keys) => keys.runlistPartitions)) } },
   }));
+  // (8.00.00) The run's routing row and its row in the registry of the scopes with active runs, in the same
+  // transaction (engineering-run-scopes.ts).
+  grantRunScopeStart(role, props.engineeringTable);
   // A Resume or Restart of an ended run (7.51.00, restart_run): its parent's partition read (the flow's plan: its tasks
   // and step rows), so the child inherits the steps the parent had done. Reads only, the runs' partitions only.
   role.addToPrincipalPolicy(keyedRead('RestartReadsTheParent', 'dynamodb:Query', props.engineeringTable, RUN_PARTITIONS));
   role.addToPrincipalPolicy(keyedRead('StopRunReads', 'dynamodb:Query', props.engineeringTable, RUN_PARTITIONS));
   role.addToPrincipalPolicy(keyedRead('StartFlowMonthTotal', 'dynamodb:GetItem', props.engineeringTable,
-    keys.spendPartitions));
+    engineeringKeysOf(role, (keys) => keys.spendPartitions)));
   role.addToPrincipalPolicy(keyedRead('StartHardCapSetting', 'dynamodb:GetItem', props.agentsTable, HARD_CAP_PARTITION));
   // (7.616.00) The stored Kiro key's listed models, where a judgement seat on Kiro takes Fable at a start: read only.
   grantKiroListingReads(role, props.agentsTable);

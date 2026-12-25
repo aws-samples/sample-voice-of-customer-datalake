@@ -14,6 +14,7 @@ import {
   processingSynths,
 } from '../test-support/engineering-template';
 import { byCodeUnit } from '../utils/compare';
+import { ONE_WORKSPACE } from '../test-support/iam-conditions';
 import {
   FREEZE_REFUSAL_READS, freezeRefusalReadsOf, isAuditRowGuardStatement,
 } from '../test-support/iam-statements';
@@ -89,9 +90,10 @@ describe('the engineering broker', () => {
     // open of the upstream pull request: 7.58.00)
     // (7.60.00: one more GetParameter and Decrypt, the fine-grained connections' write tokens: EngineeringWriteTokens)
     // (3g3-c, slice 2: three more GetItems, the freeze row, the mark and the guard: FREEZE_REFUSAL_READS)
+    // (8.00.00: one more GetItem, a run's routing row RUN_SCOPE#<run>: engineering-run-scopes.ts)
     expect(actions).toStrictEqual([
       'dynamodb:GetItem', 'dynamodb:GetItem', 'dynamodb:GetItem', 'dynamodb:GetItem', 'dynamodb:GetItem',
-      'dynamodb:GetItem', 'dynamodb:GetItem', 'dynamodb:PutItem',
+      'dynamodb:GetItem', 'dynamodb:GetItem', 'dynamodb:GetItem', 'dynamodb:PutItem',
       'dynamodb:Query', 'dynamodb:Query', 'dynamodb:Query', 'dynamodb:UpdateItem',
       'kms:Decrypt', 'kms:Decrypt', 'kms:Decrypt', 'kms:GenerateDataKey', 'logs:CreateLogStream', 'logs:PutLogEvents',
       's3:GetObject', 's3:GetObject', 'ssm:GetParameter', 'ssm:GetParameter',
@@ -222,14 +224,14 @@ describe('the engineering broker', () => {
     expect(JSON.stringify(attestations?.Resource)).not.toContain('index');
   });
 
-  it('reads only the agents\' patches and the gate records of the workspace', () => {
+  it('reads only the agents\' patches and the gate records of each scope: default and one workspace id\'s shape', () => {
     const objects = brokerStatements(template('on'))
       .find((statement) => statement.Sid === 'SubmittedPatchesAndGateRecords');
     expect(objects?.Action).toBe('s3:GetObject');
     const keys = [objects?.Resource].flat().map((resource) => JSON.stringify(resource).replace(/^.*"(\/ws[^"]*)".*$/, '$1'));
-    expect(keys).toStrictEqual([
-      '/ws/default/runs/*/commits/*/_patches/*', '/ws/default/runs/*/final-go-*/commits/*/_gate/*',
-      '/ws/default/runs/*/gate-runner-*/commits/*/_gate/*']);
+    expect(keys).toStrictEqual(['default', ONE_WORKSPACE].flatMap((scope) => [
+      `/ws/${scope}/runs/*/commits/*/_patches/*`, `/ws/${scope}/runs/*/final-go-*/commits/*/_gate/*`,
+      `/ws/${scope}/runs/*/gate-runner-*/commits/*/_gate/*`]));
   });
 
   it('reads the approved docs (7.52.00): the repositories\' rows by GetItem and the knowledge packs\' objects, no write', () => {
@@ -237,12 +239,12 @@ describe('the engineering broker', () => {
     const rows = statements.find((statement) => statement.Sid === 'ApprovedDocsRecords');
     expect(rows).toMatchObject({
       Effect: 'Allow', Action: 'dynamodb:GetItem',
-      Condition: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['WS#default#REPO#*'] } },
+      Condition: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['WS#default#REPO#*', `WS#${ONE_WORKSPACE}#REPO#*`] } },
     });
     expect(JSON.stringify(rows?.Resource)).toMatch(/^\{"Fn::ImportValue":"[^"]*GetAttEngineering[^"]*Arn[^"]*"\}$/);
     const objects = statements.find((statement) => statement.Sid === 'ApprovedDocsObjects');
     expect(objects?.Action).toBe('s3:GetObject');
-    expect(JSON.stringify(objects?.Resource)).toMatch(/"\/ws\/default\/knowledge\/\*"/);
+    for (const scope of ['default', ONE_WORKSPACE]) expect(JSON.stringify(objects?.Resource)).toContain(`"/ws/${scope}/knowledge/*"`);
   });
 
   it('writes no repository row and nothing to the bucket: the docs go to the host, through the claims (7.52.00)', () => {

@@ -8,9 +8,9 @@
  * grant for their parameter: not the checkout cache's writer, the runtime (supervisor, launcher, start, reactions), an
  * agent role, the token function, the issues settings, the board and the router, the GitHub Issues ingestor and webhook,
  * nor the stream Lambda. Self-checking: the same scan finds the connections' readers on `/voc/engineering/<id>`, and
- * no role lists either path (`ssm:GetParametersByPath`). Not in this synth (3g3-c part 4): with -c workspaceHardDelete
- * and -c engineeringWorkspace the hard delete's role may also delete them (`ssm:DeleteParameters`, never a read or a
- * listing, for the engineering scope's workspace's delete only; workspace-delete-worker.test.ts pins it).
+ * no role lists either path (`ssm:GetParametersByPath`). With the hard delete (on in this synth), its role may also
+ * delete them (3g3-c part 4; every workspace's delete since 8.00.00: `ssm:DeleteParameters` alone, never a read or a
+ * listing, and no KMS grant for them; the names its workspace's own rows give; workspace-delete-worker.test.ts).
  */
 import { afterAll, describe, expect, it } from 'vitest';
 import { z } from 'zod';
@@ -124,12 +124,14 @@ describe('the write tokens\' own path (7.60.00)', () => {
     }
   });
 
-  it('is read by the broker alone, and put and deleted by the Agents API alone', () => {
+  it('is read by the broker alone, put by the Agents API alone, and deleted by it and the workspace delete', () => {
     const broker = `VocProcessingStack ${roleOf('VocProcessingStack', 'voc-engineering-broker')}`;
     const api = `VocApiStack ${roleOf('VocApiStack', 'voc-agents-api')}`;
-    expect(who(ssmReaching(TOKEN))).toStrictEqual([api, broker].sort(byCodeUnit));
+    const hardDelete = `VocProcessingStack ${roleOf('VocProcessingStack', 'voc-workspace-delete')}`;
+    expect(who(ssmReaching(TOKEN))).toStrictEqual([api, broker, hardDelete].sort(byCodeUnit));
     const ssmOf = (role: string) => actions(ssmReaching(TOKEN).filter((found) => `${found.stack} ${found.role}` === role));
-    expect([ssmOf(broker), ssmOf(api)]).toStrictEqual([['ssm:GetParameter'], ['ssm:DeleteParameter', 'ssm:PutParameter']]);
+    expect([ssmOf(broker), ssmOf(api), ssmOf(hardDelete)]).toStrictEqual(
+      [['ssm:GetParameter'], ['ssm:DeleteParameter', 'ssm:PutParameter'], ['ssm:DeleteParameters']]);
     expect(who(keyReaching(TOKEN))).toStrictEqual([api, broker].sort(byCodeUnit));
     const keyOf = (role: string) => actions(keyReaching(TOKEN).filter((found) => `${found.stack} ${found.role}` === role));
     expect([keyOf(broker), keyOf(api)]).toStrictEqual([['kms:Decrypt'], ['kms:Encrypt', 'kms:GenerateDataKey']]);
@@ -143,8 +145,8 @@ describe('the write tokens\' own path (7.60.00)', () => {
   it('is reached by none of the connections\' other readers, though they reach the connections (the control)', () => {
     // (the scan's control: the broker, the checkout cache's writer and the Agents API reach a connection's parameter)
     expect(who(ssmReaching(CONNECTION)).length).toBeGreaterThanOrEqual(3);
-    expect(who(ssmReaching(TOKEN))).toHaveLength(2);
-    expect(who(ssmReaching(CONNECTION)).filter((role) => who(ssmReaching(TOKEN)).includes(role))).toHaveLength(2);
+    expect(who(ssmReaching(TOKEN))).toHaveLength(3);
+    expect(who(ssmReaching(CONNECTION)).filter((role) => who(ssmReaching(TOKEN)).includes(role))).toHaveLength(3);
   });
 
   it('is listed by no role: no GetParametersByPath, no ssm:* on either path', () => {

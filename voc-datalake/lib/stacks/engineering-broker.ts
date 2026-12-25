@@ -67,7 +67,8 @@ import { ENGINEERING_CI_LAYER_DIR, SIGNING_LAYER_DIR, dependencyLayer } from '..
 import { acknowledgeNag, resourceFinding } from '../utils/nag-ack';
 import { grantParameters } from '../utils/parameter-grants';
 import { createWorkerFunction, workerRole } from '../utils/worker-lambda';
-import { engineeringKeysOf } from './core-buckets';
+import { engineeringGrantScopesOf, engineeringKeysOf, engineeringObjectArns } from './core-buckets';
+import { grantRunScopeRead } from './engineering-run-scopes';
 import { grantFreezeRefusalReads } from '../utils/workspace-resolution-grants';
 
 /** The CDK context key that deploys the engineering agents (on by default; `false` leaves them out). */
@@ -321,6 +322,8 @@ function grantWriteTokenReads(role: iam.Role, kmsKey: kms.IKey, parameters: stri
  * workspace (GetObject), and the stack's key to decrypt them through DynamoDB and S3. Nothing written.
  */
 function grantRunRecordReads(role: iam.Role, props: EngineeringBrokerProps): void {
+  // (8.00.00) A run's scope, by its id alone (engineering-run-scopes.ts): its routing row, read only.
+  grantRunScopeRead(role, props.engineeringTable);
   role.addToPrincipalPolicy(new iam.PolicyStatement({
     sid: 'EngineeringRunRecords',
     actions: ['dynamodb:GetItem', 'dynamodb:Query'],
@@ -373,8 +376,7 @@ function grantRunRecordReads(role: iam.Role, props: EngineeringBrokerProps): voi
       StringEqualsIfExists: { 'dynamodb:Select': 'SPECIFIC_ATTRIBUTES' },
     },
   }));
-  const keys = engineeringKeysOf(role);
-  const objects = brokerWorkspaceKeys(keys.workspace).map((pattern) => props.workspaceBucket.arnForObjects(pattern));
+  const objects = engineeringGrantScopesOf(role).flatMap(brokerWorkspaceKeys).map((pattern) => props.workspaceBucket.arnForObjects(pattern));
   role.addToPrincipalPolicy(new iam.PolicyStatement({
     sid: 'SubmittedPatchesAndGateRecords', actions: ['s3:GetObject'], resources: objects,
   }));
@@ -382,11 +384,11 @@ function grantRunRecordReads(role: iam.Role, props: EngineeringBrokerProps): voi
   // repositories' partitions alone, and the knowledge packs' objects they render from, read only.
   role.addToPrincipalPolicy(new iam.PolicyStatement({
     sid: 'ApprovedDocsRecords', actions: ['dynamodb:GetItem'], resources: [props.engineeringTable.tableArn],
-    conditions: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [keys.repoPartitions] } },
+    conditions: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': engineeringKeysOf(role, (keys) => keys.repoPartitions) } },
   }));
-  const knowledge = props.workspaceBucket.arnForObjects(keys.knowledge);
+  const knowledge = engineeringObjectArns(role, props.workspaceBucket, (keys) => keys.knowledge);
   role.addToPrincipalPolicy(new iam.PolicyStatement({
-    sid: 'ApprovedDocsObjects', actions: ['s3:GetObject'], resources: [knowledge],
+    sid: 'ApprovedDocsObjects', actions: ['s3:GetObject'], resources: knowledge,
   }));
   acknowledgeNag(role, [{
     id: 'AwsSolutions-IAM5',
@@ -394,7 +396,7 @@ function grantRunRecordReads(role: iam.Role, props: EngineeringBrokerProps): voi
       + 'run time), read only; the code reads the caller\'s own patch and the run\'s recorded gate record alone; and '
       + 'the knowledge packs\' objects (their connection, package and version known only at run time), read only, '
       + 'for the approved docs the broker renders again',
-    findings: [...objects, knowledge].map(resourceFinding),
+    findings: [...objects, ...knowledge].map(resourceFinding),
   }]);
   const { region } = cdk.Stack.of(role);
   role.addToPrincipalPolicy(new iam.PolicyStatement({

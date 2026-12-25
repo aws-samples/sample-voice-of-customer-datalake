@@ -400,7 +400,11 @@ describe('cdk-nag acknowledgements', () => {
       // 175 -> 176 (8.00.00, api-core-policies.ts): the workspaces API's signing of a workspace's export, `ws/{one
       // id}/exports/*`, now in its policy in VocCoreStack, acknowledged there as VocCoreStack's own bucket; the same
       // finding from VocApiStack read as VocProcessingStack's (one import of the same export), so it counted once.
-      expect({ declared: declared.size, used: used.size }).toStrictEqual({ declared: 176, used: 176 });
+      // 176 -> 209 (8.00.00, every workspace's engineering agents, core-buckets.ts engineeringGrantScopesOf): each
+      // engineering object grant that named `ws/default/…` names `ws/ws_<26 ?>/…` beside it, one more finding of the
+      // same acknowledgement each (the run reads, reports, knowledge packs, readiness probe, bus, broker, runtime,
+      // cross-run Learn), and the workspace export's and delete's engineering objects in the default shape.
+      expect({ declared: declared.size, used: used.size }).toStrictEqual({ declared: 209, used: 209 });
       expect(unusedOf({ declared, used })).toStrictEqual([]);
     });
   });

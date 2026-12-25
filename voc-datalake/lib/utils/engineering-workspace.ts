@@ -16,14 +16,12 @@
  * readers: shared/ modules of the Agents API, the heartbeat and voc-retention read it as well, and a missed reader
  * would key its rows under `default` while the others moved).
  *
- * The grants take the scope as a plain value where each is built: `engineeringScopeOf(construct)` (and the key
- * patterns built from it, core-buckets.ts `engineeringKeysOf`), read from the construct's CDK context. No token and no
- * rewrite after resolution: CDK's statement merging, its policy size estimates and its overflow split into managed
- * policies all see the id's real spelling, and without the flag every pattern is the literal `default` one, so the
- * default synth is byte for byte as before.
- *
- * A Deny that names the scope names both spellings with the flag (`engineeringDenyScopesOf`): the rows and objects
- * under `default` that M2 copies stay where they are, and stay write-denied as they were.
+ * Since 8.00.00 every workspace has its own engineering agents (lambda/shared/engineering_scope.py `scope_of`), so a
+ * grant names `default` and any one workspace id's exact shape (core-buckets.ts `engineeringGrantScopesOf`,
+ * `WORKSPACE_ID_PATTERN`), and with the flag the shape alone (the id among the ids it matches); a Deny names
+ * `default` and the shape whatever the flag (`engineeringDenyKeysOf`): the rows and objects under `default` that M2
+ * copies stay where they are, and stay write-denied as they were. `engineeringScopeOf` is the deployment's own scope,
+ * read from the construct's CDK context (the erasure's scopes, migration-default.ts).
  *
  * Recorded like `workspacesNative` (lib/utils/workspaces-native.ts): per deployment prefix in cdk.context.json
  * (`"engineeringWorkspace": {"b": "ws_…"}`, an operator's local edit), checked here against a `-c`
@@ -116,11 +114,6 @@ export function engineeringScopeOf(scope: IConstruct): string {
   return engineeringWorkspaceOf(scope) ?? DEFAULT_ENGINEERING_SCOPE;
 }
 
-/** The scopes a Deny names: `default`, and with the flag the id too (the rows M2 leaves under `default` stay denied). */
-export function engineeringDenyScopesOf(scope: IConstruct): readonly string[] {
-  const id = engineeringWorkspaceOf(scope);
-  return id === undefined ? [DEFAULT_ENGINEERING_SCOPE] : [DEFAULT_ENGINEERING_SCOPE, id];
-}
 
 /** Every Lambda, Python and Node alike: a missed reader would key its rows under `default` while the others moved. */
 class EngineeringWorkspaceEnvAspect implements cdk.IAspect {

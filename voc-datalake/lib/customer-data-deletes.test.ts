@@ -201,13 +201,16 @@ const TABLE_DELETERS: Readonly<Record<string, Readonly<Record<string, Deleter>>>
   // plans or engineering rows; and (W6, 7.617.00, `agents_on`) the heartbeat's registry row of the workspace in
   // AGENTS_ON, which names no workspace's partition: the code deletes it only while it names this workspace; and (W6b,
   // `plans`) the plans its registry lists, PLAN#*, outside every workspace's partitions: the code deletes a plan's rows
-  // only once its META names this workspace (lambda/shared/plans_store.py workspace_plan).
+  // only once its META names this workspace (lambda/shared/plans_store.py workspace_plan); and (8.00.00, with the
+  // engineering agents, `engineering_agents`) the workspace's own engineering families keyed outside `WS#{id}#`.
   AgentsTable: {
     [DELETE_ROLE]: {
-      scope: ['AGENTS_ON', 'PLAN#*', `WS#${ONE_WORKSPACE}#AGENT#*`, `WS#${ONE_WORKSPACE}#AGENT_REGISTRY`, `WS#${ONE_WORKSPACE}#RUN#*`,
+      scope: ['AGENTS_ON', `CONNECTIONS#${ONE_WORKSPACE}`, `CONNECTIONS#${ONE_WORKSPACE}#CI#*`,
+        `CONNECTIONS#${ONE_WORKSPACE}#SETUP`, `ISSUE_RUN#${ONE_WORKSPACE}`, `ISSUE_TRIAGE#${ONE_WORKSPACE}`, 'PLAN#*',
+        `WS#${ONE_WORKSPACE}#AGENT#*`, `WS#${ONE_WORKSPACE}#AGENT_REGISTRY`, `WS#${ONE_WORKSPACE}#RUN#*`,
         `WS#${ONE_WORKSPACE}#SETTINGS#engineering`, `WS#${ONE_WORKSPACE}#SETTINGS#engineering_setup`,
         `WS#${ONE_WORKSPACE}#WORKFLOW#*`],
-      why: 'a workspace\'s hard delete (decision 17): its agents, their history, workflows and runs, its engineering settings, their registry, (W6) its row of the heartbeat\'s registry, and (W6b) the plans approved in it',
+      why: 'a workspace\'s hard delete (decision 17): its agents, their history, workflows and runs, its engineering settings, their registry, (W6) its row of the heartbeat\'s registry, (W6b) the plans approved in it, and (8.00.00) its engineering connections, issue claims and triage',
     },
   },
   RadarTable: {
@@ -638,12 +641,12 @@ describe('voc-retention\'s deletes with the engineering agents (7.84.00)', () =>
   });
 });
 
-// 3g3-c part 3: with the engineering agents, the hard delete and -c engineeringWorkspace naming the scope's workspace
-// id, the workspace delete's `engineering` sweep empties that one workspace of its voc-engineering rows and
-// voc-eng-workspace objects (decision 17; deleted like any other since 3g3-c part 4, whose `engineering_agents` sweep
-// adds DeleteItem of that id's voc-agents families, pinned the same way): its BatchWriteItem is pinned by LeadingKeys
-// to that id's partitions, its object deletes to that id's folder, and every delete stays in the role's inline policy.
-// Without -c engineeringWorkspace the delete gets no engineering delete at all. With -c engineeringWorkspace,
+// 3g3-c part 3, 8.00.00: with the engineering agents and the hard delete, the workspace delete's `engineering` sweep
+// empties a deleted workspace of its voc-engineering rows and voc-eng-workspace objects (decision 17; every workspace
+// has its own engineering agents; its `engineering_agents` sweep adds DeleteItem of the workspace's voc-agents
+// families, pinned the same way): its BatchWriteItem is pinned by LeadingKeys to one workspace id's exact shape, its
+// object deletes to that folder, and every delete stays in the role's inline policy, with or without
+// -c engineeringWorkspace (the deployment's own scope, which no delete reaches). With -c engineeringWorkspace,
 // voc-retention's erasure of the agents' memory deletes in both scopes' memory partitions (D5: M2 leaves the originals
 // under `default`).
 describe('the engineering scope\'s deletes (3g3-c part 3)', () => {
@@ -656,24 +659,25 @@ describe('the engineering scope\'s deletes (3g3-c part 3)', () => {
   const s3DeletesOn = (bucket: string) => deleteGrants.filter((grant) => grant.resource.includes(bucket))
     .filter((grant) => grant.actions.some((action) => S3_DELETE.test(action)));
 
-  it('the workspace delete deletes in voc-engineering only the scope\'s id\'s partitions, inline', () => {
+  it('the workspace delete deletes in voc-engineering only one workspace id\'s partitions, inline', () => {
     expect(deleteGrants.filter(onTable('Engineering'))
       .filter((grant) => grant.actions.some((action) => DYNAMO_DELETE.test(action)))
       .map((grant) => [grant.role, grant.managed, grant.actions, scopeOf(grant)]))
       .toStrictEqual([['TestProcessing/WorkspaceDeleteWorkerDeleteRole', false, ['dynamodb:BatchWriteItem'],
-        [`WS#${ENGINEERING_SCOPE_ID}#*`]]]);
+        [`WS#${ONE_WORKSPACE}#*`]],
+      // (8.00.00) its runs' routing rows (engineering_routing.py: each only while it names the deleted workspace)
+      ['TestProcessing/WorkspaceDeleteWorkerDeleteRole', false, ['dynamodb:DeleteItem'], ['RUN_SCOPE#*', 'RUN_SCOPES']]]);
   });
 
-  it('the workspace delete deletes objects in voc-eng-workspace only under the scope\'s id\'s folder, inline', () => {
+  it('the workspace delete deletes objects in voc-eng-workspace only under one workspace id\'s folder, inline', () => {
     const grants = s3DeletesOn('EngineeringWorkspace');
     expect(grants.map((grant) => [grant.managed, [...grant.resource.matchAll(/"\/([^"]*)"/g)].map((match) => match[1])]))
-      .toStrictEqual([[false, [`ws/${ENGINEERING_SCOPE_ID}/*`]]]);
+      .toStrictEqual([[false, [`ws/${ONE_WORKSPACE}/*`]]]);
   });
 
-  it('(3g3-c part 4) the workspace delete deletes in voc-agents only the scope id\'s families, inline', () => {
-    const families = [`CONNECTIONS#${ENGINEERING_SCOPE_ID}`, `CONNECTIONS#${ENGINEERING_SCOPE_ID}#CI#*`,
-      `CONNECTIONS#${ENGINEERING_SCOPE_ID}#SETUP`, `ISSUE_RUN#${ENGINEERING_SCOPE_ID}`,
-      `ISSUE_TRIAGE#${ENGINEERING_SCOPE_ID}`];
+  it('(3g3-c part 4) the workspace delete deletes in voc-agents only one workspace id\'s families, inline', () => {
+    const families = [`CONNECTIONS#${ONE_WORKSPACE}`, `CONNECTIONS#${ONE_WORKSPACE}#CI#*`,
+      `CONNECTIONS#${ONE_WORKSPACE}#SETUP`, `ISSUE_RUN#${ONE_WORKSPACE}`, `ISSUE_TRIAGE#${ONE_WORKSPACE}`];
     // (with, since W6, the heartbeat's registry row of the workspace, AGENTS_ON, and since W6b the plans, PLAN#*,
     // which every build holds)
     expect(deleteGrants.filter(onTable('Agents'))
@@ -701,9 +705,12 @@ describe('the engineering scope\'s deletes (3g3-c part 3)', () => {
       .toStrictEqual([]);
   });
 
-  it('without -c engineeringWorkspace the workspace delete reaches nothing engineering', () => {
-    expect(deleteGrantsOf({ engineeringAgents: true, workspaceHardDelete: true })
-      .filter((grant) => /Engineering/.test(grant.resource))).toStrictEqual([]);
+  it('without -c engineeringWorkspace the workspace delete\'s engineering grants are the same', () => {
+    const engineering = (grants: typeof deleteGrants) => grants.filter((grant) => /Engineering/.test(grant.resource))
+      .map((grant) => JSON.stringify([grant.actions, grant.resource, grant.condition ?? null])).sort(byCodeUnit);
+    const unflagged = engineering(deleteGrantsOf({ engineeringAgents: true, workspaceHardDelete: true }));
+    expect(unflagged.length).toBeGreaterThan(0);
+    expect(unflagged).toStrictEqual(engineering(deleteGrants));
   }, SYNTH_TIMEOUT_MS);
 
   it('with -c engineeringWorkspace, voc-retention deletes in both scopes\' memory partitions only', () => {

@@ -1,5 +1,6 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import * as cdk from 'aws-cdk-lib';
 import { describe, it, expect, beforeAll } from 'vitest';
 import type { Template } from 'aws-cdk-lib/assertions';
 import { z } from 'zod';
@@ -12,7 +13,10 @@ import {
   RAW_BUCKET_WORKSPACE_PREFIXES,
   APPEND_ONLY_PREFIXES,
   ENGINEERING_CACHE_EXPIRATION_DAYS,
+  engineeringDenyKeysOf,
+  engineeringGrantScopesOf,
   engineeringKeys,
+  engineeringKeysOf,
   RAW_LAYER_PREFIX,
   SILVER_HISTORY_PREFIX,
   SCRATCH_EXPIRATION_DAYS,
@@ -379,14 +383,27 @@ describe('VocCoreStack engineering workspace bucket', () => {
     expect(layout).toContain("(parts[0], parts[2], parts[5]) != ('ws', 'runs', 'commits')");
   });
 
-  it('reads the one workspace of identity.py from shared/engineering_scope.py, default `default`', () => {
+  it('reads the workspace of identity.py from shared/engineering_scope.py at use time, default `default`', () => {
     const identity = readFileSync(join(__dirname, '../../lambda/engineering/connectors/identity.py'), 'utf8');
-    // (identity.py reads the scope from shared/engineering_scope.py: `default` unless ENGINEERING_WORKSPACE names the
-    // default workspace's id, which -c engineeringWorkspace sets, and the grants name, engineeringKeysOf)
-    expect(identity).toMatch(/^WORKSPACE: Final = ENGINEERING_SCOPE$/m);
+    // (8.00.00: identity.py reads the request's or run's scope at use time, `current_scope`: `default`, a workspace
+    // id, or with -c engineeringWorkspace the default workspace's id; the grants name `default` and any one workspace
+    // id's shape, engineeringGrantScopesOf)
+    expect(identity).toMatch(/^def current_ws\(\) -> str:$/m);
+    expect(identity).toMatch(/^ {4}return current_scope\(\)$/m);
     const scope = readFileSync(join(__dirname, '../../lambda/shared/engineering_scope.py'), 'utf8');
     expect(scope).toMatch(new RegExp(`^DEFAULT_ENGINEERING_SCOPE: Final = '${DEFAULT_ENGINEERING_SCOPE}'$`, 'm'));
     expect(scope).toMatch(/^ENGINEERING_SCOPE: Final = engineering_workspace\(\)$/m);
+  });
+
+  it('names `default` and one workspace id\'s exact shape in every grant, and the id\'s alone with the flag (8.00.00)', () => {
+    const app = (context: Record<string, string>) => new cdk.App({ context });
+    const one = WORKSPACE_ID_PATTERN;
+    expect(engineeringGrantScopesOf(app({}))).toStrictEqual(['default', one]);
+    expect(engineeringGrantScopesOf(app({ engineeringWorkspace: 'ws_01JD8X6V3KQ0Z5R7T9W2M4N6PA' }))).toStrictEqual([one]);
+    expect(engineeringKeysOf(app({}), (keys) => keys.reports)).toStrictEqual(['ws/default/reports/*', `ws/${one}/reports/*`]);
+    // A Deny names every scope, the flag's id among them and M2's `default` originals.
+    expect(engineeringDenyKeysOf((keys) => keys.transcripts)).toStrictEqual(
+      ['ws/default/runs/*/*/commits/*/_transcripts/*', `ws/${one}/runs/*/*/commits/*/_transcripts/*`]);
   });
 });
 

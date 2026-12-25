@@ -1,8 +1,8 @@
-"""voc-workspace-export's engineering entities (docs/multi-workspace.md 3g3-c parts 3 and 4): the export of the one
-workspace whose id is the engineering scope (shared/engineering_scope.py ``ENGINEERING_SCOPE``) carries its engineering
-rows (voc-engineering, ``WS#{ws}#…``, each once and whole but its index keys) and, since part 4, its engineering
-objects whole (voc-eng-workspace under ``ws/{ws}/``, as ``engineering_objects/…``); nothing of the literal
-``default`` scope's or another workspace's. Any other workspace's export reads nothing there, and its manifest says
+"""voc-workspace-export's engineering entities (docs/multi-workspace.md 3g3-c parts 3 and 4; 8.00.00): every
+workspace's export carries its engineering rows (voc-engineering, ``WS#{ws}#…``, each once and whole but its index
+keys) and its engineering objects whole (voc-eng-workspace under ``ws/{ws}/``, as ``engineering_objects/…``), whatever
+the deployment's own engineering scope (``ENGINEERING_SCOPE``); nothing of the ``default`` scope's, another
+workspace's or the runs' routing rows. Without the engineering agents it reads nothing there, and its manifest says
 so."""
 from __future__ import annotations
 
@@ -67,11 +67,6 @@ def engineering(world: World) -> Iterator[dict[str, Any]]:
         yield {'table': table, 'bucket': bucket}
 
 
-@pytest.fixture
-def scope_is_ws() -> Iterator[None]:
-    """The deployment with ``-c engineeringWorkspace=<WS>``: the engineering scope is the exported workspace's id."""
-    with patch.object(engineering_entities, 'ENGINEERING_SCOPE', WS):
-        yield
 
 
 def _export(world: World, checks: int | None = None) -> tuple[dict[str, bytes], list[dict[str, Any]]]:
@@ -80,8 +75,8 @@ def _export(world: World, checks: int | None = None) -> tuple[dict[str, bytes], 
     return _unzip(world), payloads
 
 
-@pytest.mark.usefixtures('engineering', 'scope_is_ws')
-class TestTheEngineeringScopesExport:
+@pytest.mark.usefixtures('engineering')
+class TestAWorkspacesEngineeringExport:
     def test_carries_every_engineering_row_of_the_workspace_once(self, world):
         files, _payloads = _export(world)
 
@@ -163,27 +158,29 @@ class TestTheEngineeringScopesExport:
         assert not [name for name in files if name.endswith('a:b.md')]
 
 
-class TestAnyOtherWorkspacesExport:
+class TestWhateverTheDeploymentsScope:
     @pytest.mark.usefixtures('engineering')
-    def test_reads_nothing_engineering_without_the_setting(self, world):
-        files, _payloads = _export(world)
-
-        assert (_jsonl(files, 'engineering'), _jsonl(files, 'engineering_objects')) == ([], [])
-
-    def test_another_workspaces_export_sends_no_call_there(self, world, engineering):
-        scans: list[Any] = []
-        with patch.object(engineering_entities, 'ENGINEERING_SCOPE', OTHER), \
-                patch.object(handler.WorkspaceTable, 'scan', autospec=True,
-                             side_effect=lambda *_args, **kwargs: scans.append(kwargs) or {'Items': []}):
+    @pytest.mark.parametrize('deployment_scope', ['default', OTHER])
+    def test_a_workspace_carries_its_own_engineering_rows_and_objects(self, world, deployment_scope):
+        # (8.00.00: every workspace has its own engineering agents; the deployment's scope, `default` or with
+        # -c engineeringWorkspace another id, changes nothing for a workspace's export)
+        with patch('shared.engineering_scope.ENGINEERING_SCOPE', deployment_scope):
             files, _payloads = _export(world)
 
-        assert scans == []
-        assert engineering['bucket'].calls == []
-        assert json.loads(files['manifest.json'])['engineering'] == {
-            'exported': False, 'note': engineering_entities.NOT_THE_SCOPE}
+        assert row_keys(_jsonl(files, 'engineering')) == row_keys(engineering_rows_of(WS))
+        assert json.loads(files['manifest.json'])['engineering']['exported'] is True
 
-    @pytest.mark.usefixtures('scope_is_ws')
-    def test_without_the_engineering_agents_the_scopes_export_holds_none(self, world):
+    @pytest.mark.usefixtures('engineering')
+    def test_leaves_out_the_runs_routing_rows_and_says_why(self, world, engineering):
+        engineering['table'].put_item(Item={'pk': f'RUN_SCOPE#{RUN}', 'sk': 'META', 'scope': WS})
+        engineering['table'].put_item(Item={'pk': 'RUN_SCOPES', 'sk': f'{WS}#RUN#{RUN}'})
+        files, _payloads = _export(world)
+
+        assert {row['pk'] for row in _jsonl(files, 'engineering')} <= {row['pk'] for row in engineering_rows_of(WS)}
+        not_exported = json.loads(files['manifest.json'])['not_exported']
+        assert {'engineering_connections', 'engineering_routing'} <= set(not_exported)
+
+    def test_without_the_engineering_agents_the_export_holds_none(self, world):
         """No voc-engineering in this deployment (the job told no table and no bucket)."""
         files, _payloads = _export(world)
 
@@ -250,7 +247,7 @@ def _part_3_hand_over(world: World, phase: str, cursor: dict[str, Any] | None, o
     return {**following, 'run': old}
 
 
-@pytest.mark.usefixtures('engineering', 'scope_is_ws')
+@pytest.mark.usefixtures('engineering')
 def test_a_part_3_checkpoint_past_the_objects_fails_its_export_saying_so(world):
     from jobs.workspace_export.test.conftest import EXPORT_ID
     from jobs.workspace_export.test.test_handler import _row
@@ -260,7 +257,7 @@ def test_a_part_3_checkpoint_past_the_objects_fails_its_export_saying_so(world):
     assert _row(world)['error'] == handler.OLD_ENGINEERING_CHECKPOINT
 
 
-@pytest.mark.usefixtures('engineering', 'scope_is_ws')
+@pytest.mark.usefixtures('engineering')
 def test_a_part_3_checkpoint_fails_its_export_saying_so_and_a_new_export_starts_clean(world):
     from jobs.workspace_export.test.conftest import EXPORT_ID
     from jobs.workspace_export.test.test_handler import _lock, _row
