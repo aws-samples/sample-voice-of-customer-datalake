@@ -541,7 +541,10 @@ def test_once_writes_open_the_apps_delivery_on_the_old_address_still_checks_the_
 
     handler, sqs, _secrets, _archive = hook
     monkeypatch.setitem(SECRETS, _parameter(WS_A), {**SECRETS[_parameter(WS_A)], 'github_app_id': '4242'})
-    monkeypatch.setattr(webhook_handler, 'app_webhook_secret', lambda app_id: 'the-apps-secret' if app_id == '4242' else '')
+    # the deployment's address: the deployment's App's secret (no workspace segment, W5b)
+    monkeypatch.setattr(webhook_handler, 'app_webhook_secret',
+                        lambda app_id, workspace_id=None: 'the-apps-secret' if (app_id, workspace_id) == ('4242', None)
+                        else '')
     workspaces.marked = WS_A
     event = _delivery(None, 'the-apps-secret')
     event['headers'].update({'X-GitHub-Hook-Installation-Target-Type': 'integration',
@@ -566,7 +569,9 @@ def owned_app(hook, monkeypatch) -> tuple[Any, MagicMock, list]:
     handler, sqs, _secrets, _archive = hook
     asked: list = []
     monkeypatch.setitem(SECRETS, _parameter(WS_A), {**SECRETS[_parameter(WS_A)], 'github_app_id': APP_ID})
-    monkeypatch.setattr(webhook_handler, 'app_webhook_secret', lambda app_id: APP_SECRET if app_id == APP_ID else '')
+    # the workspace's own address: its App's secret from WS_A's own parameters (W5b), never the deployment's
+    monkeypatch.setattr(webhook_handler, 'app_webhook_secret',
+                        lambda app_id, workspace_id=None: APP_SECRET if (app_id, workspace_id) == (APP_ID, WS_A) else '')
     monkeypatch.setattr(webhook_handler, 'workspace_owns_app',
                         lambda ws, app_id: asked.append((ws, app_id)) or (ws, app_id) == (WS_A, APP_ID))
     return handler, sqs, asked
@@ -630,7 +635,7 @@ def test_an_unreadable_app_secret_is_the_bad_signatures_401_never_the_workspaces
     from github_issues.webhook import handler as webhook_handler
 
     handler, sqs, _asked = owned_app
-    monkeypatch.setattr(webhook_handler, 'app_webhook_secret', lambda _app_id: '')
+    monkeypatch.setattr(webhook_handler, 'app_webhook_secret', lambda _app_id, _workspace_id=None: '')
 
     assert _call(handler, _app_delivery(WS_A, APP_SECRET)) == BAD_SIGNATURE
     assert _call(handler, _app_delivery(WS_A, SECRET_A)) == BAD_SIGNATURE

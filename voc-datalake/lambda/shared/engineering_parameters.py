@@ -32,12 +32,12 @@ from shared.github_rest import GITHUB_NUMBER
 from shared.workspace_ids import is_workspace_id
 
 __all__ = [
-    'APP_PARAMETERS', 'app_parameter', 'app_parameter_under', 'credentials_workspace_id', 'scoped_name', 'scoped_prefix',
+    'app_parameter', 'app_parameter_under', 'credentials_workspace_id', 'scoped_name', 'scoped_prefix',
 ]
 
 #: The segment a workspace's credentials sit under, before its id: ``ws/<workspace id>/``.
 WORKSPACE_SEGMENT: Final = 'ws/'
-#: A GitHub App's parameters under the connections' path of its scope (connections.py ``APP_PARAMETERS``).
+#: A GitHub App's parameters under the connections' path of its scope.
 APP_PARAMETERS: Final = '_github-app/'
 #: An App's two parameters: its key and its webhook secret.
 _APP_LEAVES: Final = frozenset({'key', 'webhook'})
