@@ -46,6 +46,9 @@ export const DESIGN_SYSTEM_PARTITION = 'SETTINGS#design_system';
 /** A tenant workspace's design system partition, one workspace id (shared/company_context.py design_system_key). */
 export const WORKSPACE_DESIGN_SYSTEM_PARTITION = `WS#${WORKSPACE_ID_PATTERN}#${DESIGN_SYSTEM_PARTITION}`;
 export const MODEL_SETTINGS_PARTITION = 'SETTINGS#model';
+/** A workspace's AI-model picks, one workspace id (lambda/shared/model_config.py `picks_key`, 8.00.00): read by a call
+ *  attributed to that workspace. */
+export const WORKSPACE_MODEL_SETTINGS_PARTITION = `WS#${WORKSPACE_ID_PATTERN}#${MODEL_SETTINGS_PARTITION}`;
 /** A logo preview's and a reference's icon folder's names in a design prefix (the deployment's or a workspace's). */
 export const LOGO_PREVIEW_NAME = 'logo_preview_';
 export const DESIGN_ICONS_NAME = 'icons_';
@@ -104,8 +107,9 @@ function designCaptureRole(stack: cdk.Stack, props: DesignCaptureProps): iam.Rol
     resources: [aggregatesTable.tableArn],
     conditions: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [
       DESIGN_SYSTEM_PARTITION, WORKSPACE_DESIGN_SYSTEM_PARTITION, MODEL_SETTINGS_PARTITION, MODEL_DEFAULT_PARTITION,
-      // (the model check, read with the model settings: lambda/shared/model_config.py)
-      MODEL_CHECK_PARTITION] } },
+      // (the model check, read with the model settings: lambda/shared/model_config.py; a workspace's capture or
+      // render resolves its model in that workspace's picks, 8.00.00)
+      MODEL_CHECK_PARTITION, WORKSPACE_MODEL_SETTINGS_PARTITION] } },
   }));
   role.addToPolicy(new iam.PolicyStatement({
     sid: 'RecordDesignReferenceOutcome',

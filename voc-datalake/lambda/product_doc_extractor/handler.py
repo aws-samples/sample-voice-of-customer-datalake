@@ -322,8 +322,6 @@ MARK_READ_ATTRIBUTES = ('pk', 'sk', 'migrated_to')
 #: The refusal's count: an embedded-metric line (no powertools here), in the namespace every function's metrics use.
 DEPLOYMENT_MOVED_METRIC = 'ProductDocDeploymentMoved'
 METRICS_NAMESPACE = 'VoC'
-#: The reason a workspace's image upload fails with, shown to the user (the model picks are the deployment's yet).
-WORKSPACE_IMAGE_MESSAGE = "Images can't be described in a workspace yet. Upload the design as a .md or .txt file."
 
 # The statuses this handler may read from AND write over. `ready` and `failed`
 # are terminal and deliberately absent: see _update_doc for why writing over a
@@ -570,6 +568,18 @@ def _allowlisted(model_id, allowed: set) -> str | None:
     return None
 
 
+def _workspace_model_pk(workspace: str) -> str:
+    """A workspace's picks row, ``WS#{ws}#SETTINGS#model`` (shared/model_config.py ``picks_key``; the workspace id is the
+    key's, already matched by WORKSPACE_RAW_KEY_PATTERN and admitted by the project's claim)."""
+    return f'WS#{workspace}#{MODEL_SETTINGS_PK}'
+
+
+def _model_dict(pk: str) -> dict:
+    """``_model_row`` as a dict ({} for none, an unread row or one that is not an object)."""
+    item = _model_row(pk)
+    return item if isinstance(item, dict) else {}
+
+
 def _model_row(pk: str) -> object:
     """One model row of the aggregates table (``sk`` ``config``), or None; a failed read is logged, never raised."""
     try:
@@ -579,8 +589,8 @@ def _model_row(pk: str) -> object:
         return None
 
 
-def _resolve_model_id() -> str:
-    """The model id for the `documents` surface. Never raises.
+def _resolve_model_id(*, workspace: str | None) -> str:
+    """The model id for the `documents` surface, of the deployment or of ``workspace``. Never raises.
 
     Same precedence as shared/model_config.py::get_active_model_id:
     per-surface override > legacy global override > the deployment's default
@@ -589,34 +599,34 @@ def _resolve_model_id() -> str:
     item, read errors) resolves to DEFAULT_MODEL_ID, because a model lookup is
     not allowed to break extraction.
 
+    In a workspace (8.00.00, as shared/model_config.py for a call attributed to it) the picks are the workspace's
+    (``WS#{ws}#SETTINGS#model``: its documents pick, then its pick for all surfaces), and below them the deployment's
+    default (``deployment_floor``: the deployment's pick for all surfaces, then its pin); the deployment's per-surface
+    picks never apply there, nor another workspace's.
+
     No per-container cache, unlike shared/: this function handles one document
     per invocation rather than a hot inference loop, so its two get_items cost
     nothing worth caching, and a fresh read means a model just changed in
     Settings applies to the very next upload.
     """
     settings: dict = {}
-    pinned: dict = {}
+    floor: list[object] = []
     if AGGREGATES_TABLE:
         # Each row read on its own: a failed read of one keeps what the other answered, as in shared/model_config.py.
-        item = _model_row(MODEL_SETTINGS_PK)
-        if isinstance(item, dict):
-            settings = item
-        default_item = _model_row(MODEL_DEFAULT_PK)
-        if isinstance(default_item, dict):
-            pinned = default_item
+        deployment = _model_dict(MODEL_SETTINGS_PK)
+        pinned = _model_dict(MODEL_DEFAULT_PK).get('model_id')
+        if workspace is None:
+            settings, floor = deployment, [pinned]
+        else:
+            settings, floor = _model_dict(_workspace_model_pk(workspace)), [deployment.get('model_id'), pinned]
 
     allowed = _allowlist()
     surfaces = settings.get('surfaces')
-    if isinstance(surfaces, dict):
-        per_surface = _allowlisted(surfaces.get(MODEL_SURFACE), allowed)
-        if per_surface:
-            return per_surface
-    legacy_global = _allowlisted(settings.get('model_id'), allowed)
-    if legacy_global:
-        return legacy_global
-    deployment_default = _allowlisted(pinned.get('model_id'), allowed)
-    if deployment_default:
-        return deployment_default
+    per_surface = surfaces.get(MODEL_SURFACE) if isinstance(surfaces, dict) else None
+    for candidate in (per_surface, settings.get('model_id'), *floor):
+        chosen = _allowlisted(candidate, allowed)
+        if chosen:
+            return chosen
     return DEFAULT_MODEL_ID
 
 
@@ -1062,8 +1072,10 @@ def _extract_text(bucket: str, key: str) -> tuple[str, bytes]:
     return raw.decode('utf-8', errors='replace'), raw
 
 
-def _extract_image(bucket: str, key: str, content_type: str, actual_size: int) -> tuple[str, bytes]:
-    """Image upload: describe the design with Bedrock. Returns (text, utf-8 bytes)."""
+def _extract_image(bucket: str, key: str, content_type: str, actual_size: int, *,
+                   workspace: str | None) -> tuple[str, bytes]:
+    """Image upload: describe the design with Bedrock, with the model of the upload's scope (the deployment's, or
+    ``workspace``'s picks). Returns (text, utf-8 bytes)."""
     max_bytes = _int_env('MAX_IMAGE_BYTES')
     max_dimension = _int_env('MAX_IMAGE_DIMENSION_PX')
     if not max_bytes or not max_dimension:
@@ -1113,7 +1125,7 @@ def _extract_image(bucket: str, key: str, content_type: str, actual_size: int) -
         )
 
     image_bytes = _s3().get_object(Bucket=bucket, Key=key)['Body'].read()
-    model_id = _resolve_model_id()
+    model_id = _resolve_model_id(workspace=workspace)
     logger.info(f'Describing {detected} image {width}x{height} with {model_id}')
     # Raw converse with an image content block, copied from
     # lambda/jobs/persona_importer/handler.py. shared/converse.py is text-only —
@@ -1143,12 +1155,13 @@ def _extract_image(bucket: str, key: str, content_type: str, actual_size: int) -
 
 # ── Per-record processing ───────────────────────────────────────────────────
 
-def _extract_by_type(bucket: str, key: str, content_type: str, obj: dict) -> tuple[str, bytes]:
+def _extract_by_type(bucket: str, key: str, content_type: str, obj: dict, *,
+                     workspace: str | None) -> tuple[str, bytes]:
     """Dispatch on the upload's content type; ``_ExtractionError`` for any other."""
     if content_type in TEXT_CONTENT_TYPES:
         return _extract_text(bucket, key)
     if content_type in CONVERSE_IMAGE_FORMATS:
-        return _extract_image(bucket, key, content_type, int(obj.get('size') or 0))
+        return _extract_image(bucket, key, content_type, int(obj.get('size') or 0), workspace=workspace)
     raise _ExtractionError('This file type cannot be processed.')
 
 
@@ -1242,16 +1255,12 @@ def _process_workspace_upload(key: str, bucket: str, obj: dict) -> None:
         _log_context.clear()
 
 
-def _workspace_may_extract(project_id: str, doc_id: str, doc: dict, key: str, workspace: str) -> bool:
-    """A workspace record's own checks, before the `extracting` write: False (and handled) when the record names
-    another object (refused, nothing written) or is an image (marked failed in its workspace with
-    WORKSPACE_IMAGE_MESSAGE, no model setting read: never left `pending` for the stall check to advise an upload
-    again)."""
+def _workspace_may_extract(doc: dict, key: str) -> bool:
+    """A workspace record's own check, before the `extracting` write: False (refused, nothing written) when the record
+    names another object. An image is described like the deployment's, with the workspace's own model picks
+    (``_resolve_model_id``, 8.00.00)."""
     if doc.get('s3_raw_key') != key:
         _refuse('raw_key_mismatch')
-        return False
-    if str(doc.get('content_type')) in CONVERSE_IMAGE_FORMATS:
-        _mark_failed(project_id, doc_id, WORKSPACE_IMAGE_MESSAGE, workspace=workspace)
         return False
     return True
 
@@ -1276,9 +1285,9 @@ def _extract_document(project_id: str, doc_id: str, bucket: str, key: str, obj: 
     read and write is that workspace's, and three more checks hold: the record must
     name this very object (`s3_raw_key`), the `extracting` write must land, and the
     workspace must still be active just before the text is put; each refuses with
-    nothing more written. An image is marked failed there, with WORKSPACE_IMAGE_MESSAGE:
-    describing it reads the model picks (`SETTINGS#model`), which are not per
-    workspace yet, and this function never falls back to the deployment's."""
+    nothing more written. An image is described with the workspace's own model
+    picks (`WS#{ws}#SETTINGS#model`, over the deployment's default), never the
+    deployment's per-surface picks."""
     doc = _get_doc(project_id, doc_id, workspace=workspace)
     if not doc:
         # Deleted mid-flight, or an object nobody registered. Nothing to update.
@@ -1294,7 +1303,7 @@ def _extract_document(project_id: str, doc_id: str, bucket: str, key: str, obj: 
 
     # A missing type reads as 'None', which no branch accepts, like any other.
     content_type = str(doc.get('content_type'))
-    if workspace is not None and not _workspace_may_extract(project_id, doc_id, doc, key, workspace):
+    if workspace is not None and not _workspace_may_extract(doc, key):
         return
 
     # Before the S3 reads and the Bedrock call, not after: the whole value of the
@@ -1305,7 +1314,7 @@ def _extract_document(project_id: str, doc_id: str, bucket: str, key: str, obj: 
         return
 
     try:
-        text, payload = _extract_by_type(bucket, key, content_type, obj)
+        text, payload = _extract_by_type(bucket, key, content_type, obj, workspace=workspace)
     except _ExtractionError as e:
         _mark_failed(project_id, doc_id, str(e), workspace=workspace)
         return

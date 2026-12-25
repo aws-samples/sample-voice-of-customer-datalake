@@ -120,7 +120,8 @@ def _people_views(table: Any, person_ids: list[str], workspace: WorkspaceScope |
 def get_settings():
     """The scope's settings: a workspace's own row for any of its members (the one 404 for anyone else), else the
     deployment's for any signed-in user."""
-    workspace = optional_scope(request_workspace(_event(), FAILED_PARTICIPANTS_WORKSPACE))
+    context = request_workspace(_event(), FAILED_PARTICIPANTS_WORKSPACE)
+    workspace = optional_scope(context)
     frontend = engagement_config.frontend_url()
     return {
         'settings': _settings(_table(), workspace),

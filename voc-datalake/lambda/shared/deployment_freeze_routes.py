@@ -179,14 +179,11 @@ EXEMPT: Final[dict[str, dict[str, Exemption]]] = {
 _ENGINEERING: Final = ('the engineering agents\' rows, runs, connections and GitHub Apps are the deployment\'s while '
                        'their scope is default, and their routes read no header outside settings and setup; from M3\'s '
                        'step 7 deploy they are the default workspace\'s (3g3-c slice 3: opened_in)')
-_SHARED_STORES: Final = ("the participants and their asks act on the deployment's rows here until their routes honour "
-                         'the header (split per workspace since 8.00.00; their own stream moves them)')
 #: The feedback boards act in the request's workspace since 7.455.00 (B2a), the insights' enrichment since 7.493.00
-#: (B2b-2), and a new request and a +1 since 7.557.00 (the owner's F3 (a));
-#: lambda/api/test/test_freeze_route_inventory.py lists those routes as honouring the header. Promote is still the
-#: deployment's alone.
-_DEPLOYMENTS_REQUESTS: Final = ("Promote reads the deployment's requests only (B2b-4: refuse_in_workspace, a public "
-                                "board page's header too): the deployment's alone")
+#: (B2b-2), a new request and a +1 since 7.557.00 (the owner's F3 (a)), and Promote since 8.00.00 (its list and its
+#: project the board's own workspace's); the participants and their asks are split per workspace since 8.00.00 too
+#: (shared/participants_access.py ``participants_scope``): lambda/api/test/test_freeze_route_inventory.py lists all
+#: of them as honouring the header.
 
 DEPLOYMENT_EVEN_WITH_A_HEADER: Final[dict[str, tuple[str, frozenset[str]]]] = {
     'agents_handler.py': (
@@ -239,28 +236,14 @@ DEPLOYMENT_EVEN_WITH_A_HEADER: Final[dict[str, tuple[str, frozenset[str]]]] = {
         'POST /agents/engineering/token-connections', 'PUT /agents/engineering/connections/<connection_id>/token',
     })),
     'settings_handler.py': (
-        ("the deployment's model choice, its model check and category generation, and a person's own brief and "
-         'onboarding rows: no workspace scope'), frozenset({
-            'PUT /settings/model', 'POST /settings/model/check', 'POST /settings/categories/generate', 'PUT /settings/my-briefing',
+        ("the deployment's model check and category generation, and a person's own brief and onboarding rows: no "
+         "workspace scope (the model picks honour the header since 8.00.00: a workspace's own)"), frozenset({
+            'POST /settings/model/check', 'POST /settings/categories/generate', 'PUT /settings/my-briefing',
             'POST /settings/my-briefing/refresh', 'PUT /settings/my-briefing/cards', 'PUT /settings/my-onboarding',
         })),
     'scrapers_handler.py': (
         "the URL analysis is an assist job of the deployment's (its workspace is None)",
         frozenset({'POST /scrapers/analyze-url'})),
-    'participants_routes.py': (_SHARED_STORES, frozenset({
-        'PUT /participants/settings', 'POST /participants/lists', 'PUT /participants/lists/<list_id>',
-        'DELETE /participants/lists/<list_id>', 'POST /participants/lists/<list_id>/members',
-        'DELETE /participants/lists/<list_id>/members/<person_id>', 'POST /participants/people',
-        'PUT /participants/people/<person_id>', 'DELETE /participants/people/<person_id>',
-    })),
-    'participants_ask_routes.py': (_SHARED_STORES, frozenset({
-        'POST /participants/projects/<project_id>', 'DELETE /participants/projects/<project_id>/lists/<list_id>',
-        'DELETE /participants/projects/<project_id>/people/<person_id>', 'POST /participants/asks',
-        'POST /participants/asks/<ask_id>/cancel', 'DELETE /participants/asks/<ask_id>',
-    })),
-    'feature_requests_routes.py': (_DEPLOYMENTS_REQUESTS, frozenset({
-        'POST /feature-requests/<request_id>/promote',
-    })),
     'users_handler.py': (
         ("the deployment's people (the member pass copies their groups, accounts and attributes): a new user, an "
          'edit, a group change (a promotion and a demotion alike: the verify counts people per role, so a swap would '
@@ -350,25 +333,25 @@ def _place(reason: str, table: str, family: str, *routes: str, flow: str = '', r
 
 _AGG: Final = 'voc-aggregates'
 _PARTICIPANTS: Final = 'voc-participants'
-_SPLIT_LATER: Final = ("the participants and their asks are split per workspace since 8.00.00; the deployment's own rows "
-                       'stay in place at the move (the migration does not place them yet)')
-_BRIEFS: Final = ("a person's brief rows (BRIEF#, BRIEFSUB), deployment-only until S10 places them (question 12, "
-                  "decided 2026-12-10: shared)")
+_SPLIT_LATER: Final = ("the participants and their asks are split per workspace since 8.00.00: a request naming a "
+                       "workspace acts on that workspace's rows, one naming none on the deployment's own, which the "
+                       'deployment keeps at the move')
+_BRIEFS: Final = ("a person's brief rows, the request's workspace's own (WS#{ws}#BRIEF, 8.00.00, 3h-S10; question 12: "
+                  "the deployment's are copied into default by the move's briefs step)")
 #: Owners of the routes this slice leaves moved even with a header (decided 2026-12-10 22:29).
 _ENGINEERING_OWNER: Final = '3g3-c'
 
 #: The governed write routes the deployment keeps after the move: they go on with or without a header.
 SHARED_AFTER_THE_MOVE: Final[dict[str, dict[str, Placement]]] = {
     'settings_handler.py': {
-        **_place("the deployment's model choice", _AGG, 'deployment_settings', 'PUT /settings/model'),
+        **_place("the deployment's model choice (named no workspace; a workspace's own picks honour its header)", _AGG,
+                 'deployment_settings', 'PUT /settings/model'),
         **_place("which models the deployment's account can call (its check, and an admin's ask audited)", _AGG,
                  'deployment_settings', 'POST /settings/model/check'),
         **_place('an assist job of the deployment (it expires)', 'voc-jobs', 'jobs',
                  'POST /settings/categories/generate'),
         **_place("a person's onboarding checklist, theirs in every scope", _AGG, 'person_preferences',
                  'PUT /settings/my-onboarding'),
-        **_place(_BRIEFS, _AGG, 'briefs', 'PUT /settings/my-briefing', 'POST /settings/my-briefing/refresh',
-                 'PUT /settings/my-briefing/cards'),
         **_place("the deployment's erasure by email, kept as its job record, which reaches default's copies too; by "
                  'any other field the route refuses it after the move (settings_handler.py '
                  '_refuse_a_deployment_erasure_past_the_move)', _AGG, 'jobs_records', 'POST /settings/erasure'),
@@ -441,8 +424,6 @@ _ENGINEERING_MOVED: Final = ("the engineering agents' rows under their literal s
 _ENGINEERING_SETUP: Final = ("a GitHub App's single-use setup state (CONNECTIONS#default#SETUP, it expires), the first "
                              "step of the engineering agents' moved connect flow, refused with it")
 #: The sentences of ``moved_into_default`` (shared/deployment_freeze.py), by group: what is true and what to do.
-REQUESTS_MOVED_MESSAGE: Final = ('This deployment has moved into its default workspace, and Promote is not open '
-                                 'there yet: it comes back in a later release.')
 MEMBERS_MOVED_MESSAGE: Final = ('This deployment has moved into its default workspace: add people and change their '
                                 "roles in the workspace's Members settings.")
 ENGINEERING_MOVED_MESSAGE: Final = ('This deployment has moved into its default workspace, and the engineering agents '
@@ -455,11 +436,6 @@ ENGINEERING_IN_DEFAULT_MESSAGE: Final = ('This deployment has moved into its def
 #: The governed write routes refused after the move whatever the header says (409 ``moved_into_default``): their
 #: rows moved into default and the route ignores the header. A subset of ``DEPLOYMENT_EVEN_WITH_A_HEADER``.
 MOVED_EVEN_WITH_A_HEADER: Final[dict[str, dict[str, Placement]]] = {
-    'feature_requests_routes.py': _place(
-        "Promote acts on the deployment's requests, which moved into default (until B2b-4 lets a workspace "
-        "promote; a new request and a +1 act in the header's workspace since 7.557.00, F3 (a))",
-        'voc-feature-requests', 'feedback_boards', 'POST /feature-requests/<request_id>/promote',
-        message=REQUESTS_MOVED_MESSAGE),
     'users_handler.py': _place("a new user or a group change: default's members are its own now (its members page)",
                                OUTSIDE, 'members', 'POST /users', 'PUT /users/<username>/group',
                                message=MEMBERS_MOVED_MESSAGE),
@@ -516,11 +492,13 @@ MOVED_EVEN_WITH_A_HEADER: Final[dict[str, dict[str, Placement]]] = {
 #: The routes the freeze refuses whatever the header says (``DEPLOYMENT_EVEN_WITH_A_HEADER``) that after the move are
 #: moved with the header honoured: refused naming no workspace (409 ``workspace_required``), going on with one.
 MOVED_HONOURING_THE_HEADER: Final[dict[str, dict[str, Placement]]] = {
+    'settings_handler.py': _place(_BRIEFS, _AGG, 'briefs', 'PUT /settings/my-briefing',
+                                  'POST /settings/my-briefing/refresh', 'PUT /settings/my-briefing/cards'),
     'agents_handler.py': _place(
         "a new plan reads the header (_approval_workspace); its rows are kept, and its agents steps run "
         "default's agents: once moved the plan-step Lambda sends the plan's own workspace as the header "
-        "(internal-api.ts deploymentScoped, the route split's slice D), so a plan made with a header runs its "
-        'agents steps in default', 'voc-agents', 'plans', 'POST /agents/plans', flow='agents'),
+        "(internal-api.ts, every call names the run's workspace since 8.00.00), so a plan made with a header "
+        'runs its agents steps in default', 'voc-agents', 'plans', 'POST /agents/plans', flow='agents'),
 }
 
 _SHARED_KEYS: Final = frozenset(route for routes in SHARED_AFTER_THE_MOVE.values() for route in routes)

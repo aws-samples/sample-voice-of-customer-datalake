@@ -286,8 +286,7 @@ LITERAL_NONE: Final[dict[str, int]] = {
     # workspace until the design objects move (`DESIGN_OBJECT_ROUTES`).
     # -6 (company context per workspace, part 2a): the design references' reads and their two key builders take the
     # request's scope (the logo, the references' create, refresh, archive, apply and "Use this logo", the worker's
-    # read). What stays: the categories' generate assist and its job's read (its start, `owner_pk` and `get`).
-    'lambda/api/settings_handler.py': 3,
+    # read). 8.00.00: the categories' generate assist and its job's read take the request's scope too: none left.
     # lambda/api/users_handler.py: -1, to none (category access per workspace, 7.456.00): a grant is checked against
     # the categories of the workspace it is set in (`_access_workspace`), so none names the deployment by a literal.
     'lambda/api/verification_fixture_provider.py': 7,
@@ -336,13 +335,9 @@ LITERAL_NONE: Final[dict[str, int]] = {
     # its project's META checked in the scope.)
     # (lambda/shared/feature_requests_routes.py and feature_requests_promote.py: none since 8.00.00, the promote acts in
     # the board's workspace: its project gate, settings, requesters list, upserts, membership and link take its scope.)
-    # +3 (7.558.00): ``link_while_live``'s puts (the row and its list's or person's ``project_ids``) and take-backs
-    # of the deployment's links (every link route's are). -2 (8.00.00, participants per workspace): they take the
-    # scope (``link_while_project_stands``); the board promote's wrapper (``link_while_live``) names the deployment.
-    'lambda/shared/participants_lists.py': 1,
-    # +1 (8.00.00): ``deployment_project_stands``, the board promote's read of the deployment project
-    # (``project_stands`` takes the scope).
-    'lambda/shared/engagement_identity.py': 1,
+    # (shared/participants_lists.py: +3 in 7.558.00, the deployment's link puts and take-backs; none since 8.00.00, they
+    # take the scope, ``link_while_project_stands``, and the board promote's wrapper is gone. shared/
+    # engagement_identity.py: none since 8.00.00, ``project_stands`` takes the scope and its deployment wrapper is gone.)
     # 3h-S9 (7.268.00): a credential's pin. The mint's and the consent's marked Nones moved here (each -1 in
     # api/mcp_tokens_handler.py and shared/mcp_oauth_consent_routes.py, now 0). By design: a credential made outside
     # any workspace pins a deployment project, and a refused pin's project that lives in the deployment is checked
@@ -354,10 +349,8 @@ LITERAL_NONE: Final[dict[str, int]] = {
     # (3h-S3c part 5: persona_copy_routes.py's 7 left: the promote, the sources, the counts and the copies take the
     # request's scope.)
     # (3h-S8, part 5: the live count's 2 left: it reads the request's scope's feedback window.)
-    # -2 +1 (3h-S3c, 7.121.00): the persona's and the META's keys take the workspace; a focus group's lineage check
-    # (`visible_ids`) names the deployment, its save refused in a workspace (api/projects.py
-    # FOCUS_GROUPS_NOT_PER_WORKSPACE).
-    'lambda/shared/persona_grounding.py': 1,
+    # (3h-S3c, 7.121.00: the persona's and the META's keys take the workspace; 8.00.00: the focus group's lineage
+    # check, `visible_ids`, takes the save's scope too, so persona_grounding.py's last literal left.)
     # (3h-S3c, the Validate step: project_validation.py 2, project_validation_routes.py 9 and validation_documents.py
     # 2 left: every call takes the request's or the job's scope.)
     'lambda/shared/project_writes.py': 1,

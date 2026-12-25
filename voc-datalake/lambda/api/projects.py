@@ -3515,8 +3515,6 @@ def _visible_feedback(category_scope: dict | None,
         projects_table=projects_table, feedback_table=feedback_table,
         scope=category_access.scope_from_config(category_scope) or category_access.UNRESTRICTED,
     )
-    if workspace is None:
-        return lambda ids: persona_grounding.visible_ids(reader, ids)
     return lambda ids: persona_grounding.visible_ids(reader, ids, workspace=workspace)
 
 

@@ -199,7 +199,7 @@ class TestThePack:
         projects.put_item(Item=_persona(evidence_feedback_ids=['cited1', 'app_cited']))
         reader = _reader(tables)
         ids = _ids(_pack(tables))
-        assert ['app_cited' in ids, 'app_fresh' in ids, grounding.visible_ids(reader, ['cited1', 'app_cited'])] == [
+        assert ['app_cited' in ids, 'app_fresh' in ids, grounding.visible_ids(reader, ['cited1', 'app_cited'], workspace=None)] == [
             False, False, ['cited1']]
 
     def test_no_micro_feedback_is_counted_fresh_or_added_by_a_refresh(self, tables):
@@ -388,7 +388,8 @@ class TestRefresh:
 class TestVisibleIds:
     def test_keeps_only_ids_the_person_may_see_in_order_once(self, tables):
         no_app_store = CategoryScope(all=False, categories_all=True, source_deny=frozenset({'app_store'}))
-        assert grounding.visible_ids(_reader(tables, no_app_store), ['fresh_late', 'fresh_app', 'gone', 'fresh_late']) \
+        assert grounding.visible_ids(_reader(tables, no_app_store), ['fresh_late', 'fresh_app', 'gone', 'fresh_late'],
+                                      workspace=None) \
             == ['fresh_late']
 
 

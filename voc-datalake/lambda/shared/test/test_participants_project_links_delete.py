@@ -21,7 +21,7 @@ from shared.participants_lists import (
     PROJECT_LINKS_READ,
     delete_project_links,
     link,
-    link_while_live,
+    link_while_project_stands,
     project_links,
 )
 from shared.project_keys import project_pk
@@ -160,11 +160,11 @@ def test_every_request_fits_the_grant(scope):
 
 def test_a_link_put_after_the_delete_began_is_taken_back(table):
     """The delete reads the links after its fence; a writer whose gate passed before it reads the project again after
-    its puts (``link_while_live``) and takes them back, list's and person's ``project_ids`` too."""
+    its puts (``link_while_project_stands``) and takes them back, list's and person's ``project_ids`` too."""
     targets = [('LIST', LIST_ID), ('PERSON', PERSON_ID)]
     assert delete_project_links(table, PROJECT, workspace=None) == 2
 
-    assert link_while_live(table, PROJECT, targets, 'sub-ada', stands=lambda: False) is False
+    assert link_while_project_stands(table, PROJECT, targets, 'sub-ada', stands=lambda: False, workspace=None) is False
 
     assert project_links(table, PROJECT, workspace=None) == ([], [])
     assert _projects_of(table, list_key(LIST_ID, workspace=None)) == {OTHER}
@@ -178,7 +178,7 @@ def test_a_link_to_a_standing_project_stays_and_the_check_comes_after_the_puts(t
         seen.append(project_links(table, 'proj_new', workspace=None))
         return True
 
-    assert link_while_live(table, 'proj_new', [('LIST', LIST_ID)], 'sub-ada', stands=stands) is True
+    assert link_while_project_stands(table, 'proj_new', [('LIST', LIST_ID)], 'sub-ada', stands=stands, workspace=None) is True
 
     assert seen == [([LIST_ID], [])]
     assert project_links(table, 'proj_new', workspace=None) == ([LIST_ID], [])
@@ -191,7 +191,7 @@ def test_a_link_to_a_standing_project_stays_and_the_check_comes_after_the_puts(t
     (None, False),
 ], ids=['live', 'fenced', 'deleted', 'no-meta'])
 def test_the_writers_read_again_whether_the_project_stands(meta, stands):
-    """``deployment_project_stands``: the project's ``META`` read strongly consistent; its delete's fence, its
+    """``project_stands`` (the deployment's scope): the project's ``META`` read strongly consistent; its delete's fence, its
     tombstone or no row means the links just put are taken back."""
     from shared import engagement_identity
     from shared.project_writes import project_meta_key
@@ -202,7 +202,7 @@ def test_the_writers_read_again_whether_the_project_stands(meta, stands):
         if meta is not None:
             projects.put_item(Item={**project_meta_key(PROJECT, workspace=None), 'project_id': PROJECT, **meta})
         with patch.object(engagement_identity, 'get_projects_table', return_value=projects):
-            assert engagement_identity.deployment_project_stands(PROJECT) is stands
+            assert engagement_identity.project_stands(PROJECT, workspace=None) is stands
 
 
 class _Recording:
@@ -239,8 +239,8 @@ def test_a_failed_check_takes_back_only_the_links_this_call_made(table):
         raise RuntimeError('the read failed')
 
     with pytest.raises(RuntimeError, match='the read failed'):
-        link_while_live(table, PROJECT, [('LIST', LIST_ID), ('PERSON', 'per_ffffffffffffffff')], 'sub-ada',
-                        stands=stands)
+        link_while_project_stands(table, PROJECT, [('LIST', LIST_ID), ('PERSON', 'per_ffffffffffffffff')], 'sub-ada',
+                        stands=stands, workspace=None)
 
     assert project_links(table, PROJECT, workspace=None) == ([LIST_ID], [PERSON_ID])
     assert _projects_of(table, list_key(LIST_ID, workspace=None)) == {PROJECT, OTHER}
@@ -250,8 +250,8 @@ def test_a_put_that_fails_part_way_takes_back_the_links_already_put(table):
     recording = _Recording(table, fail_on_put=1)
 
     with pytest.raises(RuntimeError, match='put failed'):
-        link_while_live(recording, 'proj_new', [('LIST', LIST_ID), ('PERSON', PERSON_ID)], 'sub-ada',
-                        stands=lambda: True)
+        link_while_project_stands(recording, 'proj_new', [('LIST', LIST_ID), ('PERSON', PERSON_ID)], 'sub-ada',
+                        stands=lambda: True, workspace=None)
 
     assert project_links(table, 'proj_new', workspace=None) == ([], [])
     assert 'proj_new' not in _projects_of(table, list_key(LIST_ID, workspace=None))
@@ -261,7 +261,7 @@ def test_a_take_back_goes_in_the_deletes_order(table):
     """``project_ids`` first, then the link: a stop between them leaves the link, which a rerun reads again."""
     recording = _Recording(table)
 
-    assert link_while_live(recording, 'proj_new', [('LIST', LIST_ID)], 'sub-ada', stands=lambda: False) is False
+    assert link_while_project_stands(recording, 'proj_new', [('LIST', LIST_ID)], 'sub-ada', stands=lambda: False, workspace=None) is False
 
     assert recording.writes == ['put', 'update', 'update', 'delete']
 
@@ -275,7 +275,7 @@ def test_a_link_the_delete_removed_and_this_call_put_again_counts_as_created(tab
         raise RuntimeError('the read failed')
 
     with pytest.raises(RuntimeError, match='the read failed'):
-        link_while_live(table, PROJECT, [('LIST', LIST_ID)], 'sub-ada', stands=stands)
+        link_while_project_stands(table, PROJECT, [('LIST', LIST_ID)], 'sub-ada', stands=stands, workspace=None)
 
     assert project_links(table, PROJECT, workspace=None) == ([], [])
     assert _projects_of(table, list_key(LIST_ID, workspace=None)) == {OTHER}
@@ -294,7 +294,7 @@ def test_a_take_back_that_fails_does_not_stop_the_others(table):
     recording = _FirstTakeBackFails(table)
 
     with pytest.raises(RuntimeError, match='take-back failed'):
-        link_while_live(recording, 'proj_new', [('LIST', LIST_ID), ('PERSON', PERSON_ID)], 'sub-ada',
-                        stands=lambda: False)
+        link_while_project_stands(recording, 'proj_new', [('LIST', LIST_ID), ('PERSON', PERSON_ID)], 'sub-ada',
+                        stands=lambda: False, workspace=None)
 
     assert project_links(table, 'proj_new', workspace=None) == ([LIST_ID], [])

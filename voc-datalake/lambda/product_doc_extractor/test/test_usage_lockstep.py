@@ -62,7 +62,7 @@ def test_the_image_extraction_logs_one_line_with_the_scoped_model_id(wire, monke
         'output': {'message': {'content': [{'text': 'A fictional storefront design'}]}},
         'usage': {'inputTokens': 1500, 'outputTokens': 80, 'totalTokens': 1580}}
     with patch.object(extractor, 'logger') as log:
-        text, _ = extractor._extract_image('example-bucket', 'raw/doc.png', 'image/png', len(body))
+        text, _ = extractor._extract_image('example-bucket', 'raw/doc.png', 'image/png', len(body), workspace=None)
     assert text == 'A fictional storefront design'
     sent = mocks['bedrock'].converse.call_args.kwargs['modelId']
     lines = [c for c in log.info.call_args_list if c.args == ('bedrock_usage',)]
@@ -79,7 +79,7 @@ def test_a_usage_line_that_raises_never_fails_the_extraction(wire):
     wire(body=body, model_text='A fictional storefront design')
     with patch.object(extractor, '_usage_fields', side_effect=RuntimeError('boom')), \
             patch.object(extractor, 'logger') as log:
-        text, _ = extractor._extract_image('example-bucket', 'raw/doc.png', 'image/png', len(body))
+        text, _ = extractor._extract_image('example-bucket', 'raw/doc.png', 'image/png', len(body), workspace=None)
     assert text == 'A fictional storefront design'
     assert log.warning.call_args.kwargs['extra'] == {'operation': 'Converse', 'reason': 'RuntimeError'}
 

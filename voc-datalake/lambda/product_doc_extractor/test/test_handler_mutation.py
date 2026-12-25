@@ -220,7 +220,7 @@ class TestTheKeysThatAreRead:
         wire()
         aggregates = _mock_table(extractor, TEST_AGGREGATES_TABLE)
 
-        extractor._resolve_model_id()
+        extractor._resolve_model_id(workspace=None)
 
         # The picks, then the deployment's default (pinned at deploy). This Lambda resolves its own model and calls
         # Bedrock itself: it reads no model check (S2a's Known gaps).
@@ -290,7 +290,7 @@ class TestTheAllowlistIsReadQuietly:
     def test_a_failed_settings_read_says_so(self, extractor, wire, caplog):
         wire(settings_error=RuntimeError('boom'))
 
-        extractor._resolve_model_id()
+        extractor._resolve_model_id(workspace=None)
 
         # One line per failed read: the picks' row and the deployment default's.
         assert _messages(caplog) == ['Model settings lookup failed; using default: boom'] * 2

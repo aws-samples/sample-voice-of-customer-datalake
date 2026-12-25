@@ -277,8 +277,8 @@ def test_a_base_only_the_deployments_project_holds_fails_the_workspace_build_bef
 def test_a_workspaces_build_reads_its_own_visuals_never_the_deployments(build, monkeypatch):
     """A selected visual under the same doc id in A's project and the deployment's project of A's id: the brief is
     A's description, never the deployment's (api/product_context.py ``build_visual_brief_block`` reads A's source rows
-    and their extracted text, A's under ``ws/{ws}/``; red with its rows read in the deployment's project). A guard for
-    later: a workspace's image upload is refused today (``WORKSPACE_IMAGE_MESSAGE``), so no live flow writes A's row."""
+    and their extracted text, A's under ``ws/{ws}/``; red with its rows read in the deployment's project). Since
+    8.00.00 a workspace's image upload is described with its own model picks, so a live flow writes A's row."""
     from api import product_context
 
     world, _lookups, model = build

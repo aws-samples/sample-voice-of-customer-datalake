@@ -45,15 +45,16 @@ from typing import Any, Final
 
 from shared import deployment_freeze
 from shared.deployment_freeze import WORKSPACE_REQUIRED_CODE
-from shared.exceptions import AuthorizationError
+from shared.exceptions import AuthorizationError, ValidationError
 from shared.project_access import WorkspaceMembership
 from shared.request_workspace import current_members, current_role, request_workspace
 from shared.workspace import WORKSPACE_FAULT, WorkspaceContext, membership_of
+from shared.workspace_ids import DEFAULT_WORKSPACE_SLUG
 from shared.ws_repo import WorkspaceScope, scope_of
 
-__all__ = ['DEPLOYMENT', 'NOT_PER_WORKSPACE_YET_CODE', 'SCOPE_CONTEXT_KEY', 'WORKSPACE_REQUIRED_CODE', 'ProjectScope',
-           'held_scope', 'is_workspace_member', 'project_scope',
-           'refuse_deployment_write_in_workspace', 'workspace_members', 'workspace_role']
+__all__ = ['DEPLOYMENT', 'NOT_PER_WORKSPACE_YET_CODE', 'PROJECTS_IN_DEPLOYMENT_CODE', 'SCOPE_CONTEXT_KEY',
+           'WORKSPACE_REQUIRED_CODE', 'ProjectScope', 'held_scope', 'is_workspace_member', 'project_scope',
+           'refuse_project_create_elsewhere', 'workspace_members', 'workspace_role']
 
 #: The 409's code of a route not per workspace yet, asked in a workspace (3h-S12a-1): the projects routes'
 #: (api/projects_handler.py) and the engineering agents' (shared/engineering_workspace.py).
@@ -81,6 +82,17 @@ RESOLVE: bool = resolve_switch(os.environ)
 #: Its code is the route split's (shared/deployment_freeze.py ``WORKSPACE_REQUIRED_CODE``, its one home: this module
 #: imports that one, never the other way).
 WORKSPACE_REQUIRED: Final = 'Projects are kept in workspaces on this deployment: open a workspace first.'
+
+#: The 400 of a project create naming a workspace other than default while the projects' switch is off (an existing
+#: deployment before its migration, ``refuse_project_create_elsewhere``): the project would land in the deployment's
+#: rows. LOCKSTEP with the web app's copy of the code (its refusal sentence).
+PROJECTS_IN_DEPLOYMENT: Final = ("Projects are this deployment's until it moves into its default workspace: create this "
+                                 'project outside a workspace or in the default workspace.')
+#: The same refusal once the deployment has moved (a mark row and no freeze) with the switch still off: no workspace
+#: may make one until an administrator finishes the cut-over.
+PROJECTS_IN_DEPLOYMENT_MOVED: Final = ("This deployment's projects are moving into its default workspace: new projects "
+                                       'open once the move is finished. Ask your administrator.')
+PROJECTS_IN_DEPLOYMENT_CODE: Final = 'projects_in_deployment'
 
 
 @dataclass(frozen=True)
@@ -124,14 +136,28 @@ def project_scope(event: Mapping[str, Any], *, fresh: bool) -> ProjectScope:
     return ProjectScope(workspace=scope_of(context), membership=membership_of(context), context=context)
 
 
-def refuse_deployment_write_in_workspace(event: Mapping[str, Any]) -> None:
-    """Nothing: kept only until its last callers are gone (shared/participants_routes.py,
-    shared/participants_ask_routes.py, shared/feature_requests_routes.py and api/projects_handler.py remove their
-    calls in 8.00.00), then deleted. It refused a write to the deployment's shared stores made from a workspace; since
-    8.00.00 those stores (the participants, a board request's Promote, the automations, the morning brief) are split
-    per workspace on every deployment, so a request that names a workspace reads and writes that workspace's rows and
-    one that names none the deployment's, and nothing is refused for sharing."""
-    del event
+def refuse_project_create_elsewhere(event: Mapping[str, Any]) -> None:
+    """Refuse (400 ``PROJECTS_IN_DEPLOYMENT_CODE``) a project create that names a workspace while the projects' switch
+    is off (``RESOLVE``: an existing deployment before its migration), unless that workspace is default before the
+    move: with the switch off every project is the deployment's, so one made from another workspace would land in the
+    deployment's rows without its maker knowing (TENETS.md tenets 3 and 4: the server refuses it, not only the web
+    app). Nothing with the switch on (the seam acts in the workspace) or for a request that names no workspace.
+
+    The workspace is resolved as the request names it (the one 404 for one the caller may not enter). Default (its
+    slug) goes on before the move, its projects being the deployment's as before; once moved (a mark row and no
+    freeze) it is refused too (``PROJECTS_IN_DEPLOYMENT_MOVED``: the rows moved, the switch is not on yet), and a move
+    that cannot be told answers the freeze's retryable 503 (``refuse_while_the_move_is_unknown``), never a guess."""
+    if RESOLVE:
+        return
+    context = request_workspace(dict(event), WORKSPACE_FAULT, elevate=False)
+    if context is None:
+        return
+    if context.slug != DEFAULT_WORKSPACE_SLUG:
+        raise ValidationError(PROJECTS_IN_DEPLOYMENT, code=PROJECTS_IN_DEPLOYMENT_CODE)
+    state = deployment_freeze.move_state()
+    deployment_freeze.refuse_while_the_move_is_unknown(state)
+    if state is not None and state.moved is True:
+        raise ValidationError(PROJECTS_IN_DEPLOYMENT_MOVED, code=PROJECTS_IN_DEPLOYMENT_CODE)
 
 
 def held_scope(context: Mapping[str, Any]) -> ProjectScope:

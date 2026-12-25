@@ -44,6 +44,8 @@ LAMBDA_ROOT = Path(__file__).resolve().parents[2]
 ATTRIBUTING_FUNCTIONS = {
     ('shared/workspace.py', 'resolve_workspace'),
     ('shared/ws_repo.py', 'message_scope'),
+    # 8.00.00: a project job's, an agent run's or an assist worker's event (its calls resolve models in its scope).
+    ('shared/ws_repo.py', 'event_scope'),
     ('shared/request_workspace.py', 'request_workspace'),
     # 7.84.00: a deployment-wide erasure's or retention window's step inside one workspace, for that step only
     # (``attributed``, which resets to what it was).

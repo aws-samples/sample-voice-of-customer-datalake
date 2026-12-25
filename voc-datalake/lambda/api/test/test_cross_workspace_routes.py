@@ -117,7 +117,9 @@ RESOLVER_MODULE = 'shared.workspace'
 RESOLVERS: dict[str, str] = {RESOLVER: RESOLVER_MODULE, 'request_workspace': 'shared.request_workspace',
                              'pinned_context': 'shared.mcp_workspace_pin',
                              'request_board_scope': 'shared.feature_boards_access',
-                             'require_board_scope_admin': 'shared.feature_boards_access'}
+                             'require_board_scope_admin': 'shared.feature_boards_access',
+                             'participants_scope': 'shared.participants_access',
+                             'require_participants_reader': 'shared.participants_access'}
 #: The data path's resolver object (cross_workspace_closure.py ``INSTANCE_RESOLVER``, shared/workspace_request.py
 #: ``RequestWorkspace``): a module-level instance of it, bound once (``_workspace = RequestWorkspace(...)``), resolves
 #: first through ``<instance>.context(event)`` and ``<instance>.scope(event)`` (``INSTANCE_RESOLVER_METHODS``;
@@ -610,12 +612,11 @@ def test_a_scoped_only_helper_never_resolves_for_the_routes_it_hides():
     from types import SimpleNamespace
     from unittest.mock import patch
 
-    from cross_workspace_switch_on_tables import NOT_BUILT
-
     from shared import engineering_workspace, project_request_scope
 
     assert set(SCOPED_ONLY) == {('shared.engineering_workspace', 'request_engineering_workspace')}
-    plans = sorted(route.split(' ', 1)[1] for file, route in NOT_BUILT if file == 'agents_handler.py'
+    # (the plans routes, from the API's own routes: per workspace since 8.00.00, they left NOT_BUILT)
+    plans = sorted(route.split(' ', 1)[1] for file, route in inventory() if file == 'agents_handler.py'
                    and route.split(' ', 1)[1].startswith('/agents/plans'))
     assert plans, 'the plans routes are listed'
     with patch.object(project_request_scope, 'RESOLVE', True), \
@@ -2002,6 +2003,8 @@ def test_the_shared_request_resolver_resolves_first():
     ('mcp_workspace_pin.py', 'pinned_context', {'pinned_context'}),
     # The feedback boards' scope and admin gate: the first calls ``request_workspace`` first, the gate calls the first.
     ('feature_boards_access.py', 'request_board_scope', {'request_board_scope', 'require_board_scope_admin'}),
+    # The participants' scope and reader gate (8.00.00): the first calls ``request_workspace`` first, the gate the first.
+    ('participants_access.py', 'participants_scope', {'participants_scope', 'require_participants_reader'}),
 ])
 def test_a_shared_resolver_resolves_first(module, first, resolvers):
     """A shared resolver of ``RESOLVERS`` (shared/mcp_workspace_pin.py ``pinned_context``, shared/

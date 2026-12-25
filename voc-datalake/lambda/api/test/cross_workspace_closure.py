@@ -93,11 +93,11 @@ SCOPED_ONLY: dict[FunctionKey, str] = {
 }
 #: Helpers that resolve a request's workspace only to REFUSE it, and grant no scope (each returns None or raises):
 #: the routes that call one act on the deployment either way, so they stay where they are (pending, or the
-#: deployment's). shared/project_request_scope.py ``refuse_deployment_write_in_workspace``: before the flip, a
-#: deployment write from a workspace other than default is refused (7.240.00). Pinned by test_cross_workspace_routes.py
-#: ``test_a_refusal_only_helper_is_not_followed_and_grants_no_scope``.
+#: deployment's). shared/project_request_scope.py ``refuse_project_create_elsewhere``: with the projects' switch off,
+#: a project create from a workspace other than default is refused (8.00.00; the shared stores' refusal before it).
+#: Pinned by test_cross_workspace_routes.py ``test_a_refusal_only_helper_is_not_followed_and_grants_no_scope``.
 REFUSALS_ONLY: dict[FunctionKey, str] = {
-    ('shared.project_request_scope', 'refuse_deployment_write_in_workspace'): 'refuses, never acts in a workspace',
+    ('shared.project_request_scope', 'refuse_project_create_elsewhere'): 'refuses, never acts in a workspace',
 }
 
 

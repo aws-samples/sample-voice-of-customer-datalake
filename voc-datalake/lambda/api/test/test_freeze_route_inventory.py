@@ -162,14 +162,28 @@ HONOURS_THE_HEADER: dict[str, tuple[str, frozenset[str]]] = {
         'DELETE /feature-requests/boards/<board_ref>',
     })),
     'feature_requests_routes.py': (("request_workspace (request_board_scope, 7.455.00): the workspace's requests and "
-                                    "supports, a new request and a +1 too since 7.557.00 (the owner's F3 (a))"),
+                                    "supports, a new request and a +1 too since 7.557.00 (the owner's F3 (a)), Promote "
+                                    "since 8.00.00 (require_board_scope_admin: its list and project the workspace's)"),
                                    frozenset({
+                                       'POST /feature-requests/<request_id>/promote',
                                        'POST /feature-requests', 'POST /feature-requests/<request_id>/supports',
                                        'PUT /feature-requests/<request_id>', 'DELETE /feature-requests/<request_id>',
                                        'PUT /feature-requests/<request_id>/status',
                                        'PUT /feature-requests/<request_id>/supports/<support_id>',
                                        'DELETE /feature-requests/<request_id>/supports/<support_id>',
                                    })),
+    'participants_routes.py': (("participants_scope / require_participants_reader (8.00.00): the workspace's people, "
+                                "lists and settings, for its admins"), frozenset({
+        'PUT /participants/settings', 'POST /participants/lists', 'PUT /participants/lists/<list_id>',
+        'DELETE /participants/lists/<list_id>', 'POST /participants/lists/<list_id>/members',
+        'DELETE /participants/lists/<list_id>/members/<person_id>', 'POST /participants/people',
+        'PUT /participants/people/<person_id>', 'DELETE /participants/people/<person_id>',
+    })),
+    'participants_ask_routes.py': ("participants_scope (8.00.00): the workspace's project links and asks", frozenset({
+        'POST /participants/projects/<project_id>', 'DELETE /participants/projects/<project_id>/lists/<list_id>',
+        'DELETE /participants/projects/<project_id>/people/<person_id>', 'POST /participants/asks',
+        'POST /participants/asks/<ask_id>/cancel', 'DELETE /participants/asks/<ask_id>',
+    })),
     'feature_requests_insights_routes.py': (("request_workspace (require_board_scope_admin, 7.493.00, B2b-2): the "
                                              "workspace's own requests queued for enrichment"),
                                             frozenset({'POST /feature-requests/insights/enrich'})),
@@ -227,6 +241,7 @@ HONOURS_THE_HEADER: dict[str, tuple[str, frozenset[str]]] = {
     })),
     'settings_handler.py': (("each resolves the header (request_workspace, RequestWorkspace) or takes the projects "
                              'seam (CONTEXT_ROUTES, INBOX_ROUTES)'), frozenset({
+                                'PUT /settings/model',
                                 'PUT /settings/resolved-problems', 'PUT /settings/brand', 'PUT /settings/categories',
                                 'PUT /settings/dimensions', 'PUT /settings/sources',
                                 'POST /settings/categories/reprocess',
@@ -550,7 +565,8 @@ def test_every_row_routed_route_checks_the_marked_workspace_too(file, route):
 #: A call that only checks the header is there is not one.
 HEADER_RESOLVERS = frozenset({'request_workspace', 'route_scope', 'route_workspace', '_request_scope', 'held_scope',
                               'request_scope', 'project_scope', 'pinned_context', 'engineering_scope',
-                              'require_erasure_admin', 'request_board_scope', 'require_board_scope_admin'})
+                              'require_erasure_admin', 'request_board_scope', 'require_board_scope_admin',
+                              'participants_scope', 'require_participants_reader'})
 #: The resolver classes (shared/workspace_request.py) and the methods of one that resolve the request's workspace.
 RESOLVER_CLASSES = frozenset({'RequestWorkspace', 'ResolvedRoutes'})
 RESOLVER_METHODS = frozenset({'context', 'scope'})

@@ -18,8 +18,6 @@ from botocore.exceptions import ClientError
 from handler_events_fixtures import call_route
 from test_workspaces_handler import SAM, _get
 
-from shared import project_request_scope
-from shared.project_request_scope import refuse_deployment_write_in_workspace
 from shared.test import freeze_fixtures
 
 freeze = freeze_fixtures.freeze
@@ -96,16 +94,3 @@ def test_enabling_a_source_while_the_move_cannot_be_told_is_the_retryable_503_an
     assert (response['statusCode'], body['code']) == (503, 'deployment_moving')
     events.enable_rule.assert_not_called()
     clear.assert_not_called()
-
-
-
-@pytest.mark.parametrize('resolve', [True, False], ids=['switch-on', 'switch-off'])
-@pytest.mark.parametrize('mark', [MARKED, None, UNREADABLE], ids=['moved', 'not-moved', 'unreadable'])
-@pytest.mark.parametrize('ws', [MARKED, 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D9'], ids=['default', 'another'])
-def test_a_shared_stores_write_naming_any_workspace_goes_on_and_reads_no_move(freeze, mark, ws, resolve):
-    """Since 8.00.00 the shared stores are split per workspace: before the move, after it or when it cannot be told,
-    the switch on or off, nothing is refused for sharing and the move is not read."""
-    reads = freeze(False, mark=mark)
-    with patch.object(project_request_scope, 'RESOLVE', resolve):
-        assert refuse_deployment_write_in_workspace({'headers': {'X-Workspace-Id': ws}}) is None
-    assert reads.count == 0

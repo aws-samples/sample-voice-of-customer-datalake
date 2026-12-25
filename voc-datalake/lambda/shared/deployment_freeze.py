@@ -509,15 +509,15 @@ def move_state() -> FreezeState | None:
 
 #: A write in a workspace whose rule turns on the move, while the move cannot be told (``move_state`` None, or a mark
 #: that cannot be read with no freeze).
-_MOVE_UNKNOWN_SHARED: Final = ("The migration's freeze or the cut-over's mark could not be read: the write to the "
-                               "deployment's shared stores in a workspace slugged default is refused")
+_MOVE_UNKNOWN_SHARED: Final = ("The migration's freeze or the cut-over's mark could not be read: a project's create in a "
+                               "workspace slugged default, with the projects' switch off, is refused")
 
 
 def refuse_while_the_move_is_unknown(state: FreezeState | None) -> None:
     """``DeploymentMoving`` (the retryable 503; logged and counted as a write's ``DeploymentFreezeUnreadable``) when
     ``state`` (``move_state``'s answer) cannot tell the move: None, or with no freeze ``moved`` None; nothing
     otherwise. For a write whose rule turns on the move after its rule let it through
-    (shared/project_request_scope.py ``refuse_deployment_write_in_workspace``): an unknown answer never lets it
+    (shared/project_request_scope.py ``refuse_project_create_elsewhere``): an unknown answer never lets it
     through."""
     if state is not None and (state.frozen or state.moved is not None):
         return

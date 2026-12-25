@@ -5,8 +5,7 @@ migration_families.py ``FORMS`` gives its write, so the tables cannot drift from
 
 * shared (``SHARED_AFTER_THE_MOVE``): every form of its family is kept, expires (ttl) or is rebuilt, or the family is
   a shared store the move leaves in place (``SHARED_UNTIL_THEIR_SPLIT``: split per workspace since 8.00.00, the
-  deployment's own rows not placed by the migration yet), or its
-  rows are the briefs', which ``FORMS`` leaves unplaced until S10 (``BRIEF_FORMS_UNTIL_S10``, question 12);
+  deployment's own rows not placed by the migration yet);
 * moved even with a header (``MOVED_EVEN_WITH_A_HEADER``): every form of its family moves or is a blocker, and the
   route is one the freeze already refuses whatever the header says (``DEPLOYMENT_EVEN_WITH_A_HEADER``);
 * moved with the header honoured (``MOVED_HONOURING_THE_HEADER``): a route the freeze refuses with a header, moved
@@ -43,10 +42,6 @@ SHARED_UNTIL_THEIR_SPLIT: Final = frozenset({
     ('voc-participants', 'participants'), ('voc-participants', 'participant_settings'),
     ('voc-participants', 'participant_asks'), ('voc-participants', 'projects'),
 })
-#: The briefs' row forms, which FORMS does not place (question 12, still open): S10 removes this list once it places
-#: them, and the check below fails as soon as FORMS claims one.
-BRIEF_FORMS_UNTIL_S10: Final = {('voc-aggregates', 'briefs'): (('BRIEF#sub', '2026-12-10'), ('BRIEFSUB', 'SUB#sub'),
-                                                             ('BRIEFORG#hash', '2026-12-10'))}
 #: The kinds each class may hold (migration_families.py's words).
 SHARED_KINDS: Final = frozenset({'kept', 'ttl', 'rebuilt'})
 MOVED_KINDS: Final = frozenset({'moves', 'blocker'})
@@ -82,8 +77,6 @@ def _fits(families: Any, table: str, family: str, *, shared: bool) -> bool:
     if table == OUTSIDE:
         kind = OUTSIDE_THE_ROWS.get(family, ('?', ''))[0]
         return family not in {form.family for form in families.FORMS} and kind == ('kept' if shared else 'moves')
-    if key in BRIEF_FORMS_UNTIL_S10:
-        return shared and all(_unplaced(families, table, pk, sk) for pk, sk in BRIEF_FORMS_UNTIL_S10[key])
     kinds = _kinds(families, table, family)
     if not shared:
         return bool(kinds) and kinds <= MOVED_KINDS
@@ -128,12 +121,12 @@ def test_every_moved_placement_honouring_the_header_is_a_family_that_moves(famil
     (Placement('r', OUTSIDE, 'members'), True),                      # an outside family of the other kind
     (Placement('r', OUTSIDE, 'feedback'), False),                    # a FORMS family is not outside the rows
     (Placement('r', 'voc-aggregates', 'no_such_family'), True),      # a family FORMS does not have
-    (Placement('r', 'voc-aggregates', 'briefs'), False),             # the briefs are shared only
+    (Placement('r', 'voc-aggregates', 'briefs'), True),              # the briefs move (8.00.00): never shared
     (Placement('r', 'voc-agents', 'agent_runs', removal=True), False),   # a removal is shared only
     (Placement('r', 'voc-agents', 'no_such_family', removal=True), True),  # a removal still names a real family
     (Placement('r', 'voc-agents', 'engineering_setup_states', flow='plans'), False),  # its flow kept: not moved
     (Placement('r', 'voc-agents', 'no_such_family', flow='engineering'), False),     # its own family real
-], ids=['moves-shared', 'kept-moved', 'outside-kind', 'outside-forms', 'unknown', 'briefs-moved', 'removal-moved',
+], ids=['moves-shared', 'kept-moved', 'outside-kind', 'outside-forms', 'unknown', 'briefs-shared', 'removal-moved',
         'removal-unknown', 'flow-kept', 'flow-own-unknown'])
 def test_the_family_check_names_a_misplaced_entry(families, placement, shared):
     assert misplaced(families, [('x.py', 'POST /x', placement)], shared=shared) == [
@@ -152,12 +145,6 @@ def test_no_outside_family_is_a_forms_family_and_each_has_a_kind_and_reason(fami
         assert kind in SHARED_KINDS | MOVED_KINDS, family
         assert reason.strip(), family
         assert '\n' not in reason, family
-
-
-def test_the_brief_forms_are_still_unplaced(families):
-    """S10 places them: then this list goes, and the brief routes are held to FORMS like any other."""
-    for (table, _family), forms in BRIEF_FORMS_UNTIL_S10.items():
-        assert [_unplaced(families, table, pk, sk) for pk, sk in forms] == [True] * len(forms)
 
 
 def test_every_governed_write_route_is_in_exactly_one_class():
@@ -218,8 +205,8 @@ def test_every_placement_has_a_one_line_reason():
 
 def test_the_decided_questions_are_named_in_their_placements():
     """The OAuth token exchange is shared (its grants are stamped: MOVED_IN_PLACE; question 13 accepted by the owner)
-    and the briefs are shared (question 12, decided 2026-12-10)."""
+    and the briefs are the request's workspace's (question 12; 8.00.00, 3h-S10)."""
     token = SHARED_AFTER_THE_MOVE['mcp_oauth_routes.py']['POST /oauth/token']
     assert 'MOVED_IN_PLACE' in token.reason
-    assert all('question 12' in SHARED_AFTER_THE_MOVE['settings_handler.py'][route].reason for route in (
+    assert all('question 12' in MOVED_HONOURING_THE_HEADER['settings_handler.py'][route].reason for route in (
         'PUT /settings/my-briefing', 'POST /settings/my-briefing/refresh', 'PUT /settings/my-briefing/cards'))

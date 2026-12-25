@@ -109,6 +109,21 @@ def test_a_plan_row_in_the_registry_is_the_plans_entitys_never_a_skipped_row(wor
     assert manifest['plans']['not_this_workspaces'] == 1
 
 
+def test_the_default_agent_s_seed_marker_is_skipped_silently(world):
+    """(8.00.00) The workspace's seed marker (shared/agent_seed.py ``WORKSPACE_SEED_SK``, a registry row) is bookkeeping:
+    neither exported nor counted as a row of another shape."""
+    from shared.agent_seed import WORKSPACE_SEED_SK
+    assert WORKSPACE_SEED_SK.startswith(agents.SEED_SK_PREFIX)
+    seed(world)
+    _seed_agents(world)
+    world.agents.put_item(Item={'pk': agent_registry_pk(WorkspaceScope(WS)), 'sk': WORKSPACE_SEED_SK,
+                                'seeded_at': '2026-12-25T10:00:00+00:00'})
+    rows, manifest = _rows(world)
+    assert manifest['agents']['registry_rows_skipped'] == 1   # (LATER#thing alone)
+    assert not any(row['sk'].startswith(agents.SEED_SK_PREFIX) for row in rows)
+    assert manifest['entities']['agents_workflows']['count'] == len(rows) == 6
+
+
 @pytest.mark.parametrize('checks', [3, 4, 5, 7])
 def test_a_hand_over_anywhere_exports_the_same_rows_once(world, checks):
     """Hand-overs after any page or row (a time budget of ``checks`` looks): every row once, the count once."""

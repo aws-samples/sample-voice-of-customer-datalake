@@ -89,7 +89,9 @@ def grant_item(*, subject: str, username: str, is_admin: bool, client_id: str, c
                workspace: str | None) -> dict[str, Any]:
     """A fresh grant (a re-consent REPLACES the row: earlier chains and any revocation are gone, and so is the
     workspace an earlier consent approved it in). ``workspace``: the one the consent was approved in
-    (shared/mcp_workspace_pin.py), which the grant's calls then act in."""
+    (shared/mcp_workspace_pin.py), which the grant's calls then act in. ``is_admin``: whether an administrator of that
+    scope approved it (the deployment's ``admins`` group outside a workspace, the workspace's admin inside one:
+    shared/mcp_oauth_consent_routes.py ``_approved_by_admin``), stored as ``minted_by_admin``."""
     gid = grant_id(subject, client_id)
     item: dict[str, Any] = {
         'pk': gt.GLOBAL_TOKEN_PK,

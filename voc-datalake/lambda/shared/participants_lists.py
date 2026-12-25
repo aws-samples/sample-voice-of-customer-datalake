@@ -268,14 +268,6 @@ def link(table: Any, project_id: str, kind: str, target_id: str, added_by: str, 
     _track(table, kind, target_id, project_id, linked=True, workspace=workspace)
 
 
-def link_while_live(table: Any, project_id: str, targets: Sequence[tuple[str, str]], added_by: str, *,
-                    stands: Callable[[], bool]) -> bool:
-    """``link_while_project_stands`` for a deployment project (the board promote's, until it links in its board's
-    workspace)."""
-    # deployment: the board promote's caller names the deployment's project.
-    return link_while_project_stands(table, project_id, targets, added_by, stands=stands, workspace=None)
-
-
 def link_while_project_stands(table: Any, project_id: str, targets: Sequence[tuple[str, str]], added_by: str, *,
                               stands: Callable[[], bool], workspace: WorkspaceScope | None) -> bool:
     """Link each ``(kind, target)`` of ``targets`` to the scope's project, then ask again whether the project

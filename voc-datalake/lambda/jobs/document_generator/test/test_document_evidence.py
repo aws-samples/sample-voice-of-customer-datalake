@@ -135,3 +135,14 @@ def test_a_document_grounded_in_board_requests_found_goes_on():
 
 def test_a_document_with_the_feedback_off_goes_on_as_before():
     assert _went_on({'data_sources': {'feedback': False}}, Empty()).gathered.feedback.items_used == 0
+
+
+@pytest.mark.parametrize('workspace', [None, 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8'])
+def test_a_document_reads_the_board_requests_of_its_own_scope(workspace):
+    """8.00.00: a workspace's document reads its own workspace's boards, the deployment's its own (never the other)."""
+    from shared.ws_repo import WorkspaceScope
+    scope = None if workspace is None else WorkspaceScope(workspace)
+    doc_config = {'data_sources': {'feedback': True, 'feature_requests': True}, 'days': 30}
+    with patch.object(handler, 'document_context', return_value=NO_FEATURE_REQUESTS) as read:
+        assert handler._board_requests(doc_config, workspace=scope) is NO_FEATURE_REQUESTS
+    read.assert_called_once_with(doc_config, workspace=scope)

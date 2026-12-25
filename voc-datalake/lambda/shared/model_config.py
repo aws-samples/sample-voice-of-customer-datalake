@@ -19,6 +19,13 @@ The picks (``SETTINGS#model``) and the deploy-time default (``SETTINGS#model_def
 can move into each workspace (docs/multi-workspace.md, "Per-workspace configuration") while the default stays the
 deployment's. A deployment from before the split keeps its pin in ``settings.model_id``, where it still applies.
 
+Inside a workspace (8.00.00: the call's attribution is a workspace id, shared/usage_meter.py ``current_attribution``,
+set where a request, message or job event resolves its workspace) the picks are that workspace's,
+``WS#{ws}#SETTINGS#model`` (its ``surfaces`` and its pick for all surfaces, ``model_id``), and the deployment's default
+below them is ``deployment_floor``: the deployment's pick for all surfaces, else the pin made at deploy. A workspace
+never reads another workspace's picks, nor the deployment's per-surface picks; a call attributed to the deployment
+or to no one reads the deployment's rows, as before. Each scope is cached on its own.
+
 The per-surface design replaces the single global toggle: an admin can, for
 example, keep enrichment on cheap Haiku while running chat on Sonnet 5.5 and
 prototypes on Opus 5.5. The legacy global ``model_id`` is still honoured as a
@@ -60,6 +67,7 @@ import time
 from collections.abc import Mapping
 from collections.abc import Set as AbstractSet
 
+from shared import usage_meter
 from shared.aws import BEDROCK_MODEL_ID, get_dynamodb_resource
 from shared.custom_models import custom_ids_for, custom_model
 from shared.logging import logger
@@ -74,6 +82,8 @@ from shared.model_pick import (
 )
 from shared.model_profile import E2E_PROFILE, active_profile
 from shared.usage_meter import log_usage, remember_request
+from shared.workspace_ids import is_workspace_id
+from shared.workspace_settings import settings_key
 
 MODEL_SETTINGS_PK = "SETTINGS#model"
 MODEL_SETTINGS_SK = "config"
@@ -81,6 +91,8 @@ MODEL_SETTINGS_SK = "config"
 MODEL_DEFAULT_KEY = {"pk": "SETTINGS#model_default", "sk": "config"}
 #: Where _load_settings puts the deployment default's model id in the settings it returns (no stored attribute).
 DEPLOYMENT_DEFAULT = "deployment_default"
+#: The settings kind of a workspace's picks, ``WS#{ws}#SETTINGS#model`` (shared/workspace_settings.py).
+MODEL_KIND = "model"
 #: The model check's verdicts in the cached settings (``{model id: usable}``, or None: no check yet).
 CHECK_VERDICTS = "model_check"
 #: ``-c modelCheckEnforce=false`` (the escape hatch for a wrong lasting verdict): this env, "false", on every
@@ -809,12 +821,39 @@ def surface_context_window_tokens(surface: str) -> int:
 _CACHE_TTL_SECONDS = 60
 _ERROR_CACHE_TTL_SECONDS = 10
 _cache: dict = {"value": None, "expires": 0.0}
+#: The same slot per workspace id (a call attributed to that workspace), beside the deployment's (``_cache``).
+_WORKSPACE_CACHE: dict[str, dict] = {}
 
 
 def clear_model_cache() -> None:
-    """Reset the container cache (used by tests and after saving settings)."""
+    """Reset the container cache, every workspace's included (used by tests and after saving settings)."""
     _cache["value"] = None
     _cache["expires"] = 0.0
+    _WORKSPACE_CACHE.clear()
+
+
+def picks_key(ws: str | None) -> dict[str, str]:
+    """The picks row of workspace ``ws``, or the deployment's for None. ValueError for a malformed workspace id."""
+    if ws is None:
+        return {"pk": MODEL_SETTINGS_PK, "sk": MODEL_SETTINGS_SK}
+    return settings_key(ws, MODEL_KIND)
+
+
+def deployment_floor(deployment_picks: Mapping[str, object] | None, pinned: object) -> str | None:
+    """What a workspace's surface on Automatic runs below the workspace's own picks: the deployment's pick for all
+    surfaces (``deployment_picks['model_id']``, an older deployment's pin), else ``pinned`` (the pin made at deploy),
+    each only while allowlisted; None when neither is."""
+    legacy = (deployment_picks or {}).get("model_id")
+    if isinstance(legacy, str) and legacy in ALLOWED_MODEL_IDS:
+        return legacy
+    return pinned if isinstance(pinned, str) and pinned in ALLOWED_MODEL_IDS else None
+
+
+def settings_workspace() -> str | None:
+    """The workspace whose picks this context's calls read: its attribution when that is a workspace id, else None
+    (the deployment's, for a call attributed to the deployment or to no one)."""
+    attribution = usage_meter.current_attribution()
+    return attribution if is_workspace_id(attribution) else None
 
 
 def _read_row(table_name: str, key: dict) -> tuple[object, bool]:
@@ -840,17 +879,15 @@ def _load_settings() -> dict:
     table_name = os.environ.get("AGGREGATES_TABLE", "")
     if not table_name:
         return {}
+    ws = settings_workspace()
+    slot = _cache if ws is None else _WORKSPACE_CACHE.setdefault(ws, {"value": None, "expires": 0.0})
     now = time.time()
-    if _cache["value"] is not None and now < _cache["expires"]:
-        return _cache["value"]
+    if slot["value"] is not None and now < slot["expires"]:
+        return slot["value"]
     # Each row read on its own: a failed read of one keeps what the other answered (for the error window), the same
     # way the streaming-chat lookup does (lambda/stream/src/bedrock/model-override.ts).
-    item, picks_read = _read_row(table_name, {"pk": MODEL_SETTINGS_PK, "sk": MODEL_SETTINGS_SK})
-    value: dict = dict(item) if isinstance(item, dict) else {}
-    value.pop(CHECK_VERDICTS, None)  # (the verdicts come from the check's own row only, never the picks')
-    pinned, default_read = _read_row(table_name, MODEL_DEFAULT_KEY)
-    if isinstance(pinned, dict) and pinned.get("model_id"):
-        value[DEPLOYMENT_DEFAULT] = pinned["model_id"]
+    value, picks_read, default_read = (_deployment_picks(table_name) if ws is None
+                                       else _workspace_picks(table_name, ws))
     # The model check's row (shared/model_pick.py): one more read on the same cache. Unread (an error), the
     # last verdicts this container read answer (``kept_verdicts``).
     check_read, verdicts = True, None
@@ -859,9 +896,41 @@ def _load_settings() -> dict:
     if verdicts is not None:  # (no check: the key left out, which reads as no check yet)
         value[CHECK_VERDICTS] = verdicts
     ttl = _CACHE_TTL_SECONDS if picks_read and default_read and check_read else _ERROR_CACHE_TTL_SECONDS
-    _cache["value"] = value
-    _cache["expires"] = now + ttl
+    slot["value"] = value
+    slot["expires"] = now + ttl
     return value
+
+
+def _picks_of(item: object) -> dict:
+    """A picks row as the settings ``_load_settings`` returns (the verdicts come from the check's own row only)."""
+    value: dict = dict(item) if isinstance(item, dict) else {}
+    value.pop(CHECK_VERDICTS, None)
+    return value
+
+
+def _deployment_picks(table_name: str) -> tuple[dict, bool, bool]:
+    """The deployment's picks with its pinned default, and whether each of the two reads worked."""
+    item, picks_read = _read_row(table_name, picks_key(None))
+    value = _picks_of(item)
+    pinned, default_read = _read_row(table_name, MODEL_DEFAULT_KEY)
+    if isinstance(pinned, dict) and pinned.get("model_id"):
+        value[DEPLOYMENT_DEFAULT] = pinned["model_id"]
+    return value, picks_read, default_read
+
+
+def _workspace_picks(table_name: str, ws: str) -> tuple[dict, bool, bool]:
+    """Workspace ``ws``'s own picks, with the deployment's default below them (``deployment_floor``: the deployment's
+    pick for all surfaces, else its pin), and whether the workspace's read and both floor reads worked. The
+    deployment's per-surface picks never reach a workspace."""
+    item, picks_read = _read_row(table_name, picks_key(ws))
+    value = _picks_of(item)
+    deployment, deployment_read = _read_row(table_name, picks_key(None))
+    pinned, pin_read = _read_row(table_name, MODEL_DEFAULT_KEY)
+    floor = deployment_floor(deployment if isinstance(deployment, dict) else None,
+                             pinned.get("model_id") if isinstance(pinned, dict) else None)
+    if floor is not None:
+        value[DEPLOYMENT_DEFAULT] = floor
+    return value, picks_read, deployment_read and pin_read
 
 
 def _check_row(table_name: str) -> tuple[dict[str, bool] | None, bool]:

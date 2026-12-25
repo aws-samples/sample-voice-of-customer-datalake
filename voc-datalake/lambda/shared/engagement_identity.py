@@ -140,11 +140,6 @@ def _projects_table() -> Any:
     return table
 
 
-def deployment_project_stands(project_id: str) -> bool:
-    """``project_stands`` for the deployment's project (the board promote's, shared/feature_requests_promote.py)."""
-    return project_stands(project_id, workspace=None)
-
-
 def project_stands(project_id: str, *, workspace: WorkspaceScope | None) -> bool:
     """Whether the scope's project still stands, read again before a link POST's intake (7.564.00) and after a link's
     puts (shared/participants_lists.py ``link_while_project_stands``, 7.558.00): its ``META`` strongly consistent, a

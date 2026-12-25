@@ -133,19 +133,25 @@ def test_an_upload_its_claim_or_status_does_not_allow_is_refused_with_nothing_wr
     assert _refusals(json_logs) == [error_type]
 
 
-def test_an_image_fails_in_its_workspace_with_its_reason_while_the_model_picks_are_the_deployments(
-        extractor, world, monkeypatch):
-    """Never left `pending` (the API's stall check would tell the user to upload again, which cannot help); no model
-    setting is read and nothing is described."""
+def test_an_image_is_described_in_its_workspace_with_the_workspace_s_model(extractor, world, monkeypatch):
+    """8.00.00: the picks are per workspace, so a workspace's image is described like the deployment's, with the model
+    its own picks resolve (``_resolve_model_id(workspace=…)``), and the description lands under its workspace."""
     image_key = RAW_KEY.replace('.md', '.png')
     world.seed(content_type='image/png', body=png_header(10, 10), raw_key=image_key)
-    monkeypatch.setattr(extractor, '_resolve_model_id', lambda: pytest.fail('read the model picks'))
+    asked: list[object] = []
+    monkeypatch.setattr(extractor, '_resolve_model_id', lambda *, workspace: asked.append(workspace) or 'model-a')
+    bedrock = MagicMock()
+    bedrock.converse.return_value = {'output': {'message': {'content': [{'text': 'Palette: #112233'}]}}}
+    monkeypatch.setattr(extractor, '_bedrock', lambda: bedrock)
 
-    extractor.lambda_handler(_event(image_key))
+    extractor.lambda_handler(_event(image_key, size=len(png_header(10, 10))))
 
+    assert asked == [A]
+    assert bedrock.converse.call_args.kwargs['modelId'] == 'model-a'
     doc = world.projects.get_item(Key=DOC_KEY)['Item']
-    assert {k: doc[k] for k in ('status', 'error')} == {'status': 'failed', 'error': extractor.WORKSPACE_IMAGE_MESSAGE}
-    assert world.objects() == [image_key]
+    assert {k: doc[k] for k in ('status', 'error', 's3_extracted_key')} == {
+        'status': 'ready', 'error': None, 's3_extracted_key': EXTRACTED_KEY}
+    assert world.s3.get_object(Bucket=TEST_BUCKET, Key=EXTRACTED_KEY)['Body'].read() == b'Palette: #112233'
 
 
 def test_a_record_that_names_another_object_is_refused_with_nothing_written(extractor, world, json_logs):
@@ -168,8 +174,8 @@ def test_a_workspace_deleted_during_the_extraction_gets_no_text(extractor, world
     world.seed()
     extract = extractor._extract_by_type
 
-    def extract_then_delete(*args: Any) -> tuple[str, bytes]:
-        answer = extract(*args)
+    def extract_then_delete(*args: Any, **kwargs: Any) -> tuple[str, bytes]:
+        answer = extract(*args, **kwargs)
         world.workspaces.update_item(Key={'pk': f'WS#{A}', 'sk': 'META'}, UpdateExpression='SET #s = :s',
                                      ExpressionAttributeNames={'#s': 'status'},
                                      ExpressionAttributeValues={':s': 'deleting'})

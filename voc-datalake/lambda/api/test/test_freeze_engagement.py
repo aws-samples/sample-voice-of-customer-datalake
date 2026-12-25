@@ -3,9 +3,9 @@
 ``POST /unsubscribe`` goes through under the freeze, an opt-out as what removes access is (the owner, 2026-12-09): a
 token of the deployment's, of any workspace's (the marked one's too) and an unknown one all answer 200, as without the
 freeze. The
-participants are the deployment's whatever the header says: a write is refused with one too (the boards and a
-request's edits act in the request's workspace since 7.455.00, and a new request and a +1 since 7.557.00:
-test_freeze_workspace_scoped_routes.py).
+participants are split per workspace since 8.00.00: a write naming no workspace is refused, one naming another
+workspace goes on to its route (the boards and a request's edits act in the request's workspace since 7.455.00, a new
+request and a +1 since 7.557.00, Promote since 8.00.00: test_freeze_workspace_scoped_routes.py).
 """
 from __future__ import annotations
 
@@ -69,10 +69,18 @@ def test_without_the_freeze_the_deployments_token_unsubscribes_as_before(world, 
 
 
 @pytest.mark.usefixtures('world', 'frozen')
-@pytest.mark.parametrize('ws', [None, WS_A], ids=['no-header', 'a-header'])
 @pytest.mark.parametrize('path', ['/participants/lists'])
-def test_under_the_freeze_a_shared_stores_write_is_refused_with_a_header_too(lambda_context, ws, path):
-    """A participants' write is the deployment's either way. (A new request was too until 7.557.00, the owner's F3
-    (a): it acts in the header's workspace now, test_freeze_workspace_scoped_routes.py.)"""
-    status, body, _headers = _post(lambda_context, path, claims=USER, ws=ws, body={'name': 'Pilot', 'title': 'Pilot'})
+def test_under_the_freeze_a_participants_write_naming_no_workspace_is_refused(lambda_context, path):
+    """The deployment's own participants are frozen with the rest of its rows."""
+    status, body, _headers = _post(lambda_context, path, claims=USER, body={'name': 'Pilot', 'title': 'Pilot'})
     assert (status, body) == (503, MOVING)
+
+
+@pytest.mark.usefixtures('world', 'frozen')
+@pytest.mark.parametrize('path', ['/participants/lists'])
+def test_under_the_freeze_a_participants_write_naming_another_workspace_goes_on_to_its_route(lambda_context, path):
+    """8.00.00: the participants are split per workspace, so a write naming a workspace other than the marked one is
+    not the freeze's to refuse: it reaches its route, whose own checks answer (here a caller who is no member)."""
+    status, body, _headers = _post(lambda_context, path, claims=USER, ws=WS_A,
+                                   body={'name': 'Pilot', 'title': 'Pilot'})
+    assert (status, body) != (503, MOVING)

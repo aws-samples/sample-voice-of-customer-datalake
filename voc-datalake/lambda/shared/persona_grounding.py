@@ -400,11 +400,10 @@ def _persona_pack(reader: Reader, project_id: str, persona: Mapping[str, Any], f
     }
 
 
-def visible_ids(reader: Reader, feedback_ids: Sequence[str]) -> list[str]:
-    """The ``feedback_ids`` that name a review the person may see, in order, each once (a saved focus group's lineage:
-    never an id they could not open). The deployment's reviews: a focus group's save is refused in a workspace
-    (api/projects.py ``FOCUS_GROUPS_NOT_PER_WORKSPACE``) until its transcript moves."""
-    return [one for one in dict.fromkeys(feedback_ids) if _by_id(reader, one, workspace=None) is not None]
+def visible_ids(reader: Reader, feedback_ids: Sequence[str], *, workspace: WorkspaceScope | None) -> list[str]:
+    """The ``feedback_ids`` that name a review the person may see in ``workspace`` (None: the deployment's), in order,
+    each once (a saved focus group's lineage: never an id they could not open, nor another scope's review)."""
+    return [one for one in dict.fromkeys(feedback_ids) if _by_id(reader, one, workspace=workspace) is not None]
 
 
 def evidence_pack(reader: Reader, project_id: str, persona_ids: Sequence[str], question: str, limit: int, *,

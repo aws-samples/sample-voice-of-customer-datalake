@@ -23,7 +23,7 @@ import { WORKSPACE_ID_PATTERN } from './core-buckets';
 import { claudeRoleGrantOf, missingModelGrants } from '../test-support/bedrock-grants';
 import { ALLOWED_MODEL_IDS } from '../utils/model-allowlist';
 import {
-  PRODUCT_DOC_MODEL_PARTITIONS, PRODUCT_DOC_PARTITIONS, PRODUCT_DOC_READ_ATTRIBUTES, PRODUCT_DOC_ROW_ATTRIBUTES,
+  PRODUCT_DOC_MODEL_PARTITIONS, PRODUCT_DOC_PARTITIONS, PRODUCT_DOC_WORKSPACE_MODEL_PARTITION, PRODUCT_DOC_READ_ATTRIBUTES, PRODUCT_DOC_ROW_ATTRIBUTES,
   PRODUCT_DOC_UPLOAD_EXTENSIONS,
   PROJECT_CLAIM_READ_ATTRIBUTES,
 } from './core-product-doc-extractor';
@@ -35,7 +35,7 @@ const KMS_ACTIONS = ['kms:Decrypt', 'kms:Encrypt', 'kms:GenerateDataKey',
 
 const CASES = z.object({
   upload_extensions: z.array(z.string()), doc_row_attributes: z.array(z.string()),
-  doc_read_attributes: z.array(z.string()), model_rows: z.array(z.string()),
+  doc_read_attributes: z.array(z.string()), model_rows: z.array(z.string()), workspace_model_row: z.string(),
 }).parse(JSON.parse(
   readFileSync(join(__dirname, '..', '..', 'schemas', 'project-keys-cases.json'), 'utf8')));
 const ONE = WORKSPACE_ID_PATTERN;
@@ -134,10 +134,15 @@ describe('the product-doc extractor and a workspace\'s uploads', () => {
       .sort((a, b) => byCodeUnit(JSON.stringify(a), JSON.stringify(b))));
   });
 
-  it('voc-aggregates: GetItem of the two model rows only (the picks, the deployment\'s default)', () => {
+  it('voc-aggregates: GetItem of the two model rows and one workspace\'s picks only', () => {
     expect([...PRODUCT_DOC_MODEL_PARTITIONS]).toStrictEqual(CASES.model_rows);
-    expect(onTable('AggregatesTable')).toStrictEqual([{ actions: ['dynamodb:GetItem'], index: false,
-      condition: { 'ForAllValues:StringEquals': { 'dynamodb:LeadingKeys': CASES.model_rows } } }]);
+    expect(PRODUCT_DOC_WORKSPACE_MODEL_PARTITION).toBe(`WS#${ONE}#${CASES.workspace_model_row}`);
+    expect(onTable('AggregatesTable')).toStrictEqual([
+      { actions: ['dynamodb:GetItem'], index: false,
+        condition: { 'ForAllValues:StringEquals': { 'dynamodb:LeadingKeys': CASES.model_rows } } },
+      { actions: ['dynamodb:GetItem'], index: false,
+        condition: keys([`WS#${ONE}#${CASES.workspace_model_row}`]) },
+    ].sort((a, b) => byCodeUnit(JSON.stringify(a), JSON.stringify(b))));
   });
 
   it('KMS: the stack\'s one key, with exactly the actions its reads and its writes need', () => {
