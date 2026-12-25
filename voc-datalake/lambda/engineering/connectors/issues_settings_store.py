@@ -20,11 +20,12 @@ from __future__ import annotations
 
 import json
 from collections.abc import Callable, Mapping
-from typing import Any, ClassVar, Final, Protocol
+from typing import Any, ClassVar, Final
 
 from botocore.exceptions import BotoCoreError, ClientError
 
 from engineering.connectors.issues_sync import PLUGIN
+from shared.model_fallback import error_code
 from shared.workspace_ids import credentials_parameter_name
 
 CURRENT: Final = 'AWSCURRENT'
@@ -54,25 +55,6 @@ class SettingsWriteFailed(Exception):
         self.code = code
 
 
-class SettingsStore(Protocol):
-    """What issues_config.py ``IssuesConfig`` reads and writes a source's settings through (either store below)."""
-
-    max_bytes: ClassVar[int]
-    full: ClassVar[str]
-
-    def read(self, stage: str = CURRENT) -> tuple[str, dict[str, Any]]: ...
-
-    def write(self, secrets: Mapping[str, Any]) -> None: ...
-
-    def encoded(self, secrets: Mapping[str, Any]) -> bytes: ...
-
-
-def _code(error: Exception) -> str:
-    if isinstance(error, ClientError):
-        return str(error.response.get('Error', {}).get('Code') or 'ClientError')
-    return type(error).__name__
-
-
 def _object(text: str | None, stage: str) -> dict[str, Any]:
     try:
         found = json.loads(text or '{}')
@@ -100,7 +82,7 @@ class SecretStore:
         try:
             found = self._secrets().get_secret_value(SecretId=self._secret_id, VersionStage=stage)
         except _AWS_ERRORS as error:
-            raise SettingsReadFailed(stage, _code(error)) from None
+            raise SettingsReadFailed(stage, error_code(error)) from None
         return str(found.get('VersionId') or ''), _object(found.get('SecretString'), stage)
 
     def write(self, secrets: Mapping[str, Any]) -> None:
@@ -108,7 +90,7 @@ class SecretStore:
             self._secrets().put_secret_value(SecretId=self._secret_id, SecretString=self._text(secrets),
                                              ClientRequestToken=self._request_token())
         except _AWS_ERRORS as error:
-            raise SettingsWriteFailed(_code(error)) from None
+            raise SettingsWriteFailed(error_code(error)) from None
 
     @staticmethod
     def _text(secrets: Mapping[str, Any]) -> str:
@@ -142,7 +124,7 @@ class ParameterStore:
         except _AWS_ERRORS as error:
             if _not_found(error):
                 return '0', {}
-            raise SettingsReadFailed(stage, _code(error)) from None
+            raise SettingsReadFailed(stage, error_code(error)) from None
         keys = _object(found.get('Value'), stage)
         return str(found.get('Version') or 0), {f'{KEY_PREFIX}{key}': value for key, value in keys.items()}
 
@@ -167,7 +149,7 @@ class ParameterStore:
             answer = self._ssm().put_parameter(Name=self._name, Value=self._text(secrets), Type='SecureString',
                                                KeyId=self._key_id, Overwrite=True, Tier='Standard')
         except _AWS_ERRORS as error:
-            raise SettingsWriteFailed(_code(error)) from None
+            raise SettingsWriteFailed(error_code(error)) from None
         version = answer.get('Version')
         self._written = version if isinstance(version, int) and not isinstance(version, bool) else None
 

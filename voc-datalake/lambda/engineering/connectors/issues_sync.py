@@ -76,6 +76,7 @@ from shared.github_rest import setting_app_id as _app_id
 from shared.github_rest import setting_entries as _entries
 from shared.logging import logger
 from shared.model_fallback import error_code
+from shared.workspace_ids import WORKSPACE_FIELD
 
 PLUGIN: Final = GITHUB_SOURCE
 #: The plugin's keys in the shared secret (``<plugin>_<key>``: integrations_handler.py's namespace).
@@ -85,8 +86,6 @@ TOKEN_KEY: Final = f'{PLUGIN}_token'
 MANAGED_KEY: Final = f'{PLUGIN}_repos_managed'
 #: The only keys a connection's follow ever writes (issues_config.py refuses to write any other).
 WRITABLE_KEYS: Final = frozenset({REPOS_KEY, MANAGED_KEY, APP_KEY})
-#: (8.00.00) The key a request to issues_config.py names a workspace's source by (none: the deployment's).
-WORKSPACE_FIELD: Final = 'workspace_id'
 #: The most repositories the source reads (plugins/_shared/github_config.py MAX_REPOS).
 MAX_REPOS: Final = 20
 #: A connection's switch and label state (``CONNECTIONS#<ws>`` / ``ISSUES#<connection_id>``).

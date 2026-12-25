@@ -52,23 +52,23 @@ from engineering.connectors.issues_settings_store import (
     ParameterStore,
     SecretStore,
     SettingsReadFailed,
-    SettingsStore,
     SettingsWriteFailed,
 )
 from engineering.connectors.issues_sync import (
     MAX_REPOS,
-    WORKSPACE_FIELD,
     WRITABLE_KEYS,
     Plan,
     SourceState,
     merged,
     plan,
 )
+from shared.aws import get_ssm_client
 from shared.github_rest import GITHUB_NUMBER
 from shared.invocation_cost import measure_invocation_cost
 from shared.logging import logger
 from shared.model_fallback import error_code
-from shared.workspace_ids import is_workspace_id
+from shared.workspace_ids import WORKSPACE_FIELD, is_workspace_id
+from shared.workspace_plugin_store import WORKSPACE_PARAMETER_KEY_ENV, WORKSPACE_PARAMETER_PREFIX_ENV
 
 FOLLOW: Final = 'follow'
 UNFOLLOW: Final = 'unfollow'
@@ -77,14 +77,12 @@ STATUS: Final = 'status'
 FIELDS: Final = {FOLLOW: frozenset({'action', 'connection_id', 'repository', 'app_id'}),
                  UNFOLLOW: frozenset({'action', 'connection_id', 'repositories'}),
                  STATUS: frozenset({'action'})}
-#: (8.00.00) ``WORKSPACE_FIELD`` (issues_sync.py): the one key any action may add, the workspace whose source it is
-#: (none: the deployment's).
+#: (8.00.00) ``WORKSPACE_FIELD`` (shared/workspace_ids.py) is the one key any action may add: the workspace whose
+#: source it is (none: the deployment's).
 #: The function's environment (engineering-issues-config.ts): the shared secret's ARN and the schedule rule's name;
-#: and (8.00.00) the workspaces' parameter prefix and the key their parameters are written under.
+#: and (8.00.00) the workspaces' parameter prefix and key (shared/workspace_plugin_store.py's names for them).
 SETTINGS_ARN_ENV: Final = 'ISSUES_SETTINGS_ARN'
 RULE_ENV: Final = 'ISSUES_SCHEDULE_RULE'
-PARAMETER_PREFIX_ENV: Final = 'WORKSPACE_PARAMETER_PREFIX'
-PARAMETER_KEY_ENV: Final = 'WORKSPACE_PARAMETER_KEY_ARN'
 #: How many times a write is tried when the settings changed between their read and their write.
 ATTEMPTS: Final = 3
 _AWS_ERRORS: Final = (ClientError, BotoCoreError)
@@ -158,7 +156,7 @@ class IssuesConfig:
     parameter) and the schedule rule ``rule`` (EventBridge through ``events``), which only the deployment's source
     turns on (``enables_schedule``)."""
 
-    def __init__(self, store: SettingsStore, rule: str, events: Callable[[], Any], *,
+    def __init__(self, store: SecretStore | ParameterStore, rule: str, events: Callable[[], Any], *,
                  enables_schedule: bool = True) -> None:
         self._store = store
         self._rule = rule
@@ -265,13 +263,6 @@ def _events_client() -> Any:
     return boto3.client('events')
 
 
-@lru_cache(maxsize=1)
-def _ssm_client() -> Any:
-    import boto3
-
-    return boto3.client('ssm')
-
-
 def issues_config(workspace: str | None = None) -> IssuesConfig:
     """The function's, over its environment, for the deployment's source (``workspace`` None) or that workspace's
     (``IssuesSettingsUnavailable`` when the environment names no secret, rule, prefix or key it needs)."""
@@ -281,10 +272,10 @@ def issues_config(workspace: str | None = None) -> IssuesConfig:
         if not (secret_id and rule):
             raise IssuesSettingsUnavailable('the deployment names no GitHub Issues settings or schedule to this function')
         return IssuesConfig(SecretStore(secret_id, _secrets_client, lambda: uuid.uuid4().hex), rule, _events_client)
-    prefix, key = os.environ.get(PARAMETER_PREFIX_ENV, ''), os.environ.get(PARAMETER_KEY_ENV, '')
+    prefix, key = os.environ.get(WORKSPACE_PARAMETER_PREFIX_ENV, ''), os.environ.get(WORKSPACE_PARAMETER_KEY_ENV, '')
     if not (prefix and key and rule):
         raise IssuesSettingsUnavailable("the deployment names no workspaces' GitHub Issues settings to this function")
-    return IssuesConfig(ParameterStore(prefix, workspace, _ssm_client, key), rule, _events_client,
+    return IssuesConfig(ParameterStore(prefix, workspace, get_ssm_client, key), rule, _events_client,
                         enables_schedule=False)
 
 

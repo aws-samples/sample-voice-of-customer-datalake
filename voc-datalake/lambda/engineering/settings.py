@@ -21,7 +21,7 @@ from datetime import UTC, datetime
 from typing import Any, Final
 
 from shared.dynamo_values import text_or_none as _text
-from shared.engineering_scope import current_scope, workspace_id_of_scope
+from shared.engineering_runs_scope import engineering_runs_workspace
 from shared.engineering_settings_rows import read_setting, setting_key, transact_setting
 from shared.ws_repo import WorkspaceScope
 
@@ -36,9 +36,9 @@ def scope_settings() -> WorkspaceScope | None:
     """(8.00.00) Whose engineering settings the running invocation reads: the workspace its engineering scope names
     (shared/engineering_scope.py ``current_scope``: a run's, set from its event; a request's, set by the Agents API's
     middleware), its own ``WS#{ws}#SETTINGS#engineering``; None for the literal ``default`` scope, the deployment's
-    ``SETTINGS#engineering``. A workspace with no row of its own reads the code's defaults, never the deployment's."""
-    ws = workspace_id_of_scope(current_scope())
-    return None if ws is None else WorkspaceScope(ws)
+    ``SETTINGS#engineering``. A workspace with no row of its own reads the code's defaults, never the deployment's. The
+    scope as the engineering agents' other voc-agents rows take it (shared/engineering_runs_scope.py)."""
+    return engineering_runs_workspace()
 
 
 @dataclass(frozen=True)
