@@ -23,7 +23,7 @@ import {
   grantMigrationFreezeRead, grantMigrationMarkRead, grantWorkspaceAttributeRead, grantWorkspaceStatusRead,
 } from '../utils/workspace-resolution-grants';
 import { WORKSPACE_DATA_PREFIX, WORKSPACE_ID_PATTERN } from './core-buckets';
-import { MODEL_SETTINGS_PARTITION } from './design-capture';
+import { MODEL_SETTINGS_PARTITION, WORKSPACE_MODEL_SETTINGS_PARTITION } from './design-capture';
 import { PROJECT_CLAIM_PARTITIONS } from './workspace-delete-worker';
 
 /**
@@ -50,6 +50,8 @@ export const PRODUCT_DOC_READ_ATTRIBUTES = ['content_type', 'pk', 's3_raw_key', 
 export const PRODUCT_DOC_ROW_ATTRIBUTES = ['error', 'extracted_chars', 'pk', 's3_extracted_key', 'sk', 'status'] as const;
 /** The voc-aggregates rows the extractor reads: the model picks and the deployment's default. */
 export const PRODUCT_DOC_MODEL_PARTITIONS = [MODEL_SETTINGS_PARTITION, MODEL_DEFAULT_PARTITION] as const;
+/** A workspace's model picks, one workspace id (8.00.00: a workspace upload is described with its own picks). */
+export const PRODUCT_DOC_WORKSPACE_MODEL_PARTITION = WORKSPACE_MODEL_SETTINGS_PARTITION;
 
 /** The tables and the bucket the extractor reaches. */
 export interface ProductDocExtractorResources {
@@ -90,10 +92,16 @@ export function grantProductDocExtractor(fn: lambda.Function, resources: Product
   // refused and kept (handler.py `_deployment_moved`).
   grantMigrationFreezeRead(role, workspacesTable);
   grantMigrationMarkRead(role, workspacesTable);
-  // voc-aggregates: the two model rows only (handler.py `_model_row`: the picks and the deployment's default).
+  // voc-aggregates: the two model rows only (handler.py `_model_row`: the picks and the deployment's default), and a
+  // workspace's picks below.
   fn.addToRolePolicy(new iam.PolicyStatement({
     actions: ['dynamodb:GetItem'], resources: [aggregatesTable.tableArn],
     conditions: { 'ForAllValues:StringEquals': { 'dynamodb:LeadingKeys': [...PRODUCT_DOC_MODEL_PARTITIONS] } },
+  }));
+  // A workspace upload's picks (handler.py `_workspace_model_pk`), one workspace id in the pattern.
+  fn.addToRolePolicy(new iam.PolicyStatement({
+    actions: ['dynamodb:GetItem'], resources: [aggregatesTable.tableArn],
+    conditions: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [PRODUCT_DOC_WORKSPACE_MODEL_PARTITION] } },
   }));
   return [...READ_KEYS, ...WRITE_KEYS];
 }

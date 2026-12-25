@@ -124,3 +124,8 @@ def test_the_model_rows_are_the_cases(extractor):
     rows = [extractor.MODEL_SETTINGS_PK, extractor.MODEL_DEFAULT_PK]
     assert rows == _SPEC['model_rows']
     assert list(extractor.DOC_READ_ATTRIBUTES) == _SPEC['doc_read_attributes']
+
+
+def test_a_workspace_s_model_row_is_the_case(extractor):
+    ws = 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8'
+    assert extractor._workspace_model_pk(ws) == f"WS#{ws}#{_SPEC['workspace_model_row']}"

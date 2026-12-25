@@ -128,6 +128,12 @@ def test_the_model_rows_are_the_model_settings():
     assert [MODEL_SETTINGS_PK, MODEL_DEFAULT_KEY['pk']] == _SPEC['model_rows']
 
 
+def test_a_workspace_s_model_row_is_its_picks_key():
+    from shared.model_config import picks_key
+    ws = 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8'
+    assert picks_key(ws)['pk'] == f"WS#{ws}#{_SPEC['workspace_model_row']}"
+
+
 def test_every_attribute_the_extractor_reads_is_one_the_upload_route_writes():
     """doc_read_attributes, the extractor's projection of a workspace's record, names attributes the record has: the
     ones create_upload_url writes (a record without them would read as malformed, never as another's)."""
