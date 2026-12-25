@@ -44,7 +44,6 @@ import { StatsCards } from './StatsCards'
 import { SortControls } from './SortControls'
 import { PRFAQList } from './PRFAQList'
 import { PrioritizationHeader } from './PrioritizationHeader'
-import DeploymentDataNotice from '../../workspace/DeploymentDataNotice'
 
 /**
  * Query key root for the fan-out project read — `ALL_PROJECT_DETAILS_ROOT` from
@@ -641,7 +640,6 @@ export default function Prioritization() {
         onReset={handleReset}
         onSave={() => saveMutation.mutate()}
       />
-      <DeploymentDataNotice projects />
 
       {/* Both panels can be on screen at once — a failed read does not stop a
           pending edit from carrying a long note — so each carries its own
