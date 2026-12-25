@@ -67,8 +67,8 @@ describe('voc-engagement-api Lambda', () => {
       'AGGREGATES_TABLE', 'ALLOWED_ORIGIN', 'APP_CLIENT_IDS', 'APP_USER_POOL_ID', 'APP_VERSION', 'BOARD_USER_POOL_ID',
       'EMAIL_FROM', 'ENGAGEMENT_FUNCTION', 'FEATURE_REQUESTS_TABLE', 'FRONTEND_URL', 'LOG_LEVEL', 'PARTICIPANTS_TABLE',
       'POWERTOOLS_SERVICE_NAME', 'PROJECTS_TABLE', 'RAW_DATA_BUCKET',
-      // The workspace a write names, for the refusal of the deployment's writes from one (project_request_scope.py).
-      'WORKSPACES_TABLE',
+      // The request's workspace and the live platform-admin check of an entry (participants_access.py, 8.00.00).
+      'USER_POOL_ID', 'WORKSPACES_TABLE',
     ]);
   });
 
@@ -116,9 +116,20 @@ describe('voc-engagement-api IAM', () => {
     expect(aggregates.map((s) => [s.actions, s.resource.includes('/index/')])).toStrictEqual([[['dynamodb:GetItem'], false]]);
   });
 
-  it('only GetItems the workspaces table, for the workspace a write names (the refusal before the flip)', () => {
-    // project_request_scope.py refuse_deployment_write_in_workspace: the membership reads alone (elevate=False).
+  it('only GetItems the workspaces table inline (the slug guard, the freeze rows)', () => {
     expect([...new Set(onTable(apiTemplate(), 'Workspaces'))]).toStrictEqual(['dynamodb:GetItem']);
+  });
+
+  it("resolves a participants request's workspace through the stack's one resolution policy (8.00.00)", () => {
+    // participants_access.py participants_scope: a platform admin's entry, live-checked and audited (AUDIT#WS#*).
+    const template = apiTemplate();
+    const role = idStartingWith(template, 'AWS::IAM::Role', 'EngagementLambdaRole');
+    const arns = JSON.stringify(z.object({ Properties: z.object({ ManagedPolicyArns: z.array(z.unknown()) }) })
+      .parse(template.findResources('AWS::IAM::Role')[role]).Properties.ManagedPolicyArns);
+    expect(arns).toContain('WorkspaceResolutionPolicy');
+    const cognito = statements(template).flatMap((s) => s.actions).filter((a) => a.startsWith('cognito-idp:'));
+    expect([...new Set(cognito)].sort(byCodeUnit)).toStrictEqual(
+      ['cognito-idp:AdminGetUser', 'cognito-idp:AdminListGroupsForUser']);
   });
 
   it('reads a slug guard only projected to its keys, workspace id and deletion (a public board page, 7.514.00)', () => {
