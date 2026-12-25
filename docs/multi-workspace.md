@@ -765,7 +765,8 @@ The scope is the request's (the Agents API's middleware) or the run's (the broke
 There is no fallback: a workspace with no Kiro key, or no credential for a connection id, has none, never the
 deployment's. The Kiro key's state, its models listing's lock and its audit rows are in the workspace's own
 `WS#{ws}#SETTINGS#engineering` (`lambda/shared/engineering_settings_view.py`). The token function
-(`voc-engineering-app-tokens`) runs each action in the scope its request names (`workspace_id`), and the github_issues
+(`voc-engineering-app-tokens`) runs each action in the engineering scope its request names (`engineering_scope`, the
+Agents API's `scoped_request`; a workspace's issues sign-in, `workspace_id`), and the github_issues
 webhook reads a workspace's App's secret only for a delivery on that workspace's own address. An agent's Kiro session
 reads its own run's scope's key alone (its role's grant names `…/engineering-kiro/ws/${aws:PrincipalTag/ws}/api-key`,
 and the deployment's key only for a session of the deployment's own scope). The hard delete removes every parameter

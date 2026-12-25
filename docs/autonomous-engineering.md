@@ -188,8 +188,8 @@ of it>`, 30 minutes, claimed once; any mismatch is one uniform 400. An App is `C
 `GITHUB_APP#<id>`, audited by `github_app_created` / `github_app_removed`. **The token function**
 (`voc-engineering-app-tokens`, `lib/stacks/engineering-app-tokens.ts`) takes only `inspect_installation`,
 `issues_token`, `ensure_label`, `public_search`, `public_repository` and `inspect_fork`
-(`connectors/app_tokens.py`; each action may name the workspace whose App it acts for, `workspace_id`, and reads that
-App's key from the workspace's own parameters alone); its role holds `ssm:GetParameter` on `…/_github-app/*/key` and
+(`connectors/app_tokens.py`; each action runs in the engineering scope its sender names, `engineering_scope`, the
+Agents API's request's, and reads that scope's App key from its own parameters alone); its role holds `ssm:GetParameter` on `…/_github-app/*/key` and
 `…/engineering/ws/<one workspace id>/_github-app/*/key` and `kms:Decrypt` through
 SSM for those alone, no table or bucket. The Agents API invokes it by name and never reads a key; the shared webhook
 role reads only `…/_github-app/*/webhook` (and a workspace's own, for a delivery on that workspace's address); `voc-engineering-issues-config` (`lib/stacks/engineering-issues-config.ts`)
