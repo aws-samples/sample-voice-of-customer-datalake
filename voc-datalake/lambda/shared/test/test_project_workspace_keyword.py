@@ -447,17 +447,15 @@ LITERAL_NONE: Final[dict[str, int]] = {
     # (0 since 7.590.00, 3g3-c slice 3: the engineering agents' skips are their pass's scope's.)
     # +8: the conductor store's run keys.
     # +3: the agents API's helpers that take no request context (an agent, a run, the agents list).
-    # +1 (S1c-c): the default agents' seed reads the deployment's categories (once per deployment, marked).
-    # (-3, 7.590.00: the run requests' agents and Run now's run read are the engineering scope's)
-    'lambda/api/agents_handler.py': 1,
+    # (lambda/api/agents_handler.py: 0 since 8.00.00, the default agent's seed reads its own scope's categories;
+    # -3, 7.590.00: the run requests' agents and Run now's run read are the engineering scope's.)
     # +4: the briefing's agent list and memory reads (`count_status`; `query_status` and `list_personal`, marked:
     # their `scope` is the memory scope, not a workspace).
     # +1 (S1c-c's readers, 7.294.00): the briefing's to-dos hide the deployment's restricted category names (`hidden_names_for`).
     'lambda/briefing/todos.py': 5,
     # +5: a run's resume (its agent and run keys, the run read); -1 at the landing: the last-run-status write's agent
     # key moved into shared/agents_store.py's write_last_run_status (a jscpd/clones_struct dedupe).
-    # +4: the default agents' and workflows' seed (the list, the create, the workflow's create and archive).
-    'lambda/shared/agent_seed.py': 4,
+    # (lambda/shared/agent_seed.py: 0 since 8.00.00, the default agent seeded per scope, its scope passed on.)
     # (lambda/shared/agents_engineering_registry_routes.py: 0 since 7.590.00, the engineering agents' scope.)
     # (lambda/shared/agents_store.py: 0 since 7.590.00, mark_engineering_running taking the scope.)
     # (lambda/shared/engineering_agent_runs.py: 0 since 7.590.00, 3g3-c slice 3: the engineering agents' runs are

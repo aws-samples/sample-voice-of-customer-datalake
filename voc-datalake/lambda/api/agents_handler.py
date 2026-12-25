@@ -567,12 +567,28 @@ def _workspace_agent_fields(fields: Mapping[str, Any], context: WorkspaceContext
         raise ValidationError(OWNER_NOT_A_MEMBER)
 
 
+def _seed_defaults(table: Any, caller: Caller, context: WorkspaceContext | None) -> None:
+    """Before an admin's listing (acting for themselves): the default agent once per scope, the deployment's or the
+    workspace's own (shared/agent_seed.py; never fails the listing), and, outside a workspace, the engineering ones where
+    the engineering module is on. A workspace's admin is its own (``_admin``), never the deployment's group."""
+    if not _admin(caller, context):
+        return
+    workspace = _scope(context)
+
+    def categories() -> list[dict]:   # (read only when an agent is created)
+        return read_categories_config(_aggregates_table(), workspace=workspace)
+
+    agent_seed.ensure_default_agent(table, caller, categories, workspace=workspace)
+    if context is None and engineering_agents_on():
+        agent_seed.ensure_engineering_agents(table, caller, categories)
+
+
 @app.get('/agents')
 @tracer.capture_method
 def list_agents():
     """Agents the caller may see, by name, the engineering agents after the others with the seeded ones first in the
     loop's order (``agent_seed.list_order``). Admins may add ``?include_archived=true``. In a workspace, its own agents
-    (none is seeded there)."""
+    (8.00.00: its admin's first listing seeds its own "Autonomous Product", once)."""
     context = _agents_workspace()
     caller = _caller()
     include_archived = _query('include_archived') == 'true'
@@ -580,16 +596,7 @@ def list_agents():
         require_agents_admin(app.current_event.raw_event, context)
     scope = _viewer_scope(caller, context)
     table = _agents_table()
-    if context is None and caller.is_admin and not caller.delegated:
-        # Once per deployment: the default agents (shared/agent_seed.py; never fails the listing), the engineering
-        # ones only where the engineering module is on.
-        def categories() -> list[dict]:   # (read only when an agent is created)
-            return read_categories_config(_aggregates_table(),
-                                          workspace=None)  # deployment: seeded once per deployment
-
-        agent_seed.ensure_default_agent(table, caller, categories)
-        if engineering_agents_on():
-            agent_seed.ensure_engineering_agents(table, caller, categories)
+    _seed_defaults(table, caller, context)
     now = store.utc_now()
     agents = [
         store.agent_view(agent, now) for agent in store.list_agents(table, workspace=_scope(context))

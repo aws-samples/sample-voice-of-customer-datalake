@@ -1,7 +1,8 @@
 """The agents API inside a workspace (7.80.00, docs/multi-workspace.md, the project plan 3g3-a).
 
 With ``X-Workspace-Id`` the agents and workflows routes act on that workspace's own rows: any member reads, its
-admins acting for themselves write. No agent is seeded there, an engineering agent or flow is refused, and no run
+admins acting for themselves write. Its admin's first listing seeds its own default agent
+(test_agents_workspace_seed.py), an engineering agent or flow is refused, and no run
 starts there (enable, Run now, cancel and decision answer 409 before any run or lock is written) until the agents'
 runtime moves into the workspace. The two-workspace isolation of every route is proven by the cross-workspace suite
 (cross_workspace_worlds.py); these are the rules inside one workspace."""
@@ -136,10 +137,6 @@ class TestAgentsOfAWorkspace:
         assert (status, [item['agent_id'] for item in listed['items']]) == (200, [agent['agent_id']])
         assert _in_a(lambda_context, 'GET', f"/agents/{agent['agent_id']}", claims=ADMIN)[0] == 200
         assert _in_a(lambda_context, 'PUT', f"/agents/{agent['agent_id']}", claims=ADMIN, body={'name': 'x'})[0] == 403
-
-    def test_no_agent_is_seeded_in_a_workspace(self, env, lambda_context):
-        assert _in_a(lambda_context, 'GET', '/agents')[1] == {'items': [], 'count': 0}
-        assert _rows(env) == []
 
     @pytest.mark.parametrize('claims', [VIC, ADMIN, WENDYS_TOKEN], ids=['a-viewer', 'a-deployment-admin', 'a-token'])
     def test_only_its_admin_acting_for_themselves_writes(self, env, lambda_context, claims):
