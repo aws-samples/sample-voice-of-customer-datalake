@@ -56,7 +56,7 @@ export function grantRunScopeRead(role: iam.IRole, table: dynamodb.ITable): void
 /** The connections' partitions the token function reads an App's row in (lambda/engineering/connectors/
  *  github_apps.py, `GITHUB_APP#<id>`): the deployment's (`default`, and with -c engineeringWorkspace its id, which the
  *  pattern spells) and every workspace's, one id's exact shape. */
-export const APP_CONNECTION_PARTITIONS = ['CONNECTIONS#default', `CONNECTIONS#${WORKSPACE_ID_PATTERN}`];
+const APP_CONNECTION_PARTITIONS = ['CONNECTIONS#default', `CONNECTIONS#${WORKSPACE_ID_PATTERN}`];
 /** What it reads of an App's row: its keys and its `removed` mark. */
 const APP_REMOVED_ATTRIBUTES = ['pk', 'sk', 'removed'];
 
