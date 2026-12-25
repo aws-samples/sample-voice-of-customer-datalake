@@ -36,7 +36,10 @@ interface ScheduleState {
  * Before the move into default, enabling also closes the deployment's breaker
  * server-side (`PUT /sources/{source}/enable` answers it), so a successful enable
  * writes that circuit back; after the move it closes none (`circuit_reset: false`),
- * and the status is read again.
+ * and the status is read again. Inside a workspace (8.00.00) an enable closes the
+ * workspace's own tripped breaker too, as it does the deployment's outside one:
+ * `POST /sources/{source}/reset` with the workspace's `X-Workspace-Id` (its
+ * `WS#{ws}#CIRCUIT#{source}` row only), then the status is read again.
  */
 export function useSourceSchedule(sourceId: string, apiEndpoint: string): {
   serverStatus: ScheduleState
@@ -68,6 +71,17 @@ export function useSourceSchedule(sourceId: string, apiEndpoint: string): {
     })
   }
 
+  /** The workspace's own tripped breaker closed with the enable; a refused or failed reset leaves the notice and its
+   *  Reset (the status is read again after the enable either way). */
+  const closeWorkspaceCircuit = async () => {
+    try {
+      const reset = await api.resetSource(sourceId, 'workspace')
+      if (reset.success) patchOwn({ circuit: reset.circuit })
+    } catch {
+      // (the notice stays; the re-read shows the breaker as the server holds it)
+    }
+  }
+
   const toggleEnabled = async (next: boolean) => {
     setLoading(true)
     try {
@@ -79,6 +93,7 @@ export function useSourceSchedule(sourceId: string, apiEndpoint: string): {
       // than shown closed.
       const shownCircuit = next && !inWorkspace ? response.circuit : undefined
       patchOwn(shownCircuit === undefined ? { enabled: response.enabled } : { enabled: response.enabled, circuit: shownCircuit })
+      if (next && inWorkspace && own?.circuit.tripped === true) await closeWorkspaceCircuit()
       if (next && shownCircuit === undefined) void queryClient.invalidateQueries({ queryKey: statusKey })
     } catch {
       // The toggle stays where it was; the card shows the server's last answer.

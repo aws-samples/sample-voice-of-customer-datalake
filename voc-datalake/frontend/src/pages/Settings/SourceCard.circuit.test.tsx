@@ -16,6 +16,8 @@ import { ACME } from '../../test/workspaceFixtures'
 const mockGetSourcesStatus = vi.fn<(...args: unknown[]) => unknown>()
 const mockEnableSource = vi.fn<(source: string) => unknown>()
 const mockResetSource = vi.fn<(source: string) => unknown>()
+/** The scope of each reset call (the card's Reset and, inside a workspace, an enable's). */
+const resetScopes = vi.hoisted((): unknown[] => [])
 
 vi.mock('../../api/client', () => ({
   api: {
@@ -23,7 +25,7 @@ vi.mock('../../api/client', () => ({
     getSourcesStatus: () => mockGetSourcesStatus(),
     enableSource: (source: string) => mockEnableSource(source),
     disableSource: () => Promise.resolve({ success: true, enabled: false }),
-    resetSource: (source: string) => mockResetSource(source),
+    resetSource: (source: string, scope?: unknown) => { resetScopes.push(scope); return mockResetSource(source) },
     updateIntegrationCredentials: vi.fn(),
     testIntegration: vi.fn(),
   },
@@ -77,6 +79,7 @@ async function renderAndEnable() {
 describe('SourceCard circuit breaker notice', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    resetScopes.length = 0
     mockGetSourcesStatus.mockResolvedValue(statusWith(TRIPPED))
   })
 
@@ -171,13 +174,44 @@ describe('SourceCard circuit breaker notice', () => {
     // The route split: the deployment's breaker is default's, and an enable answers `circuit_reset: false` with no
     // circuit (api/sourcesStatusSchema.ts normalizeToggleSource leaves it out).
     ['after the move, an enable that closed no breaker', null, {}],
-    // The schedule is the deployment's (enable goes without X-Workspace-Id and, before the move, closes the
-    // deployment's breaker and answers it); the card shows the workspace's own breaker, which enabling does not close.
-    ["inside a workspace, enabling (which closed only the deployment's)", ACME, { circuit: CLOSED }],
   ])('%s keeps the notice and reads the status again', async (_case, workspace, answer) => {
     setCurrentWorkspace(workspace)
     try {
       mockEnableSource.mockResolvedValue({ success: true, source: 'app_reviews_android', enabled: true, ...answer })
+      await renderAndEnable()
+
+      await waitFor(() => expect(mockGetSourcesStatus).toHaveBeenCalledTimes(2))
+      expect(screen.getByText('Paused after repeated failures')).toBeInTheDocument()
+    } finally {
+      setCurrentWorkspace(null)
+    }
+  })
+
+  // 8.00.00: the schedule is the deployment's (enable goes without X-Workspace-Id), and inside a workspace the
+  // enable also closes the workspace's own tripped breaker (its reset, with the workspace's header), as an enable
+  // closes the deployment's outside one.
+  it("inside a workspace, enabling also closes the workspace's own breaker", async () => {
+    setCurrentWorkspace(ACME)
+    try {
+      mockEnableSource.mockResolvedValue({ success: true, source: 'app_reviews_android', enabled: true, circuit: CLOSED })
+      mockResetSource.mockResolvedValue({ success: true, source: 'app_reviews_android', circuit: CLOSED })
+      // (tripped when the card opens; closed once the reset landed and the status is read again)
+      mockGetSourcesStatus.mockResolvedValueOnce(statusWith(TRIPPED)).mockResolvedValue(statusWith(CLOSED))
+      await renderAndEnable()
+
+      await waitFor(() => expect(mockResetSource).toHaveBeenCalledWith('app_reviews_android'))
+      expect(resetScopes).toStrictEqual(['workspace'])
+      await waitFor(() => expect(screen.queryByText('Paused after repeated failures')).not.toBeInTheDocument())
+    } finally {
+      setCurrentWorkspace(null)
+    }
+  })
+
+  it("inside a workspace, a refused reset leaves the workspace's notice and reads the status again", async () => {
+    setCurrentWorkspace(ACME)
+    try {
+      mockEnableSource.mockResolvedValue({ success: true, source: 'app_reviews_android', enabled: true, circuit: CLOSED })
+      mockResetSource.mockRejectedValue(new Error('403'))
       await renderAndEnable()
 
       await waitFor(() => expect(mockGetSourcesStatus).toHaveBeenCalledTimes(2))
