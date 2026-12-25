@@ -126,13 +126,14 @@ describe('handler', () => {
     const { events } = await runOk();
 
     expect(events[1]).toMatchObject({ value: { model: 'global.anthropic.claude-opus-5', webSearch: false } });
-    expect(mockResolveModelOverride).toHaveBeenCalledWith(fakeDocClient, '', 'chat');
+    // (the run names no workspace: the deployment's picks)
+    expect(mockResolveModelOverride).toHaveBeenCalledWith(fakeDocClient, '', 'chat', undefined);
     expect(mockConverseStream).toHaveBeenCalledWith(expect.objectContaining({ modelId: 'global.anthropic.claude-opus-5', cache: true }));
   });
 
   it('reads the model check\'s verdicts through its one client and table, and is refused when none passes', async () => {
     await runOk();
-    expect(mockCheckVerdicts).toHaveBeenCalledWith(fakeDocClient, '');
+    expect(mockCheckVerdicts).toHaveBeenCalledWith(fakeDocClient, '', undefined);
     mockConverseStream.mockClear();
     mockCheckVerdicts.mockResolvedValueOnce(Object.fromEntries(
       [...ALLOWED_MODEL_IDS].map((model) => [model, false])));

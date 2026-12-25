@@ -58,10 +58,11 @@ const deps: RuntimeDeps = {
   converse: converseStream,
   getToolset: getAssistantToolset,
   toolGuidance,
-  // The assistant is the "chat" AI surface of the admin model picker.
-  resolveModel: () => resolveModelOverride(docClient, AGGREGATES_TABLE, 'chat'),
+  // The assistant is the "chat" AI surface of the admin model picker: the run's workspace's picks over the
+  // deployment's default (8.00.00), the deployment's for a run that names none.
+  resolveModel: (workspace) => resolveModelOverride(docClient, AGGREGATES_TABLE, 'chat', workspace),
   // The model check's verdicts, read with the model settings: the chat is refused when none of its walk passes.
-  checkVerdicts: () => checkVerdicts(docClient, AGGREGATES_TABLE),
+  checkVerdicts: (workspace) => checkVerdicts(docClient, AGGREGATES_TABLE, workspace),
   webSearchConfigured: isWebSearchConfigured,
   recallMemory: createMemoryRecall(getInternalApiInvoker()),
   loadCompanyBrief: createCompanyBriefLoader(getInternalApiInvoker()),

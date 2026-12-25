@@ -24,13 +24,14 @@ export interface PlanStepDeps {
   invoke(call: ApiCall, claims: CallerClaims): Promise<unknown>;
   catalogue: readonly AssistantToolDefinition[];
   converse(command: ConverseCommand): Promise<ConverseCommandOutput>;
-  /** The `agent_worker` model (admin override, else the surface default). */
-  resolveModel(): Promise<string>;
+  /** The `agent_worker` model (admin override, else the surface default): the picks of `workspace` (the plan's, from
+   *  the step's claims; 8.00.00) over the deployment's default, or the deployment's with none. */
+  resolveModel(workspace?: string): Promise<string>;
   /**
    * The model check's verdicts (bedrock/model-override.ts checkVerdicts, read with the model settings on their cache);
    * undefined: no check yet, every model usable. The step's model walks them (run-step.ts).
    */
-  checkVerdicts(): Promise<Verdicts>;
+  checkVerdicts(workspace?: string): Promise<Verdicts>;
   lookupStoreApp: StoreLookupFn;
   /**
    * The approver's membership of the workspace the step names, checked at its start before a think step's tools read

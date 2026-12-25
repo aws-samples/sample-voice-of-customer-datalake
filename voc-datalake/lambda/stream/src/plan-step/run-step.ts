@@ -86,8 +86,9 @@ async function dispatch(deps: PlanStepDeps, event: PlanStepEvent, limits: RunLim
   // The approver's e2e profile rides the claims the conductor built from Cognito (bedrock/model-profile.ts). The model
   // check judges the model sent (the profile applied): its walk's first, or the step refused before any model call.
   const modelId = memo(async () => {
-    const asked = profiledModelId(await deps.resolveModel(), claims['cognito:groups'], PLAN_STEP_SURFACE);
-    const first = checkedStart(asked, await deps.checkVerdicts(), PLAN_STEP_SURFACE, AGENT_WORKER_DEFAULT);
+    const workspace = claims['voc:workspace'];
+    const asked = profiledModelId(await deps.resolveModel(workspace), claims['cognito:groups'], PLAN_STEP_SURFACE);
+    const first = checkedStart(asked, await deps.checkVerdicts(workspace), PLAN_STEP_SURFACE, AGENT_WORKER_DEFAULT);
     if (first === undefined) throw new NoModelAvailableError();
     return first;
   });
@@ -114,8 +115,8 @@ function counted(deps: PlanStepDeps): { deps: PlanStepDeps; calls: () => number 
     deps: {
       invoke: (call, claims) => deps.invoke(call, claims),
       catalogue: deps.catalogue,
-      resolveModel: () => deps.resolveModel(),
-      checkVerdicts: () => deps.checkVerdicts(),
+      resolveModel: (workspace) => deps.resolveModel(workspace),
+      checkVerdicts: (workspace) => deps.checkVerdicts(workspace),
       lookupStoreApp: (platform, id) => deps.lookupStoreApp(platform, id),
       ...(deps.membership === undefined ? {} : { membership: deps.membership }),
       converse: (command) => {

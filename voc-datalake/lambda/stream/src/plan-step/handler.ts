@@ -54,9 +54,11 @@ export const deps: PlanStepDeps = {
   },
   // Metered: its bedrock_usage line (lib/usage-meter.ts).
   converse: (command) => meteredConverse(command, PLAN_STEP_BEDROCK_TIMEOUT_MS),
-  resolveModel: async () => (await resolveModelOverride(docClient, AGGREGATES_TABLE, PLAN_STEP_SURFACE)) ?? AGENT_WORKER_DEFAULT,
+  // The plan's workspace's picks over the deployment's default (8.00.00), the deployment's for a plan made outside one.
+  resolveModel: async (workspace) => (await resolveModelOverride(docClient, AGGREGATES_TABLE, PLAN_STEP_SURFACE, workspace))
+    ?? AGENT_WORKER_DEFAULT,
   // The model check's verdicts, read with the model settings: a step is refused when none of its walk passes.
-  checkVerdicts: () => checkVerdicts(docClient, AGGREGATES_TABLE),
+  checkVerdicts: (workspace) => checkVerdicts(docClient, AGGREGATES_TABLE, workspace),
   lookupStoreApp,
   // The approver's membership of the step's workspace (a think step's direct reads: assistant/tools/read-scope.ts;
   // an automation create's check: plan-step/deployment-shared.ts).
