@@ -510,8 +510,10 @@ function expectOnlyTheExactWorkspacePattern(template: Template): void {
   const engineering = JSON.stringify([...reaching, ...allows.filter((s) =>
     /CONNECTIONS#|ISSUE_RUN#|ISSUE_TRIAGE#/.test(JSON.stringify(s.condition ?? {})))]);
   expect(engineering).toContain(ONE);
-  expect(engineering).not.toContain(SCOPE_ID);
-  expect(engineering).not.toMatch(/WS#\*|ws\/\*|WS#default#|ws\/default\/|CONNECTIONS#\*|ISSUE_RUN#\*|ISSUE_TRIAGE#\*/);
+  expect({
+    literalId: engineering.includes(SCOPE_ID),
+    wideOrDefault: /WS#\*|ws\/\*|WS#default#|ws\/default\/|CONNECTIONS#\*|ISSUE_RUN#\*|ISSUE_TRIAGE#\*/.test(engineering),
+  }).toStrictEqual({ literalId: false, wideOrDefault: false });
 }
 
 // 8.00.00: every workspace has its own engineering agents, keyed by its id, so with the engineering agents on (the
