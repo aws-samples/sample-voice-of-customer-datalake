@@ -26,7 +26,8 @@
   members' ids, the workspace's own collaboration data, as the project entities carry them.
 
 A registry row of another shape (a later release's) is skipped and counted (``agents.registry_rows_skipped``); a
-plan's (``PLAN#{id}``, W6b) is the ``plans`` entity's (plans.py). Since W1 (7.617.00) a workspace's runs are written
+plan's (``PLAN#{id}``, W6b) is the ``plans`` entity's (plans.py), and the default agent's seed marker (``SEED#…``,
+8.00.00) is skipped silently. Since W1 (7.617.00) a workspace's runs are written
 in it, so since W6c they are exported: a run's row with the fields its view serves, its state (``context``, its
 steps and loop rounds, the branches done and pending), who started it and its decision; never its index keys, its
 execution's ARN, its counters' sequence, its model profile, its polling and resume bookkeeping (``RUN_LEFT_OUT``).
@@ -105,6 +106,9 @@ SETUP_FIELDS: Final = ('pk', 'sk', 'steps', 'intro', 'revision', 'updated_at', '
 SETTINGS_LOG_FIELDS: Final = ('pk', 'sk', 'hard_cap', 'steps', 'intro', 'revision', 'by', 'at')
 _Kinds = tuple[tuple[dict[str, Any], tuple[str, ...]], ...]
 _HISTORY: Final = sort_key('begins_with(#sk, :sk)', {':sk': 'LOG#'})
+#: The registry row of the workspace's default-agent seed marker (shared/agent_seed.py ``WORKSPACE_SEED_SK``, 8.00.00):
+#: whether the seed ran, nothing a person made, so it is skipped silently (never counted as a row of another shape).
+SEED_SK_PREFIX: Final = 'SEED#'
 #: Each listed partition's row kinds, in order: the sort condition and its values, and the fields kept.
 _KINDS: Final[Mapping[str, _Kinds]] = {
     'AGENT': ((sort_key('#sk = :sk', {':sk': 'META'}), AGENT_FIELDS),
@@ -193,9 +197,11 @@ class AgentsSource:
         page = self._agents.query('pk', agent_registry_pk(self.scope), Limit=REGISTRY_PAGE, ConsistentRead=True,
                                   **start(cursor.get('reg')))
         listed = [str(item['sk']) for item in items(page) if _LISTED.fullmatch(str(item.get('sk', '')))]
-        # (W6b) a plan's row is the plans entity's (plans.py), never skipped here
-        plans = sum(1 for item in items(page) if str(item.get('sk', '')).startswith(plans_store.REGISTRY_SK_PREFIX))
-        skipped = len(items(page)) - len(listed) - plans
+        # (W6b) a plan's row is the plans entity's (plans.py), never skipped here; (8.00.00) the default agent's seed
+        # marker is bookkeeping, neither exported nor counted
+        known = sum(1 for item in items(page) if str(item.get('sk', '')).startswith(
+            (plans_store.REGISTRY_SK_PREFIX, SEED_SK_PREFIX)))
+        skipped = len(items(page)) - len(listed) - known
         following = last_key(page)
         tally = {SKIPPED: skipped} if skipped else {}
         return Page([], {'reg': following, 'reg_done': following is None, 'todo': listed, 'part': 0, 'start': None},
