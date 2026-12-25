@@ -10,6 +10,7 @@ from typing import Any
 
 import pytest
 import test_cross_workspace_routes as suite
+from cross_workspace_switch_on_tables import CASES_TO_WRITE
 from cross_workspace_worlds import ADA, ADA_MEMBER_ONLY, WS_A
 from engineering_cross_workspace import ENGINEERING_CASES, ENGINEERING_WORLDS, KNOWN_LEAKS
 
@@ -23,6 +24,13 @@ _CALLERS = pytest.mark.parametrize('caller', [ADA, ADA_MEMBER_ONLY], ids=['deplo
 def test_every_case_names_every_id_its_request_carries() -> None:
     assert {route: problems for (_, route), case in ENGINEERING_CASES.items()
             if (problems := suite.case_problems(route, case))} == {}
+
+
+def test_a_written_case_is_no_longer_to_write_and_still_a_pending_route() -> None:
+    """A route leaves ``CASES_TO_WRITE`` in the change that writes its case here; every case is a route the seam-off
+    suite still lists as pending (the switch-on suite's)."""
+    assert set(ENGINEERING_CASES) & set(CASES_TO_WRITE) == set()
+    assert set(ENGINEERING_CASES) <= set(suite.pending())
 
 
 @_CALLERS
