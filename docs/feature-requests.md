@@ -204,10 +204,11 @@ another pool, no email or an unverified one: 403); a post's `name` is the body's
 Errors are `{success: false, error}`; the stable codes are `slug_taken`, `board_limit`, `status_in_use`,
 `board_not_empty`, `already_supported`, `board_archived`, `board_paused` (409) and `rate_limited` (429).
 
-**In a workspace** (the request's `X-Workspace-Id`, resolved first by every board and request route but Promote,
-`shared/request_workspace.py`): the caller must be its member (anyone else gets the one 404), the boards, requests,
-+1s and rate counters are the workspace's own (the data model below), and a board admin is an app-pool member whose
-role there is `admin`, never the deployment's `admins` group. Every member posts and +1s, a viewer too (posting
+**In a workspace** (the request's `X-Workspace-Id`, resolved first by every board and request route,
+`shared/request_workspace.py`): the caller must be its member or a platform admin who entered it (live-checked and
+audited; anyone else gets the one 404), the boards, requests, +1s and rate counters are the workspace's own (the data
+model below), and a board admin is an app-pool caller who acts there as `admin` (a member admin or an entered
+platform admin), never the deployment's `admins` group. Every member posts and +1s, a viewer too (posting
 feedback is not editing the workspace; a board's settings, statuses and deletes stay its admins'). A board's
 insights and the search count and find the workspace's own requests; its requests are enriched against its own
 categories, each job's message naming the workspace, and the enrich queues its own; their raw copies are kept under
@@ -215,10 +216,11 @@ its own `ws/{ws}/raw/feature_requests/`, by its own saved `feature_requests` pro
 erasure by email reaches every workspace's board rows, each changed in its own partition ([Erasure](#erasure)). A
 request that names no workspace is the deployment's.
 
-**Promote is the deployment's only.** It reads only the deployment's requests and writes its participants, so a
-Promote that names any workspace (default too, by `X-Workspace-Id` or `X-Board-Workspace`) gets a 400
-(`not_per_workspace_yet`; in a workspace other than default the shared-store refusal of
-[multi-workspace.md](multi-workspace.md) can come first).
+**Promote acts in the board's workspace** (8.00.00, `shared/feature_requests_promote.py`): its `Requests: …` list,
+the people it adds and the project link are that workspace's participants ([participants.md](participants.md)), and
+the project must be one of the workspace's own (another workspace's project id is the one 404). Its admins (and an
+entered platform admin) with edit on the project promote; an editor or a viewer gets 403. A Promote that names no
+workspace acts on the deployment's requests and participants, as before.
 
 **A workspace's public board page** names its workspace by slug in `X-Board-Workspace`, for its board-pool
 visitors, who are never its members. The slug is only the key of the platform's slug guard (`SLUG#{slug}` / `META`
@@ -229,7 +231,7 @@ company domains. The six reads opt in by name (`public_read`: the boards, a boar
 the insights and the search), and so do the visitor's five writes (`public_write`: a new request, a +1, the edit of
 their own request, and the edit or removal of their own +1; a request's delete stays an admin's), under pause,
 archive and an `anyone` board's daily caps, counted in the workspace. Every other route, a board admin's (which no
-visitor is) or one added later, is a 400 (`not_on_public_board`) there, but Promote, whose own 400 comes first. The
+visitor is) or one added later, Promote included, is a 400 (`not_on_public_board`) there. The
 workspace is the slug's alone, never `X-Workspace-Id`'s, and nothing a visitor does seeds the Sales board. A slug
 that routes nowhere (unknown, a deleted guard, a workspace being deleted, a slug no workspace may have) answers
 `Board not found`, exactly as a board the visitor may not use (an active workspace's listing answers, so the answers

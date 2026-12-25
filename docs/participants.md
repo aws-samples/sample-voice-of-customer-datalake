@@ -8,8 +8,9 @@ administrator reads them (people, lists, asks), and every signed-in user can sti
 into a project (directly or through a list), and an **ask** emails them a feedback form or a link. Answers to a form
 link are attributed to the person and the ask.
 
-Pages: **Participants** in the sidebar (Validate section, `/participants`; an administrator's: anyone else's page
-says why and shows no participant), and a project's **Participants** tab (`/projects/{id}/participants`; for anyone
+Pages: **Participants** in the sidebar (Validate section, `/participants`; in a workspace its admins', outside one
+an administrator's, `pages/Participants/useManagesParticipants.ts`: anyone else's page says why and shows no
+participant), and a project's **Participants** tab (`/projects/{id}/participants`; for anyone
 else the same notice). The unsubscribe page is `/unsubscribe` (public).
 
 ## Setup
@@ -230,8 +231,9 @@ the workspace in its event (`workspace_id`); the daily send counters stay the de
 
 ## Privacy
 
-- **Personal data**: people's emails, names, companies, titles, notes and tags. Readable by a deployment
-  administrator only, never by a feedback board. Logs carry ids and counts,
+- **Personal data**: people's emails, names, companies, titles, notes and tags. Readable in a workspace by its
+  admins (and a platform admin who entered it) only, outside one by a deployment administrator only; never by a
+  feedback board. Logs carry ids and counts,
   never an address or a token.
 - **Tokens**: each email carries two random tokens (32 characters): one unsubscribes the person, one attributes a
   form answer to the recipient. They grant nothing else and are not sign-in credentials. Only their SHA-256 is
@@ -257,8 +259,9 @@ the workspace in its event (`workspace_id`); the daily send counters stay the de
   `POST /settings/erasure`) erases, the same way, every person the address names in the deployment and in every
   listed workspace (a workspace's own erasure: in that workspace): the one its guard names and any the scope's people
   index lists under the address (a person whose cut erasure already removed its guard), with the job as the actor
-  (`{sub, kind: erasure, job_id}`). The deployment's erasure also de-identifies the person's board +1s first (the
-  boards are the deployment's: a workspace's own erasure has no boards step), its customer contacts included, so a
+  (`{sub, kind: erasure, job_id}`). The erasure also de-identifies the person's board requests and +1s first (the
+  deployment's job every scope's, a workspace's own job its own boards' through its request listing:
+  `jobs/retention/boards.py`), its customer contacts included, so a
   later promote of a request they supported, or named as its contact, does not make them a participant again. An
   erasure by id here leaves their +1s: for a board supporter or contact, erase by email
   ([source-policies.md](source-policies.md)). The deployment's erasure also removes the address from every ask its
