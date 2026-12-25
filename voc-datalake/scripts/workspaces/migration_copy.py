@@ -48,6 +48,7 @@ import migration_families  # each table's key attributes, the one map M1 reads t
 from email_intake.state import DIRECTORY_MARGIN as INTAKE_DIRECTORY_MARGIN
 from shared.agent_ids import AGENT_ID_RE, RUN_ID_RE, WORKFLOW_ID_RE
 from shared.conversations import CONVERSANT_FIRST_AT, USER_PARTITION_PREFIX, conversant_key
+from shared.engineering_settings_rows import REGISTRY_PREFIX as ENGINEERING_REGISTRY_PREFIX
 from shared.migration_writes import MIGRATED_AT, MIGRATED_FROM
 from shared.participants_keys import participants_index_key
 from shared.radar_keys import owned_row
@@ -573,6 +574,18 @@ def _runs_listing(item: Mapping[str, Any], ws: str, at: str) -> dict[str, Any] |
     return _agents_listing(item, ws, at)
 
 
+def _engineering_settings_listing(item: Mapping[str, Any], ws: str, at: str) -> dict[str, Any] | None:
+    """(8.00.00) An engineering setting's partition (``SETTINGS#engineering``) is registered in default's
+    ``WS#{d}#AGENT_REGISTRY`` / ``ENGINEERING#engineering`` with ``created_at``, the row a save in a workspace writes in
+    its transaction (shared/engineering_settings_rows.py ``registry_entry``) and default's hard delete and export read
+    (jobs/workspace_delete/sweeps.py ``_AGENT_REGISTRY_KINDS``); one row for the partition, whichever setting comes first."""
+    head, _, which = str(item['pk']).partition('#')
+    if head != 'SETTINGS' or not which:
+        return None
+    key = {'pk': agent_registry_pk(WorkspaceScope(ws)), 'sk': f'{ENGINEERING_REGISTRY_PREFIX}{which}'}
+    return {**_listing_row(key, item, at), 'created_at': at}
+
+
 #: A family's listing row for each item's partition (the stores' own indexes, which default's hard delete reads:
 #: jobs/workspace_delete/sweeps.py). The source item, default's id and ``at`` give the row, or None.
 LISTINGS: Final[Mapping[tuple[str, str], Listing]] = {('voc-aggregates', 'user_contexts'): _objectives_listing,
@@ -585,7 +598,8 @@ LISTINGS: Final[Mapping[tuple[str, str], Listing]] = {('voc-aggregates', 'user_c
                                                       ('voc-radar', 'radar'): _radar_listing,
                                                       ('voc-radar', 'radar_reviews'): _radar_listing,
                                                       ('voc-agents', 'agents'): _agents_listing,
-                                                      ('voc-agents', 'agent_runs'): _runs_listing}
+                                                      ('voc-agents', 'agent_runs'): _runs_listing,
+                                                      ('voc-agents', 'engineering_settings'): _engineering_settings_listing}
 #: By table and family: a family name may have forms in more than one table (``projects``: voc-projects and a
 #: project's links in voc-participants), and a listing goes into its own store's table, the walked one unless named
 #: here (``listing_table``): the watermarks' directory is in voc-aggregates.

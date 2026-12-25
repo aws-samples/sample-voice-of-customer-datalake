@@ -15,6 +15,8 @@ the deployment's AI-model picks into default's ``WS#{d}#SETTINGS#model``, the de
 morning brief's briefs, subscribers and preferences into default's ``WS#{d}#BRIEF``), ``participants``, ``memory``, ``conversations`` and ``watermarks`` (M2 #3 to #6 and the plugins' watermarks:
 ``COPY_STEPS``' notes), ``engineering`` (3g3-c E1: the engineering agents' rows),
 ``engineering-agents`` (E3: their rows in voc-agents, default's id in the scope's place after each head),
+``engineering-settings`` (8.00.00: the hard cap, the roles' models and the Fable switch into default's
+``WS#{d}#SETTINGS#engineering``, its registry row first),
 ``engineering-objects`` (E2: the engineering workspace bucket's ``ws/default/…`` objects into ``ws/{d}/…``, by the
 ``objects`` step's walk, ``ENGINEERING_PLAN``; the rules are migration_engineering_objects.py), ``projects`` and
 ``project_links`` (the projects' wave, P1: each row's project
@@ -104,7 +106,8 @@ Usage (from voc-datalake/, a clean checkout of the deployed release):
          participants,
          participant-settings,participant-asks,
          memory,conversations,
-         watermarks,email-intake,email-intake-dedupe,engineering,engineering-agents,engineering-objects,projects,
+         watermarks,email-intake,email-intake-dedupe,engineering,engineering-agents,engineering-settings,
+         engineering-objects,projects,
          project_links,docshares,library,company-personas,radar,radar-reviews,agents,agent-runs,board,
          feature-boards,plugins,design-tools,radar-exa,memory-imports,import-processed} [--apply]
         [--prefix PREFIX]
@@ -1810,6 +1813,14 @@ COPY_STEPS: Final[Mapping[str, tuple[str, tuple[str, ...]]]] = {
     # ``ISSUE_TRIAGE#{d}``). The setup states are left to their ttl; the hard cap is the deployment's. M1 refuses the
     # family until default's delete sweeps it and the erasure reaches it (E4).
     'engineering-agents': ('voc-agents', ('engineering',)),
+    # (8.00.00) The engineering settings a workspace has of its own (the hard cap, the roles' models, the judgement seats'
+    # Fable switch: ``SETTINGS#engineering`` / ``HARD_CAP``, ``ROLE_MODELS``, ``JUDGEMENT_FABLE``) as default's
+    # ``WS#{d}#SETTINGS#engineering``, the rows a run in default and default's routes read (engineering/settings.py
+    # ``scope_settings``): without the copy default would run every role's default model, with no hard cap or Fable
+    # switch, after the move. Their partition registered first in default's ``WS#{d}#AGENT_REGISTRY`` /
+    # ``ENGINEERING#engineering`` (migration_copy.py ``_engineering_settings_listing``), which default's hard delete and
+    # export read. Their ``LOG#`` history and the Kiro key's rows stay the deployment's.
+    'engineering-settings': ('voc-agents', ('engineering_settings',)),
     # The projects' wave, P1 (migration_projects.py): each project's rows, its document versions, its comment threads
     # and the two registries, each row's project registered in default (``WS#{d}#PROJECT_IDS`` and the id's claim)
     # and each thread's series listed in its project's partition before the page is copied (``ProjectRegistries``);
@@ -3875,6 +3886,8 @@ GONE_POLICY: Final[Mapping[str, str]] = {
     'feedback': GONE_STOP,
     # (8.00.00) the AI-model picks: put by the settings route, never deleted, so a gone source is a hand edit
     'model_picks': GONE_STOP,
+    # (8.00.00) the engineering settings: put or updated by the Agents API, never deleted, so a gone source too
+    'engineering_settings': GONE_STOP,
     # the Radar's rows (7.427.00, 7.435.00): kept, as the design keeps them; only voc-retention removes them
     'radar': GONE_STOP, RADAR_REVIEWS: GONE_STOP,
     # lose their source by design (voc-lead, 01:18 (a)): a breaker that closes deletes its CIRCUIT# row

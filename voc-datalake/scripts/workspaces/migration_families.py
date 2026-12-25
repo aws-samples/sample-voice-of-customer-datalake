@@ -110,6 +110,9 @@ _WORKSPACE_SETTINGS: Final = ('brand', 'categories', 'dimensions', 'sources', 'r
                               'app_feedback', 'adoption')
 _DEPLOYMENT_SETTINGS: Final = ('model_default', 'model_quotas', 'image_model_quota', 'model_check', 'alerts',
                                 'appearance')
+#: (8.00.00) The engineering settings rows a workspace has of its own (engineering/settings.py ``SETTINGS_KEY``,
+#: ``ROLE_MODELS_KEY``; engineering/judgement_fable.py ``SETTING_SK``): their sort keys in ``SETTINGS#engineering``.
+ENGINEERING_SETTINGS_ROWS: Final = ('HARD_CAP', 'JUDGEMENT_FABLE', 'ROLE_MODELS')
 
 #: The deployment-scope key forms the design places, per table (the code's writes, 7.286.00). A form the code writes
 #: that the design does not place yet (the CHANGELOG's "Found" list: SETTINGS#engineering_setup, ...) is left out on
@@ -310,6 +313,13 @@ FORMS: Final[tuple[Form, ...]] = (
     *_forms('voc-agents', TTL, 'engineering_setup_states', 'CONNECTIONS#default#SETUP', personal=True),
     # the engineering agents' hard cap and role models (engineering/settings.py): the deployment's, scope-free
     *_forms('voc-agents', KEPT, 'deployment_settings', 'SETTINGS#engineering', personal=True),
+    # (8.00.00) the engineering settings a workspace has of its own (``WS#{ws}#SETTINGS#engineering``, engineering/
+    # settings.py ``scope_settings``: a run in default reads default's, never the deployment's): the hard cap, the roles'
+    # models and the judgement seats' Fable switch, which M2's ``engineering-settings`` step copies into default's
+    # partition (its registry row ``ENGINEERING#engineering`` listed first, which default's delete and export read);
+    # every other row of the partition (their ``LOG#`` history, the Kiro key's state) stays the deployment's, above
+    *(form for sk in ENGINEERING_SETTINGS_ROWS
+      for form in _forms('voc-agents', MOVES, 'engineering_settings', 'SETTINGS#engineering', personal=True, sk=sk)),
     # (7.615.00) the Kiro key's models listings (engineering_kiro_listing.py ``LISTING_PK``): the deployment's key's,
     # scope-free as the key is; each row the listed names and when, no person in it
     *_forms('voc-agents', KEPT, 'deployment_settings', 'KIRO_LISTING#engineering'),
@@ -378,6 +388,8 @@ STEPPED: Final = frozenset({
     ('voc-feedback', 'feedback'),
     # 3g3-c E1's and E3's steps (the family moves since parts 3 and 4: default's delete and the erasure reach it)
     ('voc-engineering', 'engineering'), ('voc-agents', 'engineering'),
+    # (8.00.00) the engineering settings a workspace has of its own (each copy's registry row put in default first)
+    ('voc-agents', 'engineering_settings'),
     # the projects' wave, P1: a project's rows in voc-projects and its links in voc-participants (each registered in
     # default before its page, so default's hard delete reaches them)
     ('voc-projects', 'projects'), ('voc-participants', 'projects'),
