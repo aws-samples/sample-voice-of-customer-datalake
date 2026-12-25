@@ -111,6 +111,25 @@ export function grantWorkspaceParametersReadWrite(
 }
 
 /**
+ * Read and write ONE name of the credentials path (a plugin's parameter, or `_design_tools`) in any one workspace,
+ * with the deployment key through SSM, and no delete: voc-engineering-issues-config's follow of a workspace's own GitHub
+ * Issues source (8.00.00, lambda/engineering/connectors/issues_settings_store.py) and the settings API's design-tool
+ * tokens. The name is built from the request's workspace only (decision 1's soft isolation). GetParameter also serves
+ * a read of one of its versions (`name:version`). Returns the environment the Lambda reads the prefix and the key from.
+ */
+export function grantWorkspacePluginParameterReadWrite(
+  stack: cdk.Stack, role: iam.IRole, prefixedBasePath: string, kmsKey: kms.IKey, last: string,
+): Record<string, string> {
+  const name = credentialsArn(stack, prefixedBasePath, last);
+  role.addToPrincipalPolicy(new iam.PolicyStatement({
+    actions: ['ssm:GetParameter', 'ssm:PutParameter'], resources: [name],
+  }));
+  role.addToPrincipalPolicy(keyThroughSsm(stack, kmsKey, ['kms:Decrypt', 'kms:Encrypt'], [name]));
+  // No cdk-nag acknowledgement: the name has no `*` (only the workspace id's `?`), so IAM5 reports none.
+  return { ...workspaceParameterEnv(prefixedBasePath), [WORKSPACE_PARAMETER_KEY_ENV]: kmsKey.keyArn };
+}
+
+/**
  * The last segment of a workspace's design-tool tokens' name, `{prefix}/{ws}/credentials/_design_tools`
  * (lambda/shared/workspace_ids.py `DESIGN_TOOLS_NAME`): beside the plugins', and no plugin id (none starts with `_`).
  */
@@ -126,11 +145,7 @@ export const DESIGN_TOOLS_PARAMETER = '_design_tools';
 export function grantWorkspaceDesignToolsReadWrite(
   stack: cdk.Stack, role: iam.Role, prefixedBasePath: string, kmsKey: kms.IKey,
 ): Record<string, string> {
-  const designTools = credentialsArn(stack, prefixedBasePath, DESIGN_TOOLS_PARAMETER);
-  role.addToPolicy(new iam.PolicyStatement({ actions: ['ssm:GetParameter', 'ssm:PutParameter'], resources: [designTools] }));
-  role.addToPolicy(keyThroughSsm(stack, kmsKey, ['kms:Decrypt', 'kms:Encrypt'], [designTools]));
-  // No cdk-nag acknowledgement: the name has no `*` (only the workspace id's `?`), so IAM5 reports none.
-  return { ...workspaceParameterEnv(prefixedBasePath), [WORKSPACE_PARAMETER_KEY_ENV]: kmsKey.keyArn };
+  return grantWorkspacePluginParameterReadWrite(stack, role, prefixedBasePath, kmsKey, DESIGN_TOOLS_PARAMETER);
 }
 
 /**

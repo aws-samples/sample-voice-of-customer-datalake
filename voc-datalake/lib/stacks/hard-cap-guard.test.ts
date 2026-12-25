@@ -12,8 +12,8 @@ import { statementsByRole, type IamStatement } from '../test-support/iam-stateme
 import { byCodeUnit } from '../utils/compare';
 import { cleanupAssemblyDirs, synthApp, SYNTH_TIMEOUT_MS } from '../test-support/synth-app';
 import {
-  CONNECTIONS_PARTITIONS, HARD_CAP_DENY_SID, HARD_CAP_PARTITION, ISSUE_TRIAGE_DENY_SID, ISSUE_TRIAGE_PARTITIONS,
-  KIRO_LISTING_DENY_SID, KIRO_LISTING_PARTITIONS,
+  CONNECTIONS_PARTITIONS, ENGINEERING_SETTINGS_PARTITIONS, HARD_CAP_DENY_SID, HARD_CAP_PARTITION, ISSUE_TRIAGE_DENY_SID,
+  ISSUE_TRIAGE_PARTITIONS, KIRO_LISTING_DENY_SID, KIRO_LISTING_PARTITIONS,
 } from './engineering-runtime-grants';
 
 const WRITES = /^dynamodb:(PutItem|UpdateItem|DeleteItem|BatchWriteItem|\*)$/;
@@ -51,7 +51,8 @@ describe('the engineering hard cap\'s row in voc-agents', () => {
       Effect: 'Deny',
       // (sorted by the app's exact-grants rewrite)
       Action: ['dynamodb:BatchWriteItem', 'dynamodb:DeleteItem', 'dynamodb:PutItem', 'dynamodb:UpdateItem'],
-      Condition: { 'ForAnyValue:StringLike': { 'dynamodb:LeadingKeys': [HARD_CAP_PARTITION, CONNECTIONS_PARTITIONS] } },
+      Condition: { 'ForAnyValue:StringLike': { 'dynamodb:LeadingKeys': [...ENGINEERING_SETTINGS_PARTITIONS,
+        CONNECTIONS_PARTITIONS] } },
     });
     expect(JSON.stringify(deny?.Resource)).toMatch(AGENTS_TABLE);
   });

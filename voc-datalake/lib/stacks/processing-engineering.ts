@@ -35,6 +35,9 @@ export interface ProcessingEngineeringProps {
   enabledSources: readonly string[];
   /** The shared API-credentials secret (VocIngestionStack), for the GitHub Issues settings function. */
   apiSecretsArn?: string;
+  /** (8.00.00) The workspaces' parameters' prefixed base path (lib/utils/workspace-secrets.ts): the GitHub Issues
+   *  settings function's follow of a workspace's own source. */
+  parameterBasePath: string;
 }
 
 /**
@@ -61,7 +64,8 @@ export function addProcessingEngineering(scope: Construct, props: ProcessingEngi
     // The GitHub Issues source's settings for the connections (7.50.02, engineering-issues-config.ts), with that plugin.
     if (issuesConfigDeployed(scope, props.enabledSources)) {
       if (!props.apiSecretsArn) throw new Error('the GitHub Issues settings function needs VocIngestionStack\'s secretsArn');
-      createEngineeringIssuesConfig(scope, { uniqueName, layer, secretsArn: props.apiSecretsArn });
+      createEngineeringIssuesConfig(scope, { uniqueName, layer, secretsArn: props.apiSecretsArn,
+        parameterBasePath: props.parameterBasePath, kmsKey });
     }
     const bus = new EngineeringBus(scope, 'EngineeringBus', {
       uniqueName, layer, roleNamePattern, kmsKey, engineeringTable: props.engineeringTable,

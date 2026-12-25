@@ -610,10 +610,11 @@ describe('with -c engineeringAgents=true', { timeout: SYNTH_TIMEOUT_MS }, () => 
   });
 
   /** The policies of `role` holding statement `sid`: `action` on the table, only on `keys`' partitions (one partition,
-   *  or a `WS#default#…` one with its twin under one workspace id's exact shape beside it: 8.00.00). */
+   *  or a `WS#default#…` one with its twin under one workspace id's exact shape beside it: 8.00.00; a comma list:
+   *  exactly those, as the run's settings are: the deployment's partition and any one workspace's). */
   const keyedGrants = (role: string, sid: string, action: string | string[], keys: string) => policiesWithStatement(
     on.template, role, { Sid: sid, Action: action, Condition: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys':
-      keys.startsWith('WS#default#') ? [keys, keys.replace('WS#default#', `WS#${ONE_WORKSPACE}#`)] : [keys] } } });
+      keys.startsWith('WS#default#') ? [keys, keys.replace('WS#default#', `WS#${ONE_WORKSPACE}#`)] : keys.split(',') } } });
 
   it.each(['EngineeringSupervisorRole', 'EngineeringDeliveryRole'])(
     'lets %s update the spend ledger\'s month partitions only (the same transaction as a priced session write)', (role) => {
@@ -623,7 +624,7 @@ describe('with -c engineeringAgents=true', { timeout: SYNTH_TIMEOUT_MS }, () => 
   it.each([
     ['SpendTotals', 'dynamodb:GetItem', 'WS#default#SPEND#20??-??'],
     ['BudgetAlerts', ['dynamodb:GetItem', 'dynamodb:UpdateItem'], 'WS#default#BUDGET#20??-??'],
-    ['HardCapSetting', 'dynamodb:GetItem', 'SETTINGS#engineering'],
+    ['HardCapSetting', 'dynamodb:GetItem', `SETTINGS#engineering,WS#${ONE_WORKSPACE}#SETTINGS#engineering`],
   ])('gives the supervisor alone %s (%s on %s): a flow\'s month total, the alerts\' own partition', (sid, action, keys) => {
     expect(keyedGrants('EngineeringSupervisorRole', sid, action, keys)).toHaveLength(1);
     expect(policyText(on.template, 'EngineeringDeliveryRole')).not.toMatch(/#BUDGET#|SETTINGS#/);

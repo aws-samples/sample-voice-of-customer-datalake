@@ -9,11 +9,15 @@
  *
  * Its own role holds exactly `secretsmanager:GetSecretValue` and `secretsmanager:PutSecretValue` on that one secret's
  * ARN (encrypted with Secrets Manager's own key: no KMS grant) and `events:DescribeRule` and `events:EnableRule` on the
- * github_issues schedule rule alone (never DisableRule): no function URL, no resource policy, no table, no bucket. The
- * Agents API's role invokes it by name (VocApiStack: api-engineering-issues-sync.ts). Pay per use: no fixed cost.
+ * github_issues schedule rule alone (never DisableRule); and since 8.00.00 (a workspace's connections follow that
+ * workspace's own source) `ssm:GetParameter` and `ssm:PutParameter` on the github_issues credentials parameter of any
+ * one workspace (`{prefix}/ws_<id>/credentials/github_issues`) with the deployment key through SSM, never a delete: no
+ * function URL, no resource policy, no table, no bucket. The Agents API's role invokes it by name (VocApiStack:
+ * api-engineering-issues-sync.ts). Pay per use: no fixed cost.
  */
 import * as cdk from 'aws-cdk-lib';
 import * as iam from 'aws-cdk-lib/aws-iam';
+import type * as kms from 'aws-cdk-lib/aws-kms';
 import type * as lambda from 'aws-cdk-lib/aws-lambda';
 import * as path from 'path';
 import type { Construct } from 'constructs';
@@ -21,6 +25,7 @@ import type { Construct } from 'constructs';
 import { getEnabledPlugins, getPluginsWithIngestor, loadPlugins } from '../plugin-loader';
 import { ENGINEERING_ISSUES_CONFIG_FUNCTION_BASE_NAME } from '../utils/function-names';
 import { workerRole } from '../utils/worker-lambda';
+import { grantWorkspacePluginParameterReadWrite } from '../utils/workspace-secrets';
 import { GITHUB_APP_SIGN_IN_PLUGIN, connectorFunction } from './engineering-app-tokens';
 import type { ConnectorFunctionSpec } from './engineering-app-tokens';
 import { engineeringAgentsEnabled } from './engineering-broker';
@@ -52,10 +57,16 @@ interface IssuesConfigProps {
   layer: lambda.ILayerVersion;
   /** The shared API-credentials secret (VocIngestionStack's `secretsArn`). */
   secretsArn: string;
+  /** (8.00.00) The workspaces' parameters' prefixed base path (lib/utils/workspace-secrets.ts) and the key they are
+   *  encrypted with: a workspace's own GitHub Issues source is its parameter of the plugin. */
+  parameterBasePath: string;
+  kmsKey: kms.IKey;
 }
 
-/** The function's own role: the one secret read and written, the one rule described and turned on; nothing else. */
-function issuesConfigRole(scope: Construct, props: IssuesConfigProps, rule: string): iam.Role {
+/** The function's own role: the one secret read and written, the one rule described and turned on, and (8.00.00) the
+ *  github_issues parameter of any one workspace read and written; nothing else. Returns the environment the grant
+ *  names (the workspaces' parameter prefix and key). */
+function issuesConfigRole(scope: Construct, props: IssuesConfigProps, rule: string): [iam.Role, Record<string, string>] {
   const role = workerRole(scope, 'EngineeringIssuesConfigRole');
   role.addToPrincipalPolicy(new iam.PolicyStatement({
     sid: 'IssuesSourceSettings', actions: ['secretsmanager:GetSecretValue', 'secretsmanager:PutSecretValue'],
@@ -65,16 +76,19 @@ function issuesConfigRole(scope: Construct, props: IssuesConfigProps, rule: stri
     sid: 'IssuesSourceSchedule', actions: ['events:DescribeRule', 'events:EnableRule'],
     resources: [cdk.Stack.of(scope).formatArn({ service: 'events', resource: 'rule', resourceName: rule })],
   }));
-  return role;
+  const environment = grantWorkspacePluginParameterReadWrite(cdk.Stack.of(scope), role, props.parameterBasePath,
+    props.kmsKey, GITHUB_APP_SIGN_IN_PLUGIN);
+  return [role, environment];
 }
 
 export function createEngineeringIssuesConfig(scope: Construct, props: IssuesConfigProps): lambda.Function {
   const rule = issuesScheduleRuleName(props.uniqueName);
+  const [role, parameters] = issuesConfigRole(scope, props, rule);
   const spec: ConnectorFunctionSpec = {
-    functionName: issuesConfigFunctionName(props.uniqueName), role: issuesConfigRole(scope, props, rule), layer: props.layer,
-    // Under the Agents API's wait: a few Secrets Manager calls and one EventBridge call per request.
+    functionName: issuesConfigFunctionName(props.uniqueName), role, layer: props.layer,
+    // Under the Agents API's wait: a few Secrets Manager or SSM calls and one EventBridge call per request.
     timeout: cdk.Duration.seconds(15),
-    environment: { ISSUES_SETTINGS_ARN: props.secretsArn, ISSUES_SCHEDULE_RULE: rule },
+    environment: { ISSUES_SETTINGS_ARN: props.secretsArn, ISSUES_SCHEDULE_RULE: rule, ...parameters },
   };
   return connectorFunction(scope, 'EngineeringIssuesConfig', 'issues_config', 'voc-engineering-issues-config', spec);
 }
