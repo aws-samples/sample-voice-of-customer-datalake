@@ -314,7 +314,7 @@ the code).
 | `model_quotas`, `image_model_quota` | deployment | the AWS account's Bedrock quotas, cached (decision 10) |
 | `model_check` | deployment | which models the AWS account can call (`lambda/shared/model_check.py`) |
 | `alerts` | deployment | alarms on the deployment's own Lambdas and their recipients |
-| `engineering` (voc-agents, `SETTINGS#engineering`) | workspace | the engineering agents' hard cap per flow's monthly budget (`lambda/engineering/settings.py`; the agents are on unless `-c engineeringAgents=false`); a workspace's `WS#{ws}#SETTINGS#engineering` / `HARD_CAP` behind the projects seam (`lambda/shared/engineering_settings_rows.py`); since 8.00.00 a workspace's agents, runs, connections, skills and knowledge are its own (`WS#{ws}#…`, `CONNECTIONS#{ws}`, `ws/{ws}/`), and the Kiro key, Fable switch and roles' models stay the deployment's (a known gap) |
+| `engineering` (voc-agents, `SETTINGS#engineering`) | workspace | the engineering agents' hard cap per flow's monthly budget (`lambda/engineering/settings.py`; the agents are on unless `-c engineeringAgents=false`); a workspace's `WS#{ws}#SETTINGS#engineering` / `HARD_CAP` behind the projects seam (`lambda/shared/engineering_settings_rows.py`); since 8.00.00 a workspace's agents, runs, connections, skills and knowledge are its own (`WS#{ws}#…`, `CONNECTIONS#{ws}`, `ws/{ws}/`), and so are its hard cap, roles' models (`ROLE_MODELS`) and judgement seats' Fable switch (`JUDGEMENT_FABLE`), the rows a run in the workspace and its routes read (`scope_settings`), a workspace that set none on the code's defaults, never the deployment's; M2's `engineering-settings` step copies the deployment's three rows into default's partition (family `engineering_settings`), their `LOG#` history staying the deployment's; the Kiro key stays the deployment's (a known gap) |
 | `engineering_setup` (voc-agents, `SETTINGS#engineering_setup`) | workspace | the engineering setup guide's progress (`lambda/shared/agents_engineering_setup_routes.py`); a workspace's `WS#{ws}#SETTINGS#engineering_setup` / `config` behind the projects seam |
 
 ### Category access per workspace
@@ -750,8 +750,8 @@ page per search; the guard misses instance calls, re-exports, `getattr`/`importl
 names (`store.workspace`, `scope=`) and defaulting wrappers outside `GUARDED`, which need a store scope test; for the
 engineering agents, no writers' fence, no `NotResource` Deny beside `ssm:DeleteParameters`, their voc-agents rows not
 exported, exported transcripts not scanned for secrets, and, inside a workspace, a connection's credential parameter
-named by its id alone, the GitHub Issues follow of the deployment's source, and the deployment's Kiro key, Fable
-switch and roles' model choices (`SETTINGS#engineering`; `api/test/engineering_cross_workspace.py` `KNOWN_LEAKS`).
+named by its id alone and the deployment's Kiro key (`SETTINGS#engineering`; `api/test/engineering_cross_workspace.py`
+`KNOWN_LEAKS`).
 
 **Label index** (code comments cite these):
 
@@ -997,6 +997,7 @@ workspace delete's (`jobs/workspace_delete/test/families.py`).
 | Counters | voc-aggregates | `METRIC#…` → `WS#{d}#METRIC#…`: rebuilt from default's items at the opening (`migration_counters.py`; `stream_not_drained`, `counters_differ`; drift noted `counters_drift`) | the opening |
 | Settings | voc-aggregates | `SETTINGS#{kind}` → `WS#{d}#SETTINGS#{kind}`; `sources` without windows, `default_pii` explicit | `settings` |
 | AI-model picks (8.00.00) | voc-aggregates | `SETTINGS#model` → `WS#{d}#SETTINGS#model`; the deployment's row is kept as every workspace's floor (`COPIED_AND_KEPT`: the cleanup keeps it) | `model-picks` |
+| Engineering settings (8.00.00) | voc-agents | `SETTINGS#engineering` / `HARD_CAP`, `ROLE_MODELS`, `JUDGEMENT_FABLE` → `WS#{d}#SETTINGS#engineering`, its registry row `WS#{d}#AGENT_REGISTRY` / `ENGINEERING#engineering` first (default's delete and export read it); the partition's `LOG#` history and the Kiro key's rows stay the deployment's | `engineering-settings` |
 | Runs, imports and learned methods | voc-aggregates | `SOURCE_RUN#`, `SCRAPER_RUN#`, `CIRCUIT#`, `IMPORT_RUN`, `IMPORT_RUN#{id}`, `WEB_REVIEWS#METHODS` → under `WS#{d}#` | `runs` |
 | Plugins, credentials and watermarks | secret, voc-workspaces, voc-aggregates, voc-watermarks | the ceiling (`ENABLED_SOURCES`), credentials, config lists, `{plugin}#{key}` → `PLUGIN#{plugin}` / `WS#{d}`, `/voc/ws/{d}/credentials/{plugin}` (decision 19), `WS#{d}#PLUGIN_CONFIG`, `WS#{d}#{plugin}#{key}` + `WS#{d}#WATERMARK_KEYS` | `plugins`, `watermarks` |
 | Design-tool tokens; Radar Exa key | `voc/design-integrations-<account>-<region>`; SSM `/voc/radar/exa-api-key` | → SSM `/voc/ws/{d}/credentials/_design_tools`; `/voc/ws/{d}/credentials/_radar_exa` (compared by digest, never printed) | `design-tools`, `radar-exa` |

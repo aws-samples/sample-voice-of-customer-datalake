@@ -236,9 +236,14 @@ HONOURS_THE_HEADER: dict[str, tuple[str, frozenset[str]]] = {
                               'POST /workflows/<workflow_id>/duplicate', 'POST /workflows/<workflow_id>/rename',
                               'PUT /agents/engineering/settings',
                           })),
-    'agents_engineering_registry_routes.py': ("an automation's pause and resume resolve the header", frozenset({
+    'agents_engineering_registry_routes.py': (("an automation's pause and resume resolve the header; a role's model is "
+                                               "the request's scope's own (engineering_scope, 8.00.00)"), frozenset({
         'POST /agents/<agent_id>/pause', 'POST /agents/<agent_id>/resume',
+        'PUT /agents/engineering/registry/<role>/model',
     })),
+    'agents_engineering_judgement_routes.py': (("the judgement seats' Fable switch is the request's scope's own "
+                                                '(engineering_scope, 8.00.00)'),
+                                               frozenset({'PUT /agents/engineering/judgement-fable'})),
     'settings_handler.py': (("each resolves the header (request_workspace, RequestWorkspace) or takes the projects "
                              'seam (CONTEXT_ROUTES, INBOX_ROUTES)'), frozenset({
                                 'PUT /settings/model',

@@ -219,9 +219,7 @@ DEPLOYMENT_EVEN_WITH_A_HEADER: Final[dict[str, tuple[str, frozenset[str]]]] = {
         'POST /agents/engineering/tenets/<connection_id>/versions/<version>/reject',
         'POST /agents/engineering/docs/<connection_id>/publish',
     })),
-    'agents_engineering_registry_routes.py': (_ENGINEERING, frozenset({
-        'POST /agents/engineering/registry/cards', 'PUT /agents/engineering/registry/<role>/model',
-    })),
+    'agents_engineering_registry_routes.py': (_ENGINEERING, frozenset({'POST /agents/engineering/registry/cards'})),
     'agents_engineering_run_routes.py': (_ENGINEERING, frozenset({
         'POST /agents/engineering/<run_id>/steer', 'POST /agents/engineering/<run_id>/restart',
     })),
@@ -230,8 +228,8 @@ DEPLOYMENT_EVEN_WITH_A_HEADER: Final[dict[str, tuple[str, frozenset[str]]]] = {
     'agents_engineering_kiro_routes.py': (_ENGINEERING, frozenset({
         'PUT /agents/engineering/kiro-key', 'DELETE /agents/engineering/kiro-key', 'POST /agents/engineering/kiro/refresh',
     })),
-    # (7.616.00) "Use Fable for the judgement seats": the deployment's, as the roles' models.
-    'agents_engineering_judgement_routes.py': (_ENGINEERING, frozenset({'PUT /agents/engineering/judgement-fable'})),
+    # (8.00.00) "Use Fable for the judgement seats" and the roles' models honour the header since 8.00.00, as the hard
+    # cap does (the request's scope's own rows: lambda/api/test/test_freeze_route_inventory.py HONOURS_THE_HEADER).
     'agents_engineering_token_routes.py': (_ENGINEERING, frozenset({
         'POST /agents/engineering/token-connections', 'PUT /agents/engineering/connections/<connection_id>/token',
     })),
@@ -370,16 +368,10 @@ SHARED_AFTER_THE_MOVE: Final[dict[str, dict[str, Placement]]] = {
         **_place("an engineering run's stop: a removal, never refused (an erasure may wait on the run)",
                  'voc-engineering', 'engineering', 'POST /agents/engineering/<run_id>/stop', removal=True),
     },
-    'agents_engineering_registry_routes.py': _place(
-        "the engineering roles' models (SETTINGS#engineering / ROLE_MODELS), the deployment's, scope-free",
-        'voc-agents', 'deployment_settings', 'PUT /agents/engineering/registry/<role>/model'),
     'agents_engineering_kiro_routes.py': _place(
         "the engineering agents' Kiro API key (its SSM parameter, SETTINGS#engineering / KIRO_KEY and KIRO_MODELS, "
         "and its listings' KIRO_LISTING# rows), the deployment's, scope-free", 'voc-agents', 'deployment_settings',
         'PUT /agents/engineering/kiro-key', 'DELETE /agents/engineering/kiro-key', 'POST /agents/engineering/kiro/refresh'),
-    'agents_engineering_judgement_routes.py': _place(
-        "the judgement seats' Fable setting (SETTINGS#engineering / JUDGEMENT_FABLE), the deployment's, scope-free",
-        'voc-agents', 'deployment_settings', 'PUT /agents/engineering/judgement-fable'),
     'mcp_oauth_routes.py': {
         **_place('the client registration answers a pre-registered client', OUTSIDE, 'nothing_stored',
                  'POST /oauth/register'),

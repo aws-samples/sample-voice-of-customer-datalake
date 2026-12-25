@@ -31,7 +31,7 @@ import { ENGINEERING_START_FUNCTION_BASE_NAME } from '../utils/function-names';
 import { createWorkerFunction, grantInvokeByName, workerRole } from '../utils/worker-lambda';
 import { engineeringKeysOf } from './core-buckets';
 import { grantRunScopeStart } from './engineering-run-scopes';
-import { HARD_CAP_PARTITION, grantKiroListingReads, viaServices } from './engineering-runtime-grants';
+import { ENGINEERING_SETTINGS_PARTITIONS, grantKiroListingReads, viaServices } from './engineering-runtime-grants';
 
 /** `-c engineeringRunCapUsd` and `-c engineeringRunTokenCap`: every run's cost and token caps (TENETS.md tenet 7). */
 const RUN_CAPS = [
@@ -132,7 +132,10 @@ function startRole(scope: Construct, props: StartProps): iam.Role {
   role.addToPrincipalPolicy(keyedRead('StopRunReads', 'dynamodb:Query', props.engineeringTable, RUN_PARTITIONS));
   role.addToPrincipalPolicy(keyedRead('StartFlowMonthTotal', 'dynamodb:GetItem', props.engineeringTable,
     engineeringKeysOf(role, (keys) => keys.spendPartitions)));
-  role.addToPrincipalPolicy(keyedRead('StartHardCapSetting', 'dynamodb:GetItem', props.agentsTable, HARD_CAP_PARTITION));
+  // (8.00.00) The engineering settings a first start reads (the hard cap, the roles' models, the Fable switch): the
+  // run's scope's own, the deployment's partition or any one workspace's.
+  role.addToPrincipalPolicy(keyedRead('StartHardCapSetting', 'dynamodb:GetItem', props.agentsTable,
+    ENGINEERING_SETTINGS_PARTITIONS));
   // (7.616.00) The stored Kiro key's listed models, where a judgement seat on Kiro takes Fable at a start: read only.
   grantKiroListingReads(role, props.agentsTable);
   // The model check's row (lambda/shared/model_pick.py CHECK_KEY), read at a first start and a restart naming a

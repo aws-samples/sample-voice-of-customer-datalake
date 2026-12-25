@@ -22,6 +22,7 @@ from engineering.connectors.issues_config import (
     dispatch,
     parse_request,
 )
+from engineering.connectors.issues_settings_store import SecretStore
 from engineering.connectors.issues_sync import APP_KEY, MANAGED_KEY, REPOS_KEY, TOKEN_KEY, WRITABLE_KEYS
 from engineering.connectors.test.issues_fakes import (
     OTHER_PLUGINS,
@@ -40,8 +41,8 @@ ANSWER_FIELDS = {'repos', 'repos_managed', 'github_app_id', 'sign_in', 'token_se
 
 def config(secrets: FakeSecrets, events: FakeEvents | None = None) -> IssuesConfig:
     rule = events or FakeEvents()
-    return IssuesConfig(SETTINGS_ID, RULE, lambda: secrets, lambda: rule,
-                        request_token=lambda: f't{len(secrets.tokens) + 1}')
+    return IssuesConfig(SecretStore(SETTINGS_ID, lambda: secrets, lambda: f't{len(secrets.tokens) + 1}'), RULE,
+                        lambda: rule)
 
 
 def run(secrets: FakeSecrets, request: dict[str, Any], events: FakeEvents | None = None) -> dict[str, Any]:

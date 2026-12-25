@@ -22,8 +22,10 @@ a Stop, a restart, a reactions read, a docs publish) carry the scope to voc-engi
 The two-workspace proof is `voc-datalake/lambda/api/test/engineering_cross_workspace.py`, run by
 `test_engineering_cross_workspace.py`. Not per workspace yet (each a strict expected failure there): a connection's
 credential parameter (`{prefix}<connection id>`, no workspace in its name, so two workspaces' connections of one id
-share it); the GitHub Issues follow, which configures the deployment's source; the Kiro API key, the Fable switch
-and the roles' model choices, which are the deployment's (`SETTINGS#engineering`). The GitHub App, fork, public
+share it) and the Kiro API key, which is the deployment's (`SETTINGS#engineering`). Since 8.00.00 a workspace's hard
+cap, Fable switch and roles' model choices are its own (`WS#<ws>#SETTINGS#engineering`, read by its routes and its
+runs; one it never set reads the defaults, never the deployment's), and its connections follow its own GitHub Issues
+source ([github-issues.md](github-issues.md#configured-by-your-github-connection-75002)). The GitHub App, fork, public
 repository and token routes, and the MCP run request, have no two-workspace case yet.
 
 Connect a GitHub or GitLab repository and let agents learn how the team works, then work that way: understand issues,
@@ -184,8 +186,8 @@ of it>`, 30 minutes, claimed once; any mismatch is one uniform 400. An App is `C
 (`connectors/app_tokens.py`); its role holds `ssm:GetParameter` on `…/_github-app/*/key` and `kms:Decrypt` through
 SSM for those alone, no table or bucket. The Agents API invokes it by name and never reads a key; the shared webhook
 role reads only `…/_github-app/*/webhook`; `voc-engineering-issues-config` (`lib/stacks/engineering-issues-config.ts`)
-alone writes the shared API-credentials secret and enables the github_issues rule
-([github-issues.md](github-issues.md#configured-by-your-github-connection-75002)).
+alone writes the shared API-credentials secret, a workspace's github_issues credentials parameter (8.00.00) and
+enables the github_issues rule ([github-issues.md](github-issues.md#configured-by-your-github-connection-75002)).
 
 ### Any public repository (7.57.00)
 
@@ -884,7 +886,8 @@ the change that uses it.
 pull request reviewers, final go) run Fable 5.2 natively where the deployment runs Fable, and on Kiro the Fable model
 the stored key's listing names; elsewhere a seat keeps its model and the answer says why. A role's own choice and a
 run's choice still win. The deployment's row is `SETTINGS#engineering` / `JUDGEMENT_FABLE` in `voc-agents`, audited in
-`AUDIT#engineering`, read at a run's first start.
+`AUDIT#engineering`, read at a run's first start; inside a workspace (8.00.00) the workspace's own
+`WS#<ws>#SETTINGS#engineering` / `JUDGEMENT_FABLE`, set by its admins and read by its runs (off until set there).
 
 ### Choosing the model (7.58.00)
 
@@ -903,7 +906,8 @@ model is a crash (`ModelDeclined`), continued at most twice.
 **Where a choice lives**, the first that names one: the run's (**Model for this run**, `POST /agents/engineering/runs`
 `model`, kept by Resume and Restart unless **Restart run → Model for the new run** names another); the role's (Agents →
 Registry → the role's card → **Model**, `PUT /agents/engineering/registry/<role>/model`, the `SETTINGS#engineering` /
-`ROLE_MODELS` row in `voc-agents`, read at a run's first start); else the card's model.
+`ROLE_MODELS` row in `voc-agents`, read at a run's first start; inside a workspace, since 8.00.00, the workspace's own
+`WS#<ws>#SETTINGS#engineering` / `ROLE_MODELS`, never the deployment's); else the card's model.
 
 **Least privilege.** The native harness runs only a model the deployment both grants and prices
 (`caps.DEFAULT_TOKEN_PRICES`, `-c engineeringModelPrices`), refused otherwise at the save, the start and each launch. On

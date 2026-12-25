@@ -179,7 +179,7 @@ from engineering.runtime.supervisor import (
 from engineering.runtime.tenets_end import draft_tenets_at_end
 from engineering.runtime.triage_end import copy_triage_at_end
 from engineering.runtime.understand_end import draft_pack_at_end
-from engineering.settings import read_hard_cap
+from engineering.settings import read_hard_cap, scope_settings
 from engineering.skills.templates import bundled
 from shared.engineering_scope import ENGINEERING_SCOPE, is_scope, scope_of_event, scoped_request, use_scope
 from shared.invocation_cost import measure_invocation_cost
@@ -330,7 +330,7 @@ def _hard_cap_on() -> bool:
     a run the cap may have refused."""
 
     try:
-        return read_hard_cap(_settings_table(os.environ['ENGINEERING_SETTINGS_TABLE'])).on
+        return read_hard_cap(_settings_table(os.environ['ENGINEERING_SETTINGS_TABLE']), workspace=scope_settings()).on
     except (ClientError, BotoCoreError, KeyError) as error:
         logger.exception('engineering runtime: the hard cap\'s setting could not be read')
         raise StartReadFailed('the hard cap\'s setting could not be read: start the run again') from error
@@ -1015,7 +1015,7 @@ def _role_model_choices() -> dict[str, str]:
         return {}
     from engineering.settings import read_role_models
     try:
-        found = read_role_models(_settings_table(table))
+        found = read_role_models(_settings_table(table), workspace=scope_settings())
     except (ClientError, BotoCoreError) as error:
         logger.exception('engineering runtime: the roles\' model choices could not be read')
         raise StartReadFailed('the roles\' models could not be read: start the run again') from error
@@ -1083,10 +1083,9 @@ def _judgement_fable() -> judgement_fable.Setting:
     table = os.environ.get('ENGINEERING_SETTINGS_TABLE')
     if not table:
         return judgement_fable.Setting()
-    from shared.engineering_settings_rows import setting_partition
+    from shared.engineering_settings_rows import read_setting
     try:
-        item = _settings_table(table).get_item(
-            Key={'pk': setting_partition('engineering', None), 'sk': judgement_fable.SETTING_SK}).get('Item')
+        item = read_setting(_settings_table(table), 'engineering', judgement_fable.SETTING_SK, scope_settings())
     except (ClientError, BotoCoreError) as error:
         logger.exception('engineering runtime: the judgement seats\' Fable setting could not be read')
         raise StartReadFailed('the judgement seats\' Fable setting could not be read: start the run again') from error

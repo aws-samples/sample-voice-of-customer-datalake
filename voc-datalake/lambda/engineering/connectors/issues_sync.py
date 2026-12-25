@@ -1,10 +1,13 @@
-"""The deployment's GitHub Issues source, configured from the repository connections (7.50.02; docs/github-issues.md,
-"Configured by your GitHub connection"): connecting a repository through one of the deployment's GitHub Apps is what
-makes its issues read, with no separate Data sources step.
+"""A GitHub Issues source, configured from the repository connections (7.50.02; docs/github-issues.md,
+"Configured by your GitHub connection"): connecting a repository through one of the scope's GitHub Apps is what
+makes its issues read, with no separate Data sources step. Whose source: the running request's engineering scope's
+(8.00.00), the deployment's for the literal ``default`` scope, else that workspace's own (its credentials parameter of
+the plugin, which the github_issues ingestor reads there; issues_config.py), never another's.
 
-**What changes.** The source's settings are the github_issues plugin's keys in the deployment's shared secret (what
-Administration → Sources → Source settings writes and the ingestor reads): ``repos``, ``github_app_id`` and, written only by the
-connections, ``repos_managed`` (the repositories they added, one ``owner/name`` per line). ``plan`` is the pure rule:
+**What changes.** The source's settings are the github_issues plugin's keys (the deployment's in its shared secret,
+a workspace's in its own parameter; what Sources → Source settings writes and the ingestor reads): ``repos``,
+``github_app_id`` and, written only by the connections, ``repos_managed`` (the repositories they added, one
+``owner/name`` per line). ``plan`` is the pure rule:
 
 * a repository a connection reads is ADDED to ``repos`` (``MAX_REPOS`` at most: past it, skipped as ``limit``) and to
   ``repos_managed``; one already in ``repos`` (an administrator's entry, a URL included) is left as it is, never
@@ -66,12 +69,14 @@ from engineering.connectors.connections import (
     partition_rows,
 )
 from engineering.connectors.connections import utc_iso as _iso
+from shared.engineering_scope import current_scope, workspace_id_of_scope
 from shared.github_metrics import GITHUB_SOURCE
 from shared.github_rest import GITHUB_NUMBER, parse_repo
 from shared.github_rest import setting_app_id as _app_id
 from shared.github_rest import setting_entries as _entries
 from shared.logging import logger
 from shared.model_fallback import error_code
+from shared.workspace_ids import WORKSPACE_FIELD
 
 PLUGIN: Final = GITHUB_SOURCE
 #: The plugin's keys in the shared secret (``<plugin>_<key>``: integrations_handler.py's namespace).
@@ -341,9 +346,13 @@ class IssuesFollow:
     # --- the function ---------------------------------------------------------------------------------------------------
 
     def _ask(self, request: dict[str, Any]) -> Status:
+        """``request`` asked of the function, for the source of the running request's engineering scope (8.00.00): a
+        workspace's names it (``workspace_id``: that workspace's own source), the literal ``default`` scope names none
+        (the deployment's source, as before). Never a client's field."""
         if self._config is None:
             raise ConnectionRefused('conflict', NOT_DEPLOYED)
-        return Status.of(self._config(request))
+        ws = workspace_id_of_scope(current_scope())
+        return Status.of(self._config(request if ws is None else {**request, WORKSPACE_FIELD: ws}))
 
     def status(self) -> Status:
         return self._ask({'action': 'status'})

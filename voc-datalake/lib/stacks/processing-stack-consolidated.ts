@@ -428,7 +428,7 @@ export class VocProcessingStack extends VocStack {
     // (processing-engineering.ts).
     // (its tables, its bucket and the GitHub Issues settings function's secret are the stack's props: `...props`)
     addProcessingEngineering(this, { ...props, uniqueName, layer: processingLayer, kmsKey, aggregatesTable, rawDataBucket,
-      deploymentPrefix: this.deploymentPrefix, roleNamePattern: this.uniqueNamePattern(ROLE_NAMES), enabledSources: props.config.enabledSources });
+      deploymentPrefix: this.deploymentPrefix, roleNamePattern: this.uniqueNamePattern(ROLE_NAMES), enabledSources: props.config.enabledSources, parameterBasePath: this.prefixed(WORKSPACE_PARAMETER_BASE_PATH) });
 
     // ============================================
     // RESEARCH WORKFLOW (Step Functions)

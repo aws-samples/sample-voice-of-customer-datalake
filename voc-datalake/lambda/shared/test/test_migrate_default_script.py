@@ -2056,6 +2056,9 @@ SWEPT_AS: Mapping[str, str] = {'company_personas': 'projects', 'agent_runs': 'ag
                                 # marker is a row of the agents registry, deleted with it (shared/agent_seed.py)
                                 'briefs': 'settings', 'brief_subscribers': 'settings',
                                 'brief_preferences': 'settings', 'agent_seed': 'agents',
+                                # (8.00.00) the engineering settings: their partition registered in the agents
+                                # registry (ENGINEERING#engineering), which the agents sweep reads (families.py)
+                                'engineering_settings': 'agents',
                                 # the asks (7.482.00): each ask's partition listed in the participants' index, which
                                 # the participants' owner-list sweep reads
                                 'participant_asks': 'participants'}
@@ -2074,9 +2077,10 @@ def test_each_family_swept_as_another_is_swept_by_that_familys_builder():
     assert SWEPT_AS == {'company_personas': 'projects', 'agent_runs': 'agents', 'radar_reviews': 'radar',
                         'email_intake': 'settings', 'model_picks': 'settings', 'participant_asks': 'participants',
                         'briefs': 'settings', 'brief_subscribers': 'settings', 'brief_preferences': 'settings',
-                        'agent_seed': 'agents'}
+                        'agent_seed': 'agents', 'engineering_settings': 'agents'}
     assert registry.FAMILIES['BRIEF'] == SWEPT_AS['briefs']
     assert registry.FAMILIES['agent_registry_pk'] == SWEPT_AS['agent_seed']
+    assert registry.FAMILIES['engineering_settings_pk'] == SWEPT_AS['engineering_settings']
     # The asks: the participants' index names an ask's partition (an ASK# row), and that index is the participants'.
     from shared.participants_keys import indexed_partitions
 
@@ -2214,8 +2218,11 @@ def test_each_scan_asks_for_the_tables_keys_and_owner_attributes_only(script, ba
     ('voc-agents', 'CONNECTIONS#default', 'LOG#2026-12-06T09:00:00+00:00#ab', 'engineering', 'moves'),
     ('voc-agents', 'CONNECTIONS#default#CI#c1', 'V#1', 'engineering', 'moves'),
     ('voc-agents', 'CONNECTIONS#default#SETUP', 'STATE#x', 'engineering_setup_states', 'ttl'),
-    ('voc-agents', 'SETTINGS#engineering', 'HARD_CAP', 'deployment_settings', 'kept'),
-    ('voc-agents', 'SETTINGS#engineering', 'ROLE_MODELS', 'deployment_settings', 'kept'),
+    # (8.00.00) the engineering settings a workspace has of its own are copied into default; their history stays
+    ('voc-agents', 'SETTINGS#engineering', 'HARD_CAP', 'engineering_settings', 'moves'),
+    ('voc-agents', 'SETTINGS#engineering', 'ROLE_MODELS', 'engineering_settings', 'moves'),
+    ('voc-agents', 'SETTINGS#engineering', 'JUDGEMENT_FABLE', 'engineering_settings', 'moves'),
+    ('voc-agents', 'SETTINGS#engineering', 'LOG#2026-12-06T09:00:00+00:00#ab', 'deployment_settings', 'kept'),
     ('voc-projects', 'MCPTOKEN', 'TOKEN#t1', 'retired_mcp_tokens', 'kept'),
     ('voc-projects', 'MCPGTOKEN', 'CREATOR#sub#TOKEN#t1', 'mcp_token_index', 'kept'),
     ('voc-projects', 'MCPGTOKEN', 'MIGRATION#creator-index', 'mcp_token_index', 'kept'),

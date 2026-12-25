@@ -61,16 +61,32 @@ describe('the GitHub Issues settings function (VocProcessingStack)', () => {
       .filter((permission) => JSON.stringify(permission.Properties).includes(configId(on)))).toStrictEqual([]);
   });
 
-  it('holds its log writes, the one secret read and written and the one rule described and turned on, nothing else', () => {
+  it('holds its log writes, the one secret read and written, the one rule described and turned on and a workspace\'s '
+    + 'github_issues parameter read and written, nothing else', () => {
     const on = template('on');
     const statements = functionStatements(on, configId(on));
     expect(statements.flatMap((statement) => [statement.Action].flat()).sort(byCodeUnit)).toStrictEqual([
-      'events:DescribeRule', 'events:EnableRule', 'logs:CreateLogStream', 'logs:PutLogEvents',
-      'secretsmanager:GetSecretValue', 'secretsmanager:PutSecretValue']);
+      'events:DescribeRule', 'events:EnableRule', 'kms:Decrypt', 'kms:Encrypt', 'logs:CreateLogStream',
+      'logs:PutLogEvents', 'secretsmanager:GetSecretValue', 'secretsmanager:PutSecretValue', 'ssm:GetParameter',
+      'ssm:PutParameter']);
     const secret = statements.find((statement) => [statement.Action].flat().includes('secretsmanager:PutSecretValue'));
     expect(secret?.Resource).toBe(SHARED_SECRET);
     const rule = JSON.stringify(statements.find((statement) => [statement.Action].flat().includes('events:EnableRule'))?.Resource);
     expect(rule).toMatch(/:rule\/voc-ingest-github_issues-schedule-/);
     expect(rule).not.toContain('*');
+  });
+
+  it('reads and writes the github_issues parameter of any one workspace only, no delete, its key through SSM for that '
+    + 'name only (8.00.00)', () => {
+    const on = template('on');
+    const statements = functionStatements(on, configId(on));
+    const parameter = JSON.stringify(statements.find((statement) => [statement.Action].flat().includes('ssm:PutParameter'))
+      ?.Resource);
+    expect(parameter).toContain(`:parameter/voc/ws/ws_${'?'.repeat(26)}/credentials/github_issues`);
+    expect(parameter).not.toContain('*');
+    const key = statements.find((statement) => [statement.Action].flat().includes('kms:Encrypt'));
+    expect(JSON.stringify(key?.Condition)).toContain('credentials/github_issues');
+    const properties = on.findResources('AWS::Lambda::Function')[configId(on)]?.Properties;
+    expect(properties?.Environment?.Variables?.WORKSPACE_PARAMETER_PREFIX).toBe('/voc/ws');
   });
 });

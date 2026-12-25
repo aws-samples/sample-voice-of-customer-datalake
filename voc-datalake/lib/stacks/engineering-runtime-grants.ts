@@ -15,7 +15,7 @@ import type * as s3 from 'aws-cdk-lib/aws-s3';
 import type { Construct } from 'constructs';
 
 import {
-  ENGINEERING_PLAN_REVIEW_KEYS, type EngineeringKeys, engineeringKeysOf, engineeringObjectArns,
+  ENGINEERING_PLAN_REVIEW_KEYS, type EngineeringKeys, WORKSPACE_ID_PATTERN, engineeringKeysOf, engineeringObjectArns,
 } from './core-buckets';
 import { engineeringAgentsEnabled } from './engineering-broker';
 import { modelPrices } from './engineering-agentcore';
@@ -67,6 +67,12 @@ export function grantLauncherRows(role: iam.IRole, table: dynamodb.ITable): void
 
 /** The hard cap's partition in voc-agents (lambda/engineering/settings.py SETTINGS_KEY). */
 export const HARD_CAP_PARTITION = 'SETTINGS#engineering';
+/** (8.00.00) Any one workspace's engineering settings partition in voc-agents, `WS#{ws}#SETTINGS#engineering`
+ *  (lambda/shared/engineering_settings_rows.py): its hard cap, Fable switch and roles' models, which a run in that
+ *  workspace reads (lambda/engineering/settings.py `scope_settings`). */
+const WORKSPACE_ENGINEERING_SETTINGS_PARTITION = `WS#${WORKSPACE_ID_PATTERN}#SETTINGS#engineering`;
+/** Every engineering settings partition a run may read: the deployment's and any one workspace's. */
+export const ENGINEERING_SETTINGS_PARTITIONS = [HARD_CAP_PARTITION, WORKSPACE_ENGINEERING_SETTINGS_PARTITION];
 /** The repository connections' partitions in voc-agents (lambda/engineering/connectors/connections.py PARTITION). */
 export const CONNECTIONS_PARTITIONS = 'CONNECTIONS#*';
 /** The Sid of {@link denyHardCapWrites}' statement. */
@@ -74,7 +80,8 @@ export const HARD_CAP_DENY_SID = 'DenyHardCapWrites';
 
 /**
  * An explicit Deny of every write on the administrators' engineering partitions of voc-agents, for a role that may
- * write voc-agents elsewhere: the hard cap's (its `HARD_CAP` row and its `LOG#` history rows) and the repository
+ * write voc-agents elsewhere: the engineering settings' (the deployment's and, since 8.00.00, any workspace's: the hard
+ * cap's, the Fable switch's and the roles' models' rows and their `LOG#` history rows) and the repository
  * connections' (each connection's row and its `LOG#` audit rows, 7.03.00). The Agents API is their one writer, so no
  * other role can turn the cap on or off, change a connection, or overwrite their history. `ForAnyValue`, as
  * audit-row-guard.ts and engineering-bus.ts denyCostRows: denied when ANY key a request names is one of those
@@ -92,7 +99,7 @@ function hardCapDenyStatement(agentsTable: dynamodb.ITable): iam.PolicyStatement
     effect: iam.Effect.DENY,
     actions: ['dynamodb:PutItem', 'dynamodb:UpdateItem', 'dynamodb:DeleteItem', 'dynamodb:BatchWriteItem'],
     resources: [agentsTable.tableArn],
-    conditions: { 'ForAnyValue:StringLike': { 'dynamodb:LeadingKeys': [HARD_CAP_PARTITION, CONNECTIONS_PARTITIONS] } },
+    conditions: { 'ForAnyValue:StringLike': { 'dynamodb:LeadingKeys': [...ENGINEERING_SETTINGS_PARTITIONS, CONNECTIONS_PARTITIONS] } },
   });
 }
 
@@ -119,13 +126,14 @@ export function grantBudgetWork(role: iam.IRole, engineeringTable: dynamodb.ITab
     resources: [engineeringTable.tableArn],
     conditions: inEngineeringPartitions(role, (keys) => keys.budgetAlertPartitions),
   }));
-  // The administrators' hard cap (engineering/settings.py): its one row in voc-agents, read at a budgeted start;
-  // the Agents API writes it. GetItem of that partition only.
+  // The administrators' engineering settings (engineering/settings.py): the hard cap's row, and since 7.58.00 and
+  // 7.616.00 the roles' models and the Fable switch beside it, read at a budgeted start; since 8.00.00 the run's
+  // scope's own (the deployment's partition, or any one workspace's). The Agents API writes them. GetItem only.
   role.addToPrincipalPolicy(new iam.PolicyStatement({
     sid: 'HardCapSetting',
     actions: ['dynamodb:GetItem'],
     resources: [agentsTable.tableArn],
-    conditions: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [HARD_CAP_PARTITION] } },
+    conditions: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ENGINEERING_SETTINGS_PARTITIONS } },
   }));
 }
 
