@@ -150,6 +150,15 @@ Integrations API at the same moment is not lost: the version read is checked aga
 another save landed in between, the change is applied again on top of it. The label is the token function's, which
 the Agents API already invokes.
 
+**In a workspace (8.00.00).** A workspace's connections follow that workspace's own GitHub Issues source, never the
+deployment's: the Agents API names the request's workspace (`workspace_id`) on every call, and the function then reads
+and writes the workspace's github_issues credentials parameter (`{prefix}/{ws}/credentials/github_issues`, the plugin's
+bare keys `repos`, `repos_managed`, `github_app_id`; its version checked as the secret's is), what the github_issues
+ingestor reads there; its role holds `ssm:GetParameter` and `ssm:PutParameter` on that one plugin's parameter of any
+one workspace, no delete. The schedule rule is one per deployment and serves every workspace, so a workspace's follow
+never turns it on (as the Integrations API refuses a workspace's enable): the answer says the rule's state, and the
+workspace's own plugin settings say whether the plugin runs there.
+
 ### Any public repository (7.57.00)
 
 A public repository you do not own, connected read only under **Agents → Connections → Add a public repository**

@@ -49,11 +49,14 @@ from email_intake.state import DIRECTORY_MARGIN as INTAKE_DIRECTORY_MARGIN
 from shared.agent_ids import AGENT_ID_RE, RUN_ID_RE, WORKFLOW_ID_RE
 from shared.conversations import CONVERSANT_FIRST_AT, USER_PARTITION_PREFIX, conversant_key
 from shared.engineering_settings_rows import REGISTRY_PREFIX as ENGINEERING_REGISTRY_PREFIX
+from shared.engineering_settings_rows import setting_partition
 from shared.migration_writes import MIGRATED_AT, MIGRATED_FROM
 from shared.participants_keys import participants_index_key
 from shared.radar_keys import owned_row
 from shared.ws_repo import WorkspaceScope, agent_registry_pk, user_context_owners_pk, watermark_directory_key
 
+#: The engineering settings partition the ``engineering_settings`` family copies (shared/engineering_settings_rows.py).
+ENGINEERING_SETTINGS: Final = 'engineering'
 #: The copied item's source keys (``MIGRATED_FROM``, shared/migration_writes.py), its table's key attributes
 #: (``table_keys``: ``{'pk': …, 'sk': …}``, or ``{'source': …}`` in voc-watermarks), beside ``migrated_at``; no digest
 #: reads either.
@@ -575,14 +578,14 @@ def _runs_listing(item: Mapping[str, Any], ws: str, at: str) -> dict[str, Any] |
 
 
 def _engineering_settings_listing(item: Mapping[str, Any], ws: str, at: str) -> dict[str, Any] | None:
-    """(8.00.00) An engineering setting's partition (``SETTINGS#engineering``) is registered in default's
-    ``WS#{d}#AGENT_REGISTRY`` / ``ENGINEERING#engineering`` with ``created_at``, the row a save in a workspace writes in
-    its transaction (shared/engineering_settings_rows.py ``registry_entry``) and default's hard delete and export read
-    (jobs/workspace_delete/sweeps.py ``_AGENT_REGISTRY_KINDS``); one row for the partition, whichever setting comes first."""
-    head, _, which = str(item['pk']).partition('#')
-    if head != 'SETTINGS' or not which:
+    """(8.00.00) The engineering settings' partition (``SETTINGS#engineering``, the family's one) is registered in
+    default's ``WS#{d}#AGENT_REGISTRY`` / ``ENGINEERING#engineering`` with ``created_at``, the row a save in a workspace
+    writes in its transaction (shared/engineering_settings_rows.py ``registry_entry``) and default's hard delete and
+    export read (jobs/workspace_delete/sweeps.py ``_AGENT_REGISTRY_KINDS``); one row for the partition, whichever
+    setting comes first. Any other partition lists nothing (the family's forms name no other)."""
+    if item['pk'] != setting_partition(ENGINEERING_SETTINGS, None):
         return None
-    key = {'pk': agent_registry_pk(WorkspaceScope(ws)), 'sk': f'{ENGINEERING_REGISTRY_PREFIX}{which}'}
+    key = {'pk': agent_registry_pk(WorkspaceScope(ws)), 'sk': f'{ENGINEERING_REGISTRY_PREFIX}{ENGINEERING_SETTINGS}'}
     return {**_listing_row(key, item, at), 'created_at': at}
 
 
