@@ -268,6 +268,8 @@ VOICE_SCRATCH_COUNTER: Final = 'voice_sessions_erased'
 # a child run they restarted is still under way and reads their seeds: counted apart from the runs under way, the
 # holding children named on the job's row (jobs/retention/runs.py ``HOLDING_RUNS``), so an admin knows which to wait for.
 ENGINEERING_RUNS_HELD_COUNTER: Final = 'engineering_runs_held_by_child'
+# (8.00.00) The morning-brief rows an erasure redacted (jobs/retention/briefs.py, docs/briefing.md#erasure).
+BRIEFS_COUNTER: Final = 'briefs_redacted'
 # The counters on the job and audit rows only once above 0 (a run that touched none reads as before).
 ERASURE_OPTIONAL_COUNTERS: Final = (BOARD_COUNTER, MEMBER_COUNTER, WORKSPACE_ITEM_COUNTER, UNSCOPED_ROW_COUNTER,
                                     EXPORT_OBJECT_COUNTER, PROJECT_COUNTER, PIN_COUNTER, MALFORMED_ID_COUNTER,
@@ -280,7 +282,7 @@ ERASURE_OPTIONAL_COUNTERS: Final = (BOARD_COUNTER, MEMBER_COUNTER, WORKSPACE_ITE
                                     AGENTS_TURNED_OFF_COUNTER, EMAIL_SENDER_ROW_COUNTER, PERSONA_COPIERS_COUNTER,
                                     ENGINEERING_ACTORS_COUNTER, ENGINEERING_RUNS_UNDER_WAY_COUNTER,
                                     ENGINEERING_OBJECTS_COUNTER, VOICE_SCRATCH_COUNTER,
-                                    ENGINEERING_RUNS_HELD_COUNTER)
+                                    ENGINEERING_RUNS_HELD_COUNTER, BRIEFS_COUNTER)
 # Where a matched item lives: voc-feedback, or voc-radar (another brand's review, docs/radar.md).
 STORE_FEEDBACK: Final = 'feedback'
 STORE_RADAR: Final = 'radar'

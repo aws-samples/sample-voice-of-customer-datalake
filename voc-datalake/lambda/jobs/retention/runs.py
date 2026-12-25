@@ -22,7 +22,6 @@ from typing import Any, Final
 from botocore.exceptions import ClientError
 
 from jobs.retention import registries
-from jobs.retention.briefs import BRIEFS_COUNTER
 from jobs.retention.exports import ERASED_WORKSPACES
 from shared import erased_items, job_notices
 from shared.aws import is_conditional_check_failure
@@ -65,10 +64,9 @@ COUNTERS: Final = ('scanned', *ERASURE_JOB_COUNTERS)
 # like the others, and written on the job and audit rows only once above 0 (a run without boards, members or
 # workspace items reads as before).
 _CARRIED_LISTS: Final = ('erased_sources', 'review_files')
-#: ``ERASURE_OPTIONAL_COUNTERS`` and the briefs redacted (briefs.py, 8.00.00; until shared/retention.py lists it, which
-#: the settings API's job view reads, the job and audit rows carry it from here; ``dict.fromkeys``: once listed there,
-#: still once).
-OPTIONAL_COUNTERS: Final = tuple(dict.fromkeys((*ERASURE_OPTIONAL_COUNTERS, BRIEFS_COUNTER)))
+#: The counters the job and audit rows carry once above 0, the ones the settings API's job view reads (shared/
+#: retention.py ``ERASURE_OPTIONAL_COUNTERS``, the briefs redacted among them since 8.00.00).
+OPTIONAL_COUNTERS: Final = ERASURE_OPTIONAL_COUNTERS
 # ``ERASED_WORKSPACES`` (jobs/retention/exports.py), the workspaces whose exports an erasure still has to clear, and
 # ``LINEAGE_WORKSPACES``, the workspaces whose items the run deleted or whose board rows it de-identified (7.512.00)
 # and whose projects the ``workspace_lineage``

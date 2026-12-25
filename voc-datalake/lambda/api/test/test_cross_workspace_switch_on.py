@@ -55,6 +55,7 @@ from cross_workspace_switch_on_worlds import (
     voice_session,
 )
 from cross_workspace_worlds import ADA, ADA_MEMBER_ONLY, B_MARK, UNKNOWN, WS_A, WS_B, RouteCase, World
+from engineering_cross_workspace import ENGINEERING_CASES
 from moto import mock_aws
 from moto_helpers import pk_sk_table
 from test_cross_workspace_routes import (
@@ -692,7 +693,7 @@ def test_the_projects_api_refuses_no_route_by_name_in_a_workspace():
 
 
 def _tables() -> dict[str, set[tuple[str, str]]]:
-    return {'SWITCHED_CASES': set(SWITCHED_CASES), 'CASES_TO_WRITE': set(CASES_TO_WRITE),
+    return {'SWITCHED_CASES': set(SWITCHED_CASES) | set(ENGINEERING_CASES), 'CASES_TO_WRITE': set(CASES_TO_WRITE),
             'NOT_YET_SWITCHED': set(NOT_YET_SWITCHED), 'BY_DESIGN_SWITCHED': set(BY_DESIGN_SWITCHED),
             'NOT_BUILT': set(NOT_BUILT)}
 
@@ -710,7 +711,7 @@ def test_every_pending_route_is_in_exactly_one_switch_on_table_and_every_entry_i
 
 
 def test_the_routes_that_resolve_with_the_seam_on_are_exactly_the_switched_ones():
-    switched = set(SWITCHED_CASES) | set(CASES_TO_WRITE)
+    switched = set(SWITCHED_CASES) | set(ENGINEERING_CASES) | set(CASES_TO_WRITE)
     resolving = set(resolving_with_the_seam_on())
     assert sorted(resolving - switched) == [], 'These resolve with the seam on: give each its case (or CASES_TO_WRITE)'
     assert sorted(switched - resolving) == [], 'These are switched but do not resolve the workspace with the seam on'
