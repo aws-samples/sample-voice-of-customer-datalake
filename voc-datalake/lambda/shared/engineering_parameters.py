@@ -32,8 +32,7 @@ from shared.github_rest import GITHUB_NUMBER
 from shared.workspace_ids import is_workspace_id
 
 __all__ = [
-    'APP_PARAMETERS', 'WORKSPACE_SEGMENT', 'app_parameter', 'app_parameter_under', 'credentials_workspace_id',
-    'is_deployment_scope', 'scoped_name', 'scoped_prefix',
+    'APP_PARAMETERS', 'app_parameter', 'app_parameter_under', 'credentials_workspace_id', 'scoped_name', 'scoped_prefix',
 ]
 
 #: The segment a workspace's credentials sit under, before its id: ``ws/<workspace id>/``.

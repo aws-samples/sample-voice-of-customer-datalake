@@ -2645,15 +2645,13 @@ def _invoke_peer(env: str, refusals: Mapping[str, Kind], request: dict[str, Any]
 def _invoke_app_tokens(request: dict[str, Any]) -> dict[str, Any]:
     """The token function's answer to ``request`` (``inspect_installation`` or ``ensure_label``, from here): its
     refusals in its words (409), anything else "try again" (503). Both are safe to ask again: a read, and a label
-    created only when it is missing. Inside a workspace (8.00.00, W5b) the request names it (``workspace_id``,
-    shared/engineering_parameters.py ``credentials_workspace_id``), so the function reads that workspace's App key
-    alone; the deployment's own scope names none, as before."""
+    created only when it is missing. Inside a workspace (8.00.00, W5b) the request carries the engineering scope
+    (shared/engineering_scope.py ``scoped_request``: the request's resolved workspace), so the function reads that
+    workspace's App key alone; the deployment's own scope names none, as before."""
     from shared.engineering_agents import APP_TOKENS_FUNCTION_ENV
-    from shared.engineering_parameters import credentials_workspace_id
+    from shared.engineering_scope import scoped_request
 
-    workspace_id = credentials_workspace_id()
-    sent = request if workspace_id is None else {**request, 'workspace_id': workspace_id}
-    return _invoke_peer(APP_TOKENS_FUNCTION_ENV, _APP_TOKENS_REFUSALS, sent, what='app tokens',
+    return _invoke_peer(APP_TOKENS_FUNCTION_ENV, _APP_TOKENS_REFUSALS, scoped_request(request), what='app tokens',
                         unnamed='GitHub Apps cannot be read here: the deployment names no token function',
                         unreadable='GitHub could not be read for the App: try again',
                         refused='GitHub refused the App: try again')

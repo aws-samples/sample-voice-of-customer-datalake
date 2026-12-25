@@ -52,15 +52,15 @@ def test_the_public_actions_parse_to_their_arguments() -> None:
     base = {'app_id': APP_ID, 'installation_id': INSTALLATION}
     assert parse_request({'action': SEARCH_ACTION, **base, 'query': ' lint   kit '}) == (
         SEARCH_ACTION, {'app_id': APP_ID, 'installation_id': INSTALLATION, 'query': ('search', 'lint kit'),
-                        'workspace_id': None})
+                        'workspace_id': None, 'scope': 'default'})
     assert parse_request({'action': SEARCH_ACTION, **base, 'query': 'https://github.com/open-tools/lint-kit'})[1][
         'query'] == ('repository', 'open-tools/lint-kit')
     assert parse_request({'action': REPOSITORY_ACTION, **base, 'repository': 'open-tools/lint-kit', 'details': True}) == (
         REPOSITORY_ACTION, {'app_id': APP_ID, 'installation_id': INSTALLATION, 'repository': 'open-tools/lint-kit',
-                            'details': True, 'workspace_id': None})
+                            'details': True, 'workspace_id': None, 'scope': 'default'})
     assert parse_request({'action': FORK_ACTION, **base, 'upstream': 'open-tools/lint-kit'}) == (
         FORK_ACTION, {'app_id': APP_ID, 'installation_id': INSTALLATION, 'upstream': 'open-tools/lint-kit',
-                      'workspace_id': None})
+                      'workspace_id': None, 'scope': 'default'})
 
 
 @pytest.mark.parametrize('event', [

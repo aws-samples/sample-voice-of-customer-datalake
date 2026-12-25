@@ -26,9 +26,9 @@ from typing import Any, Final
 
 from shared.engineering_parameters import credentials_workspace_id
 from shared.engineering_settings_rows import registry_entry, setting_partition
-from shared.ws_repo import WorkspaceScope, ws_table
+from shared.ws_repo import WORKSPACE_FIELD, WorkspaceScope, scope_from_message, ws_table
 
-__all__ = ['DEPLOYMENT_AUDIT_PK', 'SettingsView', 'as_view', 'settings_view']
+__all__ = ['DEPLOYMENT_AUDIT_PK', 'SettingsView', 'as_view']
 
 #: The deployment's engineering audit partition (its sort keys ``<at>#<id>#<status>``).
 DEPLOYMENT_AUDIT_PK: Final = 'AUDIT#engineering'
@@ -73,9 +73,10 @@ class SettingsView:
 
 def settings_view(table: Any, scope: str | None = None) -> SettingsView:
     """voc-agents as ``scope``'s (default: the running one's) engineering settings rows; ``ValueError`` for a scope
-    that is neither the deployment's nor a workspace id."""
+    that is neither the deployment's nor a workspace id. A workspace's store scope is the layer's, from the
+    engineering scope already resolved (as shared/engineering_runs_scope.py builds it)."""
     workspace_id = credentials_workspace_id(scope)
-    return SettingsView(table, None if workspace_id is None else WorkspaceScope(workspace_id))
+    return SettingsView(table, None if workspace_id is None else scope_from_message({WORKSPACE_FIELD: workspace_id}))
 
 
 def as_view(table: Any) -> SettingsView:
