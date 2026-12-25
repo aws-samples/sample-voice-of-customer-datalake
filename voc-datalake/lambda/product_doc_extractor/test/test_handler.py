@@ -684,61 +684,61 @@ class TestModelResolution:
         wire(settings={'surfaces': {'documents': OTHER_ALLOWED_MODEL},
                        'model_id': DOCUMENTS_DEFAULT_MODEL})
 
-        assert extractor._resolve_model_id() == OTHER_ALLOWED_MODEL
+        assert extractor._resolve_model_id(workspace=None) == OTHER_ALLOWED_MODEL
 
     def test_legacy_global_applies_when_no_surface_override(self, extractor, wire):
         wire(settings={'model_id': OTHER_ALLOWED_MODEL})
 
-        assert extractor._resolve_model_id() == OTHER_ALLOWED_MODEL
+        assert extractor._resolve_model_id(workspace=None) == OTHER_ALLOWED_MODEL
 
     def test_surface_override_outranks_legacy_global(self, extractor, wire):
         wire(settings={'surfaces': {'documents': DOCUMENTS_DEFAULT_MODEL},
                        'model_id': OTHER_ALLOWED_MODEL})
 
-        assert extractor._resolve_model_id() == DOCUMENTS_DEFAULT_MODEL
+        assert extractor._resolve_model_id(workspace=None) == DOCUMENTS_DEFAULT_MODEL
 
     def test_the_deployment_default_applies_when_nobody_picked(self, extractor, wire):
         wire(settings=None, deployment_default={'model_id': OTHER_ALLOWED_MODEL})
 
-        assert extractor._resolve_model_id() == OTHER_ALLOWED_MODEL
+        assert extractor._resolve_model_id(workspace=None) == OTHER_ALLOWED_MODEL
 
     def test_every_pick_outranks_the_deployment_default(self, extractor, wire):
         wire(settings={'model_id': DOCUMENTS_DEFAULT_MODEL}, deployment_default={'model_id': OTHER_ALLOWED_MODEL})
 
-        assert extractor._resolve_model_id() == DOCUMENTS_DEFAULT_MODEL
+        assert extractor._resolve_model_id(workspace=None) == DOCUMENTS_DEFAULT_MODEL
 
     def test_a_failed_read_of_the_default_keeps_the_picks(self, extractor, wire):
         wire(settings={'model_id': OTHER_ALLOWED_MODEL}, deployment_default=RuntimeError('Throttled'))
 
-        assert extractor._resolve_model_id() == OTHER_ALLOWED_MODEL
+        assert extractor._resolve_model_id(workspace=None) == OTHER_ALLOWED_MODEL
 
     def test_a_failed_read_of_the_picks_still_applies_the_default(self, extractor, wire):
         wire(settings=None, deployment_default={'model_id': OTHER_ALLOWED_MODEL})
         extractor._clients[f'table:{TEST_AGGREGATES_TABLE}'].by_pk['SETTINGS#model'] = RuntimeError('Throttled')
 
-        assert extractor._resolve_model_id() == OTHER_ALLOWED_MODEL
+        assert extractor._resolve_model_id(workspace=None) == OTHER_ALLOWED_MODEL
 
     def test_non_allowlisted_configured_model_is_ignored(self, extractor, wire):
         # A stale or tampered settings row must never reach Bedrock: a model that
         # is selectable but not granted AccessDenies the whole surface.
         wire(settings={'surfaces': {'documents': 'global.anthropic.claude-not-real'}})
 
-        assert extractor._resolve_model_id() == DOCUMENTS_DEFAULT_MODEL
+        assert extractor._resolve_model_id(workspace=None) == DOCUMENTS_DEFAULT_MODEL
 
     def test_non_allowlisted_legacy_global_is_ignored(self, extractor, wire):
         wire(settings={'model_id': 'anthropic.something-unapproved'})
 
-        assert extractor._resolve_model_id() == DOCUMENTS_DEFAULT_MODEL
+        assert extractor._resolve_model_id(workspace=None) == DOCUMENTS_DEFAULT_MODEL
 
     def test_dynamodb_failure_falls_back_to_the_default(self, extractor, wire):
         wire(settings_error=RuntimeError('ProvisionedThroughputExceededException'))
 
-        assert extractor._resolve_model_id() == DOCUMENTS_DEFAULT_MODEL
+        assert extractor._resolve_model_id(workspace=None) == DOCUMENTS_DEFAULT_MODEL
 
     def test_no_settings_item_falls_back_to_the_default(self, extractor, wire):
         wire(settings=None)
 
-        assert extractor._resolve_model_id() == DOCUMENTS_DEFAULT_MODEL
+        assert extractor._resolve_model_id(workspace=None) == DOCUMENTS_DEFAULT_MODEL
 
     def test_resolved_model_reaches_the_bedrock_call(
         self, extractor, wire, pending_doc, s3_event,
@@ -769,30 +769,30 @@ class TestWorkspaceModelResolution:
         self._rows(extractor, {f'WS#{WS_A}#SETTINGS#model': {'surfaces': {'documents': OTHER_ALLOWED_MODEL}},
                                f'WS#{WS_B}#SETTINGS#model': {'model_id': DOCUMENTS_DEFAULT_MODEL}})
 
-        assert extractor._resolve_model_id(WS_A) == OTHER_ALLOWED_MODEL
-        assert extractor._resolve_model_id(WS_B) == DOCUMENTS_DEFAULT_MODEL
+        assert extractor._resolve_model_id(workspace=WS_A) == OTHER_ALLOWED_MODEL
+        assert extractor._resolve_model_id(workspace=WS_B) == DOCUMENTS_DEFAULT_MODEL
 
     def test_a_workspace_never_runs_the_deployment_s_per_surface_pick(self, extractor, wire):
         wire(settings={'surfaces': {'documents': OTHER_ALLOWED_MODEL}})
         self._rows(extractor, {f'WS#{WS_A}#SETTINGS#model': None})
 
-        assert extractor._resolve_model_id(WS_A) == DOCUMENTS_DEFAULT_MODEL
-        assert extractor._resolve_model_id() == OTHER_ALLOWED_MODEL
+        assert extractor._resolve_model_id(workspace=WS_A) == DOCUMENTS_DEFAULT_MODEL
+        assert extractor._resolve_model_id(workspace=None) == OTHER_ALLOWED_MODEL
 
     def test_the_deployment_s_pick_for_all_surfaces_then_its_pin_are_a_workspace_s_floor(self, extractor, wire):
         wire(settings={'model_id': OTHER_ALLOWED_MODEL}, deployment_default={'model_id': DOCUMENTS_DEFAULT_MODEL})
         self._rows(extractor, {f'WS#{WS_A}#SETTINGS#model': None})
-        assert extractor._resolve_model_id(WS_A) == OTHER_ALLOWED_MODEL
+        assert extractor._resolve_model_id(workspace=WS_A) == OTHER_ALLOWED_MODEL
 
         wire(settings=None, deployment_default={'model_id': OTHER_ALLOWED_MODEL})
         self._rows(extractor, {f'WS#{WS_A}#SETTINGS#model': None})
-        assert extractor._resolve_model_id(WS_A) == OTHER_ALLOWED_MODEL
+        assert extractor._resolve_model_id(workspace=WS_A) == OTHER_ALLOWED_MODEL
 
     def test_a_failed_read_of_a_workspace_s_picks_keeps_the_floor(self, extractor, wire):
         wire(settings=None, deployment_default={'model_id': OTHER_ALLOWED_MODEL})
         self._rows(extractor, {f'WS#{WS_A}#SETTINGS#model': RuntimeError('Throttled')})
 
-        assert extractor._resolve_model_id(WS_A) == OTHER_ALLOWED_MODEL
+        assert extractor._resolve_model_id(workspace=WS_A) == OTHER_ALLOWED_MODEL
 
     def test_a_workspace_s_picks_are_read_from_its_own_row_only(self, extractor, wire):
         wire(settings=None)
@@ -805,7 +805,7 @@ class TestWorkspaceModelResolution:
             return original(**kwargs)
 
         aggregates.get_item = recording
-        extractor._resolve_model_id(WS_A)
+        extractor._resolve_model_id(workspace=WS_A)
         assert sorted(read) == sorted(['SETTINGS#model', 'SETTINGS#model_default', f'WS#{WS_A}#SETTINGS#model'])
 
 

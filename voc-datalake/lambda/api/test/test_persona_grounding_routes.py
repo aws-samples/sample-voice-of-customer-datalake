@@ -109,7 +109,8 @@ class TestFocusGroupDocument:
             captured.update(build('doc_1'))
             return captured
 
-        def visible(reader, ids):
+        def visible(reader, ids, *, workspace):
+            assert workspace is None  # (the deployment's save: its own reviews)
             seen.append(reader.scope)
             return [one for one in dict.fromkeys(ids) if one in self.VISIBLE]
         with patch.object(projects, 'projects_table', object()), \

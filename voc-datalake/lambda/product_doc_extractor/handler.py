@@ -589,7 +589,7 @@ def _model_row(pk: str) -> object:
         return None
 
 
-def _resolve_model_id(workspace: str | None = None) -> str:
+def _resolve_model_id(*, workspace: str | None) -> str:
     """The model id for the `documents` surface, of the deployment or of ``workspace``. Never raises.
 
     Same precedence as shared/model_config.py::get_active_model_id:
@@ -1073,7 +1073,7 @@ def _extract_text(bucket: str, key: str) -> tuple[str, bytes]:
 
 
 def _extract_image(bucket: str, key: str, content_type: str, actual_size: int, *,
-                   workspace: str | None = None) -> tuple[str, bytes]:
+                   workspace: str | None) -> tuple[str, bytes]:
     """Image upload: describe the design with Bedrock, with the model of the upload's scope (the deployment's, or
     ``workspace``'s picks). Returns (text, utf-8 bytes)."""
     max_bytes = _int_env('MAX_IMAGE_BYTES')
@@ -1125,7 +1125,7 @@ def _extract_image(bucket: str, key: str, content_type: str, actual_size: int, *
         )
 
     image_bytes = _s3().get_object(Bucket=bucket, Key=key)['Body'].read()
-    model_id = _resolve_model_id(workspace)
+    model_id = _resolve_model_id(workspace=workspace)
     logger.info(f'Describing {detected} image {width}x{height} with {model_id}')
     # Raw converse with an image content block, copied from
     # lambda/jobs/persona_importer/handler.py. shared/converse.py is text-only —
@@ -1156,7 +1156,7 @@ def _extract_image(bucket: str, key: str, content_type: str, actual_size: int, *
 # ── Per-record processing ───────────────────────────────────────────────────
 
 def _extract_by_type(bucket: str, key: str, content_type: str, obj: dict, *,
-                     workspace: str | None = None) -> tuple[str, bytes]:
+                     workspace: str | None) -> tuple[str, bytes]:
     """Dispatch on the upload's content type; ``_ExtractionError`` for any other."""
     if content_type in TEXT_CONTENT_TYPES:
         return _extract_text(bucket, key)

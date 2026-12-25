@@ -354,10 +354,8 @@ LITERAL_NONE: Final[dict[str, int]] = {
     # (3h-S3c part 5: persona_copy_routes.py's 7 left: the promote, the sources, the counts and the copies take the
     # request's scope.)
     # (3h-S8, part 5: the live count's 2 left: it reads the request's scope's feedback window.)
-    # -2 +1 (3h-S3c, 7.121.00): the persona's and the META's keys take the workspace; a focus group's lineage check
-    # (`visible_ids`) names the deployment, its save refused in a workspace (api/projects.py
-    # FOCUS_GROUPS_NOT_PER_WORKSPACE).
-    'lambda/shared/persona_grounding.py': 1,
+    # (3h-S3c, 7.121.00: the persona's and the META's keys take the workspace; 8.00.00: the focus group's lineage
+    # check, `visible_ids`, takes the save's scope too, so persona_grounding.py's last literal left.)
     # (3h-S3c, the Validate step: project_validation.py 2, project_validation_routes.py 9 and validation_documents.py
     # 2 left: every call takes the request's or the job's scope.)
     'lambda/shared/project_writes.py': 1,

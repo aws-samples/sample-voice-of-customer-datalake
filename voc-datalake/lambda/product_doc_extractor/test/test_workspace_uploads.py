@@ -135,11 +135,11 @@ def test_an_upload_its_claim_or_status_does_not_allow_is_refused_with_nothing_wr
 
 def test_an_image_is_described_in_its_workspace_with_the_workspace_s_model(extractor, world, monkeypatch):
     """8.00.00: the picks are per workspace, so a workspace's image is described like the deployment's, with the model
-    its own picks resolve (``_resolve_model_id(workspace)``), and the description lands under its workspace."""
+    its own picks resolve (``_resolve_model_id(workspace=…)``), and the description lands under its workspace."""
     image_key = RAW_KEY.replace('.md', '.png')
     world.seed(content_type='image/png', body=png_header(10, 10), raw_key=image_key)
     asked: list[object] = []
-    monkeypatch.setattr(extractor, '_resolve_model_id', lambda workspace=None: asked.append(workspace) or 'model-a')
+    monkeypatch.setattr(extractor, '_resolve_model_id', lambda *, workspace: asked.append(workspace) or 'model-a')
     bedrock = MagicMock()
     bedrock.converse.return_value = {'output': {'message': {'content': [{'text': 'Palette: #112233'}]}}}
     monkeypatch.setattr(extractor, '_bedrock', lambda: bedrock)
