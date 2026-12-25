@@ -47,18 +47,17 @@ const WORKSPACES_TABLE = process.env.WORKSPACES_TABLE ?? '';
 const logIdsSchema = z.object({ plan_id: z.string().max(32), step: z.object({ id: z.string().max(8) }) });
 // The move into default (the route split, slice D): the freeze row and, with none, the cut-over's mark, read as the
 // chat stream reads them (one answer kept 30 s, the move sticky once seen; lib/stacks/plan-step-lambda.ts holds the
-// reads). Once moved, a plan's agents steps send the plan's own workspace (its approval's, default's) as the header,
-// and the shared rule and its sentence read the move.
+// reads) for the shared rule and its sentence. A plan's agents steps name the plan's own workspace (its approval's)
+// as the header in every case (assistant/tools/internal-api.ts `namedWorkspace`), moved or not.
 /** The service an unreadable freeze is counted under here (lib/stacks/plan-step-lambda.ts, the function's base name;
  *  lib/stacks/dlq-alarms.ts names it among the freeze alarm's services). */
 const FREEZE_METRIC_SERVICE = 'voc-plan-step';
 const deploymentFreeze = createDeploymentFreeze(docClient, WORKSPACES_TABLE, () => Date.now(), warnLine, emitLine,
   FREEZE_METRIC_SERVICE);
-const moved = async (): Promise<boolean> => (await deploymentFreeze.moveState())?.moved === true;
 
 /** The step's dependencies, exported for the wiring tests (handler.move.test.ts). */
 export const deps: PlanStepDeps = {
-  invoke: async (call, claims) => invokeDomainRoute(lambdaClient, functionNames, call, claims, await moved()),
+  invoke: async (call, claims) => invokeDomainRoute(lambdaClient, functionNames, call, claims),
   get catalogue() {
     return getDefaultCatalogue();
   },
