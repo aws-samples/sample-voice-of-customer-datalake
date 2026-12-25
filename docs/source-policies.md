@@ -951,6 +951,14 @@ How it works:
   The lineage passes list each scope's scratch, read each session's `evidence.json` only, and delete every version
   under a session whose evidence cites a review the run erased (`voice_sessions_erased`); a session that cites none
   is left. Evidence that cannot be read fails the job, named (`VoiceEvidenceUnreadable`).
+- **Morning briefs** (8.00.00, `lambda/jobs/retention/briefs.py`, [briefing.md](briefing.md#erasure)). A trending
+  card stores review quotes and every card its review ids; brief rows have no `ttl`. Each lineage pass first walks
+  its scope's briefs by Query (the deployment's through the `BRIEFINDEX` registry the worker writes, org layers then
+  readers; a workspace's own `WS#{ws}#BRIEF` partition): in a row that cites an erased review, the quote and the id
+  leave the card, the card gets `erased_evidence`, the quoting card's words go back to its code title, and any other
+  field repeating six consecutive words of the quote is cleared. The row is never deleted; each changed row counts in
+  `briefs_redacted`. A row rebuilt meanwhile is read again, three times at most (`BriefKeptChanging`). Briefs written
+  before 8.00.00 are reached once an operator ran `scripts/retention/register_brief_partitions.py --apply`.
 
 ### Delete all data from a source
 
@@ -1072,11 +1080,12 @@ that workspace's:
 ### What erasure does not reach
 
 Retention and erasure delete **feedback items, Radar reviews, their own per-item raw
-archives and the items' kept Silver versions**, a feedback form's matching test responses, the whole-file uploads of an erased source, the voice sessions' scratch that cites an erased review, the engineering runs' objects that name or cite the person, and the erased ids from the lineage lists of
+archives and the items' kept Silver versions**, a feedback form's matching test responses, the whole-file uploads of an erased source, the voice sessions' scratch that cites an erased review, the engineering runs' objects that name or cite the person, the erased quotes and ids in the morning briefs, and the erased ids from the lineage lists of
 workspace artifacts. Copies derived from a review before it was erased stay where they are:
 
 | Copy | Where | What to do |
 |---|---|---|
+| A morning brief's words that paraphrase or translate an erased quote, outside the card that quoted it; a deployment brief written before 8.00.00 while its partition is not registered | `voc-aggregates`, `BRIEF#{sub}` / `BRIEFORG#{hash}` (a workspace's `WS#{ws}#BRIEF`) | The quote itself, its id and the quoting card's words are removed (above). Run `scripts/retention/register_brief_partitions.py --apply` once after deploying 8.00.00, then run the erasure again; a reworded copy elsewhere in a brief is edited by hand or left to the reader, whose next brief is built from the current feedback |
 | Problem summaries and quotes inside generated persona, PRD, PR/FAQ and research documents | `voc-projects` (and its document versions) | The artifact carries `erased_evidence` once a cited review is erased. Open the project, find the person's words, edit or regenerate the document (regeneration reads the current feedback, which no longer has the item) |
 | AI assistant conversations that quoted the review | `voc-conversations`, partition of each user who asked | The user deletes the conversation (`DELETE /chat/conversations/{id}`); an admin can ask affected users to do so |
 | Memories extracted from conversations or agent runs | `voc-memory` (no erasure deletes a memory; a workspace's hard delete removes that workspace's) | Mark the memory forgotten in the Memory page (`/memory/{id}/forget`), which hides it from retrieval |
