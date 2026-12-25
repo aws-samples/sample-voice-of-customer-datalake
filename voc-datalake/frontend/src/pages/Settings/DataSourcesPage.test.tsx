@@ -64,6 +64,11 @@ const ANSWERS: Readonly<Record<string, unknown>> = {
   [`POST /sources/${ISSUES}/reset`]: { success: true, source: ISSUES, enabled: true, circuit: CLOSED },
   'GET /agents/engineering/github-apps': APPS,
 }
+/** What the card sends as `useTheCard` drives it, in either scope (the App sign-in's list included). */
+const CARD_REQUESTS = new Set([
+  'GET /integrations/status', 'GET /sources/status', `POST /sources/${ISSUES}/reset`,
+  `GET /integrations/${ISSUES}/credentials`, 'GET /agents/engineering/github-apps', `PUT /integrations/${ISSUES}/credentials`,
+])
 /** The schedule switch is the deployment's wherever it is pressed (api/client.ts enableSource, disableSource). */
 const DEPLOYMENT_ONLY = new Set([`PUT /sources/${ISSUES}/enable`, `PUT /sources/${ISSUES}/disable`])
 
@@ -123,10 +128,7 @@ describe("the deployment's Data sources", () => {
     renderDeployment()
     await useTheCard()
 
-    expect(new Set(sent().map((s) => s.request))).toStrictEqual(new Set([
-      'GET /integrations/status', 'GET /sources/status', `POST /sources/${ISSUES}/reset`,
-      `GET /integrations/${ISSUES}/credentials`, 'GET /agents/engineering/github-apps', `PUT /integrations/${ISSUES}/credentials`,
-    ]))
+    expect(new Set(sent().map((s) => s.request))).toStrictEqual(CARD_REQUESTS)
     expect(sent().filter((s) => s.workspace !== undefined)).toStrictEqual([])
   })
 
@@ -163,10 +165,7 @@ describe("this workspace's sources (the page's default)", () => {
     await useTheCard()
 
     const requests = sent().filter((s) => !DEPLOYMENT_ONLY.has(s.request))
-    expect(new Set(requests.map((s) => s.request))).toStrictEqual(new Set([
-      'GET /integrations/status', 'GET /sources/status', `POST /sources/${ISSUES}/reset`,
-      `GET /integrations/${ISSUES}/credentials`, 'GET /agents/engineering/github-apps', `PUT /integrations/${ISSUES}/credentials`,
-    ]))
+    expect(new Set(requests.map((s) => s.request))).toStrictEqual(CARD_REQUESTS)
     expect(requests.filter((s) => s.workspace !== ACME.id)).toStrictEqual([])
   })
 

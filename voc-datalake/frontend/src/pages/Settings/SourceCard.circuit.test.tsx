@@ -76,6 +76,23 @@ async function renderAndEnable() {
   await user.click(screen.getByRole('checkbox', { name: /Android App Reviews Disabled/i }))
 }
 
+/** Runs `run` with `workspace` as the current one (null: none), and leaves none current after it. */
+async function inWorkspace(workspace: Parameters<typeof setCurrentWorkspace>[0], run: () => Promise<void>) {
+  setCurrentWorkspace(workspace)
+  try {
+    await run()
+  } finally {
+    setCurrentWorkspace(null)
+  }
+}
+
+/** Turns the paused source on, and expects the status read again with the pause notice still shown. */
+async function expectNoticeKeptOnEnable() {
+  await renderAndEnable()
+  await waitFor(() => expect(mockGetSourcesStatus).toHaveBeenCalledTimes(2))
+  expect(screen.getByText('Paused after repeated failures')).toBeInTheDocument()
+}
+
 describe('SourceCard circuit breaker notice', () => {
   beforeEach(() => {
     vi.clearAllMocks()
@@ -175,24 +192,17 @@ describe('SourceCard circuit breaker notice', () => {
     // circuit (api/sourcesStatusSchema.ts normalizeToggleSource leaves it out).
     ['after the move, an enable that closed no breaker', null, {}],
   ])('%s keeps the notice and reads the status again', async (_case, workspace, answer) => {
-    setCurrentWorkspace(workspace)
-    try {
+    await inWorkspace(workspace, async () => {
       mockEnableSource.mockResolvedValue({ success: true, source: 'app_reviews_android', enabled: true, ...answer })
-      await renderAndEnable()
-
-      await waitFor(() => expect(mockGetSourcesStatus).toHaveBeenCalledTimes(2))
-      expect(screen.getByText('Paused after repeated failures')).toBeInTheDocument()
-    } finally {
-      setCurrentWorkspace(null)
-    }
+      await expectNoticeKeptOnEnable()
+    })
   })
 
   // 8.00.00: the schedule is the deployment's (enable goes without X-Workspace-Id), and inside a workspace the
   // enable also closes the workspace's own tripped breaker (its reset, with the workspace's header), as an enable
   // closes the deployment's outside one.
   it("inside a workspace, enabling also closes the workspace's own breaker", async () => {
-    setCurrentWorkspace(ACME)
-    try {
+    await inWorkspace(ACME, async () => {
       mockEnableSource.mockResolvedValue({ success: true, source: 'app_reviews_android', enabled: true, circuit: CLOSED })
       mockResetSource.mockResolvedValue({ success: true, source: 'app_reviews_android', circuit: CLOSED })
       // (tripped when the card opens; closed once the reset landed and the status is read again)
@@ -202,23 +212,15 @@ describe('SourceCard circuit breaker notice', () => {
       await waitFor(() => expect(mockResetSource).toHaveBeenCalledWith('app_reviews_android'))
       expect(resetScopes).toStrictEqual(['workspace'])
       await waitFor(() => expect(screen.queryByText('Paused after repeated failures')).not.toBeInTheDocument())
-    } finally {
-      setCurrentWorkspace(null)
-    }
+    })
   })
 
   it("inside a workspace, a refused reset leaves the workspace's notice and reads the status again", async () => {
-    setCurrentWorkspace(ACME)
-    try {
+    await inWorkspace(ACME, async () => {
       mockEnableSource.mockResolvedValue({ success: true, source: 'app_reviews_android', enabled: true, circuit: CLOSED })
       mockResetSource.mockRejectedValue(new Error('403'))
-      await renderAndEnable()
-
-      await waitFor(() => expect(mockGetSourcesStatus).toHaveBeenCalledTimes(2))
-      expect(screen.getByText('Paused after repeated failures')).toBeInTheDocument()
-    } finally {
-      setCurrentWorkspace(null)
-    }
+      await expectNoticeKeptOnEnable()
+    })
   })
 
   it('a failed enable leaves the notice in place', async () => {

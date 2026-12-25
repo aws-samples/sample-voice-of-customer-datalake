@@ -60,3 +60,17 @@ export async function enableWorkspacesAndFind(call, slug = 'acme') {
   const [, { workspaces }] = await call('GET', '/me/workspaces')
   return workspaces.find((workspace) => workspace.slug === slug).id
 }
+
+/**
+ * Registers before/after hooks, inside the calling `describe`, that turn the mock's workspaces on and off; the ids of
+ * acme and juniper (the two seeded workspaces) are set on the returned object once they are on.
+ */
+export function useSeededWorkspaces(call) {
+  const ids = { acme: '', juniper: '' }
+  before(async () => {
+    ids.acme = await enableWorkspacesAndFind(call)
+    ids.juniper = await enableWorkspacesAndFind(call, 'juniper')
+  })
+  after(async () => { await call('PUT', '/__mock/workspaces', { enabled: false }) })
+  return ids
+}

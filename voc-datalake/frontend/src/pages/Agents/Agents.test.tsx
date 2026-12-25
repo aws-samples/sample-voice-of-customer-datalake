@@ -84,6 +84,15 @@ beforeEach(() => {
 
 afterEach(() => { vi.useRealTimers() })
 
+/** Create the product automation "Scout" from New automation, and wait for its page to open. */
+async function createScout() {
+  await userEvent.click(await screen.findByRole('button', { name: 'New automation' }))
+  const dialog = await screen.findByRole('dialog', { name: 'Create a product automation' })
+  await userEvent.type(within(dialog).getByLabelText('Name'), 'Scout')
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Create automation' }))
+  expect(await screen.findByText('Agent detail page')).toBeInTheDocument()
+}
+
 describe('the header', () => {
   it('is Agent orchestration, with New automation on Automations', async () => {
     route({ 'GET /agents': () => ({ items: [] }) })
@@ -97,11 +106,7 @@ describe('the header', () => {
     const create = vi.fn((_body: unknown) => ({ agent: agent('ag_new', 'Scout') }))
     route({ 'GET /agents': () => ({ items: [agent('ag_1', 'Existing')] }), 'POST /agents': create })
     renderShell()
-    await userEvent.click(await screen.findByRole('button', { name: 'New automation' }))
-    const dialog = await screen.findByRole('dialog', { name: 'Create a product automation' })
-    await userEvent.type(within(dialog).getByLabelText('Name'), 'Scout')
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Create automation' }))
-    expect(await screen.findByText('Agent detail page')).toBeInTheDocument()
+    await createScout()
     expect(create).toHaveBeenCalledWith(expect.objectContaining({ name: 'Scout', scope: { all: true, categories: [], subcategories: [] } }))
   })
 
@@ -121,11 +126,7 @@ describe('the header', () => {
       const create = vi.fn((_body: unknown) => ({ agent: agent('ag_new', 'Scout') }))
       inAcme('admin', { 'POST /agents': create })
       renderShell()
-      await userEvent.click(await screen.findByRole('button', { name: 'New automation' }))
-      const dialog = await screen.findByRole('dialog', { name: 'Create a product automation' })
-      await userEvent.type(within(dialog).getByLabelText('Name'), 'Scout')
-      await userEvent.click(within(dialog).getByRole('button', { name: 'Create automation' }))
-      expect(await screen.findByText('Agent detail page')).toBeInTheDocument()
+      await createScout()
       expect([create.mock.calls.length, screen.queryByRole('note')]).toStrictEqual([1, null])
     })
 

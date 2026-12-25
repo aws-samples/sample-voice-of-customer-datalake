@@ -58,6 +58,13 @@ async function openPromotePanel() {
   return { user, board, panel }
 }
 
+/** Press Promote with "New project" chosen: the project is made first, then the request promoted into it. */
+async function promoteIntoNewProject({ user, board, panel }: Awaited<ReturnType<typeof openPromotePanel>>) {
+  await user.click(panel.getByRole('button', { name: 'Promote' }))
+  await waitFor(() => expect(board.api.promote).toHaveBeenCalledWith('fr_1', 'proj_new'))
+  expect(projectsApi.createProject).toHaveBeenCalledWith({ name: 'Single sign-on' })
+}
+
 /** 5.34.00 live finding: a filtered or sorted board could not be shared — the controls were not in the URL. */
 describe('the list controls in the URL', () => {
   it('writes search, status and sort into the URL, keeping the open request', async () => {
@@ -257,13 +264,11 @@ describe('promoting a request to a project', () => {
   })
 
   it('creates a new project first when asked to', async () => {
-    const { user, board, panel } = await openPromotePanel()
+    const opened = await openPromotePanel()
+    const { user, panel } = opened
     await user.selectOptions(panel.getByLabelText('Project'), '__new__')
     expect(panel.getByLabelText('New project name')).toHaveValue('Single sign-on')
-    await user.click(panel.getByRole('button', { name: 'Promote' }))
-
-    await waitFor(() => expect(board.api.promote).toHaveBeenCalledWith('fr_1', 'proj_new'))
-    expect(projectsApi.createProject).toHaveBeenCalledWith({ name: 'Single sign-on' })
+    await promoteIntoNewProject(opened)
   })
 
   describe('in a workspace (8.00.00: the list, its people and the project are the workspace\'s)', () => {
@@ -271,12 +276,10 @@ describe('promoting a request to a project', () => {
     afterEach(() => setCurrentWorkspace(null))
 
     it('promotes into a new project made there, with no note holding it off', async () => {
-      const { user, board, panel } = await openPromotePanel()
+      const opened = await openPromotePanel()
+      const { user, panel } = opened
       await user.selectOptions(panel.getByLabelText('Project'), '__new__')
-      await user.click(panel.getByRole('button', { name: 'Promote' }))
-
-      await waitFor(() => expect(board.api.promote).toHaveBeenCalledWith('fr_1', 'proj_new'))
-      expect(projectsApi.createProject).toHaveBeenCalledWith({ name: 'Single sign-on' })
+      await promoteIntoNewProject(opened)
       expect(await panel.findByText('2 people added to “Requests: Single sign-on”.')).toBeInTheDocument()
       expect(panel.queryByRole('note')).toBeNull()
     })

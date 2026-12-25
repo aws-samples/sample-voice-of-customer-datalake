@@ -4,8 +4,8 @@
  */
 import { describe, expect, it } from 'vitest'
 import { render, screen } from '@testing-library/react'
-import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
+import { openCitedRequest } from '@test/citedRequests'
 import FeedbackCorpus from './FeedbackCorpus'
 import { featureRequestHref, featureRequestIdsOf, linkFeatureRequestCitations } from './featureRequestCitations'
 
@@ -63,10 +63,7 @@ describe('the corpus line', () => {
   })
 
   it('lists the requests as links once asked', async () => {
-    const user = userEvent.setup()
-    renderCorpus(['r1'], ['fr_1'])
-    await user.click(screen.getByRole('button', { name: 'Show requests' }))
-    expect(screen.getByRole('link', { name: 'Request fr_1' })).toHaveAttribute('href', '/feature-requests/requests/fr_1')
+    expect(await openCitedRequest(FeedbackCorpus)).toHaveAttribute('href', '/feature-requests/requests/fr_1')
   })
 
   it('shows nothing without reviews or requests', () => {

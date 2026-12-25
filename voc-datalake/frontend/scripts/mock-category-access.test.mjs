@@ -10,8 +10,8 @@
  */
 
 import { strict as assert } from 'node:assert'
-import { after, before, describe, it } from 'node:test'
-import { enableWorkspacesAndFind, mockCaller, useMockServer, workspaceCaller } from './mock-server-harness.mjs'
+import { describe, it } from 'node:test'
+import { mockCaller, useMockServer, useSeededWorkspaces, workspaceCaller } from './mock-server-harness.mjs'
 
 const mock = useMockServer()
 const call = mockCaller(mock)
@@ -21,23 +21,14 @@ const VIC_BY_SUB = '/users/sub-viewer-demo/category-access'
 const VIC_BY_EMAIL = '/users/viewer%40example.com/category-access'
 
 describe('mock category access in a workspace: its own row, its admins, its members', () => {
-  let acme = ''
-  let juniper = ''
-
-  before(async () => {
-    acme = await enableWorkspacesAndFind(call)
-    juniper = await enableWorkspacesAndFind(call, 'juniper')
-  })
-  after(async () => {
-    await call('PUT', '/__mock/workspaces', { enabled: false })
-  })
+  const ids = useSeededWorkspaces(call)
 
   it("sets a member's row in the workspace, named by sub, and reads it back there (by email too: one row)", async () => {
-    const [status, saved] = await inWorkspace(acme, 'PUT', VIC_BY_SUB, { categories: ['delivery'], sources: null })
+    const [status, saved] = await inWorkspace(ids.acme, 'PUT', VIC_BY_SUB, { categories: ['delivery'], sources: null })
     assert.equal(status, 200, JSON.stringify(saved))
     assert.deepEqual([saved.all, saved.categories], [false, ['delivery']])
     for (const path of [VIC_BY_SUB, VIC_BY_EMAIL]) {
-      const [, read] = await inWorkspace(acme, 'GET', path)
+      const [, read] = await inWorkspace(ids.acme, 'GET', path)
       assert.deepEqual([read.all, read.categories], [false, ['delivery']], path)
     }
   })
@@ -49,13 +40,13 @@ describe('mock category access in a workspace: its own row, its admins, its memb
   })
 
   it("refuses an editor of the workspace (juniper: the caller is its editor)", async () => {
-    const [status] = await inWorkspace(juniper, 'PUT', '/users/editor%40example.com/category-access', { categories: ['*'] })
+    const [status] = await inWorkspace(ids.juniper, 'PUT', '/users/editor%40example.com/category-access', { categories: ['*'] })
     assert.equal(status, 403)
   })
 
   it('answers the one 404 for a person who is not a member of the workspace', async () => {
     // Eddie (editor-demo) is juniper's admin, not one of acme's members.
-    const [status] = await inWorkspace(acme, 'GET', '/users/editor%40example.com/category-access')
+    const [status] = await inWorkspace(ids.acme, 'GET', '/users/editor%40example.com/category-access')
     assert.equal(status, 404)
   })
 })
