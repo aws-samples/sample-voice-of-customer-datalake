@@ -25,7 +25,7 @@ export const STALE_WORKFLOW_MESSAGE = 'A newer revision of this workflow was sav
 
 export async function createAgent(args: CreateAgentArgs, ctx: WriteToolExecutionContext) {
   // As the Agents page's dialog: in a workspace the automation is the workspace's own (its call names the workspace,
-  // workspace/agentsCallScope.ts), and the agents API decides who may create it.
+  // fetchApi's default scope), and the agents API decides who may create it.
   const agent = await agentsApi.create(args)
   void invalidateKeys(ctx.queryClient, keysFor.agents())
   return { summary: `Created agent "${agent.name}" (${agent.agent_id}), disabled.`, data: { agent_id: agent.agent_id } }

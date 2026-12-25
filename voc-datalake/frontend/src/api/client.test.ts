@@ -483,7 +483,7 @@ describe("the Data Explorer calls act in the app's workspace (lambda/api/data_ex
 
 describe("the agents and workflows calls name the workspace whose agents they are (8.00.00)", () => {
   // The agents API acts in the workspace a request names (lambda/api/agents_handler.py): every workspace holds its own
-  // automations, workflows and runs, so each call names the current workspace (workspace/agentsCallScope.ts), and
+  // automations, workflows and runs, so each call names the current workspace (fetchApi's default scope), and
   // none outside a workspace (the deployment's agents).
   afterEach(() => {
     setCurrentWorkspace(null)

@@ -30,7 +30,6 @@ const listWorkspaces = vi.fn<() => unknown>()
 vi.mock('../../api/workspacesApi', () => ({
   myWorkspacesKey: () => ['my-workspaces'],
   currentWorkspaceKey: (id: string) => ['my-workspaces', 'current', id],
-  // `current`: the page's DeploymentDataNotice asks it; these tests are not about that note.
   workspacesApi: { list: () => listWorkspaces(), current: () => Promise.resolve({ deployment_shared: false }) },
 }))
 

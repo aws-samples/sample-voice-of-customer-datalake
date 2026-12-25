@@ -1,7 +1,6 @@
 /**
- * What a workspace still shares (sharedUntilSwitched.ts). Since 8.00.00 the shared stores are split per workspace:
- * a write to them (a Promote, a new list) is never refused in a workspace and no sentence says
- * they are shared, whatever an older server's answer says. The projects keep their own switch: a new project is
+ * What a workspace still shares (sharedUntilSwitched.ts). Since 8.00.00 the shared stores are split per workspace,
+ * so only the projects keep their own switch: a new project is
  * refused only while the server says the workspace still shows the deployment's projects (`projects_shared`), in the
  * projects' sentence (before the move, after it, or asking an administrator).
  */
@@ -14,13 +13,9 @@ import { createTestQueryClient } from '../test/query-client'
 vi.mock('../api/client', () => import('@test/fetchApiRoutes').then((m) => m.fetchApiClientModule()))
 
 import { resetFetchApi, routeFetchApi } from '@test/fetchApiRoutes'
-import { ApiError } from '../lib/errors'
 import { ACME } from '../test/workspaceFixtures'
 import { setCurrentWorkspace } from './currentWorkspace'
-import {
-  sharedUntilSwitchedMessage, sharedUntilSwitchedText, useDeploymentShared, useProjectWriteRefused, useProjectsShared,
-  useSharedStoreWriteRefused,
-} from './sharedUntilSwitched'
+import { sharedUntilSwitchedText, useProjectWriteRefused, useProjectsShared } from './sharedUntilSwitched'
 import { setDeploymentMoved } from './workspacesRequired'
 
 const BEFORE = 'Projects, people and agents are shared across the deployment until workspaces are switched on: do this '
@@ -35,31 +30,13 @@ function answersIn(answer: Record<string, unknown>) {
   routeFetchApi({ 'GET /me/workspaces/current': () => ({ workspace: { platform_admin: false, trial: null, playbook: null, ...ACME, ...answer } }) })
   const client = createTestQueryClient()
   const wrapper = ({ children }: { children: ReactNode }) => createElement(QueryClientProvider, { client }, children)
-  const { result } = renderHook(() => ({
-    shared: useDeploymentShared(), store: useSharedStoreWriteRefused(),
-    projectsShared: useProjectsShared(), project: useProjectWriteRefused(),
-  }), { wrapper })
+  const { result } = renderHook(() => ({ projectsShared: useProjectsShared(), project: useProjectWriteRefused() }),
+    { wrapper })
   return result
 }
 
 beforeEach(() => { resetFetchApi(); setCurrentWorkspace(ACME) })
 afterEach(() => { setCurrentWorkspace(null); setDeploymentMoved(false) })
-
-describe('a write to the shared stores in a workspace', () => {
-  it.each([
-    ['a server that says the workspace is its own', { deployment_shared: false, projects_shared: false }],
-    ['an older server that still says it shares', { deployment_shared: true, projects_shared: false }],
-  ])('is never refused, for %s, before or after the answer', async (_case, answer) => {
-    const result = answersIn(answer)
-    expect(result.current).toMatchObject({ shared: false, store: false })
-    await waitFor(() => { expect(result.current.project).toBe(false) })
-    expect(result.current).toMatchObject({ shared: false, store: false })
-  })
-
-  it.each(['shared_until_switched_on', 'shared_in_every_workspace'])('has no sentence for the old code %s', (code) => {
-    expect(sharedUntilSwitchedMessage(new ApiError(400, BEFORE, code))).toBeNull()
-  })
-})
 
 describe('a new project in a workspace (the projects\' switch)', () => {
   it('is refused while the server says the workspace still shows the deployment\'s projects', async () => {

@@ -1,5 +1,5 @@
 /**
- * (8.00.00, every feature per workspace) The scope of the agents and workflows calls (workspace/agentsCallScope.ts):
+ * (8.00.00, every feature per workspace) The scope of the agents and workflows calls (fetchApi's default scope):
  * the agents API acts in the workspace a request names, so every agents and workflows call goes in the current
  * workspace's scope (its `X-Workspace-Id`; none outside a workspace: the deployment's agents), without first asking
  * the server about the workspace. That the header is then sent is pinned in client.test.ts.
@@ -36,14 +36,15 @@ describe("the agents' and workflows' calls name the current workspace", () => {
     await agentsApi.list()
     await workflowsApi.list()
     await agentsApi.create({ name: 'Scout' }).catch(answerShapeIgnored)
+    // No scope argument: fetchApi's default, the current workspace's.
     expect(fetchApi.mock.calls.map(([path, options, scope]) => [path, options?.method ?? 'GET', scope])).toStrictEqual([
-      ['/agents', 'GET', 'workspace'], ['/workflows', 'GET', 'workspace'], ['/agents', 'POST', 'workspace']])
+      ['/agents', 'GET', undefined], ['/workflows', 'GET', undefined], ['/agents', 'POST', undefined]])
     expect(current).not.toHaveBeenCalled()
   })
 
   it('outside a workspace: the same scope, which names none (the deployment\'s agents)', async () => {
     await agentsApi.list()
-    expect(fetchApi).toHaveBeenCalledWith('/agents', undefined, 'workspace')
+    expect(fetchApi.mock.calls.map(([path, , scope]) => [path, scope])).toStrictEqual([['/agents', undefined]])
     expect(current).not.toHaveBeenCalled()
   })
 })

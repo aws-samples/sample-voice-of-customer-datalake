@@ -26,19 +26,13 @@ describe('getFeatureRequestInsights', () => {
   it('asks for one board and window', async () => {
     fetchApi.mockResolvedValue(INSIGHTS)
     await getFeatureRequestInsights({ board: 'brd_sales', days: 90 })
-    expect(fetchApi).toHaveBeenCalledWith('/feature-requests/insights?days=90&board=brd_sales', { method: 'GET' }, 'workspace')
+    expect(fetchApi).toHaveBeenCalledWith('/feature-requests/insights?days=90&board=brd_sales', { method: 'GET' })
   })
 
   it('leaves the board out for every board', async () => {
     fetchApi.mockResolvedValue(INSIGHTS)
     await getFeatureRequestInsights({ days: 0 })
-    expect(fetchApi).toHaveBeenCalledWith('/feature-requests/insights?days=0', { method: 'GET' }, 'workspace')
-  })
-
-  it('asks as the deployment, with no workspace, when told to (7.455.00: a project\'s board evidence)', async () => {
-    fetchApi.mockResolvedValue(INSIGHTS)
-    await getFeatureRequestInsights({ days: 30 }, 'deployment')
-    expect(fetchApi).toHaveBeenCalledWith('/feature-requests/insights?days=30', { method: 'GET' }, 'deployment')
+    expect(fetchApi).toHaveBeenCalledWith('/feature-requests/insights?days=0', { method: 'GET' })
   })
 
   it('reads a well-formed answer, an uncategorized row as no category', async () => {
