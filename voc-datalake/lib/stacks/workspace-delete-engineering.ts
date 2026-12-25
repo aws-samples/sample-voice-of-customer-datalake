@@ -9,14 +9,17 @@
  * The grants built on them are in workspace-delete-worker.ts (`grantEngineering`, `grantEngineeringAgents`) and
  * workspace-export-worker.ts (`grantEngineeringReads`).
  */
+import * as cdk from 'aws-cdk-lib';
 import type * as dynamodb from 'aws-cdk-lib/aws-dynamodb';
 import type * as s3 from 'aws-cdk-lib/aws-s3';
 import type { IConstruct } from 'constructs';
 
-import { discardWorkspaceOf } from '../utils/discard-workspace';
+import { DISCARD_ENGINEERING_ENV, discardWorkspaceOf } from '../utils/discard-workspace';
 import { WORKSPACE_DATA_PREFIX, WORKSPACE_ID_PATTERN } from './core-buckets';
 import { engineeringAgentsEnabled, engineeringParameterPrefix, engineeringTokenParameterPrefix } from './engineering-broker';
+import { engineeringHarness, kiroKeyParameterName, workspaceKiroKeyParameterName } from './engineering-kiro';
 import { RUN_SCOPES_PARTITION, RUN_SCOPE_PARTITIONS } from './engineering-run-scopes';
+import { AGENT_ROLES } from './engineering-runtime';
 
 /** voc-engineering (3g3-c part 3, the `engineering` sweep): every partition of `workspace` (a workspace id, or the
  * any-one-id pattern the grants name). The table also holds the deployment's `default` scope and every other
@@ -63,6 +66,9 @@ export interface WorkspaceDeleteEngineering {
    * engineering-broker.ts. */
   parameterPrefix: string;
   tokenParameterPrefix: string;
+  /** (8.00.00, W5b) The Kiro API key's parameter (the deployment's name, `/[<prefix>-]voc/engineering-kiro/api-key`),
+   * only where a role runs on Kiro: the delete removes a workspace's own key (`…/engineering-kiro/ws/<id>/api-key`). */
+  kiroKeyParameter?: string;
   /** M4's discard of the migration's default (-c discardWorkspace, lib/utils/discard-workspace.ts): its id, told to
    * the delete job alone, whose sweeps keep every engineering credential of a discard (sweeps.py). */
   discard?: string;
@@ -86,5 +92,37 @@ export function engineeringReachOf(scope: IConstruct, table: dynamodb.ITable | u
   const exported: WorkspaceDeleteEngineering = { table, bucket, workspace: WORKSPACE_ID_PATTERN,
     parameterPrefix: engineeringParameterPrefix(deploymentPrefix),
     tokenParameterPrefix: engineeringTokenParameterPrefix(deploymentPrefix) };
-  return { exported, deleted: discard === undefined ? exported : { ...exported, discard } };
+  // (the export reads no credential: only the delete is told the Kiro key, with a role on Kiro)
+  const onKiro = engineeringHarness(scope, AGENT_ROLES).kiroRoles.length > 0;
+  const deleted: WorkspaceDeleteEngineering = onKiro
+    ? { ...exported, kiroKeyParameter: kiroKeyParameterName(exported.parameterPrefix) } : exported;
+  return { exported, deleted: discard === undefined ? deleted : { ...deleted, discard } };
+}
+
+/**
+ * The parameters the delete's `ssm:DeleteParameters` reaches (workspace-delete-worker.ts `grantEngineeringAgents`):
+ * the connections' and the write tokens' paths whole (a workspace's are under its segment, `…/ws/<id>/…`, which the
+ * paths' `*` reaches; the code deletes only the names its rows give), and (8.00.00, W5b, with a role on Kiro) a
+ * workspace's own Kiro key, one id's shape (`…/engineering-kiro/ws/<id>/api-key`), never the deployment's.
+ */
+export function engineeringDeletedParameters(stack: cdk.Stack, engineering: WorkspaceDeleteEngineering): string[] {
+  const parameter = (resourceName: string): string => stack.formatArn({
+    service: 'ssm', resource: 'parameter', resourceName, arnFormat: cdk.ArnFormat.SLASH_RESOURCE_NAME,
+  });
+  const paths = [engineering.parameterPrefix, engineering.tokenParameterPrefix].map((path) => parameter(`${path.slice(1)}*`));
+  if (engineering.kiroKeyParameter === undefined) return paths;
+  return [...paths, parameter(workspaceKiroKeyParameterName(engineering.parameterPrefix, engineering.workspace).slice(1))];
+}
+
+/** The delete job's engineering environment (lambda/jobs/workspace_delete/handler.py): the table and bucket, the
+ *  parameters' paths (3g3-c part 4), the Kiro key's name with a role on Kiro (W5b) and M4's discard id. */
+export function engineeringDeleteEnvironment(engineering: WorkspaceDeleteEngineering): Record<string, string> {
+  return {
+    ENGINEERING_TABLE: engineering.table.tableName,
+    ENGINEERING_WORKSPACE_BUCKET: engineering.bucket.bucketName,
+    ENGINEERING_PARAMETER_PREFIX: engineering.parameterPrefix,
+    ENGINEERING_TOKEN_PARAMETER_PREFIX: engineering.tokenParameterPrefix,
+    ...(engineering.kiroKeyParameter === undefined ? {} : { ENGINEERING_KIRO_KEY_PARAMETER: engineering.kiroKeyParameter }),
+    ...(engineering.discard === undefined ? {} : { [DISCARD_ENGINEERING_ENV]: engineering.discard }),
+  };
 }

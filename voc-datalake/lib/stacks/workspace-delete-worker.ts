@@ -34,7 +34,6 @@ import { Construct } from 'constructs';
 
 import { byCodeUnit } from '../utils/compare';
 import { deletesFirst } from '../utils/deletes-first';
-import { DISCARD_ENGINEERING_ENV } from '../utils/discard-workspace';
 import { WORKSPACE_DELETE_FUNCTION_BASE_NAME } from '../utils/function-names';
 import { PY_LAMBDA_ASSET_EXCLUDES, WORKER_TREE_ASSET_EXCLUDES } from '../utils/lambda-asset-excludes';
 import { LOG_RETENTION } from '../utils/log-retention';
@@ -49,8 +48,9 @@ import { workspaceParameterEnv } from '../utils/workspace-secrets';
 import { WORKSPACE_ID_PATTERN, WORKSPACE_OBJECTS_PREFIX } from './core-buckets';
 import { S3_IMPORT_BUCKET_ENV } from './ingestion-stack';
 import {
-  DEFAULT_ENGINEERING_CONNECTIONS, ENGINEERING_ROUTING_PARTITIONS, engineeringAgentPartitionsOf, engineeringObjectsOf,
-  engineeringPartitionsOf, type WorkspaceDeleteEngineering,
+  DEFAULT_ENGINEERING_CONNECTIONS, ENGINEERING_ROUTING_PARTITIONS, engineeringAgentPartitionsOf,
+  engineeringDeletedParameters, engineeringDeleteEnvironment, engineeringObjectsOf, engineeringPartitionsOf,
+  type WorkspaceDeleteEngineering,
 } from './workspace-delete-engineering';
 
 /** Path-style handler: the bundle keeps `jobs/workspace_delete/` with `shared/` beside `jobs/`. */
@@ -432,8 +432,8 @@ function grantEngineering(role: iam.Role, { table, bucket, workspace }: Workspac
  * SSM is denied: `grantCredentials`' Deny on `*`, which the `credentials` grant every build of this job has adds).
  */
 function grantEngineeringAgents(stack: cdk.Stack, role: iam.Role, agentsTable: dynamodb.ITable,
-  { workspace, parameterPrefix, tokenParameterPrefix }: WorkspaceDeleteEngineering): void {
-  const partitions = engineeringAgentPartitionsOf(workspace);
+  engineering: WorkspaceDeleteEngineering): void {
+  const partitions = engineeringAgentPartitionsOf(engineering.workspace);
   role.addToPolicy(new iam.PolicyStatement({ actions: ['dynamodb:DeleteItem'], resources: [agentsTable.tableArn],
     conditions: keys(partitions) }));
   // Read, never deleted: the `default` originals' connections and Apps, whose parameters it keeps (sweeps.py
@@ -443,8 +443,7 @@ function grantEngineeringAgents(stack: cdk.Stack, role: iam.Role, agentsTable: d
   // the grant to one workspace; the code deletes the deleted workspace's own credentials only, and in M4's discard none
   // (default's copies name only the deployment's own credentials, which a discard keeps: sweeps.py
   // `delete_engineering_agents`).
-  const parameters = [parameterPrefix, tokenParameterPrefix].map((path) => stack.formatArn({ service: 'ssm',
-    resource: 'parameter', resourceName: `${path.slice(1)}*`, arnFormat: cdk.ArnFormat.SLASH_RESOURCE_NAME }));
+  const parameters = engineeringDeletedParameters(stack, engineering);
   role.addToPolicy(new iam.PolicyStatement({ actions: ['ssm:DeleteParameters'], resources: parameters }));
   acknowledgeNag(role, [{
     id: 'AwsSolutions-IAM5',
@@ -610,16 +609,9 @@ export function createWorkspaceDeleteWorker(scope: Construct, id: string,
       FEATURE_REQUESTS_TABLE: props.featureRequestsTable.tableName,
       RAW_DATA_BUCKET: props.rawDataBucket.bucketName,
       [S3_IMPORT_BUCKET_ENV]: props.s3ImportBucket.bucketName,
-      // The engineering sweep's table and bucket (lambda/jobs/workspace_delete/handler.py), with the agents only.
-      ...(props.engineering === undefined ? {} : {
-        ENGINEERING_TABLE: props.engineering.table.tableName,
-        ENGINEERING_WORKSPACE_BUCKET: props.engineering.bucket.bucketName,
-        // 3g3-c part 4: the engineering parameters' paths, whose names the scope's connection and App rows give.
-        ENGINEERING_PARAMETER_PREFIX: props.engineering.parameterPrefix,
-        ENGINEERING_TOKEN_PARAMETER_PREFIX: props.engineering.tokenParameterPrefix,
-        // M4's discard (-c discardWorkspace): the one id whose discard the engineering sweeps take.
-        ...(props.engineering.discard === undefined ? {} : { [DISCARD_ENGINEERING_ENV]: props.engineering.discard }),
-      }),
+      // The engineering sweep's table and bucket, parameters' paths, Kiro key and discard id
+      // (lambda/jobs/workspace_delete/handler.py), with the agents only.
+      ...(props.engineering === undefined ? {} : engineeringDeleteEnvironment(props.engineering)),
       PLUGIN_IDS: JSON.stringify([...props.pluginIds].sort(byCodeUnit)),
       // Built only with the flag on (lib/utils/workspace-hard-delete.ts); the job refuses to run without it.
       [WORKSPACE_HARD_DELETE_ENV]: 'true',

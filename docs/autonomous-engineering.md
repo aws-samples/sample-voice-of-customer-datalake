@@ -20,11 +20,16 @@ its connections (`CONNECTIONS#<ws>`), runs, skills, knowledge, tenets, cards, ru
 (`WS#<ws>#…`) and objects (`ws/<ws>/…`), for that workspace's admins acting for themselves. A run's actions (a signal,
 a Stop, a restart, a reactions read, a docs publish) carry the scope to voc-engineering-start (`engineering_scope`).
 The two-workspace proof is `voc-datalake/lambda/api/test/engineering_cross_workspace.py`, run by
-`test_engineering_cross_workspace.py`. Not per workspace yet (each a strict expected failure there): a connection's
-credential parameter (`{prefix}<connection id>`, no workspace in its name, so two workspaces' connections of one id
-share it); the GitHub Issues follow, which configures the deployment's source; the Kiro API key, the Fable switch
-and the roles' model choices, which are the deployment's (`SETTINGS#engineering`). The GitHub App, fork, public
-repository and token routes, and the MCP run request, have no two-workspace case yet.
+`test_engineering_cross_workspace.py`. A workspace's credentials are its own too (W5b): a connection's credential, a
+fine-grained connection's write token, a GitHub App's key and webhook secret and the Kiro API key sit under the
+workspace's own segment of each parameters' path (`…/engineering/ws/<ws>/<connection id>`,
+`…/engineering-token/ws/<ws>/<connection id>`, `…/engineering/ws/<ws>/_github-app/<app id>/key`,
+`…/engineering-kiro/ws/<ws>/api-key`; `voc-datalake/lambda/shared/engineering_parameters.py`, the one builder), while
+the deployment's own scope keeps the names of before; a run reads only its scope's, with no fallback to the
+deployment's. Not per workspace yet (each a strict expected failure there): the GitHub Issues follow, which configures
+the deployment's source; the Fable switch and the roles' model choices, which are the deployment's
+(`SETTINGS#engineering`). The GitHub App, fork, public repository and token routes, and the MCP run request, have no
+two-workspace case yet.
 
 Connect a GitHub or GitLab repository and let agents learn how the team works, then work that way: understand issues,
 fix bugs, build features, review pull requests. Every change goes through the quality gate: deterministic checks,
@@ -95,7 +100,10 @@ run copies the connection's `repo` and `default_branch` onto META; the broker se
 credential names the run's repository, else 409, failing closed.
 
 **Credentials** are SSM SecureStrings under the stack's KMS key, `/[<prefix>-]voc/engineering/{connection_id}` (an
-App-made connection points at `/[<prefix>-]voc/engineering/_github-app/<app_id>/key`). The Agents API can write but
+App-made connection points at `/[<prefix>-]voc/engineering/_github-app/<app_id>/key`); a workspace's (8.00.00) are
+under its own segment, `/[<prefix>-]voc/engineering/ws/<workspace id>/{connection_id}` and
+`…/engineering/ws/<workspace id>/_github-app/<app_id>/key`, so two workspaces' connections of one id are two
+parameters and one's removal never touches the other's. The Agents API can write but
 never read a credential (`ssm:PutParameter` and `ssm:DeleteParameter`, no `ssm:GetParameter`;
 `voc-datalake/lib/stacks/api-engineering-credential-writes.ts`). Only the broker and the checkout cache's writer read
 them (`connectors/credentials.py`, `kms:Decrypt` through SSM only), cached 5 minutes; never in a model, event, log or
@@ -161,7 +169,8 @@ into a connection still works.
    (`frontend/src/workspace/returnWorkspace.ts`). At most 5 Apps (409).
 2. **The code.** `POST …/github-apps/conversions` `{code, state}` → 201 `{app, install_url, expires_at}` stores the key
    at `/voc/engineering/_github-app/<id>/key` and the webhook secret at `/voc/engineering/_github-app/<id>/webhook`
-   (SecureString, the stack's key, never overwritten). A code GitHub no longer takes is 409: delete the App on GitHub
+   (an App made in a workspace: `/voc/engineering/ws/<workspace id>/_github-app/<id>/…`, read from that workspace
+   alone) (SecureString, the stack's key, never overwritten). A code GitHub no longer takes is 409: delete the App on GitHub
    and make it again.
 3. **Install.** `POST …/github-apps/installations` `{installation_id, setup_action, state}` → `{app, account,
    connections, skipped}`: each installed repository becomes a connection (`credential_kind: app_reference`); skipped:
@@ -179,9 +188,11 @@ of it>`, 30 minutes, claimed once; any mismatch is one uniform 400. An App is `C
 `GITHUB_APP#<id>`, audited by `github_app_created` / `github_app_removed`. **The token function**
 (`voc-engineering-app-tokens`, `lib/stacks/engineering-app-tokens.ts`) takes only `inspect_installation`,
 `issues_token`, `ensure_label`, `public_search`, `public_repository` and `inspect_fork`
-(`connectors/app_tokens.py`); its role holds `ssm:GetParameter` on `…/_github-app/*/key` and `kms:Decrypt` through
+(`connectors/app_tokens.py`; each action may name the workspace whose App it acts for, `workspace_id`, and reads that
+App's key from the workspace's own parameters alone); its role holds `ssm:GetParameter` on `…/_github-app/*/key` and
+`…/engineering/ws/<one workspace id>/_github-app/*/key` and `kms:Decrypt` through
 SSM for those alone, no table or bucket. The Agents API invokes it by name and never reads a key; the shared webhook
-role reads only `…/_github-app/*/webhook`; `voc-engineering-issues-config` (`lib/stacks/engineering-issues-config.ts`)
+role reads only `…/_github-app/*/webhook` (and a workspace's own, for a delivery on that workspace's address); `voc-engineering-issues-config` (`lib/stacks/engineering-issues-config.ts`)
 alone writes the shared API-credentials secret and enables the github_issues rule
 ([github-issues.md](github-issues.md#configured-by-your-github-connection-75002)).
 
@@ -226,7 +237,8 @@ connection_id?, reason?}` (`connectors/token_connections.py`, `shared/agents_eng
 (`connectors/fine_grained.py`: a `github_pat_` shape, the repository public with push, expiry within 90 days, no
 private repository listed). `PUT /agents/engineering/connections/<id>/token` replaces it (the saver becomes its owner);
 `DELETE /agents/engineering/connections/<id>` removes it (revoke it on GitHub too). The token lives at
-`/[<prefix>-]voc/engineering-token/<id>` (SecureString, the stack's key): the Agents API puts and deletes it, **only the
+`/[<prefix>-]voc/engineering-token/<id>` (a workspace's: `…/engineering-token/ws/<workspace id>/<id>`) (SecureString,
+the stack's key): the Agents API puts and deletes it, **only the
 broker reads it** (`lib/stacks/engineering-write-tokens.test.ts`). It makes only `push_bundle` and
 `open_or_update_draft_pr`, after **the token owner's own** go (`POST /agents/engineering/<run_id>/go`); an expired token
 fails closed. Not built: private repositories, classic tokens, issue comments and labels, GitLab, rotation.
@@ -711,7 +723,11 @@ An agent can run as
 `kiro-cli acp --agent-engine=v3` instead of the Converse loop: `-c engineeringHarness` is `native`, `kiro` or
 `kiro:<role>,<role>`. kiro-cli runs inside the harness's walls in an isolated home, with only the harness's tool
 server (Kiro's own tools never offered), permissions allowed only for the session's tools. Its config comes from
-`/opt/voc/orchestration/kiro-agents/`. The key is one SecureString, `/[<prefix>-]voc/engineering-kiro/api-key`, which
+`/opt/voc/orchestration/kiro-agents/`. The key is one SecureString per scope, `/[<prefix>-]voc/engineering-kiro/api-key`
+for the deployment's own and `/[<prefix>-]voc/engineering-kiro/ws/<workspace id>/api-key` for a workspace's (8.00.00:
+the routes inside a workspace store, remove, read and list that workspace's key alone, its state, listing lock and
+audit in its own `WS#{ws}#SETTINGS#engineering`; a workspace with none has none, never the deployment's; an agent's
+Kiro session reads its own run's scope's key alone, by its session's `ws` tag), which
 a deployment administrator stores in Administration → Engineering agents → Kiro CLI
 (`shared/agents_engineering_kiro_routes.py`): `PUT /agents/engineering/kiro-key` `{key}` stores or replaces it,
 `DELETE` removes it (every role is then back on the native harness), `GET /agents/engineering/kiro` answers its last

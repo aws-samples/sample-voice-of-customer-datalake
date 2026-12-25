@@ -22,8 +22,11 @@ import { githubAppParameterPrefix } from './engineering-app-tokens';
 const ARN = (resource: string) => ({
   'Fn::Join': ['', ['arn:', { Ref: 'AWS::Partition' }, `:ssm:us-east-1:111111111111:parameter/${resource}`]],
 });
-const KEYS = ARN('voc/engineering/_github-app/*/key');
-const WEBHOOK_SECRETS = ARN('voc/engineering/_github-app/*/webhook');
+/** (8.00.00, W5b) The deployment's Apps' parameters and a workspace's own (`…/engineering/ws/<one id>/_github-app/…`). */
+const WORKSPACE = `ws_${'?'.repeat(26)}`;
+const KEYS = [ARN('voc/engineering/_github-app/*/key'), ARN(`voc/engineering/ws/${WORKSPACE}/_github-app/*/key`)];
+const WEBHOOK_SECRETS = [ARN('voc/engineering/_github-app/*/webhook'),
+  ARN(`voc/engineering/ws/${WORKSPACE}/_github-app/*/webhook`)];
 const TOKEN_FUNCTION = 'voc-engineering-app-tokens';
 
 /** The logical id of the one function whose environment says it is `source`'s (SOURCE_PLATFORM). */

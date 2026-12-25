@@ -98,6 +98,15 @@ export function engineeringParameterPrefix(deploymentPrefix: string | undefined)
 }
 
 /**
+ * (8.00.00, W5b) The segment a workspace's own engineering credentials sit under, before its id, in each of the
+ * engineering parameters' paths (`…/engineering/ws/<ws>/…`, `…/engineering-token/ws/<ws>/…`,
+ * `…/engineering-kiro/ws/<ws>/api-key`); the deployment's own scope keeps the names of before. LOCKSTEP with
+ * lambda/shared/engineering_parameters.py `WORKSPACE_SEGMENT`. The connections' and write tokens' grants
+ * (`…/engineering/*`, `…/engineering-token/*`) already reach it.
+ */
+export const WORKSPACE_PARAMETERS_SEGMENT = 'ws/';
+
+/**
  * Every connection's parameter (`/[<prefix>-]voc/engineering/*`) in `stack`'s account and region: the broker reads them,
  * the Agents API writes and deletes them (api-assistant-lambdas.ts).
  */
