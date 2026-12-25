@@ -208,10 +208,10 @@ describe('ChatStream (AI assistant) delegation', () => {
   // membership without a platform admin's entry (session/workspace-member.ts; api/chat_handler.py, elevate=False).
   // The read is 7.14.00's attribute-limited one, refused when it names none: the resolver's attributes for the chat
   // routes; for the stream (since 7.25.00, which reads META's status again before each session write) the role and the
-  // status, the attributes session/workspace-member.ts and session/workspace-status.ts project, and since 7.272.00 a
-  // statement of its own for META's slug (session/workspace-sharing.ts), never merged into the first.
+  // status, the attributes session/workspace-member.ts and session/workspace-status.ts project; never the slug (8.00.00:
+  // no workspace shares the deployment's data, so the stream reads none).
   it.each([
-    ['ChatStreamApi', [['pk', 'sk', 'slug'], ['pk', 'sk', 'role', 'status']]],
+    ['ChatStreamApi', [['pk', 'sk', 'role', 'status']]],
     ['ChatApi', [['pk', 'sk', 'role', 'status', 'name', 'slug']]],
   ])('%s reads only membership rows of voc-workspaces and writes nothing there', (prefix, attributeLists) => {
     const fn = byLogicalPrefix(functions(), prefix);
