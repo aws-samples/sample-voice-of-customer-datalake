@@ -9,20 +9,17 @@ from botocore.exceptions import ClientError
 from engineering.runtime import handler
 from engineering.runtime.runs import RunCaps, RunStore
 from engineering.runtime.test.conftest import RUN, SCHEDULE, TABLE
+from engineering.test.run_routes import fresh_run_routes
 from shared import engineering_run_scopes as run_scopes
 from shared.engineering_scope import SCOPE_FIELD, use_scope
+
+__all__ = ['fresh_run_routes']   # (the fixture, used by name)
+pytestmark = pytest.mark.usefixtures('fresh_run_routes')
 
 WS_A = 'ws_01JD3R4NZXQ7Y2W8K4M6P9T0AA'
 WS_B = 'ws_01JD3R4NZXQ7Y2W8K4M6P9T0BB'
 RUN_A = '01JD3R4NZXQ7Y2W8K4M6P9T0CA'
 RUN_B = '01JD3R4NZXQ7Y2W8K4M6P9T0CB'
-
-
-@pytest.fixture(autouse=True)
-def _fresh_cache() -> Any:
-    run_scopes._cache.clear()  # the warm container's routing rows: a fresh start
-    yield
-    run_scopes._cache.clear()  # the warm container's routing rows: a fresh start
 
 
 def _table() -> Any:

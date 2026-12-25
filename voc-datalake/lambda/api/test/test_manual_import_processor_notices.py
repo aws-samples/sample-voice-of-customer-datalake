@@ -1,16 +1,15 @@
 """manual_import_processor → shared/job_notices.py: a parse job's end tells its starter, best effort."""
-import json
 from collections.abc import Iterator
 from unittest.mock import MagicMock, patch
 
 import pytest
 from botocore.exceptions import ClientError
+from manual_import_fixtures import empty_parse_answer
 
 import manual_import_processor as mip
 
 JOB_ID = 'job-1'
-PARSED = {'body': MagicMock(read=lambda: json.dumps({
-    'content': [{'type': 'text', 'text': '{"reviews": [], "unparsed_sections": []}'}]}).encode())}
+PARSED = empty_parse_answer()
 
 
 @pytest.fixture

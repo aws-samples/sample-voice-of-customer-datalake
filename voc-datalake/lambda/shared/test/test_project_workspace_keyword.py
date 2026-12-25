@@ -353,7 +353,8 @@ LITERAL_NONE: Final[dict[str, int]] = {
     # check, `visible_ids`, takes the save's scope too, so persona_grounding.py's last literal left.)
     # (3h-S3c, the Validate step: project_validation.py 2, project_validation_routes.py 9 and validation_documents.py
     # 2 left: every call takes the request's or the job's scope.)
-    'lambda/shared/project_writes.py': 1,
+    # (shared/project_writes.py: none since 8.00.00, ``deployment_project_live`` is gone: ``project_live`` takes its
+    # caller's scope.)
     # (3h-S7, part 1: prototype_feedback.py's 2 and prototype_pins.py's 6 left: the series' versions and pins, a pin's
     # row, reply, status and mark take their caller's scope.)
     # (3h-S3c, the voice: voice_session_routes.py 5, voice_sessions.py 5, voice_subjects.py 1 and voice_transcripts.py

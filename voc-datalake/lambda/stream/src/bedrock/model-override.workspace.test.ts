@@ -6,42 +6,20 @@
  * names no workspace, or a malformed id, reads the deployment's rows as before. Each scope is cached on its own.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { DynamoDBDocumentClient } from '@aws-sdk/lib-dynamodb';
+import {
+  DEPLOYMENT_READS, HAIKU45, HAIKU55, OPUS55, SONNET46, SONNET55, docClientAnswering, pkOf, sentInputs,
+} from './model-table-fixtures.js';
 
 const WS_A = 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8';
 const WS_B = 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D9';
-const OPUS55 = 'global.anthropic.claude-opus-5-5';
-const SONNET55 = 'global.anthropic.claude-sonnet-5-5';
-const SONNET46 = 'global.anthropic.claude-sonnet-4-6';
-const HAIKU55 = 'global.anthropic.claude-haiku-5-5';
-const HAIKU45 = 'global.anthropic.claude-haiku-4-5-20251001-v1:0';
-
-interface DocClientLike {
-  send: ReturnType<typeof vi.fn>;
-}
-
-function isDocClient(client: DocClientLike): client is DocClientLike & DynamoDBDocumentClient {
-  return typeof client.send === 'function';
-}
-
-/** The partition key a GetCommand reads. */
-function pkOf(command: unknown): unknown {
-  const input: unknown = Reflect.get(Object(command), 'input');
-  return Reflect.get(Object(Reflect.get(Object(input), 'Key')), 'pk');
-}
 
 /** A table holding `rows` by partition key (each `config` row; any other partition absent); `failing` partitions
  *  reject their read (a throttled read). */
-function table(rows: Readonly<Record<string, Record<string, unknown>>>, failing: readonly string[] = [])
-  : DynamoDBDocumentClient & DocClientLike {
-  const send = vi.fn((command: unknown) => {
-    const pk = pkOf(command);
+function table(rows: Readonly<Record<string, Record<string, unknown>>>, failing: readonly string[] = []) {
+  return docClientAnswering((pk) => {
     if (typeof pk === 'string' && failing.includes(pk)) return Promise.reject(new Error('Throttled'));
     return Promise.resolve({ Item: typeof pk === 'string' ? rows[pk] : undefined });
   });
-  const double: DocClientLike = { send };
-  if (!isDocClient(double)) throw new Error('test double is not send-able');
-  return double;
 }
 
 const DEPLOYMENT_ROWS = {
@@ -63,12 +41,8 @@ describe('the model picks in a workspace', () => {
   it("reads the workspace's picks, then the deployment's picks and pin for its floor, then the model check", async () => {
     const client = table(DEPLOYMENT_ROWS);
     await override.resolveModelOverride(client, 'agg', 'chat', WS_A);
-    expect(client.send.mock.calls.map(([command]) => Reflect.get(Object(command), 'input'))).toStrictEqual([
-      { TableName: 'agg', Key: { pk: `WS#${WS_A}#SETTINGS#model`, sk: 'config' } },
-      { TableName: 'agg', Key: { pk: 'SETTINGS#model', sk: 'config' } },
-      { TableName: 'agg', Key: { pk: 'SETTINGS#model_default', sk: 'config' } },
-      { TableName: 'agg', Key: { pk: 'SETTINGS#model_check', sk: 'current' } },
-    ]);
+    expect(sentInputs(client)).toStrictEqual([
+      { TableName: 'agg', Key: { pk: `WS#${WS_A}#SETTINGS#model`, sk: 'config' } }, ...DEPLOYMENT_READS]);
   });
 
   it("runs the workspace's per-surface pick, then its pick for all surfaces", async () => {

@@ -3,6 +3,8 @@
  * a fake catalogue, a fixed model and a store lookup that finds an empty app, around the delegates and
  * the Bedrock answers each caller scripts.
  */
+import type { ConverseCommandOutput } from '@aws-sdk/client-bedrock-runtime';
+import type { PlanStep } from '../assistant/plan/schema.js';
 import { buildCatalogue } from '../assistant/tools/catalogue.js';
 import { AssistantToolError } from '../assistant/tools/errors.js';
 import type { ApiCall } from '../assistant/tools/internal-api.js';
@@ -10,6 +12,17 @@ import { fakeDeps } from '../assistant/tools/test-fixtures.js';
 import type { PlanStepDeps } from './deps.js';
 
 export const FIXTURE_MODEL_ID = 'global.anthropic.claude-sonnet-5-5';
+
+/** A think step that summarises the complaints. */
+export const THINK_STEP: Extract<PlanStep, { kind: 'think' }> = {
+  id: 's1', pack: 'core', kind: 'think', title: 'Summarise', think: { brief: 'Summarise the complaints.' },
+};
+
+/** The model's answer that ends its turn with "Done." (no usage reported). */
+export function doneAnswer(): ConverseCommandOutput {
+  return { output: { message: { role: 'assistant', content: [{ text: 'Done.' }] } }, stopReason: 'end_turn',
+    $metadata: {}, metrics: undefined, usage: undefined };
+}
 
 /** The answer `routes` scripts for `call`, keyed `METHOD path`: an Error rejects, an absent route is not_found. */
 export function answerFromRoutes(routes: Readonly<Record<string, unknown>> | undefined, call: ApiCall): Promise<unknown> {

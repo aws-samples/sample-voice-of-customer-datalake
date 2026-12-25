@@ -11,8 +11,12 @@ from engineering.board import api as api_module
 from engineering.board.api import handler
 from engineering.board.test.table import RUN, TABLE
 from engineering.board.test.test_api import ACCOUNT, SPEC, Bus, _handler_env, _wired_handler, lambda_event
+from engineering.test.run_routes import fresh_run_routes, put_route
 from shared import engineering_run_scopes as run_scopes
 from shared.engineering_scope import SCOPE_FIELD, current_scope
+
+__all__ = ['fresh_run_routes']   # (the fixture, used by name)
+pytestmark = pytest.mark.usefixtures('fresh_run_routes')
 
 WS_A = 'ws_01JD3R4NZXQ7Y2W8K4M6P9T0AA'
 WS_B = 'ws_01JD3R4NZXQ7Y2W8K4M6P9T0BB'
@@ -24,21 +28,13 @@ def bus() -> Bus:
     return Bus()
 
 
-@pytest.fixture(autouse=True)
-def _fresh_cache() -> Any:
-    run_scopes._cache.clear()  # the warm container's routing rows: a fresh start
-    yield
-    run_scopes._cache.clear()  # the warm container's routing rows: a fresh start
-
-
 def _move_run_to(client: Any, ws: str) -> None:
     """RUN as a start in ``ws`` leaves it: META under the workspace's keys (none under the deployment's), its routing
     row."""
     client.delete_item(TableName=TABLE, Key={'pk': {'S': f'WS#default#RUN#{RUN}'}, 'sk': {'S': 'META'}})
     client.put_item(TableName=TABLE, Item={'pk': {'S': f'WS#{ws}#RUN#{RUN}'}, 'sk': {'S': 'META'},
                                            'max_tasks': {'N': '10'}})
-    client.put_item(TableName=TABLE, Item={name: {'S': value}
-                                           for name, value in run_scopes.route_item(RUN, ws, 'at').items()})
+    put_route(client, RUN, ws)
 
 
 def _tasks(client: Any, ws: str) -> list[str]:

@@ -20,7 +20,7 @@ its connections (`CONNECTIONS#<ws>`), runs, skills, knowledge, tenets, cards, ru
 (`WS#<ws>#…`) and objects (`ws/<ws>/…`), for that workspace's admins acting for themselves. A run's actions (a signal,
 a Stop, a restart, a reactions read, a docs publish) carry the scope to voc-engineering-start (`engineering_scope`).
 The two-workspace proof is `voc-datalake/lambda/api/test/engineering_cross_workspace.py`, run by
-`test_engineering_cross_workspace.py`. A workspace's credentials are its own too: a connection's credential, a
+`test_cross_workspace_case_tables.py` and `test_engineering_cross_workspace.py`. A workspace's credentials are its own too: a connection's credential, a
 fine-grained connection's write token, a GitHub App's key and webhook secret and the Kiro API key sit under the
 workspace's own segment of each parameters' path (`…/engineering/ws/<ws>/<connection id>`,
 `…/engineering-token/ws/<ws>/<connection id>`, `…/engineering/ws/<ws>/_github-app/<app id>/key`,

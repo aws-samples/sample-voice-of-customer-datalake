@@ -1,6 +1,6 @@
 """The participants routes' two-workspace cases (8.00.00): their world and one ``RouteCase`` per route, in the shapes
 of cross_workspace_worlds.py ``WORLDS`` and ``CASES`` (the seam-off suite, test_cross_workspace_routes.py), which merge
-them; test_participants_cross_workspace.py runs the suite's five checks over them meanwhile.
+them; test_cross_workspace_case_tables.py runs the suite's five checks over them meanwhile.
 
 Each place (A, B, and the deployment under A's ids, as a request naming no workspace reads them) holds a person on a
 list, a project the list is linked to, an ask still sending and a finished ask, each named with the place's mark.

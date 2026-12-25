@@ -194,6 +194,21 @@ def step_runner(step: str, holder: str) -> Callable[..., dict[str, Any]]:
     return run
 
 
+def rerun_of_a_finished_copy(run: Callable[..., Mapping[str, Any]], script: ModuleType,
+                             deployment: SimpleNamespace) -> tuple[Any, dict[Any, Any], dict[Any, Any]]:
+    """A copy step (``run``, a ``step_runner``) run twice on ``deployment``: the second run's outcome, then
+    voc-aggregates' data rows (the run's own ``MIGRATION#`` records left out) after the first run and after the
+    second."""
+    def data_rows() -> dict[tuple[str, str], dict[str, Any]]:
+        return {key: row for key, row in rows_by_key(deployment.aggregates).items()
+                if not key[0].startswith('MIGRATION#')}
+
+    run(script, deployment.store)
+    first = data_rows()
+    outcome = run(script, deployment.store).get('outcome')
+    return outcome, first, data_rows()
+
+
 def kept_object(dep: Any, key: str, headers: Iterable[str]) -> tuple[bytes, dict[str, Any]] | None:
     """``key``'s bytes in the raw bucket and those of ``headers`` it carries (what a copy keeps); None when it is not
     there."""

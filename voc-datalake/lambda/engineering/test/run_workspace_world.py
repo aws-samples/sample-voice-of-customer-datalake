@@ -31,6 +31,7 @@ from engineering.runtime.checkpoints import artifact_prefix
 from engineering.runtime.harness.transcript import Transcript
 from engineering.runtime.runs import RunStore
 from engineering.runtime.sessions import AgentSession, SessionStore, Status
+from shared.test.moto_s3 import WriteOnceObjects
 from shared.workflow_schema import SCHEMA_V2
 
 BUCKET: Final = 'voc-engineering-workspace'
@@ -201,14 +202,6 @@ class World:
     s3: Any
 
 
-class _Store:
-    def __init__(self, s3: Any) -> None:
-        self.s3 = s3
-
-    def put(self, key: str, body: bytes) -> None:
-        self.s3.put_object(Bucket=BUCKET, Key=key, Body=body, IfNoneMatch='*')
-
-
 def _clock(minutes: Iterator[float]) -> Any:
     return lambda: START.timestamp() + next(minutes) * 60
 
@@ -217,7 +210,8 @@ def _transcript(s3: Any, agent: str, attempt: int, events: list[tuple[float, str
                 flush_after: frozenset[int] = frozenset()) -> None:
     """The agent's transcript, written as its harness writes it (a chunk flushed after each event index named)."""
     times = iter([minutes for minutes, _, _ in events])
-    transcript = Transcript(_Store(s3), artifact_prefix(RUN, agent, COMMIT, attempt, 'transcripts'), clock=_clock(times))
+    transcript = Transcript(WriteOnceObjects(s3, BUCKET), artifact_prefix(RUN, agent, COMMIT, attempt, 'transcripts'),
+                            clock=_clock(times))
     for index, (_, kind, fields) in enumerate(events):
         transcript.record(kind, **fields)
         if index in flush_after:
@@ -507,7 +501,7 @@ def build(region: str = 'us-east-1') -> World:
     # The workspace: the fixer's transcript (two chunks: its checkpoint flushed the first), its patches, the gate's.
     _transcript(s3, FIXER, 2, _fixer_events(), flush_after=frozenset({9}))
     _transcript(s3, GATE_RUNNER, 1, _gate_events())
-    store = _Store(s3)
+    store = WriteOnceObjects(s3, BUCKET)
     store.put(SUBMITTED_KEY, PATCH.encode())
     store.put(CHECKPOINT_KEY, CHECKPOINT_PATCH.encode())
     store.put(GATE_RECORD_KEY, json.dumps(gate_record(), sort_keys=True).encode())

@@ -145,8 +145,8 @@ WRITE_CALLS = frozenset({'put_item', 'update_item', 'delete_item', 'transact_wri
 #: Cognito's writes start ``admin_`` like its reads; these prefixes are its reads.
 COGNITO_READ_PREFIXES = ('admin_get_', 'admin_list_')
 
-#: The participants routes' cases live in their own module and run the same five checks there
-#: (test_participants_cross_workspace.py): that module imports this suite's worlds, so they are not merged into
+#: The participants routes' cases live in their own module and run the same five checks in another
+#: (test_cross_workspace_case_tables.py): that module imports this suite's worlds, so they are not merged into
 #: ``CASES``, only counted here as scoped.
 WORKSPACE_SCOPED: frozenset[tuple[str, str]] = frozenset(CASES) | frozenset(PARTICIPANTS_CASES)
 #: A module function that resolves the workspace first for every caller but one, by file: a platform admin (the
@@ -1456,24 +1456,26 @@ def check_b_ids_inside_b(world: World, case: RouteCase, route: str, caller: dict
 
 _SCOPED = sorted(CASES)
 _WITH_IDS = sorted(key for key, case in CASES.items() if case.ids)
-_CALLERS = pytest.mark.parametrize('caller', [ADA, ADA_MEMBER_ONLY], ids=['deployment-admin', 'member'])
+#: The five checks' callers: a deployment admin who is A's admin, and A's admin alone (also those of
+#: test_cross_workspace_case_tables.py).
+CALLERS = pytest.mark.parametrize('caller', [ADA, ADA_MEMBER_ONLY], ids=['deployment-admin', 'member'])
 
 
-@_CALLERS
+@CALLERS
 @pytest.mark.parametrize(('file', 'route'), _SCOPED)
 def test_a_member_of_a_naming_b_gets_the_one_404_and_changes_nothing(file, route, caller, lambda_context):
     with WORLDS[file](lambda_context) as world:
         check_other_workspace_header(world, CASES[(file, route)], route, caller)
 
 
-@_CALLERS
+@CALLERS
 @pytest.mark.parametrize(('file', 'route'), _WITH_IDS)
 def test_a_member_of_a_is_refused_the_ids_of_b_exactly_as_unknown_ones(file, route, caller, lambda_context):
     with WORLDS[file](lambda_context) as world:
         check_other_workspace_ids(world, CASES[(file, route)], route, caller)
 
 
-@_CALLERS
+@CALLERS
 @pytest.mark.parametrize(('file', 'route'), _SCOPED)
 def test_a_request_without_the_header_is_refused_or_reaches_no_workspace(file, route, caller, lambda_context):
     with WORLDS[file](lambda_context) as world:

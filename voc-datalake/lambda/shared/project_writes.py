@@ -89,21 +89,22 @@ def is_project_tombstone(item: dict[str, Any] | None) -> bool:
     )
 
 
-#: What ``deployment_project_live`` reads of a project's META (its projection): the key, the status and the deletion
+#: What ``project_live`` reads of a project's META (its projection): the key, the status and the deletion
 #: mark. lib/stacks/api-engineering-prd-check.ts holds the agents API's GetItem to exactly these attributes.
 LIVE_PROJECTION: Final = 'pk, sk, #status, #deleting'
 
 
-def deployment_project_live(table: Any, project_id: str, *, what: str = 'the PRD') -> bool:
-    """Whether ``project_id`` is one of the deployment's projects, not being deleted (7.80.00): its ``PROJECT#{id}``
-    ``META`` (never a workspace's ``WS#{ws}#PROJECT#{id}``), strongly consistent and projected to
-    ``LIVE_PROJECTION``. False for no row and for a tombstone (a deletion mark or a terminal status); a failed read is
-    a ServiceError, never an answer, naming ``what`` was being checked. The agents API's PRD check
-    (agents_handler.py ``_require_deployment_prd``) and the participant link writers' reads
-    (engagement_identity.py ``project_stands`` for the deployment's scope)."""
+def project_live(table: Any, project_id: str, *, workspace: WorkspaceScope | None, what: str = 'the PRD') -> bool:
+    """Whether ``project_id`` is one of ``workspace``'s projects (None: the deployment's), not being deleted (7.80.00;
+    a workspace's since 8.00.00): its ``META`` in that scope only (the deployment's ``PROJECT#{id}``, a workspace's
+    ``WS#{ws}#PROJECT#{id}``), strongly consistent and projected to ``LIVE_PROJECTION``. False for no row and for a
+    tombstone (a deletion mark or a terminal status); a failed read is a ServiceError, never an answer, naming
+    ``what`` was being checked. An engineering run's PRD check (engineering_prd.py ``prd_project_live``, the agents
+    API's) and the participant link writers' reads (engagement_identity.py ``project_stands``)."""
     meta = read_gate_item(
         table, log_message='Project read failed', error_message=f'Could not check {what}. Please retry.',
-        Key=project_meta_key(project_id, workspace=None), ConsistentRead=True, ProjectionExpression=LIVE_PROJECTION,
+        Key=project_meta_key(project_id, workspace=workspace), ConsistentRead=True,
+        ProjectionExpression=LIVE_PROJECTION,
         ExpressionAttributeNames={'#status': 'status', '#deleting': PROJECT_DELETION_ATTRIBUTE})
     return meta is not None and not is_project_tombstone(meta)
 

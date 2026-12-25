@@ -11,14 +11,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from shared.gate_reads import read_gate_item
-from shared.project_writes import (
-    LIVE_PROJECTION,
-    PROJECT_DELETION_ATTRIBUTE,
-    deployment_project_live,
-    is_project_tombstone,
-    project_meta_key,
-)
+from shared.project_writes import project_live
 from shared.ws_repo import WorkspaceScope
 
 __all__ = ['prd_project_live']
@@ -27,11 +20,4 @@ __all__ = ['prd_project_live']
 def prd_project_live(table: Any, project_id: str, *, workspace: WorkspaceScope | None) -> bool:
     """Whether ``project_id`` stands in ``workspace`` (None: the deployment's): its ``META`` there, not being
     deleted. A failed read is a ServiceError, never an answer."""
-    if workspace is None:
-        return deployment_project_live(table, project_id)
-    meta = read_gate_item(
-        table, log_message='Project read failed', error_message='Could not check the PRD. Please retry.',
-        Key=project_meta_key(project_id, workspace=workspace), ConsistentRead=True,
-        ProjectionExpression=LIVE_PROJECTION,
-        ExpressionAttributeNames={'#status': 'status', '#deleting': PROJECT_DELETION_ATTRIBUTE})
-    return meta is not None and not is_project_tombstone(meta)
+    return project_live(table, project_id, workspace=workspace)

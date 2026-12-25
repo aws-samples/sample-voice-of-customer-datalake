@@ -6,28 +6,21 @@ from typing import Any
 
 import pytest
 
-from engineering.board.test.table import TABLE
 from engineering.reports import handler as handler_module
 from engineering.reports.handler import handler
 from engineering.reports.test.test_reports import RUN, SHA, Run, run
-from shared import engineering_run_scopes as run_scopes
+from engineering.test.run_routes import fresh_run_routes, put_route
 from shared.engineering_scope import current_scope
 
 WS_A = 'ws_01JD3R4NZXQ7Y2W8K4M6P9T0AA'
 PR = {'run_id': RUN, 'level': 'pr', 'subject': '42', 'head': SHA}
-__all__ = ['run']   # (the fixture, used by name: its run's record is under the deployment's keys)
-
-
-@pytest.fixture(autouse=True)
-def _fresh_cache() -> Any:
-    run_scopes._cache.clear()  # the warm container's routing rows: a fresh start
-    yield
-    run_scopes._cache.clear()  # the warm container's routing rows: a fresh start
+# (the fixtures, used by name: `run`'s record is under the deployment's keys)
+__all__ = ['fresh_run_routes', 'run']
+pytestmark = pytest.mark.usefixtures('fresh_run_routes')
 
 
 def _route_to(run: Run, ws: str) -> None:
-    run.client.put_item(TableName=TABLE, Item={name: {'S': value}
-                                               for name, value in run_scopes.route_item(RUN, ws, 'at').items()})
+    put_route(run.client, RUN, ws)
 
 
 def test_a_report_reads_its_runs_record_in_the_runs_own_workspace_only(run: Run, monkeypatch: pytest.MonkeyPatch):

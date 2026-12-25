@@ -1,6 +1,6 @@
 """What a failed read of a deployment project's META says (7.564.00, pinned in 7.565.00).
 
-shared/project_writes.py ``deployment_project_live`` reads the project's ``META`` for two callers: the agents API's PRD
+shared/project_writes.py ``project_live`` reads the project's ``META`` for two callers: the agents API's PRD
 check (agents_handler.py ``_require_deployment_prd``) and the participant link writers (shared/engagement_identity.py
 ``project_stands``). A failed read logs one line for both, "Project read failed", and answers a 500 naming
 what it was checking: "the PRD" for the agents API, "the project" for a link POST or a promote. Never an answer. Each

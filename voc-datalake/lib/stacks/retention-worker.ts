@@ -179,6 +179,7 @@ import { PY_LAMBDA_ASSET_EXCLUDES, WORKER_TREE_ASSET_EXCLUDES } from '../utils/l
 import { pythonLambdaAsset } from '../utils/python-lambda-asset';
 import { grantKeyScopedWrites, keyScopedWriteStatement } from '../utils/table-write-grants';
 import { grantInvokeByName, scheduleWorker, workerRole } from '../utils/worker-lambda';
+import { workspaceListingQueryStatement } from '../utils/workspace-listing-grant';
 import { grantParticipantsAccess } from './retention-participants';
 import { EMAIL_SENDER_PARTITIONS, WATERMARK_DIRECTORY_PARTITIONS } from './retention-email-senders';
 import { peopleFieldsPolicy } from './retention-people-fields';
@@ -363,8 +364,6 @@ export const LIBRARY_TEXT_READS = ['library/*/extracted', `ws/${WORKSPACE_ID_PAT
 export const WORKSPACE_PRODUCT_DOC_READS = [`ws/${WORKSPACE_ID_PATTERN}/projects/*/product_docs/raw/*.md`,
   `ws/${WORKSPACE_ID_PATTERN}/projects/*/product_docs/raw/*.txt`,
   `ws/${WORKSPACE_ID_PATTERN}/projects/*/product_docs/extracted/*`];
-/** The platform's listing of every workspace in voc-workspaces (lambda/shared/platform_workspaces.py `LISTING_PK`). */
-const WORKSPACE_LISTING_PARTITION = 'WORKSPACES';
 
 /**
  * With the engineering agents (7.84.00, projects 3g3-b): the engineering rows an erasure reaches, each key and
@@ -725,12 +724,7 @@ export function createRetentionWorker(scope: Construct, id: string, props: Reten
   // 7.43.00: an erasure by email walks every listed workspace's projects, read from the platform's listing (one paged
   // Query of `WORKSPACES`, and at its end a filtered one of the rows renamed or created meanwhile: the same partition,
   // no attribute condition, so no other grant; lambda/jobs/retention/workspaces.py).
-  reads.addStatements(new iam.PolicyStatement({
-    sid: 'QueryWorkspaceListing',
-    actions: ['dynamodb:Query'],
-    resources: [workspacesTable.tableArn],
-    conditions: { 'ForAllValues:StringEquals': { 'dynamodb:LeadingKeys': [WORKSPACE_LISTING_PARTITION] } },
-  }));
+  reads.addStatements(workspaceListingQueryStatement(workspacesTable, 'QueryWorkspaceListing'));
   // 7.345.00: an erasure by name or of a whole source also reaches the migration's default while it is migrating
   // (lambda/jobs/retention/form_tests.py): the `default` slug's guard names it, then the status read below says
   // `migrating`. One key, its workspace id only, in a policy of its own, attached to this role alone: the role's

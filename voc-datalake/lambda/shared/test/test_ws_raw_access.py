@@ -246,7 +246,7 @@ ALLOWED: Final[dict[str, tuple[int, dict[str, int]]]] = {
     # voc-agents), with the engineering agents (on by default, off with -c engineeringAgents=false); see the engineering modules' entries below. Two more since
     # 7.50.00: the readiness checks' voc-engineering and voc-watermarks (the Issues source's watermarks, read only).
     # (get_projects_table, 7.80.00: the table `_require_deployment_prd` hands to shared/project_writes.py
-    # `deployment_project_live`, the one GetItem of the deployment's PROJECT#{id} META a PRD run checks, projected to
+    # `project_live`, the one GetItem of the deployment's PROJECT#{id} META a PRD run checks, projected to
     # whether it is being deleted; deployment-only by design, which is what it checks)
     # S1c-b: +3 accessor calls, the helpers that take no request context (an agent, a run, the agents list).
     'lambda/api/agents_handler.py': (3, {'Table': 5, 'get_aggregates_table': 1, 'get_projects_table': 1}),  # (7.590.00)

@@ -1,6 +1,6 @@
 /**
  * The Agents API's check of a PRD's project (7.80.00, lambda/api/agents_handler.py `_require_deployment_prd`, through
- * lambda/shared/project_writes.py `deployment_project_live`): with
+ * lambda/shared/project_writes.py `project_live`): with
  * the engineering agents, a feature agent's Run now and a run request name a PRD of a project of the run's own scope
  * (8.00.00: lambda/shared/engineering_prd.py). The role reads that project's `META` (`PROJECT#{id}`, or one workspace
  * id's `WS#{id}#PROJECT#{id}`) with one strongly consistent GetItem, projected to whether it is being deleted: no claim,
@@ -16,7 +16,7 @@ import { WORKSPACE_ID_PATTERN } from './core-buckets';
  *  workspace; the code reads only the run's own scope). */
 export const PRD_PROJECT_PARTITIONS = ['PROJECT#*', `WS#${WORKSPACE_ID_PATTERN}#PROJECT#*`] as const;
 /** What the check reads of a project's `META`: its key, its status and the deletion mark (shared/project_writes.py
- *  `deployment_project_live`'s `LIVE_PROJECTION`, `pk, sk, #status, #deleting`, with `PROJECT_DELETION_ATTRIBUTE`). */
+ *  `project_live`'s `LIVE_PROJECTION`, `pk, sk, #status, #deleting`, with `PROJECT_DELETION_ATTRIBUTE`). */
 export const PRD_PROJECT_ATTRIBUTES = ['deletion_started_at', 'pk', 'sk', 'status'] as const;
 
 /** The grant, on the agents API's role; returns the environment that names the table to the check. */

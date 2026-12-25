@@ -71,16 +71,12 @@ describe("a plan's automation create", () => {
     expect(sent(w.calls)).toStrictEqual([ROUTES[tool]]);
   });
 
-  it('from a workspace the approver may not enter is refused as not found, nothing sent', async () => {
-    const w = world({ member: false });
-    expect(await runPlanStep(inWorkspace('create_agent'), w.deps))
-      .toStrictEqual({ status: 'failed', error: WORKSPACE_NOT_FOUND, final: true, model_calls: 0 });
-    expect(w.calls).toStrictEqual([]);
-  });
-
-  it('from a named workspace with no table to tell is refused as not found (fail closed)', async () => {
-    const w = world({ noTable: true });
-    expect(await runPlanStep(inWorkspace('create_workflow'), w.deps))
+  it.each([
+    ['a workspace the approver may not enter', { member: false }, 'create_agent'],
+    ['a named workspace with no table to tell (fail closed)', { noTable: true }, 'create_workflow'],
+  ])('from %s is refused as not found, nothing sent', async (_name, options, tool) => {
+    const w = world(options);
+    expect(await runPlanStep(inWorkspace(tool), w.deps))
       .toStrictEqual({ status: 'failed', error: WORKSPACE_NOT_FOUND, final: true, model_calls: 0 });
     expect(w.calls).toStrictEqual([]);
   });

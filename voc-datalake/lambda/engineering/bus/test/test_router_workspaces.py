@@ -12,7 +12,11 @@ from engineering.bus.router import OTHER_WORKSPACE, Router
 from engineering.bus.schema import Message
 from engineering.bus.test.messages import RUN, message
 from engineering.conversation.store import ConversationStore
+from engineering.test.run_routes import fresh_run_routes, put_route
 from shared import engineering_run_scopes as run_scopes
+
+__all__ = ['fresh_run_routes']   # (the fixture, used by name)
+pytestmark = pytest.mark.usefixtures('fresh_run_routes')
 
 WS_A = 'ws_01JD3R4NZXQ7Y2W8K4M6P9T0AA'
 WS_B = 'ws_01JD3R4NZXQ7Y2W8K4M6P9T0BB'
@@ -20,10 +24,8 @@ WS_B = 'ws_01JD3R4NZXQ7Y2W8K4M6P9T0BB'
 
 @pytest.fixture
 def client() -> Iterator[Any]:
-    run_scopes._cache.clear()  # the warm container's routing rows: a fresh start
     with engineering_table(run_id=RUN) as dynamo:   # (the deployment's run RUN, its META under WS#default)
         yield dynamo
-    run_scopes._cache.clear()  # the warm container's routing rows: a fresh start
 
 
 def _meta_in(client: Any, run_id: str, ws: str) -> None:
@@ -34,8 +36,7 @@ def _meta_in(client: Any, run_id: str, ws: str) -> None:
 def _start_in(client: Any, run_id: str, ws: str) -> None:
     """A workspace's run as its start leaves it: META under the workspace's keys, and its routing row."""
     _meta_in(client, run_id, ws)
-    client.put_item(TableName=TABLE, Item={name: {'S': value}
-                                           for name, value in run_scopes.route_item(run_id, ws, 'at').items()})
+    put_route(client, run_id, ws)
 
 
 def _router(client: Any, delivered: list[Message]) -> Router:

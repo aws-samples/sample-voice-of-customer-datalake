@@ -17,8 +17,8 @@ import { z } from 'zod';
 import { contextRecordReads } from '../test-support/deployed-record-specs';
 import { processingSynths } from '../test-support/engineering-template';
 import {
-  ANY_WORKSPACE_ID as ONE, CDK_HANDLERS, DocumentSchema, ENGINEERING_WORKSPACE_VARIABLE as ENV, inlinePolicySizesByRole,
-  mappedBack, withoutDefaultTwins,
+  ANY_WORKSPACE_ID as ONE, CDK_HANDLERS, DEFAULT_SCOPE as OLD_SCOPE, DocumentSchema, ENGINEERING_WORKSPACE_VARIABLE as ENV,
+  defaultScopeAllows, inlinePolicySizesByRole, mappedBack, statementName, withoutDefaultTwins,
 } from '../test-support/engineering-scope-oracle';
 import { resolvedPolicySize as resolvedSize } from '../test-support/policy-size';
 import {
@@ -28,9 +28,7 @@ import {
 
 const WORKSPACE_ID = 'ws_01JD8X6V3KQ0Z5R7T9W2M4N6PA';
 const OTHER_ID = 'ws_01JD8X6V3KQ0Z5R7T9W2M4N6PB';
-/** The old scope as every key spells it. */
-const OLD_SCOPE = /WS#default#|ws\/default\/|ISSUE_RUN#default|ISSUE_TRIAGE#default|CONNECTIONS#default/;
-/** The id as every key spells it. */
+/** The id as every key spells it (the old scope's spellings: DEFAULT_SCOPE, imported as OLD_SCOPE). */
 const NEW_SCOPE = new RegExp(`WS#${WORKSPACE_ID}#|ws/${WORKSPACE_ID}/|ISSUE_RUN#${WORKSPACE_ID}`);
 
 describe('parseEngineeringWorkspace', () => {
@@ -200,26 +198,16 @@ describe('the processing stack with -c engineeringWorkspace=<id>', () => {
   it("leaves no Allow spelling the default scope but voc-retention's erasure's, and names any one id in the grants", () => {
     const statements = statementsOf(template('scoped'));
     const allows = statements.filter(({ statement }) => statement.Effect === 'Allow');
-    // D5 (3g3-c part 3): M2 leaves the engineering rows it copied under `default` until its cleanup, so an erasure
-    // walks `default`'s too, beside (8.00.00 per workspace) any one workspace id's (migration-default.ts
-    // `engineeringErasurePartitionsOf`: every workspace's engineering data); every other Allow names any one workspace
-    // id's shape alone (every workspace's own engineering agents, the id's among them).
-    const one = ONE.replaceAll('?', '\\?');
-    const anyId = new RegExp(`WS#${one}#|ws/${one}/|ISSUE_RUN#${one}`);
-    const spelling = allows.filter(({ statement }) => OLD_SCOPE.test(JSON.stringify(statement)));
+    // (test-support/engineering-scope-oracle.ts `defaultScopeAllows`: the erasure's reach and the App mark's read.)
     const erasure = (id: string) => id.startsWith('RetentionWorkerRetention');
-    // (8.00.00) The token function's read of an App's `removed` mark also in the deployment's `default` connections
-    // (W3a: an App made before the cut-over), projected to that mark alone (engineering-run-scopes.ts).
-    const appMark = (sid: string | undefined) => sid === 'GitHubAppRemovedMarks';
-    expect(spelling.filter(({ id, statement }) => !(erasure(id) && anyId.test(JSON.stringify(statement)))
-      && !appMark(statement.Sid))
-      .map(({ id, statement }) => `${id}/${statement.Sid ?? '?'}`)).toStrictEqual([]);
-    expect(spelling.filter(({ id }) => erasure(id)).length).toBeGreaterThan(0);
+    const { erasures, stray } = defaultScopeAllows(allows, erasure);
+    expect(stray).toStrictEqual([]);
+    expect(erasures.length).toBeGreaterThan(0);
     const text = JSON.stringify(allows);
     expect([`/ws/${ONE}/runs/`, `WS#${ONE}#RUNLIST#`, `WS#${ONE}#REPO#*`, `ISSUE_RUN#${ONE}`, `WS#${ONE}#AMEM#*`]
       .filter((name) => !text.includes(name))).toStrictEqual([]);
     expect(allows.filter(({ id, statement }) => erasure(id) && NEW_SCOPE.test(JSON.stringify(statement)))
-      .map(({ id, statement }) => `${id}/${statement.Sid ?? '?'}`)).toStrictEqual([]);   // (never the id spelled)
+      .map(statementName)).toStrictEqual([]);   // (never the id spelled)
   });
 
   it("names default and any one workspace id in every engineering Deny, so the old scope's rows stay write-denied (S1)", () => {
@@ -227,7 +215,7 @@ describe('the processing stack with -c engineeringWorkspace=<id>', () => {
     const denies = statementsOf(template('scoped')).filter(({ statement }) => statement.Effect === 'Deny'
       && (OLD_SCOPE.test(JSON.stringify(statement)) || NEW_SCOPE.test(JSON.stringify(statement))));
     expect(denies.filter(({ statement }) => !(OLD_SCOPE.test(JSON.stringify(statement))
-      && anyId.test(JSON.stringify(statement)))).map(({ id, statement }) => `${id}/${statement.Sid ?? '?'}`))
+      && anyId.test(JSON.stringify(statement)))).map(statementName))
       .toStrictEqual([]);
     expect(denies.length).toBeGreaterThan(3);
     // The bus's three roles (reports, router, board) each deny every scope's cost rows (the id's among them).

@@ -6,14 +6,19 @@ restriction was a rule about the deployment's data, which becomes default's. Aga
 script is loaded by path."""
 from __future__ import annotations
 
-from typing import Any
-
 import pytest
 
 from shared.category_access import access_key
 from shared.category_gate import read_access_row
 from shared.migration_writes import MIGRATED_AT
-from shared.test.migrate_scripts import copies_of, copy_deployment, migrate_copy_script, rows_by_key, run_copy_step
+from shared.test.migrate_scripts import (
+    copies_of,
+    copy_deployment,
+    migrate_copy_script,
+    rerun_of_a_finished_copy,
+    rows_by_key,
+    step_runner,
+)
 from shared.ws_repo import WorkspaceScope
 
 HOLDER = 'migration-m2-cat123'
@@ -35,11 +40,11 @@ def script():
 
 @pytest.fixture
 def deployment(script):
+    """voc-aggregates holding two people's restrictions, another workspace's own and an objectives row."""
     yield from copy_deployment(script, ROWS + LEFT)
 
 
-def _run(script, store, *, apply: bool = True) -> dict[str, Any]:
-    return run_copy_step(script, 'category-access', store, HOLDER, apply=apply)
+_run = step_runner('category-access', HOLDER)
 
 
 def test_the_step_is_registered_and_m1_places_the_family_as_moving(script):
@@ -77,9 +82,5 @@ def test_each_persons_restriction_is_copied_into_defaults_own_row(script, deploy
 
 def test_a_rerun_of_a_finished_copy_writes_nothing(script, deployment):
     """(The finished checkpoint's own answer, as every copy step's.)"""
-    def data_rows() -> dict[tuple[str, str], dict[str, Any]]:  # the run's own MIGRATION# records left out
-        return {key: row for key, row in rows_by_key(deployment.aggregates).items() if not key[0].startswith('MIGRATION#')}
-
-    _run(script, deployment.store)
-    after = data_rows()
-    assert (_run(script, deployment.store)['outcome'], data_rows()) == ('copied', after)
+    outcome, first, second = rerun_of_a_finished_copy(_run, script, deployment)
+    assert (outcome, second) == ('copied', first)

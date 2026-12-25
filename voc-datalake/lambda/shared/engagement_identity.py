@@ -20,17 +20,10 @@ from shared import engagement_config
 from shared.api import is_admin
 from shared.engagement_common import normalize_email
 from shared.exceptions import AuthorizationError, ConfigurationError, NotFoundError
-from shared.gate_reads import read_gate_item
 from shared.project_access import LEVEL_VIEW, WorkspaceMembership, claim_text, claims_from_event
 from shared.project_gate import PROJECT_NOT_FOUND, caller_from_event, read_gate_meta, require_project_level
 from shared.project_keys import PROJECT_GATE_STORE, NotPerWorkspaceError
-from shared.project_writes import (
-    LIVE_PROJECTION,
-    PROJECT_DELETION_ATTRIBUTE,
-    deployment_project_live,
-    is_project_tombstone,
-    project_meta_key,
-)
+from shared.project_writes import project_live
 from shared.row_ids import OPAQUE_ID_RE
 from shared.tables import get_projects_table
 from shared.ws_repo import WorkspaceScope
@@ -134,17 +127,9 @@ def _projects_table() -> Any:
 def project_stands(project_id: str, *, workspace: WorkspaceScope | None) -> bool:
     """Whether the scope's project still stands, read again before a link POST's intake (7.564.00) and after a link's
     puts (shared/participants_lists.py ``link_while_project_stands``, 7.558.00): its ``META`` strongly consistent, a
-    tombstone or no row False, a failed read a ServiceError (shared/project_writes.py ``deployment_project_live``'s
-    read, the workspace's ``WS#{ws}#PROJECT#{id}`` in a workspace since 8.00.00)."""
-    table = _projects_table()
-    if workspace is None:
-        return deployment_project_live(table, project_id, what='the project')
-    meta = read_gate_item(
-        table, log_message='Project read failed', error_message='Could not check the project. Please retry.',
-        Key=project_meta_key(project_id, workspace=workspace), ConsistentRead=True,
-        ProjectionExpression=LIVE_PROJECTION,
-        ExpressionAttributeNames={'#status': 'status', '#deleting': PROJECT_DELETION_ATTRIBUTE})
-    return meta is not None and not is_project_tombstone(meta)
+    tombstone or no row False, a failed read a ServiceError (shared/project_writes.py ``project_live``'s read, the
+    workspace's ``WS#{ws}#PROJECT#{id}`` in a workspace since 8.00.00)."""
+    return project_live(_projects_table(), project_id, workspace=workspace, what='the project')
 
 
 def can_view_project(event: Mapping[str, Any], project_id: str, *, workspace: WorkspaceScope | None,

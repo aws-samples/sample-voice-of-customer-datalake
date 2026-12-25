@@ -49,6 +49,7 @@ import { grantEmbeddingModel } from '../utils/memory-recall-grant';
 import { radarExaParameterName, radarExaParameterStatement } from '../utils/radar-exa-parameter';
 import { grantScheduledRunRecord } from '../utils/scheduled-run-grant';
 import { scheduleWorker, workerRole } from '../utils/worker-lambda';
+import { workspaceListingQueryStatement } from '../utils/workspace-listing-grant';
 import {
   grantMigrationFreezeRead, grantMigrationMarkRead, grantWorkspaceStatusRead,
 } from '../utils/workspace-resolution-grants';
@@ -106,11 +107,7 @@ export function createRadarScanWorker(scope: Construct, id: string, props: Radar
   grantWorkspaceRadarVersionBump(radarTable, role);
   // The schedule's tick fans out one run per active workspace (lambda/jobs/radar_scan/handler.py fan_out): the
   // platform's listing of workspaces (one partition, read only), and an asynchronous invoke of this function alone.
-  role.addToPolicy(new iam.PolicyStatement({
-    actions: ['dynamodb:Query'],
-    resources: [props.workspacesTable.tableArn],
-    conditions: { 'ForAllValues:StringEquals': { 'dynamodb:LeadingKeys': ['WORKSPACES'] } },
-  }));
+  role.addToPolicy(workspaceListingQueryStatement(props.workspacesTable));
   // A workspace's scan writes only while the workspace is active (its META status, projected: 4d-1).
   grantWorkspaceStatusRead(role, props.workspacesTable);
   // The tick skips the deployment's scan while the migration's freeze is set, or once the deployment moved

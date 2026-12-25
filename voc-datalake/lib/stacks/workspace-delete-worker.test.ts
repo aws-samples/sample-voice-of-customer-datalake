@@ -486,6 +486,13 @@ function engineeringReach(template: Template) {
 
 /** voc-engineering's two statements, for any one workspace id (`ONE`): a keys-only Scan and a BatchWriteItem
  *  LeadingKeys binds. */
+/** The variables of the `nameFragment` function of `synthesized`, held to name the engineering table and bucket. */
+function engineeringVariables(synthesized: Template, nameFragment: string): Record<string, unknown> {
+  const variables = findWorkerFunction(synthesized, nameFragment).Environment.Variables;
+  expect(Object.keys(variables)).toStrictEqual(expect.arrayContaining(['ENGINEERING_TABLE', 'ENGINEERING_WORKSPACE_BUCKET']));
+  return variables;
+}
+
 function expectEveryWorkspacesEngineeringRows(reaching: ReturnType<typeof engineeringReach>['reaching']): void {
   expect(sorted(reaching.filter((s) => s.actions.some((action) => action.startsWith('dynamodb:'))))).toStrictEqual(sorted([
     { actions: ['dynamodb:BatchWriteItem'], paths: [], condition: keys([`WS#${ONE}#*`]) },
@@ -523,9 +530,7 @@ describe.each([
   const reaching = () => engineeringReach(engineering).reaching;
 
   it('is told the engineering table and bucket, and no discard', () => {
-    const variables = findWorkerFunction(engineering, 'voc-workspace-delete-').Environment.Variables;
-    expect(Object.keys(variables)).toStrictEqual(expect.arrayContaining(['ENGINEERING_TABLE', 'ENGINEERING_WORKSPACE_BUCKET']));
-    expect(variables).not.toHaveProperty('DISCARD_ENGINEERING_WORKSPACE');
+    expect(engineeringVariables(engineering, 'voc-workspace-delete-')).not.toHaveProperty('DISCARD_ENGINEERING_WORKSPACE');
   });
 
   it('voc-engineering: a keys-only Scan and BatchWriteItem of one workspace id\'s partitions (LeadingKeys binds the write)', () => {
@@ -608,9 +613,7 @@ describe('the voc-workspace-delete job with the engineering agents and -c discar
   }, SYNTH_TIMEOUT_MS);
 
   it('is told the engineering table and bucket and the id whose discard its sweeps take', () => {
-    const variables = findWorkerFunction(discard, 'voc-workspace-delete-').Environment.Variables;
-    expect(Object.keys(variables)).toStrictEqual(expect.arrayContaining(['ENGINEERING_TABLE', 'ENGINEERING_WORKSPACE_BUCKET']));
-    expect(variables.DISCARD_ENGINEERING_WORKSPACE).toBe(SCOPE_ID);
+    expect(engineeringVariables(discard, 'voc-workspace-delete-').DISCARD_ENGINEERING_WORKSPACE).toBe(SCOPE_ID);
   });
 
   it('reaches voc-engineering, voc-eng-workspace and voc-agents by one workspace id\'s exact shape only', () => {
@@ -625,8 +628,6 @@ describe('the voc-workspace-delete job with the engineering agents and -c discar
   });
 
   it('gives the workspace export the engineering table and bucket, never the discard\'s id', () => {
-    const variables = findWorkerFunction(discard, 'voc-workspace-export-').Environment.Variables;
-    expect(Object.keys(variables)).toStrictEqual(expect.arrayContaining(['ENGINEERING_TABLE', 'ENGINEERING_WORKSPACE_BUCKET']));
-    expect(variables).not.toHaveProperty('DISCARD_ENGINEERING_WORKSPACE');
+    expect(engineeringVariables(discard, 'voc-workspace-export-')).not.toHaveProperty('DISCARD_ENGINEERING_WORKSPACE');
   });
 });
