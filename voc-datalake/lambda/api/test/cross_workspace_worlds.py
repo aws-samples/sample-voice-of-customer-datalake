@@ -2249,6 +2249,15 @@ CASES: dict[tuple[str, str], RouteCase] = {
     ('settings_handler.py', 'GET /settings/model/capacity'): RouteCase(
         no_ids="the header is its only id: check 1 (the AWS account's quotas, the same in every workspace)",
         without_a_workspace=_AS_BEFORE, deployment_admins_without_a_workspace=True),
+    # The categories' AI suggestions (8.00.00): the workspace's own assist job, started by its admins and polled by
+    # its starter inside it (any assist of theirs there: the drafts' rows serve); without the header the deployment's.
+    ('settings_handler.py', 'POST /settings/categories/generate'): RouteCase(
+        no_ids='the job is new, the workspace is the header: check 1 (B finished a job; A starts its own)',
+        body={'company_description': 'Trail bikes and repairs'}, ok_status=202,
+        literals={'Trail bikes and repairs': 'a description the admin typed, not a row of a workspace'},
+        without_a_workspace=_AS_BEFORE, deployment_admins_without_a_workspace=True),
+    ('settings_handler.py', 'GET /settings/jobs/<job_id>'): RouteCase(
+        ids=_DRAFT_JOB_IDS, without_a_workspace=_AS_BEFORE),
     # The category reprocess (7.13.00): each workspace's own job, its admins start, read and cancel it; without the
     # header the deployment's job, for the deployment's admins, as before.
     ('settings_handler.py', 'POST /settings/categories/reprocess'): RouteCase(

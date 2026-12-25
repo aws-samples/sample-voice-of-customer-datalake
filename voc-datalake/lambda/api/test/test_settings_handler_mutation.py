@@ -780,6 +780,8 @@ def test_in_a_workspace_a_viewer_reads_and_an_editor_marks(monkeypatch, route, t
 
 # ── Model settings ───────────────────────────────────────────────────────────
 
+# (the deployment's row: a request that names no workspace; a workspace's picks, test_settings_model_workspace.py)
+@pytest.mark.usefixtures('no_workspace')
 class TestTheModelSettingsRow:
     def test_the_row_is_read_by_its_key(self, route, table):
         route('GET', '/settings/model')

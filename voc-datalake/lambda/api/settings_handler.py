@@ -1274,23 +1274,32 @@ def generate_categories():
     any job exists; the model call runs in the settings worker
     (``generate_categories_work``) and the caller polls
     ``GET /settings/jobs/{job_id}`` for the old body.
+
+    In a workspace (8.00.00): its admins (``require_settings_admin``; the deployment's ``admins`` group grants nothing
+    there), the job the workspace's (``WS#{ws}#ASSIST#{sub}``, its model call counted to it); without the header the
+    deployment's ``admins`` and the deployment's job, as before.
     """
-    require_admin(app.current_event.raw_event)
+    event = app.current_event.raw_event
+    context = request_workspace(event, CATEGORIES_FAILURE, fresh=True)
+    require_settings_admin(event, context)
     body = json_object_body(app)
     company_description = body.get('company_description', '')
     if not company_description:
         raise ValidationError('Company description is required')
-    subject = get_caller_subject(app.current_event.raw_event)
+    subject = get_caller_subject(event)
     return assist_jobs.accepted(assist_jobs.start_owned(
-        subject, CATEGORIES_JOB, {'company_description': company_description}, workspace=None))
+        subject, CATEGORIES_JOB, {'company_description': company_description}, workspace=context))
 
 
 @app.get("/settings/jobs/<job_id>")
 @tracer.capture_method
 def get_settings_assist_job(job_id: str):
-    """Poll one of the caller's own settings assists (404 for anyone else's)."""
-    return assist_jobs.get(assist_jobs.owner_pk(get_caller_subject(app.current_event.raw_event), workspace=None),
-                           job_id, workspace=None)
+    """Poll one of the caller's own settings assists in the request's scope (404 for anyone else's, and for one of
+    another scope: a workspace's job is polled inside it, the deployment's without the header)."""
+    event = app.current_event.raw_event
+    context = request_workspace(event, FAILED_SETTINGS_JOB_READ)
+    return assist_jobs.get(assist_jobs.owner_pk(get_caller_subject(event), workspace=context), job_id,
+                           workspace=context)
 
 
 # ============================================
@@ -1301,6 +1310,7 @@ def get_settings_assist_job(job_id: str):
 
 CATEGORIES_JOB: Final = 'assist_categories'
 CATEGORIES_FAILURE: Final = 'Failed to generate categories'
+FAILED_SETTINGS_JOB_READ: Final = 'Failed to read the job'
 
 
 def _categories_prompt(company_description: object) -> str:
@@ -1355,7 +1365,8 @@ def generate_categories_work(config: dict) -> dict:
 
 
 ASSIST_WORK: Final = {  # job_type → the work the settings worker (ASSIST_WORKER_FUNCTION) runs
-    CATEGORIES_JOB: assist_jobs.Work(generate_categories_work, CATEGORIES_FAILURE),
+    # (it reads only its job's description, so it runs for a workspace's job too, counted to that workspace)
+    CATEGORIES_JOB: assist_jobs.Work(generate_categories_work, CATEGORIES_FAILURE, per_workspace=True),
     # A feedback form's AI draft (7.55.00): started by POST /settings/form-drafts (shared/forms_v2_draft_routes.py, on
     # this Lambda), run here, on the twin that already holds the Bedrock grant; it reads only its request, so it runs
     # in a workspace too.

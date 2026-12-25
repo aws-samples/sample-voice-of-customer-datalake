@@ -366,7 +366,10 @@ through `ws_table`, else the deployment's `SETTINGS#{kind}`; caches hold one ent
 - **The web app** (`frontend/src/workspace/configScope.ts`): Administration's editors edit the deployment's rows
   (`'deployment'` scope), and inside a workspace say so (`frontend/src/workspace/WorkspaceConfigNotice.tsx`); the
   workspace's settings page edits its own, with its own reprocess and no retention, Radar or erasure fields.
-- The categories' generator (`POST /settings/categories/generate`) stays the deployment's.
+- The categories' generator (`POST /settings/categories/generate`, 8.00.00): with `X-Workspace-Id` its admins start
+  the workspace's own assist job (`WS#{ws}#ASSIST#{sub}`, its model call counted to the workspace), polled at
+  `GET /settings/jobs/{job_id}` inside it; the workspace's settings page offers it beside its categories, and
+  Administration's editor starts the deployment's (`'deployment'` scope).
 
 ### The deployment's Data sources (7.50.00)
 
