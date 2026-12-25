@@ -141,7 +141,9 @@ into a connection still works.
 1. **Create.** `POST /agents/engineering/github-apps/manifest` `{account: "user" | "organization", org?, workspace?}` →
    `{action_url, manifest, expires_at}`: a private App `VoC Autonomous Agent <hex4>` with Contents, Pull requests and
    Issues read and write, Metadata read, and (where the github_issues webhook is deployed) a hook on
-   `<API>/webhooks/github_issues`. The browser posts it to GitHub
+   `<API>/webhooks/github_issues` (8.00.00: an App made inside a workspace, on the workspace's own
+   `<API>/webhooks/github_issues/<workspace id>`, the request's `X-Workspace-Id` scope;
+   [github-issues.md](github-issues.md#real-time-delivery-optional-webhook)). The browser posts it to GitHub
    ([deployment.md](deployment.md#the-web-apps-form-action-74500)); returns land back in the starting workspace
    (`frontend/src/workspace/returnWorkspace.ts`). At most 5 Apps (409).
 2. **The code.** `POST …/github-apps/conversions` `{code, state}` → 201 `{app, install_url, expires_at}` stores the key

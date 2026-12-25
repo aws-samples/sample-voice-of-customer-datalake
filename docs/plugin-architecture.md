@@ -347,7 +347,8 @@ All webhook Lambdas share one role:
   key, and of the migration's freeze row, mark and the `default` slug's guard; no write;
 - `s3:PutObject` on `raw/<id>/*` and `ws/{one workspace id}/raw/<id>/*` for each enabled webhook plugin;
 - with the engineering agents on (the default), `ssm:GetParameter` on the GitHub Apps' webhook secrets
-  (`/[<prefix>-]voc/engineering/_github-app/*/webhook`), for the `github_issues` receiver.
+  (`/[<prefix>-]voc/engineering/_github-app/*/webhook`), for the `github_issues` receiver (8.00.00: on a
+  workspace's route only for an App that is the workspace's own, its App row in `voc-agents`).
 
 Webhooks have no feedback-table access.
 
@@ -612,8 +613,8 @@ implementation (`plugins/github_issues/webhook/handler.py`):
 - body over 1,000,000 bytes: 413;
 - `X-Hub-Signature-256` missing or not equal, under `hmac.compare_digest`, to
   `sha256=` + HMAC-SHA256 of the exact body: 401. A delivery from the source's own GitHub App
-  (deployment route only) is checked against that App's webhook secret instead
-  ([github-issues.md](github-issues.md)).
+  is checked against that App's webhook secret instead: on the deployment's route, and (8.00.00) on a
+  workspace's route for the workspace's own App only ([github-issues.md](github-issues.md)).
 
 Each refusal emits a `webhook.rejected` audit event and the `WebhookRejected` metric. A verified
 delivery answers 200, an invalid JSON body 400, an unreadable source policy 503 and any other

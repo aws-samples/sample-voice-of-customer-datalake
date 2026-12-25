@@ -123,7 +123,8 @@ overwrite:
 - removing a connection, or turning off its **Read this repository's issues** switch (on each connection, on by
   default), takes its repository out only when `github_issues_repos_managed` says the automation added it.
 
-The App's deliveries already arrive on `/webhooks/github_issues`, checked with the App's own webhook secret:
+The App's deliveries already arrive on `/webhooks/github_issues` (an App made in a workspace: on the workspace's own
+`/webhooks/github_issues/{workspace id}`, 8.00.00), checked with the App's own webhook secret:
 an issue opened or labelled on a connected repository is ingested in real time, and the schedule picks up the rest.
 The setup guide's first step shows both as automatic ticks ("Issues: read automatically from N repositories", "Label
 voc-agent: created"), and readiness's `issues_source` and `issue_label` checks pass from that state, before the first
@@ -218,8 +219,9 @@ and carries its own stage throttle (10 rps, burst 20; the workspaces' endpoints 
 | `X-Hub-Signature-256` present and equal to `sha256=` + HMAC-SHA256(raw body, secret), constant-time compare | 401 |
 
 **A GitHub App's deliveries.** An App made under Agents → Connections where this webhook is deployed has its
-hook on `<API endpoint>/webhooks/github_issues` already, with a secret of its own that GitHub generated and the
-deployment stored (`/[<prefix>-]voc/engineering/_github-app/<app_id>/webhook`). A deployment-wide source whose
+hook on `<API endpoint>/webhooks/github_issues` already (8.00.00: an App made inside a workspace, on that workspace's
+own `<API endpoint>/webhooks/github_issues/{workspace id}`, below), with a secret of its own that GitHub generated and
+the deployment stored (`/[<prefix>-]voc/engineering/_github-app/<app_id>/webhook`). A deployment-wide source whose
 `github_app_id` names that App takes its deliveries: a delivery whose `X-GitHub-Hook-Installation-Target-Type` is
 `integration` and whose `X-GitHub-Hook-Installation-Target-ID` is that id is checked against the App's own secret (read
 from SSM, kept five minutes), and against nothing else. The headers only choose the secret: the signature must still
@@ -230,8 +232,18 @@ the Apps' `…/webhook` parameters and nothing else of them, only where the engi
 In a workspace (multi-workspace; its deliveries are ingested into it) the payload URL is
 `<API endpoint>/webhooks/github_issues/{workspace id}`, and the secret, repositories and labels
 are the workspace's own. There the body checks come first, then an unknown workspace or one without a webhook secret
-answers 401 like a bad signature, and an App's deliveries are never taken
-([plugin-architecture.md](plugin-architecture.md#a-workspaces-webhook-endpoint)).
+answers 401 like a bad signature ([plugin-architecture.md](plugin-architecture.md#a-workspaces-webhook-endpoint)).
+Since 8.00.00 an App made in the workspace has its hook there, and its deliveries are taken by the same rule as
+above, with two differences: the `github_app_id` is the one saved in the workspace's own source settings, and the App
+must be the workspace's own (its row among the workspace's GitHub connections in `voc-agents`, read once the body
+checks pass and kept a minute), so another workspace's App id typed into the settings never opens the endpoint with
+that App's secret. A delivery naming another App, or an App that is not the workspace's, is checked against the
+workspace's **Webhook secret**; a forged header, an App secret that cannot be read and an ownership that cannot be
+read are all the bad signature's 401. An App made in a workspace before 8.00.00 has its hook on the deployment's
+address, where its deliveries are refused: edit its webhook URL on GitHub (Settings → Developer settings → GitHub
+Apps → the App → **General** → Webhook URL, or the organization's Developer settings) to
+`<API endpoint>/webhooks/github_issues/{workspace id}`, then redeliver anything missed from the App's **Advanced** →
+Recent Deliveries.
 
 Verified deliveries for an unconfigured repository, pull requests, bot comments, deletions (and `transferred`,
 `pinned`, `locked` and their opposites), `ping` and other events are acknowledged with 200 and dropped. A webhook item
