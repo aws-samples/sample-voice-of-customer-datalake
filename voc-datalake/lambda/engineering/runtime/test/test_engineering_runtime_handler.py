@@ -412,7 +412,7 @@ def test_a_start_with_no_budget_reads_no_hard_cap(monkeypatch: pytest.MonkeyPatc
 def test_a_hard_cap_that_cannot_be_read_refuses_the_start_saying_so(monkeypatch: pytest.MonkeyPatch) -> None:
     from botocore.exceptions import ClientError
 
-    def throttled(_table: Any) -> None:
+    def throttled(_table: Any, **_scope: Any) -> None:
         raise ClientError({'Error': {'Code': 'ProvisionedThroughputExceededException'}}, 'GetItem')
 
     monkeypatch.setattr(handler, 'read_hard_cap', throttled)

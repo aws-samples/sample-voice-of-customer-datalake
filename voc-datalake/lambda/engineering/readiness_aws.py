@@ -307,9 +307,9 @@ class AwsReadinessPorts:
             raise ReadFailed('the way of working') from error
 
     def hard_cap_on(self) -> bool:
-        from engineering.settings import read_hard_cap
-        try:
-            return read_hard_cap(self.agents).on
+        from engineering.settings import read_hard_cap, scope_settings
+        try:   # (8.00.00: the request's scope's own hard cap)
+            return read_hard_cap(self.agents, workspace=scope_settings()).on
         except _AWS_ERRORS as error:
             raise _failed('the hard cap', error) from error
 

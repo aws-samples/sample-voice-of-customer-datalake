@@ -312,6 +312,24 @@ def _seed_deployment_settings(agents: Any) -> None:
     agents.put_item(Item={'pk': kiro_key.SETTINGS_PK, 'sk': judgement_fable.SETTING_SK, 'on': True, 'by': by,
                           'at': at})
     agents.put_item(Item={**ROLE_MODELS_KEY, f'model:{ROLE}': 'sonnet', f'at:{ROLE}': at, f'by:{ROLE}': by})
+    for side in ('A', 'B'):
+        _seed_workspace_settings(agents, PLACES[side])
+
+
+def _seed_workspace_settings(agents: Any, place: Place) -> None:
+    """A workspace's own Fable switch and roles' model choices (8.00.00: ``WS#{ws}#SETTINGS#engineering``, its
+    registry row beside them), each last set by its admin (naming its word)."""
+    from engineering import judgement_fable
+    from engineering.settings import ROLE_MODELS_KEY
+    from shared.engineering_settings_rows import registry_entry, setting_key
+    from shared.ws_repo import WorkspaceScope
+
+    scope, by, at = WorkspaceScope(str(place.ws)), f'{place.word} admin', place.time
+    agents.put_item(Item={**setting_key('engineering', judgement_fable.SETTING_SK, scope), 'on': True, 'by': by,
+                          'at': at})
+    agents.put_item(Item={**setting_key('engineering', ROLE_MODELS_KEY['sk'], scope), f'model:{ROLE}': 'haiku',
+                          f'at:{ROLE}': at, f'by:{ROLE}': by})
+    agents.put_item(Item={**registry_entry('engineering', scope, at)['Update']['Key'], 'created_at': at})
 
 
 DEPLOYMENT: Final = PLACES['deployment']
@@ -788,12 +806,4 @@ KNOWN_LEAKS: Final[dict[tuple[str, str], str]] = {
     **dict.fromkeys(((_KIRO, 'GET /agents/engineering/kiro'), (_KIRO, 'PUT /agents/engineering/kiro-key'),
                      (_KIRO, 'DELETE /agents/engineering/kiro-key'), (_KIRO, 'POST /agents/engineering/kiro/refresh')),
                     _DEPLOYMENT_SETTINGS_LEAK.format(what='Kiro key')),
-    **dict.fromkeys(((_FABLE, 'GET /agents/engineering/judgement-fable'),
-                     (_FABLE, 'PUT /agents/engineering/judgement-fable')),
-                    _DEPLOYMENT_SETTINGS_LEAK.format(what='Fable switch')),
-    **dict.fromkeys(((_REGISTRY, 'GET /agents/engineering/registry'),
-                     (_REGISTRY, 'GET /agents/engineering/registry/<card>'),
-                     (_REGISTRY, 'POST /agents/engineering/registry/cards'),
-                     (_REGISTRY, 'PUT /agents/engineering/registry/<role>/model')),
-                    _DEPLOYMENT_SETTINGS_LEAK.format(what="roles' model")),
 }

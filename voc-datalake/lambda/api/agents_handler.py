@@ -2067,19 +2067,20 @@ def _readiness_settings() -> Any:
     7.58.00 each role's model choice (the Registry's; one the row cannot say is left out, logged)."""
     from engineering.model_choices import deployment_choices, readiness_env
     from engineering.readiness_aws import settings_from_environment
-    from engineering.settings import read_role_models
+    from engineering.settings import read_role_models, scope_settings
     from engineering.skills.templates import bundled
 
     templates = bundled()
+    workspace = scope_settings()   # (8.00.00: the request's scope's own choices and Fable switch)
     try:
-        stored = read_role_models(_agents_table())
+        stored = read_role_models(_agents_table(), workspace=workspace)
     except (ClientError, BotoCoreError):
         logger.exception('engineering readiness: the roles\' model choices could not be read')
         stored = {}
     # (7.617.00) What the judgement setting makes the seats run, beneath the roles' own choices as at a start; a read
     # that fails is off here, logged: the start itself refuses on that read (runtime/handler.py StartReadFailed).
     try:
-        judgement = agents_engineering_judgement_routes.stored_setting(_agents_table())
+        judgement = agents_engineering_judgement_routes.stored_setting(_agents_table(), workspace=workspace)
     except (ClientError, BotoCoreError):
         logger.exception('engineering readiness: the judgement seats\' Fable setting could not be read')
         judgement = None

@@ -2,9 +2,9 @@
 model choice (``ROLE_MODELS_KEY``, below).
 
 One row in voc-agents, ``SETTINGS#engineering`` / ``HARD_CAP`` (the deployment's; a workspace's own,
-``WS#{ws}#SETTINGS#engineering``, behind the projects seam since 3g3-c, which no run reads yet), beside the workflows whose budgets it caps: the Agents
-API writes it (an administrator's PUT /agents/engineering/settings) and the runtime reads it (start_run's GetItem of
-this one key). Each change also writes a create-only history row in the same partition, ``LOG#<at>#<n>`` (D1, D4: who,
+``WS#{ws}#SETTINGS#engineering``, behind the projects seam since 3g3-c), beside the workflows whose budgets it caps:
+the Agents API writes it (an administrator's PUT /agents/engineering/settings) and the runtime reads it (start_run's
+GetItem of this one key, since 8.00.00 in the run's scope's partition: ``scope_settings``). Each change also writes a create-only history row in the same partition, ``LOG#<at>#<n>`` (D1, D4: who,
 when, what), in the same transaction, so the setting and its history never drift.
 
 With the hard cap on, a run's first start with its flow's monthly budget gets a cost cap of what is left of the flow's
@@ -21,6 +21,7 @@ from datetime import UTC, datetime
 from typing import Any, Final
 
 from shared.dynamo_values import text_or_none as _text
+from shared.engineering_scope import current_scope, workspace_id_of_scope
 from shared.engineering_settings_rows import read_setting, setting_key, transact_setting
 from shared.ws_repo import WorkspaceScope
 
@@ -29,6 +30,15 @@ SETTINGS_KEY: Final = {'pk': 'SETTINGS#engineering', 'sk': 'HARD_CAP'}
 #: Who an unnamed change is recorded as (never a blank in the history).
 UNNAMED: Final = 'unknown'
 _MAX_NAME: Final = 128
+
+
+def scope_settings() -> WorkspaceScope | None:
+    """(8.00.00) Whose engineering settings the running invocation reads: the workspace its engineering scope names
+    (shared/engineering_scope.py ``current_scope``: a run's, set from its event; a request's, set by the Agents API's
+    middleware), its own ``WS#{ws}#SETTINGS#engineering``; None for the literal ``default`` scope, the deployment's
+    ``SETTINGS#engineering``. A workspace with no row of its own reads the code's defaults, never the deployment's."""
+    ws = workspace_id_of_scope(current_scope())
+    return None if ws is None else WorkspaceScope(ws)
 
 
 @dataclass(frozen=True)
@@ -85,7 +95,8 @@ def _save_with_history(table: Any, key: dict[str, str], update: dict[str, Any], 
 #: that has one (``model:<role>``, with ``at:<role>`` and ``by:<role>``), so a change of one role is one atomic update
 #: that never reads or rewrites another's. The Agents API writes it (an administrator's Registry ``PUT …/registry/<role>
 #: /model``, with its history row), the runtime reads it at a run's first start (a GetItem in the hard cap's partition)
-#: and records it on the run's META, which its launches apply.
+#: and records it on the run's META, which its launches apply. The deployment's key; a workspace's is the same sort key
+#: in its own ``WS#{ws}#SETTINGS#engineering`` (8.00.00: ``workspace``, below), with no fallback to the deployment's.
 ROLE_MODELS_KEY: Final = {'pk': 'SETTINGS#engineering', 'sk': 'ROLE_MODELS'}
 _MODEL: Final = 'model:'
 
@@ -100,9 +111,10 @@ class RoleModel:
         return {'model_choice': self.choice or None, 'updated_at': self.updated_at, 'updated_by': self.updated_by}
 
 
-def read_role_models(table: Any) -> dict[str, RoleModel]:
-    """Each role's model choice as last saved (consistent), only the roles that have one ({} when never saved)."""
-    item = table.get_item(Key=ROLE_MODELS_KEY, ConsistentRead=True).get('Item') or {}
+def read_role_models(table: Any, *, workspace: WorkspaceScope | None = None) -> dict[str, RoleModel]:
+    """Each role's model choice as last saved (consistent), only the roles that have one ({} when never saved).
+    ``workspace``: the workspace's own row (8.00.00), None the deployment's."""
+    item = read_setting(table, 'engineering', ROLE_MODELS_KEY['sk'], workspace)
     found: dict[str, RoleModel] = {}
     for name, value in item.items():
         role = name.removeprefix(_MODEL)
@@ -111,15 +123,18 @@ def read_role_models(table: Any) -> dict[str, RoleModel]:
     return found
 
 
-def save_role_model(table: Any, *, role: str, choice: str, by: str, at: datetime) -> RoleModel:
+def save_role_model(table: Any, *, role: str, choice: str, by: str, at: datetime,
+                    workspace: WorkspaceScope | None = None) -> RoleModel:
     """Save ``role``'s model choice ('' clears it: the role's default again), checked by the caller, with its history
-    row, in one transaction; the choice as saved."""
+    row, in one transaction; the choice as saved. ``workspace``: the workspace's own row, with its registry row in the
+    same transaction (8.00.00), None the deployment's."""
     when, name = _when_and_who(at, by)
     names = {'#m': f'{_MODEL}{role}', '#a': f'at:{role}', '#b': f'by:{role}'}
     update = ({'UpdateExpression': 'SET #m = :m, #a = :at, #b = :by',
                'ExpressionAttributeValues': {':m': choice, ':at': when, ':by': name}} if choice else
               {'UpdateExpression': 'SET #a = :at, #b = :by REMOVE #m',
                'ExpressionAttributeValues': {':at': when, ':by': name}})
-    _save_with_history(table, ROLE_MODELS_KEY, {'ExpressionAttributeNames': names, **update},
-                       {'role_model': {'role': role, 'model': choice}}, when, name)
+    _save_with_history(table, setting_key('engineering', ROLE_MODELS_KEY['sk'], workspace),
+                       {'ExpressionAttributeNames': names, **update},
+                       {'role_model': {'role': role, 'model': choice}}, when, name, workspace=workspace)
     return RoleModel(choice, when, name)

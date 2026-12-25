@@ -3,10 +3,13 @@
     GET /agents/engineering/judgement-fable        -> {on, by, at, seats: {<seat>: {applies, model, reason}}}
     PUT /agents/engineering/judgement-fable  {on}  -> the same, set
 
-A deployment administrator's (the engineering gate, as every engineering write: ``require_engineering_admin``), off
-by default, the deployment's (scope-free, as the roles' models). Each set writes its create-only ``AUDIT#engineering``
-row before the change (``judgement_fable.on`` or ``judgement_fable.off``: who, when), and a ``failed`` row when the
-change fails (503). ``seats`` says, whether on or off, what turning it on does for each seat here: Fable natively where
+An administrator's of the request's scope (the engineering gate, as every engineering write:
+``require_engineering_admin``), off by default. Since 8.00.00 the scope's own, as the roles' models: a request naming
+no workspace reads and sets the deployment's row (``SETTINGS#engineering`` / ``JUDGEMENT_FABLE``), one inside a
+workspace that workspace's (``WS#{ws}#SETTINGS#engineering``, shared/engineering_settings_rows.py, its registry row in
+the same transaction), and a workspace that never set it reads it off, never the deployment's. Each set writes its
+create-only ``AUDIT#engineering`` row before the change (``judgement_fable.on`` or ``judgement_fable.off``: who, when,
+and inside a workspace its ``workspace_id``), and a ``failed`` row when the change fails (503). ``seats`` says, whether on or off, what turning it on does for each seat here: Fable natively where
 the deployment runs it (``aws_review``), the listed Fable on Kiro, or why it can't apply. 404 while the engineering
 agents are off.
 """
@@ -25,14 +28,16 @@ from shared import engineering_kiro_key as kiro_key
 from shared.agents_store import require_agents_table as _agents_table
 from shared.audit_rows import put_new_audit_row
 from shared.engineering_gate import require_engineering_admin_name
+from shared.engineering_settings_rows import read_setting, setting_key, transact_setting
+from shared.engineering_workspace import engineering_scope
 from shared.exceptions import ServiceUnavailableError, ValidationError
 from shared.logging import logger, tracer
 from shared.request_body import json_object_body
+from shared.ws_repo import WorkspaceScope
 
 __all__ = ['app', 'stored_setting']
 
 app = Router()
-_KEY = {'pk': kiro_key.SETTINGS_PK, 'sk': judgement_fable.SETTING_SK}
 
 
 def _seats(table: Any) -> dict[str, dict[str, Any]]:
@@ -50,19 +55,37 @@ def _seats(table: Any) -> dict[str, dict[str, Any]]:
                    'reason': found.reasons.get(seat)} for seat in sorted(judgement_fable.SEATS)}
 
 
-def stored_setting(table: Any) -> judgement_fable.Setting:
-    """The setting as stored in voc-agents (off when never set); the card's answer and readiness's run models
-    (api/agents_handler.py ``_readiness_settings``, 7.617.00) read it. A failed read raises (ClientError)."""
-    return judgement_fable.read_setting(table.get_item(Key=_KEY, ConsistentRead=True).get('Item'))
+def stored_setting(table: Any, *, workspace: WorkspaceScope | None = None) -> judgement_fable.Setting:
+    """The setting as stored in voc-agents (off when never set), the deployment's or (``workspace``) the workspace's
+    own; the card's answer and readiness's run models (api/agents_handler.py ``_readiness_settings``, 7.617.00) read
+    it. A failed read raises (ClientError)."""
+    return judgement_fable.read_setting(read_setting(table, 'engineering', judgement_fable.SETTING_SK, workspace))
 
 
-def _state(table: Any) -> dict[str, Any]:
-    return {**stored_setting(table).view(), 'seats': _seats(table)}
+def _workspace(*, fresh: bool) -> WorkspaceScope | None:
+    """The request's workspace (shared/engineering_workspace.py ``engineering_scope``), None for the deployment's."""
+    return engineering_scope(app.current_event.raw_event, fresh=fresh)[1]
 
 
-def _audit(table: Any, kind: str, status: str, *, by: str, at: datetime, row_id: str, error: str = '') -> None:
+def _save(table: Any, item: dict[str, Any], workspace: WorkspaceScope | None, at: str) -> None:
+    """The setting's row: the deployment's put as before, a workspace's through its view with its registry row."""
+    key = setting_key('engineering', judgement_fable.SETTING_SK, workspace)
+    if workspace is None:
+        table.put_item(Item={**key, **item})
+        return
+    transact_setting(table, [{'Put': {'Item': {**key, **item}}}], which='engineering', workspace=workspace, at=at)
+
+
+def _state(table: Any, workspace: WorkspaceScope | None) -> dict[str, Any]:
+    return {**stored_setting(table, workspace=workspace).view(), 'seats': _seats(table)}
+
+
+def _audit(table: Any, kind: str, status: str, *, by: str, at: datetime, row_id: str, error: str = '',
+           workspace: WorkspaceScope | None = None) -> None:
     item: dict[str, Any] = {'pk': kiro_key.AUDIT_PK, 'sk': f'{at.isoformat()}#{row_id}#{status}', 'kind': kind,
                             'status': status, 'actor': by, 'at': at.isoformat()}
+    if workspace is not None:
+        item['workspace_id'] = workspace.ws
     if error:
         item['error_code'] = error
     put_new_audit_row(table, item)
@@ -74,7 +97,7 @@ def get_judgement_fable():
     """→ the setting and what it does for each seat here."""
     require_engineering_admin_name(app.current_event.raw_event)
     try:
-        return _state(_agents_table())
+        return _state(_agents_table(), _workspace(fresh=False))
     except (ClientError, BotoCoreError) as error:
         logger.warning('engineering: the judgement seats\' Fable setting could not be read',
                        extra={'error_type': type(error).__name__})
@@ -90,14 +113,16 @@ def put_judgement_fable():
     if set(body) != {'on'} or not isinstance(body['on'], bool):
         raise ValidationError('the body is {on: true | false}')
     table, at, row_id = _agents_table(), datetime.now(UTC), _token.token_hex(4)
+    workspace = _workspace(fresh=True)
     kind = 'judgement_fable.on' if body['on'] else 'judgement_fable.off'
     try:
-        _audit(table, kind, 'requested', by=by, at=at, row_id=row_id)
+        _audit(table, kind, 'requested', by=by, at=at, row_id=row_id, workspace=workspace)
         try:
-            table.put_item(Item={**_KEY, 'on': body['on'], 'by': by, 'at': at.isoformat()})
+            _save(table, {'on': body['on'], 'by': by, 'at': at.isoformat()}, workspace, at.isoformat())
         except (ClientError, BotoCoreError) as error:
             code = error.response.get('Error', {}).get('Code', '') if isinstance(error, ClientError) else ''
-            _audit(table, kind, 'failed', by=by, at=at, row_id=row_id, error=str(code or type(error).__name__))
+            _audit(table, kind, 'failed', by=by, at=at, row_id=row_id, error=str(code or type(error).__name__),
+                   workspace=workspace)
             raise
         logger.info('engineering: the judgement seats\' Fable setting set', extra={'kind': kind})
     except (ClientError, BotoCoreError) as error:

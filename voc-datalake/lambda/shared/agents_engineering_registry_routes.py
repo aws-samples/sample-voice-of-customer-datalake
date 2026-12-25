@@ -38,7 +38,9 @@
   (``kiro_credit_price_usd``, ``-c engineeringKiroCreditPrice``, which a Kiro role's spend is counted at in the cost
   caps). ``PUT …/registry/<role>/model`` sets it
   (``{model}``: ``auto``, ``opus``, ``sonnet``, ``haiku``, another model id, or null for the role's default), with its
-  history row (engineering/settings.py ``ROLE_MODELS_KEY``).
+  history row (engineering/settings.py ``ROLE_MODELS_KEY``). Since 8.00.00 the choices are the request's scope's: the
+  deployment's row naming no workspace, a workspace's own inside it (``_settings_workspace``), and a workspace that
+  chose none runs every role's default, never the deployment's choice.
 - **The quality gates**: the gate packs' steps (each with its messages and its vacuous-pass rule in words), the
   tools whose versions a gate records, image pins and the owner's briefs, from the orchestration bundle (``gates``),
   with the gate's stop reasons (a code, a text key and the words) and who runs a gate that names nobody
@@ -95,6 +97,7 @@ from shared.engineering_agents import engineering_client_and_table as _engineeri
 from shared.engineering_agents import require_engineering_on as _engineering_on
 from shared.engineering_gate import require_engineering_admin
 from shared.engineering_runs_scope import engineering_runs_workspace
+from shared.engineering_workspace import engineering_scope
 from shared.exceptions import (
     ConflictError,
     NotFoundError,
@@ -109,7 +112,7 @@ from shared.route_answers import json_response as _json
 from shared.route_answers import query_text
 from shared.workflow_engineering import AGENT_REF, CARD_REF, GATE_AGENTS, SCHEMA_V2
 from shared.workspace import WorkspaceContext
-from shared.ws_repo import optional_scope
+from shared.ws_repo import WorkspaceScope, optional_scope
 
 __all__ = ['app', 'card_issues']
 
@@ -193,11 +196,18 @@ def _role_cards(connection: str, month: str, roles: set[str] | None = None,
             for template in bundle['agents'] if roles is None or template['id'] in roles]
 
 
+def _settings_workspace(*, fresh: bool = False) -> WorkspaceScope | None:
+    """(8.00.00) Whose roles' models the request reads and sets: the workspace it names, resolved
+    (shared/engineering_workspace.py ``engineering_scope``), None for the deployment's."""
+    return engineering_scope(app.current_event.raw_event, fresh=fresh)[1]
+
+
 def _role_models() -> Mapping[str, Any]:
-    """Each role's model choice as the Registry holds it (7.58.00: voc-agents' settings row, engineering/settings.py)."""
+    """Each role's model choice as the Registry holds it (7.58.00: voc-agents' settings row, engineering/settings.py),
+    the request's scope's (``_settings_workspace``)."""
     from engineering.settings import read_role_models
 
-    return read_role_models(_agents_table())
+    return read_role_models(_agents_table(), workspace=_settings_workspace())
 
 
 def _with_model(card: dict[str, Any], stored: Mapping[str, Any]) -> dict[str, Any]:
@@ -348,7 +358,7 @@ def put_engineering_role_model(role: str):
         raise ValidationError(str(refused)) from None
     try:
         saved = save_role_model(_agents_table(), role=role, choice=choice, by=caller.username or caller.subject,
-                                at=datetime.now(UTC))
+                                at=datetime.now(UTC), workspace=_settings_workspace(fresh=True))
     except (ClientError, BotoCoreError) as exc:
         logger.exception('engineering: a role\'s model could not be saved')
         raise ServiceUnavailableError('the role\'s model could not be saved: retry') from exc
