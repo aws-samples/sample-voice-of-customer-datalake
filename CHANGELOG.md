@@ -44,9 +44,15 @@ changes an account-wide Bedrock setting by default. Read the Upgrade notes befor
 - **Configuration per workspace** ([multi-workspace.md → Per-workspace configuration](docs/multi-workspace.md#per-workspace-configuration)):
   brand, categories, dimensions, source profiles, category access, model picks, which plugins run (Workspace settings →
   Plugins, within what the deployment offers), Radar with its own Exa key, memory, conversations, logs, MCP tokens,
-  feedback forms and boards, review links, the Documents Library, company context and design references, the email
-  intake and the Data Explorer. The S3 import stays deployment-wide, and its API serves a workspace's own files. A
-  workspace's general agents and workflows are its own and run in it.
+  feedback forms and boards (their settings under Workspace settings → Feedback boards, and Promote's "Requests: …"
+  list in the board's workspace), participants (people, lists and asks: only the workspace's admins and an entered
+  platform admin see or change them), the morning brief, review links, the Documents Library, company context and
+  design references, the email intake and the Data Explorer. A workspace's general agents, workflows and assistant
+  plans are its own and run in it (its default agent is seeded the first time one of its admins opens the agents
+  list), and so are its engineering agents: connections, runs, knowledge, scorecards and settings. Every Bedrock call
+  uses the picks of the workspace it is counted to. The S3 import stays deployment-wide, and its API serves a
+  workspace's own files. These stores are split per workspace on every deployment; before the migration into
+  `default`, a project create from any other workspace is refused (400 `projects_in_deployment`).
 - **Credentials per workspace** ([multi-workspace.md → Credentials](docs/multi-workspace.md#credentials)): one SSM
   Parameter Store SecureString per plugin, `/voc/ws/{ws}/credentials/{plugin}`, standard tier, encrypted with the
   deployment's KMS key and made by the plugin's first save. The deployment's shared Secrets Manager secret is
@@ -281,6 +287,14 @@ changes an account-wide Bedrock setting by default. Read the Upgrade notes befor
   container images (the engineering checkout cache).
 - **Sources without a profile:** an upgraded deployment keeps personal data for them, as before, until an admin
   switches the default to Redact. New source profiles start at Redact.
+- **The migration into `default` copies more:** besides the families it moved before, it copies the deployment's
+  morning briefs, their subscribers and brief preferences, assistant plans, the default agent's seed marker and the
+  AI-model picks into default (the deployment's picks row stays as every workspace's floor). Run its steps as
+  [multi-workspace.md](docs/multi-workspace.md#the-migration-into-default-3h-m0-to-m4) lists them.
+- **Register the morning briefs for erasure, once:** an erasure now removes erased reviews' quotes from the morning
+  briefs ([briefing.md → Erasure](docs/briefing.md#erasure)). Briefs written before this release are reached only
+  after `cd voc-datalake && .venv/bin/python scripts/retention/register_brief_partitions.py` (a dry run), then again
+  with `--apply`, after the deploy.
 - **Routed MCP tokens lose the agents tools:** after the move into default, a deployment-wide MCP token routed into
   default is refused and says to make a new token inside the default workspace. A token made in a workspace is not
   offered the agents tools that start runs (`agents_run`), so no MCP token can start an agent run after the move; a
