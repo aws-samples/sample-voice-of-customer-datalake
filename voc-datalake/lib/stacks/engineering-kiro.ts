@@ -27,7 +27,7 @@ import * as iam from 'aws-cdk-lib/aws-iam';
 import type * as kms from 'aws-cdk-lib/aws-kms';
 import type { Construct } from 'constructs';
 
-import { DEFAULT_ENGINEERING_SCOPE, engineeringScopeOf } from '../utils/engineering-workspace';
+import { DEFAULT_ENGINEERING_SCOPE, engineeringWorkspaceOf } from '../utils/engineering-workspace';
 import { WORKSPACE_ID_PATTERN } from './core-buckets';
 import { WORKSPACE_PARAMETERS_SEGMENT } from './engineering-broker';
 
@@ -198,7 +198,8 @@ export function wireKiroHarness(
   const stack = cdk.Stack.of(scope);
   const arns: KiroKeyArns = {
     deployment: kiroKeyParameterArn(stack, parameterPrefix),
-    deploymentScopes: [...new Set([DEFAULT_ENGINEERING_SCOPE, engineeringScopeOf(scope)])],
+    // the deployment's own scope: `default`, and the default workspace's id with -c engineeringWorkspace
+    deploymentScopes: [...new Set([DEFAULT_ENGINEERING_SCOPE, engineeringWorkspaceOf(scope) ?? DEFAULT_ENGINEERING_SCOPE])],
     ownWorkspace: workspaceKiroKeyParameterArn(stack, parameterPrefix, '${aws:PrincipalTag/ws}'),
   };
   for (const role of harness.kiroRoles) {
