@@ -193,7 +193,7 @@ def test_a_deployment_form_never_attributes_a_workspaces_token(table, monkeypatc
     monkeypatch.setattr(feedback_form_participants, '_participants_table', lambda: table)
     monkeypatch.setattr(feedback_form_participants, 'live_response', lambda *_a, **_k: True)   # even a live one
 
-    assert feedback_form_participants.resolve_participant({'participant_token': token}) is None
+    assert feedback_form_participants.resolve_form_participant({'participant_token': token}, workspace=None) is None
 
 
 def test_a_token_is_read_strongly_consistent():

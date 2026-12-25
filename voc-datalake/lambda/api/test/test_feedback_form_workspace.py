@@ -374,19 +374,23 @@ class TestThePublicRoutes:
         assert status == 500
         world['sqs'].send_message.assert_not_called()
 
-    def test_a_workspace_forms_answer_credits_no_participant_ask(self, world, lambda_context):
-        """Asks are the deployment's (phase 3): a valid response token on a workspace form's answer is not resolved,
-        the message carries no participant and no recipient is marked responded."""
+    def test_a_workspace_forms_answer_credits_its_own_workspaces_ask(self, world, lambda_context):
+        """Asks are per workspace (8.00.00): a response token on a workspace form's answer is resolved in that
+        workspace's scope, the message carries the participant, and the recipient is marked responded there."""
         ref = {'person_id': 'p1', 'ask_id': 'a1'}
-        with (patch.object(h, 'resolve_participant', return_value=ref) as resolve,
-              patch('shared.feedback_form_participants.mark_responded') as responded):
+        with (patch.object(h, 'resolve_form_participant', return_value=ref) as resolve,
+              patch.object(h, 'record_form_response') as responded):
             status, _ = _call(lambda_context, 'POST', f'/feedback-forms/{FORM_A}/submit', form_id=FORM_A,
                               body={'text': 'Hello', 'participant_token': 'valid-token'})
 
         assert status == 200
-        resolve.assert_not_called()
-        responded.assert_not_called()
-        assert 'participant' not in _queued(world)['metadata']
+        [call] = resolve.call_args_list
+        assert call.kwargs['workspace'] is not None
+        assert call.kwargs['workspace'].ws == WS_A
+        responded.assert_called_once()
+        assert responded.call_args.args[0] == ref
+        assert responded.call_args.kwargs['workspace'].ws == WS_A
+        assert _queued(world)['metadata']['participant'] == ref
 
     def test_a_brandless_workspace_form_is_anchored_in_its_own_partition(self, world, lambda_context):
         world['aggregates'].put_item(Item={**_form(f'WS#{WS_A}#FEEDBACK_FORM', FORM_A, 'Form of D8'), 'brand_name': ''})

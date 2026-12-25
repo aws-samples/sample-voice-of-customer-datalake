@@ -200,7 +200,7 @@ def test_a_response_token_its_job_minted_while_the_ask_was_deleted_attributes_no
     assert ask is not None
     [row] = recipient_rows(world.participants, ask_id, workspace=None)
     live = mint_response_token(world.participants, ask, str(row['person_id']), workspace=None)
-    assert feedback_form_participants.resolve_participant({'participant_token': live}) is not None
+    assert feedback_form_participants.resolve_form_participant({'participant_token': live}, workspace=None) is not None
     # (the delete read the rows first; the job minted the token, then the delete ran on what it had read)
     delete_ask(world.participants, ask, [dict(row)], {'sub': 'admin-sub', 'kind': 'user'}, workspace=None)
     late = mint_response_token(world.participants, ask, str(row['person_id']), workspace=None)
@@ -209,7 +209,7 @@ def test_a_response_token_its_job_minted_while_the_ask_was_deleted_attributes_no
     # neither attributes an answer)
     assert _token(world, _hash(live), 'RESPONSE') is not None
     for token in (live, late):
-        assert feedback_form_participants.resolve_participant({'participant_token': token}) is None
+        assert feedback_form_participants.resolve_form_participant({'participant_token': token}, workspace=None) is None
 
 
 def test_a_delete_removes_the_ask_and_its_response_tokens_and_keeps_the_unsubscribe_link(

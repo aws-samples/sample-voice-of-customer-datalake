@@ -87,8 +87,8 @@ def test_unknown_tokens_are_ignored(world, lambda_context, token):
 def test_the_feature_is_off_without_the_table(monkeypatch):
     monkeypatch.delenv('PARTICIPANTS_TABLE', raising=False)
     feedback_form_participants._table.cache_clear()
-    assert feedback_form_participants.resolve_participant({'participant_token': 'y' * 32}) is None
-    feedback_form_participants.record_response({'ask_id': 'a', 'person_id': 'p'})
+    assert feedback_form_participants.resolve_form_participant({'participant_token': 'y' * 32}, workspace=None) is None
+    feedback_form_participants.record_form_response({'ask_id': 'a', 'person_id': 'p'}, workspace=None)
 
 
 def test_a_failed_read_or_write_never_blocks_the_answer(world, lambda_context, monkeypatch):
@@ -99,7 +99,7 @@ def test_a_failed_read_or_write_never_blocks_the_answer(world, lambda_context, m
     assert status == 200
     assert 'participant' not in queued['metadata']
     monkeypatch.setattr(feedback_form_participants, 'mark_responded', MagicMock(side_effect=boom))
-    feedback_form_participants.record_response({'ask_id': 'ask_1', 'person_id': 'per_1'})
+    feedback_form_participants.record_form_response({'ask_id': 'ask_1', 'person_id': 'per_1'}, workspace=None)
 
 
 def test_the_iframe_page_hands_the_link_token_to_the_widget(lambda_context):

@@ -75,7 +75,7 @@ from shared.exceptions import (
     ServiceError,
     ValidationError,
 )
-from shared.feedback_form_participants import record_response, resolve_participant
+from shared.feedback_form_participants import record_form_response, resolve_form_participant
 from shared.feedback_form_raw import FEEDBACK_FORM_SOURCE, archive_submission
 from shared.feedback_partitions import source_partition
 from shared.form_test_responses import form_sk_prefix, test_response_key, test_responses_partition
@@ -1943,9 +1943,9 @@ def _ingest(form_id: str, form: dict, routed: RoutedWorkspace | None, body: dict
     }
     if body.get('custom_fields'):
         metadata['custom_fields'] = body['custom_fields']
-    # A participant ask's link (shared/feedback_form_participants.py): ids only, or nothing. Asks are the
-    # deployment's (phase 3), so a workspace's form attributes none.
-    participant = resolve_participant(body) if scope is None else None
+    # A participant ask's link (shared/feedback_form_participants.py): ids only, or nothing, read in the form's scope
+    # (8.00.00: asks are per workspace, so a workspace's form attributes its own workspace's asks).
+    participant = resolve_form_participant(body, workspace=scope)
     if participant:
         metadata['participant'] = participant
 
@@ -2002,7 +2002,7 @@ def _ingest(form_id: str, form: dict, routed: RoutedWorkspace | None, body: dict
     except Exception as e:
         logger.exception(f"Error submitting feedback: {e}")
         raise ServiceError('Failed to submit feedback. Please try again.') from e
-    record_response(participant)
+    record_form_response(participant, workspace=scope)
     _mark_answered(form_id, form, scope)
     _close_session(form_id, scope, body.get('session'), None)
     logger.info(f"Submitted feedback to form {form_id}: {feedback_id}")

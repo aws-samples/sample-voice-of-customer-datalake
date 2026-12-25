@@ -334,13 +334,8 @@ LITERAL_NONE: Final[dict[str, int]] = {
     'lambda/shared/data_version.py': 1,
     # (3h-S4, part 2: its 2 left, 7.200.00's: a workspace's thread is put in the same transaction as the deployment's,
     # its project's META checked in the scope.)
-    # +1 (3h-S1b): the promote's project gate (beside the board viewer's `BoardScope`, `board_scope`).
-    # +1 (7.454.01): the promote's participants' settings (`load_settings`), the deployment's.
-    'lambda/shared/feature_requests_routes.py': 2,
-    # +6 (S1c-a): the promote's requesters list (its read, its create and the refreshed read), each supporter's upsert
-    # and membership, and the project's link to the list: the deployment's, as its route's project gate is.
-    # -1 (7.558.00): the project's link moves to participants_lists.py ``link_while_live``, the deployment's.
-    'lambda/shared/feature_requests_promote.py': 5,
+    # (lambda/shared/feature_requests_routes.py and feature_requests_promote.py: none since 8.00.00, the promote acts in
+    # the board's workspace: its project gate, settings, requesters list, upserts, membership and link take its scope.)
     # +3 (7.558.00): ``link_while_live``'s puts (the row and its list's or person's ``project_ids``) and take-backs
     # of the deployment's links (every link route's are). -2 (8.00.00, participants per workspace): they take the
     # scope (``link_while_project_stands``); the board promote's wrapper (``link_while_live``) names the deployment.

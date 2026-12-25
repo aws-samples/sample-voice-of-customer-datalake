@@ -506,12 +506,7 @@ ALLOWED: Final[dict[str, tuple[int, dict[str, int]]]] = {
     # -2 (7.558.00): its two link loops move to participants_lists.py `link_while_live`.
     # 8.00.00 (participants per workspace): its 19 accessor calls take the request's scope.
     'lambda/shared/participants_ask_routes.py': (3, {'get_aggregates_table': 1}),
-    # 3h-S1b: +1 accessor call, the promote's project gate (`require_project_access`).
-    'lambda/shared/feature_requests_routes.py': (3, {'project accessor(workspace=None)': 1}),
-    # S1c-a: +6 accessor calls, the promote's requesters list, upserts, membership and link (the deployment's, as its
-    # route's gate is).
-    # -1 (7.558.00): its link moves to participants_lists.py `link_while_live`.
-    'lambda/shared/feature_requests_promote.py': (3, {'project accessor(workspace=None)': 5}),
+    # (feature_requests_routes.py, feature_requests_promote.py: none since 8.00.00, the promote takes the board's scope.)
     # (3h-S3c part 5: persona_copy_routes.py's promote left: it takes the request's scope.)
     # +1 batch (the ask's delete): its rows, mirrors and response tokens, the deployment's as every ask is.
     # (7.480.00: the two token mints' `remember_token` calls take the mint's scope, -2 accessor calls.)

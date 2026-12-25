@@ -41,18 +41,6 @@ def _participants_table() -> Any | None:
     return _table(name) if name else None
 
 
-def resolve_participant(body: Mapping[str, Any]) -> dict[str, str] | None:
-    """``resolve_form_participant`` for a deployment form (the forms API's call until it passes the form's scope)."""
-    # deployment: the forms API calls this for a deployment form only.
-    return resolve_form_participant(body, workspace=None)
-
-
-def record_response(ref: Mapping[str, str] | None) -> None:
-    """``record_form_response`` for a deployment form."""
-    # deployment: the forms API calls this for a deployment form only.
-    record_form_response(ref, workspace=None)
-
-
 def resolve_form_participant(body: Mapping[str, Any], *, workspace: WorkspaceScope | None) -> dict[str, str] | None:
     """``{person_id, ask_id, project_id?}`` for the body's ``participant_token`` when it is a token of the form's scope
     (``workspace``: the workspace a workspace form's lookup row names, None for a deployment form), else None."""
