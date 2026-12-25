@@ -59,7 +59,7 @@ def _table() -> Any:
 
 
 def _lock() -> dict[str, Any]:
-    return _table().get_item(Key={'pk': listing.SETTINGS_PK, 'sk': listing.MODELS_SK}).get('Item') or {}
+    return _table().get_item(Key={'pk': kiro_key.SETTINGS_PK, 'sk': listing.MODELS_SK}).get('Item') or {}
 
 
 def _audits(kind: str) -> list[tuple[str, str, str]]:

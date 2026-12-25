@@ -88,7 +88,6 @@ from engineering.runtime.outputs import AGENT_BRANCH_PREFIX
 from engineering.settings import UNNAMED
 from shared.digests import sha256_hex
 from shared.dynamo_paging import query_all
-from shared.engineering_parameters import APP_PARAMETERS as SHARED_APP_PARAMETERS
 from shared.engineering_parameters import app_parameter, scoped_prefix
 from shared.github_rest import GITHUB_NUMBER
 from shared.logging import logger
@@ -101,11 +100,9 @@ PARAMETER_KEY_ENV: Final = 'ENGINEERING_PARAMETER_KEY'
 #: (7.60.00) The env var with the write tokens' prefix (``/[<prefix>-]voc/engineering-token/``), the broker's and the
 #: Agents API's alike: beside the connections' path, never under it.
 WRITE_TOKENS_PREFIX_ENV: Final = 'ENGINEERING_TOKEN_PARAMETER_PREFIX'
-#: The GitHub Apps' parameters (7.45.00, ``github_apps.py``), under the connections' path of the App's scope: an App's
-#: key, stored once, and its webhook secret. A leading ``_`` is never a connection id (``CONNECTION_ID``; the reader's
-#: own pattern neither), so these names never collide with a connection's (shared/engineering_parameters.py, the one
-#: builder).
-APP_PARAMETERS: Final = SHARED_APP_PARAMETERS
+#: (The GitHub Apps' parameters, ``_github-app/<app id>/key`` and ``…/webhook`` under the connections' path of the App's
+#: scope, are named by shared/engineering_parameters.py, the one builder: ``app_key_parameter``, below. A leading ``_``
+#: is never a connection id, ``CONNECTION_ID``, so they never collide with a connection's.)
 #: What a connection's parameter holds in place of a private key when its key is its App's (``AppReference``).
 APP_REFERENCE: Final = 'app'
 

@@ -78,7 +78,6 @@ from shared.dynamo_paging import KEYS_ONLY
 from shared.earliest_date import EARLIEST_DATE_ATTRIBUTE, earliest_date_key, meta_partition, parse_iso_date
 from shared.engagement_config import PARTICIPANTS_TABLE_ENV
 from shared.engineering_agent_runs import CONNECTION_ROW_PREFIX
-from shared.engineering_parameters import APP_PARAMETERS as SHARED_APP_PARAMETERS
 from shared.engineering_parameters import app_parameter, credentials_workspace_id, scoped_name, scoped_prefix
 from shared.engineering_scope import DEFAULT_ENGINEERING_SCOPE
 from shared.erasure_jobs import WORKSPACE_LOCK_SK
@@ -1280,9 +1279,8 @@ CONNECTION_ID: Final = CONNECTION_ID_RE
 APP_ID: Final = GITHUB_NUMBER
 CONNECTION_ROW: Final = CONNECTION_ROW_PREFIX
 APP_ROW: Final = 'GITHUB_APP#'
-#: The GitHub Apps' parameters, under the connections' prefix of their scope (shared/engineering_parameters.py, the one
-#: builder of the engineering credentials' names).
-APP_PARAMETERS: Final = SHARED_APP_PARAMETERS
+#: (The GitHub Apps' parameters are named by shared/engineering_parameters.py, the one builder of the engineering
+#: credentials' names: ``engineering_parameter_names`` below.)
 #: The inventory kind the entry lists its partitions under (``note``): the fixed ones and each connection's
 #: attestations, which the verify pass reads.
 AGENTS_PARTITIONS_KIND: Final = 'engineering_agents'

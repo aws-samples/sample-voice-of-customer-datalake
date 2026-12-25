@@ -31,14 +31,12 @@ from typing import Any, Final
 from botocore.exceptions import ClientError
 
 from shared.aws import is_conditional_check_failure
-from shared.engineering_settings_rows import setting_partition
 from shared.engineering_settings_view import SettingsView, as_view
 
 __all__ = ['CAP_SECONDS', 'LISTING_PK', 'ListingUnderWay', 'begin', 'release', 'stored_listing']
 
-#: The deployment's engineering settings partition (the key's own row's, engineering_kiro_key.py; a workspace's lock is
-#: in its own, 8.00.00: shared/engineering_settings_view.py) and the lock's key.
-SETTINGS_PK: Final = setting_partition('engineering', None)
+#: The lock's key, in the scope's engineering settings partition (the key's own row's, engineering_kiro_key.py; a
+#: workspace's in its own, 8.00.00: shared/engineering_settings_view.py).
 MODELS_SK: Final = 'KIRO_MODELS'
 #: The results' partition: one row per listing, its id the sort key (the runtime's PutItem is held to it).
 LISTING_PK: Final = 'KIRO_LISTING#engineering'

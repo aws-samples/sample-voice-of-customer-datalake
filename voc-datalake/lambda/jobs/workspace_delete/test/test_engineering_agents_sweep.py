@@ -28,7 +28,7 @@ from jobs.workspace_delete.test.conftest import (
     seed_deployment,
     seed_workspace,
 )
-from shared.engineering_scope import DEFAULT_ENGINEERING_SCOPE
+from shared.engineering_scope import DEFAULT_ENGINEERING_SCOPE, use_scope
 from shared.ws_repo import OutOfScopeError, WorkspaceScope
 
 #: voc-engineering and voc-eng-workspace, the job told both and the parameters' paths; the scope ``WS``'s id
@@ -485,7 +485,8 @@ def test_the_cdk_grant_reads_the_same_default_partition_the_sweep_reads():
     assert found.group(1) == sweeps.connections_pk(DEFAULT_ENGINEERING_SCOPE)
 
 
-def test_the_keys_are_the_engineering_modules_own():
+@pytest.mark.usefixtures('engineering')
+def test_the_keys_are_the_engineering_modules_own(world: World):
     """The bundle builds the keys itself (it ships no engineering module): held to the builders here, in the scope
     those read at import (``default``, no ``ENGINEERING_WORKSPACE``)."""
     from engineering.connectors import attestations, connections, github_apps
@@ -499,7 +500,12 @@ def test_the_keys_are_the_engineering_modules_own():
     assert (sweeps.CONNECTION_ROW, sweeps.APP_ROW) == (connections.ROW_PREFIX, github_apps.APP_ROW_PREFIX)
     assert sweeps.CONNECTION_ID.pattern == connections.CONNECTION_ID.pattern
     assert sweeps.APP_ID.pattern == connections.APP_NUMBER.pattern
-    assert sweeps.APP_PARAMETERS == connections.APP_PARAMETERS
-    assert f'{PARAMETER_PREFIX}{sweeps.APP_PARAMETERS}7/key' == connections.app_key_parameter(PARAMETER_PREFIX, '7')
-    assert f'{PARAMETER_PREFIX}{sweeps.APP_PARAMETERS}7/webhook' == connections.app_webhook_parameter(
-        PARAMETER_PREFIX, '7')
+    # (8.00.00, W5b) both build an App's names with shared/engineering_parameters.py, the deployment's and an ordinary
+    # workspace's alike (OTHER: this file's WS is the engineering scope's own workspace, whose names are the
+    # deployment's)
+    ctx = _ctx(world)
+    for scope in ('default', OTHER):
+        with use_scope(scope):
+            built = (connections.app_key_parameter(PARAMETER_PREFIX, '7'),
+                     connections.app_webhook_parameter(PARAMETER_PREFIX, '7'))
+        assert sweeps.engineering_parameter_names(ctx, (), ('7',), scope=scope) == list(built)
