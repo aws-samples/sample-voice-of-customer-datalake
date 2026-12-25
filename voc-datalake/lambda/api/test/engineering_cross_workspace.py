@@ -126,7 +126,21 @@ def _seed_run(place: Place) -> None:
         status='working', task_attempt=1, microvm_seconds=60, tokens={}, inspect={'step': 'board'}),
         labels={'model': 'model-medium', 'skill_version': ''})
     runs.end(ended_run(place), 'stopped', now=_STARTED + 600, actor=place.owner)
+    _seed_scorecard(place)
     _seed_run_objects(place)
+
+
+def _seed_scorecard(place: Place) -> None:
+    """The ended run's score of the shipped Fixer skill, on the place's connection (its retrospective's row)."""
+    from engineering.learning.retrospective import RunRecord, ScoreLine
+    from engineering.learning.scorecard import ScorecardStore
+    from engineering.runtime.harness.skills import SKILLS, skill_label
+
+    record = RunRecord(ws=_scope_id(place), run_id=ended_run(place), connection=connection(place), status='stopped',
+                       started_at='2026-12-12T09:00:00Z', ended_at='2026-12-12T09:10:00Z', tasks=(), history={},
+                       agents=())
+    ScorecardStore(boto3.client('dynamodb', region_name='us-east-1'), ENGINEERING_TABLE).write(
+        record, ScoreLine(role=ROLE, version=skill_label(ROLE, SKILLS[ROLE].version), tasks_done=1, attempts=1))
 
 
 def _seed_run_objects(place: Place) -> None:
@@ -471,9 +485,7 @@ _SKILL_CASES: Final[dict[tuple[str, str], RouteCase]] = {
     (_HANDLER, f'POST {_SKILLS}/template/adopt'): _skill(
         body={'expected_current': 2, 'template_version': _template_version()}, refused_status=409,
         literals={'2': 'the version the scope runs', str(_template_version()): "the bundle's template version"}),
-    (_HANDLER, 'GET /agents/engineering/scorecards/<role>'): _case(
-        no_ids="the role's scorecards over the header's workspace's runs (the shared scope)", shared=_SKILL_ROLE,
-        query={'connection': ''}, literals={**_ROLE_LITERALS, '': 'the shared scope (no connection)'}),
+    (_HANDLER, 'GET /agents/engineering/scorecards/<role>'): _skill(echoes=True),
 }
 
 # The runs: the place's active run, its fixer and the fixer's objects, its report, and its ended run.
