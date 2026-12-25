@@ -9,7 +9,7 @@ import boto3
 import pytest
 
 from engineering.board.store import COORDINATE_TASK, STOP_OP, BoardStore
-from engineering.connectors.identity import WORKSPACE
+from engineering.connectors.identity import DEFAULT_WORKSPACE as WORKSPACE
 from engineering.runtime import handler
 from engineering.runtime import supervisor as supervisor_module
 from engineering.runtime.interface import RuntimeRefused

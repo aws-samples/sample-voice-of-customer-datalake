@@ -35,7 +35,7 @@ from dataclasses import dataclass
 from typing import Any, Final
 
 from engineering.connectors.connections import CONNECTION_ID
-from engineering.connectors.identity import WORKSPACE
+from engineering.connectors.identity import current_ws
 from engineering.rows import create_only, get_row, partition_rows, string_attr, transact_or_refuse
 from engineering.skills.store import ACCEPTED, SkillVersion
 
@@ -185,7 +185,7 @@ def card_view(record: Mapping[str, Any]) -> dict[str, Any]:
 
 
 def _pk(card: str) -> str:
-    return f'WS#{WORKSPACE}#AGENTCARD#{card}'
+    return f'WS#{current_ws()}#AGENTCARD#{card}'
 
 
 def _found(item: Mapping[str, Any] | None, missing: str) -> Mapping[str, Any]:

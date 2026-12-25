@@ -1,16 +1,20 @@
 /**
  * The Agents API's check of a PRD's project (7.80.00, lambda/api/agents_handler.py `_require_deployment_prd`, through
  * lambda/shared/project_writes.py `deployment_project_live`): with
- * the engineering agents, a feature agent's Run now and a run request name a PRD of one of the deployment's own
- * projects only. The role reads the deployment's project `META` (`PROJECT#{id}`) with one strongly consistent GetItem,
- * projected to whether it is being deleted: no workspace's partition (`WS#…`), no claim, no other attribute, no other
- * action on voc-projects.
+ * the engineering agents, a feature agent's Run now and a run request name a PRD of a project of the run's own scope
+ * (8.00.00: lambda/shared/engineering_prd.py). The role reads that project's `META` (`PROJECT#{id}`, or one workspace
+ * id's `WS#{id}#PROJECT#{id}`) with one strongly consistent GetItem, projected to whether it is being deleted: no claim,
+ * no other attribute, no other action on voc-projects.
  */
 import type * as dynamodb from 'aws-cdk-lib/aws-dynamodb';
 import * as iam from 'aws-cdk-lib/aws-iam';
 
-/** The deployment's project partitions (lambda/shared/project_keys.py `project_pk` without a workspace). */
-export const PRD_PROJECT_PARTITIONS = ['PROJECT#*'] as const;
+import { WORKSPACE_ID_PATTERN } from './core-buckets';
+
+/** The project partitions a PRD run checks (lambda/shared/engineering_prd.py `prd_project_live`, 8.00.00): the
+ *  deployment's (`project_pk` without a workspace) and any ONE workspace id's own (`WS#{id}#PROJECT#*`, the run's
+ *  workspace; the code reads only the run's own scope). */
+export const PRD_PROJECT_PARTITIONS = ['PROJECT#*', `WS#${WORKSPACE_ID_PATTERN}#PROJECT#*`] as const;
 /** What the check reads of a project's `META`: its key, its status and the deletion mark (shared/project_writes.py
  *  `deployment_project_live`'s `LIVE_PROJECTION`, `pk, sk, #status, #deleting`, with `PROJECT_DELETION_ATTRIBUTE`). */
 export const PRD_PROJECT_ATTRIBUTES = ['deletion_started_at', 'pk', 'sk', 'status'] as const;

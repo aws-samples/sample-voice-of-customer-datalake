@@ -58,7 +58,7 @@ from shared.engineering_agent_runs import start_client as _start_client
 from shared.engineering_agents import engineering_client_and_table as _client_and_table
 from shared.engineering_agents import require_engineering_on
 from shared.engineering_gate import require_engineering_admin
-from shared.engineering_scope import ENGINEERING_SCOPE
+from shared.engineering_scope import current_scope
 from shared.exceptions import (
     AuthorizationError,
     ConflictError,
@@ -74,8 +74,6 @@ from shared.route_answers import json_response as _json
 
 __all__ = ['app']
 
-#: The engineering agents' one workspace (engineering/connectors/identity.py ``WORKSPACE``, read from the same place).
-WS: Final = ENGINEERING_SCOPE
 #: The flow whose ``pr`` setting a kind's pull request follows when the request names none.
 FLOW_OF_KIND: Final = {'knowledge': 'understand-repository', 'tenets': 'tenets'}
 MAX_REASON: Final = 500
@@ -223,7 +221,7 @@ def pack_overview(client: Any, table: str, connection: str) -> list[dict[str, An
     from engineering.knowledge.store import PackVersion, repo_pk
     from engineering.rows import partition_rows
     from engineering.workspace.layout import encode_package
-    rows = partition_rows(client, table, repo_pk(WS, connection), 'KPACK#', max_items=MAX_PACK_ROWS)
+    rows = partition_rows(client, table, repo_pk(current_scope(), connection), 'KPACK#', max_items=MAX_PACK_ROWS)
     approved = {item['sk']['S'].removeprefix('KPACK#'): int(item.get('approved_version', {}).get('N', '0'))
                 for item in rows if item['sk']['S'].count('#') == 1}
     packages: dict[str, dict[str, Any]] = {}
@@ -250,7 +248,7 @@ def get_engineering_knowledge(connection_id: str):
     client, table = _client_and_table()
     from engineering.knowledge.docs import KnowledgeDocs
     packages = _call(lambda: pack_overview(client, table, connection))
-    rendering = _call(lambda: KnowledgeDocs(_packs()).recorded(WS, connection))
+    rendering = _call(lambda: KnowledgeDocs(_packs()).recorded(current_scope(), connection))
     return {'connection': connection, 'packages': packages, 'rendering': None if rendering is None else rendering.view()}
 
 
@@ -261,7 +259,7 @@ def get_engineering_knowledge_version(connection_id: str, package: str, version:
     as Markdown; 404 for none."""
     _admin()
     connection, path, number = _connection(connection_id), _package(package), _version(version)
-    loaded = _call(lambda: _packs().load(WS, connection, path, number))
+    loaded = _call(lambda: _packs().load(current_scope(), connection, path, number))
     return {'connection': connection,
             'version': _named(_named([loaded.version.view()], 'approved_by'), 'rejected_by')[0],
             'documents': dict(loaded.documents),
@@ -280,7 +278,7 @@ def approve_engineering_knowledge_version(connection_id: str, package: str, vers
     if json_object_body(app):
         raise ValidationError('the body is {}')
     from engineering.knowledge.docs import KnowledgeDocs
-    approved, rendering = _call(lambda: KnowledgeDocs(_packs()).approve(WS, connection, path, number, _person(caller)),
+    approved, rendering = _call(lambda: KnowledgeDocs(_packs()).approve(current_scope(), connection, path, number, _person(caller)),
                                 NOT_SAVED)
     logger.info('engineering: a knowledge pack version approved', extra={
         'connection_id': connection, 'version': number, 'rendering': rendering.version if rendering else None})
@@ -307,7 +305,7 @@ def reject_engineering_knowledge_version(connection_id: str, package: str, versi
     caller = _admin()
     connection, path, number = _connection(connection_id), _package(package), _version(version)
     reason = _rejection(json_object_body(app))
-    rejected = _call(lambda: _packs().reject(WS, connection, path, number, _person(caller), reason), NOT_SAVED)
+    rejected = _call(lambda: _packs().reject(current_scope(), connection, path, number, _person(caller), reason), NOT_SAVED)
     logger.info('engineering: a knowledge pack version rejected', extra={'connection_id': connection, 'version': number})
     return {'connection': connection, 'version': _named(_named([rejected.view()], 'approved_by'), 'rejected_by')[0]}
 
@@ -326,18 +324,18 @@ def get_engineering_tenets(connection_id: str):
     _admin()
     connection = _connection(connection_id)
     store = _tenets()
-    head = _call(lambda: store.head(WS, connection))
-    versions = _call(lambda: store.versions(WS, connection))
+    head = _call(lambda: store.head(current_scope(), connection))
+    versions = _call(lambda: store.versions(current_scope(), connection))
     return {'connection': connection, 'head': head.view(),
             'versions': _named([_summary(v.view(head.accepted_version)) for v in reversed(versions[-MAX_LISTED:])],
                                'decided_by')}
 
 
 def _tenets_version(store: Any, connection: str, number: int) -> dict[str, Any]:
-    head = store.head(WS, connection)
-    version = store.version(WS, connection, number).view(head.accepted_version)
+    head = store.head(current_scope(), connection)
+    version = store.version(current_scope(), connection, number).view(head.accepted_version)
     return {'connection': connection, 'version': _named([version], 'decided_by')[0],
-            'log': store.log(WS, connection, number)}
+            'log': store.log(current_scope(), connection, number)}
 
 
 @app.get('/agents/engineering/tenets/<connection_id>/versions/<version>')
@@ -359,7 +357,7 @@ def _decided(connection_id: str, version: str, *, accept: bool) -> dict[str, Any
     reason, expected = _decision(json_object_body(app))
     store = _tenets()
     decide = store.accept if accept else store.reject
-    _call(lambda: decide(WS, connection, number, _person(caller), reason, expected_accepted=expected), NOT_SAVED)
+    _call(lambda: decide(current_scope(), connection, number, _person(caller), reason, expected_accepted=expected), NOT_SAVED)
     logger.info(f'engineering: a tenets version {"accepted" if accept else "rejected"}',
                 extra={'connection_id': connection, 'version': number})
     return _call(lambda: _tenets_version(store, connection, number))
@@ -394,7 +392,7 @@ def preview_engineering_docs(connection_id: str):
     connection, kind = _connection(connection_id), _kind(_query('kind'))
     from engineering.connectors.write_policy import docs_branch
     from engineering.knowledge.render_docs import patch
-    approved = _call(lambda: _approved_docs().approved(WS, connection, kind))
+    approved = _call(lambda: _approved_docs().approved(current_scope(), connection, kind))
     if approved is None:
         raise NotFoundError(f'no {kind} docs are approved for the connection yet')
     files, used = _preview_files(approved.rendering)

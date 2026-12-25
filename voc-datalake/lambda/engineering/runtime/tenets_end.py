@@ -26,7 +26,7 @@ from collections.abc import Mapping, Sequence
 from typing import Any, Final
 
 from engineering.board.model import Task
-from engineering.connectors.identity import WORKSPACE
+from engineering.connectors.identity import current_ws
 from engineering.rows import string_attr
 from engineering.runtime.outputs import (
     MAX_TENET_TEXT,
@@ -113,7 +113,7 @@ def _draft(run_id: str, *, client: Any, table: str, workspace: Any, store: Any, 
         return INVALID
     agent = key.split('/')[4]
     try:
-        drafted = store.draft(WORKSPACE, connection, record, author=Actor(agent, 'agent', connection=connection),
+        drafted = store.draft(current_ws(), connection, record, author=Actor(agent, 'agent', connection=connection),
                               run_id=run_id)
     except PackError:
         logger.exception('engineering tenets: the draft was refused', extra={'run_id': run_id})

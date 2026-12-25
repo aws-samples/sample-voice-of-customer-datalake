@@ -32,7 +32,7 @@ from typing import Any, Final
 from urllib.parse import quote
 
 from engineering.board.model import Task, task_key
-from engineering.connectors.identity import PUSH_BUNDLE, WORKSPACE
+from engineering.connectors.identity import PUSH_BUNDLE, current_ws
 from engineering.quality_gate.record import GateRecord
 from engineering.rows import get_row, partition_rows, run_pk, run_rows, string_attr
 from engineering.run_links import HOSTS, run_pull_request, writes_pk
@@ -308,9 +308,9 @@ class AgentTabs:
 
     def _links(self, run_id: str, host: Callable[[str], str] | None) -> dict[str, str | None]:
         """The run's pull request's address and its pushed change's (``commit_url``), each None until there is one."""
-        meta = get_row(self.client, self.table, {'pk': {'S': run_pk(WORKSPACE, run_id)}, 'sk': {'S': 'META'}}) or {}
+        meta = get_row(self.client, self.table, {'pk': {'S': run_pk(current_ws(), run_id)}, 'sk': {'S': 'META'}}) or {}
         repository = string_attr(meta, 'repo')
-        pull = run_pull_request(self.client, self.table, WORKSPACE, run_id, repository) if repository else None
+        pull = run_pull_request(self.client, self.table, current_ws(), run_id, repository) if repository else None
         branch = self._pushed_branch(run_id)
         if not branch:
             return {'pr_url': pull.url if pull is not None else None, 'commit_url': None}
@@ -321,7 +321,7 @@ class AgentTabs:
 
     def _pushed_branch(self, run_id: str) -> str:
         """The branch of the committer's latest done push ('' for none)."""
-        rows = partition_rows(self.client, self.table, writes_pk(WORKSPACE, run_id), _COMMITTER_CLAIMS, max_items=200)
+        rows = partition_rows(self.client, self.table, writes_pk(current_ws(), run_id), _COMMITTER_CLAIMS, max_items=200)
         pushed = [row for row in rows if string_attr(row, 'op') == PUSH_BUNDLE and string_attr(row, 'state') == 'done']
         for row in sorted(pushed, key=lambda row: int(row.get('closed_at', {}).get('N', '0')), reverse=True):
             try:
@@ -385,7 +385,7 @@ class AgentTabs:
     def _recorded(self, subject: Subject, key: str) -> bool:
         if not subject.task_id:
             return False
-        item = get_row(self.client, self.table, task_key(WORKSPACE, subject.run_id, subject.task_id))
+        item = get_row(self.client, self.table, task_key(current_ws(), subject.run_id, subject.task_id))
         return item is not None and key in Task.from_item(item).result_keys
 
     def _record(self, key: str) -> dict[str, Any] | None:
@@ -405,7 +405,7 @@ class AgentTabs:
         text = _first_text(brief.data.get('content')) if brief is not None else ''
         recalled = [{'name': match.group(1), 'text': display(match.group(3))[:4_000]}
                     for match in DATA_FENCE.finditer(text) if match.group(1).startswith('memory:')][:50]
-        rows = run_rows(self.client, self.table, WORKSPACE, subject.run_id, f'LEARNED#{subject.task_id}#') \
+        rows = run_rows(self.client, self.table, current_ws(), subject.run_id, f'LEARNED#{subject.task_id}#') \
             if subject.task_id else []
         learned = [{'key': string_attr(row, 'sk').removeprefix('LEARNED#'),
                     'memory_id': string_attr(row, 'memory_id') or None,

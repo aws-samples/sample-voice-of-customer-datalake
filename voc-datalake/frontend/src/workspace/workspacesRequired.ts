@@ -59,15 +59,12 @@ export function setDeploymentMoved(moved: boolean): void {
 }
 
 /**
- * The scope of the engineering agents' calls (3g3-c slice 3b; api/client.ts names it on every call of their family):
- * the engineering scope's workspace once `GET /me/workspaces` says it is one (`engineering_workspace`: default's, from
- * M3's step 7 deploy, sent to a member of it), else the deployment's (no `X-Workspace-Id`), since before then the
- * engineering agents are the deployment's and a workspace's header meets the routes' 409 `not_per_workspace_yet`.
- * Read at each call.
+ * The scope of the engineering agents' calls (api/client.ts names it on every call of their family): the current
+ * workspace (8.00.00, W4: every workspace has its own engineering agents, and the agents API runs a request in the
+ * engineering scope of the workspace it names), or none outside one, the deployment's.
  */
 export function engineeringCallScope(): HeaderScope {
-  const id = useRequiredStore.getState().engineering
-  return id === null ? 'deployment' : { workspaceId: id }
+  return 'workspace'
 }
 
 /** Sets the engineering agents' workspace as `GET /me/workspaces` said it (api/workspacesApi.ts; null: none). */

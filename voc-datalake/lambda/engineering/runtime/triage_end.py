@@ -27,7 +27,7 @@ from typing import Any, Final
 from botocore.exceptions import BotoCoreError, ClientError
 
 from engineering.board.model import Task
-from engineering.connectors.identity import WORKSPACE
+from engineering.connectors.identity import current_ws
 from engineering.rows import get_row, run_pk, run_rows, string_attr
 from engineering.run_links import issue_of
 from engineering.runtime.outputs import TRIAGE_FILE, TriageError, triage_record, unaccepted_tenets
@@ -52,7 +52,7 @@ def accepted_tenet_ids(client: Any, table: str, connection: str) -> frozenset[st
     from engineering.knowledge.store import PackError
     from engineering.knowledge.tenets import TenetsStore
     try:
-        return TenetsStore(client, table).accepted_ids(WORKSPACE, connection) if connection else frozenset()
+        return TenetsStore(client, table).accepted_ids(current_ws(), connection) if connection else frozenset()
     except PackError:   # (a connection id off its shape names no partition: nothing accepted)
         return frozenset()
 
@@ -65,7 +65,7 @@ def recorded_key(task: Task, run_id: str, kind: str, name: str) -> str | None:
     found = None
     for key in sorted(task.result_keys):
         parsed = parse_agent_key(key)
-        if (parsed is not None and parsed.kind == kind and parsed.name == name and parsed.ws == WORKSPACE
+        if (parsed is not None and parsed.kind == kind and parsed.name == name and parsed.ws == current_ws()
                 and parsed.run_id == run_id and parsed.agent.startswith(f'{UNDERSTANDER}-')):
             found = key
     return found
@@ -123,13 +123,13 @@ def copy_triage(run_id: str, *, client: Any, table: str, workspace: Any, agents_
 
 def ended_meta(client: Any, table: str, run_id: str) -> dict[str, Any] | None:
     """The run's META once the run has ended; None before (or with no META)."""
-    meta = get_row(client, table, {'pk': {'S': run_pk(WORKSPACE, run_id)}, 'sk': {'S': 'META'}})
+    meta = get_row(client, table, {'pk': {'S': run_pk(current_ws(), run_id)}, 'sk': {'S': 'META'}})
     return meta if meta is not None and string_attr(meta, 'status') in ENDED else None
 
 
 def run_tasks(client: Any, table: str, run_id: str) -> list[Task]:
     """The run's board tasks, as its rows have them."""
-    return [Task.from_item(item) for item in run_rows(client, table, WORKSPACE, run_id, 'TASK#')]
+    return [Task.from_item(item) for item in run_rows(client, table, current_ws(), run_id, 'TASK#')]
 
 
 def _copy(run_id: str, *, client: Any, table: str, workspace: Any, agents_table: str, now: datetime) -> str:

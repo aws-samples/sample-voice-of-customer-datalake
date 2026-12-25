@@ -10,7 +10,7 @@ import boto3
 import pytest
 
 from engineering.board.store import BoardStore
-from engineering.connectors.identity import WORKSPACE
+from engineering.connectors.identity import DEFAULT_WORKSPACE as WORKSPACE
 from engineering.runtime import handler
 from engineering.runtime.interface import RuntimeRefused
 from engineering.runtime.run_signals import AGENT_SIGNALS, RUN_SIGNALS, SIGNAL_ACTION

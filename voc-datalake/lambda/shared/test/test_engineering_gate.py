@@ -59,10 +59,16 @@ class TestWhileTheScopeIsTheLiteralDefault:
         with pytest.raises(AuthorizationError):
             engineering_gate.require_engineering_admin(_event(MEMBER))
 
-    def test_the_header_is_not_read(self, resolved):
-        with resolved(_context(DEFAULT, 'admin')), pytest.raises(AuthorizationError):
-            engineering_gate.require_engineering_admin(_event(MEMBER, header=DEFAULT))
-        assert resolved.calls == []
+    def test_a_workspaces_header_is_that_workspaces_own_engineering_agents(self, resolved):
+        """(8.00.00, W4) The workspace's admin passes there; its editor does not; the deployment's group grants
+        nothing there."""
+        with resolved(_context(OTHER, 'admin')):
+            assert engineering_gate.require_engineering_admin(_event(MEMBER, header=OTHER)).subject == 'sub-bea'
+        with resolved(_context(OTHER, 'editor')), pytest.raises(AuthorizationError):
+            engineering_gate.require_engineering_admin(_event(MEMBER, header=OTHER))
+        with resolved(_context(OTHER, 'viewer')), pytest.raises(AuthorizationError):
+            engineering_gate.require_engineering_admin(_event(ADMIN, header=OTHER))
+        assert resolved.calls == [True, True, True]
 
     def test_the_mcp_operation_passes_for_its_own_operation_only(self):
         assert engineering_gate.require_engineering_admin(_event(MCP), op='run_get').delegated
@@ -88,20 +94,25 @@ class TestOnceTheScopeIsDefaultsId:
         with resolved(_context(DEFAULT, 'viewer')), pytest.raises(AuthorizationError):
             engineering_gate.require_engineering_admin(_event(ADMIN, header=DEFAULT))
 
-    @pytest.mark.parametrize('context', [None, _context(OTHER, 'admin')], ids=['no-workspace', 'another-workspace'])
-    def test_a_request_anywhere_else_is_pointed_to_default(self, resolved, context):
-        with resolved(context), pytest.raises(ConflictError) as refused:
-            engineering_gate.require_engineering_admin(_event(ADMIN, 'GET', None if context is None else OTHER))
+    def test_a_request_naming_no_workspace_is_pointed_to_default(self, resolved):
+        with resolved(None), pytest.raises(ConflictError) as refused:
+            engineering_gate.require_engineering_admin(_event(ADMIN, 'GET', None))
         assert (refused.value.code, str(refused.value)) == ('moved_into_default', ENGINEERING_IN_DEFAULT_MESSAGE)
+
+    def test_another_workspaces_admin_acts_in_their_own(self, resolved):
+        """(8.00.00, W4) Every workspace's engineering agents are its own, after the move too."""
+        with resolved(_context(OTHER, 'admin')):
+            assert engineering_gate.require_engineering_admin(_event(MEMBER, 'GET', OTHER)).subject == 'sub-bea'
 
     def test_the_mcp_operation_still_passes(self, resolved):
         with resolved(None):
             assert engineering_gate.require_engineering_admin(_event(MCP, 'GET', DEFAULT), op='run_get').delegated
         assert resolved.calls == []
 
-    def test_the_mcp_operation_with_another_workspaces_header_is_refused(self, resolved):
-        with resolved(None), pytest.raises(ConflictError):
-            engineering_gate.require_engineering_admin(_event(MCP, 'GET', OTHER), op='run_get')
+    def test_the_mcp_operation_with_another_workspaces_header_passes_for_its_operation(self, resolved):
+        """(8.00.00, W4) The MCP Lambda checked the minter's admin role in the token's workspace."""
+        with resolved(None):
+            assert engineering_gate.require_engineering_admin(_event(MCP, 'GET', OTHER), op='run_get').delegated
 
     def test_a_delegated_caller_without_its_operation_is_refused_in_default(self, resolved):
         with resolved(_context(DEFAULT, 'admin')), pytest.raises(AuthorizationError):
@@ -136,9 +147,9 @@ def _outcome(sub: str, header: str | None) -> str:
 @pytest.mark.usefixtures('two_workspaces')
 def test_with_two_workspaces_the_scopes_own_header_acts_for_its_admins_alone():
     """Once the scope is default's id, default's admin naming default goes on; the other workspace's admin naming
-    default is not a member there (the one 404); naming their own workspace, or none, is pointed to default
-    (``moved_into_default``: the gate's own check, under the middleware's 409 for another header)."""
+    default is not a member there (the one 404); naming their own workspace goes on there (8.00.00, W4); naming none
+    is pointed to default (``moved_into_default``)."""
     assert {case: _outcome(*case) for case in (('sub-ada', DEFAULT), ('sub-bea', DEFAULT), ('sub-bea', OTHER),
                                                ('sub-ada', None))} == {
         ('sub-ada', DEFAULT): 'passes', ('sub-bea', DEFAULT): 'NotFoundError',
-        ('sub-bea', OTHER): 'moved_into_default', ('sub-ada', None): 'moved_into_default'}
+        ('sub-bea', OTHER): 'passes', ('sub-ada', None): 'moved_into_default'}

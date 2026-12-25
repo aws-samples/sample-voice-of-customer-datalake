@@ -9,7 +9,7 @@ vi.mock('./client', () => import('@test/fetchApiRoutes').then((m) => m.fetchApiC
 import { resetFetchApi, routeFetchApi } from '@test/fetchApiRoutes'
 import { readMyWorkspaces, workspacesApi } from './workspacesApi'
 import { ACME, JUNIPER } from '../test/workspaceFixtures'
-import { engineeringCallScope, setEngineeringWorkspace } from '../workspace/workspacesRequired'
+import { engineeringCallScope } from '../workspace/workspacesRequired'
 
 beforeEach(() => resetFetchApi())
 
@@ -35,17 +35,14 @@ describe('workspacesApi', () => {
     await expect(workspacesApi.list()).resolves.toStrictEqual([ACME])
   })
 
-  // 3g3-c slice 3b: the engineering agents' workspace, when the API names it (to a member of it), is what their calls
-  // name (api/client.ts); any other answer, an older server's too, names none.
-  it.each([
-    [{ engineering_workspace: 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D9' }, { workspaceId: 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D9' }],
-    [{}, 'deployment'], [{ engineering_workspace: 'default' }, 'deployment'], [{ engineering_workspace: 7 }, 'deployment'],
-  ])("reads %j as the engineering agents' scope", async (extra, scope) => {
-    setEngineeringWorkspace('ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8')
-    routeFetchApi({ 'GET /me/workspaces': () => ({ workspaces: [ACME], ...extra }) })
-    await workspacesApi.list()
-    expect(engineeringCallScope()).toStrictEqual(scope)
-  })
+  // 8.00.00 (W4): every workspace has its own engineering agents, so their calls name the current workspace whatever
+  // the API says of the deployment's engineering scope (api/client.ts).
+  it.each([[{ engineering_workspace: 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D9' }], [{}], [{ engineering_workspace: 7 }]])(
+    "reads %j and keeps the engineering agents' calls on the current workspace", async (extra) => {
+      routeFetchApi({ 'GET /me/workspaces': () => ({ workspaces: [ACME], ...extra }) })
+      await workspacesApi.list()
+      expect(engineeringCallScope()).toBe('workspace')
+    })
 
   /** `GET /me/workspaces/current` as read when the server answers `workspace`. */
   function currentAnswering(workspace: Record<string, unknown>) {

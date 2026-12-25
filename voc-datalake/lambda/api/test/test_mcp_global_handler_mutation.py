@@ -658,14 +658,14 @@ class TestToolGating:
         """7.80.00: a token minted inside a workspace sends its X-Workspace-Id to the agents API too, where a
         delegated caller writes nothing (shared/agents_gate.py) and no run starts: agents_run would always be 403, so
         it is not offered and is refused before Cognito is asked. agents_list stays (the workspace's own agents); the
-        engineering tools are not this workspace's (``test_the_engineering_tools_follow_the_engineering_scope``)."""
+        engineering tools are this workspace's own (8.00.00, ``test_the_engineering_tools_follow_the_engineering_scope``)."""
         row = _row(scope='write', minted_by_admin=True, **{gt.WORKSPACE_ATTRIBUTE: 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8'})
         assert h._may_offer(RUN_AGENT, row) is False
         assert self._check(RUN_AGENT, row) == h.REFUSED_INSIDE_A_WORKSPACE.format(tool='agents_run')
         rig.cognito.admin_list_groups_for_user.assert_not_called()
         assert h._may_offer(TOOLS_BY_NAME['agents_list'], row) is True
         assert h._may_offer(TOOLS_BY_NAME['agents_get_run'], row) is True
-        assert h._may_offer(TOOLS_BY_NAME['engineering_run_get'], row) is False
+        assert h._may_offer(TOOLS_BY_NAME['engineering_run_get'], row) is True
         assert gt.token_view(row, T0)['can_run_agents'] is False
         assert gt.token_view({**row, gt.WORKSPACE_ATTRIBUTE: None}, T0)['can_run_agents'] is True
 
@@ -673,21 +673,19 @@ class TestToolGating:
     @pytest.mark.parametrize('name', ['engineering_runs_list', 'engineering_run_get', 'engineering_run_analysis',
                                       'engineering_run_steer', 'engineering_run_request'])
     def test_the_engineering_tools_follow_the_engineering_scope(self, monkeypatch: pytest.MonkeyPatch, name: str):
-        """3g3-c slice 3b: a deployment token is offered them; a workspace's token only once the engineering scope is
-        that workspace (default's id, from the step 7 deploy), since every other workspace's header meets the
-        engineering routes' 409; a refused call names why."""
+        """8.00.00 (W4): every workspace's token is offered them (its header reaches that workspace's own engineering
+        agents), and a deployment token while the deployment's engineering agents are its own; once they moved into
+        default, a token made in no workspace is not, and a refused call names why."""
         from shared import agent_runs_scope
 
         tool = TOOLS_BY_NAME[name]
         deployment = _row(scope='write', minted_by_admin=True)
         default = {**deployment, gt.WORKSPACE_ATTRIBUTE: 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8'}
         other = {**deployment, gt.WORKSPACE_ATTRIBUTE: 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D9'}
-        assert (h.engineering_offered(tool, deployment), h.engineering_offered(tool, default)) == (True, False)
+        assert [h.engineering_offered(tool, row) for row in (deployment, default, other)] == [True, True, True]
         monkeypatch.setattr(agent_runs_scope, 'ENGINEERING_SCOPE', 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8')
-        # once the scope is default's id, a token made in no workspace is no longer the engineering agents' either
-        assert [h.engineering_offered(tool, row) for row in (deployment, default, other)] == [False, True, False]
-        assert h._may_offer(tool, other) is False
-        assert self._check(tool, other) == h.ENGINEERING_NOT_IN_THIS_WORKSPACE.format(tool=name)
+        assert [h.engineering_offered(tool, row) for row in (deployment, default, other)] == [False, True, True]
+        assert self._check(tool, deployment) is not None
 
     @pytest.mark.usefixtures('rig')
     @pytest.mark.parametrize(('role', 'allowed'), [('admin', True), ('editor', False), (None, False)])
@@ -702,7 +700,7 @@ class TestToolGating:
                    **{gt.WORKSPACE_ATTRIBUTE: 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8'})
         with patch.object(h, 'current_role_by_status', return_value=role) as read, \
                 patch.object(h, '_cognito_client') as directory:
-            assert h._minter_still_admin(row, TOOLS_BY_NAME['engineering_run_get']) is allowed
+            assert h._minter_still_admin(row) is allowed
         read.assert_called_once_with('ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8', 'sub-ada')
         directory.assert_not_called()
 
@@ -769,7 +767,7 @@ class TestToolGating:
 
             with patch.object(request_workspace, '_workspaces_table', return_value=Recording()), \
                     patch.object(h, '_cognito_client') as directory:
-                assert h._minter_still_admin(row, TOOLS_BY_NAME['engineering_run_get']) is True
+                assert h._minter_still_admin(row) is True
         assert reads
         assert [read for read in reads if read is None or not read <= granted] == [], (reads, granted)
         directory.assert_not_called()

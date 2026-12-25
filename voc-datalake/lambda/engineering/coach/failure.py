@@ -14,7 +14,7 @@ from dataclasses import dataclass
 from typing import Final
 
 from engineering.bus.schema import ID, ULID, WS
-from engineering.connectors.identity import AGENT_ROLES, WORKSPACE
+from engineering.connectors.identity import AGENT_ROLES, current_ws
 from engineering.quality_gate.text import redact
 from engineering.skills.model import FAILURE_KINDS
 from engineering.workspace.layout import CONNECTION
@@ -88,7 +88,7 @@ class Failure:
     attempt: int
     kind: str
     evidence: Evidence
-    ws: str = WORKSPACE
+    ws: str = current_ws()
 
     def __post_init__(self) -> None:
         self._check_ids()

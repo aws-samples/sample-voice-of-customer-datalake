@@ -21,26 +21,26 @@ from engineering.connectors.connections import (
     KIND_FINE_GRAINED,
     LOG_PREFIX,
     MAX_CONNECTIONS,
-    PARTITION,
     Actor,
     ConnectionRefused,
     ConnectionRequest,
     ConnectionStore,
     FineGrainedToken,
     parse_request,
+    partition,
 )
 from engineering.connectors.credentials import ParameterStoreCredentials
 from engineering.connectors.fine_grained import TokenFacts
 from engineering.connectors.github_apps import (
     CODE_REFUSED,
     MAX_APPS,
-    SETUP_PARTITION,
     STATE_REFUSED,
     STATE_SECONDS,
     STATE_TTL_SECONDS,
     UNDER_WAY,
     GitHubApps,
     connection_id_for,
+    setup_partition,
 )
 from engineering.connectors.hosts import HostBusy, HostError
 from engineering.connectors.test.app_keys import connection_body, pem, private_key
@@ -210,7 +210,7 @@ def test_without_the_webhook_the_manifest_asks_for_no_hook_and_no_events(env: En
 
 def test_a_state_is_kept_only_as_its_hash_with_its_expiry_and_ttl(env: Env) -> None:
     raw = state_of(env.apps().manifest({'account': 'user'}, ADMIN)['action_url'])
-    [row] = [row for row in env.rows() if row['pk'] == SETUP_PARTITION]
+    [row] = [row for row in env.rows() if row['pk'] == setup_partition()]
     assert row['sk'] == f'STATE#{hashlib.sha256(raw.encode()).hexdigest()}'
     assert (row['purpose'], row['subject'], row['account']) == ('create', 'admin-sub', 'user')
     assert (int(row['expires_at']), int(row['ttl'])) == (int(WHEN.timestamp()) + STATE_SECONDS,
@@ -241,7 +241,7 @@ def test_the_code_is_exchanged_once_and_the_key_and_webhook_secret_go_to_ssm_bef
 def test_its_creation_is_an_audit_row_of_the_connections_shape(env: Env) -> None:
     created(env)
     [audit] = [row for row in env.rows() if row['sk'].startswith(LOG_PREFIX)]
-    assert audit['pk'] == PARTITION
+    assert audit['pk'] == partition()
     assert audit['app_id'] == APP_ID
     assert {name: audit[name] for name in ('action', 'by', 'by_name', 'at', 'version')} == {
         'action': 'github_app_created', 'by': 'admin-sub', 'by_name': 'alice', 'at': WHEN.isoformat(), 'version': 1}

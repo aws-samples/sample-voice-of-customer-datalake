@@ -17,7 +17,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass, replace
 from typing import Any, Final
 
-from engineering.connectors.identity import WORKSPACE
+from engineering.connectors.identity import current_ws
 from engineering.knowledge.store import Actor
 from engineering.quality_gate.text import redact
 from engineering.skills.model import (
@@ -138,7 +138,7 @@ class SkillActions:
         template = bundled().skill(check_role(role))
         if template is None:
             return None
-        seeded = self.skills.seed_from_template(WORKSPACE, template.role, template, by=self.actor)
+        seeded = self.skills.seed_from_template(current_ws(), template.role, template, by=self.actor)
         return None if seeded is None else {'role': template.role, 'version': seeded.version.version,
                                             'template': template.label}
 
@@ -162,13 +162,13 @@ class SkillActions:
         if template.version != shown:
             raise SkillConflict(f'{CHANGED}: the template was v{shown} and is v{template.version} now; read it again')
         self._check_current(scope, role, current)
-        waiting = template_view(role, self.skills.lines(WORKSPACE, scope, role, limit=PAGE).lines)
+        waiting = template_view(role, self.skills.lines(current_ws(), scope, role, limit=PAGE).lines)
         if not (waiting and waiting['newer']):
             raise SkillConflict(f'{CHANGED}: {template.label} is proposed or accepted already; read it again')
         proposed = self.skills.propose_version(
-            WORKSPACE, scope, role, bundled_content(role), proposer=self.actor,
+            current_ws(), scope, role, bundled_content(role), proposer=self.actor,
             reason=Reason(comment=reason or f'Adopted the template {template.label}.'),
-            base=self.skills.resolved(WORKSPACE, scope, role), template_version=template.version)
+            base=self.skills.resolved(current_ws(), scope, role), template_version=template.version)
         return self._answer(scope, role, proposed.version.version, PROPOSED, proposed.announcement)
 
     def propose(self, connection: str, role: str, body: Mapping[str, Any]) -> dict[str, Any]:
@@ -188,12 +188,12 @@ class SkillActions:
         if not isinstance(summary_line, str) or not 0 < len(summary_line.strip()) <= MAX_SUMMARY \
                 or '\n' in summary_line.strip():
             raise SkillError(f'summary is one line of 1-{MAX_SUMMARY} characters: what the version changes')
-        base = self.skills.resolved(WORKSPACE, scope, role)
+        base = self.skills.resolved(current_ws(), scope, role)
         if (base.version if base else 0) != shown:
             now = f'v{base.version}' if base else 'none'
             raise SkillConflict(f'{CHANGED}: the version the scope runs was {f"v{shown}" if shown else "none"} and '
                                 f'is {now} now; read it again')
-        base_content = (self.skills.version(WORKSPACE, base.connection, role, base.version).skill.content
+        base_content = (self.skills.version(current_ws(), base.connection, role, base.version).skill.content
                         if base else bundled_content(role))
         # (the base's every field but the text: its tools, model, harness and, 7.607.00, its effort, as the coach's)
         content = replace(base_content, instructions=_text(body.get('instructions'), 'instructions'),
@@ -203,7 +203,7 @@ class SkillActions:
         why = redact(summary_line.strip()) + (f'\n\n{reason}' if reason else '')
         if len(why) > MAX_COMMENT:
             raise SkillError(f'the summary and the reason are at most {MAX_COMMENT} characters together')
-        proposed = self.skills.propose_version(WORKSPACE, scope, role, content, proposer=self.actor,
+        proposed = self.skills.propose_version(current_ws(), scope, role, content, proposer=self.actor,
                                                reason=Reason(comment=why), base=base)
         return self._answer(scope, role, proposed.version.version, PROPOSED, proposed.announcement)
 
@@ -211,7 +211,7 @@ class SkillActions:
         return check_connection(connection), check_role(role), check_version(version)
 
     def _current(self, scope: str, role: str) -> int:
-        head = self.skills.head(WORKSPACE, scope, role)
+        head = self.skills.head(current_ws(), scope, role)
         return head.current_version if head else 0
 
     def _check_current(self, scope: str, role: str, expected: int) -> None:
@@ -222,7 +222,7 @@ class SkillActions:
             raise SkillConflict(f'{CHANGED}: the current version was {shown} and is {now} now; read it again')
 
     def _check_status(self, scope: str, role: str, number: int, expected: str) -> None:
-        _, line = self.skills.detail(WORKSPACE, scope, role, number)
+        _, line = self.skills.detail(current_ws(), scope, role, number)
         if line.status != expected:
             raise SkillConflict(f'{CHANGED}: version {number} was {expected} and is {line.status} now; read it again')
 
@@ -230,8 +230,8 @@ class SkillActions:
                 announcement: Announcement | None = None) -> dict[str, Any]:
         """The version as it is now, the action's log event and the announcement."""
         skills = self.skills
-        _, line = skills.detail(WORKSPACE, scope, role, number)
-        events = skills.events(WORKSPACE, scope, role, number, number)
+        _, line = skills.detail(current_ws(), scope, role, number)
+        events = skills.events(current_ws(), scope, role, number, number)
         done = next(({'event': e.event, 'by': e.by, 'at': e.at, 'comment': e.comment}
                      for e in events if e.event == event), None)
         return {'connection': scope, 'role': role, 'version': line_view(line, events), 'event': done,
@@ -245,7 +245,7 @@ class SkillActions:
         status, current, reason = _expected_status(body), _expected_current(body), _reason(body)
         self._check_status(scope, role, number, status)
         self._check_current(scope, role, current)
-        change = self.skills.accept_version(WORKSPACE, scope, role, number, self.actor, reason)
+        change = self.skills.accept_version(current_ws(), scope, role, number, self.actor, reason)
         return self._answer(scope, role, number, ACCEPTED, change.announcement)
 
     def reject(self, connection: str, role: str, version: str, body: Mapping[str, Any]) -> dict[str, Any]:
@@ -254,7 +254,7 @@ class SkillActions:
         _fields(body, frozenset({'expected_status'}), '{expected_status, reason?}')
         status, reason = _expected_status(body), _reason(body)
         self._check_status(scope, role, number, status)
-        self.skills.reject_version(WORKSPACE, scope, role, number, self.actor, reason)
+        self.skills.reject_version(current_ws(), scope, role, number, self.actor, reason)
         return self._answer(scope, role, number, REJECTED)
 
     def roll_back(self, connection: str, role: str, version: str, body: Mapping[str, Any]) -> dict[str, Any]:
@@ -264,7 +264,7 @@ class SkillActions:
         _fields(body, frozenset({'expected_current'}), '{expected_current, reason?}')
         current, reason = _expected_current(body), _reason(body)
         # (the store compares what the screen showed with what it reads, and holds that one in its transaction)
-        change = self.skills.roll_back_to(WORKSPACE, scope, role, number, self.actor, reason, expected_current=current)
+        change = self.skills.roll_back_to(current_ws(), scope, role, number, self.actor, reason, expected_current=current)
         return self._answer(scope, role, change.version.version, ROLLED_BACK, change.announcement)
 
     def benchmark(self, connection: str, role: str, version: str, body: Mapping[str, Any]) -> dict[str, Any]:
@@ -279,5 +279,5 @@ class SkillActions:
         status, reason = _expected_status(body), _reason(body)
         run = _benchmark(body)
         self._check_status(scope, role, number, status)
-        self.skills.record_benchmark(WORKSPACE, scope, role, number, run, self.actor, reason)
+        self.skills.record_benchmark(current_ws(), scope, role, number, run, self.actor, reason)
         return self._answer(scope, role, number, BENCHMARKED)

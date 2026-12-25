@@ -31,16 +31,22 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Final
 
-from shared.engineering_scope import DEFAULT_ENGINEERING_SCOPE, ENGINEERING_SCOPE, ENGINEERING_WORKSPACE_ENV
+from shared.engineering_scope import DEFAULT_ENGINEERING_SCOPE, ENGINEERING_WORKSPACE_ENV, current_scope
 
-#: The variable that names the scope (``-c engineeringWorkspace``; shared/engineering_scope.py, the one reader).
+#: The variable that names the scope of a process (an agent's session: the run's workspace; a Lambda: the
+#: deployment's own scope, ``-c engineeringWorkspace``; shared/engineering_scope.py, the one reader).
 WORKSPACE_ENV: Final = ENGINEERING_WORKSPACE_ENV
 #: The scope when the variable is unset: ``default``.
 DEFAULT_WORKSPACE: Final = DEFAULT_ENGINEERING_SCOPE
-#: The workspace dimension (the board's and the bus's ``ws``, the runtime's ``ws`` session tag, every engineering key):
-#: shared/engineering_scope.py's one read, ``default`` unless ``ENGINEERING_WORKSPACE`` names the default workspace's id
-#: (docs/multi-workspace.md "3g3-c"); a malformed value raises at its import, so nothing starts on a wrong scope.
-WORKSPACE: Final = ENGINEERING_SCOPE
+
+
+def current_ws() -> str:
+    """The workspace dimension (the board's and the bus's ``ws``, the runtime's ``ws`` session tag, every engineering
+    key) of the running request or invocation (8.00.00: every workspace has its own engineering agents): the scope
+    shared/engineering_scope.py ``use_scope`` set, else the process's own (``default``, or the id
+    ``ENGINEERING_WORKSPACE`` names; a malformed value raises at that module's import). Read at use time, never at
+    import, so one warm container serves several workspaces apart."""
+    return current_scope()
 ROLE_PLACEHOLDER: Final = '{role}'
 #: The operations an agent asks the broker for (broker.py says which role may make which), here so that the
 #: harness's client, which the agents' images ship with this module and not the broker, names them from one home.

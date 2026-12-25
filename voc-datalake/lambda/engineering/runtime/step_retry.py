@@ -39,7 +39,7 @@ from botocore.exceptions import BotoCoreError, ClientError
 from engineering.board.flow_guard import FlowGuard
 from engineering.board.model import DONE, FINAL, NEEDS_HUMAN, PERSON_PREFIX, Task
 from engineering.board.store import BoardError
-from engineering.connectors.identity import WORKSPACE
+from engineering.connectors.identity import current_ws
 from engineering.flow.conductor import READY, RUNNING, Plan, StepState
 from engineering.runtime.runs import UNATTRIBUTED
 from shared.logging import logger
@@ -95,7 +95,7 @@ def retry_step(flows: FlowGuard, run_id: str, step: str, tasks: Sequence[Task], 
         try:
             fields = flows.post_fields(run_id, {'flow_step': step, 'shard': task.shard}, role=task.role,
                                        poster='coordinator', spec=spec, parent_task=task.parent_task, person=True)
-            done = store.post(WORKSPACE, run_id, role=task.role, title=task.title, spec=spec,
+            done = store.post(current_ws(), run_id, role=task.role, title=task.title, spec=spec,
                               parent_task=task.parent_task, priority=task.priority, actor=poster, step=fields.step,
                               shard=fields.shard, slot=fields.slot, absent=fields.absent, answer_only=fields.retry)
         except (BoardError, ClientError, BotoCoreError) as refused:
@@ -115,7 +115,7 @@ def retry_steps(flows: FlowGuard, run_id: str, decided: str, *, actor: str) -> l
     agent step that takes a task now posted again (``steps_to_retry``, module doc); the new tasks' ids. The run's tasks
     are read once, for the plan and for which tasks to post again; each post's flow checks (``post_fields``) read the
     board again. Nothing for a run without a flow."""
-    tasks = flows.store.tasks(WORKSPACE, run_id)
+    tasks = flows.store.tasks(current_ws(), run_id)
     plan = flows.plan(run_id, tasks)
     if plan is None:
         return []

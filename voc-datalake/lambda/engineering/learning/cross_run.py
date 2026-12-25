@@ -58,7 +58,7 @@ from engineering.agent_memory.store import AgentMemoryStore
 from engineering.coach.answer import read_answer
 from engineering.coach.failure import CoachError
 from engineering.coach.model import COACH_MODEL, MAX_ANSWER_TOKENS, READ_TIMEOUT_SECONDS, CoachModel, CoachReply
-from engineering.connectors.identity import WORKSPACE
+from engineering.connectors.identity import current_ws
 from engineering.flow.conductor import FlowError
 from engineering.flow.settings import LearnSettings, learn_settings
 from engineering.knowledge.store import Actor
@@ -126,12 +126,12 @@ def check_week(week: object) -> str:
 
 def learn_pk(flow: str) -> str:
     """The flow's cross-run partition: its weeks' claims and outcomes and its months' spend."""
-    return f'WS#{WORKSPACE}#LEARN#{check_flow(flow)}'
+    return f'WS#{current_ws()}#LEARN#{check_flow(flow)}'
 
 
 def flow_prefix(flow: str) -> str:
     """The flow's records' prefix in the workspace bucket: one ``<week>/`` under it per week it was recorded."""
-    return f'ws/{WORKSPACE}/learn/{check_flow(flow)}/'
+    return f'ws/{current_ws()}/learn/{check_flow(flow)}/'
 
 
 def record_key(flow: str, week: str) -> str:
@@ -294,7 +294,7 @@ class CrossRunLearn:
             if len(found) == MAX_SKILLS:
                 break
             try:
-                current = self.skills.current(WORKSPACE, connection, role) if connection else None
+                current = self.skills.current(current_ws(), connection, role) if connection else None
             except REFUSALS:
                 current = None
             except Exception:
@@ -372,7 +372,7 @@ class CrossRunLearn:
             memory = MemoryInput(subject=f'{failure.role} {failure.kind.replace("_", " ")} across runs', kind='lesson',
                                  statement=statement, provenance=Provenance(run_id=run_id),
                                  confidence=LESSON_CONFIDENCE)
-            kept = self.memory.learn_agent_memory(WORKSPACE, Scope('role', connection=connection, role=failure.role),
+            kept = self.memory.learn_agent_memory(current_ws(), Scope('role', connection=connection, role=failure.role),
                                                   memory, run=run, review_texts=())
         except AgentMemoryError as refused:
             return {**line, 'run_id': run_id, 'outcome': f'not kept: {refused}'}
@@ -409,7 +409,7 @@ class CrossRunLearn:
                                'why': idea.why, 'expected_case': idea.expected_case})
             checked = read_answer(text, content, self.cases)
             change = self.skills.propose_version(
-                WORKSPACE, connection, failure.role, checked.content(content),
+                current_ws(), connection, failure.role, checked.content(content),
                 proposer=Actor(f'coach-{run_id}', 'agent', connection=connection),
                 reason=Reason(run_id, REPEATED, checked.why), base=current.ref, expected_case=checked.expected_case,
                 made_with=MadeWith(model, CROSS_RUN_PROMPT))

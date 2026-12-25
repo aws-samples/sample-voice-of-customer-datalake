@@ -41,9 +41,8 @@ const TEXT = {
 
 /** The issues source's path (api/issuesSourceApi.ts ISSUES_SOURCE_PATH), one of the engineering family's calls. */
 const ISSUES_SOURCE_PATH = '/agents/engineering/issues-source'
-/** The engineering family (3g3-c slice 3; LOCKSTEP: src/api/client.ts `ENGINEERING_PATH`): its calls go with the
- *  engineering agents' workspace, none while their scope is the deployment's (the mock's), but the per-workspace
- *  settings and setup (`PER_WORKSPACE_PATH`), which keep the page's workspace. */
+/** The engineering family (LOCKSTEP: src/api/client.ts `ENGINEERING_PATH`): since 8.00.00 (W4) its calls go with the
+ *  page's workspace, every workspace's engineering agents its own, settings and setup (`PER_WORKSPACE_PATH`) alike. */
 const ENGINEERING_PATH =
   /^\/agents\/engineering(?:[/?]|$)|^\/workflows\/templates(?:[/?]|$)|^\/workflows\/[^/?]+\/expanded(?:\?|$)/
 const PER_WORKSPACE_PATH = /^\/agents\/engineering\/(?:settings|setup)(?:[/?]|$)/
@@ -165,7 +164,7 @@ test.describe('workspaces', () => {
       const engineeringCalls = requests.filter((request) => ENGINEERING_PATH.test(new URL(request.url()).pathname))
       const { engineering, others: perWorkspace } = byFamily(engineeringCalls)
       expect([engineering.length > 0, perWorkspace.length > 0]).toStrictEqual([true, true])
-      expect(workspaceIds(engineering), headersOf(engineering)).toStrictEqual(['(none)'])
+      expect(workspaceIds(engineering), headersOf(engineering)).toStrictEqual([workspaces['acme']?.id])
       expect(workspaceIds(perWorkspace), headersOf(perWorkspace)).toStrictEqual([workspaces['acme']?.id])
       expect(engineering.map((request) => new URL(request.url()).pathname)).toContain(ISSUES_SOURCE_PATH)
     })
@@ -211,7 +210,7 @@ test.describe('workspaces', () => {
         const agents = requests.filter((request) => new URL(request.url()).pathname.startsWith('/agents'))
         const { engineering, others } = byFamily(agents)
         expect([engineering.length > 0, others.length > 0]).toStrictEqual([true, true])
-        expect(workspaceIds(engineering), headersOf(engineering)).toStrictEqual(['(none)'])
+        expect(workspaceIds(engineering), headersOf(engineering)).toStrictEqual([workspaces['acme']?.id])
         expect(workspaceIds(others), headersOf(others)).toStrictEqual([workspaces['acme']?.id])
       })
     })

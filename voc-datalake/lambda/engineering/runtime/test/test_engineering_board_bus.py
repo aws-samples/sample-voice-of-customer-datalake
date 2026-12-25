@@ -15,7 +15,7 @@ from engineering.board.test.table import RUN, TABLE, engineering_table
 from engineering.bus.publish import EventBridgePublisher
 from engineering.bus.schema import MAX_SUMMARY_BYTES, parse
 from engineering.bus.senders import judge
-from engineering.connectors.identity import WORKSPACE
+from engineering.connectors.identity import DEFAULT_WORKSPACE as WORKSPACE
 from engineering.runtime import board_bus
 from engineering.runtime.board_bus import SOURCE, TYPES, BoardLeases, SupervisorBus
 from engineering.runtime.ports import Lease

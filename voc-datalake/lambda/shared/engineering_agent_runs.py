@@ -41,18 +41,26 @@ from typing import Any, Final, Literal
 from botocore.exceptions import BotoCoreError, ClientError, ConnectTimeoutError, EndpointConnectionError
 
 from shared import flow_expand, workflow_schema
-from shared.agent_runs_scope import runs_workspace
 from shared.dynamo_values import plain
-from shared.engineering_scope import ENGINEERING_SCOPE
+from shared.engineering_runs_scope import engineering_runs_workspace
+from shared.engineering_scope import current_scope, scoped_request
 from shared.exceptions import ConflictError, ServiceUnavailableError, ValidationError
 from shared.logging import logger
 from shared.workflow_engineering import budget_of, flow_pushes
 
+
 #: The engineering agents' scope (shared/engineering_scope.py, the one reader engineering/connectors/identity.py
 #: WORKSPACE reads too): ``default``, or the default workspace's id once ``ENGINEERING_WORKSPACE`` names it.
-ENGINEERING_WORKSPACE: Final = ENGINEERING_SCOPE
+def engineering_workspace() -> str:
+    """The current engineering scope (8.00.00: the request's or run's workspace)."""
+    return current_scope()
+
+
 #: The connections' rows in voc-agents (engineering/connectors/connections.py PARTITION and ROW_PREFIX).
-CONNECTIONS_PARTITION: Final = f'CONNECTIONS#{ENGINEERING_WORKSPACE}'
+def connections_partition() -> str:
+    return f'CONNECTIONS#{current_scope()}'
+
+
 CONNECTION_ROW_PREFIX: Final = 'CONNECTION#'
 #: (7.60.00) How many days before a fine-grained connection's token's expiry a start warns.
 TOKEN_START_WARN_DAYS: Final = 3
@@ -136,7 +144,7 @@ def revision_reader(table: Any) -> flow_expand.ReadRevision:
     from shared import agents_store as store
 
     def read(workflow_id: str, revision: int) -> Mapping[str, Any] | None:
-        found = store.get_revision(table, workflow_id, revision, workspace=runs_workspace())
+        found = store.get_revision(table, workflow_id, revision, workspace=engineering_runs_workspace())
         definition = None if found is None else found.get('definition')
         return definition if isinstance(definition, Mapping) else None
     return read
@@ -173,7 +181,7 @@ def stored_flow(workflow: Mapping[str, Any] | None,
 
 
 def connection_key(connection_id: str) -> dict[str, str]:
-    return {'pk': CONNECTIONS_PARTITION, 'sk': f'{CONNECTION_ROW_PREFIX}{connection_id}'}
+    return {'pk': connections_partition(), 'sk': f'{CONNECTION_ROW_PREFIX}{connection_id}'}
 
 
 def connection_row(table: Any, connection_id: str) -> dict[str, Any] | None:
@@ -419,7 +427,7 @@ def invoke_start(client: Any, function: str, request: Mapping[str, Any], *, run_
     expected: str = run_id or request['run_id']
     try:
         response = client.invoke(FunctionName=function, InvocationType='RequestResponse',
-                                 Payload=json.dumps(request).encode())
+                                 Payload=json.dumps(scoped_request(request)).encode())
     except (EndpointConnectionError, ConnectTimeoutError, ClientError):
         # (never connected, or the service refused the call: the start function did not run)
         logger.exception('engineering: the start function could not be reached')
@@ -454,7 +462,7 @@ def ask_start(client: Any, function: str, request: Mapping[str, Any], *, answers
     held by a create-only claim)."""
     try:
         response = client.invoke(FunctionName=function, InvocationType='RequestResponse',
-                                 Payload=json.dumps(dict(request)).encode())
+                                 Payload=json.dumps(scoped_request(request)).encode())
         payload = json.loads(response['Payload'].read() or b'{}')
     except (ClientError, BotoCoreError, ValueError, KeyError, OSError) as exc:
         logger.exception(f'engineering: {failed}')
@@ -559,7 +567,7 @@ def start_agent_run(table: Any, agent: Mapping[str, Any], workflow: Mapping[str,
         trigger=start.trigger, requested_by=start.requested_by, workflow_revision=flow.revision,
         trigger_detail=start.trigger_detail, counts_against_daily_cap=start.counts_against_daily_cap,
         daily_cap=start.daily_cap, extra_agent_sets=start.extra_agent_sets, run_fields=fields, run_id=run_id,
-        issue_claim=claim if start.claim else None, workspace=runs_workspace())
+        issue_claim=claim if start.claim else None, workspace=engineering_runs_workspace())
     run = store.start_run(table, agent, request, now=now)
     if run is None:
         return AgentRunStarted(None)
@@ -567,16 +575,16 @@ def start_agent_run(table: Any, agent: Mapping[str, Any], workflow: Mapping[str,
         store.claim_issue_if_free(table, claim)   # (a rerun keeps an earlier claim; a first run takes it)
     answer = invoke_start(client, function, payload)
     if answer.outcome in ('started', 'uncertain'):
-        store.mark_engineering_running(table, agent['agent_id'], run_id, workspace=runs_workspace())
+        store.mark_engineering_running(table, agent['agent_id'], run_id, workspace=engineering_runs_workspace())
         store.append_event(table, agent['agent_id'], run_id, 'decision',
                            f'Engineering run {engineering_run_id} started ({start.trigger})', now=now, role='system',
-                           workspace=runs_workspace())
+                           workspace=engineering_runs_workspace())
     else:
         reason = answer.message or _FAILED_START.get(answer.outcome, 'The engineering run was refused.')
         store.finish_run(table, agent['agent_id'], run_id, store.RUN_FAILED, now=now, error=reason,
-                         workspace=runs_workspace())
+                         workspace=engineering_runs_workspace())
         store.append_event(table, agent['agent_id'], run_id, 'decision', f'Engineering run not started: {reason}',
-                           now=now, role='system', workspace=runs_workspace())
+                           now=now, role='system', workspace=engineering_runs_workspace())
     return AgentRunStarted(run, answer)
 
 
@@ -596,10 +604,10 @@ def end_agent_run(table: Any, agent_id: str, run_id: str, status: str, *, now: A
         raise ValueError(f'not an engineering run end: {status}')
     error = None if status == 'done' else f'The engineering run ended {status}'
     if store.finish_run(table, agent_id, run_id, AGENT_RUN_ENDS[status], now=now, error=error,
-                        workspace=runs_workspace()) is None:
+                        workspace=engineering_runs_workspace()) is None:
         return False
     store.append_event(table, agent_id, run_id, 'decision', f'Engineering run {status}', now=now, role='system',
-                       workspace=runs_workspace())
+                       workspace=engineering_runs_workspace())
     return True
 
 

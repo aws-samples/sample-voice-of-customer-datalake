@@ -23,7 +23,7 @@ from typing import Any, Final
 
 from engineering.board.model import FINAL, OPEN, PERSON_PREFIX, Task
 from engineering.board.store import COORDINATOR, BoardError, BoardStore, slot_sk, spec_hash
-from engineering.connectors.identity import WORKSPACE
+from engineering.connectors.identity import current_ws
 from engineering.flow.assertion_record import Read, record_assertions
 from engineering.flow.conductor import Flow, FlowError, Plan
 from engineering.flow.ledger import FINAL_GO_ROLE, GATE_RUNNER_ROLE, ReadRecord, checked_go, newest_record
@@ -74,8 +74,8 @@ def _judges_the_checked_patch(tasks: Sequence[Task], run_id: str, step: str, spe
     if not patch:
         return
     mine = [task for task in tasks if task.flow_step == step]
-    checked = checked_go(mine, WORKSPACE, run_id, read) if read is not None else None
-    newest = newest_record(mine, WORKSPACE, run_id, GATE_RUNNER_ROLE)
+    checked = checked_go(mine, current_ws(), run_id, read) if read is not None else None
+    newest = newest_record(mine, current_ws(), run_id, GATE_RUNNER_ROLE)
     named = json.loads(newest[0].spec).get('patch') if newest is not None else None
     if checked is None or named != patch:
         raise BoardError('invalid', "a final go judges the patch the gate runner's checks passed on: post it once the "
@@ -128,7 +128,7 @@ class FlowGuard:
         """The run's copy of its flow (None: started without one); a copy the conductor cannot follow is the run's
         record broken: a conflict."""
         try:
-            return self.record.flow(WORKSPACE, run_id)
+            return self.record.flow(current_ws(), run_id)
         except FlowError as exc:
             raise BoardError('conflict', f'the run\'s copy of its flow cannot be followed: {exc}') from exc
 
@@ -138,8 +138,8 @@ class FlowGuard:
         flow = self._flow(run_id)
         if flow is None:
             return None
-        listed = self.store.tasks(WORKSPACE, run_id) if tasks is None else tasks
-        return self.record.plan_of(flow, WORKSPACE, run_id, listed, self.store.meta(WORKSPACE, run_id),
+        listed = self.store.tasks(current_ws(), run_id) if tasks is None else tasks
+        return self.record.plan_of(flow, current_ws(), run_id, listed, self.store.meta(current_ws(), run_id),
                                    read=self.read, reviews=self.reviews)
 
     def post_fields(self, run_id: str, body: Mapping[str, Any], *, role: str, poster: str, spec: Mapping[str, Any],
@@ -157,8 +157,8 @@ class FlowGuard:
             if step or shard:
                 raise BoardError('invalid', NO_FLOW)
             return PostFields()
-        tasks = self.store.tasks(WORKSPACE, run_id)
-        plan = self.record.plan_of(flow, WORKSPACE, run_id, tasks, self.store.meta(WORKSPACE, run_id),
+        tasks = self.store.tasks(current_ws(), run_id)
+        plan = self.record.plan_of(flow, current_ws(), run_id, tasks, self.store.meta(current_ws(), run_id),
                                    read=self.read, reviews=self.reviews)
         if not step and person and not shard:
             return PostFields()
@@ -206,7 +206,7 @@ class FlowGuard:
         most = plan.flow.steps[task.flow_step].params.get('max_parallel')
         if type(most) is not int:
             return
-        at_work = sum(1 for other in self.store.tasks(WORKSPACE, run_id)
+        at_work = sum(1 for other in self.store.tasks(current_ws(), run_id)
                       if other.flow_step == task.flow_step and other.task_id != task.task_id and other.state not in FINAL
                       and (other.state != OPEN or (bool(other.launched_agent)
                                                     and other.launched_attempt == other.attempt)))
@@ -218,21 +218,21 @@ class FlowGuard:
         """The ``flow`` op: the plan as data for the run coordinator; each step it passed as not yet run is recorded
         (once, create-only) on the way. The run's tasks are listed once (7.608.00), so every record is paired with the
         tasks its plan was read from."""
-        tasks = self.store.tasks(WORKSPACE, run_id)
+        tasks = self.store.tasks(current_ws(), run_id)
         plan = self.plan(run_id, tasks)
         if plan is None:
             return {'flow': None, 'note': NO_FLOW}
         at = self.store.now().isoformat()
-        self.record.mark_not_yet_run(WORKSPACE, run_id, plan, actor=actor, at=at)
+        self.record.mark_not_yet_run(current_ws(), run_id, plan, actor=actor, at=at)
         if self.read is not None:   # (the verdicts read from their records, kept for the readers without them)
-            self.record.record_verdicts(WORKSPACE, run_id, plan, tasks, actor=actor, at=at)
+            self.record.record_verdicts(current_ws(), run_id, plan, tasks, actor=actor, at=at)
         if self.outputs is not None:   # (7.608.00: the plan checks' rounds read from their reviews, kept likewise;
             # paired with the very task list the plan read them from, never a second listing)
-            self.record.record_plan_rounds(WORKSPACE, run_id, plan, tasks, actor=actor, at=at)
+            self.record.record_plan_rounds(current_ws(), run_id, plan, tasks, actor=actor, at=at)
         if self.outputs is not None:   # (7.51.00: each done step's assertions, recorded once at its attempt)
-            record_assertions(self.store.client, self.store.table, WORKSPACE, run_id, plan,
-                              tasks, self.record.rows(WORKSPACE, run_id),
-                              self.store.meta(WORKSPACE, run_id), self.record.definition(WORKSPACE, run_id),
+            record_assertions(self.store.client, self.store.table, current_ws(), run_id, plan,
+                              tasks, self.record.rows(current_ws(), run_id),
+                              self.store.meta(current_ws(), run_id), self.record.definition(current_ws(), run_id),
                               self.outputs, actor=actor, at=at)
         return {'flow': plan.view()}
 
@@ -241,7 +241,7 @@ class FlowGuard:
         closes) or ``{step, action: fan_out, shards}`` (a map's shards: repository paths, each once, at most its
         ``shard_cap``), recorded create-only; the plan after it is answered."""
         step, action = _step_text(body, 'step'), body.get('action')
-        tasks = self.store.tasks(WORKSPACE, run_id)   # (the plan's read, which a board's close is held to)
+        tasks = self.store.tasks(current_ws(), run_id)   # (the plan's read, which a board's close is held to)
         plan = self.plan(run_id, tasks)
         if plan is None:
             raise BoardError('conflict', NO_FLOW)
@@ -252,9 +252,9 @@ class FlowGuard:
                 raise BoardError('conflict', refusal)
             if plan.flow.steps[step].type == 'board':
                 # Held in its own write to the tasks this plan read for it, all ended: a post since refuses it.
-                recorded = self.record.close(WORKSPACE, run_id, step, read=tasks, actor=actor, at=at)
+                recorded = self.record.close(current_ws(), run_id, step, read=tasks, actor=actor, at=at)
             else:
-                recorded = self.record.record(WORKSPACE, run_id, step, DONE, actor=actor, at=at)
+                recorded = self.record.record(current_ws(), run_id, step, DONE, actor=actor, at=at)
         elif action == 'fan_out':
             raw = body.get('shards')
             if not isinstance(raw, list) or not all(isinstance(shard, str) for shard in raw):
@@ -266,7 +266,7 @@ class FlowGuard:
             if refusal is not None:
                 raise BoardError('conflict', refusal)
             shards, added = self._with_packaged(run_id, plan, step, shards)
-            recorded = self.record.record(WORKSPACE, run_id, step, FAN_OUT, actor=actor, at=at, shards=shards,
+            recorded = self.record.record(current_ws(), run_id, step, FAN_OUT, actor=actor, at=at, shards=shards,
                                           extra={ADDED: json.dumps(added)} if added else None)
             after = self.plan(run_id)
             return {'step': step, 'recorded': recorded, 'shards': shards, 'added': added,

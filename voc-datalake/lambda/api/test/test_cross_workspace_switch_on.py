@@ -683,34 +683,6 @@ def resolving_with_the_seam_on() -> frozenset[tuple[str, str]]:
     return frozenset((reaching | taken) - WORKSPACE_SCOPED)
 
 
-def test_the_engineering_refusal_hides_exactly_the_routes_the_scan_reaches_it_from():
-    """With the seam followed, the scan without shared/engineering_workspace.py ``refuse_if_not_moved`` among the
-    refusals only (cross_workspace_closure.py ``REFUSALS_ONLY``) counts exactly agents_handler.py's routes the scan
-    reaches the app-wide middleware from and nothing else as acting in the workspace: 48 of the 84 it refuses (the
-    other 36 are in routers the scan does not follow it into), none of another file (the 6 plans routes resolve the
-    workspace themselves since 8.00.00). So the entry hides those routes and no other (each held by its own table's
-    check: test_cross_workspace_switch_on_reasons.py)."""
-    reaching, followed = _reaching(), _reaching(without=('shared.engineering_workspace', 'refuse_if_not_moved'))
-    guarded = {key for key in (*NOT_YET_SWITCHED, *NOT_BUILT) if key[0] == 'agents_handler.py'}
-    assert len(guarded) == 48
-    assert sorted(followed - reaching) == sorted(guarded)
-    assert reaching <= followed
-
-
-def test_the_engineering_gate_hides_exactly_the_engineering_routes_from_the_scan():
-    """With the seam followed, the scan following cross_workspace_closure.py ``SCOPED_ONLY``'s engineering gate after
-    all counts exactly the 90 engineering routes of NOT_YET_SWITCHED (7.615.00: and the Kiro key's 4; 7.616.00: the
-    judgement seats' Fable setting's 2) as acting in the
-    workspace, and nothing else: so
-    the entry hides those routes and no other (with the scope unset, as in every native deployment and this suite's
-    worlds, each held by test_cross_workspace_switch_on_reasons.py's NOT_YET_SWITCHED check)."""
-    reaching, followed = _reaching(), _reaching(without=('shared.engineering_gate', 'require_engineering_admin'))
-    engineering = {key for key in NOT_YET_SWITCHED if key[0] != 'feature_requests_routes.py'}
-    assert len(engineering) == 90
-    assert sorted(followed - reaching) == sorted(engineering)
-    assert reaching <= followed
-
-
 def test_the_projects_api_refuses_no_route_by_name_in_a_workspace():
     """Every included router's route counts as switched because the middleware threads it; one it refuses
     ``not_per_workspace_yet`` (``NOT_YET``) would be miscounted, so it must be empty, or this read must leave it out."""
@@ -748,9 +720,10 @@ def test_every_other_switch_on_entry_names_a_reason_and_each_not_built_one_its_s
     for table in (NOT_YET_SWITCHED, BY_DESIGN_SWITCHED, NOT_BUILT):
         assert all(isinstance(reason, str) and len(reason) > 20 for reason in table.values())
     assert [key for key, reason in NOT_BUILT.items() if not re.search(r'\([^)]*\w[^)]*\)', reason)] == []
-    assert set(CASES_TO_WRITE.values()) <= {'S1', 'S2', 'S3'}
-    assert {file for file, _ in CASES_TO_WRITE} & {file for file, _ in SWITCHED_CASES} == set(), (
-        'a file is either written (every route in SWITCHED_CASES) or still to write')
+    assert set(CASES_TO_WRITE.values()) <= {'S1', 'S2', 'S3', 'W4'}
+    # (W4, 8.00.00: the engineering routes share agents_handler.py with the general agents' written cases)
+    assert {key[0] for key, written in CASES_TO_WRITE.items() if written != 'W4'} & {
+        file for file, _ in SWITCHED_CASES} == set(), 'a file is either written (every route in SWITCHED_CASES) or still to write'
 
 
 def test_every_switched_case_names_every_id_its_request_carries():

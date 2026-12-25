@@ -42,7 +42,7 @@ from typing import Any, Final, Literal
 
 from botocore.exceptions import ClientError
 
-from engineering.connectors.identity import WORKSPACE
+from engineering.connectors.identity import current_ws
 from engineering.runtime.interface import MICRO_CREDITS, MICRO_PER_CREDIT
 from shared.aws import is_conditional_check_failure
 from shared.dynamo_paging import iter_query
@@ -79,7 +79,7 @@ def month_of(at: datetime) -> str:
 def ledger_pk(month: str) -> str:
     if not MONTH.fullmatch(month):
         raise ValueError('a month is YYYY-MM')
-    return f'WS#{WORKSPACE}#SPEND#{month}'
+    return f'WS#{current_ws()}#SPEND#{month}'
 
 
 def _part(value: str) -> str:
@@ -231,7 +231,7 @@ def alerts_pk(month: str) -> str:
     """The month's budget alerts: a partition of their own, which only the supervisor's role may write (the ledger's
     other writers can never make, and so mute, an alert)."""
     ledger_pk(month)   # (the same month rule)
-    return f'WS#{WORKSPACE}#BUDGET#{month}'
+    return f'WS#{current_ws()}#BUDGET#{month}'
 
 
 def _alert_key(month: str, flow: str, budget: Decimal, level: int) -> dict[str, str]:

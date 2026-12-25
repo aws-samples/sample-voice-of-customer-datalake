@@ -30,7 +30,7 @@ from typing import Any, Final
 
 from engineering.board.model import FINAL, NEEDS_HUMAN, OPEN
 from engineering.board.store import BoardError, BoardStore
-from engineering.connectors.identity import WORKSPACE
+from engineering.connectors.identity import current_ws
 from engineering.runtime.interface import RuntimeRefused, check_id, check_run_id
 from engineering.runtime.runs import ENDED, RunNotActive, RunStore
 from engineering.runtime.sessions import SessionStore
@@ -146,7 +146,7 @@ def check(request: SignalRequest, runs: RunStore, board: BoardStore, sessions: S
     if sessions.get(request.run_id, request.agent_id) is None:
         raise RuntimeRefused(f'no agent {request.agent_id} in run {request.run_id}')
     try:
-        task = board.task(WORKSPACE, request.run_id, request.task_id)
+        task = board.task(current_ws(), request.run_id, request.task_id)
     except BoardError as missing:
         raise RuntimeRefused(f'no task {request.task_id} in run {request.run_id}') from missing
     if (task.lease_agent, task.lease_epoch) != (request.agent_id, request.attempt) or task.state == OPEN:

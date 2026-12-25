@@ -64,7 +64,7 @@ from engineering.connectors.hosts import (
     Unavailable,
     WriteClaim,
 )
-from engineering.connectors.identity import WORKSPACE
+from engineering.connectors.identity import current_ws
 from engineering.connectors.patches import AUTHOR
 from engineering.flow.ledger import go_tree, read_gate_record
 from engineering.quality_gate.record import GateRecord
@@ -97,7 +97,7 @@ class RunRecords:
 
     def _row(self, run_id: str, sk: str) -> dict[str, Any] | None:
         try:
-            return get_row(self._client, self._table, {'pk': {'S': run_pk(WORKSPACE, run_id)}, 'sk': {'S': sk}})
+            return get_row(self._client, self._table, {'pk': {'S': run_pk(current_ws(), run_id)}, 'sk': {'S': sk}})
         except (ClientError, BotoCoreError) as exc:
             raise Unavailable(_UNREADABLE) from exc
 
@@ -142,10 +142,10 @@ class RunRecords:
         """The tree the run's GO stands for ('' for none): the GO ledger's own rule (``flow/ledger.py`` ``go_tree``:
         the newest ended final go's GO, after the newest ended gate runner's GO on the same tree)."""
         try:
-            rows = run_rows(self._client, self._table, WORKSPACE, run_id, 'TASK#')
+            rows = run_rows(self._client, self._table, current_ws(), run_id, 'TASK#')
         except (ClientError, BotoCoreError) as exc:
             raise Unavailable(_UNREADABLE) from exc
-        decided = go_tree(map(Task.from_item, rows), WORKSPACE, run_id, self._record)
+        decided = go_tree(map(Task.from_item, rows), current_ws(), run_id, self._record)
         return '' if decided is None else decided[1]
 
     def _record(self, key: str) -> GateRecord | None:
@@ -184,7 +184,7 @@ class WriteClaims(WritesPartition):
     is answered with it. The run's pull request row (``record_pull_request``) has the same attributes."""
 
     def _key(self, run_id: str, key: str) -> dict[str, Any]:
-        return {'pk': {'S': writes_pk(WORKSPACE, run_id)}, 'sk': {'S': f'{WRITE_PREFIX}{key}'}}
+        return {'pk': {'S': writes_pk(current_ws(), run_id)}, 'sk': {'S': f'{WRITE_PREFIX}{key}'}}
 
     def claim(self, run_id: str, key: str, operation: str, stale_after: int | None = None) -> WriteClaim | None:
         now = int(self._clock())
@@ -253,7 +253,7 @@ class WriteClaims(WritesPartition):
         that the row is still what was read (none, or its exact ``result``), tried again when it moved meanwhile
         (``PULL_REQUEST_TRIES``). ``at`` is when it was first recorded, ``closed_at`` when last written. A claim row's
         attributes only (``op``, ``at``, ``closed_at``, ``result``)."""
-        key = {'pk': {'S': writes_pk(WORKSPACE, run_id)}, 'sk': {'S': PULL_REQUEST_SK}}
+        key = {'pk': {'S': writes_pk(current_ws(), run_id)}, 'sk': {'S': PULL_REQUEST_SK}}
         for _ in range(PULL_REQUEST_TRIES):
             item = self._pull_request_row(key)
             earlier = '' if item is None else string_attr(item, 'result')
@@ -272,7 +272,7 @@ class WriteClaims(WritesPartition):
         else its newest done write claim, only when it is ``repository``'s own; ``Unavailable`` when it cannot be
         read."""
         try:
-            return run_pull_request(self._client, self._table, WORKSPACE, run_id, repository)
+            return run_pull_request(self._client, self._table, current_ws(), run_id, repository)
         except (ClientError, BotoCoreError) as exc:
             raise Unavailable(_UNREADABLE) from exc
 
@@ -325,7 +325,7 @@ class DocsClaims(WriteClaims):
     version)."""
 
     def _key(self, run_id: str, key: str) -> dict[str, Any]:
-        return {'pk': {'S': docs_pk(WORKSPACE, run_id)}, 'sk': {'S': f'{WRITE_PREFIX}{key}'}}
+        return {'pk': {'S': docs_pk(current_ws(), run_id)}, 'sk': {'S': f'{WRITE_PREFIX}{key}'}}
 
 
 class ApprovedDocsRecords:
@@ -350,10 +350,10 @@ class ApprovedDocsRecords:
             raise Unavailable('The approved docs could not be read; retry.') from exc
 
     def approved(self, connection_id: str, kind: str) -> Any:
-        return self._read(lambda: self._docs.approved(WORKSPACE, connection_id, kind))
+        return self._read(lambda: self._docs.approved(current_ws(), connection_id, kind))
 
     def accepted_tenets(self, connection_id: str) -> dict[str, object] | None:
-        found = self._read(lambda: self._docs.tenets.accepted(WORKSPACE, connection_id))
+        found = self._read(lambda: self._docs.tenets.accepted(current_ws(), connection_id))
         if found is None:
             return None
         record = found.version.record

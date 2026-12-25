@@ -32,7 +32,7 @@ from typing import Final
 from botocore.exceptions import BotoCoreError, ClientError
 
 from engineering.connectors.hosts import FILE_MODES, BundleContents, Commit, FileChange, Submission, Unavailable
-from engineering.connectors.identity import WORKSPACE
+from engineering.connectors.identity import current_ws
 from engineering.connectors.write_policy import WriteRefused
 from engineering.runtime.outputs import MAX_SUBMITTED_PATCH_BYTES, is_submitted_patch
 from engineering.workspace.layout import parse_agent_key
@@ -436,12 +436,12 @@ class WorkspacePatches:
                    submission.agent_id.startswith(f'{COMMITTER}-')
                    and is_submitted_patch(submission.key, submission.run_id, submission.run.commit)))
                and (key.ws, key.run_id, key.kind, key.sha) == (
-                   WORKSPACE, submission.run_id, 'patches', submission.run.commit)
+                   current_ws(), submission.run_id, 'patches', submission.run.commit)
                and key.name.endswith('.diff') and not key.name.startswith('checkpoint-'))
         if not own:
             raise PatchRefused("An agent pushes only a patch it submitted itself, or the committer a fixer's or "
                                "builder's, on the run's commit "
-                               f'(ws/{WORKSPACE}/runs/<run>/<agent>/commits/<commit>/_patches/...).')
+                               f'(ws/{current_ws()}/runs/<run>/<agent>/commits/<commit>/_patches/...).')
         try:
             patch = self._workspace.read_bytes(submission.key, MAX_PATCH_BYTES)
         except ObjectTooLarge:

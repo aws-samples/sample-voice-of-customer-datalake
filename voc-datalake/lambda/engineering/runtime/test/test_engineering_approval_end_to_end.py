@@ -15,7 +15,7 @@ import boto3
 import pytest
 
 from engineering.board.store import BoardStore
-from engineering.connectors.identity import WORKSPACE
+from engineering.connectors.identity import DEFAULT_WORKSPACE as WORKSPACE
 from engineering.flow.record import flow_item
 from engineering.flow.test.fixtures import TEMPLATES
 from engineering.knowledge.notes import Note

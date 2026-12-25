@@ -27,7 +27,7 @@ from engineering.board.test.table import TABLE, create_table
 from engineering.connectors import connections, credentials, handler
 from engineering.connectors.attestations import POINTS
 from engineering.connectors.broker import NOT_ATTESTED, OTHER_REPOSITORY
-from engineering.connectors.connections import LOG_PREFIX, PARTITION
+from engineering.connectors.connections import LOG_PREFIX, partition
 from engineering.connectors.github import GitHubHost
 from engineering.connectors.gitlab import GitLabHost
 from engineering.connectors.gitlab_api import check_token
@@ -115,7 +115,7 @@ def test_an_administrator_adds_lists_changes_and_removes_a_connection(lambda_con
     assert env.ssm.describe_parameters()['Parameters'] == []
     actions = [row['action'] for row in env.agents.query(
         KeyConditionExpression='pk = :pk AND begins_with(sk, :log)',
-        ExpressionAttributeValues={':pk': PARTITION, ':log': LOG_PREFIX})['Items']]
+        ExpressionAttributeValues={':pk': partition(), ':log': LOG_PREFIX})['Items']]
     assert sorted(actions) == ['created', 'removed', 'updated']
 
 
@@ -340,7 +340,7 @@ def test_a_change_and_a_removal_record_the_administrators_reason(lambda_context:
     assert _call(lambda_context, 'DELETE', connection_path(), body={'reason': 'Repository archived'}) == (
         200, {'removed': True})
     audits = env.agents.query(KeyConditionExpression='pk = :pk AND begins_with(sk, :log)',
-                              ExpressionAttributeValues={':pk': PARTITION, ':log': LOG_PREFIX})['Items']
+                              ExpressionAttributeValues={':pk': partition(), ':log': LOG_PREFIX})['Items']
     assert sorted((row['action'], row['reason']) for row in audits) == [
         ('created', 'New App for the team'), ('removed', 'Repository archived')]
 
@@ -356,14 +356,14 @@ def attest_body(**change: Any) -> dict[str, Any]:
     """Every point, for the connection as the page shows it now (its repository and version; the first ones when
     there is none), with ``change``."""
     row = boto3.resource('dynamodb', region_name='us-east-1').Table(AGENTS_TABLE_NAME).get_item(
-        Key={'pk': PARTITION, 'sk': 'CONNECTION#refunds'}).get('Item') or {}
+        Key={'pk': partition(), 'sk': 'CONNECTION#refunds'}).get('Item') or {}
     return {'points': list(POINTS), 'repository': row.get('repository', f'{OWNER}/{REPOSITORY}'),
             'version': int(str(row.get('version', 1))), **change}
 
 
 def audit_actions(env: Env) -> list[tuple[str, str]]:
     rows = env.agents.query(KeyConditionExpression='pk = :pk AND begins_with(sk, :log)',
-                            ExpressionAttributeValues={':pk': PARTITION, ':log': LOG_PREFIX})['Items']
+                            ExpressionAttributeValues={':pk': partition(), ':log': LOG_PREFIX})['Items']
     return sorted((row['action'], row.get('reason', '')) for row in rows)
 
 

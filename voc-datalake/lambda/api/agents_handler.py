@@ -148,7 +148,6 @@ from shared import (
 )
 from shared import agents_store as store
 from shared import engineering_agent_runs as eng_runs
-from shared.agent_runs_scope import runs_in_scope, runs_workspace
 from shared.agents_gate import FAILED_WORKSPACE, require_agents_admin
 from shared.agents_store import require_agents_table as _agents_table
 from shared.api import api_handler, create_api_resolver, validate_int
@@ -159,7 +158,8 @@ from shared.engineering_agent_runs import start_client as _start_client
 from shared.engineering_agents import engineering_agents_on
 from shared.engineering_agents import require_engineering_on as _engineering_on
 from shared.engineering_gate import require_engineering_admin
-from shared.engineering_workspace import engineering_scope, refuse_engineering_not_moved
+from shared.engineering_runs_scope import engineering_runs_in_scope, engineering_runs_workspace
+from shared.engineering_workspace import engineering_scope, engineering_scope_middleware
 from shared.exceptions import (
     ApiError,
     AuthorizationError,
@@ -202,9 +202,9 @@ MAX_RUNS_PAGE = 50
 MAX_EVENTS_PAGE = 200
 
 app = create_api_resolver()
-# 3g3-c: with the projects seam on, an engineering route not per workspace yet refuses a request naming a workspace
-# (409 not_per_workspace_yet) before it runs (shared/engineering_workspace.py).
-app.use(middlewares=[refuse_engineering_not_moved])
+# 8.00.00 (W4): with the projects seam on, a request naming a workspace runs in that workspace's engineering scope,
+# once resolved (shared/engineering_workspace.py): every workspace's engineering agents are its own.
+app.use(middlewares=[engineering_scope_middleware])
 
 
 # --------------------------------------------------------------------------
@@ -238,48 +238,47 @@ def _require_run_permission(caller: Caller, context: WorkspaceContext | None = N
 # unknown or deleting workspace; a platform admin enters only as a member, ``elevate=False``, as the plan approval
 # does) and act on that workspace's own rows (shared/agents_store.py ``workspace=``): any member reads, its admins
 # acting for themselves write (shared/agents_gate.py ``require_agents_admin``). A request that names none keeps the
-# deployment's rows and rules, as before. The engineering routes (/agents/engineering/*) read no header: the
-# engineering agents stay the deployment's (3g3-c), and build the deployment's PRDs only (``_require_deployment_prd``).
+# deployment's rows and rules, as before. Since 8.00.00 (W4) the engineering agents are each workspace's own too: the
+# engineering scope is the request's (shared/engineering_workspace.py ``engineering_scope_middleware``), and a run
+# builds a PRD of its own scope's projects only (``_require_prd_project``).
 # --------------------------------------------------------------------------
 
 ENGINEERING_NOT_IN_WORKSPACE: Final = ("an engineering agent or flow is the deployment's: set it up on the Agents page "
                                        'outside a workspace')
-#: A feature agent's PRD run once the engineering agents are default's (3g3-c slice 3; a follow-up opens it).
-PRD_RUNS_NOT_IN_DEFAULT_YET: Final = ('a run on a PRD is not open in the default workspace yet: run the agent on an '
-                                      'issue, or wait for a later release')
 #: The same once the engineering agents are default's (3g3-c slice 3a: the step 7 deploy).
 ENGINEERING_ONLY_IN_DEFAULT: Final = ("an engineering agent or flow is the default workspace's: set it up on the "
                                       'Agents page there')
 
 
 def _engineering_here(context: WorkspaceContext | None) -> bool:
-    """Whether the request's scope is the engineering agents' (3g3-c slice 3a, shared/agent_runs_scope.py
-    ``runs_workspace``): the deployment's while their scope is ``default``, default's workspace once it is its id."""
-    return runs_in_scope(context.ws if context is not None else None)
+    """Whether the request's scope is the current engineering scope (shared/engineering_runs_scope.py ``engineering_runs_workspace``):
+    always inside a workspace (8.00.00, W4: the middleware entered its scope); with none named, the deployment's own
+    scope unless the migration moved it into default (then the request must name default)."""
+    return engineering_runs_in_scope(context.ws if context is not None else None)
 
 
 def _engineering_elsewhere() -> str:
     """Why an engineering agent or flow is refused where it is not ``_engineering_here``."""
-    return ENGINEERING_NOT_IN_WORKSPACE if runs_workspace() is None else ENGINEERING_ONLY_IN_DEFAULT
+    return ENGINEERING_NOT_IN_WORKSPACE if engineering_runs_workspace() is None else ENGINEERING_ONLY_IN_DEFAULT
 
 
 def _engineering_agent(agent_id: str) -> dict:
-    """An engineering agent's row, read in the engineering agents' scope (``runs_workspace``), whatever the request
+    """An engineering agent's row, read in the current engineering scope (``engineering_runs_workspace``), whatever the request
     names; 404 as ``_stored_agent`` (a malformed id, none, or an archived one)."""
     if not store.is_agent_id(agent_id):
         raise NotFoundError(AGENT_NOT_FOUND)
-    agent = store.get_agent(_agents_table(), agent_id, workspace=runs_workspace())
+    agent = store.get_agent(_agents_table(), agent_id, workspace=engineering_runs_workspace())
     if agent is None or agent.get('status') == store.AGENT_STATUS_ARCHIVED:
         raise NotFoundError(AGENT_NOT_FOUND)
     return agent
 
 
 def _engineering_workflow(workflow_id: object) -> dict | None:
-    """An engineering agent's workflow, read in the engineering agents' scope (``runs_workspace``), whatever the
+    """An engineering agent's workflow, read in the current engineering scope (``engineering_runs_workspace``), whatever the
     request names: their flows are M2's copies in default once the scope is its id. None as ``_find_workflow``."""
     if not store.is_workflow_id(workflow_id):
         return None
-    workflow = store.get_workflow(_agents_table(), str(workflow_id), workspace=runs_workspace())
+    workflow = store.get_workflow(_agents_table(), str(workflow_id), workspace=engineering_runs_workspace())
     return None if workflow is None or store.is_archived_workflow(workflow) else workflow
 
 
@@ -820,33 +819,29 @@ def _run_prd(body: Mapping[str, Any]) -> dict[str, str] | None:
 
 #: A PRD whose project is not one of the deployment's (7.80.00): none, being deleted, or a workspace's. One answer for
 #: all three, so it never tells a workspace's project from no project.
-PRD_PROJECT_NOT_FOUND: Final = "No such project: an engineering agent builds a PRD of the deployment's own projects"
+PRD_PROJECT_NOT_FOUND: Final = 'No such project: an engineering agent builds a PRD of its own workspace\'s projects'
 
 
 #: The deployment names no projects table, so a PRD cannot be checked (a misconfigured stack: never a pass).
 PRD_CHECK_UNCONFIGURED: Final = 'a PRD cannot be checked here: the deployment names no projects table'
 
 
-def _require_deployment_prd(prd: Mapping[str, str]) -> None:
-    """404 unless the PRD's project is one of the deployment's (7.80.00, 3g3-a: shared/project_writes.py
-    ``deployment_project_live``, its ``PROJECT#{id}`` ``META``). The engineering agents are the deployment's and a
-    run's goal names the PRD by its ids alone, so a workspace's project (its rows are ``WS#{ws}#PROJECT#{id}``, never
-    this key) is refused here, Run now's and a run request's alike, before anything is asked or started. The company
-    persona library's container is never a project."""
+def _require_prd_project(prd: Mapping[str, str]) -> None:
+    """404 unless the PRD's project stands in the run's own scope (8.00.00, W4: shared/engineering_prd.py
+    ``prd_project_live``): the deployment's ``PROJECT#{id}`` ``META`` for a run naming no workspace, the workspace's
+    own ``WS#{ws}#PROJECT#{id}`` inside one (``runs_workspace``, the request's resolved workspace). A run's goal names
+    the PRD by its ids alone, so another scope's project is refused here, Run now's and a run request's alike, before
+    anything is asked or started (D8). The company persona library's container is never a project."""
     from shared.company_personas import is_company_container
-    from shared.project_writes import deployment_project_live
+    from shared.engineering_prd import prd_project_live
 
-    if runs_workspace() is not None:
-        # 3g3-c slice 3: in default the PRD's project is default's, and this check reads the deployment's (whose
-        # original would let a run start on a stale copy until M4's cleanup): refused until a follow-up reads it there.
-        raise ConflictError(PRD_RUNS_NOT_IN_DEFAULT_YET)
     project_id = prd['project_id']
     if is_company_container(project_id):
         raise NotFoundError(PRD_PROJECT_NOT_FOUND)
-    table = get_projects_table()   # (the deployment's project, by design: counted in test_ws_raw_access.py)
+    table = get_projects_table()   # (the run's own scope's project: shared/engineering_prd.py)
     if table is None:
         raise ConfigurationError(PRD_CHECK_UNCONFIGURED)
-    if not deployment_project_live(table, project_id):
+    if not prd_project_live(table, project_id, workspace=engineering_runs_workspace()):
         raise NotFoundError(PRD_PROJECT_NOT_FOUND)
 
 
@@ -891,7 +886,7 @@ def _run_engineering_agent(table: Any, agent: dict, caller: Caller, body: Mappin
     repository, stage = str(row.get('repository', '')), _issue_stage(agent)
     sentence = _engineering_sentence(settings, repository, issue, prd, stage)
     if prd is not None:
-        _require_deployment_prd(prd)
+        _require_prd_project(prd)
     started = eng_runs.start_agent_run(
         table, agent, _engineering_workflow(agent.get('workflow_id')), row,
         eng_runs.AgentStart(trigger=store.TRIGGER_MANUAL, requested_by=caller.subject, actor=caller.subject,
@@ -910,7 +905,7 @@ def _run_engineering_agent(table: Any, agent: dict, caller: Caller, body: Mappin
                            'the run monitor before you start another', 'run_id': run['engineering_run_id']})
     if answer.outcome != 'started':
         raise _start_failure(answer)
-    current = store.get_run(table, agent['agent_id'], run['run_id'], workspace=runs_workspace()) or run
+    current = store.get_run(table, agent['agent_id'], run['run_id'], workspace=engineering_runs_workspace()) or run
     return _json(202, {'run': store.run_view(current)})
 
 
@@ -2226,7 +2221,7 @@ def _requested(act: Any) -> Any:
 
 def _automation(agent_id: object) -> dict:
     """An enabled, set-up engineering automation (404 for anything else: what a request may name)."""
-    agent = (store.get_agent(_agents_table(), str(agent_id), workspace=runs_workspace())
+    agent = (store.get_agent(_agents_table(), str(agent_id), workspace=engineering_runs_workspace())
              if store.is_agent_id(agent_id) else None)
     if (agent is None or agent.get('status') == store.AGENT_STATUS_ARCHIVED or not store.is_engineering_agent(agent)
             or not agent.get('enabled')):
@@ -2255,7 +2250,7 @@ def _request_body(body: Mapping[str, Any]) -> tuple[dict, dict[str, Any], str]:
     issue, prd = _start_issue(run_now), _run_prd(run_now)
     _engineering_sentence(agent.get('engineering') or {}, '', issue, prd, _issue_stage(agent))   # (its own 400s)
     if prd is not None:
-        _require_deployment_prd(prd)   # (its 404: a request names one of the deployment's PRDs, as Run now does)
+        _require_prd_project(prd)   # (its 404: a request names a PRD of its own scope, as Run now does)
     return agent, {**({'issue': issue} if issue is not None else {}), **({'prd': prd} if prd else {})}, note.strip()
 
 
@@ -2275,7 +2270,7 @@ def list_engineering_requestable_automations():
     may name (the MCP tool engineering_run_request without an agent, or an administrator)."""
     _run_requests('run_request')
     table = _agents_table()
-    agents = [agent for agent in store.list_agents(table, workspace=runs_workspace())
+    agents = [agent for agent in store.list_agents(table, workspace=engineering_runs_workspace())
               if store.is_engineering_agent(agent) and agent.get('enabled')
               and agent.get('status') != store.AGENT_STATUS_ARCHIVED]
     agents.sort(key=agent_seed.list_order)

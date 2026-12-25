@@ -14,10 +14,10 @@ from botocore.exceptions import ClientError, EndpointConnectionError
 from engineering.readiness import ReadFailed
 from engineering.readiness_aws import (
     ISSUES_WATERMARK_PREFIX,
-    PROBE_KEY,
     SESSIONS_QUOTA_CODE,
     AwsReadinessPorts,
     agent_subject,
+    probe_key,
     settings_from_environment,
     template_subject,
 )
@@ -155,7 +155,7 @@ def test_the_models_reads_keep_each_agreement_status_without_another_call() -> N
 def test_the_probe_passes_when_the_bucket_refuses_a_put_without_if_none_match() -> None:
     s3 = S3([refused('PreconditionFailed'), refused('AccessDenied')])
     assert ports(s3=s3).probe_storage() is True
-    assert [put['Key'] for put in s3.puts] == [PROBE_KEY, PROBE_KEY]
+    assert [put['Key'] for put in s3.puts] == [probe_key(), probe_key()]
     assert s3.puts[0]['IfNoneMatch'] == '*'
     assert 'IfNoneMatch' not in s3.puts[1]
     # The first probe of a deployment writes the object; the bucket still refuses the second put.

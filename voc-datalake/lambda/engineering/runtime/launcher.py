@@ -24,7 +24,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any, Final, NoReturn
 
-from engineering.connectors.identity import WORKSPACE
+from engineering.connectors.identity import current_ws
 from engineering.runtime.interface import (
     MAX_SESSION_NAME,
     ROLES,
@@ -110,7 +110,7 @@ class Launcher:
         answer = self._sts.assume_role(
             RoleArn=self._roles[role], RoleSessionName=session_name(run_id, agent_index(agent_id, role)),
             DurationSeconds=SESSION_SECONDS,
-            Tags=[{'Key': 'ws', 'Value': WORKSPACE}, {'Key': 'run', 'Value': run_id},
+            Tags=[{'Key': 'ws', 'Value': current_ws()}, {'Key': 'run', 'Value': run_id},
                   {'Key': 'agent', 'Value': agent_id}, {'Key': 'connection', 'Value': check_id('connection', connection)}],
             **policy)
         credentials = answer['Credentials']

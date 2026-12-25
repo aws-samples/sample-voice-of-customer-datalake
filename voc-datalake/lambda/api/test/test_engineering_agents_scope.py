@@ -15,7 +15,7 @@ from botocore.exceptions import ClientError
 
 import agents_handler
 from agents.heartbeat import engineering as hb_engineering
-from shared import agent_runs_scope, workflow_schema
+from shared import agent_runs_scope, engineering_scope, workflow_schema
 from shared import agents_store as store
 from shared import engineering_agent_runs as eng_runs
 from shared.project_access import Caller
@@ -37,7 +37,8 @@ def _context(ws: str, role: str = 'admin') -> WorkspaceContext:
 
 @pytest.fixture
 def scope_is_default() -> Iterator[None]:
-    with patch.object(agent_runs_scope, 'ENGINEERING_SCOPE', DEFAULT):
+    with patch.object(agent_runs_scope, 'ENGINEERING_SCOPE', DEFAULT), \
+            patch.object(engineering_scope, 'ENGINEERING_SCOPE', DEFAULT):
         yield
 
 
@@ -164,10 +165,27 @@ def test_the_store_marks_a_run_running_on_its_scopes_keys():
     assert recorded.call_args.kwargs['workspace'] is scope
 
 
-@pytest.mark.usefixtures('scope_is_default')
-def test_a_prd_run_in_default_is_refused_until_its_project_is_read_there():
-    with pytest.raises(agents_handler.ConflictError, match='not open in the default workspace yet'):
-        agents_handler._require_deployment_prd({'project_id': 'proj_1', 'document_id': 'doc_1'})
+@pytest.mark.parametrize(('scope', 'expected'), [(None, None), (OTHER, WorkspaceScope(OTHER))])
+def test_a_prd_runs_project_is_read_in_the_runs_own_scope(scope: str | None, expected: WorkspaceScope | None):
+    """(8.00.00, W4) A PRD's project is checked in the run's own scope: the deployment's without a workspace, the
+    workspace's own inside one, never another's."""
+    from shared import engineering_prd
+    with patch.object(agents_handler, 'get_projects_table', return_value='projects'), \
+            patch.object(engineering_prd, 'prd_project_live', return_value=True) as live:
+        if scope is None:
+            agents_handler._require_prd_project({'project_id': 'proj_1', 'document_id': 'doc_1'})
+        else:
+            with engineering_scope.use_scope(scope):
+                agents_handler._require_prd_project({'project_id': 'proj_1', 'document_id': 'doc_1'})
+    live.assert_called_once_with('projects', 'proj_1', workspace=expected)
+
+
+def test_a_prd_of_a_project_not_in_the_runs_workspace_is_the_one_404():
+    from shared import engineering_prd
+    with patch.object(agents_handler, 'get_projects_table', return_value='projects'), \
+            patch.object(engineering_prd, 'prd_project_live', return_value=False), \
+            engineering_scope.use_scope(OTHER), pytest.raises(agents_handler.NotFoundError):
+        agents_handler._require_prd_project({'project_id': 'proj_1', 'document_id': 'doc_1'})
 
 
 @pytest.mark.usefixtures('scope_is_default')

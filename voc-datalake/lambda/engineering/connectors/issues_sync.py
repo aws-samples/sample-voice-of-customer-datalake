@@ -58,11 +58,11 @@ from engineering.connectors.connections import (
     ISSUE_LABEL,
     KIND_FORK,
     KIND_PUBLIC_READ,
-    PARTITION,
     Actor,
     ConnectionRefused,
     audit_row,
     display_name,
+    partition,
     partition_rows,
 )
 from engineering.connectors.connections import utc_iso as _iso
@@ -317,7 +317,7 @@ class IssuesFollow:
                  **change: Any) -> dict[str, Any]:
         connection_id = _id(connection)
         at = _iso(self._clock())
-        row = {'read': True, **(dict(before) if before else {}), **change, 'pk': PARTITION,
+        row = {'read': True, **(dict(before) if before else {}), **change, 'pk': partition(),
                'sk': f'{ROW_PREFIX}{connection_id}', 'connection_id': connection_id,
                'repository': _repository(connection), 'updated_at': at, 'updated_by': display_name(actor.name)}
         try:

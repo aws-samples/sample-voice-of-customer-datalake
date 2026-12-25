@@ -30,7 +30,7 @@ from unittest.mock import patch
 from engineering.board import directions
 from engineering.board.store import BoardStore
 from engineering.connectors.dial import NOT_SET, WaysOfWorking
-from engineering.connectors.identity import WORKSPACE as ENGINEERING_WORKSPACE
+from engineering.connectors.identity import DEFAULT_WORKSPACE as ENGINEERING_WORKSPACE
 from engineering.flow.record import decision_item
 from engineering.learning.reactions import ReactionsStore
 from engineering.runtime import runs as engineering_runs

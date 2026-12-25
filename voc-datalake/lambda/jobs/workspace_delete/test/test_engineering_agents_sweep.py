@@ -353,15 +353,19 @@ class TestTheEngineeringScopesDelete:
 
 @pytest.mark.usefixtures('scope_is_ws', 'families')
 class TestAnyOtherWorkspacesDelete:
-    def test_reads_and_deletes_nothing_engineering_and_says_so(self, world, agents_calls):
-        rows, parameters = {scope: _rows(world, scope) for scope in SCOPES}, _parameter_names(world)
+    def test_reads_and_deletes_only_its_own_engineering_partitions(self, world, agents_calls):
+        """(8.00.00, W4) Another workspace's delete sweeps its own engineering partitions, never WS's or the
+        deployment's (D8)."""
+        rows, parameters = {scope: _rows(world, scope) for scope in SCOPES if scope != OTHER}, _parameter_names(world)
 
         outcomes = _delete(world, OTHER)
 
         assert outcomes[-1] == {'status': 'completed', 'workspace_id': OTHER}
-        assert not [text for _operation, text in agents_calls if 'CONNECTIONS#' in text or 'ISSUE_' in text]
-        assert ({scope: _rows(world, scope) for scope in SCOPES}, _parameter_names(world)) == (rows, parameters)
-        assert _job(world, OTHER)['counts']['engineering_agents_not_its_scope'] == 1
+        assert not [text for _operation, text in agents_calls if f'#{WS}' in text]
+        assert {scope: _rows(world, scope) for scope in SCOPES if scope != OTHER} == rows
+        assert _rows(world, OTHER) == [] if OTHER in SCOPES else True
+        assert 'engineering_agents_not_its_scope' not in _job(world, OTHER)['counts']
+        del parameters
 
 
 def _ctx(world: World, ws: str = WS) -> sweeps.Context:
@@ -455,11 +459,11 @@ class TestTheVerifyPass:
         assert cursor is None
         assert (steps[0], sum(steps[1:])) == (4, 2)
 
-    def test_it_reads_nothing_for_another_workspace(self, agents_calls):
+    def test_it_reads_only_another_workspaces_own_partitions(self, agents_calls):
         run = handler.DeleteRun(WorkspaceScope(OTHER), {}, handler.RunState(), None)
 
-        assert handler.engineering_agents_left(run, None) == (0, None)
-        assert agents_calls == []
+        assert handler.engineering_agents_left(run, None)[0] > 0
+        assert not [text for _operation, text in agents_calls if f'#{WS}' in text]
 
 
 def test_the_cdk_grant_reads_the_same_default_partition_the_sweep_reads():
@@ -478,11 +482,11 @@ def test_the_keys_are_the_engineering_modules_own():
     from engineering.connectors import attestations, connections, github_apps
     from shared import agents_store
 
-    assert sweeps.connections_pk('default') == connections.PARTITION
+    assert sweeps.connections_pk('default') == connections.partition()
     assert sweeps.attestations_pk('default', 'conn-1') == attestations.attestation_pk('conn-1')
-    assert sweeps.setup_pk('default') == github_apps.SETUP_PARTITION
-    assert sweeps.fixed_engineering_agents_partitions('default')[1:3] == (agents_store.ISSUE_RUN_PK,
-                                                                          agents_store.ISSUE_TRIAGE_PK)
+    assert sweeps.setup_pk('default') == github_apps.setup_partition()
+    assert sweeps.fixed_engineering_agents_partitions('default')[1:3] == (agents_store.issue_run_pk(),
+                                                                          agents_store.issue_triage_pk())
     assert (sweeps.CONNECTION_ROW, sweeps.APP_ROW) == (connections.ROW_PREFIX, github_apps.APP_ROW_PREFIX)
     assert sweeps.CONNECTION_ID.pattern == connections.CONNECTION_ID.pattern
     assert sweeps.APP_ID.pattern == connections.APP_NUMBER.pattern

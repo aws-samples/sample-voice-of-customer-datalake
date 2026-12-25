@@ -23,7 +23,7 @@ from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from typing import Any, Final
 
-from engineering.connectors.identity import WORKSPACE
+from engineering.connectors.identity import current_ws
 from engineering.learning.scorecard import ScorecardStore
 from engineering.registry.cards import AgentCardStore, CardError, card_view
 from engineering.registry.library import card_skills
@@ -90,7 +90,7 @@ def _scorecard(store: ScorecardStore, connection: str, role: str, label: str) ->
     a connection's)."""
     if not connection:
         return None
-    card = store.version_card(WORKSPACE, connection, role, label)
+    card = store.version_card(current_ws(), connection, role, label)
     return {'label': label, 'runs': card.runs, 'pass_rate': card.pass_rate, 'tasks_done': card.tasks_done,
             'tasks_failed': card.tasks_failed, 'needs_human': card.needs_human, 'cost_usd': float(card.cost_usd),
             'since': card.since, 'until': card.until}
@@ -110,8 +110,8 @@ class RegistryViews:
         the shared skill's, else the template)."""
         role = str(template['id'])
         skills = SkillStore(self.client, self.table)
-        running = skills.current(WORKSPACE, connection, role)
-        lines = skills.lines(WORKSPACE, connection, role, limit=PAGE).lines
+        running = skills.current(current_ws(), connection, role)
+        lines = skills.lines(current_ws(), connection, role, limit=PAGE).lines
         newer = template_view(role, lines)
         skill = _head(running, template)
         model, tools = ((template['model'], list(template['tools'])) if running is None
@@ -123,7 +123,7 @@ class RegistryViews:
         if not connection:
             heads = {}
             for name in connections:
-                own = skills.head(WORKSPACE, name, role)
+                own = skills.head(current_ws(), name, role)
                 heads[name] = ({'source': 'store', 'own': True, 'label': f'{role}@{name}/{own.current_version}',
                                 'connection': name, 'version': own.current_version}
                                if own is not None and own.current_version

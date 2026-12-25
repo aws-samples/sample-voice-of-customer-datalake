@@ -48,7 +48,7 @@ from dataclasses import dataclass, replace
 from typing import Any, Final
 
 from engineering.board.store import COORDINATOR
-from engineering.connectors.identity import WORKSPACE
+from engineering.connectors.identity import current_ws
 from engineering.conversation.store import ConversationStore
 from engineering.quality_gate.text import redact
 from engineering.rows import TAIL_WINDOW, amount_attr, get_row, next_after, run_pk, string_attr, window_start
@@ -595,11 +595,11 @@ class ThreadView:
 
     def subject(self, run_id: str, agent: str) -> Subject | None:
         """The run's agent by its id, None when the run has no such agent."""
-        row = get_row(self.client, self.table, {'pk': {'S': run_pk(WORKSPACE, run_id)}, 'sk': {'S': f'AGENT#{agent}'}})
+        row = get_row(self.client, self.table, {'pk': {'S': run_pk(current_ws(), run_id)}, 'sk': {'S': f'AGENT#{agent}'}})
         return None if row is None else subject_of(run_id, row)
 
     def _conversation_rows(self, run_id: str, after: int, read: int) -> list[dict[str, Any]]:
-        return self.conversation.page(WORKSPACE, run_id, after=window_start(after), limit=read + TAIL_WINDOW)
+        return self.conversation.page(current_ws(), run_id, after=window_start(after), limit=read + TAIL_WINDOW)
 
     def page(self, run_id: str, subject: Subject, cursor: Cursor, limit: int) -> dict[str, Any]:
         """A page of the thread from ``cursor`` (``{items, next, done}``)."""
@@ -631,7 +631,7 @@ class ThreadView:
               limit: int) -> dict[str, Any]:
         """The thread's last ``limit`` items: its transcript's tail, and the conversation's last messages."""
         built, pending = transcript.build(transcript.tail_events(chunks))
-        meta = get_row(self.client, self.table, {'pk': {'S': run_pk(WORKSPACE, run_id)}, 'sk': {'S': 'META'}})
+        meta = get_row(self.client, self.table, {'pk': {'S': run_pk(current_ws(), run_id)}, 'sk': {'S': 'META'}})
         after = max(0, int(amount_attr(meta or {}, 'msg_seq')) - TAIL_MESSAGES)
         rows = self._conversation_rows(run_id, after, TAIL_MESSAGES + CONVERSATION_READ)
         said = [item for row in rows if about(subject, row.get('message') or {})
@@ -650,7 +650,7 @@ class ThreadView:
             return None
         if match.group(5):
             seq = int(match.group(5))
-            rows = self.conversation.page(WORKSPACE, run_id, after=seq - 1, limit=1)
+            rows = self.conversation.page(current_ws(), run_id, after=seq - 1, limit=1)
             row = rows[0] if rows and rows[0]['seq'] == seq else None
             if row is None or not about(subject, row.get('message') or {}):
                 return None

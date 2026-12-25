@@ -23,7 +23,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any, Final, Protocol
 
-from engineering.connectors.identity import WORKSPACE
+from engineering.connectors.identity import current_ws
 from engineering.runtime.harness.skills import Skill as HarnessSkill
 from engineering.skills.model import SkillError
 from engineering.skills.store import ACCEPTED, SHARED, SkillConflict, SkillForbidden, SkillNotFound, SkillVersion
@@ -85,12 +85,12 @@ def resolve_launch(role: str, *, connection: str, pin: object, rows: SkillRows,
     if version is not None:
         for scope in dict.fromkeys((connection, SHARED)):
             try:
-                found = rows.version(WORKSPACE, scope, role, version)
+                found = rows.version(current_ws(), scope, role, version)
             except SkillNotFound:
                 continue
             return _run_as(found)
         raise SkillNotFound(f'the step pins {role} v{version}, which is no version of the role\'s skill')
-    current = rows.current(WORKSPACE, connection, role)
+    current = rows.current(current_ws(), connection, role)
     if current is not None:
         return _run_as(current)
     template = templates.skill(role)
@@ -119,7 +119,7 @@ def record_for_label(label: str, *, role: str, connection: str, rows: SkillVersi
     scope = match.group('connection') or SHARED
     if scope and scope != connection:
         raise SkillForbidden(f'{label} is another connection\'s skill')
-    return _run_as(rows.version(WORKSPACE, scope, role, int(match.group('version'))))
+    return _run_as(rows.version(current_ws(), scope, role, int(match.group('version'))))
 
 
 def kind_of(error: SkillError) -> str:

@@ -24,7 +24,7 @@ from typing import Any, Final
 from botocore.exceptions import BotoCoreError, ClientError
 
 from engineering import judgement_fable
-from engineering.connectors.identity import WORKSPACE
+from engineering.connectors.identity import current_ws
 from engineering.readiness import ReadFailed, SandboxSeen, Settings, Subject, flow_requires
 from engineering.runtime.caps import MODEL_PRICE_READ_ENV
 from engineering.runtime.harness.kiro_pin import KIRO_CLI_VERSION
@@ -44,10 +44,20 @@ from shared.model_config import inference_scope
 #: AgentCore Runtime's "Active Session Workloads per Account" (its service code is bedrock-agentcore; 5,000 in
 #: us-east-1 and us-west-2, read 2026-11-16 with service-quotas list-service-quotas).
 SESSIONS_QUOTA_CODE: Final = 'L-3E5722B2'
+
+
 #: The probe's one object in voc-eng-workspace (no run's key: ``ws/<ws>/runs/`` is the runs').
-PROBE_KEY: Final = f'ws/{WORKSPACE}/_readiness/probe.json'
+def probe_key() -> str:
+    """In the current engineering scope (engineering/connectors/identity.py ``current_ws``)."""
+    return f'ws/{current_ws()}/_readiness/probe.json'
+
+
 #: The repositories' partitions in voc-engineering (``WS#<ws>#REPO#<connection>``, knowledge/store.py, tenets.py).
-_REPO_PARTITION: Final = f'WS#{WORKSPACE}#REPO#'
+def _repo_partition() -> str:
+    """In the current engineering scope (engineering/connectors/identity.py ``current_ws``)."""
+    return f'WS#{current_ws()}#REPO#'
+
+
 #: The deployment-wide Issues source's watermark of a repository (plugins/github_issues: ``repo#<owner/name>``, under
 #: the plugin's id, base_ingestor.py ``_watermark_source``).
 ISSUES_WATERMARK_PREFIX: Final = 'github_issues#repo#'
@@ -227,7 +237,7 @@ class AwsReadinessPorts:
         from engineering.workspace.layout import CONNECTION, encode_package
         if not CONNECTION.fullmatch(connection_id):
             return 0
-        key = {'pk': {'S': f'{_REPO_PARTITION}{connection_id}'}, 'sk': {'S': f'KPACK#{encode_package(ROOT)}'}}
+        key = {'pk': {'S': f'{_repo_partition()}{connection_id}'}, 'sk': {'S': f'KPACK#{encode_package(ROOT)}'}}
         try:
             counter = get_row(self.engineering_client, self.engineering_table, key) or {}
         except _AWS_ERRORS as error:
@@ -240,7 +250,7 @@ class AwsReadinessPorts:
         from engineering.workspace.layout import CONNECTION
         if not CONNECTION.fullmatch(connection_id):
             return 0
-        key = {'pk': {'S': f'{_REPO_PARTITION}{connection_id}'}, 'sk': {'S': sk}}
+        key = {'pk': {'S': f'{_repo_partition()}{connection_id}'}, 'sk': {'S': sk}}
         try:
             row = get_row(self.engineering_client, self.engineering_table, key) or {}
         except _AWS_ERRORS as error:
@@ -274,14 +284,14 @@ class AwsReadinessPorts:
         return state.signs_in != 'none' and state.lists(repository)
 
     def label_state(self, connection_id: str) -> str:
-        from engineering.connectors.connections import PARTITION, ConnectionRefused, check_connection_id
+        from engineering.connectors.connections import ConnectionRefused, check_connection_id, partition
         from engineering.connectors.issues_sync import LABEL_STATES, ROW_PREFIX
         try:
             check_connection_id(connection_id)
         except ConnectionRefused:
             return ''
         try:
-            row = self.agents.get_item(Key={'pk': PARTITION, 'sk': f'{ROW_PREFIX}{connection_id}'},
+            row = self.agents.get_item(Key={'pk': partition(), 'sk': f'{ROW_PREFIX}{connection_id}'},
                                        ConsistentRead=True).get('Item') or {}
         except _AWS_ERRORS as error:
             raise _failed('the label', error) from error
@@ -380,7 +390,7 @@ class AwsReadinessPorts:
         """A create-only put of ``PROBE_KEY`` (answered, or refused as already there: either is a create-only put
         the bucket took), then the same put without If-None-Match, which the bucket's own policy must refuse."""
         try:
-            self.s3.put_object(Bucket=self.workspace_bucket, Key=PROBE_KEY, Body=b'{}', IfNoneMatch='*',
+            self.s3.put_object(Bucket=self.workspace_bucket, Key=probe_key(), Body=b'{}', IfNoneMatch='*',
                                ContentType='application/json')
         except ClientError as error:
             if error.response.get('Error', {}).get('Code') not in ('PreconditionFailed', 'ConditionalRequestConflict'):
@@ -388,7 +398,7 @@ class AwsReadinessPorts:
         except BotoCoreError as error:
             raise _failed('the workspace bucket', error) from error
         try:
-            self.s3.put_object(Bucket=self.workspace_bucket, Key=PROBE_KEY, Body=b'{}', ContentType='application/json')
+            self.s3.put_object(Bucket=self.workspace_bucket, Key=probe_key(), Body=b'{}', ContentType='application/json')
         except ClientError as error:
             if error.response.get('Error', {}).get('Code') == 'AccessDenied':
                 return True

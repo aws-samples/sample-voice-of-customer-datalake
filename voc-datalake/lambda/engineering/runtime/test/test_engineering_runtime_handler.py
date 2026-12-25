@@ -10,7 +10,7 @@ import pytest
 
 from engineering.board.store import COORDINATE_TASK, BoardError, BoardStore
 from engineering.bus.test.messages import message
-from engineering.connectors.identity import WORKSPACE
+from engineering.connectors.identity import DEFAULT_WORKSPACE as WORKSPACE
 from engineering.runtime import handler
 from engineering.runtime import supervisor as supervisor_module
 from engineering.runtime.agentcore import AgentCoreRuntime
@@ -1231,7 +1231,7 @@ def test_a_steps_pin_runs_that_accepted_version_and_a_pin_to_none_is_refused(wir
 def _on_the_board(attempt: int) -> None:
     """task-1 on the board at ``attempt`` (posted, then re-posted to reach it)."""
     from engineering.board.store import BoardStore
-    from engineering.connectors.identity import WORKSPACE
+    from engineering.connectors.identity import DEFAULT_WORKSPACE as WORKSPACE
     from shared.aws import get_dynamodb_client
     store = BoardStore(get_dynamodb_client(), TABLE, new_id=lambda: 'task-1')
     store.post(WORKSPACE, RUN, role='fixer', title='Fix the parser', spec={'issue': 7}, parent_task='', priority=1,

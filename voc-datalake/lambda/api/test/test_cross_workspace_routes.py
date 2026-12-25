@@ -601,40 +601,30 @@ def test_a_refusal_only_helper_is_not_followed_and_grants_no_scope():
     assert ('projects_handler.py', 'POST /projects') not in reaching
 
 
-def test_a_scoped_only_helper_resolves_only_once_its_scope_is_set():
-    """cross_workspace_closure.py ``SCOPED_ONLY``: shared/engineering_gate.py ``require_engineering_admin`` resolves
-    (``engineering_scope``) only past an ``if own is None:`` that returns, ``own`` being the engineering scope
-    (``deployment_freeze_routes.engineering_workspace()``): with the scope the literal default (every native
-    deployment) it never resolves, so not following it keeps its routes' places. Any other entry needs its own test."""
-    import inspect
+def test_a_scoped_only_helper_never_resolves_for_the_routes_it_hides():
+    """cross_workspace_closure.py ``SCOPED_ONLY`` (8.00.00, W4): the agents API's engineering middleware
+    (shared/engineering_workspace.py ``request_engineering_workspace``) resolves the header of every agents API
+    request but the assistant plans' routes, which it returns None for before any resolve: the routes it reaches are
+    counted through their own resolve (the general agents' ``_agents_workspace``, the engineering gate), and the plans'
+    keep their table's place. Any other entry needs its own test."""
+    from types import SimpleNamespace
+    from unittest.mock import patch
 
-    assert set(SCOPED_ONLY) == {('shared.engineering_gate', 'require_engineering_admin')}
-    from shared import engineering_gate
+    from cross_workspace_switch_on_tables import NOT_BUILT
 
-    gate = ast.parse(textwrap.dedent(inspect.getsource(engineering_gate.require_engineering_admin))).body[0]
-    assert isinstance(gate, ast.FunctionDef)
-    body = gate.body
+    from shared import engineering_workspace, project_request_scope
 
-    def resolves(node: ast.AST) -> bool:
-        return any(isinstance(call, ast.Call) and getattr(call.func, 'id', getattr(call.func, 'attr', '')) in (
-            'engineering_scope', 'project_scope', 'request_workspace', 'resolve_workspace') for call in ast.walk(node))
-
-    first = next(at for at, statement in enumerate(body) if resolves(statement))
-    guards = [at for at, statement in enumerate(body[:first]) if isinstance(statement, ast.If)
-              and ast.unparse(statement.test) == 'own is None' and isinstance(statement.body[-1], ast.Return)]
-    assert guards, 'the gate resolves before returning on an unset scope'
-    owns = [node for node in ast.walk(gate) if isinstance(node, ast.Assign | ast.AnnAssign | ast.AugAssign)
-            and 'own' in {ast.unparse(target) for target in getattr(node, 'targets', [getattr(node, 'target', None)])
-                          if target is not None}]
-    assert [ast.unparse(node.value) for node in owns if node.value is not None] == [
-        'deployment_freeze_routes.engineering_workspace()'], 'own is not the engineering scope, set once'
-    # Every call up to the guard, its own body included, by name: none resolves a workspace (a new one fails here,
-    # since the scan does not follow the gate past SCOPED_ONLY): the caller's claims, the scope's setting, the MCP
-    # operation's claim check, the header's text, and the deployment's admins group.
-    before = {getattr(call.func, 'id', getattr(call.func, 'attr', '')) for statement in body[:guards[0] + 1]
-              for call in ast.walk(statement) if isinstance(call, ast.Call)}
-    assert before == {'caller_from_event', 'engineering_workspace', 'delegated_op_allowed', 'claims_from_event',
-                      'named_workspace', 'require_admin_caller'}, sorted(before)
+    assert set(SCOPED_ONLY) == {('shared.engineering_workspace', 'request_engineering_workspace')}
+    plans = sorted(route.split(' ', 1)[1] for file, route in NOT_BUILT if file == 'agents_handler.py'
+                   and route.split(' ', 1)[1].startswith('/agents/plans'))
+    assert plans, 'the plans routes are listed'
+    with patch.object(project_request_scope, 'RESOLVE', True), \
+            patch.object(engineering_workspace, 'engineering_agents_on', return_value=True), \
+            patch.object(engineering_workspace, 'engineering_scope', side_effect=AssertionError('resolved')):
+        for path in plans:
+            event = SimpleNamespace(http_method='POST', path=path.replace('<', '').replace('>', ''),
+                                    raw_event={'headers': {'X-Workspace-Id': 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8'}})
+            assert engineering_workspace.request_engineering_workspace(event) is None, path
 
 
 def test_the_scan_follows_a_module_wide_middleware_that_resolves(tmp_path):

@@ -38,7 +38,7 @@ from dataclasses import dataclass
 from typing import Any, Final
 
 from engineering.connectors.connections import CONNECTION_ID
-from engineering.connectors.identity import AGENT_ROLES, WORKSPACE
+from engineering.connectors.identity import AGENT_ROLES, current_ws
 from engineering.learning.scorecard import MAX_COMPARED, ScorecardStore, VersionCard
 from engineering.runtime.harness.skills import SKILLS, skill_label
 from engineering.skills.diff import diff, to_json
@@ -257,10 +257,10 @@ class SkillViews:
         skills = self._skills
         roles: list[dict[str, Any]] = []
         for role in ENGINEERING_ROLES:   # (the catalog's order of work, the coach last)
-            head = skills.head(WORKSPACE, scope, role)
+            head = skills.head(current_ws(), scope, role)
             if head is None:
                 continue
-            newest = skills.lines(WORKSPACE, scope, role, limit=1).lines
+            newest = skills.lines(current_ws(), scope, role, limit=1).lines
             latest = newest[0] if newest else None
             roles.append({'role': role, 'current_version': head.current_version, 'versions': head.versions,
                           'latest': None if latest is None else {
@@ -273,10 +273,10 @@ class SkillViews:
         scope, role = check_connection(connection), check_role(role)
         before = read_page_token(token, scope, role) if token else 0
         skills = self._skills
-        page = skills.lines(WORKSPACE, scope, role, before=before, limit=PAGE)
+        page = skills.lines(current_ws(), scope, role, before=before, limit=PAGE)
         events = [event for low, high in event_spans([line.version for line in page.lines])
-                  for event in skills.events(WORKSPACE, scope, role, low, high)]
-        head = skills.head(WORKSPACE, scope, role)
+                  for event in skills.events(current_ws(), scope, role, low, high)]
+        head = skills.head(current_ws(), scope, role)
         return {'connection': scope, 'role': role, 'current_version': head.current_version if head else 0,
                 'versions': [line_view(line, events) for line in page.lines],
                 'next_page': None if page.next_before is None else page_token(scope, role, page.next_before),
@@ -291,11 +291,11 @@ class SkillViews:
         if bundled().skill(role) is None:
             raise SkillNotFound(f'the {role} role has no bundled template')
         skills = self._skills
-        head = skills.head(WORKSPACE, scope, role)
-        runs = skills.current(WORKSPACE, scope, role)
+        head = skills.head(current_ws(), scope, role)
+        runs = skills.current(current_ws(), scope, role)
         content = bundled_content(role)
         return {'connection': scope, 'role': role,
-                'template': template_view(role, skills.lines(WORKSPACE, scope, role, limit=PAGE).lines),
+                'template': template_view(role, skills.lines(current_ws(), scope, role, limit=PAGE).lines),
                 'current_version': head.current_version if head else 0, 'record': content_view(content),
                 'diff': to_json(diff(None if runs is None else runs.skill.content, content))}
 
@@ -303,10 +303,10 @@ class SkillViews:
         """One version: its line, its record and its diff from its base."""
         scope, role, number = check_connection(connection), check_role(role), check_version(version)
         skills = self._skills
-        found, line = skills.detail(WORKSPACE, scope, role, number)
+        found, line = skills.detail(current_ws(), scope, role, number)
         made = found.made_with
         return {'connection': scope, 'role': role, 'version': {
-            **line_view(line, skills.events(WORKSPACE, scope, role, number, number)),
+            **line_view(line, skills.events(current_ws(), scope, role, number, number)),
             'record': _record_view(found), 'diff': to_json(found.diff),
             'made_with': None if made is None else {'model': made.model, 'prompt': made.prompt}}}
 
@@ -323,6 +323,6 @@ class SkillViews:
                                   'versions': numbers, 'cards': []}
         if numbers:
             labels = [skill_label(role, number) for number in numbers]
-            cards = ScorecardStore(self.client, self.table).compare(WORKSPACE, scope, role, labels)
+            cards = ScorecardStore(self.client, self.table).compare(current_ws(), scope, role, labels)
             answer['cards'] = [card_view(number, card) for number, card in zip(numbers, cards, strict=True)]
         return answer

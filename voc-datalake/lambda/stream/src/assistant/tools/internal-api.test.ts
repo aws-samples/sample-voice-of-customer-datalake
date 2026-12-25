@@ -5,7 +5,6 @@ import {
   CHAT_CONTEXT_RESOURCE,
   EVIDENCE_PACK_RESOURCE,
   createInternalApiInvoker,
-  deploymentScoped,
   functionNamesFromEnv,
   invokeDomainRoute,
   MEMORY_RETRIEVE_RESOURCE,
@@ -107,8 +106,7 @@ describe('buildProxyEvent', () => {
   ])("sends an agents call to %s with the run's workspace", (path, resource) => {
     const call: ApiCall = { fn: 'agents', method: 'GET', path, resource };
     const event = buildProxyEvent(call, { ...CLAIMS, 'voc:workspace': 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8' });
-    expect([event.headers, deploymentScoped(call)]).toStrictEqual([
-      { 'Content-Type': 'application/json', 'X-Workspace-Id': 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8' }, false]);
+    expect(event.headers).toStrictEqual({ 'Content-Type': 'application/json', 'X-Workspace-Id': 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8' });
   });
 
   it("sends an agents call outside a workspace without the header: the deployment's agents", () => {
@@ -136,23 +134,21 @@ describe('buildProxyEvent', () => {
     expect(event.headers).toStrictEqual({ 'Content-Type': 'application/json', 'X-Workspace-Id': 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8' });
   });
 
-  // 3g3-c slice 3b: an engineering call names the engineering scope's workspace once the step 7 deploy sets it (the
-  // routes act there after the move), never the caller's; before, it goes without the header as every agents call.
-  it.each([['/agents/engineering'], ['/agents/engineering/runs'], ['/agents/engineering/ER0123/steer'], ['/workflows/templates'], ['/workflows/wf_0123456789ab/expanded']])(
-    "sends an engineering call to %s with the engineering scope's workspace once it is one", (path) => {
+  // 8.00.00 (W4): every workspace has its own engineering agents, so an engineering call names the caller's
+  // workspace, whatever the deployment's engineering scope; one made outside any workspace names none.
+  it.each([['/agents/engineering'], ['/agents/engineering/runs'], ['/agents/engineering/ER0123/steer'], ['/workflows/templates'], ['/workflows/wf_0123456789ab/expanded'], ['/agents/engineering/settings'], ['/agents/engineering/setup']])(
+    "sends an engineering call to %s with the caller's workspace", (path) => {
       vi.stubEnv('ENGINEERING_WORKSPACE', 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D9');
       const event = buildProxyEvent({ fn: 'agents', method: 'GET', path, resource: '/agents/{proxy+}' },
         { ...CLAIMS, 'voc:workspace': 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8' });
       vi.unstubAllEnvs();
       expect(event.headers).toStrictEqual({ 'Content-Type': 'application/json',
-        'X-Workspace-Id': 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D9' });
+        'X-Workspace-Id': 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8' });
     });
 
-  it.each([[undefined], ['default'], ['']])('sends an engineering call without the header while the scope is %s', (scope) => {
-    vi.stubEnv('ENGINEERING_WORKSPACE', scope);
+  it('sends an engineering call made outside any workspace without the header', () => {
     const event = buildProxyEvent({ fn: 'agents', method: 'GET', path: '/agents/engineering/runs',
-      resource: '/agents/{proxy+}' }, { ...CLAIMS, 'voc:workspace': 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8' });
-    vi.unstubAllEnvs();
+      resource: '/agents/{proxy+}' }, CLAIMS);
     expect(event.headers).toStrictEqual({ 'Content-Type': 'application/json' });
   });
 
@@ -460,10 +456,10 @@ describe('every refusal and failure names its cause', () => {
   });
 });
 
-// 8.00.00 (every feature per workspace): the transport sends an agents call with the run's workspace whatever the
-// move, through both the read-only invoker and the plan step's write transport; the engineering family stays
-// headerless while its scope is `default`; a user's category access names the caller's workspace too.
-describe('the workspace header on the invoked agents calls', () => {
+// 8.00.00 (every feature per workspace): the transport sends every call with the run's workspace, through both the
+// read-only invoker and the plan step's write transport: the automations, the engineering family and a user's category
+// access included; a run outside any workspace sends none.
+describe('the workspace header on the invoked calls', () => {
   const WS = 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8';
   const IN_WS = { ...CLAIMS, 'voc:workspace': WS };
   const WITH = { 'Content-Type': 'application/json', 'X-Workspace-Id': WS };
@@ -479,9 +475,9 @@ describe('the workspace header on the invoked agents calls', () => {
     ['/agents/engineering', '/agents/engineering'],
     ['/workflows/templates', '/workflows/templates'],
     ['/workflows/wf_0123456789ab/expanded', '/workflows/{id}/expanded'],
-  ])('keeps the engineering family %s without the header while its scope is default', (path, resource) => {
+  ])("sends the engineering family %s with the caller's workspace", (path, resource) => {
     const call: ApiCall = { fn: 'agents', method: 'GET', path, resource };
-    expect([buildProxyEvent(call, IN_WS).headers, deploymentScoped(call)]).toStrictEqual([WITHOUT, true]);
+    expect(buildProxyEvent(call, IN_WS).headers).toStrictEqual(WITH);
   });
 
   it("sends a user's category access with the header, as every other call", () => {

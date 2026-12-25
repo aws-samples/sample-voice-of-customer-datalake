@@ -32,7 +32,7 @@ from typing import Any, Final
 
 from engineering.board.model import PERSON_PREFIX
 from engineering.board.store import BoardStore
-from engineering.connectors.identity import WORKSPACE
+from engineering.connectors.identity import current_ws
 from engineering.runtime.interface import RuntimeRefused
 from engineering.runtime.runs import ENDED, STOP_MODES, STOP_NOW, UNATTRIBUTED, Run, RunNotActive, RunStore
 from engineering.runtime.sessions import WITH_SESSION, AgentSession, SessionStore
@@ -115,7 +115,7 @@ def close(runs: RunStore, board: BoardStore, sessions: SessionStore, run_id: str
             raise
         already = True
     status = 'stopped' if not already else _ended_status(runs, run_id)
-    closed = board.close_for_stop(WORKSPACE, run_id, actor=board_actor(actor), reason=reason)
+    closed = board.close_for_stop(current_ws(), run_id, actor=board_actor(actor), reason=reason)
     holds = release_holds(sessions, run_id)
     logger.info('engineering stop: the run ended', extra={'run_id': run_id, 'mode': mode, 'tasks_closed': len(closed),
                                                          'holds_released': len(holds), 'already': already})

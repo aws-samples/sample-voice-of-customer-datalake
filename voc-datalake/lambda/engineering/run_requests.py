@@ -31,11 +31,16 @@ from typing import Any, Final
 
 from botocore.exceptions import ClientError
 
-from engineering.connectors.identity import WORKSPACE
+from engineering.connectors.identity import current_ws
 from engineering.rows import KindedError, string_attr
 from shared.aws import is_conditional_check_failure
 
-PK: Final = f'WS#{WORKSPACE}#RUNREQ#queue'
+
+def queue_pk() -> str:
+    """In the current engineering scope (engineering/connectors/identity.py ``current_ws``)."""
+    return f'WS#{current_ws()}#RUNREQ#queue'
+
+
 SK_PREFIX: Final = 'REQ#'
 PENDING: Final = 'pending'
 CONFIRMED: Final = 'confirmed'
@@ -69,7 +74,7 @@ class NewRequest:
 
 
 def _key(request_id: str) -> dict[str, Any]:
-    return {'pk': {'S': PK}, 'sk': {'S': f'{SK_PREFIX}{request_id}'}}
+    return {'pk': {'S': queue_pk()}, 'sk': {'S': f'{SK_PREFIX}{request_id}'}}
 
 
 def _stamp(at: datetime) -> str:
@@ -109,7 +114,7 @@ class RunRequests:
         """The newest requests first (at most ``MAX_LISTED``)."""
         page = self.client.query(TableName=self.table, ConsistentRead=True, ScanIndexForward=False, Limit=MAX_LISTED,
                                  KeyConditionExpression='pk = :pk AND begins_with(sk, :req)',
-                                 ExpressionAttributeValues={':pk': {'S': PK}, ':req': {'S': SK_PREFIX}})
+                                 ExpressionAttributeValues={':pk': {'S': queue_pk()}, ':req': {'S': SK_PREFIX}})
         return [self.view(item) for item in page.get('Items', [])]
 
     def get(self, request_id: str) -> dict[str, Any] | None:

@@ -5,8 +5,8 @@
  * document_id}}`; the run's goal names the PRD by its ids) and opens a pull request for review (since 7.50, a draft
  * only when its flow says `pr: draft`; merging stays with a person). This is how the Autonomous Product agent's PRD
  * reaches the builder. Shown only where the engineering module is on, to an
- * administrator, while such an agent is enabled, and never inside a workspace (7.80.00: the agents API builds only the
- * deployment's own PRDs); the run is followed on its run monitor.
+ * administrator (inside a workspace, one of its admins: 8.00.00, every workspace's engineering agents build its own
+ * PRDs), while such an agent is enabled; the run is followed on its run monitor.
  *
  * @module pages/ProjectDetail/BuildFromPrd
  */
@@ -88,6 +88,7 @@ function BuildButton(prd: Readonly<PrdRef>) {
 export default function BuildFromPrd({ projectId, documentId }: Readonly<PrdRef>) {
   const isAdmin = useIsAdmin()
   const workspace = useCurrentWorkspace()
-  if (!isAdmin || !isEngineeringAvailable() || workspace !== null) return null
+  const administers = workspace === null ? isAdmin : workspace.role === 'admin'
+  if (!administers || !isEngineeringAvailable()) return null
   return <BuildButton projectId={projectId} documentId={documentId} />
 }

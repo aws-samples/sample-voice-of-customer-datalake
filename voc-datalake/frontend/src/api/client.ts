@@ -209,22 +209,17 @@ export async function fetchApi<T>(
   throw await apiErrorFor(response)
 }
 
-/** The engineering family's paths (LOCKSTEP: lambda/shared/engineering_workspace.py `_FAMILY`, e2e/tests/
- *  workspaces.spec.ts `ENGINEERING_PATH`, the stream's
+/** The engineering family's paths (LOCKSTEP: e2e/tests/workspaces.spec.ts `ENGINEERING_PATH`, the stream's
  *  `ENGINEERING_PATH`), a query string allowed. */
 const ENGINEERING_PATH =
   /^\/agents\/engineering(?:[/?]|$)|^\/workflows\/templates(?:[/?]|$)|^\/workflows\/[^/?]+\/expanded(?:\?|$)/
-/** The engineering pages per workspace (shared/engineering_workspace.py `MOVED`: settings and setup): the caller's
- *  scope. */
-const PER_WORKSPACE_PATH = /^\/agents\/engineering\/(?:settings|setup)(?:[/?]|$)/
-
 /**
- * The scope a request goes with (3g3-c slice 3b): an engineering call ({@link ENGINEERING_PATH}) the engineering
- * agents' ({@link engineeringCallScope}: their workspace once the API names it, the deployment's before), whatever its
- * caller asked, but the per-workspace settings and setup pages; every other request as asked.
+ * The scope a request goes with: an engineering call ({@link ENGINEERING_PATH}) the engineering agents'
+ * ({@link engineeringCallScope}: the current workspace, 8.00.00), whatever its caller asked; every other request as
+ * asked.
  */
 function requestScope(endpoint: string, asked: HeaderScope): HeaderScope {
-  return ENGINEERING_PATH.test(endpoint) && !PER_WORKSPACE_PATH.test(endpoint) ? engineeringCallScope() : asked
+  return ENGINEERING_PATH.test(endpoint) ? engineeringCallScope() : asked
 }
 
 /** One category row as the settings API stores it (see contract C). */

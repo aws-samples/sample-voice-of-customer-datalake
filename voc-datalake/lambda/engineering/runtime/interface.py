@@ -17,7 +17,7 @@ from typing import Any, Final, Protocol
 # The agents of the catalog, as the broker's and the board's identity spells them (one list, shipped in the images).
 from engineering.connectors.identity import AGENT_ROLES as ROLES
 from engineering.connectors.identity import DEFAULT_WORKSPACE as DEFAULT_ENGINEERING_SCOPE
-from engineering.connectors.identity import WORKSPACE, WORKSPACE_ENV
+from engineering.connectors.identity import WORKSPACE_ENV, current_ws
 
 MAX_ID_LENGTH: Final = 63
 #: An AgentCore session lives at most 8 hours (its runtime's ``maxLifetime``): no agent and no command outlives it
@@ -130,10 +130,10 @@ class AgentSpec:
             env['VOC_BOARD_URL'] = self.board_url
         if self.broker_url:
             env['VOC_BROKER_URL'] = self.broker_url
-        if WORKSPACE != DEFAULT_ENGINEERING_SCOPE:
+        if current_ws() != DEFAULT_ENGINEERING_SCOPE:
             # The scope the runtime keys this run under (docs/multi-workspace.md 3g3-c): the harness's own
             # connectors/identity.py reads it, so the agent's keys are the run's. Unset for ``default``, as before.
-            env[WORKSPACE_ENV] = WORKSPACE
+            env[WORKSPACE_ENV] = current_ws()
         return env
 
 

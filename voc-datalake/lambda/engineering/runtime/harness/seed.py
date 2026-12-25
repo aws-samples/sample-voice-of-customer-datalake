@@ -27,7 +27,7 @@ import json
 from collections.abc import Mapping
 from typing import Any, Final
 
-from engineering.connectors.identity import WORKSPACE
+from engineering.connectors.identity import current_ws
 from engineering.runtime.checkpoints import SHA, assert_storable
 from engineering.runtime.interface import RuntimeRefused, check_id
 from engineering.runtime.tokens import TokenNotStorable
@@ -75,7 +75,7 @@ def seed_prefix(run_id: str) -> str:
     """The run's seeds: ``ws/<ws>/runs/<run>/_seed/`` (``_`` never begins an agent id, so no agent's own keys)."""
     if not _is_id(run_id):
         raise SeedError('a run id is an id')
-    return f'ws/{WORKSPACE}/runs/{run_id}/_seed/'
+    return f'ws/{current_ws()}/runs/{run_id}/_seed/'
 
 
 def seed_key(run_id: str, parent_task: str) -> str:

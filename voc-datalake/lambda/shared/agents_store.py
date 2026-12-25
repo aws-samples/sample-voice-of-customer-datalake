@@ -68,7 +68,7 @@ from shared.aws import (
 from shared.category_access import CategoryScope, item_category
 from shared.dynamo_paging import query_all
 from shared.dynamo_values import plain
-from shared.engineering_scope import ENGINEERING_SCOPE
+from shared.engineering_scope import current_scope
 from shared.exceptions import ConfigurationError, ConflictError, NotFoundError, ServiceError, ValidationError
 from shared.indexes import AGENTS_LISTING_INDEX
 from shared.ingest_tables import scoped_calls
@@ -1273,8 +1273,11 @@ class IssueClaimed(Exception):
 #: The run of a GitHub issue (7.47.00): one row per issue for every agent, ``ISSUE_RUN#<ws>`` / ``<owner/name>#<n>``,
 #: the engineering agents' scope (shared/engineering_scope.py, as engineering/connectors/identity.py WORKSPACE:
 #: ``default``, or the default workspace's id once ``ENGINEERING_WORKSPACE`` names it, docs/multi-workspace.md 3g3-c):
-#: ``ENGINEERING_SCOPE``, imported from there.
-ISSUE_RUN_PK: Final = f'ISSUE_RUN#{ENGINEERING_SCOPE}'
+#: ``current_scope``, imported from there (8.00.00: the request's or run's workspace).
+def issue_run_pk() -> str:
+    return f'ISSUE_RUN#{current_scope()}'
+
+
 RUN_KIND_ENGINEERING: Final = 'engineering'
 
 
@@ -1282,7 +1285,7 @@ def issue_claim_key(repository: str, number: int, stage: str = ISSUE_STAGE_ACT) 
     """The issue's claim row of ``stage``: its repository lower-cased (GitHub's names are case-insensitive) and its
     number, ``<repo>#<n>`` for the act (7.47.00's key, unchanged), ``<repo>#<n>#triage`` for the triage (7.50.00)."""
     suffix = '#triage' if stage == ISSUE_STAGE_TRIAGE else ''
-    return {'pk': ISSUE_RUN_PK, 'sk': f'{repository.lower()}#{number}{suffix}'}
+    return {'pk': issue_run_pk(), 'sk': f'{repository.lower()}#{number}{suffix}'}
 
 
 def issue_claim_item(repository: str, number: int, *, agent_id: str, run_id: str, engineering_run_id: str,
@@ -1309,11 +1312,12 @@ def issue_claimed(table: Any, repository: str, number: int, stage: str = ISSUE_S
 #: written create-only by voc-engineering-runtime at a triage run's end from its understander's ``voc-triage/1`` record
 #: (engineering/runtime/triage_end.py); what an act trigger's ``requires_triage`` reads. GitHub labels are informative
 #: only: they never stand in for this row.
-ISSUE_TRIAGE_PK: Final = f'ISSUE_TRIAGE#{ENGINEERING_SCOPE}'
+def issue_triage_pk() -> str:
+    return f'ISSUE_TRIAGE#{current_scope()}'
 
 
 def issue_triage_key(repository: str, number: int) -> dict[str, str]:
-    return {'pk': ISSUE_TRIAGE_PK, 'sk': f'{repository.lower()}#{number}'}
+    return {'pk': issue_triage_pk(), 'sk': f'{repository.lower()}#{number}'}
 
 
 def issue_triage(table: Any, repository: str, number: int) -> dict[str, Any] | None:

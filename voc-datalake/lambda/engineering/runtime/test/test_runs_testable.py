@@ -13,7 +13,7 @@ from botocore.exceptions import ClientError
 
 from engineering.board.model import Task
 from engineering.board.store import BoardStore
-from engineering.connectors.identity import WORKSPACE
+from engineering.connectors.identity import DEFAULT_WORKSPACE as WORKSPACE
 from engineering.flow.ledger import newest_ended, newest_final_go
 from engineering.runtime import runs as runs_module
 from engineering.runtime.runs import RunCaps, RunNotActive, RunStore

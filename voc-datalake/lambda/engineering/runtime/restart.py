@@ -34,7 +34,7 @@ from botocore.exceptions import ClientError
 from engineering.board.flow_guard import FlowGuard
 from engineering.board.model import DONE, Task
 from engineering.board.store import COORDINATE_TASK, BoardError, BoardStore
-from engineering.connectors.identity import WORKSPACE
+from engineering.connectors.identity import current_ws
 from engineering.flow.conductor import DONE as STEP_DONE
 from engineering.flow.conductor import GO, PASSED, Plan
 from engineering.flow.record import FAN_OUT, INHERITED, step_sk
@@ -339,7 +339,7 @@ class Seeder:
         """Every seed of the child, and its tasks posted: ``{seeded: [parent task ids], posted: [child task ids],
         skipped: [why]}``. The coordinator's seed first (its key is the child's coordinate task's)."""
         check_run_id(child_id)
-        tasks = self.board.tasks(WORKSPACE, parent_id)
+        tasks = self.board.tasks(current_ws(), parent_id)
         coordinate = next((task for task in tasks if task.task_id == COORDINATE_TASK), None)
         if coordinate is not None:
             self.write_seed(child_id, parent_id, base, parent_commit, coordinate, keep_work=mode == 'resume',
@@ -356,7 +356,7 @@ class Seeder:
             try:
                 fields = flows.post_fields(child_id, body, role=task.role, poster='coordinator', spec=body['spec'],
                                            parent_task='')
-                done = self.board.post(WORKSPACE, child_id, role=task.role, title=task.title, spec=body['spec'],
+                done = self.board.post(current_ws(), child_id, role=task.role, title=task.title, spec=body['spec'],
                                        parent_task='', priority=task.priority, actor=RESTART_ACTOR, step=fields.step,
                                        shard=fields.shard, slot=fields.slot, absent=fields.absent,
                                        answer_only=fields.retry)

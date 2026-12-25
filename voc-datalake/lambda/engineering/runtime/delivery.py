@@ -36,7 +36,7 @@ from botocore.exceptions import ClientError
 
 from engineering.bus.routing import for_conductor
 from engineering.bus.schema import Message, MessageError, parse
-from engineering.connectors.identity import WORKSPACE
+from engineering.connectors.identity import current_ws
 from engineering.runtime.interface import RuntimeRefused
 from engineering.runtime.runs import meta_key, run_pk
 from engineering.runtime.sessions import AgentSession
@@ -140,7 +140,7 @@ def deliver(event: Mapping[str, Any], *, table: Any, supervisor: Supervisor, now
     except MessageError as error:
         # Never the message itself: the router wrote it to the conversation; a malformed one is the caller's bug.
         raise RuntimeRefused(f'not a voc-msg/1 message: {error}') from error
-    if message.ws != WORKSPACE:
+    if message.ws != current_ws():
         raise RuntimeRefused('a message of another workspace')
     seq = _seq(event)
     new = record(table, message, seq, now)

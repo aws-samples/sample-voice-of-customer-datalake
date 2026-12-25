@@ -16,7 +16,7 @@ import re
 from collections.abc import Callable, Mapping
 from typing import Any, Final
 
-from engineering.connectors.identity import WORKSPACE
+from engineering.connectors.identity import current_ws
 from engineering.runtime.checkpoints import artifact_prefix, run_prefix
 from engineering.runtime.harness.coordinator import (
     MAX_FOLDER_PAGES,
@@ -61,11 +61,17 @@ TOO_MANY_FOLDERS: Final = (f'the run holds more than {MAX_FOLDER_PAGES} pages of
 #: The newest plan does not read (too big, no JSON, off its shape, missing, denied): never an older plan in its place.
 NEWEST_UNREADABLE: Final = ('the newest plan of the run does not read ({why}), so no plan is read in its place: a '
                             'person decides.')
+
+
 #: The plans a planner of a run writes: the coordinator's or the hunter's, at a commit, in an attempt.
-_PLAN_KEY: Final = re.compile('ws/' + re.escape(WORKSPACE) + r'/runs/(?P<run>[A-Za-z0-9_-]{1,64})/'
-                              r'(?P<agent>(?:' + _PLANNERS + r')-(?P<number>[0-9]{1,3}))/commits/'
-                              r'(?P<commit>[0-9a-f]{40}|[0-9a-f]{64})'
-                              r'/_plan/attempt-(?P<attempt>[1-9][0-9]{0,3})/plan-(?P<plan>[0-9]{3})\.json\Z')
+def _plan_key() -> re.Pattern[str]:
+    """In the current engineering scope (engineering/connectors/identity.py ``current_ws``)."""
+    return re.compile('ws/' + re.escape(current_ws()) + r'/runs/(?P<run>[A-Za-z0-9_-]{1,64})/'
+                      r'(?P<agent>(?:' + _PLANNERS + r')-(?P<number>[0-9]{1,3}))/commits/'
+                      r'(?P<commit>[0-9a-f]{40}|[0-9a-f]{64})'
+                      r'/_plan/attempt-(?P<attempt>[1-9][0-9]{0,3})/plan-(?P<plan>[0-9]{3})\.json\Z')
+
+
 #: (7.608.00 B3) What the coordinator reads when no review of the run approved a plan yet.
 NO_PLAN_APPROVED: Final = 'No plan of this run is approved yet: post no build or fix task.'
 NO_PLAN: Final = ('No plan is written for this run at its commit yet: finish, saying the planner wrote none '
@@ -131,7 +137,7 @@ def newest_plan(context: Built) -> tuple[str, dict[str, Any]] | None:
     # agent; never the role's name or the digits compared as text)
     plans = [((at, int(match['number']), int(match['attempt']), int(match['plan'])), key)
              for key, at in _planner_keys(context)
-             if (match := _PLAN_KEY.fullmatch(key)) and match['run'] == context.run_id
+             if (match := _plan_key().fullmatch(key)) and match['run'] == context.run_id
              and match['commit'] == context.commit]
     if not plans:
         return None
@@ -143,16 +149,18 @@ def newest_plan(context: Built) -> tuple[str, dict[str, Any]] | None:
 
 
 #: (7.608.00) A plan reviewer's own review of its run, at a commit, in an attempt (``review_tools.review_record``).
-_REVIEW_KEY: Final = re.compile('ws/' + re.escape(WORKSPACE) + r'/runs/(?P<run>[A-Za-z0-9_-]{1,64})/'
-                                r'(?P<agent>' + re.escape(PLAN_REVIEWER) + r'-[0-9]{1,3})/commits/'
-                                r'(?P<commit>[0-9a-f]{40}|[0-9a-f]{64})/_review/attempt-(?P<attempt>[1-9][0-9]{0,3})/'
-                                + re.escape(REVIEW_FILE) + r'\Z')
+def _review_key() -> re.Pattern[str]:
+    """In the current engineering scope (engineering/connectors/identity.py ``current_ws``)."""
+    return re.compile('ws/' + re.escape(current_ws()) + r'/runs/(?P<run>[A-Za-z0-9_-]{1,64})/'
+                      r'(?P<agent>' + re.escape(PLAN_REVIEWER) + r'-[0-9]{1,3})/commits/'
+                      r'(?P<commit>[0-9a-f]{40}|[0-9a-f]{64})/_review/attempt-(?P<attempt>[1-9][0-9]{0,3})/'
+                      + re.escape(REVIEW_FILE) + r'\Z')
 
 
 def _own_review(task: Built, run_id: str) -> str:
     """The newest review a done plan reviewer's task recorded of its own (its agent's, in this run), '' for none or
     for a task no agent holds (as the board's ``record.own_review_key``, which takes only its holder's)."""
-    found = [(int(match['attempt']), key) for key in task.result_keys if (match := _REVIEW_KEY.fullmatch(key))
+    found = [(int(match['attempt']), key) for key in task.result_keys if (match := _review_key().fullmatch(key))
              and match['run'] == run_id and task.agent and match['agent'] == task.agent]
     return max(found)[1] if found else ''
 
@@ -189,7 +197,7 @@ def approved_plan(context: Built) -> tuple[str, dict[str, Any]] | None:
     if not approved:
         return None
     key = approved[-1]
-    match = _PLAN_KEY.fullmatch(key)
+    match = _plan_key().fullmatch(key)
     if match is None or match.group('run') != context.run_id or match.group('commit') != context.commit:
         return None
     try:

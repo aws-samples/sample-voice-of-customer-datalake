@@ -19,7 +19,6 @@
  */
 import { InvokeCommand, LambdaClient, type InvocationResponse } from '@aws-sdk/client-lambda';
 import { z } from 'zod';
-import { runsWorkspace } from '../plan/agent-runs-scope.js';
 import type { CallerClaims } from '../types.js';
 import { AssistantToolError, type ServerRefusal } from './errors.js';
 import { isRecord } from '../../lib/is-record.js';
@@ -189,49 +188,21 @@ function queryParameters(query: ApiCall['query']): Record<string, string> | null
  * the caller's own request). No Authorization header (the domain function must not see a token) and no
  * Accept-Encoding (this module decodes plain JSON).
  */
-function proxyHeaders(call: ApiCall, claims: CallerClaims): Record<string, string> {
-  const workspace = namedWorkspace(call, claims);
+function proxyHeaders(claims: CallerClaims): Record<string, string> {
+  const workspace = namedWorkspace(claims);
   return {
     'Content-Type': 'application/json',
     ...(typeof workspace === 'string' ? { 'X-Workspace-Id': workspace } : {}),
   };
 }
 
-/** The engineering family's routes on the agents API (`/agents/engineering/*`, the workflow templates and a
- *  workflow's expanded view; LOCKSTEP with lambda/shared/engineering_workspace.py `_FAMILY`, the same full match):
- *  with the projects' switch on a header there answers 409 `not_per_workspace_yet`
- *  (lambda/shared/engineering_workspace.py), so they go without one, moved or not, while the engineering scope is
- *  `default`; once it is default's id they name it ({@link namedWorkspace}, 3g3-c slice 3b). */
-const ENGINEERING_PATH = /^\/agents\/engineering(?:\/|$)|^\/workflows\/templates$|^\/workflows\/[^/]+\/expanded$/;
-/** The engineering pages per workspace: settings and setup (LOCKSTEP with frontend/src/api/client.ts). */
-const PER_WORKSPACE_PATH = /^\/agents\/engineering\/(?:settings|setup)$/;
-
 /**
- * Whether a call goes without the workspace header: the engineering family's ({@link ENGINEERING_PATH}, while the
- * engineering scope is `default`). Every other agents call (the automations, workflows, runs and plans:
- * lambda/api/agents_handler.py acts in the workspace a request names, 8.00.00) names the run's workspace, as the web
- * app and the MCP server do; a run outside any workspace names none and keeps the deployment's agents. A user's
- * category access (`get_user_access`, 8.00.00) names the caller's workspace too, as the users API's other calls do:
- * its `WS#{ws}#CATEGORY_ACCESS` rows, for its admins (the deployment's row outside one), the same row the approval
- * card's write names (frontend userExecutors.ts `USER_ACCESS_SCOPE`).
+ * The workspace a call names: the caller's own, for every domain API call (8.00.00: every feature is per workspace,
+ * the automations, plans and runs, the engineering family (`/agents/engineering/*`, the workflow templates and a
+ * workflow's expanded view) and a user's category access included); a run outside any workspace names none and
+ * keeps the deployment's rows.
  */
-export function deploymentScoped(call: ApiCall): boolean {
-  return call.fn === 'agents' && ENGINEERING_PATH.test(call.path);
-}
-
-/**
- * The workspace a call names (3g3-c slice 3b): for the engineering family ({@link ENGINEERING_PATH}) the engineering
- * scope's, once `ENGINEERING_WORKSPACE` names one (`runsWorkspace`: default's id, from M3's step 7 deploy), never the
- * caller's, since those routes act there and answer any other request 409 (lambda/shared/deployment_freeze_routes.py
- * `opened_in`, engineering_workspace.py); none for a deployment-scoped call ({@link deploymentScoped}, the engineering
- * family's while the scope is `default`); else the caller's own.
- */
-function namedWorkspace(call: ApiCall, claims: CallerClaims): string | undefined {
-  // The engineering pages per workspace (lambda/shared/engineering_workspace.py `MOVED`: settings and setup) act in
-  // the workspace a request names: the caller's own, as the web app's requestScope keeps them.
-  if (call.fn === 'agents' && PER_WORKSPACE_PATH.test(call.path)) return claims['voc:workspace'];
-  if (call.fn === 'agents' && ENGINEERING_PATH.test(call.path)) return runsWorkspace();
-  if (deploymentScoped(call)) return undefined;
+function namedWorkspace(claims: CallerClaims): string | undefined {
   return claims['voc:workspace'];
 }
 
@@ -246,7 +217,7 @@ export function buildProxyEvent(call: ApiCall, claims: CallerClaims): Record<str
       ? { ...call.pathParameters }
       : null,
     body: call.body === undefined ? null : JSON.stringify(call.body),
-    headers: proxyHeaders(call, claims),
+    headers: proxyHeaders(claims),
     requestContext: {
       authorizer: { claims: forwardedClaims(claims) },
       stage: 'v1',

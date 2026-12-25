@@ -16,7 +16,7 @@ import re
 from collections.abc import Callable
 from typing import Any, Final
 
-from engineering.connectors.identity import WORKSPACE
+from engineering.connectors.identity import current_ws
 
 FINDING_SCHEMA: Final = 'voc-finding/1'
 NOTE_SCHEMA: Final = 'voc-note/1'
@@ -54,11 +54,17 @@ PULL_REQUEST_DRAFT: Final = 'draft'
 #: them and quality_gate/record.py reads them back.
 PLAIN_NAME: Final = re.compile(r'[A-Za-z0-9][A-Za-z0-9_.-]{0,63}\Z')
 STOP_REASON: Final = re.compile(r'[a-z_]{0,40}\Z')
+
+
 #: A patch a fixer or builder submitted (``submit_work``): the one the gate judges and the committer pushes. Never a
 #: checkpoint's snapshot (connectors/patches.py takes the same keys for the committer's push).
-SUBMITTED_PATCH: Final = re.compile('ws/' + re.escape(WORKSPACE) + r'/runs/(?P<run>[A-Za-z0-9_-]{1,64})/(?:fixer|builder)-[0-9]{1,3}/'
-                                    r'commits/(?P<commit>[0-9a-f]{40}|[0-9a-f]{64})/_patches/attempt-[1-9][0-9]{0,3}/'
-                                    r'(?P<name>[A-Za-z0-9][A-Za-z0-9_.-]{0,122}\.diff)\Z')
+def submitted_patch() -> re.Pattern[str]:
+    """In the current engineering scope (engineering/connectors/identity.py ``current_ws``)."""
+    return re.compile('ws/' + re.escape(current_ws()) + r'/runs/(?P<run>[A-Za-z0-9_-]{1,64})/(?:fixer|builder)-[0-9]{1,3}/'
+                      r'commits/(?P<commit>[0-9a-f]{40}|[0-9a-f]{64})/_patches/attempt-[1-9][0-9]{0,3}/'
+                      r'(?P<name>[A-Za-z0-9][A-Za-z0-9_.-]{0,122}\.diff)\Z')
+
+
 #: The roles whose task names a submitted patch: the gate's (which judge it), the reviewers (7.54.00: which review it)
 #: and the committer (which pushes it); a child run never seeds one of their tasks (runtime/restart.py: they are posted
 #: again on the child's own patch).
@@ -89,7 +95,7 @@ _PLAIN: Final = re.compile(rb'[A-Za-z0-9_-]')
 def is_submitted_patch(key: str, run_id: str, commit: str) -> bool:
     """Whether ``key`` is a patch a fixer or builder of run ``run_id`` submitted at ``commit``: the one the gate
     judges (harness/role_tools.py) and the broker pushes for the committer (connectors/patches.py)."""
-    match = SUBMITTED_PATCH.fullmatch(key)
+    match = submitted_patch().fullmatch(key)
     return (match is not None and match.group('run') == run_id and match.group('commit') == commit
             and not match.group('name').startswith('checkpoint-'))
 
