@@ -9,7 +9,7 @@ import { PutCommand } from '@aws-sdk/lib-dynamodb';
 const {
   mockConverseStream, mockResolveModelOverride, mockCheckVerdicts, mockIsWebSearchConfigured, mockStartHeartbeat,
   mockStopHeartbeat, mockDocFrom,
-  docSend, fakeDocClient, mockFrozen, mockCreateFreeze, mockWriteJson, mockMoveState, mockSetMove,
+  docSend, fakeDocClient, mockFrozen, mockCreateFreeze, mockWriteJson,
 } = vi.hoisted(() => {
   // The handler's one document client, so its options and the session writes are visible.
   const send = vi.fn();
@@ -29,9 +29,6 @@ const {
     // true (the 503), false or undefined (none), or a refusal of its own (slice D's `workspace_required`).
     mockFrozen: frozen,
     mockMoveState: moveState,
-    // The move the assistant's invoker reads (slice D), captured as the handler sets it at start (a plain holder:
-    // the tests' mock resets clear a mock's calls, and the handler sets it once, on import).
-    mockSetMove: { reader: undefined as (() => Promise<boolean>) | undefined },
     mockCreateFreeze: vi.fn(() => ({
       moveState,
       refusalOf: async (workspace: string | undefined) => {
@@ -43,11 +40,6 @@ const {
     mockWriteJson: vi.fn(),
   };
 });
-
-vi.mock('./assistant/tools/internal-api.js', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('./assistant/tools/internal-api.js')>()),
-  setInternalApiMove: (reader: () => Promise<boolean>) => { mockSetMove.reader = reader; },
-}));
 
 vi.mock('./assistant/runtime/deployment-freeze.js', async (importOriginal) => ({
   ...(await importOriginal<typeof import('./assistant/runtime/deployment-freeze.js')>()),
@@ -324,19 +316,5 @@ describe('handler wiring read at module load', () => {
     await fresh(signedInEvent, mockStream());
 
     expect(docSend).not.toHaveBeenCalled();
-  });
-});
-
-// The route split, slice D: once moved, the assistant's agents calls send the run's workspace header, the move read
-// from the handler's own freeze reader (set once at start, assistant/tools/internal-api.ts setInternalApiMove).
-describe('the move the assistant reads (slice D)', () => {
-  it("hands the invoker the freeze reader's move: true only once the deployment is known to have moved", async () => {
-    await import('./handler.js');
-    const reader = mockSetMove.reader;
-    expect(reader).toBeTypeOf('function');
-    mockMoveState.mockResolvedValueOnce({ moved: true, marked: 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8' });
-    mockMoveState.mockResolvedValueOnce({ moved: undefined, marked: undefined });
-    mockMoveState.mockResolvedValueOnce(undefined);
-    expect([await reader?.(), await reader?.(), await reader?.()]).toStrictEqual([true, false, false]);
   });
 });

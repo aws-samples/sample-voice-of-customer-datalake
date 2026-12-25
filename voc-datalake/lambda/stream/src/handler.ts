@@ -26,7 +26,7 @@ import { createCompanyBriefLoader } from './assistant/runtime/company-brief.js';
 import { createCategoryRestrictionLoader } from './assistant/runtime/category-restriction.js';
 import { createAiWritingLoader } from './assistant/runtime/ai-writing.js';
 import { createMemoryRecall } from './assistant/runtime/memory-recall.js';
-import { getInternalApiInvoker, setInternalApiMove } from './assistant/tools/internal-api.js';
+import { getInternalApiInvoker } from './assistant/tools/internal-api.js';
 import { createDynamoSessionStore } from './assistant/session/store.js';
 import { createWorkspaceMembership } from './assistant/session/workspace-member.js';
 import { createWorkspaceSharing } from './assistant/session/workspace-sharing.js';
@@ -54,8 +54,6 @@ const notify = createRealtimePublisher({ host: process.env.REALTIME_HTTP_DNS, re
 // M3's freeze and, while it stands, the cut-over's mark and the default slug's guard, read for every run (kept 30 s;
 // without WORKSPACES_TABLE, read as frozen).
 const deploymentFreeze = createDeploymentFreeze(docClient, WORKSPACES_TABLE);
-// Once moved into default (slice D), the assistant's agents calls send the run's workspace header.
-setInternalApiMove(async () => (await deploymentFreeze.moveState())?.moved === true);
 
 const deps: RuntimeDeps = {
   converse: converseStream,
