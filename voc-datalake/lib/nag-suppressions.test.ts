@@ -404,7 +404,11 @@ describe('cdk-nag acknowledgements', () => {
       // engineering object grant that named `ws/default/…` names `ws/ws_<26 ?>/…` beside it, one more finding of the
       // same acknowledgement each (the run reads, reports, knowledge packs, readiness probe, bus, broker, runtime,
       // cross-run Learn), and the workspace export's and delete's engineering objects in the default shape.
-      expect({ declared: declared.size, used: used.size }).toStrictEqual({ declared: 209, used: 209 });
+      // 209 -> 211 (8.00.00 per workspace, migration-default.ts erasureScopesOf): voc-retention's deletion of a reached
+      // engineering run's objects names `ws/ws_<26 ?>/runs/*` and `…/reports/*` beside `default`'s (every
+      // workspace's engineering data is the erasure's), two more findings of its acknowledgement
+      // (retention-engineering-objects.ts).
+      expect({ declared: declared.size, used: used.size }).toStrictEqual({ declared: 211, used: 211 });
       expect(unusedOf({ declared, used })).toStrictEqual([]);
     });
   });
