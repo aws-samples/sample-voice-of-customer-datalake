@@ -49,7 +49,11 @@ changes an account-wide Bedrock setting by default. Read the Upgrade notes befor
   platform admin see or change them), the morning brief, review links, the Documents Library, company context and
   design references, the email intake and the Data Explorer. A workspace's general agents, workflows and assistant
   plans are its own and run in it (its default agent is seeded the first time one of its admins opens the agents
-  list), and so are its engineering agents: connections, runs, knowledge, scorecards and settings. A GitHub App made
+  list), and so are its engineering agents: connections and their credentials (each workspace's SSM parameters,
+  GitHub App keys and Kiro API key under its own `ws/<id>/` segment, never another scope's), runs, knowledge,
+  scorecards, the hard cap, the Fable switch, the roles' model choices and the GitHub Issues follow. An erasure by
+  email reaches every workspace's engineering data; a workspace's own erasure reaches only its own
+  ([source-policies.md](docs/source-policies.md)). A GitHub App made
   in a workspace sends its issue deliveries to that workspace's own webhook address
   ([github-issues.md](docs/github-issues.md)). Every Bedrock call
   uses the picks of the workspace it is counted to. The S3 import stays deployment-wide, and its API serves a
