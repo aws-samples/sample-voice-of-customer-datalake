@@ -2,7 +2,7 @@
   "description": "Fingerprint of the no-prefix synth. Regenerate with npx ts-node scripts/generate-baseline.ts ONLY for a change intended to alter the default templates — see the script header.",
   "stacks": {
     "VocApiStack": {
-      "templateSha256": "17f7537894f1e86e6464e3b382c66313a2861e21b2ee8602b1d02c0ac35d7957",
+      "templateSha256": "2c16660dd150e5ae2329e547d5663405d0d9ff508bb5ed48299e2f539afe6c0e",
       "names": {
         "physicalNames": [
           "AWS::ApiGateway::Authorizer Name = voc-board-authorizer",
@@ -168,7 +168,7 @@
           "OPS_ALERTS_AGGREGATOR_FUNCTION = voc-aggregation-processor-<AWS::AccountId>-<AWS::Region>",
           "OPS_ALERTS_ALARM_PREFIX = voc-alerts-<AWS::AccountId>-<AWS::Region>",
           "OPS_ALERTS_ENGINEERING_SERVICES = voc-agents-api,voc-engineering-board,voc-engineering-reports,voc-engineering-runtime",
-          "OPS_ALERTS_FREEZE_SERVICES = voc-agents-api,voc-ballots-api,voc-chat-api,voc-chat-stream,voc-data-explorer-api,voc-engagement-api,voc-feedback-edit-api,voc-feedback-form-api,voc-integrations-api,voc-logs-api,voc-manual-import-api,voc-mcp-tokens-api,voc-memory-api,voc-plan-step,voc-projects-api,voc-radar-api,voc-s3-import-api,voc-scrapers-api,voc-settings-api,voc-users-api,voc-workspaces-api,voc-webhook-github_issues,voc-engineering-board,voc-engineering-broker",
+          "OPS_ALERTS_FREEZE_SERVICES = voc-agents-api,voc-ballots-api,voc-chat-api,voc-chat-stream,voc-data-explorer-api,voc-engagement-api,voc-feedback-edit-api,voc-feedback-form-api,voc-integrations-api,voc-logs-api,voc-manual-import-api,voc-mcp-tokens-api,voc-memory-api,voc-projects-api,voc-radar-api,voc-s3-import-api,voc-scrapers-api,voc-settings-api,voc-users-api,voc-workspaces-api,voc-webhook-github_issues,voc-engineering-board,voc-engineering-broker",
           "OPS_ALERTS_INGESTOR_FUNCTIONS = voc-ingestor-app_reviews_android-<AWS::AccountId>-<AWS::Region>,voc-ingestor-app_reviews_ios-<AWS::AccountId>-<AWS::Region>,voc-ingestor-github_issues-<AWS::AccountId>-<AWS::Region>,voc-ingestor-s3_import-<AWS::AccountId>-<AWS::Region>,voc-ingestor-synthetic_reviews-<AWS::AccountId>-<AWS::Region>,voc-ingestor-web_reviews-<AWS::AccountId>-<AWS::Region>,voc-ingestor-webscraper-<AWS::AccountId>-<AWS::Region>",
           "OPS_ALERTS_MCP_SERVICE = voc-mcp-global-api",
           "OPS_ALERTS_PROCESSOR_FUNCTION = voc-feedback-processor-<AWS::AccountId>-<AWS::Region>",
@@ -217,7 +217,7 @@
       }
     },
     "VocCoreStack": {
-      "templateSha256": "e16172f15632cf7b8489f2b33fd4b30d29024a362897c96c2ce9d1ccd04e5848",
+      "templateSha256": "9664b250fe910e082af3a71f7bff0218b9c81a07a14366565161bb01d7fb505b",
       "names": {
         "physicalNames": [
           "AWS::AppSync::Api Name = voc-events-<AWS::AccountId>-<AWS::Region>",
@@ -336,7 +336,7 @@
       }
     },
     "VocIngestionStack": {
-      "templateSha256": "3bee9e8f470cdb7ea3044d0c86b0a23962f9f01fb6e3ac06e203a1b63fd01e13",
+      "templateSha256": "1120bc58304211a74b16adf14f5f57448fc6d2c7d825aae8d0c0fd90de674796",
       "names": {
         "physicalNames": [
           "AWS::BedrockAgentCore::BrowserCustom Name = voc_web_reviews",
@@ -409,7 +409,7 @@
       }
     },
     "VocProcessingStack": {
-      "templateSha256": "b8c4da99a8b7f1970daa3ab7a90e580e781f0232283417f095b3b3d6b4401f94",
+      "templateSha256": "7008d1637f544c05365ede4913d5e6d8665be35db3db5323da42b97498aed4dd",
       "names": {
         "physicalNames": [
           "AWS::BedrockAgentCore::Runtime AgentRuntimeName = voc_persona_voice",
