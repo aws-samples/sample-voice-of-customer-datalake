@@ -189,6 +189,72 @@ def _seed(place: Place, connections: Any) -> None:
     """Every engineering row of the place, in its scope."""
     _seed_connection(connections, place)
     _seed_run(place)
+    _seed_skills(place)
+    _seed_learn(place)
+
+
+#: The flow of the place's weekly Learn record, and its week.
+LEARN_WEEK: Final = '2026-W50'
+
+
+def learn_flow(place: Place) -> str:
+    return f'flow-{place.word}'
+
+
+def _seed_learn(place: Place) -> None:
+    """The place's cross-run Learn record of its flow's week (``ws/<scope>/learn/<flow>/<week>/v1.json``)."""
+    record = {'flow': learn_flow(place), 'week': LEARN_WEEK, 'analysis': f'The {place.word} runs stalled on paging.',
+              'proposals': [], 'model_text': ['analysis']}
+    _Objects(boto3.client('s3', region_name='us-east-1')).put(
+        f'ws/{_scope_id(place)}/learn/{learn_flow(place)}/{LEARN_WEEK}/v1.json', json.dumps(record).encode())
+
+
+def _seed_deployment_settings(agents: Any) -> None:
+    """The deployment's scope-free engineering settings (``SETTINGS#engineering``): its Kiro key's state, its Fable
+    switch and its roles' model choices, each last set by the deployment's admin (naming its word)."""
+    from engineering import judgement_fable
+    from engineering.settings import ROLE_MODELS_KEY
+    from shared import engineering_kiro_key as kiro_key
+
+    by, at = f'{DEPLOYMENT.word} admin', DEPLOYMENT.time
+    agents.put_item(Item={'pk': kiro_key.SETTINGS_PK, 'sk': kiro_key.KEY_SK, 'set': True, 'last4': 'dw42',
+                          'stored_at': at, 'stored_by': by})
+    agents.put_item(Item={'pk': kiro_key.SETTINGS_PK, 'sk': judgement_fable.SETTING_SK, 'on': True, 'by': by,
+                          'at': at})
+    agents.put_item(Item={**ROLE_MODELS_KEY, f'model:{ROLE}': 'sonnet', f'at:{ROLE}': at, f'by:{ROLE}': by})
+
+
+DEPLOYMENT: Final = PLACES['deployment']
+
+
+#: The role whose skill every place keeps, on its own connection.
+ROLE: Final = 'fixer'
+
+
+def _seed_skills(place: Place) -> None:
+    """The place's Fixer skill on its connection: v1 and v2 accepted (v2 current), v3 proposed, each naming its word."""
+    from engineering.knowledge.store import Actor
+    from engineering.skills.model import Reason
+    from engineering.skills.store import SkillRef
+    from engineering.skills.test.fixtures import content
+
+    store = _skills()
+    person = Actor(place.owner, 'person', admin=True)
+    base = None
+    for n in (1, 2, 3):
+        proposed = store.propose_version(
+            _scope_id(place), connection(place), ROLE,
+            content(instructions=f'Fix the {place.word} bug the task names, version {n}.'), proposer=person,
+            base=base, reason=Reason(comment=f'The {place.word} Fixer, version {n}.'))
+        if n < 3:
+            store.accept_version(_scope_id(place), connection(place), ROLE, proposed.version.version, person)
+            base = SkillRef(connection(place), proposed.version.version)
+
+
+def _skills() -> Any:
+    from engineering.skills.store import SkillStore
+
+    return SkillStore(boto3.client('dynamodb', region_name='us-east-1'), ENGINEERING_TABLE)
 
 
 def _connection_store(agents: Any, key: str) -> Any:
@@ -200,6 +266,21 @@ def _connection_store(agents: Any, key: str) -> Any:
 
 #: The function that configures the GitHub Issues source (voc-engineering-issues-config), as the agents API names it.
 ISSUES_CONFIG_FUNCTION: Final = 'voc-engineering-issues-config'
+#: The Kiro API key's one parameter (the deployment's: its name holds no workspace).
+KIRO_KEY_PARAMETER: Final = '/voc/engineering-kiro/key'
+
+
+def _readiness_clients(stack: ExitStack, agents_handler: Any) -> None:
+    """The readiness checks' control-plane clients moto does not serve: Bedrock's (every model available) and
+    Service Quotas' (no quota listed)."""
+    bedrock = MagicMock(name='bedrock-control')
+    bedrock.get_foundation_model_availability.return_value = {
+        'agreementAvailability': {'status': 'AVAILABLE'}, 'authorizationStatus': 'AUTHORIZED',
+        'entitlementAvailability': 'AVAILABLE', 'regionAvailability': 'AVAILABLE'}
+    quotas = MagicMock(name='service-quotas')
+    quotas.list_service_quotas.return_value = {'Quotas': []}
+    stack.enter_context(patch.object(agents_handler, '_bedrock_control_client', return_value=bedrock))
+    stack.enter_context(patch.object(agents_handler, '_service_quotas_client', return_value=quotas))
 
 
 #: The child run a restart starts (a ULID of its own, the same in every place: the request mints it).
@@ -225,6 +306,7 @@ _START_ANSWERS: Final[dict[str, Callable[[dict[str, Any]], dict[str, Any]]]] = {
     'stop_run': lambda payload: {'run_id': payload['run_id'], 'status': 'stopping'},
     'restart_run': lambda payload: {'run_id': payload['child_run_id'], 'status': 'active'},
     'ask_reactions': lambda _payload: {'status': 'asked'},
+    'list_kiro_models': lambda _payload: {'status': 'started'},
 }
 
 
@@ -263,7 +345,8 @@ def engineering_world(lambda_context: Any) -> Generator[World]:
             agents_store.AGENTS_TABLE_ENV: 'agents', 'ENGINEERING_AGENTS': 'on', 'ENGINEERING_TABLE': ENGINEERING_TABLE,
             'ENGINEERING_WORKSPACE_BUCKET': ENGINEERING_BUCKET, 'ENGINEERING_BUS_NAME': 'voc-engineering',
             'ENGINEERING_START_FUNCTION': 'voc-engineering-start', 'ENGINEERING_PARAMETER_PREFIX': PARAMETER_PREFIX,
-            'ENGINEERING_PARAMETER_KEY': key, 'ENGINEERING_BOARD_FUNCTION': 'voc-engineering-board'})
+            'ENGINEERING_PARAMETER_KEY': key, 'ENGINEERING_BOARD_FUNCTION': 'voc-engineering-board',
+            'ENGINEERING_KIRO_KEY_PARAMETER': KIRO_KEY_PARAMETER})
         agents_handler._ssm_client.cache_clear()
         stack.callback(agents_handler._ssm_client.cache_clear)
         stack.enter_context(patch.object(agents_handler, 'get_dynamodb_resource', return_value=resource))
@@ -273,14 +356,17 @@ def engineering_world(lambda_context: Any) -> Generator[World]:
         bus.put_events.return_value = {'FailedEntryCount': 0, 'Entries': [{'EventId': 'event-1'}]}
         for target, value in (('shared.aws.get_lambda_client', start), ('shared.aws.get_eventbridge_client', bus),
                               ('agents_handler._start_client', start),
+                              ('shared.agents_engineering_kiro_routes._start_client', start),
                               ('shared.agents_engineering_run_routes._start_client', start)):
             stack.enter_context(patch(target, return_value=value))
         stack.enter_context(patch('shared.engineering_agent_runs.new_run_id', return_value=CHILD_RUN))
         issues = _issues_source(stack, agents_handler)
+        _readiness_clients(stack, agents_handler)
         store = _connection_store(agents, key)
         for side in _SEEDED:
             with _in(PLACES[side]):
                 _seed(PLACES[side], store)
+        _seed_deployment_settings(agents)
         yield _world(_caller(agents_handler, lambda_context),
                      {'cognito': cognito, 'start': start, 'bus': bus, 'issues': issues})
 
@@ -312,16 +398,7 @@ _REPOSITORY: Final[dict[str, Getter]] = {**_CONNECTION, 'repository': repository
 _ISSUES_LEAK: Final = ("the GitHub Issues follow asks voc-engineering-issues-config about the deployment's source (its "
                        "shared secret) with no workspace: inside A it answers the deployment's repositories and a "
                        "follow or unfollow changes the deployment's source, never A's")
-#: The routes whose check 4 (inside A) shows a leak across workspaces, reported and open: test_engineering_cross_
-#: workspace.py runs that check as a strict expected failure, so it fails the day the leak is fixed (drop the entry).
-KNOWN_LEAKS: Final[dict[tuple[str, str], str]] = {
-    ('agents_handler.py', 'DELETE /agents/engineering/connections/<connection_id>'): (
-        "a connection's credential parameter is named by its id alone (engineering/connectors/connections.py "
-        '``_parameter``: ``{prefix}<connection id>``, no workspace), so A removing its connection deletes a parameter '
-        'that names no workspace, and two workspaces connecting the same id share (and overwrite) one credential'),
-    ('agents_handler.py', 'GET /agents/engineering/issues-source'): _ISSUES_LEAK,
-    ('agents_handler.py', 'PUT /agents/engineering/connections/<connection_id>/issues'): _ISSUES_LEAK,
-}
+
 
 def _points() -> tuple[str, ...]:
     from engineering.connectors.attestations import POINTS
@@ -329,7 +406,75 @@ def _points() -> tuple[str, ...]:
     return tuple(POINTS)
 
 
+def _template_version() -> int:
+    """The Fixer's bundled template's version (the bundle's, the same in every place)."""
+    from engineering.skills.templates import bundled
+
+    template = bundled().skill(ROLE)
+    if template is None:
+        raise LookupError(f'the bundle holds no {ROLE} template')
+    return template.version
+
+
 _POINTS: Final = _points()
+
+# The skills: the place's Fixer on its own connection (v1, v2 current, v3 proposed), read and changed through the
+# connection's scope (``?connection=``); the role and the version numbers are every place's alike.
+_SKILLS: Final = '/agents/engineering/skills/<role>'
+_IN_SCOPE: Final = {'connection': '{connection_id}'}
+_SKILL_ROLE: Final = {'role': ROLE}
+_ROLE_LITERALS: Final = {ROLE: 'a role of the bundle'}
+#: The skills' answers name the scope they were asked about, the connection id the request sent.
+_NAMES_ITS_SCOPE: Final = "a skills answer names the scope it read, the connection id it was asked about (a view)"
+
+
+def _skill(version: int | None = None, *, echoes: bool = False, **fields: Any) -> RouteCase:
+    """A skills route's case on the place's connection; ``version``: the version path parameter, a number every place
+    has alike (the connection tells the scopes apart); ``echoes``: a read that answers an unknown scope's (empty)
+    skills, naming the connection it was asked about, so B's connection is answered inside A as an unknown one is."""
+    shared: dict[str, str] = dict(_SKILL_ROLE)
+    literals = {**_ROLE_LITERALS, **fields.pop('literals', {})}
+    if version is not None:
+        shared['version'] = str(version)
+        literals.setdefault(str(version), 'a version number, every scope numbers its own alike')
+    if echoes:
+        fields.update(echoes_its_ids=_NAMES_ITS_SCOPE, refused_status=200)
+    return _case(dict(_CONNECTION), shared=shared, query=_IN_SCOPE, literals=literals, **fields)
+
+
+_GAINED: Final = {'before': 0.5, 'after': 1.0, 'cases': ['slug-cut-bug'], 'passed': True,
+                  'reasons': ['slug-cut-bug gained'], 'failure_case': 'slug-cut-bug'}
+_GAINED_LITERALS: Final = {'0.5': 'the rate before', '1.0': 'the rate after', 'slug-cut-bug': 'a benchmark case',
+                           'slug-cut-bug gained': "the benchmark's reason"}
+_SKILL_CASES: Final[dict[tuple[str, str], RouteCase]] = {
+    (_HANDLER, 'GET /agents/engineering/skills'): _case(
+        no_ids="the header's workspace's skills", query={'connection': ''},
+        literals={'': 'the shared scope (no connection)'}),
+    (_HANDLER, f'GET {_SKILLS}/versions'): _skill(echoes=True),
+    (_HANDLER, f'GET {_SKILLS}/versions/<version>'): _skill(2),
+    (_HANDLER, f'POST {_SKILLS}/versions'): _skill(
+        body={'base_version': 2, 'instructions': 'Fix it with a test.', 'summary': 'Ask for a test',
+              'examples': [{'situation': 'A flaky test', 'action': 'Run it again'}]}, ok_status=201, refused_status=409,
+        literals={'2': 'the version the scope runs', 'Fix it with a test.': 'what the admin typed',
+                  'Ask for a test': 'its summary', 'A flaky test': 'an example', 'Run it again': 'its action'}),
+    (_HANDLER, f'POST {_SKILLS}/versions/<version>/accept'): _skill(
+        3, body={'expected_status': 'proposed', 'expected_current': 2},
+        literals={'proposed': 'a status', '2': 'the version the scope runs'}),
+    (_HANDLER, f'POST {_SKILLS}/versions/<version>/reject'): _skill(
+        3, body={'expected_status': 'proposed'}, literals={'proposed': 'a status'}),
+    (_HANDLER, f'POST {_SKILLS}/versions/<version>/rollback'): _skill(
+        1, body={'expected_current': 2}, literals={'2': 'the version the scope runs'}),
+    (_HANDLER, f'POST {_SKILLS}/versions/<version>/benchmark'): _skill(
+        3, body={'expected_status': 'proposed', **_GAINED},
+        literals={'proposed': 'a status', **_GAINED_LITERALS}),
+    (_HANDLER, f'GET {_SKILLS}/template'): _skill(echoes=True),
+    (_HANDLER, f'POST {_SKILLS}/template/adopt'): _skill(
+        body={'expected_current': 2, 'template_version': _template_version()}, refused_status=409,
+        literals={'2': 'the version the scope runs', str(_template_version()): "the bundle's template version"}),
+    (_HANDLER, 'GET /agents/engineering/scorecards/<role>'): _case(
+        no_ids="the role's scorecards over the header's workspace's runs (the shared scope)", shared=_SKILL_ROLE,
+        query={'connection': ''}, literals={**_ROLE_LITERALS, '': 'the shared scope (no connection)'}),
+}
 
 # The runs: the place's active run, its fixer and the fixer's objects, its report, and its ended run.
 _RUNS_FILE: Final = 'agents_engineering_run_routes.py'
@@ -377,6 +522,70 @@ _RUN_CASES: Final[dict[tuple[str, str], RouteCase]] = {
         literals={'resume': 'a restart mode', 'same': 'a restart base'}),
 }
 
+#: The deployment's scope-free engineering settings (``SETTINGS#engineering``, no workspace in the key): the Kiro API
+#: key (its state row and its one SSM parameter), the Fable switch and the roles' model choices. Inside A the routes
+#: read and write the deployment's own rows, its admin's name and the key's last four shown in A.
+_DEPLOYMENT_SETTINGS_LEAK: Final = (
+    "the engineering settings the {what} routes read and write are the deployment's (SETTINGS#engineering, no "
+    "workspace in the key; shared/engineering_kiro_key.py SETTINGS_PK, engineering/settings.py ROLE_MODELS_KEY): "
+    "inside A they answer and change the deployment's")
+_KIRO: Final = 'agents_engineering_kiro_routes.py'
+_FABLE: Final = 'agents_engineering_judgement_routes.py'
+_REGISTRY: Final = 'agents_engineering_registry_routes.py'
+_LEARN: Final = 'agents_engineering_learn_routes.py'
+_CATALOGUE: Final = "the bundle's catalogue, the same in every place (each answer is the bundle's text)"
+
+
+def _settings_cases() -> dict[tuple[str, str], RouteCase]:
+    """The Kiro key, the Fable switch, the Registry, the catalogue reads, Learn, readiness, the run requests' reads,
+    the spend and the flow templates."""
+    kiro_key = 'ksk_' + 'a' * 40
+    return {
+        (_KIRO, 'GET /agents/engineering/kiro'): _case(no_ids="the header's workspace's Kiro key"),
+        (_KIRO, 'PUT /agents/engineering/kiro-key'): _case(
+            no_ids="the header's workspace's Kiro key", body={'key': kiro_key},
+            literals={kiro_key: 'the key the admin typed'}),
+        (_KIRO, 'DELETE /agents/engineering/kiro-key'): _case(no_ids="the header's workspace's Kiro key"),
+        (_KIRO, 'POST /agents/engineering/kiro/refresh'): _case(
+            no_ids="the header's workspace's Kiro key", body={}, ok_status=202),
+        (_FABLE, 'GET /agents/engineering/judgement-fable'): _case(no_ids="the header's workspace's Fable switch"),
+        (_FABLE, 'PUT /agents/engineering/judgement-fable'): _case(
+            no_ids="the header's workspace's Fable switch", body={'on': False}),
+        (_REGISTRY, 'GET /agents/engineering/registry'): _case(no_ids="the header's workspace's Registry"),
+        (_REGISTRY, 'GET /agents/engineering/registry/<card>'): _case(
+            no_ids="the role's card in the header's workspace", shared={'card': ROLE}, literals=_ROLE_LITERALS),
+        (_REGISTRY, 'PUT /agents/engineering/registry/<role>/model'): _case(
+            no_ids="the role's model in the header's workspace", shared=_SKILL_ROLE, body={'model': 'haiku'},
+            literals={**_ROLE_LITERALS, 'haiku': 'a model choice'}),
+        (_REGISTRY, 'GET /agents/engineering/gates'): _case(no_ids=_CATALOGUE),
+        (_REGISTRY, 'GET /agents/engineering/gates/briefs/<brief_id>'): _case(
+            no_ids=_CATALOGUE, shared={'brief_id': 'python-ts'}, literals={'python-ts': 'a gate brief of the bundle'}),
+        (_REGISTRY, 'GET /agents/engineering/templates/<kind>/<template_id>/source'): _case(
+            no_ids=_CATALOGUE, shared={'kind': 'flow', 'template_id': 'understand-repository'},
+            literals={'flow': 'a template kind', 'understand-repository': 'a flow template of the bundle'}),
+        (_REGISTRY, 'GET /agents/engineering/skill-library'): _case(no_ids=_CATALOGUE),
+        (_REGISTRY, 'GET /agents/engineering/skill-library/<name>'): _case(
+            no_ids=_CATALOGUE, shared={'name': 'anti-slop'}, literals={'anti-slop': 'a skill of the library'}),
+        (_REGISTRY, 'GET /agents/engineering/assertions'): _case(no_ids=_CATALOGUE),
+        (_LEARN, 'GET /agents/engineering/learn'): _case(
+            {'flow': learn_flow}, query={'flow': '{flow}', 'week': LEARN_WEEK},
+            literals={LEARN_WEEK: 'the ISO week asked about'}),
+        (_HANDLER, 'GET /agents/engineering/readiness'): _case(
+            no_ids="the header's workspace's readiness for a flow template of the bundle",
+            query={'flow': 'understand-repository'},
+            literals={'understand-repository': 'a flow template of the bundle'}),
+        (_HANDLER, 'GET /agents/engineering/requests'): _case(no_ids="the header's workspace's run requests"),
+        (_HANDLER, 'GET /agents/engineering/requests/automations'): _case(
+            no_ids="the header's workspace's engineering automations"),
+        (_HANDLER, 'GET /agents/engineering/spend'): _case(
+            no_ids="the header's workspace's spend this month", query={'month': '2026-12'},
+            literals={'2026-12': 'the month asked about'}),
+        (_HANDLER, 'GET /workflows/templates'): _case(no_ids="the bundle's flow templates, in the header's workspace"),
+    }
+
+
+_SETTINGS_CASES: Final = _settings_cases()
+
 #: (file, "METHOD /path") -> its case.
 ENGINEERING_CASES: Final[dict[tuple[str, str], RouteCase]] = {
     (_HANDLER, 'GET /agents/engineering/connections'): _case(no_ids="the header's workspace's connections"),
@@ -393,8 +602,31 @@ ENGINEERING_CASES: Final[dict[tuple[str, str], RouteCase]] = {
                   '2': "the connection's version once attested (every place's)"}),
     (_HANDLER, 'DELETE /agents/engineering/connections/<connection_id>/ci-attestation'): _case(_CONNECTION),
     **_RUN_CASES,
+    **_SKILL_CASES,
+    **_SETTINGS_CASES,
 }
 
 #: The world of each file (every engineering router runs under the agents API).
 ENGINEERING_WORLDS: Final[dict[str, Callable[[Any], Any]]] = dict.fromkeys(
     {file for file, _route in ENGINEERING_CASES}, engineering_world)
+
+#: The routes whose check 4 (inside A) shows a leak across workspaces, reported and open: test_engineering_cross_
+#: workspace.py runs that check as a strict expected failure, so it fails the day the leak is fixed (drop the entry).
+KNOWN_LEAKS: Final[dict[tuple[str, str], str]] = {
+    (_HANDLER, 'DELETE /agents/engineering/connections/<connection_id>'): (
+        "a connection's credential parameter is named by its id alone (engineering/connectors/connections.py "
+        '``_parameter``: ``{prefix}<connection id>``, no workspace), so A removing its connection deletes a parameter '
+        'that names no workspace, and two workspaces connecting the same id share (and overwrite) one credential'),
+    (_HANDLER, 'GET /agents/engineering/issues-source'): _ISSUES_LEAK,
+    (_HANDLER, 'PUT /agents/engineering/connections/<connection_id>/issues'): _ISSUES_LEAK,
+    **dict.fromkeys(((_KIRO, 'GET /agents/engineering/kiro'), (_KIRO, 'PUT /agents/engineering/kiro-key'),
+                     (_KIRO, 'DELETE /agents/engineering/kiro-key'), (_KIRO, 'POST /agents/engineering/kiro/refresh')),
+                    _DEPLOYMENT_SETTINGS_LEAK.format(what='Kiro key')),
+    **dict.fromkeys(((_FABLE, 'GET /agents/engineering/judgement-fable'),
+                     (_FABLE, 'PUT /agents/engineering/judgement-fable')),
+                    _DEPLOYMENT_SETTINGS_LEAK.format(what='Fable switch')),
+    **dict.fromkeys(((_REGISTRY, 'GET /agents/engineering/registry'),
+                     (_REGISTRY, 'GET /agents/engineering/registry/<card>'),
+                     (_REGISTRY, 'PUT /agents/engineering/registry/<role>/model')),
+                    _DEPLOYMENT_SETTINGS_LEAK.format(what="roles' model")),
+}
