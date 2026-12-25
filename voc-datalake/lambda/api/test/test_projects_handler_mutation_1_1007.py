@@ -699,16 +699,18 @@ class TestTheMiddleware:
         with patch.object(projects_handler, 'app', app):
             assert projects_handler._request_access() is ADMIN_ACCESS
 
-    def test_a_doubled_slash_is_gated_on_the_path_segment(self, world):
-        """`//projects/p1` matches no route, yet the gate still decides p1 from the path."""
+    def test_a_doubled_slash_is_the_unknown_routes_404_before_anything_is_read(self, world):
+        """`//projects/p1` matches no route: every caller gets the one 404 of an unknown path (8.00.00,
+        ``UNKNOWN_ROUTE``), the same for a viewer and a stranger, and the gate reads no project to say so."""
         table = MagicMock()
         table.get_item.side_effect = keyed_get_item({('PROJECT#p1', 'META'): _private_meta('p1')})
         with patch.object(projects_handler, 'get_projects_table', return_value=table):
             viewer = world.call('GET', '//projects/p1', claims=VIEWER_CLAIMS)[:2]
             stranger = world.call('GET', '//projects/p1', claims=STRANGER_CLAIMS)[:2]
-        assert viewer[0] == 404
+        unknown = (404, {'success': False, 'error': projects_handler.UNKNOWN_ROUTE})
+        assert viewer == stranger == unknown
         assert viewer[1] != NOT_FOUND
-        assert stranger == (404, NOT_FOUND)
+        table.get_item.assert_not_called()
 
     def test_the_access_guard_names_its_refusal(self):
         app = MagicMock()

@@ -2,15 +2,15 @@
 ``api_run_research``), one test each, so each rule has a test of its own on the release that brought it (7.237.00's
 Open: only the persona route's cases of the shared parametrized tests are registered).
 
-In a workspace the route refuses a request for the feedback boards' requests, reads the workspace's own feedback for
-its no-feedback pre-check, and reads the workspace's own project for its methodology assessment; each of the three is
-red when its ``workspace`` is turned to ``None``. The world is test_persona_research_routes_workspace.py's (the seam
+In a workspace the route reads the workspace's own feedback for its no-feedback pre-check and the workspace's own
+project for its methodology assessment; each is red when its ``workspace`` is turned to ``None``. (Since 8.00.00 a
+workspace's start may ask for its own boards' requests: test_persona_research_routes_workspace.py
+``test_a_workspace_start_hands_its_board_requests_choice_to_the_workspaces_job``.) The world is test_persona_research_routes_workspace.py's (the seam
 on, A's project, the research state machine's client recorded).
 """
 from __future__ import annotations
 
 from test_persona_research_routes_workspace import (
-    NO_BOARDS,
     ROUTES,
     _nothing_starts,
     _start,
@@ -30,12 +30,6 @@ __all__ = ['feedback_world', 'jobs_world', 'machine', 'products', 'world']
 
 #: A persona A's project keeps (its methodology's upstream step for research).
 PERSONA_SK = 'PERSONA#p_kept'
-
-
-def test_research_in_a_workspace_refuses_a_request_for_the_boards_requests(world, machine):
-    with _nothing_starts(world, machine):
-        status, answer = _start(world, 'research', include_feature_requests=True)
-    assert (status, answer.get('error')) == (400, NO_BOARDS)
 
 
 def test_researchs_no_feedback_check_reads_the_workspaces_feedback(world, machine):

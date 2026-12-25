@@ -599,7 +599,7 @@ class TestTheBoards:
         request = get_request(aws['feature_requests'], self.REQUEST)
         assert request is not None
         return promote(aws['feature_requests'], table, request, {}, 'proj_board_000001',
-                       {'allow_external_people': True, 'company_domains': []}, 'sub-admin')
+                       {'allow_external_people': True, 'company_domains': []}, 'sub-admin', workspace=None)
 
     def test_an_erased_supporter_is_not_made_a_participant_again_by_a_later_promote(self, aws, people, worker_context):
         self._board(aws)

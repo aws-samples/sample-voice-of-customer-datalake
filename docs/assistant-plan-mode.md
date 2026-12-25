@@ -198,8 +198,8 @@ proposes:
 - its project will be the user's: its output is public, or the user says it is their agent (a private agent's run
   and project are its owner's);
 - inside a workspace, the agent is that workspace's own: since W1 its agents run there, and since 8.00.00 the
-  conductor waits on the run in the plan's workspace (`lambda/agents/plan_waits.py`); the chat's own checks before the
-  card are `stream/src/assistant/plan/agent-route-rules.ts`.
+  conductor waits on the run in the plan's workspace (`lambda/agents/plan_waits.py`), and `propose_plan` takes the plan
+  there as outside one (`stream/src/assistant/plan/agent-route.test.ts`).
 
 The assistant says which path it took and why, and names every condition that fails. The shared fixture
 `valid-agent-route-after-imports.json` is that plan.
