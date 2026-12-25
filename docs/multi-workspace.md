@@ -453,8 +453,11 @@ shows an estimate from list prices, never a bill. No `-c` flag.
   and per plain Converse (`meteredConverse`); a turn stopped before its last event is not counted.
 - **Attribution.** A call counts to the workspace its context names, `DEPLOYMENT`, or `UNATTRIBUTED`. The setters are
   `resolve_workspace`, `request_workspace` (`DEPLOYMENT` when no workspace is named), `ws_repo.message_scope`,
-  `design_references.attributed_event_scope` and `request_workspace.board_page_workspace`; a plan step counts to its
-  plan's workspace. Every invocation starts `UNATTRIBUTED` (`measure_invocation_cost`); a raw thread pool never
+  `design_references.attributed_event_scope`, `request_workspace.board_page_workspace` and
+  `email_intake.intake._model_scope` (a workspace's email: the relevance gate and the attachment summaries); a plan
+  step counts to its plan's workspace. The manual import processor attributes a paste parse by its job row's
+  `workspace_id` (`ws_repo.message_scope`), and the product-doc extractor's usage line names an admitted upload's
+  workspace. Every invocation starts `UNATTRIBUTED` (`measure_invocation_cost`); a raw thread pool never
   attributes. A handler that resolves its workspace another way stays `UNATTRIBUTED` until it calls
   `usage_meter.attribute(scope)`. A test pins the call sites.
 - **Prices** (`shared/model_prices.py`): one dated `PriceList` (`as_of`, `source_url`, `basis`), USD per million tokens
@@ -985,6 +988,7 @@ workspace delete's (`jobs/workspace_delete/test/families.py`).
 | Feedback items and their indexes | voc-feedback | `SOURCE#{s}` / `FEEDBACK#{id}`, `gsi1pk`…`gsi5pk` → `WS#{d}#…` (`feedback_key`, `date_pk`…`channel_pk`); `s3_raw_uri` → `ws/{d}/raw/…` | `feedback` |
 | Counters | voc-aggregates | `METRIC#…` → `WS#{d}#METRIC#…`: rebuilt from default's items at the opening (`migration_counters.py`; `stream_not_drained`, `counters_differ`; drift noted `counters_drift`) | the opening |
 | Settings | voc-aggregates | `SETTINGS#{kind}` → `WS#{d}#SETTINGS#{kind}`; `sources` without windows, `default_pii` explicit | `settings` |
+| AI-model picks (8.00.00) | voc-aggregates | `SETTINGS#model` → `WS#{d}#SETTINGS#model`; the deployment's row is kept as every workspace's floor (`COPIED_AND_KEPT`: the cleanup keeps it) | `model-picks` |
 | Runs, imports and learned methods | voc-aggregates | `SOURCE_RUN#`, `SCRAPER_RUN#`, `CIRCUIT#`, `IMPORT_RUN`, `IMPORT_RUN#{id}`, `WEB_REVIEWS#METHODS` → under `WS#{d}#` | `runs` |
 | Plugins, credentials and watermarks | secret, voc-workspaces, voc-aggregates, voc-watermarks | the ceiling (`ENABLED_SOURCES`), credentials, config lists, `{plugin}#{key}` → `PLUGIN#{plugin}` / `WS#{d}`, `/voc/ws/{d}/credentials/{plugin}` (decision 19), `WS#{d}#PLUGIN_CONFIG`, `WS#{d}#{plugin}#{key}` + `WS#{d}#WATERMARK_KEYS` | `plugins`, `watermarks` |
 | Design-tool tokens; Radar Exa key | `voc/design-integrations-<account>-<region>`; SSM `/voc/radar/exa-api-key` | → SSM `/voc/ws/{d}/credentials/_design_tools`; `/voc/ws/{d}/credentials/_radar_exa` (compared by digest, never printed) | `design-tools`, `radar-exa` |

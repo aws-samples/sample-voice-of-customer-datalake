@@ -345,7 +345,7 @@ _ENGINEERING_OWNER: Final = '3g3-c'
 SHARED_AFTER_THE_MOVE: Final[dict[str, dict[str, Placement]]] = {
     'settings_handler.py': {
         **_place("the deployment's model choice (named no workspace; a workspace's own picks honour its header)", _AGG,
-                 'deployment_settings', 'PUT /settings/model'),
+                 'model_picks', 'PUT /settings/model'),
         **_place("which models the deployment's account can call (its check, and an admin's ask audited)", _AGG,
                  'deployment_settings', 'POST /settings/model/check'),
         **_place('an assist job of the deployment (it expires)', 'voc-jobs', 'jobs',

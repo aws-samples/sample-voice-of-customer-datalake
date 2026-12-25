@@ -1967,14 +1967,15 @@ def test_a_workspaces_row_is_never_the_deployments_and_a_form_ends_where_it_says
 
 
 def test_an_unplaced_row_is_named_by_its_form_never_its_key(script):
-    form = script.families.classify('voc-aggregates', 'BRIEF#sub-123')
-    assert (form.kind, form.key) == ('unplaced', 'BRIEF#…')
-    counts = script.families.count(_rows(script, ('voc-aggregates', 'BRIEF#sub-123'),
-                                         ('voc-aggregates', 'BRIEF#sub-456')))
-    assert list(counts) == ['unplaced:voc-aggregates:BRIEF#…']
+    # (the morning briefs' BRIEF# rows moved in 8.00.00, so a form no family claims stands in)
+    form = script.families.classify('voc-aggregates', 'NOTAFAMILY#sub-123')
+    assert (form.kind, form.key) == ('unplaced', 'NOTAFAMILY#…')
+    counts = script.families.count(_rows(script, ('voc-aggregates', 'NOTAFAMILY#sub-123'),
+                                         ('voc-aggregates', 'NOTAFAMILY#sub-456')))
+    assert list(counts) == ['unplaced:voc-aggregates:NOTAFAMILY#…']
     placed = script.family_checks(counts, '')[0]
     assert placed == script.Check(0, 'families_placed', False,
-                                  'forms no family claims: voc-aggregates BRIEF#… (2 rows)')
+                                  'forms no family claims: voc-aggregates NOTAFAMILY#… (2 rows)')
     assert 'sub-123' not in placed.detail
 
 
@@ -2050,6 +2051,11 @@ WORKSPACE_ONLY: Mapping[str, str] = {
 #: ``WORKSPACE_SETTINGS_KINDS``).
 SWEPT_AS: Mapping[str, str] = {'company_personas': 'projects', 'agent_runs': 'agents', 'radar_reviews': 'radar',
                                 'email_intake': 'settings', 'model_picks': 'settings',
+                                # (8.00.00) the morning briefs, their subscribers and preferences: one WS#{ws}#BRIEF
+                                # partition, the settings entry's sweep (families.py 'BRIEF'); the default agent's seed
+                                # marker is a row of the agents registry, deleted with it (shared/agent_seed.py)
+                                'briefs': 'settings', 'brief_subscribers': 'settings',
+                                'brief_preferences': 'settings', 'agent_seed': 'agents',
                                 # the asks (7.482.00): each ask's partition listed in the participants' index, which
                                 # the participants' owner-list sweep reads
                                 'participant_asks': 'participants'}
@@ -2066,7 +2072,11 @@ def test_each_family_swept_as_another_is_swept_by_that_familys_builder():
     from shared.ws_repo import WorkspaceScope
 
     assert SWEPT_AS == {'company_personas': 'projects', 'agent_runs': 'agents', 'radar_reviews': 'radar',
-                        'email_intake': 'settings', 'model_picks': 'settings', 'participant_asks': 'participants'}
+                        'email_intake': 'settings', 'model_picks': 'settings', 'participant_asks': 'participants',
+                        'briefs': 'settings', 'brief_subscribers': 'settings', 'brief_preferences': 'settings',
+                        'agent_seed': 'agents'}
+    assert registry.FAMILIES['BRIEF'] == SWEPT_AS['briefs']
+    assert registry.FAMILIES['agent_registry_pk'] == SWEPT_AS['agent_seed']
     # The asks: the participants' index names an ask's partition (an ASK# row), and that index is the participants'.
     from shared.participants_keys import indexed_partitions
 

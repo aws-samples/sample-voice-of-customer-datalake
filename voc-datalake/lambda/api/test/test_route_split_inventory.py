@@ -82,7 +82,8 @@ def _fits(families: Any, table: str, family: str, *, shared: bool) -> bool:
         return bool(kinds) and kinds <= MOVED_KINDS
     split_later = key in SHARED_UNTIL_THEIR_SPLIT
     # moved in place by M3 (stamped with default's id where they stand): its rows stay in the deployment's partition
-    in_place = family in families.MOVED_IN_PLACE
+    # or copied and kept (the deployment's row stays as every workspace's floor)
+    in_place = family in families.MOVED_IN_PLACE or family in families.COPIED_AND_KEPT
     return bool(kinds) and (split_later or in_place or kinds <= SHARED_KINDS)
 
 
