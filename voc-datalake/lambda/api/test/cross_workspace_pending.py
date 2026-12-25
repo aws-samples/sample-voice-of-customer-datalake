@@ -215,32 +215,7 @@ PHASE_3: dict[str, frozenset[str]] = {
     # A token is minted inside a workspace and pins it.
     # The public unsubscribe finds the workspace from its token.
     'participants_ask_routes.py': frozenset({
-        'DELETE /participants/asks/<ask_id>',
-        'DELETE /participants/projects/<project_id>/lists/<list_id>',
-        'DELETE /participants/projects/<project_id>/people/<person_id>',
-        'GET /participants/asks',
-        'GET /participants/asks/<ask_id>',
-        'GET /participants/projects/<project_id>',
-        'POST /participants/asks',
-        'POST /participants/asks/<ask_id>/cancel',
-        'POST /participants/projects/<project_id>',
         'POST /unsubscribe',
-    }),
-    'participants_routes.py': frozenset({
-        'DELETE /participants/lists/<list_id>',
-        'DELETE /participants/lists/<list_id>/members/<person_id>',
-        'DELETE /participants/people/<person_id>',
-        'GET /participants/lists',
-        'GET /participants/lists/<list_id>',
-        'GET /participants/people',
-        'GET /participants/people/<person_id>',
-        'GET /participants/settings',
-        'POST /participants/lists',
-        'POST /participants/lists/<list_id>/members',
-        'POST /participants/people',
-        'PUT /participants/lists/<list_id>',
-        'PUT /participants/people/<person_id>',
-        'PUT /participants/settings',
     }),
     'persona_copy_routes.py': frozenset({
         'GET /projects/<project_id>/personas/copy-sources',

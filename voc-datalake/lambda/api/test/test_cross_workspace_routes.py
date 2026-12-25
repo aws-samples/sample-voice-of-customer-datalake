@@ -95,6 +95,7 @@ from cross_workspace_worlds import (
 )
 from moto import mock_aws
 from moto_helpers import pk_sk_table
+from participants_cross_workspace import PARTICIPANTS_CASES
 from test_route_admin_gates import (
     API_DIR,
     PLATFORM_GATED_METHODS,
@@ -142,7 +143,10 @@ WRITE_CALLS = frozenset({'put_item', 'update_item', 'delete_item', 'transact_wri
 #: Cognito's writes start ``admin_`` like its reads; these prefixes are its reads.
 COGNITO_READ_PREFIXES = ('admin_get_', 'admin_list_')
 
-WORKSPACE_SCOPED: frozenset[tuple[str, str]] = frozenset(CASES)
+#: The participants routes' cases live in their own module and run the same five checks there
+#: (test_participants_cross_workspace.py): that module imports this suite's worlds, so they are not merged into
+#: ``CASES``, only counted here as scoped.
+WORKSPACE_SCOPED: frozenset[tuple[str, str]] = frozenset(CASES) | frozenset(PARTICIPANTS_CASES)
 #: A module function that resolves the workspace first for every caller but one, by file: a platform admin (the
 #: token's ``platform-admins`` group) inside a well-formed workspace they are not a member of, whose READ it answers
 #: with None, so the route answers nothing of the workspace (7.49.00, chat_handler.py ``_reading_caller``: the stream

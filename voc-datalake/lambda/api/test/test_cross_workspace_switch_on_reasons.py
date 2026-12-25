@@ -55,7 +55,7 @@ from cross_workspace_worlds import (
 from moto_helpers import pk_sk_table, rest_event
 from test_cross_workspace_routes import NOT_FOUND, WS_UNKNOWN, _holds_b
 
-from shared.project_request_scope import NOT_PER_WORKSPACE_YET_CODE, SHARED_IN_EVERY_WORKSPACE_CODE
+from shared.project_request_scope import NOT_PER_WORKSPACE_YET_CODE
 
 _CALLERS = pytest.mark.parametrize('caller', [ADA, ADA_MEMBER_ONLY], ids=['deployment-admin', 'member'])
 
@@ -95,23 +95,6 @@ def _settings_not_built(lambda_context: Any) -> Generator[World]:
         yield world
 
 
-@contextmanager
-def _participants(lambda_context: Any) -> Generator[World]:
-    """The engagement world with the seam on, the projects table its project gate reads (A's project, its owner A's
-    admin) and the aggregates table the brand is read from (shared/tables.py's cache the world's own)."""
-    from cross_workspace_switch_on_worlds import _meta
-
-    from shared import tables
-
-    with _seam_on(engagement_world, lambda_context) as world, ExitStack() as stack:
-        stack.enter_context(patch.object(tables, '_cache', {}))
-        projects = pk_sk_table('projects')
-        pk_sk_table('aggregates')
-        stack.enter_context(patch.dict('os.environ', {'PROJECTS_TABLE': 'projects', 'AGGREGATES_TABLE': 'aggregates'}))
-        projects.put_item(Item=_meta(PLACES['A'], PLACES['A'].project, 'alderbrook launch', {}))
-        yield world
-
-
 #: The world each reason table's routes run in, by (table, file): the switch-on worlds where one serves the file,
 #: else the seam-off suite's with the seam on.
 _WORLDS: dict[tuple[str, str], Callable[[Any], Any]] = {
@@ -122,9 +105,10 @@ _WORLDS: dict[tuple[str, str], Callable[[Any], Any]] = {
     ('BY_DESIGN_SWITCHED', 'document_review_routes.py'): projects_world,
     ('BY_DESIGN_SWITCHED', 'feedback_form_handler.py'): _on(feedback_forms_world),
     ('BY_DESIGN_SWITCHED', 'users_handler.py'): _on(users_world),
+    # The public opt-out: its workspace comes from the emailed token's row, never a header (8.00.00: participants
+    # are per workspace, so the other participants routes are scoped and run in participants_cross_workspace.py).
+    ('BY_DESIGN_SWITCHED', 'participants_ask_routes.py'): _on(engagement_world),
     ('NOT_BUILT', 'agents_handler.py'): _on(agents_world),
-    ('NOT_BUILT', 'participants_ask_routes.py'): _participants,
-    ('NOT_BUILT', 'participants_routes.py'): _participants,
     ('NOT_BUILT', 'settings_handler.py'): _settings_not_built,
 }
 #: The id a reason route's path carries: A's where the route's world holds one, a made-up one of the right shape
@@ -137,9 +121,6 @@ _PARAMS = {'session_id': VOTE['A'], 'project_id': PLACES['A'].project, 'ref_id':
            'package': 'core', 'person_id': 'person_a1', 'ref': 'main', 'request_id': 'req_a1', 'role': 'bug_fixer',
            'run_id': 'run_a1', 'subject': 'summary', 'template_id': 'tpl_a1', 'version': '1',
            'workflow_id': 'wf_a1'}
-#: A not-yet-switched route's refusal inside A, by file (status, code), where it is not the 409
-#: ``not_per_workspace_yet``: Promote, which writes the people every workspace shares.
-_REFUSED = {'feature_requests_routes.py': (400, SHARED_IN_EVERY_WORKSPACE_CODE)}
 _TABLES = {'NOT_YET_SWITCHED': NOT_YET_SWITCHED, 'BY_DESIGN_SWITCHED': BY_DESIGN_SWITCHED, 'NOT_BUILT': NOT_BUILT}
 
 
@@ -230,7 +211,7 @@ def test_with_the_seam_on_a_route_not_yet_switched_resolves_before_it_refuses(fi
         assert refusals == [(404, {'success': False, 'error': NOT_FOUND})] * 2, f'{route}: {refusals}'
         status, body = _send(world, route, ws=WS_A, caller=caller)
         assert table_snapshot() == before, f'{route} changed a row'
-    assert (status, body.get('code')) == _REFUSED.get(file, (409, NOT_PER_WORKSPACE_YET_CODE)), (
+    assert (status, body.get('code')) == (409, NOT_PER_WORKSPACE_YET_CODE), (
         f'{route} inside A: {status} {body}')
     assert not _holds_b(body, world.b_values), body
 
