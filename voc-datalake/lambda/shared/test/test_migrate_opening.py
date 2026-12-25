@@ -25,7 +25,7 @@ LISTING = {'pk': 'WORKSPACES', 'sk': f'default#{DEFAULT}'}
 READY = {'status': 'ready'}
 NOW = datetime(2026, 12, 7, 19, 30, tzinfo=UTC)
 FROZEN_AT = '2026-12-07T19:00:00+00:00'   # the freeze row's, half an hour before NOW
-ROUTE_FUNCTIONS = {'tokens': 'route_tokens', 'participant-tokens': 'route_participant_tokens',
+ROUTE_FUNCTIONS = {'tokens': 'route_tokens', 'participant-tokens': 'route_participant_tokens', 'plans': 'route_plans',
                    'voice-sessions': 'route_voice_sessions',
                    'deleted-projects': 'route_deleted_projects', 'forms': 'route_forms', 'plugins': 'route_plugins',
                    'review-links': 'route_review_links'}
@@ -343,7 +343,7 @@ def test_a_lost_hold_stops_the_real_tokens_route_lock_lost(script, monkeypatch):
 
 
 
-def test_the_participant_tokens_route_takes_its_own_page_cap_and_every_other_route_the_runs(script, monkeypatch):
+def test_the_table_wide_scans_take_their_own_page_cap_and_every_other_route_the_runs(script, monkeypatch):
     """(7.603.00, 5d-3a) The participant tokens' Scan counts every row of voc-participants: its own cap, sized from the
     table (migration_wiring.py ``scan_pages``); the other routes keep M1's."""
     steps = Steps(script, monkeypatch)
@@ -351,7 +351,8 @@ def test_the_participant_tokens_route_takes_its_own_page_cap_and_every_other_rou
 
     _opened(script, steps)
 
-    assert steps.pages == {**dict.fromkeys(ROUTE_FUNCTIONS, 100), 'participant-tokens': 7}
+    # (8.00.00) the plans' route Scans voc-agents, so it takes the table-wide cap too
+    assert steps.pages == {**dict.fromkeys(ROUTE_FUNCTIONS, 100), 'participant-tokens': 7, 'plans': 7}
 
 
 def test_the_plugins_are_read_when_their_route_runs_and_none_stops_it_named(script, monkeypatch):

@@ -16,7 +16,9 @@ builds one, from the stacks as M1 read them (``m1.Deployment``) and the run's ow
   at 1 MB read, and the route adds one index row a token. So the cap is the largest of M1's ``--max-pages``, twice
   the table's items over ``PAGE_ROWS`` and twice its bytes over a MiB (DescribeTable's ``ItemCount`` and
   ``TableSizeBytes``, which DynamoDB updates about every six hours: the stale part is what changed before the
-  freeze), plus ``SCAN_MARGIN`` pages. The other routes keep M1's ``--max-pages``.
+  freeze), plus ``SCAN_MARGIN`` pages. (8.00.00) The ``plans`` route and its undo Scan voc-agents the same way, so
+  the cap is sized from both tables' items and bytes summed (``scanned_size``). The other routes keep M1's
+  ``--max-pages``.
 - **The opening's steps** (``opening_steps_for``): the cut-over's store, the open-writes store (whose routes' store
   the routes use), default's migration key (unwrapped once a run), the plugins, the clock, the counters' rebuild
   (migration_counters.py ``counters_for``, the aggregator's environment set first), step 7's last check
@@ -120,6 +122,13 @@ def participants_size(aws: Any, table_name: str) -> tuple[int, int]:
     """voc-participants' item count and bytes as DescribeTable gives them (0 for one it gives none of)."""
     table = aws.client('dynamodb').describe_table(TableName=table_name).get('Table', {})
     return _count(table.get('ItemCount')), _count(table.get('TableSizeBytes'))
+
+
+def scanned_size(aws: Any, *table_names: str) -> tuple[int, int]:
+    """(8.00.00) The item count and bytes of every table a table-wide route Scans (the participant tokens' in
+    voc-participants, the plans' in voc-agents), summed, so the one ``scan_pages`` cap covers each Scan."""
+    sizes = [participants_size(aws, name) for name in table_names]
+    return sum(items for items, _bytes in sizes), sum(size for _items, size in sizes)
 
 
 def _count(value: object) -> int:

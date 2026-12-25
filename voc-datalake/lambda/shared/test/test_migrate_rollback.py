@@ -592,7 +592,7 @@ def test_the_command_lines_steps_are_the_real_ones_and_size_lazily(script, monke
     aws.client.return_value.describe_table.return_value = {'Table': {'ItemCount': 100_000, 'TableSizeBytes': 0}}
     deployment = SimpleNamespace(resources=[], tables={'workspaces': 'voc-workspaces-x'},
                                  family_tables={name: f'{name}-x' for name in (
-                                     'voc-projects', 'voc-aggregates', 'voc-participants')})
+                                     'voc-projects', 'voc-aggregates', 'voc-participants', 'voc-agents')})
     compared: list[Any] = []
     monkeypatch.setattr(script.comparing, 'compare', lambda _held, holder, default, *, now: (
         compared.append((holder, default, now())), {'status': 'ready'})[1])
@@ -607,10 +607,11 @@ def test_the_command_lines_steps_are_the_real_ones_and_size_lazily(script, monke
     assert aws.client.return_value.describe_table.call_count == 0
     assert (steps.max_pages, steps.scan_pages) == (40, 40)
     assert steps.size is not None
-    assert steps.size() == 2010   # twice 100,000 items over 100 a page, plus ten
+    assert steps.size() == 4010   # twice 200,000 items (two tables of 100,000: 8.00.00's plans Scan too) over 100, plus ten
     aws.client.return_value.describe_table.return_value = {'Table': {'ItemCount': 10}}
-    assert steps.size() == 50   # a small table: M1's cap, plus ten
-    assert aws.client.return_value.describe_table.call_args.kwargs == {'TableName': 'voc-participants-x'}
+    assert steps.size() == 50   # small tables: M1's cap, plus ten
+    assert [call.kwargs for call in aws.client.return_value.describe_table.call_args_list[-2:]] == [
+        {'TableName': 'voc-participants-x'}, {'TableName': 'voc-agents-x'}]
     assert steps.compare(None, HOLDER, OURS) == {'status': 'ready'}
     assert compared == [(HOLDER, OURS, NOW.isoformat())]   # the run's clock, never the wall clock
     assert steps.reread is not None

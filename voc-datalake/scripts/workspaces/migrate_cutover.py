@@ -1432,7 +1432,8 @@ def applied_run(aws: Any, deployment: m1.Deployment, store: Store, m2_store: m2.
     if plugins is None:
         return m2.Reporter(step, True, now)(m1.REFUSED, reason=opening.PLUGINS_NOT_RECORDED, workspace_id=default)
     floor = max_pages or wiring.routes.MAX_PAGES
-    scan = wiring.scan_pages(*wiring.participants_size(aws, deployment.family_tables['voc-participants']), floor=floor)
+    scan = wiring.scan_pages(*wiring.scanned_size(aws, deployment.family_tables['voc-participants'],
+                                                  deployment.family_tables['voc-agents']), floor=floor)
     steps = wiring.opening_steps_for(aws, deployment, holder=holder, now=now, max_pages=floor, scan=scan, store=store)
     if step == RESUME:
         return resume_step(store, m2_store, apply=True, holder=holder, now=now,

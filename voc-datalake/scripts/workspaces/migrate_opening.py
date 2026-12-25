@@ -87,7 +87,7 @@ PLUGINS_NOT_RECORDED: Final = 'plugins_not_recorded'
 #: A step's stop when the run's hold was lost before one of its pages.
 LOCK_LOST: Final = cutover.LOCK_LOST
 #: The routes, in the order the opening runs them.
-ROUTES: Final = ('tokens', 'participant-tokens', 'voice-sessions', 'deleted-projects', 'forms', 'plugins',
+ROUTES: Final = ('tokens', 'participant-tokens', 'plans', 'voice-sessions', 'deleted-projects', 'forms', 'plugins',
                   'review-links')
 
 
@@ -132,6 +132,8 @@ def _route(steps: OpeningSteps, name: str, default: str, key: bytes,
         return routes.route_tokens(store, default, key, **common)
     if name == 'participant-tokens':
         return routes.route_participant_tokens(store, default, key, **{**common, 'max_pages': steps.scan_pages})
+    if name == 'plans':   # (8.00.00) a Scan of voc-agents: the table-wide cap, as the participant tokens'
+        return routes.route_plans(store, default, key, **{**common, 'max_pages': steps.scan_pages})
     if name == 'voice-sessions':
         return routes.route_voice_sessions(store, default, key, **common)
     if name == 'deleted-projects':
