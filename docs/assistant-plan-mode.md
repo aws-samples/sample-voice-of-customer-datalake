@@ -228,15 +228,12 @@ assistant asks which app or review page to import. `propose_plan` holds it to th
 The shared fixture `valid-jobs-without-import.json` is that plan's shape: valid by every validator, and refused by
 `propose_plan` only in a workspace with no reviews.
 
-In a workspace that still shares the deployment's people and agents (the server's rule, read by the chat run from the
-workspace's own `META`: `lambda/shared/project_request_scope.py`), `propose_plan` refuses, before any card, a step
-that creates an automation or a flow (`create_agent`, `create_workflow`, `duplicate_workflow`) and, while the projects
-are not per workspace (`workspacesNative` off), a project's create. The steps come back as errors in the server's
-sentence, and the stream itself shows the user that sentence once per run, whatever the model writes; a later card of
-the run, accepted only with no refused write, carries it too. The plan step refuses the same automation creates at
-run time (`plan-step/deployment-shared.ts`). An agent step (a run and its wait, an enable, a run's cancel) is refused
-in any workspace, the default one included, with its own reason, except in the workspace `-c engineeringWorkspace`
-names. A plan with both kinds names each. After a failed `plan_lookup` the assistant quotes the
+Since 8.00.00 a workspace refuses no plan step for sharing the deployment's data: the participants, the automations
+and the plans are each workspace's own on every deployment ([multi-workspace.md](multi-workspace.md)), so a step that
+creates an automation or a flow (`create_agent`, `create_workflow`, `duplicate_workflow`), a project's create and an
+agent step (a run and its wait, an enable, a run's cancel) go to the card and act in the plan's own workspace. The
+server's own refusals still stand behind the card, and the plan step refuses an automation create only from a
+workspace the approver may not enter (answered as not found). After a failed `plan_lookup` the assistant quotes the
 error, states its assumption (in the shaped step's title too, so the card shows it) and still proposes the plan; a
 refusal that names the workspace is not a failed lookup. `plan_catalogue` lists `web_search` only while web search
 is on for the conversation (asked for and configured).
