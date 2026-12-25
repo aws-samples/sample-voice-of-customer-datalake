@@ -29,7 +29,8 @@ from shared.test.moto_tables import create_pk_sk_table
 
 ENGINEERING_TABLE: Final = 'voc-engineering'
 ENGINEERING_BUCKET: Final = 'voc-eng-workspace'
-#: The connections' credential path (``/voc/engineering/<connection id>``: it names no workspace, below).
+#: The connections' credential path (``/voc/engineering/<connection id>`` for the deployment's own scope; a workspace's
+#: under ``ws/<ws>/``: shared/engineering_parameters.py).
 PARAMETER_PREFIX: Final = '/voc/engineering/'
 _SEEDED: Final = ('A', 'B', 'deployment')
 _CASE_SIDES: Final = ('A', 'B', UNKNOWN)
@@ -779,10 +780,6 @@ ENGINEERING_WORLDS: Final[dict[str, Callable[[Any], Any]]] = dict.fromkeys(
 #: The routes whose check 4 (inside A) shows a leak across workspaces, reported and open: test_engineering_cross_
 #: workspace.py runs that check as a strict expected failure, so it fails the day the leak is fixed (drop the entry).
 KNOWN_LEAKS: Final[dict[tuple[str, str], str]] = {
-    (_HANDLER, 'DELETE /agents/engineering/connections/<connection_id>'): (
-        "a connection's credential parameter is named by its id alone (engineering/connectors/connections.py "
-        '``_parameter``: ``{prefix}<connection id>``, no workspace), so A removing its connection deletes a parameter '
-        'that names no workspace, and two workspaces connecting the same id share (and overwrite) one credential'),
     (_HANDLER, 'GET /agents/engineering/issues-source'): _ISSUES_LEAK,
     (_HANDLER, 'PUT /agents/engineering/connections/<connection_id>/issues'): _ISSUES_LEAK,
     **dict.fromkeys(((_KIRO, 'GET /agents/engineering/kiro'), (_KIRO, 'PUT /agents/engineering/kiro-key'),

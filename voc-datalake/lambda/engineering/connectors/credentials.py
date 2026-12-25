@@ -3,7 +3,10 @@
 
 One SSM Parameter Store SecureString per connection, written by an administrator's save (``connections.py``, through
 the Agents API's ``PUT /agents/engineering/connections/<id>``), ``{prefix}{connection_id}`` (CDK hands the prefix down:
-``/[<prefix>-]voc/engineering/``), encrypted with the stack's customer-managed key and holding JSON, a GitHub App's
+``/[<prefix>-]voc/engineering/``; since 8.00.00 a workspace's connection, outside the deployment's own engineering scope,
+``{prefix}ws/<ws>/{connection_id}``, and every other name below likewise under the workspace's segment: each read is the
+running scope's, the broker's run's, never another's, shared/engineering_parameters.py), encrypted with the stack's
+customer-managed key and holding JSON, a GitHub App's
 (a value with no ``host``, as 7.03.00 wrote them, is one)::
 
     {"app_id": "123456", "installation_id": 7890123, "repository": "owner/name", "private_key": "-----BEGIN ..."}
@@ -76,6 +79,8 @@ from engineering.connectors.hosts import (
     NoConnection,
 )
 from engineering.connectors.upstream import SPDX
+from shared.engineering_parameters import scoped_prefix
+from shared.engineering_scope import current_scope
 from shared.logging import logger
 from shared.model_fallback import error_code
 from shared.plan_canonical import FINGERPRINT_RE as SUBJECT_HASH
@@ -216,50 +221,54 @@ def _ssm() -> Any:
 
 class _CachedParameters[T]:
     """SSM parameters under ``prefix`` read through ``client``, each answer kept ``CACHE_SECONDS`` (by ``clock``) in
-    this container."""
+    this container. Since 8.00.00 each name is the running scope's (shared/engineering_parameters.py
+    ``scoped_prefix``: a workspace's under its own segment, the deployment's as before), and each answer is kept by
+    scope and id, so a warm container that serves two workspaces never hands one the other's credential."""
 
     def __init__(self, prefix: str, client: Callable[[], Any] = _ssm,
                  clock: Callable[[], float] = time.monotonic) -> None:
         self._prefix = prefix
         self._client = client
         self._clock = clock
-        self._cache: dict[str, tuple[float, T]] = {}
-
+        self._cache: dict[tuple[str, str], tuple[float, T]] = {}
 
     def _held(self, connection_id: str) -> T | None:
-        """What this container keeps for ``connection_id`` while it is fresh, else None; ``NoConnection`` for no prefix
-        or an id that names no connection's parameter (never another path)."""
+        """What this container keeps for ``connection_id`` in the running scope while it is fresh, else None;
+        ``NoConnection`` for no prefix or an id that names no connection's parameter (never another path)."""
         if not self._prefix or not _CONNECTION_ID.fullmatch(connection_id):
             raise NoConnection(NO_CONNECTION)
-        cached = self._cache.get(connection_id)
+        cached = self._cache.get((current_scope(), connection_id))
         return cached[1] if cached is not None and self._clock() < cached[0] else None
 
     def _value(self, connection_id: str, what: str) -> str:
-        """``connection_id``'s parameter's value, decrypted; ``NoConnection`` when it cannot be read (logged as ``what``
-        not read, with the connection and the AWS error code only)."""
+        """``connection_id``'s parameter's value in the running scope, decrypted; ``NoConnection`` when it cannot be
+        read (logged as ``what`` not read, with the connection and the AWS error code only)."""
         try:
-            parameter = self._client().get_parameter(Name=f'{self._prefix}{connection_id}', WithDecryption=True)
+            parameter = self._client().get_parameter(Name=f'{scoped_prefix(self._prefix)}{connection_id}',
+                                                     WithDecryption=True)
         except (ClientError, BotoCoreError) as error:
             logger.warning(f'{what} not read', extra={'connection_id': connection_id, 'error_code': error_code(error)})
             raise NoConnection(NO_CONNECTION) from None
         return str(parameter.get('Parameter', {}).get('Value', ''))
 
     def _keep(self, connection_id: str, value: T, seconds: float) -> T:
-        self._cache[connection_id] = (self._clock() + seconds, value)
+        self._cache[(current_scope(), connection_id)] = (self._clock() + seconds, value)
         return value
 
 
 class AppKeys(_CachedParameters[rsa.RSAPrivateKey]):
-    """The deployment's GitHub Apps' keys from SSM (``{prefix}_github-app/<app_id>/key``), each kept ``CACHE_SECONDS``
-    in this container: the reader of a connection that references its App's key, and the token function's
-    (``app_tokens.py``)."""
+    """The GitHub Apps' keys from SSM (``{prefix}_github-app/<app_id>/key``, in the running scope: an App's key is read
+    from its own scope only, ``app_key_parameter``), each kept ``CACHE_SECONDS`` in this container: the reader of a
+    connection that references its App's key, and the token function's (``app_tokens.py``)."""
 
     def get(self, app_id: str) -> rsa.RSAPrivateKey:
         """App ``app_id``'s key; ``NoConnection`` when it cannot be read, ``CredentialUnusable`` when it is not that
         App's (each logged by the App's id and the AWS error code only)."""
-        cached = self._cache.get(app_id)
+        cached = self._cache.get((current_scope(), app_id))
         if cached is not None and self._clock() < cached[0]:
             return cached[1]
+        if not APP_NUMBER.fullmatch(app_id):   # (an id no App has names no parameter)
+            raise NoConnection(NO_CONNECTION)
         try:
             parameter = self._client().get_parameter(Name=app_key_parameter(self._prefix, app_id), WithDecryption=True)
         except (ClientError, BotoCoreError) as error:
@@ -270,8 +279,7 @@ class AppKeys(_CachedParameters[rsa.RSAPrivateKey]):
         except CredentialUnusable:
             logger.warning('engineering GitHub App key unusable', extra={'app_id': app_id})
             raise
-        self._cache[app_id] = (self._clock() + CACHE_SECONDS, key)
-        return key
+        return self._keep(app_id, key, CACHE_SECONDS)
 
 
 class ParameterStoreCredentials(_CachedParameters[Credential]):

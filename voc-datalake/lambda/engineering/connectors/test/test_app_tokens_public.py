@@ -51,14 +51,16 @@ def _revoked(github: FakeGitHub) -> list[str]:
 def test_the_public_actions_parse_to_their_arguments() -> None:
     base = {'app_id': APP_ID, 'installation_id': INSTALLATION}
     assert parse_request({'action': SEARCH_ACTION, **base, 'query': ' lint   kit '}) == (
-        SEARCH_ACTION, {'app_id': APP_ID, 'installation_id': INSTALLATION, 'query': ('search', 'lint kit')})
+        SEARCH_ACTION, {'app_id': APP_ID, 'installation_id': INSTALLATION, 'query': ('search', 'lint kit'),
+                        'workspace_id': None})
     assert parse_request({'action': SEARCH_ACTION, **base, 'query': 'https://github.com/open-tools/lint-kit'})[1][
         'query'] == ('repository', 'open-tools/lint-kit')
     assert parse_request({'action': REPOSITORY_ACTION, **base, 'repository': 'open-tools/lint-kit', 'details': True}) == (
         REPOSITORY_ACTION, {'app_id': APP_ID, 'installation_id': INSTALLATION, 'repository': 'open-tools/lint-kit',
-                            'details': True})
+                            'details': True, 'workspace_id': None})
     assert parse_request({'action': FORK_ACTION, **base, 'upstream': 'open-tools/lint-kit'}) == (
-        FORK_ACTION, {'app_id': APP_ID, 'installation_id': INSTALLATION, 'upstream': 'open-tools/lint-kit'})
+        FORK_ACTION, {'app_id': APP_ID, 'installation_id': INSTALLATION, 'upstream': 'open-tools/lint-kit',
+                      'workspace_id': None})
 
 
 @pytest.mark.parametrize('event', [

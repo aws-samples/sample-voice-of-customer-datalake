@@ -20,8 +20,7 @@ refuses every other, and any request off its shape, before anything is read (``A
   end of its run. Since 8.00.00 a workspace's run names its workspace (``workspace_id``) and signs in with that
   workspace's own App, and a deployment-wide run with the deployment's: before anything is minted the App must be
   the scope's (its ``CONNECTIONS#<scope>`` / ``GITHUB_APP#<id>`` row in voc-agents, not removed:
-  ``app_belongs_to``), else the request is refused (D8: no workspace signs in with another's App). Every other
-  action naming a workspace is refused;
+  ``app_belongs_to``), else the request is refused (D8: no workspace signs in with another's App);
 * ``ensure_label`` ``{app_id, installation_id, repository, label}`` (7.50.02), the Agents API's: the ``voc-agent``
   label on one connected repository, created only when it is missing. ``label`` must be exactly ``LABEL`` (any
   other name is refused before anything is read), the installation must be the one GitHub says covers the
@@ -51,7 +50,11 @@ And ``issues_token`` reads a public repository no installation covers with such 
 as feedback.
 
 The App's key is read from ``{prefix}_github-app/<app_id>/key`` (its App id checked) and kept ``CACHE_SECONDS``; a key
-that cannot be read is ``AppKeyUnavailable``. The key, the JWT and any token are never logged or put in an error; a
+that cannot be read is ``AppKeyUnavailable``. Since 8.00.00 (W5b) every action may name the workspace the App is
+made in (``workspace_id``; the Agents API sends its request's, shared/engineering_parameters.py
+``credentials_workspace_id``), and runs in that scope: a workspace's App's key is read from its own parameters,
+``{prefix}ws/<ws>/_github-app/<app_id>/key``, never another scope's (no fallback: an App of another scope has no key
+there). The key, the JWT and any token are never logged or put in an error; a
 host failure is ``HostBusy`` (rate limited, unreachable) or ``HostError`` (any other answer), naming the call and the
 status only. Every request goes to ``api.github.com`` through the broker's transport (no redirect, a path never a URL).
 """
@@ -201,19 +204,28 @@ def _public_request(action: str, event: Mapping[str, Any]) -> dict[str, Any]:
 
 
 def parse_request(event: object) -> tuple[str, dict[str, Any]]:
-    """The action and its checked arguments, or ``AppTokensRefused`` (nothing read yet)."""
+    """The action and its checked arguments, or ``AppTokensRefused`` (nothing read yet). Since 8.00.00 (W5b) any
+    action may name the workspace whose App it acts for (``workspace_id``, a workspace id; none: the deployment's
+    own), whose key is read from that workspace's own parameters alone; any other spelling of a workspace is refused."""
     action = event.get('action') if isinstance(event, Mapping) else None
     if action not in ACTIONS or not isinstance(event, Mapping):
         raise AppTokensRefused(f'this function takes {", ".join(sorted(repr(name) for name in ACTIONS))} only')
     named = _WORKSPACE_FIELDS & set(event)
-    if named and not (action == ISSUES_ACTION and named == frozenset({ISSUES_WORKSPACE_FIELD})
-                      and is_workspace_id(event[ISSUES_WORKSPACE_FIELD])):
-        raise AppTokensRefused('only a workspace\'s issues sign-in names its workspace (workspace_id, its id)')
+    if named and not (named == frozenset({ISSUES_WORKSPACE_FIELD}) and is_workspace_id(event[ISSUES_WORKSPACE_FIELD])):
+        raise AppTokensRefused('a request names its workspace as workspace_id, its id, or not at all')
+    workspace_id = event.get(ISSUES_WORKSPACE_FIELD)
+    action, request = _parse_action(str(action), {name: value for name, value in event.items()
+                                                  if name != ISSUES_WORKSPACE_FIELD})
+    return action, {**request, 'workspace_id': workspace_id}
+
+
+def _parse_action(action: str, event: Mapping[str, Any]) -> tuple[str, dict[str, Any]]:
+    """One action's arguments (the workspace taken out), or ``AppTokensRefused``."""
     if action in (SEARCH_ACTION, REPOSITORY_ACTION, FORK_ACTION):
         return action, _public_request(action, event)
     if action == LABEL_ACTION:
         if frozenset(event) != _LABEL_FIELDS:
-            raise AppTokensRefused('the request is {action, app_id, installation_id, repository, label}')
+            raise AppTokensRefused('the request is {action, app_id, installation_id, repository, label, workspace_id?}')
         if event['label'] != LABEL:
             raise AppTokensRefused(f'the only label this function creates is {LABEL!r}')
         return action, {'app_id': _number(event['app_id'], 'app_id'),
@@ -221,13 +233,12 @@ def parse_request(event: object) -> tuple[str, dict[str, Any]]:
                         'repository': _repositories([event['repository']])[0]}
     if action == INSPECT:
         if frozenset(event) != _INSPECT_FIELDS:
-            raise AppTokensRefused('the request is {action, app_id, installation_id}')
+            raise AppTokensRefused('the request is {action, app_id, installation_id, workspace_id?}')
         return action, {'app_id': _number(event['app_id'], 'app_id'),
                         'installation_id': int(_number(event['installation_id'], 'installation_id'))}
-    if frozenset(event) - {ISSUES_WORKSPACE_FIELD} != _ISSUES_FIELDS:
+    if frozenset(event) != _ISSUES_FIELDS:
         raise AppTokensRefused('the request is {action, app_id, repositories, workspace_id?}')
-    return action, {'app_id': _number(event['app_id'], 'app_id'), 'repositories': _repositories(event['repositories']),
-                    'workspace_id': event.get(ISSUES_WORKSPACE_FIELD)}
+    return action, {'app_id': _number(event['app_id'], 'app_id'), 'repositories': _repositories(event['repositories'])}
 
 
 def app_belongs_to(table: Any, workspace_id: str | None, app_id: str) -> bool:
@@ -568,6 +579,14 @@ def lambda_handler(event: object, context: object) -> dict[str, Any]:
                        extra={'action': str(event.get('action'))[:40] if isinstance(event, Mapping) else ''})
         raise
     tokens = app_tokens(os.environ.get(PARAMETER_PREFIX_ENV, ''))
+    workspace_id = request['workspace_id']
+    with use_scope(ENGINEERING_SCOPE if workspace_id is None else workspace_id):
+        # (8.00.00, W5b: the App's key is read from its own scope's parameters alone, credentials.py AppKeys)
+        return _act(tokens, action, request)
+
+
+def _act(tokens: AppTokens, action: str, request: Mapping[str, Any]) -> dict[str, Any]:
+    """One checked request carried out, in the scope of the App it names."""
     if action == INSPECT:
         return tokens.inspect(request['app_id'], request['installation_id'])
     if action == LABEL_ACTION:

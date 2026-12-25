@@ -136,10 +136,10 @@ def test_a_workspaces_request_is_refused_saying_why() -> None:
 
 def test_the_three_actions_parse_to_their_arguments() -> None:
     assert parse_request({'action': 'inspect_installation', 'app_id': 4242, 'installation_id': '77'}) == (
-        'inspect_installation', {'app_id': APP_ID, 'installation_id': 77})
+        'inspect_installation', {'app_id': APP_ID, 'installation_id': 77, 'workspace_id': None})
     assert parse_request({'action': 'ensure_label', 'app_id': APP_ID, 'installation_id': 77, 'repository': 'o/r',
                           'label': 'voc-agent'}) == (
-        'ensure_label', {'app_id': APP_ID, 'installation_id': 77, 'repository': 'o/r'})
+        'ensure_label', {'app_id': APP_ID, 'installation_id': 77, 'repository': 'o/r', 'workspace_id': None})
     assert parse_request({'action': 'issues_token', 'app_id': APP_ID, 'repositories': ['o/r', 'O/R', 'o/s']}) == (
         'issues_token', {'app_id': APP_ID, 'repositories': ('o/r', 'o/s'), 'workspace_id': None})
 
