@@ -360,8 +360,8 @@ class TestThePersonsState:
         state = {'runs': ['r_now'], 'sources': ['web']}
 
         with patch.object(engineering_citations, 'batch_get_all', return_value=[]) as read:
-            assert engineering_citations.cites(aws['aggregates'], state, []) is False
-            assert engineering_citations.cites(aws['aggregates'], {**state, 'sources': []}, ['fb_x']) is False
+            assert engineering_citations.cites(aws['aggregates'], state, [], 'default') is False
+            assert engineering_citations.cites(aws['aggregates'], {**state, 'sources': []}, ['fb_x'], 'default') is False
 
         read.assert_not_called()
 
@@ -372,7 +372,22 @@ class TestThePersonsState:
                                          'run_id': written_by})
 
         with patch.object(engineering_lineage, 'ERASURE_SCOPES', ('default', SECOND_SCOPE)):
-            found = engineering_citations.cites(aws['aggregates'], {'runs': ['r_now'], 'sources': ['web']}, ['fb_x'])
+            found = engineering_citations.cites(aws['aggregates'], {'runs': ['r_now'], 'sources': ['web']}, ['fb_x'],
+                                                'default')
+
+        assert found is reached
+
+    @pytest.mark.parametrize(('written_in', 'reached'), [(SECOND_SCOPE, True), (None, False)])
+    def test_another_workspaces_run_counts_its_own_tombstones_only(self, aws, written_in: str | None, reached: bool):
+        """(8.00.00 per workspace) A run of another workspace's scope is looked up under that workspace's tombstones
+        (``{ws}#{id}``) alone, never the deployment's (D8)."""
+        aws['aggregates'].put_item(Item={'pk': 'AUDIT#tombstone#web',
+                                         'sk': 'fb_x' if written_in is None else f'{written_in}#fb_x',
+                                         'run_id': 'r_now'})
+
+        with patch.object(engineering_lineage, 'ERASURE_SCOPES', ('default',)):
+            found = engineering_citations.cites(aws['aggregates'], {'runs': ['r_now'], 'sources': ['web']}, ['fb_x'],
+                                                SECOND_SCOPE)
 
         assert found is reached
 
@@ -383,15 +398,19 @@ def _refused_cited_only(here: dict[str, Any], people: list[str], only: str | Non
     next step is stubbed, so a cursor let through returns a next part and the test fails at ``pytest.raises``."""
     walk = cast(board_ballots.BoardBallotEraser, SimpleNamespace(
         _run={} if only is None else {'workspace_id': only}, _people=frozenset(), _usernames=frozenset(), _tables={}, _started=lambda: None,
-        _clock=lambda: None, _objects=None, _recorded=False))
+        _clock=lambda: None, _objects=None, _recorded=False, _workspaces=None))
+    walk_ns = cast(Any, walk)
+    walk_ns._cited_listed_step = lambda here, recorded: board_ballots.BoardBallotEraser._cited_listed_step(
+        walk, here, recorded)
     with patch.object(board_ballots.person_walks, 'scope_step', return_value={'next': 1}), \
             pytest.raises(ValueError, match='board ballot person is not one'):
         board_ballots.BoardBallotEraser._cited_only_step(walk, here, people)
 
 
-def test_a_workspace_jobs_cursor_never_walks_the_engineering_runs():
-    """A ``cited_only`` cursor is the deployment's job's alone: a workspace's (named) is refused."""
-    _refused_cited_only({'at': {}}, [], 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8')
+def test_a_workspace_jobs_cursor_never_walks_the_listing():
+    """(8.00.00 per workspace) A workspace's own ``cited_only`` cursor walks its own runs only: one carrying the
+    listed workspaces' walk is refused."""
+    _refused_cited_only({board_ballots.CITED_LISTED: {}}, [], 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8')
 
 
 def test_the_email_field_is_the_boards_one():
@@ -451,13 +470,26 @@ class TestTheLandingFix:
 
         assert _meta(engineering, RUN_CITES)['feedback']['ids'] == ['fb_theirs']
 
-    def test_a_workspace_jobs_row_has_no_engineering_walk(self):
-        """Its ids go as before 7.589.00 and it settles no other job (None), whatever its row's flag says."""
+    def test_a_workspace_jobs_row_settles_by_its_own_walk(self):
+        """(8.00.00 per workspace) Every workspace's own job walks its own engineering runs: its row settles by its flag
+        once it says it walked them (``engineering_runs_walked``), and reads as one that walked none without it."""
         row = {'field': 'email', 'workspace_id': WORKSPACE, 'engineering_runs_complete': True}
 
-        assert engineering_lineage._walk_complete(row) is None
-        assert engineering_lineage._walk_complete({**row, 'engineering_runs_complete': False}) is None
+        assert engineering_lineage._walk_complete(row) is False
+        assert engineering_lineage._walk_complete({**row, 'engineering_runs_walked': True}) is True
+        assert engineering_lineage._walk_complete({**row, 'engineering_runs_walked': True,
+                                                   'engineering_runs_complete': False}) is False
         assert engineering_lineage._walk_complete({**row, 'as_deployment_of': WORKSPACE}) is True
+
+    def test_a_workspace_jobs_walk_settles_its_own_scopes_tombstones_only(self):
+        """(8.00.00 per workspace, ``covers``) The deployment's job walked every scope; a workspace's own job its own."""
+        deployment, own = {'field': 'email'}, {'field': 'email', 'workspace_id': WORKSPACE}
+
+        with patch.object(engineering_lineage, 'ERASURE_SCOPES', ('default',)):
+            assert engineering_lineage.covers(deployment, 'default') and engineering_lineage.covers(deployment, WORKSPACE)
+            assert engineering_lineage.covers(own, WORKSPACE)
+            assert not engineering_lineage.covers(own, 'default')
+            assert not engineering_lineage.covers(own, 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D9')
 
 
 class TestTheRulesPartBAdds:
@@ -501,11 +533,11 @@ class TestTheRulesPartBAdds:
         lineage = _lineage(aws)
 
         with patch.object(engineering_lineage, 'MAX_AUDIT_ROWS', 2):
-            assert _read_at_the_cap(lambda: lineage._unsettled({'r_0'})) == set()   # (r_0's row: no such walk)
+            assert _read_at_the_cap(lambda: lineage._unsettled({'r_0'}, 'default')) == set()   # (r_0's row: no such walk)
         lineage = _lineage(aws)
         with patch.object(engineering_lineage, 'MAX_AUDIT_ROWS', 1), \
                 pytest.raises(RuntimeError, match='reads the walks of'):
-            lineage._unsettled({'r_0'})
+            lineage._unsettled({'r_0'}, 'default')
 
     def test_a_carried_persons_state_is_checked_again_on_resume(self, aws, engineering):
         """A hand-over's ``cites`` of the wrong shape fails the step (ValueError), never read as the person's."""
@@ -525,7 +557,7 @@ class TestTheRulesPartBAdds:
         objects = _citing_run(aws, engineering, ['fb_x'])
         run = {'run_id': 'r_now', 'value_hash': 'h', 'erased_sources': ['web']}
         tables = {'engineering': engineering['engineering'], 'aggregates': aws['aggregates']}
-        parts = walked(engineering_actors.actors_start(tables, None),
+        parts = walked(engineering_actors.actors_start(run, tables, None),
                        lambda part: engineering_actors.actors_step(run, tables, None, part, set(), lambda: None,
                                                                    objects=erasure.walk_objects()), cap=200)
 

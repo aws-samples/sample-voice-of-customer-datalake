@@ -59,20 +59,32 @@ def person_partition(ws: str, person: str) -> str:
     return f'WS#{ws}#AMEM#PERSON#{person}'
 
 
+def tombstone_sks(ws: str, person: str) -> tuple[str, str]:
+    """(8.00.00 per workspace) The two tombstones that refuse ``person`` to the memory of scope ``ws``: the
+    deployment's, refusing them everywhere (``<sha256 of the user id>``), and that one scope's own
+    (``<ws>#<sha256 of the user id>``), which a workspace's own erasure writes, so it never reaches another workspace's
+    memory (TENETS.md D8)."""
+    hashed = sha256_hex(person)
+    return hashed, f'{ws}#{hashed}'
+
+
 def erase_person_rows(client: Any, table: str, ws: str, person: str, *, actor: Mapping[str, str], legal_basis: str,
-                      now: datetime) -> Erasure:
+                      now: datetime, everywhere: bool = True) -> Erasure:
     """Erase ``person`` from the agents' memory of scope ``ws`` (the module docstring), for a legal obligation:
     ``actor`` (string fields: who erases, as the tombstone and the delete record name them), ``legal_basis`` (checked:
-    ValueError for an empty one or one that holds personal data). ``client``: a low-level DynamoDB client on
-    ``table``. Re-running it after a failure finishes it."""
+    ValueError for an empty one or one that holds personal data). ``everywhere``: the tombstone refuses the person to
+    every scope's memory (the deployment's erasure, an administrator's call), else to ``ws``'s alone (a workspace's own
+    erasure, ``tombstone_sks``). ``client``: a low-level DynamoDB client on ``table``. Re-running it after a failure
+    finishes it."""
     basis = required_legal_basis(legal_basis)
     rows = whole_partition(client, table, person_partition(ws, person))
     partitions = sorted({_text(row.get('partition')) for row in rows if _text(row.get('sk')).startswith('REF#')})
     at, hashed = now.isoformat(), sha256_hex(person)
     recorded = {'M': {name: {'S': str(value)} for name, value in actor.items()}}
+    refused = tombstone_sks(ws, person)[0 if everywhere else 1]
     try:
         client.put_item(TableName=table, ConditionExpression='attribute_not_exists(pk)', Item={
-            'pk': {'S': TOMBSTONE_PK}, 'sk': {'S': hashed}, 'legal_basis': {'S': basis}, 'actor': recorded,
+            'pk': {'S': TOMBSTONE_PK}, 'sk': {'S': refused}, 'legal_basis': {'S': basis}, 'actor': recorded,
             'deleted_at': {'S': at}})
     except ClientError as exc:
         if not is_key_collision(exc):

@@ -415,7 +415,7 @@ class TestHandedOverEveryStep:
                                                   objects=erasure.walk_objects())
 
         with patch.object(engineering_actors, 'PAGE', 1), patch.object(engineering_objects, 'MAX_VERSIONS', 1):
-            parts = walked(engineering_actors.actors_start({'engineering': engineering['engineering']}, None), step,
+            parts = walked(engineering_actors.actors_start(run, {'engineering': engineering['engineering']}, None), step,
                            cap=2000)
 
         states = [part['objects'] for part in parts if part.get('mode') == 'objects']

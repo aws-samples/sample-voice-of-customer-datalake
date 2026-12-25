@@ -363,9 +363,10 @@ class TestTheActorsCursor:
     @pytest.mark.usefixtures('migration_default')
     def test_a_carried_second_scope_is_the_migration_defaults(self):
         part = {**engineering_actors._scope_start(1), 'month': '2026-11'}
-        assert engineering_actors._checked(part)['scope'] == 1
+        assert engineering_actors._checked(part, engineering_lineage.walked_scopes())['scope'] == 1
 
     def test_without_the_flag_a_second_scope_is_refused(self):
         with patch.object(engineering_lineage, 'MIGRATION_DEFAULT', None), \
                 pytest.raises(ValueError, match='engineering actors walk'):
-            engineering_actors._checked({**engineering_actors._scope_start(1), 'month': '2026-11'})
+            engineering_actors._checked({**engineering_actors._scope_start(1), 'month': '2026-11'},
+                                        engineering_lineage.walked_scopes())

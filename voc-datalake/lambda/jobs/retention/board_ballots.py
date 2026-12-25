@@ -100,6 +100,7 @@ from botocore.exceptions import ClientError
 from jobs.retention import engineering_actors, person_fields, person_walks, workspaces
 from jobs.retention.copies import tombstone_record
 from jobs.retention.directory import Directory, PersonPhase, resolve
+from jobs.retention.engineering_lineage import STORE_ENGINEERING
 from jobs.retention.engineering_objects import EngineeringObjects
 from jobs.retention.members import STORE_MEMBERS
 from jobs.retention.project_people import DEPLOYMENT
@@ -124,6 +125,9 @@ SOURCE: Final = 'prioritization'
 SAVED_PREFIX: Final = 'BOARD_BALLOTS#'
 #: (7.589.00) The cursor's mark of an address no account holds: the engineering runs' walk alone (citations only).
 CITED_ONLY: Final = 'cited_only'
+#: (8.00.00 per workspace) The cited-only walk's listed workspaces (workspaces.py's listing walk, nested), once the
+#: deployment's own scope is walked.
+CITED_LISTED: Final = 'cited_listed'
 #: The most people a cursor carries, and a saved row may name.
 MAX_SAVED: Final = 50
 #: The labels a cursor carries: one account's username and name.
@@ -239,29 +243,76 @@ class BoardBallotEraser(PersonPhase):
 
     def _cited_only_start(self) -> dict[str, Any] | None:
         """(7.589.00) No person to match: an address no account holds may be a reviewer whose reviews an engineering
-        run cites, so the deployment's job, or (7.593.00) the engineering scope's own workspace's, walks the engineering
-        runs alone (``CITED_ONLY``), never a board; any other job, or one without voc-engineering, ends the phase
-        here."""
+        run cites, so the job walks the engineering runs alone (``CITED_ONLY``), never a board: in its own scope, then
+        (8.00.00 per workspace) the deployment's job in every listed workspace's (``CITED_LISTED``); a job, or a build,
+        that walks no engineering run ends the phase here."""
         own = walk_scope(self._run)   # (the scope ``walks_here`` reads)
-        start = engineering_actors.actors_start(self._tables, own)   # (None in a scope that walks no run)
+        start = engineering_actors.actors_start(self._run, self._tables, own)   # (None in a scope that walks no run)
+        base = {'resolved': True, 'people': [], 'labels': [], USERNAMES: [], CITED_ONLY: True}
         if start is None:
-            self._run[BOARD_BALLOTS_WALKED] = True
+            return self._cited_listing(base, walked=False)
+        return {**base, 'at': {person_walks.ENGINEERING_PART: start}}
+
+    def _cited_listing(self, base: dict[str, Any], *, walked: bool) -> dict[str, Any] | None:
+        """(8.00.00 per workspace) The cited-only walk's listed workspaces, after the job's own scope: the deployment's
+        job with voc-workspaces and voc-engineering (each listed workspace's runs, engineering_actors.py
+        ``actor_scopes``); else the phase ends here (its outcome once the own scope was ``walked``, as before)."""
+        if workspaces.named(self._run) is not None or self._workspaces is None \
+                or self._tables.get(STORE_ENGINEERING) is None:
+            if walked:
+                self._finish([])
+            else:
+                self._run[BOARD_BALLOTS_WALKED] = True
             return None
-        return {'resolved': True, 'people': [], 'labels': [], USERNAMES: [], CITED_ONLY: True,
-                'at': {person_walks.ENGINEERING_PART: start}}
+        return {**base, CITED_LISTED: workspaces.listing_start(self._clock())}
 
     def _cited_only_step(self, here: dict[str, Any], people: list[str]) -> dict[str, Any] | None:
         """(7.589.00) One step of the engineering runs' walk alone, for an address no account holds (``CITED_ONLY``):
-        only a run citing its reviews is reached; the phase's outcome once it ends."""
+        only a run citing its reviews is reached, in the job's own scope (``at``), then the listed workspaces'
+        (``CITED_LISTED``); the phase's outcome once it ends."""
+        if people:
+            raise ValueError(_BAD_STATE)
+        recorded = {JOB_RECORDED: True} if self._recorded else {}
+        if CITED_LISTED in here:
+            return self._cited_listed_step(here, recorded)
         own = walk_scope(self._run)
-        if people or not isinstance(here.get('at'), dict) or not engineering_actors.walks_here(self._run, own):
-            raise ValueError(_BAD_STATE)   # (another workspace's job never walks the engineering runs)
+        if not isinstance(here.get('at'), dict) or not engineering_actors.walks_here(self._run, own):
+            raise ValueError(_BAD_STATE)   # (a job's own scope walks its own runs only)
         moved = person_walks.scope_step(self._run, self._tables, own, here['at'], self._people, self._usernames,
                                         self._started, self._clock, self._objects)
         if moved is None:
-            self._finish(people)
-            return None
-        return {**here, 'at': moved, **({JOB_RECORDED: True} if self._recorded else {})}
+            listed = self._cited_listing({name: value for name, value in here.items() if name != 'at'}, walked=True)
+            return None if listed is None else {**listed, **recorded}
+        return {**here, 'at': moved, **recorded}
+
+    def _cited_listed_step(self, here: dict[str, Any], recorded: dict[str, Any]) -> dict[str, Any] | None:
+        """(8.00.00 per workspace) One step of the cited-only walk in the listed workspaces: a page of the listing, or
+        one step of the first listed workspace's engineering runs (none where the deployment's scopes hold it)."""
+        if workspaces.named(self._run) is not None or self._workspaces is None or not isinstance(
+                here[CITED_LISTED], Mapping):
+            raise ValueError(_BAD_STATE)
+        state = dict(here[CITED_LISTED])
+        page = workspaces.checked_page(self._run, state)
+        if not page:
+            if state.get('listing_done'):
+                self._finish([])
+                return None
+            moved = workspaces.listing_page(self._run, self._workspaces, state, self._clock())
+        else:
+            moved = workspaces.page_step(state, page, state.get('at') or {}, self._cited_scope_step)
+        return {**here, CITED_LISTED: moved, **recorded}
+
+    def _cited_scope_step(self, scope: WorkspaceScope | None, at: object) -> dict[str, Any] | None:
+        """One step of a listed workspace's engineering runs, its part started first (None where it walks none)."""
+        if not at:
+            start = engineering_actors.actors_start(self._run, self._tables, scope)
+            if start is None:
+                return None
+            at = {person_walks.ENGINEERING_PART: start}
+        if not isinstance(at, Mapping):
+            raise ValueError(_BAD_STATE)
+        return person_walks.scope_step(self._run, self._tables, scope, at, self._people, self._usernames,
+                                       self._started, self._clock, self._objects)
 
     def _walk(self, here: dict[str, Any], only: str | None, people: list[str]) -> dict[str, Any] | None:
         if DEPLOYMENT in here:

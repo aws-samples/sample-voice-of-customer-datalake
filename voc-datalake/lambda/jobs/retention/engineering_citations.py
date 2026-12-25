@@ -76,13 +76,14 @@ def checked_state(carried: object) -> dict[str, list[str]]:
                                                   pattern=engineering_lineage.CARRIED_ITEM, error=_BAD)}
 
 
-def cites(aggregates_table: Any, state: Mapping[str, Collection[str]], ids: Sequence[str]) -> bool:
-    """Whether one of ``ids`` (a run's ``feedback.ids``) has a tombstone one of the person's runs wrote."""
+def cites(aggregates_table: Any, state: Mapping[str, Collection[str]], ids: Sequence[str], walked: str) -> bool:
+    """Whether one of ``ids`` (the ``feedback.ids`` of a run of scope ``walked``) has a tombstone one of the person's
+    runs wrote, under that scope's tombstones (engineering_lineage.py ``tombstone_scopes``: the deployment's in its
+    scopes, a workspace's own in that workspace's, 8.00.00 per workspace)."""
     wanted = list(dict.fromkeys(ids))
     if not wanted or not state['sources']:
         return False
-    own = engineering_lineage.scope_workspace()
-    scopes = [None, *([own] if own is not None else [])]
+    scopes = engineering_lineage.tombstone_scopes(walked)
     keys = [tombstone_key(source, feedback_id, scope) for scope in scopes for source in state['sources']
             for feedback_id in wanted]
     rows = batch_get_all(aggregates_table, keys, failure=TombstonesUnreadable('Tombstones could not be read'),

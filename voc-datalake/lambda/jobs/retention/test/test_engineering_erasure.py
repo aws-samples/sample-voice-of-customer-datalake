@@ -363,8 +363,9 @@ class TestTheLineagePassReachesTheEngineeringRuns:
         with pytest.raises(ValueError, match='a carried'):
             walker.step(cursor)
 
-    def test_a_workspace_s_own_erasure_never_reads_the_engineering_rows(self, aws, engineering, worker_context):
-        """The engineering agents cite the deployment's feedback only (D8): a workspace's item is never theirs."""
+    def test_a_workspace_s_own_erasure_reads_its_own_engineering_rows_only(self, aws, engineering, worker_context):
+        """The deployment's engineering agents cite the deployment's feedback only (D8): a workspace's own erasure
+        (8.00.00 per workspace) walks that workspace's engineering keys and never one of the deployment's."""
         from jobs.retention.test.test_named_workspace_erasure import _job
         _seed_runs(aws, engineering)
         put_workspace_feedback(aws, WS, 'fb_erased', metadata={'email': ADDRESS})
@@ -372,8 +373,11 @@ class TestTheLineagePassReachesTheEngineeringRuns:
         with recorded_calls(aws, engineering['client']) as calls:
             result = handler.handle_event(_job(aws, 'email', ADDRESS), worker_context)
 
+        own = (f'WS#{WS}#', f'ISSUE_RUN#{WS}', memory_erasure.TOMBSTONE_PK)
         assert result['status'] == 'completed'
-        assert [call for call in calls if call[1] in (ENGINEERING_TABLE, AGENTS_TABLE)] == []
+        assert [call for call in calls if call[1] in (ENGINEERING_TABLE, AGENTS_TABLE)
+                and not all(pk.startswith(own) for pk in call[2])] == []
+        assert _meta(engineering, RUN_ERASED)['feedback']['ids'] == ['fb_erased', 'fb_kept']
 
     def test_a_workspace_s_tombstone_never_removes_a_deployment_run_s_id(self, aws, engineering, worker_context):
         """The same id erased in a workspace (its tombstone ``{ws}#{id}``) is another review: the run keeps it (D8)."""
@@ -414,12 +418,15 @@ class TestWithoutTheEngineeringTables:
                                handler.PHASE_ENGINEERING_LINEAGE]
 
     @pytest.mark.usefixtures('engineering')
-    def test_a_workspace_job_walks_neither(self, worker_context):
+    def test_a_workspace_job_walks_both_in_its_own_scope(self, worker_context):
+        """(8.00.00 per workspace) Every workspace has its own engineering agents: its own erasure walks both phases,
+        in its own scope (engineering_lineage.py ``fixed_scopes``)."""
         run = {**runs.new_run({}, 'erase'), 'field': 'email', 'workspace_id': WS}
         walk = handler.Walk(handler._tables(), worker_context, {}, run, _no_filter, None, lambda: True)
         phases = handler._phases(walk)
-        assert handler.PHASE_ENGINEERING_LINEAGE not in phases
-        assert handler.PHASE_AGENT_MEMORY not in phases
+        assert handler.PHASE_ENGINEERING_LINEAGE in phases
+        assert handler.PHASE_AGENT_MEMORY in phases
+        assert engineering_lineage.fixed_scopes(run) == (WS,)
 
 
 # ── The agents' memory ────────────────────────────────────────────────────────────────────────────────────────────
@@ -685,13 +692,18 @@ class TestAnErasureByEmailReachesTheAgentsMemory:
             with pytest.raises(ValueError, match='a carried agent memory person'):
                 eraser.step({'pending': pending, 'resolved': True})
 
-    def test_a_workspace_s_own_erasure_never_reaches_the_agents_memory(self, aws, engineering, worker_context):
+    def test_a_workspace_s_own_erasure_never_reaches_the_deployments_agents_memory(self, aws, engineering,
+                                                                                   worker_context):
+        """(8.00.00 per workspace) It erases the person from its own memory only, refusing them there alone: the
+        deployment's memory keeps them and the deployment-wide refusal is never written (D8)."""
         from jobs.retention.test.test_named_workspace_erasure import _job
         dana, _oscar = _seed_memories(engineering)
 
         handler.handle_event(_job(aws, 'email', ADDRESS), worker_context)
 
         assert _rows(engineering, memory_erasure.person_partition(ENGINEERING_WORKSPACE, dana)) != []
+        refused = {row['sk'] for row in _rows(engineering, memory_erasure.TOMBSTONE_PK)}
+        assert refused == {memory_erasure.tombstone_sks(WS, dana)[1]}
 
     def test_an_erasure_by_another_field_or_of_one_source_never_reaches_it(self, aws, engineering, worker_context):
         dana, _oscar = _seed_memories(engineering)

@@ -258,13 +258,19 @@ def _remember(engineering_tables: dict[str, Any], scope: str, person: str) -> No
 
 
 def reaching_past(calls: list[tuple[str, str, list[str]]], ws: str) -> list[tuple[str, str, list[str]]]:
-    """The calls of ``ws``'s own erasure (``recorded_calls``) that reach past it into the engineering data: any call
-    on voc-engineering; on voc-agents, any but a keyed call of ``ws``'s own ``WS#{ws}#`` partitions (7.451.00's
-    attribution erasure of its agents and workflows), so an unkeyed one (a Scan, a PartiQL statement) counts; and any
-    call whose table could not be read (``'None'``)."""
-    own = f'WS#{ws}#'
-    return [call for call in calls if call[1] in (base.ENGINEERING_TABLE, 'None') or (
-        call[1] == base.AGENTS_TABLE and (not call[2] or not all(pk.startswith(own) for pk in call[2])))]
+    """The calls of ``ws``'s own erasure (``recorded_calls``) that reach past it into the engineering data: on
+    voc-engineering or voc-agents, any but a keyed call of ``ws``'s own partitions (``WS#{ws}#…``: since 8.00.00 per
+    workspace its own engineering runs, runs lists and memory, and 7.451.00's attribution erasure of its agents and
+    workflows; and its own issues' run claims, ``ISSUE_RUN#{ws}``; and the memory's refusal partition, whose row a
+    workspace's job keys by its own id, ``{ws}#<hash>``: erasure.py ``tombstone_sks``), so an unkeyed one (a Scan, a
+    PartiQL statement) counts; and any call whose table could not be read (``'None'``)."""
+    own = (f'WS#{ws}#', f'ISSUE_RUN#{ws}', memory_erasure.TOMBSTONE_PK)
+
+    def owned(pk: str) -> bool:
+        return pk.startswith(own[0]) or pk in own[1:]
+
+    return [call for call in calls if call[1] == 'None' or (
+        call[1] in (base.ENGINEERING_TABLE, base.AGENTS_TABLE) and (not call[2] or not all(owned(pk) for pk in call[2])))]
 
 
 def _walk_all(walker: engineering_lineage.EngineeringLineage) -> None:
@@ -353,8 +359,8 @@ class TestWhileTheScopeIsStillDefault:
 
 @pytest.mark.usefixtures('both_scopes')
 class TestDefaultsOwnErasure:
-    """3g3-c part 4: the scope's own workspace's erasure (default's) walks the engineering phases; another
-    workspace's never does."""
+    """3g3-c part 4: the scope's own workspace's erasure (default's) walks the engineering phases; (8.00.00 per
+    workspace) another workspace's walks its own engineering data only."""
 
     def _erased_with_a_copied_run(self, aws, engineering, worker_context,
                                   status: str = 'done') -> tuple[dict[str, str], dict[str, str]]:
@@ -493,14 +499,17 @@ class TestDefaultsOwnErasure:
         assert (result['status'], _ids(engineering, meta)) == ('completed', ['fb_default', 'fb_kept'])
 
     def test_a_job_walks_the_runs_in_its_own_scope_only_and_only_one_that_walks_them(self):
-        """``walks_here``: the deployment's job in the deployment's scope, default's in default's, never in another's
-        scope nor another workspace's job in its own."""
+        """``walks_here`` (8.00.00 per workspace): the deployment's job in the deployment's scope and in every listed
+        workspace's scope but default's (its scopes hold default's id already), default's in default's, another
+        workspace's in its own; never a workspace's job in another's scope."""
         deployment, defaults, others = ({}, {'workspace_id': SCOPE_ID}, {'workspace_id': OTHER_WS})
         scope, other = (scope_from_message({'workspace_id': ws}) for ws in (SCOPE_ID, OTHER_WS))
 
         assert [engineering_actors.walks_here(run, here) for run, here in (
-            (deployment, None), (deployment, scope), (defaults, scope), (defaults, None), (others, other),
-            (others, scope))] == [True, False, True, False, False, False]
+            (deployment, None), (deployment, scope), (deployment, other), (defaults, scope), (defaults, None),
+            (others, other), (others, scope), (others, None))] == [True, False, True, True, False, True, False, False]
+        assert engineering_actors.actor_scopes(others, other) == (OTHER_WS,)
+        assert engineering_actors.actor_scopes(defaults, scope) == ('default', SCOPE_ID)
 
     def test_defaults_erasure_of_an_address_no_account_holds_reaches_a_run_citing_its_review(
             self, aws, engineering, worker_context):
@@ -574,7 +583,9 @@ class TestDefaultsOwnErasure:
         assert [name for name in (AGENT_MEMORY_COUNTER, AGENT_MEMORY_REFUSED_COUNTER, AGENT_MEMORY_NOT_ERASED_COUNTER)
                 if name in run] == []
 
-    def test_another_workspaces_erasure_reads_no_engineering_row(self, aws, engineering, worker_context):
+    def test_another_workspaces_erasure_reads_no_engineering_row_but_its_own(self, aws, engineering, worker_context):
+        """(8.00.00 per workspace) Another workspace's own erasure walks its own engineering data only: never a row of
+        the scope's id (default's copies), whose run and memory keep the person."""
         put_workspace_feedback(aws, OTHER_WS, 'fb_default', metadata={'email': ADDRESS})
         meta = _copied_run(engineering, ['fb_default'])
         dana = _account(engineering, ADDRESS)
@@ -590,9 +601,8 @@ class TestDefaultsOwnErasure:
 
     def test_another_workspaces_erasure_of_an_address_no_account_holds_walks_no_engineering_run(
             self, aws, engineering, worker_context):
-        """The walk alone (``CITED_ONLY``) is the scope's own workspace's and the deployment's: another workspace's job
-        of an address no account holds reads no engineering row, so the run under the scope's id keeps its objects and
-        the id."""
+        """The walk alone (``CITED_ONLY``): another workspace's job of an address no account holds reads its own
+        engineering rows only (8.00.00 per workspace), so the run under the scope's id keeps its objects and the id."""
         put_workspace_feedback(aws, OTHER_WS, 'fb_default', metadata={'email': ADDRESS})
         meta = _copied_run(engineering, ['fb_default'])
         objects = _copied_objects(aws)
@@ -614,8 +624,9 @@ class TestDefaultsOwnErasure:
         own, other = phases(SCOPE_ID), phases(OTHER_WS)
         assert own.index(handler.PHASE_AGENT_MEMORY) < own.index(handler.PHASE_WORKSPACE_LINEAGE) \
             < own.index(handler.PHASE_ENGINEERING_LINEAGE)
-        assert handler.PHASE_AGENT_MEMORY not in other
-        assert handler.PHASE_ENGINEERING_LINEAGE not in other
+        # (8.00.00 per workspace) another workspace's job walks its own engineering data, in the same order
+        assert other.index(handler.PHASE_AGENT_MEMORY) < other.index(handler.PHASE_WORKSPACE_LINEAGE) \
+            < other.index(handler.PHASE_ENGINEERING_LINEAGE)
 
     @pytest.mark.usefixtures('engineering')
     def test_the_phases_of_defaults_whole_source_job_with_the_scope_set(self, worker_context):
@@ -639,19 +650,24 @@ class TestDefaultsOwnErasure:
         assert engineering_lineage.has_work(run)
         assert engineering_lineage.engineering_job(run)
 
-    def test_has_work_for_defaults_job_and_a_window_that_deleted_defaults_item_only(self):
+    def test_has_work_for_a_workspaces_job_and_a_window_that_deleted_a_workspaces_item(self):
+        """(8.00.00 per workspace) Every workspace's erasure has the lineage work in its own scope, and the
+        deployment's window that deleted any workspace's item (its runs cite them)."""
         erase = runs.new_run({}, 'erase')
         assert engineering_lineage.has_work({**erase, 'workspace_id': SCOPE_ID})
-        assert not engineering_lineage.has_work({**erase, 'workspace_id': OTHER_WS})
+        assert engineering_lineage.has_work({**erase, 'workspace_id': OTHER_WS})
         window = runs.new_run({}, 'retention')
         assert engineering_lineage.has_work({**window, runs.LINEAGE_WORKSPACES: [OTHER_WS, SCOPE_ID]})
         assert engineering_lineage.has_work({**window, runs.LINEAGE_ALL: True})
-        assert not engineering_lineage.has_work({**window, runs.LINEAGE_WORKSPACES: [OTHER_WS]})
+        assert engineering_lineage.has_work({**window, runs.LINEAGE_WORKSPACES: [OTHER_WS]})
+        assert not engineering_lineage.has_work(window)
 
     def test_without_the_setting_no_workspace_job_is_the_scopes(self):
+        """Without the setting the scope's id is an ordinary workspace: its job walks its own id alone."""
         with patch.object(engineering_lineage, 'ERASURE_SCOPES', ('default',)):
             assert engineering_lineage.scope_workspace() is None
-            assert not engineering_lineage.engineering_job({'workspace_id': SCOPE_ID})
+            assert engineering_lineage.fixed_scopes({'workspace_id': SCOPE_ID}) == (SCOPE_ID,)
+            assert engineering_lineage.fixed_scopes({}) == ('default',)
             assert engineering_lineage.engineering_job({})
 
 

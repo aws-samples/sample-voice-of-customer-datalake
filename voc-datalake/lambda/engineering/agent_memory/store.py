@@ -63,7 +63,7 @@ from typing import Any, Final
 
 from botocore.exceptions import ClientError
 
-from engineering.agent_memory.erasure import TOMBSTONE_PK, Erasure, erase_person_rows
+from engineering.agent_memory.erasure import TOMBSTONE_PK, Erasure, erase_person_rows, tombstone_sks
 from engineering.agent_memory.model import (
     LEARNED_CONFIDENCE_MIN,
     PACK_CONFIRMATIONS,
@@ -297,8 +297,11 @@ class AgentMemoryStore:
                 if head.status != ARCHIVED and head.latest_version > head.approved_version]
 
     def _erased(self, ws: str, person: str) -> bool:
+        """Whether an erasure refused ``person`` to this scope's memory: the deployment's tombstone (everywhere) or,
+        since 8.00.00 per workspace, the scope's own (a workspace's own erasure, erasure.py ``tombstone_sks``)."""
         _check_ws(ws)
-        return get_row(self.client, self.table, {'pk': {'S': TOMBSTONE_PK}, 'sk': {'S': sha256_hex(person)}}) is not None
+        return any(get_row(self.client, self.table, {'pk': {'S': TOMBSTONE_PK}, 'sk': {'S': sk}}) is not None
+                   for sk in tombstone_sks(ws, person))
 
     # ── checks ───────────────────────────────────────────────────────────────
     def _check_run(self, ws: str, scope: Scope, run: RunContext, *, learning: bool) -> None:

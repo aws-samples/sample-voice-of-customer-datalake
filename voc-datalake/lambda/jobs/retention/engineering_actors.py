@@ -108,7 +108,7 @@ objects are not reached (once, across the deploy). One of the wrong shape fails 
 from __future__ import annotations
 
 import re
-from collections.abc import Callable, Collection, Mapping
+from collections.abc import Callable, Collection, Mapping, Sequence
 from datetime import datetime
 from typing import Any, Final
 
@@ -213,21 +213,32 @@ _ROW_READ: Final = _read(_ROW_PATHS)
 _LIST_READ: Final = _read(())
 
 
-def walks_here(run: Mapping[str, Any], scope: WorkspaceScope | None) -> bool:
-    """(7.593.00) Whether the run walks the engineering runs in ``scope``: only in its own walked scope
-    (runs.py ``walk_scope``: the deployment's for the deployment's job, which also lists default's workspace, and
-    default's for default's own), and only one that walks them (engineering_lineage.py ``walks_engineering_runs``), so
-    each job walks them once."""
+def actor_scopes(run: Mapping[str, Any], scope: WorkspaceScope | None) -> tuple[str, ...]:
+    """(8.00.00 per workspace) The engineering scopes the run walks the runs of, in the person walk's ``scope``
+    (board_ballots.py walks the deployment's scope, then every listed workspace's; a workspace's own job its own): in
+    the job's own scope (runs.py ``walk_scope``) the job's fixed scopes (engineering_lineage.py ``fixed_scopes``: the
+    deployment's ``walked_scopes()``, or a workspace's job its own id); for the deployment's job in a listed
+    workspace's scope, that workspace's id unless the deployment's scopes hold it already (default's, after the
+    cut-over); else none. So each job walks each scope's runs once (D8: a workspace's own job never another's)."""
     own = runs.walk_scope(run)
     here = None if scope is None else scope.ws
-    return here == (None if own is None else own.ws) and engineering_lineage.walks_engineering_runs(here)
+    if here == (None if own is None else own.ws):
+        return engineering_lineage.fixed_scopes(run) if engineering_lineage.engineering_job(run) else ()
+    if own is None and here is not None and here not in engineering_lineage.walked_scopes():
+        return (here,)
+    return ()
 
 
-def actors_start(tables: Mapping[str, Any], scope: WorkspaceScope | None) -> dict[str, Any] | None:
-    """The walk's first part: in the deployment's scope, or (7.593.00) the engineering scope's own workspace's
-    (engineering_lineage.py ``walks_engineering_runs``), with voc-engineering; else None."""
-    if not engineering_lineage.walks_engineering_runs(None if scope is None else scope.ws) or \
-            tables.get(STORE_ENGINEERING) is None:
+def walks_here(run: Mapping[str, Any], scope: WorkspaceScope | None) -> bool:
+    """(7.593.00; 8.00.00 per workspace) Whether the run walks any engineering runs in ``scope`` (``actor_scopes``)."""
+    return bool(actor_scopes(run, scope))
+
+
+def actors_start(run: Mapping[str, Any], tables: Mapping[str, Any],
+                 scope: WorkspaceScope | None) -> dict[str, Any] | None:
+    """The walk's first part in ``scope``: where the run walks engineering runs there (``walks_here``), with
+    voc-engineering; else None."""
+    if not walks_here(run, scope) or tables.get(STORE_ENGINEERING) is None:
         return None
     return _scope_start(0)
 
@@ -248,12 +259,13 @@ def actors_step(run: dict[str, Any], tables: Mapping[str, Any], scope: Workspace
     (``walks_here``: another workspace's, or a scope other than the job's own), fails the job (ValueError)."""
     if not walks_here(run, scope):
         raise ValueError(_BAD_PART)   # (no other scope's part names the engineering runs)
-    part = _checked(carried)
+    scopes = actor_scopes(run, scope)
+    part = _checked(carried, scopes)
     run[runs.ENGINEERING_RUNS_WALKED] = True   # (what the settle rule asks of a workspace job's row: runs.py)
     # The run partitions name their walked scope themselves (``WS#<scope>#RUN#…``): the table as the deployment's,
     # whichever job walks them.
     view = table_view(None, tables[STORE_ENGINEERING])
-    walked = engineering_lineage.walked_scopes()[part['scope']]
+    walked = scopes[part['scope']]
     if part['runs']:
         if part[_MODE] == REACHED_OBJECTS:
             return _objects_step(run, view, tables, walked, part, objects, started, people)
@@ -266,7 +278,7 @@ def actors_step(run: dict[str, Any], tables: Mapping[str, Any], scope: Workspace
                 'listed': following is None}
     if part['month'] < max(FIRST_MONTH, clock().strftime('%Y-%m')):
         return {**part, 'month': next_month(part['month']), 'from': None, 'listed': False}
-    if part['scope'] + 1 >= len(engineering_lineage.walked_scopes()):
+    if part['scope'] + 1 >= len(scopes):
         return None
     # (7.589.00) the person's state, once read, goes on with the walk: read once a job.
     return {**_scope_start(part['scope'] + 1), **({CITES: part[CITES]} if CITES in part else {})}
@@ -315,8 +327,8 @@ def _run_step(run: dict[str, Any], view: Any, tables: Mapping[str, Any], walked:
     return {**part, 'stage': stage + 1, 'at': None} if stage < len(ROW_PREFIXES) else _next_run(part)
 
 
-def _live_meta_step(run: dict[str, Any], tables: Mapping[str, Any], part: dict[str, Any], people: Collection[str],
-                    meta: Mapping[str, Any]) -> dict[str, Any]:
+def _live_meta_step(run: dict[str, Any], tables: Mapping[str, Any], walked: str, part: dict[str, Any],
+                    people: Collection[str], meta: Mapping[str, Any]) -> dict[str, Any]:
     """(7.500.00) A run under way's META, read, never written: counted once it names the person, its META first; its
     rows read on otherwise. (7.589.00) One citing the person is counted too: its ids stay until a job of the address
     completes the runs (engineering_lineage.py ``_unsettled``), so a later one finds it by them; with no person to
@@ -324,7 +336,7 @@ def _live_meta_step(run: dict[str, Any], tables: Mapping[str, Any], part: dict[s
     if _names(meta, META_PATHS, people):
         workspaces.count(run, ENGINEERING_RUNS_UNDER_WAY_COUNTER)
         return _next_run(part)
-    citing, part = _cited(run, tables, part, meta)
+    citing, part = _cited(run, tables, walked, part, meta)
     if citing:
         workspaces.count(run, ENGINEERING_RUNS_UNDER_WAY_COUNTER)
         return _next_run(part)
@@ -343,11 +355,11 @@ def _meta_step(run: dict[str, Any], view: Any, tables: Mapping[str, Any], walked
         return _next_run(part)   # (listed, but no META: nothing of it to reach)
     meta = rows[0]
     if meta.get('status') not in ENDED:
-        return _live_meta_step(run, tables, part, people, meta)
+        return _live_meta_step(run, tables, walked, part, people, meta)
     if part[_MODE] == DETECT:
         if _names(meta, META_PATHS, people):
             return _reached(part, walked, run_id)
-        citing, part = _cited(run, tables, part, meta)
+        citing, part = _cited(run, tables, walked, part, meta)
         if citing:
             return _reached(part, walked, run_id)
         return {**part, 'stage': 1, 'at': None} if people else _next_run(part)
@@ -362,15 +374,16 @@ def _meta_step(run: dict[str, Any], view: Any, tables: Mapping[str, Any], walked
     return {**part, 'stage': 1, 'at': None}
 
 
-def _cited(run: dict[str, Any], tables: Mapping[str, Any], part: dict[str, Any],
+def _cited(run: dict[str, Any], tables: Mapping[str, Any], walked: str, part: dict[str, Any],
            meta: Mapping[str, Any]) -> tuple[bool, dict[str, Any]]:
-    """Whether a run's META cites one of the person's erased reviews (engineering_citations.py), and the part with the
-    person's state, read once a job (at the first META that cites anything) and carried from then on."""
+    """Whether a run of scope ``walked`` cites one of the person's erased reviews in its META (engineering_citations.py,
+    that scope's tombstones), and the part with the person's state, read once a job (at the first META that cites
+    anything) and carried from then on."""
     ids = engineering_lineage.ids_of(meta)
     if not ids:
         return False, part
     state = part.get(CITES) or engineering_citations.person_state(tables['aggregates'], run)
-    return engineering_citations.cites(tables['aggregates'], state, ids), {**part, CITES: state}
+    return engineering_citations.cites(tables['aggregates'], state, ids, walked), {**part, CITES: state}
 
 
 def _objects_step(run: dict[str, Any], view: Any, tables: Mapping[str, Any], walked: str, part: dict[str, Any],
@@ -489,8 +502,9 @@ def _clear(run: dict[str, Any], view: Any, row: Mapping[str, Any], paths: tuple[
             workspaces.count(run, ENGINEERING_ACTORS_COUNTER)
 
 
-def _checked(carried: object) -> dict[str, Any]:
-    """A carried part, checked (the module docstring's cursor); ValueError otherwise."""
+def _checked(carried: object, scopes: Sequence[str]) -> dict[str, Any]:
+    """A carried part, checked (the module docstring's cursor; ``scope`` an index into ``scopes``, the run's in the
+    walk's scope: ``actor_scopes``); ValueError otherwise."""
     if not isinstance(carried, Mapping) or frozenset(carried) - {_LIVE, _MODE, REACHED_OBJECTS, CITES} != _PART:
         raise ValueError(_BAD_PART)
     mode = carried.get(_MODE, DETECT if carried['stage'] == 0 else CLEAR)   # (a part from before 7.582.00)
@@ -500,8 +514,7 @@ def _checked(carried: object) -> dict[str, Any]:
     index, stage, runs = carried['scope'], carried['stage'], carried['runs']
     if _LIVE in carried and (carried[_LIVE] is not True or stage == 0 or not runs):
         raise ValueError(_BAD_PART)   # (only a run under way read past its META carries it)
-    scopes = len(engineering_lineage.walked_scopes())
-    if isinstance(index, bool) or not isinstance(index, int) or not 0 <= index < scopes:
+    if isinstance(index, bool) or not isinstance(index, int) or not 0 <= index < len(scopes):
         raise ValueError(_BAD_PART)
     if isinstance(stage, bool) or not isinstance(stage, int) or not 0 <= stage <= len(ROW_PREFIXES):
         raise ValueError(_BAD_PART)
@@ -514,7 +527,7 @@ def _checked(carried: object) -> dict[str, Any]:
             'listed': carried['listed'], 'runs': list(runs), 'stage': stage, 'at': checked_key(carried['at']),
             **({_LIVE: True} if _LIVE in carried else {}), _MODE: mode,
             **({CITES: engineering_citations.checked_state(carried[CITES])} if CITES in carried else {}),
-            **({REACHED_OBJECTS: _checked_objects(carried[REACHED_OBJECTS], engineering_lineage.walked_scopes()[index],
+            **({REACHED_OBJECTS: _checked_objects(carried[REACHED_OBJECTS], scopes[index],
                                                   str(runs[0]).rsplit('#', 1)[-1])} if mode == REACHED_OBJECTS
                else {})}
 
