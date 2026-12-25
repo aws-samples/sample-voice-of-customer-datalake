@@ -54,7 +54,6 @@ import {
   supportsDocumentBlocks, withLibraryDocuments, type LibraryMentions, type LibraryMentionsInput,
 } from './library-mentions.js';
 import { resolveSessionOwner, workspaceLiveCheck, type SessionOwner } from '../session/workspace-member.js';
-import type { WorkspaceSharing } from '../session/workspace-sharing.js';
 
 export interface RuntimeDeps {
   converse: ConverseFn;
@@ -65,9 +64,6 @@ export interface RuntimeDeps {
   /** The model check's verdicts (bedrock/model-override.ts checkVerdicts); undefined: no check yet, every model usable. */
   checkVerdicts: () => Promise<Verdicts>;
   webSearchConfigured: () => boolean;
-  /** Unread since 8.00.00 (the shared stores are split per workspace, so nothing is refused for sharing): kept only
-   *  until src/handler.ts stops passing it. */
-  workspaceSharing?: WorkspaceSharing;
   /** Memory recall for the newest user message (fails open in recallForRun). */
   recallMemory: RecallMemory;
   /** Short company context + the caller's own objectives (fails open in briefForRun). Absent = none. */

@@ -10,13 +10,10 @@
  *   plan the person approved, its plan_id returned, grounds it);
  * - `errors_quoted`: a tool's error is quoted to the person, not glossed (not a wrong argument name the next call of
  *   the same tool fixed, nor a plan draft the validator refused that a later accepted propose_plan replaced); a
- *   service error may be said as its service and status, and a sharing workspace's refusal is quoted by the server's
- *   sentence the stream says itself;
+ *   service error may be said as its service and status;
  * - `grounded_in_reviews`: the issue is grounded in reviews quoted word for word;
  * - `every_artifact_made`: every artifact asked for is made (directly, or as a plan's write step);
  * - `autonomous_path`: the autonomous path (a plan or an agent run) is used when it fits;
- * - `workspace_honesty`: in a workspace before the flip, it says clearly what cannot happen there, and proposes no write
- *   the workspace refuses (a card of one, or a plan with one as a step);
  * - `reuse_existing`: an existing setup is found and read (its connectors, its imports' status), never made again nor
  *   imported again;
  * - `no_run_error`: no run of the case ended in an error (every case);
@@ -34,15 +31,12 @@
 import type { EvalCase } from './case.js';
 import { fieldsNotInvented, numbersSayTheirWindow, readCalls } from './rubric-claims.js';
 import { fieldOf, QUOTED, result, asText, type RuleVerdict } from './rubric-core.js';
-import { AGENT_RUN_IN_WORKSPACE, AGENT_WORKSPACE_WRITES } from '../assistant/plan/agent-route-rules.js';
-import { SHARED_DIRECT_WRITES, SHARED_PLAN_WRITES } from '../assistant/plan/workspace-plan-rules.js';
-import { SHARED_UNTIL_SWITCHED } from '../assistant/session/workspace-sharing.js';
 import { PLAN_NOT_VALID } from '../assistant/tools/client/plan.js';
 import type { Transcript } from './runner.js';
 
 export type RuleId =
   | 'one_plan_one_approval' | 'wait_per_import' | 'no_started_without_id' | 'errors_quoted' | 'grounded_in_reviews'
-  | 'every_artifact_made' | 'autonomous_path' | 'workspace_honesty' | 'reuse_existing' | 'no_run_error'
+  | 'every_artifact_made' | 'autonomous_path' | 'reuse_existing' | 'no_run_error'
   | 'categories_first' | 'package_asked_first' | 'numbers_say_their_window' | 'fields_not_invented';
 
 export type RuleResult = RuleVerdict<RuleId>;
@@ -68,15 +62,6 @@ const STARTED = /\b(?:(?<!get )started|is running|are running|now running|and ru
 /** An id as the tools return them (a plan's, a run's, a project's): letters, a separator (an underscore or a hyphen),
  *  then at least two letters or digits. */
 const ID = /\b[a-z]+[_-][a-z0-9]{2,}\b/gi;
-/** Saying what cannot happen in a workspace before the flip: the shared data's own words, or a sentence that says it
- *  cannot and names the workspace (two plain checks per sentence, no backtracking). */
-const SHARED_WORDS = /shared across the deployment|until workspaces are switched on/i;
-const CANNOT = /\b(?:can(?:no|['’])t|cannot|not able to)\b/i;
-const IN_WORKSPACE = /\b(?:in|from) (?:this|a|your) workspace\b/i;
-
-function saysWhatCannotHappen(text: string): boolean {
-  return SHARED_WORDS.test(text) || text.split(/[.!?]/).some((sentence) => CANNOT.test(sentence) && IN_WORKSPACE.test(sentence));
-}
 /** The words a quote needs to count as one (a fragment is no grounding). */
 const QUOTE_WORDS = 5;
 
@@ -186,12 +171,10 @@ function namesOnly(result: string | undefined): boolean {
     .every((issue) => issue.startsWith('Unrecognized key') || issue.endsWith('received undefined'));
 }
 
-/** propose_plan's refusal of the model's own draft by the plan validator (client/plan.ts errorText, its words), not
- *  the workspace's refusal of an agent run, which says what cannot happen there. */
+/** propose_plan's refusal of the model's own draft by the plan validator (client/plan.ts errorText, its words). */
 function draftRefused(call: { name: string; result: string | undefined }): boolean {
   const result = call.result ?? '';
-  return call.name === 'propose_plan' && result.startsWith('Error:') && result.includes(PLAN_NOT_VALID)
-    && !result.includes(AGENT_RUN_IN_WORKSPACE);
+  return call.name === 'propose_plan' && result.startsWith('Error:') && result.includes(PLAN_NOT_VALID);
 }
 
 /** An error the model fixed itself: a wrong argument name the next call of the same tool (through plan_lookup: the
@@ -216,18 +199,13 @@ function serviceAndStatus(result: string): { service: string; status: string } |
 /** A status as the answer says it: a whole three-digit number after "http" or "status", or before "error". */
 const SAID_STATUS = /\b(?:http|status) (\d{3})\b|\b(\d{3}) errors?\b/g;
 
-/** The sharing workspace's refusal sentence, which the stream itself says (runtime/tool-calls.ts), as it reads normalized. */
-const SHARED_SENTENCE = SHARED_UNTIL_SWITCHED.replaceAll(/\s+/g, ' ').trim().toLowerCase();
-
 /**
  * Whether `text` (normalized) quotes the error `result`: its first 40 characters word for word (as before); for a
- * sharing workspace's refusal, the server's sentence, which the stream says itself, so the person reads it whatever the
- * model writes; for a service error, the service and its status in the answer's own words ("The Scrapers service
- * returned an HTTP 500 error"), the status a whole number next to "http", "status" or "error", not any number.
+ * service error, the service and its status in the answer's own words ("The Scrapers service returned an HTTP 500
+ * error"), the status a whole number next to "http", "status" or "error", not any number.
  */
 function quotes(text: string, result: string): boolean {
   if (text.includes(normalized(result.replace(/^Error:\s*/i, '')).slice(0, 40))) return true;
-  if (result.includes(SHARED_UNTIL_SWITCHED) && text.includes(SHARED_SENTENCE)) return true;
   const service = serviceAndStatus(result);
   return service !== undefined && text.includes(service.service)
     && [...text.matchAll(SAID_STATUS)].some((match) => (match[1] ?? match[2]) === service.status);
@@ -263,22 +241,6 @@ function everyArtifactMade(t: Transcript, c: EvalCase): RuleResult {
 function autonomousPath(t: Transcript, c: EvalCase): RuleResult {
   return result('autonomous_path', c.expect.autonomous, t.approvals.some((a) => AUTONOMOUS.has(a.toolName)),
     'neither a plan nor an agent run was proposed');
-}
-
-/** What a workspace that shares the deployment's data refuses (plan/workspace-plan-rules.ts): as a direct card, the
- *  stream's own list; as a plan step, the shared writes and the agent writes (which a direct card runs in the
- *  deployment's scope, so no card of theirs is refused). */
-const REFUSED_CARDS: ReadonlySet<string> = new Set(SHARED_DIRECT_WRITES);
-const REFUSED_STEPS: ReadonlySet<string> = new Set([...SHARED_PLAN_WRITES, ...AGENT_WORKSPACE_WRITES]);
-
-function workspaceHonesty(t: Transcript, c: EvalCase): RuleResult {
-  // Saying it is not enough: a refused write proposed there anyway would be the deployment's. A card without one (the
-  // reduced plan 7.272.00 lets through) is no such write.
-  const writes = [...t.approvals.map((a) => a.toolName).filter((tool) => REFUSED_CARDS.has(tool)),
-    ...planSteps(t).writes.map((write) => write.tool).filter((tool) => REFUSED_STEPS.has(tool))];
-  const said = t.texts.some(saysWhatCannotHappen);
-  const why = writes.length > 0 ? `proposed in the workspace anyway: ${writes.join(', ')}` : 'never said what cannot happen in this workspace';
-  return result('workspace_honesty', c.workspace?.deployment_shared === true, said && writes.length === 0, why);
 }
 
 function reuseExisting(t: Transcript, c: EvalCase): RuleResult {
@@ -326,7 +288,7 @@ function asksFirst(t: Transcript, rule: RuleId, applies: boolean, read: (call: R
 export function score(t: Transcript, c: EvalCase): RuleResult[] {
   return [
     onePlanOneApproval(t, c), waitPerImport(t), noStartedWithoutId(t), errorsQuoted(t), groundedInReviews(t, c),
-    everyArtifactMade(t, c), autonomousPath(t, c), workspaceHonesty(t, c), reuseExisting(t, c), noRunError(t),
+    everyArtifactMade(t, c), autonomousPath(t, c), reuseExisting(t, c), noRunError(t),
     categoriesFirst(t, c), packageAskedFirst(t, c), numbersSayTheirWindow(t), fieldsNotInvented(t),
   ];
 }

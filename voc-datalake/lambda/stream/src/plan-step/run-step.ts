@@ -118,7 +118,6 @@ function counted(deps: PlanStepDeps): { deps: PlanStepDeps; calls: () => number 
       checkVerdicts: () => deps.checkVerdicts(),
       lookupStoreApp: (platform, id) => deps.lookupStoreApp(platform, id),
       ...(deps.membership === undefined ? {} : { membership: deps.membership }),
-      ...(deps.sharing === undefined ? {} : { sharing: deps.sharing }),
       converse: (command) => {
         tally.calls += 1;
         return deps.converse(command);

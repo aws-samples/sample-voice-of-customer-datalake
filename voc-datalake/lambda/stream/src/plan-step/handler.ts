@@ -29,8 +29,6 @@ import { getDefaultCatalogue } from '../assistant/tools/catalogue.js';
 import { createWorkspaceMembership } from '../assistant/session/workspace-member.js';
 import { functionNamesFromEnv, invokeDomainRoute } from '../assistant/tools/internal-api.js';
 import { AGENT_WORKER_DEFAULT, PLAN_STEP_SURFACE, type PlanStepDeps } from './deps.js';
-import { createDeploymentFreeze, emitLine, warnLine } from '../assistant/runtime/deployment-freeze.js';
-import { createWorkspaceSharing } from '../assistant/session/workspace-sharing.js';
 import { lookupStoreApp } from '../tools/store-app-lookup.js';
 import type { PlanStepAnswer } from './event.js';
 import { runPlanStep } from './run-step.js';
@@ -45,15 +43,8 @@ const functionNames = functionNamesFromEnv();
 const AGGREGATES_TABLE = process.env.AGGREGATES_TABLE ?? '';
 const WORKSPACES_TABLE = process.env.WORKSPACES_TABLE ?? '';
 const logIdsSchema = z.object({ plan_id: z.string().max(32), step: z.object({ id: z.string().max(8) }) });
-// The move into default (the route split, slice D): the freeze row and, with none, the cut-over's mark, read as the
-// chat stream reads them (one answer kept 30 s, the move sticky once seen; lib/stacks/plan-step-lambda.ts holds the
-// reads) for the shared rule and its sentence. A plan's agents steps name the plan's own workspace (its approval's)
-// as the header in every case (assistant/tools/internal-api.ts `namedWorkspace`), moved or not.
-/** The service an unreadable freeze is counted under here (lib/stacks/plan-step-lambda.ts, the function's base name;
- *  lib/stacks/dlq-alarms.ts names it among the freeze alarm's services). */
-const FREEZE_METRIC_SERVICE = 'voc-plan-step';
-const deploymentFreeze = createDeploymentFreeze(docClient, WORKSPACES_TABLE, () => Date.now(), warnLine, emitLine,
-  FREEZE_METRIC_SERVICE);
+// A plan's agents steps name the plan's own workspace (its approval's) as the header in every case
+// (assistant/tools/internal-api.ts `namedWorkspace`).
 
 /** The step's dependencies, exported for the wiring tests (handler.move.test.ts). */
 export const deps: PlanStepDeps = {
@@ -67,12 +58,9 @@ export const deps: PlanStepDeps = {
   // The model check's verdicts, read with the model settings: a step is refused when none of its walk passes.
   checkVerdicts: () => checkVerdicts(docClient, AGGREGATES_TABLE),
   lookupStoreApp,
-  // The approver's membership of the step's workspace (a think step's direct reads: assistant/tools/read-scope.ts).
+  // The approver's membership of the step's workspace (a think step's direct reads: assistant/tools/read-scope.ts;
+  // an automation create's check: plan-step/deployment-shared.ts).
   ...(WORKSPACES_TABLE ? { membership: createWorkspaceMembership(docClient, WORKSPACES_TABLE) } : {}),
-  // Whether it still shares the deployment's data (an automation create's refusal: plan-step/deployment-shared.ts).
-  ...(WORKSPACES_TABLE
-    ? { sharing: createWorkspaceSharing(docClient, WORKSPACES_TABLE, undefined, () => deploymentFreeze.moveState()) }
-    : {}),
 };
 
 export async function handler(event: unknown, context?: unknown): Promise<PlanStepAnswer> {

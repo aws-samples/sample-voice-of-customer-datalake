@@ -3,8 +3,7 @@
  * that `ENGINEERING_WORKSPACE` names once `-c engineeringWorkspace` sets it on every Lambda
  * (lib/utils/engineering-workspace.ts). Unset, empty or `default` (the scope before the cut-over, no workspace's id),
  * there is none. The assistant's transport names it on the engineering family's calls only
- * (tools/internal-api.ts); a general agent runs in its own workspace (8.00.00), and no plan step is refused for it
- * (agent-route-rules.ts).
+ * (tools/internal-api.ts); a general agent runs in its own workspace (8.00.00), and no plan step is refused for it.
  */
 
 /** A workspace id's shape (`ws_` and 26 Crockford base32 characters, the first 0-7: lambda/shared/workspace_ids.py). */

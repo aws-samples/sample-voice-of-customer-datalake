@@ -5,7 +5,6 @@
  */
 import { describe, expect, it } from 'vitest';
 import { clientToolLookup, fakeContext } from '../tools/test-fixtures.js';
-import { workspaceAgentErrors } from './agent-route-rules.js';
 import { runsWorkspace } from './agent-runs-scope.js';
 import { PLAN_FIXTURES } from './plan-fixtures.js';
 import { validatePlan } from './validate.js';
@@ -26,19 +25,14 @@ function proposed(workspace?: string) {
 }
 
 describe('a plan that runs an agent', () => {
-  it('keeps its run_agent step and its agent_run wait in any workspace, the engineering scope or not', () => {
-    expect([workspaceAgentErrors(parsed(), WORKSPACE), workspaceAgentErrors(parsed(), 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D9')])
-      .toStrictEqual([[], []]);
+  it('keeps its run_agent step and its agent_run wait', () => {
     expect(parsed().steps.filter((step) => step.id === 's11' || step.id === 's12').map((step) => step.kind))
       .toStrictEqual(['write', 'wait']);
   });
 
-  it('is taken outside a workspace (no header, or a blank one)', () => {
-    expect([workspaceAgentErrors(parsed(), undefined), workspaceAgentErrors(parsed(), '  ')]).toStrictEqual([[], []]);
-  });
-
-  it('comes back from propose_plan as the plan to approve, in a workspace and outside one', () => {
-    expect([proposed(WORKSPACE).ok, proposed().ok]).toStrictEqual([true, true]);
+  it('comes back from propose_plan as the plan to approve, in any workspace and outside one', () => {
+    expect([proposed(WORKSPACE).ok, proposed('ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D9').ok, proposed().ok])
+      .toStrictEqual([true, true, true]);
   });
 });
 

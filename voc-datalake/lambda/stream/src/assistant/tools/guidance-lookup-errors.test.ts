@@ -30,8 +30,9 @@ describe('a plan_lookup that errors', () => {
   });
 
   it('tells a workspace\'s refusal from a lookup that errors: what cannot happen there, in its words', () => {
-    expect(failed).toContain('A refusal that names the workspace (its data shared across the deployment, or no agent run '
-      + 'there) is not a failed lookup: say what cannot happen there, in its words.');
+    expect(failed).toContain('A refusal that names the workspace is not a failed lookup: say what cannot happen there, '
+      + 'in its words.');
+    expect(failed).not.toContain('shared across the deployment');
   });
 
   it('stops the plan only for a fact it cannot be written without, never a guessed id', () => {
