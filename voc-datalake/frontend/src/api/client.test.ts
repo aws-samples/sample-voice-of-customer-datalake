@@ -371,6 +371,16 @@ describe("the engineering agents' calls name the current workspace", () => {
     await fetchApi('/agents/engineering/runs')
     expect(requestHeaders(0)['X-Workspace-Id']).toBeUndefined()
   })
+
+  // The deployment's GitHub Issues card lists the Apps its deployment-wide run can sign in with: the deployment's.
+  it("reads the GitHub Apps' list as asked for the deployment, and only that", async () => {
+    setCurrentWorkspace(ACME)
+    ;[0, 1, 2].forEach(() => { mockJsonOnce({}) })
+    await fetchApi('/agents/engineering/github-apps', undefined, 'deployment')
+    await fetchApi('/agents/engineering/github-apps')
+    await fetchApi('/agents/engineering/github-apps/manifest', { method: 'POST', body: '{}' }, 'deployment')
+    expect([0, 1, 2].map((index) => requestHeaders(index)['X-Workspace-Id'])).toStrictEqual([undefined, ACME.id, ACME.id])
+  })
 })
 
 describe('the deployment-only operator calls name no workspace, inside one too', () => {

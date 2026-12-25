@@ -213,13 +213,19 @@ export async function fetchApi<T>(
  *  `ENGINEERING_PATH`), a query string allowed. */
 const ENGINEERING_PATH =
   /^\/agents\/engineering(?:[/?]|$)|^\/workflows\/templates(?:[/?]|$)|^\/workflows\/[^/?]+\/expanded(?:\?|$)/
+/** The GitHub Apps' list, the one engineering read the deployment's GitHub Issues card makes in its own scope: a
+ *  deployment-wide run signs in only with the deployment's App (plugins/github_issues/ingestor, D8), so that card lists
+ *  the deployment's Apps, never the current workspace's (pages/Settings/githubSignIn.ts). */
+const DEPLOYMENT_APPS_PATH = /^\/agents\/engineering\/github-apps(?:\?|$)/
+
 /**
  * The scope a request goes with: an engineering call ({@link ENGINEERING_PATH}) the engineering agents'
- * ({@link engineeringCallScope}: the current workspace, 8.00.00), whatever its caller asked; every other request as
- * asked.
+ * ({@link engineeringCallScope}: the current workspace, 8.00.00), whatever its caller asked, but the Apps' list asked
+ * for the deployment ({@link DEPLOYMENT_APPS_PATH}); every other request as asked.
  */
 function requestScope(endpoint: string, asked: HeaderScope): HeaderScope {
-  return ENGINEERING_PATH.test(endpoint) ? engineeringCallScope() : asked
+  const deploymentApps = asked === 'deployment' && DEPLOYMENT_APPS_PATH.test(endpoint)
+  return ENGINEERING_PATH.test(endpoint) && !deploymentApps ? engineeringCallScope() : asked
 }
 
 /** One category row as the settings API stores it (see contract C). */

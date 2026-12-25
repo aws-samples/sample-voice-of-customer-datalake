@@ -7,8 +7,10 @@
  * `X-Workspace-Id` (the credentials' status, read and save, the schedules and their pauses, a reset, the GitHub Issues
  * card's App sign-in and the Apps it lists), and the two-sentence notice says what these sources feed;
  * `/admin/sources/plugins/github_issues?scope=deployment` opens the GitHub Issues card, scrolled into view. In this
- * workspace's scope every request but the deployment-only schedule switch names the workspace, and the card offers no
- * App sign-in. The cards come health first; Email inbox, Radar and Integrations are Sources' other sections (no fold).
+ * workspace's scope every request but the deployment-only schedule switch names the workspace; since 8.00.00 the card
+ * signs in with the workspace's own GitHub App too, listed with the workspace's header (a workspace's run mints only
+ * for an App that workspace connected, plugins/github_issues/ingestor). The cards come health first; Email inbox,
+ * Radar and Integrations are Sources' other sections (no fold).
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, screen, waitFor } from '@testing-library/react'
@@ -106,16 +108,12 @@ const renderPage = (path: string, isPlatformAdmin = true) => renderWithQueryClie
 /** The deployment's sources (`?scope=deployment`). */
 const renderDeployment = (path = '/admin/sources/plugins') => renderPage(`${path}?scope=deployment`)
 
-/** Reset the card's pause, open it and save its credentials (on the deployment's card, choosing the token back). */
-async function useTheCard(withAppSignIn: boolean) {
+/** Reset the card's pause, open it and save its credentials (it opens on its App sign-in: choosing the token back). */
+async function useTheCard() {
   const user = userEvent.setup()
   await user.click(await screen.findByRole('button', { name: 'Reset' }))
   await user.click(screen.getByRole('button', { name: /GitHub Issues/ }))
-  if (withAppSignIn) {
-    await user.click(await screen.findByRole('button', { name: 'Use a fine-grained token instead' }))
-  } else {
-    await user.type(screen.getByPlaceholderText('Enter repositories'), 'example-org/shop')
-  }
+  await user.click(await screen.findByRole('button', { name: 'Use a fine-grained token instead' }))
   await user.click(screen.getByRole('button', { name: /save/i }))
   await waitFor(() => { expect(sent().map((s) => s.request)).toContain(`PUT /integrations/${ISSUES}/credentials`) })
 }
@@ -123,7 +121,7 @@ async function useTheCard(withAppSignIn: boolean) {
 describe("the deployment's Data sources", () => {
   it('sends no X-Workspace-Id on any request inside a workspace, the App sign-in included', async () => {
     renderDeployment()
-    await useTheCard(true)
+    await useTheCard()
 
     expect(new Set(sent().map((s) => s.request))).toStrictEqual(new Set([
       'GET /integrations/status', 'GET /sources/status', `POST /sources/${ISSUES}/reset`,
@@ -159,14 +157,16 @@ describe("the deployment's Data sources", () => {
 })
 
 describe("this workspace's sources (the page's default)", () => {
-  it('still names the workspace on every request but the schedule switch, and offers no App sign-in', async () => {
+  // 8.00.00: a workspace has its own GitHub Apps (Agents → Connections in it), so its card signs in with them too.
+  it("still names the workspace on every request but the schedule switch, the App sign-in's list included", async () => {
     renderPage('/admin/sources/plugins')
-    await useTheCard(false)
+    await useTheCard()
 
-    expect(screen.queryByTestId('github-sign-in')).not.toBeInTheDocument()
     const requests = sent().filter((s) => !DEPLOYMENT_ONLY.has(s.request))
-    expect(requests.map((s) => s.request)).not.toContain('GET /agents/engineering/github-apps')
-    expect(requests.length).toBeGreaterThan(2)
+    expect(new Set(requests.map((s) => s.request))).toStrictEqual(new Set([
+      'GET /integrations/status', 'GET /sources/status', `POST /sources/${ISSUES}/reset`,
+      `GET /integrations/${ISSUES}/credentials`, 'GET /agents/engineering/github-apps', `PUT /integrations/${ISSUES}/credentials`,
+    ]))
     expect(requests.filter((s) => s.workspace !== ACME.id)).toStrictEqual([])
   })
 
