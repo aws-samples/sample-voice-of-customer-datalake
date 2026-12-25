@@ -88,9 +88,6 @@ import { SESSION_EXPIRED_PATH, resetSessionExpiryForTests } from '../services/se
 import { setCurrentWorkspace } from '../workspace/currentWorkspace'
 import { setDeploymentMoved, setEngineeringWorkspace } from '../workspace/workspacesRequired'
 import { ACME } from '../test/workspaceFixtures'
-import { QueryClient } from '@tanstack/react-query'
-import { bindAgentsCallScope } from '../workspace/agentsCallScope'
-import { currentWorkspaceKey } from './workspacesApi'
 
 const EMPTY_PAGE = { count: 0, items: [] }
 
@@ -484,21 +481,12 @@ describe("the Data Explorer calls act in the app's workspace (lambda/api/data_ex
   })
 })
 
-describe("the agents and workflows calls name the workspace whose agents they are (7.80.00; W1, 7.617.00)", () => {
-  // The agents API acts in the workspace a request names since 7.80.00 (docs/multi-workspace.md 3g3-a). The web app
-  // keeps the deployment's agents and workflows in a workspace that still shares the deployment's data, and names a
-  // workspace with its own data (workspace/agentsCallScope.ts, on the page's cached `GET /me/workspaces/current`
-  // answer, seeded here). The answer's shape does not matter here.
-  const answers = new QueryClient()
-  const holdsOwnData = (own: boolean) => answers.setQueryData(currentWorkspaceKey(ACME.id),
-    { ...ACME, trial: null, playbook: null, deployment_shared: !own })
-  beforeEach(() => {
-    bindAgentsCallScope(answers)
-    holdsOwnData(false)
-  })
+describe("the agents and workflows calls name the workspace whose agents they are (8.00.00)", () => {
+  // The agents API acts in the workspace a request names (lambda/api/agents_handler.py): every workspace holds its own
+  // automations, workflows and runs, so each call names the current workspace (workspace/agentsCallScope.ts), and
+  // none outside a workspace (the deployment's agents).
   afterEach(() => {
     setCurrentWorkspace(null)
-    answers.clear()
   })
 
   const AGENT = 'ag_0123456789ab'
@@ -528,40 +516,31 @@ describe("the agents and workflows calls name the workspace whose agents they ar
     ['workflows: validate', () => workflowsApi.validate({})],
   ]
 
-  it.each(calls)('%s', async (_name, call) => {
-    setCurrentWorkspace(ACME)
-    mockJsonOnce({})
-    await call().catch(answerShapeIgnored)
-    expect(fetchMock()).toHaveBeenCalledTimes(1)
-    expect(requestHeaders(0)['X-Workspace-Id']).toBeUndefined()
-  })
-
   // (the expanded view is the engineering family's, its own scope: the moved case below)
   const notEngineering = calls.filter(([name]) => name !== 'workflows: expanded')
-  /** One call in acme, as `arrange` leaves it: how many requests went out, and the workspace the first named. */
-  const sentFromAcme = async (arrange: () => void, call: () => Promise<unknown>) => {
-    setCurrentWorkspace(ACME)
-    arrange()
+  /** One call from `workspace` (null: outside every workspace): how many requests went out, and the workspace the
+   *  first named. */
+  const sentFrom = async (workspace: typeof ACME | null, call: () => Promise<unknown>) => {
+    setCurrentWorkspace(workspace)
     mockJsonOnce({})
     await call().catch(answerShapeIgnored)
     return [fetchMock().mock.calls.length, requestHeaders(0)['X-Workspace-Id']]
   }
 
-  describe('in a workspace with its own data (W1): that workspace', () => {
+  describe('in a workspace: that workspace', () => {
     it.each(notEngineering)('%s', async (_name, call) => {
-      expect(await sentFromAcme(() => holdsOwnData(true), call)).toStrictEqual([1, ACME.id])
+      expect(await sentFrom(ACME, call)).toStrictEqual([1, ACME.id])
     })
   })
 
-  describe('once the deployment has moved into default (the route split, slice E): the current workspace', () => {
-    // After the move the deployment's agents and workflows are default's: a call naming no workspace is the 409
-    // workspace_required ("open a workspace first"), so each names the one the app is in.
-    afterEach(() => setDeploymentMoved(false))
-    // (the expanded view is the engineering family's: below)
+  describe("outside a workspace: none (the deployment's agents)", () => {
     it.each(notEngineering)('%s', async (_name, call) => {
-      expect(await sentFromAcme(() => setDeploymentMoved(true), call)).toStrictEqual([1, ACME.id])
+      expect(await sentFrom(null, call)).toStrictEqual([1, undefined])
     })
+  })
 
+  describe('once the deployment has moved into default (the route split, slice E)', () => {
+    afterEach(() => setDeploymentMoved(false))
     // 3g3-c slice 3b: a workflow's expanded view is the engineering family's (lambda/shared/engineering_workspace.py
     // `_FAMILY`): the engineering agents' scope, moved or not, which a workspace's header there would meet 409.
     it("workflows: expanded names the engineering agents' scope, not the current workspace", async () => {

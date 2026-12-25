@@ -13,8 +13,6 @@ import { agentsApi } from '../../api/agentsApi'
 import { apiErrorStatus } from '../../api/apiErrorStatus'
 import { isSharedFlowRefusal, usedByOf, workflowsApi } from '../../api/workflowsApi'
 import { invalidateKeys, keysFor } from './invalidation'
-import { ApiError } from '../../lib/errors'
-import { sharedRefusalNow } from '../../workspace/sharedUntilSwitched'
 import { StaleApprovalError } from './shown'
 import type { WriteToolExecutionContext } from '../types'
 import type {
@@ -26,11 +24,8 @@ export const STALE_WORKFLOW_MESSAGE = 'A newer revision of this workflow was sav
   + 'Read it again with get_workflow, rebuild the change on top of it and propose update_workflow with the new revision.'
 
 export async function createAgent(args: CreateAgentArgs, ctx: WriteToolExecutionContext) {
-  // As the Agents page's dialog: in a workspace that still shares the deployment's data the automation would be the
-  // deployment's, and its call carries no workspace for the server to refuse (3g3-ui-agents).
-  // The server's refusal's shape, so the card and the model read the same sentence (safeError.ts).
-  const refusal = await sharedRefusalNow(ctx.queryClient)
-  if (refusal !== null) throw new ApiError(400, refusal.text, refusal.code)
+  // As the Agents page's dialog: in a workspace the automation is the workspace's own (its call names the workspace,
+  // workspace/agentsCallScope.ts), and the agents API decides who may create it.
   const agent = await agentsApi.create(args)
   void invalidateKeys(ctx.queryClient, keysFor.agents())
   return { summary: `Created agent "${agent.name}" (${agent.agent_id}), disabled.`, data: { agent_id: agent.agent_id } }

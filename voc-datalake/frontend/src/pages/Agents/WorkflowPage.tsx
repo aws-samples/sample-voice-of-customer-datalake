@@ -18,8 +18,7 @@ import { Play } from 'lucide-react'
 import { z } from 'zod'
 import { WorkflowEditor } from '../../components/WorkflowEditor/WorkflowEditor'
 import { workflowsApi, workflowsKeys } from '../../api/workflowsApi'
-import { isEngineeringAvailable } from '../../runtimeConfig'
-import { useIsAdmin } from '../../store/authStore'
+import { useAgentsAdmin, useEngineeringAdmin } from './useAgentsAdmin'
 import { BackToAgents } from './BackToAgents'
 import { StartRunDialog } from './StartRunDialog'
 import { workflowPath } from './workflowPaths'
@@ -53,7 +52,10 @@ export default function WorkflowPage() {
   const { t } = useTranslation('agents')
   // The route is `agents/workflows/:workflowId` (routes.tsx, pageContext.ts, Breadcrumbs).
   const { workflowId = '' } = useParams()
-  const isAdmin = useIsAdmin()
+  // The flow's editor is the page scope's administrators' (useAgentsAdmin.ts); an engineering run starts only for one
+  // who may act on the engineering agents too.
+  const isAdmin = useAgentsAdmin()
+  const engineeringAdmin = useEngineeringAdmin()
   // Whether the editor's draft has unsaved changes (a run starts from the saved version).
   const [dirty, setDirty] = useState(false)
   const navigate = useNavigate()
@@ -71,7 +73,7 @@ export default function WorkflowPage() {
           <h1 className="text-2xl font-bold tracking-tight text-text-strong">{t('workflowPage.title')}</h1>
           <p className="text-sm text-muted mt-1 max-w-prose">{t('workflowPage.subtitle')}</p>
         </div>
-        {isAdmin && isEngineeringAvailable() && <StartRunAction key={workflowId} workflowId={workflowId} dirty={dirty} />}
+        {engineeringAdmin && <StartRunAction key={workflowId} workflowId={workflowId} dirty={dirty} />}
       </div>
       <WorkflowEditor key={workflowId} workflowId={workflowId} canEdit={isAdmin} onSavedAs={onSavedAs} notice={notice}
         onDirtyChange={setDirty} />
