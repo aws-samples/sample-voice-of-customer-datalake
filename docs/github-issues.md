@@ -188,9 +188,10 @@ code or write anything (the App itself may: its key never leaves the token funct
 each repository with its installation's token, skips one no installation covers (logged: "not covered by the GitHub
 App's installation"), and revokes every token when it ends (`DELETE /installation/token`). A token function that
 refuses or cannot be reached fetches nothing (`GitHubAppSignInFailed`); without the engineering agents a source naming
-an App fetches nothing either. A run in a workspace ignores `github_app_id` and signs in with the workspace's own token:
-the Apps are the deployment's (the token function refuses a request naming a workspace). The pasted token stays
-available.
+an App fetches nothing either. Inside a workspace the card offers the workspace's own Apps (8.00.00: its GitHub
+connections, read with its `X-Workspace-Id`); its run signs in with the chosen App once the token function serves that
+workspace's Apps, and until then with the workspace's own token (the token function refuses a request naming a
+workspace). The pasted token stays available.
 
 ## Real-time delivery (optional webhook)
 

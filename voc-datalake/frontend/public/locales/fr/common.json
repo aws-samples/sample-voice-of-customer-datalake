@@ -487,7 +487,9 @@
         "changed": "L'essai a changé entre-temps : rechargez et réessayez.",
         "notFound": "Cet espace de travail n'est pas un essai, ou il est en cours de suppression."
       }
-    }
+    },
+    "perWorkspaceSettings": "Sur ce déploiement, chaque espace de travail a ses propres catégories, dimensions et politiques de sources : les lignes du déploiement ici ne classent et ne masquent rien. Modifiez-les dans les paramètres de l’espace de travail.",
+    "openWorkspaceSettings": "Ouvrir les paramètres de cet espace de travail"
   },
   "timeRange": {
     "24h": "24h",

@@ -9,7 +9,9 @@ import DimensionsManager from '../../components/DimensionsManager/DimensionsMana
 import SourcesManager, { MovedSourcePolicies } from '../../components/SourcesManager/SourcesManager'
 import { SectionHeader } from '../Company/ContextParts'
 import WorkspaceConfigNotice from '../../workspace/WorkspaceConfigNotice'
-import MovedToDefaultNotice, { DeploymentScoped } from '../../workspace/MovedToDefaultNotice'
+import MovedToDefaultNotice from '../../workspace/MovedToDefaultNotice'
+import WorkspaceTaxonomyGate, { PerWorkspaceNotice } from '../../workspace/WorkspaceTaxonomyGate'
+import { useBornOnWorkspaces } from '../../workspace/bornOnWorkspaces'
 import { useDeploymentMoved } from '../../workspace/workspacesRequired'
 import { ConfigScopeContext } from '../../workspace/configScope'
 import { cardAnchorId } from './adminTabLabels'
@@ -32,11 +34,12 @@ export function DimensionsSection() {
   return (
     <Section icon={Layers} title={t('dimensions.title')} description={t('dimensions.description')}>
       {/* The deployment's dimensions from any address (inside a workspace the notice says so); once the deployment
-          has moved into default, default's (the route split): the notice says where. */}
-      <DeploymentScoped to="/workspace-settings">
+          has moved into default, default's (the route split), and on a deployment born on workspaces each workspace's
+          own (8.00.00): the notice says where. */}
+      <WorkspaceTaxonomyGate>
         <WorkspaceConfigNotice />
         <ConfigScopeContext.Provider value="deployment"><DimensionsManager /></ConfigScopeContext.Provider>
-      </DeploymentScoped>
+      </WorkspaceTaxonomyGate>
     </Section>
   )
 }
@@ -45,17 +48,19 @@ export function DimensionsSection() {
  * Source policies: source profiles, then the erasure panels (`/admin/access/policies#erasure` focuses them). Once the
  * deployment has moved into default (the route split's Sources item, (e4)) the profiles are default's: the section says
  * so, linking to default's settings, and keeps the platform's retention windows, with a Save of their own, and the
- * erasure panels.
+ * erasure panels. On a deployment born on workspaces (8.00.00) the deployment's profiles redact nothing either (each
+ * workspace's are its own): the section says so, linking to the workspace's settings, and keeps the same two.
  */
 export function SourcePoliciesSection() {
   const { t } = useTranslation('settings')
   const moved = useDeploymentMoved()
+  const born = useBornOnWorkspaces()
   const erasureId = cardAnchorId('erasure')
   return (
     <Section icon={ShieldCheck} title={t('sources.title')} description={t('sources.description')}>
-      {moved ? (
+      {moved || born ? (
         <>
-          <MovedToDefaultNotice path="/workspace-settings" />
+          {moved ? <MovedToDefaultNotice path="/workspace-settings" /> : <PerWorkspaceNotice />}
           <ConfigScopeContext.Provider value="deployment"><MovedSourcePolicies erasureId={erasureId} /></ConfigScopeContext.Provider>
         </>
       ) : (

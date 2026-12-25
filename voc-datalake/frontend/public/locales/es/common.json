@@ -487,7 +487,9 @@
         "changed": "La prueba cambió mientras tanto: recargue e inténtelo de nuevo.",
         "notFound": "Ese espacio de trabajo no es una prueba, o se está borrando."
       }
-    }
+    },
+    "perWorkspaceSettings": "En esta implementación cada espacio de trabajo tiene sus propias categorías, dimensiones y políticas de fuentes: las filas de la implementación aquí no clasifican ni ocultan nada. Edítelas en la configuración del espacio de trabajo.",
+    "openWorkspaceSettings": "Abrir la configuración de este espacio de trabajo"
   },
   "timeRange": {
     "24h": "24h",

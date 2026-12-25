@@ -129,8 +129,6 @@ from shared.model_config import (
     ALLOWED_MODELS,
     DEFAULT_SURFACE,
     MODEL_DEFAULT_KEY,
-    MODEL_SETTINGS_PK,
-    MODEL_SETTINGS_SK,
     WEB_SEARCH_MODEL_IDS,
     WEB_SEARCH_MODELS,
     WEB_SEARCH_SURFACE,
@@ -146,6 +144,7 @@ from shared.model_config import (
     web_search_offered,
 )
 from shared.model_fallback import error_code
+from shared.model_picks import deployment_floor, picks_key
 from shared.model_profile import payload_fields
 from shared.participants_tables import transact
 from shared.project_gate import caller_from_event
@@ -340,19 +339,18 @@ def get_model_settings():
     whether it is past its day and under way. A stale check is started by this read, whoever reads, when a worker
     twin is there to hand it to (its reader logged).
     """
+    event = app.current_event.raw_event
+    # In a workspace (any member reads): the workspace's own picks, over the deployment's default (shared/model_picks.py).
+    context = request_workspace(event, FAILED_MODEL_READ)
     if not aggregates_table:
         raise ConfigurationError('Aggregates table not configured')
-    admin = is_admin(app.current_event.raw_event)
+    admin = is_admin(event) if context is None else is_workspace_admin(context)
     try:
         check, verdicts, check_read = _picker_check()
-        response = aggregates_table.get_item(
-            Key={'pk': MODEL_SETTINGS_PK, 'sk': MODEL_SETTINGS_SK}
-        )
-        item = response.get('Item') or {}
-        stored = item.get('surfaces')
-        stored = stored if isinstance(stored, dict) else {}
+        item = _load_model_item(context)
+        stored = item['surfaces']
         legacy_global = item.get('model_id')
-        deployment_default = _deployment_default_model()
+        deployment_default = _deployment_default_model() if context is None else _workspace_floor()
         surfaces = [
             {
                 'key': key,
@@ -401,7 +399,7 @@ def get_model_settings():
         raise
     except Exception as e:
         logger.exception(f"Failed to get model settings: {e}")
-        raise ServiceError('Failed to retrieve model settings') from e
+        raise ServiceError(FAILED_MODEL_READ) from e
     else:
         return result
 
@@ -423,12 +421,14 @@ def save_model_settings():
     surface and for the legacy global, a GPT model of ``WEB_SEARCH_MODELS`` for
     the web search surface (shared/model_config.py ``surface_allowlist``).
 
-    Admin-only: this changes inference cost/quality for the whole org, so it
-    is gated on the ``admins`` Cognito group server-side (not just in the UI).
+    Admin-only: this changes inference cost/quality for the scope, so it is gated server-side (not just in the UI):
+    in a workspace its admins (``require_settings_admin``, never a delegated caller; the deployment's ``admins`` group
+    grants nothing there) and the workspace's own picks (shared/model_picks.py); without one the ``admins`` Cognito
+    group and the deployment's picks, as before.
     """
+    context = _require_model_admin(FAILED_MODEL_SAVE, fresh=True)
     if not aggregates_table:
         raise ConfigurationError('Aggregates table not configured')
-    require_admin(app.current_event.raw_event)
     body = json_object_body(app)
     if 'model_id' not in body:
         raise ValidationError('model_id is required (an allowlisted id, or null to clear)')
@@ -447,18 +447,15 @@ def save_model_settings():
     try:
         if model_id is not None:
             _refuse_a_failing_pick(model_id)
-        if surface is None:
-            _save_global_model(model_id)
-        else:
-            _save_surface_model(surface, model_id)
+        _save_model_pick(context, surface, model_id)
         # Refresh this Lambda's own cache; other containers pick it up within the TTL.
         clear_model_cache()
-        bump_config_version(aggregates_table)
+        bump_config_version(aggregates_table, optional_scope(context))
     except ValidationError:
         raise
     except Exception as e:
         logger.exception(f"Failed to save model settings: {e}")
-        raise ServiceError('Failed to save model settings') from e
+        raise ServiceError(FAILED_MODEL_SAVE) from e
     else:
         return {'success': True, 'surface': surface, 'model_id': model_id}
 
@@ -475,9 +472,9 @@ def run_model_test():
     model is accepted too, basic only: ONE minimal image call, nothing stored
     (shared/image_model_status.py). So is a GPT model of the web search surface while
     it is offered, basic only: ONE tiny Responses request on bedrock-mantle, no tool
-    (shared/web_search_model_probe.py).
+    (shared/web_search_model_probe.py). In a workspace, its admins (they pick its models), else the ``admins`` group.
     """
-    require_admin(app.current_event.raw_event)
+    _require_model_admin(FAILED_MODEL_TEST)
     body = json_object_body(app)
     model_id = body.get('model_id')
     probe = body.get('probe', 'basic')
@@ -503,8 +500,8 @@ def run_model_test():
 def get_model_capacity():
     """Every allowlisted model with its tokens-per-minute quota and agreement access
     (shared/model_agreements.py), plus the image model's access and requests-per-minute quota
-    (no model call). Admin-only."""
-    require_admin(app.current_event.raw_event)
+    (no model call). Admin-only (in a workspace, its admins: the quotas are the account's, read only)."""
+    _require_model_admin(FAILED_MODEL_CAPACITY)
     models = model_agreements.with_access(model_capacity.capacity_overview())
     return {'models': models, 'image': image_model_status.image_capacity()}
 
@@ -532,7 +529,8 @@ def get_model_check():
     """Which models this deployment can call (shared/model_check.py): the stored check, each model with its verdict in
     words, and whether one is under way. A stale check starts a new one (none yet, another release's, one of other
     models than those offered now, 24 h old, or an hour old holding a transient read: ``model_check._stale_by``), the
-    reader logged as its starter; the answer is the stored one meanwhile. Admin-only."""
+    reader logged as its starter; the answer is the stored one meanwhile. Admin-only: the deployment's ``admins``,
+    in a workspace too (the check is the AWS account's, no workspace's)."""
     require_admin(app.current_event.raw_event)
     now, order = model_check.epoch_now(), [model_id for model_id, _ in model_check.offered_now()]
     check, started = _start_if_stale(now, order)
@@ -546,7 +544,8 @@ def get_model_check():
 def start_model_check():
     """An admin's Check again: start the model check now (202), or say one is under way (409) or could not start (503).
     Each ask is recorded in ``AUDIT#model_check`` (who, when, the release, the outcome), a start's before the check is
-    handed over (shared/model_check.py ``start``: a record that fails starts nothing). Admin-only."""
+    handed over (shared/model_check.py ``start``: a record that fails starts nothing). Admin-only: the deployment's
+    ``admins``, in a workspace too (the check is the AWS account's, no workspace's)."""
     event = app.current_event.raw_event
     require_admin(event)
     table = _configured_table()
@@ -726,25 +725,49 @@ def _deployment_default_model() -> str | None:
     return model_id if isinstance(model_id, str) and model_id in ALLOWED_MODEL_IDS else None
 
 
-def _load_model_item() -> dict:
-    """Read the model-settings item as a dict with a guaranteed surfaces map.
+FAILED_MODEL_READ: Final = 'Failed to retrieve model settings'
+FAILED_MODEL_SAVE: Final = 'Failed to save model settings'
+FAILED_MODEL_TEST: Final = 'Failed to test the model'
+FAILED_MODEL_CAPACITY: Final = 'Failed to read model capacity'
+
+
+def _require_model_admin(public_error: str, *, fresh: bool = False) -> WorkspaceContext | None:
+    """The workspace the request names (None: the deployment's), once its caller may manage the scope's AI models:
+    the workspace's admins acting as themselves, or, naming none, the ``admins`` group (``require_settings_admin``)."""
+    event = app.current_event.raw_event
+    context = request_workspace(event, public_error, fresh=fresh)
+    require_settings_admin(event, context)
+    return context
+
+
+def _workspace_floor() -> str | None:
+    """What a workspace's surface on Automatic runs below its own picks (shared/model_picks.py ``deployment_floor``):
+    the deployment's pick for all surfaces, else the pin made at deploy."""
+    try:
+        deployment = _configured_table().get_item(Key=picks_key(None)).get('Item')
+    except (ClientError, BotoCoreError):
+        logger.exception("Failed to read the deployment's model picks")
+        deployment = None
+    return deployment_floor(deployment, _deployment_default_model())
+
+
+def _load_model_item(context: WorkspaceContext | None) -> dict:
+    """Read the scope's model-settings item (the workspace's, or the deployment's for None) as a dict with a
+    guaranteed surfaces map.
 
     Config writes are a rare admin action, so read-modify-write is simpler and
     safer than nested-map update expressions (which ValidationException when
     the parent map doesn't exist yet).
     """
-    response = _configured_table().get_item(
-        Key={'pk': MODEL_SETTINGS_PK, 'sk': MODEL_SETTINGS_SK}
-    )
+    response = _configured_table().get_item(Key=picks_key(None if context is None else context.ws))
     item = response.get('Item') or {}
     if not isinstance(item.get('surfaces'), dict):
         item['surfaces'] = {}
     return item
 
 
-def _put_model_item(item: dict) -> None:
-    item['pk'] = MODEL_SETTINGS_PK
-    item['sk'] = MODEL_SETTINGS_SK
+def _put_model_item(context: WorkspaceContext | None, item: dict) -> None:
+    item.update(picks_key(None if context is None else context.ws))
     item['updated_at'] = now_iso()
     # Keep the item tidy: drop an empty surfaces map and a null legacy global.
     if not item.get('surfaces'):
@@ -754,22 +777,16 @@ def _put_model_item(item: dict) -> None:
     _configured_table().put_item(Item=item)
 
 
-def _save_surface_model(surface: str, model_id: str | None) -> None:
-    item = _load_model_item()
+def _save_model_pick(context: WorkspaceContext | None, surface: str | None, model_id: str | None) -> None:
+    """Pin ``surface`` (None: the pick for all surfaces) of the scope to ``model_id``, or clear it (None)."""
+    item = _load_model_item(context)
+    picks = item if surface is None else item['surfaces']
+    key = 'model_id' if surface is None else surface
     if model_id is None:
-        item['surfaces'].pop(surface, None)
+        picks.pop(key, None)
     else:
-        item['surfaces'][surface] = model_id
-    _put_model_item(item)
-
-
-def _save_global_model(model_id: str | None) -> None:
-    item = _load_model_item()
-    if model_id is None:
-        item.pop('model_id', None)
-    else:
-        item['model_id'] = model_id
-    _put_model_item(item)
+        picks[key] = model_id
+    _put_model_item(context, item)
 
 
 def _resolution_expiry_cutoff() -> str | None:
@@ -1257,23 +1274,32 @@ def generate_categories():
     any job exists; the model call runs in the settings worker
     (``generate_categories_work``) and the caller polls
     ``GET /settings/jobs/{job_id}`` for the old body.
+
+    In a workspace (8.00.00): its admins (``require_settings_admin``; the deployment's ``admins`` group grants nothing
+    there), the job the workspace's (``WS#{ws}#ASSIST#{sub}``, its model call counted to it); without the header the
+    deployment's ``admins`` and the deployment's job, as before.
     """
-    require_admin(app.current_event.raw_event)
+    event = app.current_event.raw_event
+    context = request_workspace(event, CATEGORIES_FAILURE, fresh=True)
+    require_settings_admin(event, context)
     body = json_object_body(app)
     company_description = body.get('company_description', '')
     if not company_description:
         raise ValidationError('Company description is required')
-    subject = get_caller_subject(app.current_event.raw_event)
+    subject = get_caller_subject(event)
     return assist_jobs.accepted(assist_jobs.start_owned(
-        subject, CATEGORIES_JOB, {'company_description': company_description}, workspace=None))
+        subject, CATEGORIES_JOB, {'company_description': company_description}, workspace=context))
 
 
 @app.get("/settings/jobs/<job_id>")
 @tracer.capture_method
 def get_settings_assist_job(job_id: str):
-    """Poll one of the caller's own settings assists (404 for anyone else's)."""
-    return assist_jobs.get(assist_jobs.owner_pk(get_caller_subject(app.current_event.raw_event), workspace=None),
-                           job_id, workspace=None)
+    """Poll one of the caller's own settings assists in the request's scope (404 for anyone else's, and for one of
+    another scope: a workspace's job is polled inside it, the deployment's without the header)."""
+    event = app.current_event.raw_event
+    context = request_workspace(event, FAILED_SETTINGS_JOB_READ)
+    return assist_jobs.get(assist_jobs.owner_pk(get_caller_subject(event), workspace=context), job_id,
+                           workspace=context)
 
 
 # ============================================
@@ -1284,6 +1310,7 @@ def get_settings_assist_job(job_id: str):
 
 CATEGORIES_JOB: Final = 'assist_categories'
 CATEGORIES_FAILURE: Final = 'Failed to generate categories'
+FAILED_SETTINGS_JOB_READ: Final = 'Failed to read the job'
 
 
 def _categories_prompt(company_description: object) -> str:
@@ -1338,7 +1365,8 @@ def generate_categories_work(config: dict) -> dict:
 
 
 ASSIST_WORK: Final = {  # job_type → the work the settings worker (ASSIST_WORKER_FUNCTION) runs
-    CATEGORIES_JOB: assist_jobs.Work(generate_categories_work, CATEGORIES_FAILURE),
+    # (it reads only its job's description, so it runs for a workspace's job too, counted to that workspace)
+    CATEGORIES_JOB: assist_jobs.Work(generate_categories_work, CATEGORIES_FAILURE, per_workspace=True),
     # A feedback form's AI draft (7.55.00): started by POST /settings/form-drafts (shared/forms_v2_draft_routes.py, on
     # this Lambda), run here, on the twin that already holds the Bedrock grant; it reads only its request, so it runs
     # in a workspace too.

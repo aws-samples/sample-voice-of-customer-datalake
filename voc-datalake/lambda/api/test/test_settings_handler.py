@@ -312,6 +312,14 @@ class TestGetModelSettings:
         assert response['statusCode'] == 200
 
 
+@pytest.fixture
+def no_workspace(monkeypatch):
+    """The request names no workspace: the deployment's model picks and its ``admins`` group, as before (a workspace's
+    picks: test_settings_model_workspace.py)."""
+    monkeypatch.setattr(settings_handler, 'request_workspace', lambda _event, _public_error, **_options: None)
+
+
+@pytest.mark.usefixtures('no_workspace')
 class TestSaveModelSettings:
     """Tests for PUT /settings/model (admin-gated, per-surface)."""
 
@@ -370,6 +378,7 @@ class TestSaveModelSettings:
         mock_table.put_item.assert_not_called()
 
 
+@pytest.mark.usefixtures('no_workspace')
 class TestModelTestAndCapacityRoutes:
     """POST /settings/model/test and GET /settings/model/capacity (admin-only)."""
 

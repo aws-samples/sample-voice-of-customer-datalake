@@ -190,8 +190,9 @@ export default function CategoriesManager() {
 
   return (
     <div className="space-y-6">
-      {/* AI generation spends Bedrock: admin-only (#242). */}
-      {isAdmin && (
+      {/* AI generation spends Bedrock: admin-only (#242); beside a workspace's own categories, shown only to its admins
+          (workspace settings), the job its own (8.00.00). */}
+      {(isAdmin || editsWorkspace) && (
         // The LLM response is a wire boundary too — normalize before saving.
         <CategoryGeneratePanel onGenerated={(generated) => saveMutation.mutate(normalizeCategories(generated))} />
       )}

@@ -269,7 +269,12 @@ Every member reads the member list; only admins add, change roles or remove othe
   `PLUGIN#{plugin_id}` / `WS#{ws}` that checks the workspace `active` and the admin still admin (409, 403). Run now
   and a scraper's run need it enabled (`require_plugin_enabled`: 409). The S3 import is deployment-only
   (`DEPLOYMENT_ONLY_PLUGINS`); its own API serves a workspace's files under `ws/{ws}/` of the import bucket.
-- **Model picker** per workspace; the allowlist stays deployment-wide.
+- **Model picker** per workspace (8.00.00, `lambda/shared/model_picks.py`): with `X-Workspace-Id`, `GET`/`PUT /settings/model`
+  read and write `WS#{ws}#SETTINGS#model`; any member reads, its admins pick (`require_settings_admin`), test a model
+  and read the quotas; a surface on Automatic runs the deployment's default (its pick for all surfaces from before the
+  split, else the pin made at deploy), never the deployment's per-surface picks. The allowlist and the model check
+  (`/settings/model/check`, the AWS account's) stay deployment-wide, the check's Check again the deployment's `admins`'.
+  The workspace's admins find the picker on Workspace settings.
 - **Brand** (name, products, the AI's tone) per workspace; logo and colours stay global. Workspace admins edit it on
   `/workspace/{slug}/workspace-settings`; the deployment's at `/admin/workspaces/deployment-brand`
   (`frontend/src/api/brandApi.ts`, the `'deployment'` scope). Participant emails and boards still use the
@@ -318,8 +323,10 @@ the code).
   restrict them; A's row never applies in B. The migration copies the deployment's rows into default.
 - A user's delete or a member's removal keeps the rows (D2; a sub, no email or name). The hard delete sweeps them
   (`category_access`); the export does not carry them.
-- The web app sets it on the workspace's Members page (by sub); Administration → Users and the assistant's
-  user-access tools stay on the deployment's rows.
+- The web app sets it on the workspace's Members page (by sub); Administration → Users stays on the deployment's
+  rows. The assistant's user-access tools (`get_user_access`, `set_user_access`, 8.00.00) act in the caller's
+  workspace (its `X-Workspace-Id`, the stream's read and the approval card's write alike), for its admins; outside
+  one, on the deployment's rows.
 
 ### Email intake per workspace
 
@@ -360,8 +367,15 @@ through `ws_table`, else the deployment's `SETTINGS#{kind}`; caches hold one ent
   [source-policies.md](source-policies.md#sources-without-a-profile)). The deployment's rows are never its fallback.
 - **The web app** (`frontend/src/workspace/configScope.ts`): Administration's editors edit the deployment's rows
   (`'deployment'` scope), and inside a workspace say so (`frontend/src/workspace/WorkspaceConfigNotice.tsx`); the
-  workspace's settings page edits its own, with its own reprocess and no retention, Radar or erasure fields.
-- The categories' generator (`POST /settings/categories/generate`) stays the deployment's.
+  workspace's settings page edits its own, with its own reprocess and no retention, Radar or erasure fields. On a
+  deployment born on workspaces (a workspace required, never moved: `frontend/src/workspace/bornOnWorkspaces.ts`,
+  8.00.00) the deployment's rows classify and redact nothing, so Administration's three editors are replaced by a line
+  and a link to the workspace's settings (`WorkspaceTaxonomyGate.tsx`); Source policies keeps the platform's retention
+  windows and the erasure panels.
+- The categories' generator (`POST /settings/categories/generate`, 8.00.00): with `X-Workspace-Id` its admins start
+  the workspace's own assist job (`WS#{ws}#ASSIST#{sub}`, its model call counted to the workspace), polled at
+  `GET /settings/jobs/{job_id}` inside it; the workspace's settings page offers it beside its categories, and
+  Administration's editor starts the deployment's (`'deployment'` scope).
 
 ### The deployment's Data sources (7.50.00)
 
@@ -713,8 +727,8 @@ ones by hand.
 stops at `TIME_RESERVE_MS` with a cursor (`AGENTS_ON` / `CURSOR`) and warns past 10,000 rows
 (`AgentHeartbeatRegistryOverCap`).
 
-**Known gaps** (open labels in the index are gaps too): an image upload is refused in a workspace, and a scanned PDF's
-description and the extract use the deployment's model pick (decision 6); a workspace's category scope reads the
+**Known gaps** (open labels in the index are gaps too): a scanned PDF's description and the extract use the
+deployment's model pick (decision 6; a workspace's image upload is described with its own picks since 8.00.00); a workspace's category scope reads the
 person's deployment access row and the Cognito `admins` shortcut; the member picker lists only the directory's first
 page per search; the guard misses instance calls, re-exports, `getattr`/`importlib`, rebound names, scopes under other
 names (`store.workspace`, `scope=`) and defaulting wrappers outside `GUARDED`, which need a store scope test; for the

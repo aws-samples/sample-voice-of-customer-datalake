@@ -20,7 +20,7 @@ import { getEnabledPlugins } from '../../plugins'
 import { ownValue } from '../Scrapers/scraper-helpers'
 import { SECTION_TITLE } from './sectionTitle'
 import WorkspaceConfigNotice from '../../workspace/WorkspaceConfigNotice'
-import { DeploymentScoped } from '../../workspace/MovedToDefaultNotice'
+import WorkspaceTaxonomyGate from '../../workspace/WorkspaceTaxonomyGate'
 import { ConfigScopeContext, scopedKey, useConfigScope } from '../../workspace/configScope'
 
 /** A save button's content: "Saving…" while the save runs, else "Save changes" (the card's SavedStatus says Saved). */
@@ -187,11 +187,12 @@ export function CategoriesSection({ apiEndpoint }: CategoriesSectionProps) {
       ) : (
         <>
           {/* The deployment's categories from any address (inside a workspace the notice says so); once the
-              deployment has moved into default, default's (the route split): the notice says where. */}
-          <DeploymentScoped to="/workspace-settings">
+              deployment has moved into default, default's (the route split), and on a deployment born on workspaces
+              each workspace's own (8.00.00): the notice says where. */}
+          <WorkspaceTaxonomyGate>
             <WorkspaceConfigNotice />
             <ConfigScopeContext.Provider value="deployment"><CategoriesManager /></ConfigScopeContext.Provider>
-          </DeploymentScoped>
+          </WorkspaceTaxonomyGate>
         </>
       )}
     </div>

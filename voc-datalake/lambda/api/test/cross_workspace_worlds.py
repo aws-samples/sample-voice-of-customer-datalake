@@ -44,6 +44,7 @@ from seed_once import SeededStores
 #: Imported with the module, before conftest.py's autouse fixture replaces it for each test (``manual_import_world``).
 from shared.feature_requests_store import support_id_for as _support_id_for
 from shared.import_runs import _put_rows as _write_run_rows
+from shared.model_config import surface_default as _surface_default
 from shared.test.cognito_doubles import live_cognito
 from shared.test.mcp_oauth_fixtures import CLIENTS, WEB_CALLBACK, oauth_env
 from shared.test.moto_tables import create_aggregates_table_with_metric_index
@@ -376,6 +377,9 @@ def _export_world(stack: ExitStack, workspaces_handler: Any) -> MagicMock:
 #: Why the resolved-problems routes answer without a workspace: the web app with no workspace and a deployment from
 #: before workspaces send no header (6.12.00 on the multi-workspace branch; decision 12), and get the deployment's row, as before.
 _AS_BEFORE = 'the deployment as before: its own row, no workspace\'s (shared/request_workspace.py)'
+#: The AI surface the AI model cases pick for, and its own default (always in its allowlist), picked and tested.
+_PICKED_SURFACE = 'chat'
+_PICKED_MODEL = _surface_default(_PICKED_SURFACE)
 #: A resolved problem's key: a category, subcategory and problem text the user wrote, not a row of a workspace.
 PROBLEM_KEY = 'technical_support:response_time:slow replies'
 
@@ -535,6 +539,11 @@ def settings_world(lambda_context: Any) -> Generator[World]:
         # The morning brief's Refresh queues its build (moto's SQS, 8.00.00).
         queue = boto3.client('sqs', region_name='us-east-1').create_queue(QueueName='voc-briefing')['QueueUrl']
         stack.enter_context(patch.dict('os.environ', {'BRIEFING_QUEUE_URL': queue}))
+        # The AI model routes' calls to Bedrock and Service Quotas (8.00.00): one answer each, no AWS call.
+        stack.enter_context(patch.object(settings_handler.model_capacity, 'probe_model',
+                                         return_value={'model_id': _PICKED_MODEL, 'status': 'available', 'ok': True}))
+        stack.enter_context(patch.object(settings_handler.model_capacity, 'capacity_overview', return_value=[]))
+        stack.enter_context(patch.object(settings_handler.image_model_status, 'image_capacity', return_value=None))
         yield World(call=_caller(settings_handler, lambda_context),
                     doubles={'cognito': cognito, 'lambda': invoke, 'assist': assist})
 
@@ -2313,6 +2322,36 @@ CASES: dict[tuple[str, str], RouteCase] = {
         literals={'terrain': 'a dimension key the admin typed, not a row of a workspace',
                   'gravel': 'a dimension value the admin typed, not a row of a workspace'},
         without_a_workspace=_AS_BEFORE, deployment_admins_without_a_workspace=True),
+    # The AI model picks (8.00.00, shared/model_picks.py): each workspace's own row, over the deployment's default;
+    # any member reads, its admins pick, test and read the quotas; without the header the deployment's, as before.
+    ('settings_handler.py', 'GET /settings/model'): RouteCase(
+        no_ids='the header is its only id: check 1 (each workspace has its own picks)',
+        outside_a={('SETTINGS#model_check', 'current'): "the model check's claim (shared/model_check.py): which models "
+                   "the AWS account can call, the deployment's, started by any picker's read"},
+        without_a_workspace=_AS_BEFORE),
+    ('settings_handler.py', 'PUT /settings/model'): RouteCase(
+        no_ids='the model is one of the allowlist, the workspace is the header: check 1',
+        body={'surface': _PICKED_SURFACE, 'model_id': _PICKED_MODEL},
+        literals={_PICKED_SURFACE: 'an AI surface, the same in every workspace',
+                  _PICKED_MODEL: "a model of the deployment's allowlist, the same in every workspace"},
+        without_a_workspace=_AS_BEFORE, deployment_admins_without_a_workspace=True),
+    ('settings_handler.py', 'POST /settings/model/test'): RouteCase(
+        no_ids="the model is one of the allowlist, the workspace is the header: check 1 (one call, no row)",
+        body={'model_id': _PICKED_MODEL},
+        literals={_PICKED_MODEL: "a model of the deployment's allowlist, the same in every workspace"},
+        without_a_workspace=_AS_BEFORE, deployment_admins_without_a_workspace=True),
+    ('settings_handler.py', 'GET /settings/model/capacity'): RouteCase(
+        no_ids="the header is its only id: check 1 (the AWS account's quotas, the same in every workspace)",
+        without_a_workspace=_AS_BEFORE, deployment_admins_without_a_workspace=True),
+    # The categories' AI suggestions (8.00.00): the workspace's own assist job, started by its admins and polled by
+    # its starter inside it (any assist of theirs there: the drafts' rows serve); without the header the deployment's.
+    ('settings_handler.py', 'POST /settings/categories/generate'): RouteCase(
+        no_ids='the job is new, the workspace is the header: check 1 (B finished a job; A starts its own)',
+        body={'company_description': 'Trail bikes and repairs'}, ok_status=202,
+        literals={'Trail bikes and repairs': 'a description the admin typed, not a row of a workspace'},
+        without_a_workspace=_AS_BEFORE, deployment_admins_without_a_workspace=True),
+    ('settings_handler.py', 'GET /settings/jobs/<job_id>'): RouteCase(
+        ids=_DRAFT_JOB_IDS, without_a_workspace=_AS_BEFORE),
     # The category reprocess (7.13.00): each workspace's own job, its admins start, read and cancel it; without the
     # header the deployment's job, for the deployment's admins, as before.
     ('settings_handler.py', 'POST /settings/categories/reprocess'): RouteCase(

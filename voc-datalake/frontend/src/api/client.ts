@@ -514,10 +514,12 @@ export const api = {
   }) => fetchApi<{ success: boolean; message: string }>('/settings/categories', put(config), 'deployment'),
 
   // An assist job (api/assistJobs): 202 + poll GET /settings/jobs/{id}, whose
-  // `result` is the `{success, categories}` body this route used to answer.
-  generateCategories: (companyDescription: string) => runAssistJob(
-    () => fetchApi<unknown>('/settings/categories/generate', post({ company_description: companyDescription })),
-    (jobId) => fetchApi<unknown>(`/settings/jobs/${encodeURIComponent(jobId)}`),
+  // `result` is the `{success, categories}` body this route used to answer. `scope` (8.00.00): the current
+  // workspace's job, for its admins (the default), or the deployment's, from Administration's editor
+  // (workspace/configScope.ts); the poll is in the same scope as the start.
+  generateCategories: (companyDescription: string, scope: RequestScope = 'workspace') => runAssistJob(
+    () => fetchApi<unknown>('/settings/categories/generate', post({ company_description: companyDescription }), scope),
+    (jobId) => fetchApi<unknown>(`/settings/jobs/${encodeURIComponent(jobId)}`, undefined, scope),
     parseGeneratedCategories,
   ),
 

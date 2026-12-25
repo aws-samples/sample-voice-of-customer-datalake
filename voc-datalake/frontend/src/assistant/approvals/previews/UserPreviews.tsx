@@ -17,7 +17,7 @@ import { useContext, useEffect } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { categoryAccessApi } from '../../../api/categoryAccessApi'
-import { fetchUser } from '../userExecutors'
+import { fetchUser, USER_ACCESS_SCOPE } from '../userExecutors'
 import { ShownContext, recordAccessBase, recordUserBase } from '../shown'
 import { accessFingerprint, proposedAccess, updatedUserRecord, userFingerprint } from '../userSchemas'
 import { CardNote, FieldDiff, FieldTable, NothingSavedNote } from './FieldDiff'
@@ -95,7 +95,7 @@ export function UpdateUserPreview({ args }: Readonly<{ args: UpdateUserArgs }>) 
 export function UserAccessPreview({ args }: Readonly<{ args: SetUserAccessArgs }>) {
   const { t } = useTranslation('assistantTools')
   const query = useShownBase(
-    ['assistant', 'user-access-preview', args.username], () => categoryAccessApi.getUserGrant(args.username), accessFingerprint, recordAccessBase,
+    ['assistant', 'user-access-preview', args.username], () => categoryAccessApi.getUserGrant(args.username, USER_ACCESS_SCOPE), accessFingerprint, recordAccessBase,
   )
   const { grant, sourceGrant } = proposedAccess(args)
   return (

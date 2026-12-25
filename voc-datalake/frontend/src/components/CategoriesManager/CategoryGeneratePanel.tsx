@@ -4,8 +4,10 @@
  *
  * Admin-only (#242): every call spends Bedrock and
  * its result replaces the admin-only categories config, so `CategoriesManager`
- * renders this panel only for admins. The server's 403 is the boundary; hiding
- * the panel only keeps a non-admin from meeting it.
+ * renders this panel only for admins (the deployment's, or inside a workspace its own,
+ * 8.00.00). The job is of the editor's scope (workspace/configScope.ts): the workspace's
+ * own beside its categories, the deployment's in Administration. The server's 403 is the
+ * boundary; hiding the panel only keeps a non-admin from meeting it.
  *
  * @module components/CategoriesManager/CategoryGeneratePanel
  */
@@ -15,6 +17,7 @@ import { useTranslation } from 'react-i18next'
 import { useMutation } from '@tanstack/react-query'
 import { Loader2, Sparkles, AlertCircle } from 'lucide-react'
 import { api } from '../../api/client'
+import { useConfigScope } from '../../workspace/configScope'
 
 interface CategoryGeneratePanelProps {
   /** Receives the raw `categories` array of a successful generation (the caller normalizes it). */
@@ -24,9 +27,10 @@ interface CategoryGeneratePanelProps {
 export default function CategoryGeneratePanel({ onGenerated }: CategoryGeneratePanelProps) {
   const { t } = useTranslation('components', { keyPrefix: 'categoriesManager' })
   const [companyDescription, setCompanyDescription] = useState('')
+  const scope = useConfigScope()
 
   const generateMutation = useMutation({
-    mutationFn: (description: string) => api.generateCategories(description),
+    mutationFn: (description: string) => api.generateCategories(description, scope),
     onSuccess: (data) => {
       if (Array.isArray(data.categories)) onGenerated(data.categories)
     },

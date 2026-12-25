@@ -484,7 +484,9 @@
         "changed": "The trial changed meanwhile: reload and try again.",
         "notFound": "That workspace is no trial, or it is being deleted."
       }
-    }
+    },
+    "perWorkspaceSettings": "Each workspace keeps its own categories, dimensions and source policies on this deployment: the deployment's rows here classify and redact nothing. Edit them in the workspace's settings.",
+    "openWorkspaceSettings": "Open this workspace's settings"
   },
   "timeRange": {
     "24h": "24h",

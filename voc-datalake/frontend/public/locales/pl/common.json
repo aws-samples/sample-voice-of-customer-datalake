@@ -477,7 +477,9 @@
         "changed": "Wersja próbna zmieniła się w międzyczasie: odśwież i spróbuj ponownie.",
         "notFound": "Ta przestrzeń robocza nie jest wersją próbną albo jest właśnie usuwana."
       }
-    }
+    },
+    "perWorkspaceSettings": "W tym wdrożeniu każdy obszar roboczy ma własne kategorie, wymiary i zasady źródeł: wiersze wdrożenia tutaj niczego nie klasyfikują ani nie ukrywają. Edytuj je w ustawieniach obszaru roboczego.",
+    "openWorkspaceSettings": "Otwórz ustawienia tego obszaru roboczego"
   },
   "timeRange": {
     "24h": "24h",

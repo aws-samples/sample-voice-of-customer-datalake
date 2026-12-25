@@ -126,7 +126,7 @@ and by the read and extract counters below, never by how many sources there are:
 
 - **files**: PDF, Word (`.docx`) and PowerPoint (`.pptx`) up to 25 MB, Markdown and text up to 10 MB, and PNG, JPEG,
   GIF and WebP images up to 3.75 MB (downscaled in the browser first), by drop, pick or paste. Inside a workspace an
-  image is refused (400 `image_in_workspace`): upload the design as a `.md` or `.txt` file there. A PDF, DOCX or PPTX
+  image is kept under the workspace's own prefix and described with its model picks (8.00.00). A PDF, DOCX or PPTX
   declares its SHA-256 at `POST …/product-docs/upload-url` (required: 400 `sha256_required` without it), which is
   signed into the presigned PUT as its checksum (`x-amz-checksum-sha256`), so S3 refuses any other body, and its
   reading checks it again (a record that declares none is not read: it fails as not the file announced);
@@ -471,9 +471,8 @@ worker's lineage pass removes an erased review's id from a refresh entry (the en
   call before rounds 2 and 3, one synthesis. No fixed cost and no new AWS resource: the routes ride
   `/projects/{proxy+}` and `/chat/stream`.
 - The pack, the freshness count and the refresh act in the request's scope: in a workspace, its personas and its
-  feedback. Saving a focus group is not per workspace yet: `create_document` refuses a `focus_group` inside a
-  workspace with a 409 `not_per_workspace_yet` (`FOCUS_GROUPS_NOT_PER_WORKSPACE`, `lambda/api/projects.py`), as the
-  projects routes not per workspace yet do, and writes nothing.
+  feedback. So does saving one (8.00.00): in a workspace the `focus_group` document is the workspace's project's, its
+  cited reviews checked against the workspace's own feedback with the saver's categories there.
 - MCP: no focus group tool. The global server's tool list is at its token budget (TENETS.md tenet 4 records the gap);
   an API client runs one through `POST /chat/stream` with a signed-in person's token, as the web app does, and an MCP
   client reads a saved one with `documents_get`.

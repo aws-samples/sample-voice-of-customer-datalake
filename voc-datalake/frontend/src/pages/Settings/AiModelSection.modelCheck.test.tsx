@@ -193,6 +193,14 @@ describe('the model check\'s state', () => {
     await screen.findByTestId('model-check-status')
     expect(screen.queryByRole('button', { name: 'Check again' })).toBeNull()
   })
+
+  it("says the check but offers no Check again to a workspace's admin outside the deployment's admins", async () => {
+    modelApi.getModelSettings.mockResolvedValue(settings())
+    renderWithQueryClient(<AiModelSection apiEndpoint="https://api.example.com" isAdmin canCheckAgain={false} />)
+    const status = await screen.findByTestId('model-check-status')
+    expect(within(status).queryByText(/^Last checked which models this account can call: /)).not.toBeNull()
+    expect(screen.queryByRole('button', { name: 'Check again' })).toBeNull()
+  })
 })
 
 describe('a row under the model check', () => {

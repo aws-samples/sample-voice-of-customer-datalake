@@ -197,10 +197,6 @@ function proxyHeaders(call: ApiCall, claims: CallerClaims): Record<string, strin
   };
 }
 
-/** A user's category access (`/users/{username}/category-access`): the assistant's tools, like Administration, act on
- *  the deployment's row (7.456.00), so its read and the write checked against it name one row. */
-const USER_ACCESS_PATH = /^\/users\/[^/]+\/category-access$/;
-
 /** The engineering family's routes on the agents API (`/agents/engineering/*`, the workflow templates and a
  *  workflow's expanded view; LOCKSTEP with lambda/shared/engineering_workspace.py `_FAMILY`, the same full match):
  *  with the projects' switch on a header there answers 409 `not_per_workspace_yet`
@@ -212,13 +208,14 @@ const PER_WORKSPACE_PATH = /^\/agents\/engineering\/(?:settings|setup)$/;
 
 /**
  * Whether a call goes without the workspace header: the engineering family's ({@link ENGINEERING_PATH}, while the
- * engineering scope is `default`) and a user's category access (the deployment's row). Every other agents call (the
- * automations, workflows, runs and plans: lambda/api/agents_handler.py acts in the workspace a request names, 8.00.00)
- * names the run's workspace, as the web app and the MCP server do; a run outside any workspace names none and keeps
- * the deployment's agents.
+ * engineering scope is `default`). Every other agents call (the automations, workflows, runs and plans:
+ * lambda/api/agents_handler.py acts in the workspace a request names, 8.00.00) names the run's workspace, as the web
+ * app and the MCP server do; a run outside any workspace names none and keeps the deployment's agents. A user's
+ * category access (`get_user_access`, 8.00.00) names the caller's workspace too, as the users API's other calls do:
+ * its `WS#{ws}#CATEGORY_ACCESS` rows, for its admins (the deployment's row outside one), the same row the approval
+ * card's write names (frontend userExecutors.ts `USER_ACCESS_SCOPE`).
  */
 export function deploymentScoped(call: ApiCall): boolean {
-  if (call.fn === 'users') return USER_ACCESS_PATH.test(call.path);
   return call.fn === 'agents' && ENGINEERING_PATH.test(call.path);
 }
 

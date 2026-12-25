@@ -44,7 +44,10 @@ function useStartedText(error: unknown, done: boolean, running: boolean): string
   return done && running ? t('aiModel.check.started') : null
 }
 
-export default function ModelCheckStatus({ check }: Readonly<{ check: ModelCheckSummary }>) {
+/** `canCheckAgain` false: the summary only (inside a workspace, for its admins outside the deployment's `admins`). */
+export default function ModelCheckStatus({ check, canCheckAgain = true }: Readonly<{
+  check: ModelCheckSummary; canCheckAgain?: boolean
+}>) {
   const { t } = useTranslation('settings')
   const queryClient = useQueryClient()
   const start = useMutation({
@@ -71,7 +74,7 @@ export default function ModelCheckStatus({ check }: Readonly<{ check: ModelCheck
         <p className="text-sm text-text-strong">{line}</p>
         <p id={statusId} role="status" className="text-xs text-muted mt-1 empty:mt-0">{said}</p>
       </div>
-      {check.enforced && (
+      {check.enforced && canCheckAgain && (
         <button type="button" className="btn btn-secondary btn-sm" disabled={underWay} aria-busy={start.isPending}
           aria-describedby={underWay ? statusId : undefined} onClick={() => start.mutate()}>
           {start.isPending ? <Loader2 size={14} className="animate-spin" aria-hidden="true" />

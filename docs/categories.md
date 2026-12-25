@@ -27,8 +27,8 @@ config, everyone else gets the categories they may see with each owner reduced
 to `{username}`. `PUT /settings/categories` is **admin-only** (the deployment's
 `admins`; inside a workspace, its admins) and validates the limits above.
 `POST /settings/categories/generate` drafts categories with the model and is
-**admin-only** too: it answers 202 with an assist job, polled at
-`GET /settings/jobs/{job_id}`. Every mutating API route is classified as
+**admin-only** too (inside a workspace, its admins, and the job is the workspace's): it answers 202 with an assist
+job, polled at `GET /settings/jobs/{job_id}` in the same scope. Every mutating API route is classified as
 admin-only or open-by-decision in `lambda/api/test/test_route_admin_gates.py`.
 
 New feedback is classified against the current configuration by the processor
@@ -177,8 +177,9 @@ the `/users/*` routes they end in are `require_admin` anyway.
 
 Not available through the assistant, on purpose: deleting a user, password resets and the user
 flags (fallback owner, memory reviewer, way of working). Use the person's editor on
-Administration → Privacy & access → Users. These tools act on the deployment's access rows and are
-not on the global MCP server (`/mcp/global`).
+Administration → Privacy & access → Users. `get_user_access` and `set_user_access` act on the
+access rows of the workspace you are in (its admins'; the deployment's outside one), and none of
+these tools is on the global MCP server (`/mcp/global`).
 
 ## Filtering by several values
 

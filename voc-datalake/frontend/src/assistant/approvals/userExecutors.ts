@@ -29,6 +29,7 @@ import { safeErrorMessage } from './safeError'
 import { StaleApprovalError, requireUnchangedSinceShown, shownOf } from './shown'
 import { accessFingerprint, proposedAccess, userFingerprint, userRecordSchema } from './userSchemas'
 import type { CategoryScope, SourceGrant } from '../../api/categoryAccessApi'
+import type { HeaderScope } from '../../api/baseUrl'
 import type { WriteToolExecutionContext } from '../types'
 import type { CreateUserArgs, CreateUsersArgs, SetUserAccessArgs, UpdateUserArgs, UserRecord, UserUpdates } from './userSchemas'
 
@@ -192,12 +193,19 @@ function accessSummary(username: string, grant: CategoryScope, sourceGrant: Sour
   return `Set access for user ${username}: ${categories}${sources}.`
 }
 
+/**
+ * The row `set_user_access` reads and writes (8.00.00): the current workspace's (`WS#{ws}#CATEGORY_ACCESS`, its
+ * admins'), as the assistant's `get_user_access` read it (lambda/stream internal-api.ts: the caller's workspace
+ * header); outside a workspace, the deployment's, as before.
+ */
+export const USER_ACCESS_SCOPE = 'workspace' as const satisfies HeaderScope
+
 export async function setUserAccess(args: SetUserAccessArgs, ctx: WriteToolExecutionContext) {
-  const current = await categoryAccessApi.getUserGrant(args.username)
+  const current = await categoryAccessApi.getUserGrant(args.username, USER_ACCESS_SCOPE)
   const shownBase = shownOf(ctx)?.accessBase
   requireUnchangedSinceShown(shownBase, accessFingerprint(current), ACCESS_CHANGED_MESSAGE)
   const { grant, sourceGrant } = proposedAccess(args)
-  await categoryAccessApi.saveUserGrant(args.username, grant, sourceGrant)
+  await categoryAccessApi.saveUserGrant(args.username, grant, sourceGrant, USER_ACCESS_SCOPE)
   void invalidateKeys(ctx.queryClient, [...keysFor.users(), ...keysFor.userAccess(args.username)])
   return { summary: accessSummary(args.username, grant, sourceGrant), data: { username: args.username } }
 }

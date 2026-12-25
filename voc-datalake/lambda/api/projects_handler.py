@@ -527,8 +527,14 @@ _POSTED_READS: Final = frozenset({('POST', f'{_P}/chat-context')})
 
 
 def _route_template() -> str:
-    """The template Powertools matched (``/projects/<project_id>``), or '' when no route matched."""
-    template = getattr(app.context.get('_route'), 'path', '')
+    """The template Powertools matched (``/projects/<project_id>``), or '' when no route matched: Powertools then runs
+    the middleware on its own catch-all route, whose rule matches every path (the empty one too, which no registered
+    route's rule, each starting with ``/``, does) and whose ``path`` is the request's own."""
+    route = app.context.get('_route')
+    rule = getattr(route, 'rule', None)
+    if rule is None or rule.match('') is not None:
+        return ''
+    template = getattr(route, 'path', '')
     return template if isinstance(template, str) else ''
 
 
@@ -542,6 +548,10 @@ def _resolves_its_own_scope(path: str) -> bool:
 #: The 409 of a route not per workspace yet, asked in a workspace (3h-S12a-1): its code (shared/
 #: project_request_scope.py), and the answer naming the route and the slice that brings it.
 NOT_PER_WORKSPACE_YET_CODE: Final = project_request_scope.NOT_PER_WORKSPACE_YET_CODE
+
+
+#: The answer to a path no route of the projects API matches.
+UNKNOWN_ROUTE: Final = 'Not found'
 
 
 def not_per_workspace_yet(method: str, template: str) -> str:
@@ -583,6 +593,11 @@ def project_access_middleware(app, next_middleware):
     method = event.http_method.upper()
     if method == 'OPTIONS':
         return next_middleware(app)
+    template = _route_template()
+    if not template:
+        # No route matched (a retired one, /projects/{id}/api-tokens, or a typo): the 404 of any unknown path, in a
+        # workspace or not, before the scope is resolved or anything read (never a 409 naming "(none matched)").
+        raise NotFoundError(UNKNOWN_ROUTE)
     caller = _caller_from_event(event.raw_event)
     access = None  # pragma: no mutate  every reader isinstance-checks, so any non-ProjectAccess is this
     route = project_access.project_route(event.path)
@@ -591,7 +606,7 @@ def project_access_middleware(app, next_middleware):
         # /projects/library/jobs (or /projects/voice/…) reached a project route with a reserved segment as its id: no
         # such project.
         raise NotFoundError(project_gate.PROJECT_NOT_FOUND)
-    scope = _request_scope_of(event.raw_event, method, event.path, _route_template())
+    scope = _request_scope_of(event.raw_event, method, event.path, template)
     if route is not None:
         # Powertools' `<project_id>` group captures exactly this path segment, so
         # the gate and the route address one project.
@@ -1580,10 +1595,9 @@ def api_create_document(project_id: str):
     workspace = _request_scope().workspace
     if ai_writing.writing_kind(app.current_event.raw_event) == ai_writing.KIND_AUTONOMOUS:
         _require_ai_writing(project_id, body.get('document_type'), workspace)
-    # A saved focus group keeps only the cited reviews its saver may see (shared/focus_group_documents.py); in a
-    # workspace create_document refuses one first, before the deployment's categories are read.
-    categories = (_caller_category_scope() if body.get('document_type') == FOCUS_GROUP_TYPE and workspace is None
-                  else None)
+    # A saved focus group keeps only the cited reviews its saver may see (shared/focus_group_documents.py): in a
+    # workspace, its categories and its reviews (8.00.00).
+    categories = _caller_category_scope() if body.get('document_type') == FOCUS_GROUP_TYPE else None
     return create_document(project_id, body, creator_sub=caller.subject, category_scope=categories,
                            workspace=workspace)
 

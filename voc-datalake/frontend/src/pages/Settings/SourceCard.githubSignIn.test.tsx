@@ -8,7 +8,7 @@
  *   instead". What is stored wins: an App's id is the App, `none` or repositories saved without an App the token.
  * - Without any App: the token, and Connect GitHub (Agent orchestration → Connections). Apps that cannot be listed leave the App's
  *   id typed by hand. Choosing the token saves `github_app_id` as `none` (the credentials route never deletes a value).
- * - Inside a workspace, and on any other card, the fields stay the manifest's.
+ * - Inside a workspace the workspace's own Apps (8.00.00); on any other card the fields stay the manifest's.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { screen, waitFor, within } from '@testing-library/react'
@@ -175,15 +175,19 @@ describe('a source its connections manage', () => {
   })
 })
 
-describe('where the choice is not offered', () => {
-  it('keeps the manifest\'s fields inside a workspace, where a run ignores the App', async () => {
+// 8.00.00: a workspace's GitHub Issues card offers the workspace's own Apps (its GitHub connections), read with its
+// X-Workspace-Id, as the deployment's card offers the deployment's.
+describe('inside a workspace', () => {
+  it("signs in with the workspace's own App, read in the workspace", async () => {
     setCurrentWorkspace({ id: 'ws_1', slug: 'team', name: 'Team', role: 'admin' })
     await openCard()
-    expect([screen.getByText(TOKEN_LABEL), screen.getByText(APP_ID_LABEL)]).toHaveLength(2)
-    expect(screen.queryByTestId('github-sign-in')).not.toBeInTheDocument()
-    expect(getIntegrationCredentials).not.toHaveBeenCalled()
+    expect(await screen.findByTestId('github-sign-in')).toBeInTheDocument()
+    expect(fetchApi).toHaveBeenCalledWith('/agents/engineering/github-apps', { method: 'GET' }, 'workspace')
+    expect(getIntegrationCredentials).toHaveBeenCalledWith('github_issues', ['github_app_id', 'repos', 'repos_managed'])
   })
+})
 
+describe('where the choice is not offered', () => {
   it('keeps every other card\'s fields as they are', async () => {
     await openCard(manifest('other_source'))
     expect(screen.queryByTestId('github-sign-in')).not.toBeInTheDocument()

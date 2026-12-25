@@ -9,19 +9,17 @@ own. A's member reads and writes A's rows only (its sources, its context, its pr
 ``ws/{A}/`` and its counters under ``WS#{A}#``); B's member gets, for A's project, exactly the 404 of an id that exists
 nowhere, on every route, with nothing written; a caller who is no member of A gets the one 404 of a workspace before
 the gate reads anything; the twin reads the workspace its event names, set by the route from the resolved scope; an
-image is refused at upload in a workspace with the extractor's own message (3f); the extract stays refused by name
+image is taken at upload in a workspace under its own prefix (8.00.00); the extract stays refused by name
 (its job is 3h-S8's); and with the seam off a header changes nothing.
 """
 from __future__ import annotations
 
-import ast
 import hashlib
 import json
 import re
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 from datetime import UTC, datetime
-from pathlib import Path
 from typing import Any
 from unittest.mock import MagicMock, patch
 
@@ -298,27 +296,16 @@ def test_an_upload_writes_the_workspaces_record_under_its_ws_key(world):
     assert row['s3_raw_key'] == f'ws/{WS_A}/projects/{P_A}/product_docs/source/{answer["doc_id"]}.pdf'
 
 
-def _extractor_image_message() -> str:
-    """The S3 extractor's own refusal of a workspace's image (product_doc_extractor/handler.py, 3f), read from its
-    source: the extractor is a stdlib-only Lambda the API cannot import."""
-    path = Path(__file__).resolve().parents[2] / 'product_doc_extractor' / 'handler.py'
-    for node in ast.parse(path.read_text(encoding='utf-8')).body:
-        if (isinstance(node, ast.Assign) and any(isinstance(t, ast.Name) and t.id == 'WORKSPACE_IMAGE_MESSAGE'
-                                                 for t in node.targets) and isinstance(node.value, ast.Constant)):
-            return str(node.value.value)
-    raise AssertionError('WORKSPACE_IMAGE_MESSAGE is gone from the extractor')
-
-
-def test_the_upload_refuses_an_image_in_a_workspace_with_the_extractors_message_and_writes_nothing(world):
-    import product_context
-
-    extractors = _extractor_image_message()
-    assert extractors == product_context.WORKSPACE_IMAGE_MESSAGE
-    before = world.state()
+def test_the_upload_takes_an_image_in_a_workspace_under_its_own_prefix(world):
+    """8.00.00: the extractor describes a workspace's image with the workspace's model picks, so the upload takes it,
+    its record the workspace's and its key under ``ws/{A}/`` (never the deployment's nor B's)."""
     status, answer = world('POST', f'/projects/{P_A}/product-docs/upload-url', ED, ws=WS_A,
                            body={'filename': 'screen.png', 'content_type': 'image/png', 'size_bytes': 10})
-    assert (status, answer['error'], answer.get('code')) == (400, _extractor_image_message(), 'image_in_workspace')
-    assert world.state() == before
+    assert status == 200, answer
+    row = world.row(WS_A, P_A, f'PRODUCT_DOC#{answer["doc_id"]}')
+    assert row['s3_raw_key'] == f'ws/{WS_A}/projects/{P_A}/product_docs/raw/{answer["doc_id"]}.png'
+    assert world.row(None, P_DEP, f'PRODUCT_DOC#{answer["doc_id"]}') is None
+    assert world.row(WS_B, P_B, f'PRODUCT_DOC#{answer["doc_id"]}') is None
 
 
 def test_the_deployment_still_takes_an_image(world, monkeypatch):

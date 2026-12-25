@@ -484,7 +484,9 @@
         "changed": "Die Testphase wurde zwischenzeitlich geändert: Laden Sie neu und versuchen Sie es erneut.",
         "notFound": "Dieser Workspace ist keine Testphase, oder er wird gerade gelöscht."
       }
-    }
+    },
+    "perWorkspaceSettings": "Auf dieser Bereitstellung hat jeder Arbeitsbereich eigene Kategorien, Dimensionen und Quellrichtlinien: Die Einträge der Bereitstellung hier klassifizieren und schwärzen nichts. Bearbeiten Sie sie in den Einstellungen des Arbeitsbereichs.",
+    "openWorkspaceSettings": "Einstellungen dieses Arbeitsbereichs öffnen"
   },
   "timeRange": {
     "24h": "24h",

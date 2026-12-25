@@ -60,8 +60,13 @@ import { modelSettingsKey } from '../../api/queryKeys'
 
 interface AiModelSectionProps {
   readonly apiEndpoint: string
-  /** Card renders only for admins — the backend gates the PUT server-side too. */
+  /** Card renders only for admins — the backend gates the PUT server-side too. Inside a workspace: its admins. */
   readonly isAdmin: boolean
+  /**
+   * Whether the model check's Check again is offered (default true): the check is the AWS account's, so its start is
+   * the deployment's `admins`' only (settings_handler.py `start_model_check`), also inside a workspace.
+   */
+  readonly canCheckAgain?: boolean
 }
 
 type ModelSettings = Awaited<ReturnType<typeof api.getModelSettings>>
@@ -76,7 +81,7 @@ interface PendingSave {
   readonly resolvedId: string
 }
 
-export default function AiModelSection({ apiEndpoint, isAdmin }: AiModelSectionProps) {
+export default function AiModelSection({ apiEndpoint, isAdmin, canCheckAgain = true }: AiModelSectionProps) {
   const { t } = useTranslation('settings')
   const enabled = isAdmin && apiEndpoint.length > 0
   // When the page first saw the check under way (its re-read stops one claim later); null while none runs.
@@ -103,7 +108,7 @@ export default function AiModelSection({ apiEndpoint, isAdmin }: AiModelSectionP
         <h2 className="text-lg font-semibold">{t('aiModel.title')}</h2>
       </div>
       <p className="text-xs text-muted mb-4">{t('aiModel.intro')}</p>
-      <AiModelSectionBody data={data} isLoading={isLoading} isError={isError} />
+      <AiModelSectionBody data={data} isLoading={isLoading} isError={isError} canCheckAgain={canCheckAgain} />
     </div>
   )
 }
@@ -112,9 +117,10 @@ interface AiModelSectionBodyProps {
   readonly data: ModelSettings | undefined
   readonly isLoading: boolean
   readonly isError: boolean
+  readonly canCheckAgain: boolean
 }
 
-function AiModelSectionBody({ data, isLoading, isError }: AiModelSectionBodyProps) {
+function AiModelSectionBody({ data, isLoading, isError, canCheckAgain }: AiModelSectionBodyProps) {
   const { t } = useTranslation('settings')
 
   if (isError) {
@@ -131,11 +137,11 @@ function AiModelSectionBody({ data, isLoading, isError }: AiModelSectionBodyProp
       </div>
     )
   }
-  return <AiModelEditor data={data} />
+  return <AiModelEditor data={data} canCheckAgain={canCheckAgain} />
 }
 
 
-function AiModelEditor({ data }: { readonly data: ModelSettings }) {
+function AiModelEditor({ data, canCheckAgain }: { readonly data: ModelSettings; readonly canCheckAgain: boolean }) {
   const { t } = useTranslation('settings')
   const statusLabel = useModelTestStatusLabel()
   const queryClient = useQueryClient()
@@ -190,7 +196,7 @@ function AiModelEditor({ data }: { readonly data: ModelSettings }) {
 
   return (
     <>
-      {checkFields.model_check && <ModelCheckStatus check={checkFields.model_check} />}
+      {checkFields.model_check && <ModelCheckStatus check={checkFields.model_check} canCheckAgain={canCheckAgain} />}
       <fieldset className="space-y-3">
         <legend className="sr-only">{t('aiModel.title')}</legend>
         {data.surfaces.map((surface) => {

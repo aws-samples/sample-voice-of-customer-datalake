@@ -11,9 +11,10 @@
  * several), the token behind "Use a fine-grained token instead". What is stored always wins: an App's id is the App;
  * `none` (saved when the token was chosen), or repositories saved without an App's id, is the token.
  *
- * Only on the deployment's card: outside a workspace, or in the deployment's scope (Administration → Sources → Source settings → Deployment,
- * workspace/configScope.ts) from any address, whose reads then send no `X-Workspace-Id`. A run in a workspace ignores
- * `github_app_id` (the Apps are the deployment's), so a workspace's card keeps its plain fields. The credentials route
+ * On every GitHub Issues card (8.00.00): the deployment's (outside a workspace, or in the deployment's scope,
+ * Administration → Sources → Source settings → Deployment, workspace/configScope.ts, whose reads send no
+ * `X-Workspace-Id`) lists the deployment's Apps; a workspace's lists the workspace's own Apps and its stored values,
+ * every read with its `X-Workspace-Id`, as the engineering agents' GitHub connections are per workspace. The credentials route
  * skips an empty value (it never deletes one), so choosing the token saves `github_app_id` as {@link NO_APP}, which
  * the ingestor reads as no App.
  *
@@ -23,7 +24,6 @@ import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { api } from '../../api/client'
 import { githubAppsApi, githubAppsKeys } from '../../api/githubAppsApi'
-import { useCurrentWorkspace } from '../../workspace/currentWorkspace'
 import { scopedKey, useConfigScope } from '../../workspace/configScope'
 import type { GitHubApp } from '../../api/githubAppsApi'
 import type { ConfigField, PluginManifest } from '../../plugins/types'
@@ -129,12 +129,10 @@ function hiddenFields(method: SignInMethod, appsFailed: boolean): ReadonlySet<st
   return new Set(appsFailed ? [TOKEN_KEY] : [TOKEN_KEY, APP_ID_KEY])
 }
 
-/** The card's sign-in for the deployment's GitHub Issues source, or null for any other card (or a workspace's). */
+/** The card's sign-in for a GitHub Issues source (the deployment's or a workspace's), or null for any other card. */
 export function useGitHubSignIn(manifest: PluginManifest, { enabled, credentials, onCredentialsChange }: SignInInputs): GitHubSignIn | null {
   const scope = useConfigScope()
-  const workspace = useCurrentWorkspace()
-  const inWorkspace = scope === 'workspace' && workspace !== null
-  const applies = manifest.id === GITHUB_ISSUES_PLUGIN && !inWorkspace && manifest.config.some((field) => field.key === APP_ID_KEY)
+  const applies = manifest.id === GITHUB_ISSUES_PLUGIN && manifest.config.some((field) => field.key === APP_ID_KEY)
   const [chosen, setChosen] = useState<SignInMethod | null>(null)
   const stored = useQuery({
     queryKey: scopedKey(STORED_KEY, scope),
