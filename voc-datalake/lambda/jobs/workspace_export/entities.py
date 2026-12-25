@@ -169,6 +169,10 @@ NOT_EXPORTED: Final = {
     'category_access': ("Configuration: each member's category access (CATEGORY_ACCESS, a sub and category and "
                         "source names), not exported: who may see what is the members' own access, set again with "
                         'the members where the data is imported.'),
+    'morning_briefs': ("Personal and derived: each member's morning briefs, their scope groups' org layers, the "
+                       "brief's subscriber rows and each member's brief preferences (BRIEF, 8.00.00) are the "
+                       'members\' own, rebuilt from the exported data; each member subscribes again where it is '
+                       'imported.'),
     'radar_bookkeeping': ("Routing: the Radar's owner list (RADAR_OWNED), which names the partitions its scans wrote; "
                           "those partitions are in radar. Operational: the running scan's lock (RADARSCAN LOCK)."),
     'participants': ("The workspace's participant lists, people and address guards (voc-participants' LIST#, "
