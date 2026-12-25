@@ -33,10 +33,6 @@
       "reason": "the variable naming voc-agents, where the GitHub Apps' rows live: the broker's (handler.py) and the token function's (app_tokens.py) engineering connectors, and (8.00.00) the github_issues webhook's check that a workspace's App is its own, which ships without engineering/ (rootPluginAssetExcludes, lib/utils/lambda-asset-excludes.ts); held equal by plugins/github_issues/test/test_github_issues_webhook_app_owner.py"
     },
     {
-      "key": "APP_PARAMETERS::lambda/engineering/connectors/connections.py,lambda/jobs/workspace_delete/sweeps.py",
-      "reason": "the GitHub Apps' SSM path under the connections' prefix: the engineering module writes the parameters, the workspace delete's engineering_agents sweep deletes the ones the scope's App rows name (7.509.00, 3g3-c part 4); the delete job ships without engineering/ (WORKER_TREE_ASSET_EXCLUDES); held equal, with the names built from it, by jobs/workspace_delete/test/test_engineering_agents_sweep.py"
-    },
-    {
       "key": "ENGINEERING_OBJECTS|OBJECTS_ENTITY::lambda/jobs/workspace_delete/sweeps.py,lambda/jobs/workspace_export/engineering.py",
       "reason": "the same word for two things: the delete job's count of the engineering objects it deleted (sweeps.py, 3g3-c part 3) and the export's entity, phase and zip folder for the objects it copies (workspace_export/engineering.py, 7.509.00); two jobs whose bundles do not ship each other's module, and names that may move apart"
     },

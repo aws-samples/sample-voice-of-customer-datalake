@@ -13,7 +13,9 @@ went in ``listing`` (``started``, ``under_way``, ``not_started`` and why, ``unre
 
 The engineering gate (shared/engineering_gate.py), as every engineering write: a deployment administrator acting for
 themselves, default's admins once the agents are its (403 for a workspace's administrator who is not one, a delegated
-credential and anyone else); the key is the deployment's, as the engineering runtime and its roles are. 404 while the
+credential and anyone else). Since 8.00.00 each scope has its own key (the request's: a workspace's routes read,
+store, remove and list only that workspace's key, its parameter, state, lock and audit; a request naming no workspace
+the deployment's, as before; shared/engineering_kiro_key.py). 404 while the
 engineering agents are off; 503 when the key's parameter is not configured, or SSM or a table cannot be reached.
 Registered before the ``/agents/engineering/<run_id>`` routes, which would otherwise take ``kiro`` for a run id.
 """
@@ -34,6 +36,7 @@ from shared.agents_store import require_agents_table as _agents_table
 from shared.aws import get_ssm_client
 from shared.engineering_agent_runs import start_client as _start_client
 from shared.engineering_gate import require_engineering_admin_name
+from shared.engineering_parameters import scoped_name
 from shared.exceptions import ConflictError, ServiceUnavailableError, ValidationError
 from shared.logging import logger, tracer
 from shared.request_body import json_object_body
@@ -44,10 +47,11 @@ app = Router()
 
 
 def _store() -> tuple[Any, str]:
-    """SSM (the request-serving client) and the key's parameter name, or 503 when the API is not given it. The name's
-    variable is the runtime's own (harness_switch.py ``KEY_PARAMETER_ENV``: the stack sets one name for both)."""
+    """SSM (the request-serving client) and the key's parameter name in the request's scope (8.00.00: a workspace's
+    own, shared/engineering_parameters.py ``scoped_name``), or 503 when the API is not given it. The name's variable
+    is the runtime's own (harness_switch.py ``KEY_PARAMETER_ENV``: the stack sets one name for both)."""
     from engineering.runtime.harness_switch import KEY_PARAMETER_ENV
-    name = os.environ.get(KEY_PARAMETER_ENV, '')
+    name = scoped_name(os.environ.get(KEY_PARAMETER_ENV, ''))
     if not name:
         raise ServiceUnavailableError('the Kiro key\'s store is not configured in this deployment')
     return get_ssm_client(), name

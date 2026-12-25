@@ -26,6 +26,8 @@ function agentsApiId(found: Template): string {
 }
 
 const PARAMETER = 'parameter/voc/engineering-kiro/api-key';
+/** (8.00.00, W5b) A workspace's own key, one id's exact shape (lambda/shared/engineering_parameters.py). */
+const WORKSPACE_PARAMETER = `parameter/voc/engineering-kiro/ws/ws_${'?'.repeat(26)}/api-key`;
 
 const StatementSchema = z.looseObject({
   Sid: z.string().optional(), Action: z.unknown(), Resource: z.unknown(), Condition: z.unknown().optional(),
@@ -54,6 +56,15 @@ describe("the Kiro API key's store (the agents API)", () => {
       JSON.stringify(key?.Condition ?? null).includes(PARAMETER), viaService, attachedBy]).toStrictEqual([
       ['ssm:PutParameter', 'ssm:DeleteParameter'], true, ['kms:Encrypt', 'kms:GenerateDataKey'], true, true,
       [functionRoleId(template(), agentsApiId(template()))]]);
+  }, SYNTH_TIMEOUT_MS);
+
+  it("may put and delete a workspace's own key too, one id's shape, never any other parameter of the path (8.00.00, W5b)", () => {
+    const { statements } = keyPolicy(template());
+    const writes = statements.find((statement) => statement.Sid === 'KiroApiKeyWrites');
+    const key = statements.find((statement) => statement.Sid === 'KiroApiKeyWritesKey');
+    const named = (value: unknown) => JSON.stringify(value ?? null).match(/parameter\/[^"]*/g) ?? [];
+    expect([named(writes?.Resource), named(key?.Condition)]).toStrictEqual([[PARAMETER, WORKSPACE_PARAMETER],
+      [PARAMETER, WORKSPACE_PARAMETER]]);
   }, SYNTH_TIMEOUT_MS);
 
   it('never reads the key: no ssm:GetParameter on it, nor any Secrets Manager action, in the whole API stack or the policies VocCoreStack holds for it', () => {

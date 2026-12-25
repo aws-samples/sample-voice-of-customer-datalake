@@ -70,6 +70,7 @@ from _shared.github_mapping import (
     issue_labels,
 )
 from shared.aws import get_dynamodb_resource, get_ssm_client
+from shared.engineering_parameters import app_parameter_under
 from shared.invocation_cost import measure_invocation_cost
 from shared.workspace_routing import RoutedWorkspace
 
@@ -85,8 +86,8 @@ APP_PARAMETER_PREFIX_ENV = "GITHUB_APP_PARAMETER_PREFIX"
 APP_SECRET_SECONDS = 300
 _TARGET_TYPE = "x-github-hook-installation-target-type"
 _TARGET_ID = "x-github-hook-installation-target-id"
-#: App id -> (until when, its webhook secret).
-_APP_SECRETS: dict[str, tuple[float, str]] = {}
+#: (workspace id or None for the deployment's address, App id) -> (until when, its webhook secret).
+_APP_SECRETS: dict[tuple[str | None, str], tuple[float, str]] = {}
 #: voc-agents, where each scope's GitHub Apps are rows (engineering/connectors/app_tokens.py ``APP_OWNERS_TABLE_ENV``):
 #: named only where the webhook role may read an App row's key and ``removed`` (a GetItem with that projection).
 APP_OWNERS_TABLE_ENV = "ENGINEERING_CONNECTIONS_TABLE"
@@ -128,24 +129,28 @@ def workspace_owns_app(ws: str, app_id: str) -> bool:
     return owned
 
 
-def app_webhook_secret(app_id: str) -> str:
-    """The webhook secret of the deployment's GitHub App ``app_id``, or "" when none can be read (no prefix, no
-    parameter, a value off its shape): the delivery is then refused. Never logged."""
+def app_webhook_secret(app_id: str, workspace_id: str | None = None) -> str:
+    """The webhook secret of GitHub App ``app_id``, or "" when none can be read (no prefix, no parameter, a value off
+    its shape): the delivery is then refused. Never logged. ``workspace_id``: the workspace whose own address the
+    delivery came in on (8.00.00: an App made there has its parameters under the workspace's own segment,
+    shared/engineering_parameters.py ``app_parameter_under``; None, the deployment's address: the deployment's App's,
+    as before). No fallback: another scope's App has no secret here."""
     prefix = os.environ.get(APP_PARAMETER_PREFIX_ENV, "")
-    held = _APP_SECRETS.get(app_id)
+    held = _APP_SECRETS.get((workspace_id, app_id))
     if held is not None and time.monotonic() < held[0]:
         return held[1]
     if not prefix:
         return ""
     try:
-        value = get_ssm_client().get_parameter(Name=f"{prefix}{app_id}/webhook", WithDecryption=True)
+        name = app_parameter_under(prefix, app_id, "webhook", workspace_id)
+        value = get_ssm_client().get_parameter(Name=name, WithDecryption=True)
         secret = json.loads(value["Parameter"]["Value"]).get("webhook_secret")
     except (ClientError, BotoCoreError, KeyError, ValueError, TypeError, AttributeError) as error:
         logger.warning(f"github_issues webhook: the GitHub App's webhook secret could not be read ({type(error).__name__})")
         return ""
     if not isinstance(secret, str) or not secret:
         return ""
-    _APP_SECRETS[app_id] = (time.monotonic() + APP_SECRET_SECONDS, secret)
+    _APP_SECRETS[(workspace_id, app_id)] = (time.monotonic() + APP_SECRET_SECONDS, secret)
     return secret
 
 
@@ -209,9 +214,12 @@ class GitHubIssuesWebhook(BaseWebhook):
 
     def _delivery_secret(self, event: dict) -> str:
         """The secret the delivery's signature is checked against: its App's (``_app_delivery``; "" when it cannot be
-        read), else the source's ``webhook_secret``."""
+        read; a workspace's own App's from that workspace's parameters), else the source's ``webhook_secret``."""
         app_id = self._app_delivery(event)
-        return app_webhook_secret(app_id) if app_id is not None else self._webhook_secret
+        if app_id is None:
+            return self._webhook_secret
+        workspace_id = self.routed.ws if on_workspace_path(event) and self.routed is not None else None
+        return app_webhook_secret(app_id, workspace_id)
 
     def rejection(self, event: dict) -> dict | None:
         """The refusal for an unauthenticated or oversized request, else None.

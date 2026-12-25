@@ -1,5 +1,6 @@
-"""The token function's issues sign-in per workspace (8.00.00, W4): a workspace's run is minted tokens of its own
-workspace's GitHub App only, a deployment-wide run of the deployment's only; every other action naming a workspace
+"""The token function per workspace (8.00.00, W4): a workspace's run is minted tokens of its own workspace's GitHub
+App only, a deployment-wide run of the deployment's only; since W5b every action may name the workspace whose App it
+acts for and runs in that scope (its key read from the workspace's own parameters); any other spelling of a workspace
 is still refused before anything is read."""
 from __future__ import annotations
 
@@ -13,6 +14,7 @@ from moto import mock_aws
 
 from engineering.connectors import app_tokens
 from engineering.connectors.app_tokens import APP_OWNERS_TABLE_ENV, AppTokensRefused, app_belongs_to, parse_request
+from shared.engineering_scope import ENGINEERING_SCOPE, SCOPE_FIELD, current_scope
 from shared.test.moto_tables import create_pk_sk_table
 
 APP_ID = '4242'
@@ -82,14 +84,53 @@ def test_with_no_owners_table_named_nothing_is_minted(monkeypatch: pytest.Monkey
     {'action': 'issues_token', 'app_id': APP_ID, 'repositories': ['o/r'], 'workspace_id': 'ws-1'},
     {'action': 'issues_token', 'app_id': APP_ID, 'repositories': ['o/r'], 'ws': WS_A},
     {'action': 'issues_token', 'app_id': APP_ID, 'repositories': ['o/r'], 'workspace_id': WS_A, 'ws': WS_A},
+    {'action': 'issues_token', 'app_id': APP_ID, 'repositories': ['o/r'], 'workspace_id': WS_A, SCOPE_FIELD: WS_B},
     {'action': 'inspect_installation', 'app_id': APP_ID, 'installation_id': 7, 'workspace_id': WS_A},
+    {'action': 'inspect_installation', 'app_id': APP_ID, 'installation_id': 7, 'workspace': WS_A},
+    {'action': 'inspect_installation', 'app_id': APP_ID, 'installation_id': 7, SCOPE_FIELD: 'ws_bad'},
 ])
 def test_any_other_workspace_field_or_action_naming_one_is_refused(event: dict[str, Any]) -> None:
-    with pytest.raises(AppTokensRefused, match='workspace'):
+    with pytest.raises(AppTokensRefused, match=r'workspace|scope'):
         parse_request(event)
 
 
 def test_a_workspaces_issues_request_parses_with_its_workspace() -> None:
     action, request = parse_request({'action': 'issues_token', 'app_id': APP_ID, 'repositories': ['o/r'],
                                      'workspace_id': WS_A})
-    assert (action, request) == ('issues_token', {'app_id': APP_ID, 'repositories': ('o/r',), 'workspace_id': WS_A})
+    assert (action, request) == ('issues_token', {'app_id': APP_ID, 'repositories': ('o/r',), 'workspace_id': WS_A,
+                                                  'scope': WS_A})
+
+
+def test_every_action_runs_in_the_engineering_scope_its_sender_names() -> None:
+    """8.00.00 (W5b): an App made in a workspace has its key under that workspace's own parameters, so the Agents
+    API's inspection, label and public reads carry its request's engineering scope (``scoped_request``)."""
+    assert parse_request({'action': 'inspect_installation', 'app_id': APP_ID, 'installation_id': 7,
+                          SCOPE_FIELD: WS_A}) == (
+        'inspect_installation', {'app_id': APP_ID, 'installation_id': 7, 'workspace_id': None, 'scope': WS_A})
+
+
+@pytest.mark.parametrize(('named', 'scope'), [({SCOPE_FIELD: WS_A}, WS_A), ({}, ENGINEERING_SCOPE)])
+def test_an_action_runs_in_the_scope_of_the_app_it_names(named: dict[str, str], scope: str) -> None:
+    """The handler reads the App's key in the request's scope (credentials.py AppKeys names it from there)."""
+    seen: list[str] = []
+
+    def inspect(*_args: object) -> dict[str, Any]:
+        seen.append(current_scope())
+        return {}
+
+    event: dict[str, Any] = {'action': 'inspect_installation', 'app_id': APP_ID, 'installation_id': 7, **named}
+    with patch.object(app_tokens, 'app_tokens') as built:
+        built.return_value.inspect.side_effect = inspect
+        app_tokens.lambda_handler(event, None)
+    assert seen == [scope]
+    assert current_scope() == ENGINEERING_SCOPE   # (nothing of the request's scope outlives it)
+
+
+def test_the_agents_apis_invoke_carries_its_requests_scope() -> None:
+    """The Agents API names the token function's scope with the engineering scope's one field (``scoped_request``):
+    inside a workspace its id, the deployment's own scope none."""
+    from shared.engineering_scope import scoped_request, use_scope
+
+    with use_scope(WS_A):
+        assert scoped_request({'action': 'inspect_installation'})[SCOPE_FIELD] == WS_A
+    assert SCOPE_FIELD not in scoped_request({'action': 'inspect_installation'})

@@ -10,7 +10,10 @@ A connection is a row in voc-agents and, while it holds a credential, one SSM Pa
   other unseen). A removed connection keeps its row, marked removed (the table's writers never delete: the
   history stays readable), and is listed no more;
 * the credential, ``{prefix}<id>`` (``/[<prefix>-]voc/engineering/<id>``, the name the broker's reader reads:
-  ``credentials.py``), standard tier, encrypted with the stack's customer-managed key, holding the JSON the reader
+  ``credentials.py``; since 8.00.00 in a workspace other than the deployment's own engineering scope
+  ``{prefix}ws/<ws>/<id>``, so two workspaces' connections of one id never share a credential and one's removal never
+  deletes the other's: shared/engineering_parameters.py, the one builder of every engineering credential's name),
+  standard tier, encrypted with the stack's customer-managed key, holding the JSON the reader
   parses: ``app_id``, ``installation_id``, ``repository`` and ``private_key``; or, for a connection made through one of
   the deployment's GitHub Apps (7.45.00, ``github_apps.py``), the same ids and repository with ``"key": "app"`` in place
   of the key, which the reader resolves to the App's own key, stored once at ``{prefix}_github-app/<app_id>/key``
@@ -85,6 +88,7 @@ from engineering.runtime.outputs import AGENT_BRANCH_PREFIX
 from engineering.settings import UNNAMED
 from shared.digests import sha256_hex
 from shared.dynamo_paging import query_all
+from shared.engineering_parameters import app_parameter, scoped_prefix
 from shared.github_rest import GITHUB_NUMBER
 from shared.logging import logger
 from shared.model_fallback import error_code
@@ -96,10 +100,9 @@ PARAMETER_KEY_ENV: Final = 'ENGINEERING_PARAMETER_KEY'
 #: (7.60.00) The env var with the write tokens' prefix (``/[<prefix>-]voc/engineering-token/``), the broker's and the
 #: Agents API's alike: beside the connections' path, never under it.
 WRITE_TOKENS_PREFIX_ENV: Final = 'ENGINEERING_TOKEN_PARAMETER_PREFIX'
-#: The deployment's GitHub Apps' parameters (7.45.00, ``github_apps.py``), under the connections' prefix: an App's key,
-#: stored once, and its webhook secret. A leading ``_`` is never a connection id (``CONNECTION_ID``; the reader's own
-#: pattern neither), so these names never collide with a connection's.
-APP_PARAMETERS: Final = '_github-app/'
+#: (The GitHub Apps' parameters, ``_github-app/<app id>/key`` and ``…/webhook`` under the connections' path of the App's
+#: scope, are named by shared/engineering_parameters.py, the one builder: ``app_key_parameter``, below. A leading ``_``
+#: is never a connection id, ``CONNECTION_ID``, so they never collide with a connection's.)
 #: What a connection's parameter holds in place of a private key when its key is its App's (``AppReference``).
 APP_REFERENCE: Final = 'app'
 
@@ -163,13 +166,15 @@ Kind = Literal['invalid', 'not_found', 'conflict', 'unavailable']
 
 
 def app_key_parameter(prefix: str, app_id: str) -> str:
-    """The parameter of a deployment's GitHub App's key: ``{"app_id", "slug", "private_key"}``."""
-    return f'{prefix}{APP_PARAMETERS}{app_id}/key'
+    """The parameter of a GitHub App's key, ``{"app_id", "slug", "private_key"}``, in the running scope (the App's:
+    an App belongs to one scope, ``app_tokens.py`` ``app_belongs_to``; a workspace's under its own segment)."""
+    return app_parameter(prefix, app_id, 'key')
 
 
 def app_webhook_parameter(prefix: str, app_id: str) -> str:
-    """The parameter of a deployment's GitHub App's webhook secret, ``{"webhook_secret"}`` (only when it has a hook)."""
-    return f'{prefix}{APP_PARAMETERS}{app_id}/webhook'
+    """The parameter of a GitHub App's webhook secret, ``{"webhook_secret"}`` (only when it has a hook), in the running
+    scope, as ``app_key_parameter``."""
+    return app_parameter(prefix, app_id, 'webhook')
 
 
 class ConnectionRefused(Exception):
@@ -687,14 +692,15 @@ class ConnectionStore:
         if not (self._prefix and self._key_id):
             raise ConnectionRefused('unavailable', 'connections cannot be stored here: the deployment names no '
                                                    'parameter path or key')
-        return f'{self._prefix}{connection_id}'
+        return f'{scoped_prefix(self._prefix)}{connection_id}'
 
     def _token_parameter(self, connection_id: str) -> str:
-        """A fine-grained connection's write token's parameter (7.60.00), beside the connections' path."""
+        """A fine-grained connection's write token's parameter (7.60.00), beside the connections' path, in the
+        request's scope (8.00.00: a workspace's under its own segment, shared/engineering_parameters.py)."""
         if not (self._token_prefix and self._key_id):
             raise ConnectionRefused('unavailable', 'a token connection cannot be stored here: the deployment names no '
                                                    'token path or key')
-        return f'{self._token_prefix}{connection_id}'
+        return f'{scoped_prefix(self._token_prefix)}{connection_id}'
 
     def _put_credential(self, name: str, value: str, connection_id: str) -> None:
         try:

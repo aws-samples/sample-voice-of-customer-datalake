@@ -29,7 +29,8 @@ from shared.test.moto_tables import create_pk_sk_table
 
 ENGINEERING_TABLE: Final = 'voc-engineering'
 ENGINEERING_BUCKET: Final = 'voc-eng-workspace'
-#: The connections' credential path (``/voc/engineering/<connection id>``: it names no workspace, below).
+#: The connections' credential path (``/voc/engineering/<connection id>`` for the deployment's own scope; a workspace's
+#: under ``ws/<ws>/``: shared/engineering_parameters.py).
 PARAMETER_PREFIX: Final = '/voc/engineering/'
 _SEEDED: Final = ('A', 'B', 'deployment')
 _CASE_SIDES: Final = ('A', 'B', UNKNOWN)
@@ -335,6 +336,18 @@ def _seed_workspace_settings(agents: Any, place: Place) -> None:
 DEPLOYMENT: Final = PLACES['deployment']
 
 
+def _seed_kiro_key(agents: Any, place: Place) -> None:
+    """A workspace's own Kiro key's state (8.00.00, W5b: in its own ``WS#{ws}#SETTINGS#engineering``, through the
+    key's own view, shared/engineering_settings_view.py), stored by its admin (naming its word)."""
+    from shared import engineering_kiro_key as kiro_key
+    from shared.engineering_settings_view import settings_view
+
+    with _in(place):
+        view = settings_view(agents)
+        view.put_item(Item={'pk': view.partition, 'sk': kiro_key.KEY_SK, 'set': True, 'last4': 'ws42',
+                            'stored_at': place.time, 'stored_by': f'{place.word} admin'})
+
+
 def _seed_ways_of_working(aggregates: Any) -> None:
     """Each place's admin works AI-driven (a person's own row, the same in every place: a docs publish pushes only
     for them)."""
@@ -493,6 +506,8 @@ def engineering_world(lambda_context: Any) -> Generator[World]:
         for side in _SEEDED:
             with _in(PLACES[side]):
                 _seed(PLACES[side], store)
+        for side in ('A', 'B'):
+            _seed_kiro_key(agents, PLACES[side])
         _seed_deployment_settings(agents)
         _seed_ways_of_working(aggregates)
         yield _engineering_world_of(_caller(agents_handler, lambda_context),
@@ -649,13 +664,6 @@ _RUN_CASES: Final[dict[tuple[str, str], RouteCase]] = {
         literals={'resume': 'a restart mode', 'same': 'a restart base'}),
 }
 
-#: The deployment's scope-free engineering settings (``SETTINGS#engineering``, no workspace in the key): the Kiro API
-#: key (its state row and its one SSM parameter), the Fable switch and the roles' model choices. Inside A the routes
-#: read and write the deployment's own rows, its admin's name and the key's last four shown in A.
-_DEPLOYMENT_SETTINGS_LEAK: Final = (
-    "the engineering settings the {what} routes read and write are the deployment's (SETTINGS#engineering, no "
-    "workspace in the key; shared/engineering_kiro_key.py SETTINGS_PK, engineering/settings.py ROLE_MODELS_KEY): "
-    "inside A they answer and change the deployment's")
 _KIRO: Final = 'agents_engineering_kiro_routes.py'
 _FABLE: Final = 'agents_engineering_judgement_routes.py'
 _REGISTRY: Final = 'agents_engineering_registry_routes.py'
@@ -795,11 +803,4 @@ ENGINEERING_WORLDS: Final[dict[str, Callable[[Any], Any]]] = dict.fromkeys(
 #: The routes whose check 4 (inside A) shows a leak across workspaces, reported and open: test_engineering_cross_
 #: workspace.py runs that check as a strict expected failure, so it fails the day the leak is fixed (drop the entry).
 KNOWN_LEAKS: Final[dict[tuple[str, str], str]] = {
-    (_HANDLER, 'DELETE /agents/engineering/connections/<connection_id>'): (
-        "a connection's credential parameter is named by its id alone (engineering/connectors/connections.py "
-        '``_parameter``: ``{prefix}<connection id>``, no workspace), so A removing its connection deletes a parameter '
-        'that names no workspace, and two workspaces connecting the same id share (and overwrite) one credential'),
-    **dict.fromkeys(((_KIRO, 'GET /agents/engineering/kiro'), (_KIRO, 'PUT /agents/engineering/kiro-key'),
-                     (_KIRO, 'DELETE /agents/engineering/kiro-key'), (_KIRO, 'POST /agents/engineering/kiro/refresh')),
-                    _DEPLOYMENT_SETTINGS_LEAK.format(what='Kiro key')),
 }

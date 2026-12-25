@@ -178,7 +178,7 @@ class TestWhateverTheDeploymentsScope:
 
         assert {row['pk'] for row in _jsonl(files, 'engineering')} <= {row['pk'] for row in engineering_rows_of(WS)}
         not_exported = json.loads(files['manifest.json'])['not_exported']
-        assert {'engineering_connections', 'engineering_routing'} <= set(not_exported)
+        assert {'engineering_connections', 'engineering_routing', 'engineering_kiro_key'} <= set(not_exported)
 
     def test_without_the_engineering_agents_the_export_holds_none(self, world):
         """No voc-engineering in this deployment (the job told no table and no bucket)."""

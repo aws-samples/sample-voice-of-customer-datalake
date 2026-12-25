@@ -58,13 +58,23 @@ def is_kiro(argv: Sequence[str]) -> bool:
     return any(argv[index] == '--adapter' and argv[index + 1] == KIRO for index in range(len(argv) - 1))
 
 
+def key_parameter(env: Mapping[str, str]) -> str:
+    """The Kiro key's parameter in the running scope (8.00.00: the run's; a workspace's own,
+    ``/voc/engineering-kiro/ws/<ws>/api-key``, shared/engineering_parameters.py ``scoped_name``; the deployment's own
+    scope keeps ``KEY_PARAMETER_ENV``'s name): '' when the deployment names none. A workspace with no key stored has
+    none: its launch on Kiro fails reading it, never reads another scope's."""
+    from shared.engineering_parameters import scoped_name
+    return scoped_name(env.get(KEY_PARAMETER_ENV, ''))
+
+
 def harness_for(argv: Sequence[str], role: str, env: Mapping[str, str], model: str = '') -> tuple[str, ...]:
     """The argv a launch of ``role`` runs: its skill's as it is, or (the role on Kiro) the same with ``--adapter kiro``,
-    the pinned kiro-cli, the key's parameter and (7.58.00) ``--kiro-model`` when the launch chose one. Refused when the
-    role is on Kiro without a key parameter, or with an argv that names no adapter."""
+    the pinned kiro-cli, the key's parameter (the run's scope's: ``key_parameter``) and (7.58.00) ``--kiro-model`` when
+    the launch chose one. Refused when the role is on Kiro without a key parameter, or with an argv that names no
+    adapter."""
     if role not in kiro_roles(env.get(HARNESS_ENV)):
         return tuple(argv)
-    parameter = env.get(KEY_PARAMETER_ENV, '')
+    parameter = key_parameter(env)
     if not KEY_PARAMETER_RE.fullmatch(parameter):
         raise RuntimeRefused(f'the {role} runs on Kiro, but this deployment names no Kiro key parameter')
     if '--adapter' not in argv[:-1]:

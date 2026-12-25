@@ -29,7 +29,8 @@ import { grantParameters } from '../utils/parameter-grants';
 import { workspaceAttributeReadStatement } from '../utils/workspace-resolution-grants';
 import { WORKSPACE_ID_PATTERN } from './core-buckets';
 import { createWorkerFunction, grantInvokeByName, workerRole } from '../utils/worker-lambda';
-import { engineeringAgentsEnabled, engineeringParameterPrefix } from './engineering-broker';
+import { WORKSPACE_ID_PATTERN } from './core-buckets';
+import { WORKSPACE_PARAMETERS_SEGMENT, engineeringAgentsEnabled, engineeringParameterPrefix } from './engineering-broker';
 import { grantAppRemovedReads } from './engineering-run-scopes';
 
 /** The Apps' parameters under the connections' path (lambda/engineering/connectors/connections.py APP_PARAMETERS). */
@@ -44,12 +45,19 @@ export function githubAppParameterPrefix(deploymentPrefix: string | undefined): 
   return `${engineeringParameterPrefix(deploymentPrefix)}${GITHUB_APP_PARAMETERS}`;
 }
 
-/** Every App's `leaf` parameter (`…/_github-app/<app id>/key` or `…/webhook`) in `stack`'s account and region. */
-function githubAppParameterArns(stack: cdk.Stack, deploymentPrefix: string | undefined, leaf: 'key' | 'webhook'): string {
-  return stack.formatArn({
-    service: 'ssm', resource: 'parameter', arnFormat: cdk.ArnFormat.SLASH_RESOURCE_NAME,
-    resourceName: `${githubAppParameterPrefix(deploymentPrefix).slice(1)}*/${leaf}`,
-  });
+/**
+ * Every App's `leaf` parameter in `stack`'s account and region: the deployment's own (`…/_github-app/<app id>/<leaf>`)
+ * and, since 8.00.00 (W5b), a workspace's own App's, under the workspace's segment
+ * (`…/engineering/ws/<one workspace id>/_github-app/<app id>/<leaf>`, lambda/shared/engineering_parameters.py), its
+ * id spelled out as every workspace grant spells it (`WORKSPACE_ID_PATTERN`).
+ */
+function githubAppParameterArns(stack: cdk.Stack, deploymentPrefix: string | undefined, leaf: 'key' | 'webhook'): string[] {
+  const connections = engineeringParameterPrefix(deploymentPrefix).slice(1);
+  return [`${connections}${GITHUB_APP_PARAMETERS}*/${leaf}`,
+    `${connections}${WORKSPACE_PARAMETERS_SEGMENT}${WORKSPACE_ID_PATTERN}/${GITHUB_APP_PARAMETERS}*/${leaf}`]
+    .map((resourceName) => stack.formatArn({
+      service: 'ssm', resource: 'parameter', arnFormat: cdk.ArnFormat.SLASH_RESOURCE_NAME, resourceName,
+    }));
 }
 
 /** The token function's name in `uniqueName`'s naming (the same in every stack that reaches it). */
@@ -87,10 +95,11 @@ function appTokensRole(scope: Construct, props: AppTokensProps): iam.Role {
   // Only through SSM, and only for the Apps' keys (SSM puts the parameter's ARN in the context).
   grantParameters(role, props.kmsKey, {
     sid: 'GitHubAppKeys', actions: ['ssm:GetParameter'], keyActions: ['kms:Decrypt'],
-    parameters: [githubAppParameterArns(stack, props.deploymentPrefix, 'key')],
+    parameters: githubAppParameterArns(stack, props.deploymentPrefix, 'key'),
     reason: 'One key parameter per GitHub App an administrator makes at run time (its id known only then), so the read '
-      + 'is scoped to the Apps\' keys (/[<prefix>-]voc/engineering/_github-app/*/key), read-only: never a connection\'s '
-      + 'parameter or an App\'s webhook secret',
+      + 'is scoped to the Apps\' keys (/[<prefix>-]voc/engineering/_github-app/*/key and a workspace\'s own, '
+      + '…/engineering/ws/<one workspace id>/_github-app/*/key), read-only: never a connection\'s parameter or an '
+      + 'App\'s webhook secret',
   });
   grantAppRemovedReads(role, props.agentsTable);
   return role;
@@ -143,12 +152,13 @@ export function createEngineeringAppTokens(scope: Construct, props: AppTokensPro
  */
 function grantGitHubAppWebhookSecrets(role: iam.Role, webhook: lambda.Function, deploymentPrefix: string | undefined): void {
   const secrets = githubAppParameterArns(cdk.Stack.of(role), deploymentPrefix, 'webhook');
-  role.addToPrincipalPolicy(new iam.PolicyStatement({ sid: 'GitHubAppWebhookSecrets', actions: ['ssm:GetParameter'], resources: [secrets] }));
+  role.addToPrincipalPolicy(new iam.PolicyStatement({ sid: 'GitHubAppWebhookSecrets', actions: ['ssm:GetParameter'], resources: secrets }));
   acknowledgeNag(role, [{
     id: 'AwsSolutions-IAM5',
     reason: 'One webhook secret per GitHub App an administrator makes at run time, so the read is scoped to the Apps\' '
-      + 'webhook secrets (/[<prefix>-]voc/engineering/_github-app/*/webhook), read-only: never an App\'s key',
-    findings: [resourceFinding(secrets)],
+      + 'webhook secrets (/[<prefix>-]voc/engineering/_github-app/*/webhook and a workspace\'s own, '
+      + '…/engineering/ws/<one workspace id>/_github-app/*/webhook), read-only: never an App\'s key',
+    findings: secrets.map(resourceFinding),
   }]);
   webhook.addEnvironment('GITHUB_APP_PARAMETER_PREFIX', githubAppParameterPrefix(deploymentPrefix));
 }

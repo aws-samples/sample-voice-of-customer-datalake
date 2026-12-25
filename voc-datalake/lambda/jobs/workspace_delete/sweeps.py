@@ -78,6 +78,7 @@ from shared.dynamo_paging import KEYS_ONLY
 from shared.earliest_date import EARLIEST_DATE_ATTRIBUTE, earliest_date_key, meta_partition, parse_iso_date
 from shared.engagement_config import PARTICIPANTS_TABLE_ENV
 from shared.engineering_agent_runs import CONNECTION_ROW_PREFIX
+from shared.engineering_parameters import app_parameter, credentials_workspace_id, scoped_name, scoped_prefix
 from shared.engineering_scope import DEFAULT_ENGINEERING_SCOPE
 from shared.erasure_jobs import WORKSPACE_LOCK_SK
 from shared.export_jobs import mark_erased
@@ -331,6 +332,9 @@ class Context:
     engineering_agents: Any = None
     engineering_parameter_prefix: str = ''
     engineering_token_prefix: str = ''
+    #: (8.00.00, W5b) The Kiro API key's parameter (``/[<prefix>-]voc/engineering-kiro/api-key``), set only where a role
+    #: runs on Kiro: a workspace's own key, ``…/engineering-kiro/ws/{ws}/api-key``, is deleted with its credentials.
+    engineering_kiro_key_parameter: str = ''
     #: voc-agents itself (W6, 7.617.00, the ``agents_on`` entry): the heartbeat's registry row of the workspace,
     #: ``AGENTS_ON`` / ``WS#{ws}`` (shared/agents_on.py), outside every workspace's keys by design and released only
     #: while it names this workspace. None: not told (counted, nothing done).
@@ -1275,8 +1279,8 @@ CONNECTION_ID: Final = CONNECTION_ID_RE
 APP_ID: Final = GITHUB_NUMBER
 CONNECTION_ROW: Final = CONNECTION_ROW_PREFIX
 APP_ROW: Final = 'GITHUB_APP#'
-#: The GitHub Apps' parameters, under the connections' prefix (connections.py ``APP_PARAMETERS``).
-APP_PARAMETERS: Final = '_github-app/'
+#: (The GitHub Apps' parameters are named by shared/engineering_parameters.py, the one builder of the engineering
+#: credentials' names: ``engineering_parameter_names`` below.)
 #: The inventory kind the entry lists its partitions under (``note``): the fixed ones and each connection's
 #: attestations, which the verify pass reads.
 AGENTS_PARTITIONS_KIND: Final = 'engineering_agents'
@@ -1284,6 +1288,8 @@ AGENTS_PARTITIONS_KIND: Final = 'engineering_agents'
 SSM_DELETE_BATCH: Final = 10
 ENGINEERING_AGENTS_ROWS: Final = 'engineering_agents_rows'
 ENGINEERING_CREDENTIALS: Final = 'engineering_credentials'
+#: (8.00.00, W5b) The first page's row that stands for the workspace's own Kiro key (no row names it).
+KIRO_KEY_STAGE: Final = 'kiro_key'
 AGENTS_NOT_ITS_SCOPE: Final = 'engineering_agents_not_its_scope'
 AGENTS_NOT_DEPLOYED: Final = 'engineering_agents_not_deployed'
 #: The parameter names a scope's row gives that a ``default`` original's row gives too (the paths carry no workspace
@@ -1341,15 +1347,31 @@ def _ids_of(rows: Iterable[Mapping[str, Any]], prefix: str, pattern: re.Pattern[
     return sorted({one for one in ids if pattern.fullmatch(one)})
 
 
-def engineering_parameter_names(ctx: Context, connections: Iterable[str], apps: Iterable[str] = ()) -> list[str]:
-    """The SSM parameters connections' and GitHub Apps' ids name, as the engineering module builds them: a
-    connection's ``{prefix}{id}`` and its write token's ``{token_prefix}{id}``; an App's
-    ``{prefix}_github-app/{id}/key`` and ``…/webhook``. An id of the wrong shape names none."""
-    prefix, tokens = ctx.engineering_parameter_prefix, ctx.engineering_token_prefix
+def engineering_parameter_names(ctx: Context, connections: Iterable[str], apps: Iterable[str] = (), *,
+                                scope: str | None = None) -> list[str]:
+    """The SSM parameters connections' and GitHub Apps' ids name, as the engineering module builds them in ``scope``
+    (default: the deleted workspace's; shared/engineering_parameters.py: under its own segment, ``{prefix}ws/{ws}/``,
+    unless it is the deployment's own engineering scope, whose names are the deployment's): a connection's
+    ``{prefix}{id}`` and its write token's ``{token_prefix}{id}``; an App's ``{prefix}_github-app/{id}/key`` and
+    ``…/webhook``. An id of the wrong shape names none."""
+    ws = ctx.scope.ws if scope is None else scope
+    prefix = scoped_prefix(ctx.engineering_parameter_prefix, ws)
+    tokens = scoped_prefix(ctx.engineering_token_prefix, ws)
     return [*(name for one in connections if CONNECTION_ID.fullmatch(one)
               for name in (f'{prefix}{one}', f'{tokens}{one}')),
-            *(f'{prefix}{APP_PARAMETERS}{one}/{leaf}' for one in apps if APP_ID.fullmatch(one)
+            *(app_parameter(ctx.engineering_parameter_prefix, one, leaf, ws) for one in apps if APP_ID.fullmatch(one)
               for leaf in ('key', 'webhook'))]
+
+
+def own_kiro_key(ctx: Context) -> str:
+    """The deleted workspace's own Kiro API key's parameter (8.00.00, W5b: ``…/engineering-kiro/ws/{ws}/api-key``), or
+    '' when the deployment names no key, the workspace is the deployment's own engineering scope (its key is the
+    deployment's, kept as the shared credentials are) or the delete is M4's discard (which deletes no credential)."""
+    if not ctx.engineering_kiro_key_parameter or is_discard_of_engineering(ctx):
+        return ''
+    if credentials_workspace_id(ctx.scope.ws) is None:
+        return ''
+    return scoped_name(ctx.engineering_kiro_key_parameter, ctx.scope.ws)
 
 
 def _default_originals(ctx: Context) -> list[dict[str, Any]]:
@@ -1380,10 +1402,11 @@ def _default_originals(ctx: Context) -> list[dict[str, Any]]:
 
 def _remember_shared_credentials(ctx: Context) -> int:
     """Read the ``default`` originals' connection and App rows and keep the parameters they name on ``ctx``
-    (``shared_credentials``); how many rows."""
+    (``shared_credentials``: the deployment's own names, ``default``'s); how many rows."""
     rows = _default_originals(ctx)
     ctx.shared_credentials = frozenset(engineering_parameter_names(
-        ctx, _ids_of(rows, CONNECTION_ROW, CONNECTION_ID), _ids_of(rows, APP_ROW, APP_ID)))
+        ctx, _ids_of(rows, CONNECTION_ROW, CONNECTION_ID), _ids_of(rows, APP_ROW, APP_ID),
+        scope=DEFAULT_ENGINEERING_SCOPE))
     return len(rows)
 
 
@@ -1427,7 +1450,9 @@ def _agents_first_page(ctx: Context) -> Batch:
     # job row says the scope's delete looked, whatever it found.
     ctx.counts[ENGINEERING_DEFAULT_ORIGINALS_KEPT] = _remember_shared_credentials(ctx)
     note(ctx, AGENTS_PARTITIONS_KIND, fixed_engineering_agents_partitions(ctx.scope.ws))
-    return Batch([], {_STAGE: 'partitions', 'inv': None, 'todo': [], 'inv_done': False, 'start': None})
+    # (8.00.00, W5b) the workspace's own Kiro key, named by no row: one row of its own on this page, deleted first
+    kiro = [{_STAGE: KIRO_KEY_STAGE}] if own_kiro_key(ctx) else []
+    return Batch(kiro, {_STAGE: 'partitions', 'inv': None, 'todo': [], 'inv_done': False, 'start': None})
 
 
 def _agents_partitions_page(ctx: Context, cursor: Mapping[str, Any]) -> Batch:
@@ -1458,10 +1483,11 @@ def _attestations_of(ctx: Context, partition: str, rows: list[dict[str, Any]]) -
 
 def delete_engineering_parameters(ctx: Context, names: list[str]) -> int:
     """The named parameters deleted, ``SSM_DELETE_BATCH`` a call (one already gone is fine); how many SSM deleted.
-    Every name must be under one of the two configured paths: any other refuses the whole call (``OutOfScopeError``)
-    before anything is sent."""
+    Every name must be under one of the two configured paths, or be the workspace's own Kiro key (``own_kiro_key``):
+    any other refuses the whole call (``OutOfScopeError``) before anything is sent."""
     paths = tuple(path for path in (ctx.engineering_parameter_prefix, ctx.engineering_token_prefix) if path)
-    if not paths or any(not name.startswith(paths) for name in names):
+    kiro = own_kiro_key(ctx)
+    if not paths or any(not name.startswith(paths) and not (kiro and name == kiro) for name in names):
         raise OutOfScopeError("a parameter outside the engineering parameters' paths")
     deleted = 0
     for first in range(0, len(names), SSM_DELETE_BATCH):
@@ -1477,8 +1503,12 @@ def delete_engineering_agents(ctx: Context, batch: Batch) -> int:
     deletes the parameters its connection and App rows name first (``_credentials_of``), so no row goes before the
     credentials it names; but never one a ``default`` original also names (``shared_credential_names``: the
     deployment's, kept and counted, ``ENGINEERING_SHARED_CREDENTIALS_KEPT``), and in M4's discard none at all (every
-    one counted kept: ``is_discard_of_engineering``)."""
+    one counted kept: ``is_discard_of_engineering``). The first page's one ``KIRO_KEY_STAGE`` row deletes the
+    workspace's own Kiro key (``own_kiro_key``), a parameter alone."""
     if not batch.rows:
+        return 0
+    if [row.get(_STAGE) for row in batch.rows] == [KIRO_KEY_STAGE]:
+        ctx.count(ENGINEERING_CREDENTIALS, delete_engineering_parameters(ctx, [own_kiro_key(ctx)]))
         return 0
     if {row.get(_STAGE) for row in batch.rows} != {'partitions'}:
         raise ValueError('an engineering agents page names no stage')

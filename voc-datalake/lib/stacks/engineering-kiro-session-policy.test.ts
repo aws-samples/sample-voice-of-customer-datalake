@@ -8,7 +8,9 @@
  * The evaluator, for what these requests reach (one SSM read, and each action the role is granted): actions and
  * resources as globs, a resource CloudFormation builds (`Fn::Join`) rendered with the test stack's own partition,
  * region and account (any other token as `TOKEN`). A statement with a condition that reaches the request, NotAction or
- * NotResource is refused, not guessed (as retention-policy-evaluation.test.ts refuses what it does not model).
+ * NotResource is refused, not guessed (as retention-policy-evaluation.test.ts refuses what it does not model), but for
+ * the session's `ws` tag (8.00.00, W5b): a request carries it, a `StringEquals` on `aws:PrincipalTag/ws` and the policy
+ * variable in a resource are evaluated with it.
  */
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -32,12 +34,22 @@ const PolicyResourceSchema = z.object({ Properties: z.object({ PolicyDocument: P
 const NATIVE_SESSION_POLICY = PolicyDocumentSchema.parse(JSON.parse(readFileSync(
   join(__dirname, '../../lambda/engineering/runtime/native_session_policy.json'), 'utf8')));
 
-/** One request: an action on one resource's ARN. */
-interface Request { readonly action: string; readonly arn: string }
+/** One request: an action on one resource's ARN, by a session whose `ws` tag is `ws` (the run's scope, launcher.py;
+ *  `default` by default: the deployment's own). */
+interface Request { readonly action: string; readonly arn: string; readonly ws?: string }
 
 const READ_KEY: Request = {
   action: 'ssm:GetParameter', arn: 'arn:aws:ssm:us-east-1:111111111111:parameter/voc/engineering-kiro/api-key',
 };
+const WS_A = 'ws_01JDA7K3M9Q2R5T8V0W4X6Y1A1';
+const WS_B = 'ws_01JDA7K3M9Q2R5T8V0W4X6Y1B2';
+/** (8.00.00, W5b) A workspace's own key (lambda/shared/engineering_parameters.py `scoped_name`). */
+const readWorkspaceKey = (ws: string, session: string): Request => ({
+  action: 'ssm:GetParameter', ws: session,
+  arn: `arn:aws:ssm:us-east-1:111111111111:parameter/voc/engineering-kiro/ws/${ws}/api-key`,
+});
+/** The session tag a statement may name, as a policy variable in a resource or a key in a condition. */
+const WS_TAG = 'aws:PrincipalTag/ws';
 
 /** The test stack's own pseudo parameters (engineering-runtime-fixture.ts `runtimeStack`). */
 const PSEUDO: Readonly<Record<string, string>> = {
@@ -66,15 +78,28 @@ function roleStatements(template: Template, roleId: string): Statement[] {
 }
 
 
-/** Whether `statement` reaches `request`; a condition on one that does is refused (the module docstring). */
+/** Whether `statement` reaches `request`; a condition on one that does is refused (the module docstring), but the
+ *  session's `ws` tag, which the request carries (a `StringEquals` on it, and the policy variable in a resource). */
 function applies(statement: Statement, request: Request): boolean {
+  const ws = request.ws ?? 'default';
   const actions = evaluatedActions(statement);
   if (!actions.some((action) => globMatches(action.toLowerCase(), request.action.toLowerCase()))) return false;
-  if (![statement.Resource].flat().some((element) => globMatches(render(element), request.arn))) return false;
-  if (statement.Condition !== undefined) {
-    throw new Error(`the evaluation does not model ${statement.Sid ?? 'a statement'}'s condition for ${request.action}`);
-  }
+  if (![statement.Resource].flat().some((element) => globMatches(
+    render(element).replaceAll(`\${${WS_TAG}}`, ws), request.arn))) return false;
+  if (statement.Condition !== undefined) return tagConditionHolds(statement, ws, request.action);
   return true;
+}
+
+const TagConditionSchema = z.object({ StringEquals: z.object({ [WS_TAG]: z.union([z.string(), z.array(z.string())]) })
+  .strict() }).strict();
+
+/** A condition on the session's `ws` tag alone holds for `ws`; any other condition is refused, not guessed. */
+function tagConditionHolds(statement: Statement, ws: string, action: string): boolean {
+  const parsed = TagConditionSchema.safeParse(statement.Condition);
+  if (!parsed.success) {
+    throw new Error(`the evaluation does not model ${statement.Sid ?? 'a statement'}'s condition for ${action}`);
+  }
+  return [parsed.data.StringEquals[WS_TAG]].flat().includes(ws);
 }
 
 /** IAM's answer for one policy: allowed by an Allow that applies and no Deny that applies; the Denies' sids. */
@@ -111,7 +136,15 @@ describe('only a Kiro session reads the Kiro key', { timeout: SYNTH_TIMEOUT_MS }
         const request = { action, arn: render(element) };
         return evaluate(NATIVE_SESSION_POLICY.Statement, request).allowed ? [] : [`${statement.Sid ?? '?'} ${action}`];
       })));
-    expect(denied).toStrictEqual(['KiroApiKey ssm:GetParameter']);
+    expect(denied).toStrictEqual(['KiroApiKey ssm:GetParameter', 'KiroApiKeyOwnWorkspace ssm:GetParameter']);
+  });
+
+  it("a workspace's Kiro session reads its own workspace's key alone, never another's or the deployment's (W5b)", () => {
+    const fixer = roleStatements(template(), 'EngineeringAgentFixerRole');
+    expect([sessionMay(fixer, null, readWorkspaceKey(WS_A, WS_A)), sessionMay(fixer, null, readWorkspaceKey(WS_B, WS_A)),
+      sessionMay(fixer, null, { ...READ_KEY, ws: WS_A }), sessionMay(fixer, null, READ_KEY),
+      sessionMay(fixer, NATIVE_SESSION_POLICY.Statement, readWorkspaceKey(WS_A, WS_A))])
+      .toStrictEqual([true, false, false, true, false]);
   });
 
   it('a role not on Kiro reads it in no session, its policy or none', () => {

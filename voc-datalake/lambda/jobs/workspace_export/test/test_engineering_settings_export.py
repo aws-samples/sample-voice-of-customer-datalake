@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import json
 from datetime import UTC, datetime
+from unittest.mock import MagicMock
 
 import pytest
 
@@ -58,6 +59,28 @@ def test_a_hand_over_anywhere_exports_each_setting_row_once(world: World, checks
     assert sorted((row['pk'], row['sk'].split('#')[0]) for row in rows) == sorted([
         (cap, 'HARD_CAP'), (cap, 'LOG'), (cap, 'LOG'), (setup, 'config'), (setup, 'LOG')])
     assert manifest['entities']['agents_workflows']['count'] == 5
+
+
+def test_the_workspaces_kiro_key_rows_are_never_exported(world: World) -> None:
+    """8.00.00 (W5b): a workspace's Kiro key keeps its state, lock and audit in its own engineering settings partition
+    (shared/engineering_settings_view.py); the export takes that partition's hard cap and history only, so not one of
+    them, nor the key's last four, leaves (entities.py NOT_EXPORTED ``engineering_kiro_key``)."""
+    from shared import engineering_kiro_key as kiro_key
+    from shared.engineering_scope import use_scope
+
+    seed(world)
+    save_hard_cap(world.agents, on=True, by='ours', at=AT, workspace=WorkspaceScope(WS))
+    with use_scope(WS):
+        kiro_key.store_key(ssm=MagicMock(name='ssm'), table=world.agents, name=f'/voc/engineering-kiro/ws/{WS}/api-key',
+                           kms_key='alias/aws/ssm', key='ksk_' + 'q' * 40, by='ours', at=AT)
+        listing = kiro_key.listing.begin(world.agents, listing_id='01KDK3Q8Z6W9R4T2Y7V5N3M1BC', by='ours', now=1,
+                                         key_at=AT.isoformat())
+    rows, _manifest = _rows(world)
+    assert sorted(row['sk'].split('#')[0] for row in rows) == ['HARD_CAP', 'LOG']
+    text = json.dumps(rows, default=str)
+    assert 'qqqq' not in text
+    assert listing.id not in text
+    assert 'kiro' not in text.lower()
 
 
 @pytest.mark.parametrize('cursor', [

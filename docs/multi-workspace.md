@@ -314,7 +314,7 @@ the code).
 | `model_quotas`, `image_model_quota` | deployment | the AWS account's Bedrock quotas, cached (decision 10) |
 | `model_check` | deployment | which models the AWS account can call (`lambda/shared/model_check.py`) |
 | `alerts` | deployment | alarms on the deployment's own Lambdas and their recipients |
-| `engineering` (voc-agents, `SETTINGS#engineering`) | workspace | the engineering agents' hard cap per flow's monthly budget (`lambda/engineering/settings.py`; the agents are on unless `-c engineeringAgents=false`); a workspace's `WS#{ws}#SETTINGS#engineering` / `HARD_CAP` behind the projects seam (`lambda/shared/engineering_settings_rows.py`); since 8.00.00 a workspace's agents, runs, connections, skills and knowledge are its own (`WS#{ws}#…`, `CONNECTIONS#{ws}`, `ws/{ws}/`), and so are its hard cap, roles' models (`ROLE_MODELS`) and judgement seats' Fable switch (`JUDGEMENT_FABLE`), the rows a run in the workspace and its routes read (`scope_settings`), a workspace that set none on the code's defaults, never the deployment's; M2's `engineering-settings` step copies the deployment's three rows into default's partition (family `engineering_settings`), their `LOG#` history staying the deployment's; the Kiro key stays the deployment's (a known gap) |
+| `engineering` (voc-agents, `SETTINGS#engineering`) | workspace | the engineering agents' hard cap per flow's monthly budget (`lambda/engineering/settings.py`; the agents are on unless `-c engineeringAgents=false`); a workspace's `WS#{ws}#SETTINGS#engineering` / `HARD_CAP` behind the projects seam (`lambda/shared/engineering_settings_rows.py`); since 8.00.00 a workspace's agents, runs, connections, skills and knowledge are its own (`WS#{ws}#…`, `CONNECTIONS#{ws}`, `ws/{ws}/`), and so are its credentials and Kiro key (`…/ws/{ws}/…` parameters, its key's state in `WS#{ws}#SETTINGS#engineering`, see "Engineering credentials per workspace") and its hard cap, roles' models (`ROLE_MODELS`) and judgement seats' Fable switch (`JUDGEMENT_FABLE`), the rows a run in the workspace and its routes read (`scope_settings`), a workspace that set none on the code's defaults, never the deployment's; M2's `engineering-settings` step copies the deployment's three rows into default's partition (family `engineering_settings`), their `LOG#` history staying the deployment's |
 | `engineering_setup` (voc-agents, `SETTINGS#engineering_setup`) | workspace | the engineering setup guide's progress (`lambda/shared/agents_engineering_setup_routes.py`); a workspace's `WS#{ws}#SETTINGS#engineering_setup` / `config` behind the projects seam |
 
 ### Category access per workspace
@@ -749,9 +749,33 @@ person's deployment access row and the Cognito `admins` shortcut; the member pic
 page per search; the guard misses instance calls, re-exports, `getattr`/`importlib`, rebound names, scopes under other
 names (`store.workspace`, `scope=`) and defaulting wrappers outside `GUARDED`, which need a store scope test; for the
 engineering agents, no writers' fence, no `NotResource` Deny beside `ssm:DeleteParameters`, their voc-agents rows not
-exported, exported transcripts not scanned for secrets, and, inside a workspace, a connection's credential parameter
-named by its id alone and the deployment's Kiro key (`SETTINGS#engineering`; `api/test/engineering_cross_workspace.py`
-`KNOWN_LEAKS`).
+exported, exported transcripts not scanned for secrets, a workspace's Fable switch and roles' model choices not in
+its export (its hard cap is).
+
+**Engineering credentials per workspace (8.00.00, W5b; D8).** Each scope's engineering credentials are its own SSM
+parameters, named by one builder (`lambda/shared/engineering_parameters.py`). The deployment's own engineering scope
+(`default`, or default's id with `-c engineeringWorkspace`) keeps the names of before; any other workspace's sit
+under its own segment of each path:
+
+| Credential | The deployment's own scope | A workspace's |
+|---|---|---|
+| A connection's credential | `/[<prefix>-]voc/engineering/<connection id>` | `/[<prefix>-]voc/engineering/ws/<ws>/<connection id>` |
+| A fine-grained connection's write token | `/[<prefix>-]voc/engineering-token/<connection id>` | `/[<prefix>-]voc/engineering-token/ws/<ws>/<connection id>` |
+| A GitHub App's key / webhook secret | `/[<prefix>-]voc/engineering/_github-app/<app id>/key`, `…/webhook` | `/[<prefix>-]voc/engineering/ws/<ws>/_github-app/<app id>/key`, `…/webhook` |
+| The Kiro API key | `/[<prefix>-]voc/engineering-kiro/api-key` | `/[<prefix>-]voc/engineering-kiro/ws/<ws>/api-key` |
+
+The scope is the request's (the Agents API's middleware) or the run's (the broker's, the runtime's), never a body's.
+There is no fallback: a workspace with no Kiro key, or no credential for a connection id, has none, never the
+deployment's. The Kiro key's state, its models listing's lock and its audit rows are in the workspace's own
+`WS#{ws}#SETTINGS#engineering` (`lambda/shared/engineering_settings_view.py`). The token function
+(`voc-engineering-app-tokens`) runs each action in the engineering scope its request names (`engineering_scope`, the
+Agents API's `scoped_request`; a workspace's issues sign-in, `workspace_id`), and the github_issues
+webhook reads a workspace's App's secret only for a delivery on that workspace's own address. An agent's Kiro session
+reads its own run's scope's key alone (its role's grant names `…/engineering-kiro/ws/${aws:PrincipalTag/ws}/api-key`,
+and the deployment's key only for a session of the deployment's own scope). The hard delete removes every parameter
+the workspace's connection and App rows name under its segment, and its Kiro key; the export holds none of them
+(`NOT_EXPORTED`: `engineering_connections`, `engineering_kiro_key`). No migration: 8.00.00 is the first release
+with workspace engineering credentials.
 
 **Label index** (code comments cite these):
 

@@ -1,7 +1,10 @@
 """The engineering agents' Kiro API key (7.615.00; the models note's section 6, voc-lead's 21:53 ruling): one per
-deployment, 7.53.00's own SSM SecureString (``/[<prefix>-]voc/engineering-kiro/api-key``, under the stack's key), now
-stored from the browser through the agents API (docs/multi-workspace.md decision 19: a credential is an SSM parameter,
-no fixed monthly cost).
+scope, 7.53.00's own SSM SecureString (``/[<prefix>-]voc/engineering-kiro/api-key`` for the deployment's own scope;
+since 8.00.00 a workspace's own, ``/[<prefix>-]voc/engineering-kiro/ws/<ws>/api-key``, shared/engineering_parameters.py
+``scoped_name``, its state, listing lock and audit in the workspace's own settings partition,
+shared/engineering_settings_view.py: no workspace reads, replaces or removes another's key or the deployment's, and a
+workspace with none has none), under the stack's key, now stored from the browser through the agents API
+(docs/multi-workspace.md decision 19: a credential is an SSM parameter, no fixed monthly cost).
 
 - **Write-only from the API:** it stores (``PutParameter``, overwriting) and removes (``DeleteParameter``), and never
   reads the value: the API's role has no ``GetParameter`` on it. Its state, whether a key is set, its last four
@@ -38,6 +41,7 @@ from botocore.exceptions import BotoCoreError, ClientError
 from shared import engineering_kiro_listing as listing
 from shared.audit_rows import put_new_audit_row
 from shared.engineering_settings_rows import setting_partition
+from shared.engineering_settings_view import DEPLOYMENT_AUDIT_PK, SettingsView, as_view
 from shared.logging import logger
 from shared.start_outcome import NOT_STARTED, STARTED, UNDER_WAY
 
@@ -46,11 +50,11 @@ __all__ = [
     'store_key', 'stored_listing',
 ]
 
-#: The deployment's engineering settings partition, beside the roles' models (scope-free, as they are: the key is
-#: the deployment's), from the module that owns the kind.
+#: The deployment's engineering settings partition, beside the roles' models (a workspace's key: its own
+#: ``WS#{ws}#SETTINGS#engineering``, shared/engineering_settings_view.py), from the module that owns the kind.
 SETTINGS_PK: Final = setting_partition('engineering', None)
 KEY_SK: Final = 'KIRO_KEY'
-AUDIT_PK: Final = 'AUDIT#engineering'
+AUDIT_PK: Final = DEPLOYMENT_AUDIT_PK
 #: A key's shape: printable, no whitespace, 16 to 4096 characters (a Kiro key is a long opaque token).
 _KEY: Final = re.compile(r'[!-~]{16,4096}')
 _LAST: Final = 4
@@ -84,8 +88,10 @@ def check_key(value: object) -> str:
 
 
 def read_state(table: Any) -> KeyState:
-    """The key's state row, or an unset key (never stored, nothing removed)."""
-    item = table.get_item(Key={'pk': SETTINGS_PK, 'sk': KEY_SK}, ConsistentRead=True).get('Item') or {}
+    """The key's state row in the running scope (``as_view``: a workspace's own), or an unset key (never stored,
+    nothing removed): a workspace with no row of its own has no key, never the deployment's."""
+    table = as_view(table)
+    item = table.get_item(Key={'pk': table.partition, 'sk': KEY_SK}, ConsistentRead=True).get('Item') or {}
     fields = {name: item.get(name) for name in ('last4', 'stored_at', 'stored_by', 'removed_at', 'removed_by')}
     return KeyState(set=item.get('set') is True, **{name: str(value) for name, value in fields.items() if value})
 
@@ -93,6 +99,7 @@ def read_state(table: Any) -> KeyState:
 def stored_listing(table: Any, *, now: int | None = None) -> dict[str, Any]:
     """The stored key's models listing (shared/engineering_kiro_listing.py ``stored_listing``): ``{listed_at, models,
     unread, under_way}``, none listed when there is none, or none of the key stored now."""
+    table = as_view(table)
     state = read_state(table)
     return listing.stored_listing(table, now=int(time.time()) if now is None else now,
                                   key_at=state.stored_at if state.set else None)
@@ -121,6 +128,7 @@ def ask_listing(table: Any, *, kind: str, by: str, at: datetime, start: Callable
     ``under_way``, ``failed``, ``unknown``: who, when). A start refused, or never sent, gives the lock back; one whose
     outcome is not known keeps it (its listing may run), until it ends or its cap. ``{status, reason?}``; never raises
     for a listing under way or a start that failed (the caller says it), only for a table out of reach."""
+    table = as_view(table)
     row_id = audit_id or _token.token_hex(4)
     state = read_state(table)
     if not state.set or not state.stored_at:
@@ -153,6 +161,7 @@ def store_key(*, ssm: Any, table: Any, name: str, kms_key: str, key: str, by: st
     """Store ``key`` (checked by ``check_key``): its audit row first (``kiro_key.set``, or ``kiro_key.replace`` over a
     stored key), then the parameter (a SecureString under ``kms_key``, overwritten), then its state row; a failed store
     writes its ``failed`` row and raises, the state row untouched."""
+    table = as_view(table)
     kind = 'kiro_key.replace' if read_state(table).set else 'kiro_key.set'
     last4 = key[-_LAST:]
     row_id = audit_id or _token.token_hex(4)
@@ -163,7 +172,7 @@ def store_key(*, ssm: Any, table: Any, name: str, kms_key: str, key: str, by: st
         _audit(table, kind, 'failed', by=by, at=at, row_id=row_id, last4=last4, error=error)
         raise
     state = KeyState(set=True, last4=last4, stored_at=at.isoformat(), stored_by=by)
-    _recorded(table, {'pk': SETTINGS_PK, 'sk': KEY_SK, 'set': True, 'last4': last4, 'stored_at': state.stored_at,
+    _recorded(table, {'pk': table.partition, 'sk': KEY_SK, 'set': True, 'last4': last4, 'stored_at': state.stored_at,
                       'stored_by': by}, kind, 'stored_unrecorded', by=by, at=at, row_id=row_id, last4=last4)
     logger.info('engineering: the Kiro key stored', extra={'kind': kind, 'last4': last4})
     return state
@@ -173,6 +182,7 @@ def remove_key(*, ssm: Any, table: Any, name: str, by: str, at: datetime, audit_
     """Remove the key: its audit row first (``kiro_key.remove``), then the parameter (one already gone is no error),
     then its state row; its listing is no longer shown, and one under way keeps its lock (``stored_listing``,
     engineering_kiro_listing.py ``begin``). A failed removal writes its ``failed`` row and raises."""
+    table = as_view(table)
     row_id = audit_id or _token.token_hex(4)
     last4 = read_state(table).last4
     _audit(table, 'kiro_key.remove', 'requested', by=by, at=at, row_id=row_id, last4=last4)
@@ -183,7 +193,7 @@ def remove_key(*, ssm: Any, table: Any, name: str, by: str, at: datetime, audit_
             _audit(table, 'kiro_key.remove', 'failed', by=by, at=at, row_id=row_id, last4=last4, error=error)
             raise
     state = KeyState(set=False, removed_at=at.isoformat(), removed_by=by)
-    _recorded(table, {'pk': SETTINGS_PK, 'sk': KEY_SK, 'set': False, 'removed_at': state.removed_at,
+    _recorded(table, {'pk': table.partition, 'sk': KEY_SK, 'set': False, 'removed_at': state.removed_at,
                       'removed_by': by}, 'kiro_key.remove', 'removed_unrecorded', by=by, at=at, row_id=row_id,
               last4=last4)
     # The listing is left as it is, its lock included (7.615.00's commit review): one under way keeps holding the lock
@@ -201,13 +211,13 @@ class KeyUnrecorded(RuntimeError):
         self.done = done
 
 
-def _put_state(table: Any, item: dict[str, Any]) -> None:
+def _put_state(table: SettingsView, item: dict[str, Any]) -> None:
     """The key's state row, as ``GET`` answers it."""
     table.put_item(Item=item)
 
 
-def _recorded(table: Any, item: dict[str, Any], kind: str, unrecorded: str, *, by: str, at: datetime, row_id: str,
-              last4: str | None) -> None:
+def _recorded(table: SettingsView, item: dict[str, Any], kind: str, unrecorded: str, *, by: str, at: datetime,
+              row_id: str, last4: str | None) -> None:
     """The state row after a change that went through; if it fails, its ``unrecorded`` audit row (written when the
     table takes it) and ``KeyUnrecorded``, so nobody is told the change failed."""
     try:
@@ -232,10 +242,11 @@ def _put_parameter(ssm: Any, name: str, kms_key: str, key: str) -> None:
     ssm.put_parameter(Name=name, Value=key, Type='SecureString', KeyId=kms_key, Overwrite=True, Tier='Standard')
 
 
-def _audit(table: Any, kind: str, status: str, *, by: str, at: datetime, row_id: str, last4: str | None,
+def _audit(table: SettingsView, kind: str, status: str, *, by: str, at: datetime, row_id: str, last4: str | None,
            error: Exception | None = None) -> None:
-    """One create-only ``AUDIT#engineering`` row: who, when, what and how it went, the last four at most."""
-    item: dict[str, Any] = {'pk': AUDIT_PK, 'sk': f'{at.isoformat()}#{row_id}#{status}', 'kind': kind,
+    """One create-only audit row (the deployment's ``AUDIT#engineering``, or in a workspace its own settings
+    partition: ``SettingsView.audit_key``): who, when, what and how it went, the last four at most."""
+    item: dict[str, Any] = {**table.audit_key(f'{at.isoformat()}#{row_id}#{status}'), 'kind': kind,
                             'status': status, 'actor': by, 'at': at.isoformat()}
     if last4:
         item['last4'] = last4

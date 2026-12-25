@@ -31,12 +31,12 @@ from typing import Any, Final
 from botocore.exceptions import ClientError
 
 from shared.aws import is_conditional_check_failure
-from shared.engineering_settings_rows import setting_partition
+from shared.engineering_settings_view import SettingsView, as_view
 
 __all__ = ['CAP_SECONDS', 'LISTING_PK', 'ListingUnderWay', 'begin', 'release', 'stored_listing']
 
-#: The deployment's engineering settings partition (the key's own row's, engineering_kiro_key.py) and the lock's key.
-SETTINGS_PK: Final = setting_partition('engineering', None)
+#: The lock's key, in the scope's engineering settings partition (the key's own row's, engineering_kiro_key.py; a
+#: workspace's in its own, 8.00.00: shared/engineering_settings_view.py).
 MODELS_SK: Final = 'KIRO_MODELS'
 #: The results' partition: one row per listing, its id the sort key (the runtime's PutItem is held to it).
 LISTING_PK: Final = 'KIRO_LISTING#engineering'
@@ -58,13 +58,16 @@ class Begun:
 
 
 def _lock(table: Any) -> dict[str, Any]:
-    return table.get_item(Key={'pk': SETTINGS_PK, 'sk': MODELS_SK}, ConsistentRead=True).get('Item') or {}
+    table = as_view(table)
+    return table.get_item(Key={'pk': table.partition, 'sk': MODELS_SK}, ConsistentRead=True).get('Item') or {}
 
 
-def _result(table: Any, listing_id: object) -> dict[str, Any] | None:
+def _result(table: SettingsView, listing_id: object) -> dict[str, Any] | None:
+    """A listing's result row, by the id the scope's own lock names (a listing id is unique: the results share one
+    partition, which the runtime's one write grant is held to)."""
     if not isinstance(listing_id, str) or not listing_id:
         return None
-    return table.get_item(Key={'pk': LISTING_PK, 'sk': listing_id}, ConsistentRead=True).get('Item')
+    return table.raw.get_item(Key={'pk': LISTING_PK, 'sk': listing_id}, ConsistentRead=True).get('Item')
 
 
 def _map(item: Mapping[str, Any], name: str) -> dict[str, Any] | None:
@@ -79,7 +82,8 @@ def _started_at(listing: Mapping[str, Any]) -> int:
 
 def begin(table: Any, *, listing_id: str, by: str, now: int, key_at: str) -> Begun:
     """Take the lock for a new listing ``listing_id`` of the key stored at ``key_at`` (the module docstring), or
-    ``ListingUnderWay``."""
+    ``ListingUnderWay``; the running scope's lock (``as_view``)."""
+    table = as_view(table)
     item = _lock(table)
     listing, done = _map(item, 'listing'), _map(item, 'done')
     condition, values = 'attribute_not_exists(listing)', {}
@@ -90,7 +94,7 @@ def begin(table: Any, *, listing_id: str, by: str, now: int, key_at: str) -> Beg
         if ended:
             done = {'id': listing['id'], 'key_at': listing.get('key_at')}
         condition, values = 'listing.id = :seen', {':seen': listing['id']}
-    new: dict[str, Any] = {'pk': SETTINGS_PK, 'sk': MODELS_SK,
+    new: dict[str, Any] = {'pk': table.partition, 'sk': MODELS_SK,
                            'listing': {'id': listing_id, 'started_at': now, 'by': by, 'key_at': key_at}}
     if done:
         new['done'] = done
@@ -107,7 +111,8 @@ def begin(table: Any, *, listing_id: str, by: str, now: int, key_at: str) -> Beg
 def release(table: Any, begun: Begun) -> None:
     """Give back a lock whose listing never started (the start refused or out of reach): the row as it was before,
     unless another listing has taken it since."""
-    item: dict[str, Any] = {'pk': SETTINGS_PK, 'sk': MODELS_SK}
+    table = as_view(table)
+    item: dict[str, Any] = {'pk': table.partition, 'sk': MODELS_SK}
     if begun.done:
         item['done'] = begun.done
     try:
@@ -121,6 +126,7 @@ def release(table: Any, begun: Begun) -> None:
 def stored_listing(table: Any, *, now: int, key_at: str | None) -> dict[str, Any]:
     """``{listed_at, models, unread, under_way}``: the newest ended listing the lock names (its own, else ``done``),
     and only one of the key stored now (``key_at``, the key's ``stored_at``); none listed otherwise."""
+    table = as_view(table)
     item = _lock(table)
     listing, done = _map(item, 'listing'), _map(item, 'done')
     own = _result(table, listing['id']) if listing else None

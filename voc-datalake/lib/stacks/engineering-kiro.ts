@@ -5,7 +5,10 @@
  * - `-c engineeringHarness`: `native` (the default: every agent on its skill's own adapter, the Bedrock Converse
  *   loop), `kiro` (every launchable role), or `kiro:<role>,<role>` (only those). The runtime gets it as
  *   ENGINEERING_HARNESS (lambda/engineering/runtime/harness_switch.py reads the same three shapes) and readiness too.
- * - The key: ONE SecureString, `/[<prefix>-]voc/engineering-kiro/api-key`, stored by an operator until 7.615.00 and
+ * - The key: ONE SecureString per scope, `/[<prefix>-]voc/engineering-kiro/api-key` for the deployment's own and (8.00.00,
+ *   W5b) `/[<prefix>-]voc/engineering-kiro/ws/<workspace id>/api-key` for a workspace's (lambda/shared/
+ *   engineering_parameters.py `scoped_name`; an agent session reads its own scope's alone, by its `ws` tag), stored by an
+ *   operator until 7.615.00 and
  *   since then by the agents API (below); no stack writes it. Since 7.58.00 on a path of its own, beside the connections' and outside them: under
  *   `/[<prefix>-]voc/engineering/` (7.53.00 to 7.57.00) the broker and the checkout
  *   cache's writer could read it and the Agents API could put or delete it, through their grants on every connection's
@@ -23,6 +26,10 @@ import * as cdk from 'aws-cdk-lib';
 import * as iam from 'aws-cdk-lib/aws-iam';
 import type * as kms from 'aws-cdk-lib/aws-kms';
 import type { Construct } from 'constructs';
+
+import { DEFAULT_ENGINEERING_SCOPE, engineeringScopeOf } from '../utils/engineering-workspace';
+import { WORKSPACE_ID_PATTERN } from './core-buckets';
+import { WORKSPACE_PARAMETERS_SEGMENT } from './engineering-broker';
 
 /** `-c engineeringHarness`. */
 const HARNESS_CONTEXT = 'engineeringHarness';
@@ -83,29 +90,30 @@ const KIRO_KEY_WRITES_POLICY_ID = 'AgentsApiKiroKeyWrites';
 
 /**
  * The agents API's writes of the key (7.615.00, shared/engineering_kiro_key.py): `ssm:PutParameter` and
- * `ssm:DeleteParameter` on exactly the key's parameter, and `kms:Encrypt` and `kms:GenerateDataKey` of the stack's key
- * through SSM for that parameter alone; never `ssm:GetParameter`. In a managed policy of its own, attached by the role
+ * `ssm:DeleteParameter` on exactly the key's parameter and (8.00.00, W5b) a workspace's own
+ * (`…/engineering-kiro/ws/<one workspace id>/api-key`, lambda/shared/engineering_parameters.py `scoped_name`: the code
+ * names the request's workspace's alone), and `kms:Encrypt` and `kms:GenerateDataKey` of the stack's key through SSM
+ * for those parameters alone; never `ssm:GetParameter`. In a managed policy of its own, attached by the role
  * (its inline policy is at IAM's size: a statement more splits it into an overflow policy), made in `policyStack`,
  * VocCoreStack since 8.00.00 (api-core-policies.ts: VocApiStack is at its resource ceiling). The function's environment.
  */
 export function grantKiroKeyWrites(role: iam.IRole, kmsKey: kms.IKey, parameterPrefix: string,
   policyStack: cdk.Stack): Record<string, string> {
-  const parameterArn = kiroKeyParameterArn(policyStack, parameterPrefix);
+  const parameterArns = [kiroKeyParameterArn(policyStack, parameterPrefix),
+    workspaceKiroKeyParameterArn(policyStack, parameterPrefix, WORKSPACE_ID_PATTERN)];
   const policy = new iam.ManagedPolicy(policyStack, KIRO_KEY_WRITES_POLICY_ID, {
     description: 'The engineering agents\' Kiro API key: stored and removed from the app, never read back',
   });
   policy.addStatements(new iam.PolicyStatement({
-    sid: 'KiroApiKeyWrites', actions: ['ssm:PutParameter', 'ssm:DeleteParameter'], resources: [parameterArn],
+    sid: 'KiroApiKeyWrites', actions: ['ssm:PutParameter', 'ssm:DeleteParameter'], resources: parameterArns,
   }));
   policy.addStatements(new iam.PolicyStatement({
     sid: 'KiroApiKeyWritesKey',
     actions: ['kms:Encrypt', 'kms:GenerateDataKey'],
     resources: [kmsKey.keyArn],
     conditions: {
-      StringEquals: {
-        'kms:ViaService': `ssm.${policyStack.region}.amazonaws.com`,
-        'kms:EncryptionContext:PARAMETER_ARN': parameterArn,
-      },
+      StringEquals: { 'kms:ViaService': `ssm.${policyStack.region}.amazonaws.com` },
+      StringLike: { 'kms:EncryptionContext:PARAMETER_ARN': parameterArns },
     },
   }));
   role.addManagedPolicy(policy);
@@ -120,36 +128,82 @@ function kiroKeyParameterArn(stack: cdk.Stack, parameterPrefix: string): string 
   });
 }
 
-/** An agent role that runs on Kiro: the key read (exactly its parameter) and decrypted through SSM for it alone. */
-function grantKiroKey(role: iam.Role, kmsKey: kms.IKey, parameterArn: string): void {
-  role.addToPolicy(new iam.PolicyStatement({ sid: 'KiroApiKey', actions: ['ssm:GetParameter'], resources: [parameterArn] }));
+/**
+ * (8.00.00, W5b) A workspace's own key's parameter name (`…/engineering-kiro/ws/<workspace>/api-key`, `workspace` an
+ * id, the id pattern or a policy variable): its last segment under the workspace's segment, as
+ * lambda/shared/engineering_parameters.py `scoped_name` builds it.
+ */
+export function workspaceKiroKeyParameterName(parameterPrefix: string, workspace: string): string {
+  const name = kiroKeyParameterName(parameterPrefix);
+  const at = name.lastIndexOf('/') + 1;
+  return `${name.slice(0, at)}${WORKSPACE_PARAMETERS_SEGMENT}${workspace}/${name.slice(at)}`;
+}
+
+function workspaceKiroKeyParameterArn(stack: cdk.Stack, parameterPrefix: string, workspace: string): string {
+  return stack.formatArn({
+    service: 'ssm', resource: 'parameter', arnFormat: cdk.ArnFormat.SLASH_RESOURCE_NAME,
+    resourceName: workspaceKiroKeyParameterName(parameterPrefix, workspace).slice(1),
+  });
+}
+
+/**
+ * An agent role that runs on Kiro: the key read and decrypted through SSM for it alone, held to the agent's own
+ * scope by its session's `ws` tag (the run's scope, lambda/engineering/runtime/launcher.py): the deployment's key for a
+ * session of the deployment's own scope (`deploymentScopes`), and (8.00.00, W5b) a workspace's session its own
+ * workspace's key alone (`…/engineering-kiro/ws/${aws:PrincipalTag/ws}/api-key`), never another's.
+ */
+function grantKiroKey(role: iam.Role, kmsKey: kms.IKey, parameterArns: KiroKeyArns): void {
+  const viaSsm = { 'kms:ViaService': `ssm.${cdk.Stack.of(role).region}.amazonaws.com` };
+  const ownScope = { 'aws:PrincipalTag/ws': parameterArns.deploymentScopes };
+  role.addToPolicy(new iam.PolicyStatement({
+    sid: 'KiroApiKey', actions: ['ssm:GetParameter'], resources: [parameterArns.deployment],
+    conditions: { StringEquals: ownScope },
+  }));
   role.addToPolicy(new iam.PolicyStatement({
     sid: 'KiroApiKeyDecrypt',
     actions: ['kms:Decrypt'],
     resources: [kmsKey.keyArn],
-    conditions: {
-      StringEquals: {
-        'kms:ViaService': `ssm.${cdk.Stack.of(role).region}.amazonaws.com`,
-        'kms:EncryptionContext:PARAMETER_ARN': parameterArn,
-      },
-    },
+    conditions: { StringEquals: { ...viaSsm, 'kms:EncryptionContext:PARAMETER_ARN': parameterArns.deployment, ...ownScope } },
   }));
+  role.addToPolicy(new iam.PolicyStatement({
+    sid: 'KiroApiKeyOwnWorkspace', actions: ['ssm:GetParameter'], resources: [parameterArns.ownWorkspace],
+  }));
+  role.addToPolicy(new iam.PolicyStatement({
+    sid: 'KiroApiKeyOwnWorkspaceDecrypt',
+    actions: ['kms:Decrypt'],
+    resources: [kmsKey.keyArn],
+    conditions: { StringEquals: { ...viaSsm, 'kms:EncryptionContext:PARAMETER_ARN': parameterArns.ownWorkspace } },
+  }));
+}
+
+/** The key's ARNs an agent role is granted: the deployment's (for its own scope's sessions) and its own workspace's. */
+interface KiroKeyArns {
+  deployment: string;
+  /** The session tag values of the deployment's own scope: `default`, and the flag's id with -c engineeringWorkspace. */
+  deploymentScopes: string[];
+  ownWorkspace: string;
 }
 
 /**
  * The runtime's side (engineering-runtime.ts): each agent role on Kiro granted the key (`grantKiroKey`), and the
  * environment the runtime and the start function take: ENGINEERING_HARNESS (lambda/engineering/runtime/harness_switch.py)
- * and, with a role on Kiro, ENGINEERING_KIRO_KEY_PARAMETER. `parameterPrefix` is the connections' path.
+ * and, with a role on Kiro, ENGINEERING_KIRO_KEY_PARAMETER (the deployment's name: the runtime names a workspace's run's
+ * own, harness_switch.py `key_parameter`). `parameterPrefix` is the connections' path.
  */
 export function wireKiroHarness(
   scope: Construct, agentRoles: ReadonlyMap<string, iam.Role>, kmsKey: kms.IKey, parameterPrefix: string,
 ): Record<string, string> {
   const harness = engineeringHarness(scope, [...agentRoles.keys()]);
   if (harness.kiroRoles.length === 0) return { ENGINEERING_HARNESS: harness.value };
-  const parameterArn = kiroKeyParameterArn(cdk.Stack.of(scope), parameterPrefix);
+  const stack = cdk.Stack.of(scope);
+  const arns: KiroKeyArns = {
+    deployment: kiroKeyParameterArn(stack, parameterPrefix),
+    deploymentScopes: [...new Set([DEFAULT_ENGINEERING_SCOPE, engineeringScopeOf(scope)])],
+    ownWorkspace: workspaceKiroKeyParameterArn(stack, parameterPrefix, '${aws:PrincipalTag/ws}'),
+  };
   for (const role of harness.kiroRoles) {
     const agentRole = agentRoles.get(role);
-    if (agentRole) grantKiroKey(agentRole, kmsKey, parameterArn);
+    if (agentRole) grantKiroKey(agentRole, kmsKey, arns);
   }
   return { ENGINEERING_HARNESS: harness.value, ENGINEERING_KIRO_KEY_PARAMETER: kiroKeyParameterName(parameterPrefix) };
 }

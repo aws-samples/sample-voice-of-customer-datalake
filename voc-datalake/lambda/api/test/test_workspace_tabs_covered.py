@@ -21,8 +21,8 @@ import json
 
 from cross_workspace_switch_on_tables import BY_DESIGN_SWITCHED, NOT_BUILT, NOT_YET_SWITCHED
 from cross_workspace_worlds import CASES
-from test_cross_workspace_routes import BY_DESIGN
 from engineering_cross_workspace import ENGINEERING_CASES
+from test_cross_workspace_routes import BY_DESIGN
 from test_cross_workspace_switch_on import SWITCHED_CASES  # item 1's, the dict alone: its tests are not collected twice
 
 from shared.test.repo_paths import repo_root
