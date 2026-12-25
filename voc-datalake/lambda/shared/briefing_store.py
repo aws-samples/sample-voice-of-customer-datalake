@@ -10,6 +10,10 @@ Keys (docs/briefing.md):
   with identical category + source access), built once per group per day.
 - ``BRIEFSUB`` / ``USER#{sub}`` — the subscriber index the dispatcher reads; only
   users with the scheduled brief ON have a row, so an idle deployment reads nothing.
+- ``BRIEFINDEX`` / ``BRIEF#{sub}`` and ``BRIEFINDEX`` / ``BRIEFORG#{scope_hash}`` (8.00.00) — the registry of the
+  deployment's brief partitions: the worker puts a partition's row before each write of cards there
+  (``register_partition``), so an erasure finds every brief that quotes a review by Query, never a Scan
+  (jobs/retention/briefs.py; docs/briefing.md "Erasure"). A workspace needs none: its briefs are one partition.
 
 Those are the deployment's rows (a request that names no workspace, a deployment before its migration). A workspace's
 brief is its own (8.00.00, 3h-S10): one partition, ``WS#{ws}#BRIEF`` (``brief_partition``), holding its members'
@@ -49,6 +53,8 @@ BRIEF_PK_PREFIX: Final = 'BRIEF#'
 ORG_PK_PREFIX: Final = 'BRIEFORG#'
 SUBSCRIBERS_PK: Final = 'BRIEFSUB'
 SUBSCRIBER_SK_PREFIX: Final = 'USER#'
+#: The registry of the deployment's brief partitions (module docstring): its sort key is the partition's own key.
+INDEX_PK: Final = 'BRIEFINDEX'
 #: A workspace's one brief partition (``WS#{ws}#BRIEF``) and the sort-key prefixes of its four kinds of row.
 WORKSPACE_PART: Final = 'BRIEF'
 READER_SK_PREFIX: Final = 'USER#'
@@ -91,6 +97,24 @@ def org_key(scope_hash: str, day: str, *, workspace: WorkspaceScope | None) -> d
     if workspace is None:
         return {'pk': f'{ORG_PK_PREFIX}{scope_hash}', 'sk': day}
     return {'pk': brief_partition(workspace), 'sk': f'{ORG_SK_PREFIX}{scope_hash}#{day}'}
+
+
+def register_partition(aggregates_table: Any, key: Mapping[str, Any], *, workspace: WorkspaceScope | None) -> None:
+    """Record the partition of a brief row about to hold cards (``key``: a ``brief_key`` or ``org_key``) in the
+    deployment's registry, ``BRIEFINDEX`` / ``{pk}``; nothing in a workspace, whose briefs are one partition already.
+    Called before the row's write, so no brief that quotes a review is ever missing from the registry."""
+    if workspace is not None:
+        return
+    partition = str(key['pk'])
+    if not partition.startswith((BRIEF_PK_PREFIX, ORG_PK_PREFIX)):
+        raise ValueError('only a brief partition is registered')
+    aggregates_table.put_item(Item={'pk': INDEX_PK, 'sk': partition})
+
+
+def trending_title(label: str, current: object) -> str:
+    """A trending topic card's code-written title (briefing/providers.py ``trending_cards``); an erasure puts it back
+    when the model's words for the card may hold an erased quote (jobs/retention/briefs.py)."""
+    return f'{label} is trending: {current} reviews this week'
 
 
 def subscriber_key(sub: str, *, workspace: WorkspaceScope | None) -> dict[str, str]:
