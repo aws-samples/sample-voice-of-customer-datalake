@@ -42,9 +42,9 @@
  * not the CDK CLI (`npx ts-node bin/…`, the unit tests, the audit's synth), as when an assembly synthesized that
  * way is deployed later (`cdk deploy --app cdk.out`); not given, such a run builds the switch off.
  *
- * The deployment's other shared stores (people, a Promote, the automations) are not split by it
- * (project_request_scope.py `SHARED_STORES_SPLIT`): a write to them from any workspace, default included, stays
- * refused.
+ * The deployment's other shared stores (people, a Promote, the automations, the brief) are split per workspace on
+ * every deployment since 8.00.00, whatever this switch says (lambda/shared/project_request_scope.py): a request that
+ * names a workspace reads and writes that workspace's rows, one that names none the deployment's.
  */
 import { rmSync } from 'node:fs';
 import { join } from 'node:path';
