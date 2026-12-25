@@ -16,6 +16,7 @@ import type { IConstruct } from 'constructs';
 import { discardWorkspaceOf } from '../utils/discard-workspace';
 import { WORKSPACE_DATA_PREFIX, WORKSPACE_ID_PATTERN } from './core-buckets';
 import { engineeringAgentsEnabled, engineeringParameterPrefix, engineeringTokenParameterPrefix } from './engineering-broker';
+import { RUN_SCOPES_PARTITION, RUN_SCOPE_PARTITIONS } from './engineering-run-scopes';
 
 /** voc-engineering (3g3-c part 3, the `engineering` sweep): every partition of `workspace` (a workspace id, or the
  * any-one-id pattern the grants name). The table also holds the deployment's `default` scope and every other
@@ -41,6 +42,11 @@ export function engineeringAgentPartitionsOf(workspace: string): string[] {
 /** voc-agents: the deployment's own connections (`CONNECTIONS#default`), which the `engineering_agents` sweep reads,
  * keys only and never deletes, to keep the parameters they name too. */
 export const DEFAULT_ENGINEERING_CONNECTIONS = 'CONNECTIONS#default';
+
+/** voc-engineering (8.00.00): the runs' routing rows, keyed by no workspace (engineering-run-scopes.ts), whose deleted
+ * workspace's rows the `engineering` sweep deletes, each only while it names that workspace
+ * (lambda/jobs/workspace_delete/engineering_routing.py). */
+export const ENGINEERING_ROUTING_PARTITIONS = [RUN_SCOPE_PARTITIONS, RUN_SCOPES_PARTITION] as const;
 
 /** The engineering agents' table and bucket, the workspace segment the grants name and the engineering parameters'
  * paths, given with the engineering agents (the `engineering` and `engineeringAgents` grants, and the export's

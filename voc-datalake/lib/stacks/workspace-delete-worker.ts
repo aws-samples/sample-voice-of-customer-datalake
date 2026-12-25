@@ -49,8 +49,8 @@ import { workspaceParameterEnv } from '../utils/workspace-secrets';
 import { WORKSPACE_ID_PATTERN, WORKSPACE_OBJECTS_PREFIX } from './core-buckets';
 import { S3_IMPORT_BUCKET_ENV } from './ingestion-stack';
 import {
-  DEFAULT_ENGINEERING_CONNECTIONS, engineeringAgentPartitionsOf, engineeringObjectsOf, engineeringPartitionsOf,
-  type WorkspaceDeleteEngineering,
+  DEFAULT_ENGINEERING_CONNECTIONS, ENGINEERING_ROUTING_PARTITIONS, engineeringAgentPartitionsOf, engineeringObjectsOf,
+  engineeringPartitionsOf, type WorkspaceDeleteEngineering,
 } from './workspace-delete-engineering';
 
 /** Path-style handler: the bundle keeps `jobs/workspace_delete/` with `shared/` beside `jobs/`. */
@@ -404,6 +404,10 @@ function grantEngineering(role: iam.Role, { table, bucket, workspace }: Workspac
   const objects = engineeringObjectsOf(workspace);
   sweep(role, [table], partitions, []);
   deferKeysOnlyRead(role, 'dynamodb:Scan', table, partitions);
+  // (8.00.00) The deleted workspace's runs' routing rows, keyed by no workspace (lambda/jobs/workspace_delete/
+  // engineering_routing.py): DeleteItem alone, each conditional in the code on the row naming the workspace.
+  role.addToPolicy(new iam.PolicyStatement({ actions: ['dynamodb:DeleteItem'], resources: [table.tableArn],
+    conditions: keys([...ENGINEERING_ROUTING_PARTITIONS]) }));
   grantWorkspaceObjectVersions(role, bucket, objects);
   acknowledgeNag(role, [{
     id: 'AwsSolutions-IAM5',

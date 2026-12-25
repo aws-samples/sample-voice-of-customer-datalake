@@ -490,6 +490,9 @@ function expectEveryWorkspacesEngineeringRows(reaching: ReturnType<typeof engine
   expect(sorted(reaching.filter((s) => s.actions.some((action) => action.startsWith('dynamodb:'))))).toStrictEqual(sorted([
     { actions: ['dynamodb:BatchWriteItem'], paths: [], condition: keys([`WS#${ONE}#*`]) },
     { actions: ['dynamodb:Scan'], paths: [], condition: keysOnly([`WS#${ONE}#*`]) },
+    // (8.00.00) its runs' routing rows, keyed by no workspace: DeleteItem alone, the code's condition holds each to
+    // the deleted workspace (lambda/jobs/workspace_delete/engineering_routing.py)
+    { actions: ['dynamodb:DeleteItem'], paths: [], condition: keys(['RUN_SCOPE#*', 'RUN_SCOPES']) },
   ]));
 }
 

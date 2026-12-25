@@ -664,7 +664,9 @@ describe('the engineering scope\'s deletes (3g3-c part 3)', () => {
       .filter((grant) => grant.actions.some((action) => DYNAMO_DELETE.test(action)))
       .map((grant) => [grant.role, grant.managed, grant.actions, scopeOf(grant)]))
       .toStrictEqual([['TestProcessing/WorkspaceDeleteWorkerDeleteRole', false, ['dynamodb:BatchWriteItem'],
-        [`WS#${ONE_WORKSPACE}#*`]]]);
+        [`WS#${ONE_WORKSPACE}#*`]],
+      // (8.00.00) its runs' routing rows (engineering_routing.py: each only while it names the deleted workspace)
+      ['TestProcessing/WorkspaceDeleteWorkerDeleteRole', false, ['dynamodb:DeleteItem'], ['RUN_SCOPE#*', 'RUN_SCOPES']]]);
   });
 
   it('the workspace delete deletes objects in voc-eng-workspace only under one workspace id\'s folder, inline', () => {

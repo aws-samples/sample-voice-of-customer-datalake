@@ -61,6 +61,7 @@ from typing import Any, Final
 
 from botocore.exceptions import ClientError
 
+from jobs.workspace_delete.engineering_routing import delete_routing, run_ids
 from jobs.workspace_export.pages import TABLE_KEY, items, key, last_key, start
 from shared import agents_on, erased_items, plans_store
 from shared import email_intake_settings as inbox
@@ -318,6 +319,9 @@ class Context:
     #: agents (the job is told neither table nor bucket).
     engineering: WorkspaceTable | None = None
     engineering_objects: WorkspaceObjectVersions | None = None
+    #: voc-engineering itself (8.00.00): the workspace's runs' routing rows, keyed by no workspace (``RUN_SCOPE#<run>``,
+    #: ``RUN_SCOPES``), each deleted only while it names this workspace (engineering_routing.py). None: not told.
+    engineering_routing: Any = None
     #: voc-agents itself (3g3-c part 4, the ``engineering_agents`` entry): the engineering scope's families keyed by
     #: its id outside ``WS#{ws}#`` (``CONNECTIONS#{ws}…``, ``ISSUE_RUN#{ws}``, ``ISSUE_TRIAGE#{ws}``), which the
     #: workspace's view refuses by design; each partition is checked to be the scope's own before any call
@@ -1219,6 +1223,9 @@ def delete_engineering(ctx: Context, batch: Batch) -> int:
     stages = {row.get(_STAGE) for row in batch.rows}
     if stages == {_ROWS}:
         keys = [_own_engineering_key(ctx, row) for row in batch.rows]
+        # (8.00.00) The page's runs' routing rows first, while their META still names them (engineering_routing.py).
+        if ctx.engineering_routing is not None:
+            delete_routing(ctx.engineering_routing, ctx.scope.ws, run_ids(ctx.scope.ws, keys), ctx.count, unthrottled)
         deleted = _remove(_engineering_table(ctx), keys)
         ctx.count(ENGINEERING_ROWS, deleted)
         return deleted
