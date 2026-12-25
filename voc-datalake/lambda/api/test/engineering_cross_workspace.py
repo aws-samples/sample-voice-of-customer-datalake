@@ -1,6 +1,6 @@
 """The engineering agents' routes' two-workspace cases with the projects seam on (8.00.00, W4: every workspace has its
 own engineering agents): their world and one ``RouteCase`` per route, in the shapes of
-test_cross_workspace_switch_on.py ``SWITCHED_CASES`` and ``SWITCHED_WORLDS``; test_engineering_cross_workspace.py runs
+test_cross_workspace_switch_on.py ``SWITCHED_CASES`` and ``SWITCHED_WORLDS``; test_cross_workspace_case_tables.py runs
 the suite's five checks over them (naming B answers the one 404 and changes nothing, B's ids inside A are refused
 exactly as unknown ones, a request naming no workspace keeps the deployment's scope, inside A it works and holds
 nothing of B's, B's ids work inside B).
@@ -26,6 +26,7 @@ from cross_workspace_worlds import UNKNOWN, RouteCase, World, _caller, agents_ta
 from moto_helpers import pk_sk_table
 
 from shared.engineering_settings_rows import setting_partition
+from shared.test.moto_s3 import WriteOnceObjects
 from shared.test.moto_tables import create_pk_sk_table
 
 ENGINEERING_TABLE: Final = 'voc-engineering'
@@ -170,7 +171,7 @@ def _seed_run_objects(place: Place) -> None:
     from engineering.workspace.store import WorkspaceStore
 
     s3 = boto3.client('s3', region_name='us-east-1')
-    store = _Objects(s3)
+    store = WriteOnceObjects(s3, ENGINEERING_BUCKET)
     transcript = Transcript(store, artifact_prefix(run(place), AGENT, COMMIT, 1, 'transcripts'),
                             clock=lambda: float(_STARTED))
     transcript.record('session', run=run(place), agent=AGENT, role='fixer', task='task-fix', attempt=1, commit=COMMIT,
@@ -184,16 +185,6 @@ def _seed_run_objects(place: Place) -> None:
                 WorkspaceStore(s3, ENGINEERING_BUCKET)).publish(
         _scope_id(place), run(place), 'goal', REPORT_SUBJECT,
         document=lambda _version: ({'title': f'The {place.word} report'}, f'# The {place.word} report'))
-
-
-class _Objects:
-    """The engineering bucket as the harness writes it: each object once."""
-
-    def __init__(self, s3: Any) -> None:
-        self.s3 = s3
-
-    def put(self, key: str, body: bytes) -> None:
-        self.s3.put_object(Bucket=ENGINEERING_BUCKET, Key=key, Body=body, IfNoneMatch='*')
 
 
 def _patch(place: Place) -> str:
@@ -297,7 +288,7 @@ def _seed_learn(place: Place) -> None:
     """The place's cross-run Learn record of its flow's week (``ws/<scope>/learn/<flow>/<week>/v1.json``)."""
     record = {'flow': learn_flow(place), 'week': LEARN_WEEK, 'analysis': f'The {place.word} runs stalled on paging.',
               'proposals': [], 'model_text': ['analysis']}
-    _Objects(boto3.client('s3', region_name='us-east-1')).put(
+    WriteOnceObjects(boto3.client('s3', region_name='us-east-1'), ENGINEERING_BUCKET).put(
         f'ws/{_scope_id(place)}/learn/{learn_flow(place)}/{LEARN_WEEK}/v1.json', json.dumps(record).encode())
 
 
@@ -801,7 +792,7 @@ ENGINEERING_CASES: Final[dict[tuple[str, str], RouteCase]] = {
 ENGINEERING_WORLDS: Final[dict[str, Callable[[Any], Any]]] = dict.fromkeys(
     {file for file, _route in ENGINEERING_CASES}, engineering_world)
 
-#: The routes whose check 4 (inside A) shows a leak across workspaces, reported and open: test_engineering_cross_
-#: workspace.py runs that check as a strict expected failure, so it fails the day the leak is fixed (drop the entry).
+#: The routes whose check 4 (inside A) shows a leak across workspaces, reported and open: test_cross_workspace_
+#: case_tables.py runs that check as a strict expected failure, so it fails the day the leak is fixed (drop the entry).
 KNOWN_LEAKS: Final[dict[tuple[str, str], str]] = {
 }

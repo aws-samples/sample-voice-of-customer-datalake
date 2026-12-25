@@ -11,7 +11,7 @@ from __future__ import annotations
 #: The routes that act in the workspace with the seam on whose case is not written yet, by slice
 #: (S1 projects_handler.py, S2 the routers under its middleware, S3 settings, ballots and
 #: engineering settings; W4 the engineering agents, every workspace's own since 8.00.00: their cases are
-#: engineering_cross_workspace.py's ``ENGINEERING_CASES``, run by test_engineering_cross_workspace.py). The W4 rows
+#: engineering_cross_workspace.py's ``ENGINEERING_CASES``, run by test_cross_workspace_case_tables.py). The W4 rows
 #: left: the routes that call GitHub (an App's manifest, conversion, installation, check and install, a public
 #: repository's search and connection, a fork, a token's check) or are the MCP tool's (a run request, its confirm).
 #: Each leaves this table in the change that adds its case.
