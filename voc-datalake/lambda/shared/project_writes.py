@@ -100,7 +100,7 @@ def deployment_project_live(table: Any, project_id: str, *, what: str = 'the PRD
     ``LIVE_PROJECTION``. False for no row and for a tombstone (a deletion mark or a terminal status); a failed read is
     a ServiceError, never an answer, naming ``what`` was being checked. The agents API's PRD check
     (agents_handler.py ``_require_deployment_prd``) and the participant link writers' reads
-    (engagement_identity.py ``deployment_project_stands``)."""
+    (engagement_identity.py ``project_stands`` for the deployment's scope)."""
     meta = read_gate_item(
         table, log_message='Project read failed', error_message=f'Could not check {what}. Please retry.',
         Key=project_meta_key(project_id, workspace=None), ConsistentRead=True, ProjectionExpression=LIVE_PROJECTION,

@@ -3,7 +3,7 @@
 ``POST /participants/projects/{id}`` and a feature request's promote check the project at their gate, then upsert
 people before they link, which can take seconds. A delete whose fence lands in between reads the project's links
 after its fence and may miss these. So each route reads the project again after its puts
-(shared/participants_lists.py ``link_while_live``, shared/engagement_identity.py ``deployment_project_stands``) and,
+(shared/participants_lists.py ``link_while_project_stands``, shared/engagement_identity.py ``project_stands``) and,
 when the delete has begun, takes them back and answers the project's 404. Here the fence lands inside the route's
 first link put, against the real routes and the real read of the project's ``META``.
 """
@@ -91,13 +91,13 @@ def test_a_promote_racing_the_delete_answers_404_and_leaves_no_link(world, lambd
 
 def test_a_link_whose_list_update_fails_after_its_put_is_taken_back(world, lambda_context):
     # The put lands, then the list's project_ids update raises: the route fails, and the link it created is gone
-    # (link_while_live's take-back knows a put only once it returns; the update is part of that put).
+    # (link_while_project_stands' take-back knows a put only once it returns; the update is part of that put).
     list_id = ok(lambda_context, 'POST', '/participants/lists', 201, body={'name': 'Panel', 'kind': 'paid'})['list']
 
     with patch.object(participants_lists, '_track', side_effect=RuntimeError('the update failed')), \
             pytest.raises(RuntimeError, match='the update failed'):
-        participants_lists.link_while_live(world.participants, PUBLIC_PROJECT, [('list', list_id['list_id'])],
-                                           'admin@acme.example', stands=lambda: True)
+        participants_lists.link_while_project_stands(world.participants, PUBLIC_PROJECT, [('list', list_id['list_id'])],
+                                           'admin@acme.example', stands=lambda: True, workspace=None)
 
     assert project_links(world.participants, PUBLIC_PROJECT, workspace=None) == ([], [])
 

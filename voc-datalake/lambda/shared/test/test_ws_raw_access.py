@@ -503,7 +503,7 @@ ALLOWED: Final[dict[str, tuple[int, dict[str, int]]]] = {
     # `can_view_project`). S1c-a: +15, the project view's, the links', the intake's and the asks' store calls (the
     # deployment's people: the engagement API passes no workspace). -1 (7.292.00's follow-ups): an ask's recipients
     # read their lists through `own_lists` (participants_access.py, counted there).
-    # -2 (7.558.00): its two link loops move to participants_lists.py `link_while_live`.
+    # -2 (7.558.00): its two link loops move to participants_lists.py (now `link_while_project_stands`).
     # 8.00.00 (participants per workspace): its 19 accessor calls take the request's scope.
     'lambda/shared/participants_ask_routes.py': (3, {'get_aggregates_table': 1}),
     # (feature_requests_routes.py, feature_requests_promote.py: none since 8.00.00, the promote takes the board's scope.)

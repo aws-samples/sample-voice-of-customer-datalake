@@ -336,13 +336,9 @@ LITERAL_NONE: Final[dict[str, int]] = {
     # its project's META checked in the scope.)
     # (lambda/shared/feature_requests_routes.py and feature_requests_promote.py: none since 8.00.00, the promote acts in
     # the board's workspace: its project gate, settings, requesters list, upserts, membership and link take its scope.)
-    # +3 (7.558.00): ``link_while_live``'s puts (the row and its list's or person's ``project_ids``) and take-backs
-    # of the deployment's links (every link route's are). -2 (8.00.00, participants per workspace): they take the
-    # scope (``link_while_project_stands``); the board promote's wrapper (``link_while_live``) names the deployment.
-    'lambda/shared/participants_lists.py': 1,
-    # +1 (8.00.00): ``deployment_project_stands``, the board promote's read of the deployment project
-    # (``project_stands`` takes the scope).
-    'lambda/shared/engagement_identity.py': 1,
+    # (shared/participants_lists.py: +3 in 7.558.00, the deployment's link puts and take-backs; none since 8.00.00, they
+    # take the scope, ``link_while_project_stands``, and the board promote's wrapper is gone. shared/
+    # engagement_identity.py: none since 8.00.00, ``project_stands`` takes the scope and its deployment wrapper is gone.)
     # 3h-S9 (7.268.00): a credential's pin. The mint's and the consent's marked Nones moved here (each -1 in
     # api/mcp_tokens_handler.py and shared/mcp_oauth_consent_routes.py, now 0). By design: a credential made outside
     # any workspace pins a deployment project, and a refused pin's project that lives in the deployment is checked
