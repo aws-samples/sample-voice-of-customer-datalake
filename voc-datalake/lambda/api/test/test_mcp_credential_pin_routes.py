@@ -26,10 +26,11 @@ WS = 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8'
 IN_WS = 'proj_20261127090000_0000000a'
 
 
-def _inside(sub: str):
-    """Requests resolve to WS, as ``sub``'s editor membership (the resolver always names whose it is)."""
+def _inside(sub: str, role: str = 'editor'):
+    """Requests resolve to WS, as ``sub``'s membership of ``role`` (the resolver always names whose it is)."""
     def resolved(_event, _public_error, **_options):
-        return WorkspaceContext(ws=WS, role='editor', name='Acme Outfitters', slug='acme', platform_admin=False, sub=sub)
+        return WorkspaceContext(ws=WS, role=role, name='Acme Outfitters', slug='acme', platform_admin=False, sub=sub,
+                                member_role=role)
     return patch.object(mcp_workspace_pin, 'request_workspace', resolved)
 
 
@@ -122,3 +123,28 @@ def test_a_sign_in_approved_in_a_workspace_checks_its_pin_there(oauth):
     assert hidden == missing
     assert (hidden[0], hidden[1]['error'], hidden[1]['code']) == (404, 'Project not found', 'pin_not_found')
     assert [row.get('project_id') for row in _grant_rows(oauth)] == [IN_WS]
+
+
+@pytest.mark.parametrize(('username', 'role', 'expected'), [
+    ('alice', 'admin', True),    # the workspace's admin, outside the deployment's admins group
+    ('root', 'editor', False),   # the deployment's admins group grants nothing inside a workspace
+    ('root', 'viewer', False),
+])
+def test_a_grant_approved_in_a_workspace_is_an_admin_s_only_for_that_workspace_s_admin(oauth, username, role,
+                                                                                     expected):
+    query = oauth.authorize_query(CLIENTS['kiro'], 'http://127.0.0.1:5000/oauth/callback')
+    with _inside(oauth.world.subs[username], role):
+        status, body = oauth.consent(username, query, scope='write')
+    assert status == 200, body
+    [grant] = _grant_rows(oauth)
+    assert (grant[gt.WORKSPACE_ATTRIBUTE], grant['minted_by_admin']) == (WS, expected)
+
+
+@pytest.mark.parametrize(('username', 'expected'), [('root', True), ('alice', False)])
+def test_a_grant_approved_outside_any_workspace_keeps_the_deployment_s_admins_group(oauth, username, expected):
+    query = oauth.authorize_query(CLIENTS['kiro'], 'http://127.0.0.1:5000/oauth/callback')
+    status, body = oauth.consent(username, query, scope='write')
+    assert status == 200, body
+    [grant] = _grant_rows(oauth)
+    assert gt.WORKSPACE_ATTRIBUTE not in grant
+    assert grant['minted_by_admin'] is expected
