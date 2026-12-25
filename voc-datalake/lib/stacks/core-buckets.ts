@@ -208,7 +208,7 @@ const ENGINEERING_NONCURRENT_DAYS = 1;
  * `AUDIT#delete` row exists (TENETS.md D5; planned). The one workspace (connectors/identity.py WORKSPACE, `default`)
  * is spelled out in every grant: an IAM wildcard crosses `/`, so a wildcard in place of the workspace would let the
  * reports' keys match a run object whose path holds `/reports/`. The scope is a plain value read where each grant is
- * built (`engineeringKeysOf(construct)`, lib/utils/engineering-workspace.ts `engineeringScopeOf`): `default`, or with
+ * built (`engineeringKeysOf(construct)`, lib/utils/engineering-workspace.ts `engineeringWorkspaceOf`): `default`, or with
  * `-c engineeringWorkspace=<id>` (the migration's cut-over, docs/multi-workspace.md 3g3-c) the default workspace's id.
  */
 export function engineeringKeys(workspace: string) {

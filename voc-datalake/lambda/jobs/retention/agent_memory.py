@@ -53,7 +53,8 @@ account it skipped as unverified is logged for the operators (the job id alone) 
 ``agent_memory_complete: true`` with that account's memory left; the deployment's own erasure of the address owns that
 case, and says it.
 
-Every scope (D5): the deployment's job erases each person in the deployment's scopes (``erasure_scopes``: ``default``,
+Every scope (D5): the deployment's job erases each person in the deployment's scopes (engineering_lineage.py
+``fixed_scopes``, the lineage pass's ``walked_scopes``: ``default``,
 whose rows M2 leaves until its cleanup, then default's id once ``ENGINEERING_WORKSPACE`` or, while a default migrates,
 7.580.00's ``MIGRATION_DEFAULT_WORKSPACE`` names it; ``default`` alone without the setting), then (8.00.00 per
 workspace) in every workspace the platform lists (engineering_scopes.py, the listing a page at a time), one person in
@@ -193,10 +194,3 @@ class AgentMemoryEraser(PersonPhase):
             workspaces.count(self._run, AGENT_MEMORY_COUNTER if deleted else AGENT_MEMORY_REFUSED_COUNTER)
         self._saved.take_off(sub)
         return {'resolved': True, 'pending': pending[1:]}
-
-
-def erasure_scopes() -> tuple[str, ...]:
-    """The deployment's scopes of the memory's erasure: the lineage pass's (engineering_lineage.py ``walked_scopes``,
-    the migration's default before M3's step 7 included, read at each call), so the two phases and the grants name the
-    same ones; the deployment's job then walks every listed workspace's (engineering_scopes.py)."""
-    return engineering_lineage.walked_scopes()

@@ -20,8 +20,8 @@
  * grant names `default` and any one workspace id's exact shape (core-buckets.ts `engineeringGrantScopesOf`,
  * `WORKSPACE_ID_PATTERN`), and with the flag the shape alone (the id among the ids it matches); a Deny names
  * `default` and the shape whatever the flag (`engineeringDenyKeysOf`): the rows and objects under `default` that M2
- * copies stay where they are, and stay write-denied as they were. `engineeringScopeOf` is the deployment's own scope,
- * read from the construct's CDK context (the erasure's scopes, migration-default.ts).
+ * copies stay where they are, and stay write-denied as they were. `engineeringWorkspaceOf` is the deployment's own
+ * scope's id, read from the construct's CDK context (undefined: `default`).
  *
  * Recorded like `workspacesNative` (lib/utils/workspaces-native.ts): per deployment prefix in cdk.context.json
  * (`"engineeringWorkspace": {"b": "ws_…"}`, an operator's local edit), checked here against a `-c`
@@ -107,11 +107,6 @@ export function engineeringWorkspaceSwitch(context: unknown, recorded: unknown,
 export function engineeringWorkspaceOf(scope: IConstruct): string | undefined {
   const prefix = validateDeploymentPrefix(scope.node.tryGetContext('deploymentPrefix'));
   return engineeringWorkspaceSwitch(scope.node.tryGetContext(ENGINEERING_WORKSPACE_CONTEXT_KEY), undefined, prefix).id;
-}
-
-/** The engineering scope `scope`'s grants name: the default workspace's id with the flag, else `default`. */
-export function engineeringScopeOf(scope: IConstruct): string {
-  return engineeringWorkspaceOf(scope) ?? DEFAULT_ENGINEERING_SCOPE;
 }
 
 

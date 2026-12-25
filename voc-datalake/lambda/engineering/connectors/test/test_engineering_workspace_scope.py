@@ -87,7 +87,7 @@ def _names() -> dict[str, str]:
         # The walk's last scope (``ERASURE_SCOPES``: ``default``, then the id with the setting), keys as it builds them.
         'retention claims': engineering_lineage._claims_partition(engineering_lineage.ERASURE_SCOPES[-1]),
         'retention runs': engineering_lineage._run_prefix(engineering_lineage.ERASURE_SCOPES[-1]),
-        'retention agent memory scope': agent_memory.erasure_scopes()[-1],
+        'retention agent memory scope': engineering_lineage.fixed_scopes({})[-1],
     }
 
 

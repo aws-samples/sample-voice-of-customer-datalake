@@ -16,7 +16,7 @@ from unittest.mock import patch
 import pytest
 
 from engineering.agent_memory import erasure as memory_erasure
-from jobs.retention import agent_memory, engineering_actors, engineering_lineage, handler
+from jobs.retention import engineering_actors, engineering_lineage, handler
 from jobs.retention.runs import WORKSPACE_LINEAGE_PASSED, carried_state, new_run
 from jobs.retention.test import test_engineering_erasure as base
 from jobs.retention.test.conftest import PROJECTS_TABLE, days_ago, put_feedback
@@ -100,7 +100,8 @@ class TestBeforeTheCutOversStep7:
 
     def test_the_walks_take_default_then_the_id_and_the_memory_the_same(self):
         assert engineering_lineage.walked_scopes() == ('default', SCOPE_ID)
-        assert agent_memory.erasure_scopes() == engineering_lineage.walked_scopes()
+        # (the memory's erasure walks the deployment's job's fixed scopes, the same)
+        assert engineering_lineage.fixed_scopes({}) == engineering_lineage.walked_scopes()
 
 
 class TestTheMigrationDefault:

@@ -1,6 +1,6 @@
 /**
  * lib/utils/engineering-workspace.ts: `-c engineeringWorkspace` parsed and recorded per deployment prefix, the
- * deployment's own scope (`engineeringScopeOf`), and the processing stack (the engineering bus, runtime, broker and
+ * deployment's own scope (`engineeringWorkspaceOf`), and the processing stack (the engineering bus, runtime, broker and
  * retention worker, with every whole-app rewrite) synthesized with the flag: every function gets
  * `ENGINEERING_WORKSPACE`, every engineering Allow names any one workspace id's exact shape (8.00.00) and no `default`
  * key but the erasure's, every engineering Deny names `default` and the shape, the template is the unflagged one once
@@ -22,7 +22,7 @@ import {
 } from '../test-support/engineering-scope-oracle';
 import { resolvedPolicySize as resolvedSize } from '../test-support/policy-size';
 import {
-  engineeringScopeOf, engineeringWorkspaceOf, engineeringWorkspaceSwitch,
+  engineeringWorkspaceOf, engineeringWorkspaceSwitch,
   parseEngineeringWorkspace, recordedEngineeringWorkspace, unrecordedEngineeringNote,
 } from './engineering-workspace';
 
@@ -91,15 +91,14 @@ describe("a construct's scope, from its app's context", () => {
   const scopeIn = (context: Record<string, unknown>) => new cdk.Stack(new cdk.App({ context }), 'S');
 
   it('is default without the flag, and the id with it, a -c or the per-prefix record alike', () => {
-    expect([engineeringScopeOf(scopeIn({})), engineeringScopeOf(scopeIn({ engineeringWorkspace: WORKSPACE_ID })),
-      engineeringScopeOf(scopeIn({ deploymentPrefix: 'b', engineeringWorkspace: { b: WORKSPACE_ID } })),
-      engineeringScopeOf(scopeIn({ engineeringWorkspace: { b: WORKSPACE_ID } }))])
-      .toStrictEqual(['default', WORKSPACE_ID, WORKSPACE_ID, 'default']);
-    expect(engineeringWorkspaceOf(scopeIn({}))).toBeUndefined();
+    expect([engineeringWorkspaceOf(scopeIn({})), engineeringWorkspaceOf(scopeIn({ engineeringWorkspace: WORKSPACE_ID })),
+      engineeringWorkspaceOf(scopeIn({ deploymentPrefix: 'b', engineeringWorkspace: { b: WORKSPACE_ID } })),
+      engineeringWorkspaceOf(scopeIn({ engineeringWorkspace: { b: WORKSPACE_ID } }))])
+      .toStrictEqual([undefined, WORKSPACE_ID, WORKSPACE_ID, undefined]);
   });
 
   it('fails a malformed flag where the first grant reads it', () => {
-    expect(() => engineeringScopeOf(scopeIn({ engineeringWorkspace: 'default' })))
+    expect(() => engineeringWorkspaceOf(scopeIn({ engineeringWorkspace: 'default' })))
       .toThrow(/^Invalid -c engineeringWorkspace="default"/);
   });
 });

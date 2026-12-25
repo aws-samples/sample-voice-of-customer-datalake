@@ -679,7 +679,7 @@ class TestTheScopes:
         assert engineering_lineage.erasure_scopes(SCOPE_ID) == ('default', SCOPE_ID)
 
     def test_the_memory_phase_walks_the_same_scopes(self):
-        assert agent_memory.erasure_scopes() == engineering_lineage.ERASURE_SCOPES
+        assert engineering_lineage.fixed_scopes({}) == engineering_lineage.ERASURE_SCOPES
 
     @pytest.mark.usefixtures('both_scopes')
     @pytest.mark.parametrize('scope', [2, -1, True, '1', None])
