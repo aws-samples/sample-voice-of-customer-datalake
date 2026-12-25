@@ -192,6 +192,11 @@ NOT_EXPORTED: Final = {
                                 'engineering.'),
     'engineering_routing': ("Routing: each engineering run's routing row (RUN_SCOPE#) and its row in the registry of "
                             'the scopes with active runs (RUN_SCOPES); the runs they route to are in engineering.'),
+    'engineering_kiro_key': ("Credential: the workspace's own Kiro API key (8.00.00) is a parameter in the parameter "
+                             'store, never exported; its state (whether one is set, its last four characters, who '
+                             'stored it), its models listing\'s lock and its audit rows in the workspace\'s '
+                             'engineering settings (KIRO_KEY, KIRO_MODELS, AUDIT#) stay out with it: store the key '
+                             'again where the data is imported.'),
     'project_bookkeeping': ("Routing: the project and review link registries (PROJECT_IDS, DOCSHARE_IDS), each "
                             "project's list of its commented series (COMMENT_SERIES#), a series' pointer to its "
                             "current review link (SHARE) and each link's routing row; the projects and links they "
