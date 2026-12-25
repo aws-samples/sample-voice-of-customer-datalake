@@ -318,6 +318,31 @@ def test_a_run_on_another_kind_takes_any_admin_s_go(lambda_context: Any, env: En
     assert _call(lambda_context, 'POST', f'/agents/engineering/{RUN}/go', body={}, claims=OTHER_ADMIN)[0] == 503
 
 
+@pytest.mark.parametrize(('scope', 'sent'), [(None, None), ('ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8', 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8')])
+def test_a_go_tells_the_board_the_requests_scope_only_inside_a_workspace(lambda_context: Any, env: Env,
+                                                                         scope: str | None, sent: str | None) -> None:
+    """The person's go reaches the board with the request's scope when it is a workspace's (W4: the board refuses a run
+    of another scope as not_found), and with none in the deployment's own scope, as before."""
+    from shared import engineering_scope
+
+    env.anchor()
+    env.start_run(connection='billing')
+    boarded: list[dict[str, Any]] = []
+
+    def board(_name: str, payload: dict[str, Any]) -> dict[str, Any]:
+        boarded.append(payload)
+        return {'status': 'ok', 'answer': {'run_id': RUN}}
+
+    current = scope or engineering_scope.ENGINEERING_SCOPE
+    with patch.dict('os.environ', {'ENGINEERING_BOARD_FUNCTION': 'voc-engineering-board'}), \
+            patch.object(agents_handler, '_invoke_board', board), \
+            patch.object(engineering_scope, 'current_scope', return_value=current):
+        _call(lambda_context, 'POST', f'/agents/engineering/{RUN}/go', body={}, claims=OTHER_ADMIN)
+    [payload] = boarded
+    assert payload.get(engineering_scope.SCOPE_FIELD) == sent
+    assert payload['person']['op'] == 'go'
+
+
 def token_row(expires: str | None, **change: Any) -> dict[str, Any]:
     return {'connection_kind': 'fine_grained', 'credential_set': True, 'token_expires_at': expires, **change}
 

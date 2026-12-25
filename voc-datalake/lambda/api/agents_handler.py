@@ -159,6 +159,7 @@ from shared.engineering_agents import engineering_agents_on
 from shared.engineering_agents import require_engineering_on as _engineering_on
 from shared.engineering_gate import require_engineering_admin
 from shared.engineering_runs_scope import engineering_runs_in_scope, engineering_runs_workspace
+from shared.engineering_scope import scoped_request
 from shared.engineering_workspace import engineering_scope, engineering_scope_middleware
 from shared.exceptions import (
     ApiError,
@@ -3081,7 +3082,9 @@ def _person_go(run_id: str) -> dict:
         if not board:
             raise ServiceUnavailableError('the board cannot be reached from here: the deployment names no board function')
         person = {'op': 'go', 'run_id': run_id, 'subject': caller.subject, 'body': json_object_body(app)}
-        answer = _invoke_board(board, {'person': person})
+        # The request's scope rides along, so the board cross-checks it against the run's own (W4: a run of another
+        # workspace answers not_found there).
+        answer = _invoke_board(board, scoped_request({'person': person}))
         if answer.get('status') != 'ok':
             kind = str(answer.get('kind'))
             raise _BOARD_ERRORS.get(kind, ServiceUnavailableError)(str(answer.get('message') or 'the board refused it'))
