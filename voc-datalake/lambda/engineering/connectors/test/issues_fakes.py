@@ -19,6 +19,7 @@ from engineering.connectors.issues_config import (
     dispatch,
     parse_request,
 )
+from engineering.connectors.issues_settings_store import SecretStore
 
 SETTINGS_ID = 'arn:secret'
 RULE = 'voc-ingest-github_issues-schedule'
@@ -114,8 +115,8 @@ class FakeConfigFunction:
 
     def __call__(self, request: dict[str, Any]) -> dict[str, Any]:
         self.requests.append(request)
-        config = IssuesConfig(SETTINGS_ID, RULE, lambda: self.secrets, lambda: self.events,
-                              request_token=lambda: f't{len(self.secrets.tokens) + 1}')
+        config = IssuesConfig(SecretStore(SETTINGS_ID, lambda: self.secrets,
+                                          lambda: f't{len(self.secrets.tokens) + 1}'), RULE, lambda: self.events)
         try:
             return dispatch(config, *parse_request(request))
         except tuple(_KINDS) as error:

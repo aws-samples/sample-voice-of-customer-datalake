@@ -432,15 +432,20 @@ _START_ANSWERS: Final[dict[str, Callable[[dict[str, Any]], dict[str, Any]]]] = {
 
 
 def _issues_source(stack: ExitStack, agents_handler: Any) -> MagicMock:
-    """The GitHub Issues settings function, a double answering the source it configures: the deployment's (the shared
-    API-credentials secret, engineering/connectors/issues_config.py), reading the deployment's repository. Its call
+    """The GitHub Issues settings function, a double answering the source of the place a request names (8.00.00,
+    engineering/connectors/issues_config.py): a workspace's own (``workspace_id``, its credentials parameter), the
+    deployment's (the shared API-credentials secret) when it names none, each reading its place's repository. Its call
     is ``issues(function, request)``, so check 4 reads the request as the call's payload."""
     from shared.engineering_agents import ISSUES_CONFIG_FUNCTION_ENV
 
-    deployment = repository(PLACES['deployment'])
-    status = {'repos': [deployment], 'repos_managed': [deployment], 'github_app_id': '', 'sign_in': 'token',
-              'token_set': True, 'schedule_enabled': True}
-    issues = MagicMock(name='issues', side_effect=lambda _function, _request: dict(status))
+    by_ws = {place.ws: repository(place) for place in (PLACES[side] for side in _SEEDED)}
+
+    def answer(_function: str, request: dict[str, Any]) -> dict[str, Any]:
+        named = by_ws[request.get('workspace_id')]
+        return {'repos': [named], 'repos_managed': [named], 'github_app_id': '', 'sign_in': 'token',
+                'token_set': True, 'schedule_enabled': True}
+
+    issues = MagicMock(name='issues', side_effect=answer)
     stack.enter_context(patch.dict('os.environ', {ISSUES_CONFIG_FUNCTION_ENV: ISSUES_CONFIG_FUNCTION}))
     stack.enter_context(patch.object(agents_handler, '_invoke_issues_config',
                                      lambda request: issues(ISSUES_CONFIG_FUNCTION, request)))
@@ -522,13 +527,6 @@ def _case(ids: dict[str, Getter] | None = None, **fields: Any) -> RouteCase:
 _HANDLER: Final = 'agents_handler.py'
 _CONNECTION: Final[dict[str, Getter]] = {'connection_id': connection}
 _REPOSITORY: Final[dict[str, Getter]] = {**_CONNECTION, 'repository': repository}
-#: The GitHub Issues follow (engineering/connectors/issues_sync.py) asks voc-engineering-issues-config, which reads and
-#: writes the DEPLOYMENT's source (the shared API-credentials secret), with no workspace in its request: inside A it
-#: answers the deployment's repositories, and a follow or unfollow changes the deployment's source, never A's own
-#: (``/voc/ws/{A}/credentials/github_issues``, ``WS#{A}#PLUGIN_CONFIG``).
-_ISSUES_LEAK: Final = ("the GitHub Issues follow asks voc-engineering-issues-config about the deployment's source (its "
-                       "shared secret) with no workspace: inside A it answers the deployment's repositories and a "
-                       "follow or unfollow changes the deployment's source, never A's")
 
 
 def _points() -> tuple[str, ...]:
@@ -801,8 +799,6 @@ KNOWN_LEAKS: Final[dict[tuple[str, str], str]] = {
         "a connection's credential parameter is named by its id alone (engineering/connectors/connections.py "
         '``_parameter``: ``{prefix}<connection id>``, no workspace), so A removing its connection deletes a parameter '
         'that names no workspace, and two workspaces connecting the same id share (and overwrite) one credential'),
-    (_HANDLER, 'GET /agents/engineering/issues-source'): _ISSUES_LEAK,
-    (_HANDLER, 'PUT /agents/engineering/connections/<connection_id>/issues'): _ISSUES_LEAK,
     **dict.fromkeys(((_KIRO, 'GET /agents/engineering/kiro'), (_KIRO, 'PUT /agents/engineering/kiro-key'),
                      (_KIRO, 'DELETE /agents/engineering/kiro-key'), (_KIRO, 'POST /agents/engineering/kiro/refresh')),
                     _DEPLOYMENT_SETTINGS_LEAK.format(what='Kiro key')),
