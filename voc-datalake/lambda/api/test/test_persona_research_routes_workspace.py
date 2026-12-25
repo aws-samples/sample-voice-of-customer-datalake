@@ -6,8 +6,8 @@ the no-feedback pre-check reads the workspace's own feedback, the job row is the
 (or the research state machine's input) names the workspace (api/projects_handler.py ``_job_event``), which the
 workers read (jobs/persona_generator/test/test_persona_generation_workspace.py, research/test/
 test_research_workspace.py). Research's synchronous fallback (no state machine) reads and saves in the workspace too.
-In a workspace a start that asks for the feedback boards' requests (``include_feature_requests``) is a 400 that says
-what to do: the boards' one table is the deployment's. Until the flip (3h-S12) ``RESOLVE`` is off, so every job is the
+In a workspace a start may ask for the feedback boards' requests (``include_feature_requests``, 8.00.00): the flag
+reaches the worker, which reads that workspace's own boards (shared/feature_request_context.py ``config_context``). Until the flip (3h-S12) ``RESOLVE`` is off, so every job is the
 deployment's, exactly as before (pinned below).
 
 The cases build on test_job_work_routes_workspace.py's world (test_jobs_workspace.py's A, B and the deployment's
@@ -72,8 +72,6 @@ ROUTES: Final[dict[str, Route]] = {
 }
 #: What an outsider's call never reaches: the project gate's read.
 GATE_READS: Final = ((projects_handler.project_gate, 'read_gate_meta'),)
-NO_BOARDS: Final = ("Feedback board requests aren't available in workspaces yet: leave include_feature_requests "
-                    'off.')
 
 
 @pytest.fixture
@@ -179,21 +177,14 @@ def test_the_no_feedback_check_reads_the_workspaces_feedback_not_the_deployments
     assert (status, answer.get('error')) == (400, ROUTES[name].no_feedback)
 
 
-@pytest.mark.parametrize('name', sorted(ROUTES))
-def test_a_workspace_start_asking_for_board_requests_is_refused_and_nothing_starts(world, machine, name):
-    """The boards' one table is the deployment's (shared/feature_boards_store.py has no workspace path): a 400 that
-    says what to do, before any job row or work."""
-    with _nothing_starts(world, machine):
-        status, answer = _start(world, name, include_feature_requests=True)
-    assert (status, answer.get('error')) == (400, NO_BOARDS)
-
-
-@pytest.mark.parametrize('name', sorted(ROUTES))
-def test_a_workspace_start_with_board_requests_off_starts_without_them(world, machine, name):
-    job_id, _row = a_job_started_in(world, 'A', _start(world, name, include_feature_requests=False), 'sub-ed')
+@pytest.mark.parametrize(('name', 'asked'), [(name, asked) for name in sorted(ROUTES) for asked in (True, False)])
+def test_a_workspace_start_hands_its_board_requests_choice_to_the_workspaces_job(world, machine, name, asked):
+    """8.00.00: a workspace's boards are its own, so asking for their requests starts the job in that workspace with
+    the flag on (its worker reads that workspace's boards only), and leaving it off starts it without them."""
+    job_id, _row = a_job_started_in(world, 'A', _start(world, name, include_feature_requests=asked), 'sub-ed')
     handed = _worker_input(world, machine, name)
     config = handed['filters'] if name == 'generate' else handed['research_config']
-    assert (handed.get('workspace_id'), handed['job_id'], config['include_feature_requests']) == (WS_A, job_id, False)
+    assert (handed.get('workspace_id'), handed['job_id'], config['include_feature_requests']) == (WS_A, job_id, asked)
 
 
 @pytest.mark.parametrize('name', sorted(ROUTES))

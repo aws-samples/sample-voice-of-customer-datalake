@@ -7,6 +7,7 @@ import pytest
 from shared import feature_request_context as frc
 from shared.exceptions import ValidationError
 from shared.feature_request_evidence import FeatureRequestEvidence
+from shared.ws_repo import WorkspaceScope
 
 
 def _item(n: int, **extra):
@@ -74,8 +75,22 @@ def test_the_job_input_is_re_read_leniently():
                               'feature_request_board_ids': 'brd_sales'})
     assert context.ids == ('fr_0000000000000001',)
     first, second = load.call_args_list
-    assert first.kwargs == {'board_ids': ['brd_sales'], 'days': None, 'limit': frc.MAX_INPUT_FEATURE_REQUEST_IDS}
-    assert second.kwargs == {'board_ids': None, 'days': 7, 'limit': frc.MAX_INPUT_FEATURE_REQUEST_IDS}
+    assert first.kwargs == {'board_ids': ['brd_sales'], 'days': None, 'limit': frc.MAX_INPUT_FEATURE_REQUEST_IDS,
+                            'workspace': None}
+    assert second.kwargs == {'board_ids': None, 'days': 7, 'limit': frc.MAX_INPUT_FEATURE_REQUEST_IDS,
+                             'workspace': None}
+
+
+def test_a_workspace_job_reads_that_workspaces_boards_only():
+    """8.00.00: a workspace's boards are its own, so its persona, research and document jobs read them (the loader in
+    that scope), never the deployment's."""
+    scope = WorkspaceScope('ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8')
+    evidence = FeatureRequestEvidence([_item(1)], 1, False)
+    with patch.object(frc, 'load_feature_request_evidence', return_value=evidence) as load:
+        persona = frc.config_context({'include_feature_requests': True}, workspace=scope)
+        document = frc.document_context({'data_sources': {'feature_requests': True}}, workspace=scope)
+    assert (persona.ids, document.ids) == (('fr_0000000000000001',), ('fr_0000000000000001',))
+    assert [call.kwargs['workspace'] for call in load.call_args_list] == [scope, scope]
 
 
 def test_with_feature_requests_appends_to_the_named_steps_only():

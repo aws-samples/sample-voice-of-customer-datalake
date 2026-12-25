@@ -24,7 +24,6 @@ from shared.exceptions import ValidationError
 from shared.feature_boards_store import is_board_id
 from shared.feature_request_evidence import load_feature_request_evidence
 from shared.feedback_sampling import INPUT_FEATURE_REQUEST_IDS_FIELD
-from shared.logging import logger
 from shared.prompt_safety import data_block
 from shared.ws_repo import WorkspaceScope
 
@@ -42,15 +41,6 @@ SECTION_HEADING: Final = (
     'Cite one as [FR:<request_id>] (never as a review), and weigh it by its supporters.'
 )
 BOARD_IDS_MESSAGE: Final = f'{BOARD_IDS_FIELD} must be a list of at most {MAX_BOARD_IDS} board ids'
-#: The 400 of a workspace's document asking for the boards' requests (3h-S8, part 4): the boards' one table
-#: (voc-feature-requests, shared/feature_boards_store.py) is the deployment's, with no workspace path yet, so a
-#: workspace's PRD / PR-FAQ never reads it (the generator skips it too, jobs/document_generator ``_gather_context``).
-NOT_IN_WORKSPACE_MESSAGE: Final = (f"Feedback board requests aren't available in workspaces yet: leave "
-                                   f'data_sources.{DATA_SOURCE_KEY} off.')
-#: The same 400 for a workspace's persona generation or research asking for them (3h-S8, part 5), naming the flag
-#: those bodies carry; their workers skip the boards there too (``config_context``).
-EVIDENCE_NOT_IN_WORKSPACE_MESSAGE: Final = (f"Feedback board requests aren't available in workspaces yet: leave "
-                                            f'{INCLUDE_FIELD} off.')
 _SEPARATOR: Final = '\n\n'
 
 
@@ -191,36 +181,32 @@ def build_context(items: Sequence[Mapping[str, Any]], budget: int = BLOCK_CHAR_B
     return FeatureRequestContext(f'\n\n{SECTION_HEADING}\n\n{block}\n', tuple(ids))
 
 
-def feature_request_context(*, asked: bool, board_ids: object, days: object) -> FeatureRequestContext:
-    """The prompt section for one generation. App users see every non-archived board, so no
-    visibility narrowing: ``board_ids`` (from the job input) only narrows to the chosen boards."""
+def feature_request_context(*, asked: bool, board_ids: object, days: object,
+                            workspace: WorkspaceScope | None) -> FeatureRequestContext:
+    """The prompt section for one generation, from ``workspace``'s boards and requests alone (the deployment's when
+    None; shared/feature_request_evidence.py reads that scope's partitions only, so a workspace never reads another's
+    or the deployment's). App users see every non-archived board, so no visibility narrowing: ``board_ids`` (from the
+    job input) only narrows to the chosen boards of that scope (an id of another scope matches none)."""
     if not asked:
         return NO_FEATURE_REQUESTS
     evidence = load_feature_request_evidence(board_ids=received_board_ids(board_ids), days=_window(days),
-                                             limit=MAX_INPUT_FEATURE_REQUEST_IDS)
+                                             limit=MAX_INPUT_FEATURE_REQUEST_IDS, workspace=workspace)
     return build_context(evidence.items)
 
 
 def config_context(config: Mapping[str, Any], *, workspace: WorkspaceScope | None) -> FeatureRequestContext:
-    """``feature_request_context`` for a persona / research job config, run in ``workspace`` (None: the deployment's).
-
-    None in a workspace, even when the config asks: the boards' one table is the deployment's (no workspace path
-    yet), so the route refuses the flag there (``EVIDENCE_NOT_IN_WORKSPACE_MESSAGE``) and a job that carries it anyway
-    runs without them, logged.
-    """
-    if workspace is not None:
-        if wants_feature_requests(config):
-            logger.warning('Feedback board requests are not read in a workspace; generating without them',
-                           extra={'workspace_id': workspace.ws})
-        return NO_FEATURE_REQUESTS
+    """``feature_request_context`` for a persona / research job config, run in ``workspace`` (None: the
+    deployment's): that scope's boards' requests (8.00.00: a workspace's boards are its own)."""
     return feature_request_context(asked=wants_feature_requests(config), board_ids=config.get(BOARD_IDS_FIELD),
-                                   days=config.get('days'))
+                                   days=config.get('days'), workspace=workspace)
 
 
-def document_context(doc_config: Mapping[str, Any]) -> FeatureRequestContext:
-    """``feature_request_context`` for a document job's ``doc_config``."""
+def document_context(doc_config: Mapping[str, Any], *,
+                     workspace: WorkspaceScope | None = None) -> FeatureRequestContext:
+    """``feature_request_context`` for a document job's ``doc_config``, in ``workspace`` (None: the deployment's)."""
     return feature_request_context(asked=document_wants_feature_requests(doc_config),
-                                   board_ids=doc_config.get(BOARD_IDS_FIELD), days=doc_config.get('days'))
+                                   board_ids=doc_config.get(BOARD_IDS_FIELD), days=doc_config.get('days'),
+                                   workspace=workspace)
 
 
 def with_feature_requests(steps: Sequence[dict], context: FeatureRequestContext,
