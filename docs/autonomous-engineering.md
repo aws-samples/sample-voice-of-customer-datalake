@@ -8,8 +8,23 @@
 > retention](#fable-52-and-the-data-retention-761400)).
 
 Names in this doc are base names: the stack adds the deployment prefix and `-<account>-<region>`, so the agent role
-`voc-eng-fixer` is `[<prefix>-]voc-eng-fixer-<account>-<region>`. `<ws>` in a key is the engineering scope: `default`,
-or the workspace `-c engineeringWorkspace=<id>` names ([deployment.md](deployment.md#engineeringworkspace)).
+`voc-eng-fixer` is `[<prefix>-]voc-eng-fixer-<account>-<region>`. `<ws>` in a key is the engineering scope: the
+workspace a request or a run is in, or, for a request naming none, the deployment's own scope (`default`, or the
+workspace `-c engineeringWorkspace=<id>` names on a deployment the migration moved:
+[deployment.md](deployment.md#engineeringworkspace)).
+
+**Per workspace (8.00.00).** Every workspace has its own engineering agents. An `/agents/engineering/*` request that
+names a workspace (`X-Workspace-Id`) is resolved first (the one 404 for a workspace the caller is not a member of) and
+runs in that workspace's scope (`lambda/shared/engineering_workspace.py`, `shared/engineering_scope.py` `use_scope`):
+its connections (`CONNECTIONS#<ws>`), runs, skills, knowledge, tenets, cards, run requests and Learn records
+(`WS#<ws>#…`) and objects (`ws/<ws>/…`), for that workspace's admins acting for themselves. A run's actions (a signal,
+a Stop, a restart, a reactions read, a docs publish) carry the scope to voc-engineering-start (`engineering_scope`).
+The two-workspace proof is `voc-datalake/lambda/api/test/engineering_cross_workspace.py`, run by
+`test_engineering_cross_workspace.py`. Not per workspace yet (each a strict expected failure there): a connection's
+credential parameter (`{prefix}<connection id>`, no workspace in its name, so two workspaces' connections of one id
+share it); the GitHub Issues follow, which configures the deployment's source; the Kiro API key, the Fable switch
+and the roles' model choices, which are the deployment's (`SETTINGS#engineering`). The GitHub App, fork, public
+repository and token routes, and the MCP run request, have no two-workspace case yet.
 
 Connect a GitHub or GitLab repository and let agents learn how the team works, then work that way: understand issues,
 fix bugs, build features, review pull requests. Every change goes through the quality gate: deterministic checks,

@@ -309,7 +309,7 @@ the code).
 | `model_quotas`, `image_model_quota` | deployment | the AWS account's Bedrock quotas, cached (decision 10) |
 | `model_check` | deployment | which models the AWS account can call (`lambda/shared/model_check.py`) |
 | `alerts` | deployment | alarms on the deployment's own Lambdas and their recipients |
-| `engineering` (voc-agents, `SETTINGS#engineering`) | workspace | the engineering agents' hard cap per flow's monthly budget (`lambda/engineering/settings.py`; the agents are on unless `-c engineeringAgents=false`); a workspace's `WS#{ws}#SETTINGS#engineering` / `HARD_CAP` behind the projects seam (`lambda/shared/engineering_settings_rows.py`); the agents, runs and Registry stay in the engineering scope (`WS#default#…`, `ws/default/`) until they move ([the project plan](#the-project-plan-phase-3)) |
+| `engineering` (voc-agents, `SETTINGS#engineering`) | workspace | the engineering agents' hard cap per flow's monthly budget (`lambda/engineering/settings.py`; the agents are on unless `-c engineeringAgents=false`); a workspace's `WS#{ws}#SETTINGS#engineering` / `HARD_CAP` behind the projects seam (`lambda/shared/engineering_settings_rows.py`); since 8.00.00 a workspace's agents, runs, connections, skills and knowledge are its own (`WS#{ws}#…`, `CONNECTIONS#{ws}`, `ws/{ws}/`), and the Kiro key, Fable switch and roles' models stay the deployment's (a known gap) |
 | `engineering_setup` (voc-agents, `SETTINGS#engineering_setup`) | workspace | the engineering setup guide's progress (`lambda/shared/agents_engineering_setup_routes.py`); a workspace's `WS#{ws}#SETTINGS#engineering_setup` / `config` behind the projects seam |
 
 ### Category access per workspace
@@ -715,8 +715,10 @@ rollback). VocCoreStack's custom resource deletes the marker on create and delet
 `LINEAGE_OWED`. `scripts/projects/sweep_deleted_project_reviews.py` removes what older project deletes left.
 `scripts/workspaces/plans_registry_backfill.py` lists plans approved before the agents registry held them.
 
-**Engineering agents (Option A).** Only `default` holds engineering agents (any other workspace: 409). Their scope
-moves to default's id at the cut-over (`-c engineeringWorkspace=<id>`; from `create-default` to that deploy,
+**Engineering agents (Option A, then per workspace).** Since 8.00.00 every workspace has its own engineering agents
+([autonomous-engineering.md](autonomous-engineering.md), "Per workspace"); a request naming no workspace keeps the
+deployment's own scope. That scope moves to default's id at the cut-over (`-c engineeringWorkspace=<id>`; from
+`create-default` to that deploy,
 `-c migrationDefault=<id>` lets the erasure walk both scopes, `engineering_lineage.py` `walked_scopes`). Default's hard
 delete runs with both flags until it completes; it deletes the engineering SSM parameters made after the cut-over and
 keeps (counts, `engineering_shared_credentials_kept`) those a `default` original shares. Before it, note the
@@ -733,7 +735,9 @@ person's deployment access row and the Cognito `admins` shortcut; the member pic
 page per search; the guard misses instance calls, re-exports, `getattr`/`importlib`, rebound names, scopes under other
 names (`store.workspace`, `scope=`) and defaulting wrappers outside `GUARDED`, which need a store scope test; for the
 engineering agents, no writers' fence, no `NotResource` Deny beside `ssm:DeleteParameters`, their voc-agents rows not
-exported, exported transcripts not scanned for secrets.
+exported, exported transcripts not scanned for secrets, and, inside a workspace, a connection's credential parameter
+named by its id alone, the GitHub Issues follow of the deployment's source, and the deployment's Kiro key, Fable
+switch and roles' model choices (`SETTINGS#engineering`; `api/test/engineering_cross_workspace.py` `KNOWN_LEAKS`).
 
 **Label index** (code comments cite these):
 
