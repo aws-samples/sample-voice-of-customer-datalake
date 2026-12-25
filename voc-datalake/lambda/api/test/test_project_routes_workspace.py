@@ -792,6 +792,20 @@ def test_a_focus_group_saved_in_a_workspace_cites_only_the_workspaces_own_review
     assert any(row['sk'] == f"DOC#{document['document_id']}" for row in written)
 
 
+@pytest.mark.parametrize(('method', 'path'), [('GET', f'/projects/{P_A}/api-tokens'),
+                                             ('POST', f'/projects/{P_A}/api-tokens'),
+                                             ('GET', f'/projects/{P_A}/no-such-route')])
+@pytest.mark.parametrize('ws', [WS_A, None])
+def test_a_path_no_route_matches_is_the_404_of_an_unknown_path_in_a_workspace_or_not(world, method, path, ws):
+    """A retired route (3.00.00's per-project tokens) or a typo: 404, never the 409 not_per_workspace_yet naming
+    "(none matched)" or workspace_required, and nothing read or written."""
+    before = _rows(world.table)
+    status, answer = world(method, path, ED, ws=ws, body={} if method == 'POST' else None)
+    assert status == 404, answer
+    assert 'none matched' not in str(answer)
+    assert _rows(world.table) == before
+
+
 def test_a_document_is_duplicated_into_another_project_of_the_same_workspace(world):
     target = world('POST', '/projects', ED, ws=WS_A, body={'name': 'Target'})[1]['project']['project_id']
     status, answer = world('POST', f'/projects/{P_A}/documents/d1/duplicate', ED, ws=WS_A,
