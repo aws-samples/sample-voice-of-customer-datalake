@@ -80,9 +80,9 @@ Every Person carries `list_ids`. `rejected` / `skipped` reasons: `invalid_email`
 resolves to that person, unsubscribed or not; they stay a member and are skipped when an ask is sent.
 
 **The email probes:** a write by anyone but an administrator never tells whether an email is already one
-of the deployment's people. A known address and a new one get the same status and the same body:
+of the scope's people. A known address and a new one get the same status and the same body:
 - the people POST answers what was sent (no stored row, no id, never the 409); a known address joins the lists named,
-  and the fields sent for it are not stored (its stored ones stay: the person is the deployment's);
+  and the fields sent for it are not stored (its stored ones stay: the person is the scope's);
 - an add or a project link answers only how many went ahead (`accepted`: the distinct addresses taken) and what was
   refused;
 - an external address is refused whether it is known or not, so anyone else can no longer add a known external person
