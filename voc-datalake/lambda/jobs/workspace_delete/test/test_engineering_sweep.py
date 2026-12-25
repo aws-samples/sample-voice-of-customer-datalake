@@ -76,11 +76,9 @@ TOKEN_PREFIX: Final = '/voc/engineering-token/'
 
 
 @pytest.fixture
-def scope_is_ws() -> Iterator[None]:
-    """The deployment with ``-c engineeringWorkspace=<WS>``: the engineering scope is ``WS``'s id (3g3-c part 4: its
-    delete is no longer refused)."""
-    with patch.object(sweeps, 'ENGINEERING_SCOPE', WS):
-        yield
+def scope_is_ws() -> None:
+    """Since 8.00.00 (W4) every workspace's engineering data is its own delete's (no setting): kept as a fixture so
+    the cases read as before."""
 
 
 def _rows(table: Any) -> list[dict[str, Any]]:
@@ -249,35 +247,22 @@ class TestAnyOtherWorkspacesDelete:
         assert {'Scan', 'BatchWriteItem'} <= set(recorded)
 
     @pytest.mark.usefixtures('scope_is_ws')
-    def test_another_workspaces_delete_reads_and_deletes_nothing_engineering(self, world, engineering, recorded):
-        rows, versions = _rows(engineering), _versions(world)
-        recorded.clear()  # this test's own reads of the bucket are not the job's
+    def test_another_workspaces_delete_deletes_none_of_ws_engineering_rows(self, world, engineering):
+        """(8.00.00, W4) Another workspace's delete sweeps its own engineering keys only: WS's rows and objects stay
+        as they were (D8)."""
+        def not_others(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+            return [row for row in rows if not str(row.get('pk', '')).startswith(f'WS#{OTHER}#')]
+
+        rows, versions = not_others(_rows(engineering)), _versions(world)
 
         outcomes = _delete(world, OTHER)
 
         assert outcomes[-1] == {'status': 'completed', 'workspace_id': OTHER}
-        assert list(recorded) == []
-        assert (_rows(engineering), _versions(world)) == (rows, versions)
-
-    @pytest.mark.usefixtures('scope_is_ws', 'engineering')
-    def test_another_workspaces_delete_counts_its_engineering_sweep_as_none(self, world):
-        _delete(world, OTHER)
-
-        counts = job_row(world, OTHER)['counts']
-        assert counts['engineering_not_its_scope'] == 1
-        assert 'engineering_rows' not in counts
-
-    def test_without_the_setting_no_workspaces_delete_reaches_the_engineering_rows(self, world, engineering, recorded):
-        """The scope ``default`` (no ``ENGINEERING_WORKSPACE``): no workspace id is ``default``, so no delete reads
-        or deletes anything engineering."""
-        rows, versions = _rows(engineering), _versions(world)
-        recorded.clear()  # this test's own reads of the bucket are not the job's
-
-        _delete(world)
-
-        assert sweeps.ENGINEERING_SCOPE == 'default'
-        assert recorded == []
-        assert (_rows(engineering), _versions(world)) == (rows, versions)
+        assert (not_others(_rows(engineering)), [row for row in _rows(engineering) if row not in not_others(
+            _rows(engineering))]) == (rows, [])
+        assert [key for key in _versions(world) if f'ws/{OTHER}/' not in key[0]] == [
+            key for key in versions if f'ws/{OTHER}/' not in key[0]]
+        assert 'engineering_not_its_scope' not in job_row(world, OTHER)['counts']
 
     @pytest.mark.usefixtures('scope_is_ws')
     def test_without_the_engineering_agents_the_scopes_delete_reads_nothing_and_says_so(self, world):
@@ -321,8 +306,10 @@ class TestTheVerifyPass:
             found += more
         assert found == len(engineering_rows_of(WS)) + 4
 
-    def test_it_reads_nothing_for_another_workspace(self, world, recorded):
+    def test_it_counts_another_workspaces_own_rows_left(self, world):
+        """(8.00.00, W4) The verify pass of another workspace counts its own engineering rows (none of WS's)."""
         delete = _run_of(world, OTHER)
 
-        assert handler.engineering_left(delete, None) == (0, None)
-        assert recorded == []
+        assert handler.engineering_left(delete, None)[0] > 0
+
+

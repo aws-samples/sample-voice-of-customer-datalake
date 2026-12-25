@@ -90,14 +90,15 @@ class TestTheDiscardOfDefault:
 
         assert {scope: _everything_of(world, engineering, scope) for scope in ('default', OTHER)} == before
 
-    def test_a_routes_delete_of_that_workspace_reaches_none_of_it(self, world, engineering):
+    def test_a_routes_delete_of_that_workspace_takes_its_own_engineering_rows(self, world, engineering):
+        """(8.00.00, W4) A route's delete of a workspace sweeps its engineering data like any other workspace's."""
         before = _everything_of(world, engineering, WS)
 
         assert _run(world, discard=False)[-1]['status'] == 'completed'
 
-        assert _everything_of(world, engineering, WS) == before
+        assert _everything_of(world, engineering, WS) != before
         counts = job_row(world)['counts']
-        assert (counts[sweeps.NOT_ITS_SCOPE], counts[sweeps.AGENTS_NOT_ITS_SCOPE]) == (1, 1)
+        assert (sweeps.NOT_ITS_SCOPE in counts, sweeps.AGENTS_NOT_ITS_SCOPE in counts) == (False, False)
 
 
 @pytest.mark.usefixtures('families')

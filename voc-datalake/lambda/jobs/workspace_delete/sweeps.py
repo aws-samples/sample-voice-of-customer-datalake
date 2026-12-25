@@ -7,10 +7,11 @@ after them, None when the sweep is done), then ``note`` lists what a later sweep
 feedback page touched, a form's id), then ``tombstone`` writes one tombstone per item (a conditional put of a new
 key, before any delete), then ``delete`` deletes the page and answers how many rows or objects went. Every read is a
 Query, a GetItem or a listing of ``ws/{ws}/``, never a Scan, with one exception: the ``engineering`` sweep's keys-only
-Scan of voc-engineering (3g3-c part 3), which runs only when the deleted workspace is the engineering scope
-(shared/engineering_scope.py ``ENGINEERING_SCOPE``, default's id). That table holds no registry the delete could walk
-(about twenty key families under ``WS#<scope>#``). The Scan reads every key of it, the ``default`` originals M2 copies
-and leaves included (other workspaces keep c1's 409), so what holds it to the deleted workspace's own keys is the
+Scan of voc-engineering (3g3-c part 3), which runs for every deleted workspace since 8.00.00 (W4: each workspace has
+its own engineering agents, keyed by its id). That table holds no registry the delete could walk (about twenty key
+families under ``WS#<ws>#``). The Scan reads every key of it, every other workspace's and the ``default`` originals M2
+copies and leaves included (a load note: one keys-only pass of the table per workspace delete, a rare operator job), so
+what holds it to the deleted workspace's own keys is the
 prefix filter on ``WS#{ws}#`` and the check of every key before its delete (``_own_engineering_key``, and the layer's
 own), not the table's contents; keys only, a rare operator job, paged and resumable. Since 3g3-c part 4 that
 workspace is deleted like any other: its ``engineering_agents`` entry also takes the scope's voc-agents families,
@@ -75,7 +76,7 @@ from shared.dynamo_paging import KEYS_ONLY
 from shared.earliest_date import EARLIEST_DATE_ATTRIBUTE, earliest_date_key, meta_partition, parse_iso_date
 from shared.engagement_config import PARTICIPANTS_TABLE_ENV
 from shared.engineering_agent_runs import CONNECTION_ROW_PREFIX
-from shared.engineering_scope import DEFAULT_ENGINEERING_SCOPE, ENGINEERING_SCOPE
+from shared.engineering_scope import DEFAULT_ENGINEERING_SCOPE
 from shared.erasure_jobs import WORKSPACE_LOCK_SK
 from shared.export_jobs import mark_erased
 from shared.feature_boards_store import boards_partition, is_slug, seeded_marker_key, slug_key
@@ -149,7 +150,7 @@ from shared.voting_session_close import OPEN_ROW_SESSION_PK, VOTING_SESSION_PK
 from shared.web_review_methods import methods_partition
 from shared.workspace_credentials import delete_parameters, list_parameter_names
 from shared.workspace_deletes import DISCARD_ENGINEERING_ENV, DROPPED_FIELD, DROPS_SORT_KEY, is_discard
-from shared.workspace_ids import DEFAULT_WORKSPACE_SLUG
+from shared.workspace_ids import DEFAULT_WORKSPACE_SLUG, is_workspace_id
 from shared.workspace_members import MEMBER_PREFIX
 from shared.workspace_settings import WORKSPACE_SETTINGS_KINDS, settings_key
 from shared.ws_repo import (
@@ -910,8 +911,8 @@ def _agent_partitions(scope: WorkspaceScope, row: Mapping[str, Any]) -> list[str
     ``ENGINEERING#{which}``), inside the workspace; a row of any other shape names nothing (logged by kind, never by
     value)."""
     kind, _, row_id = str(row.get('sk') or '').partition('#')
-    if kind == _PLAN_REGISTRY_KIND:
-        return []  # (W6) a plan's rows are the plans entry's, outside the workspace's keys
+    if kind in (_PLAN_REGISTRY_KIND, 'SEED'):
+        return []  # (W6) a plan's rows are the plans entry's, outside the workspace's keys; a seed marker names none
     build = _AGENT_REGISTRY_KINDS.get(kind)
     if build is None:
         logger.warning('agents registry row of an unknown kind left to the registry\'s own delete')
@@ -1133,10 +1134,13 @@ def is_discard_of_engineering(ctx: Context) -> bool:
 
 
 def engineering_workspace(ctx: Context) -> bool:
-    """Whether the workspace's engineering data is the job's to sweep: it is the engineering scope
-    (``ENGINEERING_SCOPE``: default's id once ``ENGINEERING_WORKSPACE`` names it; ``default`` before, which no
-    workspace id is), or the job is M4's discard of default (``is_discard_of_engineering``)."""
-    return ctx.scope.ws == ENGINEERING_SCOPE or is_discard_of_engineering(ctx)
+    """Whether the workspace's engineering data is the job's to sweep: since 8.00.00 (W4) every workspace's (each has
+    its own engineering agents, keyed by its id: ``WS#{ws}#…``, ``ws/{ws}/…``, ``CONNECTIONS#{ws}…``,
+    ``ISSUE_RUN#{ws}``), the engineering scope's own included, and M4's discard of default
+    (``is_discard_of_engineering``)."""
+    if is_discard(ctx.job):
+        return is_discard_of_engineering(ctx)   # (a discard's grants reach the one id it names alone)
+    return is_workspace_id(ctx.scope.ws)
 
 
 def engineering_reachable(ctx: Context) -> bool:
@@ -1288,7 +1292,7 @@ DEFAULT_ORIGINALS_PAGES: Final = 100
 
 
 def engineering_agents_reachable(ctx: Context) -> bool:
-    """Whether the workspace is the engineering scope (``ENGINEERING_SCOPE``, read at each call) and the job was told
+    """Whether the workspace's engineering data is the job's (``engineering_workspace``: every workspace's) and the job was told
     voc-agents' engineering handle (with the engineering agents only). Told the handle but not the parameters' paths,
     it fails rather than leave the credentials behind."""
     if not engineering_workspace(ctx) or ctx.engineering_agents is None:
