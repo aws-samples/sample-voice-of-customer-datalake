@@ -20,10 +20,10 @@ WS_B = 'ws_01JD3R4NZXQ7Y2W8K4M6P9T0BB'
 
 @pytest.fixture
 def client() -> Iterator[Any]:
-    run_scopes.forget_cached()
+    run_scopes._cache.clear()  # the warm container's routing rows: a fresh start
     with engineering_table(run_id=RUN) as dynamo:   # (the deployment's run RUN, its META under WS#default)
         yield dynamo
-    run_scopes.forget_cached()
+    run_scopes._cache.clear()  # the warm container's routing rows: a fresh start
 
 
 def _meta_in(client: Any, run_id: str, ws: str) -> None:

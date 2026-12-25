@@ -16,6 +16,7 @@ from kiro_listing_fixtures import stored_listing as _listing
 
 from shared import agents_store as store
 from shared import engineering_kiro_key as kiro_key
+from shared.engineering_settings_rows import setting_partition
 
 REGISTRY = '/agents/engineering/registry'
 OPUS, SONNET, HAIKU = 'claude-opus-5.5', 'claude-sonnet-5.5', 'claude-haiku-5.5'
@@ -44,7 +45,7 @@ def test_each_roles_kiro_says_whether_a_key_is_stored_and_listed(lambda_context:
     """(7.616.00, O6 of the 12-18 end-to-end pass) The card's line needs to tell no key from a key not listed yet from a
     listing without the role's models: ``key_set`` beside ``listed_at``."""
     none = _kiro(lambda_context)[0]['fixer'] or {}
-    store.get_agents_table().put_item(Item={'pk': kiro_key.SETTINGS_PK, 'sk': kiro_key.KEY_SK, 'set': True,
+    store.get_agents_table().put_item(Item={'pk': setting_partition('engineering', None), 'sk': kiro_key.KEY_SK, 'set': True,
                                            'last4': 'abcd', 'stored_at': '2026-12-18T04:00:00+00:00'})
     unlisted = _kiro(lambda_context)[0]['fixer'] or {}
     _listing(['gpt-5.6-sol'])

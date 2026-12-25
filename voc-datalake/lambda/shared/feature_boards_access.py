@@ -238,7 +238,7 @@ def request_board_scope(event: dict[str, Any], *, write: bool = False, public_re
 def require_board_scope_admin(event: dict[str, Any]) -> BoardScope:
     """A board admin's write: the request's board scope (fresh), or 403 ``ADMIN_REQUIRED`` unless the caller is the
     board admin there (in a workspace its admin, else the deployment's ``admins`` group). A shared admin gate
-    (lambda/api/test/test_route_admin_gates.py lists it with ``require_board_admin``)."""
+    (lambda/api/test/test_route_admin_gates.py lists it with ``require_admin``)."""
     scope = request_board_scope(event, write=True)
     if not scope.viewer.is_admin:
         raise AuthorizationError(ADMIN_REQUIRED)

@@ -26,11 +26,11 @@ def _categories() -> list[dict]:
 
 def _marker(env) -> dict:
     """The marker row; {} when there is none."""
-    return env.agents.get_item(Key=agent_seed.SEED_KEY).get('Item') or {}
+    return env.agents.get_item(Key=agent_seed.DEFAULT_SEED.key).get('Item') or {}
 
 
 def _claimed(env, age: timedelta) -> None:
-    env.agents.put_item(Item={**agent_seed.SEED_KEY, 'state': 'seeding',
+    env.agents.put_item(Item={**agent_seed.DEFAULT_SEED.key, 'state': 'seeding',
                               'claimed_at': store.iso(store.utc_now() - age)})
 
 
@@ -46,7 +46,7 @@ def test_seeds_once_and_returns_the_agent_id():
 
 def test_a_settled_marker_never_reads_the_categories():
     with agents_env() as env:
-        env.agents.put_item(Item={**agent_seed.SEED_KEY, 'state': 'skipped'})
+        env.agents.put_item(Item={**agent_seed.DEFAULT_SEED.key, 'state': 'skipped'})
         categories = MagicMock(return_value=CATEGORIES)
         assert agent_seed.ensure_default_agent(env.agents, ADMIN, categories) is None
         categories.assert_not_called()
@@ -58,7 +58,7 @@ def test_a_live_claim_is_left_alone_and_not_memoised():
         assert agent_seed.ensure_default_agent(env.agents, ADMIN, _categories) is None
         assert store.list_agents(env.agents, workspace=None) == []
         # The other request failed meanwhile: this container still retries.
-        env.agents.put_item(Item={**agent_seed.SEED_KEY, 'state': 'failed'})
+        env.agents.put_item(Item={**agent_seed.DEFAULT_SEED.key, 'state': 'failed'})
         assert agent_seed.ensure_default_agent(env.agents, ADMIN, _categories) is not None
 
 
@@ -189,7 +189,7 @@ def test_a_failed_engineering_seed_releases_its_own_marker_and_leaves_no_flow():
 def test_the_seeds_are_the_bundles_automations_with_7_47s_markers_bodies_and_budget():
     seeds = {seed.key['pk']: seed for seed in (agent_seed.DEFAULT_SEED, *agent_seed.ENGINEERING_SEEDS)}
     assert list(seeds) == ['AGENTSEED', 'AGENTSEED#issue-triage', 'AGENTSEED#bug-fixer', 'AGENTSEED#feature-builder']
-    assert agent_seed.SEED_KEY == {'pk': 'AGENTSEED', 'sk': 'META'}
+    assert agent_seed.DEFAULT_SEED.key == {'pk': 'AGENTSEED', 'sk': 'META'}
     assert seeds['AGENTSEED'].flow is None
     assert seeds['AGENTSEED'].body['name'] == 'Autonomous Product'
     for pk in ('AGENTSEED#issue-triage', 'AGENTSEED#bug-fixer', 'AGENTSEED#feature-builder'):

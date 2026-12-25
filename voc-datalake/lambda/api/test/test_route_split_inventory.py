@@ -61,14 +61,14 @@ def _entries(table: dict[str, dict[str, Placement]]) -> Iterable[tuple[str, str,
     return ((file, route, placement) for file, routes in table.items() for route, placement in routes.items())
 
 
-def _unplaced(families: Any, table: str, pk: str, sk: str) -> bool:
-    """Whether ``FORMS`` places no form for a deployment's row so keyed (``classify``'s unplaced answer)."""
-    form = families.classify(table, pk, sk)
-    return form is not None and form.kind == families.UNPLACED
-
-
 def _kinds(families: Any, table: str, family: str) -> set[str]:
     return {form.kind for form in families.FORMS if (form.table, form.family) == (table, family)}
+
+
+#: (8.00.00) A family M2 copies into default whose deployment row also stays the deployment's after the move: the
+#: AI-model picks, every workspace's floor below its own (shared/model_config.py ``deployment_floor``), which
+#: ``PUT /settings/model`` naming no workspace keeps writing (migration_families.py ``model_picks``).
+COPIED_AND_KEPT: Final = frozenset({'model_picks'})
 
 
 def _fits(families: Any, table: str, family: str, *, shared: bool) -> bool:
@@ -83,7 +83,7 @@ def _fits(families: Any, table: str, family: str, *, shared: bool) -> bool:
     split_later = key in SHARED_UNTIL_THEIR_SPLIT
     # moved in place by M3 (stamped with default's id where they stand): its rows stay in the deployment's partition
     # or copied and kept (the deployment's row stays as every workspace's floor)
-    in_place = family in families.MOVED_IN_PLACE or family in families.COPIED_AND_KEPT
+    in_place = family in families.MOVED_IN_PLACE or family in COPIED_AND_KEPT
     return bool(kinds) and (split_later or in_place or kinds <= SHARED_KINDS)
 
 

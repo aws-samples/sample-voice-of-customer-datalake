@@ -125,7 +125,6 @@ def _seed_of(automation_id: str, *, engineering: bool) -> Seed:
 
 
 DEFAULT_SEED: Final = _seed_of(DEFAULT_AUTOMATION, engineering=False)
-SEED_KEY: Final = DEFAULT_SEED.key
 ENGINEERING_SEEDS: Final = tuple(_seed_of(name, engineering=True) for name in ENGINEERING_AUTOMATIONS)
 #: The seeded engineering automations' names, folded, in the loop's order (Issue triage, Bug fixer, Feature builder).
 _LOOP_NAMES: Final = tuple(str(seed.body['name']).strip().lower() for seed in ENGINEERING_SEEDS)

@@ -122,8 +122,3 @@ def scopes_with_runs(client: Any, table: str) -> list[str]:
     for item in iter_query(client, request):   # (a low-level client's query pages the same way)
         found[_scope_of_item(item)] = None
     return list(found)
-
-
-def forget_cached() -> None:
-    """Drop the warm container's routing rows (the tests' fresh start)."""
-    _cache.clear()

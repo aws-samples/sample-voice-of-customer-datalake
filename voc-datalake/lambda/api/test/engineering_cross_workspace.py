@@ -25,6 +25,7 @@ from cross_workspace_switch_on_worlds import PLACES, Place
 from cross_workspace_worlds import UNKNOWN, RouteCase, World, _caller, agents_tables
 from moto_helpers import pk_sk_table
 
+from shared.engineering_settings_rows import setting_partition
 from shared.test.moto_tables import create_pk_sk_table
 
 ENGINEERING_TABLE: Final = 'voc-engineering'
@@ -308,9 +309,9 @@ def _seed_deployment_settings(agents: Any) -> None:
     from shared import engineering_kiro_key as kiro_key
 
     by, at = f'{DEPLOYMENT.word} admin', DEPLOYMENT.time
-    agents.put_item(Item={'pk': kiro_key.SETTINGS_PK, 'sk': kiro_key.KEY_SK, 'set': True, 'last4': 'dw42',
+    agents.put_item(Item={'pk': setting_partition('engineering', None), 'sk': kiro_key.KEY_SK, 'set': True, 'last4': 'dw42',
                           'stored_at': at, 'stored_by': by})
-    agents.put_item(Item={'pk': kiro_key.SETTINGS_PK, 'sk': judgement_fable.SETTING_SK, 'on': True, 'by': by,
+    agents.put_item(Item={'pk': setting_partition('engineering', None), 'sk': judgement_fable.SETTING_SK, 'on': True, 'by': by,
                           'at': at})
     agents.put_item(Item={**ROLE_MODELS_KEY, f'model:{ROLE}': 'sonnet', f'at:{ROLE}': at, f'by:{ROLE}': by})
     for side in ('A', 'B'):

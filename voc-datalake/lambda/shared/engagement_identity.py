@@ -92,15 +92,6 @@ def board_viewer(event: Mapping[str, Any]) -> BoardViewer:
     )
 
 
-def require_board_admin(event: Mapping[str, Any]) -> BoardViewer:
-    """The board caller, or 403 unless they are a board admin (an app-pool admin). A shared admin
-    gate: ``lambda/api/test/test_route_admin_gates.py`` lists it with ``require_admin``."""
-    viewer = board_viewer(event)
-    if not viewer.is_admin:
-        raise AuthorizationError(ADMIN_REQUIRED)
-    return viewer
-
-
 def verified_email(event: Mapping[str, Any]) -> str:
     """An app caller's email when Cognito verified it, else '' (the ask's Reply-To)."""
     claims = claims_from_event(event)

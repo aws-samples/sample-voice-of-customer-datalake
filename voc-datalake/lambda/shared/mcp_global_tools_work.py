@@ -20,7 +20,7 @@ every rule:
   minter can see) or, with ``request_id``, ``POST /feature-requests/{id}/supports``
   (a +1). The board's audience, pause / archive state, fields and rate limit
   apply; the request or +1 is recorded under the minter's verified email (one +1
-  per person and request, ``board_route_claims``). Status changes are admin-only (``require_board_admin``): no tool.
+  per person and request, ``board_route_claims``). Status changes are admin-only (``require_board_scope_admin``): no tool.
 
 * ``insights_get_adoption`` (7.70.00): ``GET /metrics/adoption``, the leadership view (docs/leadership-view.md):
   counts only, never a person; its time saved is an estimate the answer labels with its baselines and assumptions. The

@@ -26,9 +26,9 @@ def bus() -> Bus:
 
 @pytest.fixture(autouse=True)
 def _fresh_cache() -> Any:
-    run_scopes.forget_cached()
+    run_scopes._cache.clear()  # the warm container's routing rows: a fresh start
     yield
-    run_scopes.forget_cached()
+    run_scopes._cache.clear()  # the warm container's routing rows: a fresh start
 
 
 def _move_run_to(client: Any, ws: str) -> None:

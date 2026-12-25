@@ -19,6 +19,7 @@ from kiro_listing_fixtures import stored_listing as _listed
 from engineering.judgement_fable import NO_LISTED_FABLE, SEATS, SETTING_SK
 from shared import agents_store as store
 from shared import engineering_kiro_key as kiro_key
+from shared.engineering_settings_rows import setting_partition
 
 ROUTE = '/agents/engineering/judgement-fable'
 FABLE = 'global.anthropic.claude-fable-5-2'
@@ -52,7 +53,7 @@ def test_it_is_off_by_default(lambda_context: Any) -> None:
 def test_an_administrator_turns_it_on_and_off_each_audited(lambda_context: Any) -> None:
     on = _call(lambda_context, 'PUT', ROUTE, body={'on': True})
     off = _call(lambda_context, 'PUT', ROUTE, body={'on': False})
-    row = store.get_agents_table().get_item(Key={'pk': kiro_key.SETTINGS_PK, 'sk': SETTING_SK})['Item']
+    row = store.get_agents_table().get_item(Key={'pk': setting_partition('engineering', None), 'sk': SETTING_SK})['Item']
     assert (on[0], on[1]['on'], on[1]['by'], off[1]['on'], row['on'], _audits()) == (
         200, True, 'alice', False, False,
         [('judgement_fable.off', 'requested', 'alice'), ('judgement_fable.on', 'requested', 'alice')])

@@ -40,7 +40,6 @@ from botocore.exceptions import BotoCoreError, ClientError
 
 from shared import engineering_kiro_listing as listing
 from shared.audit_rows import put_new_audit_row
-from shared.engineering_settings_rows import setting_partition
 from shared.engineering_settings_view import DEPLOYMENT_AUDIT_PK, SettingsView, as_view
 from shared.logging import logger
 from shared.start_outcome import NOT_STARTED, STARTED, UNDER_WAY
@@ -50,9 +49,6 @@ __all__ = [
     'store_key', 'stored_listing',
 ]
 
-#: The deployment's engineering settings partition, beside the roles' models (a workspace's key: its own
-#: ``WS#{ws}#SETTINGS#engineering``, shared/engineering_settings_view.py), from the module that owns the kind.
-SETTINGS_PK: Final = setting_partition('engineering', None)
 KEY_SK: Final = 'KIRO_KEY'
 AUDIT_PK: Final = DEPLOYMENT_AUDIT_PK
 #: A key's shape: printable, no whitespace, 16 to 4096 characters (a Kiro key is a long opaque token).

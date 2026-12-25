@@ -21,6 +21,7 @@ from shared import agents_store as store
 from shared import engineering_gate
 from shared import engineering_kiro_key as kiro_key
 from shared import engineering_kiro_listing as kiro_listing
+from shared.engineering_settings_rows import setting_partition
 from shared.exceptions import AuthorizationError
 
 KEY_ROUTE = '/agents/engineering/kiro-key'
@@ -83,10 +84,10 @@ def test_replacing_the_key_overwrites_it_and_audits_set_then_replace(lambda_cont
 def test_removing_the_key_deletes_the_parameter_and_drops_the_listing(lambda_context: Any,
                                                                                     stack: dict[str, Any]) -> None:
     _call(lambda_context, 'PUT', KEY_ROUTE, body={'key': CANARY})
-    store.get_agents_table().put_item(Item={'pk': kiro_key.SETTINGS_PK, 'sk': kiro_listing.MODELS_SK, 'models': ['m']})
+    store.get_agents_table().put_item(Item={'pk': setting_partition('engineering', None), 'sk': kiro_listing.MODELS_SK, 'models': ['m']})
     status, body = _call(lambda_context, 'DELETE', KEY_ROUTE)
-    marker = store.get_agents_table().get_item(Key={'pk': kiro_key.SETTINGS_PK, 'sk': kiro_key.KEY_SK})['Item']
-    listing = store.get_agents_table().get_item(Key={'pk': kiro_key.SETTINGS_PK, 'sk': kiro_listing.MODELS_SK})['Item']
+    marker = store.get_agents_table().get_item(Key={'pk': setting_partition('engineering', None), 'sk': kiro_key.KEY_SK})['Item']
+    listing = store.get_agents_table().get_item(Key={'pk': setting_partition('engineering', None), 'sk': kiro_listing.MODELS_SK})['Item']
     shown = _call(lambda_context, 'GET', STATE_ROUTE)[1]
     # (7.615.00's commit review: the listing's row is left as it was, its lock included; nothing of it is shown)
     assert (status, body['set'], marker['set'], marker['removed_by'], 'removed_at' in marker, listing['models'],
@@ -108,7 +109,7 @@ def test_a_failed_store_writes_its_failed_row_and_answers_503_storing_nothing(la
     with patch.object(kiro_key, '_put_parameter', side_effect=refused):
         status, _body = _call(lambda_context, 'PUT', KEY_ROUTE, body={'key': CANARY})
     rows = sorted((row['kind'], row['status']) for row in _rows(kiro_key.AUDIT_PK))
-    state = store.get_agents_table().get_item(Key={'pk': kiro_key.SETTINGS_PK, 'sk': kiro_key.KEY_SK}).get('Item')
+    state = store.get_agents_table().get_item(Key={'pk': setting_partition('engineering', None), 'sk': kiro_key.KEY_SK}).get('Item')
     assert (status, rows, state) == (503, [('kiro_key.set', 'failed'), ('kiro_key.set', 'requested')], None)
 
 

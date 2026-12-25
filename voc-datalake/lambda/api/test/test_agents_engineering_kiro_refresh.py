@@ -21,6 +21,7 @@ from shared import agents_store as store
 from shared import engineering_agent_runs as eng_runs
 from shared import engineering_kiro_key as kiro_key
 from shared import engineering_kiro_listing as listing
+from shared.engineering_settings_rows import setting_partition
 from shared.exceptions import ConflictError, ServiceUnavailableError
 
 KEY_ROUTE = '/agents/engineering/kiro-key'
@@ -59,7 +60,7 @@ def _table() -> Any:
 
 
 def _lock() -> dict[str, Any]:
-    return _table().get_item(Key={'pk': kiro_key.SETTINGS_PK, 'sk': listing.MODELS_SK}).get('Item') or {}
+    return _table().get_item(Key={'pk': setting_partition('engineering', None), 'sk': listing.MODELS_SK}).get('Item') or {}
 
 
 def _audits(kind: str) -> list[tuple[str, str, str]]:

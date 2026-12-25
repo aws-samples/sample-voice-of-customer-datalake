@@ -22,7 +22,7 @@ def _agent_rows(env) -> list[dict]:
 
 def _marker(env) -> dict:
     """The marker row; {} when there is none."""
-    return env.agents.get_item(Key=agent_seed.SEED_KEY).get('Item') or {}
+    return env.agents.get_item(Key=agent_seed.DEFAULT_SEED.key).get('Item') or {}
 
 
 def _forget_container() -> None:
@@ -80,7 +80,7 @@ class TestFirstAdminListing:
 class TestSeedingIsDecidedOnce:
     def test_a_marker_already_claimed_creates_nothing(self, lambda_context):
         with _api() as env:
-            env.agents.put_item(Item={**agent_seed.SEED_KEY, 'state': 'seeding',
+            env.agents.put_item(Item={**agent_seed.DEFAULT_SEED.key, 'state': 'seeding',
                                       'claimed_at': store.iso(store.utc_now())})
             status, body = _call(lambda_context, 'GET', '/agents')
             assert (status, body['count']) == (200, 0)

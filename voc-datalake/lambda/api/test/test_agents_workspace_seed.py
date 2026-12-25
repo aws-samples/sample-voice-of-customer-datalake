@@ -92,6 +92,6 @@ def test_the_deployments_seed_is_its_own_and_unchanged(env, lambda_context):
     _list(lambda_context, WS_A, WENDY)
     status, body = call(lambda_context, 'GET', '/agents')
     assert (status, [item['name'] for item in body['items']]) == (200, ['Autonomous Product'])
-    assert env.agents.get_item(Key=agent_seed.SEED_KEY)['Item']['state'] == 'done'
+    assert env.agents.get_item(Key=agent_seed.DEFAULT_SEED.key)['Item']['state'] == 'done'
     assert body['items'][0]['agent_id'] not in [
         item['agent_id'] for item in _list(lambda_context, WS_A, WENDY)[1]['items']]

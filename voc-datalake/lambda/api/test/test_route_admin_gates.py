@@ -9,8 +9,7 @@ explicit tables kept below:
   - the handler body has an unconditional top-level statement calling a shared
     gate primitive: ``require_admin`` (``shared.api``, from the event) or
     ``require_admin_caller`` (``shared.project_gate``, an admin not acting through a
-    delegated credential) or ``require_board_admin`` (``shared.engagement_identity``, an
-    app-pool admin on the feedback boards) or ``require_settings_admin`` (``shared.request_workspace``,
+    delegated credential) or ``require_settings_admin`` (``shared.request_workspace``,
     an admin of the workspace the request names, else the deployment's ``admins``; both branches refuse,
     shared/test/test_request_workspace.py);
   - that statement calls a module helper that does so itself (to any depth); a
@@ -45,7 +44,6 @@ API_DIR = Path(__file__).resolve().parent.parent
 GATE_PRIMITIVE = 'require_admin'
 # Shared gates by name. Each one outside this file is itself checked structurally below
 # (test_every_shared_gate_primitive_is_an_admin_check), so a name here cannot hide a non-gate.
-# `require_board_admin` (``shared.engagement_identity``): an app-pool admin on the feedback boards' routes.
 # `require_request_admin` (``shared.workspace_request``): a two-path route's gate, `require_admin` without
 # X-Workspace-Id and `require_workspace_admin` with it (both branches pinned below). `require_settings_admin`
 # (``shared.request_workspace``): the same two branches for a settings kind that moved into its workspace.
@@ -56,7 +54,7 @@ ERASURE_GATE = 'require_erasure_admin'
 # `require_agents_admin` (``shared.agents_gate``, 7.80.00): the agents and workflows routes' gate on both paths,
 # `require_admin_caller` without X-Workspace-Id and the workspace's admin acting for themselves with it (pinned below).
 AGENTS_GATE = 'require_agents_admin'
-# `_require_board_admin` (api/projects_handler.py, 3h-S3c; not `require_board_admin`, the feedback boards'): the prioritization board's gate, `require_admin` on the
+# `_require_board_admin` (api/projects_handler.py, 3h-S3c; not the feedback boards' `require_board_scope_admin`): the prioritization board's gate, `require_admin` on the
 # deployment's board and the request's workspace's admin role on a workspace's (pinned below).
 BOARD_GATE = '_require_board_admin'
 # `require_participants_reader` (``shared.participants_access``, the privacy fix, 12-02): the participants' reads, a
@@ -77,7 +75,7 @@ ENGINEERING_NAME_GATE = 'require_engineering_admin_name'
 # board scope resolved first (``request_board_scope``), then an `if not scope.viewer.is_admin: raise
 # AuthorizationError` (pinned below).
 BOARD_SCOPE_GATE = 'require_board_scope_admin'
-GATE_PRIMITIVES = frozenset({GATE_PRIMITIVE, 'require_admin_caller', 'require_board_admin', 'require_settings_admin',
+GATE_PRIMITIVES = frozenset({GATE_PRIMITIVE, 'require_admin_caller', 'require_settings_admin',
                              TWO_PATH_GATE, ERASURE_GATE, AGENTS_GATE, BOARD_GATE, PARTICIPANTS_GATE, LIBRARY_GATE,
                              ENGINEERING_GATE, ENGINEERING_NAME_GATE, BOARD_SCOPE_GATE})
 SHARED_DIR = API_DIR.parent / 'shared'
@@ -1444,8 +1442,6 @@ def test_removing_a_real_gate_is_detected(handler, function, route):
 def test_every_shared_gate_primitive_is_an_admin_check():
     functions = _module_functions(ast.parse((SHARED_DIR / 'project_gate.py').read_text(encoding='utf-8')))
     assert _is_admin_check(functions['require_admin_caller'])
-    board = _module_functions(ast.parse((SHARED_DIR / 'engagement_identity.py').read_text(encoding='utf-8')))
-    assert _is_admin_check(board['require_board_admin'])
     boards = _module_functions(ast.parse((SHARED_DIR / 'feature_boards_access.py').read_text(encoding='utf-8')))
     assert _is_admin_check(boards[BOARD_SCOPE_GATE])
     participants = _module_functions(ast.parse((SHARED_DIR / 'participants_access.py').read_text(encoding='utf-8')))

@@ -1740,7 +1740,7 @@ COPY_STEPS: Final[Mapping[str, tuple[str, tuple[str, ...]]]] = {
     # (8.00.00) The AI-model picks (``SETTINGS#model`` / ``config``: each surface's pick and the pick for all surfaces)
     # as default's ``WS#{d}#SETTINGS#model``, the key a workspace's calls and its AI models page read
     # (shared/model_config.py ``picks_key``), as they are; default's delete sweeps it with its settings kinds, so no
-    # listing row. The deployment's row stays the deployment's: every workspace's floor (``COPIED_AND_KEPT``).
+    # listing row. The deployment's row stays the deployment's: every workspace's floor, kept after the move.
     'model-picks': ('voc-aggregates', ('model_picks',)),
     'forms': ('voc-aggregates', ('feedback_forms', 'prototype_pins')),
     # M2 #5: a person's own objectives (``USERCTX#{sub}`` / ``config`` only: the onboarding and briefing rows stay the

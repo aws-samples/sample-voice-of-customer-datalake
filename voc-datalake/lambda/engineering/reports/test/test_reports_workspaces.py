@@ -20,9 +20,9 @@ __all__ = ['run']   # (the fixture, used by name: its run's record is under the 
 
 @pytest.fixture(autouse=True)
 def _fresh_cache() -> Any:
-    run_scopes.forget_cached()
+    run_scopes._cache.clear()  # the warm container's routing rows: a fresh start
     yield
-    run_scopes.forget_cached()
+    run_scopes._cache.clear()  # the warm container's routing rows: a fresh start
 
 
 def _route_to(run: Run, ws: str) -> None:

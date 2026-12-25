@@ -3,7 +3,7 @@
 Since 8.00.00 a workspace reads its own picks, ``WS#{ws}#SETTINGS#model`` (shared/model_config.py ``picks_key``), and
 never the deployment's per-surface picks: without a copy, default would lose them at the move. The step copies the
 deployment's ``SETTINGS#model`` / ``config`` under default's prefix as it is; the deployment's row stays where it is,
-every workspace's floor (migration_families.py ``COPIED_AND_KEPT``). Against moto; the script is loaded by path."""
+every workspace's floor (api/test/test_route_split_inventory.py ``COPIED_AND_KEPT``). Against moto; the script is loaded by path."""
 from __future__ import annotations
 
 from typing import Any
@@ -50,7 +50,6 @@ def test_the_step_is_registered_and_m1_places_the_picks_as_copied_and_kept(scrip
     form = families.classify('voc-aggregates', 'SETTINGS#model', 'config')
     assert (form.family, form.kind, form.personal) == ('model_picks', families.MOVES, False)
     assert ('voc-aggregates', 'model_picks') in families.STEPPED
-    assert 'model_picks' in families.COPIED_AND_KEPT
     # the pin made at deploy stays the deployment's alone: never copied
     assert families.classify('voc-aggregates', 'SETTINGS#model_default', 'config').kind == families.KEPT
     assert script.GONE_POLICY['model_picks'] == script.GONE_STOP
