@@ -511,19 +511,27 @@ def _route_participant_token_page(store: Store, ws: str, rows: Iterable[Row], co
             raise RouteStopped(PARTICIPANT_ROW_MALFORMED) from None
         if row.get('sk') not in PARTICIPANT_TOKEN_KINDS:
             raise RouteStopped(PARTICIPANT_ROW_MALFORMED)
-        if WORKSPACE_FIELD in row:
-            named = row[WORKSPACE_FIELD] == ws
-            counts['already' if named else 'elsewhere'] += 1
-            if named:
-                serving.append(row)
-            continue
-        counts['routed'] += 1
-        if apply:
-            store.put_row(PARTICIPANTS_TABLE, index)
-            if not store.set_if_missing(PARTICIPANTS_TABLE, {'pk': str(row['pk']), 'sk': str(row['sk'])},
-                                        WORKSPACE_FIELD, ws):
-                raise RouteStopped(PARTICIPANT_ROW_CHANGED)
-            serving.append({**row, WORKSPACE_FIELD: ws})
+        _stamp_unless_named(store, PARTICIPANTS_TABLE, ws, row, {'pk': str(row['pk']), 'sk': str(row['sk'])},
+                            lambda found=index: found, counts, serving, apply=apply, changed=PARTICIPANT_ROW_CHANGED)
+
+
+def _stamp_unless_named(store: Store, table: str, ws: str, row: Row, key: dict[str, str], index: Callable[[], Row],
+                        counts: Counts, serving: list[Row], *, apply: bool, changed: str) -> None:
+    """One read row of a stamping route: ``already`` when it names default (it serves), ``elsewhere`` when it names
+    any other value (a stored null included), else ``routed``: with ``apply``, its ``index`` row put in default, then
+    its stamp at ``key``, only while it still has none (RouteStopped ``changed`` otherwise)."""
+    if WORKSPACE_FIELD in row:
+        named = row[WORKSPACE_FIELD] == ws
+        counts['already' if named else 'elsewhere'] += 1
+        if named:
+            serving.append(row)
+        return
+    counts['routed'] += 1
+    if apply:
+        store.put_row(table, index())
+        if not store.set_if_missing(table, key, WORKSPACE_FIELD, ws):
+            raise RouteStopped(changed)
+        serving.append({**row, WORKSPACE_FIELD: ws})
 
 
 def route_plans(store: Store, ws: str, key: bytes, *, apply: bool, guard: Callable[[], None] = _no_guard,
@@ -551,18 +559,10 @@ def _route_plan_page(store: Store, ws: str, rows: Iterable[Row], counts: Counts,
         plan_id = str(row['pk']).removeprefix(PLAN_PK_PREFIX)
         if not plan_id or '#' in plan_id:
             raise RouteStopped(PLAN_ROW_MALFORMED)
-        if WORKSPACE_FIELD in row:
-            named = row[WORKSPACE_FIELD] == ws
-            counts['already' if named else 'elsewhere'] += 1
-            if named:
-                serving.append(row)
-            continue
-        counts['routed'] += 1
-        if apply:
-            store.put_row(AGENTS_TABLE, plan_registry_row(ws, plan_id, str(row.get('created_at') or '')))
-            if not store.set_if_missing(AGENTS_TABLE, {'pk': str(row['pk']), 'sk': PLAN_META_SK}, WORKSPACE_FIELD, ws):
-                raise RouteStopped(PLAN_ROW_CHANGED)
-            serving.append({**row, WORKSPACE_FIELD: ws})
+        _stamp_unless_named(store, AGENTS_TABLE, ws, row, {'pk': str(row['pk']), 'sk': PLAN_META_SK},
+                            lambda found=row, plan=plan_id: plan_registry_row(ws, plan,
+                                                                             str(found.get('created_at') or '')),
+                            counts, serving, apply=apply, changed=PLAN_ROW_CHANGED)
 
 
 def route_voice_sessions(store: Store, ws: str, key: bytes, *, apply: bool, guard: Callable[[], None] = _no_guard,
