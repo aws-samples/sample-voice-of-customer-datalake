@@ -17,9 +17,8 @@ import { z } from 'zod';
 
 import { ALL_FEATURES_CONTEXT } from './test-support/all-features-context';
 import {
-  ANY_WORKSPACE_ID as ONE, CDK_HANDLERS, DocumentSchema, ENGINEERING_WORKSPACE_VARIABLE as ENV, inlinePolicySizesByRole,
-  mappedBack, withoutDefaultTwins,
-  type StatementSchema,
+  ANY_WORKSPACE_ID as ONE, CDK_HANDLERS, DEFAULT_SCOPE as OLD_SCOPE, DocumentSchema, ENGINEERING_WORKSPACE_VARIABLE as ENV,
+  defaultScopeAllows, inlinePolicySizesByRole, mappedBack, statementName as named, withoutDefaultTwins,
 } from './test-support/engineering-scope-oracle';
 import { resolvedPolicySize as resolvedSize } from './test-support/policy-size';
 import { cleanupAssemblyDirs, synthApp, SYNTH_TIMEOUT_MS, type FakeDeployedRead } from './test-support/synth-app';
@@ -30,8 +29,7 @@ const OTHER_ID = 'ws_01JD8X6V3KQ0Z5R7T9W2M4N6PB';
 /** The deployed record and the record's resource, written out rather than imported: the oracle (the variable's name,
  *  test-support/engineering-scope-oracle.ts). */
 const PARAMETER = '/voc/migration/engineering-workspace';
-/** The old scope, and the id, as every key spells them. */
-const OLD_SCOPE = /WS#default#|ws\/default\/|ISSUE_RUN#default|ISSUE_TRIAGE#default|CONNECTIONS#default/;
+/** The old scope's spellings (DEFAULT_SCOPE, imported as OLD_SCOPE), and the id, as every key spells them. */
 const NEW_SCOPE = new RegExp(`WS#${WORKSPACE_ID}#|ws/${WORKSPACE_ID}/|ISSUE_RUN#${WORKSPACE_ID}`);
 
 const ResourcesSchema = z.object({ Resources: z.record(z.string(), z.looseObject({
@@ -68,8 +66,6 @@ const documents = (synth: Synth) => resources(synth).flatMap(({ id, Type, Proper
 });
 const statements = (synth: Synth) => documents(synth)
   .flatMap(({ id, document }) => document.Statement.map((statement) => ({ id, statement })));
-const named = ({ id, statement }: { id: string; statement: z.infer<typeof StatementSchema> }) =>
-  `${id}/${statement.Sid ?? '?'}`;
 
 /** A flagged template mapped back to `default` (a function whose one variable was the flag's has no environment in the
  *  unflagged synth: an `Environment` left with no `Variables` goes too). */
@@ -113,21 +109,11 @@ describe('engineeringWorkspace=<id>', () => {
   }, SYNTH_TIMEOUT_MS);
 
   it("leaves no Allow spelling the default scope but voc-retention's erasure, which names default and any one id", () => {
-    // D5 (3g3-c part 3): M2 leaves the engineering rows it copied under `default` until its cleanup, so an erasure
-    // walks `default`'s partitions too, and (8.00.00 per workspace) every workspace's: any one workspace id's exact
-    // shape (migration-default.ts `engineeringErasurePartitionsOf`); every other Allow names that shape alone (every
-    // workspace's own engineering agents, the id's among them).
-    const one = ONE.replaceAll('?', '\\?');
-    const anyId = new RegExp(`WS#${one}#|ws/${one}/|ISSUE_RUN#${one}`);
-    const spelling = statements(scoped).filter(({ statement }) => statement.Effect === 'Allow'
-      && OLD_SCOPE.test(JSON.stringify(statement)));
+    // (test-support/engineering-scope-oracle.ts `defaultScopeAllows`: the erasure's reach and the App mark's read.)
     const erasure = (id: string) => id.startsWith('VocProcessingStack/RetentionWorkerRetention');
-    // (8.00.00) The token function's read of an App's `removed` mark also in the deployment's `default` connections
-    // (W3a: an App made before the cut-over), projected to that mark alone (engineering-run-scopes.ts).
-    const appMark = (sid: string | undefined) => sid === 'GitHubAppRemovedMarks';
-    expect(spelling.filter(({ id, statement }) => !(erasure(id) && anyId.test(JSON.stringify(statement)))
-      && !appMark(statement.Sid)).map(named)).toStrictEqual([]);
-    expect(spelling.filter(({ id }) => erasure(id)).length).toBeGreaterThan(0);
+    const { erasures, stray } = defaultScopeAllows(statements(scoped), erasure);
+    expect(stray).toStrictEqual([]);
+    expect(erasures.length).toBeGreaterThan(0);
     // The erasure never spells the id: the pattern matches it.
     expect(statements(scoped).filter(({ id, statement }) => erasure(id) && NEW_SCOPE.test(JSON.stringify(statement)))
       .map(named)).toStrictEqual([]);

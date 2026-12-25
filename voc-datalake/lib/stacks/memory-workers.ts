@@ -34,6 +34,7 @@ import {
   grantMigrationFreezeRead, grantMigrationMarkRead, grantWorkspaceMembershipReads,
 } from '../utils/workspace-resolution-grants';
 import { createWorkerFunction, scheduleWorker, workerRole } from '../utils/worker-lambda';
+import { workspaceListingQueryStatement } from '../utils/workspace-listing-grant';
 
 /** Extractor ceiling; the queue's visibility timeout is derived from it. */
 const EXTRACTOR_TIMEOUT = cdk.Duration.minutes(5);
@@ -207,11 +208,7 @@ export class MemoryWorkers extends Construct {
     memoryTable.grant(role, 'dynamodb:Query', 'dynamodb:UpdateItem', 'dynamodb:PutItem');
     kmsKey.grantEncryptDecrypt(role);
     // Each workspace's memories too: the platform's listing of workspaces (one partition, read only).
-    role.addToPolicy(new iam.PolicyStatement({
-      actions: ['dynamodb:Query'],
-      resources: [workspacesTable.tableArn],
-      conditions: { 'ForAllValues:StringEquals': { 'dynamodb:LeadingKeys': ['WORKSPACES'] } },
-    }));
+    role.addToPolicy(workspaceListingQueryStatement(workspacesTable));
     // The deployment's sweep is skipped while the migration's freeze is set, or once the deployment moved (retention
     // `sweep`, 7.581.00): the freeze row, its keys only, and the mark, its keys and `migrated_to`. The sweep is
     // recorded first and ended after (retention `lambda_handler`, shared/scheduled_runs.py): a run row's put in

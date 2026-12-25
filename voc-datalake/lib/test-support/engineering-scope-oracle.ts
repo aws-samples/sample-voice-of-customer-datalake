@@ -11,7 +11,7 @@ import { resolvedPolicySize } from './policy-size';
 /** lambda/shared/engineering_scope.py `ENGINEERING_WORKSPACE_ENV`: the variable every Lambda gets with the flag. */
 export const ENGINEERING_WORKSPACE_VARIABLE = 'ENGINEERING_WORKSPACE';
 
-export const StatementSchema = z.looseObject({ Effect: z.string(), Sid: z.string().optional() });
+const StatementSchema = z.looseObject({ Effect: z.string(), Sid: z.string().optional() });
 export const DocumentSchema = z.looseObject({ Statement: z.array(StatementSchema) });
 /** CDK's own handlers, raw `CfnResource`s of the function type an aspect does not visit, which run none of this repo's
  *  code (app-workspaces-native.test.ts names the same). */
@@ -50,6 +50,37 @@ export function mappedBack(value: unknown, workspaceId: string, options: { dropE
 
 /** Any one workspace id's exact shape in a grant (core-buckets.ts `WORKSPACE_ID_PATTERN`), written out. */
 export const ANY_WORKSPACE_ID = `ws_${'?'.repeat(26)}`;
+/** The old scope, `default`, as every engineering key spells it. */
+export const DEFAULT_SCOPE = /WS#default#|ws\/default\/|ISSUE_RUN#default|ISSUE_TRIAGE#default|CONNECTIONS#default/;
+
+/** A policy statement and the id of the resource that holds it. */
+export interface HeldStatement { id: string; statement: z.infer<typeof StatementSchema> }
+
+/** A held statement's name: its resource's id and its Sid (`?` without one). */
+export const statementName = ({ id, statement }: HeldStatement): string => `${id}/${statement.Sid ?? '?'}`;
+
+/**
+ * The Allows of `statements` that spell the default scope: `erasures`, those `isErasure` names voc-retention's, and
+ * `stray`, by name, every one that may not. D5 (3g3-c part 3): M2 leaves the engineering rows it copied under `default`
+ * until its cleanup, so an erasure walks `default`'s partitions too, beside (8.00.00 per workspace) any one workspace
+ * id's (migration-default.ts `engineeringErasurePartitionsOf`: every workspace's engineering data). Every other Allow
+ * names any one workspace id's shape alone (every workspace's own engineering agents), but (8.00.00) the token
+ * function's read of an App's `removed` mark also in the deployment's `default` connections (W3a: an App made before
+ * the cut-over), projected to that mark alone (engineering-run-scopes.ts).
+ */
+export function defaultScopeAllows(statements: readonly HeldStatement[], isErasure: (id: string) => boolean)
+  : { erasures: HeldStatement[]; stray: string[] } {
+  const one = ANY_WORKSPACE_ID.replaceAll('?', '\\?');
+  const anyId = new RegExp(`WS#${one}#|ws/${one}/|ISSUE_RUN#${one}`);
+  const spelling = statements.filter(({ statement }) => statement.Effect === 'Allow'
+    && DEFAULT_SCOPE.test(JSON.stringify(statement)));
+  const allowed = ({ id, statement }: HeldStatement) => (isErasure(id) && anyId.test(JSON.stringify(statement)))
+    || statement.Sid === 'GitHubAppRemovedMarks';
+  return {
+    erasures: spelling.filter(({ id }) => isErasure(id)),
+    stray: spelling.filter((held) => !allowed(held)).map(statementName),
+  };
+}
 /** The engineering keys' `default` spellings and their any-one-id twins (8.00.00: without the flag a grant names both). */
 const DEFAULT_SPELLINGS: readonly (readonly [string, string])[] = [
   ['WS#default#', `WS#${ANY_WORKSPACE_ID}#`], ['ws/default/', `ws/${ANY_WORKSPACE_ID}/`]];

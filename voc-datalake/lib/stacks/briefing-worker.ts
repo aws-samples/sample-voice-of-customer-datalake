@@ -32,6 +32,7 @@ import { grantClaudeModels } from '../utils/claude-model-grant';
 import { grantEmbeddingModel } from '../utils/memory-recall-grant';
 import { grantScheduledRunRecord } from '../utils/scheduled-run-grant';
 import { createWorkerFunction, scheduleWorker, workerRole } from '../utils/worker-lambda';
+import { workspaceListingQueryStatement } from '../utils/workspace-listing-grant';
 import { grantMigrationFreezeRead, grantMigrationMarkRead, grantWorkspaceMembershipReads } from '../utils/workspace-resolution-grants';
 
 /** Base physical name of the brief queue, function and topic (`uniqueName()` adds account + region). */
@@ -117,9 +118,6 @@ function grantBriefingReads(worker: Construct, props: BriefingWorkerProps, role:
   grantEmbeddingModel(role, cdk.Stack.of(worker).region);
 }
 
-/** The platform's listing of workspaces in voc-workspaces (lambda/shared/platform_workspaces.py `LISTING_PK`). */
-const WORKSPACE_LISTING_PARTITION = 'WORKSPACES';
-
 /**
  * A workspace's brief (8.00.00, 3h-S10): the dispatch walks the platform's listing for the active workspaces (one
  * Query a page of `WORKSPACES`, no other partition; lambda/shared/workspace_listing.py), and a build in a workspace
@@ -129,12 +127,7 @@ const WORKSPACE_LISTING_PARTITION = 'WORKSPACES';
  */
 function grantWorkspaceBriefReads(role: iam.Role, workspacesTable: dynamodb.ITable): void {
   grantWorkspaceMembershipReads(workspacesTable, role);
-  role.addToPolicy(new iam.PolicyStatement({
-    sid: 'QueryWorkspaceListing',
-    actions: ['dynamodb:Query'],
-    resources: [workspacesTable.tableArn],
-    conditions: { 'ForAllValues:StringEquals': { 'dynamodb:LeadingKeys': [WORKSPACE_LISTING_PARTITION] } },
-  }));
+  role.addToPolicy(workspaceListingQueryStatement(workspacesTable, 'QueryWorkspaceListing'));
 }
 
 function createBriefingFunction(worker: Construct, props: BriefingWorkerProps, queue: sqs.Queue, topic: sns.Topic): lambda.Function {
