@@ -371,7 +371,7 @@
       "shows": "{slug}@example.com"
     },
     {
-      "path": "workspace-settings",
+      "path": "workspace-settings/*",
       "name": "Workspace settings",
       "open": "workspace-settings",
       "mock": "scoped",
