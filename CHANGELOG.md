@@ -210,6 +210,10 @@ changes an account-wide Bedrock setting by default. Read the Upgrade notes befor
 
 - **A project's delete removes its review links and their comment threads**, each recorded; before, both outlived the
   project ([document-review.md](docs/document-review.md)).
+- **A fresh install of VocApiStack no longer fails on API Gateway's throttle**: the public routes' request models are
+  created before every route (and deleted after them). Before, CloudFormation created them alongside the root's
+  resources, and the model gave up on a `429 Too Many Requests`, so a first deploy rolled back. Updates were never
+  affected.
 
 ### Security
 

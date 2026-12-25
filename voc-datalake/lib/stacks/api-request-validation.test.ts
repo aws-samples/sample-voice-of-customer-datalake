@@ -233,3 +233,35 @@ describe('a failed validation (BAD_REQUEST_BODY)', () => {
     expect(readFileSync(join(ROOT, ...BALLOTS_HANDLER), 'utf8')).toContain("REASON_INVALID = 'invalid'");
   });
 });
+
+const RootChildSchema = z.object({
+  Properties: z.object({ ParentId: z.unknown().optional(), ResourceId: z.unknown().optional() }),
+  DependsOn: z.array(z.string()).optional(),
+});
+
+describe('creation order on a fresh install (API Gateway 429 on a model)', () => {
+  it.each([['default', apiTemplate], ['all plugins', apiTemplateAllPlugins]])('%s: every route under the root waits for every model', (_, synth) => {
+    const template = synth();
+    const root = { 'Fn::GetAtt': [restApiId(template), 'RootResourceId'] };
+    const models = Object.keys(template.findResources('AWS::ApiGateway::Model')).sort(byCodeUnit);
+    expect(models).toHaveLength(2);
+    const underRoot = [
+      ...Object.entries(template.findResources('AWS::ApiGateway::Resource'))
+        .filter(([, resource]) => JSON.stringify(RootChildSchema.parse(resource).Properties.ParentId) === JSON.stringify(root)),
+      ...Object.entries(template.findResources('AWS::ApiGateway::Method'))
+        .filter(([, method]) => JSON.stringify(RootChildSchema.parse(method).Properties.ResourceId) === JSON.stringify(root)),
+    ];
+    expect(underRoot.length).toBeGreaterThan(20);
+    const missing = underRoot.filter(([, route]) => {
+      const dependsOn = RootChildSchema.parse(route).DependsOn ?? [];
+      return !models.every((model) => dependsOn.includes(model));
+    }).map(([id]) => id);
+    expect(missing).toStrictEqual([]);
+  });
+
+  it('a model waits for no route (it is created first)', () => {
+    for (const model of Object.values(apiTemplate().findResources('AWS::ApiGateway::Model'))) {
+      expect(RootChildSchema.parse(model).DependsOn ?? []).toStrictEqual([]);
+    }
+  });
+});

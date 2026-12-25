@@ -33,7 +33,9 @@
  * Parameters: no method declares a required request parameter, so parameter validation checks nothing
  * today (path parameters are always present once the route matched); cdk-nag requires both switches on.
  */
+import { Aspects, CfnResource } from 'aws-cdk-lib';
 import * as apigateway from 'aws-cdk-lib/aws-apigateway';
+import type { IConstruct } from 'constructs';
 import { PUBLIC_BODY_MODELS, type PublicBodyModelName } from './api-request-models';
 
 const VALIDATOR_ID = 'PublicBodyValidator';
@@ -81,7 +83,40 @@ function modelOf(api: apigateway.RestApi, name: PublicBodyModelName): apigateway
   const id = `${name}Model`;
   const existing = api.node.tryFindChild(id);
   if (existing instanceof apigateway.Model) return existing;
+  createModelsBeforeRoutes(api);
   return api.addModel(id, { modelName: name, contentType: JSON_CONTENT_TYPE, schema: PUBLIC_BODY_MODELS[name] });
+}
+
+/** The APIs whose routes already wait for their models (one aspect per API). */
+const ORDERED_APIS = new WeakSet<apigateway.RestApi>();
+
+/**
+ * Every route waits for the models: each resource and method directly under the API's root depends on each model,
+ * so the models are created before the routes (and deleted after them), and the rest of the tree waits through its
+ * parents. An aspect, so it sees every route whichever builder adds it, at synth.
+ *
+ * Why (8.00.00): CloudFormation starts every independent resource of a fresh VocApiStack at once, and the models
+ * started next to the root's 30 resources and their methods. The model handler gives up after 5 attempts on API
+ * Gateway's control-plane throttle ("Too Many Requests", 429), while the resource and method handlers keep
+ * retrying, so a fresh install failed on a model twice in a row (and a stack delete once). An update creates few
+ * resources and never hit it.
+ */
+function createModelsBeforeRoutes(api: apigateway.RestApi): void {
+  if (ORDERED_APIS.has(api)) return;
+  ORDERED_APIS.add(api);
+  Aspects.of(api.root).add({
+    visit(node: IConstruct): void {
+      if (node.node.scope !== api.root) return;
+      if (!(node instanceof apigateway.Resource || node instanceof apigateway.Method)) return;
+      const route = node.node.defaultChild;
+      if (!(route instanceof CfnResource)) return;
+      for (const model of api.node.children) {
+        if (!(model instanceof apigateway.Model)) continue;
+        const cfnModel = model.node.defaultChild;
+        if (cfnModel instanceof CfnResource) route.addResourceDependency(cfnModel);
+      }
+    },
+  });
 }
 
 /** The method options that validate a public route's JSON body against its model (created once per API). */
