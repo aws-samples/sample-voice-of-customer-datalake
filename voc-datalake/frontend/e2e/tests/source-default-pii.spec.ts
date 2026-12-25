@@ -20,7 +20,7 @@
  */
 import { expect, type Page } from '@playwright/test'
 import { test } from '../lib/test'
-import { MOCK } from '../lib/env'
+import { MOCK, appPath } from '../lib/env'
 import { assertStep, isApi, roleOf, settle, site } from '../lib/fixtures'
 
 const POLICIES_PATH = '/admin/access/policies'
@@ -81,7 +81,7 @@ test.describe('sources without a profile: redact by default', () => {
       await expect(page.getByRole('switch', { name: 'Show Email' })).toBeVisible()
       const notice = page.getByRole('note').filter({ hasText: CONTACT_NOTICE })
       await expect(notice).toContainText('names are dropped and emails replaced')
-      await expect(notice.getByRole('link', { name: "Change the forms' personal data policy" })).toHaveAttribute('href', POLICIES_PATH)
+      await expect(notice.getByRole('link', { name: "Change the forms' personal data policy" })).toHaveAttribute('href', appPath(POLICIES_PATH))
     })
   })
 })

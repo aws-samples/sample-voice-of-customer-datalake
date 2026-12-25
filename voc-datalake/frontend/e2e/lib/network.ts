@@ -3,7 +3,7 @@
  * `/chat/stream` answer after its first text bytes.
  */
 import type { Page, Route } from '@playwright/test'
-import { apiUrl } from './env'
+import { apiUrl, appPath } from './env'
 
 /** `GET {api}{path}` exactly (query string ignored). */
 export function apiGetMatcher(path: string): (url: URL) => boolean {
@@ -42,10 +42,11 @@ export async function emulateSlow3g(page: Page): Promise<() => Promise<void>> {
  * full `page.goto` offline would not even load the shell.
  */
 export async function navigateInApp(page: Page, pathname: string): Promise<void> {
+  // The router's basename is the run's workspace (`/workspace/<slug>`): a pushed path outside it is not the app's.
   await page.evaluate((target: string) => {
     window.history.pushState({}, '', target)
     window.dispatchEvent(new PopStateEvent('popstate'))
-  }, pathname)
+  }, appPath(pathname))
 }
 
 /** sessionStorage key marking that this tab's one stream cut has fired. */

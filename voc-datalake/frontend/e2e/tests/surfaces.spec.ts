@@ -38,7 +38,7 @@ import { expect, type Locator, type Page } from '@playwright/test'
 import { test } from '../lib/test'
 import { apiCall, listOf, stringField } from '../lib/api'
 import { dialogNamed } from '../lib/dialogs'
-import { MOCK, routerPath } from '../lib/env'
+import { MOCK, appPath, routerPath } from '../lib/env'
 import { isRecord } from '../lib/guards'
 import { assertStep, roleOf, settle, site } from '../lib/fixtures'
 import { keyPaths, overflowsHorizontally, rawKeysIn, widthMetrics } from '../lib/mode'
@@ -315,7 +315,7 @@ test.describe('Review modal deep link', () => {
       const modal = dialogNamed(page, 'Review details')
       await expect(modal).toBeVisible()
       await expect(modal.getByRole('button', { name: 'Close review' })).toBeVisible()
-      await expect(modal.getByRole('link', { name: 'Open full page' })).toHaveAttribute('href', `/feedback/${encodeURIComponent(id ?? '')}`)
+      await expect(modal.getByRole('link', { name: 'Open full page' })).toHaveAttribute('href', appPath(`/feedback/${encodeURIComponent(id ?? '')}`))
       await expect(modal.getByRole('button', { name: PREV_NEXT })).toHaveCount(0)
       await expect(modal.getByRole('link', { name: PREV_NEXT })).toHaveCount(0)
       await page.keyboard.press('Escape')

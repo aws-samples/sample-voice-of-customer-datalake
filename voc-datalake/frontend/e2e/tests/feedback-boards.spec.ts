@@ -21,7 +21,7 @@
 import { expect, type Page } from '@playwright/test'
 import { test } from '../lib/test'
 import { apiCall, stringField } from '../lib/api'
-import { RUN_PREFIX, routerPath } from '../lib/env'
+import { RUN_PREFIX, appPath, routerPath } from '../lib/env'
 import { assertStep, roleOf, settle, site } from '../lib/fixtures'
 import { isRecord } from '../lib/guards'
 import { recordCreated } from '../lib/ledger'
@@ -43,7 +43,7 @@ test.describe('feedback boards', () => {
     await assertStep(page, role, 'fb-01-list', async (r) => {
       await visit(page, '/')
       const item = page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Feedback boards' })
-      await expect(item).toHaveAttribute('href', '/feature-requests')
+      await expect(item).toHaveAttribute('href', appPath('/feature-requests'))
       await item.click()
       await expect(page.getByRole('heading', { name: 'Feedback boards', level: 1 })).toBeVisible()
       await expect(salesCard(page)).toBeVisible()
@@ -61,8 +61,8 @@ test.describe('feedback boards', () => {
     await assertStep(page, 'admin', 'fb-03-admin-links', async () => {
       await visit(page, '/feature-requests')
       await expect(salesCard(page).getByRole('link', { name: `Edit ${SALES.name}` }))
-        .toHaveAttribute('href', `${BOARDS_ADMIN}/${SALES.id}`)
-      await expect(page.getByRole('link', { name: 'Configure boards' })).toHaveAttribute('href', BOARDS_ADMIN)
+        .toHaveAttribute('href', appPath(`${BOARDS_ADMIN}/${SALES.id}`))
+      await expect(page.getByRole('link', { name: 'Configure boards' })).toHaveAttribute('href', appPath(BOARDS_ADMIN))
     })
     await assertStep(page, 'admin', 'fb-04-admin-section', async () => {
       await page.getByRole('link', { name: 'Configure boards' }).click()

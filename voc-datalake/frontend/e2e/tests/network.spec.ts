@@ -28,7 +28,7 @@ import { test } from '../lib/test'
 import { apiCall } from '../lib/api'
 import { composer, conversationLog } from '../lib/assistant'
 import { lastAssistantText, headWords, runStatusOf } from '../lib/assistantHealth'
-import { MOCK, apiUrl } from '../lib/env'
+import { MOCK, apiUrl, appPath } from '../lib/env'
 import { isRecord } from '../lib/guards'
 import { ERROR_BOUNDARY_TEXT, roleOf, settle, site } from '../lib/fixtures'
 import { armStreamCut, emulateSlow3g, failApiGet, navigateInApp, streamCutAt } from '../lib/network'
@@ -91,7 +91,7 @@ const SCREENS: readonly ListScreen[] = [
     name: 'agents', path: '/agents', api: '/agents',
     loading: (p) => main(p).locator('.skeleton'),
     error: (p) => failedAlert(p, AGENTS_FAILED),
-    loaded: (p) => main(p).locator('a[href^="/agents/"]').or(main(p).getByText('No autonomous agents yet')),
+    loaded: (p) => main(p).locator(`a[href^="${appPath('/agents/')}"]`).or(main(p).getByText('No autonomous agents yet')),
     recover: tryAgainOn(AGENTS_FAILED),
   },
 ]

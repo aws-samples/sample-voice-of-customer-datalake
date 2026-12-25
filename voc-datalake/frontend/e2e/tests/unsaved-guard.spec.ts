@@ -18,7 +18,7 @@ import { test } from '../lib/test'
 import { agentName, archiveE2eAgent, createE2eAgent, type E2eAgent } from '../lib/agentFixture'
 import { dialogNamed } from '../lib/dialogs'
 import { RUN_PREFIX, apiUrl } from '../lib/env'
-import { escapeRegExp, isApi, roleOf, settle, site } from '../lib/fixtures'
+import { escapeRegExp, expectHome, isApi, roleOf, settle, site } from '../lib/fixtures'
 
 const GUARD = 'Unsaved changes'
 
@@ -167,7 +167,7 @@ test.describe('admin settings (Cancel / Discard only, never saved)', () => {
     await expect(page).toHaveURL(/\/admin\/general$/)
     await sidebarHome(page).click()
     await guard(page).getByRole('button', { name: 'Discard', exact: true }).click()
-    await expect(page).toHaveURL(/\/$/)
+    await expectHome(page)
     expect(writes.map((r) => `${r.method()} ${r.url()}`)).toEqual([])
   })
 })
@@ -186,7 +186,7 @@ test.describe('account objectives (both roles, Cancel / Discard only)', () => {
     await expect(page).toHaveURL(/\/account/)
     await sidebarHome(page).click()
     await guard(page).getByRole('button', { name: 'Discard', exact: true }).click()
-    await expect(page).toHaveURL(/\/$/)
+    await expectHome(page)
     expect(writes.map((r) => `${r.method()} ${r.url()}`)).toEqual([])
   })
 })

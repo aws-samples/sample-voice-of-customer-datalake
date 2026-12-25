@@ -4,7 +4,7 @@
  */
 import { expect, type Locator, type Page, type Request, type Response, type TestInfo } from '@playwright/test'
 import { isRecord } from './guards'
-import { apiUrl, appPath, siteUrl, type Role } from './env'
+import { apiUrl, appPath, routerPath, siteUrl, type Role } from './env'
 import { StepRecorder, type StepRecord } from './recorder'
 
 export function roleOf(testInfo: TestInfo): Role {
@@ -120,6 +120,11 @@ export async function assertStep(page: Page, role: Role, step: string, action: (
 /** The full URL of `pathname`; an app page opens inside the run's workspace (`E2E_WORKSPACE`, lib/env.ts `appPath`). */
 export function site(pathname: string): string {
   return `${siteUrl()}${appPath(pathname)}`
+}
+
+/** The page reaches Home: `/`, or the run's workspace root (`/workspace/<slug>`, which no `/\/$/` pattern matches). */
+export async function expectHome(page: Page): Promise<void> {
+  await expect.poll(() => routerPath(new URL(page.url()).pathname), 'on Home').toBe('/')
 }
 
 /** A response (or request) to the app's own API with this method and a path matching `pathPattern`. */

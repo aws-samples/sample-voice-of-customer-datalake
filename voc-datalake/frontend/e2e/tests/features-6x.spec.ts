@@ -23,7 +23,7 @@ import { test } from '../lib/test'
 import { apiCall, listOf, stringField } from '../lib/api'
 import { dialogNamed } from '../lib/dialogs'
 import { RUN_PREFIX, apiUrl, type Role } from '../lib/env'
-import { isApi, jsonOf, roleOf, runStep, settle, site } from '../lib/fixtures'
+import { expectHome, isApi, jsonOf, roleOf, runStep, settle, site } from '../lib/fixtures'
 import { isRecord } from '../lib/guards'
 import { recordCreated } from '../lib/ledger'
 
@@ -363,7 +363,7 @@ test.describe('unsaved changes, two editors on one page (6.01.00)', () => {
         r.note('second editor asked after the first Discard')
         await dialogNamed(page, GUARD).getByRole('button', { name: 'Discard', exact: true }).click()
         await expect(dialogNamed(page, GUARD)).toHaveCount(0)
-        await expect(page).toHaveURL(/\/$/)
+        await expectHome(page)
       },
     })
     expect(problems, record.screenshot ?? '').toEqual([])
