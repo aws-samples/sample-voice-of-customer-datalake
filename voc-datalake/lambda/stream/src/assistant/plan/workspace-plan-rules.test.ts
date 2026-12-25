@@ -1,12 +1,11 @@
 /**
  * What a workspace refuses in a plan before its card. Since 8.00.00 nothing is refused for sharing the deployment's
  * data (the shared stores are split per workspace): a plan's project, automation or flow create made in a workspace
- * goes to its card, even for a context that still carries the old sharing flag. An agent run where none may start is
- * still refused by the agent rule.
+ * goes to its card, even for a context that still carries the old sharing flag, and so does an agent step (a run, an
+ * enable, a cancel), which acts in the run's own workspace.
  */
 import { describe, expect, it } from 'vitest';
 import { clientToolLookup, fakeContext } from '../tools/test-fixtures.js';
-import { AGENT_RUN_IN_WORKSPACE } from './agent-route-rules.js';
 import { validFixture } from './plan-rule-fixtures.js';
 import type { VocPlan } from './schema.js';
 import { workspacePlanErrors } from './workspace-plan-rules.js';
@@ -33,11 +32,11 @@ describe('a plan in a workspace', () => {
     expect(workspacePlanErrors(plan, inWorkspace)).toStrictEqual([]);
   });
 
-  it('still names an agent run where none may start, by the agent rule, in step order', () => {
+  it('with agent steps (a run, an enable, a cancel) is never refused either: they act in the run\'s own workspace', () => {
     const agent = validFixture('valid-agent-route-after-imports').plan;
-    const plan: VocPlan = { ...agent, steps: [write('s99', 'create_project', { name: 'X' }), ...agent.steps] };
-    expect(workspacePlanErrors(plan, inWorkspace).map((error) => [error.step, error.message]))
-      .toStrictEqual([['s11', AGENT_RUN_IN_WORKSPACE], ['s12', AGENT_RUN_IN_WORKSPACE]]);
+    const plan: VocPlan = { ...agent, steps: [write('s99', 'create_project', { name: 'X' }), ...agent.steps,
+      write('s20', 'enable_agent', { agent_id: 'ag_1' }), write('s21', 'cancel_agent_run', { agent_id: 'ag_1', run_id: 'ar_1' })] };
+    expect([workspacePlanErrors(plan, inWorkspace), workspacePlanErrors(plan, outside)]).toStrictEqual([[], []]);
   });
 
   it('comes back from propose_plan as the plan to approve', () => {

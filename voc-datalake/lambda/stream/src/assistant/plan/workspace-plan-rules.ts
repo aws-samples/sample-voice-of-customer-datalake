@@ -1,22 +1,18 @@
 /**
- * What a workspace refuses in a plan, said before its card (the chat run; the server's own refusals stand behind it):
- * a plan's agent run where none may start (agent-route-rules.ts `workspaceAgentErrors`; the agents API's 409
- * `runs_not_in_workspace`, which an agent's enable and a run's cancel answer too).
+ * What a workspace refuses in a plan before its card: nothing, since 8.00.00. The shared stores (the participants, a
+ * board request's Promote, the automations, the brief) are split per workspace on every deployment
+ * (lambda/shared/project_request_scope.py), and agent runs, enables and cancels act in the run's own workspace, so a
+ * plan's project, automation, flow or agent step made in a workspace goes to its card. The server's own refusals
+ * still stand behind it.
  *
- * Since 8.00.00 nothing is refused for sharing the deployment's data: the shared stores (the participants, a board
- * request's Promote, the automations, the brief) are split per workspace on every deployment
- * (lambda/shared/project_request_scope.py), so a project's, an automation's or a participant list's create made in a
- * workspace is that workspace's and goes to its card.
- *
- * A plan with such a step comes back from propose_plan as errors (every refused step, in order), so the assistant
- * says what cannot happen there instead of a card the server would refuse after the plan's imports had run.
+ * Kept only until their last importers go: `workspacePlanErrors` (tools/client/plan.ts still asks) and the rubric's
+ * old constants (evals/rubric.ts and its tests); then this module is deleted.
  *
  * @module assistant/plan/workspace-plan-rules
  */
 import { DEPLOYMENT_AUTOMATION_CREATES } from '../../plan-step/deployment-shared.js';
 import { SHARED_UNTIL_SWITCHED } from '../session/workspace-sharing.js';
 import type { AssistantRunContext } from '../types.js';
-import { workspaceAgentErrors } from './agent-route-rules.js';
 import type { VocPlan } from './schema.js';
 
 /** The plan writes and direct writes the sharing rule refused before 8.00.00, and its refusal text. Nothing reads
@@ -26,15 +22,9 @@ export const SHARED_DIRECT_WRITES: readonly string[] = [...SHARED_PLAN_WRITES, '
 export const SHARED_REFUSAL = `${SHARED_UNTIL_SWITCHED} Tell the user that this cannot be done in this workspace, and `
   + 'why, in those words; do not propose it again here.';
 
-/** The workspace the run acts in. */
-type WorkspaceContext = Pick<AssistantRunContext, 'claims'>;
-
 type PlanError = { step: string; field: string; message: string };
 
-/** Every step of `plan` its workspace refuses, in step order: the agent rule's (a run, an agent's enable, a run's
- *  cancel, a run's wait; none in the one workspace a run may be in, agent-route-rules.ts). */
-export function workspacePlanErrors(plan: VocPlan, ctx: WorkspaceContext): PlanError[] {
-  const order = new Map(plan.steps.map((step, index) => [step.id, index]));
-  return workspaceAgentErrors(plan, ctx.claims['voc:workspace'])
-    .sort((a, b) => (order.get(a.step) ?? 0) - (order.get(b.step) ?? 0));
+/** Every step of `plan` its workspace refuses: none (the plan and the run are unread, kept for the caller's shape). */
+export function workspacePlanErrors(_plan: VocPlan, _ctx: Pick<AssistantRunContext, 'claims'>): PlanError[] {
+  return [];
 }
