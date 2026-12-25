@@ -3,8 +3,8 @@ people and emails, the lists and the asks were open to every signed-in user).
 
 Each read route refuses anyone else, a workspace's member included, with a 403 that says why
 (shared/participants_access.py ``PARTICIPANTS_ADMIN_ONLY``), and reads nothing. The gate does not lift at the flip
-(``project_request_scope.RESOLVE``): it stays until participants are per workspace (voc-lead 17:36, the owner's
-call). The gate is pinned in the routes' code too: each read calls
+(``project_request_scope.RESOLVE``); inside a workspace its admins read its own participants (8.00.00), anyone else
+refused. The gate is pinned in the routes' code too: each read calls
 ``require_participants_reader`` as its first statement, and that function is an admin check the route-gate
 inventory accepts (test_route_admin_gates.py ``_is_admin_check``).
 """
@@ -68,13 +68,23 @@ def test_a_signed_in_user_is_refused_every_participants_read_with_the_reason(lam
 
 
 @pytest.mark.usefixtures('world')
-def test_a_workspaces_member_is_refused_too(lambda_context: Any) -> None:
+def test_a_workspaces_editor_is_refused_with_the_workspaces_reason(lambda_context: Any) -> None:
+    # (8.00.00: a workspace's participants are its admins'; every route per workspace: test_participants_routes_workspace.py)
+    from unittest.mock import patch
+
     import engagement_handler
+    from shared import participants_access
+    from shared.participants_access import WORKSPACE_PARTICIPANTS_ADMIN_ONLY
+    from shared.workspace import WorkspaceContext
+    editor = WorkspaceContext(ws='ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8', role='editor', name='Team', slug='team',
+                              platform_admin=False, sub=USER['sub'])
     for path in _paths(lambda_context):
         request = event('GET', path, claims=USER)
-        request['headers']['X-Workspace-Id'] = 'ws-team'
-        response = engagement_handler.lambda_handler(request, lambda_context)
-        assert (response['statusCode'], json.loads(response['body']).get('error')) == (403, PARTICIPANTS_ADMIN_ONLY)
+        request['headers']['X-Workspace-Id'] = editor.ws
+        with patch.object(participants_access, 'request_workspace', return_value=editor):
+            response = engagement_handler.lambda_handler(request, lambda_context)
+        assert (response['statusCode'], json.loads(response['body']).get('error')) == (
+            403, WORKSPACE_PARTICIPANTS_ADMIN_ONLY), path
 
 
 @pytest.mark.usefixtures('world')
@@ -100,7 +110,8 @@ def _first_call(fn: ast.FunctionDef) -> str:
     body = fn.body[1:] if fn.body and isinstance(fn.body[0], ast.Expr) and isinstance(
         fn.body[0].value, ast.Constant) else fn.body
     statement = body[0]
-    called = statement.value if isinstance(statement, ast.Expr) else None
+    # (a bare call, or its result kept: ``scope = require_participants_reader(...)``, the scope the route acts in)
+    called = statement.value if isinstance(statement, ast.Expr | ast.Assign) else None
     if isinstance(called, ast.Call) and isinstance(called.func, ast.Name):
         return called.func.id
     return ''

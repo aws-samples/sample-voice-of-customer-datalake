@@ -230,16 +230,17 @@ def _an_ask_to_unsubscribed_pat(world: Any, ctx: Any) -> None:
 def test_a_skipped_recipient_is_charged_once_however_often_the_job_meets_it(world: Any, lambda_context: Any) -> None:
     # (a re-delivered send event runs again over the same recipient: the charge follows the settle, which holds once)
     from shared.participants_asks import get_ask, recipient_rows
-    from shared.participants_send import Pacer, _send_one
+    from shared.participants_send import _Job, _send_one
     _an_ask_to_unsubscribed_pat(world, lambda_context)
     ask_id = ok(lambda_context, 'GET', '/participants/asks')['asks'][0]['ask_id']
     ask = get_ask(world.participants, ask_id, workspace=None)
     assert ask is not None
     [row] = recipient_rows(world.participants, ask_id, workspace=None)
     person = world.participants.get_item(Key={'pk': f'PERSON#{row["person_id"]}', 'sk': 'META'})['Item']
-    settings = {'daily_send_cap': 500, 'sender_name': 'Example Air'}
+    job = _Job(world.participants, None)
+    job.settings = {'daily_send_cap': 500, 'sender_name': 'Example Air'}
     for _ in range(2):
-        _send_one(world.participants, ask, row, person, settings, Pacer(10))
+        _send_one(job, ask, row, person)
     assert _send_counts(world) == {'COUNT': 1, f'SENDER#{USER["sub"]}': 1}
 
 
@@ -337,10 +338,9 @@ def test_a_caller_with_no_subject_owns_no_list(created_by: str | None) -> None:
     from shared import participants_access
     from shared.exceptions import NotFoundError
     listed = {'list_id': 'lst_0000000000000001', **({} if created_by is None else {'created_by': created_by})}
-    with patch.object(participants_access.api, 'is_admin', return_value=False), \
-            patch.object(participants_access.api, 'get_caller_subject', return_value=''), \
-            pytest.raises(NotFoundError):
-        participants_access.refuse_others_lists({}, [listed])
+    outside = participants_access.ParticipantsScope(workspace=None, context=None, is_admin=False)
+    with patch.object(participants_access.api, 'get_caller_subject', return_value=''), pytest.raises(NotFoundError):
+        participants_access.refuse_others_lists(outside, {}, [listed])
 
 
 @pytest.mark.usefixtures('world')
