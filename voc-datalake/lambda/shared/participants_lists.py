@@ -270,9 +270,17 @@ def link(table: Any, project_id: str, kind: str, target_id: str, added_by: str, 
 
 def link_while_live(table: Any, project_id: str, targets: Sequence[tuple[str, str]], added_by: str, *,
                     stands: Callable[[], bool]) -> bool:
-    """Link each ``(kind, target)`` of ``targets`` to a deployment project, then ask again whether the project
+    """``link_while_project_stands`` for a deployment project (the board promote's, until it links in its board's
+    workspace)."""
+    # deployment: the board promote's caller names the deployment's project.
+    return link_while_project_stands(table, project_id, targets, added_by, stands=stands, workspace=None)
+
+
+def link_while_project_stands(table: Any, project_id: str, targets: Sequence[tuple[str, str]], added_by: str, *,
+                              stands: Callable[[], bool], workspace: WorkspaceScope | None) -> bool:
+    """Link each ``(kind, target)`` of ``targets`` to the scope's project, then ask again whether the project
     still stands (``stands``: its ``META`` read strongly consistent after every put, shared/engagement_identity.py
-    ``deployment_project_stands``). A delete whose fence landed since the route's gate may have read the project's
+    ``project_stands``). A delete whose fence landed since the route's gate may have read the project's
     links before these were put (api/projects.py ``delete_project`` reads them after its fence), so they are taken
     back (7.558.00): a put is either read by the delete or sees its fence here. True when the links stand; False
     when they were taken back (the caller answers the project's 404).
@@ -287,14 +295,14 @@ def link_while_live(table: Any, project_id: str, targets: Sequence[tuple[str, st
     created: list[tuple[str, str]] = []
     try:
         for kind, target in targets:
-            if _put_link(table, project_id, kind, target, added_by):
+            if _put_link(table, project_id, kind, target, added_by, workspace):
                 created.append((kind, target))
         if stands():
             return True
     except Exception:
-        _take_back_all(table, project_id, created)
+        _take_back_all(table, project_id, created, workspace)
         raise
-    _take_back_all(table, project_id, list(targets))
+    _take_back_all(table, project_id, list(targets), workspace)
     return False
 
 
@@ -305,15 +313,16 @@ def _link_item(project_id: str, kind: str, target_id: str, added_by: str, *,
             'added_at': now_iso(), 'added_by': added_by}
 
 
-def _put_link(table: Any, project_id: str, kind: str, target_id: str, added_by: str) -> bool:
-    """``link`` for a deployment project, saying whether the put created the link (its key held none). A link this put
+def _put_link(table: Any, project_id: str, kind: str, target_id: str, added_by: str,
+              workspace: WorkspaceScope | None) -> bool:
+    """``link`` for the scope's project, saying whether the put created the link (its key held none). A link this put
     created is taken back when the list's or person's ``project_ids`` update after it fails, then the error goes up:
     the caller learns of a put only once this returns, so it could not take that one back."""
-    calls = scoped_calls(table, None)
-    item = _link_item(project_id, kind, target_id, added_by, workspace=None)
+    calls = scoped_calls(table, workspace)
+    item = _link_item(project_id, kind, target_id, added_by, workspace=workspace)
     old = calls.put_item(Item=item, ReturnValues='ALL_OLD').get('Attributes')
     try:
-        _track(table, kind, target_id, project_id, linked=True, workspace=None)
+        _track(table, kind, target_id, project_id, linked=True, workspace=workspace)
     except Exception:
         if not old:   # the link this put created: its list or person never named the project, so the link alone goes
             calls.delete_item(Key={'pk': item['pk'], 'sk': item['sk']})
@@ -321,13 +330,14 @@ def _put_link(table: Any, project_id: str, kind: str, target_id: str, added_by: 
     return not old
 
 
-def _take_back_all(table: Any, project_id: str, targets: Sequence[tuple[str, str]]) -> None:
-    """``_take_back`` each of a deployment project's ``targets``; one that fails does not stop the others, and the
+def _take_back_all(table: Any, project_id: str, targets: Sequence[tuple[str, str]],
+                   workspace: WorkspaceScope | None) -> None:
+    """``_take_back`` each of the scope's project's ``targets``; one that fails does not stop the others, and the
     first error is raised after them all."""
     failure: Exception | None = None
     for kind, target in targets:
         try:
-            _take_back(table, project_id, kind, target, workspace=None)
+            _take_back(table, project_id, kind, target, workspace=workspace)
         except Exception as error:  # noqa: BLE001 (every take-back is tried; the first error is raised after)
             failure = failure or error
     if failure is not None:

@@ -1,9 +1,12 @@
 # Participants
 
 Participants are the people a product team can email to ask for feedback: employees, paid participants, beta
-customers, sales people, customers. They are shared across the deployment, so only an administrator reads them
-(people, lists, asks); every signed-in user can still add them. People can be brought into a project (directly or through a list), and an **ask** emails
-them a feedback form or a link. Answers to a form link are attributed to the person and the ask.
+customers, sales people, customers. They belong to a workspace (since 8.00.00): each workspace has its own people,
+lists, project links, asks and settings, which only its admins (and a platform admin who entered it) see and change.
+Outside a workspace (a deployment from before workspaces, not migrated yet) they are the deployment's: only an
+administrator reads them (people, lists, asks), and every signed-in user can still add them. People can be brought
+into a project (directly or through a list), and an **ask** emails them a feedback form or a link. Answers to a form
+link are attributed to the person and the ask.
 
 Pages: **Participants** in the sidebar (Validate section, `/participants`; an administrator's: anyone else's page
 says why and shows no participant), and a project's **Participants** tab (`/projects/{id}/participants`; for anyone
@@ -29,15 +32,22 @@ Settings (`SETTINGS` / `engagement` in the participants table):
 ## API
 
 All routes need the app's Cognito sign-in (`/participants/*` is behind the main authorizer), except
-`POST /unsubscribe`. Errors use the API's usual `{success: false, error}` body. Access is "every signed-in
-user" unless the table says otherwise; every read of people, lists or asks is an administrator's
-(`shared/participants_access.py`), refused to anyone else with **403** "Participants are shared across the
-deployment, so only an administrator can see people, lists and asks." The gate stays when workspaces are on, as
-long as participants are the deployment's. A write that lands in the deployment's participants (the settings PUT, a
-new list, a members add, the people POST, a project link) from a request naming a workspace other than `default` is
-refused first with a **400** ("Projects, people and agents are shared across the deployment until workspaces are
-switched on: …"; `refuse_deployment_write_in_workspace`, `shared/project_request_scope.py`). Project writes use the
-project's access (edit; 404 without view); the project read is an administrator's.
+`POST /unsubscribe`. Errors use the API's usual `{success: false, error}` body.
+
+**In a workspace** (a request with `X-Workspace-Id`, every request of a deployment born on workspaces) every route
+acts on that workspace's own rows, never another's or the deployment's (`shared/participants_access.py`
+`participants_scope`). Only its admins, and a platform admin who entered it (checked live, the entry audited), may
+call them: an editor or a viewer gets **403** "A workspace's participants are its admins' to see and change: ask an
+admin of this workspace.", and a non-member the workspace's one 404. The settings read is any member's. An ask's
+project and a link's project are the workspace's own (another scope's project id is a 404), an ask's form is one of
+the workspace's forms (`form_not_found` otherwise), and its emails use the workspace's settings (sender name, daily
+cap), counted on the deployment's one sending account. The admin rules below ("admin", "an administrator's") mean
+the workspace's admin there.
+
+**Outside a workspace** access is "every signed-in user" unless the table says otherwise; every read of people,
+lists or asks is an administrator's, refused to anyone else with **403** "Participants are shared across the
+deployment, so only an administrator can see people, lists and asks." Project writes use the project's access (edit;
+404 without view); the project read is an administrator's.
 
 | Method | Path | Access | Body → answer |
 |---|---|---|---|
@@ -86,7 +96,7 @@ of the deployment's people. A known address and a new one get the same status an
   list they did not make the same way);
 - `person_ids` are an administrator's to send: anyone else's members add, project link or ask that names one is
   refused with a 403 that says so ("…only an administrator can name people by their id: add them by email instead.",
-  `shared/participants_access.py` `refuse_person_ids`, after the route's own checks (the workspace refusal, the list or project access, an ask's fields),
+  `shared/participants_access.py` `refuse_person_ids`, after the route's own checks (the list or project access, an ask's fields),
   before any people lookup). A list's members and an ask's recipients merge an id with its own address, so a held id
   would otherwise test an address against it.
 
@@ -210,11 +220,12 @@ Table `voc-participants-<suffix>` (pk/sk, index `gsi1`, TTL `ttl`, the Core KMS 
 | `AUDIT#delete` | `participant#{sha256(person id)}` | one row per erased person (`participant`, `{person_id}`, the legal basis as `reason`), put only if absent, so a retried erasure keeps exactly one |
 
 Every key above is built in `voc-datalake/lambda/shared/participants_keys.py` (the asks' and tokens' in
-`participants_asks.py`), except `SETTINGS` (`participants_settings.py`) and `AUDIT#delete` (`delete_audit.py`). The people and lists stores can also keep their rows inside a workspace (`WS#{ws}#PERSON#…`,
+`participants_asks.py`), except `SETTINGS` (`participants_settings.py`) and `AUDIT#delete` (`delete_audit.py`). In a workspace the rows are the workspace's own (`WS#{ws}#PERSON#…`,
 `WS#{ws}#EMAIL#…`, `WS#{ws}#LIST#…`, `WS#{ws}#LISTS`, `WS#{ws}#PEOPLE`, `WS#{ws}#PROJECT#…`), listed in the
-workspace's index `WS#{ws}#PARTICIPANTS`; so can the engagement settings (`WS#{ws}#SETTINGS`), the asks
+workspace's index `WS#{ws}#PARTICIPANTS`; so are the engagement settings (`WS#{ws}#SETTINGS`), the asks
 (`WS#{ws}#ASK#…`, `WS#{ws}#ASKS`) and the tokens (deployment-wide `TOKEN#…` rows naming the workspace, listed
-in its index). No route passes a workspace yet, and the daily send counters stay the deployment's
+in its index). Every route writes them for a request naming the workspace (8.00.00), and an ask's send job carries
+the workspace in its event (`workspace_id`); the daily send counters stay the deployment's, one sending account
 ([multi-workspace.md](multi-workspace.md#the-project-plan-phase-3)).
 
 ## Privacy

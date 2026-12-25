@@ -350,49 +350,20 @@ LITERAL_NONE: Final[dict[str, int]] = {
     # -1 (7.558.00): the project's link moves to participants_lists.py ``link_while_live``, the deployment's.
     'lambda/shared/feature_requests_promote.py': 5,
     # +3 (7.558.00): ``link_while_live``'s puts (the row and its list's or person's ``project_ids``) and take-backs
-    # of the deployment's links (every link route's are).
-    'lambda/shared/participants_lists.py': 3,
+    # of the deployment's links (every link route's are). -2 (8.00.00, participants per workspace): they take the
+    # scope (``link_while_project_stands``); the board promote's wrapper (``link_while_live``) names the deployment.
+    'lambda/shared/participants_lists.py': 1,
+    # +1 (8.00.00): ``deployment_project_stands``, the board promote's read of the deployment project
+    # (``project_stands`` takes the scope).
+    'lambda/shared/engagement_identity.py': 1,
     # 3h-S9 (7.268.00): a credential's pin. The mint's and the consent's marked Nones moved here (each -1 in
     # api/mcp_tokens_handler.py and shared/mcp_oauth_consent_routes.py, now 0). By design: a credential made outside
     # any workspace pins a deployment project, and a refused pin's project that lives in the deployment is checked
     # there (both marked on the line).
     'lambda/shared/mcp_workspace_pin.py': 2,
-    # +1 (7.292.00, a list's owner): `own_lists`, the lists a link or a person's create names, read once (moved
-    # from the link route), the deployment's as every participants route is.
-    'lambda/shared/participants_access.py': 1,
-    # +8 (3h-S1b): the participants' and asks' project gate (`require_project_access`, `can_view_project`).
-    # +15 (S1c-a): a project's participants view (its links, lists, members and people), the link route's list check,
-    # intake and two links, the two unlinks, an ask's recipients (its lists and members), people and create, and an
-    # ask's recipient view: the deployment's people (the engagement API passes no workspace). -1 (7.292.00's
-    # follow-ups): an ask's recipients read their lists through `own_lists` (participants_access.py, counted there).
-    # +8 (7.454.00, working, participant_asks A1a: the asks' stores take their scope): an ask's create, its listing,
-    # its view and recipients, its cancel and the view after it, and its delete and its recipients: the deployment's
-    # asks (the engagement API passes no workspace until the switch; the send counts stay the deployment's).
-    # +2 (7.454.01): the intake's and the send's participants' settings (`load_settings`), the deployment's.
-    # -2 (7.558.00): the project's links to lists and people move to participants_lists.py ``link_while_live``.
-    'lambda/shared/participants_ask_routes.py': 29,
-    # (7.480.00, working, participant_asks A1b: its last 3 gone, the two token mints take their scope and pass it to
-    # `remember_token` and the response token's recipient row; the ask's delete passes its held scope on.)
-    # +2 (7.454.00, working, participant_asks A1a): a form answer's attribution to its ask (the recipient row, its
-    # count): the deployment's asks, as the response token is (the form's own scope is not the ask's yet).
-    'lambda/shared/feedback_form_participants.py': 2,
     # +4 (S1c-a): the erasure's deployment path (`_erase_deployment`'s person read and list removals, `_delete_rows`'
     # project links and META), which takes no workspace: `erase_person` reaches it only when its workspace is None.
     'lambda/shared/participants_erasure.py': 4,
-    # +25 (S1c-a): every list and people route (the lists, a list and its members, its update, delete, members' add and
-    # removal; the people's search, a list's members, the create and its lists; a person, its lists and asks; the
-    # update and the erasure): the deployment's people (the engagement API passes no workspace). +1 (the email
-    # probes): a non-administrator's person create finds or makes the person (`upsert_person`), the deployment's too.
-    # +1 (7.454.01): the routes' settings read (`_settings`' `load_settings`: the settings view, the people's create
-    # and its intake), the deployment's row.
-    'lambda/shared/participants_routes.py': 27,
-    # +1 (S1c-a): an ask's send reads its queued recipients' people, the deployment's as every ask is.
-    # +13 (7.454.00, working, participant_asks A1a): the send job's ask reads, settles, counts, cancels and finishes:
-    # the deployment's asks (the send job takes no workspace until the switch routes one; its send claims stay the
-    # deployment's, one sending account). +1 (7.454.01): the job's participants' settings (`load_settings`), the
-    # deployment's. +2 (7.480.00, working: the token mints take their scope): the job's response and unsubscribe
-    # tokens, the deployment's as its asks are.
-    'lambda/shared/participants_send.py': 17,
     # (3h-S3c part 5: persona_copy_routes.py's 7 left: the promote, the sources, the counts and the copies take the
     # request's scope.)
     # (3h-S8, part 5: the live count's 2 left: it reads the request's scope's feedback window.)

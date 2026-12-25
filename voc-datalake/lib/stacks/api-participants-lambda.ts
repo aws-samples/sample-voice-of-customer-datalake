@@ -22,7 +22,7 @@ import { appVersion } from '../utils/connector-version';
 import type { ApiStackContext } from './api-context';
 import { functionArnByName } from './api-assist-workers';
 import {
-  grantMigrationFreezeRead, grantMigrationMarkRead, grantWorkspaceMembershipReads, grantWorkspaceSlugGuardRead,
+  grantRequestWorkspace, grantWorkspaceSlugGuardRead,
 } from '../utils/workspace-resolution-grants';
 import { WORKSPACE_RAW_FEATURE_REQUESTS_OBJECTS } from './core-buckets';
 
@@ -57,21 +57,18 @@ export function createParticipantsLambda(ctx: ApiStackContext): lambda.Function 
   // enrichment, lambda/shared/feature_requests_enrich.py): single items, no index.
   role.addToPolicy(new iam.PolicyStatement({ actions: ['dynamodb:GetItem'], resources: [aggregatesTable.tableArn] }));
   kmsKey.grantEncryptDecrypt(role);
-  // The deployment writes' refusal from a workspace other than default before the flip (Promote, a new list, a list's
-  // members, a new person, a project's participants: lambda/shared/project_request_scope.py refuse_deployment_write_in_workspace):
-  // the request's workspace resolved without a platform admin's entry, so the membership reads alone.
+  // The participants routes act in the request's workspace (8.00.00, lambda/shared/participants_access.py
+  // participants_scope): its admins, or a platform admin who entered it (the live check in the user pool, and the
+  // entry's audit row in AUDIT#WS#*), through the stack's one workspace-resolution managed policy; it also covers the
+  // boards' resolution without an entry (elevate=False).
   // And M3's freeze row, the cut-over's mark and the default slug's guard (M3-2, 7.551.00): while the freeze stands
   // the deployment's writes here are refused, and default's (the boards' and the enrichment's in a workspace since
   // 7.455.00 and 7.493.00); one-click unsubscribe never is (an opt-out, lambda/shared/deployment_freeze_routes.py
-  // REMOVES_ACCESS).
-  const workspaceEnv = grantWorkspaceMembershipReads(ctx.props.workspacesTable, role);
+  // REMOVES_ACCESS): their reads are in the same resolution policy, so the role takes no inline copy.
+  const workspaceEnv = grantRequestWorkspace(ctx.props.workspacesTable, role, userPool);
   // A workspace's public board page (7.514.00, lambda/shared/workspace_routing.py route_workspace_slug): the slug's
   // guard, projected, then the workspace's status, which the membership reads' projections already cover.
   grantWorkspaceSlugGuardRead(role, ctx.props.workspacesTable);
-  // M3-2's freeze row and mark; its `default` guard read (`pk`, `sk`, `workspace_id`) is the slug guard read's above
-  // (`SLUG#*`, the same three and `deleted_at`), so the role takes no second statement for it.
-  grantMigrationFreezeRead(role, ctx.props.workspacesTable);
-  grantMigrationMarkRead(role, ctx.props.workspacesTable);
   // The board requests' enrichment: one `enrichment`-surface Converse call per request, on whichever allowlisted
   // model the picker or a capacity fallback lands on (the stack's shared managed policies: no new resource).
   grantClaudeModels(role, 'invoke');

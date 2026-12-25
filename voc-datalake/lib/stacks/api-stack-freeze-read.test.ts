@@ -129,8 +129,12 @@ const AGENTS_MEMBERSHIP_AND_FREEZE = {
 };
 const AGENTS = 'agents_handler.lambda_handler';
 /** The engagement API reads every slug guard for a public board page (7.514.00, `SLUG#*`, the guard's three
- *  attributes and `deleted_at`): that one statement is its `default` guard read too, no second one beside it. */
+ *  attributes and `deleted_at`) in its own policy, beside the `default` guard read the resolution policy it attaches
+ *  since 8.00.00 holds (the participants routes' platform-admin entry): two statements reach that row. */
 const ENGAGEMENT = 'engagement_handler.lambda_handler';
+/** Whether `handler`'s read of `partition` is the engagement API's guard read, the one with that second statement. */
+const engagementGuard = (handler: string, partition: string): boolean =>
+  handler === ENGAGEMENT && partition === 'SLUG#default';
 
 type Statement = Policy['statements'][number];
 
@@ -306,10 +310,11 @@ describe("M3's freeze read on every refusing API function", () => {
       const conditions = refusingFunctions().map((fn) => [fn.handler, rolePolicies(fn.role)
         .flatMap((policy) => policy.statements).filter((s) => readsRow(s, partition, attributes))
         .map((s) => JSON.stringify(s.condition))] as const);
-      const expected = (handler: string): string[] => [JSON.stringify(
-        handler === ENGAGEMENT && partition === 'SLUG#default' ? SLUG_GUARD_READ_CONDITION : condition)];
+      const expected = (handler: string): string[] => (engagementGuard(handler, partition)
+        ? [JSON.stringify(condition), JSON.stringify(SLUG_GUARD_READ_CONDITION)] : [JSON.stringify(condition)])
+        .sort(byCodeUnit);
       expect(conditions.filter(([handler, found]) => handler !== AGENTS
-        && JSON.stringify(found) !== JSON.stringify(expected(handler)))).toStrictEqual([]);
+        && JSON.stringify([...found].sort(byCodeUnit)) !== JSON.stringify(expected(handler)))).toStrictEqual([]);
       expect(conditions.filter(([handler]) => handler === AGENTS).map(([, found]) => found))
         .toStrictEqual([[JSON.stringify(AGENTS_MEMBERSHIP_AND_FREEZE)]]);
     });
@@ -320,7 +325,11 @@ describe("M3's freeze read on every refusing API function", () => {
       expect(resolution.flatMap((policy) => policy.statements)
         .filter((s) => JSON.stringify(s.condition) === JSON.stringify(condition))).toHaveLength(1);
       for (const fn of refusingFunctions()) {
-        expect(rowReads(fn.role, partition, attributes).map((policy) => policy.id), fn.id)
+        const reading = rowReads(fn.role, partition, attributes).map((policy) => policy.id);
+        // (the engagement API's own slug guard read, in its role's policy, besides the resolution policy's)
+        const own = engagementGuard(fn.handler, partition)
+          ? rolePolicies(fn.role).filter((policy) => policy.type === 'AWS::IAM::Policy').map((policy) => policy.id) : [];
+        expect(reading.filter((id) => !own.includes(id)), fn.id)
           .toStrictEqual(freezeReads(fn.role).map((policy) => policy.id));
       }
     });
@@ -353,9 +362,9 @@ describe("M3's freeze read on every refusing API function", () => {
 
   it('gives the webhooks, the chat stream and the APIs without the policy the read in their own role', () => {
     const own = refusingFunctions().filter((fn) => WEBHOOK_ROLE.test(fn.role) || CHAT_STREAM.test(fn.id)
-      || ['engagement_handler.lambda_handler', 'ballots_handler.lambda_handler', 'chat_handler.lambda_handler',
+      || ['ballots_handler.lambda_handler', 'chat_handler.lambda_handler',
         'agents_handler.lambda_handler', 'mcp_tokens_handler.lambda_handler'].includes(fn.handler));
-    expect(own.length).toBeGreaterThanOrEqual(7);
+    expect(own.length).toBeGreaterThanOrEqual(6);
     for (const fn of own) {
       expect(freezeReads(fn.role).map((p) => p.type), fn.id).toStrictEqual(['AWS::IAM::Policy']);
     }

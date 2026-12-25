@@ -47,6 +47,13 @@ class Intake:
     accepted: int = 0
 
 
+def scope_settings(table: Any, brand_name: str = '', *, workspace: WorkspaceScope | None) -> dict[str, Any]:
+    """The scope's effective engagement settings (shared/participants_settings.py ``load_settings``), read through the
+    participants' layer: the table itself for the deployment's row, the workspace's view in one (8.00.00: the settings
+    route, an ask's daily cap and the send job read the scope's own row)."""
+    return load_settings(scoped_calls(table, workspace), brand_name, workspace=workspace)
+
+
 def _new_people(body: Mapping[str, Any]) -> list[Mapping[str, Any]]:
     people = body.get('people')
     if people is None:
@@ -96,8 +103,7 @@ def collect_people(table: Any, settings: Mapping[str, Any], body: Mapping[str, A
         raise NotFoundError(PERSON_NOT_FOUND)
     intake = Intake(person_ids=list(person_ids))
     taken: set[str] = set()
-    judged = (settings if workspace is None or not new_people
-              else load_settings(scoped_calls(table, workspace), workspace=workspace))
+    judged = settings if workspace is None or not new_people else scope_settings(table, workspace=workspace)
     for entry in new_people:
         try:
             if not reader:

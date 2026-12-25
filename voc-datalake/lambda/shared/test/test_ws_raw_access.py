@@ -499,15 +499,13 @@ ALLOWED: Final[dict[str, tuple[int, dict[str, int]]]] = {
     'lambda/shared/metric_keys.py': (2, {'METRIC#': 16}),
     'lambda/shared/model_config.py': (3, {'Table': 1}),
     'lambda/shared/model_quota_store.py': (3, {'get_aggregates_table': 1}),
-    # 7.292.00 (a list's owner): +1 accessor call, `own_lists` (moved from the link route), the deployment's lists.
-    'lambda/shared/participants_access.py': (3, {'project accessor(workspace=None)': 1}),
     # 3h-S1b: +8 accessor calls, the participants' and asks' project gate (`require_project_access`,
     # `can_view_project`). S1c-a: +15, the project view's, the links', the intake's and the asks' store calls (the
     # deployment's people: the engagement API passes no workspace). -1 (7.292.00's follow-ups): an ask's recipients
     # read their lists through `own_lists` (participants_access.py, counted there).
     # -2 (7.558.00): its two link loops move to participants_lists.py `link_while_live`.
-    'lambda/shared/participants_ask_routes.py': (3, {'get_aggregates_table': 1,
-                                                     'project accessor(workspace=None)': 19}),
+    # 8.00.00 (participants per workspace): its 19 accessor calls take the request's scope.
+    'lambda/shared/participants_ask_routes.py': (3, {'get_aggregates_table': 1}),
     # 3h-S1b: +1 accessor call, the promote's project gate (`require_project_access`).
     'lambda/shared/feature_requests_routes.py': (3, {'project accessor(workspace=None)': 1}),
     # S1c-a: +6 accessor calls, the promote's requesters list, upserts, membership and link (the deployment's, as its
@@ -520,15 +518,8 @@ ALLOWED: Final[dict[str, tuple[int, dict[str, int]]]] = {
     'lambda/shared/participants_asks.py': (3, {'batch': 2}),
     # S1c-a: +2 accessor calls, the deployment path's person read and list removals (`_erase_deployment`).
     'lambda/shared/participants_erasure.py': (3, {'batch': 1, 'project accessor(workspace=None)': 2}),
-    # S1c-a: +25 accessor calls, every list and people route (the deployment's people). +1 (the email probes): a
-    # non-administrator's person create finds or makes the person (`upsert_person`), the deployment's as every
-    # participants route is.
-    'lambda/shared/participants_routes.py': (3, {'project accessor(workspace=None)': 26}),
-    # S1c-a: +1 accessor call, an ask's send reads its recipients' people.
-    'lambda/shared/participants_send.py': (3, {'project accessor(workspace=None)': 1}),
-    # +1 accessor call (7.558.00): `link_while_live` puts the deployment's links (every link route's are the
-    # deployment's).
-    'lambda/shared/participants_lists.py': (3, {'batch': 1, 'project accessor(workspace=None)': 1}),
+    # (8.00.00: `link_while_project_stands` puts the scope's links, -1 accessor call.)
+    'lambda/shared/participants_lists.py': (3, {'batch': 1}),
     # The deployment's one transaction call of the participants stores (a person's create, a list membership's add
     # since 7.31.00), moved here from participants_store.py; in a workspace they go through `ws_table`.
     'lambda/shared/participants_tables.py': (3, {'meta.client': 1, 'transact': 1}),
@@ -603,8 +594,8 @@ ALLOWED: Final[dict[str, tuple[int, dict[str, int]]]] = {
     'lambda/shared/assist_jobs.py': (3, {'get_jobs_table': 1}),
     'lambda/shared/company_personas_routes.py': (3, {'get_projects_table': 1}),
     'lambda/shared/document_review_routes.py': (3, {'get_projects_table': 1}),
-    # +1 (7.558.00): `deployment_project_stands`, the link writers' read again of the deployment project's META.
-    'lambda/shared/engagement_identity.py': (3, {'get_projects_table': 2}),
+    # (8.00.00: the gate and `project_stands` share one table read, `_projects_table`, -1.)
+    'lambda/shared/engagement_identity.py': (3, {'get_projects_table': 1}),
     'lambda/shared/job_notices.py': (3, {'get_jobs_table': 1}),
     # Since 7.29.00 every job-row call on these four handles goes through `table_view` / `get_scoped_item`.
     'lambda/shared/jobs.py': (3, {'get_jobs_table': 4}),
