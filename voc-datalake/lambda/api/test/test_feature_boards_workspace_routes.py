@@ -1,8 +1,8 @@
 """The feedback boards' routes in a workspace, B2a (shared/feature_boards_routes.py, feature_requests_routes.py,
 shared/feature_boards_access.py ``scope_in``): the request's workspace is resolved first and its boards are its own
 (the cross-workspace suite, api/test/cross_workspace_worlds.py ``engagement_world``, proves each route keeps to it);
-here, what that suite does not: who is a board admin there, what a workspace's request and board do not do yet, and
-the routes still the deployment's only, refused in any workspace (default too)."""
+here, what that suite does not: who is a board admin there and what a workspace's request and board do not do yet
+(Promote in a workspace: test_feature_requests_promote_workspace.py)."""
 from __future__ import annotations
 
 from collections.abc import Iterator
@@ -21,11 +21,9 @@ from cross_workspace_worlds import (
     WS_B,
     World,
     _seed_boards,
-    _seed_workspace,
     engagement_world,
 )
 
-from shared.feature_boards_access import NOT_IN_WORKSPACE_YET
 from shared.feature_requests_store import support_id_for as _support_id_for
 
 #: A deployment admin (the ``admins`` group) who is only a viewer of A (cross_workspace_worlds.py seeds sub-vic).
@@ -34,8 +32,6 @@ VIC_DEPLOYMENT_ADMIN = {'sub': 'sub-vic', 'cognito:username': 'vic', 'cognito:gr
 VIC_VIEWER = {**VIC_DEPLOYMENT_ADMIN, 'cognito:groups': 'users'}
 BOARD = {'name': 'Roadmap', 'template': 'blank'}
 A_IDS, B_IDS = _BOARD_IDS['A'], _BOARD_IDS['B']
-#: A workspace with the reserved slug default (well formed; seeded only where a test needs it).
-WS_DEFAULT = 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7DB'
 #: The board-admin writes on A's rows of a board, a request and its status: (method, path, body).
 A_ROW_ADMIN_WRITES = (
     pytest.param('DELETE', f"/feature-requests/boards/{A_IDS['empty_board']}", None, id='board-delete'),
@@ -206,17 +202,6 @@ def test_a_board_only_a_workspace_has_is_searched_there_and_unknown_outside(worl
     status, found = world.call('GET', '/feature-requests/search', ws=WS_A, query=query)
     assert (status, [item['title'] for item in found['items']]) == (200, ['cedar offline mode'])
     assert world.call('GET', '/feature-requests/search', ws=None, query=query)[0] == 404
-
-
-def test_promote_is_refused_in_default_whose_requests_are_its_own(world):
-    """Before, default passed Promote's refusal (its projects are the deployment's) and promoted the deployment's
-    request of that id; default's requests are its own now."""
-    from shared import request_workspace
-
-    _seed_workspace(request_workspace.cached_table(), WS_DEFAULT, 'Default', 'default', {'sub-ada': 'admin'})
-    status, body = world.call('POST', f"/feature-requests/{A_IDS['request_id']}/promote", ws=WS_DEFAULT,
-                              body={'project_id': 'proj_x'})
-    assert (status, body['error']) == (400, NOT_IN_WORKSPACE_YET)
 
 
 def test_a_board_deleted_with_its_requests_in_a_workspace_leaves_every_other_place_whole(world):

@@ -19,11 +19,11 @@ copy once stored (``shared.feature_requests_raw``, policy-gated, never queued in
 A new request, or an edit that changes its title or description, queues its enrichment
 (``shared.feature_requests_enrich``, an async self-invoke that never fails the write).
 
-**In a workspace** every route but Promote resolves the request's workspace first (``_scope``) and acts on its
-boards, requests and +1s alone; a board admin is an app-pool member whose role there is ``admin``. Its raw copies
-(``shared.feature_requests_raw``, 7.494.00) are under its own ``ws/{ws}/raw/``, by its own source profile, and its
-enrichment (7.493.00) runs in it, the job's message naming it. Promote stays refused in any workspace (its
-participants are the deployment's: ``refuse_deployment_write_in_workspace``, then ``refuse_in_workspace``).
+**In a workspace** every route resolves the request's workspace first (``_scope``) and acts on its boards, requests
+and +1s alone; a board admin is an app-pool caller who acts there as ``admin`` (a member admin or an entered platform
+admin). Its raw copies (``shared.feature_requests_raw``, 7.494.00) are under its own ``ws/{ws}/raw/``, by its own
+source profile, and its enrichment (7.493.00) runs in it, the job's message naming it. Promote (8.00.00) writes its
+"Requests: …" list and people in the board's workspace, linked to that workspace's project.
 """
 from __future__ import annotations
 
@@ -35,15 +35,13 @@ from aws_lambda_powertools.event_handler.api_gateway import Router
 from shared import engagement_config
 from shared.delete_audit import actor_from_event, delete_target, record_delete
 from shared.engagement_common import created, is_id, now_iso
-from shared.engagement_identity import BoardViewer, require_board_admin, require_project_access
+from shared.engagement_identity import BoardViewer, require_project_access
 from shared.exceptions import AuthorizationError, ConflictError, NotFoundError, ValidationError
 from shared.feature_board_fields import description_required, field_values, fields_of, statuses_of, validate_status
 from shared.feature_boards_access import (
     BoardScope,
-    refuse_in_workspace,
     request_board_scope,
     require_board_scope_admin,
-    scope_for,
     share_base,
 )
 from shared.feature_boards_delete import record_feature_request_delete
@@ -74,11 +72,12 @@ from shared.feature_requests_store import (
     supports_of,
     update_request,
 )
+from shared.ingest_tables import scoped_calls
 from shared.logging import logger, tracer
 from shared.participants_settings import load_settings
 from shared.project_access import LEVEL_EDIT
-from shared.project_request_scope import refuse_deployment_write_in_workspace
 from shared.request_body import json_object_body
+from shared.workspace import membership_of
 
 app = Router()
 BOARD_ARCHIVED: Final = 'board_archived'
@@ -352,17 +351,21 @@ def delete_support_route(request_id: str, support_id: str):
 @app.post('/feature-requests/<request_id>/promote')
 @tracer.capture_method
 def promote_request(request_id: str):
-    """Admin with edit on the project: the supporters become participants of the project. Refused first from a
-    workspace other than default before the flip: the participants are the deployment's; then from default too
-    (``refuse_in_workspace``): default's requests are its own (7.455.00), and Promote reads the deployment's (B2b)."""
-    refuse_deployment_write_in_workspace(app.current_event.raw_event)
-    refuse_in_workspace(app.current_event.raw_event)
-    viewer = require_board_admin(app.current_event.raw_event)
+    """The board admin with edit on the project: the supporters become participants of the project, all in the
+    board's scope (8.00.00): in a workspace its admin (or an entered platform admin), its people and list, linked to
+    its own project (another workspace's project id reads as missing, the one 404); outside one the deployment's, as
+    before. A public board page's header is refused (``NOT_ON_PUBLIC_BOARD``): no board-pool caller promotes."""
+    event = app.current_event.raw_event
+    board_scope = require_board_scope_admin(event)
+    workspace = board_scope.workspace
     body = json_object_body(app)
-    project_id = require_project_access(app.current_event.raw_event, body.get('project_id'), LEVEL_EDIT, workspace=None)
-    board_scope = scope_for(viewer)
+    membership = None if board_scope.context is None else membership_of(board_scope.context)
+    project_id = require_project_access(event, body.get('project_id'), LEVEL_EDIT, workspace=workspace,
+                                        membership=membership)
     request, board = _scoped(board_scope, request_id)
     participants = engagement_config.participants_table()
-    settings = load_settings(participants, engagement_config.brand_name(), workspace=None)
-    answer = promote(board_scope.table, participants, request, board, project_id, settings, viewer.subject)
+    settings = load_settings(scoped_calls(participants, workspace), engagement_config.brand_name(workspace=workspace),
+                             workspace=workspace)
+    answer = promote(board_scope.table, participants, request, board, project_id, settings,
+                     board_scope.viewer.subject, workspace=workspace)
     return {**answer, 'request': request_view(answer['request'], _template(board))}
