@@ -62,11 +62,27 @@ def agent(_place: Place) -> str:
 
 
 _ENDED_TAIL: Final = {'A': 'A5', 'B': 'B6', 'deployment': 'D7', UNKNOWN: 'E8'}
+_HEX: Final = {'A': 'aaaa0001', 'B': 'bbbb0002', 'deployment': 'dddd0003', UNKNOWN: 'eeee0004'}
 
 
 def ended_run(place: Place) -> str:
     """The place's run that a person stopped."""
     return f'01JDA0B1C2D3E4F5G6H7J8K9{_ENDED_TAIL[place.side]}'
+
+
+def flow(place: Place) -> str:
+    """The place's engineering flow in its library (``wf_`` and 12 hex: a shape that holds no word)."""
+    return f'wf_0000{_HEX[place.side]}'
+
+
+def run_request(place: Place) -> str:
+    """The place's waiting run request (a ULID's shape)."""
+    return f'01JDB0C1D2E3F4G5H6J7K8M9{_RUN_TAIL[place.side]}'
+
+
+def fixed_ids(place: Place) -> frozenset[str]:
+    """The place's ids of a fixed shape, which no mark is written into: its runs, its flow and its run request."""
+    return frozenset({run(place), ended_run(place), flow(place), run_request(place)})
 
 
 def patch_key(place: Place) -> str:
@@ -206,6 +222,36 @@ def _seed(place: Place, connections: Any) -> None:
     _seed_skills(place)
     _seed_learn(place)
     _seed_knowledge(place)
+    _seed_flow(place)
+    _seed_run_request(place)
+
+
+def _seed_flow(place: Place) -> None:
+    """The place's engineering flow (the run workspace world's fix flow, named for the place), at revision 1."""
+    from datetime import UTC, datetime
+
+    from engineering.test.run_workspace_world import flow_definition
+    from shared import agents_store
+    from shared.engineering_runs_scope import engineering_runs_workspace
+
+    definition = {**flow_definition(), 'name': f'Fix the {place.word} bugs'}
+    with patch.object(agents_store, 'new_workflow_id', return_value=flow(place)):
+        agents_store.create_workflow(agents_store.require_agents_table(), definition, created_by=place.owner,
+                                     username=f'{place.word} admin', now=datetime(2026, 12, 12, 9, tzinfo=UTC),
+                                     workspace=engineering_runs_workspace())
+
+
+def _seed_run_request(place: Place) -> None:
+    """The place's run request waiting for an administrator (a local assistant's Run now over MCP)."""
+    from datetime import UTC, datetime
+
+    from engineering.run_requests import NewRequest, RunRequests
+
+    # (now: a request waits a day at most before it expires)
+    RunRequests(boto3.client('dynamodb', region_name='us-east-1'), ENGINEERING_TABLE,
+                lambda: datetime.now(UTC)).create(NewRequest(
+        request_id=run_request(place), agent_id='ag_0123456789ab', agent_name=f'{place.word} bug fixer',
+        via='mcp:tok_1', requested_for=place.owner, note=f'Fix the {place.word} paging bug.'))
 
 
 def _seed_knowledge(place: Place) -> None:
@@ -425,8 +471,16 @@ def engineering_world(lambda_context: Any) -> Generator[World]:
                 _seed(PLACES[side], store)
         _seed_deployment_settings(agents)
         _seed_ways_of_working(aggregates)
-        yield _world(_caller(agents_handler, lambda_context),
-                     {'cognito': cognito, 'start': start, 'bus': bus, 'issues': issues})
+        yield _engineering_world_of(_caller(agents_handler, lambda_context),
+                                    {'cognito': cognito, 'start': start, 'bus': bus, 'issues': issues})
+
+
+def _engineering_world_of(call: Callable[..., tuple[int, Any]], doubles: dict[str, MagicMock]) -> World:
+    """The world, B's and the deployment's fixed-shape engineering ids among their values (``fixed_ids``)."""
+    world = _world(call, doubles)
+    world.b_values |= fixed_ids(PLACES['B'])
+    world.deployment_values |= fixed_ids(PLACES['deployment'])
+    return world
 
 
 # ── the cases ──
@@ -631,6 +685,15 @@ def _settings_cases() -> dict[tuple[str, str], RouteCase]:
             query={'flow': 'understand-repository'},
             literals={'understand-repository': 'a flow template of the bundle'}),
         (_HANDLER, 'GET /agents/engineering/requests'): _case(no_ids="the header's workspace's run requests"),
+        (_HANDLER, 'POST /agents/engineering/requests/<request_id>/decline'): _case(
+            {'request_id': run_request}, body={}),
+        (_REGISTRY, 'POST /agents/engineering/registry/cards'): _case(
+            {'connection_id': connection},
+            body={'from_skill': {'role': ROLE, 'connection': '{connection_id}', 'version': 2}, 'slug': 'careful',
+                  'purpose': 'A careful fixer.'}, ok_status=201,
+            literals={**_ROLE_LITERALS, '2': "an accepted version of the connection's skill", 'careful': "the card's slug",
+                      'A careful fixer.': 'what the admin typed'}),
+        (_REGISTRY, 'GET /workflows/<workflow_id>/expanded'): _case({'workflow_id': flow}),
         (_HANDLER, 'GET /agents/engineering/requests/automations'): _case(
             no_ids="the header's workspace's engineering automations"),
         (_HANDLER, 'GET /agents/engineering/spend'): _case(
@@ -722,6 +785,7 @@ KNOWN_LEAKS: Final[dict[tuple[str, str], str]] = {
                     _DEPLOYMENT_SETTINGS_LEAK.format(what='Fable switch')),
     **dict.fromkeys(((_REGISTRY, 'GET /agents/engineering/registry'),
                      (_REGISTRY, 'GET /agents/engineering/registry/<card>'),
+                     (_REGISTRY, 'POST /agents/engineering/registry/cards'),
                      (_REGISTRY, 'PUT /agents/engineering/registry/<role>/model')),
                     _DEPLOYMENT_SETTINGS_LEAK.format(what="roles' model")),
 }
