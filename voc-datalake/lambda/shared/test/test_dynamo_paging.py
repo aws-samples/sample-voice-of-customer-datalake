@@ -82,6 +82,25 @@ class TestRequests:
         assert query_all(stub, {}, max_items=2) == [{'sk': 'A'}, {'sk': 'B'}]
         stub.query.assert_called_once_with()
 
+    def test_max_pages_stops_the_walk_after_that_many_pages_even_with_a_cursor_left(self):
+        """A filtered read whose pages hold no match still stops at its page bound (plans_store.py ``list_plans``)."""
+        stub = MagicMock()
+        stub.query.side_effect = [{'Items': [], 'LastEvaluatedKey': {'pk': 'p', 'sk': str(n)}} for n in range(5)]
+        assert query_all(stub, {}, max_pages=3) == []
+        assert stub.query.call_count == 3
+
+    def test_max_pages_keeps_the_items_of_the_pages_it_read(self):
+        stub = MagicMock()
+        stub.query.side_effect = [{'Items': [{'sk': 'A'}], 'LastEvaluatedKey': {'pk': 'p'}},
+                                  {'Items': [{'sk': 'B'}], 'LastEvaluatedKey': {'pk': 'q'}}]
+        assert query_all(stub, {}, max_pages=2) == [{'sk': 'A'}, {'sk': 'B'}]
+
+    @pytest.mark.parametrize('max_pages', [0, -1])
+    def test_a_non_positive_max_pages_reads_nothing(self, max_pages):
+        stub = MagicMock()
+        assert query_all(stub, {}, max_pages=max_pages) == []
+        stub.query.assert_not_called()
+
     def test_nothing_is_read_until_the_iterator_is_consumed(self):
         stub = MagicMock()
         iterator = iter_query(stub, {})

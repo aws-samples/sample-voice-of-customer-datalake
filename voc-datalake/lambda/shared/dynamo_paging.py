@@ -17,14 +17,18 @@ KEYS_ONLY: Final = {'Select': 'SPECIFIC_ATTRIBUTES', 'ProjectionExpression': '#p
                     'ExpressionAttributeNames': {'#pk': 'pk', '#sk': 'sk'}}
 
 
-def iter_query(table: Any, kwargs: Mapping[str, Any], *, max_items: int | None = None) -> Iterator[dict]:
-    """Yield the items of ``table.query(**kwargs)`` across every page (at most ``max_items``)."""
-    if max_items is not None and max_items <= 0:
+def iter_query(table: Any, kwargs: Mapping[str, Any], *, max_items: int | None = None,
+               max_pages: int | None = None) -> Iterator[dict]:
+    """Yield the items of ``table.query(**kwargs)`` across every page (at most ``max_items``, from at most
+    ``max_pages`` pages: a filtered read's bound, whose pages may hold no item)."""
+    if (max_items is not None and max_items <= 0) or (max_pages is not None and max_pages <= 0):
         return
     request = dict(kwargs)
     yielded = 0
+    pages = 0
     while True:
         response = table.query(**request)
+        pages += 1
         if not isinstance(response, dict):
             return
         page_items = response.get('Items')
@@ -36,14 +40,15 @@ def iter_query(table: Any, kwargs: Mapping[str, Any], *, max_items: int | None =
             if yielded == max_items:
                 return
         cursor = response.get('LastEvaluatedKey')
-        if not isinstance(cursor, dict) or not cursor:
+        if not isinstance(cursor, dict) or not cursor or pages == max_pages:
             return
         request['ExclusiveStartKey'] = cursor
 
 
-def query_all(table: Any, kwargs: Mapping[str, Any], *, max_items: int | None = None) -> list[dict]:
+def query_all(table: Any, kwargs: Mapping[str, Any], *, max_items: int | None = None,
+              max_pages: int | None = None) -> list[dict]:
     """``iter_query`` materialised: call it inside any ``try`` that guards the reads."""
-    return list(iter_query(table, kwargs, max_items=max_items))
+    return list(iter_query(table, kwargs, max_items=max_items, max_pages=max_pages))
 
 
 def count_query(table: Any, kwargs: Mapping[str, Any]) -> int:

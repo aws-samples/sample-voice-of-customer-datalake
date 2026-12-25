@@ -343,18 +343,10 @@ def list_plans(table: Any, sub: str, *, limit: int, approval_workspace: str | No
         'IndexName': AGENTS_INDEX, 'KeyConditionExpression': Key('gsi1pk').eq(f'{CALLER_INDEX_PREFIX}{sub}'),
         'FilterExpression': _scope_filter(approval_workspace), 'ScanIndexForward': False, 'Limit': MAX_LIST_LIMIT,
     }
-    found: list[dict] = []
     try:
-        for _page in range(MAX_LIST_PAGES):
-            page = table.query(**request)
-            found.extend(plain(item) for item in page.get('Items', []))
-            start = page.get('LastEvaluatedKey')
-            if len(found) >= limit or not start:
-                break
-            request['ExclusiveStartKey'] = start
+        return [plain(item) for item in iter_query(table, request, max_items=limit, max_pages=MAX_LIST_PAGES)]
     except (ClientError, BotoCoreError) as exc:
         raise _service_error('list your plans', exc) from exc
-    return found[:limit]
 
 
 # --------------------------------------------------------------------------
