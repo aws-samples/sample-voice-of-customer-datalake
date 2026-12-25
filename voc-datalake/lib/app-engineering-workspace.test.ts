@@ -119,8 +119,11 @@ describe('engineeringWorkspace=<id>', () => {
     const spelling = statements(scoped).filter(({ statement }) => statement.Effect === 'Allow'
       && OLD_SCOPE.test(JSON.stringify(statement)));
     const erasure = (id: string) => id.startsWith('VocProcessingStack/RetentionWorkerRetention');
-    expect(spelling.filter(({ id, statement }) => !(erasure(id) && NEW_SCOPE.test(JSON.stringify(statement))))
-      .map(named)).toStrictEqual([]);
+    // (8.00.00) The token function's read of an App's `removed` mark also in the deployment's `default` connections
+    // (W3a: an App made before the cut-over), projected to that mark alone (engineering-run-scopes.ts).
+    const appMark = (sid: string | undefined) => sid === 'GitHubAppRemovedMarks';
+    expect(spelling.filter(({ id, statement }) => !(erasure(id) && NEW_SCOPE.test(JSON.stringify(statement)))
+      && !appMark(statement.Sid)).map(named)).toStrictEqual([]);
     expect(spelling.filter(({ id }) => erasure(id)).length).toBeGreaterThan(0);
   }, SYNTH_TIMEOUT_MS);
 

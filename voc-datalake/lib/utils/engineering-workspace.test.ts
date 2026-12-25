@@ -1,10 +1,11 @@
 /**
- * lib/utils/engineering-workspace.ts: `-c engineeringWorkspace` parsed and recorded per deployment prefix, the scope a
- * grant names (`engineeringScopeOf`) and a Deny names (`engineeringDenyScopesOf`), and the processing stack (the
- * engineering bus, runtime, broker and retention worker, with every whole-app rewrite) synthesized with the flag: every
- * function gets `ENGINEERING_WORKSPACE`, every Allow names the id, every Deny names both scopes, the template is the
- * unflagged one once the id is mapped back to `default` (but the scope's workspace export's engineering reach,
- * 3g3-c part 3), and every policy stays under IAM's size quotas. The whole
+ * lib/utils/engineering-workspace.ts: `-c engineeringWorkspace` parsed and recorded per deployment prefix, the
+ * deployment's own scope (`engineeringScopeOf`), and the processing stack (the engineering bus, runtime, broker and
+ * retention worker, with every whole-app rewrite) synthesized with the flag: every function gets
+ * `ENGINEERING_WORKSPACE`, every engineering Allow names any one workspace id's exact shape (8.00.00) and no `default`
+ * key but the erasure's, every engineering Deny names `default` and the shape, the template is the unflagged one once
+ * the id is mapped back to `default` and `default`'s twins of the any-id keys are dropped, and every policy stays
+ * under IAM's size quotas. The whole
  * app's synth with the flag is lib/app-engineering-workspace.test.ts; the deployed record's check,
  * engineering-workspace-record.test.ts.
  */
@@ -21,7 +22,7 @@ import {
 } from '../test-support/engineering-scope-oracle';
 import { resolvedPolicySize as resolvedSize } from '../test-support/policy-size';
 import {
-  engineeringDenyScopesOf, engineeringScopeOf, engineeringWorkspaceOf, engineeringWorkspaceSwitch,
+  engineeringScopeOf, engineeringWorkspaceOf, engineeringWorkspaceSwitch,
   parseEngineeringWorkspace, recordedEngineeringWorkspace, unrecordedEngineeringNote,
 } from './engineering-workspace';
 
@@ -95,11 +96,6 @@ describe("a construct's scope, from its app's context", () => {
       engineeringScopeOf(scopeIn({ engineeringWorkspace: { b: WORKSPACE_ID } }))])
       .toStrictEqual(['default', WORKSPACE_ID, WORKSPACE_ID, 'default']);
     expect(engineeringWorkspaceOf(scopeIn({}))).toBeUndefined();
-  });
-
-  it('names both scopes in a Deny with the flag, default first, and default alone without it', () => {
-    expect([engineeringDenyScopesOf(scopeIn({})), engineeringDenyScopesOf(scopeIn({ engineeringWorkspace: WORKSPACE_ID }))])
-      .toStrictEqual([['default'], ['default', WORKSPACE_ID]]);
   });
 
   it('fails a malformed flag where the first grant reads it', () => {
@@ -210,7 +206,11 @@ describe('the processing stack with -c engineeringWorkspace=<id>', () => {
     // workspace id's shape alone (8.00.00: every workspace's own engineering agents, the id's among them).
     const spelling = allows.filter(({ statement }) => OLD_SCOPE.test(JSON.stringify(statement)));
     const erasure = (id: string) => id.startsWith('RetentionWorkerRetention');
-    expect(spelling.filter(({ id, statement }) => !(erasure(id) && NEW_SCOPE.test(JSON.stringify(statement))))
+    // (8.00.00) The token function's read of an App's `removed` mark also in the deployment's `default` connections
+    // (W3a: an App made before the cut-over), projected to that mark alone (engineering-run-scopes.ts).
+    const appMark = (sid: string | undefined) => sid === 'GitHubAppRemovedMarks';
+    expect(spelling.filter(({ id, statement }) => !(erasure(id) && NEW_SCOPE.test(JSON.stringify(statement)))
+      && !appMark(statement.Sid))
       .map(({ id, statement }) => `${id}/${statement.Sid ?? '?'}`)).toStrictEqual([]);
     expect(spelling.filter(({ id }) => erasure(id)).length).toBeGreaterThan(0);
     const text = JSON.stringify(allows);
