@@ -42,9 +42,8 @@ function insightsParams({ board, days }: InsightsQuery): string {
   return params.toString()
 }
 
-/** `scope` `'deployment'`: the deployment's figures from any page, sending no `X-Workspace-Id` (the route refuses any
- * workspace, 7.455.00): a project's board evidence, which reads the deployment's requests while the projects' switch
- * is off (pages/ProjectDetail/FeatureRequestsMatched.tsx). */
+/** The current workspace's boards' figures (fetchApi's default scope: `X-Workspace-Id` in a workspace, the
+ * deployment's boards outside one). */
 export async function getFeatureRequestInsights(query: InsightsQuery): Promise<FeatureRequestInsights> {
   return normalizeInsights(await fetchApi<unknown>(`/feature-requests/insights?${insightsParams(query)}`, { method: 'GET' }))
 }

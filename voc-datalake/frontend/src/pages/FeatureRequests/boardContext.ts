@@ -22,6 +22,8 @@ import type { FeatureBoard } from '../../api/featureBoardsSchema'
 import { adminPath } from '../Settings/adminPaths'
 import { APP_BOARDS_PATH } from './boardPaths'
 import { pageHref } from '../../workspace/workspacePath'
+import { useCurrentWorkspace } from '../../workspace/currentWorkspace'
+import { workspaceBoardsPath } from '../WorkspaceSettings/workspaceSettingsPaths'
 
 export interface BoardHost {
   readonly api: FeatureRequestsApi
@@ -71,12 +73,16 @@ export function shareLinkFor(host: Pick<BoardHost, 'basePath'>, boardRef: string
   return `${origin}${pageHref(boardRequestPath(host, boardRef, requestId))}`
 }
 
-/** Where admins create and configure boards (Administration → Privacy & access → Boards). */
-export const BOARDS_ADMIN_PATH = adminPath({ tab: 'access', section: 'boards' })
-
-/** The admin editor of one board. */
-export function boardEditorPath(boardId: string): string {
-  return adminPath({ tab: 'access', section: 'boards', item: boardId })
+/**
+ * Where admins create and configure boards (`boardId` null) or edit one: the workspace's own boards on its settings
+ * page inside a workspace (8.00.00, `/workspace-settings/boards[/<id>]`), Administration → Privacy & access → Boards
+ * outside one.
+ */
+export function useBoardsAdminPath(): (boardId?: string | null) => string {
+  const inWorkspace = useCurrentWorkspace() !== null
+  return (boardId = null) => (inWorkspace
+    ? workspaceBoardsPath(boardId)
+    : adminPath({ tab: 'access', section: 'boards', item: boardId }))
 }
 
 /** Board configuration is an app-pool admin's (the editor lives in the app's Administration). */

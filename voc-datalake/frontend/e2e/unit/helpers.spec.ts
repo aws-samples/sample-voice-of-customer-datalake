@@ -655,7 +655,7 @@ test('the 3.00.00 spec fixes stay in their specs (S1, S2, S4, S5, S6)', () => {
   // S6: the agent is reached in-app (so Back is a router POP), and a reload has its own native-prompt test.
   const guardSpec = specSource('unsaved-guard.spec.ts')
   const opener = /async function openAgentWithEdit[\s\S]*?\n {2}\}/.exec(guardSpec)?.[0] ?? ''
-  expect(opener).toMatch(/getByRole\('link', \{ name: 'Autonomous agents'/)
+  expect(opener).toMatch(/getByRole\('link', \{ name: 'Agent orchestration'/)
   expect(opener).not.toMatch(/page\.goto\(site\(`\/agents\//)
   expect(guardSpec).toMatch(/F6-a6[\s\S]*window\.location\.reload\(\)[\s\S]*toEqual\(\['beforeunload'\]\)/)
 })

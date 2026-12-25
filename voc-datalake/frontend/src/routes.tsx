@@ -221,7 +221,9 @@ export const routes: RouteObject[] = [
       // The current workspace's members (the header's workspace menu); "Page not found" outside a workspace.
       { path: 'members', ...page(<Members />) },
       // The current workspace's brand and plugins (the same menu), for every member; "Page not found" outside one.
-      { path: 'workspace-settings', ...page(<WorkspaceSettings />) },
+      // Its admins configure the workspace's feedback boards under it (/workspace-settings/boards[/<boardId>],
+      // WorkspaceSettings/workspaceSettingsPaths.ts).
+      { path: 'workspace-settings/*', ...page(<WorkspaceSettings />) },
       // Administration (was Settings): admins only. Its tab, section and the item open on it are paths, a card the hash
       // (/admin/access/boards/<boardId>, /admin/general#theme: Settings/adminPaths.ts, which also reads 7.54.00's
       // addresses); /settings and everything under it redirect to the same place under /admin.

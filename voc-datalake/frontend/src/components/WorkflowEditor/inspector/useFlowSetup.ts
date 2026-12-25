@@ -3,7 +3,9 @@
  * Registry's cards (`useRegistryCards`, `useRegistryCard`), the gate packs (`useGatePacks`; a brief's text is the
  * Registry's own read, pages/Agents/Registry/gateBriefAdapter.ts), the assertions' vocabulary (`useAssertionVocabulary`), a flow's users (`useFlowUsage`), a flow at
  * a revision (`useFlowRevision`) and its expansion (`useExpandedFlow`). Reads are cached for five minutes; each asks
- * only where it can be answered: an administrator, a deployment with the engineering agents.
+ * only where it can be answered: the engineering routes' administrator of the page's scope (pages/Agents/useAgentsAdmin.ts
+ * `useEngineeringAdmin`: in a workspace one of its admins, by their own membership, who is in the deployment's
+ * `admins` too; outside a workspace the deployment's `admins`), on a deployment with the engineering agents.
  *
  * @module components/WorkflowEditor/inspector/useFlowSetup
  */
@@ -11,16 +13,15 @@ import { useQuery } from '@tanstack/react-query'
 import { flowSetupApi, flowSetupKeys } from '../../../api/flowSetupApi'
 import { usedByOf, workflowsApi, workflowsKeys } from '../../../api/workflowsApi'
 import { retryOnceUnlessNotFound } from '../../../api/apiErrorStatus'
-import { isEngineeringAvailable } from '../../../runtimeConfig'
-import { useIsAdmin } from '../../../store/authStore'
+import { useEngineeringAdmin } from '../../../pages/Agents/useAgentsAdmin'
 import type { RegistryCard } from '../../../api/flowSetupApi'
 
 /** Setup reads stay fresh this long (the Registry, the gates and the vocabulary change by a release or a person). */
 const SETUP_STALE_MS = 5 * 60_000
 
-/** Whether this person, here, may read the setup routes (administrators, where the engineering agents are on). */
+/** Whether this person, here, may read the setup routes (the module's rule, where the engineering agents are on). */
 export function useCanReadSetup(): boolean {
-  return useIsAdmin() && isEngineeringAvailable()
+  return useEngineeringAdmin()
 }
 
 /** Every card of the Registry for a scope (null: the shared skills). */
@@ -102,7 +103,7 @@ export function useFlowRevision(workflowId: string | null, revision: number | nu
 
 /** The flat flow a revision would run (its calls expanded), or the server's refusal (a 409's words). */
 export function useExpandedFlow(workflowId: string | null, revision: number | null) {
-  const allowed = useIsAdmin()
+  const allowed = useCanReadSetup()
   return useQuery({
     queryKey: workflowsKeys.expanded(workflowId ?? '', revision),
     queryFn: () => workflowsApi.expanded(workflowId ?? '', revision ?? undefined),

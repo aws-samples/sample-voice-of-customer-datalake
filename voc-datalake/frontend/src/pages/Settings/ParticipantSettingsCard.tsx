@@ -19,7 +19,9 @@ import { MAX_SENDER_NAME_CHARS, participantsApi, participantsKeys } from '../../
 import type { SettingsInput } from '../../api/participantsApi'
 import { MAX_DAILY_SEND_CAP } from '../../api/participantsSchema'
 import type { SettingsView } from '../../api/participantsSchema'
-import { useIsAdmin } from '../../store/authStore'
+import { useManagesParticipants } from '../Participants/useManagesParticipants'
+import { useCurrentWorkspace } from '../../workspace/currentWorkspace'
+import { workspaceBoardsCardPath } from '../WorkspaceSettings/workspaceSettingsPaths'
 import { participantErrorMessage } from '../Participants/participantErrors'
 import SaveButton from '../Participants/SaveButton'
 import { adminPath } from './adminPaths'
@@ -29,7 +31,12 @@ import { useSaveEngagementSettings } from './useSaveEngagementSettings'
 /** What this card saves: every engagement setting but the company domains (Boards owns them). */
 type CardInput = Omit<SettingsInput, 'company_domains'>
 
-const DOMAINS_CARD = adminPath({ tab: 'access', section: 'boards', card: 'domains' })
+/** Where the company domains are edited: the workspace's boards page in a workspace, Administration's outside one. */
+function useDomainsCardPath(): string {
+  return useCurrentWorkspace() === null
+    ? adminPath({ tab: 'access', section: 'boards', card: 'domains' })
+    : workspaceBoardsCardPath('domains')
+}
 
 function isValidCap(value: number): boolean {
   return Number.isInteger(value) && value >= 1 && value <= MAX_DAILY_SEND_CAP
@@ -58,11 +65,12 @@ function StatusLines({ view }: Readonly<{ view: SettingsView }>) {
 /** The company domains, read-only: they are edited on the Company domains card. */
 function CompanyDomainsLine({ domains }: Readonly<{ domains: readonly string[] }>) {
   const { t } = useTranslation('settings')
+  const domainsCard = useDomainsCardPath()
   return (
     <p className="text-sm text-muted">
       {domains.length === 0 ? t('boards.participantCard.noDomains') : t('boards.participantCard.domains', { list: domains.join(', ') })}
       {' '}
-      <Link to={DOMAINS_CARD} className="link">{t('boards.participantCard.editInBoards')}</Link>
+      <Link to={domainsCard} className="link">{t('boards.participantCard.editInBoards')}</Link>
     </p>
   )
 }
@@ -123,7 +131,7 @@ function SettingsForm({ view, canSave, saved, onSavedChange }: Readonly<{
 
 export default function ParticipantSettingsCard() {
   const { t } = useTranslation('participants')
-  const isAdmin = useIsAdmin()
+  const isAdmin = useManagesParticipants()
   const view = useQuery({ queryKey: participantsKeys.settings(), queryFn: participantsApi.getSettings })
   const [saved, setSaved] = useState(false)
   return (

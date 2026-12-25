@@ -13,8 +13,7 @@
 import { del, post, put } from './requestKit'
 import { z } from 'zod'
 import { AGENT_SCHEDULE_EVERY, AGENT_THRESHOLD_PER, AGENT_VISIBILITIES } from '@stream/assistant/tools/agent-limits'
-import { fetchApi as fetchInScope } from './client'
-import { agentsCallScope } from '../workspace/agentsCallScope'
+import { fetchApi } from './client'
 import { nextAfterOf } from './seqPages'
 import { lenientList } from './lenientFields'
 import { optionalMethodologyBlock } from './methodologySchema'
@@ -425,14 +424,8 @@ export const agentsKeys = {
   run: (id: string, runId: string) => ['agents', 'run', id, runId] as const,
 }
 
-/**
- * Every agents call goes in the scope of the agents the page shows (workspace/agentsCallScope.ts, W1 7.617.00): the
- * current workspace's when it has its own data or the deployment has moved into default, the deployment's outside a
- * workspace or in one that still shares the deployment's data; the call waits for the workspace's answer first.
- */
-const fetchApi = async <T,>(endpoint: string, options?: RequestInit): Promise<T> =>
-  fetchInScope<T>(endpoint, options, await agentsCallScope())
-
+// Every agents call names the current workspace (fetchApi's default scope, `X-Workspace-Id`): each workspace holds its
+// own automations and runs (lambda/api/agents_handler.py); outside a workspace no header goes, the deployment's agents.
 const agentApiPath = (id: string, suffix = '') => `/agents/${encodeURIComponent(id)}${suffix}`
 const runPath = (id: string, runId: string, suffix = '') => agentApiPath(id, `/runs/${encodeURIComponent(runId)}${suffix}`)
 

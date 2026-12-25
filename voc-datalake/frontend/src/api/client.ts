@@ -514,7 +514,7 @@ export const api = {
   // (workspace/configScope.ts); the poll is in the same scope as the start.
   generateCategories: (companyDescription: string, scope: RequestScope = 'workspace') => runAssistJob(
     () => fetchApi<unknown>('/settings/categories/generate', post({ company_description: companyDescription }), scope),
-    (jobId) => fetchApi<unknown>(`/settings/jobs/${encodeURIComponent(jobId)}`, undefined, scope),
+    (jobId) => fetchApi<unknown>(`/settings/jobs/${encodeURIComponent(jobId)}`, { method: 'GET' }, scope),
     parseGeneratedCategories,
   ),
 

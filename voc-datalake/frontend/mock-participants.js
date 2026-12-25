@@ -5,8 +5,8 @@
 
 import { askRoute } from './mock-participants-asks.js';
 import { legalBasisError } from './mock-legal-basis.js';
-import { newId, now, personView, state, syncMemberCounts } from './mock-participants-data.js';
-import { refuseDeploymentWrite } from './mock-workspaces.js';
+import { enterScope, newId, now, personView, state, syncMemberCounts } from './mock-participants-data.js';
+import { named, resolve } from './mock-workspaces.js';
 
 const KINDS = ['employees', 'paid', 'beta', 'sales', 'customers', 'requesters', 'custom'];
 const MAX_PEOPLE_PER_ADD = 200;
@@ -292,15 +292,32 @@ function subRoute(req, url, body) {
   return askRoute(req, url, body) ?? [404, { error: 'Not found' }];
 }
 
+/** lambda/shared/participants_access.py WORKSPACE_PARTICIPANTS_ADMIN_ONLY, word for word. */
+const WORKSPACE_ADMIN_ONLY = "A workspace's participants are its admins' to see and change: ask an admin of this workspace.";
+
+/**
+ * The scope a participants request acts in, entered (participants_access.py participants_scope): the workspace its
+ * `X-Workspace-Id` names, for its admins only (a platform admin who entered it included; a 403 for its editors and
+ * viewers, the one 404 for anyone else), or the deployment's with no header. The public unsubscribe is the
+ * deployment's (its emailed token). Returns the refusal, or null once the scope is entered.
+ */
+function enterRequestScope(req, url, shared) {
+  if (url.pathname === '/unsubscribe' || !named(req)) {
+    enterScope(null);
+    return null;
+  }
+  const entry = resolve(req, shared);
+  if (entry.refusal !== undefined) return fail(entry.refusal[0], entry.refusal[1]);
+  if (entry.role !== 'admin') return fail(403, WORKSPACE_ADMIN_ONLY);
+  enterScope(entry.workspace.id);
+  return null;
+}
+
 /** Returns true when it handled the request. */
 export function handleParticipantsRoutes(req, res, url, send, shared) {
   if (url.pathname !== '/unsubscribe' && !url.pathname.startsWith('/participants/')) return false;
   shared.collectJson(req, res, (body) => {
-    // The settings save is the deployment's row: refused from a workspace other than default before the flip, as
-    // lambda/shared/participants_routes.py put_settings refuses it (refuse_deployment_write_in_workspace, 7.448.00).
-    const refusal = req.method === 'PUT' && url.pathname === '/participants/settings'
-      ? refuseDeploymentWrite(req, shared) : null;
-    const [status, payload] = refusal ?? route(req, url, body ?? {});
+    const [status, payload] = enterRequestScope(req, url, shared) ?? route(req, url, body ?? {});
     send(status, payload);
   });
   return true;

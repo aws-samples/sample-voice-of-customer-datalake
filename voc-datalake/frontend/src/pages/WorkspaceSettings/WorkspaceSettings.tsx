@@ -18,6 +18,8 @@
  *   it for 7 days; its other members are told who can.
  * - The workspace's name (since 7.40.00, WorkspaceNameCard.tsx): every member reads it and its address; its admins
  *   rename it (`PUT /me/workspaces/current`), the slug and so the address unchanged.
+ * - The workspace's feedback boards (8.00.00, WorkspaceBoards.tsx at `/workspace-settings/boards`, linked from a
+ *   card here): Administration's Boards section for its admins, who are the boards' admins in a workspace.
  * - The workspace's delete (since 7.40.00, WorkspaceDeleteCard.tsx), last: for its admins only, and only on a
  *   deployment that turns it on (config.json `features.workspaceDelete`, runtimeConfig.ts); nobody else sees it.
  *
@@ -32,7 +34,8 @@
  */
 import { useTranslation } from 'react-i18next'
 import { useQueryClient } from '@tanstack/react-query'
-import { Info, Layers, ShieldCheck, Tags } from 'lucide-react'
+import { Link, useLocation } from 'react-router-dom'
+import { Info, Layers, Lightbulb, ShieldCheck, Tags } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import type { ReactNode } from 'react'
 import CategoriesManager from '../../components/CategoriesManager/CategoriesManager'
@@ -59,6 +62,8 @@ import WorkspaceDeleteCard from './WorkspaceDeleteCard'
 import WorkspaceExportCard from './WorkspaceExportCard'
 import WorkspaceNameCard from './WorkspaceNameCard'
 import WorkspacePluginsCard from './WorkspacePluginsCard'
+import WorkspaceBoards from './WorkspaceBoards'
+import { workspaceBoardsPath, workspaceSettingsPlaceOf } from './workspaceSettingsPaths'
 
 export default function WorkspaceSettings() {
   const current = useCurrentWorkspace()
@@ -68,8 +73,11 @@ export default function WorkspaceSettings() {
 
 function WorkspaceSettingsFor({ workspace }: Readonly<{ workspace: CurrentWorkspace }>) {
   const { t } = useTranslation()
+  const place = workspaceSettingsPlaceOf(useLocation().pathname)
   const role = useServerRole(workspace)
+  if (place.view === 'unknown') return <NotFound />
   if (role === null) return <PageLoader />
+  if (place.view === 'boards') return <WorkspaceBoards boardId={place.boardId} isAdmin={role === 'admin'} />
   return (
     <div className="max-w-4xl mx-auto min-w-0 w-full space-y-4 sm:space-y-6">
       <PageTitle title={t('workspaces.settings.title')} subtitle={t('workspaces.settings.subtitle', { name: workspace.name })} />
@@ -96,6 +104,7 @@ function WorkspaceCards({ workspace, isAdmin }: Readonly<{ workspace: CurrentWor
       <WorkspacePluginsCard workspaceId={workspace.id} isAdmin={isAdmin} />
       <WorkspaceConfigCards isAdmin={isAdmin} />
       {isAdmin ? <WorkspaceAiModelsCard /> : null}
+      {isAdmin ? <WorkspaceBoardsCard /> : null}
       <WorkspaceExportCard workspaceId={workspace.id} isAdmin={isAdmin} />
       {isAdmin && isWorkspaceDeleteAvailable() ? <WorkspaceDeleteCard workspace={workspace} /> : null}
     </>
@@ -140,6 +149,16 @@ function WorkspaceConfigCards({ isAdmin }: Readonly<{ isAdmin: boolean }>) {
         <SourcesManager withErasure={false} />
       </ConfigCard>
     </>
+  )
+}
+
+/** The way to the workspace's feedback boards, for its admins (they configure them: WorkspaceBoards.tsx). */
+function WorkspaceBoardsCard() {
+  const { t } = useTranslation(['settings', 'featureRequests'])
+  return (
+    <ConfigCard icon={Lightbulb} title={t('settings:boards.list.title')} description={t('settings:boards.list.description')}>
+      <Link to={workspaceBoardsPath()} className="btn btn-secondary btn-sm">{t('featureRequests:boards.configure')}</Link>
+    </ConfigCard>
   )
 }
 

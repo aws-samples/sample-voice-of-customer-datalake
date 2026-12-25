@@ -306,6 +306,7 @@
     "emptyTitle": "Brak tablic",
     "empty": "Nie udostępniono Ci jeszcze żadnej tablicy.",
     "emptyAdmin": "Utwórz tablicę w <admin>Administracja → Prywatność i dostęp → Tablice</admin>.",
+    "emptyAdminWorkspace": "Utwórz tablicę w <admin>Ustawienia obszaru roboczego → Tablice opinii</admin>.",
     "loadFailed": "Nie udało się wczytać tablic.",
     "notFoundTitle": "Nie znaleziono tablicy",
     "notFound": "Ta tablica nie istnieje lub nie została Ci udostępniona.",

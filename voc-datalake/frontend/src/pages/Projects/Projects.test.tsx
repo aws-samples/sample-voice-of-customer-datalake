@@ -8,6 +8,7 @@ import userEvent from '@testing-library/user-event'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { TestRouter } from '../../test/TestRouter'
 import { navigateSpy as mockNavigate } from '../../test/page-mocks'
+import { ApiError } from '../../lib/errors'
 
 // Mock API
 const mockGetProjects = vi.fn<(...args: unknown[]) => unknown>()
@@ -308,6 +309,15 @@ describe('Projects', () => {
       })
     })
 
+    it("says the server's refusal of the create by its code (projects_in_deployment), in the projects' sentence", async () => {
+      mockCreateProject.mockRejectedValueOnce(new ApiError(400, 'server text', 'projects_in_deployment'))
+      const user = await openCreateModal()
+      await typeProjectName(user, 'Test Project')
+      await submitCreateForm(user)
+      expect(await within(screen.getByRole('dialog')).findByRole('alert')).toHaveTextContent(
+        /^Projects are this deployment's until it moves into its default workspace/)
+    })
+
     describe("in a workspace that still shows the deployment's projects (the projects' switch off)", () => {
       beforeEach(() => {
         setCurrentWorkspace(ACME)
@@ -325,7 +335,7 @@ describe('Projects', () => {
         const user = await openCreateModal()
         const dialog = screen.getByRole('dialog')
         expect(await within(dialog).findByRole('alert')).toHaveTextContent(
-          /^Projects, people and agents are shared across the deployment until workspaces are switched on/)
+          /^Projects are this deployment's until it moves into its default workspace/)
         await typeProjectName(user, 'Test Project{Enter}')
         expect(within(dialog).getByRole('button', { name: /Create Project$/i })).toBeDisabled()
         expect(mockCreateProject).not.toHaveBeenCalled()

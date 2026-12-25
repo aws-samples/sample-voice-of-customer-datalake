@@ -13,7 +13,7 @@ import { Link } from 'react-router-dom'
 import { featureRequestKeys } from '../../api/featureRequestsApi'
 import { formatCount } from '../../utils/numberFormat'
 import BoardLifecycleButtons from './BoardLifecycleButtons'
-import { boardEditorPath, boardPagePath, useBoardHost } from './boardContext'
+import { boardPagePath, useBoardHost, useBoardsAdminPath } from './boardContext'
 import type { FeatureBoard } from '../../api/featureBoardsSchema'
 import { AUDIENCE_LABELS, TEMPLATE_LABELS } from './boardLabels'
 
@@ -31,13 +31,14 @@ function useAudienceText(board: FeatureBoard): string {
 function AdminActions({ board }: Readonly<{ board: FeatureBoard }>) {
   const { t } = useTranslation('featureRequests')
   const { api, session } = useBoardHost()
+  const boardsAdminPath = useBoardsAdminPath()
   const queryClient = useQueryClient()
   const refresh = async () => {
     await queryClient.invalidateQueries({ queryKey: featureRequestKeys.root(session) })
   }
   return (
     <>
-      <Link className="btn btn-ghost btn-sm" to={boardEditorPath(board.board_id)} aria-label={t('boards.editBoard', { name: board.name })}>
+      <Link className="btn btn-ghost btn-sm" to={boardsAdminPath(board.board_id)} aria-label={t('boards.editBoard', { name: board.name })}>
         <Pencil size={14} aria-hidden="true" />{t('boards.edit')}
       </Link>
       <BoardLifecycleButtons board={board} api={api} onSaved={refresh} onDeleted={refresh} />

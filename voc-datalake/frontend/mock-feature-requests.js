@@ -14,7 +14,6 @@ import {
   refuseWhenPaused, registerRequestQueries, templateOfBoard,
 } from './mock-boards.js';
 import { handleFeatureRequestInsightRoutes, textSha16 } from './mock-feature-request-insights.js';
-import { refuseDeploymentWrite } from './mock-workspaces.js';
 
 const PATH = /^\/feature-requests(?:\/([^/]+)(?:\/(status|promote|supports)(?:\/([^/]+))?)?)?$/;
 /** An `anyone` board's per-poster daily cap on new requests (the API's own; 429 `rate_limited`). */
@@ -29,12 +28,6 @@ const BOARD_VIEWER = { email: 'sam.seller@example.com', name: 'Sam Seller', is_a
 const APP_USER_VIEWER = { email: 'e2e.user@example.com', name: 'E2E User', is_admin: false, pool: 'app' };
 
 const fail = (status, error) => [status, { success: false, error }];
-/** lambda/shared/feature_boards_access.py NOT_IN_WORKSPACE_YET, word for word, with its code. */
-const NOT_IN_WORKSPACE_YET = "Promote isn't available in a workspace yet: it acts only on the deployment's "
-  + "requests and participants.";
-const notInWorkspace = (error) => [400, { success: false, error, code: 'not_per_workspace_yet' }];
-/** The request names a workspace (a non-blank X-Workspace-Id, as shared/request_workspace.py names_a_workspace). */
-const namesWorkspace = (req) => typeof req.headers['x-workspace-id'] === 'string' && req.headers['x-workspace-id'].trim() !== '';
 const counter = { next: 100 };
 const newId = (prefix) => `${prefix}_${(counter.next++).toString(16).padStart(16, '0')}`;
 const daysAgo = (days) => new Date(Date.now() - days * 86_400_000).toISOString();
@@ -360,15 +353,6 @@ function collectionRoute(req, body, viewer, url) {
   return fail(405, 'Method not allowed');
 }
 
-// Promote makes the deployment's list and links its project: refused first from another workspace, before the
-// request is looked up or the caller's role is checked (the server's order, feature_requests_routes.py).
-function promoteRefusal(req, sub, shared) {
-  if (sub !== 'promote' || req.method !== 'POST') return null;
-  const refusal = refuseDeploymentWrite(req, shared);
-  if (refusal !== null) return refusal;
-  return namesWorkspace(req) ? notInWorkspace(NOT_IN_WORKSPACE_YET) : null;
-}
-
 function entryRoute(req, entry, sub, rawSupportId, rest) {
   const { body, viewer, shared } = rest;
   if (sub === undefined) return requestRoute(req, entry, body, viewer);
@@ -382,8 +366,6 @@ function entryRoute(req, entry, sub, rawSupportId, rest) {
 function route(req, match, body, viewer, shared, url) {
   const [, rawId, sub, rawSupportId] = match;
   if (rawId === undefined) return collectionRoute(req, body, viewer, url);
-  const refusal = promoteRefusal(req, sub, shared);
-  if (refusal !== null) return refusal;
   const entry = find(decodeURIComponent(rawId), viewer);
   return entryRoute(req, entry, sub, rawSupportId, { body, viewer, shared });
 }

@@ -78,7 +78,7 @@ function CreateAutomationDialog({ onClose }: Readonly<{ onClose: () => void }>) 
   const { t } = useTranslation('agents')
   const navigate = useNavigate()
   const create = useCreateAgent()
-  // In a workspace the new automation is the workspace's own: its call names the workspace (agentsCallScope.ts).
+  // In a workspace the new automation is the workspace's own: its call names the workspace (fetchApi's default scope).
   const failed = create.isError ? t('list.createFailed') : undefined
   const submit = (name: string, description: string) => {
     create.mutate({ name, description, scope: { all: true, categories: [], subcategories: [] } }, {

@@ -84,15 +84,8 @@ export const MOCK_SPEC_NAMES: readonly string[] = [
   // 7.67.00: the import wizard, a review export and a survey export (writes feedback, which has no delete route; mock
   // only). Missing from this list until 7.239.00, so it ran in no run at all.
   'import-wizard',
-  // The note on the pages showing the deployment's data in a workspace before the flip (the mock's workspaces; mock only).
-  'deployment-data-notice',
   // An app connector's name its reviews could not be imported under is refused at Save (creates a connector; mock only).
   'connector-app-names',
-  // 7.250.00: a feature request's Promote refused from a workspace other than default (the mock's workspaces; mock only).
-  'promote-refused',
-  // 7.448.00 (working): the participants' email settings saved from a workspace other than default are refused (the
-  // mock's workspaces; mock only).
-  'participant-settings-refused',
   // 7.268.00, 3h-S9: a token made in a workspace pins only that workspace's projects (the mock's two workspaces; mock
   // only).
   'connect-pin-workspace',
@@ -117,9 +110,6 @@ export const MOCK_SPEC_NAMES: readonly string[] = [
   'workflow-plan-check',
   // 7.615.00: a workspace other than default clears one of its own sources (starts an erasure job; mock only).
   'workspace-source-erasure',
-  // 7.614.00: the shared-data note after the projects' switch, and the delete dialog's last word (the mock's
-  // workspaces, a delete; mock only).
-  'workspace-says-what-holds',
   // 7.614.00 (native Fable): Fable greyed in the Registry and warned of in the Set up drawer until the account's data
   // retention reads aws_review (the mock's recorded mode, which it changes and puts back; mock only).
   'fable-retention-held',

@@ -59,14 +59,14 @@ test.describe('agent page (e2e-admin, e2e-owned agent)', () => {
   })
 
   /**
-   * Opens the e2e agent by IN-APP navigation (Home → sidebar "Autonomous agents" → the agent's
+   * Opens the e2e agent by IN-APP navigation (Home → sidebar "Agent orchestration" → the agent's
    * row) and edits its name. Every history entry is the SPA's own, so Back is a router POP the
    * in-app guard holds. QA 3.00.00 S6: two `page.goto`s made Back a cross-document navigation,
    * which raises the browser's native beforeunload prompt instead (F6-a6 covers that one).
    */
   async function openAgentWithEdit(page: Page): Promise<string> {
     await page.goto(site('/'))
-    await page.getByRole('navigation', { name: 'Main', exact: true }).getByRole('link', { name: 'Autonomous agents', exact: true }).first().click()
+    await page.getByRole('navigation', { name: 'Main', exact: true }).getByRole('link', { name: 'Agent orchestration', exact: true }).first().click()
     await expect(page).toHaveURL(/\/agents$/)
     await page.getByRole('link', { name: new RegExp(escapeRegExp(agent?.name ?? '')) }).first().click()
     await expect(page).toHaveURL(new RegExp(`/agents/${escapeRegExp(agent?.id ?? '')}`))

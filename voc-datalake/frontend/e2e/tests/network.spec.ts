@@ -63,6 +63,8 @@ const tryAgainOn = (text: string) => async (page: Page): Promise<void> => {
 }
 const tryAgain = tryAgainOn(LOAD_FAILED)
 const main = (page: Page): Locator => page.locator('main')
+/** Agent orchestration's Automations tab (agents.json shell.tabs.agents): the list's own panel. */
+const automationsPanel = (page: Page): Locator => main(page).getByRole('tabpanel', { name: 'Automations' })
 
 const SCREENS: readonly ListScreen[] = [
   {
@@ -91,8 +93,16 @@ const SCREENS: readonly ListScreen[] = [
     name: 'agents', path: '/agents', api: '/agents',
     loading: (p) => main(p).locator('.skeleton'),
     error: (p) => failedAlert(p, AGENTS_FAILED),
-    loaded: (p) => main(p).locator(`a[href^="${appPath('/agents/')}"]`).or(main(p).getByText('No autonomous agents yet')),
+    // An automation's link inside the Automations tab's panel (the page's header links to /agents/setup too), or the
+    // tab's empty state.
+    loaded: (p) => automationsPanel(p).locator(`a[href^="${appPath('/agents/')}"]`).or(automationsPanel(p).getByText('No automations yet')),
     recover: tryAgainOn(AGENTS_FAILED),
+    // Agent orchestration's page module and its tabs without the automations list: another tab of the same page.
+    warmCode: async (p) => {
+      await navigateInApp(p, '/agents/spend')
+      await expect(main(p).getByRole('heading', { level: 1, name: 'Agent orchestration' })).toBeVisible({ timeout: 30_000 })
+      await navigateInApp(p, NEUTRAL_PAGE)
+    },
   },
 ]
 

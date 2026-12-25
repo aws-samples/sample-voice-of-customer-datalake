@@ -14,7 +14,7 @@ import { PageTitle } from '../../components/PageTitle/PageTitle'
 import BoardList from './BoardList'
 import InsightsTab from './InsightsTab'
 import RequestLookup from './RequestLookup'
-import { APP_BOARD_HOST, BOARDS_ADMIN_PATH, BoardHostContext, useConfiguresBoards } from './boardContext'
+import { APP_BOARD_HOST, BoardHostContext, useBoardsAdminPath, useConfiguresBoards } from './boardContext'
 import { INSIGHTS_SEGMENT, REQUEST_LOOKUP_SEGMENT } from './boardPaths'
 import { searchWithout, segmentsUnder, usePlaceNavigate } from '../../utils/pathPlace'
 import { useBoardList } from './useBoardQueries'
@@ -58,6 +58,7 @@ function Boards() {
   const { t } = useTranslation('featureRequests')
   const query = useBoardList()
   const isAdmin = useConfiguresBoards(query.data?.viewer)
+  const boardsAdminPath = useBoardsAdminPath()
   const [tab, setTab] = usePageTab()
   return (
     <>
@@ -65,7 +66,7 @@ function Boards() {
         <PageTitle title={t('page.title')} subtitle={t('page.subtitle')} />
         {isAdmin ? (
           <Tooltip kind="label" content={t('boards.configure')}>
-            <Link className="btn btn-ghost btn-sm" to={BOARDS_ADMIN_PATH} aria-label={t('boards.configure')}>
+            <Link className="btn btn-ghost btn-sm" to={boardsAdminPath()} aria-label={t('boards.configure')}>
               <Settings size={16} aria-hidden="true" />
             </Link>
           </Tooltip>

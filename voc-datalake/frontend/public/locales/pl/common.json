@@ -188,9 +188,8 @@
       "viewer": "Podgląd"
     },
     "sharedData": "Każdy obszar roboczy ma własne opinie, pulpity, markę, rozwiązane problemy, kategorie, wymiary, zasady źródeł, rozmowy z asystentem, pamięć, bibliotekę dokumentów i Radar, a wtyczki włączone przez jego administratorów zbierają do niego opinie. Projekty, osoby, agenci, podsumowanie na stronie głównej i pozostałe ustawienia są nadal wspólne dla wszystkich obszarów roboczych.",
-    "sharedUntilSwitched": "Projekty, osoby i agenci są współdzielone w całym wdrożeniu, dopóki obszary robocze nie zostaną włączone: zrób to poza obszarem roboczym lub w domyślnym obszarze roboczym.",
-    "sharedUntilSwitchedMoved": "Projekty, osoby i agenci są współdzielone w całym wdrożeniu, dopóki obszary robocze nie zostaną włączone: zrób to w domyślnym obszarze roboczym.",
-    "sharedMovedAskAdministrator": "Osób i agentów nie można zmieniać w tym obszarze roboczym, dopóki przeniesienie wdrożenia do domyślnego obszaru roboczego nie zostanie zakończone: skontaktuj się z administratorem.",
+    "sharedUntilSwitched": "Projekty należą do tego wdrożenia, dopóki nie zostanie ono przeniesione do domyślnego obszaru roboczego: utwórz ten projekt poza obszarem roboczym lub w domyślnym obszarze roboczym.",
+    "sharedUntilSwitchedMoved": "Projekty tego wdrożenia są przenoszone do jego domyślnego obszaru roboczego: nowe projekty będzie można tworzyć po zakończeniu przeniesienia. Skontaktuj się z administratorem.",
     "movedSettings": "Odkąd to wdrożenie przeniesiono do domyślnego obszaru roboczego, te ustawienia należą do domyślnego obszaru roboczego.",
     "openInDefault": "Otwórz je w domyślnym obszarze roboczym",
     "moreFailed": "Nie udało się wczytać następnej strony. Wybierz Pokaż więcej, aby spróbować ponownie.",

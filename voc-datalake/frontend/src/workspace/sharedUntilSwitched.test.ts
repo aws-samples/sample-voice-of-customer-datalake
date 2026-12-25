@@ -1,9 +1,8 @@
 /**
- * What a workspace still shares (sharedUntilSwitched.ts). Since 8.00.00 the shared stores are split per workspace:
- * a write to them (a Promote, a new list) is never refused in a workspace and no sentence says
- * they are shared, whatever an older server's answer says. The projects keep their own switch: a new project is
+ * What a workspace still shares (sharedUntilSwitched.ts). Since 8.00.00 the shared stores are split per workspace,
+ * so only the projects keep their own switch: a new project is
  * refused only while the server says the workspace still shows the deployment's projects (`projects_shared`), in the
- * projects' sentence (before the move, after it, or asking an administrator).
+ * projects' sentence (before the move or after it), the server's own refusal answered by its code.
  */
 import { createElement, type ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -14,52 +13,29 @@ import { createTestQueryClient } from '../test/query-client'
 vi.mock('../api/client', () => import('@test/fetchApiRoutes').then((m) => m.fetchApiClientModule()))
 
 import { resetFetchApi, routeFetchApi } from '@test/fetchApiRoutes'
-import { ApiError } from '../lib/errors'
 import { ACME } from '../test/workspaceFixtures'
 import { setCurrentWorkspace } from './currentWorkspace'
-import {
-  sharedUntilSwitchedMessage, sharedUntilSwitchedText, useDeploymentShared, useProjectWriteRefused, useProjectsShared,
-  useSharedStoreWriteRefused,
-} from './sharedUntilSwitched'
+import { ApiError } from '../lib/errors'
+import { projectsRefusalMessage, sharedUntilSwitchedText, useProjectWriteRefused, useProjectsShared } from './sharedUntilSwitched'
 import { setDeploymentMoved } from './workspacesRequired'
 
-const BEFORE = 'Projects, people and agents are shared across the deployment until workspaces are switched on: do this '
-  + 'outside a workspace or in the default workspace.'
-const MOVED = 'Projects, people and agents are shared across the deployment until workspaces are switched on: do this '
-  + 'in the default workspace.'
-const ASK = "People and agents can't be changed in this workspace until the deployment's move into the default "
-  + 'workspace is finished: ask your administrator.'
+const BEFORE = "Projects are this deployment's until it moves into its default workspace: create this project outside a "
+  + 'workspace or in the default workspace.'
+const MOVED = "This deployment's projects are moving into its default workspace: new projects open once the move is "
+  + 'finished. Ask your administrator.'
 
 /** The hooks' answers in ACME once the server has answered `answer` about it. */
 function answersIn(answer: Record<string, unknown>) {
   routeFetchApi({ 'GET /me/workspaces/current': () => ({ workspace: { platform_admin: false, trial: null, playbook: null, ...ACME, ...answer } }) })
   const client = createTestQueryClient()
   const wrapper = ({ children }: { children: ReactNode }) => createElement(QueryClientProvider, { client }, children)
-  const { result } = renderHook(() => ({
-    shared: useDeploymentShared(), store: useSharedStoreWriteRefused(),
-    projectsShared: useProjectsShared(), project: useProjectWriteRefused(),
-  }), { wrapper })
+  const { result } = renderHook(() => ({ projectsShared: useProjectsShared(), project: useProjectWriteRefused() }),
+    { wrapper })
   return result
 }
 
 beforeEach(() => { resetFetchApi(); setCurrentWorkspace(ACME) })
 afterEach(() => { setCurrentWorkspace(null); setDeploymentMoved(false) })
-
-describe('a write to the shared stores in a workspace', () => {
-  it.each([
-    ['a server that says the workspace is its own', { deployment_shared: false, projects_shared: false }],
-    ['an older server that still says it shares', { deployment_shared: true, projects_shared: false }],
-  ])('is never refused, for %s, before or after the answer', async (_case, answer) => {
-    const result = answersIn(answer)
-    expect(result.current).toMatchObject({ shared: false, store: false })
-    await waitFor(() => { expect(result.current.project).toBe(false) })
-    expect(result.current).toMatchObject({ shared: false, store: false })
-  })
-
-  it.each(['shared_until_switched_on', 'shared_in_every_workspace'])('has no sentence for the old code %s', (code) => {
-    expect(sharedUntilSwitchedMessage(new ApiError(400, BEFORE, code))).toBeNull()
-  })
-})
 
 describe('a new project in a workspace (the projects\' switch)', () => {
   it('is refused while the server says the workspace still shows the deployment\'s projects', async () => {
@@ -87,7 +63,13 @@ describe('the projects\' refusal sentence', () => {
     expect(sharedUntilSwitchedText()).toBe(sentence)
   })
 
-  it('asks an administrator in a workspace slugged default once moved, and is the plain one before', () => {
-    expect([sharedUntilSwitchedText(true, 'default'), sharedUntilSwitchedText(false, 'default')]).toStrictEqual([ASK, BEFORE])
+  it.each([['before the move', false, BEFORE], ['after the move', true, MOVED]])(
+    "is the server's refusal of a create %s, by its code alone", (_case, moved, sentence) => {
+      setDeploymentMoved(moved)
+      expect(projectsRefusalMessage(new ApiError(400, 'server text', 'projects_in_deployment'))).toBe(sentence)
+    })
+
+  it.each(['shared_until_switched_on', 'shared_in_every_workspace', 'validation_error'])('is no answer to the code %s', (code) => {
+    expect(projectsRefusalMessage(new ApiError(400, BEFORE, code))).toBeNull()
   })
 })

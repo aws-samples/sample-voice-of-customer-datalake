@@ -299,6 +299,7 @@
     "emptyTitle": "Aún no hay tableros",
     "empty": "Todavía no se ha compartido ningún tablero contigo.",
     "emptyAdmin": "Crea un tablero en <admin>Administración → Privacidad y acceso → Tableros</admin>.",
+    "emptyAdminWorkspace": "Crea un tablero en <admin>Configuración del espacio de trabajo → Tableros de feedback</admin>.",
     "loadFailed": "No se pudieron cargar los tableros.",
     "notFoundTitle": "Tablero no encontrado",
     "notFound": "Este tablero no existe o no se ha compartido contigo.",

@@ -116,7 +116,6 @@ describe('WorkspaceNameCard', () => {
   })
 
   it("keeps whether the workspace still shows the deployment's data: the rename does not answer it", async () => {
-    // The pages' deployment data note reads it from this cache (workspace/DeploymentDataNotice.tsx).
     const client = renderCard(ACME, {
       [`GET ${CURRENT}`]: () => ({ workspace: { ...ACME, platform_admin: false, deployment_shared: true } }),
       [`PUT ${CURRENT}`]: () => ({ workspace: { ...ACME, name: 'Acme Trail Gear', platform_admin: false } }),

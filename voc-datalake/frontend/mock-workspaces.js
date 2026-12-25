@@ -208,24 +208,6 @@ export function resolve(req, shared) {
   return { refusal: [404, NOT_FOUND] };
 }
 
-/** common.json workspaces.sharedUntilSwitched's server twin (project_request_scope.py SHARED_UNTIL_SWITCHED). */
-const SHARED_UNTIL_SWITCHED = 'Projects, people and agents are shared across the deployment until workspaces are switched on: do '
-  + 'this outside a workspace or in the default workspace.';
-
-/**
- * The refusal of a deployment write named from a workspace other than default before the flip (the mock has no flip),
- * as refuse_deployment_write_in_workspace answers it: the 400 in another workspace, the resolver's 404 for one the
- * caller may not enter, null outside a workspace or in default.
- */
-export function refuseDeploymentWrite(req, shared) {
-  const header = req.headers['x-workspace-id'];
-  if (typeof header !== 'string' || header === '') return null;
-  const entry = resolve(req, shared);
-  if (entry.refusal !== undefined) return [entry.refusal[0], { success: false, error: entry.refusal[1] }];
-  if (entry.workspace.slug === 'default') return null;
-  return [400, { success: false, error: SHARED_UNTIL_SWITCHED, code: 'shared_until_switched_on' }];
-}
-
 /**
  * Where a workspace project lives, as the pin's check reads it (shared/mcp_workspace_pin.py): the active workspace
  * holding it and whether the caller can view it there (a member of it; the mock caller views every project of a

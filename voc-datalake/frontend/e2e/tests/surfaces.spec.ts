@@ -238,15 +238,15 @@ test.describe('Company tabs', () => {
 // ── Agents ────────────────────────────────────────────────────────────────────
 
 test.describe('Agents list tabs', () => {
-  test('the admin gets the Agents and Workflows tabs', async ({ page }, testInfo) => {
+  test('the admin gets the Automations and Flows tabs', async ({ page }, testInfo) => {
     const role = roleOf(testInfo)
     test.skip(role !== 'admin', 'only admins have the workflow library')
     await assertStep(page, role, 'surfaces-agents-admin', async () => {
       await visit(page, '/agents')
-      await expect(page.getByRole('tab', { name: 'Agents', exact: true })).toHaveAttribute('aria-selected', 'true')
+      await expect(page.getByRole('tab', { name: 'Automations', exact: true })).toHaveAttribute('aria-selected', 'true')
       await expect(page.getByRole('heading', { name: 'Workflow library' })).toHaveCount(0)
       await visit(page, '/agents/workflows')
-      await expect(page.getByRole('tab', { name: 'Workflows', exact: true })).toHaveAttribute('aria-selected', 'true')
+      await expect(page.getByRole('tab', { name: 'Flows', exact: true })).toHaveAttribute('aria-selected', 'true')
       await expect(page.getByRole('tab', { selected: true })).toHaveCount(1)
       await expect(page.getByRole('heading', { name: 'Workflow library' })).toBeVisible()
     })
@@ -258,7 +258,7 @@ test.describe('Agents list tabs', () => {
     test.skip(role !== 'user', 'the non-admin fallback')
     await assertStep(page, role, 'surfaces-agents-user', async () => {
       await visit(page, '/agents/workflows')
-      await expect(page.getByRole('heading', { name: 'Autonomous agents', level: 1 })).toBeVisible()
+      await expect(page.getByRole('heading', { name: 'Agent orchestration', level: 1 })).toBeVisible()
       await expect(page.getByRole('tab')).toHaveCount(0)
       await expect(page.getByRole('heading', { name: 'Workflow library' })).toHaveCount(0)
     })

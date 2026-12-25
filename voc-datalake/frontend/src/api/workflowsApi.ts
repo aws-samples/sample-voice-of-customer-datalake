@@ -28,8 +28,7 @@ import {
   WORKFLOW_SCHEMA_V2, WORKFLOW_SCHEMA_VERSION, isMonthlyBudgetUsd,
 } from '@stream/assistant/tools/agent-limits'
 import { isRecord } from '../lib/typeGuards'
-import { fetchApi as fetchInScope } from './client'
-import { agentsCallScope } from '../workspace/agentsCallScope'
+import { fetchApi } from './client'
 import { eachOf, lenientList } from './lenientFields'
 import type { QueryClient } from '@tanstack/react-query'
 
@@ -437,14 +436,7 @@ export const workflowsKeys = {
   expanded: (id: string, revision: number | null) => ['workflows', 'detail', id, 'expanded', revision] as const,
 }
 
-/**
- * Every workflows call goes in the agents' scope (workspace/agentsCallScope.ts, W1 7.617.00): an agent runs its
- * workflow, so the library is the same place's as the agents the page shows; the call waits for the workspace's answer.
- */
-async function fetchApi<T>(endpoint: string, options?: RequestInit): Promise<T> {
-  return fetchInScope<T>(endpoint, options, await agentsCallScope())
-}
-
+// Every workflows call names the current workspace (fetchApi's default scope), like the agents whose flows they are.
 const path = (id: string, suffix = '') => `/workflows/${encodeURIComponent(id)}${suffix}`
 
 /**

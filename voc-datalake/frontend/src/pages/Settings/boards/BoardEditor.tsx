@@ -14,7 +14,7 @@ import SavedStatus from '../../../components/SavedStatus/SavedStatus'
 import StickyActionBar from '../../../components/StickyActionBar/StickyActionBar'
 import { useUnsavedChangesGuard } from '../../../components/UnsavedChangesGuard/useUnsavedChangesGuard'
 import { sameJson } from '../../../lib/sameJson'
-import { useIsAdmin } from '../../../store/authStore'
+import { useAdministersBoards } from './useAdministersBoards'
 import { SettingsLoading } from '../SettingsNotice'
 import type { FeatureBoard } from '../../../api/featureBoardsSchema'
 import { afterBoardWrite, boardAdminApi, useAdminBoard } from './boardAdminQueries'
@@ -110,7 +110,7 @@ function BoardForm({ board, canSave, saved, onSavedChange, onDeleted }: Readonly
 
 function EditorBody({ boardId, onClose }: Readonly<{ boardId: string; onClose: () => void }>) {
   const { t } = useTranslation('settings')
-  const isAdmin = useIsAdmin()
+  const isAdmin = useAdministersBoards()
   const [saved, setSaved] = useState(false)
   const board = useBoard(boardId)
   if (board.isPending) return <SettingsLoading text={t('boards.loading')} />

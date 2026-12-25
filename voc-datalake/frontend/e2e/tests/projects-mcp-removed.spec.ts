@@ -26,7 +26,7 @@ import { e2eFetch, type ExpectedStatuses } from '../lib/trafficTag'
 
 const PROJECT = `${RUN_PREFIX}mcp-removed`
 /** The project page's tabs, in order (ProjectTabs.tsx TABS). */
-const PROJECT_TABS = ['Overview', 'Personas', 'Product', 'Documents', 'Decisions', 'Participants'] as const
+const PROJECT_TABS = ['Overview', 'Personas', 'Focus groups', 'Product', 'Documents', 'Validate', 'Decisions', 'Participants'] as const
 
 
 

@@ -20,8 +20,10 @@
  * 5. MOCK ONLY: one ask to the fixture list "Example Air employees" (@example.com
  *    people) appears under Asks. NEVER in production: an ask emails real people.
  *
- * e2e-user (production only; the mock has no login): no list Delete and no "Delete
- * person" control, and forced admin-only DELETEs are 403.
+ * e2e-user (production only; the mock has no login): not the participants' administrator (8.00.00: in the run's
+ * workspace only its admins are, lambda/shared/participants_access.py; outside one the deployment's `admins`), so the
+ * page says why and offers no list Delete or "Delete person" control, and forced admin-only DELETEs are 403. In the
+ * run's workspace (`E2E_WORKSPACE`) the admin's lists and people are that workspace's own.
  *
  * Lists and people are not ledger kinds: every one made here is deleted in this file
  * (`afterAll` too) and proven gone with a GET.
@@ -58,6 +60,8 @@ const EMAIL = { person: e2eEmail('person'), reachPerson: e2eEmail('reach-person'
 const MOCK_LIST = 'Example Air employees'
 /** An id no person or list has; the admin check comes before the lookup (participants_routes.py). */
 const NOBODY = { person: 'per_e2e0000000000nobody', list: 'lst_e2e0000000000nobody' }
+/** participants.json errors.adminOnly (English), the page for anyone but the participants' administrator. */
+const ADMIN_ONLY = /only an administrator can see people, lists and asks/i
 const EMAIL_OFF = /Email sending is not configured for this deployment, so asks cannot be sent/
 const DRAFT_ISSUES = ['Choose at least one list or person.', 'Write a subject.', 'Write a message.', 'Choose a feedback form.']
 
@@ -299,22 +303,15 @@ test.describe('participants (e2e-user)', () => {
     test.skip(roleOf(testInfo) !== 'user', 'the refusals run as e2e-user')
   })
 
-  test('e2e-user sees no delete or erase control', async ({ page }) => {
-    await assertStep(page, 'user', 'participants-user-controls', async (recorder) => {
-      await openParticipants(page, 'lists')
-      await settle(page, 300)
-      await expect(page.getByRole('button', { name: /^Delete / })).toHaveCount(0)
-      await openParticipants(page, 'people')
-      await settle(page, 300)
-      const first = page.getByRole('table').getByRole('button').first()
-      if (await first.count() === 0) {
-        recorder.note('no people on the deployment: the person modal is not opened')
-        return
+  test('e2e-user is told why and sees no delete or erase control', async ({ page }) => {
+    await assertStep(page, 'user', 'participants-user-controls', async () => {
+      for (const tab of ['lists', 'people'] as const) {
+        await page.goto(site(`/participants/${tab}`), { waitUntil: 'domcontentloaded' })
+        await expect(page.getByRole('heading', { name: 'Participants', level: 1 })).toBeVisible()
+        await expect(page.getByRole('alert').filter({ hasText: ADMIN_ONLY })).toBeVisible()
+        await expect(page.getByRole('button', { name: /^Delete / })).toHaveCount(0)
+        await expect(page.getByRole('button', { name: 'Delete person' })).toHaveCount(0)
       }
-      await first.click()
-      await expect(page.getByRole('button', { name: 'Save' })).toBeVisible()
-      await expect(page.getByRole('button', { name: 'Delete person' })).toHaveCount(0)
-      await page.keyboard.press('Escape')
     })
   })
 

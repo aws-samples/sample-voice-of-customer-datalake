@@ -1,13 +1,12 @@
 /**
- * 7.272.00: the owner's request (import reviews, make a project for the top issue) asked from a workspace that still
- * shares the deployment's data gets the server's sentence as the stream's own notice, always, and no card with a
- * write the workspace refuses; outside a workspace it gets its plan card.
- * The stream refuses such a plan before its card (lambda/stream/src/assistant/plan/workspace-plan-rules.ts, by the
- * server's rule read from the workspace's own META); the dev mock's scripted assistant copies that answer
- * (mock-assistant-plans.js, pinned by scripts/mock-assistant-plans.test.mjs).
+ * 8.00.00 (every feature per workspace): the owner's request (import reviews, make a project for the top issue) is one
+ * plan card with the project's create on it, asked outside a workspace and from one (Acme Outfitters) alike, and no
+ * sentence says the workspace shares the deployment's data. The stream no longer refuses or reduces a plan for sharing;
+ * the dev mock's scripted assistant copies its answer (mock-assistant-plans.js, pinned by
+ * scripts/mock-assistant-plans.test.mjs).
  *
  * MOCK ONLY: it needs the mock's fictional workspaces, turned on through its dev switch (`PUT /__mock/workspaces`) and
- * off again afterwards, as deployment-data-notice.spec.ts does, and the scripted assistant.
+ * off again afterwards, and the scripted assistant.
  *
  *   E2E_MOCK=1 E2E_SITE=http://127.0.0.1:<VP> E2E_API=http://127.0.0.1:<MP> E2E_OUT=/tmp/e2e-mock \
  *     npx playwright test -c playwright.config.ts --reporter=line tests/assistant-workspace-plan.spec.ts
@@ -21,13 +20,12 @@ import { installSseTap } from '../lib/sse'
 import { settle, site } from '../lib/fixtures'
 
 const REQUEST = 'Import the Example Air app reviews and make a project with personas, a PR/FAQ and a prototype.'
-/** The server's sentence (lambda/shared/project_request_scope.py SHARED_UNTIL_SWITCHED). */
-const SHARED = 'Projects, people and agents are shared across the deployment until workspaces are switched on: do this '
-  + 'outside a workspace or in the default workspace.'
+/** Any sentence about the deployment's data being shared (the refusal of before 8.00.00). */
+const SHARED = /shared across the deployment/i
 
 const planCard = (page: Page) => page.getByTestId('plan-card')
 
-test.describe('the owner\'s request in a workspace that shares the deployment\'s data', () => {
+test.describe('the owner\'s request, outside a workspace and in one', () => {
   test.skip(!MOCK, 'needs the mock\'s fictional workspaces and its scripted assistant: dev mock only')
   test.describe.configure({ mode: 'serial' })
 
@@ -51,7 +49,7 @@ test.describe('the owner\'s request in a workspace that shares the deployment\'s
     await expect(conversationLog(page)).not.toContainText(SHARED)
   })
 
-  test('in Acme Outfitters the notice is always shown, and no card holds a refused write', async ({ page }) => {
+  test('in Acme Outfitters it is the same plan card, with no sentence about sharing', async ({ page }) => {
     expect((await apiCall('admin', 'PUT', '/__mock/workspaces', { enabled: true })).status).toBe(200)
     await page.goto(site('/dashboard'), { waitUntil: 'domcontentloaded' })
     await page.getByRole('link', { name: /Acme Outfitters/ }).click()
@@ -59,9 +57,8 @@ test.describe('the owner\'s request in a workspace that shares the deployment\'s
     await settle(page, 500)
     await openFloating(page)
     await ask(page, REQUEST)
-    await expect(conversationLog(page)).toContainText(SHARED)
-    // A reduced plan's card follows, never with a write the workspace refuses.
     await expect(planCard(page)).toBeVisible()
-    await expect(planCard(page)).not.toContainText('Create the project')
+    await expect(planCard(page)).toContainText('Create the project')
+    await expect(conversationLog(page)).not.toContainText(SHARED)
   })
 })

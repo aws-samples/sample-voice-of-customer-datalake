@@ -81,7 +81,7 @@ const CASES: readonly OverlayCase[] = [
   { step: 'form-improve-sheet', path: '/feedback-forms/new', prepare: openBlankForm, trigger: byName('Improve with AI') },
   { step: 'form-response-sheet', path: '/feedback-forms', prepare: openFirstResponses, trigger: responseOpener },
   { step: 'source-template-selector', path: '/scrapers', trigger: byName('New source') },
-  { step: 'create-agent', path: '/agents', adminOnly: true, trigger: byName('New agent') },
+  { step: 'create-agent', path: '/agents', adminOnly: true, trigger: byName('New automation') },
   // People: the first person's editor sheet, then its "Change access…" (the Category access dialog over the sheet).
   { step: 'category-access', path: '/admin/access/users', adminOnly: true, prepare: openPersonEditor, trigger: byName('Change access…') },
   { step: 'data-source-wizard', path: '/admin/sources/plugins', adminOnly: true, trigger: byName(/^(Add (data )?source|New Source|Add Data Source)$/i) },
