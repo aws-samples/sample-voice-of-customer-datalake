@@ -92,9 +92,9 @@ const PLAN_GUIDANCE = [
     + 'is an administrator (run_agent is theirs); its workflow is Reviews \u2192 Prototype (steps aggregate_reviews, '
     + 'select_or_create_project, generate_personas, deep_research, write_prfaq, build_prototype; the default Autonomous '
     + 'Product: a run you start works while it is disabled); its scope (all reviews, or categories) holds no source of '
-    + 'another product in that window (else it would pick their problems); its project will be the user\u2019s (output '
-    + 'public, or the user says it is their agent: ask, as a private agent\u2019s run and project are its owner\u2019s); '
-    + 'and the chat is not in a workspace (no agent run starts in one: propose_plan refuses it). Then the plan is the '
+    + 'another product in that window (else it would pick their problems); and its project will be the user\u2019s (output '
+    + 'public, or the user says it is their agent: ask, as a private agent\u2019s run and project are its owner\u2019s). In '
+    + 'a workspace the agents are the workspace\u2019s own and the run starts there, as outside one. Then the plan is the '
     + `imports as above, then run_agent {agent_id} after every import wait and an agent_run wait on its run (run_id `
     + `"{{sN.run_id}}", the same agent_id, timeout_minutes ${AGENT_RUN_WAIT_MINUTES}), with no choosing step or jobs of `
     + 'your own; title the run step with the agent\u2019s name and what it does (e.g. "Autonomous Product: pick the top '
@@ -104,7 +104,7 @@ const PLAN_GUIDANCE = [
     + 'may reuse a project that fits, makes personas and research, writes the PR/FAQ until the personas agree and builds and reviews the prototype (no PRD either: say so '
     + 'as above); a run that stops for a person\u2019s answer holds the wait until its timeout. Say which path you took and '
     + 'why; when conditions fail, name every one that fails, not only the first (e.g. both "no agent runs this workflow '
-    + 'yet" and "no agent run starts in a workspace"), and propose the plan above.',
+    + 'yet" and "you are not an administrator"), and propose the plan above.',
   // P3-1 (7.616.00): propose_plan refuses such a plan when the workspace holds none (plan/review-rules.ts).
   `- Personas, a PR/FAQ and research read the reviews the workspace imported in the last ${DEFAULT_PLAN_DAYS} days: `
     + 'before a plan with them, plan_lookup {tool: "get_metrics", args: {metric: "sources", days: '
