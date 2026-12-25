@@ -197,10 +197,6 @@ function proxyHeaders(call: ApiCall, claims: CallerClaims, moved: boolean): Reco
   };
 }
 
-/** A user's category access (`/users/{username}/category-access`): the assistant's tools, like Administration, act on
- *  the deployment's row (7.456.00), so its read and the write checked against it name one row. */
-const USER_ACCESS_PATH = /^\/users\/[^/]+\/category-access$/;
-
 /** The engineering family's routes on the agents API (`/agents/engineering/*`, the workflow templates and a
  *  workflow's expanded view; LOCKSTEP with lambda/shared/engineering_workspace.py `_FAMILY`, the same full match):
  *  with the projects' switch on a header there answers 409 `not_per_workspace_yet`
@@ -217,10 +213,11 @@ const PER_WORKSPACE_PATH = /^\/agents\/engineering\/(?:settings|setup)$/;
  * engineering routes read no header anyway, and a plan (the approver's own) keeps its workspace. Once the deployment
  * has moved into default (`moved`: the route split, slice D) its agents are default's: the agents calls send the
  * workspace header (outside a workspace they would answer the move's 409), but the engineering family's
- * ({@link ENGINEERING_PATH}); a user's category access stays the deployment's row (docs (e4), owed on its own).
+ * ({@link ENGINEERING_PATH}). A user's category access (`get_user_access`, 8.00.00) names the caller's workspace, as
+ * the users API's other calls do: its `WS#{ws}#CATEGORY_ACCESS` rows, for its admins (the deployment's row outside
+ * one), the same row the approval card's write names (frontend userExecutors.ts `USER_ACCESS_SCOPE`).
  */
 export function deploymentScoped(call: ApiCall, moved: boolean = false): boolean {
-  if (call.fn === 'users') return USER_ACCESS_PATH.test(call.path);
   if (call.fn !== 'agents') return false;
   if (ENGINEERING_PATH.test(call.path)) return true;
   return !moved && !call.path.startsWith('/agents/plans');

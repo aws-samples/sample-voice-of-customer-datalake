@@ -323,8 +323,10 @@ the code).
   restrict them; A's row never applies in B. The migration copies the deployment's rows into default.
 - A user's delete or a member's removal keeps the rows (D2; a sub, no email or name). The hard delete sweeps them
   (`category_access`); the export does not carry them.
-- The web app sets it on the workspace's Members page (by sub); Administration → Users and the assistant's
-  user-access tools stay on the deployment's rows.
+- The web app sets it on the workspace's Members page (by sub); Administration → Users stays on the deployment's
+  rows. The assistant's user-access tools (`get_user_access`, `set_user_access`, 8.00.00) act in the caller's
+  workspace (its `X-Workspace-Id`, the stream's read and the approval card's write alike), for its admins; outside
+  one, on the deployment's rows.
 
 ### Email intake per workspace
 

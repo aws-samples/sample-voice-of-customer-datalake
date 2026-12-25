@@ -110,11 +110,17 @@ describe('buildProxyEvent', () => {
     expect(event.headers).toStrictEqual({ 'Content-Type': 'application/json' });
   });
 
-  // A user's category access (7.456.00): the assistant's tools, like Administration, read and write the deployment's
-  // row, so a read and the write it checks against always name the same row (a workspace's is its admins', by API).
-  it.each([['GET'], ['PUT']] as const)("sends a user's category-access %s without the workspace header", (method) => {
+  // A user's category access (8.00.00): the assistant's read names the caller's workspace, its WS#{ws}#CATEGORY_ACCESS
+  // rows (its admins', by API), as the approval card's write does (frontend userExecutors.ts USER_ACCESS_SCOPE).
+  it.each([['GET'], ['PUT']] as const)("sends a user's category-access %s with the caller's workspace", (method) => {
     const event = buildProxyEvent({ fn: 'users', method, path: '/users/rita/category-access',
       resource: '/users/{proxy+}' }, { ...CLAIMS, 'voc:workspace': 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8' });
+    expect(event.headers).toStrictEqual({ 'Content-Type': 'application/json', 'X-Workspace-Id': 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8' });
+  });
+
+  it("sends a user's category access without a header when the caller names no workspace (the deployment's row)", () => {
+    const event = buildProxyEvent({ fn: 'users', method: 'GET', path: '/users/rita/category-access',
+      resource: '/users/{proxy+}' }, CLAIMS);
     expect(event.headers).toStrictEqual({ 'Content-Type': 'application/json' });
   });
 
@@ -479,9 +485,9 @@ describe('the workspace header once the deployment has moved into default', () =
       .toStrictEqual([WITHOUT, WITHOUT]);
   });
 
-  it("keeps a user's category access without the header, and every other call with it", () => {
+  it("sends a user's category access with the header, as every other call", () => {
     const access: ApiCall = { fn: 'users', method: 'GET', path: '/users/rita/category-access', resource: '/users/{proxy+}' };
-    expect(buildProxyEvent(access, IN_WS, true).headers).toStrictEqual(WITHOUT);
+    expect(buildProxyEvent(access, IN_WS, true).headers).toStrictEqual(WITH);
     expect(buildProxyEvent(JOBS_CALL, IN_WS, true).headers).toStrictEqual(WITH);
   });
 

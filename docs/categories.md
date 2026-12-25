@@ -177,8 +177,9 @@ the `/users/*` routes they end in are `require_admin` anyway.
 
 Not available through the assistant, on purpose: deleting a user, password resets and the user
 flags (fallback owner, memory reviewer, way of working). Use the person's editor on
-Administration → Privacy & access → Users. These tools act on the deployment's access rows and are
-not on the global MCP server (`/mcp/global`).
+Administration → Privacy & access → Users. `get_user_access` and `set_user_access` act on the
+access rows of the workspace you are in (its admins'; the deployment's outside one), and none of
+these tools is on the global MCP server (`/mcp/global`).
 
 ## Filtering by several values
 
