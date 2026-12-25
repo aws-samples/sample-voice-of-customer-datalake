@@ -518,13 +518,14 @@ of the workspace, every key the workspace's).
      workspace, members, audit, company memory (allowlisted fields, no person's hash), projects through
      `WS#{ws}#PROJECT_IDS` (documents, personas, versions, comments, review links, jobs, list links, the company persona
      library), the Documents Library, agents and workflows, plans, prototype pins, settings (`WORKSPACE_SETTINGS_KINDS`),
-     Radar, and for the engineering scope's workspace its engineering rows (the export's one Scan) and objects.
+     Radar, and (8.00.00, with the engineering agents on) every workspace's own engineering rows and objects.
    - Every current object under `ws/{ws}/` except exports and `ws/{ws}/scratch/`, as `objects/<key without ws/{ws}/>`.
      No older versions. An object over 3 GiB, gone, or unnamable in a zip is listed as not included.
    - **Never exported:** credentials; members' conversations (only how many people have any); personal memories and
      cursors (counted); a review link's id and a reviewer's email digest; participant lists and people; the members'
      morning briefs, subscriptions and brief preferences (`morning_briefs`, rebuilt where imported); voc-agents'
-     engineering rows.
+     engineering rows; the engineering connections (`engineering_connections`: connections, issue claims, triage) and
+     a run's routing rows (`engineering_routing`: `RUN_SCOPE#{run}`, `RUN_SCOPES`), listed as not exported with why.
    - The starter gets a job notice. The page offers the download for 7 days; each link
      (`POST …/export/link`, audited `export_link_issued`) works 15 minutes; no email. Objects are tagged
      `voc-export=true` and expire after 10 days; an erasure that reaches the workspace deletes them at once. The zip is
@@ -555,6 +556,9 @@ of the workspace, every key the workspace's).
      write and before each tool round (`session/workspace-status.ts`, `runtime/loop.ts`, `plan-step/think.ts`).
    - Signed links to a workspace's objects last at most `WORKSPACE_LINK_SECONDS`, 15 minutes
      (`lambda/shared/scoped_keys.py`), so the last one stops inside the fence (`WORKSPACE_LINK_MINUTES` in the dialog).
+   - The delete reaches every workspace's engineering rows, objects and voc-agents families with the agents on (8.00.00;
+     no `-c engineeringWorkspace` needed), and removes each of its runs' routing rows (`RUN_SCOPE#{run}` and its
+     `RUN_SCOPES` entry, only where the row names this workspace; `jobs/workspace_delete/engineering_routing.py`).
    - In a workspace, `set_watermark` first puts `WS#{ws}#WATERMARK_KEYS` / `{plugin}#{key}`, so the delete finds every
      watermark with one Query (`WatermarkNotListed`).
 
