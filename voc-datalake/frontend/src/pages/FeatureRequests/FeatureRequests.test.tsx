@@ -63,6 +63,14 @@ function renderPage(viewer: BoardViewer, entry = '/feature-requests', arrange?: 
 
 const card = async (name: string) => within(await screen.findByTestId(`board-card-${name}`))
 
+/** An admin's board list with no boards yet: it links to where boards are made, `name` to `href`. */
+async function expectNoBoardsLink(name: string, href: string) {
+  renderPage(ADMIN, '/feature-requests', (api) => {
+    vi.mocked(api.listBoards).mockResolvedValue({ boards: [], viewer: ADMIN })
+  })
+  expect(await screen.findByRole('link', { name })).toHaveAttribute('href', href)
+}
+
 /** The boards listing answers every board archived (Delete is offered only then). */
 function archivedBoards(api: FeatureRequestsApi): void {
   vi.mocked(api.listBoards).mockResolvedValue({
@@ -159,11 +167,7 @@ describe('admin-only controls', () => {
   it("link a workspace's admin with no boards yet to its settings page's boards", async () => {
     setCurrentWorkspace(ACME)
     try {
-      renderPage(ADMIN, '/feature-requests', (api) => {
-        vi.mocked(api.listBoards).mockResolvedValue({ boards: [], viewer: ADMIN })
-      })
-      expect(await screen.findByRole('link', { name: 'Workspace settings → Feedback boards' }))
-        .toHaveAttribute('href', '/workspace-settings/boards')
+      await expectNoBoardsLink('Workspace settings → Feedback boards', '/workspace-settings/boards')
     } finally {
       setCurrentWorkspace(null)
     }
@@ -225,11 +229,7 @@ describe('admin-only controls', () => {
   })
 
   it('links an admin with no boards yet to Administration → Privacy & access → Boards', async () => {
-    renderPage(ADMIN, '/feature-requests', (api) => {
-      vi.mocked(api.listBoards).mockResolvedValue({ boards: [], viewer: ADMIN })
-    })
-    expect(await screen.findByRole('link', { name: 'Administration → Privacy & access → Boards' }))
-      .toHaveAttribute('href', '/admin/access/boards')
+    await expectNoBoardsLink('Administration → Privacy & access → Boards', '/admin/access/boards')
   })
 })
 

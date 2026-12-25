@@ -3,9 +3,7 @@
  * requests, so they open there, the document's links under the workspace's own address.
  */
 import { describe, expect, it, vi } from 'vitest'
-import { render, screen } from '@testing-library/react'
-import userEvent from '@testing-library/user-event'
-import { MemoryRouter } from 'react-router-dom'
+import { openCitedRequest } from '@test/citedRequests'
 
 vi.mock('../../workspace/workspacePath', async (importOriginal) => ({
   ...await importOriginal<typeof import('../../workspace/workspacePath')>(),
@@ -18,10 +16,7 @@ const { linkFeatureRequestCitations } = await import('./featureRequestCitations'
 
 describe('a project\'s cited requests in a workspace', () => {
   it('lists the requests as links that open each on its board, once asked', async () => {
-    const user = userEvent.setup()
-    render(<MemoryRouter><FeedbackCorpus feedbackIds={['r1']} featureRequestIds={['fr_1']} /></MemoryRouter>)
-    await user.click(screen.getByRole('button', { name: 'Show requests' }))
-    expect(screen.getByRole('link', { name: 'Request fr_1' })).toHaveAttribute('href', '/feature-requests/requests/fr_1')
+    expect(await openCitedRequest(FeedbackCorpus)).toHaveAttribute('href', '/feature-requests/requests/fr_1')
   })
 
   it('links a document\'s citations under the workspace\'s address, the visible text unchanged', () => {
