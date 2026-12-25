@@ -42,7 +42,7 @@ describe('the PRD check\'s grant on the agents API', { timeout: SYNTH_TIMEOUT_MS
   });
 
   it('holds the attributes the check projects', () => {
-    // (shared/project_writes.py deployment_project_live, which agents_handler.py _require_deployment_prd calls)
+    // (shared/project_writes.py project_live, which agents_handler.py _require_deployment_prd calls)
     const writes = fs.readFileSync(path.join(__dirname, '../../lambda/shared/project_writes.py'), 'utf8');
     expect(writes).toMatch(/^LIVE_PROJECTION: Final = 'pk, sk, #status, #deleting'$/m);
     expect(writes).toContain("ExpressionAttributeNames={'#status': 'status', '#deleting': PROJECT_DELETION_ATTRIBUTE}");

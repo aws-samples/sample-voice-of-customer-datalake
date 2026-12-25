@@ -127,8 +127,8 @@ def _projects_table() -> Any:
 def project_stands(project_id: str, *, workspace: WorkspaceScope | None) -> bool:
     """Whether the scope's project still stands, read again before a link POST's intake (7.564.00) and after a link's
     puts (shared/participants_lists.py ``link_while_project_stands``, 7.558.00): its ``META`` strongly consistent, a
-    tombstone or no row False, a failed read a ServiceError (shared/project_writes.py ``deployment_project_live``'s
-    read, the workspace's ``WS#{ws}#PROJECT#{id}`` in a workspace since 8.00.00: ``project_live``)."""
+    tombstone or no row False, a failed read a ServiceError (shared/project_writes.py ``project_live``'s read, the
+    workspace's ``WS#{ws}#PROJECT#{id}`` in a workspace since 8.00.00)."""
     return project_live(_projects_table(), project_id, workspace=workspace, what='the project')
 
 

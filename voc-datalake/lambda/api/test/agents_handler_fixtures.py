@@ -63,7 +63,7 @@ def engineering_agents(monkeypatch: pytest.MonkeyPatch) -> Generator[AgentsEnv, 
 
 def deployment_projects(env: AgentsEnv, monkeypatch: pytest.MonkeyPatch, *project_ids: str) -> Any:
     """voc-projects on moto, the one a PRD's project is checked in (7.80.00, ``agents_handler._require_deployment_prd``
-    through shared/project_writes.py ``deployment_project_live``), with the deployment's ``PROJECT#{id}`` ``META`` of
+    through shared/project_writes.py ``project_live``), with the deployment's ``PROJECT#{id}`` ``META`` of
     each of ``project_ids``; the table, for a test's own rows."""
     projects = env.resource.create_table(
         TableName='test-projects-agents', BillingMode='PAY_PER_REQUEST',
