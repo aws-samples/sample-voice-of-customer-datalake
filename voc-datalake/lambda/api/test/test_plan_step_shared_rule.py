@@ -1,9 +1,8 @@
 """The stream's copies of the server's rules, held to the server's (LOCKSTEP).
 
 Since 8.00.00 the shared stores are split per workspace on every deployment, so the stream keeps no copy of a
-sharing rule: its leftover module (lambda/stream/src/assistant/session/workspace-sharing.ts, kept until its last
-importers go) reads no workspace row and refuses nothing. Its freeze reader's answers after the move are still the
-server's."""
+sharing rule: its leftover module (lambda/stream/src/assistant/session/workspace-sharing.ts) was deleted in 8.00.00.
+Its freeze reader's answers after the move are still the server's."""
 from __future__ import annotations
 
 import re
@@ -30,11 +29,8 @@ def _text(source: str, name: str) -> str:
                                                                       _ts_constant(source, name)))
 
 
-def test_the_streams_sharing_module_reads_no_workspace_and_refuses_nothing():
-    source = PLAN_STEP_RULE.read_text('utf-8')
-    for gone in ('readWorkspaceRow', 'SLUG_READ_ATTRIBUTES', 'DEPLOYMENT_RESOLVED', 'sharedRefused', 'refusalSentence'):
-        assert gone not in source, gone
-    assert "refusalIn: () => Promise.resolve(undefined)" in source
+def test_the_stream_keeps_no_sharing_module():
+    assert not PLAN_STEP_RULE.exists()
 
 
 def test_the_streams_answer_after_the_move_is_the_servers():
@@ -48,7 +44,7 @@ def test_the_streams_answer_after_the_move_is_the_servers():
 def test_the_streams_malformed_mark_line_is_the_servers_and_said_once_per_container():
     """A malformed mark's log line (7.576.00): the stream says the server's sentence word for word, and both say it
     in one place only, the cache's first record of the move (``FreezeCache.state``; the stream's ``state``), never in
-    a reader's answer (``move_state``; ``moveState``), so each container logs and counts it once. The behaviour is
+    a reader's answer (``move_state``), so each container logs and counts it once. The behaviour is
     pinned on each side by its own test (test_deployment_freeze.py
     ``test_a_malformed_mark_is_not_logged_again_once_recorded``; deployment-freeze.test.ts "logged and counted once per
     container"); this holds the two copies to one sentence and one place."""

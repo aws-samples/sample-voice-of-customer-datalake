@@ -54,8 +54,7 @@ What is alarmed, and from where, comes from CDK as environment variables:
   and, while the freeze stands, the cut-over's mark's or the ``default`` slug's guard's (every workspace's write
   answered 503); outside a migration any count is a fault (a missing grant or ``WORKSPACES_TABLE``). The chat stream
   (Node) counts its failed reads too, in an EMF line of the same metric and namespace under the service
-  ``voc-chat-stream`` (lambda/stream/src/assistant/runtime/deployment-freeze.ts), and the plan-step Lambda (built
-  from the same code) under ``voc-plan-step``; both are among the services.
+  ``voc-chat-stream`` (lambda/stream/src/assistant/runtime/deployment-freeze.ts), which is among the services.
 * ``OPS_ALERTS_INTAKE_QUEUE`` (only with the email inbox, 7.597.00): the intake queue. ONE alarm on its
   ``ApproximateAgeOfOldestMessage`` over one 5-minute period above ``INTAKE_AGE_THRESHOLD_SECONDS``: mail waiting
   past a day, as a consumer that no longer receives (its event source mapping disabled or deleted) leaves it.

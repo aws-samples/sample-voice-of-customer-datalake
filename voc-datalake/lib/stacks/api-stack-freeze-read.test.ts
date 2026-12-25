@@ -238,16 +238,15 @@ describe("M3's freeze read on every refusing API function", () => {
   });
 
   it('alarms on an unreadable freeze over every refusing service, the workspaces API and the stream included', () => {
-    // The stream and the plan step (Node) have no Powertools service: their EMF lines name their own
-    // (deployment-freeze.ts, plan-step/handler.ts), held here; the plan step lives in VocProcessingStack.
+    // The stream (Node) has no Powertools service: its EMF line names its own (deployment-freeze.ts), held here.
     const nodeService = (...file: string[]) => /^const FREEZE_METRIC_SERVICE = '([^']+)';$/m
       .exec(readFileSync(join(__dirname, '..', '..', 'lambda', 'stream', 'src', ...file), 'utf-8'))?.[1];
     const streamService = nodeService('assistant', 'runtime', 'deployment-freeze.ts');
-    expect([streamService, nodeService('plan-step', 'handler.ts')]).toStrictEqual(['voc-chat-stream', 'voc-plan-step']);
+    expect(streamService).toBe('voc-chat-stream');
     // The engineering agents' board and broker (VocProcessingStack; on by default) refuse under the freeze too
     // (engineering/freeze.py): their services, as engineering-bus.ts and engineering-broker.ts name them.
     const services = new Set([...everyRefusingFunction().filter((fn) => !CHAT_STREAM.test(fn.id))
-      .map((fn) => String(fn.env.POWERTOOLS_SERVICE_NAME)), String(streamService), 'voc-plan-step',
+      .map((fn) => String(fn.env.POWERTOOLS_SERVICE_NAME)), String(streamService),
     'voc-engineering-board', 'voc-engineering-broker']);
     const logs = functions.find((fn) => fn.env.POWERTOOLS_SERVICE_NAME === 'voc-logs-api');
     const alarmed = String(logs?.env.OPS_ALERTS_FREEZE_SERVICES ?? '').split(',');
