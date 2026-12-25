@@ -13,10 +13,10 @@
  */
 import i18n from 'i18next'
 import type { ServerWorkspace } from '../api/workspacesApi'
-import { currentWorkspace, useCurrentWorkspace } from './currentWorkspace'
+import { apiErrorCode } from '../lib/errors'
+import { useCurrentWorkspace } from './currentWorkspace'
 import { useServerWorkspace } from './useMyWorkspaces'
 import { isDeploymentMoved } from './workspacesRequired'
-import { DEFAULT_WORKSPACE_SLUG } from './workspacePath'
 
 /** The current workspace and the server's answer about it (`GET /me/workspaces/current`). */
 function useCurrentAnswer() {
@@ -50,12 +50,19 @@ export function useWorkspaceCheckFailed(): boolean {
   return workspace !== null && server.isError
 }
 
-/** The projects' refusal in the reader's language (common.json `workspaces.sharedUntilSwitched`). Once the deployment
- *  has moved into default (`GET /me/workspaces` `deployment_moved`) it points to default instead
- *  (`workspaces.sharedUntilSwitchedMoved`); in a workspace itself slugged `default` yet refused, pointing there would
- *  be a dead end, so it asks an administrator. */
-export function sharedUntilSwitchedText(moved = isDeploymentMoved(),
-  slug: string | undefined = currentWorkspace()?.slug): string {
-  if (moved && slug === DEFAULT_WORKSPACE_SLUG) return i18n.t('workspaces.sharedMovedAskAdministrator', { ns: 'common' })
+/** The server's code for a new project it refuses in a workspace while the projects are the deployment's
+ *  (lambda/shared/project_request_scope.py `PROJECTS_IN_DEPLOYMENT_CODE`, `refuse_project_create_elsewhere`). */
+const PROJECTS_IN_DEPLOYMENT_CODE = 'projects_in_deployment'
+
+/** The projects' refusal in the reader's language, the server's two sentences (project_request_scope.py
+ *  `PROJECTS_IN_DEPLOYMENT`, common.json `workspaces.sharedUntilSwitched`; once the deployment has moved into default,
+ *  `GET /me/workspaces` `deployment_moved`, `PROJECTS_IN_DEPLOYMENT_MOVED`, `workspaces.sharedUntilSwitchedMoved`:
+ *  no workspace makes one until the move is finished). */
+export function sharedUntilSwitchedText(moved = isDeploymentMoved()): string {
   return i18n.t(moved ? 'workspaces.sharedUntilSwitchedMoved' : 'workspaces.sharedUntilSwitched', { ns: 'common' })
+}
+
+/** The projects' refusal when `error` is the server's (its code, never its text), else null. */
+export function projectsRefusalMessage(error: unknown): string | null {
+  return apiErrorCode(error) === PROJECTS_IN_DEPLOYMENT_CODE ? sharedUntilSwitchedText() : null
 }

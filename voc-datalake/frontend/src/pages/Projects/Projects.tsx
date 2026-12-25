@@ -33,7 +33,7 @@ import { viewProjects } from './projectListFilter'
 import type { ProjectListView } from './projectListFilter'
 import type { CreateProjectBody, Project } from '../../api/projectTypes'
 import {
-  sharedUntilSwitchedText, useProjectWriteRefused, useProjectsShared, useWorkspaceCheckFailed,
+  projectsRefusalMessage, sharedUntilSwitchedText, useProjectWriteRefused, useProjectsShared, useWorkspaceCheckFailed,
 } from '../../workspace/sharedUntilSwitched'
 
 interface CreateProjectModalProps {
@@ -176,7 +176,9 @@ export default function Projects() {
   const deploymentShared = useProjectsShared()
   const checkFailed = useWorkspaceCheckFailed()
   const notice = checkFailed ? t('createModal.workspaceCheckFailed') : null
-  const createError = deploymentShared ? sharedUntilSwitchedText() : notice
+  // The server's own refusal of the create too (its code), should it answer one the page did not foresee.
+  const refusedCreate = projectsRefusalMessage(createMutation.error)
+  const createError = deploymentShared ? sharedUntilSwitchedText() : refusedCreate ?? notice
   const handleCreate = () => {
     if (!refused && newProject.name.trim() !== '') {
       createMutation.mutate(newProject)

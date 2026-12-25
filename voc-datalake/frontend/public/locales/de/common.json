@@ -195,9 +195,8 @@
       "viewer": "Lesezugriff"
     },
     "sharedData": "Jeder Arbeitsbereich hat sein eigenes Feedback, eigene Dashboards, eine eigene Marke, eigene gelöste Probleme, Kategorien, Dimensionen, Quellrichtlinien, Assistenten-Unterhaltungen, Erinnerungen, Dokumentenbibliothek und Radar, und die Plugins, die seine Admins einschalten, sammeln Feedback in ihn. Projekte, Personen, Agenten, das Briefing auf der Startseite und die übrigen Einstellungen werden weiterhin von allen Arbeitsbereichen geteilt.",
-    "sharedUntilSwitched": "Projekte gehören der Bereitstellung, bis sie in ihren Standardarbeitsbereich umzieht: Legen Sie dieses Projekt außerhalb eines Arbeitsbereichs oder im Standardarbeitsbereich an.",
-    "sharedUntilSwitchedMoved": "Projekte gehören der Bereitstellung, bis sie in ihren Standardarbeitsbereich umzieht: Legen Sie dieses Projekt im Standardarbeitsbereich an.",
-    "sharedMovedAskAdministrator": "In diesem Arbeitsbereich können erst Projekte angelegt werden, wenn der Umzug der Bereitstellung in den Standardarbeitsbereich abgeschlossen ist: Wenden Sie sich an Ihren Administrator.",
+    "sharedUntilSwitched": "Projekte gehören dieser Bereitstellung, bis sie in ihren Standardarbeitsbereich umzieht: Legen Sie dieses Projekt außerhalb eines Arbeitsbereichs oder im Standardarbeitsbereich an.",
+    "sharedUntilSwitchedMoved": "Die Projekte dieser Bereitstellung ziehen in ihren Standardarbeitsbereich um: Neue Projekte sind möglich, sobald der Umzug abgeschlossen ist. Wenden Sie sich an Ihren Administrator.",
     "movedSettings": "Seit diese Bereitstellung in ihren Standardarbeitsbereich umgezogen ist, gehören diese Einstellungen zum Standardarbeitsbereich.",
     "openInDefault": "Im Standardarbeitsbereich öffnen",
     "moreFailed": "Die nächste Seite konnte nicht geladen werden. Wählen Sie „Mehr anzeigen“, um es erneut zu versuchen.",

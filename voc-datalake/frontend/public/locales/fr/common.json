@@ -198,9 +198,8 @@
       "viewer": "Lecture"
     },
     "sharedData": "Chaque espace de travail a ses propres retours, tableaux de bord, marque, problèmes résolus, catégories, dimensions, politiques des sources, conversations avec l’assistant, mémoire, bibliothèque de documents et Radar, et les plugins qu’activent ses administrateurs y collectent des retours. Les projets, les personnes, les agents, le brief de l’accueil et les autres paramètres restent partagés par tous les espaces de travail.",
-    "sharedUntilSwitched": "Les projets appartiennent au déploiement jusqu’à son déplacement vers son espace de travail par défaut : créez ce projet hors d’un espace de travail ou dans l’espace par défaut.",
-    "sharedUntilSwitchedMoved": "Les projets appartiennent au déploiement jusqu’à son déplacement vers son espace de travail par défaut : créez ce projet dans l’espace par défaut.",
-    "sharedMovedAskAdministrator": "Aucun projet ne peut être créé dans cet espace de travail tant que le déplacement du déploiement vers l’espace de travail par défaut n’est pas terminé : demandez à votre administrateur.",
+    "sharedUntilSwitched": "Les projets appartiennent à ce déploiement jusqu’à son déplacement vers son espace de travail par défaut : créez ce projet hors d’un espace de travail ou dans l’espace de travail par défaut.",
+    "sharedUntilSwitchedMoved": "Les projets de ce déploiement sont en cours de déplacement vers son espace de travail par défaut : de nouveaux projets pourront être créés une fois le déplacement terminé. Demandez à votre administrateur.",
     "movedSettings": "Depuis le déplacement de ce déploiement dans son espace de travail par défaut, ces paramètres sont ceux de l’espace de travail par défaut.",
     "openInDefault": "Les ouvrir dans l’espace de travail par défaut",
     "moreFailed": "La page suivante n’a pas pu être chargée. Choisissez Afficher plus pour réessayer.",

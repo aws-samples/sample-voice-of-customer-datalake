@@ -198,9 +198,8 @@
       "viewer": "Leitura"
     },
     "sharedData": "Cada espaço de trabalho tem seus próprios feedbacks, painéis, marca, problemas resolvidos, categorias, dimensões, políticas de fontes, conversas com o assistente, memória, biblioteca de documentos e Radar, e os plug-ins que seus administradores ativam coletam feedback para ele. Projetos, pessoas, agentes, o resumo da página inicial e as demais configurações continuam compartilhados por todos os espaços de trabalho.",
-    "sharedUntilSwitched": "Os projetos pertencem à implantação até que ela seja movida para o seu espaço de trabalho padrão: crie este projeto fora de um espaço de trabalho ou no padrão.",
-    "sharedUntilSwitchedMoved": "Os projetos pertencem à implantação até que ela seja movida para o seu espaço de trabalho padrão: crie este projeto no padrão.",
-    "sharedMovedAskAdministrator": "Não é possível criar projetos neste espaço de trabalho até que a mudança da implantação para o espaço de trabalho padrão termine: fale com o seu administrador.",
+    "sharedUntilSwitched": "Os projetos são desta implantação até que ela seja movida para o seu espaço de trabalho padrão: crie este projeto fora de um espaço de trabalho ou no espaço de trabalho padrão.",
+    "sharedUntilSwitchedMoved": "Os projetos desta implantação estão sendo movidos para o seu espaço de trabalho padrão: novos projetos poderão ser criados quando a mudança terminar. Fale com o seu administrador.",
     "movedSettings": "Desde que esta implantação foi movida para o seu espaço de trabalho padrão, estas configurações são as do espaço de trabalho padrão.",
     "openInDefault": "Abri-las no espaço de trabalho padrão",
     "moreFailed": "Não foi possível carregar a próxima página. Escolha Mostrar mais para tentar novamente.",
