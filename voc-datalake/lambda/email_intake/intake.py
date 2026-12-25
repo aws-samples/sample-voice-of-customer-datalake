@@ -25,7 +25,8 @@ from __future__ import annotations
 
 import hashlib
 import json
-from collections.abc import Sequence
+from collections.abc import Generator, Sequence
+from contextlib import contextmanager
 from dataclasses import dataclass, field, replace
 from email.message import EmailMessage
 from email.utils import parseaddr
@@ -36,6 +37,7 @@ from botocore.exceptions import BotoCoreError, ClientError
 from email_intake import compose, guards, mime, model_calls, text_cleanup
 from email_intake.raw_keep import FILTERED_REASONS, keep_raw
 from email_intake.state import IntakeState
+from shared import usage_meter
 from shared.converse import BedrockThrottlingError
 from shared.email_intake_keys import DOMAIN_BUCKET_PREFIX
 from shared.email_intake_settings import ALIASES
@@ -225,10 +227,29 @@ def _spend(ctx: IntakeContext) -> None:
         raise BudgetSpentError
 
 
+@contextmanager
+def _model_scope(ctx: IntakeContext) -> Generator[None]:
+    """A workspace's email (E2; the deployment's once moved, default's): its model calls are attributed to that
+    workspace inside the block, so they run its own AI-model picks (shared/model_config.py ``settings_workspace``) and
+    are counted to it (shared/usage_meter.py); the deployment's email runs as before, unattributed."""
+    workspace = ctx.state.workspace
+    if workspace is None:
+        yield
+        return
+    with usage_meter.attributed(workspace.ws):
+        yield
+
+
 def _gated_out(ctx: IntakeContext, text: str) -> bool:
     """True when a reply's new text adds nothing (``no_new_info``)."""
     if model_calls.is_trivial_reply(text):
         return True
+    with _model_scope(ctx):
+        return _relevance_gated_out(ctx, text)
+
+
+def _relevance_gated_out(ctx: IntakeContext, text: str) -> bool:
+    """The model's half of ``_gated_out``, in the email's scope."""
     if not model_calls.relevance_runs():  # (the model check refuses the gate: kept as feedback, no budget spent)
         logger.warning('Relevance gate refused by the model check; keeping the reply')
         return False
@@ -247,7 +268,8 @@ def _summaries(ctx: IntakeContext, subject: str, attachments: list[mime.Attachme
     if not readable:
         return {}
     _spend(ctx)  # (ingestion: the summaries' call walks the data path's order, its counts its own)
-    return model_calls.summarise_attachments(ctx.bedrock, subject, readable)
+    with _model_scope(ctx):
+        return model_calls.summarise_attachments(ctx.bedrock, subject, readable)
 
 
 def _queue(ctx: IntakeContext, message: dict[str, Any]) -> bool:

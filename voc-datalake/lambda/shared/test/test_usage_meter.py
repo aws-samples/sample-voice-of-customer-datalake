@@ -57,6 +57,9 @@ ATTRIBUTING_FUNCTIONS = {
     ('design_capture/logo_job.py', 'run_logo_render'),
     # 7.514.00: a workspace's public board page, the workspace its slug's guard routes to (no membership).
     ('shared/request_workspace.py', 'board_page_workspace'),
+    # 8.00.00: a workspace's email (its inbox's, or the deployment's once moved into default): the relevance gate's
+    # and the attachments' model calls, for that block only (``attributed``).
+    ('email_intake/intake.py', '_model_scope'),
 }
 
 
