@@ -230,18 +230,16 @@ def test_a_workspace_project_deleted_during_the_model_calls_ends_not_writable_an
     assert stores.sweep.call_count == (1 if avatars else 2)
 
 
-# ── The feedback boards' requests: the deployment's table, never read in a workspace ──────────────────────────────
+# ── The feedback boards' requests: the scope's own boards (8.00.00) ──────────────────────────────────────────────
 
-def test_a_workspaces_generation_never_reads_the_boards_even_when_asked():
-    """The route refuses the flag in a workspace (api/test/test_persona_research_routes_workspace.py); a job that
-    carries it anyway is generated without the requests."""
-    with _stores() as stores, board_requests(read=False) as loader:
+def test_a_workspaces_generation_reads_that_workspaces_boards_when_asked():
+    """8.00.00: a workspace's boards are its own: asked, its generation reads that workspace's requests (the loader in
+    its scope, never the deployment's) and records the ones that reached the model."""
+    with _stores() as stores, board_requests(read=True) as loader:
         result = _generate(WS, include_feature_requests=True)
-        saved = stores.personas(WS)
-    loader.assert_not_called()
-    assert 'FR:' not in '\n'.join(stores.model.prompts(PERSONA_STEP))
-    assert (result['metadata']['feature_requests_used'], [row.get('input_feature_request_ids') for row in
-                                                          saved.values()]) == (0, [None, None])
+    assert loader.call_args.kwargs['workspace'].ws == WS
+    assert BOARD_REQUEST_LINE in '\n'.join(stores.model.prompts(PERSONA_STEP))
+    assert result['metadata']['feature_requests_used'] == 1
 
 
 def test_the_deployments_generation_reads_the_boards_as_before():

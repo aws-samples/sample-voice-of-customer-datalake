@@ -8,7 +8,7 @@
  */
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
-import { citationsOpen, featureRequestHref } from './featureRequestCitations'
+import { featureRequestHref } from './featureRequestCitations'
 
 /** The count text, inline in the corpus line. */
 export function FeatureRequestCount({ count, withReviews }: Readonly<{ count: number; withReviews: boolean }>) {
@@ -38,15 +38,11 @@ export function FeatureRequestToggle({ count, open, listId, onToggle }: Readonly
 export function FeatureRequestList({ ids, open, listId }: Readonly<{ ids: readonly string[]; open: boolean; listId: string }>) {
   const { t } = useTranslation('projectDetail')
   if (!open || ids.length === 0) return null
-  // In a workspace the ids, unlinked (citationsOpen: they are the deployment's requests, which no page there opens yet).
-  const linked = citationsOpen()
   return (
     <ul id={listId} className="flex flex-wrap gap-x-3 gap-y-1 mt-1 text-xs">
       {ids.map((id) => (
         <li key={id}>
-          {linked
-            ? <Link className="link font-mono" to={featureRequestHref(id)}>{t('corpus.featureRequestLink', { id })}</Link>
-            : <span className="font-mono text-muted">{t('corpus.featureRequestLink', { id })}</span>}
+          <Link className="link font-mono" to={featureRequestHref(id)}>{t('corpus.featureRequestLink', { id })}</Link>
         </li>
       ))}
     </ul>

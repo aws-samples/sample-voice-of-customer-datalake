@@ -146,13 +146,13 @@ def test_a_workspace_runs_state_hands_its_step_the_runs_workspace(step, lambda_c
 WITH_REQUESTS: Final = {**CONFIG, 'include_feature_requests': True}
 
 
-def test_a_workspaces_research_never_reads_the_boards_even_when_asked(lambda_context):
-    """The route refuses the flag in a workspace (api/test/test_persona_research_routes_workspace.py); a run that
-    carries it anyway researches without the requests."""
-    with _stores(), board_requests(read=False) as loader:
+def test_a_workspaces_research_reads_that_workspaces_boards_when_asked(lambda_context):
+    """8.00.00: a workspace's boards are its own: asked, its research reads that workspace's requests (the loader in its
+    scope, never the deployment's) and records them on the derivation."""
+    with _stores(), board_requests(read=True) as loader:
         result = _state('initialize', WS, lambda_context, research_config=dict(WITH_REQUESTS))
-    loader.assert_not_called()
-    assert 'input_feature_request_ids' not in result['derivation']
+    assert loader.call_args.kwargs['workspace'].ws == WS
+    assert result['derivation']['input_feature_request_ids'] == [BOARD_REQUEST['request_id']]
 
 
 def test_the_deployments_research_reads_the_boards_as_before(lambda_context):

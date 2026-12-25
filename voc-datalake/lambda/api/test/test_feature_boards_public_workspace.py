@@ -290,14 +290,15 @@ def test_the_sign_up_triggers_guard_read_is_the_public_pages():
     assert board_triggers.PLATFORM_SLUGS == workspace_ids.PLATFORM_SLUGS
 
 
-def test_promote_refuses_the_public_header_as_it_refuses_the_member_one(call):
-    """Promote still acts only on the deployment's requests: the public header is its 400 (the one a member header to
-    default gets), never the deployment's run, for the deployment's admin too."""
-    from shared.feature_boards_access import NOT_IN_WORKSPACE_YET
+def test_promote_refuses_the_public_header(call):
+    """Promote is a board admin's, which no visitor of a public page is: an app-pool caller naming the public header
+    reads the board's one 404 there (``_page_scope``), never a run in the workspace or the deployment, the
+    deployment's admin too."""
+    from shared.feature_boards_store import BOARD_NOT_FOUND
 
     status, body = call('POST', f"/feature-requests/{A_IDS['request_id']}/promote", headers=_in('acme'),
                         body={'project_id': 'proj_1'}, caller=APP_ADA)
-    assert (status, body['error']) == (400, NOT_IN_WORKSPACE_YET)
+    assert (status, body['error']) == (404, BOARD_NOT_FOUND)
 
 
 def test_a_visitors_read_never_seeds_a_workspaces_boards(call):

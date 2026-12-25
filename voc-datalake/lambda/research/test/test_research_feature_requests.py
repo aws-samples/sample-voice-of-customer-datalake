@@ -32,7 +32,7 @@ def test_requests_reach_the_stashed_block_and_the_derivation(scratch_s3):
     assert '[FR:fr_00000000000000bb] Family seating' in stashed
     assert stashed.index('### Review ') < stashed.index('<feature_requests>')
     assert result['derivation']['input_feature_request_ids'] == ['fr_00000000000000bb']
-    assert load.call_args.kwargs == {'board_ids': ['brd_sales'], 'days': 30, 'limit': 200}
+    assert load.call_args.kwargs == {'board_ids': ['brd_sales'], 'days': 30, 'limit': 200, 'workspace': None}
 
 
 @pytest.mark.usefixtures('mock_tables', 'mock_job_status')

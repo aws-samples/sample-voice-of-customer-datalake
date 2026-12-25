@@ -1238,7 +1238,6 @@ def _start_persona_generation(project_id: str, body: dict) -> dict:
         **feature_request_context.evidence_options(body),
     }
     workspace = _request_scope().workspace
-    _refuse_board_requests_in_a_workspace(filters, workspace=workspace)
     # 400 before any job row or invoke when nothing matches (F1): the job
     # would only fail with this same message after the caller had moved on.
     job_id = _started_job(
@@ -1251,14 +1250,6 @@ def _start_persona_generation(project_id: str, body: dict) -> dict:
         'filters': filters
     }))
     return {'success': True, 'job_id': job_id, 'status': 'running', 'message': 'Persona generation started.'}
-
-
-def _refuse_board_requests_in_a_workspace(config: dict, *, workspace: WorkspaceScope | None) -> None:
-    """A persona generation's or research's 400 before any job when, in a workspace, its body asks for the feedback
-    boards' requests: their one table (voc-feature-requests) is the deployment's, with no workspace path yet (the
-    workers skip them there too, shared/feature_request_context.py ``config_context``)."""
-    if workspace is not None and feature_request_context.wants_feature_requests(config):
-        raise ValidationError(feature_request_context.EVIDENCE_NOT_IN_WORKSPACE_MESSAGE)
 
 
 # ============================================
@@ -1312,7 +1303,6 @@ def api_run_research(project_id: str):
     }
     state_machine_arn = os.environ.get('RESEARCH_STATE_MACHINE_ARN', '')
     workspace = _request_scope().workspace
-    _refuse_board_requests_in_a_workspace(research_config, workspace=workspace)
     # The methodology is read before anything starts: a failed read is a 500 with no job and no paid run.
     # Research reads personas only when some are selected: say so when it runs without.
     assessment = methodology.assess('research', _methodology_items(project_id, workspace=workspace),
@@ -1473,11 +1463,6 @@ def api_generate_document(project_id: str):
     # than as the default, and a null crashes it on `.upper()` after the job row
     # already exists.
     options = feature_request_context.document_options(body)
-    # The feedback boards' requests live in the deployment's one table (no workspace path yet): a workspace's
-    # document cannot read them, so asking is a 400 before any job (the generator skips them there too).
-    if _request_scope().workspace is not None and \
-            options['data_sources'][feature_request_context.DATA_SOURCE_KEY] is True:
-        raise ValidationError(feature_request_context.NOT_IN_WORKSPACE_MESSAGE)
     # Feedback ON unless the body says false (M1): a headless POST that names no
     # data sources still grounds the document in customer evidence.
     options['data_sources'] = methodology.data_sources_with_defaults(options['data_sources'])

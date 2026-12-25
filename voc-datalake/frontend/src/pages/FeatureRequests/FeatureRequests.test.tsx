@@ -4,7 +4,7 @@
  * `?request=<id>` link opening that request on its board.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, screen, waitFor, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { renderWithQueryClient } from '@test/query-client'
@@ -130,30 +130,16 @@ describe('admin-only controls', () => {
     expect(screen.getByRole('link', { name: 'Configure boards' })).toBeInTheDocument()
   }
 
-  it('in a workspace give its board admin Edit and the gear only when Administration admits them too', async () => {
-    // (7.455.00: the server's board admin there is the workspace's admin; Administration's route still asks the
-    // deployment's admins group, so one without the other would meet a dead end)
-    setCurrentWorkspace(ACME)
-    try {
-      auth.deploymentAdmin = false
-      renderPage(ADMIN)
-      const service = await card('brd_service')
-      expect(service.queryByRole('link', { name: 'Edit Customer service issues' })).not.toBeInTheDocument()
-      expect(screen.queryByRole('link', { name: 'Configure boards' })).not.toBeInTheDocument()
-      cleanup()
-      auth.deploymentAdmin = true
-      await expectBoardAdminControls()
-    } finally {
-      setCurrentWorkspace(null)
-      auth.deploymentAdmin = true
-    }
-  })
-
-  it('outside a workspace give the board admin Edit and the gear whatever the group check says, as before', async () => {
+  it.each([
+    ['in a workspace, to its admin who is not in the deployment\'s admins group (8.00.00)', ACME],
+    ['outside a workspace, whatever the group check says, as before', null],
+  ] as const)('give the server\'s board admin Edit and the gear %s', async (_where, workspace) => {
+    setCurrentWorkspace(workspace)
     auth.deploymentAdmin = false
     try {
       await expectBoardAdminControls()
     } finally {
+      setCurrentWorkspace(null)
       auth.deploymentAdmin = true
     }
   })

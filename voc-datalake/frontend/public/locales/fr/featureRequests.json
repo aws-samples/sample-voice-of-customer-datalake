@@ -135,8 +135,6 @@
     "deleteMessage": "« {{title}} » et tous ses soutiens sont supprimés pour tout le monde."
   },
   "promote": {
-    "notInWorkspace": "« Promouvoir en projet » n'est pas encore disponible dans un espace de travail : cela ne lit que les demandes des tableaux du déploiement.",
-    "notOpenAfterMove": "Depuis le déplacement de ce déploiement dans son espace de travail par défaut, « Promouvoir en projet » n'est pas encore disponible dans un espace de travail : cela reviendra dans une version ultérieure.",
     "title": "Promouvoir en projet",
     "hint": "Chaque soutien et contact client rejoint une liste de participants liée au projet, pour leur demander un avis par e-mail.",
     "project": "Projet",

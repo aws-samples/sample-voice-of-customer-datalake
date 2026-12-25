@@ -184,7 +184,7 @@
   "errors": {
     "generic": "Algo deu errado. Tente novamente.",
     "forbidden": "Você não tem permissão para fazer isso.",
-    "adminOnly": "Os participantes são compartilhados em toda a implantação, por isso apenas um administrador pode ver pessoas, listas e pedidos.",
+    "adminOnly": "Apenas um administrador pode ver pessoas, listas e pedidos (em um espaço de trabalho, seus administradores).",
     "notFound": "Isso não existe mais.",
     "conflict": "Já existe alguém com este e-mail.",
     "throttled": "Muitas solicitações. Aguarde um momento e tente novamente.",

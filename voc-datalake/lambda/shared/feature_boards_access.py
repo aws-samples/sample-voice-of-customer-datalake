@@ -13,10 +13,12 @@ A board the caller may not use is INVISIBLE: every board and request route answe
 company domains at most once, and only when a board-pool caller meets a ``company`` board.
 
 **In a workspace** (``scope_in``: the request's ``X-Workspace-Id``, resolved first by the route, shared/
-request_workspace.py ``request_workspace``, fresh for a write; no platform-admin entry): the caller is its member (any other answers the
-one 404), the boards and requests are the workspace's own (the stores' ``workspace=``), and a board admin is an
-app-pool member whose role there is ``admin``, never the deployment's ``admins`` group. A request that names no
-workspace is the deployment's, as before.
+request_workspace.py ``request_workspace``, fresh for a write; a platform admin enters it, live-checked and audited,
+8.00.00): the caller is its member or an entered platform admin (any other answers the one 404), the boards and
+requests are the workspace's own (the stores' ``workspace=``), and a board admin is an app-pool caller who acts there
+as ``admin`` (a member admin or an entered platform admin), never the deployment's ``admins`` group. Promote acts in
+the board's workspace too (8.00.00): its participants list, people and project link are that workspace's
+(shared/feature_requests_promote.py). A request that names no workspace is the deployment's, as before.
 
 **A workspace's public board page** (``scope_in``, 7.514.00) names its workspace by slug in
 ``X-Board-Workspace``, for its board-pool visitors, who are never its members: the platform's slug guard gives the
@@ -56,12 +58,10 @@ from shared.feature_requests_store import REQUEST_NOT_FOUND, board_id_of, list_r
 from shared.http_cache import request_header
 from shared.ingest_tables import scoped_calls
 from shared.participants_settings import load_settings
-from shared.project_request_scope import NOT_PER_WORKSPACE_YET_CODE
 from shared.request_workspace import (
     BOARD_WORKSPACE_HEADER,
     board_page_workspace,
     names_a_board_page,
-    names_a_workspace,
     request_workspace,
 )
 from shared.workspace import WorkspaceContext, is_workspace_admin
@@ -76,12 +76,6 @@ FAILED_WORKSPACE: Final = 'Failed to open the boards'
 #: added later until it opts in by name).
 NOT_ON_PUBLIC_BOARD: Final = "This isn't available from a workspace's public board."
 NOT_ON_PUBLIC_BOARD_CODE: Final = 'not_on_public_board'
-#: The 400 of Promote, the one boards route still the deployment's only (B2b-4): it writes the deployment's
-#: participants, so in any workspace (default too) it is refused, never run on the deployment's people under the
-#: workspace's name (the insights and the search act in a workspace since 7.492.00, the enrich since 7.493.00).
-NOT_IN_WORKSPACE_YET: Final = ("Promote isn't available in a workspace yet: it acts only on the deployment's "
-                               "requests and participants.")
-
 
 def board_access(board: Mapping[str, Any], viewer: BoardViewer, company_domains: Iterable[str] = ()) -> str | None:
     """``'admin'``, ``'member'`` (sees and posts) or None (the board is invisible to ``viewer``)."""
@@ -100,10 +94,13 @@ class BoardScope:
 
     def __init__(self, viewer: BoardViewer, table: Any, participants: Callable[[], Any],
                  company_domains: Callable[[], list[str]], workspace: WorkspaceScope | None = None, *,
-                 seeds: bool = True, workspace_slug: str = '') -> None:
+                 seeds: bool = True, workspace_slug: str = '', context: WorkspaceContext | None = None) -> None:
         self.viewer = viewer
         self.table = table
         self.workspace = workspace
+        #: The membership the route resolved (None outside a workspace and on a public board page): the project gate's
+        #: in a workspace (Promote's project, shared/workspace.py ``membership_of``).
+        self.context = context
         #: The workspace's slug, its boards' public address ``/board/{slug}/{board slug}`` (``share_base``): the
         #: member path's resolved context's, or the public page's own header; '' for the deployment's.
         self.workspace_slug = workspace_slug
@@ -173,11 +170,13 @@ def _company_domains(workspace: WorkspaceScope | None) -> list[str]:
 
 
 def scope_for(viewer: BoardViewer, workspace: WorkspaceScope | None = None, *, seeds: bool = True,
-              workspace_slug: str = '') -> BoardScope:
+              workspace_slug: str = '', context: WorkspaceContext | None = None) -> BoardScope:
     """The scope of one API call (the engagement Lambda's tables), in ``workspace`` (the deployment's when None, its
-    slug ``workspace_slug``); ``seeds=False``: its reads never seed the Sales board."""
+    slug ``workspace_slug``, the resolved membership ``context``); ``seeds=False``: its reads never seed the Sales
+    board."""
     return BoardScope(viewer, engagement_config.feature_requests_table(), engagement_config.participants_table,
-                      partial(_company_domains, workspace), workspace, seeds=seeds, workspace_slug=workspace_slug)
+                      partial(_company_domains, workspace), workspace, seeds=seeds, workspace_slug=workspace_slug,
+                      context=context)
 
 
 def _page_scope(event: Mapping[str, Any], viewer: BoardViewer, context: WorkspaceContext | None, *,
@@ -209,10 +208,10 @@ def _page_scope(event: Mapping[str, Any], viewer: BoardViewer, context: Workspac
 def scope_in(event: Mapping[str, Any], context: WorkspaceContext | None, *, public_read: bool = False,
              public_write: bool = False) -> BoardScope:
     """The scope of one board route in the workspace its route resolved FIRST (``context``: ``request_board_scope``
-    below, shared/request_workspace.py ``request_workspace`` with ``FAILED_WORKSPACE``, fresh for a write, no
-    platform-admin entry; None for a request that names none), then the caller (403 for an unknown pool or an
-    unverified email); in a workspace a board admin is an app-pool member who is its admin (shared/workspace.py
-    ``is_workspace_admin``). Each admin route checks ``scope.viewer.is_admin`` (``require_board_scope_admin``).
+    below, shared/request_workspace.py ``request_workspace`` with ``FAILED_WORKSPACE``, fresh for a write, a platform
+    admin's entry included; None for a request that names none), then the caller (403 for an unknown pool or an
+    unverified email); in a workspace a board admin is an app-pool caller who acts there as its admin
+    (shared/workspace.py ``is_workspace_admin``: a member admin or an entered platform admin). Each admin route checks ``scope.viewer.is_admin`` (``require_board_scope_admin``).
     A request from a workspace's public board page (``X-Board-Workspace``, 7.514.00) is that workspace's, through its
     slug and with no membership, for a board-pool caller alone (``_page_scope``), and only for a route that says it is
     a public read (``public_read``) or a visitor's write (``public_write``): default deny."""
@@ -221,16 +220,18 @@ def scope_in(event: Mapping[str, Any], context: WorkspaceContext | None, *, publ
         return _page_scope(event, viewer, context, public_read=public_read, public_write=public_write)
     if context is not None:
         viewer = replace(viewer, is_admin=viewer.pool == POOL_APP and is_workspace_admin(context))
-    return scope_for(viewer, optional_scope(context), workspace_slug='' if context is None else context.slug)
+    return scope_for(viewer, optional_scope(context), workspace_slug='' if context is None else context.slug,
+                     context=context)
 
 
 def request_board_scope(event: dict[str, Any], *, write: bool = False, public_read: bool = False,
                         public_write: bool = False) -> BoardScope:
     """A board route's scope: the request's workspace resolved FIRST (``request_workspace`` with ``FAILED_WORKSPACE``:
-    a non-member the one 404, fresh for a write, no platform-admin entry), then ``scope_in``. Every board and request
+    a non-member the one 404, fresh for a write; a platform admin enters, live-checked and audited, as on every
+    workspace route since 8.00.00, so they act there as its admin), then ``scope_in``. Every board and request
     route calls it (or ``require_board_scope_admin``) by this name, a resolver of
     lambda/api/test/test_cross_workspace_routes.py."""
-    context = request_workspace(event, FAILED_WORKSPACE, fresh=write, elevate=False)
+    context = request_workspace(event, FAILED_WORKSPACE, fresh=write)
     return scope_in(event, context, public_read=public_read, public_write=public_write)
 
 
@@ -260,14 +261,3 @@ def share_base(scope: BoardScope) -> str:
     if not frontend or (scope.workspace is not None and scope.workspace_slug in {'', _SIGN_IN_SEGMENT}):
         return ''
     return f'{frontend}/board' if scope.workspace is None else f'{frontend}/board/{scope.workspace_slug}'
-
-
-def refuse_in_workspace(event: Mapping[str, Any]) -> None:
-    """400 ``NOT_IN_WORKSPACE_YET`` when the request names any workspace (default included), for the one route still
-    the deployment's only: Promote (B2b-4; the insights and the search act in a workspace since 7.492.00, the enrich
-    since 7.493.00). Called first in it. The header alone decides, unresolved: every caller who names one, member or
-    not, reads the same 400, which says nothing of the workspace, and the route stays pending in the cross-workspace
-    suite (it resolves none) until B2b-4 moves it. A public board page's ``X-Board-Workspace`` names one too
-    (7.514.00), so it gets the same 400, never the deployment's Promote."""
-    if names_a_workspace(event) or names_a_board_page(event):
-        raise ValidationError(NOT_IN_WORKSPACE_YET, code=NOT_PER_WORKSPACE_YET_CODE)

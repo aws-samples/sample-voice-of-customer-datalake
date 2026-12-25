@@ -15,7 +15,7 @@ CASES_TO_WRITE: dict[tuple[str, str], str] = {
 }
 
 #: Still the deployment's with the seam on: outside a workspace they act on the deployment's own rows, and inside one
-#: they are refused by name (409 not_per_workspace_yet; Promote's 400 shared_in_every_workspace), by their own
+#: they are refused by name (409 not_per_workspace_yet), by their own
 #: handlers, after resolving the workspace only to refuse (the scan does not count them as resolving:
 #: cross_workspace_closure.py REFUSALS_ONLY). Held by test_cross_workspace_switch_on_reasons.py: naming B answers the
 #: one 404, as a made-up workspace, inside A the refusal with its code, nothing changes.
@@ -110,7 +110,6 @@ NOT_YET_SWITCHED: dict[tuple[str, str], str] = {
     ('agents_handler.py', 'PUT /agents/engineering/connections/<connection_id>'): 'the engineering agents (3g3-c): 409 not_per_workspace_yet in a workspace',
     ('agents_handler.py', 'PUT /agents/engineering/connections/<connection_id>/issues'): 'the engineering agents (3g3-c): 409 not_per_workspace_yet in a workspace',
     ('agents_handler.py', 'PUT /agents/engineering/connections/<connection_id>/upstream'): 'the engineering agents (3g3-c): 409 not_per_workspace_yet in a workspace',
-    ('feature_requests_routes.py', 'POST /feature-requests/<request_id>/promote'): 'Promote writes the shared participants (B2b): 400 shared_in_every_workspace in a workspace',
 }
 
 #: Deployment-wide on purpose, or routed by a row rather than the header, with the seam on: they act on the store

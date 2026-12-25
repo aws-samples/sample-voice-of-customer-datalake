@@ -22,8 +22,6 @@ import type { FeatureBoard } from '../../api/featureBoardsSchema'
 import { adminPath } from '../Settings/adminPaths'
 import { APP_BOARDS_PATH } from './boardPaths'
 import { pageHref } from '../../workspace/workspacePath'
-import { useCurrentWorkspace } from '../../workspace/currentWorkspace'
-import { useIsAdmin } from '../../store/authStore'
 
 export interface BoardHost {
   readonly api: FeatureRequestsApi
@@ -87,16 +85,12 @@ function isAppAdmin(viewer: BoardViewer | undefined): boolean {
 }
 
 /**
- * Whether the board admin controls show: `isAppAdmin`, and inside a workspace also the deployment's `admins` group.
- * The server makes a workspace's own admin its boards' admin (7.455.00), but those controls lead into Administration
- * (the gear, a card's Edit), whose route is still the deployment's admins' (AdminRoute): someone with one and not the
- * other would meet a dead end or a 403 there, so they show only to someone with both until the boards' administration
- * follows the workspace's role. Outside a workspace the two are one rule, as before.
+ * Whether the board admin controls show: the server's own answer, `viewer.is_admin` from an app session (8.00.00).
+ * Inside a workspace the server makes its admin, and a platform admin who entered it, its boards' admin
+ * (lambda/shared/feature_boards_access.py `scope_in`); outside one the deployment's `admins` group, as before.
  */
 export function useConfiguresBoards(viewer: BoardViewer | undefined): boolean {
-  const inWorkspace = useCurrentWorkspace() !== null
-  const deploymentAdmin = useIsAdmin()
-  return isAppAdmin(viewer) && (!inWorkspace || deploymentAdmin)
+  return isAppAdmin(viewer)
 }
 
 /**

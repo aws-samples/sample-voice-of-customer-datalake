@@ -24,7 +24,7 @@ def test_requests_follow_the_reviews_and_reach_the_derivation():
     assert gathered.feedback_context.startswith('REVIEWS')
     assert '[FR:fr_00000000000000cc] Meal preorder' in gathered.feedback_context
     assert gathered.feature_request_ids == ('fr_00000000000000cc',)
-    assert load.call_args.kwargs == {'board_ids': ['brd_sales'], 'days': 14, 'limit': 200}
+    assert load.call_args.kwargs == {'board_ids': ['brd_sales'], 'days': 14, 'limit': 200, 'workspace': None}
     derivation = handler._derivation(gathered, False, Grounding())
     assert derivation['input_feature_request_ids'] == ['fr_00000000000000cc']
     assert derivation['feedback_count'] == 1

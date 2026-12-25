@@ -334,17 +334,17 @@ def test_a_prd_through_the_state_machine_names_the_workspace_in_its_input(world,
 
 #: A PRD / PR-FAQ body asking for the feedback boards' requests (``data_sources.feature_requests``).
 WITH_REQUESTS: Final = {**ROUTES['prd'].body, 'data_sources': {'feature_requests': True}}
-NO_BOARDS: Final = ("Feedback board requests aren't available in workspaces yet: leave data_sources.feature_requests "
-                    'off.')
 
 
 @pytest.mark.parametrize('doc_type', ['prd', 'prfaq'])
-def test_a_workspace_document_asking_for_board_requests_is_refused_and_nothing_starts(world, doc_type):
-    """The boards' one table is the deployment's (shared/feature_boards_store.py has no workspace path): a 400 that
-    says what to do, before any job row or event."""
-    with nothing_changes(world):
-        answer = world('POST', f'/projects/{P_A}/document', ED, ws=WS_A, body={**WITH_REQUESTS, 'doc_type': doc_type})
-    assert (answer[0], answer[1].get('error')) == (400, NO_BOARDS)
+def test_a_workspace_document_asking_for_board_requests_starts_in_that_workspace(world, doc_type):
+    """8.00.00: a workspace's boards are its own, so its PRD / PR-FAQ may ask for their requests: the job is the
+    workspace's and carries the flag (the generator reads that workspace's boards only)."""
+    status, answer = world('POST', f'/projects/{P_A}/document', ED, ws=WS_A, body={**WITH_REQUESTS, 'doc_type': doc_type})
+    assert status == 200
+    [(_, event)] = [entry.args for entry in world.invoke.call_args_list]
+    assert (event.get('workspace_id'), event['doc_config']['data_sources']['feature_requests']) == (WS_A, True)
+    assert world.jobs.get_item(Key={'pk': SCOPES['A'][0], 'sk': f'JOB#{answer["job_id"]}'}).get('Item')
 
 
 def test_a_workspace_document_with_board_requests_off_starts(world):

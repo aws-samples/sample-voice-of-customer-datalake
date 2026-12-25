@@ -15,7 +15,6 @@ import { Contact, List, Lock, Mail, Send } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import Notice from '../../components/Notice/Notice'
 import { PageTitle } from '../../components/PageTitle/PageTitle'
-import { useIsAdmin } from '../../store/authStore'
 import { useConfigStore } from '../../store/configStore'
 import AskComposer from './AskComposer'
 import AsksList from './AsksList'
@@ -24,7 +23,7 @@ import PeopleTab from './PeopleTab'
 import { useTabPath } from '../../utils/tabPaths'
 import { PARTICIPANTS_PAGE, PARTICIPANT_TABS } from './participantsPaths'
 import type { ParticipantTab } from './participantsPaths'
-import DeploymentDataNotice from '../../workspace/DeploymentDataNotice'
+import { useManagesParticipants } from './useManagesParticipants'
 
 const TAB_ICONS: Readonly<Record<ParticipantTab, LucideIcon>> = { lists: List, people: Contact, asks: Mail }
 
@@ -45,8 +44,9 @@ function TabContent({ tab }: Readonly<{ tab: ParticipantTab }>) {
   }
 }
 
-/** A non-administrator's page (the owner's privacy fix, 12-02): the deployment's participants are an administrator's
- * to read, so the page says so, with no tab, list, search or composer that could only be refused. */
+/** A non-administrator's page (the owner's privacy fix, 12-02): the participants are the scope's administrators' to
+ * read (a workspace's admins in one, 8.00.00), so the page says so, with no tab, list, search or composer that could
+ * only be refused. */
 function AdminOnly() {
   const { t } = useTranslation('participants')
   return (
@@ -58,7 +58,7 @@ function AdminOnly() {
 }
 
 export default function Participants() {
-  return useIsAdmin() ? <ParticipantsPage /> : <AdminOnly />
+  return useManagesParticipants() ? <ParticipantsPage /> : <AdminOnly />
 }
 
 function ParticipantsPage() {
@@ -78,7 +78,6 @@ function ParticipantsPage() {
           </button>
         ) : null}
       </div>
-      <DeploymentDataNotice />
 
       <IconTabs tabs={PARTICIPANT_TABS} active={tab} icons={TAB_ICONS} label={t('page.title')}
         labelOf={(id) => <TabLabel tab={id} />} onSelect={setTab} />

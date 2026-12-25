@@ -10,7 +10,6 @@
  */
 import { apiErrorStatus } from '../../api/apiErrorStatus'
 import { serverReason } from '../../lib/errors'
-import { sharedUntilSwitchedMessage } from '../../workspace/sharedUntilSwitched'
 
 type Translate = (key: string) => string
 
@@ -43,6 +42,5 @@ function statusSentence(status: number | null, t: Translate): string {
 }
 
 export function participantErrorMessage(error: unknown, t: Translate): string {
-  return sharedUntilSwitchedMessage(error) ?? reasonSentence(reasonCodes(error), t)
-    ?? statusSentence(apiErrorStatus(error), t)
+  return reasonSentence(reasonCodes(error), t) ?? statusSentence(apiErrorStatus(error), t)
 }

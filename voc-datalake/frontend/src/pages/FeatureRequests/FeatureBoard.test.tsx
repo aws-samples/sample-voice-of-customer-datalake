@@ -5,12 +5,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { ApiError } from '../../lib/errors'
 import { ADMIN, APP_USER, BOARD_USER, fakeBoard, fixtureRequest, fixtureSupport, renderBoard } from './feature-board-fixtures'
-import { workspacesApi } from '../../api/workspacesApi'
-import type { ServerWorkspace } from '../../api/workspacesApi'
 import { setCurrentWorkspace } from '../../workspace/currentWorkspace'
-import { setDeploymentMoved } from '../../workspace/workspacesRequired'
 import { ACME } from '../../test/workspaceFixtures'
 
 vi.mock('../../api/projectsApi', () => ({
@@ -61,57 +57,6 @@ async function openPromotePanel() {
   const panel = within(await screen.findByRole('region', { name: 'Promote to project' }))
   return { user, board, panel }
 }
-
-/** The panel says `note`, and Promote stays off even for a New project with its name typed (so only the refusal can
- *  hold it off, never a missing name): no project made, no Promote sent. */
-async function expectPromoteOffUpFront({ user, board, panel }: Awaited<ReturnType<typeof openPromotePanel>>, note: RegExp) {
-  expect(await panel.findByRole('note')).toHaveTextContent(note)
-  await user.selectOptions(panel.getByLabelText('Project'), '__new__')
-  await user.type(panel.getByLabelText('New project name'), 'Single sign-on')
-  expect(panel.getByRole('button', { name: 'Promote' })).toBeDisabled()
-  expect(projectsApi.createProject).not.toHaveBeenCalled()
-  expect(board.api.promote).not.toHaveBeenCalled()
-}
-
-beforeEach(() => {
-  vi.mocked(window.localStorage.getItem).mockReturnValue(null)
-  vi.mocked(projectsApi.createProject).mockClear()
-})
-
-describe('the request list', () => {
-  it('says a refused sign-in is not accepted, with no retry (a 403 cannot heal)', async () => {
-    const board = fakeBoard(BOARD_USER, [])
-    vi.mocked(board.api.listRequests).mockRejectedValue(new ApiError(403, 'Your email address is not verified'))
-    renderBoard(board.api)
-    expect(await screen.findByRole('alert')).toHaveTextContent(/not accepted on the board/)
-    expect(screen.queryByRole('button', { name: /retry/i })).not.toBeInTheDocument()
-  })
-
-  it('shows each request with its status, supporters and money in USD', async () => {
-    renderBoard(fakeBoard(APP_USER, [SSO, PDF]).api)
-    const card = (await screen.findByRole('button', { name: 'Single sign-on' })).closest('li')
-    expect(card).not.toBeNull()
-    const scope = within(card ?? document.body)
-    expect(scope.getByText('Under review')).toBeInTheDocument()
-    expect(scope.getByText('$85,000')).toBeInTheDocument()
-    expect(scope.getByText('$240,000')).toBeInTheDocument()
-  })
-
-  it('sorts by revenue at risk and filters by status and search', async () => {
-    const user = await showListed()
-    expect(titles()).toStrictEqual(['Export to PDF', 'Single sign-on'])
-
-    await user.selectOptions(screen.getByLabelText('Sort by'), 'at_risk')
-    expect(titles()).toStrictEqual(['Single sign-on', 'Export to PDF'])
-
-    await user.selectOptions(screen.getByLabelText('Status'), 'planned')
-    expect(titles()).toStrictEqual(['Export to PDF'])
-
-    await user.selectOptions(screen.getByLabelText('Status'), 'all')
-    await user.type(screen.getByLabelText('Search'), 'sign-on')
-    expect(titles()).toStrictEqual(['Single sign-on'])
-  })
-})
 
 /** 5.34.00 live finding: a filtered or sorted board could not be shared — the controls were not in the URL. */
 describe('the list controls in the URL', () => {
@@ -321,56 +266,19 @@ describe('promoting a request to a project', () => {
     expect(projectsApi.createProject).toHaveBeenCalledWith({ name: 'Single sign-on' })
   })
 
-  describe('in a workspace that still shares the deployment\'s people (3h-S12a-1: even with its projects split)', () => {
-    beforeEach(() => {
-      setCurrentWorkspace(ACME)
-      const shared: ServerWorkspace = { ...ACME, trial: null, playbook: null, deployment_shared: true,
-        projects_shared: false }
-      vi.spyOn(workspacesApi, 'current').mockResolvedValue(shared)
-    })
-    afterEach(() => {
-      setCurrentWorkspace(null)
-      vi.restoreAllMocks()
-    })
+  describe('in a workspace (8.00.00: the list, its people and the project are the workspace\'s)', () => {
+    beforeEach(() => setCurrentWorkspace(ACME))
+    afterEach(() => setCurrentWorkspace(null))
 
-    it('says why up front and keeps Promote off, so no project is made for a Promote the server refuses', async () => {
+    it('promotes into a new project made there, with no note holding it off', async () => {
       const { user, board, panel } = await openPromotePanel()
-      // (the switch on: every workspace is refused, default too, so the note sends no one there)
-      await expectPromoteOffUpFront({ user, board, panel },
-        /^People and agents are shared across the deployment until workspaces are switched on: do this outside a workspace\.$/)
-    })
+      await user.selectOptions(panel.getByLabelText('Project'), '__new__')
+      await user.click(panel.getByRole('button', { name: 'Promote' }))
 
-    it("once the deployment has moved into default, says Promote isn't open in a workspace, never to go to default", async () => {
-      // The route split: Promote is the 409 moved_into_default in every workspace, default too.
-      setDeploymentMoved(true)
-      try {
-        const { user, board, panel } = await openPromotePanel()
-        await expectPromoteOffUpFront({ user, board, panel },
-          // The server's REQUESTS_MOVED_MESSAGE: not open there yet, back in a later release (not the deployment's
-          // requests, which are default's after the move).
-          /^Since this deployment moved into its default workspace, Promote to project isn't open in a workspace yet: it comes back in a later release\.$/)
-      } finally {
-        setDeploymentMoved(false)
-      }
-    })
-  })
-
-  describe('in a workspace that shares nothing, as default (7.455.00: its requests are its own)', () => {
-    beforeEach(() => {
-      setCurrentWorkspace(ACME)
-      const own: ServerWorkspace = { ...ACME, trial: null, playbook: null, deployment_shared: false,
-        projects_shared: false }
-      vi.spyOn(workspacesApi, 'current').mockResolvedValue(own)
-    })
-    afterEach(() => {
-      setCurrentWorkspace(null)
-      vi.restoreAllMocks()
-    })
-
-    it('keeps Promote off and says it reads only the deployment\'s requests, before any project is made', async () => {
-      const { user, board, panel } = await openPromotePanel()
-      await expectPromoteOffUpFront({ user, board, panel },
-        /^Promote to project isn't available in a workspace yet: it reads only the deployment's board requests\.$/)
+      await waitFor(() => expect(board.api.promote).toHaveBeenCalledWith('fr_1', 'proj_new'))
+      expect(projectsApi.createProject).toHaveBeenCalledWith({ name: 'Single sign-on' })
+      expect(await panel.findByText('2 people added to “Requests: Single sign-on”.')).toBeInTheDocument()
+      expect(panel.queryByRole('note')).toBeNull()
     })
   })
 })

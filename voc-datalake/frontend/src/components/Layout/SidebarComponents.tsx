@@ -22,6 +22,9 @@ export interface NavItem {
   adminOnly?: boolean
   /** Shown to the admins of the scope only: a workspace's admins in one, else the deployment's or platform admins. */
   scopeAdminsOnly?: boolean
+  /** Shown to the participants' managers only: a workspace's admins in one, else the deployment's admins
+   *  (pages/Participants/useManagesParticipants.ts). */
+  participantManagersOnly?: boolean
   /**
    * Section this item belongs to (listen → understand →
    * build → validate → knowledge → connect → admin). Items are grouped under a

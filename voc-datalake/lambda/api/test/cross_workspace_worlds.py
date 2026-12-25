@@ -1929,6 +1929,9 @@ _BOARD_IDS = {
     for side, board, empty, request in (('A', 'brd_0000000a', 'brd_000000ea', 'fr_00000000000000a1'),
                                         ('B', 'brd_0000000b', 'brd_000000eb', 'fr_00000000000000b1'),
                                         (UNKNOWN, 'brd_0000000f', 'brd_000000ef', 'fr_00000000000000f1'))}
+#: Each place's project a request is promoted into (8.00.00): A's and B's in their workspace, the deployment's under
+#: A's id (``_seed_engagement``).
+_PROMOTE_PROJECTS = {'A': 'proj-promote-a', 'B': 'proj-promote-b', UNKNOWN: 'proj-promote-f'}
 #: Every board's sign-in pools (engagement_identity.py): the app pool's issuer.
 _APP_POOL = 'us-east-1_AppPool1'
 _ISSUER = f'https://cognito-idp.us-east-1.amazonaws.com/{_APP_POOL}'
@@ -1982,14 +1985,21 @@ def _board_caller(handler: Any, lambda_context: Any) -> Callable[..., tuple[int,
 def _seed_engagement() -> None:
     """Each place's boards and request (the deployment's under A's ids) and an empty voc-participants
     (``engagement_world``)."""
+    from shared.project_writes import project_meta_key
     from shared.ws_repo import WorkspaceScope
 
     requests = pk_sk_table('requests', gsi1_index='gsi1')
     pk_sk_table('participants', gsi1_index='gsi1')
-    for scope, ids, mark in ((None, _BOARD_IDS['A'], 'before workspaces'),
-                             (WorkspaceScope(WS_A), _BOARD_IDS['A'], A_MARK),
-                             (WorkspaceScope(WS_B), _BOARD_IDS['B'], B_MARK)):
+    # Promote's projects (8.00.00) and the brand its participants' settings read (none: the fallback).
+    projects = pk_sk_table('projects')
+    pk_sk_table('engagement-aggregates')
+    for scope, ids, mark, project_id in (
+            (None, _BOARD_IDS['A'], 'before workspaces', _PROMOTE_PROJECTS['A']),
+            (WorkspaceScope(WS_A), _BOARD_IDS['A'], A_MARK, _PROMOTE_PROJECTS['A']),
+            (WorkspaceScope(WS_B), _BOARD_IDS['B'], B_MARK, _PROMOTE_PROJECTS['B'])):
         _seed_boards(requests, scope, ids, mark)
+        projects.put_item(Item={**project_meta_key(project_id, workspace=scope), 'visibility': 'public',
+                                'owner_sub': 'sub-owner', 'name': f'{mark} project'})
 
 
 _ENGAGEMENT_STORES = resolution_stores(_seed_engagement)
@@ -2014,6 +2024,9 @@ def engagement_world(lambda_context: Any) -> Generator[World]:
         stack.enter_context(patch('shared.engagement_config.get_dynamodb_resource', return_value=resource))
         enrich = MagicMock(name='enrich_invoke')
         stack.enter_context(patch('shared.feature_requests_enrich.invoke_lambda_async', enrich))
+        projects, aggregates = _tables('projects', 'engagement-aggregates')
+        stack.enter_context(patch('shared.engagement_identity.get_projects_table', return_value=projects))
+        stack.enter_context(patch('shared.engagement_config.get_aggregates_table', return_value=aggregates))
         yield World(call=_board_caller(engagement_handler, lambda_context),
                     doubles={'cognito': cognito, 'enrich': enrich})
 
@@ -2761,6 +2774,13 @@ CASES: dict[tuple[str, str], RouteCase] = {
     ('feature_requests_routes.py', 'POST /feature-requests/<request_id>/supports'): RouteCase(
         ids={side: {'request_id': ids['request_id']} for side, ids in _BOARD_IDS.items()}, body={}, ok_status=201,
         without_a_workspace=_AS_BEFORE),
+    # 8.00.00: Promote writes the request's list, people and project link in the board's workspace, linked to that
+    # workspace's project (another workspace's project id reads as missing, the one 404).
+    ('feature_requests_routes.py', 'POST /feature-requests/<request_id>/promote'): RouteCase(
+        ids={side: {'request_id': ids['request_id'], 'project_id': _PROMOTE_PROJECTS[side]}
+             for side, ids in _BOARD_IDS.items()},
+        body={'project_id': '{project_id}'}, without_a_workspace=_AS_BEFORE,
+        deployment_admins_without_a_workspace=True),
     # (admins: the deployment's admins without the header, as before: an admin's route, or another's entry.)
     **{('feature_requests_routes.py', route): RouteCase(
         ids={side: {name: ids[name] for name in names} for side, ids in _BOARD_IDS.items()}, body=body,
