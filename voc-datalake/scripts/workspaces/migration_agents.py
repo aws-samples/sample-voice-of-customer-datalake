@@ -124,6 +124,35 @@ def _copied_off(item: Mapping[str, Any]) -> dict[str, Any]:
     return copied
 
 
+#: (8.00.00) The default agent's seed marker (shared/agent_seed.py): the deployment's ``AGENTSEED`` / ``META`` is
+#: copied as default's own marker, a row of its agents registry (``WS#{d}#AGENT_REGISTRY`` / ``SEED#autonomous-product``),
+#: as it stands (its state, its agent's id: the copied agent's, same id), so default's admin's first listing does not
+#: seed a second "Autonomous Product" beside the copied one; a claim that never settled stays claimable there as here.
+#: LOCKSTEP with lambda/shared/agent_seed.py ``WORKSPACE_SEED_SK``, ``marker_key`` and the bundle's ``seed_marker``
+#: (templates/orchestration/automations/autonomous-product.yaml). The engineering seeds' markers stay the deployment's.
+SEED_FAMILY: Final = 'agent_seed'
+DEPLOYMENT_SEED_KEY: Final[Mapping[str, str]] = {'pk': 'AGENTSEED', 'sk': META_SK}
+WORKSPACE_SEED_SK: Final = 'SEED#autonomous-product'
+REGISTRY_PART: Final = 'AGENT_REGISTRY'
+UNKNOWN_SEED_ROW: Final = 'unknown_seed_row'
+
+
+class SeedRefused(copier.FamilyRefused):
+    """A seed marker the agents step will not copy (the family ``agent_seed``), named in migrate_copy.py
+    ``REFUSALS``."""
+
+    of = SEED_FAMILY
+
+
+def seed_item(item: dict[str, Any]) -> dict[str, Any]:
+    """The deployment's default-agent marker as default's registry row ``SEED#autonomous-product``, every other
+    attribute as it is; SeedRefused (``unknown_seed_row``) for any other row of ``AGENTSEED``."""
+    if dict(item[copier.MIGRATED_FROM]) != DEPLOYMENT_SEED_KEY:
+        raise SeedRefused(UNKNOWN_SEED_ROW)
+    ws_prefix = str(item['pk']).removesuffix(DEPLOYMENT_SEED_KEY['pk'])
+    return {**item, 'pk': f'{ws_prefix}{REGISTRY_PART}', 'sk': WORKSPACE_SEED_SK}
+
+
 def owners_are_members(is_member: Callable[[str, str], bool], ws: str,
                        by_family: Mapping[str, Sequence[Mapping[str, Any]]]) -> None:
     """Refused (``owner_not_member``) when a page's agent acts as someone who will not be default's member: its

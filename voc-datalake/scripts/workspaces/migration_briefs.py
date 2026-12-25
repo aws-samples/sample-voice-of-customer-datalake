@@ -54,6 +54,29 @@ WITHOUT_PERSON: Final = 'brief_without_person'
 NOT_A_DAY: Final = 'brief_not_a_day'
 
 
+class BriefRefused(copier.FamilyRefused):
+    """A brief the step will not copy (the family ``briefs``), named in migrate_copy.py ``REFUSALS``."""
+
+    of = BRIEFS
+
+
+class SubscriberRefused(copier.FamilyRefused):
+    """A subscriber row the step will not copy (``brief_subscribers``), named in ``REFUSALS``."""
+
+    of = SUBSCRIBERS
+
+
+class PreferencesRefused(copier.FamilyRefused):
+    """A preferences row the step will not copy (``brief_preferences``), named in ``REFUSALS``."""
+
+    of = PREFERENCES
+
+
+#: The step's refusals, one per family (a family's own class, so the step stops on it by name even when this module
+#: and the engine were loaded apart: migration_copy.py ``FamilyRefused``).
+REFUSALS: Final = (BriefRefused, SubscriberRefused, PreferencesRefused)
+
+
 def brief_partition(ws: str) -> str:
     """Default's one brief partition, ``WS#{d}#BRIEF`` (ValueError for a text that is not a workspace id)."""
     return copier.default_prefix(ws) + WORKSPACE_PART
@@ -64,11 +87,11 @@ def _workspace_of(copied: Mapping[str, Any]) -> str:
     return str(copied['pk']).split('#', 2)[1]
 
 
-def _person(family: str, value: str, prefix: str) -> str:
-    """The sub after ``prefix`` in a source key; ItemRefused (``brief_without_person``) when none, or one with ``#``."""
+def _person(refused: type[copier.FamilyRefused], value: str, prefix: str) -> str:
+    """The sub after ``prefix`` in a source key; ``refused`` (``brief_without_person``) when none, or one with ``#``."""
     person = value.removeprefix(prefix) if value.startswith(prefix) else ''
     if not person or '#' in person:
-        raise copier.ItemRefused(family, WITHOUT_PERSON)
+        raise refused(WITHOUT_PERSON)
     return person
 
 
@@ -79,22 +102,22 @@ def _rekeyed(copied: dict[str, Any], sk: str, **more: Any) -> dict[str, Any]:
 def brief_item(copied: dict[str, Any]) -> dict[str, Any]:
     """A person's brief of a day as default's ``USER#{sub}#{day}``, with its ``day``."""
     source = copied[copier.MIGRATED_FROM]
-    sub = _person(BRIEFS, str(source.get('pk', '')), BRIEF_PK_PREFIX)
+    sub = _person(BriefRefused, str(source.get('pk', '')), BRIEF_PK_PREFIX)
     day = str(source.get('sk', ''))
     if not ISO_DAY_RE.match(day):
-        raise copier.ItemRefused(BRIEFS, NOT_A_DAY)
+        raise BriefRefused(NOT_A_DAY)
     return _rekeyed(copied, f'{READER_SK_PREFIX}{sub}#{day}', day=day)
 
 
 def subscriber_item(copied: dict[str, Any]) -> dict[str, Any]:
     """A subscriber's index row as default's ``SUB#{sub}``."""
-    sub = _person(SUBSCRIBERS, str(copied[copier.MIGRATED_FROM].get('sk', '')), SUBSCRIBER_SK_PREFIX)
+    sub = _person(SubscriberRefused, str(copied[copier.MIGRATED_FROM].get('sk', '')), SUBSCRIBER_SK_PREFIX)
     return _rekeyed(copied, f'{WORKSPACE_SUBSCRIBER_SK_PREFIX}{sub}')
 
 
 def preferences_item(copied: dict[str, Any]) -> dict[str, Any]:
     """A person's brief preferences as default's ``PREF#{sub}``."""
-    sub = _person(PREFERENCES, str(copied[copier.MIGRATED_FROM].get('pk', '')), USER_CONTEXT_PK_PREFIX)
+    sub = _person(PreferencesRefused, str(copied[copier.MIGRATED_FROM].get('pk', '')), USER_CONTEXT_PK_PREFIX)
     return _rekeyed(copied, f'{PREFERENCES_SK_PREFIX}{sub}')
 
 

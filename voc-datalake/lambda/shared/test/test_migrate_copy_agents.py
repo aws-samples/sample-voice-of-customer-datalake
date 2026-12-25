@@ -50,7 +50,7 @@ ROWS = [
 #: Not this step's: an agent's run (agent_runs, a blocker), a seed marker (kept), a plan (kept).
 LEFT = [
     {'pk': f'AGENT#{AGENT}', 'sk': 'RUN#ar_0123456789abcd', 'status': 'done'},
-    {'pk': 'AGENTSEED', 'sk': 'v1', 'seeded_at': '2026-01-01T00:00:00+00:00'},
+    {'pk': 'AGENTSEED#bug-fixer', 'sk': 'META', 'state': 'done', 'seeded_at': '2026-01-01T00:00:00+00:00'},
     {'pk': 'PLAN#p1', 'sk': 'META', 'title': 'a plan'},
 ]
 

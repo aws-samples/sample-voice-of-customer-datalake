@@ -31,10 +31,14 @@ def _placed(families, table: str, pk: str, sk: str = 'META', owners=None) -> tup
     return None if form is None else (form.family, form.kind, form.personal)
 
 
-@pytest.mark.parametrize('pk', ['AGENTSEED', 'AGENTSEED#bug-fixer'])
-def test_a_seed_marker_is_a_kept_deployment_row(families, pk):
+def test_an_engineering_seed_marker_is_a_kept_deployment_row(families):
     """A claim that never settled keeps its claimer's sub (shared/agent_seed.py ``claimed_by``): personal."""
-    assert _placed(families, 'voc-agents', pk) == ('agent_seeds', families.KEPT, True)
+    assert _placed(families, 'voc-agents', 'AGENTSEED#bug-fixer') == ('agent_seeds', families.KEPT, True)
+
+
+def test_the_default_agents_seed_marker_moves_with_the_agents(families):
+    """(8.00.00) A workspace seeds its own default agent once: default takes the deployment's marker."""
+    assert _placed(families, 'voc-agents', 'AGENTSEED') == ('agent_seed', families.MOVES, True)
 
 
 def test_a_plans_rows_are_kept_as_a_persons(families):

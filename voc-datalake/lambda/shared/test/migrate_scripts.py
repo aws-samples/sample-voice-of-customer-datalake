@@ -250,7 +250,9 @@ def counted_then_redone(script: ModuleType, deployment: SimpleNamespace, table: 
     """A copy step's dry run, held to count ``count`` rows of ``family`` and write nothing, then a run and a rerun
     after its checkpoint is removed, held to write nothing twice (every row ``already``): the rerun's families."""
     report, unchanged = dry_run_on(script, deployment, table, step, holder)
-    _held(unchanged and report.get('families') == {family: count}, report)
+    # (a step's other families that hold no row here count 0: the agents step's seed marker, 8.00.00)
+    held = {name: rows for name, rows in (report.get('families') or {}).items() if rows}
+    _held(unchanged and held == {family: count}, report)
     families = redone_families(script, deployment, table, step, holder)
     counted = (families or {}).get(family) or {}
     _held((counted.get('copied'), counted.get('already')) == (0, count), families)

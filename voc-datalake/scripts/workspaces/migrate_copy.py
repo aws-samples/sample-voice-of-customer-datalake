@@ -1838,7 +1838,9 @@ COPY_STEPS: Final[Mapping[str, tuple[str, tuple[str, ...]]]] = {
     # REV# rows under default's prefix, their listing index's partition too; each partition registered first in
     # default's ``WS#{d}#AGENT_REGISTRY`` (migration_copy.py ``_agents_listing``), which default's hard delete and
     # export read. An agent turned on is copied off (``migration_enabled`` kept for 3g3-r); its runs are agent_runs'.
-    AGENTS_STEP: ('voc-agents', ('agents',)),
+    # (8.00.00) With them the default agent's seed marker, as default's registry row ``SEED#autonomous-product``
+    # (migration_agents.py ``seed_item``), so default seeds no second copy of an agent it already holds.
+    AGENTS_STEP: ('voc-agents', ('agents', agent_rules.SEED_FAMILY)),
     # The agents' runs (3g3-r1, migration_agent_runs.py): each finished run's row in its agent's partition and its
     # journal under default's prefix; each journal registered first in default's ``WS#{d}#AGENT_REGISTRY``
     # (migration_copy.py ``_runs_listing``), which default's hard delete reads. A run still under way refuses the step.
@@ -1870,7 +1872,8 @@ PROJECTS_TABLE: Final = 'voc-projects'
 #: (a host that reloads one without the other), never a crash past the report.
 REFUSALS: Final = (copier.ItemRefused, project_rules.Refused, row_objects.Refused, link_rules.Refused,
                    library_rules.Refused, radar_rules.Refused, radar_review_rules.Refused,
-                   agent_rules.Refused, board_rules.Refused, boards_rules.Refused)
+                   agent_rules.Refused, agent_rules.SeedRefused, board_rules.Refused, boards_rules.Refused,
+                   *brief_rules.REFUSALS)
 #: The steps whose families' rows name objects the step copies under ``ws/{d}/`` before the rows (P2,
 #: migration_row_objects.py), by step: voc-projects' ``projects`` (avatars, product documents, prototype pages), the
 #: library's (its items' files) and the persona library's (avatars); a project's links name none. Never the
@@ -2192,6 +2195,7 @@ COPY_TRANSFORMS: Final[Mapping[str, copier.Transform]] = {'settings': settings_i
                                                           PERSONA_LIBRARY: row_objects.rewritten,
                                                           'radar': radar_rules.radar_item,
                                                           'agents': agent_rules.agents_item,
+                                                          agent_rules.SEED_FAMILY: agent_rules.seed_item,
                                                           'board': board_rules.board_item,
                                                           boards_rules.FAMILY: boards_rules.boards_item,
                                                           'agent_runs': run_rules.runs_item,
@@ -3859,7 +3863,7 @@ GONE_POLICY: Final[Mapping[str, str]] = {
     # deployment's own rows of voc-memory or voc-agents with a delete: only a workspace's hard delete, on that
     # workspace's WS#{id}# keys (lib/customer-data-deletes.test.ts pins it). A delete added there one day (a memory
     # erasure, say) means placing these again: until then each such gone source stops M3.
-    'memory': GONE_STOP, 'agents': GONE_STOP, 'agent_runs': GONE_STOP,
+    'memory': GONE_STOP, 'agents': GONE_STOP, 'agent_runs': GONE_STOP, agent_rules.SEED_FAMILY: GONE_STOP,
     'feedback': GONE_STOP,
     # the Radar's rows (7.427.00, 7.435.00): kept, as the design keeps them; only voc-retention removes them
     'radar': GONE_STOP, RADAR_REVIEWS: GONE_STOP,
