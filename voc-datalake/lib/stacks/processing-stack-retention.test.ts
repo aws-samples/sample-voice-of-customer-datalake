@@ -685,34 +685,42 @@ describe('voc-retention with the engineering agents (projects 3g3-b)', () => {
     const json = JSON.stringify(engineering.toJSON());
     const attributes = { 'ForAllValues:StringEquals': { 'dynamodb:Attributes': ['pk', 'sk', 'feedback_id',
       'engineering_run_id', 'erased_evidence'] } };
-    expect(json).toContain(JSON.stringify({ ...keys(['ISSUE_RUN#default']), ...attributes, ...specific }));
-    expect(json).toContain(JSON.stringify({ ...keys(['ISSUE_RUN#default']), ...attributes, ...noReturn }));
+    expect(json).toContain(JSON.stringify({ ...keys(['ISSUE_RUN#default', `ISSUE_RUN#${ONE_WORKSPACE}`]), ...attributes,
+      ...specific }));
+    expect(json).toContain(JSON.stringify({ ...keys(['ISSUE_RUN#default', `ISSUE_RUN#${ONE_WORKSPACE}`]), ...attributes,
+      ...noReturn }));
   });
 
   it('reads the engineering runs by their list and their META\'s feedback, and updates only that and the mark', () => {
+    // (8.00.00 per workspace) under `default` and any one workspace id: every workspace's runs are the erasure's
     const json = JSON.stringify(engineering.toJSON());
     const attributes = { 'ForAllValues:StringEquals': { 'dynamodb:Attributes': ['pk', 'sk', 'feedback', 'erased_evidence'] } };
-    expect(json).toContain(JSON.stringify({ ...keys(['WS#default#RUNLIST#*', 'WS#default#RUN#*']), ...attributes, ...specific }));
-    expect(json).toContain(JSON.stringify({ ...keys(['WS#default#RUN#*']), ...attributes, ...noReturn }));
+    expect(json).toContain(JSON.stringify({ ...keys(['WS#default#RUNLIST#*', 'WS#default#RUN#*',
+      `WS#${ONE_WORKSPACE}#RUNLIST#*`, `WS#${ONE_WORKSPACE}#RUN#*`]), ...attributes, ...specific }));
+    expect(json).toContain(JSON.stringify({ ...keys(['WS#default#RUN#*', `WS#${ONE_WORKSPACE}#RUN#*`]), ...attributes,
+      ...noReturn }));
   });
 
   it('erases the agents\' memory in its own partitions only: Query, the person\'s attributes, puts and deletes', () => {
     const byStatement = (a: unknown, b: unknown) => byCodeUnit(JSON.stringify(a), JSON.stringify(b));
-    // (7.499.00: and the runs' actors' Query and update, retention-engineering-actors.test.ts.)
+    // (7.499.00: and the runs' actors' Query and update, retention-engineering-actors.test.ts; 8.00.00 per workspace:
+    // a re-keyed confirmation row's put and the person's rows' deletes in one statement, the inline policy's size.)
     expect(on('Engineering').filter((s) => !s.resource.includes('Agents')).map((s) => [...s.actions].sort(byCodeUnit))
       .sort(byStatement)).toStrictEqual([['dynamodb:Query'], ['dynamodb:Query'], ['dynamodb:Query'],
       ['dynamodb:UpdateItem'], ['dynamodb:UpdateItem'], ['dynamodb:UpdateItem'], ['dynamodb:PutItem'],
-      ['dynamodb:PutItem'], ['dynamodb:DeleteItem']].sort(byStatement));
+      ['dynamodb:DeleteItem', 'dynamodb:PutItem']].sort(byStatement));
   });
 
   it('pins the memory erasure\'s statements to its partitions and attributes', () => {
     const json = JSON.stringify(engineering.toJSON());
-    expect(json).toContain(JSON.stringify(keys(['WS#default#AMEM#*'])));
-    expect(json).toContain(JSON.stringify({ ...keys(['WS#default#AMEM#*']), 'ForAllValues:StringEquals': {
+    const memory = ['WS#default#AMEM#*', `WS#${ONE_WORKSPACE}#AMEM#*`];
+    expect(json).toContain(JSON.stringify(keys(memory)));
+    expect(json).toContain(JSON.stringify({ ...keys(memory), 'ForAllValues:StringEquals': {
       'dynamodb:Attributes': ['pk', 'sk', 'author', 'prov_person', 'approved_by', 'by'] }, ...noReturn }));
     expect(json).toContain(JSON.stringify(keys(['AUDIT#tombstone#agent_memory_person', 'AUDIT#delete'])));
-    // A re-keyed confirmation row is the memory partitions' only put: held to its attributes (7.84.00, S6).
-    expect(json).toContain(JSON.stringify({ ...keys(['WS#default#AMEM#*']), 'ForAllValues:StringEquals': {
+    // A re-keyed confirmation row is the memory partitions' only put, and a person's row their only delete: held to
+    // the row's attributes (7.84.00, S6; a delete names none).
+    expect(json).toContain(JSON.stringify({ ...keys(memory), 'ForAllValues:StringEquals': {
       'dynamodb:Attributes': ['pk', 'sk', 'source', 'comment_url', 'at'] } }));
   });
 

@@ -11,11 +11,14 @@ import type { Template } from 'aws-cdk-lib/assertions';
 import { synthProcessingTemplate } from '../test-support/processing-stack-fixture';
 import { IamPolicySchema, statementActions } from '../test-support/iam-statements';
 import type { IamStatement } from '../test-support/iam-statements';
+import { ONE_WORKSPACE } from '../test-support/iam-conditions';
 import { byCodeUnit } from '../utils/compare';
 import { SYNTH_TIMEOUT_MS } from '../test-support/synth-app';
 
 const ACTORS = ['started_by', 'stop_requested_by', 'parent', 'actor', 'posted_by', 'updated_by', 'lease_agent', 'by'];
-const RUN_READS = ['WS#default#RUNLIST#*', 'WS#default#RUN#*'];
+/** `default`'s, then (8.00.00 per workspace) any one workspace id's (26 characters, never `*`). */
+const RUN_READS = ['WS#default#RUNLIST#*', 'WS#default#RUN#*', `WS#${ONE_WORKSPACE}#RUNLIST#*`,
+  `WS#${ONE_WORKSPACE}#RUN#*`];
 /** (A child run's list row keeps its restarter too: `parent.by`, updated there as on its META.) */
 const RUN_UPDATES = RUN_READS;
 

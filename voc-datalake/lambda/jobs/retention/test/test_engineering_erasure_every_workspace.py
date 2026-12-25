@@ -29,6 +29,7 @@ from jobs.retention.test.conftest import put_feedback
 from jobs.retention.test.test_engineering_erasure import ADDRESS, _account, _erase, _rows
 from jobs.retention.test.test_engineering_erasure_scopes import _left_under, _remember, _to_the_end
 from jobs.retention.test.test_named_workspace_erasure import _job, _job_row
+from jobs.retention.test.test_participant_erasure import _matches, recorded_calls
 from jobs.retention.test.test_workspace_erasure import JOB_ID, WS, WS_TWO, put_workspace_feedback
 from shared.platform_workspaces import LISTING_PK
 from shared.retention import (
@@ -50,6 +51,10 @@ SCOPES: Final = (DEPLOYMENT, WS_A, WS_B)
 #: One ended run per scope (made-up ULIDs).
 RUNS: Final = {DEPLOYMENT: '01JF1000000000000000000001', WS_A: '01JF1000000000000000000002',
                WS_B: '01JF1000000000000000000003'}
+
+
+#: The engineering erasure's partitions (beside ``ISSUE_RUN#`` and the audit rows): a runs list, a run, the memory.
+_ENGINEERING_PARTS: Final = ('#RUNLIST#', '#RUN#', '#AMEM#')
 
 
 def _listed(aws: dict[str, Any], *ids: str) -> None:
@@ -165,6 +170,26 @@ class TestTheDeploymentsErasure:
         for scope in SCOPES:
             _assert_reached(aws, engineering, dana, metas, manifests, scope)
         assert _deployment_job(aws)[ENGINEERING_ACTORS_COUNTER] == 3
+
+    def test_every_engineering_call_over_the_workspaces_is_one_the_grants_allow(self, aws, engineering,
+                                                                               worker_context):
+        """LOCKSTEP with lib/utils/migration-default.ts ``erasureScopesOf`` (``default`` and any one workspace id): each
+        call the deployment's erasure makes on the engineering erasure's keys (the issue claims, the runs lists and
+        runs, the memory and its audit rows; the people fields' agents and workflows are person_fields.py's, pinned
+        apart) over A and B falls under a key the retention role is granted for that action."""
+        _seed(aws, engineering)
+        grants = base._engineering_grants()
+
+        with recorded_calls(aws, engineering['client']) as calls:
+            assert _erase(aws, worker_context)['status'] == 'completed'
+
+        reached = [(table, action, key) for action, table, keys in calls
+                   if table in (base.ENGINEERING_TABLE, base.AGENTS_TABLE) for key in keys
+                   if key.startswith(('ISSUE_RUN#', 'AUDIT#')) or any(part in key for part in _ENGINEERING_PARTS)]
+        assert {key.split('#')[1] for _table, _action, key in reached if key.startswith('WS#')} >= {DEPLOYMENT, WS_A,
+                                                                                                    WS_B}
+        assert [(table, action, key) for table, action, key in reached
+                if not any(_matches(pattern, key) for pattern in grants.get((table, action), []))] == []
 
 
 class TestAWorkspacesOwnErasure:

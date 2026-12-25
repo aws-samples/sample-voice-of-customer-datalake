@@ -613,9 +613,10 @@ describe('customer-data, workspace and audit deletes across every stack', () => 
 // With the engineering agents (7.84.00, projects 3g3-b): an erasure by email erases a person from the engineering
 // agents' memory (lambda/engineering/agent_memory/erasure.py), a legal obligation (D5). The default synth above builds
 // no engineering table, so this case synthesizes the processing stack with the flag on and pins voc-retention's
-// deletes there: DeleteItem in the memory's partitions only (`WS#default#AMEM#*`: the person's own rows and a
-// confirmation row re-keyed elsewhere), in its own engineering policy attached to the retention role alone; none in
-// voc-agents (the issue claims are updated, never deleted) and none on an audit row.
+// deletes there: DeleteItem in the memory's partitions only (`WS#default#AMEM#*` and, since 8.00.00 per workspace, any
+// one workspace id's: the person's own rows and a confirmation row re-keyed elsewhere, the re-keyed row's put in the
+// same statement), in the retention role's own inline policy; none in voc-agents (the issue claims are updated, never
+// deleted) and none on an audit row.
 describe('voc-retention\'s deletes with the engineering agents (7.84.00)', () => {
   const template = synthProcessingTemplate({ withIndexes: true, context: { engineeringAgents: true } }).toJSON();
   const retentionGrants = templateGrants('TestProcessing', template)
@@ -625,8 +626,8 @@ describe('voc-retention\'s deletes with the engineering agents (7.84.00)', () =>
 
   it('deletes in voc-engineering only the agents\' memory rows, in the role\'s own inline policy', () => {
     expect(deletesOn('Engineering').map((grant) => [grant.role, grant.managed, grant.actions, scopeOf(grant)]))
-      .toStrictEqual([['TestProcessing/RetentionWorkerRetentionRole', false, ['dynamodb:DeleteItem'],
-        ['WS#default#AMEM#*']]]);
+      .toStrictEqual([['TestProcessing/RetentionWorkerRetentionRole', false, ['dynamodb:PutItem', 'dynamodb:DeleteItem'],
+        ['WS#default#AMEM#*', `WS#${ONE_WORKSPACE}#AMEM#*`]]]);
   });
 
   it('deletes nothing in voc-agents', () => {
@@ -713,15 +714,16 @@ describe('the engineering scope\'s deletes (3g3-c part 3)', () => {
     expect(unflagged).toStrictEqual(engineering(deleteGrants));
   }, SYNTH_TIMEOUT_MS);
 
-  it('with -c engineeringWorkspace, voc-retention deletes in both scopes\' memory partitions only', () => {
+  it('with -c engineeringWorkspace, voc-retention deletes in default\'s and any one workspace\'s memory partitions only', () => {
     const template = synthProcessingTemplate({ withIndexes: true,
       context: { engineeringAgents: true, engineeringWorkspace: ENGINEERING_SCOPE_ID } }).toJSON();
     const deletes = templateGrants('TestProcessing', template)
       .filter((grant) => grant.role.startsWith('TestProcessing/RetentionWorker')).filter(onTable('Engineering'))
       .filter((grant) => grant.actions.some((action) => DYNAMO_DELETE.test(action)));
+    // (8.00.00 per workspace: the id among the ids the pattern matches; `default` keeps M2's originals.)
     expect(deletes.map((grant) => [grant.role, grant.managed, grant.actions, scopeOf(grant)]))
-      .toStrictEqual([['TestProcessing/RetentionWorkerRetentionRole', false, ['dynamodb:DeleteItem'],
-        [`WS#${ENGINEERING_SCOPE_ID}#AMEM#*`, 'WS#default#AMEM#*'].sort(byCodeUnit)]]);
+      .toStrictEqual([['TestProcessing/RetentionWorkerRetentionRole', false, ['dynamodb:PutItem', 'dynamodb:DeleteItem'],
+        ['WS#default#AMEM#*', `WS#${ONE_WORKSPACE}#AMEM#*`]]]);
   }, SYNTH_TIMEOUT_MS);
 });
 

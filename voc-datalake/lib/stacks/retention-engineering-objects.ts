@@ -28,9 +28,9 @@ export function engineeringObjectEnvironment(bucket: s3.IBucket | undefined): Re
 
 /**
  * The deletion's two statements on voc-eng-workspace, with the bucket only (none without the engineering agents), for
- * each literal scope of `scopes` (lib/utils/migration-default.ts `erasureScopesOf`: `default`, and the default
- * workspace's id only as -c migrationDefault or -c engineeringWorkspace names it; never an any-id pattern, tenet 6):
- * ListBucketVersions only with a `prefix` under those, in `reads` (the worker's listings policy, a read), and
+ * each scope of `scopes` (lib/utils/migration-default.ts `erasureScopesOf`: `default`, and since 8.00.00 per workspace
+ * any one workspace id, `WORKSPACE_ID_PATTERN`, exactly one id's 26 characters, never a bare `*`, which would cross
+ * `/`): ListBucketVersions only with a `prefix` under those, in `reads` (the worker's listings policy, a read), and
  * DeleteObjectVersion of objects there, in `role`'s own inline policy, as every other delete of the worker's (the
  * managed policies only read and update). No Put (the bucket is create-only), no Get, no other prefix.
  */
@@ -52,8 +52,9 @@ export function grantEngineeringObjects(role: iam.Role, reads: iam.ManagedPolicy
   acknowledgeNag(role, [{
     id: 'AwsSolutions-IAM5',
     reason: 'An erasure by email deletes every version of a reached engineering run\'s objects, whose keys (the run, its '
-      + 'agents, commits and attempts) are known only from the listing: each literal scope\'s runs and reports prefixes '
-      + 'only, never an any-id pattern, and no Put or Get',
+      + 'agents, commits and attempts) are known only from the listing: the runs and reports prefixes of `default` and '
+      + 'of any one workspace id (26 characters, never a bare *: every workspace\'s engineering data is the erasure\'s), '
+      + 'and no Put or Get',
     findings: prefixes.map((prefix) => resourceFinding(bucket.arnForObjects(prefix))),
   }]);
 }

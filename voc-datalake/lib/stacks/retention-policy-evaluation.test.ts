@@ -317,7 +317,13 @@ const ENGINEERING: readonly Request[] = [
   { what: 'a re-keyed confirmation', action: 'dynamodb:PutItem', table: 'Engineering', key: 'WS#default#AMEM#REPO#c1',
     attributes: ['pk', 'sk', 'source', 'comment_url', 'at'] },
   { what: 'a person\'s memory row', action: 'dynamodb:DeleteItem', table: 'Engineering',
-    key: 'WS#default#AMEM#PERSON#3f2a6c1e-0b7d-4c55-9a51-2d3e4f5a6b7c' },
+    key: 'WS#default#AMEM#PERSON#3f2a6c1e-0b7d-4c55-9a51-2d3e4f5a6b7c', attributes: [] },
+  // (8.00.00 per workspace) a workspace's own memory: the same statements, any one workspace id's partitions.
+  { what: 'a workspace person\'s memory row', action: 'dynamodb:DeleteItem', table: 'Engineering',
+    key: 'WS#ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8#AMEM#PERSON#3f2a6c1e-0b7d-4c55-9a51-2d3e4f5a6b7c', attributes: [] },
+  { what: 'a workspace run\'s erased evidence', action: 'dynamodb:UpdateItem', table: 'Engineering',
+    key: 'WS#ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8#RUN#01JF1000000000000000000002', attributes: ['pk', 'sk', 'feedback',
+      'erased_evidence'], context: NONE },
   // 7.84.00's engineering policy: the reads, the attribute-held updates and the directory read.
   { what: 'a person\'s memory partition', action: 'dynamodb:Query', table: 'Engineering',
     key: 'WS#default#AMEM#PERSON#3f2a6c1e-0b7d-4c55-9a51-2d3e4f5a6b7c' },

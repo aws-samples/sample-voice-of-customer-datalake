@@ -850,16 +850,25 @@ def _ts_list(source: str, name: str) -> list[str]:
     return re.findall(r"'([^']+)'", found.group(1))
 
 
+#: (8.00.00 per workspace) ``erasureScopesOf``'s scopes (lib/utils/migration-default.ts), as the TS spells them:
+#: ``default`` and any one workspace id (core-buckets.ts ``WORKSPACE_ID_PATTERN``, 26 ``?``), held to the TS below.
+ERASURE_GRANT_SCOPES: Final = (ENGINEERING_WORKSPACE, f'ws_{"?" * 26}')
+
+
 def _ts_partitions(key: str) -> list[str]:
     """One list of ``engineeringErasurePartitions`` (lib/utils/migration-default.ts since 7.582.00, beside
-    ``erasureScopesOf``), its ``${workspace}`` the engineering scope this process runs with (``default`` without
-    ``ENGINEERING_WORKSPACE``), as the stack builds it for the deployment's."""
+    ``erasureScopesOf``), its ``${workspace}`` each of ``erasureScopesOf``'s scopes in turn (``ERASURE_GRANT_SCOPES``:
+    ``default``, then any one workspace id), as the stack builds it."""
     source = MIGRATION_DEFAULT_TS.read_text(encoding='utf-8')
+    scopes = re.search(r'export function erasureScopesOf\(\): string\[\] \{\s*return \[([^\]]*)\];', source)
+    assert scopes is not None, 'erasureScopesOf'
+    assert [name.strip() for name in scopes.group(1).split(',')] == ['DEFAULT_ENGINEERING_SCOPE', 'WORKSPACE_ID_PATTERN']
     body = re.search(r'const engineeringErasurePartitions = \(workspace: string\) => \(\{(.*?)\}\);', source, re.DOTALL)
     assert body is not None, 'engineeringErasurePartitions'
     found = re.search(rf'{key}: \[([^\]]*)\]', body.group(1))
     assert found is not None, key
-    return [value.replace('${workspace}', ENGINEERING_WORKSPACE) for value in re.findall(r'`([^`]+)`', found.group(1))]
+    return [value.replace('${workspace}', scope) for scope in ERASURE_GRANT_SCOPES
+            for value in re.findall(r'`([^`]+)`', found.group(1))]
 
 
 def _engineering_grants() -> dict[tuple[str, str], list[str]]:
@@ -902,15 +911,18 @@ def _or_the_actors_walk(request: Mapping[str, Any], allowed: set[str], run_parti
 
 def test_the_python_keys_and_attributes_are_the_grants():
     source = RETENTION_WORKER.read_text(encoding='utf-8')
-    # The keys the walk builds for a scope (``_claims_partition``, ``_runlist_prefix``, ``_run_prefix``), this one's.
-    scope = ENGINEERING_WORKSPACE
-    assert _ts_partitions('issueClaims') == [engineering_lineage._claims_partition(scope)]
+    # The keys the walk builds for a scope (``_claims_partition``, ``_runlist_prefix``, ``_run_prefix``), under each
+    # scope the grants name (``default``, then any one workspace id: 8.00.00 per workspace).
+    core_buckets = RETENTION_WORKER.with_name('core-buckets.ts').read_text(encoding='utf-8')
+    assert "export const WORKSPACE_ID_PATTERN = `ws_${'?'.repeat(26)}`;" in core_buckets
+    scopes = ERASURE_GRANT_SCOPES
+    assert _ts_partitions('issueClaims') == [engineering_lineage._claims_partition(scope) for scope in scopes]
     assert _ts_list(source, 'ISSUE_CLAIM_ATTRIBUTES') == list(engineering_lineage.CLAIM_ATTRIBUTES)
-    assert _ts_partitions('runReads') == [f'{engineering_lineage._runlist_prefix(scope)}*',
-                                                  f'{engineering_lineage._run_prefix(scope)}*']
-    assert _ts_partitions('runUpdates') == [f'{engineering_lineage._run_prefix(scope)}*']
+    assert _ts_partitions('runReads') == [key for scope in scopes for key in (
+        f'{engineering_lineage._runlist_prefix(scope)}*', f'{engineering_lineage._run_prefix(scope)}*')]
+    assert _ts_partitions('runUpdates') == [f'{engineering_lineage._run_prefix(scope)}*' for scope in scopes]
     assert _ts_list(source, 'ENGINEERING_RUN_ATTRIBUTES') == list(engineering_lineage.RUN_ATTRIBUTES)
-    assert _ts_partitions('agentMemory') == [f'WS#{ENGINEERING_WORKSPACE}#AMEM#*']
+    assert _ts_partitions('agentMemory') == [f'WS#{scope}#AMEM#*' for scope in scopes]
     assert _ts_list(source, 'AGENT_MEMORY_AUDIT_PARTITIONS') == [memory_erasure.TOMBSTONE_PK, AUDIT_PK]
     assert _ts_list(source, 'AGENT_MEMORY_UPDATE_ATTRIBUTES') == ['pk', 'sk', *memory_erasure.PERSON_ATTRS]
     # A re-keyed confirmation row (erasure.py ``_deidentify``): the only item the memory's PutItem writes there.
