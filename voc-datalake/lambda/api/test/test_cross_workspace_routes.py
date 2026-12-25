@@ -1706,6 +1706,8 @@ def _job_anywhere(job_id: str, not_found_message: str, context: Any = None) -> d
 
 #: (module, the function that refuses a workspace's id deployment-wide, a stand-in without that refusal), by file.
 _REFUSALS: dict[str, tuple[str, str, Callable[..., Any]]] = {
+    # 8.00.00: a plan is read and acted on only in the scope it was approved in (plan ids are no workspace's keys).
+    'agents_handler.py': ('shared.plans_store', 'in_scope', lambda meta, _ws: meta is not None),
     'feedback_form_handler.py': ('feedback_form_handler', '_refuse_a_workspaces_id', lambda *_args: None),
     'manual_import_handler.py': ('manual_import_handler', '_require_job', _job_anywhere),
 }

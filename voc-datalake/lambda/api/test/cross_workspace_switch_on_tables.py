@@ -146,12 +146,6 @@ BY_DESIGN_SWITCHED: dict[tuple[str, str], str] = {
 #: inside A) cannot see B's rows in a shared store either.
 #: On the owner's list of what's left, beside the route split.
 NOT_BUILT: dict[tuple[str, str], str] = {
-    ('agents_handler.py', 'DELETE /agents/plans/<plan_id>'): "the assistant's plans, per workspace (3g3): each plan is its approver's, the deployment's today",
-    ('agents_handler.py', 'GET /agents/plans'): "the assistant's plans, per workspace (3g3): each plan is its approver's, the deployment's today",
-    ('agents_handler.py', 'GET /agents/plans/<plan_id>'): "the assistant's plans, per workspace (3g3): each plan is its approver's, the deployment's today",
-    ('agents_handler.py', 'POST /agents/plans/<plan_id>/cancel'): "the assistant's plans, per workspace (3g3): each plan is its approver's, the deployment's today",
-    ('agents_handler.py', 'POST /agents/plans/<plan_id>/steps/<step_id>/approve'): "the assistant's plans, per workspace (3g3): each plan is its approver's, the deployment's today",
-    ('agents_handler.py', 'POST /agents/plans/<plan_id>/steps/<step_id>/decline'): "the assistant's plans, per workspace (3g3): each plan is its approver's, the deployment's today",
     ('participants_ask_routes.py', 'DELETE /participants/asks/<ask_id>'): "the participants stores, per workspace (B2b: SHARED_STORES_SPLIT, the deployment's today)",
     ('participants_ask_routes.py', 'DELETE /participants/projects/<project_id>/lists/<list_id>'): "the participants stores, per workspace (B2b: SHARED_STORES_SPLIT, the deployment's today)",
     ('participants_ask_routes.py', 'DELETE /participants/projects/<project_id>/people/<person_id>'): "the participants stores, per workspace (B2b: SHARED_STORES_SPLIT, the deployment's today)",

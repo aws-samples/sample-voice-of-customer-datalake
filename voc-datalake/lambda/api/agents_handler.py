@@ -20,11 +20,13 @@ Permissions:
   deployment's feedback (D8, until the engineering agents move per workspace, 3g3-c);
 - inside a workspace (7.80.00, 3g3-a: ``X-Workspace-Id``, resolved first in each agents and workflows route) the
   agents, their history, the workflows and the runs' rows are that workspace's own: any member reads, its admins acting
-  for themselves write (shared/agents_gate.py), no agent is seeded, an engineering agent or flow is refused, and
+  for themselves write (shared/agents_gate.py), its admin's first listing seeds its own default agent (8.00.00), an
+  engineering agent or flow is refused, and
   since W1 (7.617.00) its agents run there: Run now, cancel and decision act in its keys (the scope the request
   resolved, never one read off a run row), and an agent may be turned on, the heartbeat waking it (its registry of
   workspaces with an agent on, shared/agents_on.py, which turning an agent on fills);
-  the engineering routes and the plans' reads and actions read no header;
+  the engineering routes read no header, and (8.00.00) a plan is listed, read, cancelled and decided only in the
+  scope it was approved in (shared/plans_store.py ``in_scope``);
 - workflows hold no customer data, so every signed-in user may read and
   validate them; the default engineering flows (``GET /workflows/templates``) are listed for
   administrators only, where the engineering agents are on (404 elsewhere), as the library offers them;
@@ -1463,11 +1465,23 @@ def _refuse_delegated(caller: Caller) -> None:
         raise AuthorizationError(PLAN_SIGNED_IN_ONLY)
 
 
-def _visible_plan(plan_id: str, caller: Caller) -> dict:
-    """The plan's META if ``caller`` approved it or is an admin; 403 for a delegated caller, 404 otherwise."""
+def _plan_scope() -> WorkspaceContext | None:
+    """The scope a plan's read or action is in (8.00.00): the workspace the request names, the caller a member of it
+    (the one 404 otherwise; a platform admin only with their own membership, as at approval: ``elevate=False``), or
+    the deployment's. A plan is read and acted on only in the scope it was approved in (``plans_store.in_scope``)."""
+    return request_workspace(app.current_event.raw_event, FAILED_WORKSPACE, elevate=False)
+
+
+def _visible_plan(plan_id: str, caller: Caller, context: WorkspaceContext | None) -> dict:
+    """The plan's META if it was approved in the request's scope and ``caller`` approved it or administers that scope
+    (``_admin``: the workspace's admin in one, never the deployment's group there); 403 for a delegated caller, 404
+    otherwise (another workspace's plan, the deployment's seen from a workspace, or one of a workspace seen without
+    it, are no plan here)."""
     _refuse_delegated(caller)
     meta = plans_store.get_meta(_agents_table(), plan_id) if is_plan_id(plan_id) else None
-    if meta is None or (meta.get('approver_sub') != caller.subject and not caller.is_admin):
+    ws = None if context is None else context.ws
+    if meta is None or not plans_store.in_scope(meta, ws) or (
+            meta.get('approver_sub') != caller.subject and not _admin(caller, context)):
         raise NotFoundError(PLAN_NOT_FOUND)
     return plans_store.expire_if_stale(_agents_table(), meta, now=store.utc_now(), while_reading=True)
 
@@ -1511,21 +1525,25 @@ def approve_plan():
 @app.get('/agents/plans')
 @tracer.capture_method
 def list_plans():
-    """The caller's newest plans (summaries); ``?limit=``. 403 for a delegated caller."""
+    """The caller's newest plans of the request's scope (summaries; a workspace's in one, the deployment's without);
+    ``?limit=``. 403 for a delegated caller."""
+    context = _plan_scope()
     caller = _caller()
     _refuse_delegated(caller)
     limit = validate_int(_query('limit'), default=plans_store.DEFAULT_LIST_LIMIT, min_val=1,
                          max_val=plans_store.MAX_LIST_LIMIT)
     table, now = _agents_table(), store.utc_now()
-    rows = [plans_store.expire_if_stale(table, row, now=now, while_reading=True)
-            for row in plans_store.list_plans(table, caller.subject, limit=limit)] if caller.subject else []
+    listed = plans_store.list_plans(table, caller.subject, limit=limit,
+                                    approval_workspace=None if context is None else context.ws) if caller.subject else []
+    rows = [plans_store.expire_if_stale(table, row, now=now, while_reading=True) for row in listed]
     return {'plans': [plans_store.plan_summary_view(row) for row in rows]}
 
 
 @app.get('/agents/plans/<plan_id>')
 @tracer.capture_method
 def get_plan(plan_id: str):
-    _visible_plan(plan_id, _caller())
+    context = _plan_scope()
+    _visible_plan(plan_id, _caller(), context)
     return _plan_response(plan_id)
 
 
@@ -1533,8 +1551,9 @@ def get_plan(plan_id: str):
 @tracer.capture_method
 def cancel_plan(plan_id: str):
     """Cancel (approver or admin): no new step starts; a running write finishes. 409 once finished."""
+    context = _plan_scope()
     caller = _caller()
-    _visible_plan(plan_id, caller)
+    _visible_plan(plan_id, caller, context)
     table, now = _agents_table(), store.utc_now()
     if plans_store.cancel_plan(table, plan_id, now=now) is None:
         raise ConflictError('This plan has already finished')
@@ -1551,8 +1570,9 @@ def hide_plan(plan_id: str):
     Never a delete: the plan and its steps are kept and still answer by id. 409 while
     the plan is active (cancel it first); removing it twice is a no-op.
     """
+    context = _plan_scope()
     caller = _caller()
-    _visible_plan(plan_id, caller)
+    _visible_plan(plan_id, caller, context)
     if plans_store.hide_plan(_agents_table(), plan_id, hidden_by=caller.subject, now=store.utc_now()) is None:
         raise ConflictError('This plan is still running; cancel it first')
     logger.info('Plan removed from the list', extra={'plan_id': plan_id})
@@ -1581,8 +1601,9 @@ def _resolve_paused_step(plan_id: str, step_id: str, approve: bool) -> dict:
 
     Approve REQUIRES ``{fingerprint}`` of the write the approver reviewed; a different paused write is 409.
     """
+    context = _plan_scope()
     caller = _caller()
-    meta = _visible_plan(plan_id, caller)
+    meta = _visible_plan(plan_id, caller, context)
     if caller.delegated or meta.get('approver_sub') != caller.subject:
         raise AuthorizationError('Only the person who approved this plan can resolve its steps')
     if meta.get('status') != plans_store.PLAN_RUNNING:

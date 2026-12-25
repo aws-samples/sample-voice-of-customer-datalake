@@ -1035,6 +1035,26 @@ def _agent_case(names: tuple[str, ...], **kwargs: Any) -> RouteCase:
                      without_a_workspace=_DEPLOYMENT_AGENTS, **kwargs)
 
 
+#: Without the header a plan is the deployment's, as before: one approved in a workspace is no plan there.
+_DEPLOYMENT_PLANS = "the deployment as before: the caller's plans approved outside any workspace, no workspace's"
+#: What a plan action may touch beside its META (which names A): its own step and journal rows, under its id.
+_PLAN_ROWS_OUTSIDE_A = {('PLAN#', 'STEP#'): "the plan's step rows, under its own id (its META names A)",
+                        ('PLAN#', 'EVT#'): "the plan's event rows, under its own id (its META names A)"}
+
+
+def _plan_case(route: str, name: str, *, body: dict | None) -> RouteCase:
+    """A plan route's case: ``plan_id`` in its path is ``name`` of ``_PLAN_IDS`` (``done_id`` for a hide); a step
+    route's ``step_id`` is the plan's own step name, the same in every place."""
+    step = '<step_id>' in route
+    literals = {'s1': "a step id, the plan's own name for its step"} if step else {}
+    if body is not None:
+        literals[_PLAN_SEEN] = 'the fingerprint of the write the card showed, a hash, the same in every place'
+    return RouteCase(ids={side: {'plan_id': ids[name]} for side, ids in _PLAN_IDS.items() if side != 'deployment'},
+                     shared={'step_id': 's1'} if step else {}, body=body, literals=literals,
+                     without_a_workspace=_DEPLOYMENT_PLANS, deployment_ids={'plan_id': _PLAN_IDS['deployment'][name]},
+                     outside_a=_PLAN_ROWS_OUTSIDE_A)
+
+
 def _trail_definition() -> dict[str, Any]:
     """The built-in template, named: the definition a save or a create sends."""
     from shared import workflow_schema
@@ -1094,6 +1114,44 @@ def _seed_agents(table: Any, scope: Any, ids: dict[str, str], mark: str, owner: 
             table.put_item(Item={'pk': agent_registry_pk(scope), 'sk': sort_key, 'created_at': stamp})
 
 
+#: The assistant's plans each plan route acts on (8.00.00), in A, in B, in neither and the deployment's own (plan ids
+#: are no workspace's keys, ``PLAN#{id}``, so the deployment holds its own ids: ``deployment_ids``): a running plan
+#: whose step ``s1`` waits for its approver, and a finished one (a hide needs one).
+_PLAN_IDS = {side: {'plan_id': f'pl_{digit * 12}', 'done_id': f'pl_{digit * 11}1'}
+             for side, digit in (('A', 'a'), ('B', 'b'), (UNKNOWN, 'f'), ('deployment', 'd'))}
+#: The fingerprint the paused step's card showed (a hash of the write, the same in every place).
+_PLAN_SEEN = 'c' * 64
+
+
+def _seed_plans(table: Any) -> None:
+    """Each place's plans as shared/plans_store.py writes them (META, steps), A's and B's naming their workspace."""
+    import json
+
+    from shared import plans_store as ps
+    from shared.plan_canonical import canonical_json
+
+    stamp = '2026-11-20T09:00:00+00:00'
+    for side, ws, mark, approver in (('A', WS_A, A_MARK, ADA), ('B', WS_B, B_MARK, BEA),
+                                     ('deployment', None, 'before workspaces', ADA)):
+        plan = {**_PLAN, 'goal': f'{mark} checkout'}
+        for plan_id, status in ((_PLAN_IDS[side]['plan_id'], ps.PLAN_RUNNING),
+                                (_PLAN_IDS[side]['done_id'], ps.PLAN_COMPLETED)):
+            meta = {**ps.plan_key(plan_id), 'plan_id': plan_id, 'status': status, 'goal': plan['goal'],
+                    'plan_json': canonical_json(plan), 'fingerprint': ps.plan_fingerprint(plan),
+                    'approver_sub': approver['sub'], 'approver_username': approver['cognito:username'],
+                    'created_at': stamp, 'updated_at': stamp, 'started_at': stamp, 'model_calls': 0, 'event_seq': 0,
+                    'step_count': 1, 'holds_slot': False, 'gsi1pk': f'{ps.CALLER_INDEX_PREFIX}{approver["sub"]}',
+                    'gsi1sk': f'{stamp}#{plan_id}', **({'workspace_id': ws} if ws else {})}
+            pending = {'tool': 'create_project', 'args': {'name': mark}, 'fingerprint': _PLAN_SEEN, 'reason': 'x'}
+            step = {**ps.step_key(plan_id, 's1'), 'plan_id': plan_id, 'step_id': 's1', 'index': 0, 'kind': 'write',
+                    'pack': 'core', 'title': f'{mark} project', 'after': [], 'outputs': {}, 'status': (
+                        ps.STEP_NEEDS_APPROVAL if status == ps.PLAN_RUNNING else ps.STEP_DONE)}
+            if status == ps.PLAN_RUNNING:
+                step.update({'pending_json': json.dumps(pending), 'pending_fingerprint': _PLAN_SEEN})
+            table.put_item(Item=meta)
+            table.put_item(Item=step)
+
+
 def _seed_agents_world() -> None:
     """Each place's agent, workflows and runs in voc-agents, and the categories in voc-aggregates (``agents_world``)."""
     from shared import agents_store
@@ -1105,6 +1163,7 @@ def _seed_agents_world() -> None:
                                     (WorkspaceScope(WS_A), _AGENT_IDS['A'], A_MARK, 'sub-ada'),
                                     (WorkspaceScope(WS_B), _AGENT_IDS['B'], B_MARK, f'sub-{B_MARK}-bea')):
         _seed_agents(agents, scope, ids, mark, owner)
+    _seed_plans(agents)
     pk_sk_table('aggregates').put_item(Item={'pk': 'SETTINGS#categories', 'sk': 'config', 'categories': CATEGORIES})
 
 
@@ -2331,6 +2390,18 @@ CASES: dict[tuple[str, str], RouteCase] = {
         outside_a={('PLANCAP#', 'META'): "the approver's own count of live plans (PLANCAP#{sub}), per person",
                    ('PLAN#', 'STEP#'): "the new plan's step rows, under its own new id (its own row names A)",
                    ('PLAN#', 'EVT#'): "the new plan's event rows, under its own new id (its own row names A)"}),
+    # 8.00.00: a plan is listed, read and acted on only in the scope it was approved in (shared/plans_store.py
+    # ``in_scope``); its ids are no workspace's keys, so the deployment's plans have their own (``deployment_ids``).
+    ('agents_handler.py', 'GET /agents/plans'): RouteCase(
+        no_ids="the header is its only id: check 1 (the caller's plans approved in that workspace)",
+        without_a_workspace=_DEPLOYMENT_PLANS),
+    **{('agents_handler.py', route): _plan_case(route, name, body=body)
+       for route, name, body in (('GET /agents/plans/<plan_id>', 'plan_id', None),
+                                 ('POST /agents/plans/<plan_id>/cancel', 'plan_id', None),
+                                 ('DELETE /agents/plans/<plan_id>', 'done_id', None),
+                                 ('POST /agents/plans/<plan_id>/steps/<step_id>/approve', 'plan_id',
+                                  {'fingerprint': _PLAN_SEEN}),
+                                 ('POST /agents/plans/<plan_id>/steps/<step_id>/decline', 'plan_id', None))},
     # The agents and workflows (7.80.00, 3g3-a): each workspace's own agents, history, workflows and runs; any member
     # reads, its admins write; without the header the deployment's, for the deployment's admins (the writes).
     ('agents_handler.py', 'GET /agents'): RouteCase(

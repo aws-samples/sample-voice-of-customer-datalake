@@ -11,7 +11,9 @@ Rows (``voc-agents``):
          ``approver_username``, never returned by a view), ``status``, ``conversation_id``,
          ``created_at``/``started_at``/``finished_at``, ``model_calls``, ``event_seq``, ``summary``.
          ``gsi1pk=PLANS#{approver_sub}``, ``gsi1sk={created_at}#{plan_id}`` on the existing
-         ``gsi1-by-agents-listing`` index: the caller's plans, newest first (no new GSI).
+         ``gsi1-by-agents-listing`` index: the caller's plans, newest first (no new GSI). ``workspace_id``: the
+         workspace its approval named; since 8.00.00 every route reads and acts on a plan only in that scope
+         (``in_scope``: a request naming another workspace, or none, finds no plan), and the listing filters by it.
 - step   ``PLAN#{plan_id}`` / ``STEP#{step_id}``: ``index`` (plan order), ``kind``, ``pack``,
          ``title``, ``after``, ``status``, ``outputs`` (name → text), ``error``, ``pending_json``
          (a write waiting for the approver) with its ``pending_fingerprint`` (the approve route is
@@ -44,7 +46,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Any, Final
 
-from boto3.dynamodb.conditions import Key
+from boto3.dynamodb.conditions import Attr, Key
 from botocore.exceptions import BotoCoreError, ClientError
 
 from shared import agents_store, deployment_freeze, methodology
@@ -314,16 +316,45 @@ def plan_steps_by_id(meta: Mapping[str, Any]) -> dict[str, dict[str, Any]]:
     return {step['id']: step for step in stored_plan(meta).get('steps') or [] if isinstance(step, dict)}
 
 
-def list_plans(table: Any, sub: str, *, limit: int) -> list[dict]:
-    """The caller's newest plans (META rows) from the caller index."""
+#: How many index pages one listing reads at most (``list_plans``): each of ``MAX_LIST_LIMIT`` rows, the caller's plans
+#: of every scope, so a person with many plans elsewhere still gets a bounded read (at most 500 rows).
+MAX_LIST_PAGES: Final = 10
+
+
+def in_scope(meta: Mapping[str, Any] | None, approval_workspace: str | None) -> bool:
+    """Whether a plan's ``META`` is of the request's scope (8.00.00): the workspace its approval named
+    (``workspace_id``), or the deployment's (no ``workspace_id``) for a request naming none. A plan of another
+    workspace, or of the deployment seen from a workspace, is no plan here."""
+    if meta is None:
+        return False
+    return meta.get('workspace_id') == approval_workspace if approval_workspace else 'workspace_id' not in meta
+
+
+def _scope_filter(approval_workspace: str | None) -> Any:
+    return (Attr('workspace_id').eq(approval_workspace) if approval_workspace
+            else Attr('workspace_id').not_exists())
+
+
+def list_plans(table: Any, sub: str, *, limit: int, approval_workspace: str | None = None) -> list[dict]:
+    """The caller's newest plans (META rows) of one scope from the caller index: those approved in
+    ``approval_workspace``, or (None) the deployment's. The index holds a person's plans of every scope, so the scope is
+    a filter, read page by page until ``limit`` plans or ``MAX_LIST_PAGES`` pages."""
+    request: dict[str, Any] = {
+        'IndexName': AGENTS_INDEX, 'KeyConditionExpression': Key('gsi1pk').eq(f'{CALLER_INDEX_PREFIX}{sub}'),
+        'FilterExpression': _scope_filter(approval_workspace), 'ScanIndexForward': False, 'Limit': MAX_LIST_LIMIT,
+    }
+    found: list[dict] = []
     try:
-        page = table.query(
-            IndexName=AGENTS_INDEX, KeyConditionExpression=Key('gsi1pk').eq(f'{CALLER_INDEX_PREFIX}{sub}'),
-            ScanIndexForward=False, Limit=limit,
-        )
+        for _page in range(MAX_LIST_PAGES):
+            page = table.query(**request)
+            found.extend(plain(item) for item in page.get('Items', []))
+            start = page.get('LastEvaluatedKey')
+            if len(found) >= limit or not start:
+                break
+            request['ExclusiveStartKey'] = start
     except (ClientError, BotoCoreError) as exc:
         raise _service_error('list your plans', exc) from exc
-    return [plain(item) for item in page.get('Items', [])]
+    return found[:limit]
 
 
 # --------------------------------------------------------------------------
