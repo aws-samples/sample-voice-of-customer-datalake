@@ -33,8 +33,8 @@ function followAppLanguage(stored: BriefPreferences | undefined, appLanguage: st
 }
 
 export function useBriefPreferences(): BriefPreferencesResult {
-  const { sub, enabled, queryClient, appLanguage } = useBriefScope()
-  const queryKey = [...briefPreferencesKey(), sub] as const
+  const { sub, workspaceId, enabled, queryClient, appLanguage } = useBriefScope()
+  const queryKey = [...briefPreferencesKey(), sub, workspaceId] as const
   const query = useQuery({ queryKey, queryFn: briefingApi.getPreferences, enabled })
   const mutation = useMutation({
     mutationFn: briefingApi.savePreferences,
