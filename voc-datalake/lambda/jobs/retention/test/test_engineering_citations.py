@@ -486,7 +486,8 @@ class TestTheLandingFix:
         deployment, own = {'field': 'email'}, {'field': 'email', 'workspace_id': WORKSPACE}
 
         with patch.object(engineering_lineage, 'ERASURE_SCOPES', ('default',)):
-            assert engineering_lineage.covers(deployment, 'default') and engineering_lineage.covers(deployment, WORKSPACE)
+            assert engineering_lineage.covers(deployment, 'default')
+            assert engineering_lineage.covers(deployment, WORKSPACE)
             assert engineering_lineage.covers(own, WORKSPACE)
             assert not engineering_lineage.covers(own, 'default')
             assert not engineering_lineage.covers(own, 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D9')
