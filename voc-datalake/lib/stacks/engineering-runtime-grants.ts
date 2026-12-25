@@ -70,7 +70,7 @@ export const HARD_CAP_PARTITION = 'SETTINGS#engineering';
 /** (8.00.00) Any one workspace's engineering settings partition in voc-agents, `WS#{ws}#SETTINGS#engineering`
  *  (lambda/shared/engineering_settings_rows.py): its hard cap, Fable switch and roles' models, which a run in that
  *  workspace reads (lambda/engineering/settings.py `scope_settings`). */
-export const WORKSPACE_ENGINEERING_SETTINGS_PARTITION = `WS#${WORKSPACE_ID_PATTERN}#SETTINGS#engineering`;
+const WORKSPACE_ENGINEERING_SETTINGS_PARTITION = `WS#${WORKSPACE_ID_PATTERN}#SETTINGS#engineering`;
 /** Every engineering settings partition a run may read: the deployment's and any one workspace's. */
 export const ENGINEERING_SETTINGS_PARTITIONS = [HARD_CAP_PARTITION, WORKSPACE_ENGINEERING_SETTINGS_PARTITION];
 /** The repository connections' partitions in voc-agents (lambda/engineering/connectors/connections.py PARTITION). */
