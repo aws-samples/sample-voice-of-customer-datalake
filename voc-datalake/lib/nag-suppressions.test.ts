@@ -408,7 +408,10 @@ describe('cdk-nag acknowledgements', () => {
       // engineering run's objects names `ws/ws_<26 ?>/runs/*` and `…/reports/*` beside `default`'s (every
       // workspace's engineering data is the erasure's), two more findings of its acknowledgement
       // (retention-engineering-objects.ts).
-      expect({ declared: declared.size, used: used.size }).toStrictEqual({ declared: 211, used: 211 });
+      // 211 -> 213 (8.00.00 per workspace, the engineering credentials per scope, engineering-app-tokens.ts): the GitHub
+      // Apps' key and webhook-secret reads also name a workspace's own `…/engineering/ws/ws_<26 ?>/_github-app/*/…`
+      // parameters beside the deployment's, two more findings of their acknowledgements.
+      expect({ declared: declared.size, used: used.size }).toStrictEqual({ declared: 213, used: 213 });
       expect(unusedOf({ declared, used })).toStrictEqual([]);
     });
   });
