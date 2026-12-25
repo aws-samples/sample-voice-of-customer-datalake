@@ -94,6 +94,8 @@ from engineering.skills.resolve import SkillVersions, record_for_label
 from engineering.skills.resolve import kind_of as skill_error_kind
 from engineering.skills.templates import Templates, bundled, parse_template_label
 from engineering.workspace.layout import LayoutError
+from shared.engineering_run_scopes import RunScopeError, scope_of_run_here
+from shared.engineering_scope import SCOPE_FIELD, use_scope
 from shared.logging import logger, metrics
 
 if TYPE_CHECKING:
@@ -1011,19 +1013,47 @@ def _built() -> BoardApi:
     return _api
 
 
+def _run_scope(run_id: str) -> str:
+    """The run's own engineering scope (8.00.00: its routing row, shared/engineering_run_scopes.py; a run with none is
+    the deployment's): the board acts on a run's rows only in the workspace the run was started in."""
+    return scope_of_run_here(run_id)
+
+
+def _person_in_run_scope(built: BoardApi, person: Mapping[str, Any], named: object) -> dict[str, Any]:
+    """A person's request, in its run's own scope; refused when the Agents API's request names another scope (its
+    ``engineering_scope``: the workspace it resolved), so no workspace's person acts on another's run."""
+    run_id = person.get('run_id')
+    if not (isinstance(run_id, str) and ULID.fullmatch(run_id)):
+        return person_request(built.store, person, built.flows)   # (refused there, before anything is read)
+    try:
+        scope = _run_scope(run_id)
+    except (ClientError, BotoCoreError, RunScopeError):
+        logger.exception('board: the run\'s workspace could not be read')
+        return {'status': 'refused', 'kind': 'unavailable', 'message': 'the board could not be reached: retry'}
+    if named is not None and named != scope:
+        return {'status': 'refused', 'kind': 'not_found', 'message': 'no such run'}
+    with use_scope(scope):
+        return person_request(built.store, person, built.flows)
+
+
 @metrics.log_metrics   # (the workspace store's count of denied reads taken as missing, from `knowledge`)
 def handler(event: Mapping[str, Any], context: Any) -> dict[str, Any]:
     if 'requestContext' not in event and isinstance(person := event.get('person'), Mapping):
         # A direct invoke (no function URL's request context): only the Agents API's role may make one.
-        built = _built()
-        return person_request(built.store, person, built.flows)
+        return _person_in_run_scope(_built(), person, event.get(SCOPE_FIELD))
     try:
         caller = caller_from_event(event, os.environ['AGENT_ROLE_NAME_PATTERN'],
                                    own_account(getattr(context, 'invoked_function_arn', '')))
     except UnknownCaller:
         return _answer(403, {'error': 'only an agent of a run may use the board'})
     api = _built()
-    return api.handle_request(caller, _raw_body(event))
+    try:
+        scope = _run_scope(caller.run_id)
+    except (ClientError, BotoCoreError, RunScopeError):
+        logger.exception('board: the run\'s workspace could not be read')
+        return _answer(503, {'error': 'the board could not be reached: retry'})
+    with use_scope(scope):   # (the agent's run, from its session name: its rows and events in its own workspace)
+        return api.handle_request(caller, _raw_body(event))
 
 
 def _raw_body(event: Mapping[str, Any]) -> Any:

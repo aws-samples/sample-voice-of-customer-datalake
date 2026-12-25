@@ -29,6 +29,11 @@ transaction as the run's ``META`` (the table has no index, so this is how the su
 does not remove it: the run stays listed until none of its agents is live (``release``), so the supervisor ends
 every session of an ended run, even when the end's caller died halfway. Whether any run is listed is what
 switches the supervisor's schedule.
+
+(8.00.00) A run started in a workspace's own scope also writes, in that transaction, its routing row
+``RUN_SCOPE#<run>`` (where it lives, by its id alone: create-only) and its ``RUN_SCOPES`` row (the supervisor's walk
+of every scope's watched runs, removed with its ``WS#<ws>#RUNS`` row at the release): shared/engineering_run_scopes.py.
+The deployment's own scope's runs write neither (a run with no routing row is the deployment's), as before.
 """
 from __future__ import annotations
 
@@ -90,6 +95,8 @@ from shared import agents_store, workflow_schema
 from shared.aws import TRANSACTION_CONFLICT, cancellation_codes, consistent_item, is_conditional_check_failure
 from shared.dynamo_paging import iter_query
 from shared.engineering_people import ENDED
+from shared.engineering_run_scopes import active_item, active_key, route_item
+from shared.engineering_scope import ENGINEERING_SCOPE
 from shared.ids import is_key_collision
 from shared.logging import logger
 from shared.workflow_engineering import BUDGET_RULE, budget_of, flow_settings
@@ -126,6 +133,22 @@ def meta_key(run_id: str) -> dict[str, str]:
 
 def _registry_key(run_id: str) -> dict[str, str]:
     return {'pk': f'WS#{current_ws()}#RUNS', 'sk': f'RUN#{check_run_id(run_id)}'}
+
+
+def _in_a_workspace_scope() -> bool:
+    """Whether the current scope is a workspace's own, not the deployment's (whose runs need no routing row: a run
+    with none is the deployment's, whatever its scope becomes at the migration's cut-over)."""
+    return current_ws() != ENGINEERING_SCOPE
+
+
+def _scope_rows(table: str, run_id: str, now: int) -> list[dict[str, Any]]:
+    """(8.00.00) A workspace's run's routing row (where it lives, by its id alone: create-only) and its row in the
+    supervisor's walk of every scope's watched runs (shared/engineering_run_scopes.py), as the start's puts."""
+    if not _in_a_workspace_scope():
+        return []
+    return [{'Put': {'TableName': table, 'Item': route_item(run_id, current_ws(), _iso(now)),
+                     'ConditionExpression': 'attribute_not_exists(pk)'}},
+            {'Put': {'TableName': table, 'Item': active_item(current_ws(), run_id)}}]
 
 
 #: The runs list's partitions (7.51.00): one per month a run started in.
@@ -502,6 +525,7 @@ class RunStore:
             self._table.meta.client.transact_write_items(TransactItems=[
                 {'Put': {'TableName': name, 'Item': meta, 'ConditionExpression': 'attribute_not_exists(pk)'}},
                 {'Put': {'TableName': name, 'Item': {**_registry_key(run_id), 'run_id': run_id}}},
+                *_scope_rows(name, run_id, now),
                 *({'Put': {'TableName': name, 'Item': item, 'ConditionExpression': 'attribute_not_exists(sk)'}}
                   for item in (*coordinate, *copy, listed, *extra)),
                 {'Put': {'TableName': name, 'Item': _history(run_id, status='active', actor=actor, now=now,
@@ -681,8 +705,15 @@ class RunStore:
         return step
 
     def release(self, run_id: str) -> None:
-        """No agent of the ended run is live: the supervisor stops watching it (idempotent)."""
-        self._table.delete_item(Key=_registry_key(run_id))
+        """No agent of the ended run is live: the supervisor stops watching it (idempotent): its scope's row and its
+        row in every scope's list, together (8.00.00), so the tick never loses a scope whose run is still listed."""
+        name = self._table.name
+        if not _in_a_workspace_scope():
+            self._table.delete_item(Key=_registry_key(run_id))
+            return
+        self._table.meta.client.transact_write_items(TransactItems=[
+            {'Delete': {'TableName': name, 'Key': _registry_key(run_id)}},
+            {'Delete': {'TableName': name, 'Key': active_key(current_ws(), run_id)}}])
 
     def get(self, run_id: str) -> Run | None:
         item = consistent_item(self._table, meta_key(run_id))

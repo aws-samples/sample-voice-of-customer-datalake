@@ -1,7 +1,6 @@
-"""A deployment-wide run's sign-in with one of the deployment's GitHub Apps (7.45.00): the token function's
-``issues_token`` asked with the run's repositories, each repository read with its installation's token, the
-uncovered ones skipped, every token revoked at the end; a run in a workspace ignores the App and signs in with its
-own token."""
+"""A run's sign-in with one of its scope's GitHub Apps (7.45.00): the token function's ``issues_token`` asked with the
+run's repositories, each repository read with its installation's token, the uncovered ones skipped, every token
+revoked at the end; since 8.00.00 a run in a workspace asks for its own workspace's App (``workspace_id``)."""
 import io
 import json
 from unittest.mock import MagicMock, patch
@@ -10,6 +9,7 @@ import pytest
 from github_fixtures import ISSUES_PATH, REPO, FakeGitHub, FakeResponse, issue, ok
 from github_ingestor_fixtures import WatermarkTable, ingestor_with
 
+from _shared.test.workspace_fixtures import WS
 from github_issues.ingestor import handler
 
 APP_ID = "4242"
@@ -44,7 +44,7 @@ def test_a_deployment_wide_run_reads_each_repository_with_its_apps_token_and_rev
             ingestor_with(github, WatermarkTable(), scope=None, github_app_id=APP_ID, token="",
                           repos=f"{REPO}\n{OTHER}") as ingestor:
         result = ingestor.run()
-    asked.assert_called_once_with(FUNCTION, APP_ID, (REPO, OTHER))
+    asked.assert_called_once_with(FUNCTION, APP_ID, (REPO, OTHER), None)   # (no workspace: the deployment's App)
     assert [call.headers["Authorization"] for call in github.calls] == [f"Bearer {APP_TOKEN}"]
     assert result["items_processed"] == 1
     assert revoked == [APP_TOKEN]
@@ -60,15 +60,37 @@ def test_the_tokens_are_revoked_even_when_the_run_fails(monkeypatch, revoked):
     assert revoked == [APP_TOKEN]
 
 
-def test_a_run_in_a_workspace_ignores_the_app_and_signs_in_with_its_token(monkeypatch, revoked):
+def test_a_run_in_a_workspace_signs_in_with_that_workspaces_own_app(monkeypatch, revoked):
     monkeypatch.setenv(handler.APP_TOKENS_FUNCTION_ENV, FUNCTION)
+    github = FakeGitHub({ISSUES_PATH: [ok([issue(1)])]})
+    with patch.object(handler, "_app_tokens", return_value=tokens_answer()) as asked, \
+            ingestor_with(github, WatermarkTable(), github_app_id=APP_ID, token="") as ingestor:
+        result = ingestor.run()
+    # (the token function mints only for an App this workspace connected: engineering/connectors/app_tokens.py)
+    asked.assert_called_once_with(FUNCTION, APP_ID, (REPO,), WS)
+    assert [call.headers["Authorization"] for call in github.calls] == [f"Bearer {APP_TOKEN}"]
+    assert (result["items_processed"], revoked) == (1, [APP_TOKEN])
+
+
+def test_a_deployment_wide_run_names_no_workspace_to_the_token_function(monkeypatch, revoked):
+    monkeypatch.setenv(handler.APP_TOKENS_FUNCTION_ENV, FUNCTION)
+    invoked: list[dict] = []
+
+    class Lambda:
+        def invoke(self, **kwargs):
+            invoked.append(json.loads(kwargs["Payload"]))
+            return {"Payload": io.BytesIO(json.dumps(tokens_answer()).encode())}
+
     github = FakeGitHub({ISSUES_PATH: [ok([])]})
-    with patch.object(handler, "_app_tokens", side_effect=AssertionError("asked")) as asked, \
-            ingestor_with(github, WatermarkTable(), github_app_id=APP_ID) as ingestor:
+    with patch.object(handler, "_lambda_client", return_value=Lambda()), \
+            ingestor_with(github, WatermarkTable(), scope=None, github_app_id=APP_ID) as ingestor:
         ingestor.run()
-    asked.assert_not_called()
-    assert [call.headers["Authorization"] for call in github.calls] == ["Bearer ghp_secret_token"]
-    assert revoked == []
+    with patch.object(handler, "_lambda_client", return_value=Lambda()), \
+            ingestor_with(FakeGitHub({ISSUES_PATH: [ok([])]}), WatermarkTable(), github_app_id=APP_ID) as ingestor:
+        ingestor.run()
+    assert invoked == [{"action": "issues_token", "app_id": APP_ID, "repositories": [REPO]},
+                       {"action": "issues_token", "app_id": APP_ID, "repositories": [REPO], "workspace_id": WS}]
+    assert revoked == [APP_TOKEN, APP_TOKEN]
 
 
 @pytest.mark.usefixtures("revoked")

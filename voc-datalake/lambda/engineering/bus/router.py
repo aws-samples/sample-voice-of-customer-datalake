@@ -22,6 +22,7 @@ from engineering.bus.routing import DELIVERY, route
 from engineering.bus.schema import Message, MessageError, parse
 from engineering.bus.senders import judge
 from engineering.conversation.store import NEW, REDELIVERED, REUSED, UNKNOWN_RUN, ConversationStore
+from shared.engineering_scope import use_scope
 from shared.logging import logger
 
 DROP_REASONS = {REUSED: 'the event id is already in the conversation with other content',
@@ -29,6 +30,9 @@ DROP_REASONS = {REUSED: 'the event id is already in the conversation with other 
 #: Why an event whose detail type is not its message's own is dropped (every publisher puts one as the other:
 #: bus/publish.py).
 OTHER_DETAIL_TYPE = "the event's detail-type is not its message's type"
+#: (8.00.00) Why a message naming another workspace than its run's own is dropped (its routing row's:
+#: shared/engineering_run_scopes.py), so no sender's message lands in another workspace's conversation.
+OTHER_WORKSPACE = "the message's ws is not its run's workspace"
 
 
 
@@ -48,10 +52,14 @@ def _dropped(source: str, reason: str, message: Message | None = None) -> Routed
 
 
 class Router:
-    def __init__(self, conversation: ConversationStore, *, deliver: Callable[[Message, int], None]) -> None:
-        """``deliver(message, seq)`` hands a message to the delivery function under its conversation seq."""
+    def __init__(self, conversation: ConversationStore, *, deliver: Callable[[Message, int], None],
+                 scope_of: Callable[[str], str] | None = None) -> None:
+        """``deliver(message, seq)`` hands a message to the delivery function under its conversation seq;
+        ``scope_of(run_id)`` the run's own workspace (its routing row; None: every message's ``ws`` is taken as its
+        run's, a router with one scope only, the tests')."""
         self.conversation = conversation
         self.deliver = deliver
+        self.scope_of = scope_of
 
     def route_event(self, source: str, detail: Any, *, detail_type: str) -> Routed:
         """``detail_type``: the event's own (EventBridge's ``detail-type``), which must be the message's type."""
@@ -64,6 +72,12 @@ class Router:
         verdict = judge(message, source)
         if not verdict.allowed:
             return _dropped(source, verdict.reason, message)
+        if self.scope_of is not None and self.scope_of(message.run_id) != message.ws:
+            return _dropped(source, OTHER_WORKSPACE, message)
+        with use_scope(message.ws):
+            return self._append(source, message)
+
+    def _append(self, source: str, message: Message) -> Routed:
         appended = self.conversation.append_to_conversation(message)
         if appended.status not in {NEW, REDELIVERED}:
             return _dropped(source, DROP_REASONS[appended.status], message)
@@ -77,6 +91,7 @@ class Router:
 
 def _from_environment() -> Router:
     from shared.aws import get_dynamodb_client, invoke_lambda_async
+    from shared.engineering_run_scopes import scope_of_run_here
 
     delivery = os.environ['ENGINEERING_DELIVERY_FUNCTION']
 
@@ -84,7 +99,7 @@ def _from_environment() -> Router:
         invoke_lambda_async(delivery, {'message': message.to_dict(), 'seq': seq})
 
     store = ConversationStore(get_dynamodb_client(), os.environ['ENGINEERING_TABLE'])
-    return Router(store, deliver=deliver)
+    return Router(store, deliver=deliver, scope_of=scope_of_run_here)
 
 
 _router: Router | None = None

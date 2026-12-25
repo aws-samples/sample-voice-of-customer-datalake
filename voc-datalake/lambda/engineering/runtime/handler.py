@@ -109,6 +109,7 @@ import contextlib
 import json
 import os
 import time
+from collections import Counter
 from collections.abc import Callable, Mapping
 from dataclasses import replace
 from decimal import Decimal
@@ -378,17 +379,57 @@ def _runs() -> RunStore:
 
 
 def tick(_event: Mapping[str, Any]) -> dict[str, Any]:
+    """One pass of the supervisor over every scope with a watched run (8.00.00: each workspace's runs in its own
+    scope, shared/engineering_run_scopes.py ``scopes_with_runs``; the deployment's own always), best effort per scope;
+    the rule is switched off only once no scope lists a run."""
     now = clock()
     supervisor = _supervisor()
     _hook_approval(supervisor)
-    statuses = supervisor.tick(int(now))
-    _finish_stops(int(now))
-    _settle()
+    statuses: Counter[str] = Counter()
+    failed: Exception | None = None
+    for scope in _scopes_with_runs():
+        try:
+            with use_scope(scope):
+                statuses.update(supervisor.tick(int(now)))
+                _finish_stops(int(now))
+                _release_settled()
+        except Exception as error:
+            # One scope's failing read must not keep the supervisor from every other scope's runs; the tick still
+            # fails once they have run (no heartbeat: the alarm sees it, as it saw a failing tick before).
+            logger.exception('engineering supervisor: a scope\'s runs could not be ticked', extra={'scope': scope})
+            failed = failed or error
+    if failed is not None:
+        raise failed
+    _switch_off_when_idle()
     # Embedded metrics (no API call), only while the rule runs: the heartbeat alarm's and the run monitor's.
     live = sum(count for status, count in statuses.items() if status in LIVE_STATUSES)
     metrics.add_metric(name='EngineeringSupervisorHeartbeat', unit=MetricUnit.Count, value=1)
     metrics.add_metric(name='EngineeringLiveSessions', unit=MetricUnit.Count, value=live)
-    return {'sessions': statuses}
+    return {'sessions': dict(statuses)}
+
+
+def _scopes_with_runs() -> list[str]:
+    """Every scope with a watched run, the deployment's own first (shared/engineering_run_scopes.py)."""
+    from shared.aws import get_dynamodb_client
+    from shared.engineering_run_scopes import scopes_with_runs
+    return scopes_with_runs(get_dynamodb_client(), os.environ['ENGINEERING_TABLE'])
+
+
+def _switch_off_when_idle() -> None:
+    """With no run listed in any scope, switch the rule off and re-read (a run started meanwhile switches it on)."""
+    if not _any_listed():
+        _switch(False)
+        if _any_listed():
+            _switch(True)
+
+
+def _any_listed() -> bool:
+    runs = _runs()
+    for scope in _scopes_with_runs():
+        with use_scope(scope):
+            if runs.listed():
+                return True
+    return False
 
 
 def signal_action(event: Mapping[str, Any]) -> dict[str, Any]:
@@ -656,7 +697,14 @@ def _optional_number(event: Mapping[str, Any], name: str, kind: type) -> Any:
 
 
 def _settle() -> None:
-    """Stop listing every ended run without a live agent; with none listed, switch the rule off and re-read."""
+    """Stop listing every ended run of the current scope without a live agent; with none listed in any scope, switch
+    the rule off and re-read."""
+    _release_settled()
+    _switch_off_when_idle()
+
+
+def _release_settled() -> None:
+    """Stop listing every ended run of the current scope without a live agent (its retrospective handed on first)."""
     runs, sessions = _runs(), _supervisor().sessions
     for run_id in runs.listed():
         run = runs.get(run_id)
@@ -671,10 +719,6 @@ def _settle() -> None:
                 # tick; the learning loop's writes are create-only, a second start writes nothing new).
                 _hand_on({'action': 'retrospective', 'run_id': run_id})
             runs.release(run_id)
-    if not runs.listed():
-        _switch(False)
-        if runs.listed():
-            _switch(True)
 
 
 #: Each listed run's Learn hours at a person, once read (its flow copy never changes), at most this many runs.

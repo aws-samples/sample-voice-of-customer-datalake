@@ -17,8 +17,11 @@ refuses every other, and any request off its shape, before anything is read (``A
   with the JWT; a 404 is not covered, answered in ``uncovered``), then one installation token per installation with exactly
   ``{issues: read, metadata: read}`` and ``repositories`` narrowed to the run's ones it covers. The answer,
   ``{tokens: [{repositories, token, expires_at}], uncovered}``, is the ingestor's, which revokes each token at the
-  end of its run. A request naming a workspace is refused: a workspace's run signs in with its own token, the
-  deployment's Apps are the deployment's (D8, until 3g3);
+  end of its run. Since 8.00.00 a workspace's run names its workspace (``workspace_id``) and signs in with that
+  workspace's own App, and a deployment-wide run with the deployment's: before anything is minted the App must be
+  the scope's (its ``CONNECTIONS#<scope>`` / ``GITHUB_APP#<id>`` row in voc-agents, not removed:
+  ``app_belongs_to``), else the request is refused (D8: no workspace signs in with another's App). Every other
+  action naming a workspace is refused;
 * ``ensure_label`` ``{app_id, installation_id, repository, label}`` (7.50.02), the Agents API's: the ``voc-agent``
   label on one connected repository, created only when it is missing. ``label`` must be exactly ``LABEL`` (any
   other name is refused before anything is read), the installation must be the one GitHub says covers the
@@ -89,8 +92,10 @@ from engineering.connectors.upstream import (
     parse_query,
     search_text,
 )
+from shared.engineering_scope import ENGINEERING_SCOPE, use_scope
 from shared.invocation_cost import measure_invocation_cost
 from shared.logging import logger
+from shared.workspace_ids import is_workspace_id
 
 INSPECT: Final = 'inspect_installation'
 ISSUES_ACTION: Final = 'issues_token'
@@ -125,6 +130,10 @@ REQUEST_TIMEOUT_SECONDS: Final = 5.0
 #: The keys a request may carry besides ``action``; a workspace's is named so its refusal says why.
 _INSPECT_FIELDS: Final = frozenset({'action', 'app_id', 'installation_id'})
 _ISSUES_FIELDS: Final = frozenset({'action', 'app_id', 'repositories'})
+#: (8.00.00) A workspace's run's ``issues_token``: its workspace's id beside them.
+ISSUES_WORKSPACE_FIELD: Final = 'workspace_id'
+#: voc-agents, where each scope's GitHub Apps are recorded (the broker's name for it, connectors/handler.py).
+APP_OWNERS_TABLE_ENV: Final = 'ENGINEERING_CONNECTIONS_TABLE'
 _LABEL_FIELDS: Final = frozenset({'action', 'app_id', 'installation_id', 'repository', 'label'})
 _SEARCH_FIELDS: Final = frozenset({'action', 'app_id', 'installation_id', 'query'})
 _REPOSITORY_FIELDS: Final = frozenset({'action', 'app_id', 'installation_id', 'repository', 'details'})
@@ -196,8 +205,10 @@ def parse_request(event: object) -> tuple[str, dict[str, Any]]:
     action = event.get('action') if isinstance(event, Mapping) else None
     if action not in ACTIONS or not isinstance(event, Mapping):
         raise AppTokensRefused(f'this function takes {", ".join(sorted(repr(name) for name in ACTIONS))} only')
-    if _WORKSPACE_FIELDS & set(event):
-        raise AppTokensRefused('a workspace\'s run signs in with its own token: the GitHub Apps are the deployment\'s')
+    named = _WORKSPACE_FIELDS & set(event)
+    if named and not (action == ISSUES_ACTION and named == frozenset({ISSUES_WORKSPACE_FIELD})
+                      and is_workspace_id(event[ISSUES_WORKSPACE_FIELD])):
+        raise AppTokensRefused('only a workspace\'s issues sign-in names its workspace (workspace_id, its id)')
     if action in (SEARCH_ACTION, REPOSITORY_ACTION, FORK_ACTION):
         return action, _public_request(action, event)
     if action == LABEL_ACTION:
@@ -213,9 +224,33 @@ def parse_request(event: object) -> tuple[str, dict[str, Any]]:
             raise AppTokensRefused('the request is {action, app_id, installation_id}')
         return action, {'app_id': _number(event['app_id'], 'app_id'),
                         'installation_id': int(_number(event['installation_id'], 'installation_id'))}
-    if frozenset(event) != _ISSUES_FIELDS:
-        raise AppTokensRefused('the request is {action, app_id, repositories}')
-    return action, {'app_id': _number(event['app_id'], 'app_id'), 'repositories': _repositories(event['repositories'])}
+    if frozenset(event) - {ISSUES_WORKSPACE_FIELD} != _ISSUES_FIELDS:
+        raise AppTokensRefused('the request is {action, app_id, repositories, workspace_id?}')
+    return action, {'app_id': _number(event['app_id'], 'app_id'), 'repositories': _repositories(event['repositories']),
+                    'workspace_id': event.get(ISSUES_WORKSPACE_FIELD)}
+
+
+def app_belongs_to(table: Any, workspace_id: str | None, app_id: str) -> bool:
+    """Whether GitHub App ``app_id`` is the scope's own: the workspace's, or (None) the deployment's
+    (``ENGINEERING_SCOPE``): its App row in the scope's connections partition (voc-agents ``table``), not removed; one
+    consistent GetItem."""
+    from engineering.connectors.connections import partition
+    from engineering.connectors.github_apps import APP_ROW_PREFIX
+
+    with use_scope(ENGINEERING_SCOPE if workspace_id is None else workspace_id):
+        key = {'pk': partition(), 'sk': f'{APP_ROW_PREFIX}{app_id}'}
+    item = table.get_item(Key=key, ConsistentRead=True, ProjectionExpression='#removed',
+                          ExpressionAttributeNames={'#removed': 'removed'}).get('Item')
+    return item is not None and item.get('removed') is not True
+
+
+def _owners_table() -> Any:
+    """voc-agents (``APP_OWNERS_TABLE_ENV``), or ``AppTokensRefused`` when the function names none (fail closed)."""
+    name = os.environ.get(APP_OWNERS_TABLE_ENV, '')
+    if not name:
+        raise AppTokensRefused('this function names no table of the GitHub Apps\' owners')
+    from shared.aws import get_dynamodb_resource
+    return get_dynamodb_resource().Table(name)
 
 
 @lru_cache(maxsize=1)
@@ -544,4 +579,8 @@ def lambda_handler(event: object, context: object) -> dict[str, Any]:
                                         request['details'])
     if action == FORK_ACTION:
         return tokens.inspect_fork(request['app_id'], request['installation_id'], request['upstream'])
+    if not app_belongs_to(_owners_table(), request['workspace_id'], request['app_id']):
+        logger.warning('engineering app tokens: an issues sign-in named another scope\'s GitHub App',
+                       extra={'workspace_id': request['workspace_id'] or ''})
+        raise AppTokensRefused('the GitHub App is not this workspace\'s: connect it in this workspace first')
     return tokens.issues(request['app_id'], request['repositories'])

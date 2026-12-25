@@ -25,17 +25,17 @@ Rate limits never sleep: a 403/429 with ``Retry-After`` or an exhausted quota,
 a quota near its floor, or too little Lambda time left raise ``StopRun`` in the
 client, which ends the run successfully with its progress kept.
 
-Sign-in: the source's fine-grained ``token``, or (7.45.00) one of the deployment's
-GitHub Apps (``github_app_id``), for a deployment-wide run only, where the
-engineering agents are deployed: the run asks the token function
-(voc-engineering-app-tokens, ``ENGINEERING_APP_TOKENS_FUNCTION``) for
-``issues_token`` with its repositories, gets one installation token per
+Sign-in: the source's fine-grained ``token``, or (7.45.00) one of its scope's
+GitHub Apps (``github_app_id``), where the engineering agents are deployed: the
+run asks the token function (voc-engineering-app-tokens,
+``ENGINEERING_APP_TOKENS_FUNCTION``) for ``issues_token`` with its repositories
+(and, a workspace's run, since 8.00.00, its ``workspace_id``: the function mints
+only for an App that workspace connected, a deployment-wide run's only for the
+deployment's, D8), gets one installation token per
 installation, each exactly ``{issues: read, metadata: read}`` and narrowed to the
 run's repositories it covers, reads each repository with its installation's
 token, skips the ones no installation covers (``uncovered``, logged), and revokes
-every token when the run ends. A run in a workspace ignores ``github_app_id``: it
-signs in with its own token (the Apps are the deployment's, D8). No token is
-logged or answered.
+every token when the run ends. No token is logged or answered.
 """
 
 import json
@@ -77,14 +77,18 @@ def _lambda_client():
                                                 retries={"total_max_attempts": 1}))
 
 
-def _app_tokens(function: str, app_id: str, repos: tuple[str, ...]) -> dict | None:
+def _app_tokens(function: str, app_id: str, repos: tuple[str, ...], workspace_id: str | None = None) -> dict | None:
     """The token function's ``issues_token`` answer, or None when it refused or could not be reached (logged by kind,
-    never with a token)."""
+    never with a token). ``workspace_id``: a workspace's run's (8.00.00), which signs in with that workspace's own App
+    (the function refuses an App the workspace has not connected); None: a deployment-wide run, the deployment's."""
     from botocore.exceptions import BotoCoreError, ClientError
 
+    request: dict[str, object] = {"action": "issues_token", "app_id": app_id, "repositories": list(repos)}
+    if workspace_id is not None:
+        request["workspace_id"] = workspace_id
     try:
-        response = _lambda_client().invoke(FunctionName=function, InvocationType="RequestResponse", Payload=json.dumps(
-            {"action": "issues_token", "app_id": app_id, "repositories": list(repos)}).encode())
+        response = _lambda_client().invoke(FunctionName=function, InvocationType="RequestResponse",
+                                           Payload=json.dumps(request).encode())
         payload = json.loads(response["Payload"].read() or b"{}")
     except (BotoCoreError, ClientError, ValueError, KeyError, OSError) as error:
         logger.warning(f"github_issues: the GitHub App's tokens could not be asked for ({type(error).__name__})")
@@ -183,13 +187,12 @@ class GitHubIssuesIngestor(BaseIngestor):
             logger.info(f"github_issues: {sum(c.requests_made for c, _ in clients)} GitHub requests, {self._items} items")
 
     def _sign_in(self) -> list[tuple[GitHubClient, tuple[str, ...]]]:
-        """Each client the run reads with and the repositories it reads: the GitHub App's tokens (a deployment-wide run
-        naming one), else the source's token; none when neither is configured."""
+        """Each client the run reads with and the repositories it reads: the GitHub App's tokens (its scope's own App:
+        a workspace's run its workspace's, a deployment-wide run the deployment's, 8.00.00), else the source's token;
+        none when neither is configured."""
         app_id = self.config.github_app_id
-        if app_id and self.scope is None:
-            return self._app_sign_in(app_id)
         if app_id:
-            logger.info("github_issues: a workspace's run signs in with its own token; github_app_id is ignored")
+            return self._app_sign_in(app_id)
         if not self._token:
             logger.warning("github_issues: token or repos not configured; nothing to fetch")
             return []
@@ -200,7 +203,7 @@ class GitHubIssuesIngestor(BaseIngestor):
         if not function:
             logger.warning("github_issues: signing in with a GitHub App needs the engineering agents; nothing fetched")
             return []
-        answer = _app_tokens(function, app_id, self.config.repos)
+        answer = _app_tokens(function, app_id, self.config.repos, None if self.scope is None else self.scope.ws)
         if answer is None:
             metrics.add_metric(name="GitHubAppSignInFailed", unit="Count", value=1)
             return []

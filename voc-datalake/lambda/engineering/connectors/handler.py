@@ -52,6 +52,8 @@ from collections.abc import Callable, Mapping
 from functools import lru_cache
 from typing import Any, Final
 
+from botocore.exceptions import BotoCoreError, ClientError
+
 from engineering.connectors.broker import Broker, DocsRequest, NotNow, NotPermitted
 from engineering.connectors.connections import CONNECTION_ID, PARAMETER_PREFIX_ENV, WRITE_TOKENS_PREFIX_ENV
 from engineering.connectors.credentials import ParameterStoreCredentials, WriteTokens
@@ -86,6 +88,7 @@ from engineering.connectors.identity import (
     PUSH_BUNDLE,
     REACTIONS,
     READ,
+    RUNTIME_ROLE,
     START_ROLE,
     TENETS_READ,
     Caller,
@@ -103,7 +106,14 @@ from engineering.freeze import write_refusal
 from engineering.runtime.interface import MAX_ATTEMPT
 from engineering.workspace.store import WorkspaceStore
 from shared.engineering_agents import ENGINEERING_TABLE_ENV
-from shared.engineering_scope import ENGINEERING_WORKSPACE_BUCKET_ENV
+from shared.engineering_run_scopes import RunScopeError, scope_of_run_here
+from shared.engineering_scope import (
+    ENGINEERING_SCOPE,
+    ENGINEERING_WORKSPACE_BUCKET_ENV,
+    SCOPE_FIELD,
+    is_scope,
+    use_scope,
+)
 from shared.invocation_cost import instrumented_handler
 from shared.logging import logger
 
@@ -154,7 +164,9 @@ def _response(status: int, payload: Mapping[str, object], retry_after: int | Non
     return {'statusCode': status, 'headers': headers, 'body': body}
 
 
-def _request(event: Mapping[str, object]) -> tuple[str, dict[str, object]]:
+def _request(event: Mapping[str, object]) -> tuple[str, dict[str, object], object]:
+    """The operation, its args and the scope the body names (``SCOPE_FIELD``, None when it names none: 8.00.00, the
+    start's and the runtime's calls in a workspace's run, ``reactions_broker.signed_call``)."""
     raw = event.get('body')
     if not isinstance(raw, str) or not raw or len(raw) > MAX_BODY_CHARS:
         raise BadRequest('The request needs a JSON body of at most 6 MB.')
@@ -164,14 +176,37 @@ def _request(event: Mapping[str, object]) -> tuple[str, dict[str, object]]:
         parsed = json.loads(raw)
     except (binascii.Error, UnicodeDecodeError, ValueError):
         raise BadRequest('The body is not JSON.') from None
-    if not isinstance(parsed, dict) or set(parsed) != {'operation', 'args'}:
+    if not isinstance(parsed, dict) or not {'operation', 'args'} <= set(parsed) <= {'operation', 'args', SCOPE_FIELD}:
         raise BadRequest('The body is {"operation": ..., "args": {...}} and nothing else.')
     operation, args = parsed['operation'], parsed['args']
     if not isinstance(operation, str) or operation not in _OPERATIONS:
         raise BadRequest(f'The operation is one of {", ".join(sorted(_OPERATIONS))}.')
     if not isinstance(args, dict):
         raise BadRequest('The args are a JSON object.')
-    return operation, args
+    return operation, args, parsed.get(SCOPE_FIELD)
+
+
+def _scope_for(caller: Caller, args: Mapping[str, object], named: object,
+               scope_of: Callable[[str], str] | None) -> str:
+    """The engineering scope the call acts in (8.00.00): voc-engineering-start's, the one its body names (the start
+    runs in the scope the Agents API resolved; none: the deployment's own); an agent's, its run's own (its routing row,
+    by the run its session names: an agent never names one); the runtime's, the run its reactions read names, which its
+    body's scope, when named, must be. ``scope_of`` None: the deployment's own (a broker with no table)."""
+    if caller.role == START_ROLE:
+        if named is None:
+            return ENGINEERING_SCOPE
+        if not is_scope(named) or not isinstance(named, str):
+            raise BadRequest(f'{SCOPE_FIELD} is default or a workspace id.')
+        return named
+    if named is not None and caller.role != RUNTIME_ROLE:
+        raise BadRequest('An agent names no workspace: its run says which.')
+    run_id = caller.run_id or args.get('run_id')
+    if scope_of is None or not isinstance(run_id, str) or not _RUN_ID.fullmatch(run_id):
+        return ENGINEERING_SCOPE   # (a malformed run id is the operation's own refusal)
+    scope = scope_of(run_id)
+    if named is not None and named != scope:
+        raise BadRequest('The run is not in the workspace the request names.')
+    return scope
 
 
 def _keys(args: Mapping[str, object], required: set[str], optional: frozenset[str] = frozenset()) -> None:
@@ -370,13 +405,20 @@ WRITING_OPERATIONS: Final = frozenset({POST_COMMENT, LABEL_ISSUE, PUSH_BUNDLE, O
                                        OPEN_UPSTREAM_PR, PUSH_APPROVED_DOCS})
 
 
-def _answer(event: Mapping[str, object], caller: Caller, broker: Broker) -> tuple[str | None, dict[str, Any]]:
+def _answer(event: Mapping[str, object], caller: Caller, broker: Broker,
+            scope_of: Callable[[str], str] | None = None) -> tuple[str | None, dict[str, Any]]:
     operation: str | None = None
     try:
-        operation, args = _request(event)
+        operation, args, named = _request(event)
+        try:
+            scope = _scope_for(caller, args, named, scope_of)
+        except (ClientError, BotoCoreError, RunScopeError):
+            logger.exception('broker: the run\'s workspace could not be read')
+            return operation, _response(503, {'error': 'The run\'s workspace could not be read: retry.'})
         if operation in WRITING_OPERATIONS and (refused := write_refusal()) is not None:
             return operation, refused   # M3's freeze, or the move before the scope is default's
-        return operation, _response(200, {'result': _OPERATIONS[operation](broker, caller, args)})
+        with use_scope(scope):   # (the run's own workspace: its records, connections and patches there alone)
+            return operation, _response(200, {'result': _OPERATIONS[operation](broker, caller, args)})
     except BadRequest as exc:
         return operation, _response(400, {'error': str(exc)})
     except NoConnection:
@@ -404,15 +446,17 @@ def _caller(event: Mapping[str, object], role_name_pattern: str, account: str,
 
 
 def handle(event: Mapping[str, object], role_name_pattern: str, account: str, broker: Broker,
-           runtime: tuple[str, str] = ('', ''), start: tuple[str, str] = ('', '')) -> dict[str, Any]:
+           runtime: tuple[str, str] = ('', ''), start: tuple[str, str] = ('', ''),
+           scope_of: Callable[[str], str] | None = None) -> dict[str, Any]:
     """The function URL's response to ``event``, for callers of ``account`` (the broker's own): an agent of a run,
     or voc-engineering-runtime (``runtime``: its execution role's name and its function's, which Lambda names its
-    session after; ``('', '')``: none admitted), or voc-engineering-start (``start``, the same, 7.47.00)."""
+    session after; ``('', '')``: none admitted), or voc-engineering-start (``start``, the same, 7.47.00).
+    ``scope_of(run_id)``: a run's own workspace (8.00.00, its routing row; None: the deployment's own)."""
     caller = _caller(event, role_name_pattern, account, runtime, start)
     if caller is None:
         logger.warning('broker call refused', extra={'status': 403})
         return _response(403, {'error': 'The caller is not an engineering agent.'})
-    operation, response = _answer(event, caller, broker)
+    operation, response = _answer(event, caller, broker, scope_of)
     logger.info('broker call', extra={'operation': operation, 'role': caller.role, 'run_id': caller.run_id,
                                       'agent': caller.agent_index, 'status': response['statusCode']})
     return response
@@ -477,6 +521,7 @@ def lambda_handler(event: dict[str, Any], context: Any) -> dict[str, Any]:
                                  environ.get(BUCKET_ENV, ''), environ.get(AGGREGATES_ENV, ''),
                                  environ.get(CONNECTIONS_TABLE_ENV, ''), environ.get(WRITE_TOKENS_PREFIX_ENV, '')),
                       (environ.get(RUNTIME_ROLE_NAME_ENV, ''), environ.get(RUNTIME_FUNCTION_ENV, '')),
-                      (environ.get(START_ROLE_NAME_ENV, ''), environ.get(START_FUNCTION_ENV, '')))
+                      (environ.get(START_ROLE_NAME_ENV, ''), environ.get(START_FUNCTION_ENV, '')),
+                      scope_of_run_here if environ.get(TABLE_ENV) else None)
     finally:
         WRITE_READY_BY.reset(ready)
