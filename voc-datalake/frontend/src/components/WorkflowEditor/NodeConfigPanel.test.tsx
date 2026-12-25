@@ -12,11 +12,15 @@
  * - read-only callers see every setting disabled.
  *
  * The panel runs in a stateful harness so a sequence of edits composes like in
- * the editor; `onDefinition` records every definition it emits.
+ * the editor; `onDefinition` records every definition it emits. It mounts in a
+ * QueryClientProvider, as in the app: an engineering step's card panel asks
+ * whether the caller administers the page's scope, which since 8.00.00 reads
+ * their workspace memberships (pages/Agents/useAgentsAdmin.ts).
  */
 import { describe, expect, it, vi } from 'vitest'
 import { useState } from 'react'
 import { render, screen, within } from '@testing-library/react'
+import { renderWithQueryClient } from '@test/query-client'
 import userEvent from '@testing-library/user-event'
 import { NodeConfigPanel } from './NodeConfigPanel'
 import { selectLoop, selectStep, viewOf } from './selection'
@@ -74,7 +78,7 @@ const NO_ISSUES: readonly string[] = []
 
 function renderPanel(selection: CanvasSelection, { readOnly = false, issues = NO_ISSUES, initial = DEFINITION }: RenderOptions = {}) {
   const onDefinition = vi.fn<(definition: WorkflowDefinition) => void>()
-  render(<Harness initial={initial} selection={selection} readOnly={readOnly} issues={issues} onDefinition={onDefinition} />)
+  renderWithQueryClient(<Harness initial={initial} selection={selection} readOnly={readOnly} issues={issues} onDefinition={onDefinition} />)
   const last = (): WorkflowDefinition => {
     const call = onDefinition.mock.calls.at(-1)
     if (call === undefined) throw new Error('the panel emitted no change')
