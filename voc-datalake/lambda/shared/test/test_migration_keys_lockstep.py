@@ -52,4 +52,4 @@ def test_the_brief_rows_are_copied_under_the_keys_the_brief_reads(briefs: Module
 
 def test_the_seed_marker_is_copied_where_a_workspace_reads_it(agents: ModuleType) -> None:
     assert agents.WORKSPACE_SEED_SK == agent_seed.WORKSPACE_SEED_SK
-    assert dict(agents.DEPLOYMENT_SEED_KEY) == dict(agent_seed.SEED_KEY)
+    assert dict(agents.DEPLOYMENT_SEED_KEY) == dict(agent_seed.DEFAULT_SEED.key)

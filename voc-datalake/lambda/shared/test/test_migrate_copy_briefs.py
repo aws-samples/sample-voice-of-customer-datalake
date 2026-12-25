@@ -49,7 +49,9 @@ def test_the_step_is_registered_and_m1_places_the_brief_families(script):
     assert script.COPY_STEPS['briefs'] == ('voc-aggregates', ('briefs', 'brief_subscribers', 'brief_preferences'))
     placed = {(form.family, form.kind) for form in families.FORMS if form.family.startswith('brief')}
     assert placed == {('briefs', families.MOVES), ('brief_subscribers', families.MOVES),
-                      ('brief_preferences', families.MOVES), ('brief_org_layers', families.REBUILT)}
+                      ('brief_preferences', families.MOVES), ('brief_org_layers', families.REBUILT),
+                      # the erasure's registry of the deployment's brief partitions: control rows, kept (8.00.00)
+                      ('brief_index', families.KEPT)}
     assert all(('voc-aggregates', name) in families.STEPPED
                for name in ('briefs', 'brief_subscribers', 'brief_preferences'))
 
