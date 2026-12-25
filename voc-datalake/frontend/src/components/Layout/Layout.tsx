@@ -47,6 +47,7 @@ import { useAgentsNeedingDecision } from '../../hooks/useAgentsNeedingDecision'
 import { useConfigStore } from '../../store/configStore'
 import { useAuthStore, useIsAdmin } from '../../store/authStore'
 import { useLeadershipAccess } from '../../pages/Leadership/useLeadershipAccess'
+import { useManagesParticipants } from '../../pages/Participants/useManagesParticipants'
 import { useSignOut } from '../../hooks/useSignOut'
 import TimeRangeSelector from '../TimeRangeSelector/TimeRangeSelector'
 import ThemeToggle from '../ThemeToggle/ThemeToggle'
@@ -93,8 +94,8 @@ const NAV_ITEMS: NavItem[] = [
   { to: '/agents', icon: Workflow, labelKey: 'agents:nav.label', menuKey: 'agents', section: 'nav.section.build' },
   { to: '/feedback-forms', icon: FileText, labelKey: 'nav.feedbackForms', menuKey: 'feedback-forms', section: 'nav.section.validate' },
   { to: '/prioritization', icon: ListOrdered, labelKey: 'nav.prioritization', menuKey: 'prioritization', section: 'nav.section.validate' },
-  // (an administrator's: the deployment's participants, the owner's privacy fix, 12-02)
-  { to: '/participants', icon: Contact, labelKey: 'nav.participants', menuKey: 'participants', adminOnly: true, section: 'nav.section.validate' },
+  // (the scope's administrators': a workspace's admins in one, else the deployment's; the owner's privacy fix, 12-02)
+  { to: '/participants', icon: Contact, labelKey: 'nav.participants', menuKey: 'participants', participantManagersOnly: true, section: 'nav.section.validate' },
   { to: '/company', icon: Compass, labelKey: 'nav.company', menuKey: 'company', section: 'nav.section.knowledge' },
   { to: '/memory', icon: Brain, labelKey: 'nav.memory', menuKey: 'memory', section: 'nav.section.knowledge' },
   { to: '/library', icon: Library, labelKey: 'nav.library', menuKey: 'library', section: 'nav.section.knowledge' },
@@ -105,12 +106,20 @@ const NAV_ITEMS: NavItem[] = [
   { to: '/admin', icon: Settings, labelKey: 'nav.admin', menuKey: 'settings', adminOnly: true, section: 'nav.section.admin' },
 ]
 
-function isNavItemVisible(item: NavItem, isAdmin: boolean, isScopeAdmin: boolean): boolean {
+/** Who the signed-in user is, for the items gated by role. */
+interface NavViewer {
+  readonly isAdmin: boolean
+  readonly isScopeAdmin: boolean
+  readonly managesParticipants: boolean
+}
+
+function isNavItemVisible(item: NavItem, viewer: NavViewer): boolean {
   // Check if menu item is enabled in config
   if (!isMenuItemEnabled(item.menuKey)) return false
   // Check admin-only restriction
-  if (item.adminOnly === true && !isAdmin) return false
-  return item.scopeAdminsOnly !== true || isScopeAdmin
+  if (item.adminOnly === true && !viewer.isAdmin) return false
+  if (item.participantManagersOnly === true && !viewer.managesParticipants) return false
+  return item.scopeAdminsOnly !== true || viewer.isScopeAdmin
 }
 
 /**
@@ -237,6 +246,7 @@ export default function Layout() {
   const { user, isAuthenticated } = useAuthStore()
   const isAdmin = useIsAdmin()
   const isScopeAdmin = useLeadershipAccess().canRead
+  const managesParticipants = useManagesParticipants()
   const dateParams = getDateRangeParams(timeRange, customDays, dateBasis)
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
   const { mobileMenuOpen, openMenu, closeMenu } = useMobileMenu(location.pathname)
@@ -253,7 +263,7 @@ export default function Layout() {
   const brand = useBrandName(config.apiEndpoint)
 
   // Filter nav items based on menu config and user role
-  const visibleNavItems = NAV_ITEMS.filter(item => isNavItemVisible(item, isAdmin, isScopeAdmin))
+  const visibleNavItems = NAV_ITEMS.filter(item => isNavItemVisible(item, { isAdmin, isScopeAdmin, managesParticipants }))
 
   // Badge count comes from /metrics/summary (exact: it sums the precomputed
   // METRIC#urgent daily aggregates), NOT from /feedback/urgent whose `count`

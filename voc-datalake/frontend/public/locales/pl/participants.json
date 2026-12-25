@@ -188,7 +188,7 @@
   "errors": {
     "generic": "Coś poszło nie tak. Spróbuj ponownie.",
     "forbidden": "Nie masz uprawnień do wykonania tej czynności.",
-    "adminOnly": "Uczestnicy są współdzieleni w całym wdrożeniu, dlatego tylko administrator może zobaczyć osoby, listy i prośby.",
+    "adminOnly": "Tylko administrator może zobaczyć osoby, listy i prośby (w obszarze roboczym jego administratorzy).",
     "notFound": "Ten element już nie istnieje.",
     "conflict": "Osoba z tym adresem e-mail już istnieje.",
     "throttled": "Zbyt wiele żądań. Odczekaj chwilę i spróbuj ponownie.",

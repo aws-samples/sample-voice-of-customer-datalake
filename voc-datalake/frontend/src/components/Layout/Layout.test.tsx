@@ -49,6 +49,10 @@ vi.mock('../../store/authStore', () => ({
   useIsPlatformAdmin: vi.fn(() => false),
 }))
 
+// Who manages the participants (a workspace's admins in one, else the deployment's): its own suite decides it
+// (pages/Participants/useManagesParticipants.test.ts); here only that the sidebar follows it.
+vi.mock('../../pages/Participants/useManagesParticipants', () => ({ useManagesParticipants: vi.fn(() => true) }))
+
 // Mock menu config so P11 gating tests can toggle individual items.
 // Defaults to all-enabled so existing tests see every nav link.
 const mockIsMenuItemEnabled = vi.fn((_key: string) => true)
@@ -84,6 +88,7 @@ import { useYieldLauncher } from '../../assistant/bubble/launcherYield'
 import { useThemeStore } from '../../theme/themeStore'
 import { WORKSPACE_THEME_CHOICE } from '../../theme/themeCatalog'
 import { useAuthStore, useIsAdmin } from '../../store/authStore'
+import { useManagesParticipants } from '../../pages/Participants/useManagesParticipants'
 
 /**
  * @param initialEntries - router history to start from
@@ -491,6 +496,7 @@ describe('nav sections and gating (Listen → Understand → Build → Validate,
     mockGetSummary.mockResolvedValue({ urgent_count: 0 })
     mockIsMenuItemEnabled.mockImplementation(() => true)
     vi.mocked(useIsAdmin).mockReturnValue(true)
+    vi.mocked(useManagesParticipants).mockReturnValue(true)
   })
 
   it('renders every section header', async () => {
@@ -546,11 +552,18 @@ describe('nav sections and gating (Listen → Understand → Build → Validate,
     expect(screen.getByRole('link', { name: /dashboard/i })).toBeInTheDocument()
   })
 
-  it('hides Participants from non-admins, the deployment\'s people being an admin\'s (the privacy fix, 12-02)', async () => {
-    vi.mocked(useIsAdmin).mockReturnValue(false)
+  it('hides Participants from whoever does not manage them (the privacy fix, 12-02)', async () => {
+    vi.mocked(useManagesParticipants).mockReturnValue(false)
     await renderNavWithPhases()
     expect(screen.queryByRole('link', { name: /participants/i })).not.toBeInTheDocument()
     expect(screen.getByRole('link', { name: /prioritization/i })).toBeInTheDocument()
+  })
+
+  it('shows Participants to a workspace\'s admin outside the deployment\'s admins group (8.00.00)', async () => {
+    vi.mocked(useIsAdmin).mockReturnValue(false)
+    await renderNavWithPhases()
+    expect(screen.getByRole('link', { name: /participants/i })).toBeInTheDocument()
+    expect(screen.queryByText('Administration')).not.toBeInTheDocument()
   })
 
   it('names the account menu after the user and opens My profile, outside the rail sections', async () => {
