@@ -39,8 +39,8 @@ workspace layer (shared/ws_repo.py):
   its scan state (``WS#{ws}#RADARSCAN``, the running scan's lock left out) and each partition its owner list names
   (``WS#{ws}#RADAR_OWNED``), one outside the workspace skipped and counted; each row's own attributes and nested
   maps after the secret-name check;
-* from voc-engineering and voc-eng-workspace (3g3-c part 3, jobs/workspace_export/engineering.py), for the
-  engineering scope's own workspace only: ``engineering`` (its rows, the one Scan of the export: the layer's filter and row check
+* from voc-engineering and voc-eng-workspace (3g3-c part 3, jobs/workspace_export/engineering.py), for every
+  workspace since 8.00.00: ``engineering`` (its rows, the one Scan of the export: the layer's filter and row check
   keep it to that workspace's rows) and ``engineering_objects`` (its objects, copied whole by the handler as the raw
   bucket's are, 3g3-c part 4).
 
@@ -184,6 +184,14 @@ NOT_EXPORTED: Final = {
                             'the items they name are in library.'),
     'agent_bookkeeping': ("Routing: the registry of the agents', workflows' and engineering settings' partitions "
                           '(AGENT_REGISTRY); what it lists is in agents_workflows.'),
+    'engineering_connections': ("Configuration: the engineering agents' repository connections of this workspace in "
+                                "voc-agents (CONNECTIONS#, their CI attestations and GitHub App setup), their issue "
+                                'claims (ISSUE_RUN#) and trusted triage rows (ISSUE_TRIAGE#): a connection names '
+                                'credentials in the parameter store, which are never exported; connect the '
+                                'repositories again where the data is imported. The runs they started are in '
+                                'engineering.'),
+    'engineering_routing': ("Routing: each engineering run's routing row (RUN_SCOPE#) and its row in the registry of "
+                            'the scopes with active runs (RUN_SCOPES); the runs they route to are in engineering.'),
     'project_bookkeeping': ("Routing: the project and review link registries (PROJECT_IDS, DOCSHARE_IDS), each "
                             "project's list of its commented series (COMMENT_SERIES#), a series' pointer to its "
                             "current review link (SHARE) and each link's routing row; the projects and links they "
@@ -536,7 +544,7 @@ class Source:
             # Already only the fields agents.py lists per row kind; none without its view (an older caller's).
             return self.agents.page(entity, cursor) if self.agents is not None else Page([], None)
         if entity in ENGINEERING_ENTITIES:
-            # The rows (``engineering``) only: the engineering scope's own workspace's, whole but their index keys
+            # The rows (``engineering``) only: the workspace's own, whole but their index keys
             # (engineering.py). Since 3g3-c part 4 the objects never come here: the handler copies them whole.
             return self.engineering.page(entity, cursor)
         if entity in _AGGREGATE_PARTITIONS:

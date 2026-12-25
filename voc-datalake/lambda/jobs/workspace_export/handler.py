@@ -47,8 +47,8 @@ Env: ``FEEDBACK_TABLE``, ``AGGREGATES_TABLE``, ``MEMORY_TABLE``, ``CONVERSATIONS
 ``PROJECTS_TABLE``, ``JOBS_TABLE``, ``PARTICIPANTS_TABLE`` (7.39.00: the project entities, projects.py),
 ``AGENTS_TABLE`` (7.80.00: the agents and workflows, agents.py), ``RADAR_TABLE`` (7.614.00: the workspace's own
 Radar rows, entities.py ``radar``), ``RAW_DATA_BUCKET``; ``ENGINEERING_TABLE`` and
-``ENGINEERING_WORKSPACE_BUCKET`` with the engineering agents only (3g3-c part 3: the engineering scope's own
-workspace's rows and objects, engineering.py; since part 4 its objects are copied whole into the zip as
+``ENGINEERING_WORKSPACE_BUCKET`` with the engineering agents only (3g3-c part 3, every workspace since 8.00.00: the
+workspace's engineering rows and objects, engineering.py; since part 4 its objects are copied whole into the zip as
 ``engineering_objects/{key without ws/{ws}/}``, by the same ``_write_objects`` as the raw bucket's, from their own
 checkpoint, the run state's ``engineering_objects``).
 """
@@ -149,7 +149,7 @@ PROJECTS_TABLE, JOBS_TABLE, PARTICIPANTS_TABLE = (
 #: voc-agents (7.80.00, agents.py): the workspace's agents and workflows.
 AGENTS_TABLE: Final = os.environ.get('AGENTS_TABLE', '')
 #: voc-engineering and voc-eng-workspace (3g3-c part 3, engineering.py): set only with the engineering agents; read
-#: only for the engineering scope's own workspace.
+#: for every workspace's export (8.00.00).
 ENGINEERING_TABLE: Final = os.environ.get('ENGINEERING_TABLE', '')
 ENGINEERING_WORKSPACE_BUCKET: Final = os.environ.get('ENGINEERING_WORKSPACE_BUCKET', '')
 #: voc-radar (7.614.00, entities.py ``radar``): the workspace's own Radar rows.

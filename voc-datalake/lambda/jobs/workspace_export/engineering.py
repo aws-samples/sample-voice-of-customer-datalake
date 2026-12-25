@@ -1,12 +1,12 @@
-"""The engineering scope's rows and objects in its own workspace's export (docs/multi-workspace.md 3g3-c parts 3, 4).
+"""A workspace's engineering rows and objects in its export (docs/multi-workspace.md 3g3-c parts 3, 4; 8.00.00).
 
-The engineering agents keep data under one scope at a time: the engineering scope (shared/engineering_scope.py
-``ENGINEERING_SCOPE``, default's workspace id once ``ENGINEERING_WORKSPACE`` names it; ``default`` before, which no
-workspace id is). Only that workspace's export reads anything here; for any other, and without the engineering agents
-or the setting (the job told no table and no bucket: lib/stacks/workspace-export-worker.ts), the entities hold nothing
-and the manifest says why (``engineering.exported``). The table also holds the ``default`` originals M2 copies and
-leaves until its cleanup: the Scan reaches them too, and only its prefix filter and the layer's row check keep the
-export to the workspace's own rows.
+Since 8.00.00 every workspace has its own engineering agents, keyed by its id (shared/engineering_scope.py
+``scope_of``): every workspace's export reads its engineering data here. Without the engineering agents (the job told
+no table and no bucket: lib/stacks/workspace-export-worker.ts) the entities hold nothing and the manifest says why
+(``engineering.exported``). The table also holds the deployment's ``default`` scope and every other workspace's rows:
+the Scan reaches them too, and only its prefix filter and the layer's row check keep the export to the workspace's own
+rows. The runs' routing rows (``RUN_SCOPE#<run>``, ``RUN_SCOPES``, shared/engineering_run_scopes.py) name no
+workspace's partition: routing only, never exported (entities.py ``NOT_EXPORTED`` ``engineering_routing``).
 
 * ``engineering``: voc-engineering's rows under ``WS#{ws}#`` (runs and their boards and conversations, the runs list
   and registry, knowledge packs and tenets, the agents' memory, cards, skills, spend and budgets, run requests, writes,
@@ -35,7 +35,6 @@ from typing import Any, Final
 
 from jobs.workspace_export.objects import ObjectsState
 from jobs.workspace_export.pages import TABLE_KEY, Page, Row, items, key, last_key, start
-from shared.engineering_scope import ENGINEERING_SCOPE
 from shared.ws_repo import WorkspaceObjects, WorkspaceScope, WorkspaceTable, s3_prefix
 
 __all__ = ['ENTITIES', 'NOT_DEPLOYED', 'OBJECTS_ENTITY', 'EngineeringSource', 'check_after', 'objects_section']
@@ -47,16 +46,15 @@ ENTITIES: Final = ('engineering', OBJECTS_ENTITY)
 PAGE_LIMIT: Final = 500
 #: What a reader of the engineering entities should know, for each case.
 NOTE: Final = (
-    "The engineering agents' data of this workspace, the deployment's engineering scope: every row of voc-engineering "
+    "The engineering agents' data of this workspace: every row of voc-engineering "
     "under its partitions, whole but its index keys (engineering: runs, boards, conversations, knowledge packs, the "
     "agents' memory, cards, skills, spend, budgets, run requests, writes, sandboxes), and every current object of the "
     "engineering workspace bucket under its folder, whole, as engineering_objects/<its key without ws/<workspace id>/> "
     "(engineering_objects; engineering.objects lists any not included, and why). Not in it: the engineering agents' "
-    "rows of this scope in voc-agents (its repository connections, issue claims and triage). Members are named by "
+    "rows of this workspace in voc-agents (its repository connections, issue claims and triage: "
+    "not_exported.engineering_connections). Members are named by "
     "their ids, as the workspace's own collaboration data. The connections' secrets, kept in the parameter store, are "
     'not exported, but the exported rows and objects are not scanned for a secret one of them may hold.')
-NOT_THE_SCOPE: Final = ("This workspace is not the deployment's engineering scope: the engineering agents keep no data "
-                        'of it, so engineering and engineering_objects are empty.')
 NOT_DEPLOYED: Final = ('This deployment runs no engineering agents: there is no engineering data to export, so '
                        'engineering and engineering_objects are empty.')
 _INDEX_KEY_PREFIX: Final = 'gsi'
@@ -86,8 +84,8 @@ def _shown(item: Mapping[str, Any]) -> dict[str, Any]:
 
 
 class EngineeringSource:
-    """The engineering scope's own workspace's engineering rows and objects (the module docstring), through its views
-    of voc-engineering and voc-eng-workspace (None without the engineering agents)."""
+    """The workspace's engineering rows and objects (the module docstring), through its views of voc-engineering and
+    voc-eng-workspace (None without the engineering agents)."""
 
     def __init__(self, scope: WorkspaceScope, table: WorkspaceTable | None, objects: WorkspaceObjects | None) -> None:
         self.scope = scope
@@ -96,13 +94,11 @@ class EngineeringSource:
 
     def note(self) -> str:
         """The manifest's note: what the entities hold, or why they hold nothing."""
-        if self.scope.ws != ENGINEERING_SCOPE:
-            return NOT_THE_SCOPE
         return NOTE if self.exported() else NOT_DEPLOYED
 
     def exported(self) -> bool:
-        """Whether this export reads the engineering data: the engineering scope's own workspace, with the agents."""
-        return self.scope.ws == ENGINEERING_SCOPE and self._table is not None and self._objects is not None
+        """Whether this export reads the engineering data: with the agents (every workspace's, since 8.00.00)."""
+        return self._table is not None and self._objects is not None
 
     def objects(self) -> WorkspaceObjects | None:
         """voc-eng-workspace's view of the workspace's folder, whose objects the handler copies into the zip
