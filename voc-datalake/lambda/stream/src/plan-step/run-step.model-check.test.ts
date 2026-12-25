@@ -5,13 +5,14 @@
  * the walk's first model (the agent_worker default's line, newest first), counted `ModelCheckFall`; the check judges the
  * model sent, the approver's e2e profile applied; a step that calls no model is not refused; with no check, as before.
  */
-import type { ConverseCommand, ConverseCommandOutput } from '@aws-sdk/client-bedrock-runtime';
+import type { ConverseCommand } from '@aws-sdk/client-bedrock-runtime';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { buildCatalogue } from '../assistant/tools/catalogue.js';
 import { AssistantToolError } from '../assistant/tools/errors.js';
 import { fakeDeps } from '../assistant/tools/test-fixtures.js';
 import { modelCheckCounts as counts } from '../assistant/runtime/__fixtures__/model-check-counts.js';
 import { NO_MODEL, type Verdicts } from '../bedrock/model-pick.js';
+import { doneAnswer, THINK_STEP } from './deps-fixtures.js';
 import { AGENT_WORKER_DEFAULT, type PlanStepDeps } from './deps.js';
 import { runPlanStep } from './run-step.js';
 
@@ -23,14 +24,8 @@ const SONNET55 = 'global.anthropic.claude-sonnet-5-5';
 const SONNET5 = 'global.anthropic.claude-sonnet-5';
 const EVERY_MODEL = [OPUS55, SONNET55, SONNET5, 'global.anthropic.claude-sonnet-4-6', 'global.anthropic.claude-haiku-5-5',
   'global.anthropic.claude-haiku-4-5-20251001-v1:0', 'global.anthropic.claude-opus-5', 'global.anthropic.claude-opus-4-8'];
-const THINK = { id: 's1', pack: 'core', kind: 'think', title: 'Summarise', think: { brief: 'Summarise the complaints.' } };
 const WRITE = { id: 's2', pack: 'core', kind: 'write', title: 'Create the project',
   write: { tool: 'create_project', args: { name: 'Ancillaries' } }, produces: ['project_id'] };
-
-function done(): ConverseCommandOutput {
-  return { output: { message: { role: 'assistant', content: [{ text: 'Done.' }] } }, stopReason: 'end_turn', $metadata: {},
-    metrics: undefined, usage: undefined };
-}
 
 /** A plan step's dependencies: `pick` the agent_worker pick, `verdicts` the check's; every Converse call recorded. */
 function stepDeps(pick: string, verdicts: Verdicts): { deps: PlanStepDeps; models: string[] } {
@@ -44,7 +39,7 @@ function stepDeps(pick: string, verdicts: Verdicts): { deps: PlanStepDeps; model
       catalogue: buildCatalogue(fakeDeps()),
       converse: (command: ConverseCommand) => {
         models.push(command.input.modelId ?? '');
-        return Promise.resolve(done());
+        return Promise.resolve(doneAnswer());
       },
       resolveModel: () => Promise.resolve(pick),
       checkVerdicts: () => Promise.resolve(verdicts),
@@ -66,7 +61,7 @@ afterEach(() => vi.restoreAllMocks());
 describe('the plan step under the model check', () => {
   it('fails a step that calls a model, final and before any model call, when no model of its walk passes', async () => {
     const { deps, models } = stepDeps(SONNET55, Object.fromEntries(EVERY_MODEL.map((model) => [model, false])));
-    const result = await runPlanStep(step(THINK), deps);
+    const result = await runPlanStep(step(THINK_STEP), deps);
     expect([models, result, counts()]).toStrictEqual([
       [], { status: 'failed', error: NO_MODEL, final: true, model_calls: 0 }, [['ModelRefused', 'agent_worker']]]);
   });
@@ -74,7 +69,7 @@ describe('the plan step under the model check', () => {
   it('runs a pick that stopped passing on the agent_worker default\'s line, newest first, counted as a fall',
     async () => {
       const { deps, models } = stepDeps(OPUS55, { [OPUS55]: false });
-      const result = await runPlanStep(step(THINK), deps);
+      const result = await runPlanStep(step(THINK_STEP), deps);
       expect([models, result.status, counts()]).toStrictEqual([[SONNET55], 'done', [['ModelCheckFall', 'agent_worker']]]);
     });
 
@@ -82,7 +77,7 @@ describe('the plan step under the model check', () => {
     // (an e2e test user's agent_worker runs on the profile's model, bedrock/model-profile.ts: the check walks that one)
     const e2e = { ...CLAIMS, 'cognito:groups': 'users,e2e' };
     const { deps, models } = stepDeps(OPUS55, { [OPUS55]: false });
-    await runPlanStep(step(THINK, e2e), deps);
+    await runPlanStep(step(THINK_STEP, e2e), deps);
     expect([models, counts()]).toStrictEqual([['global.anthropic.claude-haiku-5-5'], []]);
   });
 
@@ -109,7 +104,7 @@ describe('the plan step under the model check', () => {
 
   it('runs its pick as before with no check', async () => {
     const { deps, models } = stepDeps(OPUS55, undefined);
-    await runPlanStep(step(THINK), deps);
+    await runPlanStep(step(THINK_STEP), deps);
     expect([models, counts()]).toStrictEqual([[OPUS55], []]);
   });
 });

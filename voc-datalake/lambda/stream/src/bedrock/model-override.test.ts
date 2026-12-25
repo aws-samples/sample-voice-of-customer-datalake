@@ -6,76 +6,40 @@
  * per-surface > legacy-global precedence mirrored from model_config.py.
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import type { DynamoDBDocumentClient } from '@aws-sdk/lib-dynamodb';
 import {
   invocationModelId,
   usesAdaptiveThinking,
   ALLOWED_MODEL_IDS,
 } from './model-override.js';
+import {
+  DEPLOYMENT_READS, HAIKU45, HAIKU55, OPUS55, SONNET46, SONNET55, docClientAnswering, docClientOf, sentInputs,
+} from './model-table-fixtures.js';
 
-const OPUS55 = 'global.anthropic.claude-opus-5-5';
-const SONNET55 = 'global.anthropic.claude-sonnet-5-5';
 const SONNET5 = 'global.anthropic.claude-sonnet-5';
-const SONNET46 = 'global.anthropic.claude-sonnet-4-6';
 const OPUS5 = 'global.anthropic.claude-opus-5';
 const OPUS48 = 'global.anthropic.claude-opus-4-8';
-const HAIKU55 = 'global.anthropic.claude-haiku-5-5';
-const HAIKU45 = 'global.anthropic.claude-haiku-4-5-20251001-v1:0';
 
-interface DocClientLike {
-  send: ReturnType<typeof vi.fn>;
-}
-
-function isDocClient(client: DocClientLike): client is DocClientLike & DynamoDBDocumentClient {
-  return typeof client.send === 'function';
-}
-
-/** Build a doc-client test double without `as` type assertions. */
 /** A table whose picks' row (SETTINGS#model) is `item` and whose deployment default (SETTINGS#model_default) is
- *  `pinned` (each absent when undefined). */
-function docClientReturning(
-  item: Record<string, unknown> | undefined, pinned?: Record<string, unknown>,
-): DynamoDBDocumentClient & DocClientLike {
-  const send = vi.fn((command: unknown) => {
-    const key: unknown = Reflect.get(Reflect.get(command as object, 'input') as object, 'Key');
-    const pk: unknown = Reflect.get(key as object, 'pk');
-    return Promise.resolve({ Item: pk === 'SETTINGS#model_default' ? pinned : item });
-  });
-  const double: DocClientLike = { send };
-  if (!isDocClient(double)) throw new Error('test double is not send-able');
-  return double;
+ *  `pinned` (each absent when undefined; every other read answers `item`). */
+function docClientReturning(item: Record<string, unknown> | undefined, pinned?: Record<string, unknown>) {
+  return docClientAnswering((pk) => Promise.resolve({ Item: pk === 'SETTINGS#model_default' ? pinned : item }));
+}
+
+/** A table whose reads of partition `failing` fail (a throttled read) and whose every other read answers `item`. */
+function docClientFailing(failing: string, item: Record<string, unknown>) {
+  return docClientAnswering((pk) => (pk === failing
+    ? Promise.reject(new Error('Throttled'))
+    : Promise.resolve({ Item: item })));
 }
 
 /** A table whose picks' read fails (a throttled read) and whose deployment default is `pinned`. */
-function docClientFailingThePicks(pinned: Record<string, unknown>): DynamoDBDocumentClient & DocClientLike {
-  const send = vi.fn((command: unknown) => {
-    const key: unknown = Reflect.get(Reflect.get(command as object, 'input') as object, 'Key');
-    return Reflect.get(key as object, 'pk') === 'SETTINGS#model'
-      ? Promise.reject(new Error('Throttled'))
-      : Promise.resolve({ Item: pinned });
-  });
-  const double: DocClientLike = { send };
-  if (!isDocClient(double)) throw new Error('test double is not send-able');
-  return double;
-}
+const docClientFailingThePicks = (pinned: Record<string, unknown>) => docClientFailing('SETTINGS#model', pinned);
 
 /** A table whose picks' row is `item` and whose deployment-default read fails (a throttled read). */
-function docClientFailingTheDefault(item: Record<string, unknown>): DynamoDBDocumentClient & DocClientLike {
-  const send = vi.fn((command: unknown) => {
-    const key: unknown = Reflect.get(Reflect.get(command as object, 'input') as object, 'Key');
-    return Reflect.get(key as object, 'pk') === 'SETTINGS#model_default'
-      ? Promise.reject(new Error('Throttled'))
-      : Promise.resolve({ Item: item });
-  });
-  const double: DocClientLike = { send };
-  if (!isDocClient(double)) throw new Error('test double is not send-able');
-  return double;
-}
+const docClientFailingTheDefault = (item: Record<string, unknown>) => docClientFailing('SETTINGS#model_default', item);
 
-function docClientRejecting(): DynamoDBDocumentClient & DocClientLike {
-  const double: DocClientLike = { send: vi.fn().mockRejectedValue(new Error('AccessDenied')) };
-  if (!isDocClient(double)) throw new Error('test double is not send-able');
-  return double;
+function docClientRejecting() {
+  return docClientOf(vi.fn<(command: unknown) => Promise<unknown>>().mockRejectedValue(new Error('AccessDenied')));
 }
 
 // The settings item is cached per container (module scope). A fresh module per
@@ -196,11 +160,7 @@ describe('resolveModelOverride — exact read, cache windows and warnings', () =
   it('reads the SETTINGS#model / config item of the given table', async () => {
     const client = docClientReturning({});
     await resolveModelOverride(client, 'agg');
-    expect(client.send.mock.calls.map(([command]) => Reflect.get(command, 'input'))).toStrictEqual([
-      { TableName: 'agg', Key: { pk: 'SETTINGS#model', sk: 'config' } },
-      { TableName: 'agg', Key: { pk: 'SETTINGS#model_default', sk: 'config' } },
-      { TableName: 'agg', Key: { pk: 'SETTINGS#model_check', sk: 'current' } },   // (the model check's row)
-    ]);
+    expect(sentInputs(client)).toStrictEqual(DEPLOYMENT_READS);
   });
 
   it('defaults to the chat surface', async () => {
