@@ -21,7 +21,7 @@
  *      then `-c engineeringWorkspace=<id>`: `ENGINEERING_WORKSPACE` on every Lambda (engineering-workspace.ts,
  *      docs/multi-workspace.md 3g3-c; a no-op without the flag; bin/ passes the id it checked against
  *      cdk.context.json's per-prefix record, `engineeringWorkspace` below). The grants take the scope where each is
- *      built (`engineeringScopeOf`), not from here;
+ *      built (`engineeringWorkspaceOf`), not from here;
  *   4. CDK grant wildcards become the exact actions and index ARNs (exact-grants.ts). It wraps the policies that
  *      exist when it is called, so call this once, after every stack is built; and (7.618.00) an aspect of the
  *      lowest precedence wraps those CDK creates at synthesis (a role's overflow policies past IAM's inline size).

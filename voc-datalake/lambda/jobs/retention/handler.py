@@ -35,8 +35,8 @@ A run walks its PHASES in order, each paged and time-budgeted:
    workspace reaches that workspace's items only, and walks no other phase but its Radar reviews, its feedback boards
    (by email, its request listing: 7.506.00), its projects, its participants and its board's ballots (by email),
    (its own whole-source job: default's, 7.475.00, any other's, 7.615.00) its ``raw`` sweep, its exports and its
-   projects' lineage marks, and (the
-   engineering scope's own workspace's, 3g3-c part 4) the agents' memory (by email) and the engineering lineage.
+   projects' lineage marks, and (8.00.00 per workspace: its own engineering agents; the migrating default's own job
+   not before the cut-over) the agents' memory (by email) and the engineering lineage, in its own engineering scope.
    Since 7.96.00 such a job reads no Scan except in two
    fallbacks: its items are found on the workspace's own index partitions, filtered there by the Scan's own filter,
    keys only, each hit read again from the table (strongly consistent) and erased only if that row still matches
@@ -78,7 +78,8 @@ A run walks its PHASES in order, each paged and time-budgeted:
    ``PROJECTS_TABLE`` are set (7.539.00): while M3's freeze row stands and its mark names default, the address is
    removed from default's saved review link rows (``WS#{d}`` / ``MIGRATION#docshare#{id}``, kept for M4's rollback)
    as from the live links, after them (``saved_links.py``); then ``agent_memory`` —
-   the deployment's erasure by email without a source and (3g3-c part 4) the engineering scope's own workspace's,
+   every erasure by email without a source (the deployment's in its scopes and every listed workspace's, 8.00.00 per
+   workspace, ``engineering_scopes.py``; a workspace's own in its own),
    with ``ENGINEERING_TABLE`` and ``USER_POOL_ID`` set (the engineering agents, since 7.84.00): the address's
    verified account in the user pool, its ``sub`` saved first,
    erased from the engineering agents' memory (``agent_memory.py``); then ``board_ballots`` — every erasure by email
@@ -108,10 +109,10 @@ A run walks its PHASES in order, each paged and time-budgeted:
    when the run deleted a workspace's item: that workspace's artifacts that cite it, found through its project
    registry, never a Scan (``lineage.py``, since 7.43.00); then, every run's last phase (3g3-c slice 2b's review: a
    job failing closed there has made every other mark), ``engineering_lineage`` — with ``ENGINEERING_TABLE`` and
-   ``AGENTS_TABLE`` set (since 7.84.00), in every erasure of the deployment and a retention window that deleted an
-   item of the deployment's feedback, and (3g3-c part 4) in the engineering scope's own workspace's erasure and a
-   window that deleted one of its items, by both eras' tombstones: the erased review ids leave the engineering runs'
-   ``META`` and the issues' run claims (``engineering_lineage.py``).
+   ``AGENTS_TABLE`` set (since 7.84.00), in every erasure and a retention window that deleted an item a walked scope's
+   runs may cite, by that scope's tombstones (the deployment's scopes: both eras'; 8.00.00 per workspace, the
+   deployment's job then every listed workspace's own, a workspace's own job its own): the erased review ids leave the
+   engineering runs' ``META`` and the issues' run claims (``engineering_lineage.py``).
 
 Each deleted item first gets a tombstone (``copies.py``); its kept Silver versions
 (``silver/{source}/{feedback_id}/``) are deleted with it (``shared/retention.delete_item``), and so are a deployment
@@ -1270,8 +1271,8 @@ def _phases(walk: Walk) -> list[str]:
     lineage pass only. A job that names a workspace walks the item scan, its own Radar reviews (7.336.00's R1), (an
     erasure by email) that workspace's projects, its participants, its inbox's sender rows (``email_senders``, with
     ``EMAIL_SENDERS_TABLE``) and (7.170.00, with the user pool) its prioritization
-    board's ballots, its exports and its projects' lineage marks only (the engineering scope's own workspace also the
-    agents' memory and the engineering marks, 3g3-c part 4); the deployment's erasure by email walks
+    board's ballots, its exports and its projects' lineage marks only (8.00.00 per workspace: also the agents' memory
+    and the engineering marks, in its own engineering scope); the deployment's erasure by email walks
     ``email_senders`` right after the participants, then (7.539.00) ``saved_links``, and
     ``board_ballots`` after the memberships, the projects, the participants and the agents' memory, before the exports
     and the lineage passes. The feedback boards: the deployment's Scan reaches every workspace's rows (7.491.00),
@@ -1319,8 +1320,8 @@ def _phases(walk: Walk) -> list[str]:
         # A workspace's own whole-source job (default's, 7.475.00; any other's, 7.615.00) sweeps its own folders of
         # the source after its items.
         raw_phase = [PHASE_RAW] if walk.run.get('field') == SOURCE_FIELD else []
-        # 3g3-c part 4: the engineering scope's own workspace's erasure (default's, once ENGINEERING_WORKSPACE names
-        # it) also walks the agents' memory and the engineering marks, in the deployment's order; never another's.
+        # 8.00.00 per workspace: a workspace's own erasure also walks the agents' memory and the engineering marks, in
+        # the deployment's order, in its own engineering scope only (engineering_lineage.py ``fixed_scopes``).
         memory_phase = [PHASE_AGENT_MEMORY] if agent_memory.applies(walk.run, walk.tables, bool(USER_POOL_ID)) else []
         engineering_phase = [PHASE_ENGINEERING_LINEAGE] if (
             engineering_lineage.applies(walk.tables) and engineering_lineage.engineering_job(walk.run)) else []
@@ -1335,8 +1336,8 @@ def _phases(walk: Walk) -> list[str]:
     # that walk the live links (the projects, the participants, the inbox's senders)
     if saved_links.applies(walk.run, walk.tables):
         phases.append(PHASE_SAVED_LINKS)
-    # With the engineering agents (7.84.00): the agents' memory of the address's person, on the deployment's job and
-    # (3g3-c part 4) the engineering scope's own workspace's (agent_memory.py ``applies``).
+    # With the engineering agents (7.84.00): the agents' memory of the address's person, in the deployment's scopes and
+    # (8.00.00 per workspace) every listed workspace's (agent_memory.py, engineering_scopes.py).
     if agent_memory.applies(walk.run, walk.tables, bool(USER_POOL_ID)):
         phases.append(PHASE_AGENT_MEMORY)
     phases.extend(ballots_phase)

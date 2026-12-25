@@ -54,4 +54,8 @@ def test_past_the_mark_defaults_job_waiting_for_the_migration_lock_renews_its_ow
 def test_a_defaults_job_run_as_the_deployments_owes_the_engineering_lineage():
     flipped = {'mode': MODE_ERASE, JOB_WORKSPACE_FIELD: WS, AS_DEPLOYMENT_OF: WS}
     assert engineering_lineage.has_work(flipped)   # it deletes the deployment's reviews, which engineering runs cite
-    assert not engineering_lineage.has_work({'mode': MODE_ERASE, WORKSPACE_FIELD: WS})   # a workspace's own: no
+    # (8.00.00 per workspace) a workspace's own erasure has the work in its own engineering scope, never another's
+    own = {'mode': MODE_ERASE, WORKSPACE_FIELD: WS}
+    assert engineering_lineage.has_work(own)
+    assert engineering_lineage.fixed_scopes(own) == (WS,)
+    assert engineering_lineage.fixed_scopes(flipped) == engineering_lineage.walked_scopes()

@@ -169,7 +169,7 @@ class TestTheCursor:
         run, step = _step(table, {SUB})
 
         with patch.object(engineering_actors, 'PAGE', 1):
-            parts = walked(engineering_actors.actors_start({'engineering': table}, None), step, cap=400)
+            parts = walked(engineering_actors.actors_start(run, {'engineering': table}, None), step, cap=400)
 
         assert run.get('engineering_runs_under_way') == 1
         assert any(part.get('live') is True for part in parts)

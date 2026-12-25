@@ -112,19 +112,25 @@ describe('engineeringWorkspace=<id>', () => {
     expect(functions.filter((fn) => fn.value !== WORKSPACE_ID).map((fn) => fn.id)).toStrictEqual([]);
   }, SYNTH_TIMEOUT_MS);
 
-  it("leaves no Allow spelling the default scope but voc-retention's erasure, which names both scopes", () => {
+  it("leaves no Allow spelling the default scope but voc-retention's erasure, which names default and any one id", () => {
     // D5 (3g3-c part 3): M2 leaves the engineering rows it copied under `default` until its cleanup, so an erasure
-    // walks both scopes' partitions (migration-default.ts `engineeringErasurePartitionsOf`); every other Allow names
-    // any one workspace id's exact shape alone (8.00.00: every workspace's own engineering agents, the id's among them).
+    // walks `default`'s partitions too, and (8.00.00 per workspace) every workspace's: any one workspace id's exact
+    // shape (migration-default.ts `engineeringErasurePartitionsOf`); every other Allow names that shape alone (every
+    // workspace's own engineering agents, the id's among them).
+    const one = ONE.replaceAll('?', '\\?');
+    const anyId = new RegExp(`WS#${one}#|ws/${one}/|ISSUE_RUN#${one}`);
     const spelling = statements(scoped).filter(({ statement }) => statement.Effect === 'Allow'
       && OLD_SCOPE.test(JSON.stringify(statement)));
     const erasure = (id: string) => id.startsWith('VocProcessingStack/RetentionWorkerRetention');
     // (8.00.00) The token function's read of an App's `removed` mark also in the deployment's `default` connections
     // (W3a: an App made before the cut-over), projected to that mark alone (engineering-run-scopes.ts).
     const appMark = (sid: string | undefined) => sid === 'GitHubAppRemovedMarks';
-    expect(spelling.filter(({ id, statement }) => !(erasure(id) && NEW_SCOPE.test(JSON.stringify(statement)))
+    expect(spelling.filter(({ id, statement }) => !(erasure(id) && anyId.test(JSON.stringify(statement)))
       && !appMark(statement.Sid)).map(named)).toStrictEqual([]);
     expect(spelling.filter(({ id }) => erasure(id)).length).toBeGreaterThan(0);
+    // The erasure never spells the id: the pattern matches it.
+    expect(statements(scoped).filter(({ id, statement }) => erasure(id) && NEW_SCOPE.test(JSON.stringify(statement)))
+      .map(named)).toStrictEqual([]);
   }, SYNTH_TIMEOUT_MS);
 
   it("names default and any one workspace id in every engineering Deny, so the old scope's rows stay write-denied", () => {
@@ -139,7 +145,7 @@ describe('engineeringWorkspace=<id>', () => {
 
   it("names any one workspace id's exact shape in the engineering grants' keys and partitions", () => {
     const text = JSON.stringify(statements(scoped).filter(({ statement }) => statement.Effect === 'Allow'));
-    expect([`ws/${ONE}/runs/`, `WS#${ONE}#REPO#*`, `ISSUE_RUN#${WORKSPACE_ID}`,
+    expect([`ws/${ONE}/runs/`, `WS#${ONE}#REPO#*`, `ISSUE_RUN#${ONE}`,
       `ws/${ONE}/reports/`, `ws/${ONE}/_readiness/`].filter((name) => !text.includes(name)))
       .toStrictEqual([]);
   }, SYNTH_TIMEOUT_MS);

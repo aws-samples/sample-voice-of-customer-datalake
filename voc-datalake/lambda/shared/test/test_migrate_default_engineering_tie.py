@@ -18,7 +18,7 @@ import pytest
 
 from engineering.board import api as board
 from engineering.connectors import handler as broker
-from jobs.retention import agent_memory, engineering_lineage
+from jobs.retention import engineering_lineage
 from shared.test.migrate_scripts import migrate_copy_script
 from shared.test.repo_paths import load_module_from_path, repo_root
 
@@ -61,7 +61,7 @@ def test_an_erasure_reaches_defaults_id_before_the_cut_overs_step_7():
     with patch.object(engineering_lineage, 'ERASURE_SCOPES', ('default',)), \
             patch.object(engineering_lineage, 'MIGRATION_DEFAULT', DEFAULTS_ID):
         assert engineering_lineage.walked_scopes() == ('default', DEFAULTS_ID)
-        assert agent_memory.erasure_scopes() == ('default', DEFAULTS_ID)
+        assert engineering_lineage.fixed_scopes({}) == ('default', DEFAULTS_ID)
 
 
 def test_m2s_engineering_steps_wait_for_the_flag(m2):

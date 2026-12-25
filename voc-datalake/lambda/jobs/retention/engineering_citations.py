@@ -12,8 +12,9 @@ names the run that wrote it (``run_id``), so an id is the person's when its tomb
 erasure whose audit row (runs.py ``write_audit``) holds the same ``value_hash``. Those runs and the sources they
 erased from are read once per job (``person_state``: the retention audit's one partition, as engineering_lineage.py's
 ``audited_sources`` reads it) and carried; each run's ids are then looked up by ``BatchGetItem`` of their tombstones
-under those sources (the deployment's, ``{id}``, and, once the engineering scope is default's id, default's,
-``{ws}#{id}``), their ``run_id`` only.
+under those sources (the tombstones of the run's own scope, engineering_lineage.py ``tombstone_scopes``: in the
+deployment's scopes the deployment's, ``{id}``, and, once the engineering scope is default's id, default's,
+``{ws}#{id}``; in a workspace's own scope, 8.00.00 per workspace, that workspace's alone), their ``run_id`` only.
 
 Why the actors walk hosts it, not the lineage pass (which also reads every run's ``feedback``): a reached run's objects
 go before its ids are marked, and the walk already carries part A's paged deletion; for an address no account holds
@@ -76,13 +77,14 @@ def checked_state(carried: object) -> dict[str, list[str]]:
                                                   pattern=engineering_lineage.CARRIED_ITEM, error=_BAD)}
 
 
-def cites(aggregates_table: Any, state: Mapping[str, Collection[str]], ids: Sequence[str]) -> bool:
-    """Whether one of ``ids`` (a run's ``feedback.ids``) has a tombstone one of the person's runs wrote."""
+def cites(aggregates_table: Any, state: Mapping[str, Collection[str]], ids: Sequence[str], walked: str) -> bool:
+    """Whether one of ``ids`` (the ``feedback.ids`` of a run of scope ``walked``) has a tombstone one of the person's
+    runs wrote, under that scope's tombstones (engineering_lineage.py ``tombstone_scopes``: the deployment's in its
+    scopes, a workspace's own in that workspace's, 8.00.00 per workspace)."""
     wanted = list(dict.fromkeys(ids))
     if not wanted or not state['sources']:
         return False
-    own = engineering_lineage.scope_workspace()
-    scopes = [None, *([own] if own is not None else [])]
+    scopes = engineering_lineage.tombstone_scopes(walked)
     keys = [tombstone_key(source, feedback_id, scope) for scope in scopes for source in state['sources']
             for feedback_id in wanted]
     rows = batch_get_all(aggregates_table, keys, failure=TombstonesUnreadable('Tombstones could not be read'),

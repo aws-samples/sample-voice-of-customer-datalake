@@ -40,7 +40,7 @@ def _walk(table: Any, run: dict[str, Any]) -> None:
     def step(part: dict[str, Any]) -> dict[str, Any] | None:
         return engineering_actors.actors_step(run, {'engineering': table}, None, part, {SUB}, lambda: None,
                                               clock=lambda: NOW, objects=erasure.walk_objects())
-    walked(engineering_actors.actors_start({'engineering': table}, None), step, cap=400)
+    walked(engineering_actors.actors_start(run, {'engineering': table}, None), step, cap=400)
 
 
 def _cleared_values(table: Any, child: str) -> int:

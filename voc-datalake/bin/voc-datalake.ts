@@ -142,7 +142,7 @@ const workspacesNativeAsk = workspacesNativeSwitch(app.node.tryGetContext('works
 if (workspacesNativeAsk.unrecorded) console.warn(`⚠️  ${unrecordedNote(deploymentPrefix)}`);
 // The engineering agents' scope (lib/utils/engineering-workspace.ts, docs/multi-workspace.md 3g3-c): `default`, or the
 // default workspace's id from the migration's cut-over on. Decided the same way, against the same file's per-prefix
-// record; the grants read the same answer from the context where each is built (engineeringScopeOf).
+// record; the grants read the same answer from the context where each is built (engineeringWorkspaceOf).
 const engineeringWorkspace = engineeringWorkspaceSwitch(app.node.tryGetContext('engineeringWorkspace'),
   recordedEngineeringWorkspace(path.join(__dirname, '..', 'cdk.context.json')), deploymentPrefix);
 if (engineeringWorkspace.unrecorded && engineeringWorkspace.id !== undefined) {

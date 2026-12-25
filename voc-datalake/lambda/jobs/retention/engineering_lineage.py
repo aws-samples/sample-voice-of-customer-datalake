@@ -11,15 +11,20 @@ their text), in two places, neither with a ``ttl``:
   ``…#triage``): ``feedback_id``, the review the GitHub issue was ingested as (shared/agents_store.py
   ``issue_claim_item``, create-only).
 
-(``<scope>`` below is the engineering scope, ``ENGINEERING_SCOPE``: ``default``, or the default workspace's id once
-``ENGINEERING_WORKSPACE`` names it, shared/engineering_scope.py.) The engineering agents are the deployment's, in their
-own scope (engineering/connectors/identity.py ``WORKSPACE``): ``default`` until the migration's cut-over, the default
-workspace's from then on (docs/multi-workspace.md 3g3-c, Option A), never another workspace's. Which tombstones apply
-(3g3-c part 4, ``_erased``): the deployment's (``{feedback_id}``, lineage.py ``erased_ids``: every erasure before the
-cut-over, when the runs read the deployment's own feedback, and the deployment's own since), and, once the scope is
-default's workspace id (``scope_workspace``), default's too (``{ws}#{feedback_id}``: its items erased after the
-cut-over), the two lookups' union. Never another workspace's tombstone (D8). The phase runs for the deployment's jobs
-and for the scope's own workspace's erasure (``engineering_job``, ``has_work``), never for another workspace's.
+(``<scope>`` below is an engineering scope: the deployment's own, ``ENGINEERING_SCOPE`` (``default``, or the default
+workspace's id once ``ENGINEERING_WORKSPACE`` names it, shared/engineering_scope.py), or, since 8.00.00, any
+workspace's id: every workspace has its own engineering agents, keyed by its id. Which scopes a job walks
+(``fixed_scopes``, then engineering_scopes.py): the deployment's walk takes ``walked_scopes()`` (the deployment's own
+scope and its copies, ``default`` until the migration's cut-over, docs/multi-workspace.md 3g3-c, Option A), then the
+deployment's job every other workspace's (an erasure: every workspace the platform lists; a retention window: the
+workspaces whose items it deleted); any other workspace's own job its own id only (D8). Which tombstones apply
+(``tombstone_scopes``): in the deployment's scopes (3g3-c part 4, ``_erased``) the deployment's (``{feedback_id}``,
+lineage.py ``erased_ids``: every erasure before the cut-over, when the runs read the deployment's own feedback, and the
+deployment's own since), and, once the scope is default's workspace id (``scope_workspace``), default's too
+(``{ws}#{feedback_id}``: its items erased after the cut-over), the two lookups' union; in a workspace's own scope that
+workspace's alone (``{ws}#{feedback_id}``: its runs read its own feedback). Never another workspace's tombstone (D8).
+The phase runs for every erasure and for a retention window that deleted an item a walked scope's runs may cite
+(``has_work``).
 
 Which tombstones a cited id is looked up under (``sources``):
 
@@ -28,18 +33,20 @@ Which tombstones a cited id is looked up under (``sources``):
   one strongly consistent Query of their one partition, at most ``MAX_AUDIT_ROWS``, past it the job fails, named),
   with this run's own. So a rerun of an erasure made before 7.84.00, which deletes nothing more, still removes the ids
   it left. Not counted: a source only an invocation killed before it wrote its audit row deleted from;
-- the daily retention window: only once it deleted a deployment item, and only the sources it deleted from (its
-  trigger: a window that deletes nothing reads nothing here).
+- the daily retention window: only once it deleted a deployment item (or, 8.00.00 per workspace, a workspace's, in
+  that workspace's runs), and only the sources it deleted from (its trigger: a window that deletes nothing reads
+  nothing here).
 
 Not yet (7.589.00, the engineering bucket's erasure, part B): an id whose tombstone an erasure by email wrote, while
 that erasure is not settled (``_unsettled``): its run has no audit row yet and is not this one (under way, or an
 invocation killed before it wrote one); or it did not complete the engineering runs itself and no job of its address
 (the same ``value_hash``) that walks them completed them having started once it had ended (one that started before
-may have walked before its deletes). Only an erasure by email without a source that walks them does (the deployment's,
-or, 7.593.00, the engineering scope's own workspace's: ``walks_engineering_runs``, ``_walk_complete``); one limited to
-a source, or (7.593.00) a workspace's job whose walk never ran (no ``engineering_runs_walked``), completes nothing and
-holds its ids the same way; another workspace's own has no such walk: its ids go as before 7.589.00 and it settles no
-other job's; a deployment's row without ``engineering_runs_complete`` (before 7.526.00) has no walk to wait for.
+may have walked before its deletes), a job that walked the tombstone's scope (8.00.00 per workspace, ``covers``: the
+deployment's job every scope, a workspace's own its own). Only an erasure by email without a source that walks them
+does (``walks_engineering_runs``, ``_walk_complete``: since 8.00.00 every workspace's own job walks its own); one
+limited to a source, or (7.593.00) a workspace's job whose walk never ran (no ``engineering_runs_walked``), completes
+nothing and holds its ids the same way; a deployment's row without ``engineering_runs_complete`` (before 7.526.00)
+has no walk to wait for.
 This run, not yet ended, is settled by its own walk alone. Such an id stays, so the address's next job that walks
 them still finds the runs that cite it (engineering_actors.py: one still
 under way, one a failed job never reached, one an erasure that walks none left), whatever other jobs' lineage passes
@@ -77,12 +84,13 @@ anything back. A run partition holds the run's board, conversation and records t
 the Query and the UpdateItem reach any row of a run's partition (for those attributes only); the code reads and
 updates its ``META`` only (the key condition, the update's key).
 
-Both scopes (D5, 3g3-c part 3): once ``ENGINEERING_WORKSPACE`` names default's id, M2 has copied the engineering rows
-under the id and left the originals under ``default`` until its cleanup, so the walk reads every scope of
+Every scope (D5): once ``ENGINEERING_WORKSPACE`` names default's id, M2 has copied the engineering rows under the id
+and left the originals under ``default`` until its cleanup, so the deployment's walk reads every scope of
 ``walked_scopes()`` (``default``, then the id; ``default`` alone without the setting), the claims and the runs of each
-in turn, and the grants hold both scopes' partitions. Before M3's step 7 (3g3-c slice 2b) M2 has copied them while
-the scope is still ``default``: -c migrationDefault (``MIGRATION_DEFAULT_WORKSPACE``) names the id, and the walk
-takes it the same way.
+in turn. Before M3's step 7 (3g3-c slice 2b) M2 has copied them while the scope is still ``default``: -c
+migrationDefault (``MIGRATION_DEFAULT_WORKSPACE``) names the id, and the walk takes it the same way. Then (8.00.00 per
+workspace) the deployment's job walks every other workspace's scope the same way (engineering_scopes.py). The grants
+hold ``default``'s partitions and any one workspace id's (lib/utils/migration-default.ts ``erasureScopesOf``).
 
 Who started or acted on a run (its ``started_by``, its ``RUNLOG#`` and board actors) is not this phase's: an erasure
 by email sets them to the erased marker on an ended run in board_ballots.py's walk, which holds the person's subs
@@ -90,8 +98,9 @@ by email sets them to the erased marker on an ended run in board_ballots.py's wa
 
 The cursor: ``{part: 'claims', start}`` then ``{part: 'runs', month, start}``, each with the ``sources`` once read
 (at most ``MAX_CARRIED_SOURCES``), so the audit rows are read once per job, not once per invocation, and, past the
-first scope, the scope's index in ``walked_scopes()`` (``scope``: absent for the first, so a walk of ``default`` alone
-carries the cursors of before); one of the wrong shape fails the job (ValueError).
+first scope, the scope's position (engineering_scopes.py: ``scope``, its index in ``fixed_scopes``, absent for the
+first, so a walk of ``default`` alone carries the cursors of before; ``named`` or ``listed`` past them); one of the
+wrong shape fails the job (ValueError).
 """
 from __future__ import annotations
 
@@ -103,9 +112,10 @@ from typing import Any, Final
 
 from botocore.exceptions import ClientError
 
-from jobs.retention import workspaces
+from jobs.retention import engineering_scopes, workspaces
 from jobs.retention.copies import tombstone_key
 from jobs.retention.lineage import MARK_FIELD, TombstonesUnreadable, erased_mark
+from jobs.retention.members import STORE_MEMBERS
 from jobs.retention.runs import (
     AS_DEPLOYMENT_OF,
     AUDIT_PK,
@@ -116,6 +126,7 @@ from jobs.retention.runs import (
     LINEAGE_WORKSPACES,
     MODE_ERASE,
     board_ballots_fields,
+    walk_scope,
 )
 from shared.aws import is_conditional_check_failure
 from shared.batch_get import batch_get_all
@@ -169,11 +180,13 @@ MIGRATION_DEFAULT: Final = migration_default()
 
 
 def walked_scopes() -> tuple[str, ...]:
-    """The scopes an erasure's engineering walks take, each once, in this order: ``ERASURE_SCOPES``, then the
-    migration's default (``MIGRATION_DEFAULT``) when it is not one already. Fixed for the process (both are read at
-    import), so a cursor's index into it means the same scope at each hand-over; ``scope_workspace`` never reads it,
-    so default's own jobs gain no engineering reach before the scope is default's id. lib/utils/migration-default.ts
-    ``erasureScopesOf`` grants each one's partitions (LOCKSTEP). Read at each call, so a test sets the module's two."""
+    """The deployment's engineering scopes, each once, in this order: ``ERASURE_SCOPES``, then the migration's default
+    (``MIGRATION_DEFAULT``) when it is not one already: the deployment's walk's fixed scopes (``fixed_scopes``; the
+    deployment's job then walks every other workspace's, engineering_scopes.py). Fixed for the process (both are read
+    at import), so a cursor's index into it means the same scope at each hand-over; ``scope_workspace`` never reads it,
+    so default's own jobs gain no engineering reach before the scope is default's id (``walks_engineering_runs``).
+    lib/utils/migration-default.ts ``erasureScopesOf`` grants ``default``'s partitions and any one workspace id's.
+    Read at each call, so a test sets the module's two."""
     extra = () if MIGRATION_DEFAULT is None else (MIGRATION_DEFAULT,)
     return tuple(dict.fromkeys((*ERASURE_SCOPES, *extra)))
 
@@ -191,9 +204,9 @@ def _walk_complete(row: Mapping[str, Any]) -> bool | None:
     """(7.589.00) Whether a job, as its audit row (or this run) says, completed the engineering runs' walk for the
     person; None for a job with no such walk, whose ids go as before 7.589.00 and which settles no other job's: one
     that is no erasure by email (a retention window, an erasure by another field), or a workspace's own erasure by
-    email (no ``as_deployment_of``) that walks no engineering run (``walks_engineering_runs``: since 7.593.00 the
-    engineering scope's own workspace's, default's after the move, walks them as the deployment's does, and is read as
-    one). Only an erasure by email that walks them reads its flag:
+    email that walks no engineering run (``engineering_job`` false: the migrating default's before the cut-over; since
+    8.00.00 every other workspace's own job walks its own runs, and is read as one that walks them). Only an erasure by
+    email that walks them reads its flag:
     False for one that walked none (limited to a source, or, 7.593.00, a workspace's job without
     ``engineering_runs_walked``: its walk never ran) (its ids stay until a job of the address that walks them
     completes after it); else its ``engineering_runs_complete``. A deployment's row (a workspace's without the
@@ -210,26 +223,70 @@ def _walk_complete(row: Mapping[str, Any]) -> bool | None:
 
 
 def walks_engineering_runs(ws: object) -> bool:
-    """(7.593.00) Whether a job of ``ws`` (None: the deployment's) walks the engineering runs' actors and objects
-    (engineering_actors.py): the deployment's job, and once the engineering scope is a workspace's id (default's, after
-    M3's step 7 deploy) that workspace's own job, which is then the deployment's erasure (the web app starts no other);
-    never another workspace's (D8). Either walks every scope of ``walked_scopes()``."""
+    """(7.593.00; 8.00.00 per workspace) Whether a job of ``ws`` (None: the deployment's) walks the engineering runs'
+    actors and objects (engineering_actors.py): the deployment's job, and every workspace's own job (since 8.00.00 each
+    workspace has its own engineering agents), each in its own scopes (``fixed_scopes``); never a value that is no
+    workspace id, nor (3g3-c slice 2b) the migrating default's own job before the scope is its id: its id is among the
+    deployment's scopes (``walked_scopes``: M2's copies of the deployment's rows), which only the deployment's job
+    walks until the cut-over makes them default's (``scope_workspace``)."""
     if ws is None:
         return True
     own = scope_workspace()
-    # The id compared as it is carried, no scope built from it: a job naming any other value is never the scope's.
-    return own is not None and ws == own.ws
+    return is_workspace_id(ws) and (ws not in walked_scopes() or (own is not None and ws == own.ws))
 
 
 def engineering_job(run: Mapping[str, Any]) -> bool:
     """Whether the run's erasure may reach the engineering agents' data: one of the deployment's scope (it names no
     workspace, or it is a default's job run as the deployment's scope past the mark, 7.469.00: ``walk_scope`` None),
-    or the engineering scope's own workspace's (default's, once ``ENGINEERING_WORKSPACE`` names it: its feedback is
-    what the agents read from then on). Never any other workspace's (D8)."""
+    or (8.00.00 per workspace) any workspace's own, in that workspace's engineering data only (``fixed_scopes``, D8)."""
     named = run.get(WORKSPACE_FIELD)
     if not named or run.get(AS_DEPLOYMENT_OF):
         return True   # (runs.py ``walk_scope`` None, read without building a scope: the deployment's scope)
     return walks_engineering_runs(named)
+
+
+def deployment_walk(run: Mapping[str, Any]) -> bool:
+    """Whether the run's engineering walk is the deployment's (``walked_scopes()``): the deployment's job (runs.py
+    ``walk_scope`` None), and the engineering scope's own workspace's once the scope is its id (default's, after M3's
+    step 7 deploy: those scopes are default's copies, and its job is then the deployment's erasure). Its agent memory
+    erasure refuses the person everywhere (agent_memory.py); any other workspace's job in its own scope alone."""
+    own, scope = walk_scope(run), scope_workspace()
+    return own is None or (scope is not None and own.ws == scope.ws)
+
+
+def fixed_scopes(run: Mapping[str, Any]) -> tuple[str, ...]:
+    """(8.00.00 per workspace) The engineering scopes the job walks first, in this order (engineering_scopes.py): the
+    deployment's walk ``walked_scopes()`` (``deployment_walk``), any other workspace's job its own id (none for one
+    that walks no engineering run, ``walks_engineering_runs``). The deployment's job then walks every other workspace's
+    (engineering_scopes.py ``beyond``)."""
+    if deployment_walk(run):
+        return walked_scopes()
+    own = walk_scope(run)
+    return (own.ws,) if own is not None and walks_engineering_runs(own.ws) else ()
+
+
+def tombstone_scopes(walked: str) -> list[WorkspaceScope | None]:
+    """The tombstones an engineering run of scope ``walked`` is looked up under: in the deployment's scopes
+    (``walked_scopes()``) the deployment's (``{id}``) and, once the scope is default's id, default's (``{ws}#{id}``,
+    3g3-c part 4); in any other workspace's scope that workspace's alone (its runs read its own feedback, D8)."""
+    if walked in walked_scopes():
+        own = scope_workspace()
+        return [None, *([own] if own is not None else [])]
+    return [scope_from_message({WORKSPACE_FIELD: walked})]
+
+
+def covers(row: Mapping[str, Any], walked: str) -> bool:
+    """(8.00.00 per workspace) Whether the job of an audit row (or this run) walked the engineering scope ``walked``,
+    so its completeness may settle a tombstone looked up there (``_unsettled``): the deployment's job every scope (its
+    own, then every workspace's), the engineering scope's own workspace's the deployment's scopes, any other
+    workspace's its own id alone."""
+    named = row.get(WORKSPACE_FIELD)
+    if not named or row.get(AS_DEPLOYMENT_OF):
+        return True
+    own = scope_workspace()
+    if own is not None and named == own.ws:
+        return walked in walked_scopes()
+    return walked == named
 
 
 #: The keys under one engineering scope (each of ``walked_scopes()``): the retention bundle holds no engineering runtime
@@ -309,11 +366,12 @@ def applies(tables: Mapping[str, Any]) -> bool:
 
 def has_work(run: Mapping[str, Any]) -> bool:
     """An erasure that may reach the engineering data (``engineering_job``: of the deployment's scope, 7.469.00's
-    default's job run as it included, or of the engineering scope's own workspace, 3g3-c part 4); always: a rerun
+    default's job run as it included, or, 8.00.00 per workspace, any workspace's own in its own scope); always: a rerun
     reaches what an earlier one left. Or a retention window that
     deleted an item of the deployment's own feedback, or, once the scope is default's id, one that deleted in default
     (named in its ``LINEAGE_WORKSPACES``) or in every workspace at once (``LINEAGE_ALL``, which then counts as reaching
-    default too: the reviews an engineering run cites). Never another workspace's job."""
+    default too: the reviews an engineering run cites), or (8.00.00 per workspace) the deployment's window that deleted
+    in any workspace (engineering_scopes.py ``beyond``: those workspaces' runs cite them)."""
     if not engineering_job(run):
         return False
     if run.get('mode') == MODE_ERASE:
@@ -321,7 +379,10 @@ def has_work(run: Mapping[str, Any]) -> bool:
     if int(run.get('deleted_items') or 0) - int(run.get(WORKSPACE_ITEM_COUNTER) or 0) > 0:
         return True
     own = scope_workspace()
-    return own is not None and (run.get(LINEAGE_ALL) is True or own.ws in (run.get(LINEAGE_WORKSPACES) or []))
+    if own is not None and (run.get(LINEAGE_ALL) is True or own.ws in (run.get(LINEAGE_WORKSPACES) or [])):
+        return True
+    # (8.00.00 per workspace) The deployment's window that deleted a workspace's items: that workspace's runs cite them.
+    return engineering_scopes.beyond(run, erasure=False) is not None
 
 
 def audited_sources(aggregates_table: Any) -> list[str]:
@@ -353,11 +414,20 @@ def next_month(month: str) -> str:
     return f'{year + number // 12:04d}-{number % 12 + 1:02d}'
 
 
-def _checked_scope(value: object) -> int:
-    """A carried scope: an index into ``walked_scopes()`` (ValueError otherwise: a malformed run state)."""
-    if isinstance(value, bool) or not isinstance(value, int) or not 0 <= value < len(walked_scopes()):
+def _position(here: dict[str, Any]) -> dict[str, Any]:
+    """The scope position a cursor carries (engineering_scopes.py), taken out of ``here``: ``named`` or ``listed`` past
+    the fixed scopes, else ``scope`` (absent: the first fixed scope, as before 8.00.00). More than one fails the job."""
+    kinds = [kind for kind in (engineering_scopes.FIXED, engineering_scopes.NAMED, engineering_scopes.LISTED)
+             if kind in here]
+    if len(kinds) > 1:
         raise ValueError(_BAD_CURSOR)
-    return value
+    kind = kinds[0] if kinds else engineering_scopes.FIXED
+    return {kind: here.pop(kind, 0)}
+
+
+def _carried_position(position: Mapping[str, Any]) -> dict[str, Any]:
+    """A position as a cursor carries it: the first fixed scope as nothing (the cursors of before), any other as it is."""
+    return {} if dict(position) == {engineering_scopes.FIXED: 0} else dict(position)
 
 
 def checked_month(value: object, error: str = _BAD_CURSOR) -> str:
@@ -377,6 +447,8 @@ class EngineeringLineage:
         self._engineering = tables[STORE_ENGINEERING]
         self._agents = tables[STORE_AGENTS]
         self._aggregates = tables['aggregates']
+        # (8.00.00 per workspace) voc-workspaces, whose listing the deployment's job walks past its fixed scopes.
+        self._workspaces = tables.get(STORE_MEMBERS)
         self._clock = clock
         self._sources: list[str] | None = None
         self._audited: dict[str, Mapping[str, Any]] | None = None
@@ -402,15 +474,19 @@ class EngineeringLineage:
         return following
 
     def _step(self, here: dict[str, Any]) -> dict[str, Any] | None:
-        """One step in the cursor's scope (``scope``, its index in ``walked_scopes()``: absent for the first, so a
-        walk of the one scope ``default`` carries the cursors of before), then the next scope's claims."""
+        """One step in the cursor's scope (its position, engineering_scopes.py: ``scope``, an index into the job's fixed
+        scopes, absent for the first, so a walk of the one scope ``default`` carries the cursors of before; ``named`` or
+        ``listed`` past them), then the next scope's claims."""
         here = dict(here)   # (the caller's cursor is left as it was)
-        index = _checked_scope(here.pop('scope', 0))
-        scopes = walked_scopes()
-        following = self._scope_step(scopes[index], here)
+        position = _position(here)
+        fixed, erasure = fixed_scopes(self._run), self._run.get('mode') == MODE_ERASE
+        walked = engineering_scopes.current(self._run, fixed, position, erasure=erasure)
+        following = self._scope_step(walked, here)
         if following is None:
-            return {'part': 'claims', 'start': None, 'scope': index + 1} if index + 1 < len(scopes) else None
-        return {**following, 'scope': index} if index else following
+            moved = engineering_scopes.following(self._run, fixed, position, self._workspaces, self._clock,
+                                                 erasure=erasure)
+            return None if moved is None else {'part': 'claims', 'start': None, **_carried_position(moved)}
+        return {**following, **_carried_position(position)}
 
     def _scope_step(self, scope: str, here: dict[str, Any]) -> dict[str, Any] | None:
         if here.get('part') == 'claims':
@@ -458,7 +534,7 @@ class EngineeringLineage:
         """One page of the issues' run claims of ``scope`` and their marks; the next page's key."""
         rows, following = self._page(self._agents, _claims_partition(scope), start, CLAIM_ATTRIBUTES)
         cited = [row for row in rows if isinstance(row.get('feedback_id'), str) and row['feedback_id']]
-        erased = self._erased([row['feedback_id'] for row in cited])
+        erased = self._erased([row['feedback_id'] for row in cited], scope)
         for row in cited:
             if row['feedback_id'] in erased:
                 self._mark(self._agents, row, CLAIM_ATTRIBUTES, lambda now: _claim_update(now, erased, self._run),
@@ -477,25 +553,26 @@ class EngineeringLineage:
             found, _ = self._page(self._engineering, run_partition(scope, run_id), None, RUN_ATTRIBUTES,
                                   sort_key=_META)
             metas.extend((run_id, meta) for meta in found if ids_of(meta) is not None)
-        erased = self._erased([one for _run_id, meta in metas for one in ids_of(meta) or []])
+        erased = self._erased([one for _run_id, meta in metas for one in ids_of(meta) or []], scope)
         for run_id, meta in metas:
             if erased.intersection(ids_of(meta) or []):
                 self._mark(self._engineering, meta, RUN_ATTRIBUTES, lambda now: _run_update(now, erased, self._run),
                            run_id)
         return following
 
-    def _erased(self, ids: Sequence[str]) -> set[str]:
-        """The ``ids`` an erasure removed (3g3-c part 4, both eras): the deployment's tombstones (``{id}``: every
-        erasure before the cut-over, and the deployment's own after it), and, once the scope is default's workspace
-        id, default's (``{ws}#{id}``: its items erased after the cut-over). Never another workspace's (D8)."""
+    def _erased(self, ids: Sequence[str], walked: str) -> set[str]:
+        """The ``ids`` an erasure removed, of the runs of scope ``walked`` (``tombstone_scopes``): in the deployment's
+        scopes (3g3-c part 4, both eras) the deployment's tombstones (``{id}``: every erasure before the cut-over, and
+        the deployment's own after it), and, once the scope is default's workspace id, default's (``{ws}#{id}``: its
+        items erased after the cut-over); in any other workspace's scope (8.00.00 per workspace) that workspace's
+        (``{ws}#{id}``). Never another workspace's (D8)."""
         sources = self._lookup_sources() if ids else []
         if not sources:
             return set()
-        own = scope_workspace()
-        found = [*self._tombstones(sources, ids, None), *(self._tombstones(sources, ids, own) if own else [])]
+        found = [row for scope in tombstone_scopes(walked) for row in self._tombstones(sources, ids, scope)]
         writers = {str(row['run_id']) for _id, row in found
                    if row.get('mode') == MODE_ERASE and isinstance(row.get('run_id'), str)}
-        unsettled = self._unsettled(writers)
+        unsettled = self._unsettled(writers, walked)
         left = {one for one, row in found if row.get('run_id') in unsettled}
         return {one for one, _row in found} - left
 
@@ -512,11 +589,13 @@ class EngineeringLineage:
         prefix = '' if scope is None else f'{scope.ws}#'
         return [(str(row['sk']).removeprefix(prefix), row) for row in rows]
 
-    def _unsettled(self, writers: set[str]) -> set[str]:
-        """Of ``writers`` (runs that wrote an erasure's tombstone), those whose ids stay (the module docstring): an
-        erasure by email not complete itself, and no job of its address that walks them complete that started once
-        it had ended (one that started before may have walked before the writer's deletes). This run is read by its own walk
-        (the phase is its last), and has not ended: only its own completeness settles it."""
+    def _unsettled(self, writers: set[str], walked: str) -> set[str]:
+        """Of ``writers`` (runs that wrote an erasure's tombstone looked up in scope ``walked``), those whose ids stay
+        (the module docstring): an erasure by email not complete itself, and no job of its address that walks them
+        complete that started once it had ended (one that started before may have walked before the writer's
+        deletes), a job that walked ``walked`` (8.00.00 per workspace, ``covers``: a workspace's own job settles that
+        workspace's tombstones only). This run is read by its own walk (the phase is its last), and has not ended: only
+        its own completeness settles it."""
         mine = str(self._run.get('run_id'))
         own = {'value_hash': self._run.get('value_hash'), WORKSPACE_FIELD: self._run.get(WORKSPACE_FIELD),
                AS_DEPLOYMENT_OF: self._run.get(AS_DEPLOYMENT_OF), 'field': self._run.get('field'),
@@ -542,7 +621,8 @@ class EngineeringLineage:
             self._audited = {str(row['run_id']): row for row in rows if isinstance(row.get('run_id'), str)}
         known = {**self._audited, mine: own}
         completers = [row for row in known.values()
-                      if _walk_complete(row) is True and isinstance(row.get('value_hash'), str)]
+                      if _walk_complete(row) is True and isinstance(row.get('value_hash'), str)
+                      and covers(row, walked)]
 
         def settled(writer: Mapping[str, Any]) -> bool:
             ended = writer.get('finished_at')

@@ -6,8 +6,8 @@ In moto, the walk stepped by hand as board_ballots.py steps it, each part carrie
 - with one row a page, a runs list and a run's prefix longer than a page resume where they stopped (``from``, ``at``)
   and every run of every month is reached, the same as in one go;
 - a carried part of the wrong shape fails the job (ValueError), each check on its own;
-- a workspace's scope never walks the deployment's engineering runs: no part starts there, and one carried there is
-  refused.
+- in a workspace's scope the deployment's job walks that workspace's own runs; another workspace's job starts no part
+  there, and one carried there is refused.
 """
 from __future__ import annotations
 
@@ -75,7 +75,7 @@ def test_one_row_a_page_resumes_every_list_and_prefix_and_reaches_every_run(engi
     run, step = _stepper(table, started)
 
     with patch.object(engineering_actors, 'PAGE', 1):
-        parts = walked(engineering_actors.actors_start({'engineering': table}, None), step, cap=400)
+        parts = walked(engineering_actors.actors_start(run, {'engineering': table}, None), step, cap=400)
 
     assert _remaining(table) == 0
     assert any(part['from'] is not None for part in parts)   # a runs list's next page carried
@@ -90,7 +90,7 @@ def test_one_go_and_one_row_a_page_change_the_same(engineering):
     _seed(table)
     run, step = _stepper(table, [])
 
-    walked(engineering_actors.actors_start({'engineering': table}, None), step, cap=400)
+    walked(engineering_actors.actors_start(run, {'engineering': table}, None), step, cap=400)
 
     assert (_remaining(table), run['engineering_actors_cleared']) == (0, 3 * 4)
 
@@ -120,10 +120,17 @@ def test_the_valid_part_is_one(engineering):
     assert step(dict(VALID)) == {**VALID, 'stage': 2, 'mode': 'clear'}   # (a part from before 7.582.00 past META)
 
 
-def test_a_workspace_s_scope_starts_no_part_and_refuses_a_carried_one(engineering):
+def test_a_workspace_s_scope_walks_its_own_runs_only(engineering):
+    """(8.00.00 per workspace) In a workspace's scope the deployment's job walks that workspace's own runs (one scope:
+    its id); another workspace's job starts no part there and refuses one carried there."""
     scope = scope_from_message({WORKSPACE_FIELD: WS})
     tables = {'engineering': engineering['engineering']}
-    assert engineering_actors.actors_start(tables, scope) is None
-    assert engineering_actors.actors_start({}, None) is None
+    assert engineering_actors.actor_scopes({}, scope) == (WS,)
+    assert engineering_actors.actors_start({}, tables, scope) == engineering_actors._scope_start(0)
+    assert engineering_actors.actors_start({}, {}, None) is None
+    other = {WORKSPACE_FIELD: 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D9'}
+    assert engineering_actors.actors_start(other, tables, scope) is None
     with pytest.raises(ValueError, match='engineering actors walk'):
-        engineering_actors.actors_step({}, tables, scope, dict(VALID), {SUB}, lambda: None)
+        engineering_actors.actors_step(other, tables, scope, dict(VALID), {SUB}, lambda: None)
+    with pytest.raises(ValueError, match='engineering actors walk'):
+        engineering_actors.actors_step({}, tables, scope, {**VALID, 'scope': 1}, {SUB}, lambda: None)

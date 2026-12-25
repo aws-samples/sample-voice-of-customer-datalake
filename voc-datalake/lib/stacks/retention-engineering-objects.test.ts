@@ -2,8 +2,9 @@
  * The retention worker's grants for an erasure by email's deletion of the engineering runs' objects (7.582.00,
  * TENETS.md D5; lambda/jobs/retention/engineering_objects.py; lib/stacks/retention-engineering-objects.ts), with
  * -c engineeringAgents=true: in the worker role's own inline policy (where every delete of the worker's is),
- * ListBucketVersions of voc-eng-workspace only with a prefix under a literal scope's runs or reports, DeleteObjectVersion
- * of objects there; the bucket named to the worker alone; nothing without the engineering agents.
+ * ListBucketVersions of voc-eng-workspace only with a prefix under `default`'s or (8.00.00 per workspace) any one
+ * workspace id's runs or reports, DeleteObjectVersion of objects there; the bucket named to the worker alone; nothing
+ * without the engineering agents.
  */
 import { beforeAll, describe, expect, it } from 'vitest';
 import { Match } from 'aws-cdk-lib/assertions';
@@ -12,12 +13,15 @@ import type { Template } from 'aws-cdk-lib/assertions';
 import { synthProcessingTemplate } from '../test-support/processing-stack-fixture';
 import { IamPolicySchema, statementActions } from '../test-support/iam-statements';
 import type { IamStatement } from '../test-support/iam-statements';
+import { ONE_WORKSPACE } from '../test-support/iam-conditions';
 import { byCodeUnit } from '../utils/compare';
 import { engineeringObjectPrefixes } from './retention-engineering-objects';
 import { ENGINEERING_OFF } from '../test-support/engineering-template';
 import { SYNTH_TIMEOUT_MS } from '../test-support/synth-app';
 
-const DEFAULT_PREFIXES = ['ws/default/runs/*', 'ws/default/reports/*'];
+/** The prefixes, written out (the oracle): `default`'s, then any one workspace id's (26 characters, never `*`). */
+const PREFIXES = ['ws/default/runs/*', 'ws/default/reports/*', `ws/${ONE_WORKSPACE}/runs/*`,
+  `ws/${ONE_WORKSPACE}/reports/*`];
 const DEFAULTS_ID = 'ws_01JD8X6V3KQ0Z5R7T9W2M4N6PA';
 
 let engineering: Template;
@@ -52,22 +56,25 @@ function workersNamingTheBucket(template: Template): number {
 }
 
 describe('the engineering runs\' objects (7.582.00)', () => {
-  it('lists versions only under a literal scope\'s runs or reports, and deletes versions only there', () => {
+  it('lists versions only under default\'s or one workspace id\'s runs or reports, and deletes versions only there', () => {
     const statements = objectStatements(engineering);
     const list = statements.filter((statement) => statementActions(statement).includes('s3:ListBucketVersions'));
     const remove = statements.filter((statement) => statementActions(statement).includes('s3:DeleteObjectVersion'));
     expect([list.length, remove.length, statements.length]).toStrictEqual([1, 1, 2]);
-    expect(list[0]?.Condition).toStrictEqual({ StringLike: { 's3:prefix': DEFAULT_PREFIXES } });
-    expect(JSON.stringify(remove[0]?.Resource)).toContain('/ws/default/runs/*');
-    expect(JSON.stringify(remove[0]?.Resource)).toContain('/ws/default/reports/*');
+    expect(list[0]?.Condition).toStrictEqual({ StringLike: { 's3:prefix': PREFIXES } });
+    expect(PREFIXES.filter((prefix) => !JSON.stringify(remove[0]?.Resource).includes(`/${prefix}`))).toStrictEqual([]);
+    expect(JSON.stringify(statements)).not.toContain('ws/ws_*');   // (`*` would cross `/`)
   });
 
-  it('adds the migration\'s default by its literal id, never an any-id pattern', () => {
+  it('names the prefixes engineeringObjectPrefixes builds for default and any one workspace id', () => {
+    expect(PREFIXES).toStrictEqual(['default', ONE_WORKSPACE].flatMap(engineeringObjectPrefixes));
+  });
+
+  it('names the same prefixes whatever -c migrationDefault says (the id among the ids the pattern matches)', () => {
     const [list] = objectStatements(migrating).filter((statement) => statementActions(statement)
       .includes('s3:ListBucketVersions'));
-    expect(list?.Condition).toStrictEqual({ StringLike: { 's3:prefix': [
-      ...DEFAULT_PREFIXES, ...engineeringObjectPrefixes(DEFAULTS_ID)] } });
-    expect(JSON.stringify(objectStatements(migrating))).not.toContain('ws/ws_*');
+    expect(list?.Condition).toStrictEqual({ StringLike: { 's3:prefix': PREFIXES } });
+    expect(JSON.stringify(objectStatements(migrating))).not.toContain(DEFAULTS_ID);
   });
 
   it('names the bucket to the worker with the engineering agents only', () => {

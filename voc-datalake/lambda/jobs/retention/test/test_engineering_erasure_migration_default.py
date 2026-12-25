@@ -16,7 +16,7 @@ from unittest.mock import patch
 import pytest
 
 from engineering.agent_memory import erasure as memory_erasure
-from jobs.retention import agent_memory, engineering_actors, engineering_lineage, handler
+from jobs.retention import engineering_actors, engineering_lineage, handler
 from jobs.retention.runs import WORKSPACE_LINEAGE_PASSED, carried_state, new_run
 from jobs.retention.test import test_engineering_erasure as base
 from jobs.retention.test.conftest import PROJECTS_TABLE, days_ago, put_feedback
@@ -100,7 +100,8 @@ class TestBeforeTheCutOversStep7:
 
     def test_the_walks_take_default_then_the_id_and_the_memory_the_same(self):
         assert engineering_lineage.walked_scopes() == ('default', SCOPE_ID)
-        assert agent_memory.erasure_scopes() == engineering_lineage.walked_scopes()
+        # (the memory's erasure walks the deployment's job's fixed scopes, the same)
+        assert engineering_lineage.fixed_scopes({}) == engineering_lineage.walked_scopes()
 
 
 class TestTheMigrationDefault:
@@ -363,9 +364,10 @@ class TestTheActorsCursor:
     @pytest.mark.usefixtures('migration_default')
     def test_a_carried_second_scope_is_the_migration_defaults(self):
         part = {**engineering_actors._scope_start(1), 'month': '2026-11'}
-        assert engineering_actors._checked(part)['scope'] == 1
+        assert engineering_actors._checked(part, engineering_lineage.walked_scopes())['scope'] == 1
 
     def test_without_the_flag_a_second_scope_is_refused(self):
         with patch.object(engineering_lineage, 'MIGRATION_DEFAULT', None), \
                 pytest.raises(ValueError, match='engineering actors walk'):
-            engineering_actors._checked({**engineering_actors._scope_start(1), 'month': '2026-11'})
+            engineering_actors._checked({**engineering_actors._scope_start(1), 'month': '2026-11'},
+                                        engineering_lineage.walked_scopes())

@@ -511,7 +511,7 @@ function grantEngineeringAccess(worker: Construct, role: iam.Role, engineering: 
         StringEquals: { 'dynamodb:Select': 'SPECIFIC_ATTRIBUTES' },
       },
     });
-  const partitions = engineeringErasurePartitionsOf(worker);
+  const partitions = engineeringErasurePartitionsOf();
   walks.addStatements(attributeQuery('QueryIssueRunClaims', agentsTable, partitions.issueClaims,
     ISSUE_CLAIM_ATTRIBUTES));
   walks.addStatements(keyScopedWriteStatement(agentsTable, ['UpdateItem'], partitions.issueClaims,
@@ -532,10 +532,12 @@ function grantEngineeringAccess(worker: Construct, role: iam.Role, engineering: 
     AGENT_MEMORY_UPDATE_ATTRIBUTES, { noReturnValues: true }));
   // (The directory's AdminGetUser is in the reads policy since 7.170.00, in every build: createRetentionWorker.)
   // The role's own policy: the erasure's tombstone and delete record, a re-keyed confirmation row (its attributes
-  // only) and the person's rows' deletes.
+  // only) and the person's rows' deletes, one statement (8.00.00 per workspace: the inline policy's size, with every
+  // workspace's partitions). A delete names no attribute, so the attributes' condition holds it to no more than before
+  // (ForAllValues over none), and refuses one that would read or condition on any other.
   grantKeyScopedWrites(engineeringTable, role, ['PutItem'], AGENT_MEMORY_AUDIT_PARTITIONS);
-  grantKeyScopedWrites(engineeringTable, role, ['PutItem'], partitions.agentMemory, AGENT_MEMORY_CONFIRMATION_ATTRIBUTES);
-  grantKeyScopedWrites(engineeringTable, role, ['DeleteItem'], partitions.agentMemory);
+  grantKeyScopedWrites(engineeringTable, role, ['PutItem', 'DeleteItem'], partitions.agentMemory,
+    AGENT_MEMORY_CONFIRMATION_ATTRIBUTES);
   // As every other writer of voc-agents: no write of the hard cap's, the connections' or an issue's trusted triage
   // rows (their writers are the Agents API and the engineering runtime).
   walks.addStatements(...otherWritersDenyStatements(agentsTable));
@@ -828,7 +830,7 @@ export function createRetentionWorker(scope: Construct, id: string, props: Reten
     actions: ['s3:ListBucketMultipartUploads'],
     resources: [rawDataBucket.bucketArn],
   }));
-  grantEngineeringObjects(role, listings, props.engineering?.workspaceBucket, erasureScopesOf(worker));   // (7.582.00)
+  grantEngineeringObjects(role, listings, props.engineering?.workspaceBucket, erasureScopesOf());   // (7.582.00)
   grantVoiceScratchErasure(worker, role, listings, rawDataBucket);   // (the owner's "Fix it first", 12-13)
   // Self hand-over before the 15-minute ceiling, by name (a GetAtt on the
   // function from its own role's policy would be a CloudFormation cycle).

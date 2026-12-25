@@ -4,12 +4,12 @@ docs/multi-workspace.md, the project plan's 3g3-b).
 With the engineering agents (on by default; ``-c engineeringAgents=false`` leaves them out) the agents' memory
 (voc-engineering, engineering/agent_memory/store.py) keeps a
 person's memories, and their name on the rows they wrote, approved or confirmed elsewhere, under their USER ID: the
-Cognito ``sub`` of a signed-in user of this deployment (``WS#<scope>#AMEM#PERSON#<sub>``, the engineering scope
-``ENGINEERING_SCOPE``, shared/engineering_scope.py), never their address. Its erasure, ``erase_person_memories``, was
-an administrator's call on the store only; this phase makes it for the person the erased address names, in the
-deployment's erasure by email without a source, and (3g3-c part 4) in that of the engineering scope's own workspace
-(the engineering agents are the deployment's, scope ``default`` until the migration's cut-over and the default
-workspace's from then on, docs/multi-workspace.md 3g3-c); another workspace's own erasure stays in its workspace (D8).
+Cognito ``sub`` of a signed-in user of this deployment (``WS#<scope>#AMEM#PERSON#<sub>``, an engineering scope: the
+deployment's ``ENGINEERING_SCOPE`` or, since 8.00.00, any workspace's id, shared/engineering_scope.py), never their
+address. Its erasure, ``erase_person_memories``, was
+an administrator's call on the store only; this phase makes it for the person the erased address names, in every
+erasure by email without a source: the deployment's in every scope (below), a workspace's own in that workspace's
+memory only (D8).
 
 How the address is resolved to a ``sub``: the user directory, the one place that ties an address to an account. One
 ``AdminGetUser`` of the user pool with the address as its ``Username``: the pool signs in by email
@@ -53,12 +53,18 @@ account it skipped as unverified is logged for the operators (the job id alone) 
 ``agent_memory_complete: true`` with that account's memory left; the deployment's own erasure of the address owns that
 case, and says it.
 
-Both scopes (D5, 3g3-c part 3): once ``ENGINEERING_WORKSPACE`` (or, while a default migrates, 7.580.00's
-``MIGRATION_DEFAULT_WORKSPACE``) names default's id, each person is erased in every
-scope the lineage pass walks (``erasure_scopes``: ``default``, whose rows M2 leaves until its cleanup, then the id;
-``default`` alone without the setting, byte for byte as before), one person a step.
+Every scope (D5): the deployment's job erases each person in the deployment's scopes (engineering_lineage.py
+``fixed_scopes``, the lineage pass's ``walked_scopes``: ``default``,
+whose rows M2 leaves until its cleanup, then default's id once ``ENGINEERING_WORKSPACE`` or, while a default migrates,
+7.580.00's ``MIGRATION_DEFAULT_WORKSPACE`` names it; ``default`` alone without the setting), then (8.00.00 per
+workspace) in every workspace the platform lists (engineering_scopes.py, the listing a page at a time), one person in
+one scope a step; a workspace's own job in its own scope only, its tombstone keyed by the workspace's id
+(erasure.py ``tombstone_sks``: the person refused to that workspace's memory alone, D8; the deployment's refuses
+them everywhere).
 
-The cursor: ``{resolved: true, pending: [sub, …]}``; one of the wrong shape fails the job (ValueError).
+The cursor: ``{resolved: true, pending: [sub, …]}``, and while the first is being erased, ``scopes`` (its position,
+engineering_scopes.py) and ``deleted`` (whether a scope walked so far deleted a row of theirs); one of the wrong shape
+fails the job (ValueError).
 """
 from __future__ import annotations
 
@@ -67,9 +73,10 @@ from datetime import datetime, timedelta
 from typing import Any, Final
 
 from engineering.agent_memory.erasure import erase_person_rows
-from jobs.retention import engineering_lineage, workspaces
+from jobs.retention import engineering_lineage, engineering_scopes, workspaces
 from jobs.retention.directory import Directory, PersonPhase, resolve
 from jobs.retention.engineering_lineage import STORE_ENGINEERING
+from jobs.retention.members import STORE_MEMBERS
 from jobs.retention.participants import erasure_actor
 from jobs.retention.runs import AGENT_MEMORY_WALKED, email_without_source, job_scope
 from shared.logging import logger
@@ -87,12 +94,17 @@ MAX_SAVED: Final = 50
 SAVED_FOR: Final = timedelta(days=30)
 EMPTIED_FOR: Final = timedelta(days=1)
 _BAD_STATE: Final = 'a carried agent memory person is not one'
+#: (8.00.00 per workspace) The cursor's scope position of the person being erased (engineering_scopes.py), and whether
+#: any scope walked so far deleted a row of theirs.
+SCOPES: Final = 'scopes'
+DELETED: Final = 'deleted'
+_CURSOR_KEYS: Final = frozenset({'resolved', 'pending', SCOPES, DELETED})
 
 
 def applies(run: Mapping[str, Any], tables: Mapping[str, Any], directory_configured: bool) -> bool:
-    """An erasure by email without a source, the deployment's or (3g3-c part 4) the engineering scope's own
-    workspace's (engineering_lineage.py ``engineering_job``: default's, once ``ENGINEERING_WORKSPACE`` names it; never
-    another workspace's), with voc-engineering and the user pool configured (the engineering agents)."""
+    """An erasure by email without a source, the deployment's or (8.00.00 per workspace) any workspace's own
+    (engineering_lineage.py ``engineering_job``: each in its own engineering scopes), with voc-engineering and the user
+    pool configured (the engineering agents)."""
     return (email_without_source(run) and engineering_lineage.engineering_job(run) and STORE_ENGINEERING in tables
             and directory_configured)
 
@@ -108,21 +120,26 @@ class AgentMemoryEraser(PersonPhase):
         super().__init__(run, tables, value, directory, clock, prefix=SAVED_PREFIX, cap=lambda: MAX_SAVED,
                          error=_BAD_STATE)
         self._client, self._table = client, tables[STORE_ENGINEERING].name
+        # (8.00.00 per workspace) voc-workspaces, whose listing the deployment's job walks past its fixed scopes.
+        self._workspaces = tables.get(STORE_MEMBERS)
 
     def step(self, cursor: Mapping[str, Any] | None) -> dict[str, Any] | None:
-        """One step from ``cursor`` (None: the start): resolve and save the people; then erase the next one; None
-        once every one is erased (the saved row's ``ttl`` brought forward)."""
+        """One step from ``cursor`` (None: the start): resolve and save the people; then erase the next one in the next
+        scope of the job's (``_erase``); None once every one is erased in every scope (the saved row's ``ttl`` brought
+        forward)."""
         if self._address is None:
             self._run[AGENT_MEMORY_WALKED] = True   # an address no account can hold: nothing to reach
             return None
         if not cursor:
             return {'resolved': True, 'pending': self._resolve()}
-        if cursor.get('resolved') is not True:
+        if cursor.get('resolved') is not True or not frozenset(cursor) <= _CURSOR_KEYS \
+                or not isinstance(cursor.get(DELETED, False), bool):
             raise ValueError(_BAD_STATE)
         pending = self._saved.checked(cursor.get('pending'))
         if pending:
-            self._erase(pending[0])
-            return {'resolved': True, 'pending': pending[1:]}
+            return self._erase(pending, cursor.get(SCOPES), cursor.get(DELETED) is True)
+        if SCOPES in cursor:
+            raise ValueError(_BAD_STATE)   # (a scope position names the person being erased: none is left)
         # The emptied saved row's ``ttl`` ``EMPTIED_FOR`` ahead (a row naming someone again keeps its own).
         self._saved.expire(EMPTIED_FOR)
         self._run[AGENT_MEMORY_WALKED] = True
@@ -151,25 +168,29 @@ class AgentMemoryEraser(PersonPhase):
 
     # ── Erase ─────────────────────────────────────────────────────────────────────────────────────────────────────
 
-    def _erase(self, sub: str) -> None:
-        """The person erased from the memory of every scope the erasure walks (``erasure_scopes``: ``default``, and
-        the id once the scope is default's; each its tombstone and delete record first, the tombstone once: a second
-        scope's keeps the first), then taken off the saved row; counted erased when any row of theirs was deleted in
-        any scope, else refused (the tombstone only), on the deployment's job only (default's own job counts neither:
-        whether the deployment's memory held the person is not its admins' to learn). A step cut short is finished by
-        the next: each erasure reads what is left."""
-        deleted = 0
-        for scope in erasure_scopes():
-            done = erase_person_rows(self._client, self._table, scope, sub, actor=erasure_actor(self._run),
-                                     legal_basis=str(self._run.get('legal_basis') or ''), now=self._clock())
-            deleted += done.deleted
+    def _erase(self, pending: list[str], position: object, deleted: bool) -> dict[str, Any]:
+        """The first pending person erased from the memory of the next scope the job walks (``position``, absent: its
+        first; engineering_scopes.py: the deployment's scopes, ``default`` and the id once the scope is default's, then
+        for the deployment's job every listed workspace's; a workspace's own job its own), each erasure its tombstone and
+        delete record first, the tombstone once (a later scope's keeps the first). Once every scope is walked the person
+        is taken off the saved row, counted erased when any row of theirs was deleted in any scope (``deleted``, carried
+        between scopes), else refused (the tombstone only), on the deployment's job only (a workspace's own job counts
+        neither: whether the deployment's directory holds the person is not its admins' to learn). A step cut short is
+        finished by the next: each erasure reads what is left."""
+        sub = pending[0]
+        fixed = engineering_lineage.fixed_scopes(self._run)
+        here = engineering_scopes.first(fixed) if position is None else position
+        if not isinstance(here, Mapping):
+            raise ValueError(_BAD_STATE)
+        walked = engineering_scopes.current(self._run, fixed, here, erasure=True)
+        done = erase_person_rows(self._client, self._table, walked, sub, actor=erasure_actor(self._run),
+                                 legal_basis=str(self._run.get('legal_basis') or ''), now=self._clock(),
+                                 everywhere=engineering_lineage.deployment_walk(self._run))
+        deleted = deleted or done.deleted > 0
+        moved = engineering_scopes.following(self._run, fixed, here, self._workspaces, self._clock, erasure=True)
+        if moved is not None:
+            return {'resolved': True, 'pending': pending, SCOPES: moved, DELETED: deleted}
         if job_scope(self._run) is None:   # (the job's own row, as in ``_resolve``)
             workspaces.count(self._run, AGENT_MEMORY_COUNTER if deleted else AGENT_MEMORY_REFUSED_COUNTER)
         self._saved.take_off(sub)
-
-
-def erasure_scopes() -> tuple[str, ...]:
-    """The scopes the memory's erasure walks: the lineage pass's (engineering_lineage.py ``walked_scopes``, the
-    migration's default before M3's step 7 included, read at each call), so the two phases and the grants name the same
-    ones."""
-    return engineering_lineage.walked_scopes()
+        return {'resolved': True, 'pending': pending[1:]}

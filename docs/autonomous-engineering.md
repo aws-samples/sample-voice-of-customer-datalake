@@ -843,7 +843,16 @@ statement is at most 400 characters and passes the [memory](memory.md) hygiene. 
 for their own run's connection and role; an administrator approves repository and role memories, a person their own.
 Recall returns approved memories, flags stale and conflicting ones, in one fenced block; at most 200 live per scope.
 Erasure (`agent_memory/erasure.py`, run by voc-retention for `POST /settings/erasure`) tombstones, de-identifies and
-deletes. Not built yet: routes, a retention pass for memories past review.
+deletes, in every workspace's memory for the deployment's erasure and in the workspace's own for a workspace's
+(8.00.00 per workspace: its tombstone keyed by the workspace's id, `tombstone_sks`, so the person is refused there
+alone; the deployment's refuses them everywhere; [source-policies.md](source-policies.md)). Not built yet: routes, a
+retention pass for memories past review.
+
+**Erasure in every workspace (8.00.00).** voc-retention's erasure by email walks the engineering data of the
+deployment's scope and then of every workspace the platform lists, each once (`lambda/jobs/retention/engineering_scopes.py`):
+the runs' starters and actors set to `erased:person`, a reached run's transcripts, reports and seeds deleted, the
+erased reviews' ids out of the runs and issue claims (each looked up under the run's own workspace's tombstones), the
+person's memories erased. A workspace's own erasure walks that workspace's engineering data only.
 
 ## Readiness (7.50.00)
 
