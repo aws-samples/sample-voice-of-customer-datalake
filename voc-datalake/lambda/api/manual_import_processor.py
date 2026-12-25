@@ -21,6 +21,7 @@ from shared.exceptions import ValidationError
 from shared.invocation_cost import instrumented_handler
 from shared.logging import logger, tracer
 from shared.model_config import anthropic_model, uses_adaptive_thinking
+from shared.ws_repo import message_scope
 
 dynamodb = get_dynamodb_resource()
 bedrock = get_bedrock_client()
@@ -215,6 +216,13 @@ def _parse_job(table: Any, job_id: str) -> tuple[str | None, object]:
             return None, None
 
         starter = job.get('started_by_sub')
+        # (8.00.00) A workspace's paste (its job row names it, written by the server: manual_import_handler.py
+        # ``workspace_payload``): the parse runs that workspace's AI-model picks and is counted to it; a job naming
+        # none is the deployment's, as before; a malformed one is refused, never parsed as the deployment's.
+        refused, _scope = message_scope(job)
+        if refused:
+            _mark_job_failed(table, job_id, 'The job names no valid workspace')
+            return 'failed', starter
         raw_text = job.get('raw_text', '')
         source_origin = job.get('source_origin', 'unknown')
 
