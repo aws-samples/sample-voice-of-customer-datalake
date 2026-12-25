@@ -24,8 +24,8 @@ INDEX_ONLY = frozenset({'AGENTS', 'WORKFLOWS', 'RUNS_ACTIVE', 'ASKS', 'BOARDS', 
 #: Constants that name a key attribute, not a key.
 ATTRIBUTE_NAMES = frozenset({'gsi4pk', 'gsi5pk', 'source', 'work_partition'})
 #: Forms the design does not place yet, each refusing as unplaced, with the table its writer uses.
-KNOWN_UNPLACED = {'BRIEF#': 'voc-aggregates', 'BRIEFORG#': 'voc-aggregates', 'BRIEFSUB': 'voc-aggregates',
-                  'SETTINGS#engineering_setup': 'voc-agents'}
+#: (8.00.00 placed the morning brief's rows: migration_briefs.py.)
+KNOWN_UNPLACED = {'SETTINGS#engineering_setup': 'voc-agents'}
 #: A placeholder's stand-in, so an f-string's form can be classified (a deployment's literal ``default`` included).
 _STAND_IN = 'default'
 

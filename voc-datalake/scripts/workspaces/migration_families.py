@@ -112,8 +112,8 @@ _DEPLOYMENT_SETTINGS: Final = ('model', 'model_default', 'model_quotas', 'image_
                                 'appearance')
 
 #: The deployment-scope key forms the design places, per table (the code's writes, 7.286.00). A form the code writes
-#: that the design does not place yet (the CHANGELOG's "Found" list: SETTINGS#engineering_setup, the briefs' rows,
-#: ...) is left out on purpose: a deployment holding one refuses, named, until it is placed.
+#: that the design does not place yet (the CHANGELOG's "Found" list: SETTINGS#engineering_setup, ...) is left out on
+#: purpose: a deployment holding one refuses, named, until it is placed.
 FORMS: Final[tuple[Form, ...]] = (
     *_forms('voc-feedback', MOVES, 'feedback', 'SOURCE#', personal=True),
     *_forms('voc-feedback', KEPT, 'audit', 'AUDIT#', personal=True),  # an audit row names its actor
@@ -148,7 +148,16 @@ FORMS: Final[tuple[Form, ...]] = (
     # A person's own objectives move (``config``); the rest of their ``USERCTX#{sub}`` (the onboarding checklist, the
     # briefing preferences) stays theirs, deployment-wide (shared/company_context.py ``my_context_key``).
     *_forms(_AGG, MOVES, 'user_contexts', 'USERCTX#', personal=True, sk='config'),
+    # (8.00.00) a person's brief preferences move with the brief (``USERCTX#{sub}`` / ``briefing`` to default's
+    # ``WS#{d}#BRIEF`` / ``PREF#{sub}``, migration_briefs.py), the brief being per workspace since 3h-S10
+    *_forms(_AGG, MOVES, 'brief_preferences', 'USERCTX#', personal=True, sk='briefing'),
     *_forms(_AGG, KEPT, 'person_preferences', 'USERCTX#', personal=True),
+    # (8.00.00) the morning brief, per workspace since 3h-S10 (shared/briefing_store.py): a person's briefs and the
+    # subscriber index move into default's one ``WS#{d}#BRIEF`` partition (M2's ``briefs`` step,
+    # migration_briefs.py); a scope group's org layer is built again from default's own feedback the next day
+    *_forms(_AGG, MOVES, 'briefs', 'BRIEF#', personal=True),
+    *_forms(_AGG, MOVES, 'brief_subscribers', 'BRIEFSUB', personal=True),
+    *_forms(_AGG, REBUILT, 'brief_org_layers', 'BRIEFORG#'),
     # a person's flags (shared/user_flags.py, shared/ai_mode.py), keyed alike in every scope: the way of working is
     # read the same in a workspace, the fallback owner's truth is its pointer row (``deployment_settings``), and
     # ``memory_reviewer`` counts only outside any workspace (a workspace's curators are its admins): kept, theirs
@@ -347,7 +356,7 @@ FORMS: Final[tuple[Form, ...]] = (
 #: side (test_migrate_copy_script.py) holds the two equal. A step's own commit adds its pair here.
 _AGG_STEPPED: Final = ('source_runs', 'scraper_runs', 'import_runs', 'circuits', 'web_review_methods', 'settings',
                        'feedback_forms', 'prototype_pins', 'user_contexts', 'board', 'email_intake',
-                       'category_access')
+                       'category_access', 'briefs', 'brief_subscribers', 'brief_preferences')
 STEPPED: Final = frozenset({
     *(('voc-aggregates', family) for family in _AGG_STEPPED), ('voc-participants', 'participants'),
     ('voc-memory', 'memory'), ('voc-conversations', 'conversations'), ('voc-watermarks', 'watermarks'),
