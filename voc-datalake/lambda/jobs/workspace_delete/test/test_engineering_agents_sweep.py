@@ -38,6 +38,15 @@ scope_is_ws = base.scope_is_ws
 PARAMETER_PREFIX: Final = base.PARAMETER_PREFIX
 TOKEN_PREFIX: Final = base.TOKEN_PREFIX
 
+
+@pytest.fixture(autouse=True)
+def ws_is_the_engineering_scope(monkeypatch: pytest.MonkeyPatch) -> None:
+    """``WS`` is the engineering scope's own workspace (``-c engineeringWorkspace``, default's id), whose credentials
+    keep the deployment's names (shared/engineering_parameters.py), the ones M2's copies name; an ordinary
+    workspace's are under its own segment (test_engineering_credentials_sweep.py, the scope as configured)."""
+    from shared import engineering_parameters
+    monkeypatch.setattr(engineering_parameters, 'ENGINEERING_SCOPE', WS)
+
 SCOPES: Final = ('default', WS, OTHER)
 CONNECTIONS: Final = ('conn-harbor', 'conn-fork')
 APP: Final = '123456'

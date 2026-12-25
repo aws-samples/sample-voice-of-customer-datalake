@@ -137,6 +137,8 @@ ENGINEERING_WORKSPACE_BUCKET: Final = os.environ.get('ENGINEERING_WORKSPACE_BUCK
 #: tokens' (``/[<prefix>-]voc/engineering/``, ``…/engineering-token/``), set with the engineering table only.
 ENGINEERING_PARAMETER_PREFIX: Final = os.environ.get('ENGINEERING_PARAMETER_PREFIX', '')
 ENGINEERING_TOKEN_PARAMETER_PREFIX: Final = os.environ.get('ENGINEERING_TOKEN_PARAMETER_PREFIX', '')
+#: (8.00.00, W5b) The Kiro API key's parameter, set where a role runs on Kiro: a workspace's own key is deleted with it.
+ENGINEERING_KIRO_KEY_PARAMETER: Final = os.environ.get('ENGINEERING_KIRO_KEY_PARAMETER', '')
 
 #: Hand over to a fresh invocation when less than this remains (a page's tombstones, its deletes, the checkpoint and
 #: the invoke all fit in it).
@@ -295,6 +297,7 @@ class DeleteRun:
             # (sweeps.py Context.plans, W6).
             plans=resource.Table(AGENTS_TABLE) if AGENTS_TABLE else None,
             engineering_token_prefix=ENGINEERING_TOKEN_PARAMETER_PREFIX,
+            engineering_kiro_key_parameter=ENGINEERING_KIRO_KEY_PARAMETER,
             counts=run.counts,
             time_left=lambda: has_time_left(context, TIME_RESERVE_MS))
         # M4's discard holds the migration lock page by page (discard_lock.py); any other delete holds nothing. The
