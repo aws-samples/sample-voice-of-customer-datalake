@@ -82,10 +82,8 @@ from shared.document_writer_brief import clean_stored_text, prompt_feature_idea,
 from shared.dynamo_paging import iter_query
 from shared.exceptions import NotFoundError, ValidationError
 from shared.feature_request_context import (
-    NO_FEATURE_REQUESTS,
     FeatureRequestContext,
     document_context,
-    document_wants_feature_requests,
     input_feature_request_fields,
 )
 from shared.feedback import (
@@ -326,17 +324,9 @@ def _gather_context(
 
 
 def _board_requests(doc_config: dict, *, workspace: WorkspaceScope | None) -> FeatureRequestContext:
-    """The feedback boards' requests for the prompts (``document_context``), none in a workspace.
-
-    The boards live in the deployment's one voc-feature-requests table (shared/feature_boards_store.py has no
-    workspace path yet), so a workspace's document never reads them, even when its config asks: the route refuses
-    the flag there (``NOT_IN_WORKSPACE_MESSAGE``), and a job that carries it anyway is generated without them, logged.
-    """
-    if workspace is None:
-        return document_context(doc_config)
-    if document_wants_feature_requests(doc_config):
-        logger.warning('[DOCUMENT] Feedback board requests are not read in a workspace; generating without them')
-    return NO_FEATURE_REQUESTS
+    """The feedback boards' requests for the prompts (``document_context``), of the job's scope: a workspace's
+    document reads that workspace's boards (8.00.00: a workspace's boards are its own), the deployment's its own."""
+    return document_context(doc_config, workspace=workspace)
 
 
 def _final_methodology(doc_config: dict, gathered: GatheredContext) -> dict:
