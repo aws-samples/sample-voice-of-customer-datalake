@@ -22,6 +22,7 @@ from typing import Any, Final
 from botocore.exceptions import ClientError
 
 from jobs.retention import registries
+from jobs.retention.briefs import BRIEFS_COUNTER
 from jobs.retention.exports import ERASED_WORKSPACES
 from shared import erased_items, job_notices
 from shared.aws import is_conditional_check_failure
@@ -64,6 +65,10 @@ COUNTERS: Final = ('scanned', *ERASURE_JOB_COUNTERS)
 # like the others, and written on the job and audit rows only once above 0 (a run without boards, members or
 # workspace items reads as before).
 _CARRIED_LISTS: Final = ('erased_sources', 'review_files')
+#: ``ERASURE_OPTIONAL_COUNTERS`` and the briefs redacted (briefs.py, 8.00.00; until shared/retention.py lists it, which
+#: the settings API's job view reads, the job and audit rows carry it from here; ``dict.fromkeys``: once listed there,
+#: still once).
+OPTIONAL_COUNTERS: Final = tuple(dict.fromkeys((*ERASURE_OPTIONAL_COUNTERS, BRIEFS_COUNTER)))
 # ``ERASED_WORKSPACES`` (jobs/retention/exports.py), the workspaces whose exports an erasure still has to clear, and
 # ``LINEAGE_WORKSPACES``, the workspaces whose items the run deleted or whose board rows it de-identified (7.512.00)
 # and whose projects the ``workspace_lineage``
@@ -292,8 +297,8 @@ def _job_fields(run: Mapping[str, Any]) -> dict[str, Any]:
 
 
 def optional_counts(run: Mapping[str, Any]) -> dict[str, int]:
-    """``{BOARD_COUNTER: n, …}``: each optional counter (``ERASURE_OPTIONAL_COUNTERS``) that is above 0, else none."""
-    counts = {counter: int(run.get(counter) or 0) for counter in ERASURE_OPTIONAL_COUNTERS}
+    """``{BOARD_COUNTER: n, …}``: each optional counter (``OPTIONAL_COUNTERS``) that is above 0, else none."""
+    counts = {counter: int(run.get(counter) or 0) for counter in OPTIONAL_COUNTERS}
     return {counter: count for counter, count in counts.items() if count}
 
 
@@ -649,7 +654,7 @@ def record_progress(aggregates_table: Any, run: dict[str, Any], phase: str) -> N
     if not run.get('job_id'):
         return
     counts = (*(run[counter] for counter in ERASURE_JOB_COUNTERS),
-              *(run.get(counter) for counter in ERASURE_OPTIONAL_COUNTERS), phase)
+              *(run.get(counter) for counter in OPTIONAL_COUNTERS), phase)
     last = run.get('_progress')
     if isinstance(last, tuple) and last[0] == counts \
             and time.monotonic() - last[1] < PROGRESS_EVERY_SECONDS:

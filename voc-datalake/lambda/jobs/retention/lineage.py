@@ -61,11 +61,12 @@ from __future__ import annotations
 
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from datetime import datetime
+from functools import partial
 from typing import Any, Final
 
 from botocore.exceptions import ClientError
 
-from jobs.retention import voice_scratch, workspaces
+from jobs.retention import briefs, voice_scratch, workspaces
 from jobs.retention.copies import tombstone_key
 from jobs.retention.registries import OWED_SOURCES
 from jobs.retention.runs import LINEAGE_ALL, LINEAGE_WORKSPACES
@@ -298,21 +299,28 @@ def deployment_step(projects_table: Any, aggregates_table: Any, run: dict[str, A
     (7.84.00's ``found``: ``scan``) starts the pass again from the top, every mark being idempotent."""
     if (cursor or {}).get('found') == workspaces.LEGACY_FOUND_SCAN:
         cursor = None
-    known = ('ids', 'start', 'library', *workspaces.projects_keys(None), *voice_scratch.CURSOR_KEYS)
+    known = ('ids', 'start', 'library', *workspaces.projects_keys(None), *voice_scratch.CURSOR_KEYS,
+             *briefs.CURSOR_KEYS)
     at = {name: value for name, value in (cursor or {}).items() if name in known}
     return _projects_step(projects_table, aggregates_table, run, None, at, voice)
 
 
 def _projects_step(projects_table: Any, aggregates_table: Any, run: dict[str, Any], scope: WorkspaceScope | None,
                    at: dict[str, Any], voice: voice_scratch.VoiceScratch | None = None) -> dict[str, Any] | None:
-    """One step of a scope's projects, as both passes walk them: first (with ``voice``, the voice personas) a page of
+    """One step of a scope's projects, as both passes walk them: first the scope's morning briefs, each card quoting or
+    citing an erased id redacted (briefs.py, 8.00.00); then (with ``voice``, the voice personas) a page of
     the scope's voice scratch, its sessions citing an erased id deleted (voice_scratch.py); then a filtered page of
     the first project's own partition and its marks; or the scope's next page of projects (workspaces.py
     ``registry_step``: a workspace's registry or the deployment's); or its persona library (``library_step``); None
     once all are done."""
+    erased_here = partial(_erased_in_scope, aggregates_table, run, scope)
+    if not at.get(briefs.DONE):
+        at = briefs.step(aggregates_table, run, scope, at, erased_here,
+                         lambda previous, removed: erased_mark({MARK_FIELD: previous}, removed, run))
+        if not at.get(briefs.DONE):
+            return at
     if voice is not None and not at.get(voice_scratch.DONE):
-        return voice.step(run, scope, at, lambda ids: erased_ids(aggregates_table, _review_sources(run, scope), ids,
-                                                                 scope))
+        return voice.step(run, scope, at, erased_here)
     ids = checked_ids(at.get('ids'), is_project_id, 'ids')
     if ids:
         return _partition_step(projects_table, aggregates_table, run, scope, ids, at)
@@ -321,6 +329,12 @@ def _projects_step(projects_table: Any, aggregates_table: Any, run: dict[str, An
     if not at.get('library'):
         return workspaces.library_step(at, start=None)
     return None
+
+
+def _erased_in_scope(aggregates_table: Any, run: Mapping[str, Any], scope: WorkspaceScope | None,
+                     ids: Iterable[str]) -> set[str]:
+    """Of ``ids`` (reviews a scope's copies cite: its briefs, its voice scratch), those with a tombstone in the scope."""
+    return erased_ids(aggregates_table, _review_sources(run, scope), ids, scope)
 
 
 def _review_sources(run: Mapping[str, Any], scope: WorkspaceScope | None) -> list[str]:

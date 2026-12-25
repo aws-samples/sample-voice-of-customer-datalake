@@ -134,6 +134,7 @@ def org_layer(tables: Tables, scope: CategoryScope, now: datetime, marker: str,
                                 memory_table=tables.memory, scope=scope, workspace=workspace)
     words = write_org([c for c in cards if not c.kind.startswith(ALERT_PREFIX)], grounding.text, day)
     org = OrgLayer(alerts + words.cards + within_scope(words.extra, scope), words.summary, words.model_calls)
+    store.register_partition(tables.aggregates, key, workspace=workspace)
     view.put_item(Item=to_dynamo({
         **key, 'day': day, 'cards': [c.to_item() for c in org.cards], 'summary': org.summary,
         'generated_at': now.isoformat(), 'feedback_marker': marker, 'model_calls': org.model_calls,
@@ -187,8 +188,11 @@ def _store_brief(tables: Tables, reader: Reader, day: str, fields: Mapping[str, 
     fields = {**fields, 'day': day}
     names = {f'#{k}': k for k in fields}
     sets = ', '.join(f'#{k} = :{k}' for k in fields)
+    key = store.brief_key(reader.sub, day, workspace=workspace)
+    # Its partition is registered first (an erasure finds it by Query: shared/briefing_store.py).
+    store.register_partition(tables.aggregates, key, workspace=workspace)
     scoped_calls(tables.aggregates, workspace).update_item(
-        Key=store.brief_key(reader.sub, day, workspace=workspace),
+        Key=key,
         UpdateExpression=f'SET {sets}, card_state = if_not_exists(card_state, :empty) REMOVE failed_at',
         ExpressionAttributeNames=names,
         ExpressionAttributeValues={**{f':{k}': v for k, v in to_dynamo(dict(fields)).items()}, ':empty': {}},

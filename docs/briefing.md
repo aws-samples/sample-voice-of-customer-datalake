@@ -251,11 +251,43 @@ The draft lives in memory only (`useAssistantUiStore.pendingDraft`) and is never
   personal call, never the shared org layer.
 - The org layer is shared only by users with exactly the same access.
 - Quotes are PII-redacted with the platform's redaction helper before they are stored.
-- The worker role writes only the brief rows, its scheduled-run row and the recalled memories' `last_used_at`. It
+- The worker role writes only the brief rows, the registry of the deployment's brief partitions (`BRIEFINDEX`, below),
+  its scheduled-run row and the recalled memories' `last_used_at`. It
   has no Scan, and no DeleteItem anywhere. Its exact DynamoDB grants are pinned in
   `lib/stacks/memory-agents-dynamodb-grants.json` and enforced on every backend test. On voc-workspaces it reads
   the freeze and the mark, a reader's `MEMBER#` row and a workspace's `META` (the resolver's projections, never a
   member's email), and Queries the `WORKSPACES` listing only.
+
+## Erasure
+
+A trending topic card stores up to a few review quotes (`facts.quotes`, `[{feedback_id, text}]`) and every card the
+ids it is built on (`feedback_ids`); brief rows carry no `ttl`. Since 8.00.00 an erasure reaches these copies
+(TENETS.md D5; `lambda/jobs/retention/briefs.py`, [source-policies.md](source-policies.md#retention-and-erasure)):
+
+- **Finding the rows, never by Scan.** Before it writes cards to a deployment brief partition (`BRIEF#{sub}`,
+  `BRIEFORG#{scope_hash}`), the worker puts that partition's registry row, `BRIEFINDEX` / `{partition}`
+  (`shared/briefing_store.py` `register_partition`). The erasure's lineage passes Query the registry, the org
+  layers' partitions first, then the readers', and read each listed partition by Query. A workspace's brief is one
+  partition, `WS#{ws}#BRIEF`, read by the workspace's own pass through the workspace layer; no registry is needed.
+- **What changes in a row that cites an erased review.** The erased quote leaves `facts.quotes` and its id leaves
+  `feedback_ids`; the card gains `erased_evidence` `{count, job_id, mode, at}`. The model may have repeated the quote,
+  so the quoting card's title goes back to its code title (`Checkout is trending: 9 reviews this week`) and its body
+  is emptied, and any other title, body, `headline` or `summary` of the row that repeats six consecutive words of the
+  quote is cleared the same way (a card without a code title shows "Removed: it quoted an erased review"); an action
+  whose prompt repeats them is dropped. Other quotes, other cards and the reader's card states stay. The row is never
+  deleted. Each changed row counts in `briefs_redacted` on the job and its audit row.
+- **Limits.** A paraphrase or a translation of a quote in another card or in the summary cannot be recognised; only
+  the quoting card's own words always go. A row a build rewrites meanwhile is read again (three times at most, then
+  the job fails as `BriefKeptChanging` and is run again).
+- **Briefs written before 8.00.00.** Their partitions have no registry row until the worker writes there again. After
+  deploying 8.00.00, an operator runs `scripts/retention/register_brief_partitions.py` once (a dry run; then
+  `--apply`): with the operator's credentials it Scans voc-aggregates for the two prefixes, keys only, and registers
+  each partition, writing nothing else. The migration copies a person's briefs into default's `WS#{d}#BRIEF`
+  (`scripts/workspaces/migration_briefs.py`), which default's own pass reaches; the deployment's originals still need
+  the registry.
+
+Cost: an erasure that deleted a review reads every brief row of each scope it walks (a Query page of 25 rows a step),
+one tombstone lookup per page and one UpdateItem per row that cites it.
 
 ## Try it
 

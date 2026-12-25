@@ -17,6 +17,7 @@ from botocore.exceptions import BotoCoreError, ClientError
 
 from briefing.radar_cards import radar_cards
 from briefing.signals import WINDOW_DAYS, CategoryCounts, Signals, read_signals, recent_quotes
+from shared import briefing_store as store
 from shared import category_access
 from shared.api import get_raw_categories_config
 from shared.brief_cards import BriefCard, BriefContext, CardProvider, card_id
@@ -100,7 +101,7 @@ def trending_cards(ctx: BriefContext) -> list[BriefCard]:
         label = label_of(ctx, name)
         cards.append(BriefCard(
             id=card_id(KIND_TRENDING, signals.today, name), kind=KIND_TRENDING, layer='org', severity='info',
-            title=f'{label} is trending: {counts.current} reviews this week',
+            title=store.trending_title(label, counts.current),
             facts={'category': name, 'category_label': label, 'current': counts.current,
                    'previous': counts.previous,
                    'change_pct': change_pct(counts.current, counts.previous), 'quotes': quotes},

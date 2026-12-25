@@ -176,6 +176,7 @@ from jobs.retention import (
     agent_memory,
     board_ballots,
     boards,
+    briefs,
     email_senders,
     engineering_actors,
     engineering_lineage,
@@ -1709,7 +1710,8 @@ def _run(tables: dict[str, Any], context: Any, event: dict[str, Any], state: dic
                                                           engineering_lineage.EngineeringCopiesUnreached,
                                                           engineering_actors.EngineeringBucketUnset,
                                                           voice_scratch.VoiceScratchUnbounded,
-                                                          voice_scratch.VoiceEvidenceUnreadable)) else None
+                                                          voice_scratch.VoiceEvidenceUnreadable,
+                                                          briefs.BriefKeptChanging)) else None
     except Exception as e:
         # Unexpected (round 2, R2-2): counted by the alarm too, its lineage owed, then raised as before.
         registries.emit(registries.FAILED_METRIC, type(e).__name__)

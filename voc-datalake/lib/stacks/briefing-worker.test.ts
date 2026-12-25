@@ -63,6 +63,12 @@ describe('VocProcessingStack: the brief worker', () => {
     expect(actions).toContain('dynamodb:Query');
   });
 
+  it("puts each brief partition's registry row (BRIEFINDEX, W4a) with the aggregates grant it already holds", () => {
+    const actions = actionsWithPrefix(policyStatementsOf(processing(), 'BriefingWorkerBriefingRole'), 'dynamodb:');
+    expect(actions).toContain('dynamodb:PutItem');
+    expect(actions).toContain('dynamodb:UpdateItem');
+  });
+
   it('re-checks the reader in Cognito and publishes only to the brief topic', () => {
     const statements = policyStatementsOf(processing(), 'BriefingWorkerBriefingRole');
     expect(actionsWithPrefix(statements, 'cognito-idp:')).toStrictEqual(['cognito-idp:AdminGetUser', 'cognito-idp:AdminListGroupsForUser']);
