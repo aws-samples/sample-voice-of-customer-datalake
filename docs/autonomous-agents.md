@@ -66,6 +66,14 @@ included, is `skipped` and gets nothing. Archiving the default agent never bring
 `state: failed`, so the next admin listing tries again; the listing itself still answers. A `seeding` claim
 older than 15 minutes counts as abandoned and is taken over. Code: `lambda/shared/agent_seed.py`.
 
+Each workspace starts with its own (8.00.00): the first time one of its admins, acting for themselves, opens its
+agents list (`GET /agents` with `X-Workspace-Id`), Autonomous Product is created in that workspace's keys, owned by
+that admin, with its own workflow copy and the workspace's categories. Its marker is a row of the workspace's agents
+registry (`WS#{ws}#AGENT_REGISTRY` / `SEED#autonomous-product`, the same states), so it leaves with the registry when
+the workspace is deleted. A viewer, an editor, a credential or the deployment's `admins` group seeds nothing there,
+and no workspace's seed touches another's rows or the deployment's. The engineering agents are seeded only outside a
+workspace.
+
 With the engineering agents on (the default; `-c engineeringAgents=false` turns them off) the same listing also
 seeds the [engineering agents](#engineering-agents), each under a marker of its own (`AGENTSEED#issue-triage`,
 `AGENTSEED#bug-fixer` and `AGENTSEED#feature-builder` / `META`, the same claim, states and stale-claim rule), so a
@@ -927,7 +935,7 @@ decided) or the agent already has another active run. The run view carries `need
 | `RUN#{run_id}` | `MATE#{role}#{seq:06d}` | crewmate transcript |
 | `PLAN#{plan_id}` | `META` / `STEP#{step_id}` / `EVT#{seq:08d}` | approved assistant plan, its steps, its journal (`gsi1pk=PLANS#{approver_sub}`) — see "Plans" |
 | `PLANCAP#{approver_sub}` | `META` | `active`: the approver's plans holding one of the 3 active-plan slots — see "Plans" |
-| `AGENTSEED` | `META` | the default-agent marker (`state`, `agent_id`) — see "Default agents" |
+| `AGENTSEED` | `META` | the default-agent marker (`state`, `agent_id`) — see "Default agents"; a workspace's is `WS#{ws}#AGENT_REGISTRY` / `SEED#autonomous-product` |
 | `AGENTSEED#issue-triage`, `AGENTSEED#bug-fixer`, `AGENTSEED#feature-builder` | `META` | the engineering agents' markers (the same shape) |
 | `AGENTS_ON` | `WS#{ws}`, `CURSOR` | the workspaces with a product agent turned on, which the heartbeat walks, and where a tick out of time stopped (`shared/agents_on.py`) |
 | `ISSUE_RUN#default` | `<owner/name>#<n>` (lower case), `<owner/name>#<n>#triage` | one GitHub issue's run of each stage, ever (the triage stage's beside the act one): `agent_id`, `agent_run_id`, `engineering_run_id`, `feedback_id`, `claimed_at`, `stage`; create-only, written in the run's start transaction — see "Triggers and budgets" |
@@ -952,10 +960,9 @@ which every Lambda payload passes on beside its ids, so the conductor and the
 steps bind a state's workspace before any read, and the two failure states mark the run's or the plan's
 own row failed only when it is of the run's scope ([multi-workspace.md](multi-workspace.md#the-project-plan-phase-3)). A plan
 approved in a workspace waits on its source and scraper runs in that workspace (its META's `workspace_id`); approving
-it needs membership there, and the approver's membership is re-checked before every step and wait. Its agent steps
-and its `agent_run` wait are kept only in the one workspace an engineering run may be in (default's, with
-`-c engineeringWorkspace` set), where the wait reads the run in that workspace's keys; any other workspace's plan is refused
-them when proposed and fails the wait without a read.
+it needs membership there, and the approver's membership is re-checked before every step and wait. Since 8.00.00 its
+`agent_run` wait reads its agent's run in the plan's own workspace too (`WS#{ws}#AGENT#{agent_id}` / `RUN#…`: a
+workspace's agents run in its keys), never the deployment's or another workspace's row of the same ids.
 
 ```
 Start ─▶ (run_kind = plan) PlanDecide ─▶ PlanRoute
