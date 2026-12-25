@@ -41,11 +41,10 @@ from shared.mcp_oauth_authorize import (
     parse_authorize_query,
 )
 from shared.mcp_oauth_config import CLIENT_DISPLAY_NAMES, OAuthConfig, oauth_config
-from shared.mcp_workspace_pin import pinned_context, require_pin
+from shared.mcp_workspace_pin import acts_as_scope_admin, pinned_context, require_pin
 from shared.project_access import Caller
 from shared.request_body import json_object_body
 from shared.tables import configured_table, get_jobs_table, get_projects_table
-from shared.workspace import WorkspaceContext, is_workspace_admin
 
 app = Router()
 
@@ -146,15 +145,6 @@ def _refuse_replacing_a_frozen_grant(grant_id: str) -> tuple[bool, str | None] |
     return exists, named
 
 
-def _approved_by_admin(caller: Caller, context: WorkspaceContext | None) -> bool:
-    """Whether an administrator of the scope the grant acts in approved it (``minted_by_admin``, its admin-only tools'
-    first bar, as a minted token's: api/mcp_tokens_handler.py ``_minted_by_admin``): the deployment's ``admins`` group
-    for a sign-in approved outside any workspace, as before; since 8.00.00 for one approved inside a workspace that
-    workspace's admin (shared/workspace.py ``is_workspace_admin``, the approver's own membership), never the
-    deployment's group, which grants nothing there (TENETS.md tenet 6)."""
-    return caller.is_admin if context is None else is_workspace_admin(context)
-
-
 @app.post('/connect/oauth/consent')
 @tracer.capture_method
 def approve_consent():
@@ -174,7 +164,7 @@ def approve_consent():
     checked = _refuse_replacing_a_frozen_grant(grants.grant_id(caller.subject, request.client_id))
     now = _now()
     if not store.put_grant(_projects(), grants.grant_item(
-            subject=caller.subject, username=caller.username, is_admin=_approved_by_admin(caller, context),
+            subject=caller.subject, username=caller.username, is_admin=acts_as_scope_admin(caller, context),
             client_id=request.client_id,
             client_kind=request.kind, scope=scope, project_id=project_id, code_challenge=request.code_challenge,
             now=now, workspace=workspace), replaces=checked):

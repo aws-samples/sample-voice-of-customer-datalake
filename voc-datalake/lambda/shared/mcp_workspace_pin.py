@@ -35,10 +35,10 @@ from shared.logging import logger
 from shared.platform_admin import is_platform_admin
 from shared.project_access import Caller
 from shared.request_workspace import current_context, request_workspace
-from shared.workspace import WorkspaceContext, membership_of
+from shared.workspace import WorkspaceContext, is_workspace_admin, membership_of
 from shared.ws_repo import project_claim, scope_of
 
-__all__ = ['pinned_context', 'require_pin']
+__all__ = ['acts_as_scope_admin', 'pinned_context', 'require_pin']
 
 NOT_A_MEMBER: Final = ('Only a member of an existing workspace can create a token or approve a sign-in for it: open '
                        'the workspace from your list and add yourself as a member first')
@@ -120,3 +120,12 @@ def _viewable_where_it_lives(table: Any, project_id: str, caller: Caller, contex
     except (NotFoundError, AuthorizationError):
         return False
     return True
+
+
+def acts_as_scope_admin(caller: Caller, context: WorkspaceContext | None) -> bool:
+    """Whether an administrator of the scope a token or a sign-in acts in minted or approved it (its admin-only tools'
+    first bar, stored as ``minted_by_admin``; the MCP Lambda re-checks it per call): the deployment's ``admins`` group
+    outside any workspace, as before; since 8.00.00 inside a workspace that workspace's admin (shared/workspace.py
+    ``is_workspace_admin``, the person's own membership: no platform admin's entry), never the deployment's group,
+    which grants nothing there (TENETS.md tenet 6)."""
+    return caller.is_admin if context is None else is_workspace_admin(context)

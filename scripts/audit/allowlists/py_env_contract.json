@@ -265,6 +265,11 @@
       "key": "VocProcessingStack/EngineeringBusRouter*::ENGINEERING_WORKSPACE",
       "kind": "read-never-set",
       "reason": "shared/engineering_scope.py reads ENGINEERING_WORKSPACE with the scope `default` when it is unset or empty, by design (the engineering module's scope before the cut-over); the scope switch's aspect sets it on every Lambda only with -c engineeringWorkspace (7.395.00, lib/utils/engineering-workspace.ts). (8.00.00: it reaches the module through the run scopes, shared/engineering_run_scopes.py.)"
+    },
+    {
+      "key": "VocProcessingStack/WorkspaceDeleteWorkerDelete*::ENGINEERING_WORKSPACE",
+      "kind": "read-never-set",
+      "reason": "shared/engineering_scope.py reads ENGINEERING_WORKSPACE with the scope `default` when it is unset or empty, by design (the engineering module's scope before the cut-over); the scope switch's aspect sets it on every Lambda only with -c engineeringWorkspace (7.395.00, lib/utils/engineering-workspace.ts). (8.00.00: the delete reaches the module through the engineering credentials sweep, shared/engineering_parameters.py.)"
     }
   ]
 }

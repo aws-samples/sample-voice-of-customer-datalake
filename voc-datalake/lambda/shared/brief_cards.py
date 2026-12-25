@@ -14,10 +14,14 @@ import hashlib
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import datetime
-from typing import Any, Literal
+from typing import Any, Final, Literal
 
 from shared.category_access import CategoryScope
 from shared.ws_repo import WorkspaceScope
+
+#: The kind of the org layer's trending-topic card (briefing/providers.py), whose facts an erasure reads
+#: (jobs/retention/briefs.py).
+TRENDING_KIND: Final = 'trending_topic'
 
 Severity = Literal['info', 'warn', 'alert']
 CardLayer = Literal['org', 'personal']

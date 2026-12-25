@@ -6,4 +6,3 @@
 # A new or renamed file is a new path: it reaches the floor, or the owner decides. Do not edit rates by hand.
 # Format: <repo-relative path> <line rate when recorded>   # <covered>/<total>
 voc-datalake/lambda/briefing/identity.py 36.36   # 16/44
-voc-datalake/lambda/shared/briefing_subscription.py 75.21   # 88/117

@@ -67,6 +67,7 @@ from typing import Any, Final
 from botocore.exceptions import ClientError
 
 from jobs.retention import briefs, voice_scratch, workspaces
+from jobs.retention.briefs import MARK_FIELD
 from jobs.retention.copies import tombstone_key
 from jobs.retention.registries import OWED_SOURCES
 from jobs.retention.runs import LINEAGE_ALL, LINEAGE_WORKSPACES
@@ -87,7 +88,6 @@ from shared.ws_repo import WORKSPACE_FIELD, WorkspaceScope, scope_from_message, 
 # The board requests a document / persona / research result read (written by the generators, C5 of 6.01.00);
 # a request whose reporter an erasure de-identified has a tombstone under ``feature_requests`` (boards.py).
 ID_FIELDS: Final = (INPUT_FEEDBACK_IDS_FIELD, EVIDENCE_FEEDBACK_IDS_FIELD, INPUT_FEATURE_REQUEST_IDS_FIELD)
-MARK_FIELD: Final = 'erased_evidence'
 PAGE_SIZE: Final = 100
 #: The attributes a mark's UpdateItem names, with the key: lib/stacks/retention-worker.ts grants them on the
 #: deployment's and one workspace id's ``PROJECT#*`` partitions only (since 7.48.00: no pass Scans any more), in a

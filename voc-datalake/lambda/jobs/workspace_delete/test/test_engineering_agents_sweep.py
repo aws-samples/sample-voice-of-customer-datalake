@@ -364,7 +364,7 @@ class TestTheEngineeringScopesDelete:
 class TestAnyOtherWorkspacesDelete:
     def test_reads_and_deletes_only_its_own_engineering_partitions(self, world, agents_calls):
         """(8.00.00, W4) Another workspace's delete sweeps its own engineering partitions, never WS's or the
-        deployment's (D8)."""
+        deployment's (D8), nor any engineering parameter of theirs."""
         rows, parameters = {scope: _rows(world, scope) for scope in SCOPES if scope != OTHER}, _parameter_names(world)
 
         outcomes = _delete(world, OTHER)
@@ -374,7 +374,8 @@ class TestAnyOtherWorkspacesDelete:
         assert {scope: _rows(world, scope) for scope in SCOPES if scope != OTHER} == rows
         assert _rows(world, OTHER) == [] if OTHER in SCOPES else True
         assert 'engineering_agents_not_its_scope' not in _job(world, OTHER)['counts']
-        del parameters
+        assert [name for name in parameters if f'/ws/{OTHER}/' not in name] == [
+            name for name in _parameter_names(world) if f'/ws/{OTHER}/' not in name]
 
 
 def _ctx(world: World, ws: str = WS) -> sweeps.Context:

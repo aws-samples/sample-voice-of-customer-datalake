@@ -66,7 +66,7 @@ from shared.participants_asks import (
     sent_today_by,
     token_workspace,
 )
-from shared.participants_intake import collect_people, scope_settings
+from shared.participants_intake import branded_scope_settings, collect_people
 from shared.participants_lists import (
     LIST_PREFIX,
     get_lists,
@@ -108,11 +108,6 @@ def _table() -> Any:
 
 
 # ── Project links ─────────────────────────────────────────────────────────────
-
-def _settings(table: Any, workspace: WorkspaceScope | None) -> dict[str, Any]:
-    """The scope's effective engagement settings, its own brand name the default sender's."""
-    return scope_settings(table, engagement_config.brand_name(workspace=workspace), workspace=workspace)
-
 
 def _project_id(scope: ParticipantsScope, project_id: object, level: str) -> str:
     """The scope's project id when the caller has ``level`` on it (404 without view, 403 without the level)."""
@@ -161,7 +156,7 @@ def post_project_participants(project_id: str):
     # email reaches them), its links taken back below.
     if not project_stands(project_id, workspace=workspace):
         raise NotFoundError(PROJECT_NOT_FOUND)
-    intake = collect_people(table, _settings(table, workspace), body, created_by=sub, workspace=workspace,
+    intake = collect_people(table, branded_scope_settings(table, workspace=workspace), body, created_by=sub, workspace=workspace,
                             reader=admin)
     # Read again after the puts (7.558.00): a delete begun since the read above takes no link it did not read.
     targets = [*(('LIST', list_id) for list_id in list_ids), *(('PERSON', person_id) for person_id in intake.person_ids)]
@@ -279,7 +274,7 @@ def _check_capacity(table: Any, active: int, capped_sender: str, workspace: Work
         raise ValidationError('no_recipients')
     if capped_sender and sent_today_by(table, capped_sender) + active > PER_SENDER_DAILY_CAP:
         raise TooManyRequestsError(SENDER_CAP_REFUSAL)
-    settings = _settings(table, workspace)
+    settings = branded_scope_settings(table, workspace=workspace)
     if sent_today(table) + active > int(settings['daily_send_cap']):
         raise TooManyRequestsError(DAILY_CAP_REFUSAL)
 

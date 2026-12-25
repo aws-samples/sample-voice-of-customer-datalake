@@ -39,6 +39,7 @@ from botocore.exceptions import ClientError
 
 from shared import briefing_store as store
 from shared.aws import is_conditional_check_failure
+from shared.brief_cards import TRENDING_KIND
 from shared.ingest_tables import table_view
 from shared.logging import logger
 from shared.project_walk import checked_key, query_page
@@ -56,9 +57,6 @@ MIN_WORDS: Final = 6
 MIN_QUOTE_WORDS: Final = 3
 #: The title of a card whose words were taken back and that has no code title to put back.
 ERASED_TITLE: Final = 'Removed: it quoted an erased review'
-#: briefing/providers.py ``KIND_TRENDING`` (LOCKSTEP, test_brief_erasure.py ``test_the_trending_kind``; not imported:
-#: the worker's bundle carries no briefing/ tree).
-TRENDING_KIND: Final = 'trending_topic'
 MARK_FIELD: Final = 'erased_evidence'
 #: The cursor's keys, inside a lineage pass's own: the partitions of the registry page still to read, where the first
 #: one's next page starts, which registry prefix (0: org layers, 1: readers), where its listing resumes, whether it is

@@ -13,6 +13,13 @@ import test_cross_workspace_routes as suite
 from cross_workspace_switch_on_tables import CASES_TO_WRITE
 from cross_workspace_worlds import ADA, ADA_MEMBER_ONLY, WS_A
 from engineering_cross_workspace import ENGINEERING_CASES, ENGINEERING_WORLDS, KNOWN_LEAKS
+from test_cross_workspace_routes import (
+    check_b_ids_inside_b,
+    check_inside_a,
+    check_missing_header,
+    check_other_workspace_header,
+    check_other_workspace_ids,
+)
 
 from shared.engineering_scope import SCOPE_FIELD
 
@@ -38,7 +45,7 @@ def test_a_written_case_is_no_longer_to_write_and_still_a_pending_route() -> Non
 def test_naming_b_gets_the_one_404_and_changes_nothing(file: str, route: str, caller: dict,
                                                        lambda_context: Any) -> None:
     with ENGINEERING_WORLDS[file](lambda_context) as world:
-        suite.check_other_workspace_header(world, ENGINEERING_CASES[(file, route)], route, caller)
+        check_other_workspace_header(world, ENGINEERING_CASES[(file, route)], route, caller)
 
 
 @_CALLERS
@@ -46,7 +53,7 @@ def test_naming_b_gets_the_one_404_and_changes_nothing(file: str, route: str, ca
 def test_the_ids_of_b_are_refused_inside_a_as_unknown_ones(file: str, route: str, caller: dict,
                                                            lambda_context: Any) -> None:
     with ENGINEERING_WORLDS[file](lambda_context) as world:
-        suite.check_other_workspace_ids(world, ENGINEERING_CASES[(file, route)], route, caller)
+        check_other_workspace_ids(world, ENGINEERING_CASES[(file, route)], route, caller)
 
 
 @_CALLERS
@@ -54,7 +61,7 @@ def test_the_ids_of_b_are_refused_inside_a_as_unknown_ones(file: str, route: str
 def test_a_request_naming_no_workspace_keeps_the_deployments_scope(file: str, route: str, caller: dict,
                                                                    lambda_context: Any) -> None:
     with ENGINEERING_WORLDS[file](lambda_context) as world:
-        suite.check_missing_header(world, ENGINEERING_CASES[(file, route)], route, caller)
+        check_missing_header(world, ENGINEERING_CASES[(file, route)], route, caller)
 
 
 #: Check 4's routes, a known leak's (engineering_cross_workspace.py ``KNOWN_LEAKS``) as a strict expected failure.
@@ -69,13 +76,13 @@ def test_every_known_leak_names_a_case() -> None:
 @pytest.mark.parametrize(('file', 'route'), _INSIDE_A)
 def test_the_request_inside_a_works_and_holds_nothing_of_b(file: str, route: str, lambda_context: Any) -> None:
     with ENGINEERING_WORLDS[file](lambda_context) as world:
-        suite.check_inside_a(world, ENGINEERING_CASES[(file, route)], route)
+        check_inside_a(world, ENGINEERING_CASES[(file, route)], route)
 
 
 @pytest.mark.parametrize(('file', 'route'), _WITH_IDS)
 def test_the_ids_of_b_work_inside_b(file: str, route: str, lambda_context: Any) -> None:
     with ENGINEERING_WORLDS[file](lambda_context) as world:
-        suite.check_b_ids_inside_b(world, ENGINEERING_CASES[(file, route)], route)
+        check_b_ids_inside_b(world, ENGINEERING_CASES[(file, route)], route)
 
 
 #: The actions voc-engineering-start carries out (a signal, a Stop, a reactions read, a restart): the run's scope goes

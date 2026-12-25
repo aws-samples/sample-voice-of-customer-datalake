@@ -31,8 +31,7 @@ deployment's): the persona, the project's filters and the refresh's write in the
 (``project_pk``), a review by id on its ``gsi4-by-feedback-id`` partition (``feedback_id_partition``) and the fresh
 walk on its by-date partitions (``date_partition``), so a pack never quotes another scope's review of the same id. The
 caller's category scope (``Reader.scope``) is read by the route against the same workspace's configuration. A saved
-focus group's lineage check (``visible_ids``) stays the deployment's with its store (api/projects.py
-``FOCUS_GROUPS_NOT_PER_WORKSPACE``).
+focus group's lineage check (``visible_ids``) reads the workspace its project is in (8.00.00).
 """
 from __future__ import annotations
 

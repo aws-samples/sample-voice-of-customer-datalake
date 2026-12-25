@@ -248,9 +248,13 @@ def test_inside_a_workspace_every_sampled_name_is_that_workspaces_without_a_relo
         'readiness probe': f'ws/{WORKSPACE_ID}/_readiness/probe.json', 'run routes scope': WORKSPACE_ID}
 
 
+def _fail() -> None:
+    raise RuntimeError('boom')
+
+
 def test_the_deployments_own_scope_comes_back_after_a_workspaces_block_even_on_an_error():
     with pytest.raises(RuntimeError), engineering_scope.use_scope(WORKSPACE_ID):
-        raise RuntimeError('boom')
+        _fail()
     assert (identity.current_ws(), runs.run_pk(RUN_ID)) == ('default', f'WS#default#RUN#{RUN_ID}')
 
 

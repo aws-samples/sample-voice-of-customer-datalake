@@ -37,7 +37,7 @@ from shared.participants_access import (
 )
 from shared.participants_asks import asks_of_person
 from shared.participants_erasure import erase_person
-from shared.participants_intake import collect_people, scope_settings
+from shared.participants_intake import branded_scope_settings, collect_people
 from shared.participants_lists import (
     LIST_NOT_FOUND,
     LIST_PREFIX,
@@ -91,11 +91,6 @@ def _sub() -> str:
     return get_caller_subject(_event())
 
 
-def _settings(table: Any, workspace: WorkspaceScope | None) -> dict[str, Any]:
-    """The scope's effective engagement settings, its own brand name the default sender's."""
-    return scope_settings(table, engagement_config.brand_name(workspace=workspace), workspace=workspace)
-
-
 def _list_id(raw: str) -> str:
     if not is_id(raw, LIST_PREFIX):
         raise NotFoundError(LIST_NOT_FOUND)
@@ -124,7 +119,7 @@ def get_settings():
     workspace = optional_scope(context)
     frontend = engagement_config.frontend_url()
     return {
-        'settings': _settings(_table(), workspace),
+        'settings': branded_scope_settings(_table(), workspace=workspace),
         'email_enabled': bool(engagement_config.email_from()),
         'board_enabled': bool(engagement_config.board_pool_id()),
         'board_url': f'{frontend}/board' if frontend else '',
@@ -220,7 +215,7 @@ def post_members(list_id: str):
     sub = _sub()
     body = json_object_body(app)
     refuse_person_ids(scope, body)
-    intake = collect_people(table, _settings(table, scope.workspace), body, created_by=sub,
+    intake = collect_people(table, branded_scope_settings(table, workspace=scope.workspace), body, created_by=sub,
                             workspace=scope.workspace, reader=scope.is_admin)
     added = sum(add_member(table, list_id, person_id, sub, workspace=scope.workspace)
                 for person_id in intake.person_ids)
@@ -290,7 +285,7 @@ def post_person():
         email, email_lc = normalize_email(body.get('email'))
     except ValueError as exc:
         raise ValidationError('invalid_email') from exc
-    settings = _settings(table, scope.workspace)
+    settings = branded_scope_settings(table, workspace=scope.workspace)
     if not may_add_person(settings, email_lc):
         raise ValidationError(REASON_EXTERNAL)
     list_ids = id_list(body.get('list_ids'), 'list_ids', LIST_PREFIX, MAX_LIST_IDS)

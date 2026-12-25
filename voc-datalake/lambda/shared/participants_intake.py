@@ -16,6 +16,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 from typing import Any, Final
 
+from shared import engagement_config
 from shared.engagement_common import id_list, normalize_email
 from shared.exceptions import NotFoundError, ValidationError
 from shared.ingest_tables import scoped_calls
@@ -52,6 +53,12 @@ def scope_settings(table: Any, brand_name: str = '', *, workspace: WorkspaceScop
     participants' layer: the table itself for the deployment's row, the workspace's view in one (8.00.00: the settings
     route, an ask's daily cap and the send job read the scope's own row)."""
     return load_settings(scoped_calls(table, workspace), brand_name, workspace=workspace)
+
+
+def branded_scope_settings(table: Any, *, workspace: WorkspaceScope | None) -> dict[str, Any]:
+    """The scope's effective engagement settings, its own brand name the default sender's (the participants' and the
+    asks' routes)."""
+    return scope_settings(table, engagement_config.brand_name(workspace=workspace), workspace=workspace)
 
 
 def _new_people(body: Mapping[str, Any]) -> list[Mapping[str, Any]]:

@@ -99,7 +99,7 @@ from engineering.connectors.upstream import (
 from shared.engineering_scope import ENGINEERING_SCOPE, SCOPE_FIELD, scope_of_event, use_scope
 from shared.invocation_cost import measure_invocation_cost
 from shared.logging import logger
-from shared.workspace_ids import is_workspace_id
+from shared.workspace_ids import WORKSPACE_FIELD, is_workspace_id
 
 INSPECT: Final = 'inspect_installation'
 ISSUES_ACTION: Final = 'issues_token'
@@ -135,7 +135,7 @@ REQUEST_TIMEOUT_SECONDS: Final = 5.0
 _INSPECT_FIELDS: Final = frozenset({'action', 'app_id', 'installation_id'})
 _ISSUES_FIELDS: Final = frozenset({'action', 'app_id', 'repositories'})
 #: (8.00.00) A workspace's run's ``issues_token``: its workspace's id beside them.
-ISSUES_WORKSPACE_FIELD: Final = 'workspace_id'
+ISSUES_WORKSPACE_FIELD: Final = WORKSPACE_FIELD
 #: voc-agents, where each scope's GitHub Apps are recorded (the broker's name for it, connectors/handler.py).
 APP_OWNERS_TABLE_ENV: Final = 'ENGINEERING_CONNECTIONS_TABLE'
 _LABEL_FIELDS: Final = frozenset({'action', 'app_id', 'installation_id', 'repository', 'label'})

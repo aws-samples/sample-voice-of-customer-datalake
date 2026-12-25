@@ -41,7 +41,7 @@ from shared.memory_policy import parse_datetime
 from shared.project_access import Caller
 from shared.project_keys import project_type_pk
 from shared.scoped_query import query_partition
-from shared.workspace import is_active, stored_role
+from shared.workspace import WORKSPACE_ADMIN, is_active, stored_role
 from shared.ws_repo import WorkspaceScope
 
 #: An org layer with new reviews since it was built is rebuilt after this long.
@@ -231,8 +231,6 @@ class BuildRequest:
     workspace: WorkspaceScope | None = None
 
 
-#: The workspace role that curates its memories and sees all its agents in the brief.
-WORKSPACE_ADMIN: Final = 'admin'
 
 
 def _member_role(tables: Tables, workspace: WorkspaceScope, sub: str) -> str | None:

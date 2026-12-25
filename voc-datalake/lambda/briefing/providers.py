@@ -20,7 +20,7 @@ from briefing.signals import WINDOW_DAYS, CategoryCounts, Signals, read_signals,
 from shared import briefing_store as store
 from shared import category_access
 from shared.api import get_raw_categories_config
-from shared.brief_cards import BriefCard, BriefContext, CardProvider, card_id
+from shared.brief_cards import TRENDING_KIND, BriefCard, BriefContext, CardProvider, card_id
 from shared.display_labels import category_label
 from shared.exceptions import ApiError
 from shared.logging import logger
@@ -46,7 +46,7 @@ SENTIMENT_MIN_REVIEWS: Final = 20
 PROVIDER_FAULTS: Final = (ClientError, BotoCoreError, ApiError, KeyError, TypeError, ValueError, ArithmeticError)
 
 KIND_WHATS_NEW: Final = 'whats_new'
-KIND_TRENDING: Final = 'trending_topic'
+KIND_TRENDING: Final = TRENDING_KIND
 KIND_SENTIMENT: Final = 'sentiment_shift'
 KIND_SPIKE: Final = 'alert_spike'
 KIND_URGENT: Final = 'alert_urgent'

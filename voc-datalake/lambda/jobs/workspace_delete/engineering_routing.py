@@ -18,11 +18,9 @@ from typing import Any, Final
 
 from botocore.exceptions import ClientError
 
-#: The routing rows' keys. LOCKSTEP with lambda/shared/engineering_run_scopes.py ``ROUTE_PREFIX``, ``ROUTE_SK``,
-#: ``ACTIVE_PK`` and ``active_key`` (test_engineering_routing.py holds them equal once that module is in the tree).
-ROUTE_PREFIX: Final = 'RUN_SCOPE#'
-ROUTE_SK: Final = 'META'
-ACTIVE_PK: Final = 'RUN_SCOPES'
+# The routing rows' keys, from the module that writes them (``active_key`` beside them).
+from shared.engineering_run_scopes import ACTIVE_PK, ROUTE_PREFIX, ROUTE_SK
+
 #: A run's own row: the one key of a run the workspace's rows hold exactly once (engineering/runtime/runs.py
 #: ``run_pk``, ``META``).
 RUN_META_SK: Final = 'META'

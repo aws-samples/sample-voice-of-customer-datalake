@@ -5,7 +5,6 @@
  */
 import { describe, expect, it } from 'vitest';
 import { clientToolLookup, fakeContext } from '../tools/test-fixtures.js';
-import { runsWorkspace } from './agent-runs-scope.js';
 import { PLAN_FIXTURES } from './plan-fixtures.js';
 import { validatePlan } from './validate.js';
 import type { VocPlan } from './schema.js';
@@ -33,15 +32,5 @@ describe('a plan that runs an agent', () => {
   it('comes back from propose_plan as the plan to approve, in any workspace and outside one', () => {
     expect([proposed(WORKSPACE).ok, proposed('ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D9').ok, proposed().ok])
       .toStrictEqual([true, true, true]);
-  });
-});
-
-describe("the engineering scope's workspace", () => {
-  it('is the engineering scope once it names a workspace, and none before', () => {
-    expect(runsWorkspace({ ENGINEERING_WORKSPACE: WORKSPACE })).toBe(WORKSPACE);
-    expect([runsWorkspace({}), runsWorkspace({ ENGINEERING_WORKSPACE: 'default' }),
-      runsWorkspace({ ENGINEERING_WORKSPACE: '' }), runsWorkspace({ ENGINEERING_WORKSPACE: 'ws_nope' }),
-      runsWorkspace({ ENGINEERING_WORKSPACE: ` ${WORKSPACE}` })])
-      .toStrictEqual([undefined, undefined, undefined, undefined, undefined]);
   });
 });

@@ -334,8 +334,6 @@ _PARTICIPANTS: Final = 'voc-participants'
 _SPLIT_LATER: Final = ("the participants and their asks are split per workspace since 8.00.00: a request naming a "
                        "workspace acts on that workspace's rows, one naming none on the deployment's own, which the "
                        'deployment keeps at the move')
-_BRIEFS: Final = ("a person's brief rows, the request's workspace's own (WS#{ws}#BRIEF, 8.00.00, 3h-S10; question 12: "
-                  "the deployment's are copied into default by the move's briefs step)")
 #: Owners of the routes this slice leaves moved even with a header (decided 2026-12-10 22:29).
 _ENGINEERING_OWNER: Final = '3g3-c'
 
@@ -484,7 +482,9 @@ MOVED_EVEN_WITH_A_HEADER: Final[dict[str, dict[str, Placement]]] = {
 #: The routes the freeze refuses whatever the header says (``DEPLOYMENT_EVEN_WITH_A_HEADER``) that after the move are
 #: moved with the header honoured: refused naming no workspace (409 ``workspace_required``), going on with one.
 MOVED_HONOURING_THE_HEADER: Final[dict[str, dict[str, Placement]]] = {
-    'settings_handler.py': _place(_BRIEFS, _AGG, 'briefs', 'PUT /settings/my-briefing',
+    'settings_handler.py': _place("a person's brief rows, the request's workspace's own (WS#{ws}#BRIEF, 8.00.00, 3h-S10; "
+                                  "question 12: the deployment's are copied into default by the move's briefs step)",
+                                  _AGG, 'briefs', 'PUT /settings/my-briefing',
                                   'POST /settings/my-briefing/refresh', 'PUT /settings/my-briefing/cards'),
     'agents_handler.py': _place(
         "a new plan reads the header (_approval_workspace); its rows are kept, and its agents steps run "
