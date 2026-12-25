@@ -277,3 +277,21 @@ def test_a_scope_that_is_no_workspace_id_is_refused(value):
 
 def test_a_request_naming_no_workspace_keeps_the_deployments_scope():
     assert (engineering_scope.scope_of(None), engineering_scope.scope_of(WORKSPACE_ID)) == ('default', WORKSPACE_ID)
+
+
+def test_a_hand_off_carries_a_workspaces_scope_and_the_receiver_runs_in_it():
+    with engineering_scope.use_scope(WORKSPACE_ID):
+        sent = engineering_scope.scoped_request({'action': 'launch_coordinator', 'run_id': RUN_ID})
+    with engineering_scope.use_scope(engineering_scope.scope_of_event(sent)):
+        received = runs.run_pk(RUN_ID)
+    assert (sent[engineering_scope.SCOPE_FIELD], received) == (WORKSPACE_ID, f'WS#{WORKSPACE_ID}#RUN#{RUN_ID}')
+
+
+def test_a_hand_off_in_the_deployments_scope_is_as_before():
+    sent = engineering_scope.scoped_request({'action': 'tick'})
+    assert (sent, engineering_scope.scope_of_event(sent)) == ({'action': 'tick'}, 'default')
+
+
+def test_an_event_naming_a_malformed_scope_is_refused():
+    with pytest.raises(ValueError, match='neither default nor a workspace id'):
+        engineering_scope.scope_of_event({engineering_scope.SCOPE_FIELD: 'ws_bad'})

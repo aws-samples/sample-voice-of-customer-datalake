@@ -180,6 +180,7 @@ from engineering.runtime.triage_end import copy_triage_at_end
 from engineering.runtime.understand_end import draft_pack_at_end
 from engineering.settings import read_hard_cap
 from engineering.skills.templates import bundled
+from shared.engineering_scope import ENGINEERING_SCOPE, is_scope, scope_of_event, scoped_request, use_scope
 from shared.invocation_cost import measure_invocation_cost
 from shared.logging import logger, metrics
 
@@ -549,7 +550,7 @@ def _hand_on_runtime(event: dict[str, Any]) -> None:
     """``event`` to voc-engineering-runtime, asynchronously (the start function's hand-on, ENGINEERING_RUNTIME_FUNCTION:
     its role may invoke it, the Agents API's never)."""
     from shared.aws import invoke_lambda_async
-    invoke_lambda_async(os.environ['ENGINEERING_RUNTIME_FUNCTION'], event)
+    invoke_lambda_async(os.environ['ENGINEERING_RUNTIME_FUNCTION'], scoped_request(event))
 
 
 def _stop_in_runtime(run_id: str, actor: str, mode: str) -> run_stop.Stopped:
@@ -1367,7 +1368,7 @@ def _launch_later(run_id: str, actor: str, *, filled: bool, resume: bool = False
         launch_coordinator(event)
         return
     from shared.aws import invoke_lambda_async
-    invoke_lambda_async(_function_name, event)
+    invoke_lambda_async(_function_name, scoped_request(event))
 
 
 def _launch_generation(run: Run, connection: str, commit: str, role: str) -> int:
@@ -1449,7 +1450,7 @@ def _hand_on(event: dict[str, Any]) -> None:
             retrospective(event)
             return
         from shared.aws import invoke_lambda_async
-        invoke_lambda_async(_function_name, event)
+        invoke_lambda_async(_function_name, scoped_request(event))
     except Exception:
         logger.exception('engineering runtime: a handed-on step was not started', extra={
             'run_id': event.get('run_id'), 'action': event.get('action'), 'failure': event.get('failure')})
@@ -1784,7 +1785,7 @@ def _hand_on_cross_run(event: dict[str, Any]) -> None:
             learn_cross_run(event)
             return
         from shared.aws import invoke_lambda_async
-        invoke_lambda_async(_function_name, event)
+        invoke_lambda_async(_function_name, scoped_request(event))
     except Exception:
         logger.exception('engineering cross-run learn: a flow\'s pass was not started', extra={'flow': event.get('flow')})
 
@@ -1933,7 +1934,15 @@ def launch(event: Mapping[str, Any]) -> dict[str, Any]:
 @metrics.log_metrics
 @measure_invocation_cost
 def delivery_handler(event: Mapping[str, Any], context: object) -> dict[str, Any]:
-    """voc-engineering-delivery: the router's asynchronous ``{"message", "seq"}`` (``delivery.deliver``)."""
+    """voc-engineering-delivery: the router's asynchronous ``{"message", "seq"}`` (``delivery.deliver``), in the scope
+    of the message's own ``ws`` (8.00.00, W4; the deployment's when it names no scope)."""
+    message = event.get('message')
+    ws = message.get('ws') if isinstance(message, Mapping) else None
+    with use_scope(ws if is_scope(ws) and isinstance(ws, str) else ENGINEERING_SCOPE):
+        return _deliver(event)
+
+
+def _deliver(event: Mapping[str, Any]) -> dict[str, Any]:
     from shared.aws import get_dynamodb_resource
     table = get_dynamodb_resource().Table(os.environ['ENGINEERING_TABLE'])
     answer = deliver(event, table=table, supervisor=_supervisor(), now=int(clock()))
@@ -2024,8 +2033,7 @@ def restart_run(event: Mapping[str, Any]) -> dict[str, Any]:
     try:
         _switch(True)
         from shared.aws import invoke_lambda_async
-        invoke_lambda_async(os.environ['ENGINEERING_RUNTIME_FUNCTION'],
-                            {'action': 'seed_restart', 'run_id': child_id, 'actor': actor})
+        invoke_lambda_async(os.environ['ENGINEERING_RUNTIME_FUNCTION'], scoped_request({'action': 'seed_restart', 'run_id': child_id, 'actor': actor}))
     except Exception as error:
         _to_person(child_id, actor)
         raise StartFailed(f'run {child_id} was started, but its seeds were not handed on: open it and resume it') \
@@ -2237,8 +2245,8 @@ def ask_reactions(event: Mapping[str, Any]) -> dict[str, Any]:
     if asked.retry_after:
         return {'run_id': run_id, 'status': 'too_soon', 'retry_after': asked.retry_after}
     try:
-        invoke_lambda_async(os.environ['ENGINEERING_RUNTIME_FUNCTION'], {'action': 'reactions', 'run_id': run_id,
-                                                                         'actor': actor})
+        invoke_lambda_async(os.environ['ENGINEERING_RUNTIME_FUNCTION'], scoped_request({'action': 'reactions', 'run_id': run_id,
+                                                                         'actor': actor}))
     except Exception:
         with contextlib.suppress(Exception):   # (the claim stays until its hour ends when even this fails: logged)
             store.release_ask(current_ws(), run_id, asked.claim)
@@ -2278,8 +2286,7 @@ def _hand_on_launch(run_id: str, actor: str) -> None:
     """The run's coordinator launched by voc-engineering-runtime's ``launch_coordinator``, invoked asynchronously
     (ENGINEERING_RUNTIME_FUNCTION; the supervisor's role may invoke it, the Agents API's never)."""
     from shared.aws import invoke_lambda_async
-    invoke_lambda_async(os.environ['ENGINEERING_RUNTIME_FUNCTION'],
-                        {'action': 'launch_coordinator', 'run_id': run_id, 'actor': actor})
+    invoke_lambda_async(os.environ['ENGINEERING_RUNTIME_FUNCTION'], scoped_request({'action': 'launch_coordinator', 'run_id': run_id, 'actor': actor}))
 
 
 def _beside_a_start(event: Mapping[str, Any]) -> dict[str, Any] | None:
@@ -2304,6 +2311,13 @@ def _beside_a_start(event: Mapping[str, Any]) -> dict[str, Any] | None:
 @metrics.log_metrics
 @measure_invocation_cost
 def start_handler(event: Mapping[str, Any], context: object) -> dict[str, Any]:
+    """``_start`` in the engineering scope the Agents API's request names (8.00.00, W4: shared/engineering_scope.py
+    ``scope_of_event``), else the deployment's own: a workspace's run is written, launched and tagged in its own."""
+    with use_scope(scope_of_event(event)):
+        return _start(event, context)
+
+
+def _start(event: Mapping[str, Any], context: object) -> dict[str, Any]:
     """voc-engineering-start: the Agents API's start of a run (``{"action": "start_run", ...}``), since 7.10.00 its
     hand trigger of an ended run's reactions read (``ask_reactions``), since 7.50.03 a person's Stop of a whole run
     (``stop_run``: ``stop_from_api``), since 7.51.00 a person's Resume or Restart of an ended run as a child run
@@ -2415,7 +2429,7 @@ def kiro_models_action(event: Mapping[str, Any]) -> dict[str, Any]:
         if not _function_name:
             raise RuntimeRefused('the listing is handed on only by the runtime function')
         from shared.aws import invoke_lambda_async
-        invoke_lambda_async(_function_name, next_event)
+        invoke_lambda_async(_function_name, scoped_request(next_event))
 
     left = _remaining_ms
     return kiro_models_run.step(state, kiro_models_run.Ports(
@@ -2458,7 +2472,14 @@ ACTIONS: Final[dict[str, Callable[[Mapping[str, Any]], dict[str, Any]]]] = {
 @metrics.log_metrics
 @measure_invocation_cost
 def lambda_handler(event: Mapping[str, Any], context: Any) -> dict[str, Any]:
-    """``context``: Lambda's (None in the tests): its function name is where the learning steps are handed on."""
+    """``context``: Lambda's (None in the tests): its function name is where the learning steps are handed on. The
+    action runs in the engineering scope its event names (8.00.00, W4: shared/engineering_scope.py
+    ``scope_of_event``: its sender's, a workspace's run's keys its own), else the deployment's own."""
+    with use_scope(scope_of_event(event)):
+        return _runtime_action(event, context)
+
+
+def _runtime_action(event: Mapping[str, Any], context: Any) -> dict[str, Any]:
     global _function_name, _function_arn, _remaining_ms
     _function_name = str(context.function_name) if context is not None else ''
     _function_arn = str(getattr(context, 'invoked_function_arn', '') or '') if context is not None else ''

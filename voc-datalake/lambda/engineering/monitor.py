@@ -76,6 +76,7 @@ from engineering.runtime.runs import ENDED
 from engineering.runtime.sessions import LIVE_STATUSES, AgentSession
 from engineering.workspace.layout import ID
 from shared.dynamo_paging import iter_query
+from shared.engineering_scope import scoped_request
 from shared.flow_expand import recorded_expansion
 from shared.logging import logger
 
@@ -334,7 +335,7 @@ def _invoke_start(client: Any, function_name: str, request: Mapping[str, Any], *
     a call that failed is unavailable (``unreachable``), and so is any other function error (``failed``)."""
     try:
         answer = client.invoke(FunctionName=function_name, InvocationType='RequestResponse',
-                               Payload=json.dumps(request).encode())
+                               Payload=json.dumps(scoped_request(request)).encode())
         payload = json.loads(answer['Payload'].read() or b'{}')
     except (ClientError, BotoCoreError, ValueError, KeyError, OSError) as exc:
         raise MonitorError('unavailable', unreachable) from exc

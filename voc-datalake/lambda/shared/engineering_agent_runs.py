@@ -43,7 +43,7 @@ from botocore.exceptions import BotoCoreError, ClientError, ConnectTimeoutError,
 from shared import flow_expand, workflow_schema
 from shared.dynamo_values import plain
 from shared.engineering_runs_scope import engineering_runs_workspace
-from shared.engineering_scope import current_scope
+from shared.engineering_scope import current_scope, scoped_request
 from shared.exceptions import ConflictError, ServiceUnavailableError, ValidationError
 from shared.logging import logger
 from shared.workflow_engineering import budget_of, flow_pushes
@@ -427,7 +427,7 @@ def invoke_start(client: Any, function: str, request: Mapping[str, Any], *, run_
     expected: str = run_id or request['run_id']
     try:
         response = client.invoke(FunctionName=function, InvocationType='RequestResponse',
-                                 Payload=json.dumps(request).encode())
+                                 Payload=json.dumps(scoped_request(request)).encode())
     except (EndpointConnectionError, ConnectTimeoutError, ClientError):
         # (never connected, or the service refused the call: the start function did not run)
         logger.exception('engineering: the start function could not be reached')
@@ -462,7 +462,7 @@ def ask_start(client: Any, function: str, request: Mapping[str, Any], *, answers
     held by a create-only claim)."""
     try:
         response = client.invoke(FunctionName=function, InvocationType='RequestResponse',
-                                 Payload=json.dumps(dict(request)).encode())
+                                 Payload=json.dumps(scoped_request(request)).encode())
         payload = json.loads(response['Payload'].read() or b'{}')
     except (ClientError, BotoCoreError, ValueError, KeyError, OSError) as exc:
         logger.exception(f'engineering: {failed}')

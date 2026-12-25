@@ -102,3 +102,26 @@ def use_scope(scope: str) -> Generator[str]:
         yield scope
     finally:
         _CURRENT.reset(token)
+
+
+#: The field an engineering request or hand-off carries its scope in (the Agents API to voc-engineering-start, the start
+#: and the runtime to the runtime): set by the sender from ``current_scope``, entered by the receiver's handler.
+SCOPE_FIELD: Final = 'engineering_scope'
+
+
+def scoped_request(request: Mapping[str, object]) -> dict[str, object]:
+    """``request`` with the current scope in ``SCOPE_FIELD`` when it is not the deployment's own (the receiver runs
+    in it: ``scope_of_event``; without the field, in the deployment's own, so a deployment's request is as before)."""
+    scope = current_scope()
+    return dict(request) if scope == ENGINEERING_SCOPE else {**request, SCOPE_FIELD: scope}
+
+
+def scope_of_event(event: Mapping[str, object]) -> str:
+    """The scope an invocation runs in: its ``SCOPE_FIELD`` (``default`` or a workspace id; ``ValueError`` for anything
+    else, fail closed), or the deployment's own when it names none (a sender of before, a schedule)."""
+    value = event.get(SCOPE_FIELD)
+    if value is None:
+        return ENGINEERING_SCOPE
+    if not is_scope(value):
+        raise ValueError('the event names an engineering scope that is neither default nor a workspace id')
+    return str(value)
