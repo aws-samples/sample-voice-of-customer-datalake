@@ -11,6 +11,9 @@
  *   workspace's `X-Workspace-Id`, for its admins (`WorkspaceConfigCards`); its other members see who changes them.
  *   Since 7.13.00 the categories card also holds the workspace's own "Reprocess existing feedback" (and the
  *   dimensions card its "Classify review types"): the workspace's own reprocess job, replaying its reviews only.
+ * - The workspace's AI models (8.00.00, Administration's AI models card with its `X-Workspace-Id`): its admins pick each
+ *   surface's model (`PUT /settings/model`, the workspace's own row, over the deployment's default) and test them;
+ *   Check again stays the deployment's `admins`' (the model check is the AWS account's).
  * - The workspace's export (since 7.17.00, WorkspaceExportCard.tsx): its admins start one, follow it and download
  *   it for 7 days; its other members are told who can.
  * - The workspace's name (since 7.40.00, WorkspaceNameCard.tsx): every member reads it and its address; its admins
@@ -43,11 +46,13 @@ import NotFound from '../../components/RouteErrorBoundary/NotFound'
 import { brandSettingsKey, useBrandSettings } from '../../hooks/useBrandSettings'
 import { api } from '../../api/client'
 import { isWorkspaceDeleteAvailable } from '../../runtimeConfig'
+import { useIsAdmin } from '../../store/authStore'
 import { useConfigStore } from '../../store/configStore'
 import { useCurrentWorkspace } from '../../workspace/currentWorkspace'
 import type { CurrentWorkspace } from '../../workspace/currentWorkspace'
 import { useServerRole } from '../../workspace/useMyWorkspaces'
 import { BRAND_REFUSALS } from '../../workspace/workspaceRefusals'
+import AiModelSection from '../Settings/AiModelSection'
 import BrandEditorCard from '../Settings/BrandEditorCard'
 import { useBrandForm } from '../Settings/useSettingsSync'
 import WorkspaceDeleteCard from './WorkspaceDeleteCard'
@@ -90,6 +95,7 @@ function WorkspaceCards({ workspace, isAdmin }: Readonly<{ workspace: CurrentWor
       <WorkspaceBrandCard isAdmin={isAdmin} />
       <WorkspacePluginsCard workspaceId={workspace.id} isAdmin={isAdmin} />
       <WorkspaceConfigCards isAdmin={isAdmin} />
+      {isAdmin ? <WorkspaceAiModelsCard /> : null}
       <WorkspaceExportCard workspaceId={workspace.id} isAdmin={isAdmin} />
       {isAdmin && isWorkspaceDeleteAvailable() ? <WorkspaceDeleteCard workspace={workspace} /> : null}
     </>
@@ -135,6 +141,13 @@ function WorkspaceConfigCards({ isAdmin }: Readonly<{ isAdmin: boolean }>) {
       </ConfigCard>
     </>
   )
+}
+
+/** The workspace's AI model picks, for its admins (the server keys them by the workspace's `X-Workspace-Id`). */
+function WorkspaceAiModelsCard() {
+  const { config } = useConfigStore()
+  const deploymentAdmin = useIsAdmin()
+  return <AiModelSection apiEndpoint={config.apiEndpoint} isAdmin canCheckAgain={deploymentAdmin} />
 }
 
 /** The workspace's brand, kept in the workspace's own browser record too (as Administration → General does). */

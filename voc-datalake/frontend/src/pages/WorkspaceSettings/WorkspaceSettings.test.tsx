@@ -23,6 +23,21 @@ vi.mock('../../api/client', () => import('@test/fetchApiRoutes').then((m) => ({
   },
 })))
 
+// The AI models card (Administration's, its own tests: AiModelSection.test.tsx): here only who is shown it and whether
+// it offers Check again.
+vi.mock('../Settings/AiModelSection', () => ({
+  default: ({ isAdmin, canCheckAgain }: { isAdmin: boolean; canCheckAgain?: boolean }) => (
+    <section aria-label="AI models" data-admin={String(isAdmin)} data-check-again={String(canCheckAgain)} />
+  ),
+}))
+
+/** Whether the caller is in the deployment's `admins` (useIsAdmin; the test build has no Cognito, so it is mocked). */
+const groups = vi.hoisted(() => ({ deploymentAdmin: false }))
+vi.mock('../../store/authStore', async (importOriginal) => ({
+  ...await importOriginal<typeof import('../../store/authStore')>(),
+  useIsAdmin: () => groups.deploymentAdmin,
+}))
+
 /** Whether the mocked deployment turns the workspace delete on (config.json `features.workspaceDelete`). */
 const deployment = vi.hoisted(() => ({ workspaceDelete: false }))
 vi.mock('../../runtimeConfig', async (importOriginal) => ({
@@ -71,6 +86,7 @@ const brandName = () => screen.findByLabelText('Brand Name')
 beforeEach(() => {
   resetFetchApi()
   deployment.workspaceDelete = false
+  groups.deploymentAdmin = false
   // Not in the deployment's `admins`: inside a workspace only the workspace's role counts.
   useAuthStore.setState({ user: { username: 'ada', email: 'ada@example.com', groups: ['users'], sub: 'sub-ada' } })
 })
@@ -275,6 +291,27 @@ describe("WorkspaceSettings: the workspace's name and its delete", () => {
     renderPage(JUNIPER)
     await screen.findByRole('region', { name: 'Workspace name' })
     expect(screen.queryByRole('region', { name: 'Delete workspace' })).not.toBeInTheDocument()
+  })
+})
+
+describe("WorkspaceSettings: the workspace's AI models (8.00.00)", () => {
+  it("shows the workspace's admin its AI models, without Check again outside the deployment's admins", async () => {
+    renderPage(ACME)
+    const card = await screen.findByRole('region', { name: 'AI models' })
+    expect(card).toHaveAttribute('data-admin', 'true')
+    expect(card).toHaveAttribute('data-check-again', 'false')
+  })
+
+  it("offers Check again to a workspace admin who is also in the deployment's admins", async () => {
+    groups.deploymentAdmin = true
+    renderPage(ACME)
+    expect(await screen.findByRole('region', { name: 'AI models' })).toHaveAttribute('data-check-again', 'true')
+  })
+
+  it('shows no AI models to a member who is not an admin', async () => {
+    renderPage(JUNIPER)
+    await screen.findByRole('region', { name: 'Workspace name' })
+    expect(screen.queryByRole('region', { name: 'AI models' })).not.toBeInTheDocument()
   })
 })
 

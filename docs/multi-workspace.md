@@ -269,7 +269,12 @@ Every member reads the member list; only admins add, change roles or remove othe
   `PLUGIN#{plugin_id}` / `WS#{ws}` that checks the workspace `active` and the admin still admin (409, 403). Run now
   and a scraper's run need it enabled (`require_plugin_enabled`: 409). The S3 import is deployment-only
   (`DEPLOYMENT_ONLY_PLUGINS`); its own API serves a workspace's files under `ws/{ws}/` of the import bucket.
-- **Model picker** per workspace; the allowlist stays deployment-wide.
+- **Model picker** per workspace (8.00.00, `lambda/shared/model_picks.py`): with `X-Workspace-Id`, `GET`/`PUT /settings/model`
+  read and write `WS#{ws}#SETTINGS#model`; any member reads, its admins pick (`require_settings_admin`), test a model
+  and read the quotas; a surface on Automatic runs the deployment's default (its pick for all surfaces from before the
+  split, else the pin made at deploy), never the deployment's per-surface picks. The allowlist and the model check
+  (`/settings/model/check`, the AWS account's) stay deployment-wide, the check's Check again the deployment's `admins`'.
+  The workspace's admins find the picker on Workspace settings.
 - **Brand** (name, products, the AI's tone) per workspace; logo and colours stay global. Workspace admins edit it on
   `/workspace/{slug}/workspace-settings`; the deployment's at `/admin/workspaces/deployment-brand`
   (`frontend/src/api/brandApi.ts`, the `'deployment'` scope). Participant emails and boards still use the
