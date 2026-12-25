@@ -17,7 +17,8 @@ import {
 import { synthIngestionTemplate } from '../test-support/ingestion-stack-fixture';
 import { SYNTH_TIMEOUT_MS } from '../test-support/synth-app';
 import { byCodeUnit } from '../utils/compare';
-import { githubAppParameterPrefix } from './engineering-app-tokens';
+import { WORKSPACE_ID_PATTERN } from './core-buckets';
+import { GITHUB_APP_OWNER_ATTRIBUTES, githubAppParameterPrefix } from './engineering-app-tokens';
 
 const ARN = (resource: string) => ({
   'Fn::Join': ['', ['arn:', { Ref: 'AWS::Partition' }, `:ssm:us-east-1:111111111111:parameter/${resource}`]],
@@ -119,6 +120,25 @@ describe('the Agents API and the webhook (VocApiStack)', () => {
     expect(reads('on').map((statement) => statement.resource)).toStrictEqual([JSON.stringify(WEBHOOK_SECRETS)]);
     expect(reads('off')).toStrictEqual([]);
     expect(JSON.stringify(reads('on'))).not.toContain('/key');
+  });
+
+  it('lets the webhook role read a workspace\'s App row, its key and removed mark alone, only with the agents', () => {
+    const owners = (key: string) => policyStatementsOf(template(key), 'WebhookLambdaRole')
+      .filter((statement) => statement.actions.includes('dynamodb:GetItem') && statement.resource.includes('Agents'));
+    const [statement, ...others] = owners('on');
+    expect(others).toStrictEqual([]);
+    expect(statement?.actions).toStrictEqual(['dynamodb:GetItem']);
+    expect(statement?.condition).toStrictEqual({
+      'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [`CONNECTIONS#${WORKSPACE_ID_PATTERN}`] },
+      'ForAllValues:StringEquals': { 'dynamodb:Attributes': [...GITHUB_APP_OWNER_ATTRIBUTES] },
+      StringEqualsIfExists: { 'dynamodb:Select': 'SPECIFIC_ATTRIBUTES' },
+      Null: { 'dynamodb:Attributes': 'false' },
+    });
+    expect(owners('off')).toStrictEqual([]);
+    const on = template('on');
+    const variables = on.findResources('AWS::Lambda::Function')[sourceFunctionId(on, 'github_issues')]?.Properties
+      ?.Environment?.Variables;
+    expect(JSON.stringify(variables?.ENGINEERING_CONNECTIONS_TABLE)).toContain('Agents');
   });
 
   it('names the secrets\' path to the github_issues webhook and the hook\'s address to the Agents API, only then', () => {

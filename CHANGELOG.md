@@ -49,7 +49,9 @@ changes an account-wide Bedrock setting by default. Read the Upgrade notes befor
   platform admin see or change them), the morning brief, review links, the Documents Library, company context and
   design references, the email intake and the Data Explorer. A workspace's general agents, workflows and assistant
   plans are its own and run in it (its default agent is seeded the first time one of its admins opens the agents
-  list), and so are its engineering agents: connections, runs, knowledge, scorecards and settings. Every Bedrock call
+  list), and so are its engineering agents: connections, runs, knowledge, scorecards and settings. A GitHub App made
+  in a workspace sends its issue deliveries to that workspace's own webhook address
+  ([github-issues.md](docs/github-issues.md)). Every Bedrock call
   uses the picks of the workspace it is counted to. The S3 import stays deployment-wide, and its API serves a
   workspace's own files. These stores are split per workspace on every deployment; before the migration into
   `default`, a project create from any other workspace is refused (400 `projects_in_deployment`).

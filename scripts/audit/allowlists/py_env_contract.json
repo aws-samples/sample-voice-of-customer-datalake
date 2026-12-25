@@ -145,11 +145,6 @@
       "reason": "Read at import by lambda/aggregator/handler.py, whose counter key function the workspace delete reuses to list a workspace's counter partitions (as scripts/retention/rebuild_aggregates.py does); the delete writes no stream claim, so the '' default is never used."
     },
     {
-      "key": "VocApiStack/EngagementApi9F68104F::USER_POOL_ID",
-      "kind": "read-never-set",
-      "reason": "Read only by lambda/shared/platform_admin_gate.py's live platform-admin check, which the engagement API never runs: its refusal of the deployment's writes from a workspace other than default resolves the request's workspace with elevate=False (lambda/shared/project_request_scope.py refuse_deployment_write_in_workspace, 7.240.00), so no Cognito call is made; its CDK grants the membership reads only (lib/stacks/api-engagement-lambdas.ts, pinned by api-stack-engagement.test.ts)."
-    },
-    {
       "key": "VocApiStack/AgentsApiDEECB02F::USER_POOL_ID",
       "kind": "read-never-set",
       "reason": "Read only by lambda/shared/platform_admin_gate.py's live platform-admin check, which the agents API never runs: a plan's approval resolves its workspace with elevate=False (lambda/api/agents_handler.py _approval_workspace, 7.29.00), so a platform admin approves there only as a member and no Cognito call is made."
@@ -262,49 +257,14 @@
       "reason": "shared/engineering_scope.py reads ENGINEERING_WORKSPACE with the scope `default` when it is unset or empty, by design (the engineering module's scope before the cut-over); the scope switch's aspect sets it on every Lambda only with -c engineeringWorkspace (7.395.00, lib/utils/engineering-workspace.ts)."
     },
     {
-      "key": "VocProcessingStack/WorkspaceDeleteWorkerDelete*::ENGINEERING_WORKSPACE",
+      "key": "VocProcessingStack/EngineeringAppTokens*::ENGINEERING_WORKSPACE",
       "kind": "read-never-set",
-      "reason": "shared/engineering_scope.py reads ENGINEERING_WORKSPACE with the scope `default` when it is unset or empty, by design (the engineering module's scope before the cut-over); the scope switch's aspect sets it on every Lambda only with -c engineeringWorkspace (7.395.00, lib/utils/engineering-workspace.ts). 7.424.00's workspace delete and export read it to find the engineering scope's own workspace (the workspaces API read it for part 3's 409 only, gone since 7.509.00)."
+      "reason": "shared/engineering_scope.py reads ENGINEERING_WORKSPACE with the scope `default` when it is unset or empty, by design (the engineering module's scope before the cut-over); the scope switch's aspect sets it on every Lambda only with -c engineeringWorkspace (7.395.00, lib/utils/engineering-workspace.ts). (8.00.00: it reaches the module through the run scopes, shared/engineering_run_scopes.py.)"
     },
     {
-      "key": "VocProcessingStack/WorkspaceExportWorkerExport*::ENGINEERING_WORKSPACE",
+      "key": "VocProcessingStack/EngineeringBusRouter*::ENGINEERING_WORKSPACE",
       "kind": "read-never-set",
-      "reason": "shared/engineering_scope.py reads ENGINEERING_WORKSPACE with the scope `default` when it is unset or empty, by design (the engineering module's scope before the cut-over); the scope switch's aspect sets it on every Lambda only with -c engineeringWorkspace (7.395.00, lib/utils/engineering-workspace.ts). 7.424.00's workspace delete and export read it to find the engineering scope's own workspace (the workspaces API read it for part 3's 409 only, gone since 7.509.00)."
-    },
-    {
-      "key": "VocProcessingStack/WorkspaceDeleteWorkerDelete*::ENGINEERING_TABLE",
-      "kind": "read-never-set",
-      "reason": "ENGINEERING_TABLE is read with os.environ.get(..., '') (7.424.00, 3g3-c part 3): set only with the engineering agents (-c engineeringWorkspace); empty, the delete sweep reaches nothing in voc-engineering or voc-eng-workspace, by design, as no deployment holds the engineering scope's workspace before the cut-over."
-    },
-    {
-      "key": "VocProcessingStack/WorkspaceDeleteWorkerDelete*::ENGINEERING_WORKSPACE_BUCKET",
-      "kind": "read-never-set",
-      "reason": "ENGINEERING_WORKSPACE_BUCKET is read with os.environ.get(..., '') (7.424.00, 3g3-c part 3): set only with the engineering agents (-c engineeringWorkspace); empty, the delete sweep reaches nothing in voc-engineering or voc-eng-workspace, by design, as no deployment holds the engineering scope's workspace before the cut-over."
-    },
-    {
-      "key": "VocProcessingStack/WorkspaceExportWorkerExport*::ENGINEERING_TABLE",
-      "kind": "read-never-set",
-      "reason": "ENGINEERING_TABLE is read with os.environ.get(..., '') (7.424.00, 3g3-c part 3): set only with the engineering agents (-c engineeringWorkspace); empty, the export reaches nothing in voc-engineering or voc-eng-workspace, by design, as no deployment holds the engineering scope's workspace before the cut-over."
-    },
-    {
-      "key": "VocProcessingStack/WorkspaceExportWorkerExport*::ENGINEERING_WORKSPACE_BUCKET",
-      "kind": "read-never-set",
-      "reason": "ENGINEERING_WORKSPACE_BUCKET is read with os.environ.get(..., '') (7.424.00, 3g3-c part 3): set only with the engineering agents (-c engineeringWorkspace); empty, the export reaches nothing in voc-engineering or voc-eng-workspace, by design, as no deployment holds the engineering scope's workspace before the cut-over."
-    },
-    {
-      "key": "VocProcessingStack/AgentRuntimeAgentConductor*::ENGINEERING_WORKSPACE",
-      "kind": "read-never-set",
-      "reason": "shared/engineering_scope.py reads ENGINEERING_WORKSPACE with the scope `default` when it is unset or empty, by design (the engineering module's scope before the cut-over); the scope switch's aspect sets it on every Lambda only with -c engineeringWorkspace (7.395.00, lib/utils/engineering-workspace.ts). 3g3-r2a's agent runtime reads it (shared/agent_runs_scope.py) to allow a run in the engineering scope's own workspace."
-    },
-    {
-      "key": "VocProcessingStack/WorkspaceDeleteWorkerDelete*::ENGINEERING_PARAMETER_PREFIX",
-      "kind": "read-never-set",
-      "reason": "ENGINEERING_PARAMETER_PREFIX is read with os.environ.get(..., '') (7.509.00, 3g3-c part 4): set only with the engineering agents (-c engineeringWorkspace), beside voc-agents' handle; without that handle the engineering_agents sweep reaches nothing, and with it but no path the sweep fails rather than leave the credentials behind (sweeps.py engineering_agents_reachable)."
-    },
-    {
-      "key": "VocProcessingStack/WorkspaceDeleteWorkerDelete*::ENGINEERING_TOKEN_PARAMETER_PREFIX",
-      "kind": "read-never-set",
-      "reason": "ENGINEERING_TOKEN_PARAMETER_PREFIX is read with os.environ.get(..., '') (7.509.00, 3g3-c part 4): set only with the engineering agents (-c engineeringWorkspace), beside voc-agents' handle; without that handle the engineering_agents sweep reaches nothing, and with it but no path the sweep fails rather than leave the credentials behind (sweeps.py engineering_agents_reachable)."
+      "reason": "shared/engineering_scope.py reads ENGINEERING_WORKSPACE with the scope `default` when it is unset or empty, by design (the engineering module's scope before the cut-over); the scope switch's aspect sets it on every Lambda only with -c engineeringWorkspace (7.395.00, lib/utils/engineering-workspace.ts). (8.00.00: it reaches the module through the run scopes, shared/engineering_run_scopes.py.)"
     }
   ]
 }

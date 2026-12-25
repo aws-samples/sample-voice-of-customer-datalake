@@ -377,7 +377,7 @@ export class VocApiStack extends VocStack {
     // The github_issues webhook takes the deployment's GitHub Apps' deliveries too (7.45.00, with the engineering agents
     // on): their webhook secrets for the shared webhook role, the hook's address for the Agents API's manifests.
     wireGitHubAppWebhook({ role: webhookRole, webhooks: webhookLambdas, agentsApi: assistant.agentsLambda,
-      apiBaseUrl: pinSubmitApiBase, deploymentPrefix: this.deploymentPrefix });
+      agentsTable: props.agentsTable, apiBaseUrl: pinSubmitApiBase, deploymentPrefix: this.deploymentPrefix });
     for (const fn of [jobs.documentGeneratorLambda, projects.projectsLambda, projects.projectsAssistWorker]) {
       fn.addEnvironment('PIN_SUBMIT_API_BASE', pinSubmitApiBase);
     }

@@ -349,6 +349,8 @@ All webhook Lambdas share one role:
 - with the engineering agents on (the default), `ssm:GetParameter` on the GitHub Apps' webhook secrets
   (`/[<prefix>-]voc/engineering/_github-app/*/webhook`), for the `github_issues` receiver (8.00.00: on a
   workspace's route only for an App that is the workspace's own, its App row in `voc-agents`).
+- with the engineering agents on, `dynamodb:GetItem` on voc-agents' `CONNECTIONS#ws_<26 ?>` rows, of `pk` and
+  `removed` only (8.00.00, a workspace's App ownership; env `ENGINEERING_CONNECTIONS_TABLE`).
 
 Webhooks have no feedback-table access.
 
