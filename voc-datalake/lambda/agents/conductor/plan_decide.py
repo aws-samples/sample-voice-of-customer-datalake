@@ -25,7 +25,6 @@ from agents.conductor import plan_state
 from agents.conductor.plan_state import PlanState
 from shared import agents_store, project_request_scope
 from shared import plans_store as ps
-from shared.agent_runs_scope import runs_in
 from shared.agents_store import iso
 from shared.timestamps import parse_iso
 from shared.ws_repo import WORKSPACE_FIELD, WorkspaceScope, scope_from_message
@@ -67,35 +66,19 @@ def _older_than(value: object, state: PlanState, age: timedelta) -> bool:
 
 
 def _wait_workspace(state: PlanState, wait: Mapping[str, Any]) -> WorkspaceScope | None:
-    """Where a wait's row is: for a source or a scraper run, the plan's own workspace (its META's ``workspace_id``, the
-    workspace its approval named and its approver was a member of, api/agents_handler.py ``_approval_workspace``),
-    where a workspace's run writes it; for a project job the plan's workspace once the projects seam resolves it (the
-    step sends the plan's workspace as its header, so its job's row is there: ``plan_waits.SEAM_KINDS``, 3h-S8), the
-    deployment's before; None for a plan of the deployment and for every other kind. ValueError
+    """Where a wait's row is: for a source run, a scraper run or an agent run, the plan's own workspace (its META's
+    ``workspace_id``, the workspace its approval named and its approver was a member of, api/agents_handler.py
+    ``_approval_workspace``), where a workspace's run writes it; for a project job the plan's workspace once the
+    projects seam resolves it (the step sends the plan's workspace as its header, so its job's row is there:
+    ``plan_waits.SEAM_KINDS``, 3h-S8), the deployment's before; None for a plan of the deployment. ValueError
     (shared/ws_repo.py ``scope_from_message``) when the META's field names no workspace: never read deployment-wide
     instead."""
     kind = wait.get('for')
     in_workspace = kind in plan_waits.WORKSPACE_KINDS or (kind in plan_waits.SEAM_KINDS
                                                           and project_request_scope.RESOLVE)
-    if kind in plan_waits.RUN_SCOPE_KINDS and WORKSPACE_FIELD in state.meta:
-        # An agent run (3g3-r2c): in the plan's workspace only when a run may be there (``_poll_wait`` refused any
-        # other before this read).
-        return scope_from_message(state.meta)
     if not in_workspace or WORKSPACE_FIELD not in state.meta:
         return None
     return scope_from_message(state.meta)
-
-
-def _runs_wait_refused(state: PlanState, wait: Mapping[str, Any]) -> bool:
-    """Whether the plan's wait on an agent run is refused: a plan approved in a workspace no run may be in
-    (shared/agent_runs_scope.py ``runs_in``: all but the engineering scope's own, 3g3-r2c). A META naming no workspace
-    id is refused too (``scope_from_message``'s ValueError), never read deployment-wide instead."""
-    if wait.get('for') not in plan_waits.RUN_SCOPE_KINDS or WORKSPACE_FIELD not in state.meta:
-        return False
-    try:
-        return not runs_in(scope_from_message(state.meta))
-    except ValueError:
-        return True
 
 
 def _approver_gate(state: PlanState) -> tuple[dict | None, bool]:
@@ -133,8 +116,6 @@ def _poll_wait(state: PlanState, step_id: str) -> bool:
     wait = state.definitions[step_id].get('wait') or {}
     if _past_timeout(state, step_id):
         return _time_out(state, step_id)
-    if _runs_wait_refused(state, wait):
-        return _fail(state, step_id, plan_waits.AGENT_RUN_NOT_IN_WORKSPACE, (ps.STEP_WAITING,))
     try:
         workspace = _wait_workspace(state, wait)
     except ValueError:

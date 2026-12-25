@@ -1,6 +1,5 @@
 """shared/agent_runs_scope.py: an agent's run is the deployment's, or any workspace's (W1, 7.617.00: a workspace's
-product agents run in it, docs/multi-workspace.md 3g3-r); ``runs_in``, the engineering agents' and the plan's wait,
-stays the engineering scope's own workspace (default's id, once ``-c engineeringWorkspace`` names it) until W3 and W4."""
+product agents run in it, docs/multi-workspace.md 3g3-r)."""
 from __future__ import annotations
 
 from unittest.mock import patch
@@ -27,16 +26,3 @@ def test_a_run_is_in_its_own_workspace_whichever_workspace_it_is(setting):
     with patch.object(agent_runs_scope, 'ENGINEERING_SCOPE', setting):
         for ws in (SCOPE_ID, OTHER_ID):
             assert agent_runs_scope.run_scope(WorkspaceScope(ws)) == WorkspaceScope(ws)
-
-
-def test_without_the_setting_no_workspace_is_the_engineering_agents_or_a_plans_wait():
-    """``runs_in`` (the engineering agents' scope, and the plan's ``agent_run`` wait until W3): ``default`` is no
-    workspace's id, so no workspace, as before."""
-    for ws in (SCOPE_ID, OTHER_ID):
-        assert agent_runs_scope.runs_in(WorkspaceScope(ws)) is False
-
-
-def test_with_the_setting_only_the_scopes_own_workspace_is_the_engineering_agents():
-    with patch.object(agent_runs_scope, 'ENGINEERING_SCOPE', SCOPE_ID):
-        assert agent_runs_scope.runs_in(WorkspaceScope(SCOPE_ID)) is True
-        assert agent_runs_scope.runs_in(WorkspaceScope(OTHER_ID)) is False
