@@ -47,21 +47,24 @@ def _value(ssm: Any, name: str) -> dict[str, Any]:
     return json.loads(ssm.get_parameter(Name=name, WithDecryption=True)['Parameter']['Value'])
 
 
-def test_two_workspaces_connecting_one_id_keep_two_parameters_and_the_deployments_keeps_its_name(aws: Any) -> None:
-    _, ssm, _ = aws
+def _connected_in_three_scopes(aws: tuple[Any, Any, str]) -> Any:
+    """``refunds`` connected in A, in B and in the deployment's own scope, each to its own repository; the SSM
+    client."""
     _save(aws, WS_A, 'example-org/alpha')
     _save(aws, WS_B, 'example-org/beta')
     _save(aws, 'default', 'example-org/deploy')
+    return aws[1]
+
+
+def test_two_workspaces_connecting_one_id_keep_two_parameters_and_the_deployments_keeps_its_name(aws: Any) -> None:
+    ssm = _connected_in_three_scopes(aws)
     assert _value(ssm, f'{PREFIX}ws/{WS_A}/refunds')['repository'] == 'example-org/alpha'
     assert _value(ssm, f'{PREFIX}ws/{WS_B}/refunds')['repository'] == 'example-org/beta'
     assert _value(ssm, f'{PREFIX}refunds')['repository'] == 'example-org/deploy'   # (the name of before)
 
 
 def test_one_workspaces_removal_leaves_the_others_credential(aws: Any) -> None:
-    _, ssm, _ = aws
-    _save(aws, WS_A, 'example-org/alpha')
-    _save(aws, WS_B, 'example-org/beta')
-    _save(aws, 'default', 'example-org/deploy')
+    ssm = _connected_in_three_scopes(aws)
     with use_scope(WS_A):
         _store(aws).remove('refunds', ADMIN)
     with pytest.raises(ClientError, match='ParameterNotFound'):

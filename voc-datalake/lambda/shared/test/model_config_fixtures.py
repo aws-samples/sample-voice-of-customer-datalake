@@ -1,5 +1,5 @@
 """Test doubles for the admin's stored model config read by shared/model_config.py."""
-from collections.abc import Generator
+from collections.abc import Generator, Mapping
 from contextlib import contextmanager
 from unittest.mock import MagicMock, patch
 
@@ -7,26 +7,18 @@ import pytest
 
 
 @contextmanager
-def stored_model_config(
-    monkeypatch: pytest.MonkeyPatch, item: object, error: Exception | None = None, default: object = None,
-    check: object = None,
+def stored_model_rows(
+    monkeypatch: pytest.MonkeyPatch, rows: Mapping[str, object], error: Exception | None = None,
 ) -> Generator[MagicMock, None, None]:
-    """An aggregates table whose model-config item (the picks, ``SETTINGS#model``) is *item*, whose deployment
-    default (``SETTINGS#model_default``) is *default* and whose model check (``SETTINGS#model_check``) is
-    *check* (each absent when falsy), or whose every read raises *error*, wired in as the module's DynamoDB resource.
-    The container's memory of the check starts empty (no verdict another test kept answers a failed read here). Yields
-    the table double."""
+    """An aggregates table holding ``rows`` by partition key (each the ``Item`` of a read of it, absent when falsy),
+    or whose every read raises *error*, wired in as shared/model_config.py's DynamoDB resource. The container's memory
+    of the check starts empty (no verdict another test kept answers a failed read here). Yields the table double."""
     monkeypatch.setenv('AGGREGATES_TABLE', 'agg')
     monkeypatch.setattr('shared.model_config._LAST_CHECK', {})
-    if isinstance(check, dict) and 'release' not in check:  # (this release's row unless a test stamps another)
-        from shared.model_pick import release_now
-        check = {**check, 'release': release_now()}
     table = MagicMock()
     if error is not None:
         table.get_item.side_effect = error
     else:
-        rows = {'SETTINGS#model': item, 'SETTINGS#model_default': default, 'SETTINGS#model_check': check}
-
         def get_item(Key: dict, **_kwargs: object) -> dict:
             row = rows.get(Key['pk'])
             return {'Item': row} if row else {}
@@ -35,6 +27,22 @@ def stored_model_config(
     resource = MagicMock()
     resource.Table.return_value = table
     with patch('shared.model_config.get_dynamodb_resource', return_value=resource):
+        yield table
+
+
+@contextmanager
+def stored_model_config(
+    monkeypatch: pytest.MonkeyPatch, item: object, error: Exception | None = None, default: object = None,
+    check: object = None,
+) -> Generator[MagicMock, None, None]:
+    """``stored_model_rows`` of the deployment's model rows: its picks (``SETTINGS#model``) *item*, its default
+    (``SETTINGS#model_default``) *default* and its model check (``SETTINGS#model_check``) *check* (each absent when
+    falsy), or every read raising *error*. Yields the table double."""
+    if isinstance(check, dict) and 'release' not in check:  # (this release's row unless a test stamps another)
+        from shared.model_pick import release_now
+        check = {**check, 'release': release_now()}
+    rows = {'SETTINGS#model': item, 'SETTINGS#model_default': default, 'SETTINGS#model_check': check}
+    with stored_model_rows(monkeypatch, rows, error) as table:
         yield table
 
 

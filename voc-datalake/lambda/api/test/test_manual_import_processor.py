@@ -7,6 +7,7 @@ from typing import ClassVar
 from unittest.mock import MagicMock, patch
 
 import pytest
+from manual_import_fixtures import empty_parse_answer
 
 from shared.test.deployment_tables import empty_deployment_tables  # noqa: F401 - a fixture, by its name
 
@@ -58,11 +59,7 @@ class TestCapabilityAwareBedrockBody:
             'source_origin': 'g2',
         }
     }
-    BEDROCK_RESPONSE: ClassVar[dict[str, MagicMock]] = {
-        'body': MagicMock(read=lambda: json.dumps({
-            'content': [{'type': 'text', 'text': '{"reviews": [], "unparsed_sections": []}'}]
-        }).encode())
-    }
+    BEDROCK_RESPONSE: ClassVar[dict[str, MagicMock]] = empty_parse_answer()
 
     def _invoke_and_capture_body(self, mock_table, mock_bedrock):
         mock_table.get_item.return_value = self.JOB_ITEM

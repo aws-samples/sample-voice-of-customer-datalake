@@ -58,13 +58,19 @@ def test_an_unreadable_response_logs_the_operation_only_and_never_raises(respons
     assert log.warning.call_args.kwargs['extra'] == {'operation': 'Converse', 'reason': 'usage is unreadable'}
 
 
-def test_the_image_extraction_logs_one_line_with_the_scoped_model_id(wire, monkeypatch):
-    monkeypatch.setenv('BEDROCK_INFERENCE_SCOPE', 'eu')
+def _image_answering(wire, usage: dict) -> tuple[bytes, dict]:
+    """A PNG upload whose one Converse call answers a fictional description with ``usage``: its bytes and the
+    mocks."""
     body = png_header(640, 480) + b'\x00' * 64
     mocks = wire(body=body)
     mocks['bedrock'].converse.return_value = {
-        'output': {'message': {'content': [{'text': 'A fictional storefront design'}]}},
-        'usage': {'inputTokens': 1500, 'outputTokens': 80, 'totalTokens': 1580}}
+        'output': {'message': {'content': [{'text': 'A fictional storefront design'}]}}, 'usage': usage}
+    return body, mocks
+
+
+def test_the_image_extraction_logs_one_line_with_the_scoped_model_id(wire, monkeypatch):
+    monkeypatch.setenv('BEDROCK_INFERENCE_SCOPE', 'eu')
+    body, mocks = _image_answering(wire, {'inputTokens': 1500, 'outputTokens': 80, 'totalTokens': 1580})
     with patch.object(extractor, 'logger') as log:
         text, _ = extractor._extract_image('example-bucket', 'raw/doc.png', 'image/png', len(body), workspace=None)
     assert text == 'A fictional storefront design'
@@ -121,11 +127,7 @@ def test_anything_but_a_workspace_id_is_counted_to_no_one(workspace):
 
 
 def test_a_workspaces_image_extraction_logs_its_line_counted_to_that_workspace(wire):
-    body = png_header(640, 480) + b'\x00' * 64
-    mocks = wire(body=body)
-    mocks['bedrock'].converse.return_value = {
-        'output': {'message': {'content': [{'text': 'A fictional storefront design'}]}},
-        'usage': {'inputTokens': 1500, 'outputTokens': 80}}
+    body, _ = _image_answering(wire, {'inputTokens': 1500, 'outputTokens': 80})
     with patch.object(extractor, '_resolve_model_id', return_value=MODEL), patch.object(extractor, 'logger') as log:
         extractor._extract_image('example-bucket', f'ws/{WS}/projects/p/doc.png', 'image/png', len(body),
                                  workspace=WS)

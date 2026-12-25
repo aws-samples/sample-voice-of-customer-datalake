@@ -101,9 +101,17 @@ def deployment_project_live(table: Any, project_id: str, *, what: str = 'the PRD
     a ServiceError, never an answer, naming ``what`` was being checked. The agents API's PRD check
     (agents_handler.py ``_require_deployment_prd``) and the participant link writers' reads
     (engagement_identity.py ``project_stands`` for the deployment's scope)."""
+    return project_live(table, project_id, workspace=None, what=what)
+
+
+def project_live(table: Any, project_id: str, *, workspace: WorkspaceScope | None, what: str = 'the PRD') -> bool:
+    """Whether ``project_id`` stands in ``workspace`` (None: the deployment's, ``deployment_project_live``): its
+    ``META`` there (``WS#{ws}#PROJECT#{id}`` in a workspace, 8.00.00), read as ``deployment_project_live`` reads it.
+    An engineering run's PRD (engineering_prd.py) and a participant link's project (engagement_identity.py)."""
     meta = read_gate_item(
         table, log_message='Project read failed', error_message=f'Could not check {what}. Please retry.',
-        Key=project_meta_key(project_id, workspace=None), ConsistentRead=True, ProjectionExpression=LIVE_PROJECTION,
+        Key=project_meta_key(project_id, workspace=workspace), ConsistentRead=True,
+        ProjectionExpression=LIVE_PROJECTION,
         ExpressionAttributeNames={'#status': 'status', '#deleting': PROJECT_DELETION_ATTRIBUTE})
     return meta is not None and not is_project_tombstone(meta)
 

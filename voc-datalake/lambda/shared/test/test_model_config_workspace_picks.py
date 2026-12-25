@@ -4,14 +4,14 @@ The picks of workspace ``ws`` are ``WS#{ws}#SETTINGS#model``; below them a surfa
 default (the deployment's pick for all surfaces, else the pin made at deploy), never the deployment's per-surface
 picks. A call attributed to the deployment or to no one reads the deployment's rows, as before.
 """
-from collections.abc import Generator, Iterator
-from contextlib import contextmanager
+from collections.abc import Iterator
 from unittest.mock import MagicMock, patch
 
 import pytest
 
 from shared import model_config, usage_meter
 from shared.model_config import clear_model_cache, get_active_model_id, picks_key, resolved_model_id
+from shared.test.model_config_fixtures import stored_model_rows
 from shared.ws_repo import event_scope
 
 WS_A = 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8'
@@ -32,23 +32,6 @@ def _fresh() -> Iterator[None]:
     usage_meter.reset()
 
 
-@contextmanager
-def _table(monkeypatch: pytest.MonkeyPatch, rows: dict[str, object]) -> Generator[MagicMock]:
-    monkeypatch.setenv('AGGREGATES_TABLE', 'agg')
-    monkeypatch.setattr('shared.model_config._LAST_CHECK', {})
-    table = MagicMock()
-
-    def get_item(Key: dict, **_kwargs: object) -> dict:
-        row = rows.get(Key['pk'])
-        return {'Item': row} if row else {}
-
-    table.get_item.side_effect = get_item
-    resource = MagicMock()
-    resource.Table.return_value = table
-    with patch('shared.model_config.get_dynamodb_resource', return_value=resource):
-        yield table
-
-
 @pytest.fixture
 def rows() -> dict[str, object]:
     return {
@@ -61,7 +44,7 @@ def rows() -> dict[str, object]:
 
 @pytest.fixture
 def table(monkeypatch: pytest.MonkeyPatch, rows: dict[str, object]) -> Iterator[MagicMock]:
-    with _table(monkeypatch, rows) as stored:
+    with stored_model_rows(monkeypatch, rows) as stored:
         yield stored
 
 
@@ -102,7 +85,7 @@ def test_a_workspace_s_pick_for_all_surfaces_outranks_the_deployment_default() -
 def test_the_deployment_s_pick_for_all_surfaces_is_a_workspace_s_floor(monkeypatch: pytest.MonkeyPatch,
                                                                       rows: dict[str, object]) -> None:
     rows['SETTINGS#model'] = {'model_id': OPUS55, 'surfaces': {'chat': HAIKU45}}
-    with _table(monkeypatch, rows):
+    with stored_model_rows(monkeypatch, rows):
         usage_meter.attribute(WS_A)
         assert resolved_model_id('documents') == OPUS55
         assert resolved_model_id('chat') == HAIKU55
@@ -119,7 +102,7 @@ def test_a_call_naming_no_workspace_runs_the_deployment_s_picks(table: MagicMock
 def test_a_workspace_with_no_picks_runs_the_deployment_default(monkeypatch: pytest.MonkeyPatch,
                                                               rows: dict[str, object]) -> None:
     del rows[f'WS#{WS_A}#SETTINGS#model']
-    with _table(monkeypatch, rows):
+    with stored_model_rows(monkeypatch, rows):
         usage_meter.attribute(WS_A)
         assert resolved_model_id('chat') == SONNET5
 
@@ -140,7 +123,7 @@ def test_each_workspace_is_cached_on_its_own(table: MagicMock) -> None:
 
 def test_a_failed_workspace_read_keeps_the_floor_for_the_error_window(monkeypatch: pytest.MonkeyPatch,
                                                                      rows: dict[str, object]) -> None:
-    with _table(monkeypatch, rows) as table:
+    with stored_model_rows(monkeypatch, rows) as table:
         found = table.get_item.side_effect
 
         def throttled(Key: dict, **kwargs: object) -> dict:

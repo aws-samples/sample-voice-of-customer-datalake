@@ -9,7 +9,14 @@ from typing import Any
 import pytest
 
 from shared.migration_writes import MIGRATED_AT
-from shared.test.migrate_scripts import copies_of, copy_deployment, migrate_copy_script, rows_by_key, run_copy_step
+from shared.test.migrate_scripts import (
+    copies_of,
+    copy_deployment,
+    migrate_copy_script,
+    rerun_of_a_finished_copy,
+    rows_by_key,
+    step_runner,
+)
 
 HOLDER = 'migration-m2-brf123'
 BRIEF = {'pk': 'BRIEF#sub-ada', 'sk': '2026-12-20', 'status': 'ready', 'headline': 'Example Air: delays up',
@@ -31,11 +38,12 @@ def script():
 
 @pytest.fixture
 def deployment(script):
+    """voc-aggregates holding the deployment's briefs, subscriber index and brief preferences, an org layer and two
+    rows of other families."""
     yield from copy_deployment(script, ROWS + LEFT)
 
 
-def _run(script, store, *, apply: bool = True) -> dict[str, Any]:
-    return run_copy_step(script, 'briefs', store, HOLDER, apply=apply)
+_run = step_runner('briefs', HOLDER)
 
 
 def _expected(ws: str) -> dict[tuple[str, str], dict[str, Any]]:
@@ -93,12 +101,8 @@ def test_default_holds_the_same_briefs_subscribers_and_preferences_under_its_own
 
 
 def test_a_rerun_of_a_finished_copy_copies_nothing_twice(script, deployment):
-    def data_rows() -> dict[tuple[str, str], dict[str, Any]]:  # the run's own MIGRATION# records left out
-        return {key: row for key, row in rows_by_key(deployment.aggregates).items() if not key[0].startswith('MIGRATION#')}
-
-    _run(script, deployment.store)
-    after = data_rows()
-    assert (_run(script, deployment.store)['outcome'], data_rows()) == ('copied', after)
+    outcome, first, second = rerun_of_a_finished_copy(_run, script, deployment)
+    assert (outcome, second) == ('copied', first)
 
 
 @pytest.mark.parametrize(('row', 'reason'), [

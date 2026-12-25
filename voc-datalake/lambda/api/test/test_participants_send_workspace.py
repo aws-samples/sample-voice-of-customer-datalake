@@ -9,10 +9,10 @@ from typing import Any
 from unittest.mock import patch
 
 import pytest
-from engagement_fixtures import World, engagement_world, run_send_job
-from test_participants_routes_workspace import WS_A, A, B, _resolve, ok_in
+from engagement_fixtures import World, run_send_job
+from test_participants_routes_workspace import WS_A, A, B, ok_in, resolved_engagement_world
 
-from shared import feedback_form_participants, participants_access, participants_routes, participants_send
+from shared import feedback_form_participants, participants_send
 from shared.participants_asks import list_asks, recipient_rows
 from shared.participants_settings import settings_key
 from shared.ws_repo import WORKSPACE_FIELD
@@ -22,9 +22,7 @@ FORM = 'form-ws'
 
 @pytest.fixture
 def world() -> Iterator[World]:
-    with engagement_world() as w, \
-            patch.object(participants_access, 'request_workspace', _resolve), \
-            patch.object(participants_routes, 'request_workspace', _resolve), \
+    with resolved_engagement_world() as w, \
             patch.object(feedback_form_participants, '_participants_table', return_value=w.participants):
         w.aggregates.put_item(Item={'pk': f'WS#{WS_A}#FEEDBACK_FORM', 'sk': f'FORM#{FORM}', 'name': 'A survey'})
         w.participants.put_item(Item={**settings_key(workspace=A), 'sender_name': 'A research'})

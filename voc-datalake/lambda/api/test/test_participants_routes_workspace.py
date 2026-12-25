@@ -9,7 +9,8 @@ each caller's role from a table, so the routes' own rules are what is tested her
 from __future__ import annotations
 
 import json
-from collections.abc import Iterator
+from collections.abc import Generator, Iterator
+from contextlib import contextmanager
 from typing import Any
 from unittest.mock import patch
 
@@ -47,11 +48,18 @@ def _resolve(request: dict, _error: str, **_options: Any) -> WorkspaceContext | 
     return WorkspaceContext(ws=ws, role=role, name='Team', slug='team', platform_admin=False, sub=sub)
 
 
-@pytest.fixture
-def world() -> Iterator[World]:
+@contextmanager
+def resolved_engagement_world() -> Generator[World]:
+    """The engagement world with the participants routes' workspace resolution answered by ``_resolve``."""
     with engagement_world() as w, \
             patch.object(participants_access, 'request_workspace', _resolve), \
             patch.object(participants_routes, 'request_workspace', _resolve):
+        yield w
+
+
+@pytest.fixture
+def world() -> Iterator[World]:
+    with resolved_engagement_world() as w:
         w.projects.put_item(Item={'pk': f'WS#{WS_A}#PROJECT#{WS_PROJECT}', 'sk': 'META', 'visibility': 'public',
                                   'owner_sub': 'owner-sub'})
         yield w

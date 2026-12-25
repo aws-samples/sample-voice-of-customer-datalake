@@ -2,11 +2,11 @@
 row the server wrote names it (manual_import_handler.py ``workspace_payload``), so the parse runs that workspace's
 AI-model picks (shared/model_config.py ``settings_workspace``) and is counted to it (shared/usage_meter.py); a job
 naming none is the deployment's, as before; a malformed name is refused, never parsed as the deployment's."""
-import json
 from typing import Any
 from unittest.mock import MagicMock, patch
 
 import pytest
+from manual_import_fixtures import empty_parse_answer
 
 from shared import model_config, usage_meter
 from shared.test.deployment_tables import empty_deployment_tables  # noqa: F401 - a fixture, by its name
@@ -17,8 +17,7 @@ WS = 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8'
 #: The model the stand-in data path serves (any allowlisted id: the walk itself is not under test here).
 MODEL = 'global.anthropic.claude-haiku-5-5'
 JOB = {'raw_text': 'Great product! 5 stars. - Example Air traveller', 'source_origin': 'g2'}
-ANSWER = {'body': MagicMock(read=lambda: json.dumps({
-    'content': [{'type': 'text', 'text': '{"reviews": [], "unparsed_sections": []}'}]}).encode())}
+ANSWER = empty_parse_answer()
 
 
 @pytest.fixture(autouse=True)
