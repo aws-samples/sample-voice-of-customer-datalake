@@ -9,8 +9,10 @@ the deployment's ``admins`` and for a platform admin (live-checked). A delegated
 view, and only through the MCP tool ``insights_get_adoption``, which the MCP Lambda offers to a token an administrator
 minted and clears per call with its live admin check (``project_access.delegated_op_allowed(claims,
 'insights_get_adoption')``: the claim the MCP Lambda adds to an ``admin_only`` tool's call names that one operation, so
-a call cleared for ``agents_run`` or an engineering operation never reads the view); in a workspace a credential is never an admin (shared/workspace.py), so it is
-refused there. Read-only: the scope's one rollup item and its baselines row (shared/adoption.py), never a
+a call cleared for ``agents_run`` or an engineering operation never reads the view): a token of no workspace reads the
+deployment's view, and (8.00.00) a token minted inside a workspace reads that workspace's, only while the person it acts
+for is the workspace's admin now (their ``MEMBER#`` role read strongly consistent, shared/request_workspace.py
+``current_role_by_status``: a credential is never an admin there itself, shared/workspace.py). Read-only: the scope's one rollup item and its baselines row (shared/adoption.py), never a
 project, a feedback item or a person. The answer holds counts only, no per-person figure (owner decision 11).
 """
 from __future__ import annotations
@@ -32,9 +34,9 @@ from shared.platform_admin import is_platform_admin
 from shared.platform_admin_gate import confirm_live_platform_admin
 from shared.project_access import ADMIN_GROUP, claims_from_event, delegated_op_allowed
 from shared.project_gate import caller_from_event
-from shared.request_workspace import request_workspace
+from shared.request_workspace import current_role_by_status, request_workspace
 from shared.tables import configured_table
-from shared.workspace import WorkspaceContext, require_workspace_admin
+from shared.workspace import WORKSPACE_ADMIN, WorkspaceContext, require_workspace_admin
 from shared.workspace_config import get_config_item
 from shared.ws_repo import optional_scope
 
@@ -52,7 +54,7 @@ ADMINS_ONLY: Final = 'The leadership view is for administrators'
 #: The MCP operation a delegated read is cleared for (shared/mcp_global_tools_work.py ``insights_get_adoption``).
 ADOPTION_OP: Final = 'insights_get_adoption'
 DELEGATED_REFUSED: Final = ("The leadership view reaches a credential only through insights_get_adoption, on a token "
-                            'an administrator minted, outside a workspace')
+                            "an administrator of its scope minted (inside a workspace: one of that workspace's admins)")
 
 
 def bind_aggregates_table(getter: Callable[[], Any]) -> None:
@@ -60,10 +62,21 @@ def bind_aggregates_table(getter: Callable[[], Any]) -> None:
     _bound[:] = [getter]
 
 
+def _acts_for_its_admin(context: WorkspaceContext) -> bool:
+    """Whether the person a credential acts for in ``context`` is that workspace's admin now (``context.sub``, whose
+    membership resolved the request; its role read again strongly consistent, the warm cache's capped copy aside)."""
+    try:
+        return bool(context.sub) and current_role_by_status(context.ws, context.sub) == WORKSPACE_ADMIN
+    except (ClientError, BotoCoreError) as exc:
+        logger.exception('Workspace admin check failed for the leadership view')
+        raise ServiceError(FAILED_READ) from exc
+
+
 def require_adoption_reader(event: dict, context: WorkspaceContext | None) -> None:
     """403 unless the caller may read the scope's leadership view (see the module docstring)."""
     if caller_from_event(event).delegated:
-        if context is None and delegated_op_allowed(claims_from_event(event), ADOPTION_OP):
+        if delegated_op_allowed(claims_from_event(event), ADOPTION_OP) and (
+                context is None or _acts_for_its_admin(context)):
             return
         raise AuthorizationError(DELEGATED_REFUSED)
     if context is not None:
