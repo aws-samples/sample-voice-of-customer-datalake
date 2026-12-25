@@ -32,9 +32,8 @@ import ProjectListControls from './ProjectListControls'
 import { viewProjects } from './projectListFilter'
 import type { ProjectListView } from './projectListFilter'
 import type { CreateProjectBody, Project } from '../../api/projectTypes'
-import DeploymentDataNotice from '../../workspace/DeploymentDataNotice'
 import {
-  sharedUntilSwitchedMessage, sharedUntilSwitchedText, useProjectWriteRefused, useProjectsShared, useWorkspaceCheckFailed,
+  sharedUntilSwitchedText, useProjectWriteRefused, useProjectsShared, useWorkspaceCheckFailed,
 } from '../../workspace/sharedUntilSwitched'
 
 interface CreateProjectModalProps {
@@ -170,14 +169,13 @@ export default function Projects() {
     },
   })
 
-  // Before the flip, a workspace other than default refuses a new project (the server too): said as the dialog opens.
+  // While the projects' switch is off, a workspace other than default refuses a new project: said as the dialog
+  // opens. Said only for what the server answered: shared (the refusal), or the read failed (that); while the answer
+  // is coming, Create is simply off.
   const refused = useProjectWriteRefused()
   const deploymentShared = useProjectsShared()
-  // Said only for what the server answered: shared (the refusal), the read failed (that), or, after a create, the
-  // server's refusal; while the answer is coming, Create is simply off.
   const checkFailed = useWorkspaceCheckFailed()
-  const serverRefusal = createMutation.isError ? sharedUntilSwitchedMessage(createMutation.error) : null
-  const notice = checkFailed ? t('createModal.workspaceCheckFailed') : serverRefusal
+  const notice = checkFailed ? t('createModal.workspaceCheckFailed') : null
   const createError = deploymentShared ? sharedUntilSwitchedText() : notice
   const handleCreate = () => {
     if (!refused && newProject.name.trim() !== '') {
@@ -250,7 +248,6 @@ export default function Projects() {
           {t('newProject')}
         </button>
       </div>
-      <DeploymentDataNotice projects />
 
       <CreateProjectModal
         isOpen={showCreate}

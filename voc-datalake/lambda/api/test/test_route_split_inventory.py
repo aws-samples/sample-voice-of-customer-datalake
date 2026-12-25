@@ -4,7 +4,8 @@ header, or moved (the default), and each placement's family is held to the one s
 migration_families.py ``FORMS`` gives its write, so the tables cannot drift from the migration's own placement:
 
 * shared (``SHARED_AFTER_THE_MOVE``): every form of its family is kept, expires (ttl) or is rebuilt, or the family is
-  a shared store until its own split (``SHARED_UNTIL_THEIR_SPLIT``, while ``SHARED_STORES_SPLIT`` is False), or its
+  a shared store the move leaves in place (``SHARED_UNTIL_THEIR_SPLIT``: split per workspace since 8.00.00, the
+  deployment's own rows not placed by the migration yet), or its
   rows are the briefs', which ``FORMS`` leaves unplaced until S10 (``BRIEF_FORMS_UNTIL_S10``, question 12);
 * moved even with a header (``MOVED_EVEN_WITH_A_HEADER``): every form of its family moves or is a blocker, and the
   route is one the freeze already refuses whatever the header says (``DEPLOYMENT_EVEN_WITH_A_HEADER``);
@@ -23,7 +24,7 @@ from typing import Any, Final
 import pytest
 from test_freeze_route_inventory import _always_keys, _exempt_keys, _write_inventory
 
-from shared import deployment_freeze, project_request_scope
+from shared import deployment_freeze
 from shared import deployment_freeze_routes as routes_table
 from shared.deployment_freeze_routes import (
     MOVED_EVEN_WITH_A_HEADER,
@@ -36,8 +37,8 @@ from shared.deployment_freeze_routes import (
 from shared.test.migrate_scripts import loaded_script
 from shared.test.repo_paths import repo_root
 
-#: The shared stores read from the deployment's rows until their own split (shared/project_request_scope.py
-#: ``SHARED_STORES_SPLIT``): the participants, their settings, their asks, and a project's links to them.
+#: The stores split per workspace since 8.00.00 whose deployment rows the move still leaves where they are (the
+#: migration does not place them yet): the participants, their settings, their asks, and a project's links to them.
 SHARED_UNTIL_THEIR_SPLIT: Final = frozenset({
     ('voc-participants', 'participants'), ('voc-participants', 'participant_settings'),
     ('voc-participants', 'participant_asks'), ('voc-participants', 'projects'),
@@ -86,7 +87,7 @@ def _fits(families: Any, table: str, family: str, *, shared: bool) -> bool:
     kinds = _kinds(families, table, family)
     if not shared:
         return bool(kinds) and kinds <= MOVED_KINDS
-    split_later = not project_request_scope.SHARED_STORES_SPLIT and key in SHARED_UNTIL_THEIR_SPLIT
+    split_later = key in SHARED_UNTIL_THEIR_SPLIT
     # moved in place by M3 (stamped with default's id where they stand): its rows stay in the deployment's partition
     in_place = family in families.MOVED_IN_PLACE
     return bool(kinds) and (split_later or in_place or kinds <= SHARED_KINDS)
@@ -139,11 +140,9 @@ def test_the_family_check_names_a_misplaced_entry(families, placement, shared):
         f'x.py POST /x: {placement.table or "outside"} {placement.family}']
 
 
-def test_the_participants_are_shared_only_until_their_split(families, monkeypatch):
+def test_the_participants_deployment_rows_may_stay_in_place_at_the_move(families):
     entry = [('x.py', 'POST /x', Placement('r', 'voc-participants', 'participants'))]
     assert misplaced(families, entry, shared=True) == []
-    monkeypatch.setattr(project_request_scope, 'SHARED_STORES_SPLIT', True)
-    assert misplaced(families, entry, shared=True) != []
 
 
 def test_no_outside_family_is_a_forms_family_and_each_has_a_kind_and_reason(families):

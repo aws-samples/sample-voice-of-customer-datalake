@@ -35,7 +35,6 @@ vi.mock('../../components/ConfirmModal/ConfirmModal', () => import('@test/page-m
 
 import Projects from './Projects'
 import { at } from '@test/defined'
-import { ApiError } from '../../lib/errors'
 import { workspacesApi } from '../../api/workspacesApi'
 import type { ServerWorkspace } from '../../api/workspacesApi'
 import { setCurrentWorkspace } from '../../workspace/currentWorkspace'
@@ -309,20 +308,12 @@ describe('Projects', () => {
       })
     })
 
-    it("says why the server refused a create from a workspace that still shares the deployment's data", async () => {
-      mockCreateProject.mockRejectedValueOnce(new ApiError(400, 'refused', 'shared_until_switched_on'))
-      const user = await openCreateModal()
-      await typeProjectName(user, 'Test Project')
-      await submitCreateForm(user)
-
-      expect(await screen.findByRole('alert')).toHaveTextContent(
-        /^Projects, people and agents are shared across the deployment until workspaces are switched on/)
-    })
-
-    describe("in a workspace that still shares the deployment's data (before the flip)", () => {
+    describe("in a workspace that still shows the deployment's projects (the projects' switch off)", () => {
       beforeEach(() => {
         setCurrentWorkspace(ACME)
-        const shared: ServerWorkspace = { ...ACME, trial: null, playbook: null, deployment_shared: true }
+        // (the other stores are the workspace's own since 8.00.00: only the projects' answer refuses)
+        const shared: ServerWorkspace = { ...ACME, trial: null, playbook: null, deployment_shared: false,
+          projects_shared: true }
         vi.spyOn(workspacesApi, 'current').mockResolvedValue(shared)
       })
       afterEach(() => {

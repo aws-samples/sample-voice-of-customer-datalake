@@ -5,12 +5,11 @@ freeze; shared/deployment_freeze.py ``deployment_moved``) and with a mark that c
   slice E);
 * ``PUT /sources/<source>/enable`` clears the deployment's breaker row only before the move (its family moved into
   default), turning the shared schedule on either way;
-* with the projects' switch on, the shared stores' refusal lets default through after the move, until
-  ``SHARED_STORES_SPLIT``.
+* a write to the shared stores is never refused for sharing (since 8.00.00 they are split per workspace), before the
+  move, after it or when it cannot be told.
 """
 from __future__ import annotations
 
-from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -20,8 +19,7 @@ from handler_events_fixtures import call_route
 from test_workspaces_handler import SAM, _get
 
 from shared import project_request_scope
-from shared.exceptions import ValidationError
-from shared.project_request_scope import SHARED_IN_EVERY_WORKSPACE_CODE, refuse_deployment_write_in_workspace
+from shared.project_request_scope import refuse_deployment_write_in_workspace
 from shared.test import freeze_fixtures
 
 freeze = freeze_fixtures.freeze
@@ -100,38 +98,14 @@ def test_enabling_a_source_while_the_move_cannot_be_told_is_the_retryable_503_an
     clear.assert_not_called()
 
 
-WS = 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D9'
 
-
-def _resolved(slug: str, ws: str = WS):
-    return patch.object(project_request_scope, 'request_workspace', return_value=SimpleNamespace(slug=slug, ws=ws))
-
-
-@pytest.mark.parametrize(('mark', 'default_refused'), [(MARKED, False), (None, True), (UNREADABLE, True)],
-                         ids=['moved', 'not-moved', 'unreadable'])
-def test_with_the_switch_on_default_goes_on_after_the_move_until_the_split(freeze, mark, default_refused):
-    freeze(False, mark=mark)
-    event = {'headers': {'X-Workspace-Id': WS}}
-    with patch.object(project_request_scope, 'RESOLVE', True):
-        # default: the workspace the mark names (the route split, slice B, 7.567.00, tells default by its id too)
-        with _resolved('default', MARKED):
-            if default_refused:
-                with pytest.raises(ValidationError) as raised:
-                    refuse_deployment_write_in_workspace(event)
-                assert raised.value.code == SHARED_IN_EVERY_WORKSPACE_CODE
-            else:
-                assert refuse_deployment_write_in_workspace(event) is None
-        # another workspace is refused either way
-        with _resolved('acme'), pytest.raises(ValidationError):
-            refuse_deployment_write_in_workspace(event)
-
-
-@pytest.mark.parametrize('mark', [MARKED, None], ids=['moved', 'not-moved'])
-def test_with_the_switch_off_default_goes_on_before_and_after_the_move(freeze, mark):
-    """Default, the workspace the mark names, goes on with the switch off; the move is read (slice B, 7.567.00: a
-    workspace that took the slug is refused once moved, test_route_split_switch.py; a move that cannot be told is
-    the retryable 503 there, 7.576.00)."""
+@pytest.mark.parametrize('resolve', [True, False], ids=['switch-on', 'switch-off'])
+@pytest.mark.parametrize('mark', [MARKED, None, UNREADABLE], ids=['moved', 'not-moved', 'unreadable'])
+@pytest.mark.parametrize('ws', [MARKED, 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D9'], ids=['default', 'another'])
+def test_a_shared_stores_write_naming_any_workspace_goes_on_and_reads_no_move(freeze, mark, ws, resolve):
+    """Since 8.00.00 the shared stores are split per workspace: before the move, after it or when it cannot be told,
+    the switch on or off, nothing is refused for sharing and the move is not read."""
     reads = freeze(False, mark=mark)
-    with _resolved('default', MARKED):
-        assert refuse_deployment_write_in_workspace({'headers': {'X-Workspace-Id': MARKED}}) is None
-    assert reads.count == 1
+    with patch.object(project_request_scope, 'RESOLVE', resolve):
+        assert refuse_deployment_write_in_workspace({'headers': {'X-Workspace-Id': ws}}) is None
+    assert reads.count == 0

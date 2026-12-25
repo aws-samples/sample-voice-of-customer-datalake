@@ -188,12 +188,8 @@
       "viewer": "Podgląd"
     },
     "sharedData": "Każdy obszar roboczy ma własne opinie, pulpity, markę, rozwiązane problemy, kategorie, wymiary, zasady źródeł, rozmowy z asystentem, pamięć, bibliotekę dokumentów i Radar, a wtyczki włączone przez jego administratorów zbierają do niego opinie. Projekty, osoby, agenci, podsumowanie na stronie głównej i pozostałe ustawienia są nadal wspólne dla wszystkich obszarów roboczych.",
-    "deploymentShared": "Projekty, osoby, agenci, ustawienia firmy i podsumowanie na stronie głównej są wspólni dla całego wdrożenia, dopóki obszary robocze nie zostaną włączone: to, co tu widzisz i tworzysz, nie należy tylko do {{name}}.",
-    "deploymentSharedNoProjects": "Osoby, agenci, ustawienia firmy i podsumowanie na stronie głównej są wspólni dla całego wdrożenia, dopóki obszary robocze nie zostaną włączone: to, co tu widzisz i tworzysz, nie należy tylko do {{name}}.",
     "sharedUntilSwitched": "Projekty, osoby i agenci są współdzielone w całym wdrożeniu, dopóki obszary robocze nie zostaną włączone: zrób to poza obszarem roboczym lub w domyślnym obszarze roboczym.",
-    "sharedInEveryWorkspace": "Osoby i agenci są wspólni dla całego wdrożenia, dopóki obszary robocze nie zostaną włączone: zrób to poza obszarem roboczym.",
     "sharedUntilSwitchedMoved": "Projekty, osoby i agenci są współdzielone w całym wdrożeniu, dopóki obszary robocze nie zostaną włączone: zrób to w domyślnym obszarze roboczym.",
-    "sharedInEveryWorkspaceMoved": "Osoby i agenci są wspólni dla całego wdrożenia, dopóki obszary robocze nie zostaną włączone: zrób to w domyślnym obszarze roboczym.",
     "sharedMovedAskAdministrator": "Osób i agentów nie można zmieniać w tym obszarze roboczym, dopóki przeniesienie wdrożenia do domyślnego obszaru roboczego nie zostanie zakończone: skontaktuj się z administratorem.",
     "movedSettings": "Odkąd to wdrożenie przeniesiono do domyślnego obszaru roboczego, te ustawienia należą do domyślnego obszaru roboczego.",
     "openInDefault": "Otwórz je w domyślnym obszarze roboczym",

@@ -179,8 +179,8 @@ EXEMPT: Final[dict[str, dict[str, Exemption]]] = {
 _ENGINEERING: Final = ('the engineering agents\' rows, runs, connections and GitHub Apps are the deployment\'s while '
                        'their scope is default, and their routes read no header outside settings and setup; from M3\'s '
                        'step 7 deploy they are the default workspace\'s (3g3-c slice 3: opened_in)')
-_SHARED_STORES: Final = ('the participants and their asks are the deployment\'s until their own slices '
-                         '(refuse_deployment_write_in_workspace lets default through)')
+_SHARED_STORES: Final = ("the participants and their asks act on the deployment's rows here until their routes honour "
+                         'the header (split per workspace since 8.00.00; their own stream moves them)')
 #: The feedback boards act in the request's workspace since 7.455.00 (B2a), the insights' enrichment since 7.493.00
 #: (B2b-2), and a new request and a +1 since 7.557.00 (the owner's F3 (a));
 #: lambda/api/test/test_freeze_route_inventory.py lists those routes as honouring the header. Promote is still the
@@ -350,8 +350,8 @@ def _place(reason: str, table: str, family: str, *routes: str, flow: str = '', r
 
 _AGG: Final = 'voc-aggregates'
 _PARTICIPANTS: Final = 'voc-participants'
-_SPLIT_LATER: Final = ("the participants and their asks are read from the deployment's rows until their own split "
-                       '(SHARED_STORES_SPLIT)')
+_SPLIT_LATER: Final = ("the participants and their asks are split per workspace since 8.00.00; the deployment's own rows "
+                       'stay in place at the move (the migration does not place them yet)')
 _BRIEFS: Final = ("a person's brief rows (BRIEF#, BRIEFSUB), deployment-only until S10 places them (question 12, "
                   "decided 2026-12-10: shared)")
 #: Owners of the routes this slice leaves moved even with a header (decided 2026-12-10 22:29).

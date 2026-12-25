@@ -247,7 +247,7 @@
       "itemApi": "GET /participants/lists/{id}",
       "why": "the mock's participant lists are one store",
       "knownGap": {
-        "slice": "B2b (SHARED_STORES_SPLIT): the participants stores are still the deployment's",
+        "slice": "8.00.00 (the participants split per workspace): their routes move to the workspace's own rows in stream S1a",
         "reads": [
           "GET /participants/lists",
           "GET /participants/people",
