@@ -1899,7 +1899,8 @@ def _rows(script, *rows: tuple[Any, ...]) -> list[Any]:
 @pytest.mark.parametrize(('table', 'pk', 'family', 'kind'), [
     ('voc-feedback', 'SOURCE#app_store#123', 'feedback', 'moves'),
     ('voc-aggregates', 'SETTINGS#brand', 'settings', 'moves'),
-    ('voc-aggregates', 'SETTINGS#model', 'deployment_settings', 'kept'),
+    ('voc-aggregates', 'SETTINGS#model', 'model_picks', 'moves'),  # 8.00.00: copied, the deployment's row kept too
+    ('voc-aggregates', 'SETTINGS#model_default', 'deployment_settings', 'kept'),  # the pin made at deploy
     ('voc-aggregates', 'METRIC#daily_total', 'counters', 'rebuilt'),
     ('voc-aggregates', 'IMPORT_RUN', 'import_runs', 'moves'),
     ('voc-aggregates', 'FEEDBACK_FORM_TEST', 'feedback_forms', 'moves'),
@@ -2045,8 +2046,10 @@ WORKSPACE_ONLY: Mapping[str, str] = {
 #: the delete registers under its ``radar`` sweep (they are named in the owner list it walks, ``_radar_partitions``).
 #: The email inbox's caps and counters are the delete's ``settings`` (sweeps.py ``WORKSPACE_SETTINGS_KINDS`` and its
 #: stats partition); its dedupe rows are ``watermarks``, which the both-ways test adds for every listed watermark.
+#: The AI-model picks (8.00.00) are a settings kind of the delete's (``WS#{ws}#SETTINGS#model``, ``model`` in
+#: ``WORKSPACE_SETTINGS_KINDS``).
 SWEPT_AS: Mapping[str, str] = {'company_personas': 'projects', 'agent_runs': 'agents', 'radar_reviews': 'radar',
-                                'email_intake': 'settings',
+                                'email_intake': 'settings', 'model_picks': 'settings',
                                 # the asks (7.482.00): each ask's partition listed in the participants' index, which
                                 # the participants' owner-list sweep reads
                                 'participant_asks': 'participants'}
@@ -2063,7 +2066,7 @@ def test_each_family_swept_as_another_is_swept_by_that_familys_builder():
     from shared.ws_repo import WorkspaceScope
 
     assert SWEPT_AS == {'company_personas': 'projects', 'agent_runs': 'agents', 'radar_reviews': 'radar',
-                        'email_intake': 'settings', 'participant_asks': 'participants'}
+                        'email_intake': 'settings', 'model_picks': 'settings', 'participant_asks': 'participants'}
     # The asks: the participants' index names an ask's partition (an ASK# row), and that index is the participants'.
     from shared.participants_keys import indexed_partitions
 

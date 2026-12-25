@@ -108,7 +108,7 @@ NOT_PLAIN: Final = ''
 _AGG, _PRJ = 'voc-aggregates', 'voc-projects'
 _WORKSPACE_SETTINGS: Final = ('brand', 'categories', 'dimensions', 'sources', 'resolved_problems', 'company_context',
                               'app_feedback', 'adoption')
-_DEPLOYMENT_SETTINGS: Final = ('model', 'model_default', 'model_quotas', 'image_model_quota', 'model_check', 'alerts',
+_DEPLOYMENT_SETTINGS: Final = ('model_default', 'model_quotas', 'image_model_quota', 'model_check', 'alerts',
                                 'appearance')
 
 #: The deployment-scope key forms the design places, per table (the code's writes, 7.286.00). A form the code writes
@@ -122,6 +122,10 @@ FORMS: Final[tuple[Form, ...]] = (
     *_forms(_AGG, MOVES, 'settings', *(f'SETTINGS#{kind}' for kind in _WORKSPACE_SETTINGS)),
     *_forms(_AGG, KEPT, 'deployment_settings', *(f'SETTINGS#{kind}' for kind in _DEPLOYMENT_SETTINGS)),
     *_forms(_AGG, KEPT, 'deployment_settings', 'SETTINGS#fallback_owner', personal=True),
+    # the AI-model picks (8.00.00): a workspace reads its own ``WS#{ws}#SETTINGS#model`` (shared/model_config.py
+    # ``picks_key``), never the deployment's per-surface picks, so M2's ``model-picks`` step copies the deployment's
+    # row into default's; the deployment's row stays where it is as every workspace's floor (``COPIED_AND_KEPT``)
+    *_forms(_AGG, MOVES, 'model_picks', 'SETTINGS#model'),
     # the email inbox's caps and its daily counters: their workspace forms exist since E1 (7.319.00:
     # ``WS#{ws}#SETTINGS#email_intake``, ``WS#{ws}#EMAIL_INTAKE#stats``); M2's ``email-intake`` step copies them
     *_forms(_AGG, MOVES, 'email_intake', 'SETTINGS#email_intake', 'EMAIL_INTAKE#stats'),
@@ -360,7 +364,7 @@ FORMS: Final[tuple[Form, ...]] = (
 #: side (test_migrate_copy_script.py) holds the two equal. A step's own commit adds its pair here.
 _AGG_STEPPED: Final = ('source_runs', 'scraper_runs', 'import_runs', 'circuits', 'web_review_methods', 'settings',
                        'feedback_forms', 'prototype_pins', 'user_contexts', 'board', 'email_intake',
-                       'category_access', 'briefs', 'brief_subscribers', 'brief_preferences')
+                       'category_access', 'briefs', 'brief_subscribers', 'brief_preferences', 'model_picks')
 STEPPED: Final = frozenset({
     *(('voc-aggregates', family) for family in _AGG_STEPPED), ('voc-participants', 'participants'),
     ('voc-memory', 'memory'), ('voc-conversations', 'conversations'), ('voc-watermarks', 'watermarks'),
@@ -403,6 +407,12 @@ STEPPED: Final = frozenset({
 #: and (7.482.00) the participants' tokens, which M3 stamps ``workspace_id`` = default, each listed in default's index
 #: first (``participant_tokens``, above).
 MOVED_IN_PLACE: Final = frozenset({'mcp_tokens', 'participant_tokens'})
+#: A family M2 copies into default whose deployment rows also stay the deployment's own after the move (8.00.00): the
+#: AI-model picks, whose deployment row is every workspace's floor below its own picks (shared/model_config.py
+#: ``deployment_floor``: the pick for all surfaces) and which ``PUT /settings/model`` naming no workspace keeps writing.
+#: The cleanup (docs/multi-workspace.md, "Rollback, the 30 days, the cleanup and the discard") neither verifies nor
+#: deletes such a row: it serves default and every other workspace.
+COPIED_AND_KEPT: Final = frozenset({'model_picks'})
 
 
 def awaiting_step(family: str, kind: str, tables: Iterable[str]) -> bool:

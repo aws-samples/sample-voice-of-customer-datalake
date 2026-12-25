@@ -24,12 +24,16 @@ def test_the_constants_match():
     assert extractor._UNATTRIBUTED == usage_meter.UNATTRIBUTED
 
 
-def _shared_line(response: dict) -> dict:
-    """The fields shared/usage_meter.py logs for the same Converse response, with no attribution set."""
+def _shared_line(response: dict, workspace: str | None = None) -> dict:
+    """The fields shared/usage_meter.py logs for the same Converse response, with no attribution set (or the call
+    attributed to ``workspace``)."""
     usage_meter.reset()
+    if workspace is not None:
+        usage_meter.attribute(workspace)
     with patch.object(usage_meter, 'logger') as log:
         usage_meter.log_usage(http_response=SimpleNamespace(status_code=200), parsed=response,
                               model=SimpleNamespace(name='Converse'), context={'voc_usage_model_id': MODEL})
+    usage_meter.reset()
     return log.info.call_args.kwargs['extra']
 
 
@@ -93,3 +97,37 @@ def test_a_readable_response_logs_one_line_of_numbers_and_ids():
     assert log.info.call_args.kwargs['extra'] == {
         'workspace_id': 'UNATTRIBUTED', 'model_id': MODEL, 'operation': 'Converse', 'service_tier': 'default',
         'input_tokens': 10, 'output_tokens': 2, 'cache_read_tokens': 0, 'cache_write_tokens': 0}
+
+
+WS = 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8'
+
+
+def test_a_workspaces_upload_is_counted_to_it_as_shared_counts_a_message_of_it():
+    """8.00.00: the line names the admitted upload's workspace, the field shared/usage_meter.py writes when the
+    call is attributed to it (``attribute``, as shared/ws_repo.py ``message_scope`` sets it)."""
+    response = {'usage': {'inputTokens': 120, 'outputTokens': 45}}
+    line = extractor._usage_fields(MODEL, response, WS)
+    assert line == _shared_line(response, WS)
+    assert line is not None
+    assert line['workspace_id'] == WS
+
+
+@pytest.mark.parametrize('workspace', [None, '', 'ws_short', 'DEPLOYMENT', f'{WS}#x'])
+def test_anything_but_a_workspace_id_is_counted_to_no_one(workspace):
+    response = {'usage': {'inputTokens': 1, 'outputTokens': 1}}
+    line = extractor._usage_fields(MODEL, response, workspace)
+    assert line is not None
+    assert line['workspace_id'] == 'UNATTRIBUTED'
+
+
+def test_a_workspaces_image_extraction_logs_its_line_counted_to_that_workspace(wire):
+    body = png_header(640, 480) + b'\x00' * 64
+    mocks = wire(body=body)
+    mocks['bedrock'].converse.return_value = {
+        'output': {'message': {'content': [{'text': 'A fictional storefront design'}]}},
+        'usage': {'inputTokens': 1500, 'outputTokens': 80}}
+    with patch.object(extractor, '_resolve_model_id', return_value=MODEL), patch.object(extractor, 'logger') as log:
+        extractor._extract_image('example-bucket', f'ws/{WS}/projects/p/doc.png', 'image/png', len(body),
+                                 workspace=WS)
+    [line] = [c for c in log.info.call_args_list if c.args == ('bedrock_usage',)]
+    assert line.kwargs['extra']['workspace_id'] == WS

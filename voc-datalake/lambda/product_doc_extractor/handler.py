@@ -496,8 +496,10 @@ def _bedrock():
 # ── Usage line (stdlib mirror of shared/usage_meter.py) ─────────────────────
 # Each successful Converse or InvokeModel call on a scoped Python client logs one `bedrock_usage` line
 # (docs/multi-workspace.md, "Cost per workspace"). This Lambda cannot
-# import shared/ (module docstring), so its one Converse call logs the same fields here, counted to UNATTRIBUTED (the
-# upload's workspace is not resolved in this Lambda). test/test_usage_lockstep.py pins the fields to the original.
+# import shared/ (module docstring), so its one Converse call logs the same fields here: a workspace's upload counted
+# to that workspace (8.00.00: its id matched by WORKSPACE_RAW_KEY_PATTERN and admitted by the project's claim before
+# any model call, as shared/ws_repo.py ``message_scope`` attributes a message), the deployment's to UNATTRIBUTED as
+# before. test/test_usage_lockstep.py pins the fields to the original.
 _USAGE_LINE = 'bedrock_usage'
 _USAGE_UNREADABLE = 'bedrock_usage_unreadable'
 _USAGE_FIELDS = ('workspace_id', 'model_id', 'operation', 'service_tier',
@@ -506,7 +508,14 @@ _USAGE_KEYS = ('inputTokens', 'outputTokens', 'cacheReadInputTokens', 'cacheWrit
 _UNATTRIBUTED = 'UNATTRIBUTED'
 
 
-def _usage_fields(model_id: str, response: object) -> dict[str, object] | None:
+def _counted_to(workspace: str | None) -> str:
+    """What one call is counted to: a well-formed workspace id, else UNATTRIBUTED (never another value)."""
+    if isinstance(workspace, str) and WORKSPACE_ID_PATTERN.fullmatch(workspace) is not None:
+        return workspace
+    return _UNATTRIBUTED
+
+
+def _usage_fields(model_id: str, response: object, workspace: str | None = None) -> dict[str, object] | None:
     """The line's fields for one Converse response (numbers and ids only), or None when its usage is unreadable."""
     usage = response.get('usage') if isinstance(response, dict) else None
     if not isinstance(usage, dict) or 'inputTokens' not in usage or 'outputTokens' not in usage:
@@ -516,14 +525,14 @@ def _usage_fields(model_id: str, response: object) -> dict[str, object] | None:
         return None
     tier = response.get('serviceTier') if isinstance(response, dict) else None
     tier_type = tier.get('type') if isinstance(tier, dict) else None
-    values = (_UNATTRIBUTED, model_id, 'Converse', tier_type if isinstance(tier_type, str) and tier_type else 'default',
-              *counts)
+    values = (_counted_to(workspace), model_id, 'Converse',
+              tier_type if isinstance(tier_type, str) and tier_type else 'default', *counts)
     return dict(zip(_USAGE_FIELDS, values, strict=True))
 
 
-def _log_usage(model_id: str, response: object) -> None:
+def _log_usage(model_id: str, response: object, workspace: str | None = None) -> None:
     """Never raises: an unreadable response logs the operation only."""
-    fields = _usage_fields(model_id, response)
+    fields = _usage_fields(model_id, response, workspace)
     if fields is None:
         logger.warning(_USAGE_UNREADABLE, extra={'operation': 'Converse', 'reason': 'usage is unreadable'})
     else:
@@ -1145,7 +1154,7 @@ def _extract_image(bucket: str, key: str, content_type: str, actual_size: int, *
         inferenceConfig={'maxTokens': MAX_DESCRIPTION_TOKENS},
     )
     try:
-        _log_usage(_invocation_model_id(model_id), response)
+        _log_usage(_invocation_model_id(model_id), response, workspace)
     except Exception as error:  # noqa: BLE001 - counting the call must never fail the extraction
         logger.warning(_USAGE_UNREADABLE, extra={'operation': 'Converse', 'reason': type(error).__name__})
     blocks = response.get('output', {}).get('message', {}).get('content', []) or []
