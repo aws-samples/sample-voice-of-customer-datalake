@@ -26,7 +26,7 @@ from agents_handler_fixtures import call as _call
 import agents_handler
 from engineering.board.test.table import TABLE, create_table
 from engineering.connectors import fine_grained, public_repos
-from engineering.connectors.connections import LOG_PREFIX, PARTITION, ROW_PREFIX
+from engineering.connectors.connections import LOG_PREFIX, ROW_PREFIX, partition
 from engineering.connectors.test.test_fine_grained import FakeGitHub, answer, repository
 from engineering.connectors.transport import Response
 from engineering.runtime.runs import RunCaps, RunStore
@@ -72,7 +72,7 @@ class Env:
 
     def anchor(self) -> None:
         """A connection made through the deployment's App: the installation a token connection reads with."""
-        self.agents.put_item(Item={'pk': PARTITION, 'sk': f'{ROW_PREFIX}billing', 'connection_id': 'billing',
+        self.agents.put_item(Item={'pk': partition(), 'sk': f'{ROW_PREFIX}billing', 'connection_id': 'billing',
                                    'host': 'github', 'repository': 'example-org/billing', 'default_branch': 'main',
                                    'credential_set': True, 'app_id': '123456', 'installation_id': '7890123',
                                    'credential_kind': 'app_reference', 'version': 1})
@@ -250,10 +250,10 @@ def test_a_replaced_token_reads_through_the_installation_github_was_connected_ag
     connect(lambda_context)
 
     def row() -> dict:
-        return env.agents.get_item(Key={'pk': PARTITION, 'sk': f'{ROW_PREFIX}lint-kit'})['Item']
+        return env.agents.get_item(Key={'pk': partition(), 'sk': f'{ROW_PREFIX}lint-kit'})['Item']
 
     assert row()['installation_id'] == '7890123'
-    env.agents.update_item(Key={'pk': PARTITION, 'sk': f'{ROW_PREFIX}billing'},
+    env.agents.update_item(Key={'pk': partition(), 'sk': f'{ROW_PREFIX}billing'},
                            UpdateExpression='SET installation_id = :new',
                            ExpressionAttributeValues={':new': '7890999'})   # (GitHub connected again)
     status, _ = _call(lambda_context, 'PUT', f'{CONNECTIONS}/lint-kit/token',

@@ -30,7 +30,7 @@ def test_the_agents_apis_prd_check_still_names_the_prd():
     with patch.object(agents_handler, 'get_projects_table', return_value=_failing_table()), \
             patch.object(gate_reads.logger, 'exception') as logged, \
             pytest.raises(ServiceError, match=r'^Could not check the PRD\. Please retry\.$'):
-        agents_handler._require_deployment_prd({'project_id': 'proj_1'})
+        agents_handler._require_prd_project({'project_id': 'proj_1'})
     logged.assert_called_once_with('Project read failed')
 
 

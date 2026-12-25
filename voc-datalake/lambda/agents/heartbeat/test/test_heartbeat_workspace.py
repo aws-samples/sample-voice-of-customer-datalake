@@ -18,7 +18,7 @@ import pytest
 from botocore.exceptions import ClientError
 
 from agents.heartbeat import handler as hb
-from shared import agent_runs_scope, agents_on
+from shared import agent_runs_scope, agents_on, engineering_scope
 from shared import agents_store as store
 from shared.exceptions import ServiceError
 from shared.feedback_types import FEEDBACK_TYPE_KEY
@@ -49,7 +49,8 @@ def _tick_env(*, scope_set: bool = True, member: bool = True,
             patch.object(hb, 'get_dynamodb_resource', return_value=env.resource), \
             patch.object(hb, 'is_current_member', return_value=member) as membership, \
             patch.object(hb, 'is_live_workspace', side_effect=lambda ws, _error: ws not in not_active), \
-            patch.object(agent_runs_scope, 'ENGINEERING_SCOPE', WS if scope_set else 'default'):
+            patch.object(agent_runs_scope, 'ENGINEERING_SCOPE', WS if scope_set else 'default'), \
+            patch.object(engineering_scope, 'ENGINEERING_SCOPE', WS if scope_set else 'default'):
         env.aggregates.put_item(Item={**settings_key(WS, 'categories'), 'categories': CATEGORIES})
         yield env, membership
 
@@ -288,19 +289,24 @@ class TestTheRegistrysWalk:
                 _review(env, name, at=NOW - timedelta(minutes=5), workspace=OTHER_SCOPE)
             assert hb.run_heartbeat(_context(), now=NOW)['started'] == 0
 
-    def test_a_stray_engineering_agent_in_a_workspace_is_skipped_named_and_never_readied(self):
-        """(7.618.00) An engineering agent met in a workspace that is not the engineering scope's (the API refuses one
-        there; a stray copy) is skipped with its reason on its own row there, never readied or run."""
-        with _tick_env(scope_set=False) as (env, _membership), patch.object(hb.engineering, 'ready') as readied:
+    def test_a_workspaces_engineering_agent_is_readied_in_that_workspaces_own_scope(self):
+        """(8.00.00, W4) An engineering agent of a workspace that is not the deployment's engineering scope is readied
+        in its own workspace's engineering scope (its run's keys are that workspace's), never skipped or the
+        deployment's."""
+        seen: list[str] = []
+
+        def ready(_table, _agent):
+            seen.append(engineering_scope.current_scope())
+
+        with _tick_env(scope_set=False) as (env, _membership), patch.object(hb.engineering, 'ready',
+                                                                            side_effect=ready):
             agent = _agent(env, SCOPE)
             store.set_agent_attributes(env.agents, agent['agent_id'], {'engineering': {'feedback_type': 'bug'}},
                                        workspace=SCOPE)
-            assert hb.run_heartbeat(_context(), now=NOW)['outcomes'] == {hb.ENGINEERING_NOT_IN_WORKSPACE: 1}
+            outcomes = hb.run_heartbeat(_context(), now=NOW)['outcomes']
             stored = store.get_agent(env.agents, agent['agent_id'], workspace=SCOPE)
-            assert stored is not None
-            assert stored['last_skip_reason'] == hb.ENGINEERING_NOT_IN_WORKSPACE
-            readied.assert_not_called()
-            env.sfn.start_execution.assert_not_called()
+        assert (outcomes, seen, stored is not None and stored['last_skip_reason'],
+                engineering_scope.current_scope()) == ({'not_set_up': 1}, [WS], 'not_set_up', 'default')
 
     def test_a_workspace_not_in_the_registry_is_never_read(self):
         """The walk is the registry's, never a scan: an agent written on without its row is not reached."""
@@ -538,7 +544,8 @@ class TestTheReadsInAScope:
 
     @pytest.mark.parametrize('scope_set', [True, False])
     def test_runs_workspace_is_the_one_workspace_once_set(self, scope_set):
-        with patch.object(agent_runs_scope, 'ENGINEERING_SCOPE', WS if scope_set else 'default'):
+        with patch.object(agent_runs_scope, 'ENGINEERING_SCOPE', WS if scope_set else 'default'), \
+            patch.object(engineering_scope, 'ENGINEERING_SCOPE', WS if scope_set else 'default'):
             assert agent_runs_scope.runs_workspace() == (SCOPE if scope_set else None)
 
 

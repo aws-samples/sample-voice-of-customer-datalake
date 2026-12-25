@@ -21,7 +21,6 @@ from moto_helpers import sorted_rows
 from engineering.settings import read_hard_cap, save_hard_cap
 from shared import project_request_scope, request_workspace
 from shared.agents_engineering_setup_routes import read_setup
-from shared.engineering_workspace import NOT_MOVED_CODE
 from shared.test.agents_fixtures import AgentsEnv
 from shared.workspace import NOT_FOUND, MembershipCache
 from shared.ws_repo import WorkspaceScope, agent_registry_pk, engineering_settings_pk
@@ -158,21 +157,57 @@ NOT_MOVED_ROUTES = [('GET', '/agents/engineering/spend'), ('GET', '/agents/engin
 
 
 @pytest.mark.parametrize(('method', 'path'), NOT_MOVED_ROUTES, ids=[f'{m} {p}' for m, p in NOT_MOVED_ROUTES])
-def test_a_route_not_moved_yet_answers_409_inside_a_workspace_before_it_runs(env: AgentsEnv, lambda_context: Any,
-                                                                             method: str, path: str) -> None:
-    """A member of the workspace named gets the 409, and nothing is written (Wendy, A's admin; Bea in B)."""
+def test_every_engineering_route_runs_inside_a_workspace_for_its_admins(env: AgentsEnv, lambda_context: Any,
+                                                                        method: str, path: str) -> None:
+    """(8.00.00, W4) Every engineering route works in every workspace: never the 409 of before; A's admin in A and
+    B's in B reach the route itself, and nothing is written in the deployment's rows."""
     for claims, ws in ((WENDY, WS_A), (BEA, WS_B)):
         status, answer = call(lambda_context, method, path, claims=claims, headers={'X-Workspace-Id': ws}, body={})
-        assert (status, answer.get('code')) == (409, NOT_MOVED_CODE), (claims['sub'], answer)
-    assert _rows(env) == []
+        assert status != 409, (claims['sub'], answer)
+    assert all(row['pk'].startswith('WS#') for row in _rows(env))
+
+
+def _connection(env: AgentsEnv, ws: str | None, connection_id: str) -> None:
+    """A stored connection, written in ``ws``'s engineering scope (None: the deployment's)."""
+    from engineering.connectors.connections import ROW_PREFIX, partition
+    from shared.engineering_scope import scope_of, use_scope
+    with use_scope(scope_of(ws)):
+        env.agents.put_item(Item={'pk': partition(), 'sk': f'{ROW_PREFIX}{connection_id}',
+                                  'connection_id': connection_id, 'host': 'github',
+                                  'repository': f'example-air/{connection_id}', 'default_branch': 'main',
+                                  'credential_set': True, 'version': 1})
+
+
+def test_two_workspaces_engineering_connections_never_mix(env: AgentsEnv, lambda_context: Any) -> None:
+    """A's connection is listed in A alone, B's in B alone, the deployment's without a header alone."""
+    _connection(env, WS_A, 'refunds')
+    _connection(env, WS_B, 'billing')
+    _connection(env, None, 'checkout')
+
+    def listed(claims: dict, ws: str | None) -> list[str]:
+        headers = {} if ws is None else {'X-Workspace-Id': ws}
+        status, answer = call(lambda_context, 'GET', '/agents/engineering/connections', claims=claims,
+                              headers=headers)
+        assert status == 200, answer
+        return [row['connection_id'] for row in answer['connections']]
+
+    assert (listed(WENDY, WS_A), listed(BEA, WS_B), listed(ADMIN, None)) == (['refunds'], ['billing'], ['checkout'])
+
+
+def test_an_editor_of_the_workspace_is_refused_its_engineering_routes(env: AgentsEnv, lambda_context: Any) -> None:
+    env.add_member(WS_A, 'sub-eddy', role='editor')
+    eddy = {'sub': 'sub-eddy', 'cognito:username': 'eddy', 'cognito:groups': 'users'}
+    status, _answer = call(lambda_context, 'GET', '/agents/engineering/connections', claims=eddy,
+                           headers={'X-Workspace-Id': WS_A})
+    assert status == 403
 
 
 @pytest.mark.parametrize(('method', 'path'), NOT_MOVED_ROUTES, ids=[f'{m} {p}' for m, p in NOT_MOVED_ROUTES])
-def test_a_route_not_moved_yet_resolves_the_workspace_before_its_409(env: AgentsEnv, lambda_context: Any,
+def test_a_workspace_the_caller_may_not_enter_is_the_one_404(env: AgentsEnv, lambda_context: Any,
                                                                      method: str, path: str) -> None:
     """Naming a workspace the caller is not in (B, for A's admin, and one that exists nowhere; and A for someone in
-    the deployment's admins group who is in no workspace) answers the one 404, the same body each time, not the 409:
-    the middleware resolves before it refuses, as every switched route does. Nothing is written."""
+    the deployment's admins group who is in no workspace) answers the one 404, the same body each time: the
+    middleware resolves before the route runs, as every switched route does. Nothing is written."""
     answers = [call(lambda_context, method, path, claims=claims, headers={'X-Workspace-Id': ws}, body={})
                for claims, ws in ((WENDY, WS_B), (WENDY, WS_UNKNOWN), (ADMIN, WS_A))]
     assert answers == [(404, {'success': False, 'error': NOT_FOUND})] * 3, answers
@@ -180,7 +215,7 @@ def test_a_route_not_moved_yet_resolves_the_workspace_before_its_409(env: Agents
 
 
 @pytest.mark.usefixtures('env')
-def test_a_route_not_moved_yet_is_the_deployments_without_the_header_or_with_the_seam_off(
+def test_an_engineering_route_is_the_deployments_without_the_header_or_with_the_seam_off(
         lambda_context: Any, monkeypatch: pytest.MonkeyPatch) -> None:
     assert call(lambda_context, 'GET', '/agents/engineering/settings/x', claims=ADMIN)[0] == 404
     assert call(lambda_context, 'GET', '/workflows/templates', claims=ADMIN)[0] == 200

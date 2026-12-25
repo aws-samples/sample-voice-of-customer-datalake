@@ -50,9 +50,11 @@ from agents.heartbeat import engineering, issues
 from shared import agents_on, workflow_schema
 from shared import agents_store as store
 from shared import engineering_agent_runs as eng_runs
-from shared.agent_runs_scope import runs_in_scope, runs_workspace
+from shared.agent_runs_scope import runs_workspace
 from shared.api import get_raw_categories_config
 from shared.aws import get_dynamodb_resource
+from shared.engineering_runs_scope import engineering_runs_in_scope
+from shared.engineering_scope import scope_of, use_scope
 from shared.exceptions import ApiError
 from shared.feedback_types import FEEDBACK_TYPE_KEY
 from shared.indexes import FEEDBACK_BY_DATE_INDEX
@@ -488,9 +490,10 @@ ENGINEERING_IN_DEFAULT: Final = 'engineering_in_default'
 
 
 def _engineering_agents_here(workspace: WorkspaceScope | None) -> bool:
-    """Whether the pass's scope is the engineering agents' (``runs_workspace``: None before the step 7 deploy,
-    default's after)."""
-    return runs_in_scope(workspace.ws if workspace is not None else None)
+    """Whether the pass's scope is the current engineering scope (8.00.00, W4: ``_tick_scope`` entered the pass's
+    own, so a workspace's pass always is; the deployment's pass is not once the migration moved its engineering
+    agents into default)."""
+    return engineering_runs_in_scope(workspace.ws if workspace is not None else None)
 
 
 def _engineering_elsewhere(table: Any, agent: Mapping[str, Any], workspace: WorkspaceScope | None) -> str | None:
@@ -570,8 +573,8 @@ def _owner_left(agent: Mapping[str, Any], workspace: WorkspaceScope | None) -> s
 #: (7.467.01) The skip of an agent that is on with no owner to run as (an erasure of its owner raced its turn-off, or an
 #: agent older than owners): the administrator who turns it on again owns it (api/agents_handler.py).
 NO_OWNER: Final = 'no_owner'
-#: (3g3-r2d) The skip of an engineering agent found in the run scope's workspace (the API refuses one there; a stray
-#: copy is skipped, named, never run on the deployment's keys).
+#: (3g3-r2d) The skip of an engineering agent found in a pass outside the current engineering scope (since 8.00.00 a
+#: workspace's pass is always in its own scope, so only a stray row would meet it: skipped, named, never run).
 ENGINEERING_NOT_IN_WORKSPACE: Final = 'engineering_not_in_workspace'
 
 
@@ -738,6 +741,14 @@ MOVED_TO_DEFAULT: Final = 'moved_to_default'
 
 def _tick_scope(table: Any, context: Any, now: datetime, workspace: WorkspaceScope | None,
                 outcomes: dict[str, int], *, moved: bool) -> ScopePass:
+    """``_tick_in_scope`` inside the pass's own engineering scope (8.00.00, W4: shared/engineering_scope.py
+    ``use_scope``): a workspace's engineering agents start and heal their runs on that workspace's keys."""
+    with use_scope(scope_of(workspace.ws if workspace is not None else None)):
+        return _tick_in_scope(table, context, now, workspace, outcomes, moved=moved)
+
+
+def _tick_in_scope(table: Any, context: Any, now: datetime, workspace: WorkspaceScope | None,
+                   outcomes: dict[str, int], *, moved: bool) -> ScopePass:
     """One scope's pass of the tick: its agents (one listing Query), its categories, each eligible agent's tick in
     it; how many of its agents are on (``_eligible``: the registry's walk drops a workspace with none), and whether the
     tick ran out of time inside it (the registry's walk starts the next tick there). ``moved``: the engineering scope is default's workspace, so the deployment's pass wakes none of its agents:

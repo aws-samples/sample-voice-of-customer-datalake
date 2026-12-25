@@ -87,7 +87,6 @@ from botocore.exceptions import BotoCoreError, ClientError
 from shared import agents_store as store
 from shared import engineering_kiro_key as kiro_key
 from shared import engineering_templates, flow_expand
-from shared.agent_runs_scope import runs_workspace
 from shared.agents_gate import FAILED_WORKSPACE, require_agents_admin
 from shared.agents_store import require_agents_table as _agents_table
 from shared.engineering_agent_runs import CONNECTION_ROW_PREFIX, connections_partition, revision_reader
@@ -95,6 +94,7 @@ from shared.engineering_agents import ENGINEERING_TABLE_ENV, engineering_agents_
 from shared.engineering_agents import engineering_client_and_table as _engineering_client
 from shared.engineering_agents import require_engineering_on as _engineering_on
 from shared.engineering_gate import require_engineering_admin
+from shared.engineering_runs_scope import engineering_runs_workspace
 from shared.exceptions import (
     ConflictError,
     NotFoundError,
@@ -520,7 +520,7 @@ def get_expanded_workflow(workflow_id: str):
     expanded, 400 for an agents workflow."""
     require_engineering_admin(app.current_event.raw_event)
     table = _agents_table()
-    workflow = (store.get_workflow(table, workflow_id, workspace=runs_workspace())   # (the engineering agents' scope)
+    workflow = (store.get_workflow(table, workflow_id, workspace=engineering_runs_workspace())   # (the engineering agents' scope)
                 if store.is_workflow_id(workflow_id) else None)
     if workflow is None:
         raise NotFoundError('Workflow not found')
@@ -528,7 +528,7 @@ def get_expanded_workflow(workflow_id: str):
     if raw is not None and not (_DIGITS.fullmatch(raw) and int(raw) >= 1):
         raise ValidationError(f'revision is a whole number from 1 to {store.MAX_REVISION}')
     revision = int(raw) if raw is not None else int(store.plain(workflow.get('revision')) or 1)
-    found = store.get_revision(table, workflow_id, revision, workspace=runs_workspace())
+    found = store.get_revision(table, workflow_id, revision, workspace=engineering_runs_workspace())
     if found is None:
         raise NotFoundError('Workflow revision not found')
     definition = found.get('definition') or {}

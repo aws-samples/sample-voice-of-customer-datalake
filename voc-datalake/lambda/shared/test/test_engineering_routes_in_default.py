@@ -2,8 +2,9 @@
 the route split): while the engineering scope is the literal ``default``, an engineering route is moved even with a
 header (409 ``moved_into_default``), as before; once the step 7 deploy makes the scope default's id, a request with
 that id's header acts there (shared/api.py's freeze middleware and shared/engineering_workspace.py
-``refuse_engineering_not_moved`` both let it through), and one naming no workspace or another keeps its 409, its
-sentence pointing to default. Under the freeze every one is refused, as every write of default's."""
+``engineering_scope_middleware`` enters its scope), and one naming no workspace keeps its 409, its sentence pointing
+to default. Since 8.00.00 (W4) the middleware enters any workspace's own engineering scope. Under the freeze every
+one is refused, as every write of default's."""
 from __future__ import annotations
 
 import json
@@ -17,15 +18,14 @@ from shared import (
     agent_runs_scope,
     deployment_freeze,
     deployment_freeze_routes,
-    engineering_workspace,
     project_request_scope,
 )
 from shared.api import create_api_resolver
-from shared.exceptions import ConflictError
 from shared.test import freeze_fixtures
 from shared.test.test_api_freeze import _event
 from shared.test.test_api_mutation import ORIGIN
-from shared.test.test_engineering_workspace import _passes
+from shared.test.test_engineering_workspace import _scope_seen
+from shared.workspace import WorkspaceContext
 from shared.ws_repo import WorkspaceScope
 
 DEFAULT = 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8'
@@ -62,7 +62,10 @@ def resolved(monkeypatch: pytest.MonkeyPatch) -> list[str | None]:
         del fresh
         named = deployment_freeze.named_workspace(event)
         asked.append(named)
-        return project_request_scope.ProjectScope(workspace=WorkspaceScope(str(named)), membership=None)
+        context = WorkspaceContext(ws=str(named), role='admin', name='W', slug='w', platform_admin=False,
+                                   member_role='admin')
+        return project_request_scope.ProjectScope(workspace=WorkspaceScope(str(named)), membership=None,
+                                                  context=context)
 
     monkeypatch.setattr(project_request_scope, 'project_scope', project_scope)
     return asked
@@ -106,17 +109,13 @@ class TestOnceTheScopeIsDefaultsId:
         assert (status, body['code'], body['error']) == (
             409, 'moved_into_default', deployment_freeze_routes.REQUESTS_MOVED_MESSAGE)
 
-    def test_the_seam_lets_the_scopes_own_header_through_and_refuses_another(self, monkeypatch, resolved):
-        """The scope's own header goes on, nothing resolved here (the gate resolves it); another is resolved first,
-        then refused (the caller may enter it: the 409, not the 404)."""
+    def test_the_middleware_enters_defaults_scope_and_anothers_alike(self, monkeypatch, resolved):
+        """(8.00.00, W4) Default's header and another workspace's are each resolved and run in their own engineering
+        scope: every workspace has its own engineering agents."""
         monkeypatch.setenv('ENGINEERING_AGENTS', 'on')
         monkeypatch.setattr(project_request_scope, 'RESOLVE', True)
-        assert _passes('POST', '/agents/engineering/runs', DEFAULT)
-        assert _passes('GET', '/agents/engineering/spend', f' {DEFAULT} ')  # trimmed, as the freeze reads it
-        assert resolved == []
-        with pytest.raises(ConflictError) as refused:
-            _passes('POST', '/agents/engineering/runs', OTHER)
-        assert (refused.value.code, resolved) == (engineering_workspace.NOT_MOVED_CODE, [OTHER])
+        assert (_scope_seen('POST', '/agents/engineering/runs', DEFAULT),
+                _scope_seen('POST', '/agents/engineering/runs', OTHER), resolved) == (DEFAULT, OTHER, [DEFAULT, OTHER])
 
 
 class TestWhileTheScopeIsTheLiteralDefault:
@@ -126,14 +125,12 @@ class TestWhileTheScopeIsTheLiteralDefault:
         assert (status, body['code'], body['error'], resolver.ran) == (
             409, 'moved_into_default', deployment_freeze_routes.ENGINEERING_MOVED_MESSAGE, [])
 
-    def test_the_seam_refuses_every_workspaces_header(self, monkeypatch, resolved):
-        """No engineering scope of a workspace yet: default's header too is resolved first, then refused."""
+    def test_the_middleware_enters_every_workspaces_own_scope(self, monkeypatch, resolved):
+        """(8.00.00, W4) Before any cut-over too, a workspace's header runs in that workspace's engineering scope."""
         monkeypatch.setenv('ENGINEERING_AGENTS', 'on')
         monkeypatch.setattr(project_request_scope, 'RESOLVE', True)
         assert deployment_freeze_routes.engineering_workspace() is None
-        with pytest.raises(ConflictError) as refused:
-            _passes('POST', '/agents/engineering/runs', DEFAULT)
-        assert (refused.value.code, resolved) == (engineering_workspace.NOT_MOVED_CODE, [DEFAULT])
+        assert (_scope_seen('POST', '/agents/engineering/runs', DEFAULT), resolved) == (DEFAULT, [DEFAULT])
 
 
 def test_the_engineering_routes_are_every_moved_even_one_of_their_group():

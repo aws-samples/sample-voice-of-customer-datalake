@@ -83,25 +83,21 @@ ROUTES_RESOLVER_MIDDLEWARE = 'middleware'
 #: each flag off (test_cross_workspace_routes.py ``test_every_seam_the_scan_skips_is_off``); the flip removes the entry.
 SEAMS_OFF: dict[FunctionKey, str] = {('shared.project_request_scope', 'project_scope'): 'RESOLVE'}
 #: Helpers whose resolve is reached only once a deployment setting no native deployment has is set, each with that
-#: setting: not followed, so their routes keep the tables' places. shared/engineering_gate.py
-#: ``require_engineering_admin`` (3g3-c slice 3): it resolves the header (``engineering_scope``) only once the
-#: engineering scope is a workspace's id (``-c engineeringWorkspace``, M3's step 7 on a migrated deployment), to check
-#: the request names that workspace; before then, and in every native deployment, the middleware refuses every header
-#: first. Pinned by test_cross_workspace_routes.py ``test_a_scoped_only_helper_resolves_only_once_its_scope_is_set``.
+#: setting, or only for some of the routes they reach: not followed, so their routes keep the tables' places. Since
+#: 8.00.00 (W4) the agents API's engineering middleware (it never resolves for the assistant plans' routes; the
+#: engineering gate, shared/engineering_gate.py ``require_engineering_admin``, resolves in every workspace and is
+#: followed). Pinned by test_cross_workspace_routes.py ``test_a_scoped_only_helper_resolves_only_once_its_scope_is_set``.
 SCOPED_ONLY: dict[FunctionKey, str] = {
-    ('shared.engineering_gate', 'require_engineering_admin'):
-        'resolves only once the engineering scope is a workspace id (-c engineeringWorkspace, M3 step 7)',
+    ('shared.engineering_workspace', 'request_engineering_workspace'):
+        "resolves for every agents API route but the assistant plans' (the rest counted through their own resolve)",
 }
 #: Helpers that resolve a request's workspace only to REFUSE it, and grant no scope (each returns None or raises):
 #: the routes that call one act on the deployment either way, so they stay where they are (pending, or the
 #: deployment's). shared/project_request_scope.py ``refuse_deployment_write_in_workspace``: before the flip, a
 #: deployment write from a workspace other than default is refused (7.240.00). Pinned by test_cross_workspace_routes.py
-#: ``test_a_refusal_only_helper_is_not_followed_and_grants_no_scope``. shared/engineering_workspace.py
-#: ``refuse_if_not_moved``: with the seam on, an engineering route not per workspace yet resolves the workspace a
-#: request names only to answer its 409 (or the one 404), never acting in it (item 1's S3).
+#: ``test_a_refusal_only_helper_is_not_followed_and_grants_no_scope``.
 REFUSALS_ONLY: dict[FunctionKey, str] = {
     ('shared.project_request_scope', 'refuse_deployment_write_in_workspace'): 'refuses, never acts in a workspace',
-    ('shared.engineering_workspace', 'refuse_if_not_moved'): 'resolves only to refuse, never acts in a workspace',
 }
 
 
