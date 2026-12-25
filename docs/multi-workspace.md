@@ -721,8 +721,8 @@ ones by hand.
 stops at `TIME_RESERVE_MS` with a cursor (`AGENTS_ON` / `CURSOR`) and warns past 10,000 rows
 (`AgentHeartbeatRegistryOverCap`).
 
-**Known gaps** (open labels in the index are gaps too): an image upload is refused in a workspace, and a scanned PDF's
-description and the extract use the deployment's model pick (decision 6); a workspace's category scope reads the
+**Known gaps** (open labels in the index are gaps too): a scanned PDF's description and the extract use the
+deployment's model pick (decision 6; a workspace's image upload is described with its own picks since 8.00.00); a workspace's category scope reads the
 person's deployment access row and the Cognito `admins` shortcut; the member picker lists only the directory's first
 page per search; the guard misses instance calls, re-exports, `getattr`/`importlib`, rebound names, scopes under other
 names (`store.workspace`, `scope=`) and defaulting wrappers outside `GUARDED`, which need a store scope test; for the

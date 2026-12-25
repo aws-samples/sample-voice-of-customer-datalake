@@ -207,11 +207,9 @@ PRODUCT_DOC_STATUSES = ('pending', 'extracting', 'ready', 'failed')
 EXTRACTION_STALL_SECONDS = 300
 STALLABLE_STATUSES = ('pending', 'extracting')
 
-# An image uploaded in a workspace is refused here, before its record is written (3h-S3b, 7.106.00): its description
-# reads the model picks (SETTINGS#model), which are not the workspace's yet (3f), and the S3 extractor would only mark
-# it failed with this same text (product_doc_extractor/handler.py WORKSPACE_IMAGE_MESSAGE, the stdlib-only Lambda's
-# own copy; lambda/api/test/test_product_routes_workspace.py holds the two together). Lifted when the picks move.
-WORKSPACE_IMAGE_MESSAGE = "Images can't be described in a workspace yet. Upload the design as a .md or .txt file."
+# An image uploaded in a workspace is taken as in the deployment (8.00.00): its key is under ``ws/{ws}/``, and the S3
+# extractor describes it with the workspace's own model picks (shared/model_picks.py; product_doc_extractor/handler.py
+# reads ``WS#{ws}#SETTINGS#model`` for a workspace's upload).
 
 # ── Prompt-injection fence for uploaded-document text ────────────────────────
 # The extraction prompt asks the model to reproduce every visible label VERBATIM,
@@ -581,7 +579,7 @@ def create_upload_url(project_id: str, body: dict, *, actor: Mapping[str, str] |
     product_docs/source/, which the frontend then announces (POST …/{doc}/uploaded) for the
     assist twin to read. ``actor`` (shared/delete_audit.py ``actor_from_event``) is recorded
     as the source's ``created_by``. In ``workspace`` (None: the deployment) the record is the workspace's and its key
-    takes ``ws/{ws}/``; an image is refused there (400 ``image_in_workspace``, ``WORKSPACE_IMAGE_MESSAGE``).
+    takes ``ws/{ws}/``, an image's too (described with the workspace's model picks).
     """
     if not projects_table:
         raise ConfigurationError('Projects table not configured')
@@ -603,9 +601,6 @@ def create_upload_url(project_id: str, body: dict, *, actor: Mapping[str, str] |
         raise ValidationError(
             f'Unsupported file type. Accepted: {_ACCEPTED_EXTENSIONS_LABEL}.'
         )
-
-    if workspace is not None and content_type in IMAGE_CONTENT_TYPES:
-        raise ValidationError(WORKSPACE_IMAGE_MESSAGE, code='image_in_workspace')
 
     max_bytes, kind = _type_cap(content_type)
     # `_declared_size` answers None or a size of at least 1 byte, so the lower

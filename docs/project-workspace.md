@@ -126,7 +126,7 @@ and by the read and extract counters below, never by how many sources there are:
 
 - **files**: PDF, Word (`.docx`) and PowerPoint (`.pptx`) up to 25 MB, Markdown and text up to 10 MB, and PNG, JPEG,
   GIF and WebP images up to 3.75 MB (downscaled in the browser first), by drop, pick or paste. Inside a workspace an
-  image is refused (400 `image_in_workspace`): upload the design as a `.md` or `.txt` file there. A PDF, DOCX or PPTX
+  image is kept under the workspace's own prefix and described with its model picks (8.00.00). A PDF, DOCX or PPTX
   declares its SHA-256 at `POST …/product-docs/upload-url` (required: 400 `sha256_required` without it), which is
   signed into the presigned PUT as its checksum (`x-amz-checksum-sha256`), so S3 refuses any other body, and its
   reading checks it again (a record that declares none is not read: it fails as not the file announced);
