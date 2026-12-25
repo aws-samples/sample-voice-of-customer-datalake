@@ -70,8 +70,9 @@ describe('the token function (VocProcessingStack)', () => {
   it('holds its log writes, the Apps\' keys and their decrypt through SSM for them alone, and nothing else', () => {
     const on = template('on');
     const statements = functionStatements(on, tokensId(on));
+    // (8.00.00: one GetItem, an App's `removed` mark in voc-agents, engineering-run-scopes.test.ts)
     expect(statements.flatMap((statement) => [statement.Action].flat()).sort(byCodeUnit)).toStrictEqual([
-      'kms:Decrypt', 'logs:CreateLogStream', 'logs:PutLogEvents', 'ssm:GetParameter']);
+      'dynamodb:GetItem', 'kms:Decrypt', 'logs:CreateLogStream', 'logs:PutLogEvents', 'ssm:GetParameter']);
     expect(statements.find((statement) => statement.Action === 'ssm:GetParameter')).toMatchObject({ Resource: KEYS });
     expect(statements.find((statement) => statement.Action === 'kms:Decrypt')).toMatchObject({
       Condition: {

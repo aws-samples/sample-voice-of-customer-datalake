@@ -172,7 +172,7 @@ describe('with -c engineeringAgents=true', { timeout: SYNTH_TIMEOUT_MS }, () => 
       })).flatMap((policy) => policy.Properties?.PolicyDocument?.Statement ?? []));
     expect(statements.map((statement) => statement.Sid ?? [statement.Action].flat().join()).sort((a, b) => a.localeCompare(b, 'en')))
       .toStrictEqual(['HandTheLaunchOn', 'KiroListingReads', 'kms:Decrypt,kms:GenerateDataKey', 'RestartReadsTheParent',
-        'StartBrokerHead', 'StartBrokerHeadThroughUrl', 'StartFlowMonthTotal', 'StartHardCapSetting',
+        'RunScopeRows', 'StartBrokerHead', 'StartBrokerHeadThroughUrl', 'StartFlowMonthTotal', 'StartHardCapSetting',
         'StartReadsTheModelCheck', 'StartRunRows', 'StopRunReads', 'SwitchTheSupervisorOn']);
     // (7.616.00) the Kiro listing's rows, read only, at a start where a judgement seat on Kiro takes Fable
     expect(statements.find((statement) => statement.Sid === 'KiroListingReads')).toMatchObject({
@@ -442,10 +442,11 @@ describe('with -c engineeringAgents=true', { timeout: SYNTH_TIMEOUT_MS }, () => 
               'dynamodb:Query'],
             Condition: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['WS#*#RUN#*', 'WS#*#RUNS'] } },
           }),
-          // Its one delete: an ended run's registry row, never a run's own rows.
+          // Its one delete: an ended run's registry row and (8.00.00) its row in the registry of the scopes with
+          // active runs, never a run's own rows.
           Match.objectLike({
             Action: 'dynamodb:DeleteItem',
-            Condition: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['WS#*#RUNS'] } },
+            Condition: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['WS#*#RUNS', 'RUN_SCOPES'] } },
           }),
         ]),
       }),

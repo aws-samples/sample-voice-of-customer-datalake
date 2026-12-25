@@ -30,6 +30,7 @@ import type { Construct } from 'constructs';
 import { ENGINEERING_START_FUNCTION_BASE_NAME } from '../utils/function-names';
 import { createWorkerFunction, grantInvokeByName, workerRole } from '../utils/worker-lambda';
 import { engineeringKeysOf } from './core-buckets';
+import { grantRunScopeStart } from './engineering-run-scopes';
 import { HARD_CAP_PARTITION, grantKiroListingReads, viaServices } from './engineering-runtime-grants';
 
 /** `-c engineeringRunCapUsd` and `-c engineeringRunTokenCap`: every run's cost and token caps (TENETS.md tenet 7). */
@@ -122,6 +123,9 @@ function startRole(scope: Construct, props: StartProps): iam.Role {
     resources: [props.engineeringTable.tableArn],
     conditions: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': startPartitions(engineeringKeysOf(role, (keys) => keys.runlistPartitions)) } },
   }));
+  // (8.00.00) The run's routing row and its row in the registry of the scopes with active runs, in the same
+  // transaction (engineering-run-scopes.ts).
+  grantRunScopeStart(role, props.engineeringTable);
   // A Resume or Restart of an ended run (7.51.00, restart_run): its parent's partition read (the flow's plan: its tasks
   // and step rows), so the child inherits the steps the parent had done. Reads only, the runs' partitions only.
   role.addToPrincipalPolicy(keyedRead('RestartReadsTheParent', 'dynamodb:Query', props.engineeringTable, RUN_PARTITIONS));

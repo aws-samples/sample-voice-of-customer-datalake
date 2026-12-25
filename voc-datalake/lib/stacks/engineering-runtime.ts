@@ -69,6 +69,7 @@ import { grantCrossRunLearn } from './engineering-cross-run';
 import { grantReactions } from './engineering-reactions';
 import { acknowledgeNag, resourceFinding } from '../utils/nag-ack';
 import { createEngineeringStart } from './engineering-start';
+import { RUN_SCOPES_PARTITION, grantRunScopeRuntime } from './engineering-run-scopes';
 import { addFablePrice } from './engineering-fable-price';
 import { addFableRetention } from './engineering-fable-retention';
 import { wireKiroHarness } from './engineering-kiro';
@@ -493,11 +494,15 @@ class EngineeringRuntime extends Construct {
     // A flow's month total, its budget alerts' own partition and the hard cap's row (SpendTotals, BudgetAlerts,
     // HardCapSetting).
     grantBudgetWork(role, engineeringTable, props.agentsTable);
-    // Its one delete: an ended run's row in the registry of active runs; never a run's own rows.
+    // (8.00.00) The runs' routing rows and the registry of the scopes with active runs (engineering-run-scopes.ts):
+    // a start's puts, the tick's Query of the registry, a run's scope read by its id.
+    grantRunScopeRuntime(role, engineeringTable);
+    // Its one delete: an ended run's row in the registry of active runs and (8.00.00) in the registry of the scopes
+    // with active runs, at its release; never a run's own rows.
     role.addToPrincipalPolicy(new iam.PolicyStatement({
       actions: ['dynamodb:DeleteItem'],
       resources: [engineeringTable.tableArn],
-      conditions: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [RUN_REGISTRY] } },
+      conditions: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [RUN_REGISTRY, RUN_SCOPES_PARTITION] } },
     }));
     // The agents' checkpoints, to pick the one a continuation restores from: read only.
     const checkpoints = this.grantCheckpointReads(role, workspaceBucket);

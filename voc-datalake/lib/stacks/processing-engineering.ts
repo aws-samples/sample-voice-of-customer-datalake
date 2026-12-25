@@ -56,6 +56,7 @@ export function addProcessingEngineering(scope: Construct, props: ProcessingEngi
     });
     createEngineeringAppTokens(scope, {
       uniqueName, layer, signingLayer: broker.signingLayer, kmsKey, deploymentPrefix: props.deploymentPrefix,
+      agentsTable: props.agentsTable,
     });
     // The GitHub Issues source's settings for the connections (7.50.02, engineering-issues-config.ts), with that plugin.
     if (issuesConfigDeployed(scope, props.enabledSources)) {

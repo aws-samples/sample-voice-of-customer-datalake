@@ -10,12 +10,15 @@
  *
  * Its own role holds exactly `ssm:GetParameter` on the deployment's GitHub Apps' keys (`/[<prefix>-]voc/engineering/
  * _github-app/<app id>/key`) and `kms:Decrypt` on the stack's key through SSM for those parameters alone (the
- * `PARAMETER_ARN` context, as `grantConnectionCredentials`): no connection's parameter, no webhook secret, no table, no
- * bucket, no function URL, no resource policy. The Agents API's role and the github_issues ingestor's invoke it by name
+ * `PARAMETER_ARN` context, as `grantConnectionCredentials`): no connection's parameter, no webhook secret, no bucket,
+ * no function URL, no resource policy; and (8.00.00, `ENGINEERING_CONNECTIONS_TABLE`) GetItem of a GitHub App's row in
+ * voc-agents, its `removed` mark alone, in the deployment's and every workspace's connections
+ * (engineering-run-scopes.ts `grantAppRemovedReads`): a removed App signs no issues token, for any workspace. The Agents API's role and the github_issues ingestor's invoke it by name
  * (VocApiStack and VocIngestionStack: the ingestion stack deploys first). Pay per use: no fixed cost.
  */
 import * as cdk from 'aws-cdk-lib';
 import * as iam from 'aws-cdk-lib/aws-iam';
+import type * as dynamodb from 'aws-cdk-lib/aws-dynamodb';
 import type * as kms from 'aws-cdk-lib/aws-kms';
 import type * as lambda from 'aws-cdk-lib/aws-lambda';
 import type { Construct } from 'constructs';
@@ -25,6 +28,7 @@ import { acknowledgeNag, resourceFinding } from '../utils/nag-ack';
 import { grantParameters } from '../utils/parameter-grants';
 import { createWorkerFunction, grantInvokeByName, workerRole } from '../utils/worker-lambda';
 import { engineeringAgentsEnabled, engineeringParameterPrefix } from './engineering-broker';
+import { grantAppRemovedReads } from './engineering-run-scopes';
 
 /** The Apps' parameters under the connections' path (lambda/engineering/connectors/connections.py APP_PARAMETERS). */
 const GITHUB_APP_PARAMETERS = '_github-app/';
@@ -69,6 +73,8 @@ interface AppTokensProps {
   signingLayer: lambda.ILayerVersion;
   /** The stack's customer-managed key, which encrypts the Apps' SecureString parameters. */
   kmsKey: kms.IKey;
+  /** voc-agents: the connections' GitHub App rows, whose `removed` mark the function reads (8.00.00). */
+  agentsTable: dynamodb.ITable;
   deploymentPrefix: string | undefined;
 }
 
@@ -84,6 +90,7 @@ function appTokensRole(scope: Construct, props: AppTokensProps): iam.Role {
       + 'is scoped to the Apps\' keys (/[<prefix>-]voc/engineering/_github-app/*/key), read-only: never a connection\'s '
       + 'parameter or an App\'s webhook secret',
   });
+  grantAppRemovedReads(role, props.agentsTable);
   return role;
 }
 
@@ -116,7 +123,11 @@ export function createEngineeringAppTokens(scope: Construct, props: AppTokensPro
     // Under the Agents API's 25 s wait (agents_handler.py START_READ_TIMEOUT_SECONDS): each GitHub request has 5 s, an
     // inspection reads at most ten pages of repositories.
     timeout: cdk.Duration.seconds(20),
-    environment: { ENGINEERING_PARAMETER_PREFIX: engineeringParameterPrefix(props.deploymentPrefix) },
+    environment: {
+      ENGINEERING_PARAMETER_PREFIX: engineeringParameterPrefix(props.deploymentPrefix),
+      // (8.00.00) voc-agents, where an App's `removed` mark is read: without it the function refuses every issues token.
+      ENGINEERING_CONNECTIONS_TABLE: props.agentsTable.tableName,
+    },
   });
   fn.addLayers(props.signingLayer);
   return fn;

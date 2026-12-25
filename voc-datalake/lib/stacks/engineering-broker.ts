@@ -68,6 +68,7 @@ import { acknowledgeNag, resourceFinding } from '../utils/nag-ack';
 import { grantParameters } from '../utils/parameter-grants';
 import { createWorkerFunction, workerRole } from '../utils/worker-lambda';
 import { engineeringGrantScopesOf, engineeringKeysOf, engineeringObjectArns } from './core-buckets';
+import { grantRunScopeRead } from './engineering-run-scopes';
 import { grantFreezeRefusalReads } from '../utils/workspace-resolution-grants';
 
 /** The CDK context key that deploys the engineering agents (on by default; `false` leaves them out). */
@@ -321,6 +322,8 @@ function grantWriteTokenReads(role: iam.Role, kmsKey: kms.IKey, parameters: stri
  * workspace (GetObject), and the stack's key to decrypt them through DynamoDB and S3. Nothing written.
  */
 function grantRunRecordReads(role: iam.Role, props: EngineeringBrokerProps): void {
+  // (8.00.00) A run's scope, by its id alone (engineering-run-scopes.ts): its routing row, read only.
+  grantRunScopeRead(role, props.engineeringTable);
   role.addToPrincipalPolicy(new iam.PolicyStatement({
     sid: 'EngineeringRunRecords',
     actions: ['dynamodb:GetItem', 'dynamodb:Query'],
