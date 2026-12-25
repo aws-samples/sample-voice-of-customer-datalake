@@ -25,6 +25,7 @@ from shared.dynamo_paging import iter_query
 from shared.exceptions import ServiceError
 from shared.memory_policy import parse_datetime
 from shared.scope_names import hidden_names_for
+from shared.ws_repo import WorkspaceScope
 
 EXPIRY_WARNING: Final = timedelta(days=7)
 MAX_LISTED: Final = 5
@@ -36,7 +37,8 @@ _REVIEW_STATUSES: Final = (memory_policy.STATUS_PROPOSED, memory_policy.STATUS_C
 
 @dataclass(frozen=True)
 class Reader:
-    """Who the brief is for, as re-checked in Cognito by the worker."""
+    """Who the brief is for, as re-checked in Cognito by the worker (and, for a workspace's brief, their membership:
+    ``is_curator`` there is the workspace's admin role, who curates its memories and sees all its agents)."""
 
     sub: str
     username: str = ''
@@ -69,15 +71,18 @@ def _day(ctx: BriefContext) -> str:
 
 
 def agent_run_cards(ctx: BriefContext) -> list[BriefCard]:
+    """The brief's workspace's agents (the deployment's without one) whose last run waits for a human: every agent
+    for whoever curates the scope (the deployment's admins; a workspace's admins), else the reader's own."""
     reader, table = _reader(ctx), _tables(ctx).agents
     if table is None:
         return []
+    sees_all = reader.is_admin if ctx.workspace is None else reader.is_curator
     waiting = [
         {'agent_id': str(a.get('agent_id')), 'name': str(a.get('name') or '')}
-        for a in agents_store.list_agents(table, workspace=None)
+        for a in agents_store.list_agents(table, workspace=ctx.workspace)
         if a.get('last_run_status') == agents_store.RUN_NEEDS_HUMAN
         and a.get('status') != agents_store.AGENT_STATUS_ARCHIVED
-        and (reader.is_admin or a.get('owner_sub') == reader.sub)
+        and (sees_all or a.get('owner_sub') == reader.sub)
     ]
     if not waiting:
         return []
@@ -88,12 +93,12 @@ def agent_run_cards(ctx: BriefContext) -> list[BriefCard]:
     )]
 
 
-def _waiting(table: Any, scope: str, status: str, reader: Reader) -> list[dict]:
+def _waiting(table: Any, scope: str, status: str, reader: Reader, workspace: WorkspaceScope | None) -> list[dict]:
+    """The memories of memory scope ``scope`` in ``status`` the reader decides on, in the brief's ``workspace``."""
     if scope == memory_policy.SCOPE_COMPANY:
         return memory_store.query_status(table, scope, status, attributes=memory_store.LIST_ATTRIBUTES,
-                                         workspace=None)  # deployment: `scope` is the memory scope, not a workspace
-    return memory_store.list_personal(table, reader.sub, status, kind=None, q=None,
-                                      workspace=None)  # deployment: `scope` is the memory scope, not a workspace
+                                         workspace=workspace)
+    return memory_store.list_personal(table, reader.sub, status, kind=None, q=None, workspace=workspace)
 
 
 def _review_counts(ctx: BriefContext, reader: Reader, table: Any) -> tuple[int, int]:
@@ -103,17 +108,20 @@ def _review_counts(ctx: BriefContext, reader: Reader, table: Any) -> tuple[int, 
     drops memories about, or naming, a hidden category — owner rule 2026-10-21); everyone
     else keeps the cheap company count.
     """
+    workspace = ctx.workspace
     personal = [row for status in _REVIEW_STATUSES
-                for row in _waiting(table, memory_policy.SCOPE_PERSONAL, status, reader)]
+                for row in _waiting(table, memory_policy.SCOPE_PERSONAL, status, reader, workspace)]
     if ctx.scope.categories_all:
-        company = sum(memory_store.count_status(table, memory_policy.SCOPE_COMPANY, status, workspace=None)
+        company = sum(memory_store.count_status(table, memory_policy.SCOPE_COMPANY, status, workspace=workspace)
                       for status in _REVIEW_STATUSES) if reader.is_curator else 0
         return company, len(personal)
-    hidden = hidden_names_for(ctx.scope, ctx.aggregates_table, workspace=None)
+    hidden = hidden_names_for(ctx.scope, ctx.aggregates_table, workspace=workspace)
     company_rows = [row for status in _REVIEW_STATUSES
-                    for row in _waiting(table, memory_policy.SCOPE_COMPANY, status, reader)] if reader.is_curator else []
+                    for row in _waiting(table, memory_policy.SCOPE_COMPANY, status, reader, workspace)
+                    ] if reader.is_curator else []
     visible = [row for row in (*company_rows, *personal) if memory_store.visible_to(ctx.scope, row, hidden)]
-    company = sum(1 for row in visible if row.get('pk') == memory_store.COMPANY_PK)
+    company_partition = memory_store.company_pk(workspace=workspace)
+    company = sum(1 for row in visible if row.get('pk') == company_partition)
     return company, len(visible) - company
 
 

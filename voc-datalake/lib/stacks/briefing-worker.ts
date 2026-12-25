@@ -6,8 +6,8 @@
  *   build → SNS voc-briefing-<acct>-<region> (KMS) → the reader's own email subscription
  *
  * One function, two entry points: the schedule reads the migration's freeze row
- * (voc-workspaces, its keys) and then only the `BRIEFSUB` subscriber partition
- * (nobody subscribed = one empty Query per tick), and the
+ * (voc-workspaces, its keys), the `BRIEFSUB` subscriber partition and, through the platform's listing, each active
+ * workspace's own subscriber rows (nobody subscribed = one empty Query per scope per tick), and the
  * queue builds one user's brief at a time, at most 2 concurrently, so briefs never
  * crowd the Bedrock quota. Pay per use only: no provisioned capacity, no always-on
  * compute; a deployment where nobody subscribes or presses Refresh makes no model call.
@@ -32,7 +32,7 @@ import { grantClaudeModels } from '../utils/claude-model-grant';
 import { grantEmbeddingModel } from '../utils/memory-recall-grant';
 import { grantScheduledRunRecord } from '../utils/scheduled-run-grant';
 import { createWorkerFunction, scheduleWorker, workerRole } from '../utils/worker-lambda';
-import { grantMigrationFreezeRead, grantMigrationMarkRead } from '../utils/workspace-resolution-grants';
+import { grantMigrationFreezeRead, grantMigrationMarkRead, grantWorkspaceMembershipReads } from '../utils/workspace-resolution-grants';
 
 /** Base physical name of the brief queue, function and topic (`uniqueName()` adds account + region). */
 const BRIEFING_BASE_NAME = 'voc-briefing';
@@ -116,6 +116,26 @@ function grantBriefingReads(worker: Construct, props: BriefingWorkerProps, role:
   grantEmbeddingModel(role, cdk.Stack.of(worker).region);
 }
 
+/** The platform's listing of workspaces in voc-workspaces (lambda/shared/platform_workspaces.py `LISTING_PK`). */
+const WORKSPACE_LISTING_PARTITION = 'WORKSPACES';
+
+/**
+ * A workspace's brief (8.00.00, 3h-S10): the dispatch walks the platform's listing for the active workspaces (one
+ * Query a page of `WORKSPACES`, no other partition; lambda/shared/workspace_listing.py), and a build in a workspace
+ * first reads its reader's `MEMBER#` row and the workspace's `META`, the resolver's projections only (never a
+ * member's email; lambda/briefing/build.py `_member_role`). The brief's own rows are in voc-aggregates under
+ * `WS#{ws}#BRIEF`, which the aggregates grant above already covers.
+ */
+function grantWorkspaceBriefReads(role: iam.Role, workspacesTable: dynamodb.ITable): void {
+  grantWorkspaceMembershipReads(workspacesTable, role);
+  role.addToPolicy(new iam.PolicyStatement({
+    sid: 'QueryWorkspaceListing',
+    actions: ['dynamodb:Query'],
+    resources: [workspacesTable.tableArn],
+    conditions: { 'ForAllValues:StringEquals': { 'dynamodb:LeadingKeys': [WORKSPACE_LISTING_PARTITION] } },
+  }));
+}
+
 function createBriefingFunction(worker: Construct, props: BriefingWorkerProps, queue: sqs.Queue, topic: sns.Topic): lambda.Function {
   const { uniqueName, feedbackTable, aggregatesTable, memoryTable, agentsTable, projectsTable, radarTable, userPool } = props;
   const role = workerRole(worker, 'BriefingRole');
@@ -129,6 +149,7 @@ function createBriefingFunction(worker: Construct, props: BriefingWorkerProps, q
   grantMigrationFreezeRead(role, props.workspacesTable);
   grantMigrationMarkRead(role, props.workspacesTable);
   grantScheduledRunRecord(role, props.aggregatesTable);
+  grantWorkspaceBriefReads(role, props.workspacesTable);
 
   const fn = createWorkerFunction(worker, 'Briefing', {
     tree: 'briefing',

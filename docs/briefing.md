@@ -5,10 +5,47 @@ Home (`/`) is each user's own morning brief: a greeting, three metric tiles, the
 **Account → Morning brief** (`/account/briefing`), with every other personal preference
 ([Account or Administration](account-vs-admin.md)). The brief is
 **off until the user subscribes or presses Refresh**. Nobody subscribed and nobody pressing
-Refresh means no model call and no build. The brief reads the deployment's data only, never a workspace's. The
+Refresh means no model call and no build. Inside a workspace (every request that names one in `X-Workspace-Id`,
+every page of a deployment born on workspaces) the brief is that workspace's own: its reviews, counters, categories,
+Radar, company memory, agents and projects, built only for a current member of an active workspace
+([In a workspace](#in-a-workspace)). A request that names no workspace keeps the deployment's brief, as before. The
 15-minute dispatch also reads two rows of voc-workspaces, the migration's freeze and the cut-over mark
 ([Quiescence](multi-workspace.md#quiescence)): while the freeze is set, or once the deployment has moved, nobody is
-queued.
+queued for the deployment's brief; each active workspace's subscribers still are.
+
+## In a workspace
+
+Since 8.00.00 (3h-S10) a person has one brief per workspace: its own preferences, subscription, brief and card states.
+A workspace's rows are one partition of the aggregates table, `WS#{ws}#BRIEF`
+(`lambda/shared/briefing_store.py`):
+
+| Sort key | Row |
+|---|---|
+| `USER#{sub}#{local day}` | A member's brief of that day (the row also carries its `day`) |
+| `ORG#{scope_hash}#{UTC day}` | A scope group's org layer in the workspace |
+| `SUB#{sub}` | The subscriber index the dispatch reads (only while the scheduled brief is on) |
+| `PREF#{sub}` | A member's brief preferences |
+
+- **Reads.** Every source of the build is read in the workspace: the feedback indexes and counters
+  (`WS#{ws}#DATE#…`, `WS#{ws}#METRIC#…`), its categories and category access, its Radar, its company memory and the
+  reader's personal memories there, its agents and its projects. Nothing of the deployment's or another workspace's
+  is read.
+- **Who.** The queue message names the workspace (`workspace_id`, from the request's resolved membership or the
+  dispatch's walk). The worker re-checks the reader in Cognito and then their `MEMBER#` row and the workspace's
+  status: someone who left the workspace, or a workspace that is not active, gets no brief (the row is marked
+  failed). The workspace's admins see all its agents' decisions and its memory review queue in "Things to do".
+- **Dispatch.** Each tick queues the deployment's subscribers (unless the migration closes that pass), then walks the
+  platform's listing (`WORKSPACES`, one Query a page) and queues each active workspace's due subscribers. One
+  workspace's failed pass is logged and counted (`BriefDispatchWorkspaceErrors`); the others still run.
+- **Email.** SNS keeps one subscription per address and topic, so a person's address has one subscription whatever
+  the number of workspaces mailing them. Turning email off inside a workspace stops that workspace's mail and leaves
+  the subscription in place (it may carry another workspace's brief); the email's own unsubscribe link removes it.
+  The mailed link opens the workspace (`/workspace/{slug}`).
+- **Notices.** A settled brief's job notice is `brief_{ws}_{day}` in a workspace (`brief_{day}` for the
+  deployment's).
+- **Delete and export.** The workspace's hard delete sweeps `WS#{ws}#BRIEF` whole with its settings
+  (`lambda/jobs/workspace_delete/sweeps.py`). An export leaves the briefs out (`not_exported.morning_briefs`): they are
+  personal and rebuilt from the exported data.
 
 ## Home layout
 
@@ -139,7 +176,7 @@ Radar card has **Open Radar**, which opens `/radar?brand=<key>`.
 
 | Trigger | What runs |
 |---|---|
-| **Schedule.** EventBridge every 15 minutes runs `voc-briefing` (dispatch) | Reads only the `BRIEFSUB` partition (one row per subscribed user). Each user whose local hour (`hour` + IANA `time_zone`) has passed today is claimed for the day with a conditional write and queued once. A missed tick is caught up later the same local day. |
+| **Schedule.** EventBridge every 15 minutes runs `voc-briefing` (dispatch) | Reads only the `BRIEFSUB` partition (one row per subscribed user), then each active workspace's `SUB#` rows ([In a workspace](#in-a-workspace)). Each user whose local hour (`hour` + IANA `time_zone`) has passed today is claimed for the day with a conditional write and queued once. A missed tick is caught up later the same local day. |
 | **Refresh** (`POST /settings/my-briefing/refresh`) | Anyone, no cap. Rebuilds only the caller's brief, and their group's org layer only if it is stale. **Free debounce:** if no review was processed since the last brief, that brief is less than 15 minutes old and the brief's language and custom instructions are unchanged, the answer is `up_to_date` with no work. A build that is already running answers `pending`. |
 
 Builds run from the SQS queue `voc-briefing` (KMS, DLQ `voc-briefing-dlq` after 3 tries). They are
@@ -155,7 +192,8 @@ A `pending` build older than 15 minutes reads as `failed`.
 | Each Refresh that is not debounced | 1 personal call, plus 1 org call if the org layer is stale |
 
 DynamoDB reads are bounded: per-category counters for 14 days, or at most 3,000 reviews.
-The dispatcher is one Query of an empty partition every 15 minutes when nobody subscribed.
+The dispatcher is one Query of an empty partition every 15 minutes when nobody subscribed, plus one Query a page of
+the platform's listing and one per active workspace.
 That is 2,880 short Lambda invocations a month, within the free tier. There is no provisioned
 capacity and no always-on compute.
 
@@ -169,7 +207,9 @@ capacity and no always-on compute.
 | PUT | `/settings/my-briefing/cards` | `{day, states: {card_id: seen \| dismissed \| acted}}` (at most 50) |
 
 These routes live under the existing `/settings/{proxy+}`, so they add no API Gateway resource.
-Preferences are stored on the user's own `USERCTX#{sub}` / `briefing` row.
+Preferences are stored on the user's own `USERCTX#{sub}` / `briefing` row; inside a workspace on their
+`WS#{ws}#BRIEF` / `PREF#{sub}` row. Every route acts in the workspace `X-Workspace-Id` names (any member, the caller's
+own rows only; a non-member gets the one 404), or on the deployment's rows without the header.
 
 ## Email
 
@@ -213,7 +253,9 @@ The draft lives in memory only (`useAssistantUiStore.pendingDraft`) and is never
 - Quotes are PII-redacted with the platform's redaction helper before they are stored.
 - The worker role writes only the brief rows, its scheduled-run row and the recalled memories' `last_used_at`. It
   has no Scan, and no DeleteItem anywhere. Its exact DynamoDB grants are pinned in
-  `lib/stacks/memory-agents-dynamodb-grants.json` and enforced on every backend test.
+  `lib/stacks/memory-agents-dynamodb-grants.json` and enforced on every backend test. On voc-workspaces it reads
+  the freeze and the mark, a reader's `MEMBER#` row and a workspace's `META` (the resolver's projections, never a
+  member's email), and Queries the `WORKSPACES` listing only.
 
 ## Try it
 

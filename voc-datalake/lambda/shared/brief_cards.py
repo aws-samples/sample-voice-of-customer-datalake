@@ -17,6 +17,7 @@ from datetime import datetime
 from typing import Any, Literal
 
 from shared.category_access import CategoryScope
+from shared.ws_repo import WorkspaceScope
 
 Severity = Literal['info', 'warn', 'alert']
 CardLayer = Literal['org', 'personal']
@@ -28,7 +29,8 @@ MAX_EVIDENCE_IDS = 10
 
 @dataclass(frozen=True)
 class BriefContext:
-    """What a provider may read. ``scope`` is the reader group's category scope."""
+    """What a provider may read. ``scope`` is the reader group's category scope; ``workspace`` the brief's
+    workspace (its own rows only), None for the deployment's brief."""
 
     feedback_table: Any
     aggregates_table: Any
@@ -36,6 +38,7 @@ class BriefContext:
     now: datetime
     language: str = 'en'
     extra: dict[str, Any] = field(default_factory=dict)
+    workspace: WorkspaceScope | None = None
 
 
 @dataclass(frozen=True)

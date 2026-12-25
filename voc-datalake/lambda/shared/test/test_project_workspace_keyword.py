@@ -293,16 +293,8 @@ LITERAL_NONE: Final[dict[str, int]] = {
     'lambda/api/verification_fixture_provider.py': 7,
     # -1 each, to none (company context per workspace, part 2b): the capture worker's and the logo render's reference
     # read take the event's workspace (`event_scope`), so neither names the deployment by a literal any more.
-    # +1 (S1c-c): the reader's category scope; the brief is the deployment's (marked).
-    'lambda/briefing/build.py': 1,
-    # +1 (S1c-c's readers, 7.294.00): the brief's providers label a category from the deployment's categories config.
-    'lambda/briefing/providers.py': 1,
-    # +1 (S1c-c's readers, 7.294.00): the brief's signals list the deployment's categories (marked: its scope is a category scope).
-    'lambda/briefing/signals.py': 1,
-    # +4 (S1c-c): the brief's Radar cards read the deployment's Radar (the new releases, a counter, the top
-    # complaint's themes, marked, and the comparison).
-    # +2 (S1c-c's readers, 7.294.00): the brief's Radar cards label the deployment's categories (`get_raw_categories_config`, twice).
-    'lambda/briefing/radar_cards.py': 6,
+    # lambda/briefing/build.py, providers.py, signals.py and radar_cards.py: to none (8.00.00, 3h-S10): the brief is
+    # its workspace's, every read in the build's scope (the message's `workspace_id`, None for the deployment's).
     # +5 (3h-S1b): the chain's job progress and outcome (`JobContext`, `update_job_status`): its steps are the
     # deployment's (the error step alone passes the run's scope).
     # +2 (3h-S8, part 2): the product-context block's and the feedback window's keywords name the deployment for the
@@ -420,10 +412,8 @@ LITERAL_NONE: Final[dict[str, int]] = {
     # +3: the agents API's helpers that take no request context (an agent, a run, the agents list).
     # (lambda/api/agents_handler.py: 0 since 8.00.00, the default agent's seed reads its own scope's categories;
     # -3, 7.590.00: the run requests' agents and Run now's run read are the engineering scope's.)
-    # +4: the briefing's agent list and memory reads (`count_status`; `query_status` and `list_personal`, marked:
-    # their `scope` is the memory scope, not a workspace).
-    # +1 (S1c-c's readers, 7.294.00): the briefing's to-dos hide the deployment's restricted category names (`hidden_names_for`).
-    'lambda/briefing/todos.py': 5,
+    # lambda/briefing/todos.py: to none (8.00.00, 3h-S10): the to-dos' agents, memories and hidden names are the
+    # brief's workspace's (`ctx.workspace`).
     # +5: a run's resume (its agent and run keys, the run read); -1 at the landing: the last-run-status write's agent
     # key moved into shared/agents_store.py's write_last_run_status (a jscpd/clones_struct dedupe).
     # (lambda/shared/agent_seed.py: 0 since 8.00.00, the default agent seeded per scope, its scope passed on.)

@@ -1,8 +1,9 @@
 """The 15-minute dispatcher: queue the subscribers whose local brief hour has passed today.
 
-Reads only the ``BRIEFSUB`` partition (one row per user with the scheduled brief ON),
-so a deployment where nobody subscribed costs one empty Query per tick (after the handler's
-read of the migration's freeze row, ``handler.run_dispatch``). A user is
+One pass per scope (``dispatch``'s ``workspace``): the deployment's reads only the ``BRIEFSUB`` partition, a
+workspace's only its own ``SUB#`` rows of ``WS#{ws}#BRIEF`` (one row per person with the scheduled brief ON), so a
+deployment where nobody subscribed costs one empty Query per scope per tick (after the handler's read of the
+migration's freeze row, ``handler.run_dispatch``). A user is
 claimed for their local day with a conditional write before the message is sent, so
 overlapping ticks never queue the same brief twice; a tick that missed the hour (an
 outage) still queues it later the same local day.
@@ -13,14 +14,15 @@ from collections.abc import Iterator, Mapping
 from datetime import datetime
 from typing import Any, Final
 
-from boto3.dynamodb.conditions import Key
 from botocore.exceptions import ClientError
 
 from shared import briefing_prefs as prefs
 from shared import briefing_store as store
 from shared.aws import is_conditional_check_failure
 from shared.briefing_requests import REASON_SCHEDULED, build_message
-from shared.dynamo_paging import iter_query
+from shared.ingest_tables import scoped_calls
+from shared.scoped_query import iter_partition
+from shared.ws_repo import WorkspaceScope
 
 SQS_BATCH: Final = 10
 
@@ -35,14 +37,16 @@ def due_day(row: Mapping[str, Any], now: datetime) -> str | None:
     return day
 
 
-def subscribers(aggregates_table: Any) -> Iterator[dict]:
-    return iter_query(aggregates_table, {'KeyConditionExpression': Key('pk').eq(store.SUBSCRIBERS_PK)})
+def subscribers(aggregates_table: Any, workspace: WorkspaceScope | None) -> Iterator[dict]:
+    """The subscriber index of ``workspace`` (its ``SUB#`` rows) or, with None, the deployment's ``BRIEFSUB``."""
+    partition, prefix = store.subscriber_query(workspace)
+    return iter_partition(workspace, aggregates_table, 'pk', partition, sort_prefix=prefix)
 
 
-def claim(aggregates_table: Any, row: Mapping[str, Any], day: str) -> bool:
+def claim(aggregates_table: Any, row: Mapping[str, Any], day: str, workspace: WorkspaceScope | None) -> bool:
     """Mark ``day`` as queued for this subscriber; False when another tick already did."""
     try:
-        aggregates_table.update_item(
+        scoped_calls(aggregates_table, workspace).update_item(
             Key={'pk': row['pk'], 'sk': row['sk']}, UpdateExpression='SET last_day = :day',
             ConditionExpression='attribute_exists(pk) AND (attribute_not_exists(last_day) OR last_day <> :day)',
             ExpressionAttributeValues={':day': day},
@@ -61,16 +65,18 @@ def _send(sqs: Any, queue_url: str, bodies: list[str]) -> None:
             {'Id': str(i), 'MessageBody': body} for i, body in enumerate(chunk)])
 
 
-def dispatch(aggregates_table: Any, sqs: Any, queue_url: str, now: datetime) -> dict[str, int]:
-    """One tick: ``{subscribers, queued}``."""
+def dispatch(aggregates_table: Any, sqs: Any, queue_url: str, now: datetime, *,
+             workspace: WorkspaceScope | None) -> dict[str, int]:
+    """One tick's pass of one scope (``workspace``, or the deployment's with None): ``{subscribers, queued}``. Each
+    message names the scope's workspace, so its build reads and writes that workspace's rows only."""
     bodies, seen = [], 0
-    for row in subscribers(aggregates_table):
+    for row in subscribers(aggregates_table, workspace):
         seen += 1
         sub, username = row.get('sub'), row.get('username')
         day = due_day(row, now)
         if not isinstance(sub, str) or not isinstance(username, str) or day is None:
             continue
-        if claim(aggregates_table, row, day):
-            bodies.append(build_message(sub, username, REASON_SCHEDULED))
+        if claim(aggregates_table, row, day, workspace):
+            bodies.append(build_message(sub, username, REASON_SCHEDULED, workspace=workspace))
     _send(sqs, queue_url, bodies)
     return {'subscribers': seen, 'queued': len(bodies)}

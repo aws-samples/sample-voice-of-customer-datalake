@@ -754,7 +754,7 @@ exported, exported transcripts not scanned for secrets.
 | 3h-S4, S5 | Deletes in a workspace; reviewer routes and board trigger check the workspace's status | built |
 | 3h-S6, S7 | Avatars served (`/ws/ws_{26 ?}/avatars/*`); prototype builder, pins, Validate card, `/ws/{id}/prototypes/*` | built |
 | 3h-S8 (S8a, S8b, parts 1–5), S9 | Jobs and assists per workspace; a credential's pin in its own workspace | built |
-| 3h-S10 | The briefing per workspace (the deployment's until then) | open |
+| 3h-S10 | The briefing per workspace: its rows `WS#{ws}#BRIEF`, the build's reads, the dispatch's walk ([briefing.md](briefing.md#in-a-workspace)) | built |
 | 3h-S12, S12a (S12a-1, -2a, -2b, agent part), S12b | The flip: `workspacesNative` and its record, the first run, agents' header; S12b via the migration | S12a built; S12b with M3 |
 | Owner per literal None | Each `LITERAL_NONE` entry names the slice that lowers it | open |
 
@@ -1164,7 +1164,7 @@ read strongly consistent; a failed read raises. After the mark every skip but th
 | Retention window, 04:15 UTC (`RetentionWorkerRetentionSchedule`) | deferred by the lock M3 holds (`skipped: migration_lock`) | not a skip: the old keys are swept (addition 1) | platform retention defaults over default's items |
 | Radar scan, 05:45 UTC (`RadarScanWorkerRadarScanSchedule`) | deployment's brands skipped | skipped | default's brands |
 | Memory scanner, 15 min, and retention, 03:15 UTC (`MemoryWorkersMemoryScannerSchedule`, `…RetentionSchedule`) | deployment skipped | skipped | default's memories |
-| Briefing dispatch, 15 min (`BriefingWorkerDispatchSchedule`) | skipped | skipped: no scheduled brief until S10; manual refresh still builds a stale brief | per workspace (S10) |
+| Briefing dispatch, 15 min (`BriefingWorkerDispatchSchedule`) | deployment skipped; workspaces run | skipped (`deployment_moved`) | one of the dispatch's active workspaces (its `WS#{ws}#BRIEF` subscribers) |
 | Agents' heartbeat, 15 min (`AgentRuntimeAgentHeartbeatSchedule`) | skipped | skipped; default's pass needs `-c engineeringWorkspace` = the mark's `migrated_to` | default's agents |
 | Adoption rollup, 03:05 UTC (`AdoptionRollupWorkerAdoptionRollupSchedule`) | skipped | skipped (rebuilt for default) | default's |
 | Cost rollup, 02:15 UTC (`CostRollupWorkerCostRollupSchedule`) | deployment row skipped | written as before (freeze only; `DEPLOYMENT#COST` is kept) | default's |

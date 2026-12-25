@@ -1693,30 +1693,46 @@ def put_my_onboarding_route():
 
 
 # ── Morning brief (docs/briefing.md): the caller's own preferences, brief and card states ──
+# Each in the workspace ``X-Workspace-Id`` names, any member (the caller's own rows there, WS#{ws}#BRIEF; a person in
+# two workspaces has a brief in each); a request that names none keeps the deployment's rows, as before.
+
+FAILED_BRIEFING_READ: Final = 'Failed to read the morning brief'
+FAILED_BRIEFING_SAVE: Final = 'Failed to save the morning brief'
+
+
+def _brief_scope(public_error: str) -> tuple[WorkspaceScope | None, str]:
+    """The workspace the request names (its resolved membership) and the app's path there for the mailed link."""
+    context = request_workspace(app.current_event.raw_event, public_error)
+    return optional_scope(context), '' if context is None else f'/workspace/{context.slug}'
+
 
 @app.get("/settings/my-briefing")
 @tracer.capture_method
 def get_my_briefing_route():
     """The caller's brief preferences (self only); a pending email confirmation is re-checked."""
+    workspace, _path = _brief_scope(FAILED_BRIEFING_READ)
     sub = get_caller_subject(app.current_event.raw_event)
-    return briefing_subscription.get_preferences(_configured_table(), sub)
+    return briefing_subscription.get_preferences(_configured_table(), sub, workspace=workspace)
 
 
 @app.put("/settings/my-briefing")
 @tracer.capture_method
 def put_my_briefing_route():
     """Set the caller's own brief preferences; email goes only to their own verified Cognito address."""
+    workspace, path = _brief_scope(FAILED_BRIEFING_SAVE)
     caller = caller_from_event(app.current_event.raw_event)
     changes = briefing_prefs.validate_changes(json_object_body(app))
-    return briefing_subscription.put_preferences(_configured_table(), caller, changes, datetime.now(UTC))
+    return briefing_subscription.put_preferences(_configured_table(), caller, changes, datetime.now(UTC),
+                                                 workspace=workspace, site_path=path)
 
 
 @app.get("/settings/my-briefing/brief")
 @tracer.capture_method
 def get_my_brief_route():
     """The caller's newest brief (``status: none`` before the first one)."""
+    workspace, _path = _brief_scope(FAILED_BRIEFING_READ)
     sub = get_caller_subject(app.current_event.raw_event)
-    return briefing_requests.get_brief(_configured_table(), sub, datetime.now(UTC))
+    return briefing_requests.get_brief(_configured_table(), sub, datetime.now(UTC), workspace=workspace)
 
 
 @app.post("/settings/my-briefing/refresh")
@@ -1726,18 +1742,22 @@ def refresh_my_brief_route():
 
     Optional body ``{language}``: the reader's UI language, used unless they chose a brief language.
     """
+    workspace, _path = _brief_scope(FAILED_BRIEFING_SAVE)
     caller = caller_from_event(app.current_event.raw_event)
     ui_language = briefing_prefs.validate_refresh(json_object_body(app))
-    return briefing_requests.refresh(_configured_table(), caller, datetime.now(UTC), ui_language)
+    return briefing_requests.refresh(_configured_table(), caller, datetime.now(UTC), ui_language,
+                                     workspace=workspace)
 
 
 @app.put("/settings/my-briefing/cards")
 @tracer.capture_method
 def put_my_brief_cards_route():
     """Mark cards of the caller's own brief seen / dismissed / acted (``{day, states}``)."""
+    workspace, _path = _brief_scope(FAILED_BRIEFING_SAVE)
     sub = get_caller_subject(app.current_event.raw_event)
     day, states = briefing_store.validate_card_states(json_object_body(app))
-    return {'day': day, 'card_state': briefing_store.set_card_states(_configured_table(), sub, day, states)}
+    return {'day': day, 'card_state': briefing_store.set_card_states(_configured_table(), sub, day, states,
+                                                                     workspace=workspace)}
 
 
 # ── Design integrations secret (write-only through the API) ──────────────────

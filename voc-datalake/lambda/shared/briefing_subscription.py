@@ -28,8 +28,10 @@ from shared import briefing_store as store
 from shared import deployment_freeze
 from shared.digests import sha256_hex
 from shared.exceptions import ConfigurationError, ServiceError, ValidationError
+from shared.ingest_tables import scoped_calls
 from shared.logging import logger
 from shared.project_access import Caller
+from shared.ws_repo import WorkspaceScope
 
 ORIGIN_ENV: Final = 'ALLOWED_ORIGIN'
 
@@ -133,32 +135,43 @@ def confirmation_status(arn: str) -> str | None:
     return prefs.EMAIL_PENDING if attributes.get('PendingConfirmation') == 'true' else prefs.EMAIL_CONFIRMED
 
 
-def _email_fields(row: Mapping[str, Any], wanted: Mapping[str, Any], caller: Caller) -> dict[str, Any]:
+def _release(arn: object, workspace: WorkspaceScope | None) -> None:
+    """Drop the stored subscription when its scope stops mailing: the deployment's only. SNS keeps one subscription
+    per address and topic (a second Subscribe of it answers the same one), so the subscription a workspace's row names
+    may also carry the person's brief of another workspace: a workspace's row lets go of it and leaves it in place
+    (only that workspace's mail stops: the worker mails a brief only while its own row says so)."""
+    if workspace is None:
+        unsubscribe(arn)
+
+
+def _email_fields(row: Mapping[str, Any], wanted: Mapping[str, Any], caller: Caller,
+                  workspace: WorkspaceScope | None) -> dict[str, Any]:
     """``subscription_arn`` / ``endpoint_hash`` / ``email_status`` after this save."""
     stored_arn = row.get('subscription_arn')
     if not (wanted['enabled'] and wanted['email']):
-        unsubscribe(stored_arn)
+        _release(stored_arn, workspace)
         return {'subscription_arn': None, 'endpoint_hash': None, 'email_status': prefs.EMAIL_OFF}
     email = verified_email(caller.username, caller.subject)
     if stored_arn and row.get('endpoint_hash') == endpoint_hash(email):
         return {key: row.get(key) for key in ('subscription_arn', 'endpoint_hash', 'email_status')}
-    unsubscribe(stored_arn)
+    _release(stored_arn, workspace)
     arn = _subscribe(caller.subject, email)
     return {'subscription_arn': arn, 'endpoint_hash': endpoint_hash(email), 'email_status': prefs.EMAIL_PENDING}
 
 
-def _sync_subscriber_index(table: Any, caller: Caller, wanted: Mapping[str, Any]) -> None:
-    """The dispatcher's row exists exactly while the scheduled brief is on."""
-    key = store.subscriber_key(caller.subject)
+def _sync_subscriber_index(view: Any, caller: Caller, wanted: Mapping[str, Any], workspace: WorkspaceScope | None,
+                           site: str) -> None:
+    """The dispatcher's row exists exactly while the scheduled brief is on (in the scope's own index)."""
+    key = store.subscriber_key(caller.subject, workspace=workspace)
     if not wanted['enabled']:
-        table.delete_item(Key=key)
+        view.delete_item(Key=key)
         return
-    table.update_item(
+    view.update_item(
         Key=key,
         UpdateExpression='SET #sub = :sub, username = :username, #hour = :hour, time_zone = :zone, site_url = :site',
         ExpressionAttributeNames={'#sub': 'sub', '#hour': 'hour'},
         ExpressionAttributeValues={':sub': caller.subject, ':username': caller.username, ':hour': wanted['hour'],
-                                   ':zone': wanted['time_zone'], ':site': site_url()},
+                                   ':zone': wanted['time_zone'], ':site': site},
     )
 
 
@@ -167,11 +180,12 @@ def _without_none(item: Mapping[str, Any]) -> dict[str, Any]:
     return {key: value for key, value in item.items() if value is not None}
 
 
-def get_preferences(table: Any, sub: str) -> dict[str, Any]:
-    """The caller's preferences; a pending email subscription is re-checked with SNS. The status SNS reports is shown
-    either way, and saved unless M3's freeze holds the deployment's writes (a person's brief row is the deployment's:
-    shared/deployment_freeze.py ``read_may_write``), when the next GET after the freeze saves it."""
-    row = table.get_item(Key=prefs.preferences_key(sub)).get('Item')
+def get_preferences(table: Any, sub: str, *, workspace: WorkspaceScope | None) -> dict[str, Any]:
+    """The caller's preferences in ``workspace`` (the deployment's when None); a pending email subscription is
+    re-checked with SNS. The status SNS reports is shown either way, and saved unless M3's freeze holds the scope's
+    writes (shared/deployment_freeze.py ``read_may_write``), when the next GET after the freeze saves it."""
+    view = scoped_calls(table, workspace)
+    row = view.get_item(Key=prefs.preferences_key(sub, workspace=workspace)).get('Item')
     if isinstance(row, dict) and row.get('subscription_arn') and row.get('email_status') == prefs.EMAIL_PENDING:
         status = confirmation_status(str(row['subscription_arn']))
         if status != prefs.EMAIL_PENDING:
@@ -179,19 +193,23 @@ def get_preferences(table: Any, sub: str) -> dict[str, Any]:
             changes = ({'email_status': status} if status else
                        {'email_status': prefs.EMAIL_OFF, 'subscription_arn': None, 'email': False})
             row = _without_none({**row, **changes})
-            # shared: a person's brief rows stay the deployment's after the move (question 12, until S10)
-            if deployment_freeze.read_may_write(None, shared=True):
-                table.put_item(Item=row)
+            # shared: the deployment's brief rows stay the deployment's after the move (question 12)
+            if deployment_freeze.read_may_write(None if workspace is None else workspace.ws, shared=True):
+                view.put_item(Item=row)
     return prefs.preferences_view(row)
 
 
-def put_preferences(table: Any, caller: Caller, changes: Mapping[str, Any], now: datetime) -> dict[str, Any]:
-    """Apply validated ``changes`` for ``caller`` (a ``project_access.Caller``) and return the view."""
-    row = table.get_item(Key=prefs.preferences_key(caller.subject)).get('Item') or {}
+def put_preferences(table: Any, caller: Caller, changes: Mapping[str, Any], now: datetime, *,
+                    workspace: WorkspaceScope | None, site_path: str = '') -> dict[str, Any]:
+    """Apply validated ``changes`` for ``caller`` (a ``project_access.Caller``) in ``workspace`` and return the view.
+    ``site_path``: the app's path of the scope (``/workspace/{slug}`` inside one), added to the mailed link."""
+    view = scoped_calls(table, workspace)
+    key = prefs.preferences_key(caller.subject, workspace=workspace)
+    row = view.get_item(Key=key).get('Item') or {}
     wanted = prefs.merged(row, changes)
-    email = _email_fields(row, wanted, caller)
-    item = {**prefs.preferences_key(caller.subject), **wanted, **email, 'username': caller.username,
-            'updated_at': now.isoformat()}
-    table.put_item(Item=_without_none(item))
-    _sync_subscriber_index(table, caller, wanted)
+    email = _email_fields(row, wanted, caller, workspace)
+    item = {**key, **wanted, **email, 'username': caller.username, 'updated_at': now.isoformat()}
+    view.put_item(Item=_without_none(item))
+    origin = site_url()
+    _sync_subscriber_index(view, caller, wanted, workspace, f'{origin}{site_path}' if origin else '')
     return prefs.preferences_view(item)

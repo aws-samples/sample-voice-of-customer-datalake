@@ -344,9 +344,9 @@ ALLOWED: Final[dict[str, tuple[int, dict[str, int]]]] = {
     # (core-engagement.test.ts).
     'lambda/auth/board_triggers.py': (3, {'Table': 3, 'get_projects_table': 2}),
     'lambda/briefing/handler.py': (3, {'Table': 1}),
-    'lambda/briefing/signals.py': (3, {'DATE#': 2, 'METRIC#': 1, 'URGENCY#': 1, 'batch': 1, 'meta.client': 1}),
-    # S1c-b: +1 accessor call, the briefing's agent list (its memory reads are no accessor's).
-    'lambda/briefing/todos.py': (3, {'project accessor(workspace=None)': 1}),
+    # 8.00.00 (3h-S10): the brief per workspace; its counter, date and urgency reads go through the layer (only the
+    # category-sentiment counter's deployment spelling and the urgent reviews' batch read on the scope's view stay).
+    'lambda/briefing/signals.py': (3, {'METRIC#': 1, 'batch': 1}),
     'lambda/custom_resources/model_pin.py': (3, {'Table': 1, 'meta.client': 1}),
     # 7.93.00: the review registries marker's seed, an inline custom resource (no `shared/`, as model_pin.py): one
     # index row read once a deploy (the index and partition the stack's properties name) and the marker's put.

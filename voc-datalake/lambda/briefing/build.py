@@ -15,12 +15,10 @@ from __future__ import annotations
 
 import json
 from collections.abc import Iterable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from typing import Any, Final
-
-from boto3.dynamodb.conditions import Key
 
 from briefing import mailer
 from briefing.identity import lookup_reader
@@ -37,10 +35,14 @@ from shared.category_access import CategoryScope
 from shared.category_gate import scope_for_caller
 from shared.grounding import POLICY_PRIVATE, POLICY_SHARED, build_grounding
 from shared.indexes import PROJECTS_BY_TYPE_INDEX
+from shared.ingest_tables import scoped_calls
 from shared.logging import logger
 from shared.memory_policy import parse_datetime
 from shared.project_access import Caller
-from shared.project_keys import PROJECT_TYPE_PK
+from shared.project_keys import project_type_pk
+from shared.scoped_query import query_partition
+from shared.workspace import is_active, stored_role
+from shared.ws_repo import WorkspaceScope
 
 #: An org layer with new reviews since it was built is rebuilt after this long.
 ORG_MAX_AGE: Final = timedelta(hours=3)
@@ -57,6 +59,8 @@ class Tables:
     agents: Any = None
     projects: Any = None
     radar: Any = None
+    #: voc-workspaces: a workspace's brief is built only for a member of an active workspace (``_member_role``).
+    workspaces: Any = None
 
 
 @dataclass(frozen=True)
@@ -108,38 +112,44 @@ def _org_is_fresh(row: Mapping[str, Any] | None, marker: str, now: datetime) -> 
     return generated is not None and (row.get('feedback_marker') == marker or now - generated < ORG_MAX_AGE)
 
 
-def org_layer(tables: Tables, scope: CategoryScope, now: datetime, marker: str) -> OrgLayer:
-    """The scope group's org cards: the stored layer when fresh, else built now (one model call)."""
-    key = store.org_key(store.scope_hash(scope), now.astimezone(UTC).strftime('%Y-%m-%d'))
-    row = tables.aggregates.get_item(Key=key).get('Item')
+def org_layer(tables: Tables, scope: CategoryScope, now: datetime, marker: str,
+              workspace: WorkspaceScope | None = None) -> OrgLayer:
+    """The scope group's org cards: the stored layer when fresh, else built now (one model call), in ``workspace``
+    (its own reviews, counters, Radar and company memory; the deployment's when None)."""
+    day = now.astimezone(UTC).strftime('%Y-%m-%d')
+    key = store.org_key(store.scope_hash(scope), day, workspace=workspace)
+    view = scoped_calls(tables.aggregates, workspace)
+    row = view.get_item(Key=key).get('Item')
     if _org_is_fresh(row, marker, now) and isinstance(row, Mapping):
         return OrgLayer(_cards_of(row.get('cards')), _text(row.get('summary')), 0)
     ctx = BriefContext(feedback_table=tables.feedback, aggregates_table=tables.aggregates, scope=scope, now=now,
-                       extra={'signals': read_signals(tables.feedback, tables.aggregates, scope, now),
-                              'radar_table': tables.radar})
+                       extra={'signals': read_signals(tables.feedback, tables.aggregates, scope, now,
+                                                      workspace=workspace),
+                              'radar_table': tables.radar},
+                       workspace=workspace)
     cards = within_scope(run_providers(PROVIDERS, ctx), scope)
     alerts = [c for c in cards if c.kind.startswith(ALERT_PREFIX)]
     grounding = build_grounding(query='customer feedback trends, risks and opportunities this week',
                                 policy=POLICY_SHARED, aggregates_table=tables.aggregates,
-                                memory_table=tables.memory, scope=scope,
-                                workspace=None)  # deployment: the briefing is the deployment's until 3h-S10
-    words = write_org([c for c in cards if not c.kind.startswith(ALERT_PREFIX)], grounding.text, key['sk'])
+                                memory_table=tables.memory, scope=scope, workspace=workspace)
+    words = write_org([c for c in cards if not c.kind.startswith(ALERT_PREFIX)], grounding.text, day)
     org = OrgLayer(alerts + words.cards + within_scope(words.extra, scope), words.summary, words.model_calls)
-    tables.aggregates.put_item(Item=to_dynamo({
-        **key, 'cards': [c.to_item() for c in org.cards], 'summary': org.summary,
+    view.put_item(Item=to_dynamo({
+        **key, 'day': day, 'cards': [c.to_item() for c in org.cards], 'summary': org.summary,
         'generated_at': now.isoformat(), 'feedback_marker': marker, 'model_calls': org.model_calls,
         'memory_ids': grounding.memory_ids, 'company_context_included': grounding.company_context_included,
     }))
     return org
 
 
-def my_project_names(projects_table: Any, sub: str) -> list[str]:
-    """Names of the projects the reader owns or is a member of (newest first, bounded)."""
+def my_project_names(projects_table: Any, sub: str, workspace: WorkspaceScope | None = None) -> list[str]:
+    """Names of the projects of ``workspace`` (the deployment's when None) the reader owns or is a member of (newest
+    first, bounded)."""
     if projects_table is None:
         return []
-    page = projects_table.query(
-        IndexName=PROJECTS_BY_TYPE_INDEX, KeyConditionExpression=Key('gsi1pk').eq(PROJECT_TYPE_PK),
-        ScanIndexForward=False, Limit=MAX_PROJECT_ROWS,
+    page = query_partition(
+        workspace, projects_table, 'gsi1pk', project_type_pk(workspace=workspace),
+        IndexName=PROJECTS_BY_TYPE_INDEX, ScanIndexForward=False, Limit=MAX_PROJECT_ROWS,
         ProjectionExpression='#name, owner_sub, members', ExpressionAttributeNames={'#name': 'name'},
     )
     names = []
@@ -150,31 +160,35 @@ def my_project_names(projects_table: Any, sub: str) -> list[str]:
     return names
 
 
-def _personal_cards(tables: Tables, reader: Reader, scope: CategoryScope, now: datetime) -> list[BriefCard]:
+def _personal_cards(tables: Tables, reader: Reader, scope: CategoryScope, now: datetime,
+                    workspace: WorkspaceScope | None) -> list[BriefCard]:
     ctx = BriefContext(feedback_table=tables.feedback, aggregates_table=tables.aggregates, scope=scope, now=now,
                        extra={'reader': reader,
-                              'tables': PersonalTables(tables.agents, tables.memory, tables.projects)})
+                              'tables': PersonalTables(tables.agents, tables.memory, tables.projects)},
+                       workspace=workspace)
     return run_providers(TODO_PROVIDERS, ctx)
 
 
 def _write_for_reader(tables: Tables, reader: Reader, scope: CategoryScope, cards: list[BriefCard],
-                      settings: Mapping[str, Any], day: str) -> Words:
+                      settings: Mapping[str, Any], day: str, workspace: WorkspaceScope | None) -> Words:
     instructions = str(settings['instructions'])
     grounding = build_grounding(query=instructions or 'what matters in customer feedback today',
                                 policy=POLICY_PRIVATE, aggregates_table=tables.aggregates,
                                 memory_table=tables.memory, caller_sub=reader.sub, scope=scope,
-                                workspace=None)  # deployment: the briefing is the deployment's until 3h-S10
+                                workspace=workspace)
     return write_personal(PersonalInput(
         cards=cards, grounding_text=grounding.text, instructions=instructions, language=str(settings['language']),
-        projects=my_project_names(tables.projects, reader.sub), day=day,
+        projects=my_project_names(tables.projects, reader.sub, workspace), day=day,
     ))
 
 
-def _store_brief(tables: Tables, reader: Reader, day: str, fields: Mapping[str, Any]) -> None:
+def _store_brief(tables: Tables, reader: Reader, day: str, fields: Mapping[str, Any],
+                 workspace: WorkspaceScope | None) -> None:
+    fields = {**fields, 'day': day}
     names = {f'#{k}': k for k in fields}
     sets = ', '.join(f'#{k} = :{k}' for k in fields)
-    tables.aggregates.update_item(
-        Key=store.brief_key(reader.sub, day),
+    scoped_calls(tables.aggregates, workspace).update_item(
+        Key=store.brief_key(reader.sub, day, workspace=workspace),
         UpdateExpression=f'SET {sets}, card_state = if_not_exists(card_state, :empty) REMOVE failed_at',
         ExpressionAttributeNames=names,
         ExpressionAttributeValues={**{f':{k}': v for k, v in to_dynamo(dict(fields)).items()}, ':empty': {}},
@@ -196,9 +210,11 @@ def _deliver(reader: Reader, row: Mapping[str, Any], cards: Iterable[BriefCard],
 BRIEF_JOB_TYPE: Final = 'morning_brief'
 
 
-def notify_brief(sub: str, day: str, status: str) -> None:
-    """Tell the reader their brief for ``day`` settled, so an open Home re-reads it (best effort, never raises)."""
-    job_notices.notify(sub, f'brief_{day}', status, job_type=BRIEF_JOB_TYPE)
+def notify_brief(sub: str, day: str, status: str, workspace: WorkspaceScope | None = None) -> None:
+    """Tell the reader their brief for ``day`` settled, so an open Home re-reads it (best effort, never raises). A
+    workspace's brief names its workspace in the notice's ``job_id`` (``brief_{ws}_{day}``)."""
+    job_id = f'brief_{day}' if workspace is None else f'brief_{workspace.ws}_{day}'
+    job_notices.notify(sub, job_id, status, job_type=BRIEF_JOB_TYPE)
 
 
 @dataclass(frozen=True)
@@ -207,24 +223,55 @@ class BuildRequest:
     username: str
     reason: str
     site_url: str = ''
+    #: The workspace whose brief this is (the message's ``workspace_id``), None for the deployment's.
+    workspace: WorkspaceScope | None = None
+
+
+#: The workspace role that curates its memories and sees all its agents in the brief.
+WORKSPACE_ADMIN: Final = 'admin'
+
+
+def _member_role(tables: Tables, workspace: WorkspaceScope, sub: str) -> str | None:
+    """``sub``'s role in ``workspace`` now (shared/workspace.py ``stored_role``, then the workspace's status), None for
+    a non-member or a workspace that is not active. Without voc-workspaces nobody is a member."""
+    if tables.workspaces is None:
+        return None
+    role = stored_role(tables.workspaces, workspace.ws, sub)
+    return role if role is not None and is_active(tables.workspaces, workspace.ws) else None
+
+
+def _reader_for(tables: Tables, request: BuildRequest) -> Reader | None:
+    """The reader as Cognito knows them now and, for a workspace's brief, a member of it now (the curator there is
+    its admin); None when either check fails: no brief is built for someone who left the workspace."""
+    reader = lookup_reader(request.username, request.sub, tables.aggregates)
+    if reader is None or request.workspace is None:
+        return reader
+    role = _member_role(tables, request.workspace, request.sub)
+    if role is None:
+        return None
+    return replace(reader, is_curator=role == WORKSPACE_ADMIN)
 
 
 def build_for_user(tables: Tables, request: BuildRequest, now: datetime) -> dict[str, Any]:
-    """Build (and maybe mail) one reader's brief; ``{outcome, model_calls, cards}``."""
-    row = tables.aggregates.get_item(Key=prefs.preferences_key(request.sub)).get('Item') or {}
+    """Build (and maybe mail) one reader's brief in the request's workspace (the deployment's without one);
+    ``{outcome, model_calls, cards}``."""
+    workspace = request.workspace
+    row = scoped_calls(tables.aggregates, workspace).get_item(
+        Key=prefs.preferences_key(request.sub, workspace=workspace)).get('Item') or {}
     settings = prefs.stored_preferences(row)
     day = prefs.local_day(settings['time_zone'], now)
-    reader = lookup_reader(request.username, request.sub, tables.aggregates)
+    reader = _reader_for(tables, request)
     if reader is None:
-        store.mark_failed(tables.aggregates, request.sub, day, now)
-        notify_brief(request.sub, day, store.STATUS_FAILED)
+        store.mark_failed(tables.aggregates, request.sub, day, now, workspace=workspace)
+        notify_brief(request.sub, day, store.STATUS_FAILED, workspace)
         return {'outcome': 'reader_gone', 'model_calls': 0, 'cards': 0}
     scope = scope_for_caller(Caller(subject=reader.sub, is_admin=reader.is_admin, username=reader.username),
-                             tables.aggregates, workspace=None)  # deployment: the brief is the deployment's
-    marker = store.feedback_marker(tables.aggregates, now)
-    org = org_layer(tables, scope, now, marker)
-    words = _write_for_reader(tables, reader, scope, org.cards + _personal_cards(tables, reader, scope, now),
-                              settings, day)
+                             tables.aggregates, workspace=workspace)
+    marker = store.feedback_marker(tables.aggregates, now, workspace=workspace)
+    org = org_layer(tables, scope, now, marker, workspace)
+    words = _write_for_reader(tables, reader, scope,
+                              org.cards + _personal_cards(tables, reader, scope, now, workspace),
+                              settings, day, workspace)
     cards = within_scope(words.cards + words.extra, scope)
     model_calls = org.model_calls + words.model_calls
     _store_brief(tables, reader, day, {
@@ -233,8 +280,8 @@ def build_for_user(tables: Tables, request: BuildRequest, now: datetime) -> dict
         'feedback_marker': marker, 'settings_marker': store.settings_marker(settings),
         'scope_hash': store.scope_hash(scope), 'language': settings['language'],
         'model_calls': model_calls, 'reason': request.reason,
-    })
-    notify_brief(request.sub, day, store.STATUS_READY)
+    }, workspace)
+    notify_brief(request.sub, day, store.STATUS_READY, workspace)
     mailed = request.reason == REASON_SCHEDULED and _deliver(
         reader, row, cards, words, settings, day, request.site_url)
     logger.info('Brief built', extra={'cards': len(cards), 'model_calls': model_calls,
