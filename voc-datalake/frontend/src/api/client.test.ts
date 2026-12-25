@@ -347,9 +347,9 @@ describe('the request scope: a deployment-wide call names no workspace', () => {
   })
 })
 
-// 3g3-c slice 3b: the engineering family's calls name the engineering agents' workspace once the API names it, and
-// none before (the deployment's), whatever the page asked; the per-workspace settings and setup pages keep theirs.
-describe("the engineering agents' calls name their own workspace", () => {
+// 8.00.00 (W4): every workspace has its own engineering agents, so the engineering family's calls name the current
+// workspace, whatever the page asked or the API said of the engineering scope, and none outside a workspace.
+describe("the engineering agents' calls name the current workspace", () => {
   const DEFAULTS = 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D9'
   afterEach(() => {
     setCurrentWorkspace(null)
@@ -357,35 +357,22 @@ describe("the engineering agents' calls name their own workspace", () => {
   })
 
   it.each(['/agents/engineering/runs', '/agents/engineering', '/agents/engineering/R1/steer?x=1', '/workflows/templates',
-    '/workflows/wf_0123456789ab/expanded'])("sends %s without a header while the agents are the deployment's",
-    async (endpoint) => {
+    '/workflows/wf_0123456789ab/expanded', '/agents/engineering/settings', '/agents/engineering/setup?step=1'])(
+    'sends %s with the current workspace, on the 401 retry and asked for the deployment too', async (endpoint) => {
       setCurrentWorkspace(ACME)
+      setEngineeringWorkspace(DEFAULTS)
       mockJsonOnce({})
+      queueUnauthorizedThenOk()
       await fetchApi(endpoint)
-      expect(requestHeaders(0)['X-Workspace-Id']).toBeUndefined()
+      await fetchApi(endpoint, { method: 'POST', body: '{}' }, 'deployment')
+      expect([requestHeaders(0), requestHeaders(1), requestHeaders(2)].map((h) => h['X-Workspace-Id']))
+        .toStrictEqual([ACME.id, ACME.id, ACME.id])
     })
 
-  it("names the engineering agents' workspace once the API says it, on the 401 retry too", async () => {
-    setCurrentWorkspace(ACME)
-    setEngineeringWorkspace(DEFAULTS)
+  it('sends them without a header outside a workspace', async () => {
     mockJsonOnce({})
-    queueUnauthorizedThenOk()
     await fetchApi('/agents/engineering/runs')
-    await fetchApi('/agents/engineering/runs', { method: 'POST', body: '{}' }, 'deployment')
-    expect([requestHeaders(0), requestHeaders(1), requestHeaders(2)].map((h) => h['X-Workspace-Id']))
-      .toStrictEqual([DEFAULTS, DEFAULTS, DEFAULTS])
-  })
-
-  it('leaves the settings and setup pages, and every other call, as their caller asked', async () => {
-    setCurrentWorkspace(ACME)
-    setEngineeringWorkspace(DEFAULTS)
-    ;[0, 1, 2, 3].forEach(() => { mockJsonOnce({}) })
-    await fetchApi('/agents/engineering/settings')
-    await fetchApi('/agents/engineering/setup?step=1')
-    await fetchApi('/agents/engineeringx')
-    await fetchApi('/workflows/wf_0123456789ab')
-    expect([0, 1, 2, 3].map((index) => requestHeaders(index)['X-Workspace-Id']))
-      .toStrictEqual([ACME.id, ACME.id, ACME.id, ACME.id])
+    expect(requestHeaders(0)['X-Workspace-Id']).toBeUndefined()
   })
 })
 
@@ -528,16 +515,15 @@ describe("the agents and workflows calls name the workspace whose agents they ar
     ['workflows: validate', () => workflowsApi.validate({})],
   ]
 
-  it.each(calls)('%s', async (_name, call) => {
+  // (the expanded view is the engineering family's, the current workspace's since 8.00.00: below)
+  const notEngineering = calls.filter(([name]) => name !== 'workflows: expanded')
+  it.each(notEngineering)('%s', async (_name, call) => {
     setCurrentWorkspace(ACME)
     mockJsonOnce({})
     await call().catch(answerShapeIgnored)
     expect(fetchMock()).toHaveBeenCalledTimes(1)
     expect(requestHeaders(0)['X-Workspace-Id']).toBeUndefined()
   })
-
-  // (the expanded view is the engineering family's, its own scope: the moved case below)
-  const notEngineering = calls.filter(([name]) => name !== 'workflows: expanded')
   /** One call in acme, as `arrange` leaves it: how many requests went out, and the workspace the first named. */
   const sentFromAcme = async (arrange: () => void, call: () => Promise<unknown>) => {
     setCurrentWorkspace(ACME)
@@ -562,14 +548,13 @@ describe("the agents and workflows calls name the workspace whose agents they ar
       expect(await sentFromAcme(() => setDeploymentMoved(true), call)).toStrictEqual([1, ACME.id])
     })
 
-    // 3g3-c slice 3b: a workflow's expanded view is the engineering family's (lambda/shared/engineering_workspace.py
-    // `_FAMILY`): the engineering agents' scope, moved or not, which a workspace's header there would meet 409.
-    it("workflows: expanded names the engineering agents' scope, not the current workspace", async () => {
+    // 8.00.00 (W4): a workflow's expanded view is the engineering family's: the current workspace, moved or not.
+    it('workflows: expanded names the current workspace', async () => {
       setCurrentWorkspace(ACME)
       setDeploymentMoved(true)
       mockJsonOnce({})
       await workflowsApi.expanded(WORKFLOW).catch(answerShapeIgnored)
-      expect(requestHeaders(0)['X-Workspace-Id']).toBeUndefined()
+      expect(requestHeaders(0)['X-Workspace-Id']).toBe(ACME.id)
     })
   })
 })

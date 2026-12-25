@@ -66,12 +66,25 @@ describe('BuildFromPrd', () => {
     expect(screen.queryByRole('button', { name: 'Build from this PRD' })).not.toBeInTheDocument()
   })
 
-  it("is not offered inside a workspace: the engineering agents build the deployment's PRDs only (7.80.00)", async () => {
-    routeFetchApi({ 'GET /agents': () => ({ items: [agent('ag_a', 'feature_request')] }) })
+  it("is offered inside a workspace to its admin: its engineering agents build its own PRDs (8.00.00)", async () => {
+    adminFlag.isAdmin = false
+    routeFetchApi({ 'GET /agents': () => ({ items: [agent('ag_a', 'feature_request')] }),
+      'GET /me/workspaces/current': () => ({ workspace: ACME }) })
     setCurrentWorkspace(ACME)
     try {
       renderButton()
-      // (it never asks for the agents: the button would show once they answered)
+      expect(await screen.findByRole('button', { name: 'Build from this PRD' })).toBeInTheDocument()
+    } finally {
+      setCurrentWorkspace(null)
+    }
+  })
+
+  it("is not offered inside a workspace to its editor, even one in the deployment's admins", async () => {
+    adminFlag.isAdmin = true
+    routeFetchApi({ 'GET /agents': () => ({ items: [agent('ag_a', 'feature_request')] }) })
+    setCurrentWorkspace({ ...ACME, role: 'editor' })
+    try {
+      renderButton()
       await new Promise((resolve) => { setTimeout(resolve, 20) })
       expect(fetchApi).not.toHaveBeenCalled()
       expect(screen.queryByRole('button', { name: 'Build from this PRD' })).not.toBeInTheDocument()
