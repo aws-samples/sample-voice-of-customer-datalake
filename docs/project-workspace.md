@@ -273,9 +273,9 @@ voc-feedback or the review metrics, and a generation reads them only when asked.
 | `POST /projects/{id}/document` (PRD, PR/FAQ) | `data_sources.feature_requests: true`, top-level `feature_request_board_ids?` |
 
 `feature_request_board_ids` takes at most 20 board ids (`brd_…`); absent means every non-archived board. A
-non-boolean flag or a malformed id list is a 400 before any job row, and so is the flag inside a workspace
-("Feedback board requests aren't available in workspaces yet": the boards' table is the deployment's; a job that
-carries the flag there anyway runs without them, logged). The job reads the boards' requests in the same
+non-boolean flag or a malformed id list is a 400 before any job row. Inside a workspace a job reads that
+workspace's own boards and requests only (8.00.00: a workspace's boards are its own; outside one the deployment's,
+`lambda/shared/feature_request_context.py` `config_context`, `document_context`). The job reads the boards' requests in the same
 `days` window (on the request's `created_at`, `0` = all time) through `lambda/shared/feature_request_evidence.py`,
 most-supported first, at most 200 and about 30,000 characters (`lambda/shared/feature_request_context.py`), and puts
 them in their own section, headed "Feature requests from the feedback boards", as a `<feature_requests>` data block

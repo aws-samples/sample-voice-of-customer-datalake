@@ -4,7 +4,9 @@ An **agent** watches the reviews in its scope (all, or some categories and subca
 fires, runs a **workflow**: aggregate the problems, pick or create a project, choose or generate personas,
 research, write a PR/FAQ and PRD, have the personas review them until they agree, build a prototype with the
 company design system, review that, and hand the result to the right owner. Administrators create, edit and enable
-agents. Any signed-in user can read the agents whose whole scope their category access covers. Notifications are
+agents: in a workspace its admins acting for themselves (never the deployment's `admins` group or a delegated
+caller), outside one the deployment's administrators. Any signed-in user (in a workspace, any member) can read the
+agents whose whole scope their category access covers. Notifications are
 in-app only.
 
 The crew model follows KiroCrew: a **conductor** decides and verifies but never does the work. **Crewmates**
@@ -169,9 +171,9 @@ lists or reads one (404).
   (`shared/agent_runs_scope.py` `runs_workspace`). Anywhere else an agent with `engineering` settings is refused (400) and an engineering flow
   (409), the agents routes list them only in that scope, and an `/agents/engineering/*` route that does not work per
   workspace answers 409 to a request naming another workspace. A workspace's own product
-  agents and workflows are its own (`WS#{ws}#…` rows): the web app's agents calls name the current workspace when it
-  holds its own data or the deployment has moved into default, and the deployment's scope otherwise
-  (`frontend/src/workspace/agentsCallScope.ts`). "Build from this PRD" is not offered inside a workspace, and a run on a
+  agents and workflows are its own (`WS#{ws}#…` rows): inside a workspace the web app's agents calls always name the
+  current workspace (8.00.00), and its admins, acting for themselves, write them (`lambda/shared/agents_gate.py`).
+  "Build from this PRD" is not offered inside a workspace, and a run on a
   PRD builds only one of the deployment's own projects. An engineering agent's Settings say "Runs on the deployment's
   feedback".
 - The assistant's agent tools have no engineering field, and every agent write is an administrator's acting for

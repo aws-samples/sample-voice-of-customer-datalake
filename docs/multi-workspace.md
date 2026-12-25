@@ -3,12 +3,16 @@
 One deployment of the platform (one set of tables, buckets and Lambdas) serves several separate teams or customers,
 each in its own **workspace**. It is the pool model: every row and object carries its workspace, so a team only ever
 sees its own data. The control plane, members, the per-workspace data path (ingestion, processing, retention, erasure,
-export and hard delete), settings, Radar, memory, conversations, logs, MCP credentials and product agents are built.
+export and hard delete), settings, Radar, memory, conversations, logs, MCP credentials, product agents, automations
+and plans, participants, feedback boards (Promote included) and the morning brief are built.
 Projects and everything behind the projects seam are per workspace with the projects' switch, `workspacesNative`
 ([Deployment Guide](deployment.md#workspacesnative)). A new deployment is born on workspaces: the deploy finds no
 VocCoreStack and turns the switch on by itself, the web app opens nothing outside a workspace, and a platform admin
 creates the first one. An existing deployment keeps it off until its migration, and a request that names no workspace
-acts in the deployment's own scope, as before workspaces.
+acts in the deployment's own scope, as before workspaces. The stores the deployment once shared with every workspace
+(participants, a board request's Promote, the automations and plans, the morning brief) are split per workspace on
+every deployment, whatever the projects' switch says (8.00.00): a request that names a workspace reads and writes that
+workspace's rows, one that names none the deployment's.
 
 > **Words.** Here a *workspace* is the tenant: a team's whole copy of the product. Older docs also say "workspace" for
 > a deployment's shared content (TENETS.md D5's "workspace deletes"); all of that belongs to exactly one workspace.
@@ -202,15 +206,16 @@ checks `ws_repo.workspace_is_active` before it writes.
 | Role | Can |
 |---|---|
 | Viewer | Read the workspace's feedback, dashboards, projects (those shared with them) and documents, and comment on documents (thread, reply, resolve, reopen, delete their own thread) |
-| Editor | Everything a viewer can, plus write: projects, documents, personas, agents, the imports a non-admin may run |
-| Admin | Everything an editor can, plus the Administration tabs, members and invites, export and delete of the workspace |
+| Editor | Everything a viewer can, plus write: projects, documents, personas, the imports a non-admin may run |
+| Admin | Everything an editor can, plus the Administration tabs, members and invites, agents and workflows (`lambda/shared/agents_gate.py`), the participants: people, lists and asks (`lambda/shared/participants_access.py`), the boards' settings and a request's Promote, export and delete of the workspace |
 | Platform admin | Create workspaces, see the platform console, enter any workspace as an admin (audited: a non-member's entry when made; a member's only on a request that needs more than their role) |
 
 A platform admin who is a viewer or editor acts as that member until an access needs more: `is_workspace_admin`,
 `can_edit`, a project only the admin bypass opens (`lambda/shared/project_access.py` `ProjectAccess.allows`,
 `admin_bypass`, `membership_edits`), or a read that shows more than their role. The `platform_admin_entry` row is then
-written at most once per 30 s fill; one that cannot be written refuses the access. The projects, boards, agents, chat
-and library APIs never elevate (`elevate=False`). What a view shows (`ProjectAccess.to_dict`, `shows_admin_bypass`)
+written at most once per 30 s fill; one that cannot be written refuses the access. The projects, agents and plans,
+chat and library APIs never elevate (`elevate=False`); the boards and participants routes do (8.00.00), so an entered
+platform admin acts there as the workspace's admin. What a view shows (`ProjectAccess.to_dict`, `shows_admin_bypass`)
 is not an access. Roles are read only through these helpers (`lambda/shared/test/test_workspace_elevation.py`).
 Every member reads the member list; only admins add, change roles or remove others; any member may leave.
 
@@ -277,8 +282,8 @@ Every member reads the member list; only admins add, change roles or remove othe
   The workspace's admins find the picker on Workspace settings.
 - **Brand** (name, products, the AI's tone) per workspace; logo and colours stay global. Workspace admins edit it on
   `/workspace/{slug}/workspace-settings`; the deployment's at `/admin/workspaces/deployment-brand`
-  (`frontend/src/api/brandApi.ts`, the `'deployment'` scope). Participant emails and boards still use the
-  deployment's brand (`lambda/shared/engagement_config.py` `brand_name`).
+  (`frontend/src/api/brandApi.ts`, the `'deployment'` scope). A workspace's participant emails and a Promote use the
+  workspace's brand name (`lambda/shared/engagement_config.py` `brand_name(workspace=…)`, 8.00.00).
 - **Resolved problems**: any member reads (only problems under categories they may see); an editor or admin marks.
 - **Radar**: every `/radar` route resolves the workspace (`lambda/api/radar_handler.py`, `lambda/shared/radar_keys.py`:
   `WS#{ws}#SETTINGS#radar`, `WS#{ws}#RADAR#{brand}#…`, `WS#{ws}#RELEASE#{brand}`, `WS#{ws}#RADARSCAN`); the Exa key
@@ -514,7 +519,8 @@ of the workspace, every key the workspace's).
    - Every current object under `ws/{ws}/` except exports and `ws/{ws}/scratch/`, as `objects/<key without ws/{ws}/>`.
      No older versions. An object over 3 GiB, gone, or unnamable in a zip is listed as not included.
    - **Never exported:** credentials; members' conversations (only how many people have any); personal memories and
-     cursors (counted); a review link's id and a reviewer's email digest; participant lists and people; voc-agents'
+     cursors (counted); a review link's id and a reviewer's email digest; participant lists and people; the members'
+     morning briefs, subscriptions and brief preferences (`morning_briefs`, rebuilt where imported); voc-agents'
      engineering rows.
    - The starter gets a job notice. The page offers the download for 7 days; each link
      (`POST …/export/link`, audited `export_link_issued`) works 15 minutes; no email. Objects are tagged
@@ -573,7 +579,7 @@ of the workspace, every key the workspace's).
      `AUDIT#tombstone#<source>` / `{ws}#{id}`, paced near 800 a second, then batch deletes); counters; run, breaker, log,
      config, form, import and job rows; watermarks; memory (tombstone `AUDIT#tombstone#memory` / `{ws}#{memory id}`);
      exports; every version and open upload under `ws/{ws}/` of the raw bucket, then the S3 import bucket; Radar;
-     feedback boards; settings and `USERCTX` rows; review links (`release_share_route`); projects (registry
+     feedback boards; settings, `USERCTX` rows and the members' morning briefs (`WS#{ws}#BRIEF`); review links (`release_share_route`); projects (registry
      `WS#{ws}#PROJECT_IDS`, `release_project_claim`) and the company persona library; participants; the Documents
      Library; plans; agents and workflows; the `AGENTS_ON` row; members' conversations (every owner listed in
      `WS#{ws}#CONVERSANTS`); the engineering
@@ -664,7 +670,8 @@ moved project a claim naming `default`, so after the cut-over an id is looked up
 names it, and `test_project_stores_workspace.py` that each store keeps it on inner calls. `project_keys.py`
 `require_deployment` raises a store's named refusal (`PROJECT_GATE_STORE`, `PROJECT_JOB_WORK_STORE`,
 `ASSIST_WORK_STORE`, `AGENT_RUNS_STORE`, …). `shared/project_request_scope.py` `project_scope` is the seam: `RESOLVE`
-reads `PROJECTS_RESOLVE`; other shared stores keep their own flag, `SHARED_STORES_SPLIT`. `api/projects_handler.py`
+reads `PROJECTS_RESOLVE` and splits the projects only; the other shared stores (participants, Promote, the
+automations and plans, the brief) are split per workspace on every deployment (8.00.00), with no flag. `api/projects_handler.py`
 `NOT_YET` is empty (every project route is per workspace). `shared/project_scope.py` keeps the switch row
 (`PROJECTS_SWITCH` / `MIGRATION#projects-switch`, `projects_switched`), which turns nothing on (decision 22);
 `scripts/projects/switch_projects.py` runs the upgrade check that is the migration's precondition.
@@ -741,6 +748,7 @@ exported, exported transcripts not scanned for secrets.
 |---|---|---|
 | 3a, 3b, 3c | Claim and registry; document versions and series; job rows, status index and worker events | built |
 | 3d, 3e | Participants and persona copy; comments, review links and routing rows, object keys under `ws/{ws}/` | built |
+| B2b (B2b-1 to B2b-4) | Feedback boards in a workspace: its insights, the enrich, raw copies under `ws/{ws}/raw/feature_requests/`, and a request's Promote into the board's workspace (8.00.00, `lambda/shared/feature_requests_promote.py`) | built |
 | 3f | Product-doc extractor takes a workspace upload by key, claim and status | built |
 | 3g, 3g-a, 3g-b | Export, hard delete and erasure of a workspace's projects; 3g-a the export, 3g-b the erasure | built |
 | 3g-d, 3g-d2 | The deployment's projects by Query, its registries and backfill; the `registries` phase, no Scan | built |
@@ -755,7 +763,8 @@ exported, exported transcripts not scanned for secrets.
 | 3g2, 3g3-b | Erasure by email reaches participants in every scope; the engineering agents' lineage and memory | built |
 | 3g2-raw, 3g2-orphan, 3g2-serial | A board edit's late raw copy; raw copies of a deleted request or +1; two deployment erasures racing (the migration lock serialises them unless stale) | open |
 | 3g3, 3g3-a | Agents per workspace; 3g3-a the general agents and workflows, export and `agents` sweep | built |
-| 3g3-ui-agents, 3g3-delete | The Agents page gated by workspace role; a real delete of one agent or workflow | open |
+| 3g3-ui-agents | The Agents page gated by workspace role (`frontend/src/pages/Agents/useAgentsAdmin.ts`, 8.00.00) | built |
+| 3g3-delete | A real delete of one agent or workflow | open |
 | 3g3-r (r1, r2a–r2d), 3g3-plans | An agent's runs in its workspace: copied runs, start/cancel/decide, the heartbeat walk, plan steps (W1); plans in the agents registry, export and delete | built |
 | 3g3-b-old-runs, -versions, -accounts, -index, -paging, -text | Runs with no list row; a memory version's ids; a deleted account's memories; a reverse index; paging one erasure; run goals and transcripts | open |
 | 3g3-c (c1, parts 1–4, slice 2b), E1–E4 | Engineering data in default's workspace; `migrate_copy.py engineering`, `engineering-objects`, `engineering-agents`; E4 delete and erasure reach the copies | built |

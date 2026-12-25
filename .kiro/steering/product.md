@@ -110,7 +110,7 @@ Inside a workspace every signed-in route below lives under `/workspace/{slug}/` 
 | Data sources | `/scrapers` | Every feedback source: web scrapers, app/review pages, imports |
 | Import wizard | `/scrapers/import` | Import a file: columns detected, confirmed, imported (admins; in a workspace its admins) |
 | Feedback Forms | `/feedback-forms/*` | Manage embeddable feedback forms: list, builder, preview, results |
-| Participants | `/participants/*` | Lists of people to ask for feedback, people, asks (admins) |
+| Participants | `/participants/*` | Lists of people to ask for feedback, people, asks (admins: in a workspace its admins) |
 | Feedback boards | `/feature-requests`, `/feature-requests/insights`, `/feature-requests/requests/*`, `/feature-requests/:slug/*` | Boards, their insights, one board and a request open on it |
 | Memory | `/memory/*` | Company and personal memory, review, imports |
 | Company | `/company/*` | Company vision, design system, company personas |
