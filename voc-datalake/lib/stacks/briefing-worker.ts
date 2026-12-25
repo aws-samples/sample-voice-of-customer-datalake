@@ -98,7 +98,8 @@ function grantBriefingReads(worker: Construct, props: BriefingWorkerProps, role:
   // Reviews on the date / urgency indexes (signals, quotes).
   // Urgent reviews: keys from the urgency index (INCLUDE projection), then the fields by key.
   feedbackTable.grant(role, 'dynamodb:BatchGetItem', 'dynamodb:Query');
-  // Counters, category config, access rows, preferences, BRIEF#/BRIEFORG#/BRIEFSUB rows.
+  // Counters, category config, access rows, preferences, BRIEF#/BRIEFORG#/BRIEFSUB rows and (8.00.00, W4a) the
+  // BRIEFINDEX registry row put before each write of cards (lambda/shared/briefing_store.py `register_partition`).
   aggregatesTable.grant(role, 'dynamodb:GetItem', 'dynamodb:PutItem', 'dynamodb:UpdateItem', 'dynamodb:Query');
   // Memory recall (pool Query, touch-used UpdateItem) and the review queue counts.
   memoryTable.grant(role, 'dynamodb:Query', 'dynamodb:UpdateItem');

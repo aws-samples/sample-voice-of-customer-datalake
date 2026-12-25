@@ -651,6 +651,10 @@ export function createRetentionWorker(scope: Construct, id: string, props: Reten
   }));
   aggregatesTable.grant(role, 'dynamodb:GetItem', 'dynamodb:PutItem', 'dynamodb:UpdateItem', 'dynamodb:Query',
     'dynamodb:BatchGetItem');
+  // (8.00.00, W4a) An erasure's walk of the morning briefs (lambda/jobs/retention/briefs.py) uses the Query and
+  // UpdateItem above: the `BRIEFINDEX` registry, the `BRIEF#*` / `BRIEFORG#*` partitions it lists and a workspace's
+  // `WS#{ws}#BRIEF`; a brief row is redacted, never deleted (no delete is granted there:
+  // retention-policy-evaluation.test.ts).
   // The forms' test responses are not feedback items (voc-aggregates, FEEDBACK_FORM_TEST / WS#{ws}#FEEDBACK_FORM_TEST,
   // {form_id}#…), and retention and erasure reach them too: the delete is pinned to their own partitions, which hold
   // nothing else (IAM pins a partition, never a sort-key prefix: in the forms partition it would reach every form's

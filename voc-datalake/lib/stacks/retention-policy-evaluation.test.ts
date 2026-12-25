@@ -192,6 +192,24 @@ const PIN_FORM = 'pf_0123456789abcdef';
 const DELETE_RECORD = ['pk', 'sk', 'kind', 'target', 'actor', 'reason', 'deleted_at'];
 const NONE = { 'dynamodb:ReturnValues': 'NONE' };
 const SPECIFIC = { 'dynamodb:Select': 'SPECIFIC_ATTRIBUTES' };
+/** (8.00.00, W4a) An erasure's walk of the morning briefs (lambda/jobs/retention/briefs.py): the deployment's
+ *  registry and each listed partition, a workspace's one brief partition, by Query (projected), and a brief row's
+ *  cards, headline and summary rewritten; the table's own Query and UpdateItem, no new grant. */
+const BRIEF_PARTITIONS = ['BRIEF#sub-ana', 'BRIEFORG#0123456789abcdef01234567', `WS#${WS}#BRIEF`];
+const BRIEF_REQUESTS: readonly Request[] = [
+  { what: 'the brief registry', action: 'dynamodb:Query', table: 'Aggregates', key: 'BRIEFINDEX', attributes: ['sk'],
+    context: SPECIFIC },
+  ...BRIEF_PARTITIONS.flatMap((key): Request[] => [
+    { what: `the brief rows of ${key}`, action: 'dynamodb:Query', table: 'Aggregates', key,
+      attributes: ['pk', 'sk', 'cards', 'headline', 'summary'], context: SPECIFIC },
+    { what: `a brief's redaction in ${key}`, action: 'dynamodb:UpdateItem', table: 'Aggregates', key,
+      attributes: ['pk', 'sk', 'cards', 'headline', 'summary'] },
+  ]),
+];
+/** A brief row is redacted, never deleted, and found by Query, never a Scan. */
+const BRIEFS_REFUSED: readonly Request[] = BRIEF_PARTITIONS.flatMap((key): Request[] =>
+  ['dynamodb:DeleteItem', 'dynamodb:BatchWriteItem'].map((action) => ({
+    what: `${action} of a brief in ${key}`, action, table: 'Aggregates', key })));
 /** The requests the worker's code makes on every build. */
 const EVERY_BUILD: readonly Request[] = [
   { what: 'a feedback item', action: 'dynamodb:DeleteItem', table: 'Feedback', key: 'SOURCE#web' },
@@ -284,6 +302,7 @@ const EVERY_BUILD: readonly Request[] = [
     what: `a pin's record in ${key}`, action: 'dynamodb:PutItem', table: 'Aggregates', key,
     attributes: [...TOMBSTONE, 'source', 'store', 'mode', 'run_id', 'job_id', 'kind', 'action'] })),
   // Raw objects, each with both delete actions.
+  ...BRIEF_REQUESTS,
   ...['raw/web/2026/01/01/f1/0123456789abcdef.json', 'silver/web/f1/20260101T000000000000Z-0a.json',
     `ws/${WS}/raw/web/2026/01/01/f1/0a.json`, `ws/${WS}/silver/web/f1/20260101T000000000000Z-0a.json`,
     `ws/${WS}/exports/ex_1/workspace-export.zip`].flatMap((object) => ['s3:DeleteObject', 's3:DeleteObjectVersion']
@@ -448,7 +467,7 @@ describe.each([
     expect(answer.allowedBy).toBeGreaterThan(0);
   });
 
-  it.each([...PROJECTS_REFUSED, ...FEEDBACK_INDEXES_REFUSED, ...PINS_REFUSED, ...ASKS_LISTING_REFUSED]
+  it.each([...PROJECTS_REFUSED, ...FEEDBACK_INDEXES_REFUSED, ...PINS_REFUSED, ...ASKS_LISTING_REFUSED, ...BRIEFS_REFUSED]
     .map((request) => [request.what, request]))('refuses %s', (_what, request) => {
     expect(allowed(evaluate(statements, request))).toBe(false);
   });
