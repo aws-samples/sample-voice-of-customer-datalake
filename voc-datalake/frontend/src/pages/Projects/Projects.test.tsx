@@ -325,7 +325,7 @@ describe('Projects', () => {
         const user = await openCreateModal()
         const dialog = screen.getByRole('dialog')
         expect(await within(dialog).findByRole('alert')).toHaveTextContent(
-          /^Projects, people and agents are shared across the deployment until workspaces are switched on/)
+          /^Projects are kept by the deployment until it moves into its default workspace/)
         await typeProjectName(user, 'Test Project{Enter}')
         expect(within(dialog).getByRole('button', { name: /Create Project$/i })).toBeDisabled()
         expect(mockCreateProject).not.toHaveBeenCalled()

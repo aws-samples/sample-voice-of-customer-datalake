@@ -18,12 +18,11 @@ import { setCurrentWorkspace } from './currentWorkspace'
 import { sharedUntilSwitchedText, useProjectWriteRefused, useProjectsShared } from './sharedUntilSwitched'
 import { setDeploymentMoved } from './workspacesRequired'
 
-const BEFORE = 'Projects, people and agents are shared across the deployment until workspaces are switched on: do this '
-  + 'outside a workspace or in the default workspace.'
-const MOVED = 'Projects, people and agents are shared across the deployment until workspaces are switched on: do this '
-  + 'in the default workspace.'
-const ASK = "People and agents can't be changed in this workspace until the deployment's move into the default "
-  + 'workspace is finished: ask your administrator.'
+const BEFORE = 'Projects are kept by the deployment until it moves into its default workspace: create this project '
+  + 'outside a workspace or in default.'
+const MOVED = 'Projects are kept by the deployment until it moves into its default workspace: create this project in default.'
+const ASK = "Projects can't be created in this workspace until the deployment's move into the default workspace is "
+  + 'finished: ask your administrator.'
 
 /** The hooks' answers in ACME once the server has answered `answer` about it. */
 function answersIn(answer: Record<string, unknown>) {

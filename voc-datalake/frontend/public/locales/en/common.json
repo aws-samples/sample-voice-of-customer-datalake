@@ -195,9 +195,9 @@
       "viewer": "Viewer"
     },
     "sharedData": "Each workspace keeps its own feedback, dashboards, brand, resolved problems, categories, dimensions, source policies, assistant conversations, memory, Documents Library and Radar, and the plugins its admins turn on collect feedback into it. Projects, people, agents, the home brief and the other settings are still shared by every workspace.",
-    "sharedUntilSwitched": "Projects, people and agents are shared across the deployment until workspaces are switched on: do this outside a workspace or in the default workspace.",
-    "sharedUntilSwitchedMoved": "Projects, people and agents are shared across the deployment until workspaces are switched on: do this in the default workspace.",
-    "sharedMovedAskAdministrator": "People and agents can't be changed in this workspace until the deployment's move into the default workspace is finished: ask your administrator.",
+    "sharedUntilSwitched": "Projects are kept by the deployment until it moves into its default workspace: create this project outside a workspace or in default.",
+    "sharedUntilSwitchedMoved": "Projects are kept by the deployment until it moves into its default workspace: create this project in default.",
+    "sharedMovedAskAdministrator": "Projects can't be created in this workspace until the deployment's move into the default workspace is finished: ask your administrator.",
     "movedSettings": "Since this deployment moved into its default workspace, these settings are the default workspace's.",
     "openInDefault": "Open them in the default workspace",
     "moreFailed": "The next page could not be loaded. Choose Show more to try again.",
