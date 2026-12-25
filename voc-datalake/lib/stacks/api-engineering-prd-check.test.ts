@@ -28,7 +28,7 @@ describe('the PRD check\'s grant on the agents API', { timeout: SYNTH_TIMEOUT_MS
     expect(serviceEnvironment(apiTemplateEngineeringOff(), 'voc-agents-api').PROJECTS_TABLE).toBeUndefined();
   });
 
-  it('reads the deployment\'s project META only, projected, with the engineering module on', () => {
+  it('reads the run scope\'s project META only (the deployment\'s or one workspace id\'s), projected, with the module on', () => {
     expect(projectStatements(on()).map((statement) => [statement.actions, statement.condition])).toStrictEqual([[
       ['dynamodb:GetItem'], {
         'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [...PRD_PROJECT_PARTITIONS] },
@@ -36,7 +36,8 @@ describe('the PRD check\'s grant on the agents API', { timeout: SYNTH_TIMEOUT_MS
         'ForAllValues:StringEquals': { 'dynamodb:Attributes': [...PRD_PROJECT_ATTRIBUTES] },
         StringEqualsIfExists: { 'dynamodb:Select': 'SPECIFIC_ATTRIBUTES' },
       }]]);
-    expect(PRD_PROJECT_PARTITIONS).toStrictEqual(['PROJECT#*']);
+    // (8.00.00: a workspace's run checks its own project, lambda/shared/engineering_prd.py)
+    expect(PRD_PROJECT_PARTITIONS).toStrictEqual(['PROJECT#*', `WS#ws_${'?'.repeat(26)}#PROJECT#*`]);
     expect(JSON.stringify(serviceEnvironment(on(), 'voc-agents-api').PROJECTS_TABLE)).toMatch(/Projects/);
   });
 
