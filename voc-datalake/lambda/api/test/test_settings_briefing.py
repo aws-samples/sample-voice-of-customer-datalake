@@ -89,14 +89,14 @@ class TestPreferences:
         _, body = _call(world, api_gateway_event, lambda_context, 'PUT',
                         body={'enabled': True, 'hour': 7, 'time_zone': 'Europe/Paris'})
         assert (body['enabled'], body['hour'], body['time_zone']) == (True, 7, 'Europe/Paris')
-        row = world.table.get_item(Key=briefing_store.subscriber_key(world.subs['ana']))['Item']
+        row = world.table.get_item(Key=briefing_store.subscriber_key(world.subs['ana'], workspace=None))['Item']
         assert (row['hour'], row['time_zone'], row['username'], row['site_url']) == (
             7, 'Europe/Paris', 'ana', 'https://voc.example.com')
 
     def test_turning_it_off_removes_the_index_row(self, world, api_gateway_event, lambda_context):
         _call(world, api_gateway_event, lambda_context, 'PUT', body={'enabled': True})
         _call(world, api_gateway_event, lambda_context, 'PUT', body={'enabled': False})
-        assert 'Item' not in world.table.get_item(Key=briefing_store.subscriber_key(world.subs['ana']))
+        assert 'Item' not in world.table.get_item(Key=briefing_store.subscriber_key(world.subs['ana'], workspace=None))
 
     def test_email_subscribes_the_callers_own_cognito_address(self, world, api_gateway_event, lambda_context):
         _, body = _call(world, api_gateway_event, lambda_context, 'PUT', body={'enabled': True, 'email': True})
@@ -151,9 +151,9 @@ class TestPreferences:
 
 
 def _ready_brief(world, sub: str, generated: datetime, marker: str) -> None:
-    row = world.table.get_item(Key=briefing_prefs.preferences_key(sub)).get('Item')
+    row = world.table.get_item(Key=briefing_prefs.preferences_key(sub, workspace=None)).get('Item')
     world.table.put_item(Item={
-        **briefing_store.brief_key(sub, generated.strftime('%Y-%m-%d')), 'status': 'ready',
+        **briefing_store.brief_key(sub, generated.strftime('%Y-%m-%d'), workspace=None), 'status': 'ready',
         'generated_at': generated.isoformat(), 'feedback_marker': marker, 'card_state': {},
         'settings_marker': briefing_store.settings_marker(briefing_prefs.stored_preferences(row)),
         'cards': [{'id': CARD, 'kind': 'whats_new', 'title': '12 reviews', 'facts': {'current': 12}}],
@@ -182,7 +182,7 @@ class TestBriefAndRefresh:
     def test_a_fresh_brief_is_rebuilt_only_after_new_reviews(self, world, api_gateway_event, lambda_context,
                                                             new_reviews, status, queued):
         now = datetime.now(UTC)
-        marker = 'stale-marker' if new_reviews else briefing_store.feedback_marker(world.table, now)
+        marker = 'stale-marker' if new_reviews else briefing_store.feedback_marker(world.table, now, workspace=None)
         _ready_brief(world, world.subs['ana'], now - timedelta(minutes=5), marker)
         _, body = _call(world, api_gateway_event, lambda_context, 'POST', path=f'{PATH}/refresh')
         assert body['status'] == status
@@ -192,7 +192,7 @@ class TestBriefAndRefresh:
     def test_a_fresh_brief_is_rebuilt_after_its_language_or_instructions_change(
             self, world, api_gateway_event, lambda_context, change):
         now = datetime.now(UTC)
-        _ready_brief(world, world.subs['ana'], now - timedelta(minutes=5), briefing_store.feedback_marker(world.table, now))
+        _ready_brief(world, world.subs['ana'], now - timedelta(minutes=5), briefing_store.feedback_marker(world.table, now, workspace=None))
         _call(world, api_gateway_event, lambda_context, 'PUT', body=change)
         _, body = _call(world, api_gateway_event, lambda_context, 'POST', path=f'{PATH}/refresh')
         assert body['status'] == 'pending'
@@ -230,7 +230,7 @@ REFRESH = f'{PATH}/refresh'
 
 
 def _row(world) -> dict:
-    return world.table.get_item(Key=briefing_prefs.preferences_key(world.subs['ana'])).get('Item') or {}
+    return world.table.get_item(Key=briefing_prefs.preferences_key(world.subs['ana'], workspace=None)).get('Item') or {}
 
 
 class TestRefreshLanguage:
@@ -253,7 +253,7 @@ class TestRefreshLanguage:
         assert (view['language'], view['language_source'], view['enabled']) == ('pl', 'ui', True)
 
     def test_a_row_without_a_source_counts_as_ui(self, world, api_gateway_event, lambda_context):
-        world.table.put_item(Item={**briefing_prefs.preferences_key(world.subs['ana']), 'language': 'en',
+        world.table.put_item(Item={**briefing_prefs.preferences_key(world.subs['ana'], workspace=None), 'language': 'en',
                                    'enabled': True})
         _call(world, api_gateway_event, lambda_context, 'POST', path=REFRESH, body={'language': 'de'})
         assert (_row(world)['language'], _row(world)['enabled']) == ('de', True)
@@ -275,7 +275,7 @@ class TestRefreshLanguage:
 
     def test_a_new_ui_language_rebuilds_a_fresh_brief(self, world, api_gateway_event, lambda_context):
         now = datetime.now(UTC)
-        _ready_brief(world, world.subs['ana'], now - timedelta(minutes=5), briefing_store.feedback_marker(world.table, now))
+        _ready_brief(world, world.subs['ana'], now - timedelta(minutes=5), briefing_store.feedback_marker(world.table, now, workspace=None))
         _, same = _call(world, api_gateway_event, lambda_context, 'POST', path=REFRESH, body={'language': 'en'})
         _, other = _call(world, api_gateway_event, lambda_context, 'POST', path=REFRESH, body={'language': 'pl'})
         assert (same['status'], other['status'], len(world.messages())) == ('up_to_date', 'pending', 1)

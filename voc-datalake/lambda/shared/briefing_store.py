@@ -10,6 +10,15 @@ Keys (docs/briefing.md):
   with identical category + source access), built once per group per day.
 - ``BRIEFSUB`` / ``USER#{sub}`` — the subscriber index the dispatcher reads; only
   users with the scheduled brief ON have a row, so an idle deployment reads nothing.
+
+Those are the deployment's rows (a request that names no workspace, a deployment before its migration). A workspace's
+brief is its own (8.00.00, 3h-S10): one partition, ``WS#{ws}#BRIEF`` (``brief_partition``), holding its members'
+briefs ``USER#{sub}#{local day}``, its scope groups' org layers ``ORG#{scope_hash}#{UTC day}``, its subscriber index
+``SUB#{sub}`` and its members' preferences ``PREF#{sub}`` (shared/briefing_prefs.py). A person in two workspaces has
+one brief, one set of preferences and one subscription in each, and the hard delete removes the partition whole
+(jobs/workspace_delete/sweeps.py). Every call on a workspace's rows goes through the workspace's own view
+(shared/ingest_tables.py ``scoped_calls``, shared/scoped_query.py ``query_partition``), which refuses any other key.
+A brief row also carries its ``day`` (in a workspace the sort key holds more than the day).
 """
 from __future__ import annotations
 
@@ -27,16 +36,25 @@ from shared.aws import is_conditional_check_failure
 from shared.category_access import CategoryScope
 from shared.dynamo_values import as_count, plain, text_field
 from shared.exceptions import NotFoundError, ValidationError
+from shared.ingest_tables import scoped_calls
 from shared.memory_policy import parse_datetime
-from shared.metric_keys import DAILY_TOTAL_PK
+from shared.metric_keys import DAILY_TOTAL_PK, metric_partition
 from shared.request_body import reject_unknown_fields
+from shared.scoped_query import SortRange, query_partition
 from shared.timestamps import ISO_DAY_RE
 from shared.update_expressions import set_clause
+from shared.ws_repo import WorkspaceScope
 
 BRIEF_PK_PREFIX: Final = 'BRIEF#'
 ORG_PK_PREFIX: Final = 'BRIEFORG#'
 SUBSCRIBERS_PK: Final = 'BRIEFSUB'
 SUBSCRIBER_SK_PREFIX: Final = 'USER#'
+#: A workspace's one brief partition (``WS#{ws}#BRIEF``) and the sort-key prefixes of its four kinds of row.
+WORKSPACE_PART: Final = 'BRIEF'
+READER_SK_PREFIX: Final = 'USER#'
+ORG_SK_PREFIX: Final = 'ORG#'
+WORKSPACE_SUBSCRIBER_SK_PREFIX: Final = 'SUB#'
+PREFERENCES_SK_PREFIX: Final = 'PREF#'
 #: The brief's env contract, read by the settings API (subscriptions) and the worker (mail, recipients).
 TOPIC_ENV: Final = 'BRIEFING_TOPIC_ARN'
 USER_POOL_ENV: Final = 'USER_POOL_ID'
@@ -56,16 +74,37 @@ PENDING_TIMEOUT: Final = timedelta(minutes=15)
 _CARD_ID_RE: Final = re.compile(r'^[a-z][a-z0-9_]{0,40}_[0-9a-f]{16}\Z')
 
 
-def brief_key(sub: str, day: str) -> dict[str, str]:
-    return {'pk': f'{BRIEF_PK_PREFIX}{sub}', 'sk': day}
+def brief_partition(workspace: WorkspaceScope) -> str:
+    """``WS#{ws}#BRIEF``: every brief row of the workspace (module docstring)."""
+    return workspace.key(WORKSPACE_PART)
 
 
-def org_key(scope_hash: str, day: str) -> dict[str, str]:
-    return {'pk': f'{ORG_PK_PREFIX}{scope_hash}', 'sk': day}
+def brief_key(sub: str, day: str, *, workspace: WorkspaceScope | None) -> dict[str, str]:
+    """``sub``'s brief of ``day``: the deployment's ``BRIEF#{sub}`` / day, or the workspace's ``USER#{sub}#{day}``."""
+    if workspace is None:
+        return {'pk': f'{BRIEF_PK_PREFIX}{sub}', 'sk': day}
+    return {'pk': brief_partition(workspace), 'sk': f'{READER_SK_PREFIX}{sub}#{day}'}
 
 
-def subscriber_key(sub: str) -> dict[str, str]:
-    return {'pk': SUBSCRIBERS_PK, 'sk': f'{SUBSCRIBER_SK_PREFIX}{sub}'}
+def org_key(scope_hash: str, day: str, *, workspace: WorkspaceScope | None) -> dict[str, str]:
+    """A scope group's org layer of ``day``, in the deployment's or the workspace's rows."""
+    if workspace is None:
+        return {'pk': f'{ORG_PK_PREFIX}{scope_hash}', 'sk': day}
+    return {'pk': brief_partition(workspace), 'sk': f'{ORG_SK_PREFIX}{scope_hash}#{day}'}
+
+
+def subscriber_key(sub: str, *, workspace: WorkspaceScope | None) -> dict[str, str]:
+    """``sub``'s row of the subscriber index the dispatcher reads (the deployment's, or the workspace's)."""
+    if workspace is None:
+        return {'pk': SUBSCRIBERS_PK, 'sk': f'{SUBSCRIBER_SK_PREFIX}{sub}'}
+    return {'pk': brief_partition(workspace), 'sk': f'{WORKSPACE_SUBSCRIBER_SK_PREFIX}{sub}'}
+
+
+def subscriber_query(workspace: WorkspaceScope | None) -> tuple[str, str | None]:
+    """The subscriber index's partition and its rows' sort-key prefix (None: the whole partition)."""
+    if workspace is None:
+        return SUBSCRIBERS_PK, None
+    return brief_partition(workspace), WORKSPACE_SUBSCRIBER_SK_PREFIX
 
 
 def scope_hash(scope: CategoryScope) -> str:
@@ -74,21 +113,47 @@ def scope_hash(scope: CategoryScope) -> str:
     return hashlib.sha256(canonical.encode('utf-8')).hexdigest()[:24]
 
 
-def feedback_marker(aggregates_table: Any, now: datetime) -> str:
-    """``{UTC day}:{reviews processed that day}`` — changes whenever a review lands."""
+def feedback_marker(aggregates_table: Any, now: datetime, *, workspace: WorkspaceScope | None) -> str:
+    """``{UTC day}:{reviews processed that day}`` — changes whenever a review lands (in ``workspace``: its own count)."""
     day = now.astimezone(UTC).strftime('%Y-%m-%d')
-    item = aggregates_table.get_item(Key={'pk': DAILY_TOTAL_PK, 'sk': day}).get('Item') or {}
+    key = {'pk': metric_partition(workspace, DAILY_TOTAL_PK), 'sk': day}
+    item = scoped_calls(aggregates_table, workspace).get_item(Key=key).get('Item') or {}
     return f'{day}:{as_count(item.get("count"))}'
 
 
-def latest_brief(aggregates_table: Any, sub: str) -> dict | None:
-    """The newest personal brief row of ``sub`` (any day), or None."""
-    page = aggregates_table.query(
-        KeyConditionExpression=Key('pk').eq(f'{BRIEF_PK_PREFIX}{sub}'),
-        ScanIndexForward=False, Limit=1,
-    )
+def latest_brief(aggregates_table: Any, sub: str, *, workspace: WorkspaceScope | None) -> dict | None:
+    """The newest personal brief row of ``sub`` (any day) in the deployment's or the workspace's rows, or None."""
+    if workspace is None:
+        page = aggregates_table.query(
+            KeyConditionExpression=Key('pk').eq(f'{BRIEF_PK_PREFIX}{sub}'),
+            ScanIndexForward=False, Limit=1,
+        )
+    else:
+        page = query_partition(workspace, aggregates_table, 'pk', brief_partition(workspace),
+                               sort=SortRange('sk', 'begins_with', f'{READER_SK_PREFIX}{sub}#'),
+                               ScanIndexForward=False, Limit=1)
     items = page.get('Items') or []
     return items[0] if items and isinstance(items[0], dict) else None
+
+
+def previous_org_row(aggregates_table: Any, scope_hash_value: str, before_day: str, *,
+                     workspace: WorkspaceScope | None) -> dict | None:
+    """The scope group's newest org layer of a UTC day before ``before_day`` (projected to ``generated_at``), or
+    None: the deployment's ``BRIEFORG#{hash}`` partition, or the workspace's ``ORG#{hash}#…`` rows."""
+    if workspace is None:
+        page = aggregates_table.query(
+            KeyConditionExpression=Key('pk').eq(f'{ORG_PK_PREFIX}{scope_hash_value}') & Key('sk').lt(before_day),
+            ScanIndexForward=False, Limit=1, ProjectionExpression='generated_at',
+        )
+        rows = page.get('Items') or []
+    else:
+        prefix = f'{ORG_SK_PREFIX}{scope_hash_value}#'
+        # BETWEEN is inclusive: the day itself may come back first, so two rows are read and it is left out.
+        page = query_partition(workspace, aggregates_table, 'pk', brief_partition(workspace),
+                               sort=SortRange('sk', 'between', prefix, f'{prefix}{before_day}'),
+                               ScanIndexForward=False, Limit=2, ProjectionExpression='sk, generated_at')
+        rows = [row for row in page.get('Items') or [] if str(row.get('sk')) < f'{prefix}{before_day}']
+    return rows[0] if rows and isinstance(rows[0], dict) else None
 
 
 def effective_status(item: Mapping[str, Any], now: datetime) -> str:
@@ -116,7 +181,7 @@ def brief_view(item: Mapping[str, Any] | None, now: datetime) -> dict[str, Any]:
     cards = [plain(card) for card in item.get('cards') or [] if isinstance(card, Mapping)]
     return {
         'status': effective_status(item, now),
-        'day': text_field(item, 'sk'),
+        'day': text_field(item, 'day') or text_field(item, 'sk'),
         'generated_at': text_field(item, 'generated_at'),
         'requested_at': text_field(item, 'requested_at'),
         'headline': text_field(item, 'headline') or '',
@@ -153,26 +218,28 @@ def is_building(item: Mapping[str, Any] | None, now: datetime) -> bool:
     return isinstance(item, Mapping) and effective_status(item, now) == STATUS_PENDING
 
 
-def mark_pending(aggregates_table: Any, sub: str, day: str, now: datetime) -> dict:
+def mark_pending(aggregates_table: Any, sub: str, day: str, now: datetime, *,
+                 workspace: WorkspaceScope | None) -> dict:
     """Flag the brief of ``day`` as being rebuilt and return the row; its cards stay readable meanwhile."""
-    response = aggregates_table.update_item(
-        Key=brief_key(sub, day),
-        UpdateExpression='SET #status = :pending, requested_at = :now, '
+    response = scoped_calls(aggregates_table, workspace).update_item(
+        Key=brief_key(sub, day, workspace=workspace),
+        UpdateExpression='SET #status = :pending, requested_at = :now, #day = :day, '
                          'card_state = if_not_exists(card_state, :empty)',
-        ExpressionAttributeNames={'#status': 'status'},
-        ExpressionAttributeValues={':pending': STATUS_PENDING, ':now': now.isoformat(), ':empty': {}},
+        ExpressionAttributeNames={'#status': 'status', '#day': 'day'},
+        ExpressionAttributeValues={':pending': STATUS_PENDING, ':now': now.isoformat(), ':day': day, ':empty': {}},
         ReturnValues='ALL_NEW',
     )
     return response.get('Attributes') or {}
 
 
-def mark_failed(aggregates_table: Any, sub: str, day: str, now: datetime) -> None:
+def mark_failed(aggregates_table: Any, sub: str, day: str, now: datetime, *,
+                workspace: WorkspaceScope | None) -> None:
     """The build could not run (or crashed): readers stop waiting for it."""
-    aggregates_table.update_item(
-        Key=brief_key(sub, day),
-        UpdateExpression='SET #status = :failed, failed_at = :now',
-        ExpressionAttributeNames={'#status': 'status'},
-        ExpressionAttributeValues={':failed': STATUS_FAILED, ':now': now.isoformat()},
+    scoped_calls(aggregates_table, workspace).update_item(
+        Key=brief_key(sub, day, workspace=workspace),
+        UpdateExpression='SET #status = :failed, failed_at = :now, #day = :day',
+        ExpressionAttributeNames={'#status': 'status', '#day': 'day'},
+        ExpressionAttributeValues={':failed': STATUS_FAILED, ':now': now.isoformat(), ':day': day},
     )
 
 
@@ -195,12 +262,13 @@ def validate_card_states(body: Mapping[str, Any]) -> tuple[str, dict[str, str]]:
     return day, {str(k): str(v) for k, v in states.items()}
 
 
-def set_card_states(aggregates_table: Any, sub: str, day: str, states: Mapping[str, str]) -> dict[str, str]:
-    """Record the caller's card states on their own brief of ``day``; 404 when there is none."""
+def set_card_states(aggregates_table: Any, sub: str, day: str, states: Mapping[str, str], *,
+                    workspace: WorkspaceScope | None) -> dict[str, str]:
+    """Record the caller's card states on their own brief of ``day`` (in ``workspace``); 404 when there is none."""
     sets, names, values = set_clause(states, path='card_state.', name='#c', value=':s')
     try:
-        response = aggregates_table.update_item(
-            Key=brief_key(sub, day), UpdateExpression=f'SET {sets}',
+        response = scoped_calls(aggregates_table, workspace).update_item(
+            Key=brief_key(sub, day, workspace=workspace), UpdateExpression=f'SET {sets}',
             ConditionExpression='attribute_exists(card_state)',
             ExpressionAttributeNames=names, ExpressionAttributeValues=values,
             ReturnValues='ALL_NEW',

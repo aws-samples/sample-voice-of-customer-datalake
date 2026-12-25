@@ -53,7 +53,7 @@ def _email_on(world) -> None:
 
 
 def _brief(world, sub='sub-ana') -> dict:
-    row = store.latest_brief(world.tables.aggregates, sub)
+    row = store.latest_brief(world.tables.aggregates, sub, workspace=None)
     assert row is not None
     return row
 
@@ -78,7 +78,7 @@ class TestBuild:
         _activity(world)
         build.build_for_user(world.tables, REFRESH, NOW)
         card = _brief(world)['cards'][0]['id']
-        store.set_card_states(world.tables.aggregates, 'sub-ana', '2026-10-17', {card: 'dismissed'})
+        store.set_card_states(world.tables.aggregates, 'sub-ana', '2026-10-17', {card: 'dismissed'}, workspace=None)
         build.build_for_user(world.tables, REFRESH, NOW + timedelta(minutes=20))
         assert _brief(world)['card_state'] == {card: 'dismissed'}
 
@@ -100,7 +100,7 @@ class TestBuild:
         _activity(world)
         build.build_for_user(world.tables, REFRESH, NOW)
         row = _brief(world)
-        marker = store.feedback_marker(world.tables.aggregates, NOW)
+        marker = store.feedback_marker(world.tables.aggregates, NOW, workspace=None)
         same = store.settings_marker({'language': 'en', 'instructions': ''})
         changed = store.settings_marker({'language': 'de', 'instructions': ''})
         assert store.is_up_to_date(row, marker, NOW + timedelta(minutes=1), same)
@@ -147,16 +147,18 @@ class TestDispatch:
         assert due_day(row, NOW) == expected
 
     def test_a_subscriber_is_queued_once_per_local_day(self, world):
-        world.tables.aggregates.put_item(Item={**store.subscriber_key('sub-ana'), 'sub': 'sub-ana',
+        world.tables.aggregates.put_item(Item={**store.subscriber_key('sub-ana', workspace=None), 'sub': 'sub-ana',
                                                'username': 'ana', 'hour': 8, 'time_zone': 'UTC'})
-        first = dispatch(world.tables.aggregates, world.sqs, world.queue_url, NOW)
-        second = dispatch(world.tables.aggregates, world.sqs, world.queue_url, NOW + timedelta(minutes=15))
+        first = dispatch(world.tables.aggregates, world.sqs, world.queue_url, NOW, workspace=None)
+        second = dispatch(world.tables.aggregates, world.sqs, world.queue_url, NOW + timedelta(minutes=15),
+                          workspace=None)
         assert (first['queued'], second['queued']) == (1, 0)
         [message] = world.sqs.receive_message(QueueUrl=world.queue_url).get('Messages', [])
         assert json.loads(message['Body'])['reason'] == 'scheduled'
 
     def test_nobody_subscribed_queues_nothing(self, world):
-        assert dispatch(world.tables.aggregates, world.sqs, world.queue_url, NOW) == {'subscribers': 0, 'queued': 0}
+        assert dispatch(world.tables.aggregates, world.sqs, world.queue_url, NOW,
+                        workspace=None) == {'subscribers': 0, 'queued': 0}
 
 
 def _record(body: str, message_id: str = 'm1') -> dict:
@@ -177,18 +179,18 @@ class TestHandler:
 
     def test_a_transient_fault_is_retried(self, monkeypatch):
         monkeypatch.setattr(handler, 'build_for_user', MagicMock(side_effect=DirectoryUnavailable('cognito')))
-        result = handler.consume({'Records': [_record(build_message('sub-ana', 'ana', 'refresh'))]}, NOW)
+        result = handler.consume({'Records': [_record(build_message('sub-ana', 'ana', 'refresh', workspace=None))]}, NOW)
         assert result == {'batchItemFailures': [{'itemIdentifier': 'm1'}]}
 
     def test_the_stored_site_link_reaches_the_build(self, world, monkeypatch):
         built = MagicMock()
         monkeypatch.setattr(handler, 'build_for_user', built)
-        world.tables.aggregates.put_item(Item={**store.subscriber_key('sub-ana'), 'site_url': 'https://voc.example.com'})
-        handler.consume({'Records': [_record(build_message('sub-ana', 'ana', 'scheduled'))]}, NOW)
+        world.tables.aggregates.put_item(Item={**store.subscriber_key('sub-ana', workspace=None), 'site_url': 'https://voc.example.com'})
+        handler.consume({'Records': [_record(build_message('sub-ana', 'ana', 'scheduled', workspace=None))]}, NOW)
         assert built.call_args.args[1].site_url == 'https://voc.example.com'
 
     def test_a_schedule_event_dispatches(self):
-        assert handler.run_dispatch(NOW) == {'subscribers': 0, 'queued': 0}
+        assert handler.run_dispatch(NOW) == {'subscribers': 0, 'queued': 0, 'workspaces': 0}
 
 
 def _run_real_build(world, monkeypatch) -> dict:
@@ -196,7 +198,7 @@ def _run_real_build(world, monkeypatch) -> dict:
     monkeypatch.setenv('AGENTS_TABLE', 'test-agents')
     monkeypatch.setattr(handler, 'tables', lambda: world.tables)
     _activity(world)
-    return handler.lambda_handler({'Records': [_record(build_message('sub-ana', 'ana', 'refresh'))]}, MagicMock())
+    return handler.lambda_handler({'Records': [_record(build_message('sub-ana', 'ana', 'refresh', workspace=None))]}, MagicMock())
 
 
 @pytest.mark.usefixtures('reader', 'no_memory', 'model')

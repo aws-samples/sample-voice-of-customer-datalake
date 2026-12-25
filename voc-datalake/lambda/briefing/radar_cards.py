@@ -22,8 +22,6 @@ from decimal import Decimal
 from typing import Any, Final
 from urllib.parse import urlparse
 
-from boto3.dynamodb.conditions import Key
-
 from shared import briefing_store as store
 from shared import category_access
 from shared.api import get_raw_categories_config
@@ -65,11 +63,13 @@ MAX_COMPARED_BRANDS: Final = 10
 
 @dataclass(frozen=True)
 class RadarRead:
-    """What every Radar card reads: the table, the visible brands and every Radar source id."""
+    """What every Radar card reads: the table, the visible brands, every Radar source id and the brief's workspace
+    (its own brands, releases and counters; None for the deployment's)."""
 
     table: Any
     brands: tuple[RadarBrand, ...]
     radar_sources: tuple[str, ...]
+    workspace: WorkspaceScope | None = None
 
 
 def effective_brands(aggregates_table: Any, radar_table: Any,
@@ -78,7 +78,7 @@ def effective_brands(aggregates_table: Any, radar_table: Any,
 
     The stored list (voc-radar ``SETTINGS#radar/brands``) merged with the legacy
     source-profile brands by key (docs/radar.md), both ``scope``'s workspace's (the
-    deployment's without one; the brief passes none yet). A malformed stored list must not
+    deployment's without one). A malformed stored list must not
     fail the whole brief: it reads as empty, so only the legacy brands remain.
     """
     try:
@@ -102,9 +102,10 @@ def radar_read(ctx: BriefContext) -> RadarRead | None:
     table = ctx.extra.get('radar_table')
     if table is None:
         return None
-    brands = effective_brands(ctx.aggregates_table, table)
+    brands = effective_brands(ctx.aggregates_table, table, ctx.workspace)
     read = RadarRead(table=table, brands=tuple(visible_brands(brands, ctx.scope)),
-                     radar_sources=tuple(source for brand in brands for source in brand.sources))
+                     radar_sources=tuple(source for brand in brands for source in brand.sources),
+                     workspace=ctx.workspace)
     ctx.extra['radar'] = read
     return read
 
@@ -119,13 +120,9 @@ def previous_brief_at(ctx: BriefContext) -> datetime:
     Never further back than ``RELEASE_LOOKBACK_DAYS``; that is also the answer when there is none.
     """
     floor = ctx.now - timedelta(days=RELEASE_LOOKBACK_DAYS)
-    page = ctx.aggregates_table.query(
-        KeyConditionExpression=Key('pk').eq(f'{store.ORG_PK_PREFIX}{store.scope_hash(ctx.scope)}')
-        & Key('sk').lt(_today(ctx).isoformat()),
-        ScanIndexForward=False, Limit=1, ProjectionExpression='generated_at',
-    )
-    rows = page.get('Items') or []
-    generated = parse_datetime(rows[0].get('generated_at')) if rows else None
+    row = store.previous_org_row(ctx.aggregates_table, store.scope_hash(ctx.scope), _today(ctx).isoformat(),
+                                 workspace=ctx.workspace)
+    generated = parse_datetime(row.get('generated_at')) if row else None
     return max(generated, floor) if generated is not None else floor
 
 
@@ -146,7 +143,7 @@ def safe_urls(raw: object) -> tuple[str, ...]:
 
 def _new_releases(read: RadarRead, brand: RadarBrand, since: datetime, today: date) -> list[dict[str, Any]]:
     rows = list_releases(read.table, brand.key, today - timedelta(days=RELEASE_QUERY_DAYS), MAX_RELEASES_READ,
-                         brand.citation_match, workspace=None)
+                         brand.citation_match, workspace=read.workspace)
     fresh = []
     for row in rows:
         seen = parse_datetime(row.get('first_seen'))
@@ -206,7 +203,7 @@ class ShareShift:
 
 
 def _count(read: RadarRead, brand: str, metric: str, start: date, end: date) -> int:
-    return int(sum_counter(read.table, counter_pk(brand, metric), start, end, workspace=None))
+    return int(sum_counter(read.table, counter_pk(brand, metric), start, end, workspace=read.workspace))
 
 
 def share_shift(read: RadarRead, brand: RadarBrand, today: date) -> ShareShift | None:
@@ -226,8 +223,7 @@ def share_shift(read: RadarRead, brand: RadarBrand, today: date) -> ShareShift |
 def _top_complaint(read: RadarRead, brand: str, today: date, scope: CategoryScope,
                    config: Sequence[Mapping[str, Any]]) -> dict[str, Any] | None:
     start = today - timedelta(days=COMPLAINT_WINDOW_DAYS - 1)
-    hate = themes(read.table, brand, start, today, scope,
-                  workspace=None)['hate']  # deployment: `scope` is the category scope; the brief is the deployment's
+    hate = themes(read.table, brand, start, today, scope, workspace=read.workspace)['hate']
     if not hate:
         return None
     top = hate[0]
@@ -250,7 +246,7 @@ def complaint_cards(ctx: BriefContext) -> list[BriefCard]:
         return []
     top = max(shifts, key=lambda s: s.shift)
     complaint = _top_complaint(read, top.brand.key, today, ctx.scope,
-                               get_raw_categories_config(ctx.aggregates_table, workspace=None))
+                               get_raw_categories_config(ctx.aggregates_table, workspace=ctx.workspace))
     facts: dict[str, Any] = {
         'brand': top.brand.label, 'brand_key': top.brand.key, 'window_days': COMPLAINT_WINDOW_DAYS,
         'reviews': top.current, 'previous_reviews': top.previous,
@@ -304,12 +300,12 @@ def beats_us_cards(ctx: BriefContext) -> list[BriefCard]:
         return []
     today = _today(ctx)
     start = today - timedelta(days=COMPARE_DAYS - 1)
-    config = get_raw_categories_config(ctx.aggregates_table, workspace=None)
+    config = get_raw_categories_config(ctx.aggregates_table, workspace=ctx.workspace)
     categories = configured_category_names(config)
     best: tuple[Decimal, RadarBrand, list[Mapping[str, Any]]] | None = None
     for brand in _busiest(read, start, today):
         result = compare(read.table, ctx.aggregates_table, brand.key, categories, start, today, ctx.scope,
-                         ours_available=True, workspace=None)
+                         ours_available=True, workspace=ctx.workspace)
         wins = beats_us_rows(result['categories'])
         if wins and (best is None or _lead(wins[0]) > best[0]):
             best = (_lead(wins[0]), brand, wins)

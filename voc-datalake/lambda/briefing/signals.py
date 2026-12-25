@@ -20,16 +20,20 @@ from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from typing import Any, Final
 
-from boto3.dynamodb.conditions import Attr, Key
+from boto3.dynamodb.conditions import Attr
 
 from shared import category_access
 from shared.api import get_raw_categories_config
 from shared.category_access import CategoryScope
 from shared.dynamo_values import as_count
+from shared.feedback_partitions import date_partition, urgency_partition
 from shared.indexes import FEEDBACK_BY_DATE_INDEX, FEEDBACK_BY_URGENCY_INDEX
+from shared.ingest_tables import table_view
 from shared.item_filters import NO_ITEM_FILTERS
-from shared.metric_keys import CATEGORY_PREFIX
+from shared.metric_keys import CATEGORY_PREFIX, metric_partition
 from shared.pii_redaction import redact_text
+from shared.scoped_query import SortRange, query_partition
+from shared.ws_repo import WorkspaceScope
 
 WINDOW_DAYS: Final = 7
 MAX_ITEMS: Final = 3_000
@@ -79,15 +83,18 @@ def _days(now: datetime, count: int, offset: int = 0) -> list[str]:
     return [(now - timedelta(days=offset + i)).strftime('%Y-%m-%d') for i in reversed(range(count))]
 
 
-def _partition(table: Any, pk: str, first: str, last: str) -> dict[str, int]:
-    page = table.query(KeyConditionExpression=Key('pk').eq(pk) & Key('sk').between(first, last),
-                       FilterExpression=Attr('count').exists())
+def _partition(table: Any, pk: str, first: str, last: str, workspace: WorkspaceScope | None) -> dict[str, int]:
+    """A counter partition's days ``first``..``last`` (``pk`` the deployment's spelling, moved into ``workspace``)."""
+    page = query_partition(workspace, table, 'pk', metric_partition(workspace, pk),
+                           sort=SortRange('sk', 'between', first, last), FilterExpression=Attr('count').exists())
     return {str(item['sk']): as_count(item.get('count')) for item in page.get('Items', [])}
 
 
-def visible_category_names(aggregates_table: Any, scope: CategoryScope) -> list[str]:
-    """The configured categories (plus the ``other`` fallback) the scope admits."""
-    configured = get_raw_categories_config(aggregates_table, workspace=None)   # deployment: the brief's own (its scope is a category scope)
+def visible_category_names(aggregates_table: Any, scope: CategoryScope, *,
+                           workspace: WorkspaceScope | None) -> list[str]:
+    """The configured categories of ``workspace`` (the deployment's when None, plus the ``other`` fallback) the scope
+    admits."""
+    configured = get_raw_categories_config(aggregates_table, workspace=workspace)
     names = [str(c['name']) for c in configured if isinstance(c.get('name'), str)]
     if category_access.FALLBACK_CATEGORY not in names:
         names.append(category_access.FALLBACK_CATEGORY)
@@ -100,28 +107,30 @@ def _split(daily: Mapping[str, int], current_days: Iterable[str]) -> tuple[int, 
     return now_total, sum(daily.values()) - now_total
 
 
-def _from_counters(aggregates_table: Any, names: list[str], days: list[str]) -> dict[str, CategoryCounts]:
+def _from_counters(aggregates_table: Any, names: list[str], days: list[str],
+                   workspace: WorkspaceScope | None) -> dict[str, CategoryCounts]:
     first, last, current = days[0], days[-1], days[WINDOW_DAYS:]
     out: dict[str, CategoryCounts] = {}
     for name in names:
-        daily = _partition(aggregates_table, f'{CATEGORY_PREFIX}{name}', first, last)
-        negative = _partition(aggregates_table, f'{CATEGORY_SENTIMENT_PREFIX}{name}#negative', first, last)
+        daily = _partition(aggregates_table, f'{CATEGORY_PREFIX}{name}', first, last, workspace)
+        negative = _partition(aggregates_table, f'{CATEGORY_SENTIMENT_PREFIX}{name}#negative', first, last, workspace)
         cur, prev = _split(daily, current)
         neg_cur, neg_prev = _split(negative, current)
         out[name] = CategoryCounts(cur, prev, neg_cur, neg_prev, daily)
     return out
 
 
-def _day_items(feedback_table: Any, day: str, limit: int) -> tuple[list[dict], bool]:
+def _day_items(feedback_table: Any, day: str, limit: int,
+               workspace: WorkspaceScope | None) -> tuple[list[dict], bool]:
     """Up to ``limit`` reviews processed on ``day`` (newest first); True when more exist."""
     kwargs: dict[str, Any] = {
-        'IndexName': FEEDBACK_BY_DATE_INDEX, 'KeyConditionExpression': Key('gsi1pk').eq(f'DATE#{day}'),
-        'ScanIndexForward': False, 'ProjectionExpression': _ITEM_FIELDS,
+        'IndexName': FEEDBACK_BY_DATE_INDEX, 'ScanIndexForward': False, 'ProjectionExpression': _ITEM_FIELDS,
         'ExpressionAttributeNames': {'#date': 'date'},
     }
     items: list[dict] = []
     while len(items) < limit:
-        page = feedback_table.query(**kwargs, Limit=limit - len(items))
+        page = query_partition(workspace, feedback_table, 'gsi1pk', date_partition(workspace, day), **kwargs,
+                               Limit=limit - len(items))
         items.extend(i for i in page.get('Items', []) if isinstance(i, dict))
         if not page.get('LastEvaluatedKey'):
             return items, False
@@ -140,12 +149,12 @@ def _tally(counts: CategoryCounts, day: str, in_current: bool, negative: bool) -
 
 
 def _from_items(feedback_table: Any, scope: CategoryScope, names: list[str],
-                days: list[str]) -> tuple[dict[str, CategoryCounts], bool]:
+                days: list[str], workspace: WorkspaceScope | None) -> tuple[dict[str, CategoryCounts], bool]:
     out = {name: CategoryCounts() for name in names}
     current = set(days[WINDOW_DAYS:])
     budget, partial = MAX_ITEMS, False
     for day in reversed(days):
-        items, more = _day_items(feedback_table, day, budget)
+        items, more = _day_items(feedback_table, day, budget, workspace)
         budget -= len(items)
         partial = partial or more
         for item in category_access.filter_items(scope, NO_ITEM_FILTERS.filter(items)):
@@ -162,51 +171,42 @@ def _from_items(feedback_table: Any, scope: CategoryScope, names: list[str],
 #: sentiment, source) is NOT in that index's INCLUDE list — asking for it is a
 #: ValidationException — so the full fields come from the base table by key.
 _URGENT_INDEX_FIELDS: Final = 'pk, sk'
-BATCH_GET_MAX_KEYS: Final = 100
-BATCH_GET_ATTEMPTS: Final = 3
 
 
-def _batch_get(feedback_table: Any, keys: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """The base-table items for ``keys`` (fields ``_ITEM_FIELDS``), in key order; unread keys skipped."""
-    client = feedback_table.meta.client
-    found: dict[tuple[Any, Any], dict[str, Any]] = {}
-    for start in range(0, len(keys), BATCH_GET_MAX_KEYS):
-        request: dict[str, Any] = {feedback_table.name: {
-            'Keys': keys[start:start + BATCH_GET_MAX_KEYS],
-            'ProjectionExpression': f'pk, sk, {_ITEM_FIELDS}',
-            'ExpressionAttributeNames': {'#date': 'date'},
-        }}
-        for _ in range(BATCH_GET_ATTEMPTS):
-            response = client.batch_get_item(RequestItems=request)
-            for item in response.get('Responses', {}).get(feedback_table.name, []):
-                found[(item.get('pk'), item.get('sk'))] = item
-            request = response.get('UnprocessedKeys') or {}
-            if not request:
-                break
+def _batch_get(feedback_table: Any, keys: list[dict[str, Any]], workspace: WorkspaceScope | None) -> list[dict[str, Any]]:
+    """The base-table items for ``keys`` (fields ``_ITEM_FIELDS``), in key order; unread keys skipped. Through the
+    scope's view (shared/ingest_tables.py ``table_view``: shared/batch_get.py's requests of up to 100 keys, the
+    unprocessed ones asked again), which in a workspace refuses a key outside it."""
+    if not keys:
+        return []
+    items = table_view(workspace, feedback_table).batch_get_item(
+        keys, ProjectionExpression=f'pk, sk, {_ITEM_FIELDS}', ExpressionAttributeNames={'#date': 'date'},
+        ConsistentRead=False)
+    found = {(item.get('pk'), item.get('sk')): item for item in items}
     return [found[(k['pk'], k['sk'])] for k in keys if (k['pk'], k['sk']) in found]
 
 
-def _urgent(feedback_table: Any, scope: CategoryScope, since: str) -> list[dict]:
-    page = feedback_table.query(
-        IndexName=FEEDBACK_BY_URGENCY_INDEX,
-        KeyConditionExpression=Key('gsi3pk').eq('URGENCY#high') & Key('gsi3sk').gte(since),
-        ScanIndexForward=False, Limit=MAX_URGENT, ProjectionExpression=_URGENT_INDEX_FIELDS,
-    )
+def _urgent(feedback_table: Any, scope: CategoryScope, since: str, workspace: WorkspaceScope | None) -> list[dict]:
+    page = query_partition(workspace, feedback_table, 'gsi3pk', urgency_partition(workspace, 'high'),
+                           sort=SortRange('gsi3sk', 'gte', since), IndexName=FEEDBACK_BY_URGENCY_INDEX,
+                           ScanIndexForward=False, Limit=MAX_URGENT, ProjectionExpression=_URGENT_INDEX_FIELDS)
     keys = list({(row['pk'], row['sk']): {'pk': row['pk'], 'sk': row['sk']}
                  for row in page.get('Items', []) if row.get('pk') and row.get('sk')}.values())
-    return category_access.filter_items(scope, NO_ITEM_FILTERS.filter(_batch_get(feedback_table, keys)))
+    return category_access.filter_items(scope, NO_ITEM_FILTERS.filter(_batch_get(feedback_table, keys, workspace)))
 
 
-def read_signals(feedback_table: Any, aggregates_table: Any, scope: CategoryScope, now: datetime) -> Signals:
-    """Both windows for every category ``scope`` admits, and the urgent reviews it may see."""
+def read_signals(feedback_table: Any, aggregates_table: Any, scope: CategoryScope, now: datetime, *,
+                 workspace: WorkspaceScope | None) -> Signals:
+    """Both windows for every category ``scope`` admits, and the urgent reviews it may see, of ``workspace`` (its own
+    reviews, counters and categories; the deployment's when None)."""
     days = _days(now, WINDOW_DAYS * 2)
-    names = visible_category_names(aggregates_table, scope)
+    names = visible_category_names(aggregates_table, scope, workspace=workspace)
     signals = Signals(today=days[-1])
     if scope.sources_all:
-        signals.categories = _from_counters(aggregates_table, names, days)
+        signals.categories = _from_counters(aggregates_table, names, days, workspace)
     else:
-        signals.categories, signals.partial = _from_items(feedback_table, scope, names, days)
-    urgent = _urgent(feedback_table, scope, f'{days[0]}T')
+        signals.categories, signals.partial = _from_items(feedback_table, scope, names, days, workspace)
+    urgent = _urgent(feedback_table, scope, f'{days[0]}T', workspace)
     current_days = set(days[WINDOW_DAYS:])
     signals.urgent_current = [i for i in urgent if str(i.get('date')) in current_days]
     signals.urgent_previous = len(urgent) - len(signals.urgent_current)
@@ -223,17 +223,17 @@ def _quote_text(item: Mapping[str, Any]) -> str | None:
     return None
 
 
-def recent_quotes(feedback_table: Any, scope: CategoryScope, category: str, now: datetime) -> list[dict]:
+def recent_quotes(feedback_table: Any, scope: CategoryScope, category: str, now: datetime, *,
+                  workspace: WorkspaceScope | None) -> list[dict]:
     """Up to ``QUOTES_PER_CATEGORY`` PII-redacted quotes ``{feedback_id, text}`` from the newest reviews of
-    ``category`` the scope admits (today, then yesterday)."""
+    ``category`` the scope admits (today, then yesterday), of ``workspace``."""
     if not category_access.admits(scope, category):
         return []
     quotes: list[dict] = []
     for day in _days(now, 2)[::-1]:
-        page = feedback_table.query(
-            IndexName=FEEDBACK_BY_DATE_INDEX, KeyConditionExpression=Key('gsi1pk').eq(f'DATE#{day}'),
-            ScanIndexForward=False, Limit=QUOTE_PAGE, FilterExpression=Attr('category').eq(category),
-        )
+        page = query_partition(workspace, feedback_table, 'gsi1pk', date_partition(workspace, day),
+                               IndexName=FEEDBACK_BY_DATE_INDEX, ScanIndexForward=False, Limit=QUOTE_PAGE,
+                               FilterExpression=Attr('category').eq(category))
         for item in category_access.filter_items(scope, NO_ITEM_FILTERS.filter(page.get('Items', []))):
             text = _quote_text(item)
             if text and isinstance(item.get('feedback_id'), str):

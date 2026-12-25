@@ -83,7 +83,7 @@ def test_the_briefs_confirmed_email_is_shown_and_saved_only_without_the_freeze(f
     table.get_item.return_value = {'Item': {'pk': 'p', 'sk': 's', 'subscription_arn': 'arn:aws:sns:x',
                                             'email_status': EMAIL_PENDING, 'enabled': True, 'email': True}}
     with patch.object(briefing_subscription, 'confirmation_status', return_value=EMAIL_CONFIRMED):
-        view = briefing_subscription.get_preferences(table, 'sub-ada')
+        view = briefing_subscription.get_preferences(table, 'sub-ada', workspace=None)
     assert view['email_status'] == EMAIL_CONFIRMED
     assert table.put_item.called is saved
 

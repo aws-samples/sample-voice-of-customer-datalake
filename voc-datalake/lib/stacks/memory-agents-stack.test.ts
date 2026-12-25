@@ -564,8 +564,9 @@ const WORKSPACES_ACTIONS: Record<string, string[]> = {
   MemoryWorkersMemoryRetentionRole: ['dynamodb:GetItem', 'dynamodb:Query'],
   AgentRuntimeAgentConductorRole: ['dynamodb:GetItem'],
   AgentsLambdaRole: ['dynamodb:GetItem'],
-  // The brief dispatch's freeze read (3h-M3s-4).
-  BriefingWorkerBriefingRole: ['dynamodb:GetItem'],
+  // The brief dispatch's freeze read (3h-M3s-4); a workspace's brief (3h-S10): its reader's membership and the
+  // platform's listing of the active workspaces.
+  BriefingWorkerBriefingRole: ['dynamodb:GetItem', 'dynamodb:Query'],
   // The agents' heartbeat's freeze read (3h-M3s-5).
   AgentRuntimeAgentHeartbeatRole: ['dynamodb:GetItem'],
 };

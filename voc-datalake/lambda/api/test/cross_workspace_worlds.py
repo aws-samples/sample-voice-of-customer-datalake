@@ -487,13 +487,32 @@ def _seed_settings() -> None:
     # micro-feedback (7.66.00): a form fit to receive it and the settings naming it, of the deployment (A's id) and
     # of each workspace. The leadership view's baselines (7.70.00), of the deployment and of each workspace, each
     # note its scope's.
-    for row in (*_reprocess_jobs(), *_report_forms(), *_app_feedback_rows(), *_adoption_rows()):
+    for row in (*_reprocess_jobs(), *_report_forms(), *_app_feedback_rows(), *_adoption_rows(), *_brief_rows()):
         aggregates.put_item(Item=row)
     # A feedback form's AI draft (shared/forms_v2_draft_routes.py, on this Lambda since 7.55.00's AI review): an
     # assist job of the deployment and of each workspace, each in its starter's own partition of voc-jobs.
     jobs = pk_sk_table('jobs')
     for row in _draft_jobs():
         jobs.put_item(Item=row)
+
+
+#: The day of the seeded morning briefs (8.00.00, 3h-S10) and a card id on them: a date and an id the brief writer
+#: makes the same way in every workspace, never a workspace's row id.
+BRIEF_DAY = '2026-12-01'
+BRIEF_CARD = 'whats_new_0123456789abcdef'
+
+
+def _brief_rows() -> list[dict[str, Any]]:
+    """A morning brief of the deployment's (ADA's), of A's (ADA's) and of B's (BEA's), each its scope's own row
+    (shared/briefing_store.py ``brief_key``), headed with its scope's mark."""
+    from shared.briefing_store import brief_key
+    from shared.ws_repo import WorkspaceScope
+
+    return [{**brief_key(sub, BRIEF_DAY, workspace=None if ws is None else WorkspaceScope(ws)), 'day': BRIEF_DAY,
+             'status': 'ready', 'headline': f'{mark} brief', 'cards': [], 'card_state': {},
+             'generated_at': '2026-12-01T08:00:00+00:00'}
+            for ws, sub, mark in ((None, ADA['sub'], 'before_workspaces'), (WS_A, ADA['sub'], A_MARK),
+                                  (WS_B, BEA['sub'], B_MARK))]
 
 
 _SETTINGS_STORES = resolution_stores(_seed_settings)
@@ -513,6 +532,9 @@ def settings_world(lambda_context: Any) -> Generator[World]:
         stack.enter_context(patch('shared.assist_jobs.get_jobs_table', return_value=jobs))
         assist = stack.enter_context(patch('shared.assist_jobs.invoke_lambda_async'))
         stack.enter_context(patch.dict('os.environ', {'ASSIST_WORKER_FUNCTION': 'voc-settings-assist'}))
+        # The morning brief's Refresh queues its build (moto's SQS, 8.00.00).
+        queue = boto3.client('sqs', region_name='us-east-1').create_queue(QueueName='voc-briefing')['QueueUrl']
+        stack.enter_context(patch.dict('os.environ', {'BRIEFING_QUEUE_URL': queue}))
         yield World(call=_caller(settings_handler, lambda_context),
                     doubles={'cognito': cognito, 'lambda': invoke, 'assist': assist})
 
@@ -2286,6 +2308,27 @@ CASES: dict[tuple[str, str], RouteCase] = {
         body={'playbook': 'qa'}, literals={'qa': 'a playbook role, the same in every workspace'},
         without_a_workspace=_AS_BEFORE,
         outside_a={('USERCTX#', 'onboarding'): "the caller's own onboarding row (USERCTX#{sub}), the same in every workspace"}),
+    # The morning brief (8.00.00, 3h-S10): the caller's own preferences, brief and card states in the header's
+    # workspace (WS#{ws}#BRIEF); without the header the deployment's rows, as before.
+    ('settings_handler.py', 'GET /settings/my-briefing'): RouteCase(
+        no_ids="the header is its only id: check 1 (the caller's own preferences in A)", without_a_workspace=_AS_BEFORE),
+    ('settings_handler.py', 'PUT /settings/my-briefing'): RouteCase(
+        no_ids="the hour is a number of the clock, the row the caller's own, the workspace is the header: check 1",
+        body={'hour': 7}, literals={'7': 'an hour of the day, the same in every workspace'},
+        without_a_workspace=_AS_BEFORE),
+    ('settings_handler.py', 'GET /settings/my-briefing/brief'): RouteCase(
+        no_ids="the header is its only id: check 1 (the caller's own brief in A)", without_a_workspace=_AS_BEFORE),
+    ('settings_handler.py', 'POST /settings/my-briefing/refresh'): RouteCase(
+        no_ids="the header is its only id: check 1 (the caller's own brief in A is rebuilt)",
+        without_a_workspace=_AS_BEFORE),
+    ('settings_handler.py', 'PUT /settings/my-briefing/cards'): RouteCase(
+        no_ids="the day and the card id are the brief's own words, the brief the caller's, the workspace is the "
+               'header: check 1',
+        body={'day': BRIEF_DAY, 'states': {BRIEF_CARD: 'seen'}},
+        literals={BRIEF_DAY: 'a day of the calendar, the same in every workspace',
+                  BRIEF_CARD: "a card id the brief writer makes from its kind and day, the same in every workspace",
+                  'seen': 'a card state, the same word in every workspace'},
+        without_a_workspace=_AS_BEFORE),
     ('settings_handler.py', 'GET /settings/sources'): RouteCase(
         no_ids='the header is its only id: check 1 (each workspace has its own source profiles)',
         without_a_workspace=_AS_BEFORE),

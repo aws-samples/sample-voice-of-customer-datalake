@@ -77,16 +77,26 @@ describe('VocProcessingStack: the brief worker', () => {
     expect(actionsWithPrefix(radar, 'dynamodb:')).toStrictEqual(['dynamodb:GetItem', 'dynamodb:Query']);
   });
 
-  it("reads voc-workspaces' migration freeze row only, its keys (3h-M3s-4: the dispatch skips while frozen)", () => {
+  it("reads voc-workspaces' migration freeze row, its keys (3h-M3s-4: the dispatch skips while frozen)", () => {
     const env = serviceEnvironment(processing(), 'voc-briefing');
     expect(JSON.stringify(env.WORKSPACES_TABLE)).toMatch(/Workspaces/);
     const onWorkspaces = policyStatementsOf(processing(), 'BriefingWorkerBriefingRole')
       .filter((s) => /Workspaces/.test(s.resource));
     // ... and, beside it, the cut-over's mark, its keys and migrated_to (7.581.00: the dispatch skips once moved).
-    expect(onWorkspaces.map((s) => ({ actions: s.actions, condition: s.condition }))).toStrictEqual([
+    expect(onWorkspaces.slice(0, 2).map((s) => ({ actions: s.actions, condition: s.condition }))).toStrictEqual([
       { actions: ['dynamodb:GetItem'], condition: MIGRATION_FREEZE_READ_CONDITION },
       { actions: ['dynamodb:GetItem'], condition: MIGRATION_MARK_READ_CONDITION },
     ]);
+  });
+
+  it("reads a workspace's member row and status by the resolver's projections, and the listing only (3h-S10)", () => {
+    const onWorkspaces = policyStatementsOf(processing(), 'BriefingWorkerBriefingRole')
+      .filter((s) => /Workspaces/.test(s.resource)).slice(2);
+    expect(onWorkspaces.map((s) => s.actions)).toStrictEqual([['dynamodb:GetItem'], ['dynamodb:Query']]);
+    const [member, listing] = onWorkspaces.map((s) => JSON.stringify(s.condition));
+    expect(member).toContain('"dynamodb:Attributes":["pk","sk","role","status","name","slug"]');
+    expect(member).not.toContain('email');
+    expect(listing).toBe(JSON.stringify({ 'ForAllValues:StringEquals': { 'dynamodb:LeadingKeys': ['WORKSPACES'] } }));
   });
 
   it("names its schedule as the migration's dry run counts its deployment skip", () => {

@@ -180,13 +180,8 @@ NOT_BUILT: dict[tuple[str, str], str] = {
     ('settings_handler.py', 'GET /settings/jobs/<job_id>'): "the settings jobs' status, per workspace (phase 3's settings slice)",
     ('settings_handler.py', 'GET /settings/model'): "the model settings, per workspace (phase 3's settings slice)",
     ('settings_handler.py', 'GET /settings/model/capacity'): "the model settings, per workspace (phase 3's settings slice)",
-    ('settings_handler.py', 'GET /settings/my-briefing'): "a person's briefing, per workspace (phase 3's settings slice)",
-    ('settings_handler.py', 'GET /settings/my-briefing/brief'): "a person's briefing, per workspace (phase 3's settings slice)",
     ('settings_handler.py', 'POST /settings/categories/generate'): "the categories' generate, per workspace (phase 3's settings slice)",
     ('settings_handler.py', 'POST /settings/erasure'): "the erasure job's request, per workspace (3g's erasure slice)",
     ('settings_handler.py', 'POST /settings/model/test'): "the model settings, per workspace (phase 3's settings slice)",
-    ('settings_handler.py', 'POST /settings/my-briefing/refresh'): "a person's briefing, per workspace (phase 3's settings slice)",
     ('settings_handler.py', 'PUT /settings/model'): "the model settings, per workspace (phase 3's settings slice)",
-    ('settings_handler.py', 'PUT /settings/my-briefing'): "a person's briefing, per workspace (phase 3's settings slice)",
-    ('settings_handler.py', 'PUT /settings/my-briefing/cards'): "a person's briefing, per workspace (phase 3's settings slice)",
 }

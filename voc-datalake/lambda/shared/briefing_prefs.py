@@ -33,10 +33,12 @@ from decimal import Decimal
 from typing import Any, Final
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
+from shared.briefing_store import PREFERENCES_SK_PREFIX, brief_partition
 from shared.company_context import user_context_pk
 from shared.exceptions import ValidationError
 from shared.prompt_safety import injection_findings
 from shared.request_body import reject_unknown_fields, require_known_change
+from shared.ws_repo import WorkspaceScope
 
 BRIEFING_SK: Final = 'briefing'
 #: The UI languages (frontend/src/i18n/languages.ts, lockstepped by a test).
@@ -59,8 +61,12 @@ EMAIL_STATUSES: Final = (EMAIL_OFF, EMAIL_PENDING, EMAIL_CONFIRMED)
 _ZONE_RE: Final = re.compile(r'^[A-Za-z][A-Za-z0-9_+\-]*(/[A-Za-z0-9_+\-]+){0,2}\Z')
 
 
-def preferences_key(sub: str) -> dict[str, str]:
-    return {'pk': user_context_pk(sub), 'sk': BRIEFING_SK}
+def preferences_key(sub: str, *, workspace: WorkspaceScope | None) -> dict[str, str]:
+    """``sub``'s preferences: the deployment's ``USERCTX#{sub}`` / ``briefing``, or, in a workspace, its own
+    ``PREF#{sub}`` row of the workspace's brief partition (shared/briefing_store.py ``brief_partition``)."""
+    if workspace is None:
+        return {'pk': user_context_pk(sub), 'sk': BRIEFING_SK}
+    return {'pk': brief_partition(workspace), 'sk': f'{PREFERENCES_SK_PREFIX}{sub}'}
 
 
 def validate_time_zone(value: object) -> str:
