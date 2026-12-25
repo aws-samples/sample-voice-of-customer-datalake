@@ -17,9 +17,9 @@ It never Scans, and every read but the migration's freeze row's GetItem (its key
   ``gsi1-by-kind-updated-at`` per scope and month, the scope told by the partition's start (``USER#`` for the
   deployment, ``WS#{ws}#USER#`` in a workspace) in the filter: DynamoDB answers a count, never a conversation or a
   person;
-* voc-agents: the deployment's agents (``AGENTS`` on ``gsi1-by-agents-listing``, their keys) and each one's runs'
-  ``started_at`` (``AGENT#{id}``, ``RUN#…``): the autonomous agents are the deployment's (a workspace's view counts none,
-  ``agent_runs_counted``).
+* voc-agents: each scope's agents (``AGENTS`` / ``WS#{ws}#AGENTS`` on ``gsi1-by-agents-listing``, their keys) and each
+  one's runs' ``started_at`` (``AGENT#{id}`` / ``WS#{ws}#AGENT#{id}``, ``RUN#…``): since 8.00.00 a workspace's view
+  counts its own agents' runs (``agent_runs_counted`` true for every scope).
 
 It reads no feedback and calls no model. A scope whose reads AWS refuses is not written (the others are), and the run
 raises once every scope was tried; the next day's run rebuilds it (no async retry). The run has one deadline, the
@@ -62,7 +62,7 @@ from shared.project_walk import StuckQuery, query_page, registry_page
 from shared.scheduled_runs import recorded_run
 from shared.timestamps import now_iso
 from shared.workspace_ids import ACTIVE, is_workspace_id
-from shared.ws_repo import WORKSPACE_FIELD, WorkspaceScope, scope_from_message
+from shared.ws_repo import WORKSPACE_FIELD, WorkspaceScope, agents_index_pk, scope_from_message
 
 #: The months each item covers, the current one included (the view reads at most as many: shared/adoption_view.py).
 HISTORY_MONTHS: Final = 24
@@ -146,11 +146,15 @@ def _conversation_counts(table: Any, scope: WorkspaceScope | None, months: list[
             'FilterExpression': Attr('pk').begins_with(start)})
 
 
-def _agent_run_starts(table: Any) -> list[str]:
-    """When each of the deployment's agent runs started (``started_at``), every agent's runs."""
-    agents = iter_query(table, {'IndexName': AGENTS_INDEX, 'KeyConditionExpression': Key('gsi1pk').eq(AGENTS_GSI_PK),
+def _agent_run_starts(table: Any, scope: WorkspaceScope | None) -> list[str]:
+    """When each of the scope's agent runs started (``started_at``), every agent's runs: the deployment's agents
+    (``AGENTS``, ``AGENT#{id}``), or (8.00.00) the workspace's own (``WS#{ws}#AGENTS``, ``WS#{ws}#AGENT#{id}``: since W1
+    a workspace's agents run in its keys), never another scope's."""
+    listing = AGENTS_GSI_PK if scope is None else agents_index_pk(scope, AGENTS_GSI_PK)
+    own = _AGENT_PREFIX if scope is None else f'{scope.prefix}{_AGENT_PREFIX}'
+    agents = iter_query(table, {'IndexName': AGENTS_INDEX, 'KeyConditionExpression': Key('gsi1pk').eq(listing),
                                 'ProjectionExpression': 'pk', 'Select': 'SPECIFIC_ATTRIBUTES'})
-    partitions = sorted({str(row['pk']) for row in agents if str(row.get('pk', '')).startswith(_AGENT_PREFIX)})
+    partitions = sorted({str(row['pk']) for row in agents if str(row.get('pk', '')).startswith(own)})
     starts: list[str] = []
     for partition in partitions:
         runs = iter_query(table, {
@@ -180,8 +184,7 @@ class _Clock:
         return self._monotonic() < self._deadline
 
 
-def _scope_item(rollup: Rollup, scope: WorkspaceScope | None, clock: _Clock,
-                agent_starts: list[str]) -> dict[str, Any]:
+def _scope_item(rollup: Rollup, scope: WorkspaceScope | None, clock: _Clock) -> dict[str, Any]:
     """One scope's rollup item for today."""
     now = rollup.now()
     first, last = _months(now)
@@ -200,12 +203,12 @@ def _scope_item(rollup: Rollup, scope: WorkspaceScope | None, clock: _Clock,
             read += 1
     for month, count in _conversation_counts(rollup.conversations, scope, months_between(first, last)):
         buckets.add_count(month, 'assistant_conversations', count)
-    for started in agent_starts if scope is None else ():
+    for started in _agent_run_starts(rollup.agents, scope):
         buckets.add_agent_run(started)
     return {
         **rollup_key(scope), 'schema': SCHEMA, 'rolled_up_at': now_iso(), 'first_month': first, 'last_month': last,
         'months': buckets.stored(), 'projects': len(project_ids), 'projects_read': read, 'complete': complete,
-        'agent_runs_counted': scope is None,
+        'agent_runs_counted': True,
     }
 
 
@@ -259,13 +262,11 @@ def handle_event(event: dict, rollup: Rollup) -> dict[str, Any]:
             metrics.add_metric(name='AdoptionRollupDeploymentFrozen', unit='Count', value=1)
     workspaces: list[WorkspaceScope | None] = [*_active_workspaces(rollup.workspaces)]
     scopes = workspaces if left else [None, *workspaces]
-    # The autonomous agents are the deployment's: their runs are read only for its scope.
-    agent_starts = [] if left else _agent_run_starts(rollup.agents)
     written = partial = kept = 0
     for scope in scopes:
         name = 'deployment' if scope is None else scope.ws
         try:
-            item = _scope_item(rollup, scope, clock, agent_starts)
+            item = _scope_item(rollup, scope, clock)
             stored = _write(rollup, scope, item)
         except (ClientError, BotoCoreError, StuckQuery) as error:
             logger.exception('Adoption rollup of a scope failed', extra={'scope': name})
