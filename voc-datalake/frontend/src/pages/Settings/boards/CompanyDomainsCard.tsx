@@ -2,7 +2,8 @@
  * @fileoverview Boards → Company domains: the email domains that count as the company's. A board
  * whose audience is "company" admits people at them, and participants outside them may be refused
  * (docs/participants.md). Moved here from the participant-email card; same setting, saved alone
- * (`PUT /participants/settings {company_domains}`). Admin-only save.
+ * (`PUT /participants/settings {company_domains}`). Admin-only save: in a workspace its admins
+ * (pages/Participants/useManagesParticipants.ts), outside one the deployment's `admins`.
  * @module pages/Settings/boards/CompanyDomainsCard
  */
 import { useState } from 'react'
@@ -12,7 +13,7 @@ import { Building2, Loader2, Save } from 'lucide-react'
 import SavedStatus from '../../../components/SavedStatus/SavedStatus'
 import StickyActionBar from '../../../components/StickyActionBar/StickyActionBar'
 import { MAX_COMPANY_DOMAINS, participantsApi, participantsKeys } from '../../../api/participantsApi'
-import { useIsAdmin } from '../../../store/authStore'
+import { useManagesParticipants } from '../../Participants/useManagesParticipants'
 import DomainChipsInput from '../DomainChipsInput'
 import { SettingsLoading, SettingsNotice } from '../SettingsNotice'
 import { useSaveEngagementSettings } from '../useSaveEngagementSettings'
@@ -46,7 +47,7 @@ function DomainsForm({ stored, canSave, saved, onSavedChange }: Readonly<{
 
 export default function CompanyDomainsCard() {
   const { t } = useTranslation('settings')
-  const isAdmin = useIsAdmin()
+  const isAdmin = useManagesParticipants()
   const view = useQuery({ queryKey: participantsKeys.settings(), queryFn: participantsApi.getSettings })
   const [saved, setSaved] = useState(false)
   const stored = view.data?.settings.company_domains

@@ -292,6 +292,7 @@
     "emptyTitle": "まだボードはありません",
     "empty": "まだ共有されているボードはありません。",
     "emptyAdmin": "<admin>管理 → プライバシーとアクセス → ボード</admin>でボードを作成してください。",
+    "emptyAdminWorkspace": "<admin>ワークスペースの設定 → フィードバックボード</admin>でボードを作成してください。",
     "loadFailed": "ボードを読み込めませんでした。",
     "notFoundTitle": "ボードが見つかりません",
     "notFound": "このボードは存在しないか、あなたと共有されていません。",

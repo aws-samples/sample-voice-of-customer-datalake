@@ -92,8 +92,8 @@ export const PAGE_PATTERNS: readonly PagePattern[] = [
   { route: 'account/*', kind: 'other', label: 'account' },
   // A workspace's members (docs/multi-workspace.md): no assistant pack.
   { route: 'members', kind: 'other' },
-  // A workspace's brand and plugins: no assistant pack either.
-  { route: 'workspace-settings', kind: 'other' },
+  // A workspace's brand and plugins, and its boards (`/workspace-settings/boards`): no assistant pack either.
+  { route: 'workspace-settings/*', kind: 'other' },
   // The Documents Library (docs/documents-library.md): no pack of its own; its items are `#slug` on every page.
   { route: 'library', kind: 'other' },
   // The leadership view (docs/leadership-view.md): counts of the scope, no assistant pack of its own.

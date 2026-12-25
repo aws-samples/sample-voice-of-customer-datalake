@@ -292,6 +292,7 @@
     "emptyTitle": "아직 보드가 없습니다",
     "empty": "아직 공유된 보드가 없습니다.",
     "emptyAdmin": "<admin>관리 → 개인정보 및 액세스 → 보드</admin>에서 보드를 만드세요.",
+    "emptyAdminWorkspace": "<admin>워크스페이스 설정 → 피드백 보드</admin>에서 보드를 만드세요.",
     "loadFailed": "보드를 불러오지 못했습니다.",
     "notFoundTitle": "보드를 찾을 수 없음",
     "notFound": "이 보드가 없거나 공유되지 않았습니다.",

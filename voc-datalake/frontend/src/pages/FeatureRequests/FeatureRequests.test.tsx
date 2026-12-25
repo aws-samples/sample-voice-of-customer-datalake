@@ -144,6 +144,31 @@ describe('admin-only controls', () => {
     }
   })
 
+  it("lead a workspace's admin to its own boards on its settings page, Edit and the gear (8.00.00)", async () => {
+    setCurrentWorkspace(ACME)
+    try {
+      renderPage(ADMIN)
+      expect((await card('brd_service')).getByRole('link', { name: 'Edit Customer service issues' }))
+        .toHaveAttribute('href', '/workspace-settings/boards/brd_service')
+      expect(screen.getByRole('link', { name: 'Configure boards' })).toHaveAttribute('href', '/workspace-settings/boards')
+    } finally {
+      setCurrentWorkspace(null)
+    }
+  })
+
+  it("link a workspace's admin with no boards yet to its settings page's boards", async () => {
+    setCurrentWorkspace(ACME)
+    try {
+      renderPage(ADMIN, '/feature-requests', (api) => {
+        vi.mocked(api.listBoards).mockResolvedValue({ boards: [], viewer: ADMIN })
+      })
+      expect(await screen.findByRole('link', { name: 'Workspace settings → Feedback boards' }))
+        .toHaveAttribute('href', '/workspace-settings/boards')
+    } finally {
+      setCurrentWorkspace(null)
+    }
+  })
+
   it('give an admin Pause and Archive on a board in use, but no Delete', async () => {
     renderPage(ADMIN)
     const service = await card('brd_service')

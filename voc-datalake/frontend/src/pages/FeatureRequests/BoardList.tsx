@@ -12,7 +12,8 @@ import { Trans, useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 import LoadFailed from '../../components/LoadFailed/LoadFailed'
 import BoardCard from './BoardCard'
-import { BOARDS_ADMIN_PATH, useConfiguresBoards } from './boardContext'
+import { useBoardsAdminPath, useConfiguresBoards } from './boardContext'
+import { useCurrentWorkspace } from '../../workspace/currentWorkspace'
 import type { BoardViewer } from '../../api/featureRequestsApi'
 import type { FeatureBoard } from '../../api/featureBoardsSchema'
 
@@ -46,6 +47,9 @@ function CopyToast({ message }: Readonly<{ message: ToastMessage | null }>) {
 
 function EmptyBoards({ isAdmin }: Readonly<{ isAdmin: boolean }>) {
   const { t } = useTranslation('featureRequests')
+  const boardsAdminPath = useBoardsAdminPath()
+  // Inside a workspace its boards are configured on its settings page (boardContext.ts useBoardsAdminPath).
+  const where = useCurrentWorkspace() === null ? 'boards.emptyAdmin' : 'boards.emptyAdminWorkspace'
   return (
     <div className="card text-center py-12 space-y-2">
       <div className="w-12 h-12 mx-auto rounded-full bg-accent-subtle flex items-center justify-center">
@@ -54,8 +58,8 @@ function EmptyBoards({ isAdmin }: Readonly<{ isAdmin: boolean }>) {
       <h2 className="text-base font-semibold tracking-tight text-text-strong">{t('boards.emptyTitle')}</h2>
       <p className="text-sm text-muted">
         {isAdmin ? (
-          <Trans i18nKey="boards.emptyAdmin" ns="featureRequests"
-            components={{ admin: <Link to={BOARDS_ADMIN_PATH} className="text-accent-text underline" /> }} />
+          <Trans i18nKey={where} ns="featureRequests"
+            components={{ admin: <Link to={boardsAdminPath()} className="text-accent-text underline" /> }} />
         ) : t('boards.empty')}
       </p>
     </div>
