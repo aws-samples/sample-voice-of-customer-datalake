@@ -2,9 +2,10 @@
  * Global MCP tools of 6.04.00 (CHANGELOG "Global MCP tools", docs/mcp.md → Tools), both roles,
  * each with its own READ token minted through `POST /connect/tokens` (1 day, the shortest).
  *
- * 1. `tools/list` offers exactly the handler's read tools (the `GlobalTool(...)` tables in
- *    lambda/shared/mcp_global_tools*.py, parsed here, not guessed): every one `readOnlyHint: true`,
- *    no write tool (`write=True`, which needs a read-write token) listed.
+ * 1. `tools/list` offers exactly the handler's read tools (the `GlobalTool(...)` tables in every
+ *    lambda/shared/mcp_global_tools*.py, parsed here, not guessed), as mcp_global_handler.py `_may_offer` decides:
+ *    every one `readOnlyHint: true`; no tool that needs a read-write token (`write=True`, or an engineering one,
+ *    `engineering_op=`) listed; an `admin_only=True` read tool only to the admin's token (its minter an admin).
  * 2. `feedback_get_catalogue` = `GET /feedback/catalogue`; with `sources: true` = `GET /sources/status`.
  * 3. `radar_read` / `prioritization_get`: a JSON-RPC result shaped like `GET /radar` (no `settings`)
  *    and `GET /projects/prioritization`.
@@ -34,7 +35,8 @@ import { recordCreated } from '../lib/ledger'
 import { e2eFetch } from '../lib/trafficTag'
 
 const SHARED_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../lambda/shared')
-const TOOL_SOURCES = ['mcp_global_tools.py', 'mcp_global_tools_steps.py', 'mcp_global_tools_work.py']
+/** Every module of the handler's tool tables (mcp_global_tools.py's catalogue spreads the others'). */
+const TOOL_SOURCES = fs.readdirSync(SHARED_DIR).filter((file) => /^mcp_global_tools(?:_[a-z]+)?\.py$/.test(file)).sort()
 /** The read tools 6.04.00 added (CHANGELOG); each must be in the handler's table AND listed. */
 const NEW_READ_TOOLS = ['projects_get_job', 'radar_read', 'feedback_get_catalogue', 'prioritization_get']
 /** The write tools 6.04.00 added; never listed to, and refused for, a read token. */
@@ -44,9 +46,9 @@ const AUDIT_KEYS = ['at', 'outcome', 'project_id', 'tool']
 /** The audit row is written after the answer (best effort) and read eventually consistent. */
 const AUDIT_WAIT_MS = 15_000
 
-interface HandlerTool { name: string, write: boolean, adminOnly: boolean }
+interface HandlerTool { name: string, write: boolean, adminOnly: boolean, engineering: boolean }
 
-/** Every `GlobalTool('<name>', ...)` of the handler's tables with its `write=` / `admin_only=` flags. */
+/** Every `GlobalTool('<name>', ...)` of the handler's tables with its `write=` / `admin_only=` / `engineering_op=` flags. */
 function handlerTools(): HandlerTool[] {
   const tools: HandlerTool[] = []
   for (const file of TOOL_SOURCES) {
@@ -57,10 +59,18 @@ function handlerTools(): HandlerTool[] {
       if (name === undefined) continue
       // A block runs to the next `GlobalTool(`; the last one to the tuple's end.
       const body = block.split(/\n\)\n/)[0] ?? block
-      tools.push({ name, write: /\bwrite=True\b/.test(body), adminOnly: /\badmin_only=True\b/.test(body) })
+      tools.push({ name, write: /\bwrite=True\b/.test(body), adminOnly: /\badmin_only=True\b/.test(body),
+        engineering: /\bengineering_op=/.test(body) })
     }
   }
   return tools
+}
+
+/** Whether a read token minted by `minter` is offered `tool` (mcp_global_handler.py `_may_offer`, no pin, made outside
+ *  a workspace): no tool needing a write token, and an admin-only read tool only to an admin's token. */
+function offeredToReadToken(tool: HandlerTool, minter: Role): boolean {
+  if (tool.write || tool.engineering) return false
+  return !tool.adminOnly || minter === 'admin'
 }
 
 interface ToolAnswer {
@@ -178,7 +188,7 @@ test.describe('global MCP tools (6.04)', () => {
     expect(listed.rpcError).toBeUndefined()
     const tools = Array.isArray(listed.result?.['tools']) ? listed.result['tools'].filter(isRecord) : []
     const listedNames = tools.map((t) => String(t['name'])).sort()
-    const readNames = table.filter((t) => !t.write && !t.adminOnly).map((t) => t.name).sort()
+    const readNames = table.filter((t) => offeredToReadToken(t, role)).map((t) => t.name).sort()
     expect(listedNames, 'a read token sees every read tool and nothing else').toEqual(readNames)
     for (const tool of tools) {
       const annotations = isRecord(tool['annotations']) ? tool['annotations'] : {}

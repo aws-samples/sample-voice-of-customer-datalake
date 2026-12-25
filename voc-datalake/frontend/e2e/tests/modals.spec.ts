@@ -51,7 +51,7 @@ const DIALOG = {
   jsonUpload: 'JSON Upload',
   // The tiles read "Spreadsheet (CSV)" / "JSON file" / "Paste reviews" (sourceMenu.items); the dialogs keep their titles.
   csvUpload: 'CSV upload',
-  createAgent: 'Create an autonomous agent',
+  createAgent: 'Create a product automation',
   categoryAccess: 'Category access',
   // TimeRangeSelector.tsx: a non-modal role=dialog popover.
   customRange: 'Custom range',
@@ -112,7 +112,7 @@ const CASES: readonly ModalCase[] = [
   { step: 'modal-manual-import', path: '/scrapers', adminOnly: true, open: (p) => openSourceTile(p, /^Paste reviews/, DIALOG.manualImport) },
   { step: 'modal-json-upload', path: '/scrapers', adminOnly: true, open: (p) => openSourceTile(p, /^JSON file/, DIALOG.jsonUpload) },
   { step: 'modal-csv-upload', path: '/scrapers', adminOnly: true, open: (p) => openSourceTile(p, /^Spreadsheet \(CSV\)/, DIALOG.csvUpload) },
-  { step: 'modal-create-agent', path: '/agents', adminOnly: true, open: (p) => clickAndDialog(p, p.getByRole('button', { name: 'New agent' }).first(), DIALOG.createAgent) },
+  { step: 'modal-create-agent', path: '/agents', adminOnly: true, open: (p) => clickAndDialog(p, p.getByRole('button', { name: 'New automation' }).first(), DIALOG.createAgent) },
   { step: 'modal-category-access', path: '/admin/access/users', adminOnly: true, open: openCategoryAccess },
   { step: 'popover-time-range-custom', path: '/dashboard', open: (p) => clickAndDialog(p, p.getByRole('button', { name: /^Custom/ }).first(), DIALOG.customRange) },
   {

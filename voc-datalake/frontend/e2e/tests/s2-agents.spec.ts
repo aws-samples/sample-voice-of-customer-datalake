@@ -1030,7 +1030,7 @@ test.describe('s2 autonomous agents (admin, e2e-owned data only)', () => {
       r.note(`user GET /agents/{id} -> ${reads.status}`)
       await userPage.goto(site('/agents'), { waitUntil: 'domcontentloaded' })
       await settle(userPage)
-      await expect(userPage.getByRole('button', { name: 'New agent' })).toHaveCount(0)
+      await expect(userPage.getByRole('button', { name: 'New automation' })).toHaveCount(0)
       if (reads.status === 200) {
         await userPage.goto(site(`/agents/${aid}/settings`), { waitUntil: 'domcontentloaded' })
         await settle(userPage)
