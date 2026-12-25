@@ -3,7 +3,9 @@
  * in every locale, each "<Administration> → <tab>[ → <section>]" in any
  * namespace starts with a tab label of that locale and, when the path goes on,
  * one of that tab's sections (on a tab without sections: one of its cards). No
- * string points to the retired "<Settings> → …" page. Third-party UI paths
+ * string points to the retired "<Settings> → …" page; the live Workspace settings
+ * page (8.00.00, its boards at "<Workspace settings> → Feedback boards") is not it,
+ * though in ja / ko / zh its name ends in the retired label. Third-party UI paths
  * (Figma / GitHub token steps in `settings:integrationGuide`, and the GitHub
  * App's own settings in THIRD_PARTY_KEYS) are not ours.
  */
@@ -26,7 +28,10 @@ const THIRD_PARTY_KEYS: ReadonlySet<string> = new Set([
   'agents:connections.token.revoke', // (7.60.00) GitHub → Settings → Developer settings → Personal access tokens
 ])
 
-const commonSchema = z.object({ nav: z.object({ admin: z.string() }) })
+const commonSchema = z.object({
+  nav: z.object({ admin: z.string() }),
+  breadcrumbs: z.object({ workspaceSettings: z.string() }),
+})
 
 /**
  * The retired page's label in each locale (its `common:nav.settings` key went with it),
@@ -97,11 +102,17 @@ function brokenPlaces(locale: string): string[] {
     .map(() => `${key}: ${text}`))
 }
 
-function retiredSettingsPointers(locale: string): string[] {
+/** True when `text` points to the retired Settings page: its label then an arrow, the live Workspace settings page's
+ *  own name (`common:breadcrumbs.workspaceSettings`, which ends in it in ja / ko / zh) left out. */
+function pointsToRetiredSettings(text: string, locale: string): boolean {
   const label = RETIRED_SETTINGS_LABEL[locale]
   if (label === undefined) throw new Error(`no retired Settings label for ${locale}`)
-  const pointer = new RegExp(`${escapeRegExp(label)}${SEPARATOR}`)
-  return localeStrings(locale).filter(([, text]) => pointer.test(text)).map(([key, text]) => `${key}: ${text}`)
+  const live = new RegExp(`${escapeRegExp(commonSchema.parse(readJson(locale, 'common')).breadcrumbs.workspaceSettings)}${SEPARATOR}`, 'g')
+  return new RegExp(`${escapeRegExp(label)}${SEPARATOR}`).test(text.replace(live, ''))
+}
+
+function retiredSettingsPointers(locale: string): string[] {
+  return localeStrings(locale).filter(([, text]) => pointsToRetiredSettings(text, locale)).map(([key, text]) => `${key}: ${text}`)
 }
 
 describe('copy naming an Administration place', () => {
@@ -115,6 +126,12 @@ describe('copy naming an Administration place', () => {
 
   it.each(LOCALES)('%s: nothing points to the retired "Settings → …" page', (locale) => {
     expect(retiredSettingsPointers(locale)).toStrictEqual([])
+  })
+
+  it('tells the retired page from the live Workspace settings page (the checker is not vacuous)', () => {
+    expect([pointsToRetiredSettings('<admin>設定 → ボード</admin>', 'ja'), pointsToRetiredSettings('Settings → Boards', 'en'),
+      pointsToRetiredSettings('ワークスペースの設定 → 設定 → ボード', 'ja'), pointsToRetiredSettings('<admin>워크스페이스 설정 → 피드백 보드</admin>', 'ko'),
+      pointsToRetiredSettings('请在<admin>工作区设置 → 反馈看板</admin>里创建看板。', 'zh')]).toStrictEqual([true, true, true, false, false])
   })
 
   it('recognises a stale place (the checker is not vacuous)', () => {
