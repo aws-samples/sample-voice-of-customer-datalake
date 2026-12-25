@@ -18,8 +18,8 @@ else the same notice). The unsubscribe page is `/unsubscribe` (public).
 | What | Where |
 |---|---|
 | Sending email | Deploy with `-c emailFrom=noreply@your-domain.example`. The SES identity of that domain must be **verified**, and the account **out of the SES sandbox** in the deployment region; otherwise SES refuses every send. Without `emailFrom`, everything works except asks (`409 email_not_configured`); the feedback boards' sign-in then uses Cognito's own sender ([feature-requests.md](feature-requests.md#sign-in-a-separate-user-pool)). |
-| External people, daily cap, sender name | Administration → Privacy & access → Boards → Participant email (`/admin/access/boards#participants`), or `PUT /participants/settings` (admin) |
-| Company domains | Administration → Privacy & access → Boards → **Company domains** (`/admin/access/boards#domains`), or `PUT /participants/settings` (admin) |
+| External people, daily cap, sender name | Administration → Privacy & access → Boards → Participant email (`/admin/access/boards#participants`; in a workspace Workspace settings → Feedback boards, `/workspace-settings/boards`), or `PUT /participants/settings` (admin) |
+| Company domains | Administration → Privacy & access → Boards → **Company domains** (`/admin/access/boards#domains`; in a workspace Workspace settings → Feedback boards), or `PUT /participants/settings` (admin) |
 
 Settings (`SETTINGS` / `engagement` in the participants table):
 

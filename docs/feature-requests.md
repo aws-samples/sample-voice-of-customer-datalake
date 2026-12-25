@@ -18,7 +18,9 @@ in the query, `?q=`, `?status=` and `?sort=`, as do Insights' `?board=&days=`. N
 A signed-out visitor of a board signs in at `/board/login/{slug}[/{id}]` and lands back on it. Admins create and
 configure boards in **Administration → Privacy & access → Boards** (`/admin/access/boards`, one board's editor
 `/admin/access/boards/{board_id}`), which also holds the company domains (`/admin/access/boards#domains`) and the
-participant email (`/admin/access/boards#participants`).
+participant email (`/admin/access/boards#participants`): the deployment's. Inside a workspace (8.00.00) its admins
+configure its own boards, company domains and participant email under **Workspace settings → Feedback boards**
+(`/workspace-settings/boards`, one board's editor `/workspace-settings/boards/{board_id}`).
 
 ## Using a board
 
