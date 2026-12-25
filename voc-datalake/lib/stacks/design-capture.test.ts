@@ -92,13 +92,14 @@ describe('voc-design-capture in VocIngestionStack', () => {
     expect(serviceEnvironmentOf(template).WORKSPACES_TABLE).toBeDefined();
   });
 
-  it('reads and writes only the design-system rows, the deployment\'s and one workspace\'s (plus the model picks)', () => {
+  it('reads and writes only the design-system rows, the deployment\'s and one workspace\'s (plus the model picks, the deployment\'s and one workspace\'s)', () => {
     const dynamo = statements().filter((s) => s.actions.some((a) => a.startsWith('dynamodb:')) && !isStatusRead(s));
     const workspace = `WS#ws_${'?'.repeat(26)}#SETTINGS#design_system`;
     expect(WORKSPACE_DESIGN_SYSTEM_PARTITION).toBe(workspace);
     expect(dynamo.map((s) => [s.actions, s.condition])).toStrictEqual([
       [['dynamodb:GetItem'], { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [
-        DESIGN_SYSTEM_PARTITION, workspace, MODEL_SETTINGS_PARTITION, MODEL_DEFAULT_PARTITION, MODEL_CHECK_PARTITION] } }],
+        DESIGN_SYSTEM_PARTITION, workspace, MODEL_SETTINGS_PARTITION, MODEL_DEFAULT_PARTITION, MODEL_CHECK_PARTITION,
+        `WS#ws_${'?'.repeat(26)}#SETTINGS#model`] } }],
       [['dynamodb:UpdateItem'], { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [
         DESIGN_SYSTEM_PARTITION, workspace] } }],
     ]);

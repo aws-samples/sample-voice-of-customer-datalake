@@ -20,8 +20,8 @@ Lambda, which writes the same line itself since 7.82.00: lambda/stream/src/lib/u
 follow-up).
 
 ATTRIBUTION. The call's workspace is this context's ``attribute`` value, set only where a workspace resolves:
-shared/workspace.py ``resolve_workspace``, shared/ws_repo.py ``message_scope`` and shared/request_workspace.py
-``request_workspace``, and for one ``with`` block (``attributed``) jobs/retention/workspaces.py ``inside``, each step a
+shared/workspace.py ``resolve_workspace``, shared/ws_repo.py ``message_scope`` and ``event_scope`` (a job's or a run's
+event, 8.00.00) and shared/request_workspace.py ``request_workspace``, and for one ``with`` block (``attributed``) jobs/retention/workspaces.py ``inside``, each step a
 deployment-wide erasure or retention run takes inside one workspace (7.84.00), and a design worker's event
 (shared/design_references.py ``attributed_event_scope``, the settings worker's refresh and voc-design-capture's
 capture; design_capture/logo_job.py ``run_logo_render`` from its parsed request; 7.322.00). shared/test/

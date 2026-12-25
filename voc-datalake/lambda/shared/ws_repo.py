@@ -372,13 +372,20 @@ def event_scope(event: Mapping[str, Any]) -> WorkspaceScope | None:
     ``workspace_payload``), or a state machine state's ``run_scope`` object (``RUN_SCOPE_FIELD``). No field: the
     deployment, as before. ValueError for a field that is there but names no workspace (``scope_from_message``), a
     ``run_scope`` that is not an object, or an event that carries both: never run deployment-wide instead.
+
+    The job's Bedrock calls are counted (shared/usage_meter.py) to the scope it names, and resolve their models in it
+    (shared/model_config.py: a workspace's own AI-model picks, 8.00.00): UNATTRIBUTED first, as ``message_scope``, so
+    a refused event is counted to no one and never reads another event's picks.
     """
+    usage_meter.attribute(usage_meter.UNATTRIBUTED)
     if RUN_SCOPE_FIELD in event:
         carried = event[RUN_SCOPE_FIELD]
         if WORKSPACE_FIELD in event or not isinstance(carried, Mapping):
             raise ValueError('the event names its workspace twice, or not in an object')
         event = carried
-    return scope_from_message(event) if WORKSPACE_FIELD in event else None
+    scope = scope_from_message(event) if WORKSPACE_FIELD in event else None
+    usage_meter.attribute(None if scope is None else scope.ws)
+    return scope
 
 
 def is_workspace_key(partition_key: object) -> bool:
