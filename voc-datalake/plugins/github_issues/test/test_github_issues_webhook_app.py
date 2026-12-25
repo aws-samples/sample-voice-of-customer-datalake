@@ -125,11 +125,51 @@ def test_the_apps_secret_is_kept_for_a_while_and_never_logged(ssm, caplog):
     assert APP_SECRET not in caplog.text
 
 
-def test_on_a_workspaces_route_the_app_path_is_never_taken():
-    """The path decides (``/webhooks/github_issues/{ws}``), not how the delivery was routed (7.465.00: the
-    deployment's address routed into default by M3's mark keeps the App path)."""
+WS = "ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"
+
+
+def _bare_webhook(*, routed_ws: str | None, owned: bool, asked: list) -> handler.GitHubIssuesWebhook:
     webhook = handler.GitHubIssuesWebhook.__new__(handler.GitHubIssuesWebhook)
     webhook.config = MagicMock(github_app_id=APP_ID)
-    event = app_delivery()
-    event["pathParameters"] = {"ws": "ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
-    assert webhook._app_delivery(event) is None
+    webhook.routed = None if routed_ws is None else MagicMock(ws=routed_ws)
+    webhook._owns_app = lambda ws, app_id: asked.append((ws, app_id)) or owned
+    return webhook
+
+
+def _on_workspace(event: dict) -> dict:
+    """``event`` as delivered on ``/webhooks/github_issues/{ws}``."""
+    return {**event, "pathParameters": {"ws": WS}}
+
+
+@pytest.mark.parametrize(("owned", "expected"), [(True, APP_ID), (False, None)])
+def test_on_a_workspaces_route_the_app_path_is_taken_only_for_the_workspaces_own_app(owned, expected):
+    """8.00.00: an App made in a workspace has its hook on ``/webhooks/github_issues/{ws}``, so its delivery there is
+    the App's, once the App is that workspace's own (a workspace admin could type another workspace's App id)."""
+    asked: list = []
+    webhook = _bare_webhook(routed_ws=WS, owned=owned, asked=asked)
+    assert webhook._app_delivery(_on_workspace(app_delivery())) == expected
+    assert asked == [(WS, APP_ID)]
+
+
+def test_on_a_workspaces_route_that_routes_nowhere_the_app_path_is_never_taken():
+    asked: list = []
+    webhook = _bare_webhook(routed_ws=None, owned=True, asked=asked)
+    assert webhook._app_delivery(_on_workspace(app_delivery())) is None
+    assert asked == []
+
+
+@pytest.mark.parametrize("headers", [{"target_id": "9999"}, {"target_type": "repository"}])
+def test_headers_naming_no_app_or_another_never_ask_the_owner(headers):
+    asked: list = []
+    webhook = _bare_webhook(routed_ws=WS, owned=True, asked=asked)
+    assert webhook._app_delivery(_on_workspace(app_delivery(**headers))) is None
+    assert asked == []
+
+
+def test_on_the_deployments_address_the_owner_is_never_asked():
+    """The path decides, not how the delivery was routed (7.465.00: the deployment's address routed into default by
+    M3's mark keeps the App path, as before 8.00.00)."""
+    asked: list = []
+    webhook = _bare_webhook(routed_ws=WS, owned=False, asked=asked)
+    assert webhook._app_delivery(app_delivery()) == APP_ID
+    assert asked == []

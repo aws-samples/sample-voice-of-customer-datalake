@@ -5,8 +5,9 @@ or reads a credential back.
 1. **Create** (``manifest``, then ``convert``): an administrator asks for a manifest (``{account: user |
    organization, org?, workspace?}``); the answer is the form's target on github.com and the manifest itself (a private App,
    no OAuth on install, its setup asked again on an update, Contents, Pull requests and Issues read and write and
-   Metadata read; with the github_issues webhook deployed, its hook on ``/webhooks/github_issues`` and the issues and
-   issue_comment events). The browser posts it to GitHub, which creates the App and sends the browser back to
+   Metadata read; with the github_issues webhook deployed, its hook on ``/webhooks/github_issues`` (8.00.00: on the
+   workspace's own ``/webhooks/github_issues/<workspace id>`` for an App made in a workspace, ``hook_url``) and the
+   issues and issue_comment events). The browser posts it to GitHub, which creates the App and sends the browser back to
    ``/agents/connections/github/created`` with a ``code`` (good for an hour) and the ``state``: inside the workspace
    the flow started in (``/workspace/<slug>/agents/…``, the request's ``workspace``, 7.49.00), since the manifest is written
    fresh for each creation. The page posts both
@@ -95,14 +96,16 @@ from engineering.connectors.connections import (
 from engineering.connectors.connections import invalid_request as _invalid
 from engineering.connectors.connections import utc_iso as _iso
 from engineering.connectors.hosts import HostBusy, HostError
+from engineering.connectors.identity import current_ws
 from engineering.connectors.issues_sync import follow_stored
 from engineering.connectors.transport import DEFAULT_RETRY_SECONDS, HttpsTransport, Transport, asked_wait, dig, json_of
 from shared.digests import sha256_hex
 from shared.dynamo_values import plain, text_or_none
+from shared.engineering_scope import ENGINEERING_SCOPE
 from shared.github_rest import GITHUB_API, GITHUB_API_VERSION, GITHUB_LOGIN
 from shared.logging import logger
 from shared.model_fallback import error_code
-from shared.workspace_ids import is_workspace_slug
+from shared.workspace_ids import is_workspace_id, is_workspace_slug
 
 #: The env vars: the app's own address (``https://<domain>``) and the github_issues webhook's (only when it is
 #: deployed); the token function's is ``shared.engineering_agents.APP_TOKENS_FUNCTION_ENV``.
@@ -186,11 +189,23 @@ def app_name(suffix: str) -> str:
     return f'{NAME_PREFIX}{suffix}'[:MAX_NAME_CHARS]
 
 
+def hook_url(webhook_url: str, scope: str) -> str:
+    """Where an App made in engineering scope ``scope`` has its hook (8.00.00): a workspace's own endpoint,
+    ``<webhook_url>/<workspace id>`` (``/webhooks/github_issues/{ws}``, plugins/_shared/base_webhook.py, whose path value
+    is the workspace's id), for a scope other than the deployment's own; the deployment's address otherwise (``default``,
+    or default's id once the migration moved the deployment's data, whose deliveries M3's mark routes into default). No
+    ``webhook_url`` (the webhook not deployed): '' (no hook)."""
+    if not webhook_url or scope == ENGINEERING_SCOPE or not is_workspace_id(scope):
+        return webhook_url
+    return f'{webhook_url.rstrip("/")}/{scope}'
+
+
 def manifest_for(name: str, frontend_url: str, webhook_url: str, workspace: str = '') -> dict[str, Any]:
     """The App's manifest (GitHub's "Registering a GitHub App from a manifest"): private, no OAuth on install, its
-    setup page asked again on an update, the broker's permissions; with ``webhook_url``, its hook and events. The
-    creation's return (``redirect_url``) goes back into ``workspace`` when the flow started in one; the setup page
-    stays top-level (fixed with the App, while an install may start in any workspace)."""
+    setup page asked again on an update, the broker's permissions; with ``webhook_url`` (the App's hook, ``hook_url``:
+    the workspace's own endpoint inside one), its hook and events. The creation's return (``redirect_url``) goes back
+    into ``workspace`` (the slug the flow started in) when the flow started in one; the setup page stays top-level
+    (fixed with the App, while an install may start in any workspace)."""
     base = f'{frontend_url}/workspace/{workspace}' if workspace else frontend_url
     manifest: dict[str, Any] = {
         'name': name, 'url': frontend_url, 'description': 'The VoC data lake\'s engineering agents (this deployment).',
@@ -477,8 +492,11 @@ class GitHubApps:
         state, expires_at = self.states.mint(CREATE, actor, account=account, org=org,
                                              webhook=bool(self._webhook_url))
         name = app_name(secrets.token_hex(NAME_SUFFIX_BYTES))
+        # (the hook is the request's engineering scope's: a workspace's id, resolved from X-Workspace-Id by
+        # shared/engineering_workspace.py; `workspace`, the slug, only takes the browser back into it)
+        hook = hook_url(self._webhook_url, current_ws())
         return {'action_url': form_target(account, org, state),
-                'manifest': manifest_for(name, self._frontend_url, self._webhook_url, workspace), 'expires_at': expires_at}
+                'manifest': manifest_for(name, self._frontend_url, hook, workspace), 'expires_at': expires_at}
 
     def convert(self, body: Mapping[str, object], actor: Actor) -> dict[str, Any]:
         """Exchange GitHub's code for the App's key (stored in SSM, never answered), store the App, and answer it with

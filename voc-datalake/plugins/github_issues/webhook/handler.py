@@ -9,7 +9,7 @@ authenticated here, BEFORE anything is parsed or enqueued:
   compare, to ``sha256=`` + HMAC-SHA256(body, ``webhook_secret``) (401 otherwise);
 * no configured ``webhook_secret`` means every delivery is refused (503) —
   fail closed, never "accept unsigned";
-* a delivery of the source's GitHub App (7.45.00, deployment-wide only: its
+* a delivery of the source's GitHub App (7.45.00: its
   ``X-GitHub-Hook-Installation-Target-Type`` is ``integration`` and its
   ``X-GitHub-Hook-Installation-Target-ID`` is the source's ``github_app_id``) is
   checked against that App's own webhook secret instead, read from its SSM
@@ -22,7 +22,12 @@ authenticated here, BEFORE anything is parsed or enqueued:
 ``POST /webhooks/github_issues/{ws}`` is a workspace's own endpoint
 (``_shared/base_webhook.py``): the secret, the repos and the labels come from
 that workspace's credentials parameter of this plugin (decision 19), and a workspace that routes nowhere or has no
-``webhook_secret`` gets the bad signature's 401, after the body checks.
+``webhook_secret`` gets the bad signature's 401, after the body checks. Since 8.00.00 an App made in a workspace has
+its hook there (engineering/connectors/github_apps.py ``hook_url``): a delivery whose headers name the workspace's own
+configured ``github_app_id`` is checked against that App's secret, and only once the App is the workspace's own (its
+App row in the workspace's connections partition of voc-agents, ``workspace_owns_app``, read once the body checks
+pass; a workspace admin could type another workspace's App id), else against the workspace's ``webhook_secret``. No
+answer says which: a forged, unowned or unreadable App is the bad signature's 401.
 
 A verified delivery is mapped by the same ``_shared/github_mapping.py`` the
 ingestor uses, so a pushed issue and a later poll of it produce one item id and
@@ -47,6 +52,7 @@ import json
 import os
 import sys
 import time
+from collections.abc import Callable
 from typing import Any
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -63,7 +69,7 @@ from _shared.github_mapping import (
     issue_item,
     issue_labels,
 )
-from shared.aws import get_ssm_client
+from shared.aws import get_dynamodb_resource, get_ssm_client
 from shared.invocation_cost import measure_invocation_cost
 from shared.workspace_routing import RoutedWorkspace
 
@@ -81,6 +87,45 @@ _TARGET_TYPE = "x-github-hook-installation-target-type"
 _TARGET_ID = "x-github-hook-installation-target-id"
 #: App id -> (until when, its webhook secret).
 _APP_SECRETS: dict[str, tuple[float, str]] = {}
+#: voc-agents, where each scope's GitHub Apps are rows (engineering/connectors/app_tokens.py ``APP_OWNERS_TABLE_ENV``):
+#: named only where the webhook role may read an App row's key and ``removed`` (a GetItem with that projection).
+APP_OWNERS_TABLE_ENV = "ENGINEERING_CONNECTIONS_TABLE"
+#: An App row's keys (LOCKSTEP with engineering/connectors/connections.py ``partition`` and github_apps.py
+#: ``APP_ROW_PREFIX``; pinned by the tests).
+CONNECTIONS_PARTITION_PREFIX = "CONNECTIONS#"
+APP_ROW_PREFIX = "GITHUB_APP#"
+#: How long an ownership answer is kept in this container (a removed App's parameters go first, so its secret stops
+#: opening anything sooner), and the most (workspace, App) answers kept: a full cache starts again empty.
+APP_OWNER_SECONDS = 60
+MAX_APP_OWNERS = 256
+#: (workspace id, App id) -> (until when, whether the App is the workspace's own).
+_APP_OWNERS: dict[tuple[str, str], tuple[float, bool]] = {}
+
+
+def workspace_owns_app(ws: str, app_id: str) -> bool:
+    """Whether GitHub App ``app_id`` is workspace ``ws``'s own: its App row in ``CONNECTIONS#<ws>`` of voc-agents, not
+    removed (the check engineering/connectors/app_tokens.py ``app_belongs_to`` makes for the ingestor's sign-in). False
+    when no table is named or the read fails (fail closed: the delivery is then checked against the workspace's own
+    ``webhook_secret``); a failed read is not kept."""
+    table_name = os.environ.get(APP_OWNERS_TABLE_ENV, "")
+    if not table_name:
+        return False
+    held = _APP_OWNERS.get((ws, app_id))
+    if held is not None and time.monotonic() < held[0]:
+        return held[1]
+    try:
+        item = get_dynamodb_resource().Table(table_name).get_item(
+            Key={"pk": f"{CONNECTIONS_PARTITION_PREFIX}{ws}", "sk": f"{APP_ROW_PREFIX}{app_id}"},
+            ConsistentRead=True, ProjectionExpression="pk, #removed", ExpressionAttributeNames={"#removed": "removed"},
+        ).get("Item")
+    except (ClientError, BotoCoreError) as error:
+        logger.warning(f"github_issues webhook: the GitHub App's owner could not be read ({type(error).__name__})")
+        return False
+    owned = isinstance(item, dict) and item.get("removed") is not True
+    if len(_APP_OWNERS) >= MAX_APP_OWNERS:
+        _APP_OWNERS.clear()
+    _APP_OWNERS[(ws, app_id)] = (time.monotonic() + APP_OWNER_SECONDS, owned)
+    return owned
 
 
 def app_webhook_secret(app_id: str) -> str:
@@ -121,6 +166,13 @@ def _header(headers: object, name: str) -> str | None:
     return next((v for k, v in items if isinstance(k, str) and k.lower() == name), None)
 
 
+def _names_app(headers: object, app_id: str) -> bool:
+    """Whether a delivery's headers say it is GitHub App ``app_id``'s (they choose a secret, never admit a delivery)."""
+    if (_header(headers, _TARGET_TYPE) or "").strip().lower() != "integration":
+        return False
+    return (_header(headers, _TARGET_ID) or "").strip() == app_id
+
+
 def signature_matches(secret: str, body: bytes, signature: str | None) -> bool:
     """Constant-time check of GitHub's ``X-Hub-Signature-256`` over the exact body bytes."""
     if not secret or not signature or not signature.startswith(SIGNATURE_PREFIX):
@@ -132,24 +184,34 @@ def signature_matches(secret: str, body: bytes, signature: str | None) -> bool:
 class GitHubIssuesWebhook(BaseWebhook):
     """Verifies, maps and enqueues one GitHub delivery."""
 
-    def __init__(self, routed: RoutedWorkspace | None = None, *, refused: bool = False):
+    def __init__(self, routed: RoutedWorkspace | None = None, *, refused: bool = False,
+                 owns_app: Callable[[str, str], bool] | None = None):
         super().__init__(routed, refused=refused)
         # Never logged, never echoed in a response.
         self._webhook_secret = str(self.secrets.get("webhook_secret", "")).strip()
         self.config = GitHubSourceConfig.from_secrets(self.secrets)
+        #: Whether an App is a workspace's own (``workspace_owns_app``; tests inject one).
+        self._owns_app = owns_app or workspace_owns_app
 
     def _app_delivery(self, event: dict) -> str | None:
-        """The source's GitHub App id when the delivery's headers say it is that App's (on the deployment's address
-        only, whatever routed it: once M3's mark routes that address into default, the App's deliveries there still
-        are; never on ``/webhooks/github_issues/{ws}``), else None. Only which secret checks it: the signature must
-        still match that App's secret."""
+        """The source's GitHub App id when the delivery's headers say it is that App's, else None. On the deployment's
+        address whatever routed it (once M3's mark routes that address into default, the App's deliveries there still
+        are); on ``/webhooks/github_issues/{ws}`` (8.00.00) only when the App is that workspace's own
+        (``workspace_owns_app``: a GetItem, so this is asked once the body checks pass). Only which secret checks it:
+        the signature must still match that App's secret."""
         app_id = self.config.github_app_id
-        if on_workspace_path(event) or not app_id:
+        if not app_id or not _names_app(event.get("headers"), app_id):
             return None
-        headers = event.get("headers")
-        if (_header(headers, _TARGET_TYPE) or "").strip().lower() != "integration":
-            return None
-        return app_id if (_header(headers, _TARGET_ID) or "").strip() == app_id else None
+        if not on_workspace_path(event):
+            return app_id
+        routed = self.routed
+        return app_id if routed is not None and self._owns_app(routed.ws, app_id) else None
+
+    def _delivery_secret(self, event: dict) -> str:
+        """The secret the delivery's signature is checked against: its App's (``_app_delivery``; "" when it cannot be
+        read), else the source's ``webhook_secret``."""
+        app_id = self._app_delivery(event)
+        return app_webhook_secret(app_id) if app_id is not None else self._webhook_secret
 
     def rejection(self, event: dict) -> dict | None:
         """The refusal for an unauthenticated or oversized request, else None.
@@ -158,13 +220,11 @@ class GitHubIssuesWebhook(BaseWebhook):
         (``/webhooks/github_issues/{ws}``) the body is checked first, so its 400 and 413 depend on the body alone,
         then a workspace that routes nowhere, one with no webhook secret and a bad signature all get the same 401:
         no answer says whether the workspace exists or has the plugin. A delivery of the source's GitHub App
-        (``_app_delivery``) is checked against the App's own secret: one that cannot be read is the bad signature's
-        401.
+        (``_app_delivery``: on a workspace's route only the workspace's own App, asked after the body checks) is
+        checked against the App's own secret: one that cannot be read is the bad signature's 401.
         """
         client_ip = self._extract_client_ip(event)
-        app_id = self._app_delivery(event)
-        secret = app_webhook_secret(app_id) if app_id is not None else self._webhook_secret
-        if not secret and app_id is None and not self.on_workspace_route:
+        if not self.on_workspace_route and not self._webhook_secret and self._app_delivery(event) is None:
             reason, response = "not_configured", _response(503, {"error": "Webhook not configured"})
         else:
             try:
@@ -175,7 +235,8 @@ class GitHubIssuesWebhook(BaseWebhook):
                 reason, response = "bad_encoding", _response(400, {"error": "Invalid body"})
             elif len(body) > MAX_BODY_BYTES:
                 reason, response = "too_large", _response(413, {"error": "Payload too large"})
-            elif not signature_matches(secret, body, _header(event.get("headers"), "x-hub-signature-256")):
+            elif not signature_matches(self._delivery_secret(event), body,
+                                       _header(event.get("headers"), "x-hub-signature-256")):
                 # A refused delivery holds no secret, so it fails here too.
                 reason, response = "bad_signature", _response(401, {"error": "Invalid signature"})
             else:

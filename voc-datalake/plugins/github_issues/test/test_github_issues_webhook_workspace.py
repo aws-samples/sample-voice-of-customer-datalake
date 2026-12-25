@@ -535,7 +535,8 @@ def test_once_writes_open_the_apps_delivery_on_the_old_address_still_checks_the_
                                                                                                monkeypatch):
     """The source's GitHub App signs with its own secret (handler.py ``_app_delivery``): routed into default by the
     mark, its delivery on the old address is still checked against that App's secret (the path, not the routing,
-    decides whether it can be the App's: never on ``/webhooks/github_issues/{ws}``) and lands in default."""
+    decides how: on the old address with no ownership read; on ``/webhooks/github_issues/{ws}`` only for the
+    workspace's own App, the cases below) and lands in default."""
     from github_issues.webhook import handler as webhook_handler
 
     handler, sqs, _secrets, _archive = hook
@@ -552,17 +553,103 @@ def test_once_writes_open_the_apps_delivery_on_the_old_address_still_checks_the_
     assert _queued(sqs)[0].get('workspace_id') == WS_A
 
 
-def test_the_apps_headers_on_a_workspaces_own_address_are_never_the_apps(hook, monkeypatch):
-    """The App path stays the deployment's address's only (7.45): on ``/webhooks/github_issues/{ws}`` the App's secret
-    opens nothing."""
+APP_ID = '4242'
+APP_SECRET = 'the-apps-secret'
+
+
+@pytest.fixture
+def owned_app(hook, monkeypatch) -> tuple[Any, MagicMock, list]:
+    """WS_A configured with GitHub App ``APP_ID`` (its own: its row in WS_A's connections), the App's secret readable;
+    yields the handler, the queue and the ownership questions asked."""
     from github_issues.webhook import handler as webhook_handler
 
     handler, sqs, _secrets, _archive = hook
-    monkeypatch.setitem(SECRETS, _parameter(WS_A), {**SECRETS[_parameter(WS_A)], 'github_app_id': '4242'})
-    monkeypatch.setattr(webhook_handler, 'app_webhook_secret', lambda app_id: 'the-apps-secret' if app_id == '4242' else '')
-    event = _delivery(WS_A, 'the-apps-secret')
-    event['headers'].update({'X-GitHub-Hook-Installation-Target-Type': 'integration',
-                             'X-GitHub-Hook-Installation-Target-ID': '4242'})
+    asked: list = []
+    monkeypatch.setitem(SECRETS, _parameter(WS_A), {**SECRETS[_parameter(WS_A)], 'github_app_id': APP_ID})
+    monkeypatch.setattr(webhook_handler, 'app_webhook_secret', lambda app_id: APP_SECRET if app_id == APP_ID else '')
+    monkeypatch.setattr(webhook_handler, 'workspace_owns_app',
+                        lambda ws, app_id: asked.append((ws, app_id)) or (ws, app_id) == (WS_A, APP_ID))
+    return handler, sqs, asked
 
-    assert _call(handler, event) == BAD_SIGNATURE
+
+def _app_delivery(ws: str, secret: str | None, *, app_id: str = APP_ID, body: bytes | None = None) -> dict:
+    event = _delivery(ws, secret, body=body)
+    event['headers'].update({'X-GitHub-Hook-Installation-Target-Type': 'integration',
+                             'X-GitHub-Hook-Installation-Target-ID': app_id})
+    return event
+
+
+def test_the_workspaces_own_apps_delivery_on_its_address_is_checked_with_the_apps_secret(owned_app):
+    """8.00.00: an App made in a workspace has its hook on ``/webhooks/github_issues/{ws}``
+    (engineering/connectors/github_apps.py ``hook_url``)."""
+    handler, sqs, asked = owned_app
+
+    status, body = _call(handler, _app_delivery(WS_A, APP_SECRET))
+
+    assert (status, body['items_processed']) == (200, 1)
+    assert _queued(sqs)[0]['workspace_id'] == WS_A
+    assert asked == [(WS_A, APP_ID)]
+
+
+def test_the_apps_delivery_signed_with_the_workspaces_secret_is_refused(owned_app):
+    """The headers choose the secret: once they name the workspace's own App, only the App's secret opens it."""
+    handler, sqs, _asked = owned_app
+
+    assert _call(handler, _app_delivery(WS_A, SECRET_A)) == BAD_SIGNATURE
     sqs.send_message_batch.assert_not_called()
+
+
+@pytest.mark.parametrize('secret', [None, 'a-guess', SHARED])
+def test_forged_app_headers_with_a_wrong_signature_are_the_bad_signatures_401(owned_app, secret):
+    handler, sqs, _asked = owned_app
+
+    assert _call(handler, _app_delivery(WS_A, secret)) == BAD_SIGNATURE
+    sqs.send_message_batch.assert_not_called()
+
+
+def test_another_apps_id_on_the_workspaces_route_is_checked_with_the_workspaces_secret(owned_app):
+    handler, sqs, asked = owned_app
+
+    assert _call(handler, _app_delivery(WS_A, APP_SECRET, app_id='9999')) == BAD_SIGNATURE
+    assert _call(handler, _app_delivery(WS_A, SECRET_A, app_id='9999'))[0] == 200
+    assert asked == []
+    assert _queued(sqs)[0]['workspace_id'] == WS_A
+
+
+def test_an_app_that_is_not_the_workspaces_own_opens_nothing_with_its_secret(owned_app, monkeypatch):
+    """A workspace admin typed another workspace's App id into the config: its secret is never used here."""
+    handler, sqs, _asked = owned_app
+    monkeypatch.setitem(SECRETS, _parameter(WS_B), {**SECRETS[_parameter(WS_B)], 'github_app_id': APP_ID})
+
+    assert _call(handler, _app_delivery(WS_B, APP_SECRET)) == BAD_SIGNATURE
+    sqs.send_message_batch.assert_not_called()
+    assert _call(handler, _app_delivery(WS_B, SECRET_B))[0] == 200
+
+
+def test_an_unreadable_app_secret_is_the_bad_signatures_401_never_the_workspaces(owned_app, monkeypatch):
+    from github_issues.webhook import handler as webhook_handler
+
+    handler, sqs, _asked = owned_app
+    monkeypatch.setattr(webhook_handler, 'app_webhook_secret', lambda _app_id: '')
+
+    assert _call(handler, _app_delivery(WS_A, APP_SECRET)) == BAD_SIGNATURE
+    assert _call(handler, _app_delivery(WS_A, SECRET_A)) == BAD_SIGNATURE
+    sqs.send_message_batch.assert_not_called()
+
+
+def test_the_owner_is_asked_only_after_the_body_checks(owned_app):
+    """The answers still depend on the body first (413 here), and an oversized forgery costs no read."""
+    from github_issues.webhook import handler as webhook_handler
+
+    handler, _sqs, asked = owned_app
+    big = b'x' * (webhook_handler.MAX_BODY_BYTES + 1)
+
+    assert _call(handler, _app_delivery(WS_A, APP_SECRET, body=big))[0] == 413
+    assert asked == []
+
+
+def test_a_workspace_that_routes_nowhere_never_asks_the_owner(owned_app):
+    handler, _sqs, asked = owned_app
+
+    assert _call(handler, _app_delivery(WS_UNKNOWN, APP_SECRET)) == BAD_SIGNATURE
+    assert asked == []

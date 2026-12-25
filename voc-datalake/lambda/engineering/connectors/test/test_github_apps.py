@@ -47,6 +47,7 @@ from engineering.connectors.test.app_keys import connection_body, pem, private_k
 from engineering.connectors.test.connections_aws import connections_aws
 from engineering.connectors.test.scripted_hosts import ScriptedHost, answer
 from engineering.connectors.transport import Response
+from shared.engineering_scope import ENGINEERING_SCOPE, use_scope
 
 PREFIX = '/voc/engineering/'
 TABLE = 'voc-agents-test'
@@ -206,6 +207,37 @@ def test_without_the_webhook_the_manifest_asks_for_no_hook_and_no_events(env: En
     manifest = env.apps(webhook_url='').manifest({'account': 'user'}, ADMIN)['manifest']
     assert 'hook_attributes' not in manifest
     assert 'default_events' not in manifest
+
+
+WS = 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8'
+
+
+def test_an_app_made_in_a_workspace_has_its_hook_on_the_workspaces_own_endpoint(env: Env) -> None:
+    """8.00.00: the request's engineering scope (the workspace's id, resolved from X-Workspace-Id) names the hook, so
+    the workspace's App delivers to ``/webhooks/github_issues/{ws}``; the slug only takes the browser back."""
+    with use_scope(WS):
+        manifest = env.apps().manifest({'account': 'user', 'workspace': 'acme-eu'}, ADMIN)['manifest']
+    assert manifest['hook_attributes'] == {'url': f'{HOOK}/{WS}', 'active': True}
+    assert manifest['default_events'] == ['issues', 'issue_comment']
+    assert manifest['redirect_url'] == f'{FRONTEND}/workspace/acme-eu/agents/connections/github/created'
+
+
+def test_an_app_made_outside_a_workspace_keeps_the_deployments_address(env: Env) -> None:
+    with use_scope(ENGINEERING_SCOPE):
+        manifest = env.apps().manifest({'account': 'user', 'workspace': 'acme-eu'}, ADMIN)['manifest']
+    assert manifest['hook_attributes'] == {'url': HOOK, 'active': True}
+
+
+@pytest.mark.parametrize(('webhook_url', 'scope', 'expected'), [
+    (HOOK, WS, f'{HOOK}/{WS}'),
+    (f'{HOOK}/', WS, f'{HOOK}/{WS}'),
+    (HOOK, ENGINEERING_SCOPE, HOOK),  # the deployment's own scope (default, or default's id once migrated)
+    (HOOK, 'default', HOOK),
+    (HOOK, 'not-a-workspace', HOOK),
+    ('', WS, ''),  # no webhook deployed: no hook
+])
+def test_the_hook_url_is_the_scopes(webhook_url: str, scope: str, expected: str) -> None:
+    assert github_apps.hook_url(webhook_url, scope) == expected
 
 
 def test_a_state_is_kept_only_as_its_hash_with_its_expiry_and_ttl(env: Env) -> None:
