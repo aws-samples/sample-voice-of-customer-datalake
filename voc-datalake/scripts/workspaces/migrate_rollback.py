@@ -491,7 +491,8 @@ def rollback_steps_for(aws: Any, deployment: m1.Deployment, *, max_pages: int | 
     and the participant tokens' cap sized from the table once the checks pass (migration_wiring.py ``scan_pages``,
     at least M1's). Every step on the run's clock ``now``."""
     tables = {name: deployment.family_tables[name]
-              for name in (routes.PROJECTS_TABLE, routes.AGGREGATES_TABLE, routes.PARTICIPANTS_TABLE)}
+              for name in (routes.PROJECTS_TABLE, routes.AGGREGATES_TABLE, routes.PARTICIPANTS_TABLE,
+                           routes.AGENTS_TABLE)}
     workspaces = deployment.tables['workspaces']
     resource = aws.resource('dynamodb')
     transact = resource.meta.client.transact_write_items
@@ -507,7 +508,8 @@ def rollback_steps_for(aws: Any, deployment: m1.Deployment, *, max_pages: int | 
                                                                            at=now().isoformat()),
         write_back=write_back_for(transact, participants_table=tables[routes.PARTICIPANTS_TABLE], now=now, key=key),
         max_pages=floor, scan_pages=floor,
-        size=lambda: wiring.scan_pages(*wiring.participants_size(aws, tables[routes.PARTICIPANTS_TABLE]), floor=floor))
+        size=lambda: wiring.scan_pages(*wiring.scanned_size(aws, tables[routes.PARTICIPANTS_TABLE],
+                                                            tables[routes.AGENTS_TABLE]), floor=floor))
 
 
 def main(argv: list[str] | None = None) -> int:

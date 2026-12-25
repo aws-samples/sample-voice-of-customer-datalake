@@ -82,9 +82,9 @@ def test_the_listing_counts_resume_from_the_checkpoint_for_a_listing_family_only
 @pytest.mark.parametrize(('sk', 'family', 'kind'), [
     ('config', 'user_contexts', 'moves'),
     ('onboarding', 'person_preferences', 'kept'),
-    ('briefing', 'person_preferences', 'kept'),
+    ('briefing', 'brief_preferences', 'moves'),   # (8.00.00) with the brief, into default's WS#{d}#BRIEF
 ])
-def test_only_a_persons_objectives_move_their_preferences_stay(families, sk, family, kind):
+def test_only_a_persons_objectives_and_brief_preferences_move_their_onboarding_stays(families, sk, family, kind):
     form = families.classify('voc-aggregates', 'USERCTX#sub-ada', sk)
     assert (form.family, form.kind) == (family, kind)
 

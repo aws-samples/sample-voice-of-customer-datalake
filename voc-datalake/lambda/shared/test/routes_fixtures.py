@@ -21,8 +21,9 @@ PROJECTS = 'voc-projects'
 WORKSPACES = 'voc-workspaces'
 AGGREGATES = 'voc-aggregates'
 PARTICIPANTS = 'voc-participants'
+AGENTS = 'voc-agents'   # (8.00.00) the plans' route
 #: The routes' and the undo's family tables, by their logical names (the moto tables are named alike).
-FAMILY_TABLES = {PROJECTS: PROJECTS, AGGREGATES: AGGREGATES, PARTICIPANTS: PARTICIPANTS}
+FAMILY_TABLES = {PROJECTS: PROJECTS, AGGREGATES: AGGREGATES, PARTICIPANTS: PARTICIPANTS, AGENTS: AGENTS}
 
 
 @pytest.fixture(scope='module')
@@ -36,7 +37,7 @@ def routes() -> Iterator[ModuleType]:
 def tables(request: pytest.FixtureRequest) -> Iterator[tuple[Any, Any]]:
     """Inside moto: voc-projects holding the requesting test module's ``ROWS``, voc-aggregates its
     ``AGGREGATE_ROWS`` (none when it has none; the ``aggregates`` fixture), voc-participants its
-    ``PARTICIPANT_ROWS``, and an empty voc-workspaces."""
+    ``PARTICIPANT_ROWS``, voc-agents its ``AGENT_ROWS``, and an empty voc-workspaces."""
     from moto import mock_aws
 
     from shared.test.moto_tables import create_pk_sk_table
@@ -50,6 +51,9 @@ def tables(request: pytest.FixtureRequest) -> Iterator[tuple[Any, Any]]:
             aggregates.put_item(Item=dict(row))
         for row in getattr(request.module, 'PARTICIPANT_ROWS', ()):
             participants.put_item(Item=dict(row))
+        agents = create_pk_sk_table(AGENTS)
+        for row in getattr(request.module, 'AGENT_ROWS', ()):
+            agents.put_item(Item=dict(row))
         yield projects, workspaces
 
 

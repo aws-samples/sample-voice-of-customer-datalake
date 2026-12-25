@@ -9,7 +9,8 @@ responses and the prototypes' pins, without the short-lived rows: a visit's dedu
 erasure reaches those copies since 7.386.00), ``feedback`` (M2h2: the feedback items, after ``objects``:
 their partitions under default's prefix, their object links rewritten to the copies, default's earliest-date
 watermark lowered before each page; ``feedback_item``; an erasure reaches them since 7.388.00), ``objectives``,
-``category-access`` (7.457.00: each person's category restriction into default's own row), ``participants``, ``memory``, ``conversations`` and ``watermarks`` (M2 #3 to #6 and the plugins' watermarks:
+``category-access`` (7.457.00: each person's category restriction into default's own row), ``briefs`` (8.00.00: the
+morning brief's briefs, subscribers and preferences into default's ``WS#{d}#BRIEF``), ``participants``, ``memory``, ``conversations`` and ``watermarks`` (M2 #3 to #6 and the plugins' watermarks:
 ``COPY_STEPS``' notes), ``engineering`` (3g3-c E1: the engineering agents' rows),
 ``engineering-agents`` (E3: their rows in voc-agents, default's id in the scope's place after each head),
 ``engineering-objects`` (E2: the engineering workspace bucket's ``ws/default/…`` objects into ``ws/{d}/…``, by the
@@ -97,7 +98,7 @@ operator: no sub, no name. Exit status as M1's: 0 done (or would be),
 
 Usage (from voc-datalake/, a clean checkout of the deployed release):
     .venv/bin/python scripts/workspaces/migrate_copy.py
-        {create-default,members,runs,settings,forms,objects,feedback,objectives,category-access,participants,
+        {create-default,members,runs,settings,forms,objects,feedback,objectives,category-access,briefs,participants,
          participant-settings,participant-asks,
          memory,conversations,
          watermarks,email-intake,email-intake-dedupe,engineering,engineering-agents,engineering-objects,projects,
@@ -132,6 +133,7 @@ import migrate_default as m1  # this folder, on the path just above (it puts S0'
 import migration_agent_runs as run_rules  # this folder too: the agents' runs' checks (3g3-r1)
 import migration_agents as agent_rules  # this folder too: the agents' and workflows' checks
 import migration_board as board_rules  # this folder too: the prioritization board's checks
+import migration_briefs as brief_rules  # this folder too: the morning brief's keys (8.00.00)
 import migration_copy as copier  # this folder too: the copy's engine (M2d)
 import migration_engineering_objects as eng_objects  # this folder too: the engineering objects' rules (E2)
 import migration_feature_boards as boards_rules  # this folder too: the feedback boards' checks (B5)
@@ -1736,6 +1738,10 @@ COPY_STEPS: Final[Mapping[str, tuple[str, tuple[str, ...]]]] = {
     # Each person's category restriction into default's ``WS#{d}#CATEGORY_ACCESS`` (7.457.00, the key the gate reads);
     # default's delete sweeps that one partition, so no listing row.
     'category-access': ('voc-aggregates', ('category_access',)),
+    # (8.00.00) The morning brief, per workspace since 3h-S10: each person's briefs, the subscriber index and each
+    # person's brief preferences into default's one ``WS#{d}#BRIEF`` partition (migration_briefs.py), which default's
+    # delete sweeps whole, so no listing row. The org layers are rebuilt by default's own builder, never copied.
+    'briefs': ('voc-aggregates', brief_rules.FAMILIES),
     # M2 #6: the people, their address guards, the lists and their members and the listing rows; each list's,
     # person's and guard's partition listed in ``WS#{d}#PARTICIPANTS``. A project's links move with the projects
     # (``project_links``, the family ``projects``, as the workspace delete names them); the asks are a blocker (M1).
@@ -1832,7 +1838,9 @@ COPY_STEPS: Final[Mapping[str, tuple[str, tuple[str, ...]]]] = {
     # REV# rows under default's prefix, their listing index's partition too; each partition registered first in
     # default's ``WS#{d}#AGENT_REGISTRY`` (migration_copy.py ``_agents_listing``), which default's hard delete and
     # export read. An agent turned on is copied off (``migration_enabled`` kept for 3g3-r); its runs are agent_runs'.
-    AGENTS_STEP: ('voc-agents', ('agents',)),
+    # (8.00.00) With them the default agent's seed marker, as default's registry row ``SEED#autonomous-product``
+    # (migration_agents.py ``seed_item``), so default seeds no second copy of an agent it already holds.
+    AGENTS_STEP: ('voc-agents', ('agents', agent_rules.SEED_FAMILY)),
     # The agents' runs (3g3-r1, migration_agent_runs.py): each finished run's row in its agent's partition and its
     # journal under default's prefix; each journal registered first in default's ``WS#{d}#AGENT_REGISTRY``
     # (migration_copy.py ``_runs_listing``), which default's hard delete reads. A run still under way refuses the step.
@@ -1864,7 +1872,8 @@ PROJECTS_TABLE: Final = 'voc-projects'
 #: (a host that reloads one without the other), never a crash past the report.
 REFUSALS: Final = (copier.ItemRefused, project_rules.Refused, row_objects.Refused, link_rules.Refused,
                    library_rules.Refused, radar_rules.Refused, radar_review_rules.Refused,
-                   agent_rules.Refused, board_rules.Refused, boards_rules.Refused)
+                   agent_rules.Refused, agent_rules.SeedRefused, board_rules.Refused, boards_rules.Refused,
+                   *brief_rules.REFUSALS)
 #: The steps whose families' rows name objects the step copies under ``ws/{d}/`` before the rows (P2,
 #: migration_row_objects.py), by step: voc-projects' ``projects`` (avatars, product documents, prototype pages), the
 #: library's (its items' files) and the persona library's (avatars); a project's links name none. Never the
@@ -2186,9 +2195,11 @@ COPY_TRANSFORMS: Final[Mapping[str, copier.Transform]] = {'settings': settings_i
                                                           PERSONA_LIBRARY: row_objects.rewritten,
                                                           'radar': radar_rules.radar_item,
                                                           'agents': agent_rules.agents_item,
+                                                          agent_rules.SEED_FAMILY: agent_rules.seed_item,
                                                           'board': board_rules.board_item,
                                                           boards_rules.FAMILY: boards_rules.boards_item,
-                                                          'agent_runs': run_rules.runs_item}
+                                                          'agent_runs': run_rules.runs_item,
+                                                          **brief_rules.TRANSFORMS}
 
 #: A conversation owned by someone default does not hold as a member (an account the pool no longer lists, or one
 #: the members step has not added): their copy would be theirs in a workspace they cannot open. The step refuses
@@ -3741,6 +3752,7 @@ PROJECTS: Final = row_objects.FAMILY
 #: best effort (before, for a project's delete), so a source object left there is no reason to keep a copy.
 GONE_APPLIED: Final = frozenset({'circuits', 'web_review_methods', 'conversations', 'import_runs',
                                  'participant_asks', 'feedback_forms', 'library', PERSONA_LIBRARY,
+                                 *brief_rules.FAMILIES,
                                  DOCSHARES, PROJECTS})
 #: A live project's voc-projects rows a child's own route deletes, by kind (``_project_row``): its documents (the
 #: document route's own prefixes), personas and product documents; an unmanaged document's revisions; a comment
@@ -3842,6 +3854,8 @@ GONE_STOP: Final = 'stop'
 GONE_POLICY: Final[Mapping[str, str]] = {
     'projects': GONE_DELETE, 'docshares': GONE_DELETE, 'library': GONE_DELETE, 'conversations': GONE_DELETE,
     'participant_asks': GONE_DELETE, 'feedback_forms': GONE_DELETE, PERSONA_LIBRARY: GONE_DELETE,
+    # (8.00.00) a brief a person's erasure removed, an unsubscribe, a preferences row gone: the copy goes with it
+    **dict.fromkeys(brief_rules.FAMILIES, GONE_DELETE),
     # never deleted nor expired in the deployment (voc-lead, 09:36 12-09 (1)), so a gone source is a hand edit, no
     # owner's act: kept, M3 stops. No writer deletes or sets a ttl on a memory, its events, imports or cursors
     # (retention archives, an update; the only memory erasure is the engineering agents', in voc-engineering); an
@@ -3849,7 +3863,7 @@ GONE_POLICY: Final[Mapping[str, str]] = {
     # deployment's own rows of voc-memory or voc-agents with a delete: only a workspace's hard delete, on that
     # workspace's WS#{id}# keys (lib/customer-data-deletes.test.ts pins it). A delete added there one day (a memory
     # erasure, say) means placing these again: until then each such gone source stops M3.
-    'memory': GONE_STOP, 'agents': GONE_STOP, 'agent_runs': GONE_STOP,
+    'memory': GONE_STOP, 'agents': GONE_STOP, 'agent_runs': GONE_STOP, agent_rules.SEED_FAMILY: GONE_STOP,
     'feedback': GONE_STOP,
     # the Radar's rows (7.427.00, 7.435.00): kept, as the design keeps them; only voc-retention removes them
     'radar': GONE_STOP, RADAR_REVIEWS: GONE_STOP,

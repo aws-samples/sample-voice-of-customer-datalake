@@ -54,6 +54,17 @@ Routes:
   to the ones already recorded there, ``Route.cumulative``), so a row an earlier walk recorded stays recorded. Its
   ``max_pages`` must cover the whole table (its items, plus a token's index row each, over ``PAGE_ROWS``, with a
   margin): the runner's to size, piece 5d-3.
+- ``plans`` (8.00.00): each assistant plan's ``META`` (voc-agents ``PLAN#{id}`` / ``META``, keyed alike in every scope:
+  shared/plans_store.py) naming no workspace gets default's id in ``workspace_id``, after its row in default's agents
+  registry (``WS#{d}#AGENT_REGISTRY`` / ``PLAN#{id}``, ``registry_row``, as a workspace's plan is listed with its
+  create): since 8.00.00 a plan is listed and read only in the scope it was approved in, so without it every plan
+  approved before the move would leave its approvers' view in default, and default's export and hard delete would not
+  find it. Its steps and events name no scope and stay as they are. No plan is live by then (M1's quiescence,
+  migration_quiet.py ``plans_live``). One naming another workspace, or holding any other value, is left
+  (``elsewhere``); a ``PLAN#`` partition naming no id stops the route (``plan_malformed``). The plans have no partition
+  of their own to query, so the route reads them by a strongly consistent Scan filtered to ``PLAN#`` partitions, their
+  routing fields only (``PLAN_ROUTING_FIELDS``: never a plan's steps or text), its page records cumulative as the
+  participant tokens' are, its pages capped as theirs (the whole table).
 - ``voice-sessions``: each voice session row (voc-projects ``VOICE#{s}`` / ``SESSION``, the relay's partition, kept in
   place) that a session pointer of default's names (``WS#{d}#PROJECT#{id}`` / ``VOICE#{s}``, moved by M2's projects
   step, for each project in default's registry ``WS#{d}#PROJECT_IDS``) gets default's id in ``workspace_id``, only
@@ -132,6 +143,8 @@ from shared.mcp_global_tokens import GLOBAL_TOKEN_PK, WORKSPACE_ATTRIBUTE, token
 from shared.onboarding import FEEDBACK_FORM_PK
 from shared.participants_asks import RESPONSE_SK, UNSUBSCRIBE_SK
 from shared.participants_keys import token_index_key
+from shared.plans_store import PLAN_PK_PREFIX
+from shared.plans_store import registry_row as plan_registry_row
 from shared.plugin_identity import is_valid_plugin_identifier
 from shared.project_keys import project_pk, project_registry_pk, review_link_registry_pk
 from shared.project_walk import is_project_id
@@ -146,6 +159,7 @@ from shared.ws_repo import WorkspaceScope
 ROUTE_TOKENS: Final = 'tokens'
 ROUTE_PARTICIPANT_TOKENS: Final = 'participant-tokens'
 ROUTE_VOICE_SESSIONS: Final = 'voice-sessions'
+ROUTE_PLANS: Final = 'plans'
 ROUTE_DELETED_PROJECTS: Final = 'deleted-projects'
 ROUTE_FORMS: Final = 'forms'
 ROUTE_PLUGINS: Final = 'plugins'
@@ -217,6 +231,13 @@ MAX_PAGES: Final = 100
 CHANGED_SINCE_READ: Final = 'token_changed'
 PARTICIPANT_ROW_CHANGED: Final = 'participant_token_changed'
 PARTICIPANT_ROW_MALFORMED: Final = 'participant_token_malformed'
+#: (8.00.00) voc-agents, the plans' table; a plan's row that routes it and its fields (its ``created_at`` dates its
+#: registry row, as the create's own stamp does).
+AGENTS_TABLE: Final = 'voc-agents'
+PLAN_META_SK: Final = 'META'
+PLAN_ROUTING_FIELDS: Final = ('pk', 'sk', WORKSPACE_FIELD, 'approver_sub', 'created_at')
+PLAN_ROW_CHANGED: Final = 'plan_changed'
+PLAN_ROW_MALFORMED: Final = 'plan_malformed'
 SESSION_CHANGED: Final = 'session_changed'
 SESSION_PROJECT_DIFFERS: Final = 'session_project_differs'
 REGISTRY_CHANGED: Final = 'registry_changed'
@@ -502,6 +523,45 @@ def _route_participant_token_page(store: Store, ws: str, rows: Iterable[Row], co
             if not store.set_if_missing(PARTICIPANTS_TABLE, {'pk': str(row['pk']), 'sk': str(row['sk'])},
                                         WORKSPACE_FIELD, ws):
                 raise RouteStopped(PARTICIPANT_ROW_CHANGED)
+            serving.append({**row, WORKSPACE_FIELD: ws})
+
+
+def route_plans(store: Store, ws: str, key: bytes, *, apply: bool, guard: Callable[[], None] = _no_guard,
+                max_pages: int = MAX_PAGES) -> dict[str, Any]:
+    """The route ``plans`` (the module docstring): the table's ``PLAN#`` rows a Scan page, each ``META`` naming no
+    workspace listed in default's agents registry and stamped; a dry run counts and writes nothing."""
+    route = Route(
+        name=ROUTE_PLANS, counted=('read', 'routed', 'already', 'elsewhere'),
+        read=lambda cursor: store.scan_page(AGENTS_TABLE, PLAN_PK_PREFIX, PLAN_ROUTING_FIELDS, cursor),
+        route=lambda rows, counts, serving: _route_plan_page(store, ws, rows, counts, serving, apply=apply),
+        fields=PLAN_ROUTING_FIELDS, cumulative=True)
+    return run_route(store, ws, key, route, apply=apply, guard=guard, max_pages=max_pages)
+
+
+def _route_plan_page(store: Store, ws: str, rows: Iterable[Row], counts: Counts, serving: list[Row], *,
+                     apply: bool) -> None:
+    """One page's plans (their ``META`` rows; a step's or an event's row is not one): each one's id checked (else
+    RouteStopped ``plan_malformed``); ``already`` default's, ``elsewhere`` (any other value), or, with no
+    ``workspace_id``, routed: with ``apply``, its registry row put in default, then its stamp, only while it still has
+    none (RouteStopped ``plan_changed`` otherwise)."""
+    for row in rows:
+        if row.get('sk') != PLAN_META_SK:
+            continue
+        counts['read'] += 1
+        plan_id = str(row['pk']).removeprefix(PLAN_PK_PREFIX)
+        if not plan_id or '#' in plan_id:
+            raise RouteStopped(PLAN_ROW_MALFORMED)
+        if WORKSPACE_FIELD in row:
+            named = row[WORKSPACE_FIELD] == ws
+            counts['already' if named else 'elsewhere'] += 1
+            if named:
+                serving.append(row)
+            continue
+        counts['routed'] += 1
+        if apply:
+            store.put_row(AGENTS_TABLE, plan_registry_row(ws, plan_id, str(row.get('created_at') or '')))
+            if not store.set_if_missing(AGENTS_TABLE, {'pk': str(row['pk']), 'sk': PLAN_META_SK}, WORKSPACE_FIELD, ws):
+                raise RouteStopped(PLAN_ROW_CHANGED)
             serving.append({**row, WORKSPACE_FIELD: ws})
 
 

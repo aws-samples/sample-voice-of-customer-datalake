@@ -69,7 +69,8 @@ class World:
                                          last_check=lambda *_: {}, reread=lambda *_: {})
 
     def run(self, script: ModuleType, step: str) -> dict[str, Any]:
-        deployment = SimpleNamespace(family_tables={'voc-aggregates': 'agg', 'voc-participants': 'part'},
+        deployment = SimpleNamespace(family_tables={'voc-aggregates': 'agg', 'voc-participants': 'part',
+                                                    'voc-agents': 'agents'},
                                      tables={'workspaces': 'ws'}, resources=[])
         return script.applied_run(MagicMock(), deployment, self.store, 'the-m2-store', lambda _own: {}, step=step,
                                   hold_max=1800, max_pages=40, holder=HOLDER, now=lambda: NOW)
@@ -81,7 +82,8 @@ def test_run_apply_hold_runs_the_verify_and_the_held_opening_on_this_runs_store(
     answer = world.run(script, 'run')
 
     assert answer == {'status': 'ready'}
-    assert world.log == [('plugins', DEFAULT), ('size', 'part'), ('steps', HOLDER, NOW, 40, 210),
+    # (8.00.00) the table-wide Scans' cap is sized from both tables they read: 20,000 items over 100, twice, plus ten
+    assert world.log == [('plugins', DEFAULT), ('size', 'part'), ('size', 'agents'), ('steps', HOLDER, NOW, 40, 410),
                          ('held-opening', world.store, 1800), ('run', True, 'the-held-opening', True)]
 
 
@@ -90,7 +92,7 @@ def test_resume_apply_runs_the_resumed_opening(script, monkeypatch):
 
     world.run(script, 'resume')
 
-    assert [entry[0] for entry in world.log] == ['plugins', 'size', 'steps', 'resumed-opening', 'resume']
+    assert [entry[0] for entry in world.log] == ['plugins', 'size', 'size', 'steps', 'resumed-opening', 'resume']
     assert world.log[-2:] == [('resumed-opening', world.store), ('resume', True, 'the-resumed-opening')]
 
 

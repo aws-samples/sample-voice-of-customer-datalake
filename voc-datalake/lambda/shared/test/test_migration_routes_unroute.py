@@ -21,6 +21,7 @@ from shared.digests import sha256_hex
 from shared.test.migrate_scripts import loaded_script, rows_by_key
 from shared.test.repo_paths import repo_root
 from shared.test.routes_fixtures import (  # noqa: F401  (fixtures, taken by name)
+    AGENTS,
     AGGREGATES,
     FAMILY_TABLES,
     OTHER_WS,
@@ -66,6 +67,14 @@ PARTICIPANT_ROWS = [
     {'pk': f'TOKEN#{OPT_OUT}', 'sk': 'UNSUB', 'person_id': 'per1'},
     {'pk': f'TOKEN#{THEIRS}', 'sk': 'UNSUB', 'person_id': 'per2', 'workspace_id': OTHER_WS},
 ]
+#: (8.00.00) The assistant's plans: the deployment's (its META and a step, which names no scope) and another
+#: workspace's own.
+AGENT_ROWS = [
+    {'pk': 'PLAN#pl1', 'sk': 'META', 'approver_sub': 'sub-ada', 'status': 'completed',
+     'created_at': '2026-12-01T09:00:00+00:00'},
+    {'pk': 'PLAN#pl1', 'sk': 'STEP#s1', 'status': 'completed'},
+    {'pk': 'PLAN#pl2', 'sk': 'META', 'approver_sub': 'sub-ed', 'status': 'completed', 'workspace_id': OTHER_WS},
+]
 AGGREGATE_ROWS = [
     {'pk': f'WS#{WS}#FEEDBACK_FORM', 'sk': f'FORM#{FORM}', 'name': 'Exit survey', 'enabled': True},
     {'pk': f'WS#{WS}#FEEDBACK_FORM', 'sk': f'FORM#{PIN}', 'name': 'A pin form', 'enabled': False},
@@ -93,20 +102,22 @@ def world(tables: tuple[Any, Any], routes: ModuleType, unroute: ModuleType) -> d
 
 
 def _deployment(projects: Any, workspaces: Any) -> dict[Any, Any]:
-    """What the deployment serves from: voc-projects' and voc-participants' rows outside default's partitions, and
-    the lookups."""
-    participants = boto3.resource('dynamodb', region_name='us-east-1').Table(PARTICIPANTS)
-    rows = {key: row for table in (projects, participants) for key, row in rows_by_key(table).items()
+    """What the deployment serves from: voc-projects', voc-participants' and voc-agents' rows outside default's
+    partitions, and the lookups."""
+    resource = boto3.resource('dynamodb', region_name='us-east-1')
+    participants, agents = resource.Table(PARTICIPANTS), resource.Table(AGENTS)
+    rows = {key: row for table in (projects, participants, agents) for key, row in rows_by_key(table).items()
             if not key[0].startswith(f'WS#{WS}#')}
     lookups = {key: row for key, row in rows_by_key(workspaces).items() if key[0].startswith('FORM#')}
     return {**rows, **lookups}
 
 
 def _routed(routes: ModuleType, world: dict[str, Any]) -> None:
-    """Step 5's five routes the undo reverses, applied (their records written)."""
+    """Step 5's six routes the undo reverses, applied (their records written)."""
     store = world['routes_store']
     for answer in (routes.route_tokens(store, WS, KEY, apply=True),
                    routes.route_participant_tokens(store, WS, KEY, apply=True),
+                   routes.route_plans(store, WS, KEY, apply=True),
                    routes.route_voice_sessions(store, WS, KEY, apply=True),
                    routes.route_forms(store, WS, KEY, apply=True, now=lambda: NOW),
                    routes.route_review_links(store, WS, KEY, apply=True, now=lambda: NOW)):
@@ -124,7 +135,7 @@ def test_the_undo_puts_back_every_row_the_routes_changed(routes, unroute, world)
     assert (answer.get('status'), answer.get('outcome')) == ('ready', 'unrouted'), answer
     assert _deployment(world['projects'], world['workspaces']) == world['before']
     assert {route: counts.get('unrouted') for route, counts in (answer.get('routes') or {}).items()} == {
-        'tokens': 1, 'participant-tokens': 2, 'voice-sessions': 1, 'forms': 1, 'review-links': 1}
+        'tokens': 1, 'participant-tokens': 2, 'plans': 1, 'voice-sessions': 1, 'forms': 1, 'review-links': 1}
     assert answer.get('left') == ['deleted-projects', 'plugins']
 
 
@@ -142,7 +153,7 @@ def test_a_rerun_after_an_undo_finds_nothing_to_undo(routes, unroute, world):
     again = _undo(unroute, world)
     assert again.get('status') == 'ready'
     assert {route: counts.get('unrouted') for route, counts in (again.get('routes') or {}).items()} == dict.fromkeys(
-        ('tokens', 'participant-tokens', 'voice-sessions', 'forms', 'review-links'), 0)
+        ('tokens', 'participant-tokens', 'plans', 'voice-sessions', 'forms', 'review-links'), 0)
     assert _deployment(world['projects'], world['workspaces']) == world['before']
 
 

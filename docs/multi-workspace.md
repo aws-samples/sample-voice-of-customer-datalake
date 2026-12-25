@@ -987,7 +987,9 @@ workspace delete's (`jobs/workspace_delete/test/families.py`).
 | Review links | voc-projects | `DOCSHARE#{id}` / `META`, `DOCSHARE_IDS` → `WS#{d}#…`; at M3 `DOCSHARE#{id}` routes to default | `docshares` |
 | Participants | voc-participants | `LIST#`, `PERSON#`, `EMAIL#`, `LISTS`, `PEOPLE`, a project's links → `WS#{d}#…` in `WS#{d}#PARTICIPANTS` | `participants`, `project_links` |
 | Documents Library | voc-projects | `LIBRARY`, `LIBRARY_CHUNKS#{item}` → `WS#{d}#…` | `library` |
-| Agents and workflows | voc-agents | `AGENT#`, `WORKFLOW#`, `RUN#` → `WS#{d}#…` in `WS#{d}#AGENT_REGISTRY`; an agent on is copied off (`migration_enabled`), turned on at the opening | `agents`, `agent-runs` |
+| Agents and workflows | voc-agents | `AGENT#`, `WORKFLOW#`, `RUN#` → `WS#{d}#…` in `WS#{d}#AGENT_REGISTRY`; an agent on is copied off (`migration_enabled`), turned on at the opening; the default agent's seed marker `AGENTSEED` / `META` → `WS#{d}#AGENT_REGISTRY` / `SEED#autonomous-product`, so default seeds no second one (8.00.00) | `agents`, `agent-runs` |
+| The assistant's plans (8.00.00) | voc-agents | `PLAN#{id}` / `META` with no `workspace_id`: stamped default in place, `WS#{d}#AGENT_REGISTRY` / `PLAN#{id}` first (a plan is listed and read only in its approval's scope); steps and events unchanged | M3 |
+| The morning brief (8.00.00) | voc-aggregates | `BRIEF#{sub}` / `{day}` → `WS#{d}#BRIEF` / `USER#{sub}#{day}` (with `day`); `BRIEFSUB` / `USER#{sub}` → `SUB#{sub}`; `USERCTX#{sub}` / `briefing` → `PREF#{sub}`; the org layers `BRIEFORG#` are rebuilt by default's builder | `briefs` |
 | Radar | voc-radar, voc-aggregates | `SETTINGS#radar` (`config`, `brands`, `version`), scans, releases, brands, reviews → `WS#{d}#…` in `WS#{d}#RADAR_OWNED` (`radar_scan_running` refuses) | `radar`, `radar-reviews` |
 | The deployment's webhook address; MCP tokens and grants | (a route); voc-projects | `POST /webhooks/{plugin}` delivers into default with default's secret; `MCPGTOKEN` / `TOKEN#{id}` with no `workspace` stamped default in place | M3 |
 | The participants' asks | voc-participants | `ASK#{id}`, `RCPT#`, mirrors `PERSON#{p}` / `ASK#{id}` → `WS#{d}#…` | `participant-asks` |
@@ -1003,14 +1005,15 @@ voc-engineering's literal
 **Not copied, counted** (they expire): `LOGS#`, `FAILURES#`, `DCRATE#`, `PRODUCTURL#`, `PRODUCTFILE#`, `PRODUCTX#`,
 `FORMSESSION#`, `FORMDRAFT#`, `FORMREPORTRATE#`, `RUNCANCEL#`, voc-idempotency, voc-jobs (`ASSIST#`), `MANUAL_IMPORT#`,
 `SENDCOUNT#`, the boards' `RATE#` (`feedback_board_rates`), the room votes. **Rebuilt:** counters, `board_audience`,
-`ADOPTION#ROLLUP`. **Kept, never moved or cleaned up:** the audit trails and tombstones (`AUDIT#…`, `MCPAUDIT#…`; D4),
+`ADOPTION#ROLLUP`, the brief's org layers (`BRIEFORG#`). **Kept, never moved or cleaned up:** the audit trails and tombstones (`AUDIT#…`, `MCPAUDIT#…`; D4),
 `JOB#erasure`, `JOB#category_reprocess`, the cost history, the registries' marker, the switch row, the freeze row,
 `MIGRATION#mark`, `MIGRATION#runs`, `PLATFORM#retention`, `EMAIL_INBOX#{local}`, `AGENTSEED` (`agent_seeds`),
-`AGENTS_ON` (`agents_on`), `PLAN#`/`PLANCAP#` (`plans`), `USERFLAGS#` (`person_flags`), `MCPGTOKEN` / `CREATOR#…`,
+`AGENTS_ON` (`agents_on`), the engineering seeds' `AGENTSEED#<slug>`, `PLANCAP#` and every plan row but its stamp
+(`plans`), `USERFLAGS#` (`person_flags`), `MCPGTOKEN` / `CREATOR#…`,
 `MCPTOKEN`. **The voice sessions:** `VOICE#{session}` / `SESSION` stays; its pointer moves with the project; at M3 a
 row naming no workspace whose pointer default holds gets default's `workspace_id`.
 **Blockers** (M1 refuses): `SETTINGS#design_system` and its `REF#{id}` rows, other `SETTINGS#radar` sort keys,
-`engineering_other`, and any unplaced row (today `BRIEF#`, `BRIEFORG#`, `BRIEFSUB`, `SETTINGS#engineering_setup`).
+`engineering_other`, and any unplaced row (today `SETTINGS#engineering_setup`).
 `scripts/workspaces/migration_families.py` holds every key form with its family and kind (moves, rebuilt, not copied,
 kept, blocker); the longest partition form wins, then one naming its sort key; a workspace's row is never counted.
 
@@ -1178,7 +1181,7 @@ read strongly consistent; a failed read raises. After the mark every skip but th
 | Retention window, 04:15 UTC (`RetentionWorkerRetentionSchedule`) | deferred by the lock M3 holds (`skipped: migration_lock`) | not a skip: the old keys are swept (addition 1) | platform retention defaults over default's items |
 | Radar scan, 05:45 UTC (`RadarScanWorkerRadarScanSchedule`) | deployment's brands skipped | skipped | default's brands |
 | Memory scanner, 15 min, and retention, 03:15 UTC (`MemoryWorkersMemoryScannerSchedule`, `…RetentionSchedule`) | deployment skipped | skipped | default's memories |
-| Briefing dispatch, 15 min (`BriefingWorkerDispatchSchedule`) | deployment skipped; workspaces run | skipped (`deployment_moved`) | one of the dispatch's active workspaces (its `WS#{ws}#BRIEF` subscribers) |
+| Briefing dispatch, 15 min (`BriefingWorkerDispatchSchedule`) | deployment skipped; workspaces run | skipped (`deployment_moved`) | one of the dispatch's active workspaces (its `WS#{ws}#BRIEF` subscribers; default's copied by `briefs`) |
 | Agents' heartbeat, 15 min (`AgentRuntimeAgentHeartbeatSchedule`) | skipped | skipped; default's pass needs `-c engineeringWorkspace` = the mark's `migrated_to` | default's agents |
 | Adoption rollup, 03:05 UTC (`AdoptionRollupWorkerAdoptionRollupSchedule`) | skipped | skipped (rebuilt for default) | default's |
 | Cost rollup, 02:15 UTC (`CostRollupWorkerCostRollupSchedule`) | deployment row skipped | written as before (freeze only; `DEPLOYMENT#COST` is kept) | default's |
@@ -1300,10 +1303,12 @@ container):
    default's `META` `migrating` → `active`. Refusals: `marked`, `freeze_foreign`, `lock_lost`,
    `default_not_migrating`, `mark_cancelled`. Default is active and read-only (503) until step 7; from here no
    ordinary lift removes the freeze row.
-5. **Routes** (`migration_routes.py`: `tokens`, `participant-tokens`, `voice-sessions`, `deleted-projects`, `forms`,
-   `plugins`, `review-links`), each recording the rows that now serve default with keyed digests. A token's route
-   sets only `workspace`, if absent (`set_if_absent`; `token_changed`). Participant tokens get default's id, listed
-   in `WS#{d}#PARTICIPANTS`. `plugins_not_recorded` is also asked before any lock. Overwritten `DOCSHARE#{id}` rows
+5. **Routes** (`migration_routes.py`: `tokens`, `participant-tokens`, `plans`, `voice-sessions`, `deleted-projects`,
+   `forms`, `plugins`, `review-links`), each recording the rows that now serve default with keyed digests. A token's
+   route sets only `workspace`, if absent (`set_if_absent`; `token_changed`). Participant tokens get default's id,
+   listed in `WS#{d}#PARTICIPANTS`. Each plan's `META` naming no workspace gets default's `workspace_id`, listed in
+   `WS#{d}#AGENT_REGISTRY` (`plan_malformed`, `plan_changed`); the two Scans' page cap is sized from voc-participants
+   and voc-agents together. `plugins_not_recorded` is also asked before any lock. Overwritten `DOCSHARE#{id}` rows
    are saved in `WS#{d}` / `MIGRATION#docshare#{id}` (an erasure by email reaches them) until `drop_saved_links`.
 6. **Hold.** `run --apply --hold` ends here with the freeze and the mark standing, `held_at` and `hold_until` on the
    freeze row. The operator checks default's reads and deploys from the clean checkout with
@@ -1349,8 +1354,8 @@ Alarms and metrics: [the migration](#the-migration-into-default-3h-m0-to-m4).
 - An unsubscribe after the re-read begins writes the deployment's row (`reread_seconds`).
 - The freeze check's double fault (pushes failing for good, then a death within the hour) stays silent.
 - A refused deployment-wide Run now leaves `SOURCE_RUN#` `running`; after a rollback set it to `error` by hand.
-- After the move: personal `MEM#` rows outlive their window until M4's cleanup; a manual brief refresh uses stale
-  figures; reads without a workspace show the deployment's old rows; `resume` does not check `projectsPerWorkspace`.
+- After the move: personal `MEM#` rows outlive their window until M4's cleanup; reads without a workspace show the
+  deployment's old rows; `resume` does not check `projectsPerWorkspace`.
 - A write after the last check and before the close is found only by the cleanup.
 
 ### Rollback, the 30 days, the cleanup and the discard
@@ -1381,8 +1386,8 @@ The apply, in order; any stop keeps the freeze, and a rerun continues:
    M3's per-item digests and the delta's records, less what changed by a recorded path (a `ttl` expiry, an erasure, a
    window). What a rollback would lose refuses (`compare_refused`, e.g. `rollback_rows_differ`; an AWS error is
    `compare_error`, exit 2), and everything stays frozen and alarms.
-2. Step 5's routes undone (`migration_unroute.py`): the tokens' and participant tokens' `workspace`, the voice
-   sessions' `workspace_id`, the forms' lookups, and the review links put back from the saved rows. No erased address
+2. Step 5's routes undone (`migration_unroute.py`): the tokens' and participant tokens' `workspace`, the plans' and
+   the voice sessions' `workspace_id`, the forms' lookups, and the review links put back from the saved rows. No erased address
    is written back: a link copy changed by an erasure's recorded run wins; a change without one refuses
    (`link_copy_changed`, `link_changed`). The plugin rows and the deleted projects' marks stay.
 3. The wait (the longest function timeout plus twice a reader's cache), then the participants read again: each

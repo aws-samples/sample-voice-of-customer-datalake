@@ -75,6 +75,7 @@ from shared.aws import cancelled_by_condition, is_conditional_check_failure
 from shared.digests import sha256_hex
 from shared.mcp_global_tokens import GLOBAL_TOKEN_PK, WORKSPACE_ATTRIBUTE
 from shared.onboarding import FEEDBACK_FORM_PK
+from shared.plans_store import PLAN_PK_PREFIX
 from shared.project_keys import project_pk, project_registry_pk, review_link_registry_pk
 from shared.review_share_audience import ROUTE_WORKSPACE_FIELD, is_share_id, share_key, workspace_link_key
 from shared.voice_sessions import SESSION_PREFIX, session_key
@@ -83,7 +84,7 @@ from shared.workspace_routing import lookup_key
 from shared.ws_repo import WorkspaceScope
 
 #: The routes this undoes, in the order it undoes them (the opening's ``ROUTES`` but the two it leaves).
-UNDONE: Final = (routes.ROUTE_TOKENS, routes.ROUTE_PARTICIPANT_TOKENS, routes.ROUTE_VOICE_SESSIONS,
+UNDONE: Final = (routes.ROUTE_TOKENS, routes.ROUTE_PARTICIPANT_TOKENS, routes.ROUTE_PLANS, routes.ROUTE_VOICE_SESSIONS,
                   routes.ROUTE_FORMS, routes.ROUTE_REVIEW_LINKS)
 #: The two it leaves, and why (the module docstring).
 LEFT: Final = (routes.ROUTE_DELETED_PROJECTS, routes.ROUTE_PLUGINS)
@@ -259,6 +260,29 @@ def unroute_participant_tokens(walk: Walk, counts: dict[str, int]) -> None:
         page)
 
 
+def unroute_plans(walk: Walk, counts: dict[str, int]) -> None:
+    """(8.00.00) Each plan's ``META`` naming default: checked against the route's record, then (applied) its
+    ``workspace_id`` removed, the deployment's plan again (its row in default's registry goes with default)."""
+    recorded = recorded_digests(walk.store.routes, walk.ws, routes.ROUTE_PLANS, walk.scan_pages)
+
+    def page(rows: list[Row]) -> None:
+        for row in rows:
+            if row.get('sk') != routes.PLAN_META_SK:
+                continue
+            counts['read'] += 1
+            if row.get(WORKSPACE_FIELD) != walk.ws:
+                continue   # the deployment's again, or another workspace's plan: left as it is
+            _recorded(walk, recorded, row, routes.PLAN_ROUTING_FIELDS)
+            counts['unrouted'] += 1
+            if walk.apply:
+                key = {'pk': str(row['pk']), 'sk': routes.PLAN_META_SK}
+                _undone(lambda key=key: walk.store.remove_if(routes.AGENTS_TABLE, key, WORKSPACE_FIELD, walk.ws),
+                        routes.PLAN_ROW_CHANGED)
+
+    _pages(replace(walk, max_pages=walk.scan_pages), lambda cursor: walk.store.routes.scan_page(
+        routes.AGENTS_TABLE, PLAN_PK_PREFIX, routes.PLAN_ROUTING_FIELDS, cursor), page)
+
+
 def _registry(walk: Walk, pk: str) -> Callable[[routes.Cursor], tuple[list[Row], routes.Cursor]]:
     return lambda cursor: walk.store.routes.query_page(routes.PROJECTS_TABLE, pk, '', ('pk', 'sk'), cursor)
 
@@ -385,6 +409,7 @@ def restored_link(walk: Walk, share: str) -> dict[str, Any]:
 #: Each undone route's walk, by its name.
 UNROUTES: Final[Mapping[str, Callable[[Walk, dict[str, int]], None]]] = {
     routes.ROUTE_TOKENS: unroute_tokens, routes.ROUTE_PARTICIPANT_TOKENS: unroute_participant_tokens,
+    routes.ROUTE_PLANS: unroute_plans,
     routes.ROUTE_VOICE_SESSIONS: unroute_voice_sessions,
     routes.ROUTE_FORMS: unroute_forms, routes.ROUTE_REVIEW_LINKS: unroute_review_links}
 
