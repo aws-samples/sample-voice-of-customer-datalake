@@ -93,7 +93,8 @@ function confirmMessage(request: ReprocessStart, t: TFunction): string {
 
 /**
  * `inWorkspace`: the panel sits beside a workspace's own categories (its settings page, its admins), so its calls
- * reach that workspace's own job (useReprocessJob.ts) and the description says whose reviews it replays.
+ * reach that workspace's own job (useReprocessJob.ts), its source slice offers the workspace's own sources (8.00.00),
+ * and the description says whose reviews it replays.
  */
 export default function ReprocessPanel({ inWorkspace = false }: Readonly<{ inWorkspace?: boolean }>) {
   const { t } = useTranslation('components')
@@ -117,7 +118,7 @@ export default function ReprocessPanel({ inWorkspace = false }: Readonly<{ inWor
       </p>
 
       <ModeChoice mode={form.mode} onChange={(mode) => update({ mode })} />
-      <ReprocessSliceFields form={form} onChange={update} invalid={request === null} withSources={!inWorkspace} />
+      <ReprocessSliceFields form={form} onChange={update} invalid={request === null} sourcesScope={inWorkspace ? 'workspace' : 'deployment'} />
       <p className="text-xs text-warn">{t('categoriesManager.reprocess.costNote')}</p>
 
       <StickyActionBar variant="footer" className="py-2">

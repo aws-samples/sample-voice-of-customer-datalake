@@ -67,7 +67,7 @@ describe('the reprocess panel and its scope', () => {
     await waitFor(() => expect(fetchApi).toHaveBeenCalledWith(BASE, expect.objectContaining({ method: 'POST' }), 'workspace'))
     expect(scopesSent().every((scope) => scope === 'workspace')).toBe(true)
     expect(screen.getByText(/Only this workspace's reviews are read and updated in place/)).toBeInTheDocument()
-    // The source list is the deployment's (GET /settings/erasure): not offered, not even read, in a workspace.
-    expect(fetchApi.mock.calls.some(([endpoint]) => endpoint === '/settings/erasure')).toBe(false)
+    // The source slice offers the workspace's own sources (8.00.00): GET /settings/erasure in the workspace too.
+    expect(fetchApi).toHaveBeenCalledWith('/settings/erasure', { method: 'GET' }, 'workspace')
   })
 })
