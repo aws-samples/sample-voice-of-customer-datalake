@@ -35,7 +35,7 @@ Everything comes from the scope's **live projects** (a deleted project counts no
 | Cycle times | the median, in whole days, from a project's evidence (its first personas or research, else its start) to its first PRD; from the first PRD to the first prototype; from the first prototype to the first decision after it. Each counts in the period its step ended; a step out of order is left out. Medians merge exactly across months and quarters |
 | Artifacts by way of working | personas, research, PR/FAQs, PRDs and prototypes made in the period, **with AI** (generated, revised by the AI, built by the prototype builder) or **by hand** (written from a blank template, imported personas). An edit or a restore that made a new version of a PR/FAQ, PRD or prototype, and a copied persona, are no new artifact; a persona or research document edited or restored in place is still counted once |
 | Assistant conversations | assistant conversations last active in the period |
-| Agent runs | autonomous agent runs started in the period: the agents are the deployment's, so a workspace's view counts none (it says so) |
+| Agent runs | autonomous agent runs started in the period, the scope's own: since 8.00.00 a workspace's view counts its own agents' runs (`WS#{ws}#AGENT#…`), the deployment's view the deployment's |
 
 "With AI" counts AI-assisted and AI-driven together: a document does not record which of the two ways its requester
 worked in, so the view cannot split them.
@@ -75,8 +75,11 @@ guarded against spreadsheet formulas.
 minter. It is `admin_only`, like `agents_run`: offered only to a token an administrator minted (never a project-pinned
 one) and checked live on every call, after which the MCP Lambda adds the claim naming `insights_get_adoption`, which
 the route admits for its read alone (`project_access.delegated_op_allowed`: the one claim, `voc:mcp_op`, names one
-operation, so a call cleared for `agents_run` or an engineering operation never reads the view). It reads the deployment's view: inside a workspace a credential is
-never an admin, so the route refuses it ([mcp.md](mcp.md)).
+operation, so a call cleared for `agents_run` or an engineering operation never reads the view). A token of no workspace
+reads the deployment's view. Since 8.00.00 a token minted inside a workspace by one of its admins (`minted_by_admin` is
+the maker's role there, never the deployment's `admins` group) reads that workspace's view, and only while the person
+it acts for is still that workspace's admin: the route reads their role again on every call
+(`shared/request_workspace.py` `current_role_by_status`) ([mcp.md](mcp.md)).
 
 ## Data
 
@@ -117,7 +120,7 @@ statement and what is refused):
   per-criterion outcomes. Never a document's text, a title, a name, a quote or a person;
 - voc-conversations: a **count** of the assistant conversations per scope and month (`gsi1-by-kind-updated-at`,
   `dynamodb:Select` `COUNT`): the role cannot read a conversation;
-- voc-agents: the agents' listing (keys) and each agent's runs' `started_at`.
+- voc-agents: each scope's agents' listing (`AGENTS`, `WS#{ws}#AGENTS`: keys) and each agent's runs' `started_at` (`AGENT#*`, `WS#{ws}#AGENT#*`).
 
 It writes only `ADOPTION#ROLLUP` and `WS#{ws}#ADOPTION#ROLLUP` (PutItem, by `dynamodb:LeadingKeys`), and its run's
 row in `MIGRATION#job_runs` (an operational row with a `ttl`, so the migration sees a run under way).

@@ -5,7 +5,9 @@
 (voc-datalake/templates/orchestration/automations/, 7.50.00), compiled into the bundle this module reads
 (``shared/engineering_templates.bundle``): its marker, its agent body and the flow it gets. Each has its own marker row
 in ``voc-agents`` (``AGENTSEED`` / ``META`` for "Autonomous Product"; ``AGENTSEED#<slug>`` / ``META`` for each
-engineering agent: Issue triage, Bug fixer and Feature builder), which decides it ONCE per deployment:
+engineering agent: Issue triage, Bug fixer and Feature builder), which decides it ONCE per deployment. Since 8.00.00 a
+workspace's admin listing its Agents seeds "Autonomous Product" once in that workspace too, in its own keys (its
+marker a row of its agents registry, ``marker_key``); the engineering agents stay the deployment's here:
 
 - the marker is claimed with a conditional put (``state: seeding``); a lost race does nothing;
 - "Autonomous Product": a deployment that already has any agent (archived included) is marked ``skipped``; an
@@ -38,9 +40,10 @@ from botocore.exceptions import BotoCoreError, ClientError
 from shared import agents_store as store
 from shared import deployment_freeze, engineering_templates, workflow_schema
 from shared.aws import is_conditional_check_failure
+from shared.ingest_tables import table_view
 from shared.logging import logger
 from shared.project_access import Caller
-from shared.ws_repo import WorkspaceScope
+from shared.ws_repo import WorkspaceScope, agent_registry_pk
 
 STATE_SEEDING: Final = 'seeding'
 STATE_SKIPPED: Final = 'skipped'
@@ -59,7 +62,7 @@ STALE_CLAIM: Final = timedelta(minutes=15)
 DEFAULT_AUTOMATION: Final = 'autonomous-product'
 ENGINEERING_AUTOMATIONS: Final = ('issue-triage', 'bug-fixer', 'feature-builder')
 
-# (table name, marker pk) pairs whose marker is known to be settled in this warm container.
+# (table name, marker pk/sk) pairs whose marker is known to be settled in this warm container.
 _settled: set[tuple[str, str]] = set()
 
 
@@ -73,7 +76,8 @@ def automation(automation_id: str) -> Mapping[str, Any]:
 
 def default_workflow_copy(table: Any, name: str, caller: Caller, *, workspace: WorkspaceScope | None = None) -> str:
     """A fresh, editable copy of the built-in template for a new agent (in ``workspace``'s library, the
-    deployment's without one); its workflow id. Nothing is seeded in a workspace: this is ``POST /agents``' copy. It
+    deployment's without one); its workflow id: ``POST /agents``' copy, and the default agent's (8.00.00, in a
+    workspace too). It
     never copies an engineering flow (``voc-workflow/2``) into a workspace (ValueError, nothing written): those are the
     deployment's (3g3-c), and the template is an agents workflow."""
     definition = workflow_schema.default_template()
@@ -139,21 +143,44 @@ def list_order(agent: Mapping[str, Any]) -> tuple[int, str, str]:
     return rank, name.lower(), str(agent.get('agent_id'))
 
 
-def _settled_marker(table: Any, key: Mapping[str, str] = SEED_KEY) -> bool:
+#: (8.00.00) A workspace's marker of its default agent: a row of its own agents registry (``WS#{ws}#AGENT_REGISTRY`` /
+#: ``SEED#autonomous-product``, shared/ws_repo.py ``agent_registry_pk``), so it needs no partition of its own and leaves
+#: with the registry when the workspace is deleted; never the deployment's ``AGENTSEED`` row.
+WORKSPACE_SEED_SK: Final = f'SEED#{DEFAULT_AUTOMATION}'
+
+
+def marker_key(seed: Seed, workspace: WorkspaceScope | None) -> dict[str, str]:
+    """Where ``seed``'s marker is: the deployment's ``seed.key``, or the workspace's registry row (``WORKSPACE_SEED_SK``;
+    only "Autonomous Product" is seeded in a workspace)."""
+    if workspace is None:
+        return dict(seed.key)
+    return {'pk': agent_registry_pk(workspace), 'sk': WORKSPACE_SEED_SK}
+
+
+@dataclass(frozen=True)
+class _Place:
+    """Where one seed is decided: the table seen in its scope (``table_view``), the marker's key and the scope."""
+
+    view: Any
+    key: Mapping[str, str]
+    workspace: WorkspaceScope | None
+
+
+def _settled_marker(place: _Place) -> bool:
     """True when the marker says the seed is decided (``done`` / ``skipped``)."""
-    item = table.get_item(Key=dict(key), ConsistentRead=True).get('Item')
+    item = place.view.get_item(place.key, ConsistentRead=True).get('Item')
     return isinstance(item, dict) and item.get('state') in (STATE_DONE, STATE_SKIPPED)
 
 
-def _claim(table: Any, caller: Caller, key: Mapping[str, str] = SEED_KEY) -> bool:
+def _claim(place: _Place, caller: Caller) -> bool:
     """Write the ``seeding`` marker; False when another live request (or an earlier seed) holds it.
 
     Claimable: no marker, a released (``failed``) one, or a ``seeding`` claim older than STALE_CLAIM.
     """
     now = store.utc_now()
     try:
-        table.put_item(
-            Item={**key, 'state': STATE_SEEDING, 'claimed_by': caller.subject, 'claimed_at': store.iso(now)},
+        place.view.put_item(
+            {**place.key, 'state': STATE_SEEDING, 'claimed_by': caller.subject, 'claimed_at': store.iso(now)},
             ConditionExpression=('attribute_not_exists(pk) OR #state = :failed '
                                  'OR (#state = :seeding AND claimed_at < :stale)'),
             ExpressionAttributeNames={'#state': 'state'},
@@ -167,23 +194,23 @@ def _claim(table: Any, caller: Caller, key: Mapping[str, str] = SEED_KEY) -> boo
     return True
 
 
-def _settle(table: Any, state: str, agent_id: str | None = None, key: Mapping[str, str] = SEED_KEY) -> None:
-    item: dict[str, Any] = {**key, 'state': state, 'settled_at': store.iso(store.utc_now())}
+def _settle(place: _Place, state: str, agent_id: str | None = None) -> None:
+    item: dict[str, Any] = {**place.key, 'state': state, 'settled_at': store.iso(store.utc_now())}
     if agent_id:
         item['agent_id'] = agent_id
-    table.put_item(Item=item)
+    place.view.put_item(item)
 
 
-def _workflow_for(table: Any, seed: Seed, name: str, caller: Caller) -> str:
+def _workflow_for(table: Any, seed: Seed, name: str, caller: Caller, workspace: WorkspaceScope | None) -> str:
     if seed.flow is None:
-        return default_workflow_copy(table, name, caller)
+        return default_workflow_copy(table, name, caller, workspace=workspace)
     created = store.create_workflow(table, seed.flow(), created_by=caller.subject, username=caller.username,
-                                    now=store.utc_now(), workspace=None)
+                                    now=store.utc_now(), workspace=workspace)
     return created['workflow_id']
 
 
 def _already_has(seed: Seed, agents: list[dict]) -> bool:
-    """Whether the deployment has what the seed would add: any agent at all for "Autonomous Product"; an active agent
+    """Whether the scope has what the seed would add: any agent at all for "Autonomous Product"; an active agent
     of its name for an engineering agent (one an administrator made by hand is kept, never doubled)."""
     if seed.flow is None:
         return bool(agents)
@@ -191,77 +218,83 @@ def _already_has(seed: Seed, agents: list[dict]) -> bool:
                for agent in agents)
 
 
-def _seed(table: Any, caller: Caller, categories_config: Callable[[], list[dict]],
-          seed: Seed = DEFAULT_SEED) -> tuple[str, str | None]:
-    """Create the seeded agent unless the deployment has it; the marker state and the agent id."""
-    if _already_has(seed, store.list_agents(table, workspace=None)):
+def _seed(table: Any, caller: Caller, categories_config: Callable[[], list[dict]], seed: Seed,
+          workspace: WorkspaceScope | None) -> tuple[str, str | None]:
+    """Create the seeded agent unless the scope has it; the marker state and the agent id."""
+    if _already_has(seed, store.list_agents(table, workspace=workspace)):
         return STATE_SKIPPED, None
     fields = store.normalize_agent(dict(seed.body), categories_config())
-    workflow_id = _workflow_for(table, seed, fields['name'], caller)
+    workflow_id = _workflow_for(table, seed, fields['name'], caller, workspace)
     fields['workflow_id'] = workflow_id
     try:
-        agent = store.create_agent(table, fields, created_by=caller.subject, now=store.utc_now(), workspace=None)
+        agent = store.create_agent(table, fields, created_by=caller.subject, now=store.utc_now(), workspace=workspace)
     except Exception:
-        _archive_orphan(table, workflow_id, caller)
+        _archive_orphan(table, workflow_id, caller, workspace)
         raise
     return STATE_DONE, agent['agent_id']
 
 
-def _archive_orphan(table: Any, workflow_id: str, caller: Caller) -> None:
+def _archive_orphan(table: Any, workflow_id: str, caller: Caller, workspace: WorkspaceScope | None) -> None:
     """The workflow copy of an agent that was never created leaves the library (best effort)."""
     try:
         store.archive_workflow(table, workflow_id, archived_by=caller.subject, username=caller.username,
-                               now=store.utc_now(), workspace=None)
+                               now=store.utc_now(), workspace=workspace)
     except Exception:
         logger.exception('Default agent seeding could not archive its orphan workflow',
                          extra={'workflow_id': workflow_id})
 
 
-def _release(table: Any, key: Mapping[str, str] = SEED_KEY) -> None:
+def _release(place: _Place) -> None:
     """Release the claim so a later admin GET retries (best effort: it is already a failure path)."""
     try:
-        _settle(table, STATE_FAILED, key=key)
+        _settle(place, STATE_FAILED)
     except (ClientError, BotoCoreError):
         logger.exception('Default agent seeding could not release its marker')
 
 
-def _ensure(table: Any, caller: Caller, categories_config: Callable[[], list[dict]], seed: Seed) -> str | None:
-    """Seed ``seed`` once per deployment; the new agent's id, or None. Never raises. A read makes this write (an
-    admin's GET /agents), so under M3's freeze, which holds the deployment's rows, nothing is seeded and nothing is
-    memoised: the listing answers as before, and a listing after the freeze seeds (shared/deployment_freeze.py
-    ``read_may_write``)."""
-    memo = (str(getattr(table, 'name', '')), seed.key['pk'])
+def _ensure(table: Any, caller: Caller, categories_config: Callable[[], list[dict]], seed: Seed,
+            workspace: WorkspaceScope | None = None) -> str | None:
+    """Seed ``seed`` once per scope (the deployment's, or ``workspace``'s: 8.00.00); the new agent's id, or None. Never
+    raises. A read makes this write (an admin's GET /agents), so under M3's freeze, which holds the deployment's rows,
+    nothing is seeded and nothing is memoised: the listing answers as before, and a listing after the freeze seeds
+    (shared/deployment_freeze.py ``read_may_write``)."""
+    place = _Place(table_view(workspace, table), marker_key(seed, workspace), workspace)
+    memo = (str(getattr(table, 'name', '')), f'{place.key["pk"]}/{place.key["sk"]}')
     if memo in _settled:
         return None
     claimed = False
     try:
-        if _settled_marker(table, seed.key):
+        if _settled_marker(place):
             _settled.add(memo)
             return None
-        if not deployment_freeze.read_may_write(None):
+        if not deployment_freeze.read_may_write(None if workspace is None else workspace.ws):
             return None
-        if not _claim(table, caller, seed.key):
+        if not _claim(place, caller):
             return None  # another request is seeding right now; not memoised, it may still fail
         claimed = True
-        state, agent_id = _seed(table, caller, categories_config, seed)
-        _settle(table, state, agent_id, key=seed.key)
+        state, agent_id = _seed(table, caller, categories_config, seed, workspace)
+        _settle(place, state, agent_id)
     except Exception:
         logger.exception('Default agent seeding failed; a later admin listing retries', extra={'seed': seed.key['pk']})
         if claimed:
-            _release(table, seed.key)
+            _release(place)
         return None
     _settled.add(memo)
     if agent_id:
-        logger.info('Default agent created', extra={'agent_id': agent_id, 'seed': seed.key['pk']})
+        logger.info('Default agent created', extra={'agent_id': agent_id, 'seed': seed.key['pk'],
+                                                    'in_workspace': workspace is not None})
     return agent_id
 
 
-def ensure_default_agent(table: Any, caller: Caller, categories_config: Callable[[], list[dict]]) -> str | None:
-    """Seed "Autonomous Product" once per deployment; the new agent's id, or None. Never raises.
+def ensure_default_agent(table: Any, caller: Caller, categories_config: Callable[[], list[dict]], *,
+                         workspace: WorkspaceScope | None = None) -> str | None:
+    """Seed "Autonomous Product" once per deployment, and (8.00.00) once per workspace in ``workspace``'s own keys
+    (its marker ``marker_key``, its agent and workflow copy the workspace's, never another's); the new agent's id, or
+    None. Never raises.
 
     ``categories_config`` is read only when the agent is actually created.
     """
-    return _ensure(table, caller, categories_config, DEFAULT_SEED)
+    return _ensure(table, caller, categories_config, DEFAULT_SEED, workspace)
 
 
 def ensure_engineering_agents(table: Any, caller: Caller, categories_config: Callable[[], list[dict]]) -> list[str]:

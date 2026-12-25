@@ -78,6 +78,11 @@ def _seed(tables: dict[str, Any]) -> None:
     agents.put_item(Item={'pk': 'AGENT#ag1', 'sk': 'META', 'gsi1pk': 'AGENTS', 'gsi1sk': 'Scout', 'instructions': 'x'})
     for run, started in (('r1', '2026-11-01T00:00:00+00:00'), ('r2', '2026-10-01T00:00:00+00:00')):
         agents.put_item(Item={'pk': 'AGENT#ag1', 'sk': f'RUN#{run}', 'started_at': started, 'status': 'succeeded'})
+    # 8.00.00: Acme's own agent with two runs in November, in its keys (W1); none in Birch.
+    agents.put_item(Item={'pk': f'WS#{ACME}#AGENT#ag2', 'sk': 'META', 'gsi1pk': f'WS#{ACME}#AGENTS', 'gsi1sk': 'Ws'})
+    for run in ('r3', 'r4'):
+        agents.put_item(Item={'pk': f'WS#{ACME}#AGENT#ag2', 'sk': f'RUN#{run}',
+                              'started_at': '2026-11-06T00:00:00+00:00', 'status': 'succeeded'})
 
 
 @pytest.fixture
@@ -124,12 +129,17 @@ def test_the_deployment_counts_its_live_projects_conversations_and_agent_runs(ta
     assert (months['2026-11']['agent_runs'], item['agent_runs_counted']) == (1, True)
 
 
-def test_a_workspace_counts_only_its_own_and_no_agent_runs(tables):
+def test_a_workspace_counts_only_its_own_including_its_agents_runs(tables):
     handle_event({}, _rollup(tables))
-    item = _written(tables)[f'WS#{ACME}#ADOPTION#ROLLUP']
+    written = _written(tables)
+    item = written[f'WS#{ACME}#ADOPTION#ROLLUP']
     assert item['months']['2026-11'] == {'projects_started': 1, 'with': {'personas': 1},
-                                         'artifacts': {'personas': {'ai': 1}}, 'assistant_conversations': 1}
-    assert item['agent_runs_counted'] is False
+                                         'artifacts': {'personas': {'ai': 1}}, 'assistant_conversations': 1,
+                                         'agent_runs': 2}
+    assert item['agent_runs_counted'] is True
+    # Birch has no agent: it counts none of Acme's or the deployment's runs; the deployment none of Acme's.
+    assert 'agent_runs' not in written[f'WS#{BIRCH}#ADOPTION#ROLLUP']['months'].get('2026-11', {})
+    assert written['ADOPTION#ROLLUP']['months']['2026-11']['agent_runs'] == 1
 
 
 def test_the_items_hold_no_name_text_or_person(tables):

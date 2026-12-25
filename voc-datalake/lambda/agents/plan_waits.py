@@ -23,7 +23,9 @@ these two kinds, where a workspace's run writes them, after it has re-checked th
 member there (agents/plan_identity.py; the approval required it too, api/agents_handler.py). A project job's row is
 ``WS#{ws}#PROJECT#{id}`` / ``JOB#{job_id}`` when its route ran in a workspace (3h-S8), which the projects seam decides:
 the conductor passes the plan's workspace for it only while the seam resolves one (``SEAM_KINDS``), the deployment's
-before the flip, as the job's row is then. Without a workspace the request is the one sent before.
+before the flip, as the job's row is then. An agent's run is the workspace's too (``WS#{ws}#AGENT#{agent_id}`` /
+``RUN#{run_id}``, 8.00.00): a workspace's agents run in its own keys, so a plan approved there waits on its agent's run
+there. Without a workspace the request is the one sent before.
 """
 from __future__ import annotations
 
@@ -58,9 +60,8 @@ def _project_job_partition(workspace: WorkspaceScope | None, project_id: str) ->
 
 
 def _agent_partition(workspace: WorkspaceScope | None, agent_id: str) -> str:
-    """An agent's partition in voc-agents, where its runs' rows live (``AGENT#{agent_id}``, or the workspace's for
-    the one workspace a run may be in: shared/agent_runs_scope.py, 3g3-r2c; agents/conductor/plan_decide.py refuses
-    any other before it reads)."""
+    """An agent's partition in voc-agents, where its runs' rows live (``AGENT#{agent_id}``, or
+    ``WS#{ws}#AGENT#{agent_id}`` for a plan approved in a workspace: its agents run there, W1)."""
     return agents_store.agent_key(agent_id, workspace=workspace)['pk']
 
 
@@ -89,20 +90,15 @@ _TARGETS: Final[dict[str, _Target]] = {
                          frozenset({'completed'}), frozenset({'failed', 'cancelled'}),
                          'The agent run failed or was cancelled.'),
 }
-#: The kinds whose rows a workspace's run writes in that workspace (``WS#{ws}#SOURCE_RUN#…``, ``…#SCRAPER_RUN#…``): a
-#: plan approved in a workspace waits on them there (agents/conductor/plan_decide.py).
-WORKSPACE_KINDS: Final = frozenset({'source_run', 'scraper_run'})
+#: The kinds whose rows a workspace's run writes in that workspace (``WS#{ws}#SOURCE_RUN#…``, ``…#SCRAPER_RUN#…``, and
+#: an agent's run ``WS#{ws}#AGENT#{agent_id}`` / ``RUN#…``: since W1 a workspace's agents run in its own keys,
+#: shared/agent_runs_scope.py ``run_scope``): a plan approved in a workspace waits on them there, never on the
+#: deployment's row of the same ids (agents/conductor/plan_decide.py).
+WORKSPACE_KINDS: Final = frozenset({'source_run', 'scraper_run', 'agent_run'})
 #: The kinds whose rows follow the projects seam (shared/project_request_scope.py ``RESOLVE``, 3h-S8): a project job
 #: started in a workspace plan's workspace has its row there once the seam resolves the workspace, and the
 #: deployment's until then (agents/conductor/plan_decide.py ``_wait_workspace``).
 SEAM_KINDS: Final = frozenset({'project_job'})
-#: The kinds whose rows are the deployment's, or the one workspace's a run may be in (agent runs: shared/
-#: agent_runs_scope.py, 3g3-r2c): a plan approved in any other workspace refuses to wait on one, never reading the
-#: deployment's row instead; one approved in that workspace waits on its run there
-#: (agents/conductor/plan_decide.py ``_wait_workspace``).
-RUN_SCOPE_KINDS: Final = frozenset({'agent_run'})
-AGENT_RUN_NOT_IN_WORKSPACE: Final = ('An agent run can be waited for only outside a workspace, or in the workspace '
-                                     'agents run in: the default one, once it has moved.')
 
 
 @dataclass(frozen=True)

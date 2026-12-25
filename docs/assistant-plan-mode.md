@@ -197,10 +197,9 @@ proposes:
   honour `scope.sources`), so it would pick their problems, and the plan above (scoped by source) is the one to use;
 - its project will be the user's: its output is public, or the user says it is their agent (a private agent's run
   and project are its owner's);
-- the chat is not in a workspace: no agent run starts in one, so `propose_plan` refuses a `run_agent` step or an
-  `agent_run` wait there before any card is shown (`stream/src/assistant/plan/agent-route-rules.ts`), and the
-  assistant proposes the plan above. The one exception is the default workspace that `-c engineeringWorkspace=<id>`
-  names, the one workspace agent runs may be in (`lambda/shared/agent_runs_scope.py`).
+- inside a workspace, the agent is that workspace's own: since W1 its agents run there, and since 8.00.00 the
+  conductor waits on the run in the plan's workspace (`lambda/agents/plan_waits.py`); the chat's own checks before the
+  card are `stream/src/assistant/plan/agent-route-rules.ts`.
 
 The assistant says which path it took and why, and names every condition that fails. The shared fixture
 `valid-agent-route-after-imports.json` is that plan.
@@ -345,6 +344,13 @@ runtime and MCP tokens use.
   Agents API's automation calls go without it, `assistant/tools/internal-api.ts` `deploymentScoped`), and each route
   that resolves a workspace judges it as for the approver's own request (`lambda/shared/request_workspace.py`). A plan
   approved with no workspace acts on the deployment's rows.
+- Since 8.00.00 a plan is listed, read, cancelled, removed from the list and its paused step decided only in the
+  scope it was approved in (`lambda/shared/plans_store.py` `in_scope`): `GET /agents/plans` with `X-Workspace-Id`
+  lists the caller's plans approved in that workspace (the caller a member; the one 404 otherwise), without it the
+  deployment's. A plan of another workspace, of the deployment seen from a workspace, or of a workspace seen without
+  its header, is 404 and nothing changes. Inside a workspace its admin may read and cancel a member's plan; the
+  deployment's `admins` group grants nothing there. An `agent_run` wait reads the run in the plan's workspace
+  (`lambda/agents/plan_waits.py` `WORKSPACE_KINDS`).
 
 ## Failure, cancel and delete
 

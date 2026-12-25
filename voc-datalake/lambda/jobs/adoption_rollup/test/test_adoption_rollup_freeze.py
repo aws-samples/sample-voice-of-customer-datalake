@@ -16,6 +16,7 @@ from jobs.adoption_rollup.test.test_adoption_rollup_job import ACME, BIRCH, _rol
 from jobs.adoption_rollup.test.test_adoption_rollup_job import tables as tables  # the shared moto world (a fixture)
 from shared.migration_freeze import FREEZE_KEY
 from shared.migration_mark import MARK_KEY, MIGRATED_TO
+from shared.ws_repo import WorkspaceScope
 
 WORKSPACES_ONLY = {f'WS#{ACME}#ADOPTION#ROLLUP', f'WS#{BIRCH}#ADOPTION#ROLLUP'}
 UNREAD_LINE = ("The migration's freeze or the cut-over's mark could not be read; the deployment's adoption figures "
@@ -26,18 +27,18 @@ def _freeze(tables: dict[str, Any]) -> None:
     tables['workspaces'].put_item(Item=dict(FREEZE_KEY))
 
 
-def test_while_frozen_only_the_workspaces_are_rolled_up_and_the_agents_are_not_read(tables):
+def test_while_frozen_only_the_workspaces_are_rolled_up_and_the_deployments_agents_are_not_read(tables):
     _freeze(tables)
     with patch.object(handler.metrics, 'add_metric') as metric, patch.object(handler, 'logger') as logger, \
             patch.object(handler, '_agent_run_starts', wraps=handler._agent_run_starts) as agents:
         assert handle_event({}, _rollup(tables)) == {'scopes': 2, 'written': 2, 'partial': 0, 'kept': 0}
     assert set(_written(tables)) == WORKSPACES_ONLY
-    agents.assert_not_called()
+    assert [call.args[1] for call in agents.call_args_list] == [WorkspaceScope(ACME), WorkspaceScope(BIRCH)]
     metric.assert_called_once_with(name='AdoptionRollupDeploymentFrozen', unit='Count', value=1)
     logger.info.assert_any_call("The deployment's adoption figures are left: the migration's freeze is set")
 
 
-def test_once_moved_only_the_workspaces_are_rolled_up_and_the_agents_are_not_read(tables):
+def test_once_moved_only_the_workspaces_are_rolled_up_and_the_deployments_agents_are_not_read(tables):
     """7.581.00: a mark and no freeze; default's figures are a workspace's from then on."""
     tables['workspaces'].put_item(Item={**MARK_KEY, MIGRATED_TO: 'ws_01M9ARCS2EFQAKPB5HH2WG2Q6T'})
     with patch.object(handler.metrics, 'add_metric') as metric, patch.object(handler, 'logger') as logger, \
@@ -45,7 +46,7 @@ def test_once_moved_only_the_workspaces_are_rolled_up_and_the_agents_are_not_rea
         assert handle_event({}, _rollup(tables)) == {'scopes': 2, 'written': 2, 'partial': 0, 'kept': 0,
                                                      'skipped': 'deployment_moved'}
     assert set(_written(tables)) == WORKSPACES_ONLY
-    agents.assert_not_called()
+    assert [call.args[1] for call in agents.call_args_list] == [WorkspaceScope(ACME), WorkspaceScope(BIRCH)]
     metric.assert_called_once_with(name='AdoptionRollupDeploymentFrozen', unit='Count', value=1)
     logger.info.assert_any_call("The deployment's adoption figures are left: the deployment moved into default")
 

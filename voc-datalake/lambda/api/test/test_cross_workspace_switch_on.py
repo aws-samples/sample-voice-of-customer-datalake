@@ -687,12 +687,12 @@ def test_the_engineering_refusal_hides_exactly_the_routes_the_scan_reaches_it_fr
     """With the seam followed, the scan without shared/engineering_workspace.py ``refuse_if_not_moved`` among the
     refusals only (cross_workspace_closure.py ``REFUSALS_ONLY``) counts exactly agents_handler.py's routes the scan
     reaches the app-wide middleware from and nothing else as acting in the workspace: 48 of the 84 it refuses (the
-    other 36 are in routers the scan does not follow it into) and the 6 plans routes, outside its family (it neither
-    resolves nor refuses them), none of another file. So the entry hides those routes and no other (each held by its
-    own table's check: test_cross_workspace_switch_on_reasons.py)."""
+    other 36 are in routers the scan does not follow it into), none of another file (the 6 plans routes resolve the
+    workspace themselves since 8.00.00). So the entry hides those routes and no other (each held by its own table's
+    check: test_cross_workspace_switch_on_reasons.py)."""
     reaching, followed = _reaching(), _reaching(without=('shared.engineering_workspace', 'refuse_if_not_moved'))
     guarded = {key for key in (*NOT_YET_SWITCHED, *NOT_BUILT) if key[0] == 'agents_handler.py'}
-    assert len(guarded) == 54
+    assert len(guarded) == 48
     assert sorted(followed - reaching) == sorted(guarded)
     assert reaching <= followed
 

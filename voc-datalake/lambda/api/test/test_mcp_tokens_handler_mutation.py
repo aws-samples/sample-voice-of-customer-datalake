@@ -778,3 +778,27 @@ def test_a_non_member_cannot_mint_a_token_for_the_workspace(world, monkeypatch, 
     event = rest_event('POST', '/connect/tokens', claims=claims, body={'name': 'x', 'scope': 'read'})
     response = h.lambda_handler(event, world.context)
     assert (response['statusCode'], json.loads(response['body'])['error']) == (status, error)
+
+
+@pytest.mark.parametrize(('username', 'role', 'by_admin'), [
+    ('alice', 'admin', True),
+    ('alice', 'editor', False),
+    ('root', 'editor', False),
+    ('root', 'viewer', False),
+], ids=['its-admin', 'its-editor', 'deployment-admin-its-editor', 'deployment-admin-its-viewer'])
+def test_a_workspace_tokens_admin_backing_is_its_makers_role_there(world, monkeypatch, username, role, by_admin):
+    """8.00.00: inside a workspace ``minted_by_admin`` is the maker's admin role in that workspace (its admin-only
+    tools, the leadership view's), never the deployment's ``admins`` group, which grants nothing there."""
+    from shared.workspace import WorkspaceContext
+
+    ws = 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8'
+    context = WorkspaceContext(ws=ws, role=role, name='Example Air', slug='example-air', platform_admin=False,
+                               member_role=role)
+    monkeypatch.setattr(mcp_workspace_pin, 'request_workspace', lambda _event, _error, **_options: context)
+    minted = world.mint(username, scope='read')
+    assert _row(world, minted['token_id'])['minted_by_admin'] is by_admin
+
+
+def test_a_deployment_tokens_admin_backing_is_still_the_admins_group(world):
+    assert _row(world, world.mint('root', scope='read')['token_id'])['minted_by_admin'] is True
+    assert _row(world, world.mint('alice', scope='read')['token_id'])['minted_by_admin'] is False

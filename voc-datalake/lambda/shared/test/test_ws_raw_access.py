@@ -439,8 +439,7 @@ ALLOWED: Final[dict[str, tuple[int, dict[str, int]]]] = {
     'lambda/research/research_step_handler.py': (3, {'delete_object': 1, 'get_feedback_table': 1, 'get_projects_table': 1, 'put_object': 2}),
     # S1c-b: +5 accessor calls, a run's resume (its agent and run keys, the run read); -1 at the landing, the
     # last-run-status write's agent key now in shared/agents_store.py's write_last_run_status.
-    # S1c-b: +4 accessor calls, the default agents' and workflows' seed.
-    'lambda/shared/agent_seed.py': (3, {'project accessor(workspace=None)': 4}),
+    # (lambda/shared/agent_seed.py: none since 8.00.00, the default agent seeded per scope, its scope passed on.)
     # 3g3-c (c1): the engineering settings' transaction (shared/engineering_settings_rows.py) is sent by
     # shared/agents_store.py's `transact`, counted there.
     # 7.51.00: the run workspace's steering and restart read the supervisor's session rows (voc-engineering, as the

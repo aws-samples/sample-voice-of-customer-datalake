@@ -7,8 +7,8 @@ there. W1 (7.617.00) lets every workspace's product agents run in it: the run st
 the nodes' and conductor's gate), the heartbeat (its registry of workspaces with an agent on,
 shared/agents_on.py) and the Agents API take the run's own workspace.
 
-``runs_in`` stays the engineering scope's own workspace (never ``default``, no workspace's id): the engineering agents
-keep their one scope until W4, and the plan's ``agent_run`` wait (agents/conductor/plan_decide.py) until W3.
+A plan's ``agent_run`` wait reads its agent's run in the plan's own workspace (8.00.00: agents/plan_waits.py
+``WORKSPACE_KINDS``). ``runs_workspace`` stays the engineering agents' one scope (shared/engineering_scope.py).
 """
 from __future__ import annotations
 
@@ -17,16 +17,10 @@ from typing import Final
 from shared.engineering_scope import ENGINEERING_SCOPE
 from shared.ws_repo import WORKSPACE_FIELD, WorkspaceScope, scope_from_message
 
-__all__ = ['run_scope', 'runs_in', 'runs_in_scope', 'runs_workspace']
+__all__ = ['run_scope', 'runs_in_scope', 'runs_workspace']
 
 #: The engineering scope's value before the cut-over (shared/engineering_scope.py), which names no workspace.
 DEPLOYMENT_SCOPE: Final = 'default'
-
-
-def runs_in(workspace: WorkspaceScope) -> bool:
-    """Whether the engineering agents' runs (and, until W3, a plan's ``agent_run`` wait) may be in ``workspace``: only
-    the engineering scope's own workspace, once it is one."""
-    return ENGINEERING_SCOPE != DEPLOYMENT_SCOPE and workspace.ws == ENGINEERING_SCOPE
 
 
 def runs_workspace() -> WorkspaceScope | None:

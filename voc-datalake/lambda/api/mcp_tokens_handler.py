@@ -58,7 +58,7 @@ from shared.request_body import json_object_body
 from shared.snapstart import api_route_warmer, register_snapshot_hooks
 from shared.tables import configured_table, get_jobs_table, get_projects_table
 from shared.warm_init import warm_at_init
-from shared.workspace import WorkspaceContext
+from shared.workspace import WorkspaceContext, is_workspace_admin
 
 TOKEN_NOT_FOUND = 'Token not found'
 MINTING_DISABLED = 'Minting MCP tokens is turned off on this deployment; sign in with OAuth instead'
@@ -248,6 +248,15 @@ def list_tokens():
     }
 
 
+def _minted_by_admin(caller: Caller, context: WorkspaceContext | None) -> bool:
+    """Whether an administrator of the scope the token acts in minted it (its admin-only tools' first bar; the MCP
+    Lambda re-checks it per call): the deployment's ``admins`` group for a token of no workspace, as before; since
+    8.00.00 for a token minted inside a workspace that workspace's admin (shared/workspace.py ``is_workspace_admin``,
+    the maker's own membership: no platform admin's entry), never the deployment's group, which grants nothing there
+    (TENETS.md tenet 6)."""
+    return caller.is_admin if context is None else is_workspace_admin(context)
+
+
 @app.post('/connect/tokens')
 @tracer.capture_method
 def mint_token():
@@ -279,7 +288,7 @@ def mint_token():
         # Cognito usernames are immutable, so the MCP Lambda can re-check the
         # minter's admin membership per agents_run call with one AdminListGroupsForUser.
         'created_by_username': caller.username,
-        'minted_by_admin': caller.is_admin,
+        'minted_by_admin': _minted_by_admin(caller, context),
         'created_at': now.isoformat(),
         'expires_at': expires_at,
     }

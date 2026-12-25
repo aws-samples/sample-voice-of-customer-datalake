@@ -1,7 +1,8 @@
 """The agents API inside a workspace (7.80.00, docs/multi-workspace.md, the project plan 3g3-a).
 
 With ``X-Workspace-Id`` the agents and workflows routes act on that workspace's own rows: any member reads, its
-admins acting for themselves write. No agent is seeded there, an engineering agent or flow is refused, and no run
+admins acting for themselves write. Its admin's first listing seeds its own default agent
+(test_agents_workspace_seed.py), an engineering agent or flow is refused, and no run
 starts there (enable, Run now, cancel and decision answer 409 before any run or lock is written) until the agents'
 runtime moves into the workspace. The two-workspace isolation of every route is proven by the cross-workspace suite
 (cross_workspace_worlds.py); these are the rules inside one workspace."""
@@ -39,6 +40,8 @@ A = WorkspaceScope(WS_A)
 WENDY = {'sub': 'sub-wendy', 'cognito:username': 'wendy', 'cognito:groups': 'users'}
 #: A's viewer.
 VIC = {'sub': 'sub-vic', 'cognito:username': 'vic', 'cognito:groups': 'users'}
+#: B's admin.
+BEA = {'sub': 'sub-bea', 'cognito:username': 'bea', 'cognito:groups': 'users'}
 #: An MCP token Wendy minted (a delegated caller acting for her).
 WENDYS_TOKEN = {'sub': 'mcp:tok_1', 'voc:acting_subject': 'sub-wendy', 'cognito:groups': 'users'}
 IN_A = {'X-Workspace-Id': WS_A}
@@ -136,10 +139,6 @@ class TestAgentsOfAWorkspace:
         assert (status, [item['agent_id'] for item in listed['items']]) == (200, [agent['agent_id']])
         assert _in_a(lambda_context, 'GET', f"/agents/{agent['agent_id']}", claims=ADMIN)[0] == 200
         assert _in_a(lambda_context, 'PUT', f"/agents/{agent['agent_id']}", claims=ADMIN, body={'name': 'x'})[0] == 403
-
-    def test_no_agent_is_seeded_in_a_workspace(self, env, lambda_context):
-        assert _in_a(lambda_context, 'GET', '/agents')[1] == {'items': [], 'count': 0}
-        assert _rows(env) == []
 
     @pytest.mark.parametrize('claims', [VIC, ADMIN, WENDYS_TOKEN], ids=['a-viewer', 'a-deployment-admin', 'a-token'])
     def test_only_its_admin_acting_for_themselves_writes(self, env, lambda_context, claims):
@@ -452,3 +451,31 @@ class TestWorkflowsOfAWorkspace:
         assert status == 409
         assert 'deployment' in answer['error']
         assert _rows(env) == []
+
+
+@pytest.mark.parametrize('resolve', [False, True], ids=['seam-off', 'born-on-workspaces'])
+@pytest.mark.parametrize('engineering', [False, True], ids=['no-engineering', 'engineering-on'])
+@pytest.mark.usefixtures('env')
+def test_a_workflow_and_an_agent_created_in_a_workspace_read_back_there_only(lambda_context, resolve, engineering):
+    """The live e2e saw ``GET /workflows/{id}`` 404 after its create: on the server both use the request's scope, on a
+    deployment born on workspaces (``PROJECTS_RESOLVE``) and with the engineering agents' middleware on alike, so a
+    create read back with the same header finds it, and B or no header does not."""
+    from shared import project_request_scope
+
+    with patch.object(project_request_scope, 'RESOLVE', resolve), \
+            patch.object(agents_handler, 'engineering_agents_on', return_value=engineering):
+        status, created = _in_a(lambda_context, 'POST', '/workflows', body={'definition': _named_flow()})
+        assert status == 201, created
+        workflow_id = created['workflow']['workflow_id']
+        agent = _create(lambda_context, workflow_id=workflow_id)
+        for path in (f'/workflows/{workflow_id}', f"/agents/{agent['agent_id']}"):
+            status, body = _in_a(lambda_context, 'GET', path, claims=VIC)
+            assert status == 200, (path, body)
+            assert call(lambda_context, 'GET', path, headers={'X-Workspace-Id': WS_B}, claims=BEA)[0] == 404
+            assert call(lambda_context, 'GET', path)[0] == 404
+        assert _in_a(lambda_context, 'GET', f'/workflows/{workflow_id}')[1]['workflow']['used_by']['automations'][0][
+            'agent_id'] == agent['agent_id']
+
+
+def _named_flow() -> dict[str, Any]:
+    return {**workflow_schema.default_template(), 'name': 'Trail flow'}

@@ -16,10 +16,10 @@ its owner:
   membership there (shared/workspace.py ``resolve_workspace``) and, with the projects' switch on, such a call is
   never the 409 ``workspace_required`` of a call naming none. A claim that is not a well-formed workspace id refuses
   the call (``DelegationUnavailable``, nothing sent): a run meant for a workspace never acts as the deployment. No
-  claim, no header: the call as before. Not every caller passes the run's workspace yet: agents/runtime.py does, the
-  conductor's pin resolve and verify (agents/conductor/handler.py ``agent_claims(agent)``) do not, which is 3g3-r's
-  work. No run belongs to one yet: the agent rows stay the deployment's, and the run's Lambdas refuse a state that
-  names a workspace (agents/runtime.py, agents/conductor/handler.py) until 3g3-r moves the runs into workspaces.
+  claim, no header: the call as before. Every caller passes the run's bound scope (shared/agent_runs_scope.py
+  ``run_scope``: since W1 a workspace's agents run in its own keys): agents/runtime.py, and the conductor's pin
+  resolve and verify (agents/conductor/handler.py ``agent_claims(agent, workspace=store.bound_scope())``), so a run
+  in a workspace acts there and nowhere else.
 
 Claims derive ONLY from the stored agent row and the run's own scope (the state machine's ``run_scope``, read by
 shared/ws_repo.py ``event_scope``) — nothing a model produced can reach them.
