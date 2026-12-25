@@ -54,8 +54,7 @@ import {
   supportsDocumentBlocks, withLibraryDocuments, type LibraryMentions, type LibraryMentionsInput,
 } from './library-mentions.js';
 import { resolveSessionOwner, workspaceLiveCheck, type SessionOwner } from '../session/workspace-member.js';
-import { SHARED_SENTENCE, type WorkspaceSharing } from '../session/workspace-sharing.js';
-import { WORKSPACE_ID } from '../../lib/workspace-id.js';
+import type { WorkspaceSharing } from '../session/workspace-sharing.js';
 
 export interface RuntimeDeps {
   converse: ConverseFn;
@@ -66,7 +65,8 @@ export interface RuntimeDeps {
   /** The model check's verdicts (bedrock/model-override.ts checkVerdicts); undefined: no check yet, every model usable. */
   checkVerdicts: () => Promise<Verdicts>;
   webSearchConfigured: () => boolean;
-  /** Whether a workspace still shares the deployment's data (session/workspace-sharing.ts); absent fails closed. */
+  /** Unread since 8.00.00 (the shared stores are split per workspace, so nothing is refused for sharing): kept only
+   *  until src/handler.ts stops passing it. */
   workspaceSharing?: WorkspaceSharing;
   /** Memory recall for the newest user message (fails open in recallForRun). */
   recallMemory: RecallMemory;
@@ -267,32 +267,6 @@ function readScopeFor(session: RunSession | undefined, claims: CallerClaims): Re
   return readScopeForOwner(claims, session?.owner);
 }
 
-/**
- * Whether the run's workspace still shares the deployment's data: absent outside a workspace; else read once, for the
- * workspace the request names (a member's, or one an entered platform admin is not a member of, whose reads are
- * refused: its answer is only this boolean, so the sentence the run gives is the workspace's own); true (fail closed)
- * when it cannot be told: no reader, a failed read, or no workspace named.
- */
-async function sharingFor(sharing: WorkspaceSharing | undefined, scope: ReadScope,
-  claims: CallerClaims): Promise<{ workspaceSharesDeployment?: boolean; workspaceSharedSentence?: string }> {
-  if (scope.kind === 'deployment') return {};
-  const workspace = scope.kind === 'workspace' ? scope.workspace : claims['voc:workspace']?.trim();
-  // When it cannot be told the run fails closed, with the sentence before the move (the server's for a move it
-  // cannot tell).
-  const closed = { workspaceSharesDeployment: true, workspaceSharedSentence: SHARED_SENTENCE };
-  // A malformed id is never read: it is refused as shared (fail closed), as no workspace answers it.
-  if (sharing === undefined || workspace === undefined || !WORKSPACE_ID.test(workspace)) return closed;
-  try {
-    const sentence = await sharing.refusalIn(workspace);
-    return sentence === undefined
-      ? { workspaceSharesDeployment: false }
-      : { workspaceSharesDeployment: true, workspaceSharedSentence: sentence };
-  } catch (error) {
-    console.warn('Workspace sharing read failed; its deployment writes are refused this run', { error: String(error) });
-    return closed;
-  }
-}
-
 /** The run's status read before each tool round (session/workspace-member.ts `workspaceLiveCheck`, 7.615.00); its
  *  own function so `execute` stays within its complexity. */
 function liveCheckFor(persistence: SessionPersistence | undefined,
@@ -340,7 +314,6 @@ async function execute(event: LambdaEvent, emitter: SessionEmitter, deps: Runtim
   // (an imported custom model is named by its key, never its ARN: bedrock/custom-models.ts shownModelId)
   emitter.emit(events.custom(CUSTOM_EVENTS.context, { page, packs: pageToolset.packs, model: shownModelId(modelId), webSearch }));
   const readScope = readScopeFor(session, claims);
-  const sharing = await sharingFor(deps.workspaceSharing, readScope, claims);
   const ctx: AssistantRunContext = {
     // The web search the run offers (asked for and configured), which the tools read as props.useWebSearch.
     claims, isAdmin, page, props: { ...props, useWebSearch: webSearch }, modelId, emit: (e) => emitter.emit(e),
@@ -349,7 +322,6 @@ async function execute(event: LambdaEvent, emitter: SessionEmitter, deps: Runtim
     // The workspace the request names, the one its start let it into (a member's, the same as its read scope's, or
     // an entered platform admin's), read again before each tool round (session/workspace-member.ts, 7.615.00).
     ...liveCheckFor(deps.sessions, claims),
-    ...sharing,
     ...(limits.deadlineMs === undefined ? {} : { deadlineMs: limits.deadlineMs }),
   };
   const now = deps.now();
