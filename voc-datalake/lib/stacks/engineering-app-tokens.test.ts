@@ -138,6 +138,9 @@ describe('the Agents API and the webhook (VocApiStack)', () => {
       Null: { 'dynamodb:Attributes': 'false' },
     });
     expect(owners('off')).toStrictEqual([]);
+  });
+
+  it('names voc-agents to the github_issues webhook, where its App rows are', () => {
     const on = template('on');
     const variables = on.findResources('AWS::Lambda::Function')[sourceFunctionId(on, 'github_issues')]?.Properties
       ?.Environment?.Variables;
