@@ -205,6 +205,36 @@ def _seed(place: Place, connections: Any) -> None:
     _seed_run(place)
     _seed_skills(place)
     _seed_learn(place)
+    _seed_knowledge(place)
+
+
+def _seed_knowledge(place: Place) -> None:
+    """The place's knowledge pack of its repository's root (v1 approved, its docs rendered; v2 a draft) and its
+    tenets (v1 accepted, v2 drafted), each naming its word."""
+    from engineering.knowledge.docs import KnowledgeDocs
+    from engineering.knowledge.notes import Note
+    from engineering.knowledge.reduce import reduce_package
+    from engineering.knowledge.store import Actor, PackStore
+    from engineering.knowledge.tenets import TenetsStore
+    from engineering.workspace.store import WorkspaceStore
+
+    client = boto3.client('dynamodb', region_name='us-east-1')
+    packs = PackStore(client, ENGINEERING_TABLE,
+                      WorkspaceStore(boto3.client('s3', region_name='us-east-1'), ENGINEERING_BUCKET))
+    understander, person = Actor('understander-0', 'agent'), Actor(place.owner, 'person', admin=True)
+    for n in (1, 2):
+        pack = reduce_package('.', [Note('convention', '.', f'The {place.word} code indents by {n + 1}.', (COMMIT,),
+                                         'indent')])
+        packs.publish(_scope_id(place), connection(place), pack, author=understander, reason='refresh',
+                      built_from=COMMIT, base_version=n - 1)
+        if n == 1:
+            KnowledgeDocs(packs).approve(_scope_id(place), connection(place), '.', 1, person)
+    tenets = TenetsStore(client, ENGINEERING_TABLE)
+    for n, run_id in ((1, run(place)), (2, ended_run(place))):
+        tenets.draft(_scope_id(place), connection(place), {'tenets': [
+            {'id': 'T1', 'title': f'{place.word.title()} fails closed', 'statement': f'Rule {n}: refuse the unknown.'}]},
+            author=understander, run_id=run_id)
+    tenets.accept(_scope_id(place), connection(place), 1, person)
 
 
 #: The flow of the place's weekly Learn record, and its week.
@@ -239,6 +269,15 @@ def _seed_deployment_settings(agents: Any) -> None:
 
 
 DEPLOYMENT: Final = PLACES['deployment']
+
+
+def _seed_ways_of_working(aggregates: Any) -> None:
+    """Each place's admin works AI-driven (a person's own row, the same in every place: a docs publish pushes only
+    for them)."""
+    from shared.ai_mode import ai_mode_key
+
+    for side in _SEEDED:
+        aggregates.put_item(Item={**ai_mode_key(PLACES[side].owner), 'mode': 'ai_driven'})
 
 
 #: The role whose skill every place keeps, on its own connection.
@@ -321,6 +360,9 @@ _START_ANSWERS: Final[dict[str, Callable[[dict[str, Any]], dict[str, Any]]]] = {
     'restart_run': lambda payload: {'run_id': payload['child_run_id'], 'status': 'active'},
     'ask_reactions': lambda _payload: {'status': 'asked'},
     'list_kiro_models': lambda _payload: {'status': 'started'},
+    'publish_docs': lambda payload: {'status': 'opened', 'kind': payload['kind'], 'version': 1, 'draft': False,
+                                     'pr': {'url': 'https://github.com/example-org/pull/7', 'number': 7,
+                                            'branch': f"voc-agent/docs-{payload['kind']}-v1"}},
 }
 
 
@@ -371,6 +413,7 @@ def engineering_world(lambda_context: Any) -> Generator[World]:
         for target, value in (('shared.aws.get_lambda_client', start), ('shared.aws.get_eventbridge_client', bus),
                               ('agents_handler._start_client', start),
                               ('shared.agents_engineering_kiro_routes._start_client', start),
+                              ('shared.agents_engineering_knowledge_routes._start_client', start),
                               ('shared.agents_engineering_run_routes._start_client', start)):
             stack.enter_context(patch(target, return_value=value))
         stack.enter_context(patch('shared.engineering_agent_runs.new_run_id', return_value=CHILD_RUN))
@@ -381,6 +424,7 @@ def engineering_world(lambda_context: Any) -> Generator[World]:
             with _in(PLACES[side]):
                 _seed(PLACES[side], store)
         _seed_deployment_settings(agents)
+        _seed_ways_of_working(aggregates)
         yield _world(_caller(agents_handler, lambda_context),
                      {'cognito': cognito, 'start': start, 'bus': bus, 'issues': issues})
 
@@ -598,6 +642,44 @@ def _settings_cases() -> dict[tuple[str, str], RouteCase]:
 
 _SETTINGS_CASES: Final = _settings_cases()
 
+# The knowledge flows: each place's root package pack (v1 approved, v2 a draft) and tenets (v1 accepted, v2
+# drafted) on its connection; the package (the root, ``=2E``) and the version numbers are every place's alike.
+_KNOWLEDGE_FILE: Final = 'agents_engineering_knowledge_routes.py'
+_PACK: Final = '/agents/engineering/knowledge/<connection_id>/<package>/versions/<version>'
+_TENETS: Final = '/agents/engineering/tenets/<connection_id>'
+_ROOT: Final = {'package': '=2E'}
+_NUMBERS: Final = {'1': 'a version number, every connection numbers its own alike', '2': 'the same'}
+
+
+def _knowledge(version: int | None = None, *, root: bool = False, echoes: bool = False, **fields: Any) -> RouteCase:
+    """A knowledge route's case on the place's connection; ``echoes``: a read that answers an unknown connection's
+    (empty) pack or tenets, naming the connection it was asked about."""
+    shared = {**(_ROOT if root else {}), **({'version': str(version)} if version is not None else {})}
+    literals = {**_NUMBERS, '=2E': "the repository's root package", **fields.pop('literals', {})}
+    if echoes:
+        fields.update(echoes_its_ids=_NAMES_ITS_CONNECTION, refused_status=200)
+    return _case(dict(_CONNECTION), shared=shared, literals=literals, **fields)
+
+
+_NAMES_ITS_CONNECTION: Final = 'a knowledge answer names the connection it read, the id it was asked about (a view)'
+_KNOWLEDGE_CASES: Final[dict[tuple[str, str], RouteCase]] = {
+    (_KNOWLEDGE_FILE, 'GET /agents/engineering/knowledge/<connection_id>'): _knowledge(echoes=True),
+    (_KNOWLEDGE_FILE, f'GET {_PACK}'): _knowledge(1, root=True),
+    (_KNOWLEDGE_FILE, f'POST {_PACK}/approve'): _knowledge(2, root=True, body={}),
+    (_KNOWLEDGE_FILE, f'POST {_PACK}/reject'): _knowledge(
+        2, root=True, body={'reason': 'Too vague.'}, literals={'Too vague.': 'what the admin typed'}),
+    (_KNOWLEDGE_FILE, f'GET {_TENETS}'): _knowledge(echoes=True),
+    (_KNOWLEDGE_FILE, f'GET {_TENETS}/versions/<version>'): _knowledge(1),
+    (_KNOWLEDGE_FILE, f'POST {_TENETS}/versions/<version>/accept'): _knowledge(2, body={'expected_accepted': 1}),
+    (_KNOWLEDGE_FILE, f'POST {_TENETS}/versions/<version>/reject'): _knowledge(2, body={'expected_accepted': 1}),
+    (_KNOWLEDGE_FILE, 'GET /agents/engineering/docs/<connection_id>/preview'): _knowledge(
+        query={'kind': 'knowledge'}, literals={'knowledge': 'a kind of docs'}),
+    (_KNOWLEDGE_FILE, 'POST /agents/engineering/docs/<connection_id>/publish'): _knowledge(
+        body={'kind': 'knowledge', 'digest': 'a' * 64}, ok_status=202,
+        literals={'knowledge': 'a kind of docs', 'a' * 64: "the preview's digest (the broker holds it to the "
+                                                         "approval's: its double opens the pull request)"}),
+}
+
 #: (file, "METHOD /path") -> its case.
 ENGINEERING_CASES: Final[dict[tuple[str, str], RouteCase]] = {
     (_HANDLER, 'GET /agents/engineering/connections'): _case(no_ids="the header's workspace's connections"),
@@ -616,6 +698,7 @@ ENGINEERING_CASES: Final[dict[tuple[str, str], RouteCase]] = {
     **_RUN_CASES,
     **_SKILL_CASES,
     **_SETTINGS_CASES,
+    **_KNOWLEDGE_CASES,
 }
 
 #: The world of each file (every engineering router runs under the agents API).
