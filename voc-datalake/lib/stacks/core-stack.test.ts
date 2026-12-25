@@ -167,11 +167,12 @@ describe('VocCoreStack synth context', () => {
     // 7.38.00 its voc-projects and voc-aggregates grants are by key (the document rows, their read and written
     // attributes; a claim's attributes; the model rows), it reads a workspace's status, and its S3 grants are exact
     // (core-product-doc-extractor.test.ts). 14 since 7.585.00: the migration's freeze row and the cut-over's mark,
-    // each its own GetItem statement.
+    // each its own GetItem statement. 15 since 8.00.00: a workspace's model picks (`WS#<id>#SETTINGS#model`), its own
+    // GetItem, so a workspace's upload is described with that workspace's model.
     expect(
       statementCount('AWS::IAM::Policy', 'ProductDocExtractorLambdaServiceRoleDefaultPolicy', 'PolicyDocument'),
       because('the doc-extractor role'),
-    ).toBe(14);
+    ).toBe(15);
     // 2: its secret + the writes to its own log group (lib/utils/app-aspects.ts).
     expect(
       statementCount('AWS::IAM::Policy', 'CdnSigningKeysLambdaServiceRoleDefaultPolicy', 'PolicyDocument'),

@@ -172,8 +172,9 @@ interface GitHubAppWebhookProps {
  * webhook (`grantGitHubAppWebhookSecrets`) and the hook's address for the Agents API, which puts it in an App's manifest
  * (lambda/engineering/connectors/github_apps.py). Elsewhere nothing: no grant, and a manifest without a hook.
  */
-/** What the webhook reads of a workspace's App row: its key and its `removed` mark. */
-export const GITHUB_APP_OWNER_ATTRIBUTES = ['pk', 'removed'] as const;
+/** What the webhook may read of a workspace's App row: its keys (every key attribute is listed, DynamoDB's rule:
+ *  lib/app-dynamodb-attributes-keys.test.ts) and its `removed` mark; the handler projects `pk` and `removed`. */
+export const GITHUB_APP_OWNER_ATTRIBUTES = ['pk', 'removed', 'sk'] as const;
 
 export function wireGitHubAppWebhook(props: GitHubAppWebhookProps): void {
   const webhook = engineeringAgentsEnabled(props.role) ? props.webhooks.get(GITHUB_APP_SIGN_IN_PLUGIN) : undefined;
@@ -181,7 +182,7 @@ export function wireGitHubAppWebhook(props: GitHubAppWebhookProps): void {
   grantGitHubAppWebhookSecrets(props.role, webhook, props.deploymentPrefix);
   // (8.00.00) On /webhooks/github_issues/{ws} an App's secret checks a delivery only for the workspace's own App: its
   // row in that workspace's connections (plugins/github_issues/webhook/handler.py `workspace_owns_app`), the key and
-  // `removed` alone, one workspace id's exact shape.
+  // `removed` (and the key it names), one workspace id's exact shape.
   props.role.addToPrincipalPolicy(workspaceAttributeReadStatement(props.agentsTable, GITHUB_APP_OWNER_ATTRIBUTES,
     [`CONNECTIONS#${WORKSPACE_ID_PATTERN}`], 'GitHubAppOwners'));
   webhook.addEnvironment('ENGINEERING_CONNECTIONS_TABLE', props.agentsTable.tableName);
