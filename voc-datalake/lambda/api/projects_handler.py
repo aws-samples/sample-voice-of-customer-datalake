@@ -1595,10 +1595,9 @@ def api_create_document(project_id: str):
     workspace = _request_scope().workspace
     if ai_writing.writing_kind(app.current_event.raw_event) == ai_writing.KIND_AUTONOMOUS:
         _require_ai_writing(project_id, body.get('document_type'), workspace)
-    # A saved focus group keeps only the cited reviews its saver may see (shared/focus_group_documents.py); in a
-    # workspace create_document refuses one first, before the deployment's categories are read.
-    categories = (_caller_category_scope() if body.get('document_type') == FOCUS_GROUP_TYPE and workspace is None
-                  else None)
+    # A saved focus group keeps only the cited reviews its saver may see (shared/focus_group_documents.py): in a
+    # workspace, its categories and its reviews (8.00.00).
+    categories = _caller_category_scope() if body.get('document_type') == FOCUS_GROUP_TYPE else None
     return create_document(project_id, body, creator_sub=caller.subject, category_scope=categories,
                            workspace=workspace)
 

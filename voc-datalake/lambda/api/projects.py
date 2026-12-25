@@ -150,7 +150,6 @@ from shared.project_keys import (
     version_partition_key,
 )
 from shared.project_request_scope import (
-    NOT_PER_WORKSPACE_YET_CODE,
     is_workspace_member,
     workspace_members,
     workspace_role,
@@ -3508,20 +3507,17 @@ def suggest_research_questions(project_id: str, body: dict, *, category_scope: d
     return {'suggestions': cleaned[:3]}
 
 
-def _visible_feedback(category_scope: dict | None) -> Callable[[Sequence[str]], list[str]]:
-    """The review ids of ``category_scope`` (the caller's; None: every review) that exist, for a focus group's save."""
+def _visible_feedback(category_scope: dict | None,
+                      workspace: WorkspaceScope | None) -> Callable[[Sequence[str]], list[str]]:
+    """The review ids of ``category_scope`` (the caller's; None: every review) that exist in ``workspace`` (None: the
+    deployment's), for a focus group's save (8.00.00: a workspace's transcript cites its own reviews only)."""
     reader = persona_grounding.Reader(
         projects_table=projects_table, feedback_table=feedback_table,
         scope=category_access.scope_from_config(category_scope) or category_access.UNRESTRICTED,
     )
-    return lambda ids: persona_grounding.visible_ids(reader, ids)
-
-
-#: A saved focus group's transcript (shared/focus_group_documents.py) has its cited reviews checked against the
-#: deployment's feedback, so it is not per workspace yet (with the personas' grounding, 3h's jobs slice): inside a
-#: workspace its save answers this 409 ``not_per_workspace_yet``, as a projects route not per workspace yet does
-#: (projects_handler.py ``not_per_workspace_yet``).
-FOCUS_GROUPS_NOT_PER_WORKSPACE: Final = 'Saving a focus group is not available inside a workspace yet.'
+    if workspace is None:
+        return lambda ids: persona_grounding.visible_ids(reader, ids)
+    return lambda ids: persona_grounding.visible_ids(reader, ids, workspace=workspace)
 
 
 @tracer.capture_method
@@ -3536,10 +3532,8 @@ def create_document(project_id: str, body: dict, *, creator_sub: str = '', categ
     ``focus_group`` is a saved focus group's transcript (shared/focus_group_documents.py):
     always ``synthetic``, with its derivation of persona and document ids, and of the cited reviews
     the saver may see (``category_scope``, the caller's as stored config; None reads unrestricted).
-    Written in ``workspace`` (the deployment's when None); a focus group's is refused there with the 409
-    ``not_per_workspace_yet`` (``FOCUS_GROUPS_NOT_PER_WORKSPACE``): its cited reviews are checked against the
-    deployment's
-    feedback.
+    Written in ``workspace`` (the deployment's when None); a focus group's cited reviews are checked against that
+    same scope's feedback (8.00.00), so a workspace's transcript never cites another place's review.
     """
     if not projects_table:
         raise ConfigurationError('Projects table not configured')
@@ -3552,15 +3546,13 @@ def create_document(project_id: str, body: dict, *, creator_sub: str = '', categ
         item = create_human_document(projects_table, project_id, document_type, body, creator_sub=creator_sub,
                                      workspace=workspace)
         return {'success': True, 'document': item}
-    if document_type == FOCUS_GROUP_TYPE and workspace is not None:
-        raise ConflictError(FOCUS_GROUPS_NOT_PER_WORKSPACE, code=NOT_PER_WORKSPACE_YET_CODE)
     if document_type not in ('custom', FOCUS_GROUP_TYPE):
         raise ValidationError(
             'Only custom, focus_group, prfaq and prd documents can be created directly. Every other '
             'managed or workflow document type must use its dedicated route.'
         )
     # A focus group's transcript (shared/focus_group_documents.py): synthetic, its derivation validated.
-    fields = (focus_group_fields(body, _visible_feedback(category_scope)) if document_type == FOCUS_GROUP_TYPE
+    fields = (focus_group_fields(body, _visible_feedback(category_scope, workspace)) if document_type == FOCUS_GROUP_TYPE
               else {'document_type': document_type, 'title': title, 'content': content})
     if not isinstance(fields['content'], str):
         raise ValidationError('content must be a string')

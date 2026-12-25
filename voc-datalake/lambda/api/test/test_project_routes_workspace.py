@@ -759,19 +759,37 @@ def test_the_documents_library_resolves_its_own_scope(world):
     assert (status, answer.get('code') if isinstance(answer, dict) else None) != (409, 'not_per_workspace_yet')
 
 
-def test_a_focus_group_saved_in_a_workspace_answers_409_not_per_workspace_yet(world):
-    """A focus group's transcript (checked against the deployment's feedback) is not per workspace yet: refused with
-    the projects routes' 409 ``not_per_workspace_yet``, never a 500, nothing written. (A revise pass's proposal saved
-    through the document's edit is threaded since 3h-S8 part 3: test_document_assists_workspace.py; a prototype's
-    Back to vN and duplicate since 3h-S7 part 2c: test_prototype_routes_workspace.py.)"""
+def test_a_focus_group_saved_in_a_workspace_cites_only_the_workspaces_own_reviews(world):
+    """8.00.00: a focus group's transcript is saved in the workspace's project, its cited reviews checked against the
+    workspace's feedback (``visible_ids`` with the workspace's scope) and the saver's categories there; nothing of the
+    deployment's or of B's is written. (A revise pass's proposal saved through the document's edit is threaded since
+    3h-S8 part 3: test_document_assists_workspace.py; a prototype's Back to vN and duplicate since 3h-S7 part 2c:
+    test_prototype_routes_workspace.py.)"""
+    import projects
+    from shared.ws_repo import WorkspaceScope
+
+    seen: list = []
+
+    def visible(_reader, ids, *, workspace=None):
+        seen.append(workspace)
+        return [one for one in dict.fromkeys(ids) if one == 'fb_a1']
+
     before = _rows(world.table)
-    with patch('projects_handler.logger') as log:
-        status, answer = world('POST', f'/projects/{P_A}/documents', ED, ws=WS_A,
-                               body={'document_type': 'focus_group', 'title': 'FG', 'content': 'x'})
-    assert (status, answer.get('code')) == (409, 'not_per_workspace_yet')
-    assert 'not available inside a workspace yet' in str(answer)
-    log.exception.assert_not_called()
-    assert _rows(world.table) == before
+    body = {'document_type': 'focus_group', 'title': 'FG', 'content': 'Ada: late [fb:fb_a1]. Bea: theirs [fb:fb_b1].',
+            'derivation': {'persona_ids': ['p_a'], 'feedback_ids': ['fb_a1', 'fb_b1'], 'rounds': 1,
+                           'document_ids': [], 'library_item_ids': []}}
+    with patch.object(projects.persona_grounding, 'visible_ids', side_effect=visible), \
+            patch.object(projects_handler, '_caller_category_scope', return_value={'all': True}) as scope:
+        status, answer = world('POST', f'/projects/{P_A}/documents', ED, ws=WS_A, body=body)
+    assert status == 200, answer
+    document = answer['document']
+    assert (document['document_type'], document['synthetic'], document['input_feedback_ids']) == (
+        'focus_group', True, ['fb_a1'])
+    assert seen == [WorkspaceScope(WS_A)]
+    scope.assert_called_once()
+    written = [row for row in _rows(world.table) if row not in before]
+    assert {row['pk'] for row in written} <= {f'WS#{WS_A}#PROJECT#{P_A}'}
+    assert any(row['sk'] == f"DOC#{document['document_id']}" for row in written)
 
 
 def test_a_document_is_duplicated_into_another_project_of_the_same_workspace(world):

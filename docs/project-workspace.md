@@ -471,9 +471,8 @@ worker's lineage pass removes an erased review's id from a refresh entry (the en
   call before rounds 2 and 3, one synthesis. No fixed cost and no new AWS resource: the routes ride
   `/projects/{proxy+}` and `/chat/stream`.
 - The pack, the freshness count and the refresh act in the request's scope: in a workspace, its personas and its
-  feedback. Saving a focus group is not per workspace yet: `create_document` refuses a `focus_group` inside a
-  workspace with a 409 `not_per_workspace_yet` (`FOCUS_GROUPS_NOT_PER_WORKSPACE`, `lambda/api/projects.py`), as the
-  projects routes not per workspace yet do, and writes nothing.
+  feedback. So does saving one (8.00.00): in a workspace the `focus_group` document is the workspace's project's, its
+  cited reviews checked against the workspace's own feedback with the saver's categories there.
 - MCP: no focus group tool. The global server's tool list is at its token budget (TENETS.md tenet 4 records the gap);
   an API client runs one through `POST /chat/stream` with a signed-in person's token, as the web app does, and an MCP
   client reads a saved one with `documents_get`.
