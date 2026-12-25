@@ -42,7 +42,6 @@ from shared.aws import is_conditional_check_failure
 from shared.ingest_tables import table_view
 from shared.logging import logger
 from shared.project_walk import checked_key, query_page
-# The rows a brief erasure changed (on the job and audit rows once above 0: runs.py ``optional_counts``).
 from shared.retention import BRIEFS_COUNTER
 from shared.ws_repo import WorkspaceScope
 

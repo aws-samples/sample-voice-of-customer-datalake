@@ -373,8 +373,8 @@ FORMS: Final[tuple[Form, ...]] = (
     *_forms('voc-engineering', KEPT, 'audit', 'AUDIT#', personal=True),
     # (8.00.00) a workspace's run's routing rows (shared/engineering_run_scopes.py: ``RUN_SCOPE#<run>`` names its scope,
     # ``RUN_SCOPES`` lists the runs the supervisor watches): written only for a workspace's run, never the deployment's
-    # own, so there is nothing of the deployment's to copy; kept, and a workspace's delete removes its own
-    # (jobs/workspace_delete/engineering_routing.py)
+    # own, so there is nothing of the deployment's to copy; kept, and a workspace's delete removes its own, as
+    # jobs/workspace_delete/engineering_routing.py says
     *_forms('voc-engineering', KEPT, 'engineering_routing', 'RUN_SCOPE#', 'RUN_SCOPES'),
 )
 #: The families an M2 step copies, each with the table its step walks (scripts/workspaces/migrate_copy.py
