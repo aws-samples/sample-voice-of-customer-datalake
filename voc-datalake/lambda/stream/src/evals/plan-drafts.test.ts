@@ -2,11 +2,10 @@
  * errors_quoted and a plan draft the model fixed itself (the Mac's rerun at 76faa0fd0, 2026-12-03 23:31): in 5 of 6
  * build cases the first propose_plan was refused by the plan validator and the next one was accepted, and the rule
  * failed the run for not quoting a refusal of the model's own draft, which no card ever showed the person. Such a
- * refusal is left out when the next propose_plan was accepted. Still counted: a refusal no later plan fixed, and the
- * workspace's refusal of an agent run (what cannot happen there is the person's to hear).
+ * refusal is left out when the next propose_plan was accepted. Still counted: a refusal no later plan fixed. Since
+ * 8.00.00 no workspace refuses a plan's agent step, so an old agent-step refusal is a draft like any other.
  */
 import { describe, expect, it } from 'vitest';
-import { AGENT_RUN_IN_WORKSPACE } from '../assistant/plan/agent-route-rules.js';
 import { loadCases } from './case.js';
 import { score } from './rubric.js';
 import type { ToolCall } from './runner.js';
@@ -39,7 +38,8 @@ describe('errors_quoted and a plan draft the model fixed', () => {
     expect(quotedRule([draft, refusedFor('Unrecognized key: "choose_from"')])).toStrictEqual({ applies: true, pass: false });
   });
 
-  it('still asks for the workspace’s refusal of an agent run, even when the next plan was accepted', () => {
-    expect(quotedRule([refusedFor(AGENT_RUN_IN_WORKSPACE), accepted])).toStrictEqual({ applies: true, pass: false });
+  it('leaves out a refused agent step too when the next propose_plan was accepted (no workspace refusal is kept apart)', () => {
+    const agentStep = refusedFor('no agent run starts in a workspace yet: propose the plan without the agent');
+    expect(quotedRule([agentStep, accepted])).toStrictEqual({ applies: false, pass: true });
   });
 });

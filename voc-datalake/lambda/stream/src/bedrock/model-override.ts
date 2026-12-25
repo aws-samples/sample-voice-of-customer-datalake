@@ -15,10 +15,19 @@
  * read this file and assert the allowlist matches. A per-surface pick may also
  * name one of the deployment's own models (7.65.00, custom-models.ts) that
  * declares the surface and calls tools; the other levels stay Claude.
+ *
+ * Inside a workspace (8.00.00, every feature per workspace; LOCKSTEP with lambda/shared/model_config.py
+ * `_workspace_picks` and shared/model_picks.py `deployment_floor`) the picks are that workspace's,
+ * `WS#{ws}#SETTINGS#model` (its `surfaces` and its pick for all surfaces, `model_id`), and the deployment's default
+ * below them is the deployment's pick for all surfaces, else the pin made at deploy, each only while allowlisted. A
+ * workspace never reads another workspace's picks, nor the deployment's per-surface picks; a run that names no
+ * workspace (or a malformed id) reads the deployment's rows, as before. Each scope is cached on its own; the model
+ * check's verdicts are the deployment's in every scope.
  */
 import { GetCommand, type DynamoDBDocumentClient } from '@aws-sdk/lib-dynamodb';
 import { z } from 'zod';
 
+import { WORKSPACE_ID } from '../lib/workspace-id.js';
 import { customModel, streamCustomModel } from './custom-models.js';
 import { CHECK_KEY, ofThisRelease, releaseNow, verdictsOf, type Verdicts } from './model-pick.js';
 
@@ -94,9 +103,17 @@ interface SettingsEntry {
   verdicts: Verdicts;
 }
 
-// Empty until the first read; `entry` is the last read and `expires` when it goes stale. A failed read of the check's
-// row keeps the verdicts of the entry before it (as model_config.py keeps the verdicts it last read).
-const settingsCache: { entry?: SettingsEntry & { expires: number } } = {};
+// One slot per scope ('' the deployment's, else a workspace id), empty until its first read: the last read and when it
+// goes stale. A failed read of the check's row keeps the verdicts of the slot's entry before it (as model_config.py
+// keeps the verdicts it last read).
+const settingsCache = new Map<string, SettingsEntry & { expires: number }>();
+
+/** The workspace whose picks a call reads: `workspace` when it is a well-formed workspace id, else undefined (the
+ *  deployment's). LOCKSTEP with model_config.py `settings_workspace` (an attribution that is a workspace id). */
+function scopeOf(workspace: string | undefined): string | undefined {
+  const named = workspace?.trim() ?? '';
+  return WORKSPACE_ID.test(named) ? named : undefined;
+}
 
 /** Whether the model check is enforced: `MODEL_CHECK_ENFORCE=false` (`-c modelCheckEnforce=false`) reads none. */
 export function checkEnforced(env: Readonly<Record<string, string | undefined>> = process.env): boolean {
@@ -110,13 +127,43 @@ function verdictsRead(item: unknown): Verdicts {
 
 type Read = PromiseSettledResult<{ Item?: Record<string, unknown> }> | undefined;
 
-/** The picks' row with the deployment default under DEPLOYMENT_DEFAULT (each read as it answered). */
+/** A read's row as a record ({} for none, a failed read or a row that is not one). */
+function rowOf(read: Read): Record<string, unknown> {
+  const parsed = settingsRecordSchema.safeParse(read?.status === 'fulfilled' ? read.value.Item : undefined);
+  return parsed.success ? { ...parsed.data } : {};
+}
+
+/** The deployment's picks' row with the deployment default under DEPLOYMENT_DEFAULT (each read as it answered). */
 function settingsItem(result: Read, pinned: Read): Record<string, unknown> {
-  const parsed = settingsRecordSchema.safeParse(result?.status === 'fulfilled' ? result.value.Item : undefined);
-  const item: Record<string, unknown> = parsed.success ? { ...parsed.data } : {};
-  const pinnedItem = settingsRecordSchema.safeParse(pinned?.status === 'fulfilled' ? pinned.value.Item : undefined);
-  if (pinnedItem.success && pinnedItem.data.model_id) item[DEPLOYMENT_DEFAULT] = pinnedItem.data.model_id;
+  const item = rowOf(result);
+  const pinnedModel = rowOf(pinned).model_id;
+  if (pinnedModel) item[DEPLOYMENT_DEFAULT] = pinnedModel;
   return item;
+}
+
+/** What a workspace's surface on Automatic runs below the workspace's own picks: the deployment's pick for all
+ *  surfaces (an older deployment's pin), else the pin made at deploy, each only while allowlisted; undefined when
+ *  neither is. LOCKSTEP with shared/model_picks.py `deployment_floor`. */
+export function deploymentFloor(deploymentPicks: Readonly<Record<string, unknown>>, pinned: unknown): string | undefined {
+  const legacy = [...ALLOWED_MODEL_IDS].find((id) => id === deploymentPicks.model_id);
+  return legacy ?? [...ALLOWED_MODEL_IDS].find((id) => id === pinned);
+}
+
+/** A workspace's own picks' row with the deployment's floor under DEPLOYMENT_DEFAULT: never the deployment's
+ *  per-surface picks. */
+function workspaceItem(result: Read, deployment: Read, pinned: Read): Record<string, unknown> {
+  const item = rowOf(result);
+  const floor = deploymentFloor(rowOf(deployment), rowOf(pinned).model_id);
+  if (floor !== undefined) item[DEPLOYMENT_DEFAULT] = floor;
+  return item;
+}
+
+/** The rows a scope reads, in order: its picks, then (a workspace) the deployment's picks, then the pin. */
+function keysOf(workspace: string | undefined): { pk: string; sk: string }[] {
+  const deployment = { pk: MODEL_SETTINGS_PK, sk: MODEL_SETTINGS_SK };
+  const pin = { pk: MODEL_DEFAULT_PK, sk: MODEL_SETTINGS_SK };
+  return workspace === undefined ? [deployment, pin]
+    : [{ pk: `WS#${workspace}#${MODEL_SETTINGS_PK}`, sk: MODEL_SETTINGS_SK }, deployment, pin];
 }
 
 /** The check's verdicts of its read (`undefined`: enforcement off, none read); a failed read keeps `kept`, logged. */
@@ -131,18 +178,20 @@ async function fetchSettings(
   docClient: DynamoDBDocumentClient,
   tableName: string,
   kept: Verdicts,
+  workspace: string | undefined,
 ): Promise<SettingsEntry & { ttl: number }> {
   const enforced = checkEnforced();
   try {
     // The rows at once; a failed read of one keeps what the others answered: the picks are never lost to a failed
     // read of the default or the check, and the verdicts last read are never lost to a failed read of the check.
-    const keys = [{ pk: MODEL_SETTINGS_PK, sk: MODEL_SETTINGS_SK }, { pk: MODEL_DEFAULT_PK, sk: MODEL_SETTINGS_SK },
-      ...(enforced ? [CHECK_KEY] : [])];
-    const [result, pinned, check] = await Promise.allSettled(keys.map((key) =>
+    const picks = keysOf(workspace);
+    const answers = await Promise.allSettled([...picks, ...(enforced ? [CHECK_KEY] : [])].map((key) =>
       docClient.send(new GetCommand({ TableName: tableName, Key: key }))));
-    const item = settingsItem(result, pinned);
+    const [first, second, third] = answers;
+    const item = workspace === undefined ? settingsItem(first, second) : workspaceItem(first, second, third);
+    const check = enforced ? answers[picks.length] : undefined;
     const verdicts = checkRead(check, kept);
-    const failed = [result, pinned].find((outcome) => outcome?.status === 'rejected');
+    const failed = answers.slice(0, picks.length).find((outcome) => outcome.status === 'rejected');
     if (failed?.status === 'rejected') console.warn('Model override lookup failed; using default:', failed.reason);
     // (any failed read, the check's too, is tried again after the short window, as model_config.py does: a cold
     // container whose first read of the check failed starts checking within seconds)
@@ -157,25 +206,30 @@ async function fetchSettings(
 async function loadSettings(
   docClient: DynamoDBDocumentClient,
   tableName: string,
+  named: string | undefined,
 ): Promise<SettingsEntry> {
+  const workspace = scopeOf(named);
+  const slot = workspace ?? '';
   const now = Date.now();
-  const cached = settingsCache.entry;
+  const cached = settingsCache.get(slot);
   if (cached && now < cached.expires) {
     return cached;
   }
-  const { item, verdicts, ttl } = await fetchSettings(docClient, tableName, cached?.verdicts);
-  settingsCache.entry = { item, verdicts, expires: now + ttl };
+  const { item, verdicts, ttl } = await fetchSettings(docClient, tableName, cached?.verdicts, workspace);
+  settingsCache.set(slot, { item, verdicts, expires: now + ttl });
   return { item, verdicts };
 }
 
 /**
- * The model check's verdicts for this deployment (`{model id: usable}`), read with the model settings on the same
- * cache, or undefined for no check yet (no row, another release's, none read yet in this container, or enforcement
- * off): every model usable then. Never throws.
+ * The model check's verdicts for this deployment (`{model id: usable}`), read with the model settings of
+ * `workspace`'s scope on the same cache, or undefined for no check yet (no row, another release's, none read yet in
+ * this container, or enforcement off): every model usable then. Never throws.
  */
-export async function checkVerdicts(docClient: DynamoDBDocumentClient, tableName: string): Promise<Verdicts> {
+export async function checkVerdicts(
+  docClient: DynamoDBDocumentClient, tableName: string, workspace?: string,
+): Promise<Verdicts> {
   if (!tableName) return undefined;
-  return (await loadSettings(docClient, tableName)).verdicts;
+  return (await loadSettings(docClient, tableName, workspace)).verdicts;
 }
 
 /** A configured value for a log line: a string as is, anything else as JSON (never `[object Object]`). */
@@ -200,16 +254,19 @@ function allowlisted(value: unknown): string | undefined {
  *
  * Precedence: per-surface override > legacy global override > the
  * deployment's default (SETTINGS#model_default) > undefined (caller falls back
- * to its own env default). Returns an allowlisted model id or undefined;
- * never throws.
+ * to its own env default). In `workspace` (a well-formed id): that workspace's
+ * per-surface pick > its pick for all surfaces > the deployment's floor
+ * ({@link deploymentFloor}) > undefined. Returns an allowlisted model id or
+ * undefined; never throws.
  */
 export async function resolveModelOverride(
   docClient: DynamoDBDocumentClient,
   tableName: string,
   surface = 'chat',
+  workspace?: string,
 ): Promise<string | undefined> {
   if (!tableName) return undefined;
-  const { item } = await loadSettings(docClient, tableName);
+  const { item } = await loadSettings(docClient, tableName, workspace);
   const surfaces = settingsRecordSchema.safeParse(item.surfaces);
   if (surfaces.success) {
     const picked = surfaces.data[surface];

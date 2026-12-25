@@ -14,7 +14,6 @@ const {
   // The handler's one document client, so its options and the session writes are visible.
   const send = vi.fn();
   const frozen = vi.fn();
-  const moveState = vi.fn<() => Promise<unknown>>(() => Promise.resolve(undefined));
   return {
     mockConverseStream: vi.fn(),
     mockResolveModelOverride: vi.fn(),
@@ -28,9 +27,7 @@ const {
     // M3's freeze (deployment-freeze.ts, tested on its own): not frozen unless a test says so. `mockFrozen` answers
     // true (the 503), false or undefined (none), or a refusal of its own (slice D's `workspace_required`).
     mockFrozen: frozen,
-    mockMoveState: moveState,
     mockCreateFreeze: vi.fn(() => ({
-      moveState,
       refusalOf: async (workspace: string | undefined) => {
         const answer: unknown = await frozen(workspace);
         if (answer === true) return 'moving';
@@ -129,13 +126,14 @@ describe('handler', () => {
     const { events } = await runOk();
 
     expect(events[1]).toMatchObject({ value: { model: 'global.anthropic.claude-opus-5', webSearch: false } });
-    expect(mockResolveModelOverride).toHaveBeenCalledWith(fakeDocClient, '', 'chat');
+    // (the run names no workspace: the deployment's picks)
+    expect(mockResolveModelOverride).toHaveBeenCalledWith(fakeDocClient, '', 'chat', undefined);
     expect(mockConverseStream).toHaveBeenCalledWith(expect.objectContaining({ modelId: 'global.anthropic.claude-opus-5', cache: true }));
   });
 
   it('reads the model check\'s verdicts through its one client and table, and is refused when none passes', async () => {
     await runOk();
-    expect(mockCheckVerdicts).toHaveBeenCalledWith(fakeDocClient, '');
+    expect(mockCheckVerdicts).toHaveBeenCalledWith(fakeDocClient, '', undefined);
     mockConverseStream.mockClear();
     mockCheckVerdicts.mockResolvedValueOnce(Object.fromEntries(
       [...ALLOWED_MODEL_IDS].map((model) => [model, false])));

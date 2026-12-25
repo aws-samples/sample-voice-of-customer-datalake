@@ -17,7 +17,9 @@ import {
   findWorkerFunction, FunctionPropertiesSchema, pinnedStatements, RetryConfigSchema, ScheduleSchema,
 } from '../test-support/worker-function';
 import { byCodeUnit } from '../utils/compare';
-import { ADOPTION_PARTITIONS, PROJECT_QUERY_ATTRIBUTES, PROJECT_QUERY_PARTITIONS } from './adoption-rollup-worker';
+import {
+  ADOPTION_PARTITIONS, AGENT_LISTING_PARTITIONS, AGENT_RUN_PARTITIONS, PROJECT_QUERY_ATTRIBUTES, PROJECT_QUERY_PARTITIONS,
+} from './adoption-rollup-worker';
 import { SYNTH_TIMEOUT_MS } from '../test-support/synth-app';
 
 let template: Template;
@@ -71,14 +73,17 @@ describe('the voc-adoption-rollup job', () => {
 
   it('reads by projected Query only and puts only the ADOPTION rows, one workspace id each', () => {
     expect(ADOPTION_PARTITIONS).toStrictEqual(['ADOPTION#ROLLUP', `WS#${ONE}#ADOPTION#ROLLUP`]);
+    // The deployment's agents and each workspace's own (8.00.00), one workspace id per pattern.
+    expect([AGENT_LISTING_PARTITIONS, AGENT_RUN_PARTITIONS])
+      .toStrictEqual([['AGENTS', `WS#${ONE}#AGENTS`], ['AGENT#*', `WS#${ONE}#AGENT#*`]]);
     const grants = dynamodbStatements().map(({ sid, actions, condition, resource }) => ({
       sid, actions, condition, target: target(resource) }));
     grants.sort((a, b) => byCodeUnit(`${a.target}${a.sid ?? ''}`, `${b.target}${b.sid ?? ''}`));
     expect(grants).toStrictEqual([
       { sid: 'QueryAgentListing', actions: ['dynamodb:Query'], target: 'Agents/gsi1-by-agents-listing',
-        condition: projected(['AGENTS'], ['pk', 'sk', 'gsi1pk', 'gsi1sk']) },
+        condition: projected(AGENT_LISTING_PARTITIONS, ['pk', 'sk', 'gsi1pk', 'gsi1sk']) },
       { sid: 'QueryAgentRuns', actions: ['dynamodb:Query'], target: 'Agents',
-        condition: projected(['AGENT#*'], ['pk', 'sk', 'started_at']) },
+        condition: projected(AGENT_RUN_PARTITIONS, ['pk', 'sk', 'started_at']) },
       // Its run's row (3h-M1 item 6, shared/scheduled_runs.py): a run row's put only.
       { sid: undefined, actions: ['dynamodb:PutItem'], target: 'Aggregates', condition: SCHEDULED_RUN_RECORD_CONDITION },
       { sid: undefined, actions: ['dynamodb:PutItem'], target: 'Aggregates',

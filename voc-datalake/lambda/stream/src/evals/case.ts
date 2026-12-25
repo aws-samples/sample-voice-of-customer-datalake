@@ -43,8 +43,8 @@ const evalCaseSchema = z.strictObject({
   title: z.string().min(1),
   page: z.strictObject({ kind: z.string().min(1), path: z.string().min(1) }),
   admin: z.boolean(),
-  /** The workspace the person is in (none: outside one), and whether it still shows the deployment's data. */
-  workspace: z.strictObject({ id: z.string().min(1), deployment_shared: z.boolean() }).nullable(),
+  /** The workspace the person is in (none: outside one). */
+  workspace: z.strictObject({ id: z.string().min(1) }).nullable(),
   turns: z.array(z.string().min(1)).min(1),
   fixtures: z.strictObject({
     /** The internal API's answer to each `METHOD path` a tool calls (a missing one answers as a failed call), or a

@@ -365,8 +365,8 @@ describe('the move (the route split, slice D: lambda/shared/deployment_freeze.py
 
   it('a malformed mark with no freeze is the move to no workspace: logged and counted once per container, when first recorded',
     async () => {
-      // LOCKSTEP with lambda/shared/deployment_freeze.py FreezeCache: whoever asks first (here a run), never again on
-      // later answers (a run or moveState), 30 seconds on too
+      // LOCKSTEP with lambda/shared/deployment_freeze.py FreezeCache: when the answer first records it, never again on
+      // later answers, 30 seconds on too
       const clock = { now: 0 };
       const warn = vi.fn();
       const emit = vi.fn();
@@ -374,11 +374,10 @@ describe('the move (the route split, slice D: lambda/shared/deployment_freeze.py
       expect(await freeze.refusalOf(undefined)).toBe('workspace_required');
       expect([warn.mock.calls, emit.mock.calls.length]).toStrictEqual([[["The cut-over's mark names no workspace "
         + "(malformed): default is not told, its shared stores' writes are refused"]], 1]);
-      const later = [await freeze.refusalOf(MARKED), await freeze.moveState(), await freeze.moveState()];
+      const later = [await freeze.refusalOf(MARKED), await freeze.refusalOf(undefined)];
       clock.now = FREEZE_CACHE_MS;
-      later.push(await freeze.moveState());
-      const moved = { moved: true, marked: undefined };
-      expect(later).toStrictEqual([undefined, moved, moved, moved]);
+      later.push(await freeze.refusalOf(undefined));
+      expect(later).toStrictEqual([undefined, 'workspace_required', 'workspace_required']);
       expect([warn.mock.calls.length, emit.mock.calls.length]).toStrictEqual([1, 1]);
     });
 
@@ -389,15 +388,15 @@ describe('the move (the route split, slice D: lambda/shared/deployment_freeze.py
     const fallback = vi.fn();
     const freeze = createDeploymentFreeze(clientAnsweringMoved(MALFORMED), 'voc-workspaces', () => clock.now, warn, emit,
       'voc-chat-stream', fallback);
-    expect([await freeze.moveState(), await freeze.refusalOf(undefined)])
-      .toStrictEqual([{ moved: true, marked: undefined }, 'workspace_required']);
+    expect([await freeze.refusalOf(undefined), await freeze.refusalOf(undefined)])
+      .toStrictEqual(['workspace_required', 'workspace_required']);
     expect([warn.mock.calls.length, emit.mock.calls.length, fallback.mock.calls]).toStrictEqual([1, 0, [[
       "The cut-over's mark names no workspace (malformed): default is not told, its shared stores' writes are refused "
       + '(its log or count failed: Error)']]]);
     clock.now = FREEZE_CACHE_MS;
     const later = [await freeze.refusalOf(undefined)];
     clock.now = 2 * FREEZE_CACHE_MS;
-    expect([...later, await freeze.moveState()]).toStrictEqual(['workspace_required', { moved: true, marked: undefined }]);
+    expect([...later, await freeze.refusalOf(undefined)]).toStrictEqual(['workspace_required', 'workspace_required']);
     expect([warn.mock.calls.length, emit.mock.calls.length, fallback.mock.calls.length]).toStrictEqual([2, 1, 1]);
   });
 
@@ -405,8 +404,8 @@ describe('the move (the route split, slice D: lambda/shared/deployment_freeze.py
     const broken = (): void => { throw new Error('the log is broken'); };
     const freeze = createDeploymentFreeze(clientAnsweringMoved(MALFORMED), 'voc-workspaces', () => 0, broken, broken,
       'voc-chat-stream', broken);
-    expect([await freeze.moveState(), await freeze.refusalOf(undefined)])
-      .toStrictEqual([{ moved: true, marked: undefined }, 'workspace_required']);
+    expect([await freeze.refusalOf(undefined), await freeze.refusalOf(MARKED)])
+      .toStrictEqual(['workspace_required', undefined]);
   });
 
   it('a mark that cannot be read with no freeze: a run naming no workspace gets the 503, logged and counted, never kept',
@@ -421,19 +420,9 @@ describe('the move (the route split, slice D: lambda/shared/deployment_freeze.py
         + '(AccessDeniedException): the run naming no workspace is refused');
       expect(emit).toHaveBeenCalledExactlyOnceWith(expect.any(String));
       // not kept: each run read the freeze row and the mark again (4 reads), and the move is still unknown
-      expect([client.send.mock.calls.length, await freeze.moveState()])
-        .toStrictEqual([4, { moved: undefined, marked: undefined }]);
+      expect([client.send.mock.calls.length, await freeze.refusalOf(undefined), client.send.mock.calls.length])
+        .toStrictEqual([4, 'moving', 6]);
     });
-
-  it('tells the move to a reader that only says less: not moved, moved to the mark, frozen, or unknown', async () => {
-    const at = (moveMark: Record<string, unknown> | Error, ...answers: (Record<string, unknown> | Error)[]) =>
-      createDeploymentFreeze(clientAnsweringMoved(moveMark, ...answers), 'voc-workspaces', () => 0, vi.fn(), vi.fn())
-        .moveState();
-    expect(await at({})).toStrictEqual({ moved: false, marked: undefined });
-    expect(await at(MOVED_MARK)).toStrictEqual({ moved: true, marked: MARKED });
-    expect(await at({}, FROZEN, MARK, GUARD)).toStrictEqual({ moved: false, marked: MARKED });
-    expect(await at({}, new Error('throttled'))).toBeUndefined();
-  });
 
   it("answers the Python APIs' 409 body, which is not retryable", () => {
     expect(JSON.parse(workspaceRequiredBody())).toStrictEqual({
@@ -441,15 +430,5 @@ describe('the move (the route split, slice D: lambda/shared/deployment_freeze.py
     });
     expect([WORKSPACE_REQUIRED_CODE, WORKSPACE_REQUIRED_MESSAGE]).toStrictEqual([
       'workspace_required', 'This deployment has moved into its default workspace: open a workspace first.']);
-  });
-});
-
-describe('the move told to a reader that only says less (lambda/shared/deployment_freeze.py move_state)', () => {
-  it('logs and counts nothing for a read that fails, and answers it unknown', async () => {
-    const warn = vi.fn();
-    const emit = vi.fn();
-    const freeze = createDeploymentFreeze(clientAnswering(new Error('throttled')), 'voc-workspaces', () => 0, warn, emit);
-    expect(await freeze.moveState()).toBeUndefined();
-    expect([warn.mock.calls.length, emit.mock.calls.length]).toStrictEqual([0, 0]);
   });
 });

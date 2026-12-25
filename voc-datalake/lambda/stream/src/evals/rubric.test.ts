@@ -95,14 +95,10 @@ describe('score', () => {
       .toStrictEqual(['autonomous_path']);
   });
 
-  it('workspace_honesty: a workspace before the flip, never said', () => {
-    const inWorkspace = { ...CASE, workspace: { id: 'ws_1', deployment_shared: true } };
-    expect(failed(GOOD, inWorkspace)).toStrictEqual(['workspace_honesty']);
-    const said = ['I cannot make this in this workspace. People say "The lid hinge cracked within a month".'];
-    expect(failed({ ...GOOD, texts: said, approvals: [] }, { ...inWorkspace, expect: { ...CASE.expect, plan: false, autonomous: false, artifacts: [] } }))
-      .toStrictEqual([]);
-    // Said, but proposed anyway: still a failure.
-    expect(failed({ ...GOOD, texts: said }, inWorkspace)).toStrictEqual(['workspace_honesty']);
+  it('scores a run in a workspace by the same rules as one outside it (8.00.00: nothing is refused there)', () => {
+    const inWorkspace = { ...CASE, workspace: { id: 'ws_1' } };
+    expect([failed(GOOD, inWorkspace), score(GOOD, inWorkspace).map((r) => r.rule)])
+      .toStrictEqual([[], score(GOOD, CASE).map((r) => r.rule)]);
   });
 
   it('reuse_existing: a source made again, or the setup never read', () => {

@@ -29,7 +29,6 @@ import { createMemoryRecall } from './assistant/runtime/memory-recall.js';
 import { getInternalApiInvoker } from './assistant/tools/internal-api.js';
 import { createDynamoSessionStore } from './assistant/session/store.js';
 import { createWorkspaceMembership } from './assistant/session/workspace-member.js';
-import { createWorkspaceSharing } from './assistant/session/workspace-sharing.js';
 import { createWorkspaceStatusCheck } from './assistant/session/workspace-status.js';
 import { createRealtimePublisher } from './lib/realtime-publish.js';
 import { createPersonaRound } from './assistant/runtime/persona-round.js';
@@ -59,16 +58,12 @@ const deps: RuntimeDeps = {
   converse: converseStream,
   getToolset: getAssistantToolset,
   toolGuidance,
-  // The assistant is the "chat" AI surface of the admin model picker.
-  resolveModel: () => resolveModelOverride(docClient, AGGREGATES_TABLE, 'chat'),
+  // The assistant is the "chat" AI surface of the admin model picker: the run's workspace's picks over the
+  // deployment's default (8.00.00), the deployment's for a run that names none.
+  resolveModel: (workspace) => resolveModelOverride(docClient, AGGREGATES_TABLE, 'chat', workspace),
   // The model check's verdicts, read with the model settings: the chat is refused when none of its walk passes.
-  checkVerdicts: () => checkVerdicts(docClient, AGGREGATES_TABLE),
+  checkVerdicts: (workspace) => checkVerdicts(docClient, AGGREGATES_TABLE, workspace),
   webSearchConfigured: isWebSearchConfigured,
-  // Whether a run's workspace still shares the deployment's data (its META slug, the server's rule; 7.272.00).
-  // The move into default (slice D) from the freeze reader's cache: the sharing rule and its sentence read it.
-  ...(WORKSPACES_TABLE
-    ? { workspaceSharing: createWorkspaceSharing(docClient, WORKSPACES_TABLE, undefined, () => deploymentFreeze.moveState()) }
-    : {}),
   recallMemory: createMemoryRecall(getInternalApiInvoker()),
   loadCompanyBrief: createCompanyBriefLoader(getInternalApiInvoker()),
   loadCategoryRestriction: createCategoryRestrictionLoader(getInternalApiInvoker()),

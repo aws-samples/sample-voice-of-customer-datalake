@@ -84,20 +84,6 @@ export interface AssistantRunContext {
    * workspace, and with no membership to ask (the named workspace's direct reads are refused then).
    */
   workspaceLive?: () => Promise<boolean>;
-  /**
-   * Whether the workspace the run acts in still shares the deployment's data (before the flip: every workspace but
-   * default; session/workspace-sharing.ts), read once at the run's start from the workspace's own `META`, the server's
-   * rule. True too when it cannot be told (the read failed, no reader, a workspace the caller may not enter): fail
-   * closed. Absent outside a workspace. A plan or a write the workspace refuses is refused before its card
-   * (plan/workspace-plan-rules.ts).
-   */
-  workspaceSharesDeployment?: boolean;
-  /**
-   * The sentence a shared write in that workspace is refused by, as the server gives it (session/workspace-sharing.ts
-   * `refusalSentence`: after the move into default it points to default or asks an administrator); present with
-   * {@link workspaceSharesDeployment} true, the sentence before the move when the workspace's own cannot be told.
-   */
-  workspaceSharedSentence?: string;
   /** The caller's way of working with AI (runtime/ai-writing.ts); absent = AI-driven (plan steps, tests). */
   aiWriting?: AiWritingPolicy;
   /**

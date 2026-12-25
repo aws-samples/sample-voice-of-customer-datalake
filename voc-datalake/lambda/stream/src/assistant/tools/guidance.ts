@@ -65,8 +65,7 @@ const PLAN_GUIDANCE = [
     + 'the title of the step it shapes, which the plan card shows (e.g. "Add the iOS app (assumed not connected yet)"), and '
     + 'still propose the whole plan in the same answer. Ask instead only when the plan cannot be written without the '
     + 'fact, such as an id the user did not give and no lookup returned (never guess one). A refusal that names the '
-    + 'workspace (its data shared across the deployment, or no agent run there) is not a failed lookup: say what cannot '
-    + 'happen there, in its words.',
+    + 'workspace is not a failed lookup: say what cannot happen there, in its words.',
   '- Import, analyse and build in ONE plan, one approval (e.g. "import <company>\u2019s reviews, find the top issue and make '
     + 'a project with personas, a PR/FAQ and a prototype for it"): a create_app_connector step for each app or review page, '
     + 'producing source_platform; then for each kind of source (app_reviews_ios, app_reviews_android, web_reviews) ONE '

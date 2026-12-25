@@ -22,7 +22,7 @@ import { PII_REDACTION_ENV, piiDetectionStatement } from '../utils/pii-redaction
 import { appVersion } from '../utils/connector-version';
 import {
   grantFreezeRefusalReads, grantRequestWorkspace, grantWorkspaceMembershipWithFreezeRead, grantWorkspaceResolution,
-  grantWorkspaceSharingReads,
+  grantWorkspaceRoleAndStatusReads,
 } from '../utils/workspace-resolution-grants';
 import type { ApiStackContext } from './api-context';
 import { WORKSPACE_ID_PATTERN, WORKSPACE_MEMORY_IMPORTS_PREFIX, WORKSPACE_PROTOTYPE_OBJECTS } from './core-buckets';
@@ -547,11 +547,10 @@ export function createAssistantLambdas(
   // their MEMBER# row and the workspace's META, no platform-admin entry, so only these reads; the code builds every
   // key from the verified sub and that workspace). Since 7.25.00 each session write inside a workspace first reads
   // its META's status again (session/workspace-status.ts: a deleting workspace gets no row). Held to the role and
-  // the status, and since 7.272.00 a statement of its own for the META's slug (session/workspace-sharing.ts: whether
-  // the workspace still shares the deployment's data, the server's rule, read once per run in a workspace). Never a
-  // name or a member's email.
+  // the status. Never a name, a slug or a member's email (8.00.00: no workspace shares the deployment's data, so its
+  // slug is never read).
   if (chatStreamLambda.role === undefined) throw new Error('The chat stream Lambda has no role');
-  const streamWorkspaceEnv = grantWorkspaceSharingReads(ctx.props.workspacesTable, chatStreamLambda.role);
+  const streamWorkspaceEnv = grantWorkspaceRoleAndStatusReads(ctx.props.workspacesTable, chatStreamLambda.role);
   for (const [name, value] of Object.entries(streamWorkspaceEnv)) chatStreamLambda.addEnvironment(name, value);
   // And M3's freeze row, the cut-over's mark and the default slug's guard (M3-2,
   // lambda/stream/src/assistant/runtime/deployment-freeze.ts): a run outside a workspace is refused while the freeze

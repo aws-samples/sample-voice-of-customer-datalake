@@ -21,8 +21,9 @@
  *         decision and a validation down to those (lambda/shared/adoption_rollup.py);
  *       - voc-conversations: its `gsi1-by-kind-updated-at` index, `assistant` only, `dynamodb:Select` `COUNT`: the role
  *         can count conversations and read none (no title, no message, no person);
- *       - voc-agents: the listing index's `AGENTS` partition (keys) and each agent's partition (`AGENT#*`: keys and a
- *         run's `started_at`);
+ *       - voc-agents: the listing index's `AGENTS` and `WS#<one id>#AGENTS` partitions (keys) and each agent's
+ *         partition (`AGENT#*`, `WS#<one id>#AGENT#*`: keys and a run's `started_at`): since 8.00.00 a workspace's
+ *         view counts its own agents' runs, in its own keys (jobs/adoption_rollup/handler.py `_agent_run_starts`);
  *   - voc-aggregates: PutItem only, held by `dynamodb:LeadingKeys` to `ADOPTION#ROLLUP` and `WS#<one id>#ADOPTION#ROLLUP`
  *     (no read, no update, no delete: a rerun overwrites the whole item);
  *   - no access to voc-feedback, no Bedrock: the job reads no feedback and calls no model;
@@ -55,6 +56,11 @@ export const PROJECT_QUERY_ATTRIBUTES = ['pk', 'sk', 'deleted_at', 'document_typ
   'origin', 'edit_kind', 'imported_from', 'copied_from', 'synthetic', 'decision', 'validation', 'results'];
 /** The agents listing index (lambda/shared/indexes.py `AGENTS_LISTING_INDEX`, core-stack.ts). */
 const AGENTS_LISTING_INDEX = 'gsi1-by-agents-listing';
+/** The agents listing partitions it Queries (shared/agents_store.py `AGENTS_GSI_PK`, shared/ws_repo.py
+ *  `agents_index_pk`), one workspace id per pattern. */
+export const AGENT_LISTING_PARTITIONS = ['AGENTS', `WS#${WORKSPACE_ID_PATTERN}#AGENTS`];
+/** The agent partitions whose runs it Queries (`AGENT#{id}`, `WS#{ws}#AGENT#{id}`), one workspace id per pattern. */
+export const AGENT_RUN_PARTITIONS = ['AGENT#*', `WS#${WORKSPACE_ID_PATTERN}#AGENT#*`];
 /** The partition of voc-workspaces that lists every workspace (lambda/shared/platform_workspaces.py `LISTING_PK`). */
 const WORKSPACE_LISTING_PK = 'WORKSPACES';
 
@@ -107,9 +113,11 @@ function grantRollupReads(role: iam.Role, props: AdoptionRollupWorkerProps): voi
       StringEquals: { 'dynamodb:Select': 'COUNT' },
     },
   }));
+  // The deployment's agents and each workspace's own (8.00.00), one workspace id per pattern.
   role.addToPolicy(projectedQuery('QueryAgentListing', `${agentsTable.tableArn}/index/${AGENTS_LISTING_INDEX}`,
-    ['AGENTS'], ['pk', 'sk', 'gsi1pk', 'gsi1sk']));
-  role.addToPolicy(projectedQuery('QueryAgentRuns', agentsTable.tableArn, ['AGENT#*'], ['pk', 'sk', 'started_at']));
+    AGENT_LISTING_PARTITIONS, ['pk', 'sk', 'gsi1pk', 'gsi1sk']));
+  role.addToPolicy(projectedQuery('QueryAgentRuns', agentsTable.tableArn, AGENT_RUN_PARTITIONS,
+    ['pk', 'sk', 'started_at']));
 }
 
 export function createAdoptionRollupWorker(scope: Construct, id: string, props: AdoptionRollupWorkerProps): lambda.Function {

@@ -8,7 +8,7 @@
  *     one-source-ios, not in in-a-workspace, as that case lists no approved-plan result (it expects no card) and the
  *     harness then approved the plan with {}, where the backend always returns the plan's id. An approved plan now
  *     answers with an id when its case lists none. Pinned on setup-exists, which also lists none and keeps its card
- *     (in-a-workspace's card goes once the refusal before the card lands, voc-mp-e's).
+ *     (since 8.00.00 in-a-workspace keeps its card too: a workspace refuses no plan).
  */
 import { describe, expect, it } from 'vitest';
 import { bedrockEvents, streamOf } from '../assistant/runtime/__fixtures__/fakes.js';

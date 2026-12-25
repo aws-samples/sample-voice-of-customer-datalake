@@ -10,7 +10,6 @@
  * @module plan-step/deployment-shared
  */
 import { WORKSPACE_NOT_FOUND, type WorkspaceMembership } from '../assistant/session/workspace-member.js';
-import type { WorkspaceSharing } from '../assistant/session/workspace-sharing.js';
 import { verifyReadScope } from '../assistant/tools/read-scope.js';
 import type { CallerClaims } from '../assistant/types.js';
 
@@ -18,11 +17,9 @@ import type { CallerClaims } from '../assistant/types.js';
  *  a new flow). The writes that change one already there (update, enable, run, cancel) are not creates. */
 export const DEPLOYMENT_AUTOMATION_CREATES: ReadonlySet<string> = new Set(['create_agent', 'create_workflow', 'duplicate_workflow']);
 
-/** What the check needs: the approver's membership (slice 1's check). `sharing` is unread, kept only until
- *  plan-step/handler.ts and plan-step/deps.ts stop passing it. */
+/** What the check needs: the approver's membership (slice 1's check). */
 export interface SharedRefusalDeps {
   readonly membership?: WorkspaceMembership;
-  readonly sharing?: WorkspaceSharing;
 }
 
 /**
