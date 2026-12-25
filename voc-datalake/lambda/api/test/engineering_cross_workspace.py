@@ -318,6 +318,18 @@ def _seed_deployment_settings(agents: Any) -> None:
 DEPLOYMENT: Final = PLACES['deployment']
 
 
+def _seed_kiro_key(agents: Any, place: Place) -> None:
+    """A workspace's own Kiro key's state (8.00.00, W5b: in its own ``WS#{ws}#SETTINGS#engineering``, through the
+    key's own view, shared/engineering_settings_view.py), stored by its admin (naming its word)."""
+    from shared import engineering_kiro_key as kiro_key
+    from shared.engineering_settings_view import settings_view
+
+    with _in(place):
+        view = settings_view(agents)
+        view.put_item(Item={'pk': view.partition, 'sk': kiro_key.KEY_SK, 'set': True, 'last4': 'ws42',
+                            'stored_at': place.time, 'stored_by': f'{place.word} admin'})
+
+
 def _seed_ways_of_working(aggregates: Any) -> None:
     """Each place's admin works AI-driven (a person's own row, the same in every place: a docs publish pushes only
     for them)."""
@@ -471,6 +483,8 @@ def engineering_world(lambda_context: Any) -> Generator[World]:
         for side in _SEEDED:
             with _in(PLACES[side]):
                 _seed(PLACES[side], store)
+        for side in ('A', 'B'):
+            _seed_kiro_key(agents, PLACES[side])
         _seed_deployment_settings(agents)
         _seed_ways_of_working(aggregates)
         yield _engineering_world_of(_caller(agents_handler, lambda_context),
@@ -634,12 +648,13 @@ _RUN_CASES: Final[dict[tuple[str, str], RouteCase]] = {
         literals={'resume': 'a restart mode', 'same': 'a restart base'}),
 }
 
-#: The deployment's scope-free engineering settings (``SETTINGS#engineering``, no workspace in the key): the Kiro API
-#: key (its state row and its one SSM parameter), the Fable switch and the roles' model choices. Inside A the routes
-#: read and write the deployment's own rows, its admin's name and the key's last four shown in A.
+#: The deployment's scope-free engineering settings (``SETTINGS#engineering``, no workspace in the key): the Fable switch
+#: and the roles' model choices (the Kiro API key is each scope's own since W5b: its state row, lock, audit and SSM
+#: parameter, shared/engineering_kiro_key.py). Inside A the routes read and write the deployment's own rows, its
+#: admin's name shown in A.
 _DEPLOYMENT_SETTINGS_LEAK: Final = (
     "the engineering settings the {what} routes read and write are the deployment's (SETTINGS#engineering, no "
-    "workspace in the key; shared/engineering_kiro_key.py SETTINGS_PK, engineering/settings.py ROLE_MODELS_KEY): "
+    "workspace in the key; engineering/judgement_fable.py SETTING_SK, engineering/settings.py ROLE_MODELS_KEY): "
     "inside A they answer and change the deployment's")
 _KIRO: Final = 'agents_engineering_kiro_routes.py'
 _FABLE: Final = 'agents_engineering_judgement_routes.py'
@@ -782,9 +797,6 @@ ENGINEERING_WORLDS: Final[dict[str, Callable[[Any], Any]]] = dict.fromkeys(
 KNOWN_LEAKS: Final[dict[tuple[str, str], str]] = {
     (_HANDLER, 'GET /agents/engineering/issues-source'): _ISSUES_LEAK,
     (_HANDLER, 'PUT /agents/engineering/connections/<connection_id>/issues'): _ISSUES_LEAK,
-    **dict.fromkeys(((_KIRO, 'GET /agents/engineering/kiro'), (_KIRO, 'PUT /agents/engineering/kiro-key'),
-                     (_KIRO, 'DELETE /agents/engineering/kiro-key'), (_KIRO, 'POST /agents/engineering/kiro/refresh')),
-                    _DEPLOYMENT_SETTINGS_LEAK.format(what='Kiro key')),
     **dict.fromkeys(((_FABLE, 'GET /agents/engineering/judgement-fable'),
                      (_FABLE, 'PUT /agents/engineering/judgement-fable')),
                     _DEPLOYMENT_SETTINGS_LEAK.format(what='Fable switch')),

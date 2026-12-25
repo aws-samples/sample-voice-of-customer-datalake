@@ -8,6 +8,7 @@ import re
 from typing import Final
 
 from engineering.runtime.harness.effort import CLAUDE_EFFORT
+from shared.workspace_ids import WORKSPACE_ID_TEXT
 
 #: The one kiro-cli the images install (templates/orchestration/images/common/install-kiro.sh, at its published
 #: sha256), and the version the harness accepts (``kiro.check``; the launch's argv names it: runtime/harness_switch.py).
@@ -19,10 +20,12 @@ from engineering.runtime.harness.effort import CLAUDE_EFFORT
 #: transcript names the model that answered each turn. Not yet run with a key: the first live session and listing on
 #: b- are its check (the credit meter's v3 ``turn_completion`` was last checked live on 3.5.0, kiro.py).
 KIRO_CLI_VERSION: Final = '3.12.0'
-#: The deployment's key parameter: ``/voc/engineering-kiro/api-key``, or ``/<prefix>-voc/…`` on a prefixed one (7.58.00:
-#: beside the connections' ``/voc/engineering/``, outside every grant on it; lib/stacks/engineering-kiro.ts). The old
-#: ``/voc/engineering/_kiro/api-key`` is refused: the launch says no key parameter is named.
-KEY_PARAMETER_RE: Final = re.compile(r'/(?:[a-z0-9][a-z0-9-]{0,40}-)?voc/engineering-kiro/api-key\Z')
+#: The key parameter: ``/voc/engineering-kiro/api-key``, or ``/<prefix>-voc/…`` on a prefixed one (7.58.00: beside the
+#: connections' ``/voc/engineering/``, outside every grant on it; lib/stacks/engineering-kiro.ts); since 8.00.00 a
+#: workspace's own, ``/voc/engineering-kiro/ws/<workspace id>/api-key`` (shared/engineering_parameters.py
+#: ``scoped_name``). The old ``/voc/engineering/_kiro/api-key`` is refused: the launch says no key parameter is named.
+KEY_PARAMETER_RE: Final = re.compile(
+    rf'/(?:[a-z0-9][a-z0-9-]{{0,40}}-)?voc/engineering-kiro/(?:ws/{WORKSPACE_ID_TEXT}/)?api-key\Z')
 #: A Claude model's Bedrock id (``global.anthropic.claude-sonnet-5-5``, ``…claude-haiku-4-5-20251001-v1:0``): its family,
 #: its major and its minor version.
 CLAUDE_MODEL_RE: Final = re.compile(

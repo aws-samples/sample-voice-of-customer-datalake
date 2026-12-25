@@ -32,8 +32,8 @@ from engineering.runtime.harness.retention_record import FABLE_PRICE_PARAMETER_E
 from engineering.runtime.harness_switch import (
     FABLE_RETENTION_ENV,
     HARNESS_ENV,
-    KEY_PARAMETER_ENV,
     MODEL_PRICES_ENV,
+    key_parameter,
     kiro_roles,
     native_models,
     retention_held,
@@ -110,7 +110,7 @@ def settings_from_environment(card_models: Mapping[str, str], region: str,
         region=region,
         max_sessions=int(raw_sessions) if raw_sessions.isdigit() else DEFAULT_MAX_SESSIONS,
         card_models=dict(card_models), kiro_roles=_kiro_roles(env.get(HARNESS_ENV)),
-        kiro_key_parameter=env.get(KEY_PARAMETER_ENV, ''), kiro_version=KIRO_CLI_VERSION,
+        kiro_key_parameter=key_parameter(env), kiro_version=KIRO_CLI_VERSION,   # (the request's scope's key, 8.00.00)
         model_choices=dict(model_choices or {}), judgement_choices=judgement_choices, judgement_kiro=judgement_kiro,
         native_models=enabled_native_models(env),
         fable_retention=env.get(FABLE_RETENTION_ENV, ''), retention_held=_retention_held(env),

@@ -2427,7 +2427,7 @@ def list_kiro_models(event: Mapping[str, Any]) -> dict[str, Any]:
     Kiro, a key parameter), then handed on to the runtime's ``kiro_models``, asynchronously. ``{status: 'started'}``;
     ``RuntimeRefused`` in words a person can act on. It never reads the key."""
     state = kiro_models_run.State.from_event(event, _kiro_roles())
-    if not KEY_PARAMETER_RE.fullmatch(os.environ.get(harness_switch.KEY_PARAMETER_ENV, '')):
+    if not KEY_PARAMETER_RE.fullmatch(harness_switch.key_parameter(os.environ)):
         raise RuntimeRefused('this deployment names no Kiro key parameter')
     _hand_on_runtime(state.to_event())
     logger.info('engineering start: a Kiro models listing handed on', extra={'listing': state.id})
@@ -2462,7 +2462,7 @@ def kiro_models_action(event: Mapping[str, Any]) -> dict[str, Any]:
     again while it runs; its VM always ended on every other way out."""
     state = kiro_models_run.State.from_event(event, _kiro_roles())
     supervisor = _supervisor()
-    parameter = os.environ.get(harness_switch.KEY_PARAMETER_ENV, '')
+    parameter = harness_switch.key_parameter(os.environ)   # (the listing's scope's key: its event's, scoped_request)
     argv = (*HARNESS_ENTRY[:-1], 'kiro-models', '--kiro-version', KIRO_CLI_VERSION, '--kiro-key-parameter', parameter)
 
     def kiro_session(at: kiro_models_run.State) -> Any:
