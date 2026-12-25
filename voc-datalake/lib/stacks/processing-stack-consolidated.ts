@@ -344,8 +344,8 @@ export class VocProcessingStack extends VocStack {
     // grant (the `jobs` managed policy) and the host only; nothing else on the only customer-data delete role changes (D5).
     grantRealtimePublish(props.realtime, 'jobs', [retentionWorker]);
 
-    // 3g3-c part 3: the scope's workspace's export and delete reach its engineering data, only with -c engineeringWorkspace;
-    // before the cut-over, the delete alone M4's discard's (-c discardWorkspace).
+    // 3g3-c part 3, 8.00.00: every workspace's export and delete reach its engineering data, with the agents; the delete
+    // is also told M4's discard id (-c discardWorkspace).
     const engineering = engineeringReachOf(this, props.engineeringTable, props.engineeringWorkspaceBucket, this.deploymentPrefix);
 
     // ============================================

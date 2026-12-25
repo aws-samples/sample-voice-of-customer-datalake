@@ -29,7 +29,7 @@ import * as scheduler from 'aws-cdk-lib/aws-scheduler';
 import type { Construct } from 'constructs';
 
 import { acknowledgeNag, resourceFinding } from '../utils/nag-ack';
-import { engineeringKeysOf } from './core-buckets';
+import { engineeringKeysOf, engineeringObjectArns } from './core-buckets';
 
 /** The CDK context key of the weekly schedule (`weekly`, the default, or `off`; anything else fails the synth). */
 const CROSS_RUN_CONTEXT_KEY = 'engineeringCrossRunLearn';
@@ -58,24 +58,25 @@ export interface CrossRunProps {
 /** The runtime role's grants for the pass (see the module's doc). */
 function grantPass(props: CrossRunProps): void {
   const { runtimeRole: role, workspaceBucket: bucket } = props;
-  const keys = engineeringKeysOf(role);
+  // Under each scope a grant names (core-buckets.ts `engineeringGrantScopesOf`).
   // The transcripts' index (lambda/engineering/runtime/manifest.py index_key), which the pass lists by prefix.
   role.addToPrincipalPolicy(new iam.PolicyStatement({
     sid: 'CrossRunListsIndex', actions: ['s3:ListBucket'], resources: [bucket.bucketArn],
-    conditions: { StringLike: { 's3:prefix': [keys.transcriptsIndex] } },
+    conditions: { StringLike: { 's3:prefix': engineeringKeysOf(role, (keys) => keys.transcriptsIndex) } },
   }));
   // A run's manifests (runtime/manifest.py manifest_key; acknowledged with the run's end's grant on them,
   // engineering-runtime-grants.ts).
   role.addToPrincipalPolicy(new iam.PolicyStatement({
-    sid: 'CrossRunReadsManifests', actions: ['s3:GetObject'], resources: [bucket.arnForObjects(keys.manifests)],
+    sid: 'CrossRunReadsManifests', actions: ['s3:GetObject'],
+    resources: engineeringObjectArns(role, bucket, (keys) => keys.manifests),
   }));
   // The flows' weekly records (learning/cross_run.py record_key).
-  const records = bucket.arnForObjects(keys.learn);
-  role.addToPrincipalPolicy(new iam.PolicyStatement({ sid: 'CrossRunRecords', actions: ['s3:PutObject'], resources: [records] }));
+  const records = engineeringObjectArns(role, bucket, (keys) => keys.learn);
+  role.addToPrincipalPolicy(new iam.PolicyStatement({ sid: 'CrossRunRecords', actions: ['s3:PutObject'], resources: records }));
   acknowledgeNag(role, [{
     id: 'AwsSolutions-IAM5',
     reason: 'The flows\' weekly cross-run Learn records (one per flow and ISO week, known only at run time), create-only',
-    findings: [resourceFinding(records)],
+    findings: records.map(resourceFinding),
   }]);
   role.addToPrincipalPolicy(new iam.PolicyStatement({
     sid: 'CrossRunRows', actions: ['dynamodb:GetItem', 'dynamodb:PutItem', 'dynamodb:UpdateItem'],

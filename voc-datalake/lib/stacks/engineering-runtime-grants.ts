@@ -14,13 +14,21 @@ import type * as kms from 'aws-cdk-lib/aws-kms';
 import type * as s3 from 'aws-cdk-lib/aws-s3';
 import type { Construct } from 'constructs';
 
-import { ENGINEERING_PLAN_REVIEW_KEYS, engineeringKeysOf } from './core-buckets';
+import {
+  ENGINEERING_PLAN_REVIEW_KEYS, type EngineeringKeys, engineeringKeysOf, engineeringObjectArns,
+} from './core-buckets';
 import { engineeringAgentsEnabled } from './engineering-broker';
 import { modelPrices } from './engineering-agentcore';
 import { engineeringHarness } from './engineering-kiro';
 import { AGENT_ONLY_MODEL_IDS, DEFAULT_PRICED_AGENT_MODEL_IDS } from '../utils/model-allowlist';
 import { CACHE_READY_KEYS } from './engineering-cache';
 import { acknowledgeNag, resourceFinding } from '../utils/nag-ack';
+
+/** A `dynamodb:LeadingKeys` condition held to `pick`'s partitions under each scope a grant names (core-buckets.ts
+ *  `engineeringGrantScopesOf`: `default` and any one workspace id). */
+function inEngineeringPartitions(role: iam.IRole, pick: (keys: EngineeringKeys) => string) {
+  return { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': engineeringKeysOf(role, pick) } };
+}
 
 /**
  * The spend ledger's rows (engineering/spend.py): the session store ADDs to them in the same transaction as each
@@ -34,7 +42,7 @@ function grantSpendLedger(role: iam.IRole, table: dynamodb.ITable): void {
     sid: 'SpendLedger',
     actions: ['dynamodb:UpdateItem'],
     resources: [table.tableArn],
-    conditions: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [engineeringKeysOf(role).spendPartitions] } },
+    conditions: inEngineeringPartitions(role, (keys) => keys.spendPartitions),
   }));
 }
 
@@ -95,12 +103,11 @@ function hardCapDenyStatement(agentsTable: dynamodb.ITable): iam.PolicyStatement
 export function grantBudgetWork(role: iam.IRole, engineeringTable: dynamodb.ITable, agentsTable: dynamodb.ITable): void {
   // A flow's month total, read by GetItem for its budget's alerts and the hard cap (spend.py flow_month_usd); never a
   // Query of a month.
-  const keys = engineeringKeysOf(role);
   role.addToPrincipalPolicy(new iam.PolicyStatement({
     sid: 'SpendTotals',
     actions: ['dynamodb:GetItem'],
     resources: [engineeringTable.tableArn],
-    conditions: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [keys.spendPartitions] } },
+    conditions: inEngineeringPartitions(role, (keys) => keys.spendPartitions),
   }));
   // The budget alerts' claims and their close (spend.py claim_alert, alert_sent), in a partition of their own: the
   // delivery role has no grant on it, and the bus's table-wide roles an explicit Deny (engineering-bus.ts
@@ -110,7 +117,7 @@ export function grantBudgetWork(role: iam.IRole, engineeringTable: dynamodb.ITab
     // (GetItem: a refused claim reads back the row it found, ReturnValuesOnConditionCheckFailure)
     actions: ['dynamodb:GetItem', 'dynamodb:UpdateItem'],
     resources: [engineeringTable.tableArn],
-    conditions: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [keys.budgetAlertPartitions] } },
+    conditions: inEngineeringPartitions(role, (keys) => keys.budgetAlertPartitions),
   }));
   // The administrators' hard cap (engineering/settings.py): its one row in voc-agents, read at a budgeted start;
   // the Agents API writes it. GetItem of that partition only.
@@ -273,17 +280,18 @@ export function grantKiroListingReads(role: iam.IRole, agentsTable: dynamodb.ITa
  * its run's keys, and writes none.
  */
 function grantChildRuns(role: iam.IRole, table: dynamodb.ITable, workspaceBucket: s3.IBucket): void {
-  const keys = engineeringKeysOf(role);
   role.addToPrincipalPolicy(new iam.PolicyStatement({
     sid: 'RunsListRows', actions: ['dynamodb:GetItem', 'dynamodb:UpdateItem'], resources: [table.tableArn],
-    conditions: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [keys.runlistPartitions] } },
+    conditions: inEngineeringPartitions(role, (keys) => keys.runlistPartitions),
   }));
-  const granted = ([['RestartReadsPatches', 's3:GetObject', keys.patches],
+  const picks: readonly (readonly [string, string, (keys: EngineeringKeys) => string])[] = [
+    ['RestartReadsPatches', 's3:GetObject', (keys) => keys.patches],
     // 7.53.00: a Kiro agent's saved session, copied beside its seed (the child's agent session/loads it).
-    ['RestartReadsKiroSessions', 's3:GetObject', keys.kiroSessions],
-    ['WriteRestartSeeds', 's3:PutObject', keys.seeds]] as const).map(([sid, action, pattern]) => {
-    const objects = workspaceBucket.arnForObjects(pattern);
-    role.addToPrincipalPolicy(new iam.PolicyStatement({ sid, actions: [action], resources: [objects] }));
+    ['RestartReadsKiroSessions', 's3:GetObject', (keys) => keys.kiroSessions],
+    ['WriteRestartSeeds', 's3:PutObject', (keys) => keys.seeds]];
+  const granted = picks.flatMap(([sid, action, pick]) => {
+    const objects = engineeringObjectArns(role, workspaceBucket, pick);
+    role.addToPrincipalPolicy(new iam.PolicyStatement({ sid, actions: [action], resources: objects }));
     return objects;
   });
   acknowledgeNag(role, [{
@@ -351,15 +359,15 @@ function grantTenetsEnd(role: iam.IRole, workspaceBucket: s3.IBucket, engineerin
     reason: 'Read-only on the understanders\' tenets objects of every run: a run\'s end reads only the key its understander task recorded',
     findings: [resourceFinding(records)],
   }]);
-  const { repoPartitions } = engineeringKeysOf(role);
+  const repoPartitions = engineeringKeysOf(role, (keys) => keys.repoPartitions);
   role.addToPrincipalPolicy(new iam.PolicyStatement({
     sid: 'TenetsReads', actions: ['dynamodb:GetItem'], resources: [engineeringTable.tableArn],
-    conditions: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [repoPartitions] } },
+    conditions: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': repoPartitions } },
   }));
   role.addToPrincipalPolicy(new iam.PolicyStatement({
     sid: 'TenetsDrafts', actions: ['dynamodb:PutItem', 'dynamodb:UpdateItem'], resources: [engineeringTable.tableArn],
     conditions: {
-      'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [repoPartitions] },
+      'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': repoPartitions },
       'ForAllValues:StringEquals': { 'dynamodb:Attributes': TENETS_DRAFT_ATTRIBUTES },
     },
   }));
@@ -390,22 +398,21 @@ export const PACK_DRAFT_UPDATES = ['pk', 'sk', 'versions', 'drafted', 'failed'];
  * (GetItem on the same partitions).
  */
 function grantPackDrafts(role: iam.IRole, workspaceBucket: s3.IBucket, engineeringTable: dynamodb.ITable): void {
-  const keys = engineeringKeysOf(role);
   // The mappers' notes of a run (7.114.00, lambda/engineering/runtime/understand_end.py): `<shard>.jsonl` under a
   // mapper's package (workspace/layout.py agent_shard_key; the hunters' finding shards share the layout, read by no
   // end step); a knowledge pack version's objects (workspace/layout.py knowledge_key).
-  const notes = workspaceBucket.arnForObjects(keys.findings);
-  const versions = workspaceBucket.arnForObjects(keys.packVersions);
-  role.addToPrincipalPolicy(new iam.PolicyStatement({ sid: 'PackNotes', actions: ['s3:GetObject'], resources: [notes] }));
+  const notes = engineeringObjectArns(role, workspaceBucket, (keys) => keys.findings);
+  const versions = engineeringObjectArns(role, workspaceBucket, (keys) => keys.packVersions);
+  role.addToPrincipalPolicy(new iam.PolicyStatement({ sid: 'PackNotes', actions: ['s3:GetObject'], resources: notes }));
   role.addToPrincipalPolicy(new iam.PolicyStatement({
-    sid: 'PackVersionObjects', actions: ['s3:GetObject', 's3:PutObject'], resources: [versions],
+    sid: 'PackVersionObjects', actions: ['s3:GetObject', 's3:PutObject'], resources: versions,
   }));
   acknowledgeNag(role, [{
     id: 'AwsSolutions-IAM5',
     reason: 'The mappers\' notes objects of every run (read only: a run\'s end reads only the keys its mapper tasks recorded) and the knowledge packs\' version objects (read, and create-only writes of a draft\'s): known only at run time',
-    findings: [notes, versions].map(resourceFinding),
+    findings: [...notes, ...versions].map(resourceFinding),
   }]);
-  const partitions = { 'dynamodb:LeadingKeys': [keys.repoPartitions] };
+  const partitions = { 'dynamodb:LeadingKeys': engineeringKeysOf(role, (keys) => keys.repoPartitions) };
   role.addToPrincipalPolicy(new iam.PolicyStatement({
     sid: 'PackDraftRows', actions: ['dynamodb:PutItem'], resources: [engineeringTable.tableArn],
     conditions: {
@@ -429,15 +436,16 @@ function grantPackDrafts(role: iam.IRole, workspaceBucket: s3.IBucket, engineeri
  * (lambda/engineering/runtime/manifest.py) are written here.
  */
 function grantTranscripts(role: iam.IRole, workspaceBucket: s3.IBucket): void {
-  const keys = engineeringKeysOf(role);
-  const transcripts = workspaceBucket.arnForObjects(keys.transcripts);
-  const written = [keys.manifests, keys.transcriptsIndex].map((pattern) => workspaceBucket.arnForObjects(pattern));
+  const transcriptKeys = engineeringKeysOf(role, (keys) => keys.transcripts);
+  const transcripts = transcriptKeys.map((pattern) => workspaceBucket.arnForObjects(pattern));
+  const written = [(keys: EngineeringKeys) => keys.manifests, (keys: EngineeringKeys) => keys.transcriptsIndex]
+    .flatMap((pick) => engineeringObjectArns(role, workspaceBucket, pick));
   role.addToPrincipalPolicy(new iam.PolicyStatement({
-    sid: 'LearnReadsTranscripts', actions: ['s3:GetObject'], resources: [transcripts],
+    sid: 'LearnReadsTranscripts', actions: ['s3:GetObject'], resources: transcripts,
   }));
   role.addToPrincipalPolicy(new iam.PolicyStatement({
     sid: 'LearnListsTranscripts', actions: ['s3:ListBucket'], resources: [workspaceBucket.bucketArn],
-    conditions: { StringLike: { 's3:prefix': [keys.transcripts] } },
+    conditions: { StringLike: { 's3:prefix': transcriptKeys } },
   }));
   role.addToPrincipalPolicy(new iam.PolicyStatement({
     sid: 'WriteRunManifests', actions: ['s3:PutObject'], resources: written,
@@ -445,7 +453,7 @@ function grantTranscripts(role: iam.IRole, workspaceBucket: s3.IBucket): void {
   acknowledgeNag(role, [{
     id: 'AwsSolutions-IAM5',
     reason: 'The agents\' transcript objects (read only, one per run, agent, commit and attempt, known only at run time) and each run\'s manifest and index entry (create-only): no other run object',
-    findings: [transcripts, ...written].map(resourceFinding),
+    findings: [...transcripts, ...written].map(resourceFinding),
   }]);
 }
 

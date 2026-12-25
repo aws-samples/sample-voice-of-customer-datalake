@@ -12,6 +12,11 @@ import { SYNTH_TIMEOUT_MS } from '../test-support/synth-app';
 import { byCodeUnit } from '../utils/compare';
 import { benchmarkCaseIds } from './engineering-benchmark-cases';
 import { PACK_DRAFT_ATTRIBUTES, PACK_DRAFT_UPDATES, TENETS_DRAFT_ATTRIBUTES } from './engineering-runtime-grants';
+import { ONE_WORKSPACE } from '../test-support/iam-conditions';
+
+/** The repositories' partitions in every scope a grant names (8.00.00: `default` and one workspace id's exact shape;
+ *  never the agent memory's `WS#<ws>#AMEM#REPO#…`, core-buckets.test.ts). */
+const REPO_PARTITIONS = ['WS#default#REPO#*', `WS#${ONE_WORKSPACE}#REPO#*`];
 
 const StatementsSchema = z.array(z.looseObject({
   Sid: z.string().optional(),
@@ -152,7 +157,8 @@ describe('with -c engineeringAgents=true', { timeout: SYNTH_TIMEOUT_MS }, () => 
       Condition: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['WS#*#RUN#*'] } } })]);
     // Its writes stay in the runs' partitions, the registry and the runs list (7.51.00); its other reads are a flow's
     // month and the hard cap.
-    expect(start).toMatch(/"WS#\*#RUN#\*","WS#\*#RUNS","WS#default#RUNLIST#20\?\?-\?\?"/);
+    // (8.00.00: the runs list's months under `default` and one workspace id's exact shape)
+    expect(start).toContain(`"WS#*#RUN#*","WS#*#RUNS","WS#default#RUNLIST#20??-??","WS#${ONE_WORKSPACE}#RUNLIST#20??-??"`);
     // The agent roles trust only the two launchers, never the start function.
     expect(policyText(on.template, 'EngineeringAgentFixerRole')).not.toMatch(/EngineeringStartRole/);
   });
@@ -473,7 +479,7 @@ describe('with -c engineeringAgents=true', { timeout: SYNTH_TIMEOUT_MS }, () => 
     expect(JSON.stringify(bySid('LearnReadsTranscripts')?.Resource))
       .toContain('/ws/default/runs/*/*/commits/*/_transcripts/*');
     expect(bySid('LearnListsTranscripts')?.Condition?.StringLike?.['s3:prefix'])
-      .toStrictEqual(['ws/default/runs/*/*/commits/*/_transcripts/*']);
+      .toStrictEqual(['default', ONE_WORKSPACE].map((scope) => `ws/${scope}/runs/*/*/commits/*/_transcripts/*`));
   });
 
   it('lets the run\'s end write only its manifest and index entry: never a transcript, never an agent\'s keys', () => {
@@ -501,7 +507,8 @@ describe('with -c engineeringAgents=true', { timeout: SYNTH_TIMEOUT_MS }, () => 
     it('keeps the runs list current from the runtime, its month partitions only', () => {
       expect(bySid('RunsListRows')).toMatchObject({
         Action: ['dynamodb:GetItem', 'dynamodb:UpdateItem'],
-        Condition: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['WS#default#RUNLIST#20??-??'] } },
+        Condition: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['WS#default#RUNLIST#20??-??',
+          `WS#${ONE_WORKSPACE}#RUNLIST#20??-??`] } },
       });
     });
 
@@ -601,9 +608,11 @@ describe('with -c engineeringAgents=true', { timeout: SYNTH_TIMEOUT_MS }, () => 
     expect(delivery).toMatch(/"Workspace\w*","Arn"\]\},"\/ws\/\*\/runs\/\*\/\*\/commits\/\*\/_checkpoints/);
   });
 
-  /** The policies of `role` holding statement `sid`: `action` on the table, only on `keys`' partitions. */
+  /** The policies of `role` holding statement `sid`: `action` on the table, only on `keys`' partitions (one partition,
+   *  or a `WS#default#…` one with its twin under one workspace id's exact shape beside it: 8.00.00). */
   const keyedGrants = (role: string, sid: string, action: string | string[], keys: string) => policiesWithStatement(
-    on.template, role, { Sid: sid, Action: action, Condition: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [keys] } } });
+    on.template, role, { Sid: sid, Action: action, Condition: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys':
+      keys.startsWith('WS#default#') ? [keys, keys.replace('WS#default#', `WS#${ONE_WORKSPACE}#`)] : [keys] } } });
 
   it.each(['EngineeringSupervisorRole', 'EngineeringDeliveryRole'])(
     'lets %s update the spend ledger\'s month partitions only (the same transaction as a priced session write)', (role) => {
@@ -807,7 +816,7 @@ describe('with -c engineeringAgents=true', { timeout: SYNTH_TIMEOUT_MS }, () => 
         Effect: 'Allow', Action: ['dynamodb:PutItem', 'dynamodb:UpdateItem'],
         Condition: {
           // (7.58.00: the workspace's own; never the agent memory's WS#<ws>#AMEM#REPO#…, core-buckets.test.ts)
-          'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['WS#default#REPO#*'] },
+          'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': REPO_PARTITIONS },
           'ForAllValues:StringEquals': { 'dynamodb:Attributes': TENETS_DRAFT_ATTRIBUTES },
         },
       });
@@ -825,7 +834,7 @@ describe('with -c engineeringAgents=true', { timeout: SYNTH_TIMEOUT_MS }, () => 
       expect(everyStatement().find((found) => found.Sid === 'PackDraftRows')).toMatchObject({
         Effect: 'Allow', Action: 'dynamodb:PutItem',
         Condition: {
-          'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['WS#default#REPO#*'] },
+          'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': REPO_PARTITIONS },
           'ForAllValues:StringEquals': { 'dynamodb:Attributes': PACK_DRAFT_ATTRIBUTES },
         },
       });
@@ -839,7 +848,7 @@ describe('with -c engineeringAgents=true', { timeout: SYNTH_TIMEOUT_MS }, () => 
       expect(everyStatement().find((found) => found.Sid === 'PackDraftUpdates')).toMatchObject({
         Effect: 'Allow', Action: 'dynamodb:UpdateItem',
         Condition: {
-          'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['WS#default#REPO#*'] },
+          'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': REPO_PARTITIONS },
           'ForAllValues:StringEquals': { 'dynamodb:Attributes': updates },
         },
       });
@@ -872,7 +881,7 @@ describe('with -c engineeringAgents=true', { timeout: SYNTH_TIMEOUT_MS }, () => 
       // (the counter: the triage's hard lock and the draft's number)
       expect(everyStatement().find((found) => found.Sid === 'TenetsReads')).toMatchObject({
         Effect: 'Allow', Action: 'dynamodb:GetItem',
-        Condition: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['WS#default#REPO#*'] } },
+        Condition: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': REPO_PARTITIONS } },
       });
       const records = everyStatement().find((found) => found.Sid === 'TenetsRecords');
       expect(records).toMatchObject({ Effect: 'Allow', Action: 's3:GetObject' });

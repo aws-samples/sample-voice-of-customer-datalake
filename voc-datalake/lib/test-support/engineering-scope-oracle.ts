@@ -48,7 +48,42 @@ export function mappedBack(value: unknown, workspaceId: string, options: { dropE
   return value;
 }
 
-/** A template resource as the size check reads it; `stack` keys a whole app's roles apart. */
+/** Any one workspace id's exact shape in a grant (core-buckets.ts `WORKSPACE_ID_PATTERN`), written out. */
+export const ANY_WORKSPACE_ID = `ws_${'?'.repeat(26)}`;
+/** The engineering keys' `default` spellings and their any-one-id twins (8.00.00: without the flag a grant names both). */
+const DEFAULT_SPELLINGS: readonly (readonly [string, string])[] = [
+  ['WS#default#', `WS#${ANY_WORKSPACE_ID}#`], ['ws/default/', `ws/${ANY_WORKSPACE_ID}/`]];
+const twinOf = (json: string): string =>
+  DEFAULT_SPELLINGS.reduce((text, [from, to]) => text.replaceAll(from, to), json);
+
+/**
+ * `value` with every array entry that names an engineering key under `default` dropped where the same array holds its
+ * twin under any one workspace id (8.00.00: an unflagged grant names `default` and the any-id pattern, a flagged one
+ * the pattern alone, core-buckets.ts `engineeringGrantScopesOf`), so the two templates compare once the flagged one is
+ * mapped back (`mappedBack`). An entry whose twin is not beside it stays: a lone `default` key is a difference.
+ */
+export function withoutDefaultTwins(value: unknown): unknown {
+  if (Array.isArray(value)) {
+    const entries = value.map(withoutDefaultTwins);
+    const texts = new Set(entries.map((entry) => JSON.stringify(entry)));
+    return entries.filter((entry) => {
+      const text = JSON.stringify(entry);
+      const twin = twinOf(text);
+      return twin === text || !texts.has(twin);
+    });
+  }
+  if (typeof value === 'object' && value !== null) {
+    return Object.fromEntries(Object.entries(value).map(([key, entry]) => {
+      const kept = withoutDefaultTwins(entry);
+      // CDK writes a statement's one resource as itself, not a list of one: as the flagged template does.
+      const lone = key === 'Resource' && Array.isArray(entry) && entry.length > 1 && Array.isArray(kept)
+        && kept.length === 1;
+      return [key, lone ? kept[0] : kept];
+    }));
+  }
+  return value;
+}
+
 export interface SizedResource {
   readonly stack?: string;
   readonly logicalId: string;

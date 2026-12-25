@@ -21,6 +21,11 @@ import { engineeringRunCaps } from './engineering-start';
 import { AGENTS_ENGINEERING_POLICY_ID, RUN_REQUEST_PARTITIONS } from './api-assistant-lambdas';
 import { SYNTH_TIMEOUT_MS } from '../test-support/synth-app';
 import { ENGINEERING_OFF } from '../test-support/engineering-template';
+import { ONE_WORKSPACE } from '../test-support/iam-conditions';
+
+/** `key` (under a workspace's folder) in every scope an engineering grant names, in order: `default`, then one
+ *  workspace id's exact shape (8.00.00, core-buckets.ts engineeringGrantScopesOf). */
+const inEveryScope = (key: string): string[] => [`ws/default/${key}`, `ws/${ONE_WORKSPACE}/${key}`];
 
 // (7.50.00: and the readiness checks' settings, api-engineering-readiness.ts)
 // (7.51.02: and the engineering bus, for a person's steering and answers: api-engineering-voice.ts)
@@ -105,13 +110,13 @@ describe('the engineering run reads', { timeout: SYNTH_TIMEOUT_MS }, () => {
     // (7.53.00: and a flow's weekly cross-run Learn records, read and their weeks listed: GET /agents/engineering/learn)
     expect(reads.map((statement) => [statement.actions, statement.condition])).toStrictEqual([
       [['s3:GetObject'], undefined], [['s3:ListBucket'], { StringLike: { 's3:prefix': [
-        'ws/default/runs/*/*/commits/*/_transcripts/*', 'ws/default/runs/*/*/commits/*/_patches/*',
-        'ws/default/learn/*'] } }]]);
-    // The exact object keys, in order: never a checkpoint, a finding, a seed or a run's other objects.
+        ...inEveryScope('runs/*/*/commits/*/_transcripts/*'), ...inEveryScope('runs/*/*/commits/*/_patches/*'),
+        ...inEveryScope('learn/*')] } }]]);
+    // The exact object keys, in order: never a checkpoint, a finding, a seed or a run's other objects. (8.00.00: under
+    // `default` and one workspace id's exact shape, ONE_WORKSPACE.)
     const keys = [...reads[0]?.resource.matchAll(/"(\/ws\/[^"]*)"/g) ?? []].map((match) => match[1]);
-    expect(keys).toStrictEqual(['/ws/default/runs/*/*/commits/*/_transcripts/*',
-      '/ws/default/runs/*/*/commits/*/_patches/*', '/ws/default/runs/*/*/commits/*/_gate/*',
-      '/ws/default/runs/*/_manifest/*', '/ws/default/learn/*']);
+    expect(keys).toStrictEqual(['runs/*/*/commits/*/_transcripts/*', 'runs/*/*/commits/*/_patches/*',
+      'runs/*/*/commits/*/_gate/*', 'runs/*/_manifest/*', 'learn/*'].flatMap(inEveryScope).map((key) => `/${key}`));
     expect(JSON.stringify(statements)).not.toMatch(/_checkpoints|_seed|s3:\*/);
   });
 
@@ -165,7 +170,7 @@ describe('the engineering run reads', { timeout: SYNTH_TIMEOUT_MS }, () => {
       [['dynamodb:PutItem', 'dynamodb:UpdateItem']]);
     expect(writes[0]?.condition).toStrictEqual({
       // (7.58.00: the workspace's own, never the agent memory's WS#<ws>#AMEM#REPO#…: core-buckets.test.ts)
-      'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['WS#default#REPO#*'] },
+      'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['WS#default#REPO#*', `WS#${ONE_WORKSPACE}#REPO#*`] },
       Null: { 'dynamodb:LeadingKeys': 'false' },
     });
     // Never the docs' claims (the broker's) nor the start's push: this role reaches the broker only through the start.

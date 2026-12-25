@@ -32,7 +32,7 @@ import * as iam from 'aws-cdk-lib/aws-iam';
 import * as kms from 'aws-cdk-lib/aws-kms';
 import * as s3 from 'aws-cdk-lib/aws-s3';
 import { Construct, type IConstruct } from 'constructs';
-import { engineeringDenyScopesOf, engineeringScopeOf } from '../utils/engineering-workspace';
+import { DEFAULT_ENGINEERING_SCOPE, engineeringWorkspaceOf } from '../utils/engineering-workspace';
 import { retainOnReplace } from '../utils/retain-on-replace';
 import { dataProtection, type DataProtection } from '../utils/data-protection';
 
@@ -276,15 +276,38 @@ export function engineeringKeys(workspace: string) {
 /** The engineering key patterns, by name. */
 export type EngineeringKeys = ReturnType<typeof engineeringKeys>;
 
-/** The key patterns under the engineering scope `scope`'s app runs with (`default` without the flag). */
-export function engineeringKeysOf(scope: IConstruct): EngineeringKeys {
-  return engineeringKeys(engineeringScopeOf(scope));
+/**
+ * The scopes an engineering grant names (8.00.00: every workspace's own engineering agents, keyed by its id): any one
+ * workspace id (`WORKSPACE_ID_PATTERN`, exactly the 26 characters of one id, never a bare `*`), and without
+ * -c engineeringWorkspace `default` before it (the deployment's own scope, which a request or run naming no workspace
+ * keeps). With the flag the deployment's own scope is that id, which the pattern spells: `default`'s rows are M2's
+ * originals, named only by the Denies (`engineeringDenyKeysOf`).
+ */
+export function engineeringGrantScopesOf(scope: IConstruct): string[] {
+  return engineeringWorkspaceOf(scope) === undefined
+    ? [DEFAULT_ENGINEERING_SCOPE, WORKSPACE_ID_PATTERN] : [WORKSPACE_ID_PATTERN];
 }
 
-/** `pick`'s pattern under every scope a Deny names (`default`, and with the flag the id too: the rows and objects M2
- *  leaves under `default` stay denied as they were). */
-export function engineeringDenyKeysOf(scope: IConstruct, pick: (keys: EngineeringKeys) => string): string[] {
-  return engineeringDenyScopesOf(scope).map((workspace) => pick(engineeringKeys(workspace)));
+/** The key patterns under each scope an engineering grant names (`engineeringGrantScopesOf`), in that order. */
+export function engineeringKeySetsOf(scope: IConstruct): EngineeringKeys[] {
+  return engineeringGrantScopesOf(scope).map((workspace) => engineeringKeys(workspace));
+}
+
+/** `pick`'s pattern under each scope an engineering grant names (`engineeringGrantScopesOf`), in that order. */
+export function engineeringKeysOf(scope: IConstruct, pick: (keys: EngineeringKeys) => string): string[] {
+  return engineeringKeySetsOf(scope).map(pick);
+}
+
+/** The object ARNs of `bucket` under `pick`'s pattern in each scope an engineering grant names. */
+export function engineeringObjectArns(scope: IConstruct, bucket: s3.IBucket,
+  pick: (keys: EngineeringKeys) => string): string[] {
+  return engineeringKeysOf(scope, pick).map((pattern) => bucket.arnForObjects(pattern));
+}
+
+/** `pick`'s pattern under every scope a Deny names: `default` and any one workspace id (the flag's id among them, and
+ *  the rows and objects M2 leaves under `default` stay denied as they were). */
+export function engineeringDenyKeysOf(pick: (keys: EngineeringKeys) => string): string[] {
+  return [DEFAULT_ENGINEERING_SCOPE, WORKSPACE_ID_PATTERN].map((workspace) => pick(engineeringKeys(workspace)));
 }
 
 /**

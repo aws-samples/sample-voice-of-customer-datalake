@@ -5,13 +5,12 @@
  *   (absent)                      no discard grant: with the engineering agents, scripts/workspaces/migrate_discard.py
  *                                 refuses `engineering_copies_unreached` (the job could not reach default's copies).
  *   -c discardWorkspace=ws_<26>   the migration's default's id, for its discard, before any cut-over: the delete job
- *                                 gets voc-engineering's, voc-eng-workspace's and voc-agents' grants for that one id
- *                                 (the literal id, never the any-id pattern: every delete held to its keys; the
- *                                 keys-only Scan, which `LeadingKeys` cannot bind, reads every key of voc-engineering
- *                                 and the code filters it, as the cut-over's) and `DISCARD_ENGINEERING_WORKSPACE`,
- *                                 which its engineering sweeps take for a discard's job of that id alone
- *                                 (lambda/jobs/workspace_delete/sweeps.py `engineering_workspace`). No SSM grant: the
- *                                 copies name only the deployment's own credentials, which a discard keeps.
+ *                                 is told it, `DISCARD_ENGINEERING_WORKSPACE`, which its engineering sweeps take for a
+ *                                 discard's job of that id alone
+ *                                 (lambda/jobs/workspace_delete/sweeps.py `engineering_workspace`). The delete's
+ *                                 engineering grants reach every workspace id's shape since 8.00.00 (each workspace
+ *                                 has its own engineering agents), its SSM delete too: the code deletes no
+ *                                 credential in a discard (the copies name only the deployment's own).
  *
  * Refused with -c engineeringWorkspace (the cut-over's setting: after it there is no discard, and the delete's own
  * engineering grant is that one's) and with -c workspaceHardDelete=false (no delete job to give it). The operator

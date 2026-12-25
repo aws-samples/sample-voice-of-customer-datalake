@@ -16,9 +16,11 @@ import { ENGINEERING_OFF } from '../test-support/engineering-template';
 import { SYNTH_TIMEOUT_MS } from '../test-support/synth-app';
 import { CROSS_RUN_PARTITIONS, CROSS_RUN_SCHEDULE } from './engineering-cross-run';
 
-/** The transcripts' index and the flows' weekly records under the scope `default`, written out: the oracle. */
-const CROSS_RUN_INDEX_PREFIX = 'ws/default/transcripts-index/*';
-const CROSS_RUN_RECORD_KEYS = 'ws/default/learn/*';
+/** The transcripts' index and the flows' weekly records under the scope `default` and (8.00.00) one workspace id's
+ *  exact shape, written out: the oracle. */
+const ONE_WORKSPACE = `ws_${'?'.repeat(26)}`;
+const CROSS_RUN_INDEX_PREFIXES = ['ws/default/transcripts-index/*', `ws/${ONE_WORKSPACE}/transcripts-index/*`];
+const CROSS_RUN_RECORD_KEYS = ['ws/default/learn/*', `ws/${ONE_WORKSPACE}/learn/*`];
 
 const StatementsSchema = z.array(z.looseObject({
   Sid: z.string().optional(), Action: z.union([z.string(), z.array(z.string())]), Condition: z.unknown().optional(),
@@ -85,15 +87,16 @@ describe('the scheduled cross-run Learn pass', () => {
       const own = statements(template, 'EngineeringSupervisorRole');
       const bySid = (sid: string) => own.find((found) => found.Sid === sid);
       expect([bySid('CrossRunListsIndex')?.Action, bySid('CrossRunListsIndex')?.Condition]).toStrictEqual([
-        's3:ListBucket', { StringLike: { 's3:prefix': [CROSS_RUN_INDEX_PREFIX] } }]);
+        's3:ListBucket', { StringLike: { 's3:prefix': CROSS_RUN_INDEX_PREFIXES } }]);
       expect(bySid('CrossRunReadsManifests')?.Action).toBe('s3:GetObject');
-      expect(JSON.stringify(bySid('CrossRunReadsManifests')?.Resource)).toMatch(/"\/ws\/default\/runs\/\*\/_manifest\/\*"\]/);
+      const manifests = JSON.stringify(bySid('CrossRunReadsManifests')?.Resource);
+      for (const scope of ['default', ONE_WORKSPACE]) expect(manifests).toContain(`"/ws/${scope}/runs/*/_manifest/*"]`);
     });
 
-    it('lets the runtime put the weekly records under ws/default/learn/ (create-only) and nothing else there', () => {
+    it('lets the runtime put the weekly records under every scope\'s learn/ (create-only) and nothing else there', () => {
       const own = statements(template, 'EngineeringSupervisorRole');
       const records = own.find((found) => found.Sid === 'CrossRunRecords');
-      expect([records?.Action, JSON.stringify(records?.Resource).includes(`/${CROSS_RUN_RECORD_KEYS}"`)])
+      expect([records?.Action, CROSS_RUN_RECORD_KEYS.every((key) => JSON.stringify(records?.Resource).includes(`/${key}"`))])
         .toStrictEqual(['s3:PutObject', true]);
       expect(policyText(template, 'EngineeringSupervisorRole').match(/ws\/default\/learn\//g)).toHaveLength(1);
       // (create-only is the workspace bucket's own rule: it refuses any put without If-None-Match, core-buckets.ts)
@@ -129,8 +132,8 @@ describe('the scheduled cross-run Learn pass', () => {
   it('keys the records, the rows and the action as the runtime does (learning/cross_run.py, runtime/handler.py)', () => {
     const pass = fs.readFileSync(path.join(LAMBDA, 'learning/cross_run.py'), 'utf8');
     const handler = fs.readFileSync(path.join(LAMBDA, 'runtime/handler.py'), 'utf8');
-    expect([pass.includes("return f'ws/{WORKSPACE}/learn/{check_flow(flow)}/"),
-      pass.includes("return f'WS#{WORKSPACE}#LEARN#{check_flow(flow)}'")]).toStrictEqual([true, true]);
+    expect([pass.includes("return f'ws/{current_ws()}/learn/{check_flow(flow)}/"),
+      pass.includes("return f'WS#{current_ws()}#LEARN#{check_flow(flow)}'")]).toStrictEqual([true, true]);
     expect(handler).toContain("'learn_cross_run': learn_cross_run,");
   });
 });

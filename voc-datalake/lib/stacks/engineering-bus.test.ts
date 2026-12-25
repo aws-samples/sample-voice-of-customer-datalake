@@ -21,6 +21,7 @@ import {
 } from '../test-support/engineering-template';
 import { byCodeUnit } from '../utils/compare';
 import { FREEZE_REFUSAL_READS, freezeRefusalReadsOf } from '../test-support/iam-statements';
+import { ONE_WORKSPACE } from '../test-support/iam-conditions';
 
 const template = processingSynths({
   off: ENGINEERING_OFF, on: { engineeringAgents: true },
@@ -180,7 +181,9 @@ describe('the engineering bus', () => {
       expect(policiesWithStatement(template('on'), role, {
         Sid: 'DenyCostRowWrites', Effect: 'Deny', Resource: Match.objectLike({ 'Fn::ImportValue': Match.stringLikeRegexp('Engineering') }),
         Action: ['dynamodb:PutItem', 'dynamodb:UpdateItem', 'dynamodb:DeleteItem', 'dynamodb:BatchWriteItem'],
-        Condition: { 'ForAnyValue:StringLike': { 'dynamodb:LeadingKeys': ['WS#default#SPEND#20??-??', 'WS#default#BUDGET#20??-??'] } },
+        // (8.00.00: every scope's: `default` and any one workspace id's exact shape)
+        Condition: { 'ForAnyValue:StringLike': { 'dynamodb:LeadingKeys': ['WS#default#SPEND#20??-??',
+          `WS#${ONE_WORKSPACE}#SPEND#20??-??`, 'WS#default#BUDGET#20??-??', `WS#${ONE_WORKSPACE}#BUDGET#20??-??`] } },
       })).toHaveLength(1);
     });
 

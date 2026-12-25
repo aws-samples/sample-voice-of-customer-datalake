@@ -62,7 +62,9 @@ import { Construct } from 'constructs';
 import { ENGINEERING_BOARD_FUNCTION_BASE_NAME } from '../utils/function-names';
 import { acknowledgeNag, acknowledgeNagOnResource, resourceFinding } from '../utils/nag-ack';
 import { createWorkerFunction, workerRole } from '../utils/worker-lambda';
-import { ENGINEERING_GATE_RECORD_KEYS, engineeringDenyKeysOf, engineeringKeysOf } from './core-buckets';
+import {
+  ENGINEERING_GATE_RECORD_KEYS, engineeringDenyKeysOf, engineeringKeySetsOf, engineeringObjectArns,
+} from './core-buckets';
 import { ENGINEERING_DLQ_BASE_NAME } from './dlq-alarms';
 import { runtimeLanguages } from './engineering-agentcore';
 import { grantFreezeRefusalReads } from '../utils/workspace-resolution-grants';
@@ -225,14 +227,13 @@ export class EngineeringBus extends Construct {
     props.engineeringTable.grant(role, 'dynamodb:GetItem', 'dynamodb:Query', 'dynamodb:UpdateItem');
     denyCostRows(role, props.engineeringTable);
     const bucket = props.workspaceBucket;
-    const keys = engineeringKeysOf(role);
-    const runObjects = bucket.arnForObjects(keys.runs);
-    const reportObjects = bucket.arnForObjects(keys.reports);
+    const runObjects = engineeringObjectArns(role, bucket, (keys) => keys.runs);
+    const reportObjects = engineeringObjectArns(role, bucket, (keys) => keys.reports);
     role.addToPrincipalPolicy(new iam.PolicyStatement({
-      sid: 'ReadRunObjects', actions: ['s3:GetObject'], resources: [runObjects],
+      sid: 'ReadRunObjects', actions: ['s3:GetObject'], resources: runObjects,
     }));
     role.addToPrincipalPolicy(new iam.PolicyStatement({
-      sid: 'WriteReports', actions: ['s3:PutObject'], resources: [reportObjects],
+      sid: 'WriteReports', actions: ['s3:PutObject'], resources: reportObjects,
     }));
     // No ListBucket: a key the board recorded may name an object its agent never wrote (a failed attempt), which S3
     // then answers 403, not 404; the builder may read every runs' key, so it reads that denial as missing and logs it
@@ -241,7 +242,7 @@ export class EngineeringBus extends Construct {
     acknowledgeNag(role, [{
       id: 'AwsSolutions-IAM5',
       reason: 'The workspace bucket\'s object keys: reads of the runs\' objects the board recorded (their keys are known only at run time) and create-only writes of the reports; never another bucket',
-      findings: [runObjects, reportObjects].map(resourceFinding),
+      findings: [...runObjects, ...reportObjects].map(resourceFinding),
     }]);
     // The table's, the bucket's and the DLQ's key (a failure record sent to it needs GenerateDataKey).
     grantKeyThrough(role, props.kmsKey, ['dynamodb', 's3', 'sqs']);
@@ -361,10 +362,9 @@ export class EngineeringBus extends Construct {
     denyLearningWrites(role, props.engineeringTable);
     const runtime = props.uniqueName(ENGINEERING_RUNTIME_FUNCTION_BASE_NAME);
     this.grantInvokeByName(role, 'EngineeringRuntimeLaunch', runtime);
-    const keys = engineeringKeysOf(role);
-    const knowledge = props.workspaceBucket.arnForObjects(keys.knowledge);
+    const knowledge = engineeringObjectArns(role, props.workspaceBucket, (keys) => keys.knowledge);
     role.addToPrincipalPolicy(new iam.PolicyStatement({
-      sid: 'ReadKnowledgePacks', actions: ['s3:GetObject'], resources: [knowledge],
+      sid: 'ReadKnowledgePacks', actions: ['s3:GetObject'], resources: knowledge,
     }));
     // A flow's quality gate step takes its pass arrow only on a GO the GO ledger reads in the gate record itself
     // (lambda/engineering/flow/ledger.py): the records only, never another run object.
@@ -376,23 +376,23 @@ export class EngineeringBus extends Construct {
     // their findings' and notes' lines, their submitted patches, a triage, (7.52.00, tenets.recorded) a tenets draft
     // and (7.54.00, review.no_blocking) a reviewer's verdict, by the keys the board recorded on them; never a
     // transcript or a checkpoint (denied, whatever the patterns above match).
-    const outputs = [keys.findings, keys.patches, keys.triage, keys.tenets, keys.reviews]
+    const outputs = engineeringKeySetsOf(role)
+      .flatMap((keys) => [keys.findings, keys.patches, keys.triage, keys.tenets, keys.reviews])
       .map((pattern) => props.workspaceBucket.arnForObjects(pattern));
     role.addToPrincipalPolicy(new iam.PolicyStatement({
       sid: 'ReadRecordedOutputs', actions: ['s3:GetObject'], resources: outputs,
     }));
-    // With -c engineeringWorkspace, the old scope's transcripts and checkpoints (M2 copies them and leaves them) stay
-    // denied too, beside the id's.
+    // Every scope's transcripts and checkpoints stay denied (`default`'s, M2's originals, and any workspace id's).
     role.addToPrincipalPolicy(new iam.PolicyStatement({
       sid: 'NoTranscriptsOrCheckpoints', effect: iam.Effect.DENY, actions: ['s3:GetObject'],
-      resources: [...engineeringDenyKeysOf(role, (scoped) => scoped.transcripts),
-        ...engineeringDenyKeysOf(role, (scoped) => scoped.checkpoints)]
+      resources: [...engineeringDenyKeysOf((scoped) => scoped.transcripts),
+        ...engineeringDenyKeysOf((scoped) => scoped.checkpoints)]
         .map((pattern) => props.workspaceBucket.arnForObjects(pattern)),
     }));
     acknowledgeNag(role, [{
       id: 'AwsSolutions-IAM5',
       reason: 'The knowledge packs\' objects in the workspace bucket (one prefix: their keys name the connection, package and version, known only at run time), the quality gate\'s record objects (the GO ledger reads only the key a run\'s final-go task recorded) and the outputs a done step\'s tasks recorded (its assertions read their keys only; never a transcript or a checkpoint), read only',
-      findings: [resourceFinding(knowledge), resourceFinding(gateRecords), ...outputs.map(resourceFinding)],
+      findings: [...knowledge, gateRecords, ...outputs].map(resourceFinding),
     }]);
     // The key through DynamoDB for the table's reads and writes; through S3 only to decrypt (the board only reads
     // the knowledge packs' objects, it writes none).
@@ -437,8 +437,8 @@ export class EngineeringBus extends Construct {
  * `-c engineeringWorkspace` both scopes' (`default`'s, which M2 copies and leaves, and the id's).
  */
 function denyCostRows(role: iam.Role, table: dynamodb.ITable): void {
-  const partitions = [...engineeringDenyKeysOf(role, (keys) => keys.spendPartitions),
-    ...engineeringDenyKeysOf(role, (keys) => keys.budgetAlertPartitions)];
+  const partitions = [...engineeringDenyKeysOf((keys) => keys.spendPartitions),
+    ...engineeringDenyKeysOf((keys) => keys.budgetAlertPartitions)];
   role.addToPrincipalPolicy(new iam.PolicyStatement({
     sid: 'DenyCostRowWrites',
     effect: iam.Effect.DENY,

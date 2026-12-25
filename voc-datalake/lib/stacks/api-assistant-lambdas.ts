@@ -28,7 +28,7 @@ import type { ApiStackContext } from './api-context';
 import { WORKSPACE_ID_PATTERN, WORKSPACE_MEMORY_IMPORTS_PREFIX, WORKSPACE_PROTOTYPE_OBJECTS } from './core-buckets';
 import { createS3ImportLambda } from './api-s3-import-lambda';
 import { coreStackOf, corePolicyFor } from './api-core-policies';
-import { engineeringKeysOf } from './core-buckets';
+import { engineeringKeysOf, engineeringObjectArns } from './core-buckets';
 import { grantInvokeByName } from '../utils/worker-lambda';
 import { engineeringAgentsEnabled } from './engineering-broker';
 import { appTokensFunctionName, grantAppTokensInvoke } from './engineering-app-tokens';
@@ -189,8 +189,8 @@ function engineeringReads(ctx: ApiStackContext, role: iam.Role): Record<string, 
     'The Agents API\'s engineering reads: a run\'s reports, transcripts, patches, gate records and manifests, the '
       + 'knowledge packs and the cross-run Learn records, and the readiness checks');
   grantKnowledgePackReads(ctx, corePolicy);
-  const reports = engineeringWorkspaceBucket.arnForObjects(engineeringKeysOf(role).reports);
-  corePolicy.addStatements(new iam.PolicyStatement({ actions: ['s3:GetObject'], resources: [reports] }));
+  const reports = engineeringObjectArns(role, engineeringWorkspaceBucket, (keys) => keys.reports);
+  corePolicy.addStatements(new iam.PolicyStatement({ actions: ['s3:GetObject'], resources: reports }));
   // The reports' key: decrypt through S3 alone (the role writes nothing to the bucket).
   corePolicy.addStatements(new iam.PolicyStatement({
     sid: 'EngineeringReportsKey', actions: ['kms:Decrypt'], resources: [ctx.props.kmsKey.keyArn],
@@ -199,7 +199,7 @@ function engineeringReads(ctx: ApiStackContext, role: iam.Role): Record<string, 
   acknowledgeNag(corePolicy, [{
     id: 'AwsSolutions-IAM5',
     reason: 'Read-only on the engineering workspace\'s report objects (one per run, level, subject and version, known only at run time); never the runs\' own objects',
-    findings: [resourceFinding(reports)],
+    findings: reports.map(resourceFinding),
   }]);
   // The run workspace's reads of the agents' transcripts, patches and gate records and the runs' manifests, and its
   // listings of the transcripts' and patches' prefixes alone (7.51.00, api-engineering-run-reads.ts).
@@ -255,7 +255,7 @@ function grantKnowledgeDecisions(ctx: ApiStackContext, role: iam.Role): void {
     actions: ['dynamodb:PutItem', 'dynamodb:UpdateItem'],
     resources: [engineeringTable.tableArn],
     conditions: {
-      'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [engineeringKeysOf(role).repoPartitions] },
+      'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': engineeringKeysOf(role, (keys) => keys.repoPartitions) },
       Null: { 'dynamodb:LeadingKeys': 'false' },
     },
   }));
@@ -269,13 +269,13 @@ function grantKnowledgeDecisions(ctx: ApiStackContext, role: iam.Role): void {
 function grantKnowledgePackReads(ctx: ApiStackContext, policy: iam.ManagedPolicy): void {
   const { engineeringWorkspaceBucket } = ctx.props;
   if (!engineeringWorkspaceBucket) return;
-  const knowledge = engineeringWorkspaceBucket.arnForObjects(engineeringKeysOf(policy).knowledge);
-  policy.addStatements(new iam.PolicyStatement({ sid: 'KnowledgePackObjects', actions: ['s3:GetObject'], resources: [knowledge] }));
+  const knowledge = engineeringObjectArns(policy, engineeringWorkspaceBucket, (keys) => keys.knowledge);
+  policy.addStatements(new iam.PolicyStatement({ sid: 'KnowledgePackObjects', actions: ['s3:GetObject'], resources: knowledge }));
   acknowledgeNag(policy, [{
     id: 'AwsSolutions-IAM5',
     reason: 'Read-only on the knowledge packs\' objects (one prefix: their keys name the connection, package and version, '
       + 'known only at run time), for an approval\'s rendering and the docs\' preview',
-    findings: [resourceFinding(knowledge)],
+    findings: knowledge.map(resourceFinding),
   }]);
 }
 
