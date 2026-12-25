@@ -3,7 +3,7 @@
  * Used to resolve ids for screens, for the GET sweep, and to prove cleanup.
  * Response bodies are never written to disk by these helpers.
  */
-import { MOCK, apiUrl, type Role } from './env'
+import { MOCK, apiUrl, runWorkspaceSlug, type Role } from './env'
 import { isRecord } from './guards'
 import { idTokenFor } from './session'
 import { e2eFetch, type ExpectedStatuses } from './trafficTag'
@@ -18,11 +18,39 @@ export interface ApiResult {
 /**
  * `expect`: the 4xx statuses this call is MEANT to be refused with, so the log sweep counts them as expected.
  * `workspace`: the workspace id the call acts in, sent as `X-Workspace-Id` as the SPA does inside `/workspace/{slug}/`
- * (docs/multi-workspace.md); absent, the call acts outside any workspace (the deployment's own data).
+ * (docs/multi-workspace.md); absent, the run's workspace (`E2E_WORKSPACE`, lib/env.ts) when one is set; `null`, or
+ * absent without one, the call acts outside any workspace (the deployment's own data).
  */
 export interface ApiCallOptions {
   expect?: ExpectedStatuses
-  workspace?: string
+  workspace?: string | null
+}
+
+/** The run's workspace id per role, read once per process: each role's own list proves it is a member. */
+const runWorkspaceIds = new Map<Role, Promise<string>>()
+
+/** The id of the workspace `slug` in `role`'s own `GET /me/workspaces`; throws when the role is not a member. */
+async function memberWorkspaceId(role: Role, slug: string): Promise<string> {
+  const result = await apiCall(role, 'GET', '/me/workspaces', undefined, { workspace: null })
+  const row = listOf(result.body, 'workspaces').find((workspace) => workspace['slug'] === slug)
+  const id = stringField(row, 'id')
+  if (id === undefined) {
+    throw new Error(`E2E_WORKSPACE=${slug}: the ${role} test user is not a member of it (GET /me/workspaces answered ${result.status})`)
+  }
+  return id
+}
+
+/** The workspace a call names: its own, none (`null`), else the run's (`E2E_WORKSPACE`; never on the mock). */
+async function workspaceOf(role: Role, workspace: string | null | undefined): Promise<string | null> {
+  if (workspace !== undefined) return workspace
+  const slug = MOCK ? null : runWorkspaceSlug()
+  if (slug === null) return null
+  let id = runWorkspaceIds.get(role)
+  if (id === undefined) {
+    id = memberWorkspaceId(role, slug)
+    runWorkspaceIds.set(role, id)
+  }
+  return id
 }
 
 /**
@@ -36,7 +64,8 @@ function mockHeaders(role: Role): Record<string, string> {
 export async function apiCall(role: Role, method: string, path: string, body?: unknown, options: ApiCallOptions = {}): Promise<ApiResult> {
   const started = performance.now()
   const headers: Record<string, string> = MOCK ? mockHeaders(role) : { Authorization: idTokenFor(role), 'Content-Type': 'application/json' }
-  if (options.workspace !== undefined) headers['X-Workspace-Id'] = options.workspace
+  const workspace = await workspaceOf(role, options.workspace)
+  if (workspace !== null) headers['X-Workspace-Id'] = workspace
   const response = await e2eFetch(`${apiUrl()}${path}`, {
     method,
     headers,

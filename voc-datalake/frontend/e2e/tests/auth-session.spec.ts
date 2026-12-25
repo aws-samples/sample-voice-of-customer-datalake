@@ -21,7 +21,7 @@
  */
 import { expect, type BrowserContext, type Page } from '@playwright/test'
 import { test } from '../lib/test'
-import { MOCK, apiUrl, storageStatePath } from '../lib/env'
+import { MOCK, apiUrl, routerPath, storageStatePath } from '../lib/env'
 import { isApi, roleOf, settle, site } from '../lib/fixtures'
 import { anonymousContext, roleContext } from '../lib/mode'
 
@@ -98,7 +98,7 @@ test.describe('session expiry', () => {
       const answered = page.waitForResponse((r) => isApi(r, 'GET', /\/projects$/), { timeout: 45_000 })
       await page.goto(site('/projects'), { waitUntil: 'domcontentloaded' })
       await expect(page.getByRole('heading', { name: 'Projects', level: 1 })).toBeVisible({ timeout: 30_000 })
-      expect(new URL(page.url()).pathname).toBe('/projects')
+      expect(routerPath(new URL(page.url()).pathname)).toBe('/projects')
       expect((await answered).status(), 'the API accepted the refreshed token').toBe(200)
       const exp = await storedIdTokenExp(page)
       expect(exp, 'a new id token').not.toBeNull()
@@ -141,7 +141,7 @@ test.describe('session expiry', () => {
       await retried
       expect(refused, 'the first read was refused').toBe(1)
       await settle(page, 500)
-      expect(new URL(page.url()).pathname, 'still signed in').toBe('/projects')
+      expect(routerPath(new URL(page.url()).pathname), 'still signed in').toBe('/projects')
       await expect(page.getByRole('heading', { name: 'Projects', level: 1 })).toBeVisible()
       await expect(page.getByRole('alert').filter({ hasText: /could not be loaded|Session expired/ })).toHaveCount(0)
     } finally {

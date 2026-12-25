@@ -8,12 +8,12 @@
  * inside `/workspace/{slug}/`.
  */
 import { apiCall, listOf, stringField } from './api'
-import { siteUrl } from './env'
+import { siteUrl, WORKSPACE_SLUG } from './env'
 import { isRecord } from './guards'
 import { e2eFetch } from './trafficTag'
 
-/** platform_workspaces.py `_SLUG` and RESERVED_SLUGS (mock-workspaces.js holds the same). */
-export const WORKSPACE_SLUG = /^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$/
+/** platform_workspaces.py `_SLUG` (mock-workspaces.js holds the same), kept in env.ts beside `E2E_WORKSPACE`. */
+export { WORKSPACE_SLUG }
 const RESERVED_SLUGS: ReadonlySet<string> = new Set(['admin', 'api', 'app', 'platform', 'www'])
 
 /** The reason a delete of an e2e workspace states (kept for good in the audit log: no personal data). */

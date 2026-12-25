@@ -23,6 +23,8 @@
 #      E2E_USER_USER     the plain test user (default e2e-viewer; in the `users` group)
 #      E2E_ENV_FILE      where the env file goes (default ~/.config/voc-e2e/suite.env; never inside a git work tree)
 #      E2E_ADMIN_EMAIL / E2E_USER_EMAIL  create only: each user's email (the pool requires one), when it is made
+#      E2E_WORKSPACE     enable only: the workspace slug a run on a deployment born on workspaces acts in, written to
+#                        the env file (both users must be its members; e2e/README.md)
 set -euo pipefail
 
 ACTION="${1:-}"
@@ -37,6 +39,12 @@ API_STACK="${PREFIX}VocApiStack"
 ADMIN_USER="${E2E_ADMIN_USER:-e2e-admin}"
 PLAIN_USER="${E2E_USER_USER:-e2e-viewer}"
 ENV_FILE="${E2E_ENV_FILE:-$HOME/.config/voc-e2e/suite.env}"
+# The env file is sourced, so E2E_WORKSPACE is written only when it is a slug (lambda/shared/workspace_ids.py), and
+# refused before any user changes.
+if [[ -n "${E2E_WORKSPACE:-}" && ! "$E2E_WORKSPACE" =~ ^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$ ]]; then
+  echo "E2E_WORKSPACE is not a workspace slug: $E2E_WORKSPACE" >&2
+  exit 2
+fi
 
 # The env file holds passwords: refuse a path inside any git work tree (a commit could publish it).
 ENV_DIR="$(dirname "$ENV_FILE")"
@@ -150,6 +158,8 @@ umask 077
   echo "E2E_ADMIN_PASSWORD='$ADMIN_PASSWORD'"
   echo "E2E_USER_USER=$PLAIN_USER"
   echo "E2E_USER_PASSWORD='$PLAIN_PASSWORD'"
+  # A deployment born on workspaces: the slug of the workspace the run acts in (README → Env vars; checked above).
+  if [[ -n "${E2E_WORKSPACE:-}" ]]; then echo "E2E_WORKSPACE=$E2E_WORKSPACE"; fi
 } > "$ENV_FILE"
 chmod 600 "$ENV_FILE"
 echo "enabled $ADMIN_USER and $PLAIN_USER; env file: $ENV_FILE"

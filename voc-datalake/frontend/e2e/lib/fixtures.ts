@@ -4,7 +4,7 @@
  */
 import { expect, type Locator, type Page, type Request, type Response, type TestInfo } from '@playwright/test'
 import { isRecord } from './guards'
-import { apiUrl, siteUrl, type Role } from './env'
+import { apiUrl, appPath, siteUrl, type Role } from './env'
 import { StepRecorder, type StepRecord } from './recorder'
 
 export function roleOf(testInfo: TestInfo): Role {
@@ -117,8 +117,9 @@ export async function assertStep(page: Page, role: Role, step: string, action: (
   expect(problems, `${step}: ${record.screenshot ?? ''}`).toEqual([])
 }
 
+/** The full URL of `pathname`; an app page opens inside the run's workspace (`E2E_WORKSPACE`, lib/env.ts `appPath`). */
 export function site(pathname: string): string {
-  return `${siteUrl()}${pathname}`
+  return `${siteUrl()}${appPath(pathname)}`
 }
 
 /** A response (or request) to the app's own API with this method and a path matching `pathPattern`. */

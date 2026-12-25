@@ -21,7 +21,7 @@
 import { expect, type Page } from '@playwright/test'
 import { test } from '../lib/test'
 import { apiCall, stringField } from '../lib/api'
-import { RUN_PREFIX } from '../lib/env'
+import { RUN_PREFIX, routerPath } from '../lib/env'
 import { assertStep, roleOf, settle, site } from '../lib/fixtures'
 import { isRecord } from '../lib/guards'
 import { recordCreated } from '../lib/ledger'
@@ -51,7 +51,7 @@ test.describe('feedback boards', () => {
     })
     await assertStep(page, role, 'fb-02-open', async () => {
       await salesCard(page).getByRole('link', { name: `Open ${SALES.name}` }).click()
-      await expect.poll(() => new URL(page.url()).pathname).toBe(`/feature-requests/${SALES.slug}`)
+      await expect.poll(() => routerPath(new URL(page.url()).pathname)).toBe(`/feature-requests/${SALES.slug}`)
       await expect(page.getByRole('heading', { name: SALES.name, level: 1 })).toBeVisible()
     })
   })

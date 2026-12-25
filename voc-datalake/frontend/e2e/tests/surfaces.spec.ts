@@ -38,7 +38,7 @@ import { expect, type Locator, type Page } from '@playwright/test'
 import { test } from '../lib/test'
 import { apiCall, listOf, stringField } from '../lib/api'
 import { dialogNamed } from '../lib/dialogs'
-import { MOCK } from '../lib/env'
+import { MOCK, routerPath } from '../lib/env'
 import { isRecord } from '../lib/guards'
 import { assertStep, roleOf, settle, site } from '../lib/fixtures'
 import { keyPaths, overflowsHorizontally, rawKeysIn, widthMetrics } from '../lib/mode'
@@ -52,7 +52,7 @@ async function visit(page: Page, pathname: string): Promise<void> {
 /** The current path plus query (`/account/access`). */
 const where = (page: Page): string => {
   const url = new URL(page.url())
-  return `${url.pathname}${url.search}`
+  return `${routerPath(url.pathname)}${url.search}`
 }
 
 // ── Account ───────────────────────────────────────────────────────────────────
@@ -184,7 +184,7 @@ test.describe('Administration tabs, sections and cards', () => {
       await assertStep(page, role, `surfaces-admin-${surface.location.split(/[/#]/).join('-')}`, async (recorder) => {
         await visit(page, `/admin/${surface.location}`)
         const url = new URL(page.url())
-        expect(`${url.pathname}${url.hash}`, 'already the canonical form').toBe(`/admin/${surface.location}`)
+        expect(`${routerPath(url.pathname)}${url.hash}`, 'already the canonical form').toBe(`/admin/${surface.location}`)
         await expectPlace(page, surface)
         if (surface.heading !== '') {
           await expect(page.getByRole('heading', { name: surface.heading, exact: true, level: 2 }).first()).toBeVisible()
@@ -207,7 +207,7 @@ test.describe('Administration tabs, sections and cards', () => {
     await assertStep(page, role, 'surfaces-admin-user-redirect', async (recorder) => {
       for (const pathname of ['/admin', ...ADMIN_SURFACES.map((surface) => `/admin/${surface.location}`)]) {
         await visit(page, pathname)
-        await expect.poll(() => new URL(page.url()).pathname, `${pathname} redirected`).not.toMatch(/^\/admin(\/|$)/)
+        await expect.poll(() => routerPath(new URL(page.url()).pathname), `${pathname} redirected`).not.toMatch(/^\/admin(\/|$)/)
         await expect(page.getByRole('heading', { name: 'Administration', level: 1 })).toHaveCount(0)
         await expect(tabRow(page)).toHaveCount(0)
         recorder.note(`${pathname} → ${where(page)}`)
@@ -274,7 +274,7 @@ test.describe('Home morning brief', () => {
       // Reach Home in-app: a fresh load of `/` honours a "dashboard" start page.
       await visit(page, '/account/profile')
       await page.getByRole('navigation', { name: 'Main', exact: true }).getByRole('link', { name: 'Home', exact: true }).click()
-      await expect.poll(() => new URL(page.url()).pathname).toBe('/')
+      await expect.poll(() => routerPath(new URL(page.url()).pathname)).toBe('/')
       await settle(page, 800)
       await expect(page.getByRole('heading', { name: /^Good (morning|afternoon|evening)/, level: 1 })).toBeVisible()
       await expect(page.getByText('The last brief could not be built. Press Refresh to try again.')).toHaveCount(0)
@@ -321,7 +321,7 @@ test.describe('Review modal deep link', () => {
       await page.keyboard.press('Escape')
       await expect(modal).toHaveCount(0)
       await expect.poll(() => new URL(page.url()).searchParams.has('review')).toBe(false)
-      expect(new URL(page.url()).pathname).toBe('/categories')
+      expect(routerPath(new URL(page.url()).pathname)).toBe('/categories')
       recorder.note(`review ${id ?? ''} opened and closed`)
     })
   })

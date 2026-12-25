@@ -8,7 +8,7 @@ import { test } from '../lib/test'
 import { resolveIds, resolvePath, type Ids } from '../lib/designRun'
 import { roleOf, runStep, pinTheme, settle, site, type Theme } from '../lib/fixtures'
 import { SCREENS } from '../lib/inventory'
-import { apiUrl, type Role } from '../lib/env'
+import { apiUrl, routerPath, type Role } from '../lib/env'
 import { breachOf, enforceBudgets, screenDclBudget, screenSlowestCallBudget, slowestApiCall } from '../lib/budgets'
 
 const THEMES: Record<Role, Theme[]> = { admin: ['dark', 'light'], user: ['dark'] }
@@ -36,7 +36,7 @@ test.describe('screens', () => {
             await settle(page)
             const heading = await page.getByRole('heading').first().textContent().catch(() => null)
             const landedUrl = new URL(page.url())
-            const landed = landedUrl.pathname
+            const landed = routerPath(landedUrl.pathname)
             recorder.note(`landed on ${landed}${landedUrl.search}; first heading: ${heading?.trim() ?? '(none)'}`)
             if (screen.adminOnly === true && role === 'user') {
               expect(landed, 'user must be redirected away from an admin route').not.toMatch(/^\/(admin|data-explorer|settings)/)
