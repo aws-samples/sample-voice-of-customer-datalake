@@ -23,6 +23,8 @@ from engineering.reports.render import render_markdown
 from engineering.reports.store import ReportStore
 from engineering.workspace.layout import ID, SHA
 from engineering.workspace.store import WorkspaceStore
+from shared.engineering_run_scopes import scope_of_run
+from shared.engineering_scope import use_scope
 from shared.logging import logger, metrics
 from shared.timestamps import now_iso
 
@@ -38,6 +40,12 @@ class Reports:
         self.board = BoardStore(client, table, new_id=new_event_id)
         self.workspace = workspace
         self.store = ReportStore(client, table, workspace)
+        self._client, self._table = client, table
+
+    def scope_of(self, run_id: str) -> str:
+        """(8.00.00) The run's own workspace, by its id alone (its routing row: a run with none is the deployment's), so
+        a report reads and publishes under the keys of the workspace the run was started in, never another's."""
+        return scope_of_run(self._client, self._table, run_id)
 
     def build(self, run_id: str, level: str, subject: str, head: str = '') -> dict[str, Any]:
         facts = self.facts.read(current_ws(), run_id)
@@ -97,4 +105,5 @@ def handler(event: Mapping[str, Any], context: Any) -> dict[str, Any]:
                            # (EngineeringWorkspaceDeniedReads: a real KMS or policy denial shows there).
                            WorkspaceStore(get_s3_client(), os.environ['ENGINEERING_WORKSPACE_BUCKET'],
                                           denied_is_missing=True))
-    return _reports.build(*request)
+    with use_scope(_reports.scope_of(request[0])):
+        return _reports.build(*request)

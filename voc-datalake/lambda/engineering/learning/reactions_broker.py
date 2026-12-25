@@ -21,6 +21,7 @@ from urllib.parse import urlsplit
 
 from engineering.connectors.identity import REACTIONS
 from engineering.runtime.interface import FUNCTION_URL_RE
+from shared.engineering_scope import scoped_request
 
 #: The wait for the broker's answer: past its own limit (120 s, engineering-broker.ts), inside the runtime's 300 s.
 TIMEOUT_SECONDS: Final = 125
@@ -103,7 +104,10 @@ def signed_call(url: str, region: str, credentials: Any, operation: str, args: d
     from botocore.awsrequest import AWSRequest
 
     address = function_url(url)
-    data = json.dumps({'operation': operation, 'args': args}, separators=(',', ':')).encode()
+    # (8.00.00) The current engineering scope when it is a workspace's own (the broker acts there: the start's head and
+    # docs in the workspace the Agents API resolved, the runtime's reactions read in its run's, which it checks).
+    body = scoped_request({'operation': operation, 'args': args})
+    data = json.dumps(body, separators=(',', ':')).encode()
     signed = AWSRequest(method='POST', url=address, data=data, headers={'Content-Type': 'application/json'})
     SigV4Auth(credentials.get_frozen_credentials(), 'lambda', region).add_auth(signed)
     request = urllib.request.Request(address, data=data, method='POST',  # noqa: S310 - https, checked above

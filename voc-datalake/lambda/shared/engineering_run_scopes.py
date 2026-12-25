@@ -23,10 +23,11 @@ partition. A routing row never changes, so a warm container keeps what it read (
 from __future__ import annotations
 
 import os
-import re
 from collections.abc import Mapping
 from typing import Any, Final
 
+from shared.dynamo_paging import iter_query
+from shared.engineering_agents import ENGINEERING_TABLE_ENV
 from shared.engineering_scope import ENGINEERING_SCOPE, is_scope
 
 #: The routing row's partition prefix and sort key.
@@ -36,8 +37,8 @@ ROUTE_SK: Final = 'META'
 ACTIVE_PK: Final = 'RUN_SCOPES'
 #: How many runs' scopes a warm container keeps.
 MAX_CACHED: Final = 2000
-#: A run id as the run chain spells one (a ULID; the bus's id shape at most): never a ``#``, so no key reads as another.
-_RUN_ID: Final = re.compile(r'[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}\Z')
+#: A run id's longest (a ULID's 26 characters in the run chain; the bus's id shape, engineering/bus/schema.py, at most).
+MAX_RUN_ID: Final = 128
 
 _cache: dict[str, str] = {}
 
@@ -47,7 +48,8 @@ class RunScopeError(ValueError):
 
 
 def _run_id(run_id: object) -> str:
-    if not isinstance(run_id, str) or not _RUN_ID.match(run_id):
+    # (never a ``#`` nor empty, so no run's key reads as another's or as the list's)
+    if not isinstance(run_id, str) or not 0 < len(run_id) <= MAX_RUN_ID or '#' in run_id:
         raise RunScopeError('a run id is a ULID')
     return run_id
 
@@ -103,14 +105,10 @@ def scope_of_run(client: Any, table: str, run_id: str) -> str:
     return scope
 
 
-#: The variable every engineering Lambda names voc-engineering with.
-TABLE_ENV: Final = 'ENGINEERING_TABLE'
-
-
 def scope_of_run_here(run_id: str) -> str:
-    """``scope_of_run`` on this Lambda's own voc-engineering (``TABLE_ENV``) and its shared DynamoDB client."""
+    """``scope_of_run`` on this Lambda's own voc-engineering (``ENGINEERING_TABLE_ENV``) and its shared DynamoDB client."""
     from shared.aws import get_dynamodb_client
-    return scope_of_run(get_dynamodb_client(), os.environ[TABLE_ENV], run_id)
+    return scope_of_run(get_dynamodb_client(), os.environ[ENGINEERING_TABLE_ENV], run_id)
 
 
 def scopes_with_runs(client: Any, table: str) -> list[str]:
@@ -118,17 +116,12 @@ def scopes_with_runs(client: Any, table: str) -> list[str]:
     list existed are only in its ``WS#<scope>#RUNS``), then the others in key order; a row whose scope is off its
     shape raises."""
     found: dict[str, None] = {ENGINEERING_SCOPE: None}
-    request: dict[str, Any] = {'TableName': table, 'KeyConditionExpression': 'pk = :pk', 'ConsistentRead': True,
-                               'ExpressionAttributeValues': {':pk': {'S': ACTIVE_PK}},
-                               'ProjectionExpression': '#scope', 'ExpressionAttributeNames': {'#scope': 'scope'}}
-    while True:
-        page = client.query(**request)
-        for item in page.get('Items', []):
-            found[_scope_of_item(item)] = None
-        last = page.get('LastEvaluatedKey')
-        if not last:
-            return list(found)
-        request['ExclusiveStartKey'] = last
+    request = {'TableName': table, 'KeyConditionExpression': 'pk = :pk', 'ConsistentRead': True,
+               'ExpressionAttributeValues': {':pk': {'S': ACTIVE_PK}},
+               'ProjectionExpression': '#scope', 'ExpressionAttributeNames': {'#scope': 'scope'}}
+    for item in iter_query(client, request):   # (a low-level client's query pages the same way)
+        found[_scope_of_item(item)] = None
+    return list(found)
 
 
 def forget_cached() -> None:
