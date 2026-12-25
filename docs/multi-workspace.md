@@ -367,7 +367,11 @@ through `ws_table`, else the deployment's `SETTINGS#{kind}`; caches hold one ent
   [source-policies.md](source-policies.md#sources-without-a-profile)). The deployment's rows are never its fallback.
 - **The web app** (`frontend/src/workspace/configScope.ts`): Administration's editors edit the deployment's rows
   (`'deployment'` scope), and inside a workspace say so (`frontend/src/workspace/WorkspaceConfigNotice.tsx`); the
-  workspace's settings page edits its own, with its own reprocess and no retention, Radar or erasure fields.
+  workspace's settings page edits its own, with its own reprocess and no retention, Radar or erasure fields. On a
+  deployment born on workspaces (a workspace required, never moved: `frontend/src/workspace/bornOnWorkspaces.ts`,
+  8.00.00) the deployment's rows classify and redact nothing, so Administration's three editors are replaced by a line
+  and a link to the workspace's settings (`WorkspaceTaxonomyGate.tsx`); Source policies keeps the platform's retention
+  windows and the erasure panels.
 - The categories' generator (`POST /settings/categories/generate`, 8.00.00): with `X-Workspace-Id` its admins start
   the workspace's own assist job (`WS#{ws}#ASSIST#{sub}`, its model call counted to the workspace), polled at
   `GET /settings/jobs/{job_id}` inside it; the workspace's settings page offers it beside its categories, and

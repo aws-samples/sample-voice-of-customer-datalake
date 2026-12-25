@@ -491,7 +491,9 @@
         "changed": "O teste mudou entretanto: recarregue e tente de novo.",
         "notFound": "Esse espaço de trabalho não é um teste, ou está a ser apagado."
       }
-    }
+    },
+    "perWorkspaceSettings": "Nesta implantação cada espaço de trabalho tem as suas próprias categorias, dimensões e políticas de fontes: as linhas da implantação aqui não classificam nem ocultam nada. Edite-as nas configurações do espaço de trabalho.",
+    "openWorkspaceSettings": "Abrir as configurações deste espaço de trabalho"
   },
   "timeRange": {
     "24h": "24h",
