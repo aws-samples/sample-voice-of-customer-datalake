@@ -51,8 +51,9 @@ agent the person owns turned off and ownerless (7.462.00, part b2), counted in `
 the decision lines of their runs' journals (in the same walk), the scope's personas they copied (``personas``,
 ``persona_copiers_cleared``) and, in the deployment's scope, the plans they approved (``plans``); and (7.499.00) the
 ended engineering runs they started or acted on (``engineering``, ``engineering_actors_cleared``; a run under way left,
-``engineering_runs_under_way``), in the job's own scope only, the deployment's or (7.593.00) the engineering scope's
-own workspace's (engineering_actors.py ``walks_here``): person_walks.py, engineering_actors.py.
+``engineering_runs_under_way``), where the job walks engineering runs (engineering_actors.py ``actor_scopes``: its own
+scope, and, 8.00.00 per workspace, for the deployment's job each listed workspace's own; an address no account holds
+walks those runs alone, ``CITED_ONLY`` then ``CITED_LISTED``): person_walks.py, engineering_actors.py.
 ``board_ballots_walked`` and ``board_ballots_complete`` cover those rows too, but for the engineering runs under way
 naming the person: their own flag, ``engineering_runs_complete`` (7.526.00, runs.py ``board_ballots_fields``).
 

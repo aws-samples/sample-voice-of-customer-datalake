@@ -4,8 +4,9 @@ walk, each scope's part carrying the current one): the scope's agents and workfl
 ``agents_step``, their decided runs' journals among them), then (7.498.00) its personas' copiers (``personas``) and,
 in the deployment's scope only, plan mode's approvers (``plans``), and (7.499.00, with voc-engineering) the ended
 engineering runs' starters and actors, set to the erased marker (``engineering``: engineering_actors.py, the owner's
-decision of 2026-12-08; a run still under way left and counted), in the deployment's scope or (7.593.00) the
-engineering scope's own workspace's. The engineering walk is here, not in
+decision of 2026-12-08; a run still under way left and counted), where the job walks engineering runs
+(engineering_actors.py ``actor_scopes``: the job's own scope, and, 8.00.00 per workspace, for the deployment's job each
+listed workspace's own). The engineering walk is here, not in
 engineering_lineage.py's phase, because it needs the person's subs, which only this walk carries (resolved and saved
 by board_ballots.py), and this walk's audit record (``started``); it reads the runs as that phase does (the months'
 runs lists), with the clock board_ballots.py hands on (``clock``).
@@ -70,9 +71,8 @@ from shared.ws_repo import WorkspaceScope
 __all__ = ['carries', 'scope_start', 'scope_step']
 
 #: A scope's part, in the order walked: its agents and workflows (the name board_ballots.py's cursor gave it in
-#: 7.451.00), its personas, its plans (the deployment's scope only) and (7.499.00) the engineering runs (the
-#: deployment's scope or, 7.593.00, the engineering scope's own workspace's, with voc-engineering:
-#: engineering_actors.py ``actors_start``).
+#: 7.451.00), its personas, its plans (the deployment's scope only) and (7.499.00) the engineering runs (where the run
+#: walks them, with voc-engineering: engineering_actors.py ``actors_start``).
 FIELDS_PART: Final = 'fields'
 PERSONAS_PART: Final = 'personas'
 PLANS_PART: Final = 'plans'

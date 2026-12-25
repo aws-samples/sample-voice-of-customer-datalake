@@ -376,8 +376,9 @@ How it works:
   reached a workspace),
   `lineage`, `workspace_lineage` and, last, `engineering_lineage` (with the engineering agents). A job that names a
   workspace walks `items`, `form_tests`, `radar`, `boards`, `workspace_projects`, `participants`, `email_senders`,
-  `board_ballots`, `raw`, `exports` and `workspace_lineage` in its own scope (the engineering scope's own workspace
-  also `agent_memory` and `engineering_lineage`), never the memberships. A phase that does not apply ends at once.
+  `agent_memory`, `board_ballots`, `raw`, `exports`, `workspace_lineage` and `engineering_lineage` in its own scope
+  (since 8.00.00 every workspace has its own engineering agents: its own engineering data only), never the
+  memberships. A phase that does not apply ends at once.
   A deployment-wide run holds the migration lock (`migration_hold.py`) from its first step to its last; while another
   holder (a step of the move into default, [multi-workspace.md](multi-workspace.md)) has it, the run waits, bounded,
   and a daily window that cannot take it in its first invocation completes having run nothing
@@ -763,28 +764,37 @@ How it works:
   few thousand read units. An
   erasure by email made on 7.09.05 or earlier left the address on the asks: run it again.
 - **The engineering agents** (on by default; `-c engineeringAgents=false` leaves them, and these phases, out;
-  [multi-workspace.md](multi-workspace.md#the-project-plan-phase-3)). The engineering agents work in one engineering
-  scope: `default`, or the default workspace's id once the deployment has moved into it. The `engineering_lineage`
+  [multi-workspace.md](multi-workspace.md#the-project-plan-phase-3)). Since 8.00.00 every workspace has its own
+  engineering agents, keyed by its id, beside the deployment's own engineering scope (`default`, or the default
+  workspace's id once the deployment has moved into it). The deployment's erasure walks the deployment's scopes, then
+  every workspace the platform lists, each once, in an order a hand-over keeps (`lambda/jobs/retention/engineering_scopes.py`:
+  the listing a page at a time, as every other workspace walk of the job; a workspace renamed or created meanwhile is
+  walked again, harmlessly); a retention window walks the workspaces whose items it deleted; a workspace's own erasure
+  walks its own engineering data only. The `engineering_lineage`
   phase removes an erased review's id from an engineering run's `feedback.ids` and
-  from an issue's run claim (`feedback_id`), each marked `erased_evidence`, by the deployment's tombstones (and, once
-  the scope is the default workspace, default's), in every erasure of the deployment and of the engineering scope's
-  own workspace: it looks the ids up under every source a run ever deleted from, so running an older
+  from an issue's run claim (`feedback_id`), each marked `erased_evidence`, by the tombstones of the run's own scope
+  (the deployment's runs: the deployment's and, once the scope is the default workspace, default's; a workspace's
+  runs: that workspace's alone), in every erasure: it looks the ids up under every source a run ever deleted from, so running an older
   erasure again reaches the ids it left. An erasure by email that has not settled the engineering runs (below) holds
-  its ids until a job of the same address does. The deployment's erasure by email without a source (and the
-  engineering scope's own workspace's) also erases the person
-  from the agents' memory (`agent_memory`): the address is looked up in the user pool (`AdminGetUser`, at most two
+  its ids until a job of the same address that walked that scope does. Every erasure by email without a source also
+  erases the person
+  from the agents' memory (`agent_memory`), in each scope it walks: the address is looked up in the user pool (`AdminGetUser`, at most two
   calls: as typed, then lower-cased; `lambda/jobs/retention/directory.py`), and only an account whose verified email
   it is is taken; that person's memories
   are erased under the job's legal basis, their tombstone first (and a delete record when anything of theirs is
   deleted). The tombstone is a lasting refusal, also for a person the memory never held: the memory never learns them
-  again; an operator lifts it only by deleting that one row in voc-engineering with the account's own credentials. The
+  again (the deployment's erasure: in every workspace's memory; a workspace's own erasure: in that workspace's alone,
+  its tombstone keyed by the workspace's id); an operator lifts it only by deleting that one row in voc-engineering with the account's own credentials. The
   job row counts `engineering_rows_marked`, `agent_memory_people_erased` (rows deleted), `agent_memory_people_refused`
   (the tombstone only) and `agent_memory_accounts_not_erased` (an account holding the address unverified, which is not
-  erased), and says `agent_memory_walked` and `agent_memory_complete`: run again every such erasure whose row does not
+  erased; the memory's counts on the deployment's job only), and says `agent_memory_walked` and `agent_memory_complete`: run again every such erasure whose row does not
   say `agent_memory_complete: true`. Not reached: an account deleted before the erasure; an account whose email changed
   since, or whose email is unverified (also erase by the account's current, verified address); on a pool made before
-  #105 an address stored in a spelling other than the typed or lower-cased one (erase with the stored spelling); a
-  workspace's own erasure other than the engineering scope's.
+  #105 an address stored in a spelling other than the typed or lower-cased one (erase with the stored spelling); the
+  migrating default's own erasure before the cut-over (its id is one of the deployment's scopes, M2's copies, which the
+  deployment's erasure walks). Cost: the deployment's erasure by email reads, per listed workspace, its claims
+  partition and one runs list per month since 2026-11 (the lineage pass, and the actors walk below), and per person
+  one Query and one conditional put of the memory (most workspaces hold none of the person's rows).
 - **The prioritization ballots** ([prioritization.md](prioritization.md#storage)). An erasure by email
   without a source (`board_ballots`) resolves the address in the user pool as the agents' memory does (`AdminGetUser`,
   at most two calls: as typed, then lower-cased; a verified email only). The account's `sub` is saved first in the
@@ -889,8 +899,10 @@ How it works:
   scope.
 - **The engineering runs' actors and objects** (with the engineering agents;
   `lambda/jobs/retention/engineering_actors.py`, after the plans, in the `board_ballots` phase). In the
-  deployment's own erasure (and the engineering scope's own workspace's), the engineering scope's runs (`default`,
-  then the default workspace's id once the deployment has moved into it), found by the months' runs lists as the
+  deployment's own erasure the engineering scope's runs (`default`, then the default workspace's id once the
+  deployment has moved into it), then (8.00.00 per workspace) each listed workspace's own runs as the phase walks that
+  workspace (`engineering_actors.py` `actor_scopes`; an address no account holds walks them alone, for the runs that
+  cite its reviews); in a workspace's own erasure that workspace's runs only. They are found by the months' runs lists as the
   lineage pass finds them: each run's `META`
   is read for its `status`, `started_by`, `stop_requested_by` and `parent.by` (a child run's restarter), then, an ended
   run (`done`, `failed`, `stopped`), its `RUNLOG#`, `TASK…`, `STEP#`, `GO#`, `DIRECTION#v`, `CHILD#` and `REACTIONS_ASK`
@@ -1100,6 +1112,7 @@ workspace artifacts. Copies derived from a review before it was erased stay wher
 | The person's account in the user pool (email, name) | Cognito, the deployment's directory (not the lake) | Delete the user (`DELETE /users/{username}`, Administration → Privacy & access → Users → the person's editor → Delete), which also removes their workspace memberships; while the account exists, a workspace's members list shows its email from Cognito |
 | A room vote on the prioritization board (a signed-in reviewer's ballot is deleted, above, and the board's totals change without it) | `voc-aggregates`, `PRIORITIZATION` / `BALLOT#<row>#anon:<ballot id>` (api/ballots_handler.py) | No erasure reaches it: a room vote holds no person key (no sub, no email), and its optional `display_name` is the voter's own free text (up to 60 characters, never read back), no identity an erasure can match on. Its `notes` stay too. The voter's device already keeps the vote's `ballot_id` (the key's last part), so a fix needs an erasure path that accepts that id from the voter (or an admin acting on their request) and erases the vote as above, not a new token; until then, an admin who knows a room vote is the person's deletes its row (the row delete removes its ballots) or edits it out by hand (TENETS.md D5's gaps) |
 | An old value kept only in a Silver version (an `author` or email a CSV correction or an edit replaced) | `silver/<source>/<feedback_id>/` | A field erasure matches items as they are stored now, so it reaches every kept version of an item that still holds the value, but not a version whose item has moved on. Erase by the item's current value as well, or delete every version under that item's folder with an admin role |
+| A workspace's engineering data for a workspace the listing no longer names, or one renamed between two pages of the walk's last re-walk pass | `voc-engineering` / `voc-agents` / voc-eng-workspace under `WS#<ws>#…`, `ISSUE_RUN#<ws>`, `ws/<ws>/…` | The deployment's erasure walks every workspace the platform lists (8.00.00 per workspace, `lambda/jobs/retention/engineering_scopes.py`); a deleted workspace's engineering rows go with its hard delete. Run the erasure again for a workspace renamed while it ran |
 
 **The corpus ids on generated artefacts.** A persona, research report, PRD, PR/FAQ or
 merged document stores `input_feedback_ids`, the ids of the reviews its prompts held
@@ -1136,7 +1149,7 @@ person fields); `RetentionListingsPolicy` (the S3 listings); and, with the engin
 | Aggregates table | `GetItem`, `PutItem` (also each tombstone), `UpdateItem`, `Query`, `BatchGetItem` (the lineage pass's tombstone lookups); the same `Query` reads the pin forms (`FEEDBACK_FORM`, keys only) and each form's pins (`PINS#*`, a workspace's `WS#<ws>#…` copies), and the same `UpdateItem` rewrites a pin's `replies`: no new grant, and no Scan or delete of a pin (`retention-policy-evaluation.test.ts`); `DeleteItem` in the test responses' partitions only (`dynamodb:LeadingKeys` `FEEDBACK_FORM_TEST` and one workspace id's `WS#<ws>#FEEDBACK_FORM_TEST`: the forms' test responses, which those partitions hold alone) and in the prioritization boards' partitions (`PRIORITIZATION` and one workspace id's `WS#<ws>#PRIORITIZATION`: the erased person's ballots; the `lineage_ack` and `updated_by` updates and the job's `AUDIT#tombstone#prioritization` records are the table's `UpdateItem` and `PutItem` above; IAM cannot pin the sort key, so the delete reaches any row of a board: the code deletes the erased person's ballots only, each conditioned only on still existing), and in one workspace id's watermark directory (`WS#<ws>#WATERMARK_KEYS`: each erased sender row's directory row; IAM cannot pin the sort key, so the delete reaches every plugin's directory rows of that workspace: the code deletes the erased address's `email_intake#sender#…` keys only, TENETS.md tenet 6's gaps), no other delete: never a form's definition, revision or funnel row (`FEEDBACK_FORM`) |
 | Watermarks table | `DeleteItem` alone, in the role's own policy, pinned by `dynamodb:LeadingKeys` to the email inbox's sender rows (`email_intake#sender#*` and one workspace id's `WS#ws_<26 ?>#email_intake#sender#*`): an erasure by email deletes the address's per-sender counters of the last six days by their exact keys (`lambda/jobs/retention/email_senders.py`). No GetItem, Query, Scan or write; IAM reaches every sender's row there, `domain:` buckets included, and the code deletes only the erased address's keys (TENETS.md tenet 6's gaps); `EMAIL_SENDERS_TABLE` |
 | User pool (every build, in `RetentionReadsPolicy`) | `cognito-idp:AdminGetUser`: one account by the erased address, at most two calls (as typed, then lower-cased; the prioritization ballots' person, and the agents' memory's), never a listing. IAM cannot hold it to the erased address: only the code does |
-| Agents and engineering tables (with the engineering agents, on by default; the reads and updates in the managed policy `RetentionEngineeringPolicy`, attached to this role alone, the puts and the delete in its inline policy) | Every partition below is under each engineering scope the erasure walks (`lib/utils/migration-default.ts` `erasureScopesOf`): `<scope>` is `default`, and also the default workspace's id once `-c engineeringWorkspace` (or, during the move, `-c migrationDefault`) names it. voc-agents: `Query` and `UpdateItem` of `ISSUE_RUN#<scope>`, of `pk`, `sk`, `feedback_id`, `engineering_run_id`, `erased_evidence` only. voc-engineering: `Query` of `WS#<scope>#RUNLIST#*` and `WS#<scope>#RUN#*`, `UpdateItem` of `WS#<scope>#RUN#*`, of `pk`, `sk`, `feedback`, `erased_evidence` only; `Query`, `UpdateItem` (of the attributes that name a person), `PutItem` (of a confirmation row's attributes) and `DeleteItem` in `WS#<scope>#AMEM#*`; `PutItem` of `AUDIT#tombstone#agent_memory_person` and `AUDIT#delete` (voc-engineering under the audit-row guard). For the runs' actors (`engineering_actors.py`): `Query` of the runs list and run partitions of `pk`, `sk`, `status`, `started_by`, `stop_requested_by`, `parent`, `actor`, `posted_by`, `updated_by`, `lease_agent`, `by` only, `SPECIFIC_ATTRIBUTES`, and `UpdateItem` of the same partitions of those but `status` (a child run's list row's `parent.by` among them), asking for no returned values (IAM cannot pin the sort key or the value: the code sets only the person's sub, to the marker, on an ended run; TENETS.md tenet 6's gaps). The engineering workspace bucket (voc-eng-workspace, `lib/stacks/retention-engineering-objects.ts`): `ListBucketVersions` (in `RetentionListingsPolicy`) and `DeleteObjectVersion` under each scope's `ws/<scope>/runs/` and `ws/<scope>/reports/` only |
+| Agents and engineering tables (with the engineering agents, on by default; the reads and updates in the managed policy `RetentionEngineeringPolicy`, attached to this role alone, the puts and the delete in its inline policy) | Every partition below is under each engineering scope the erasure's grants name (`lib/utils/migration-default.ts` `erasureScopesOf`): `<scope>` is `default` and (8.00.00 per workspace) any one workspace id (`ws_<26 ?>`, never a bare `*`), whatever the flags: every workspace's engineering data is the erasure's. voc-agents: `Query` and `UpdateItem` of `ISSUE_RUN#<scope>`, of `pk`, `sk`, `feedback_id`, `engineering_run_id`, `erased_evidence` only. voc-engineering: `Query` of `WS#<scope>#RUNLIST#*` and `WS#<scope>#RUN#*`, `UpdateItem` of `WS#<scope>#RUN#*`, of `pk`, `sk`, `feedback`, `erased_evidence` only; `Query`, `UpdateItem` (of the attributes that name a person) in `WS#<scope>#AMEM#*`, and one statement of `PutItem` (a re-keyed confirmation row) and `DeleteItem` (a person's row) there held to a confirmation row's attributes (a delete names none); `PutItem` of `AUDIT#tombstone#agent_memory_person` and `AUDIT#delete` (voc-engineering under the audit-row guard). For the runs' actors (`engineering_actors.py`): `Query` of the runs list and run partitions of `pk`, `sk`, `status`, `started_by`, `stop_requested_by`, `parent`, `actor`, `posted_by`, `updated_by`, `lease_agent`, `by` only, `SPECIFIC_ATTRIBUTES`, and `UpdateItem` of the same partitions of those but `status` (a child run's list row's `parent.by` among them), asking for no returned values (IAM cannot pin the sort key or the value: the code sets only the person's sub, to the marker, on an ended run; TENETS.md tenet 6's gaps). The engineering workspace bucket (voc-eng-workspace, `lib/stacks/retention-engineering-objects.ts`): `ListBucketVersions` (in `RetentionListingsPolicy`) and `DeleteObjectVersion` under each scope's `ws/<scope>/runs/` and `ws/<scope>/reports/` only. Only the code holds a workspace's own job to its own scope (`engineering_scopes.py`, `fixed_scopes`) |
 | Agents table, every build (in `RetentionPeopleFieldsPolicy`) | `Query` of the listing index's `AGENTS`, `WORKFLOWS` and one workspace id's `WS#ws_<26 ?>#AGENTS` / `#WORKFLOWS` partitions, of `agent_id`, `workflow_id` and the keys only; `Query` of `AGENT#*`, `WORKFLOW#*` and their `WS#ws_<26 ?>#…` forms, of the keys and the people fields only (`created_by`, `updated_by`, `paused_by`, `by`, `username`, `requested_by`, `updated_by_username`, `archived_by`, `saved_by`, `saved_by_username`, and a run's `decision`; `SPECIFIC_ATTRIBUTES` required), and `UpdateItem` there touching those only, asking for no returned values. The listing `Query` also of `PLANS#*` (the person's plans, keys only); `Query` of `RUN#*` and `WS#ws_<26 ?>#RUN#*` of `pk`, `sk`, `kind` and `summary` only (`SPECIFIC_ATTRIBUTES` required) and `UpdateItem` there of `summary` only (a decided run's journal line); `UpdateItem` of `PLAN#*` touching `approver_sub`, `approver_username` and `gsi1pk` only (never the `PLANCAP#*` cap rows); each asking for no returned values. What only the code limits: IAM cannot pin the sort key (a journal partition's transcript rows, a plan's steps) or the values written |
 | Projects table, the people fields (in `RetentionPeopleFieldsPolicy`) | `UpdateItem` of the deployment's `PROJECT#*` and one workspace id's `WS#ws_<26 ?>#PROJECT#*` partitions touching `copied_from` only (a persona's copier REMOVEd), asking for no returned values; the rows are read by the projects' Queries above (`copied_from` among the deployment Query's attributes). IAM cannot pin the sort key: the code writes a `PERSONA#` row's `copied_from.copied_by` only |
 | KMS | Encrypt/decrypt |

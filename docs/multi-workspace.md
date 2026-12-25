@@ -729,7 +729,10 @@ rollback). VocCoreStack's custom resource deletes the marker on create and delet
 ([autonomous-engineering.md](autonomous-engineering.md), "Per workspace"); a request naming no workspace keeps the
 deployment's own scope. That scope moves to default's id at the cut-over (`-c engineeringWorkspace=<id>`; from
 `create-default` to that deploy,
-`-c migrationDefault=<id>` lets the erasure walk both scopes, `engineering_lineage.py` `walked_scopes`). Default's hard
+`-c migrationDefault=<id>` lets the erasure walk both scopes, `engineering_lineage.py` `walked_scopes`). The
+deployment's erasure by email then walks every listed workspace's own engineering data too, each once, and a
+workspace's own erasure its own only (8.00.00 per workspace, `lambda/jobs/retention/engineering_scopes.py`; the grants
+name `default` and any one workspace id, `migration-default.ts` `erasureScopesOf`; [source-policies.md](source-policies.md)). Default's hard
 delete runs with both flags until it completes; it deletes the engineering SSM parameters made after the cut-over and
 keeps (counts, `engineering_shared_credentials_kept`) those a `default` original shares. Before it, note the
 connections and Apps made after the cut-over; after it, revoke those at the provider, and revoke and delete the kept
@@ -767,7 +770,7 @@ switch and roles' model choices (`SETTINGS#engineering`; `api/test/engineering_c
 | 3g-bundle | Exported project bundles on an operator's machine | open |
 | 3g-ui, 3g-ui-open, 3g-ui-api | Erasure panel's lists and outcomes; jobs past the newest 20 (`MAX_LISTED_ERASURE_JOBS`); follow-ups computed by the server (includes 3g-ui-owed) | built; open; open |
 | 3g-r, 3g-s | Board-pool accounts not erased; the retention hand-over has no `maxEventAge` | open |
-| 3g2, 3g3-b | Erasure by email reaches participants in every scope; the engineering agents' lineage and memory | built |
+| 3g2, 3g3-b | Erasure by email reaches participants in every scope; the engineering agents' lineage and memory (8.00.00: every workspace's engineering runs, objects, claims and memory, `engineering_scopes.py`) | built |
 | 3g2-raw, 3g2-orphan, 3g2-serial | A board edit's late raw copy; raw copies of a deleted request or +1; two deployment erasures racing (the migration lock serialises them unless stale) | open |
 | 3g3, 3g3-a | Agents per workspace; 3g3-a the general agents and workflows, export and `agents` sweep | built |
 | 3g3-ui-agents | The Agents page gated by workspace role (`frontend/src/pages/Agents/useAgentsAdmin.ts`, 8.00.00) | built |

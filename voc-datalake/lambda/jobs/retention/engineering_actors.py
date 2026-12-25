@@ -55,11 +55,12 @@ two leaves the META for a rerun to find. The audit trail is board_ballots.py's
 (``started`` puts the job's record before the first change). Matched by the subs alone: the runtime records no
 username.
 
-Which jobs: the deployment's (the engineering agents are the deployment's, engineering_lineage.py) and (7.593.00)
-the engineering scope's own workspace's once the scope is its id, each in its own scope only (``walks_here``). Which
-runs: every
-scope of ``walked_scopes()`` (``default``, then the default workspace's id once ``ENGINEERING_WORKSPACE`` or, before
-M3's step 7, ``MIGRATION_DEFAULT_WORKSPACE`` names it), each month's runs list from ``FIRST_MONTH`` to the clock's month (engineering_lineage.py's walk: a run started before the
+Which jobs: the deployment's and (8.00.00 per workspace) every workspace's own (engineering_lineage.py
+``engineering_job``), each where ``actor_scopes`` says. Which runs: in the job's own scope, its fixed scopes
+(engineering_lineage.py ``fixed_scopes``: the deployment's ``walked_scopes()``, ``default`` then the default
+workspace's id once ``ENGINEERING_WORKSPACE`` or, before M3's step 7, ``MIGRATION_DEFAULT_WORKSPACE`` names it; a
+workspace's own job its own id), and, for the deployment's job, each listed workspace's id as board_ballots.py walks
+that workspace (but one among the deployment's scopes, walked already), each month's runs list from ``FIRST_MONTH`` to the clock's month (engineering_lineage.py's walk: a run started before the
 runs list, 7.47.00 to 7.50.00, is not reached), then each listed run: its ``META`` by one Query (``sk`` = ``META``),
 then, an ended run, its rows by one Query page a step for each sort-key prefix of ``ROW_PREFIXES`` (never its
 conversation, records or spend rows), every read strongly consistent and projected to its keys and those fields (META's ``status`` too). Not
@@ -92,7 +93,7 @@ for the exports phase (exports.py
 configured the first reached run fails the job, named (``EngineeringBucketUnset``), never ending past its objects.
 
 The cursor (person_walks.py's ``engineering`` part): ``{scope, month, from, listed, runs, stage, at}``: the scope's index
-in ``walked_scopes()``, the month, its runs list's next page and whether it is listed, the listed runs still to walk by
+in ``actor_scopes`` of the walk's scope, the month, its runs list's next page and whether it is listed, the listed runs still to walk by
 their list rows' sort keys (a page at most), the first one's stage (0: its META; ``n``: the ``n``-th prefix) and where
 that prefix's Query resumes, (7.500.00) ``live``: true while a run under way is read past its META (a part
 carried from 7.499.00 has none), and (7.582.00) ``mode`` (``detect``, ``objects`` or ``clear``) with, in ``objects``,

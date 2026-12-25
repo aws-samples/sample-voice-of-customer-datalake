@@ -4,12 +4,12 @@ docs/multi-workspace.md, the project plan's 3g3-b).
 With the engineering agents (on by default; ``-c engineeringAgents=false`` leaves them out) the agents' memory
 (voc-engineering, engineering/agent_memory/store.py) keeps a
 person's memories, and their name on the rows they wrote, approved or confirmed elsewhere, under their USER ID: the
-Cognito ``sub`` of a signed-in user of this deployment (``WS#<scope>#AMEM#PERSON#<sub>``, the engineering scope
-``ENGINEERING_SCOPE``, shared/engineering_scope.py), never their address. Its erasure, ``erase_person_memories``, was
-an administrator's call on the store only; this phase makes it for the person the erased address names, in the
-deployment's erasure by email without a source, and (3g3-c part 4) in that of the engineering scope's own workspace
-(the engineering agents are the deployment's, scope ``default`` until the migration's cut-over and the default
-workspace's from then on, docs/multi-workspace.md 3g3-c); another workspace's own erasure stays in its workspace (D8).
+Cognito ``sub`` of a signed-in user of this deployment (``WS#<scope>#AMEM#PERSON#<sub>``, an engineering scope: the
+deployment's ``ENGINEERING_SCOPE`` or, since 8.00.00, any workspace's id, shared/engineering_scope.py), never their
+address. Its erasure, ``erase_person_memories``, was
+an administrator's call on the store only; this phase makes it for the person the erased address names, in every
+erasure by email without a source: the deployment's in every scope (below), a workspace's own in that workspace's
+memory only (D8).
 
 How the address is resolved to a ``sub``: the user directory, the one place that ties an address to an account. One
 ``AdminGetUser`` of the user pool with the address as its ``Username``: the pool signs in by email
@@ -53,12 +53,17 @@ account it skipped as unverified is logged for the operators (the job id alone) 
 ``agent_memory_complete: true`` with that account's memory left; the deployment's own erasure of the address owns that
 case, and says it.
 
-Both scopes (D5, 3g3-c part 3): once ``ENGINEERING_WORKSPACE`` (or, while a default migrates, 7.580.00's
-``MIGRATION_DEFAULT_WORKSPACE``) names default's id, each person is erased in every
-scope the lineage pass walks (``erasure_scopes``: ``default``, whose rows M2 leaves until its cleanup, then the id;
-``default`` alone without the setting, byte for byte as before), one person a step.
+Every scope (D5): the deployment's job erases each person in the deployment's scopes (``erasure_scopes``: ``default``,
+whose rows M2 leaves until its cleanup, then default's id once ``ENGINEERING_WORKSPACE`` or, while a default migrates,
+7.580.00's ``MIGRATION_DEFAULT_WORKSPACE`` names it; ``default`` alone without the setting), then (8.00.00 per
+workspace) in every workspace the platform lists (engineering_scopes.py, the listing a page at a time), one person in
+one scope a step; a workspace's own job in its own scope only, its tombstone keyed by the workspace's id
+(erasure.py ``tombstone_sks``: the person refused to that workspace's memory alone, D8; the deployment's refuses
+them everywhere).
 
-The cursor: ``{resolved: true, pending: [sub, …]}``; one of the wrong shape fails the job (ValueError).
+The cursor: ``{resolved: true, pending: [sub, …]}``, and while the first is being erased, ``scopes`` (its position,
+engineering_scopes.py) and ``deleted`` (whether a scope walked so far deleted a row of theirs); one of the wrong shape
+fails the job (ValueError).
 """
 from __future__ import annotations
 
