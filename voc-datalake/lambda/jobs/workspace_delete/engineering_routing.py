@@ -29,7 +29,7 @@ RUN_META_SK: Final = 'META'
 #: The counts of the job (handler.py's counts).
 ROUTING_ROWS: Final = 'engineering_routing_rows'
 ROUTING_NOT_ITS: Final = 'engineering_routing_not_its'
-_RUN_ID: Final = re.compile(r'^[^#]{1,128}$')
+_RUN_ID: Final = re.compile(r'[^#]{1,128}')
 
 
 def run_ids(ws: str, keys: Iterable[Mapping[str, Any]]) -> list[str]:

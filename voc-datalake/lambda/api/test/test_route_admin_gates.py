@@ -1486,21 +1486,23 @@ def _assert_two_branch_gate(module: str, gate: str, deployment_gate: str, worksp
 
 
 def test_the_engineering_gate_checks_each_path():
-    """`require_engineering_admin`: the MCP tool's pass returns only after `delegated_op_allowed`; while the scope is
-    `default` (`own is None`) `require_admin_caller`, then return; else a context that is not default's raises, and the
-    last call is `require_agents_admin`, which refuses a delegated caller and anyone but the workspace's admin."""
+    """`require_engineering_admin` (8.00.00, every workspace's own engineering agents): the MCP tool's pass returns only
+    after `delegated_op_allowed`; a request in a workspace (`context is not None`) calls `require_agents_admin`, which
+    refuses a delegated caller and anyone but that workspace's admin, then returns; the deployment's request is refused
+    once its agents moved into default, and the last call, on every other path, is `require_admin_caller`."""
     functions = _module_functions(ast.parse((SHARED_DIR / 'engineering_gate.py').read_text(encoding='utf-8')))
     body = functions[ENGINEERING_GATE].body[1:]   # after its docstring
     branches = [stmt for stmt in body if isinstance(stmt, ast.If)]
     assert 'delegated_op_allowed' in ast.unparse(branches[0].test)
-    assert ast.unparse(branches[1].test) == 'own is None'
-    assert [_called_name(stmt.value) for stmt in branches[1].body if isinstance(stmt, ast.Expr)] == [
-        'require_admin_caller']
+    assert isinstance(branches[0].body[-1], ast.Return)
+    assert ast.unparse(branches[1].test) == 'context is not None'
+    assert [_called_name(stmt.value) for stmt in branches[1].body if isinstance(stmt, ast.Expr)] == [AGENTS_GATE]
     assert isinstance(branches[1].body[-1], ast.Return)
-    assert ast.unparse(branches[2].test) == 'context is None or context.ws != own'
+    assert 'engineering_workspace()' in ast.unparse(branches[2].test)
     assert isinstance(branches[2].body[0], ast.Raise)
     last_call = [stmt for stmt in body if isinstance(stmt, ast.Expr)][-1]
-    assert _called_name(last_call.value) == AGENTS_GATE
+    assert _called_name(last_call.value) == 'require_admin_caller'
+    assert isinstance(body[-1], ast.Return)
 
 
 def test_the_engineering_name_gate_is_the_engineering_gate_after_the_agents_seam():

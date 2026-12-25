@@ -52,7 +52,7 @@ from shared.workspace import WORKSPACE_FAULT, WorkspaceContext, membership_of
 from shared.workspace_ids import DEFAULT_WORKSPACE_SLUG
 from shared.ws_repo import WorkspaceScope, scope_of
 
-__all__ = ['DEPLOYMENT', 'NOT_PER_WORKSPACE_YET_CODE', 'PROJECTS_IN_DEPLOYMENT_CODE', 'SCOPE_CONTEXT_KEY',
+__all__ = ['DEPLOYMENT', 'NOT_PER_WORKSPACE_YET_CODE', 'SCOPE_CONTEXT_KEY',
            'WORKSPACE_REQUIRED_CODE', 'ProjectScope', 'held_scope', 'is_workspace_member', 'project_scope',
            'refuse_project_create_elsewhere', 'workspace_members', 'workspace_role']
 

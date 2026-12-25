@@ -1029,7 +1029,8 @@ voc-engineering's literal
 `ADOPTION#ROLLUP`, the brief's org layers (`BRIEFORG#`). **Kept, never moved or cleaned up:** the audit trails and tombstones (`AUDIT#…`, `MCPAUDIT#…`; D4),
 `JOB#erasure`, `JOB#category_reprocess`, the cost history, the registries' marker, the switch row, the freeze row,
 `MIGRATION#mark`, `MIGRATION#runs`, `PLATFORM#retention`, `EMAIL_INBOX#{local}`, `AGENTSEED` (`agent_seeds`),
-`AGENTS_ON` (`agents_on`), the engineering seeds' `AGENTSEED#<slug>`, `PLANCAP#` and every plan row but its stamp
+`AGENTS_ON` (`agents_on`), the engineering seeds' `AGENTSEED#<slug>`, the briefs' erasure registry `BRIEFINDEX`
+(`brief_index`), a workspace's runs' routing rows `RUN_SCOPE#` / `RUN_SCOPES` (`engineering_routing`), `PLANCAP#` and every plan row but its stamp
 (`plans`), `USERFLAGS#` (`person_flags`), `MCPGTOKEN` / `CREATOR#…`,
 `MCPTOKEN`. **The voice sessions:** `VOICE#{session}` / `SESSION` stays; its pointer moves with the project; at M3 a
 row naming no workspace whose pointer default holds gets default's `workspace_id`.

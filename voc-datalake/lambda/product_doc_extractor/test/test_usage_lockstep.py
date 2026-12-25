@@ -43,7 +43,7 @@ def _shared_line(response: dict, workspace: str | None = None) -> dict:
      'serviceTier': {'type': 'flex'}},
 ])
 def test_the_fields_match(response):
-    assert extractor._usage_fields(MODEL, response) == _shared_line(response)
+    assert extractor._usage_fields(MODEL, response, workspace=None) == _shared_line(response)
 
 
 @pytest.mark.parametrize('response', [
@@ -52,7 +52,7 @@ def test_the_fields_match(response):
 ])
 def test_an_unreadable_response_logs_the_operation_only_and_never_raises(response):
     with patch.object(extractor, 'logger') as log:
-        extractor._log_usage(MODEL, response)
+        extractor._log_usage(MODEL, response, workspace=None)
     log.info.assert_not_called()
     assert log.warning.call_args.args == ('bedrock_usage_unreadable',)
     assert log.warning.call_args.kwargs['extra'] == {'operation': 'Converse', 'reason': 'usage is unreadable'}
@@ -92,7 +92,7 @@ def test_a_readable_response_logs_one_line_of_numbers_and_ids():
     response = {'usage': {'inputTokens': 10, 'outputTokens': 2},
                 'output': {'message': {'content': [{'text': 'a fictional description'}]}}}
     with patch.object(extractor, 'logger') as log:
-        extractor._log_usage(MODEL, response)
+        extractor._log_usage(MODEL, response, workspace=None)
     assert log.info.call_args.args == ('bedrock_usage',)
     assert log.info.call_args.kwargs['extra'] == {
         'workspace_id': 'UNATTRIBUTED', 'model_id': MODEL, 'operation': 'Converse', 'service_tier': 'default',
@@ -106,7 +106,7 @@ def test_a_workspaces_upload_is_counted_to_it_as_shared_counts_a_message_of_it()
     """8.00.00: the line names the admitted upload's workspace, the field shared/usage_meter.py writes when the
     call is attributed to it (``attribute``, as shared/ws_repo.py ``message_scope`` sets it)."""
     response = {'usage': {'inputTokens': 120, 'outputTokens': 45}}
-    line = extractor._usage_fields(MODEL, response, WS)
+    line = extractor._usage_fields(MODEL, response, workspace=WS)
     assert line == _shared_line(response, WS)
     assert line is not None
     assert line['workspace_id'] == WS
@@ -115,7 +115,7 @@ def test_a_workspaces_upload_is_counted_to_it_as_shared_counts_a_message_of_it()
 @pytest.mark.parametrize('workspace', [None, '', 'ws_short', 'DEPLOYMENT', f'{WS}#x'])
 def test_anything_but_a_workspace_id_is_counted_to_no_one(workspace):
     response = {'usage': {'inputTokens': 1, 'outputTokens': 1}}
-    line = extractor._usage_fields(MODEL, response, workspace)
+    line = extractor._usage_fields(MODEL, response, workspace=workspace)
     assert line is not None
     assert line['workspace_id'] == 'UNATTRIBUTED'
 

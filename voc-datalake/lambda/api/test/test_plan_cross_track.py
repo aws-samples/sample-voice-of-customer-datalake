@@ -108,11 +108,14 @@ class Background:
             self.jobs.put_item(Item={'pk': 'PROJECT#proj_example1', 'sk': f'JOB#{job_id}', 'status': 'completed'})
         steps = {row['step_id']: row for row in ps.get_steps(self.env.agents, self.plan_id)}
         if steps['s5']['status'] == ps.STEP_NEEDS_APPROVAL:
-            _, shown = call(self.lambda_context, 'GET', f'/agents/plans/{self.plan_id}', claims=ADMIN)
+            # The plan is the workspace's it was approved in (8.00.00): read and approved there, by its header.
+            _, shown = call(self.lambda_context, 'GET', f'/agents/plans/{self.plan_id}', claims=ADMIN,
+                            headers={'X-Workspace-Id': WORKSPACE})
             reviewed = next(step['pending'] for step in shown['plan']['steps'] if step['id'] == 's5')
             self.approve_status, _ = call(self.lambda_context, 'POST',
                                           f'/agents/plans/{self.plan_id}/steps/s5/approve', claims=ADMIN,
-                                          body={'fingerprint': reviewed['fingerprint']})
+                                          body={'fingerprint': reviewed['fingerprint']},
+                                          headers={'X-Workspace-Id': WORKSPACE})
 
 
 @pytest.fixture

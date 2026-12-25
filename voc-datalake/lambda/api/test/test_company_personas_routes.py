@@ -107,7 +107,8 @@ def _promote(call, persona_id='persona_a'):
 class TestTheContainerIsNotAProject:
     @pytest.mark.parametrize('claims', [ADMIN, STRANGER])
     @pytest.mark.parametrize(('method', 'path'), [
-        ('GET', f'/projects/{CONTAINER}'), ('GET', f'/projects/{CONTAINER}/documents'),
+        # (8.00.00: an unknown route is its own 404, so each case is a route the API has; documents takes a POST)
+        ('GET', f'/projects/{CONTAINER}'), ('POST', f'/projects/{CONTAINER}/documents'),
         ('DELETE', f'/projects/{CONTAINER}'), ('PUT', f'/projects/{CONTAINER}/personas/x'),
         ('DELETE', f'/projects/{CONTAINER}/personas/x'), ('GET', f'/projects/{CONTAINER}/jobs'),
         ('POST', f'/projects/{CONTAINER}/personas/copy'),

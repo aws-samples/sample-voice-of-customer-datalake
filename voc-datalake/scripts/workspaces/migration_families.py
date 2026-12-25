@@ -162,6 +162,10 @@ FORMS: Final[tuple[Form, ...]] = (
     *_forms(_AGG, MOVES, 'briefs', 'BRIEF#', personal=True),
     *_forms(_AGG, MOVES, 'brief_subscribers', 'BRIEFSUB', personal=True),
     *_forms(_AGG, REBUILT, 'brief_org_layers', 'BRIEFORG#'),
+    # (8.00.00) the erasure's registry of the deployment's brief partitions (shared/briefing_store.py ``INDEX_PK``, one
+    # row per ``BRIEF#{sub}`` / ``BRIEFORG#{hash}`` the worker wrote to; jobs/retention/briefs.py walks it): the
+    # deployment's control rows, kept (default's briefs are one ``WS#{d}#BRIEF`` partition, registered by nothing)
+    *_forms(_AGG, KEPT, 'brief_index', 'BRIEFINDEX', personal=True),
     # a person's flags (shared/user_flags.py, shared/ai_mode.py), keyed alike in every scope: the way of working is
     # read the same in a workspace, the fallback owner's truth is its pointer row (``deployment_settings``), and
     # ``memory_reviewer`` counts only outside any workspace (a workspace's curators are its admins): kept, theirs
@@ -357,6 +361,11 @@ FORMS: Final[tuple[Form, ...]] = (
     # the agents' memory erasure's tombstones and its delete records (engineering/agent_memory/erasure.py): the
     # deployment's audit, kept, as every table's
     *_forms('voc-engineering', KEPT, 'audit', 'AUDIT#', personal=True),
+    # (8.00.00) a workspace's run's routing rows (shared/engineering_run_scopes.py: ``RUN_SCOPE#<run>`` names its scope,
+    # ``RUN_SCOPES`` lists the runs the supervisor watches): written only for a workspace's run, never the deployment's
+    # own, so there is nothing of the deployment's to copy; kept, and a workspace's delete removes its own
+    # (jobs/workspace_delete/engineering_routing.py)
+    *_forms('voc-engineering', KEPT, 'engineering_routing', 'RUN_SCOPE#', 'RUN_SCOPES'),
 )
 #: The families an M2 step copies, each with the table its step walks (scripts/workspaces/migrate_copy.py
 #: ``COPY_STEPS``): by table, since a family may move in two (``projects``: voc-projects and voc-participants' links),

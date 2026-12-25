@@ -288,21 +288,21 @@ def test_the_deployments_prd_is_grounded_as_before(knowledge):
 WITH_REQUESTS: Final = {**CONFIG, 'data_sources': {**CONFIG['data_sources'], 'feature_requests': True}}
 
 
-def test_a_workspaces_document_never_reads_the_boards_even_when_asked():
-    """The route refuses the flag in a workspace (test_generator_routes_workspace.py); a job that carries it anyway is
-    generated without the requests: the one voc-feature-requests table is the deployment's."""
-    with _stores() as stores, board_requests(read=False) as loader:
+def test_a_workspaces_document_reads_its_own_boards_when_asked():
+    """8.00.00: a workspace's boards are its own, so a job that asks for their requests reads them in the job's
+    workspace, never the deployment's (shared/feature_request_context.py ``document_context``)."""
+    with _stores() as stores, board_requests(read=True) as loader:
         assert _direct(WS, WITH_REQUESTS)['document_id'] == 'prd_1'
-    loader.assert_not_called()
-    assert 'FR:' not in _prompts(stores)
-    assert 'input_feature_request_ids' not in stores.persist.call_args.args[5]['derivation']
+    loader.assert_called_once()
+    assert getattr(loader.call_args.kwargs['workspace'], 'ws', None) == WS
+    assert BOARD_REQUEST_LINE in _prompts(stores)
 
 
-def test_a_workspaces_gather_step_never_reads_the_boards_even_when_asked(state):
-    with _stores() as stores, board_requests(read=False) as loader:
+def test_a_workspaces_gather_step_reads_its_own_boards_when_asked(state):
+    with _stores(), board_requests(read=True) as loader:
         assert state('gather', WS, doc_config=dict(WITH_REQUESTS))['num_steps'] == 3
-    loader.assert_not_called()
-    assert 'FR:' not in stores.puts[H._scratch_key(JOB, 'steps')]
+    loader.assert_called_once()
+    assert getattr(loader.call_args.kwargs['workspace'], 'ws', None) == WS
 
 
 def test_the_deployments_document_reads_the_boards_as_before():

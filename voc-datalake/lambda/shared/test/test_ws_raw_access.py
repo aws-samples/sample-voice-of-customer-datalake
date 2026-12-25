@@ -390,6 +390,9 @@ ALLOWED: Final[dict[str, tuple[int, dict[str, int]]]] = {
     # granted only those (lib/utils/migration-default.ts ``erasureScopesOf``, LOCKSTEP).
     'lambda/jobs/retention/engineering_actors.py': (3, {'ingest_table(None)': 1}),
     'lambda/jobs/retention/handler.py': (3, {'Table': 3}),
+    # 8.00.00 (W4a): the deployment's brief registry and partitions in voc-aggregates (BRIEFINDEX, BRIEF#, BRIEFORG#),
+    # which name no workspace; a workspace's brief is read through its own WS#{ws}#BRIEF partition.
+    'lambda/jobs/retention/briefs.py': (3, {'ingest_table(None)': 1}),
     # 7.93.00 (3g-d2): the registries phase's two reads of the deployment's own rows on voc-projects seen as itself
     # (the marker is the deployment's, as is its project index; no workspace has either): the backfill's marker
     # (marker_present, until 7.93.00 workspaces.py's deployment_found) and the project index's page (step).
@@ -415,7 +418,9 @@ ALLOWED: Final[dict[str, tuple[int, dict[str, int]]]] = {
     # voc-agents itself for the plans the workspace's agents registry lists, keyed by plan outside every workspace's
     # partitions by design (the plans entry); each is read and written only once its META names this workspace, by
     # the store's own check, and the role's calls are held to the plans' and their slots' prefixes.
-    'lambda/jobs/workspace_delete/handler.py': (3, {'Table': 5, 'ingest_table(None)': 1}),
+    # 8.00.00 (W3b): +1 Table, voc-engineering for a run's routing rows (jobs/workspace_delete/engineering_routing.py),
+    # keyed by run outside the workspace's partitions; each is deleted only while it names this workspace.
+    'lambda/jobs/workspace_delete/handler.py': (3, {'Table': 6, 'ingest_table(None)': 1}),
     # W6b (7.617.00): voc-agents itself for the plans the workspace's agents registry lists, keyed by plan outside
     # every workspace's partitions by design (jobs/workspace_export/plans.py); each is read only once its META names
     # this workspace, by the store's own check, and the role's reads are held to the plans' prefix.
@@ -559,6 +564,9 @@ ALLOWED: Final[dict[str, tuple[int, dict[str, int]]]] = {
     # partition moved to shared/run_rows.py (source_run_partition), the spelling the API uses too. transact: the
     # tick's claim in voc-idempotency, a one-item transaction.
     'plugins/_shared/base_ingestor.py': (2, {'ingest_table(None)': 1, 'meta.client': 1, 'transact': 1}),
+    # 8.00.00 (W5a): voc-agents for a workspace's App row on its own address (``workspace_owns_app``), one GetItem of
+    # `pk` and `removed` in the path's workspace's connections: the workspace is the path's, never the body's.
+    'plugins/github_issues/webhook/handler.py': (3, {'Table': 1}),
     # The one place an ingestor run opens a table by name, for both paths: the three call sites base_ingestor,
     # circuit_breaker and the webscraper held, consolidated (the deployment-wide tables and voc-workspaces).
     'lambda/shared/ingest_tables.py': (2, {'DeploymentTable': 1, 'Table': 1}),
@@ -672,6 +680,8 @@ ALLOWED: Final[dict[str, tuple[int, dict[str, int]]]] = {
     # The broker's one Table call is voc-aggregates: the starter's way of working (USERFLAGS#{sub}, shared/ai_mode.py),
     # a person's flag, the deployment's on this branch; when the dial moves per workspace, the push gate moves with it.
     'lambda/engineering/connectors/handler.py': (3, {'Table': 1}),
+    # 8.00.00 (W3b): voc-agents for an App's `removed` mark in its scope's connections (app_belongs_to), one GetItem.
+    'lambda/engineering/connectors/app_tokens.py': (3, {'Table': 1}),
     'lambda/engineering/conversation/store.py': (3, {'transact': 1}),
     'lambda/engineering/flow/record.py': (3, {'transact': 1}),
     # 7.52.00: a tenets version's draft and decisions, each with its log row, in the connection's partition (the
@@ -691,7 +701,10 @@ ALLOWED: Final[dict[str, tuple[int, dict[str, int]]]] = {
     'lambda/engineering/runtime/harness/main.py': (3, {'put_object': 1}),
     # 7.51.00: a child run's seeds, create-only, under the child's own ws/default/runs/<child>/_seed/.
     'lambda/engineering/runtime/restart.py': (3, {'put_object': 1}),
-    'lambda/engineering/runtime/runs.py': (3, {'meta.client': 2, 'transact': 2}),
+    # 8.00.00 (W3a): +1 transaction, a workspace's run's start writes its routing rows (RUN_SCOPE#, RUN_SCOPES;
+    # shared/engineering_run_scopes.py) in the one transaction with its META: routing data keyed by run, outside every
+    # workspace's partitions by design.
+    'lambda/engineering/runtime/runs.py': (3, {'meta.client': 3, 'transact': 3}),
     'lambda/engineering/runtime/sessions.py': (3, {'meta.client': 2, 'transact': 2}),
     'lambda/engineering/skills/store.py': (3, {'transact': 1}),
     'lambda/engineering/workspace/store.py': (3, {'put_object': 1}),

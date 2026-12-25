@@ -13,6 +13,6 @@ same rows (since 8.00.00 a call attributed to a workspace reads that workspace's
 """
 from __future__ import annotations
 
-from shared.model_config import MODEL_KIND, deployment_floor, picks_key
+from shared.model_config import deployment_floor, picks_key
 
-__all__ = ['MODEL_KIND', 'deployment_floor', 'picks_key']
+__all__ = ['deployment_floor', 'picks_key']

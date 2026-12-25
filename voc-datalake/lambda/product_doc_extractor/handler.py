@@ -515,7 +515,7 @@ def _counted_to(workspace: str | None) -> str:
     return _UNATTRIBUTED
 
 
-def _usage_fields(model_id: str, response: object, workspace: str | None = None) -> dict[str, object] | None:
+def _usage_fields(model_id: str, response: object, *, workspace: str | None) -> dict[str, object] | None:
     """The line's fields for one Converse response (numbers and ids only), or None when its usage is unreadable."""
     usage = response.get('usage') if isinstance(response, dict) else None
     if not isinstance(usage, dict) or 'inputTokens' not in usage or 'outputTokens' not in usage:
@@ -530,9 +530,9 @@ def _usage_fields(model_id: str, response: object, workspace: str | None = None)
     return dict(zip(_USAGE_FIELDS, values, strict=True))
 
 
-def _log_usage(model_id: str, response: object, workspace: str | None = None) -> None:
+def _log_usage(model_id: str, response: object, *, workspace: str | None) -> None:
     """Never raises: an unreadable response logs the operation only."""
-    fields = _usage_fields(model_id, response, workspace)
+    fields = _usage_fields(model_id, response, workspace=workspace)
     if fields is None:
         logger.warning(_USAGE_UNREADABLE, extra={'operation': 'Converse', 'reason': 'usage is unreadable'})
     else:
@@ -1154,7 +1154,7 @@ def _extract_image(bucket: str, key: str, content_type: str, actual_size: int, *
         inferenceConfig={'maxTokens': MAX_DESCRIPTION_TOKENS},
     )
     try:
-        _log_usage(_invocation_model_id(model_id), response, workspace)
+        _log_usage(_invocation_model_id(model_id), response, workspace=workspace)
     except Exception as error:  # noqa: BLE001 - counting the call must never fail the extraction
         logger.warning(_USAGE_UNREADABLE, extra={'operation': 'Converse', 'reason': type(error).__name__})
     blocks = response.get('output', {}).get('message', {}).get('content', []) or []
