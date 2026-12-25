@@ -178,7 +178,8 @@ def _script_files() -> Iterator[Path]:
         for current, subdirs, names in os.walk(ROOT / tree):
             subdirs[:] = [d for d in subdirs if d not in _NOT_SCRIPT_SOURCE]
             for name in names:
-                if name.endswith(suffixes) and not re.search(r'\.test\.[cm]?[jt]s$', name):
+                # a spec, or a spec's fixture module (`*-fixtures.ts`, test support as knip.jsonc names it)
+                if name.endswith(suffixes) and not re.search(r'(\.test|-fixtures)\.[cm]?[jt]s$', name):
                     yield Path(current, name)
 
 

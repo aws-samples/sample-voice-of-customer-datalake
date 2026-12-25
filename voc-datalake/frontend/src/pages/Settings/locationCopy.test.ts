@@ -104,15 +104,22 @@ function brokenPlaces(locale: string): string[] {
 
 /** True when `text` points to the retired Settings page: its label then an arrow, the live Workspace settings page's
  *  own name (`common:breadcrumbs.workspaceSettings`, which ends in it in ja / ko / zh) left out. */
-function pointsToRetiredSettings(text: string, locale: string): boolean {
+function retiredSettingsCheck(locale: string): (text: string) => boolean {
   const label = RETIRED_SETTINGS_LABEL[locale]
   if (label === undefined) throw new Error(`no retired Settings label for ${locale}`)
+  // read once per locale: the live page's name and the retired label's pointer
   const live = new RegExp(`${escapeRegExp(commonSchema.parse(readJson(locale, 'common')).breadcrumbs.workspaceSettings)}${SEPARATOR}`, 'g')
-  return new RegExp(`${escapeRegExp(label)}${SEPARATOR}`).test(text.replace(live, ''))
+  const retired = new RegExp(`${escapeRegExp(label)}${SEPARATOR}`)
+  return (text) => retired.test(text.replace(live, ''))
+}
+
+function pointsToRetiredSettings(text: string, locale: string): boolean {
+  return retiredSettingsCheck(locale)(text)
 }
 
 function retiredSettingsPointers(locale: string): string[] {
-  return localeStrings(locale).filter(([, text]) => pointsToRetiredSettings(text, locale)).map(([key, text]) => `${key}: ${text}`)
+  const points = retiredSettingsCheck(locale)
+  return localeStrings(locale).filter(([, text]) => points(text)).map(([key, text]) => `${key}: ${text}`)
 }
 
 describe('copy naming an Administration place', () => {

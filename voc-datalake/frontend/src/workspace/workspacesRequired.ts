@@ -21,8 +21,7 @@ import { apiErrorCode } from '../lib/errors'
 /** The 409's code (`WORKSPACE_REQUIRED_CODE`, lambda/shared/project_request_scope.py). */
 const WORKSPACE_REQUIRED_CODE = 'workspace_required'
 
-const useRequiredStore = create<{ required: boolean, moved: boolean, engineering: string | null }>(
-  () => ({ required: false, moved: false, engineering: null }))
+const useRequiredStore = create<{ required: boolean, moved: boolean }>(() => ({ required: false, moved: false }))
 
 /** Whether a workspace is required here; re-renders when it changes. */
 export function useWorkspacesRequired(): boolean {
@@ -65,11 +64,6 @@ export function setDeploymentMoved(moved: boolean): void {
  */
 export function engineeringCallScope(): HeaderScope {
   return 'workspace'
-}
-
-/** Sets the engineering agents' workspace as `GET /me/workspaces` said it (api/workspacesApi.ts; null: none). */
-export function setEngineeringWorkspace(id: string | null): void {
-  useRequiredStore.setState({ engineering: id })
 }
 
 /** A failed query or mutation: its 409 `workspace_required` says a workspace is required; anything else says nothing. */

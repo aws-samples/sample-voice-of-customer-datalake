@@ -86,7 +86,7 @@ import * as runtimeConfig from '../runtimeConfig'
 import { useConfigStore } from '../store/configStore'
 import { SESSION_EXPIRED_PATH, resetSessionExpiryForTests } from '../services/sessionExpiry'
 import { setCurrentWorkspace } from '../workspace/currentWorkspace'
-import { setDeploymentMoved, setEngineeringWorkspace } from '../workspace/workspacesRequired'
+import { setDeploymentMoved } from '../workspace/workspacesRequired'
 import { ACME } from '../test/workspaceFixtures'
 
 const EMPTY_PAGE = { count: 0, items: [] }
@@ -347,17 +347,14 @@ describe('the request scope: a deployment-wide call names no workspace', () => {
 // 8.00.00 (W4): every workspace has its own engineering agents, so the engineering family's calls name the current
 // workspace, whatever the page asked or the API said of the engineering scope, and none outside a workspace.
 describe("the engineering agents' calls name the current workspace", () => {
-  const DEFAULTS = 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D9'
   afterEach(() => {
     setCurrentWorkspace(null)
-    setEngineeringWorkspace(null)
   })
 
   it.each(['/agents/engineering/runs', '/agents/engineering', '/agents/engineering/R1/steer?x=1', '/workflows/templates',
     '/workflows/wf_0123456789ab/expanded', '/agents/engineering/settings', '/agents/engineering/setup?step=1'])(
     'sends %s with the current workspace, on the 401 retry and asked for the deployment too', async (endpoint) => {
       setCurrentWorkspace(ACME)
-      setEngineeringWorkspace(DEFAULTS)
       mockJsonOnce({})
       queueUnauthorizedThenOk()
       await fetchApi(endpoint)
