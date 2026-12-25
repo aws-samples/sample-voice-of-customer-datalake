@@ -189,8 +189,8 @@ function queryParameters(query: ApiCall['query']): Record<string, string> | null
  * the caller's own request). No Authorization header (the domain function must not see a token) and no
  * Accept-Encoding (this module decodes plain JSON).
  */
-function proxyHeaders(call: ApiCall, claims: CallerClaims, moved: boolean): Record<string, string> {
-  const workspace = namedWorkspace(call, claims, moved);
+function proxyHeaders(call: ApiCall, claims: CallerClaims): Record<string, string> {
+  const workspace = namedWorkspace(call, claims);
   return {
     'Content-Type': 'application/json',
     ...(typeof workspace === 'string' ? { 'X-Workspace-Id': workspace } : {}),
@@ -211,19 +211,15 @@ const ENGINEERING_PATH = /^\/agents\/engineering(?:\/|$)|^\/workflows\/templates
 const PER_WORKSPACE_PATH = /^\/agents\/engineering\/(?:settings|setup)$/;
 
 /**
- * Whether a call goes without the workspace header (7.80.00, docs/multi-workspace.md 3g3-a): the agents API's calls
- * but a plan's. Since 7.80.00 its agents and workflows routes act in the workspace a request names, while the web
- * app and the assistant keep the deployment's agents until a workspace's Agents page ships (3g3-ui-agents); its
- * engineering routes read no header anyway, and a plan (the approver's own) keeps its workspace. Once the deployment
- * has moved into default (`moved`: the route split, slice D) its agents are default's: the agents calls send the
- * workspace header (outside a workspace they would answer the move's 409), but the engineering family's
- * ({@link ENGINEERING_PATH}); a user's category access stays the deployment's row (docs (e4), owed on its own).
+ * Whether a call goes without the workspace header: the engineering family's ({@link ENGINEERING_PATH}, while the
+ * engineering scope is `default`) and a user's category access (the deployment's row). Every other agents call (the
+ * automations, workflows, runs and plans: lambda/api/agents_handler.py acts in the workspace a request names, 8.00.00)
+ * names the run's workspace, as the web app and the MCP server do; a run outside any workspace names none and keeps
+ * the deployment's agents.
  */
-export function deploymentScoped(call: ApiCall, moved: boolean = false): boolean {
+export function deploymentScoped(call: ApiCall): boolean {
   if (call.fn === 'users') return USER_ACCESS_PATH.test(call.path);
-  if (call.fn !== 'agents') return false;
-  if (ENGINEERING_PATH.test(call.path)) return true;
-  return !moved && !call.path.startsWith('/agents/plans');
+  return call.fn === 'agents' && ENGINEERING_PATH.test(call.path);
 }
 
 /**
@@ -233,17 +229,17 @@ export function deploymentScoped(call: ApiCall, moved: boolean = false): boolean
  * `opened_in`, engineering_workspace.py); none for a deployment-scoped call ({@link deploymentScoped}, the engineering
  * family's while the scope is `default`); else the caller's own.
  */
-function namedWorkspace(call: ApiCall, claims: CallerClaims, moved: boolean): string | undefined {
+function namedWorkspace(call: ApiCall, claims: CallerClaims): string | undefined {
   // The engineering pages per workspace (lambda/shared/engineering_workspace.py `MOVED`: settings and setup) act in
   // the workspace a request names: the caller's own, as the web app's requestScope keeps them.
   if (call.fn === 'agents' && PER_WORKSPACE_PATH.test(call.path)) return claims['voc:workspace'];
   if (call.fn === 'agents' && ENGINEERING_PATH.test(call.path)) return runsWorkspace();
-  if (deploymentScoped(call, moved)) return undefined;
+  if (deploymentScoped(call)) return undefined;
   return claims['voc:workspace'];
 }
 
-/** The synthetic REST proxy event, exported for the shape tests (`moved`: the deployment has moved into default). */
-export function buildProxyEvent(call: ApiCall, claims: CallerClaims, moved: boolean = false): Record<string, unknown> {
+/** The synthetic REST proxy event, exported for the shape tests. */
+export function buildProxyEvent(call: ApiCall, claims: CallerClaims): Record<string, unknown> {
   return {
     httpMethod: call.method,
     path: call.path,
@@ -253,7 +249,7 @@ export function buildProxyEvent(call: ApiCall, claims: CallerClaims, moved: bool
       ? { ...call.pathParameters }
       : null,
     body: call.body === undefined ? null : JSON.stringify(call.body),
-    headers: proxyHeaders(call, claims, moved),
+    headers: proxyHeaders(call, claims),
     requestContext: {
       authorizer: { claims: forwardedClaims(claims) },
       stage: 'v1',
@@ -372,7 +368,6 @@ export async function invokeDomainRoute(
   functionNames: Partial<Record<ApiFunction, string>>,
   call: ApiCall,
   claims: CallerClaims,
-  moved: boolean = false,
 ): Promise<unknown> {
   if (!claims.sub.trim()) {
     throw new AssistantToolError('not_permitted', 'The caller identity is missing.');
@@ -384,7 +379,7 @@ export async function invokeDomainRoute(
   const response = await client.send(new InvokeCommand({
     FunctionName: functionName,
     InvocationType: 'RequestResponse',
-    Payload: encoder.encode(JSON.stringify(buildProxyEvent(call, claims, moved))),
+    Payload: encoder.encode(JSON.stringify(buildProxyEvent(call, claims))),
   })).catch((err: unknown) => {
     // Route only — never the event, which may carry user input.
     console.warn(`internal-api: invoke failed for ${call.method} ${call.resource}: ${err instanceof Error ? err.name : 'unknown'}`);
@@ -393,19 +388,13 @@ export async function invokeDomainRoute(
   return decodeResponse(call.fn, response);
 }
 
-/** Whether the deployment has moved into default, as this container can tell (true only when it is known: an
- *  unknown move goes as before, and the agents API's own middleware answers its 503). */
-export type MoveReader = () => Promise<boolean>;
-const NOT_MOVED: MoveReader = () => Promise.resolve(false);
-
 export function createInternalApiInvoker(
   client: LambdaInvoker,
   functionNames: Partial<Record<ApiFunction, string>>,
-  moved: MoveReader = NOT_MOVED,
 ): ApiInvoker {
   return async (call, claims) => {
     assertAllowed(call);
-    return invokeDomainRoute(client, functionNames, call, claims, await moved());
+    return invokeDomainRoute(client, functionNames, call, claims);
   };
 }
 
@@ -419,19 +408,13 @@ export function functionNamesFromEnv(env: NodeJS.ProcessEnv = process.env): Part
   return out;
 }
 
-const defaultInvoker: { instance?: ApiInvoker; moved: MoveReader } = { moved: NOT_MOVED };
-
-/** The move the process-wide invoker reads (the chat handler's freeze reader, set once at start). */
-export function setInternalApiMove(moved: MoveReader): void {
-  defaultInvoker.moved = moved;
-}
+const defaultInvoker: { instance?: ApiInvoker } = {};
 
 /** The process-wide invoker (lazy: one LambdaClient per container). */
 export function getInternalApiInvoker(): ApiInvoker {
   defaultInvoker.instance ??= createInternalApiInvoker(
     new LambdaClient({ maxAttempts: 2 }),
     functionNamesFromEnv(),
-    () => defaultInvoker.moved(),
   );
   return defaultInvoker.instance;
 }

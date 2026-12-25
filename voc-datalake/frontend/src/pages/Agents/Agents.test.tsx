@@ -15,6 +15,8 @@ import { TestRouter } from '@test/TestRouter'
 import { adminFlag, fetchApi, resetFetchApi } from '@test/fetchApiRoutes'
 import { currentMonth } from '../../api/engineeringSpendApi'
 import { routeAgentsPage } from '@test/automationFixtures'
+import { setCurrentWorkspace } from '../../workspace/currentWorkspace'
+import { ACME } from '../../test/workspaceFixtures'
 
 vi.mock('../../api/client', () => import('@test/fetchApiRoutes').then((m) => m.fetchApiClientModule()))
 // Partial: the Plans list reaches the assistant store, which reads the real auth store.
@@ -103,30 +105,39 @@ describe('the header', () => {
     expect(create).toHaveBeenCalledWith(expect.objectContaining({ name: 'Scout', scope: { all: true, categories: [], subcategories: [] } }))
   })
 
-  it("refuses a new automation in a workspace that still shares the deployment's data, saying why", async () => {
-    // Its calls carry no workspace for the server to read (3g3-ui-agents), so the web app refuses it.
-    const { setCurrentWorkspace } = await import('../../workspace/currentWorkspace')
-    const { ACME } = await import('../../test/workspaceFixtures')
-    setCurrentWorkspace(ACME)
-    try {
-      const create = vi.fn((_body: unknown) => ({ agent: agent('ag_new', 'Scout') }))
+  // 8.00.00 (every feature per workspace): a workspace's automations are its own, its admins' to create.
+  describe('in a workspace', () => {
+    afterEach(() => { setCurrentWorkspace(null) })
+    const inAcme = (role: 'admin' | 'editor' | 'viewer', extra: Record<string, unknown> = {}) => {
+      setCurrentWorkspace({ ...ACME, role })
       route({
-        'GET /agents': () => ({ items: [agent('ag_1', 'Existing')] }), 'POST /agents': create,
-        'GET /me/workspaces/current': () => ({ workspace: { ...ACME, platform_admin: false, trial: null, playbook: null, deployment_shared: true } }),
+        'GET /agents': () => ({ items: [agent('ag_1', 'Existing')] }),
+        'GET /me/workspaces': () => ({ workspaces: [{ ...ACME, role }] }),
+        ...extra,
       })
+    }
+
+    it("lets the workspace's admin create an automation there, nothing refused", async () => {
+      const create = vi.fn((_body: unknown) => ({ agent: agent('ag_new', 'Scout') }))
+      inAcme('admin', { 'POST /agents': create })
       renderShell()
-      await screen.findByRole('note')
       await userEvent.click(await screen.findByRole('button', { name: 'New automation' }))
       const dialog = await screen.findByRole('dialog', { name: 'Create a product automation' })
-      // Said as the dialog opens, and the button stays off whatever is typed.
-      expect(within(dialog).getByRole('alert')).toHaveTextContent(
-        /^Projects, people and agents are shared across the deployment until workspaces are switched on: do this/)
-      await userEvent.type(within(dialog).getByLabelText('Name'), 'Scout{Enter}')
-      expect(within(dialog).getByRole('button', { name: 'Create automation' })).toBeDisabled()
-      expect(create).not.toHaveBeenCalled()
-    } finally {
-      setCurrentWorkspace(null)
-    }
+      await userEvent.type(within(dialog).getByLabelText('Name'), 'Scout')
+      await userEvent.click(within(dialog).getByRole('button', { name: 'Create automation' }))
+      expect(await screen.findByText('Agent detail page')).toBeInTheDocument()
+      expect([create.mock.calls.length, screen.queryByRole('note')]).toStrictEqual([1, null])
+    })
+
+    it.each(['editor', 'viewer'] as const)(
+      'shows a workspace %s the automations to read, with no tabs and no New automation, even in admins',
+      async (role) => {
+        inAcme(role)
+        renderShell()
+        expect(await screen.findByText('Existing')).toBeInTheDocument()
+        expect([screen.queryByRole('tab'), screen.queryByRole('button', { name: 'New automation' })])
+          .toStrictEqual([null, null])
+      })
   })
 })
 

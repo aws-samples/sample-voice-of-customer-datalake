@@ -1,6 +1,7 @@
 /**
- * The plan step's wiring of the move into default (the route split, slice D): once moved, a plan's agents steps send
- * the plan's own workspace, the move read from the step's freeze reader and passed to the transport on every call.
+ * The plan step's wiring (8.00.00, every feature per workspace): a plan's agents steps go to the transport with the
+ * approver's claims alone (the plan's workspace names the header there, assistant/tools/internal-api.ts), never a
+ * move, and the step's freeze reader is counted under its own service.
  */
 import { describe, expect, it, vi } from 'vitest';
 
@@ -25,16 +26,17 @@ vi.mock('../assistant/runtime/deployment-freeze.js', async (importOriginal) => (
   },
 }));
 
-describe("the plan step's agents calls after the move", () => {
-  it('passes the transport the move: true only once the deployment is known to have moved', async () => {
+describe("the plan step's agents calls", () => {
+  it("hands the transport the step's call and the approver's claims, moved or not", async () => {
     const { deps } = await import('./handler.js');
     const call = { fn: 'agents', method: 'POST', path: '/agents', resource: '/agents' } as const;
     const claims = { sub: 'approver-sub', 'voc:workspace': 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8' };
     mockMoveState.mockResolvedValueOnce({ moved: true, marked: 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8' });
     await deps.invoke(call, claims);
-    mockMoveState.mockResolvedValueOnce({ moved: undefined, marked: undefined });
     await deps.invoke(call, claims);
-    expect(mockInvoke.mock.calls.map((args: unknown[]) => args[4])).toStrictEqual([true, false]);
+    expect(mockInvoke.mock.calls.map((args: unknown[]) => [args[2], args[3], args.length])).toStrictEqual([
+      [call, claims, 4], [call, claims, 4],
+    ]);
   });
 
   it("counts an unreadable freeze under the plan step's own service (voc-plan-step)", async () => {

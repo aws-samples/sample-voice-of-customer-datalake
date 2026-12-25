@@ -38,13 +38,14 @@ export interface SectionProps {
 type PickerProps = Omit<SectionProps, 'engineering'>
 
 /**
- * "Only these sources" (`scope.sources`): the deployment's sources (an agent reads the deployment's feedback),
- * none ticked for every source. A threshold trigger counts every source, so the Triggers tab offers none with it.
+ * "Only these sources" (`scope.sources`): the sources of the automation's own scope (in a workspace the workspace's
+ * source profiles, its agents reading its feedback; outside one the deployment's), none ticked for every source. A
+ * threshold trigger counts every source, so the Triggers tab offers none with it.
  */
 function SourcesPicker({ draft, readOnly, onChange }: Readonly<PickerProps>) {
   const { t } = useTranslation('agents')
   const labels = useDisplayLabels()
-  const { data: profiles } = useSourceProfiles('deployment')
+  const { data: profiles } = useSourceProfiles()
   const picked = draft.scope.sources ?? []
   const ids = [...new Set([...Object.keys(BUILT_IN_SOURCES), ...(profiles ?? []).map((p) => p.id), ...picked])]
   const toggle = (id: string, on: boolean) => {

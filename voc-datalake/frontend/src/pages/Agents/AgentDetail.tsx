@@ -21,7 +21,7 @@ import { useTranslation } from 'react-i18next'
 import { IconTabs } from '../../components/IconTabs/IconTabs'
 import StickyActionBar from '../../components/StickyActionBar/StickyActionBar'
 import { useUnsavedChangesGuard } from '../../components/UnsavedChangesGuard/useUnsavedChangesGuard'
-import { useIsAdmin } from '../../store/authStore'
+import { useAgentsAdmin } from './useAgentsAdmin'
 import { AgentFlowTab } from './AgentFlowTab'
 import { PersonasSection } from './AgentPersonas'
 import { BudgetSection, InstructionsSection, ModelsSection, SettingsSection } from './AgentSections'
@@ -218,7 +218,8 @@ export default function AgentDetail() {
   const { t } = useTranslation('agents')
   // The route is `agents/:id` (routes.tsx, pageContext.ts, Breadcrumbs).
   const { id: agentId = '' } = useParams()
-  const isAdmin = useIsAdmin()
+  // An administrator of the page's scope (in a workspace its admins) changes the automation; anyone else reads it.
+  const isAdmin = useAgentsAdmin()
   const { data: agent, isLoading, isError } = useAgent(agentId)
   if (isLoading) return <div className="skeleton h-40" />
   if (isError || agent === undefined) {
