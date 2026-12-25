@@ -342,7 +342,10 @@ def current_workspace() -> dict:
     return {'workspace': {
         'id': context.ws, 'name': context.name, 'slug': context.slug, 'role': context.role,
         'platform_admin': context.platform_admin, 'trial': trial, 'playbook': playbook,
-        'deployment_shared': deployment_shared(context), 'projects_shared': projects_shared(context.slug),
+        # Always false since 8.00.00: the shared stores (the participants, a board request's Promote, the automations,
+        # the brief) are split per workspace on every deployment. Kept in the answer for this release's web app
+        # (frontend/src/workspace/sharedUntilSwitched.ts); a later release drops it.
+        'deployment_shared': False, 'projects_shared': projects_shared(context.slug),
     }}
 
 
@@ -352,24 +355,6 @@ def projects_shared(slug: str) -> bool:
     create and visibility read it (frontend/src/workspace/sharedUntilSwitched.ts ``useProjectsShared``)."""
     return not project_request_scope.RESOLVE and slug != DEFAULT_WORKSPACE_SLUG
 
-
-def deployment_shared(context: WorkspaceContext) -> bool:
-    """Whether a workspace still shows and writes the deployment's shared stores (its people, a board's Promote, its
-    agents and brief): until those stores are split (shared/project_request_scope.py ``SHARED_STORES_SPLIT``), every
-    workspace but default, and default too while the projects' switch is on (its projects are its own then), until
-    the deployment has moved into default (project_request_scope's ``is_moved_default``: a mark row and no freeze, and
-    the workspace the mark names; the route split, slice B, 7.567.00). It is project_request_scope's
-    ``shared_refused``, the one rule ``refuse_deployment_write_in_workspace`` refuses by, so the banner says what the
-    writes do: a move that cannot be told reads as not moved, as that rule reads it (no note; where the rule lets the
-    write through, the write itself is then the retryable 503, 7.576.00). The move is read only for a
-    workspace slugged ``default`` (the rule does not consult it for any other). The web app's banner
-    (frontend/src/workspace/DeploymentDataNotice.tsx) and a new automation's refusal read it. A workspace that took the
-    slug ``default`` before it was reserved (7.110.00, shared/workspace_ids.py) reads as default before the move with
-    the switch off (no note: only a missing warning, never a read or a write elsewhere; where data lands is
-    project_request_scope's); after the move it is not the mark's workspace, so it shows the note, the switch on or
-    off, as its writes are refused."""
-    state = deployment_freeze.move_state() if context.slug == DEFAULT_WORKSPACE_SLUG else None
-    return project_request_scope.shared_refused(context, state)
 
 
 @app.put('/me/workspaces/current')

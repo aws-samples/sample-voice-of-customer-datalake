@@ -64,7 +64,7 @@ def test_the_current_workspace_is_the_one_the_header_names(table, lambda_context
     assert status == 200
     assert body == {'workspace': {'id': OTHER_WS, 'name': 'Birch Lane', 'slug': 'birch', 'role': 'viewer',
                                   'platform_admin': False, 'trial': None, 'playbook': None,
-                                  'deployment_shared': True, 'projects_shared': True}}
+                                  'deployment_shared': False, 'projects_shared': True}}
 
 
 DEFAULT_WS = 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7DA'
@@ -80,22 +80,18 @@ def with_default(table):
     return table
 
 
-@pytest.mark.parametrize(('ws', 'resolve', 'split', 'shared', 'projects'), [
-    (OTHER_WS, False, False, True, True), (DEFAULT_WS, False, False, False, False),
-    (OTHER_WS, True, False, True, False), (DEFAULT_WS, True, False, True, False),
-    (OTHER_WS, True, True, False, False),
-], ids=['other-switch-off', 'default-switch-off', 'other-switch-on', 'default-switch-on', 'other-all-split'])
-def test_the_current_workspace_says_whether_it_still_shows_the_deployments_data(
-        with_default, lambda_context, ws, resolve, split, shared, projects):
-    # A workspace other than default shows and writes the deployment's people, agents and brief until those stores
-    # are split (shared/project_request_scope.py SHARED_STORES_SPLIT; the web app's banner and a new automation read
-    # `deployment_shared`), and its projects while the projects' switch is off (RESOLVE, 3h-S12a-1: `projects_shared`,
-    # which a new project and its visibility read).
-    with patch('shared.project_request_scope.RESOLVE', resolve), \
-            patch('shared.project_request_scope.SHARED_STORES_SPLIT', split, create=True):
+@pytest.mark.parametrize(('ws', 'resolve', 'projects'), [
+    (OTHER_WS, False, True), (DEFAULT_WS, False, False), (OTHER_WS, True, False), (DEFAULT_WS, True, False),
+], ids=['other-switch-off', 'default-switch-off', 'other-switch-on', 'default-switch-on'])
+def test_no_workspace_shows_the_deployments_shared_stores_and_projects_follow_their_switch(
+        with_default, lambda_context, ws, resolve, projects):
+    # Since 8.00.00 the shared stores (people, a board's Promote, agents, the brief) are split per workspace on every
+    # deployment: `deployment_shared` is false in every workspace, the projects' switch on or off. The projects keep
+    # their own answer (RESOLVE, 3h-S12a-1: `projects_shared`, which a new project and its visibility read).
+    with patch('shared.project_request_scope.RESOLVE', resolve):
         status, body = _get(with_default, lambda_context, '/me/workspaces/current', ANA, {'x-workspace-id': ws})
     answer = body['workspace']
-    assert (status, answer.get('deployment_shared'), answer.get('projects_shared')) == (200, shared, projects)
+    assert (status, answer.get('deployment_shared'), answer.get('projects_shared')) == (200, False, projects)
 
 
 def test_the_current_workspace_needs_the_header(table, lambda_context):
