@@ -141,7 +141,7 @@ def test_the_three_actions_parse_to_their_arguments() -> None:
                           'label': 'voc-agent'}) == (
         'ensure_label', {'app_id': APP_ID, 'installation_id': 77, 'repository': 'o/r'})
     assert parse_request({'action': 'issues_token', 'app_id': APP_ID, 'repositories': ['o/r', 'O/R', 'o/s']}) == (
-        'issues_token', {'app_id': APP_ID, 'repositories': ('o/r', 'o/s')})
+        'issues_token', {'app_id': APP_ID, 'repositories': ('o/r', 'o/s'), 'workspace_id': None})
 
 
 # --- the Issues source's tokens ---------------------------------------------------------------------------------------
