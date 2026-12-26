@@ -44,6 +44,10 @@ reads the failed attempt's transcript (``transcripts``: the agent's ``_transcrip
 cut to the evidence's bounds here, and fenced as data in the coach's prompt), and its calls count in the run's spend,
 within ``learn.budget_share`` of the run's cost cap (``budget``: learning/budget.py); a proposal still needs the
 benchmark gate and an administrator's accept (skills/store.py).
+
+Since 8.00.00 people's reactions to the run's pull request are failures too (``reaction_failures.py``), inside the same
+choice; one read after the ``RETRO#coach`` row (the usual case) never changes it: it is carried to the next run of that
+role on the connection, whose own choice weighs it (``carry_reactions``, ``late_reactions.py``).
 """
 from __future__ import annotations
 
@@ -67,6 +71,9 @@ from engineering.coach.failure import MAX_EVIDENCE, MAX_EXCERPT, MAX_EXCERPTS, C
 from engineering.coach.model import READ_TIMEOUT_SECONDS
 from engineering.coach.proposer import Coach, coach_actor
 from engineering.flow.settings import LearnSettings
+from engineering.learning.late_reactions import LateKey, LateReactions, carried, carried_evidence, parse_late_key
+from engineering.learning.reaction_failures import verdict, with_reaction_failures, writer_failures
+from engineering.learning.reactions import Recorded
 from engineering.learning.records import RunRecordReader
 from engineering.learning.retrospective import (
     FailedAttempt,
@@ -76,6 +83,8 @@ from engineering.learning.retrospective import (
     coach_attempt,
     evidence,
     no_host_reactions,
+    pick_to_coach,
+    run_attempts,
 )
 from engineering.learning.scorecard import WRITER, ScorecardError, ScorecardStore
 from engineering.rows import get_row, run_pk
@@ -107,6 +116,11 @@ def _no_transcripts(_run: Any, _failure: FailedAttempt) -> tuple[str, ...]:
     return ()
 
 
+def _no_read(_ws: str, _run_id: str) -> Recorded | None:
+    return None
+
+
+
 def with_transcript(found: Evidence, excerpts: Sequence[str]) -> Evidence:
     """``found`` with the failed attempt's transcript excerpts (its last ones), cut to the evidence's bounds."""
     room = MAX_EVIDENCE - sum(map(len, (found.task, *found.conversation, *found.outputs, *found.comments)))
@@ -127,6 +141,8 @@ RULE_LESSONS: Final = {
     'failed': 'A {role} attempt ended failed on its task.',
     'crashed': 'A {role} attempt crashed and the supervisor re-posted its task.',
     'timed_out': 'A {role} attempt stopped answering or let its lease run out, and its task was re-posted.',
+    'pr_rejected': 'People closed a pull request carrying {role} work without merging it, or reverted its merge.',
+    'heavy_edit': 'People changed most of the files of a merged pull request carrying {role} work soon after.',
 }
 
 
@@ -188,10 +204,24 @@ class LearningLoop:
     transcripts: Callable[[Any, FailedAttempt], tuple[str, ...]] = _no_transcripts
     budget: Any = None
     coach_for: Callable[[str, LearnSettings], Coach] | None = None
+    #: (8.00.00) The run's latest recorded reactions read (``reactions.ReactionsStore.latest``): a pull request people
+    #: rejected or heavily edited is a failure of its own (``reaction_failures.py``). None wired: no such failure.
+    latest_read: Callable[[str, str], Recorded | None] = _no_read
 
     def _retro(self, ws: str, run_id: str) -> Retrospective | None:
         record = self.reader.read(ws, run_id)
-        return None if record is None else build_retrospective(record, self.reactions)
+        return None if record is None else with_reaction_failures(
+            build_retrospective(record, self.reactions), verdict(self.latest_read(ws, run_id)))
+
+    def _late(self) -> LateReactions:
+        return LateReactions(self.reader.client, self.reader.table, self.now)
+
+    def _stored_keys(self, ws: str, run_id: str) -> tuple[str, ...] | None:
+        """The keys the run's ``RETRO#coach`` row names; None when there is none yet."""
+        row = get_row(self.reader.client, self.reader.table, {'pk': {'S': run_pk(ws, run_id)}, 'sk': {'S': CHOSEN_SK}})
+        if row is None:
+            return None
+        return tuple(str(value.get('S', '')) for value in row.get('keys', {}).get('L', []) if isinstance(value, dict))
 
     def _put_once(self, ws: str, run_id: str, sk: str, extra: dict[str, Any]) -> bool:
         """A create-only row of the run's (``RETRO#``, ``LEARN#``, ``LEARNED#``); False when it exists."""
@@ -208,13 +238,42 @@ class LearningLoop:
 
     def _chosen(self, ws: str, run_id: str, retro: Retrospective, roles: Sequence[str] = ()) -> tuple[str, ...]:
         """The failures the run's retrospective takes to the coach (of Learn's ``roles`` when its flow names them),
-        as its ``RETRO#coach`` row recorded them the first time (written now when there is none)."""
-        keys = tuple(failure.key for failure in retro.to_coach if not roles or failure.attempt.role in roles)
+        as its ``RETRO#coach`` row recorded them the first time (written now when there is none): its own and those
+        carried to it (``late_reactions.py``), most severe first, the first per role and kind, at most three."""
+        stored = self._stored_keys(ws, run_id)
+        if stored is not None:
+            return stored
+        late = self._late()
+        candidates = sorted((*retro.failures, *late.pending_failures(ws, retro.run)), key=FailedAttempt.order)
+        keys = tuple(failure.key for failure in pick_to_coach(
+            [failure for failure in candidates if not roles or failure.attempt.role in roles],
+            take=lambda failure: not failure.origin or late.take(ws, retro.run.connection, failure, run_id)))
         if self._put_once(ws, run_id, CHOSEN_SK, {'keys': {'L': [{'S': key} for key in keys]}}):
             return keys
-        row = get_row(self.reader.client, self.reader.table, {'pk': {'S': run_pk(ws, run_id)}, 'sk': {'S': CHOSEN_SK}})
-        stored = (row or {}).get('keys', {}).get('L', [])
-        return tuple(str(value.get('S', '')) for value in stored if isinstance(value, dict))
+        return self._stored_keys(ws, run_id) or ()
+
+    def carry_reactions(self, ws: str, run_id: str) -> int:
+        """The run's latest read's reaction failures its ``RETRO#coach`` does not name, carried to the next run of their
+        role (``late_reactions.py``); none before its retrospective, with Learn off or for a role it does not learn."""
+        settings = self.settings(run_id)
+        recorded = self.latest_read(ws, run_id) if settings.enabled else None
+        chosen = None if recorded is None else self._stored_keys(ws, run_id)
+        record = None if chosen is None else self.reader.read(ws, run_id)
+        if recorded is None or chosen is None or record is None or not record.connection:
+            return 0
+        return sum(self._late().carry(ws, record.connection, run_id, failure, recorded.read_at)
+                   for failure in writer_failures(record, verdict(recorded))
+                   if failure.key not in chosen and (not settings.roles or failure.attempt.role in settings.roles))
+
+    def _carried(self, ws: str, retro: Retrospective, key: LateKey) -> tuple[FailedAttempt | None, Evidence | None]:
+        """A carried failure the run chose, with its evidence from the origin run (read only); (None, None) if gone."""
+        stored = self._late().get(ws, retro.run.connection, key)
+        failure = None if stored is None else carried(run_attempts(retro.run), stored)
+        if stored is None or failure is None:
+            return None, None
+        return failure, carried_evidence(
+            key, stored, retro.run.run_id, self.reader.read(ws, key.origin), self.reactions,
+            lambda found, run, attempt: with_transcript(found, self.transcripts(run, attempt)))
 
     def retrospective(self, ws: str, run_id: str, *, at_a_person: bool = False) -> Summary:
         """Step 1: the scorecards written, the failures to coach named (once). ``at_a_person``: the sweep's, of a run
@@ -240,7 +299,13 @@ class LearningLoop:
         if retro.unattributed_no_go:
             logger.info('learning: NO-GOs with no judged task', extra={'run_id': run_id,
                                                                         'count': retro.unattributed_no_go})
-        return Summary(run_id, written, kept, retro.failure_count, self._chosen(ws, run_id, retro, settings.roles))
+        chosen = self._chosen(ws, run_id, retro, settings.roles)
+        try:
+            # A read recorded while this run's failures were chosen is carried, not lost (late_reactions.py).
+            self.carry_reactions(ws, run_id)
+        except Exception:
+            logger.exception('learning: a late reaction was not carried', extra={'run_id': run_id})
+        return Summary(run_id, written, kept, retro.failure_count, chosen)
 
     def learn_from(self, ws: str, run_id: str, key: str, *, at_a_person: bool = False) -> Learned:
         """Step 2: one failure the retrospective chose, to memory and to the coach, once."""
@@ -252,12 +317,19 @@ class LearningLoop:
         if retro is None or skipped:
             return Learned(key, skipped=skipped)
         chosen = self._chosen(ws, run_id, retro, settings.roles)
-        failure = next((f for f in (*retro.to_coach, *retro.failures) if f.key == key), None) if key in chosen else None
+        late = parse_late_key(key) if key in chosen else None
+        found: Evidence | None = None
+        if late is not None:
+            failure, found = self._carried(ws, retro, late)
+        else:
+            listed = (*retro.to_coach, *retro.failures) if key in chosen else ()
+            failure = next((f for f in listed if f.key == key), None)
         if failure is None:
             return Learned(key, skipped='not a failure this run\'s retrospective takes to the coach')
         if not self._put_once(ws, run_id, f'LEARN#{key}', {}):
             return Learned(key, skipped='this failure was taken to the coach already')
-        found = with_transcript(evidence(failure, retro.run, retro.reactions), self.transcripts(retro.run, failure))
+        if found is None:
+            found = with_transcript(evidence(failure, retro.run, retro.reactions), self.transcripts(retro.run, failure))
         record = Failure(run_id=run_id, connection=retro.run.connection, role=failure.attempt.role,
                          task_id=failure.attempt.task.task_id, attempt=coach_attempt(failure.attempt.attempt),
                          kind=failure.kind, evidence=found, ws=ws)

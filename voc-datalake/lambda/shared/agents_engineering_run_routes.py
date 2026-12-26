@@ -376,6 +376,8 @@ def get_engineering_retrospective(run_id: str):
     table, bucket = _tables('run_analysis')
     _id(run_id, RUN_NOT_FOUND)
     from engineering.learning.loop import CHOSEN_SK
+    from engineering.learning.reaction_failures import verdict, with_reaction_failures
+    from engineering.learning.reactions import ReactionsStore
     from engineering.learning.records import RunRecordReader
     from engineering.learning.retrospective import build_retrospective
     from engineering.rows import get_row, run_pk, run_rows
@@ -387,7 +389,9 @@ def get_engineering_retrospective(run_id: str):
     client = get_dynamodb_client()
     reader = RunRecordReader(client, table, WorkspaceStore(get_s3_client(), bucket, denied_is_missing=True))
     record = _found(_read(lambda: reader.read(_ws(), run_id)))
-    retro = build_retrospective(record)
+    # (8.00.00) with the people's reaction failures its latest reactions read says (learning/reaction_failures.py)
+    latest = _read(lambda: ReactionsStore(client, table).latest(_ws(), run_id))
+    retro = with_reaction_failures(build_retrospective(record), verdict(latest))
     chosen = _read(lambda: get_row(client, table, {'pk': {'S': run_pk(_ws(), run_id)},
                                                    'sk': {'S': CHOSEN_SK}}))
     learned = _read(lambda: run_rows(client, table, _ws(), run_id, 'LEARNED#'))

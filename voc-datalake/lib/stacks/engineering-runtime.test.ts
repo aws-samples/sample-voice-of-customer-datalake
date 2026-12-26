@@ -678,6 +678,7 @@ describe('with -c engineeringAgents=true', { timeout: SYNTH_TIMEOUT_MS }, () => 
       ['LearningRoleLessons', ['dynamodb:GetItem', 'dynamodb:Query', 'dynamodb:PutItem', 'dynamodb:UpdateItem'],
         'WS#*#AMEM#ROLE#*'],
       ['LearningScorecards', 'dynamodb:PutItem', 'WS#*#SCORE#*'],
+      ['LearningLateReactions', ['dynamodb:GetItem', 'dynamodb:Query', 'dynamodb:PutItem'], 'WS#*#REACTFAIL#*'],
     ])('grants the runtime %s on those partitions only, never a delete', (sid, actions, partition) => {
       expect(statement(sid)).toMatchObject({
         Effect: 'Allow', Action: actions,

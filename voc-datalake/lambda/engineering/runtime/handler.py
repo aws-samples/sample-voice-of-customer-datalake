@@ -34,7 +34,9 @@
   recorded pull request, read through the broker's ``reactions`` operation as this function's own role and recorded
   (``learning/reactions_read.py``): the run's one EventBridge Scheduler schedule (``asked_by`` ``schedule``, created at
   its retrospective, deleting itself after it runs) or a person's hand trigger (``actor``, through voc-engineering-
-  start). A run with no recorded pull request records nothing and says so. Never raises.
+  start). A run with no recorded pull request records nothing and says so. Since 8.00.00 a recorded read whose pull
+  request people rejected or heavily edited, after the run's retrospective, is carried to the next run of the role that
+  wrote it (``learning/late_reactions.py``). Never raises.
 - ``{"action": "learn_cross_run", "flow"?}`` (7.53.00): the scheduled cross-run Learn pass
   (``learning/cross_run.py``). Without ``flow`` (the weekly EventBridge Scheduler schedule, DISABLED unless
   ``-c engineeringCrossRunLearn=weekly``): the transcripts' index's flows listed (at most 100) and each handed on as an
@@ -1614,6 +1616,8 @@ def _learning() -> LearningLoop:
             cases=tuple(str(case) for case in cases) if isinstance(cases, list) else (),
             # (7.10.00: the HostReactions port answers the run's latest recorded read, one Query of one row)
             reactions=lambda run: host_reactions(reactions.latest(run.ws, run.run_id)),
+            # (8.00.00: that read's verdict, a people's reaction failure: learning/reaction_failures.py)
+            latest_read=reactions.latest,
             # (7.50.00: Learn, as the run's flow sets it; the failed attempt's transcript; its share of the budget)
             settings=_learn_settings, transcripts=_transcript_excerpts, budget=budget, coach_for=coach_for)
     return _learning_cache
@@ -1733,6 +1737,14 @@ def reactions_action(event: Mapping[str, Any]) -> dict[str, Any]:
     except Exception:
         logger.exception('engineering reactions: the read failed', extra={'run_id': run_id, 'asked_by': asked_by})
         return {'run_id': run_id, 'status': 'failed'}
+    from engineering.learning.reactions_read import RECORDED
+    if answer.get('status') == RECORDED:
+        try:
+            # (8.00.00) A rejected or heavily edited pull request read after the run's retrospective: carried to the
+            # next run of the role that wrote it (learning/late_reactions.py); the ended run's records unchanged.
+            answer = {**answer, 'carried': _learning().carry_reactions(current_ws(), run_id)}
+        except Exception:
+            logger.exception('engineering reactions: a late reaction was not carried', extra={'run_id': run_id})
     logger.info('engineering reactions', extra={**answer, 'asked_by': asked_by})
     return answer
 
