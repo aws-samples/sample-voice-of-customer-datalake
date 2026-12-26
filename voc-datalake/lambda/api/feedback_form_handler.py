@@ -809,20 +809,6 @@ def _read_form(form_id: str, failure_message: str, scope: WorkspaceScope | None 
         raise ServiceError(failure_message) from e
 
 
-def _stored_form_or_none(form_id: str, scope: WorkspaceScope | None) -> dict | None:
-    """The form a delete acts on: a workspace's own (``_read_form``: the 404 for one it does not hold), or the
-    deployment's, None when there is none (its delete stays idempotent: success, nothing recorded)."""
-    if scope is not None:
-        return _read_form(form_id, 'Failed to delete form', scope)
-    try:
-        return _stored_form(form_id, None)
-    except NotFoundError:
-        return None
-    except Exception as e:
-        logger.exception(f"Error reading form {form_id}: {e}")
-        raise ServiceError('Failed to delete form') from e
-
-
 class _RatingTally:
     """The rating statistics the submissions and stats routes both report.
 
@@ -1587,7 +1573,11 @@ def delete_form(form_id: str):
     * a deployment form as the deployment's other deletes are (shared/delete_audit.py ``record_delete_once``):
       ``AUDIT#delete`` / ``feedback_form#{id}`` in voc-aggregates (kind ``feedback_form``, the form id, the actor
       ``{sub, kind}``, the time), one row per form however often a failed delete is retried (the first attempt's
-      count stays). The deployment's delete stays idempotent: an unknown id answers success and records nothing.
+      count stays).
+
+    An unknown id is the 404 "Form not found" on both paths, with no audit row (8.00.00, G14: deployment-wide it once
+    answered success, so a caller could tell a workspace's form ids, the 404 of ``_refuse_a_workspaces_id``, from
+    unknown ones). A retry after a delete that went through is that 404 too.
 
     Both rows say how many test responses go with the form (``test_responses_deleted``, TENETS.md D5; never their
     content): their keys are read first, counted on the row, and then those same keys are deleted.
@@ -1595,14 +1585,14 @@ def delete_form(form_id: str):
     scope = _request_scope(write=True)
     if scope is None:
         _refuse_a_workspaces_id(form_id, 'Failed to delete form')
-    stored = _stored_form_or_none(form_id, scope)  # a workspace's unknown id is the 404; the deployment's, below
-    if stored is not None and not _admin_or_creator(stored, fresh=True):
+    stored = _read_form(form_id, 'Failed to delete form', scope)  # an unknown id is the 404, in either scope
+    if not _admin_or_creator(stored, fresh=True):
         raise AuthorizationError(FORM_DELETERS, code='form_admin_or_creator')
     try:
         tests = _test_response_keys(form_id, scope)
         if scope is not None:
             _record_form_delete(scope, form_id, test_responses=len(tests))
-        elif stored is not None:
+        else:
             record_delete_once(_forms_table(), kind=FORM_DELETE_KIND, record_id=form_id, target={'form_id': form_id},
                                actor=actor_from_event(app.current_event.raw_event),
                                counts={TEST_RESPONSES_DELETED: len(tests)})

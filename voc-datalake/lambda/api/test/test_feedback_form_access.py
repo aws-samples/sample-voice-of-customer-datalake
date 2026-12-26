@@ -120,8 +120,11 @@ class TestOutsideAWorkspace:
         assert [_call(lambda_context, 'PUT', '/feedback-forms/deadbeef', claims=who, body={'name': 'N'})[0]
                 for who in (OTHER, USER, ADMIN)] == [403, 403, 200]
 
-    def test_an_unknown_forms_delete_is_still_idempotent(self, lambda_context):
-        assert _call(lambda_context, 'DELETE', '/feedback-forms/ffffffff', claims=OTHER) == (200, {'success': True})
+    def test_an_unknown_forms_delete_is_the_404_for_anyone(self, lambda_context):
+        # G14 (8.00.00): the answer a workspace's form id gets deployment-wide, so neither tells the two apart.
+        for who in (OTHER, ADMIN):
+            assert _call(lambda_context, 'DELETE', '/feedback-forms/ffffffff', claims=who) == (
+                404, {'success': False, 'error': 'Form not found'})
 
 
 # ── Inside a workspace ──────────────────────────────────────────────────────────────────────────────────────────

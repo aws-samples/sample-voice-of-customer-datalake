@@ -1375,12 +1375,6 @@ _DEPLOYMENT_COPIES = (FORM_A, FORM_A2)
 _FORM_IDS = {'A': {'form_id': FORM_A}, 'B': {'form_id': FORM_B}, UNKNOWN: {'form_id': 'ff_' + 'f' * 32}}
 #: The second forms (and the deployment's second) were made by the import wizard: the import takes their rows.
 _IMPORTED_FORMS = frozenset({FORM_A2, FORM_B2, FORM_DEPLOYMENT2})
-#: Without the header, a delete of A's id is the 404 (``_refuse_a_workspaces_id``), of an unknown one the
-#: deployment's idempotent success.
-_DELETE_GAP = KnownGap(
-    reason="reported to voc-lead 2026-11-26 (~/reports/mut-voc-mp2.md, item 6): it tells a workspace's form ids from "
-           'unknown ones; nothing read or changed',
-    a_answer=(404, {'success': False, 'error': 'Form not found'}), unknown_answer=(200, {'success': True}))
 _IMPORTED_IDS = {'A': {'form_id': FORM_A2}, 'B': {'form_id': FORM_B2}, UNKNOWN: {'form_id': 'ff_' + 'e' * 32}}
 _COMPARED_IDS = {'A': {'form_id': FORM_A, 'other': FORM_A2}, 'B': {'form_id': FORM_B, 'other': FORM_B2},
                  UNKNOWN: {'form_id': 'ff_' + 'f' * 32, 'other': 'ff_' + 'e' * 32}}
@@ -2609,7 +2603,7 @@ CASES: dict[tuple[str, str], RouteCase] = {
         without_a_workspace=_DEPLOYMENT_FORMS, deployment_ids=_DEPLOYMENT_FORM,
         deployment_admins_without_a_workspace=True),
     ('feedback_form_handler.py', 'DELETE /feedback-forms/<form_id>'): RouteCase(
-        ids=_FORM_IDS, without_a_workspace=_DEPLOYMENT_FORMS, deployment_ids=_DEPLOYMENT_FORM, known_gap=_DELETE_GAP,
+        ids=_FORM_IDS, without_a_workspace=_DEPLOYMENT_FORMS, deployment_ids=_DEPLOYMENT_FORM,
         deployment_admins_without_a_workspace=True),
     # The admin-only writes (``_require_test_link_admin``, ``_require_import_admin``; deleting test responses, an admin
     # or the form's creator): without the header only a deployment admin may make them.

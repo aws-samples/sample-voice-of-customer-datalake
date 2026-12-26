@@ -280,9 +280,11 @@ function updateForm(shared, formId, body) {
 }
 
 function deleteForm(shared, formId) {
-  // Idempotent like the real delete_item: an unknown id is still a 200.
+  // As the real delete (8.00.00): an unknown id is the 404, never a success (it would tell a workspace's form ids,
+  // refused deployment-wide with this 404, from unknown ones).
   const index = shared.mockFeedbackForms.findIndex((f) => f.form_id === formId);
-  if (index !== -1) shared.mockFeedbackForms.splice(index, 1);
+  if (index === -1) return fail(404, 'Form not found');
+  shared.mockFeedbackForms.splice(index, 1);
   // Its stats now 404 (the real stats route loads the form first). Stored
   // submissions survive, as feedback rows do.
   delete shared.mockFormStats[formId];

@@ -1922,22 +1922,31 @@ def test_a_refusal_that_stops_repeating_its_ids_asks_for_its_note_to_go(check, l
         check(world, CASES[('manual_import_handler.py', route)], route, ADA)
 
 
+#: The pair the form's delete answered without the header until 8.00.00 (G14): A's id the 404, an unknown one the
+#: deployment's idempotent success. Closed since; kept here to prove the known-gap mechanism on a real route.
+_CLOSED_DELETE_GAP = KnownGap(reason='the form delete before 8.00.00 (G14)',
+                              a_answer=(404, {'success': False, 'error': 'Form not found'}),
+                              unknown_answer=(200, {'success': True}))
+
+
 @pytest.mark.parametrize(('refusal', 'found'), [
     (f'Form of {WS_A}', 'with A data'),
     ('Gone', 'not its known gap'),
-], ids=['naming-a', 'another-answer'])
+    (None, 'it is closed, drop known_gap'),
+], ids=['naming-a', 'another-answer', 'closed'])
 def test_a_known_gap_answering_otherwise_is_caught(refusal, found, lambda_context):
-    """The form's delete without the header: any other refusal of A's id than its known gap's fails check 3 (a
-    pinned pair, not "any two answers that differ"); one that names A fails as A data."""
+    """The form's delete without the header, declared with its pre-8.00.00 gap: any other refusal of A's id than the
+    gap's fails check 3 (a pinned pair, not "any two answers that differ"), one that names A fails as A data, and a
+    route that answers both alike (``refusal`` None: the route as it is since G14) says the gap is to go."""
     import feedback_form_handler
     from shared.exceptions import NotFoundError
 
     route = 'DELETE /feedback-forms/<form_id>'
-    case = CASES[('feedback_form_handler.py', route)]
+    case = replace(CASES[('feedback_form_handler.py', route)], known_gap=_CLOSED_DELETE_GAP)
     real = feedback_form_handler._refuse_a_workspaces_id
 
     def answering_otherwise(form_id: str, failure_message: str) -> None:
-        if form_id == case.ids['A']['form_id']:
+        if refusal is not None and form_id == case.ids['A']['form_id']:
             raise NotFoundError(refusal)
         real(form_id, failure_message)
 
@@ -1945,6 +1954,19 @@ def test_a_known_gap_answering_otherwise_is_caught(refusal, found, lambda_contex
             patch.object(feedback_form_handler, '_refuse_a_workspaces_id', answering_otherwise), \
             pytest.raises(AssertionError, match=found):
         check_missing_header(world, case, route, ADA)
+
+
+def test_the_form_delete_answers_a_workspaces_id_and_an_unknown_one_alike_without_the_header(lambda_context):
+    """G14 (8.00.00): deployment-wide, a delete of A's form id and of an unknown id are the same 404, so the route
+    tells no workspace's ids from unknown ones; nothing changes."""
+    route = 'DELETE /feedback-forms/<form_id>'
+    case = CASES[('feedback_form_handler.py', route)]
+    assert case.known_gap is None
+    with WORLDS['feedback_form_handler.py'](lambda_context) as world:
+        before = table_snapshot()
+        answers = [_refused(world, case, route, ws=None, ids=case.ids[which], caller=ADA) for which in ('A', UNKNOWN)]
+        assert table_snapshot() == before
+    assert answers == [(404, {'success': False, 'error': 'Form not found'})] * 2
 
 
 _IMPORT = 'from shared.workspace import resolve_workspace\n\n\n'

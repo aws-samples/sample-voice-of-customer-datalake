@@ -1491,8 +1491,11 @@ audit-row guard, so no role can change or remove it; when it cannot be written, 
 - a deployment form: as the deployment's other deletes are recorded (`lambda/shared/delete_audit.py`
   `record_delete_once`): `AUDIT#delete` / `feedback_form#{form_id}` in `voc-aggregates`, kind `feedback_form`, the
   form id, the actor `{sub, kind}` (never an email) and `deleted_at`; one row per form however often a delete that
-  failed half-way is retried, with the first attempt's count. The deployment's delete stays idempotent: an unknown
-  id answers success and records nothing.
+  failed half-way is retried, with the first attempt's count.
+
+An unknown id, in a workspace or not, is the 404 "Form not found" and records nothing (since 8.00.00: the
+deployment's delete once answered success, which told a workspace's form ids, refused deployment-wide with that 404,
+from unknown ones). A delete sent again after one that went through is the same 404.
 
 Both rows also say how many of the form's test responses the delete removes with it: `test_responses_deleted` (0
 when it has none; never their content). Their keys are read first, counted on the row, and then those same keys are
