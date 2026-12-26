@@ -50,6 +50,12 @@ export const DESIGN_CAPTURE_FUNCTION_BASE_NAME = 'voc-design-capture';
  */
 export const ENGINEERING_BOARD_FUNCTION_BASE_NAME = 'voc-engineering-board';
 /**
+ * The engineering inbox router (VocProcessingStack, lib/stacks/engineering-bus.ts; with the engineering agents).
+ * (8.00.00) The runtime invokes it by name when a Kiro models listing ended (engineering-kiro.ts; lambda/engineering/
+ * runtime/handler.py ROUTER_BASE_NAME, the same name), and it tells the listing's starter (bus/notices.py).
+ */
+export const ENGINEERING_ROUTER_FUNCTION_BASE_NAME = 'voc-engineering-router';
+/**
  * The engineering runs' start function (VocProcessingStack, lib/stacks/engineering-runtime.ts; with
  * the engineering agents): the runtime's code with a role of its own, entered at `start_handler`, which takes
  * `start_run` and refuses every other action. The Agents API in VocApiStack invokes it for

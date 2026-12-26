@@ -22,7 +22,7 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from typing import Any
 
-from engineering.bus.notices import RunStarters, run_changed
+from engineering.bus.notices import KIRO_LISTING_ENDED_ACTION, RunStarters, kiro_listing_ended, run_changed
 from engineering.bus.routing import DELIVERY, route
 from engineering.bus.schema import Message, MessageError, parse
 from engineering.bus.senders import judge
@@ -118,7 +118,10 @@ _router: Router | None = None
 
 
 def handler(event: Mapping[str, Any], context: Any) -> dict[str, Any]:
-    """EventBridge target: ``{source, detail-type, detail}``."""
+    """EventBridge target: ``{source, detail-type, detail}``. (8.00.00) Also the runtime's direct invoke when a Kiro
+    models listing ended (``{action: 'kiro_listing_ended', …}``, which no bus event carries: notices.py)."""
+    if event.get('action') == KIRO_LISTING_ENDED_ACTION:
+        return {'status': 'told' if kiro_listing_ended(event) else 'not_told'}
     global _router   # the warm container's clients, built once
     if _router is None:
         _router = _from_environment()

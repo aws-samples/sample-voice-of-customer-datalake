@@ -5,7 +5,9 @@
  * last listing named, or why it read none, and Refresh models (slice D2b-2: a store lists them too; one listing at a
  * time, the card read again while it runs). The key is never shown back: the box is cleared once it is saved. A failure says the server's
  * words, a change that went through but whose record failed included. The model names are matched by their spelling,
- * unverified since the 3.10.2 listing of 12-14, and the card says so.
+ * unverified since the 3.10.2 listing of 12-14, and the card says so. (8.00.00) The administrator who asked for a
+ * listing hears its end pushed (a `kiro_models` notice on their `runs` channel, from the inbox router: docs/realtime.md)
+ * and the card reads its state again at once; the 15 s read stays the fallback.
  * @module pages/Settings/KiroKeyCard
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -18,12 +20,15 @@ import { engineeringRegistryKeys } from '../../api/engineeringRegistryApi'
 import LoadFailed from '../../components/LoadFailed/LoadFailed'
 import SecretKeyForm from '../../components/SecretKeyForm/SecretKeyForm'
 import { serverReason } from '../../lib/errors'
+import { realtimePollInterval, useRealtimeJobRefresh } from '../../realtime/jobRefresh'
 import { useConfigStore } from '../../store/configStore'
 import { formatDateTime } from '../../utils/dateUtils'
 import { SectionHeader } from '../Company/ContextParts'
 
-/** How often the card reads the key's state again while a listing is under way. */
+/** How often the card reads the key's state again while a listing is under way (already the pushed views' fallback). */
 const LISTING_POLL_MS = 15_000
+/** A listing's end notice (lambda/engineering/bus/notices.py `KIRO_MODELS_JOB_TYPE`). */
+const KIRO_MODELS_JOB_TYPE = 'kiro_models'
 
 function KeyStatus({ state }: Readonly<{ state: KiroState }>) {
   const { t } = useTranslation('settings')
@@ -125,9 +130,12 @@ export default function KiroKeyCard() {
   const read = useQuery({
     queryKey: kiroKeys.state(), queryFn: engineeringKiroApi.state, enabled: configured,
     // (read again only while a listing is under way: it ends within its 15-minute cap)
-    refetchInterval: (query) => (query.state.data?.under_way === true ? LISTING_POLL_MS : false),
+    refetchInterval: (query) => (query.state.data?.under_way === true ? realtimePollInterval(LISTING_POLL_MS) : false),
   })
-  useRegistryAfterListing(read.data?.under_way === true)
+  const underWay = read.data?.under_way === true
+  // (8.00.00) the listing's end, pushed to whoever asked for it: read at once, not on the next 15 s read
+  useRealtimeJobRefresh({ jobType: KIRO_MODELS_JOB_TYPE }, [kiroKeys.state()], underWay)
+  useRegistryAfterListing(underWay)
   return (
     <section className="card space-y-3">
       <div className="flex flex-wrap items-start justify-between gap-2">

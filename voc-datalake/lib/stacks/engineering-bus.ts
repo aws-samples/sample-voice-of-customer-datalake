@@ -59,7 +59,7 @@ import type * as s3 from 'aws-cdk-lib/aws-s3';
 import * as sqs from 'aws-cdk-lib/aws-sqs';
 import { Construct } from 'constructs';
 
-import { ENGINEERING_BOARD_FUNCTION_BASE_NAME } from '../utils/function-names';
+import { ENGINEERING_BOARD_FUNCTION_BASE_NAME, ENGINEERING_ROUTER_FUNCTION_BASE_NAME } from '../utils/function-names';
 import { acknowledgeNag, acknowledgeNagOnResource, resourceFinding } from '../utils/nag-ack';
 import { createWorkerFunction, workerRole } from '../utils/worker-lambda';
 import {
@@ -308,7 +308,7 @@ export class EngineeringBus extends Construct {
     grantKeyThrough(role, props.kmsKey, ['dynamodb', 'sqs']);
     const router = createWorkerFunction(this, 'Router', {
       tree: 'engineering',
-      functionName: props.uniqueName('voc-engineering-router'),
+      functionName: props.uniqueName(ENGINEERING_ROUTER_FUNCTION_BASE_NAME),
       handler: 'engineering/bus/router.handler',
       role,
       layer: props.layer,
