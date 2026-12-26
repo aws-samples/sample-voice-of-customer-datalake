@@ -2600,11 +2600,15 @@ CASES: dict[tuple[str, str], RouteCase] = {
     # Without the header the comparison reads the deployment's copies of A's two ids, and nothing of A's.
     ('feedback_form_handler.py', 'GET /feedback-forms/<form_id>/compare'): RouteCase(
         ids=_COMPARED_IDS, query={'with': '{other}'}, without_a_workspace=_DEPLOYMENT_FORMS),
+    # A form's change and delete (8.00.00, W7e): without the header the deployment's admins or the form's creator
+    # (the deployment's fixture form has none, so a deployment admin only).
     ('feedback_form_handler.py', 'PUT /feedback-forms/<form_id>'): RouteCase(
         ids=_FORM_IDS, body={'title': 'Spring survey'}, literals={'Spring survey': 'the title the editor typed'},
-        without_a_workspace=_DEPLOYMENT_FORMS, deployment_ids=_DEPLOYMENT_FORM),
+        without_a_workspace=_DEPLOYMENT_FORMS, deployment_ids=_DEPLOYMENT_FORM,
+        deployment_admins_without_a_workspace=True),
     ('feedback_form_handler.py', 'DELETE /feedback-forms/<form_id>'): RouteCase(
-        ids=_FORM_IDS, without_a_workspace=_DEPLOYMENT_FORMS, deployment_ids=_DEPLOYMENT_FORM, known_gap=_DELETE_GAP),
+        ids=_FORM_IDS, without_a_workspace=_DEPLOYMENT_FORMS, deployment_ids=_DEPLOYMENT_FORM, known_gap=_DELETE_GAP,
+        deployment_admins_without_a_workspace=True),
     # The admin-only writes (``_require_test_link_admin``, ``_require_import_admin``; deleting test responses, an admin
     # or the form's creator): without the header only a deployment admin may make them.
     ('feedback_form_handler.py', 'POST /feedback-forms/<form_id>/test-link'): RouteCase(

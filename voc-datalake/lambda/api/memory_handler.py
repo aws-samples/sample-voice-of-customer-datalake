@@ -47,7 +47,7 @@ from shared import memory_store as store
 from shared.api import api_handler, create_api_resolver, validate_int
 from shared.aws import get_dynamodb_resource, get_s3_client, get_sqs_client
 from shared.category_access import CategoryScope
-from shared.category_gate import read_categories_config, scope_for_caller
+from shared.category_gate import read_categories_config, scope_in
 from shared.exceptions import (
     AuthorizationError,
     ConfigurationError,
@@ -148,9 +148,9 @@ def _caller() -> Caller:
 def _category_scope(caller: Caller) -> CategoryScope:
     """The feedback categories ``caller`` may see — company memories about any
     other category are hidden, like the reviews they were learned from. Inside a workspace, against that
-    workspace's categories and restricted sources (never the deployment's: D8).
-    Fails closed (ServiceError) when access cannot be verified."""
-    return scope_for_caller(caller, get_aggregates_table(), workspace=_workspace())
+    workspace's categories and restricted sources (never the deployment's: D8), where its admin role, never the
+    deployment's ``admins`` group, sees every category. Fails closed (ServiceError) when access cannot be verified."""
+    return scope_in(caller, get_aggregates_table(), _workspace_context())
 
 
 def _reader(caller: Caller) -> tuple[CategoryScope, HiddenNames | None]:

@@ -1791,7 +1791,7 @@ def test_a_metrics_read_inside_a_without_its_scope_is_caught(route, lambda_conte
     import metrics_handler
 
     with WORLDS['metrics_handler.py'](lambda_context) as world, \
-            patch.object(metrics_handler, '_request_scope', lambda: None), \
+            patch.object(metrics_handler, '_request_context', lambda: None), \
             pytest.raises(AssertionError, match="the deployment's data"):
         check_inside_a(world, CASES[('metrics_handler.py', route)], route)
 
@@ -2125,28 +2125,30 @@ def test_the_routes_resolver_resolves_first():
 _PINNED_BODIES: dict[str, dict[str, list[str]]] = {
     'metrics_handler.py': {
         # The middleware: the request's scope, resolved afresh, kept for this request only.
-        '_workspace_first': ['resolver.append_context(**{WORKSPACE_CONTEXT_KEY: _request_scope()})',
+        '_workspace_first': ['resolver.append_context(**{WORKSPACE_CONTEXT_KEY: _request_context()})',
                              'return next_middleware(resolver)'],
-        # The resolution: the module's RequestWorkspace (``scope`` resolves first: test above) on the current
+        # The resolution: the module's RequestWorkspace (``context`` resolves first: test above) on the current
         # event; outside a request (no event) None, which a request never is.
-        '_request_scope': ["event = getattr(app, 'current_event', None)",
-                           "raw = getattr(event, 'raw_event', None) if event is not None else None",
-                           'return _workspace.scope(raw) if isinstance(raw, dict) else None'],
-        # What every route reads: the value the middleware kept, or a 500, never a fresh or a deployment-wide one.
-        '_ws_scope': ['if WORKSPACE_CONTEXT_KEY not in app.context:\n    raise WorkspaceNotResolved(WORKSPACE_NOT_RESOLVED)',
-                      'return app.context[WORKSPACE_CONTEXT_KEY]'],
+        '_request_context': ["event = getattr(app, 'current_event', None)",
+                             "raw = getattr(event, 'raw_event', None) if event is not None else None",
+                             'return _workspace.context(raw) if isinstance(raw, dict) else None'],
+        # What every route reads: the membership the middleware kept, or a 500, never a fresh or a deployment-wide
+        # one; and its scope, of that membership only (W7e: the category gate needs the role there too).
+        '_ws_context': ['if WORKSPACE_CONTEXT_KEY not in app.context:\n    raise WorkspaceNotResolved(WORKSPACE_NOT_RESOLVED)',
+                        'return app.context[WORKSPACE_CONTEXT_KEY]'],
+        '_ws_scope': ['return optional_scope(_ws_context())'],
     },
 }
 
 
 #: The module-level names a pinned middleware's lines read, beside its functions: each must be bound once.
-_PINNED_NAMES = ('app', '_workspace', 'WORKSPACE_CONTEXT_KEY', 'WORKSPACE_NOT_RESOLVED', 'WorkspaceNotResolved')
+_PINNED_NAMES = ('app', '_workspace', 'optional_scope', 'WORKSPACE_CONTEXT_KEY', 'WORKSPACE_NOT_RESOLVED', 'WorkspaceNotResolved')
 #: Names the pinned lines read that the module must never bind at all (builtins: a module-level one would shadow it).
 _PINNED_BUILTINS = ('getattr', 'isinstance')
 #: Each pinned function's parameters, as written.
 _PINNED_PARAMETERS: dict[str, dict[str, str]] = {
-    'metrics_handler.py': {'_workspace_first': 'resolver: Any, next_middleware: Any', '_request_scope': '',
-                           '_ws_scope': ''},
+    'metrics_handler.py': {'_workspace_first': 'resolver: Any, next_middleware: Any', '_request_context': '',
+                           '_ws_context': '', '_ws_scope': ''},
 }
 
 
@@ -2190,7 +2192,7 @@ def test_the_pinned_middlewares_resolve_first(file):
               and isinstance(node.func, ast.Attribute) and node.func.attr == 'append_context'
               and ('WORKSPACE_CONTEXT_KEY' in ast.unparse(node) or any(kw.arg == key for kw in node.keywords)
                    or any(kw.arg is None for kw in node.keywords))]
-    assert stores == ['resolver.append_context(**{WORKSPACE_CONTEXT_KEY: _request_scope()})']
+    assert stores == ['resolver.append_context(**{WORKSPACE_CONTEXT_KEY: _request_context()})']
     assert not [node for node in ast.walk(tree) if isinstance(node, ast.Subscript) and isinstance(node.ctx, ast.Store)
                 and ast.unparse(node.value).endswith('context')]
     assert len([node for node in ast.walk(tree) if isinstance(node, ast.Constant) and node.value == key]) == 1

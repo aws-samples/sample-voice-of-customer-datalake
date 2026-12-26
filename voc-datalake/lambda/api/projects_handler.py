@@ -235,10 +235,10 @@ def _caller_category_scope() -> dict:
     applies it); a restricted user's persona/research/document job therefore
     never quotes a review they could not see. Admins cost no read.
     """
-    # In a workspace: its categories and restricted sources (3h-S8); the person's own access row and the deployment
-    # `admins` shortcut are still the deployment's (docs/multi-workspace.md, the 3h-S3c entry's open points, 3h-S1c).
+    # In a workspace: its categories, restricted sources and the person's row there, where its admin role (never the
+    # deployment's `admins` group) sees everything (shared/category_gate.py ``scope_in``).
     scope = category_gate.scope_for_event(app.current_event.raw_event, get_aggregates_table(),
-                                          workspace=_request_scope().workspace)
+                                          context=_request_scope().context)
     return category_access.scope_to_config(scope)
 
 

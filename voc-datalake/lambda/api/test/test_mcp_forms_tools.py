@@ -232,15 +232,15 @@ def test_the_minters_source_and_category_access_apply_to_every_read(world, form,
         assert (page['total'], report['responses'], report['test_responses'], listed['responses']) == (0, 0, 0, 0)
 
 
-def test_a_workspace_viewer_lists_and_reads_a_form_but_not_its_responses_or_report(ws_form, lambda_context):
-    """The routes' own rule: any member reads the forms; the Results reads are its editors' and admins'."""
+def test_a_workspace_viewer_reads_a_form_its_results_responses_and_report(ws_form, lambda_context):
+    """The routes' own rule (8.00.00, W7e): any member reads the forms, their results, responses and report, within
+    their access (a viewer's through the source's PII policy: test_feedback_form_reader_access.py)."""
     listed = over_mcp(lambda_context, 'forms_list', VIEWER, {}, ws=WS)[1]
     assert [row['form_id'] for row in listed['forms']] == [ws_form]
-    assert over_mcp(lambda_context, 'forms_get', VIEWER, {'form_id': ws_form}, ws=WS)[0] == 200
-    for name in ('forms_get_responses', 'forms_get_report', 'forms_get_results'):
-        assert over_mcp(lambda_context, name, VIEWER, {'form_id': ws_form}, ws=WS)[0] == 403, name
-    editors = over_mcp(lambda_context, 'forms_get_responses', EDITOR, {'form_id': ws_form}, ws=WS)[1]
-    assert editors['total'] == 3
+    for name in ('forms_get', 'forms_get_responses', 'forms_get_report', 'forms_get_results'):
+        assert over_mcp(lambda_context, name, VIEWER, {'form_id': ws_form}, ws=WS)[0] == 200, name
+    viewers = over_mcp(lambda_context, 'forms_get_responses', VIEWER, {'form_id': ws_form}, ws=WS)[1]
+    assert viewers['total'] == 3
 
 
 def test_another_workspaces_form_is_not_found_either_way(form, ws_form, lambda_context):

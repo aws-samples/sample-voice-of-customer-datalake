@@ -269,8 +269,11 @@ def build_for_user(tables: Tables, request: BuildRequest, now: datetime) -> dict
         store.mark_failed(tables.aggregates, request.sub, day, now, workspace=workspace)
         notify_brief(request.sub, day, store.STATUS_FAILED, workspace)
         return {'outcome': 'reader_gone', 'model_calls': 0, 'cards': 0}
+    # In a workspace only its admin role sees every category (``_reader_for`` sets ``is_curator`` to exactly that
+    # there); the deployment's ``admins`` group grants nothing inside one.
     scope = scope_for_caller(Caller(subject=reader.sub, is_admin=reader.is_admin, username=reader.username),
-                             tables.aggregates, workspace=workspace)
+                             tables.aggregates, workspace=workspace,
+                             workspace_admin=workspace is not None and reader.is_curator)
     marker = store.feedback_marker(tables.aggregates, now, workspace=workspace)
     org = org_layer(tables, scope, now, marker, workspace=workspace)
     words = _write_for_reader(tables, reader, scope,

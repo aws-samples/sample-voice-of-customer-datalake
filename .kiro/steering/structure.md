@@ -552,7 +552,7 @@ embeddable widget calls from the customer's own site.
 | DELETE | `/feedback-forms/{id}/responses?test=true` | Cognito | Delete the form's test responses (an admin or the form's creator; recorded first) |
 | POST | `/feedback-forms/{id}/test-link` | Cognito | Issue or rotate the test link and set its `link_enabled` / `record` (admins; the only answer with the token) |
 | POST | `/feedback-forms/{id}/import` | Cognito | An imported form's rows `{rows (≤ 5,000), mapping, date_order?, offset?, dry_run?, file \| file_key}` → `{accepted, refused, refused_count, run_id, raw_s3_key}`: types and ranges checked, never the logic path; queued as responses with their own dates; the file kept write-once (admins acting as themselves; docs/import-wizard.md) |
-| GET | `/feedback-forms/{id}/report` | Cognito | The form's report: KPIs, heatmaps, segments, themes with real quotes, the AI summary (editors and admins, as Results); also the MCP tool `forms_get_report` (the AI summary only on its own view) |
+| GET | `/feedback-forms/{id}/report` | Cognito | The form's report: KPIs, heatmaps, segments, themes with real quotes, the AI summary (every member reads it, as Results; 8.00.00); also the MCP tool `forms_get_report` (the AI summary only on its own view) |
 | GET | `/feedback-forms/{id}/compare` | Cognito | The form beside up to 10 of the scope's forms (`with`), each split by `by=hidden.<id>` when asked (as Results; `by` without `with` is a 400) |
 | GET | `/feedback-forms/{id}/config` | **public** | Form config for the widget |
 | POST | `/feedback-forms/{id}/submit` | **public** | Submit feedback |
@@ -612,13 +612,12 @@ embeddable widget calls from the customer's own site.
 > `api-stack.test.ts` asserts the handler and stack stay in step, and that only
 > the four public routes are unauthenticated.
 
-> ⚠️ **"Cognito" above means authenticated, not authorized per form.** Outside a workspace, any signed-in user can
-> create, update or delete any form and read any form's submissions: an owner decision recorded in
-> `feedback_form_handler.py` (the Feedback Forms page is every user's). Inside a workspace (`X-Workspace-Id`) a write
-> needs the editor or admin role there, read fresh from the table (`_request_scope`), and the reads are the workspace's
-> own. The test link and imports are admins' (`require_settings_admin`); deleting test responses is an admin's or the
-> form's creator's. No route checks who created a form before an edit, unlike projects, which enforce
-> per-project visibility and membership (see the Projects table below).
+> **Who may do what** (8.00.00; docs/feedback-forms.md → Access to form management, tests in
+> `lambda/api/test/test_feedback_form_access.py`): outside a workspace any signed-in user creates a form (and is its
+> creator) and reads every form within their category and source access; the deployment's `admins` (acting as
+> themselves) or the form's creator change or delete it. Inside a workspace any member reads, its editors and admins
+> create and change, its admins or the creator delete. The test link and imports are admins'. A reader who may not
+> change the form reads its responses' contact details through the `feedback_form` source's PII policy.
 
 ### Projects (projects_handler.py)
 

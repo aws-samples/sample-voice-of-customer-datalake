@@ -16,15 +16,16 @@ from category_access_fixtures import CATEGORIES_CONFIG
 from feedback_edit_fixtures import ADMIN_CLAIMS, ITEM
 from moto import mock_aws
 from moto_helpers import invoke, pk_sk_table, rest_event, seeded_category_edit_tables
+from workspace_fixtures import EDITOR, VIEWER
 
 import feedback_edit_handler
 from shared.workspace_request import RequestWorkspace
 
 WS_A = 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8'
 WS_B = 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D9'
-EDITOR = {'sub': 'sub-ed', 'cognito:groups': 'users', 'cognito:username': 'ed'}
-VIEWER = {'sub': 'sub-vi', 'cognito:groups': 'users', 'cognito:username': 'vi'}
 MEMBER_B = {'sub': 'sub-bo', 'cognito:groups': 'users', 'cognito:username': 'bo'}
+#: In the deployment's ``admins`` group: it grants nothing inside a workspace (W7e).
+GROUP_ADMIN = {'sub': 'sub-ga', 'cognito:groups': 'admins', 'cognito:username': 'ga'}
 PREFIX = f'WS#{WS_A}#'
 WORKSPACE_ITEM = {**ITEM, 'pk': f'{PREFIX}SOURCE#web', 'gsi4pk': f'{PREFIX}FEEDBACK#f1',
                   'gsi2pk': f'{PREFIX}CATEGORY#delivery'}
@@ -152,3 +153,32 @@ def test_the_writer_refuses_a_key_outside_the_workspace(world):
     with pytest.raises(OutOfScopeError):
         writer.update_item(Key={'pk': ITEM['pk'], 'sk': ITEM['sk']}, UpdateExpression='SET #c = :c',
                            ExpressionAttributeNames={'#c': 'category'}, ExpressionAttributeValues={':c': 'x'})
+
+
+class TestTheCategoryScopeIsTheWorkspaces:
+    """W7e (tenet 6): a review the workspace's own access row hides is not found for its editor, even one in the
+    deployment's ``admins`` group; the workspace's admin role sees every category there, whatever their row says."""
+
+    @staticmethod
+    def _restricted(world, member: dict, role: str) -> None:
+        from shared.category_access import access_key
+        from shared.ws_repo import WorkspaceScope
+
+        _feedback, aggregates, _resolver, workspaces = world
+        workspaces.put_item(Item={'pk': f'WS#{WS_A}', 'sk': f"MEMBER#{member['sub']}", 'role': role})
+        aggregates.put_item(Item={**access_key(member['sub'], workspace=WorkspaceScope(WS_A)),
+                                  'categories': ['billing']})
+
+    def test_the_deployments_admins_group_editing_in_a_is_held_to_as_row(self, world, lambda_context):
+        self._restricted(world, GROUP_ADMIN, 'editor')
+        status, body = _put(world, lambda_context, 'category', {'category': 'billing'}, claims=GROUP_ADMIN,
+                            ws=WS_A)
+
+        assert (status, body['error'], _stored(world, WORKSPACE_ITEM)['category']) == (
+            404, 'Feedback not found', 'delivery')
+
+    def test_the_workspaces_admin_edits_any_category_there(self, world, lambda_context):
+        self._restricted(world, EDITOR, 'admin')
+        status, body = _put(world, lambda_context, 'category', {'category': 'billing'}, claims=EDITOR, ws=WS_A)
+
+        assert (status, _stored(world, WORKSPACE_ITEM)['category']) == (200, 'billing'), body

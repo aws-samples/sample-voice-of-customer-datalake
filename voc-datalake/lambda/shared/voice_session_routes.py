@@ -112,7 +112,7 @@ def _start(project_id: str, subject: VoiceSubject) -> Response:
     caller = company_personas_routes.caller_of(app)
     scope = _scope()
     category_scope = category_gate.scope_for_event(app.current_event.raw_event, get_aggregates_table(),
-                                                   workspace=scope.workspace)
+                                                   context=scope.context)
     started = voice_sessions.mint(_stores(), config, project_id, subject, caller, json_object_body(app),
                                   category_scope, workspace=scope.workspace)
     return Response(status_code=201, content_type=content_types.APPLICATION_JSON, body=json.dumps(started))

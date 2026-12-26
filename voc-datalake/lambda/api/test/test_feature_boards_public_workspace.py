@@ -305,7 +305,7 @@ def test_a_visitors_read_never_seeds_a_workspaces_boards(call):
     """A non-member's call writes nothing there: no board, so the listing is empty and the default board is the one
     404; the workspace's partition stays empty (no Sales board, slug guard, seeded marker or audience row)."""
     assert call('GET', '/feature-requests/boards', headers=_in('cedar')) == (200, {'boards': [], 'viewer': {
-        'email': VISITOR['email'], 'name': '', 'is_admin': False, 'pool': 'board'}})
+        'email': VISITOR['email'], 'name': '', 'is_admin': False, 'pool': 'board'}, 'brand_name': ''})
     assert call('GET', '/feature-requests', headers=_in('cedar'))[0] == 404
     resource = boto3.resource('dynamodb', region_name='us-east-1')
     written = [item for table in ('requests', 'participants') for item in resource.Table(table).scan()['Items']

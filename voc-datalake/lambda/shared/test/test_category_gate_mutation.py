@@ -108,29 +108,29 @@ class TestScopeForCaller:
     def test_delegated_caller_resolves_from_its_row(self, is_admin: bool) -> None:
         table = _table({'Item': {'categories': ['app']}}, {'Item': {'categories': []}}, {})
         scope = category_gate.scope_for_caller(
-            Caller(subject='u1', is_admin=is_admin, delegated=True), table, workspace=None)
+            Caller(subject='u1', is_admin=is_admin, delegated=True), table, workspace=None, workspace_admin=False)
         assert scope == ca.CategoryScope(all=False, categories=frozenset({'app'}))
 
     def test_subjectless_caller_sees_nothing_without_a_read(self) -> None:
         table = MagicMock()
-        assert category_gate.scope_for_caller(Caller(subject=''), table, workspace=None) == ca.NOTHING
+        assert category_gate.scope_for_caller(Caller(subject=''), table, workspace=None, workspace_admin=False) == ca.NOTHING
         table.get_item.assert_not_called()
 
     def test_unconfigured_table_names_the_failure(self) -> None:
         with pytest.raises(ServiceError) as raised:
-            category_gate.scope_for_caller(Caller(subject='u1'), None, workspace=None)
+            category_gate.scope_for_caller(Caller(subject='u1'), None, workspace=None, workspace_admin=False)
         assert str(raised.value) == 'Could not verify category access. Please retry.'
 
     def test_no_row_skips_the_config_read_but_reads_the_restricted_sources(self) -> None:
         table = _table({}, {})
-        assert category_gate.scope_for_caller(Caller(subject='u1'), table, workspace=None) == ca.UNRESTRICTED
+        assert category_gate.scope_for_caller(Caller(subject='u1'), table, workspace=None, workspace_admin=False) == ca.UNRESTRICTED
         assert table.get_item.call_args_list == [
             call(Key=ca.access_key('u1')), call(Key=SOURCES_SETTINGS_KEY, ConsistentRead=True)]
 
     def test_restricted_row_adds_owned_categories_from_the_config(self) -> None:
         config = [{'name': 'delivery', 'owners': [{'sub': 'u1'}]}]
         table = _table({'Item': {'categories': ['app']}}, {'Item': {'categories': config}}, {})
-        scope = category_gate.scope_for_caller(Caller(subject='u1'), table, workspace=None)
+        scope = category_gate.scope_for_caller(Caller(subject='u1'), table, workspace=None, workspace_admin=False)
         assert scope == ca.CategoryScope(all=False, categories=frozenset({'app', 'delivery'}))
         assert table.get_item.call_count == 3
 
@@ -138,13 +138,13 @@ class TestScopeForCaller:
         sources = [{'id': 'support_tickets', 'restricted': True}, {'id': 'sales', 'restricted': False},
                    {'restricted': True}, 'junk']
         table = _table({}, {'Item': {'sources': sources}})
-        scope = category_gate.scope_for_caller(Caller(subject='u1'), table, workspace=None)
+        scope = category_gate.scope_for_caller(Caller(subject='u1'), table, workspace=None, workspace_admin=False)
         assert scope == ca.CategoryScope(all=True, source_deny=frozenset({'support_tickets'}))
         assert scope.all is False
 
     def test_an_explicit_grant_skips_the_sources_read(self) -> None:
         table = _table({'Item': {'sources': ['support_tickets']}})
-        scope = category_gate.scope_for_caller(Caller(subject='u1'), table, workspace=None)
+        scope = category_gate.scope_for_caller(Caller(subject='u1'), table, workspace=None, workspace_admin=False)
         assert scope.source_allow == frozenset({'support_tickets'})
         assert table.get_item.call_count == 1
 

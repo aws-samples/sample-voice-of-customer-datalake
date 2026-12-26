@@ -4,14 +4,20 @@ Handles: /feedback-forms/* - multiple forms management
 
 Two paths (docs/multi-workspace.md, "Public and non-user entry points"; docs/feedback-forms.md, "Workspaces"):
 
-* the signed-in routes (list, create, update, delete, stats, submissions) act in the workspace ``X-Workspace-Id``
-  names when the request sends it (shared/workspace_request.py ``RequestWorkspace``, resolved first in each route:
-  400 for an empty header, the one 404 for a non-member, an unknown or ``deleting`` workspace; a platform admin
-  enters as admin, live-checked and audited). There any member reads, and only its editors and admins create,
-  update and delete (a viewer 403; the role read from the table, never the 30 s cache). The workspace's forms live
+* the signed-in routes (list, create, update, delete, stats, submissions, results, report, compare, responses) act in
+  the workspace ``X-Workspace-Id`` names when the request sends it (shared/workspace_request.py ``RequestWorkspace``,
+  resolved first in each route: 400 for an empty header, the one 404 for a non-member, an unknown or ``deleting``
+  workspace; a platform admin enters as admin, live-checked and audited). There any member reads the forms, their
+  results and responses, and only its editors and admins create and change them (a viewer 403; the role read from the
+  table, never the 30 s cache); a form's delete, and its test responses' alone, are its admins' or its creator's.
+  Without the header the deployment's admins (acting as themselves) or a form's creator change and delete it, any
+  signed-in user creates one (and is its creator) and reads every form (8.00.00, W7e: ``_may_edit_form``,
+  ``_admin_or_creator``). Every read admits only what the caller's category and source access admit, and a reader who
+  may not change the form reads its responses' contact details withheld where the ``feedback_form`` source's PII
+  policy does not allow personal data (shared/form_contact_policy.py). The workspace's forms live
   in ``WS#{ws}#FEEDBACK_FORM`` / ``FORM#{id}`` (through ``ws_table``), each with a lookup row ``FORM#{id}`` / ``META``
   in voc-workspaces naming the workspace (shared/workspace_routing.py), and their stats read the workspace's
-  feedback partition. Without the header, everything is deployment-wide, as before;
+  feedback partition. Without the header, everything is deployment-wide;
 * an imported form (7.67.00, the import wizard: ``imported`` on create, docs/import-wizard.md) is Off for good and has
   no public link: every public route answers it as an unknown id, a save cannot turn it on and it takes no test link.
   Its responses are the survey export it was made from, ``POST /feedback-forms/{id}/import`` (admins, acting as
@@ -78,6 +84,7 @@ from shared.exceptions import (
 from shared.feedback_form_participants import record_form_response, resolve_form_participant
 from shared.feedback_form_raw import FEEDBACK_FORM_SOURCE, archive_submission
 from shared.feedback_partitions import source_partition
+from shared.form_contact_policy import hides_contacts, reader_rows
 from shared.form_test_responses import form_sk_prefix, test_response_key, test_responses_partition
 from shared.form_theme import validate_theme
 from shared.forms_v2_report import REPORT_PREFIX, ai_view, latest_report, report_sections, themes
@@ -245,6 +252,13 @@ def _resolved_context() -> WorkspaceContext | None:
     if _CONTEXT_KEY not in app.context:
         raise ServiceError('The workspace of this request was not resolved')
     return app.context[_CONTEXT_KEY]
+
+
+def _caller_access() -> category_access.CategoryScope:
+    """The caller's category and source access in the membership ``_request_scope`` resolved for THIS request
+    (shared/category_gate.py ``scope_for_event``: inside a workspace its own row, categories and restricted sources,
+    and its admin role, never the deployment's ``admins``, sees everything). A failed read is a 500."""
+    return scope_for_event(app.current_event.raw_event, aggregates_table, context=_resolved_context())
 
 
 # ============================================
@@ -795,6 +809,20 @@ def _read_form(form_id: str, failure_message: str, scope: WorkspaceScope | None 
         raise ServiceError(failure_message) from e
 
 
+def _stored_form_or_none(form_id: str, scope: WorkspaceScope | None) -> dict | None:
+    """The form a delete acts on: a workspace's own (``_read_form``: the 404 for one it does not hold), or the
+    deployment's, None when there is none (its delete stays idempotent: success, nothing recorded)."""
+    if scope is not None:
+        return _read_form(form_id, 'Failed to delete form', scope)
+    try:
+        return _stored_form(form_id, None)
+    except NotFoundError:
+        return None
+    except Exception as e:
+        logger.exception(f"Error reading form {form_id}: {e}")
+        raise ServiceError('Failed to delete form') from e
+
+
 class _RatingTally:
     """The rating statistics the submissions and stats routes both report.
 
@@ -997,10 +1025,10 @@ app = create_api_resolver()
 # Forms CRUD Endpoints
 # ============================================
 #
-# Access decision (owner, recorded so reviewers stop re-raising #242 here):
-# create, update and delete are INTENTIONALLY open to any authenticated user and
-# are not admin-gated — the Feedback Forms UI is available to every user. Do not
-# add require_admin; the public routes are hardened by input validation instead.
+# Access (8.00.00, W7e, the owner's decision replacing #242's "open to any authenticated user"): outside a workspace
+# any signed-in user creates a form and reads every form within their category and source access; only the
+# deployment's admins (acting as themselves) or the form's creator change or delete it (``_may_edit_form``,
+# ``_admin_or_creator``). Inside a workspace its roles decide (module docstring). The public routes are unchanged.
 
 # DynamoDB caps an IN list at 100 operands.
 _MAX_IN_OPERANDS = 100
@@ -1033,7 +1061,7 @@ def _stats_for_forms(items: list[dict], scope: WorkspaceScope | None) -> dict[st
     """
     if not feedback_table:
         raise ConfigurationError('Feedback table not configured')
-    access = scope_for_event(app.current_event.raw_event, aggregates_table, workspace=scope)
+    access = _caller_access()
     form_ids_by_pk: dict[str, list[str]] = {}
     definitions: dict[str, dict[str, Any]] = {}
     for item in items:
@@ -1070,7 +1098,7 @@ def list_forms():
         response = query_partition(scope, _forms_table(), 'pk', _forms_partition(scope),
                                    sort=SortRange('sk', 'begins_with', _FORM_PREFIX), ConsistentRead=True)
         items = response.get('Items', [])
-        forms = [item_to_form(item) for item in items]
+        forms = [{**item_to_form(item), **_caller_permissions(item)} for item in items]
         forms.sort(key=lambda x: x['created_at'], reverse=True)
     except Exception as e:
         logger.exception(f"Error listing forms: {e}")
@@ -1095,21 +1123,19 @@ def get_form(form_id: str):
     ``migrated_from``), plus ``response_count``: its stored responses as `GET …/stats` counts them (the caller's
     category scope applied), and ``has_responses`` also when that count is not 0. The builder's read. In a workspace
     only one of its own (404 otherwise); any member. A count that cannot be read leaves it out (``stats_error``),
-    never a 0 it did not measure. ``can_delete_test_responses``: whether this caller may delete the form's test
-    responses (``_may_delete_test_responses``), so the builder offers Delete all to those people only."""
+    never a 0 it did not measure. ``can_edit`` / ``can_delete`` (8.00.00) and ``can_delete_test_responses``: what this
+    caller may do to the form (``_caller_permissions``), so the builder offers those actions to those people only."""
     scope = _request_scope()
     item = _read_form(form_id, 'Failed to fetch form', scope)
-    form = item_to_form(item)
+    form = {**item_to_form(item), **_caller_permissions(item)}
     try:
         count = int((_stats_for_forms([item], scope).get(form_id) or {}).get('total_submissions') or 0)
     except Exception as e:
         metrics.add_metric(name='FeedbackFormStatsReadFailed', unit='Count', value=1)
         logger.exception(f"Error counting the responses of form {form_id}: {e}")
-        return {'success': True, 'form': {**form, 'can_delete_test_responses': _may_delete_test_responses(item)},
-                'stats_error': 'Failed to count the form\'s responses'}
+        return {'success': True, 'form': form, 'stats_error': 'Failed to count the form\'s responses'}
     return {'success': True,
-            'form': {**form, 'response_count': count, 'has_responses': form['has_responses'] or count > 0,
-                     'can_delete_test_responses': _may_delete_test_responses(item)}}
+            'form': {**form, 'response_count': count, 'has_responses': form['has_responses'] or count > 0}}
 
 
 @app.post("/feedback-forms")
@@ -1133,7 +1159,7 @@ def create_form():
         logger.exception(f"Error creating form: {e}")
         raise ServiceError('Failed to create form') from e
     logger.info(f"Created feedback form: {item['form_id']}")
-    return {'success': True, 'form': item_to_form(item)}
+    return {'success': True, 'form': {**item_to_form(item), **_caller_permissions(item)}}
 
 
 def _create_workspace_form(item: dict, scope: WorkspaceScope) -> None:
@@ -1411,6 +1437,8 @@ def update_form(form_id: str):
     if scope is None:
         _refuse_a_workspaces_id(form_id, 'Failed to update form')
     stored = _read_form(form_id, 'Failed to update form', scope)
+    if not _may_edit_form(stored):
+        raise AuthorizationError(FORM_EDITORS, code='form_admin_or_creator')
     if names_app_feedback(body.get('tags')) and not _made_for_app_feedback(stored):
         raise ValidationError(RESERVED_MESSAGE)
     if fv2.imported_of(stored) is not None and body.get('enabled') is True:
@@ -1436,7 +1464,8 @@ def update_form(form_id: str):
             raise ConflictError(fv2.CHANGED_MEANWHILE, code='revision_conflict', details=_saved_by(current)) from e
         logger.exception(f"Error updating form: {e}")
         raise ServiceError('Failed to update form') from e
-    saved: dict[str, Any] = {'success': True, 'form': item_to_form(response.get('Attributes', {}))}
+    stored_now = response.get('Attributes', {})
+    saved: dict[str, Any] = {'success': True, 'form': {**item_to_form(stored_now), **_caller_permissions(stored_now)}}
     if plan.warnings:
         saved['warnings'] = plan.warnings
     return saved
@@ -1566,13 +1595,14 @@ def delete_form(form_id: str):
     scope = _request_scope(write=True)
     if scope is None:
         _refuse_a_workspaces_id(form_id, 'Failed to delete form')
-    else:
-        _read_form(form_id, 'Failed to delete form', scope)  # 404 for a form this workspace does not hold
+    stored = _stored_form_or_none(form_id, scope)  # a workspace's unknown id is the 404; the deployment's, below
+    if stored is not None and not _admin_or_creator(stored, fresh=True):
+        raise AuthorizationError(FORM_DELETERS, code='form_admin_or_creator')
     try:
         tests = _test_response_keys(form_id, scope)
         if scope is not None:
             _record_form_delete(scope, form_id, test_responses=len(tests))
-        elif _forms(None).get_item(_form_key(form_id, None)).get('Item'):
+        elif stored is not None:
             record_delete_once(_forms_table(), kind=FORM_DELETE_KIND, record_id=form_id, target={'form_id': form_id},
                                actor=actor_from_event(app.current_event.raw_event),
                                counts={TEST_RESPONSES_DELETED: len(tests)})
@@ -2237,7 +2267,7 @@ def get_form_submissions(form_id: str):
     source_channel = f'form_{form_id}'
     source_pk = _form_source_pk(form, workspace)
     # Read before the try: a failed access read is its own 500, not "no submissions".
-    scope = scope_for_event(app.current_event.raw_event, aggregates_table, workspace=workspace)
+    scope = _caller_access()
 
     try:
         items = []
@@ -2324,7 +2354,7 @@ def get_form_stats(form_id: str):
 
     source_channel = f'form_{form_id}'
     source_pk = _form_source_pk(form, workspace)
-    scope = scope_for_event(app.current_event.raw_event, aggregates_table, workspace=workspace)
+    scope = _caller_access()
 
     try:
         ratings = _RatingTally(_definition(form))
@@ -2376,24 +2406,58 @@ def _require_test_link_admin() -> None:
 
 
 TEST_RESPONSES_DELETERS = "Only an admin or the form's creator can delete its test responses"
+FORM_DELETERS = "Only an admin or the form's creator can delete it"
+FORM_EDITORS = "Only an admin or the form's creator can change it"
 
 
-def _may_delete_test_responses(form: Mapping[str, Any], *, fresh: bool = False) -> bool:
-    """Whether the caller may delete ``form``'s test responses: the person who created it (its ``created_by``,
-    acting as themselves, never a delegated caller), or an admin (of the workspace the request names, else of the
-    deployment: ``require_settings_admin``). ``fresh`` reads the workspace role from the table, as a write does; the
-    single read's flag takes the request's cached one. A form created before 7.55.00 has no ``created_by``: its
-    admins only."""
-    event = app.current_event.raw_event
+def _created_by_caller(form: Mapping[str, Any], *, acting: bool = False) -> bool:
+    """Whether the request's caller created ``form`` (its ``created_by``, the creator's own sub). By default only the
+    person acting as themselves; ``acting`` also admits a delegated caller acting for them (a plan step they
+    approved), never an MCP credential's or an agent's own sub. A form created before 7.55.00 has no creator."""
     creator = form.get('created_by')
-    if isinstance(creator, str) and creator and not caller_from_event(event).delegated \
-            and creator == get_caller_subject(event):
+    if not isinstance(creator, str) or not creator:
+        return False
+    event = app.current_event.raw_event
+    caller = caller_from_event(event)
+    if caller.delegated:
+        return acting and caller.subject == creator
+    return creator == get_caller_subject(event)
+
+
+def _admin_or_creator(form: Mapping[str, Any], *, fresh: bool = False) -> bool:
+    """Whether the caller may delete ``form``, or its test responses alone: the person who created it (acting as
+    themselves, never a delegated caller), or an admin (of the workspace the request names, else of the deployment:
+    ``require_settings_admin``). ``fresh`` reads the workspace role from the table, as a write does; the single read's
+    flag takes the request's cached one. A form created before 7.55.00 has no ``created_by``: its admins only."""
+    if _created_by_caller(form):
         return True
+    event = app.current_event.raw_event
     try:
         require_settings_admin(event, _workspace.context(event, fresh=fresh))
     except AuthorizationError:
         return False
     return True
+
+
+def _may_edit_form(form: Mapping[str, Any]) -> bool:
+    """Whether the caller may change ``form`` (8.00.00, W7e; tenet 3), and so reads its responses as stored
+    (shared/form_contact_policy.py; everyone else only reads, through the source's PII policy): inside a workspace its
+    editors and admins (``can_edit`` of the request's membership); outside one the deployment's admins acting as
+    themselves, or the form's creator (a plan step they approved included)."""
+    context = _resolved_context()
+    if context is not None:
+        return can_edit(context)
+    caller = caller_from_event(app.current_event.raw_event)
+    return (caller.is_admin and not caller.delegated) or _created_by_caller(form, acting=True)
+
+
+def _caller_permissions(form: Mapping[str, Any]) -> dict[str, bool]:
+    """What the caller may do to ``form``, for the web app to offer (the routes check each again): change it
+    (``_may_edit_form``), and delete it or its test responses (``_admin_or_creator``, who must also write: inside a
+    workspace an editor or admin)."""
+    edits = _may_edit_form(form)
+    deletes = edits and _admin_or_creator(form)
+    return {'can_edit': edits, 'can_delete': deletes, 'can_delete_test_responses': deletes}
 
 
 def _iframe_url(form_id: str) -> str:
@@ -2720,12 +2784,24 @@ def _read_view_rows(form: Mapping[str, Any], form_id: str, workspace: WorkspaceS
                     definition: Mapping[str, Any], *, real: bool, test: bool) -> tuple[list[ResultRow], list[ResultRow]]:
     """``(real rows, test rows)`` of the form (each read only when asked for): only what the caller's category access
     and source access admit, against the workspace's configuration in a workspace (``scope_for_event``: a failed read
-    of either is a 500, never "everything")."""
-    access = scope_for_event(app.current_event.raw_event, aggregates_table, workspace=workspace)
+    of either is a 500, never "everything"), and for a reader who does not manage the form through the source's PII
+    policy (``_hides_contacts_from_caller``)."""
+    access = _caller_access()
+    hide = _hides_contacts_from_caller(form, workspace)
     with _results_read():
         reals = list(_feedback_rows(form, form_id, workspace, definition, access)) if real else []
         tests = list(_test_rows(form_id, workspace, definition)) if test and _admits_test_rows(access, form) else []
-    return reals, tests
+    return reader_rows(reals, hide=hide), reader_rows(tests, hide=hide)
+
+
+def _hides_contacts_from_caller(form: Mapping[str, Any], workspace: WorkspaceScope | None) -> bool:
+    """Whether the caller reads ``form``'s responses with their contact details withheld (shared/form_contact_policy.py,
+    the owner's guard of 8.00.00): a reader who does not manage the form (``_may_edit_form``), where the scope's
+    ``feedback_form`` source profile does not allow personal data. A profile that cannot be read is the 503 its
+    caller retries, never the responses in full."""
+    if _may_edit_form(form):
+        return False
+    return hides_contacts(cached_source_profile_strict(FEEDBACK_FORM_SOURCE, workspace))
 
 
 @contextmanager
@@ -2793,10 +2869,10 @@ def _funnel_rows(form_id: str, scope: WorkspaceScope | None, filters: Mapping[st
 @app.get("/feedback-forms/<form_id>/results")
 @tracer.capture_method
 def get_form_results(form_id: str):
-    """The form's results per question of its current revision (docs/feedback-forms.md "Results"): admins and
-    editors in a workspace (a viewer 403), whoever manages forms deployment-wide, with the caller's category access
-    and source access applied as on stats (a caller denied the ``feedback_form`` source counts no response, real or
-    test).
+    """The form's results per question of its current revision (docs/feedback-forms.md "Results"): any member in a
+    workspace, any signed-in user deployment-wide, with the caller's category access and source access applied as on
+    stats (a caller denied the ``feedback_form`` source counts no response, real or test), and a reader who may not
+    change the form through the source's PII policy (``_hides_contacts_from_caller``).
 
     ``?include_test=true`` adds the test link's tagged responses (default: real responses only); ``test_responses``
     counts the test responses the view admits either way, so the page can say how many it left out. ``from``, ``to``,
@@ -2807,7 +2883,7 @@ def get_form_results(form_id: str):
     response scored against the revision it answered (the form's snapshots). (Segments are the report's:
     ``GET …/report?group_by=``.)
     """
-    workspace = _request_scope(write=True)
+    workspace = _request_scope()
     view = _results_view(workspace, form_id, 'Failed to fetch form results')
     return {'success': True, 'form_id': form_id, 'revision': fv2.revision_of(view.form),
             'include_test': view.include_test, **view.results()}
@@ -2841,8 +2917,8 @@ class _ResultsView:
 
 def _results_view(workspace: WorkspaceScope | None, form_id: str, failure_message: str, *,
                   report: bool = False) -> _ResultsView:
-    """The view a Results-shaped GET asks for in ``workspace`` (the route's ``_request_scope(write=True)``: a
-    workspace's editors and admins, a viewer 403): its filters and ``include_test`` checked before anything is read.
+    """The view a Results-shaped GET asks for in ``workspace`` (the route's ``_request_scope()``: any member, the
+    rows ``_read_view_rows`` admits): its filters and ``include_test`` checked before anything is read.
     ``report``: the report's read, whose ``group_by`` is checked too, and which reads no daily counters (the report
     shows no funnel)."""
     params = app.current_event.query_string_parameters or {}
@@ -2868,7 +2944,7 @@ def get_form_report(form_id: str):
     themes, ai, min_segment}`` (shared/forms_v2_report.py). ``ai`` is the newest stored AI summary as this reader may
     see it (its quotes joined against their own rows under the summary's own filters, whatever the view's, and stale
     under them; withheld when it read one they cannot see), None without one. Never a contact detail."""
-    workspace = _request_scope(write=True)
+    workspace = _request_scope()
     view = _results_view(workspace, form_id, 'Failed to fetch the form report', report=True)
     results = view.results()
     times = [row.created_at for row in view.rows if row.created_at]
@@ -2910,13 +2986,15 @@ def _form_sides(form_ids: Sequence[str], workspace: WorkspaceScope | None, filte
     for form_id in form_ids:
         form = _load_form_for_query(form_id, 'Failed to compare forms', workspace)
         forms.append((form_id, form, _definition(form)))
-    access = scope_for_event(app.current_event.raw_event, aggregates_table, workspace=workspace)
+    access = _caller_access()
     with _results_read():
         reals = _forms_feedback_rows(forms, workspace, access)
         tests = {form_id: list(_test_rows(form_id, workspace, definition))
                  if include_test and _admits_test_rows(access, form) else [] for form_id, form, definition in forms}
+    hide = {form_id: _hides_contacts_from_caller(form, workspace) for form_id, form, _definition in forms}
     return [FormSide(form_id, str(form.get('name') or ''), fv2.template_of(form), definition,
-                     filter_rows(reals[form_id], **filters) + filter_rows(tests[form_id], **filters),
+                     reader_rows(filter_rows(reals[form_id], **filters) + filter_rows(tests[form_id], **filters),
+                                 hide=hide[form_id]),
                      _revisions(form_id, workspace, form)) for form_id, form, definition in forms]
 
 
@@ -2929,7 +3007,7 @@ def compare_forms(form_id: str):
     segments). Its measured questions are matched in each other form by id and what their figures mean, every point of
     at least 5 responses (shared/forms_v2_segments.py ``compare``), with the access, filters and ``include_test`` of
     the results."""
-    workspace = _request_scope(write=True)
+    workspace = _request_scope()
     params = app.current_event.query_string_parameters or {}
     include_test = _include_test(params) == 'true'
     filters = _view_filters(params)
@@ -2992,7 +3070,8 @@ def _responses_csv(form: Mapping[str, Any], form_id: str, definition: Mapping[st
 @tracer.capture_method
 def get_form_responses(form_id: str):
     """The form's responses, newest first (docs/feedback-forms.md "Responses"), with the same access and filters as
-    the results: their answers (contact details included, as the submissions route shows text), hidden values,
+    the results: their answers (contact details included for those who may change the form; withheld from any other
+    reader where the source's PII policy does not allow personal data, ``_hides_contacts_from_caller``), hidden values,
     language, ending, revision and ``is_test``.
 
     ``include_test``: ``false`` (default), ``true``, or ``only`` (the Test tab's list). Pages of ``limit`` (default
@@ -3000,7 +3079,7 @@ def get_form_responses(form_id: str):
     response (the newest 10,000) as a CSV file instead, in ``layout`` ``familiar`` (the default since 7.61.00, with
     ``ids=true`` a second header row of ids) or ``detailed`` (7.55.00's).
     """
-    workspace = _request_scope(write=True)
+    workspace = _request_scope()
     params = app.current_event.query_string_parameters or {}
     include_test = _include_test(params, allow_only=True)
     filters = _view_filters(params)
@@ -3026,7 +3105,7 @@ def get_form_responses(form_id: str):
 def delete_test_responses(form_id: str):
     """Delete the form's TEST responses and the test link's funnel counters (``?test=true`` is required). Test responses are kept
     until an admin or the form's creator deletes them (the owner's decision of 2026-11-18): anyone else is a 403
-    (``_may_delete_test_responses``). A real response is a feedback item of the lake: it is never deleted here
+    (``_admin_or_creator``). A real response is a feedback item of the lake: it is never deleted here
     (TENETS.md D5).
 
     Every delete that removes a row is recorded first (TENETS.md D4), as a form's delete is, and a record that cannot
@@ -3042,7 +3121,7 @@ def delete_test_responses(form_id: str):
     if scope is None:
         _refuse_a_workspaces_id(form_id, 'Failed to delete test responses')
     form = _read_form(form_id, 'Failed to delete test responses', scope)
-    if not _may_delete_test_responses(form, fresh=True):
+    if not _admin_or_creator(form, fresh=True):
         raise AuthorizationError(TEST_RESPONSES_DELETERS, code='test_responses_admin_or_creator')
     try:
         responses = _test_response_keys(form_id, scope)

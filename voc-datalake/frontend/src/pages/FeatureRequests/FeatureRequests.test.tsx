@@ -66,7 +66,7 @@ const card = async (name: string) => within(await screen.findByTestId(`board-car
 /** An admin's board list with no boards yet: it links to where boards are made, `name` to `href`. */
 async function expectNoBoardsLink(name: string, href: string) {
   renderPage(ADMIN, '/feature-requests', (api) => {
-    vi.mocked(api.listBoards).mockResolvedValue({ boards: [], viewer: ADMIN })
+    vi.mocked(api.listBoards).mockResolvedValue({ boards: [], viewer: ADMIN, brand_name: '' })
   })
   expect(await screen.findByRole('link', { name })).toHaveAttribute('href', href)
 }
@@ -74,7 +74,7 @@ async function expectNoBoardsLink(name: string, href: string) {
 /** The boards listing answers every board archived (Delete is offered only then). */
 function archivedBoards(api: FeatureRequestsApi): void {
   vi.mocked(api.listBoards).mockResolvedValue({
-    boards: [SALES, SERVICE, BETA].map((entry) => ({ ...entry, archived: true })), viewer: ADMIN,
+    boards: [SALES, SERVICE, BETA].map((entry) => ({ ...entry, archived: true })), viewer: ADMIN, brand_name: '',
   })
 }
 
@@ -102,7 +102,7 @@ describe('the board cards', () => {
   it('names a list audience in words when the API sends only its mode (non-admins)', async () => {
     renderPage(APP_USER, '/feature-requests', (api) => {
       vi.mocked(api.listBoards).mockResolvedValue({
-        boards: [{ ...SERVICE, audience: { mode: 'list', domains: undefined, emails: undefined } }], viewer: APP_USER,
+        boards: [{ ...SERVICE, audience: { mode: 'list', domains: undefined, emails: undefined } }], viewer: APP_USER, brand_name: '',
       })
     })
     expect((await card('brd_service')).getByText('Invited domains and people')).toBeInTheDocument()

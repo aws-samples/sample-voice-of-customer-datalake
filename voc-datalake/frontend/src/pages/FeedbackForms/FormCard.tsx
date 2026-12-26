@@ -175,7 +175,11 @@ function useCardActions(record: FeedbackForm, form: FormV2 | null, publicUrl: st
       },
     },
     null,
-    { label: t('card.delete'), icon: Trash2, danger: true, onSelect: () => onDelete(id) },
+    {
+      label: t('card.delete'), icon: Trash2, danger: true,
+      disabledReason: record.can_delete === false ? t('card.adminOrCreatorOnly') : undefined,
+      onSelect: () => onDelete(id),
+    },
   ]
 }
 
@@ -260,9 +264,11 @@ export default function FormCard({ form: record, onDelete, onToggle, apiEndpoint
         <ResponsesLine stats={stats} busy={statsFetching || statsRefreshing} />
       </div>
       <div className="relative flex flex-wrap items-center gap-2 sm:justify-end lg:flex-nowrap">
-        {/* A paused trial (7.71.00) puts no form live: an Off form's switch is held back, the layout's banner says why. */}
+        {/* A paused trial (7.71.00) puts no form live: an Off form's switch is held back, the layout's banner says why.
+            A caller the server says may not change the form (8.00.00) gets no switch to flip either. */}
         <Switch label={record.enabled ? t('card.live') : t('card.off')} widthOf={[t('card.live'), t('card.off')]}
-          checked={record.enabled} onChange={live.toggle} disabled={record.imported !== undefined || (paused && !record.enabled)} />
+          checked={record.enabled} onChange={live.toggle}
+          disabled={record.imported !== undefined || record.can_edit === false || (paused && !record.enabled)} />
         <Link to={builderPath(record.form_id, 'results')} className="btn btn-secondary btn-sm">
           <BarChart3 size={14} aria-hidden="true" />{t('card.results')}
         </Link>

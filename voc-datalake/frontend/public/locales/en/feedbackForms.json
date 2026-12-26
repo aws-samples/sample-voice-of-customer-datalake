@@ -381,6 +381,7 @@
     "delete": "Delete…",
     "copyName": "{{name}} (copy)",
     "cannotRead": "This form could not be read.",
+    "adminOrCreatorOnly": "Only an admin or the form's creator can delete it.",
     "unnamed": "Untitled form",
     "fixFirst_one": "Fix {{count, number}} problem before publishing.",
     "fixFirst_other": "Fix {{count, number}} problems before publishing.",

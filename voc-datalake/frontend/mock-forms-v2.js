@@ -101,6 +101,9 @@ const realCount = (item, stats) => (isV2(item) ? responsesOf(item.form_id).filte
 /** Has the form a real response (its flag, else a stored one: the handler reads the responses when unmarked)? */
 const answered = (item) => item.has_responses === true || responsesOf(item.form_id).some((r) => !r.is_test);
 
+/** What the dev user (an admin) may do to any form, as the handler answers it with each form (8.00.00). */
+const ADMIN_PERMISSIONS = { can_edit: true, can_delete: true, can_delete_test_responses: true };
+
 /**
  * One stored form as the form API answers it: v2 without what only the server keeps; a v1 record as v1 (through
  * `projectV1`) marked `migrated_from: 1`. `counted`: `GET /feedback-forms/{id}`, the one read with `response_count`.
@@ -110,8 +113,9 @@ function formRecord(item, shared, projectV1, counted) {
   const meta = {
     revision: item.revision ?? 1, write_count: item.write_count ?? 0, retired_ids: copy(item.retired_ids ?? []),
     has_responses: item.has_responses === true || real > 0, updated_by: item.updated_by ?? '',
-    // (the dev user is an admin: it may delete test responses, as an admin or the form's creator may)
-    ...(counted ? { response_count: real, can_delete_test_responses: true } : {}),
+    // (8.00.00) What the caller may do to it: the dev user is an admin, who changes and deletes any form.
+    ...ADMIN_PERMISSIONS,
+    ...(counted ? { response_count: real } : {}),
   };
   if (!isV2(item)) return { ...projectV1(item), ...meta, migrated_from: 1 };
   return { ...without(copy(item), STORED_ONLY), theme: withThemeDefaults(item.theme), settings: { test: testView(item) }, ...meta };
@@ -140,12 +144,13 @@ export function listedStats(item, stats) {
   return { ...stats, headline: rated ? { question_id: 'q_rating', type: 'rating', value: stats.avg_rating, count: stats.rating_count, scale_max: item.rating_max ?? 5 } : null };
 }
 
-/** A form as `GET /feedback-forms` lists it (mock-server.js): a v2 form without its token, a v1 record as stored. */
+/** A form as `GET /feedback-forms` lists it (mock-server.js): a v2 form without its token, a v1 record as stored, each
+ * with the caller's permissions on it. */
 export function listedForm(item) {
-  if (!isV2(item)) return item;
+  if (!isV2(item)) return { ...item, ...ADMIN_PERMISSIONS };
   return { ...without(copy(item), STORED_ONLY), theme: withThemeDefaults(item.theme), settings: { test: testView(item) }, revision: item.revision ?? 1,
     write_count: item.write_count ?? 0, retired_ids: copy(item.retired_ids ?? []),
-    has_responses: item.has_responses === true || responsesOf(item.form_id).some((r) => !r.is_test) };
+    has_responses: item.has_responses === true || responsesOf(item.form_id).some((r) => !r.is_test), ...ADMIN_PERMISSIONS };
 }
 
 /**

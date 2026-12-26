@@ -345,7 +345,7 @@ def test_a_persona_session_talks_as_the_workspaces_persona_with_its_evidence(wor
     assert (evidence['project_id'], evidence['project_name'], evidence['persona']['name']) == (
         P_A, 'alderbrook', 'alderbrook persona')
     assert [entry.kwargs['workspace'] for entry in pack.call_args_list] == [WorkspaceScope(WS_A)]
-    assert [entry.kwargs['workspace'] for entry in scope.call_args_list] == [WorkspaceScope(WS_A)]
+    assert [entry.kwargs['context'].ws for entry in scope.call_args_list] == [WS_A]
 
 
 @pytest.mark.parametrize('kind', ['persona', 'product'])

@@ -326,6 +326,11 @@ the code).
 - The gate (`shared/category_gate.py` `read_access_row`) and the memory extractor read the workspace's row only. No
   row means every category, so a person restricted on the deployment is unrestricted in a workspace until its admins
   restrict them; A's row never applies in B. The migration copies the deployment's rows into default.
+- Who sees every category inside a workspace is its admin role, never the deployment's `admins` group (8.00.00,
+  tenet 6): every reader takes the request's resolved membership (`category_gate.scope_in` / `scope_for_event`, one
+  rule for the metrics, the feedback edits, the forms' results and responses, the settings reads, memory, Radar,
+  agents, the project routes the assistant calls), and the brief's worker the member row's role. A deployment admin
+  who is a viewer or editor of A is held to A's row there.
 - A user's delete or a member's removal keeps the rows (D2; a sub, no email or name). The hard delete sweeps them
   (`category_access`); the export does not carry them.
 - The web app sets it on the workspace's Members page (by sub); Administration → Users stays on the deployment's
@@ -749,8 +754,7 @@ ones by hand.
 stops at `TIME_RESERVE_MS` with a cursor (`AGENTS_ON` / `CURSOR`) and warns past 10,000 rows
 (`AgentHeartbeatRegistryOverCap`).
 
-**Known gaps** (open labels in the index are gaps too): a workspace's category scope reads the person's deployment
-access row and the Cognito `admins` shortcut; for the engineering agents, no writers' fence, no `NotResource` Deny
+**Known gaps** (open labels in the index are gaps too): for the engineering agents, no writers' fence, no `NotResource` Deny
 beside `ssm:DeleteParameters`, their voc-agents rows not exported, exported transcripts not scanned for secrets, a
 workspace's Fable switch and roles' model choices not in its export (its hard cap is).
 

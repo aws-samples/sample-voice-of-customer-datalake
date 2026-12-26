@@ -210,7 +210,7 @@ def test_the_pack_reads_the_callers_category_scope_in_their_workspace(world):
     with patch.object(persona_grounding_routes.category_gate, 'scope_for_event',
                       wraps=persona_grounding_routes.category_gate.scope_for_event) as scope:
         assert _call(world, 'pack', ED, P_A, WS_A)[0] == 200
-    assert scope.call_args.kwargs['workspace'] == WorkspaceScope(WS_A)
+    assert scope.call_args.kwargs['context'].ws == WS_A
 
 
 def test_a_members_freshness_counts_their_workspaces_reviews_only(world):

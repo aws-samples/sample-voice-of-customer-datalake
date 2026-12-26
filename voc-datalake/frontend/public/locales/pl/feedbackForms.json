@@ -405,6 +405,7 @@
     "delete": "Usuń…",
     "copyName": "{{name}} (kopia)",
     "cannotRead": "Nie udało się odczytać tego formularza.",
+    "adminOrCreatorOnly": "Tylko administrator lub twórca formularza może go usunąć.",
     "unnamed": "Formularz bez nazwy",
     "fixFirst_one": "Przed publikacją popraw {{count, number}} problem.",
     "fixFirst_few": "Przed publikacją popraw {{count, number}} problemy.",

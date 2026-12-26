@@ -371,6 +371,13 @@ class TestAPlatformAdminEntry:
 VIEWER_A = {'sub': 'sub-val', 'cognito:groups': 'users', 'cognito:username': 'val'}
 
 
+def _feedback_texts(world, api_gateway_event, lambda_context, claims: dict, ws: str | None) -> list[str]:
+    """The texts of the feedback ``claims`` reads through ``GET /feedback`` in ``ws`` (deployment-wide for None)."""
+    response, body = world.get(api_gateway_event, lambda_context, '/feedback', claims=claims, ws=ws)
+    assert response['statusCode'] == 200, body
+    return sorted(item['original_text'] for item in body['items'])
+
+
 class TestTheAccessCheckReadsTheWorkspacesConfig:
     """7.08.00: the feedback routes' category access check (shared/category_gate.py ``scope_for_event``) reads the
     request's workspace's restricted sources and categories, the deployment's without the header."""
@@ -383,9 +390,7 @@ class TestTheAccessCheckReadsTheWorkspacesConfig:
 
     @staticmethod
     def _texts(world, api_gateway_event, lambda_context, ws: str | None) -> list[str]:
-        response, body = world.get(api_gateway_event, lambda_context, '/feedback', claims=VIEWER_A, ws=ws)
-        assert response['statusCode'] == 200, body
-        return sorted(item['original_text'] for item in body['items'])
+        return _feedback_texts(world, api_gateway_event, lambda_context, VIEWER_A, ws)
 
     @pytest.fixture(autouse=True)
     def _a_viewer(self, world):
@@ -405,3 +410,43 @@ class TestTheAccessCheckReadsTheWorkspacesConfig:
 
         assert self._texts(world, api_gateway_event, lambda_context, WS_A) == ['workspace A four', 'workspace A one']
         assert self._texts(world, api_gateway_event, lambda_context, None) == []
+
+
+class TestTheCategoryScopeIsTheWorkspaces:
+    """W7e (tenet 6): inside a workspace the category scope is its own row and the caller's role there; the
+    deployment's ``admins`` group (MEMBER_A is in it) grants nothing, the workspace's admin role sees everything."""
+
+    @staticmethod
+    def _texts(world, api_gateway_event, lambda_context, ws: str | None) -> list[str]:
+        return _feedback_texts(world, api_gateway_event, lambda_context, MEMBER_A, ws)
+
+    @pytest.fixture(autouse=True)
+    def _restricted_in_a(self, world):
+        from shared.category_access import access_key
+        from shared.ws_repo import WorkspaceScope
+
+        world.aggregates.put_item(Item={**access_key(MEMBER_A['sub'], workspace=WorkspaceScope(WS_A)),
+                                        'categories': ['billing']})
+        world.workspaces.put_item(Item={'pk': f'WS#{WS_B}', 'sk': f"MEMBER#{MEMBER_A['sub']}", 'role': 'viewer'})
+
+    def test_the_deployments_admins_group_is_held_to_the_workspaces_row(self, world, api_gateway_event,
+                                                                        lambda_context):
+        assert self._texts(world, api_gateway_event, lambda_context, WS_A) == ['workspace A four']
+        assert self._texts(world, api_gateway_event, lambda_context, WS_B) == ['workspace B one', 'workspace B only']
+        assert self._texts(world, api_gateway_event, lambda_context, None) == [
+            'deployment one', 'deployment three', 'deployment two']
+
+    def test_the_workspaces_admin_sees_every_category_there(self, world, api_gateway_event, lambda_context):
+        world.workspaces.put_item(Item={'pk': f'WS#{WS_A}', 'sk': f"MEMBER#{MEMBER_A['sub']}", 'role': 'admin'})
+
+        assert self._texts(world, api_gateway_event, lambda_context, WS_A) == ['workspace A four', 'workspace A one']
+
+    def test_the_assistants_scope_read_is_the_workspaces_too(self, world, api_gateway_event, lambda_context):
+        """``GET /feedback/access``: the scope the assistant reads as the caller (lambda/stream
+        ``category-access.ts``) before it filters the rows it reads itself."""
+        def access(ws: str | None) -> tuple[bool, list[str]]:
+            response, body = world.get(api_gateway_event, lambda_context, '/feedback/access', claims=MEMBER_A, ws=ws)
+            assert response['statusCode'] == 200, body
+            return body['all'], body['categories']
+
+        assert [access(ws) for ws in (WS_A, WS_B, None)] == [(False, ['billing']), (True, []), (True, [])]

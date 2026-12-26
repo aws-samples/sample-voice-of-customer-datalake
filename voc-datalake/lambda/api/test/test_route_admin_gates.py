@@ -411,8 +411,11 @@ OPEN_BY_DECISION: tuple[OpenGroup, ...] = (
           'POST /feature-requests/<request_id>/supports',
           'PUT /feature-requests/<request_id>/supports/<support_id>',
           'DELETE /feature-requests/<request_id>/supports/<support_id>'),
-    _open('feedback forms: any signed-in user manages forms (by design: forms carry no per-form owner); with '
-          "X-Workspace-Id the workspace's editors and admins (WORKSPACE_SCOPED below)",
+    _open("feedback forms (8.00.00, W7e, the owner's decision): any signed-in user creates a form and is its creator; "
+          "only the deployment's admins (acting as themselves) or the form's creator change or delete it (checked in "
+          "the handler: _may_edit_form, _admin_or_creator, each a 403 'form_admin_or_creator'); with X-Workspace-Id "
+          "the workspace's editors and admins create and change, its admins or the form's creator delete "
+          '(WORKSPACE_SCOPED below; test_feedback_form_access.py)',
           'feedback_form_handler.py', 'POST /feedback-forms', 'PUT /feedback-forms/<form_id>',
           'DELETE /feedback-forms/<form_id>'),
     _open("public widget route: the embeddable form posts from the customer site (throttled); a workspace's form by "
@@ -433,7 +436,7 @@ OPEN_BY_DECISION: tuple[OpenGroup, ...] = (
           'forms_report_routes.py', 'POST /settings/form-reports'),
     _open("a form's test responses (7.55.00, owner decision 2026-11-18): kept until an admin (of the workspace, else of "
           "the deployment) or the form's creator deletes them, anyone else a 403 (checked in the handler: "
-          '_may_delete_test_responses, after the workspace write check)',
+          '_admin_or_creator, after the workspace write check)',
           'feedback_form_handler.py', 'DELETE /feedback-forms/<form_id>/responses'),
     _open("caller's own data: a user mints and revokes only their own global MCP tokens",
           'mcp_tokens_handler.py', 'POST /connect/tokens', 'DELETE /connect/tokens/<token_id>'),
@@ -938,7 +941,7 @@ WORKSPACE_SCOPED: dict[str, frozenset[str]] = {
 }
 #: How each module resolves the workspace before a route reads: a middleware (module-wide: its name and the call
 #: its first statement makes, afresh for each request) or a per-route call.
-WORKSPACE_FIRST_MIDDLEWARE = {'metrics_handler.py': ('_workspace_first', '_request_scope')}
+WORKSPACE_FIRST_MIDDLEWARE = {'metrics_handler.py': ('_workspace_first', '_request_context')}
 WORKSPACE_FIRST_CALL = {'feedback_edit_handler.py': '_edit_scope', 'feedback_form_handler.py': '_request_scope'}
 #: The public routes (no signed-in caller) of a two-path module (docs/multi-workspace.md, "Public and non-user entry
 #: points"): each takes its workspace from a stored lookup row through the module's lookup call (an unconditional

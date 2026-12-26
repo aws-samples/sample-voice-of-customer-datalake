@@ -160,11 +160,12 @@ class TestTheReport:
             assert (ai['filters'], ai['stale']) == ({'hidden.customer': 'Example Ltd', 'days': 'all'}, False)
             assert ai['themes'][0]['quotes'] == [{'response_id': f'{seeded}-2', 'text': 'Loved the labs'}]
 
-    def test_a_viewer_is_refused_the_report_and_the_comparison(self, lambda_context):
+    def test_a_viewer_reads_the_report_and_the_comparison(self, lambda_context):
+        """8.00.00 (W7e): any member reads them, within their access."""
         ws_form = _create(lambda_context, WORKSHOP, claims=EDITOR, ws=WS)['form_id']
         for route in ('report', 'compare'):
-            assert _call(lambda_context, 'GET', f'/feedback-forms/{ws_form}/{route}', claims=VIEWER, ws=WS)[0] == 403
-            assert _call(lambda_context, 'GET', f'/feedback-forms/{ws_form}/{route}', claims=EDITOR, ws=WS)[0] == 200
+            assert [_call(lambda_context, 'GET', f'/feedback-forms/{ws_form}/{route}', claims=who, ws=WS)[0]
+                    for who in (VIEWER, EDITOR)] == [200, 200], route
 
 
 def _sample_co_workshop(world: dict[str, Any], lambda_context: Any) -> str:
