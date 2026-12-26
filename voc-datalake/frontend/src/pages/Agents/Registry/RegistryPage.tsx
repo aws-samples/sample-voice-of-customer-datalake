@@ -21,9 +21,9 @@ import { Plus } from 'lucide-react'
 import LoadFailed from '../../../components/LoadFailed/LoadFailed'
 import PressedChoices from '../../../components/PressedChoices/PressedChoices'
 import { isEngineeringAvailable } from '../../../runtimeConfig'
-import { useIsAdmin } from '../../../store/authStore'
 import { usePlaceNavigate, useReplaceAddress } from '../../../utils/pathPlace'
 import { ScopePicker } from '../ScopePicker'
+import { useAgentsAdmin } from '../useAgentsAdmin'
 import { AgentCardDetail } from './AgentCardDetail'
 import { CreateCardSheet } from './CreateCardSheet'
 import { GateBriefPage } from './GateBrief'
@@ -108,8 +108,9 @@ function Registry({ place }: Readonly<{ place: RegistryPlace }>) {
 
 export default function RegistryPage() {
   const { t } = useTranslation('agents')
-  const isAdmin = useIsAdmin()
-  const read = readRegistryAddress(useLocation())
+  // An administrator of the page's scope (useAgentsAdmin.ts: in a workspace its admins, whatever the deployment's
+  // group), the engineering routes' gate.
+  const isAdmin = useAgentsAdmin()
   useReplaceAddress(read?.replaceWith ?? null)
   if (!isAdmin || !isEngineeringAvailable()) {
     return <p className="card p-6 text-center text-sm text-muted">{t('registry.notAvailable')}</p>

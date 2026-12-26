@@ -4,8 +4,8 @@
  * Registry's own read, pages/Agents/Registry/gateBriefAdapter.ts), the assertions' vocabulary (`useAssertionVocabulary`), a flow's users (`useFlowUsage`), a flow at
  * a revision (`useFlowRevision`) and its expansion (`useExpandedFlow`). Reads are cached for five minutes; each asks
  * only where it can be answered: the engineering routes' administrator of the page's scope (pages/Agents/useAgentsAdmin.ts
- * `useEngineeringAdmin`: in a workspace one of its admins, by their own membership, who is in the deployment's
- * `admins` too; outside a workspace the deployment's `admins`), on a deployment with the engineering agents.
+ * `useEngineeringAdmin`: in a workspace one of its admins, by their own membership, whatever the deployment's
+ * `admins` group; outside a workspace the deployment's `admins`), on a deployment with the engineering agents.
  *
  * @module components/WorkflowEditor/inspector/useFlowSetup
  */

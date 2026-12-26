@@ -17,9 +17,9 @@ import { fetchServedTemplates, findEngineeringTemplate, servedTemplatesKey, temp
 import { apiErrorStatus } from '../../api/apiErrorStatus'
 import LoadFailed from '../../components/LoadFailed/LoadFailed'
 import { isEngineeringAvailable } from '../../runtimeConfig'
-import { useIsAdmin } from '../../store/authStore'
 import { BackToAgents } from './BackToAgents'
 import { agentsPath } from './agentsPaths'
+import { useAgentsAdmin } from './useAgentsAdmin'
 import { workflowPath } from './workflowPaths'
 import type { WorkflowView } from '../../api/workflowsApi'
 
@@ -61,7 +61,9 @@ export default function WorkflowTemplatePage() {
   const { t } = useTranslation('agents')
   // The route is `agents/workflows/templates/:templateId` (routes.tsx, pageContext.ts, Breadcrumbs).
   const { templateId = '' } = useParams()
-  const isAdmin = useIsAdmin()
+  // An administrator of the page's scope (useAgentsAdmin.ts: in a workspace its admins, whatever the deployment's
+  // group), the engineering routes' gate where the module is on.
+  const isAdmin = useAgentsAdmin()
   const navigate = useNavigate()
   const template = isEngineeringAvailable() ? findEngineeringTemplate(templateId) : undefined
   // The server's copy: it answers only where the module is deployed (404 elsewhere), and only to an administrator

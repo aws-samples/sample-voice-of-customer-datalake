@@ -24,9 +24,9 @@ export function useAgentsAdmin(): boolean {
 }
 
 /** Whether the caller also sees the engineering agents' tabs and actions here: an administrator of the page's scope
- *  who is in the deployment's `admins` too (the engineering routes' own gate), while the engineering agents are on. */
+ *  (`useAgentsAdmin`), while the engineering agents are on. The engineering routes' gate is the same rule
+ *  (lambda/shared/engineering_gate.py: in a workspace `require_agents_admin`, its admins by their own membership,
+ *  whatever the deployment's `admins` group; outside one the deployment's `admins`). */
 export function useEngineeringAdmin(): boolean {
-  const admin = useAgentsAdmin()
-  const deploymentAdmin = useIsAdmin()
-  return admin && deploymentAdmin && isEngineeringAvailable()
+  return useAgentsAdmin() && isEngineeringAvailable()
 }
