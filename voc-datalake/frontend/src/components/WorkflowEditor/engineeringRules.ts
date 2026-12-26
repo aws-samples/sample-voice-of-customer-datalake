@@ -8,6 +8,7 @@
  */
 import { ENGINEERING_NODE_TYPES } from '@stream/assistant/tools/agent-limits'
 import { isRecord } from '../../lib/typeGuards'
+import type { REMOVED_ENGINEERING_NODE_TYPES } from '@stream/assistant/tools/agent-limits'
 import type { WorkflowDefinition, WorkflowEdge, WorkflowIssue, WorkflowNode } from '../../api/workflowsApi'
 
 export const ENGINEERING_ROLES = [
@@ -24,11 +25,21 @@ export const GATE_PACKS = ['java', 'python', 'rust', 'typescript'] as const
 const GATE_PACK_ALIASES = ['python-ts', 'rust-ts'] as const
 export const SHARD_BY = ['packages', 'history', 'pr_pages'] as const
 export const BOARD_UNTIL = ['drained', 'caps'] as const
-export const MEMORY_MODES = ['read', 'write'] as const
-export const MEMORY_SCOPES = ['repo', 'role', 'person'] as const
+/** A step type engineering flows no longer have (8.00.00, G248): a stored flow may still name one. */
+type RemovedStepType = (typeof REMOVED_ENGINEERING_NODE_TYPES)[number]
+/**
+ * (8.00.00, G248) Why a save refuses a removed step (`REMOVED_NODE_TYPES` in workflow_engineering.py, the same words:
+ * the shared fixture holds them equal), pinned to it.
+ */
+export const REMOVED_STEP_MESSAGES: Readonly<Record<RemovedStepType, string>> = {
+  memory: 'memory steps were removed in 8.00.00 (no run ever ran one): delete this step and join its arrows; '
+    + "the flow recalls memory with its start step's memory setting, and Learn writes what each run teaches",
+  learning_loop: 'learning loop steps were removed in 8.00.00 (no run ever ran one): delete this step and join '
+    + "its arrows; the flow's Learn (its start step's learn setting) learns from every run at its end",
+}
+export const isRemovedStepType = (type: string): type is RemovedStepType => Object.hasOwn(REMOVED_STEP_MESSAGES, type)
 export const MAX_SHARD_CAP = 200
 export const MAX_GATE_ROUNDS = 5
-export const MAX_MEMORY_LIMIT = 50
 const MAX_MODEL_CHARS = 128
 // (max_parallel, 7.51.00: the most agents of the step at once, which the board's launch holds; runner and final_go,
 // 7.52.00: who runs the gate)
@@ -66,7 +77,7 @@ const REVIEWER_SETTINGS = new Set(['name', 'focus', 'model_id', 'advisory'])
 const DEFAULT_REVIEWERS: Readonly<Record<string, boolean>> = { security: false, quality: false, 'first-principles': true }
 const PUSHING_ROLES = new Set(['committer', 'pr-author'])
 const GATE_LABELS = ['pass', 'fail']
-const WORK = new Set(['agent', 'map', 'board', 'quality_gate', 'plan_check', 'learning_loop', 'call_flow'])
+const WORK = new Set(['agent', 'map', 'board', 'quality_gate', 'plan_check', 'call_flow'])
 /** (7.608.00) The steps whose two arrows a verdict picks (lambda/shared/workflow_engineering.py VERDICT_STEPS). */
 const VERDICT_STEPS = new Set(['quality_gate', 'plan_check'])
 // (a step's shared assert too, checked as on every step; one reviewer at a time: no max_parallel)
@@ -283,16 +294,6 @@ function mapIssues(params: Params): string[] {
   return issues
 }
 
-function memoryIssues(params: Params): string[] {
-  const issues: string[] = []
-  if (!oneOf(MEMORY_MODES, params.mode)) issues.push(`a memory step needs params.mode: one of ${MEMORY_MODES.join(', ')}`)
-  if (!oneOf(MEMORY_SCOPES, params.scope)) issues.push(`a memory step needs params.scope: one of ${MEMORY_SCOPES.join(', ')}`)
-  if (params.mode === 'read' && !whole(params, 'limit', 1, MAX_MEMORY_LIMIT, 10)) {
-    issues.push(`a memory read's params.limit is a whole number from 1 to ${MAX_MEMORY_LIMIT}`)
-  }
-  return issues
-}
-
 /** (7.608.00) A plan check's settings: its reviewer (the plan reviewer), its planner and its rounds. */
 function planCheckIssues(params: Params): string[] {
   const issues: string[] = []
@@ -313,7 +314,7 @@ function planCheckIssues(params: Params): string[] {
 
 const PARAMS: Readonly<Record<string, (params: Params) => string[]>> = {
   agent: agentIssues, quality_gate: gateIssues, plan_check: planCheckIssues, board: boardIssues, map: mapIssues,
-  memory: memoryIssues, call_flow: callIssues,
+  call_flow: callIssues,
 }
 
 /** The engineering steps whose `params.assert` is checked (a call takes none: its flow's steps carry theirs). */
@@ -394,18 +395,13 @@ function verdictArrowIssues(id: string, gate: boolean, nodes: ReadonlyMap<string
   return out
 }
 
-function placementIssues(types: ReadonlyMap<string, string>, forward: Adjacency, backward: Adjacency): WorkflowIssue[] {
+function placementIssues(types: ReadonlyMap<string, string>, forward: Adjacency): WorkflowIssue[] {
   const out: WorkflowIssue[] = []
   const terminal = (id: string) => {
     const after = forward.get(id) ?? []
     return after.length > 0 && after.every((next) => TERMINAL.has(types.get(next) ?? ''))
   }
   for (const [id, type] of types) {
-    const before = backward.get(id) ?? []
-    const afterBoard = before.length > 0 && before.every((previous) => types.get(previous) === 'board')
-    if (type === 'learning_loop' && !(terminal(id) || afterBoard)) {
-      out.push({ message: 'a learning loop is the last step before an end, or comes right after a board', node_id: id })
-    }
     const alone = ![...types].some(([other, kind]) => other !== id && WORK.has(kind))
     if (type === 'self_improvement' && !(alone || terminal(id))) {
       out.push({ message: 'self-improvement runs in its own flow, or as the last step before an end', node_id: id })
@@ -445,9 +441,7 @@ function compensatedSum(values: readonly number[]): number {
 }
 
 /** The engineering rules over a flow whose shape and arrows are sound (the server's `graph_issues`). */
-export function engineeringGraphIssues(
-  definition: WorkflowDefinition, forward: Adjacency, backward: Adjacency, reach: Reach,
-): WorkflowIssue[] {
+export function engineeringGraphIssues(definition: WorkflowDefinition, forward: Adjacency, reach: Reach): WorkflowIssue[] {
   const nodes = new Map(definition.nodes.map((node) => [node.id, node]))
   const types = new Map<string, string>(definition.nodes.map((node) => [node.id, node.type]))
   // (a call's share is the flow it runs: the server scales that flow's agents' shares into it, shared/flow_expand.py)
@@ -457,5 +451,5 @@ export function engineeringGraphIssues(
     out.push({ message: "the agents' budget shares add up to more than the run's budget (at most 1 in all)" })
   }
   return [...out, ...mapReduceIssues(types, forward), ...gateArrowIssues(nodes, definition.edges),
-    ...placementIssues(types, forward, backward), ...stopAtPrIssues(nodes, reach)]
+    ...placementIssues(types, forward), ...stopAtPrIssues(nodes, reach)]
 }

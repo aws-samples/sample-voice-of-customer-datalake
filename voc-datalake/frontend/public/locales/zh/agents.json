@@ -628,19 +628,7 @@
       "maxRounds": "评审轮次（上限）",
       "packsAuto": "在仓库中自动检测检查包",
       "packs": "检查包",
-      "finalGoModel": "最终放行模型",
-      "mode": "模式",
-      "modeOptions": {
-        "read": "读取",
-        "write": "写入"
-      },
-      "scope": "谁的记忆",
-      "scopeOptions": {
-        "repo": "仓库",
-        "role": "角色",
-        "person": "个人"
-      },
-      "limit": "读取记忆上限"
+      "finalGoModel": "最终放行模型"
     }
   },
   "paletteGroups": {
@@ -769,16 +757,16 @@
       "description": "在任何构建之前，审阅者检查计划者的计划：通过则进入看板，超过轮数仍被退回则交给人处理。"
     },
     "learning_loop": {
-      "label": "学习循环",
-      "description": "一次回顾，把这次运行学到的内容写入记忆。"
+      "label": "学习循环（已移除）",
+      "description": "已在 8.00.00 中移除：从未有运行执行过此步骤。请删除它并重新连接其箭头；流程的 Learn 会从每次运行中学习。"
     },
     "self_improvement": {
       "label": "自我改进",
       "description": "教练提出更好的技能版本并进行基准测试。"
     },
     "memory": {
-      "label": "记忆",
-      "description": "读取或写入仓库、某个角色或某个人的记忆。"
+      "label": "记忆（已移除）",
+      "description": "已在 8.00.00 中移除：从未有运行执行过此步骤。请删除它并重新连接其箭头；开始步骤的记忆设置会调取仓库的记忆。"
     },
     "call_flow": {
       "label": "调用流程",
@@ -2591,8 +2579,7 @@
     },
     "platform": {
       "map": "按{{by}} · 最多 {{n, number}}",
-      "memoryRead": "读取{{whose}}的记忆 · {{n, number}}",
-      "memoryWrite": "写入{{whose}}的记忆",
+      "removed": "已在 8.00.00 中移除：请删除此步骤",
       "reduce": "汇总分片"
     },
     "drop": "松开以添加 {{name}}",

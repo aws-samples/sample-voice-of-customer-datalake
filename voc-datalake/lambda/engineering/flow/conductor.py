@@ -9,7 +9,8 @@ it did, a map's shards, a person's decisions) and says, for every step, where it
 - ``running``: tasks of it are under way (more may still be posted where the step takes several);
 - ``collecting``: a board whose posters are still at work: it takes their posts, and the coordinator's, before its
   turn comes;
-- ``done``; ``not_yet_run``: the runtime cannot do the step yet, and the flow goes on without it; ``passed``: a person
+- ``done``; ``not_yet_run``: a step the flow went on without (a step after a map a person passed without shards, or
+  a removed step a run's copy holds that the release it started on passed, its record says so); ``passed``: a person
   went past it (a human decision point, or a step that stopped);
 - ``blocked``: one of its tasks ended without being done (failed, or needing a person) and nobody decided since;
   ``stopped``: the runtime cannot do it and the flow cannot go on without it; ``human``: a human decision point the
@@ -44,9 +45,10 @@ What each step type means here:
   hunter's task at this step, or the run coordinator itself for a Feature's plan) and then to the reviewer again, at
   most ``max_rounds`` times (2); one more ``request_changes`` takes its ``fail`` arrow, to a person. A verdict not read
   yet keeps it running, never a pass.
-- ``memory`` and ``learning_loop``: not run yet; the flow goes on (a read is context, a write a record, the learning
-  loop the run's own retrospective at its end, which still runs). ``self_improvement``: not run yet, and it is the
-  whole of its flow's work, so it stops at a person.
+- ``memory`` and ``learning_loop`` (8.00.00, G248: removed, ``workflow_engineering.REMOVED_NODE_TYPES``; a save and
+  a run's start refuse them): in a run's copy made before, the step stops at a person, never passed silently (tenet
+  2), unless the run recorded it ``not_yet_run`` already (``BoardState.not_yet_run``: the release it started on went
+  on without it). ``self_improvement``: not run yet, and it is the whole of its flow's work, so it stops at a person.
 - ``stop_at_pr``: the flow ends at the pull request, ready for review or a draft as the run's ``META`` says
   (``BoardState.draft_pr``, 7.71.04: its words were always "the draft pull request", which a run's coordinator
   repeated for one ready for review); the broker's dial still decides whether one is opened;
@@ -125,12 +127,14 @@ SHARD_SOURCES: Final = frozenset({'packages', *PAGE_SOURCES})
 GATE_ROLES: Final = (GATE_RUNNER, 'fixer', 'builder', 'committer', 'commit-reviewer', FINAL_GO_ROLE)
 TERMINALS: Final = frozenset({'end', NODE_STOP_AT_PR})
 
-#: Why a step the runtime cannot run yet is passed, or stops the run.
-NOT_RUN: Final = {
-    'memory': 'memory steps are not run yet: the flow goes on without this read or write',
-    'learning_loop': "a flow's learning loop is not run yet: the flow goes on (the run's retrospective still runs "
-                     'at its end)',
+#: (8.00.00, G248) Why a removed step (``workflow_engineering.REMOVED_NODE_TYPES``) in a run's copy stops the run: a
+#: person's Resume goes on without it, recorded (``passed``).
+REMOVED_STOP: Final = {
+    'memory': 'memory steps were removed in 8.00.00 and never run: a person decides (a Resume goes on without it)',
+    'learning_loop': ("learning loop steps were removed in 8.00.00 and never run (the run's Learn still runs at its "
+                      'end): a person decides (a Resume goes on without it)'),
 }
+PASSED_BEFORE: Final = 'passed without being run by the release this run started on (its record says so)'
 #: Where a flow's ``stop_at_pr`` ends it, as the run's pull request opens (``BoardState.draft_pr``).
 PR_END: Final = {False: 'the flow ends at the pull request, ready for review',
                  True: 'the flow ends at the draft pull request'}
@@ -297,6 +301,9 @@ class BoardState:
     inherited: frozenset[str] = frozenset()
     #: (7.71.04) The run's pull request opens as a draft (its ``META``'s ``pull_request``): how its end is worded.
     draft_pr: bool = False
+    #: (8.00.00, G248) The steps the run recorded ``not_yet_run`` (``STEP#<step>#not_yet_run``): a removed step one
+    #: of them names was passed by the release the run started on, and stays passed.
+    not_yet_run: frozenset[str] = frozenset()
 
 
 @dataclass(frozen=True)
@@ -587,10 +594,17 @@ class _Conductor:
             NODE_STOP_AT_PR: lambda s: self._state(s, DONE, reason=PR_END[self.board.draft_pr]),
             'reduce': lambda s: self._state(s, DONE),
             'self_improvement': lambda s: self._passed_or(s, SELF_IMPROVEMENT_STOP),
-            **{kind: lambda s: self._state(s, NOT_YET_RUN, reason=NOT_RUN[s.type]) for kind in NOT_RUN},
+            **{kind: self._removed for kind in REMOVED_STOP},
         }
         unknown = f'the runtime does not run {step.type or "this kind of"} step'
         return kinds.get(step.type, lambda s: self._passed_or(s, unknown))(step)
+
+    def _removed(self, step: Step) -> StepState:
+        """(8.00.00, G248) A removed step in the run's copy: still passed when the run's record says it was, else at a
+        person."""
+        if step.id in self.board.not_yet_run:
+            return self._state(step, NOT_YET_RUN, reason=PASSED_BEFORE)
+        return self._passed_or(step, REMOVED_STOP[step.type])
 
     def _end(self, step: Step) -> StepState:
         if step.params.get('status') != 'needs_human':

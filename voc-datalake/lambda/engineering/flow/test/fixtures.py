@@ -13,9 +13,10 @@ from shared.engineering_templates import list_templates
 from shared.workflow_schema import encode_definition
 
 TEMPLATES = {template['template_id']: template['definition'] for template in list_templates()}
-#: The default flows as 7.47.00 shipped them (its engineering_flow_templates.json), which stored flows may still hold:
-#: their memory steps and the Self-improvement flow stay valid and run as they did (D1). Each also by
-#: ``stored-<template id>``, for a helper that takes either.
+#: The default flows as 7.47.00 shipped them (its engineering_flow_templates.json), which stored flows may still hold
+#: (D1: never rewritten): since 8.00.00 (G248) a save or a run's start refuses the memory steps four of them hold, and a
+#: run whose copy holds one stops at it for a person. Each also by ``stored-<template id>``, for a helper that takes
+#: either.
 STORED_7_47 = {template['template_id']: template['definition'] for template in json.loads(
     (Path(__file__).with_name('flows_7_47.json')).read_text(encoding='utf-8'))['templates']}
 STORED_7_47.update({f'stored-{template_id}': definition for template_id, definition in list(STORED_7_47.items())})

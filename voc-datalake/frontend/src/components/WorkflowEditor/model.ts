@@ -18,9 +18,11 @@ import type {
 
 /**
  * `flows` (7.52.00): a call of another saved flow (`call_flow`), placed from the library's flows rather than the
- * step list, so no palette lists it yet (the Flows palette section names each flow at its revision).
+ * step list, so no palette lists it yet (the Flows palette section names each flow at its revision). `removed`
+ * (8.00.00, G248): the steps a stored flow may still name, which no palette offers (their save is refused).
  */
 export type PaletteGroup = 'flow' | 'research' | 'documents' | 'review' | 'prototype' | 'delivery' | 'engineering' | 'flows'
+  | 'removed'
 
 interface NodeTypeSpec {
   group: PaletteGroup
@@ -54,12 +56,13 @@ export const NODE_CATALOGUE: Readonly<Record<WorkflowNodeType, NodeTypeSpec>> = 
   board: { group: 'engineering', params: { posters: ['coordinator'], claimers: ['fixer'], until: 'drained' } },
   quality_gate: { group: 'engineering', params: { max_rounds: 3, packs: 'auto' } },
   plan_check: { group: 'engineering', params: { reviewer: 'plan-reviewer@latest', planner: 'coordinator', max_rounds: 2 } },
-  learning_loop: { group: 'engineering' },
   self_improvement: { group: 'engineering' },
-  memory: { group: 'engineering', params: { mode: 'read', scope: 'repo', limit: 10 } },
   call_flow: { group: 'flows' },
   stop_at_pr: { group: 'engineering' },
   end: { group: 'flow', params: { status: 'completed' } },
+  // (8.00.00, G248) removed: read from a stored flow, never offered, never saved
+  memory: { group: 'removed' },
+  learning_loop: { group: 'removed' },
 }
 
 /** dataTransfer type the palette wrote before 7.52.00 (a bare node type); the canvas still accepts it for a release. */
@@ -109,8 +112,9 @@ export function paletteGroupsFor(schema: WorkflowSchema): readonly PaletteGroup[
 
 const isNodeType = (value: string): value is WorkflowNodeType => Object.hasOwn(NODE_CATALOGUE, value)
 
+/** A type a step may be added as (a drop, a block): never a removed one (8.00.00, G248), or null. */
 export function parseNodeType(value: string): WorkflowNodeType | null {
-  return isNodeType(value) ? value : null
+  return isNodeType(value) && NODE_CATALOGUE[value].group !== 'removed' ? value : null
 }
 
 /**

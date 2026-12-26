@@ -1,7 +1,7 @@
 /**
- * @fileoverview The Platform step node (map, reduce, memory: the platform acts, no model): a square-cornered card,
- * 200 × 56, with a neutral tile (`Split`, `Combine`, `Database`), the title and its setting in words ("By package · at
- * most 50", "Reads the repository's memory · 10").
+ * @fileoverview The Platform step node (map, reduce: the platform acts, no model; and, 8.00.00, a removed step a stored
+ * flow still names): a square-cornered card, 200 × 56, with a neutral tile (`Split`, `Combine`), the title and its
+ * setting in words ("By package · at most 50", or that the step was removed).
  *
  * @module components/WorkflowEditor/nodes/PlatformNode
  */

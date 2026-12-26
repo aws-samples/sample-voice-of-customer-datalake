@@ -5,9 +5,10 @@
 import { describe, expect, it } from 'vitest'
 import { z } from 'zod'
 import flows from '../../test/engineeringFlows.json'
-import { engineeringParamsIssues } from './engineeringRules'
+import { REMOVED_STEP_MESSAGES, engineeringParamsIssues, isRemovedStepType } from './engineeringRules'
 import { validateLocally } from './graphRules'
 import { idStep } from '@test/workflowFixtures'
+import { ENGINEERING_NODE_TYPES, REMOVED_ENGINEERING_NODE_TYPES } from '@stream/assistant/tools/agent-limits'
 
 const cases = z.array(z.object({
   name: z.string(),
@@ -41,9 +42,16 @@ describe('engineeringParamsIssues', () => {
     ['quality_gate', { reviewers: [{ name: 'Docs', focus: 'f' }] }],
     ['quality_gate', { reviewers: [] }],
     ['board', { posters: ['hunter'], claimers: ['fixer', 'fixer'] }],
-    ['memory', { mode: 'read', scope: 'team' }],
   ] as const)('refuses %s %j', (kind, params) => {
     expect(engineeringParamsIssues(kind, params)).not.toStrictEqual([])
+  })
+
+  it('words every removed step type, and offers none as a step (8.00.00, G248)', () => {
+    const sorted = (types: readonly string[]) => [...types].sort((a, b) => a.localeCompare(b))
+    expect(sorted(Object.keys(REMOVED_STEP_MESSAGES))).toStrictEqual(sorted(REMOVED_ENGINEERING_NODE_TYPES))
+    const offered: readonly string[] = ENGINEERING_NODE_TYPES
+    expect(REMOVED_ENGINEERING_NODE_TYPES.filter((type) => offered.includes(type))).toStrictEqual([])
+    expect(['memory', 'learning_loop', 'map'].map(isRemovedStepType)).toStrictEqual([true, true, false])
   })
 
   it('checks a plan check\'s settings in the server\'s words (7.608.00)', () => {

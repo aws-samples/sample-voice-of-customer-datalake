@@ -12,6 +12,7 @@ import { ENGINEERING_NODE_TYPES } from '@stream/assistant/tools/agent-limits'
 import { END_STATUSES, REVIEW_TARGETS } from '../../api/workflowsApi'
 import { LabeledField } from '../LabeledField/LabeledField'
 import { EngineeringParamsFields } from './EngineeringParamsFields'
+import { isRemovedStepType } from './engineeringRules'
 import type { WorkflowNode } from '../../api/workflowsApi'
 
 /** Upper bound of `generate_personas` params.max_new (the agent form caps personas the same way). */
@@ -45,6 +46,8 @@ interface ParamsFieldsProps {
 const ENGINEERING_STEPS: ReadonlySet<string> = new Set(ENGINEERING_NODE_TYPES)
 
 export function ParamsFields({ node, readOnly, onParams }: Readonly<ParamsFieldsProps>) {
+  // (8.00.00, G248: a removed step a stored flow still names has no settings: its save is refused, the step deleted)
+  if (isRemovedStepType(node.type)) return null
   if (ENGINEERING_STEPS.has(node.type)) return <EngineeringParamsFields node={node} readOnly={readOnly} onParams={onParams} />
   return <AgentsParamsFields node={node} readOnly={readOnly} onParams={onParams} />
 }

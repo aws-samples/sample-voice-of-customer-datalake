@@ -645,19 +645,7 @@
       "maxRounds": "Rondas de revisão (máximo)",
       "packsAuto": "Detetar os pacotes de controlo no repositório",
       "packs": "Pacotes de controlo",
-      "finalGoModel": "Modelo da aprovação final",
-      "mode": "Modo",
-      "modeOptions": {
-        "read": "Ler",
-        "write": "Escrever"
-      },
-      "scope": "Memória de quem",
-      "scopeOptions": {
-        "repo": "O repositório",
-        "role": "O papel",
-        "person": "A pessoa"
-      },
-      "limit": "Máximo de memórias lidas"
+      "finalGoModel": "Modelo da aprovação final"
     }
   },
   "paletteGroups": {
@@ -786,16 +774,16 @@
       "description": "Um revisor confere o plano do planejador antes de qualquer construção: aprovado segue para o quadro; devolvido além das rodadas, para uma pessoa."
     },
     "learning_loop": {
-      "label": "Ciclo de aprendizagem",
-      "description": "Uma retrospetiva que guarda na memória o que a execução aprendeu."
+      "label": "Ciclo de aprendizagem (removido)",
+      "description": "Removido na 8.00.00: nenhuma execução executou alguma vez este passo. Elimine-o e ligue as suas setas; o Learn do fluxo aprende com cada execução."
     },
     "self_improvement": {
       "label": "Automelhoria",
       "description": "O coach propõe uma versão melhor de uma habilidade e mede-a."
     },
     "memory": {
-      "label": "Memória",
-      "description": "Ler ou escrever na memória do repositório, de um papel ou de uma pessoa."
+      "label": "Memória (removido)",
+      "description": "Removido na 8.00.00: nenhuma execução executou alguma vez este passo. Elimine-o e ligue as suas setas; a definição de memória do início recupera a memória do repositório."
     },
     "call_flow": {
       "label": "Chamar um fluxo",
@@ -2611,8 +2599,7 @@
     },
     "platform": {
       "map": "Por {{by}} · no máximo {{n, number}}",
-      "memoryRead": "Lê a memória ({{whose}}) · {{n, number}}",
-      "memoryWrite": "Escreve na memória ({{whose}})",
+      "removed": "Removido na 8.00.00: elimine este passo",
       "reduce": "Junta as partes"
     },
     "drop": "Solte para adicionar {{name}}",

@@ -239,6 +239,10 @@ def _node(value: object, index: int, out: _Collector, schema: str) -> dict[str, 
     if node_id is None:
         return None
     node_type = value.get('type')
+    if isinstance(node_type, str) and node_type in engineering.REMOVED_NODE_TYPES:
+        # (8.00.00, G248) a step type engineering flows no longer have: refused in its own words, pinned to it
+        out.add(engineering.REMOVED_NODE_TYPES[node_type], node_id)
+        return None
     if not isinstance(node_type, str) or node_type not in (V2_NODE_TYPES if schema == SCHEMA_V2 else NODE_TYPES):
         if schema == SCHEMA_V2 and node_type in NODE_TYPES:
             out.add(f"an agents step belongs in an agents workflow (schema '{SCHEMA}')", node_id)
@@ -469,7 +473,7 @@ def _check_graph(definition: dict[str, Any], out: _Collector) -> None:
     _check_reachability(definition, types, forward, backward, out)
     _check_loops(definition, types, forward, out)
     if definition['schema'] == SCHEMA_V2 and not out.errors:
-        for message, node_id in engineering.graph_issues(definition['nodes'], definition['edges'], forward, backward,
+        for message, node_id in engineering.graph_issues(definition['nodes'], definition['edges'], forward,
                                                          lambda node_id: reach_from(node_id, forward)):
             out.add(message, node_id)
 

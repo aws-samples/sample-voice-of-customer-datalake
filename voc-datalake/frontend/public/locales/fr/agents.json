@@ -645,19 +645,7 @@
       "maxRounds": "Tours de revue (au plus)",
       "packsAuto": "Détecter les packs de contrôle dans le dépôt",
       "packs": "Packs de contrôle",
-      "finalGoModel": "Modèle du feu vert final",
-      "mode": "Mode",
-      "modeOptions": {
-        "read": "Lire",
-        "write": "Écrire"
-      },
-      "scope": "Mémoire de qui",
-      "scopeOptions": {
-        "repo": "Le dépôt",
-        "role": "Le rôle",
-        "person": "La personne"
-      },
-      "limit": "Souvenirs lus au plus"
+      "finalGoModel": "Modèle du feu vert final"
     }
   },
   "paletteGroups": {
@@ -786,16 +774,16 @@
       "description": "Un relecteur vérifie le plan du planificateur avant toute construction : approuvé, il passe au tableau ; renvoyé au-delà de ses tours, à une personne."
     },
     "learning_loop": {
-      "label": "Boucle d'apprentissage",
-      "description": "Une rétrospective qui écrit en mémoire ce que l'exécution a appris."
+      "label": "Boucle d'apprentissage (supprimée)",
+      "description": "Supprimée dans 8.00.00 : aucune exécution n'a jamais exécuté cette étape. Supprimez-la et reliez ses flèches ; Learn apprend de chaque exécution du flux."
     },
     "self_improvement": {
       "label": "Auto-amélioration",
       "description": "Le coach propose une meilleure version d'une compétence et la mesure."
     },
     "memory": {
-      "label": "Mémoire",
-      "description": "Lire ou écrire la mémoire du dépôt, d'un rôle ou d'une personne."
+      "label": "Mémoire (supprimée)",
+      "description": "Supprimée dans 8.00.00 : aucune exécution n'a jamais exécuté cette étape. Supprimez-la et reliez ses flèches ; le réglage de mémoire du départ rappelle la mémoire du dépôt."
     },
     "call_flow": {
       "label": "Appeler un flux",
@@ -2611,8 +2599,7 @@
     },
     "platform": {
       "map": "Par {{by}} · au plus {{n, number}}",
-      "memoryRead": "Lit la mémoire ({{whose}}) · {{n, number}}",
-      "memoryWrite": "Écrit dans la mémoire ({{whose}})",
+      "removed": "Supprimée dans 8.00.00 : supprimez cette étape",
       "reduce": "Regroupe les lots"
     },
     "drop": "Déposez pour ajouter {{name}}",

@@ -14,6 +14,7 @@ from botocore.exceptions import ClientError, EndpointConnectionError, ReadTimeou
 from agents.heartbeat import issues
 from engineering.connectors import connections, reactions
 from engineering.connectors.identity import current_ws
+from engineering.flow.test.fixtures import STORED_7_47
 from engineering.runtime import runs
 from shared import agents_store as store
 from shared import engineering_agent_runs as eng_runs
@@ -21,6 +22,7 @@ from shared import workflow_schema
 from shared.agent_seed import seeded_flow
 from shared.exceptions import ConflictError, ServiceUnavailableError, ValidationError
 from shared.test.agents_fixtures import CATEGORIES, agents_env, stored_agent, stored_workflow
+from shared.workflow_engineering import REMOVED_NODE_TYPES
 
 NOW = datetime(2026, 11, 16, 9, 0, tzinfo=UTC)
 ULID = re.compile(r'[0-9A-HJKMNP-TV-Z]{26}')
@@ -121,6 +123,17 @@ def test_a_stored_flow_is_an_engineering_flow_with_its_budget() -> None:
     flow = eng_runs.stored_flow({'revision': 3, 'definition': workflow_schema.encode_definition(
         {**seeded_flow('bug-fixer'), 'budget': {'monthly_usd': 80}})})
     assert (flow.budget_usd, flow.revision, json.loads(flow.definition)['schema']) == (80.0, 3, 'voc-workflow/2')
+
+
+def test_a_runs_start_refuses_a_stored_flow_naming_a_removed_step_and_a_budget_read_still_answers() -> None:
+    """(8.00.00, G248) 7.47.00's Issue triage, as a stored flow may still hold it, has a memory step: a run's start
+    (with its revision reader) is refused in that step's words; the budget's read (none) answers as before."""
+    stored = {'revision': 2, 'definition': workflow_schema.encode_definition(
+        {**STORED_7_47['issue-triage'], 'budget': {'monthly_usd': 30}})}
+    with pytest.raises(ConflictError, match=re.escape(
+            f"the flow's step memory cannot run: {REMOVED_NODE_TYPES['memory']}; then save the flow again")):
+        eng_runs.stored_flow(stored, lambda _flow, _revision: None)
+    assert eng_runs.stored_flow(stored).budget_usd == 30.0
 
 
 def test_the_start_request_resolves_its_commit_forces_the_hard_cap_and_says_where_it_came_from() -> None:

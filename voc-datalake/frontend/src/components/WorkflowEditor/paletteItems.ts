@@ -125,7 +125,7 @@ function flowItems(t: TFunction<'agents'>, sources: PaletteSources): PaletteItem
     }))
 }
 
-const PLATFORM_TYPES: readonly WorkflowNodeType[] = ['map', 'reduce', 'board', 'memory', 'learning_loop', 'self_improvement']
+const PLATFORM_TYPES: readonly WorkflowNodeType[] = ['map', 'reduce', 'board', 'self_improvement']
 
 function engineeringItems(t: TFunction<'agents'>, section: EngineeringSection, sources: PaletteSources): PaletteItem[] {
   switch (section) {

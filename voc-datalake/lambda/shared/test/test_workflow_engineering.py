@@ -6,7 +6,7 @@ from typing import Any
 
 import pytest
 
-from shared.workflow_engineering import BUDGET_RULE, MAX_MONTHLY_BUDGET_USD
+from shared.workflow_engineering import BUDGET_RULE, ENGINEERING_NODE_TYPES, MAX_MONTHLY_BUDGET_USD, REMOVED_NODE_TYPES
 from shared.workflow_schema import (
     SCHEMA,
     SCHEMA_V2,
@@ -58,25 +58,19 @@ def test_a_bug_fix_flow_that_ends_at_a_pr_is_valid() -> None:
 
 
 def understand() -> dict[str, Any]:
-    """start -> map -> mapper -> reduce -> memory write -> learning loop -> end (pushes nothing: no stop at PR)."""
+    """start -> map -> mapper -> reduce -> end (pushes nothing: no stop at PR)."""
     return flow([node('start', 'start'), node('map', 'map', shard_by='packages', shard_cap=50),
-                 node('read', 'agent', role='mapper'), node('reduce', 'reduce'),
-                 node('memory', 'memory', mode='write', scope='repo'), node('learn', 'learning_loop'),
-                 node('end', 'end')],
-                [arrow('start', 'map'), arrow('map', 'read'), arrow('read', 'reduce'), arrow('reduce', 'memory'),
-                 arrow('memory', 'learn'), arrow('learn', 'end')])
+                 node('read', 'agent', role='mapper'), node('reduce', 'reduce'), node('end', 'end')],
+                [arrow('start', 'map'), arrow('map', 'read'), arrow('read', 'reduce'), arrow('reduce', 'end')])
 
 
-def test_a_map_reduce_understand_flow_with_a_learning_loop_needs_no_stop_at_pr() -> None:
+def test_a_map_reduce_understand_flow_needs_no_stop_at_pr() -> None:
     assert errors(understand()) == []
 
 
 def test_self_improvement_alone_in_its_flow() -> None:
-    coach = flow([node('start', 'start'), node('memory', 'memory', mode='read', scope='role', limit=20),
-                  node('coach', 'self_improvement'), node('memory2', 'memory', mode='write', scope='role'),
-                  node('end', 'end')],
-                 [arrow('start', 'memory'), arrow('memory', 'coach'), arrow('coach', 'memory2'),
-                  arrow('memory2', 'end')])
+    coach = flow([node('start', 'start'), node('coach', 'self_improvement'), node('end', 'end')],
+                 [arrow('start', 'coach'), arrow('coach', 'end')])
     assert errors(coach) == []
 
 
@@ -112,12 +106,22 @@ GATE_FAIL = "a quality gate's 'fail' arrow goes to a human decision point (an en
     ('quality_gate', {'max_rounds': 6}, "a quality gate's params.max_rounds is a whole number from 1 to 5"),
     ('quality_gate', {'packs': ['cobol']}, PACKS),
     ('quality_gate', {'final_go_model': 'x' * 129}, FINAL_GO_MODEL),
-    ('memory', {'mode': 'erase', 'scope': 'repo'}, 'a memory step needs params.mode: one of read, write'),
-    ('memory', {'mode': 'read', 'scope': 'team'}, 'a memory step needs params.scope: one of repo, role, person'),
-    ('memory', {'mode': 'read', 'scope': 'repo', 'limit': 51}, "a memory read's params.limit is a whole number from 1 to 50"),
 ])
 def test_a_step_with_bad_settings_names_what_to_change(kind: str, params: dict[str, Any], message: str) -> None:
     assert (message, 'step') in errors(one_step(kind, **params))
+
+
+@pytest.mark.parametrize('kind', ['memory', 'learning_loop'])
+@pytest.mark.parametrize('schema', [SCHEMA_V2, SCHEMA])
+def test_a_removed_step_is_refused_on_save_naming_the_step_and_what_to_do(kind: str, schema: str) -> None:
+    """(8.00.00, G248) memory and learning loop steps are gone: a save refuses one, pinned to it, in its own words
+    (never 'unknown node type'), with nothing else said about the flow (its shape comes first)."""
+    definition = one_step(kind, mode='read', scope='repo')
+    definition['schema'] = schema
+    assert errors(definition) == [(REMOVED_NODE_TYPES[kind], 'step')]
+    assert REMOVED_NODE_TYPES[kind].startswith(f'{kind.replace("_", " ")} steps were removed in 8.00.00')
+    assert 'delete this step and join its arrows' in REMOVED_NODE_TYPES[kind]
+    assert kind not in ENGINEERING_NODE_TYPES
 
 
 def test_the_agents_shares_stay_within_the_run_budget() -> None:
@@ -183,24 +187,14 @@ def test_only_a_gate_labels_its_arrows() -> None:
     assert ("only a quality gate's or a plan check's arrows carry a label (pass or fail)", 'hunt') in errors(definition)
 
 
-@pytest.mark.parametrize(('builder', 'message'), [
-    (lambda: _middle('learning_loop'), 'a learning loop is the last step before an end, or comes right after a board'),
-    (lambda: _middle('self_improvement'), 'self-improvement runs in its own flow, or as the last step before an end'),
-])
-def test_learning_and_self_improvement_sit_where_the_plan_puts_them(builder: Any, message: str) -> None:
-    assert (message, 'step') in errors(builder())
+def test_self_improvement_sits_where_the_plan_puts_it() -> None:
+    assert ('self-improvement runs in its own flow, or as the last step before an end', 'step') in errors(
+        _middle('self_improvement'))
 
 
 def _middle(kind: str) -> dict[str, Any]:
     return flow([node('start', 'start'), node('step', kind), node('fix', 'agent', role='fixer'), node('end', 'end')],
                 [arrow('start', 'step'), arrow('step', 'fix'), arrow('fix', 'end')])
-
-
-def test_a_learning_loop_right_after_a_board_is_fine() -> None:
-    definition = flow([node('start', 'start'), node('board', 'board', posters=['hunter'], claimers=['fixer']),
-                       node('learn', 'learning_loop'), node('fix', 'agent', role='fixer'), node('end', 'end')],
-                      [arrow('start', 'board'), arrow('board', 'learn'), arrow('learn', 'fix'), arrow('fix', 'end')])
-    assert errors(definition) == []
 
 
 MAP = 'a map needs exactly one reduce after it, on every way out, where its shards meet'

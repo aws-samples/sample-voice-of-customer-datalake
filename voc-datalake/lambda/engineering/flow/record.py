@@ -6,8 +6,9 @@
   copied_at}``. A run started without a flow has no such row, and runs as before: its coordinator plans from its goal.
 - ``STEP#<step>#<kind>`` (``#<at>#<hex>`` for a decision): create-only rows, each with who wrote it and when (D4):
   ``fan_out`` (a map's shards, as the run coordinator listed them), ``done`` (a step the coordinator did itself, or a
-  board it closed), ``not_yet_run`` (a step the runtime cannot do yet that the flow went on without, recorded by the
-  board when the conductor first says so), ``decision`` (a person's Resume at the step's decision point,
+  board it closed), ``not_yet_run`` (a step the flow went on without, recorded by the board when the conductor first
+  says so; since 8.00.00, G248, read back: a removed step it names stays passed), ``decision`` (a person's Resume at
+  the step's decision point,
   ``runs.RunStore.resume``: its ``at``, in whole seconds, covers every task of the step that ended unfinished by the
   end of that second) and ``verdict``
   (``#<task>``: a quality gate's verdict as the board read it in the deciding final-go task's gate record, for the
@@ -231,6 +232,7 @@ def board_state(tasks: Iterable[Task], rows: Iterable[Mapping[str, Any]], *, cap
     fanned: dict[str, tuple[str, ...]] = {}
     done: set[str] = set()
     inherited: set[str] = set()
+    unrun: set[str] = set()
     decisions: dict[str, datetime | None] = {}
     for row in rows:
         step, kind = string_attr(row, 'step'), string_attr(row, 'record')
@@ -242,10 +244,12 @@ def board_state(tasks: Iterable[Task], rows: Iterable[Mapping[str, Any]], *, cap
             decisions[step] = _latest(decisions.get(step), decided_until(string_attr(row, 'at')))
         elif kind == INHERITED:
             inherited.add(step)
+        elif kind == NOT_YET_RUN:
+            unrun.add(step)
     return BoardState(tasks=tuple(step_task(task) for task in tasks if task.flow_step), fanned_out=fanned,
                       completed=frozenset(done), decisions=decisions, cap_reached=cap_reached,
                       verdicts=dict(verdicts or {}), inherited=frozenset(inherited), draft_pr=draft_pr,
-                      plan_rounds=dict(plan_rounds or {}))
+                      plan_rounds=dict(plan_rounds or {}), not_yet_run=frozenset(unrun))
 
 
 def draft_pull_request(meta: Mapping[str, Any] | None) -> bool:

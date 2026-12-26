@@ -628,19 +628,7 @@
       "maxRounds": "리뷰 라운드(최대)",
       "packsAuto": "저장소에서 게이트 팩 자동 감지",
       "packs": "게이트 팩",
-      "finalGoModel": "최종 승인 모델",
-      "mode": "모드",
-      "modeOptions": {
-        "read": "읽기",
-        "write": "쓰기"
-      },
-      "scope": "누구의 메모리",
-      "scopeOptions": {
-        "repo": "저장소",
-        "role": "역할",
-        "person": "개인"
-      },
-      "limit": "읽을 메모리 최대 수"
+      "finalGoModel": "최종 승인 모델"
     }
   },
   "paletteGroups": {
@@ -769,16 +757,16 @@
       "description": "빌드 전에 검토자가 계획자의 계획을 확인합니다. 승인되면 보드로, 정해진 횟수를 넘어 반려되면 사람에게 넘어갑니다."
     },
     "learning_loop": {
-      "label": "학습 루프",
-      "description": "실행에서 배운 것을 메모리에 기록하는 회고입니다."
+      "label": "학습 루프 (제거됨)",
+      "description": "8.00.00에서 제거됨: 이 단계를 실행한 실행은 없습니다. 단계를 삭제하고 화살표를 다시 연결하세요. 흐름의 Learn이 모든 실행에서 배웁니다."
     },
     "self_improvement": {
       "label": "자기 개선",
       "description": "코치가 더 나은 스킬 버전을 제안하고 벤치마크합니다."
     },
     "memory": {
-      "label": "메모리",
-      "description": "저장소, 역할 또는 개인의 메모리를 읽거나 씁니다."
+      "label": "메모리 (제거됨)",
+      "description": "8.00.00에서 제거됨: 이 단계를 실행한 실행은 없습니다. 단계를 삭제하고 화살표를 다시 연결하세요. 시작의 메모리 설정이 저장소의 메모리를 불러옵니다."
     },
     "call_flow": {
       "label": "플로 호출",
@@ -2591,8 +2579,7 @@
     },
     "platform": {
       "map": "{{by}} 기준 · 최대 {{n, number}}",
-      "memoryRead": "{{whose}} 메모리 읽기 · {{n, number}}",
-      "memoryWrite": "{{whose}} 메모리 쓰기",
+      "removed": "8.00.00에서 제거됨: 이 단계를 삭제하세요",
       "reduce": "샤드를 하나로 모음"
     },
     "drop": "놓으면 {{name}} 추가",

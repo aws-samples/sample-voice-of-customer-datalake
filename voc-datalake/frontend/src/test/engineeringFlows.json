@@ -468,7 +468,7 @@
   ]
  },
  {
-  "name": "understand: map, reduce, memory, learning",
+  "name": "understand: map, reduce",
   "definition": {
    "schema": "voc-workflow/2",
    "name": "Bug hunt and fix",
@@ -527,33 +527,6 @@
      }
     },
     {
-     "id": "memory",
-     "type": "memory",
-     "position": {
-      "x": 0,
-      "y": 0
-     },
-     "data": {
-      "title": "memory",
-      "params": {
-       "mode": "write",
-       "scope": "repo"
-      }
-     }
-    },
-    {
-     "id": "learn",
-     "type": "learning_loop",
-     "position": {
-      "x": 0,
-      "y": 0
-     },
-     "data": {
-      "title": "learn",
-      "params": {}
-     }
-    },
-    {
      "id": "end",
      "type": "end",
      "position": {
@@ -583,18 +556,8 @@
      "target": "reduce"
     },
     {
-     "id": "reduce-memory-",
+     "id": "reduce-end-",
      "source": "reduce",
-     "target": "memory"
-    },
-    {
-     "id": "memory-learn-",
-     "source": "memory",
-     "target": "learn"
-    },
-    {
-     "id": "learn-end-",
-     "source": "learn",
      "target": "end"
     }
    ],
@@ -1879,7 +1842,7 @@
   ]
  },
  {
-  "name": "a memory step with no mode",
+  "name": "a memory step (removed)",
   "definition": {
    "schema": "voc-workflow/2",
    "name": "Bug hunt and fix",
@@ -1906,6 +1869,7 @@
      "data": {
       "title": "step",
       "params": {
+       "mode": "read",
        "scope": "repo"
       }
      }
@@ -1939,13 +1903,13 @@
   },
   "errors": [
    {
-    "message": "a memory step needs params.mode: one of read, write",
+    "message": "memory steps were removed in 8.00.00 (no run ever ran one): delete this step and join its arrows; the flow recalls memory with its start step's memory setting, and Learn writes what each run teaches",
     "node_id": "step"
    }
   ]
  },
  {
-  "name": "a memory read with too many",
+  "name": "a learning loop step (removed)",
   "definition": {
    "schema": "voc-workflow/2",
    "name": "Bug hunt and fix",
@@ -1964,18 +1928,14 @@
     },
     {
      "id": "step",
-     "type": "memory",
+     "type": "learning_loop",
      "position": {
       "x": 0,
       "y": 0
      },
      "data": {
       "title": "step",
-      "params": {
-       "mode": "read",
-       "scope": "repo",
-       "limit": 51
-      }
+      "params": {}
      }
     },
     {
@@ -2007,7 +1967,7 @@
   },
   "errors": [
    {
-    "message": "a memory read's params.limit is a whole number from 1 to 50",
+    "message": "learning loop steps were removed in 8.00.00 (no run ever ran one): delete this step and join its arrows; the flow's Learn (its start step's learn setting) learns from every run at its end",
     "node_id": "step"
    }
   ]
@@ -2675,89 +2635,6 @@
    {
     "message": "only a quality gate's or a plan check's arrows carry a label (pass or fail)",
     "node_id": "hunt"
-   }
-  ]
- },
- {
-  "name": "a learning loop in the middle",
-  "definition": {
-   "schema": "voc-workflow/2",
-   "name": "Bug hunt and fix",
-   "nodes": [
-    {
-     "id": "start",
-     "type": "start",
-     "position": {
-      "x": 0,
-      "y": 0
-     },
-     "data": {
-      "title": "start",
-      "params": {}
-     }
-    },
-    {
-     "id": "step",
-     "type": "learning_loop",
-     "position": {
-      "x": 0,
-      "y": 0
-     },
-     "data": {
-      "title": "step",
-      "params": {}
-     }
-    },
-    {
-     "id": "fix",
-     "type": "agent",
-     "position": {
-      "x": 0,
-      "y": 0
-     },
-     "data": {
-      "title": "fix",
-      "params": {
-       "role": "fixer"
-      }
-     }
-    },
-    {
-     "id": "end",
-     "type": "end",
-     "position": {
-      "x": 0,
-      "y": 0
-     },
-     "data": {
-      "title": "end",
-      "params": {}
-     }
-    }
-   ],
-   "edges": [
-    {
-     "id": "start-step-",
-     "source": "start",
-     "target": "step"
-    },
-    {
-     "id": "step-fix-",
-     "source": "step",
-     "target": "fix"
-    },
-    {
-     "id": "fix-end-",
-     "source": "fix",
-     "target": "end"
-    }
-   ],
-   "loops": []
-  },
-  "errors": [
-   {
-    "message": "a learning loop is the last step before an end, or comes right after a board",
-    "node_id": "step"
    }
   ]
  },

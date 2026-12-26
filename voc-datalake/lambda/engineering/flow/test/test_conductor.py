@@ -1,5 +1,6 @@
 """The conductor: every default flow driven from its start to its end, step by step, and the edge cases of the rules
-(the joins, a gate's two ways, a person's decisions, the steps not run yet, what the board may take at each step)."""
+(the joins, a gate's two ways, a person's decisions, the steps not run, the removed ones, what the board may take at
+each step)."""
 from __future__ import annotations
 
 from collections.abc import Mapping
@@ -24,7 +25,9 @@ from engineering.flow.conductor import (
     LIVE,
     NOT_YET_RUN,
     PASSED,
+    PASSED_BEFORE,
     READY,
+    REMOVED_STOP,
     RUNNING,
     SKIPPED,
     STOPPED,
@@ -43,6 +46,7 @@ from engineering.flow.conductor import (
 from engineering.flow.ledger import FINAL_GO_ROLE
 from engineering.flow.test.fixtures import STORED_7_47, TEMPLATES
 from engineering.runtime.outputs import APPROVE
+from shared.workflow_engineering import REMOVED_NODE_TYPES
 from shared.workflow_schema import validate_definition
 
 STATUSES = frozenset({WAITING, READY, RUNNING, COLLECTING, DONE, NOT_YET_RUN, PASSED, BLOCKED, STOPPED, HUMAN,
@@ -53,14 +57,18 @@ def test_the_task_states_are_the_boards():
     assert (TASK_DONE, TASK_ENDED) == (BOARD_DONE, BOARD_FINAL)
 
 
-def test_the_six_default_flows_are_all_here_and_valid_and_7_47s_stored_ones_still_are():
+def test_the_six_default_flows_are_all_here_and_valid_and_7_47s_stored_ones_are_refused_only_for_a_removed_step():
     # (7.52.00: the Tenets flow is the sixth)
     assert sorted(TEMPLATES) == ['bug-hunt-and-fix', 'feature', 'issue-triage', 'pr-review', 'tenets',
                                  'understand-repository']
     assert all(validate_definition(definition).valid for definition in TEMPLATES.values())
     assert sorted(name for name in STORED_7_47 if not name.startswith('stored-')) == [
         *sorted(TEMPLATES)[:4], 'self-improvement', 'understand-repository']
-    assert all(validate_definition(definition).valid for definition in STORED_7_47.values())
+    # (8.00.00, G248) a stored flow naming a memory step is kept as it is (D1), and its save is refused, naming it
+    for definition in STORED_7_47.values():
+        removed = [(REMOVED_NODE_TYPES[node['type']], node['id']) for node in definition['nodes']
+                   if node['type'] in REMOVED_NODE_TYPES]
+        assert [(issue.message, issue.node_id) for issue in validate_definition(definition).errors] == removed
     assert STORED_7_47['stored-feature'] == STORED_7_47['feature']
 
 
@@ -184,21 +192,21 @@ def test_understand_the_repository_maps_each_package_reduces_drafts_and_waits_fo
         ('person', 'approval'), ('finished', 'approval')]
     plan = run.plan()
     assert (plan.steps['reduce'].status, plan.steps['approval'].status) == (DONE, PASSED)
-    # Memory is the flow's own setting since 7.50.00, never a step; a flow stored before keeps its memory step,
-    # which is not run yet.
+    # Memory is the flow's own setting since 7.50.00, never a step; (8.00.00, G248) a run's copy stored before still
+    # holds its memory step, removed now: the run stops there for a person, whose Resume goes on without it.
     assert [state.step for state in plan.not_yet_run()] == []
     stored = Run(STORED_7_47['understand-repository'])
-    stored.drive()
-    assert [state.step for state in stored.plan().not_yet_run()] == ['memory']
+    assert stored.drive()[-3:] == [('person', 'memory'), ('person', 'approval'), ('finished', 'approval')]
+    assert (stored.plan().steps['memory'].status, stored.plan().not_yet_run()) == (PASSED, [])
 
 
-def test_issue_triage_runs_its_two_agents_in_order_and_a_stored_7_47_one_its_three():
+def test_issue_triage_runs_its_two_agents_in_order_and_a_stored_7_47_one_its_three_past_a_person():
     run = Run(TEMPLATES['issue-triage'])
     assert run.drive() == [('task', 'classify', 'understander'), ('task', 'locate', 'hunter'), ('finished', 'end')]
     stored = Run(STORED_7_47['issue-triage'])
-    assert stored.drive() == [('task', 'classify', 'understander'), ('task', 'locate', 'hunter'),
+    assert stored.drive() == [('person', 'memory'), ('task', 'classify', 'understander'), ('task', 'locate', 'hunter'),
                               ('task', 'propose', 'understander'), ('finished', 'end')]
-    assert stored.plan().steps['memory'].status == NOT_YET_RUN
+    assert stored.plan().steps['memory'].status == PASSED
 
 
 #: What a run drives once its board is done and its gate says GO: the gate's two tasks, the commit, then the draft
@@ -269,11 +277,12 @@ def test_pr_review_stops_at_its_map_since_its_reviewer_reads_no_page_and_goes_on
         PASSED, NOT_YET_RUN, DONE)
 
 
-def test_self_improvement_is_not_run_by_a_flow_yet_and_waits_for_a_person_twice():
+def test_self_improvement_is_not_run_by_a_flow_yet_and_waits_for_a_person_after_its_removed_memory_step():
     run = Run(STORED_7_47['self-improvement'])
     plan = run.plan()
-    assert (plan.at, plan.steps['coach'].status, plan.steps['memory'].status) == ('coach', STOPPED, NOT_YET_RUN)
-    assert run.drive() == [('person', 'coach'), ('person', 'acceptance'), ('finished', 'acceptance')]
+    assert (plan.at, plan.steps['memory'].status, plan.steps['coach'].status) == ('memory', STOPPED, WAITING)
+    assert run.drive() == [('person', 'memory'), ('person', 'coach'), ('person', 'acceptance'),
+                           ('finished', 'acceptance')]
 
 
 @pytest.mark.parametrize('template', sorted(TEMPLATES))
@@ -594,13 +603,27 @@ def test_a_coordinators_own_step_is_done_only_when_it_records_it():
     assert 'no step' in str(plan.complete_refusal('nope'))
 
 
-def test_a_learning_loop_and_a_memory_step_are_not_run_yet_and_the_flow_goes_on():
+def test_a_removed_step_in_a_runs_copy_stops_at_a_person_naming_it_and_never_passes_silently():
+    """(8.00.00, G248) A run's copy made before memory and learning loop steps were removed: each stops the run at a
+    person, named in its decision point and reason; a person's decision passes it, recorded; a step the run recorded
+    ``not_yet_run`` (the release it started on passed it) stays passed."""
+    assert set(REMOVED_STOP) == set(REMOVED_NODE_TYPES)
     definition = _definition([START, ('recall', 'memory', {'mode': 'read', 'scope': 'repo'}),
                               ('learn', 'learning_loop', {}), END],
                              [('start', 'recall'), ('recall', 'learn'), ('learn', 'end')])
     plan = _plan(definition)
-    assert ([s.step for s in plan.not_yet_run()], plan.outcome) == (['recall', 'learn'], FINISHED)
-    assert 'retrospective' in plan.steps['learn'].reason
+    assert (plan.outcome, plan.decision_point, plan.steps['recall'].status, plan.steps['learn'].status) == (
+        AT_A_PERSON, 'flow:recall', STOPPED, WAITING)
+    assert plan.reason == REMOVED_STOP['memory'] and 'memory steps were removed in 8.00.00' in plan.reason
+    past_recall = _plan(definition, decisions={'recall': None})
+    assert (past_recall.steps['recall'].status, past_recall.decision_point) == (PASSED, 'flow:learn')
+    assert 'a person went on without it (memory steps were removed' in past_recall.steps['recall'].reason
+    assert past_recall.reason == REMOVED_STOP['learning_loop']
+    decided = _plan(definition, decisions={'recall': None, 'learn': None})
+    assert (decided.outcome, decided.not_yet_run()) == (FINISHED, [])
+    before = _plan(definition, not_yet_run=frozenset({'recall', 'learn'}))
+    assert ([s.step for s in before.not_yet_run()], before.outcome) == (['recall', 'learn'], FINISHED)
+    assert before.steps['learn'].reason == PASSED_BEFORE
 
 
 def test_a_step_of_a_kind_the_runtime_does_not_run_stops_at_a_person():
@@ -644,7 +667,7 @@ def test_the_view_gives_the_live_steps_their_settings_and_what_to_do():
     own = _plan(TEMPLATES['feature'], tasks=(StepTask('t', 'understand', 'understander', 'done'),)).view()
     assert 'do this step yourself' in {item['step']: item for item in own['steps']}['plan']['next']
     lit = _plan(STORED_7_47['issue-triage']).lit()
-    assert (lit['memory'], lit['classify'], lit['end']) == (NOT_YET_RUN, READY, WAITING)
+    assert (lit['memory'], lit['classify'], lit['end']) == (STOPPED, WAITING, WAITING)
 
 
 @pytest.mark.parametrize(('definition', 'message'), [

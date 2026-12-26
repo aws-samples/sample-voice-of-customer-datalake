@@ -14,7 +14,7 @@ import {
   END_STATUSES, REVIEW_TARGETS, isEngineeringFlow, workflowDefinitionSchema,
 } from '../../api/workflowsApi'
 import { isRecord } from '../../lib/typeGuards'
-import { engineeringGraphIssues, engineeringParamsIssues } from './engineeringRules'
+import { REMOVED_STEP_MESSAGES, engineeringGraphIssues, engineeringParamsIssues, isRemovedStepType } from './engineeringRules'
 import { gateOf } from './loopGates'
 import type { GateLabels } from './loopGates'
 import type { WorkflowDefinition, WorkflowEdge, WorkflowIssue, WorkflowNode } from '../../api/workflowsApi'
@@ -47,6 +47,10 @@ const AGENTS_TYPES: ReadonlySet<string> = new Set(WORKFLOW_NODE_TYPES)
 
 /** The step belongs in this kind of workflow (the server's `_node`); false when it was reported. */
 function checkKind(definition: WorkflowDefinition, node: WorkflowNode, out: WorkflowIssue[]): boolean {
+  if (isRemovedStepType(node.type)) {   // (8.00.00, G248: in either kind of workflow, in its own words)
+    out.push(issue(REMOVED_STEP_MESSAGES[node.type], node.id))
+    return false
+  }
   const shared = node.type === 'start' || node.type === 'end'
   if (isEngineeringFlow(definition) && !shared && AGENTS_TYPES.has(node.type)) {
     out.push(issue("an agents step belongs in an agents workflow (schema 'voc-workflow/1')", node.id))
@@ -250,7 +254,7 @@ export function checkGraph(definition: WorkflowDefinition): WorkflowIssue[] {
   checkReachability(definition, types, forward, backward, out)
   checkLoops(definition, types, forward, out)
   if (isEngineeringFlow(definition) && out.length === 0) {
-    out.push(...engineeringGraphIssues(definition, forward, backward, (id) => reach(id, forward)))
+    out.push(...engineeringGraphIssues(definition, forward, (id) => reach(id, forward)))
   }
   return out
 }

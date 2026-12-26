@@ -1,7 +1,7 @@
 /**
  * @fileoverview The settings of an engineering flow's step (`data.params`, `voc-workflow/2`): an agent's role, skill
  * version, model and budget share; a map's sharding; a board's posters, claimers and end; a quality gate's rounds,
- * packs and final-go model; a memory step's mode, scope and limit. The values offered are the ones
+ * packs and final-go model. The values offered are the ones
  * `lambda/shared/workflow_engineering.py` accepts (mirrored by `engineeringRules.ts`). Roles and gate packs are shown
  * by their ids, as the platform names them.
  *
@@ -11,8 +11,7 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { LabeledField } from '../LabeledField/LabeledField'
 import {
-  BOARD_CLAIMERS, BOARD_POSTERS, BOARD_UNTIL, ENGINEERING_ROLES, GATE_PACKS, MAX_GATE_ROUNDS, MAX_MEMORY_LIMIT,
-  MAX_SHARD_CAP, MEMORY_MODES, MEMORY_SCOPES, SHARD_BY,
+  BOARD_CLAIMERS, BOARD_POSTERS, BOARD_UNTIL, ENGINEERING_ROLES, GATE_PACKS, MAX_GATE_ROUNDS, MAX_SHARD_CAP, SHARD_BY,
 } from './engineeringRules'
 import type { ReactNode } from 'react'
 import type { WorkflowNode } from '../../api/workflowsApi'
@@ -184,22 +183,9 @@ function GatePanel({ panel }: Readonly<{ panel: Panel }>) {
   )
 }
 
-function MemoryPanel({ panel }: Readonly<{ panel: Panel }>) {
-  return (
-    <div className="space-y-3">
-      <SettingChoice panel={panel} name="mode" label="mode" options={MEMORY_MODES} group="modeOptions" />
-      <SettingChoice panel={panel} name="scope" label="scope" options={MEMORY_SCOPES} group="scopeOptions" />
-      {panel.params.mode === 'read' && (
-        <SettingNumber panel={panel} name="limit" label="limit" min={1} max={MAX_MEMORY_LIMIT} fallback={10}
-          parse={(raw) => bounded(raw, 1, MAX_MEMORY_LIMIT)} />
-      )}
-    </div>
-  )
-}
-
 /** Each engineering step with settings, and its panel (the others have none). */
 const PANELS: Readonly<Partial<Record<string, typeof AgentPanel>>> = {
-  agent: AgentPanel, map: MapPanel, board: BoardPanel, quality_gate: GatePanel, memory: MemoryPanel,
+  agent: AgentPanel, map: MapPanel, board: BoardPanel, quality_gate: GatePanel,
 }
 
 export function EngineeringParamsFields({ node, readOnly, onParams }: Readonly<Props>) {

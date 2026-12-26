@@ -19,9 +19,7 @@ to the same answers by the shared fixture ``frontend/src/test/engineeringFlows.j
 - ``plan_check`` (7.608.00): ``reviewer`` the plan reviewer, ``planner`` the coordinator or the hunter,
   ``max_rounds`` 1 to 3 (2 if left out); its arrows are labelled as a quality gate's, ``fail`` to a human decision
   point;
-- ``learning_loop``: terminal (its arrows reach only ends) or right after a board (every arrow into it leaves one);
-- ``self_improvement``: alone in its flow (no other agent, map, board, gate or learning loop step) or terminal;
-- ``memory``: ``mode`` read | write, ``scope`` repo | role | person, ``limit`` 1 to 50 for a read;
+- ``self_improvement``: alone in its flow (no other agent, map, board, gate or plan check step) or terminal;
 - ``stop_at_pr``: the flow's end on a pull request (no arrow leaves it, never a merge: there is no merge step). A flow
   with a committer or a PR author (an agent, or a board's claimers) must end there: every way their work can end is
   a stop at PR or a human decision point, and at least one is a stop at PR;
@@ -31,6 +29,12 @@ to the same answers by the shared fixture ``frontend/src/test/engineeringFlows.j
   expanded before the run starts (``shared/flow_expand.py``): the runtime only ever sees a flat flow. That the called
   flow exists, its depth, its size, a cycle and its stop at PR are the expansion's to check (they need the stored
   flows); the rules here are the step's own shape.
+
+(8.00.00, G248) The ``memory`` and ``learning_loop`` steps are gone: no run ever ran one (the conductor passed them as
+``not_yet_run``), and a flow recalls memory and learns through its own settings below. A stored flow or revision that
+names one is kept as it is (D1); the save refuses it, naming the step (``REMOVED_NODE_TYPES``), a run's start from it
+is refused in the same words, and a run whose copy holds one stops at it for a person (``flow/conductor.py``), so
+it is never passed silently (tenet 2).
 
 An agent may come from a Registry card (7.52.00): ``params.card`` ``<card>@v<n>`` names the card's version it was made
 from, and the step then pins its skill version (the card's: ``v<n>``, never ``latest``). That the card exists and the
@@ -75,8 +79,16 @@ SCHEMA_V2: Final = 'voc-workflow/2'
 NODE_STOP_AT_PR: Final = 'stop_at_pr'
 #: Another saved flow, run in a step's place (7.52.00): expanded before the run starts (shared/flow_expand.py).
 NODE_CALL_FLOW: Final = 'call_flow'
-ENGINEERING_NODE_TYPES: Final = ('agent', 'map', 'reduce', 'board', 'quality_gate', 'plan_check', 'learning_loop',
-                                 'self_improvement', 'memory', NODE_CALL_FLOW, NODE_STOP_AT_PR)
+ENGINEERING_NODE_TYPES: Final = ('agent', 'map', 'reduce', 'board', 'quality_gate', 'plan_check', 'self_improvement',
+                                 NODE_CALL_FLOW, NODE_STOP_AT_PR)
+#: (8.00.00, G248) The steps engineering flows no longer have, each with why a save refuses one, pinned to it (the
+#: editor's ``engineeringRules.ts`` gives the same words): a stored flow that names one stays as it is (D1).
+REMOVED_NODE_TYPES: Final[Mapping[str, str]] = {
+    'memory': ('memory steps were removed in 8.00.00 (no run ever ran one): delete this step and join its arrows; '
+               "the flow recalls memory with its start step's memory setting, and Learn writes what each run teaches"),
+    'learning_loop': ('learning loop steps were removed in 8.00.00 (no run ever ran one): delete this step and join '
+                      "its arrows; the flow's Learn (its start step's learn setting) learns from every run at its end"),
+}
 #: (7.608.00) A plan check step: the planner's plan reviewed before any build (engineering/flow/conductor.py), its
 #: settings, its planners and its reviewer, and the rounds it sends a plan back (2 by default: then a person); a
 #: step's shared ``assert`` too, checked as on every step (no check is placed on a plan check yet,
@@ -106,7 +118,6 @@ GATE_PACK_ALIASES: Final[Mapping[str, tuple[str, ...]]] = {'python-ts': ('python
                                                            'rust-ts': ('rust', 'typescript')}
 SHARD_BY: Final = ('packages', 'history', 'pr_pages')
 BOARD_UNTIL: Final = ('drained', 'caps')
-MEMORY_MODES: Final = ('read', 'write')
 MEMORY_SCOPES: Final = ('repo', 'role', 'person')
 GATE_LABELS: Final = frozenset({'pass', 'fail'})
 MAX_SHARD_CAP: Final = 200
@@ -203,7 +214,7 @@ CARD_PINS: Final = "an agent from a Registry card pins its skill version (the ca
 _SKILL_VERSION = re.compile(r'(?:latest|v[1-9][0-9]{0,4})\Z')
 _INPUT_NAME = re.compile(r'[a-z][a-z0-9_]{0,39}\Z')
 _INPUT_TYPE = re.compile(r'[a-z][a-z0-9_./-]{0,39}\Z')
-_WORK = frozenset({'agent', 'map', 'board', 'quality_gate', 'plan_check', 'learning_loop', NODE_CALL_FLOW})
+_WORK = frozenset({'agent', 'map', 'board', 'quality_gate', 'plan_check', NODE_CALL_FLOW})
 #: The steps whose ``budget_share`` is a part of the run's budget (an agent's; a call's, for the flow it runs).
 _SHARED_BUDGET = frozenset({'agent', NODE_CALL_FLOW})
 _TERMINAL = frozenset({'end', NODE_STOP_AT_PR})
@@ -339,18 +350,6 @@ def _map_issues(params: Mapping[str, Any]) -> list[str]:
     return issues
 
 
-def _memory_issues(params: Mapping[str, Any]) -> list[str]:
-    issues = []
-    mode = params.get('mode')
-    if mode not in MEMORY_MODES:
-        issues.append(f"a memory step needs params.mode: one of {', '.join(MEMORY_MODES)}")
-    if params.get('scope') not in MEMORY_SCOPES:
-        issues.append(f"a memory step needs params.scope: one of {', '.join(MEMORY_SCOPES)}")
-    if mode == 'read' and not _whole(params, 'limit', 1, MAX_MEMORY_LIMIT, default=10):
-        issues.append(f"a memory read's params.limit is a whole number from 1 to {MAX_MEMORY_LIMIT}")
-    return issues
-
-
 def assertion_places(check: str) -> tuple[str, ...]:
     """Where ``check`` is checked (``ASSERTION_PLACES`` by its prefix, else ``ASSERTION_STEPS``)."""
     return next((places for prefix, places in ASSERTION_PLACES.items() if check.startswith(prefix)), ASSERTION_STEPS)
@@ -448,8 +447,7 @@ def _plan_check_issues(params: Mapping[str, Any]) -> list[str]:
 
 
 _PARAMS = {'agent': _agent_issues, 'quality_gate': _gate_issues, 'board': _board_issues, 'map': _map_issues,
-           'plan_check': _plan_check_issues,
-           'memory': _memory_issues, NODE_CALL_FLOW: _call_issues, 'start': _start_issues}
+           'plan_check': _plan_check_issues, NODE_CALL_FLOW: _call_issues, 'start': _start_issues}
 
 
 def flow_settings(definition: object) -> dict[str, Any]:
@@ -559,17 +557,13 @@ def _gate_arrow_issues(nodes: Mapping[str, Mapping[str, Any]], edges: Sequence[M
     return issues
 
 
-def _placement_issues(types: Mapping[str, str], forward: Mapping[str, Sequence[str]],
-                      backward: Mapping[str, Sequence[str]]) -> Issues:
+def _placement_issues(types: Mapping[str, str], forward: Mapping[str, Sequence[str]]) -> Issues:
     issues: Issues = []
 
     def terminal(node_id: str) -> bool:
         return bool(forward[node_id]) and all(types[after] in _TERMINAL for after in forward[node_id])
 
     for node_id, kind in types.items():
-        after_board = bool(backward[node_id]) and all(types[before] == 'board' for before in backward[node_id])
-        if kind == 'learning_loop' and not (terminal(node_id) or after_board):
-            issues.append(('a learning loop is the last step before an end, or comes right after a board', node_id))
         alone = not any(other != node_id and types[other] in _WORK for other in types)
         if kind == 'self_improvement' and not (alone or terminal(node_id)):
             issues.append(('self-improvement runs in its own flow, or as the last step before an end', node_id))
@@ -594,6 +588,13 @@ def step_nodes(definition: Mapping[str, Any]) -> list[Mapping[str, Any]]:
     """A stored flow's steps, each a mapping ([] for none)."""
     nodes = definition.get('nodes')
     return [node for node in nodes if isinstance(node, Mapping)] if isinstance(nodes, list) else []
+
+
+def removed_steps(definition: Mapping[str, Any]) -> list[tuple[str, str]]:
+    """(8.00.00, G248) A stored flow's steps of a removed type (``REMOVED_NODE_TYPES``), each as (its id, why it cannot
+    run), in order: a run's start refuses the flow on the first."""
+    return [(str(node.get('id')), REMOVED_NODE_TYPES[kind]) for node in step_nodes(definition)
+            if isinstance(kind := node.get('type'), str) and kind in REMOVED_NODE_TYPES]
 
 
 def typed_steps(definition: Mapping[str, Any]) -> list[tuple[object, Mapping[str, Any]]]:
@@ -655,7 +656,7 @@ def _stop_at_pr_issues(nodes: Mapping[str, Mapping[str, Any]], reach: Reach) -> 
 
 
 def graph_issues(nodes: Sequence[Mapping[str, Any]], edges: Sequence[Mapping[str, Any]],
-                 forward: Mapping[str, Sequence[str]], backward: Mapping[str, Sequence[str]], reach: Reach) -> Issues:
+                 forward: Mapping[str, Sequence[str]], reach: Reach) -> Issues:
     """The engineering rules over a flow whose shape and arrows are sound: ``(message, node_id)`` pairs.
 
     ``reach(node_id)`` is the set of steps reachable from a step (``shared.workflow_schema.reach_from``).
@@ -669,4 +670,4 @@ def graph_issues(nodes: Sequence[Mapping[str, Any]], edges: Sequence[Mapping[str
     if math.fsum(share for share in shares if isinstance(share, (int, float))) > 1:
         issues.append(("the agents' budget shares add up to more than the run's budget (at most 1 in all)", None))
     return (issues + _map_reduce_issues(types, forward) + _gate_arrow_issues(by_id, edges)
-            + _placement_issues(types, forward, backward) + _stop_at_pr_issues(by_id, reach))
+            + _placement_issues(types, forward) + _stop_at_pr_issues(by_id, reach))
