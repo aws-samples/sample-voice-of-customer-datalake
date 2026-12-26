@@ -615,7 +615,8 @@
       "shardByOptions": {
         "packages": "패키지",
         "history": "기록 구간",
-        "pr_pages": "PR 페이지"
+        "pr_pages": "PR 페이지",
+        "pr_files": "PR의 변경된 파일"
       },
       "shardCap": "최대 샤드 수",
       "posters": "작업을 올리는 역할",

@@ -75,7 +75,7 @@ from engineering.flow.record import (
     recorded_verdicts,
     verdict_item,
 )
-from engineering.run_links import issue_link
+from engineering.run_links import issue_link, review_link
 from engineering.runtime.checkout import COMMIT_RE
 from engineering.runtime.egress import REGISTRY_HOSTS
 from engineering.runtime.interface import RuntimeRefused, check_id, check_run_id
@@ -372,6 +372,23 @@ def _issue_item(issue: int, host: str, repo: str, verified: bool = False) -> dic
     return replace(link, verified=verified).item()
 
 
+def _review_item(review: Mapping[str, Any] | None, repo: str, commit: str) -> dict[str, Any] | None:
+    """(8.00.00) META's ``review`` for the pull request a review run was started on (``run_links.ReviewLink``: its
+    host, number, head commit and base branch, as the start read them through the broker, or a restart copied them),
+    None for none; ``RuntimeRefused``, before anything is written, for one off the rule, on another repository's
+    address, or whose head is not the run's commit (a review runs on its pull request's head)."""
+    if not review:
+        return None
+    number = review.get('number')
+    whole = int(number) if isinstance(number, int | Decimal) and not isinstance(number, bool) else 0
+    link = review_link(str(review.get('host', '')), repo, whole, str(review.get('commit', '')),
+                       str(review.get('base', '')))
+    if link is None or link.commit != commit:
+        raise RuntimeRefused('a review is a pull request of the run\'s repository on a known host, its head commit '
+                             'the run\'s commit')
+    return link.item()
+
+
 #: An engineering agent's run (7.47.00): the agent, its run and the trigger that started it, and what it carries of the
 #: reviews it starts from (ids, their top category and count; never text) or the PRD it builds from (its ids).
 _VIA_TRIGGERS: Final = frozenset({'manual', 'schedule', 'new_reviews', 'threshold', 'github_issue'})
@@ -457,7 +474,7 @@ class RunStore:
               connection: str = '', commit: str = '', language: str = '', actor: str = '',
               budget_usd: float | None = None, flow_definition: str = '', flow_revision: int = 0,
               default_branch: str = '', issue: int = 0, host: str = '', issue_verified: bool = False,
-              issue_repo: str = '',
+              issue_repo: str = '', review: Mapping[str, Any] | None = None,
               origin: RunOrigin | None = None, parent: Mapping[str, Any] | None = None,
               extra: tuple[Mapping[str, Any], ...] = (), coordinator_seed: str = '', model_choice: str = '',
               role_models: Mapping[str, str] | None = None) -> None:
@@ -474,8 +491,9 @@ class RunStore:
         ``issue_repo``, 7.57.00) at ``host`` (the stored
         connection's kind), goes into META's ``issue`` with its address, once, as given: not read from the host
         (``engineering/run_links.py``), unless the start read it through the broker (``issue_verified``: an
-        engineering agent's run, 7.47.00). ``origin``: an engineering agent's run, its ``via`` on the first
-        ``RUNLOG#`` row (D4) and its ``feedback`` and ``prd`` on META. A child run (7.51.00, ``runtime/restart.py``):
+        engineering agent's run, 7.47.00). ``review`` (8.00.00): the pull request a review run was started on
+        (``_review_item``), into META's ``review``, once. ``origin``: an engineering agent's run, its ``via`` on the
+        first ``RUNLOG#`` row (D4) and its ``feedback`` and ``prd`` on META. A child run (7.51.00, ``runtime/restart.py``):
         ``parent`` (``{run_id, mode, by, at}``) on META and its list row, ``extra`` (the parent's ``CHILD#`` row, the
         inherited steps' rows) create-only in the same transaction, and ``coordinator_seed`` the seed its coordinate
         task names. Every start writes its runs list row (``runlist_key``) in the transaction too. ``model_choice`` and
@@ -484,6 +502,7 @@ class RunStore:
         if connection:
             check_id('connection', connection)
         issue_item = _issue_item(issue, host, issue_repo or repo, issue_verified)
+        review_item = _review_item(review, repo, commit)
         origin = origin or RunOrigin()
         if commit and not COMMIT_RE.match(commit):
             raise RuntimeRefused('a commit is a full hexadecimal object id')
@@ -509,6 +528,7 @@ class RunStore:
         optional = {'max_tokens': caps.max_tokens,
                     'max_cost_usd': None if caps.max_cost_usd is None else str(caps.max_cost_usd),
                     'budget_usd': None if budget_usd is None else str(budget_usd), 'issue': issue_item,
+                    'review': review_item,
                     # (7.57.00: a fork run's issue is its upstream's, run_links.py issue_of)
                     'issue_repo': issue_repo if issue_item is not None and issue_repo else None,
                     'feedback': origin.feedback, 'prd': origin.prd, 'parent': dict(parent) if parent else None,

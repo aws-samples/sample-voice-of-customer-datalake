@@ -615,7 +615,8 @@
       "shardByOptions": {
         "packages": "Paketen",
         "history": "Verlaufsfenstern",
-        "pr_pages": "PR-Seiten"
+        "pr_pages": "PR-Seiten",
+        "pr_files": "Geänderten Dateien des PR"
       },
       "shardCap": "Höchstens Stücke",
       "posters": "Wer Aufgaben einstellt",

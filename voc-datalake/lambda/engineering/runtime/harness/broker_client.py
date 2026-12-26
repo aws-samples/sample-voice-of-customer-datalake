@@ -53,8 +53,10 @@ from engineering.runtime.outputs import is_submitted_patch
 
 #: What a read reads (connectors/handler.py ``_READ_KINDS``, and since 7.52.00 the accepted tenets, its
 #: ``TENETS_READ``: a test holds them equal; the images do not ship the handler). Since 8.00.00 (G248) also a page of
-#: the repository's pull requests (``pull_requests``: harness/page_tools.py).
-READ_KINDS: Final = frozenset({'file', 'history', 'issue', 'pull_request', 'pull_requests', TENETS_READ})
+#: the repository's pull requests (``pull_requests``: harness/page_tools.py), and of the changed files of the pull
+#: request the run reviews (``pull_request_files``).
+READ_KINDS: Final = frozenset({'file', 'history', 'issue', 'pull_request', 'pull_requests', 'pull_request_files',
+                               TENETS_READ})
 #: Every call's wait: above the broker function's own limit (120 s, engineering-broker.ts), so the broker's answer
 #: always arrives first.
 TIMEOUT_SECONDS: Final = 125

@@ -9,7 +9,8 @@ to the same answers by the shared fixture ``frontend/src/test/engineeringFlows.j
 
 - ``agent``: ``role`` one of ``ENGINEERING_ROLES``; ``skill_version`` ``latest`` or ``v<n>``; ``model`` optional
   text; ``budget_share`` above 0 and at most 1, and a flow's shares add up to at most 1 (the run's budget);
-- ``map``: ``shard_by`` packages | history | pr_pages, ``shard_cap`` 1 to 200; every map reaches exactly one reduce,
+- ``map``: ``shard_by`` packages | history | pr_pages | pr_files, ``shard_cap`` 1 to 200; every map reaches exactly
+  one reduce,
   and every reduce has a map before it;
 - ``board``: ``posters`` (roles the board lets post: ``BOARD_POSTERS``) and ``claimers`` (roles that claim posted
   tasks: ``BOARD_CLAIMERS``), each a non-empty list; ``until`` drained | caps;
@@ -104,7 +105,8 @@ PUSHING_ROLES: Final = frozenset({'committer', 'pr-author'})
 GATE_PACKS: Final = ('java', 'python', 'rust', 'typescript')
 GATE_PACK_ALIASES: Final[Mapping[str, tuple[str, ...]]] = {'python-ts': ('python', 'typescript'),
                                                            'rust-ts': ('rust', 'typescript')}
-SHARD_BY: Final = ('packages', 'history', 'pr_pages')
+#: (8.00.00) ``pr_files``: the changed files of the pull request a run reviews, a group a shard.
+SHARD_BY: Final = ('packages', 'history', 'pr_pages', 'pr_files')
 BOARD_UNTIL: Final = ('drained', 'caps')
 MEMORY_MODES: Final = ('read', 'write')
 MEMORY_SCOPES: Final = ('repo', 'role', 'person')

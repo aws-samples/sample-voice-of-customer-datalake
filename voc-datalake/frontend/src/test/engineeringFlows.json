@@ -1179,7 +1179,7 @@
   },
   "errors": [
    {
-    "message": "a map needs params.shard_by: one of packages, history, pr_pages",
+    "message": "a map needs params.shard_by: one of packages, history, pr_pages, pr_files",
     "node_id": "step"
    }
   ]

@@ -632,7 +632,8 @@
       "shardByOptions": {
         "packages": "Pacotes",
         "history": "Janelas do histórico",
-        "pr_pages": "Páginas de PR"
+        "pr_pages": "Páginas de PR",
+        "pr_files": "Arquivos alterados do PR"
       },
       "shardCap": "Máximo de partes",
       "posters": "Quem publica tarefas",

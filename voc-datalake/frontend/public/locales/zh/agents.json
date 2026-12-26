@@ -615,7 +615,8 @@
       "shardByOptions": {
         "packages": "包",
         "history": "历史时间窗",
-        "pr_pages": "PR 页面"
+        "pr_pages": "PR 页面",
+        "pr_files": "PR 的变更文件"
       },
       "shardCap": "分片上限",
       "posters": "谁发布任务",

@@ -615,7 +615,8 @@
       "shardByOptions": {
         "packages": "パッケージ",
         "history": "履歴の期間",
-        "pr_pages": "PR のページ"
+        "pr_pages": "PR のページ",
+        "pr_files": "PR の変更ファイル"
       },
       "shardCap": "シャードの上限",
       "posters": "タスクを投稿するロール",

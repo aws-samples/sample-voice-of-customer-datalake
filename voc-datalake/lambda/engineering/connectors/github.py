@@ -97,6 +97,7 @@ from engineering.connectors.hosts import (
     NotFound,
     NotNow,
     PullRequestRef,
+    PullRequestState,
     ReadKind,
     ReadPage,
     StoredBranchMissing,
@@ -104,6 +105,7 @@ from engineering.connectors.hosts import (
     file_page,
     fresh,
     keep,
+    pull_request_state_of,
     read_page,
     repository_path,
     require_base,
@@ -121,6 +123,7 @@ from engineering.connectors.transport import (
     commits_page,
     history_query,
     marked_comment,
+    pull_request_files_page,
     pull_requests_page,
     text_or_empty,
     text_unless_missing,
@@ -131,7 +134,7 @@ from engineering.connectors.transport import items_of as _items
 from engineering.connectors.transport import json_of as _json
 from engineering.connectors.transport import text_of as _text
 from engineering.connectors.write_policy import BrokerError, WriteRefused
-from engineering.runtime.outputs import HISTORY_PAGE_COMMITS, PULL_REQUEST_PAGE
+from engineering.runtime.outputs import HISTORY_PAGE_COMMITS, PULL_REQUEST_FILES_PAGE, PULL_REQUEST_PAGE
 from shared.github_rest import GITHUB_API, GITHUB_API_VERSION
 from shared.logging import logger
 
@@ -160,7 +163,14 @@ _READS: Final[Mapping[ReadKind, Permissions]] = {
     'file': {'contents': 'read'}, 'history': {'contents': 'read'},
     'issue': {'issues': 'read'}, 'pull_request': {'pull_requests': 'read'},
     'pull_requests': {'pull_requests': 'read'},
+    # (8.00.00: a page of the changed files of the pull request the run reviews, a map's pr_files/<n> shard)
+    'pull_request_files': {'pull_requests': 'read'},
 }
+#: (8.00.00) What a page of a pull request's changed files keeps of each one (``pull_request_files_page`` cuts the
+#: diff): its path, earlier path, status, counts and diff, nothing else of GitHub's answer.
+_FILE_FIELDS: Final[Mapping[str, tuple[str, ...]]] = {
+    'path': ('filename',), 'previous_path': ('previous_filename',), 'status': ('status',),
+    'additions': ('additions',), 'deletions': ('deletions',), 'patch': ('patch',)}
 #: (8.00.00, G248) What a page of the repository's pull requests keeps of each one (``pull_requests_page`` cuts the
 #: description): never its author's e-mail, only the login GitHub shows.
 _PULL_FIELDS: Final[Mapping[str, tuple[str, ...]]] = {
@@ -450,7 +460,8 @@ class GitHubHost:
         return read_page(kind, target, cursor, lambda: self._read_file(connection_id, target, branch),
                          lambda page: self._read_history(connection_id, target, page, branch),
                          lambda number, page: self._read_thread(connection_id, kind, number, page),
-                         lambda page: self._read_pulls(connection_id, page))
+                         lambda page: self._read_pulls(connection_id, page),
+                         lambda number, page: self._read_pull_files(connection_id, number, page))
 
     def _read_file(self, connection_id: str, target: str, branch: str) -> ReadPage:
         on = f'?{urlencode({"ref": branch})}' if branch else ''
@@ -584,6 +595,16 @@ class GitHubHost:
                              'the pull requests read')
         return pull_requests_page(_items(_json(response), _PULL_FIELDS), page, *_page_links(response))
 
+    def _read_pull_files(self, connection_id: str, number: str, page: str) -> ReadPage:
+        """(8.00.00) Page ``page`` of pull request ``number``'s changed files, in GitHub's order,
+        ``PULL_REQUEST_FILES_PAGE`` a page, each with its diff (GitHub lists at most 3,000 files of a pull request):
+        a map's ``pr_files/<n>`` shard. Read only, with a pull requests read token."""
+        query = urlencode({'per_page': PULL_REQUEST_FILES_PAGE, 'page': page})
+        response = self._api(connection_id, _READS['pull_request_files'], 'GET', f'/pulls/{int(number)}/files?{query}',
+                             'the pull request files read')
+        return pull_request_files_page(int(number), _items(_json(response), _FILE_FIELDS), page,
+                                       *_page_links(response))
+
     def _read_thread(self, connection_id: str, kind: ReadKind, number: str, page: str) -> ReadPage:
         """An issue, or a pull request, with its conversation (and a pull request's review comments and reviews),
         one page of each; the next cursor while any of them has another page."""
@@ -660,6 +681,17 @@ class GitHubHost:
             return None
         state = data.get('state')
         return state if state in ('open', 'closed') else None
+
+    def pull_request_state(self, connection_id: str, number: int) -> PullRequestState | None:
+        """(8.00.00) Pull request ``number``'s state (``merged`` once merged, else GitHub's ``open`` or ``closed``),
+        its head commit and base branch (``pull_requests: read``): None for no such pull request."""
+        response = self._api(connection_id, _READS['pull_request'], 'GET', f'/pulls/{int(number)}',
+                             'the pull request read', ok=(200, 404))
+        data = None if response.status != 200 else _json(response)
+        if not isinstance(data, dict):
+            return None
+        state = 'merged' if data.get('merged_at') else data.get('state')
+        return pull_request_state_of(state, _dig(data, 'head', 'sha'), _dig(data, 'base', 'ref'))
 
     def _head(self, connection_id: str, permissions: Permissions, branch: str) -> str | None:
         response = self._api(connection_id, permissions, 'GET', f'/git/ref/heads/{quote(branch, safe="/")}',

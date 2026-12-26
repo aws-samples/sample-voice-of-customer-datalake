@@ -128,6 +128,18 @@ def test_the_issue_a_run_starts_from_is_the_one_its_agents_comment_on(stores: tu
     assert (other.issue_number, other.issue_host) == (None, '')
 
 
+def test_the_pull_request_a_review_run_was_started_on_is_the_one_its_review_roles_comment_on(
+        stores: tuple[Any, Any]) -> None:
+    # (8.00.00: META's review, its own repository's only, as run_links.review_of reads it)
+    item = _active_meta(repo={'S': 'example-org/refund-service'}, review={'M': {
+        'host': {'S': 'github'}, 'number': {'N': '7'}, 'commit': {'S': BASE}, 'base': {'S': 'main'},
+        'url': {'S': 'https://github.com/example-org/refund-service/pull/7'}}})
+    assert _run_of(stores, item).pull_request_number == 7
+    # A pull request of another repository, or an address that is not its own, is none.
+    item['repo'] = {'S': 'example-org/other'}
+    assert _run_of(stores, item).pull_request_number is None
+
+
 @pytest.mark.parametrize(('stored', 'draft'), [({'S': 'draft'}, True), ({'S': 'ready'}, False), (None, False)],
                          ids=['flow-says-draft', 'ready', 'before-7.50'])
 def test_the_run_opens_its_pull_request_ready_unless_its_flow_said_draft(stores: tuple[Any, Any],

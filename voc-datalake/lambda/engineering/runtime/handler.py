@@ -1000,6 +1000,11 @@ def start_run(event: Mapping[str, Any], *, launch: bool = True) -> dict[str, Any
     if first and event.get('resolve_commit') is True:
         # (an engineering agent's run, 7.47.00: the head of the connection's default branch, and its issue confirmed)
         commit, verified = _resolved_head(event, issue)
+    review = None
+    if first and (reviewed := _optional_number(event, 'pull_request', int)):
+        # (8.00.00: a review run, on the head of the open pull request its start names: runtime/review_start.py)
+        from engineering.runtime.review_start import resolved_review
+        commit, review = resolved_review(event, reviewed, _start_head)
     # (the administrators' hard cap, or the start's own: what is left of the flow's month, or no start; a retry of a
     # live run is not capped again)
     if first and budget_usd is not None and (event.get('hard_cap') is True or _hard_cap_on()):
@@ -1018,7 +1023,7 @@ def start_run(event: Mapping[str, Any], *, launch: bool = True) -> dict[str, Any
                    budget_usd=budget_usd, flow_definition=definition,
                    flow_revision=_optional_number(event, 'flow_revision', int) or 0,
                    issue=issue, host=str(event.get('host', '')), issue_verified=verified,
-                   issue_repo=str(event.get('issue_repo', '')),
+                   issue_repo=str(event.get('issue_repo', '')), review=review,
                    origin=RunOrigin.of(event), model_choice=model, role_models=role_models)
     except RunExists:
         run = runs.get(run_id)
@@ -1176,20 +1181,26 @@ def _goal(event: Mapping[str, Any]) -> str:
     return redact(goal)
 
 
+def _start_head(connection: str, repository: str, branch: str, issue: int | None = None,
+                pull_request: int | None = None) -> Any:
+    """The broker's ``head`` read as this function's own role (``ENGINEERING_BROKER_URL``: ``KeyError`` without it),
+    a ``broker_head.Head``: an engineering agent's start, and (8.00.00) a review run's (``review_start.py``)."""
+    from engineering.runtime.broker_head import BrokerHead
+    return BrokerHead(url=os.environ['ENGINEERING_BROKER_URL'], region=os.environ.get('AWS_REGION', 'us-east-1'),
+                      credentials=_own_credentials())(connection, repository, branch, issue, pull_request)
+
+
 def _resolved_head(event: Mapping[str, Any], issue: int) -> tuple[str, bool]:
     """The head commit of the connection's stored default branch, read through the broker's ``head`` as this
     function's own role (``ENGINEERING_BROKER_URL``), and whether the run's ``issue`` is confirmed on the host; before
     anything is written. A start that names a commit too is refused; so is an issue the repository does not have, or
     has closed, and a broker refusal (in its words); a broker that cannot be reached is ``StartReadFailed``."""
     from engineering.learning.reactions_broker import BrokerAnswered, BrokerUnavailable
-    from engineering.runtime.broker_head import BrokerHead
     if event.get('commit'):
         raise RuntimeRefused('a start resolves its commit or names one, never both')
     repository, branch = str(event.get('repo', '')), str(event.get('default_branch', ''))
     try:
-        head = BrokerHead(url=os.environ['ENGINEERING_BROKER_URL'], region=os.environ.get('AWS_REGION', 'us-east-1'),
-                          credentials=_own_credentials())(str(event.get('connection', '')), repository, branch,
-                                                          issue or None)
+        head = _start_head(str(event.get('connection', '')), repository, branch, issue or None)
     except BrokerAnswered as refused:
         if 400 <= refused.status < 500:
             raise RuntimeRefused(f'the repository refused the start: {refused.reason or refused}') from refused
@@ -2146,6 +2157,12 @@ def restart_run(event: Mapping[str, Any]) -> dict[str, Any]:
     model, role_models = (_judged_start(named, parent.role_models, str(copy.get('definition', '')), child_id) if named
                           else (parent.model_choice, dict(parent.role_models)))
     commit = parent.commit
+    # (8.00.00: a review run's child reviews the same pull request on the commit it reviewed, never the branch's head)
+    recorded_review = meta.get('review')
+    review: Mapping[str, Any] | None = recorded_review if isinstance(recorded_review, Mapping) else None
+    if review is not None and base == 'head':
+        raise RuntimeRefused('a pull request\'s review restarts on the commit it reviewed: start a new review run for '
+                             'its newer head')
     if base == 'head' and parent.connection:
         commit = _head_commit(parent.connection, parent.repo, str(meta.get('default_branch', '')))
     plan = runs.flow_plan(parent_id) if copy and mode == 'resume' else None
@@ -2162,7 +2179,8 @@ def restart_run(event: Mapping[str, Any]) -> dict[str, Any]:
                budget_usd=parent.budget_usd, flow_definition=str(copy.get('definition', '')),
                flow_revision=int(copy.get('revision', 0)) if copy else 0,
                default_branch=str(meta.get('default_branch', '')), issue=int(issue.get('number', 0) or 0),
-               host=str(issue.get('host', '')), issue_verified=bool(issue.get('verified')), parent=origin,
+               host=str(issue.get('host', '')), issue_verified=bool(issue.get('verified')), review=review,
+               parent=origin,
                extra=restart.child_rows(parent_id, child_id, mode=mode, actor=actor, at=at, inherited=inherited,
                                         fanned=fanned),
                coordinator_seed=seed_key_of(child_id),

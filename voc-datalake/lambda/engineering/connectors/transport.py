@@ -24,6 +24,7 @@ from typing import Any, Final, Protocol
 from urllib.parse import urlencode
 
 from engineering.connectors.hosts import PAGE_NUMBER, HostBusy, HostError, ReadPage, repository_path
+from engineering.runtime.outputs import MAX_FILE_PATCH
 
 #: The most of one response a client reads (a Lambda function URL answers at most 6 MB).
 MAX_RESPONSE_BYTES: Final = 5 * 1024 * 1024
@@ -183,9 +184,10 @@ def last_page(page: str, next_cursor: str | None, stated: str | None) -> int | N
 
 
 def _paged(name: str, items: list[dict[str, object]], page: str, next_cursor: str | None,
-           stated_last: str | None) -> ReadPage:
-    """A paged read's page: ``items`` under ``name``, the page's number and the last page's (``last_page``)."""
-    return ReadPage(content=json.dumps({name: items, 'page': int(page),
+           stated_last: str | None, **extra: object) -> ReadPage:
+    """A paged read's page: ``items`` under ``name``, the page's number and the last page's (``last_page``), with
+    ``extra`` fields beside them (a pull request's files: its number)."""
+    return ReadPage(content=json.dumps({**extra, name: items, 'page': int(page),
                                         'last_page': last_page(page, next_cursor, stated_last)}),
                     next_cursor=next_cursor)
 
@@ -214,6 +216,23 @@ def pull_requests_page(pulls: list[dict[str, object]], page: str, next_cursor: s
     """(8.00.00, G248) A page of the repository's pull requests: each one's fields as the client picked them, its
     description cut (``_cut_body``), the page's number and the last page's, and the cursor of the next page."""
     return _paged('pull_requests', [_cut_body(pull) for pull in pulls], page, next_cursor, stated_last)
+
+
+def _cut_patch(changed: dict[str, object]) -> dict[str, object]:
+    """(8.00.00) A changed file with its diff cut to ``outputs.MAX_FILE_PATCH`` characters, ``patch_cut`` saying when
+    (a file the host gives no diff for, binary or too large, keeps ``patch`` '')."""
+    patch = changed.get('patch')
+    text = patch if isinstance(patch, str) else ''
+    return {**changed, 'patch': text[:MAX_FILE_PATCH], 'patch_cut': len(text) > MAX_FILE_PATCH}
+
+
+def pull_request_files_page(number: int, files: list[dict[str, object]], page: str, next_cursor: str | None,
+                            stated_last: str | None) -> ReadPage:
+    """(8.00.00) A page of pull request ``number``'s changed files (a map's ``pr_files/<n>`` shard): each one's path,
+    its earlier path, its status and its diff (``_cut_patch``), the pull request's number, the page's and the last
+    page's, and the cursor of the next page."""
+    return _paged('files', [_cut_patch(changed) for changed in files], page, next_cursor, stated_last,
+                  pull_request=number)
 
 
 #: (7.71.03) How many pages of an issue's comments, and how many to a page, a look for the run's own comment reads

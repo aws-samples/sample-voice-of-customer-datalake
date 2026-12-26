@@ -615,7 +615,8 @@
       "shardByOptions": {
         "packages": "Packages",
         "history": "History windows",
-        "pr_pages": "PR pages"
+        "pr_pages": "PR pages",
+        "pr_files": "The PR's changed files"
       },
       "shardCap": "Most shards",
       "posters": "Who posts tasks",

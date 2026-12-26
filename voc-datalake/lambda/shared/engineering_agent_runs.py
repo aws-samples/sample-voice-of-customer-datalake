@@ -133,6 +133,24 @@ class StoredFlow:
     #: (7.63.00) Whether a run of it pushes (``workflow_engineering.flow_pushes`` on the expanded definition, as readiness
     #: reads it): only then is a start on an expired or unset fine-grained token refused (``run_connection``).
     pushes: bool = True
+    #: (8.00.00) Whether a run of it reviews a pull request (``reviews_pull_request``): its start names one, and only
+    #: Start a run starts it.
+    reviews: bool = False
+
+
+#: (8.00.00) The input type of a flow that reviews a pull request (its ``definition.inputs``: the PR review flow's
+#: ``pull_request``): its start names the pull request's number.
+PULL_REQUEST_INPUT: Final = 'pull_request_ref'
+#: (8.00.00) Why an engineering agent never starts such a flow: no trigger of its names a pull request.
+REVIEW_BY_START: Final = ('a flow that reviews a pull request starts from Start a run with the pull request\'s number: '
+                          'an engineering agent does not start it')
+
+
+def reviews_pull_request(definition: Mapping[str, Any]) -> bool:
+    """(8.00.00) Whether a flow's ``definition`` declares a pull request input (``PULL_REQUEST_INPUT``)."""
+    inputs = definition.get('inputs')
+    return isinstance(inputs, Mapping) and any(
+        isinstance(spec, Mapping) and spec.get('type') == PULL_REQUEST_INPUT for spec in inputs.values())
 
 
 #: Why a flow is never started with its calls in it (the runtime has no ``call_flow`` step to run).
@@ -177,7 +195,8 @@ def stored_flow(workflow: Mapping[str, Any] | None,
     # (on the EXPANDED definition: a flow whose push is in a flow it calls pushes too, as readiness judges it)
     pushes = flow_pushes(definition)
     return StoredFlow(None if budget is None else float(budget['monthly_usd']),
-                      workflow_schema.encode_definition(definition), int(revision), expansion, pending, pushes)
+                      workflow_schema.encode_definition(definition), int(revision), expansion, pending, pushes,
+                      reviews_pull_request(definition))
 
 
 def connection_key(connection_id: str) -> dict[str, str]:
@@ -234,13 +253,14 @@ EXPIRED_CONNECTION_CODE: Final = 'token_expired'
 
 
 def run_connection(row: Mapping[str, Any] | None, issue: int | None = None,
-                   today: date | None = None, *, pushes: bool) -> dict[str, Any]:
+                   today: date | None = None, *, pushes: bool, pull_request: int | None = None) -> dict[str, Any]:
     """The run's ``repo`` (as its reports and the spend ledger group it) and ``default_branch``: the stored
     connection's, copied onto the run (the broker serves the run on that branch once the host confirms it has it);
-    with the ``issue`` the run starts from, it and the connection's ``host``. 400 for a connection not stored; 409 for
-    a fine-grained connection whose token expired or is not set (7.60.00: its push would be refused) when the flow
-    pushes (7.63.00: ``pushes``, ``StoredFlow.pushes``, the rule readiness's ``connection`` check fails by; a triage
-    or another flow that pushes nothing starts, as readiness says it may)."""
+    with the ``issue`` the run starts from, it and the connection's ``host``; (8.00.00) with the ``pull_request`` a
+    review run reviews, it and the connection's ``host`` (the start reads it through the broker). 400 for a connection
+    not stored; 409 for a fine-grained connection whose token expired or is not set (7.60.00: its push would be
+    refused) when the flow pushes (7.63.00: ``pushes``, ``StoredFlow.pushes``, the rule readiness's ``connection``
+    check fails by; a triage or another flow that pushes nothing starts, as readiness says it may)."""
     if row is None:
         raise ValidationError('connection names no stored repository connection: add it under Agents → Connections')
     left = token_days_left(row, today) if pushes else None
@@ -253,6 +273,8 @@ def run_connection(row: Mapping[str, Any] | None, issue: int | None = None,
         # (7.57.00: a fork's issue is its upstream's, the one its public connection reads as feedback)
         if row.get('connection_kind') == 'fork' and isinstance(row.get('upstream'), str) and row['upstream']:
             run['issue_repo'] = row['upstream']
+    if pull_request is not None:
+        run.update(pull_request=pull_request, host=connection_host(row))
     return run
 
 
@@ -362,9 +384,12 @@ def start_request(plan: StartPlan) -> dict[str, Any]:
     branch, through the broker), and what the run started from (``issue``, ``feedback``, ``prd``) and by whom
     (``actor``, ``via``: the agent and its run, recorded on the run's first ``RUNLOG#`` row, D4), and (7.58.00) the
     model a Run now chose for every role (``model_choice``, only when it chose one). A flow read with its calls left in
-    is refused (409): the runtime runs only a flat flow."""
+    is refused (409): the runtime runs only a flat flow; so is (8.00.00) a flow that reviews a pull request
+    (``REVIEW_BY_START``)."""
     if plan.flow.calls:
         raise ConflictError(UNEXPANDED)
+    if plan.flow.reviews:
+        raise ConflictError(REVIEW_BY_START)
     request: dict[str, Any] = {
         'action': 'start_run', 'run_id': plan.run_id, 'flow': plan.workflow_id,
         'flow_definition': plan.flow.definition, 'flow_revision': plan.flow.revision,

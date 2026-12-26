@@ -1,8 +1,8 @@
 schema: voc-flow-template/1
 id: pr-review
-version: 2
+version: 3
 name: PR review
-description: Reviews a pull request in one pass, its pages in parallel, against the repository's tenets and review guide, and leaves review comments.
+description: Reviews the pull request a run is started on, its changed files in groups in parallel, against the repository's tenets and review guide, and leaves review comments.
 inputs:
   pull_request: {type: pull_request_ref, required: true}
 budget: {monthly_usd: 50, max_tasks: 60}
@@ -16,9 +16,9 @@ learn:
   assert: [{check: learn.proposals_name_case}]
 requires: {dial: [human_driven, ai_assisted, ai_driven], image: true}
 steps:
-  - {id: map, title: Split the pull request, map: {shard_by: pr_pages, shard_cap: 50}}
+  - {id: map, title: Split the pull request's changed files, map: {shard_by: pr_files, shard_cap: 50}}
   - id: review
-    title: Review each page
+    title: Review each group of files
     agent: pr-reviewer@latest
     assert: [{check: findings.cite_evidence, on_fail: block}]
   - {id: reduce, title: Bring the reviews together, reduce: {}}

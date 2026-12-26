@@ -22,7 +22,7 @@ export const BOARD_CLAIMERS = [
 export const GATE_PACKS = ['java', 'python', 'rust', 'typescript'] as const
 /** The two-language packs before 7.50.00, which a stored flow may still name: each stands for its two. */
 const GATE_PACK_ALIASES = ['python-ts', 'rust-ts'] as const
-export const SHARD_BY = ['packages', 'history', 'pr_pages'] as const
+export const SHARD_BY = ['packages', 'history', 'pr_pages', 'pr_files'] as const
 export const BOARD_UNTIL = ['drained', 'caps'] as const
 export const MEMORY_MODES = ['read', 'write'] as const
 export const MEMORY_SCOPES = ['repo', 'role', 'person'] as const

@@ -632,7 +632,8 @@
       "shardByOptions": {
         "packages": "Paquets",
         "history": "Fenêtres d'historique",
-        "pr_pages": "Pages de PR"
+        "pr_pages": "Pages de PR",
+        "pr_files": "Fichiers modifiés de la PR"
       },
       "shardCap": "Lots au plus",
       "posters": "Qui publie les tâches",

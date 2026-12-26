@@ -649,8 +649,11 @@ def specs(tool_spec: Callable[..., Built], role: str) -> tuple[Built, ...]:
                   'ready for review or a draft as your opening says: you give its title and body.',
                   {'title': text, 'body': text}, ('title', 'body')),
         tool_spec('post_comment', 'Post a short summary of your triage on the run\'s issue (each line shown as '
-                  'written).' if role == 'understander' else 'Post your review as a comment on the run\'s pull '
-                  'request.', {'number': {'type': 'integer'}, 'body': text}, ('number', 'body')),
+                  'written).', {'number': {'type': 'integer'}, 'body': text}, ('number', 'body'))
+        if role == 'understander' else
+        # (8.00.00: the PR reviewer's comment goes on the pull request the run reviews, which the harness names)
+        tool_spec('post_comment', 'Post your review as a comment on the pull request the run reviews (the harness '
+                  'names it: you give only the text).', {'body': text}, ('body',)),
     )
     return (*(spec for spec in all_specs if role in ROLE_TOOLS[spec.name]),
             *issues.specs(tool_spec, role, ROLE_TOOLS), *gate_tools.specs(tool_spec, role, ROLE_TOOLS),
@@ -876,6 +879,10 @@ OPENS_AS: Final[Mapping[str, str]] = {
 #: What the committer is told when its task names no submitted patch (its opening, and ``push_commit``'s refusal).
 NO_PUSH: Final = ('your task names no submitted patch, so there is nothing to push: finish, and say so (your task then '
                   'goes to a person)')
+#: (8.00.00) What the PR reviewer is told when its run reviews no pull request (its opening, and ``post_comment``'s
+#: refusal): only a run started on one has a pull request to comment on.
+NO_REVIEW: Final = ('the run reviews no pull request, so there is none to comment on: write your findings and your '
+                    'verdict, then finish')
 #: The tool's own words for it (``open_draft_pr``'s progress line on the task).
 OPENED_AS: Final[Mapping[str, str]] = {PULL_REQUEST_READY: 'ready for review', PULL_REQUEST_DRAFT: 'a draft'}
 
@@ -895,6 +902,9 @@ def writer_parts(context: Built) -> list[str]:
     parts: list[str] = []
     if context.brief.issue and context.role in ROLE_TOOLS['read_issue']:
         parts += ['', f'The run starts from issue #{context.brief.issue}: that is the number read_issue takes.']
+    if context.role == 'pr-reviewer':
+        parts += ['', (f'The run reviews pull request #{context.brief.review}: post_comment comments on it, and '
+                       'nothing else.') if context.brief.review else f'Note: {NO_REVIEW}.']
     if context.role == 'committer':
         try:
             key, tree, branch = _push_target(context)
@@ -940,8 +950,12 @@ def _writer_handlers(context: Built, result: Callable[..., Built]) -> dict[str, 
                                             body=issues.issue_comment(body), on='issue')
             context.written('posted the triage on the issue')
         else:
-            answer = context.broker.comment(context.run_id, context.agent_id, number=_number(arguments), body=body)
-            context.written('posted a review comment')
+            # (8.00.00) the pull request the run reviews, as the board's claim read it from the run's record: never a
+            # number the model gives (the broker holds it to the record too)
+            if not context.brief.review:
+                raise ValueError(NO_REVIEW)
+            answer = context.broker.comment(context.run_id, context.agent_id, number=context.brief.review, body=body)
+            context.written(f'posted a review comment on pull request #{context.brief.review}')
         return result(json.dumps({'broker': answer}))
 
     return {'push_commit': push_commit, 'open_draft_pr': open_draft_pr, 'post_comment': post_comment}

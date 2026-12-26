@@ -14,6 +14,9 @@ the run's issue and pull request).
 - **The issue**, META's ``issue`` (``runtime/runs.py``, written once by the run's start): ``{host, number, url,
   verified}``, the number the person who started the run gave; ``verified`` is False: nothing reads the host at a
   start (only the broker holds the connection's credential), so it is shown as given, not checked.
+- **The pull request a review run reviews** (8.00.00), META's ``review`` (``runtime/runs.py``, written once by the
+  run's start, after the broker read it open on the host): ``{host, number, url, commit, base}`` (``ReviewLink``),
+  the broker's ``RunRecord.pull_request_number``: the one pull request the review roles comment on.
 
 Each holds the host kind, the number, the URL and (the pull request) its head and base branches; never a token, a
 title, a body or any other text of the host's. A URL is kept, and read back, only when it is exactly the address of
@@ -62,6 +65,8 @@ _REPOSITORIES: Final[Mapping[str, re.Pattern[str]]] = {
 }
 #: A branch as the record keeps it: printable ASCII without spaces, at most 255 characters.
 _BRANCH: Final = re.compile(r'[\x21-\x7e]{1,255}')
+#: (8.00.00) A full git object id, a review's head commit (hosts.OBJECT_ID's rule; hosts imports this module).
+_COMMIT: Final = re.compile(r'(?:[0-9a-f]{40}|[0-9a-f]{64})')
 #: The pull request's row in the run's writes' partition, and its ``op``.
 PULL_REQUEST_SK: Final = 'PULL_REQUEST'
 PULL_REQUEST_OP: Final = 'pull_request'
@@ -170,6 +175,49 @@ def issue_link(host: str, repository: str, number: int) -> IssueLink | None:
     if not _repository_ok(host, repository) or not valid_number(number):
         return None
     return IssueLink(host=host, number=number, url=link_url(host, repository, 'issue', number))
+
+
+@dataclass(frozen=True)
+class ReviewLink:
+    """(8.00.00) The pull request a review run was started on (META's ``review``, written once by its start, after the
+    broker read it open on the host): its host, number and address, the head commit the run reviews (the run's
+    ``commit``) and its base branch. The broker lets the review roles comment on this one pull request alone
+    (``connectors/records.py``), and a ``pr_files`` map reads its changed files."""
+
+    host: str
+    number: int
+    url: str
+    commit: str
+    base: str
+
+    def item(self) -> dict[str, Any]:
+        """META's ``review``, as the run's start writes it (a resource table's item)."""
+        return {'host': self.host, 'number': self.number, 'url': self.url, 'commit': self.commit, 'base': self.base}
+
+
+def review_link(host: str, repository: str, number: int, commit: str, base: str) -> ReviewLink | None:
+    """Pull request ``number`` of ``repository`` on ``host`` as a review run's start records it, None when any of them
+    is off (a commit that is no full object id, a base branch off the rule)."""
+    if not _repository_ok(host, repository) or not valid_number(number):
+        return None
+    if not (_COMMIT.fullmatch(commit) and _BRANCH.fullmatch(base)):
+        return None
+    return ReviewLink(host=host, number=number, url=link_url(host, repository, 'pull_request', number), commit=commit,
+                      base=base)
+
+
+def review_of(meta: Mapping[str, Any]) -> ReviewLink | None:
+    """META's ``review`` (a low-level item), None when there is none or it is not the run's own repository's (its
+    address is not exactly that number's in META's ``repo``)."""
+    raw = meta.get('review')
+    fields = raw.get('M') if isinstance(raw, dict) else None
+    if not isinstance(fields, dict):
+        return None
+    host, number, url = _string(fields.get('host')), _whole(fields.get('number')), _string(fields.get('url'))
+    repository = _string(meta.get('repo'))
+    if not own_url(host, repository, 'pull_request', number, url):
+        return None
+    return review_link(host, repository, number, _string(fields.get('commit')), _string(fields.get('base')))
 
 
 def _string(value: object) -> str:

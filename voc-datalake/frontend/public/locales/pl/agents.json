@@ -672,7 +672,8 @@
       "shardByOptions": {
         "packages": "Pakietów",
         "history": "Okien historii",
-        "pr_pages": "Stron PR"
+        "pr_pages": "Stron PR",
+        "pr_files": "Zmienionych plików PR"
       },
       "shardCap": "Najwięcej części",
       "posters": "Kto publikuje zadania",

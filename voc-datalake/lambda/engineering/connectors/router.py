@@ -24,6 +24,7 @@ from engineering.connectors.hosts import (
     FileChange,
     NoConnection,
     PullRequestRef,
+    PullRequestState,
     ReadKind,
     ReadPage,
     RepositoryHost,
@@ -62,6 +63,9 @@ class HostRouter:
 
     def issue_state(self, connection_id: str, number: int) -> str | None:
         return self._host(connection_id).issue_state(connection_id, number)
+
+    def pull_request_state(self, connection_id: str, number: int) -> PullRequestState | None:
+        return self._host(connection_id).pull_request_state(connection_id, number)
 
     def post_comment(self, connection_id: str, on: CommentTarget, number: int, body: str) -> str:
         return self._host(connection_id).post_comment(connection_id, on, number, body)

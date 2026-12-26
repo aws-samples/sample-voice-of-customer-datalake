@@ -257,16 +257,18 @@ def test_the_feature_board_waits_for_the_plan_check_after_the_coordinators_plan(
     assert [(s.step, s.status) for s in stored.plan().live()] == [('plan', READY), ('board', COLLECTING)]
 
 
-def test_pr_review_stops_at_its_map_since_its_reviewer_reads_no_page_and_goes_on_only_past_a_persons_decision():
-    # (8.00.00, G248: pr_pages is a shard source now, read by the mapper alone; the review step is the pr-reviewer's)
-    run = Run(TEMPLATES['pr-review'])
+def test_pr_review_maps_the_pull_requests_files_reviews_each_group_and_comments_with_no_person():
+    # (8.00.00: the PR review flow maps by pr_files, the changed files of the pull request the run reviews; their reader
+    # is the PR reviewer, so the map runs: Y11's stop at a person for pr_pages is gone from this flow)
+    run = Run(TEMPLATES['pr-review'], shards=('pr_files/1', 'pr_files/2'))
     plan = run.plan()
-    assert (plan.outcome, plan.at, plan.steps['map'].status) == (AT_A_PERSON, 'map', STOPPED)
-    assert 'a map by pr_pages gives each shard a page' in plan.reason and 'step review' in plan.reason
-    assert run.drive() == [('person', 'map'), ('task', 'comment', 'pr-reviewer'), ('finished', 'end')]
+    assert (plan.steps['map'].status, plan.live()[0].step) == (READY, 'map')
+    assert plan.fan_out_refusal('map', ['pr_files/1', 'pr_files/2']) is None
+    assert run.drive() == [('fan_out', 'map'), ('task', 'review', 'pr-reviewer', 'pr_files/1'),
+                           ('task', 'review', 'pr-reviewer', 'pr_files/2'), ('task', 'comment', 'pr-reviewer'),
+                           ('finished', 'end')]
     after = run.plan()
-    assert (after.steps['map'].status, after.steps['review'].status, after.steps['reduce'].status) == (
-        PASSED, NOT_YET_RUN, DONE)
+    assert (after.steps['map'].status, after.steps['review'].status, after.steps['reduce'].status) == (DONE, DONE, DONE)
 
 
 def test_self_improvement_is_not_run_by_a_flow_yet_and_waits_for_a_person_twice():

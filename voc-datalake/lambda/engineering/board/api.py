@@ -196,12 +196,16 @@ def _person_event(task: Task, run_id: str, subject: str, action: str) -> Message
 def _run_facts(meta: Mapping[str, Any] | None) -> dict[str, Any]:
     """What a claim answers of the run beside its task (7.71.02), from its META: the number of the issue it starts from
     (``issue``, when it has one) and how its pull request opens (``pull_request``: ``ready`` or ``draft``, as its start
-    wrote it). The harness's opening names them, so the understander's ``read_issue`` and the PR author's wording never
-    rest on a model's guess (the first live Bug fixer run's understander tried issue 1, its task naming none)."""
+    wrote it), and (8.00.00) the number of the pull request a review run reviews (``review``, META's ``review``). The
+    harness's opening names them, so the understander's ``read_issue``, the PR author's wording and the PR reviewer's
+    comment never rest on a model's guess (the first live Bug fixer run's understander tried issue 1, its task naming
+    none)."""
     row = meta or {}
     number = row.get('issue', {}).get('M', {}).get('number', {}).get('N', '')
     mode = row.get('pull_request', {}).get('S', '')
-    return {**({'issue': int(number)} if number.isdigit() else {}), **({'pull_request': mode} if mode else {})}
+    reviewed = row.get('review', {}).get('M', {}).get('number', {}).get('N', '')
+    return {**({'issue': int(number)} if number.isdigit() else {}), **({'pull_request': mode} if mode else {}),
+            **({'review': int(reviewed)} if reviewed.isdigit() else {})}
 
 
 def _worker(task: Task) -> str | None:

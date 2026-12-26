@@ -18,11 +18,14 @@ from engineering.run_links import (
     MAX_NUMBER,
     PULL_REQUEST_SK,
     IssueLink,
+    ReviewLink,
     issue_link,
     issue_of,
     own_url,
     pull_request_link,
     pull_request_of,
+    review_link,
+    review_of,
     run_links,
     writes_pk,
 )
@@ -95,6 +98,35 @@ def test_an_issue_off_its_shape_reads_as_none(issue: Any) -> None:
     if issue is not None:
         meta['issue'] = issue
     assert issue_of(meta) is None
+
+
+HEAD = '3f786850e387550fdab836ed7e6dc881de23001b'
+
+
+def _review_meta(**fields: dict[str, str]) -> dict[str, Any]:
+    review = {'host': {'S': 'github'}, 'number': {'N': '7'}, 'url': {'S': PULL}, 'commit': {'S': HEAD},
+              'base': {'S': 'main'}, **fields}
+    return {'repo': {'S': REPO}, 'review': {'M': review}}
+
+
+def test_a_review_runs_pull_request_is_read_back_as_its_start_wrote_it() -> None:
+    # (8.00.00: META's review, the pull request a review run reviews, at its head commit)
+    link = review_link('github', REPO, 7, HEAD, 'main')
+    assert link == ReviewLink(host='github', number=7, url=PULL, commit=HEAD, base='main')
+    assert link is not None and link.item() == {'host': 'github', 'number': 7, 'url': PULL, 'commit': HEAD,
+                                                'base': 'main'}
+    assert review_of(_review_meta()) == link
+    assert review_of({'repo': {'S': REPO}}) is None
+    assert review_link('github', REPO, 0, HEAD, 'main') is None
+
+
+@pytest.mark.parametrize('fields', [
+    {'url': {'S': f'https://github.com/{REPO}/pull/8'}},           # (another pull request's address)
+    {'url': {'S': f'https://github.com/{REPO}/issues/7'}},         # (an issue's)
+    {'commit': {'S': 'not-a-commit'}}, {'base': {'S': ''}}, {'number': {'N': 'x'}}, {'host': {'S': 'bitbucket'}},
+])
+def test_a_review_off_its_shape_or_not_the_runs_reads_as_none(fields: dict[str, dict[str, str]]) -> None:
+    assert review_of(_review_meta(**fields)) is None
 
 
 def test_a_fork_runs_issue_is_read_on_its_upstream() -> None:
