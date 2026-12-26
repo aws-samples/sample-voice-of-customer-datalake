@@ -7,12 +7,16 @@
  * Cancel, and it stacks over an editor dialog — Escape closes only this one.
  * Not dismissable while a save is in flight.
  *
+ * Cancel is the header's close button (`DialogClose`, named "Cancel"), so the
+ * footer holds two buttons, Discard and Save (docs/kiro-design-system.md rule 10).
+ *
  * @module components/UnsavedChangesGuard/UnsavedChangesDialog
  */
 import { useId } from 'react'
 import { useTranslation } from 'react-i18next'
 import { AlertTriangle, Loader2, Save } from 'lucide-react'
 import ModalShell from '../ModalShell/ModalShell'
+import DialogClose from '../DialogClose/DialogClose'
 
 interface UnsavedChangesDialogProps {
   readonly isOpen: boolean
@@ -36,18 +40,16 @@ export default function UnsavedChangesDialog({
           <span className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-full bg-warn-subtle text-warn">
             <AlertTriangle size={18} aria-hidden="true" />
           </span>
-          <div className="min-w-0">
+          <div className="min-w-0 flex-1">
             <h2 id={titleId} className="dialog-title whitespace-normal">{t('unsavedChanges.title')}</h2>
             <p className="dialog-description mt-1 text-sm">{t('unsavedChanges.message')}</p>
           </div>
+          <DialogClose onClick={onCancel} disabled={saving} label={t('unsavedChanges.cancel')} />
         </div>
         {!canSave && <p className="text-[12px] text-muted">{t('unsavedChanges.cannotSave')}</p>}
         {saveFailed && <p role="alert" className="text-[12px] text-danger">{t('unsavedChanges.saveFailed')}</p>}
       </div>
       <div className="dialog-footer flex flex-wrap justify-end gap-2">
-        <button type="button" className="btn btn-secondary" onClick={onCancel} disabled={saving}>
-          {t('unsavedChanges.cancel')}
-        </button>
         <button type="button" className="btn btn-danger" onClick={onDiscard} disabled={saving}>
           {t('unsavedChanges.discard')}
         </button>

@@ -1,7 +1,10 @@
 {
   "categoryOther": "その他",
   "actions": {
-    "close": "閉じる"
+    "close": "閉じる",
+    "more": "その他の操作",
+    "moreFor": "{{name}} のその他の操作",
+    "moreFace": "その他"
   },
   "appName": "VoC アナリティクス",
   "appTagline": "顧客の声分析",

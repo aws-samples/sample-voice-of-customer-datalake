@@ -1,7 +1,10 @@
 {
   "categoryOther": "기타",
   "actions": {
-    "close": "닫기"
+    "close": "닫기",
+    "more": "더 많은 작업",
+    "moreFor": "{{name}}에 대한 더 많은 작업",
+    "moreFace": "더 보기"
   },
   "appName": "VoC 애널리틱스",
   "appTagline": "고객의 목소리 분석",

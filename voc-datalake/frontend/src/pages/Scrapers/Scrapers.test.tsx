@@ -200,11 +200,21 @@ describe('Scrapers', () => {
       expect(screen.getByText(/everywhere your feedback comes from/i)).toBeInTheDocument()
     })
 
-    it('renders action buttons', () => {
+    it('renders action buttons: New source, and More holding Import a file and Refresh (two buttons a row, rule 10)', async () => {
+      render(<Scrapers />, { wrapper: createWrapper() })
+
+      expect(screen.getByRole('button', { name: /new source/i })).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: /refresh/i })).not.toBeInTheDocument()
+      await userEvent.click(screen.getByRole('button', { name: 'More actions' }))
+      expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toStrictEqual(['Import a file', 'Refresh'])
+    })
+
+    it('renders Refresh as a button beside New source for a person who may not import', () => {
+      role.isAdmin = false
       render(<Scrapers />, { wrapper: createWrapper() })
 
       expect(screen.getByRole('button', { name: /refresh/i })).toBeInTheDocument()
-      expect(screen.getByRole('button', { name: /new source/i })).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'More actions' })).not.toBeInTheDocument()
     })
 
     it('renders scraper cards after loading', async () => {

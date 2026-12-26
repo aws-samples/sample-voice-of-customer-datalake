@@ -6,6 +6,9 @@
  * a second click never sends a second version, and no save lands under a load whose answer would put the older copy
  * back.
  *
+ * Compare and merge, the way out that keeps both sides' work, reads as a link at the end of the message, so the row
+ * keeps two buttons (docs/kiro-design-system.md rule 10).
+ *
  * @module components/Document/conflict/ConflictBanner
  */
 import { AlertTriangle, GitMerge, Loader2 } from 'lucide-react'
@@ -21,13 +24,18 @@ export function ConflictBanner({ conflict }: Readonly<{ conflict: DocumentConfli
   return (
     <div role="alert" aria-busy={busy} className="flex flex-wrap items-center gap-2 rounded-lg border border-warn/30 bg-warn-subtle p-3 text-sm text-text">
       <AlertTriangle size={14} className="text-warn" aria-hidden="true" />
-      <span className="mr-auto">{t('conflict.title')}</span>
-      {onCompare === undefined ? null : (
-        <button type="button" className="btn btn-secondary btn-sm" disabled={busy} aria-haspopup="dialog"
-          onClick={() => { onCompare().catch(ignoreRejection) }}>
-          <GitMerge size={14} aria-hidden="true" />{t('conflict.merge')}
-        </button>
-      )}
+      <span className="mr-auto">
+        {t('conflict.title')}
+        {onCompare === undefined ? null : (
+          <>
+            {' '}
+            <button type="button" className="link inline-flex items-center gap-1 disabled:opacity-40" disabled={busy} aria-haspopup="dialog"
+              onClick={() => { onCompare().catch(ignoreRejection) }}>
+              <GitMerge size={14} aria-hidden="true" />{t('conflict.merge')}
+            </button>
+          </>
+        )}
+      </span>
       <button type="button" className="btn btn-secondary btn-sm" disabled={busy} onClick={() => void conflict.onLoadLatest()}>
         {loading ? <Loader2 size={14} className="animate-spin" aria-hidden="true" /> : null}
         {t('conflict.loadLatest')}

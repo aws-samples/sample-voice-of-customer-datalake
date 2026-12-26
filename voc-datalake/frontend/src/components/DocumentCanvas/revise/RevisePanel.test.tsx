@@ -243,6 +243,8 @@ describe('the applied banner', () => {
 
     expect(screen.getByRole('status')).toHaveTextContent('v5 was saved after this revision.')
     expect(screen.queryByRole('button', { name: 'Undo' })).not.toBeInTheDocument()
+    // The question's two answers, alone in the row (Review again comes back once it is answered: rule 10).
+    expect(screen.queryByRole('button', { name: 'Review again' })).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Keep it' })).toHaveFocus()
     await user.click(screen.getByRole('button', { name: 'Undo anyway' }))
     await user.click(screen.getByRole('button', { name: 'Keep it' }))

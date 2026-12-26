@@ -417,6 +417,18 @@ describe('the format bar and the link editor', () => {
     expect(screen.queryByRole('dialog')).toBeNull()
     expect(handle.current?.getMarkdown()).toBe('Read the [docs](https://example.com/docs)')
   })
+
+  it('keeps Remove link on its own line, apart from Cancel and Apply, and removes the link (rule 10)', async () => {
+    const user = userEvent.setup()
+    const { handle } = await canvasAfter('Read the [docs](https://example.com/docs)', (editor) => editor.commands.setTextSelection({ from: 11, to: 12 }))
+    fireEvent.keyDown(handle.current?.root() ?? document.body, { key: 'k', ctrlKey: true })
+    const dialog = await screen.findByRole('dialog', { name: 'Link' })
+    const remove = within(dialog).getByRole('button', { name: 'Remove link' })
+    const actions = within(dialog).getByRole('button', { name: 'Apply' }).parentElement
+    expect([actions?.contains(remove), actions?.querySelectorAll('button').length]).toStrictEqual([false, 2])
+    await user.click(remove)
+    expect(handle.current?.getMarkdown()).toBe('Read the docs')
+  })
 })
 
 describe('moving blocks with the keyboard', () => {

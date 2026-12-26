@@ -1,7 +1,10 @@
 {
   "categoryOther": "Other",
   "actions": {
-    "close": "Close"
+    "close": "Close",
+    "more": "More actions",
+    "moreFor": "More actions for {{name}}",
+    "moreFace": "More"
   },
   "appName": "VoC Analytics",
   "appTagline": "Voice of the Customer Analytics",
