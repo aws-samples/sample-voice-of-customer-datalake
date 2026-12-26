@@ -61,7 +61,7 @@ COPY templates/orchestration/images/common/kb/kb.py /opt/voc/kb.py
 # The benchmark's runner (8.00.00, G249): a coach's proposed skill version measured on the eval cases in a session of
 # its own, each case's check run as `code` through the runner (runtime/harness/benchmark_cmd.py): the standard-library
 # benchmark modules and the shipped eval cases (templates/orchestration/evals) at /opt/voc/evals.
-COPY lambda/engineering/benchmark/__init__.py lambda/engineering/benchmark/limits.py lambda/engineering/benchmark/cases.py lambda/engineering/benchmark/runner.py lambda/engineering/benchmark/candidate.py lambda/engineering/benchmark/exchange.py /opt/voc/engineering/benchmark/
+COPY lambda/engineering/benchmark/__init__.py lambda/engineering/benchmark/limits.py lambda/engineering/benchmark/cases.py lambda/engineering/benchmark/runner.py lambda/engineering/benchmark/process.py lambda/engineering/benchmark/candidate.py lambda/engineering/benchmark/exchange.py /opt/voc/engineering/benchmark/
 COPY templates/orchestration/evals/ /opt/voc/evals/
 COPY templates/orchestration/images/common/entrypoint.sh templates/orchestration/images/common/walls.sh /opt/voc/
 COPY templates/orchestration/images/common/check-runner.sh templates/orchestration/images/python/ready.sh templates/orchestration/images/python/validate.sh /opt/voc/hooks/
