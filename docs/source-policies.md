@@ -964,13 +964,17 @@ How it works:
   under a session whose evidence cites a review the run erased (`voice_sessions_erased`); a session that cites none
   is left. Evidence that cannot be read fails the job, named (`VoiceEvidenceUnreadable`).
 - **Morning briefs** (8.00.00, `lambda/jobs/retention/briefs.py`, [briefing.md](briefing.md#erasure)). A trending
-  card stores review quotes and every card its review ids; brief rows have no `ttl`. Each lineage pass first walks
-  its scope's briefs by Query (the deployment's through the `BRIEFINDEX` registry the worker writes, org layers then
-  readers; a workspace's own `WS#{ws}#BRIEF` partition): in a row that cites an erased review, the quote and the id
-  leave the card, the card gets `erased_evidence`, the quoting card's words go back to its code title, and any other
-  field repeating six consecutive words of the quote is cleared. The row is never deleted; each changed row counts in
-  `briefs_redacted`. A row rebuilt meanwhile is read again, three times at most (`BriefKeptChanging`). Briefs written
-  before 8.00.00 are reached once an operator ran `scripts/retention/register_brief_partitions.py --apply`.
+  card stores review quotes and every card its review ids, and the model's words around them may reword or translate
+  a quote; brief rows have no `ttl`. Each brief row is indexed by the reviews it cites (`BRIEFCITE`, a workspace's
+  `WS#{ws}#BRIEFCITE`). For each review it deletes, before the review goes, the item deleter marks it erased in its
+  scope's index, Queries that index for it (never a Scan) and, in each brief row named, takes the quote and the id
+  out and clears every word the model wrote back to the code's titles (ideas and personal notes dropped, the headline
+  and summary emptied); the row and its citing cards get `erased_evidence`, the row is rebuilt by the next build from
+  what is left, never deleted; then the review's index rows go. Each changed row counts in `briefs_redacted`. A build
+  that read the review before the erasure and writes after it takes the review out of its own row (it reads the
+  erasure's mark). A row rebuilt meanwhile is read again, three times at most (`BriefKeptChanging`). Briefs written
+  before 8.00.00 are indexed by the `brief_citations` phase, first in every run of the deployment's scope and started
+  by the daily window, with no operator step.
 
 ### Delete all data from a source
 
@@ -1092,12 +1096,11 @@ that workspace's:
 ### What erasure does not reach
 
 Retention and erasure delete **feedback items, Radar reviews, their own per-item raw
-archives and the items' kept Silver versions**, a feedback form's matching test responses, the whole-file uploads of an erased source, the voice sessions' scratch that cites an erased review, the engineering runs' objects that name or cite the person, the erased quotes and ids in the morning briefs, and the erased ids from the lineage lists of
+archives and the items' kept Silver versions**, a feedback form's matching test responses, the whole-file uploads of an erased source, the voice sessions' scratch that cites an erased review, the engineering runs' objects that name or cite the person, the erased quotes and ids and every model-written word of the morning briefs that cite them, and the erased ids from the lineage lists of
 workspace artifacts. Copies derived from a review before it was erased stay where they are:
 
 | Copy | Where | What to do |
 |---|---|---|
-| A morning brief's words that paraphrase or translate an erased quote, outside the card that quoted it; a deployment brief written before 8.00.00 while its partition is not registered | `voc-aggregates`, `BRIEF#{sub}` / `BRIEFORG#{hash}` (a workspace's `WS#{ws}#BRIEF`) | The quote itself, its id and the quoting card's words are removed (above). Run `scripts/retention/register_brief_partitions.py --apply` once after deploying 8.00.00, then run the erasure again; a reworded copy elsewhere in a brief is edited by hand or left to the reader, whose next brief is built from the current feedback |
 | Problem summaries and quotes inside generated persona, PRD, PR/FAQ and research documents | `voc-projects` (and its document versions) | The artifact carries `erased_evidence` once a cited review is erased. Open the project, find the person's words, edit or regenerate the document (regeneration reads the current feedback, which no longer has the item) |
 | AI assistant conversations that quoted the review | `voc-conversations`, partition of each user who asked | The user deletes the conversation (`DELETE /chat/conversations/{id}`); an admin can ask affected users to do so |
 | Memories extracted from conversations or agent runs | `voc-memory` (no erasure deletes a memory; a workspace's hard delete removes that workspace's) | Mark the memory forgotten in the Memory page (`/memory/{id}/forget`), which hides it from retrieval |
@@ -1112,7 +1115,7 @@ workspace artifacts. Copies derived from a review before it was erased stay wher
 | The person's account in the user pool (email, name) | Cognito, the deployment's directory (not the lake) | Delete the user (`DELETE /users/{username}`, Administration → Privacy & access → Users → the person's editor → Delete), which also removes their workspace memberships; while the account exists, a workspace's members list shows its email from Cognito |
 | A room vote on the prioritization board (a signed-in reviewer's ballot is deleted, above, and the board's totals change without it) | `voc-aggregates`, `PRIORITIZATION` / `BALLOT#<row>#anon:<ballot id>` (api/ballots_handler.py) | No erasure reaches it: a room vote holds no person key (no sub, no email), and its optional `display_name` is the voter's own free text (up to 60 characters, never read back), no identity an erasure can match on. Its `notes` stay too. The voter's device already keeps the vote's `ballot_id` (the key's last part), so a fix needs an erasure path that accepts that id from the voter (or an admin acting on their request) and erases the vote as above, not a new token; until then, an admin who knows a room vote is the person's deletes its row (the row delete removes its ballots) or edits it out by hand (TENETS.md D5's gaps) |
 | An old value kept only in a Silver version (an `author` or email a CSV correction or an edit replaced) | `silver/<source>/<feedback_id>/` | A field erasure matches items as they are stored now, so it reaches every kept version of an item that still holds the value, but not a version whose item has moved on. Erase by the item's current value as well, or delete every version under that item's folder with an admin role |
-| A workspace's engineering data for a workspace the listing no longer names, or one renamed between two pages of the walk's last re-walk pass | `voc-engineering` / `voc-agents` / voc-eng-workspace under `WS#<ws>#…`, `ISSUE_RUN#<ws>`, `ws/<ws>/…` | The deployment's erasure walks every workspace the platform lists (8.00.00 per workspace, `lambda/jobs/retention/engineering_scopes.py`); a deleted workspace's engineering rows go with its hard delete. Run the erasure again for a workspace renamed while it ran |
+| A workspace's engineering data for a workspace the listing no longer names | `voc-engineering` / `voc-agents` / voc-eng-workspace under `WS#<ws>#…`, `ISSUE_RUN#<ws>`, `ws/<ws>/…` | The deployment's erasure walks every workspace the platform lists (8.00.00 per workspace, `lambda/jobs/retention/engineering_scopes.py`); a deleted workspace's engineering rows go with its hard delete. The walk pages the listing by workspace id (8.00.00 W7b: `gsi1-listing-by-id`), so a rename while it runs moves no workspace out of its reach |
 
 **The corpus ids on generated artefacts.** A persona, research report, PRD, PR/FAQ or
 merged document stores `input_feedback_ids`, the ids of the reviews its prompts held
