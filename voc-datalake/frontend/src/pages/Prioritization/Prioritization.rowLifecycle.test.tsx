@@ -480,7 +480,8 @@ describe('deleting a row with its ballots', () => {
 
     // Delete row sits in its own region, under Edit documents and Add row (two buttons a row, design system rule 10).
     const remove = screen.getByRole('button', { name: /Delete row/ })
-    expect([remove.parentElement?.querySelectorAll('button').length, screen.getByRole('button', { name: 'Add row' }).parentElement?.contains(remove)])
+    const panel = within(screen.getByTestId(`row-composition-${ROW_ID}`))
+    expect([remove.parentElement?.querySelectorAll('button').length, panel.getByRole('button', { name: 'Add row' }).parentElement?.contains(remove)])
       .toStrictEqual([1, false])
     await user.click(remove)
 
