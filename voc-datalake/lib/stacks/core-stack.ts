@@ -30,6 +30,7 @@ import { grantProductDocExtractor, notifyProductDocExtractor } from './core-prod
 import { ALARM_NAME_PREFIX, ALARM_TOPIC_BASE_NAME, API_ASYNC_FAILURES_QUEUE_BASE_NAME, ENGINEERING_DLQ_BASE_NAME, INGEST_SCHEDULE_DLQ_BASE_NAME, createAlarmTopic, createApiAsyncFailureQueue } from './dlq-alarms';
 import { allowEventBridgeToScheduleDlq } from './ingestion-schedule-dlq';
 import { engineeringAgentsEnabled } from './engineering-broker';
+import { engineeringKeptStores, keptEngineeringTable, keptEngineeringWorkspaceBucket } from './core-engineering-stores';
 import { ENGINEERING_DLQ_KEY_SID } from './engineering-bus';
 import { resetReviewRegistriesMarker } from './review-registries-marker';
 import { seedRetentionDefaults } from './retention-defaults-seed';
@@ -101,12 +102,12 @@ export class VocCoreStack extends VocStack {
   /** voc-agents — autonomous agents, workflow definitions, runs, run events, crewmate transcripts. */
   public readonly agentsTable: dynamodb.Table;
   /** voc-engineering — the engineering agents' task boards and run conversations; with the engineering agents. */
-  public readonly engineeringTable?: dynamodb.Table;
+  public readonly engineeringTable?: dynamodb.ITable;
   /**
    * voc-eng-workspace — the engineering runs' findings, gate records and reports (lambda/engineering/workspace/);
    * with the engineering agents (on by default).
    */
-  public readonly engineeringWorkspaceBucket?: s3.Bucket;
+  public readonly engineeringWorkspaceBucket?: s3.IBucket;
   /** voc-radar — other brands' reviews, counters and releases, kept out of our numbers (docs/radar.md). */
   public readonly radarTable: dynamodb.Table;
   /** voc-participants — people, lists, project links, asks and their tokens (docs/participants.md). */
@@ -238,8 +239,11 @@ export class VocCoreStack extends VocStack {
     this.rawDataBucket = buckets.rawDataBucket;
     this.websiteBucket = buckets.websiteBucket;
     if (engineeringAgentsEnabled(this)) {
-      this.engineeringWorkspaceBucket = createEngineeringWorkspaceBucket(this, this.uniqueDnsName('voc-eng-workspace'),
-        this.kmsKey, this.accessLogsBucket, data);
+      // (8.00.00) -c engineeringKeptStores: the bucket an earlier deployment kept, by its name (core-engineering-stores.ts)
+      const name = this.uniqueDnsName('voc-eng-workspace');
+      this.engineeringWorkspaceBucket = engineeringKeptStores(this)
+        ? keptEngineeringWorkspaceBucket(this, name, this.kmsKey)
+        : createEngineeringWorkspaceBucket(this, name, this.kmsKey, this.accessLogsBucket, data);
     }
 
     // ============================================
@@ -417,7 +421,10 @@ export class VocCoreStack extends VocStack {
     //   WS#{ws}#REPO#{connection} / KPACKLOG#{package}#{version:06d}#approved  who approved a version, and when
     //                                        (lambda/engineering/knowledge/store.py)
     if (engineeringAgentsEnabled(this)) {
-      this.engineeringTable = this.createEncryptedTable('EngineeringTable', 'voc-engineering');
+      // (8.00.00) -c engineeringKeptStores: the table an earlier deployment kept, by its name
+      this.engineeringTable = engineeringKeptStores(this)
+        ? keptEngineeringTable(this, this.uniqueName('voc-engineering'), this.kmsKey)
+        : this.createEncryptedTable('EngineeringTable', 'voc-engineering');
     }
 
     // Radar Table — docs/radar.md. Reviews of OTHER brands (Radar sources), their
