@@ -84,6 +84,7 @@
     "noMembers": "Todavía no se ha invitado a nadie.",
     "noOwner": "Sin propietario",
     "noResults": "No hay usuarios coincidentes",
+    "moreResults": "Coinciden más personas de las que se muestran. Escribe más del nombre o del correo para acotar la lista.",
     "owner": "Propietario",
     "readOnlyNotice": "Solo el propietario del proyecto o un administrador puede cambiar el uso compartido.",
     "remove": "Quitar a {{name}}",

@@ -443,6 +443,12 @@ export interface ProjectMemberCandidate {
   name?: string
 }
 
+/** GET /projects/{id}/members/candidates: at most 20 rows, and whether more people match (a longer search finds them). */
+export interface ProjectMemberCandidates {
+  users: ProjectMemberCandidate[]
+  more: boolean
+}
+
 export interface ProjectDetail {
   project: Project
   personas: ProjectPersona[]

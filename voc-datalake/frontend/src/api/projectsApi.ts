@@ -51,7 +51,7 @@ import type {
   ProjectVisibility,
   ProjectMemberRole,
   ProjectMembersResponse,
-  ProjectMemberCandidate,
+  ProjectMemberCandidates,
   CreateProjectBody,
 } from './projectTypes'
 
@@ -158,7 +158,7 @@ export const projectsApi = {
     return normalizeProjectMembers(raw)
   },
 
-  searchMemberCandidates: async (id: string, q: string): Promise<ProjectMemberCandidate[]> => {
+  searchMemberCandidates: async (id: string, q: string): Promise<ProjectMemberCandidates> => {
     const raw = await fetchApi<unknown>(`/projects/${id}/members/candidates?${new URLSearchParams({ q })}`)
     return normalizeMemberCandidates(raw)
   },

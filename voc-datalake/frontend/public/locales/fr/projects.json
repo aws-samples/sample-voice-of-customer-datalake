@@ -84,6 +84,7 @@
     "noMembers": "Personne n'a encore été invité.",
     "noOwner": "Aucun propriétaire",
     "noResults": "Aucun utilisateur correspondant",
+    "moreResults": "D'autres personnes correspondent que celles affichées. Saisissez davantage du nom ou de l'e-mail pour affiner la liste.",
     "owner": "Propriétaire",
     "readOnlyNotice": "Seul le propriétaire du projet ou un administrateur peut modifier le partage.",
     "remove": "Retirer {{name}}",

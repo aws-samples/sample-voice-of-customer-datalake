@@ -1174,8 +1174,8 @@ class TestSearchMemberCandidates:
     def test_three_characters_search_username_then_email_with_the_page_size(self, cognito):
         projects.search_member_candidates('p1', ' sam ', workspace=None)
         assert cognito.list_users.call_args_list == [
-            call(UserPoolId='us-east-1_testpool', Limit=20, Filter='username ^= "sam"'),
-            call(UserPoolId='us-east-1_testpool', Limit=20, Filter='email ^= "sam"'),
+            call(UserPoolId='us-east-1_testpool', Limit=60, Filter='username ^= "sam"'),
+            call(UserPoolId='us-east-1_testpool', Limit=60, Filter='email ^= "sam"'),
         ]
 
     @pytest.mark.usefixtures('cognito')
@@ -1204,15 +1204,15 @@ class TestSearchMemberCandidates:
             result = projects.search_member_candidates('p1', 'abc', workspace=None)
         assert [u['sub'] for u in result['users']] == ['a-sub']
 
-    @pytest.mark.parametrize(('found', 'listed'), [(20, 20), (21, 20)])
+    @pytest.mark.parametrize(('found', 'listed', 'more'), [(20, 20, False), (21, 20, True)])
     @pytest.mark.usefixtures('meta')
-    def test_the_twentieth_candidate_is_listed_and_the_twenty_first_is_not(self, cognito, found, listed):
+    def test_the_twentieth_candidate_is_listed_and_the_twenty_first_is_not(self, cognito, found, listed, more):
         cognito.list_users.side_effect = [
             {'Users': [_cognito_user(f'u{i:02d}', f'user{i:02d}') for i in range(found)]},
             {'Users': []},
         ]
         result = projects.search_member_candidates('p1', 'user', workspace=None)
-        assert len(result['users']) == listed
+        assert (len(result['users']), result['more']) == (listed, more)
         assert result['users'][-1]['sub'] == f'u{listed - 1:02d}'
 
 

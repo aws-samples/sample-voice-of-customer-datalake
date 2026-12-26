@@ -84,6 +84,7 @@
     "noMembers": "Ninguém foi convidado ainda.",
     "noOwner": "Sem proprietário",
     "noResults": "Nenhum usuário correspondente",
+    "moreResults": "Há mais pessoas correspondentes do que as mostradas. Digite mais do nome ou do e-mail para restringir a lista.",
     "owner": "Proprietário",
     "readOnlyNotice": "Somente o proprietário do projeto ou um administrador pode alterar o compartilhamento.",
     "remove": "Remover {{name}}",

@@ -2602,11 +2602,10 @@ function handleProjectSharing(method, projectId, rest, body, params) {
   if (route === 'GET members/candidates') {
     const q = (params.get('q') ?? '').trim().toLowerCase();
     if (!q || q.length > 64 || /["\\]/.test(q)) return reply(400, { success: false, error: 'Invalid query' });
-    const users = mockDirectory()
+    const matches = mockDirectory()
       .filter((u) => u.username.toLowerCase().startsWith(q) || u.email.toLowerCase().startsWith(q))
-      .filter((u) => u.sub !== meta.owner_sub && !meta.members[u.sub])
-      .slice(0, 20);
-    return reply(200, { users });
+      .filter((u) => u.sub !== meta.owner_sub && !meta.members[u.sub]);
+    return reply(200, { users: matches.slice(0, 20), more: matches.length > 20 });
   }
   if (route === 'POST members') {
     if (!MOCK_MEMBER_ROLES.has(body?.role)) return invalidRole();

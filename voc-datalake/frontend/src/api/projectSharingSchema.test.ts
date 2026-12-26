@@ -152,15 +152,20 @@ describe('normalizeMemberCandidates', () => {
         { username: 'no-sub' },
         { sub: 's2' },
       ],
-    })).toStrictEqual([
-      { sub: 's1', username: 'alice', email: 'a@example.com', name: 'Alice' },
-      { sub: 's2', username: '', email: '' },
-    ])
+      more: true,
+    })).toStrictEqual({
+      users: [
+        { sub: 's1', username: 'alice', email: 'a@example.com', name: 'Alice' },
+        { sub: 's2', username: '', email: '' },
+      ],
+      more: true,
+    })
   })
 
-  it('returns [] for a body without a users array', () => {
-    expect(normalizeMemberCandidates({})).toStrictEqual([])
-    expect(normalizeMemberCandidates({ users: {} })).toStrictEqual([])
-    expect(normalizeMemberCandidates(undefined)).toStrictEqual([])
+  it('returns no users and no more for a body without a users array or a true more', () => {
+    const empty = { users: [], more: false }
+    expect(normalizeMemberCandidates({})).toStrictEqual(empty)
+    expect(normalizeMemberCandidates({ users: {}, more: 'yes' })).toStrictEqual(empty)
+    expect(normalizeMemberCandidates(undefined)).toStrictEqual(empty)
   })
 })

@@ -4519,6 +4519,9 @@ def run_research(project_id: str, body: dict, *, category_scope: dict | None,
 MAX_CANDIDATE_QUERY_LENGTH = 64
 MIN_CANDIDATE_QUERY_LENGTH = 3
 MAX_CANDIDATE_RESULTS = 20
+#: A member search's directory pages: Cognito's largest ``ListUsers`` page, at most this many pages a prefix.
+CANDIDATE_PAGE_SIZE = 60
+MAX_CANDIDATE_PAGES = 3
 MAX_USER_SUB_LENGTH = 128
 # Characters that would let a value escape the quoted Cognito ListUsers filter.
 _COGNITO_FILTER_FORBIDDEN = ('"', '\\')
@@ -4685,17 +4688,25 @@ def _public_user(user: dict) -> dict | None:
     }
 
 
-def _list_users(filter_expression: str | None, limit: int) -> list[dict]:
+def _list_users_page(filter_expression: str | None, limit: int, token: str | None = None) -> tuple[list[dict], str | None]:
+    """One page of the directory (``ListUsers``): its usable users and the token of the next page (None: the last)."""
     params = {'UserPoolId': _user_pool_id(), 'Limit': limit}
     if filter_expression:
         params['Filter'] = filter_expression
+    if token:
+        params['PaginationToken'] = token
     try:
         response = _get_cognito_client().list_users(**params)
     except ClientError as error:
         logger.exception('Cognito ListUsers failed')
         raise ServiceError('Could not look up users') from error
     users = [_public_user(user) for user in response.get('Users', [])]
-    return [user for user in users if user]
+    following = response.get('PaginationToken')
+    return [user for user in users if user], following if isinstance(following, str) and following else None
+
+
+def _list_users(filter_expression: str | None, limit: int) -> list[dict]:
+    return _list_users_page(filter_expression, limit)[0]
 
 
 def _resolve_user(sub: str) -> dict:
@@ -4717,18 +4728,66 @@ def _require_workspace_member(sub: str, workspace: WorkspaceScope | None) -> Non
         raise ValidationError(NOT_A_WORKSPACE_MEMBER)
 
 
+@dataclass
+class _CandidateWalk:
+    """What a member search found so far: the invitable users by sub, the subs already judged, and whether a walk
+    stopped at its bound with pages left (``cut``)."""
+
+    excluded: set[str]
+    workspace: WorkspaceScope | None
+    users: dict[str, dict] = dataclass_field(default_factory=dict)
+    judged: set[str] = dataclass_field(default_factory=set)
+    cut: bool = False
+
+    @property
+    def full(self) -> bool:
+        """More invitable users kept than the search lists: no further page can change what it answers."""
+        return len(self.users) > MAX_CANDIDATE_RESULTS
+
+    @property
+    def more(self) -> bool:
+        """More people may match than are listed: the list is full, or a walk was cut with pages left."""
+        return self.full or self.cut
+
+    def take(self, page: list[dict]) -> None:
+        """Keep the page's users not judged before, not excluded and (in a workspace) current members of it: the
+        workspace's status read once and each new user's ``MEMBER#`` row once, strongly consistent."""
+        seen = self.judged | self.excluded
+        fresh = {user['sub']: user for user in page if user['sub'] not in seen}
+        self.judged.update(fresh)
+        if self.workspace is not None and fresh:
+            members = workspace_members(self.workspace, fresh)
+            fresh = {sub: user for sub, user in fresh.items() if sub in members}
+        self.users.update(fresh)
+
+    def walk(self, filter_expression: str) -> None:
+        """The directory's pages for ``filter_expression``, at most ``MAX_CANDIDATE_PAGES``, until the list is
+        ``full``; a walk the bound stops with pages left is ``cut``."""
+        token: str | None = None
+        for _ in range(MAX_CANDIDATE_PAGES):
+            if self.full:
+                return
+            page, token = _list_users_page(filter_expression, CANDIDATE_PAGE_SIZE, token)
+            self.take(page)
+            if token is None:
+                return
+        self.cut = True
+
+
 @tracer.capture_method
 def search_member_candidates(project_id: str, query: object, *, workspace: WorkspaceScope | None) -> dict:
-    """Enabled users matching ``query`` by username or email prefix.
+    """Enabled users matching ``query`` by username or email prefix: ``{users, more}``.
 
     Excludes the owner and existing members, so every row is invitable. For a
-    workspace's project only that workspace's current members are listed: of
-    the directory's matches (its first page of ``MAX_CANDIDATE_RESULTS`` per
-    search, as for the deployment), the workspace's status is read once and
-    each match's ``MEMBER#`` row once (at most 1 + 2 x ``MAX_CANDIDATE_RESULTS``
-    reads, strongly consistent), so every row can be added there too. A member
-    the directory's first page does not reach is not listed (a narrower search
-    finds them).
+    workspace's project only that workspace's current members are listed, so
+    every row can be added there too. The directory is paged for each prefix
+    (username, then email), ``CANDIDATE_PAGE_SIZE`` users a page and at most
+    ``MAX_CANDIDATE_PAGES`` pages a prefix, until more than
+    ``MAX_CANDIDATE_RESULTS`` invitable users are found: at most
+    ``2 x MAX_CANDIDATE_PAGES`` ListUsers calls and, in a workspace, one status
+    read a page and one ``MEMBER#`` read a distinct user looked at. ``more`` is
+    true when more people match than the ``MAX_CANDIDATE_RESULTS`` listed, or
+    the bound stopped a walk with pages left (a longer search finds them).
     """
     prefix = _validated_filter_value(
         query if query is not None else '', 'q', MAX_CANDIDATE_QUERY_LENGTH,
@@ -4747,20 +4806,11 @@ def search_member_candidates(project_id: str, query: object, *, workspace: Works
     if isinstance(owner, str):
         excluded.add(owner)
 
-    found = (
-        _list_users(f'username ^= "{prefix}"', MAX_CANDIDATE_RESULTS)
-        + _list_users(f'email ^= "{prefix}"', MAX_CANDIDATE_RESULTS)
-    )
-
-    users: dict[str, dict] = {}
-    for user in found:
-        if user['sub'] not in excluded and user['sub'] not in users:
-            users[user['sub']] = user
-    if workspace is not None:
-        members = workspace_members(workspace, users)
-        users = {sub: user for sub, user in users.items() if sub in members}
-    ordered = sorted(users.values(), key=lambda user: (user['username'].lower(), user['sub']))
-    return {'users': ordered[:MAX_CANDIDATE_RESULTS]}
+    walk = _CandidateWalk(excluded, workspace)
+    walk.walk(f'username ^= "{prefix}"')
+    walk.walk(f'email ^= "{prefix}"')
+    ordered = sorted(walk.users.values(), key=lambda user: (user['username'].lower(), user['sub']))
+    return {'users': ordered[:MAX_CANDIDATE_RESULTS], 'more': walk.more}
 
 
 # --------------------------------------------

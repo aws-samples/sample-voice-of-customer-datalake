@@ -25,7 +25,7 @@ import type {
   ProjectAccess,
   ProjectDetail,
   ProjectMember,
-  ProjectMemberCandidate,
+  ProjectMemberCandidates,
   ProjectMembersResponse,
   ProjectPersona,
 } from './projectTypes'
@@ -396,7 +396,8 @@ export function normalizeProjectMember(raw: unknown): ProjectMember | null {
   return parsed.success ? parsed.data : null
 }
 
-/** Normalize GET /projects/{id}/members/candidates. */
-export function normalizeMemberCandidates(raw: unknown): ProjectMemberCandidate[] {
-  return parseEach(MemberCandidateSchema, asRecord(raw)?.users)
+/** Normalize GET /projects/{id}/members/candidates (an older API sends no `more`: read as false). */
+export function normalizeMemberCandidates(raw: unknown): ProjectMemberCandidates {
+  const body = asRecord(raw)
+  return { users: parseEach(MemberCandidateSchema, body?.users), more: body?.more === true }
 }
