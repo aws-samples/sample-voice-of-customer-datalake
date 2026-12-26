@@ -634,8 +634,9 @@ layout in `cache_layout.py`, CDK `lib/stacks/engineering-cache.ts`, a hash-pinne
   entry's `store/` (`quality_gate/packs.py`): `npm ci --offline` from npm's cache filled from it (`ts.install`,
   `py.node-tools`), `pip install --no-index --find-links {deps} --require-hashes` (`py.install`), and `cargo fetch
   --locked --offline` with crates.io replaced by the local registry in cargo's home for the session's later cargo
-  commands (`rust.fetch`; its online form removes that replacement first). Without a usable entry each step installs
-  from the registries as before.
+  commands (`rust.fetch`; the config it writes is marked `# voc-deps`, its online form removes only that one, and
+  neither touches a config of cargo's home it did not write). Without a usable entry each step installs from the
+  registries as before.
 - *IAM.* The writer's role also holds `s3:GetObject` on `engineering/cache/*/deps/*` (the stashed lock file, an
   artifact already stored), `kms:Decrypt` on the stack's key through S3 for those keys only, and
   `lambda:InvokeFunction` on itself by name (`lib/stacks/engineering-cache.ts`).

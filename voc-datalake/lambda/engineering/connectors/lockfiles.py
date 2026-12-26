@@ -228,7 +228,7 @@ def _logical_lines(text: str) -> Iterable[str]:
 
 def wheels_of(pin: Pin, metadata: object) -> list[Artifact]:
     """The wheels of ``pin`` in PyPI's JSON of its version (``metadata``) that the store keeps: a sha256 the pin allows,
-    a file name of a wheel's shape, for Linux on arm64 or any platform, of Python 3. None for a pin with only other
+    a file name of a wheel's shape, for Linux on arm64 or any platform, of Python 3. Nothing for a pin with only other
     platforms' wheels (pip leaves it out by its marker, or fails offline as it would online, wheels only)."""
     files = metadata.get('urls') if isinstance(metadata, dict) else None
     kept: dict[str, Artifact] = {}

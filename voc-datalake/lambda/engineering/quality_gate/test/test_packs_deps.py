@@ -11,6 +11,9 @@ from engineering.quality_gate.test.gate_fakes import PACKS_DIR
 
 PACKS = load_packs(PACKS_DIR)
 STORE = '/mnt/voc-cache/deps/' + 'a' * 64 + '/g1488/store'
+#: The rust pack's online fetch: it removes cargo's home config only when it is the offline fetch's own (`# voc-deps`).
+ONLINE_FETCH = ('f="${CARGO_HOME:-$HOME/.cargo}/config.toml"; if grep -qs \'# voc-deps\' "$f"; then rm -f "$f"; fi; '
+                'exec "$@"')
 
 
 def _repo(files: dict[str, str], cached: frozenset[str] = frozenset()) -> RepoView:
@@ -74,9 +77,13 @@ def test_a_cargo_lock_with_an_entry_replaces_crates_io_with_its_local_registry_a
     assert 'local-registry = "%s"' in argv[2]
     assert 'fetch --locked --offline' in argv[2]
     assert "build.rustc-wrapper=''" in argv[2]
+    # (it marks the config it writes, and never overwrites one of cargo's home it did not write: a developer's own)
+    assert "printf '# voc-deps\\n" in argv[2]
+    assert '! grep -qs \'# voc-deps\' "$f"; then' in argv[2]
     online = _argv(files)['rust.fetch@.']
-    assert online[2] == 'rm -f "${CARGO_HOME:-$HOME/.cargo}/config.toml" && exec "$@"'
+    assert online[2] == ONLINE_FETCH
     assert online[-1] == '--locked'
+    assert _argv({'Cargo.toml': '', 'src/lib.rs': ''})['rust.fetch@.'][2] == ONLINE_FETCH
 
 
 def test_the_python_packs_node_tools_install_offline_from_the_lock_files_entry() -> None:

@@ -128,7 +128,7 @@ class TestPlanning:
         assert argv['py.install'] == ('python3', '-I', '-m', 'pip', 'install', '--isolated', '--quiet',
                                       '--only-binary=:all:', '--index-url', 'https://pypi.org/simple',
                                       '-r', 'requirements-dev.txt')
-        assert argv['rust.fetch'] == ('sh', '-c', 'rm -f "${CARGO_HOME:-$HOME/.cargo}/config.toml" && exec "$@"', 'sh',
+        assert argv['rust.fetch'] == ('sh', '-c', 'f="${CARGO_HOME:-$HOME/.cargo}/config.toml"; if grep -qs \'# voc-deps\' "$f"; then rm -f "$f"; fi; exec "$@"', 'sh',
                                       'cargo', '--config', "build.rustc-wrapper=''", '--config',
                                       "build.rustc-workspace-wrapper=''", 'fetch', '--locked')
         assert all('--offline' in argv[step] for step in ('rust.clippy', 'rust.test'))
