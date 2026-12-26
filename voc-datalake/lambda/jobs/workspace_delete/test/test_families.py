@@ -545,6 +545,10 @@ def test_the_agents_sweep_reaches_the_deleted_workspaces_agents_only(world):
             kept.append(agents_store.agent_key(agent['agent_id'], workspace=scope))
     world.agents.put_item(Item={'pk': agent_registry_pk(SCOPE), 'sk': 'PLAN#pl_0123456789ab'})
     world.agents.put_item(Item={'pk': agent_registry_pk(SCOPE), 'sk': 'AGENT#ag_x'})
+    # (8.00.00) the seed markers, the engineering one as the move into default copies it: no partition, gone with
+    # the registry
+    for marker in ('SEED#autonomous-product', 'SEED#bug-fixer'):
+        world.agents.put_item(Item={'pk': agent_registry_pk(SCOPE), 'sk': marker, 'state': 'done'})
     ours = agents_on.registry_key(WS)
     assert 'Item' in world.agents.get_item(Key=ours)
     assert 'Item' in world.agents.get_item(Key=agents_on.registry_key(OTHER))
