@@ -6,7 +6,8 @@ broken queue never fails the run. A mutation run found everything inside the
 module unobserved by those three end-to-end checks:
 
 * the message itself — the exact ``kind`` / ``ref`` / ``text`` / ``agent_id``
-  keys and nothing else, the queue URL read from exactly
+  keys and nothing else (and, for a run in a workspace, its ``workspace_id``
+  last), the queue URL read from exactly
   ``MEMORY_EXTRACT_QUEUE_URL``, and that ``needs_human`` is a memory source
   while ``cancelled`` / ``failed`` / ``running`` are not;
 * the three silent refusals — an unset queue URL or an empty agent id returns
@@ -30,8 +31,10 @@ from unittest.mock import MagicMock, patch
 import pytest
 
 from agents import run_memory, store
+from shared.ws_repo import WorkspaceScope
 
 AGENT_ID = 'ag_1'
+WORKSPACE = WorkspaceScope('ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8')
 RUN_ID = 'ar_000000000001'
 QUEUE_URL = 'https://sqs.us-east-1.amazonaws.com/0/voc-memory-extract'
 HEADER = f'Autonomous agent "Checkout agent" run {RUN_ID} finished: completed.'
@@ -59,6 +62,8 @@ def warning() -> Iterator[MagicMock]:
 def agent_store() -> Iterator[MagicMock]:
     """`store` with one named agent and two events, reachable without DynamoDB."""
     mock = MagicMock()
+    # The deployment's run (``store.bound_scope``: None); a workspace's run sets its scope here.
+    mock.bound_scope.return_value = None
     mock.get_agent.return_value = {'agent_id': AGENT_ID, 'name': 'Checkout agent'}
     mock.list_events.return_value = [
         {'kind': 'node_started', 'summary': 'Reading feedback'},
@@ -142,6 +147,29 @@ class TestTheQueuedMessage:
             'agent_id': AGENT_ID,
         }))
         warning.assert_not_called()
+
+    @pytest.mark.usefixtures('queue_env')
+    def test_a_workspace_run_names_its_workspace_after_every_other_field(self, sqs, agent_store):
+        """G1 (D8): a run bound to a workspace is learned there, so its message names the workspace; before, it
+        named none and the run's lessons became the deployment's company memory."""
+        agent_store.bound_scope.return_value = WORKSPACE
+
+        assert run_memory.enqueue_finished_run(AGENT_ID, RUN_ID, 'completed') is True
+
+        sqs.send_message.assert_called_once_with(QueueUrl=QUEUE_URL, MessageBody=json.dumps({
+            'kind': 'agent_run',
+            'ref': RUN_ID,
+            'text': f'{HEADER}\n[node_started] Reading feedback\n[node_finished] Wrote the PRD',
+            'agent_id': AGENT_ID,
+            'workspace_id': WORKSPACE.ws,
+        }))
+
+    @pytest.mark.usefixtures('queue_env')
+    def test_a_deployment_run_names_no_workspace(self, sqs):
+
+        run_memory.enqueue_finished_run(AGENT_ID, RUN_ID, 'completed')
+
+        assert 'workspace_id' not in json.loads(sqs.send_message.call_args.kwargs['MessageBody'])
 
     @pytest.mark.usefixtures('queue_env')
     def test_the_agent_name_comes_from_the_store_row(self, sqs, agent_store):

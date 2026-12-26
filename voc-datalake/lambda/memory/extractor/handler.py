@@ -12,9 +12,9 @@ Message kinds (JSON body):
 * ``{"kind": "session", "session_id", "owner_sub", "workspace_id"?}`` — from the
   scanner: an assistant session in ``voc-conversations`` idle > 30 min with
   messages past its cursor. Only the new messages are read.
-* ``{"kind": "project_chat" | "agent_run", "ref", "text", "owner_sub"?, "agent_id"?}``
-  — forwarded by the scanner from direct enqueues; one that names a workspace is
-  dropped (they carry none yet).
+* ``{"kind": "project_chat" | "agent_run", "ref", "text", "owner_sub"?, "agent_id"?, "workspace_id"?}``
+  — an agent run queued by the conductor (agents/run_memory.py, naming the run's
+  workspace when it has one), or forwarded by the scanner from direct enqueues.
 * ``{"kind": "import", "import_id", "chunk", "notify"?, "workspace_id"?}`` — one
   chunk of a pasted page (≤ 200k chars, chunked deterministically); the next
   chunk is re-enqueued, so no single invocation carries a whole page.
@@ -388,20 +388,31 @@ def _workspaces_table() -> Any:
     return table
 
 
-
 # ── Project chats + agent runs ───────────────────────────────────────────────
+def _learns_in_workspace(workspace: WorkspaceScope, owner: str | None) -> bool:
+    """Whether a text source that names ``workspace`` is learned there: only while the workspace is active (being
+    deleted: nothing is written there again), and, for one with an owner, while that owner still writes there (an
+    editor or an admin, as a session's). An agent run names no owner: its run was bound to the workspace."""
+    if not is_active(_workspaces_table(), workspace.ws):
+        logger.info('A workspace text source whose workspace is no longer active; dropped')
+        return False
+    if owner is not None and stored_role(_workspaces_table(), workspace.ws, owner) not in EDITING_ROLES:
+        logger.info('A workspace text source whose owner no longer writes there; not extracted')
+        return False
+    return True
+
+
 def process_text_source(message: Mapping[str, Any], now: datetime, *, workspace: WorkspaceScope | None) -> None:
-    if workspace is not None:
-        # Agent runs and project chats carry no workspace yet: one that names a workspace is never written as the
-        # deployment's knowledge instead.
-        logger.warning('A text-source memory message names a workspace; dropping it until agents run in workspaces')
-        return
+    """An agent run's journal or a project chat, learned in the scope its message names: a workspace's run
+    (agents/run_memory.py) in that workspace's company memory (``WS#{ws}#MEM#company``), never the deployment's."""
     kind = message.get('kind')
     ref, text = message.get('ref'), message.get('text')
     if not (isinstance(ref, str) and ref and isinstance(text, str) and text.strip()):
         logger.warning('Text-source message without ref or text; skipping')
         return
     owner = message.get('owner_sub') if isinstance(message.get('owner_sub'), str) else None
+    if workspace is not None and not _learns_in_workspace(workspace, owner):
+        return
     agent_id = message.get('agent_id') if isinstance(message.get('agent_id'), str) else None
     is_agent = kind == KIND_AGENT_RUN
     supporter_subject = owner or (f'agent:{agent_id}' if agent_id else f'{kind}:{ref}')
@@ -413,7 +424,7 @@ def process_text_source(message: Mapping[str, Any], now: datetime, *, workspace:
         # An agent run produces company knowledge; its owner's personal memory is not its to write.
         allow_personal=not is_agent and owner is not None,
         restricted=True if owner is None else is_restricted(owner, workspace=workspace),
-        workspace=workspace,  # always None here: a workspace was refused above
+        workspace=workspace,
         cited=tuple(cited_ids(text)),
     ), now)
 

@@ -178,8 +178,10 @@ deleted: `lambda/shared/workspace.py` `is_active`, read strongly consistent), no
 chunks stop there. It learns from a session only while its owner still writes there (an editor or an admin,
 `stored_role`): a removed member's and a viewer's (who adds no memories there through the API either) sessions give
 nothing, and their cursor is advanced so they are not queued again. A page imported inside a workspace is kept,
-queued and extracted there, each chunk's message naming the workspace. Agent runs and project
-chats carry no workspace yet: a message of theirs that names one is dropped. Inside a workspace the extractor tags
+queued and extracted there, each chunk's message naming the workspace. A finished agent run in a workspace is
+queued naming it (the run's bound scope, `lambda/agents/run_memory.py`) and its lessons are written in that
+workspace's company memory (`WS#{ws}#MEM#company`), never the deployment's, while the workspace is active; a project
+chat that names a workspace is learned there only while its owner still writes there, as a session. Inside a workspace the extractor tags
 memories with that workspace's own categories (`categories_config(workspace=…)` in the extractor), as the API does
 there; outside one, with the deployment's. While the workspace migration's freeze is set, or once the deployment has
 moved, the scanner and the retention sweep leave the deployment's memories and still handle every workspace's

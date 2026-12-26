@@ -15,6 +15,7 @@ from shared.ws_repo import WorkspaceScope
 NOW = datetime(2026, 11, 13, 12, 0, tzinfo=UTC)
 OWNER = 'sub-owner'
 A = WorkspaceScope('ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8')
+B = WorkspaceScope('ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D9')
 MESSAGES = [
     {'role': 'user', 'content': 'Our customer demonstrated they abandon checkout when shipping is shown late'},
     {'role': 'assistant', 'content': 'Noted.'},
@@ -173,12 +174,44 @@ def test_a_message_naming_no_valid_workspace_is_dropped(world, worker_context, n
     assert _pks(world) == set()
 
 
-def test_an_agent_run_naming_a_workspace_is_dropped_until_agents_run_there(world, worker_context):
+def _run_a_text_source(world, worker_context, workspace: WorkspaceScope, **extra) -> int:
+    """Extract an agent run's journal (agents/run_memory.py's message; ``extra`` overrides a field, e.g. a project
+    chat's ``kind`` and ``owner_sub``) by a message naming ``workspace``; how many times the model was asked."""
     world.converse.return_value = REPLY
-    message = {'kind': 'agent_run', 'ref': 'ar_1', 'text': 'Customers abandon checkout', 'owner_sub': OWNER,
-               'workspace_id': A.ws}
-    extractor.lambda_handler(_sqs_event(message), worker_context)
-    assert world.converse.call_count == 0
+    message = {'kind': 'agent_run', 'ref': 'ar_1', 'text': 'Customers abandon checkout when shipping is shown late',
+               'agent_id': 'ag_1', 'workspace_id': workspace.ws, **extra}
+    assert extractor.lambda_handler(_sqs_event(message), worker_context) == {'batchItemFailures': []}
+    return world.converse.call_count
+
+
+def test_a_workspace_agent_run_is_learned_in_its_own_workspace_only(world, workspaces, worker_context):
+    """G1 (D8): two active workspaces, a run of A's: its lessons are A's company memory, never the deployment's
+    (``MEM#company``) nor B's. Before, a run naming a workspace was dropped, and the conductor named none, so a
+    workspace run's lessons were written as the deployment's."""
+    workspaces.put_item(Item={'pk': f'WS#{B.ws}', 'sk': 'META', 'status': 'active', 'name': 'Beta'})
+    assert _run_a_text_source(world, worker_context, A) == 1
+    pks = _pks(world)
+    assert f'{A.prefix}{store.COMPANY_PK}' in pks
+    assert store.COMPANY_PK not in pks
+    assert not any(pk.startswith(B.prefix) for pk in pks)
+    assert world.memories() == []
+
+
+def test_an_agent_run_in_a_workspace_being_deleted_writes_nothing(world, workspaces, worker_context):
+    workspaces.put_item(Item={'pk': f'WS#{A.ws}', 'sk': 'META', 'status': 'deleting'})
+    assert _run_a_text_source(world, worker_context, A) == 0
+    assert _pks(world) == set()
+
+
+@pytest.mark.parametrize('change', ['viewer', 'removed'])
+def test_a_workspace_project_chat_of_an_owner_who_no_longer_writes_there_is_not_learned(world, workspaces,
+                                                                                         worker_context, change):
+    member = {'pk': f'WS#{A.ws}', 'sk': f'MEMBER#{OWNER}'}
+    if change == 'viewer':
+        workspaces.put_item(Item={**member, 'role': 'viewer'})
+    else:
+        workspaces.delete_item(Key=member)
+    assert _run_a_text_source(world, worker_context, A, kind='project_chat', owner_sub=OWNER) == 0
     assert _pks(world) == set()
 
 
