@@ -90,7 +90,8 @@ def test_each_allowlisted_model_has_its_list_price():
 def test_tokens_cost_their_models_price_per_million_rounded_up_never_below_what_was_used():
     prices = caps.TokenPrices()
     assert caps.token_usd(prices, SONNET, 1_000_000, 100_000) == Decimal('3.000000000000')
-    assert caps.token_usd(prices, HAIKU, 1, 0) == Decimal('0.000000100000')
+    # (8.00.00) Haiku 5.5's every call at its long-context input figure, $0.50 (its Price List rows name no threshold)
+    assert caps.token_usd(prices, HAIKU, 1, 0) == Decimal('0.000000500000')
     # One token of a model priced at a fraction of a cent rounds up at the 12th digit, never to 0.
     tiny = caps.TokenPrices({'m': caps.TokenPrice(Decimal('0.000001'), Decimal(0))})
     assert caps.token_usd(tiny, 'm', 1, 0) == Decimal('1E-12')
@@ -176,6 +177,65 @@ def test_a_deployment_overrides_a_models_price_and_adds_one():
     assert prices.of(SONNET) == caps.TokenPrice(Decimal(3), Decimal(15))
     assert prices.of('us.example.model-1') == caps.TokenPrice(Decimal('0.5'), Decimal('1.25'), Decimal('0.05'))
     assert prices.of(HAIKU) == caps.DEFAULT_TOKEN_PRICES[HAIKU]   # (the others keep their defaults)
+
+
+# ── long context, priced by call (8.00.00) ───────────────────────────────────────────────────────────────────────
+#: Haiku 5.5's long-context figures as the Price List read of 2026-12-26 gave them (``*_long_ctx_global_standard``).
+HAIKU_LONG = caps.TokenPrice(Decimal('0.5'), Decimal('2.5'), Decimal('0.05'), Decimal('0.625'))
+SHORT = caps.TokenPrice(Decimal(1), Decimal(5), Decimal('0.1'), Decimal('1.25'))
+LONG = caps.TokenPrice(Decimal(2), Decimal(10), Decimal('0.2'), Decimal('2.5'))
+
+
+def _tiered(from_tokens: int | None) -> caps.TokenPrices:
+    return caps.TokenPrices({'m': SHORT}, {'m': caps.LongContextPrice(from_tokens, LONG)})
+
+
+def test_a_call_under_the_threshold_costs_the_standard_figures_and_one_at_or_past_it_the_long_context_ones():
+    prices = _tiered(1000)
+    assert prices.for_call('m', 999) == SHORT
+    assert (prices.for_call('m', 1000), prices.for_call('m', 50_000)) == (LONG, LONG)
+    assert caps.token_usd(prices, 'm', 999, 1000) == Decimal('0.005999')      # 999 x $1 + 1,000 x $5 a million
+    assert caps.token_usd(prices, 'm', 1000, 1000) == Decimal('0.012')        # 1,000 x $2 + 1,000 x $10 a million
+    # (the threshold is the same rule as the cost estimate's)
+    from shared.model_prices import past_threshold
+    assert [past_threshold(1000, n) for n in (999, 1000)] == [False, True]
+
+
+def test_a_tier_whose_threshold_aws_does_not_name_prices_every_call_long_an_upper_bound():
+    assert _tiered(None).for_call('m', 1) == LONG
+    assert caps.model_prices(None).for_call(HAIKU, 1) == HAIKU_LONG
+    assert caps.token_usd(caps.TokenPrices(), HAIKU, 1_000_000, 1_000_000) == Decimal('3.000000000000')
+
+
+def test_the_caps_long_context_tiers_are_the_price_lists_from_the_one_table():
+    from shared.model_prices import PRICE_LIST
+
+    assert set(caps.DEFAULT_LONG_CONTEXT) == set(PRICE_LIST.long_context) == {HAIKU}
+    for model, tier in PRICE_LIST.long_context.items():
+        listed = tier.prices['default']
+        assert caps.DEFAULT_LONG_CONTEXT[model] == caps.LongContextPrice(
+            tier.from_tokens, caps.TokenPrice(listed.input, listed.output, listed.cache_read, listed.cache_write))
+    assert caps.DEFAULT_LONG_CONTEXT[HAIKU] == caps.LongContextPrice(None, HAIKU_LONG)
+
+
+def test_the_dearest_fallback_includes_the_long_context_figures():
+    tiered = caps.TokenPrices({'m': SHORT, 'n': caps.TokenPrice(Decimal('1.5'), Decimal(1))},
+                              {'m': caps.LongContextPrice(1000, LONG)})
+    assert tiered.dearest() == LONG
+    assert tiered.of('unknown') == tiered.for_call('unknown', 1) == LONG
+    # (a tier of a model the deployment does not price adds nothing: that model is priced at the dearest already)
+    assert caps.TokenPrices({'n': SHORT}, {'m': caps.LongContextPrice(None, LONG)}).dearest() == SHORT
+    # Today Haiku 5.5's long-context figures are below another model's on every part: the fallback is unchanged.
+    assert caps.TokenPrices().dearest() == caps.TokenPrice(Decimal(8), Decimal(40), Decimal('0.5'), Decimal(10))
+
+
+def test_a_deployments_row_never_makes_a_long_call_cheaper_than_a_short_one():
+    raised = caps.model_prices('{"global.anthropic.claude-haiku-5-5": {"input": "0.8", "output": "2"}}')
+    assert raised.of(HAIKU) == caps.TokenPrice(Decimal('0.8'), Decimal(2))
+    assert raised.for_call(HAIKU, 1) == caps.TokenPrice(Decimal('0.8'), Decimal('2.5'), Decimal('0.05'),
+                                                        Decimal('0.625'))
+    # With no price at all, nothing is priced, long context or not.
+    assert caps.token_usd(caps.NO_TOKEN_PRICES, HAIKU, 10**6, 10**6) == 0
 
 
 @pytest.mark.parametrize('raw', [

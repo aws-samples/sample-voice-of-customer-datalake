@@ -29,11 +29,12 @@ from jobs.cost_rollup.handler import (
     days_to_roll_up,
     groups_of_day,
     handle_event,
+    past_threshold_filter,
     query_day,
 )
 from shared import usage_meter
 from shared.exceptions import ConfigurationError
-from shared.model_prices import PRICE_LIST, PriceList, TokenPrices
+from shared.model_prices import PRICE_LIST, LongContext, PriceList, TokenPrices
 from shared.system_log_sources import SOURCE_LAMBDA, LogTarget
 from shared.system_logs import ROW_LIMIT
 from shared.test.moto_tables import create_pk_sk_table
@@ -535,3 +536,62 @@ def test_an_imported_model_s_line_is_an_estimate_so_its_row_is_not_complete(monk
     assert total['complete'] is False
     assert {line['model_id']: line['complete'] for line in total['by_model']} == {
         imported: False, 'amazon.nova-pro-v1:0': True}
+
+
+# ── long context, priced by call (8.00.00) ───────────────────────────────────────────────────────────────────────
+TIERED = 'global.example.tiered-model'
+
+
+def _tiered_list(from_tokens: int | None, model: str = TIERED) -> PriceList:
+    """``model`` at $1 in / $5 out a million, $2 / $10 from ``from_tokens`` input (cache tokens at 0 here)."""
+    return PriceList(as_of='2026-01-01', source_url='https://example.com/prices', basis='fictional',
+                     prices={model: {'default': TokenPrices(Decimal(1), Decimal(5), Decimal(0), Decimal(0))}},
+                     long_context={model: LongContext(from_tokens, {'default': TokenPrices(
+                         Decimal(2), Decimal(10), Decimal(0), Decimal(0))})})
+
+
+def _split_answer(whole: list[list[dict[str, str]]], past: list[list[dict[str, str]]]) -> Answer:
+    """Every call for the day's query, only ``past`` for its read of the calls past a threshold."""
+    return lambda query: ('Complete', past if 'model_id = "' in query['queryString'] else whole)
+
+
+def test_no_second_read_runs_while_no_models_threshold_is_known_and_haiku_5_5_is_priced_long():
+    assert past_threshold_filter(PRICE_LIST) == ''
+    assert past_threshold_filter(_tiered_list(None)) == ''
+    counts = {'calls': 2, 'input_tokens': 1_000_000, 'output_tokens': 1_000_000, 'cache_read_tokens': 0,
+              'cache_write_tokens': 0}
+    part = handler.priced({('global.anthropic.claude-haiku-5-5', 'default'): counts}, PRICE_LIST)
+    # (its long-context figures, $0.50 in and $2.50 out a million: its Price List rows name no threshold)
+    assert (part['estimated_usd'], part['complete']) == (Decimal('3'), True)
+
+
+def test_the_second_read_keeps_each_line_past_its_models_threshold():
+    clause = past_threshold_filter(_tiered_list(200_000))
+    assert clause == ('(model_id = "global.example.tiered-model" and '
+                      '(input_tokens + cache_read_tokens + cache_write_tokens) >= 200000)')
+    query = day_query(0, 1, clause)
+    assert f'and ispresent(operation) and ({clause}) | stats count(*) as calls' in query
+    with pytest.raises(ConfigurationError, match='cannot go into a log query'):
+        past_threshold_filter(_tiered_list(1, model='m" or 1 = 1'))
+
+
+def test_a_days_calls_under_and_past_the_threshold_are_priced_each_at_its_figures(world):
+    whole = [usage(ACME, model=TIERED, calls=3, input_tokens=3000, output_tokens=300)]
+    past = [usage(ACME, model=TIERED, calls=1, input_tokens=2000, output_tokens=100)]
+    logs = Logs(GROUPS, _split_answer(whole, past))
+    handle_event({'days': [YESTERDAY]}, world.rollup(logs, price_list=_tiered_list(1000)))
+    [row] = world.rows(f'WS#{ACME}#COST')
+    # under: 1,000 in at $1 and 200 out at $5; past: 2,000 in at $2 and 100 out at $10, a million
+    assert row['estimated_usd'] == Decimal('0.007')
+    assert [(entry['model_id'], entry['calls'], entry['estimated_usd']) for entry in row['by_model']] == [
+        (TIERED, 3, Decimal('0.007'))]
+    assert sum('model_id = "' in query['queryString'] for query in logs.started) == 1
+
+
+def test_the_two_reads_disagreeing_write_nothing_of_the_day(world):
+    whole = [usage(ACME, model=TIERED, calls=1, input_tokens=1000)]
+    past = [usage(ACME, model=TIERED, calls=2, input_tokens=4000)]
+    logs = Logs(GROUPS, _split_answer(whole, past))
+    with pytest.raises(RollupIncomplete):
+        handle_event({'days': [YESTERDAY]}, world.rollup(logs, price_list=_tiered_list(1000)))
+    assert world.rows(f'WS#{ACME}#COST') == []

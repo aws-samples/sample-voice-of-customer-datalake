@@ -35,7 +35,7 @@ from types import MappingProxyType
 from typing import Any, Final
 
 from engineering.runtime.interface import MICRO_PER_CREDIT, SESSION_LIFE_SECONDS, RuntimeRefused
-from shared.model_prices import PRICE_LIST, STANDARD_TIER
+from shared.model_prices import PRICE_LIST, STANDARD_TIER, past_threshold
 
 _LOG: Final = logging.getLogger(__name__)
 MINUTE: Final = 60
@@ -171,6 +171,10 @@ class TokenPrice:
     cache_write: Decimal = Decimal(0)
 
 
+#: ``TokenPrice``'s parts, in its order.
+_FIELDS: Final = ('input', 'output', 'cache_read', 'cache_write')
+
+
 def _listed_prices() -> Mapping[str, TokenPrice]:
     """(8.00.00) Every model the cost estimate's price list prices (shared/model_prices.py ``PRICE_LIST``), at its
     standard tier's figures: the caps' defaults, built from the one table, never copied."""
@@ -199,39 +203,90 @@ DEFAULT_TOKEN_PRICES: Final[Mapping[str, TokenPrice]] = _listed_prices()
 
 
 @dataclass(frozen=True)
+class LongContextPrice:
+    """(8.00.00) A model's long-context tier (shared/model_prices.py ``LongContext``): a call whose input is at least
+    ``from_tokens`` (None: AWS's data names no threshold, so every call) costs ``price``."""
+
+    from_tokens: int | None
+    price: TokenPrice
+
+
+def _listed_long_context() -> Mapping[str, LongContextPrice]:
+    """(8.00.00) The price list's long-context tiers on its standard tier, from the same table as the defaults."""
+    listed: dict[str, LongContextPrice] = {}
+    for model, tier in PRICE_LIST.long_context.items():
+        long = tier.prices.get(STANDARD_TIER)
+        if long is not None:
+            listed[model] = LongContextPrice(tier.from_tokens,
+                                             TokenPrice(long.input, long.output, long.cache_read, long.cache_write))
+    return MappingProxyType(listed)
+
+
+#: (8.00.00) The long-context tiers the caps price by call (``TokenPrices.for_call``): today Haiku 5.5's alone, with
+#: no threshold in AWS's data, so every Haiku 5.5 call at its long-context figures (shared/model_prices.py, "LONG
+#: CONTEXT").
+DEFAULT_LONG_CONTEXT: Final[Mapping[str, LongContextPrice]] = _listed_long_context()
+
+
+def _dearer(first: TokenPrice, second: TokenPrice) -> TokenPrice:
+    """Each part the higher of the two."""
+    return TokenPrice(*(max(getattr(first, part), getattr(second, part))
+                        for part in _FIELDS))
+
+
+@dataclass(frozen=True)
 class TokenPrices:
     """The deployment's price per model (``ENGINEERING_MODEL_PRICES`` over ``DEFAULT_TOKEN_PRICES``). A model it has no
     price for (one a harness reports by another name, an ``eu.`` profile's id, a new id) is priced at the dearest
     figure of each part among the listed models (``dearest``: input, output, cache read and cache write each its own
-    highest, whichever model has it): an upper bound, never below any listed model's figure, so a run's cost cap and
-    its flow's budget still bound what it spends. With no price at all (``NO_TOKEN_PRICES``), tokens are counted and
-    never priced."""
+    highest, whichever model has it, its long-context figures included): an upper bound, never below any listed
+    model's figure, so a run's cost cap and its flow's budget still bound what it spends. With no price at all
+    (``NO_TOKEN_PRICES``), tokens are counted and never priced.
+
+    (8.00.00) ``long_context``: a listed model's long-context tier, applied by call (``for_call``)."""
 
     prices: Mapping[str, TokenPrice] = field(default_factory=lambda: dict(DEFAULT_TOKEN_PRICES))
+    long_context: Mapping[str, LongContextPrice] = field(default_factory=lambda: dict(DEFAULT_LONG_CONTEXT))
 
     def of(self, model: str) -> TokenPrice:
-        """``model``'s price, else the dearest of each part listed (``dearest``)."""
+        """``model``'s standard price, else the dearest of each part listed (``dearest``)."""
         return self.prices.get(model) or self.dearest()
 
+    def for_call(self, model: str, tokens_in: int) -> TokenPrice:
+        """(8.00.00) The price of a call of ``model`` with ``tokens_in`` input tokens (the engineering harness sends no
+        cache point, so that is all its context held): past its tier's threshold (shared/model_prices.py
+        ``past_threshold``, the cost estimate's rule; always, while AWS's data names none) its long-context figures,
+        each at least the model's own (a ``-c engineeringModelPrices`` row above them never makes a long call cheaper
+        than a short one), else ``of``. Given the sum of several calls (a session's tokens since its last write) the
+        same rule is an upper bound, never below: a sum under the threshold means every call was."""
+        own = self.prices.get(model)
+        tier = self.long_context.get(model)
+        if own is None or tier is None or not past_threshold(tier.from_tokens, tokens_in):
+            return self.of(model)
+        return _dearer(tier.price, own)
+
     def dearest(self) -> TokenPrice:
-        """Each part's highest price among the listed models, part by part (the input of one model and the cache read
-        of another may be the highest; nothing listed: nothing priced)."""
-        listed = list(self.prices.values())
+        """Each part's highest price among the listed models, part by part, (8.00.00) their long-context figures
+        included (the input of one model and the cache read of another may be the highest; nothing listed: nothing
+        priced)."""
+        listed = [*self.prices.values(),
+                  *(tier.price for model, tier in self.long_context.items() if model in self.prices)]
         return TokenPrice(*(max((getattr(price, part) for price in listed), default=Decimal(0))
-                            for part in ('input', 'output', 'cache_read', 'cache_write')))
+                            for part in _FIELDS))
 
 
 #: Tokens counted and never priced (the session store's default, the tests').
-NO_TOKEN_PRICES: Final = TokenPrices(prices={})
+NO_TOKEN_PRICES: Final = TokenPrices(prices={}, long_context={})
 
 
 def token_usd(prices: TokenPrices, model: str, tokens_in: int, tokens_out: int) -> Decimal:
-    """What ``tokens_in`` input and ``tokens_out`` output tokens of ``model`` cost at ``prices`` (``TokenPrices.of``),
-    in USD, rounded up to the 12th digit (a sum DynamoDB stores exactly, never below what was used; a plain 0, never
-    0E-12). Pure: the session store prices each write's tokens with it, and the learning step its own model call."""
+    """What ``tokens_in`` input and ``tokens_out`` output tokens of ``model`` cost at ``prices`` (``TokenPrices.for_call``:
+    one call's tokens by its tier, several calls' sum by the same rule, an upper bound), in USD, rounded up to the 12th
+    digit (a sum DynamoDB stores exactly, never below what was used; a plain 0, never 0E-12). Pure: the session store
+    prices each write's tokens with it, and the learning step its own model call."""
     if min(tokens_in, tokens_out) < 0:
         raise ValueError('a token count is never below zero')
-    price = prices.of(model)
+    price = prices.for_call(model, tokens_in)
     usd = (Decimal(tokens_in) * price.input + Decimal(tokens_out) * price.output) / TOKENS_PER_MILLION
     return usd.quantize(USD_STEP, rounding=ROUND_CEILING) or Decimal(0)
 
@@ -315,7 +370,7 @@ def price_read(raw: str | None) -> PriceRead | None:
 
 
 #: The ``TokenPrice`` field of each of ``TOKEN_PRICE_PARTS``.
-_PRICE_FIELDS: Final = dict(zip(TOKEN_PRICE_PARTS, ('input', 'output', 'cache_read', 'cache_write'), strict=True))
+_PRICE_FIELDS: Final = dict(zip(TOKEN_PRICE_PARTS, _FIELDS, strict=True))
 
 
 def raised_by(default: TokenPrice, parts: Mapping[str, Decimal]) -> TokenPrice:

@@ -4,7 +4,16 @@ from decimal import Decimal
 import pytest
 
 from shared.model_config import ALLOWED_MODELS
-from shared.model_prices import PRICE_LIST, STANDARD_TIER, PriceList, TokenPrices, estimated_usd
+from shared.model_prices import (
+    PRICE_LIST,
+    STANDARD_TIER,
+    LongContext,
+    PriceList,
+    TokenPrices,
+    call_input_tokens,
+    estimated_usd,
+    past_threshold,
+)
 
 UNPRICED = PRICE_LIST.unpriced
 FICTIONAL = 'global.example.fictional-model'
@@ -174,3 +183,66 @@ class TestImageAndServicePrices:
         counts = {'calls': 1, 'input_tokens': 1}
         assert [estimated_usd(m, 'default', counts, LIST) for m in ('stability.sd3-5-large-v1:0', 'aws.comprehend')] == [
             None, None]
+
+
+HAIKU_55 = 'global.anthropic.claude-haiku-5-5'
+TIERED = 'global.example.tiered-model'
+
+
+def _tiered_list(from_tokens: int | None) -> PriceList:
+    """A fictional model priced $1 / $5 / $0.1 / $1.25 a million, $2 / $10 / $0.2 / $2.5 from ``from_tokens`` input."""
+    return PriceList(
+        as_of='2026-01-01', source_url='https://example.com/prices', basis='a fictional basis',
+        prices={TIERED: {'default': TokenPrices(Decimal(1), Decimal(5), Decimal('0.1'), Decimal('1.25'))}},
+        long_context={TIERED: LongContext(from_tokens, {'default': TokenPrices(Decimal(2), Decimal(10), Decimal('0.2'),
+                                                                               Decimal('2.5'))})})
+
+
+class TestLongContext:
+    """(8.00.00) A model with a long-context tier is priced by call: at its long figures once a call's input (input,
+    cache read and cache write tokens) reaches the tier's threshold; every call when AWS's data names none."""
+
+    def test_haiku_5_5_alone_has_a_long_context_tier_as_the_price_list_read_gave_it_with_no_threshold(self):
+        # (the 2026-12-26 answers: of the nine Claude models only Haiku 5.5 has *_long_ctx_* rows, none a context size)
+        assert set(PRICE_LIST.long_context) == {HAIKU_55}
+        tier = PRICE_LIST.long_context[HAIKU_55]
+        long = tier.prices[STANDARD_TIER]
+        assert tier.from_tokens is None
+        assert (long.input, long.output, long.cache_read, long.cache_write) == tuple(map(Decimal, (
+            '0.5000000000', '2.5000000000', '0.0500000000', '0.6250000000')))
+
+    def test_every_haiku_5_5_call_is_priced_at_its_long_context_figures_an_upper_bound(self):
+        assert estimated_usd(HAIKU_55, 'default', {'input_tokens': 1_000_000, 'output_tokens': 1_000_000}) == Decimal(3)
+        assert estimated_usd(HAIKU_55, 'default', {'input_tokens': 1}) == Decimal('0.0000005')
+        # (no per-line split can make a call "under" a threshold AWS does not name)
+        assert estimated_usd(HAIKU_55, 'default', {'input_tokens': 1}, past={}) == Decimal('0.0000005')
+
+    def test_a_call_under_the_threshold_costs_the_standard_figures_and_one_at_or_past_it_the_long_ones(self):
+        tiered = _tiered_list(1000)
+        assert estimated_usd(TIERED, 'default', {'input_tokens': 999}, tiered) == Decimal('0.000999')
+        assert estimated_usd(TIERED, 'default', {'input_tokens': 1000}, tiered) == Decimal('0.002')
+        assert [past_threshold(1000, n) for n in (999, 1000)] == [False, True]
+        assert past_threshold(None, 0) is True
+
+    def test_the_cache_tokens_count_toward_a_calls_input(self):
+        tiered = _tiered_list(1000)
+        call = {'input_tokens': 400, 'cache_read_tokens': 500, 'cache_write_tokens': 100}
+        assert call_input_tokens(call) == 1000
+        assert estimated_usd(TIERED, 'default', call, tiered) == Decimal('0.0008') + Decimal('0.0001') + \
+            Decimal('0.00025')
+
+    def test_the_rollups_split_prices_each_part_at_its_own_figures(self):
+        tiered = _tiered_list(1000)
+        day = {'calls': 3, 'input_tokens': 3000, 'output_tokens': 300}
+        past = {'calls': 1, 'input_tokens': 2000, 'output_tokens': 100}
+        # under: 1,000 in at $1 and 200 out at $5; past: 2,000 in at $2 and 100 out at $10, a million
+        assert estimated_usd(TIERED, 'default', day, tiered, past=past) == Decimal('0.002') + Decimal('0.005')
+        assert estimated_usd(TIERED, 'default', day, tiered, past={}) == Decimal('0.0045')
+        # Not split (``past`` None), the day's sum is past the threshold: an upper bound, the long figures.
+        assert estimated_usd(TIERED, 'default', day, tiered) == Decimal('0.009')
+        with pytest.raises(ValueError, match='count more'):
+            estimated_usd(TIERED, 'default', past, tiered, past=day)
+
+    def test_a_tier_whose_long_figures_were_not_read_has_no_price(self):
+        assert estimated_usd(TIERED, 'flex', {'input_tokens': 1}, _tiered_list(None)) is None
+        assert estimated_usd(HAIKU_55, 'flex', {'input_tokens': 1}) is None

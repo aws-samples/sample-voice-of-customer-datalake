@@ -21,6 +21,20 @@ ship shared/, its images never import caps), so every model priced here is price
 caps have no price for (an ``eu.`` id, a new id) is priced there at the dearest figure of each part among them, an
 upper bound; here it stays unpriced.
 
+LONG CONTEXT (8.00.00). A model whose Price List rows include a long-context tier is priced by call: a call whose
+input (``call_input_tokens``: its input, cache read and cache write tokens, everything the model's context held) is
+at least the tier's ``from_tokens`` costs the tier's figures (``long_context``), any other call the standard ones
+(``past_threshold`` is the one rule; the engineering caps apply it too, engineering/runtime/caps.py
+``TokenPrices.for_call``). Of the nine Claude models read on 2026-12-26 only Haiku 5.5 has such rows (usage types
+``*_long_ctx_global_standard``: input 0.50, output 2.50, cache read 0.05, cache write 0.625 USD per million tokens,
+five times its standard figures). The Price List names no threshold for them: the service's attributes
+(``describe-services``: termType, productFamily, location, locationType, usagetype, feature, inferenceType, model,
+provider, regionCode, servicename) hold no context size, its rows say only "Long Context" (in the usage type and the
+description), and its usage types (``get-attribute-values usagetype``, read 2026-12-26) name none either. So
+Haiku 5.5's ``from_tokens`` is None: every Haiku 5.5 call is priced at its long-context figures, an upper bound
+(a call below the threshold AWS bills costs a fifth of that), until a threshold is read from AWS's own data. A
+figure or threshold is never taken from anywhere else.
+
 Since 8.00.00 three more kinds of usage line are priced (shared/usage_meter.py), from the same API on 2026-12-26:
 
 - an image (``image_prices``, USD per image: the line's ``calls``, one image each): the persona avatars' and the image
@@ -78,10 +92,21 @@ class TokenPrices:
 
 
 @dataclass(frozen=True)
+class LongContext:
+    """(8.00.00) A model's long-context tier: a call whose input (``call_input_tokens``) is at least ``from_tokens``
+    is priced at ``prices`` (by service tier, as ``PriceList.prices``); ``from_tokens`` None: AWS's data names no
+    threshold, so every call is (an upper bound: the module docstring)."""
+
+    from_tokens: int | None
+    prices: Mapping[str, TokenPrices]
+
+
+@dataclass(frozen=True)
 class PriceList:
     """The prices read from ``source_url`` on ``as_of``, on ``basis``; ``unpriced``: model id to why it has none.
     (8.00.00) ``image_prices``: an image model's USD per image (one a call); ``service_prices``: a metered service's USD
-    per unit it bills by (shared/usage_meter.py ``billed_quantity``, the line's ``input_tokens``). Neither has tiers."""
+    per unit it bills by (shared/usage_meter.py ``billed_quantity``, the line's ``input_tokens``). Neither has tiers.
+    (8.00.00) ``long_context``: the models with a long-context tier, each beside its standard prices in ``prices``."""
 
     as_of: str
     source_url: str
@@ -90,6 +115,7 @@ class PriceList:
     unpriced: Mapping[str, str] = field(default_factory=dict)
     image_prices: Mapping[str, Decimal] = field(default_factory=dict)
     service_prices: Mapping[str, Decimal] = field(default_factory=dict)
+    long_context: Mapping[str, LongContext] = field(default_factory=dict)
 
 
 #: Read on 2026-11-16 from the AWS Price List API (pricing:GetProducts, read only; service code
@@ -135,6 +161,14 @@ _SERVICE_PRICES: Final = {
     'aws.translate': Decimal('0.0000150000'),
     'aws.comprehend': Decimal('0.0001000000'),
 }
+#: (8.00.00) The long-context tiers, USD per million tokens, as the API gives them (read 2026-12-26, us-west-2,
+#: published 2026-12-22T18:22:39Z; the module docstring, "LONG CONTEXT"): Haiku 5.5's ``input_tokens_long_ctx``,
+#: ``output_tokens_long_ctx``, ``cache_read_tokens_long_ctx`` and ``cache_write_tokens_long_ctx`` usage types, each
+#: ``*_global_standard`` (the 5-minute cache write, as every row). The answer names no threshold: ``from_tokens`` None.
+_LONG_CONTEXT_PRICES: Final = {
+    'global.anthropic.claude-haiku-5-5': (None, TokenPrices(Decimal('0.5000000000'), Decimal('2.5000000000'),
+                                                            Decimal('0.0500000000'), Decimal('0.6250000000'))),
+}
 #: The service tier the read figures are for (the ``bedrock_usage`` line's ``default``: no flex tier is sent); the
 #: engineering caps read their defaults from it (engineering/runtime/caps.py).
 STANDARD_TIER: Final = 'default'
@@ -153,7 +187,41 @@ PRICE_LIST: Final = PriceList(
     unpriced=MappingProxyType(dict.fromkeys(sorted(set(ALLOWED_MODEL_IDS) - set(_READ_PRICES)), _NOT_READ)),
     image_prices=MappingProxyType(_IMAGE_PRICES),
     service_prices=MappingProxyType(_SERVICE_PRICES),
+    long_context=MappingProxyType({model_id: LongContext(from_tokens, MappingProxyType({STANDARD_TIER: prices}))
+                                   for model_id, (from_tokens, prices) in _LONG_CONTEXT_PRICES.items()}),
 )
+
+
+#: (8.00.00) The usage line's fields that make up a call's input (``call_input_tokens``; the rollup's per-line read
+#: sums the same: jobs/cost_rollup/handler.py ``past_threshold_filter``).
+INPUT_FIELDS: Final = ('input_tokens', 'cache_read_tokens', 'cache_write_tokens')
+
+
+def call_input_tokens(tokens: Mapping[str, int]) -> int:
+    """The input a call's context held: its input, cache read and cache write tokens (a missing one is 0). Of several
+    calls, their sum."""
+    return sum(int(tokens.get(name, 0)) for name in INPUT_FIELDS)
+
+
+def past_threshold(from_tokens: int | None, input_tokens: int) -> bool:
+    """The long-context rule (8.00.00), the cost estimate's and the engineering caps': a call of ``input_tokens``
+    input is past a tier that starts at ``from_tokens``, and always past one whose threshold AWS's data does not name
+    (None). Given the sum of several calls it is an upper bound, never below: a sum under the threshold means every
+    call was."""
+    return from_tokens is None or input_tokens >= from_tokens
+
+
+def _split(tokens: Mapping[str, int], past: Mapping[str, int]) -> dict[str, int]:
+    """``tokens`` less ``past`` (part of them), field by field; ValueError when ``past`` holds more than ``tokens``."""
+    under = {name: int(tokens.get(name, 0)) - int(past.get(name, 0)) for name in TOKEN_FIELDS}
+    if min(under.values()) < 0:
+        raise ValueError('the calls past a long-context threshold count more than all the calls')
+    return under
+
+
+def _tokens_usd(prices: TokenPrices, tokens: Mapping[str, int]) -> Decimal:
+    return sum((Decimal(tokens.get(name, 0)) * price / TOKENS_PER_UNIT for name, price in prices.per_field().items()),
+               Decimal(0))
 
 
 def custom_prices(model_id: str) -> TokenPrices | None:
@@ -173,11 +241,17 @@ def is_estimate(model_id: str) -> bool:
 
 
 def estimated_usd(model_id: str, service_tier: str, tokens: Mapping[str, int],
-                  price_list: PriceList = PRICE_LIST) -> Decimal | None:
+                  price_list: PriceList = PRICE_LIST, *, past: Mapping[str, int] | None = None) -> Decimal | None:
     """The list-price cost of ``tokens`` (the usage line's token fields and ``calls``; a missing one is 0) of
     ``model_id`` on ``service_tier``, in USD; ``None`` for a model or tier the list has no price for. A custom model is
     priced from the registry (``custom_prices``); (8.00.00) an image model by its calls (``image_prices``) and a
-    metered service by its billed units (``service_prices``), on any tier."""
+    metered service by its billed units (``service_prices``), on any tier.
+
+    (8.00.00) A model with a long-context tier (``long_context``) is priced by ``past_threshold``: ``past``, when
+    given and the tier's threshold is known, is the part of ``tokens`` whose calls were each past it (the daily
+    rollup's per-line read: jobs/cost_rollup/handler.py), priced at the tier's figures and the rest at the standard
+    ones; otherwise ``tokens`` (one call, or the sum of several: then an upper bound) are priced by the rule on their
+    own input. A tier the long-context figures were not read for has no price."""
     if (per_image := price_list.image_prices.get(model_id)) is not None:
         return Decimal(tokens.get('calls', 0)) * per_image
     if (per_unit := price_list.service_prices.get(model_id)) is not None:
@@ -185,5 +259,12 @@ def estimated_usd(model_id: str, service_tier: str, tokens: Mapping[str, int],
     prices = price_list.prices.get(model_id, {}).get(service_tier) or custom_prices(model_id)
     if prices is None:
         return None
-    return sum((Decimal(tokens.get(name, 0)) * price / TOKENS_PER_UNIT for name, price in prices.per_field().items()),
-               Decimal(0))
+    tier = price_list.long_context.get(model_id)
+    if tier is None:
+        return _tokens_usd(prices, tokens)
+    long_prices = tier.prices.get(service_tier)
+    if long_prices is None:
+        return None
+    if past is not None and tier.from_tokens is not None:
+        return _tokens_usd(prices, _split(tokens, past)) + _tokens_usd(long_prices, past)
+    return _tokens_usd(long_prices if past_threshold(tier.from_tokens, call_input_tokens(tokens)) else prices, tokens)

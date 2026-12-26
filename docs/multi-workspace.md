@@ -481,6 +481,16 @@ shows an estimate from list prices, never a bill. No `-c` flag.
   `-c customModels` model is priced from its registry; an imported one is always `complete: false`. To price a model,
   add the ids your deployment sends with their four prices, remove them from `unpriced`, set `as_of` and `basis`,
   redeploy.
+- **Long context** (8.00.00, `long_context`): a model whose Price List rows include a long-context tier is priced by
+  call. A call whose input (its input, cache read and cache write tokens) reaches the tier's threshold costs the tier's
+  figures, any other call the standard ones (`past_threshold`, the one rule; the engineering caps apply the same rule
+  from the same table). Of the nine Claude models read on 2026-12-26 only Haiku 5.5 has such rows: input $0.50,
+  output $2.50, cache read $0.05, cache write $0.625 per million, five times its standard figures. AWS's data names no
+  threshold for them: no Price List attribute holds a context size, and the rows and usage types say only "Long
+  Context". So every Haiku 5.5 call is priced at its long-context figures, an upper bound: a call AWS bills at the
+  standard figures is counted at five times its cost, until a threshold is read from AWS's own data. Once a model's
+  threshold is known, the rollup reads each day a second time, keeping only the lines past their model's threshold,
+  and prices that part at the tier's figures. If the two reads disagree, the day is not written.
 - **The rollup.** `voc-cost-rollup` (`lambda/jobs/cost_rollup/`, `lib/stacks/cost-rollup-worker.ts`) runs at 02:15 UTC
   over yesterday and the day before: Logs Insights over the `voc-*` Lambda log groups (50 per query), `stats` by
   `workspace_id`, `model_id`, `service_tier`. A day is written only if every query completed under the 10,000-row cap;

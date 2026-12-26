@@ -27,11 +27,17 @@ was active, kept until its hard delete sweeps it, and kept for good when the del
 already (8.00.00: one GetItem of that row; until then a day rolled up again during a delete's fence was counted twice). Each model's cost comes from shared/model_prices.py (None while
 unpriced: its tokens are counted, the row is incomplete). The job calls no model.
 
+(8.00.00) A model with a long-context tier is priced by call (shared/model_prices.py, "LONG CONTEXT"): while some
+model's tier names a threshold, each day is read twice, every call and then only the calls past their model's threshold
+(``past_threshold_filter``, line by line), the second part priced at the tier's figures; the two reads disagreeing
+fails the day. A tier with no threshold (Haiku 5.5's today) needs no second read: every call of it is long-context.
+
 Env: ``AGGREGATES_TABLE``, ``WORKSPACES_TABLE``, ``SYSTEM_LOG_GROUP_PATTERN``, ``SYSTEM_EXTRA_LOG_GROUPS``.
 """
 from __future__ import annotations
 
 import os
+import re
 import time
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field
@@ -51,7 +57,7 @@ from shared.exceptions import ConfigurationError
 from shared.invocation_cost import instrumented_handler
 from shared.logging import logger, metrics
 from shared.migration_freeze import deployment_frozen
-from shared.model_prices import PRICE_LIST, PriceList, estimated_usd, is_estimate
+from shared.model_prices import INPUT_FIELDS, PRICE_LIST, PriceList, estimated_usd, is_estimate
 from shared.platform_costs import (
     COST_ROW_SCHEMA,
     COUNT_FIELDS,
@@ -95,12 +101,34 @@ _STATS: Final = ('stats count(*) as calls, sum(input_tokens) as input_tokens, su
                  f'by workspace_id, model_id, service_tier | limit {ROW_LIMIT}')
 
 
-def day_query(start_ms: int, end_ms: int) -> str:
+def day_query(start_ms: int, end_ms: int, past_filter: str = '') -> str:
     """The query of the day ``[start_ms, end_ms)``: the window filtered to the millisecond, whatever Insights rounds
     the query's own start and end to. Only integers go in: each bound passes through ``int`` (its callers hand it
-    epoch milliseconds), so no text from an event or a request reaches the query."""
-    return (f'filter @timestamp >= {int(start_ms)} and @timestamp < {int(end_ms)} | filter {USAGE_FILTER} '
-            f'| {_STATS}')
+    epoch milliseconds), so no text from an event or a request reaches the query. (8.00.00) ``past_filter``
+    (``past_threshold_filter``): only the lines it keeps, the calls past their model's long-context threshold."""
+    usage = f'{USAGE_FILTER} and ({past_filter})' if past_filter else USAGE_FILTER
+    return f'filter @timestamp >= {int(start_ms)} and @timestamp < {int(end_ms)} | filter {usage} | {_STATS}'
+
+
+#: A model id as it may go into a query (Bedrock's ids, inference profiles and ARNs: no quote, no space).
+_QUERY_MODEL_ID: Final = re.compile(r'[A-Za-z0-9._:/-]{1,200}\Z')
+#: One line's input, as shared/model_prices.py ``call_input_tokens`` counts it (every usage line has the four counts).
+_LINE_INPUT: Final = f'({" + ".join(INPUT_FIELDS)})'
+
+
+def past_threshold_filter(price_list: PriceList) -> str:
+    """(8.00.00) What keeps a day's calls past their model's long-context threshold, line by line
+    (shared/model_prices.py ``past_threshold``): one clause per model whose tier names a threshold, '' when none does
+    (today: Haiku 5.5's names none, so its every call is long-context and no second query runs). The ids and the
+    thresholds are the price list's own, checked before they go in."""
+    clauses = []
+    for model_id, tier in sorted(price_list.long_context.items()):
+        if tier.from_tokens is None:
+            continue
+        if not _QUERY_MODEL_ID.fullmatch(model_id):
+            raise ConfigurationError('a long-context model id cannot go into a log query')
+        clauses.append(f'(model_id = "{model_id}" and {_LINE_INPUT} >= {int(tier.from_tokens)})')
+    return ' or '.join(clauses)
 
 
 #: A stored dollar figure's precision.
@@ -188,13 +216,14 @@ def _epoch(day: date) -> int:
     return int(datetime(day.year, day.month, day.day, tzinfo=UTC).timestamp())
 
 
-def query_day(rollup: Rollup, groups: list[LogTarget], day: date) -> list[dict[str, str]]:
+def query_day(rollup: Rollup, groups: list[LogTarget], day: date, past_filter: str = '') -> list[dict[str, str]]:
     """Every result row of ``day`` over the ``groups`` that existed by its end (``groups_of_day``; none: no rows):
     ``QUERIES_AT_ONCE`` queries a round, each round polled for at most the budget. IncompleteDay when a query fails,
-    runs past the budget (it is stopped) or reaches the cap."""
+    runs past the budget (it is stopped) or reaches the cap. (8.00.00) ``past_filter``: of the lines it keeps only
+    (``day_query``)."""
     start = _epoch(day)
     end = start + SECONDS_PER_DAY
-    query = day_query(start * 1000, end * 1000)
+    query = day_query(start * 1000, end * 1000, past_filter)
     batches = list(log_group_batches(groups_of_day(groups, end * 1000)))
     rows: list[dict[str, str]] = []
     for first in range(0, len(batches), QUERIES_AT_ONCE):
@@ -255,17 +284,21 @@ def _merge(target: Usage, more: Usage) -> None:
             into[name] += counts[name]
 
 
-def priced(usage: Usage, price_list: PriceList) -> dict[str, Any]:
+def priced(usage: Usage, price_list: PriceList, past: Usage | None = None) -> dict[str, Any]:
     """``by_model``, ``totals``, ``estimated_usd`` (the priced models' sum; None when none is priced), ``complete``
     and ``unpriced_models`` of one row's usage. An imported model's line is ``complete: false`` and so is its row: its
-    figure is the registry's estimate, not what Custom Model Import bills (``model_prices.is_estimate``)."""
+    figure is the registry's estimate, not what Custom Model Import bills (``model_prices.is_estimate``). (8.00.00)
+    ``past``: of ``usage``, the calls past their model's long-context threshold, read line by line
+    (``past_threshold_filter``; None: not read, no model's threshold is known), priced at its tier's figures
+    (``estimated_usd``); one ``by_model`` entry per model and tier all the same."""
     by_model: list[dict[str, Any]] = []
     totals = dict.fromkeys(COUNT_FIELDS, 0)
     usd: Decimal | None = None
     unpriced: set[str] = set()
     estimates = False
     for (model_id, tier), counts in sorted(usage.items()):
-        cost = estimated_usd(model_id, tier, counts, price_list)
+        cost = estimated_usd(model_id, tier, counts, price_list,
+                             past=None if past is None else past.get((model_id, tier), {}))
         stored = None if cost is None else cost.quantize(_STORED_USD_STEP)
         estimate = is_estimate(model_id)
         estimates = estimates or estimate
@@ -303,52 +336,88 @@ def _counted_in_own_row(rollup: Rollup, scope: WorkspaceScope, day: date) -> boo
     return 'Item' in ws_table(scope, rollup.aggregates).get_item(key)
 
 
-def roll_up_day(rollup: Rollup, groups: list[LogTarget], day: date, *, deployment_left: bool = False) -> dict[str, int]:
-    """Read ``day`` (``query_day``), then write its rows; what was written, counted. ``deployment_left`` (the
-    migration's freeze): ``DEPLOYMENT#COST`` (with its ``deleted_workspaces``) is not written; the workspaces' and
-    ``UNATTRIBUTED#COST`` (the calls no handler named, no branch of the deployment's) are."""
+@dataclass
+class _Part:
+    """One row's usage and, when the day was ``split``, its calls past their long-context threshold (``priced``)."""
+
+    split: bool
+    usage: Usage = field(default_factory=dict)
+    past: Usage = field(default_factory=dict)
+
+    def add(self, usage: Usage, past: Usage) -> None:
+        _merge(self.usage, usage)
+        _merge(self.past, past)
+
+    def row_part(self, price_list: PriceList) -> dict[str, Any]:
+        return priced(self.usage, price_list, self.past if self.split else None)
+
+
+def _past_counted_in(by_attribution: Mapping[str, Usage], past_by: Mapping[str, Usage]) -> None:
+    """(8.00.00) IncompleteDay when the day's read of the calls past a threshold counts more of a model than its read
+    of every call (a line that reached the logs between the two reads): nothing of the day is written, a rerun reads
+    both again."""
+    for attribution, usage in past_by.items():
+        for key, counts in usage.items():
+            whole = by_attribution.get(attribution, {}).get(key, {})
+            if any(counts[name] > whole.get(name, 0) for name in COUNT_FIELDS):
+                raise IncompleteDay('the two reads of the day disagree')
+
+
+def _read_day(rollup: Rollup, groups: list[LogTarget], day: date) -> tuple[dict[str, Usage], dict[str, Usage], bool]:
+    """The day's usage by attribution, (8.00.00) the part of it past a long-context threshold (a second read, only
+    while some model's threshold is known: ``past_threshold_filter``), and whether that read ran."""
+    past_filter = past_threshold_filter(rollup.price_list)
     try:
         by_attribution = usage_by_attribution(query_day(rollup, groups, day))
+        past_by = usage_by_attribution(query_day(rollup, groups, day, past_filter)) if past_filter else {}
     except ValueError as error:
         raise IncompleteDay(str(error)) from error
+    _past_counted_in(by_attribution, past_by)
+    return by_attribution, past_by, bool(past_filter)
+
+
+def roll_up_day(rollup: Rollup, groups: list[LogTarget], day: date, *, deployment_left: bool = False) -> dict[str, int]:
+    """Read ``day`` (``_read_day``), then write its rows; what was written, counted. ``deployment_left`` (the
+    migration's freeze): ``DEPLOYMENT#COST`` (with its ``deleted_workspaces``) is not written; the workspaces' and
+    ``UNATTRIBUTED#COST`` (the calls no handler named, no branch of the deployment's) are."""
+    by_attribution, past_by, split = _read_day(rollup, groups, day)
     rolled_up_at = rollup.now().isoformat()
-    deployment: Usage = {}
-    unattributed: Usage = {}
-    deleted: Usage = {}
+    deployment, unattributed, deleted = _Part(split), _Part(split), _Part(split)
     deleted_count = 0
-    workspaces: list[tuple[WorkspaceScope, Usage]] = []
+    workspaces: list[tuple[WorkspaceScope, _Part]] = []
     for attribution, usage in sorted(by_attribution.items()):
+        past = past_by.get(attribution, {})
         if attribution == DEPLOYMENT:
-            _merge(deployment, usage)
+            deployment.add(usage, past)
             continue
         scope = _workspace_scope(attribution) if attribution != UNATTRIBUTED else None
         if scope is None:
             # UNATTRIBUTED, or a value that names no workspace: never counted to a guessed one.
-            _merge(unattributed, usage)
+            unattributed.add(usage, past)
         elif rollup.is_active(scope):
-            workspaces.append((scope, usage))
+            workspaces.append((scope, _Part(split, usage, past)))
         elif _counted_in_own_row(rollup, scope, day):
             logger.info("A workspace that is no longer active is counted in its own row of the day",
                         extra={'workspace_id': scope.ws, 'day': day.isoformat()})
         else:
-            _merge(deleted, usage)
+            deleted.add(usage, past)
             deleted_count += 1
-    for scope, usage in workspaces:
+    for scope, own in workspaces:
         ws_table(scope, rollup.aggregates).put_item(
-            _item(cost_partition(scope), scope.ws, day, priced(usage, rollup.price_list), rollup, rolled_up_at))
-    if (deployment or deleted) and not deployment_left:
-        part = priced(deployment, rollup.price_list)
-        if deleted:
-            gone = priced(deleted, rollup.price_list)
+            _item(cost_partition(scope), scope.ws, day, own.row_part(rollup.price_list), rollup, rolled_up_at))
+    if (deployment.usage or deleted.usage) and not deployment_left:
+        part = deployment.row_part(rollup.price_list)
+        if deleted.usage:
+            gone = deleted.row_part(rollup.price_list)
             del gone['by_model']
             part['deleted_workspaces'] = {**gone, 'workspaces': deleted_count}
         rollup.aggregates.put_item(Item=_item(DEPLOYMENT_COST_PARTITION, DEPLOYMENT, day, part, rollup, rolled_up_at))
-    if unattributed:
+    if unattributed.usage:
         rollup.aggregates.put_item(Item=_item(UNATTRIBUTED_COST_PARTITION, UNATTRIBUTED, day,
-                                              priced(unattributed, rollup.price_list), rollup, rolled_up_at))
+                                              unattributed.row_part(rollup.price_list), rollup, rolled_up_at))
     return {'workspaces': len(workspaces), 'deleted_workspaces': deleted_count,
-            'deployment': int(bool(deployment or deleted) and not deployment_left),
-            'unattributed': int(bool(unattributed))}
+            'deployment': int(bool(deployment.usage or deleted.usage) and not deployment_left),
+            'unattributed': int(bool(unattributed.usage))}
 
 
 def handle_event(event: Mapping[str, Any], rollup: Rollup) -> dict[str, Any]:
