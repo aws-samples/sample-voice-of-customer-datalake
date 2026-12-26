@@ -26,17 +26,17 @@
  *   `bedrock-agentcore:InvokeWebSearch` on the AWS-managed tool of the deployment's region only,
  *   `arn:<partition>:bedrock-agentcore:<region>:aws:tool/web-search.v1` (the AgentCore developer guide's grant:
  *   the account field is the literal `aws`, the tool's owner).
- * - a schedule: events:DisableRule on the plugin's OWN schedule rule, which its
- *   circuit breaker (plugins/_shared/circuit_breaker.py) calls after repeated
- *   failures of a deployment-wide run. On any other rule ARN a misbehaving plugin
- *   could switch off a sibling's ingestion, so it is never a wildcard and never on
- *   the shared role. And the scheduled tick's fan-out (plugins/_shared/base_ingestor.py
+ * - a schedule: the scheduled tick's fan-out (plugins/_shared/base_ingestor.py
  *   `fan_out_tick`, docs/multi-workspace.md): dynamodb:Query on voc-workspaces for
  *   the plugin's own `PLUGIN#<id>` partition only (`dynamodb:LeadingKeys`), PutItem
  *   on voc-idempotency for its own `ingestor#fanout#<id>#*` tick claims only, and
  *   lambda:InvokeFunction on the plugin's OWN function (one async invoke per
  *   workspace; the app-review continuation parts use it too). (The freeze row and
- *   the mark it reads before its deployment-wide run are every role's, below.)
+ *   the mark it reads before its deployment-wide run are every role's, below.) No
+ *   role may disable a rule (8.00.00): the circuit breaker
+ *   (plugins/_shared/circuit_breaker.py) stops only its own runs, since the rule
+ *   also fans the tick out to every workspace; only the integrations API's
+ *   `PUT /sources/{source}/disable` turns a rule off.
  * - a GitHub App sign-in (7.45.00, the github_issues plugin alone, only with the
  *   engineering agents on): lambda:InvokeFunction on the GitHub Apps' token function by
  *   name (voc-engineering-app-tokens, VocProcessingStack, which deploys later), for a
@@ -274,13 +274,6 @@ export class IngestorRoles {
     this.grantReading(role, browser, webSearch);
 
     if (scheduleRuleName) {
-      role.addToPolicy(new iam.PolicyStatement({
-        actions: ['events:DisableRule'],
-        // Built from the NAME, not from the Rule construct: the rule targets the
-        // function, the function depends on this role's policy, so referencing
-        // the rule's ARN attribute here would be a dependency cycle.
-        resources: [this.stack.formatArn({ service: 'events', resource: 'rule', resourceName: scheduleRuleName })],
-      }));
       this.grantFanOut(role, pluginId, functionName);
     }
     // Built from the NAME: the token function is VocProcessingStack's, which deploys after this stack.

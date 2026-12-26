@@ -381,9 +381,10 @@ To read one specific Android locale, set the app entry's `lang` and `country`.
   `SCHEDULED_RUN#<plugin>` / `<started_at>#<run id>` in the aggregates table (kept a day, not shown on the page;
   each part that hands over ends its row `handed_off`). A scheduled run in a workspace has no row. For scheduled
   runs, the WARNING lines are the record an admin reads.
-- The platform circuit breaker (`_shared/circuit_breaker.py`) trips after 5 failures within 24 hours. A
-  deployment-wide trip also disables the plugin's schedule, which stops every workspace's ticks; a trip in a
-  workspace stops only that workspace's runs. Enabling the source or `POST /sources/{source}/reset` closes it.
+- The platform circuit breaker (`_shared/circuit_breaker.py`) trips after 5 failures within 15 minutes. A
+  trip stops only its own runs: a deployment-wide trip the deployment-wide runs, a trip in a workspace that
+  workspace's; none disables the plugin's schedule, which fans the tick out to every workspace. Enabling the
+  source or `POST /sources/{source}/reset` closes it.
 - Audit events are emitted at each lifecycle stage via `_shared/audit.py` (`plugin.invoked`, `plugin.completed`, `plugin.failed`, `message.ingested`)
 - Metrics are emitted per app: `iOS_{app_name}_Reviews`, `Android_{app_name}_Reviews`, and `*_Errors` when a
   collection raises

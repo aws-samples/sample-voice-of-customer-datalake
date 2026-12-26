@@ -4,13 +4,14 @@ before it fetches anything it puts ``SCHEDULED_RUN#{plugin}`` / ``{started_at}#{
 run sees a run under way. A run that cannot record itself is skipped (the next tick runs it). A manual run keeps its
 ``SOURCE_RUN#`` row and writes no marker, and so does a workspace's scheduled run (the migration reads the
 deployment's only)."""
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 import pytest
 from botocore.exceptions import ClientError
 
 from _shared import base_ingestor
 from _shared.test.ingestor_fixtures import ingestor_yielding, with_mock_circuit_breaker
+from _shared.test.workspace_fixtures import SCHEDULED_TICK
 
 MARKER_PK = 'SCHEDULED_RUN#test_source'
 
@@ -119,6 +120,28 @@ def test_a_workspaces_scheduled_run_writes_no_marker(ingestor_aws):
 def test_a_run_skipped_by_its_open_breaker_writes_no_marker(ingestor_aws):
     with_mock_circuit_breaker(ingestor_yielding((), scope=None), is_open=True).run()
 
+    assert _marker_puts(ingestor_aws) == []
+
+
+def test_a_tripped_deployment_breaker_still_fans_out_and_skips_only_the_deployments_run(ingestor_aws):
+    """8.00.00 (G12): a deployment-wide trip disables no schedule rule, and the tick fans out to every workspace
+    before the deployment-wide run reads its breaker (the real one, its TRIPPED row there): only that run is
+    skipped."""
+    tripped = MagicMock()
+    tripped.get_item.return_value = {'Item': {'pk': 'CIRCUIT#test_source', 'sk': 'TRIPPED'}}
+    order = MagicMock()
+    with patch('_shared.circuit_breaker.AGGREGATES_TABLE', 'voc-aggregates-test'), \
+            patch('_shared.circuit_breaker.get_dynamodb_resource') as breaker_dynamo, \
+            patch('_shared.base_ingestor.fan_out_once') as fan_out:
+        breaker_dynamo.return_value.Table.return_value = tripped
+        order.attach_mock(fan_out, 'fan_out_once')
+        order.attach_mock(tripped.get_item, 'breaker_read')
+        result = base_ingestor.run_in_workspace(dict(SCHEDULED_TICK),
+                                                lambda scope: ingestor_yielding(scope=scope).run())
+
+    assert result == {'status': 'skipped', 'reason': 'circuit_breaker_open'}
+    assert [name for name, _args, _kwargs in order.mock_calls] == ['fan_out_once', 'breaker_read']
+    fan_out.assert_called_once_with('test_source', SCHEDULED_TICK)
     assert _marker_puts(ingestor_aws) == []
 
 

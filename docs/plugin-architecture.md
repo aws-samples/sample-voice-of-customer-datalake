@@ -295,11 +295,10 @@ the run.
 
 Plugins that need nothing else share one role. A plugin gets its own role when it has:
 
-- a schedule: `events:DisableRule` on exactly its own rule, for the circuit breaker of its
-  deployment-wide runs; and, for the tick's fan-out, `dynamodb:PutItem` on `voc-idempotency` for its own
+- a schedule: for the tick's fan-out, `dynamodb:PutItem` on `voc-idempotency` for its own
   claim keys (`ingestor#fanout#<id>#*`) only, `dynamodb:Query` on `voc-workspaces` for its own
   `PLUGIN#<id>` partition only, and `lambda:InvokeFunction` on its own function (which the app-review
-  continuation parts use too);
+  continuation parts use too); no `events:` action (since 8.00.00 the circuit breaker disables no rule);
 - `bedrock: true`: `bedrock:InvokeModel` on the allowlisted models (call them through
   `shared/converse.py`, which resolves the model per surface);
 - `browser: true`: `bedrock-agentcore:StartBrowserSession` / `StopBrowserSession` /
@@ -763,14 +762,13 @@ event names no workspace, and per workspace for a run in one ([multi-workspace.m
   `CIRCUIT#<id>` / `TRIPPED` with `tripped_at`, `failure_count` and `last_error` (≤ 500 chars); a
   run in a workspace keeps its own, `WS#{ws}#FAILURES#<id>` and `WS#{ws}#CIRCUIT#<id>`.
 - **On trip,** independent steps run, each logged and metered on failure without skipping the
-  others: write the `TRIPPED` row, call `events:DisableRule` on the plugin's own schedule (a
-  deployment-wide run of a scheduled plugin only: a run in a workspace never disables the one rule
-  that serves every workspace), emit a `plugin.disabled` audit event (naming the workspace for a run
-  in one). Failure metrics: `CircuitBreakerTripRecordFailed`, `CircuitBreakerScheduleDisableFailed`.
+  other: write the `TRIPPED` row, emit a `plugin.disabled` audit event (naming the workspace for a run
+  in one). Failure metric: `CircuitBreakerTripRecordFailed`.
 - **One rule, every workspace:** the plugin's schedule rule is also what fans its tick out to every
-  workspace, so a deployment-wide trip's disable (like `PUT /sources/<source>/disable`) stops every
-  workspace's scheduled runs too, until the source is turned back on. A workspace's own trip stops
-  only that workspace's runs.
+  workspace, so no trip touches it (since 8.00.00, the deployment-wide one included): the tick fans out
+  before the deployment-wide run reads its breaker, so a deployment-wide trip stops only the
+  deployment-wide runs and a workspace's trip only that workspace's. Only `PUT /sources/<source>/disable`
+  turns the rule off.
 - **While tripped,** every run of that breaker returns `skipped` at once. A successful run deletes the row.
 - **Recovery:** the source card in **Administration → Sources → Source settings** (paused cards first) shows "Paused
   after repeated failures" with the time, count and reason. Turning the source back on
@@ -875,7 +873,7 @@ variables and blocks real AWS calls. Run one plugin's tests with
 | Layer | Control |
 |-------|---------|
 | Manifest | Zod schema with identifier, path and string allowlists; timeout ≤ 900 s, memory ≤ 1,024 MB; schedule not more often than once a minute; id prefix collisions refused |
-| IAM | Base grants only; Bedrock, browser, web search, `DisableRule` and the fan-out's Query and self-invoke only on a dedicated role; raw bucket write-only under `raw/` and `ws/{one workspace id}/raw/` |
+| IAM | Base grants only; Bedrock, browser, web search and the fan-out's Query and self-invoke only on a dedicated role; raw bucket write-only under `raw/` and `ws/{one workspace id}/raw/` |
 | Secrets | `<id>_` namespace, fail-closed filter, admin-only writes, `secret` fields write-only |
 | Webhooks | Public route with a 10 rps / 20 burst throttle; signature verified in the handler before parsing |
 | Queue | Pydantic validation of every message; invalid messages logged and dead-lettered |

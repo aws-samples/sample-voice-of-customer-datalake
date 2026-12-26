@@ -389,19 +389,11 @@ export class VocIngestionStack extends VocStack {
     // Parse schedule from manifest
     const schedule = this.parseSchedule(infra.schedule);
 
-    // ONE string names the schedule three times: on the Rule below, in the
-    // role's events:DisableRule grant, and in INGEST_SCHEDULE_RULE_NAME, which
-    // the circuit breaker inside the ingestor passes to DisableRule when the
-    // plugin's deployment-wide runs keep failing. The rule's tick also fans out
-    // to every workspace (plugins/_shared/base_ingestor.py `fan_out_once`), so
-    // that disable, like PUT /sources/{s}/disable, stops every workspace's
-    // scheduled runs too; a run in a workspace never disables it, its trip
-    // stops only that workspace's runs. Handing the breaker the
-    // resolved name (rather than letting it rebuild one) is what keeps all three
-    // in step under a deployment prefix too, and its absence tells the breaker
-    // there is no rule to disable. Built only when a rule actually exists, so an
-    // unscheduled plugin cannot spend name-length budget on a rule the app never
-    // creates.
+    // ONE string names the schedule: on the Rule below, and in this ingestor's role (a scheduled plugin's own role,
+    // for the tick's fan-out). The rule's tick also fans out to every workspace (plugins/_shared/base_ingestor.py
+    // `fan_out_once`), so nothing in the ingestor turns it off (8.00.00: the circuit breaker stops only its own runs);
+    // only PUT /sources/{s}/disable does. Built only when a rule actually exists, so an unscheduled plugin cannot
+    // spend name-length budget on a rule the app never creates.
     const scheduleRuleName = schedule
       ? this.uniqueName(`voc-ingest-${plugin.id}-schedule`)
       : undefined;
@@ -413,7 +405,7 @@ export class VocIngestionStack extends VocStack {
       // The connector-version on every raw object the plugin archives (plugins/_shared/raw_archive.py).
       PLUGIN_VERSION: pluginVersion(plugin),
       // The tick's fan-out: its claim (voc-idempotency); voc-workspaces is in the common environment.
-      ...(scheduleRuleName ? { INGEST_SCHEDULE_RULE_NAME: scheduleRuleName, ...this.scheduledTickEnv } : {}),
+      ...(scheduleRuleName ? this.scheduledTickEnv : {}),
       // A browser plugin's browser and profile (ingestion-browser.ts); unset: aws.browser.v1, no profile.
       ...(infra.browser ? this.browser.get().environment : {}),
       // The GitHub App sign-in's token function (7.45.00, github_issues with the engineering agents; ingestion-roles.ts).

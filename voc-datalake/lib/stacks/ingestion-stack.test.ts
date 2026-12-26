@@ -231,10 +231,9 @@ describe('VocIngestionStack scheduled ingestion dead-letter queue', () => {
 // (plugins/_shared/base_ingestor.py fan_out_once), then runs its deployment-wide run.
 // So a scheduled role may put only its own claim keys, Query only the PLUGIN#
 // partitions and invoke only its own function, never on the shared role. A
-// workspace's tripped breaker stops that workspace's runs and disables no rule; a
-// deployment-wide trip still disables the plugin's own rule (and with it every
-// workspace's scheduled runs), so each scheduled role keeps events:DisableRule on
-// exactly that rule.
+// tripped breaker (a workspace's or the deployment's) stops only its own runs and
+// disables no rule (8.00.00: the rule fans out to every workspace), so no
+// ingestor role holds events:DisableRule.
 
 const ScheduledRuleSchema = z.object({
   Properties: z.object({
@@ -319,17 +318,17 @@ describe('VocIngestionStack scheduled tick fan-out grants', () => {
     return functionResource(itemAt(unscheduled, 0));
   };
 
-  it('hands each scheduled ingestor voc-workspaces, voc-idempotency and its own schedule rule', () => {
+  it('hands each scheduled ingestor voc-workspaces and voc-idempotency, and no schedule rule name', () => {
     const scheduled = scheduledIngestors();
     expect(scheduled).toHaveLength(2);
-    for (const { env, ruleName } of scheduled) {
+    for (const { env } of scheduled) {
       expect({
         workspaces: env['WORKSPACES_TABLE'], idempotency: env['IDEMPOTENCY_TABLE'],
-        rule: flattenJoin(env['INGEST_SCHEDULE_RULE_NAME']),
+        rule: env['INGEST_SCHEDULE_RULE_NAME'],
       }).toStrictEqual({
         workspaces: { 'Fn::ImportValue': expect.stringContaining('Workspaces') },
         idempotency: { 'Fn::ImportValue': expect.stringContaining('Idempotency') },
-        rule: ruleName,
+        rule: undefined,
       });
     }
     // An unscheduled ingestor has voc-workspaces too (a run in a workspace reads its META status), never the tick's.
@@ -408,17 +407,12 @@ describe('VocIngestionStack scheduled tick fan-out grants', () => {
       && JSON.stringify(grant.resource).includes('Workspaces'))).toStrictEqual([]);
   });
 
-  it('grants each scheduled ingestor DisableRule on exactly its own rule ARN, on its own role, and no other', () => {
-    // A deployment-wide run's breaker disables the plugin's own schedule (plugins/_shared/circuit_breaker.py); a
-    // grant on the shared role, or a wildcard, would let a plugin switch off a sibling's ingestion.
-    const grants = grantsOf(template, 'events:DisableRule');
-    const scheduled = scheduledIngestors();
-    expect(grants.map((grant) => ({ roles: grant.roles, resource: flattenJoin(grant.resource) })))
-      .toStrictEqual(scheduled.map(({ roleId, ruleName }) => ({
-        roles: [roleId], resource: `arn:aws:events:${SYNTH_REGION}:${SYNTH_ACCOUNT}:rule/${ruleName}`,
-      })));
-    const [roleId] = s3ImportIngestor().Role['Fn::GetAtt'];
-    expect(grants.filter((grant) => grant.roles.includes(roleId))).toStrictEqual([]);
+  it('grants no ingestor role events:DisableRule, scheduled or not', () => {
+    // 8.00.00: the breaker (plugins/_shared/circuit_breaker.py) disables no rule; the plugin's one rule also fans the
+    // tick out to every workspace, so only the integrations API's PUT /sources/{source}/disable turns it off.
+    expect(scheduledIngestors()).toHaveLength(2);
+    expect(grantsOf(template, 'events:DisableRule')).toStrictEqual([]);
+    expect(grantsOf(template, 'events:*')).toStrictEqual([]);
   });
 });
 

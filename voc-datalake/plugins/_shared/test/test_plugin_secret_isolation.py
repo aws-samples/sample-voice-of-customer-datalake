@@ -1014,17 +1014,16 @@ class TestAConstructionFailureIsReported:
 
 
 class TestAnUnreadableSecretIsNotAPluginFailure:
-    """A throttle must not auto-disable a healthy plugin's schedule.
+    """A throttle must not stop a healthy plugin.
 
     `shared.aws.get_secret` logs and swallows EVERY client error into `{}`, so an
     empty payload means either "genuinely empty" or "the read failed" — the same
     ambiguity the cache eviction acknowledges. Reporting it is right; COUNTING it is
     not: `CircuitBreaker.record_failure` trips at 5 failures in 15 minutes by
-    default, and `_trip_breaker` calls `events.disable_rule` on the plugin's
-    EventBridge schedule. Nothing in this tree re-enables a disabled rule and
-    `record_success` only resets on a run that completes, so five Secrets Manager
-    blips inside one window stop a healthy plugin's ingestion until an operator
-    notices and re-enables it by hand.
+    default, and a tripped breaker skips every later run of the plugin (`is_open`)
+    until a run completes or an operator resets it. Nothing resets it on its own,
+    so five Secrets Manager blips inside one window would stop a healthy plugin's
+    ingestion until an operator notices and resets it by hand.
 
     The fail-OPEN code could not do this — a transient `{}` never raised — so this
     is availability coupling the fail-closed direction introduced, not something
@@ -1144,7 +1143,7 @@ class TestNoPluginTestReachesRealAws:
     swallows its own exceptions, so the call went out, failed, and the assertion
     still passed. `AccessDeniedException` is the benign outcome — a laptop or a CI
     deploy role that does grant DynamoDB gets a real query and `put_item` against a
-    live `test-watermarks`, and at threshold a real `events:DisableRule`.
+    live `test-watermarks`, and at threshold a real `TRIPPED` row put.
 
     `no_real_aws_calls` is autouse, so every test in `plugins/` is already covered.
     What is asserted here is that the guard is ARMED — an autouse fixture that
