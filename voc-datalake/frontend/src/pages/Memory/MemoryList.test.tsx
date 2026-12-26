@@ -149,7 +149,8 @@ describe('Editing and confirming your own memory', () => {
     route(routes)
     const user = userEvent.setup()
     renderWithQueryClient(<MemoryList scope="personal" canCurate={false} />)
-    await user.click(await screen.findByRole('button', { name: 'Edit memory: I like short answers' }))
+    await user.click(await screen.findByRole('button', { name: 'More actions for I like short answers' }))
+    await user.click(screen.getByRole('menuitem', { name: 'Edit' }))
     return user
   }
 

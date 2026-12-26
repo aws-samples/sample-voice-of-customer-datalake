@@ -113,6 +113,17 @@ describe('what the drawer shows', () => {
     expect(within(sheet).queryByRole('heading', { name: 'Text' })).not.toBeInTheDocument()
   })
 
+  it('keeps two buttons a row: Read it again on the status line, Download and Edit details, Delete apart (rule 10)', async () => {
+    route({ [`GET ${ITEM}`]: () => detailOf(libraryItem({ status: 'failed', error: 'Unreadable.' })) })
+    renderDrawer()
+    const sheet = await drawer()
+    const parentOf = (name: string) => within(sheet).getByRole('button', { name }).parentElement
+    // Read it again beside the failure it answers; Edit details shares a row with Download only; Delete alone.
+    expect(parentOf('Read it again')).toHaveTextContent('Unreadable.')
+    expect(parentOf('Edit details')?.querySelectorAll('a, button').length).toBeLessThanOrEqual(2)
+    expect(parentOf('Delete')?.querySelectorAll('a, button')).toHaveLength(1)
+  })
+
   it('offers a viewer no edit, retry or delete', async () => {
     route({ [`GET ${ITEM}`]: () => detailOf(libraryItem({ status: 'failed', error: 'Unreadable.' })) })
     renderDrawer({ canWrite: false, projects: null })

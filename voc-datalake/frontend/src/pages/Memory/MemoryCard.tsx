@@ -20,6 +20,8 @@ import { formatDate } from '../../utils/dateUtils'
 import { wasRedacted } from './privacyPreview'
 import MemoryEditor from './MemoryEditor'
 import { Tooltip } from '../../components/Tooltip/Tooltip'
+import { RowActionsMenu } from '../../components/RowActionsMenu/RowActionsMenu'
+import type { RowMenuEntry } from '../../components/RowActionsMenu/rowMenuEntries'
 import type { MemoryEditing } from './MemoryEditor'
 
 /** AI-written memories wear the `aim` tone (AI / generated content). */
@@ -110,26 +112,18 @@ function ConfirmButton({ statement, actions }: Readonly<{ statement: string; act
   )
 }
 
+/** +1, and Edit and Forget in the card's ⋯ menu: two controls a row (docs/kiro-design-system.md rule 10). */
 function MemoryCardActions({ memory, archived, actions }: Readonly<{ memory: MemoryItem; archived: boolean; actions: MemoryActions }>) {
   const { t } = useTranslation('memory')
+  const statement = memory.statement.slice(0, 60)
+  const entries: RowMenuEntry[] = [
+    ...(actions.onEdit ? [{ kind: 'action' as const, id: 'edit', label: t('edit'), icon: Pencil, onSelect: actions.onEdit }] : []),
+    ...(actions.onForget ? [{ kind: 'action' as const, id: 'forget', label: t('forget'), icon: Archive, onSelect: actions.onForget }] : []),
+  ]
   return (
     <div className="flex items-start gap-1">
-      {actions.onConfirm && !archived ? <ConfirmButton statement={memory.statement.slice(0, 60)} actions={actions} /> : null}
-      {actions.onEdit && !archived ? (
-        <Tooltip kind="label" content={t('edit')}>
-          <button type="button" onClick={actions.onEdit} className="icon-btn"
-            aria-label={t('editLabel', { statement: memory.statement.slice(0, 60) })}>
-            <Pencil size={16} aria-hidden />
-          </button>
-        </Tooltip>
-      ) : null}
-      {actions.onForget && !archived ? (
-        <Tooltip kind="label" content={t('forget')}>
-          <button type="button" onClick={actions.onForget} className="icon-btn" aria-label={t('forget')}>
-            <Archive size={16} aria-hidden />
-          </button>
-        </Tooltip>
-      ) : null}
+      {actions.onConfirm && !archived ? <ConfirmButton statement={statement} actions={actions} /> : null}
+      {archived ? null : <RowActionsMenu label={t('common:actions.moreFor', { name: statement })} entries={entries} />}
       {actions.onRestore && archived ? (
         <button type="button" onClick={actions.onRestore} className="btn btn-ghost btn-sm flex items-center gap-1">
           <ArchiveRestore size={14} aria-hidden /> {t('restore')}

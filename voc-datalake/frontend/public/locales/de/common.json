@@ -2,8 +2,8 @@
   "categoryOther": "Sonstiges",
   "actions": {
     "close": "Schließen",
-    "more": "Weitere Aktionen",
-    "moreFor": "Weitere Aktionen für {{name}}",
+    "more": "Mehr Aktionen",
+    "moreFor": "Mehr Aktionen für {{name}}",
     "moreFace": "Mehr"
   },
   "appName": "VoC-Analyse",

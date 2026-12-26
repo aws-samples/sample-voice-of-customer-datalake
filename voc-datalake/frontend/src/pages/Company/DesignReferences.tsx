@@ -28,6 +28,8 @@ import type { PreviewActions } from './ReferenceDesignPreview'
 import { httpHref } from '../../utils/httpHref'
 import { IconBadge } from '../../components/IconBadge/IconBadge'
 import { Tooltip } from '../../components/Tooltip/Tooltip'
+import { RowActionsMenu } from '../../components/RowActionsMenu/RowActionsMenu'
+import type { RowMenuEntry } from '../../components/RowActionsMenu/rowMenuEntries'
 
 // lucide's brand marks (Figma, Github) are deprecated; neutral glyphs instead.
 const KIND_ICONS: Record<ReferenceKind, LucideIcon> = { website: Globe, screenshot: Image, html: FileCode, figma: Frame, github: GitBranch }
@@ -149,6 +151,10 @@ function ReferenceRow({ reference, canEdit, refreshing, onRefresh, onArchive, pr
   )
 }
 
+/**
+ * Open link, and the edits (Fetch again, Archive) in the row's ⋯ menu: two controls a row (docs/kiro-design-system.md
+ * rule 10). Fetch again is left out while the reference is being read.
+ */
 function RowActions({ reference, canEdit, refreshing, onRefresh, onArchive }: Readonly<{
   reference: DesignReference
   canEdit: boolean
@@ -158,7 +164,11 @@ function RowActions({ reference, canEdit, refreshing, onRefresh, onArchive }: Re
 }>) {
   const { t } = useTranslation('settings')
   const linkHref = httpHref(reference.url)
-  const isLink = !UPLOAD_KINDS.has(reference.kind)
+  const canRefresh = !UPLOAD_KINDS.has(reference.kind) && !refreshing && reference.status !== 'pending'
+  const entries: RowMenuEntry[] = [
+    ...(canRefresh ? [{ kind: 'action' as const, id: 'refresh', label: t('designSystem.refresh'), icon: RefreshCw, onSelect: onRefresh }] : []),
+    { kind: 'action', id: 'archive', label: t('designSystem.archive'), icon: Archive, onSelect: onArchive },
+  ]
   return (
     <>
       {linkHref ? (
@@ -168,19 +178,8 @@ function RowActions({ reference, canEdit, refreshing, onRefresh, onArchive }: Re
           </a>
         </Tooltip>
       ) : null}
-      {canEdit && isLink ? (
-        <Tooltip kind="label" content={t('designSystem.refresh')}>
-          <button type="button" onClick={onRefresh} disabled={refreshing || reference.status === 'pending'} className="icon-btn" aria-label={t('designSystem.refresh')}>
-            <RefreshCw size={16} className={refreshing ? 'animate-spin' : undefined} />
-          </button>
-        </Tooltip>
-      ) : null}
       {canEdit ? (
-        <Tooltip kind="label" content={t('designSystem.archive')}>
-          <button type="button" onClick={onArchive} className="icon-btn" aria-label={t('designSystem.archive')}>
-            <Archive size={16} />
-          </button>
-        </Tooltip>
+        <RowActionsMenu label={t('common:actions.moreFor', { name: reference.title || t(`designSystem.kinds.${reference.kind}`) })} entries={entries} />
       ) : null}
     </>
   )

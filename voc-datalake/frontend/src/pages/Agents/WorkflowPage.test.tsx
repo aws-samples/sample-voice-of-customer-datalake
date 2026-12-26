@@ -98,7 +98,9 @@ describe('Workflow library — New workflow and Open', () => {
       'POST /workflows': create, 'GET /workflows/wf_eng': () => created,
     })
     expect(await screen.findByText('Engineering')).toBeInTheDocument()
-    await userEvent.click(screen.getByRole('button', { name: 'New engineering flow' }))
+    // New engineering flow is in the library's More menu, beside New workflow (two buttons a row, rule 10).
+    await userEvent.click(screen.getByRole('button', { name: 'More ways to start' }))
+    await userEvent.click(screen.getByRole('menuitem', { name: 'New engineering flow' }))
     const dialog = await screen.findByRole('dialog', { name: 'New engineering flow' })
     await userEvent.type(within(dialog).getByLabelText('Workflow name'), 'Bug hunt')
     await userEvent.click(within(dialog).getByRole('button', { name: 'Create workflow' }))
@@ -115,7 +117,7 @@ describe('Workflow library — New workflow and Open', () => {
     })
     expect(await screen.findByRole('link', { name: 'Open Old hunt' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'New workflow' })).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'New engineering flow' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'More ways to start' })).toBeNull()
   })
 
   it('creates nothing until the dialog is submitted: Create is off without a name, and Cancel closes it', async () => {
@@ -173,10 +175,16 @@ describe('Workflow page', () => {
 
 const BUG_HUNT = findEngineeringTemplate('bug-hunt-and-fix')
 
+/** Start from a template, from the library's More menu (two buttons a row, design system rule 10). */
+const openTemplates = async () => {
+  await userEvent.click(await screen.findByRole('button', { name: 'More ways to start' }))
+  await userEvent.click(screen.getByRole('menuitem', { name: 'Start from a template' }))
+}
+
 describe('Workflow library — Start from a template', () => {
   it('lists the six default flows, each named and described', async () => {
     renderAt('/agents')
-    await userEvent.click(await screen.findByRole('button', { name: 'Start from a template' }))
+    await openTemplates()
     const dialog = await screen.findByRole('dialog', { name: 'Start from a template' })
     const links = within(dialog).getAllByRole('link')
     expect(links.map((link) => link.getAttribute('href'))).toStrictEqual([
@@ -189,7 +197,7 @@ describe('Workflow library — Start from a template', () => {
 
   it('closes the list with Escape', async () => {
     renderAt('/agents')
-    await userEvent.click(await screen.findByRole('button', { name: 'Start from a template' }))
+    await openTemplates()
     await screen.findByRole('dialog', { name: 'Start from a template' })
     await userEvent.keyboard('{Escape}')
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
@@ -199,13 +207,13 @@ describe('Workflow library — Start from a template', () => {
     engineering.available = false
     renderAt('/agents')
     expect(await screen.findByRole('button', { name: 'New workflow' })).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Start from a template' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'More ways to start' })).toBeNull()
   })
 
   it('opens the editor on an unsaved copy and stores nothing by opening it', async () => {
     const create = vi.fn()
     const router = renderAt('/agents', { 'POST /workflows': create })
-    await userEvent.click(await screen.findByRole('button', { name: 'Start from a template' }))
+    await openTemplates()
     await userEvent.click(within(await screen.findByRole('dialog')).getByRole('link', { name: 'Bug hunt and fix' }))
     await waitFor(() => expect(router.state.location.pathname).toBe('/agents/workflows/templates/bug-hunt-and-fix'))
     expect(await screen.findByText('Unsaved changes')).toBeInTheDocument()
@@ -309,7 +317,9 @@ const RESEARCH = { workflow_id: 'wf_1', name: 'Research flow', revision: 2 }
 const renderLibrary = (list: () => unknown, extra: Record<string, Handler> = {}) => renderAt('/agents', { 'GET /workflows': list, ...extra })
 
 const openRename = async () => {
-  await userEvent.click(await screen.findByRole('button', { name: 'Rename Research flow' }))
+  // Rename is in the row's ⋯ menu, beside Open (two controls a row, rule 10).
+  await userEvent.click(await screen.findByRole('button', { name: 'More actions for Research flow' }))
+  await userEvent.click(screen.getByRole('menuitem', { name: 'Rename' }))
   return screen.findByRole('dialog')
 }
 
@@ -341,8 +351,8 @@ describe('Workflow library — Rename', () => {
 
   it('offers no Rename on the built-in template', async () => {
     renderLibrary(() => ({ items: [BUILTIN, RESEARCH] }))
-    await screen.findByRole('button', { name: 'Rename Research flow' })
-    expect(screen.queryByRole('button', { name: 'Rename Reviews → Prototype' })).not.toBeInTheDocument()
+    await screen.findByRole('button', { name: 'More actions for Research flow' })
+    expect(screen.queryByRole('button', { name: 'More actions for Reviews → Prototype' })).not.toBeInTheDocument()
   })
 
   it('will not save an empty name', async () => {

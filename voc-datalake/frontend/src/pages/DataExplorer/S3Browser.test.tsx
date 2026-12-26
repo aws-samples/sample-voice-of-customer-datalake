@@ -216,8 +216,10 @@ describe('S3Browser', () => {
 
       render(<S3Browser {...defaultProps} data={editableData} onEdit={onEdit} />)
 
-      const editButtons = screen.getAllByRole('button', { name: 'Edit' })
-      await user.click(at(editButtons, 0))
+      // An editable file's Download and Edit are in its ⋯ menu, beside View (two controls a row, rule 10).
+      await user.click(screen.getByRole('button', { name: 'More actions for report.json' }))
+      expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toStrictEqual(['Download', 'Edit'])
+      await user.click(screen.getByRole('menuitem', { name: 'Edit' }))
       expect(onEdit).toHaveBeenCalledWith('exports/report.json')
     })
 
@@ -225,6 +227,7 @@ describe('S3Browser', () => {
       render(<S3Browser {...defaultProps} />)
 
       expect(screen.queryByRole('button', { name: 'Edit' })).not.toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: /^More actions for/ })).not.toBeInTheDocument()
     })
 
     it.each(['prototypes', 'silver', 'engineering'])('offers no edit under the read-only %s/ (the API refuses it)', (prefix) => {
@@ -234,7 +237,7 @@ describe('S3Browser', () => {
       render(<S3Browser {...defaultProps} path={[prefix]} data={data} />)
 
       expect(screen.getByRole('button', { name: 'View' })).toBeInTheDocument()
-      expect(screen.queryByRole('button', { name: 'Edit' })).not.toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: /^More actions for/ })).not.toBeInTheDocument()
     })
 
     it('offers no edit in a workspace, where only raw/ is written and raw/ is write-once', () => {
@@ -243,7 +246,7 @@ describe('S3Browser', () => {
         render(<S3Browser {...defaultProps} path={['exports']} data={editableData} />)
 
         expect(screen.getAllByRole('button', { name: 'View' })).toHaveLength(2)
-        expect(screen.queryByRole('button', { name: 'Edit' })).not.toBeInTheDocument()
+        expect(screen.queryByRole('button', { name: /^More actions for/ })).not.toBeInTheDocument()
       } finally {
         act(() => setCurrentWorkspace(null))
       }
@@ -270,9 +273,9 @@ describe('S3Browser', () => {
     it('does not show edit button for image files', () => {
       render(<S3Browser {...defaultProps} data={editableData} />)
 
-      // There should be 1 edit button (for json file) not 2
-      const editButtons = screen.getAllByRole('button', { name: 'Edit' })
-      expect(editButtons).toHaveLength(1)
+      // The json file has the ⋯ menu with Edit; the image keeps its Download button
+      expect([screen.getAllByRole('button', { name: /^More actions for/ }).map((button) => button.getAttribute('aria-label')),
+        screen.getAllByRole('button', { name: 'Download' }).length]).toStrictEqual([['More actions for report.json'], 1])
     })
   })
 

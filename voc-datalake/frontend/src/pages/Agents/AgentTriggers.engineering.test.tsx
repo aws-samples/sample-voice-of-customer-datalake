@@ -38,7 +38,18 @@ describe('TriggersSection for an engineering agent', () => {
     expect(screen.getByLabelText('Label')).toHaveValue('voc-agent')
     expect(screen.getByText('On a public repository, an issue starts a run only with this label, which a maintainer adds.')).toBeInTheDocument()
     expect(screen.getByText('Issues ingested in these last days. A label added after this is missed.')).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: /GitHub issue/ })).not.toBeInTheDocument()   // (one at most)
+  })
+
+  it('adds a trigger from one "Add a trigger" menu, with no second GitHub issue (one at most; rule 10: no button per kind)', async () => {
+    const user = userEvent.setup()
+    const onChange = vi.fn()
+    renderWithQueryClient(<TriggersSection draft={draft({ triggers: [ISSUE] })} readOnly={false} onChange={onChange} engineering />)
+    await user.click(screen.getByRole('button', { name: 'Add a trigger' }))
+    expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toStrictEqual(['New reviews', 'Schedule', 'Threshold'])
+    await user.click(screen.getByRole('menuitem', { name: 'Schedule' }))
+    expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({
+      triggers: [ISSUE, expect.objectContaining({ kind: 'schedule' })],
+    }))
   })
 
   it('edits who may start a run without the label', async () => {

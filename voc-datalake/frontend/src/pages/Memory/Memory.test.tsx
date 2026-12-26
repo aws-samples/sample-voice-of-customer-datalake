@@ -132,7 +132,9 @@ describe('Memory page', () => {
     const forget = vi.fn(() => ({ memory: memory('m1', 'A', { status: 'archived' }) }))
     route({ ...listRoutes([memory('m1', 'A')]), 'POST /memory/m1/forget': forget })
     renderMemory()
-    await userEvent.click(await screen.findByRole('button', { name: 'Forget' }))
+    // Edit and Forget are in the card's ⋯ menu, beside +1 (two controls a row, design system rule 10).
+    await userEvent.click(await screen.findByRole('button', { name: 'More actions for A' }))
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Forget' }))
     expect(forget).not.toHaveBeenCalledWith(undefined)
     const dialog = await screen.findByRole('dialog')
     await userEvent.click(within(dialog).getByRole('button', { name: 'Forget' }))
