@@ -24,6 +24,7 @@ from typing import Any, Final, Literal, Protocol
 from engineering.connectors.reactions import PullRequestReactions
 from engineering.connectors.write_policy import BrokerError, WriteRefused
 from engineering.run_links import PullRequestLink
+from engineering.run_pages import RunPages
 
 #: (8.00.00, G248) ``pull_requests``: a page of the repository's pull (merge) requests, a map's ``pr_pages/<n>`` shard.
 ReadKind = Literal['file', 'history', 'issue', 'pull_request', 'pull_requests']
@@ -814,3 +815,6 @@ class Connector:
     #: no token path: every push and pull request on such a connection is refused, ``NoConnection``).
     write_tokens: WriteTokenReader | None = None
     token_writes: TokenWrites | None = None
+    #: (8.00.00, G246) The web app's run pages: the address of the run's pull request report, which the run's pull
+    #: request names (None where the deployment names no ``FRONTEND_URL``: the pull request names none).
+    run_pages: RunPages | None = None

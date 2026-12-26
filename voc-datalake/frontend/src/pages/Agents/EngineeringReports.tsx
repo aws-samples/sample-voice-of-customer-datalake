@@ -6,6 +6,9 @@
  *
  * The version on screen never changes by itself: a newer one the index lists says so, with **Show v<n>**.
  *
+ * (8.00.00) Opened by an address that asks for a report (`?report=pr`: the link the run's pull request carries,
+ * lambda/engineering/run_pages.py), the panel shows that level's report until another is chosen.
+ *
  * The Markdown is the server's (`engineering/reports/render.py`), made from the run's records and its agents' findings:
  * it is read through the shared safe-Markdown policy for agent text (`model`: safe links, no images, no raw HTML).
  *
@@ -112,7 +115,7 @@ function ReportView({ runId, entry }: Readonly<{ runId: string; entry: Engineeri
   )
 }
 
-export function ReportsPanel({ runId, live }: Readonly<{ runId: string; live: boolean }>) {
+export function ReportsPanel({ runId, live, open = null }: Readonly<{ runId: string; live: boolean; open?: string | null }>) {
   const { t } = useTranslation('agents')
   const query = useEngineeringReports(runId, live)
   const [chosen, setChosen] = useState<EngineeringReportEntry | null>(null)
@@ -125,8 +128,10 @@ export function ReportsPanel({ runId, live }: Readonly<{ runId: string; live: bo
   if (query.data === undefined) return failed || null
   const entries = query.data
   if (entries.length === 0) return <>{failed}<p className="text-sm text-muted">{t('engineeringRun.reports.none')}</p></>
-  // The chosen report as the index has it now (its latest version may have moved on).
-  const current = chosen === null ? undefined : entries.find((entry) => sameReport(entry, chosen))
+  // The chosen report as the index has it now (its latest version may have moved on); none chosen yet, the one the
+  // address asked for (8.00.00: the run's pull request report, `?report=pr`).
+  const current = chosen === null ? entries.find((entry) => entry.level === open)
+    : entries.find((entry) => sameReport(entry, chosen))
   return (
     <div className="space-y-4">
       {failed}

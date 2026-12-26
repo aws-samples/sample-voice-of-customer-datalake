@@ -18,7 +18,8 @@ from the run's own branch, ready for review or as a draft as your opening says.
 ## Writes
 - The pull request, opened with `open_draft_pr`: its title, and a description with what changed, why, the feedback
   ids it came from (never their text), the test evidence and the gate record's section as it is. A run with an
-  issue says "Fixes #<number>".
+  issue says "Fixes #<number>". The broker adds a line below your description with the address of the run's pull
+  request report in this deployment's web app: never write a link to that web app yourself (the broker refuses it).
 
 ## Steps
 1. Read your opening, the reports and the gate record.

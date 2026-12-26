@@ -86,6 +86,9 @@ export interface VocProcessingStackProps extends VocStackProps, Pick<WorkspaceDe
   conversationsTable: dynamodb.Table;
   /** voc-workspaces: the retention worker removes the email and name from membership rows on an erasure by email. */
   workspacesTable: dynamodb.Table;
+  /** (8.00.00, G246) The web app's domain (VocCoreStack's distribution): the engineering broker names a run's report
+   *  page there (processing-engineering.ts). */
+  frontendDomainName: string;
   /** voc-watermarks: a workspace's hard delete removes its ingestion watermarks (listed in voc-aggregates). */
   watermarksTable: dynamodb.Table;
   /** voc-participants: a workspace's hard delete's list links (with the flag); an erasure by email's people (7.72.00). */

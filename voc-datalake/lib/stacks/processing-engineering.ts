@@ -31,6 +31,8 @@ export interface ProcessingEngineeringProps {
   engineeringWorkspaceBucket?: s3.IBucket;
   /** voc-workspaces (VocCoreStack): the board's and the broker's freeze reads (engineering/freeze.py). */
   workspacesTable: dynamodb.ITable;
+  /** (8.00.00, G246) The web app's domain (VocCoreStack): the broker names a run's report page there. */
+  frontendDomainName: string;
   /** The deployment's plugins (pluginStatus): the GitHub Issues settings function exists only with github_issues. */
   enabledSources: readonly string[];
   /** The shared API-credentials secret (VocIngestionStack), for the GitHub Issues settings function. */
@@ -56,6 +58,7 @@ export function addProcessingEngineering(scope: Construct, props: ProcessingEngi
       uniqueName, layer, roleNamePattern, kmsKey, deploymentPrefix: props.deploymentPrefix,
       engineeringTable: props.engineeringTable, workspaceBucket: props.engineeringWorkspaceBucket,
       aggregatesTable: props.aggregatesTable, agentsTable: props.agentsTable, workspacesTable: props.workspacesTable,
+      frontendDomainName: props.frontendDomainName,
     });
     createEngineeringAppTokens(scope, {
       uniqueName, layer, signingLayer: broker.signingLayer, kmsKey, deploymentPrefix: props.deploymentPrefix,

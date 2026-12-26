@@ -855,7 +855,14 @@ final go's gate record) and the goal report; and the goal report again, a new ve
 loop learned from. The goal report says **what the agents learned** (the run's `LEARNED#` rows: the version the coach
 proposed or why not, the lesson drafted; both wait for an administrator) and **what improved since the last run** (each
 skill version's scorecard row against the role's newest earlier run: the same version's, else the previous version's;
-`reports/learning.py`). The pull request's description stays the pr-author's.
+`reports/learning.py`). The pull request's description stays the pr-author's, and the broker adds one line below it
+naming the run's PR report in the web app (`engineering/run_pages.py`, 8.00.00): the run's page with `?report=pr`,
+`https://<app>/agents/engineering/<run>?report=pr` (inside a workspace `/workspace/<slug>/…`, the slug read from its
+`META`), which opens the inspector's Reports tab on the PR report once the run's end has built it, for a person signed
+in. A pull request names no other address of the web app: an agent's description that names it is refused, and a line
+it writes in the broker's form is dropped for the broker's own. No line where the broker is told no `FRONTEND_URL`, or
+where the slug cannot be read (logged; the pull request opens without it). The grants: the broker's `FRONTEND_URL`
+and a GetItem of a workspace's `META` held to `pk`, `sk` and `slug` (`grantWorkspaceSlugRead`).
 
 ## Getting better: skills, the coach, the learning loop, memory
 
