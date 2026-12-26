@@ -25,20 +25,21 @@ skill every connection's agents fall back to) and the agent role::
   aside) that the connection's version adds to the shared skill too; anything else the administrator carries. The
   source is kept only in the version's ``promoted_from`` log row, which only an administrator reads
   (``promotion_source``): the shared version every connection reads does not name another connection.
-- **Benchmark**: an administrator, or (8.00.00) the platform's benchmark step for a coach's version
-  (``PlatformStep``: runtime/benchmark_run.py, which measured it in a session of its own; never the coach, which would
-  vouch for its own version) records a proposed version's benchmark gate (``BenchmarkRun``: the pass rates before and after, the cases, the verdict and
-  its reasons, the failure's case) on its ``VER#`` row, with who and when, once: the row's ``benchmark_run`` (and
-  ``benchmark_gate``: passed with a gain on a named failure's case) is written only where there is none, in one
-  transaction with its create-only ``LOG#<version>#benchmarked`` row, so a second record is refused (D1). A failed
-  or mis-recorded benchmark makes that version final: it is never accepted, and the coach cannot propose again for
-  the same run and failure kind (its ``RUN#`` row); a new proposal comes from a new failure (another run), or an
-  administrator writes the fix as their own version, which needs no benchmark. The failure's case is the one the
-  administrator who records the benchmark names, and for a version the coach proposed it must be the case the
-  proposal said it would gain on (its ``expected_case``, written with the row and never changed): a benchmark
-  naming another case, or none, is refused, before the write and as its condition. A person's version is recorded
-  as before, whatever case it names. The row with it stays under ``MAX_ITEM_BYTES`` too, checked before it is
-  written.
+- **Benchmark**: the platform's benchmark step for a coach's version (8.00.00, ``PlatformStep``:
+  runtime/benchmark_run.py, which measures it in an agent session of its own, each case's check run as ``code`` without
+  network), or an administrator, records a proposed version's benchmark gate (never the coach, which would vouch for
+  its own version; ``BenchmarkRun``: the pass rates before and after, the cases, the verdict and its reasons, the
+  failure's case) on its ``VER#`` row, with who and when, once: the row's ``benchmark_run`` (and ``benchmark_gate``:
+  passed with a gain on a named failure's case) is written only where there is none, in one transaction with its
+  create-only ``LOG#<version>#benchmarked`` row, so a second record is refused (D1). A failed or mis-recorded benchmark
+  makes that version final: it is never accepted, and the coach cannot propose again for the same run and failure kind
+  (its ``RUN#`` row); a new proposal comes from a new failure (another run), or an administrator writes the fix as
+  their own version, which needs no benchmark. The failure's case is the one the record names (the step's: the
+  version's own), and for a version the coach proposed it must be the case the proposal said it would gain on (its
+  ``expected_case``, written with the row and never changed): a benchmark naming another case, or none, is refused,
+  before the write and as its condition. The step records only a coach's version, and acceptance still waits for an
+  administrator. A person's version is recorded as before, whatever case it names. The row with it stays under
+  ``MAX_ITEM_BYTES`` too, checked before it is written.
 - **Accept / reject**: an administrator only. Accepting moves the scope's ``current_version`` to the version in one
   transaction with its status, who and when, and its log row; it is refused when the base is no longer current
   (the scope, or for a connection with no version of its own the shared skill, moved meanwhile), checked before and
@@ -183,7 +184,8 @@ def item_bytes(item: Mapping[str, Any]) -> int:
 
 @dataclass(frozen=True)
 class RecordedBenchmark:
-    """A version's benchmark gate as recorded on it: the run, when, and the person who ran it."""
+    """A version's benchmark gate as recorded on it: the run, when, and who recorded it (an administrator, or the
+    platform's benchmark step: ``by_kind`` ``platform``)."""
 
     run: BenchmarkRun
     at: str

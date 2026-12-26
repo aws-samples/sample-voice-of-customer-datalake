@@ -282,7 +282,7 @@
     },
     {
       "key": "lambda/engineering/benchmark/candidate.py",
-      "reason": "A role's skill version as a benchmark candidate (6.29.00): run by the benchmark step for a coach's proposal and the measured runs of the role skills, neither of which lands before phase 3/5 (docs/autonomous-engineering.md, Evaluation); scripts/vulture_whitelist.py names it, and benchmark/test/test_skill_candidate.py drives it on the shipped cases."
+      "reason": "A role's skill version as a benchmark candidate (6.29.00): since 8.00.00 run by the coach's benchmark session inside an agent's MicroVM (runtime/harness/benchmark_cmd.py, on the session's Bedrock client) and by the operator's benchmark/drive.py, never in a Lambda; benchmark/test/test_skill_candidate.py drives it on the shipped cases."
     },
     {
       "key": "lambda/engineering/skills/store.py::SkillStore.seed_shared",
@@ -417,16 +417,12 @@
       "reason": "The orchestration templates' compiler, validator and command line (npm run orchestration:validate, compile, promote-pending, run, calibrate: python -m engineering.orchestration from voc-datalake/lambda), a development step that scripts/validate.sh runs and no Lambda does; bundle.py, the bundle's reader, is the seam the harness takes its skills from (7.50.00's runtime work), and assertions.py the board's evaluator of a step's assertions. lambda/engineering/orchestration/test runs every module."
     },
     {
-      "key": "lambda/engineering/benchmark/cases.py",
-      "reason": "The benchmark's voc-bench/1 cases, loaded by the benchmark step the coach's proposals go through, which lands with the coach (phase 3) and its routes (phase 5): a module only benchmark/runner.py imports until then. lambda/engineering/benchmark/test loads the shipped cases (voc-datalake/templates/orchestration/evals/)."
+      "key": "lambda/engineering/benchmark/cases.py::*",
+      "reason": "Since 8.00.00 the Lambdas load a case (load_case: the Agents API checks a connection's own case before it stores it, benchmark/exchange.py checked_case; the runtime's benchmark step reads ROLE_OF and BenchmarkError); the rest of the module (load_suite, suite_directories, a check's protects and permits, a finding's match) is the benchmark session's, run inside an agent's MicroVM (runtime/harness/benchmark_cmd.py, exchange.suite_for, the images' /opt/voc/evals) and by the operator's benchmark/drive.py, which the Lambda graph cannot see. lambda/engineering/benchmark/test runs it on the shipped cases."
     },
     {
-      "key": "lambda/engineering/benchmark/runner.py",
-      "reason": "The benchmark's runner, called by the benchmark step the coach's proposals go through, which lands with the coach (phase 3) and its routes (phase 5); see benchmark/cases.py's entry. lambda/engineering/benchmark/test runs it on the shipped cases."
-    },
-    {
-      "key": "lambda/engineering/benchmark/gate.py",
-      "reason": "The benchmark gate for a skill version, decided by the benchmark step the coach's proposals go through and recorded with SkillStore.record_benchmark; it lands with the coach (phase 3) and its routes (phase 5); see benchmark/cases.py's entry. lambda/engineering/benchmark/test runs it end to end."
+      "key": "lambda/engineering/benchmark/runner.py::*",
+      "reason": "Since 8.00.00 the runtime's benchmark step reads the scorecards (CaseResult, Scorecard: benchmark/gate.py decide, benchmark/exchange.py read_result); the runner itself (run_suite, run_case, a patch read and applied, a check run) runs only in the benchmark session inside an agent's MicroVM, each check as code without network (runtime/harness/benchmark_cmd.py), and in the operator's benchmark/drive.py, which the Lambda graph cannot see. lambda/engineering/benchmark/test runs it on the shipped cases."
     },
     {
       "key": "lambda/engineering/benchmark/drive.py",

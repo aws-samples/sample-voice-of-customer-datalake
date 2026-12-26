@@ -698,7 +698,8 @@ Learn (`learning/loop.py`; [below](#getting-better-skills-the-coach-the-learning
 72 hours (`learn.after_needs_human_hours`) after it stopped at a person. The flow's start step sets `learn: {enabled,
 model, budget_share, roles, after_needs_human_hours}`. The coach reads bounded, fenced transcript excerpts; its calls
 count in the run's spend (`LEARN#spend`) and stop at `budget_share` of the cost cap. A proposal still needs the
-benchmark gate and an administrator's accept.
+benchmark gate and an administrator's accept: since 8.00.00 the platform measures a coach's version in a benchmark
+session of its own, inside the same share ([Evaluation](#evaluation)).
 
 ### Steering, Restart and the runs list
 
@@ -798,7 +799,7 @@ Agents' skills are versioned in the skills store (`voc-datalake/lambda/engineeri
 (`voc-datalake/lambda/engineering/coach/`) proposes versions from failures, the learning loop
 (`voc-datalake/lambda/engineering/learning/`) runs after each run, and agent memory
 (`voc-datalake/lambda/engineering/agent_memory/`) keeps learned lessons. Not built yet: routes to promote or seed a
-skill, a step that runs a proposal's benchmark.
+skill.
 
 **Skills, visibly and reversibly.** A `voc-skill/1` record (`skills/model.py`, stored as `runtime/harness/skills.py`
 reads it) holds the role, an allowlisted model, the `converse` or `cli` harness, tool names, at most 500 instruction
@@ -808,9 +809,11 @@ lines and examples; never a budget, cap, the dial, permissions or safety. Rows i
 create-only `LOG#` rows. A connection reads its own current version, else the shared one. A proposal is used only once
 an administrator accepts it, while its base is still current; a rollback is a new version restoring an earlier
 accepted one. `SkillStore.seed_shared` starts a shared skill from the shipped record as `<role>@1`.
-**The benchmark gate on acceptance**: an administrator records a version's benchmark once (`record_benchmark`). A
-coach's version is accepted only when that record passed with a rise in pass rate on its `expected_case`, otherwise
-never; a person's version needs no benchmark.
+**The benchmark gate on acceptance**: a version's benchmark is recorded once (`record_benchmark`), by the platform's
+benchmark step for a coach's version (8.00.00: `by` `platform:benchmark`, `by_kind` `platform`; [Evaluation](#evaluation))
+or by an administrator. A coach's version is accepted only when that record passed with a rise in pass rate on its
+`expected_case`, otherwise never, and only by an administrator: the step records a verdict, it never accepts. A
+person's version needs no benchmark.
 
 <a id="the-administrators-reads"></a>**The administrators' reads** (`voc-datalake/lambda/engineering/skills/views.py`,
 Agents → Skills): administrators acting for themselves only (403 otherwise, MCP included), 404 while the module is
@@ -835,6 +838,22 @@ optional `reason` (2,000 characters, redacted); 409 "it changed since you opened
   (once; a passed verdict with a fallen rate is 400).
 - `POST /agents/engineering/skills/<role>/versions` `{base_version, instructions, examples, summary}` → 201: a
   person's own version on the current one.
+
+<a id="a-connections-own-benchmark-cases"></a>**A connection's own benchmark cases** (8.00.00,
+`voc-datalake/lambda/shared/agents_engineering_bench_routes.py` over `lambda/engineering/benchmark/connection_cases.py`;
+Agents → Skills → a connection → Benchmark cases): same callers (administrators acting for themselves, 403 otherwise,
+404 while the module is off), in the request's engineering scope.
+- `GET /agents/engineering/connections/<id>/benchmark-cases` → `{connection, cases: [{id, version, kind, title,
+  retired, by, at}], max_live}`: one bounded Query of the cases' `HEAD` rows.
+- `PUT /agents/engineering/connections/<id>/benchmark-cases/<case>` `{expected_version, case: {record, files}, reason?}`
+  (a new version: `record` the case's `case.json`, `files` its fixture's files as text by path) or
+  `{expected_version, retired: true, reason?}` (its retirement) → `{connection, case}`. 400 when the case does not load
+  exactly as the benchmark session loads it (every bound, path and link rule of a shipped case) or past `max_live` (10)
+  live cases; 404 for the retirement of a case not stored; 409 when it moved since the screen read it.
+Rows `WS#<ws>#BENCH#<connection>`: `HEAD#<case>` and one create-only `CASE#<case>#V<nnnnnn>` per version (who, when,
+why), written in one transaction held to `expected_version`. Nothing is overwritten or deleted (D1): a retired case
+is a version of its own, no longer run, and a later version brings it back. Grant `BenchmarkCaseWrites`: PutItem on
+`WS#*#BENCH#*` only.
 Each announcement is kept on the `LOG#` row and (8.00.00) said on the bus after the transaction
 (`skills/announce.py`): an acceptance to the run the accepted version came from, a rollback to the run of the version it
 replaced, from the Agents API's source as the person (its grant's detail types gain `skill.accepted` and
@@ -1038,12 +1057,39 @@ a higher read raises the default, a `-c engineeringModelPrices` row wins, a fail
 ## Evaluation
 
 A benchmark of fixture repositories (`voc-datalake/lambda/engineering/benchmark/`, cases in
-`voc-datalake/templates/orchestration/evals/`): bugs, reviews, features and a monorepo, scored per model and skill
-version on pass rate, cost and time. `benchmark/runner.py` applies a candidate's patch to a copy and runs the case's
-check (no sandbox: an honest candidate is assumed); `benchmark/gate.py` passes a skill version only with no regression
-and a gain on the failure's case, which the skills store needs to accept a coach's version. For a real-model
-comparison of two skill mappings an operator runs `python -m engineering.benchmark.drive` by hand (`benchmark/drive.py`):
-each Bedrock send is priced at its worst case first and refused past `--cap-usd`.
+`voc-datalake/templates/orchestration/evals/`, shipped in the engineering images under `/opt/voc/evals`): bugs,
+reviews, features and a monorepo, scored per model and skill version on pass rate, cost and time.
+`benchmark/runner.py` reads a candidate's patch and refuses it before git sees it, applies it to a copy and runs the
+case's check; `benchmark/gate.py` passes a skill version only with no regression and a gain on the failure's case,
+which the skills store needs to accept a coach's version.
+
+**The coach's benchmark step** (8.00.00, `voc-datalake/lambda/engineering/runtime/benchmark_run.py`, the runtime's
+`benchmark` action). A case's check runs code a model wrote, so it never runs in a Lambda. Once the coach proposes a
+version (`_learn_from`, `runtime/handler.py`), the runtime hands the step on to itself, asynchronously:
+1. it checks Learn's budget for the run, then writes the request once under the run's `_bench/` keys
+   (`runtime/benchmark_wiring.py`: the proposed version, its base and the connection's live cases). A version the
+   coach did not propose, or one with no base, already measured, of a role no case runs, or whose `expected_case` is
+   not among its role's cases, is `not_measured`, and nothing starts;
+2. it starts an AgentCore VM of its own for the version's role, as an agent of the failed run (`<role>-999`), with a
+   **benchmark session** (`runtime/launcher.py` `bench_for`: Bedrock and the run's objects only; no board, broker,
+   bus, queue or parameter) and runs `harness.py benchmark` there (`runtime/harness/benchmark_cmd.py`): both skills
+   on the role's shipped cases and the connection's own, each check handed to the session's runner as **`code`,
+   without network**, with no credential in its environment and none it can read, killed at its timeout;
+3. it polls the exec for at most 4 minutes a step and hands itself on with its state alone, for at most 3 hours in
+   all;
+4. once the session has written its scorecards (under its own agent keys), the runtime decides (`gate.py`), records
+   the verdict on the version as the platform's step (`record_benchmark`, once, with a comment that names any of the
+   connection's cases left out because they did not load) and counts the sessions' tokens in the run's Learn spend;
+5. it ends the VM in a `finally` on every way out but a hand-on that went through; the VM's idle timeout is only the
+   backstop.
+The verdict is only a record: an administrator still accepts or rejects the version. The step's grants
+(`lib/stacks/engineering-benchmark-grants.ts`): PutObject of the request (create-only), GetObject of the session's
+scorecards (no listing), GetItem and Query of `WS#<ws>#BENCH#*`; no delete, and no fixed cost (a session runs only for a
+coach's proposal and ends with it). A connection adds cases of its own through
+[its benchmark cases' routes](#a-connections-own-benchmark-cases).
+
+For a real-model comparison of two skill mappings an operator also runs `python -m engineering.benchmark.drive` by hand
+(`benchmark/drive.py`): each Bedrock send is priced at its worst case first and refused past `--cap-usd`.
 
 ## Cost
 
@@ -1064,7 +1110,6 @@ Budget alerts at 80%, 100% and each further 50% stop nothing; the optional hard 
   MCP tool; MCP covers runs ([MCP for runs](#mcp-for-runs)).
 - Not built yet: a self-managed GitLab instance; the dependency caches' filler; per-step waits in AI-assisted mode.
 - Open decision: whether a passing skill version may apply itself in AI-driven mode.
-- No step invokes the benchmark (only the by-hand `benchmark.drive`); no measured run on a real model; a
-  connection's own cases are not built.
+- The coach's benchmark step has not been run against a deployment yet: no measured benchmark on a real model.
 - The ledger does not count the coach's calls; the run monitor has no live cost line.
 - Under `aws_review`, unchecked models may be refused; whether kiro-cli 3.12.0 lists GPT 5.6 is not checked.

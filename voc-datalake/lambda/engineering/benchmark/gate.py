@@ -9,9 +9,16 @@ version). It passes only when
   passes it and the baseline did not (a gain on the failure's case).
 
 Its reasons are plain sentences, each naming its case (past ``REGRESSIONS_QUOTED`` regressions, the rest are named
-in one line, so a verdict always fits its record, whatever its checks printed). The verdict carries the failure's case it checked, and
-``benchmark_run`` takes it from there when it turns the verdict into the record the skills store keeps on the
-version's row (``SkillStore.record_benchmark``): a record never names a gain the gate did not check.
+in one line, so a verdict always fits its record, whatever its checks printed). The verdict carries the failure's case
+it checked, and ``benchmark_run`` takes it from there when it turns the verdict into the record the skills store keeps
+on the version's row (``SkillStore.record_benchmark``): a record never names a gain the gate did not check.
+
+Since 8.00.00 the platform's benchmark step decides here (runtime/benchmark_run.py): a coach's proposed version and
+the version it was written on run on the role's shipped cases and the connection's own (benchmark/connection_cases.py)
+in an agent session of their own, each check as ``code`` without network (runtime/harness/benchmark_cmd.py); the
+runtime reads the two scorecards the session wrote, calls ``decide`` with the version's expected case, and records the
+verdict as the platform's step. Nothing that session says passes a version by itself, and an administrator still
+accepts or rejects it.
 """
 from __future__ import annotations
 
