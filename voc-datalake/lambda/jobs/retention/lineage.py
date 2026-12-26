@@ -66,13 +66,13 @@ from typing import Any, Final
 
 from botocore.exceptions import ClientError
 
-from jobs.retention import briefs, voice_scratch, workspaces
-from jobs.retention.briefs import MARK_FIELD
+from jobs.retention import voice_scratch, workspaces
 from jobs.retention.copies import tombstone_key
 from jobs.retention.registries import OWED_SOURCES
-from jobs.retention.runs import LINEAGE_ALL, LINEAGE_WORKSPACES
+from jobs.retention.runs import LINEAGE_ALL, LINEAGE_WORKSPACES, erased_mark
 from shared.aws import is_conditional_check_failure
 from shared.batch_get import batch_get_all
+from shared.brief_redaction import MARK_FIELD
 from shared.feature_requests_raw import FEATURE_REQUESTS_SOURCE
 from shared.feedback_sampling import INPUT_FEATURE_REQUEST_IDS_FIELD, INPUT_FEEDBACK_IDS_FIELD
 from shared.ingest_tables import table_view
@@ -82,7 +82,6 @@ from shared.persona_grounding import EVIDENCE_UPDATES_FIELD, evidence_update_ent
 from shared.project_keys import project_partitions
 from shared.project_walk import checked_ids, checked_key, is_project_id, query_page
 from shared.retention import BOARD_COUNTER
-from shared.timestamps import now_iso
 from shared.ws_repo import WORKSPACE_FIELD, WorkspaceScope, scope_from_message, ws_table
 
 # The board requests a document / persona / research result read (written by the generators, C5 of 6.01.00);
@@ -141,17 +140,6 @@ def erased_ids(aggregates_table: Any, sources: Sequence[str], ids: Iterable[str]
                          read_options={'ProjectionExpression': 'sk'})
     prefix = '' if scope is None else f'{scope.ws}#'
     return {str(row['sk']).removeprefix(prefix) for row in rows}
-
-
-def erased_mark(row: Mapping[str, Any], removed: int, run: Mapping[str, Any]) -> dict[str, Any]:
-    """The row's ``erased_evidence`` once ``removed`` more of its ids went (``count`` adds up over runs): this run's
-    job (or run) id, its mode and the time; engineering_lineage.py marks with it too."""
-    previous = row.get(MARK_FIELD)
-    before = previous.get('count') if isinstance(previous, Mapping) else 0
-    return {
-        'count': int(before or 0) + removed, 'job_id': run.get('job_id') or run['run_id'],
-        'mode': run['mode'], 'at': now_iso(),
-    }
 
 
 def _list_update(row: Mapping[str, Any], erased: set[str]) -> tuple[list[str], list[str], dict[str, str],
@@ -299,28 +287,20 @@ def deployment_step(projects_table: Any, aggregates_table: Any, run: dict[str, A
     (7.84.00's ``found``: ``scan``) starts the pass again from the top, every mark being idempotent."""
     if (cursor or {}).get('found') == workspaces.LEGACY_FOUND_SCAN:
         cursor = None
-    known = ('ids', 'start', 'library', *workspaces.projects_keys(None), *voice_scratch.CURSOR_KEYS,
-             *briefs.CURSOR_KEYS)
+    known = ('ids', 'start', 'library', *workspaces.projects_keys(None), *voice_scratch.CURSOR_KEYS)
     at = {name: value for name, value in (cursor or {}).items() if name in known}
     return _projects_step(projects_table, aggregates_table, run, None, at, voice)
 
 
 def _projects_step(projects_table: Any, aggregates_table: Any, run: dict[str, Any], scope: WorkspaceScope | None,
                    at: dict[str, Any], voice: voice_scratch.VoiceScratch | None = None) -> dict[str, Any] | None:
-    """One step of a scope's projects, as both passes walk them: first the scope's morning briefs, each card quoting or
-    citing an erased id redacted (briefs.py, 8.00.00); then (with ``voice``, the voice personas) a page of
+    """One step of a scope's projects, as both passes walk them: first (with ``voice``, the voice personas) a page of
     the scope's voice scratch, its sessions citing an erased id deleted (voice_scratch.py); then a filtered page of
     the first project's own partition and its marks; or the scope's next page of projects (workspaces.py
     ``registry_step``: a workspace's registry or the deployment's); or its persona library (``library_step``); None
     once all are done."""
-    erased_here = partial(_erased_in_scope, aggregates_table, run, scope)
-    if not at.get(briefs.DONE):
-        at = briefs.step(aggregates_table, run, scope, at, erased_here,
-                         lambda previous, removed: erased_mark({MARK_FIELD: previous}, removed, run))
-        if not at.get(briefs.DONE):
-            return at
     if voice is not None and not at.get(voice_scratch.DONE):
-        return voice.step(run, scope, at, erased_here)
+        return voice.step(run, scope, at, partial(_erased_in_scope, aggregates_table, run, scope))
     ids = checked_ids(at.get('ids'), is_project_id, 'ids')
     if ids:
         return _partition_step(projects_table, aggregates_table, run, scope, ids, at)
@@ -333,7 +313,7 @@ def _projects_step(projects_table: Any, aggregates_table: Any, run: dict[str, An
 
 def _erased_in_scope(aggregates_table: Any, run: Mapping[str, Any], scope: WorkspaceScope | None,
                      ids: Iterable[str]) -> set[str]:
-    """Of ``ids`` (reviews a scope's copies cite: its briefs, its voice scratch), those with a tombstone in the scope."""
+    """Of ``ids`` (reviews a scope's voice scratch cites), those with a tombstone in the scope."""
     return erased_ids(aggregates_table, _review_sources(run, scope), ids, scope)
 
 

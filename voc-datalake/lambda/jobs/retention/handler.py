@@ -177,6 +177,7 @@ from jobs.retention import (
     agent_memory,
     board_ballots,
     boards,
+    brief_backfill,
     briefs,
     email_senders,
     engineering_actors,
@@ -283,6 +284,7 @@ JOB_ID_RE: Final = re.compile(r'^er_[0-9a-f]{12}\Z')
 STATUS_COMPLETED: Final = 'completed'
 STATUS_FAILED: Final = 'failed'
 PHASE_REGISTRIES: Final = registries.PHASE
+PHASE_BRIEF_CITATIONS: Final = brief_backfill.PHASE
 PHASE_ITEMS: Final = 'items'
 PHASE_FORM_TESTS: Final = 'form_tests'
 PHASE_EXPORTS: Final = 'exports'
@@ -1287,6 +1289,10 @@ def _phases(walk: Walk) -> list[str]:
     phases = [PHASE_ITEMS, PHASE_FORM_TESTS]
     # 7.93.00 (3g-d2): every run that names no workspace and can delete or replay first checks the deployment's review registries.
     first = [PHASE_REGISTRIES] if 'projects' in walk.tables and not walk.run.get('workspace_id') else []
+    if not walk.run.get('workspace_id'):
+        # 8.00.00 (W7b): and before them indexes the briefs written before 8.00.00 (brief_backfill.py), so no review
+        # is deleted while a brief citing it is missing from the citation index (one read once done).
+        first.insert(0, PHASE_BRIEF_CITATIONS)
     # The exports of every workspace the item scan, the memberships, the projects or the participants reached, after
     # them (decided when it is reached: exports.py), so an export started between them is swept too; before the
     # lineage passes. Each such workspace's exports were already closed (locked, marked erased) when the run first met
@@ -1468,6 +1474,8 @@ _PHASE_RUNNERS: Final[dict[str, Callable[[Walk, dict | None], dict | None]]] = {
     PHASE_RAW: _sweep_raw,
     PHASE_LINEAGE: _mark_lineage,
     PHASE_REGISTRIES: _check_registries,
+    PHASE_BRIEF_CITATIONS: lambda walk, cursor: _step_walk(
+        walk, PHASE_BRIEF_CITATIONS, cursor, lambda _at: None if brief_backfill.step(walk.aggregates) else {}),
     PHASE_WORKSPACE_PROJECTS: _erase_from_projects,
     PHASE_WORKSPACE_LINEAGE: _mark_workspace_lineage,
     PHASE_PARTICIPANTS: _erase_participants,
@@ -1517,6 +1525,9 @@ def handle_event(event: dict[str, Any], context: Any) -> dict:
         tables = _tables()
         return migration_hold.check_freeze(tables.get(members.STORE_MEMBERS), tables.get('aggregates'), event,
                                            datetime.now(UTC))
+    if mode == brief_backfill.MODE:   # 8.00.00 (W7b): the briefs' citation index, a window with nothing to do started it
+        return brief_backfill.run_alone(_tables()['aggregates'], event, _lambda_clock(context),
+                                        lambda payload: invoke_lambda_async(context.function_name, payload))
     if mode == gone_copies.MODE:   # the owner's item 1 of 12-15: default's copies of erased sources M3 named gone
         tables = _tables()
         return gone_copies.handle(event, {'aggregates': tables['aggregates'],
@@ -1659,8 +1670,12 @@ def _run(tables: dict[str, Any], context: Any, event: dict[str, Any], state: dic
         owed_only = filters is None and mode == MODE_RETENTION and 'projects' in tables and registries.owes(
             aggregates_table)
         if filters is None and not owed_only:
-            # Retention with no retained source still audits its (empty) run;
+            # Retention with no retained source still audits its (empty) run, and starts the briefs' citation index
+            # backfill while it is not done (brief_backfill.py: no deployment waits for an erasure to finish it);
             # an erase event that cannot run leaves its job as it was.
+            if mode == MODE_RETENTION:
+                brief_backfill.start_if_pending(
+                    aggregates_table, lambda payload: invoke_lambda_async(context.function_name, payload))
             return (_finish(aggregates_table, state, STATUS_COMPLETED) if mode == MODE_RETENTION
                     else {'status': 'nothing_to_do'})
         # Precondition 7: a run of the deployment's scope holds the migration lock from its first step to its last; while

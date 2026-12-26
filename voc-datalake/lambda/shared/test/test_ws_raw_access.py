@@ -390,9 +390,6 @@ ALLOWED: Final[dict[str, tuple[int, dict[str, int]]]] = {
     # granted only those (lib/utils/migration-default.ts ``erasureScopesOf``, LOCKSTEP).
     'lambda/jobs/retention/engineering_actors.py': (3, {'ingest_table(None)': 1}),
     'lambda/jobs/retention/handler.py': (3, {'Table': 3}),
-    # 8.00.00 (W4a): the deployment's brief registry and partitions in voc-aggregates (BRIEFINDEX, BRIEF#, BRIEFORG#),
-    # which name no workspace; a workspace's brief is read through its own WS#{ws}#BRIEF partition.
-    'lambda/jobs/retention/briefs.py': (3, {'ingest_table(None)': 1}),
     # 7.93.00 (3g-d2): the registries phase's two reads of the deployment's own rows on voc-projects seen as itself
     # (the marker is the deployment's, as is its project index; no workspace has either): the backfill's marker
     # (marker_present, until 7.93.00 workspaces.py's deployment_found) and the project index's page (step).
@@ -466,6 +463,9 @@ ALLOWED: Final[dict[str, tuple[int, dict[str, int]]]] = {
     'lambda/shared/avatar.py': (3, {'put_object': 1}),
     # BatchGetItem's one bounded helper (MCP tokens, projects); the layer's `batch_get_item` is the workspace's.
     'lambda/shared/batch_get.py': (0, {'batch': 1, 'meta.client': 1}),
+    # 8.00.00 (W7b): the erasure marks' read, a BatchGetItem on the scope's own view (table_view: a workspace's
+    # keys checked by the layer), the brief citation index's one multi-item call.
+    'lambda/shared/briefing_citations.py': (3, {'batch': 1}),
     'lambda/shared/cloudfront_signing.py': (3, {'generate_presigned_url': 1}),
     # 7.253.00: the connectors' and scrapers' last-run read, its deployment-wide batch read (a workspace's goes through
     # its own view, uncounted).

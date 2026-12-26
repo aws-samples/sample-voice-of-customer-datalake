@@ -25,6 +25,7 @@ from jobs.retention import registries
 from jobs.retention.exports import ERASED_WORKSPACES
 from shared import erased_items, job_notices
 from shared.aws import is_conditional_check_failure
+from shared.brief_redaction import MARK_FIELD
 from shared.erasure_jobs import job_key, job_partition
 from shared.ingest_tables import table_view
 from shared.logging import logger
@@ -699,3 +700,14 @@ def note_waiting(aggregates_table: Any, run: Mapping[str, Any], *, waiting: bool
     except ClientError as e:
         if not is_conditional_check_failure(e):
             raise
+
+
+def erased_mark(row: Mapping[str, Any], removed: int, run: Mapping[str, Any]) -> dict[str, Any]:
+    """The row's ``erased_evidence`` once ``removed`` more of its ids went (``count`` adds up over runs): this run's
+    job (or run) id, its mode and the time; lineage.py, engineering_lineage.py and briefs.py mark with it."""
+    previous = row.get(MARK_FIELD)
+    before = previous.get('count') if isinstance(previous, Mapping) else 0
+    return {
+        'count': int(before or 0) + removed, 'job_id': run.get('job_id') or run['run_id'],
+        'mode': run['mode'], 'at': now_iso(),
+    }

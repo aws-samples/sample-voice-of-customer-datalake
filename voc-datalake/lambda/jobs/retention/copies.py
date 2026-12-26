@@ -8,7 +8,8 @@ hand-over can therefore leave a tombstone whose item is still there (the next
 generation deletes it, and re-writes the same key), never a delete without a
 tombstone.
 
-Then the item goes with its own raw archive (``retention.delete_item`` /
+Then (a review) every morning brief of its scope that cites it is redacted (briefs.py ``reach``: by the brief's
+citation index, before the item goes), and the item goes with its own raw archive (``retention.delete_item`` /
 ``retention.delete_radar_item``). The whole file an item came from (a CSV / JSON upload, a form import's original
 or a paste, in either scope) is deleted only by a whole-source erasure (the deployment's CSV / JSON upload; a paste
 file or a form import's original goes with that erasure's sweep of ``raw/{source}/``); any other run lists it for
@@ -31,7 +32,7 @@ from collections.abc import Mapping, Sequence
 from types import MappingProxyType
 from typing import Any, Final
 
-from jobs.retention import exports, workspaces
+from jobs.retention import briefs, exports, workspaces
 from jobs.retention.runs import (
     MODE_ERASE,
     job_scope,
@@ -173,6 +174,9 @@ class ItemDeleter:
                 note_radar_workspace(run, scope.ws)
                 note_lineage_workspace(run, scope.ws)
         else:
+            # Its morning-brief copies first (briefs.py): after its tombstone, before it goes, so a crash in between
+            # meets it again and reaches them again.
+            briefs.reach(self._tables['aggregates'], run, _feedback_id(item), scope)
             copied = self._delete_copies(item, silver=True)
             _, objects = retention.delete_item(self._tables[STORE_FEEDBACK], self._s3, self._bucket, item)
             objects += copied
