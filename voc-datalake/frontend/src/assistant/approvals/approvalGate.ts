@@ -4,6 +4,8 @@
  *
  * @module assistant/approvals/approvalGate
  */
+import { holdsAdminFor } from '@stream/assistant/contract'
+import type { AdminRights } from '@stream/assistant/contract'
 import type { ApprovalInterrupt, WriteToolDefinition } from '../types'
 import type { Expiry } from './useExpiry'
 
@@ -25,6 +27,15 @@ export function checkArgs(definition: WriteToolDefinition | undefined, args: unk
       return path === '' ? issue.message : `${path}: ${issue.message}`
     }),
   }
+}
+
+/**
+ * Whether Approve is held because the approver lacks the admin an admin-only tool needs where the request acts
+ * (8.00.00, G5): the scope's (a workspace's own admin role inside one), the user directory's the `admins` group, as
+ * the stream offered the tool (contract `holdsAdminFor`). The server decides the write either way.
+ */
+export function isAdminBlocked(definition: Pick<WriteToolDefinition, 'name' | 'adminOnly'> | undefined, rights: AdminRights): boolean {
+  return definition?.adminOnly === true && !holdsAdminFor(definition.name, rights)
 }
 
 /** Destructive if EITHER side says so — the stricter reading wins. */

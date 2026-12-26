@@ -55,8 +55,12 @@ export interface WriteToolExecutionContext {
   shown?: ShownRecord
   /** The conversation the card belongs to (a plan records where it was approved). */
   conversationId?: string
-  /** Whether the approver is an admin (the plan check's allowed packs). */
+  /** Whether the approver is in the deployment's `admins` group (the plan check's allowed packs, the user directory). */
   isAdmin?: boolean
+  /** Whether the approver administers the scope the request acts in: inside a workspace its admin role there, outside
+   *  one the `admins` group (@stream/assistant/contract `AdminRights.scope`; Settings/useBrandEditRight.ts). Absent:
+   *  the same as `isAdmin`. */
+  scopeAdmin?: boolean
 }
 
 export interface WriteToolDefinition<A = unknown> {

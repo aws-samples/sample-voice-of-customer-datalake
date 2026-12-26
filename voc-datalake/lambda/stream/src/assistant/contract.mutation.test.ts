@@ -28,13 +28,15 @@ describe('packsForPage — every page loads core plus its own packs', () => {
     ['agents', 'core+agents+memory'],
     ['agent', 'core+agents+memory'],
     ['company', 'core+company'],
+    ['participants', 'core+participants'],
     ['other', 'core+insights'],
   ])('%s → %s for an admin', (kind, packs) => {
     expect(packsForPage(kind, true).join('+')).toBe(packs);
   });
 
-  it('drops only the admin-only settings pack for a non-admin', () => {
+  it('drops only the admin-only settings and participants packs for a non-admin', () => {
     expect(packsForPage('settings', false)).toStrictEqual(['core', 'company']);
+    expect(packsForPage('participants', false)).toStrictEqual(['core']);
   });
 });
 

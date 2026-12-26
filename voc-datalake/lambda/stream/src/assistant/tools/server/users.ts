@@ -1,14 +1,16 @@
 /**
  * User-administration reads of the `settings` pack (admin-only): `list_users`
- * and `get_user_access`, synchronous invokes of the Users API as the caller
- * (its routes are `require_admin`, so a non-admin is refused twice: here,
- * before any invoke, and by the route itself).
+ * and `get_user_access`, synchronous invokes of the Users API as the caller.
+ * `GET /users` is `require_admin` (the deployment's `admins`, in every scope) and the category-access route
+ * `require_settings_admin` (the scope's admin): contract.ts `holdsAdminFor`. A caller without that admin is refused
+ * twice: here, before any invoke, and by the route itself.
  *
  * The directory is sensitive: only allowlisted fields reach the model — never
  * a user's Cognito `sub` (category owners and access rows are keyed by it) nor
  * the user flags — strings are clipped, and the listing is capped.
  */
 import { z } from 'zod';
+import { adminRightsOf, holdsAdminFor } from '../../contract.js';
 import type { AssistantRunContext, ServerToolDefinition } from '../../types.js';
 import type { ToolDeps } from '../deps.js';
 import { AssistantToolError } from '../errors.js';
@@ -51,7 +53,9 @@ const accessBodySchema = z.object({
 });
 
 function requireAdmin(ctx: AssistantRunContext, name: string): void {
-  if (!ctx.isAdmin) throw new AssistantToolError('not_permitted', `${name} is only available to administrators.`);
+  if (!holdsAdminFor(name, adminRightsOf(ctx))) {
+    throw new AssistantToolError('not_permitted', `${name} is only available to administrators.`);
+  }
 }
 
 /** `GET /users` as the caller: the user rows (lenient: non-records are dropped). */

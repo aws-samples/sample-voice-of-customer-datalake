@@ -25,7 +25,7 @@
  */
 import { randomUUID } from 'node:crypto';
 import type { ContentBlock, ToolResultStatus } from '@aws-sdk/client-bedrock-runtime';
-import { ADMIN_ONLY_CLIENT_TOOLS, type ClientToolName } from '../contract.js';
+import { ADMIN_ONLY_CLIENT_TOOLS, adminRightsOf, holdsAdminFor, type ClientToolName } from '../contract.js';
 import type {
   AssistantRunContext,
   AssistantToolset,
@@ -215,7 +215,7 @@ async function describedSummary(
 }
 
 async function runClientTool(call: ToolUseBlock, tool: ClientToolDefinition, c: CallContext): Promise<void> {
-  if (isAdminOnlyClientTool(tool.name) && !c.ctx.isAdmin) {
+  if (isAdminOnlyClientTool(tool.name) && !holdsAdminFor(tool.name, adminRightsOf(c.ctx))) {
     settle(call, c, 'Error: this action requires an administrator.');
     return;
   }

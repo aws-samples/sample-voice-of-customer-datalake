@@ -81,7 +81,8 @@
     "participants"
   ],
   "admin_only_packs": [
-    "settings"
+    "settings",
+    "participants"
   ],
   "write_tools": {
     "core": [

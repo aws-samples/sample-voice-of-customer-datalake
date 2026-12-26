@@ -17,7 +17,8 @@
  *   group alone is never enough to save in a workspace, so their conversations there are kept only once they add
  *   themselves as a member.
  * Read fresh (strongly consistent, no cache) once per run, at its start, as api/chat_handler.py reads it fresh for each
- * write: a removed member starts no run that saves there.
+ * write: a removed member starts no run that saves there. The same read gives the run its scope's admin
+ * (`resolveRunMember`, 8.00.00): which admin-only packs and tools the assistant offers (contract.ts `holdsAdminFor`).
  * Each session write inside the workspace then asks again whether it is still active
  * (`createWorkspaceStatusCheck`, called by the store's put), and so does each tool round, fresh (`isActive`,
  * runtime/loop.ts and plan-step/think.ts, 7.615.00: a workspace deleted mid-run ends it before that round reads).
@@ -25,7 +26,7 @@
  * (lib/utils/workspace-resolution-grants.ts `grantWorkspaceRoleAndStatusReads`).
  */
 import { ApiError, ValidationError } from '../../lib/errors.js';
-import { parseGroups } from '../runtime/event.js';
+import { isAdminCaller, parseGroups } from '../runtime/event.js';
 import { WORKSPACE_ID } from '../../lib/workspace-id.js';
 import type { CallerClaims } from '../types.js';
 import { readWorkspaceRow, readWorkspaceStatus, type StatusDocClient } from './workspace-status.js';
@@ -35,7 +36,12 @@ export const WORKSPACE_NOT_FOUND = 'Workspace not found';
 /** LOCKSTEP with lambda/shared/workspace.py `_workspace_id`'s 400: a header that is there but blank. */
 const WORKSPACE_HEADER_REQUIRED = 'The X-Workspace-Id header is required';
 /** LOCKSTEP with lambda/shared/workspace.py `ROLES`. */
-const ROLES: ReadonlySet<string> = new Set(['viewer', 'editor', 'admin']);
+const ROLES = ['viewer', 'editor', 'admin'] as const;
+export type WorkspaceRole = (typeof ROLES)[number];
+
+function isWorkspaceRole(value: unknown): value is WorkspaceRole {
+  return typeof value === 'string' && ROLES.some((role) => role === value);
+}
 /** LOCKSTEP with lambda/shared/platform_admin.py `PLATFORM_ADMIN_GROUP`. */
 const PLATFORM_ADMIN_GROUP = 'platform-admins';
 /** LOCKSTEP with lambda/shared/project_access.py `SYNTHETIC_SUBJECT_PREFIXES`. */
@@ -57,6 +63,10 @@ export interface SessionOwner {
 
 export interface WorkspaceMembership {
   isMember(workspace: string, sub: string): Promise<boolean>;
+  /** The caller's role in an active workspace (its `MEMBER#` row, then its `META`'s status, fresh), undefined for a
+   *  non-member, an unknown role or a workspace that is not active: `isMember` with the role it read. Absent (a
+   *  double that answers membership only): the run knows no role, so the caller administers nothing there. */
+  memberRole?(workspace: string, sub: string): Promise<WorkspaceRole | undefined>;
   /** Whether the workspace is active (its `META`'s status, fresh): an entered platform admin's run answers only in a
    *  live one (7.614.00, as api/chat_handler.py's list), and every run in a workspace asks it again before each of
    *  its tool rounds (7.615.00, `workspaceLiveCheck`). */
@@ -77,13 +87,15 @@ const MEMBER_ROW_ATTRIBUTES = ['pk', 'sk', 'role'] as const;
 export function createWorkspaceMembership(client: MembershipDocClient, tableName: string): WorkspaceMembership {
   // Fresh, uncached: a run that starts after the workspace is marked `deleting` saves nothing.
   const isActive = async (workspace: string) => await readWorkspaceStatus(client, tableName, workspace) === 'active';
+  const memberRole = async (workspace: string, sub: string): Promise<WorkspaceRole | undefined> => {
+    const { role: stored } = await readWorkspaceRow(client, tableName, { pk: `WS#${workspace}`, sk: `MEMBER#${sub}` },
+      MEMBER_ROW_ATTRIBUTES);
+    if (!isWorkspaceRole(stored)) return undefined;
+    return await isActive(workspace) ? stored : undefined;
+  };
   return {
-    async isMember(workspace, sub) {
-      const { role: stored } = await readWorkspaceRow(client, tableName, { pk: `WS#${workspace}`, sk: `MEMBER#${sub}` },
-        MEMBER_ROW_ATTRIBUTES);
-      if (typeof stored !== 'string' || !ROLES.has(stored)) return false;
-      return isActive(workspace);
-    },
+    isMember: async (workspace, sub) => await memberRole(workspace, sub) !== undefined,
+    memberRole,
     isActive,
   };
 }
@@ -107,14 +119,39 @@ export async function workspaceStillLive(ctx: { readonly workspaceLive?: () => P
 }
 
 /**
- * The run's session owner (see the module docstring): undefined for an entered platform admin who is not a member
- * (the run saves nothing); `WorkspaceNotFoundError` for any other caller the workspace is not theirs, and also when
- * the request names one but this deployment has no membership table to check it against.
+ * What a run's start knows of the caller where the request acts: whose conversation it saves (`owner`, undefined for
+ * an entered platform admin who is not a member: the run saves nothing) and whether the caller administers that scope
+ * (`scopeAdmin`, contract.ts `AdminRights.scope`).
  */
-export async function resolveSessionOwner(membership: WorkspaceMembership | undefined,
-  claims: Pick<CallerClaims, 'sub' | 'voc:workspace' | 'cognito:groups'>): Promise<SessionOwner | undefined> {
+export interface RunMember {
+  readonly owner: SessionOwner | undefined;
+  readonly scopeAdmin: boolean;
+}
+
+/**
+ * The caller's standing in an active workspace: a member, and whether an admin there (their own `MEMBER#` role, LOCKSTEP
+ * with lambda/shared/workspace.py `is_workspace_admin` for a member); undefined for anyone else. A double without
+ * `memberRole` answers membership only: never an admin.
+ */
+async function standingIn(membership: WorkspaceMembership, workspace: string,
+  sub: string): Promise<{ readonly admin: boolean } | undefined> {
+  if (membership.memberRole === undefined) return await membership.isMember(workspace, sub) ? { admin: false } : undefined;
+  const role = await membership.memberRole(workspace, sub);
+  return role === undefined ? undefined : { admin: role === 'admin' };
+}
+
+/**
+ * The run's member (see the module docstring and `RunMember`). Outside a workspace the caller's own partition, and
+ * the deployment's `admins` group is the scope's admin. Inside one the scope's admin is the caller's own `admin` role
+ * there, never the `admins` group (lambda/shared/request_workspace.py `require_settings_admin`), nor a platform admin's
+ * entry: the token's group alone makes no one a workspace's admin here, as it saves nothing there (each domain API
+ * live-checks an entry itself). `WorkspaceNotFoundError` for any other caller the workspace is not theirs, and also
+ * when the request names one but this deployment has no membership table to check it against.
+ */
+export async function resolveRunMember(membership: WorkspaceMembership | undefined,
+  claims: Pick<CallerClaims, 'sub' | 'voc:workspace' | 'cognito:groups'>): Promise<RunMember> {
   const sent = claims['voc:workspace'];
-  if (sent === undefined) return { sub: claims.sub };
+  if (sent === undefined) return { owner: { sub: claims.sub }, scopeAdmin: isAdminCaller(claims) };
   const named = sent.trim();
   // A header that is there but blank: the APIs' 400 (lambda/shared/workspace.py `_workspace_id`), never the caller's
   // partition outside any workspace (M3-2's review: it would also have slipped past the freeze).
@@ -123,8 +160,9 @@ export async function resolveSessionOwner(membership: WorkspaceMembership | unde
     || membership === undefined) {
     throw new WorkspaceNotFoundError();
   }
-  if (await membership.isMember(named, claims.sub)) return { sub: claims.sub, workspace: named };
+  const standing = await standingIn(membership, named, claims.sub);
+  if (standing !== undefined) return { owner: { sub: claims.sub, workspace: named }, scopeAdmin: standing.admin };
   if (parseGroups(claims['cognito:groups']).includes(PLATFORM_ADMIN_GROUP)
-    && await membership.isActive(named)) return undefined;
+    && await membership.isActive(named)) return { owner: undefined, scopeAdmin: false };
   throw new WorkspaceNotFoundError();
 }

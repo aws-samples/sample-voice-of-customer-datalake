@@ -53,7 +53,7 @@ import type { FocusGroupOutcome, FocusGroupRunner } from './focus-group.js';
 import {
   supportsDocumentBlocks, withLibraryDocuments, type LibraryMentions, type LibraryMentionsInput,
 } from './library-mentions.js';
-import { resolveSessionOwner, workspaceLiveCheck, type SessionOwner } from '../session/workspace-member.js';
+import { resolveRunMember, workspaceLiveCheck, type SessionOwner } from '../session/workspace-member.js';
 
 export interface RuntimeDeps {
   converse: ConverseFn;
@@ -246,15 +246,25 @@ interface RunSession {
   owner: SessionOwner;
 }
 
+/** What the run's start resolves of the caller: its session, and whether they administer the scope it acts in. */
+interface RunStart {
+  session: RunSession | undefined;
+  scopeAdmin: boolean;
+}
+
 /**
  * The run's session: the caller's own conversation, inside the workspace the request names only when they are a
- * member there (session/workspace-member.ts). A workspace they are not is the one 404, before any session row, but for
- * an entered platform admin, whose run answers and saves nothing; no persistence configured saves nothing either.
+ * member there (session/workspace-member.ts `resolveRunMember`, which also gives the scope's admin: their own role
+ * there). A workspace they are not is the one 404, before any session row, but for an entered platform admin, whose run
+ * answers and saves nothing. No persistence configured saves nothing either, and with no membership to read, only a
+ * request naming no workspace has an admin (the `admins` group).
  */
-async function runSessionFor(persistence: SessionPersistence | undefined, claims: CallerClaims): Promise<RunSession | undefined> {
-  if (persistence === undefined) return undefined;
-  const owner = await resolveSessionOwner(persistence.membership, claims);
-  return owner === undefined ? undefined : { persistence, owner };
+async function runStartFor(persistence: SessionPersistence | undefined, claims: CallerClaims): Promise<RunStart> {
+  if (persistence === undefined) {
+    return { session: undefined, scopeAdmin: claims['voc:workspace'] === undefined && isAdminCaller(claims) };
+  }
+  const { owner, scopeAdmin } = await resolveRunMember(persistence.membership, claims);
+  return { session: owner === undefined ? undefined : { persistence, owner }, scopeAdmin };
 }
 
 /**
@@ -291,18 +301,20 @@ async function execute(event: LambdaEvent, emitter: SessionEmitter, deps: Runtim
   enforceLimits(input);
   enforceMentionsPage(props);
   enforceFocusGroupPage(props);
-  const isAdmin = isAdminCaller(claims);
   const { page } = props;
 
   const split = splitThread(input.messages);
   const webSearch = props.useWebSearch === true && deps.webSearchConfigured();
-  const pageToolset = deps.getToolset({ page, isAdmin, webSearch, alsoInclude: split.toolNames });
+  // Who the caller is where the request acts, before any tool is offered: the admin-only packs and tools follow the
+  // scope's admin (a workspace's own admin role there), the user directory's the `admins` group (contract.ts).
+  const { session, scopeAdmin: isAdmin } = await runStartFor(deps.sessions, claims);
+  const deploymentAdmin = isAdminCaller(claims);
+  const pageToolset = deps.getToolset({ page, isAdmin, deploymentAdmin, webSearch, alsoInclude: split.toolNames });
   // The chat is not profiled (bedrock/model-profile.ts, the owner 2026-12-04): an e2e test user's chat runs on the
   // deployment's chat model, as anyone's.
   const asked = chatModelForAttachments(
     resolveChatModelId(await deps.resolveModel(claims['voc:workspace'])),
     partsOf(split.user.content).some((part) => part.type !== 'text'));
-  const session = await runSessionFor(deps.sessions, claims);
   // (the model check: the chat is a run, refused before any model call when no model of its walk passes, after its
   // membership refusal; a pick that stopped passing runs on the walk's first model; the attachments' swap first, so the
   // walk judges the model sent)
@@ -314,7 +326,7 @@ async function execute(event: LambdaEvent, emitter: SessionEmitter, deps: Runtim
   const readScope = readScopeFor(session, claims);
   const ctx: AssistantRunContext = {
     // The web search the run offers (asked for and configured), which the tools read as props.useWebSearch.
-    claims, isAdmin, page, props: { ...props, useWebSearch: webSearch }, modelId, emit: (e) => emitter.emit(e),
+    claims, isAdmin, deploymentAdmin, page, props: { ...props, useWebSearch: webSearch }, modelId, emit: (e) => emitter.emit(e),
     projectAccess: new ProjectAccessLedger(),
     readScope,
     // The workspace the request names, the one its start let it into (a member's, the same as its read scope's, or
@@ -371,7 +383,7 @@ async function execute(event: LambdaEvent, emitter: SessionEmitter, deps: Runtim
     ...conversation,
     toolset,
     systemPrompt: buildStaticPrompt(deps.toolGuidance(toolset)),
-    systemSuffix: buildDynamicPrompt({ page, props, isAdmin, now, projectPreload, categoryRestricted, aiWriting }),
+    systemSuffix: buildDynamicPrompt({ page, props, isAdmin, deploymentAdmin, now, projectPreload, categoryRestricted, aiWriting }),
     modelId,
     verdicts,
     ctx,

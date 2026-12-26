@@ -14,7 +14,9 @@
  *   - `get_plan {plan_id}`: a plan's progress, `GET /agents/plans/{plan_id}`.
  */
 import { z } from 'zod';
-import { ADMIN_ONLY_CLIENT_TOOLS, ADMIN_ONLY_PACKS, ADMIN_ONLY_SERVER_TOOLS, TOOL_PACKS, type ToolPack } from '../../contract.js';
+import {
+  ADMIN_ONLY_CLIENT_TOOLS, ADMIN_ONLY_PACKS, ADMIN_ONLY_SERVER_TOOLS, TOOL_PACKS, adminRightsOf, type ToolPack,
+} from '../../contract.js';
 import type { AssistantRunContext, AssistantToolDefinition, ServerToolDefinition } from '../../types.js';
 import type { ToolDeps } from '../deps.js';
 import { AssistantToolError } from '../errors.js';
@@ -34,6 +36,16 @@ export type CatalogueSource = () => readonly AssistantToolDefinition[];
 const PLAN_META_TOOLS: ReadonlySet<string> = new Set(['get_plan', 'plan_catalogue', 'plan_lookup', ...PLAN_CONTROL_TOOLS]);
 const ADMIN_ONLY_TOOLS: ReadonlySet<string> = new Set([...ADMIN_ONLY_CLIENT_TOOLS, ...ADMIN_ONLY_SERVER_TOOLS]);
 const NEVER_PREAPPROVABLE: ReadonlySet<string> = new Set(NEVER_PREAPPROVABLE_TOOLS);
+
+/**
+ * Whether the caller is an administrator in a plan: the deployment's `admins` group, in every scope, as
+ * `POST /agents/plans` validates the plan (lambda/api/agents_handler.py `approve_plan`, `caller.is_admin`) and the
+ * conductor re-checks the approver in Cognito before an admin-only step; never the workspace role a chat's tools
+ * follow (8.00.00: a plan keeps the deployment's rule).
+ */
+export function planAdmin(ctx: Pick<AssistantRunContext, 'isAdmin' | 'deploymentAdmin'>): boolean {
+  return adminRightsOf(ctx).deployment;
+}
 
 /** Packs a caller may plan with: every pack, admin-only packs for admins only (deviation 4). */
 export function planPacksFor(isAdmin: boolean): ToolPack[] {
@@ -172,7 +184,7 @@ const PLAN_RULES = [
 /** What plan_catalogue lists for this conversation: the plannable tools, without web_search while web search is off
  * (plan_lookup refuses it then, so listing it only invites a lookup that fails). */
 function catalogueFor(catalogue: readonly AssistantToolDefinition[], ctx: AssistantRunContext): AssistantToolDefinition[] {
-  return plannableTools(catalogue, ctx.isAdmin).filter((tool) => tool.name !== 'web_search' || ctx.props.useWebSearch === true);
+  return plannableTools(catalogue, planAdmin(ctx)).filter((tool) => tool.name !== 'web_search' || ctx.props.useWebSearch === true);
 }
 
 function catalogueTool(catalogue: CatalogueSource): ServerToolDefinition {
@@ -195,7 +207,7 @@ const lookupInput = z.object({ tool: z.string().min(1).max(64), args: z.record(z
 
 /** The read tool `name` this caller may run through plan_lookup, else a refusal. */
 function lookupTarget(catalogue: CatalogueSource, name: string, ctx: AssistantRunContext): ServerToolDefinition {
-  const tool = plannableTools(catalogue(), ctx.isAdmin).find((candidate) => candidate.name === name);
+  const tool = plannableTools(catalogue(), planAdmin(ctx)).find((candidate) => candidate.name === name);
   if (tool?.kind !== 'server') {
     throw new AssistantToolError('invalid_input', `${name} is not a read tool you may use; plan_catalogue lists them.`);
   }

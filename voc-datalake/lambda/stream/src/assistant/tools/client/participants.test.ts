@@ -1,9 +1,9 @@
 /**
  * The `participants` pack: list_participant_lists (a GET on the engagement API
  * as the caller, list fields only), create_participant_list and add_participants
- * (card-only, open to every signed-in user) — argument bounds, prechecks that
- * refuse before any card, page gating, guidance, and that neither may be a plan
- * step nor a think-step read.
+ * (card-only; since 8.00.00 an admin-only pack, offered to the scope's administrators only: its read and every
+ * precheck read the lists, which only they may) — argument bounds, prechecks that refuse before any card, page
+ * gating, guidance, and that neither may be a plan step nor a think-step read.
  */
 import { describe, expect, it } from 'vitest';
 import { ADMIN_ONLY_CLIENT_TOOLS, packsForPage } from '../../contract.js';
@@ -145,11 +145,25 @@ describe('create_participant_list', () => {
 describe('the participants page and plans', () => {
   const NAMES = ['list_participant_lists', 'create_participant_list', 'add_participants'];
 
-  it('loads core + participants on /participants, for users and admins alike, with its guidance', () => {
-    expect(packsForPage('participants', false)).toStrictEqual(['core', 'participants']);
-    const toolset = selectToolset(buildCatalogue(fakeDeps()), { page: { kind: 'participants', path: '/participants' }, isAdmin: false, webSearch: false });
+  it('loads core + participants on /participants for the scope\'s administrators, with its guidance', () => {
+    expect(packsForPage('participants', true)).toStrictEqual(['core', 'participants']);
+    const toolset = selectToolset(buildCatalogue(fakeDeps()), { page: { kind: 'participants', path: '/participants' }, isAdmin: true, webSearch: false });
     expect(NAMES.every((name) => toolset.byName.has(name))).toBe(true);
     expect(toolGuidance(toolset)).toContain('propose ONE add_participants');
+  });
+
+  // 8.00.00 (G5): GET /participants/lists is the scope's administrators' (require_participants_reader), and every
+  // tool of the pack reads it, so anyone else was offered three tools that could only answer 403.
+  it.each<[string, { isAdmin: boolean; deploymentAdmin?: boolean }]>([
+    ['a member who administers nothing', { isAdmin: false }],
+    ['a deployment admin who is no admin of the workspace', { isAdmin: false, deploymentAdmin: true }],
+  ])('offers %s no participants tool, not even when the thread names one', (_name, rights) => {
+    expect(packsForPage('participants', false, rights.deploymentAdmin ?? false)).toStrictEqual(['core']);
+    const toolset = selectToolset(buildCatalogue(fakeDeps()), {
+      page: { kind: 'participants', path: '/participants' }, ...rights, webSearch: false, alsoInclude: NAMES,
+    });
+    expect(NAMES.filter((name) => toolset.byName.has(name))).toStrictEqual([]);
+    expect(toolGuidance(toolset)).not.toContain('add_participants');
   });
 
   it('is not on other pages', () => {

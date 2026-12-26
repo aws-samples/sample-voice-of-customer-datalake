@@ -8,11 +8,11 @@ import { runAssistant } from '../runtime/run.js';
 import { parseLambdaEvent } from '../runtime/event.js';
 import { lambdaEvent, recordingEmitter, runBody } from '../runtime/__fixtures__/fakes.js';
 import { harness, silenceConsole, types } from '../runtime/__fixtures__/harness.js';
-import { FIXTURE_WS, membershipOf } from '../runtime/__fixtures__/membership.js';
+import { FIXTURE_WS, membershipOf, membershipWithRoles } from '../runtime/__fixtures__/membership.js';
 import { callerPartition, cancelKey, sessionKey } from './record.js';
 import { createDynamoSessionStore, type SessionStore } from './store.js';
 import {
-  WORKSPACE_NOT_FOUND, WorkspaceNotFoundError, createWorkspaceMembership, resolveSessionOwner,
+  WORKSPACE_NOT_FOUND, WorkspaceNotFoundError, createWorkspaceMembership, resolveRunMember,
   type SessionOwner, type WorkspaceMembership,
 } from './workspace-member.js';
 
@@ -22,6 +22,12 @@ const WS = FIXTURE_WS;
 /** A well-formed id no workspace has. */
 const UNKNOWN_WS = 'ws_01JCJNPR0000000000000000J9';
 const member = membershipOf;
+
+/** Whose conversation the run saves (`resolveRunMember`'s owner). */
+async function resolveSessionOwner(membership: WorkspaceMembership | undefined,
+  claims: Parameters<typeof resolveRunMember>[1]): Promise<SessionOwner | undefined> {
+  return (await resolveRunMember(membership, claims)).owner;
+}
 
 describe('the session owner', () => {
   it('is the caller alone when the request names no workspace', async () => {
@@ -63,6 +69,34 @@ describe('the session owner', () => {
   });
 });
 
+// 8.00.00 (G5): the scope's admin the run offers admin-only tools by (contract.ts `holdsAdminFor`).
+describe("the run's scope admin", () => {
+  const roles = membershipWithRoles({ 'sub-admin': 'admin', 'sub-editor': 'editor', 'sub-viewer': 'viewer' });
+  const inWs = (sub: string, groups = 'users') => ({ sub, 'voc:workspace': WS, 'cognito:groups': groups });
+
+  it('is the `admins` group when the request names no workspace', async () => {
+    await expect(resolveRunMember(roles, { sub: 'sub-a', 'cognito:groups': '[users admins]' }))
+      .resolves.toStrictEqual({ owner: { sub: 'sub-a' }, scopeAdmin: true });
+    await expect(resolveRunMember(roles, { sub: 'sub-a', 'cognito:groups': 'users' }))
+      .resolves.toStrictEqual({ owner: { sub: 'sub-a' }, scopeAdmin: false });
+  });
+
+  it("is the member's own admin role inside a workspace, whatever their groups", async () => {
+    await expect(resolveRunMember(roles, inWs('sub-admin')))
+      .resolves.toStrictEqual({ owner: { sub: 'sub-admin', workspace: WS }, scopeAdmin: true });
+    // (the deployment's `admins` group grants nothing inside a workspace: require_settings_admin)
+    const others = await Promise.all(['sub-editor', 'sub-viewer'].map((sub) => resolveRunMember(roles, inWs(sub, 'admins'))));
+    expect(others.map((run) => run.scopeAdmin)).toStrictEqual([false, false]);
+  });
+
+  it("is never a platform admin's entry, nor a member the double knows no role of", async () => {
+    await expect(resolveRunMember(roles, inWs('sub-outsider', '[platform-admins admins]')))
+      .resolves.toStrictEqual({ owner: undefined, scopeAdmin: false });
+    await expect(resolveRunMember(member('sub-a'), inWs('sub-a', 'admins')))
+      .resolves.toStrictEqual({ owner: { sub: 'sub-a', workspace: WS }, scopeAdmin: false });
+  });
+});
+
 describe('the membership read', () => {
   function table(rows: Record<string, Record<string, unknown>>) {
     return {
@@ -94,6 +128,18 @@ describe('the membership read', () => {
     await expect(membership.isMember(WS, 'sub-none')).resolves.toBe(false);
     const deleting = createWorkspaceMembership(table({ ...rows, [`WS#${WS}/META`]: { status: 'deleting' } }).client, 'workspaces');
     await expect(deleting.isMember(WS, 'sub-a')).resolves.toBe(false);
+  });
+
+  it('answers the role it read, only for a known role in an active workspace', async () => {
+    const rows = {
+      [`WS#${WS}/MEMBER#sub-a`]: { role: 'admin' }, [`WS#${WS}/MEMBER#sub-v`]: { role: 'viewer' },
+      [`WS#${WS}/MEMBER#sub-x`]: { role: 'owner' }, [`WS#${WS}/META`]: { status: 'active' },
+    };
+    const membership = createWorkspaceMembership(table(rows).client, 'workspaces');
+    expect(await Promise.all(['sub-a', 'sub-v', 'sub-x', 'sub-none'].map((sub) => membership.memberRole?.(WS, sub))))
+      .toStrictEqual(['admin', 'viewer', undefined, undefined]);
+    const deleting = createWorkspaceMembership(table({ ...rows, [`WS#${WS}/META`]: { status: 'deleting' } }).client, 'workspaces');
+    await expect(deleting.memberRole?.(WS, 'sub-a')).resolves.toBeUndefined();
   });
 
   it('says a workspace is active from its META alone, never a member row (7.614.00)', async () => {

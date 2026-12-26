@@ -3,7 +3,7 @@
  * rows, or a workspace's own rows only for a caller verified a member of it (docs/multi-workspace.md, "Request flow").
  *
  * The workspace a request names (`claims['voc:workspace']`, its raw `X-Workspace-Id`) is never trusted here by itself:
- * - in the chat, the run's session owner says it (session/workspace-member.ts `resolveSessionOwner`, read fresh at the
+ * - in the chat, the run's session owner says it (session/workspace-member.ts `resolveRunMember`, read fresh at the
  *   run's start): a member's workspace; a named workspace with no owner (a platform admin who is not a member, or a
  *   deployment with no session table) is refused;
  * - in a plan step, the same check (`verifyReadScope`, the approver's `MEMBER#` row and the workspace's `META` status,

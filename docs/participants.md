@@ -134,9 +134,9 @@ attach a list and ask, for example "make a beta list and add these". Each write 
 names the list and shows every row, scrollable; a repeated email collapses to its first row with a note. Invalid
 addresses, more than 200 rows and an unknown list are refused before any card. After approval the card reports
 added, already on the list, created and rejected (with the reason). Known addresses are reused and nobody is
-emailed. In practice only an administrator can use these tools: each precheck reads the lists, which only an
-administrator may read, and anyone else's assistant reports the API's 403 in its words. They are not plan steps and
-not on `/mcp/global`. Removing
+emailed. The tools are offered only to the administrators of the scope you are in (the `participants` pack is
+admin-only since 8.00.00): inside a workspace its admins, outside one the `admins` group, since each precheck reads
+the lists, which only they may read. They are not plan steps and not on `/mcp/global`. Removing
 people, deleting lists and sending asks stay on the page. `voc-chat-stream` invokes `voc-engagement-api` as the
 caller for them (`ENGAGEMENT_FUNCTION`).
 

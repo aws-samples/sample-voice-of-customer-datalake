@@ -31,7 +31,7 @@ import { isVersionManagedDocument } from '../../../api/documentLineage'
 import { projectsApi } from '../../../api/projectsApi'
 import { documentVersionsKey } from '../../../pages/ProjectDetail/documentEdit'
 import { ActionBar } from '../../../assistant/approvals/ActionBar'
-import { checkArgs, isApprovable, isDestructive } from '../../../assistant/approvals/approvalGate'
+import { checkArgs, isAdminBlocked, isApprovable, isDestructive } from '../../../assistant/approvals/approvalGate'
 import { outcomeOf } from '../../../assistant/approvals/executionStore'
 import { usePendingDocumentEdit, usePendingEditTargets } from '../../../assistant/approvals/pendingDocumentEdit'
 import { getWriteTool } from '../../../assistant/approvals/registry'
@@ -106,7 +106,7 @@ function PendingEdit({ pending, base, shownVersion, state }: Readonly<{
   if (phase === 'resolved') return null
   const canApprove = isApprovable({
     definition, check, expiry, destructive, disabled: pending.disabled, phase,
-    adminBlocked: definition?.adminOnly === true && !ctx.isAdmin,
+    adminBlocked: isAdminBlocked(definition, { scope: ctx.scopeAdmin, deployment: ctx.isAdmin }),
     // A destructive edit needs the card's explicit confirmation: it is approved in the panel only.
     confirmed: false,
   })

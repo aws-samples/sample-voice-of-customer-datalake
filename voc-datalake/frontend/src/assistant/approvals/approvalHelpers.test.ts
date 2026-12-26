@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { ApiError } from '../../lib/errors'
-import { checkArgs, isApprovable, isDestructive } from './approvalGate'
+import { checkArgs, isAdminBlocked, isApprovable, isDestructive } from './approvalGate'
 import { getWriteTool } from './registry'
 import { safeErrorMessage } from './safeError'
 import { expiryAt, formatRemaining, parseExpiry } from './useExpiry'
@@ -87,5 +87,29 @@ describe('safeErrorMessage', () => {
     expect(safeErrorMessage(new Error('Session expired. Please login again.'))).toBe('Session expired. Please login again.')
     expect(safeErrorMessage(new TypeError('Failed to fetch https://internal/secret'))).toBe('The action failed before the server answered.')
     expect(safeErrorMessage('boom')).toBe('The action failed before the server answered.')
+  })
+})
+
+// 8.00.00 (G5): Approve follows the admin the stream offered the tool by, where the request acts.
+describe('isAdminBlocked', () => {
+  const rights = (scope: boolean, deployment: boolean) => ({ scope, deployment })
+
+  it("lets a workspace's own admin outside `admins` approve the scope's admin writes, not the user directory's", () => {
+    expect(['save_categories', 'create_scraper', 'save_brand_settings'].map((name) => isAdminBlocked(getWriteTool(name), rights(true, false))))
+      .toStrictEqual([false, false, false])
+    expect(['create_user', 'update_user', 'set_user_access'].map((name) => isAdminBlocked(getWriteTool(name), rights(true, false))))
+      .toStrictEqual([true, true, true])
+  })
+
+  it('holds a deployment admin who is a viewer of the workspace to the user directory', () => {
+    expect(['save_categories', 'create_scraper', 'set_user_access'].map((name) => isAdminBlocked(getWriteTool(name), rights(false, true))))
+      .toStrictEqual([true, true, true])
+    expect(['create_user', 'update_user'].map((name) => isAdminBlocked(getWriteTool(name), rights(false, true))))
+      .toStrictEqual([false, false])
+  })
+
+  it('never blocks a write that is not admin-only, nor an unknown tool', () => {
+    expect([isAdminBlocked(getWriteTool('create_project'), rights(false, false)), isAdminBlocked(undefined, rights(false, false))])
+      .toStrictEqual([false, false])
   })
 })

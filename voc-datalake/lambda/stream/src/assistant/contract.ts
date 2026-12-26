@@ -103,12 +103,79 @@ export const PAGE_READ_TOOLS: Partial<Record<PageKind, readonly ServerToolName[]
   chat: ['list_scrapers', 'get_scraper_status', 'get_source_run', 'list_source_runs', 'list_import_runs'],
 };
 
-/** Packs whose tools are only offered to callers in the `admins` group. */
-export const ADMIN_ONLY_PACKS: readonly ToolPack[] = ['settings'];
+/**
+ * Packs whose tools are only offered to an administrator of the scope the request acts in (`AdminRights.scope`):
+ * outside a workspace the deployment's `admins` group, inside one the caller's own `admin` role there. `participants`
+ * (8.00.00): its read and every precheck read the scope's lists, which only its administrators may
+ * (lambda/shared/participants_access.py `require_participants_reader`), so anyone else's tools could only answer 403.
+ */
+export const ADMIN_ONLY_PACKS: readonly ToolPack[] = ['settings', 'participants'];
 
-/** The packs a caller actually gets on a page — the single place admin gating of packs lives. */
-export function packsForPage(kind: PageKind, isAdmin: boolean): ToolPack[] {
-  return PAGE_TOOL_PACKS[kind].filter((pack) => isAdmin || !ADMIN_ONLY_PACKS.includes(pack));
+/**
+ * What a caller administers, as the domain APIs decide it (docs/multi-workspace.md, "Request flow"):
+ * - `scope`: the scope the request acts in. Outside a workspace the deployment's `admins` group; inside one the
+ *   caller's own `admin` role there (lambda/shared/workspace.py `is_workspace_admin`; the `admins` group grants
+ *   nothing there, `require_settings_admin`).
+ * - `deployment`: the deployment's `admins` group, in every scope: the user directory's routes (`/users`, `require_admin`)
+ *   never act in a workspace.
+ */
+export interface AdminRights {
+  readonly scope: boolean;
+  readonly deployment: boolean;
+}
+
+/** Which admin an admin-only tool needs beyond the default, the scope's (`AdminRights.scope`). */
+type AdminNeed = 'deployment' | 'scope_and_deployment';
+
+/**
+ * The admin-only tools that need the deployment's `admins` group (lambda/api/users_handler.py `require_admin`): the
+ * user directory, in every scope. `set_user_access` also needs the scope's admin: its route is the scope's
+ * (`require_settings_admin`), its precheck reads the directory (`GET /users`). Every other admin-only tool, and every
+ * tool of an ADMIN_ONLY_PACKS pack, needs the scope's admin alone.
+ */
+const ADMIN_NEED_BY_TOOL: readonly (readonly [ClientToolName | ServerToolName, AdminNeed])[] = [
+  ['list_users', 'deployment'],
+  ['create_user', 'deployment'],
+  ['create_users', 'deployment'],
+  ['update_user', 'deployment'],
+  ['set_user_access', 'scope_and_deployment'],
+];
+const ADMIN_NEEDS: ReadonlyMap<string, AdminNeed> = new Map<string, AdminNeed>(ADMIN_NEED_BY_TOOL);
+
+/**
+ * A run's rights from its context's flags: `isAdmin` is the scope's admin, `deploymentAdmin` the `admins` group
+ * (absent: the same as `isAdmin`, as for every run outside a workspace, where the two are one).
+ */
+export function adminRightsOf(caller: { readonly isAdmin: boolean; readonly deploymentAdmin?: boolean }): AdminRights {
+  return { scope: caller.isAdmin, deployment: caller.deploymentAdmin ?? caller.isAdmin };
+}
+
+/** Whether `rights` hold the admin the admin-only tool `name` needs (ADMIN_NEEDS; the scope's by default). */
+export function holdsAdminFor(name: string, rights: AdminRights): boolean {
+  const need = ADMIN_NEEDS.get(name);
+  if (need === 'deployment') return rights.deployment;
+  if (need === 'scope_and_deployment') return rights.scope && rights.deployment;
+  return rights.scope;
+}
+
+/**
+ * Whether a caller gets the admin-only pack `pack`: the scope's admin, or the deployment's when the pack holds a tool
+ * that needs that admin alone (the settings pack's user directory, for a deployment admin who is no admin of the
+ * workspace the request acts in; registry.ts then offers that pack's tools by `holdsAdminFor`).
+ */
+function getsAdminPack(pack: ToolPack, rights: AdminRights): boolean {
+  if (rights.scope) return true;
+  const tools: readonly string[] = [...SERVER_TOOLS[pack], ...CLIENT_TOOLS[pack]];
+  return rights.deployment && tools.some((tool) => ADMIN_NEEDS.get(tool) === 'deployment');
+}
+
+/**
+ * The packs a caller actually gets on a page — the single place admin gating of packs lives. `deploymentAdmin`
+ * defaults to `isAdmin` (a run outside any workspace, where the scope's admin is the `admins` group).
+ */
+export function packsForPage(kind: PageKind, isAdmin: boolean, deploymentAdmin: boolean = isAdmin): ToolPack[] {
+  const rights: AdminRights = { scope: isAdmin, deployment: deploymentAdmin };
+  return PAGE_TOOL_PACKS[kind].filter((pack) => !ADMIN_ONLY_PACKS.includes(pack) || getsAdminPack(pack, rights));
 }
 
 // ── Tools ──────────────────────────────────────────────────────────────────
@@ -185,10 +252,12 @@ export type ClientToolName = (typeof CLIENT_TOOLS)[ToolPack][number];
 /** Client tools whose approval card must use destructive styling. */
 export const DESTRUCTIVE_CLIENT_TOOLS: readonly ClientToolName[] = ['delete_document', 'forget_memory', 'merge_memories'];
 
-/** Client tools that need the `admins` group (on top of ADMIN_ONLY_PACKS). */
+/** Client tools that need an administrator (on top of ADMIN_ONLY_PACKS): the scope's, unless ADMIN_NEEDS says otherwise
+ *  (`holdsAdminFor`). */
 export const ADMIN_ONLY_CLIENT_TOOLS: readonly ClientToolName[] = [
   // PUT /settings/categories is an administrator's (require_settings_admin: in a workspace its admins, else the
-  // deployment's): offered to the `admins` group only, like the data source tools the categories-first rule precedes.
+  // deployment's): offered to the scope's administrators only, like the data source tools the categories-first rule
+  // precedes.
   'save_categories',
   'run_scraper',
   'create_scraper',
@@ -222,10 +291,9 @@ export const ADMIN_ONLY_CLIENT_TOOLS: readonly ClientToolName[] = [
 ];
 
 /**
- * Read-only server tools that need the `admins` group: the route they wrap is
- * admin-only (analyze-url fetches a caller-chosen URL and spends a Bedrock call;
- * the user listings expose the directory). Dropped from a non-admin's toolset
- * and refused when called.
+ * Read-only server tools that need an administrator (the scope's, unless ADMIN_NEEDS says otherwise): the route they
+ * wrap is admin-only (analyze-url fetches a caller-chosen URL and spends a Bedrock call; the user listings expose the
+ * directory). Dropped from the toolset of anyone without that admin, and refused when called.
  */
 export const ADMIN_ONLY_SERVER_TOOLS: readonly ServerToolName[] = [
   'analyze_scraper_url', 'list_users', 'get_user_access', 'get_source_run', 'get_engineering_run', 'list_import_runs',
