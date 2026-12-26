@@ -351,7 +351,8 @@ export function createDataLambdas(ctx: ApiStackContext): DataLambdas {
   // Manual Import API
   const manualImportRole = ctx.role('ManualImportLambdaRole');
   // MANUAL_IMPORT#<job> rows and import runs (shared/import_runs.py): Put + Update, no delete. In a workspace (7.67.00)
-  // its runs are its WS#{ws}#IMPORT_RUN rows and its source profiles its own settings row, in the same grants.
+  // its runs are its WS#{ws}#IMPORT_RUN rows and its source profiles its own settings row, and (8.00.00) its paste
+  // jobs its WS#{ws}#MANUAL_IMPORT rows (shared/manual_import_jobs.py), in the same grants.
   grantReadAndWrites(aggregatesTable, manualImportRole, ['PutItem', 'UpdateItem']);
   kmsKey.grantEncryptDecrypt(manualImportRole);
   // A CSV dataset upload (issue #411, docs/csv-import.md) reads the rows it names to tell new,
@@ -405,7 +406,7 @@ export function createDataLambdas(ctx: ApiStackContext): DataLambdas {
 
   // Manual Import Processor (async)
   const manualImportProcessorRole = ctx.role('ManualImportProcessorRole');
-  // Updates its MANUAL_IMPORT#<job> row only.
+  // Updates its MANUAL_IMPORT#<job> row only (a workspace's WS#{ws}#MANUAL_IMPORT / JOB#<job>, shared/manual_import_jobs.py).
   grantReadAndWrites(aggregatesTable, manualImportProcessorRole, ['UpdateItem']);
   kmsKey.grantEncryptDecrypt(manualImportProcessorRole);
   grantClaudeModels(manualImportProcessorRole, 'invoke');

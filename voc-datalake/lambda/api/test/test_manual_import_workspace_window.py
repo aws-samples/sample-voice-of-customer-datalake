@@ -23,10 +23,12 @@ from moto_helpers import pk_sk_table, workspace_route_call
 import manual_import_handler as h
 from shared import source_profiles
 from shared.import_runs import _put_rows as write_run_rows
+from shared.manual_import_jobs import job_key
 from shared.source_profiles import SOURCES_SETTINGS_KEY
 from shared.test.source_profile_fixtures import put_moved_windows
 from shared.workspace_request import RequestWorkspace
 from shared.workspace_settings import settings_key
+from shared.ws_repo import WorkspaceScope
 
 WS_A = 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8'
 BUCKET = 'raw-bucket'
@@ -113,8 +115,8 @@ def kept() -> Iterator[World]:
 def _upload(world: World, lambda_context, how: str, claims: dict, ws: str | None) -> None:
     """One manual import of two messages, ``how``: the paste confirm, a CSV or a JSON upload."""
     if how == 'paste':
-        job_key = {'pk': 'MANUAL_IMPORT#job-a', 'sk': 'JOB'}
-        world.aggregates.put_item(Item={**job_key, 'status': 'completed', 'source_url': 'https://example.com/r',
+        key = job_key('job-a', WorkspaceScope(ws) if ws else None)
+        world.aggregates.put_item(Item={**key, 'status': 'completed', 'source_url': 'https://example.com/r',
                                         'source_origin': 'example', 'raw_text': 't', 'reviews': [],
                                         **({'workspace_id': ws} if ws else {})})
         status, body = workspace_route_call(h, lambda_context, 'POST', '/scrapers/manual/confirm', claims=claims,

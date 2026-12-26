@@ -460,8 +460,8 @@ shows an estimate from list prices, never a bill. No `-c` flag.
   `resolve_workspace`, `request_workspace` (`DEPLOYMENT` when no workspace is named), `ws_repo.message_scope`,
   `design_references.attributed_event_scope`, `request_workspace.board_page_workspace` and
   `email_intake.intake._model_scope` (a workspace's email: the relevance gate and the attachment summaries); a plan
-  step counts to its plan's workspace. The manual import processor attributes a paste parse by its job row's
-  `workspace_id` (`ws_repo.message_scope`), and the product-doc extractor's usage line names an admitted upload's
+  step counts to its plan's workspace. The manual import processor attributes a paste parse by the workspace its invoke names, whose
+  own partition holds the job row (`ws_repo.message_scope`), and the product-doc extractor's usage line names an admitted upload's
   workspace. Every invocation starts `UNATTRIBUTED` (`measure_invocation_cost`). A thread pool's workers run in a copy
   of the caller's context (`shared/concurrency.py` `ordered_map`, or `contextvars.copy_context().run`), so a
   workspace's parallel persona, review and avatar calls read its picks and count to it; a bare pool would start each
@@ -603,7 +603,7 @@ of the workspace, every key the workspace's).
    - **The sweeps**, in order, a page at a time from a checkpoint (`SWEEPS` in `sweeps.py`; the grants in
      `lib/utils/workspace-delete-grants.ts`, kept equal by a test): credentials; feedback (one tombstone per item,
      `AUDIT#tombstone#<source>` / `{ws}#{id}`, paced near 800 a second, then batch deletes); counters; run, breaker, log,
-     config, form, import and job rows; watermarks; memory (tombstone `AUDIT#tombstone#memory` / `{ws}#{memory id}`);
+     config, form, import and job rows (with the paste parse jobs, `WS#{ws}#MANUAL_IMPORT`, since 8.00.00); watermarks; memory (tombstone `AUDIT#tombstone#memory` / `{ws}#{memory id}`);
      exports; every version and open upload under `ws/{ws}/` of the raw bucket, then the S3 import bucket; Radar;
      feedback boards; settings, `USERCTX` rows and the members' morning briefs (`WS#{ws}#BRIEF`); review links (`release_share_route`); projects (registry
      `WS#{ws}#PROJECT_IDS`, `release_project_claim`) and the company persona library; participants; the Documents

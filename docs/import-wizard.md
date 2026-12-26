@@ -171,8 +171,10 @@ and history ([multi-workspace.md](multi-workspace.md#request-flow)):
   partitions, and its runs in `WS#{ws}#IMPORT_RUN`, which its history lists.
 - **What it refuses.** A Radar brand that is not on the workspace's own Radar brand list (400; a brand on that
   list is accepted and its reviews go to the workspace's own Radar).
-- **A paste's parse job.** The job row stays deployment-wide for its hour, naming the workspace it was started in.
-  Read or confirmed from any other place, it answers the unknown job's 404.
+- **A paste's parse job.** The job row, the pasted text included, is kept for its hour in the workspace's own
+  partition, `WS#{ws}#MANUAL_IMPORT` / `JOB#{job}` (8.00.00, `lambda/shared/manual_import_jobs.py`, through the
+  workspace layer), and names the workspace it was started in. Read or confirmed from any other place, it answers the
+  unknown job's 404. The workspace's hard delete sweeps the partition (`manual_import_jobs`).
 
 The form import works the same way through the forms API's own resolution.
 

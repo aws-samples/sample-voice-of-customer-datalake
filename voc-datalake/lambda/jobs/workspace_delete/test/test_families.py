@@ -36,6 +36,7 @@ from shared.form_test_responses import TEST_RESPONSES_PK
 from shared.import_runs import LIST_PK
 from shared.library_keys import chunks_pk as library_chunks_pk
 from shared.library_keys import item_key as library_item_key
+from shared.manual_import_jobs import MANUAL_IMPORT_JOBS_PK
 from shared.memory_store import append_event, company_pk, cursor_key, import_key, scope_pk, status_partition
 from shared.onboarding import FEEDBACK_FORM_PK
 from shared.participants_keys import list_partition, participants_index_key, person_key
@@ -384,6 +385,8 @@ SEEDS: dict[str, Callable[[World], Probe] | None] = {
     'pin_forms_pk': lambda w: _aggregate(w, pin_forms_pk(workspace=SCOPE), f'FORM#{PIN_FORM}', form_id=PIN_FORM),
     'pins_pk': _pin,
     LIST_PK: lambda w: _aggregate(w, SCOPE.key(LIST_PK), '2026-11-02T00:00:00+00:00#runfam', run_id='runfam'),
+    MANUAL_IMPORT_JOBS_PK: lambda w: _aggregate(w, SCOPE.key(MANUAL_IMPORT_JOBS_PK), 'JOB#job-fam', status='completed',
+                                                 raw_text='Great product'),
     'watermark_key': _watermark,
     'watermark_directory_key': lambda w: _put(w, 'aggregates', watermark_directory_key(SCOPE, 'app_reviews_ios', 'fam')),
     WATERMARK_DIRECTORY: lambda w: _aggregate(w, SCOPE.key(WATERMARK_DIRECTORY), 'feedback_form#fam'),

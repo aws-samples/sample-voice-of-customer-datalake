@@ -198,7 +198,8 @@ FORMS: Final[tuple[Form, ...]] = (
     # workspace's admins, never read from the deployment's); M2's ``category-access`` step copies it into default
     # (7.457.00), which default's hard delete sweeps
     *_forms(_AGG, MOVES, 'category_access', 'CATEGORY_ACCESS', personal=True),
-    # a manual import's job: short-lived (its ttl); a workspace's keeps this partition and names itself
+    # a manual import's job: short-lived (its ttl); a workspace's is in its own WS#{ws}#MANUAL_IMPORT since 8.00.00
+    # (shared/manual_import_jobs.py), and one written before the upgrade names itself and expires within its hour
     *_forms(_AGG, TTL, 'manual_imports', 'MANUAL_IMPORT#', personal=True, owner='workspace_id'),
     *_forms(_AGG, REBUILT, 'adoption_rollup', 'ADOPTION#ROLLUP'),  # gold: its job rebuilds it (adoption.py)
     *_forms(_AGG, KEPT, 'jobs_records', 'JOB#'),

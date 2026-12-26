@@ -14,6 +14,8 @@ from test_manual_import_workspace import ADMIN_A, WS_A, _call
 from test_manual_import_workspace import world as _workspace_world
 
 import manual_import_handler as h
+from shared.manual_import_jobs import job_key
+from shared.ws_repo import WorkspaceScope
 
 #: The workspace manual-import world (test_manual_import_workspace.py's fixture: moto tables, S3, a mocked queue).
 world = _workspace_world
@@ -30,7 +32,7 @@ def _parsed_and_refused_once(world) -> None:
 
 def _parsed(world, **extra) -> None:
     """A parsed paste in workspace A, ready to confirm."""
-    world.aggregates.put_item(Item={'pk': f'MANUAL_IMPORT#{JOB}', 'sk': 'JOB', 'status': 'completed',
+    world.aggregates.put_item(Item={**job_key(JOB, WorkspaceScope(WS_A)), 'status': 'completed',
                                     'source_url': 'https://g2.com/x', 'source_origin': 'g2', 'raw_text': 't',
                                     'reviews': [], 'workspace_id': WS_A, **extra})
 

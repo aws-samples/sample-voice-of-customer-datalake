@@ -174,7 +174,7 @@ class TestTheHandler:
     def test_it_processes_the_job_and_answers_with_its_id(self, lambda_context):
         with patch.object(p, 'process_job') as process:
             assert p.lambda_handler({'job_id': JOB_ID}, lambda_context) == {'success': True, 'job_id': JOB_ID}
-        process.assert_called_once_with(JOB_ID)
+        process.assert_called_once_with(JOB_ID, None)
 
     @pytest.mark.parametrize('event', [{}, {'job_id': ''}, {'job_id': None}])
     def test_an_event_without_a_job_id_is_refused_by_name(self, lambda_context, event):

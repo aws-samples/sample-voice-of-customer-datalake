@@ -1445,9 +1445,10 @@ def feedback_forms_world(lambda_context: Any) -> Generator[World]:
 
 # ── voc-manual-import-api (lambda/api/manual_import_handler.py): the import wizard and its history ──
 
-#: A parse job and an import run of each workspace and of the deployment. A job's key is its id alone
-#: (``MANUAL_IMPORT#{id}``), so only the job's ``workspace_id`` keeps it where it started (``_require_job``): without
-#: the header A's job is refused as an unknown one, and the deployment's own is read. A run lives in its place's
+#: A parse job and an import run of each workspace and of the deployment. A workspace's job is in its own partition
+#: (``WS#{ws}#MANUAL_IMPORT`` / ``JOB#{id}``, shared/manual_import_jobs.py, 8.00.00), the deployment's at
+#: ``MANUAL_IMPORT#{id}``, and each names where it started (``_require_job``): without the header A's job is refused
+#: as an unknown one, and the deployment's own is read. A run lives in its place's
 #: partitions (shared/import_runs.py), so the deployment has its own run under A's run id, which a request without
 #: the header reads. Run ids are UUIDs (``get_import_run`` reads no other).
 JOB_A, JOB_B, JOB_DEPLOYMENT = 'job-a1', f'job-{B_MARK}1', 'job-d1'
@@ -1475,14 +1476,15 @@ def _import_profile(_table: object, source_id: object = None, scope: Any = None)
 def _seed_imports(aggregates: Any) -> None:
     """The three places' parse jobs (completed) and import runs (summary and detail rows)."""
     from shared.import_runs import ImportCounts, ImportRun, _rows
+    from shared.manual_import_jobs import job_key
     from shared.ws_repo import WorkspaceScope
 
     for ws, job, run, mark in ((WS_A, JOB_A, RUN_A, A_MARK), (WS_B, JOB_B, RUN_B, B_MARK),
                                (None, JOB_DEPLOYMENT, RUN_A, 'before_workspaces')):
-        job_row = {'pk': f'MANUAL_IMPORT#{job}', 'sk': 'JOB', 'status': 'completed', 'source_origin': 'example',
+        scope = WorkspaceScope(ws) if ws is not None else None
+        job_row = {**job_key(job, scope), 'status': 'completed', 'source_origin': 'example',
                    'source_url': f'https://reviews.example.com/{mark}', 'raw_text': f'{mark} reviews', 'reviews': []}
         aggregates.put_item(Item=job_row if ws is None else {**job_row, 'workspace_id': ws})
-        scope = WorkspaceScope(ws) if ws is not None else None
         for row in _rows(ImportRun(method='csv', source=f'{mark} file', actor='sub-ada', started_at='2026-11-01T00:00:00+00:00',
                                    counts=ImportCounts(received=1, imported=1), run_id=run),
                          datetime(2026, 11, 1, tzinfo=UTC), scope):
