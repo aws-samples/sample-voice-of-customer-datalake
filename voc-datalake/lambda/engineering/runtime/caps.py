@@ -35,6 +35,7 @@ from types import MappingProxyType
 from typing import Any, Final
 
 from engineering.runtime.interface import MICRO_PER_CREDIT, SESSION_LIFE_SECONDS, RuntimeRefused
+from shared.model_prices import PRICE_LIST, STANDARD_TIER
 
 _LOG: Final = logging.getLogger(__name__)
 MINUTE: Final = 60
@@ -170,45 +171,51 @@ class TokenPrice:
     cache_write: Decimal = Decimal(0)
 
 
-#: The allowlisted Claude models' global (cross-region) inference profiles, standard tier, never figures from memory:
-#: read on 2026-11-16 from the AWS Price List API (pricing:GetProducts, read only; service code
-#: AmazonBedrockFoundationModels, regionCode us-west-2, the *_global_standard usage types for input, output, cache read
-#: and cache write tokens, USD per million tokens; published 2026-11-09T22:43:12Z). The defaults of
-#: ``-c engineeringModelPrices``, which a deployment in another region or tier overrides per model.
-#: (7.614.00) Fable 5.2 (an agents-only model, ``shared/model_config.py`` ``AGENT_ONLY_MODELS``): read by the Mac VoC on
-#: 2026-12-17 from the AWS Price List API (service code AmazonBedrockFoundationModels, regionCode us-west-2, the global
-#: standard tier; the ``us.`` in-region rows are 10% more), so Fable is priced, granted and offered by default. The
-#: dearest row, so ``TokenPrices.dearest`` (an unknown model's upper bound) rises to it: the right way for a cap.
+def _listed_prices() -> Mapping[str, TokenPrice]:
+    """(8.00.00) Every model the cost estimate's price list prices (shared/model_prices.py ``PRICE_LIST``), at its
+    standard tier's figures: the caps' defaults, built from the one table, never copied."""
+    listed: dict[str, TokenPrice] = {}
+    for model, tiers in PRICE_LIST.prices.items():
+        standard = tiers.get(STANDARD_TIER)
+        if standard is not None:
+            listed[model] = TokenPrice(standard.input, standard.output, standard.cache_read, standard.cache_write)
+    return MappingProxyType(listed)
+
+
+#: The defaults of ``-c engineeringModelPrices``, which a deployment in another region or tier overrides per model:
+#: the global (cross-region) inference profiles, standard tier, never figures from memory. (8.00.00) Built from
+#: shared/model_prices.py ``PRICE_LIST`` (``_listed_prices``), the figures read from the AWS Price List API
+#: (pricing:GetProducts, read only; service code AmazonBedrockFoundationModels, regionCode us-west-2, USD per million
+#: tokens; the dates and usage types are that module's): every allowlisted Claude model (Haiku, Sonnet and Opus 5.5,
+#: read 2026-11-16; Opus 5, Opus 4.8, Sonnet 5, Sonnet 4.6 and Haiku 4.5, read 2026-12-26) and Fable 5.2. Before
+#: 8.00.00 the caps listed the first three and Fable alone, so a run on any other model was priced at their dearest,
+#: whose cache read (0.20) is below Opus 5's (0.50).
+#: (7.614.00) Fable 5.2 (an agents-only model, ``shared/model_config.py`` ``AGENT_ONLY_MODELS``): read on 2026-12-17
+#: from the same API (the ``us.`` in-region rows are 10% more), so Fable is priced, granted and offered by default.
 #: (7.617.00) Fable's row is the floor of the deploy's own Price List read (``ENGINEERING_MODEL_PRICE_READ``,
 #: ``model_prices``): a read above it raises it, one below leaves it (the read's resource never knows the default:
 #: readiness's ``fable_price`` says what is counted).
-DEFAULT_TOKEN_PRICES: Final[Mapping[str, TokenPrice]] = {
-    'global.anthropic.claude-haiku-5-5': TokenPrice(Decimal('0.10'), Decimal('0.50'), Decimal('0.01'),
-                                                    Decimal('0.125')),
-    'global.anthropic.claude-sonnet-5-5': TokenPrice(Decimal('2.00'), Decimal('10.00'), Decimal('0.10'),
-                                                     Decimal('2.50')),
-    'global.anthropic.claude-opus-5-5': TokenPrice(Decimal('4.00'), Decimal('20.00'), Decimal('0.20'),
-                                                   Decimal('5.00')),
-    'global.anthropic.claude-fable-5-2': TokenPrice(Decimal('8.00'), Decimal('40.00'), Decimal('0.20'),
-                                                    Decimal('10.00')),
-}
+DEFAULT_TOKEN_PRICES: Final[Mapping[str, TokenPrice]] = _listed_prices()
 
 
 @dataclass(frozen=True)
 class TokenPrices:
     """The deployment's price per model (``ENGINEERING_MODEL_PRICES`` over ``DEFAULT_TOKEN_PRICES``). A model it has no
-    price for (one a harness reports by another name, a new id) is priced at the dearest price listed, part by part:
-    an upper bound, so a run's cost cap and its flow's budget still bound what it spends. With no price at all
-    (``NO_TOKEN_PRICES``), tokens are counted and never priced."""
+    price for (one a harness reports by another name, an ``eu.`` profile's id, a new id) is priced at the dearest
+    figure of each part among the listed models (``dearest``: input, output, cache read and cache write each its own
+    highest, whichever model has it): an upper bound, never below any listed model's figure, so a run's cost cap and
+    its flow's budget still bound what it spends. With no price at all (``NO_TOKEN_PRICES``), tokens are counted and
+    never priced."""
 
     prices: Mapping[str, TokenPrice] = field(default_factory=lambda: dict(DEFAULT_TOKEN_PRICES))
 
     def of(self, model: str) -> TokenPrice:
-        """``model``'s price, else the dearest listed (``dearest``)."""
+        """``model``'s price, else the dearest of each part listed (``dearest``)."""
         return self.prices.get(model) or self.dearest()
 
     def dearest(self) -> TokenPrice:
-        """Each part's highest price among the listed models (nothing listed: nothing priced)."""
+        """Each part's highest price among the listed models, part by part (the input of one model and the cache read
+        of another may be the highest; nothing listed: nothing priced)."""
         listed = list(self.prices.values())
         return TokenPrice(*(max((getattr(price, part) for price in listed), default=Decimal(0))
                             for part in ('input', 'output', 'cache_read', 'cache_write')))

@@ -99,16 +99,75 @@ def test_tokens_cost_their_models_price_per_million_rounded_up_never_below_what_
         caps.token_usd(prices, SONNET, -1, 0)
 
 
-def test_a_model_without_a_price_is_priced_at_the_dearest_listed_an_upper_bound():
+#: (8.00.00) What the caps price each model at by default: the AWS Price List API's figures
+#: (AmazonBedrockFoundationModels, us-west-2, the global standard tier; input, output, cache read, 5-minute cache write,
+#: USD per million tokens), as the read of 2026-12-26 gave them (the first three and Fable also read on 2026-11-16 and
+#: 2026-12-17, the same figures).
+LISTED = {
+    'global.anthropic.claude-haiku-5-5': ('0.10', '0.50', '0.01', '0.125'),
+    'global.anthropic.claude-sonnet-5-5': ('2.00', '10.00', '0.10', '2.50'),
+    'global.anthropic.claude-opus-5-5': ('4.00', '20.00', '0.20', '5.00'),
+    'global.anthropic.claude-fable-5-2': ('8.00', '40.00', '0.20', '10.00'),
+    'global.anthropic.claude-opus-5': ('5', '25', '0.50', '6.25'),
+    'global.anthropic.claude-opus-4-8': ('5', '25', '0.50', '6.25'),
+    'global.anthropic.claude-sonnet-5': ('2', '10', '0.20', '2.50'),
+    'global.anthropic.claude-sonnet-4-6': ('3', '15', '0.30', '3.75'),
+    'global.anthropic.claude-haiku-4-5-20251001-v1:0': ('1', '5', '0.10', '1.25'),
+}
+#: The order of each row's figures (``caps.TokenPrice``'s fields).
+PARTS = ('input', 'output', 'cache_read', 'cache_write')
+
+
+@pytest.mark.parametrize(('model', 'figures'), LISTED.items())
+def test_every_model_the_price_list_prices_is_priced_exactly_at_its_figures(model, figures):
+    assert caps.model_prices(None).of(model) == caps.TokenPrice(*map(Decimal, figures))
+
+
+def test_the_caps_price_every_model_the_price_list_prices_and_only_those_from_the_one_table():
+    from shared.model_prices import PRICE_LIST
+
+    assert set(caps.DEFAULT_TOKEN_PRICES) == set(PRICE_LIST.prices) == set(LISTED)
+    for model, tiers in PRICE_LIST.prices.items():
+        listed = tiers['default']
+        assert caps.DEFAULT_TOKEN_PRICES[model] == caps.TokenPrice(listed.input, listed.output, listed.cache_read,
+                                                                   listed.cache_write)
+    # (every model the agents' roles are granted is priced, so none is refused for want of a price by default)
+    assert set(ALLOWED_MODEL_IDS) <= set(caps.DEFAULT_TOKEN_PRICES)
+
+
+def test_a_model_without_a_price_is_priced_at_the_dearest_figure_of_each_part_an_upper_bound():
     prices = caps.TokenPrices()
-    # (a harness's model by another name, a new id): (7.614.00) Fable's input and output, the dearest parts listed.
-    assert prices.of('anthropic.claude-new') == prices.of('global.anthropic.claude-fable-5-2') == prices.dearest()
+    # (a harness's model by another name, a new id) Each part its own highest among every priced model: Fable 5.2's
+    # input, output and cache write, Opus 5's (and Opus 4.8's) cache read, so no listed model costs more on any part.
+    dearest = caps.TokenPrice(Decimal('8.00'), Decimal('40.00'), Decimal('0.50'), Decimal('10.00'))
+    assert prices.dearest() == dearest
+    assert prices.of('anthropic.claude-new') == dearest
+    for index, part in enumerate(PARTS):
+        assert getattr(dearest, part) == max(Decimal(figures[index]) for figures in LISTED.values())
     assert caps.token_usd(prices, 'microvm-reported', 1_000_000, 1_000_000) == Decimal('48.000000000000')
-    mixed = caps.TokenPrices({'a': caps.TokenPrice(Decimal(5), Decimal(1)),
-                              'b': caps.TokenPrice(Decimal(1), Decimal(9))})
-    assert mixed.dearest() == caps.TokenPrice(Decimal(5), Decimal(9))
     # With no price at all, tokens are counted and never priced.
     assert caps.token_usd(caps.NO_TOKEN_PRICES, SONNET, 10**9, 10**9) == 0
+
+
+def test_the_dearest_takes_each_part_from_whichever_model_has_it_highest():
+    mixed = caps.TokenPrices({'a': caps.TokenPrice(Decimal(5), Decimal(1), Decimal('0.1'), Decimal(2)),
+                              'b': caps.TokenPrice(Decimal(1), Decimal(9), Decimal('0.2'), Decimal(3)),
+                              'c': caps.TokenPrice(Decimal(2), Decimal(3), Decimal('0.7'), Decimal(4)),
+                              'd': caps.TokenPrice(Decimal(3), Decimal(4), Decimal('0.3'), Decimal(12))})
+    assert mixed.dearest() == caps.TokenPrice(Decimal(5), Decimal(9), Decimal('0.7'), Decimal(12))
+    assert mixed.of('unknown') == mixed.dearest()
+
+
+def test_an_eu_profiles_id_is_priced_at_the_fallback_never_below_its_global_profiles_figure():
+    """(8.00.00) An EU deployment's call goes through its ``eu.`` profile, which the price list does not price: the
+    caps price it at the dearest of each part, never the global profile's (lower) figure, never at nothing."""
+    prices = caps.model_prices(None)
+    eu_sonnet = 'eu.anthropic.claude-sonnet-5-5'
+    assert eu_sonnet not in prices.prices
+    assert prices.of(eu_sonnet) == prices.dearest() == caps.TokenPrice(Decimal(8), Decimal(40), Decimal('0.5'),
+                                                                        Decimal(10))
+    assert caps.token_usd(prices, eu_sonnet, 1_000_000, 0) == Decimal('8.000000000000')
+    assert caps.token_usd(prices, eu_sonnet, 1_000_000, 0) > caps.token_usd(prices, SONNET, 1_000_000, 0)
 
 
 def test_a_deployment_overrides_a_models_price_and_adds_one():

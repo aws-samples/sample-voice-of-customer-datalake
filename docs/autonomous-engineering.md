@@ -998,7 +998,8 @@ price record, in `AgentsApiEngineeringPolicy`, the Agents API role's managed pol
 name at the save, the start and each launch. Readiness's `fable_retention` warns until then.
 
 **Its price.** $8 in, $40 out, $0.20 cache read, $10 cache write per million tokens (the Price List's global standard
-tier), the dearest the runtime lists, so an unpriced model counts at it. Its price is also read at deploy
+tier), the dearest input, output and cache write the runtime lists (an unpriced model counts at the dearest figure of
+each part: these three, and Opus 5's $0.50 cache read). Its price is also read at deploy
 (`lib/stacks/engineering-fable-price.ts`, `lambda/custom_resources/fable_price/fable_price.py`: one `GetProducts`):
 a higher read raises the default, a `-c engineeringModelPrices` row wins, a failed read keeps the last good one.
 
@@ -1028,7 +1029,12 @@ each Bedrock send is priced at its worst case first and refused past `--cap-usd`
 Nothing runs or is billed until a run starts, apart from the weekly Learn pass's Lambda, which asks no model for a
 flow with fewer than two runs; no fixed cost by default. Per use: Bedrock tokens, AgentCore sessions
 (standard about $0.39 an hour running, `-c engineeringSessionRates`), DynamoDB, S3, ECR, EventBridge. Tokens are priced
-per model (Opus 5.5 $4 / $20, Sonnet 5.5 $2 / $10, Haiku 5.5 $0.10 / $0.50 per million; `-c engineeringModelPrices`),
+per model at the AWS Price List's figures (`lambda/engineering/runtime/caps.py` `DEFAULT_TOKEN_PRICES`, built since
+8.00.00 from `lambda/shared/model_prices.py`, the cost estimate's one table, so every model it prices is priced here:
+Opus 5.5 $4 / $20, Sonnet 5.5 $2 / $10, Haiku 5.5 $0.10 / $0.50, Opus 5 and Opus 4.8 $5 / $25, Sonnet 5 $2 / $10,
+Sonnet 4.6 $3 / $15, Haiku 4.5 $1 / $5, Fable 5.2 $8 / $40 per million, with their cache prices; a model with no price,
+such as an `eu.` profile's id, at the dearest figure of each part among them, an upper bound;
+`-c engineeringModelPrices`),
 Kiro credits at `-c engineeringKiroCreditPrice` (0.04 USD), bounded by `-c engineeringRunCapUsd` (50 USD).
 
 **The spend ledger** (`voc-datalake/lambda/engineering/spend.py`): `WS#<ws>#SPEND#<yyyy-mm>` rows per day, flow, run,

@@ -471,8 +471,9 @@ shows an estimate from list prices, never a bill. No `-c` flag.
 - **Prices** (`shared/model_prices.py`): one dated `PriceList` (`as_of`, `source_url`, `basis`), USD per million tokens
   by model id as sent and tier, read only from the AWS Price List API. Priced: every allowlisted model (global,
   standard tier: Haiku, Sonnet and Opus 5.5, read 2026-11-16; Opus 5, Opus 4.8, Sonnet 5, Sonnet 4.6 and Haiku 4.5,
-  read 2026-12-26) and the engineering agents' Fable 5.2; the four the engineering caps list
-  (`lambda/engineering/runtime/caps.py`) held equal to them. Since 8.00.00 also, read 2026-12-26: the Stability image
+  read 2026-12-26) and the engineering agents' Fable 5.2; since 8.00.00 the engineering caps' defaults
+  (`lambda/engineering/runtime/caps.py` `DEFAULT_TOKEN_PRICES`) are built from this table, so they price every model it
+  prices at the same figures (an id it does not price, there at the dearest figure of each part). Since 8.00.00 also, read 2026-12-26: the Stability image
   models per image (`image_prices`: Stable Image Core $0.04, Ultra $0.14, SD3.5 Large $0.08), Translate per character
   and Comprehend per unit of 100 characters, 3 at least per text (`service_prices`: $0.000015 and $0.0001, Comprehend's
   first tier, an upper bound past 10 million units a month; no free tier counted). Every `eu.…` id is `unpriced`:

@@ -8,15 +8,18 @@ only from that source, read on ``as_of``; never from memory. A model whose figur
 with the reason: its tokens are still counted, and its cost is ``None`` (the day it is used in is then incomplete),
 never a guess.
 
-Since 7.79.00 the three models whose figures were read on 2026-11-16 from the AWS Price List API (the engineering
-agents' cost caps' read, engineering/runtime/caps.py ``DEFAULT_TOKEN_PRICES``, held equal by
-shared/test/test_model_prices.py) are priced on the standard tier: Haiku 5.5, Sonnet 5.5 and Opus 5.5; since 7.614.00
-Fable 5.2 too, the engineering agents' own model (never on the allowlist), read on 2026-12-17 from the same API. Since
-8.00.00 every other allowlisted model is priced the same way, read on 2026-12-26: Opus 5, Opus 4.8, Sonnet 5,
-Sonnet 4.6 and Haiku 4.5 (the engineering caps keep their own four; a model they do not list they price at the
-dearest they list, an upper bound). ``as_of`` is the newest read and ``basis`` names each. A deployment that
-calls a model through another inference profile (an ``eu.`` id as sent in an EU deployment) has no price for it
-either: its cost reads unpriced, never the global profile's figure.
+Since 7.79.00 the three models whose figures were read on 2026-11-16 from the AWS Price List API are priced on the
+standard tier: Haiku 5.5, Sonnet 5.5 and Opus 5.5; since 7.614.00 Fable 5.2 too, the engineering agents' own model
+(never on the allowlist), read on 2026-12-17 from the same API. Since 8.00.00 every other allowlisted model is priced
+the same way, read on 2026-12-26: Opus 5, Opus 4.8, Sonnet 5, Sonnet 4.6 and Haiku 4.5. ``as_of`` is the newest read
+and ``basis`` names each. A deployment that calls a model through another inference profile (an ``eu.`` id as sent
+in an EU deployment) has no price for it either: its cost reads unpriced, never the global profile's figure.
+
+(8.00.00) The engineering agents' cost caps price from the same figures: engineering/runtime/caps.py
+``DEFAULT_TOKEN_PRICES`` is built from ``PRICE_LIST``'s standard tier (one source of truth; the runtime's Lambdas
+ship shared/, its images never import caps), so every model priced here is priced there at its figure. A model the
+caps have no price for (an ``eu.`` id, a new id) is priced there at the dearest figure of each part among them, an
+upper bound; here it stays unpriced.
 
 Since 8.00.00 three more kinds of usage line are priced (shared/usage_meter.py), from the same API on 2026-12-26:
 
@@ -91,14 +94,15 @@ class PriceList:
 
 #: Read on 2026-11-16 from the AWS Price List API (pricing:GetProducts, read only; service code
 #: AmazonBedrockFoundationModels, regionCode us-west-2, the *_global_standard usage types for input, output, cache read
-#: and cache write tokens; published 2026-11-09T22:43:12Z), USD per million tokens. LOCKSTEP with
-#: engineering/runtime/caps.py DEFAULT_TOKEN_PRICES (the same read). (7.614.00) Fable 5.2's row: read by the Mac VoC on
-#: 2026-12-17 from the same API (us-west-2, the global standard tier; the ``us.`` in-region rows are 10% more), as caps'.
+#: and cache write tokens; published 2026-11-09T22:43:12Z), USD per million tokens. (8.00.00) The engineering caps'
+#: defaults are built from these rows (engineering/runtime/caps.py DEFAULT_TOKEN_PRICES). (7.614.00) Fable 5.2's row:
+#: read by the Mac VoC on 2026-12-17 from the same API (us-west-2, the global standard tier; the ``us.`` in-region rows
+#: are 10% more). The 2026-12-26 read gave these four rows the same figures again.
 #: (8.00.00) The last five rows: read on 2026-12-26 from the same API (us-west-2, published 2026-12-22T18:22:39Z):
 #: Opus 5, Opus 4.8 and Sonnet 5 from their ``*_global_standard`` usage types, Sonnet 4.6 and Haiku 4.5 from their ``*_Global``
 #: ones (``InputTokenCount_Global``, ``OutputTokenCount_Global``, ``CacheReadInputTokenCount_Global``,
 #: ``CacheWriteInputTokenCount_Global``); each cache write the 5-minute one, as the rows above (the 1-hour write is not
-#: sent). Not in the engineering caps (the module docstring).
+#: sent). In the engineering caps too, as every row (the module docstring).
 _READ_PRICES: Final = {
     'global.anthropic.claude-haiku-5-5': TokenPrices(Decimal('0.10'), Decimal('0.50'), Decimal('0.01'), Decimal('0.125')),
     'global.anthropic.claude-sonnet-5-5': TokenPrices(Decimal('2.00'), Decimal('10.00'), Decimal('0.10'),
@@ -131,8 +135,9 @@ _SERVICE_PRICES: Final = {
     'aws.translate': Decimal('0.0000150000'),
     'aws.comprehend': Decimal('0.0001000000'),
 }
-#: The service tier the read figures are for (the ``bedrock_usage`` line's ``default``: no flex tier is sent).
-_STANDARD_TIER: Final = 'default'
+#: The service tier the read figures are for (the ``bedrock_usage`` line's ``default``: no flex tier is sent); the
+#: engineering caps read their defaults from it (engineering/runtime/caps.py).
+STANDARD_TIER: Final = 'default'
 _NOT_READ: Final = 'its figures were not read from the AWS Price List API with the others on 2026-12-26'
 
 PRICE_LIST: Final = PriceList(
@@ -143,7 +148,7 @@ PRICE_LIST: Final = PriceList(
            'Haiku, Sonnet and Opus 5.5 read on 2026-11-16, Fable 5.2 on 2026-12-17, Opus 5, Opus 4.8, Sonnet 5, '
            'Sonnet 4.6 and Haiku 4.5 on 2026-12-26; the Stability image models per image, Comprehend per unit and '
            'Translate per character on 2026-12-26 (the first tier, no free tier)'),
-    prices=MappingProxyType({model_id: MappingProxyType({_STANDARD_TIER: prices})
+    prices=MappingProxyType({model_id: MappingProxyType({STANDARD_TIER: prices})
                              for model_id, prices in _READ_PRICES.items()}),
     unpriced=MappingProxyType(dict.fromkeys(sorted(set(ALLOWED_MODEL_IDS) - set(_READ_PRICES)), _NOT_READ)),
     image_prices=MappingProxyType(_IMAGE_PRICES),

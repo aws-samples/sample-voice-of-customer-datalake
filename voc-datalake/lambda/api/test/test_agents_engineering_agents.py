@@ -13,6 +13,7 @@ from agents_handler_fixtures import api as _api
 from agents_handler_fixtures import call as _call
 
 import agents_handler
+from engineering.runtime.test.unpriced import unprice
 from engineering.test.run_fixture import LambdaClient
 from shared import agents_store as store
 
@@ -287,7 +288,8 @@ def test_run_now_may_choose_one_model_for_every_role_of_the_run(lambda_context: 
                                         'adds it with -c engineeringModelPrices (docs/deployment.md).')),
 ])
 def test_run_now_refuses_a_model_off_its_shape_or_not_enabled_before_any_start(
-        lambda_context: Any, env: tuple[Any, Start], model: str, said: str) -> None:
+        lambda_context: Any, env: tuple[Any, Start], model: str, said: str, monkeypatch: pytest.MonkeyPatch) -> None:
+    unprice(monkeypatch)   # (Opus 5 granted, its price taken out: every granted model is priced since 8.00.00)
     _, client = env
     bug = _seeded(lambda_context)['Bug fixer']
     assert _set_up(lambda_context, bug)[0] == 200

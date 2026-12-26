@@ -4,7 +4,7 @@ from decimal import Decimal
 import pytest
 
 from shared.model_config import ALLOWED_MODELS
-from shared.model_prices import PRICE_LIST, PriceList, TokenPrices, estimated_usd
+from shared.model_prices import PRICE_LIST, STANDARD_TIER, PriceList, TokenPrices, estimated_usd
 
 UNPRICED = PRICE_LIST.unpriced
 FICTIONAL = 'global.example.fictional-model'
@@ -32,10 +32,10 @@ def test_the_list_is_dated_and_sourced():
     assert 'standard' in PRICE_LIST.basis
 
 
-#: The models the engineering caps list (engineering/runtime/caps.py), read from the AWS Price List API: Haiku, Sonnet
-#: and Opus 5.5 on 2026-11-16, and (7.614.00) Fable 5.2, the agents' own model, on 2026-12-17.
-CAPS_PRICED = ('global.anthropic.claude-haiku-5-5', 'global.anthropic.claude-sonnet-5-5',
-               'global.anthropic.claude-opus-5-5', 'global.anthropic.claude-fable-5-2')
+#: The models read first from the AWS Price List API: Haiku, Sonnet and Opus 5.5 on 2026-11-16, and (7.614.00)
+#: Fable 5.2, the agents' own model, on 2026-12-17 (the 2026-12-26 read gave them the same figures).
+FIRST_READ = ('global.anthropic.claude-haiku-5-5', 'global.anthropic.claude-sonnet-5-5',
+              'global.anthropic.claude-opus-5-5', 'global.anthropic.claude-fable-5-2')
 #: (8.00.00) The rest of the allowlist, read on 2026-12-26 from the same API (us-west-2, the global standard tier):
 #: input, output, cache read, cache write (5-minute), USD per million tokens, as the API gave them.
 READ_2026_12_26 = {
@@ -45,7 +45,7 @@ READ_2026_12_26 = {
     'global.anthropic.claude-sonnet-4-6': ('3.0000000000', '15.0000000000', '0.3000000000', '3.7500000000'),
     'global.anthropic.claude-haiku-4-5-20251001-v1:0': ('1.0000000000', '5.0000000000', '0.1000000000', '1.2500000000'),
 }
-PRICED = (*CAPS_PRICED, *READ_2026_12_26)
+PRICED = (*FIRST_READ, *READ_2026_12_26)
 
 
 @pytest.mark.parametrize(('model_id', 'figures'), READ_2026_12_26.items())
@@ -54,26 +54,25 @@ def test_the_rest_of_the_allowlist_is_priced_as_read_on_2026_12_26(model_id, fig
     assert (prices.input, prices.output, prices.cache_read, prices.cache_write) == tuple(map(Decimal, figures))
 
 
-@pytest.mark.parametrize('model_id', CAPS_PRICED)
-def test_the_read_models_are_priced_on_the_standard_tier_as_the_engineering_caps_are(model_id):
-    """LOCKSTEP with engineering/runtime/caps.py DEFAULT_TOKEN_PRICES (the same read, the engineering images ship
-    without shared/): one figure per model and part, wherever it is used."""
+@pytest.mark.parametrize('model_id', PRICED)
+def test_every_read_model_is_priced_on_the_standard_tier_as_the_engineering_caps_are(model_id):
+    """(8.00.00) The engineering caps' defaults (engineering/runtime/caps.py DEFAULT_TOKEN_PRICES) are built from this
+    list: one figure per model and part, wherever it is used."""
     from engineering.runtime.caps import DEFAULT_TOKEN_PRICES
 
     caps = DEFAULT_TOKEN_PRICES[model_id]
-    prices = PRICE_LIST.prices[model_id]['default']
+    prices = PRICE_LIST.prices[model_id][STANDARD_TIER]
     assert (prices.input, prices.output, prices.cache_read, prices.cache_write) == (
         caps.input, caps.output, caps.cache_read, caps.cache_write)
     assert model_id not in UNPRICED
 
 
-def test_the_engineering_caps_list_their_four_and_the_cost_estimate_prices_the_allowlist_too():
-    """(8.00.00) The caps keep their four (a model they do not list they price at the dearest they list, an upper
-    bound); the estimate prices every read model, each of the caps' at the caps' figure (above)."""
+def test_the_engineering_caps_price_every_model_the_cost_estimate_prices():
+    """(8.00.00) The caps price every model this list prices, and no other by default (a model they do not list they
+    price at the dearest figure of each part among these, an upper bound)."""
     from engineering.runtime.caps import DEFAULT_TOKEN_PRICES
 
-    assert set(DEFAULT_TOKEN_PRICES) == set(CAPS_PRICED)
-    assert set(PRICE_LIST.prices) == set(PRICED)
+    assert set(DEFAULT_TOKEN_PRICES) == set(PRICE_LIST.prices) == set(PRICED)
 
 
 def test_every_allowed_model_is_priced_since_the_2026_12_26_read():
