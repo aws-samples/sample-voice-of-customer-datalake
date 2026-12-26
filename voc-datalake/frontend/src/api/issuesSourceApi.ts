@@ -1,7 +1,7 @@
 /**
- * @fileoverview The deployment's GitHub Issues source as the repository connections drive it (7.50.02; administrators,
+ * @fileoverview A scope's GitHub Issues source as the repository connections drive it (7.50.02; administrators,
  * while the engineering agents are on; lambda/engineering/connectors/issues_sync.py): connecting a repository through
- * the deployment's GitHub App reads its issues automatically, with no Data sources step.
+ * one of the scope's GitHub Apps reads its issues automatically, with no Data sources step.
  *
  * - `GET /agents/engineering/issues-source` → how the source signs in (the App, a token, nothing yet), the
  *   repositories it reads and those its connections added (`managed`), its schedule, and for each connection whether
@@ -11,9 +11,11 @@
  * - the installation's and Check installation's answers carry what followed for the source (`issues`,
  *   {@link parseIssuesFollow}).
  *
- * The source is the deployment's (D8): every call is sent in the deployment's scope, so no `X-Workspace-Id` is ever
- * sent, from any address. A value the page does not know reads as nothing said (never as reading, never as a label
- * made); an answer without its connections is an error, never "nothing read".
+ * Whose source (8.00.00, D8): the request's own scope, as every engineering call. Inside a workspace the calls carry its
+ * `X-Workspace-Id`, so its admins read and switch that workspace's connections and its own GitHub Issues source;
+ * outside one, the deployment's. Switching workspaces is a full page load, so a cached view never crosses workspaces.
+ * A value the page does not know reads as nothing said (never as reading, never as a label made); an answer without
+ * its connections is an error, never "nothing read".
  *
  * @module api/issuesSourceApi
  */
@@ -122,10 +124,10 @@ const connectionIssuesPath = (connectionId: string) =>
 export const issuesSourceKeys = { view: () => ['engineering-issues-source'] as const }
 
 export const issuesSourceApi = {
-  /** The source and each connection's issues (the deployment's: no workspace header). */
+  /** The source and each connection's issues, in the request's scope (the current workspace's, else the deployment's). */
   get: async (): Promise<IssuesSourceView> =>
-    parseIssuesSource(await fetchApi<unknown>(ISSUES_SOURCE_PATH, { method: 'GET' }, 'deployment')),
+    parseIssuesSource(await fetchApi<unknown>(ISSUES_SOURCE_PATH, { method: 'GET' })),
   /** Turn a connection's "Read this repository's issues" on or off: the whole view again. */
   setRead: async (connectionId: string, read: boolean): Promise<IssuesSourceView> =>
-    parseIssuesSource(await fetchApi<unknown>(connectionIssuesPath(connectionId), put({ read }), 'deployment')),
+    parseIssuesSource(await fetchApi<unknown>(connectionIssuesPath(connectionId), put({ read }))),
 }

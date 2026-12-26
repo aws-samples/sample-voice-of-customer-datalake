@@ -2,8 +2,8 @@
  * @fileoverview A connection's issues on Agents → Connections (ConnectionIssues.tsx, 7.50.02; a row's Issues and Label
  * columns since 7.52.00): on a connection made through the deployment's GitHub App, "Read this repository's issues"
  * (on by default) with its state as visible text ("Reading", "Off") and why the source does not read it when it does
- * not, and its `voc-agent` label as a chip; the switch's PUT is the deployment's (no workspace header) and its answer
- * replaces the view, with no confirmation to turn it off; a source on a token points to its Data sources card; a
+ * not, and its `voc-agent` label as a chip; the switch's PUT goes in the page's scope (8.00.00: fetchApi's default,
+ * inside a workspace its `X-Workspace-Id`) and its answer replaces the view, with no confirmation to turn it off; a source on a token points to its Data sources card; a
  * connection not in the source's list yet is read now on request; a label that could not be created makes Create label
  * the row's action (the App's check); a connection with a pasted key, or a view that cannot be read, shows no switch;
  * the page's status line says "Issues read automatically" only while one is; a removal reads the view again.
@@ -71,7 +71,7 @@ describe('a connection\'s issues', () => {
     expect(screen.getByTestId('connections-status')).toHaveTextContent('Issues read automatically')
   })
 
-  it('are switched off through the deployment\'s PUT, with no confirmation, and the answer is shown', async () => {
+  it('are switched off through the page scope\'s PUT, with no confirmation, and the answer is shown', async () => {
     renderConnections({
       [ISSUES]: () => view([entry('billing-api')]),
       [`PUT ${SWITCH}`]: () => view([entry('billing-api', { read: false, reading: false, reason: 'off', label: 'created' })]),
@@ -82,9 +82,9 @@ describe('a connection\'s issues', () => {
     expect([billing.getByRole('switch', { name: SWITCH_NAME }), billing.getByText('Off'), screen.queryByRole('dialog'),
       sentFetchApiBody(SWITCH, 'PUT'), screen.getByTestId('connections-status').textContent.includes('Issues read automatically')])
       .toStrictEqual([expect.not.objectContaining({ checked: true }), expect.anything(), null, { read: false }, false])
-    // (both the deployment's: no X-Workspace-Id)
+    // (both in fetchApi's default scope: the current workspace's X-Workspace-Id, none outside one; never the deployment's)
     expect(new Set(fetchApi.mock.calls.filter(([path]) => path === SWITCH || path === '/agents/engineering/issues-source')
-      .map((call) => call[2]))).toStrictEqual(new Set(['deployment']))
+      .map((call) => call[2]))).toStrictEqual(new Set([undefined]))
   })
 
   it('say the server\'s refusal in its words', async () => {

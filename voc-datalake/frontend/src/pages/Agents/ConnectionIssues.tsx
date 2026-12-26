@@ -1,7 +1,8 @@
 /**
  * @fileoverview A repository's issues as its connection drives them (7.50.02; api/issuesSourceApi.ts): connecting a
- * repository through the deployment's GitHub App reads its issues automatically into the deployment's GitHub Issues
- * source, and creates its `voc-agent` label, with no Data sources step.
+ * repository through one of the scope's GitHub Apps reads its issues automatically into the scope's GitHub Issues
+ * source (8.00.00: inside a workspace that workspace's own, never the deployment's), and creates its `voc-agent` label,
+ * with no Data sources step.
  *
  * - {@link IssuesCell}, a repository row's Issues column on Agents → Connections (7.52.00, part 2 S4): on a connection
  *   made through one of the deployment's Apps, the "Read this repository's issues" switch (on unless an administrator
@@ -25,22 +26,22 @@ import clsx from 'clsx'
 import { IconBadge } from '../../components/IconBadge/IconBadge'
 import { issuesSourceApi, issuesSourceKeys } from '../../api/issuesSourceApi'
 import { isPublicRead } from '../../api/engineeringConnectionsApi'
-import { deploymentSourcePath } from '../Settings/adminPaths'
 import { ConnectionChangeError } from './ConnectionChangeError'
 import { issuesOf, viaApp } from './connectionStatus'
+import { useIssuesSourceCardPath } from './issuesSourceCard'
 import type { ConnectionIssues as Issues, IssuesFollow, IssuesSkipReason, IssuesSourceView } from '../../api/issuesSourceApi'
 import type { EngineeringConnection } from '../../api/engineeringConnectionsApi'
 
-/** The deployment's GitHub Issues card (Administration → Sources → Source settings), where a token-signed source is managed. */
-const ISSUES_CARD = deploymentSourcePath('github_issues')
 /** The most repositories the source reads (plugins/_shared/github_config.py MAX_REPOS). */
 const MAX_REPOSITORIES = 20
 /** The `switch` recipe's track, as components/Switch draws it. */
 const TRACK = 'switch peer-focus-visible:ring-2 peer-focus-visible:ring-ring peer-disabled:opacity-50'
 
+/** The scope's GitHub Issues card (Administration → Sources → Source settings), where a token-signed source is managed. */
 function SourcesLink() {
   const { t } = useTranslation('agents')
-  return <Link className="link" to={ISSUES_CARD}>{t('connections.issues.openSources')}</Link>
+  const card = useIssuesSourceCardPath()
+  return <Link className="link" to={card}>{t('connections.issues.openSources')}</Link>
 }
 
 /** Why the source does not read the repository; `onReadNow`: a connection not in its list yet, read now. */
@@ -162,7 +163,7 @@ function skippedBy(follow: IssuesFollow): [IssuesSkipReason, string[]][] {
 }
 
 /**
- * What followed for the deployment's GitHub Issues source from an installation or a check (nothing when no source is
+ * What followed for the scope's GitHub Issues source from an installation or a check (nothing when no source is
  * deployed here): the repositories read automatically, the labels created or not, why any is not read.
  */
 export function IssuesFollowLines({ follow }: Readonly<{ follow: IssuesFollow | null }>) {

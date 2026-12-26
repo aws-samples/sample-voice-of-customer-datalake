@@ -160,7 +160,7 @@ describe('the guide', () => {
     expect(within(step).getAllByRole('link', { name: 'Open Connections' })[0]).toHaveAttribute('href', '/agents/connections')
   })
 
-  it('ticks the issues and the label automatically from the connections, read without a workspace header (7.50.02)', async () => {
+  it('ticks the issues and the label automatically from the connections, read in the page\'s scope (7.50.02, 8.00.00)', async () => {
     const step = await prerequisites()
     const list = within(step).getByRole('list', { name: 'Prerequisites' })
     expect(await within(list).findByText('Issues: read automatically from 1 repository.')).toBeInTheDocument()
@@ -170,7 +170,7 @@ describe('the guide', () => {
     expect(automatic.map((item) => [item.textContent.includes('Automatic'), item.querySelectorAll('a').length]))
       .toStrictEqual([[true, 0], [true, 0]])
     expect([new Set(fetchApi.mock.calls.filter(([path]) => path === '/agents/engineering/issues-source').map((call) => call[2])),
-      fetchApi.mock.calls.some(([path]) => path === '/integrations/status')]).toStrictEqual([new Set(['deployment']), false])
+      fetchApi.mock.calls.some(([path]) => path === '/integrations/status')]).toStrictEqual([new Set([undefined]), false])
   })
 
   it('leaves both ticks to do while no repository is read, pointing to Connections', async () => {

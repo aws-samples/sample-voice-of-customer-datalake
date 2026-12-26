@@ -6,11 +6,12 @@
  *   naming the connections made so;
  * - the repository's CI points attested on its connection (the broker serves no push or pull request until then),
  *   naming the connections attested;
- * - since 7.50.02, two automatic ticks that follow the connection (`GET /agents/engineering/issues-source`, no
- *   workspace header): "Issues: read automatically from N repositories" (the deployment's GitHub Issues source reads a
- *   connected repository's issues, signed in with that App: the engineering automations read deployment-wide feedback
- *   only), and "Label voc-agent: created" on each repository it reads. Nothing to do for either but connect GitHub;
- *   a source an administrator set to a token says so, with its card (`/admin/sources/plugins/github_issues?scope=deployment`).
+ * - since 7.50.02, two automatic ticks that follow the connection (`GET /agents/engineering/issues-source`, in the
+ *   page's scope: 8.00.00, inside a workspace its own `X-Workspace-Id`): "Issues: read automatically from N
+ *   repositories" (the scope's GitHub Issues source reads a connected repository's issues, signed in with that App),
+ *   and "Label voc-agent: created" on each repository it reads. Nothing to do for either but connect GitHub; a source
+ *   an administrator set to a token says so, with its card (pages/Agents/issuesSourceCard.ts: inside a workspace the
+ *   workspace's own, `/admin/sources/plugins/github_issues`; outside one the deployment's, `…?scope=deployment`).
  *
  * Under them, each found automation's prerequisite checks, "for <automation>, once set up", with each fix and its doc
  * link: asked of the deployment's only connection while the automation names none (setupGuideRules.ts
@@ -22,8 +23,10 @@ import { useId } from 'react'
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { useIsPlatformAdmin } from '../../../store/authStore'
-import { adminPath, deploymentSourcePath } from '../../Settings/adminPaths'
+import { useCurrentWorkspace } from '../../../workspace/currentWorkspace'
+import { adminPath } from '../../Settings/adminPaths'
 import { agentsPath } from '../agentsPaths'
+import { useIssuesSourceCardPath } from '../issuesSourceCard'
 import { ReadinessList } from '../ReadinessChecks'
 import {
   AUTOMATION_STEPS, attestedConnections, findAutomations, issuesTick, labelTick, prerequisiteChecksOf, readingConnections,
@@ -33,9 +36,6 @@ import type { ReactNode } from 'react'
 import type { TFunction } from 'i18next'
 import type { IssuesSourceView } from '../../../api/issuesSourceApi'
 import type { AutoTick, GuideFacts } from './setupGuideRules'
-
-/** The deployment's GitHub Issues card (platform administrators; docs/multi-workspace.md "The deployment's Data sources"). */
-const DEPLOYMENT_SOURCES_PATH = deploymentSourcePath('github_issues')
 
 type ItemState = AutoTick
 
@@ -60,11 +60,17 @@ function Item({ state, text, detail, automatic = false, children }: Readonly<{
   )
 }
 
-/** Where the GitHub Issues source is set for the deployment: its own page for a platform admin, else Data sources. */
+/**
+ * Where the GitHub Issues source is set: inside a workspace that workspace's own card; outside one the deployment's
+ * card for a platform admin (docs/multi-workspace.md "The deployment's Data sources"), else Data sources.
+ */
 function SourcesLink() {
   const { t } = useTranslation('agents')
   const platform = useIsPlatformAdmin()
-  if (platform) return <Link className="link" to={DEPLOYMENT_SOURCES_PATH}>{t('setupGuide.prerequisites.openDeploymentSources')}</Link>
+  const inWorkspace = useCurrentWorkspace() !== null
+  const card = useIssuesSourceCardPath()
+  if (inWorkspace) return <Link className="link" to={card}>{t('setupGuide.prerequisites.openSources')}</Link>
+  if (platform) return <Link className="link" to={card}>{t('setupGuide.prerequisites.openDeploymentSources')}</Link>
   return (
     <>
       <Link className="link" to={adminPath({ tab: 'sources', section: 'plugins' })}>{t('setupGuide.prerequisites.openSources')}</Link>

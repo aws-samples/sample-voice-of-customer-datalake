@@ -1,8 +1,8 @@
 /**
  * @fileoverview The setup guide's reads and its one write (7.50.00). It reads only routes that already serve the
  * deployment (the agents list, the repository connections, the GitHub Apps, each found automation's readiness, and
- * since 7.50.02 the deployment's GitHub Issues source as its connections drive it, `GET /agents/engineering/issues-source`
- * without a workspace header, and since the KB-1 P3 each connection's knowledge and tenets overviews, which say
+ * since 7.50.02 the scope's GitHub Issues source as its connections drive it, `GET /agents/engineering/issues-source`
+ * in the page's scope (8.00.00: inside a workspace its `X-Workspace-Id`, that workspace's own source), and since the KB-1 P3 each connection's knowledge and tenets overviews, which say
  * whether Understand and Tenets are done) and its own progress
  * (`GET /agents/engineering/setup`), and writes only that progress (`PUT`): a step skipped or taken back, the guide
  * finished, the first visit's choice. An automation's readiness is asked of what the guide knows it would run on
@@ -69,7 +69,7 @@ function useAutomationReadiness(agent: Agent | null, connections: readonly Engin
   return useReadiness(subject, enabled && agent !== null && connections !== undefined).data
 }
 
-/** The deployment's GitHub Issues source as its connections drive it (no workspace header); null until known. */
+/** The scope's GitHub Issues source as its connections drive it (inside a workspace its own); null until known. */
 function useIssuesSource(enabled: boolean): IssuesSourceView | null {
   const read = useQuery({ queryKey: issuesSourceKeys.view(), queryFn: issuesSourceApi.get, enabled, retry: false })
   return read.data ?? null
