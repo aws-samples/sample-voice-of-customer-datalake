@@ -315,7 +315,7 @@ route through `lambda_handler`, and assert on the response shape plus the prompt
 - [ ] `lambda/api/test/test_route_admin_gates.py`: a mutating route is listed as admin-only (or platform-admin /
   workspace-admin only) or open by decision, with its reason
 - [ ] `lambda/api/test/test_cross_workspace_routes.py`: the route is in exactly one table (workspace-scoped, by
-  design, or pending)
+  design, or behind the projects switch, `cross_workspace_pending.py`)
 - [ ] A frontend call to it has a mock route and a `frontend/mock-coverage.json` entry (`npm run check:mock`)
 
 ### Property Tests (Hypothesis)

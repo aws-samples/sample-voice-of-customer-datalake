@@ -4,19 +4,19 @@ the routes cross_workspace_pending.py lists (the owner's workspace-bounds proof)
 ``-c workspacesNative=true`` sets ``PROJECTS_RESOLVE=true`` on every Lambda (lib/utils/workspaces-native.ts), which
 turns shared/project_request_scope.py ``RESOLVE`` on: the projects API's middleware, its routers and the seam's other
 callers then act in the workspace ``X-Workspace-Id`` names. test_cross_workspace_routes.py judges production as it is
-today (the seam off: those routes act on the deployment, so they are pending); this suite judges the same routes with
-it on. Every pending route is in exactly one table of cross_workspace_switch_on_tables.py:
+today (the seam off: those routes act on the deployment, so they are behind the switch); this suite judges the same
+routes with it on. Every route behind the switch is in exactly one table of cross_workspace_switch_on_tables.py:
 
 * a route that resolves the workspace with the seam on gets its two-workspace case (``SWITCHED_CASES``) and the same
   generated checks as the seam-off suite: naming B answers the one 404, byte for byte a made-up workspace's, B's ids
   are refused as ids that exist nowhere, nothing changes, and the same requests work inside A and inside B. Until its
   case is written it is in ``CASES_TO_WRITE``, by slice, which only shrinks;
-* ``NOT_YET_SWITCHED``: refused by name in a workspace (409 ``not_per_workspace_yet``, Promote's 400
-  ``shared_in_every_workspace``), after resolving it;
-* ``BY_DESIGN_SWITCHED``: deployment-wide on purpose, or routed by a row rather than the header;
+* ``NOT_YET_SWITCHED``: refused by name in a workspace (409 ``not_per_workspace_yet``), after resolving it;
 * ``NOT_BUILT``: still the deployment's, not built for a workspace yet, each with the slice that moves it.
 
-The three reason tables' own checks are test_cross_workspace_switch_on_reasons.py's.
+``BY_DESIGN_SWITCHED`` holds by-design routes (test_cross_workspace_routes.py ``BY_DESIGN``: routed by a row rather
+than the header, or the users API's accounts) whose no-leak check runs with the seam on too. The reason tables' own
+checks are test_cross_workspace_switch_on_reasons.py's.
 
 Which routes resolve with the seam on is read, not listed: cross_workspace_closure.py's scan with the seam followed
 (``SEAMS_OFF`` emptied), and a router the projects API includes takes its middleware's resolution, but for a path the
@@ -59,6 +59,7 @@ from engineering_cross_workspace import ENGINEERING_CASES
 from moto import mock_aws
 from moto_helpers import pk_sk_table
 from test_cross_workspace_routes import (
+    BY_DESIGN,
     INSTANCE_RESOLVER_FILES,
     WORKSPACE_SCOPED,
     _fixed_foreign,
@@ -693,9 +694,10 @@ def test_the_projects_api_refuses_no_route_by_name_in_a_workspace():
 
 
 def _tables() -> dict[str, set[tuple[str, str]]]:
+    """The switch-on tables of the routes behind the switch (``BY_DESIGN_SWITCHED`` is not one: it holds by-design
+    routes, below)."""
     return {'SWITCHED_CASES': set(SWITCHED_CASES) | set(ENGINEERING_CASES), 'CASES_TO_WRITE': set(CASES_TO_WRITE),
-            'NOT_YET_SWITCHED': set(NOT_YET_SWITCHED), 'BY_DESIGN_SWITCHED': set(BY_DESIGN_SWITCHED),
-            'NOT_BUILT': set(NOT_BUILT)}
+            'NOT_YET_SWITCHED': set(NOT_YET_SWITCHED), 'NOT_BUILT': set(NOT_BUILT)}
 
 
 def test_every_pending_route_is_in_exactly_one_switch_on_table_and_every_entry_is_pending():
@@ -708,6 +710,14 @@ def test_every_pending_route_is_in_exactly_one_switch_on_table_and_every_entry_i
                        + ', '.join(f'{f} {r} ({t or "none"})' for (f, r), t in sorted(wrong.items())))
     stale = sorted(key for keys in _tables().values() for key in keys if key not in pending())
     assert stale == [], f'In a switch-on table but not pending (gone, renamed or workspace-scoped now): {stale}'
+
+
+def test_every_seam_on_check_of_a_by_design_route_names_a_by_design_route():
+    """``BY_DESIGN_SWITCHED`` holds the by-design routes (test_cross_workspace_routes.py ``BY_DESIGN``) whose no-leak
+    check also runs with the switch on (test_cross_workspace_switch_on_reasons.py): each is a route by design there,
+    never one behind the switch."""
+    assert sorted(set(BY_DESIGN_SWITCHED) - set(BY_DESIGN)) == []
+    assert sorted(set(BY_DESIGN_SWITCHED) & pending()) == []
 
 
 def test_the_routes_that_resolve_with_the_seam_on_are_exactly_the_switched_ones():

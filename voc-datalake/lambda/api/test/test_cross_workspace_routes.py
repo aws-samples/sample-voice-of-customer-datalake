@@ -30,11 +30,14 @@ named, by file and route, in exactly one table:
        rows, not ids that name nothing.
   No answer to A's member, refused or not, holds anything of B's (a value seeded there carries ``B_MARK``; or B's id).
 * ``BY_DESIGN``: outside any workspace, each with its reason: the caller's own list of workspaces, the platform
-  console (platform admins, every workspace: decision 2), the public OAuth facade.
-* ``PENDING`` (cross_workspace_pending.py): not yet keyed by workspace, by phase (2: the data path; 3: everything
-  else). The change that makes a route resolve the workspace moves it out of there with its case; a pending route
-  that resolves the workspace fails here, and so does a new route nobody classified, so the pending lists only
-  shrink. The Lambdas that are not route resolvers (``POST /mcp/global``) are named there too.
+  console (platform admins, every workspace: decision 2), the public OAuth facade, the users API's accounts and the
+  public routes a routing row places (a form, a ballot, a review link, an unsubscribe).
+* ``PENDING`` (cross_workspace_pending.py ``BEHIND_THE_SWITCH``): the routes that resolve the workspace only through
+  the projects seam, off unless the deployment was born with ``-c workspacesNative=true``; their two-workspace cases
+  with it on are test_cross_workspace_switch_on.py's. A route that resolves the workspace with the switch off moves
+  out of there with its case; a pending route that resolves the workspace fails here, and so does a new route nobody
+  classified, so the list only shrinks. The Lambdas that are not route resolvers (``POST /mcp/global``) are named
+  there too.
 
 Two checks come from 6.14.00's suite (test_cross_workspace.py, which this one replaces): a route anywhere in lambda/
 that reaches the resolver through helpers in any module (cross_workspace_closure.py) must be workspace-scoped; and
@@ -64,6 +67,7 @@ from unittest.mock import patch
 import boto3
 import pytest
 from cross_workspace_closure import (
+    INSTANCE_GATES,
     INSTANCE_RESOLVER,
     INSTANCE_RESOLVER_METHODS,
     REFUSALS_ONLY,
@@ -74,7 +78,7 @@ from cross_workspace_closure import (
     first_app_middleware,
     routes_reaching_the_resolver,
 )
-from cross_workspace_pending import PHASE_2, PHASE_3
+from cross_workspace_pending import BEHIND_THE_SWITCH
 from cross_workspace_worlds import (
     _METRICS_ALIKE_EVERYWHERE,
     A_MARK,
@@ -132,10 +136,14 @@ RESOLVERS: dict[str, str] = {RESOLVER: RESOLVER_MODULE, 'request_workspace': 'sh
 #: The files whose ``RequestWorkspace`` instance or ``ResolvedRoutes`` object the detector reads: a file joins in the change that writes its
 #: routes' cases and takes them off cross_workspace_pending.py (one route family a slice). A file not named here
 #: resolves through its instance unseen and stays pending, as before this list existed; the list only grows, until
-#: every file using the instance is in it and it can go.
+#: every file using the instance is in it and it can go. In a file named here, a gate of cross_workspace_closure.py
+#: ``INSTANCE_GATES`` handed the module's instance first (``context = require_erasure_admin(_erasure_workspace, …)``,
+#: settings_handler.py's erasure routes) resolves first too
+#: (test_an_instance_gate_resolves_the_workspace_it_is_handed_first).
 INSTANCE_RESOLVER_FILES = frozenset({'feedback_edit_handler.py', 'feedback_form_handler.py',
                                      'manual_import_handler.py', 's3_import_handler.py', 'scrapers_handler.py',
-                                     'integrations_handler.py', 'metrics_handler.py', 'data_explorer_handler.py'})
+                                     'integrations_handler.py', 'metrics_handler.py', 'data_explorer_handler.py',
+                                     'settings_handler.py'})
 MISSING_HEADER = 'The X-Workspace-Id header is required'
 #: Calls that write: one of them before the resolution means the route may act before it knows the workspace.
 WRITE_CALLS = frozenset({'put_item', 'update_item', 'delete_item', 'transact_write_items', 'batch_writer',
@@ -224,12 +232,46 @@ BY_DESIGN: dict[tuple[str, str], str] = {
             'POST /oauth/revoke')],
         "the public OAuth facade: an MCP client has no credential and no workspace yet; the consent that follows "
         "is the person's own (mcp_oauth_consent_routes.py, phase 3)"),
+    # The public routes a routing row places (never the header): each finds its workspace from the row its own id
+    # names, and test_cross_workspace_switch_on_reasons.py checks, with the projects switch on too, that naming B
+    # answers nothing of B's and changes no row of B's (cross_workspace_switch_on_tables.py ``BY_DESIGN_SWITCHED``).
+    **dict.fromkeys(
+        [('ballots_handler.py', route) for route in (
+            'GET /voting-sessions/<session_id>/config', 'POST /voting-sessions/<session_id>/submit')],
+        "a public ballot: its workspace comes from the vote's VOTE# routing row, never a header"),
+    **dict.fromkeys(
+        [('feedback_form_handler.py', route) for route in (
+            'GET /feedback-forms/<form_id>/config', 'GET /feedback-forms/<form_id>/iframe',
+            'POST /feedback-forms/<form_id>/submit', 'POST /feedback-forms/<form_id>/events')],
+        "a public form route: its workspace comes from the form's FORM# routing row, never a header"),
+    **dict.fromkeys(
+        [('document_review_routes.py', route) for route in (
+            'GET /review/<share_id>', 'POST /review/<share_id>/comments',
+            'POST /review/<share_id>/comments/<comment_id>/replies')],
+        "a reviewer route (the board pool's sign-in): its workspace comes from the share's DOCSHARE# routing row; a "
+        'reviewer is outside the workspace'),
+    ('participants_ask_routes.py', 'POST /unsubscribe'): (
+        "a public opt-out: its workspace comes from the emailed token's row (participants_asks.py token_workspace), "
+        'never a header'),
+    # The users API's accounts (one Cognito pool for every workspace) and a person's own rows keyed by their sub
+    # (``USERFLAGS#{sub}``: their flags and way of working, shared/user_flags.py, shared/ai_mode.py), the same person
+    # in every workspace. (A person's category access is per workspace: cross_workspace_worlds.py CASES.)
+    **dict.fromkeys(
+        [('users_handler.py', route) for route in (
+            'DELETE /users/<username>', 'GET /users', 'POST /users', 'POST /users/<username>/reset-password',
+            'PUT /users/<username>', 'PUT /users/<username>/disable', 'PUT /users/<username>/enable',
+            'PUT /users/<username>/group')],
+        "the deployment's accounts: one user pool for every workspace, for the deployment's admins"),
+    **dict.fromkeys(
+        [('users_handler.py', route) for route in (
+            'PUT /users/<username>/flags', 'GET /users/me/ai-mode', 'PUT /users/me/ai-mode')],
+        "a person's flags and way of working (USERFLAGS#{sub}): the person's own rows, the same in every workspace"),
 }
 
 
 def pending() -> frozenset[tuple[str, str]]:
-    """Every pending route, phase 2 and 3."""
-    return frozenset((file, route) for table in (PHASE_2, PHASE_3) for file, routes in table.items() for route in routes)
+    """Every route behind the projects switch (cross_workspace_pending.py)."""
+    return frozenset((file, route) for file, routes in BEHIND_THE_SWITCH.items() for route in routes)
 
 
 # ── The structural detector ──────────────────────────────────────────────────
@@ -286,6 +328,18 @@ def _bare_call(stmt: ast.stmt) -> str | None:
     return None
 
 
+def _gate_call(stmt: ast.stmt) -> str | None:
+    """``gate(name)`` for the statements ``_bare_call`` reads calling ``gate(name, …)``, the first argument a plain
+    name (an ``INSTANCE_GATES`` gate handed the module's instance, ``_instance_resolvers``)."""
+    if not isinstance(stmt, ast.Expr | ast.Assign | ast.AnnAssign | ast.Return):
+        return None
+    value = stmt.value
+    if (isinstance(value, ast.Call) and isinstance(value.func, ast.Name) and value.args
+            and isinstance(value.args[0], ast.Name)):
+        return f'{value.func.id}({value.args[0].id})'
+    return None
+
+
 def _bindings(tree: ast.Module) -> dict[str, int]:
     """How many times the module binds each name, every way Python binds one: an assignment or other store target
     (``for``, ``with``, a walrus), a parameter, an import, a ``def`` or ``class`` at any depth, an ``except … as``, a
@@ -330,11 +384,9 @@ def _instances(tree: ast.Module, cls_key: tuple[str, str], settable: frozenset[s
     passes exactly those positional arguments (as written) and no keyword: a name bound twice, or an instance whose
     method or inner object is replaced, may not be the resolver it looks like."""
     module, cls = cls_key
-    imported = any(isinstance(stmt, ast.ImportFrom) and stmt.module == module
-                   and any(alias.name == cls and alias.asname is None for alias in stmt.names) for stmt in tree.body)
-    bindings = _bindings(tree)
-    if not imported or bindings.get(cls) != 1:
+    if not _imported_once(tree, module, cls):
         return set()
+    bindings = _bindings(tree)
     patched = _patched_names(tree, settable)
     return {stmt.targets[0].id for stmt in tree.body
             if isinstance(stmt, ast.Assign) and len(stmt.targets) == 1 and isinstance(stmt.targets[0], ast.Name)
@@ -343,6 +395,13 @@ def _instances(tree: ast.Module, cls_key: tuple[str, str], settable: frozenset[s
             and stmt.targets[0].id not in patched
             and (only_args is None or (not stmt.value.keywords
                                        and [ast.unparse(a) for a in stmt.value.args] == list(only_args)))}
+
+
+def _imported_once(tree: ast.Module, module: str, name: str) -> bool:
+    """Whether the module imports ``name`` from ``module`` at its top under its own name and binds it nowhere else."""
+    imported = any(isinstance(stmt, ast.ImportFrom) and stmt.module == module
+                   and any(alias.name == name and alias.asname is None for alias in stmt.names) for stmt in tree.body)
+    return imported and _bindings(tree).get(name) == 1
 
 
 def _patched_names(tree: ast.Module, settable: frozenset[str]) -> set[str]:
@@ -370,10 +429,14 @@ def _patched_names(tree: ast.Module, settable: frozenset[str]) -> set[str]:
 
 
 def _instance_resolvers(tree: ast.Module) -> set[str]:
-    """``name.context`` and ``name.scope`` for every module-level ``name = RequestWorkspace(...)``, and
-    ``name.middleware`` for every ``name = ResolvedRoutes(app)`` (its own ``RequestWorkspace``; only ``clients`` set
-    after), each bound as ``_instances`` says."""
-    found = {f'{name}.{method}' for name in _instances(tree, INSTANCE_RESOLVER) for method in INSTANCE_RESOLVER_METHODS}
+    """``name.context`` and ``name.scope`` for every module-level ``name = RequestWorkspace(...)``, ``gate(name)`` for
+    every ``INSTANCE_GATES`` gate the module imports once (``_imported_once``), and ``name.middleware`` for every
+    ``name = ResolvedRoutes(app)`` (its own ``RequestWorkspace``; only ``clients`` set after), each bound as
+    ``_instances`` says."""
+    instances = _instances(tree, INSTANCE_RESOLVER)
+    found = {f'{name}.{method}' for name in instances for method in INSTANCE_RESOLVER_METHODS}
+    found |= {f'{gate}({name})' for module, gate in INSTANCE_GATES if _imported_once(tree, module, gate)
+              for name in instances}
     return found | {f'{name}.{ROUTES_RESOLVER_MIDDLEWARE}'
                     for name in _instances(tree, ROUTES_RESOLVER, ROUTES_RESOLVER_SETTABLE, only_args=('app',))}
 
@@ -387,7 +450,7 @@ def _reraises(handler: ast.ExceptHandler, writing: set[str]) -> bool:
 def _resolves_in(body: Iterable[ast.stmt], resolving: set[str], writing: set[str]) -> bool:
     """Whether ``body`` resolves the workspace before it can return, write, or skip the resolution."""
     for stmt in body:
-        if _bare_call(stmt) in resolving:
+        if _bare_call(stmt) in resolving or _gate_call(stmt) in resolving:
             return True
         if (isinstance(stmt, ast.Try) and not stmt.finalbody and all(_reraises(h, writing) for h in stmt.handlers)
                 and _resolves_in(stmt.body, resolving, writing)):
@@ -497,7 +560,7 @@ def test_every_route_is_in_exactly_one_table():
         + ', '.join(f'{file} {route} ({tables or "none"})' for (file, route), tables in sorted(wrong.items()))
         + '. Classify each: resolve the workspace first (shared/workspace.py resolve_workspace) and add its case to '
         'lambda/api/test/cross_workspace_worlds.py CASES, or add it to BY_DESIGN in test_cross_workspace_routes.py '
-        'with its reason, or to cross_workspace_pending.py with the phase that moves it.')
+        'with its reason, or, for a route that resolves only through the projects seam, to cross_workspace_pending.py.')
 
 
 def test_the_workspace_scoped_routes_are_exactly_the_ones_that_resolve_the_workspace_first():
@@ -714,6 +777,77 @@ def test_the_scan_follows_the_data_path_resolver_in_the_files_named(tmp_path):
     assert routes_reaching_the_resolver(tmp_path, frozenset({'edits_handler.py'})) == {
         ('edits_handler.py', 'PUT /edits'), ('edits_handler.py', 'GET /edits')}
     assert routes_reaching_the_resolver(tmp_path) == set()
+
+
+def test_the_scan_follows_an_instance_gate_handed_the_modules_instance_in_the_files_named(tmp_path):
+    """A gate of ``INSTANCE_GATES`` handed the module's own ``RequestWorkspace`` first reaches the resolver in a file
+    the scan follows, and only there; the same gate handed anything else does not."""
+    module, gate = sorted(INSTANCE_GATES)[0]
+    files = {
+        'shared/workspace.py': 'def resolve_workspace(table, event, cache):\n    return None\n',
+        'shared/workspace_request.py': 'class RequestWorkspace:\n    pass\n',
+        f'{module.replace(".", "/")}.py': f'def {gate}(workspace, event):\n    return workspace.context(event)\n',
+        'api/erase_handler.py': (f'from {module} import {gate}\n'
+                                 'from shared.workspace_request import RequestWorkspace\n\n'
+                                 '_workspace = RequestWorkspace()\n\n'
+                                 f"@app.post('/erase')\ndef erase():\n    return {gate}(_workspace, None)\n\n"
+                                 f"@app.get('/erase')\ndef jobs():\n    return {gate}(other, None)\n"),
+    }
+    _write_tree(tmp_path, files)
+    assert routes_reaching_the_resolver(tmp_path, frozenset({'erase_handler.py'})) == {
+        ('erase_handler.py', 'POST /erase')}
+    assert routes_reaching_the_resolver(tmp_path) == set()
+
+
+def test_an_instance_gate_resolves_the_workspace_it_is_handed_first():
+    """cross_workspace_closure.py ``INSTANCE_GATES``: each gate's first parameter is annotated ``RequestWorkspace`` and
+    its first statement after its docstring resolves it afresh (``context = <it>.context(event, fresh=True)``;
+    ``RequestWorkspace.context`` resolves first: test_the_data_path_resolver_resolves_first), and every call of it in
+    lambda/ hands it, first, a module-level instance of a file of ``INSTANCE_RESOLVER_FILES`` (``_instances``), so
+    the scan and the detector may count that call as the resolver. (test_route_admin_gates.py
+    ``test_the_erasure_gate_resolves_afresh_then_checks_each_path`` pins the gate's branches.)"""
+    lambda_dir = API_DIR.parent
+    for module, gate in INSTANCE_GATES:
+        tree = ast.parse(lambda_dir.joinpath(*module.split('.')).with_suffix('.py').read_text(encoding='utf-8'))
+        fn = next(node for node in tree.body if isinstance(node, ast.FunctionDef) and node.name == gate)
+        parameter = fn.args.args[0]
+        assert parameter.annotation is not None and ast.unparse(parameter.annotation) == INSTANCE_RESOLVER[1]
+        body = [stmt for stmt in fn.body if not (isinstance(stmt, ast.Expr) and isinstance(stmt.value, ast.Constant))]
+        assert ast.unparse(body[0]) == f'context = {parameter.arg}.context(event, fresh=True)'
+        callers: dict[str, list[str]] = {}
+        for path in sorted(lambda_dir.rglob('*.py')):
+            if 'test' in path.parts or path.name.startswith('test_') or path.name == f'{module.rsplit(".", 1)[1]}.py':
+                continue
+            source = path.read_text(encoding='utf-8')
+            if gate not in source:
+                continue
+            caller = ast.parse(source)
+            firsts = [ast.unparse(node.args[0]) if node.args else '' for node in ast.walk(caller)
+                      if isinstance(node, ast.Call) and _called_name(node) == gate]
+            if not firsts:
+                continue
+            callers[path.name] = firsts
+            assert path.name in INSTANCE_RESOLVER_FILES, f'{path.name} calls {gate}: name it in INSTANCE_RESOLVER_FILES'
+            assert set(firsts) <= _instances(caller, INSTANCE_RESOLVER), (path.name, firsts)
+        assert callers, f'{gate} is called nowhere: drop it from INSTANCE_GATES'
+
+
+def test_the_detector_reads_an_instance_gate_only_with_the_modules_instance_where_listed():
+    """The per-file detector's side of ``INSTANCE_GATES``: a gate handed the module's instance first resolves first in
+    a file of ``INSTANCE_RESOLVER_FILES``; handed another name, imported under an alias, or with a write before it,
+    it does not; and never in a file not listed."""
+    module, gate = sorted(INSTANCE_GATES)[0]
+    head = f'from {module} import {gate}\n{_INSTANCE}'
+    cases = [
+        (head + f'@app.get("/x")\ndef r():\n    context = {gate}(_workspace, e)\n    return {{}}\n', True),
+        (head + f'@app.get("/x")\ndef r():\n    context = {gate}(other, e)\n    return {{}}\n', False),
+        (head + f'@app.get("/x")\ndef r():\n    t.put_item(Item=i)\n    {gate}(_workspace, e)\n', False),
+        (head.replace(f'import {gate}', f'import {gate} as g')
+         + '@app.get("/x")\ndef r():\n    context = g(_workspace, e)\n    return {}\n', False),
+    ]
+    for source, resolves in cases:
+        assert routes_resolving_the_workspace(source, instance_resolvers=True) == {'GET /x': resolves}, source
+        assert routes_resolving_the_workspace(source) == {'GET /x': False}, source
 
 
 def test_the_scan_follows_the_routes_resolver_installed_first_in_the_files_named(tmp_path):

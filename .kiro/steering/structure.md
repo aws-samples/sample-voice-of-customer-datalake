@@ -499,7 +499,8 @@ someone else calls the gate first), and so is `PUT /settings/resolved-problems` 
 workspace, `require_workspace_writer` in `shared/request_workspace.py`; without a workspace, every signed-in user).
 Every route of the API is in exactly one table of `lambda/api/test/test_cross_workspace_routes.py`: workspace-scoped (it resolves the workspace first, with its
 two-workspace case in `cross_workspace_worlds.py`, and the suite expects the one 404 for another workspace's ids),
-by design, or pending (`cross_workspace_pending.py`). A route anywhere in `lambda/` (on any router) that reaches
+by design, or behind the projects switch (`cross_workspace_pending.py`, whose cases with the switch on are
+`test_cross_workspace_switch_on.py`'s). A route anywhere in `lambda/` (on any router) that reaches
 `resolve_workspace` through helpers in any module must be workspace-scoped; an unclassified route fails the suite.
 
 ### Users (users_handler.py)

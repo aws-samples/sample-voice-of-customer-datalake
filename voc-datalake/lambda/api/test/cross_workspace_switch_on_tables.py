@@ -1,12 +1,15 @@
-"""The switch-on tables: every route cross_workspace_pending.py lists, classified as a deployment born with
-``-c workspacesNative=true`` (the projects seam on: shared/project_request_scope.py ``RESOLVE``) serves it, in exactly
-one table (the owner's workspace-bounds proof). test_cross_workspace_switch_on.py holds each route to its table: a
-route that resolves the workspace with the seam on has its two-workspace case (``SWITCHED_CASES``, written slice by
-slice: ``CASES_TO_WRITE`` names the slice of each one not written yet, and only shrinks), and every other one is named
-here with its reason. Generated once from cross_workspace_pending.py by explicit
-rules and kept by hand from then on: a new pending route fails the suite until it is placed here.
+"""The switch-on tables: every route cross_workspace_pending.py lists (behind the projects switch), classified as a
+deployment born with ``-c workspacesNative=true`` (the projects seam on: shared/project_request_scope.py ``RESOLVE``)
+serves it, in exactly one table (the owner's workspace-bounds proof). test_cross_workspace_switch_on.py holds each route
+to its table: a route that resolves the workspace with the seam on has its two-workspace case (``SWITCHED_CASES``,
+written slice by slice: ``CASES_TO_WRITE`` names the slice of each one not written yet, and only shrinks), and every
+other one is named here with its reason. A new route behind the switch fails the suite until it is placed here.
+``BY_DESIGN_SWITCHED`` is the one table of by-design routes (test_cross_workspace_routes.py ``BY_DESIGN``), not of
+routes behind the switch: their no-leak check with the seam on.
 """
 from __future__ import annotations
+
+from test_cross_workspace_routes import BY_DESIGN  # the dict alone: its tests are not collected twice
 
 #: The routes that act in the workspace with the seam on whose case is not written yet, by slice
 #: (S1 projects_handler.py, S2 the routers under its middleware, S3 settings, ballots and
@@ -25,40 +28,39 @@ CASES_TO_WRITE: dict[tuple[str, str], str] = {
 NOT_YET_SWITCHED: dict[tuple[str, str], str] = {
 }
 
-#: Deployment-wide on purpose, or routed by a row rather than the header, with the seam on: they act on the store
-#: every place shares. test_cross_workspace_switch_on_reasons.py checks that each answers nothing of B's and changes
-#: no row of B's when a request names B, and inside A; a check that looks for B's marks cannot see B's rows in a
-#: shared store: it proves the header is not followed, not that the store is bounded.
-BY_DESIGN_SWITCHED: dict[tuple[str, str], str] = {
-    ('ballots_handler.py', 'GET /voting-sessions/<session_id>/config'): 'a public ballot route: the workspace comes from the VOTE# routing row, never a header',
-    ('ballots_handler.py', 'POST /voting-sessions/<session_id>/submit'): 'a public ballot route: the workspace comes from the VOTE# routing row, never a header',
-    ('document_review_routes.py', 'GET /review/<share_id>'): "a reviewer route: the workspace comes from the share's routing row (a reviewer is outside it)",
-    ('document_review_routes.py', 'POST /review/<share_id>/comments'): "a reviewer route: the workspace comes from the share's routing row (a reviewer is outside it)",
-    ('document_review_routes.py', 'POST /review/<share_id>/comments/<comment_id>/replies'): "a reviewer route: the workspace comes from the share's routing row (a reviewer is outside it)",
-    ('feedback_form_handler.py', 'GET /feedback-forms/<form_id>/config'): 'a public form route: the workspace comes from the FORM# routing row, never a header',
-    ('feedback_form_handler.py', 'GET /feedback-forms/<form_id>/iframe'): 'a public form route: the workspace comes from the FORM# routing row, never a header',
-    ('feedback_form_handler.py', 'POST /feedback-forms/<form_id>/events'): 'a public form route: the workspace comes from the FORM# routing row, never a header',
-    ('feedback_form_handler.py', 'POST /feedback-forms/<form_id>/submit'): 'a public form route: the workspace comes from the FORM# routing row, never a header',
-    ('participants_ask_routes.py', 'POST /unsubscribe'): "a public opt-out: the workspace comes from the emailed token's row (participants_asks.py token_workspace), never a header",
-    ('users_handler.py', 'DELETE /users/<username>'): "the deployment's accounts (the users API): one pool of accounts for every workspace",
-    ('users_handler.py', 'GET /users'): "the deployment's accounts (the users API): one pool of accounts for every workspace",
-    ('users_handler.py', 'GET /users/me/ai-mode'): "the deployment's accounts (the users API): one pool of accounts for every workspace",
-    ('users_handler.py', 'POST /users'): "the deployment's accounts (the users API): one pool of accounts for every workspace",
-    ('users_handler.py', 'POST /users/<username>/reset-password'): "the deployment's accounts (the users API): one pool of accounts for every workspace",
-    ('users_handler.py', 'PUT /users/<username>'): "the deployment's accounts (the users API): one pool of accounts for every workspace",
-    ('users_handler.py', 'PUT /users/<username>/disable'): "the deployment's accounts (the users API): one pool of accounts for every workspace",
-    ('users_handler.py', 'PUT /users/<username>/enable'): "the deployment's accounts (the users API): one pool of accounts for every workspace",
-    ('users_handler.py', 'PUT /users/<username>/flags'): "the deployment's accounts (the users API): one pool of accounts for every workspace",
-    ('users_handler.py', 'PUT /users/<username>/group'): "the deployment's accounts (the users API): one pool of accounts for every workspace",
-    ('users_handler.py', 'PUT /users/me/ai-mode'): "the deployment's accounts (the users API): one pool of accounts for every workspace",
-}
+#: By-design routes (test_cross_workspace_routes.py ``BY_DESIGN``) whose no-leak check also runs with the seam on:
+#: routed by a row rather than the header, or the users API's accounts, the store every place shares.
+#: test_cross_workspace_switch_on_reasons.py checks that each answers nothing of B's and changes no row of B's when a
+#: request names B, and inside A; a check that looks for B's marks cannot see B's rows in a shared store: it proves
+#: the header is not followed, not that the store is bounded. Each carries its reason from ``BY_DESIGN``.
+BY_DESIGN_SWITCHED: dict[tuple[str, str], str] = {key: BY_DESIGN[key] for key in (
+    ('ballots_handler.py', 'GET /voting-sessions/<session_id>/config'),
+    ('ballots_handler.py', 'POST /voting-sessions/<session_id>/submit'),
+    ('document_review_routes.py', 'GET /review/<share_id>'),
+    ('document_review_routes.py', 'POST /review/<share_id>/comments'),
+    ('document_review_routes.py', 'POST /review/<share_id>/comments/<comment_id>/replies'),
+    ('feedback_form_handler.py', 'GET /feedback-forms/<form_id>/config'),
+    ('feedback_form_handler.py', 'GET /feedback-forms/<form_id>/iframe'),
+    ('feedback_form_handler.py', 'POST /feedback-forms/<form_id>/events'),
+    ('feedback_form_handler.py', 'POST /feedback-forms/<form_id>/submit'),
+    ('participants_ask_routes.py', 'POST /unsubscribe'),
+    ('users_handler.py', 'DELETE /users/<username>'),
+    ('users_handler.py', 'GET /users'),
+    ('users_handler.py', 'GET /users/me/ai-mode'),
+    ('users_handler.py', 'POST /users'),
+    ('users_handler.py', 'POST /users/<username>/reset-password'),
+    ('users_handler.py', 'PUT /users/<username>'),
+    ('users_handler.py', 'PUT /users/<username>/disable'),
+    ('users_handler.py', 'PUT /users/<username>/enable'),
+    ('users_handler.py', 'PUT /users/<username>/flags'),
+    ('users_handler.py', 'PUT /users/<username>/group'),
+    ('users_handler.py', 'PUT /users/me/ai-mode'),
+)}
 
 #: Still the deployment's with the seam on, not by design: not built for a workspace yet, so a member of any
 #: workspace acts on the deployment's shared rows through them. Each names the slice that moves it (in
 #: parentheses). test_cross_workspace_switch_on_reasons.py's check (nothing of B's answered or changed, naming B and
-#: inside A) cannot see B's rows in a shared store either.
-#: On the owner's list of what's left, beside the route split.
+#: inside A) cannot see B's rows in a shared store either. Empty since 8.00.00: the erasure routes, the last two, act
+#: in their workspace with the seam off too (cross_workspace_worlds.py CASES).
 NOT_BUILT: dict[tuple[str, str], str] = {
-    ('settings_handler.py', 'GET /settings/erasure'): "the erasure job's request, per workspace (3g's erasure slice)",
-    ('settings_handler.py', 'POST /settings/erasure'): "the erasure job's request, per workspace (3g's erasure slice)",
 }

@@ -214,14 +214,17 @@ be named in exactly one of three tables:
 
   A route anywhere in `lambda/` that reaches `resolve_workspace` through helpers in any module must be in this table.
 - **Outside a workspace by design**: `BY_DESIGN`, each route with its reason (the caller's own workspaces or tokens,
-  the platform console, the public OAuth endpoints).
-- **Pending**: `lambda/api/test/cross_workspace_pending.py`, routes not yet keyed by workspace, each with the phase
-  that moves it (`PHASE_2`: the data path; `PHASE_3`: everything else).
+  the platform console, the public OAuth endpoints, the users API's accounts, and the public routes a routing row
+  places: a form, a ballot, a review link, an unsubscribe).
+- **Behind the projects switch**: `lambda/api/test/cross_workspace_pending.py` (`BEHIND_THE_SWITCH`), the routes that
+  resolve the workspace only through the projects seam, which is on in a deployment born with
+  `-c workspacesNative=true`. Their two-workspace cases with it on are proven in
+  `lambda/api/test/test_cross_workspace_switch_on.py`; the switch is the only reason a route is listed there.
 
 A new route fails the suite until it is classified, and so does a table entry for a route that no longer exists. The
-pending lists only shrink: the change that makes a route resolve the workspace removes it from
-`cross_workspace_pending.py` and adds its case to `CASES` in the same change. A pending route that already resolves
-the workspace fails too.
+list behind the switch only shrinks: a change that makes a route resolve the workspace with the switch off removes it
+from `cross_workspace_pending.py` and adds its case to `CASES` in the same change. A route listed there that already
+resolves the workspace fails too.
 
 **Data keys go through the workspace layer.** `voc-datalake/lambda/shared/test/test_ws_raw_access.py` parses every
 production module under `lambda/` and `plugins/` and counts each raw access: a table or bucket call made without

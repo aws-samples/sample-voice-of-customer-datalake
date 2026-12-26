@@ -13,7 +13,7 @@
  * mock only the `scoped` tabs are asserted, the `shared` ones are skipped and named in the run's summary (their server
  * side is held to the API's two-workspace checks by lambda/api/test/test_workspace_tabs_covered.py); live, every tab is.
  * A tab's `knownGap` names reads in item 1's tables whose check is not in yet (NOT_BUILT, still the deployment's with
- * the slice that moves them; BY_DESIGN_SWITCHED and NOT_YET_SWITCHED, checked in its S3): named in the summary, and
+ * the slice that moves them; NOT_YET_SWITCHED, refused by name in a workspace): named in the summary, and
  * where the tab's own item lives there (`leaksLive`), its live test is an expected failure until then.
  *
  * - **The dev mock** (its second pass, `@switched`: VITE_PROJECTS_PER_WORKSPACE=true): its two workspaces with the

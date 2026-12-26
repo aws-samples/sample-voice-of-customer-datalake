@@ -191,12 +191,12 @@ Data-path keys inside a workspace are built only by the workspace layer, `lambda
 plugin ingestors and the feedback processor run on it when a message names a `workspace_id`. Its raw-access guard,
 `lambda/shared/test/test_ws_raw_access.py`, fails on a new raw table call, getter reference, `.meta.client`, S3 write,
 copy or delete, or unscoped key literal (`SOURCE#`, `raw/` …) outside the layer, per module and per kind. So build new
-data code on the layer, or on the handles its module already has (a table passed into a function adds nothing). A
-change that truly needs a new raw access raises that module's entry in `ALLOWED` in the same change, with the phase
-that moves it, so the reviewer sees it; a module that moves lowers its entry. A route that resolves the workspace gets
+data code on the layer, or on the handles its module already has (a table passed into a function adds nothing). The
+counts only shrink: don't raise one (a raise shows in the diff, and review refuses it); a module that moves to the
+layer lowers its entry in the same change. A route that resolves the workspace gets
 its two-workspace case in `CASES` of `lambda/api/test/cross_workspace_worlds.py`, and leaves
-`cross_workspace_pending.py` if it was there; every route is in exactly one table of
-`lambda/api/test/test_cross_workspace_routes.py` (its docstring has the rules).
+`cross_workspace_pending.py` (the routes behind the projects switch) if it was there; every route is in exactly one
+table of `lambda/api/test/test_cross_workspace_routes.py` (its docstring has the rules).
 
 ## Environment Variables
 

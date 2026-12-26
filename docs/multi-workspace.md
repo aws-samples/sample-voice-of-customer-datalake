@@ -154,10 +154,12 @@ The `voc-workspaces` table is in `VocCoreStack`; its Lambdas are in `VocApiStack
 4. Data access goes through `lambda/shared/ws_repo.py`: a verified `WorkspaceScope`, key builders over
    `ws_key(ws, …)`, `s3_key(scope, …)` and `ws_table(scope, table)`. `lambda/shared/test/test_ws_raw_access.py`
    counts every raw table or bucket call and unscoped key outside it, per module and kind, against an exact
-   allowlist: a new raw access raises its entry in the same change, a removed one lowers it.
+   allowlist: the counts only shrink (a new raw access is built on the layer instead), and a removed one lowers its
+   entry.
 5. Gates: `require_workspace_admin` (`workspace.py`), `require_settings_admin`, `require_workspace_writer`
    (`request_workspace.py`). `lambda/api/test/test_route_admin_gates.py` classifies every route, and
-   `lambda/api/test/test_cross_workspace_routes.py` puts each in one table (workspace-scoped, by design, pending).
+   `lambda/api/test/test_cross_workspace_routes.py` puts each in one table (workspace-scoped, by design, behind the
+   projects switch).
 
 Asynchronous paths carry the workspace explicitly, never inferred from the caller: SQS messages, Step Functions
 inputs, async payloads, Stream records (from the key prefix), memory extraction, agent runs, plan steps, assist jobs.
@@ -1639,8 +1641,9 @@ theme and workspace records. Deleted slugs stay reserved, so no later workspace 
 
 **Guards:** the raw-access test (`lambda/shared/test/test_ws_raw_access.py`); the cross-workspace suite
 (`voc-datalake/lambda/api/test/test_cross_workspace_routes.py`, its docstring has the rules), which puts every route in
-one table: workspace-scoped (a two-workspace case in `cross_workspace_worlds.py`), by design, or pending
-(`cross_workspace_pending.py`). B's workspace or ids under A's header are refused exactly as ids that exist nowhere; an
+one table: workspace-scoped (a two-workspace case in `cross_workspace_worlds.py`), by design, or behind the projects
+switch (`cross_workspace_pending.py`, proven with the switch on in `test_cross_workspace_switch_on.py`). B's workspace
+or ids under A's header are refused exactly as ids that exist nowhere; an
 unclassified route fails. A platform admin entering B (decision 2, audited) is the one sanctioned way in. The end-to-end
 check is `frontend/e2e/tests/cross-workspace.spec.ts`.
 

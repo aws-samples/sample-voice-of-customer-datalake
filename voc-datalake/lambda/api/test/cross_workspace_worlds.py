@@ -508,8 +508,9 @@ def _seed_settings() -> None:
     # A form of the deployment (A's id) and of each workspace, for a report's AI summary (7.63.00). In-app
     # micro-feedback (7.66.00): a form fit to receive it and the settings naming it, of the deployment (A's id) and
     # of each workspace. The leadership view's baselines (7.70.00), of the deployment and of each workspace, each
-    # note its scope's.
-    for row in (*_reprocess_jobs(), *_report_forms(), *_app_feedback_rows(), *_adoption_rows(), *_brief_rows()):
+    # note its scope's. Each scope's finished erasure (8.00.00: the erasure routes' cases).
+    for row in (*_reprocess_jobs(), *_report_forms(), *_app_feedback_rows(), *_adoption_rows(), *_brief_rows(),
+                *_erasure_jobs()):
         aggregates.put_item(Item=row)
     # A feedback form's AI draft (shared/forms_v2_draft_routes.py, on this Lambda since 7.55.00's AI review): an
     # assist job of the deployment and of each workspace, each in its starter's own partition of voc-jobs.
@@ -543,6 +544,8 @@ _SETTINGS_STORES = resolution_stores(_seed_settings)
 @contextmanager
 def settings_world(lambda_context: Any) -> Generator[World]:
     import settings_handler
+    from shared.erasure_scope import no_platform_admin_entry
+    from shared.workspace_request import RequestWorkspace
 
     with ExitStack() as stack:
         cognito = _domain_resolution(stack, _SETTINGS_STORES)
@@ -550,6 +553,12 @@ def settings_world(lambda_context: Any) -> Generator[World]:
         stack.enter_context(patch.object(settings_handler, 'aggregates_table', aggregates))
         invoke = MagicMock(name='invoke_lambda_async')
         stack.enter_context(patch.object(settings_handler, 'CATEGORY_REPROCESS_FUNCTION', 'voc-category-reprocess'))
+        # The erasure's worker (its async invoke is the ``lambda`` double, like the reprocess's) and the erasure routes'
+        # own resolver over the world's voc-workspaces, members only as in the module (shared/erasure_scope.py).
+        stack.enter_context(patch.object(settings_handler, 'RETENTION_FUNCTION', 'voc-retention'))
+        (workspaces,) = _tables('workspaces')
+        stack.enter_context(patch.object(settings_handler, '_erasure_workspace', RequestWorkspace(
+            table=lambda: workspaces, confirm_platform_admin=no_platform_admin_entry)))
         stack.enter_context(patch.object(settings_handler, 'invoke_lambda_async', invoke))
         stack.enter_context(patch('shared.assist_jobs.get_jobs_table', return_value=jobs))
         assist = stack.enter_context(patch('shared.assist_jobs.invoke_lambda_async'))
@@ -737,6 +746,29 @@ def _reprocess_jobs() -> list[dict[str, Any]]:
     return [row('JOB#category_reprocess', REPROCESS_JOB_A, 'before-workspaces-admin', None),
             row(f'WS#{WS_A}#JOB#category_reprocess', REPROCESS_JOB_A, 'ada', WS_A),
             row(f'WS#{WS_B}#JOB#category_reprocess', REPROCESS_JOB_B, f'{B_MARK}-bea', WS_B)]
+
+
+#: The erasure cases' request (8.00.00): an address no seeded row holds, and a basis without personal data.
+ERASED_EMAIL = 'pat@example.com'
+ERASURE_BASIS = 'GDPR art. 17 request #123'
+
+
+def _erasure_jobs() -> list[dict[str, Any]]:
+    """A finished erasure of the deployment (``JOB#erasure``) and of each workspace (its own partition, naming it:
+    shared/erasure_jobs.py ``job_key``), each started by someone of its own scope, so a list shows its own only."""
+    from shared.erasure_jobs import job_key
+    from shared.ws_repo import WorkspaceScope
+
+    def row(ws: str | None, job_id: str, started_by: str) -> dict[str, Any]:
+        stored = {**job_key(job_id, None if ws is None else WorkspaceScope(ws)), 'job_id': job_id,
+                  'status': 'completed', 'field': 'email', 'value_hash': '0' * 64, 'legal_basis': ERASURE_BASIS,
+                  'deleted_items': 1, 'deleted_objects': 1, 'started_by': started_by, 'erasure_id': job_id,
+                  'created_at': '2026-11-12T00:00:00+00:00', 'finished_at': '2026-11-12T00:05:00+00:00'}
+        return stored if ws is None else {**stored, 'workspace_id': ws}
+
+    return [row(None, 'er_0000000000d1', 'before-workspaces-admin'),
+            row(WS_A, 'er_0000000000a1', f'{A_MARK}-ada'),
+            row(WS_B, 'er_0000000000b1', f'{B_MARK}-bea')]
 
 
 def _config_rows(settings_handler: Any, mark: str) -> list[tuple[str, dict[str, str], dict[str, Any]]]:
@@ -2383,6 +2415,19 @@ CASES: dict[tuple[str, str], RouteCase] = {
         without_a_workspace=_AS_BEFORE, deployment_admins_without_a_workspace=True),
     ('settings_handler.py', 'POST /settings/categories/reprocess/<job_id>/cancel'): RouteCase(
         ids=_REPROCESS_JOB_IDS, without_a_workspace=_AS_BEFORE, deployment_admins_without_a_workspace=True),
+    # The erasure (7.09.00, shared/erasure_scope.py): inside a workspace its member admins start one of its own (its
+    # job partition and one-live-erasure lock, the worker's event naming it) and see its own jobs and sources; without
+    # the header the deployment's admins and the deployment's jobs, as before.
+    ('settings_handler.py', 'POST /settings/erasure'): RouteCase(
+        no_ids="the job is new and erases in the header's workspace only: check 1 (B finished one; A starts its own)",
+        body={'field': 'email', 'value': ERASED_EMAIL, 'legal_basis': ERASURE_BASIS}, ok_status=202,
+        literals={'email': 'a field an erasure matches on, the same in every workspace',
+                  ERASED_EMAIL: "the person's address to erase, hashed on the job row, never a row's id",
+                  ERASURE_BASIS: 'the legal basis the admin typed, not a row of a workspace'},
+        without_a_workspace=_AS_BEFORE, deployment_admins_without_a_workspace=True, payload_names_a='lambda'),
+    ('settings_handler.py', 'GET /settings/erasure'): RouteCase(
+        no_ids="the header is its only id: check 1 (each workspace sees its own jobs and sources, never B's)",
+        without_a_workspace=_AS_BEFORE, deployment_admins_without_a_workspace=True),
     # A feedback form's AI draft (7.55.00's AI review, round 1: served by the settings API): the workspace's own job,
     # started and polled by its editors and admins; without the header the deployment's, for any signed-in user.
     ('forms_v2_draft_routes.py', 'POST /settings/form-drafts'): RouteCase(
