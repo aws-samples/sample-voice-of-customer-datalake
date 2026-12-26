@@ -1836,7 +1836,9 @@
     "stylePanel": {
       "title": "Styl",
       "back": "Wróć do pytania"
-    }
+    },
+    "viewMenu": "Widok",
+    "openWindowAt": "Otwórz w oknie: {{size}}"
   },
   "previewWindow": {
     "title": "Podgląd formularza",
