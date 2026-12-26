@@ -247,6 +247,12 @@ def _build_roles() -> frozenset[str]:
     return frozenset(json.loads(os.environ.get('ENGINEERING_BUILD_ROLES', '[]')))
 
 
+def _kiro_region() -> str:
+    """The Kiro region of the deployment's key (``ENGINEERING_KIRO_REGION``, -c engineeringKiroRegion, 8.00.00): the
+    Kiro service's hosts a session on Kiro reaches (``egress.kiro_service_hosts``)."""
+    return egress.kiro_region(os.environ.get(egress.KIRO_REGION_ENV))
+
+
 def _runtime() -> AgentRuntime:
     """AgentCore Runtime, always: the local fake (no sandbox) is for tests, which put it in place themselves. Each
     started session's walls are kept as its language's last (``_record_walls``, 7.50.03)."""
@@ -1948,7 +1954,8 @@ def launch(event: Mapping[str, Any]) -> dict[str, Any]:
         role=role, language=language, region=os.environ.get('AWS_REGION', 'us-east-1'), bucket=supervisor.bucket,
         workspace_bucket=supervisor.workspace_bucket,
         extra_hosts=json.loads(os.environ.get('ENGINEERING_EXTRA_EGRESS', '[]')),
-        service_urls=[supervisor.board_url, supervisor.broker_url], kiro=harness_switch.is_kiro(harness))
+        service_urls=[supervisor.board_url, supervisor.broker_url], kiro=harness_switch.is_kiro(harness),
+        kiro_region_name=_kiro_region())
     attempt = _attempt(supervisor, str(event.get('run_id', '')), str(event.get('task_id', '')),
                        _optional_number(event, 'attempt', int))
     spec = AgentSpec(run_id=str(event.get('run_id', '')), agent_id=str(event.get('agent_id', '')), role=role,
@@ -2468,7 +2475,8 @@ def _kiro_listing_spec(state: kiro_models_run.State) -> AgentSpec:
     supervisor = _supervisor()
     allowlist = egress.egress_allowlist(
         role=state.role, language='python', region=os.environ.get('AWS_REGION', 'us-east-1'), bucket=supervisor.bucket,
-        workspace_bucket=supervisor.workspace_bucket, extra_hosts=[], service_urls=[], kiro=True)
+        workspace_bucket=supervisor.workspace_bucket, extra_hosts=[], service_urls=[], kiro=True,
+        kiro_region_name=_kiro_region())
     return AgentSpec(run_id=state.id, agent_id=state.agent_id, role=state.role, task_id=kiro_models_run.TASK_ID,
                      language='python', egress=allowlist, connection=kiro_models_run.CONNECTION)
 

@@ -1169,6 +1169,19 @@ def test_a_role_the_deployment_runs_on_kiro_launches_the_kiro_adapter_with_its_e
     assert not {host for host in hunter.egress if 'kiro' in host or host.startswith('ssm.')}
 
 
+def test_a_launch_on_kiro_reaches_the_kiro_region_the_deployment_names(wired: Any, monkeypatch: Any):
+    """8.00.00: ENGINEERING_KIRO_REGION (-c engineeringKiroRegion) picks the Kiro service's hosts of the key's region."""
+    assert wired is not None
+    monkeypatch.setenv('ENGINEERING_HARNESS', 'kiro:fixer')
+    monkeypatch.setenv('ENGINEERING_KIRO_KEY_PARAMETER', '/voc/engineering-kiro/api-key')
+    monkeypatch.setenv('ENGINEERING_KIRO_REGION', 'eu-central-1')
+    handler.lambda_handler({**LAUNCH, 'agent_id': 'fixer-1', 'role': 'fixer'}, None)
+    fixer = handler._supervisor().sessions.get(RUN, 'fixer-1')
+    assert fixer is not None
+    assert {'runtime.eu-central-1.kiro.dev', 'management.eu-central-1.kiro.dev'} <= set(fixer.egress)
+    assert not {host for host in fixer.egress if host.endswith('.us-east-1.kiro.dev')}
+
+
 def _accepted(role: str, connection: str, model: str = 'global.anthropic.claude-haiku-5-5') -> int:
     """An accepted version of ``role``'s skill in the store (the shipped record on another model): its number."""
     from engineering.knowledge.store import Actor

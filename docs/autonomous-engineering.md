@@ -749,7 +749,8 @@ four characters, who stored it and the models its last listing named, and `POST 
 lists them again. Each change writes an `AUDIT#engineering` row first. The Agents API can put and delete the key but
 never read it (`AgentsApiKiroKeyWrites`, a managed policy in VocCoreStack, `lib/stacks/engineering-kiro.ts`); only the
 agent roles that run on Kiro read it. Egress adds
-`runtime.us-east-1.kiro.dev` and `management.us-east-1.kiro.dev`; kiro-cli 3.12.0 is pinned
+`runtime.<kiro region>.kiro.dev` and `management.<kiro region>.kiro.dev`, us-east-1 unless `-c engineeringKiroRegion`
+names the key's own Kiro region (8.00.00, `runtime/egress.py` `kiro_service_hosts`); kiro-cli 3.12.0 is pinned
 (`runtime/harness/kiro_pin.py`). Credits cost `-c engineeringKiroCreditPrice` (0.04 USD) each ([Cost](#cost)). Keep
 `-c engineeringHarness=native` outside a test account.
 

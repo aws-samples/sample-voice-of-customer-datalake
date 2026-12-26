@@ -33,6 +33,15 @@ import { WORKSPACE_PARAMETERS_SEGMENT } from './engineering-broker';
 
 /** `-c engineeringHarness`. */
 const HARNESS_CONTEXT = 'engineeringHarness';
+/**
+ * `-c engineeringKiroRegion` (8.00.00): the Kiro region of the deployment's key, us-east-1 by default. The sessions on
+ * Kiro reach that region's two hosts (`management.<region>.kiro.dev`, `runtime.<region>.kiro.dev`;
+ * lambda/engineering/runtime/egress.py `kiro_service_hosts`, which reads it as ENGINEERING_KIRO_REGION).
+ */
+const KIRO_REGION_CONTEXT = 'engineeringKiroRegion';
+const DEFAULT_KIRO_REGION = 'us-east-1';
+/** A region name's shape, as egress.py `_REGION_RE` reads it. */
+const REGION_RE = /^[a-z]{2}(-[a-z]+)+-\d$/;
 const NATIVE = 'native';
 const KIRO = 'kiro';
 /** The connections' path's last segment, and the key's, beside it (`/[<prefix>-]voc/engineering-kiro/api-key`). */
@@ -64,6 +73,17 @@ export function engineeringHarness(scope: Construct, roles: readonly string[]): 
   }
   const sorted = sortedRoles(named);
   return { value: `${KIRO}:${sorted.join(',')}`, kiroRoles: sorted };
+}
+
+/** `-c engineeringKiroRegion` as the runtime reads it; a value off a region's shape fails the synth. */
+export function engineeringKiroRegion(scope: Construct): string {
+  const raw: unknown = scope.node.tryGetContext(KIRO_REGION_CONTEXT);
+  const text = raw === undefined || raw === null || raw === '' ? DEFAULT_KIRO_REGION : String(raw).trim();
+  if (!REGION_RE.test(text)) {
+    throw new Error(`${KIRO_REGION_CONTEXT} is not a region name. Use -c ${KIRO_REGION_CONTEXT}=<the Kiro region of `
+      + `the key> (default ${DEFAULT_KIRO_REGION}).`);
+  }
+  return text;
 }
 
 /**
@@ -188,7 +208,8 @@ interface KiroKeyArns {
  * The runtime's side (engineering-runtime.ts): each agent role on Kiro granted the key (`grantKiroKey`), and the
  * environment the runtime and the start function take: ENGINEERING_HARNESS (lambda/engineering/runtime/harness_switch.py)
  * and, with a role on Kiro, ENGINEERING_KIRO_KEY_PARAMETER (the deployment's name: the runtime names a workspace's run's
- * own, harness_switch.py `key_parameter`). `parameterPrefix` is the connections' path.
+ * own, harness_switch.py `key_parameter`) and ENGINEERING_KIRO_REGION (8.00.00, `engineeringKiroRegion`: the Kiro
+ * service's hosts its sessions reach). `parameterPrefix` is the connections' path.
  */
 export function wireKiroHarness(
   scope: Construct, agentRoles: ReadonlyMap<string, iam.Role>, kmsKey: kms.IKey, parameterPrefix: string,
@@ -206,5 +227,6 @@ export function wireKiroHarness(
     const agentRole = agentRoles.get(role);
     if (agentRole) grantKiroKey(agentRole, kmsKey, arns);
   }
-  return { ENGINEERING_HARNESS: harness.value, ENGINEERING_KIRO_KEY_PARAMETER: kiroKeyParameterName(parameterPrefix) };
+  return { ENGINEERING_HARNESS: harness.value, ENGINEERING_KIRO_KEY_PARAMETER: kiroKeyParameterName(parameterPrefix),
+    ENGINEERING_KIRO_REGION: engineeringKiroRegion(scope) };
 }
