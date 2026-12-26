@@ -13,6 +13,18 @@ import { initReactI18next } from 'react-i18next'
 // genuinely missing element a fast failure, well inside the per-test timeout (vitest.config.ts).
 configure({ asyncUtilTimeout: 5000 })
 
+// No spec reaches the network. A page spec that left one of the page's side reads unstubbed (the design system, the
+// micro-feedback settings, categories, sources) sent it to the configured endpoint (api.example.com, api.test: names
+// that never resolve) and waited for the DNS answer: tens of milliseconds alone, seconds on a loaded machine
+// (8.00.00: ProjectDetail.focusView ran past its timeout). Such a read now fails at once, as it did, with the error
+// fetch gives for a host it cannot reach. A spec that wants answers stubs fetch itself (test/fetch-mock.ts).
+function requestedUrl(input: Parameters<typeof fetch>[0]): string {
+  if (typeof input === 'string') return input
+  return input instanceof URL ? input.href : input.url
+}
+globalThis.fetch = (input) =>
+  Promise.reject(new TypeError('fetch failed', { cause: new Error(`no network in tests: ${requestedUrl(input)}`) }))
+
 // Initialize i18next for tests with inline English translations.
 // Avoids the HTTP backend so tests don't make network calls and so component
 // assertions can match real translated strings instead of raw i18n keys.
