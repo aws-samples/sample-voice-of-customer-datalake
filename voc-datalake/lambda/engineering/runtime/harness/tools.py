@@ -39,7 +39,7 @@ from typing import Any, Final, Protocol
 
 from engineering.quality_gate.text import REDACTED, data_block, nonce, redact
 from engineering.runtime.checkout import repo_git
-from engineering.runtime.harness import coordinator, plan_tools, review_tools, role_tools
+from engineering.runtime.harness import coordinator, knowledge_tools, plan_tools, review_tools, role_tools
 from engineering.runtime.harness.model_wait import ModelWait
 from engineering.runtime.harness.ports import (
     OUTCOME_UNKNOWN,
@@ -437,6 +437,8 @@ class ToolBox:
         }
         # (7.608.00: no plan reviewer's task for a plan its reviewer asked to change)
         self._handlers['post_task'] = plan_tools.reviews_new_plans(self._handlers['post_task'], context)
+        # (8.00.00, large repositories: a mapper's shard has its time budget)
+        knowledge_tools.shard_timed(self._handlers, context, ToolResult)
         self.skill = skill or SKILLS.get(context.role)
         if skill is not None and skill.name != context.role:
             raise ValueError(f'{skill_label(skill.name, skill.version)} is not a skill of role {context.role}')

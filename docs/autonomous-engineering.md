@@ -72,13 +72,19 @@ and improve from run to run (versioned skills, a coach, memory, a benchmark). Th
   npm / pnpm / yarn, Go, Python, Gradle, Maven; `BUILD` directories only when nothing else matched), owners from
   `CODEOWNERS` (handles only). A package is the unit of the knowledge pack, the review and the gate. A listing over
   200,000 paths is refused; past 2,000 manifests or packages, or manifests over 256 KB, are skipped and counted
-  (`Layout.skipped`). Shards have a size budget and are split when too big (`knowledge/shards.py`).
+  (`Layout.skipped`). Shards have a size budget and are split when too big, and a time budget: a mapper has 20
+  minutes on its shard, after which its reads answer that the time is spent and it writes the notes it has
+  (`knowledge/shards.py` `Budget.max_seconds`, held by the harness: `runtime/harness/knowledge_tools.py`).
+- **Change impact**: each run's coordinator builds the [code knowledge base](code-knowledge-base.md#in-a-run) at the
+  run's commit (the `kb_build` step), and the agents that read code ask it which packages a change reaches
+  (`kb_query` `impact`, `kb_changed_since`): the packages holding the changed paths and, transitively, those that
+  import them or declare a dependency on them in their manifests (`knowledge/package_graph.py`).
 - **Warm caches** in S3 under `engineering/cache/<connection>/…`, per (connection, commit) and (connection, lockfile
   hash), expiring after 30 days (`engineering-cache-expiry`). An agent reads only its connection's prefix; only
   `voc-engineering-cache` (fetch only, no repository code) writes checkouts. Gradle and Maven get no shared dependency
   cache: their resolution runs in the sandbox through the dependency step's own proxy (registries only). A Gradle build
   that forks a daemon (`org.gradle.jvmargs`) needs loopback, which that step's firewall rejects.
-- Not built yet: change impact (the packages' dependency graph), shards' time budgets, the dependency caches' filler.
+- Not built yet: the dependency caches' filler.
 
 ## Repository connectors
 

@@ -32,10 +32,14 @@ class Budget:
     max_bytes: int = 48_000
     history_window: int = 50
     pr_page: int = 20
+    #: (large repositories) How long a mapper may take on one shard, in seconds: past it its reads answer that its time
+    #: is spent, and it writes the notes it has and finishes (``runtime/harness/knowledge_tools.py`` ``shard_timed``),
+    #: so one huge package never holds an Understand run.
+    max_seconds: int = 20 * 60
 
     def __post_init__(self) -> None:
-        if self.max_bytes <= ITEM_OVERHEAD or self.history_window < 1 or self.pr_page < 1:
-            raise ValueError('a budget holds at least one item')
+        if self.max_bytes <= ITEM_OVERHEAD or self.history_window < 1 or self.pr_page < 1 or self.max_seconds < 1:
+            raise ValueError('a budget holds at least one item, for at least one second')
 
 
 @dataclass(frozen=True)
