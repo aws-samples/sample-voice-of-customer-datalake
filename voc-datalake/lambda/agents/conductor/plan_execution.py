@@ -7,7 +7,9 @@ The conductor never executes a write and never waits on one.
 ``prepare`` claims the step (``pending`` → ``running``), applies the per-plan caps, re-checks the
 approver in Cognito (``agents.plan_identity``) and builds the plan-step event::
 
-    {plan_id, step, resolved: {"sN.out": v}, think_outputs: {"sN.out": text}, claims, approved_pending?}
+    {plan_id, step, resolved: {"sN.out": v}, think_outputs: {"sN.out": text}, claims, approved_pending?, test_run?}
+
+(``test_run``: an e2e plan's run id, stored at its approval: the step's console lines carry it.)
 
 ``record`` accepts exactly one of the plan-step answers — ``done`` (outputs), ``needs_approval`` (the
 write it refused to run, whose fingerprint we recompute) or ``failed`` — or the state machine's error. A ``failed``
@@ -26,6 +28,7 @@ from agents.conductor.plan_state import PlanState
 from shared import methodology
 from shared import plans_store as ps
 from shared.agents_store import iso
+from shared.e2e_tag import TEST_RUN_KEY
 from shared.logging import logger
 from shared.memory_policy import redact_personal_data
 from shared.plan_canonical import FINGERPRINT_RE, CanonicalJsonError, canonical_write_fingerprint
@@ -86,6 +89,10 @@ def _event(state: PlanState, step_id: str, claims: dict[str, str]) -> dict:
     approved = _approved_pending(state.rows[step_id])
     if approved is not None:
         event['approved_pending'] = approved
+    # An e2e plan's run id: voc-plan-step is invoked with no User-Agent, so its lines carry the one the event names.
+    run_id = plan_state.e2e_run(state.meta)
+    if run_id is not None:
+        event[TEST_RUN_KEY] = run_id
     return event
 
 

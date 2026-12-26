@@ -11,7 +11,9 @@
  *   (lambda/shared/system_log_scope.py): a line of a workspace is held back from the deployment's view.
  * - `test_run`: lambda/shared/e2e_tag.py reads the `voc-e2e/<run id>` token of the request's User-Agent (strictly; the
  *   User-Agent itself is never logged), so a sweep drops e2e lines with `filter not ispresent(test_run)`. Reset at each
- *   invocation, so an untagged request after a tagged one never inherits it.
+ *   invocation, so an untagged request after a tagged one never inherits it. `voc-plan-step` is invoked by the plan
+ *   conductor with no User-Agent: it reads the run id its event carries instead (`carriedRunId`, the same rule; the
+ *   plan's approval stored it from that request's token, lambda/shared/plans_store.py `create_plan`).
  *
  * HOW. The handlers have no logger: their lines are `console.*` calls all over the package. `withLogTags` wraps a
  * handler:
@@ -39,6 +41,12 @@ export const TEST_RUN_KEY = 'test_run';
 const E2E_TOKEN = /(?:^|[ \t])voc-e2e\/([A-Za-z0-9._-]{1,64})(?=[ \t]|$)/;
 /** LOCKSTEP with lambda/shared/e2e_tag.py `_MAX_USER_AGENT_CHARS`: a longer User-Agent is not searched. */
 const MAX_USER_AGENT_CHARS = 2048;
+/** LOCKSTEP with lambda/shared/e2e_tag.py `_RUN_ID` (`carried_run_id`): a run id carried past the request, whole. */
+const RUN_ID = /^[A-Za-z0-9._-]{1,64}$/;
+
+/** Where an invocation's run id comes from: a request's User-Agent (`e2eRunId`) or a direct invoke's event
+ *  (`carriedRunId`). */
+type RunIdOf = (event: unknown) => string | undefined;
 
 /** The console methods a handler writes with, and the level each one's line carries (the runtime's own word). */
 const LEVELS = { log: 'INFO', info: 'INFO', warn: 'WARN', error: 'ERROR', debug: 'DEBUG' } satisfies Record<string, string>;
@@ -73,6 +81,18 @@ export function e2eRunId(event: unknown): string | undefined {
     if (match?.[1] !== undefined) return match[1];
   }
   return undefined;
+}
+
+/** A direct invoke's carried run id (`voc-plan-step`'s event `test_run`, which the plan conductor copies from the
+ *  plan's META, stored at its approval from that request's User-Agent token): read leniently, so a malformed one is
+ *  dropped and never fails the invocation. */
+const carriedSchema = z.object({ test_run: z.string().regex(RUN_ID) });
+
+/** The run id an event carries (lambda/shared/e2e_tag.py `carried_run_id`: the token's rule, whole), else undefined.
+ *  Never read from a request's body: only a direct invoke's event, which no caller outside the account can shape. */
+export function carriedRunId(event: unknown): string | undefined {
+  const parsed = carriedSchema.safeParse(event);
+  return parsed.success ? parsed.data.test_run : undefined;
 }
 
 /** A line that is one JSON object, as its fields; undefined for anything else. */
@@ -115,13 +135,20 @@ function tagConsole(target: Console): () => void {
   };
 }
 
+/** How `withLogTags` reads an invocation: `runIdOf` its run id (a request's User-Agent token by default), `target` the
+ *  console it tags. */
+interface LogTagOptions {
+  readonly runIdOf?: RunIdOf;
+  readonly target?: Console;
+}
+
 /** Wrap a handler so every console line of each invocation carries the tags (see the module docstring). */
 export function withLogTags<A extends unknown[], R>(
   handler: (...args: A) => Promise<R>,
-  target: Console = console,
+  { runIdOf = e2eRunId, target = console }: LogTagOptions = {},
 ): (...args: A) => Promise<R> {
   return async (...args: A): Promise<R> => {
-    tags.testRun = e2eRunId(args[0]);
+    tags.testRun = runIdOf(args[0]);
     const restore = tagConsole(target);
     try {
       return await handler(...args);

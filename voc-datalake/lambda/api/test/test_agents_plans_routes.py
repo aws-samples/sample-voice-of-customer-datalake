@@ -86,6 +86,29 @@ def test_approve_keeps_the_workspace_its_request_named(env, lambda_context, head
     assert (ps.get_meta(env.agents, body['plan_id']) or {}).get('workspace_id') == stored
 
 
+def test_approve_keeps_the_e2e_run_id_of_its_user_agent_for_the_plans_log_lines(env, lambda_context):
+    """shared/e2e_tag.py: the conductor's and voc-plan-step's lines of an e2e plan carry its approval's run id."""
+    status, body = call(lambda_context, 'POST', '/agents/plans', claims=USER, body={'plan': fixture_plan()},
+                        headers={'User-Agent': 'node voc-e2e/e2e-20261226T090000Z'})
+    assert status == 202
+    assert (ps.get_meta(env.agents, body['plan_id']) or {}).get('test_run') == 'e2e-20261226T090000Z'
+    # The execution input stays the plan's id: the conductor reads the run id from the META.
+    started = json.loads(env.sfn.start_execution.call_args.kwargs['input'])
+    assert started == {'run_kind': 'plan', 'plan_id': body['plan_id']}
+
+
+@pytest.mark.parametrize(('headers', 'body'), [
+    ({}, {'test_run': 'forged-run'}),
+    ({'User-Agent': 'node voc-e2e/bad$id'}, {}),
+    ({'User-Agent': 'Mozilla/5.0 Chrome/140.0.0.0'}, {'plan_test_run': 'x'}),
+], ids=['body-field', 'invalid-token', 'real-user'])
+def test_approve_stores_no_run_id_from_a_body_field_an_invalid_token_or_a_real_user(env, lambda_context, headers, body):
+    status, answer = call(lambda_context, 'POST', '/agents/plans', claims=USER,
+                          body={'plan': fixture_plan(), **body}, headers=headers)
+    assert status == 202
+    assert 'test_run' not in (ps.get_meta(env.agents, answer['plan_id']) or {})
+
+
 @pytest.mark.parametrize('seed', ['non-member', 'deleting', 'unknown'])
 def test_a_non_members_approval_is_the_one_404_and_stores_no_plan(env, lambda_context, seed):
     """Membership is the bar (7.29.00): resolved as every route resolves it, before anything is written."""

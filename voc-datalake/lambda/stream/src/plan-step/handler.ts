@@ -33,7 +33,7 @@ import { lookupStoreApp } from '../tools/store-app-lookup.js';
 import type { PlanStepAnswer } from './event.js';
 import { runPlanStep } from './run-step.js';
 import { invocationDeadlineMs } from '../lib/lambda-deadline.js';
-import { withLogTags } from '../lib/log-tags.js';
+import { carriedRunId, withLogTags } from '../lib/log-tags.js';
 
 /** voc-plan-step's Lambda timeout is 300 s: a Bedrock request never outlives it. */
 const PLAN_STEP_BEDROCK_TIMEOUT_MS = 300_000;
@@ -77,7 +77,7 @@ async function runHandler(event: unknown, context?: unknown): Promise<PlanStepAn
   return result;
 }
 
-/** Every console line of a step names its workspace (once its claims are read) and, for e2e traffic, its test run
- *  (lib/log-tags.ts; the conductor's direct invoke carries no User-Agent, so a step's `test_run` is set only for an
- *  event that carries one). */
-export const handler = withLogTags(runHandler);
+/** Every console line of a step names its workspace (once its claims are read) and, for an e2e plan, its test run: the
+ *  conductor's direct invoke carries no User-Agent, so the run id is the one its event carries (`test_run`, from the
+ *  plan's META; lib/log-tags.ts `carriedRunId`, an invalid one dropped). */
+export const handler = withLogTags(runHandler, { runIdOf: carriedRunId });

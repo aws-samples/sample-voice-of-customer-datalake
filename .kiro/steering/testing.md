@@ -717,8 +717,11 @@ log events, so never try to "clean" logs: filter by the tag.
   `errorMessage`; `lib/stacks/api-access-log.ts`), and every log line of a tagged API Lambda invocation has
   `test_run` (`lambda/shared/e2e_tag.py`, applied by `api_handler`). The TypeScript `voc-chat-stream` and
   `voc-plan-step` Lambdas tag every console line the same way (`lambda/stream/src/lib/log-tags.ts` `withLogTags`,
-  with the line's `workspace_id`); a plan step is invoked by the conductor, whose event carries no User-Agent, so
-  its lines carry no `test_run`: filter a plan's requests by the access log's `userAgent`.
+  with the line's `workspace_id`). An assistant plan carries its approval's tag: `POST /agents/plans` stores the
+  request's run id on the plan's META (`test_run`, read from the User-Agent like every API line's, never from the
+  body), the plan conductor (`voc-agent-conductor`) puts it on its own lines for that plan and in each step's event,
+  and `voc-plan-step` tags its lines from that event (`carriedRunId`, the same token rule; an invalid value is
+  dropped). So `filter not ispresent(test_run)` drops an e2e plan's conductor and step lines too.
 - **Sweep queries (Logs Insights):**
 
 ```

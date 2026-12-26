@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { e2eRunId, TEST_RUN_KEY, taggedLine, WORKSPACE_TAG, withLogTags } from './log-tags.js';
+import { carriedRunId, e2eRunId, TEST_RUN_KEY, taggedLine, WORKSPACE_TAG, withLogTags } from './log-tags.js';
 import { attributeFrom, resetAttribution } from './usage-meter.js';
 
 const PYTHON_SHARED = join(__dirname, '../../../shared');
@@ -27,6 +27,25 @@ describe('LOCKSTEP with the Python tags', () => {
     const python = readFileSync(join(PYTHON_SHARED, 'e2e_tag.py'), 'utf8');
     expect(python).toContain(String.raw`_E2E_TOKEN = re.compile(r'(?:\A|[ \t])voc-e2e/([A-Za-z0-9._-]{1,64})(?=[ \t]|\Z)')`);
     expect(python).toContain('_MAX_USER_AGENT_CHARS = 2048');
+    expect(python).toContain(String.raw`_RUN_ID = re.compile(r'[A-Za-z0-9._-]{1,64}')`);
+  });
+});
+
+describe('carriedRunId (lambda/shared/e2e_tag.py carried_run_id: a direct invoke\'s run id, whole)', () => {
+  it.each(['e2e-20261010T080000Z', 's1-1717.a_b', 'a'.repeat(64)])('reads %s', (runId) => {
+    expect(carriedRunId({ plan_id: 'pl_0123456789ab', test_run: runId })).toBe(runId);
+  });
+
+  it.each([
+    '', 'a'.repeat(65), 'bad$id', 'a;rm', 'abc/def', 'abc\nforged', 'abc\n', ' abc', 'voc-e2e/abc', 7, null,
+  ])('drops %j', (value) => {
+    expect(carriedRunId({ test_run: value })).toBeUndefined();
+  });
+
+  it('reads nothing from an event without one, nor from its User-Agent', () => {
+    expect(carriedRunId({ plan_id: 'pl_0123456789ab' })).toBeUndefined();
+    expect(carriedRunId(uaEvent('voc-e2e/abc'))).toBeUndefined();
+    expect(carriedRunId('not an event')).toBeUndefined();
   });
 });
 
@@ -102,6 +121,17 @@ describe('withLogTags', () => {
       { message: 'before the claims', level: 'INFO', workspace_id: 'UNATTRIBUTED', test_run: 'run-1' },
       { message: 'after the claims', level: 'INFO', workspace_id: WS, test_run: 'run-1' },
     ]);
+  });
+
+  it("reads the run id where it is told to: a direct invoke's event, never its User-Agent then", async () => {
+    const log = vi.spyOn(console, 'log').mockImplementation(() => {});
+    const wrapped = withLogTags((_event: unknown) => { console.log('a step'); return Promise.resolve(); },
+      { runIdOf: carriedRunId });
+    await wrapped({ test_run: 'run-2' });
+    await wrapped(uaEvent('voc-e2e/run-3'));
+    const lines = log.mock.calls.map(([line]): unknown => JSON.parse(String(line)));
+    expect(lines[0]).toHaveProperty('test_run', 'run-2');
+    expect(lines[1]).not.toHaveProperty('test_run');
   });
 
   it('gives an untagged request after a tagged one no test run', async () => {

@@ -14,6 +14,9 @@ Rows (``voc-agents``):
          ``gsi1-by-agents-listing`` index: the caller's plans, newest first (no new GSI). ``workspace_id``: the
          workspace its approval named; since 8.00.00 every route reads and acts on a plan only in that scope
          (``in_scope``: a request naming another workspace, or none, finds no plan), and the listing filters by it.
+         ``test_run``: an e2e approval's run id (its request's ``voc-e2e/<run id>`` User-Agent token, shared/e2e_tag.py;
+         never a body field), so the conductor's and every ``voc-plan-step`` line of the plan carry it (8.00.00); an
+         operational log tag, never served by a view nor exported.
 - step   ``PLAN#{plan_id}`` / ``STEP#{step_id}``: ``index`` (plan order), ``kind``, ``pack``,
          ``title``, ``after``, ``status``, ``outputs`` (name → text), ``error``, ``pending_json``
          (a write waiting for the approver) with its ``pending_fingerprint`` (the approve route is
@@ -54,6 +57,7 @@ from shared.agents_store import AGENTS_INDEX, META_SK, iso
 from shared.aws import CONDITION_FAILED, cancellation_codes, consistent_item, is_conditional_check_failure
 from shared.dynamo_paging import iter_query
 from shared.dynamo_values import plain
+from shared.e2e_tag import TEST_RUN_KEY, carried_run_id
 from shared.exceptions import ServiceError
 from shared.logging import logger
 from shared.memory_policy import redact_personal_data
@@ -240,12 +244,13 @@ def workspace_plan(table: Any, ws: str, plan_id: object) -> dict | None:
 
 
 def create_plan(table: Any, plan: Mapping[str, Any], *, approver: Approver, conversation_id: str | None,
-                now: datetime, approval_workspace: str | None = None) -> dict:
+                now: datetime, approval_workspace: str | None = None, test_run: str | None = None) -> dict:
     """Store an approved plan and its steps in one transaction that also takes one of the approver's
     slots; the META row. PlanCapReached when MAX_ACTIVE_PLANS of theirs are still active. ``approval_workspace``:
     the id of the workspace the approval named (``workspace_id`` on META), which every step names to the domain
     Lambdas. An id, not a store's scope (renamed from ``workspace`` in 7.102.00, so the scope guards never read it as
-    one; not ``workspace_id``, a keyword test_ws_raw_access.py keeps out of the request-facing modules)."""
+    one; not ``workspace_id``, a keyword test_ws_raw_access.py keeps out of the request-facing modules).
+    ``test_run``: the approval request's e2e run id (shared/e2e_tag.py ``e2e_run_id``), kept only when it is one."""
     plan_id, stamp = new_plan_id(), iso(now)
     meta: dict[str, Any] = {
         **plan_key(plan_id), 'plan_id': plan_id, 'status': PLAN_APPROVED, 'goal': plan['goal'],
@@ -259,6 +264,9 @@ def create_plan(table: Any, plan: Mapping[str, Any], *, approver: Approver, conv
         meta['conversation_id'] = conversation_id
     if approval_workspace:
         meta['workspace_id'] = approval_workspace
+    run_id = carried_run_id(test_run)
+    if run_id is not None:
+        meta[TEST_RUN_KEY] = run_id
     rows = [meta, *(_step_row(plan_id, index, step) for index, step in enumerate(plan['steps']))]
     if approval_workspace:
         rows.append(registry_row(approval_workspace, plan_id, stamp))
