@@ -22,18 +22,19 @@ caps have no price for (an ``eu.`` id, a new id) is priced there at the dearest 
 upper bound; here it stays unpriced.
 
 LONG CONTEXT (8.00.00). A model whose Price List rows include a long-context tier is priced by call: a call whose
-input (``call_input_tokens``: its input, cache read and cache write tokens, everything the model's context held) is
-at least the tier's ``from_tokens`` costs the tier's figures (``long_context``), any other call the standard ones
-(``past_threshold`` is the one rule; the engineering caps apply it too, engineering/runtime/caps.py
-``TokenPrices.for_call``). Of the nine Claude models read on 2026-12-26 only Haiku 5.5 has such rows (usage types
-``*_long_ctx_global_standard``: input 0.50, output 2.50, cache read 0.05, cache write 0.625 USD per million tokens,
-five times its standard figures). The Price List names no threshold for them: the service's attributes
-(``describe-services``: termType, productFamily, location, locationType, usagetype, feature, inferenceType, model,
-provider, regionCode, servicename) hold no context size, its rows say only "Long Context" (in the usage type and the
-description), and its usage types (``get-attribute-values usagetype``, read 2026-12-26) name none either. So
-Haiku 5.5's ``from_tokens`` is None: every Haiku 5.5 call is priced at its long-context figures, an upper bound
-(a call below the threshold AWS bills costs a fifth of that), until a threshold is read from AWS's own data. A
-figure or threshold is never taken from anywhere else.
+input (``call_input_tokens``: its input, cache read and cache write tokens, everything the model's context held, the
+prompt AWS bills by) exceeds the tier's ``from_tokens`` costs the tier's figures (``long_context``), any other call,
+one of exactly ``from_tokens`` included, the standard ones (``past_threshold`` is the one rule; the engineering caps
+apply it too, engineering/runtime/caps.py ``TokenPrices.for_call``). Of the nine Claude models read on 2026-12-26
+only Haiku 5.5 has such rows (usage types ``*_long_ctx_global_standard``: input 0.50, output 2.50, cache read 0.05,
+cache write 0.625 USD per million tokens, five times its standard figures). The Price List names no threshold for
+them (no attribute of the service holds a context size, and its rows and usage types say only "Long Context"); AWS's
+documentation does: Haiku 5.5's Amazon Bedrock model card (``LONG_CONTEXT_SOURCE``, its Pricing section, read
+2026-12-26) says prompts of 100,000 tokens or fewer are billed at the standard per-token rates and prompts that exceed
+100,000 tokens at the higher rates of its "Claude Haiku 5.5 - Long Context" row, for input, output, and cache read and
+write. So Haiku 5.5's ``from_tokens`` is 100,000, recorded with that source (``LongContext.threshold_source``). A tier
+whose threshold AWS names nowhere (``from_tokens`` None; none today) prices every call at its long-context figures, an
+upper bound. A figure or threshold is never taken from anywhere but AWS's data and documentation.
 
 Since 8.00.00 three more kinds of usage line are priced (shared/usage_meter.py), from the same API on 2026-12-26:
 
@@ -93,12 +94,14 @@ class TokenPrices:
 
 @dataclass(frozen=True)
 class LongContext:
-    """(8.00.00) A model's long-context tier: a call whose input (``call_input_tokens``) is at least ``from_tokens``
-    is priced at ``prices`` (by service tier, as ``PriceList.prices``); ``from_tokens`` None: AWS's data names no
-    threshold, so every call is (an upper bound: the module docstring)."""
+    """(8.00.00) A model's long-context tier: a call whose input (``call_input_tokens``) exceeds ``from_tokens`` is
+    priced at ``prices`` (by service tier, as ``PriceList.prices``); ``from_tokens`` None: AWS's data names no
+    threshold, so every call is (an upper bound: the module docstring). ``threshold_source``: where AWS names the
+    threshold and when it was read ('' with none)."""
 
     from_tokens: int | None
     prices: Mapping[str, TokenPrices]
+    threshold_source: str = ''
 
 
 @dataclass(frozen=True)
@@ -161,13 +164,20 @@ _SERVICE_PRICES: Final = {
     'aws.translate': Decimal('0.0000150000'),
     'aws.comprehend': Decimal('0.0001000000'),
 }
-#: (8.00.00) The long-context tiers, USD per million tokens, as the API gives them (read 2026-12-26, us-west-2,
-#: published 2026-12-22T18:22:39Z; the module docstring, "LONG CONTEXT"): Haiku 5.5's ``input_tokens_long_ctx``,
-#: ``output_tokens_long_ctx``, ``cache_read_tokens_long_ctx`` and ``cache_write_tokens_long_ctx`` usage types, each
-#: ``*_global_standard`` (the 5-minute cache write, as every row). The answer names no threshold: ``from_tokens`` None.
+#: (8.00.00) Where AWS names Haiku 5.5's long-context threshold: its Amazon Bedrock model card, Pricing section
+#: ("Prompts of 100,000 tokens or fewer are billed at the standard per-token rates. Prompts that exceed 100,000 tokens
+#: are billed at higher rates for input, output, and cache read and write operations"), read 2026-12-26.
+LONG_CONTEXT_SOURCE: Final = ('https://docs.aws.amazon.com/bedrock/latest/userguide/'
+                              'model-card-anthropic-claude-haiku-5-5.html#model-card-anthropic-claude-haiku-5-5-pricing'
+                              ', read 2026-12-26')
+#: (8.00.00) The long-context tiers: the threshold (the largest prompt billed at the standard figures; the model card
+#: above, as the Price List names none) and its source, then the prices in USD per million tokens as the API gives
+#: them (read 2026-12-26, us-west-2, published 2026-12-22T18:22:39Z; the module docstring, "LONG CONTEXT"): Haiku
+#: 5.5's ``input_tokens_long_ctx``, ``output_tokens_long_ctx``, ``cache_read_tokens_long_ctx`` and
+#: ``cache_write_tokens_long_ctx`` usage types, each ``*_global_standard`` (the 5-minute cache write, as every row).
 _LONG_CONTEXT_PRICES: Final = {
-    'global.anthropic.claude-haiku-5-5': (None, TokenPrices(Decimal('0.5000000000'), Decimal('2.5000000000'),
-                                                            Decimal('0.0500000000'), Decimal('0.6250000000'))),
+    'global.anthropic.claude-haiku-5-5': (100_000, LONG_CONTEXT_SOURCE, TokenPrices(
+        Decimal('0.5000000000'), Decimal('2.5000000000'), Decimal('0.0500000000'), Decimal('0.6250000000'))),
 }
 #: The service tier the read figures are for (the ``bedrock_usage`` line's ``default``: no flex tier is sent); the
 #: engineering caps read their defaults from it (engineering/runtime/caps.py).
@@ -181,14 +191,15 @@ PRICE_LIST: Final = PriceList(
            '(regionCode us-west-2, applied to the global profile from any source region), USD per million tokens; '
            'Haiku, Sonnet and Opus 5.5 read on 2026-11-16, Fable 5.2 on 2026-12-17, Opus 5, Opus 4.8, Sonnet 5, '
            'Sonnet 4.6 and Haiku 4.5 on 2026-12-26; the Stability image models per image, Comprehend per unit and '
-           'Translate per character on 2026-12-26 (the first tier, no free tier)'),
+           'Translate per character on 2026-12-26 (the first tier, no free tier); Haiku 5.5\'s long-context threshold '
+           '(prompts over 100,000 tokens) from its Amazon Bedrock model card, read 2026-12-26'),
     prices=MappingProxyType({model_id: MappingProxyType({STANDARD_TIER: prices})
                              for model_id, prices in _READ_PRICES.items()}),
     unpriced=MappingProxyType(dict.fromkeys(sorted(set(ALLOWED_MODEL_IDS) - set(_READ_PRICES)), _NOT_READ)),
     image_prices=MappingProxyType(_IMAGE_PRICES),
     service_prices=MappingProxyType(_SERVICE_PRICES),
-    long_context=MappingProxyType({model_id: LongContext(from_tokens, MappingProxyType({STANDARD_TIER: prices}))
-                                   for model_id, (from_tokens, prices) in _LONG_CONTEXT_PRICES.items()}),
+    long_context=MappingProxyType({model_id: LongContext(from_tokens, MappingProxyType({STANDARD_TIER: prices}), source)
+                                   for model_id, (from_tokens, source, prices) in _LONG_CONTEXT_PRICES.items()}),
 )
 
 
@@ -205,10 +216,11 @@ def call_input_tokens(tokens: Mapping[str, int]) -> int:
 
 def past_threshold(from_tokens: int | None, input_tokens: int) -> bool:
     """The long-context rule (8.00.00), the cost estimate's and the engineering caps': a call of ``input_tokens``
-    input is past a tier that starts at ``from_tokens``, and always past one whose threshold AWS's data does not name
-    (None). Given the sum of several calls it is an upper bound, never below: a sum under the threshold means every
-    call was."""
-    return from_tokens is None or input_tokens >= from_tokens
+    input is past a tier whose threshold is ``from_tokens`` when it exceeds it (exactly ``from_tokens`` is standard,
+    as AWS bills "100,000 tokens or fewer" at the standard rates), and always past one whose threshold AWS's data
+    does not name (None). Given the sum of several calls it is an upper bound, never below: a sum at or under the
+    threshold means every call was; a sum over it may hold calls that were each under it, which it then overstates."""
+    return from_tokens is None or input_tokens > from_tokens
 
 
 def _split(tokens: Mapping[str, int], past: Mapping[str, int]) -> dict[str, int]:

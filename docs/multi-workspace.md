@@ -482,18 +482,25 @@ shows an estimate from list prices, never a bill. No `-c` flag.
   add the ids your deployment sends with their four prices, remove them from `unpriced`, set `as_of` and `basis`,
   redeploy.
 - **Long context** (8.00.00, `long_context`): a model whose Price List rows include a long-context tier is priced by
-  call. A call whose input (its input, cache read and cache write tokens) reaches the tier's threshold costs the tier's
+  call. A call whose input (its input, cache read and cache write tokens) exceeds the tier's threshold costs the tier's
   figures, any other call the standard ones (`past_threshold`, the one rule; the engineering caps apply the same rule
   from the same table). Of the nine Claude models read on 2026-12-26 only Haiku 5.5 has such rows: input $0.50,
-  output $2.50, cache read $0.05, cache write $0.625 per million, five times its standard figures. AWS's data names no
-  threshold for them: no Price List attribute holds a context size, and the rows and usage types say only "Long
-  Context". So every Haiku 5.5 call is priced at its long-context figures, an upper bound: a call AWS bills at the
-  standard figures is counted at five times its cost, until a threshold is read from AWS's own data. Once a model's
-  threshold is known, the rollup reads each day a second time, keeping only the lines past their model's threshold,
-  and prices that part at the tier's figures. If the two reads disagree, the day is not written.
+  output $2.50, cache read $0.05, cache write $0.625 per million, five times its standard figures. The Price List
+  names no threshold (no attribute holds a context size, and the rows and usage types say only "Long Context"). AWS's
+  documentation does: the Pricing section of the
+  [Claude Haiku 5.5 model card](https://docs.aws.amazon.com/bedrock/latest/userguide/model-card-anthropic-claude-haiku-5-5.html)
+  (read 2026-12-26) says prompts of 100,000 tokens or fewer are billed at the standard rates and prompts over 100,000
+  tokens at the "Claude Haiku 5.5 - Long Context" row's, for input, output, and cache read and write. So a Haiku 5.5
+  call of up to 100,000 input tokens is priced at its standard figures, and one over 100,000 at its long-context
+  figures (`from_tokens` 100,000, `threshold_source` the model card). The rollup reads each day twice: every call, then
+  only the lines over their model's threshold (Logs Insights, line by line; a line without a cache count is judged on
+  the counts it has). It prices that part at the tier's figures and the rest at the standard ones. If the two reads
+  disagree, the day is not written. A tier whose threshold AWS names nowhere (none today) would price every call at
+  its long-context figures, an upper bound.
 - **The rollup.** `voc-cost-rollup` (`lambda/jobs/cost_rollup/`, `lib/stacks/cost-rollup-worker.ts`) runs at 02:15 UTC
   over yesterday and the day before: Logs Insights over the `voc-*` Lambda log groups (50 per query), `stats` by
-  `workspace_id`, `model_id`, `service_tier`. A day is written only if every query completed under the 10,000-row cap;
+  `workspace_id`, `model_id`, `service_tier`, then (while a long-context threshold is known: above) the same over the
+  lines past it. A day is written only if every query completed under the 10,000-row cap;
   else the run fails after the other days. Rows, whole-item puts, no TTL, a rerun overwrites: `WS#{ws}#COST` /
   `YYYY-MM-DD`, `DEPLOYMENT#COST` (with `deleted_workspaces`) and `UNATTRIBUTED#COST`, each with `by_model`, `totals`,
   `estimated_usd`, `complete`, `unpriced_models`, `price_as_of`, `rolled_up_at`, `schema` 1. While the migration's

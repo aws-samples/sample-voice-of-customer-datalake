@@ -204,8 +204,9 @@ DEFAULT_TOKEN_PRICES: Final[Mapping[str, TokenPrice]] = _listed_prices()
 
 @dataclass(frozen=True)
 class LongContextPrice:
-    """(8.00.00) A model's long-context tier (shared/model_prices.py ``LongContext``): a call whose input is at least
-    ``from_tokens`` (None: AWS's data names no threshold, so every call) costs ``price``."""
+    """(8.00.00) A model's long-context tier (shared/model_prices.py ``LongContext``): a call whose input exceeds
+    ``from_tokens`` (Haiku 5.5's 100,000, from its Amazon Bedrock model card; None: AWS names no threshold, so every
+    call) costs ``price``."""
 
     from_tokens: int | None
     price: TokenPrice
@@ -222,9 +223,8 @@ def _listed_long_context() -> Mapping[str, LongContextPrice]:
     return MappingProxyType(listed)
 
 
-#: (8.00.00) The long-context tiers the caps price by call (``TokenPrices.for_call``): today Haiku 5.5's alone, with
-#: no threshold in AWS's data, so every Haiku 5.5 call at its long-context figures (shared/model_prices.py, "LONG
-#: CONTEXT").
+#: (8.00.00) The long-context tiers the caps price by call (``TokenPrices.for_call``): today Haiku 5.5's alone, a call
+#: of more than 100,000 input tokens at its long-context figures (shared/model_prices.py, "LONG CONTEXT").
 DEFAULT_LONG_CONTEXT: Final[Mapping[str, LongContextPrice]] = _listed_long_context()
 
 
@@ -255,10 +255,15 @@ class TokenPrices:
     def for_call(self, model: str, tokens_in: int) -> TokenPrice:
         """(8.00.00) The price of a call of ``model`` with ``tokens_in`` input tokens (the engineering harness sends no
         cache point, so that is all its context held): past its tier's threshold (shared/model_prices.py
-        ``past_threshold``, the cost estimate's rule; always, while AWS's data names none) its long-context figures,
-        each at least the model's own (a ``-c engineeringModelPrices`` row above them never makes a long call cheaper
-        than a short one), else ``of``. Given the sum of several calls (a session's tokens since its last write) the
-        same rule is an upper bound, never below: a sum under the threshold means every call was."""
+        ``past_threshold``, the cost estimate's rule: over the threshold, exactly the threshold standard; always, for a
+        tier whose threshold AWS names nowhere) its long-context figures, each at least the model's own (a
+        ``-c engineeringModelPrices`` row above them never makes a long call cheaper than a short one), else ``of``.
+
+        A session's tokens are summed totals (the harness's counts per model), so a write prices the tokens since the
+        last one as one sum, by the same rule: an upper bound, never below. A sum at or under the threshold means every
+        call was, and is exact. A sum over it is priced whole at the long-context figures, which overstates it when it
+        holds calls that were each at or under the threshold (several Haiku 5.5 calls of up to 100,000 input tokens
+        each, together over it: counted at five times the input and output AWS bills them)."""
         own = self.prices.get(model)
         tier = self.long_context.get(model)
         if own is None or tier is None or not past_threshold(tier.from_tokens, tokens_in):
@@ -281,9 +286,10 @@ NO_TOKEN_PRICES: Final = TokenPrices(prices={}, long_context={})
 
 def token_usd(prices: TokenPrices, model: str, tokens_in: int, tokens_out: int) -> Decimal:
     """What ``tokens_in`` input and ``tokens_out`` output tokens of ``model`` cost at ``prices`` (``TokenPrices.for_call``:
-    one call's tokens by its tier, several calls' sum by the same rule, an upper bound), in USD, rounded up to the 12th
-    digit (a sum DynamoDB stores exactly, never below what was used; a plain 0, never 0E-12). Pure: the session store
-    prices each write's tokens with it, and the learning step its own model call."""
+    one call's tokens by its tier, several calls' sum by the same rule, an upper bound that overstates a sum over the
+    threshold of calls each under it), in USD, rounded up to the 12th digit (a sum DynamoDB stores exactly, never below
+    what was used; a plain 0, never 0E-12). Pure: the session store prices each write's tokens with it, and the
+    learning step its own model call."""
     if min(tokens_in, tokens_out) < 0:
         raise ValueError('a token count is never below zero')
     price = prices.for_call(model, tokens_in)

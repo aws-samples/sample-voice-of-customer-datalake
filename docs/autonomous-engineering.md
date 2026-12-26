@@ -1034,8 +1034,8 @@ per model at the AWS Price List's figures (`lambda/engineering/runtime/caps.py` 
 Opus 5.5 $4 / $20, Sonnet 5.5 $2 / $10, Haiku 5.5 $0.10 / $0.50, Opus 5 and Opus 4.8 $5 / $25, Sonnet 5 $2 / $10,
 Sonnet 4.6 $3 / $15, Haiku 4.5 $1 / $5, Fable 5.2 $8 / $40 per million, with their cache prices; a model with no price,
 such as an `eu.` profile's id, at the dearest figure of each part among them, an upper bound; (8.00.00) a call past a
-model's long-context threshold at its long-context figures, Haiku 5.5's $0.50 / $2.50 for every call while AWS's data
-names no threshold;
+model's long-context threshold at its long-context figures: a Haiku 5.5 call of more than 100,000 input tokens at
+$0.50 / $2.50 (its Amazon Bedrock model card), each session write's summed tokens judged together, an upper bound;
 `-c engineeringModelPrices`),
 Kiro credits at `-c engineeringKiroCreditPrice` (0.04 USD), bounded by `-c engineeringRunCapUsd` (50 USD).
 

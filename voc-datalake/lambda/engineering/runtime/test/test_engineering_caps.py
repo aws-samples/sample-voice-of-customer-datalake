@@ -90,8 +90,8 @@ def test_each_allowlisted_model_has_its_list_price():
 def test_tokens_cost_their_models_price_per_million_rounded_up_never_below_what_was_used():
     prices = caps.TokenPrices()
     assert caps.token_usd(prices, SONNET, 1_000_000, 100_000) == Decimal('3.000000000000')
-    # (8.00.00) Haiku 5.5's every call at its long-context input figure, $0.50 (its Price List rows name no threshold)
-    assert caps.token_usd(prices, HAIKU, 1, 0) == Decimal('0.000000500000')
+    # (8.00.00) A Haiku 5.5 call of at most 100,000 input tokens at its standard figure, $0.10 a million
+    assert caps.token_usd(prices, HAIKU, 1, 0) == Decimal('0.000000100000')
     # One token of a model priced at a fraction of a cent rounds up at the 12th digit, never to 0.
     tiny = caps.TokenPrices({'m': caps.TokenPrice(Decimal('0.000001'), Decimal(0))})
     assert caps.token_usd(tiny, 'm', 1, 0) == Decimal('1E-12')
@@ -190,21 +190,48 @@ def _tiered(from_tokens: int | None) -> caps.TokenPrices:
     return caps.TokenPrices({'m': SHORT}, {'m': caps.LongContextPrice(from_tokens, LONG)})
 
 
-def test_a_call_under_the_threshold_costs_the_standard_figures_and_one_at_or_past_it_the_long_context_ones():
+def test_a_call_at_or_under_the_threshold_costs_the_standard_figures_and_one_over_it_the_long_context_ones():
     prices = _tiered(1000)
-    assert prices.for_call('m', 999) == SHORT
-    assert (prices.for_call('m', 1000), prices.for_call('m', 50_000)) == (LONG, LONG)
-    assert caps.token_usd(prices, 'm', 999, 1000) == Decimal('0.005999')      # 999 x $1 + 1,000 x $5 a million
-    assert caps.token_usd(prices, 'm', 1000, 1000) == Decimal('0.012')        # 1,000 x $2 + 1,000 x $10 a million
+    assert (prices.for_call('m', 999), prices.for_call('m', 1000)) == (SHORT, SHORT)
+    assert (prices.for_call('m', 1001), prices.for_call('m', 50_000)) == (LONG, LONG)
+    assert caps.token_usd(prices, 'm', 1000, 1000) == Decimal('0.006')        # 1,000 x $1 + 1,000 x $5 a million
+    assert caps.token_usd(prices, 'm', 1001, 1000) == Decimal('0.012002')     # 1,001 x $2 + 1,000 x $10 a million
     # (the threshold is the same rule as the cost estimate's)
     from shared.model_prices import past_threshold
-    assert [past_threshold(1000, n) for n in (999, 1000)] == [False, True]
+    assert [past_threshold(1000, n) for n in (999, 1000, 1001)] == [False, False, True]
+
+
+#: Haiku 5.5's standard figures (the Price List read of 2026-11-16, again on 2026-12-26).
+HAIKU_STANDARD = caps.TokenPrice(Decimal('0.10'), Decimal('0.50'), Decimal('0.01'), Decimal('0.125'))
+
+
+def test_a_haiku_5_5_call_over_100000_input_tokens_costs_its_long_context_figures():
+    # (its Amazon Bedrock model card: prompts of 100,000 tokens or fewer at the standard rates, those over at the
+    # long-context row's)
+    prices = caps.model_prices(None)
+    assert (prices.for_call(HAIKU, 1), prices.for_call(HAIKU, 100_000)) == (HAIKU_STANDARD, HAIKU_STANDARD)
+    assert prices.for_call(HAIKU, 100_001) == HAIKU_LONG
+    assert caps.token_usd(caps.TokenPrices(), HAIKU, 100_000, 0) == Decimal('0.010000000000')
+    assert caps.token_usd(caps.TokenPrices(), HAIKU, 100_001, 0) == Decimal('0.050000500000')
+    assert caps.token_usd(caps.TokenPrices(), HAIKU, 1_000_000, 1_000_000) == Decimal('3.000000000000')
+
+
+def test_a_writes_summed_tokens_are_an_upper_bound_never_below_its_calls_priced_one_by_one():
+    """A session's tokens since its last write are a sum: two Haiku 5.5 calls of 60,000 input tokens, each billed at
+    the standard figures, together over 100,000, are counted at the long-context ones (overstated, never under)."""
+    prices = caps.TokenPrices()
+    one_by_one = 2 * caps.token_usd(prices, HAIKU, 60_000, 1_000)
+    summed = caps.token_usd(prices, HAIKU, 120_000, 2_000)
+    assert one_by_one == Decimal('0.013000000000')                 # 120,000 x $0.10 + 2,000 x $0.50 a million
+    assert summed == Decimal('0.065000000000')                     # 120,000 x $0.50 + 2,000 x $2.50 a million
+    assert summed >= one_by_one
+    # A sum at or under the threshold is exact: every call in it was too.
+    assert caps.token_usd(prices, HAIKU, 100_000, 2_000) == 2 * caps.token_usd(prices, HAIKU, 50_000, 1_000)
 
 
 def test_a_tier_whose_threshold_aws_does_not_name_prices_every_call_long_an_upper_bound():
     assert _tiered(None).for_call('m', 1) == LONG
-    assert caps.model_prices(None).for_call(HAIKU, 1) == HAIKU_LONG
-    assert caps.token_usd(caps.TokenPrices(), HAIKU, 1_000_000, 1_000_000) == Decimal('3.000000000000')
+    assert caps.token_usd(_tiered(None), 'm', 1, 0) == Decimal('0.000002')
 
 
 def test_the_caps_long_context_tiers_are_the_price_lists_from_the_one_table():
@@ -215,7 +242,7 @@ def test_the_caps_long_context_tiers_are_the_price_lists_from_the_one_table():
         listed = tier.prices['default']
         assert caps.DEFAULT_LONG_CONTEXT[model] == caps.LongContextPrice(
             tier.from_tokens, caps.TokenPrice(listed.input, listed.output, listed.cache_read, listed.cache_write))
-    assert caps.DEFAULT_LONG_CONTEXT[HAIKU] == caps.LongContextPrice(None, HAIKU_LONG)
+    assert caps.DEFAULT_LONG_CONTEXT[HAIKU] == caps.LongContextPrice(100_000, HAIKU_LONG)
 
 
 def test_the_dearest_fallback_includes_the_long_context_figures():
@@ -231,9 +258,9 @@ def test_the_dearest_fallback_includes_the_long_context_figures():
 
 def test_a_deployments_row_never_makes_a_long_call_cheaper_than_a_short_one():
     raised = caps.model_prices('{"global.anthropic.claude-haiku-5-5": {"input": "0.8", "output": "2"}}')
-    assert raised.of(HAIKU) == caps.TokenPrice(Decimal('0.8'), Decimal(2))
-    assert raised.for_call(HAIKU, 1) == caps.TokenPrice(Decimal('0.8'), Decimal('2.5'), Decimal('0.05'),
-                                                        Decimal('0.625'))
+    assert raised.of(HAIKU) == raised.for_call(HAIKU, 100_000) == caps.TokenPrice(Decimal('0.8'), Decimal(2))
+    assert raised.for_call(HAIKU, 100_001) == caps.TokenPrice(Decimal('0.8'), Decimal('2.5'), Decimal('0.05'),
+                                                              Decimal('0.625'))
     # With no price at all, nothing is priced, long context or not.
     assert caps.token_usd(caps.NO_TOKEN_PRICES, HAIKU, 10**6, 10**6) == 0
 

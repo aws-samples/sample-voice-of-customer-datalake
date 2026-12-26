@@ -28,9 +28,10 @@ already (8.00.00: one GetItem of that row; until then a day rolled up again duri
 unpriced: its tokens are counted, the row is incomplete). The job calls no model.
 
 (8.00.00) A model with a long-context tier is priced by call (shared/model_prices.py, "LONG CONTEXT"): while some
-model's tier names a threshold, each day is read twice, every call and then only the calls past their model's threshold
-(``past_threshold_filter``, line by line), the second part priced at the tier's figures; the two reads disagreeing
-fails the day. A tier with no threshold (Haiku 5.5's today) needs no second read: every call of it is long-context.
+model's tier names a threshold (Haiku 5.5's: prompts over 100,000 tokens, from its Amazon Bedrock model card), each day
+is read twice, every call and then only the calls past their model's threshold (``past_threshold_filter``, line by
+line), the second part priced at the tier's figures and the rest at the standard ones; the two reads disagreeing fails
+the day. A tier with no threshold (none today) needs no second read: every call of it is long-context.
 
 Env: ``AGGREGATES_TABLE``, ``WORKSPACES_TABLE``, ``SYSTEM_LOG_GROUP_PATTERN``, ``SYSTEM_EXTRA_LOG_GROUPS``.
 """
@@ -44,6 +45,7 @@ from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal, InvalidOperation
 from functools import cache
+from itertools import product
 from typing import Any, Final
 
 import boto3
@@ -112,22 +114,37 @@ def day_query(start_ms: int, end_ms: int, past_filter: str = '') -> str:
 
 #: A model id as it may go into a query (Bedrock's ids, inference profiles and ARNs: no quote, no space).
 _QUERY_MODEL_ID: Final = re.compile(r'[A-Za-z0-9._:/-]{1,200}\Z')
-#: One line's input, as shared/model_prices.py ``call_input_tokens`` counts it (every usage line has the four counts).
-_LINE_INPUT: Final = f'({" + ".join(INPUT_FIELDS)})'
+
+
+def _input_over(threshold: int) -> str:
+    """(8.00.00) A line whose input (shared/model_prices.py ``call_input_tokens``: the sum of ``INPUT_FIELDS``, an
+    absent one 0) exceeds ``threshold``. Insights' arithmetic on an absent field gives no value, which no comparison
+    keeps, so a line without a cache count would never be kept however large its input: each combination of the
+    fields present is its own clause (``ispresent``), summing those alone. Every writer today logs all three
+    (shared/usage_meter.py, the stream's and the extractor's mirrors); a line of another writer or release may not."""
+    clauses = []
+    for presence in product((True, False), repeat=len(INPUT_FIELDS)):
+        fields = list(zip(INPUT_FIELDS, presence, strict=True))
+        present = [name for name, here in fields if here]
+        if not present:
+            continue  # (no count at all: an input of 0, never over a threshold)
+        checks = [f'{"" if here else "not "}ispresent({name})' for name, here in fields]
+        clauses.append(f'({" and ".join(checks)} and ({" + ".join(present)}) > {int(threshold)})')
+    return f'({" or ".join(clauses)})'
 
 
 def past_threshold_filter(price_list: PriceList) -> str:
     """(8.00.00) What keeps a day's calls past their model's long-context threshold, line by line
-    (shared/model_prices.py ``past_threshold``): one clause per model whose tier names a threshold, '' when none does
-    (today: Haiku 5.5's names none, so its every call is long-context and no second query runs). The ids and the
-    thresholds are the price list's own, checked before they go in."""
+    (shared/model_prices.py ``past_threshold``: a call's input over the threshold, exactly the threshold standard):
+    one clause per model whose tier names a threshold (today Haiku 5.5's, 100,000), '' when none does (then no second
+    query runs). The ids and the thresholds are the price list's own, checked before they go in."""
     clauses = []
     for model_id, tier in sorted(price_list.long_context.items()):
         if tier.from_tokens is None:
             continue
         if not _QUERY_MODEL_ID.fullmatch(model_id):
             raise ConfigurationError('a long-context model id cannot go into a log query')
-        clauses.append(f'(model_id = "{model_id}" and {_LINE_INPUT} >= {int(tier.from_tokens)})')
+        clauses.append(f'(model_id = "{model_id}" and {_input_over(tier.from_tokens)})')
     return ' or '.join(clauses)
 
 

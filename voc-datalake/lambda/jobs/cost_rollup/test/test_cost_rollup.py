@@ -34,7 +34,7 @@ from jobs.cost_rollup.handler import (
 )
 from shared import usage_meter
 from shared.exceptions import ConfigurationError
-from shared.model_prices import PRICE_LIST, LongContext, PriceList, TokenPrices
+from shared.model_prices import INPUT_FIELDS, PRICE_LIST, LongContext, PriceList, TokenPrices
 from shared.system_log_sources import SOURCE_LAMBDA, LogTarget
 from shared.system_logs import ROW_LIMIT
 from shared.test.moto_tables import create_pk_sk_table
@@ -46,6 +46,9 @@ BIRCH = 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D9'
 MODEL = 'global.example.fictional-model'
 NOW = datetime(2026, 11, 14, 2, 15, tzinfo=UTC)
 YESTERDAY, BEFORE = '2026-11-13', '2026-11-12'
+#: The price list a ``World`` run reads unless a test names its own: the real one without its long-context tiers, so
+#: each day is one read (Haiku 5.5's threshold makes every real day two: the long-context tests below).
+ONE_READ_PRICES = replace(PRICE_LIST, long_context={})
 
 
 def usage(ws: str, *, model: str = MODEL, tier: str = 'default', calls: int = 1, input_tokens: int = 100,
@@ -91,7 +94,8 @@ class World:
             clock[0] += seconds
 
         base = Rollup(logs=logs, aggregates=self.aggregates, is_active=lambda scope: scope.ws in self.active,
-                      now=lambda: NOW, frozen=lambda: False, monotonic=lambda: clock[0], sleep=sleep)
+                      now=lambda: NOW, frozen=lambda: False, monotonic=lambda: clock[0], sleep=sleep,
+                      price_list=ONE_READ_PRICES)
         return replace(base, **overrides)
 
     def rows(self, pk: str) -> list[dict[str, Any]]:
@@ -540,6 +544,7 @@ def test_an_imported_model_s_line_is_an_estimate_so_its_row_is_not_complete(monk
 
 # ── long context, priced by call (8.00.00) ───────────────────────────────────────────────────────────────────────
 TIERED = 'global.example.tiered-model'
+HAIKU_55 = 'global.anthropic.claude-haiku-5-5'
 
 
 def _tiered_list(from_tokens: int | None, model: str = TIERED) -> PriceList:
@@ -555,24 +560,72 @@ def _split_answer(whole: list[list[dict[str, str]]], past: list[list[dict[str, s
     return lambda query: ('Complete', past if 'model_id = "' in query['queryString'] else whole)
 
 
-def test_no_second_read_runs_while_no_models_threshold_is_known_and_haiku_5_5_is_priced_long():
-    assert past_threshold_filter(PRICE_LIST) == ''
+def test_no_second_read_runs_while_no_models_threshold_is_known():
+    assert past_threshold_filter(ONE_READ_PRICES) == ''
     assert past_threshold_filter(_tiered_list(None)) == ''
     counts = {'calls': 2, 'input_tokens': 1_000_000, 'output_tokens': 1_000_000, 'cache_read_tokens': 0,
               'cache_write_tokens': 0}
-    part = handler.priced({('global.anthropic.claude-haiku-5-5', 'default'): counts}, PRICE_LIST)
-    # (its long-context figures, $0.50 in and $2.50 out a million: its Price List rows name no threshold)
+    # Not split (no line read), Haiku 5.5's day is priced on its sum, over 100,000: its long-context figures, $0.50 in
+    # and $2.50 out a million, an upper bound.
+    part = handler.priced({(HAIKU_55, 'default'): counts}, PRICE_LIST)
     assert (part['estimated_usd'], part['complete']) == (Decimal('3'), True)
 
 
-def test_the_second_read_keeps_each_line_past_its_models_threshold():
+def _over(threshold: int) -> tuple[str, ...]:
+    """The clauses of a line whose input is over ``threshold``: each combination of the input fields present, summing
+    those (the query text the rollup sends, written out)."""
+    return (
+        f'(ispresent(input_tokens) and ispresent(cache_read_tokens) and ispresent(cache_write_tokens) and '
+        f'(input_tokens + cache_read_tokens + cache_write_tokens) > {threshold})',
+        f'(ispresent(input_tokens) and ispresent(cache_read_tokens) and not ispresent(cache_write_tokens) and '
+        f'(input_tokens + cache_read_tokens) > {threshold})',
+        f'(ispresent(input_tokens) and not ispresent(cache_read_tokens) and ispresent(cache_write_tokens) and '
+        f'(input_tokens + cache_write_tokens) > {threshold})',
+        f'(ispresent(input_tokens) and not ispresent(cache_read_tokens) and not ispresent(cache_write_tokens) and '
+        f'(input_tokens) > {threshold})',
+        f'(not ispresent(input_tokens) and ispresent(cache_read_tokens) and ispresent(cache_write_tokens) and '
+        f'(cache_read_tokens + cache_write_tokens) > {threshold})',
+        f'(not ispresent(input_tokens) and ispresent(cache_read_tokens) and not ispresent(cache_write_tokens) and '
+        f'(cache_read_tokens) > {threshold})',
+        f'(not ispresent(input_tokens) and not ispresent(cache_read_tokens) and ispresent(cache_write_tokens) and '
+        f'(cache_write_tokens) > {threshold})',
+    )
+
+
+def test_the_second_read_keeps_each_line_over_its_models_threshold_absent_cache_counts_as_0():
+    """A call's input is its input, cache read and cache write tokens (shared/model_prices.py ``call_input_tokens``),
+    over the threshold (exactly it is standard). Insights' sum with an absent field has no value, so each combination
+    of the fields present is its own clause: a line without a cache count is still judged on the others."""
     clause = past_threshold_filter(_tiered_list(200_000))
-    assert clause == ('(model_id = "global.example.tiered-model" and '
-                      '(input_tokens + cache_read_tokens + cache_write_tokens) >= 200000)')
+    assert clause == f'(model_id = "global.example.tiered-model" and ({" or ".join(_over(200_000))}))'
+    assert '>=' not in clause
     query = day_query(0, 1, clause)
     assert f'and ispresent(operation) and ({clause}) | stats count(*) as calls' in query
+    # Every field it reads is a field of the usage line, as Powertools logs it (the test above).
+    assert set(re.findall(r'ispresent\((\w+)\)', clause)) == set(INPUT_FIELDS) <= set(usage_meter.USAGE_FIELDS)
     with pytest.raises(ConfigurationError, match='cannot go into a log query'):
         past_threshold_filter(_tiered_list(1, model='m" or 1 = 1'))
+
+
+def test_the_real_price_list_reads_haiku_5_5s_calls_over_100000_tokens():
+    assert past_threshold_filter(PRICE_LIST) == f'(model_id = "{HAIKU_55}" and ({" or ".join(_over(100_000))}))'
+
+
+def test_a_haiku_5_5_day_is_read_twice_and_priced_under_and_over_100000_each_at_its_figures(world):
+    whole = [usage(ACME, model=HAIKU_55, calls=3, input_tokens=250_000, output_tokens=3000)]
+    past = [usage(ACME, model=HAIKU_55, calls=1, input_tokens=150_000, output_tokens=1000)]
+    logs = Logs(GROUPS, _split_answer(whole, past))
+    handle_event({'days': [YESTERDAY]}, world.rollup(logs, price_list=PRICE_LIST))
+    [row] = world.rows(f'WS#{ACME}#COST')
+    # under: 100,000 in at $0.10 and 2,000 out at $0.50; over: 150,000 in at $0.50 and 1,000 out at $2.50, a million
+    assert row['estimated_usd'] == Decimal('0.0885')
+    assert [(entry['model_id'], entry['calls'], entry['estimated_usd']) for entry in row['by_model']] == [
+        (HAIKU_55, 3, Decimal('0.0885'))]
+    # Two queries of the day: every call, then only the calls over the threshold.
+    [every, over] = logs.started
+    window = (every['startTime'] * 1000, every['endTime'] * 1000)
+    assert (every['queryString'], over['queryString']) == (day_query(*window),
+                                                           day_query(*window, past_threshold_filter(PRICE_LIST)))
 
 
 def test_a_days_calls_under_and_past_the_threshold_are_priced_each_at_its_figures(world):
