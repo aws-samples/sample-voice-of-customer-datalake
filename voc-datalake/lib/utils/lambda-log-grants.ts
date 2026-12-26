@@ -20,9 +20,9 @@
  *
  * Applied by the log-retention aspect to every function the app synthesizes, CDK's own included (provider
  * framework onEvent, AwsCustomResource and BucketDeployment singletons, the S3 bucket-notifications handler,
- * CustomResourceProvider handlers such as S3 auto-delete). The managed policy is removed from the role at the
- * same time. Not reachable: the cross-region export reader/writer providers, which CDK adds after aspects run
- * (see log-retention.ts); they keep the managed policy, and cdk-nag does not inspect their raw role.
+ * CustomResourceProvider handlers such as S3 auto-delete, and since 8.00.00 the cross-region export reader/writer
+ * providers, which CDK adds after the aspects ran and log-retention.ts reaches from a validation). The managed policy
+ * is removed from the role at the same time.
  */
 import * as cdk from 'aws-cdk-lib';
 import * as iam from 'aws-cdk-lib/aws-iam';

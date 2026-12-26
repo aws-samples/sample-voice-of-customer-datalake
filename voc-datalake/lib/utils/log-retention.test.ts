@@ -5,20 +5,23 @@
  *
  * Found in the 5.25.03 logging audit: the functions CDK creates for us (S3 auto-delete and bucket-notification
  * providers, BucketDeployment's singleton) had no LoggingConfig, so Lambda created their log groups with no
- * retention and those logs never expired. The cross-region export providers are added after aspects run
- * and are the documented exception.
+ * retention and those logs never expired. The cross-region export providers, which CDK adds after the aspects
+ * ran, get theirs from a validation since 8.00.00 (the last describe below builds such an app in process).
  *
  * Read from the whole app's synthesized templates (bin/voc-datalake.ts): the groups and grants are made by
  * the log-retention aspect, which only the app applies, so a stack built alone would show none.
  */
+import * as cdk from 'aws-cdk-lib';
+import { Template } from 'aws-cdk-lib/assertions';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { z } from 'zod';
 
 import { ALL_FEATURES_CONTEXT } from '../test-support/all-features-context';
 import { apiTemplate, apiTemplatePrefixed } from '../test-support/api-stack-template';
-import { cleanupAssemblyDirs, HARD_DELETE_BUILD, synthApp, SYNTH_TIMEOUT_MS } from '../test-support/synth-app';
+import { cleanupAssemblyDirs, HARD_DELETE_BUILD, synthApp, SYNTH_ACCOUNT, SYNTH_TIMEOUT_MS } from '../test-support/synth-app';
 import type { SynthResult } from '../test-support/synth-app';
 import { byCodeUnit } from './compare';
+import { applyLambdaLogRetention, applyProtectedLogRetention } from './log-retention';
 
 const StatementSchema = z.object({
   Sid: z.string().optional(),
@@ -32,6 +35,7 @@ const ResourceSchema = z.object({
   Type: z.string(),
   Properties: z.record(z.string(), z.unknown()).optional(),
   DependsOn: z.array(z.string()).optional(),
+  DeletionPolicy: z.string().optional(),
 });
 const TemplateSchema = z.object({ Resources: z.record(z.string(), ResourceSchema) });
 type Resources = z.infer<typeof TemplateSchema>['Resources'];
@@ -43,9 +47,6 @@ const InlinePoliciesSchema = z.array(z.object({ PolicyDocument: DocumentSchema }
 const PolicySchema = z.object({ Roles: z.array(z.unknown()), PolicyDocument: DocumentSchema });
 
 const LoggingSchema = z.object({ LogGroup: z.object({ Ref: z.string() }) });
-
-/** Added by CDK during synthesis, after aspects: they cannot be reached (see log-retention.ts). */
-const CROSS_REGION_PROVIDER = /^CustomCrossRegionExport(Reader|Writer)CustomResourceProviderHandler/;
 
 const LOG_WRITES = ['logs:CreateLogStream', 'logs:PutLogEvents'];
 
@@ -179,7 +180,7 @@ describe('Lambda log groups and log grants (retention, AwsSolutions-IAM4)', () =
     for (const stack of synth.stackNames) {
       const { Resources } = TemplateSchema.parse(synth.template(stack));
       for (const [id, resource] of Object.entries(Resources)) {
-        if (resource.Type !== 'AWS::Lambda::Function' || CROSS_REGION_PROVIDER.test(id)) continue;
+        if (resource.Type !== 'AWS::Lambda::Function') continue;
         checked += 1;
         const logging = LoggingSchema.safeParse(resource.Properties?.LoggingConfig);
         const group = logging.success ? Resources[logging.data.LogGroup.Ref] : undefined;
@@ -266,4 +267,53 @@ describe('Lambda log groups and log grants (retention, AwsSolutions-IAM4)', () =
     });
     expect(grants).toStrictEqual([[PUSH_LOGS_STATEMENT], [PUSH_LOGS_STATEMENT]]);
   }, SYNTH_TIMEOUT_MS);
+});
+
+/**
+ * The cross-region export reader and writer (`crossRegionReferences`): CDK adds them while it resolves the references
+ * between stacks, after the aspects ran. Until 8.00.00 they logged to groups Lambda made with no retention (a manual
+ * `put-retention-policy` step) and kept the AWS managed logging policy. Built in process: two stacks in two regions,
+ * one referring to the other, so CDK makes both providers.
+ */
+describe('the cross-region export providers CDK adds after the aspects ran', () => {
+  function crossRegionTemplates(isProtected: boolean): { producer: Resources; consumer: Resources } {
+    const app = new cdk.App();
+    const producer = new cdk.Stack(app, 'Producer', { env: { account: SYNTH_ACCOUNT, region: 'us-east-1' }, crossRegionReferences: true });
+    const consumer = new cdk.Stack(app, 'Consumer', { env: { account: SYNTH_ACCOUNT, region: 'eu-west-1' }, crossRegionReferences: true });
+    const topic = new cdk.CfnResource(producer, 'Topic', { type: 'AWS::SNS::Topic' });
+    new cdk.CfnResource(consumer, 'TopicName', { type: 'AWS::SSM::Parameter', properties: { Type: 'String', Value: topic.ref } });
+    applyLambdaLogRetention(app);
+    applyProtectedLogRetention(app, isProtected);
+    const resources = (stack: cdk.Stack): Resources => TemplateSchema.parse(Template.fromStack(stack).toJSON()).Resources;
+    return { producer: resources(producer), consumer: resources(consumer) };
+  }
+
+  /** The provider's function: its group's retention and deletion policy, its log statements, its role's managed policies. */
+  function provider(resources: Resources, kind: 'Reader' | 'Writer') {
+    const prefix = `CustomCrossRegionExport${kind}CustomResourceProviderHandler`;
+    const { group, statements } = functionLogGrants(resources, prefix);
+    const fn = FunctionSchema.parse(resources[logicalIdStartingWith(resources, 'AWS::Lambda::Function', prefix)]?.Properties);
+    return {
+      retention: resources[group]?.Properties?.RetentionInDays,
+      deletion: resources[group]?.DeletionPolicy,
+      statements,
+      ownGroupWrites: [ownGroupWrites(group)],
+      managedPolicies: resources[fn.Role['Fn::GetAtt'][0]]?.Properties?.ManagedPolicyArns,
+    };
+  }
+
+  it('gives the writer and the reader a 30-day group, writes to it only and no managed policy', () => {
+    const { producer, consumer } = crossRegionTemplates(false);
+    for (const found of [provider(producer, 'Writer'), provider(consumer, 'Reader')]) {
+      expect(found.retention).toBe(30);
+      expect(found.deletion).toBe('Delete');
+      expect(found.statements).toStrictEqual(found.ownGroupWrites);
+      expect(found.managedPolicies).toBeUndefined();
+    }
+  });
+
+  it('retains their groups on a protected deployment, as every other group', () => {
+    const { producer, consumer } = crossRegionTemplates(true);
+    expect([provider(producer, 'Writer').deletion, provider(consumer, 'Reader').deletion]).toStrictEqual(['Retain', 'Retain']);
+  });
 });

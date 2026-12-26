@@ -3160,12 +3160,15 @@ aws cloudfront create-invalidation \
 Every log group keeps 30 days (`LOG_RETENTION` in `lib/utils/log-retention.ts`, pinned by
 `lib/utils/log-retention.test.ts`): every Lambda, including the functions CDK creates for you (S3 auto-delete, bucket
 notifications, the website `BucketDeployment`), the API Gateway access log and the Step Functions logs. The S3
-server access-log bucket expires its objects (and their noncurrent versions) after 30 days too. Two kinds need one
-manual step:
+server access-log bucket expires its objects (and their noncurrent versions) after 30 days too. The cross-region
+export reader and writer (`crossRegionReferences`, a deployment outside us-east-1 with web search or WAF), which CDK
+adds after the retention aspect ran, get their stack-owned group too since 8.00.00 (from a validation the aspect
+registers on each stack; `lib/utils/log-retention.ts`). One kind needs a manual step:
 
-- **Cross-region export reader/writer** (`crossRegionReferences`): CDK adds them after the retention aspect runs,
-  so Lambda creates `/aws/lambda/<Stack>-CustomCrossRegionExport…` with no retention on their first deploy. Set it
-  once: `aws logs put-retention-policy --log-group-name <group> --retention-in-days 30`.
+- **Groups left by an earlier release**: a deployment from before 8.00.00 outside us-east-1 keeps the
+  `/aws/lambda/<Stack>-CustomCrossRegionExport…` groups Lambda made (the functions now log to the new stack-owned
+  groups). Give them a retention (`aws logs put-retention-policy --log-group-name <group> --retention-in-days 30`)
+  or delete them.
 - **Deployments from before 5.25.04**: the provider functions logged to groups Lambda created, with no retention.
   After this release they log to the new stack-owned groups; the old `/aws/lambda/<Stack>-Custom…`,
   `-BucketNotificationsHandler…` and `-CustomCDKBucketDeployment…` groups are left behind. Give them a retention (as
