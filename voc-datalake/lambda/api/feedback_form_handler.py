@@ -2413,7 +2413,7 @@ FORM_EDITORS = "Only an admin or the form's creator can change it"
 def _created_by_caller(form: Mapping[str, Any], *, acting: bool = False) -> bool:
     """Whether the request's caller created ``form`` (its ``created_by``, the creator's own sub). By default only the
     person acting as themselves; ``acting`` also admits a delegated caller acting for them (a plan step they
-    approved), never an MCP credential's or an agent's own sub. A form created before 7.55.00 has no creator."""
+    approved), never an MCP credential's or an agent's own sub. A form created before 7.04.00 has no creator."""
     creator = form.get('created_by')
     if not isinstance(creator, str) or not creator:
         return False
@@ -2428,7 +2428,7 @@ def _admin_or_creator(form: Mapping[str, Any], *, fresh: bool = False) -> bool:
     """Whether the caller may delete ``form``, or its test responses alone: the person who created it (acting as
     themselves, never a delegated caller), or an admin (of the workspace the request names, else of the deployment:
     ``require_settings_admin``). ``fresh`` reads the workspace role from the table, as a write does; the single read's
-    flag takes the request's cached one. A form created before 7.55.00 has no ``created_by``: its admins only."""
+    flag takes the request's cached one. A form created before 7.04.00 has no ``created_by``: its admins only."""
     if _created_by_caller(form):
         return True
     event = app.current_event.raw_event
