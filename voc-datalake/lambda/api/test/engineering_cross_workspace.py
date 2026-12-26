@@ -23,6 +23,13 @@ import boto3
 from cross_workspace_switch_on_s3_worlds import _places, _world
 from cross_workspace_switch_on_worlds import PLACES, Place
 from cross_workspace_worlds import UNKNOWN, RouteCase, World, _caller, agents_tables
+from engineering_case_support import HANDLER, Getter
+from engineering_case_support import actor_of as _actor
+from engineering_case_support import case as _case
+from engineering_case_support import inside as _in
+from engineering_case_support import scope_id as _scope_id
+from engineering_github_cases import GITHUB_CASES
+from engineering_github_world import GITHUB_ENV, fixed_github_ids, github_world, invoking
 from moto_helpers import pk_sk_table
 
 from shared.engineering_settings_rows import setting_partition
@@ -35,8 +42,6 @@ ENGINEERING_BUCKET: Final = 'voc-eng-workspace'
 #: under ``ws/<ws>/``: shared/engineering_parameters.py).
 PARAMETER_PREFIX: Final = '/voc/engineering/'
 _SEEDED: Final = ('A', 'B', 'deployment')
-_CASE_SIDES: Final = ('A', 'B', UNKNOWN)
-Getter = Callable[[Place], Any]
 
 
 # ── the places' ids ──
@@ -83,9 +88,21 @@ def run_request(place: Place) -> str:
     return f'01JDB0C1D2E3F4G5H6J7K8M9{_RUN_TAIL[place.side]}'
 
 
+def automation(place: Place) -> str:
+    """The place's Bug fixer, an enabled engineering automation on its connection (``ag_`` and 12 hex: no word)."""
+    return f'ag_0000{_HEX[place.side]}'
+
+
+def automation_flow(place: Place) -> str:
+    """The place's Bug fixer's flow (the bundle's, with its monthly budget), in its library."""
+    return f'wf_1111{_HEX[place.side]}'
+
+
 def fixed_ids(place: Place) -> frozenset[str]:
-    """The place's ids of a fixed shape, which no mark is written into: its runs, its flow and its run request."""
-    return frozenset({run(place), ended_run(place), flow(place), run_request(place)})
+    """The place's ids of a fixed shape, which no mark is written into: its runs, its flow, its run request, its
+    automation and its GitHub numbers."""
+    return frozenset({run(place), ended_run(place), flow(place), run_request(place), automation(place),
+                      automation_flow(place), *fixed_github_ids(place)})
 
 
 def patch_key(place: Place) -> str:
@@ -97,21 +114,6 @@ def patch_key(place: Place) -> str:
 
 
 # ── the world ──
-
-@contextmanager
-def _in(place: Place) -> Generator[None]:
-    """Inside the place's engineering scope: a workspace's own, the deployment's ``default`` for the deployment."""
-    from shared.engineering_scope import scope_of, use_scope
-
-    with use_scope(scope_of(place.ws)):
-        yield
-
-
-def _actor(place: Place) -> Any:
-    from engineering.connectors.connections import Actor
-
-    return Actor(subject=place.owner, name=f'{place.word} admin')
-
 
 def _seed_connection(store: Any, place: Place) -> None:
     """The place's connection through its GitHub App, attested for its repository."""
@@ -192,12 +194,6 @@ def _patch(place: Place) -> str:
             f'--- a/src/{place.word}.py\n+++ b/src/{place.word}.py\n@@ -1 +1 @@\n-old {place.word}\n+new {place.word}\n')
 
 
-def _scope_id(place: Place) -> str:
-    from shared.engineering_scope import ENGINEERING_SCOPE
-
-    return place.ws or ENGINEERING_SCOPE
-
-
 #: The commit every place's runs are on (a fixed object id, the same everywhere: the run's id tells them apart).
 COMMIT: Final = 'c' * 40
 #: The subject of every place's goal report.
@@ -216,6 +212,7 @@ def _seed(place: Place, connections: Any) -> None:
     _seed_learn(place)
     _seed_knowledge(place)
     _seed_flow(place)
+    _seed_automation(place)
     _seed_run_request(place)
 
 
@@ -234,8 +231,32 @@ def _seed_flow(place: Place) -> None:
                                      workspace=engineering_runs_workspace())
 
 
+def _seed_automation(place: Place) -> None:
+    """The place's Bug fixer (the bundle's automation, Run now only), set up on its connection with the bundle's flow
+    and enabled, in its own library of agents."""
+    from datetime import UTC, datetime
+
+    from shared import agent_seed, agents_store
+    from shared.engineering_runs_scope import engineering_runs_workspace
+
+    table, at, workspace = agents_store.require_agents_table(), datetime(2026, 12, 12, 9, tzinfo=UTC), engineering_runs_workspace()
+    with patch.object(agents_store, 'new_workflow_id', return_value=automation_flow(place)):
+        agents_store.create_workflow(table, agent_seed.seeded_flow('bug-fixer'), created_by=place.owner,
+                                     username=f'{place.word} admin', now=at, workspace=workspace)
+    body = {**agent_seed.automation('bug-fixer')['body'], 'name': f'{place.word} bug fixer', 'enabled': True,
+            'triggers': [], 'workflow_id': automation_flow(place)}
+    body['engineering'] = {**body['engineering'], 'connection': connection(place), 'language': 'python'}
+    with patch.object(agents_store, 'new_agent_id', return_value=automation(place)):
+        agents_store.create_agent(table, agents_store.normalize_agent(body, []), created_by=place.owner, now=at,
+                                  workspace=workspace)
+
+
+#: The issue the place's waiting run request names (a request over MCP asks for another: the same is asked once).
+REQUESTED_ISSUE: Final = 3
+
+
 def _seed_run_request(place: Place) -> None:
-    """The place's run request waiting for an administrator (a local assistant's Run now over MCP)."""
+    """The place's run request waiting for an administrator (a local assistant's Run now over MCP) of its Bug fixer."""
     from datetime import UTC, datetime
 
     from engineering.run_requests import NewRequest, RunRequests
@@ -243,8 +264,8 @@ def _seed_run_request(place: Place) -> None:
     # (now: a request waits a day at most before it expires)
     RunRequests(boto3.client('dynamodb', region_name='us-east-1'), ENGINEERING_TABLE,
                 lambda: datetime.now(UTC)).create(NewRequest(
-        request_id=run_request(place), agent_id='ag_0123456789ab', agent_name=f'{place.word} bug fixer',
-        via='mcp:tok_1', requested_for=place.owner, note=f'Fix the {place.word} paging bug.'))
+        request_id=run_request(place), agent_id=automation(place), agent_name=f'{place.word} bug fixer',
+        via='mcp:tok_1', requested_for=place.owner, issue=REQUESTED_ISSUE, note=f'Fix the {place.word} paging bug.'))
 
 
 def _seed_knowledge(place: Place) -> None:
@@ -477,12 +498,13 @@ def engineering_world(lambda_context: Any) -> Generator[World]:
             'ENGINEERING_WORKSPACE_BUCKET': ENGINEERING_BUCKET, 'ENGINEERING_BUS_NAME': 'voc-engineering',
             'ENGINEERING_START_FUNCTION': 'voc-engineering-start', 'ENGINEERING_PARAMETER_PREFIX': PARAMETER_PREFIX,
             'ENGINEERING_PARAMETER_KEY': key, 'ENGINEERING_BOARD_FUNCTION': 'voc-engineering-board',
-            'ENGINEERING_KIRO_KEY_PARAMETER': KIRO_KEY_PARAMETER})
+            'ENGINEERING_KIRO_KEY_PARAMETER': KIRO_KEY_PARAMETER, **GITHUB_ENV})
         agents_handler._ssm_client.cache_clear()
         stack.callback(agents_handler._ssm_client.cache_clear)
         stack.enter_context(patch.object(agents_handler, 'get_dynamodb_resource', return_value=resource))
+        github = github_world(stack, agents, key)
         start = MagicMock(name='start')
-        start.invoke.side_effect = _engineering_function
+        start.invoke.side_effect = invoking(github, _engineering_function)
         bus = MagicMock(name='bus')
         bus.put_events.return_value = {'FailedEntryCount': 0, 'Entries': [{'EventId': 'event-1'}]}
         for target, value in (('shared.aws.get_lambda_client', start), ('shared.aws.get_eventbridge_client', bus),
@@ -503,7 +525,8 @@ def engineering_world(lambda_context: Any) -> Generator[World]:
         _seed_deployment_settings(agents)
         _seed_ways_of_working(aggregates)
         yield _engineering_world_of(_caller(agents_handler, lambda_context),
-                                    {'cognito': cognito, 'start': start, 'bus': bus, 'issues': issues})
+                                    {'cognito': cognito, 'start': start, 'bus': bus, 'issues': issues,
+                                     'github': github})
 
 
 def _engineering_world_of(call: Callable[..., tuple[int, Any]], doubles: dict[str, MagicMock]) -> World:
@@ -516,22 +539,7 @@ def _engineering_world_of(call: Callable[..., tuple[int, Any]], doubles: dict[st
 
 # ── the cases ──
 
-#: Why a request naming no workspace keeps the deployment's rows: the middleware leaves the deployment's own scope
-#: (shared/engineering_workspace.py), and the routes are the deployment's ``admins`` group's there.
-_AS_THE_DEPLOYMENT: Final = ("the deployment's own engineering scope (default), its admins group's, as a request "
-                             'naming no workspace keeps it (shared/engineering_workspace.py)')
-
-
-def _case(ids: dict[str, Getter] | None = None, **fields: Any) -> RouteCase:
-    """An engineering route's case: each id read from each place (and from the deployment, which check 3 sends
-    without the header and check 2 inside A), and without the header the deployment's own scope, its admins'."""
-    sides = {side: {name: get(PLACES[side]) for name, get in ids.items()} for side in _CASE_SIDES} if ids else {}
-    deployment = {name: get(PLACES['deployment']) for name, get in ids.items()} if ids else None
-    return RouteCase(ids=sides, deployment_ids=deployment, without_a_workspace=_AS_THE_DEPLOYMENT,
-                     deployment_admins_without_a_workspace=True, **fields)
-
-
-_HANDLER: Final = 'agents_handler.py'
+_HANDLER: Final = HANDLER
 _CONNECTION: Final[dict[str, Getter]] = {'connection_id': connection}
 _REPOSITORY: Final[dict[str, Getter]] = {**_CONNECTION, 'repository': repository}
 
@@ -704,6 +712,16 @@ def _settings_cases() -> dict[tuple[str, str], RouteCase]:
         (_HANDLER, 'GET /agents/engineering/requests'): _case(no_ids="the header's workspace's run requests"),
         (_HANDLER, 'POST /agents/engineering/requests/<request_id>/decline'): _case(
             {'request_id': run_request}, body={}),
+        (_HANDLER, 'POST /agents/engineering/requests/<request_id>/confirm'): _case(
+            {'request_id': run_request}, body={}, ok_status=202),
+        # (the MCP tool engineering_run_request's alone: sent as the global MCP server sends it, whose call carries no
+        # group, so without a workspace the minter's admin check is that server's, api/mcp_global_handler.py
+        # _minter_still_admin, and the route admits the call for its one operation)
+        (_HANDLER, 'POST /agents/engineering/requests'): _case(
+            {'agent_id': automation}, body={'agent_id': '{agent_id}', 'issue': 7, 'note': 'The paging one.'},
+            ok_status=202, delegated_op='run_request', deployment_admins_without_a_workspace=False,
+            literals={'7': 'an issue number of the repository (not the waiting request\'s)',
+                      'The paging one.': 'what the local assistant wrote'}),
         (_REGISTRY, 'POST /agents/engineering/registry/cards'): _case(
             {'connection_id': connection},
             body={'from_skill': {'role': ROLE, 'connection': '{connection_id}', 'version': 2}, 'slug': 'careful',
@@ -786,6 +804,7 @@ ENGINEERING_CASES: Final[dict[tuple[str, str], RouteCase]] = {
     **_SKILL_CASES,
     **_SETTINGS_CASES,
     **_KNOWLEDGE_CASES,
+    **GITHUB_CASES,
 }
 
 #: The world of each file (every engineering router runs under the agents API).

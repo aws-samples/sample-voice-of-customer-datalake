@@ -49,7 +49,6 @@ upstream's, which the upstream's own public connection reads.
 from __future__ import annotations
 
 from collections.abc import Callable, Iterable, Mapping, Sequence
-from concurrent.futures import ThreadPoolExecutor
 from contextlib import suppress
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -69,6 +68,7 @@ from engineering.connectors.connections import (
     partition_rows,
 )
 from engineering.connectors.connections import utc_iso as _iso
+from shared.concurrency import ordered_map
 from shared.engineering_scope import current_scope, workspace_id_of_scope
 from shared.github_metrics import GITHUB_SOURCE
 from shared.github_rest import GITHUB_NUMBER, parse_repo
@@ -407,13 +407,14 @@ class IssuesFollow:
                 actor: Actor) -> list[dict[str, str]]:
         """The label on each of ``connections`` whose row has none recorded (``created`` or ``present``), ensured up
         to ``LABEL_WORKERS`` at once, each recorded on its row (and audited when created). Never on a public
-        repository read only (7.57.00: a label is a write)."""
+        repository read only (7.57.00: a label is a write). Each worker runs in a copy of the request's context
+        (8.00.00, D8: ``ordered_map``), so its token function request carries the request's engineering scope and the
+        workspace's own App key is read; a bare thread pool started each worker in the deployment's scope."""
         due = [c for c in connections if rows.get(_id(c), {}).get('label_state') not in ('created', 'present')
                and c.get('kind') != KIND_PUBLIC_READ]
         if not due:
             return []
-        with ThreadPoolExecutor(max_workers=min(LABEL_WORKERS, len(due))) as pool:
-            states = list(pool.map(self._ensure_label, due))
+        states = ordered_map(self._ensure_label, due, max_workers=LABEL_WORKERS)
         found: list[dict[str, str]] = []
         for connection, state in zip(due, states, strict=True):
             connection_id = _id(connection)

@@ -15,7 +15,8 @@ GitHub, SSM or the table cannot be reached. The token is never answered, logged 
 
 Administrators only, acting for themselves (403 for anyone else, a delegated credential included: a token is saved
 only as oneself); 404 while the engineering agents are off, as every ``/agents/engineering/*`` route. Behind Cognito
-(``/agents/{proxy+}``): no new API Gateway resource. Deployment-wide, like every connection (D8).
+(``/agents/{proxy+}``): no new API Gateway resource. The request's engineering scope's, like every connection (8.00.00,
+D8): inside a workspace its own row (``CONNECTIONS#<ws>``) and its own token parameter (``…/engineering-token/ws/<ws>/``).
 
 Kept in ``shared/`` because an API bundle ships ``api/<handler>.py`` and ``shared/`` only
 (api/test/test_api_bundle_imports.py); the engineering package ships with the agents Lambda and is imported lazily.
