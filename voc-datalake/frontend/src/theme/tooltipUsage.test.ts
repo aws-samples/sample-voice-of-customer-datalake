@@ -4,7 +4,7 @@
  * shows on keyboard focus or touch; the app's <Tooltip> shows in 80 ms and on focus.
  *
  * The migration is a ratchet. `scripts/audit/allowlists/native_title.json` lists, per file, the titles still
- * waiting for the release that rewrites that file (253 in 154 files before 7.51.01). This fails when a file has
+ * waiting for the release that rewrites that file (253 in 154 files before 7.51.01, none since 8.00.00). This fails when a file has
  * more than its entry allows, when a file that is not listed has one, and when a count fell without its entry
  * falling too, so the list only ever shrinks. The lint rule (eslint.config.js) skips exactly the listed files.
  */
@@ -24,9 +24,9 @@ const ALLOWLIST = z.object({
   entries: z.array(z.object({ key: z.string().startsWith(PREFIX), count: z.number().int().positive(), reason: z.string().min(1) })),
 }).parse(JSON.parse(readFileSync(join(REPO, 'scripts/audit/allowlists/native_title.json'), 'utf8')))
 
-/** The paths whose titles wait for a release that rewrites them: the canvas and the document editor (the 7.54.00
- * settings paths, pages/Settings, components/UserAdmin and pages/Account, were migrated once it landed). */
-const WAITING = [/^components\/WorkflowEditor\//, /^components\/DocumentCanvas\//]
+/** The paths whose titles may wait for a release that rewrites them: none since 8.00.00 (the flow canvas and the
+ * document editor were the last; the 7.54.00 settings paths before them), so no file may be listed again. */
+const WAITING: readonly RegExp[] = []
 
 /** Every production .tsx under src (specs and test support excluded). */
 function sourceFiles(dir: string): string[] {

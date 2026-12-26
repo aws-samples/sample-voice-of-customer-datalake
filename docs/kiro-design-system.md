@@ -50,7 +50,7 @@ These are KiroCrew's UI rules (`website/AGENTS.md`, `website/AUTOSDE.yaml`, `web
 
 | # | Rule | VoC status |
 |---|---|---|
-| 1 | **MUST** style with semantic tokens (`bg-card`, `text-muted`, `border-border`, `var(--accent)`). **Never** use Tailwind palette classes (`bg-white`, `text-gray-600`, `bg-blue-600`) or hex/rgb literals in app UI. | Enforced by review; the residue grep in [Verifying](#verifying-a-change) must be empty |
+| 1 | **MUST** style with semantic tokens (`bg-card`, `text-muted`, `border-border`, `var(--accent)`). **Never** use Tailwind palette classes (`bg-white`, `text-gray-600`, `bg-blue-600`) or hex/rgb literals in app UI. | Palette classes: `theme/paletteClasses.test.ts` runs the residue grep of [Verifying](#verifying-a-change) over every in-scope file and fails on any; hex/rgb literals by review |
 | 2 | **MUST** pick colour by **meaning** — accent / ok / warn / danger / info / aim / muted — never by hue. Variant props take a `Tone` (`src/theme/tones.ts`), never `'blue'`/`'green'`. | Adopted |
 | 3 | **MUST** use the recipe classes below for buttons, inputs, selects, cards, badges, tabs, dialogs, menus and switches instead of hand-rolling them. | Adopted |
 | 4 | **MUST** use `lucide-react` for every icon. Never a hand-rolled inline `<svg viewBox>` (exception: `KiroGhost`). | Adopted |
@@ -65,7 +65,7 @@ These are KiroCrew's UI rules (`website/AGENTS.md`, `website/AUTOSDE.yaml`, `web
 | 13 | **MUST** keep user-facing strings in i18n catalogs (`public/locales/*`). | Existing VoC rule (`npm run i18n:check`) |
 | 14 | **MUST** respect `prefers-reduced-motion` (handled globally — don't override it). | Adopted |
 | 15 | **MUST** tone a badge or chip by **meaning**, never to tell labels apart: a descriptive label (category, subcategory, journey stage, persona, dimension value, tag, source, version, count) is `badge-muted`; at most ONE label per row — its primary classification — is `badge-accent`; `ok` / `warn` / `danger` / `info` / `aim` are for **state** only. See [Labels vs status](#labels-vs-status). | Adopted; `theme/badgeTones.test.ts` pins them |
-| 16 | **MUST NOT** put `title` on DOM elements (iframe excepted), nor on `Link` / `NavLink`; use `<Tooltip>` ([Tooltips](#tooltips)). A native title waits 1–2 s and never shows on keyboard focus or touch. | Adopted; ESLint `no-restricted-syntax` and `theme/tooltipUsage.test.ts` hold the files still listed in `scripts/audit/allowlists/native_title.json` |
+| 16 | **MUST NOT** put `title` on DOM elements (iframe excepted), nor on `Link` / `NavLink`; use `<Tooltip>` ([Tooltips](#tooltips)). A native title waits 1–2 s and never shows on keyboard focus or touch. | Adopted everywhere since 8.00.00: ESLint `no-restricted-syntax` holds every file, and `theme/tooltipUsage.test.ts` keeps `scripts/audit/allowlists/native_title.json` empty |
 
 ## Themes
 
@@ -758,7 +758,7 @@ From `voc-datalake/frontend`:
 
 ```bash
 npx eslint . --max-warnings 0 && npx tsc -b --noEmit && npx vitest --run
-# Palette residue in app UI (must print nothing except the out-of-scope files above)
+# Palette residue in app UI (must print nothing except the out-of-scope files above; theme/paletteClasses.test.ts runs it in vitest)
 grep -rnE "(bg|text|border|ring|from|to|via|fill|stroke|divide|outline|placeholder|shadow)(-[lrtbxy])?-(white|black|gray|slate|zinc|neutral|blue|indigo|purple|violet|green|emerald|red|rose|amber|yellow|orange|sky|cyan|teal|pink)(-[0-9]+)?\b" src --include='*.tsx' --include='*.ts' | grep -v '\.test\.'
 # Identity-coloured labels (must print nothing): an info / aim pill whose content, within the next
 # three lines, is a descriptive field — see "Labels vs status". theme/badgeTones.test.ts is the gate

@@ -35,6 +35,16 @@ const inAppUiScope = (name: string): boolean =>
 
 const appUiFiles = (): string[] => walk(SRC_ROOT, inAppUiScope)
 
+/**
+ * Every in-scope app `.ts` and `.tsx` file (specs, `src/test/` and the out-of-scope renderers left out), as
+ * `{ at: path/from/src, source }`: what the palette residue rule reads (theme/paletteClasses.test.ts).
+ */
+export function appUiSources(): Array<{ at: string; source: string }> {
+  return productionSourcePaths(SRC_ROOT, /\.(test|spec)\.tsx?$|[/\\]test[/\\]/u)
+    .filter((path) => !OUT_OF_SCOPE.some((part) => path.slice(SRC_ROOT.length).includes(part)))
+    .map((file) => ({ at: relative(SRC_ROOT, file).split('\\').join('/'), source: readFileSync(file, 'utf8') }))
+}
+
 /** Every in-scope app `.tsx` file, as `{ at: path/from/src.tsx, source }`. */
 export function appTsxFiles(): Array<{ at: string; source: string }> {
   return appUiFiles().map((file) => ({ at: relative(SRC_ROOT, file), source: readFileSync(file, 'utf8') }))

@@ -4,8 +4,8 @@
  * source schedule values, PR/FAQ and form titles and the workflow name with
  * no tooltip, so the rest of the text was unreadable at 390px. Each of these
  * truncations is a `TruncatedText` (7.51.01: its tooltip shows the whole text
- * while it is cut), or, where the native title still waits for its release
- * (native_title.json: the flow canvas), carries `title` with the same value.
+ * while it is cut; since 8.00.00 no truncation carries a native `title`,
+ * native_title.json listing none).
  */
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
@@ -29,15 +29,18 @@ const SITES: ReadonlyArray<readonly [string, string]> = [
   // The Prioritization row, document and form titles now WRAP (wave 4), so nothing is cut:
   // pinned by pages/analyticsTextWraps.test.ts instead.
   ['components/WorkflowEditor/EditorParts.tsx', 'text={name} />'],
+  // (8.00.00: the flow canvas's arrow and loop rows, their native titles gone)
+  ['components/WorkflowEditor/ArrowSettings.tsx', 'text={target}>'],
+  ['components/WorkflowEditor/LoopSettings.tsx', 'text={node.data.title} />'],
 ]
 
 describe.each(SITES)('%s %s', (file, child) => {
   // Wave 4 (WCAG 1.4.4 / 1.4.10): a name may now WRAP instead (no cut at all, cardTextWraps.test.ts);
-  // a one-line or clamped cut must still carry its full text: a TruncatedText, or a `title` still waiting.
-  it('wraps, or truncates with the full text in a TruncatedText (or a waiting `title`)', () => {
+  // a one-line or clamped cut must still carry its full text: a TruncatedText.
+  it('wraps, or truncates with the full text in a TruncatedText', () => {
     const line = lineOf(file, child)
     const cut = /\btruncate\b|\bline-clamp-\d\b/.test(line)
-    expect(cut ? /<TruncatedText\b|\btitle=/.test(line) : line.includes('break-words')).toBe(true)
+    expect(cut ? /<TruncatedText\b/.test(line) : line.includes('break-words')).toBe(true)
   })
 })
 
