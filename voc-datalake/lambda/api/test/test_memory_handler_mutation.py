@@ -105,13 +105,13 @@ def world(monkeypatch, lambda_context) -> World:
     resource.Table.return_value = aggregates
     flags = MagicMock(name='user_flags')
     flags.is_memory_reviewer.side_effect = lambda _t, sub: sub == 'sub-rev'
-    scope = MagicMock(name='scope_for_caller', return_value=UNRESTRICTED)
+    scope = MagicMock(name='scope_in', return_value=UNRESTRICTED)
     s3, sqs = MagicMock(name='s3'), MagicMock(name='sqs')
     monkeypatch.setattr(memory_handler, 'store', fake)
     monkeypatch.setattr(memory_handler, 'AGGREGATES_TABLE', 'aggs')
     monkeypatch.setattr(memory_handler, 'get_dynamodb_resource', lambda: resource)
     monkeypatch.setattr(memory_handler, 'user_flags', flags)
-    monkeypatch.setattr(memory_handler, 'scope_for_caller', scope)
+    monkeypatch.setattr(memory_handler, 'scope_in', scope)
     monkeypatch.setattr(memory_handler, '_now', lambda: NOW)
     monkeypatch.setattr(memory_handler, 'RAW_DATA_BUCKET', 'raw-bucket')
     monkeypatch.setattr(memory_handler, 'MEMORY_QUEUE_URL', 'https://sqs.example/q')
@@ -137,10 +137,9 @@ class TestTablesAndScope:
 
     def test_the_category_scope_is_resolved_for_the_caller_against_aggregates(self, world):
         world.call('GET', '/memory', claims=USER)
-        # Without a workspace, against the deployment's categories (`workspace=None`).
-        [((caller, aggregates), workspace)] = [(c.args, c.kwargs['workspace'])
-                                               for c in world.scope.call_args_list]
-        assert (caller.subject, aggregates, workspace) == ('sub-user', world.aggregates, None)
+        # Without a workspace, against the deployment's categories (no membership: `context` None).
+        [(caller, aggregates, context)] = [c.args for c in world.scope.call_args_list]
+        assert (caller.subject, aggregates, context) == ('sub-user', world.aggregates, None)
 
     def test_the_real_clock_is_utc_now(self):
         before = datetime.now(UTC)

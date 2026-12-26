@@ -45,7 +45,7 @@ from shared import category_access
 from shared.api import api_handler, create_api_resolver
 from shared.app_feedback_tag import RESERVED_MESSAGE, refuses_tag_edit
 from shared.category_access import CategoryScope
-from shared.category_gate import scope_for_caller
+from shared.category_gate import scope_in
 from shared.category_override import public_override
 from shared.data_version import bump_data_version
 from shared.delete_audit import actor_from_event
@@ -79,9 +79,9 @@ from shared.tables import get_aggregates_table, get_feedback_table
 from shared.timestamps import now_iso
 
 # The workspace roles that may edit a review (docs/multi-workspace.md, "Roles": an edit is a write).
-from shared.workspace import can_edit
+from shared.workspace import WorkspaceContext, can_edit
 from shared.workspace_request import RequestWorkspace
-from shared.ws_repo import WorkspaceScope, scope_of
+from shared.ws_repo import WorkspaceScope, optional_scope
 
 FEEDBACK_NOT_FOUND = 'Feedback not found'
 
@@ -90,17 +90,19 @@ app = create_api_resolver()
 _workspace = RequestWorkspace()
 
 
-def _edit_scope(event: dict) -> WorkspaceScope | None:
-    """The workspace this edit acts in (None: deployment-wide), resolved first in each route, before the body is
+def _edit_scope(event: dict) -> WorkspaceContext | None:
+    """The membership this edit acts in (None: deployment-wide), resolved first in each route, before the body is
     validated or anything is read, so a non-member always gets the one 404; 403 for a workspace viewer. The role is
-    read from the table (``fresh``), never the 30 s cache: an editor demoted or removed a moment ago cannot edit."""
+    read from the table (``fresh``), never the 30 s cache: an editor demoted or removed a moment ago cannot edit.
+    The routes key their reads with its scope and judge the review's visibility with its role (shared/category_gate.py
+    ``scope_in``: the workspace's admin, never the deployment's ``admins`` group, sees every category there)."""
     context = _workspace.context(event, fresh=True)
     if context is None:
         return None
     # The workspace roles that write (docs/multi-workspace.md, "Roles": an edit is a write).
     if not can_edit(context):
         raise AuthorizationError('Editing feedback needs the editor or admin role in this workspace')
-    return scope_of(context)
+    return context
 
 
 def _tables() -> tuple[Any, Any]:
@@ -164,7 +166,8 @@ def _update_kwargs(
 def set_feedback_category(feedback_id: str):
     """Correct one review's category: ``{category, subcategory?}``."""
     event = app.current_event.raw_event
-    workspace = _edit_scope(event)
+    context = _edit_scope(event)
+    workspace = optional_scope(context)
     caller = caller_from_event(event)
     body = json_body_value(app)
     if not isinstance(body, dict):
@@ -173,7 +176,7 @@ def set_feedback_category(feedback_id: str):
     subcategory = category_label(body.get('subcategory'), 'subcategory', required=False)
     feedback_table, aggregates_table = _tables()
 
-    scope = scope_for_caller(caller, aggregates_table, workspace=workspace)
+    scope = scope_in(caller, aggregates_table, context)
     item = _current_item(feedback_table, feedback_id, workspace)
     _require_visible(scope, item, category)
     validate_target(categories_config(aggregates_table, workspace=workspace), category, subcategory)
@@ -210,12 +213,13 @@ def set_feedback_dimensions(feedback_id: str):
     its dimensions or tags changed since they were read.
     """
     event = app.current_event.raw_event
-    workspace = _edit_scope(event)
+    context = _edit_scope(event)
+    workspace = optional_scope(context)
     caller = caller_from_event(event)
     edits, tags = _dimensions_body(json_body_value(app))
     feedback_table, aggregates_table = _tables()
 
-    scope = scope_for_caller(caller, aggregates_table, workspace=workspace)
+    scope = scope_in(caller, aggregates_table, context)
     item = _current_item(feedback_table, feedback_id, workspace)
     if not category_access.admits_item(scope, item):
         raise NotFoundError(FEEDBACK_NOT_FOUND)

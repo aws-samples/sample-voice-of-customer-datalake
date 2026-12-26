@@ -405,3 +405,35 @@ class TestTheAccessCheckReadsTheWorkspacesConfig:
 
         assert self._texts(world, api_gateway_event, lambda_context, WS_A) == ['workspace A four', 'workspace A one']
         assert self._texts(world, api_gateway_event, lambda_context, None) == []
+
+
+class TestTheCategoryScopeIsTheWorkspaces:
+    """W7e (tenet 6): inside a workspace the category scope is its own row and the caller's role there; the
+    deployment's ``admins`` group (MEMBER_A is in it) grants nothing, the workspace's admin role sees everything."""
+
+    @staticmethod
+    def _texts(world, api_gateway_event, lambda_context, ws: str | None) -> list[str]:
+        response, body = world.get(api_gateway_event, lambda_context, '/feedback', claims=MEMBER_A, ws=ws)
+        assert response['statusCode'] == 200, body
+        return sorted(item['original_text'] for item in body['items'])
+
+    @pytest.fixture(autouse=True)
+    def _restricted_in_a(self, world):
+        from shared.category_access import access_key
+        from shared.ws_repo import WorkspaceScope
+
+        world.aggregates.put_item(Item={**access_key(MEMBER_A['sub'], workspace=WorkspaceScope(WS_A)),
+                                        'categories': ['billing']})
+        world.workspaces.put_item(Item={'pk': f'WS#{WS_B}', 'sk': f"MEMBER#{MEMBER_A['sub']}", 'role': 'viewer'})
+
+    def test_the_deployments_admins_group_is_held_to_the_workspaces_row(self, world, api_gateway_event,
+                                                                        lambda_context):
+        assert self._texts(world, api_gateway_event, lambda_context, WS_A) == ['workspace A four']
+        assert self._texts(world, api_gateway_event, lambda_context, WS_B) == ['workspace B one', 'workspace B only']
+        assert self._texts(world, api_gateway_event, lambda_context, None) == [
+            'deployment one', 'deployment three', 'deployment two']
+
+    def test_the_workspaces_admin_sees_every_category_there(self, world, api_gateway_event, lambda_context):
+        world.workspaces.put_item(Item={'pk': f'WS#{WS_A}', 'sk': f"MEMBER#{MEMBER_A['sub']}", 'role': 'admin'})
+
+        assert self._texts(world, api_gateway_event, lambda_context, WS_A) == ['workspace A four', 'workspace A one']

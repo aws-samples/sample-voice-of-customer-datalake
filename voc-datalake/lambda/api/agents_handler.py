@@ -153,7 +153,7 @@ from shared.agents_store import require_agents_table as _agents_table
 from shared.api import api_handler, create_api_resolver, validate_int
 from shared.aws import get_dynamodb_resource
 from shared.category_access import UNRESTRICTED, CategoryScope
-from shared.category_gate import read_categories_config, scope_for_caller
+from shared.category_gate import read_categories_config, scope_in
 from shared.engineering_agent_runs import start_client as _start_client
 from shared.engineering_agents import engineering_agents_on
 from shared.engineering_agents import require_engineering_on as _engineering_on
@@ -348,7 +348,7 @@ def _viewer_scope(caller: Caller, context: WorkspaceContext | None = None) -> Ca
     themselves sees every agent."""
     if context is not None and _admin(caller, context):
         return UNRESTRICTED
-    return scope_for_caller(caller, _aggregates_table(), workspace=_scope(context))
+    return scope_in(caller, _aggregates_table(), context)
 
 
 # --------------------------------------------------------------------------

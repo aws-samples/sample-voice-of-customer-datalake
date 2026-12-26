@@ -1009,7 +1009,7 @@ class TestCategories:
         table.get_item.return_value = {'Item': {'updated_at': 'then', 'categories': [
             {'name': 'delivery', 'owners': [self.OWNER]}, {'name': 'billing', 'owners': [self.OWNER]}]}}
         scope = CategoryScope(all=False, categories=frozenset({'billing'}))
-        with patch.object(settings_handler, 'scope_for_caller', return_value=scope) as scope_for_caller:
+        with patch.object(settings_handler, 'scope_in', return_value=scope) as scope_for_caller:
             _, payload = route('GET', '/settings/categories', claims=USER)
         assert payload == {'categories': [{'name': 'billing', 'owners': [{'username': 'olga'}]}], 'updated_at': 'then'}
         assert scope_for_caller.call_args.args[1] is table
@@ -1018,7 +1018,7 @@ class TestCategories:
     def test_the_admin_view_is_verbatim_and_never_consults_the_scope(self, route, table):
         stored = [{'name': 'delivery', 'owners': [self.OWNER], 'junk': 1}]
         table.get_item.return_value = {'Item': {'updated_at': 'then', 'categories': stored}}
-        with patch.object(settings_handler, 'scope_for_caller') as scope_for_caller:
+        with patch.object(settings_handler, 'scope_in') as scope_for_caller:
             _, payload = route('GET', '/settings/categories')
         assert payload == {'categories': stored, 'updated_at': 'then'}
         scope_for_caller.assert_not_called()
@@ -1027,7 +1027,7 @@ class TestCategories:
         table.get_item.return_value = {'Item': {'categories': [{'name': 'delivery', 'owners': [self.OWNER]}]}}
         claims = {'sub': 'mcp:tok_1', 'acting_sub': 'user-sub', 'cognito:groups': 'admins'}
         scope = CategoryScope(all=True, categories=frozenset())
-        with patch.object(settings_handler, 'scope_for_caller', return_value=scope), \
+        with patch.object(settings_handler, 'scope_in', return_value=scope), \
                 patch.object(settings_handler, 'caller_from_event',
                              return_value=SimpleNamespace(is_admin=True, delegated=True, subject='user-sub')):
             _, payload = route('GET', '/settings/categories', claims=claims)

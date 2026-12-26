@@ -14,8 +14,10 @@ Model:
   deployment's row.
 - **No row means every category.** Deploying this module therefore hides
   nothing from anyone until an admin restricts a user.
-- The deployment's admins (its ``admins`` group, acting as themselves) always see every category, in every
-  workspace too. A workspace's own admin role grants nothing here: its admins set access, and can be restricted.
+- Who sees every category depends on where the request acts (``sees_every_category``): deployment-wide, the
+  deployment's admins (its ``admins`` group, acting as themselves); inside a workspace, that workspace's admins (its
+  ``admin`` role: a member admin, or a platform admin who entered), and the deployment's ``admins`` group grants
+  nothing there (TENETS.md tenet 6: a workspace is administered as if it were its own service).
 - A category's product owners (``owners[].sub`` in the categories config) see
   that category even when their row does not list it.
 - A restricted caller sees an item only when its category is in scope. An item
@@ -197,12 +199,27 @@ def stored_categories(access_row: Mapping[str, Any] | None) -> list[str] | None:
     return [name for name in raw if isinstance(name, str) and name]
 
 
-def needs_categories_config(caller: Caller, access_row: Mapping[str, Any] | None) -> bool:
+def sees_every_category(caller: Caller, *, workspace_admin: bool | None = None) -> bool:
+    """Whether ``caller`` sees every category and source whatever their access row says.
+
+    ``workspace_admin`` None: the request names no workspace, and the deployment's ``admins`` group acting as
+    themselves decides (``caller.is_admin``). A bool: the request acts inside a workspace, and only that workspace's
+    admin role decides (the caller's resolved role there, shared/workspace.py ``is_workspace_admin``); the
+    deployment's ``admins`` group grants nothing inside a workspace. A delegated caller (an MCP credential, an agent,
+    a plan step) never does: it acts as its person's access row.
+    """
+    if caller.delegated:
+        return False
+    return caller.is_admin if workspace_admin is None else workspace_admin
+
+
+def needs_categories_config(caller: Caller, access_row: Mapping[str, Any] | None, *,
+                            workspace_admin: bool | None = None) -> bool:
     """True when ``resolve_scope`` will consult the categories config (owner grants).
 
     Lets the gate skip that read for admins, unrestricted rows and no-row callers.
     """
-    if (caller.is_admin and not caller.delegated) or not caller.subject:
+    if sees_every_category(caller, workspace_admin=workspace_admin) or not caller.subject:
         return False
     names = stored_categories(access_row)
     return names is not None and WILDCARD not in names
@@ -221,9 +238,10 @@ def stored_sources(access_row: Mapping[str, Any] | None) -> list[str] | None:
     return [name for name in raw if isinstance(name, str) and name]
 
 
-def needs_restricted_sources(caller: Caller, access_row: Mapping[str, Any] | None) -> bool:
+def needs_restricted_sources(caller: Caller, access_row: Mapping[str, Any] | None, *,
+                             workspace_admin: bool | None = None) -> bool:
     """True when ``resolve_scope`` will consult the restricted source ids (no explicit grant)."""
-    if (caller.is_admin and not caller.delegated) or not caller.subject:
+    if sees_every_category(caller, workspace_admin=workspace_admin) or not caller.subject:
         return False
     return stored_sources(access_row) is None
 
@@ -244,6 +262,8 @@ def resolve_scope(
     access_row: Mapping[str, Any] | None,
     categories_config: Iterable[Any],
     restricted_sources: Iterable[str] = (),
+    *,
+    workspace_admin: bool | None = None,
 ) -> CategoryScope:
     """The scope ``caller`` sees, from their access row, the categories config and the
     ids of the restricted sources.
@@ -252,9 +272,10 @@ def resolve_scope(
     plus the ones the caller owns; a malformed ``categories`` fails closed (owned
     only). Source rule: ``sources: ['*']`` = every source incl. restricted ones; a
     list = exactly those; no ``sources`` field (or no row) = every source that is
-    not restricted. Admins (not delegated) see everything.
+    not restricted. An admin of where the request acts sees everything (``sees_every_category``:
+    ``workspace_admin`` None deployment-wide, the workspace's admin role inside one).
     """
-    if caller.is_admin and not caller.delegated:
+    if sees_every_category(caller, workspace_admin=workspace_admin):
         return UNRESTRICTED
     if not caller.subject:
         return NOTHING

@@ -47,7 +47,7 @@ from shared import category_access, radar_exa_routes
 from shared.api import api_handler, create_api_resolver, get_raw_categories_config, validate_int
 from shared.aws import get_dynamodb_resource, invoke_lambda_async
 from shared.category_access import CategoryScope
-from shared.category_gate import scope_for_caller
+from shared.category_gate import scope_in
 from shared.data_version import VersionRead, bump_radar_version
 from shared.exceptions import ConfigurationError, ConflictError, NotFoundError, ServiceError, ValidationError
 from shared.logging import logger, tracer
@@ -152,9 +152,9 @@ def _scope() -> CategoryScope:
     """The caller's scope, resolved once per request (the resolver context is cleared after each one)."""
     scope = app.context.get('category_scope')
     if not isinstance(scope, CategoryScope):
-        caller, workspace = caller_from_event(app.current_event.raw_event), _workspace()
-        # Inside a workspace, its categories and restricted sources (shared/category_gate.py).
-        scope = scope_for_caller(caller, _aggregates(), workspace=workspace)
+        # Inside a workspace, its categories and restricted sources, where its admin role (never the deployment's
+        # `admins` group) sees everything (shared/category_gate.py ``scope_in``).
+        scope = scope_in(caller_from_event(app.current_event.raw_event), _aggregates(), route_workspace(app))
         app.append_context(category_scope=scope)
     return scope
 

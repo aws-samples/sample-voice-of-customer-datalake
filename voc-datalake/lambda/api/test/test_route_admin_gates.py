@@ -938,7 +938,7 @@ WORKSPACE_SCOPED: dict[str, frozenset[str]] = {
 }
 #: How each module resolves the workspace before a route reads: a middleware (module-wide: its name and the call
 #: its first statement makes, afresh for each request) or a per-route call.
-WORKSPACE_FIRST_MIDDLEWARE = {'metrics_handler.py': ('_workspace_first', '_request_scope')}
+WORKSPACE_FIRST_MIDDLEWARE = {'metrics_handler.py': ('_workspace_first', '_request_context')}
 WORKSPACE_FIRST_CALL = {'feedback_edit_handler.py': '_edit_scope', 'feedback_form_handler.py': '_request_scope'}
 #: The public routes (no signed-in caller) of a two-path module (docs/multi-workspace.md, "Public and non-user entry
 #: points"): each takes its workspace from a stored lookup row through the module's lookup call (an unconditional

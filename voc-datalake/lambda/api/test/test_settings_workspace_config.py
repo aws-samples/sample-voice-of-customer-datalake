@@ -132,11 +132,11 @@ def test_the_resolved_problems_are_judged_against_the_workspaces_categories(worl
     import settings_handler
     from shared.category_access import UNRESTRICTED
 
-    with patch.object(settings_handler, 'scope_for_caller', return_value=UNRESTRICTED) as scope_for_caller:
+    with patch.object(settings_handler, 'scope_in', return_value=UNRESTRICTED) as scope_in:
         status, _ = world.call('GET', '/settings/resolved-problems', ws=WS_A, caller=VIC)
 
     assert status == 200
-    assert scope_for_caller.call_args.kwargs['workspace'].ws == WS_A
+    assert scope_in.call_args.args[2].ws == WS_A
 
 
 class TestWrites:

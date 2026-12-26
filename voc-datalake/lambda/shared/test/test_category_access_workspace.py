@@ -33,7 +33,7 @@ def _restrict(table, categories, *, workspace=None):
 
 
 def _scope(table, workspace):
-    return category_gate.scope_for_caller(Caller(subject=SUB), table, workspace=workspace)
+    return category_gate.scope_for_caller(Caller(subject=SUB), table, workspace=workspace, workspace_admin=False)
 
 
 def test_a_workspaces_row_is_its_own_partition():
@@ -56,3 +56,56 @@ def test_a_workspaces_row_applies_there_and_never_in_another(table):
     assert (in_a.categories_all, in_a.categories) == (False, frozenset({'delivery'}))
     assert _scope(table, B) == ca.UNRESTRICTED
     assert _scope(table, None) == ca.UNRESTRICTED  # nor on the deployment's rows
+
+
+def _context(workspace, role):
+    """A membership a request resolved: ``role`` in ``workspace``, the member's own (no platform-admin entry)."""
+    from shared.workspace import WorkspaceContext
+
+    return WorkspaceContext(ws=workspace.ws, role=role, name='Team', slug='team', platform_admin=False, sub=SUB,
+                            member_role=role)
+
+
+def test_the_deployments_admins_group_grants_nothing_inside_a_workspace(table):
+    """W7e (tenet 6): a deployment ``admins`` member whom A's admins restrict sees only A's grant inside A, while
+    deployment-wide (no workspace) the group still sees every category, and B (no row) restricts nothing."""
+    _restrict(table, ['delivery'], workspace=A)
+    admin = Caller(subject=SUB, is_admin=True)
+    in_a = category_gate.scope_in(admin, table, _context(A, 'viewer'))
+    assert (in_a.categories_all, in_a.categories) == (False, frozenset({'delivery'}))
+    assert category_gate.scope_in(admin, table, _context(B, 'viewer')) == ca.UNRESTRICTED
+    assert category_gate.scope_in(admin, table, None) == ca.UNRESTRICTED
+
+
+def test_a_workspaces_admin_sees_every_category_there_and_only_there(table):
+    """The workspace's admin role decides inside it: A's admin sees everything in A whatever A's row says, without
+    reading it; the same person is held to B's row as B's editor, and to the deployment's row outside a workspace."""
+    _restrict(table, ['delivery'], workspace=A)
+    _restrict(table, ['billing'], workspace=B)
+    _restrict(table, ['returns'])
+    person = Caller(subject=SUB)
+    assert category_gate.scope_in(person, table, _context(A, 'admin')) == ca.UNRESTRICTED
+    in_b = category_gate.scope_in(person, table, _context(B, 'editor'))
+    assert (in_b.categories_all, in_b.categories) == (False, frozenset({'billing'}))
+    deployment = category_gate.scope_in(person, table, None)
+    assert (deployment.categories_all, deployment.categories) == (False, frozenset({'returns'}))
+
+
+def test_a_delegated_caller_acts_as_its_persons_row_even_for_a_workspace_admin(table):
+    """An MCP credential, an agent or a plan step never sees everything: it reads its person's row in the workspace."""
+    _restrict(table, ['delivery'], workspace=A)
+    delegated = Caller(subject=SUB, is_admin=True, delegated=True)
+    in_a = category_gate.scope_in(delegated, table, _context(A, 'admin'))
+    assert (in_a.categories_all, in_a.categories) == (False, frozenset({'delivery'}))
+
+
+def test_a_worker_names_the_role_it_read(table):
+    """``scope_for_caller`` (a worker's: the brief) takes the role as read; outside a workspace it is ignored."""
+    _restrict(table, ['delivery'], workspace=A)
+    _restrict(table, ['returns'])
+    person = Caller(subject=SUB)
+    assert category_gate.scope_for_caller(person, table, workspace=A, workspace_admin=True) == ca.UNRESTRICTED
+    assert category_gate.scope_for_caller(person, table, workspace=A, workspace_admin=False).categories == \
+        frozenset({'delivery'})
+    assert category_gate.scope_for_caller(person, table, workspace=None, workspace_admin=True).categories == \
+        frozenset({'returns'})

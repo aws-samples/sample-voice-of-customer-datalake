@@ -26,21 +26,20 @@ from aws_lambda_powertools.event_handler.api_gateway import Router
 from shared import category_gate, persona_grounding
 from shared.delete_audit import actor_from_event
 from shared.logging import tracer
-from shared.project_request_scope import held_scope
+from shared.project_request_scope import ProjectScope, held_scope
 from shared.request_body import json_object_body
 from shared.tables import configured_table, get_aggregates_table, get_feedback_table, get_projects_table
-from shared.ws_repo import WorkspaceScope
 
 app = Router()
 
 
-def _reader(workspace: WorkspaceScope | None) -> persona_grounding.Reader:
-    """The tables, and the caller's category scope in ``workspace`` (a restricted caller's access row is read once a
-    request)."""
+def _reader(scope: ProjectScope) -> persona_grounding.Reader:
+    """The tables, and the caller's category scope in the request's ``scope`` (a restricted caller's access row is
+    read once a request; inside a workspace its admin role, never the deployment's ``admins``, sees everything)."""
     return persona_grounding.Reader(
         projects_table=configured_table(get_projects_table(), 'Projects'),
         feedback_table=configured_table(get_feedback_table(), 'Feedback'),
-        scope=category_gate.scope_for_event(app.current_event.raw_event, get_aggregates_table(), workspace=workspace),
+        scope=category_gate.scope_for_event(app.current_event.raw_event, get_aggregates_table(), context=scope.context),
     )
 
 
@@ -48,22 +47,25 @@ def _reader(workspace: WorkspaceScope | None) -> persona_grounding.Reader:
 @tracer.capture_method
 def persona_evidence_pack(project_id: str) -> dict[str, Any]:
     persona_ids, question, limit = persona_grounding.validated_pack_request(json_object_body(app))
-    workspace = held_scope(app.context).workspace
-    return persona_grounding.evidence_pack(_reader(workspace), project_id, persona_ids, question, limit,
+    scope = held_scope(app.context)
+    workspace = scope.workspace
+    return persona_grounding.evidence_pack(_reader(scope), project_id, persona_ids, question, limit,
                                            workspace=workspace)
 
 
 @app.get("/projects/<project_id>/personas/<persona_id>/evidence-freshness")
 @tracer.capture_method
 def persona_evidence_freshness(project_id: str, persona_id: str) -> dict[str, Any]:
-    workspace = held_scope(app.context).workspace
-    return persona_grounding.evidence_freshness(_reader(workspace), project_id, persona_id, workspace=workspace)
+    scope = held_scope(app.context)
+    workspace = scope.workspace
+    return persona_grounding.evidence_freshness(_reader(scope), project_id, persona_id, workspace=workspace)
 
 
 @app.post("/projects/<project_id>/personas/<persona_id>/evidence/refresh")
 @tracer.capture_method
 def refresh_persona_evidence(project_id: str, persona_id: str) -> dict[str, Any]:
     actor = actor_from_event(app.current_event.raw_event)
-    workspace = held_scope(app.context).workspace
-    return {'success': True, **persona_grounding.refresh_evidence(_reader(workspace), project_id, persona_id, actor,
+    scope = held_scope(app.context)
+    workspace = scope.workspace
+    return {'success': True, **persona_grounding.refresh_evidence(_reader(scope), project_id, persona_id, actor,
                                                                   workspace=workspace)}

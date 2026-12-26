@@ -88,7 +88,7 @@ from shared.caller_claims import first_claim
 from shared.categories_key import CATEGORIES_SETTINGS_KEY
 from shared.category_access import CategoryScope
 from shared.category_config import validate_categories
-from shared.category_gate import CATEGORIES_KIND, scope_for_caller
+from shared.category_gate import CATEGORIES_KIND, scope_in
 from shared.data_version import bump_config_version
 from shared.delete_audit import actor_from_event, record_delete
 from shared.design_references import DESIGN_CAPTURE_ACTION
@@ -844,7 +844,7 @@ def get_resolved_problems():
     except Exception as e:
         logger.exception("Failed to get resolved problems")
         raise ServiceError(FAILED_RESOLVED_READ) from e
-    return {'resolved': _resolved_in_scope(resolved, optional_scope(context))}
+    return {'resolved': _resolved_in_scope(resolved, context)}
 
 
 def _resolved_key(context: WorkspaceContext | None) -> dict[str, str]:
@@ -854,14 +854,13 @@ def _resolved_key(context: WorkspaceContext | None) -> dict[str, str]:
     return settings_key(context.ws, RESOLVED_PROBLEMS_KIND)
 
 
-def _resolved_in_scope(resolved: dict, workspace: WorkspaceScope | None = None) -> dict:
+def _resolved_in_scope(resolved: dict, context: WorkspaceContext | None = None) -> dict:
     """Only the problems whose category the caller may see: a key is ``category:subcategory:problem``,
     so a hidden category's key would name it (owner rule 2026-10-21). Judged against the categories of the
-    request's workspace (``workspace``; the deployment's without one), whose problems these are."""
+    request's workspace (``context``; the deployment's without one), whose problems these are, where only its admin
+    role (never the deployment's ``admins`` group) sees every category (shared/category_gate.py ``scope_in``)."""
     caller = caller_from_event(app.current_event.raw_event)
-    if caller.is_admin and not caller.delegated:
-        return resolved
-    scope = scope_for_caller(caller, aggregates_table, workspace=workspace)
+    scope = scope_in(caller, aggregates_table, context)
     if scope.categories_all:
         return resolved
     return {key: entry for key, entry in resolved.items()
@@ -1201,7 +1200,7 @@ def get_categories_config():
         return {'categories': [], 'updated_at': None}
     categories = item.get('categories', [])
     if not _sees_full_config(event, context):
-        access = scope_for_caller(caller, aggregates_table, workspace=scope)
+        access = scope_in(caller, aggregates_table, context)
         categories = _redacted_categories(categories, access)
     return {'categories': categories, 'updated_at': item.get('updated_at')}
 
@@ -1645,7 +1644,7 @@ def _hidden_category_names(table: Any, scope: ProjectScope) -> HiddenNames | Non
     if _sees_full_config(event, scope.context):
         return None
     caller = caller_from_event(event)
-    return hidden_names_for(scope_for_caller(caller, table, workspace=scope.workspace), table,
+    return hidden_names_for(scope_in(caller, table, scope.context), table,
                             workspace=scope.workspace)
 
 

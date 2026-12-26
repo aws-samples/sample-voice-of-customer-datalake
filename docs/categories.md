@@ -73,7 +73,12 @@ the workspace's Members page; the deployment's row never applies there
 ([multi-workspace.md → Category access per workspace](multi-workspace.md#category-access-per-workspace)).
 
 - **No row = all categories.**
-- **Admins** (`admins` group) always see everything.
+- **Admins see everything** where they administer: outside a workspace the deployment's admins (`admins` group,
+  acting as themselves); inside a workspace that workspace's admins (its `admin` role: a member admin, or a platform
+  admin who entered), whatever their row there says. The `admins` group grants nothing inside a workspace: a
+  deployment admin who is a viewer or editor there is held to the workspace's row (8.00.00, tenet 6;
+  `shared/category_access.py` `sees_every_category`, the gate's `scope_in`). A delegated caller (an MCP credential,
+  an agent, a plan step) never sees everything: it acts as its person's row.
 - A category's **owners** see it even when it is not in their row.
 - For a restricted user, an item whose category is outside their scope is hidden —
   including `other` and legacy/unknown categories.

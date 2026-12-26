@@ -110,9 +110,10 @@ from shared.scoped_query import SortRange, query_partition
 from shared.time_budget import ROW_CAP_PARTIAL_REASON, WalkBudget, budgeted_days
 from shared.urgent_pages import URGENCY_KEY_FIELDS, UrgentPage, read_urgent_page
 from shared.usefulness import USEFULNESS_FIELD
+from shared.workspace import WorkspaceContext
 from shared.workspace_config import get_config_item
 from shared.workspace_request import RequestWorkspace
-from shared.ws_repo import WorkspaceScope, ws_table
+from shared.ws_repo import WorkspaceScope, optional_scope, ws_table
 
 if TYPE_CHECKING:
     from mypy_boto3_dynamodb.service_resource import Table
@@ -228,12 +229,12 @@ app = create_api_resolver()
 
 # The workspace a request acts in (shared/workspace_request.py): its warm container's memberships (30 s).
 _workspace = RequestWorkspace()
-WORKSPACE_CONTEXT_KEY = 'workspace_scope'
+WORKSPACE_CONTEXT_KEY = 'workspace_context'
 WORKSPACE_NOT_RESOLVED = 'Could not read the data. Please retry.'
 
 
-def _ws_scope() -> WorkspaceScope | None:
-    """The workspace THIS request acts in (None: deployment-wide), resolved once per request.
+def _ws_context() -> WorkspaceContext | None:
+    """The membership THIS request acts in (None: deployment-wide), resolved once per request.
 
     Set only by `_workspace_first`, which resolves it afresh at the start of every request (overwriting whatever
     the context holds), so a caller who is no member is refused before anything is read, and a value left on the
@@ -248,21 +249,26 @@ def _ws_scope() -> WorkspaceScope | None:
     return app.context[WORKSPACE_CONTEXT_KEY]
 
 
+def _ws_scope() -> WorkspaceScope | None:
+    """The workspace THIS request acts in (None: deployment-wide): `_ws_context`'s scope."""
+    return optional_scope(_ws_context())
+
+
 class WorkspaceNotResolved(ServiceError):
     """A programming error: a data read outside `_workspace_first` (answered as a fixed 500, logged)."""
 
 
-def _request_scope() -> WorkspaceScope | None:
-    """The current event's workspace (shared/workspace_request.py), None when there is no event."""
+def _request_context() -> WorkspaceContext | None:
+    """The current event's resolved membership (shared/workspace_request.py), None when there is no event."""
     event = getattr(app, 'current_event', None)
     raw = getattr(event, 'raw_event', None) if event is not None else None
-    return _workspace.scope(raw) if isinstance(raw, dict) else None
+    return _workspace.context(raw) if isinstance(raw, dict) else None
 
 
 def _workspace_first(resolver: Any, next_middleware: Any) -> Any:
     """Resolver middleware: the request's workspace is resolved (or refused) before its route reads anything, and
     kept on the context for the request (never a value an earlier call left there)."""
-    resolver.append_context(**{WORKSPACE_CONTEXT_KEY: _request_scope()})
+    resolver.append_context(**{WORKSPACE_CONTEXT_KEY: _request_context()})
     return next_middleware(resolver)
 
 
@@ -476,8 +482,9 @@ def _caller_scope() -> CategoryScope:
     """
     scope = app.context.get('category_scope')
     if not isinstance(scope, CategoryScope):
-        # Against the request's workspace's categories and restricted sources (the deployment's without one).
-        scope = scope_for_event(app.current_event.raw_event, aggregates_table, workspace=_ws_scope())
+        # Against the request's workspace's categories and restricted sources (the deployment's without one), where
+        # its admin role, never the deployment's `admins` group, sees everything.
+        scope = scope_for_event(app.current_event.raw_event, aggregates_table, context=_ws_context())
         app.append_context(category_scope=scope)
     return scope
 

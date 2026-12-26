@@ -95,15 +95,21 @@ def _forms() -> Any:
     return configured_table(get_aggregates_table(), 'Aggregates')
 
 
+def _held() -> project_request_scope.ProjectScope:
+    """The request's scope, as the projects API's middleware resolved it."""
+    return project_request_scope.held_scope(app.context)
+
+
 def _workspace() -> WorkspaceScope | None:
-    """The request's workspace, as the projects API's middleware resolved it (None: the deployment's)."""
-    return project_request_scope.held_scope(app.context).workspace
+    """The request's workspace (None: the deployment's)."""
+    return _held().workspace
 
 
 def _scope() -> category_access.CategoryScope:
     """The caller's category and source access against the request's workspace's categories and restricted sources
-    (a restricted caller's row read once a request)."""
-    return category_gate.scope_for_event(app.current_event.raw_event, _forms(), workspace=_workspace())
+    (a restricted caller's row read once a request; inside a workspace its admin role, never the deployment's
+    ``admins``, sees everything)."""
+    return category_gate.scope_for_event(app.current_event.raw_event, _forms(), context=_held().context)
 
 
 def _actor() -> dict[str, str]:

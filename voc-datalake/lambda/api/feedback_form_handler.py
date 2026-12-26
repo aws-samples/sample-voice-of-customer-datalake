@@ -247,6 +247,13 @@ def _resolved_context() -> WorkspaceContext | None:
     return app.context[_CONTEXT_KEY]
 
 
+def _caller_access() -> category_access.CategoryScope:
+    """The caller's category and source access in the membership ``_request_scope`` resolved for THIS request
+    (shared/category_gate.py ``scope_for_event``: inside a workspace its own row, categories and restricted sources,
+    and its admin role, never the deployment's ``admins``, sees everything). A failed read is a 500."""
+    return scope_for_event(app.current_event.raw_event, aggregates_table, context=_resolved_context())
+
+
 # ============================================
 # Form Configuration Schema & Defaults
 # ============================================
@@ -1033,7 +1040,7 @@ def _stats_for_forms(items: list[dict], scope: WorkspaceScope | None = None) -> 
     """
     if not feedback_table:
         raise ConfigurationError('Feedback table not configured')
-    access = scope_for_event(app.current_event.raw_event, aggregates_table, workspace=scope)
+    access = _caller_access()
     form_ids_by_pk: dict[str, list[str]] = {}
     definitions: dict[str, dict[str, Any]] = {}
     for item in items:
@@ -2237,7 +2244,7 @@ def get_form_submissions(form_id: str):
     source_channel = f'form_{form_id}'
     source_pk = _form_source_pk(form, workspace)
     # Read before the try: a failed access read is its own 500, not "no submissions".
-    scope = scope_for_event(app.current_event.raw_event, aggregates_table, workspace=workspace)
+    scope = _caller_access()
 
     try:
         items = []
@@ -2324,7 +2331,7 @@ def get_form_stats(form_id: str):
 
     source_channel = f'form_{form_id}'
     source_pk = _form_source_pk(form, workspace)
-    scope = scope_for_event(app.current_event.raw_event, aggregates_table, workspace=workspace)
+    scope = _caller_access()
 
     try:
         ratings = _RatingTally(_definition(form))
@@ -2721,7 +2728,7 @@ def _read_view_rows(form: Mapping[str, Any], form_id: str, workspace: WorkspaceS
     """``(real rows, test rows)`` of the form (each read only when asked for): only what the caller's category access
     and source access admit, against the workspace's configuration in a workspace (``scope_for_event``: a failed read
     of either is a 500, never "everything")."""
-    access = scope_for_event(app.current_event.raw_event, aggregates_table, workspace=workspace)
+    access = _caller_access()
     with _results_read():
         reals = list(_feedback_rows(form, form_id, workspace, definition, access)) if real else []
         tests = list(_test_rows(form_id, workspace, definition)) if test and _admits_test_rows(access, form) else []
@@ -2910,7 +2917,7 @@ def _form_sides(form_ids: Sequence[str], workspace: WorkspaceScope | None, filte
     for form_id in form_ids:
         form = _load_form_for_query(form_id, 'Failed to compare forms', workspace)
         forms.append((form_id, form, _definition(form)))
-    access = scope_for_event(app.current_event.raw_event, aggregates_table, workspace=workspace)
+    access = _caller_access()
     with _results_read():
         reals = _forms_feedback_rows(forms, workspace, access)
         tests = {form_id: list(_test_rows(form_id, workspace, definition))

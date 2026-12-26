@@ -26,8 +26,9 @@ from shared.ws_repo import WorkspaceScope
 
 @pytest.fixture(autouse=True)
 def _in_a_workspace(monkeypatch):
-    """The resolved-problems routes act in a workspace (shared/request_workspace.py, stubbed here)."""
-    act_in_workspace(monkeypatch, settings_handler)
+    """The resolved-problems routes act in a workspace (shared/request_workspace.py, stubbed here) as a viewer there:
+    inside a workspace only its admin role sees every category (W7e, tenet 6)."""
+    act_in_workspace(monkeypatch, settings_handler, role='viewer')
 
 ADMIN = {'sub': 'admin-sub', 'cognito:username': 'alice', 'cognito:groups': 'admins'}
 VIEWER = {'sub': 'viewer-sub', 'cognito:username': 'vic', 'cognito:groups': 'users'}
@@ -99,6 +100,24 @@ def test_admins_and_unrestricted_users_get_the_whole_company_context(api_gateway
 def test_resolved_problems_under_a_hidden_category_are_not_listed(api_gateway_event, lambda_context):
     body = _get(api_gateway_event, lambda_context, '/settings/resolved-problems', VIEWER)
     assert list(body['resolved']) == ['technical_support:response_time:slow replies']
+
+
+@pytest.mark.usefixtures('table')
+def test_the_workspaces_admin_sees_every_resolved_problem_whatever_their_row(api_gateway_event, lambda_context,
+                                                                             monkeypatch):
+    """The same person, restricted by the workspace's row, as the workspace's admin: every problem is listed."""
+    act_in_workspace(monkeypatch, settings_handler, role='admin')
+    body = _get(api_gateway_event, lambda_context, '/settings/resolved-problems', VIEWER)
+    assert sorted(body['resolved']) == sorted(RESOLVED)
+
+
+@pytest.mark.usefixtures('table')
+def test_the_deployments_admins_are_held_to_the_workspaces_row(api_gateway_event, lambda_context, table):
+    """A deployment ``admins`` member whom the workspace restricts sees only their grant there (no shortcut)."""
+    table.put_item(Item={**access_key(ADMIN['sub'], workspace=WorkspaceScope(WS)),
+                         'categories': ['hardware_quality']})
+    body = _get(api_gateway_event, lambda_context, '/settings/resolved-problems', ADMIN)
+    assert list(body['resolved']) == ['hardware_quality:hardware_failures:pump rattles']
 
 
 @pytest.mark.usefixtures('table')

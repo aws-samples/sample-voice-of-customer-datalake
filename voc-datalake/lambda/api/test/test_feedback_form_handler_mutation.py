@@ -567,7 +567,7 @@ def _rating_headline(average: float, count: int = 1) -> dict:
 class TestTheListStatsReadEachPartitionOnce:
     @staticmethod
     def _stats(items: list[dict]) -> dict:
-        with patch.object(h, 'app'), patch.object(h, 'scope_for_event', return_value=UNRESTRICTED):
+        with patch.object(h, 'app'), patch.object(h, '_caller_access', return_value=UNRESTRICTED):
             return h._stats_for_forms(items)
 
     def test_an_unconfigured_feedback_table_is_named(self):
@@ -609,7 +609,7 @@ class TestTheListStatsReadEachPartitionOnce:
             {'source_channel': 'form_a', 'rating': 5, 'source_platform': 'feedback_form'},
             {'source_channel': 'form_a', 'rating': 1, 'source_platform': 'support_tickets'},
         ]}]
-        with patch.object(h, 'app'), patch.object(h, 'scope_for_event', return_value=NO_TICKETS):
+        with patch.object(h, 'app'), patch.object(h, '_caller_access', return_value=NO_TICKETS):
             stats = h._stats_for_forms([{'form_id': 'a', 'brand_name': 'Acme'}])
         assert stats == {'a': {'total_submissions': 1, 'avg_rating': 5.0, 'rating_count': 1,
                                'headline': _rating_headline(5.0)}}
@@ -1192,7 +1192,7 @@ class TestTheStatsRoute:
                                                                          lambda_context):
         feedback.query.side_effect = [{'Items': [{'rating': 4, 'source_platform': 'feedback_form'},
                                                  {'rating': 1, 'source_platform': 'support_tickets'}]}]
-        with patch.object(h, 'scope_for_event', return_value=NO_TICKETS):
+        with patch.object(h, '_caller_access', return_value=NO_TICKETS):
             _, payload = self._get(table, api_gateway_event, lambda_context)
         assert payload['stats'] == {'total_submissions': 1, 'avg_rating': 4.0, 'rating_count': 1,
                                     'headline': _rating_headline(4.0)}
