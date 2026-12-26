@@ -84,9 +84,15 @@ export function SkillActions({ target }: Readonly<{ target: ActionTarget }>) {
         </button>
       )}
       {offered.reject && <button type="button" className="btn btn-secondary btn-sm" onClick={() => setCard('reject')}>{t('skills.actions.reject.button')}</button>}
-      {offered.benchmark && <button type="button" className="btn btn-secondary btn-sm" onClick={() => setCard('benchmark')}>{t('skills.actions.benchmark.button')}</button>}
       {offered.rollback && <button type="button" className="btn btn-secondary btn-sm" onClick={() => setCard('rollback')}>{t('skills.actions.rollback.button')}</button>}
       {offered.acceptHeld !== null && <p id={heldId} className="w-full text-[12px] text-warn">{t(`skills.actions.held.${offered.acceptHeld}`)}</p>}
+      {/* Record benchmark on its own line, in words: Accept and Reject keep the row (design system rule 10). */}
+      {offered.benchmark && (
+        <p className="w-full text-[12px] text-muted">
+          {t('skills.actions.benchmark.unrecorded')}{' '}
+          <button type="button" className="link" onClick={() => setCard('benchmark')}>{t('skills.actions.benchmark.button')}</button>
+        </p>
+      )}
       {card === 'benchmark' && <SkillBenchmarkForm target={target} onClose={close} />}
       {card !== null && card !== 'benchmark' && <ApprovalCard card={card} target={target} onClose={close} />}
     </div>

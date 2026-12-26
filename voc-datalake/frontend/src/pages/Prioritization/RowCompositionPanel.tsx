@@ -397,7 +397,10 @@ export default function RowCompositionPanel({
           <FilePlus2 size={14} aria-hidden="true" />
           {t('composition.addRow')}
         </button>
-        {canDelete && !isOnlyDefaultRow ? (
+      </div>
+      {/* Delete in its own region under the two composition asks: two buttons a row (docs/kiro-design-system.md rule 10). */}
+      {canDelete && !isOnlyDefaultRow ? (
+        <div className="mt-2 border-t border-border pt-2">
           <button
             type="button"
             ref={deleteButton}
@@ -408,8 +411,8 @@ export default function RowCompositionPanel({
             <Trash2 size={14} aria-hidden="true" />
             {t('composition.deleteAction')}
           </button>
-        ) : null}
-      </div>
+        </div>
+      ) : null}
       {/* WHY there is no delete here, for the admin who would otherwise look for one.
           Said in words rather than left as an absence, the same treatment the freeze
           gets above: "a project's only default row cannot be deleted" is a fact a reader
