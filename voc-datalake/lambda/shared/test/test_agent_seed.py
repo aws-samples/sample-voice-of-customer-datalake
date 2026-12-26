@@ -1,4 +1,4 @@
-"""shared/agent_seed.py: the once-per-deployment default agent, against moto `voc-agents`."""
+"""shared/agent_seed.py: the once-per-scope default and engineering agents, against moto `voc-agents`."""
 from datetime import timedelta
 from unittest.mock import MagicMock, patch
 
@@ -7,8 +7,10 @@ from botocore.exceptions import ClientError
 
 from shared import agent_seed, workflow_schema
 from shared import agents_store as store
+from shared.engineering_scope import scope_of, use_scope
 from shared.project_access import Caller
 from shared.test.agents_fixtures import CATEGORIES, agents_env, stored_workflow
+from shared.ws_repo import WorkspaceScope
 
 ADMIN = Caller(subject='admin-sub', is_admin=True, username='alice')
 
@@ -107,7 +109,7 @@ def _marker_of(env, slug: str) -> dict:
 
 def test_the_engineering_agents_are_seeded_disabled_with_their_flows_and_a_starting_budget():
     with agents_env() as env:
-        created = agent_seed.ensure_engineering_agents(env.agents, ADMIN, _categories)
+        created = agent_seed.ensure_engineering_agents(env.agents, ADMIN, _categories, workspace=None)
         agents = _seeded(env)
         assert sorted(agents) == ['Bug fixer', 'Feature builder', 'Issue triage']
         assert len(created) == 3
@@ -157,13 +159,13 @@ def test_an_existing_deployment_gets_them_once_beside_autonomous_product_and_nev
         # A deployment from before 7.47.00: its default agent seeded long ago, its marker done.
         assert agent_seed.ensure_default_agent(env.agents, ADMIN, _categories, workspace=None) is not None
         agent_seed._settled.clear()
-        assert len(agent_seed.ensure_engineering_agents(env.agents, ADMIN, _categories)) == 3
+        assert len(agent_seed.ensure_engineering_agents(env.agents, ADMIN, _categories, workspace=None)) == 3
         assert sorted(_seeded(env)) == ['Autonomous Product', 'Bug fixer', 'Feature builder', 'Issue triage']
         bug = _seeded(env)['Bug fixer']
         store.update_agent(env.agents, bug['agent_id'], {'status': 'archived', 'enabled': False},
                            updated_by='admin-sub', now=store.utc_now(), allow_archived=True, workspace=None)
         agent_seed._settled.clear()
-        assert agent_seed.ensure_engineering_agents(env.agents, ADMIN, _categories) == []
+        assert agent_seed.ensure_engineering_agents(env.agents, ADMIN, _categories, workspace=None) == []
         assert [a['name'] for a in store.list_agents(env.agents, workspace=None)].count('Bug fixer') == 1
 
 
@@ -172,14 +174,14 @@ def test_an_engineering_agent_an_admin_already_made_is_not_doubled():
         fields = store.normalize_agent({'name': 'Bug fixer', 'scope': {'all': True}}, CATEGORIES)
         fields['workflow_id'] = 'wf_default'
         store.create_agent(env.agents, fields, created_by='admin-sub', now=store.utc_now(), workspace=None)
-        assert len(agent_seed.ensure_engineering_agents(env.agents, ADMIN, _categories)) == 2
+        assert len(agent_seed.ensure_engineering_agents(env.agents, ADMIN, _categories, workspace=None)) == 2
         assert _marker_of(env, 'bug-fixer')['state'] == 'skipped'
         assert [a['name'] for a in store.list_agents(env.agents, workspace=None)].count('Bug fixer') == 1
 
 
 def test_a_failed_engineering_seed_releases_its_own_marker_and_leaves_no_flow():
     with agents_env() as env, patch.object(store, 'create_agent', side_effect=RuntimeError('boom')):
-        assert agent_seed.ensure_engineering_agents(env.agents, ADMIN, _categories) == []
+        assert agent_seed.ensure_engineering_agents(env.agents, ADMIN, _categories, workspace=None) == []
         assert [_marker_of(env, slug)['state'] for slug in ('issue-triage', 'bug-fixer', 'feature-builder')] == [
             'failed', 'failed', 'failed']
         assert _marker(env) == {}
@@ -203,3 +205,86 @@ def test_the_seeds_are_the_bundles_automations_with_7_47s_markers_bodies_and_bud
         agent_seed.automation('nope')
     with pytest.raises(LookupError, match='no engineering flow template nope'):
         agent_seed._template('nope')
+
+
+# --- (8.00.00, G3) A workspace's own engineering agents, where the engineering agents run there ----------------------
+
+WS_A = WorkspaceScope('ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8')
+WS_B = WorkspaceScope('ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D9')
+ENGINEERING_SLUGS = ('issue-triage', 'bug-fixer', 'feature-builder')
+
+
+@pytest.fixture
+def engineering_on(monkeypatch):
+    monkeypatch.setenv('ENGINEERING_AGENTS', 'on')
+
+
+def _workspace_markers(env, workspace: WorkspaceScope) -> list[str | None]:
+    """Each engineering seed's marker state in ``workspace``'s registry (None: no marker)."""
+    return [(env.agents.get_item(Key=agent_seed.marker_key(seed, workspace)).get('Item') or {}).get('state')
+            for seed in agent_seed.ENGINEERING_SEEDS]
+
+
+def _seed_in(env, workspace: WorkspaceScope, *, entered: WorkspaceScope | None = None) -> list[str]:
+    """``ensure_engineering_agents`` in ``workspace``, the request inside ``entered``'s engineering scope (the agents
+    API's middleware; ``workspace``'s by default)."""
+    with use_scope(scope_of((entered or workspace).ws)):
+        return agent_seed.ensure_engineering_agents(env.agents, ADMIN, _categories, workspace=workspace)
+
+
+def test_the_workspace_markers_are_rows_of_its_registry_one_per_automation():
+    keys = [agent_seed.marker_key(seed, WS_A) for seed in (agent_seed.DEFAULT_SEED, *agent_seed.ENGINEERING_SEEDS)]
+    assert keys == [{'pk': f'{WS_A.prefix}AGENT_REGISTRY', 'sk': f'SEED#{slug}'}
+                    for slug in ('autonomous-product', *ENGINEERING_SLUGS)]
+    assert keys[0]['sk'] == agent_seed.WORKSPACE_SEED_SK
+
+
+@pytest.mark.usefixtures('engineering_on')
+def test_a_workspace_gets_its_own_engineering_agents_once_in_its_own_keys():
+    """G3: Issue triage, Bug fixer and Feature builder are seeded in the workspace (before, only outside one), each
+    disabled with its own engineering flow, their markers in its registry; nothing of the deployment's is written."""
+    with agents_env() as env:
+        assert len(_seed_in(env, WS_A)) == 3
+        agents = {agent['name']: agent for agent in store.list_agents(env.agents, workspace=WS_A)}
+        assert sorted(agents) == ['Bug fixer', 'Feature builder', 'Issue triage']
+        assert {agent['enabled'] for agent in agents.values()} == {False}
+        flows = [store.get_workflow(env.agents, agent['workflow_id'], workspace=WS_A) for agent in agents.values()]
+        assert all(flow is not None and store.workflow_view(flow)['kind'] == 'engineering' for flow in flows)
+        assert _workspace_markers(env, WS_A) == ['done', 'done', 'done']
+        assert all(str(row['pk']).startswith(WS_A.prefix) for row in env.agents.scan(ConsistentRead=True)['Items'])
+        agent_seed._settled.clear()   # another warm container: the markers hold
+        assert _seed_in(env, WS_A) == []
+        assert len(store.list_agents(env.agents, workspace=WS_A)) == 3
+
+
+@pytest.mark.usefixtures('engineering_on')
+def test_two_workspaces_each_get_their_own_and_one_seed_never_reaches_the_other():
+    with agents_env() as env:
+        a_ids = _seed_in(env, WS_A)
+        b_ids = _seed_in(env, WS_B)
+        assert len(a_ids) == len(b_ids) == 3
+        assert not set(a_ids) & set(b_ids)
+        assert {a['agent_id'] for a in store.list_agents(env.agents, workspace=WS_A)} == set(a_ids)
+        assert {a['agent_id'] for a in store.list_agents(env.agents, workspace=WS_B)} == set(b_ids)
+        assert store.list_agents(env.agents, workspace=None) == []
+        assert [_marker_of(env, slug) for slug in ENGINEERING_SLUGS] == [{}, {}, {}]
+
+
+@pytest.mark.usefixtures('engineering_on')
+def test_a_seed_for_a_workspace_outside_the_requests_engineering_scope_writes_no_flow_or_agent():
+    """A seed of B's run inside A's engineering scope: every flow refused before it is written
+    (``engineering_flow_allowed``), each marker released (``failed``) for a later listing in B's own scope."""
+    with agents_env() as env:
+        assert _seed_in(env, WS_B, entered=WS_A) == []
+        assert store.list_agents(env.agents, workspace=WS_B) == []
+        assert store.list_workflows(env.agents, workspace=WS_B)[1:] == []
+        assert _workspace_markers(env, WS_B) == ['failed', 'failed', 'failed']
+        assert len(_seed_in(env, WS_B)) == 3
+
+
+def test_with_the_engineering_agents_off_a_workspace_gets_no_engineering_flow(monkeypatch):
+    monkeypatch.setenv('ENGINEERING_AGENTS', 'off')
+    with agents_env() as env:
+        assert _seed_in(env, WS_A) == []
+        assert store.list_agents(env.agents, workspace=WS_A) == []
+        assert _workspace_markers(env, WS_A) == ['failed', 'failed', 'failed']

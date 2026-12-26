@@ -571,8 +571,10 @@ def _workspace_agent_fields(fields: Mapping[str, Any], context: WorkspaceContext
 
 def _seed_defaults(table: Any, caller: Caller, context: WorkspaceContext | None) -> None:
     """Before an admin's listing (acting for themselves): the default agent once per scope, the deployment's or the
-    workspace's own (shared/agent_seed.py; never fails the listing), and, outside a workspace, the engineering ones where
-    the engineering module is on. A workspace's admin is its own (``_admin``), never the deployment's group."""
+    workspace's own (shared/agent_seed.py; never fails the listing), and the engineering ones in that same scope where
+    the listing shows them (8.00.00: the engineering agents on and the scope the request's engineering scope,
+    ``_engineering_here``; inside a workspace its own, so its Setup guide finds them). A workspace's admin is its own
+    (``_admin``), never the deployment's group."""
     if not _admin(caller, context):
         return
     workspace = _scope(context)
@@ -581,8 +583,8 @@ def _seed_defaults(table: Any, caller: Caller, context: WorkspaceContext | None)
         return read_categories_config(_aggregates_table(), workspace=workspace)
 
     agent_seed.ensure_default_agent(table, caller, categories, workspace=workspace)
-    if context is None and engineering_agents_on():
-        agent_seed.ensure_engineering_agents(table, caller, categories)
+    if engineering_agents_on() and _engineering_here(context):
+        agent_seed.ensure_engineering_agents(table, caller, categories, workspace=workspace)
 
 
 @app.get('/agents')

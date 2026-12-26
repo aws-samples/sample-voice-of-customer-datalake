@@ -6,8 +6,9 @@
 (``shared/engineering_templates.bundle``): its marker, its agent body and the flow it gets. Each has its own marker row
 in ``voc-agents`` (``AGENTSEED`` / ``META`` for "Autonomous Product"; ``AGENTSEED#<slug>`` / ``META`` for each
 engineering agent: Issue triage, Bug fixer and Feature builder), which decides it ONCE per deployment. Since 8.00.00 a
-workspace's admin listing its Agents seeds "Autonomous Product" once in that workspace too, in its own keys (its
-marker a row of its agents registry, ``marker_key``); the engineering agents stay the deployment's here:
+workspace's admin listing its Agents seeds them once in that workspace too, in its own keys (each marker a row of its
+agents registry, ``marker_key``): "Autonomous Product" always, the engineering agents where the agents API lists them
+(the engineering agents on and the workspace the request's engineering scope, W4):
 
 - the marker is claimed with a conditional put (``state: seeding``); a lost race does nothing;
 - "Autonomous Product": a deployment that already has any agent (archived included) is marked ``skipped``; an
@@ -40,6 +41,8 @@ from botocore.exceptions import BotoCoreError, ClientError
 from shared import agents_store as store
 from shared import deployment_freeze, engineering_templates, workflow_schema
 from shared.aws import is_conditional_check_failure
+from shared.engineering_agents import engineering_agents_on
+from shared.engineering_runs_scope import engineering_runs_in_scope
 from shared.ingest_tables import table_view
 from shared.logging import logger
 from shared.project_access import Caller
@@ -74,15 +77,30 @@ def automation(automation_id: str) -> Mapping[str, Any]:
     raise LookupError(f'no automation {automation_id} in the orchestration bundle')
 
 
+def engineering_flow_allowed(definition: Mapping[str, Any], workspace: WorkspaceScope | None) -> bool:
+    """Whether ``definition`` may be written in ``workspace``'s library: an agents workflow anywhere; an engineering
+    flow (``voc-workflow/2``) in the deployment's, as before, and (8.00.00, W4: every workspace's engineering agents
+    are its own) in a workspace only while the engineering agents are on and the workspace is the request's current
+    engineering scope (shared/engineering_runs_scope.py ``engineering_runs_in_scope``: the agents API's middleware
+    entered it), where the agents API lists and runs them."""
+    if workspace is None or definition.get('schema') != workflow_schema.SCHEMA_V2:
+        return True
+    return engineering_agents_on() and engineering_runs_in_scope(workspace.ws)
+
+
+def _require_flow_allowed(definition: Mapping[str, Any], workspace: WorkspaceScope | None) -> None:
+    """ValueError (nothing written) for an engineering flow where ``engineering_flow_allowed`` refuses it."""
+    if not engineering_flow_allowed(definition, workspace):
+        raise ValueError('an engineering flow is written only where the engineering agents run')
+
+
 def default_workflow_copy(table: Any, name: str, caller: Caller, *, workspace: WorkspaceScope | None) -> str:
     """A fresh, editable copy of the built-in template for a new agent (in ``workspace``'s library, the
     deployment's without one); its workflow id: ``POST /agents``' copy, and the default agent's (8.00.00, in a
-    workspace too). It
-    never copies an engineering flow (``voc-workflow/2``) into a workspace (ValueError, nothing written): those are the
-    deployment's (3g3-c), and the template is an agents workflow."""
+    workspace too). The template is an agents workflow; an engineering flow is copied into a workspace only where
+    ``engineering_flow_allowed`` lets it (ValueError otherwise, nothing written)."""
     definition = workflow_schema.default_template()
-    if workspace is not None and definition.get('schema') == workflow_schema.SCHEMA_V2:
-        raise ValueError("an engineering flow is the deployment's: it is never copied into a workspace")
+    _require_flow_allowed(definition, workspace)
     definition['name'] = f'{name} workflow'[:workflow_schema.MAX_NAME_CHARS]
     created = store.create_workflow(
         table, definition, created_by=caller.subject, username=caller.username,
@@ -111,8 +129,10 @@ def seeded_flow(automation_id: str) -> dict[str, Any]:
 
 @dataclass(frozen=True)
 class Seed:
-    """One seeded agent: its marker, its body and its workflow's definition (None: the built-in template's copy)."""
+    """One seeded agent: its automation's id, its deployment marker, its body and its workflow's definition (None: the
+    built-in template's copy)."""
 
+    automation_id: str
     key: Mapping[str, str]
     body: Mapping[str, Any]
     flow: Callable[[], dict[str, Any]] | None = None
@@ -120,7 +140,7 @@ class Seed:
 
 def _seed_of(automation_id: str, *, engineering: bool) -> Seed:
     seeded = automation(automation_id)
-    return Seed(dict(seeded['seed_marker']), copy.deepcopy(seeded['body']),
+    return Seed(automation_id, dict(seeded['seed_marker']), copy.deepcopy(seeded['body']),
                 partial(seeded_flow, automation_id) if engineering else None)
 
 
@@ -142,18 +162,23 @@ def list_order(agent: Mapping[str, Any]) -> tuple[int, str, str]:
     return rank, name.lower(), str(agent.get('agent_id'))
 
 
-#: (8.00.00) A workspace's marker of its default agent: a row of its own agents registry (``WS#{ws}#AGENT_REGISTRY`` /
-#: ``SEED#autonomous-product``, shared/ws_repo.py ``agent_registry_pk``), so it needs no partition of its own and leaves
-#: with the registry when the workspace is deleted; never the deployment's ``AGENTSEED`` row.
-WORKSPACE_SEED_SK: Final = f'SEED#{DEFAULT_AUTOMATION}'
+#: (8.00.00) A workspace's marker of a seeded agent: a row of its own agents registry (``WS#{ws}#AGENT_REGISTRY`` /
+#: ``SEED#<automation id>``, shared/ws_repo.py ``agent_registry_pk``), so it needs no partition of its own and leaves
+#: with the registry when the workspace is deleted; never the deployment's ``AGENTSEED…`` row. The workspace export
+#: reads every ``SEED#`` row as bookkeeping (jobs/workspace_export/agents.py ``SEED_SK_PREFIX``).
+WORKSPACE_SEED_SK_PREFIX: Final = 'SEED#'
+#: The default agent's ("Autonomous Product"); LOCKSTEP with scripts/workspaces/migration_agents.py, which copies the
+#: deployment's ``AGENTSEED`` marker there.
+WORKSPACE_SEED_SK: Final = f'{WORKSPACE_SEED_SK_PREFIX}{DEFAULT_AUTOMATION}'
 
 
 def marker_key(seed: Seed, workspace: WorkspaceScope | None) -> dict[str, str]:
-    """Where ``seed``'s marker is: the deployment's ``seed.key``, or the workspace's registry row (``WORKSPACE_SEED_SK``;
-    only "Autonomous Product" is seeded in a workspace)."""
+    """Where ``seed``'s marker is: the deployment's ``seed.key``, or the workspace's registry row
+    ``SEED#<automation id>`` (``WORKSPACE_SEED_SK`` for "Autonomous Product"; Issue triage, Bug fixer and Feature
+    builder each their own)."""
     if workspace is None:
         return dict(seed.key)
-    return {'pk': agent_registry_pk(workspace), 'sk': WORKSPACE_SEED_SK}
+    return {'pk': agent_registry_pk(workspace), 'sk': f'{WORKSPACE_SEED_SK_PREFIX}{seed.automation_id}'}
 
 
 @dataclass(frozen=True)
@@ -203,7 +228,9 @@ def _settle(place: _Place, state: str, agent_id: str | None = None) -> None:
 def _workflow_for(table: Any, seed: Seed, name: str, caller: Caller, workspace: WorkspaceScope | None) -> str:
     if seed.flow is None:
         return default_workflow_copy(table, name, caller, workspace=workspace)
-    created = store.create_workflow(table, seed.flow(), created_by=caller.subject, username=caller.username,
+    definition = seed.flow()
+    _require_flow_allowed(definition, workspace)
+    created = store.create_workflow(table, definition, created_by=caller.subject, username=caller.username,
                                     now=store.utc_now(), workspace=workspace)
     return created['workflow_id']
 
@@ -296,8 +323,12 @@ def ensure_default_agent(table: Any, caller: Caller, categories_config: Callable
     return _ensure(table, caller, categories_config, DEFAULT_SEED, workspace=workspace)
 
 
-def ensure_engineering_agents(table: Any, caller: Caller, categories_config: Callable[[], list[dict]]) -> list[str]:
-    """Seed "Issue triage", "Bug fixer" and "Feature builder" once per deployment each (the caller runs it only with
-    the engineering module on); the new agents' ids. Never raises."""
+def ensure_engineering_agents(table: Any, caller: Caller, categories_config: Callable[[], list[dict]], *,
+                              workspace: WorkspaceScope | None) -> list[str]:
+    """Seed "Issue triage", "Bug fixer" and "Feature builder" once each per scope: the deployment's, or (8.00.00)
+    ``workspace``'s own keys (each marker ``marker_key``, its agent and flow the workspace's, never another's). The
+    caller runs it only where the engineering agents are on and the scope is the request's engineering scope (agents
+    API ``_seed_defaults``); a flow is never written elsewhere (``engineering_flow_allowed``: the seed fails, its marker
+    released). The new agents' ids. Never raises."""
     return [agent_id for seed in ENGINEERING_SEEDS
-            if (agent_id := _ensure(table, caller, categories_config, seed, workspace=None)) is not None]
+            if (agent_id := _ensure(table, caller, categories_config, seed, workspace=workspace)) is not None]

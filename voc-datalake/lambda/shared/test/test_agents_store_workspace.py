@@ -6,6 +6,7 @@ before DynamoDB. Without a workspace every request is the one sent before. The r
 workflow (``WS#{ws}#AGENT_REGISTRY``) is written in the same transaction as its first row."""
 from __future__ import annotations
 
+from contextlib import AbstractContextManager, nullcontext
 from datetime import UTC, datetime
 from typing import Any
 from unittest.mock import MagicMock, patch
@@ -14,7 +15,7 @@ import pytest
 from boto3.dynamodb.conditions import Key
 from botocore.exceptions import ClientError
 
-from shared import agent_seed, agents_on, engineering_templates, workflow_schema
+from shared import agent_seed, agents_on, engineering_scope, engineering_templates, workflow_schema
 from shared import agents_store as store
 from shared.exceptions import NotFoundError, ServiceError, ValidationError
 from shared.project_access import Caller
@@ -348,7 +349,8 @@ class TestTheDeploymentsRequests:
 
 class TestTheTemplatesCopy:
     """shared/agent_seed.py ``default_workflow_copy``: ``POST /agents``' own copy of the template, in the request's
-    library; never an engineering flow (``voc-workflow/2``) into a workspace."""
+    library; an engineering flow (``voc-workflow/2``) into a workspace only where the engineering agents run there
+    (8.00.00, W4: the engineering agents on and the workspace the request's engineering scope)."""
 
     CALLER = Caller(subject='sub-ada', is_admin=True, username='ada')
 
@@ -358,17 +360,47 @@ class TestTheTemplatesCopy:
             copied = store.workflow_view(_found(store.get_workflow(env.agents, workflow_id, workspace=A)))
             assert (copied['name'], copied['kind']) == ('Scout workflow', 'agents')
 
-    def test_an_engineering_flow_is_never_copied_into_a_workspace(self, monkeypatch):
-        [engineering, *_] = engineering_templates.list_templates()
-        assert engineering['definition']['schema'] == workflow_schema.SCHEMA_V2
-        monkeypatch.setattr(workflow_schema, 'default_template', lambda: dict(engineering['definition']))
+    @pytest.mark.parametrize(('module', 'entered'), [('off', WS_A), ('on', None), ('on', WS_B)],
+                             ids=['module-off', 'no-scope-entered', 'another-workspaces-scope'])
+    def test_an_engineering_flow_is_never_copied_into_a_workspace_where_they_do_not_run(self, monkeypatch, module,
+                                                                                        entered):
+        _template_is_an_engineering_flow(monkeypatch)
+        monkeypatch.setenv('ENGINEERING_AGENTS', module)
         with agents_env() as env:
-            with pytest.raises(ValueError, match="the deployment's"):
+            with _in_engineering_scope(entered), \
+                    pytest.raises(ValueError, match='only where the engineering agents run'):
                 agent_seed.default_workflow_copy(env.agents, 'Scout', self.CALLER, workspace=A)
             assert _rows(env.agents) == []
             # (the deployment's library is the engineering flows' own: there it is copied, as before)
             workflow_id = agent_seed.default_workflow_copy(env.agents, 'Scout', self.CALLER, workspace=None)
-            assert store.workflow_view(_found(store.get_workflow(env.agents, workflow_id, workspace=None)))['kind'] == 'engineering'
+            assert _kind(env, workflow_id, None) == 'engineering'
+
+    def test_an_engineering_flow_is_copied_into_the_workspace_whose_engineering_scope_the_request_is_in(
+            self, monkeypatch):
+        _template_is_an_engineering_flow(monkeypatch)
+        monkeypatch.setenv('ENGINEERING_AGENTS', 'on')
+        with agents_env() as env, _in_engineering_scope(WS_A):
+            workflow_id = agent_seed.default_workflow_copy(env.agents, 'Scout', self.CALLER, workspace=A)
+            assert _kind(env, workflow_id, A) == 'engineering'
+            assert all(pk.startswith(A.prefix) for pk in _pks(env.agents))
+
+
+def _template_is_an_engineering_flow(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The built-in template stood in by an engineering flow (``voc-workflow/2``), the first of the bundle's."""
+    [engineering, *_] = engineering_templates.list_templates()
+    assert engineering['definition']['schema'] == workflow_schema.SCHEMA_V2
+    monkeypatch.setattr(workflow_schema, 'default_template', lambda: dict(engineering['definition']))
+
+
+def _in_engineering_scope(ws: str | None) -> AbstractContextManager[object]:
+    """The request's engineering scope as the agents API's middleware enters it (shared/engineering_workspace.py):
+    ``ws``'s, or none entered (the deployment's own scope)."""
+    return nullcontext() if ws is None else engineering_scope.use_scope(engineering_scope.scope_of(ws))
+
+
+def _kind(env: Any, workflow_id: str, workspace: WorkspaceScope | None) -> str:
+    """The stored workflow's kind (``agents`` / ``engineering``), read in ``workspace``."""
+    return store.workflow_view(_found(store.get_workflow(env.agents, workflow_id, workspace=workspace)))['kind']
 
 
 def test_the_workspace_layer_refuses_a_key_of_another_workspace():

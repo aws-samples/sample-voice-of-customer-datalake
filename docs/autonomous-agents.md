@@ -73,12 +73,18 @@ agents list (`GET /agents` with `X-Workspace-Id`), Autonomous Product is created
 that admin, with its own workflow copy and the workspace's categories. Its marker is a row of the workspace's agents
 registry (`WS#{ws}#AGENT_REGISTRY` / `SEED#autonomous-product`, the same states), so it leaves with the registry when
 the workspace is deleted. A viewer, an editor, a credential or the deployment's `admins` group seeds nothing there,
-and no workspace's seed touches another's rows or the deployment's. The engineering agents are seeded only outside a
-workspace.
+and no workspace's seed touches another's rows or the deployment's. Its engineering agents are seeded the same way
+(8.00.00), where the agents list shows them: with the engineering agents on and the request inside that workspace's
+own engineering scope (the agents API's middleware enters it once the workspace is resolved), each under its own
+registry row (`SEED#issue-triage`, `SEED#bug-fixer`, `SEED#feature-builder`), so a workspace's Set up guide finds
+them. An engineering flow is never written in a workspace where the engineering agents do not run (`lambda/shared/agent_seed.py`
+`engineering_flow_allowed`: the seed fails there, its marker released). A request naming no workspace seeds the
+deployment's only while the deployment's own scope is the engineering scope (not once the migration moved it into
+default).
 
 With the engineering agents on (the default; `-c engineeringAgents=false` turns them off) the same listing also
 seeds the [engineering agents](#engineering-agents), each under a marker of its own (`AGENTSEED#issue-triage`,
-`AGENTSEED#bug-fixer` and `AGENTSEED#feature-builder` / `META`, the same claim, states and stale-claim rule), so a
+`AGENTSEED#bug-fixer` and `AGENTSEED#feature-builder` / `META` for the deployment's, the same claim, states and stale-claim rule), so a
 deployment that has run for a while gets each once on upgrade. They are built from the orchestration templates'
 automations (`voc-datalake/templates/orchestration/automations/`). A marker is `skipped` when an active agent of that
 name already exists (one an admin made is never doubled); archiving or deleting a seeded one never brings it back.

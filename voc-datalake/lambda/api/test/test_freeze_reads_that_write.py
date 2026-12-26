@@ -131,7 +131,10 @@ def test_the_default_agents_are_seeded_only_without_the_freeze_and_never_memoise
 @pytest.mark.parametrize('frozen', [True, False], ids=['frozen', 'not-frozen'])
 def test_the_engineering_agents_are_seeded_only_without_the_freeze(freeze, frozen, monkeypatch):
     freeze(frozen)
-    called, _answer = _claimed(agent_seed.ensure_engineering_agents, monkeypatch)
+    called, _answer = _claimed(
+        lambda table, caller, categories: agent_seed.ensure_engineering_agents(table, caller, categories,
+                                                                               workspace=None),
+        monkeypatch)
     assert called is not frozen
 
 

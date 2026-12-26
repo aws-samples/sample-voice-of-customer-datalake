@@ -14,6 +14,7 @@ from test_agents_workspace import env as workspace_env
 
 from shared import agent_seed
 from shared import agents_store as store
+from shared.engineering_scope import scope_of, use_scope
 from shared.test.agents_fixtures import AgentsEnv
 from shared.ws_repo import WorkspaceScope
 
@@ -95,3 +96,37 @@ def test_the_deployments_seed_is_its_own_and_unchanged(env, lambda_context):
     assert env.agents.get_item(Key=agent_seed.DEFAULT_SEED.key)['Item']['state'] == 'done'
     assert body['items'][0]['agent_id'] not in [
         item['agent_id'] for item in _list(lambda_context, WS_A, WENDY)[1]['items']]
+
+
+def _list_in_engineering_scope(lambda_context: Any, ws: str, claims: dict) -> tuple[int, dict]:
+    """``_list`` inside ``ws``'s engineering scope, as the agents API's middleware enters it with the projects seam on
+    (shared/engineering_workspace.py; the seam is off in this world)."""
+    with use_scope(scope_of(ws)):
+        return _list(lambda_context, ws, claims)
+
+
+def test_its_admins_listing_seeds_its_own_engineering_agents_where_they_run_there(env, lambda_context, monkeypatch):
+    """G3: with the engineering agents on, A's admin's listing inside A's engineering scope seeds Issue triage, Bug
+    fixer and Feature builder in A's keys (before, only outside a workspace), lists them after Autonomous Product in
+    the loop's order, and writes nothing of B's or of the deployment's."""
+    monkeypatch.setenv('ENGINEERING_AGENTS', 'on')
+    status, body = _list_in_engineering_scope(lambda_context, WS_A, WENDY)
+    assert (status, [item['name'] for item in body['items']]) == (
+        200, ['Autonomous Product', 'Issue triage', 'Bug fixer', 'Feature builder'])
+    assert all(pk.startswith(f'WS#{WS_A}#') for pk in _partitions(env))
+    markers = [env.agents.get_item(Key=agent_seed.marker_key(seed, WorkspaceScope(WS_A))).get('Item') or {}
+               for seed in agent_seed.ENGINEERING_SEEDS]
+    assert [marker.get('state') for marker in markers] == ['done', 'done', 'done']
+    # B's admin gets B's own, never A's.
+    b_ids = {item['agent_id'] for item in _list_in_engineering_scope(lambda_context, WS_B, BEA)[1]['items']}
+    assert len(b_ids) == 4
+    assert not b_ids & {item['agent_id'] for item in body['items']}
+
+
+def test_outside_its_engineering_scope_a_workspace_gets_no_engineering_agent(env, lambda_context, monkeypatch):
+    """The engineering agents on but the request not in A's engineering scope (the seam off): nothing engineering is
+    seeded there, as the listing would not show it."""
+    monkeypatch.setenv('ENGINEERING_AGENTS', 'on')
+    assert [item['name'] for item in _list(lambda_context, WS_A, WENDY)[1]['items']] == ['Autonomous Product']
+    assert {seed.key['pk'] for seed in agent_seed.ENGINEERING_SEEDS}.isdisjoint(_partitions(env))
+    assert len(store.list_agents(env.agents, workspace=WorkspaceScope(WS_A))) == 1
