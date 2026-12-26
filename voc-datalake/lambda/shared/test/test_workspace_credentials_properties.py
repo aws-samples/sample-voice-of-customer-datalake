@@ -28,6 +28,7 @@ from shared.workspace_credentials import (
     read_workspace,
     save_credentials,
     save_design_tools,
+    save_radar_exa_key,
 )
 from shared.workspace_ids import (
     DESIGN_TOOLS_NAME,
@@ -191,3 +192,36 @@ def test_only_a_missing_parameter_reads_as_nothing_saved(plugin, code):
     with pytest.raises(ClientError) as raised:
         read_credentials(Refusing(), '/voc/ws', 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8', plugin)
     assert raised.value.response == response
+
+
+class _Recorded(Parameters):
+    """``Parameters`` recording which names a read decrypted and how each listing asked."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.decrypted: list[str] = []
+        self.listings: list[bool] = []
+
+    def get_parameter(self, **request: Any) -> dict[str, Any]:
+        if request.get('WithDecryption'):
+            self.decrypted.append(request['Name'])
+        return super().get_parameter(**request)
+
+    def paginate(self, **request: Any) -> list[dict[str, Any]]:
+        self.listings.append(request['WithDecryption'])
+        return super().paginate(**request)
+
+
+def test_the_status_read_lists_without_decryption_and_decrypts_only_the_plugins_names():
+    """G15 (8.00.00): the operator roles are denied the ``credentials/_*`` names and their key use
+    (lib/utils/workspace-secrets.ts), so the status read must never decrypt ``_design_tools`` or ``_radar_exa``: it
+    lists the path without decryption (names only), then reads each plugin's own name. A path read decrypted whole, as
+    before, would be refused once a workspace holds either."""
+    ws, prefix = 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8', '/voc/ws'
+    ssm = _Recorded()
+    save_credentials(ssm, prefix, ws, 'webscraper', stored={}, values={'api_key': 'k'}, key_id=KEY)
+    save_design_tools(ssm, prefix, ws, stored={}, values={'figma_token': 't'}, key_id=KEY)
+    save_radar_exa_key(ssm, prefix, ws, 'exa-key-0123', key_id=KEY)
+    assert read_workspace(ssm, prefix, ws) == {'webscraper': {'api_key': 'k'}}
+    assert ssm.listings == [False]
+    assert ssm.decrypted == [credentials_parameter_name(prefix, ws, 'webscraper')]

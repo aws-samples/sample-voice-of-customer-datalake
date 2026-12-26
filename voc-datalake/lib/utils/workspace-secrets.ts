@@ -15,7 +15,8 @@
  *     own plugins' names only, and `kms:Decrypt` through SSM for those names only;
  *   - the operator APIs ({@link grantWorkspaceParametersReadWrite}: integrations, scrapers) get `ssm:GetParameter` and
  *     `ssm:PutParameter` on every plugin's `credentials/*`, `ssm:GetParametersByPath` on that path (the integrations
- *     status), and `kms:Decrypt` and `kms:Encrypt` through SSM for those names only.
+ *     status), and `kms:Decrypt` and `kms:Encrypt` through SSM for those names only; an explicit Deny keeps them off
+ *     the names no plugin id can be, `credentials/_*` (`_design_tools`, `_radar_exa`), and off their key use.
  * A standard-tier SecureString is encrypted and decrypted by SSM calling KMS directly with the parameter's ARN as the
  * encryption context (`kms:EncryptionContext:PARAMETER_ARN`), so no `kms:GenerateDataKey` is needed.
  *
@@ -83,6 +84,10 @@ export function grantWorkspaceParameterRead(
   return workspaceParameterEnv(prefixedBasePath);
 }
 
+/** How every name of a workspace's credentials path that is no plugin's starts (`_design_tools`, `_radar_exa`): no
+ *  plugin id starts with it (lambda/shared/plugin_identity.py). */
+export const RESERVED_NAME_MARK = '_';
+
 /**
  * Read and write every plugin's credentials parameter in any one workspace, with the deployment key they are
  * encrypted with through SSM, and no delete: an operator API's request in a workspace saves and reads that
@@ -94,6 +99,19 @@ export function grantWorkspaceParametersReadWrite(
   stack: cdk.Stack, role: iam.Role, prefixedBasePath: string, kmsKey: kms.IKey,
 ): Record<string, string> {
   const everyPlugin = credentialsArn(stack, prefixedBasePath, '*');
+  // (8.00.00, G15) `credentials/*` also matches the workspace's own names beside the plugins', which no plugin id can
+  // be (none starts with `_`): the design-tool tokens and the Radar Exa key, the settings and Radar APIs' alone. An
+  // explicit Deny keeps these roles off them in IAM, not only in code: their read and write, and the key's use for
+  // them (SSM's encryption context names the parameter). The status read lists the path without decryption and reads
+  // each plugin's own name (lambda/shared/workspace_credentials.py read_workspace), so it never decrypts one.
+  const reservedNames = credentialsArn(stack, prefixedBasePath, `${RESERVED_NAME_MARK}*`);
+  role.addToPolicy(new iam.PolicyStatement({
+    effect: iam.Effect.DENY, actions: ['ssm:GetParameter', 'ssm:PutParameter'], resources: [reservedNames],
+  }));
+  role.addToPolicy(new iam.PolicyStatement({
+    effect: iam.Effect.DENY, actions: ['kms:Decrypt', 'kms:Encrypt'], resources: [kmsKey.keyArn],
+    conditions: { StringLike: { 'kms:EncryptionContext:PARAMETER_ARN': [reservedNames] } },
+  }));
   role.addToPolicy(new iam.PolicyStatement({ actions: ['ssm:GetParameter', 'ssm:PutParameter'], resources: [everyPlugin] }));
   // The integrations status lists every plugin's keys of the workspace: one paged read of its credentials path.
   role.addToPolicy(new iam.PolicyStatement({
@@ -152,9 +170,9 @@ export function grantWorkspaceDesignToolsReadWrite(
  * The last segment of a workspace's own Radar Exa key's name, `{prefix}/{ws}/credentials/_radar_exa`
  * (lambda/shared/workspace_ids.py `RADAR_EXA_NAME`): beside the plugins', and no plugin id (none starts with `_`).
  * The operator APIs' `credentials/*` read and write (`grantWorkspaceParametersReadWrite`: integrations, scrapers)
- * reaches it too, as it reaches `_design_tools`: the integrations status's one paged read decrypts it with the
- * plugins' parameters and drops it (shared/workspace_credentials.py `read_workspace`: not a plugin id), and every
- * other read or write builds its name from a validated plugin id, so no route returns or changes it.
+ * would reach it too, as it would `_design_tools`; since 8.00.00 (G15) an explicit Deny on `credentials/_*` and on
+ * the key's use for those names keeps both out of those roles' reach, and the integrations status lists the path
+ * without decryption (shared/workspace_credentials.py `read_workspace`).
  */
 export const RADAR_EXA_PARAMETER = '_radar_exa';
 

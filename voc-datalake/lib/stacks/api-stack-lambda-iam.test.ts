@@ -29,7 +29,7 @@ import { byCodeUnit } from '../utils/compare';
 import { WORKSPACE_RESOLUTION_POLICY_ID } from '../utils/workspace-resolution-grants';
 import { itemAt } from '../test-support/guards';
 import { sourceStringConstant } from '../test-support/cross-language-invariants';
-import { DESIGN_TOOLS_PARAMETER } from '../utils/workspace-secrets';
+import { DESIGN_TOOLS_PARAMETER, RESERVED_NAME_MARK } from '../utils/workspace-secrets';
 
 /** A role construct's DefaultPolicy CloudFormation resource. */
 function defaultPolicyResource(role: IConstruct): IConstruct {
@@ -277,8 +277,17 @@ describe('SettingsLambdaRole reads a workspace membership for the erasure routes
 // only, never a Delete; no `voc/ws/*` secret; the prefix and the key in the environment. (Their config lists are
 // voc-aggregates rows, under the PutItem these roles already hold there.)
 const ONE_WORKSPACE = `ws_${'?'.repeat(26)}`;
+/** The names of a workspace's credentials path no plugin id can be (`_design_tools`, `_radar_exa`): denied (G15). */
+const RESERVED_NAMES = `:parameter/voc/ws/${ONE_WORKSPACE}/credentials/${RESERVED_NAME_MARK}*`;
+/** The role's grants on the workspaces' parameters (its Allows: the Denies on {@link RESERVED_NAMES} left out). */
 const onWorkspaceParameters = (role: string) => policyStatementsOf(apiTemplate(), role)
-  .filter((s) => s.resource.includes(':parameter/voc/ws/') || JSON.stringify(s.condition ?? {}).includes(':parameter/voc/ws/'));
+  .filter((s) => s.resource.includes(':parameter/voc/ws/') || JSON.stringify(s.condition ?? {}).includes(':parameter/voc/ws/'))
+  .filter((s) => !`${s.resource}${JSON.stringify(s.condition ?? {})}`.includes(RESERVED_NAMES));
+/** The role's Deny statements on the workspaces' parameters or their key use, as the template holds them (G15). */
+const parameterDenies = (role: string) => Object.entries(apiTemplate().findResources('AWS::IAM::Policy'))
+  .filter(([id]) => id.startsWith(role))
+  .flatMap(([, resource]) => IamPolicySchema.parse(resource).Properties.PolicyDocument.Statement)
+  .filter((s) => s.Effect === 'Deny' && JSON.stringify(s).includes(':parameter/voc/ws/'));
 /** A statement's actions (sorted) and whether its resource or condition names `fragment`. */
 const shapeOf = (s: { actions: string[]; resource: string; condition?: unknown }, fragment: string) => ({
   actions: [...s.actions].sort(byCodeUnit),
@@ -312,6 +321,21 @@ describe.each([
         && condition.includes(`:parameter/voc/ws/${ONE_WORKSPACE}/credentials/*`),
     }).toStrictEqual({ statements: 1, actions: ['kms:Decrypt', 'kms:Encrypt'], onTheKey: true, throughSsm: true,
       forTheNames: true });
+  });
+
+  it('is denied the workspace\'s names no plugin id can be, and the key\'s use for them (G15, 8.00.00)', () => {
+    // `credentials/*` matches `_design_tools` and `_radar_exa` too, the settings and Radar APIs' alone: an explicit
+    // Deny keeps them out of this role in IAM, not only in its code.
+    const denies = parameterDenies(role).map((s) => ({
+      actions: [...statementActions(s)].sort(byCodeUnit),
+      reserved: JSON.stringify(s).includes(RESERVED_NAMES),
+      everyPlugin: JSON.stringify(s).includes('/credentials/*'),
+      byEncryptionContext: JSON.stringify(s.Condition ?? {}).includes('"kms:EncryptionContext:PARAMETER_ARN"'),
+    })).sort((a, b) => byCodeUnit(a.actions.join(), b.actions.join()));
+    expect(denies).toStrictEqual([
+      { actions: ['kms:Decrypt', 'kms:Encrypt'], reserved: true, everyPlugin: false, byEncryptionContext: true },
+      { actions: ['ssm:GetParameter', 'ssm:PutParameter'], reserved: true, everyPlugin: false, byEncryptionContext: false },
+    ]);
   });
 
   it('holds no secret of a workspace any more, only the shared one\'s Get and Put', () => {

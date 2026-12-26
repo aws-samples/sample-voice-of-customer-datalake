@@ -436,7 +436,8 @@ is not a credential: it is a row of voc-aggregates. The prefix is `/voc/ws`, or 
 - **IAM** (`lib/utils/workspace-secrets.ts`), each grant on one workspace id segment (`ws_` and 26 `?`): an ingestor role
   may `ssm:GetParameter` only its plugins' names (`lib/stacks/ingestion-roles.ts`), the webhook role its webhook plugins'
   (`lib/stacks/api-stack.ts`), the integrations and scrapers roles Get/Put on `…/credentials/*` and GetParametersByPath,
-  no delete. The workspaces API holds no SSM or Secrets Manager grant. IAM never separates workspaces, and plugins on
+  no delete, and an explicit Deny on `…/credentials/_*` (the design-tool tokens, the Radar Exa key) and the key's use
+  for those names (8.00.00); their status lists the path without decryption, then reads each plugin's own name. The workspaces API holds no SSM or Secrets Manager grant. IAM never separates workspaces, and plugins on
   `IngestionLambdaRole` can read each other's: the code, which builds each name from the verified scope, is the boundary.
 - **Limits** per account and region ([deployment.md](deployment.md#ssm-parameter-store-limits-a-workspaces-credentials)):
   GetParameter about 40 TPS, 10,000 standard parameters. Runs retry throttles up to 10 attempts (`get_ssm_run_client`);
