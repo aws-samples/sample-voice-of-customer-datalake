@@ -59,6 +59,16 @@ const INGESTOR_ROLES = [
   'IngestorRoleSyntheticReviews', 'IngestorRoleWebReviews', 'IngestorRoleWebscraper',
 ].map((id) => `VocIngestionStack/${id}`);
 
+/** (8.00.00, W7b) An erasure by email's delete of the erased person's own conversations and personal memories: one
+ *  statement on both tables (the inline policy's size), so each table's scope lists both tables' partition forms
+ *  (lib/stacks/retention-worker.ts; each table holds only its own; the code reaches only the subs the directory
+ *  resolves for the address, verified and exact: lambda/jobs/retention/person_own_data.py). */
+const PERSON_OWN_ROWS: Deleter = {
+  scope: ['USER#*', `WS#${ONE_WORKSPACE}#USER#*`, `WS#${ONE_WORKSPACE}#CONVERSANTS`, 'MEM#user#*',
+    `WS#${ONE_WORKSPACE}#MEM#user#*`],
+  why: 'an erasure by email deletes the erased person\'s own conversations and personal memories (TENETS.md D5)',
+};
+
 /** Every DynamoDB table that holds customer data, workspace artifacts or audit rows → who may delete there. */
 const TABLE_DELETERS: Readonly<Record<string, Readonly<Record<string, Deleter>>>> = {
   FeedbackTable: {
@@ -204,19 +214,13 @@ const TABLE_DELETERS: Readonly<Record<string, Readonly<Record<string, Deleter>>>
     // (8.00.00, W7b) An erasure by email: the erased person's own conversations, theirs in every workspace and their
     // row in a workspace's owner list (lambda/jobs/retention/person_own_data.py; the code reaches only the subs the
     // directory resolves for the address, verified and exact).
-    [RETENTION_ROLE]: {
-      scope: ['USER#*', `WS#${ONE_WORKSPACE}#USER#*`, `WS#${ONE_WORKSPACE}#CONVERSANTS`],
-      why: 'an erasure by email deletes the erased person\'s own conversations (TENETS.md D5)',
-    },
+    [RETENTION_ROLE]: PERSON_OWN_ROWS,
   },
   // Memory forgets by tombstone and agents archive; a workspace's hard delete removes a workspace's memory, and (8.00.00,
   // W7b) an erasure by email the erased person's own personal memories (person_own_data.py).
   MemoryTable: {
     [DELETE_ROLE]: WORKSPACE_DELETE,
-    [RETENTION_ROLE]: {
-      scope: ['MEM#user#*', `WS#${ONE_WORKSPACE}#MEM#user#*`],
-      why: 'an erasure by email deletes the erased person\'s own personal memories (TENETS.md D5)',
-    },
+    [RETENTION_ROLE]: PERSON_OWN_ROWS,
   },
   // A workspace's hard delete (7.80.00, lambda/jobs/workspace_delete/sweeps.py `agents`): its agents registry and the
   // agents', workflows', runs' and (3g3-c) engineering settings' partitions it names, never the deployment's agents,

@@ -172,6 +172,8 @@
           "dynamodb:Query"
         ],
         "Aggregates": [
+          "dynamodb:BatchGetItem",
+          "dynamodb:DeleteItem",
           "dynamodb:GetItem",
           "dynamodb:PutItem",
           "dynamodb:Query",
