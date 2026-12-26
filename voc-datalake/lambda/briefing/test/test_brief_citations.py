@@ -30,14 +30,21 @@ def cited(monkeypatch) -> list[BriefCard]:
     return cards
 
 
-def _briefs(tables: Any, feedback_id: str, workspace: WorkspaceScope | None) -> list[str]:
-    return sorted(str(row['brief_sk']) for row in citations.citations(tables.aggregates, feedback_id,
+def _briefs(built: Any, feedback_id: str, workspace: WorkspaceScope | None) -> list[str]:
+    return sorted(str(row['brief_sk']) for row in citations.citations(built.aggregates, feedback_id,
                                                                        workspace=workspace))
 
 
-def _org_key(tables: Any) -> dict[str, str]:
+def _latest(built: Any) -> dict[str, Any]:
+    """The reader's newest brief row (the build wrote one)."""
+    row = store.latest_brief(built.aggregates, 'sub-ana', workspace=None)
+    assert row is not None
+    return row
+
+
+def _org_key(built: Any) -> dict[str, str]:
     """The deployment's one org layer the build wrote."""
-    [row] = [row for row in tables.aggregates.scan()['Items'] if str(row['pk']).startswith(store.ORG_PK_PREFIX)]
+    [row] = [row for row in built.aggregates.scan()['Items'] if str(row['pk']).startswith(store.ORG_PK_PREFIX)]
     return {'pk': row['pk'], 'sk': row['sk']}
 
 
@@ -66,15 +73,14 @@ class TestAfterAnErasure:
         key = _org_key(tables)
         tables.aggregates.update_item(Key=key, UpdateExpression='SET erased_evidence = :m',
                                       ExpressionAttributeValues={':m': {'count': 1}})
-        reader = store.latest_brief(tables.aggregates, 'sub-ana', workspace=None)
+        reader = _latest(tables)
         tables.aggregates.update_item(Key={'pk': reader['pk'], 'sk': reader['sk']},
                                       UpdateExpression='SET erased_evidence = :m',
                                       ExpressionAttributeValues={':m': {'count': 1}})
-        assert store.is_up_to_date(store.latest_brief(tables.aggregates, 'sub-ana', workspace=None),
-                                   str(reader['feedback_marker']), NOW + timedelta(minutes=1)) is False
+        assert store.is_up_to_date(_latest(tables), str(reader['feedback_marker']), NOW + timedelta(minutes=1)) is False
         build.build_for_user(tables, _request(None), NOW + timedelta(minutes=1))
         assert 'erased_evidence' not in tables.aggregates.get_item(Key=key)['Item']
-        assert 'erased_evidence' not in store.latest_brief(tables.aggregates, 'sub-ana', workspace=None)
+        assert 'erased_evidence' not in _latest(tables)
 
     def test_a_build_finishing_after_the_erasures_lookup_takes_the_review_out(self, tables):  # noqa: F811
         citations.put_erased(tables.aggregates, 'f1', {'job_id': 'er_1', 'mode': 'erase'}, NOW, workspace=None)
