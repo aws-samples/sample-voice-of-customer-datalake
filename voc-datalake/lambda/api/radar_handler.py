@@ -161,10 +161,7 @@ def _scope() -> CategoryScope:
 
 def _versions() -> VersionRead:
     """Data + config (ours, for the comparison and the brands' profiles) + Radar versions: one BatchGetItem."""
-    workspace = _workspace()
-    if workspace is None:
-        return request_versions(app, _aggregates(), get_radar_table())
-    return request_versions(app, _aggregates(), get_radar_table(), workspace)
+    return request_versions(app, _aggregates(), get_radar_table(), scope=_workspace())
 
 
 # Opt-in warm-container memo for the read routes (shared/response_cache.py, docs/caching.md), keyed per workspace.
@@ -267,11 +264,7 @@ def _put_signed(item: dict[str, Any]) -> None:
 
 def _bump() -> None:
     """The Radar version changed: the deployment's, or the workspace's own counter."""
-    workspace = _workspace()
-    if workspace is None:
-        bump_radar_version(get_radar_table())
-    else:
-        bump_radar_version(get_radar_table(), workspace)
+    bump_radar_version(get_radar_table(), _workspace())
 
 
 @app.get('/radar/brands')

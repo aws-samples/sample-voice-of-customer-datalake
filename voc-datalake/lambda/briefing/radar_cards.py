@@ -73,7 +73,7 @@ class RadarRead:
 
 
 def effective_brands(aggregates_table: Any, radar_table: Any,
-                     scope: WorkspaceScope | None = None) -> list[RadarBrand]:
+                     scope: WorkspaceScope | None) -> list[RadarBrand]:
     """Every tracked brand. The ONE place the brief learns the brand list.
 
     The stored list (voc-radar ``SETTINGS#radar/brands``) merged with the legacy

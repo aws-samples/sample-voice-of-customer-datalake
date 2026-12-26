@@ -332,7 +332,7 @@ describe('projectsApi', () => {
 
     it('searchMemberCandidates URL-encodes q', async () => {
       respond({ users: [{ sub: 's1', username: 'a&b' }] })
-      const users = await projectsApi.searchMemberCandidates('p1', 'a&b c')
+      const { users } = await projectsApi.searchMemberCandidates('p1', 'a&b c')
 
       expect(lastCall().url).toBe(`${API}/projects/p1/members/candidates?q=a%26b+c`)
       expect(users.map((u) => u.sub)).toStrictEqual(['s1'])

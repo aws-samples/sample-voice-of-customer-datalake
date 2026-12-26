@@ -231,7 +231,7 @@ def was_seeded(table: Any, *, workspace: WorkspaceScope | None = None) -> bool:
 
 
 def seed_if_empty(table: Any, participants: Any, existing_requests: Callable[[], int], *,
-                  workspace: WorkspaceScope | None = None) -> list[dict[str, Any]]:
+                  workspace: WorkspaceScope | None) -> list[dict[str, Any]]:
     """Every board of the scope; when there is none and none was ever seeded, the seeded Sales board first
     (idempotent). ``existing_requests`` counts the requests it starts with (read only to seed)."""
     boards = list_boards(table, workspace=workspace)
@@ -263,7 +263,7 @@ def validate_create(body: Mapping[str, Any]) -> dict[str, Any]:
 
 
 def create_board(table: Any, participants: Any, values: Mapping[str, Any], created_by: str, *,
-                 workspace: WorkspaceScope | None = None) -> dict[str, Any]:
+                 workspace: WorkspaceScope | None) -> dict[str, Any]:
     """A new board of the scope from validated ``values``; 409 ``slug_taken`` / ``board_limit``."""
     boards = list_boards(table, workspace=workspace)
     if len(boards) >= MAX_BOARDS:
@@ -333,7 +333,7 @@ def _rename(table: Any, board: Mapping[str, Any], changes: Mapping[str, Any],
 
 
 def update_board(table: Any, participants: Any, board: Mapping[str, Any], changes: Mapping[str, Any], *,
-                 workspace: WorkspaceScope | None = None) -> dict[str, Any]:
+                 workspace: WorkspaceScope | None) -> dict[str, Any]:
     """Apply validated ``changes`` to a board of the scope; the new META (and the sign-up row rewritten)."""
     board_id = str(board['board_id'])
     renamed = 'slug' in changes and changes['slug'] != board.get('slug')
@@ -350,7 +350,7 @@ def update_board(table: Any, participants: Any, board: Mapping[str, Any], change
 
 
 def delete_board(table: Any, participants: Any, board: Mapping[str, Any], *,
-                 workspace: WorkspaceScope | None = None) -> None:
+                 workspace: WorkspaceScope | None) -> None:
     """A board of the scope and its slug guard (the caller checked that no request is left on it). Also marks the
     scope seeded (plain put: deployments seeded before the marker), so no board comes back."""
     board_id = str(board['board_id'])

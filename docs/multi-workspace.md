@@ -749,14 +749,31 @@ ones by hand.
 stops at `TIME_RESERVE_MS` with a cursor (`AGENTS_ON` / `CURSOR`) and warns past 10,000 rows
 (`AgentHeartbeatRegistryOverCap`).
 
-**Known gaps** (open labels in the index are gaps too): a scanned PDF's description and the extract use the
-deployment's model pick (decision 6; a workspace's image upload is described with its own picks since 8.00.00); a workspace's category scope reads the
-person's deployment access row and the Cognito `admins` shortcut; the member picker lists only the directory's first
-page per search; the guard misses instance calls, re-exports, `getattr`/`importlib`, rebound names, scopes under other
-names (`store.workspace`, `scope=`) and defaulting wrappers outside `GUARDED`, which need a store scope test; for the
-engineering agents, no writers' fence, no `NotResource` Deny beside `ssm:DeleteParameters`, their voc-agents rows not
-exported, exported transcripts not scanned for secrets, a workspace's Fable switch and roles' model choices not in
-its export (its hard cap is).
+**Known gaps** (open labels in the index are gaps too): a workspace's category scope reads the person's deployment
+access row and the Cognito `admins` shortcut; for the engineering agents, no writers' fence, no `NotResource` Deny
+beside `ssm:DeleteParameters`, their voc-agents rows not exported, exported transcripts not scanned for secrets, a
+workspace's Fable switch and roles' model choices not in its export (its hard cap is).
+
+**AI-model picks of a workspace's documents (decision 6).** A workspace's model calls run its own picks
+(`WS#{ws}#SETTINGS#model`) above the deployment's floor, and are counted to it: the Product tab's image (the S3
+extractor), a scanned PDF's reading on the projects API's assist twin (a Product tab source and a Documents Library
+item, on the `documents` surface: the event's `workspace_id` sets the call's attribution first, `ws_repo.py`
+`message_scope`) and the product extract (its job's `event_scope`, the `product_extract` surface);
+`lambda/shared/test/test_documents_model_picks_workspace.py`.
+
+**The member picker** (`GET /projects/{id}/members/candidates`, `api/projects.py` `search_member_candidates`) pages
+the directory for each prefix (username, then email), 60 users a `ListUsers` page and at most 3 pages a prefix, until
+more than 20 invitable users are found, and keeps only the workspace's current members in a workspace (its status
+read once a page, each new user's `MEMBER#` row once). `more: true` says more people match than the 20 listed, or
+the bound stopped a walk with pages left; the sharing dialog then asks for a longer search.
+
+**The workspace keyword guard** (`lambda/shared/test/test_project_workspace_keyword.py`, its module docstring) also
+sees a guarded class's method called on an instance, a guarded name re-exported by any module and
+`import shared` with a dotted call, refuses `getattr` and `importlib` on a store (a module named at run time only
+under a package no store is in, or with `# imports no store: <why>` on its line), a guarded module handed on as a
+value or an alias bound to two, holds a scope kept on an object (`store.workspace`), and refuses a store's scope
+under another name with a default and any function whose scope parameter has a default and reaches a store, directly
+or through other functions.
 
 **Engineering credentials per workspace (8.00.00, W5b; D8).** Each scope's engineering credentials are its own SSM
 parameters, named by one builder (`lambda/shared/engineering_parameters.py`). The deployment's own engineering scope

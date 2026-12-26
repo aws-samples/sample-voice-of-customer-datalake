@@ -104,7 +104,7 @@ class TestPreferences:
         [subscription] = world.subscriptions()
         assert (subscription['Protocol'], subscription['Endpoint']) == ('email', 'ana@example.com')
         policy = world.sns.get_subscription_attributes(SubscriptionArn=subscription['SubscriptionArn'])
-        assert policy['Attributes']['FilterPolicy'] == json.dumps({'sub': [world.subs['ana']]})
+        assert policy['Attributes']['FilterPolicy'] == json.dumps({'sub': [world.subs['ana']], 'scope': ['deployment']})
 
     def test_the_address_is_never_stored(self, world, api_gateway_event, lambda_context):
         _call(world, api_gateway_event, lambda_context, 'PUT', body={'enabled': True, 'email': True})

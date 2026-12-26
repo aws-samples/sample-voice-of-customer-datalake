@@ -1,6 +1,6 @@
 """A person's brief preferences in a workspace (8.00.00, 3h-S10, shared/briefing_subscription.py): their own rows of
 the workspace's brief partition, the mailed link naming the workspace, and the one SNS subscription of their address
-left in place when a workspace turns its email off (it may carry another workspace's brief)."""
+removed with the last scope that mails it."""
 from __future__ import annotations
 
 from datetime import UTC, datetime
@@ -46,12 +46,14 @@ def test_the_deployments_preferences_are_not_the_workspaces(table):
     assert subscription.get_preferences(table, 'sub-ana', workspace=None)['hour'] == 6
 
 
-def test_turning_email_off_in_a_workspace_keeps_the_addresss_subscription(table):
+def test_turning_email_off_in_the_only_scope_that_mails_unsubscribes(table):
+    """8.00.00 (shared/briefing_mail.py): the address's one subscription is removed with the last scope that mails
+    it; one that still mails another scope keeps it (test_briefing_mail_scopes.py)."""
     table.put_item(Item={**prefs.preferences_key('sub-ana', workspace=A), 'enabled': True, 'email': True,
                          'subscription_arn': 'arn:aws:sns:us-east-1:1:voc-briefing:s', 'email_status': 'confirmed'})
     with patch.object(subscription, 'unsubscribe') as unsubscribe:
         view = subscription.put_preferences(table, ANA, {'email': False}, NOW, workspace=A)
-    unsubscribe.assert_not_called()
+    unsubscribe.assert_called_once_with('arn:aws:sns:us-east-1:1:voc-briefing:s')
     assert view['email_status'] == prefs.EMAIL_OFF
 
 

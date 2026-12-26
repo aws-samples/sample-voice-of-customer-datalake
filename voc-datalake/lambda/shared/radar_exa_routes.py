@@ -142,7 +142,7 @@ def put_key():
         raise ValidationError(str(exc)) from None
     if workspace is None:
         put_exa_key(key)
-        bump_radar_version(_table())
+        bump_radar_version(_table(), workspace)
     else:
         key_id = os.environ.get(WORKSPACE_PARAMETER_KEY_ENV, '')
         if not key_id:
@@ -160,7 +160,7 @@ def delete_key():
     workspace = _admin_scope()
     if workspace is None:
         delete_exa_key()
-        bump_radar_version(_table())
+        bump_radar_version(_table(), workspace)
     else:
         _in_workspace(workspace, 'remove', 'removed',
                       lambda ssm, prefix: delete_radar_exa_key(ssm, prefix, workspace.ws))

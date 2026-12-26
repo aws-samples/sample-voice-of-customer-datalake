@@ -217,7 +217,7 @@ def test_the_cached_overview_follows_new_radar_reviews(tables, lambda_context):
     store_item(radar, 'acme', radar_item(_review(9, 'negative', 'billing', 'Again'), 'acme', 'Acme', workspace=None), workspace=None)
     # Unbumped, the memo still answers 3: the processor's per-batch bump is what moves it.
     assert _call(tables, lambda_context, 'GET', '/radar')[1]['brands'][0]['total'] == 3
-    bump_radar_version(radar)
+    bump_radar_version(radar, None)
     assert _call(tables, lambda_context, 'GET', '/radar')[1]['brands'][0]['total'] == 4
 
 

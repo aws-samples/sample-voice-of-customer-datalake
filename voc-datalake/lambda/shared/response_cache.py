@@ -173,14 +173,14 @@ def scope_fingerprint(scope: CategoryScope, event: Mapping[str, Any]) -> str:
     return hashlib.sha256(json.dumps(material, sort_keys=True).encode()).hexdigest()
 
 
-def request_versions(app: Any, aggregates_table: Any, radar_table: Any = None,
-                     scope: WorkspaceScope | None = None) -> VersionRead:
+def request_versions(app: Any, aggregates_table: Any, radar_table: Any = None, *,
+                     scope: WorkspaceScope | None) -> VersionRead:
     """This request's versions read, made at most once per request (the resolver's context); the workspace's own
     data_version, config_version and watermark with ``scope`` (one request acts in one scope)."""
     cached = app.context.get(VERSIONS_CONTEXT_KEY)
     if isinstance(cached, VersionRead):
         return cached
-    read = read_versions(aggregates_table, radar_table, scope)
+    read = read_versions(aggregates_table, radar_table, scope=scope)
     app.append_context(**{VERSIONS_CONTEXT_KEY: read})
     return read
 

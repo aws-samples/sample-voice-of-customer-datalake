@@ -90,6 +90,7 @@
     "noMembers": "Nikt jeszcze nie został zaproszony.",
     "noOwner": "Brak właściciela",
     "noResults": "Brak pasujących użytkowników",
+    "moreResults": "Pasuje więcej osób, niż widać. Wpisz więcej z imienia lub adresu e-mail, aby zawęzić listę.",
     "owner": "Właściciel",
     "readOnlyNotice": "Tylko właściciel projektu lub administrator może zmieniać udostępnianie.",
     "remove": "Usuń {{name}}",

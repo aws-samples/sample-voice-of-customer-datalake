@@ -38,9 +38,18 @@ A workspace's rows are one partition of the aggregates table, `WS#{ws}#BRIEF`
   platform's listing (`WORKSPACES`, one Query a page) and queues each active workspace's due subscribers. One
   workspace's failed pass is logged and counted (`BriefDispatchWorkspaceErrors`); the others still run.
 - **Email.** SNS keeps one subscription per address and topic, so a person's address has one subscription whatever
-  the number of workspaces mailing them. Turning email off inside a workspace stops that workspace's mail and leaves
-  the subscription in place (it may carry another workspace's brief); the email's own unsubscribe link removes it.
-  The mailed link opens the workspace (`/workspace/{slug}`).
+  the number of scopes mailing them. Each scope's choice is its own through the subscription's filter policy,
+  `{"sub": [<sub>], "scope": [<scopes>]}` (`lambda/shared/briefing_mail.py`): turning email on in a workspace adds
+  it, turning it off removes it (that workspace's mail stops, every other scope's goes on), and the last scope off
+  removes the subscription. The scopes are kept on the person's own row, `USERCTX#{sub}` / `briefing_email` (the
+  subscription's ARN, a hash of its address, the scopes, a version every save checks), never in another
+  workspace's rows; a workspace no longer active is dropped from the list at the person's next save. A subscription
+  made before 8.00.00 is adopted by the first save that meets it, with `deployment` while the deployment's
+  preferences mail it; after the cut-over default's brief is also published under `deployment` (its preferences are
+  the deployment's copy), and default's own email off lets go of both. A filter SNS refuses at that moment (a
+  subscription still pending, a throttle) is kept as `filter_stale` and applied at the next save or read. The email's
+  own unsubscribe link removes the subscription for every scope. The mailed link opens the workspace
+  (`/workspace/{slug}`).
 - **Notices.** A settled brief's job notice is `brief_{ws}_{day}` in a workspace (`brief_{day}` for the
   deployment's).
 - **Delete and export.** The workspace's hard delete sweeps `WS#{ws}#BRIEF` whole with its settings
@@ -214,15 +223,17 @@ own rows only; a non-member gets the one 404), or on the deployment's rows witho
 ## Email
 
 - One SNS topic, `voc-briefing-<account>-<region>`, encrypted with the platform KMS key.
-- Each user has one email subscription with the filter policy `{"sub": ["<sub>"]}`. Every message
-  carries that `sub` attribute, so each person gets only their own brief.
+- Each user has one email subscription with the filter policy `{"sub": ["<sub>"], "scope": [<scopes>]}`. Every
+  message carries that `sub` attribute and its brief's `scope` (`deployment`, or the workspace's id), so each person
+  gets only their own brief, of the scopes that mail it to them ([In a workspace](#in-a-workspace)).
 - The address is **always the user's own verified Cognito email**, read with `AdminGetUser`. It is
   never taken from the request, so the widget cannot mail a third party. An unverified email is
   refused. The address is not stored: the row keeps the subscription ARN and a hash of the endpoint.
 - AWS sends a confirmation email. The widget shows "pending" until the user confirms, then
   "confirmed". If the user clicks the unsubscribe link in an email, the next visit turns email off.
-- **Email off, or brief off:** the subscription is removed. A subscription still pending
-  confirmation cannot be removed, but nothing is published to a user whose email setting is off.
+- **Email off, or brief off:** the scope leaves the subscription's filter; with the last scope the subscription is
+  removed. A subscription still pending confirmation cannot be removed, but nothing is published to a user whose
+  email setting is off.
 - Only **scheduled** builds are mailed, never a Refresh. The email is plain text:
   - a fixed ASCII subject (`VoC morning brief - <day>`; SNS needs an ASCII subject);
   - the headline and summary;

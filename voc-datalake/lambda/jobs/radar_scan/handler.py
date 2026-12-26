@@ -123,10 +123,7 @@ def _record(table: Any, outcome: dict[str, Any], workspace: WorkspaceScope | Non
     """Store the scan's outcome, then bump the Radar version once: its releases and the
     page's "last scan" line are new to the cached Radar reads (docs/caching.md); the workspace's own with one."""
     _put_scan_row(table, {**scan_key('LAST', workspace=workspace), **outcome}, workspace)
-    if workspace is None:
-        bump_radar_version(table)
-    else:
-        bump_radar_version(table, workspace)
+    bump_radar_version(table, workspace)
     return outcome
 
 

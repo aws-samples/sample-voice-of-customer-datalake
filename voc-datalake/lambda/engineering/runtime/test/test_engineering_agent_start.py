@@ -111,7 +111,7 @@ def test_the_start_is_hard_capped_even_with_the_administrators_hard_cap_off(brok
 
     assert broker is not None
     store = RunStore(_table())
-    save_hard_cap(store.table, on=False, by='admin-1', at=datetime.now(UTC))
+    save_hard_cap(store.table, on=False, by='admin-1', at=datetime.now(UTC), workspace=None)
     store.table.meta.client.transact_write_items(TransactItems=ledger_updates(
         store.table.name, datetime.fromtimestamp(handler.clock(), UTC), Where('01JD3R4NZXQ7Y2W8K4M6P9T0AB', 'fixer-1',
                                                                               'wf_0123456789ab'),

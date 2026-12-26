@@ -32,6 +32,7 @@ JOB_FAILED = frozenset({'failed', 'error', 'cancelled'})
 def _module(node_type: str) -> ModuleType:
     if node_type not in EXECUTABLE_TYPES:
         raise NodeFailure(f'{node_type} is not executed by the node Lambda')
+    # imports no store: one of EXECUTABLE_TYPES' node modules (agents/nodes/), whose run(ctx) alone is called
     return import_module(f'agents.nodes.{node_type}')
 
 

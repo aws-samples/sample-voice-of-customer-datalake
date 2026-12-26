@@ -93,7 +93,7 @@ def test_a_slug_is_unique_within_its_workspace_only(tables):
     values = boards.validate_create({'name': 'Beta', 'template': 'beta', 'slug': 'beta'})
     in_a = boards.create_board(table, participants, values, 'ada', workspace=A)
     in_b = boards.create_board(table, participants, values, 'ada', workspace=B)
-    in_deployment = boards.create_board(table, participants, values, 'ada')
+    in_deployment = boards.create_board(table, participants, values, 'ada', workspace=None)
     with pytest.raises(boards.ConflictError):
         boards.create_board(table, participants, values, 'ada', workspace=A)
     for scope, board in ((A, in_a), (B, in_b), (None, in_deployment)):
@@ -105,7 +105,7 @@ def test_a_workspaces_rename_and_delete_touch_only_its_own_rows(tables):
     table, participants = tables
     values = boards.validate_create({'name': 'Beta', 'template': 'beta', 'slug': 'beta'})
     board = boards.create_board(table, participants, values, 'ada', workspace=A)
-    deployment_board = boards.create_board(table, participants, values, 'ada')
+    deployment_board = boards.create_board(table, participants, values, 'ada', workspace=None)
     renamed = boards.update_board(table, participants, board, {'slug': 'beta-two'}, workspace=A)
     assert renamed['slug'] == 'beta-two'
     assert boards.find_board(table, 'beta', workspace=A) is None
@@ -125,7 +125,7 @@ def test_a_workspaces_boards_write_no_sign_up_row_the_deployments_do(tables):
     values = boards.validate_create({'name': 'Beta', 'template': 'beta', 'audience': {'mode': 'anyone'}})
     boards.create_board(table, participants, values, 'ada', workspace=A)
     assert 'Item' not in participants.get_item(Key=BOARD_AUDIENCE_KEY)
-    boards.create_board(table, participants, values, 'ada')
+    boards.create_board(table, participants, values, 'ada', workspace=None)
     assert 'Item' in participants.get_item(Key=BOARD_AUDIENCE_KEY)
 
 

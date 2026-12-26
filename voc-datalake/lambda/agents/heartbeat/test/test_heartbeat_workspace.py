@@ -252,7 +252,7 @@ class TestTheHeartbeatsWiringInDefault:
                 'engineering': {'feedback_type': 'bug'}, 'enabled': False, 'active_run_id': 'ar_0123456789abcd'},
                 workspace=SCOPE)
             hb.run_heartbeat(_context(), now=NOW)
-        assert [call.args[3] for call in healed.call_args_list] == [SCOPE]
+        assert [call.kwargs['workspace'] for call in healed.call_args_list] == [SCOPE]
 
 
 class TestATickWithoutTheSetting:

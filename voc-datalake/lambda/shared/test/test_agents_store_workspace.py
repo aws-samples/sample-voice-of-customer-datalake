@@ -367,7 +367,7 @@ class TestTheTemplatesCopy:
                 agent_seed.default_workflow_copy(env.agents, 'Scout', self.CALLER, workspace=A)
             assert _rows(env.agents) == []
             # (the deployment's library is the engineering flows' own: there it is copied, as before)
-            workflow_id = agent_seed.default_workflow_copy(env.agents, 'Scout', self.CALLER)
+            workflow_id = agent_seed.default_workflow_copy(env.agents, 'Scout', self.CALLER, workspace=None)
             assert store.workflow_view(_found(store.get_workflow(env.agents, workflow_id, workspace=None)))['kind'] == 'engineering'
 
 

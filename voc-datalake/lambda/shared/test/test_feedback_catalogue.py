@@ -88,7 +88,7 @@ def test_every_in_place_writer_stores_only_catalogued_attributes() -> None:
     stored = {'pk': 'SOURCE#x', 'sk': 'FEEDBACK#1', 'category': 'delivery', 'processed_at': NOW,
               'gsi2sk': f'-0.6#{NOW}', 'issue_attributes': {'updated_at': NOW}, 'dimensions': {}}
     raw = {**FULL_MESSAGE, 'csv_replace': True}
-    change = category_change(stored, 'delivery', 'late', {'at': NOW})
+    change = category_change(stored, 'delivery', 'late', {'at': NOW}, workspace=None)
     written = (
         _names(attributes_update(stored, raw, NOW))
         | set(reenriched_fields(stored, raw, _enrichment(), ({'k': 'v'}, {'k': 'ai'})))

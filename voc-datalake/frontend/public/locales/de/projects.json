@@ -82,6 +82,7 @@
     "noMembers": "Bisher wurde niemand eingeladen.",
     "noOwner": "Kein Inhaber",
     "noResults": "Keine passenden Benutzer",
+    "moreResults": "Es passen mehr Personen, als angezeigt werden. Geben Sie mehr vom Namen oder der E-Mail ein, um die Liste einzugrenzen.",
     "owner": "Inhaber",
     "readOnlyNotice": "Nur der Projektinhaber oder ein Administrator kann die Freigabe ändern.",
     "remove": "{{name}} entfernen",

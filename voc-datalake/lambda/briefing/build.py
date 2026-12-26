@@ -28,8 +28,9 @@ from briefing.todos import TODO_PROVIDERS, PersonalTables, Reader
 from briefing.writer import PersonalInput, Words, write_org, write_personal
 from shared import briefing_prefs as prefs
 from shared import briefing_store as store
-from shared import job_notices
+from shared import deployment_freeze, job_notices
 from shared.brief_cards import SEVERITIES, BriefCard, BriefContext, CardAction, Severity
+from shared.briefing_mail import message_scopes
 from shared.briefing_requests import REASON_SCHEDULED
 from shared.category_access import CategoryScope
 from shared.category_gate import scope_for_caller
@@ -112,8 +113,8 @@ def _org_is_fresh(row: Mapping[str, Any] | None, marker: str, now: datetime) -> 
     return generated is not None and (row.get('feedback_marker') == marker or now - generated < ORG_MAX_AGE)
 
 
-def org_layer(tables: Tables, scope: CategoryScope, now: datetime, marker: str,
-              workspace: WorkspaceScope | None = None) -> OrgLayer:
+def org_layer(tables: Tables, scope: CategoryScope, now: datetime, marker: str, *,
+              workspace: WorkspaceScope | None) -> OrgLayer:
     """The scope group's org cards: the stored layer when fresh, else built now (one model call), in ``workspace``
     (its own reviews, counters, Radar and company memory; the deployment's when None)."""
     day = now.astimezone(UTC).strftime('%Y-%m-%d')
@@ -143,7 +144,7 @@ def org_layer(tables: Tables, scope: CategoryScope, now: datetime, marker: str,
     return org
 
 
-def my_project_names(projects_table: Any, sub: str, workspace: WorkspaceScope | None = None) -> list[str]:
+def my_project_names(projects_table: Any, sub: str, *, workspace: WorkspaceScope | None) -> list[str]:
     """Names of the projects of ``workspace`` (the deployment's when None) the reader owns or is a member of (newest
     first, bounded)."""
     if projects_table is None:
@@ -179,7 +180,7 @@ def _write_for_reader(tables: Tables, reader: Reader, scope: CategoryScope, card
                                 workspace=workspace)
     return write_personal(PersonalInput(
         cards=cards, grounding_text=grounding.text, instructions=instructions, language=str(settings['language']),
-        projects=my_project_names(tables.projects, reader.sub, workspace), day=day,
+        projects=my_project_names(tables.projects, reader.sub, workspace=workspace), day=day,
     ))
 
 
@@ -200,13 +201,14 @@ def _store_brief(tables: Tables, reader: Reader, day: str, fields: Mapping[str, 
 
 
 def _deliver(reader: Reader, row: Mapping[str, Any], cards: Iterable[BriefCard], words: Words,
-             settings: Mapping[str, Any], day: str, site_url: str) -> bool:
-    """Mail a scheduled brief when the reader turned email on (SNS delivers only once confirmed)."""
+             settings: Mapping[str, Any], day: str, site_url: str, workspace: WorkspaceScope | None) -> bool:
+    """Mail a scheduled brief when the reader turned email on (SNS delivers only once confirmed), under its scopes
+    (shared/briefing_mail.py ``message_scopes``: default's also under ``deployment``, the scope its copy came from)."""
     if not (settings['enabled'] and settings['email'] and row.get('subscription_arn')):
         return False
     subject, message = mailer.compose(cards=list(cards), headline=words.headline, summary=words.summary,
                                       language=str(settings['language']), day=day, site_url=site_url)
-    mailer.publish(reader.sub, subject, message)
+    mailer.publish(reader.sub, subject, message, message_scopes(workspace, deployment_freeze.move_state()))
     return True
 
 
@@ -270,7 +272,7 @@ def build_for_user(tables: Tables, request: BuildRequest, now: datetime) -> dict
     scope = scope_for_caller(Caller(subject=reader.sub, is_admin=reader.is_admin, username=reader.username),
                              tables.aggregates, workspace=workspace)
     marker = store.feedback_marker(tables.aggregates, now, workspace=workspace)
-    org = org_layer(tables, scope, now, marker, workspace)
+    org = org_layer(tables, scope, now, marker, workspace=workspace)
     words = _write_for_reader(tables, reader, scope,
                               org.cards + _personal_cards(tables, reader, scope, now, workspace),
                               settings, day, workspace)
@@ -285,7 +287,7 @@ def build_for_user(tables: Tables, request: BuildRequest, now: datetime) -> dict
     }, workspace)
     notify_brief(request.sub, day, store.STATUS_READY, workspace)
     mailed = request.reason == REASON_SCHEDULED and _deliver(
-        reader, row, cards, words, settings, day, request.site_url)
+        reader, row, cards, words, settings, day, request.site_url, workspace)
     logger.info('Brief built', extra={'cards': len(cards), 'model_calls': model_calls,
                                       'reason': request.reason, 'mailed': mailed})
     return {'outcome': 'built', 'model_calls': model_calls, 'cards': len(cards)}

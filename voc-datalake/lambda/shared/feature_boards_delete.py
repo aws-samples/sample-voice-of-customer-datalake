@@ -63,7 +63,7 @@ def parse_with_requests(params: Mapping[str, Any] | None) -> bool:
 
 def remove_board_and_requests(table: Any, participants: Any, board: Mapping[str, Any], *,
                               with_requests: bool, actor: Mapping[str, str] | None = None,
-                              workspace: WorkspaceScope | None = None) -> BoardRemoval:
+                              workspace: WorkspaceScope | None) -> BoardRemoval:
     """Delete ``board`` of ``workspace`` (an empty one only, unless ``with_requests``); ``actor`` is recorded."""
     board_id = str(board['board_id'])
     if not with_requests:

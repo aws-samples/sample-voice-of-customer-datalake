@@ -332,7 +332,7 @@ def _hard_cap(on: bool) -> None:
     from datetime import UTC, datetime
 
     from engineering.settings import save_hard_cap
-    save_hard_cap(_runs().table, on=on, by='admin-1', at=datetime.now(UTC))
+    save_hard_cap(_runs().table, on=on, by='admin-1', at=datetime.now(UTC), workspace=None)
 
 
 def _start_budgeted() -> None:

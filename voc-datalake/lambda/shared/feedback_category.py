@@ -130,21 +130,21 @@ class CategoryChange:
 
 
 def category_change(
-    item: Mapping[str, Any], category: str, subcategory: str | None, override: dict,
-    scope: WorkspaceScope | None = None,
+    item: Mapping[str, Any], category: str, subcategory: str | None, override: dict, *,
+    workspace: WorkspaceScope | None,
 ) -> CategoryChange:
     """Move ``item`` to ``category``/``subcategory`` (None removes it), conditionally.
 
     The condition holds only while the item exists and still has the category
     that was read — otherwise the write is a lost update (callers answer 409).
     Keys and ``gsi2sk`` are untouched; only ``gsi2pk`` moves: to ``CATEGORY#{category}``, or for an item of the
-    workspace ``scope`` to its ``WS#{ws}#CATEGORY#…`` (shared/feedback_partitions.py).
+    workspace ``workspace`` to its ``WS#{ws}#CATEGORY#…`` (shared/feedback_partitions.py).
     """
     change = CategoryChange(
         sets=['#cat_c = :cat_c', '#cat_g = :cat_g', '#cat_src = :cat_src', '#cat_o = :cat_o'],
         names={'#cat_c': 'category', '#cat_s': 'subcategory', '#cat_g': 'gsi2pk',
                '#cat_src': 'category_source', '#cat_o': 'category_override'},
-        values={':cat_c': category, ':cat_g': category_partition(scope, category),
+        values={':cat_c': category, ':cat_g': category_partition(workspace, category),
                 ':cat_src': CATEGORY_SOURCE_MANUAL, ':cat_o': override},
     )
     if subcategory is None:
@@ -189,15 +189,15 @@ def assignment_clauses(fields: Mapping[str, Any], prefix: str) -> tuple[list[str
     return sets, names, values
 
 
-def keep_before_edit(item: Mapping[str, Any], edit: ManualEdit, update_kwargs: Mapping[str, Any],
-                     scope: WorkspaceScope | None = None) -> None:
+def keep_before_edit(item: Mapping[str, Any], edit: ManualEdit, update_kwargs: Mapping[str, Any], *,
+                     workspace: WorkspaceScope | None) -> None:
     """Keep ``item`` as it was before ``update_kwargs`` ran (``shared.silver_provenance``; never raises); an item of
-    the workspace ``scope`` under ``ws/{ws}/silver/``.
+    the workspace ``workspace`` under ``ws/{ws}/silver/``.
 
     Called once the conditional update succeeded, so a refused edit leaves no version.
     """
     keep_silver_version(item, actor=edit.actor, reason=edit.reason, changed_fields=fields_of_update(update_kwargs),
-                        scope=scope)
+                        scope=workspace)
 
 
 def update_expression(sets: list[str], removes: list[str]) -> str:

@@ -81,6 +81,7 @@
     "noMembers": "No one has been invited yet.",
     "noOwner": "No owner",
     "noResults": "No matching users",
+    "moreResults": "More people match than are shown. Type more of the name or email to narrow the list.",
     "owner": "Owner",
     "readOnlyNotice": "Only the project owner or an admin can change sharing.",
     "remove": "Remove {{name}}",

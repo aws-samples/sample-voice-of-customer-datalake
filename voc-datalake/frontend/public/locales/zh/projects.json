@@ -82,6 +82,7 @@
     "noMembers": "尚未邀请任何人。",
     "noOwner": "无所有者",
     "noResults": "没有匹配的用户",
+    "moreResults": "匹配的人比显示的更多。请输入更多姓名或邮箱内容以缩小列表。",
     "owner": "所有者",
     "readOnlyNotice": "只有项目所有者或管理员可以更改共享设置。",
     "remove": "移除 {{name}}",

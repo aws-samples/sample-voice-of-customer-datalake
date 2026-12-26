@@ -40,6 +40,7 @@ def load(name: str) -> Grammar:
     language = BY_NAME[name]
     try:
         ts = binding()
+        # imports no store: a tree-sitter grammar package (languages.py names each), never a module of this repo
         pointer = getattr(importlib.import_module(language.module), language.function)()
         grammar = ts.Language(pointer)
         tags = ts.Query(grammar, (QUERIES / language.query_dir / 'tags.scm').read_text())
