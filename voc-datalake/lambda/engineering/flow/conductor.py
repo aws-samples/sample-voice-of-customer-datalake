@@ -9,8 +9,9 @@ it did, a map's shards, a person's decisions) and says, for every step, where it
 - ``running``: tasks of it are under way (more may still be posted where the step takes several);
 - ``collecting``: a board whose posters are still at work: it takes their posts, and the coordinator's, before its
   turn comes;
-- ``done``; ``not_yet_run``: the runtime cannot do the step yet, and the flow goes on without it; ``passed``: a person
-  went past it (a human decision point, or a step that stopped);
+- ``done``; ``not_yet_run``: a step the flow went on without (a step after a map a person passed without shards, or
+  a memory or learning loop step a run started before 8.00.00 recorded so, ``BoardState.not_yet_run``); ``passed``: a
+  person went past it (a human decision point, or a step that stopped);
 - ``blocked``: one of its tasks ended without being done (failed, or needing a person) and nobody decided since;
   ``stopped``: the runtime cannot do it and the flow cannot go on without it; ``human``: a human decision point the
   flow reached. Each of these three puts the run at a person, the step named;
@@ -44,9 +45,15 @@ What each step type means here:
   hunter's task at this step, or the run coordinator itself for a Feature's plan) and then to the reviewer again, at
   most ``max_rounds`` times (2); one more ``request_changes`` takes its ``fail`` arrow, to a person. A verdict not read
   yet keeps it running, never a pass.
-- ``memory`` and ``learning_loop``: not run yet; the flow goes on (a read is context, a write a record, the learning
-  loop the run's own retrospective at its end, which still runs). ``self_improvement``: not run yet, and it is the
-  whole of its flow's work, so it stops at a person.
+- ``memory`` and ``learning_loop`` (8.00.00, the platform's steps, ``PLATFORM_STEPS``): ready when their turn comes,
+  with no role, and done once the platform recorded them (``STEP#<step>#done``, with what they did:
+  ``flow/step_memory.py``): the board runs a ready one as the run coordinator reads the flow (``board/flow_guard.py``),
+  through the runtime's ``flow_step`` (``runtime/flow_steps.py``), and the supervisor's tick runs one still ready. A
+  memory read recalls the memories for the steps after it (their agents' briefs take them); a memory write and a
+  learning loop run the run's Learn over the attempts so far (``learning/loop.py`` ``learn_at_step``), so the lessons
+  reach the later agents of those roles. A run started before 8.00.00 that recorded such a step ``not_yet_run``
+  keeps it so (its release went on without it). ``self_improvement``: not run by a flow, and it is the whole of its
+  flow's work, so it stops at a person.
 - ``stop_at_pr``: the flow ends at the pull request, ready for review or a draft as the run's ``META`` says
   (``BoardState.draft_pr``, 7.71.04: its words were always "the draft pull request", which a run's coordinator
   repeated for one ready for review); the broker's dial still decides whether one is opened;
@@ -125,12 +132,17 @@ SHARD_SOURCES: Final = frozenset({'packages', *PAGE_SOURCES})
 GATE_ROLES: Final = (GATE_RUNNER, 'fixer', 'builder', 'committer', 'commit-reviewer', FINAL_GO_ROLE)
 TERMINALS: Final = frozenset({'end', NODE_STOP_AT_PR})
 
-#: Why a step the runtime cannot run yet is passed, or stops the run.
-NOT_RUN: Final = {
-    'memory': 'memory steps are not run yet: the flow goes on without this read or write',
-    'learning_loop': "a flow's learning loop is not run yet: the flow goes on (the run's retrospective still runs "
-                     'at its end)',
+#: (8.00.00) The steps the platform does itself, no agent's task: what each does while it is ready.
+PLATFORM_STEPS: Final = frozenset({'memory', 'learning_loop'})
+PLATFORM_READY: Final = {
+    'memory': ('the platform runs this step as you read the flow: a read recalls the memories for the steps after '
+               "it, a write the run's lessons so far"),
+    'learning_loop': "the platform runs this step as you read the flow: the run's Learn over the attempts so far",
 }
+#: (8.00.00) A memory or learning loop step a run started before 8.00.00 recorded ``not_yet_run``: kept so.
+PASSED_BEFORE: Final = 'passed without being run by the release this run started on (its record says so)'
+#: (8.00.00) What the run coordinator does at a ready platform step.
+PLATFORM_NEXT: Final = 'post nothing: the platform runs it as you read the flow (read the flow again while it is ready)'
 #: Where a flow's ``stop_at_pr`` ends it, as the run's pull request opens (``BoardState.draft_pr``).
 PR_END: Final = {False: 'the flow ends at the pull request, ready for review',
                  True: 'the flow ends at the draft pull request'}
@@ -147,6 +159,8 @@ NEXT: Final = {
     'plan_check': ("post the plan reviewer's task (it reads the newest plan); when it asks for changes, have the "
                    'planner write the plan again (a hunter task at this step, or write it yourself for your own plan), '
                    'then post the reviewer\'s task again'),
+    'memory': PLATFORM_NEXT,
+    'learning_loop': PLATFORM_NEXT,
 }
 #: (8.00.00, G248) What the run coordinator does at a ready map by pages, by its ``shard_by``.
 NEXT_PAGES: Final = {
@@ -297,6 +311,9 @@ class BoardState:
     inherited: frozenset[str] = frozenset()
     #: (7.71.04) The run's pull request opens as a draft (its ``META``'s ``pull_request``): how its end is worded.
     draft_pr: bool = False
+    #: (8.00.00) The steps the run recorded ``not_yet_run`` (``STEP#<step>#not_yet_run``): a memory or learning loop
+    #: step one names was passed by the release the run started on, and stays passed.
+    not_yet_run: frozenset[str] = frozenset()
 
 
 @dataclass(frozen=True)
@@ -398,6 +415,11 @@ class Plan:
     def not_yet_run(self) -> list[StepState]:
         return [state for state in self.steps.values() if state.status == NOT_YET_RUN]
 
+    def platform_ready(self) -> list[StepState]:
+        """(8.00.00) The memory and learning loop steps whose turn has come, in the flow's order: the platform's to
+        run (``runtime/flow_steps.py``)."""
+        return [state for state in self.steps.values() if state.type in PLATFORM_STEPS and state.status == READY]
+
     @property
     def decision_point(self) -> str:
         """The run's decision point while the flow waits at a person (``flow:<step>``), else ''."""
@@ -418,7 +440,8 @@ class Plan:
         per_shard = flow_step.type == 'agent' and step in self.flow.region
         poster_allowed = poster == COORDINATOR or (flow_step.type == 'board'
                                                    and poster in (flow_step.params.get('posters') or ()))
-        takes = ', '.join(state.roles) or 'none: the run coordinator does it itself'
+        takes = ', '.join(state.roles) or ('none: the platform runs it' if flow_step.type in PLATFORM_STEPS
+                                           else 'none: the run coordinator does it itself')
         left = ', '.join(state.shards_left[:5]) or 'none'
         # (the first that holds is the refusal, in this order)
         checks: tuple[tuple[bool, Refusal], ...] = (
@@ -453,6 +476,8 @@ class Plan:
         # (an empty board's work was the coordinator's to post when it is the board's only poster)
         others_post = bool(set(flow_step.params.get('posters') or ()) - {COORDINATOR})
         checks: tuple[tuple[bool, str], ...] = (
+            (flow_step.type in PLATFORM_STEPS,
+             f'step {step} is the platform\'s: it runs as you read the flow (read_flow), never by complete_step'),
             (not (own or board), f'step {step} is not one the run coordinator records done: its tasks do'),
             (state.status != READY, f'step {step} is {state.status}: a board closes only once its turn has come and '
                                     'nothing on it is under way' if board else f'step {step} is {state.status}, not ready'),
@@ -587,10 +612,19 @@ class _Conductor:
             NODE_STOP_AT_PR: lambda s: self._state(s, DONE, reason=PR_END[self.board.draft_pr]),
             'reduce': lambda s: self._state(s, DONE),
             'self_improvement': lambda s: self._passed_or(s, SELF_IMPROVEMENT_STOP),
-            **{kind: lambda s: self._state(s, NOT_YET_RUN, reason=NOT_RUN[s.type]) for kind in NOT_RUN},
+            **{kind: self._platform for kind in PLATFORM_STEPS},
         }
         unknown = f'the runtime does not run {step.type or "this kind of"} step'
         return kinds.get(step.type, lambda s: self._passed_or(s, unknown))(step)
+
+    def _platform(self, step: Step) -> StepState:
+        """(8.00.00) A memory or learning loop step: done once the platform recorded it, ready (no role) until then;
+        passed when a run started before 8.00.00 recorded it ``not_yet_run``."""
+        if step.id in self.board.completed:
+            return self._state(step, DONE)
+        if step.id in self.board.not_yet_run:
+            return self._state(step, NOT_YET_RUN, reason=PASSED_BEFORE)
+        return self._state(step, READY, reason=PLATFORM_READY[step.type])
 
     def _end(self, step: Step) -> StepState:
         if step.params.get('status') != 'needs_human':

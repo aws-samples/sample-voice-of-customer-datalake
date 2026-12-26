@@ -38,7 +38,7 @@ or needing a person, and the gate's verdict on the person's work is not the agen
 from __future__ import annotations
 
 import re
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from decimal import Decimal
 from typing import Final, Literal
@@ -336,19 +336,22 @@ def _failures(attempts: Sequence[Attempt], judged: Mapping[str, GateVerdict]) ->
 
 
 def pick_to_coach(failures: Sequence[FailedAttempt],
-                  take: Callable[[FailedAttempt], bool] = lambda _failure: True) -> tuple[FailedAttempt, ...]:
-    """The first failure per role and coach kind, at most ``MAX_COACHED`` (the coach never coaches itself), in the
-    order given (most severe first); ``take`` may still refuse one (a carried failure another run claimed first)."""
+                  take: Callable[[FailedAttempt], bool] = lambda _failure: True, *,
+                  seen: Iterable[tuple[str, str]] = (), most: int = MAX_COACHED) -> tuple[FailedAttempt, ...]:
+    """The first failure per role and coach kind, at most ``most`` (``MAX_COACHED`` by default; the coach never
+    coaches itself), in the order given (most severe first); ``take`` may still refuse one (a carried failure another
+    run claimed first). ``seen`` (8.00.00): the role and kind pairs an earlier choice of the same run took (a flow's
+    learning step, ``loop.py``), never taken again, so a run never learns one lesson twice."""
     chosen: list[FailedAttempt] = []
-    seen: set[tuple[str, str]] = set()
+    taken: set[tuple[str, str]] = set(seen)
     for failure in failures:
-        key = (failure.attempt.role, failure.kind)
-        if failure.attempt.role == 'coach' or key in seen or not take(failure):
-            continue
-        seen.add(key)
-        chosen.append(failure)
-        if len(chosen) == MAX_COACHED:
+        if len(chosen) >= most:
             break
+        key = (failure.attempt.role, failure.kind)
+        if failure.attempt.role == 'coach' or key in taken or not take(failure):
+            continue
+        taken.add(key)
+        chosen.append(failure)
     return tuple(chosen)
 
 
