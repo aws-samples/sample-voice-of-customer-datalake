@@ -128,7 +128,8 @@ class TestPlanning:
         assert argv['py.install'] == ('python3', '-I', '-m', 'pip', 'install', '--isolated', '--quiet',
                                       '--only-binary=:all:', '--index-url', 'https://pypi.org/simple',
                                       '-r', 'requirements-dev.txt')
-        assert argv['rust.fetch'] == ('cargo', '--config', "build.rustc-wrapper=''", '--config',
+        assert argv['rust.fetch'] == ('sh', '-c', 'rm -f "${CARGO_HOME:-$HOME/.cargo}/config.toml" && exec "$@"', 'sh',
+                                      'cargo', '--config', "build.rustc-wrapper=''", '--config',
                                       "build.rustc-workspace-wrapper=''", 'fetch', '--locked')
         assert all('--offline' in argv[step] for step in ('rust.clippy', 'rust.test'))
         pnpm = _plan({'package.json': '{}', 'pnpm-lock.yaml': '', 'a.ts': ''}).checks[0].argv
@@ -261,7 +262,8 @@ class TestRefusals:
         ({'steps': [_step(when_any={'file': 'a'})]}, 'conditions must be a list of tables'),
         ({'steps': [_step(when_any=['a'])]}, 'a condition must be a table'),
         ({'steps': [_step(when_any=[{'path': 'a'}])]}, "unknown keys ['path']"),
-        ({'steps': [_step(when_any=[{'file': 'a', 'glob': '*'}])]}, 'exactly one of "file", "glob" and "absent"'),
+        ({'steps': [_step(when_any=[{'file': 'a', 'glob': '*'}])]},
+         'exactly one of "file", "glob", "absent" and "deps_cache"'),
         ({'steps': [_step(when_any=[{'file': '../a'}])]}, '"../a" must be a path inside the repository'),
         ({'own_gate': []}, "unknown keys ['own_gate']"),
         ({'tools': {'x': 'cargo'}}, 'every [tools] entry must be a table'),

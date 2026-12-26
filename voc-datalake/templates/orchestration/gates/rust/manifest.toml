@@ -32,12 +32,21 @@ id = "rust.fetch"
 language = "rust"
 name = "cargo fetch"
 kind = "setup"
-# No rustc wrapper the repository's .cargo/config.toml names runs here.
-argv = ["cargo", "--config", "build.rustc-wrapper=''", "--config", "build.rustc-workspace-wrapper=''", "fetch"]
+# No rustc wrapper the repository's .cargo/config.toml names runs here. 8.00.00: the source replacement an earlier
+# round's offline fetch left in cargo's home (below) is removed first, so a lock file changed since fetches online.
+argv = ["sh", "-c", "rm -f \"${CARGO_HOME:-$HOME/.cargo}/config.toml\" && exec \"$@\"", "sh",
+        "cargo", "--config", "build.rustc-wrapper=''", "--config", "build.rustc-workspace-wrapper=''", "fetch"]
 timeout_s = 1200
+# 8.00.00: offline from the connection's dependency cache when it has a usable entry of the lock file
+# (docs/autonomous-engineering.md → The dependency caches): a Cargo local registry of the locked crates (each by its
+# checksum) replaces crates.io in cargo's home, for this step and every later cargo of the session.
+[[steps.prefer]]
+when = [{ deps_cache = "Cargo.lock" }]
+argv = ["sh", "-c", "printf '[source.crates-io]\\nreplace-with = \"voc-deps\"\\n\\n[source.voc-deps]\\nlocal-registry = \"%s\"\\n' \"$1\" > \"${CARGO_HOME:-$HOME/.cargo}/config.toml\" && exec cargo --config \"build.rustc-wrapper=''\" --config \"build.rustc-workspace-wrapper=''\" fetch --locked --offline", "sh", "{deps}"]
 [[steps.prefer]]
 when = [{ file = "Cargo.lock" }]
-argv = ["cargo", "--config", "build.rustc-wrapper=''", "--config", "build.rustc-workspace-wrapper=''", "fetch",
+argv = ["sh", "-c", "rm -f \"${CARGO_HOME:-$HOME/.cargo}/config.toml\" && exec \"$@\"", "sh",
+        "cargo", "--config", "build.rustc-wrapper=''", "--config", "build.rustc-workspace-wrapper=''", "fetch",
         "--locked"]
 
 [[steps]]

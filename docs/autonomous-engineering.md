@@ -81,10 +81,12 @@ and improve from run to run (versioned skills, a coach, memory, a benchmark). Th
   import them or declare a dependency on them in their manifests (`knowledge/package_graph.py`).
 - **Warm caches** in S3 under `engineering/cache/<connection>/…`, per (connection, commit) and (connection, lockfile
   hash), expiring after 30 days (`engineering-cache-expiry`). An agent reads only its connection's prefix; only
-  `voc-engineering-cache` (fetch only, no repository code) writes checkouts. Gradle and Maven get no shared dependency
-  cache: their resolution runs in the sandbox through the dependency step's own proxy (registries only). A Gradle build
-  that forks a daemon (`org.gradle.jvmargs`) needs loopback, which that step's firewall rejects.
-- Not built yet: the dependency caches' filler.
+  `voc-engineering-cache` (no repository code: git only fetches, and the dependency caches' filler only downloads)
+  writes them ([The dependency caches](#the-dependency-caches)). npm's `package-lock.json`, a hashed
+  `requirements.txt` / `requirements-dev.txt` and Cargo's `Cargo.lock` install offline from their entry in the gate
+  packs. Gradle and Maven get no shared dependency cache: no lock file of theirs pins every artifact's hash, so their
+  resolution runs in the sandbox through the dependency step's own proxy (registries only). A Gradle build that forks a
+  daemon (`org.gradle.jvmargs`) needs loopback, which that step's firewall rejects.
 
 ## Repository connectors
 
@@ -592,7 +594,51 @@ layout in `cache_layout.py`, CDK `lib/stacks/engineering-cache.ts`, a hash-pinne
   its connections' SSM parameters and claim rows; no list or delete. The supervisor and delivery roles read READY only
   (a missing one is 403). The raw bucket's `DenyEngineeringCacheWritesButTheWriters` denies writes there to all but
   `voc-engineering-cache-<account>-<region>`. Data Explorer refuses saves under `engineering/`, but can preview them.
-- Not built: the dependency caches' filler.
+
+<a id="the-dependency-caches"></a>**The dependency caches** (8.00.00). The same function's dependency mode
+(`voc-datalake/lambda/engineering/connectors/deps_fill.py`; parsers `lockfiles.py`, downloads `registries.py`, keys
+`deps_store.py` and `cache_layout.py`, the layout shared with the gate's reader in `deps_layout.py`) fills one entry per
+(connection, lockfile hash, generation), and runs no repository code: it parses the lock file as data and downloads.
+- *Layout.* `engineering/cache/<connection>/deps/<lockfile hash>/g<N>/`: `LOCKFILE` (the lock file's bytes; the hash is
+  their sha256), `store/` (npm: its content store, `_cacache/content-v2/sha512/…`, each tarball under the sha512 its
+  lock file pins; pip: the wheels; Cargo: a local registry, `index/…` with the locked versions' index lines and
+  `<name>-<version>.crate`), and `READY` last (each file's size and sha256, `usable_until` 28 days after writing).
+  Every object is written create-only (`If-None-Match: *`), each artifact with its sha256 for S3 to check. `N` is the
+  checkout cache's generation.
+- *When.* A checkout fill that made its entry, with 30 s of its deadline left, lists the commit in the bare repository
+  it just fetched (`git ls-tree`, `git cat-file`: object reads only), keeps up to 10 lock files (`package-lock.json`,
+  `requirements.txt`, `requirements-dev.txt`, `Cargo.lock`, outside `node_modules`, `vendor`, `target` and the like;
+  16 MB each) the parsers accept, stashes each as its entry's `LOCKFILE` and starts a dependency fill of it with an
+  asynchronous invoke of its own function, unless its `READY` is there. Best effort: nothing waits for it, and a
+  failure never fails the checkout. An entry already cached before 8.00.00 gets its dependency fills with its next
+  generation (within 14 days).
+- *The fill.* A claim row per entry (`WS#<ws>#CACHE#<connection>` / `DEPS#<hash>#G#<N>`) keeps fills apart. The lock
+  file read back must have the hash its key names. Every artifact needs its pinned hash and a URL on the public
+  registries (`registries.py` `REGISTRY_HOSTS`: npm, PyPI, crates.io, the Go module proxy, Maven Central; https on
+  443, no user name, no redirect followed); a requirements file's wheels come from PyPI's file list of each pinned
+  version (those whose sha256 is pinned, for Linux on arm64 or any platform), Cargo's index lines from the sparse
+  index (each checked to carry the lock's checksum). A package for another OS or CPU is left out, as npm leaves it
+  out. Each download (8 at once) is checked against its pinned hash before it is stored. Bounds: 256 MB per artifact,
+  2 GB and 20,000 files per entry. A lock file with a missing or mismatched hash, a git or path dependency, another
+  registry, an unpinned requirement or a requirements option (`-r`, `-e`, an index or a link), or an entry past a cap
+  writes `REFUSED` with its reason and ends the entry for this generation (the gate installs online). A fill that runs
+  out of its time hands itself on, keeping what it stored, at most 8 times; a registry that is down or rate limiting
+  ends it (`CacheFailed`; the next checkout fill with the same lock file starts it again).
+- *Egress and cost.* The function runs in no VPC, on Lambda's own internet access, as its checkout fetch reaches the
+  repository host: no NAT, endpoint or other fixed cost. The allowlist is the filler's code (`check_url`), never
+  configuration. Pay per use: invocations, S3 storage (expired with the checkouts at 30 days) and requests.
+- *The offline install.* The gate runner's harness (`runtime/harness/deps_cache.py`) takes, for each root's lock file,
+  the sha256 of its bytes in the checkout (a task that edits the lock file has another, so it installs online) and the
+  newest generation whose `READY` names that hash and kind and is not past `usable_until`, in its read-only mount
+  (`/mnt/voc-cache/deps/…`). The packs' `deps_cache` condition holds then, and the setup step's `{deps}` is the
+  entry's `store/` (`quality_gate/packs.py`): `npm ci --offline` from npm's cache filled from it (`ts.install`,
+  `py.node-tools`), `pip install --no-index --find-links {deps} --require-hashes` (`py.install`), and `cargo fetch
+  --locked --offline` with crates.io replaced by the local registry in cargo's home for the session's later cargo
+  commands (`rust.fetch`; its online form removes that replacement first). Without a usable entry each step installs
+  from the registries as before.
+- *IAM.* The writer's role also holds `s3:GetObject` on `engineering/cache/*/deps/*` (the stashed lock file, an
+  artifact already stored), `kms:Decrypt` on the stack's key through S3 for those keys only, and
+  `lambda:InvokeFunction` on itself by name (`lib/stacks/engineering-cache.ts`).
 
 **The run.** `start_run` (from `POST /agents/engineering/runs` via voc-engineering-start) writes `WS#<ws>#RUN#<run>` /
 `META` (caps, goal, repository, flow, connection, base commit, language) with its `coordinate` task, lists it in
@@ -1062,7 +1108,11 @@ Budget alerts at 80%, 100% and each further 50% stop nothing; the optional hard 
 
 - Connections, approvals, skill versions and the CI attestation are managed through REST and the web app only, with no
   MCP tool; MCP covers runs ([MCP for runs](#mcp-for-runs)).
-- Not built yet: a self-managed GitLab instance; the dependency caches' filler; per-step waits in AI-assisted mode.
+- Not built yet: a self-managed GitLab instance; per-step waits in AI-assisted mode.
+- The dependency caches serve npm's, pip's (hashed requirements files) and Cargo's lock files; Go has no gate pack,
+  and Maven and Gradle no lock file that pins every artifact's hash, so they resolve through the dependency step's
+  proxy. Whether `npm ci --offline` and Cargo's local registry install every real lock file offline is not yet
+  checked on a live run.
 - Open decision: whether a passing skill version may apply itself in AI-driven mode.
 - No step invokes the benchmark (only the by-hand `benchmark.drive`); no measured run on a real model; a
   connection's own cases are not built.

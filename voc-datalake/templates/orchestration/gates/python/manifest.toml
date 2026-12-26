@@ -47,11 +47,21 @@ kind = "setup"
 argv = []
 timeout_s = 1200
 # Into the gate's environment ({python} is its interpreter). Wheels only (no setup.py runs), from PyPI, with pip's
-# own configuration ignored; `-I` so a pip.py the repository holds is never the pip that runs.
+# own configuration ignored; `-I` so a pip.py the repository holds is never the pip that runs. 8.00.00: a requirements
+# file whose every line is pinned with its sha256 installs offline from the connection's dependency cache when it has
+# a usable entry of it (docs/autonomous-engineering.md → The dependency caches): the wheels its hashes pin, no index.
+[[steps.prefer]]
+when = [{ deps_cache = "requirements-dev.txt" }]
+argv = ["{python}", "-I", "-m", "pip", "install", "--isolated", "--quiet", "--only-binary=:all:", "--no-index",
+        "--find-links", "{deps}", "--require-hashes", "-r", "requirements-dev.txt"]
 [[steps.prefer]]
 when = [{ file = "requirements-dev.txt" }]
 argv = ["{python}", "-I", "-m", "pip", "install", "--isolated", "--quiet", "--only-binary=:all:",
         "--index-url", "https://pypi.org/simple", "-r", "requirements-dev.txt"]
+[[steps.prefer]]
+when = [{ deps_cache = "requirements.txt" }]
+argv = ["{python}", "-I", "-m", "pip", "install", "--isolated", "--quiet", "--only-binary=:all:", "--no-index",
+        "--find-links", "{deps}", "--require-hashes", "-r", "requirements.txt"]
 [[steps.prefer]]
 when = [{ file = "requirements.txt" }]
 argv = ["{python}", "-I", "-m", "pip", "install", "--isolated", "--quiet", "--only-binary=:all:",
@@ -71,6 +81,10 @@ kind = "setup"
 when_any = [{ file = "package-lock.json", contains = "\"node_modules/pyright\"" }]
 argv = ["npm", "ci", "--ignore-scripts", "--no-audit", "--no-fund", "--registry=https://registry.npmjs.org/"]
 timeout_s = 1200
+# 8.00.00: offline from the connection's dependency cache when it has a usable entry of the lock file (as ts.install).
+[[steps.prefer]]
+when = [{ deps_cache = "package-lock.json" }]
+argv = ["sh", "-c", "cache=\"${NPM_CONFIG_CACHE:-$HOME/.npm}\" && mkdir -p \"$cache/_cacache\" && cp -R \"$1/_cacache/.\" \"$cache/_cacache/\" && exec npm ci --offline --cache \"$cache\" --ignore-scripts --no-audit --no-fund --registry=https://registry.npmjs.org/", "sh", "{deps}"]
 
 [[steps]]
 id = "py.ruff"

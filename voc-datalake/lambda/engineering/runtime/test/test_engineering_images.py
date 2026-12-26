@@ -24,7 +24,7 @@ SHIPPED_RUNTIME = ('__init__.py', 'interface.py', 'tokens.py', 'checkout.py', 'c
                    'unit_runner.py')
 #: The broker's caller identity, which the runtime's agent roles come from (interface.ROLES).
 CONNECTORS = RUNTIME.parent / 'connectors'
-SHIPPED_CONNECTORS = ('__init__.py', 'identity.py')
+SHIPPED_CONNECTORS = ('__init__.py', 'identity.py', 'deps_layout.py')
 #: The deterministic gate the gate runner's run_gate runs in the session (7.50.00): its standard-library-only modules,
 #: and item A's orchestration loader once it lands (bundle.py, the standard library only: never its compiler,
 #: validator or runner, which read YAML and JSON Schemas).

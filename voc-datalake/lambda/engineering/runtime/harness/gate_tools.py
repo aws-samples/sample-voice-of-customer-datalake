@@ -40,6 +40,7 @@ from engineering.quality_gate import checks, packs
 from engineering.quality_gate.runner import CommandResult
 from engineering.runtime.checkout import CHECKOUT_DIR
 from engineering.runtime.checkpoints import run_prefix
+from engineering.runtime.harness import deps_cache
 from engineering.runtime.harness.coordinator import (
     MAX_FOLDER_PAGES,
     Built,
@@ -219,7 +220,9 @@ def run_gate(context: Built) -> dict[str, Any]:
     (``IMAGE_VENVS``, writable by repository code and outside the checkout), and its later steps run that environment's
     interpreter."""
     loaded = packs.load_packs(gates_dir(context.gates_dir))
-    repo = packs.RepoView.from_dir(Path(context.workspace.root))
+    root = Path(context.workspace.root)
+    # (8.00.00: a lock file's dependency cache entry in the session's mount, from which its setup step installs offline)
+    repo = packs.RepoView.from_dir(root, deps_entry=deps_cache.entry_reader(root))
     plan = packs.plan(packs.detect(loaded, repo), repo, venvs=gate_venvs(context.gate_venvs))
     ran = checks.run_plan(plan, SandboxRunner(context.runner, lambda: context.progress('the gate is still running')))
     context.checks = [{'name': f'{result.key}: {result.name}'[:200], 'status': 'pass' if not result.blocking

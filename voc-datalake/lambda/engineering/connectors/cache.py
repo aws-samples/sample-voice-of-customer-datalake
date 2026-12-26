@@ -19,7 +19,12 @@ redirect and no submodule, from a fresh directory under ``/tmp`` that is removed
    there, the objects repacked into one pack (the ref stays one loose file: S3 keeps no empty directory, and git
    needs the ``refs/`` directory to open a repository);
 4. the files checked against the caps (``cache_layout.check_size``), uploaded under ``repo.git/``, then ``READY``,
-   create-only, last.
+   create-only, last;
+5. (8.00.00) with time left, the commit's lock files read from that bare repository (``git ls-tree`` and ``git
+   cat-file``: they only read objects) and a dependency fill of each started asynchronously (``deps_fill``: the
+   dependency caches, ``engineering/cache/<connection>/deps/<lockfile hash>/g<N>/``), best effort. An event
+   ``{"mode": "deps", ...}`` is that fill (``deps_fill.handle``): it downloads what the lock file pins from the
+   public registries only, by URL and hash, and runs nothing.
 
 The token reaches git only through its environment (``GIT_CONFIG_COUNT``/``KEY``/``VALUE``: an ``http.extraHeader``
 for that repository's URL, ``Authorization: Basic`` of ``x-access-token:<token>``, as the host documents for an App
@@ -45,7 +50,7 @@ import tempfile
 import time
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
-from functools import cache
+from functools import cache, partial
 from typing import Any, Final, Protocol
 
 from botocore.exceptions import BotoCoreError, ClientError
@@ -70,6 +75,7 @@ from engineering.connectors.cache_layout import (
 from engineering.connectors.connections import PARAMETER_PREFIX_ENV, REPOSITORY
 from engineering.connectors.gitlab_api import GITLAB_URL, is_project_path
 from engineering.connectors.hosts import FetchAccess, HostBusy, HostError, NoConnection, remaining_until
+from engineering.connectors.lockfiles import Lockfile
 from engineering.quality_gate.text import redact
 from engineering.workspace.store import WRITE_BACKOFF_S, WRITE_TRIES, read_refusal
 from shared.invocation_cost import measure_invocation_cost
@@ -102,6 +108,9 @@ FETCH_RESERVE_SECONDS: Final = 2 * STEP_TIMEOUT_SECONDS + REPACK_TIMEOUT_SECONDS
 MIN_FETCH_SECONDS: Final = 10
 #: The most of a git failure's words that are kept (after redaction).
 MAX_GIT_ERROR: Final = 300
+#: (8.00.00) The checkout fill looks for the commit's lock files (the dependency caches, ``deps_fill``) only with this
+#: much of its deadline left (seconds): a listing and a few reads of the bare repository, a few puts and invokes.
+DEPS_DISCOVERY_RESERVE_SECONDS: Final = 30
 HOST_URL: Final = 'https://github.com/'
 #: Each host's web address (the fetch's remote) and the user name of its token's Basic authorization: an App's
 #: installation token goes as ``x-access-token``, a GitLab project access token as ``oauth2`` (as each host documents
@@ -193,7 +202,18 @@ class SubprocessGit:
     git: str = '/usr/bin/git'
 
     def __call__(self, args: Sequence[str], *, env: Mapping[str, str], timeout: float) -> None:
-        step = args[1] if args and args[0].startswith('--git-dir=') and len(args) > 1 else (args[0] if args else '')
+        self._run(args, env, timeout)
+
+    def read(self, args: Sequence[str], *, env: Mapping[str, str], timeout: float, limit: int) -> bytes:
+        """A read-only git command's output (the dependency caches' lock files: ``deps_fill.find_lockfiles``), at most
+        ``limit`` bytes, else ``GitFailed``; run as every other, with ``GIT_OPTIONS`` and only ``env``."""
+        output = self._run(args, env, timeout)
+        if len(output) > limit:
+            raise GitFailed(_step_of(args), f'its output is over {limit} bytes')
+        return output
+
+    def _run(self, args: Sequence[str], env: Mapping[str, str], timeout: float) -> bytes:
+        step = _step_of(args)
         try:
             done = subprocess.run(  # noqa: S603 — the distro's git, a fixed option list and the filler's own argv
                 [self.git, *GIT_OPTIONS, *args], env=dict(env), capture_output=True, timeout=timeout, check=False,
@@ -204,6 +224,12 @@ class SubprocessGit:
             raise GitFailed(step, error.strerror or 'git could not be run') from None
         if done.returncode != 0:
             raise GitFailed(step, done.stderr.decode('utf-8', 'replace')[-2 * MAX_GIT_ERROR:])
+        return done.stdout
+
+
+def _step_of(args: Sequence[str]) -> str:
+    """A git command's step: its subcommand, after ``--git-dir=`` when it names one."""
+    return args[1] if args and args[0].startswith('--git-dir=') and len(args) > 1 else (args[0] if args else '')
 
 
 def git_environment(home: str) -> dict[str, str]:
@@ -312,6 +338,11 @@ class CacheFiller:
     max_bytes: int = MAX_ENTRY_BYTES
     #: No file is uploaded past this many seconds into the fill.
     deadline_seconds: float = FILL_DEADLINE_SECONDS
+    #: (8.00.00) The commit's lock files read from the bare repository just built (``deps_fill.find_lockfiles`` on
+    #: ``SubprocessGit.read``: git only reads objects), and their dependency fills started (``deps_fill.DepsTrigger``):
+    #: both after READY, best effort, never a failure of the checkout. None (tests): no dependency fill.
+    lockfiles: Callable[[str, str, Mapping[str, str]], Sequence[Lockfile]] | None = None
+    deps: Callable[[str, int, Sequence[Lockfile]], int] | None = None
 
     def fill(self, connection: str, commit: str, generation: int, *, ends_by: float | None = None) -> str:
         """``ready`` when the entry of ``generation`` was already there, ``filled`` when this fill made it. Only the
@@ -358,10 +389,32 @@ class CacheFiller:
                                       'the cap, or a slow link): try again; nothing was marked ready')
                 self.store.upload(file_key(connection, commit, generation, entry.path),
                                   os.path.join(work, REPOSITORY_DIR, entry.path), entry.sha256)
-            return self.store.create(ready_key(connection, commit, generation),
-                                     manifest(connection, repository, commit, generation, files, self.clock()))
+            created = self.store.create(ready_key(connection, commit, generation),
+                                        manifest(connection, repository, commit, generation, files, self.clock()))
+            if created:
+                self._hand_on_dependencies(os.path.join(work, REPOSITORY_DIR), connection, commit, generation,
+                                           work, deadline)
+            return created
         finally:
             shutil.rmtree(work, ignore_errors=True)
+
+    def _hand_on_dependencies(self, repository: str, connection: str, commit: str, generation: int, work: str,
+                              deadline: float) -> None:
+        """The commit's lock files found and their dependency fills started (``lockfiles``, ``deps``), when the fill has
+        ``DEPS_DISCOVERY_RESERVE_SECONDS`` of its deadline left: best effort, logged, never the checkout's failure."""
+        if self.lockfiles is None or self.deps is None:
+            return
+        if self.clock() + DEPS_DISCOVERY_RESERVE_SECONDS > deadline:
+            logger.info('engineering cache: no time left to hand on the dependency caches',
+                        extra={'connection': connection})
+            return
+        try:
+            started = self.deps(connection, generation, self.lockfiles(repository, commit, git_environment(work)))
+        except Exception as error:  # noqa: BLE001 - the checkout is ready: its dependency caches are an extra, filled next time
+            logger.warning('engineering cache: the dependency caches were not handed on',
+                           extra={'connection': connection, 'error_type': type(error).__name__})
+            return
+        logger.info('engineering cache: dependency fills started', extra={'connection': connection, 'fills': started})
 
     def _build(self, work: str, connection: str, commit: str, deadline: float) -> tuple[str, list[EntryFile]]:
         """The repository (``owner/name``) and the files of its entry, built in ``work`` (the fill ends by
@@ -557,12 +610,18 @@ def _filler() -> CacheFiller:
     clients (each connection on its own host's), the raw bucket, voc-engineering."""
     import boto3
 
+    from engineering.connectors.deps_fill import DepsTrigger, find_lockfiles, hand_on
+    from engineering.connectors.deps_store import S3DepsStore
     from engineering.connectors.handler import TABLE_ENV, host_router
 
     host = host_router(os.environ[PARAMETER_PREFIX_ENV])
-    return CacheFiller(git=SubprocessGit(), store=S3EntryStore(boto3.client('s3'), os.environ[RAW_BUCKET_ENV]),
+    s3 = boto3.client('s3')
+    git = SubprocessGit()
+    return CacheFiller(git=git, store=S3EntryStore(s3, os.environ[RAW_BUCKET_ENV]),
                        claims=TableFillClaims(boto3.client('dynamodb'), os.environ[TABLE_ENV]),
-                       tokens=host.fetch_access, revoke=host.revoke_fetch_token)
+                       tokens=host.fetch_access, revoke=host.revoke_fetch_token,
+                       lockfiles=partial(find_lockfiles, git),
+                       deps=DepsTrigger(S3DepsStore(s3, os.environ[RAW_BUCKET_ENV]), hand_on()))
 
 
 #: What a fill leaves of Lambda's remaining time: the function's 240 s less FILL_DEADLINE_SECONDS.
@@ -579,7 +638,13 @@ def invocation_ends_by(context: object, now: float) -> float | None:
 def lambda_handler(event: Mapping[str, Any], context: object) -> dict[str, Any]:
     """``{"connection", "commit", "generation"}``: the entry made, or found ready. A refusal raises ``EntryRefused``, a
     claim held by another fill ``CacheBusy``, a failure ``CacheFailed`` (the runtime reads each by its type). The fill
-    keeps to Lambda's remaining time too, when ``context`` gives it (``invocation_ends_by``)."""
+    keeps to Lambda's remaining time too, when ``context`` gives it (``invocation_ends_by``). An event of the
+    dependency mode (``{"mode": "deps", ...}``, which a checkout fill starts) is a dependency fill
+    (``deps_fill.handle``)."""
+    if event.get('mode') == 'deps':   # (deps_store.DEPS_MODE: that module imports this one)
+        from engineering.connectors.deps_fill import handle
+
+        return handle(event, context)
     connection, commit = str(event.get('connection', '')), str(event.get('commit', ''))
     generation: object = event.get('generation')
     if not isinstance(generation, int) or isinstance(generation, bool):
