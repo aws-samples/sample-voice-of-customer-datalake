@@ -32,7 +32,7 @@ an instruction-shaped statement is a 400. Subjects and content are never logged.
 import json
 import os
 import sys
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from datetime import UTC, datetime
 from typing import Any
 from urllib.parse import urlparse
@@ -481,7 +481,7 @@ def merge_memories():
     return _view(_index_merged(merged, items))
 
 
-def _index_merged(merged: dict, items: list[dict]) -> dict:
+def _index_merged(merged: dict, items: Sequence[Mapping[str, Any]]) -> dict:
     """(8.00.00, W7b item 6) A merged memory indexed by every review its memories were (shared/review_citations.py),
     in its own scope, any review an erasure marked taken out of it; the merged memory as it is now."""
     aggregates = get_aggregates_table()
