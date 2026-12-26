@@ -214,6 +214,7 @@ export const SUB_KEY_FAMILIES: readonly (readonly [QueryKey, CacheFamily])[] = [
   [['radar', 'brands'], 'config'],
   [['settings', 'my-briefing'], 'live'],
   [['settings', 'my-onboarding'], 'live'],
+  [['settings', 'my-decision-email'], 'live'],
 ]
 
 function startsWith(queryKey: QueryKey, prefix: QueryKey): boolean {

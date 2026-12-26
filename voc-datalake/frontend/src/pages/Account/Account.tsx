@@ -3,7 +3,8 @@
  * THEMSELVES (docs/account-vs-admin.md), on the same top tab bar as the other
  * pages, each tab a path `/account/<id>` (`accountSections.ts`):
  * Profile (details, password, sign out) · Preferences (language, theme, Home
- * setup and "How it works", assistant notifications and bubble, this browser)
+ * setup and "How it works", assistant notifications and bubble, agent decisions
+ * by email where the deployment sends email, this browser)
  * · Morning brief · Objectives (my objectives & KPIs) · Access & tokens (my
  * read-only scope, MCP tokens). Reached from the user chip at the foot of the
  * sidebar. Not admin-gated: every route here is self-scoped server-side.
@@ -24,6 +25,7 @@ import AccountNav from './AccountNav'
 import AssistantSection from './AssistantSection'
 import BriefSection from './BriefSection'
 import BrowserSection from './BrowserSection'
+import DecisionEmailSection from './DecisionEmailSection'
 import OnboardingSection from './OnboardingSection'
 import PasswordSection from './PasswordSection'
 import PasskeySection from './PasskeySection'
@@ -51,7 +53,7 @@ function SignOut() {
 function TabContent({ tab, user, isAdmin }: Readonly<{ tab: AccountTabId; user: AccountUser; isAdmin: boolean }>) {
   const contents: Readonly<Record<AccountTabId, () => ReactNode>> = {
     profile: () => <><ProfileDetails user={user} isAdmin={isAdmin} /><PasswordSection /><PasskeySection /><SignOut /></>,
-    preferences: () => <><PreferencesSection /><OnboardingSection /><AssistantSection /><BrowserSection /></>,
+    preferences: () => <><PreferencesSection /><OnboardingSection /><AssistantSection /><DecisionEmailSection /><BrowserSection /></>,
     briefing: () => <BriefSection />,
     objectives: () => <ObjectivesSection />,
     access: () => <><AccessSection isAdmin={isAdmin} /><McpTokensSection /></>,

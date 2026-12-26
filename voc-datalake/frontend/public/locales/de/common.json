@@ -603,6 +603,13 @@
       "bubbleDefault": "Die Blase ist in ihrer Standardecke.",
       "resetBubble": "Position der Blase zurücksetzen"
     },
+    "decisionEmail": {
+      "title": "Agent-Entscheidungen per E-Mail",
+      "hint": "Eine E-Mail, wenn ein Agentenlauf anhält und auf Ihre Entscheidung wartet, in diesem Workspace.",
+      "label": "Mir eine E-Mail senden, wenn ein Agentenlauf auf meine Entscheidung wartet",
+      "who": "Sie geht an die Personen, die den Lauf auf der Startseite sehen: die Admins des Workspace für jeden Agenten, alle anderen für ihre eigenen Agenten. Höchstens 10 pro Tag. Sie nennt den Agenten und den Schritt und verlinkt den Lauf; sie enthält keine Bewertung und keinen KI-Text.",
+      "saveFailed": "Ihre Auswahl konnte nicht gespeichert werden. Versuchen Sie es erneut."
+    },
     "access": {
       "hint": "Was Sie in dieser App sehen können. Ein Administrator ändert es unter Administration → Datenschutz & Zugriff → Benutzer.",
       "categories": "Kategorien",
