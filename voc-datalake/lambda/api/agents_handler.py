@@ -2933,14 +2933,16 @@ def _start_body(body: Mapping[str, Any]) -> dict[str, str]:
 
 def _check_review(flow: eng_runs.StoredFlow, pull_request: int | None, issue: int | None) -> None:
     """(8.00.00) A review run names its pull request, and only a flow that reviews one takes it (400 otherwise): its
-    ``definition.inputs`` declare a ``pull_request_ref`` (``eng_runs.reviews_pull_request``: the PR review flow's).
+    ``definition.inputs`` declare a ``pull_request_ref``, or it holds the PR review flow's map from before 8.00.00, by
+    ``pr_pages`` for the PR reviewer (``eng_runs.reviews_pull_request``; ``shared/review_flows.py``).
     A review starts from its pull request alone, never from an issue."""
     if flow.reviews and pull_request is None:
         raise ValidationError('this flow reviews a pull request: name its number (pull_request) in place of the '
                               'commit')
     if pull_request is not None and not flow.reviews:
         raise ValidationError('pull_request is for a flow that reviews a pull request (its inputs take a '
-                              f'{eng_runs.PULL_REQUEST_INPUT}): this flow starts on a commit')
+                              f'{eng_runs.PULL_REQUEST_INPUT}, or its map by pr_pages is for the PR reviewer): this '
+                              'flow starts on a commit')
     if pull_request is not None and issue is not None:
         raise ValidationError('a review starts from its pull request alone: leave the issue out')
 

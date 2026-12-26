@@ -7,9 +7,9 @@
  * never set here. On success the run monitor opens on the new run, with what the start said beside it (7.63.00: a
  * fine-grained token's expiry within 3 days, RunWorkspace/StartWarnings.tsx); a refusal (no image for the language,
  * the hard cap with nothing left of the month, a launch still under way, an expired token on a flow that pushes) is
- * said in the server's words. (8.00.00) For a flow that reviews a pull request (`reviews`: its inputs take one,
- * startRunRules.ts `reviewsPullRequest`), the pull request's number takes the commit's place and there is no issue:
- * the server reads the pull request open and runs on its head.
+ * said in the server's words. (8.00.00) For a flow that reviews a pull request (`reviews`: its inputs take one, or
+ * it is the PR review flow saved before 8.00.00: startRunRules.ts `reviewsPullRequest`), the pull request's number
+ * takes the commit's place and there is no issue: the server reads the pull request open and runs on its head.
  *
  * @module pages/Agents/StartRunDialog
  */

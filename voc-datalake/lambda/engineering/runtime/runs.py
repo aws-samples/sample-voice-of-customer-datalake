@@ -73,6 +73,7 @@ from engineering.flow.record import (
     plan_rounds,
     recorded_plan_rounds,
     recorded_verdicts,
+    started_on_pull_request,
     verdict_item,
 )
 from engineering.run_links import issue_link, review_link
@@ -887,7 +888,7 @@ class RunStore:
         verdicts = gate_verdicts(flow, tasks, current_ws(), run_id, self._gate_records, recorded)
         typed = _typed(meta) if meta else None
         plan = conduct(flow, board_state(tasks, rows, cap_reached=cap_reached(typed), verdicts=verdicts,
-                                         draft_pr=draft_pull_request(typed),
+                                         draft_pr=draft_pull_request(typed), review=started_on_pull_request(typed),
                                          plan_rounds=plan_rounds(flow, tasks, current_ws(), run_id, self._reviews,
                                                                  rounds)))
         if keep_verdicts and plan.decision_point and (self._gate_records is not None or self._reviews is not None):

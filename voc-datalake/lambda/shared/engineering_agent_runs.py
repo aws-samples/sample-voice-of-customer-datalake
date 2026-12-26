@@ -46,6 +46,7 @@ from shared.engineering_runs_scope import engineering_runs_workspace
 from shared.engineering_scope import current_scope, scoped_request
 from shared.exceptions import ConflictError, ServiceUnavailableError, ValidationError
 from shared.logging import logger
+from shared.review_flows import pr_pages_review_maps
 from shared.workflow_engineering import budget_of, flow_pushes
 
 
@@ -147,10 +148,13 @@ REVIEW_BY_START: Final = ('a flow that reviews a pull request starts from Start 
 
 
 def reviews_pull_request(definition: Mapping[str, Any]) -> bool:
-    """(8.00.00) Whether a flow's ``definition`` declares a pull request input (``PULL_REQUEST_INPUT``)."""
+    """(8.00.00) Whether a flow's ``definition`` declares a pull request input (``PULL_REQUEST_INPUT``), or holds the
+    PR review flow's map from before 8.00.00, a map by ``pr_pages`` for the PR reviewer (``review_flows``' rule
+    ``PR_PAGES_REVIEW``: a copy saved before 7.52.00 declares no input, and starts on a pull request all the same)."""
     inputs = definition.get('inputs')
-    return isinstance(inputs, Mapping) and any(
+    declared = isinstance(inputs, Mapping) and any(
         isinstance(spec, Mapping) and spec.get('type') == PULL_REQUEST_INPUT for spec in inputs.values())
+    return declared or bool(pr_pages_review_maps(definition))
 
 
 #: Why a flow is never started with its calls in it (the runtime has no ``call_flow`` step to run).

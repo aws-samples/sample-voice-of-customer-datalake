@@ -7,7 +7,9 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
+import { z } from 'zod'
 import { ApiError, AuthError } from '../../lib/errors'
+import reviewFlows from '../../test/reviewFlows.json'
 import {
   MAX_CONNECTION_ID, MAX_ISSUE_NUMBER, MAX_RUN_GOAL, PULL_REQUEST_INPUT, RUN_LANGUAGES, reviewsPullRequest,
   startOutcomeOf, startRunIssues, startRunRequest,
@@ -18,6 +20,18 @@ const ROOT = join(__dirname, '../../../..')
 const read = (path: string) => readFileSync(join(ROOT, path), 'utf8')
 const COMMIT = '0123456789abcdef0123456789abcdef01234567'
 const FORM: StartRunForm = { connection: 'conn-1', commit: COMMIT, language: 'python', goal: 'Fix it', issue: '' }
+/** (8.00.00) The flows the server's `reviews_pull_request` judges (lambda/shared/test/test_review_flows.py). */
+const REVIEW_FLOWS = z.array(z.object({
+  name: z.string(),
+  reviews: z.boolean(),
+  definition: z.object({
+    inputs: z.record(z.string(), z.record(z.string(), z.unknown())).optional(),
+    nodes: z.array(z.object({
+      id: z.string(), type: z.string(), data: z.object({ params: z.record(z.string(), z.unknown()).optional() }),
+    })),
+    edges: z.array(z.object({ source: z.string(), target: z.string() })),
+  }),
+})).parse(reviewFlows)
 
 /** The text a `NAME: Final = 'text'` line sets in `source`. */
 function pythonText(source: string, name: string): string {
@@ -146,6 +160,11 @@ describe('a review run (8.00.00)', () => {
     expect([reviewsPullRequest(inputs(PULL_REQUEST_INPUT)), reviewsPullRequest(inputs('issue_ref')),
       reviewsPullRequest({}), reviewsPullRequest(null)]).toStrictEqual([true, false, false, false])
   })
+
+  it.each(REVIEW_FLOWS.map((flow) => [flow.name, flow] as const))(
+    'reads %s as the server does (the PR review flow saved before 8.00.00 included)', (_name, flow) => {
+      expect(reviewsPullRequest(flow.definition)).toBe(flow.reviews)
+    })
 
   it('names its pull request in place of the commit, and no issue', () => {
     expect(startRunIssues(REVIEW, true)).toStrictEqual({})

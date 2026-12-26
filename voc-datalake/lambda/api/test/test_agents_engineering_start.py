@@ -26,6 +26,7 @@ from botocore.exceptions import (
 from test_agents_engineering_agents import START_FUNCTION, Start, wire_start
 
 import agents_handler
+from engineering.flow.test.fixtures import STORED_7_47
 from engineering.test.run_fixture import LambdaClient
 from shared import engineering_agent_runs as eng_runs
 from shared.exceptions import ConflictError
@@ -530,3 +531,23 @@ def test_an_engineering_agent_never_starts_a_flow_that_reviews_a_pull_request() 
     assert eng_runs.reviews_pull_request({'inputs': REVIEW_INPUTS})
     assert not eng_runs.reviews_pull_request({'inputs': {'issue': {'type': 'issue_ref'}}})
     assert not eng_runs.reviews_pull_request({})
+
+
+def test_a_pr_review_flow_saved_before_its_input_starts_on_a_pull_request_never_on_a_commit(
+        lambda_context: Any, start: tuple[Start, str]) -> None:
+    # (8.00.00, shared/review_flows.py's rule pr_pages_review: the PR review flow as 7.47.00 saved it declares no
+    # input; its map by pr_pages for the PR reviewer makes it a review flow, started on its pull request's head)
+    client, _ = start
+    definition = STORED_7_47['stored-pr-review']
+    assert 'inputs' not in definition
+    status, body = _call(lambda_context, 'POST', '/workflows', body={'definition': definition})
+    assert status == 201, body
+    workflow_id = str(body['workflow']['workflow_id'])
+    status, body = _call(lambda_context, 'POST', PATH, body=_body(workflow_id))
+    assert (status, 'this flow reviews a pull request' in body['error'], client.requests) == (400, True, [])
+    status, body = _call(lambda_context, 'POST', PATH, body=_review_body(workflow_id))
+    assert status == 202, body
+    sent = _sent(client)
+    assert (sent['pull_request'], sent['host'], sent['commit']) == (7, 'github', '')
+    # (its stored flow reads as a review flow, so an engineering agent's start refuses it: start_request)
+    assert eng_runs.stored_flow({'definition': json.dumps(definition), 'revision': 1}).reviews

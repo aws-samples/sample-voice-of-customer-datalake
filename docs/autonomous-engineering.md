@@ -461,7 +461,7 @@ run done and starts its retrospective.
 | Step | Today |
 |---|---|
 | agent, reduce, board, quality gate, stop at PR, end, decision point | run |
-| map | `shard_by: packages`, `history`, `pr_pages` and `pr_files` run; a map by pages stops at a person when a step after it is no reader of its pages (the mapper's for `history` and `pr_pages`, the PR reviewer's for `pr_files`) |
+| map | `shard_by: packages`, `history`, `pr_pages` and `pr_files` run; a map by pages stops at a person when a step after it is no reader of its pages (the mapper's for `history` and `pr_pages`, the PR reviewer's for `pr_files`); in a review run, a saved PR review flow's `pr_pages` map reads `pr_files` (rule `pr_pages_review`) |
 | memory, learning loop, self-improvement | `not_yet_run` (self-improvement stops at a person) |
 
 **A map by pages** (8.00.00). The coordinator counts the pages with `read_history_page`, `read_pull_requests` or
@@ -477,7 +477,8 @@ on the connection's read-only credentials (on GitHub a `contents: read` or `pull
 data. A mapper reads only its task's page and the pull requests that page listed, and its notes go under the
 repository's root, so the run's end drafts them into the root's pack (`runtime/understand_end.py`); a review comment's
 URL is removed there, as for every shard, so a pull request's note also cites its merge commit. No shipped flow maps by
-`history` or `pr_pages` yet; the PR review flow maps by `pr_files`.
+`history` or `pr_pages` yet; the PR review flow maps by `pr_files` (a copy saved before 8.00.00 keeps `pr_pages`,
+read as `pr_files` in a review run: [The PR review flow](#the-pr-review-flow)).
 
 A `pr_files` page is 10 changed files of the pull request the run reviews, in the host's order (GitHub's
 `/pulls/<n>/files`, GitLab's merge request diffs), each with its path, its earlier path when renamed, its status and its
@@ -490,7 +491,8 @@ broker's `read` of kind `pull_request_files`, target `.`: the broker reads the n
 
 The PR review template (`templates/orchestration/flows/pr-review.yaml`, version 3) declares one input,
 `pull_request: {type: pull_request_ref, required: true}`; any flow that declares a `pull_request_ref` input starts this
-way (`shared/engineering_agent_runs.py` `reviews_pull_request`).
+way (`shared/engineering_agent_runs.py` `reviews_pull_request`), and so does a PR review flow saved before 8.00.00
+(below).
 
 - **Start.** **Start a run** on such a flow asks for the pull request's number in place of the commit, and offers no
   issue; the request is `{workflow_id, connection, pull_request, language, goal, model?}`. The Agents API checks it
@@ -512,6 +514,27 @@ way (`shared/engineering_agent_runs.py` `reviews_pull_request`).
 
 The broker's other writes are as they were: the understander comments on and labels its run's issue only, and no
 run comments on the pull request a PR author opened.
+
+**A PR review flow saved before 8.00.00** runs as it is saved, with no edit and no new revision. Its map is by
+`pr_pages`, which the template's version 2 meant as "the pages of one pull request"; since 8.00.00 `pr_pages` is the
+pages of the repository's pull requests, which only a mapper reads, and the meaning of version 2 is `pr_files`. One
+compatibility rule, `pr_pages_review` (`shared/review_flows.py`), bridges the two:
+
+- A map by `pr_pages` whose steps up to its reduce are all PR reviewer agent steps is the PR review flow's own map
+  (`pr_pages_review_maps`).
+- A flow that holds such a map reviews a pull request, whether or not it declares the input: a copy saved before
+  7.52.00 declares none. **Start a run** asks for the pull request's number, the Agents API refuses a commit for it
+  (400), and an engineering agent never starts it (409). The web app reads the same rule
+  (`pages/Agents/startRunRules.ts` `reviewsPullRequest`; both are held to `frontend/src/test/reviewFlows.json`).
+- In a run started on a pull request (META's `review`), the conductor reads that map as `pr_files` of that pull
+  request (`flow/conductor.py` `map_source`). Its view of the step gives the coordinator `settings.shard_by:
+  pr_files`, with `source`, `rule`, `stored: {shard_by: pr_pages}` and the reason beside it. The board then records
+  the map's `fan_out` row with `source: pr_files`, `rule: pr_pages_review` and its `reason` (tenet 2). The run's copy of
+  the flow and every stored revision stay as saved (D1).
+- Every other `pr_pages` map keeps its meaning, the repository's pull requests, in every run. That includes a map with
+  a mapper among its steps. The same saved flow in a run started on a commit (a run from before 8.00.00) also keeps
+  it, and stops at its map as before. The rule changes no flow that ran before: a `pr_pages` map followed only by PR
+  reviewers always stopped at a person, since the PR reviewer reads no page of the repository's pull requests.
 
 Not built: the conductor reading the AI dial (the broker enforces it before every push and pull request).
 

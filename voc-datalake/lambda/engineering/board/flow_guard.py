@@ -107,6 +107,18 @@ def _plain(path: str) -> bool:
         return False
 
 
+def _fan_out_read(plan: Plan, step: str, added: Sequence[str]) -> tuple[dict[str, str] | None, str]:
+    """A map's ``fan_out`` row's attributes beside its shards, and its ``reason``: the packages the board added
+    (``ADDED``), and (8.00.00) when a compatibility rule read the map (``conductor.map_source``: the PR review flow's
+    ``pr_pages`` read as ``pr_files``), the source that ran, the rule and why (tenet 2: never a silent change)."""
+    extra: dict[str, str] = {ADDED: json.dumps(list(added))} if added else {}
+    state = plan.steps[step]
+    if not state.rule:
+        return extra or None, ''
+    extra.update(source=state.source, rule=state.rule)
+    return extra, state.reason
+
+
 class FlowGuard:
     def __init__(self, store: BoardStore, read: ReadRecord | None = None, outputs: Read | None = None, *,
                  packaged: Callable[[str], Sequence[str]] | None = None) -> None:
@@ -266,8 +278,9 @@ class FlowGuard:
             if refusal is not None:
                 raise BoardError('conflict', refusal)
             shards, added = self._with_packaged(run_id, plan, step, shards)
+            extra, reason = _fan_out_read(plan, step, added)
             recorded = self.record.record(current_ws(), run_id, step, FAN_OUT, actor=actor, at=at, shards=shards,
-                                          extra={ADDED: json.dumps(added)} if added else None)
+                                          extra=extra, reason=reason)
             after = self.plan(run_id)
             return {'step': step, 'recorded': recorded, 'shards': shards, 'added': added,
                     'flow': None if after is None else after.view()}
