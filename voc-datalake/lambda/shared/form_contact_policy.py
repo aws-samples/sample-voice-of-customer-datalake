@@ -4,7 +4,7 @@ A form's Results, Report, Compare and Responses (JSON and CSV) read its response
 (shared/forms_v2_results.py ``ResultRow``) through the caller's category and source access, as every feedback read
 does. The owner's guard of 8.00.00 (TENETS.md tenet 6) adds the source's PII policy for the readers who only read: a
 workspace's viewers, and outside a workspace whoever is neither one of the deployment's admins nor the form's creator
-(lambda/api/feedback_form_handler.py ``_manages_form``). Where the scope's ``feedback_form`` source profile does not
+(lambda/api/feedback_form_handler.py ``_may_edit_form``). Where the scope's ``feedback_form`` source profile does not
 allow personal data (``redact`` or ``summary_only``; a workspace's default redacts, shared/source_profiles.py), such a
 reader gets:
 
@@ -30,7 +30,7 @@ from shared.forms_v2_results import ResultRow
 from shared.pii_redaction import redact_text
 from shared.source_profiles import PII_ALLOW
 
-__all__ = ['WITHHELD', 'hides_contacts', 'is_contact_answer', 'reader_rows']
+__all__ = ['hides_contacts', 'is_contact_answer', 'reader_rows']
 
 #: What a withheld contact field reads as (shared/pii_redaction.py withholds a text it cannot judge the same way).
 WITHHELD: Final = '[withheld]'

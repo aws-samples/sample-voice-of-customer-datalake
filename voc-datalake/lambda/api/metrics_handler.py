@@ -229,7 +229,7 @@ app = create_api_resolver()
 
 # The workspace a request acts in (shared/workspace_request.py): its warm container's memberships (30 s).
 _workspace = RequestWorkspace()
-WORKSPACE_CONTEXT_KEY = 'workspace_context'
+WORKSPACE_CONTEXT_KEY = 'metrics_membership'
 WORKSPACE_NOT_RESOLVED = 'Could not read the data. Please retry.'
 
 
