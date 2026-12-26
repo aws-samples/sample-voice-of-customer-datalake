@@ -92,8 +92,8 @@ refusal is two facts and only "there was no such row" is the trigger, never "the
 is sitting at its floor" — so the reversal path (and the decrement half of a
 rebucket) follows an archetype decrement that found NO row with one conditional
 write to the row the old derivation names. It is confined to the reversal direction,
-needs no stored state and nothing configured, and is deletable once the pre-deploy
-rows have aged out — see `LEGACY_PERSONA_FIELD` and
+needs no stored state and nothing configured, and is deletable once a rebuild has
+zeroed the pre-deploy rows (they no longer expire) — see `LEGACY_PERSONA_FIELD` and
 `_reverse_a_pre_deploy_persona_row`.
 
 A reversal also refuses to GUESS a date. `_image_date` falls back to today when an
@@ -108,9 +108,10 @@ direction the TTL argument takes.
 
 Known residuals
 ---------------
-* NO BACKFILL. Aggregate rows written before this change carry the drift from
-  every past deletion; nothing here repairs stored values, it only stops new
-  drift. Repairing them means the rebuild-from-scan procedure recorded below.
+* DRIFT ALREADY WRITTEN STAYS UNTIL A REBUILD. Aggregate rows written before
+  this change carry the drift from every past deletion; nothing here repairs
+  stored values, it only stops new drift. The repair is the operator's rebuild,
+  `scripts/retention/rebuild_aggregates.py` (below).
 * REDELIVERY IS CLOSED ON THE ARRIVAL PATH ONLY, and the asymmetry is a
   consequence of the conditions above rather than an unfinished job. Streams
   deliver at-least-once and the event source carries `retryAttempts: 3` with
@@ -168,19 +169,19 @@ Known residuals
   `parallelizationFactor` and `batchSize` in
   `lib/stacks/processing-stack-consolidated.ts`, not putting the conditional
   reversals into a transaction.
-* NO RECONCILIATION JOB. Nothing recomputes a stored aggregate from the feedback
-  table, so drift already written stays written — the point above only stops new
-  drift arriving. A rebuild has to write ABSOLUTE values rather than replay
-  deltas: `if_not_exists(#field, :zero) + :inc` against a row that aged out of its
-  90-day TTL recreates that row under a fresh TTL, so a replayed delta is exactly
-  the negative-count resurrection the decrement condition exists to prevent. The
-  procedure is written up in `docs/processing-pipeline.md` ("Rebuilding aggregates
-  for a window") rather than shipped as a job, because it is a rare operator action
-  on a table the API already reads and a scheduled job would be a new Lambda, a new
-  role and a new schedule for it.
+* NO RECONCILIATION JOB. Nothing recomputes a stored aggregate on a schedule, so
+  drift already written stays written until an operator rebuilds it. The rebuild,
+  `scripts/retention/rebuild_aggregates.py` (`docs/processing-pipeline.md`,
+  "Rebuilding aggregates for a window"), writes ABSOLUTE values rather than replay
+  deltas: `if_not_exists(#field, :zero) + :inc` against a row the TTL of before
+  removed recreates it, so a replayed delta is exactly the negative-count
+  resurrection the decrement condition exists to prevent. It is an operator script
+  rather than a job, because it is a rare action on a table the API already reads
+  and a scheduled job would be a new Lambda, a new role and a new schedule for it.
 * `update_average` FLOORS `count`, NOT `sum` — see its docstring for why adding a
   bound on `sum` would refuse legitimate reversals rather than fix anything.
-* AN EDIT THAT MOVES AN ITEM ONTO A LIVE DAY WHOSE AVERAGE ROW HAS EXPIRED still
+* AN EDIT THAT MOVES AN ITEM ONTO A LIVE DAY WHOSE AVERAGE ROW EXPIRED (under the
+  TTL of before: such a date's rows stay gone until a rebuild) still
   creates that row holding the one arriving score. The pairing rule learns a row is
   gone only from a reversal aimed at it, and a cross-day increment lands where no
   reversal went. It is undecidable from the two images: a live day with no average
@@ -194,9 +195,10 @@ Known residuals
   archetype decrement finding NO row, which is only observable on a day no
   post-deploy item has written that bucket. On a day the new axis has already
   populated it, a pre-deploy item's REMOVE decrements the archetype row it never
-  contributed to, and the legacy row it did contribute to stays inflated until its
-  90-day TTL. Exactly one counter still moves per deletion, which is the property
-  that matters and the one a wall-clock trigger broke.
+  contributed to, and the legacy row it did contribute to stays inflated (no TTL
+  removes it any more) until a rebuild. Exactly one counter still moves per
+  deletion, which is the property that matters and the one a wall-clock trigger
+  broke.
   ⚠️ NOT because the images cannot decide it. `processed_at` IS on the old image
   (the processor writes it, the stream is NEW_AND_OLD_IMAGES), so a module constant
   naming the axis-move instant plus EXCLUSIVE routing — legacy row or archetype
@@ -204,25 +206,23 @@ Known residuals
   change. It is not taken because it is not correct either, only differently
   wrong: it misreads an item written just before the deploy whose INSERT was
   aggregated just after it, and for that item it would skip the archetype
-  decrement that IS holding its count, leaving that row inflated permanently
-  rather than for 90 days. A date in the code buying a permanent error in place of
-  an ageing one is the trade this declines — see
-  `_reverse_a_pre_deploy_persona_row`.
-* A REDELIVERED REMOVE DRAINS THE LEGACY PERSONA ROW AGAIN. The compatibility runs
-  per reversal EVENT while the debt is per ITEM, and a refused decrement creates
-  nothing, so the evidence is unchanged on the second delivery. The LEGITIMATE
-  multi-reversal cases are bounded by the trigger itself (the first reversal's
-  increment creates the archetype row, so later decrements land and never reach the
-  fallback — measured in TestOneItemOwesOneLegacyDecrement); redelivery is not, and is
-  accepted as an instance of the at-least-once residual above rather than closed for
-  one row. Cost, exactly: the first drain per item moves toward the truth and any
-  further one makes that row UNDERSTATE, bounded below by the floor.
+  decrement that IS holding its count, leaving that row inflated instead. A date in
+  the code buying one error in place of another is the trade this declines (a
+  rebuild clears either) — see `_reverse_a_pre_deploy_persona_row`.
+* ONE REVERSAL EVENT, ONE LEGACY DRAIN. The compatibility runs per reversal EVENT
+  while the debt is per ITEM, and a refused decrement creates nothing, so the
+  evidence would be unchanged on a second delivery of the same REMOVE: since 6.03.00
+  that delivery moves nothing (its `eventID` is claimed before the writes,
+  `shared/stream_claims.py`). The LEGITIMATE multi-reversal cases are bounded by the
+  trigger itself (the first reversal's increment creates the archetype row, so later
+  decrements land and never reach the fallback — measured in
+  TestOneItemOwesOneLegacyDecrement).
 * THE ABSENT ROW IS NOT PROOF OF VINTAGE, only of "no live row here". A
   post-deploy INSERT whose stream record never landed — a batch failure, a window
   where this function was erroring — leaves no archetype row either, so deleting
   that item aims one `-1` at the bucket its free-text name spells. Bounded by the
-  same condition (at most one count, in a row that is ageing out), self-limiting
-  once the legacy rows are gone, and strictly smaller than the over-count above.
+  same condition (at most one count, which a rebuild corrects), self-limiting once
+  a rebuild has zeroed the legacy rows, and strictly smaller than the over-count above.
 """
 import copy
 import os
@@ -346,8 +346,8 @@ if not IDEMPOTENCY_TABLE:
 # confirming this fix is live wants to see AggregatesReversed climb.
 #
 # REFUSED_METRIC is the one that matters when something is wrong: a steady trickle
-# is ordinary (deletions of aged-out days), a spike means either a redelivery
-# storm or that rows are expiring while their feedback is still being edited.
+# is ordinary (deletions of days whose rows expired under the TTL of before), a spike
+# means rows of those days are still being edited or a rebuild is due.
 #
 # DECLINED_METRIC is its counterpart for a write this module chose NOT to attempt.
 # REFUSED_METRIC can only ever count DynamoDB's refusals — `_log_refusal` runs in an
@@ -509,28 +509,27 @@ CHANNEL_MAX_CHARS = 64
 # post-deploy INSERT produced no row at all — a stream record lost to a batch
 # failure, or a window where this function was erroring — and then the fallback
 # aims one `-1` at the bucket that item's free-text name spells. Bounded by the
-# same condition and self-limiting as the legacy rows expire; recorded with the
+# same condition and self-limiting once a rebuild zeroes the legacy rows; recorded with the
 # other residuals in the module docstring rather than guarded against, because the
 # guard would be the stored state this design is declining to add.
-# WHEN IT IS SAFE TO DELETE IS STILL NOT A DATE, though: `update_counter` writes a
-# fresh `#ttl` on every write, decrements included, so each compatibility write
-# RENEWS the legacy row it touches for another 90 days. The signal that this is
-# deletable is `AggregateWriteDeclined` and the log line below going quiet, not the
-# calendar.
+# WHEN IT IS SAFE TO DELETE IS STILL NOT A DATE, though: the legacy rows no longer
+# expire (no `ttl` since the TTLs were removed), so they stay until a rebuild zeroes
+# them. The signal that this is deletable is `AggregateWriteDeclined` and the log
+# line below going quiet, not the calendar.
 #
 # THE RESIDUAL, unsoftened. An absent archetype row is available as evidence ONLY on
 # a day no post-deploy item has written that bucket. On a day the new axis has
 # populated it, a pre-deploy item's REMOVE decrements the archetype row — one it never
-# contributed to — and the legacy row it did contribute to is never brought down,
-# ageing out on its 90-day TTL. Accepted deliberately: exactly one counter moves per
+# contributed to — and the legacy row it did contribute to is never brought down
+# until a rebuild. Accepted deliberately: exactly one counter moves per
 # deletion either way, the property a wall-clock stamp broke. Deciding the busy day
 # correctly is POSSIBLE — `processed_at` is on the old image — and declined anyway,
 # because a constant naming the deploy instant is only differently wrong: it
 # misreads an item written just before the deploy and aggregated just after it, and
 # skips the archetype decrement that is really holding that item's count, leaving
-# that row inflated permanently instead of for 90 days. A missed `-1` is the
-# direction this module already errs in — see `process_deleted_feedback` on a
-# dateless image — and an ageing error beats a permanent one.
+# that row inflated instead. A missed `-1` is the direction this module already errs
+# in — see `process_deleted_feedback` on a dateless image — and a rebuild clears
+# either error.
 #
 # A permanent dual-READ on the INCREMENT path was rejected: this repo refused that
 # shape once already, for the MCP legacy-token decision, where preserving a legacy
@@ -671,7 +670,7 @@ class CounterWrite(Enum):
     limitation is that it is observable only on a day no post-deploy item has written
     the bucket — on a busier day a pre-deploy item's decrement LANDS on the archetype
     row it never contributed to and the legacy row it did contribute to is left
-    inflated until its TTL. Accepted, and recorded as a residual: see
+    inflated until a rebuild. Accepted, and recorded as a residual: see
     `_reverse_a_pre_deploy_persona_row` and the module docstring.
     """
 
@@ -684,7 +683,7 @@ class CounterWrite(Enum):
     # the one no caller acts on.
     REFUSED_AT_FLOOR = 'refused_at_floor'  # pragma: no mutate - as above
     # There is no such row: `attribute_exists(pk)` failed, and DynamoDB said so with a
-    # readable response carrying no item. Either it aged out under its TTL, or this
+    # readable response carrying no item. Either it expired under the TTL of before, or this
     # item's insert never created it — and the second is what the pre-deploy persona
     # fallback triggers on.
     ROW_ABSENT = 'row_absent'  # pragma: no mutate - as above
@@ -915,17 +914,17 @@ def update_counter(pk: str, sk: str, field: str, increment: int = 1) -> 'Counter
     A DEcrement may not create. Two failures are prevented, both invisible without
     the guard:
 
-    * a row that has already expired under its 90-day TTL has nothing left to
+    * a row that already expired under the 90-day TTL of before has nothing left to
       correct, and `if_not_exists(#field, :zero) + :inc` would resurrect it holding
-      a negative count with a fresh 90-day TTL, which a window query reaching that
-      far back would then serve;
+      a negative count, which a window query reaching that far back would then serve;
     * the floor at zero keeps a decrement from driving a counter NEGATIVE.
 
     The floor is not idempotency, and this function is the path that does not have
     any: a redelivered REMOVE against a counter at 3 still lands on 2 and then 1.
     Redelivery is closed for ARRIVALS, by claiming the record's `eventID` in the same
-    transaction as its writes — see `apply_arrival_once`, and the module docstring
-    for why a conditional decrement cannot join that transaction.
+    transaction as its writes — see `apply_arrival_once` — and since 6.03.00 for
+    reversals by a claim written before their writes (`shared/stream_claims.py`); the
+    module docstring says why a conditional decrement cannot join that transaction.
 
     ConditionalCheckFailedException is therefore an expected, benign outcome of a
     decrement with nothing to decrement, and is swallowed (and counted).
@@ -1063,10 +1062,10 @@ def _day_has_aggregates(date: str) -> bool:
 
     DAILY_TOTAL_PK is the right sentinel because EVERY item writes it — it is the
     one counter with no condition attached to its presence, so it exists if and only
-    if some item of that date was ingested and the row has not yet aged out. If it is
-    gone, the whole day is gone, and an edit to an item of that day must leave no
-    trace rather than plant a one-count fragment under a fresh 90-day TTL that a
-    365-day metrics window would serve as the day's totals. That argument depends on
+    if some item of that date was ingested and the row did not expire under the TTL
+    of before. If it is gone, the whole day is gone (until a rebuild), and an edit to
+    an item of that day must leave no trace rather than plant a one-count fragment
+    that a 365-day metrics window would serve as the day's totals. That argument depends on
     `counter_dimensions` writing this same pk unconditionally, which is why the two
     read one constant rather than two matching literals.
 
@@ -1209,17 +1208,17 @@ def counter_dimensions(item: dict) -> list[tuple[str, str]]:
 
     That move is FORWARD-ONLY on the READ side. Rows already written keep their
     `Unknown` bucket, so a window spanning the deploy shows old `Unknown` alongside
-    the new enum values; aggregate rows carry a 90-day TTL
-    (`AGGREGATE_RETENTION_DAYS`), so the axis becomes fully correct within 90 days
-    with no backfill. Nothing rewrites stored rows — a rewrite would have to
-    re-derive each row from feedback the row no longer references.
+    the new enum values until an operator rebuilds the window
+    (`scripts/retention/rebuild_aggregates.py`, which buckets every item by
+    `counter_dimensions` again). Nothing here rewrites stored rows — a rewrite would
+    have to re-derive each row from feedback the row no longer references.
 
     THE WRITE SIDE HAS ONE EXCEPTION, because forward-only is not enough there. A
     REMOVE (or the decrement half of a rebucket) reads the OLD IMAGE of an item
     whose insert may have run before this deploy, and that insert counted it under
     the row the OLD derivation names. A decrement derived from this function alone
     would therefore name a row the item never contributed to: the row its insert
-    really created is never brought down and stays inflated for up to 90 days, while
+    really created is never brought down and stays inflated until a rebuild, while
     the archetype row is decremented for an item it never counted. `update_counter`
     keeps that from being worse than wrong-by-one — its
     `attribute_exists(pk) AND #field >= :floor` condition refuses a decrement
@@ -1227,8 +1226,8 @@ def counter_dimensions(item: dict) -> list[tuple[str, str]]:
     is resurrected; the refusal is counted as REFUSED_METRIC. What tells the reversal
     that it is looking at such an item is that decrement finding NO row to move — see
     LEGACY_PERSONA_FIELD and `_reverse_a_pre_deploy_persona_row`, which is the whole
-    of the compatibility, needs nothing configured, and is deletable once the
-    pre-deploy rows have aged out.
+    of the compatibility, needs nothing configured, and is deletable once a rebuild
+    has zeroed the pre-deploy rows.
 
     THE VoC APP'S OWN MICRO-FEEDBACK COUNTS NOWHERE (7.66.00, shared/app_feedback_tag.py): an item tagged
     ``voc_app`` is feedback about this tool, never about the customer's product (TENETS.md tenet 1), so it
@@ -1777,8 +1776,8 @@ def _reverse_a_pre_deploy_persona_row(
     decrement. Its two limitations are named rather than hidden, and both are recorded
     as residuals in the module docstring: an absent row is observable only on a day no
     post-deploy item has written the bucket, so on a busy day a pre-deploy item's
-    decrement lands on the archetype row and the legacy row stays inflated until its
-    TTL; and an absent row means "no live row here" rather than "this insert was
+    decrement lands on the archetype row and the legacy row stays inflated until a
+    rebuild; and an absent row means "no live row here" rather than "this insert was
     pre-deploy", so a post-deploy INSERT that never reached this function makes its
     item look pre-deploy on deletion.
 
@@ -1918,8 +1917,8 @@ def apply_arrival_once(item: dict, date: str, dedupe_key: str) -> bool:
     nothing at all", which is a different behaviour from the one those classes pin,
     and it would silently disable the aged-out-day protections that depend on
     observing a refusal. What those paths keep is the floor-and-existence guard they
-    already had; what they do not get is redelivery protection, which is recorded as a
-    residual in the module docstring rather than half-implemented here.
+    already had; their redelivery protection is the record's claim before the writes
+    (`shared/stream_claims.py`, since 6.03.00), not this transaction.
     """
     items = counter_transaction_items(counter_keys(item, date))
 
@@ -2088,8 +2087,7 @@ def process_modified_feedback(old_item: dict, new_item: dict) -> int | None:
 
     Only dimensions whose value actually changed are touched, so an edit to, say,
     `problem_summary` writes nothing at all: with `-1` then `+1` on an identical
-    (pk, sk) the net is zero, but each pair of writes would refresh the row's
-    90-day TTL and burn capacity, and the decrement half could be refused as a
+    (pk, sk) the net is zero, but each pair of writes would burn capacity, and the decrement half could be refused as a
     conditional check failure against a row sitting at zero and so leave the
     increment un-cancelled. Symmetric difference of the two dimension sets is
     also the only formulation that stays correct when `date` itself is edited,
@@ -2099,8 +2097,8 @@ def process_modified_feedback(old_item: dict, new_item: dict) -> int | None:
     (their rows are gone), but the increments are not: an unconditional `+1` leaves
     a one-count fragment — and a one-score `daily_sentiment_avg` row, the worst of
     them, since `get_summary` divides `sum/count` per date and weights it by count —
-    for a date whose real totals were collected months ago, stamped with a fresh
-    90-day TTL. `validate_days` admits windows up to 365 days, so `/metrics/summary`
+    for a date whose real totals were collected months ago (its rows gone under the
+    TTL of before). `validate_days` admits windows up to 365 days, so `/metrics/summary`
     and `/metrics/trends` would then serve those fragments as the day's totals.
     `PUT /data-explorer/feedback` can edit a record of any age, so this is reachable
     by ordinary use, not by a race.
