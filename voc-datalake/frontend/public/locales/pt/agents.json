@@ -1671,7 +1671,7 @@
         "connection": "Habilidade desta conexão",
         "unknown": "Desconhecido"
       },
-      "scopeUnknown": "Estes números são versões das habilidades incluídas, não as do histórico acima: a sessão de um agente nomeia a sua versão apenas pelo número, sem dizer de quem é, e cada sessão usa a habilidade incluída até que os agentes leiam as suas habilidades deste histórico.",
+      "scopeUnknown": "Algumas execuções lidas por estes cartões foram registadas antes desta versão, sem indicar de onde vinha a sua habilidade: o número de uma habilidade partilhada pode então ser o de uma habilidade incluída de antes de os agentes lerem as suas habilidades deste histórico.",
       "latestOnly": "apenas as últimas execuções",
       "loadFailed": "Não foi possível carregar as fichas de resultados. Tente novamente daqui a pouco.",
       "empty": "Ainda não há fichas de resultados destas versões nesta conexão."

@@ -1,8 +1,8 @@
-"""The administrators' reads' pure rules: a page's events ranges and the scorecards' one source of numbers."""
+"""The administrators' reads' pure rules: a page's events ranges and the scorecards' store versions and labels."""
 from __future__ import annotations
 
 from engineering.skills.store import MAX_PAGE
-from engineering.skills.views import NOT_SHIPPED, SCORE_SOURCE, event_spans, score_source, shipped_versions
+from engineering.skills.views import event_spans, store_label, store_versions
 
 
 def test_a_pages_numbers_are_read_in_ranges_of_at_most_a_page_each() -> None:
@@ -12,14 +12,10 @@ def test_a_pages_numbers_are_read_in_ranges_of_at_most_a_page_each() -> None:
     assert event_spans([]) == []
 
 
-def test_a_number_is_labelled_shipped_only_if_the_role_shipped_it() -> None:
-    # (7.53.00: the shipped skills are the compiled bundle's: the coordinator's v12 since 7.608.00 B3, the fixer's v5)
-    assert [score_source('coordinator', n) for n in (1, 12, 13)] == ['shipped', 'shipped', NOT_SHIPPED]
-    assert (score_source('fixer', 5), score_source('fixer', 6), score_source('coach', 1)) == (
-        'shipped', NOT_SHIPPED, NOT_SHIPPED)
+def test_a_scorecards_label_is_the_one_a_session_records_for_that_store_version() -> None:
+    """8.00.00: a launch resolves a store version (skills/resolve.py), so a card reads its label, never a shipped one."""
+    assert (store_label('fixer', '', 3), store_label('fixer', 'conn-harbor', 3)) == ('fixer@3', 'fixer@conn-harbor/3')
 
 
-def test_the_default_scorecards_are_the_shipped_versions_alone() -> None:
-    assert (SCORE_SOURCE, shipped_versions('fixer'), shipped_versions('coordinator')) == (
-        'shipped', [5, 4, 3, 2, 1], [12, 11, 10, 9, 8])   # (at most DEFAULT_COMPARED, newest first)
-    assert shipped_versions('coach') == []
+def test_the_default_scorecards_are_the_version_the_scope_runs_and_those_before_it() -> None:
+    assert (store_versions(7), store_versions(2), store_versions(0)) == ([7, 6, 5, 4, 3], [2, 1], [])

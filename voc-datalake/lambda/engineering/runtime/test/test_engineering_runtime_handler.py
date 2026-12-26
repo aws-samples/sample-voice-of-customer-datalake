@@ -1147,6 +1147,7 @@ def test_every_launchable_role_runs_its_skills_harness_and_is_labelled_by_it(wir
         *(('--effort', skill.effort) if skill.effort else ()))   # (7.607.00: the card's effort, when it names one)
     row = _session_row(f'{role}-1')
     assert (row['model'], row['skill_version']) == (skill.model, template.label)
+    assert row['skill_scope'] == 'template'   # (8.00.00: where the skill came from, which its scorecards carry)
 
 
 def test_a_role_the_deployment_runs_on_kiro_launches_the_kiro_adapter_with_its_egress(wired: Any, monkeypatch: Any):

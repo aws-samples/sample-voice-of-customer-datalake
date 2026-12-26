@@ -1653,7 +1653,7 @@
         "connection": "Skill dieser Verbindung",
         "unknown": "Unbekannt"
       },
-      "scopeUnknown": "Diese Nummern sind Versionen der ausgelieferten Skills, nicht die des Verlaufs oben: Die Sitzung eines Agenten nennt ihre Version nur mit der Nummer, ohne zu sagen, wessen sie ist, und jede Sitzung nutzt den ausgelieferten Skill, bis die Agenten ihre Skills aus diesem Verlauf lesen.",
+      "scopeUnknown": "Einige Läufe, die diese Karten lesen, wurden vor dieser Version ohne Angabe der Herkunft ihres Skills aufgezeichnet: Die Nummer eines gemeinsamen Skills kann dann die eines ausgelieferten Skills aus der Zeit sein, bevor die Agenten ihre Skills aus diesem Verlauf lasen.",
       "latestOnly": "nur die letzten Läufe",
       "loadFailed": "Die Scorecards konnten nicht geladen werden. Versuchen Sie es gleich noch einmal.",
       "empty": "Für diese Versionen gibt es auf dieser Verbindung noch keine Scorecards."

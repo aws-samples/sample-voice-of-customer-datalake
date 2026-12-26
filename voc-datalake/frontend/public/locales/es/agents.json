@@ -1671,7 +1671,7 @@
         "connection": "Habilidad de esta conexión",
         "unknown": "Desconocido"
       },
-      "scopeUnknown": "Estos números son versiones de las habilidades incluidas, no las del historial de arriba: la sesión de un agente nombra su versión solo con el número, sin decir de quién es, y cada sesión usa la habilidad incluida hasta que los agentes lean sus habilidades de este historial.",
+      "scopeUnknown": "Algunas ejecuciones que leen estas tarjetas se registraron antes de esta versión, sin indicar de dónde venía su habilidad: el número de una habilidad compartida puede ser entonces el de una habilidad incluida de antes de que los agentes leyeran sus habilidades de este historial.",
       "latestOnly": "solo las últimas ejecuciones",
       "loadFailed": "No se pudieron cargar las fichas de resultados. Inténtalo de nuevo en un momento.",
       "empty": "Aún no hay fichas de resultados de estas versiones en esta conexión."

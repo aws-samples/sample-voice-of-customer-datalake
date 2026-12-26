@@ -62,12 +62,13 @@ class Env:
         self.skills.record_benchmark(WS, CONN, 'fixer', 1, GAINED, PERSON)
         self.skills.accept_version(WS, CONN, 'fixer', 1, PERSON)
 
-    def score(self, version: str, run_id: str, done: int) -> None:
+    def score(self, version: str, run_id: str, done: int, scope: str = '') -> None:
+        """A run's scorecard row; ``scope``: where its skill came from, as its sessions recorded it (8.00.00)."""
         record = RunRecord(ws=WS, run_id=run_id, connection=CONN, status='done', started_at='2026-11-13T08:00:00Z',
                            ended_at='2026-11-13T09:00:00Z', tasks=(), history={}, agents=())
         ScorecardStore(self.client, TABLE).write(record, ScoreLine(
             'fixer', version, tasks_done=done, tasks_failed=1, needs_human=1, reposts=0, review_rounds=2,
-            attempts=4, cost_usd=Decimal('0.75'), seconds=600))
+            attempts=4, cost_usd=Decimal('0.75'), seconds=600, scope=scope))
 
 
 @pytest.fixture
@@ -196,8 +197,8 @@ def test_the_scorecards_compare_the_versions_asked_for_on_the_connections_own_ro
     status, body = _call(lambda_context, 'GET', SCORES, query={'connection': CONN, 'versions': '3,2'})
     assert (status, body['versions'], [c['label'] for c in body['cards']]) == (200, [3, 2], ['fixer@3', 'fixer@2'])
     assert body['cards'][0] == {
-        # (fixer ships as version 3 since 7.53.00, the bundle's: a version asked for by number is labelled by that)
-        'version': 3, 'source': 'shipped', 'label': 'fixer@3', 'runs': 1, 'pass_rate': 0.75, 'tasks_done': 6, 'tasks_failed': 1,
+        # (8.00.00: a number is a store version of the skill the connection runs: the shared one here)
+        'version': 3, 'source': 'shared', 'label': 'fixer@3', 'runs': 1, 'pass_rate': 0.75, 'tasks_done': 6, 'tasks_failed': 1,
         'needs_human': 1, 'reposts': 0, 'review_rounds': 2, 'attempts': 4, 'cost_usd': 0.75, 'seconds': 600,
         'more': False, 'since': '2026-11-13T08:00:00Z', 'until': '2026-11-13T09:00:00Z',
         'human_edits': {'runs': 0, 'changes_requested': 0, 'people_commits_after_merge': 0, 'reverts': 0, 'more': False}}
@@ -205,19 +206,22 @@ def test_the_scorecards_compare_the_versions_asked_for_on_the_connections_own_ro
     assert other['cards'][0]['runs'] == 0
 
 
-def test_by_default_the_scorecards_show_the_shipped_versions_only_never_the_stores_numbers(lambda_context: Any,
-                                                                                           env: Env) -> None:
+def test_by_default_the_scorecards_show_the_version_the_connection_runs_and_those_before_it(lambda_context: Any,
+                                                                                          env: Env) -> None:
+    """8.00.00: the store's versions, as launches resolve them (the shared skill here: CONN has none of its own), each
+    card read on that version's label; scope_known only while every run read recorded its skill's scope."""
     env.shared_v1()
-    _proposals(env, 6)   # (shared versions 1-7 in the store: their numbers are never offered as scorecards)
-    env.score('fixer@2', '01JD0000000000000000000010', done=3)
+    _proposals(env, 6)   # (shared versions 2-7 proposed, none accepted: the shared skill runs v1)
+    env.score('fixer@1', '01JD0000000000000000000010', done=3)
     status, body = _call(lambda_context, 'GET', SCORES, query={'connection': CONN})
-    # (fixer ships as version 5 since 7.607.00, the compiled bundle's: the shipped one and the ones before it)
-    assert (status, body['versions'], body['source'], body['scope_known']) == (200, [5, 4, 3, 2, 1], 'shipped', False)
-    assert [(c['version'], c['source'], c['runs']) for c in body['cards']] == [
-        (5, 'shipped', 0), (4, 'shipped', 0), (3, 'shipped', 0), (2, 'shipped', 1), (1, 'shipped', 0)]
+    assert (status, body['versions'], body['source'], body['scope_known']) == (200, [1], 'shared', False)
+    assert [(c['version'], c['source'], c['label'], c['runs']) for c in body['cards']] == [(1, 'shared', 'fixer@1', 1)]
+    env.score('fixer@1', '01JD0000000000000000000011', done=1, scope='shared')
+    env.client.delete_item(TableName=TABLE, Key={'pk': {'S': f'WS#{WS}#SCORE#{CONN}#fixer#fixer@1'},
+                                                 'sk': {'S': 'RUN#01JD0000000000000000000010'}})
+    assert _call(lambda_context, 'GET', SCORES, query={'connection': CONN})[1]['scope_known'] is True
     coordinator = _call(lambda_context, 'GET', '/agents/engineering/scorecards/coordinator', query={'connection': CONN})[1]
-    # (it ships as version 12 since 7.608.00 B3: the shipped one and the ones before it, at most DEFAULT_COMPARED)
-    assert coordinator['versions'] == [12, 11, 10, 9, 8]
+    assert (coordinator['versions'], coordinator['cards']) == ([], [])   # (no version of it in the store)
 
 
 @pytest.mark.usefixtures('env')

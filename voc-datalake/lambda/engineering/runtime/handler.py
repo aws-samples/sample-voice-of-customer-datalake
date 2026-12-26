@@ -820,13 +820,15 @@ def _harness(event: Mapping[str, Any]) -> tuple[tuple[str, ...], dict[str, str]]
     argv for it is refused), else the request's (a role with no skill yet). The session row records the skill's
     label, which the session's harness fetches the record by (the board's ``skill``), and the Registry card its step
     was made from (7.52.00: ``card``, ``card_version``)."""
+    from engineering.skills.resolve import label_scope
     resolved, card = _resolved_skill(event)
     given = event.get('harness')
     if resolved is not None:
         argv = harness_argv(resolved.skill)
         if given is not None and (not _strings(given) or tuple(given) != argv):
             raise RuntimeRefused(f'a {resolved.skill.name} runs its skill\'s harness ({resolved.label}), not another')
-        return argv, {'model': resolved.skill.model, 'skill_version': resolved.label, **card}
+        return argv, {'model': resolved.skill.model, 'skill_version': resolved.label,
+                      'skill_scope': label_scope(resolved.label), **card}
     if not _strings(given) or not 0 < len(given) <= MAX_HARNESS_ARGS:
         raise RuntimeRefused(f'harness must be an argv of 1-{MAX_HARNESS_ARGS} strings (the role has no skill yet)')
     return tuple(given), {'model': str(event.get('model', ''))[:200],

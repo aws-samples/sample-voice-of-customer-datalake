@@ -1671,7 +1671,7 @@
         "connection": "Compétence de cette connexion",
         "unknown": "Inconnu"
       },
-      "scopeUnknown": "Ces numéros sont des versions des compétences livrées, pas celles de l’historique ci-dessus : la session d’un agent nomme sa version par son numéro seulement, sans dire à qui elle appartient, et chaque session utilise la compétence livrée jusqu’à ce que les agents lisent leurs compétences dans cet historique.",
+      "scopeUnknown": "Certaines exécutions lues par ces cartes ont été enregistrées avant cette version, sans dire d’où venait leur compétence : le numéro d’une compétence partagée peut alors être celui d’une compétence livrée, d’avant que les agents ne lisent leurs compétences dans cet historique.",
       "latestOnly": "dernières exécutions seulement",
       "loadFailed": "Les fiches de résultats n’ont pas pu être chargées. Réessayez dans un instant.",
       "empty": "Pas encore de fiches de résultats pour ces versions sur cette connexion."

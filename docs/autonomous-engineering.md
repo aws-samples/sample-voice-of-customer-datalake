@@ -813,7 +813,11 @@ off, each read one GetItem or one bounded Query; `promoted_from` is never answer
 - `GET /agents/engineering/skills/<role>/versions?connection=&page=<token>`: the history, 20 a page, with why, who,
   base, benchmark `{claimed, measured}` and events; `…/versions/<n>`: one version, its record and diff.
 - `GET /agents/engineering/scorecards/<role>?connection=<id>&versions=<n,…>` (at most 10): `version_card` per version.
-  Sessions name skills without scope, so every card is a shipped skill's (`scope_known: false`).
+  A number is a store version of the skill the connection runs (its own, `source: connection`, else the shared one,
+  `source: shared`), as launches resolve them; by default the version it runs and the four before it. Since 8.00.00 a
+  session records where its skill came from (`skill_scope`: shared, connection or template, `skills/resolve.py`) and
+  its scorecard row carries it; `scope_known` is false while a card reads runs recorded before that (a shared
+  version's label is a shipped skill's before 7.50.00).
 A role whose repository template is newer shows **Template updated (vN)** with an Adopt
 ([autonomous-agents.md](autonomous-agents.md#template-updated)).
 

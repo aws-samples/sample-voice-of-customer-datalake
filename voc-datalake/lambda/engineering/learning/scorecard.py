@@ -114,6 +114,9 @@ class VersionCard:
     people_commits_after_merge: int = 0
     reverts: int = 0
     human_more: bool = False
+    #: (8.00.00) The runs read whose row names where the version came from (``skill_scope``): every run of a card made
+    #: since 8.00.00. A shared version's label is a shipped skill's before 7.50.00, so a run without one is not sure.
+    scoped_runs: int = 0
 
     @property
     def pass_rate(self) -> float | None:
@@ -149,7 +152,10 @@ class ScorecardStore:
             'run_started_at': {'S': run.started_at[:40]}, 'run_ended_at': {'S': run.ended_at[:40]},
             'cost_usd': {'N': str(line.cost_usd)}, 'written_by': {'S': WRITER},
             'written_at': {'S': self.now().isoformat()},
-            **{name: {'N': str(getattr(line, name))} for name in _COUNTS}}
+            **{name: {'N': str(getattr(line, name))} for name in _COUNTS},
+            # (8.00.00) where the version came from, as its sessions recorded it: a card is sure of its scope only
+            # when every run it reads names one (``VersionCard.scoped_runs``)
+            **({'skill_scope': {'S': line.scope[:20]}} if line.scope else {})}
         return put_once(self.client, self.table, item)
 
     def version_card(self, ws: str, connection: str, role: str, version: str, *,
@@ -183,7 +189,8 @@ class ScorecardStore:
                            since=text_value(oldest.get('run_started_at')),
                            until=text_value(newest.get('run_ended_at')),
                            latest_written_by=text_value(newest.get('written_by')),
-                           latest_written_at=text_value(newest.get('written_at')))
+                           latest_written_at=text_value(newest.get('written_at')),
+                           scoped_runs=sum(1 for item in items if string_attr(item, 'skill_scope')))
 
     def _human(self, pk: str, runs: set[str]) -> tuple[list[dict[str, int]], bool]:
         """Each of ``runs``' newest human edits row (one Query, newest first, at most ``MAX_HUMAN_ROWS``), and whether

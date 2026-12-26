@@ -1734,7 +1734,7 @@
         "connection": "Umiejętność tego połączenia",
         "unknown": "Nieznane"
       },
-      "scopeUnknown": "Te numery to wersje dostarczonych umiejętności, a nie wersje z historii powyżej: sesja agenta podaje swoją wersję tylko numerem, bez wskazania, czyja jest, a każda sesja korzysta z dostarczonej umiejętności, dopóki agenci nie zaczną czytać umiejętności z tej historii.",
+      "scopeUnknown": "Część przebiegów, które czytają te karty, zapisano przed tą wersją, bez wskazania, skąd pochodziła ich umiejętność: numer wspólnej umiejętności może wtedy być numerem dostarczonej umiejętności z czasów, zanim agenci zaczęli czytać umiejętności z tej historii.",
       "latestOnly": "tylko ostatnie przebiegi",
       "loadFailed": "Nie udało się wczytać kart wyników. Spróbuj ponownie za chwilę.",
       "empty": "Na tym połączeniu nie ma jeszcze kart wyników dla tych wersji."

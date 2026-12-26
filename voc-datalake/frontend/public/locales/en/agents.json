@@ -1599,7 +1599,7 @@
         "connection": "This connection’s skill",
         "unknown": "Not known"
       },
-      "scopeUnknown": "These numbers are the shipped skills’ versions, not the history’s above: an agent’s session names its version by number only, without saying whose it is, and every session runs the shipped skill until the agents read their skills from this history.",
+      "scopeUnknown": "Some runs these cards read were recorded before this release, without where their skill came from: a shared skill’s number may then be a shipped skill’s from before the agents read their skills from this history.",
       "latestOnly": "latest runs only",
       "loadFailed": "The scorecards could not be loaded. Try again in a moment.",
       "empty": "No scorecards for these versions on this connection yet."

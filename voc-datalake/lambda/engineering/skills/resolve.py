@@ -9,6 +9,9 @@ the agent's session row (``skill_version``), whose model and harness its argv ta
    shared one);
 3. the role's bundled template (``templates.py``), ``<role>@template-<version>``.
 
+(8.00.00) The row records where the skill came from too (``skill_scope``, ``label_scope``), which the run's scorecards
+carry (``learning/scorecard.py``), so a shared store version's card is never a shipped skill's.
+
 A store that cannot be read refuses the launch (raised): a template never stands in for a version a person accepted.
 
 The session then asks the board for its skill (board/api.py ``skill``): the board reads the label its session row
@@ -36,6 +39,25 @@ PINNED: Final = re.compile(r'v([1-9][0-9]{0,5})\Z')
 #: A store version's label (``SkillVersion.label``): ``<role>@<version>`` (shared), ``<role>@<connection>/<version>``.
 STORE_LABEL: Final = re.compile(r'(?P<role>[a-z][a-z-]{0,39})@(?:(?P<connection>[A-Za-z0-9][A-Za-z0-9_-]{0,127})/)?'
                                 r'(?P<version>[1-9][0-9]{0,5})\Z')
+
+
+#: (8.00.00) Where a session's skill came from, as its row records it beside the label (``skill_scope``): the shared
+#: skill's store version, the run's connection's own, or the bundled template. A label of 7.50.00 to 7.99 named the
+#: same, but a shared version's label (``<role>@<n>``) is a shipped skill's before 7.50.00, so only the recorded scope
+#: tells them apart.
+SCOPE_SHARED: Final = 'shared'
+SCOPE_CONNECTION: Final = 'connection'
+SCOPE_TEMPLATE: Final = 'template'
+
+
+def label_scope(label: str) -> str:
+    """The scope a resolved skill's ``label`` names ('' for a label off the three shapes)."""
+    if parse_template_label(label) is not None:
+        return SCOPE_TEMPLATE
+    match = STORE_LABEL.fullmatch(label)
+    if match is None:
+        return ''
+    return SCOPE_CONNECTION if match.group('connection') else SCOPE_SHARED
 
 
 class SkillVersions(Protocol):

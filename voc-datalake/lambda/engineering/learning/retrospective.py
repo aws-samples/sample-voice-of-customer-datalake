@@ -94,6 +94,9 @@ class AgentRecord:
     status: str = ''
     #: The supervisor's last word on why it failed (``last_failure``, the last exit's code and tails), redacted.
     last_failure: str = ''
+    #: (8.00.00) Where its skill came from, as the launch recorded it (``skills/resolve.py`` ``label_scope``: shared,
+    #: connection or template; '' for a session written before, or a role with no skill).
+    skill_scope: str = ''
 
 
 @dataclass(frozen=True)
@@ -192,6 +195,8 @@ class ScoreLine:
     attempts: int = 0
     cost_usd: Decimal = Decimal(0)
     seconds: int = 0
+    #: (8.00.00) Where the version came from, as its sessions recorded it ('' when none of them did).
+    scope: str = ''
 
 
 @dataclass(frozen=True)
@@ -349,7 +354,8 @@ def _scorecards(run: RunRecord, attempts: Sequence[Attempt]) -> tuple[ScoreLine,
     for agent in run.agents:
         key = (agent.role, version_label(agent.skill_version))
         line = lines.get(key, ScoreLine(*key))
-        lines[key] = replace(line, cost_usd=line.cost_usd + agent.cost_usd, seconds=line.seconds + agent.microvm_seconds)
+        lines[key] = replace(line, cost_usd=line.cost_usd + agent.cost_usd, seconds=line.seconds + agent.microvm_seconds,
+                             scope=line.scope or agent.skill_scope)
     return tuple(lines[key] for key in sorted(lines))
 
 
