@@ -11,7 +11,8 @@ from shared.logging import metrics
 
 PREFIX = 'voc-alerts-123456789012-us-east-1'
 TOPIC = 'arn:aws:sns:us-east-1:123456789012:voc-ops-alarms-123456789012-us-east-1'
-BASE = {'OPS_ALERTS_TOPIC_ARN': TOPIC, 'OPS_ALERTS_ALARM_PREFIX': PREFIX}
+DEPLOYMENT = 'voc-aggregates-123456789012-us-east-1'
+BASE = {'OPS_ALERTS_TOPIC_ARN': TOPIC, 'OPS_ALERTS_ALARM_PREFIX': PREFIX, 'AGGREGATES_TABLE': DEPLOYMENT}
 SERVICES = 'voc-agents-api,voc-engineering-board,voc-engineering-reports'
 
 
@@ -31,7 +32,8 @@ def test_one_alarm_sums_the_store_metric_over_each_reader_service() -> None:
     assert {(stat['Metric']['Namespace'], stat['Metric']['MetricName']) for stat in stats} == {
         (metrics.namespace, store.ENGINEERING_DENIED_READS_METRIC)}
     assert [stat['Metric']['Dimensions'] for stat in stats] == [
-        [{'Name': 'service', 'Value': service}] for service in SERVICES.split(',')]
+        [{'Name': 'Deployment', 'Value': DEPLOYMENT}, {'Name': 'service', 'Value': service}]
+        for service in SERVICES.split(',')]
     assert (alarm['Metrics'][-1]['Expression'], alarm['Threshold'], alarm['AlarmActions'],
             alarm['TreatMissingData']) == ('SUM([m0,m1,m2])', ops_alerts.ENGINEERING_DENIED_READS_THRESHOLD, [TOPIC],
                                            'notBreaching')

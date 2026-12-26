@@ -7,6 +7,7 @@ import warnings
 
 from aws_lambda_powertools import Logger, Metrics, Tracer
 
+from shared.model_pick import deployment_dimensions
 from shared.tracing import deferred_xray_provider
 
 # Most API calls (every read) add no custom metric, so `log_metrics` warns on each
@@ -34,6 +35,12 @@ tracer = Tracer(provider=deferred_xray_provider)
 # Shared metrics instance - namespace set via POWERTOOLS_METRICS_NAMESPACE env var
 # Default namespace for backwards compatibility
 metrics = Metrics(namespace="VoC")
+
+# Every metric names its deployment beside its service (8.00.00): the service names are the same in every deployment,
+# so two deployments in one account and region (a `deploymentPrefix` beside another) shared their series and fired
+# each other's alarms (shared/ops_alerts.py reads the Deployment dimension too). Powertools keeps the default
+# dimensions on the class, so every Metrics instance of the function carries it, after each flush too.
+metrics.set_default_dimensions(**deployment_dimensions())
 
 
 

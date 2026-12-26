@@ -25,7 +25,10 @@ import { Construct } from 'constructs';
 import type { PluginManifest } from '../plugin-loader';
 import { MEMORY_EXTRACT_DLQ_BASE_NAME } from './memory-workers';
 import { BRIEFING_DLQ_BASE_NAME } from './briefing-worker';
-import { GLOBAL_MCP_SERVICE_NAME, RETENTION_FUNCTION_BASE_NAME, WORKSPACE_DELETE_FUNCTION_BASE_NAME } from '../utils/function-names';
+import {
+  GLOBAL_MCP_SERVICE_NAME, INGESTOR_SERVICE_NAME, REST_API_BASE_NAME, RETENTION_FUNCTION_BASE_NAME,
+  WORKSPACE_DELETE_FUNCTION_BASE_NAME,
+} from '../utils/function-names';
 import { inboundEmailConfig } from '../utils/inbound-email';
 import { workspaceHardDeleteEnabled } from '../utils/workspace-hard-delete';
 import { engineeringAgentsEnabled } from './engineering-broker';
@@ -62,7 +65,7 @@ export const ENGINEERING_DLQ_BASE_NAME = 'voc-engineering-dlq';
  * it as `EngineeringWorkspaceDeniedReads`): the agents API, the board API and the report builder (engineering-bus.ts),
  * and the runtime, whose run retrospective reads the gate records (engineering-runtime.ts). A test pins each to a
  * function's POWERTOOLS_SERVICE_NAME with the engineering agents. Like the MCP alarms' service, they are the
- * same in every deployment (docs/deployment.md, "CloudWatch metrics co-mingle").
+ * same in every deployment; the alarm reads the deployment's `Deployment` dimension beside them (8.00.00).
  */
 export const ENGINEERING_WORKSPACE_READER_SERVICES = [
   'voc-agents-api', 'voc-engineering-board', 'voc-engineering-reports', 'voc-engineering-runtime',
@@ -263,10 +266,14 @@ const DEPLOYMENT_FREEZE_API_SERVICES = [
   'voc-scrapers-api', 'voc-settings-api', 'voc-users-api', 'voc-workspaces-api',
 ] as const;
 
+/** The engineering broker's Powertools service (engineering-broker.ts): its pull request records it could not write
+ *  are counted under it (alerting's engineering-pull-request-unrecorded alarm, 8.00.00). */
+export const ENGINEERING_BROKER_SERVICE = 'voc-engineering-broker';
+
 /** The engineering agents' function URLs that refuse their writes under M3's freeze (3g3-c Option A's rest, slice
  *  2a: lambda/engineering/freeze.py), each counting a failed read as `DeploymentFreezeUnreadable` under its Powertools
  *  service (engineering-bus.ts's board, engineering-broker.ts's broker), only with the engineering agents. */
-const ENGINEERING_FREEZE_SERVICES = ['voc-engineering-board', 'voc-engineering-broker'] as const;
+const ENGINEERING_FREEZE_SERVICES = ['voc-engineering-board', ENGINEERING_BROKER_SERVICE] as const;
 
 /** The refusing APIs' services, each enabled webhook's (`voc-webhook-<plugin>`, api-stack.ts) and, with the
  *  engineering agents, their two function URLs'. */
@@ -300,7 +307,7 @@ export function opsAlertsWiring(inputs: OpsAlertsInputs): OpsAlertsWiring {
       OPS_ALERTS_PROCESSOR_FUNCTION: uniqueName(FEEDBACK_PROCESSOR_FUNCTION_BASE_NAME),
       OPS_ALERTS_AGGREGATOR_FUNCTION: uniqueName(AGGREGATOR_FUNCTION_BASE_NAME),
       OPS_ALERTS_INGESTOR_FUNCTIONS: ingestors.join(','),
-      // Powertools `service` of /mcp/global (not deployment-unique: see docs/mcp.md → Alarms).
+      // Powertools `service` of /mcp/global (the same in every deployment; its alarms read `Deployment` beside it).
       OPS_ALERTS_MCP_SERVICE: GLOBAL_MCP_SERVICE_NAME,
       // The retention worker's service (7.93.00): one alarm on its failed runs and owed lineage passes (EMF lines,
       // lambda/jobs/retention/registries.py `emit`; shared/ops_alerts.py `_retention_alarm`).
@@ -321,6 +328,11 @@ export function opsAlertsWiring(inputs: OpsAlertsInputs): OpsAlertsWiring {
       // Only with the email inbox (7.597.00): one alarm on the intake queue's oldest message's age.
       ...(inboundEmailConfig(stack.node)
         ? { OPS_ALERTS_INTAKE_QUEUE: uniqueName(EMAIL_INTAKE_QUEUE_BASE_NAME) } : {}),
+      // 8.00.00: the broker's unrecorded pull requests (with the engineering agents), the ingestors' refused plugin
+      // secrets (with any ingestor) and the REST API's 4XX share, each one alarm (shared/ops_alerts.py).
+      ...(engineeringAgentsEnabled(stack) ? { OPS_ALERTS_ENGINEERING_BROKER_SERVICE: ENGINEERING_BROKER_SERVICE } : {}),
+      ...(ingestors.length > 0 ? { OPS_ALERTS_INGESTION_SERVICE: INGESTOR_SERVICE_NAME } : {}),
+      OPS_ALERTS_API_NAME: uniqueName(REST_API_BASE_NAME),
     },
     statements: [
       new iam.PolicyStatement({

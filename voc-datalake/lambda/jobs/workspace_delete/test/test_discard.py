@@ -242,7 +242,7 @@ class TestTheJob:
         if alarmed:
             [metric] = lines[0]['_aws']['CloudWatchMetrics']
             assert (metric['Namespace'], metric['Dimensions'], lines[0]['service']) == (
-                'VoC', [['service']], workspace_deletes.WORKSPACE_DELETE_SERVICE)
+                'VoC', [['Deployment', 'service']], workspace_deletes.WORKSPACE_DELETE_SERVICE)
             assert WS not in json.dumps(lines[0])  # the workspace is in the log line, never a metric dimension
 
     def test_a_discard_whose_lock_an_erasure_holds_waits_on_the_injected_clock_then_hands_over(self, world):

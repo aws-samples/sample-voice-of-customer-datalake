@@ -284,15 +284,24 @@ describe("the default slug's guard, read with the freeze (the 30 seconds after t
 });
 
 describe('the metric of a failed read (the ops alarm on an unreadable freeze)', () => {
-  it('emits DeploymentFreezeUnreadable under the service voc-chat-stream, in the VoC namespace', () => {
-    expect(JSON.parse(freezeUnreadableMetricLine(1_000))).toStrictEqual({
+  it('emits DeploymentFreezeUnreadable by the deployment and the service voc-chat-stream, in the VoC namespace', () => {
+    expect(JSON.parse(freezeUnreadableMetricLine(1_000, undefined, 'voc-aggregates-b'))).toStrictEqual({
       _aws: {
         Timestamp: 1_000,
-        CloudWatchMetrics: [{ Namespace: 'VoC', Dimensions: [['service']],
+        CloudWatchMetrics: [{ Namespace: 'VoC', Dimensions: [['Deployment', 'service']],
           Metrics: [{ Name: 'DeploymentFreezeUnreadable', Unit: 'Count' }] }],
       },
-      service: 'voc-chat-stream', DeploymentFreezeUnreadable: 1,
+      Deployment: 'voc-aggregates-b', service: 'voc-chat-stream', DeploymentFreezeUnreadable: 1,
     });
+  });
+
+  it("names the function's own deployment by default (its aggregates table, as the Python counts do)", () => {
+    vi.stubEnv('AGGREGATES_TABLE', 'voc-aggregates-c');
+    try {
+      expect(JSON.parse(freezeUnreadableMetricLine(1_000))).toMatchObject({ Deployment: 'voc-aggregates-c' });
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 
   it.each([

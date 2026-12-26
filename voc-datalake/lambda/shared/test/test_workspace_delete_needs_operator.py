@@ -43,6 +43,9 @@ def test_a_stalled_delete_at_the_cap_is_said_when_its_resume_is_refused(world, c
     assert len(lines) == 1
     [line] = lines
     assert line['service'] == deletes.WORKSPACE_DELETE_SERVICE
+    # (8.00.00) by the deployment too, which is what the alarm reads beside the service: shared/model_pick.py's
+    assert (line['_aws']['CloudWatchMetrics'][0]['Dimensions'], line['Deployment']) == (
+        [['Deployment', 'service']], deletes.deployment_of())
     assert world.default not in json.dumps(line)  # the workspace is in the log line, never a dimension
 
 

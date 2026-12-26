@@ -65,17 +65,29 @@ def status_usable(status: object) -> bool:
     return isinstance(status, str) and (status in (PASSES, NOT_LISTED) or status in TRANSIENT)
 
 
-#: The deployment a model check count names when its Lambda names no aggregates table (``deployment_of``).
+#: The deployment a count names when its Lambda names neither the aggregates table nor ``DEPLOYMENT_ENV``.
 UNKNOWN_DEPLOYMENT: Final = 'unknown'
+#: The same name, given to a Powertools function that names no aggregates table (lib/utils/deployment-metric-env.ts).
+DEPLOYMENT_ENV: Final = 'VOC_DEPLOYMENT'
+#: The dimension every count an alarm reads carries (8.00.00): the model check's, and every Powertools metric's.
+DEPLOYMENT_DIMENSION: Final = 'Deployment'
 
 
 def deployment_of(env: Mapping[str, str] | None = None) -> str:
-    """The deployment a model check count names (its ``Deployment`` dimension) and its refusal alarms read (ruling
-    F1): the aggregates table's name, unique per deployment (its prefix, account and region; an internal name, already in
-    the account's own CloudWatch), which every Lambda that resolves a model reads its settings from. ``unknown`` without
-    it: such a Lambda reads no check, so it refuses nothing, and no alarm reads that value."""
+    """The deployment a count names (its ``Deployment`` dimension) and its alarms read (ruling F1): the aggregates
+    table's name, unique per deployment (its prefix, account and region; an internal name, already in the account's
+    own CloudWatch), which every Lambda that resolves a model reads its settings from, or, on a function that names
+    no aggregates table, the same name in ``DEPLOYMENT_ENV``. ``unknown`` without either: no alarm reads that value."""
     source = os.environ if env is None else env
-    return source.get('AGGREGATES_TABLE', '').strip() or UNKNOWN_DEPLOYMENT
+    return (source.get('AGGREGATES_TABLE', '').strip() or source.get(DEPLOYMENT_ENV, '').strip()
+            or UNKNOWN_DEPLOYMENT)
+
+
+def deployment_dimensions(env: Mapping[str, str] | None = None) -> dict[str, str]:
+    """``{'Deployment': <deployment_of>}``: the default dimension of the Powertools metrics (shared/logging.py), so
+    two deployments in one account and region (a ``deploymentPrefix`` beside another) never count into each other's
+    series, nor fire each other's alarms (shared/ops_alerts.py)."""
+    return {DEPLOYMENT_DIMENSION: deployment_of(env)}
 
 
 def release_now() -> str:

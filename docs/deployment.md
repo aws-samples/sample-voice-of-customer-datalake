@@ -969,13 +969,16 @@ Three things to know before using it:
 Neither is a resource collision, and nothing shared can cause data loss,
 but both are worth knowing before running several copies:
 
-- **CloudWatch metrics co-mingle.** The Lambdas publish EMF metrics to a
+- **CloudWatch metric names are shared; the series are not.** The Lambdas publish EMF metrics to a
   fixed namespace (`Metrics(namespace="VoC")` in `lambda/shared/logging.py`)
-  with a `service` dimension from `POWERTOOLS_SERVICE_NAME`, and that value is
-  the same literal in every deployment (`voc-metrics-api`, `voc-processor`, …).
-  So two copies' metrics land on the same namespace and dimension, and a
-  dashboard or alarm cannot tell them apart. **Logs are not affected**: log
-  group names carry the prefix, so each deployment's logs stay separate.
+  with a `service` dimension from `POWERTOOLS_SERVICE_NAME`, the same literal in every deployment
+  (`voc-metrics-api`, `voc-processor`, …). Since 8.00.00 every Python function's Powertools metric, and every
+  count an alarm reads, also carries a `Deployment` dimension: the deployment's aggregates table name
+  (`lambda/shared/model_pick.py` `deployment_of`; a function that names no aggregates table gets the same name as
+  `VOC_DEPLOYMENT`, `lib/utils/deployment-metric-env.ts`). Each copy's alarms read its own `Deployment` only, so
+  two copies in one account and region never fire each other's (before 8.00.00 they did). A dashboard should
+  filter on `Deployment` too. **Logs are not affected**: log group names carry the prefix, so each deployment's
+  logs stay separate.
 - **API Gateway authorizer names are shared** (`voc-cognito-authorizer`, `voc-board-authorizer`,
   `voc-mcp-token-authorizer`). Those names only have to be unique
   inside their own RestApi, and each deployment has its own, so prefixing them
@@ -1382,16 +1385,20 @@ missing, the alarms themselves say whether alerting is on.
 | `ingestor-errors` | every enabled plugin ingestor's `Errors`, one metric-math `SUM` | Sum > 0 over 5 minutes (more than 10 ingestors split into `ingestor-errors-2`, …) |
 | `mcp-auth-denied`, `mcp-tool-denied`, `mcp-tool-failed`, `mcp-rate-limited` | `VoC-MCP-Global` metrics of `/mcp/global` | Sum over 5 minutes > 50 / 20 / 5 / 30 ([docs/mcp.md](mcp.md#alarms-and-concurrency)) |
 | `engineering-dlq` (only with the engineering agents) | `voc-engineering-dlq` (Processing): the engineering bus rule's undelivered events, the router's, the delivery function's and the report builder's failed invocations, the supervisor's undelivered ticks | Max of `ApproximateNumberOfMessagesVisible` > 0 over one 5-minute period |
-| `engineering-denied-reads` (only with the engineering agents) | `VoC` `EngineeringWorkspaceDeniedReads` of the engineering workspace's readers (`voc-agents-api`, `voc-engineering-board`, `voc-engineering-reports`, `voc-engineering-runtime`: a run's retrospective reading its gate records), one metric-math `SUM`: reads S3 denied that they took as missing | Sum over 5 minutes > 20 (a plain missing object counts too; a broken bucket or KMS key policy shows well above that). The service names are the same in every deployment, so two deployments with the module in one account and region share the count (see "CloudWatch metrics co-mingle") |
+| `engineering-denied-reads` (only with the engineering agents) | `VoC` `EngineeringWorkspaceDeniedReads` of the engineering workspace's readers (`voc-agents-api`, `voc-engineering-board`, `voc-engineering-reports`, `voc-engineering-runtime`: a run's retrospective reading its gate records), one metric-math `SUM`: reads S3 denied that they took as missing | Sum over 5 minutes > 20 (a plain missing object counts too; a broken bucket or KMS key policy shows well above that) |
 | `workspace-delete-needs-operator` (with the hard delete, on by default; one more alarm metric) | `VoC` `WorkspaceDeleteNeedsOperator` of `voc-workspace-delete`: a workspace's hard delete with no resume left (10 resumes used), M4's discard of the migration's default among them: printed by the job when it ends `failed`, and by the resume route when it refuses a stopped delete (one that died without ending failed is seen there) or its last resume's invoke fails | Sum > 0 over 5 minutes; then [A delete that needs an operator](#a-delete-that-needs-an-operator) |
 | `migration-hold-past-max` (with the retention worker's; one more alarm metric) | `VoC` `MigrationHoldPastMax` of `voc-retention`: M3's hold past its end (the migration into default, stopped at step 6 with its freeze and mark standing), printed by the worker's check that the hold's one-time schedule invokes at its end, only while that hold still stands; `error_type` `hold_unread` when the check could not read it. Also `freeze_left_standing`: M3's freeze standing with no hold recorded and no run holding the migration lock, printed by the freeze check a cut-over run pushes forward while it renews its hold (it fires once a dead run's lock has gone stale: docs/multi-workspace.md (j)); `freeze_unread` when that check could not read it | Sum > 0 over 5 minutes; then [A hold past its end](#a-hold-past-its-end) or [A freeze left standing](#a-freeze-left-standing) |
 | `retention-runs` (two alarm metrics) | `VoC` `RetentionRunFailed` and `RetentionLineageOwed` of `voc-retention`, one metric-math `SUM`: a retention window or an erasure that failed as the worker saw it (a timeout or a killed run shows in its Lambda `Errors` instead), or that owes its lineage marks | Sum > 0 over 5 minutes; the erasure job or `AUDIT#retention` row's `error` or `incomplete_reason` says what to run |
 | `deployment-freeze-unreadable` (one metric per function, more than 10 split into `-2`, …) | `VoC` `DeploymentFreezeUnreadable` of every function that refuses a write under M3's freeze (the API Lambdas, the enabled plugins' webhooks and, with the engineering agents, the board and the broker), one metric-math `SUM`: the freeze row, the cut-over's mark or the default slug's guard could not be read, so writes answered 503 `deployment_moving`; also a mark that names no workspace | Sum > 0 over 5 minutes. Outside a migration it is a fault: check the function's `WORKSPACES_TABLE` and its GetItems of `MIGRATION#freeze`, `MIGRATION#mark` and `SLUG#default` in voc-workspaces |
 
-Planned: an alarm on `VoC` `EngineeringPullRequestUnrecorded` of `voc-engineering-broker` (a run's pull
-request the broker could not record; the readers take it from the write's done claim meanwhile,
-[docs/autonomous-engineering.md](autonomous-engineering.md), "The run's issue and pull request"). Nothing alarms on it
-yet.
+| `engineering-pull-request-unrecorded` (8.00.00, only with the engineering agents; one more alarm metric) | `VoC` `EngineeringPullRequestUnrecorded` of `voc-engineering-broker`: a run's pull request the broker could not record on the run (the readers take it from the write's done claim meanwhile, [docs/autonomous-engineering.md](autonomous-engineering.md), "The run's issue and pull request") | Sum > 0 over 5 minutes; the broker's log line "broker pull request not recorded" names the run and the number |
+| `plugin-secrets-refused` (8.00.00, with any enabled ingestor; one more alarm metric) | `VoC` `PluginSecretsRefused` of `voc-ingestion`: a run that could not read or use its plugin's credentials (a scheduled run leaves no run row, [docs/plugin-architecture.md](plugin-architecture.md)); a workspace's nothing-saved is not counted | Sum > 0 over 5 minutes; search the ingestor's logs for "Refusing to load plugin secrets" |
+| `api-4xx-rate` (8.00.00; two alarm metrics) | `AWS/ApiGateway` `4XXError` over `Count` of the deployment's REST API (by its name): the gateway's throttles (429) and the routes' refusals | the 4XX share over 5 minutes > 25 %, once at least 100 requests were made; the API access log's `status`, `resourcePath` and `userAgent` say which |
+
+Every alarm above that reads a function's `service` reads the deployment's `Deployment` dimension beside it (8.00.00),
+so a `deploymentPrefix` deployment in the same account and region never fires it (see "CloudWatch metric names are
+shared; the series are not"). A deployment whose alerting was already on gets the new alarms and dimensions when an
+admin saves alerting again; until then its old alarms read the old series, which no function writes any more.
 
 Missing data is never breaching, so an idle queue or function stays OK.
 
@@ -2685,9 +2692,9 @@ the row an earlier release stored is no check yet, so calls and pickers run as b
 judge; only a page or picker read starts this release's check, and its row is enforced once it lands (`GET
 /settings/model`'s `model_check.this_release` says whether the stored row is this release's yet). Their cost: the
 counts are custom metrics, up to three per surface per deployment (39 for the 13 surfaces), each billed only in a
-month it is written, and the two alarms' 13 metrics only while alerting is on. A known gap: the repo's other per-deployment alarms that read a Powertools
-`service` dimension (the freeze's, retention's, MCP's and the engineering denied reads') read a base service name, the
-same in every deployment, so deployments sharing an account and region fire each other's.
+month it is written, and the two alarms' 13 metrics only while alerting is on. Since 8.00.00 the repo's other alarms
+that read a Powertools `service` dimension (the freeze's, retention's, MCP's, the engineering denied reads', …) read
+the same `Deployment` beside it, so deployments sharing an account and region no longer fire each other's.
 
 **The escape hatch: `-c modelCheckEnforce=false`.** If the check ever holds a wrong lasting verdict (an access read
 gone wrong, say), deploy with `-c modelCheckEnforce=false`: the check still runs and is shown (`GET /settings/model`

@@ -13,7 +13,7 @@ import { grantClaudeModelsToFunction } from '../utils/claude-model-grant';
 import { ALLOWED_MODEL_IDS, MAX_IMAGE_BYTES, MAX_IMAGE_DIMENSION_PX } from '../utils/model-allowlist';
 import { acknowledgeNag, acknowledgeNagOnResource, resourceFinding } from '../utils/nag-ack';
 import { cdkCustomResourceSuppressions, suppressAwsCustomResourceProvider } from '../utils/nag-suppressions';
-import { VocStack, VocStackProps } from '../utils/voc-stack';
+import { AGGREGATES_TABLE_BASE_NAME, VocStack, VocStackProps } from '../utils/voc-stack';
 import { isDevDeployment } from '../utils/context';
 import { createCoreAuth } from './core-auth';
 import { createBoardAuth } from './core-board-auth';
@@ -316,7 +316,7 @@ export class VocCoreStack extends VocStack {
     // Aggregates Table
     // TTL stays enabled for operational rows (processor logs, voting sessions);
     // METRIC# rows are no longer stamped. Deleted with the stack.
-    this.aggregatesTable = this.createEncryptedTable('AggregatesTable', 'voc-aggregates', {
+    this.aggregatesTable = this.createEncryptedTable('AggregatesTable', AGGREGATES_TABLE_BASE_NAME, {
       timeToLiveAttribute: 'ttl',
     });
 

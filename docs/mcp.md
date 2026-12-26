@@ -681,8 +681,8 @@ test user who is NOT an administrator, then once with an administrator for `agen
 **Alarms (runtime-managed).** Like every operational alert, the endpoint's alarms exist only
 while an admin has alerting on (**Administration → System → Logs → Alerts**, [deployment.md](deployment.md)):
 the logs API creates them under the deployment's `voc-alerts-<account>-<region>-` prefix and they notify the
-ops SNS topic. Each is the Sum of one custom metric (namespace `VoC-MCP-Global`, dimension
-`service=voc-mcp-global-api`) over one 5-minute period, above a named constant in
+ops SNS topic. Each is the Sum of one custom metric (namespace `VoC-MCP-Global`, dimensions
+`service=voc-mcp-global-api` and the deployment's `Deployment`) over one 5-minute period, above a named constant in
 `lambda/shared/ops_alerts.py`:
 
 | Alarm | Metric (emitted by `mcp_global_handler.py`) | Fires above | Usually means |
@@ -692,10 +692,10 @@ ops SNS topic. Each is the Sum of one custom metric (namespace `VoC-MCP-Global`,
 | `mcp-tool-failed` | `ToolCall_failed`: calls a server fault stopped (`-32603`) | 5 (`MCP_TOOL_FAILED_THRESHOLD`) | A domain Lambda or the delegation is failing |
 | `mcp-rate-limited` | `RateLimited`: 429s from the per-token budget | 30 (`MCP_RATE_LIMITED_THRESHOLD`) | A client looping |
 
-The metrics carry the Powertools
-`service` dimension, which is the function's base name, not the deployment-unique one: two deployments in one
-account and region (a `deploymentPrefix` beside the default) share these metrics, so each one's alarms count
-both. Four more alarm metrics cost $0.40 a month at the list price while alerting is on.
+The metrics carry the Powertools `service` dimension, the function's base name (the same in every deployment), and
+since 8.00.00 a `Deployment` dimension beside it (the deployment's aggregates table name, `VOC_DEPLOYMENT` on this
+function), which the alarms read too: two deployments in one account and region (a `deploymentPrefix` beside the
+default) each count their own. Four more alarm metrics cost $0.40 a month at the list price while alerting is on.
 
 **Reserved concurrency.** `voc-mcp-global-api` reserves **20** concurrent executions
 (`GLOBAL_MCP_RESERVED_CONCURRENCY` in `lib/stacks/global-mcp.ts`, pinned by
