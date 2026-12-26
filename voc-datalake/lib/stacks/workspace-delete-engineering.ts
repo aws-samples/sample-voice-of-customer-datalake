@@ -122,7 +122,7 @@ export function engineeringReachOf(scope: IConstruct, table: dynamodb.ITable | u
  * `…/engineering-kiro/ws/<id>` (`<id>` the grants' one-id pattern). LOCKSTEP with
  * lambda/jobs/workspace_delete/engineering_credentials.py `segment_paths`.
  */
-export function engineeringSegmentsOf(engineering: WorkspaceDeleteEngineering): string[] {
+function engineeringSegmentsOf(engineering: WorkspaceDeleteEngineering): string[] {
   const segment = (prefix: string) => `${prefix.slice(1)}${WORKSPACE_PARAMETERS_SEGMENT}${engineering.workspace}`;
   const kiro = engineering.kiroKeyParameter === undefined ? []
     : [workspaceKiroKeyParameterName(engineering.parameterPrefix, engineering.workspace).slice(1).replace(/\/[^/]+$/, '')];
