@@ -23,23 +23,38 @@ def test_every_allowed_model_is_priced_or_unpriced_with_a_reason(model_id):
 
 
 def test_the_list_is_dated_and_sourced():
-    # (7.614.00: its newest read, Fable 5.2's; the basis names both reads)
-    assert PRICE_LIST.as_of == '2026-12-17'
-    assert '2026-11-16' in PRICE_LIST.basis
-    assert '2026-12-17' in PRICE_LIST.basis
+    # (8.00.00: its newest read, 2026-12-26's; the basis names every read)
+    assert PRICE_LIST.as_of == '2026-12-26'
+    assert all(day in PRICE_LIST.basis for day in ('2026-11-16', '2026-12-17', '2026-12-26'))
     assert PRICE_LIST.source_url == 'https://aws.amazon.com/bedrock/pricing/'
     assert 'Price List API' in PRICE_LIST.basis
     assert 'global' in PRICE_LIST.basis
     assert 'standard' in PRICE_LIST.basis
 
 
-#: The models whose figures were read from the AWS Price List API (engineering/runtime/caps.py): Haiku, Sonnet and
-#: Opus 5.5 on 2026-11-16, and (7.614.00) Fable 5.2, the agents' own model, on 2026-12-17.
-PRICED = ('global.anthropic.claude-haiku-5-5', 'global.anthropic.claude-sonnet-5-5', 'global.anthropic.claude-opus-5-5',
-          'global.anthropic.claude-fable-5-2')
+#: The models the engineering caps list (engineering/runtime/caps.py), read from the AWS Price List API: Haiku, Sonnet
+#: and Opus 5.5 on 2026-11-16, and (7.614.00) Fable 5.2, the agents' own model, on 2026-12-17.
+CAPS_PRICED = ('global.anthropic.claude-haiku-5-5', 'global.anthropic.claude-sonnet-5-5',
+               'global.anthropic.claude-opus-5-5', 'global.anthropic.claude-fable-5-2')
+#: (8.00.00) The rest of the allowlist, read on 2026-12-26 from the same API (us-west-2, the global standard tier):
+#: input, output, cache read, cache write (5-minute), USD per million tokens, as the API gave them.
+READ_2026_12_26 = {
+    'global.anthropic.claude-opus-5': ('5.0000000000', '25.0000000000', '0.5000000000', '6.2500000000'),
+    'global.anthropic.claude-opus-4-8': ('5.0000000000', '25.0000000000', '0.5000000000', '6.2500000000'),
+    'global.anthropic.claude-sonnet-5': ('2.0000000000', '10.0000000000', '0.2000000000', '2.5000000000'),
+    'global.anthropic.claude-sonnet-4-6': ('3.0000000000', '15.0000000000', '0.3000000000', '3.7500000000'),
+    'global.anthropic.claude-haiku-4-5-20251001-v1:0': ('1.0000000000', '5.0000000000', '0.1000000000', '1.2500000000'),
+}
+PRICED = (*CAPS_PRICED, *READ_2026_12_26)
 
 
-@pytest.mark.parametrize('model_id', PRICED)
+@pytest.mark.parametrize(('model_id', 'figures'), READ_2026_12_26.items())
+def test_the_rest_of_the_allowlist_is_priced_as_read_on_2026_12_26(model_id, figures):
+    prices = PRICE_LIST.prices[model_id]['default']
+    assert (prices.input, prices.output, prices.cache_read, prices.cache_write) == tuple(map(Decimal, figures))
+
+
+@pytest.mark.parametrize('model_id', CAPS_PRICED)
 def test_the_read_models_are_priced_on_the_standard_tier_as_the_engineering_caps_are(model_id):
     """LOCKSTEP with engineering/runtime/caps.py DEFAULT_TOKEN_PRICES (the same read, the engineering images ship
     without shared/): one figure per model and part, wherever it is used."""
@@ -52,17 +67,19 @@ def test_the_read_models_are_priced_on_the_standard_tier_as_the_engineering_caps
     assert model_id not in UNPRICED
 
 
-def test_the_priced_models_are_exactly_the_engineering_caps_read():
+def test_the_engineering_caps_list_their_four_and_the_cost_estimate_prices_the_allowlist_too():
+    """(8.00.00) The caps keep their four (a model they do not list they price at the dearest they list, an upper
+    bound); the estimate prices every read model, each of the caps' at the caps' figure (above)."""
     from engineering.runtime.caps import DEFAULT_TOKEN_PRICES
 
-    assert set(PRICE_LIST.prices) == set(DEFAULT_TOKEN_PRICES) == set(PRICED)
+    assert set(DEFAULT_TOKEN_PRICES) == set(CAPS_PRICED)
+    assert set(PRICE_LIST.prices) == set(PRICED)
 
 
-def test_every_other_allowed_model_is_unpriced_until_its_figures_are_read():
-    assert sorted(UNPRICED) == sorted(m['id'] for m in ALLOWED_MODELS if m['id'] not in PRICED)
-    # (7.614.00: Fable is the agents' own model, never on the allowlist, so never unpriced either)
-    assert 'global.anthropic.claude-fable-5-2' not in UNPRICED
-    assert all('not read' in reason for reason in UNPRICED.values())
+def test_every_allowed_model_is_priced_since_the_2026_12_26_read():
+    assert {m['id'] for m in ALLOWED_MODELS} <= set(PRICED)
+    # (Fable is the agents' own model, never on the allowlist, so never unpriced either)
+    assert dict(UNPRICED) == {}
 
 
 def test_a_priced_models_call_has_a_cost():
@@ -127,3 +144,34 @@ class TestCustomModelPrices:
 
     def test_a_model_the_registry_does_not_list_stays_unpriced(self):
         assert estimated_usd('amazon.nova-lite-v1:0', 'default', {'input_tokens': 1}) is None
+
+
+class TestImageAndServicePrices:
+    """(8.00.00) An image is priced per image (the line's calls), Comprehend per unit and Translate per character (the
+    line's input_tokens, the meter's billed quantity), as read on 2026-12-26, on any tier."""
+
+    @pytest.mark.parametrize(('model_id', 'per_image'), [
+        ('stability.stable-image-core-v1:1', '0.0400000000'),
+        ('stability.stable-image-ultra-v1:1', '0.1400000000'),
+        ('stability.sd3-5-large-v1:0', '0.0800000000'),
+    ])
+    def test_each_image_model_is_priced_per_image(self, model_id, per_image):
+        assert PRICE_LIST.image_prices[model_id] == Decimal(per_image)
+        assert estimated_usd(model_id, 'default', {'calls': 3, 'input_tokens': 0}) == 3 * Decimal(per_image)
+
+    def test_the_services_are_priced_per_billed_unit(self):
+        assert dict(PRICE_LIST.service_prices) == {'aws.translate': Decimal('0.0000150000'),
+                                                   'aws.comprehend': Decimal('0.0001000000')}
+        # 6 Comprehend units (one 550-character text, the pricing page's example) and 1,000 characters translated
+        assert estimated_usd('aws.comprehend', 'default', {'calls': 1, 'input_tokens': 6}) == Decimal('0.0006')
+        assert estimated_usd('aws.translate', 'default', {'calls': 1, 'input_tokens': 1000}) == Decimal('0.015')
+
+    def test_an_image_or_a_service_has_no_tier(self):
+        counts = {'calls': 2, 'input_tokens': 10}
+        assert estimated_usd('stability.stable-image-core-v1:1', 'flex', counts) == Decimal('0.08')
+        assert estimated_usd('aws.translate', 'priority', counts) == Decimal('0.00015')
+
+    def test_a_list_without_them_prices_neither(self):
+        counts = {'calls': 1, 'input_tokens': 1}
+        assert [estimated_usd(m, 'default', counts, LIST) for m in ('stability.sd3-5-large-v1:0', 'aws.comprehend')] == [
+            None, None]

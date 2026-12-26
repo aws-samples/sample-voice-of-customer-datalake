@@ -2,14 +2,16 @@
 workspace it is made for, so the daily cost rollup counts it there (docs/multi-workspace.md, "Cost per workspace"):
 
 - an image (``log_image_usage``): shared/avatar.py's avatar and shared/image_model_status.py's test;
-- a Comprehend or Translate call (``meter_service_client``): the characters it sent.
+- a Comprehend or Translate call (``meter_service_client``): what the service bills it by (``billed_quantity``):
+  Translate the characters sent, Comprehend its units (100 characters each, 3 at least per text).
 
-None of them has a recorded price (shared/model_prices.py), so a day with one reads unpriced, never $0.
+Each is priced (shared/model_prices.py: an image per image, the services per billed unit).
 """
 from __future__ import annotations
 
 import io
 from collections.abc import Iterator
+from decimal import Decimal
 from unittest.mock import MagicMock, patch
 
 import boto3
@@ -18,7 +20,7 @@ from botocore.stub import Stubber
 
 from shared import usage_meter
 from shared.model_prices import estimated_usd
-from shared.usage_meter import attribute, log_image_usage, meter_service_client
+from shared.usage_meter import attribute, billed_quantity, log_image_usage, meter_service_client
 
 WS = 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8'
 IMAGE_MODEL = 'stability.sd3-5-large-v1:0'
@@ -48,23 +50,33 @@ def _comprehend():
     return meter_service_client(boto3.client('comprehend', region_name='us-east-1'))
 
 
-def test_a_comprehend_call_counts_the_characters_it_sent(log):
+def test_a_comprehend_call_counts_the_units_it_is_billed(log):
     attribute(WS)
     client = _comprehend()
     with Stubber(client) as stub:
         stub.add_response('detect_sentiment', {'Sentiment': 'POSITIVE'})
         client.detect_sentiment(Text=TEXT, LanguageCode='en')
+    # (43 characters: one unit of 100, billed at the 3-unit minimum)
     assert _lines(log) == [{'workspace_id': WS, 'model_id': 'aws.comprehend', 'operation': 'DetectSentiment',
-                            'service_tier': 'default', 'input_tokens': len(TEXT), **NO_TOKENS}]
+                            'service_tier': 'default', 'input_tokens': 3, **NO_TOKENS}]
 
 
-def test_a_batch_counts_every_text(log):
+def test_a_batch_counts_every_text_as_a_request(log):
     client = _comprehend()
     with Stubber(client) as stub:
         stub.add_response('batch_detect_sentiment', {'ResultList': [], 'ErrorList': []})
-        client.batch_detect_sentiment(TextList=[TEXT, 'two'], LanguageCode='en')
+        client.batch_detect_sentiment(TextList=[TEXT, 'x' * 550], LanguageCode='en')
     [line] = _lines(log)
-    assert (line['operation'], line['input_tokens']) == ('BatchDetectSentiment', len(TEXT) + 3)
+    assert (line['operation'], line['input_tokens']) == ('BatchDetectSentiment', 3 + 6)
+
+
+@pytest.mark.parametrize(('lengths', 'units'), [([], 0), ([0], 3), ([300], 3), ([301], 4), ([550], 6), ([1000, 1], 13)])
+def test_comprehend_bills_units_of_100_characters_with_3_at_least_per_text(lengths, units):
+    assert billed_quantity('comprehend', lengths) == units
+
+
+def test_translate_bills_the_characters():
+    assert billed_quantity('translate', [550, 1]) == 551
 
 
 def test_a_translate_call_counts_the_characters_it_sent(log):
@@ -97,10 +109,11 @@ def test_metering_a_client_twice_counts_once_and_another_service_is_left_alone(l
     assert meter_service_client(other) is other
 
 
-def test_none_of_them_has_a_recorded_price():
-    counts = {'input_tokens': 1000}
+def test_each_of_them_has_a_recorded_price():
+    """One SD3.5 Large image, 1,000 Comprehend units and 1,000 characters translated (shared/model_prices.py)."""
+    counts = {'calls': 1, 'input_tokens': 1000}
     assert [estimated_usd(model, 'default', counts) for model in ('aws.comprehend', 'aws.translate', IMAGE_MODEL)] == [
-        None, None, None]
+        Decimal('0.1'), Decimal('0.015'), Decimal('0.08')]
 
 
 def test_the_avatar_s_image_is_counted_once_bedrock_answered():

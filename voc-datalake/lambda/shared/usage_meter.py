@@ -21,11 +21,13 @@ Lambda, which writes the same line itself since 7.82.00: lambda/stream/src/lib/u
 Since 8.00.00 two more kinds of call write the same line, so the daily rollup counts them to their workspace too:
 
 - an image (``log_image_usage``, from shared/avatar.py and shared/image_model_status.py once Bedrock answered with
-  one): ``operation`` InvokeModel and no token, so its line counts the call (one image each); an image is priced per
-  image, and no image price is recorded (shared/model_prices.py), so its day reads unpriced, never $0;
+  one): ``operation`` InvokeModel and no token, so its line counts the call (one image each), priced per image
+  (shared/model_prices.py ``image_prices``);
 - a Comprehend or Translate call (``meter_service_client`` on the clients of the processor, the category reprocess
   and shared/pii_redaction.py): ``model_id`` ``aws.comprehend`` or ``aws.translate``, ``operation`` the API's, and
-  ``input_tokens`` the characters sent (the services bill by characters; no price of theirs is recorded either).
+  ``input_tokens`` what the service bills the call by (``billed_quantity``): Translate the characters sent;
+  Comprehend its units, 100 characters each with 3 at least per text (a batch's texts each counted so); priced per
+  unit (shared/model_prices.py ``service_prices``).
 
 ATTRIBUTION. The call's workspace is this context's ``attribute`` value, set only where a workspace resolves:
 shared/workspace.py ``resolve_workspace``, shared/ws_repo.py ``message_scope`` and ``event_scope`` (a job's or a run's
@@ -240,8 +242,12 @@ def log_image_usage(model_id: str) -> None:
 
 #: A metered AWS service's ``model_id`` on the usage line, by its botocore service name.
 SERVICE_MODEL_IDS: Final = {'comprehend': 'aws.comprehend', 'translate': 'aws.translate'}
-#: Where ``_remember_characters`` leaves the characters a request sends.
+#: Where ``_remember_characters`` leaves the length of each text a request sends.
 _CHARACTERS_KEY: Final = 'voc_usage_characters'
+#: Comprehend's billing unit and its minimum per request (aws.amazon.com/comprehend/pricing, read 2026-12-26: "units of
+#: 100 characters (1 unit = 100 characters), with a 3 unit (300 character) minimum charge per request").
+COMPREHEND_UNIT_CHARACTERS: Final = 100
+COMPREHEND_MIN_UNITS: Final = 3
 _TOKEN_FIELDS: Final = tuple(name for name, _ in _USAGE_KEYS)
 
 
@@ -257,15 +263,24 @@ def meter_service_client[ClientT](client: ClientT) -> ClientT:
     return client
 
 
-def _characters(params: Mapping[str, Any]) -> int:
-    """The characters a Comprehend or Translate request sends: its ``Text``, or every text of a batch's ``TextList``."""
+def _text_lengths(params: Mapping[str, Any]) -> list[int]:
+    """The characters of each text a Comprehend or Translate request sends: its ``Text``, or each of a batch's
+    ``TextList``."""
     texts = params.get('TextList') if isinstance(params.get('TextList'), list) else [params.get('Text')]
-    return sum(len(text) for text in texts if isinstance(text, str))
+    return [len(text) for text in texts if isinstance(text, str)]
+
+
+def billed_quantity(service: str, lengths: list[int]) -> int:
+    """What ``service`` bills a call sending texts of ``lengths`` characters by: Comprehend's units (each text a
+    request: 100 characters a unit, rounded up, ``COMPREHEND_MIN_UNITS`` at least), else (Translate) the characters."""
+    if service != 'comprehend':
+        return sum(lengths)
+    return sum(max(-(-length // COMPREHEND_UNIT_CHARACTERS), COMPREHEND_MIN_UNITS) for length in lengths)
 
 
 def _remember_characters(params: Mapping[str, Any] | None = None, context: object = None, **_kwargs: object) -> None:
     if isinstance(context, MutableMapping) and isinstance(params, Mapping):
-        context[_CHARACTERS_KEY] = _characters(params)
+        context[_CHARACTERS_KEY] = _text_lengths(params)
 
 
 def _log_service_usage(http_response: Any = None, model: Any = None, context: Any = None, **_kwargs: object) -> None:
@@ -274,10 +289,12 @@ def _log_service_usage(http_response: Any = None, model: Any = None, context: An
     if not _succeeded(http_response):
         return
     try:
-        service = getattr(getattr(model, 'service_model', None), 'service_name', '')
-        characters = _count(context.get(_CHARACTERS_KEY, 0) if isinstance(context, Mapping) else 0)
+        service = str(getattr(getattr(model, 'service_model', None), 'service_name', ''))
+        remembered = context.get(_CHARACTERS_KEY) if isinstance(context, Mapping) else None
+        lengths = [_count(length) for length in remembered] if isinstance(remembered, list) else []
         _emit({'workspace_id': current_attribution(), 'model_id': SERVICE_MODEL_IDS[service], 'operation': operation,
-               'service_tier': DEFAULT_TIER}, None, {**dict.fromkeys(_TOKEN_FIELDS, 0), 'input_tokens': characters})
+               'service_tier': DEFAULT_TIER}, None,
+              {**dict.fromkeys(_TOKEN_FIELDS, 0), 'input_tokens': billed_quantity(service, lengths)})
     except Exception as error:  # noqa: BLE001 - counting a call must never fail the call
         _unreadable(operation, error)
 
