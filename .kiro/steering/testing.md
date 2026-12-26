@@ -117,7 +117,10 @@ The conftest files are layered; read them before adding a fixture of your own:
 - `lambda/conftest.py` sets the environment every handler reads at import (`FEEDBACK_TABLE`, `AGGREGATES_TABLE`,
   `WORKSPACES_TABLE`, `PROJECTS_TABLE`, `ALLOWED_ORIGIN`, …), replaces the AWS credentials with fakes, and installs
   `lambda/shared/test/strict_dynamodb.py` and `strict_iam.py` (autouse): moto then refuses a Query filter on a key
-  attribute and a memory or agents Lambda calling a DynamoDB action its role lacks.
+  attribute and a Lambda calling a DynamoDB action its role lacks (every Python Lambda role: the memory, agents and
+  brief roles from `lib/stacks/memory-agents-dynamodb-grants.json`, every other from
+  `lib/stacks/lambda-dynamodb-grants.json`, which `scripts/audit/lambda_dynamodb_grants.py --write` derives from the
+  synthesized stacks and `scripts/audit/test_lambda_dynamodb_grants.py` pins; regenerate it with a grant change).
 - `lambda/api/test/conftest.py` adds the API fixtures: `api_gateway_event` (a factory: `method`, `path`,
   `query_params`, `body`, `path_params`, `headers`, `resource`, `claims`; the caller is an admin unless `claims` says
   otherwise), `lambda_context`, `sample_feedback_item(s)`, `existing_project`, `deployment_wide_metrics_request`, and
