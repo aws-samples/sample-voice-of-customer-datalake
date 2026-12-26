@@ -14,7 +14,7 @@ import { applyExactGrants } from './exact-grants';
 const env = { account: '111111111111', region: 'us-east-1' };
 
 const PoliciesSchema = z.record(z.string(), z.object({
-  Properties: z.object({ PolicyDocument: z.object({ Statement: z.array(z.object({ Resource: z.unknown() })) }) }),
+  Properties: z.object({ PolicyDocument: z.object({ Statement: z.array(z.object({ Resource: z.unknown().optional() })) }) }),
 }));
 
 function invokeFixture() {

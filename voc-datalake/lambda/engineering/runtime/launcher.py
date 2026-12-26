@@ -19,6 +19,7 @@ A ``RoleSession`` is never stored: no readable ``repr``, refuses pickling; only 
 from __future__ import annotations
 
 import json
+import re
 from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -39,6 +40,10 @@ SESSION_SECONDS: Final = 15 * 60
 MAX_AGENT_INDEX: Final = 999
 #: A session with less than this left is renewed at the next tick.
 RENEW_MARGIN_SECONDS: Final = 6 * 60
+#: The roles' ARN prefix in ``ENGINEERING_AGENT_ROLES`` (``arn:<partition>:iam::<account>:role/``: the roles keep IAM's
+#: default path, lib/stacks/engineering-runtime.test.ts) and a role's name (IAM's characters, at most 64).
+_ROLE_ARN_PREFIX: Final = re.compile(r'arn:aws[a-z-]*:iam::\d{12}:role/')
+_ROLE_NAME: Final = re.compile(r'[\w+=,.@-]{1,64}')
 #: Every read of an SSM parameter by name or path (the key is one parameter; a path read could list it).
 _PARAMETER_READS: Final = ('ssm:GetParameter', 'ssm:GetParameters', 'ssm:GetParametersByPath',
                            'ssm:GetParameterHistory')
@@ -89,6 +94,23 @@ def session_name(run_id: str, index: int) -> str:
     if len(name) > MAX_SESSION_NAME:
         raise RuntimeRefused(f'session name {name!r} is over {MAX_SESSION_NAME} characters')
     return name
+
+
+def agent_role_arns(raw: str) -> dict[str, str]:
+    """Each agent role's execution role ARN, from ``ENGINEERING_AGENT_ROLES`` (lib/stacks/engineering-runtime.ts):
+    ``{"arn_prefix": "arn:<partition>:iam::<account>:role/", "names": {<agent role>: <role name>}}``, the names apart
+    from their one prefix so the runtime's 4 KB environment keeps its headroom (8.00.00, W7d). Refused (never
+    guessed) when the prefix or a name is not one IAM gives."""
+    loaded = json.loads(raw)
+    prefix, names = (loaded.get('arn_prefix'), loaded.get('names')) if isinstance(loaded, dict) else (None, None)
+    if not isinstance(prefix, str) or not _ROLE_ARN_PREFIX.fullmatch(prefix) or not isinstance(names, dict):
+        raise RuntimeRefused('ENGINEERING_AGENT_ROLES is not {"arn_prefix": <a role ARN prefix>, "names": {...}}')
+    arns: dict[str, str] = {}
+    for role, name in names.items():
+        if not isinstance(role, str) or not isinstance(name, str) or not _ROLE_NAME.fullmatch(name):
+            raise RuntimeRefused(f'ENGINEERING_AGENT_ROLES names no IAM role for {str(role)[:40]!r}')
+        arns[role] = f'{prefix}{name}'
+    return arns
 
 
 class Launcher:

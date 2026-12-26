@@ -69,7 +69,7 @@ import { grantParameters } from '../utils/parameter-grants';
 import { createWorkerFunction, workerRole } from '../utils/worker-lambda';
 import { engineeringGrantScopesOf, engineeringKeysOf, engineeringObjectArns } from './core-buckets';
 import { grantRunScopeRead } from './engineering-run-scopes';
-import { grantFreezeRefusalReads } from '../utils/workspace-resolution-grants';
+import { grantFreezeRefusalReads, grantWorkspaceStatusRead } from '../utils/workspace-resolution-grants';
 
 /** The CDK context key that deploys the engineering agents (on by default; `false` leaves them out). */
 const ENGINEERING_AGENTS_CONTEXT_KEY = 'engineeringAgents';
@@ -259,6 +259,8 @@ export class EngineeringBroker extends Construct {
     grantRunRecordReads(role, props);
     // M3's freeze and the move (3g3-c Option A's rest, slice 2): the three rows, each its own GetItem, read only
     grantFreezeRefusalReads(role, props.workspacesTable);
+    // (8.00.00, W7d) the writers' fence: a workspace's META status (lambda/engineering/workspace_fence.py)
+    grantWorkspaceStatusRead(role, props.workspacesTable);
     this.url = broker.addFunctionUrl({ authType: lambda.FunctionUrlAuthType.AWS_IAM }).url;
     this.function = broker;
     this.brokerFunction = broker;

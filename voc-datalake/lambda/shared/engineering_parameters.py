@@ -15,9 +15,9 @@ connections' write tokens' (``/[<prefix>-]voc/engineering-token/``) and the Kiro
   ``{prefix}ws/<ws>/_github-app/<app id>/key``, ``{token_prefix}ws/<ws>/<connection id>``,
   ``/voc/engineering-kiro/ws/<ws>/api-key``.
 
-A connection id never holds a ``/`` (connections.py ``CONNECTION_ID``), so a deployment's connection named ``ws`` is
-the parameter ``{prefix}ws`` and never a workspace's name, which always has two more segments. There is no fallback
-across scopes: a workspace whose parameter is missing has none, never the deployment's.
+A connection id never holds a ``/`` (connections.py ``CONNECTION_ID``), and since 8.00.00 (W7d) no new connection may
+be named ``ws`` (``RESERVED_CONNECTION_IDS``), so no connection's parameter is ever the segment itself. There is no
+fallback across scopes: a workspace whose parameter is missing has none, never the deployment's.
 
 The scope is the running request's or run's (``current_scope``: the Agents API's middleware, the broker's run, the
 runtime's event), never a body's. Standard library, shared/engineering_scope.py and shared/github_rest.py only: the
@@ -32,11 +32,23 @@ from shared.github_rest import GITHUB_NUMBER
 from shared.workspace_ids import is_workspace_id
 
 __all__ = [
-    'app_parameter', 'app_parameter_under', 'credentials_workspace_id', 'scoped_name', 'scoped_prefix',
+    'RESERVED_CONNECTION_IDS', 'app_parameter', 'app_parameter_under', 'credentials_workspace_id', 'scoped_name',
+    'scoped_prefix',
 ]
 
 #: The segment a workspace's credentials sit under, before its id: ``ws/<workspace id>/``.
 WORKSPACE_SEGMENT: Final = 'ws/'
+#: (8.00.00, W7d) The connection ids a new connection may not take: the segment's own name, ``ws``. A connection named
+#: ``ws`` of the deployment's own scope would be the parameter ``{prefix}ws``, the very path every workspace's segment
+#: hangs from (``{prefix}ws/<ws>/…``). The AWS docs describe a hierarchy as nothing but a parameter name holding a
+#: ``/``-separated path ("Working with parameter hierarchies in Parameter Store", sysman-paramstore-hierarchies.html)
+#: and authorize GetParametersByPath against the requested path, not the parameters it returns ("How Parameter Store
+#: authorizes parameter retrieval", ps-retrieval-authorization.html); they state no rule that keeps a name from also
+#: being another name's path, so ``/x/engineering/ws`` and ``/x/engineering/ws/<id>/…`` are not kept apart by the
+#: service. Whatever SSM allows, the id is refused at creation (connections.py ``check_new_connection_id``, a 400);
+#: any other id cannot reach the segment (an id holds no ``/``, and ``_github-app`` starts with ``_``). A connection
+#: stored as ``ws`` before 8.00.00 stays readable and removable.
+RESERVED_CONNECTION_IDS: Final = frozenset({WORKSPACE_SEGMENT.removesuffix('/')})
 #: A GitHub App's parameters under the connections' path of its scope.
 APP_PARAMETERS: Final = '_github-app/'
 #: An App's two parameters: its key and its webhook secret.

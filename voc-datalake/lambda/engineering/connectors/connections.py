@@ -88,7 +88,7 @@ from engineering.runtime.outputs import AGENT_BRANCH_PREFIX
 from engineering.settings import UNNAMED
 from shared.digests import sha256_hex
 from shared.dynamo_paging import query_all
-from shared.engineering_parameters import app_parameter, scoped_prefix
+from shared.engineering_parameters import RESERVED_CONNECTION_IDS, app_parameter, scoped_prefix
 from shared.github_rest import GITHUB_NUMBER
 from shared.logging import logger
 from shared.model_fallback import error_code
@@ -293,6 +293,16 @@ class Actor:
 def check_connection_id(connection_id: str) -> str:
     if not CONNECTION_ID.fullmatch(connection_id):
         raise invalid_request('the connection id is 1 to 63 lower-case letters, digits or "-", starting with a letter or digit')
+    return connection_id
+
+
+def check_new_connection_id(connection_id: str) -> str:
+    """A new connection's id (``check_connection_id``), never one of ``RESERVED_CONNECTION_IDS`` (``ws``: the segment
+    a workspace's credentials sit under, shared/engineering_parameters.py says why); a 400 otherwise."""
+    check_connection_id(connection_id)
+    if connection_id in RESERVED_CONNECTION_IDS:
+        raise invalid_request(f'the connection id "{connection_id}" is reserved (a workspace\'s credentials are stored '
+                              'under it): choose another')
     return connection_id
 
 
@@ -721,6 +731,7 @@ class ConnectionStore:
         if before is not None and earlier.get('removed') is not True and kind_of(earlier) != request.kind:
             raise ConnectionRefused('conflict', OTHER_KIND.format(kind=kind_of(earlier).replace('_', ' ')))
         if before is None or earlier.get('removed') is True:
+            check_new_connection_id(connection_id)
             if request.credential is None:
                 raise invalid_request('credential is needed to add a connection')
             if sum(1 for item in self._rows() if item.get('removed') is not True) >= MAX_CONNECTIONS:

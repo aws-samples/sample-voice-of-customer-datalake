@@ -155,6 +155,8 @@ interface EngineeringRuntimeProps {
   agentsTable: dynamodb.ITable;
   /** voc-aggregates (VocCoreStack): the model check's row, which a run's start reads (engineering-start.ts). */
   aggregatesTable: dynamodb.ITable;
+  /** voc-workspaces (VocCoreStack, 8.00.00 W7d): a workspace's status, the writers' fence's (engineering-start.ts). */
+  workspacesTable: dynamodb.ITable;
   /** The raw data lake: the connections' caches (`engineering/cache/`). */
   rawDataBucket: s3.IBucket;
   /**
@@ -288,14 +290,16 @@ class EngineeringRuntime extends Construct {
       ENGINEERING_TABLE: props.engineeringTable.tableName,
       // voc-agents: the administrators' hard cap row (engineering/settings.py), read by a start.
       ENGINEERING_SETTINGS_TABLE: props.agentsTable.tableName,
+      WORKSPACES_TABLE: props.workspacesTable.tableName,   // (W7d: lambda/engineering/workspace_fence.py)
       ENGINEERING_BUS_NAME: props.peers.bus.eventBusName,
       ENGINEERING_BOARD_URL: props.peers.boardUrl,
       ENGINEERING_BROKER_URL: props.peers.brokerUrl,
       RAW_DATA_BUCKET: props.rawDataBucket.bucketName,
       ENGINEERING_WORKSPACE_BUCKET: props.workspaceBucket.bucketName,
       SUPERVISOR_RULE_NAME: ruleName,
-      ENGINEERING_AGENT_ROLE_ARNS: stack.toJsonString(Object.fromEntries(
-        [...agentRoles.entries()].map(([agentRole, agentIam]) => [agentRole, agentIam.roleArn]))),
+      // The launcher's roles (launcher.py `agent_role_arns`): one ARN prefix and each name (W7d: the 4 KB headroom).
+      ENGINEERING_AGENT_ROLES: stack.toJsonString({ arn_prefix: `arn:${cdk.Aws.PARTITION}:iam::${cdk.Aws.ACCOUNT_ID}:role/`,
+        names: Object.fromEntries([...agentRoles].map(([agentRole, agentIam]) => [agentRole, agentIam.roleName])) }),
       // The AgentCore runtimes per language and size, once its image is pushed and named (`-c engineeringImages`) and
       // the sessions have a network (docs/deployment.md); a language without one is refused at launch.
       ENGINEERING_AGENT_RUNTIMES: stack.toJsonString(sessions.runtimes),
@@ -366,7 +370,8 @@ class EngineeringRuntime extends Construct {
         .filter(([name]) => ![
           'ENGINEERING_EXTRA_EGRESS', 'SUPERVISOR_RULE_NAME', 'ENGINEERING_BENCHMARK_CASES', 'ENGINEERING_SETTINGS_TABLE',
           // (nor the session ceiling: it launches nobody; nor the harness: a continuation runs its session row's)
-          'ENGINEERING_MAX_SESSIONS', 'ENGINEERING_HARNESS', 'ENGINEERING_KIRO_KEY_PARAMETER',
+          // (nor voc-workspaces, W7d: a closed workspace's board and broker, fenced, send it nothing)
+          'ENGINEERING_MAX_SESSIONS', 'ENGINEERING_HARNESS', 'ENGINEERING_KIRO_KEY_PARAMETER', 'WORKSPACES_TABLE',
         ].includes(name))),
       // The inbox row is written once (a conditional put), so a retry only wakes again.
       retryAttempts: 2,

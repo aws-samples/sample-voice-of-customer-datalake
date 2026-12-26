@@ -91,9 +91,10 @@ describe('the engineering broker', () => {
     // (7.60.00: one more GetParameter and Decrypt, the fine-grained connections' write tokens: EngineeringWriteTokens)
     // (3g3-c, slice 2: three more GetItems, the freeze row, the mark and the guard: FREEZE_REFUSAL_READS)
     // (8.00.00: one more GetItem, a run's routing row RUN_SCOPE#<run>: engineering-run-scopes.ts)
+    // (8.00.00, W7d: one more GetItem, a workspace's META status, the writers' fence: grantWorkspaceStatusRead)
     expect(actions).toStrictEqual([
       'dynamodb:GetItem', 'dynamodb:GetItem', 'dynamodb:GetItem', 'dynamodb:GetItem', 'dynamodb:GetItem',
-      'dynamodb:GetItem', 'dynamodb:GetItem', 'dynamodb:GetItem', 'dynamodb:PutItem',
+      'dynamodb:GetItem', 'dynamodb:GetItem', 'dynamodb:GetItem', 'dynamodb:GetItem', 'dynamodb:PutItem',
       'dynamodb:Query', 'dynamodb:Query', 'dynamodb:Query', 'dynamodb:UpdateItem',
       'kms:Decrypt', 'kms:Decrypt', 'kms:Decrypt', 'kms:GenerateDataKey', 'logs:CreateLogStream', 'logs:PutLogEvents',
       's3:GetObject', 's3:GetObject', 'ssm:GetParameter', 'ssm:GetParameter',

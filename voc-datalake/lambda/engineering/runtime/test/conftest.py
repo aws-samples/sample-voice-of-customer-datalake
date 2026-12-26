@@ -28,7 +28,11 @@ WORKSPACE_BUCKET = 'voc-eng-workspace-test'
 TABLE = 'voc-engineering-test'
 RUN = '01JD3R4NZXQ7Y2W8K4M6P9T0AB'
 COMMIT = 'a' * 40
-ROLE_ARNS = {role: f'arn:aws:iam::111111111111:role/voc-engineering-{role}' for role in ROLES}
+ROLE_ARN_PREFIX = 'arn:aws:iam::111111111111:role/'
+ROLE_ARNS = {role: f'{ROLE_ARN_PREFIX}voc-engineering-{role}' for role in ROLES}
+#: ENGINEERING_AGENT_ROLES as the stack writes it (launcher.py agent_role_arns): the prefix and each role's name.
+AGENT_ROLES_ENV = json.dumps({'arn_prefix': ROLE_ARN_PREFIX,
+                              'names': {role: arn.removeprefix(ROLE_ARN_PREFIX) for role, arn in ROLE_ARNS.items()}})
 
 
 @dataclass
@@ -251,7 +255,7 @@ def wired(aws: tuple[Any, Any], monkeypatch: pytest.MonkeyPatch) -> Any:
     # (the hard cap's row lives in voc-agents; here the same moto table holds it)
     for name, value in {'RAW_DATA_BUCKET': BUCKET, 'ENGINEERING_WORKSPACE_BUCKET': WORKSPACE_BUCKET, 'ENGINEERING_TABLE': TABLE,
                         'ENGINEERING_SETTINGS_TABLE': TABLE,
-                        'SUPERVISOR_RULE_NAME': SCHEDULE, 'ENGINEERING_AGENT_ROLE_ARNS': json.dumps(ROLE_ARNS),
+                        'SUPERVISOR_RULE_NAME': SCHEDULE, 'ENGINEERING_AGENT_ROLES': AGENT_ROLES_ENV,
                         'ENGINEERING_BUS_NAME': BUS, 'ENGINEERING_BOARD_URL': BOARD_URL,
                         'ENGINEERING_BROKER_URL': BROKER_URL,
                         'ENGINEERING_AGENT_RUNTIMES': json.dumps(IMAGE_ARNS),

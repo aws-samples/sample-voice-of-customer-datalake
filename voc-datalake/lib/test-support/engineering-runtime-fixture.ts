@@ -73,6 +73,11 @@ export function runtimeStack(context: Record<string, unknown>, withPeers = true)
       partitionKey: { name: 'pk', type: dynamodb.AttributeType.STRING },
       sortKey: { name: 'sk', type: dynamodb.AttributeType.STRING },
     }),
+    // (W7d) a workspace's status, the writers' fence's
+    workspacesTable: new dynamodb.Table(stack, 'Workspaces', {
+      partitionKey: { name: 'pk', type: dynamodb.AttributeType.STRING },
+      sortKey: { name: 'sk', type: dynamodb.AttributeType.STRING },
+    }),
     aggregatesTable: new dynamodb.Table(stack, 'Aggregates', {
       partitionKey: { name: 'pk', type: dynamodb.AttributeType.STRING },
       sortKey: { name: 'sk', type: dynamodb.AttributeType.STRING },

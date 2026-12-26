@@ -15,8 +15,13 @@
     (``REVISION_FIELDS``);
   - (3g3-c) the engineering agents' hard cap, ``WS#{ws}#SETTINGS#engineering``: its ``HARD_CAP`` row
     (``HARD_CAP_FIELDS``), and the setup guide's progress, ``WS#{ws}#SETTINGS#engineering_setup``: its ``config`` row
-    (``SETUP_FIELDS``), each with its history, ``LOG#`` (``SETTINGS_LOG_FIELDS``). An administrator's name on them
-    (``updated_by``, a history row's ``by``) is a member's, the workspace's own collaboration data.
+    (``SETUP_FIELDS``), each with its history, ``LOG#`` (``SETTINGS_LOG_FIELDS``); since 8.00.00 (W7d) in the same
+    partition its roles' model choices, ``ROLE_MODELS`` (engineering/settings.py: an attribute per role that has one,
+    ``model:<role>`` with ``at:<role>`` and ``by:<role>``, kept only for the catalog's roles, ``ROLE_MODEL_FIELDS``),
+    and its judgement seats' Fable switch, ``JUDGEMENT_FABLE`` (``FABLE_FIELDS``). Never its Kiro key's state, its
+    models listing's lock or its audit (``KIRO_KEY``, ``KIRO_MODELS``, ``AUDIT#``: entities.py ``NOT_EXPORTED``
+    ``engineering_kiro_key``). An administrator's name on them (``updated_by``, a history row's ``by``) is a member's,
+    the workspace's own collaboration data.
 
   Each row with only the fields it lists: what the agents API serves of it, plus its key. So never an index key
   (``gsi1pk``, ``gsi1sk``), the run lock (``active_run_id``), a counter (``runs_*``, ``scheduled_*``, ``month_*``), the
@@ -45,6 +50,7 @@ from typing import Any, Final
 from jobs.workspace_export.pages import Page, items, last_key, listed_kind_page, sort_key, start
 from shared import plans_store
 from shared.agent_ids import AGENT_ID_RE, RUN_ID_RE, WORKFLOW_ID_RE
+from shared.workflow_engineering import ENGINEERING_ROLES
 from shared.ws_repo import (
     ENGINEERING_SETTINGS,
     WorkspaceScope,
@@ -102,8 +108,15 @@ REVISION_FIELDS: Final = ('pk', 'sk', 'workflow_id', 'revision', 'name', 'defini
 HARD_CAP_FIELDS: Final = ('pk', 'sk', 'hard_cap', 'updated_at', 'updated_by')
 #: The setup guide's row (shared/agents_engineering_setup_routes.py ``setup_view``), and its key.
 SETUP_FIELDS: Final = ('pk', 'sk', 'steps', 'intro', 'revision', 'updated_at', 'updated_by')
-#: An engineering setting's history row: what changed, who and when.
-SETTINGS_LOG_FIELDS: Final = ('pk', 'sk', 'hard_cap', 'steps', 'intro', 'revision', 'by', 'at')
+#: An engineering setting's history row: what changed (since W7d a role's model, ``role_model``), who and when.
+SETTINGS_LOG_FIELDS: Final = ('pk', 'sk', 'hard_cap', 'steps', 'intro', 'revision', 'role_model', 'by', 'at')
+#: (W7d) The roles' model choices' row (engineering/settings.py ``ROLE_MODELS_KEY``): each catalog role's choice, when
+#: and by whom (``model:``, ``at:``, ``by:`` before the role's id, shared/workflow_engineering.py ``ENGINEERING_ROLES``),
+#: and its key; an attribute of any other name (a role the catalog no longer has, a later field) is left out.
+ROLE_MODEL_PREFIXES: Final = ('model:', 'at:', 'by:')
+ROLE_MODEL_FIELDS: Final = ('pk', 'sk', *(f'{prefix}{role}' for role in ENGINEERING_ROLES for prefix in ROLE_MODEL_PREFIXES))
+#: (W7d) The judgement seats' Fable switch (engineering/judgement_fable.py ``Setting``): on or off, who set it and when.
+FABLE_FIELDS: Final = ('pk', 'sk', 'on', 'by', 'at')
 _Kinds = tuple[tuple[dict[str, Any], tuple[str, ...]], ...]
 _HISTORY: Final = sort_key('begins_with(#sk, :sk)', {':sk': 'LOG#'})
 #: The registry row of the workspace's default-agent seed marker (shared/agent_seed.py ``WORKSPACE_SEED_SK``, 8.00.00):
@@ -118,8 +131,12 @@ _KINDS: Final[Mapping[str, _Kinds]] = {
             (sort_key('begins_with(#sk, :sk)', {':sk': 'MATE#'}), MATE_FIELDS)),
     'WORKFLOW': ((sort_key('#sk = :sk', {':sk': 'CURRENT'}), CURRENT_FIELDS),
                  (sort_key('begins_with(#sk, :sk)', {':sk': 'REV#'}), REVISION_FIELDS)),
+    # (W7d: the roles' models and the Fable switch after the history, so a cursor carried across the release keeps
+    # naming the kind it named)
     'ENGINEERING#engineering': ((sort_key('#sk = :sk', {':sk': 'HARD_CAP'}), HARD_CAP_FIELDS),
-                             (_HISTORY, SETTINGS_LOG_FIELDS)),
+                             (_HISTORY, SETTINGS_LOG_FIELDS),
+                             (sort_key('#sk = :sk', {':sk': 'ROLE_MODELS'}), ROLE_MODEL_FIELDS),
+                             (sort_key('#sk = :sk', {':sk': 'JUDGEMENT_FABLE'}), FABLE_FIELDS)),
     'ENGINEERING#engineering_setup': ((sort_key('#sk = :sk', {':sk': 'config'}), SETUP_FIELDS),
                                    (_HISTORY, SETTINGS_LOG_FIELDS)),
 }

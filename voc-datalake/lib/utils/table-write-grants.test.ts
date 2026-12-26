@@ -13,7 +13,7 @@ import { z } from 'zod';
 
 import { grantKeyScopedWrites, grantReadAndWrites, grantWrites } from './table-write-grants';
 
-const StatementSchema = z.object({ Action: z.union([z.string(), z.array(z.string())]), Resource: z.unknown() });
+const StatementSchema = z.object({ Action: z.union([z.string(), z.array(z.string())]), Resource: z.unknown().optional() });
 const PolicySchema = z.object({ Properties: z.object({ PolicyDocument: z.object({ Statement: z.array(StatementSchema) }) }) });
 
 /** The actions the role's policy allows on the KMS key, after a grant made by `grant`. */

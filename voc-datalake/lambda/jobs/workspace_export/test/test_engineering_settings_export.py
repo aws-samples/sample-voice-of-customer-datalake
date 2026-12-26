@@ -9,7 +9,7 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from engineering.settings import save_hard_cap
+from engineering.settings import save_hard_cap, save_role_model
 from jobs.workspace_export import agents, handler
 from jobs.workspace_export.test.conftest import OTHER, WS, World, seed
 from jobs.workspace_export.test.test_agents import _rows
@@ -83,8 +83,31 @@ def test_the_workspaces_kiro_key_rows_are_never_exported(world: World) -> None:
     assert 'kiro' not in text.lower()
 
 
+def test_the_roles_models_and_the_fable_switch_are_exported_for_the_catalogs_roles_only(world: World) -> None:
+    """(8.00.00, W7d) A workspace's ``ROLE_MODELS`` (each catalog role's ``model:``, ``at:``, ``by:``) and its
+    ``JUDGEMENT_FABLE`` row are in its export, with the role model's history; an attribute of another name, another
+    workspace's and the deployment's are not."""
+    seed(world)
+    for scope, name in ((WorkspaceScope(WS), 'ours'), (WorkspaceScope(OTHER), 'theirs'), (None, 'deployment')):
+        save_role_model(world.agents, role='hunter', choice='opus', by=name, at=AT, workspace=scope)
+        pk = engineering_settings_pk(scope, 'engineering') if scope else 'SETTINGS#engineering'
+        world.agents.put_item(Item={'pk': pk, 'sk': 'JUDGEMENT_FABLE', 'on': True, 'by': name, 'at': AT.isoformat()})
+    cap_pk = engineering_settings_pk(WorkspaceScope(WS), 'engineering')
+    world.agents.update_item(Key={'pk': cap_pk, 'sk': 'ROLE_MODELS'}, UpdateExpression='SET #g = :g, later = :g',
+                             ExpressionAttributeNames={'#g': 'model:ghost-role'}, ExpressionAttributeValues={':g': 'x'})
+    rows, _manifest = _rows(world)
+    models = next(row for row in rows if row['sk'] == 'ROLE_MODELS')
+    fable = next(row for row in rows if row['sk'] == 'JUDGEMENT_FABLE')
+    assert ({name for name in models if name not in ('pk', 'sk')}, models['model:hunter']) == (
+        {'model:hunter', 'at:hunter', 'by:hunter'}, 'opus')
+    assert ((fable['on'], fable['by']), [row['role_model'] for row in rows if 'role_model' in row]) == (
+        (True, 'ours'), [{'role': 'hunter', 'model': 'opus'}])
+    text = json.dumps(rows, default=str)
+    assert [word for word in ('theirs', 'deployment', 'ghost-role', 'later') if word in text] == []
+
+
 @pytest.mark.parametrize('cursor', [
-    {'todo': ['ENGINEERING#engineering'], 'part': 2}, {'todo': ['ENGINEERING#categories'], 'part': 0},
+    {'todo': ['ENGINEERING#engineering'], 'part': 4}, {'todo': ['ENGINEERING#categories'], 'part': 0},
 ], ids=['a-part-past-the-settings-kinds', 'another-setting'])
 def test_a_malformed_carried_cursor_on_a_setting_fails_the_job_as_malformed(cursor: dict) -> None:
     with pytest.raises(ValueError, match='agents'):

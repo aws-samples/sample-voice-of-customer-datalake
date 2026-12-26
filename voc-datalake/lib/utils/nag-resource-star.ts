@@ -36,7 +36,8 @@ export const PolicyStatementSchema = z.object({
   Effect: z.string().optional(),
   Action: z.union([z.string(), z.array(z.string())]).optional(),
   NotAction: z.unknown().optional(),
-  Resource: z.unknown(),
+  // (absent on a Deny with NotResource: the workspace delete's parameter Deny, workspace-delete-parameters.ts)
+  Resource: z.unknown().optional(),
   NotResource: z.unknown().optional(),
   Condition: z.unknown().optional(),
 });

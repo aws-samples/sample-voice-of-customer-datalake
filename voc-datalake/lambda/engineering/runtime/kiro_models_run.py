@@ -11,7 +11,8 @@ The agents API takes the listing's lock and asks the start function, whose ``lis
    itself on with the listing's state alone (``id``, ``started_at``, ``role``, the VM's and the exec's ids: never the
    key), until the listing ends or its 15-minute cap (``CAP_SECONDS``, the API's lock's) passes.
 3. Writes the result once, create-only: ``{models, listed_at, cli_version, unread}`` (``KIRO_LISTING#engineering`` /
-   ``<id>``), the names re-read in Kiro's shape (harness/kiro_printed.py ``printed_listing``), never more of the CLI's
+   ``<id>``, a workspace's in ``KIRO_LISTING#<ws>``: the event's scope's, shared/engineering_kiro_listing.py
+   ``listing_partition``), the names re-read in Kiro's shape (harness/kiro_printed.py ``printed_listing``), never more of the CLI's
    output; a listing that could not run says so in ``unread``.
 4. **Always ends the VM**, in a ``finally`` on every way out: listed, unread, capped, an exception, a failed poll, a
    failed write, a failed hand-on. Only a hand-on that went through leaves it running, for the next step. The VM's
@@ -43,7 +44,8 @@ from engineering.runtime.interface import (
 )
 
 # (the listing's cap and its results' partition: the API's lock's own, one home, 15 minutes and KIRO_LISTING#)
-from shared.engineering_kiro_listing import CAP_SECONDS, LISTING_PK
+from shared.engineering_kiro_listing import CAP_SECONDS, listing_partition
+from shared.engineering_parameters import credentials_workspace_id
 from shared.logging import logger
 
 __all__ = ['ACTION', 'Ports', 'State', 'step']
@@ -135,8 +137,9 @@ class Ports:
 
 
 def _result(state: State, listing: Listing, now: float) -> dict[str, Any]:
-    """The one row a listing writes: its names, when, the pinned CLI and why nothing was read, if so; nothing else."""
-    return {'pk': LISTING_PK, 'sk': state.id, 'models': list(listing.models),
+    """The one row a listing writes, in the running scope's results' partition: its names, when, the pinned CLI and
+    why nothing was read, if so; nothing else."""
+    return {'pk': listing_partition(credentials_workspace_id()), 'sk': state.id, 'models': list(listing.models),
             'listed_at': datetime.fromtimestamp(now, UTC).isoformat(), 'cli_version': KIRO_CLI_VERSION,
             'unread': listing.unread}
 

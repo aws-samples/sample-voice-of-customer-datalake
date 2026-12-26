@@ -12,8 +12,12 @@ result. This module holds the two rows the API reads and writes for it, in voc-a
   (``begin``), never a read then a write: on a row with no listing, or over the very listing the read saw (one that
   ended, or one past its 15-minute cap). Two refreshes racing: one put stands, the other is ``ListingUnderWay``
   (409), so one VM.
-- **The result**, ``KIRO_LISTING#engineering`` / ``<listing id>``: ``{models, listed_at, cli_version, unread}``,
-  written once, create-only, by the runtime (its one grant here). A result the lock does not name is never read.
+- **The result**, ``KIRO_LISTING#engineering`` / ``<listing id>`` for the deployment's own scope, and since 8.00.00
+  (W7d) ``KIRO_LISTING#<ws>`` / ``<listing id>`` for a workspace's (``listing_partition``): ``{models, listed_at,
+  cli_version, unread}``, written once, create-only, by the runtime (its one grant here, ``KIRO_LISTING#*``). A result
+  the lock does not name is never read. A workspace's results are keyed by its id, so its hard delete removes them
+  (lambda/jobs/workspace_delete/sweeps.py ``fixed_engineering_agents_partitions``); not in its settings partition,
+  which holds the hard cap the runtime may never write.
 
 ``stored_listing`` answers what the Registry and the Kiro card show: the newest ended listing's models and when, only
 when it listed the key stored now (a key removed or replaced since never shows the old key's list), and whether one is
@@ -32,16 +36,29 @@ from botocore.exceptions import ClientError
 
 from shared.aws import is_conditional_check_failure
 from shared.engineering_settings_view import SettingsView, as_view
+from shared.workspace_ids import is_workspace_id
 
-__all__ = ['CAP_SECONDS', 'LISTING_PK', 'ListingUnderWay', 'begin', 'release', 'stored_listing']
+__all__ = ['CAP_SECONDS', 'ListingUnderWay', 'begin', 'listing_partition', 'release', 'stored_listing']
 
 #: The lock's key, in the scope's engineering settings partition (the key's own row's, engineering_kiro_key.py; a
 #: workspace's in its own, 8.00.00: shared/engineering_settings_view.py).
 MODELS_SK: Final = 'KIRO_MODELS'
-#: The results' partition: one row per listing, its id the sort key (the runtime's PutItem is held to it).
-LISTING_PK: Final = 'KIRO_LISTING#engineering'
+#: The deployment's results' partition: one row per listing, its id the sort key (the runtime's PutItem is held to
+#: ``KIRO_LISTING#*``); a workspace's is ``KIRO_LISTING#<ws>`` (``listing_partition``).
+LISTING_PREFIX: Final = 'KIRO_LISTING#'
+LISTING_PK: Final = f'{LISTING_PREFIX}engineering'
 #: A listing's cap: past it, it is over whatever its VM does (the runtime ends it at the same mark).
 CAP_SECONDS: Final = 15 * 60
+
+
+def listing_partition(workspace_id: str | None) -> str:
+    """The results' partition of a scope: the deployment's ``KIRO_LISTING#engineering`` (None), or the workspace's own
+    ``KIRO_LISTING#<ws>``; ValueError for anything but a workspace id."""
+    if workspace_id is None:
+        return LISTING_PK
+    if not is_workspace_id(workspace_id):
+        raise ValueError('a Kiro listing is the deployment\'s or one workspace id\'s')
+    return f'{LISTING_PREFIX}{workspace_id}'
 
 
 class ListingUnderWay(RuntimeError):
@@ -63,11 +80,12 @@ def _lock(table: Any) -> dict[str, Any]:
 
 
 def _result(table: SettingsView, listing_id: object) -> dict[str, Any] | None:
-    """A listing's result row, by the id the scope's own lock names (a listing id is unique: the results share one
-    partition, which the runtime's one write grant is held to)."""
+    """A listing's result row, by the id the scope's own lock names, in the scope's own results' partition
+    (``listing_partition``)."""
     if not isinstance(listing_id, str) or not listing_id:
         return None
-    return table.raw.get_item(Key={'pk': LISTING_PK, 'sk': listing_id}, ConsistentRead=True).get('Item')
+    partition = listing_partition(None if table.workspace is None else table.workspace.ws)
+    return table.raw.get_item(Key={'pk': partition, 'sk': listing_id}, ConsistentRead=True).get('Item')
 
 
 def _map(item: Mapping[str, Any], name: str) -> dict[str, Any] | None:

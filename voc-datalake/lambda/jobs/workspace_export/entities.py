@@ -184,25 +184,26 @@ NOT_EXPORTED: Final = {
                             'the items they name are in library.'),
     'agent_bookkeeping': ("Routing: the registry of the agents', workflows' and engineering settings' partitions "
                           '(AGENT_REGISTRY); what it lists is in agents_workflows.'),
-    'engineering_connections': ("Configuration: the engineering agents' repository connections of this workspace in "
-                                "voc-agents (CONNECTIONS#, their CI attestations and GitHub App setup), their issue "
-                                'claims (ISSUE_RUN#) and trusted triage rows (ISSUE_TRIAGE#): a connection names '
-                                'credentials in the parameter store, which are never exported; connect the '
-                                'repositories again where the data is imported. The runs they started are in '
-                                'engineering.'),
+    'engineering_setup_states': ("Operational: the one-time states of this workspace's GitHub App setup "
+                                 '(CONNECTIONS#…#SETUP, each kept a day). Its repository connections, their audit and '
+                                 'CI attestations, its GitHub Apps, issue claims and triage rows are in '
+                                 'engineering_agents (8.00.00); the credentials they name are never exported.'),
     'engineering_routing': ("Routing: each engineering run's routing row (RUN_SCOPE#) and its row in the registry of "
                             'the scopes with active runs (RUN_SCOPES); the runs they route to are in engineering.'),
     'engineering_kiro_key': ("Credential: the workspace's own Kiro API key (8.00.00) is a parameter in the parameter "
                              'store, never exported; its state (whether one is set, its last four characters, who '
-                             'stored it), its models listing\'s lock and its audit rows in the workspace\'s '
-                             'engineering settings (KIRO_KEY, KIRO_MODELS, AUDIT#) stay out with it: store the key '
-                             'again where the data is imported.'),
+                             'stored it), its models listing\'s lock, its listings\' results (KIRO_LISTING#) and '
+                             'its audit rows in the workspace\'s engineering settings (KIRO_KEY, KIRO_MODELS, AUDIT#) '
+                             'stay out with it: store the key again where the data is imported.'),
     'project_bookkeeping': ("Routing: the project and review link registries (PROJECT_IDS, DOCSHARE_IDS), each "
                             "project's list of its commented series (COMMENT_SERIES#), a series' pointer to its "
                             "current review link (SHARE) and each link's routing row; the projects and links they "
                             'list are exported.'),
 }
 #: What an export never holds, by design.
+#: (8.00.00, the owner's decision) Why the members' conversations and personal memories are never in an export.
+_BY_DESIGN: Final = ("By design (the owner's decision, 8.00.00): they belong to the people who made them (TENETS.md "
+                     "D5), and no administrator reaches into people's own data (tenet 6).")
 EXCLUDED: Final = {
     'credentials': ("A workspace's plugin credentials (SSM Parameter Store SecureStrings) are never exported: the "
                     'export job has no permission to read them. Save them again where the data is imported.'),
@@ -237,13 +238,14 @@ EXCLUDED: Final = {
                       "event's detail is exported whole."),
     'personal_memory': ("Personal memories and the extraction cursors are their owners' only (docs/memory.md): "
                         'never in the workspace export, only counted (memory.not_exported); personal memories\' '
-                        'events are neither exported nor counted.'),
+                        f'events are neither exported nor counted. {_BY_DESIGN}'),
     'agent_fields': ("agents_workflows exports only the fields each row kind lists: an agent as the agents API shows "
                      "it (never its index keys, its run lock, its counters, its trigger state or skip reason), its "
                      "pause history (who, when, what), a workflow's current row and each saved revision as the API "
                      "shows them (never who saved or archived it by id: saved_by, created_by, archived_by)."),
     'conversations': ("The members' assistant conversations in the workspace are not included, and a member gets no "
-                      'copy of their own from this export; only how many people have any is given (conversations).'),
+                      'copy of their own from this export; only how many people have any is given (conversations). '
+                      f'{_BY_DESIGN}'),
     'project_secrets': ("A review link's id (the secret its URL carries) and its key are left out of review_links, "
                         "and a comment's link id of document_comments (from_review_link says whether it came from "
                         "a link); a reviewer's email digest, the reviewers' daily write counters (DCRATE#), a "
@@ -271,7 +273,7 @@ EXCLUDED: Final = {
 }
 #: Why the conversations are not in the export, in every conversations note.
 _CONVERSATIONS_OWN: Final = ("The members' assistant conversations in the workspace are their own and are not "
-                             'included, and a member gets no copy of their own from this export.')
+                             f'included, and a member gets no copy of their own from this export. {_BY_DESIGN}')
 #: What a reader of the conversations' count should know.
 CONVERSATIONS_NOTE: Final = (f'{_CONVERSATIONS_OWN} people is how many people (current or former members) have at '
                              'least one conversation in the workspace, read when the export reached each of them. No '
@@ -289,7 +291,7 @@ MEMORY_NOTE: Final = ("The workspace's company memory: every company memory (mem
                       'and are not in the workspace export, nor are the extraction cursors (each points at a '
                       "member's session): those two are counted in memory.not_exported, approximately (the status "
                       "index is eventually consistent); personal memories' events are neither exported nor counted. "
-                      'What every memory row leaves out is in excluded.')
+                      f'{_BY_DESIGN} What every memory row leaves out is in excluded.')
 #: The manifest's memory note for an export started before 7.22.00 and resumed past the memory entities.
 MEMORY_NOT_RUN: Final = ('Not in this export: it was started by an earlier release and had already passed the point '
                          'where the memory entities are written when it resumed, so memory_company, memory_events '

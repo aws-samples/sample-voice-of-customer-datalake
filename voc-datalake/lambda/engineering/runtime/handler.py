@@ -144,7 +144,7 @@ from engineering.runtime.harness import model_choice
 from engineering.runtime.harness.kiro_pin import KEY_PARAMETER_RE, KIRO_CLI_VERSION
 from engineering.runtime.harness.skills import HARNESS_ENTRY, harness_argv
 from engineering.runtime.interface import AgentRuntime, AgentSpec, RuntimeRefused, RuntimeSession, check_run_id
-from engineering.runtime.launcher import Launcher
+from engineering.runtime.launcher import Launcher, agent_role_arns
 from engineering.runtime.runs import (
     ENDED,
     STOP,
@@ -181,6 +181,7 @@ from engineering.runtime.triage_end import copy_triage_at_end
 from engineering.runtime.understand_end import draft_pack_at_end
 from engineering.settings import read_hard_cap, scope_settings
 from engineering.skills.templates import bundled
+from engineering.workspace_fence import NOT_ACTIVE_CODE, NOT_ACTIVE_MESSAGE, workspace_open
 from shared.engineering_scope import ENGINEERING_SCOPE, is_scope, scope_of_event, scoped_request, use_scope
 from shared.invocation_cost import measure_invocation_cost
 from shared.logging import logger, metrics
@@ -297,7 +298,7 @@ def _supervisor() -> Supervisor:
             runtime=_runtime(),
             sessions=SessionStore(get_dynamodb_resource().Table(table), runs, _pricing()),
             board=board, bus=bus, control=TableRunControl(runs, clock),
-            launcher=Launcher(_sts_client(), json.loads(os.environ['ENGINEERING_AGENT_ROLE_ARNS'])),
+            launcher=Launcher(_sts_client(), agent_role_arns(os.environ['ENGINEERING_AGENT_ROLES'])),
             checkpoints=CheckpointReader(get_s3_client(), workspace),
             bucket=bucket, workspace_bucket=workspace,
             timings=caps.timings(json.loads(os.environ.get('ENGINEERING_TIMINGS', '{}'))),
@@ -390,6 +391,11 @@ def tick(_event: Mapping[str, Any]) -> dict[str, Any]:
     for scope in _scopes_with_runs():
         try:
             with use_scope(scope):
+                if not workspace_open(scope):
+                    # (8.00.00, W7d) the writers' fence: a workspace no longer active stops its runs, nothing more
+                    _stop_closed_scope(int(now))
+                    _release_settled()
+                    continue
                 statuses.update(supervisor.tick(int(now)))
                 _finish_stops(int(now))
                 _release_settled()
@@ -406,6 +412,26 @@ def tick(_event: Mapping[str, Any]) -> dict[str, Any]:
     metrics.add_metric(name='EngineeringSupervisorHeartbeat', unit=MetricUnit.Count, value=1)
     metrics.add_metric(name='EngineeringLiveSessions', unit=MetricUnit.Count, value=live)
     return {'sessions': dict(statuses)}
+
+
+#: (W7d) Who stops a closed workspace's runs, as its runs' journal names it.
+FENCE_ACTOR: Final = 'system:workspace-not-active'
+
+
+def _stop_closed_scope(now: int) -> None:
+    """(8.00.00, W7d; engineering/workspace_fence.py) Every listed run of the current scope, whose workspace is no
+    longer active, that has not ended: ended now, as a person's Stop now ends it (``_stop_here``: the run closed, then
+    every session of it); best effort per run, logged, never failing the tick."""
+    runs = _runs()
+    for run_id in runs.listed():
+        try:
+            run = runs.get(run_id)
+            if run is not None and run.status not in ENDED:
+                _stop_here(run_id, FENCE_ACTOR, STOP_NOW, now)
+                logger.info('engineering: a closed workspace\'s run stopped', extra={'run_id': run_id})
+        except Exception:
+            logger.exception('engineering: a closed workspace\'s run could not be stopped this tick',
+                             extra={'run_id': run_id})
 
 
 def _scopes_with_runs() -> list[str]:
@@ -2377,6 +2403,9 @@ def _start(event: Mapping[str, Any], context: object) -> dict[str, Any]:
     voc-engineering-runtime (``launch_coordinator``, asynchronously: a session's start does not fit behind API
     Gateway's 29 s). Any failure once the run exists is ``StartFailed``, naming it; the run is sent to a person first
     (the hand-on failed: still active), so it is never left active with nobody to launch its coordinator."""
+    if event.get('action') != STOP_ACTION and not workspace_open():
+        # (8.00.00, W7d) the writers' fence: nothing new starts in a workspace no longer active (a Stop goes on)
+        raise RuntimeRefused(NOT_ACTIVE_MESSAGE)
     beside = _beside_a_start(event)
     if beside is not None:
         return beside
@@ -2504,6 +2533,10 @@ def _kiro_sleep(seconds: float) -> None:
     time.sleep(seconds)
 
 
+#: (W7d) The runtime's actions that go on in a closed workspace: the tick (it ends the closed scopes' runs) and the
+#: ones that end a run; every other one is refused there (engineering/workspace_fence.py).
+FENCE_GOES_ON: Final = frozenset({'tick', 'end_run', 'stop_run', 'finish_stop'})
+
 ACTIONS: Final[dict[str, Callable[[Mapping[str, Any]], dict[str, Any]]]] = {
     'start_run': start_run, 'end_run': end_run, 'tick': tick, 'launch': launch, 'signal': signal_action,
     'retrospective': retrospective, 'launch_coordinator': launch_coordinator, 'reactions': reactions_action,
@@ -2531,6 +2564,11 @@ def _runtime_action(event: Mapping[str, Any], context: Any) -> dict[str, Any]:
     action = ACTIONS.get(str(event.get('action')))
     if action is None:
         raise RuntimeRefused(f'unknown action {event.get("action")!r}')
+    if str(event.get('action')) not in FENCE_GOES_ON and not workspace_open():
+        # (8.00.00, W7d) the writers' fence: answered, never raised (an async invoke would retry it)
+        logger.info('engineering runtime: an action in a closed workspace refused',
+                    extra={'action': str(event.get('action'))[:40]})
+        return {'status': 'refused', 'code': NOT_ACTIVE_CODE}
     answer = action(event)
     logger.info('engineering runtime', extra={'action': event.get('action')})
     return answer

@@ -110,6 +110,31 @@ def test_a_listings_lock_is_each_scopes_own(aws: Any) -> None:
         listing.begin(table, listing_id='01KDK3Q8Z6W9R4T2Y7V5N3M1BE', by='A admin', now=1000, key_at='k')
 
 
+def test_a_listings_result_is_read_from_its_own_scopes_partition_only(aws: Any) -> None:
+    """(W7d) Each scope reads the result its own lock names in its own partition (``listing_partition``): A's result
+    written under the deployment's or B's partition is never A's."""
+    table, _, _ = aws
+    listed = '01KDK3Q8Z6W9R4T2Y7V5N3M1BC'
+    with use_scope(WS_A):
+        listing.begin(table, listing_id=listed, by='A admin', now=1000, key_at='k')
+    for pk in (listing.LISTING_PK, f'KIRO_LISTING#{WS_B}'):   # (another scope's partition: never A's)
+        table.put_item(Item={'pk': pk, 'sk': listed, 'models': ['other'], 'listed_at': 'x', 'unread': ''})
+    with use_scope(WS_A):
+        before = listing.stored_listing(table, now=1001, key_at='k')
+    table.put_item(Item={'pk': f'KIRO_LISTING#{WS_A}', 'sk': listed, 'models': ['own'], 'listed_at': 'y', 'unread': ''})
+    with use_scope(WS_A):
+        after = listing.stored_listing(table, now=1001, key_at='k')
+    assert ((before['models'], before['under_way']), (after['models'], after['under_way'])) == (
+        ([], True), (['own'], False))
+
+
+def test_a_listing_partition_is_the_deployments_or_one_workspace_ids() -> None:
+    assert (listing.listing_partition(None), listing.listing_partition(WS_A)) == (
+        'KIRO_LISTING#engineering', f'KIRO_LISTING#{WS_A}')
+    with pytest.raises(ValueError, match='workspace id'):
+        listing.listing_partition('default')
+
+
 def test_the_runtime_names_the_runs_scopes_key_and_the_pattern_takes_it() -> None:
     env = {harness_switch.KEY_PARAMETER_ENV: NAME}
     assert harness_switch.key_parameter(env) == NAME

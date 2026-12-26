@@ -81,7 +81,9 @@ import { pythonLambdaAsset } from '../utils/python-lambda-asset';
 import { grantKeyScopedWrites } from '../utils/table-write-grants';
 import { grantInvokeByName, workerRole } from '../utils/worker-lambda';
 import { WORKSPACE_EXPORTS_PREFIX, WORKSPACE_ID_PATTERN, WORKSPACE_OBJECTS_PREFIX } from './core-buckets';
-import { engineeringObjectsOf, type WorkspaceDeleteEngineering } from './workspace-delete-engineering';
+import {
+  engineeringExportedAgentPartitionsOf, engineeringObjectsOf, type WorkspaceDeleteEngineering,
+} from './workspace-delete-engineering';
 
 /** Path-style handler: the bundle keeps `jobs/workspace_export/` with `shared/` beside `jobs/`. */
 const EXPORT_HANDLER = 'jobs/workspace_export/handler.lambda_handler';
@@ -208,11 +210,19 @@ export interface WorkspaceExportWorkerProps {
  * conditioned; this statement is the one the copy is written against.)
  */
 function grantEngineeringReads(role: iam.Role, { table, bucket, workspace }: WorkspaceDeleteEngineering,
-  kmsKey: kms.IKey): void {
+  kmsKey: kms.IKey, agentsTable: dynamodb.ITable): void {
   role.addToPolicy(new iam.PolicyStatement({
     sid: 'ScanEngineeringScope',
     actions: ['dynamodb:Scan'],
     resources: [table.tableArn],
+  }));
+  // (8.00.00, W7d) The engineering agents' own rows in voc-agents (lambda/jobs/workspace_export/engineering_agents.py):
+  // Query only, of one workspace id's connections, their attestations, issue claims and triage rows.
+  role.addToPolicy(new iam.PolicyStatement({
+    sid: 'QueryEngineeringAgentsRows',
+    actions: ['dynamodb:Query'],
+    resources: [agentsTable.tableArn],
+    conditions: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': engineeringExportedAgentPartitionsOf(workspace) } },
   }));
   role.addToPolicy(new iam.PolicyStatement({
     sid: 'ListEngineeringScopeObjects',
@@ -244,6 +254,15 @@ function grantEngineeringReads(role: iam.Role, { table, bucket, workspace }: Wor
   }]);
 }
 
+/** (8.00.00, W7d) The engineering tree's files the export ships, and nothing else of it: the secret patterns its scan
+ * reuses (lambda/jobs/workspace_export/secret_scan.py, engineering/quality_gate/text.py `redact`). */
+export const EXPORT_ENGINEERING_FILES = ['engineering/__init__.py', 'engineering/quality_gate/__init__.py',
+  'engineering/quality_gate/text.py'];
+/** The excludes that keep those files in the staged tree (the worker trees' list leaves `/engineering/` out). */
+export const EXPORT_ENGINEERING_EXCLUDES = ['!/engineering/', '/engineering/*', '!/engineering/__init__.py',
+  '!/engineering/quality_gate/', '/engineering/quality_gate/*', '!/engineering/quality_gate/__init__.py',
+  '!/engineering/quality_gate/text.py'];
+
 /**
  * Staged from `lambda/`, pruned to `jobs/workspace_export`, `jobs/__init__.py` and `shared/` (as voc-retention's
  * bundle is), so no other job, API handler or worker tree moves this hash.
@@ -254,11 +273,13 @@ function exportCode(): lambda.Code {
       ...PY_LAMBDA_ASSET_EXCLUDES, ...WORKER_TREE_ASSET_EXCLUDES,
       '/aggregator/', '/api/', '/processor/', '/research/',
       '/jobs/*', '!/jobs/__init__.py', '!/jobs/workspace_export/',
+      ...EXPORT_ENGINEERING_EXCLUDES,
     ],
     copy: [
-      'mkdir -p /asset-output/jobs',
+      'mkdir -p /asset-output/jobs /asset-output/engineering/quality_gate',
       'cp /asset-input/jobs/__init__.py /asset-output/jobs/',
       'cp -r /asset-input/jobs/workspace_export /asset-output/jobs/',
+      ...EXPORT_ENGINEERING_FILES.map((file) => `cp /asset-input/${file} /asset-output/${file}`),
       'cp -r /asset-input/shared /asset-output/',
     ],
   });
@@ -400,7 +421,7 @@ export function createWorkspaceExportWorker(scope: Construct, id: string,
     actions: ['s3:GetObject'],
     resources: [rawDataBucket.arnForObjects(WORKSPACE_OBJECTS_PREFIX)],
   }));
-  if (props.engineering !== undefined) grantEngineeringReads(role, props.engineering, kmsKey);
+  if (props.engineering !== undefined) grantEngineeringReads(role, props.engineering, kmsKey, agentsTable);
   // Encrypt for the zip and its work objects; decrypt for those and for the workspace's objects (SSE-KMS, through S3).
   kmsKey.grantEncryptDecrypt(role);
   // The hand-over before the 15-minute ceiling, by name (a GetAtt from its own role would be a cycle).

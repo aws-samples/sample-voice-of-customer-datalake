@@ -411,7 +411,11 @@ describe('cdk-nag acknowledgements', () => {
       // 211 -> 213 (8.00.00 per workspace, the engineering credentials per scope, engineering-app-tokens.ts): the GitHub
       // Apps' key and webhook-secret reads also name a workspace's own `…/engineering/ws/ws_<26 ?>/_github-app/*/…`
       // parameters beside the deployment's, two more findings of their acknowledgements.
-      expect({ declared: declared.size, used: used.size }).toStrictEqual({ declared: 213, used: 213 });
+      // 213 -> 214 (8.00.00 per workspace, W7d, workspace-delete-parameters.ts): the hard delete's parameter deletes
+      // are each workspace's own segments, `…/engineering/ws/ws_<26 ?>/*`, `…/engineering-token/ws/ws_<26 ?>/*` and
+      // `…/engineering-kiro/ws/ws_<26 ?>/*` (whatever the harness), in place of the two paths whole (now only with
+      // -c engineeringWorkspace) and a workspace's Kiro key's one name, three findings for two.
+      expect({ declared: declared.size, used: used.size }).toStrictEqual({ declared: 214, used: 214 });
       expect(unusedOf({ declared, used })).toStrictEqual([]);
     });
   });

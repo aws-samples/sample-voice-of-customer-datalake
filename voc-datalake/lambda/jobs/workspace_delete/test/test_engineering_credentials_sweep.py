@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from dataclasses import replace
 from typing import Any, Final
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 import pytest
 
@@ -73,17 +73,96 @@ class TestAnOrdinaryWorkspacesDelete:
         assert counts.get('engineering_shared_credentials_kept', 0) == 0
 
 
-def test_the_kiro_key_is_none_of_the_deployments_own_scope_or_a_discards(world: World) -> None:
+@pytest.mark.usefixtures('engineering')
+def test_its_own_segments_are_none_of_the_deployments_own_scope_or_a_discards(world: World) -> None:
     ctx = replace(agents._ctx(world), engineering_kiro_key_parameter=KIRO)
-    assert sweeps.own_kiro_key(ctx) == f'/voc/engineering-kiro/ws/{WS}/api-key'
-    with patch.object(sweeps, 'credentials_workspace_id', return_value=None):
-        assert sweeps.own_kiro_key(ctx) == ''   # (the engineering scope's own workspace: the deployment's key)
+    assert sweeps.own_segments(ctx) == (f'/voc/engineering/ws/{WS}', f'/voc/engineering-token/ws/{WS}',
+                                        f'/voc/engineering-kiro/ws/{WS}')
     with patch.object(sweeps, 'is_discard_of_engineering', return_value=True):
-        assert sweeps.own_kiro_key(ctx) == ''
-    assert sweeps.own_kiro_key(replace(ctx, engineering_kiro_key_parameter='')) == ''
+        assert sweeps.own_segments(ctx) == ()
+    from shared import engineering_parameters
+    with patch.object(engineering_parameters, 'ENGINEERING_SCOPE', WS):   # (the engineering scope's own workspace)
+        assert sweeps.own_segments(ctx) == ()
+    assert sweeps.own_segments(replace(ctx, engineering_kiro_key_parameter='')) == (
+        f'/voc/engineering/ws/{WS}', f'/voc/engineering-token/ws/{WS}')
 
 
-def test_a_name_outside_the_paths_is_refused_even_beside_the_kiro_key(world: World) -> None:
+def test_a_name_outside_the_paths_is_refused_even_beside_its_own_kiro_key(world: World) -> None:
     ctx = replace(agents._ctx(world), engineering_kiro_key_parameter=KIRO)
     with pytest.raises(sweeps.OutOfScopeError):
-        sweeps.delete_engineering_parameters(ctx, [f'/voc/engineering-kiro/ws/{OTHER}/api-key'])
+        sweeps.delete_engineering_parameters(ctx, [f'/voc/engineering-kiro/ws/{WS}/api-key',
+                                                   f'/voc/engineering-kiro/ws/{OTHER}/api-key'])
+
+
+#: (W7d) Parameters under the workspace's own segments that no row names: a lost row's, one written after its row went,
+#: an App's leftovers and a key at a depth the builders never use.
+UNNAMED: Final = sorted([f'{PREFIX}ws/{WS}/lost-connection', f'{TOKENS}ws/{WS}/lost-connection',
+                         f'{PREFIX}ws/{WS}/_github-app/999/key', f'/voc/engineering-kiro/ws/{WS}/old/api-key',
+                         *(f'{PREFIX}ws/{WS}/many-{n:02d}' for n in range(12))])   # (more than one listing page)
+
+
+@pytest.mark.usefixtures('credentials')
+class TestEveryParameterUnderItsSegments:
+    @pytest.fixture(autouse=True)
+    def unnamed(self, world: World) -> None:
+        for name in UNNAMED:
+            world.ssm.put_parameter(Name=name, Value='{"key": "app"}', Type='SecureString')
+
+    def test_deletes_the_ones_no_row_names_too(self, world):
+        agents._delete(world)
+
+        assert [name for name in _names(world) if f'/ws/{WS}/' in name] == []
+        assert agents._job(world)['counts']['engineering_credentials'] == len(_own(WS)) + len(UNNAMED)
+
+    def test_leaves_the_deployments_and_another_workspaces_as_they_were(self, world):
+        agents._delete(world)
+
+        assert _names(world) == sorted([*_own(OTHER), *DEPLOYMENTS])
+
+    def test_its_kiro_key_goes_with_its_segment_named_by_no_row(self, world):
+        agents._delete(world)
+
+        assert [name for name in _names(world) if name.startswith(f'/voc/engineering-kiro/ws/{WS}/')] == []
+
+    def test_lists_each_segment_by_path_names_only_and_never_above_it(self, world):
+        with patch.object(world.ssm, 'get_parameters_by_path', wraps=world.ssm.get_parameters_by_path) as listed:
+            agents._delete(world)
+
+        asked = {(call.kwargs['Path'], call.kwargs['Recursive'], call.kwargs['WithDecryption'])
+                 for call in listed.call_args_list}
+        assert {path for path, _, _ in asked if 'engineering' in path} == {
+            f'{PREFIX}ws/{WS}', f'{TOKENS}ws/{WS}', f'/voc/engineering-kiro/ws/{WS}'}
+        assert {(recursive, decrypted) for path, recursive, decrypted in asked if 'engineering' in path} == {
+            (True, False)}
+
+    def test_the_verify_pass_finds_one_written_after_the_sweep(self, world):
+        ctx = replace(agents._ctx(world), engineering_kiro_key_parameter=KIRO)
+        assert sweeps.engineering_segments_left(ctx) > 0
+        for segment in sweeps.own_segments(ctx):
+            for name in [parameter['Name'] for page in world.ssm.get_paginator('get_parameters_by_path').paginate(
+                    Path=segment, Recursive=True) for parameter in page['Parameters']]:
+                world.ssm.delete_parameter(Name=name)
+        assert sweeps.engineering_segments_left(ctx) == 0
+
+
+def test_a_listed_name_outside_its_segment_refuses_the_page() -> None:
+    """engineering_credentials.py ``listed_names``: an answer naming another path (never sent by SSM, but held) stops
+    before any delete."""
+    from jobs.workspace_delete.engineering_credentials import listed_names
+    ssm = MagicMock()
+    ssm.get_parameters_by_path.return_value = {'Parameters': [{'Name': f'{PREFIX}ws/{OTHER}/conn'}]}
+    with pytest.raises(sweeps.OutOfScopeError):
+        listed_names(ssm, f'{PREFIX}ws/{WS}')
+
+
+@pytest.mark.usefixtures('credentials')
+def test_deletes_its_kiro_listings_and_keeps_the_deployments_and_another_workspaces(world: World) -> None:
+    """(W7d) ``KIRO_LISTING#<ws>`` goes with the workspace (sweeps.py ``fixed_engineering_agents_partitions``); the
+    deployment's ``KIRO_LISTING#engineering`` and another workspace's stay as they are."""
+    for pk in (f'KIRO_LISTING#{WS}', f'KIRO_LISTING#{OTHER}', 'KIRO_LISTING#engineering'):
+        world.agents.put_item(Item={'pk': pk, 'sk': '01KDK3Q8Z6W9R4T2Y7V5N3M1BC', 'models': ['claude-opus-5.5']})
+
+    agents._delete(world)
+
+    left = sorted(row['pk'] for row in world.agents.scan()['Items'] if str(row['pk']).startswith('KIRO_LISTING#'))
+    assert left == sorted([f'KIRO_LISTING#{OTHER}', 'KIRO_LISTING#engineering'])

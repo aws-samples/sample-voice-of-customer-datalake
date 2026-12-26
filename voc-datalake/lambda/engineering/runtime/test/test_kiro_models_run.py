@@ -141,6 +141,15 @@ def test_a_listing_writes_its_names_and_ends_its_vm() -> None:
         ['vm-1'], False, True)
 
 
+def test_a_workspaces_listing_is_written_in_its_own_partition() -> None:
+    """(8.00.00, W7d) A listing in a workspace's scope writes ``KIRO_LISTING#<ws>``, which its hard delete removes."""
+    from shared.engineering_scope import use_scope
+    ws, rows = 'ws_01JDA7K3M9Q2R5T8V0W4X6Y1A1', []
+    with use_scope(ws):
+        step(_new(), _ports(FakeRuntime([_printed(['claude-opus-5.5'])]), Clock(T0), written=rows))
+    assert [(row['pk'], row['sk']) for row in rows] == [(f'KIRO_LISTING#{ws}', LISTING)]
+
+
 def test_the_vm_gets_the_roles_kiro_session_and_no_cache() -> None:
     runtime = FakeRuntime([_printed(['claude-opus-5.5'])])
     step(_new(), _ports(runtime, Clock(T0)))

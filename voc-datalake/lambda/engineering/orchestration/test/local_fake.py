@@ -220,7 +220,7 @@ def _wired(work: Path) -> Generator[pytest.MonkeyPatch]:
         'ENGINEERING_WORKSPACE_BUCKET': runtime_world.WORKSPACE_BUCKET, 'RAW_DATA_BUCKET': runtime_world.BUCKET,
         'ENGINEERING_BOARD_URL': runtime_world.BOARD_URL, 'ENGINEERING_BROKER_URL': runtime_world.BROKER_URL,
         'ENGINEERING_BUS_NAME': runtime_world.BUS, 'SUPERVISOR_RULE_NAME': runtime_world.SCHEDULE,
-        'ENGINEERING_AGENT_ROLE_ARNS': json.dumps(runtime_world.ROLE_ARNS),
+        'ENGINEERING_AGENT_ROLES': runtime_world.AGENT_ROLES_ENV,
         # (7.608.00 E1: a node image too, for a JavaScript case, as a deployment that builds one has)
         'ENGINEERING_AGENT_RUNTIMES': json.dumps({**runtime_world.IMAGE_ARNS, 'node': {
             'standard': 'arn:aws:bedrock-agentcore:us-east-1:123456789012:runtime/voc_eng_node-a7b8c9'}}),

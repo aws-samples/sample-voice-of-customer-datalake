@@ -56,11 +56,13 @@ import time
 from collections.abc import Callable, Iterable, Iterator, Mapping
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, timedelta
+from decimal import Decimal
 from itertools import islice
 from typing import Any, Final
 
 from botocore.exceptions import ClientError
 
+from jobs.workspace_delete.engineering_credentials import listed_names, segment_paths, under_segments
 from jobs.workspace_delete.engineering_routing import delete_routing, run_ids
 from jobs.workspace_export.pages import TABLE_KEY, items, key, last_key, start
 from shared import agents_on, erased_items, plans_store
@@ -79,7 +81,9 @@ from shared.dynamo_paging import KEYS_ONLY
 from shared.earliest_date import EARLIEST_DATE_ATTRIBUTE, earliest_date_key, meta_partition, parse_iso_date
 from shared.engagement_config import PARTICIPANTS_TABLE_ENV
 from shared.engineering_agent_runs import CONNECTION_ROW_PREFIX
-from shared.engineering_parameters import app_parameter, credentials_workspace_id, scoped_name, scoped_prefix
+from shared.engineering_agents_partitions import ENGINEERING_AGENTS, attestations_pk, checked_partition, connections_pk
+from shared.engineering_kiro_listing import listing_partition as kiro_listing_partition
+from shared.engineering_parameters import app_parameter, scoped_prefix
 from shared.engineering_scope import DEFAULT_ENGINEERING_SCOPE
 from shared.erasure_jobs import WORKSPACE_LOCK_SK
 from shared.export_jobs import mark_erased
@@ -206,6 +210,7 @@ __all__ = [
     'engineering_agents_reachable',
     'engineering_key_page',
     'engineering_reachable',
+    'engineering_segments_left',
     'fixed_engineering_agents_partitions',
     'inventory_page',
     'listed_left',
@@ -333,8 +338,9 @@ class Context:
     engineering_agents: Any = None
     engineering_parameter_prefix: str = ''
     engineering_token_prefix: str = ''
-    #: (8.00.00, W5b) The Kiro API key's parameter (``/[<prefix>-]voc/engineering-kiro/api-key``), set only where a role
-    #: runs on Kiro: a workspace's own key, ``…/engineering-kiro/ws/{ws}/api-key``, is deleted with its credentials.
+    #: (8.00.00, W5b) The Kiro API key's parameter (``/[<prefix>-]voc/engineering-kiro/api-key``, the deployment's
+    #: name; since W7d told with the engineering agents whatever the harness): a workspace's own key,
+    #: ``…/engineering-kiro/ws/{ws}/api-key``, is deleted with the rest of its segment (``own_segments``).
     engineering_kiro_key_parameter: str = ''
     #: voc-agents itself (W6, 7.617.00, the ``agents_on`` entry): the heartbeat's registry row of the workspace,
     #: ``AGENTS_ON`` / ``WS#{ws}`` (shared/agents_on.py), outside every workspace's keys by design and released only
@@ -1249,17 +1255,6 @@ def delete_engineering(ctx: Context, batch: Batch) -> int:
 #: connectors/connections.py ``PARTITION``, attestations.py ``attestation_pk``, github_apps.py ``SETUP_PARTITION``,
 #: shared/agents_store.py ``ISSUE_RUN_PK`` and ``ISSUE_TRIAGE_PK``): this bundle ships no engineering module, so the
 #: keys are built here and test_engineering_agents_sweep.py holds them to those builders.
-def connections_pk(ws: str) -> str:
-    """The connections' partition: each connection (``CONNECTION#``), its audit (``LOG#``), the GitHub Apps
-    (``GITHUB_APP#``) and the issues' rows (``ISSUES#``)."""
-    return f'CONNECTIONS#{ws}'
-
-
-def attestations_pk(ws: str, connection_id: str) -> str:
-    """One connection's CI attestations (``V#<version>``)."""
-    return f'{connections_pk(ws)}#CI#{connection_id}'
-
-
 def setup_pk(ws: str) -> str:
     """The GitHub App setup's one-time states (``STATE#``)."""
     return f'{connections_pk(ws)}#SETUP'
@@ -1268,8 +1263,11 @@ def setup_pk(ws: str) -> str:
 def fixed_engineering_agents_partitions(ws: str) -> tuple[str, ...]:
     """The scope's fixed voc-agents partitions (deleted in the inventory's sort order, so the connections' own,
     ``CONNECTIONS#{ws}``, goes first of them: its rows' credentials and attestations are taken from each of its pages
-    before that page's rows go, ``delete_engineering_agents``)."""
-    return setup_pk(ws), f'ISSUE_RUN#{ws}', f'ISSUE_TRIAGE#{ws}', connections_pk(ws)
+    before that page's rows go, ``delete_engineering_agents``); since 8.00.00 (W7d) with its Kiro key's models
+    listings, ``KIRO_LISTING#{ws}`` (shared/engineering_kiro_listing.py ``listing_partition``: the deployment's own,
+    ``KIRO_LISTING#engineering``, is never one of them)."""
+    listings = (kiro_listing_partition(ws),) if is_workspace_id(ws) else ()
+    return setup_pk(ws), f'ISSUE_RUN#{ws}', f'ISSUE_TRIAGE#{ws}', *listings, connections_pk(ws)
 
 
 #: A connection's id and a GitHub App's id (engineering/connectors/connections.py ``CONNECTION_ID``, ``APP_NUMBER``),
@@ -1284,13 +1282,15 @@ APP_ROW: Final = 'GITHUB_APP#'
 #: credentials' names: ``engineering_parameter_names`` below.)
 #: The inventory kind the entry lists its partitions under (``note``): the fixed ones and each connection's
 #: attestations, which the verify pass reads.
-AGENTS_PARTITIONS_KIND: Final = 'engineering_agents'
+AGENTS_PARTITIONS_KIND: Final = ENGINEERING_AGENTS
 #: SSM's DeleteParameters takes at most this many names a call.
 SSM_DELETE_BATCH: Final = 10
 ENGINEERING_AGENTS_ROWS: Final = 'engineering_agents_rows'
 ENGINEERING_CREDENTIALS: Final = 'engineering_credentials'
-#: (8.00.00, W5b) The first page's row that stands for the workspace's own Kiro key (no row names it).
-KIRO_KEY_STAGE: Final = 'kiro_key'
+#: (8.00.00, W7d) The stage that lists each of the workspace's own segments of the engineering paths, after its
+#: partitions (``own_segments``), and the rows it answers: one per parameter listed there.
+SEGMENTS_STAGE: Final = 'segments'
+SEGMENT_ROW: Final = 'segment'
 AGENTS_NOT_ITS_SCOPE: Final = 'engineering_agents_not_its_scope'
 AGENTS_NOT_DEPLOYED: Final = 'engineering_agents_not_deployed'
 #: The parameter names a scope's row gives that a ``default`` original's row gives too (the paths carry no workspace
@@ -1319,15 +1319,9 @@ def engineering_agents_reachable(ctx: Context) -> bool:
 
 def own_engineering_agents_partition(ctx: Context, partition: object) -> str:
     """``partition`` when it is one of the scope's own voc-agents partitions (a fixed one, or a connection's
-    attestations with a well-formed id); ``OutOfScopeError`` for any other, before anything is sent."""
-    ws = ctx.scope.ws
-    if isinstance(partition, str):
-        if partition in fixed_engineering_agents_partitions(ws):
-            return partition
-        connection = partition.removeprefix(f'{connections_pk(ws)}#CI#')
-        if connection != partition and CONNECTION_ID.fullmatch(connection):
-            return partition
-    raise OutOfScopeError('a voc-agents partition outside the engineering scope')
+    attestations with a well-formed id); ``OutOfScopeError`` for any other, before anything is sent
+    (shared/engineering_agents_partitions.py ``checked_partition``, the export's check too)."""
+    return checked_partition(ctx.scope.ws, partition, fixed_engineering_agents_partitions(ctx.scope.ws))
 
 
 def _agents_page(ctx: Context, partition: str, cursor_start: object, *, limit: int | None = None) -> dict[str, Any]:
@@ -1364,15 +1358,16 @@ def engineering_parameter_names(ctx: Context, connections: Iterable[str], apps: 
               for leaf in ('key', 'webhook'))]
 
 
-def own_kiro_key(ctx: Context) -> str:
-    """The deleted workspace's own Kiro API key's parameter (8.00.00, W5b: ``…/engineering-kiro/ws/{ws}/api-key``), or
-    '' when the deployment names no key, the workspace is the deployment's own engineering scope (its key is the
-    deployment's, kept as the shared credentials are) or the delete is M4's discard (which deletes no credential)."""
-    if not ctx.engineering_kiro_key_parameter or is_discard_of_engineering(ctx):
-        return ''
-    if credentials_workspace_id(ctx.scope.ws) is None:
-        return ''
-    return scoped_name(ctx.engineering_kiro_key_parameter, ctx.scope.ws)
+def own_segments(ctx: Context) -> tuple[str, ...]:
+    """(8.00.00, W7d) The deleted workspace's own segment of each engineering path (engineering_credentials.py
+    ``segment_paths``: ``…/engineering/ws/{ws}``, ``…/engineering-token/ws/{ws}``, ``…/engineering-kiro/ws/{ws}``),
+    every parameter under which the sweep deletes; none for the deployment's own engineering scope (its names carry no
+    segment: its key and the shared credentials are the deployment's) or in M4's discard (which deletes no
+    credential)."""
+    if is_discard_of_engineering(ctx):
+        return ()
+    return segment_paths(ctx.scope.ws, connections_prefix=ctx.engineering_parameter_prefix,
+                         tokens_prefix=ctx.engineering_token_prefix, kiro_key=ctx.engineering_kiro_key_parameter)
 
 
 def _default_originals(ctx: Context) -> list[dict[str, Any]]:
@@ -1423,15 +1418,18 @@ def shared_credential_names(ctx: Context) -> frozenset[str]:
 def _engineering_agents_pages(ctx: Context, cursor: dict[str, Any] | None) -> Batch:
     """The engineering scope's own workspace's voc-agents families and credentials; for any other workspace nothing,
     counted (``AGENTS_NOT_ITS_SCOPE``; ``AGENTS_NOT_DEPLOYED`` without the engineering agents), no call sent. The first
-    page reads the ``default`` originals' connection and App rows (their parameters kept) and lists the four fixed
+    page reads the ``default`` originals' connection and App rows (their parameters kept) and lists the five fixed
     partitions in the inventory; then each listed partition is read and deleted a page at a time, by Query of that
     exact partition, never a Scan (``_agents_partitions_page``). The credentials: a page of ``CONNECTIONS#{ws}``
     deletes the parameters its rows name, but the shared ones, before its rows (``delete_engineering_agents``). The
     attestations partitions its connection rows name: queued in the cursor's ``todo`` by the page that read them, so
     the same pass drains them (the fixed partitions fit one inventory page, already read by then), and noted in the
-    inventory too, for the verify pass (``engineering_agents_left``)."""
+    inventory too, for the verify pass (``engineering_agents_left``). Last (8.00.00, W7d), every parameter still under
+    the workspace's own segments, a listing page at a time (``_segments_page``)."""
     if cursor is None:
         return _agents_first_page(ctx)
+    if cursor.get(_STAGE) == SEGMENTS_STAGE:
+        return _segments_page(ctx, cursor)
     if cursor.get(_STAGE) != 'partitions':
         raise ValueError('an engineering agents cursor names no stage')
     return _agents_partitions_page(ctx, cursor)
@@ -1451,9 +1449,7 @@ def _agents_first_page(ctx: Context) -> Batch:
     # job row says the scope's delete looked, whatever it found.
     ctx.counts[ENGINEERING_DEFAULT_ORIGINALS_KEPT] = _remember_shared_credentials(ctx)
     note(ctx, AGENTS_PARTITIONS_KIND, fixed_engineering_agents_partitions(ctx.scope.ws))
-    # (8.00.00, W5b) the workspace's own Kiro key, named by no row: one row of its own on this page, deleted first
-    kiro = [{_STAGE: KIRO_KEY_STAGE}] if own_kiro_key(ctx) else []
-    return Batch(kiro, {_STAGE: 'partitions', 'inv': None, 'todo': [], 'inv_done': False, 'start': None})
+    return Batch([], {_STAGE: 'partitions', 'inv': None, 'todo': [], 'inv_done': False, 'start': None})
 
 
 def _agents_partitions_page(ctx: Context, cursor: Mapping[str, Any]) -> Batch:
@@ -1463,7 +1459,10 @@ def _agents_partitions_page(ctx: Context, cursor: Mapping[str, Any]) -> Batch:
     checkpoint: a deployment has tens of connections, far under the row's 400 KB)."""
     todo = list(cursor.get('todo') or [])
     if not todo:
-        return refilled(ctx, AGENTS_PARTITIONS_KIND, cursor, **{_STAGE: 'partitions'})
+        refill = refilled(ctx, AGENTS_PARTITIONS_KIND, cursor, **{_STAGE: 'partitions'})
+        if refill.following is None and own_segments(ctx):
+            return Batch([], {_STAGE: SEGMENTS_STAGE, 'path': 0})   # (the partitions done: the segments next)
+        return refill
     page = _agents_page(ctx, todo[0], cursor.get('start'))
     rows = items(page)
     queued = [*todo, *(one for one in _attestations_of(ctx, todo[0], rows) if one not in todo)]
@@ -1482,13 +1481,36 @@ def _attestations_of(ctx: Context, partition: str, rows: list[dict[str, Any]]) -
     return attestations
 
 
+def _segments_page(ctx: Context, cursor: Mapping[str, Any]) -> Batch:
+    """(8.00.00, W7d) One listing page of the workspace's next own segment (engineering_credentials.py
+    ``listed_names``): its names as rows, the cursor unchanged (they are deleted, so the next listing answers what is
+    left); a segment listed empty moves the cursor to the next one, past the last the entry's end."""
+    raw = cursor.get('path')   # (a whole number, a Decimal once the job row carried it across a hand-over)
+    if isinstance(raw, bool) or not isinstance(raw, int | Decimal) or raw != int(raw) or raw < 0:
+        raise ValueError('an engineering segments cursor names no segment')
+    index, segments = int(raw), own_segments(ctx)
+    if index >= len(segments):
+        return Batch([], None)
+    names = unthrottled(lambda: listed_names(ctx.ssm, segments[index]))
+    if not names:
+        return Batch([], {_STAGE: SEGMENTS_STAGE, 'path': index + 1})
+    return Batch([{_STAGE: SEGMENT_ROW, 'name': name} for name in names], dict(cursor))
+
+
+def engineering_segments_left(ctx: Context) -> int:
+    """(W7d) The verify pass: how many parameters a listing still finds under the workspace's own segments (one page
+    of each, at most ``engineering_credentials.SEGMENT_PAGE``: enough to tell the sweep did not finish)."""
+    return sum(len(unthrottled(lambda one=one: listed_names(ctx.ssm, one))) for one in own_segments(ctx))
+
+
 def delete_engineering_parameters(ctx: Context, names: list[str]) -> int:
     """The named parameters deleted, ``SSM_DELETE_BATCH`` a call (one already gone is fine); how many SSM deleted.
-    Every name must be under one of the two configured paths, or be the workspace's own Kiro key (``own_kiro_key``):
-    any other refuses the whole call (``OutOfScopeError``) before anything is sent."""
+    Every name must be under one of the two configured paths, or under one of the workspace's own segments
+    (``own_segments``: its Kiro key's among them): any other refuses the whole call (``OutOfScopeError``) before
+    anything is sent."""
     paths = tuple(path for path in (ctx.engineering_parameter_prefix, ctx.engineering_token_prefix) if path)
-    kiro = own_kiro_key(ctx)
-    if not paths or any(not name.startswith(paths) and not (kiro and name == kiro) for name in names):
+    segments = own_segments(ctx)
+    if not paths or any(not name.startswith(paths) and not under_segments(name, segments) for name in names):
         raise OutOfScopeError("a parameter outside the engineering parameters' paths")
     deleted = 0
     for first in range(0, len(names), SSM_DELETE_BATCH):
@@ -1504,12 +1526,15 @@ def delete_engineering_agents(ctx: Context, batch: Batch) -> int:
     deletes the parameters its connection and App rows name first (``_credentials_of``), so no row goes before the
     credentials it names; but never one a ``default`` original also names (``shared_credential_names``: the
     deployment's, kept and counted, ``ENGINEERING_SHARED_CREDENTIALS_KEPT``), and in M4's discard none at all (every
-    one counted kept: ``is_discard_of_engineering``). The first page's one ``KIRO_KEY_STAGE`` row deletes the
-    workspace's own Kiro key (``own_kiro_key``), a parameter alone."""
+    one counted kept: ``is_discard_of_engineering``). A page of the segments' stage (W7d) deletes the parameters it
+    listed, each checked to be under one of the workspace's own segments first."""
     if not batch.rows:
         return 0
-    if [row.get(_STAGE) for row in batch.rows] == [KIRO_KEY_STAGE]:
-        ctx.count(ENGINEERING_CREDENTIALS, delete_engineering_parameters(ctx, [own_kiro_key(ctx)]))
+    if {row.get(_STAGE) for row in batch.rows} == {SEGMENT_ROW}:
+        listed = [str(row.get('name') or '') for row in batch.rows]
+        if not all(under_segments(name, own_segments(ctx)) for name in listed):
+            raise OutOfScopeError("a parameter outside the workspace's engineering segments")
+        ctx.count(ENGINEERING_CREDENTIALS, delete_engineering_parameters(ctx, listed))
         return 0
     if {row.get(_STAGE) for row in batch.rows} != {'partitions'}:
         raise ValueError('an engineering agents page names no stage')

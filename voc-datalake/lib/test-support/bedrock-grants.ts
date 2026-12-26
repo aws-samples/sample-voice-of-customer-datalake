@@ -31,7 +31,7 @@ const StringListSchema = z.union([z.string(), z.array(z.string())]).transform((v
 const StatementSchema = z.object({
   Effect: z.string().optional(),
   Action: StringListSchema,
-  Resource: z.unknown(),
+  Resource: z.unknown().optional(),
   Condition: z.object({ StringEquals: z.record(z.string(), StringListSchema).optional() }).optional(),
 });
 /** An inline or customer-managed IAM policy resource, with `Action` as a list and `StringEquals` kept. */
