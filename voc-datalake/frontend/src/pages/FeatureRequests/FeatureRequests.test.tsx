@@ -1,6 +1,7 @@
 /**
  * `/feature-requests`: the feedback boards as cards (name, template, audience, request count, Copy
- * link with its toast, Open), the admin-only Edit / Pause / Archive (Restore / Delete once archived) / gear, and a pre-boards
+ * link with its toast, Open), the admin-only ⋯ menu (Copy link, Edit, Pause / Archive, or Restore / Delete once
+ * archived: two buttons a row, design system rule 10) and gear, and a pre-boards
  * `?request=<id>` link opening that request on its board.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -62,6 +63,19 @@ function renderPage(viewer: BoardViewer, entry = '/feature-requests', arrange?: 
 }
 
 const card = async (name: string) => within(await screen.findByTestId(`board-card-${name}`))
+
+/** An admin's ⋯ menu on the board `name` (its card's `id`), opened: its items' words. */
+async function openAdminMenu(id: string, name: string): Promise<string[]> {
+  await userEvent.click((await card(id)).getByRole('button', { name: `More actions for ${name}` }))
+  return screen.getAllByRole('menuitem').map((item) => item.textContent ?? '')
+}
+
+/** Edit, from the admin's ⋯ menu on Customer service issues: where it lands. */
+async function editServiceBoard(): Promise<string | null> {
+  await openAdminMenu('brd_service', 'Customer service issues')
+  await userEvent.click(screen.getByRole('menuitem', { name: 'Edit' }))
+  return screen.getByTestId('search').textContent
+}
 
 /** An admin's board list with no boards yet: it links to where boards are made, `name` to `href`. */
 async function expectNoBoardsLink(name: string, href: string) {
@@ -125,16 +139,14 @@ describe('the board cards', () => {
 describe('admin-only controls', () => {
   it('give an admin Edit (the board editor) and the gear to Boards', async () => {
     renderPage(ADMIN)
-    const service = await card('brd_service')
-    expect(service.getByRole('link', { name: 'Edit Customer service issues' }))
-      .toHaveAttribute('href', '/admin/access/boards/brd_service')
     expect(screen.getByRole('link', { name: 'Configure boards' })).toHaveAttribute('href', '/admin/access/boards')
+    expect(await editServiceBoard()).toBe('/admin/access/boards/brd_service')
   })
 
   /** The page as the board admin: Edit on Customer service issues and the boards' gear are offered. */
   async function expectBoardAdminControls() {
     renderPage(ADMIN)
-    expect((await card('brd_service')).getByRole('link', { name: 'Edit Customer service issues' })).toBeInTheDocument()
+    expect(await openAdminMenu('brd_service', 'Customer service issues')).toContain('Edit')
     expect(screen.getByRole('link', { name: 'Configure boards' })).toBeInTheDocument()
   }
 
@@ -156,9 +168,8 @@ describe('admin-only controls', () => {
     setCurrentWorkspace(ACME)
     try {
       renderPage(ADMIN)
-      expect((await card('brd_service')).getByRole('link', { name: 'Edit Customer service issues' }))
-        .toHaveAttribute('href', '/workspace-settings/boards/brd_service')
       expect(screen.getByRole('link', { name: 'Configure boards' })).toHaveAttribute('href', '/workspace-settings/boards')
+      expect(await editServiceBoard()).toBe('/workspace-settings/boards/brd_service')
     } finally {
       setCurrentWorkspace(null)
     }
@@ -175,19 +186,16 @@ describe('admin-only controls', () => {
 
   it('give an admin Pause and Archive on a board in use, but no Delete', async () => {
     renderPage(ADMIN)
-    const service = await card('brd_service')
-    expect(service.getByRole('button', { name: 'Pause Customer service issues' })).toBeInTheDocument()
-    expect(service.getByRole('button', { name: 'Archive Customer service issues' })).toBeInTheDocument()
-    expect(service.queryByRole('button', { name: /^Delete/ })).not.toBeInTheDocument()
+    expect(await openAdminMenu('brd_service', 'Customer service issues')).toStrictEqual(['Copy link', 'Edit', 'Pause', 'Archive'])
+    // Beside Open, the ⋯ menu alone: two buttons a row (design system rule 10).
+    expect((await card('brd_service')).getAllByRole('button').map((button) => button.getAttribute('aria-label')))
+      .toStrictEqual(['More actions for Customer service issues'])
   })
 
   it('offers Restore and Delete only once a board is archived', async () => {
     renderPage(ADMIN, '/feature-requests', archivedBoards)
-    const sales = await card('brd_sales')
-    expect(sales.getByText('Archived')).toBeInTheDocument()
-    expect(sales.getByRole('button', { name: 'Delete Sales feature requests' })).toBeInTheDocument()
-    expect(sales.getByRole('button', { name: 'Restore Sales feature requests' })).toBeInTheDocument()
-    expect(sales.queryByRole('button', { name: /^(Pause|Archive)/ })).not.toBeInTheDocument()
+    expect((await card('brd_sales')).getByText('Archived')).toBeInTheDocument()
+    expect(await openAdminMenu('brd_sales', 'Sales feature requests')).toStrictEqual(['Copy link', 'Edit', 'Restore', 'Delete'])
   })
 
   it.each([
@@ -197,7 +205,7 @@ describe('admin-only controls', () => {
   ] as const)('are hidden from %s', async (_who, viewer) => {
     renderPage(viewer)
     const service = await card('brd_service')
-    expect(service.queryByRole('link', { name: /^Edit/ })).not.toBeInTheDocument()
+    expect(service.queryByRole('button', { name: /^More actions for/ })).not.toBeInTheDocument()
     expect(service.queryByRole('button', { name: /^(Delete|Pause|Archive)/ })).not.toBeInTheDocument()
     expect(screen.queryByRole('link', { name: 'Configure boards' })).not.toBeInTheDocument()
   })
@@ -208,7 +216,8 @@ describe('admin-only controls', () => {
     vi.mocked(board.api.deleteBoard)
       .mockResolvedValueOnce({ done: false, deleted: 2, remaining: 1 })
       .mockResolvedValueOnce({ done: true, deleted: 1, remaining: 0 })
-    await user.click((await card('brd_sales')).getByRole('button', { name: 'Delete Sales feature requests' }))
+    await openAdminMenu('brd_sales', 'Sales feature requests')
+    await user.click(screen.getByRole('menuitem', { name: 'Delete' }))
     const dialog = within(screen.getByRole('dialog'))
     expect(dialog.getByRole('button', { name: 'Delete' })).toBeDisabled()
     await user.type(dialog.getByRole('textbox', { name: 'Type the board name to confirm' }), 'Sales feature requests')
@@ -222,7 +231,8 @@ describe('admin-only controls', () => {
     const user = userEvent.setup()
     const board = renderPage(ADMIN, '/feature-requests', archivedBoards)
     vi.mocked(board.api.deleteBoard).mockRejectedValueOnce(new ApiError(409, 'board_not_empty'))
-    await user.click((await card('brd_beta')).getByRole('button', { name: 'Delete Beta feedback' }))
+    await openAdminMenu('brd_beta', 'Beta feedback')
+    await user.click(screen.getByRole('menuitem', { name: 'Delete' }))
     await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Delete' }))
     expect(await screen.findByRole('textbox', { name: 'Type the board name to confirm' })).toBeInTheDocument()
     expect(board.api.deleteBoard).toHaveBeenCalledExactlyOnceWith('brd_beta')

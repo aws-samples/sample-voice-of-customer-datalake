@@ -740,7 +740,9 @@ test.describe('s3: personas, avatars, documents (admin, e2e project)', () => {
       const newest = labels[0] ?? 0
       const oldest = labels.at(-1) ?? 0
 
-      await historyDialog(page).getByRole('button', { name: `Compare v${oldest} with the current version`, exact: true }).click()
+      // Compare is in the opened version's footer (a History row holds Open and Restore: design system rule 10).
+      await historyDialog(page).getByRole('button', { name: `Open v${oldest}`, exact: true }).click()
+      await page.getByRole('button', { name: `Compare v${oldest} with the current version`, exact: true }).click()
       const compare = dialog(page, versionDialogName(oldest))
       await expect(compare).toBeVisible()
       const diff = (await compare.innerText()).trim()

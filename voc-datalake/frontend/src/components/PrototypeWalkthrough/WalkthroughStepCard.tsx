@@ -1,6 +1,7 @@
 /**
  * @fileoverview One step in the walkthrough editor: its number, title (≤ 80) and body (≤ 280), where it points, and
- * Move up / Move down (also Alt+Shift+Up / Down on the card, or drag the card), Preview from here and Remove.
+ * Preview from here, and in the step's ⋯ menu Move up / Move down (also Alt+Shift+Up / Down on the card, or drag the
+ * card) and Remove: two controls a row (docs/kiro-design-system.md rule 10).
  * @module components/PrototypeWalkthrough/WalkthroughStepCard
  */
 import { useId } from 'react'
@@ -9,6 +10,7 @@ import { useTranslation } from 'react-i18next'
 import { ArrowDown, ArrowUp, Crosshair, GripVertical, Play, Trash2 } from 'lucide-react'
 import { WALKTHROUGH_LIMITS } from '../../api/prototypeWalkthroughSchema'
 import { Tooltip } from '../Tooltip/Tooltip'
+import { RowActionsMenu } from '../RowActionsMenu/RowActionsMenu'
 import type { WalkthroughStep } from '../../api/prototypeWalkthroughSchema'
 import type { EditorStep } from './walkthroughSteps'
 import { moveOnArrowKeys } from '../../lib/reorderKeys'
@@ -53,30 +55,18 @@ export default function WalkthroughStepCard({
           <GripVertical size={14} aria-hidden /> {t('prototypeWalkthrough.stepCount', { n: number, total })}
         </span>
         <div className="flex items-center gap-1">
-          <Tooltip kind="label" content={t('prototypeWalkthrough.moveUp', { n: number })}>
-            <button type="button" className="icon-btn p-1" disabled={index === 0} onClick={() => onMove(index - 1)}
-              aria-label={t('prototypeWalkthrough.moveUp', { n: number })}>
-              <ArrowUp size={14} aria-hidden />
-            </button>
-          </Tooltip>
-          <Tooltip kind="label" content={t('prototypeWalkthrough.moveDown', { n: number })}>
-            <button type="button" className="icon-btn p-1" disabled={index === total - 1} onClick={() => onMove(index + 1)}
-              aria-label={t('prototypeWalkthrough.moveDown', { n: number })}>
-              <ArrowDown size={14} aria-hidden />
-            </button>
-          </Tooltip>
           <Tooltip kind="label" content={t('prototypeWalkthrough.previewFrom', { n: number })}>
             <button type="button" className="icon-btn p-1" onClick={onPreview}
               aria-label={t('prototypeWalkthrough.previewFrom', { n: number })}>
               <Play size={14} aria-hidden />
             </button>
           </Tooltip>
-          <Tooltip kind="label" content={t('prototypeWalkthrough.removeStep', { n: number })}>
-            <button type="button" className="icon-btn p-1 hover:text-danger" onClick={onRemove}
-              aria-label={t('prototypeWalkthrough.removeStep', { n: number })}>
-              <Trash2 size={14} aria-hidden />
-            </button>
-          </Tooltip>
+          <RowActionsMenu label={t('prototypeWalkthrough.stepActions', { n: number })} className="p-1" entries={[
+            ...(index === 0 ? [] : [{ kind: 'action' as const, id: 'up', label: t('prototypeWalkthrough.moveUp', { n: number }), icon: ArrowUp, onSelect: () => onMove(index - 1) }]),
+            ...(index === total - 1 ? [] : [{ kind: 'action' as const, id: 'down', label: t('prototypeWalkthrough.moveDown', { n: number }), icon: ArrowDown, onSelect: () => onMove(index + 1) }]),
+            { kind: 'separator', id: 'remove-group' },
+            { kind: 'action', id: 'remove', label: t('prototypeWalkthrough.removeStep', { n: number }), icon: Trash2, onSelect: onRemove, danger: true },
+          ]} />
         </div>
       </div>
       <label htmlFor={titleId} className="block text-xs font-medium">{t('prototypeWalkthrough.title')}</label>

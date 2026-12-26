@@ -57,6 +57,22 @@ describe('WalkthroughEditor', () => {
     expect(titles()).toStrictEqual(['Pay', 'Your order'])
   })
 
+  it('keeps Preview from here beside a step\'s ⋯ menu of Move and Remove (two controls a row, rule 10)', async () => {
+    const h = host()
+    const { user } = renderEditor(h)
+    await vi.waitFor(() => { expect(titles()).toHaveLength(2) })
+    const first = within(screen.getByTestId('walkthrough-step-1'))
+    await user.click(first.getByRole('button', { name: 'Preview from step 1' }))
+    expect(h.preview).toHaveBeenCalledTimes(1)
+    await user.click(first.getByRole('button', { name: 'Actions for step 1' }))
+    expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toStrictEqual(['Move step 1 down', 'Remove step 1'])
+    await user.click(screen.getByRole('menuitem', { name: 'Move step 1 down' }))
+    expect(titles()).toStrictEqual(['Pay', 'Your order'])
+    await user.click(within(screen.getByTestId('walkthrough-step-2')).getByRole('button', { name: 'Actions for step 2' }))
+    await user.click(screen.getByRole('menuitem', { name: 'Remove step 2' }))
+    expect(titles()).toStrictEqual(['Pay'])
+  })
+
   it('adds a step from a picked element; it needs its text before Save', async () => {
     const h = host()
     const { rerender, user } = renderEditor(h)

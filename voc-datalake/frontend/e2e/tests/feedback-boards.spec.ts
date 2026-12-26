@@ -60,9 +60,13 @@ test.describe('feedback boards', () => {
     test.skip(roleOf(testInfo) !== 'admin', 'admin controls')
     await assertStep(page, 'admin', 'fb-03-admin-links', async () => {
       await visit(page, '/feature-requests')
-      await expect(salesCard(page).getByRole('link', { name: `Edit ${SALES.name}` }))
-        .toHaveAttribute('href', appPath(`${BOARDS_ADMIN}/${SALES.id}`))
       await expect(page.getByRole('link', { name: 'Configure boards' })).toHaveAttribute('href', appPath(BOARDS_ADMIN))
+      // Edit is in the card's ⋯ menu, beside Open (two buttons a row, design system rule 10).
+      await salesCard(page).getByRole('button', { name: `More actions for ${SALES.name}`, exact: true }).click()
+      await page.getByRole('menuitem', { name: 'Edit', exact: true }).click()
+      await expect.poll(() => new URL(page.url()).pathname).toBe(appPath(`${BOARDS_ADMIN}/${SALES.id}`))
+      await page.goBack()
+      await expect(salesCard(page)).toBeVisible()
     })
     await assertStep(page, 'admin', 'fb-04-admin-section', async () => {
       await page.getByRole('link', { name: 'Configure boards' }).click()
@@ -89,7 +93,10 @@ test.describe('feedback boards', () => {
     await assertStep(page, 'admin', 'fb-06a-open-board-no-delete', async () => {
       await visit(page, '/feature-requests')
       await expect(salesCard(page)).toBeVisible()
-      await expect(salesCard(page).getByRole('button', { name: `Delete ${SALES.name}` })).toHaveCount(0)
+      await salesCard(page).getByRole('button', { name: `More actions for ${SALES.name}`, exact: true }).click()
+      await expect(page.getByRole('menuitem', { name: 'Archive', exact: true })).toBeVisible()
+      await expect(page.getByRole('menuitem', { name: 'Delete', exact: true })).toHaveCount(0)
+      await page.keyboard.press('Escape')
     })
 
     // A board of this run's own, with one request, archived: the dialog is checked there, then the board is removed.
@@ -110,7 +117,8 @@ test.describe('feedback boards', () => {
       await assertStep(page, 'admin', 'fb-06-delete-dialog', async (r) => {
         await visit(page, '/feature-requests')
         const card = page.getByTestId(`board-card-${boardId}`)
-        await card.getByRole('button', { name: `Delete ${name}`, exact: true }).click()
+        await card.getByRole('button', { name: `More actions for ${name}`, exact: true }).click()
+        await page.getByRole('menuitem', { name: 'Delete', exact: true }).click()
         const dialog = page.getByRole('dialog', { name: 'Delete this board?' })
         await expect(dialog.getByRole('textbox', { name: 'Type the board name to confirm' })).toBeVisible()
         await expect(dialog.getByRole('button', { name: 'Delete', exact: true })).toBeDisabled()
@@ -131,7 +139,7 @@ test.describe('feedback boards', () => {
     await assertStep(page, 'user', 'fb-05-user', async () => {
       await visit(page, '/feature-requests')
       await expect(salesCard(page)).toBeVisible()
-      await expect(salesCard(page).getByRole('link', { name: /^Edit / })).toHaveCount(0)
+      await expect(salesCard(page).getByRole('button', { name: /^More actions for / })).toHaveCount(0)
       await expect(salesCard(page).getByRole('button', { name: /^Delete / })).toHaveCount(0)
       await expect(page.getByRole('link', { name: 'Configure boards' })).toHaveCount(0)
     })

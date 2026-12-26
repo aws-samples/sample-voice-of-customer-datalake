@@ -1,6 +1,7 @@
 /**
  * The Versions list under a document (QA s3 F4): every version, newest first, to
- * open, compare with the current one, or restore.
+ * open or restore; an opened earlier version compares with the current one from its
+ * footer, so a row holds two buttons (docs/kiro-design-system.md rule 10).
  *
  * Every edit is a new version (a PRD / PR/FAQ edit is the next `(vN)` of its
  * series; a research / custom edit saves what it replaced), so nothing a user or
@@ -59,7 +60,7 @@ function revisedLabel(version: DocumentVersion, t: TFunction<'projectDetail'>): 
 
 function VersionRow({ version, canRestore, restoring, onOpen, onRestore }: Readonly<{
   version: DocumentVersion; canRestore: boolean; restoring: boolean
-  onOpen: (mode: ViewMode) => void; onRestore: () => void
+  onOpen: () => void; onRestore: () => void
 }>) {
   const { t, i18n } = useTranslation('projectDetail')
   const label = t('documents.versions.label', { n: version.version })
@@ -69,16 +70,10 @@ function VersionRow({ version, canRestore, restoring, onOpen, onRestore }: Reado
       <span className="text-[12px] text-muted">{formatDateTime(version.created_at, i18n.language)}</span>
       <VersionBadges version={version} />
       <span className="ml-auto flex items-center gap-1">
-        <button type="button" className="btn btn-ghost btn-sm" onClick={() => onOpen('content')}
+        <button type="button" className="btn btn-ghost btn-sm" onClick={onOpen}
           aria-label={t('documents.versions.openNamed', { label })}>
           {t('documents.versions.open')}
         </button>
-        {version.current ? null : (
-          <button type="button" className="btn btn-ghost btn-sm" onClick={() => onOpen('compare')}
-            aria-label={t('documents.versions.compareNamed', { label })}>
-            {t('documents.versions.compare')}
-          </button>
-        )}
         {canRestore && !version.current ? (
           <button type="button" className="btn btn-secondary btn-sm" disabled={restoring} onClick={onRestore}
             aria-label={t('documents.versions.restoreNamed', { label })}>
@@ -91,12 +86,14 @@ function VersionRow({ version, canRestore, restoring, onOpen, onRestore }: Reado
   )
 }
 
-function VersionDialog({ version, current, mode, onClose }: Readonly<{
-  version: DocumentVersion; current: DocumentVersion | undefined; mode: ViewMode; onClose: () => void
+/** An opened version; an earlier one offers Compare with the current version in its footer. */
+function VersionDialog({ version, current, mode, onCompare, onClose }: Readonly<{
+  version: DocumentVersion; current: DocumentVersion | undefined; mode: ViewMode; onCompare: () => void; onClose: () => void
 }>) {
   const { t, i18n } = useTranslation('projectDetail')
   const label = t('documents.versions.label', { n: version.version })
   const comparing = mode === 'compare' && current !== undefined
+  const canCompare = !comparing && !version.current && current !== undefined
   const title = comparing ? t('documents.versions.compareTitle', { label }) : `${version.title} · ${label}`
   const adapter = useMemo(() => versionAdapter(version), [version])
   return (
@@ -108,7 +105,16 @@ function VersionDialog({ version, current, mode, onClose }: Readonly<{
         before: version.content, beforeLabel: label, afterLabel: t('documents.versions.current'),
         identicalText: t('documents.versions.identical'),
       } : null}
-      footer={<button type="button" className="btn btn-secondary ms-auto" onClick={onClose}>{t('documents.versions.close')}</button>}>
+      footer={(
+        <>
+          {canCompare ? (
+            <button type="button" className="btn btn-secondary" onClick={onCompare} aria-label={t('documents.versions.compareNamed', { label })}>
+              {t('documents.versions.compare')}
+            </button>
+          ) : null}
+          <button type="button" className="btn btn-secondary ms-auto" onClick={onClose}>{t('documents.versions.close')}</button>
+        </>
+      )}>
       {null}
     </DocumentSurface>
   )
@@ -150,12 +156,13 @@ export default function DocumentVersions({ projectId, document, canEdit, onSelec
         {versions.map((version) => (
           <VersionRow key={version.version_id} version={version} canRestore={canEdit}
             restoring={restore.isPending && restore.variables === version.version_id}
-            onOpen={(mode) => setViewing({ version, mode })}
+            onOpen={() => setViewing({ version, mode: 'content' })}
             onRestore={() => { restore.reset(); setConfirming(version) }} />
         ))}
       </ul>
       {viewing === null ? null : (
-        <VersionDialog version={viewing.version} current={current} mode={viewing.mode} onClose={() => setViewing(null)} />
+        <VersionDialog version={viewing.version} current={current} mode={viewing.mode}
+          onCompare={() => setViewing({ version: viewing.version, mode: 'compare' })} onClose={() => setViewing(null)} />
       )}
       <ConfirmModal
         isOpen={confirming !== null}
