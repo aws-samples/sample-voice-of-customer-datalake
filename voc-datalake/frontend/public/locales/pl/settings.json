@@ -456,6 +456,22 @@
       "resetHint": "Usuń wstrzymanie: następne uruchomienie się odbędzie, a harmonogram pozostanie bez zmian",
       "resetFailed": "Nie udało się zresetować tego źródła. Spróbuj ponownie."
     },
+    "scheduledRun": {
+      "title": "Ostatnie zaplanowane uruchomienie tutaj",
+      "running": "W toku",
+      "completed": "Zakończone",
+      "completedWithErrors": "Zakończone z błędami",
+      "failed": "Nieudane",
+      "handedOff": "Kontynuowane w następnej części",
+      "other": "Stan: {{status}}",
+      "neverRun": "Brak zaplanowanego uruchomienia tutaj w ostatnim dniu.",
+      "unknown": "Nie udało się odczytać ostatniego zaplanowanego uruchomienia.",
+      "started": "Rozpoczęto {{time}}",
+      "finished": "Zakończono {{time}}",
+      "itemsFound": "Znalezione elementy: {{n, number}}",
+      "errorsLabel": "Błędy ostatniego zaplanowanego uruchomienia",
+      "moreErrors": "Więcej błędów: {{n, number}}"
+    },
     "advanced": "Zaawansowane",
     "advancedRawHint": "Surowa konfiguracja scraperów ze strony Źródła danych. Dodawaj i edytuj scrapery właśnie tam.",
     "runsOnUpload": "Uruchamia się po przesłaniu pliku",

@@ -420,6 +420,22 @@
       "resetHint": "일시 중지를 해제합니다. 다음 실행이 진행되며 일정은 그대로 유지됩니다",
       "resetFailed": "이 소스를 초기화하지 못했습니다. 다시 시도하세요."
     },
+    "scheduledRun": {
+      "title": "이 워크스페이스의 마지막 예약 실행",
+      "running": "실행 중",
+      "completed": "완료",
+      "completedWithErrors": "오류와 함께 완료",
+      "failed": "실패",
+      "handedOff": "다음 부분에서 계속 진행 중",
+      "other": "상태: {{status}}",
+      "neverRun": "지난 하루 동안 여기에서 예약 실행이 없었습니다.",
+      "unknown": "마지막 예약 실행을 읽을 수 없습니다.",
+      "started": "시작 {{time}}",
+      "finished": "종료 {{time}}",
+      "itemsFound": "찾은 항목: {{n, number}}",
+      "errorsLabel": "마지막 예약 실행의 오류",
+      "moreErrors": "추가 오류: {{n, number}}"
+    },
     "advanced": "고급",
     "advancedRawHint": "데이터 소스 페이지 스크레이퍼의 원본 구성입니다. 스크레이퍼 추가와 편집은 그곳에서 하세요.",
     "runsOnUpload": "업로드 시 실행",

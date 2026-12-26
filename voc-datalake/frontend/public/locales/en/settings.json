@@ -420,6 +420,22 @@
       "resetHint": "Clear the pause: the next run goes ahead, and the schedule stays as it is",
       "resetFailed": "Could not reset this source. Try again."
     },
+    "scheduledRun": {
+      "title": "Last scheduled run here",
+      "running": "Running",
+      "completed": "Completed",
+      "completedWithErrors": "Completed with errors",
+      "failed": "Failed",
+      "handedOff": "Continuing in its next part",
+      "other": "Status: {{status}}",
+      "neverRun": "No scheduled run here in the last day.",
+      "unknown": "The last scheduled run could not be read.",
+      "started": "Started {{time}}",
+      "finished": "Finished {{time}}",
+      "itemsFound": "Items found: {{n, number}}",
+      "errorsLabel": "Errors of the last scheduled run",
+      "moreErrors": "More errors: {{n, number}}"
+    },
     "advanced": "Advanced",
     "advancedRawHint": "The raw configuration behind the scrapers on the Data sources page. Add and edit scrapers there instead.",
     "runsOnUpload": "Runs on upload",

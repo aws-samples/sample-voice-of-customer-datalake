@@ -420,6 +420,22 @@
       "resetHint": "Pause aufheben: Der nächste Lauf findet statt, und der Zeitplan bleibt, wie er ist",
       "resetFailed": "Die Quelle konnte nicht zurückgesetzt werden. Bitte erneut versuchen."
     },
+    "scheduledRun": {
+      "title": "Letzter geplanter Lauf hier",
+      "running": "Läuft",
+      "completed": "Abgeschlossen",
+      "completedWithErrors": "Mit Fehlern abgeschlossen",
+      "failed": "Fehlgeschlagen",
+      "handedOff": "Wird im nächsten Teil fortgesetzt",
+      "other": "Status: {{status}}",
+      "neverRun": "Kein geplanter Lauf hier am letzten Tag.",
+      "unknown": "Der letzte geplante Lauf konnte nicht gelesen werden.",
+      "started": "Gestartet {{time}}",
+      "finished": "Beendet {{time}}",
+      "itemsFound": "Gefundene Einträge: {{n, number}}",
+      "errorsLabel": "Fehler des letzten geplanten Laufs",
+      "moreErrors": "Weitere Fehler: {{n, number}}"
+    },
     "advanced": "Erweitert",
     "advancedRawHint": "Die Rohkonfiguration der Scraper auf der Seite Datenquellen. Fügen Sie Scraper dort hinzu und bearbeiten Sie sie dort.",
     "runsOnUpload": "Läuft beim Hochladen",

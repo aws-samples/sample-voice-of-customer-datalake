@@ -12,7 +12,7 @@
  * @module api/sourcesStatusSchema
  */
 import { z } from 'zod'
-import { toOptionalFiniteNumber } from './lenientFields'
+import { nonBlankStringList, toOptionalFiniteNumber } from './lenientFields'
 import { isRecord } from '../lib/typeGuards'
 
 const nullableString = z.string().nullable().catch(null)
@@ -39,6 +39,23 @@ export type SourceCircuit = z.infer<typeof CircuitSchema>
 /** What a source with no TRIPPED row (or a backend that predates `circuit`) reads as. */
 export const CLOSED_CIRCUIT: SourceCircuit = Object.freeze(closedCircuit())
 
+/**
+ * In a workspace (8.00.00), the source's newest scheduled run there (`scheduled_run`, integrations_handler.py
+ * `_scheduled_runs`: the `WS#{ws}#SCHEDULED_RUN#{plugin}` row the ingestor writes, kept a day): its `status`
+ * (`running`, `completed`, `error`, `handed_off`; `never_run` without a row, `unknown` when the read failed), its
+ * times, the items it found and its `errors` (exception types and one short line per app or page, never an
+ * exception's text). Absent outside a workspace. Each field degrades on its own.
+ */
+const ScheduledRunSchema = z.object({
+  status: z.string().min(1).catch('unknown'),
+  started_at: nullableString,
+  completed_at: nullableString,
+  items_found: z.preprocess(toOptionalFiniteNumber, z.number().int().nonnegative().catch(0)),
+  errors: nonBlankStringList,
+})
+
+export type SourceScheduledRun = z.infer<typeof ScheduledRunSchema>
+
 const SourceStatusSchema = z
   .looseObject({
     enabled: z.boolean().catch(false),
@@ -47,6 +64,7 @@ const SourceStatusSchema = z
     exists: z.boolean().optional().catch(undefined),
     error: optionalString,
     circuit: CircuitSchema,
+    scheduled_run: ScheduledRunSchema.optional().catch(undefined),
   })
   .catch(() => ({ enabled: false, circuit: closedCircuit() }))
 

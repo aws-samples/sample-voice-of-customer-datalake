@@ -833,7 +833,10 @@ as cards in **Administration → Sources → Source settings** (`/admin/sources/
 opened at `/admin/sources/plugins/<id>`). Inside a workspace the page has two scopes, **This workspace**
 and **Deployment** (`?scope=deployment`). A card shows the config form, the webhook URL
 (`<api>/webhooks/<id>`) when `webhooks` is set, setup steps, the schedule toggle, **Run now**, run
-history and the circuit-breaker notice. The **Data sources** page (`/scrapers`) lists sources too, and
+history and the circuit-breaker notice. In the **This workspace** scope (8.00.00) it also shows the source's last
+scheduled run in the workspace (`scheduled_run` of `GET /sources/status`: its status, when it started and finished,
+the items found and up to three of its errors, the rest counted; "No scheduled run here in the last day" without one;
+`SourceScheduledRun.tsx`), since a workspace's admins read no system log. The **Data sources** page (`/scrapers`) lists sources too, and
 offers `synthetic` plugins as generators.
 
 ### Icons and translations

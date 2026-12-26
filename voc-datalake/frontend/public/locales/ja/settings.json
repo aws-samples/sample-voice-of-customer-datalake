@@ -420,6 +420,22 @@
       "resetHint": "一時停止を解除します。次の実行が行われ、スケジュールはそのままです",
       "resetFailed": "このソースをリセットできませんでした。もう一度お試しください。"
     },
+    "scheduledRun": {
+      "title": "このワークスペースでの最後のスケジュール実行",
+      "running": "実行中",
+      "completed": "完了",
+      "completedWithErrors": "エラーありで完了",
+      "failed": "失敗",
+      "handedOff": "次のパートで継続中",
+      "other": "状態: {{status}}",
+      "neverRun": "過去 1 日間、ここでのスケジュール実行はありません。",
+      "unknown": "最後のスケジュール実行を読み取れませんでした。",
+      "started": "開始 {{time}}",
+      "finished": "終了 {{time}}",
+      "itemsFound": "見つかった項目: {{n, number}}",
+      "errorsLabel": "最後のスケジュール実行のエラー",
+      "moreErrors": "その他のエラー: {{n, number}}"
+    },
     "advanced": "詳細設定",
     "advancedRawHint": "データソースページのスクレイパーの元の設定です。スクレイパーの追加と編集はそちらで行ってください。",
     "runsOnUpload": "アップロード時に実行",

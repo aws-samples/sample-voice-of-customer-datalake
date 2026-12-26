@@ -420,6 +420,22 @@
       "resetHint": "解除暂停：下一次运行照常进行，计划保持不变",
       "resetFailed": "无法重置此数据源，请重试。"
     },
+    "scheduledRun": {
+      "title": "此处最近一次计划运行",
+      "running": "运行中",
+      "completed": "已完成",
+      "completedWithErrors": "已完成，但有错误",
+      "failed": "失败",
+      "handedOff": "在下一部分中继续",
+      "other": "状态：{{status}}",
+      "neverRun": "过去一天内此处没有计划运行。",
+      "unknown": "无法读取最近一次计划运行。",
+      "started": "开始于 {{time}}",
+      "finished": "结束于 {{time}}",
+      "itemsFound": "找到的条目：{{n, number}}",
+      "errorsLabel": "最近一次计划运行的错误",
+      "moreErrors": "更多错误：{{n, number}}"
+    },
     "advanced": "高级",
     "advancedRawHint": "数据源页面中抓取器的原始配置。请在该页面添加和编辑抓取器。",
     "runsOnUpload": "上传时运行",

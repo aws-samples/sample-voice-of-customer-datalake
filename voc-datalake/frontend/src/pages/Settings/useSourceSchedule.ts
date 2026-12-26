@@ -11,7 +11,7 @@ import { api } from '../../api/client'
 import { sourcesStatusKey } from '../../api/queryKeys'
 import { ownValue } from '../Scrapers/scraper-helpers'
 import { CLOSED_CIRCUIT as CLOSED } from '../../api/sourcesStatusSchema'
-import type { SourceCircuit, SourceStatus, SourcesStatus } from '../../api/sourcesStatusSchema'
+import type { SourceCircuit, SourceScheduledRun, SourceStatus, SourcesStatus } from '../../api/sourcesStatusSchema'
 import { useCurrentWorkspace } from '../../workspace/currentWorkspace'
 import { scopedKey, useConfigScope } from '../../workspace/configScope'
 
@@ -25,6 +25,9 @@ interface ScheduleState {
   readonly resetting: boolean
   /** The last reset failed (the row could not be deleted); cleared by the next attempt. */
   readonly resetFailed: boolean
+  /** In the workspace's scope, the source's newest scheduled run there (`scheduled_run`); undefined elsewhere, where
+   *  the server names none (the deployment's scope sends no `X-Workspace-Id`), and while the status is unread. */
+  readonly scheduledRun?: SourceScheduledRun
 }
 
 /**
@@ -119,6 +122,8 @@ export function useSourceSchedule(sourceId: string, apiEndpoint: string): {
   return {
     serverStatus: {
       enabled: own?.enabled ?? false, exists: own?.exists, loading, circuit: own?.circuit ?? CLOSED, resetting, resetFailed,
+      // (the dev mock, which reads no header, answers it in every scope: only the workspace's is shown)
+      scheduledRun: inWorkspace ? own?.scheduled_run : undefined,
     },
     toggleEnabled,
     resetCircuit,

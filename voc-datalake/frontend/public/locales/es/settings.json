@@ -438,6 +438,22 @@
       "resetHint": "Quitar la pausa: la próxima ejecución se realiza y la programación no cambia",
       "resetFailed": "No se pudo restablecer esta fuente. Inténtalo de nuevo."
     },
+    "scheduledRun": {
+      "title": "Última ejecución programada aquí",
+      "running": "En curso",
+      "completed": "Completada",
+      "completedWithErrors": "Completada con errores",
+      "failed": "Fallida",
+      "handedOff": "Continúa en su siguiente parte",
+      "other": "Estado: {{status}}",
+      "neverRun": "Ninguna ejecución programada aquí en el último día.",
+      "unknown": "No se pudo leer la última ejecución programada.",
+      "started": "Iniciada {{time}}",
+      "finished": "Terminada {{time}}",
+      "itemsFound": "Elementos encontrados: {{n, number}}",
+      "errorsLabel": "Errores de la última ejecución programada",
+      "moreErrors": "Más errores: {{n, number}}"
+    },
     "advanced": "Avanzado",
     "advancedRawHint": "La configuración en bruto de los recolectores de la página Fuentes de datos. Añade y edita los recolectores allí.",
     "runsOnUpload": "Se ejecuta al subir archivos",
