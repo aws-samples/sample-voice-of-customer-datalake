@@ -127,7 +127,7 @@ describe('with -c engineeringAgents=true', { timeout: SYNTH_TIMEOUT_MS }, () => 
     // What a start reads (the hard cap's table, the rule it switches on, the images, the launcher's roles); no
     // benchmark cases: it runs no retrospective.
     const env = Object.keys(EnvSchema.parse(start?.Properties?.Environment).Variables);
-    expect(['ENGINEERING_SETTINGS_TABLE', 'SUPERVISOR_RULE_NAME', 'ENGINEERING_AGENT_RUNTIMES', 'ENGINEERING_AGENT_ROLE_ARNS',
+    expect(['ENGINEERING_SETTINGS_TABLE', 'SUPERVISOR_RULE_NAME', 'ENGINEERING_AGENT_RUNTIMES', 'ENGINEERING_AGENT_ROLES',
       'ENGINEERING_RUNTIME_FUNCTION', 'ENGINEERING_BENCHMARK_CASES'].map((name) => env.includes(name)))
       .toStrictEqual([true, true, true, true, true, false]);
     expect(count(on.template, 'AWS::Lambda::EventInvokeConfig', {
@@ -653,7 +653,7 @@ describe('with -c engineeringAgents=true', { timeout: SYNTH_TIMEOUT_MS }, () => 
       Properties: { FunctionName: 'voc-engineering-delivery' },
     }));
     const env = Object.keys(EnvSchema.parse(fn?.Properties?.Environment).Variables);
-    expect(env).toStrictEqual(expect.arrayContaining(['ENGINEERING_AGENT_ROLE_ARNS', 'ENGINEERING_BOARD_URL',
+    expect(env).toStrictEqual(expect.arrayContaining(['ENGINEERING_AGENT_ROLES', 'ENGINEERING_BOARD_URL',
       'ENGINEERING_BUS_NAME',
       'ENGINEERING_AGENT_RUNTIMES', 'ENGINEERING_KIRO_CREDIT_PRICE',
       'ENGINEERING_MODEL_PRICES', 'ENGINEERING_SESSION_RATES', 'ENGINEERING_TABLE', 'ENGINEERING_TIMINGS',

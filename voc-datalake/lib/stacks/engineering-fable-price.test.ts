@@ -40,7 +40,11 @@ const REF_NAMES: Readonly<Record<string, { property: string; max: number }>> = {
   'AWS::DynamoDB::Table': { property: 'TableName', max: 255 },
   'AWS::S3::Bucket': { property: 'BucketName', max: 63 },
   'AWS::Lambda::Function': { property: 'FunctionName', max: 64 },
+  // (8.00.00, W7d: the launcher's roles go by name, ENGINEERING_AGENT_ROLES; IAM's limit)
+  'AWS::IAM::Role': { property: 'RoleName', max: 64 },
 };
+/** The pseudo parameters these environments take, at their longest: the partition (`aws-us-gov`), the account id. */
+const PSEUDO_BOUNDS: Readonly<Record<string, number>> = { 'AWS::Partition': 'aws-us-gov'.length, 'AWS::AccountId': 12 };
 /** The stack's name at its longest: CloudFormation's limit. */
 const STACK_NAME_MAX = 128;
 /** The one non-ARN attribute these environments take, the retention resource's mode, at an assumed 128 bytes. */
@@ -63,6 +67,8 @@ const TokenSchema = z.union([
 
 /** The most a Ref to `id` takes once deployed (`REF_NAMES`). */
 function refBytes(id: string, resources: Resources): number {
+  const pseudo = PSEUDO_BOUNDS[id];
+  if (pseudo !== undefined) return pseudo;
   const resource = resources[id];
   const kind = REF_NAMES[resource?.Type ?? ''];
   if (kind === undefined) throw new Error(`a Ref to ${id} has no bound in this test`);
@@ -219,13 +225,13 @@ describe('Fable 5.2\'s price read at deploy', { timeout: SYNTH_TIMEOUT_MS }, () 
   });
 
   it('leaves the runtime, the start and the delivery room for the largest record in their 4 KB environments', () => {
-    const envs = [supervisorEnv(on.template), functionEnv(on.template, 'voc-engineering-start'),
-      functionEnv(on.template, 'voc-engineering-delivery')];
-    expect(envs.map((env) => 'ENGINEERING_MODEL_PRICE_READ' in env)).toStrictEqual([true, true, true]);
+    const envs = { 'the runtime': supervisorEnv(on.template), 'the start': functionEnv(on.template, 'voc-engineering-start'),
+      'the delivery': functionEnv(on.template, 'voc-engineering-delivery') };
+    expect(Object.values(envs).map((env) => 'ENGINEERING_MODEL_PRICE_READ' in env)).toStrictEqual([true, true, true]);
     const resources = z.object({ Resources: ResourcesSchema }).parse(on.template.toJSON()).Resources;
-    for (const env of envs) {
-      expect(environmentBytes(env, resources), `with the runtime's price record at its ${RUNTIME_MAX}-byte bound `
-        + '(CHANGELOG 7.617.00 Known gaps: the headroom)').toBeLessThanOrEqual(ENVIRONMENT_MAX);
+    for (const [name, env] of Object.entries(envs)) {
+      expect(environmentBytes(env, resources), `${name}, with the runtime's price record at its ${RUNTIME_MAX}-byte `
+        + 'bound (CHANGELOG 7.617.00 Known gaps: the headroom)').toBeLessThanOrEqual(ENVIRONMENT_MAX);
     }
   });
 
@@ -253,6 +259,12 @@ describe('Fable 5.2\'s price read at deploy', { timeout: SYNTH_TIMEOUT_MS }, () 
     const resources: Resources = { Role: { Type: 'AWS::IAM::Role' }, Retention: { Type: 'Custom::FableRetention' } };
     expect(resolvedBytes({ 'Fn::GetAtt': ['Role', 'Arn'] }, resources)).toBe(ROLE_ARN_MAX);
     expect(resolvedBytes({ 'Fn::GetAtt': ['Retention', 'mode'] }, resources)).toBe(128);
+  });
+
+  it('counts a role\'s name at IAM\'s 64, the partition at aws-us-gov and the account at 12 digits (W7d)', () => {
+    const resources: Resources = { Role: { Type: 'AWS::IAM::Role' } };
+    expect([{ Ref: 'Role' }, { Ref: 'AWS::Partition' }, { Ref: 'AWS::AccountId' }]
+      .map((ref) => resolvedBytes(ref, resources))).toStrictEqual([64, 10, 12]);
   });
 
   it('counts a Join as its parts and separators, a named resource at its name, an unnamed one at its longest', () => {

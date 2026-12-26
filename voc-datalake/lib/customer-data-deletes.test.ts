@@ -202,15 +202,16 @@ const TABLE_DELETERS: Readonly<Record<string, Readonly<Record<string, Deleter>>>
   // AGENTS_ON, which names no workspace's partition: the code deletes it only while it names this workspace; and (W6b,
   // `plans`) the plans its registry lists, PLAN#*, outside every workspace's partitions: the code deletes a plan's rows
   // only once its META names this workspace (lambda/shared/plans_store.py workspace_plan); and (8.00.00, with the
-  // engineering agents, `engineering_agents`) the workspace's own engineering families keyed outside `WS#{id}#`.
+  // engineering agents, `engineering_agents`) the workspace's own engineering families keyed outside `WS#{id}#`, since
+  // W7d with its Kiro key's models listings (KIRO_LISTING#<id>; the deployment's KIRO_LISTING#engineering stays).
   AgentsTable: {
     [DELETE_ROLE]: {
       scope: ['AGENTS_ON', `CONNECTIONS#${ONE_WORKSPACE}`, `CONNECTIONS#${ONE_WORKSPACE}#CI#*`,
-        `CONNECTIONS#${ONE_WORKSPACE}#SETUP`, `ISSUE_RUN#${ONE_WORKSPACE}`, `ISSUE_TRIAGE#${ONE_WORKSPACE}`, 'PLAN#*',
-        `WS#${ONE_WORKSPACE}#AGENT#*`, `WS#${ONE_WORKSPACE}#AGENT_REGISTRY`, `WS#${ONE_WORKSPACE}#RUN#*`,
+        `CONNECTIONS#${ONE_WORKSPACE}#SETUP`, `ISSUE_RUN#${ONE_WORKSPACE}`, `ISSUE_TRIAGE#${ONE_WORKSPACE}`,
+        `KIRO_LISTING#${ONE_WORKSPACE}`, 'PLAN#*', `WS#${ONE_WORKSPACE}#AGENT#*`, `WS#${ONE_WORKSPACE}#AGENT_REGISTRY`, `WS#${ONE_WORKSPACE}#RUN#*`,
         `WS#${ONE_WORKSPACE}#SETTINGS#engineering`, `WS#${ONE_WORKSPACE}#SETTINGS#engineering_setup`,
         `WS#${ONE_WORKSPACE}#WORKFLOW#*`],
-      why: 'a workspace\'s hard delete (decision 17): its agents, their history, workflows and runs, its engineering settings, their registry, (W6) its row of the heartbeat\'s registry, (W6b) the plans approved in it, and (8.00.00) its engineering connections, issue claims and triage',
+      why: 'a workspace\'s hard delete (decision 17): its agents, their history, workflows and runs, its engineering settings, their registry, (W6) its row of the heartbeat\'s registry, (W6b) the plans approved in it, and (8.00.00) its engineering connections, issue claims and triage, and (W7d) its Kiro key\'s models listings',
     },
   },
   RadarTable: {
@@ -678,7 +679,8 @@ describe('the engineering scope\'s deletes (3g3-c part 3)', () => {
 
   it('(3g3-c part 4) the workspace delete deletes in voc-agents only one workspace id\'s families, inline', () => {
     const families = [`CONNECTIONS#${ONE_WORKSPACE}`, `CONNECTIONS#${ONE_WORKSPACE}#CI#*`,
-      `CONNECTIONS#${ONE_WORKSPACE}#SETUP`, `ISSUE_RUN#${ONE_WORKSPACE}`, `ISSUE_TRIAGE#${ONE_WORKSPACE}`];
+      `CONNECTIONS#${ONE_WORKSPACE}#SETUP`, `ISSUE_RUN#${ONE_WORKSPACE}`, `ISSUE_TRIAGE#${ONE_WORKSPACE}`,
+      `KIRO_LISTING#${ONE_WORKSPACE}`];
     // (with, since W6, the heartbeat's registry row of the workspace, AGENTS_ON, and since W6b the plans, PLAN#*,
     // which every build holds)
     expect(deleteGrants.filter(onTable('Agents'))

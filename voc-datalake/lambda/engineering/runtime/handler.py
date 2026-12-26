@@ -144,7 +144,7 @@ from engineering.runtime.harness import model_choice
 from engineering.runtime.harness.kiro_pin import KEY_PARAMETER_RE, KIRO_CLI_VERSION
 from engineering.runtime.harness.skills import HARNESS_ENTRY, harness_argv
 from engineering.runtime.interface import AgentRuntime, AgentSpec, RuntimeRefused, RuntimeSession, check_run_id
-from engineering.runtime.launcher import Launcher
+from engineering.runtime.launcher import Launcher, agent_role_arns
 from engineering.runtime.runs import (
     ENDED,
     STOP,
@@ -298,7 +298,7 @@ def _supervisor() -> Supervisor:
             runtime=_runtime(),
             sessions=SessionStore(get_dynamodb_resource().Table(table), runs, _pricing()),
             board=board, bus=bus, control=TableRunControl(runs, clock),
-            launcher=Launcher(_sts_client(), json.loads(os.environ['ENGINEERING_AGENT_ROLE_ARNS'])),
+            launcher=Launcher(_sts_client(), agent_role_arns(os.environ['ENGINEERING_AGENT_ROLES'])),
             checkpoints=CheckpointReader(get_s3_client(), workspace),
             bucket=bucket, workspace_bucket=workspace,
             timings=caps.timings(json.loads(os.environ.get('ENGINEERING_TIMINGS', '{}'))),

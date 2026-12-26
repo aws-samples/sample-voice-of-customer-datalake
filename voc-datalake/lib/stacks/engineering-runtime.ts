@@ -297,8 +297,9 @@ class EngineeringRuntime extends Construct {
       RAW_DATA_BUCKET: props.rawDataBucket.bucketName,
       ENGINEERING_WORKSPACE_BUCKET: props.workspaceBucket.bucketName,
       SUPERVISOR_RULE_NAME: ruleName,
-      ENGINEERING_AGENT_ROLE_ARNS: stack.toJsonString(Object.fromEntries(
-        [...agentRoles.entries()].map(([agentRole, agentIam]) => [agentRole, agentIam.roleArn]))),
+      // The launcher's roles (launcher.py `agent_role_arns`): one ARN prefix and each name (W7d: the 4 KB headroom).
+      ENGINEERING_AGENT_ROLES: stack.toJsonString({ arn_prefix: `arn:${cdk.Aws.PARTITION}:iam::${cdk.Aws.ACCOUNT_ID}:role/`,
+        names: Object.fromEntries([...agentRoles].map(([agentRole, agentIam]) => [agentRole, agentIam.roleName])) }),
       // The AgentCore runtimes per language and size, once its image is pushed and named (`-c engineeringImages`) and
       // the sessions have a network (docs/deployment.md); a language without one is refused at launch.
       ENGINEERING_AGENT_RUNTIMES: stack.toJsonString(sessions.runtimes),
@@ -369,7 +370,8 @@ class EngineeringRuntime extends Construct {
         .filter(([name]) => ![
           'ENGINEERING_EXTRA_EGRESS', 'SUPERVISOR_RULE_NAME', 'ENGINEERING_BENCHMARK_CASES', 'ENGINEERING_SETTINGS_TABLE',
           // (nor the session ceiling: it launches nobody; nor the harness: a continuation runs its session row's)
-          'ENGINEERING_MAX_SESSIONS', 'ENGINEERING_HARNESS', 'ENGINEERING_KIRO_KEY_PARAMETER',
+          // (nor voc-workspaces, W7d: a closed workspace's board and broker, fenced, send it nothing)
+          'ENGINEERING_MAX_SESSIONS', 'ENGINEERING_HARNESS', 'ENGINEERING_KIRO_KEY_PARAMETER', 'WORKSPACES_TABLE',
         ].includes(name))),
       // The inbox row is written once (a conditional put), so a retry only wakes again.
       retryAttempts: 2,
