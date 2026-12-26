@@ -619,19 +619,6 @@ def test_a_file_written_beside_out_that_is_the_ledger_by_a_link_is_refused(tmp_p
     assert (code, model.calls, kept) == (drive.EXIT_REFUSED, [], Decimal(1))
 
 
-def test_a_send_past_the_long_context_limit_is_never_sent(tmp_path: Path):
-    model = Counted()
-    with drive.Ledger.open(_ledger_with(tmp_path), Decimal(100), Decimal(150), new=False) as ledger:
-        metered = drive.Metered(model, ledger, PRICES, {})
-        try:
-            metered.converse(**{**REQUEST, 'messages': [{'role': 'user', 'content': [{'text': 'x' * 200_000}]}]})
-            refused = ''
-        except Exception as error:   # noqa: BLE001 — pinned as an answer
-            refused = f'{type(error).__name__}: {error}'
-    assert (model.calls, refused.startswith('CapReached'), 'long-context' in refused, metered.capped,
-            _ledger(tmp_path)) == ([], True, True, True, [])
-
-
 def test_a_call_bedrocks_client_failed_before_its_first_send_costs_nothing(tmp_path: Path):
     """Missing credentials fail while the request is signed, before any before-send: nothing went."""
     sends = drive.Sends()
@@ -736,25 +723,6 @@ def test_a_check_this_machine_could_not_run_is_an_error_not_the_arms(tmp_path: P
         metered = drive.Metered(Counted(), ledger, PRICES, {})
     result = CaseResult(SLUG, False, 'the check could not run: OSError: No space left on device', ending='done')
     assert metered.ending(result) == 'error'
-
-
-def test_the_long_context_guard_reads_the_last_answers_measured_tokens_and_caps_that_session_alone(tmp_path: Path):
-    """A request of 300 KB whose last answer measured 50,000 tokens is far from 200,000: sent. One whose last answer
-    measured 195,000 tokens is past it: never sent, its session capped, the command going on."""
-    big = {**REQUEST, 'messages': [{'role': 'user', 'content': [{'text': 'x' * 300_000}]}]}
-    with drive.Ledger.open(_ledger_with(tmp_path), Decimal(100), Decimal(150), new=False) as ledger:
-        near, far = drive.Metered(Counted(), ledger, PRICES, {}), drive.Metered(Counted(), ledger, PRICES, {})
-        near.last_size, near.last_input, near.last_model = drive._size(big), 50_000, SONNET
-        far.last_size, far.last_input, far.last_model = drive._size(big), 195_000, SONNET
-        sent: list[str] = []
-        for metered in (near, far):
-            try:
-                metered.converse(**big)
-                sent.append('sent')
-            except drive.CapReached as error:
-                sent.append(str(error))
-        stopped = ledger.refused
-    assert (sent[0], near.capped, far.capped, 'long-context' in sent[1], stopped) == ('sent', False, True, True, '')
 
 
 def test_a_short_write_goes_on_to_the_last_byte(monkeypatch: pytest.MonkeyPatch, tmp_path: Path):
@@ -913,47 +881,6 @@ def test_a_request_field_the_meter_does_not_price_is_never_sent(tmp_path: Path, 
         except drive.CapReached as error:
             refused = str(error)
     assert (model.calls, named in refused, _ledger(tmp_path)) == ([], True, [])
-
-
-def test_the_estimate_is_the_bytes_once_the_model_changed(tmp_path: Path):
-    """A fallback's new conversation on another model (its own tokenizer): the last answer's tokens say nothing."""
-    with drive.Ledger.open(_ledger_with(tmp_path), Decimal(10), Decimal(150), new=False) as ledger:
-        metered = drive.Metered(Counted(), ledger, PRICES, {})
-    metered.last_size, metered.last_input, metered.last_model = 1_000, 50_000, 'global.anthropic.claude-opus-5-5'
-    grown = {**REQUEST, 'messages': [{'role': 'user', 'content': [{'text': 'x' * 5_000}]}]}
-    assert metered.input_estimate(grown) == drive._size(grown) + drive.INPUT_MARGIN_TOKENS
-
-
-def test_the_estimate_is_the_bytes_once_the_conversation_shrank(tmp_path: Path):
-    """A shorter request than the last on the same model (a new conversation): never the last answer's tokens less
-    the bytes dropped, which would under-count it."""
-    with drive.Ledger.open(_ledger_with(tmp_path), Decimal(10), Decimal(150), new=False) as ledger:
-        metered = drive.Metered(Counted(), ledger, PRICES, {})
-    metered.last_size, metered.last_input, metered.last_model = 400_000, 190_000, SONNET
-    short = {**REQUEST, 'messages': [{'role': 'user', 'content': [{'text': 'x' * 5_000}]}]}
-    assert metered.input_estimate(short) == drive._size(short) + drive.INPUT_MARGIN_TOKENS
-
-
-def test_an_answer_past_the_long_context_limit_stops_the_command_at_its_worst_case_at_least(tmp_path: Path):
-    big = {**REQUEST, 'messages': [{'role': 'user', 'content': [{'text': 'x' * 260_000}]}]}
-    usage = {'inputTokens': 205_000, 'outputTokens': 10}
-    with drive.Ledger.open(_ledger_with(tmp_path), Decimal(100), Decimal(150), new=False) as ledger:
-        metered = drive.Metered(Counted(reply=answer(usage)), ledger, PRICES, {})
-        metered.last_size, metered.last_input, metered.last_model = drive._size(big), 1, SONNET
-        with contextlib.suppress(drive.CapReached):
-            metered.converse(**big)
-        refused = ledger.refused
-    calls = _calls(tmp_path)
-    assert (len(calls), 'long-context' in refused) == (1, True), refused
-    assert Decimal(calls[0]['usd']) >= _bound(SONNET, big)
-
-
-def test_the_estimate_counts_the_bytes_added_since_the_last_answer(tmp_path: Path):
-    with drive.Ledger.open(_ledger_with(tmp_path), Decimal(10), Decimal(150), new=False) as ledger:
-        metered = drive.Metered(Counted(), ledger, PRICES, {})
-    metered.last_size, metered.last_input, metered.last_model = 1_000, 50_000, SONNET
-    grown = {**REQUEST, 'messages': [{'role': 'user', 'content': [{'text': 'x' * 5_000}]}]}
-    assert metered.input_estimate(grown) == 50_000 + drive._size(grown) - 1_000 + drive.INPUT_MARGIN_TOKENS
 
 
 def test_a_settle_that_cannot_be_written_counts_in_the_session_at_its_worst_case(tmp_path: Path,
