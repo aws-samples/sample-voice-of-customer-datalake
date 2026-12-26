@@ -437,3 +437,13 @@ class TestTheCategoryScopeIsTheWorkspaces:
         world.workspaces.put_item(Item={'pk': f'WS#{WS_A}', 'sk': f"MEMBER#{MEMBER_A['sub']}", 'role': 'admin'})
 
         assert self._texts(world, api_gateway_event, lambda_context, WS_A) == ['workspace A four', 'workspace A one']
+
+    def test_the_assistants_scope_read_is_the_workspaces_too(self, world, api_gateway_event, lambda_context):
+        """``GET /feedback/access``: the scope the assistant reads as the caller (lambda/stream
+        ``category-access.ts``) before it filters the rows it reads itself."""
+        def access(ws: str | None) -> tuple[bool, list[str]]:
+            response, body = world.get(api_gateway_event, lambda_context, '/feedback/access', claims=MEMBER_A, ws=ws)
+            assert response['statusCode'] == 200, body
+            return body['all'], body['categories']
+
+        assert [access(ws) for ws in (WS_A, WS_B, None)] == [(False, ['billing']), (True, []), (True, [])]
