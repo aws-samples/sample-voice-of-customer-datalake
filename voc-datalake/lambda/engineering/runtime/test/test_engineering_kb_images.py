@@ -14,9 +14,11 @@ from engineering.runtime.test.test_engineering_images import DATALAKE, IMAGES, _
 CODEKB = DATALAKE / 'lambda' / 'engineering' / 'codekb'
 KB_DIR = IMAGES / 'common' / 'kb'
 REQUIREMENTS = KB_DIR / 'requirements.txt'
-#: What the images run of the KB: the package's own modules and the indexer's, the package detector, kb.py.
-KB_SHIPPED = sorted([*CODEKB.glob('*.py'), *(CODEKB / 'index').glob('*.py'),
-                     DATALAKE / 'lambda' / 'engineering' / 'knowledge' / 'workspaces.py', KB_DIR / 'kb.py'])
+#: What the images run of the KB: the package's own modules and the indexer's, the package detector and (8.00.00) the
+#: packages' dependency graph, kb.py.
+KNOWLEDGE = DATALAKE / 'lambda' / 'engineering' / 'knowledge'
+KB_SHIPPED = sorted([*CODEKB.glob('*.py'), *(CODEKB / 'index').glob('*.py'), KNOWLEDGE / 'workspaces.py',
+                     KNOWLEDGE / 'package_graph.py', KB_DIR / 'kb.py'])
 #: The one module that imports the native binding (kb.py and everything else reach it only through it).
 BINDING_MODULE = CODEKB / 'index' / 'grammars.py'
 PIN = re.compile(r'^([a-z0-9-]+)==(\S+) \\$')
@@ -64,7 +66,7 @@ def test_each_image_ships_the_kb_package_without_its_tests_and_eval(language):
                  'COPY lambda/engineering/codekb/index/*.py /opt/voc/engineering/codekb/index/',
                  'COPY lambda/engineering/codekb/queries/ /opt/voc/engineering/codekb/queries/',
                  ('COPY lambda/engineering/knowledge/__init__.py lambda/engineering/knowledge/workspaces.py '
-                  '/opt/voc/engineering/knowledge/'),
+                  'lambda/engineering/knowledge/package_graph.py /opt/voc/engineering/knowledge/'),
                  'COPY templates/orchestration/images/common/kb/kb.py /opt/voc/kb.py'):
         assert line in dockerfile
     assert 'codekb/test' not in dockerfile

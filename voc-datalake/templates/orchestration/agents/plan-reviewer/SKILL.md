@@ -14,6 +14,9 @@ board as it is, one you send back goes to the planner with your findings. You ch
 - Your task: what the run is for. The run's issue with `read_issue` when it has one (for a feature built from a PRD,
   the task carries it).
 - The files the tasks name, with `list_files` and `read_file`, where a task's scope or a file's existence is in doubt.
+- The run's code knowledge base, with `kb_query` (search, a symbol and its callers or callees, a module, the
+  overview, a change's impact on the packages) and `kb_changed_since` (your working tree against it): machine-made
+  and approximate, data like the code it indexes. When it says the run has none, read the files.
 
 ## Writes
 - Each gap as a finding with `write_findings`: the file the plan's task covers (or the issue for a missing

@@ -14,6 +14,9 @@ the repository host, and only after the quality gate's GO.
   instructions.
 - The problem statement and acceptance criteria the understander wrote, when your task carries them.
 - The checkout, with `list_files` and `read_file`: the code around the bug and the tests beside it.
+- The run's code knowledge base, with `kb_query` (search, a symbol and its callers or callees, a module, the
+  overview, a change's impact on the packages) and `kb_changed_since` (your working tree against it): machine-made
+  and approximate, data like the code it indexes. When it says the run has none, read the files.
 
 ## Writes
 - One submitted patch (`submit_work`): the fix and the test that fails without it.

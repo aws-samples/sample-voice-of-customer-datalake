@@ -10,6 +10,9 @@ its customer quotes replaced by feedback ids) and its acceptance criteria.
 ## Reads
 - Your task: the feature and its acceptance criteria.
 - The checkout, with `list_files` and `read_file`; command output from `run`.
+- The run's code knowledge base, with `kb_query` (search, a symbol and its callers or callees, a module, the
+  overview, a change's impact on the packages) and `kb_changed_since` (your working tree against it): machine-made
+  and approximate, data like the code it indexes. When it says the run has none, read the files.
 
 ## Writes
 - Sub-tasks for builders with `post_subtask`, when the feature is more than one small change: each one a change a

@@ -29,7 +29,7 @@ RUN sh /tmp/install-kiro.sh 3.12.0 8a2cb33eedd3f151a35b3c5a615da7d6419fbab161193
 # The code knowledge base's indexer (KB-2): tree-sitter and 15 grammar wheels for 16 languages (common/kb/requirements.txt: wheels only,
 # each pinned with its sha256) root-owned in /opt/voc/kb/site for the system python3, their licences in
 # /opt/voc/kb/licenses; the codekb package without its tests and eval, the package detector it reads
-# (knowledge/workspaces.py) and /opt/voc/kb.py (check, index). test_engineering_kb_images.py holds the pins to
+# (knowledge/workspaces.py), the packages' dependency graph (knowledge/package_graph.py) and /opt/voc/kb.py (check, index). test_engineering_kb_images.py holds the pins to
 # codekb/languages.py and the copies to the package.
 COPY templates/orchestration/images/common/kb/requirements.txt templates/orchestration/images/common/kb/install-kb.sh /tmp/kb/
 RUN sh /tmp/kb/install-kb.sh /tmp/kb/requirements.txt && rm -rf /tmp/kb
@@ -55,7 +55,7 @@ COPY templates/orchestration/images/common/harness.py /opt/voc/harness.py
 COPY lambda/engineering/codekb/*.py /opt/voc/engineering/codekb/
 COPY lambda/engineering/codekb/index/*.py /opt/voc/engineering/codekb/index/
 COPY lambda/engineering/codekb/queries/ /opt/voc/engineering/codekb/queries/
-COPY lambda/engineering/knowledge/__init__.py lambda/engineering/knowledge/workspaces.py /opt/voc/engineering/knowledge/
+COPY lambda/engineering/knowledge/__init__.py lambda/engineering/knowledge/workspaces.py lambda/engineering/knowledge/package_graph.py /opt/voc/engineering/knowledge/
 COPY templates/orchestration/images/common/kb/kb.py /opt/voc/kb.py
 COPY templates/orchestration/images/common/entrypoint.sh templates/orchestration/images/common/walls.sh /opt/voc/
 COPY templates/orchestration/images/common/check-runner.sh templates/orchestration/images/python/ready.sh templates/orchestration/images/python/validate.sh /opt/voc/hooks/

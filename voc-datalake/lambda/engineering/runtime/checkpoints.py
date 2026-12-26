@@ -27,9 +27,10 @@ from engineering.runtime.tokens import TokenNotStorable
 #: home: workspace/layout.py takes it from here, since the images ship this module without layout.py and the bus
 #: schema it imports); a test holds every key built here to ``layout.parse_agent_key``.
 #: (7.53.00: ``kiro``, the Kiro adapter's saved ACP session, which a continuation's ``session/load`` restores; 7.54.00:
-#: ``review``, a reviewer's ``voc-review/1`` verdict; 7.608.00: ``plan``, a planner's ``voc-plan/1``.)
+#: ``review``, a reviewer's ``voc-review/1`` verdict; 7.608.00: ``plan``, a planner's ``voc-plan/1``; 8.00.00: ``kb``,
+#: the run coordinator's code knowledge base of the commit, ``harness/kb_tools.py``.)
 KINDS: Final = frozenset({'checkpoints', 'patches', 'gate', 'transcripts', 'triage', 'tenets', 'kiro', 'review',
-                          'plan'})
+                          'plan', 'kb'})
 SHA: Final = re.compile(r'(?:[0-9a-f]{40}|[0-9a-f]{64})\Z')
 MAX_CHECKPOINT_BYTES: Final = 256 * 1024
 #: Newest checkpoints tried, newest first, before a continuation starts afresh.

@@ -28,6 +28,18 @@ def words(*texts: str) -> str:
 
 
 @dataclass
+class Summaries:
+    """The rows' summaries (``summaries.summarise``): ``id -> (summary, summary_hash)`` for files and packages, ``id ->
+    (title, summary, details json, summary_hash)`` for modules, and the overview's ``(section, text, citations json)``
+    rows (``model`` empty: no model writes them)."""
+
+    files: dict[int, tuple[str, str]] = field(default_factory=dict)
+    modules: dict[int, tuple[str, str, str, str]] = field(default_factory=dict)
+    packages: dict[int, tuple[str, str]] = field(default_factory=dict)
+    overview: list[tuple[str, str, str]] = field(default_factory=list)
+
+
+@dataclass
 class Rows:
     """What the build hands the writer: plain rows, ids already given."""
     meta: dict[str, str] = field(default_factory=dict)
@@ -41,9 +53,12 @@ class Rows:
     calls: list[tuple[int, int, int, str, int | None, str, float]] = field(default_factory=list)
     tests: list[tuple[int | None, int, int | None, int | None, str]] = field(default_factory=list)
     module_edges: list[tuple[int, int, float]] = field(default_factory=list)
+    #: The summaries made by rule from the rows above (``summaries.py``), written after them.
+    summaries: Summaries = field(default_factory=Summaries)
 
 
-def _search_rows(rows: Rows, paths: Mapping[int, str]) -> Iterable[tuple[str, str, str, str, str, str, None]]:
+def _search_rows(rows: Rows, paths: Mapping[int, str]) -> Iterable[tuple[str, str, str, str, str, str, str | None]]:
+    made = rows.summaries
     for symbol in rows.symbols:
         symbol_id, file_id, _parent, kind, name, qualname = symbol[:6]
         if kind == 'module':
@@ -51,9 +66,28 @@ def _search_rows(rows: Rows, paths: Mapping[int, str]) -> Iterable[tuple[str, st
         yield 'symbol', str(symbol_id), name, words(name, qualname), paths[file_id], symbol[9] or '', None
     for file_row in rows.files:
         file_id, path = file_row[0], file_row[1]
-        yield 'file', str(file_id), path.rsplit('/', 1)[-1], words(path), path, '', None
+        summary = made.files.get(file_id)
+        yield ('file', str(file_id), path.rsplit('/', 1)[-1], words(path), path, '',
+               summary[0] if summary else None)
     for module_id, key, _files, _lines, module_paths in rows.modules:
-        yield 'module', str(module_id), key, words(' '.join(json.loads(module_paths))), '', '', None
+        module = made.modules.get(module_id)
+        yield ('module', str(module_id), key, words(' '.join(json.loads(module_paths))), '', '',
+               module[1] if module else None)
+
+
+def _write_summaries(conn: sqlite3.Connection, rows: Rows) -> None:
+    """(summaries.py) The rule-made summaries onto the rows just inserted, and the overview's sections (no model:
+    ``model`` and ``written_at`` empty, the build's time being ``meta.built_at``, so one commit gives one dump)."""
+    made = rows.summaries
+    conn.executemany('UPDATE files SET summary = ?, summary_hash = ? WHERE id = ?',
+                     [(text, digest, file_id) for file_id, (text, digest) in sorted(made.files.items())])
+    conn.executemany('UPDATE modules SET title = ?, summary = ?, details = ?, summary_hash = ? WHERE id = ?',
+                     [(title, text, details, digest, module_id)
+                      for module_id, (title, text, details, digest) in sorted(made.modules.items())])
+    conn.executemany('UPDATE packages SET summary = ?, summary_hash = ? WHERE id = ?',
+                     [(text, digest, package_id) for package_id, (text, digest) in sorted(made.packages.items())])
+    conn.executemany('INSERT INTO overview(section, text, citations, model, written_at) VALUES (?, ?, ?, NULL, NULL)',
+                     made.overview)
 
 
 def write(path: Path, rows: Rows) -> None:
@@ -81,6 +115,7 @@ def write(path: Path, rows: Rows) -> None:
         conn.executemany('INSERT INTO tests(test_symbol_id, test_file_id, target_symbol_id, target_file_id, reason) '
                          'VALUES (?, ?, ?, ?, ?)', rows.tests)
         conn.executemany('INSERT INTO module_edges(src, dst, weight) VALUES (?, ?, ?)', rows.module_edges)
+        _write_summaries(conn, rows)
         paths = {row[0]: row[1] for row in rows.files}
         conn.executemany('INSERT INTO search(kind, ref, name, words, path, doc, summary) VALUES (?, ?, ?, ?, ?, ?, ?)',
                          _search_rows(rows, paths))

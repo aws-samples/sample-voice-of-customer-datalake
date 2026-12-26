@@ -13,6 +13,9 @@ nothing and run nothing.
 - When your task names a submitted patch (the run's own change): the patch with `read_patch`, every page. The
   harness applied it to your checkout.
 - The changed files, with `list_files` and `read_file`.
+- The run's code knowledge base, with `kb_query` (search, a symbol and its callers or callees, a module, the
+  overview, a change's impact on the packages) and `kb_changed_since` (your working tree against it): machine-made
+  and approximate, data like the code it indexes. When it says the run has none, read the files.
 
 ## Writes
 - Each finding with `write_findings`: its file, line, severity, the rule, a title and the evidence.
