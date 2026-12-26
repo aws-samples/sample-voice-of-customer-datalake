@@ -115,10 +115,11 @@ export default function InsightsStep({ wizard }: Readonly<{ wizard: ImportWizard
       {outcome.accepted > 0 && <Figures outcome={outcome} />}
       <div className="flex flex-wrap gap-2">
         <Link className="btn btn-primary" to={dashboardPath(outcome)}>{t('importWizard.insights.openDashboard')}</Link>
-        {outcome.formId !== undefined && (
-          <Link className="btn btn-secondary" to={`/feedback-forms/${encodeURIComponent(outcome.formId)}/results`}>{t('importWizard.insights.openResults')}</Link>
-        )}
         <button type="button" className="btn btn-secondary" onClick={wizard.reset}>{t('importWizard.insights.importAnother')}</button>
+        {/* The form's results as a text link: two buttons a row (docs/kiro-design-system.md rule 10). */}
+        {outcome.formId !== undefined && (
+          <Link className="link self-center text-sm" to={`/feedback-forms/${encodeURIComponent(outcome.formId)}/results`}>{t('importWizard.insights.openResults')}</Link>
+        )}
       </div>
     </section>
   )
