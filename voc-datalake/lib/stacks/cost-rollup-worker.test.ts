@@ -52,8 +52,10 @@ describe('the voc-cost-rollup job', () => {
   it('is told its two tables and the log groups it reads, and no secret', () => {
     const variables = worker().Environment.Variables;
     expect(Object.keys(variables).sort(byCodeUnit)).toStrictEqual(['AGGREGATES_TABLE', 'APP_VERSION', 'LOG_LEVEL',
-      'POWERTOOLS_SERVICE_NAME', 'SYSTEM_LOG_GROUP_PATTERN', 'WORKSPACES_TABLE']); // APP_VERSION: every reader of voc-aggregates (7.133.00, lib/utils/app-version-env.ts)
+      'POWERTOOLS_SERVICE_NAME', 'SYSTEM_EXTRA_LOG_GROUPS', 'SYSTEM_LOG_GROUP_PATTERN', 'WORKSPACES_TABLE']); // APP_VERSION: every reader of voc-aggregates (7.133.00, lib/utils/app-version-env.ts)
     expect(JSON.stringify(variables.SYSTEM_LOG_GROUP_PATTERN)).toContain('/aws/lambda/voc-*-');
+    // 8.00.00: the product-document extractor's CloudFormation-named group (the fixture's tables are TestDeps').
+    expect(variables.SYSTEM_EXTRA_LOG_GROUPS).toBe('product-doc-extractor=TestDeps-ProductDocExtractorLambdaLogs');
   });
 
   it('ticks at 02:15 UTC in scheduled mode', () => {
@@ -72,7 +74,8 @@ describe('the voc-cost-rollup job', () => {
     }));
     expect(search).toStrictEqual([
       { actions: ['logs:DescribeLogGroups'], condition: undefined, groups: ['*'] },
-      { actions: ['logs:StartQuery'], condition: undefined, groups: ['/aws/lambda/voc-*-', '/aws/lambda/voc-*-'] },
+      { actions: ['logs:StartQuery'], condition: undefined,
+        groups: ['/aws/lambda/voc-*-', '/aws/lambda/voc-*-', 'TestDeps-ProductDocExtractorLambdaLogs*'] },
       { actions: ['logs:GetQueryResults', 'logs:StopQuery'], condition: undefined, groups: ['*'] },
     ]);
     // The groups themselves and their streams (`…:*`), as System → Logs is granted them.

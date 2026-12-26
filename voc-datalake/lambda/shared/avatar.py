@@ -32,6 +32,7 @@ from shared.logging import logger, tracer
 from shared.prompts import format_prompt, get_avatar_prompt_config
 from shared.s3_versions import delete_every_version
 from shared.scoped_keys import scoped_object_key
+from shared.usage_meter import log_image_usage
 from shared.ws_repo import has_plain_segments
 
 if TYPE_CHECKING:
@@ -585,6 +586,8 @@ def _invoke_image_model(image_model: dict, avatar_prompt: str, persona_id: str) 
         modelId=model_id,
         body=json.dumps(request_body)
     )
+    # Counted to the workspace the call is made for (8.00.00, shared/usage_meter.py): an image answers no token count.
+    log_image_usage(model_id)
     result = json.loads(response['body'].read())
     return result if isinstance(result, dict) else {}
 

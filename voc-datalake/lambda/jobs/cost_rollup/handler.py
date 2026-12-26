@@ -8,9 +8,9 @@ Two ways in:
 - ``{"days": ["YYYY-MM-DD", ...]}``, a manual backfill (an async invoke by an operator): each day over, at most
   ``MAX_DAYS_BACK`` days back (the Lambda log groups keep 30 days).
 
-Each day is read with CloudWatch Logs Insights over the deployment's ``voc-*`` Lambda log groups, listed as the
-System logs search lists them (shared/system_log_sources.py ``discover``), less those created after the day's end
-(Insights refuses a query whose end is before a named group's creation, MalformedQueryException, which failed the
+Each day is read with CloudWatch Logs Insights over the deployment's ``voc-*`` Lambda log groups and the
+product-document extractor's (8.00.00, ``SYSTEM_EXTRA_LOG_GROUPS``), listed as the System logs search lists them
+(shared/system_log_sources.py ``discover``), less those created after the day's end (Insights refuses a query whose end is before a named group's creation, MalformedQueryException, which failed the
 whole day; such a group holds nothing of the day), ``GROUPS_PER_QUERY`` groups a query and
 ``QUERIES_AT_ONCE`` queries at a time, each ``filter @timestamp`` in the day to the millisecond, then ``filter
 message="bedrock_usage" and ispresent(model_id) and ispresent(operation) | stats …`` by workspace, model id and
@@ -27,7 +27,7 @@ was active, kept until its hard delete sweeps it, and kept for good when the del
 already (8.00.00: one GetItem of that row; until then a day rolled up again during a delete's fence was counted twice). Each model's cost comes from shared/model_prices.py (None while
 unpriced: its tokens are counted, the row is incomplete). The job calls no model.
 
-Env: ``AGGREGATES_TABLE``, ``WORKSPACES_TABLE``, ``SYSTEM_LOG_GROUP_PATTERN``.
+Env: ``AGGREGATES_TABLE``, ``WORKSPACES_TABLE``, ``SYSTEM_LOG_GROUP_PATTERN``, ``SYSTEM_EXTRA_LOG_GROUPS``.
 """
 from __future__ import annotations
 
@@ -163,12 +163,15 @@ def days_to_roll_up(event: Mapping[str, Any], today: date) -> list[date]:
 
 
 def lambda_log_groups(logs: Any) -> list[LogTarget]:
-    """The deployment's ``voc-*`` Lambda log groups (``SYSTEM_LOG_GROUP_PATTERN``), listed as the System logs search
-    lists them, each with its creation time; ConfigurationError when the pattern is not set."""
+    """The deployment's ``voc-*`` Lambda log groups (``SYSTEM_LOG_GROUP_PATTERN``) and (8.00.00) the app's own Lambdas'
+    whose group CloudFormation named (``SYSTEM_EXTRA_LOG_GROUPS``: the product-document extractor's, VocCoreStack's),
+    listed as the System logs search lists them, each with its creation time; ConfigurationError when the pattern is
+    not set."""
     pattern = LogGroupPattern.parse(os.environ.get(PATTERN_ENV, ''))
     if pattern is None:
         raise ConfigurationError('The cost rollup has no log group pattern')
-    return [target for target in discover(logs, LogSources(lambdas=pattern)) if target.source == SOURCE_LAMBDA]
+    sources = LogSources(lambdas=pattern, extras=LogSources.from_env().extras)
+    return [target for target in discover(logs, sources) if target.source == SOURCE_LAMBDA]
 
 
 def groups_of_day(groups: list[LogTarget], end_ms: int) -> list[str]:

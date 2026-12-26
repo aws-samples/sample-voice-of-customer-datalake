@@ -1,0 +1,126 @@
+"""(8.00.00) The calls shared/usage_meter.py meters beside Converse and InvokeModel's tokens, each counted to the
+workspace it is made for, so the daily cost rollup counts it there (docs/multi-workspace.md, "Cost per workspace"):
+
+- an image (``log_image_usage``): shared/avatar.py's avatar and shared/image_model_status.py's test;
+- a Comprehend or Translate call (``meter_service_client``): the characters it sent.
+
+None of them has a recorded price (shared/model_prices.py), so a day with one reads unpriced, never $0.
+"""
+from __future__ import annotations
+
+import io
+from collections.abc import Iterator
+from unittest.mock import MagicMock, patch
+
+import boto3
+import pytest
+from botocore.stub import Stubber
+
+from shared import usage_meter
+from shared.model_prices import estimated_usd
+from shared.usage_meter import attribute, log_image_usage, meter_service_client
+
+WS = 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8'
+IMAGE_MODEL = 'stability.sd3-5-large-v1:0'
+TEXT = 'A fictional review of the Harbor Lane store'
+NO_TOKENS = {'output_tokens': 0, 'cache_read_tokens': 0, 'cache_write_tokens': 0}
+
+
+@pytest.fixture
+def log() -> Iterator[MagicMock]:
+    with patch.object(usage_meter, 'logger') as logger:
+        yield logger
+
+
+def _lines(log: MagicMock) -> list[dict]:
+    return [call.kwargs['extra'] for call in log.info.call_args_list if call.args == (usage_meter.USAGE_LINE,)]
+
+
+def test_an_image_is_one_call_of_its_model_with_no_token_counted_to_its_workspace(log):
+    attribute(WS)
+    log_image_usage(IMAGE_MODEL)
+    assert _lines(log) == [{'workspace_id': WS, 'model_id': IMAGE_MODEL, 'operation': 'InvokeModel',
+                            'service_tier': 'default', 'input_tokens': 0, **NO_TOKENS}]
+    assert tuple(_lines(log)[0]) == usage_meter.USAGE_FIELDS
+
+
+def _comprehend():
+    return meter_service_client(boto3.client('comprehend', region_name='us-east-1'))
+
+
+def test_a_comprehend_call_counts_the_characters_it_sent(log):
+    attribute(WS)
+    client = _comprehend()
+    with Stubber(client) as stub:
+        stub.add_response('detect_sentiment', {'Sentiment': 'POSITIVE'})
+        client.detect_sentiment(Text=TEXT, LanguageCode='en')
+    assert _lines(log) == [{'workspace_id': WS, 'model_id': 'aws.comprehend', 'operation': 'DetectSentiment',
+                            'service_tier': 'default', 'input_tokens': len(TEXT), **NO_TOKENS}]
+
+
+def test_a_batch_counts_every_text(log):
+    client = _comprehend()
+    with Stubber(client) as stub:
+        stub.add_response('batch_detect_sentiment', {'ResultList': [], 'ErrorList': []})
+        client.batch_detect_sentiment(TextList=[TEXT, 'two'], LanguageCode='en')
+    [line] = _lines(log)
+    assert (line['operation'], line['input_tokens']) == ('BatchDetectSentiment', len(TEXT) + 3)
+
+
+def test_a_translate_call_counts_the_characters_it_sent(log):
+    attribute(None)
+    client = meter_service_client(boto3.client('translate', region_name='us-east-1'))
+    with Stubber(client) as stub:
+        stub.add_response('translate_text',
+                          {'TranslatedText': 'x', 'SourceLanguageCode': 'es', 'TargetLanguageCode': 'en'})
+        client.translate_text(Text=TEXT, SourceLanguageCode='auto', TargetLanguageCode='en')
+    [line] = _lines(log)
+    assert (line['workspace_id'], line['model_id'], line['input_tokens']) == ('DEPLOYMENT', 'aws.translate', len(TEXT))
+
+
+def test_a_failed_call_is_not_counted(log):
+    client = _comprehend()
+    with Stubber(client) as stub:
+        stub.add_client_error('detect_sentiment', 'ThrottlingException')
+        with pytest.raises(client.exceptions.ClientError):
+            client.detect_sentiment(Text=TEXT, LanguageCode='en')
+    assert _lines(log) == []
+
+
+def test_metering_a_client_twice_counts_once_and_another_service_is_left_alone(log):
+    client = meter_service_client(_comprehend())
+    with Stubber(client) as stub:
+        stub.add_response('detect_dominant_language', {'Languages': []})
+        client.detect_dominant_language(Text=TEXT)
+    assert len(_lines(log)) == 1
+    other = boto3.client('sqs', region_name='us-east-1')
+    assert meter_service_client(other) is other
+
+
+def test_none_of_them_has_a_recorded_price():
+    counts = {'input_tokens': 1000}
+    assert [estimated_usd(model, 'default', counts) for model in ('aws.comprehend', 'aws.translate', IMAGE_MODEL)] == [
+        None, None, None]
+
+
+def test_the_avatar_s_image_is_counted_once_bedrock_answered():
+    from shared import avatar
+
+    runtime = MagicMock()
+    runtime.invoke_model.return_value = {'body': io.BytesIO(b'{"images": ["x"]}')}
+    model = {'model_id': IMAGE_MODEL, 'region': 'us-west-2', 'aspect_ratio': '1:1', 'output_format': 'png'}
+    with patch.object(avatar, 'get_image_model_client', return_value=runtime), \
+            patch.object(avatar, 'log_image_usage') as counted:
+        avatar._invoke_image_model(model, 'a prompt', 'persona-1')
+    counted.assert_called_once_with(IMAGE_MODEL)
+
+
+def test_the_image_model_test_s_image_is_counted_too():
+    from shared import image_model_status
+
+    runtime = MagicMock()
+    runtime.invoke_model.return_value = {'body': io.BytesIO(b'{"images": ["x"]}')}
+    with patch.object(image_model_status, '_client', return_value=runtime), \
+            patch.object(image_model_status, 'log_image_usage') as counted:
+        assert image_model_status._invoke_probe(IMAGE_MODEL, 'us-west-2', 'png') == ('available', None)
+    counted.assert_called_once_with(IMAGE_MODEL)

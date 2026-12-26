@@ -495,9 +495,15 @@ shows an estimate from list prices, never a bill. No `-c` flag.
   `price_as_of` and per entity `days` and `total`; a dollar figure is a decimal string, `null` while unpriced. Each read
   logs `platform_costs_read`. The console page is Administration → Workspaces → Costs (`/admin/workspaces/costs`,
   `PlatformCostsSection.tsx`, mock `frontend/mock-costs.js`); a row reads "Incomplete" or "Unpriced", never $0.
-- **Not counted:** image calls (`shared/avatar.py`, `shared/image_model_status.py`: a workspace's avatar calls count to
-  no workspace, and the image quota is the account's); the product-document extractor's line (its log group is
-  VocCoreStack's). Ingested reviews, browser sessions, Comprehend and Translate are not metered.
+- **Counted since 8.00.00:** each image (`shared/avatar.py`'s avatars, `shared/image_model_status.py`'s test: one call
+  of the image model, no token), the product-document extractor's calls (its log group, which CloudFormation names
+  after VocCoreStack, is read too: `SYSTEM_EXTRA_LOG_GROUPS`), and each Comprehend and Translate call (model id
+  `aws.comprehend` / `aws.translate`, the API as its operation, the characters sent as its `input_tokens`:
+  `shared/usage_meter.py` `meter_service_client`), each to the workspace it is made for. None of them has a recorded
+  price yet (an image is priced per image, the two services per character), so a day with one reads "Unpriced" or
+  "Incomplete", never $0, until the figures are read from the AWS Price List API and recorded in
+  `shared/model_prices.py`. Opus 5, Opus 4.8, Sonnet 5, Sonnet 4.6 and Haiku 4.5 have no recorded price either.
+- **Not counted:** ingested reviews and browser sessions are not metered.
 - **A workspace no longer active** (a delete's 21-minute fence, a cancelled delete) whose own row of a day is still
   there is counted in that row, never again in `deleted_workspaces` (8.00.00: one GetItem of the row; before, a day
   rolled up again during the fence was counted twice). Its days with no row of their own count to `deleted_workspaces`.
