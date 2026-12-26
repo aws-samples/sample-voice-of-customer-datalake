@@ -15,7 +15,7 @@ from __future__ import annotations
 from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 
-from engineering.knowledge.mapper import line_count, map_shard, prepare
+from engineering.knowledge.mapper import MAP_MODEL, line_count, map_shard, prepare
 from engineering.knowledge.notes import CitationRules, Note, parse_notes
 from engineering.knowledge.refresh import publish_refresh
 from engineering.knowledge.shards import Budget, Entry, file_shards, history_shards, pending, pull_request_shards
@@ -127,9 +127,10 @@ def citation_check(sources: Sources, package: str = ROOT, packages: Collection[s
 def understand_package(*, place: RunPlace, connection: str, package: Package, packages: Sequence[Package],
                        sources: Sources, budget: Budget, model: ModelClient, rules: CitationRules,
                        workspace: WorkspaceStore, store: PackStore, mapped: Mapping[str, str], max_shards: int,
-                       author: Actor) -> Refreshed:
+                       author: Actor, model_id: str = MAP_MODEL) -> Refreshed:
     """``rules``: the connection's host and repository address; the paths, commits and comments a citation may name
-    come from ``sources`` (the package) and, at the map step, from what each shard read."""
+    come from ``sources`` (the package) and, at the map step, from what each shard read. ``model_id``: the mapper
+    agent's own model, as its launch resolved it (8.00.00; ``mapper.MAP_MODEL``, its card's, by default)."""
     # A note names the shard's own package: one about another package is dropped (counted as ``package``).
     own = {package.path}
     package_rules = replace(rules, paths=frozenset(e.ref for e in sources.files),
@@ -142,7 +143,7 @@ def understand_package(*, place: RunPlace, connection: str, package: Package, pa
     dropped: dict[str, int] = {}
     removed = 0
     for shard in todo[:max(0, max_shards)]:
-        batch = map_shard(model, shard, prepare(shard, sources.read, package_rules), own)
+        batch = map_shard(model, shard, prepare(shard, sources.read, package_rules), own, model_id=model_id)
         key = agent_shard_key(place.ws, place.run_id, place.agent, place.sha, package.path, place.attempt,
                               f'{shard.id}.jsonl')
         # A retried attempt finds its own object already there: it stands, and is what the reduce reads.

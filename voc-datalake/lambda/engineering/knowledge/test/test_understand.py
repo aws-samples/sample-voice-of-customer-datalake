@@ -215,3 +215,16 @@ def test_a_mapped_shard_whose_notes_are_gone_stops_the_publish_and_is_named(worl
     second = run(world, RecordedModel({}), gone, max_shards=10)
     assert (second.version, second.remaining, second.unreadable) == (None, 1, (history,))
     assert [v.version for v in world.store.versions('default', CONN, 'packages/web')] == [1]
+
+
+def test_every_shard_is_mapped_on_the_model_the_refresh_names(world: World) -> None:
+    """8.00.00: the mapper agent's own model (its launch's) reaches each map call; the card's by default."""
+    sources = Sources(files=[Entry(p, len(TEXTS[p])) for p in LAYOUT.files[WEB.path]],
+                      commits_newest_first=[Entry(SHA_B, 30)], pull_requests=[], read=TEXTS.get)
+    model = RecordedModel({'mapper:files': [''] * 10, 'mapper:history': ['']})
+    understand_package(
+        place=RunPlace('default', RUN, 'mapper-0', SHA_B, 1), connection=CONN, package=WEB, packages=LAYOUT.packages,
+        sources=sources, budget=Budget(), model=model, rules=rules(), workspace=world.workspace, store=world.store,
+        mapped={}, max_shards=10, author=AGENT, model_id='global.anthropic.claude-sonnet-5-5')
+    assert model.requests
+    assert {request.model_id for request in model.requests} == {'global.anthropic.claude-sonnet-5-5'}

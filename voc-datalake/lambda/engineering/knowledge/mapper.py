@@ -20,12 +20,15 @@ from engineering.knowledge.notes import KINDS, SCHEMA, CitationRules, NoteBatch,
 from engineering.knowledge.shards import Shard, ShardItem
 from engineering.quality_gate.models import ModelClient, ModelRequest
 from engineering.quality_gate.text import clip, data_block, nonce
+from engineering.runtime.harness.skills import SKILLS
 from engineering.runtime.outputs import lines_of
-from shared.model_config import SURFACE_DEFAULTS
 
-#: Mapping is many small calls: the cheap high-volume model (the engineering agents' own mapper surface is planned;
-#: until it lands the mapper takes the enrichment surface's default, the same model).
-MAP_MODEL = SURFACE_DEFAULTS['enrichment']
+#: The model a shard is mapped on by default: the ``mapper`` role's card's (``model.id``, the cheap high-volume Haiku:
+#: mapping is many small calls). The map step runs as the mapper agent, so it takes that agent's model (8.00.00): the
+#: one its launch resolved (the run's choice, else the role's choice in the workspace's Registry, Engineering agents
+#: → Registry → Model, ``engineering/model_choices.py``; else this), passed as ``map_shard``'s ``model_id``. No
+#: Settings → AI models surface sets it: a second setting for one role's model would let the two disagree.
+MAP_MODEL = SKILLS['mapper'].model
 MAX_SHARD_TEXT = 256 * 1024
 MAX_ANSWER_TOKENS = 4096
 SYSTEM = f"""You map one shard of a software repository into notes about how its team works.
@@ -95,12 +98,14 @@ def prepare(shard: Shard, read: Callable[[str], str | None], rules: CitationRule
     return Prepared(clip('\n\n'.join(parts), MAX_SHARD_TEXT), narrowed)
 
 
-def map_shard(model: ModelClient, shard: Shard, prepared: Prepared, packages: Collection[str]) -> NoteBatch:
-    """The notes of one shard: one model call, its answer parsed and checked against what the shard read."""
+def map_shard(model: ModelClient, shard: Shard, prepared: Prepared, packages: Collection[str], *,
+              model_id: str = MAP_MODEL) -> NoteBatch:
+    """The notes of one shard: one model call on ``model_id`` (the mapper agent's model, ``MAP_MODEL`` by default),
+    its answer parsed and checked against what the shard read."""
     fence = nonce()
     prompt = (f'Package: {shard.package}\nShard: {shard.id} ({shard.kind.replace("_", " ")})\n\n'
               f'{data_block("shard", prepared.text, fence)}')
-    answer = model.complete(ModelRequest(agent=f'mapper:{shard.kind}', model_id=MAP_MODEL, system=SYSTEM,
+    answer = model.complete(ModelRequest(agent=f'mapper:{shard.kind}', model_id=model_id, system=SYSTEM,
                                          prompt=prompt, max_tokens=MAX_ANSWER_TOKENS))
     # (the shard's notes are its package's own: one labelled the root `.` is attributed to it, 7.216.00)
     return parse_notes(answer, shard.package, prepared.rules, packages, root_is_own=True)
