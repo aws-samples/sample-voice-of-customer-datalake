@@ -642,7 +642,8 @@
         "person": "Die Person"
       },
       "limit": "Höchstens gelesene Erinnerungen"
-    }
+    },
+    "moreActions": "Weitere Workflow-Aktionen"
   },
   "paletteGroups": {
     "flow": "Ablauf",

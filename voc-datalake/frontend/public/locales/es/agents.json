@@ -659,7 +659,8 @@
         "person": "La persona"
       },
       "limit": "Máximo de recuerdos leídos"
-    }
+    },
+    "moreActions": "Más acciones del flujo de trabajo"
   },
   "paletteGroups": {
     "flow": "Flujo",

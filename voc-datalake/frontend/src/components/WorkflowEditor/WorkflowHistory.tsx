@@ -1,6 +1,6 @@
 /**
- * @fileoverview The editor's revision History: a "History" button opening a
- * dialog that lists the workflow's saved revisions (newest first, from
+ * @fileoverview The editor's revision History: a dialog (opened from the editor's
+ * More menu, docs/kiro-design-system.md rule 10) that lists the workflow's saved revisions (newest first, from
  * `GET /workflows/{id}`) and shows one of them (`GET /workflows/{id}/revisions/{n}`):
  * its name, step and arrow counts, and what restoring it would change compared
  * with the current revision (the shared workflow diff).
@@ -12,12 +12,12 @@
  *
  * @module components/WorkflowEditor/WorkflowHistory
  */
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { History, RotateCcw } from 'lucide-react'
+import { RotateCcw } from 'lucide-react'
 import clsx from 'clsx'
-import DialogTrigger from '../ModalShell/DialogTrigger'
+import ModalShell from '../ModalShell/ModalShell'
 import { WorkflowDiffView } from './WorkflowDiffView'
 import { diffDefinitions } from './diff'
 import { workflowsApi, workflowsKeys } from '../../api/workflowsApi'
@@ -135,13 +135,12 @@ function HistoryBody({ headingId, close, history }: Readonly<{ headingId: string
   )
 }
 
-export function WorkflowHistory(props: WorkflowHistoryProps) {
-  const { t } = useTranslation('agents')
+/** The History dialog, named by its heading; focus goes back where it was (the More menu's button) on close. */
+export function WorkflowHistory({ open, onClose, ...history }: WorkflowHistoryProps & Readonly<{ open: boolean; onClose: () => void }>) {
+  const headingId = useId()
   return (
-    <DialogTrigger triggerClassName="btn btn-ghost btn-sm"
-      trigger={<><History size={14} aria-hidden="true" /> {t('editor.history.open')}</>}
-      panelClassName="max-w-3xl max-h-[90vh]">
-      {({ headingId, close }) => <HistoryBody headingId={headingId} close={close} history={props} />}
-    </DialogTrigger>
+    <ModalShell isOpen={open} onClose={onClose} ariaLabelledBy={headingId} panelClassName="max-w-3xl max-h-[90vh]">
+      <HistoryBody headingId={headingId} close={onClose} history={history} />
+    </ModalShell>
   )
 }

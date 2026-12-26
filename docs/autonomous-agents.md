@@ -770,8 +770,9 @@ Renaming: `POST /workflows/{id}/rename` `{name}` (admin, 1–120 characters) sav
 definition with only the name changed. The graph is not re-validated, so a workflow saved before a newer rule can still
 be renamed. 409 for `wf_default` and when someone saved meanwhile, 404 when archived; the same name is a no-op.
 
-History: the editor's **History** button (every page that shows the editor: the workflow page and an agent's
-Workflow tab) opens a dialog listing the saved revisions newest first — revision number, who saved it, when, and a
+History: **History** in the editor's **More** menu (every page that shows the editor: the workflow page and an
+agent's Workflow tab; the toolbar holds Save and that menu, with Save as, Import, Reset to template, Clear canvas,
+Export and History, design system rule 10) opens a dialog listing the saved revisions newest first — revision number, who saved it, when, and a
 "Current" badge — from the `revisions` that `GET /workflows/{id}` already returns (the latest 50). Selecting one
 loads `GET /workflows/{id}/revisions/{revision}` → `{workflow_id, revision, name, definition, saved_at,
 saved_by_username}` (never `saved_by`, the saver's sub) and shows its step and arrow counts and what restoring it

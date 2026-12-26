@@ -38,6 +38,7 @@ const SECOND_DESCRIPTION = `${RUN_PREFIX}history second revision`
 
 /** agents.json `editor.*` strings. */
 const TEXT = {
+  more: 'More workflow actions',
   history: 'History',
   dialog: 'Revision history',
   list: 'Revisions',
@@ -67,10 +68,14 @@ async function openWorkflowPage(page: Page, id: string): Promise<void> {
   await expect(page.locator('.react-flow__pane')).toBeVisible()
 }
 
-/** History → the "Revision history" dialog, with the current revision's GET answered. */
+/**
+ * More → History (the editor's More menu, design system rule 10) → the "Revision history" dialog, with the current
+ * revision's GET answered.
+ */
 async function openHistory(page: Page, id: string, current: number): Promise<{ dialog: Locator; status: number }> {
   const fetched = page.waitForResponse((r) => isApi(r, 'GET', new RegExp(`/workflows/${escapeRegExp(id)}/revisions/${current}$`)))
-  await page.getByRole('button', { name: TEXT.history, exact: true }).click()
+  await page.getByRole('button', { name: TEXT.more, exact: true }).click()
+  await page.getByRole('menuitem', { name: TEXT.history, exact: true }).click()
   const dialog = dialogNamed(page, TEXT.dialog)
   await expect(dialog).toBeVisible()
   return { dialog, status: (await fetched).status() }

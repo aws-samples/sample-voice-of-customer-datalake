@@ -642,7 +642,8 @@
         "person": "The person"
       },
       "limit": "Most memories read"
-    }
+    },
+    "moreActions": "More workflow actions"
   },
   "workflowPage": {
     "title": "Workflow",

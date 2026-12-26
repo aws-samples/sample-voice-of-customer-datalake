@@ -1,7 +1,8 @@
 /**
  * @fileoverview The free-form workflow editor: palette · canvas · inspector, with a toolbar for Save (new revision,
- * 409-aware), Save as, Import / Export JSON, Reset to template and History (saved revisions; an admin restores one
- * into the draft), and inline validation (client-side mirror of the server's rules, then the server's own
+ * 409-aware) and one More menu (two buttons, docs/kiro-design-system.md rule 10) holding Save as, Import / Export JSON,
+ * Reset to template, Clear canvas and History (saved revisions; an admin restores one into the draft), and inline
+ * validation (client-side mirror of the server's rules, then the server's own
  * `POST /workflows/validate`).
  *
  * (7.52.00 C2) The canvas is the one flow canvas (FlowCanvas.tsx) in `build` mode for an administrator and `view`
@@ -19,7 +20,7 @@
  * @module components/WorkflowEditor/WorkflowEditor
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { AlertTriangle, Download } from 'lucide-react'
+import { AlertTriangle } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { workflowIssueText } from './workflowIssueText'
 import ConfirmModal from '../ConfirmModal/ConfirmModal'
@@ -34,7 +35,7 @@ import { WorkflowHistory } from './WorkflowHistory'
 import { addBlock, addBlockAfter, clearDefinition, STEP_HEIGHT } from './model'
 import { EMPTY_SELECTION, sameSelection, selectStep, viewOf } from './selection'
 import { groupIssues, useWorkflowEditor } from './useWorkflowEditor'
-import { EditActions, EditorTitle, SharedFlowBanner, SharedFlowConfirm, StatusLine } from './EditorParts'
+import { EditorActions, EditorTitle, SharedFlowBanner, SharedFlowConfirm, StatusLine } from './EditorParts'
 import { savesAsNew, usePaletteSources, useWideScreen } from './editorHooks'
 import { API_WORKFLOW_LIMITS } from '../../api/workflowsApi'
 import type { CanvasSelection } from './selection'
@@ -123,14 +124,14 @@ function saveState(editor: Editor, canEdit: boolean, draft: WorkflowDefinition):
   return { saving, canSave: canEdit && !editor.builtin && editor.dirty && !saving && (!editor.unsaved || savesAsNew(draft)) }
 }
 
-/** The saved revisions, for a stored workflow (an unsaved copy has none). */
-function StoredHistory({ editor, workflow, onRestore }: Readonly<{
-  editor: Editor; workflow: WorkflowView; onRestore?: (restored: RestoredRevision) => void
+/** The saved revisions' dialog, for a stored workflow (an unsaved copy has none); opened from the More menu. */
+function StoredHistory({ editor, workflow, open, onClose, onRestore }: Readonly<{
+  editor: Editor; workflow: WorkflowView; open: boolean; onClose: () => void; onRestore?: (restored: RestoredRevision) => void
 }>) {
   if (editor.unsaved) return null
   return (
     <WorkflowHistory workflowId={workflow.workflow_id} revisions={editor.revisions} currentRevision={workflow.revision}
-      currentDefinition={workflow.definition} onRestore={onRestore} />
+      currentDefinition={workflow.definition} onRestore={onRestore} open={open} onClose={onClose} />
   )
 }
 
@@ -224,6 +225,7 @@ function EditorBody({ editor, draft, workflow, canEdit, onSavedAs, notice, outco
   const [confirmReset, setConfirmReset] = useState(false)
   const [confirmClear, setConfirmClear] = useState(false)
   const [pendingRestore, setPendingRestore] = useState<RestoredRevision | null>(null)
+  const [historyOpen, setHistoryOpen] = useState(false)
   const fileInput = useRef<HTMLInputElement>(null)
   const wide = useWideScreen()
   const readOnly = !canEdit
@@ -297,16 +299,13 @@ function EditorBody({ editor, draft, workflow, canEdit, onSavedAs, notice, outco
       <div className="flex flex-wrap items-center gap-2">
         <EditorTitle name={draft.name} builtin={editor.builtin} dirty={editor.dirty} />
         <StatusLine outcome={outcome} dirty={editor.dirty} issueCount={editor.issues.length} notice={notice} />
-        {canEdit && (
-          <EditActions draft={draft} unsaved={editor.unsaved} canSave={canSave} saving={saving}
-            onSave={shared.onSave}
-            onSaveAs={() => setSaveAsOpen(true)} onImport={() => fileInput.current?.click()}
-            onReset={() => setConfirmReset(true)} onClear={() => setConfirmClear(true)} />
-        )}
-        <button type="button" className="btn btn-ghost btn-sm" onClick={() => void onExport()}>
-          <Download size={14} aria-hidden="true" /> {t('editor.export')}
-        </button>
-        <StoredHistory editor={editor} workflow={workflow} onRestore={canEdit ? requestRestore : undefined} />
+        <EditorActions draft={draft} canEdit={canEdit} unsaved={editor.unsaved} canSave={canSave} saving={saving} on={{
+          onSave: shared.onSave, onSaveAs: () => setSaveAsOpen(true), onImport: () => fileInput.current?.click(),
+          onReset: () => setConfirmReset(true), onClear: () => setConfirmClear(true), onExport: () => void onExport(),
+          ...(editor.unsaved ? {} : { onHistory: () => setHistoryOpen(true) }),
+        }} />
+        <StoredHistory editor={editor} workflow={workflow} open={historyOpen} onClose={() => setHistoryOpen(false)}
+          onRestore={canEdit ? requestRestore : undefined} />
         <input ref={fileInput} type="file" accept="application/json,.json" className="sr-only" tabIndex={-1} aria-hidden="true"
           onChange={(e) => { void onImportFile(e.target.files?.[0]); e.target.value = '' }} />
       </div>

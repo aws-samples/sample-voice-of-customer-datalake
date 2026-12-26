@@ -699,7 +699,8 @@
         "person": "Osoby"
       },
       "limit": "Najwięcej odczytanych wspomnień"
-    }
+    },
+    "moreActions": "Więcej akcji przepływu pracy"
   },
   "workflowPage": {
     "title": "Przepływ pracy",

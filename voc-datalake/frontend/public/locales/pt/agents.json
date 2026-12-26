@@ -659,7 +659,8 @@
         "person": "A pessoa"
       },
       "limit": "Máximo de memórias lidas"
-    }
+    },
+    "moreActions": "Mais ações do fluxo de trabalho"
   },
   "paletteGroups": {
     "flow": "Fluxo",

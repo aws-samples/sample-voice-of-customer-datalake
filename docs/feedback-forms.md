@@ -626,7 +626,8 @@ theme beside the preview ([Theming](#theming)); while you edit the dark palette 
 Dark"). On a phone, Preview opens the preview window in a new tab. The address
 `/feedback-forms/{id}/preview` redirects to the builder's Questions tab.
 
-**Room for the editor.** From lg, **Hide preview** in the preview's toolbar gives the editor its width, and **Show
+**Room for the editor.** From lg, **Hide preview** (the last item of the preview toolbar's **View** menu, after the
+window sizes; the toolbar holds Restart and Start here at its start, Style and View at its end) gives the editor its width, and **Show
 preview** over the editor brings it back; the choice is remembered in this browser (`localStorage`). While the
 preview window is open the in-pane preview collapses on its own ("The preview is open in its window.") and comes
 back when the window closes: the window says `alive` every 1.5 s and `closed` when it goes, and 5 s of silence (a
@@ -635,7 +636,8 @@ until the next window opens.
 
 ### The preview window
 
-The builder's **Open in window** opens `frontend/form-preview.html`, the build's second HTML page: the same widget
+The builder's **Open in window** (its **View** menu's sizes in the Questions tab, the template picker's own
+"Open in window" menu) opens `frontend/form-preview.html`, the build's second HTML page: the same widget
 file in preview mode, a small toolbar of its own (size presets Phone 390 × 844, Rotate, Tablet 768 × 1024, Desktop
 1280 × 800 and "Embedded, 480 px tall"; Restart; Language) and no app CSS, so the window is a real viewport (the
 widget's width rules, the pointer and the sticky Next bar behave as on the device). The builder sends the draft as

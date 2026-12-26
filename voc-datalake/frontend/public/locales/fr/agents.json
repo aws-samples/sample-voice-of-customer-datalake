@@ -659,7 +659,8 @@
         "person": "La personne"
       },
       "limit": "Souvenirs lus au plus"
-    }
+    },
+    "moreActions": "Plus d’actions sur le workflow"
   },
   "paletteGroups": {
     "flow": "Flux",

@@ -642,7 +642,8 @@
         "person": "个人"
       },
       "limit": "读取记忆上限"
-    }
+    },
+    "moreActions": "更多工作流操作"
   },
   "paletteGroups": {
     "flow": "流程",

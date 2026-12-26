@@ -1,15 +1,18 @@
 /**
  * @fileoverview The workflow editor's toolbar and banners (split from WorkflowEditor.tsx in 7.52.00 C2): the status
- * line, the title, the editing actions; (7.52.00) the SHARED-FLOW banner, "Used by" the automations other than this
+ * line, the title, the actions (Save and one More menu, design system rule 10); (7.52.00) the SHARED-FLOW banner, "Used by" the automations other than this
  * page's that run the flow, whose save changes each of them from its next run, and its confirmation; what the
  * palette is built from (the Registry, the gates, the library and who calls this flow); and whether the screen is
  * wide enough to dock the inspector (from `lg`; below it the inspector is a side sheet).
  *
  * @module components/WorkflowEditor/EditorParts
  */
-import { AlertTriangle, CheckCircle2, Copy, Eraser, Loader2, RotateCcw, Save, Upload, Users } from 'lucide-react'
+import { AlertTriangle, CheckCircle2, ChevronDown, Copy, Download, Eraser, History, Loader2, RotateCcw, Save, Upload, Users } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
+import type { TFunction } from 'i18next'
 import ConfirmModal from '../ConfirmModal/ConfirmModal'
+import { RowActionsMenu } from '../RowActionsMenu/RowActionsMenu'
+import type { RowMenuEntry } from '../RowActionsMenu/rowMenuEntries'
 import Notice from '../Notice/Notice'
 import { TruncatedText } from '../Tooltip/TruncatedText'
 import { isEngineeringFlow } from '../../api/workflowsApi'
@@ -62,41 +65,59 @@ export function EditorTitle({ name, builtin, dirty }: Readonly<{ name: string; b
   )
 }
 
+/** What the toolbar's actions do; `onHistory` absent for an unsaved copy (it has no saved revisions). */
+interface EditorActionHandlers {
+  readonly onSave: () => void
+  readonly onSaveAs: () => void
+  readonly onImport: () => void
+  readonly onReset: () => void
+  readonly onClear: () => void
+  readonly onExport: () => void
+  readonly onHistory?: () => void
+}
+
+/** The More menu's items: the edits (an editor's), then Export and History (everyone's). */
+function moreEntries(draft: WorkflowDefinition, canEdit: boolean, unsaved: boolean, on: EditorActionHandlers,
+  t: TFunction<'agents'>): RowMenuEntry[] {
+  // Save as needs a stored workflow; Reset loads the built-in template, an agents workflow: never offered on an
+  // engineering flow (it keeps its kind), nor on an unsaved copy.
+  const canSaveAs = !unsaved && savesAsNew(draft)
+  const canReset = !unsaved && !isEngineeringFlow(draft)
+  const empty = draft.nodes.length === 0
+  const edits: RowMenuEntry[] = canEdit ? [
+    ...(canSaveAs ? [{ kind: 'action' as const, id: 'save-as', label: t('editor.saveAs'), icon: Copy, onSelect: on.onSaveAs }] : []),
+    { kind: 'action', id: 'import', label: t('editor.import'), icon: Upload, onSelect: on.onImport },
+    ...(canReset ? [{ kind: 'action' as const, id: 'reset', label: t('editor.reset'), icon: RotateCcw, onSelect: on.onReset }] : []),
+    { kind: 'action', id: 'clear', label: t('editor.clear'), icon: Eraser, onSelect: on.onClear, ...(empty ? { reason: t('editor.emptyCanvas') } : {}) },
+    { kind: 'separator', id: 'edits' },
+  ] : []
+  return [
+    ...edits,
+    { kind: 'action', id: 'export', label: t('editor.export'), icon: Download, onSelect: on.onExport },
+    ...(on.onHistory === undefined ? [] : [{ kind: 'action' as const, id: 'history', label: t('editor.history.open'), icon: History, onSelect: on.onHistory }]),
+  ]
+}
+
 /**
- * The editing half of the toolbar: Save, Save as, Import, Reset, Clear (an unsaved copy: Save, Import, Clear; an
- * engineering flow: no Reset).
+ * The toolbar's actions: Save (an editor's) and one More menu holding Save as, Import, Reset, Clear, Export and
+ * History, so the toolbar holds two buttons (docs/kiro-design-system.md rule 10). An unsaved copy: no Save as, Reset or
+ * History; an engineering flow: no Reset; a viewer: Export and History only.
  */
-export function EditActions({ draft, unsaved, canSave, saving, onSave, onSaveAs, onImport, onReset, onClear }: Readonly<{
-  draft: WorkflowDefinition; unsaved: boolean; canSave: boolean; saving: boolean
-  onSave: () => void; onSaveAs: () => void; onImport: () => void; onReset: () => void; onClear: () => void
+export function EditorActions({ draft, canEdit, unsaved, canSave, saving, on }: Readonly<{
+  draft: WorkflowDefinition; canEdit: boolean; unsaved: boolean; canSave: boolean; saving: boolean; on: EditorActionHandlers
 }>) {
   const { t } = useTranslation('agents')
-  const canSaveAs = !unsaved && savesAsNew(draft)
-  // Reset loads the built-in template, an agents workflow: never offered on an engineering flow (it keeps its kind),
-  // nor on an unsaved copy.
-  const canReset = !unsaved && !isEngineeringFlow(draft)
   return (
     <>
-      <button type="button" className="btn btn-primary btn-sm" disabled={!canSave} onClick={onSave}>
-        {saving ? <Loader2 size={14} className="animate-spin" aria-hidden="true" /> : <Save size={14} aria-hidden="true" />}
-        {t('editor.save')}
-      </button>
-      {canSaveAs && (
-        <button type="button" className="btn btn-secondary btn-sm" onClick={onSaveAs}>
-          <Copy size={14} aria-hidden="true" /> {t('editor.saveAs')}
+      {canEdit && (
+        <button type="button" className="btn btn-primary btn-sm" disabled={!canSave} onClick={on.onSave}>
+          {saving ? <Loader2 size={14} className="animate-spin" aria-hidden="true" /> : <Save size={14} aria-hidden="true" />}
+          {t('editor.save')}
         </button>
       )}
-      <button type="button" className="btn btn-ghost btn-sm" onClick={onImport}>
-        <Upload size={14} aria-hidden="true" /> {t('editor.import')}
-      </button>
-      {canReset && (
-        <button type="button" className="btn btn-ghost btn-sm" onClick={onReset}>
-          <RotateCcw size={14} aria-hidden="true" /> {t('editor.reset')}
-        </button>
-      )}
-      <button type="button" className="btn btn-ghost btn-sm" disabled={draft.nodes.length === 0} onClick={onClear}>
-        <Eraser size={14} aria-hidden="true" /> {t('editor.clear')}
-      </button>
+      <RowActionsMenu label={t('editor.moreActions')} className="btn btn-secondary btn-sm"
+        face={<>{t('common:actions.moreFace')}<ChevronDown size={14} aria-hidden="true" /></>}
+        entries={moreEntries(draft, canEdit, unsaved, on, t)} />
     </>
   )
 }

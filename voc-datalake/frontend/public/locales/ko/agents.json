@@ -642,7 +642,8 @@
         "person": "개인"
       },
       "limit": "읽을 메모리 최대 수"
-    }
+    },
+    "moreActions": "워크플로 작업 더 보기"
   },
   "paletteGroups": {
     "flow": "흐름",

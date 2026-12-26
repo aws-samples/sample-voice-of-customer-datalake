@@ -642,7 +642,8 @@
         "person": "個人"
       },
       "limit": "読み取るメモリの上限"
-    }
+    },
+    "moreActions": "ワークフローのその他の操作"
   },
   "paletteGroups": {
     "flow": "フロー",
