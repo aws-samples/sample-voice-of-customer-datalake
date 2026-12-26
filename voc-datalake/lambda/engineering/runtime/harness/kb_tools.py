@@ -182,11 +182,11 @@ def build_at_opening(context: Built) -> str:
                            f'kept ({counts.get("files", 0)} files, {counts.get("symbols", 0)} symbols)')
         finally:
             shutil.rmtree(scratch, ignore_errors=True)
-    except Exception as error:   # (the step is advisory: any failure leaves the run without a KB, said)
+    except Exception as error:  # noqa: BLE001 - the step is advisory: any failure leaves the run without a KB, said
         outcome = f'{STEP}: no code knowledge base ({type(error).__name__}: {str(error)[:160]})'
     try:
         context.progress(outcome)
-    except Exception:   # (the board's own failure: the next report says where the run is)
+    except Exception:  # noqa: BLE001 - the board's own failure: the next report says where the run is
         context.status.at(outcome)
     return outcome
 
