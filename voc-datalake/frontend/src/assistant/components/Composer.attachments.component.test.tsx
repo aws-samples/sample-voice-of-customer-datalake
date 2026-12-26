@@ -1,16 +1,18 @@
 /**
  * The composer's attachments and controls: a picked file shows as a removable chip and is sent as a content part
- * beside the text; a file of an unknown type, a sixth file or one past the size budget is refused with a reason;
+ * beside the text; a file of an unknown type, a sixth file, one past the size budget or one the browser cannot read is
+ * refused with a reason;
  * Send waits for something to send and for nothing to block it, Stop replaces it while the answer streams, the
  * counter flags an over-long message, a suggested prompt fills the box, and the web search toggle switches the
  * assistant's setting.
  */
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { ComponentProps } from 'react'
 import { renderWithQueryClient } from '../../test/query-client'
 import { pageFileInput, textFile } from '@test/textFiles'
+import { readerThat } from '@test/fileReaderDouble'
 import Composer from './Composer'
 import { useComposerDrafts } from '../store/composerDrafts'
 import { useAssistantUiStore } from '../store/assistantStore'
@@ -36,6 +38,10 @@ const sendButton = () => screen.getByRole('button', { name: 'Send' })
 beforeEach(() => {
   useComposerDrafts.getState().reset()
   useAssistantUiStore.setState({ useWebSearch: true })
+})
+
+afterEach(() => {
+  vi.unstubAllGlobals()
 })
 
 describe('Composer attachments', () => {
@@ -87,6 +93,17 @@ describe('Composer attachments', () => {
     await user.upload(pageFileInput(), textFile('a'.repeat(2_200_000), 'big.txt', 'text/plain'))
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Attachments can total at most 2.1 MB.')
+  })
+
+  it('says a file the browser cannot read could not be read, and attaches nothing', async () => {
+    vi.stubGlobal('FileReader', readerThat('error'))
+    const { user } = renderComposer()
+
+    await user.upload(pageFileInput(), textFile('a,b', 'reviews.csv'))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('The file could not be read.')
+    expect(screen.queryByRole('button', { name: 'Remove reviews.csv' })).not.toBeInTheDocument()
+    expect(sendButton()).toBeDisabled()
   })
 })
 

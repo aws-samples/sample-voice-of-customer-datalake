@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { LIMITS } from '@stream/assistant/contract'
+import { readerThat } from '@test/fileReaderDouble'
+import type { ReaderEnding } from '@test/fileReaderDouble'
 import {
   ATTACHMENT_ACCEPT, MAX_ATTACHMENT_MB, attachmentRejection, buildUserContent, readFileAsBase64, resolveAttachmentMime,
 } from './attachments'
@@ -83,23 +85,6 @@ describe('buildUserContent without attachments or text', () => {
   })
 })
 
-/** A FileReader double that ends a read the way `finish` says (jsdom's own reader always succeeds). */
-function readerThat(finish: 'error' | 'buffer') {
-  return class {
-    onerror: (() => void) | null = null
-    onload: (() => void) | null = null
-    /** Never a string: a load answers no data URL. */
-    result: ArrayBuffer = new ArrayBuffer(1)
-
-    readAsDataURL(): void {
-      queueMicrotask(() => {
-        const handler = finish === 'error' ? this.onerror : this.onload
-        handler?.()
-      })
-    }
-  }
-}
-
 describe('readFileAsBase64', () => {
   afterEach(() => {
     vi.unstubAllGlobals()
@@ -109,7 +94,7 @@ describe('readFileAsBase64', () => {
     await expect(readFileAsBase64(new File(['ABC'], 'a.txt', { type: 'text/plain' }))).resolves.toBe('QUJD')
   })
 
-  it.each<[string, 'error' | 'buffer']>([
+  it.each<[string, ReaderEnding]>([
     ['the reader fails', 'error'],
     ['the reader answers no text', 'buffer'],
   ])('rejects when %s', async (_label, finish) => {
