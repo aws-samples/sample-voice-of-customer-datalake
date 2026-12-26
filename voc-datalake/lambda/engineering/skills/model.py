@@ -26,7 +26,8 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any, Final
 
-from engineering.bus.schema import ULID, WS
+from engineering.benchmark.limits import CASE_ID, MAX_BENCHMARK_CASES
+from engineering.bus.schema import ULID
 from engineering.connectors.identity import AGENT_ROLES
 from engineering.runtime.harness.effort import EFFORT_LEVELS
 from engineering.runtime.harness.skills import (
@@ -253,11 +254,9 @@ class Benchmark:
         object.__setattr__(self, 'after', _rate(self.after))
 
 
-#: A benchmark case's id (``voc-bench/1``, engineering/benchmark/cases.py): lower case letters, digits and hyphens,
-#: at most 63, the same shape as a workspace id.
-CASE_ID: Final = WS
-#: The cases one recorded benchmark names at most, and its reasons (one per case, and the gate's own lines).
-MAX_BENCHMARK_CASES: Final = 100
+#: A benchmark case's id and the cases one recorded benchmark names at most: the benchmark's own (8.00.00,
+#: engineering/benchmark/limits.py, shipped in the agents' images with its runner); its reasons (one per case, and the
+#: gate's own lines).
 MAX_BENCHMARK_REASONS: Final = MAX_BENCHMARK_CASES + 2
 MAX_REASON: Final = 400
 #: A recorded benchmark as stored (UTF-8 JSON), so the worst version row with one stays under the store's cap.

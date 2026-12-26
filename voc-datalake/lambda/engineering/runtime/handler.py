@@ -1822,6 +1822,7 @@ def _learn_from(run_id: str, failure: str, *, at_a_person: bool = False) -> dict
     # (8.00.00) The coach's skill.proposed is said from the coach's own source, with its role's session narrowed to
     # putting events (runtime/coach_voice.py); the proposal is in the skills store's history whatever comes of it.
     said = _say_proposal(run_id, learned.announcement)
+    _benchmark_at_proposal(run_id, learned.key, learned.role, learned.proposed_version)   # (8.00.00, G249)
     # (8.00.00) the goal report again, a new version with what this failure taught (never raises)
     from engineering.reports.requests import goal_request
     _ask_reports([goal_request(run_id)], run_id)
@@ -1833,6 +1834,39 @@ def _learn_from(run_id: str, failure: str, *, at_a_person: bool = False) -> dict
     return {'run_id': run_id, 'failure': learned.key, 'proposed_version': learned.proposed_version,
             'coach': learned.coach, 'memory_id': learned.memory_id, 'lesson': learned.lesson,
             'skipped': learned.skipped, 'announcement': said}
+
+
+def _benchmark_at_proposal(run_id: str, failure: str, role: str, version: int) -> None:
+    """(8.00.00, G249) The coach's proposed version handed on to its benchmark step (runtime/benchmark_run.py, the
+    ``benchmark`` action), asynchronously; nothing for no proposal, or outside the runtime function. Never raises."""
+    if not (version and role and _function_name):
+        return
+    from engineering.runtime.benchmark_run import State
+    from shared.aws import invoke_lambda_async
+    try:
+        run = _runs().get(run_id)
+        if run is None or not run.connection:
+            return
+        state = State(run_id=run_id, failure=failure, connection=run.connection, role=role, version=version,
+                      started_at=int(clock()))
+        invoke_lambda_async(_function_name, scoped_request(state.to_event()))
+    except Exception:
+        logger.exception('engineering benchmark: the step was not started', extra={'run_id': run_id, 'role': role})
+
+
+def benchmark_action(event: Mapping[str, Any]) -> dict[str, Any]:
+    """The runtime's ``benchmark``: one step of a coach's version's benchmark (runtime/benchmark_run.py ``step``),
+    handed on to this function again while its session runs; its VM always ended on every other way out."""
+    from engineering.runtime import benchmark_run, benchmark_wiring
+    state = benchmark_run.State.from_event(event)
+    return benchmark_run.step(state, benchmark_wiring.ports_from_env(
+        supervisor=_supervisor(), runtime=_listing_runtime(), learning=_learning(), share=_learn_share, runs=_runs(),
+        function_name=_function_name, clock=clock, sleep=_kiro_sleep, remaining_ms=_remaining_ms))
+
+
+def _learn_share(run_id: str) -> float:
+    """Learn's share of the run's cost cap, as its flow sets it (the coach's calls and, 8.00.00, its benchmark)."""
+    return _learn_settings(run_id).budget_share
 
 
 def _reports_at_end(run_id: str) -> None:
@@ -2611,6 +2645,7 @@ ACTIONS: Final[dict[str, Callable[[Mapping[str, Any]], dict[str, Any]]]] = {
     'retrospective': retrospective, 'launch_coordinator': launch_coordinator, 'reactions': reactions_action,
     'stop_run': stop_run_action, 'finish_stop': finish_stop_action, 'seed_restart': seed_restart_action,
     'learn_cross_run': learn_cross_run, 'draft_pack': draft_pack_action, kiro_models_run.ACTION: kiro_models_action,
+    'benchmark': benchmark_action,
 }
 
 

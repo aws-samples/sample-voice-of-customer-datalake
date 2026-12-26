@@ -157,6 +157,8 @@ class Learned:
     lesson: str = ''
     announcement: dict[str, Any] | None = None
     skipped: str = ''
+    #: (8.00.00) The role whose version the coach proposed ('' when none): the benchmark step measures it.
+    role: str = ''
 
 
 def _utc_now() -> datetime:
@@ -299,7 +301,7 @@ class LearningLoop:
             return replace(learned, coach=f'{COACH_FAILED}: the call failed (see the log), nothing was proposed '
                                           '(not retried)')
         version = proposal.change.version
-        return replace(learned, proposed_version=version.version, coach='proposed',
+        return replace(learned, proposed_version=version.version, coach='proposed', role=record.role,
                        announcement={'source': proposal.source, 'message': proposal.message.to_dict()})
 
     def _lesson(self, record: Failure, failure: FailedAttempt) -> tuple[str, str]:

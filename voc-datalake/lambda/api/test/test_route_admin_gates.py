@@ -188,6 +188,9 @@ ADMIN_ONLY: dict[str, frozenset[str]] = {
     }),
     # "Use Fable for the judgement seats" (7.616.00): an admin's, through the engineering gate.
     'agents_engineering_judgement_routes.py': frozenset({'PUT /agents/engineering/judgement-fable'}),
+    # A connection's own benchmark cases (8.00.00, G251): a new version or a retirement, through the engineering gate.
+    'agents_engineering_bench_routes.py': frozenset({
+        'PUT /agents/engineering/connections/<connection_id>/benchmark-cases/<case_id>'}),
     # The deployment's start theme (Administration → General): every person sees it until they pick their own.
     'appearance_routes.py': frozenset({'PUT /settings/appearance'}),
     # The platform's retention windows (7.133.00, included by settings_handler.py): the deployment's `admins` acting
@@ -1307,6 +1310,9 @@ ADMIN_ONLY_READS: dict[str, frozenset[str]] = {
     # The scheduled cross-run Learn pass's weekly record (7.53.00, included by agents_handler.py): a flow's runs read
     # together and the model's text on them; administrators acting for themselves, like every engineering run read.
     'agents_engineering_learn_routes.py': frozenset({'GET /agents/engineering/learn'}),
+    # A connection's own benchmark cases (8.00.00, G251): their list, an administrator's, like the skills they measure.
+    'agents_engineering_bench_routes.py': frozenset({
+        'GET /agents/engineering/connections/<connection_id>/benchmark-cases'}),
     # The run requests (7.53.00): their list, an administrator's; the automations a request may name, theirs and the MCP
     # tool engineering_run_request's. A run's overview also admits the MCP tool engineering_run_get.
     'agents_handler.py': frozenset({

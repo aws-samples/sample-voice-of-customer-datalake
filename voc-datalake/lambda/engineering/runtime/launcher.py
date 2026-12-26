@@ -66,6 +66,18 @@ VOICE_SESSION_POLICY: Final[dict[str, Any]] = {
     'Statement': [{'Sid': 'OnlyPutEvents', 'Effect': 'Allow', 'Action': 'events:PutEvents', 'Resource': '*'}],
 }
 _VOICE_POLICY_TEXT: Final = json.dumps(VOICE_SESSION_POLICY, separators=(',', ':'))
+#: (8.00.00, G249) A benchmark session's policy (``Launcher.bench_for``): of what its role allows, only the model calls
+#: of the skills it measures and the run's objects (the role's own grants hold them to its models, the run's keys for a
+#: read and the session's own agent keys for a write), with the bucket's key through S3. No board, broker, bus, queue
+#: or parameter: the session reads its request and writes its scorecards, nothing else.
+BENCH_SESSION_POLICY: Final[dict[str, Any]] = {
+    'Version': '2012-10-17',
+    'Statement': [{'Sid': 'OnlyModelsAndRunObjects', 'Effect': 'Allow',
+                   'Action': ['bedrock:InvokeModel', 'bedrock:InvokeModelWithResponseStream', 's3:GetObject',
+                              's3:PutObject', 'kms:Decrypt', 'kms:GenerateDataKey'],
+                   'Resource': '*'}],
+}
+_BENCH_POLICY_TEXT: Final = json.dumps(BENCH_SESSION_POLICY, separators=(',', ':'))
 
 
 class RunStopped(RuntimeRefused):
@@ -142,6 +154,13 @@ class Launcher:
         the role's own source (``voc.engineering/<role's>/<ws>/<run>``) is the run's."""
         return self._assume(role=role, connection=connection, run_id=run_id, agent_id=agent_id,
                             policy={'Policy': _VOICE_POLICY_TEXT})
+
+    def bench_for(self, *, role: str, connection: str, run_id: str, agent_id: str) -> RoleSession:
+        """(8.00.00, G249) A benchmark session's role session (``BENCH_SESSION_POLICY``): a coach's proposed version
+        measured in a session of the run it came from (runtime/benchmark_run.py), outside any of the run's agents.
+        Tagged as every session, so the role's grants hold it to the run's keys and its own agent keys."""
+        return self._assume(role=role, connection=connection, run_id=run_id, agent_id=agent_id,
+                            policy={'Policy': _BENCH_POLICY_TEXT})
 
     def _assume(self, *, role: str, connection: str, run_id: str, agent_id: str,
                 policy: Mapping[str, str]) -> RoleSession:

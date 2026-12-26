@@ -30,7 +30,7 @@ from engineering.runtime.tokens import TokenNotStorable
 #: ``review``, a reviewer's ``voc-review/1`` verdict; 7.608.00: ``plan``, a planner's ``voc-plan/1``; 8.00.00: ``kb``,
 #: the run coordinator's code knowledge base of the commit, ``harness/kb_tools.py``.)
 KINDS: Final = frozenset({'checkpoints', 'patches', 'gate', 'transcripts', 'triage', 'tenets', 'kiro', 'review',
-                          'plan', 'kb'})
+                          'plan', 'kb', 'bench'})
 SHA: Final = re.compile(r'(?:[0-9a-f]{40}|[0-9a-f]{64})\Z')
 MAX_CHECKPOINT_BYTES: Final = 256 * 1024
 #: Newest checkpoints tried, newest first, before a continuation starts afresh.

@@ -60,6 +60,7 @@ import {
   grantRunEnd, viaServices,
 } from './engineering-runtime-grants';
 import { benchmarkCaseIds } from './engineering-benchmark-cases';
+import { grantBenchmark } from './engineering-benchmark-grants';
 import { grantClaudeModels } from '../utils/claude-model-grant';
 import { booleanContextFlag } from '../utils/context-flag';
 import { type ConnectionParameters, engineeringAgentsEnabled } from './engineering-broker';
@@ -597,6 +598,7 @@ class EngineeringRuntime extends Construct {
     role.addToPrincipalPolicy(keyed('LearningScorecards', ['dynamodb:PutItem'], [SCORECARD_PARTITIONS]));
     grantClaudeModels(role, 'invoke', { customModels: false });   // the coach asks Claude only (coach/model.py)
     grantInvokeByName(cdk.Stack.of(this), role, [functionName], 'LearningHandsOnToItself');
+    grantBenchmark(role, engineeringTable, workspaceBucket);   // (8.00.00, G249: engineering-benchmark-grants.ts)
   }
 
   /**

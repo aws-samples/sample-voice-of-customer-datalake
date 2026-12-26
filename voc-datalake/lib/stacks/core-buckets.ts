@@ -252,6 +252,14 @@ export function engineeringKeys(workspace: string) {
     agentCommits: commits,
     /** A run's manifests (lambda/engineering/runtime/manifest.py). */
     manifests: `${objects}/runs/*/_manifest/*`,
+    /** (8.00.00, G249) A benchmark's request, the runtime's under the run (lambda/engineering/runtime/benchmark_wiring.py
+     *  `request_key`), which the benchmark session reads with the run's keys. */
+    benchRequests: `${objects}/runs/*/_bench/*`,
+    /** (8.00.00, G249) A benchmark session's scorecards, under its own agent keys (`…/_bench/attempt-1/v<n>.json`). */
+    benchResults: `${commits}/_bench/*`,
+    /** (8.00.00, G251) A connection's own benchmark cases (lambda/engineering/benchmark/connection_cases.py
+     *  `WS#<ws>#BENCH#<connection>`), as a `dynamodb:LeadingKeys` pattern. */
+    benchPartitions: `${partitions}#BENCH#*`,
     /** The transcripts' index by flow and day (runtime/manifest.py). */
     transcriptsIndex: `${objects}/transcripts-index/*`,
     /** The cross-run Learn pass's weekly records (`ws/<ws>/learn/<flow>/<week>/v1.json`). */

@@ -20,7 +20,8 @@ from dataclasses import dataclass
 from typing import Final
 
 from engineering.benchmark.cases import BenchmarkError
-from engineering.benchmark.runner import CaseResult, Scorecard, printable
+from engineering.benchmark.process import printable
+from engineering.benchmark.runner import CaseResult, Scorecard
 from engineering.skills.model import CASE_ID, MAX_REASON, BenchmarkRun
 
 #: How much of a case's why a reason quotes, and how many case ids one line names before it counts the rest.

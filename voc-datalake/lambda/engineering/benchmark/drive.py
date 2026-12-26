@@ -86,7 +86,7 @@ from pathlib import Path
 from typing import Any, Final, Self
 
 from engineering.benchmark.candidate import SkillCandidate
-from engineering.benchmark.cases import Case, CommandCheck, load_suite
+from engineering.benchmark.cases import ROLE_OF, Case, CommandCheck, load_suite
 from engineering.benchmark.runner import CaseResult, Tools, run_case
 from engineering.runtime.caps import DEFAULT_TOKEN_PRICES, TokenPrice, TokenPrices, token_usd
 from engineering.runtime.harness.converse_loop import CLAUDE_THINKING, ModelTimedOut
@@ -97,8 +97,6 @@ from shared.carried_values import is_count
 from shared.model_quota_store import THROTTLE_CODES  # (a send answered so was refused before the model ran)
 from shared.system_log_sources import ACCOUNT_ID
 
-#: The role a case of each kind runs (the benchmark's three: candidate.py's tests run the same).
-ROLE_OF: Final[Mapping[str, str]] = {'bug': 'fixer', 'feature': 'builder', 'review': 'pr-reviewer'}
 ARMS: Final = ('a', 'old')
 RUN_SCHEMA: Final = 'voc-bench-run/1'
 MAX_REPEATS: Final = 3

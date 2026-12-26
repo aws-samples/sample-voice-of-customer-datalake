@@ -31,7 +31,8 @@ if TYPE_CHECKING:   # (the map step's shards: the run's end, a Lambda, never loa
 
 @dataclass(frozen=True)
 class ListedFile:
-    """(8.00.00) A file a mapper's listing names: its repository path and its size in bytes (``shards.Entry``'s shape)."""
+    """(8.00.00) A file a mapper's listing names: its repository path and its size in bytes (``shards.Entry``'s
+    shape)."""
 
     ref: str
     size: int
@@ -45,8 +46,8 @@ class Sources:
     commits_newest_first: Sequence[ListedFile | Entry]
     pull_requests: Sequence[ListedFile | Entry]
     read: Callable[[str], str | None]
-    #: (8.00.00) The files' line counts as the mapper numbers them, where known (a mapper's listing: runtime/listing.py):
-    #: a file named here is never read.
+    #: (8.00.00) The files' line counts as the mapper numbers them, where known (a mapper's listing,
+    #: runtime/listing.py): a file named here is never read.
     lines: Mapping[str, int] | None = None
     #: (8.00.00) ``files`` is every file of the package: False for a listing cut at its bound, where a path it does not
     #: name is not known gone.

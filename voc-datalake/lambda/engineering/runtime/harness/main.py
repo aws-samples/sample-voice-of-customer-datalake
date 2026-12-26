@@ -77,6 +77,7 @@ from engineering.runtime.harness.board_client import (
 from engineering.runtime.harness.broker_client import BrokerHttp, SignedBroker
 from engineering.runtime.harness.cli import CLAUDE, ClaudeCli, choose_cli
 from engineering.runtime.harness.converse_loop import ConverseAdapter, ModelTimedOut
+from engineering.runtime.harness.benchmark_cmd import run_benchmark
 from engineering.runtime.harness.effort import EFFORT_LEVELS
 from engineering.runtime.harness.gate_tools import configured_gates_dir, reads_state, take_reads
 from engineering.runtime.harness.interface import DONE_EXIT_CODE, PAUSED_EXIT_CODE, Adapter, AgentSession
@@ -602,6 +603,8 @@ def _parser() -> argparse.ArgumentParser:
     listing.add_argument('--kiro-binary', default=KIRO_BINARY)
     listing.add_argument('--kiro-version', required=True)
     listing.add_argument('--kiro-key-parameter', required=True)
+    # (8.00.00, G249) A coach's proposed version measured on the benchmark's cases (benchmark_cmd.py).
+    commands.add_parser('benchmark').add_argument('--request-key', required=True)
     return parser
 
 
@@ -615,12 +618,26 @@ def print_listing(args: argparse.Namespace, env: Mapping[str, str]) -> int:
     return 0
 
 
+def _benchmark(args: argparse.Namespace, env: Mapping[str, str], *, s3: Any, bedrock: Callable[[], Any] | None,
+               runner: Runs | None) -> int:
+    """``benchmark``: benchmark_cmd.py's command on this session's S3, Bedrock and runner."""
+    if s3 is None:
+        import boto3
+        s3 = boto3.client('s3', region_name=env.get('AWS_REGION'))
+    wait = ModelWait(after=HEARTBEAT_SECONDS)
+    return run_benchmark(args.request_key, env, s3=s3,
+                         bedrock=bedrock or (lambda: bedrock_client(env.get('AWS_REGION'), wait)),
+                         runner=runner or RunnerClient())
+
+
 def main(argv: Sequence[str], env: Mapping[str, str] | None = None, *, s3: Any = None, ports: Ports | None = None,
          bedrock: Callable[[], Any] | None = None, runner: Runs | None = None) -> int:
     args = _parser().parse_args(list(argv))
     env = dict(os.environ) if env is None else env
     if args.command == 'kiro-models':
         return print_listing(args, env)
+    if args.command == 'benchmark':
+        return _benchmark(args, env, s3=s3, bedrock=bedrock, runner=runner)
     if args.command == 'run':
         # The model the session runs on, as its argv names it (a final go's record names it; the CLI's tool server
         # reads it from its environment): on Kiro, the Kiro model its launch chose (7.58.00), when it chose one.

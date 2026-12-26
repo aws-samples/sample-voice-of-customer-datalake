@@ -131,6 +131,7 @@ from shared import (
     agent_run_decisions,
     agent_run_resume,
     agent_seed,
+    agents_engineering_bench_routes,
     agents_engineering_judgement_routes,
     agents_engineering_kiro_routes,
     agents_engineering_knowledge_routes,
@@ -1837,6 +1838,8 @@ def get_engineering_scorecards(role: str):
 
 # The knowledge flows' routes (7.52.00, shared/agents_engineering_knowledge_routes.py), before the run's routes.
 app.include_router(agents_engineering_knowledge_routes.app)
+# A connection's own benchmark cases (8.00.00, G251: shared/agents_engineering_bench_routes.py), before the run's routes.
+app.include_router(agents_engineering_bench_routes.app)
 
 
 def _engineering_tables(run_id: str, op: str | None = None) -> tuple[str, str]:

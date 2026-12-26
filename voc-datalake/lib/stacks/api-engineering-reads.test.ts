@@ -148,16 +148,21 @@ describe('the engineering run reads', { timeout: SYNTH_TIMEOUT_MS }, () => {
     // and the run requests' partition, below, in a statement of its own)
     const writes = agentsGrants(on()).filter((statement) => /Engineering/.test(statement.resource)
       && statement.actions.some((action) => /^dynamodb:(Put|Update|ConditionCheck)/.test(action)));
-    // (7.52.00: and the repositories' partitions, the knowledge flows' decisions: below)
+    // (7.52.00: and the repositories' partitions, the knowledge flows' decisions: below; 8.00.00: a connection's own
+    // benchmark cases, PutItem alone, below)
     expect(writes.map((statement) => [...statement.actions].sort(byCodeUnit))).toStrictEqual(
-      [['dynamodb:ConditionCheckItem', 'dynamodb:PutItem', 'dynamodb:UpdateItem'],
+      [['dynamodb:ConditionCheckItem', 'dynamodb:PutItem', 'dynamodb:UpdateItem'], ['dynamodb:PutItem'],
         ['dynamodb:PutItem', 'dynamodb:UpdateItem'], ['dynamodb:PutItem', 'dynamodb:UpdateItem']]);
+    expect(writes[1]?.condition).toStrictEqual({
+      'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['WS#*#BENCH#*'] },
+      Null: { 'dynamodb:LeadingKeys': 'false' },
+    });
     expect(writes[0]?.condition).toStrictEqual({
       'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['WS#*#SKILL#*', 'WS#*#AGENTCARD#*'] },
       Null: { 'dynamodb:LeadingKeys': 'false' },
     });
     expect(writes.map((statement) => statement.resource)).toStrictEqual(
-      Array.from({ length: 3 }, () => expect.stringMatching(/^\{"Fn::ImportValue":"[^"]*Engineering/)));
+      Array.from({ length: 4 }, () => expect.stringMatching(/^\{"Fn::ImportValue":"[^"]*Engineering/)));
     // (the Registry is in-app only, owner decision 7.52.00: no AWS Agent Registry client, so no grant of it)
     expect(JSON.stringify(agentsGrants(on()))).not.toMatch(/agent-registry|bedrock-agentcore:.*Registry/);
   });
@@ -189,7 +194,7 @@ describe('the engineering run reads', { timeout: SYNTH_TIMEOUT_MS }, () => {
 
   it('give the agents API no write of the engineering table while the module is off', () => {
     const statements = agentsGrants(apiTemplateEngineeringOff());
-    expect(JSON.stringify(statements)).not.toMatch(/SKILL|AGENTCARD|RUNREQ|ConditionCheckItem/);
+    expect(JSON.stringify(statements)).not.toMatch(/SKILL|AGENTCARD|BENCH|RUNREQ|ConditionCheckItem/);
   });
 
   it('send a person\'s go on a run to the board\'s function, by its name, which its own role writes', () => {

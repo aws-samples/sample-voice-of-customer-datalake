@@ -220,6 +220,9 @@ DEPLOYMENT_EVEN_WITH_A_HEADER: Final[dict[str, tuple[str, frozenset[str]]]] = {
         'POST /agents/engineering/docs/<connection_id>/publish',
     })),
     'agents_engineering_registry_routes.py': (_ENGINEERING, frozenset({'POST /agents/engineering/registry/cards'})),
+    # (8.00.00, G251) A connection's own benchmark cases: the deployment's, as its skills.
+    'agents_engineering_bench_routes.py': (_ENGINEERING, frozenset({
+        'PUT /agents/engineering/connections/<connection_id>/benchmark-cases/<case_id>'})),
     'agents_engineering_run_routes.py': (_ENGINEERING, frozenset({
         'POST /agents/engineering/<run_id>/steer', 'POST /agents/engineering/<run_id>/restart',
     })),
@@ -466,6 +469,10 @@ MOVED_EVEN_WITH_A_HEADER: Final[dict[str, dict[str, Placement]]] = {
         'POST /agents/engineering/tenets/<connection_id>/versions/<version>/accept',
         'POST /agents/engineering/tenets/<connection_id>/versions/<version>/reject',
         'POST /agents/engineering/docs/<connection_id>/publish', message=ENGINEERING_MOVED_MESSAGE),
+    'agents_engineering_bench_routes.py': _place(
+        _ENGINEERING_MOVED, 'voc-engineering', 'engineering',
+        'PUT /agents/engineering/connections/<connection_id>/benchmark-cases/<case_id>',
+        message=ENGINEERING_MOVED_MESSAGE),
     'agents_engineering_registry_routes.py': _place(_ENGINEERING_MOVED, 'voc-engineering', 'engineering',
                                                     'POST /agents/engineering/registry/cards',
                                                     message=ENGINEERING_MOVED_MESSAGE),

@@ -14,7 +14,8 @@ from engineering.runtime import listing
 from engineering.runtime.harness.listing_tools import listing_key, write_listing
 from engineering.runtime.listing import LISTING_FILE, Listing, list_package, listing_body, read_listing
 
-NOTES_KEY = 'ws/default/runs/01JD0000000000000000000000/mapper-1/commits/' + 'a' * 40 + '/packages=2Fweb/attempt-1/s1.jsonl'
+NOTES_KEY = ('ws/default/runs/01JD0000000000000000000000/mapper-1/commits/' + 'a' * 40
+             + '/packages=2Fweb/attempt-1/s1.jsonl')
 
 
 def _tree(root: Path) -> None:

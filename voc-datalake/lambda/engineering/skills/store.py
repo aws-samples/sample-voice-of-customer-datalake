@@ -25,8 +25,9 @@ skill every connection's agents fall back to) and the agent role::
   aside) that the connection's version adds to the shared skill too; anything else the administrator carries. The
   source is kept only in the version's ``promoted_from`` log row, which only an administrator reads
   (``promotion_source``): the shared version every connection reads does not name another connection.
-- **Benchmark**: an administrator only (what acceptance trusts; the coach would vouch for its own version) records a
-  proposed version's benchmark gate (``BenchmarkRun``: the pass rates before and after, the cases, the verdict and
+- **Benchmark**: an administrator, or (8.00.00) the platform's benchmark step for a coach's version
+  (``PlatformStep``: runtime/benchmark_run.py, which measured it in a session of its own; never the coach, which would
+  vouch for its own version) records a proposed version's benchmark gate (``BenchmarkRun``: the pass rates before and after, the cases, the verdict and
   its reasons, the failure's case) on its ``VER#`` row, with who and when, once: the row's ``benchmark_run`` (and
   ``benchmark_gate``: passed with a gain on a named failure's case) is written only where there is none, in one
   transaction with its create-only ``LOG#<version>#benchmarked`` row, so a second record is refused (D1). A failed
@@ -70,7 +71,7 @@ import json
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
-from typing import Any, Final
+from typing import Any, Final, Literal
 
 from botocore.exceptions import ClientError
 
@@ -420,6 +421,27 @@ def _pk(ws: str, connection: str, role: str) -> str:
     if role not in AGENT_ROLES:
         raise SkillError('not an agent role')
     return f'WS#{ws}#SKILL#{connection}#{role}'
+
+
+#: (8.00.00, G249) The platform's benchmark step, as a recorded benchmark names it (``by``; ``by_kind`` ``platform``).
+BENCHMARK_STEP: Final = 'platform:benchmark'
+
+
+@dataclass(frozen=True)
+class PlatformStep:
+    """(8.00.00, G249) The platform's own benchmark step (runtime/benchmark_run.py): it measured a coach's proposed
+    version in a session of its own and records the gate's verdict on it. Never a person and never an agent: no route
+    builds one (an API caller is always an ``Actor``), and it records only a coach's version, whose acceptance still
+    waits for an administrator."""
+
+    id: str = BENCHMARK_STEP
+    kind: Literal['platform'] = 'platform'
+
+
+def _benchmarker(by: Actor | PlatformStep) -> None:
+    """Who may record a benchmark: an administrator, or the platform's benchmark step."""
+    if not isinstance(by, PlatformStep):
+        _admin(by, 'records the benchmark of')
 
 
 def _admin(actor: Actor, what: str) -> None:
@@ -803,7 +825,7 @@ class SkillStore:
     def _transact(self, items: list[dict[str, Any]], conflict: str) -> None:
         transact_or_refuse(self.client, items, SkillConflict(conflict))
 
-    def _log(self, ws: str, connection: str, role: str, version: int, event: str, by: Actor, at: str,
+    def _log(self, ws: str, connection: str, role: str, version: int, event: str, by: Actor | PlatformStep, at: str,
              comment: str = '', announcement: Announcement | None = None) -> dict[str, Any]:
         """The create-only log row of ``event``; ``announcement``, the change's bus event, is kept on it (its id, type
         and line: its record, D4; since 8.00.00 also said on the bus after the transaction, by the coach for a
@@ -818,13 +840,13 @@ class SkillStore:
         return _put(item, self.table)
 
     def record_benchmark(self, ws: str, connection: str, role: str, version: int, run: BenchmarkRun,
-                         by: Actor, comment: str = '') -> SkillVersion:
+                         by: Actor | PlatformStep, comment: str = '') -> SkillVersion:
         """Record ``run``, a proposed version's benchmark gate, on its row: once (create-only), with the
-        administrator who ran it and when (and ``comment``, their reason, on its log row). ``benchmark_gate`` beside
-        it is what acceptance's condition reads: the gate passed with a gain on a named failure's case
-        (``BenchmarkRun.gained``). For the coach's version, the failure's case ``run`` names must be the version's
-        ``expected_case``."""
-        _admin(by, 'records the benchmark of')
+        administrator who ran it, or (8.00.00) the platform's benchmark step for a coach's version (``PlatformStep``),
+        and when (and ``comment``, the reason, on its log row). ``benchmark_gate`` beside it is what acceptance's
+        condition reads: the gate passed with a gain on a named failure's case (``BenchmarkRun.gained``). For the
+        coach's version, the failure's case ``run`` names must be the version's ``expected_case``."""
+        _benchmarker(by)
         run.check_recordable()   # (a new record's own rule; a stored one is read as it was written)
         if comment:
             Reason(comment=comment)
@@ -835,6 +857,9 @@ class SkillStore:
             raise SkillConflict(f"version {version}'s benchmark is recorded already: a version is measured once")
         if found.status != PROPOSED:
             raise SkillConflict(f'version {version} is {found.status}: only a proposed version is benchmarked')
+        if isinstance(by, PlatformStep) and found.proposed_by_kind != 'agent':
+            raise SkillForbidden(f"the platform's benchmark step measures a coach's version only: version {version} is "
+                                 "a person's")
         mismatch = _case_mismatch(found, run)
         if mismatch:
             raise SkillError(mismatch)
