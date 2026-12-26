@@ -25,9 +25,6 @@ export interface VocStackProps extends cdk.StackProps {
   deploymentPrefix?: string;
 }
 
-/** The aggregates table's base name (VocCoreStack): its physical name is also the deployment's name in metrics. */
-export const AGGREGATES_TABLE_BASE_NAME = 'voc-aggregates';
-
 /**
  * Base class for the VoC stacks: gives every stack the same prefix-aware
  * naming, so a new resource added anywhere inherits deployment isolation
@@ -47,16 +44,6 @@ export class VocStack extends cdk.Stack {
   /** The prefix in force, or `undefined` for an unprefixed deployment. */
   protected get deploymentPrefix(): string | undefined {
     return this.naming.deploymentPrefix;
-  }
-
-  /**
-   * The deployment's name in its metrics and alarms (8.00.00): the aggregates table's physical name, which every
-   * function naming the table already carries (`AGGREGATES_TABLE`) and lambda/shared/model_pick.py `deployment_of`
-   * reads; lib/utils/deployment-metric-env.ts hands it to the other Powertools functions as `VOC_DEPLOYMENT`. Not
-   * registered for the length check: VocCoreStack's table registers that name.
-   */
-  get metricsDeploymentName(): string {
-    return this.naming.uniqueNamePattern(AGGREGATES_TABLE_BASE_NAME);
   }
 
   /**

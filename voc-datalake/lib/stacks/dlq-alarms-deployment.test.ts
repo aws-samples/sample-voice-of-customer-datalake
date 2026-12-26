@@ -1,6 +1,6 @@
 /**
  * (8.00.00) What the logs API is told for the three alarms 8.00.00 adds (lambda/shared/ops_alerts.py), and the
- * deployment name every Powertools function counts under (lib/utils/deployment-metric-env.ts).
+ * name that tells a function's deployment when it names no aggregates table (lambda/shared/model_pick.py).
  *
  * - `OPS_ALERTS_ENGINEERING_BROKER_SERVICE`, with the engineering agents: the broker's unrecorded pull requests;
  * - `OPS_ALERTS_INGESTION_SERVICE`, with any enabled ingestor: the ingestors' refused plugin secrets;
@@ -11,17 +11,13 @@
 import * as path from 'node:path';
 
 import * as cdk from 'aws-cdk-lib';
-import * as lambda from 'aws-cdk-lib/aws-lambda';
-import { Template } from 'aws-cdk-lib/assertions';
-import { describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { z } from 'zod';
 
 import { loadPlugins } from '../plugin-loader';
 import { ENGINEERING_OFF } from '../test-support/engineering-template';
-import { SYNTH_ACCOUNT, SYNTH_REGION } from '../test-support/synth-app';
-import { applyDeploymentMetricEnv, DEPLOYMENT_ENV } from '../utils/deployment-metric-env';
+import { cleanupAssemblyDirs, synthApp, SYNTH_TIMEOUT_MS, type SynthResult } from '../test-support/synth-app';
 import { INGESTOR_SERVICE_NAME, REST_API_BASE_NAME } from '../utils/function-names';
-import { AGGREGATES_TABLE_BASE_NAME, VocStack } from '../utils/voc-stack';
 import { ENGINEERING_BROKER_SERVICE, opsAlertsWiring } from './dlq-alarms';
 
 const PLUGINS = loadPlugins(path.join(__dirname, '../../plugins'));
@@ -49,38 +45,59 @@ describe('the logs API is told the targets of the alarms 8.00.00 adds', () => {
   });
 });
 
-class Probe extends VocStack {}
-
-const FunctionEnvironmentSchema = z.object({
-  Properties: z.object({ Environment: z.object({ Variables: z.record(z.string(), z.unknown()) }).optional() }),
+const ResourceSchema = z.object({ Type: z.string() }).loose();
+const FunctionSchema = z.object({
+  Properties: z.object({
+    FunctionName: z.unknown().optional(),
+    Environment: z.object({ Variables: z.record(z.string(), z.unknown()) }).optional(),
+  }).loose(),
 });
+const JoinSchema = z.object({ 'Fn::Join': z.tuple([z.literal(''), z.array(z.unknown())]) });
 
-/** The environment one function synthesizes with once the aspect ran (each value as JSON, tokens rendered), built
- *  with `variables` in a VocStack with `prefix`. */
-function environmentOf(variables: Record<string, string>, prefix?: string): Record<string, string> {
-  const app = new cdk.App();
-  const stack = new Probe(app, 'Probe', { env: { account: SYNTH_ACCOUNT, region: SYNTH_REGION }, deploymentPrefix: prefix });
-  new lambda.Function(stack, 'Fn', {
-    runtime: lambda.Runtime.PYTHON_3_13, handler: 'index.handler', code: lambda.Code.fromInline('x = 1'),
-    environment: variables,
-  });
-  applyDeploymentMetricEnv(app);
-  const [fn] = Object.values(Template.fromStack(stack).findResources('AWS::Lambda::Function'));
-  const found = FunctionEnvironmentSchema.parse(fn).Properties.Environment?.Variables ?? {};
-  return Object.fromEntries(Object.entries(found).map(([key, value]) => [key, JSON.stringify(value)]));
+/** A synthesized name as text: a literal, or a Join of literals and references (each reference as `<ref>`). */
+function rendered(value: unknown): string {
+  if (typeof value === 'string') return value;
+  const join = JoinSchema.safeParse(value);
+  return join.success ? join.data['Fn::Join'][1].map((part) => (typeof part === 'string' ? part : '<ref>')).join('') : '';
 }
 
-describe('VOC_DEPLOYMENT on a Powertools function that names no aggregates table (deployment-metric-env.ts)', () => {
-  it("gives it the aggregates table's physical name, with the deployment's prefix", () => {
-    const variables = environmentOf({ POWERTOOLS_SERVICE_NAME: 'voc-chat-api' }, 'b');
-    expect(variables[DEPLOYMENT_ENV]).toContain(`b-${AGGREGATES_TABLE_BASE_NAME}-`);
-    expect(variables[DEPLOYMENT_ENV]).toContain('AWS::AccountId');
-    expect(environmentOf({ POWERTOOLS_SERVICE_NAME: 'voc-chat-api' })[DEPLOYMENT_ENV])
-      .toContain(`"${AGGREGATES_TABLE_BASE_NAME}-`);
-  });
+/** Every service an alarm reads a count of, as the logs API is told them (the engineering agents on). */
+function alarmedServices(): Set<string> {
+  const env = wiringWith({ engineeringAgents: true }, true);
+  const lists = ['OPS_ALERTS_FREEZE_SERVICES', 'OPS_ALERTS_ENGINEERING_SERVICES'].flatMap((key) => (env[key] ?? '').split(','));
+  const single = ['OPS_ALERTS_MCP_SERVICE', 'OPS_ALERTS_RETENTION_SERVICE', 'OPS_ALERTS_WORKSPACE_DELETE_SERVICE',
+    'OPS_ALERTS_ENGINEERING_BROKER_SERVICE', 'OPS_ALERTS_INGESTION_SERVICE'].map((key) => env[key] ?? '');
+  return new Set([...lists, ...single].filter((service) => service !== ''));
+}
 
-  it('leaves a function that names the table, or no Powertools service, as it is', () => {
-    expect(environmentOf({ POWERTOOLS_SERVICE_NAME: 'voc-x', AGGREGATES_TABLE: 't' })[DEPLOYMENT_ENV]).toBeUndefined();
-    expect(environmentOf({ OTHER: 'y' })[DEPLOYMENT_ENV]).toBeUndefined();
-  });
+/**
+ * Every Python function whose counts an alarm reads, and that names no voc-aggregates, tells its deployment by its own
+ * name (lambda/shared/model_pick.py `deployment_of`, 8.00.00): its physical name must be `<service>-<account>-<region>`,
+ * or its counts would name no deployment and the alarms that read them would miss them.
+ */
+describe('an alarmed function without AGGREGATES_TABLE is named after its service (its deployment, by name)', () => {
+  let synth: SynthResult;
+  beforeAll(() => { synth = synthApp({ engineeringAgents: 'true' }); }, SYNTH_TIMEOUT_MS);
+  afterAll(() => { cleanupAssemblyDirs(); });
+
+  it('holds for every such function of every stack', () => {
+    const alarmed = alarmedServices();
+    const found: string[] = [];
+    const misnamed: string[] = [];
+    for (const stack of synth.stackNames) {
+      const resources = z.object({ Resources: z.record(z.string(), ResourceSchema) }).parse(synth.template(stack)).Resources;
+      for (const [id, resource] of Object.entries(resources)) {
+        if (resource.Type !== 'AWS::Lambda::Function') continue;
+        const { Properties } = FunctionSchema.parse(resource);
+        const variables = Properties.Environment?.Variables ?? {};
+        const service = variables.POWERTOOLS_SERVICE_NAME;
+        if (typeof service !== 'string' || !alarmed.has(service) || 'AGGREGATES_TABLE' in variables) continue;
+        found.push(service);
+        if (rendered(Properties.FunctionName) !== `${service}-<ref>-<ref>`) misnamed.push(`${stack}/${id}`);
+      }
+    }
+    // Not vacuous: the chat API, the MCP endpoint and the engineering board are among them.
+    expect(found).toEqual(expect.arrayContaining(['voc-chat-api', 'voc-mcp-global-api', 'voc-engineering-board']));
+    expect(misnamed).toStrictEqual([]);
+  }, SYNTH_TIMEOUT_MS);
 });

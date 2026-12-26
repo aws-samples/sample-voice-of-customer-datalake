@@ -4,7 +4,7 @@ alarms 8.00.00 adds (shared/ops_alerts.py).
 The Powertools service names are the same in every deployment (``voc-retention``, ``voc-mcp-global-api``, …), so
 until 8.00.00 two deployments in one account and region (a ``deploymentPrefix`` beside another) wrote one series and
 fired each other's alarms. Every such count now carries ``Deployment`` (shared/model_pick.py ``deployment_of``: the
-aggregates table's name, or ``VOC_DEPLOYMENT`` on a function without it), and every such alarm reads it.
+aggregates table's name, or on a function without it the same name its own name tells), and every such alarm reads it.
 """
 from __future__ import annotations
 
@@ -63,11 +63,29 @@ def test_two_deployments_in_one_account_and_region_read_different_series():
         assert _service_metrics(a[slug]) != _service_metrics(b[slug]), slug
 
 
-def test_the_deployment_is_the_aggregates_table_else_voc_deployment():
-    assert model_pick.deployment_of({'AGGREGATES_TABLE': DEPLOYMENT_A, 'VOC_DEPLOYMENT': 'other'}) == DEPLOYMENT_A
-    assert model_pick.deployment_of({'VOC_DEPLOYMENT': f' {DEPLOYMENT_B} '}) == DEPLOYMENT_B
-    assert model_pick.deployment_of({}) == model_pick.UNKNOWN_DEPLOYMENT
-    assert model_pick.deployment_dimensions({'VOC_DEPLOYMENT': DEPLOYMENT_B}) == {'Deployment': DEPLOYMENT_B}
+def _function(name: str, service: str) -> dict[str, str]:
+    return {'AWS_LAMBDA_FUNCTION_NAME': name, 'POWERTOOLS_SERVICE_NAME': service}
+
+
+def test_the_deployment_is_the_aggregates_table_else_the_one_its_own_name_tells():
+    named = _function('b-voc-chat-api-123456789012-us-east-1', 'voc-chat-api')
+    assert model_pick.deployment_of({'AGGREGATES_TABLE': DEPLOYMENT_A, **named}) == DEPLOYMENT_A
+    # A function that names no aggregates table: its own name, its service swapped for the table's base name.
+    assert model_pick.deployment_of(_function('voc-chat-api-123456789012-us-east-1', 'voc-chat-api')) == DEPLOYMENT_A
+    assert model_pick.deployment_of(_function('b-voc-engineering-runtime-123456789012-us-east-1',
+                                              'voc-engineering-runtime')) == DEPLOYMENT_B
+    assert model_pick.deployment_dimensions(_function('b-voc-mcp-tokens-api-123456789012-us-east-1',
+                                                      'voc-mcp-tokens-api')) == {'Deployment': DEPLOYMENT_B}
+
+
+@pytest.mark.parametrize('env', [
+    {},
+    {'AWS_LAMBDA_FUNCTION_NAME': 'voc-chat-api-123456789012-us-east-1'},
+    _function('voc-projects-assist-123456789012-us-east-1', 'voc-projects-api'),   # not named after its service
+    _function('xvoc-chat-api-123456789012-us-east-1', 'voc-chat-api'),            # the service inside another word
+], ids=['nothing', 'no-service', 'another-name', 'not-a-word'])
+def test_a_name_that_tells_no_deployment_is_unknown_never_a_guess(env):
+    assert model_pick.deployment_of(env) == model_pick.UNKNOWN_DEPLOYMENT
 
 
 def test_every_powertools_metric_carries_the_deployment_as_a_default_dimension():

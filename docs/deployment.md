@@ -974,8 +974,8 @@ but both are worth knowing before running several copies:
   with a `service` dimension from `POWERTOOLS_SERVICE_NAME`, the same literal in every deployment
   (`voc-metrics-api`, `voc-processor`, …). Since 8.00.00 every Python function's Powertools metric, and every
   count an alarm reads, also carries a `Deployment` dimension: the deployment's aggregates table name
-  (`lambda/shared/model_pick.py` `deployment_of`; a function that names no aggregates table gets the same name as
-  `VOC_DEPLOYMENT`, `lib/utils/deployment-metric-env.ts`). Each copy's alarms read its own `Deployment` only, so
+  (`lambda/shared/model_pick.py` `deployment_of`; a function that names no aggregates table tells the same name by
+  its own, `[<prefix>-]<service>-<account>-<region>`, which `lib/stacks/dlq-alarms-deployment.test.ts` holds). Each copy's alarms read its own `Deployment` only, so
   two copies in one account and region never fire each other's (before 8.00.00 they did). A dashboard should
   filter on `Deployment` too. **Logs are not affected**: log group names carry the prefix, so each deployment's
   logs stay separate.

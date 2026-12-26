@@ -15,8 +15,6 @@
  *      models, but a Claude-only role's (custom-models.ts; a no-op without the key);
  *      then `APP_VERSION` on every Lambda that names voc-aggregates (app-version-env.ts, 7.133.00: the retention
  *      windows' upgrade step reads it);
- *      then `VOC_DEPLOYMENT` on every Powertools Lambda that does not (deployment-metric-env.ts, 8.00.00: the
- *      deployment its metrics and alarms name);
  *      then `-c workspacesNative=true`: `PROJECTS_RESOLVE=true` on every Lambda, the projects' switch
  *      (workspaces-native.ts, 3h-S12a-1; a no-op when off; bin/ passes the value it checked against
  *      cdk.context.json's per-prefix record, `workspacesNative` below, 3h-S12a-2a);
@@ -39,7 +37,6 @@ import { shouldProtectData } from './data-protection';
 import { applyEngineeringWorkspaceEnv } from './engineering-workspace';
 import { applyExactGrants } from './exact-grants';
 import { applyAppVersionEnv } from './app-version-env';
-import { applyDeploymentMetricEnv } from './deployment-metric-env';
 import { applyInferenceScopeEnv } from './inference-scope';
 import { applyModelCheckEnforceEnv } from './model-check-enforce';
 import { applyLambdaLogRetention, applyProtectedLogRetention } from './log-retention';
@@ -78,7 +75,6 @@ export function applyAppAspects(scope: IConstruct,
   applyModelCheckEnforceEnv(scope);
   applyCustomModelsEnv(scope);
   applyAppVersionEnv(scope);
-  applyDeploymentMetricEnv(scope);
   applyWorkspacesNativeEnv(scope, workspacesNative);
   applyEngineeringWorkspaceEnv(scope, engineeringWorkspace);
   applyExactGrants(scope);

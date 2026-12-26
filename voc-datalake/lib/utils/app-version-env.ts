@@ -19,8 +19,8 @@ const APP_VERSION_ENV = 'APP_VERSION';
 const AGGREGATES_TABLE_ENV = 'AGGREGATES_TABLE';
 
 /** The names of the variables a function was built with: ``lambda.Function`` keeps them in a private map (``keys()``)
- *  until synth, and offers no public reader (deployment-metric-env.ts reads them too). */
-export function variableNames(fn: lambda.Function): readonly string[] {
+ *  until synth, and offers no public reader. */
+function variableNames(fn: lambda.Function): readonly string[] {
   const env: unknown = Reflect.get(fn, 'environment');
   const keys: unknown = typeof env === 'object' && env !== null ? Reflect.get(env, 'keys') : undefined;
   const names: unknown = typeof keys === 'function' ? Reflect.apply(keys, env, []) : undefined;

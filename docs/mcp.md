@@ -693,8 +693,8 @@ ops SNS topic. Each is the Sum of one custom metric (namespace `VoC-MCP-Global`,
 | `mcp-rate-limited` | `RateLimited`: 429s from the per-token budget | 30 (`MCP_RATE_LIMITED_THRESHOLD`) | A client looping |
 
 The metrics carry the Powertools `service` dimension, the function's base name (the same in every deployment), and
-since 8.00.00 a `Deployment` dimension beside it (the deployment's aggregates table name, `VOC_DEPLOYMENT` on this
-function), which the alarms read too: two deployments in one account and region (a `deploymentPrefix` beside the
+since 8.00.00 a `Deployment` dimension beside it (the deployment's aggregates table name, which this function tells
+by its own name), which the alarms read too: two deployments in one account and region (a `deploymentPrefix` beside the
 default) each count their own. Four more alarm metrics cost $0.40 a month at the list price while alerting is on.
 
 **Reserved concurrency.** `voc-mcp-global-api` reserves **20** concurrent executions
