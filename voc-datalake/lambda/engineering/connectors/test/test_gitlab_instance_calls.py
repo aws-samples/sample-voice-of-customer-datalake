@@ -14,6 +14,9 @@ from typing import Any
 import pytest
 from moto import mock_aws
 
+from engineering.board.test.table import RUN
+from engineering.board.test.table import TABLE as BOARD_TABLE
+from engineering.board.test.table import engineering_table
 from engineering.connectors import gitlab_api
 from engineering.connectors.cache import EntryRefused, remote_url, token_environment
 from engineering.connectors.connections import (
@@ -40,7 +43,7 @@ from engineering.connectors.test.test_cache import COMMIT, CONNECTION, GEN, Fake
 from engineering.connectors.test.test_connections import ADMIN, PREFIX, TABLE, WHEN, FakeCheck, gitlab_body
 from engineering.connectors.test.test_gitlab_writes import TREE, draftable
 from engineering.connectors.transport import Transport
-from engineering.run_links import issue_link, link_of, own_url, pull_request_link
+from engineering.run_links import issue_link, link_of, own_url, pull_request_link, run_links, writes_pk
 from engineering.runtime.outputs import run_branch
 from engineering.views_inspector import _compare_url
 
@@ -335,3 +338,18 @@ def test_a_pushed_change_s_compare_page_is_on_the_run_s_instance() -> None:
     assert _compare_url('gitlab', PROJECT, 'main', 'voc-agent/run-1-fix') == (
         f'https://gitlab.com/{PROJECT}/-/compare/main...voc-agent/run-1-fix')
     assert _compare_url('github', 'example-org/shop', 'main', 'voc-agent/run-1-fix', INSTANCE) is None
+
+
+def test_the_run_monitor_reads_a_self_managed_merge_request_back_and_names_the_run_s_instance() -> None:
+    result = json.dumps({'host': 'gitlab', 'number': 8, 'url': f'{WEB}/-/merge_requests/8', 'head': run_branch(RUN),
+                         'base': 'main', 'instance': INSTANCE, 'ci': {}})
+    with engineering_table() as client:
+        client.put_item(TableName=BOARD_TABLE, Item={
+            'pk': {'S': writes_pk('default', RUN)}, 'sk': {'S': 'WRITE#pr-author-4#8#open_or_update_draft_pr#d'},
+            'op': {'S': 'open_or_update_draft_pr'}, 'state': {'S': 'done'}, 'at': {'N': '1000'},
+            'closed_at': {'N': '1000'}, 'result': {'S': result}})
+        links = run_links(client, BOARD_TABLE, 'default', RUN, {'repo': {'S': PROJECT}, 'gitlab_host': {'S': INSTANCE}})
+        saas = run_links(client, BOARD_TABLE, 'default', RUN, {'repo': {'S': PROJECT}})
+    assert (links['pull_request']['url'], links['pull_request']['instance'], links['gitlab_host']) == (
+        f'{WEB}/-/merge_requests/8', INSTANCE, INSTANCE)
+    assert 'gitlab_host' not in saas

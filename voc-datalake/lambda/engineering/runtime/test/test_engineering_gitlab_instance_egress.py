@@ -1,5 +1,5 @@
-"""A run on a self-managed GitLab instance (8.00.00, G256): its start copies the connection's instance onto META from the
-stored row alone (shared/engineering_agent_runs.py ``run_connection``), its issue link is on that instance, and its
+"""A run on a self-managed GitLab instance (8.00.00, G256): its start copies the connection's instance onto META from
+the stored row alone (shared/engineering_agent_runs.py ``run_connection``), its issue link is on that instance, and its
 agents' sessions gain the instance on the dependency step's proxy only, for the agents that run code, for that run
 only (runtime/egress.py ``repository_host``); an instance shaped like a host only the agent reaches is never on it."""
 from __future__ import annotations

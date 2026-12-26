@@ -400,8 +400,11 @@ def run_upstream(client: Any, table: str, ws: str, run_id: str) -> dict[str, Any
 def run_links(client: Any, table: str, ws: str, run_id: str, meta: Mapping[str, Any]) -> dict[str, Any]:
     """``{issue, pull_request, upstream_pull_request}`` of the run (each its view, or None), from its low-level META,
     one consistent GetItem of the pull request's row, one bounded Query of its author's write claims and, since
-    7.57.00, one GetItem of its upstream pull request's row."""
+    7.57.00, one GetItem of its upstream pull request's row; and (8.00.00, G256) ``gitlab_host``, the run's
+    self-managed GitLab instance, only when its start recorded one (the run monitor links a pushed change there)."""
     issue, pull_request = issue_of(meta), _pull_request(client, table, ws, run_id, _string(meta.get('repo')))
+    instance = _string(meta.get('gitlab_host'))
     return {'issue': None if issue is None else issue.view(),
             'pull_request': None if pull_request is None else pull_request.view(),
-            'upstream_pull_request': run_upstream(client, table, ws, run_id)}
+            'upstream_pull_request': run_upstream(client, table, ws, run_id),
+            **({'gitlab_host': instance} if instance else {})}
