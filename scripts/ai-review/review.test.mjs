@@ -327,16 +327,37 @@ test('only the known-wide *credentials* glob matches tracked files, so the revie
   assert.equal(tracked.stdout.trim(), '')
 })
 
+/** Whether `pid` is a live process (a zombie, exited but not yet reaped, is not). */
+function running(pid) {
+  const ps = spawnSync('ps', ['-o', 'stat=', '-p', String(pid)], { encoding: 'utf8' })
+  const state = ps.stdout.trim()
+  return state !== '' && !state.startsWith('Z')
+}
+
+// The outcome, not the time it took: under a loaded gate node's start-up alone outlasted any wall-clock bound.
 test('a timeout stops the agent, is a skip, and is not cached', () => {
   const box = scratch({})
+  const pids = join(box.dir, 'agent-pids')
   try {
-    writeFileSync(join(box.bin, 'kiro-cli'), '#!/usr/bin/env node\nprocess.stdin.resume()\nsetTimeout(() => {}, 60000)\n')
+    // An agent that never answers and never exits, with a child of its own holding its output open: only a stop of
+    // its whole process group lets the review end (it waits for the output to close).
+    writeFileSync(join(box.bin, 'kiro-cli'), `#!/usr/bin/env node
+const { spawn } = require('child_process')
+const child = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { stdio: ['ignore', 'inherit', 'inherit'] })
+require('fs').writeFileSync(${JSON.stringify(pids)}, JSON.stringify([process.pid, child.pid]))
+process.stdin.resume()
+setInterval(() => {}, 1000)
+`)
     chmodSync(join(box.bin, 'kiro-cli'), 0o755)
-    const started = Date.now()
-    const result = review(box, { AI_REVIEW_TIMEOUT: '1' })
+    // A backstop only: with the stop broken the review never ends; this turns that hang into a failure.
+    const result = spawnSync(process.execPath, [join(ROOT, 'scripts/ai-review/review.mjs'), '--kind', 'tenets'], {
+      cwd: box.repo, encoding: 'utf8', env: { PATH: box.bin, HOME: dirname(box.bin), AI_REVIEW_TIMEOUT: '1' }, timeout: 600000,
+    })
     assert.equal(result.status, 0, result.stdout + result.stderr)
     assert.match(result.stdout, /did not answer within 1 s/)
-    assert.ok(Date.now() - started < 20000, 'the sleeping agent was stopped')
+    // Killed before its first line ran (a loaded machine) writes no ids: nothing of it is left either way.
+    const started = existsSync(pids) ? JSON.parse(readFileSync(pids, 'utf8')) : []
+    assert.deepEqual(started.filter(running), [], 'no process of the agent is left')
     assert.equal(existsSync(join(box.repo, '.cache', 'ai-review')), false)
   } finally {
     rmSync(box.dir, { recursive: true, force: true })
