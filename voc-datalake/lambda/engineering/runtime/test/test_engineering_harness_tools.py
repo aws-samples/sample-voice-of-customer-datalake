@@ -277,7 +277,8 @@ def test_the_status_report_counts_tokens_per_model(tmp_path):
     report = StatusReport(str(tmp_path))
     report.add_tokens('model-a', 10, 2)
     report.add_tokens('model-a', 5, 1)
-    assert json.loads((tmp_path / '.voc' / 'status.json').read_text())['tokens'] == {'model-a': {'in': 15, 'out': 3}}
+    assert json.loads((tmp_path / '.voc' / 'status.json').read_text())['tokens'] == {
+        'model-a': {'in': 15, 'out': 3, 'standard_in': 15, 'standard_out': 3}}
 
 
 class TestProgressLine:

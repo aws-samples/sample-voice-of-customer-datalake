@@ -94,7 +94,8 @@ def test_the_converse_loop_runs_the_tools_until_finish_and_counts_tokens(tmp_pat
     assert tool_result['status'] == 'success'
     assert opened('file:src/parse.py', fence) in tool_result['content'][0]['text']
     status = json.loads((tmp_path / 'home' / '.voc' / 'status.json').read_text())
-    assert status['tokens'] == {'model-a': {'in': 200, 'out': 40}}
+    # (8.00.00: every call of a model with no long-context tier is within its standard figures)
+    assert status['tokens'] == {'model-a': {'in': 200, 'out': 40, 'standard_in': 200, 'standard_out': 40}}
 
 
 def test_a_pause_in_the_inbox_saves_a_checkpoint_and_pauses(tmp_path):

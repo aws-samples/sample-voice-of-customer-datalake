@@ -263,12 +263,21 @@ class TokenPrices:
         last one as one sum, by the same rule: an upper bound, never below. A sum at or under the threshold means every
         call was, and is exact. A sum over it is priced whole at the long-context figures, which overstates it when it
         holds calls that were each at or under the threshold (several Haiku 5.5 calls of up to 100,000 input tokens
-        each, together over it: counted at five times the input and output AWS bills them)."""
+        each, together over it: counted at five times the input and output AWS bills them). (8.00.00) The native
+        harness says which of its tokens came from calls within the threshold, call by call (``standard``,
+        ``token_usd``'s ``standard_in``), so only the rest is a sum: exact. Kiro's credits, and a harness that does not
+        say, keep this upper bound."""
         own = self.prices.get(model)
         tier = self.long_context.get(model)
         if own is None or tier is None or not past_threshold(tier.from_tokens, tokens_in):
             return self.of(model)
         return _dearer(tier.price, own)
+
+    def standard(self, model: str) -> TokenPrice:
+        """(8.00.00) The price of a call the harness judged within ``model``'s long-context threshold (harness/status.py
+        ``within_standard``): ``for_call`` of a call with no input, so a tier whose threshold AWS names nowhere still
+        prices it long (the harness never judges one of those), and any other model at ``of``."""
+        return self.for_call(model, 0)
 
     def dearest(self) -> TokenPrice:
         """Each part's highest price among the listed models, part by part, (8.00.00) their long-context figures
@@ -284,16 +293,30 @@ class TokenPrices:
 NO_TOKEN_PRICES: Final = TokenPrices(prices={}, long_context={})
 
 
-def token_usd(prices: TokenPrices, model: str, tokens_in: int, tokens_out: int) -> Decimal:
-    """What ``tokens_in`` input and ``tokens_out`` output tokens of ``model`` cost at ``prices`` (``TokenPrices.for_call``:
-    one call's tokens by its tier, several calls' sum by the same rule, an upper bound that overstates a sum over the
-    threshold of calls each under it), in USD, rounded up to the 12th digit (a sum DynamoDB stores exactly, never below
-    what was used; a plain 0, never 0E-12). Pure: the session store prices each write's tokens with it, and the
-    learning step its own model call."""
-    if min(tokens_in, tokens_out) < 0:
+def _usd(price: TokenPrice, tokens_in: int, tokens_out: int) -> Decimal:
+    """Input and output at ``price``, unrounded (``token_usd`` rounds the whole once)."""
+    return (Decimal(tokens_in) * price.input + Decimal(tokens_out) * price.output) / TOKENS_PER_MILLION
+
+
+def token_usd(prices: TokenPrices, model: str, tokens_in: int, tokens_out: int, *, standard_in: int = 0,
+              standard_out: int = 0) -> Decimal:
+    """What ``tokens_in`` input and ``tokens_out`` output tokens of ``model`` cost at ``prices``, in USD, rounded up to
+    the 12th digit (a sum DynamoDB stores exactly, never below what was used; a plain 0, never 0E-12). Pure: the
+    session store prices each write's tokens with it, and the learning step its own model call.
+
+    (8.00.00) ``standard_in`` / ``standard_out``: of them, the tokens of calls the harness judged within the model's
+    long-context threshold call by call (``interface.STANDARD_IN``), at the standard figures (``TokenPrices.standard``);
+    the rest by ``TokenPrices.for_call`` as one sum. From the native harness the rest is its long calls only, each over
+    the threshold, so the whole is exact (twenty calls of 10,000 Haiku 5.5 tokens cost the standard figures). With none
+    said (0: Kiro's credits, an older harness) the rest is every token, priced as one sum: an upper bound that
+    overstates a sum over the threshold of calls each under it, never below. A part said above its tokens counts as
+    the tokens (never a negative rest)."""
+    if min(tokens_in, tokens_out, standard_in, standard_out) < 0:
         raise ValueError('a token count is never below zero')
-    price = prices.for_call(model, tokens_in)
-    usd = (Decimal(tokens_in) * price.input + Decimal(tokens_out) * price.output) / TOKENS_PER_MILLION
+    standard_in, standard_out = min(standard_in, tokens_in), min(standard_out, tokens_out)
+    rest_in, rest_out = tokens_in - standard_in, tokens_out - standard_out
+    usd = (_usd(prices.standard(model), standard_in, standard_out)
+           + _usd(prices.for_call(model, rest_in), rest_in, rest_out))
     return usd.quantize(USD_STEP, rounding=ROUND_CEILING) or Decimal(0)
 
 

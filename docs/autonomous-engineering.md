@@ -1035,7 +1035,11 @@ Opus 5.5 $4 / $20, Sonnet 5.5 $2 / $10, Haiku 5.5 $0.10 / $0.50, Opus 5 and Opus
 Sonnet 4.6 $3 / $15, Haiku 4.5 $1 / $5, Fable 5.2 $8 / $40 per million, with their cache prices; a model with no price,
 such as an `eu.` profile's id, at the dearest figure of each part among them, an upper bound; (8.00.00) a call past a
 model's long-context threshold at its long-context figures: a Haiku 5.5 call of more than 100,000 input tokens at
-$0.50 / $2.50 (its Amazon Bedrock model card), each session write's summed tokens judged together, an upper bound;
+$0.50 / $2.50 (its Amazon Bedrock model card), judged call by call: the native harness reports, beside each model's
+tokens, those of its calls within the threshold (`standard_in`, `standard_out`), priced at the standard figures, and
+the rest at the long-context ones, so twenty 10,000-token calls cost the standard figures; a harness that does not
+report them (Kiro, whose turns report credits, or an older harness) has each session write's summed tokens judged
+together, an upper bound;
 `-c engineeringModelPrices`),
 Kiro credits at `-c engineeringKiroCreditPrice` (0.04 USD), bounded by `-c engineeringRunCapUsd` (50 USD).
 
