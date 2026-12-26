@@ -60,6 +60,28 @@ ATTRIBUTING_FUNCTIONS = {
     # 8.00.00: a workspace's email (its inbox's, or the deployment's once moved into default): the relevance gate's
     # and the attachments' model calls, for that block only (``attributed``).
     ('email_intake/intake.py', '_model_scope'),
+    # 8.00.00 (G8, TENETS.md D8): each scope's pass of a scheduled fan-out, for that pass only (``attributed``; None
+    # the deployment's): the memory scanner's cursor reads, status reads and cursor writes, memory retention's sweep,
+    # the brief dispatch's pass, the agent heartbeat's pass and registry walk, a trial's pause, the plugin tick's
+    # start of each workspace's run (test_fan_out_attribution.py and, the tick's,
+    # plugins/_shared/test/test_tick_and_webhook_attribution.py pin each one's lines).
+    ('memory/scanner/handler.py', '_cursors'),
+    ('memory/scanner/handler.py', '_active'),
+    ('memory/scanner/handler.py', 'scan_and_enqueue'),
+    ('memory/retention/handler.py', '_sweep_one'),
+    ('briefing/dispatch.py', 'dispatch'),
+    ('agents/heartbeat/handler.py', '_tick_scope'),
+    ('agents/heartbeat/handler.py', '_walk_registry'),
+    ('jobs/trial_expiry/handler.py', 'handle_event'),
+    ('plugins/_shared/base_ingestor.py', 'fan_out_tick'),
+    # 8.00.00 (G8): the entry points that find their workspace from a stored row, never a header: an MCP credential's
+    # own workspace, a public form's lookup row, a room vote's routing row, a review link's routing row and an accepted
+    # webhook delivery's workspace (api/test/test_public_route_attribution.py; the webhook's in the plugin test above).
+    ('api/mcp_global_handler.py', '_attributed_to_token'),
+    ('api/feedback_form_handler.py', '_public_form'),
+    ('api/ballots_handler.py', '_routed_workspace'),
+    ('shared/document_review_routes.py', '_reviewer'),
+    ('plugins/_shared/base_webhook.py', '_enabled_delivery'),
 }
 
 
@@ -326,6 +348,17 @@ def test_attributed_holds_only_inside_its_block_and_restores_what_was_before():
         with usage_meter.attributed(value):
             assert current_attribution() == UNATTRIBUTED
     assert current_attribution() == DEPLOYMENT
+
+
+def test_attributed_none_is_the_deployment_for_its_block_only():
+    """A scheduled fan-out's pass of the deployment's own rows (8.00.00): DEPLOYMENT inside, what was before after."""
+    assert current_attribution() == UNATTRIBUTED
+    with usage_meter.attributed(None):
+        assert current_attribution() == DEPLOYMENT
+        with usage_meter.attributed(WS):
+            assert current_attribution() == WS
+        assert current_attribution() == DEPLOYMENT
+    assert current_attribution() == UNATTRIBUTED
 
 
 def test_a_call_inside_an_attributed_block_is_counted_to_it(log):

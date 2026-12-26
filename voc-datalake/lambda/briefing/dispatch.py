@@ -18,6 +18,7 @@ from botocore.exceptions import ClientError
 
 from shared import briefing_prefs as prefs
 from shared import briefing_store as store
+from shared import usage_meter
 from shared.aws import is_conditional_check_failure
 from shared.briefing_requests import REASON_SCHEDULED, build_message
 from shared.ingest_tables import scoped_calls
@@ -68,15 +69,17 @@ def _send(sqs: Any, queue_url: str, bodies: list[str]) -> None:
 def dispatch(aggregates_table: Any, sqs: Any, queue_url: str, now: datetime, *,
              workspace: WorkspaceScope | None) -> dict[str, int]:
     """One tick's pass of one scope (``workspace``, or the deployment's with None): ``{subscribers, queued}``. Each
-    message names the scope's workspace, so its build reads and writes that workspace's rows only."""
-    bodies, seen = [], 0
-    for row in subscribers(aggregates_table, workspace):
-        seen += 1
-        sub, username = row.get('sub'), row.get('username')
-        day = due_day(row, now)
-        if not isinstance(sub, str) or not isinstance(username, str) or day is None:
-            continue
-        if claim(aggregates_table, row, day, workspace):
-            bodies.append(build_message(sub, username, REASON_SCHEDULED, workspace=workspace))
-    _send(sqs, queue_url, bodies)
-    return {'subscribers': seen, 'queued': len(bodies)}
+    message names the scope's workspace, so its build reads and writes that workspace's rows only; the pass's lines are
+    that scope's (shared/usage_meter.py ``attributed``, TENETS.md D8)."""
+    with usage_meter.attributed(None if workspace is None else workspace.ws):
+        bodies, seen = [], 0
+        for row in subscribers(aggregates_table, workspace):
+            seen += 1
+            sub, username = row.get('sub'), row.get('username')
+            day = due_day(row, now)
+            if not isinstance(sub, str) or not isinstance(username, str) or day is None:
+                continue
+            if claim(aggregates_table, row, day, workspace):
+                bodies.append(build_message(sub, username, REASON_SCHEDULED, workspace=workspace))
+        _send(sqs, queue_url, bodies)
+        return {'subscribers': seen, 'queued': len(bodies)}

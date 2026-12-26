@@ -57,7 +57,15 @@ from aws_lambda_powertools.event_handler import Response
 from boto3.dynamodb.conditions import Key
 from botocore.exceptions import BotoCoreError, ClientError
 
-from shared import category_access, deployment_freeze, feedback_category, form_theme, null_origin_cors, prototype_pins
+from shared import (
+    category_access,
+    deployment_freeze,
+    feedback_category,
+    form_theme,
+    null_origin_cors,
+    prototype_pins,
+    usage_meter,
+)
 from shared import forms_recall as recall
 from shared import forms_v2 as fv2
 from shared import forms_v2_csv as fcsv
@@ -435,9 +443,11 @@ def _refuse_a_workspaces_id(form_id: str, failure_message: str) -> None:
 
 def _public_form(raw_id: Any, failure_message: str) -> tuple[str, dict, RoutedWorkspace | None]:
     """A public route's form: its id (404 when it cannot be one), the workspace its lookup row routes it to (None:
-    a deployment form) and the stored form there (404 when absent)."""
+    a deployment form) and the stored form there (404 when absent). From the routing on, the request's lines and
+    calls are that workspace's, or the deployment's (shared/usage_meter.py ``attribute``, TENETS.md D8)."""
     form_id = _public_form_id(raw_id)
     routed = _route_form(form_id, failure_message)
+    usage_meter.attribute(None if routed is None else routed.ws)
     form = _read_form(form_id, failure_message, routed.scope if routed else None)
     if fv2.imported_of(form) is not None:
         raise NotFoundError('Form not found')  # an imported form has no public link (7.67.00)

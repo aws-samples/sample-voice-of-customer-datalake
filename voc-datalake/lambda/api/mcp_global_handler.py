@@ -64,7 +64,7 @@ from typing import Any, Final
 from aws_lambda_powertools import Logger, Metrics, Tracer
 from botocore.exceptions import BotoCoreError, ClientError
 
-from shared import deployment_freeze, deployment_freeze_routes
+from shared import deployment_freeze, deployment_freeze_routes, usage_meter
 from shared import mcp_global_prompts as mpp
 from shared import mcp_global_tokens as gt
 from shared import mcp_protocol as mp
@@ -495,7 +495,8 @@ REFUSED_AFTER_THE_MOVE: Final = ('This token was made outside any workspace, and
                                  'there.')
 #: A workspace credential whose workspace is not active (being moved, or deleted): it reads nothing there, its pin
 #: included (3h-S9, the migration's precondition 2, docs/multi-workspace.md). The refusal is logged with the token's
-#: id; the workspace's id is neither logged nor answered.
+#: id; the workspace's id is never answered, and in the log only as the line's attribution tag (``workspace_id``, the
+#: token's stored workspace: ``_attributed_to_token``, TENETS.md D8).
 WORKSPACE_NOT_OPEN: Final = ("This token's workspace is not open (it is being moved or was deleted): nothing of it "
                              'can be read now')
 
@@ -878,6 +879,14 @@ def _authenticated(event: Mapping[str, Any], req_id: Any) -> dict:
                                              'Internal error: credential check unavailable'))) from exc
     if row is None:
         raise _Refused(_response(401, _error(req_id, MCP_UNAUTHORIZED, MCP_UNAUTHORIZED_MESSAGE)))
+    return _attributed_to_token(row)
+
+
+def _attributed_to_token(row: dict) -> dict:
+    """``row``, with this invocation's lines and Bedrock calls counted to the workspace the token acts in
+    (``gt.token_workspace``: the stored row's, never the request's), or to the deployment for a token made outside any
+    workspace; a damaged stored value is UNATTRIBUTED (shared/usage_meter.py ``attribute``, TENETS.md D8)."""
+    usage_meter.attribute(gt.token_workspace(row))
     return row
 
 
@@ -968,7 +977,7 @@ def _authorize(event: Mapping[str, Any]) -> dict:
     if row is None:
         metrics.add_metric(name=AUTH_DENIED_METRIC, unit='Count', value=1)
         return _authorizer_policy('Deny', method_arn)
-    return _authorizer_policy('Allow', method_arn, str(row['token_id']))
+    return _authorizer_policy('Allow', method_arn, str(_attributed_to_token(row)['token_id']))
 
 
 def _proxy_response(event: dict) -> dict:

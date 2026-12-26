@@ -23,6 +23,7 @@ from collections import Counter
 from datetime import UTC, datetime
 from typing import Any, Final
 
+from shared import usage_meter
 from shared.aws import get_dynamodb_resource
 from shared.enabled_sources import enabled_plugin_ids
 from shared.exceptions import ConfigurationError
@@ -62,15 +63,16 @@ def handle_event(event: object, tables: PauseTables, now: datetime) -> dict[str,
         return {'outcome': IGNORED}
     outcomes: Counter[str] = Counter()
     for ws in due_trials(tables.workspaces, now):
-        try:
-            outcome = pause(tables, ws, now)
-        except Exception:
-            # Any error of one trial (AWS, a write that lost a race, a stored map the code does not expect): the
-            # others are still paused, and the next tick tries this one again.
-            logger.exception('trial_expiry could not pause a trial', extra={'workspace_id': ws})
-            outcomes[PAUSE_FAILED] += 1
-            continue
-        logger.info('trial_expiry', extra={'workspace_id': ws, **outcome})
+        with usage_meter.attributed(ws):  # this trial's lines are its workspace's (TENETS.md D8)
+            try:
+                outcome = pause(tables, ws, now)
+            except Exception:
+                # Any error of one trial (AWS, a write that lost a race, a stored map the code does not expect): the
+                # others are still paused, and the next tick tries this one again.
+                logger.exception('trial_expiry could not pause a trial', extra={'workspace_id': ws})
+                outcomes[PAUSE_FAILED] += 1
+                continue
+            logger.info('trial_expiry', extra={'workspace_id': ws, **outcome})
         outcomes[str(outcome['outcome'])] += 1
     return {'outcome': SWEPT, **outcomes}
 

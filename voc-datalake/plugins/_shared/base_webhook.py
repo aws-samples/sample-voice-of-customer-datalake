@@ -39,6 +39,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from botocore.exceptions import BotoCoreError, ClientError
 
+from shared import usage_meter
 from shared.aws import get_s3_client, get_sqs_client, get_ssm_client
 from shared.deployment_freeze import DeploymentMoving, refusal
 from shared.exceptions import ConflictError
@@ -172,14 +173,16 @@ def _routed_delivery(table: Any, ws: object) -> tuple[bool, RoutedWorkspace | No
 
 def _enabled_delivery(table: Any, route: Callable[[], RoutedWorkspace | None]) -> tuple[bool, RoutedWorkspace | None]:
     """``route``'s workspace when it enabled this plugin: ``(False, routed)``; ``(False, None)`` when ``route`` names
-    none (the deployment's, as before); ``(True, None)`` when it routes nowhere or the plugin is off there."""
+    none (the deployment's, as before); ``(True, None)`` when it routes nowhere or the plugin is off there. An accepted
+    delivery's lines and calls are its workspace's, or the deployment's (shared/usage_meter.py ``attribute``, TENETS.md
+    D8)."""
     try:
         routed = route()
-        if routed is None:
-            return False, None
-        require_plugin_enabled(table, routed.ws, SOURCE_PLATFORM)
+        if routed is not None:
+            require_plugin_enabled(table, routed.ws, SOURCE_PLATFORM)
     except (Unroutable, ConflictError, ValueError):  # ValueError: no plugin id configured (SOURCE_PLATFORM)
         return True, None
+    usage_meter.attribute(None if routed is None else routed.ws)
     return False, routed
 
 

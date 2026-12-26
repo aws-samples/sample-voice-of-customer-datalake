@@ -8,9 +8,10 @@ and audited); nothing here is a way round that.
 * Attribution. Every line of the shared logger carries ``workspace_id`` (``tag_record``, a filter shared/usage_meter.py
   installs): the workspace the code resolved for this context, as the Bedrock meter counts it (``DEPLOYMENT`` once a
   request or message resolved none, the workspace's id once it resolved one, ``UNATTRIBUTED`` before either; reset at
-  each invocation's start and end). Never a header's word: a job that does not call ``message_scope`` and a public
-  route that finds its workspace from a stored row resolve nothing through the resolvers, so their lines stay
-  ``UNATTRIBUTED``.
+  each invocation's start and end). Never a header's word: a job that does not call ``message_scope`` resolves
+  nothing through the resolvers, so its lines stay ``UNATTRIBUTED``; a scheduled fan-out tags each scope's pass with
+  that scope, and a public route, a webhook or an MCP credential that finds its workspace from a stored row tags the
+  rest of its request with it (8.00.00, shared/usage_meter.py).
 * A text names a workspace when it holds a workspace id or a workspace key (``WS#``): ``names_a_workspace``. A backstop:
   it cannot see a workspace's slug or content that carries no id, so the tag carries the rule.
 * A failure queue's message body is shown only when it parses (JSON), names no workspace and holds nothing encoded (a

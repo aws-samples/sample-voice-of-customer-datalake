@@ -47,7 +47,7 @@ from boto3.dynamodb.conditions import Attr, Key
 from botocore.exceptions import BotoCoreError, ClientError
 
 from agents.heartbeat import engineering, issues
-from shared import agents_on, workflow_schema
+from shared import agents_on, usage_meter, workflow_schema
 from shared import agents_store as store
 from shared import engineering_agent_runs as eng_runs
 from shared.agent_runs_scope import runs_workspace
@@ -699,22 +699,24 @@ def _walk_registry(table: Any, context: Any, now: datetime, outcomes: dict[str, 
             agents_on.save_cursor(table, ws)
             outcomes['workspaces_left'] = outcomes.get('workspaces_left', 0) + 1
             return
-        try:
-            # A workspace being deleted (or gone) gets no pass: a lock healed there would write its agent's row back
-            # after the delete's agents sweep. Its row stays for the delete to release.
-            if not is_live_workspace(ws, WORKSPACE_STATUS_UNREAD):
-                outcomes['workspaces_not_active'] = outcomes.get('workspaces_not_active', 0) + 1
-                continue
-            passed = _tick_scope(table, context, now, scope_from_message({WORKSPACE_FIELD: ws}), outcomes, moved=False)
-            if passed.cut_short:
-                agents_on.save_cursor(table, ws)
-                outcomes['workspaces_left'] = outcomes.get('workspaces_left', 0) + 1
-                return
-            if passed.on == 0 and _settled(since, now):
-                agents_on.rest_if_unchanged(table, ws, since, now.isoformat())
-        except (ApiError, ClientError, BotoCoreError):
-            logger.exception("Agent heartbeat failed for one workspace's pass", extra={'workspace_id': ws})
-            outcomes['error'] = outcomes.get('error', 0) + 1
+        with usage_meter.attributed(ws):  # this workspace's iteration logs as that workspace's (TENETS.md D8)
+            try:
+                # A workspace being deleted (or gone) gets no pass: a lock healed there would write its agent's row
+                # back after the delete's agents sweep. Its row stays for the delete to release.
+                if not is_live_workspace(ws, WORKSPACE_STATUS_UNREAD):
+                    outcomes['workspaces_not_active'] = outcomes.get('workspaces_not_active', 0) + 1
+                    continue
+                passed = _tick_scope(table, context, now, scope_from_message({WORKSPACE_FIELD: ws}), outcomes,
+                                     moved=False)
+                if passed.cut_short:
+                    agents_on.save_cursor(table, ws)
+                    outcomes['workspaces_left'] = outcomes.get('workspaces_left', 0) + 1
+                    return
+                if passed.on == 0 and _settled(since, now):
+                    agents_on.rest_if_unchanged(table, ws, since, now.isoformat())
+            except (ApiError, ClientError, BotoCoreError):
+                logger.exception("Agent heartbeat failed for one workspace's pass", extra={'workspace_id': ws})
+                outcomes['error'] = outcomes.get('error', 0) + 1
     if cursor is not None:
         agents_on.save_cursor(table, None)
 
@@ -742,8 +744,10 @@ MOVED_TO_DEFAULT: Final = 'moved_to_default'
 def _tick_scope(table: Any, context: Any, now: datetime, workspace: WorkspaceScope | None,
                 outcomes: dict[str, int], *, moved: bool) -> ScopePass:
     """``_tick_in_scope`` inside the pass's own engineering scope (8.00.00, W4: shared/engineering_scope.py
-    ``use_scope``): a workspace's engineering agents start and heal their runs on that workspace's keys."""
-    with use_scope(scope_of(workspace.ws if workspace is not None else None)):
+    ``use_scope``): a workspace's engineering agents start and heal their runs on that workspace's keys; and the
+    pass's lines are that scope's (shared/usage_meter.py ``attributed``, TENETS.md D8)."""
+    ws = workspace.ws if workspace is not None else None
+    with use_scope(scope_of(ws)), usage_meter.attributed(ws):
         return _tick_in_scope(table, context, now, workspace, outcomes, moved=moved)
 
 

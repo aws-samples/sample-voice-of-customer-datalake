@@ -37,6 +37,7 @@ from botocore.exceptions import BotoCoreError, ClientError
 # Add shared module to path
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
+from shared import usage_meter
 from shared.aws import (
     CONDITION_FAILED,
     clear_secret_cache,
@@ -151,14 +152,15 @@ def fan_out_tick(plugin_id: str) -> dict:
     failed = skipped = 0
     for ws in workspaces:
         message = {WORKSPACE_FIELD: ws}
-        try:
-            if not workspace_active(scope_from_message(message)):
-                skipped += 1
-                continue
-            invoke_self(message)
-        except (BotoCoreError, ClientError, RuntimeError) as error:
-            failed += 1
-            logger.exception(f"Scheduled run not started: {type(error).__name__}", extra={"workspace_id": ws})
+        with usage_meter.attributed(ws):  # this workspace's start logs as that workspace's (TENETS.md D8)
+            try:
+                if not workspace_active(scope_from_message(message)):
+                    skipped += 1
+                    continue
+                invoke_self(message)
+            except (BotoCoreError, ClientError, RuntimeError) as error:
+                failed += 1
+                logger.exception(f"Scheduled run not started: {type(error).__name__}", extra={"workspace_id": ws})
     if failed:
         metrics.add_metric(name="IngestFanOutFailures", unit="Count", value=failed)
     if skipped:
