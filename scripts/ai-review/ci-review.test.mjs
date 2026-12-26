@@ -362,13 +362,14 @@ test('round 2 reviews only the new commits, carries the open findings by id, and
     assert.doesNotMatch(first.requests[0].system[0].text, /follow-up review/)
 
     // The author pushes one more commit; the bot's round-1 comment is now on the pull request.
-    push(box, {
+    const fix = push(box, {
       files: { 'flag.ts': 'export const natGateway = process.env.NAT === "1"\n' }, message: 'put the NAT gateway behind a flag', body: 'Adds a NAT gateway',
       comments: [comment('ana', 'please check tenet 7'), comment(BOT_LOGIN, round1, { html_url: 'https://github.com/o/r/pull/9#issuecomment-1' })],
     })
 
+    // The fix is cited as git has it: the pushed commit and a line its file has there (fixVerifier).
     const second = fakeBedrock([
-      reply('STATUS -- T1 -- RESOLVED -- behind the NAT flag now, commit 1a2b3c4 flag.ts:1\nREVIEW-VERDICT: tenets PASS\n'),
+      reply(`STATUS -- T1 -- RESOLVED -- behind the NAT flag now, commit ${fix.slice(0, 7)} flag.ts:1\nREVIEW-VERDICT: tenets PASS\n`),
       reply('NIT -- flag.ts:1 -- name the flag NAT_GATEWAY\nREVIEW-VERDICT: commit WARN\n'),
     ])
     assert.equal(await main(box.args, {}, { call: second.call }), 0)
@@ -397,6 +398,37 @@ async function roundOne(box) {
   await main(box.args, {}, { call: fakeBedrock([reply(VIOLATION), reply(PASS('commit'))]).call })
   return readFileSync(join(box.dir, 'comment.md'), 'utf8')
 }
+
+test('a blocker RESOLVED stays open unless its cited commit is in the pull request and the file has the line there', async () => {
+  const box = scratch()
+  try {
+    const round1 = await roundOne(box)
+    const fix = push(box, { files: { 'flag.ts': 'export const flag = 1\n' }, message: 'a flag', comments: [comment(BOT_LOGIN, round1)] })
+    const base = spawnSync('git', ['rev-parse', 'refs/pr/base'], { cwd: box.repo, encoding: 'utf8' }).stdout.trim()
+    const round2 = async (note) => {
+      await main(box.args, {}, { call: fakeBedrock([reply(`STATUS -- T1 -- RESOLVED -- ${note}\nREVIEW-VERDICT: tenets PASS\n`), reply(PASS('commit'))]).call })
+      return readFileSync(join(box.dir, 'comment.md'), 'utf8')
+    }
+    for (const note of [
+      'fixed in 1a2b3c4 flag.ts:1', // a SHA git does not have
+      `fixed in ${fix.slice(0, 7)} flag.ts:2`, // a line the file does not have at that commit
+      `fixed in ${fix.slice(0, 7)} nowhere.ts:1`, // a file the commit does not have
+    ]) {
+      assert.match(await round2(note), /RESOLVED citing a commit or file:line the pull request does not have/, note)
+    }
+    // A commit of the repository that is not of this pull request's own history does not count either.
+    const outside = gitIn(box.repo)
+    outside('checkout', '-q', base)
+    writeFileSync(join(box.repo, 'flag.ts'), 'export const flag = 1\n')
+    outside('add', 'flag.ts')
+    outside('commit', '-q', '-m', 'elsewhere')
+    const elsewhere = outside('rev-parse', 'HEAD').stdout.trim()
+    assert.match(await round2(`fixed in ${elsewhere.slice(0, 7)} flag.ts:1`), /RESOLVED citing a commit or file:line/)
+    assert.match(await round2(`fixed in ${fix.slice(0, 7)} flag.ts:1`), /Resolved \(1\)\n {2}T1 /)
+  } finally {
+    rmSync(box.dir, { recursive: true, force: true })
+  }
+})
 
 /** The author pushes a flag commit with the `round` comment and `others` in the conversation. */
 function pushFlagAfter(box, round, others = []) {

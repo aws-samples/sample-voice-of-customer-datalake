@@ -32,7 +32,7 @@ import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { CI_PREAMBLE, converseLong, diffHash, followUpPreamble, latestReview, prContext, readComments, renderComment, REVIEW_ORDER, reviewRounds, writeOutput } from './ci-lib.mjs'
 import { changedPaths, contextFiles, depthBlock, referencedPaths, reviewRange, riskTier, tierNote, TIERS } from './context.mjs'
-import { advanceLedger, emptyLedger, encodeLedger, passVerdict, previousFindingsBlock, stripStatusLines } from './ledger.mjs'
+import { advanceLedger, emptyLedger, encodeLedger, fixVerifier, passVerdict, previousFindingsBlock, stripStatusLines } from './ledger.mjs'
 import { buildPrompt, capDiff, KINDS, parseVerdict } from './lib.mjs'
 import { collectChange, git, gitMaxBuffer } from './review.mjs'
 
@@ -267,7 +267,9 @@ export async function main(argv = process.argv.slice(2), env = process.env, { ca
   // The STATUS lines are read from the raw answer; the comment shows the answer without them (they are in the recap).
   // The people who commented (bots and the reviewers' own comments left out): a blocker answered as ANSWERED must name one.
   const repliers = [...issueComments, ...readComments(readJson(options.reviewComments))].filter((c) => !c.isBot).map((c) => c.login)
-  const { ledger: next, recap } = advanceLedger(ledger, results.map((r) => (r.error ? r : { ...r, output: r.raw })), { repliers })
+  // A blocker RESOLVED must cite a commit of this pull request and a line its file has at that commit (git cat-file).
+  const verifyFix = fixVerifier((args) => git(options.repo, args), head)
+  const { ledger: next, recap } = advanceLedger(ledger, results.map((r) => (r.error ? r : { ...r, output: r.raw })), { repliers, verifyFix })
   // A pass moves its resume point only when it reviewed this head to the end (no failure, no cut answer).
   // A cut DIFF still moves it: the cut is permanent (the same prefix would be cut again every round, and the pass would
   // never converge), so it is disclosed as a partial review instead.

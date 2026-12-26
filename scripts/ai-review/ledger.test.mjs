@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { advanceLedger, decodeLedger, emptyLedger, encodeLedger, MAX_OPEN, parseStatuses, passVerdict, previousFindingsBlock, stripStatusLines } from './ledger.mjs'
+import { advanceLedger, citedFixes, decodeLedger, emptyLedger, encodeLedger, fixVerifier, MAX_OPEN, parseStatuses, passVerdict, previousFindingsBlock, stripStatusLines } from './ledger.mjs'
 import { parseVerdict } from './lib.mjs'
 
 const SHA = 'c'.repeat(40)
@@ -107,6 +107,40 @@ test('the verdict follows what is open now: a resolved blocker clears it, an ope
   assert.equal(passVerdict(advanceLedger(null, [pass('commit', 'no verdict')]).recap.commit, 'INCOMPLETE'), 'INCOMPLETE')
   assert.equal(passVerdict({ error: true, stillOpen: [] }, 'PASS'), null, 'a pass that did not run has no verdict of its own')
   assert.equal(passVerdict({ error: true, stillOpen: first.ledger.findings }, 'PASS'), 'BLOCK', 'but an outage never clears an open blocker')
+})
+
+test('a fix citation is checked against git: a commit in the pull request, and a line its file has there', () => {
+  const FIX = '1a2b3c4'
+  // A fake git: one commit of the pull request (FIX), one elsewhere (9f8e7d6), a.mjs of three lines at FIX.
+  const asked = []
+  const run = (args) => {
+    asked.push(args.join(' '))
+    if (args[0] === 'cat-file' && args[1] === '-e') return ['1a2b3c4^{commit}', '9f8e7d6^{commit}'].includes(args[2]) ? '' : null
+    if (args[0] === 'merge-base') return args[2] === FIX && args[3] === 'refs/pr/head' ? '' : null
+    if (args[0] === 'cat-file' && args[1] === '-p') return args[2] === `${FIX}:a.mjs` ? 'one\ntwo\nthree\n' : null
+    return null
+  }
+  const verify = fixVerifier(run, 'refs/pr/head')
+  assert.deepEqual(citedFixes(`fixed in ${FIX} ./a.mjs:3 and b.ts:9`), [{ sha: FIX, path: 'a.mjs', line: 3 }, { sha: FIX, path: 'b.ts', line: 9 }])
+  assert.equal(verify({ sha: FIX, path: 'a.mjs', line: 3 }), true)
+  assert.equal(verify({ sha: FIX, path: 'a.mjs', line: 4 }), false, 'past the last line')
+  assert.equal(verify({ sha: FIX, path: 'a.mjs', line: 0 }), false)
+  assert.equal(verify({ sha: FIX, path: 'gone.mjs', line: 1 }), false, 'a file the commit does not have')
+  assert.equal(verify({ sha: '9f8e7d6', path: 'a.mjs', line: 1 }), false, 'a commit outside the pull request')
+  assert.equal(verify({ sha: '20261108', path: 'a.mjs', line: 1 }), false, 'a date shaped like a SHA')
+  assert.equal(asked.filter((line) => line === `cat-file -p ${FIX}:a.mjs`).length, 1, 'each file read once a round')
+
+  const first = advanceLedger(null, [pass('commit', `${MUST('cap')}\nREVIEW-VERDICT: commit BLOCK`)])
+  const round2 = (note) => advanceLedger(first.ledger, [pass('commit', `STATUS -- C1 -- RESOLVED -- ${note}\nREVIEW-VERDICT: commit PASS`)], { verifyFix: verify })
+  assert.deepEqual(round2(`fixed in ${FIX} a.mjs:2`).recap.commit.resolved.map((f) => f.id), ['C1'])
+  // One verified pair among others is enough; none keeps the blocker open, saying why.
+  assert.deepEqual(round2(`9f8e7d6 a.mjs:1, then ${FIX} a.mjs:1`).recap.commit.resolved.map((f) => f.id), ['C1'])
+  for (const note of ['fixed in 9f8e7d6 a.mjs:1', `fixed in ${FIX} a.mjs:12`, 'fixed in 0000000 a.mjs:1']) {
+    const { recap } = round2(note)
+    assert.equal(passVerdict(recap.commit, 'PASS'), 'BLOCK', note)
+    assert.match(recap.commit.stillOpen[0].note, /^RESOLVED citing a commit or file:line the pull request does not have: /)
+  }
+  assert.match(round2('trust me').recap.commit.stillOpen[0].note, /^RESOLVED without a commit and file:line cited: /)
 })
 
 test('past 40 open findings the oldest non-blocking ones are dropped and counted; blockers stay', () => {
