@@ -78,6 +78,9 @@ from shared.workspace_routing import RoutedWorkspace
 #: anything near this is not a delivery this plugin needs to read.
 MAX_BODY_BYTES = 1_000_000
 SIGNATURE_PREFIX = "sha256="
+#: The key the HMAC is computed with when a delivery has no secret to check (``signature_matches``): random per
+#: container, never a secret of anyone's, and the answer is refused whatever it computes.
+_NO_SECRET_KEY = os.urandom(32)
 _IGNORED_ACTIONS = frozenset({"deleted", "transferred", "pinned", "unpinned", "locked", "unlocked"})
 #: The deployment's GitHub Apps' parameters (``/[<prefix>-]voc/engineering/_github-app/``), set only with the engineering
 #: agents on; this role may read each App's ``…/webhook`` parameter and nothing else of them.
@@ -179,11 +182,20 @@ def _names_app(headers: object, app_id: str) -> bool:
 
 
 def signature_matches(secret: str, body: bytes, signature: str | None) -> bool:
-    """Constant-time check of GitHub's ``X-Hub-Signature-256`` over the exact body bytes."""
-    if not secret or not signature or not signature.startswith(SIGNATURE_PREFIX):
+    """Constant-time check of GitHub's ``X-Hub-Signature-256`` over the exact body bytes.
+
+    With no secret (a workspace that routes nowhere, one whose parameter holds no ``webhook_secret``, an App secret
+    that cannot be read) the HMAC is still computed over the body, with ``_NO_SECRET_KEY``, and compared, then
+    refused (8.00.00): the work a signed delivery costs depends on its body alone, so the answer's time does not say
+    whether the workspace routes anywhere (a 1 MB body costs milliseconds of HMAC, which a missing secret used to
+    skip). A delivery with no ``sha256=`` signature at all is refused at once whatever the workspace: that depends on
+    the request alone."""
+    if not signature or not signature.startswith(SIGNATURE_PREFIX):
         return False
-    expected = SIGNATURE_PREFIX + hmac.new(secret.encode("utf-8"), body, hashlib.sha256).hexdigest()
-    return hmac.compare_digest(expected.encode("utf-8"), signature.strip().encode("utf-8"))
+    key = secret.encode("utf-8") if secret else _NO_SECRET_KEY
+    expected = SIGNATURE_PREFIX + hmac.new(key, body, hashlib.sha256).hexdigest()
+    matches = hmac.compare_digest(expected.encode("utf-8"), signature.strip().encode("utf-8"))
+    return bool(secret) and matches
 
 
 class GitHubIssuesWebhook(BaseWebhook):

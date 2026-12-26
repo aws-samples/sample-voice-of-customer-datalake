@@ -206,7 +206,30 @@ def test_a_workspace_that_routes_nowhere_costs_no_secret_read(hook, ws):
     secrets.assert_not_called()
 
 
-@pytest.mark.parametrize('ws', [WS_A, WS_UNKNOWN, WS_NO_HOOK])
+def _hmac_keys_over_the_body(handler: Any, event: dict) -> list[bytes]:
+    """Answer ``event`` (the bad signature's 401) and return the key of every HMAC computed over its body."""
+    body = event['body'].encode()
+    with patch.object(hmac, 'new', wraps=hmac.new) as computed:
+        assert _call(handler, event) == BAD_SIGNATURE
+    return [c.args[0] for c in computed.call_args_list if c.args[1:2] == (body,)]
+
+
+@pytest.mark.parametrize('ws', [WS_UNKNOWN, WS_GONE, WS_NOT_ENABLED, WS_NO_HOOK])
+def test_a_workspace_that_routes_nowhere_still_computes_the_hmac_over_the_body(hook, ws):
+    """8.00.00 (G11): a refused workspace has no secret, yet the HMAC over the body is computed (with a key no
+    secret is), so the answer's time does not say whether the workspace routes anywhere; the answer is the same 401."""
+    handler, _sqs, _secrets, _archive = hook
+
+    [key] = _hmac_keys_over_the_body(handler, _delivery(ws, SECRET_A))
+
+    assert key not in (b'', SECRET_A.encode(), SECRET_B.encode())
+
+
+def test_a_routed_workspace_computes_the_one_hmac_too(hook):
+    """The same work on the routed path: one HMAC over the body, with the workspace's own secret."""
+    handler, _sqs, _secrets, _archive = hook
+
+    assert _hmac_keys_over_the_body(handler, _delivery(WS_B, SECRET_A)) == [SECRET_B.encode()]
 def test_the_body_checks_come_first_so_they_confirm_no_workspace(hook, ws):
     handler, _sqs, _secrets, _archive = hook
     big = b'{"x": "' + b'a' * 1_000_001 + b'"}'

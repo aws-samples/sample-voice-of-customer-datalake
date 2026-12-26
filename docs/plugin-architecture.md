@@ -369,8 +369,11 @@ A verified delivery is archived under `ws/{ws}/raw/<id>/` and queued with that w
 Every failure gets the same answer as a bad signature (`github_issues`: 401, after the body checks), so
 the answer does not say whether a workspace exists or uses the plugin: a malformed or unknown id, a
 workspace being deleted, a workspace that has not enabled the plugin, a parameter that is missing or
-holds no webhook secret, a signature made with another workspace's secret and an unsigned delivery. The
-time the answer takes can still differ (a workspace that routes nowhere costs no secret read).
+holds no webhook secret, a signature made with another workspace's secret and an unsigned delivery. Since
+8.00.00 the signature check does the same work on every path: with no secret to check, the HMAC over the body is
+still computed (with a random key of the container's) and compared, then refused, so a large body costs the same
+whether the workspace routes or not. What still differs is the stored reads: a workspace that routes also costs
+its plugin row and, at most once a minute per container, its parameter.
 
 A warm Lambda container keeps a workspace's secret for 60 seconds and then reads it again, so a
 rotated webhook secret takes effect in every container within 60 s, and a flood of forged deliveries
