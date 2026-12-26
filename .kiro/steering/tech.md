@@ -116,7 +116,11 @@ conductor loop, `voc-agent-conductor` (init / advance / fail), dispatching each 
 are path-style (`memory/extractor/handler.lambda_handler`). The runtime reaches
 project, feedback and memory data only by invoking `voc-projects-api` / `voc-metrics-api` /
 `voc-memory-api` as the `agent:` principal (names from `lib/utils/function-names.ts`); a finished
-run is queued to `voc-memory-extract` as an `agent_run` memory source. The settings API also reads and writes the
+run is queued to `voc-memory-extract` as an `agent_run` memory source. With `-c emailFrom` only (8.00.00, G258), a run
+that enters `needs_human` is handed by the conductor to `voc-agent-decision-mail` (`agents/decision_mail/handler.py`,
+one async invoke, no retry): the people its Home card is for who opted in (`/settings/my-decision-email`), re-checked
+in Cognito, get one email per run, at most 10 a day (`ses:SendEmail` pinned by `ses:FromAddress`; aggregates writes
+pinned to `AGENTMAIL` and `WS#{one id}#AGENTMAIL`; docs/autonomous-agents.md "Email when a run waits"). The settings API also reads and writes the
 `voc/design-integrations` secret (a workspace's tokens: its `_design_tools` credentials parameter) and reads and puts `company-context/*` objects (docs/company-context.md).
 
 Plan mode (docs/assistant-plan-mode.md, docs/autonomous-agents.md → "Plans"): an approved

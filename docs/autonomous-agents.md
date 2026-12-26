@@ -6,8 +6,9 @@ research, write a PR/FAQ and PRD, have the personas review them until they agree
 company design system, review that, and hand the result to the right owner. Administrators create, edit and enable
 agents: in a workspace its admins acting for themselves (never the deployment's `admins` group or a delegated
 caller), outside one the deployment's administrators. Any signed-in user (in a workspace, any member) can read the
-agents whose whole scope their category access covers. Notifications are
-in-app only.
+agents whose whole scope their category access covers. A run that stops for a person shows on Home ("needs your
+decision") and in the app's notices; with `-c emailFrom`, a person who turns it on in Account → Preferences also gets
+an email (below, "Email when a run waits"). No other agent notification goes by email (the owner's decision, G258).
 
 The crew model follows KiroCrew: a **conductor** decides and verifies but never does the work. **Crewmates**
 (worker, reviewer, persona) are Bedrock tool loops with their own transcript, and they talk only through the
@@ -925,6 +926,34 @@ decided) or the agent already has another active run. The run view carries `need
   judges a resumed run's staleness (24 h) from `resumed_at`. The memory extractor is queued again when the resumed
   run finishes; duplicates of what the first stop taught are merged (same supporter, no extra weight).
 
+### Email when a run waits (8.00.00, G258)
+
+The owner's decision: email for one thing only, a run that enters `needs_human`, opt-in per person, and only on a
+deployment with `-c emailFrom` (SES, like the participants' asks; [deployment.md](deployment.md)). Without the flag
+nothing is built and Account shows no setting.
+
+- **The setting.** Account → Preferences → "Agent decisions by email" (`GET`/`PUT /settings/my-decision-email`,
+  [account-vs-admin.md](account-vs-admin.md)): off by default, a person's own choice in each workspace (in voc-aggregates
+  `WS#{ws}#AGENTMAIL` / `USER#{sub}`; the deployment's `AGENTMAIL` outside one), never a delegated caller's. A save
+  keeps the language the app is in, the email's language.
+- **Who.** The people the run's Home card is for: the scope's admins for every agent (a workspace's: its members whose
+  role is `admin`; outside one: the `admins` group), everyone else only for the agents they own (in a workspace, while
+  still a member). Each is checked again before the send: the account enabled in Cognito, its `sub` the one that opted
+  in, its email verified (the address is read from Cognito, never stored). Another workspace's people are never read.
+- **When.** The conductor's `_finish`, the one place a run enters `needs_human`, hands the run to
+  `voc-agent-decision-mail` (one asynchronous invoke, no retry, no schedule; `lambda/agents/decision_mail/`). The worker
+  sends only while the run still waits as its agent's last run; once per run per person (a conditional
+  `SENT#{run}#{sub}` row, 30-day `ttl`); at most 10 a day per person in a scope (`DAY#{day}#{sub}`, 2-day `ttl`). A
+  failed hand-off, read or send is logged and counted (`AgentDecisionEmails` by `Outcome`) and never fails the run or
+  anyone else's email.
+- **What.** The agent's name, the step that waits, the link to the agent's runs (`/agents/{id}/runs`, under
+  `/workspace/{slug}` in a workspace), and "turn them off in Account → Preferences". No review, no persona objection,
+  no model output, no reason text. A name that reads as a link or an address is not shown (the agent's id instead, the
+  step left out). In the person's language (the 9 UI languages), else English.
+- **Data.** A workspace's opt-ins and guards are swept by its hard delete with its settings and left out of its export
+  (each member's own); the deployment's opt-ins stay where they are at the migration into `default`, where each person
+  opts in again.
+
 ## Storage — `voc-agents` (Core stack, on-demand, KMS, PITR, kept on stack deletion unless `-c protectData=false`)
 
 | pk | sk | Row |
@@ -1044,7 +1073,8 @@ approval). An approved plan that has not started within 24 h is `expired` — wr
 |---|---|---|---|
 | `voc-agents-api` (`agents_handler.py`) | Api | `/agents`, `/agents/{proxy+}`, `/workflows`, `/workflows/{proxy+}` (Cognito) | agents Get/Put/Update/Query (no DeleteItem; an issue's triage rows and a Kiro key's model listings write-denied); aggregates GetItem; KMS through DynamoDB; StartExecution on voc-agent-run (agent runs and plans); Stop/DescribeExecution on its executions only; voc-workspaces membership, freeze and mark reads; with the engineering agents on, the module's reads and writes (`engineeringReads` in `lib/stacks/api-assistant-lambdas.ts`, `lib/stacks/api-engineering-run-reads.ts`), part of them in VocCoreStack's customer-managed policies `AgentsApiEngineeringPolicy`, `AgentsApiKiroKeyWrites` and `DenyKiroListingWritesPolicy` (`lib/stacks/api-core-policies.ts`) |
 | `voc-agent-heartbeat` | Processing | EventBridge `rate(15 minutes)` | agents Get/Put/Update/Query (the rows other roles own write-denied: the hard cap, the connections, the triage rows, the Kiro listings); feedback Query; aggregates Get/Query and its scheduled-run record; StartExecution; voc-workspaces freeze, mark and membership reads; with the engineering agents on (the default; `lib/stacks/agent-heartbeat-engineering.ts`): invoke `voc-engineering-start` by unqualified name, voc-engineering GetItem on `WS#*#RUN#*` only, Cognito AdminGetUser + AdminListGroupsForUser on the user pool (the owner's re-check) |
-| `voc-agent-conductor` | Processing | voc-agent-run tasks | agents Get/Put/Update/Query (the same Denies); aggregates GetItem; jobs GetItem (plan waits); Cognito AdminGetUser + AdminListGroupsForUser on the user pool (plan approver re-check); voc-workspaces membership reads; SendMessage memory-extract; publish on the realtime `runs` namespace; invoke `voc-projects-api` by unqualified name (it verifies every claimed result as the agent); Bedrock allowlist |
+| `voc-agent-conductor` | Processing | voc-agent-run tasks | agents Get/Put/Update/Query (the same Denies); aggregates GetItem; jobs GetItem (plan waits); Cognito AdminGetUser + AdminListGroupsForUser on the user pool (plan approver re-check); voc-workspaces membership reads; SendMessage memory-extract; publish on the realtime `runs` namespace; invoke `voc-projects-api` by unqualified name (it verifies every claimed result as the agent); with `-c emailFrom` only, invoke `voc-agent-decision-mail` by unqualified name (`InvokeDecisionMail`); Bedrock allowlist |
+| `voc-agent-decision-mail` (with `-c emailFrom` only; `agents/decision_mail/handler.py`) | Processing | the conductor's asynchronous invoke when a run enters `needs_human` (no retry) | agents GetItem; aggregates Query, PutItem and UpdateItem pinned by `dynamodb:LeadingKeys` to `AGENTMAIL` and `WS#{one id}#AGENTMAIL`; voc-workspaces membership reads (role and status projections); Cognito AdminGetUser + AdminListGroupsForUser on the user pool; `ses:SendEmail` from exactly the `-c emailFrom` address (`ses:FromAddress`); KMS; no delete |
 | `voc-agent-nodes` | Processing | voc-agent-run `ExecuteNode` / `PollNode` | agents Get/Put/Update/Query (the same Denies); aggregates Get/Query; raw `prototypes/*` and `ws/*/prototypes/*` read; `bedrock-agentcore:InvokeGateway` on the web-search gateway when it is deployed; invoke `voc-projects-api`, `voc-metrics-api` and `voc-memory-api` by unqualified name; Bedrock allowlist |
 | `voc-agent-persona-panel` | Processing | voc-agent-run `PersonaPanel` | agents Get/Put/Update/Query (the same Denies); aggregates GetItem; raw `prototypes/*` and `ws/*/prototypes/*` read; invoke `voc-projects-api`; Bedrock allowlist |
 | `voc-plan-step` (Node.js, `lambda/stream/src/plan-step/handler.ts`) | Processing | voc-agent-run plan Map (invoked by the state machine, never by the conductor) | aggregates GetItem + Query; feedback read (think steps' `search_feedback`); voc-workspaces reads of the approver's membership, the workspace's status and slug, and the freeze and mark; KMS decrypt; Bedrock allowlist (InvokeModel + stream); invoke by unqualified name exactly the projects, metrics, feedback-form, settings, scrapers, memory, agents, integrations and feedback-edit API Lambdas (`PLAN_STEP_DELEGATES`; never the users API — user writes are card-only and think steps never get the directory); no table writes |

@@ -1174,7 +1174,7 @@ the emailed code proves the person owns the inbox. See [document-review.md](docu
 With the flag, `config.json` carries `features.email: true`, written by the CDK deploy and, from the
 `EmailAvailable` (VocApiStack) output, by `npm run deploy:frontend` too.
 
-`-c emailFrom=noreply@voc.example.com` (or `"emailFrom"` in `cdk.context.json`) turns on three
+`-c emailFrom=noreply@voc.example.com` (or `"emailFrom"` in `cdk.context.json`) turns on four
 email features:
 
 - **Asks:** `voc-engagement-api` may `ses:SendEmail` only with that From address
@@ -1189,6 +1189,12 @@ email features:
   send is best effort (a failure never undoes the add, the members page says whether it went). A
   new email still gets only Cognito's own invitation. See
   [multi-workspace.md](multi-workspace.md#invites).
+- **Agent decision emails** (8.00.00): VocProcessingStack builds `voc-agent-decision-mail`, which emails a person,
+  once per run and at most 10 a day, when an agent run waits for a decision they see on Home, if they turned it on in
+  Account → Preferences (off by default). Same `ses:SendEmail` grant and `ses:FromAddress` condition; the conductor
+  may invoke exactly that function, and the settings API is told the setting exists (`AGENT_DECISION_MAIL`). Without
+  the flag neither the function nor the setting exists. See
+  [autonomous-agents.md](autonomous-agents.md#email-when-a-run-waits-80000-g258).
 - **The board's own sign-in** (`/board`, for people without an app account): the board pool sends
   its codes through SES and signs returning people in with an emailed one-time code and a link
   (`EMAIL_OTP`, no password to remember, no account recovery). The pool and its authorizer exist
@@ -1243,7 +1249,7 @@ mailed again. A recipient's unsubscribe link marks the person `unsubscribed`, an
 ask skips them.
 
 Turning the flag off later keeps the board pool and its users: the pool is updated in place and goes back to
-Cognito's own sender and code sign-in (`signIn: code`), and the asks and member notices stop.
+Cognito's own sender and code sign-in (`signIn: code`), and the asks, member notices and agent decision emails stop.
 
 <a id="system-errors-administration--system--logs--system-errors"></a>
 
