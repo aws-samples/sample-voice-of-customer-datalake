@@ -1,16 +1,18 @@
 /**
  * The Agents API's voice on the engineering bus (7.51.02, with the engineering agents): a person's steering
  * of a run's orchestrator (`POST /agents/engineering/<run_id>/steer`) and their answer to an agent or the conductor
- * (`…/messages`) go out as `msg.steer` and `msg.answer` from the API's own source (lambda/engineering/monitor.py).
+ * (`…/messages`) go out as `msg.steer` and `msg.answer` from the API's own source (lambda/engineering/monitor.py), and
+ * (8.00.00) an administrator's acceptance or rollback of a skill version as `skill.accepted` and `skill.rolled_back`,
+ * to the run the version came from (lambda/engineering/skills/announce.py).
  *
  * - The role gets `events:PutEvents` on the engineering bus alone (VocProcessingStack's, by its name: this stack
  *   depends on that one and cannot reference it), held by conditions to the source `voc.engineering/api` and to those
- *   two detail types. Nothing else on the bus: a person's signals and Stop go through voc-engineering-start (its
+ *   four detail types (`ENGINEERING_API_DETAIL_TYPES`). Nothing else on the bus: a person's signals and Stop go through voc-engineering-start (its
  *   `signal_run` and `stop_run`, which record them on the run's `RUNLOG#` rows), and no `lambda:InvokeFunction` on
  *   voc-engineering-runtime is added, whose many actions IAM cannot tell apart.
  * - The bus's policy admits this role by its ARN with that source alone, as every publisher (engineering-bus.ts
  *   `admitTheAgentsApi`), so the role has a fixed name with the module on (`agentsApiRole`). The router admits that
- *   source for those two types alone and drops any event whose detail type is not its message's own
+ *   source for those types alone and drops any event whose detail type is not its message's own
  *   (lambda/engineering/bus/senders.py, router.py).
  * - `ENGINEERING_BUS_NAME` names the bus to the Agents API (the overview's `steer_available`).
  */
@@ -39,8 +41,8 @@ export function agentsApiRole(ctx: ApiStackContext): iam.Role {
 }
 
 /**
- * The role's `events:PutEvents` on the engineering bus, held to the API's source and a person's steering and answer
- * (module doc); the env that names the bus. Called only with the module on (engineeringReads).
+ * The role's `events:PutEvents` on the engineering bus, held to the API's source and its detail types (a person's
+ * steering and answer, an administrator's skill decisions: module doc); the env that names the bus. Called only with the module on (engineeringReads).
  */
 export function grantEngineeringVoice(ctx: ApiStackContext, role: iam.Role): Record<string, string> {
   const busName = ctx.uniqueName(ENGINEERING_BUS_BASE_NAME);

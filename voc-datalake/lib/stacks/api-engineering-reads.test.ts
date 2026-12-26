@@ -225,12 +225,13 @@ describe('the engineering run reads', { timeout: SYNTH_TIMEOUT_MS }, () => {
   it('put a person\'s steering and answers on the engineering bus alone, from the API\'s own source (7.51.02)', () => {
     const puts = agentsGrants(on())
       .filter((statement) => statement.actions.some((action) => action.startsWith('events:')));
-    // One statement, one action, the one bus (VocProcessingStack's, by its name), held to the source and the two types.
+    // One statement, one action, the one bus (VocProcessingStack's, by its name), held to the source and its four types.
     expect(puts.map((statement) => [statement.actions, JSON.parse(statement.resource), statement.condition])).toStrictEqual([[
       ['events:PutEvents'],
       { 'Fn::Join': ['', ['arn:', { Ref: 'AWS::Partition' }, ':events:us-east-1:111111111111:event-bus/voc-engineering-',
         { Ref: 'AWS::AccountId' }, '-', { Ref: 'AWS::Region' }]] },
-      { StringEquals: { 'events:source': 'voc.engineering/api', 'events:detail-type': ['msg.answer', 'msg.steer'] } },
+      { StringEquals: { 'events:source': 'voc.engineering/api',
+        'events:detail-type': ['msg.answer', 'msg.steer', 'skill.accepted', 'skill.rolled_back'] } },
     ]]);
     // (the name the Agents API publishes to: steer_available)
     expect(serviceEnvironment(on(), 'voc-agents-api').ENGINEERING_BUS_NAME).toStrictEqual(

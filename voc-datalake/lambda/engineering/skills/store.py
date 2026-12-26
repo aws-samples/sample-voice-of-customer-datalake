@@ -806,7 +806,8 @@ class SkillStore:
     def _log(self, ws: str, connection: str, role: str, version: int, event: str, by: Actor, at: str,
              comment: str = '', announcement: Announcement | None = None) -> dict[str, Any]:
         """The create-only log row of ``event``; ``announcement``, the change's bus event, is kept on it (its id, type
-        and line: the record of the announcement until the Agents API publishes on the bus, which is planned)."""
+        and line: its record, D4; since 8.00.00 also said on the bus after the transaction, by the coach for a
+        proposal, runtime/coach_voice.py, and by the Agents API for a decision, skills/announce.py)."""
         item = {**self._key(ws, connection, role, f'LOG#{version:06d}#{event}'), 'by': {'S': by.id},
                 'at': {'S': at}, 'version': {'N': str(version)}, 'event': {'S': event}}
         if comment:

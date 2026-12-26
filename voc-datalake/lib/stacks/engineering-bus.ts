@@ -93,11 +93,12 @@ export const ENGINEERING_BUS_BASE_NAME = 'voc-engineering';
 /**
  * The Agents API's source on the bus and the only detail types it puts there (7.51.02): a person's steering of a run's
  * orchestrator and their answer to an agent or the conductor (lambda/engineering/bus/senders.py API_TYPES, the router's
- * allowlist for that source; engineering/monitor.py publishes them). Its role's grant is held to these
- * (api-engineering-voice.ts); the bus's policy holds it to its source (`admitTheAgentsApi`).
+ * allowlist for that source; engineering/monitor.py publishes them) and (8.00.00) an administrator's acceptance or
+ * rollback of a skill version, said to the run the version came from (engineering/skills/announce.py). Its role's grant
+ * is held to these (api-engineering-voice.ts); the bus's policy holds it to its source (`admitTheAgentsApi`).
  */
 export const ENGINEERING_API_SOURCE = 'voc.engineering/api';
-export const ENGINEERING_API_DETAIL_TYPES = ['msg.answer', 'msg.steer'] as const;
+export const ENGINEERING_API_DETAIL_TYPES = ['msg.answer', 'msg.steer', 'skill.accepted', 'skill.rolled_back'] as const;
 /**
  * The Agents API's role name (VocApiStack), before the stack's `uniqueName`: fixed with the engineering agents on, so
  * this bus's policy (VocProcessingStack, which VocApiStack depends on and cannot reference) names it by ARN, as

@@ -59,6 +59,13 @@ NATIVE_SESSION_POLICY: Final[dict[str, Any]] = {
     ],
 }
 _NATIVE_POLICY_TEXT: Final = json.dumps(NATIVE_SESSION_POLICY, separators=(',', ':'))
+#: (8.00.00) A voice session's policy (``Launcher.voice_for``): of what its role allows, only putting events (the role's
+#: own grant holds the bus and its own source; the bus's policy holds that source too).
+VOICE_SESSION_POLICY: Final[dict[str, Any]] = {
+    'Version': '2012-10-17',
+    'Statement': [{'Sid': 'OnlyPutEvents', 'Effect': 'Allow', 'Action': 'events:PutEvents', 'Resource': '*'}],
+}
+_VOICE_POLICY_TEXT: Final = json.dumps(VOICE_SESSION_POLICY, separators=(',', ':'))
 
 
 class RunStopped(RuntimeRefused):
@@ -126,9 +133,20 @@ class Launcher:
         """The agent's role session; ``kiro``: whether its harness is Kiro's (a native one is denied the key)."""
         if stopped:
             raise RunStopped(f'run {run_id} is stopped: its agents get no new session')
+        return self._assume(role=role, connection=connection, run_id=run_id, agent_id=agent_id,
+                            policy={} if kiro else {'Policy': _NATIVE_POLICY_TEXT})
+
+    def voice_for(self, *, role: str, connection: str, run_id: str, agent_id: str) -> RoleSession:
+        """(8.00.00) A role session that may only put events (``VOICE_SESSION_POLICY``): the run's coach saying its
+        proposal from its own source (runtime/coach_voice.py), outside any agent session. Tagged as every session, so
+        the role's own source (``voc.engineering/<role's>/<ws>/<run>``) is the run's."""
+        return self._assume(role=role, connection=connection, run_id=run_id, agent_id=agent_id,
+                            policy={'Policy': _VOICE_POLICY_TEXT})
+
+    def _assume(self, *, role: str, connection: str, run_id: str, agent_id: str,
+                policy: Mapping[str, str]) -> RoleSession:
         # The tags the roles' conditions read (the bus source, the S3 prefixes, the queues); the session name the
         # broker and the board read. Both from the same ids, so they never disagree.
-        policy = {} if kiro else {'Policy': _NATIVE_POLICY_TEXT}
         answer = self._sts.assume_role(
             RoleArn=self._roles[role], RoleSessionName=session_name(run_id, agent_index(agent_id, role)),
             DurationSeconds=SESSION_SECONDS,

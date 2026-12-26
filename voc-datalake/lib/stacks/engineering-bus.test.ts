@@ -242,8 +242,10 @@ describe('the engineering bus', () => {
           StringNotEquals: { 'events:source': 'voc.engineering/api' } } },
     ]);
     // Its grant's detail types (api-engineering-voice.ts) are the router's for that source (bus/senders.py API_TYPES).
-    expect(fs.readFileSync(path.join(__dirname, '../../lambda/engineering/bus/senders.py'), 'utf8'))
-      .toContain(`API_TYPES = frozenset({'${ENGINEERING_API_DETAIL_TYPES[1]}', '${ENGINEERING_API_DETAIL_TYPES[0]}'})`);
+    const senders = fs.readFileSync(path.join(__dirname, '../../lambda/engineering/bus/senders.py'), 'utf8');
+    const apiTypes = /^API_TYPES = frozenset\(\{([^}]*)\}\)$/m.exec(senders)?.[1] ?? '';
+    expect([...apiTypes.matchAll(/'([a-z_.]+)'/g)].map((found) => found[1]).sort())
+      .toStrictEqual([...ENGINEERING_API_DETAIL_TYPES].sort());
   });
 
   it('keeps the bus\'s policy under EventBridge\'s 10,240 characters, every generated name at its longest (7.51.02)', () => {

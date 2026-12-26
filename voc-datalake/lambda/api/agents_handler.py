@@ -1727,8 +1727,21 @@ def _skill_actions() -> Any:
     from engineering.skills.store import SkillStore
     from shared.aws import get_dynamodb_client
 
+    # (8.00.00) an acceptance and a rollback are said on the bus, from the API's source (engineering/skills/announce.py)
     return SkillActions(SkillStore(get_dynamodb_client(), os.environ['ENGINEERING_TABLE']),
-                        Actor(caller.subject, 'person', admin=True))
+                        Actor(caller.subject, 'person', admin=True), publisher=_api_publisher())
+
+
+def _api_publisher() -> Any:
+    """The engineering bus with the API's own source (ENGINEERING_BUS_NAME; None for a deployment that names none):
+    a person's answers and steering (the run monitor) and an administrator's skill decisions."""
+    bus = os.environ.get('ENGINEERING_BUS_NAME', '')
+    if not bus:
+        return None
+    from engineering.bus.publish import EventBridgePublisher
+    from engineering.monitor import API_SOURCE
+    from shared.aws import get_eventbridge_client
+    return EventBridgePublisher(get_eventbridge_client(), bus, API_SOURCE)
 
 
 _SKILL_NOT_SAVED = 'the skill version could not be saved: read it again and retry'
@@ -1859,19 +1872,18 @@ def _monitor(run_id: str, op: str | None = None) -> Any:
     runtime function), its answers and steering the bus (ENGINEERING_BUS_NAME, where this role may put only those two
     types)."""
     table, bucket = _engineering_tables(run_id, op)
-    from engineering.bus.publish import EventBridgePublisher
-    from engineering.monitor import API_SOURCE, LambdaSignaller, LambdaStopper, RunMonitor
+    from engineering.monitor import LambdaSignaller, LambdaStopper, RunMonitor
     from engineering.run_objects import RunObjects
     from engineering.runtime.runs import RunStore
     from engineering.runtime.sessions import SessionStore
-    from shared.aws import get_dynamodb_client, get_dynamodb_resource, get_eventbridge_client, get_s3_client
+    from shared.aws import get_dynamodb_client, get_dynamodb_resource, get_s3_client
 
-    bus, start = os.environ.get('ENGINEERING_BUS_NAME', ''), os.environ.get(eng_runs.START_FUNCTION_ENV, '')
+    start = os.environ.get(eng_runs.START_FUNCTION_ENV, '')
     engineering = get_dynamodb_resource().Table(table)
     # (7.51.00: the workspace bucket's run objects, for an ended run's manifest)
     return RunMonitor(get_dynamodb_client(), table, SessionStore(engineering, RunStore(engineering)),
                       signaller=LambdaSignaller(_start_client(), start) if start else None,
-                      publisher=EventBridgePublisher(get_eventbridge_client(), bus, API_SOURCE) if bus else None,
+                      publisher=_api_publisher(),
                       stopper=LambdaStopper(_start_client(), start) if start else None,
                       objects=RunObjects(get_s3_client(), bucket))
 

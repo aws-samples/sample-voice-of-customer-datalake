@@ -31,9 +31,10 @@ so no model call ever runs inside a run's end:
    - what came of it, a create-only ``LEARNED#<key>`` row beside the claim (the proposed version, the memory, or
      why not: D1, D4).
 
-The coach's ``skill.proposed`` announcement is returned in the outcome, not published: voc-engineering-runtime's
-role speaks on the bus only as the supervisor, and the announcement is the coach's (planned with the bus's coach
-publisher; the proposal itself is in the skills store's history meanwhile).
+The coach's ``skill.proposed`` announcement is returned in the outcome for the caller to publish: voc-engineering-
+runtime's role speaks on the bus only as the supervisor, so (8.00.00) the runtime says it with the coach role's own
+session and source (``runtime/coach_voice.py``), after the proposal's transaction; the proposal is in the skills
+store's history whatever comes of that.
 
 Since 7.50.00 this is **Learn**, every flow's built-in last step, configured by the run's flow (``settings``:
 ``flow/settings.py``, the flow's ``learn``): on a run's end (done, failed, stopped), and on a run left at a person past

@@ -1816,15 +1816,34 @@ def _retrospect(run_id: str, *, at_a_person: bool = False) -> dict[str, Any]:
 
 def _learn_from(run_id: str, failure: str, *, at_a_person: bool = False) -> dict[str, Any]:
     learned = _learning().learn_from(current_ws(), run_id, failure, at_a_person=at_a_person)
-    # The coach's skill.proposed message is the coach's to publish, and this role speaks only as the supervisor: it
-    # is logged (its id), and the proposal is in the skills store's history.
+    # (8.00.00) The coach's skill.proposed is said from the coach's own source, with its role's session narrowed to
+    # putting events (runtime/coach_voice.py); the proposal is in the skills store's history whatever comes of it.
+    said = _say_proposal(run_id, learned.announcement)
     logger.info('engineering retrospective: a failure learned from', extra={
         'run_id': run_id, 'failure': learned.key, 'coach': learned.coach, 'version': learned.proposed_version,
         'lesson': learned.lesson, 'skipped': learned.skipped,
-        'announcement': (learned.announcement or {}).get('message', {}).get('event_id', '')})
+        'announcement': (learned.announcement or {}).get('message', {}).get('event_id', ''),
+        'announced': said.get('published', False)})
     return {'run_id': run_id, 'failure': learned.key, 'proposed_version': learned.proposed_version,
             'coach': learned.coach, 'memory_id': learned.memory_id, 'lesson': learned.lesson,
-            'skipped': learned.skipped}
+            'skipped': learned.skipped, 'announcement': said}
+
+
+def _say_proposal(run_id: str, announcement: Mapping[str, Any] | None) -> dict[str, Any]:
+    """The coach's announcement on the bus as the run's coach (``coach_voice.say_proposal``); never raises: a run or a
+    launcher that cannot be read is an outcome too."""
+    from engineering.runtime.coach_voice import NOTHING_PROPOSED, say_proposal
+    if not announcement:
+        return {'published': False, 'reason': NOTHING_PROPOSED}
+    try:
+        run = _runs().get(run_id)
+        launcher = _supervisor().launcher
+    except Exception:
+        logger.exception('engineering learn: the coach could not be given its voice', extra={'run_id': run_id})
+        return {'published': False, 'reason': 'the run or the launcher could not be read'}
+    return say_proposal(announcement, launcher=launcher, bus_name=os.environ.get('ENGINEERING_BUS_NAME', ''),
+                        region=os.environ.get('AWS_REGION', 'us-east-1'), run_id=run_id,
+                        connection=run.connection if run is not None else '')
 
 
 def _cross_run() -> CrossRunLearn:

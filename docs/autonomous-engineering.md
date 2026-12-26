@@ -786,7 +786,7 @@ Agents' skills are versioned in the skills store (`voc-datalake/lambda/engineeri
 (`voc-datalake/lambda/engineering/coach/`) proposes versions from failures, the learning loop
 (`voc-datalake/lambda/engineering/learning/`) runs after each run, and agent memory
 (`voc-datalake/lambda/engineering/agent_memory/`) keeps learned lessons. Not built yet: routes to promote or seed a
-skill, publishing skill announcements on the bus, a step that runs a proposal's benchmark.
+skill, a step that runs a proposal's benchmark.
 
 **Skills, visibly and reversibly.** A `voc-skill/1` record (`skills/model.py`, stored as `runtime/harness/skills.py`
 reads it) holds the role, an allowlisted model, the `converse` or `cli` harness, tool names, at most 500 instruction
@@ -819,7 +819,12 @@ optional `reason` (2,000 characters, redacted); 409 "it changed since you opened
   (once; a passed verdict with a fallen rate is 400).
 - `POST /agents/engineering/skills/<role>/versions` `{base_version, instructions, examples, summary}` → 201: a
   person's own version on the current one.
-Announcements stay on the `LOG#` row (`published: false`). Grant `SkillDecisions`: Put, Update, ConditionCheck on
+Each announcement is kept on the `LOG#` row and (8.00.00) said on the bus after the transaction
+(`skills/announce.py`): an acceptance to the run the accepted version came from, a rollback to the run of the version it
+replaced, from the Agents API's source as the person (its grant's detail types gain `skill.accepted` and
+`skill.rolled_back`); the answer's `announcement` says `published` and the run, or why not (a version no run made, a
+person's own, is said nowhere). The coach's `skill.proposed` is said by the runtime with the coach role's session,
+narrowed to `events:PutEvents`, from its run-scoped source (`runtime/coach_voice.py`). Grant `SkillDecisions`: Put, Update, ConditionCheck on
 `WS#*#SKILL#*` and `WS#*#AGENTCARD#*`, no delete.
 
 **The coach.** On a failure (`error`, `timeout`, `no_go`, `repeated_finding`, `pr_rejected`, `heavy_edit`) it takes
