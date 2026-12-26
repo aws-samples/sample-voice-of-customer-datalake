@@ -197,9 +197,11 @@ checks `ws_repo.workspace_is_active` before it writes.
   `log_partition`) and `WS#{ws}#SCRAPER_RUN#{id}`, for every member. `DELETE /logs/validation/{source}` is its
   admins', audited first in `AUDIT#WS#{ws}` (`validation_logs_cleared`); without a workspace in `AUDIT#delete`
   (`validation_logs`, `lambda/shared/delete_audit.py` `record_delete_first`). Alerts and system diagnostics stay the
-  deployment's and leave out every line naming a workspace (`lambda/shared/system_log_scope.py`). Open (D8): only the
-  deployment's `admins` open the Logs view, and jobs, public routes, the MCP handler and the stream do not yet
-  attribute the workspace they run in, so their errors show only their type.
+  deployment's and leave out every line naming a workspace (`lambda/shared/system_log_scope.py`). The workspace's
+  admins read its trail on its Workspace settings page (8.00.00: Administration's Logs views without the deployment's
+  system errors and alerts), whether or not they are in the deployment's `admins`. Open (D8): jobs, public routes,
+  the MCP handler and the stream do not yet attribute the workspace they run in, so their errors show only their
+  type.
 
 ## Roles
 
