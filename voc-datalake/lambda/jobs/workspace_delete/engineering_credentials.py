@@ -29,7 +29,7 @@ from typing import Any, Final
 from shared.engineering_parameters import credentials_workspace_id, scoped_name, scoped_prefix
 from shared.ws_repo import OutOfScopeError
 
-__all__ = ['SEGMENT_PAGE', 'listed_names', 'segment_paths', 'under_segments']
+__all__ = ['listed_names', 'segment_paths', 'under_segments']
 
 #: The names one listing answers at most: SSM's own page limit for GetParametersByPath, and what one DeleteParameters
 #: takes.

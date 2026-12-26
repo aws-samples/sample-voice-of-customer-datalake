@@ -38,7 +38,7 @@ from shared.aws import is_conditional_check_failure
 from shared.engineering_settings_view import SettingsView, as_view
 from shared.workspace_ids import is_workspace_id
 
-__all__ = ['CAP_SECONDS', 'LISTING_PK', 'ListingUnderWay', 'begin', 'listing_partition', 'release', 'stored_listing']
+__all__ = ['CAP_SECONDS', 'ListingUnderWay', 'begin', 'listing_partition', 'release', 'stored_listing']
 
 #: The lock's key, in the scope's engineering settings partition (the key's own row's, engineering_kiro_key.py; a
 #: workspace's in its own, 8.00.00: shared/engineering_settings_view.py).
