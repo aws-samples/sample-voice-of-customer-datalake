@@ -22,7 +22,9 @@ stopped; a day whose read or write AWS refuses is recorded as failed with the er
 Then one whole-item PutItem per row and day (no ADD anywhere, so a rerun overwrites it): ``WS#{ws}#COST`` through the
 workspace layer for each workspace that is active (``WorkspaceStatusCheck``), ``DEPLOYMENT#COST`` and
 ``UNATTRIBUTED#COST``. A workspace that is not active (deleting, deleted, or never was) gets no row: its calls are
-added to ``DEPLOYMENT#COST``'s ``deleted_workspaces``. Each model's cost comes from shared/model_prices.py (None while
+added to ``DEPLOYMENT#COST``'s ``deleted_workspaces``, unless its own row of the day is still there (written while it
+was active, kept until its hard delete sweeps it, and kept for good when the delete is cancelled), which counts it
+already (8.00.00: one GetItem of that row; until then a day rolled up again during a delete's fence was counted twice). Each model's cost comes from shared/model_prices.py (None while
 unpriced: its tokens are counted, the row is incomplete). The job calls no model.
 
 Env: ``AGGREGATES_TABLE``, ``WORKSPACES_TABLE``, ``SYSTEM_LOG_GROUP_PATTERN``.
@@ -42,6 +44,7 @@ import boto3
 from botocore.config import Config
 from botocore.exceptions import BotoCoreError, ClientError
 
+from jobs.cost_rollup import days_left
 from shared import usage_meter
 from shared.aws import get_dynamodb_resource
 from shared.exceptions import ConfigurationError
@@ -290,6 +293,13 @@ def _workspace_scope(attribution: str) -> WorkspaceScope | None:
         return None
 
 
+def _counted_in_own_row(rollup: Rollup, scope: WorkspaceScope, day: date) -> bool:
+    """Whether a workspace that is no longer active still has its own row of ``day`` (one GetItem through the
+    workspace layer; a read that fails raises, failing the day): its calls are counted there, not again."""
+    key = {'pk': cost_partition(scope), 'sk': day.isoformat()}
+    return 'Item' in ws_table(scope, rollup.aggregates).get_item(key)
+
+
 def roll_up_day(rollup: Rollup, groups: list[LogTarget], day: date, *, deployment_left: bool = False) -> dict[str, int]:
     """Read ``day`` (``query_day``), then write its rows; what was written, counted. ``deployment_left`` (the
     migration's freeze): ``DEPLOYMENT#COST`` (with its ``deleted_workspaces``) is not written; the workspaces' and
@@ -314,6 +324,9 @@ def roll_up_day(rollup: Rollup, groups: list[LogTarget], day: date, *, deploymen
             _merge(unattributed, usage)
         elif rollup.is_active(scope):
             workspaces.append((scope, usage))
+        elif _counted_in_own_row(rollup, scope, day):
+            logger.info("A workspace that is no longer active is counted in its own row of the day",
+                        extra={'workspace_id': scope.ws, 'day': day.isoformat()})
         else:
             _merge(deleted, usage)
             deleted_count += 1
@@ -341,18 +354,19 @@ def handle_event(event: Mapping[str, Any], rollup: Rollup) -> dict[str, Any]:
 
     While the migration's freeze is set (M3's cut-over: docs/multi-workspace.md "The scheduled jobs") the
     deployment's row is left (``CostRollupDeploymentFrozen``); the workspaces' and the unattributed are written.
-    A day left is written by a later run only while it is still one of that run's two days back (a freeze over
-    one run leaves its second day back to a backfill), and a backfill (``days``) reaches only ``MAX_DAYS_BACK``
-    (the log groups' retention): so M3 backfills the freeze's days once it lifts (a follow-up named in the
-    CHANGELOG), else a day is the deployment's cost uncounted for good. A
-    freeze that cannot be read leaves them too, then fails the run (RollupIncomplete), never read as not frozen.
+    Each day so left is recorded (days_left.py, 8.00.00), and the first run that is not frozen rolls them up beside its
+    own days, at most ``MAX_DAYS_BACK`` back (the log groups' retention; an older one is dropped and counted,
+    ``CostRollupDaysLost``), keeping only those it could not write. A freeze that cannot be read leaves them too,
+    then fails the run (RollupIncomplete), never read as not frozen; so does the record that cannot be read or
+    written (the run's own days are written all the same).
 
     The freeze alone, never the cut-over's mark (7.581.00, unlike the other scheduled skips): ``DEPLOYMENT#COST`` is
     kept, a platform row default never reads (scripts/workspaces/migration_families.py), so the move never leaves it
     and the deployment's own calls after the move and the workspaces deleted after it are still counted there. A mark
     read would only add a failure (one that fails leaves the row and fails the run for a value then ignored) and a
     grant the job does not need."""
-    days = days_to_roll_up(event, rollup.now().date())
+    today = rollup.now().date()
+    days = days_to_roll_up(event, today)
     try:
         left, unread = rollup.frozen(), None
     except (ClientError, BotoCoreError) as error:  # raised below, once the workspaces' rows are written
@@ -360,12 +374,14 @@ def handle_event(event: Mapping[str, Any], rollup: Rollup) -> dict[str, Any]:
     if left and unread is None:
         logger.info("The deployment's cost rows are left: the migration's freeze is set")
         metrics.add_metric(name='CostRollupDeploymentFrozen', unit='Count', value=1)
+    recorded, owed, lost, record_unread = _days_left_of_run(rollup, today, left)
+    days += [day for day in owed if day not in days]
     written: dict[str, dict[str, int]] = {}
     failed: dict[str, str] = {}
     # (per day, the listed groups created after its end: left out of its queries, ``groups_of_day``)
     left_out: dict[str, int] = {}
     outcome: dict[str, Any] = {'log_groups': None, 'written': written, 'failed': failed, 'groups_left_out': left_out,
-                               'deployment_left': left}
+                               'deployment_left': left, 'days_owed': [day.isoformat() for day in owed]}
     try:
         groups = lambda_log_groups(rollup.logs)
         outcome['log_groups'] = len(groups)
@@ -380,11 +396,47 @@ def handle_event(event: Mapping[str, Any], rollup: Rollup) -> dict[str, Any]:
                 failed[day.isoformat()] = f'AWS refused a call ({aws_error_code(error)})'
         if unread is not None:
             failed['freeze'] = f"the migration's freeze could not be read ({aws_error_code(unread)})"
+        if record_unread is not None:
+            failed['days_left'] = f'the days the freeze left could not be read ({aws_error_code(record_unread)})'
+        else:
+            outcome['days_left'] = _record_days_left(rollup, recorded, days if left else owed, failed, left, lost)
     finally:
         logger.info('cost_rollup', extra=outcome)
     if failed:
         raise RollupIncomplete(f'days not written: {", ".join(sorted(failed))}')
     return outcome
+
+
+def _days_left_of_run(rollup: Rollup, today: date, left: bool) -> tuple[
+        list[date], list[date], list[date], ClientError | BotoCoreError | None]:
+    """The days the freeze left as recorded, those this run rolls up again (none while it leaves the deployment's row
+    itself), those past the logs' retention, and the record's read error (then nothing of it is owed or written)."""
+    try:
+        recorded = days_left.read_days_left(rollup.aggregates)
+    except (ClientError, BotoCoreError) as error:  # failed below, once the run's own days are written
+        return [], [], [], error
+    if left:
+        return recorded, [], [], None
+    owed, lost = days_left.owed_days(recorded, today, MAX_DAYS_BACK)
+    return recorded, owed, lost, None
+
+
+def _record_days_left(rollup: Rollup, recorded: list[date], reached: list[date], failed: dict[str, str], left: bool,
+                      lost: list[date]) -> list[str]:
+    """Write what is still left: while the deployment's row is left, the record and every day of the run; otherwise
+    the owed days it could not write (``reached``: the run's days, or the owed ones). Written only when it changed; a
+    write that fails is the run's failure (``failed['days_left']``). Returns the days still left."""
+    if left:
+        still = set(recorded) | set(reached)
+    else:
+        days_left.count_lost(lost)
+        still = {day for day in reached if day.isoformat() in failed}
+    if still != set(recorded):
+        try:
+            days_left.write_days_left(rollup.aggregates, still, rollup.now().isoformat())
+        except (ClientError, BotoCoreError) as error:
+            failed['days_left'] = f'the days the freeze left could not be recorded ({aws_error_code(error)})'
+    return sorted(day.isoformat() for day in still)
 
 
 @cache

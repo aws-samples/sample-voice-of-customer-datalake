@@ -498,8 +498,15 @@ shows an estimate from list prices, never a bill. No `-c` flag.
 - **Not counted:** image calls (`shared/avatar.py`, `shared/image_model_status.py`: a workspace's avatar calls count to
   no workspace, and the image quota is the account's); the product-document extractor's line (its log group is
   VocCoreStack's). Ingested reviews, browser sessions, Comprehend and Translate are not metered.
-- **Known gaps.** During a delete's 21-minute fence a day can be counted twice (own row and `deleted_workspaces`). The
-  Product tab's per-person daily caps are per workspace, so a person in N workspaces gets N times a cap.
+- **A workspace no longer active** (a delete's 21-minute fence, a cancelled delete) whose own row of a day is still
+  there is counted in that row, never again in `deleted_workspaces` (8.00.00: one GetItem of the row; before, a day
+  rolled up again during the fence was counted twice). Its days with no row of their own count to `deleted_workspaces`.
+- **The freeze's days.** While M3's freeze is set the deployment's row is left and each day recorded
+  (`DEPLOYMENT#COST` / `DAYS_LEFT`, `lambda/jobs/cost_rollup/days_left.py`); the first run after the freeze rolls
+  them up beside its own, and keeps only those it could not write. A day more than 29 days back by then is dropped,
+  logged and counted (`CostRollupDaysLost`): its lines are past the logs' retention.
+- **Known gaps.** The Product tab's per-person daily caps are per workspace, so a person in N workspaces gets N times a
+  cap.
 
 ## Export and delete
 
@@ -1286,7 +1293,7 @@ read strongly consistent; a failed read raises. After the mark every skip but th
 | Briefing dispatch, 15 min (`BriefingWorkerDispatchSchedule`) | deployment skipped; workspaces run | skipped (`deployment_moved`) | one of the dispatch's active workspaces (its `WS#{ws}#BRIEF` subscribers; default's copied by `briefs`) |
 | Agents' heartbeat, 15 min (`AgentRuntimeAgentHeartbeatSchedule`) | skipped | skipped; default's pass needs `-c engineeringWorkspace` = the mark's `migrated_to` | default's agents |
 | Adoption rollup, 03:05 UTC (`AdoptionRollupWorkerAdoptionRollupSchedule`) | skipped | skipped (rebuilt for default) | default's |
-| Cost rollup, 02:15 UTC (`CostRollupWorkerCostRollupSchedule`) | deployment row skipped | written as before (freeze only; `DEPLOYMENT#COST` is kept) | default's |
+| Cost rollup, 02:15 UTC (`CostRollupWorkerCostRollupSchedule`) | deployment row skipped; each day recorded (`DEPLOYMENT#COST` / `DAYS_LEFT`) and rolled up by the first run after the freeze (8.00.00) | written as before (freeze only; `DEPLOYMENT#COST` is kept) | default's |
 | Trial expiry, hourly (`TrialExpirySchedule`) | unchanged | no deployment branch | unchanged (default is no trial) |
 | Engineering supervisor, 1 min (unless `-c engineeringAgents=false`) | no skip; M1 counts its runs (`engineering_runs`): end or stop each first | not defined yet | not defined yet |
 

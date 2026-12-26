@@ -11,7 +11,10 @@
  *     `/aws/lambda/[<prefix>-]voc-*-<account>-<region>` groups only; logs:GetQueryResults and logs:StopQuery on `*`
  *     (they take no resource type: lib/utils/resource-star-actions.ts);
  *   - voc-aggregates: PutItem only, held by `dynamodb:LeadingKeys` to `WS#<one id>#COST`, `DEPLOYMENT#COST` and
- *     `UNATTRIBUTED#COST` (no read, no update, no delete: a rerun overwrites the whole item);
+ *     `UNATTRIBUTED#COST` (no update, no delete: a rerun overwrites the whole item); and (8.00.00) GetItem held to
+ *     `WS#<one id>#COST` and `DEPLOYMENT#COST` (`COST_READ_PARTITIONS`): whether a workspace that is no longer active
+ *     already has its own row of the day (then it is not counted again under `deleted_workspaces`), and the
+ *     deployment's days the migration's freeze left (`DEPLOYMENT#COST` / `DAYS_LEFT`, rolled up again once it lifts);
  *   - voc-workspaces: a `META`'s status (`grantWorkspaceStatusRead`: no row is written for a workspace that is
  *     not active) and the migration's freeze row, its keys only (`grantMigrationFreezeRead`: while it is set the
  *     deployment's row is left, 3h-M3s-6). The freeze alone leaves that row, never the move: no mark read
@@ -39,6 +42,9 @@ import { WORKSPACE_ID_PATTERN } from './core-buckets';
 const COST_ROLLUP_FUNCTION_BASE_NAME = 'voc-cost-rollup';
 /** The cost rows' partitions in voc-aggregates (lambda/shared/platform_costs.py), one workspace id per pattern. */
 export const COST_PARTITIONS = [`WS#${WORKSPACE_ID_PATTERN}#COST`, 'DEPLOYMENT#COST', 'UNATTRIBUTED#COST'];
+/** What the rollup reads of them (8.00.00), one GetItem at a time: a workspace's day, and the deployment's
+ *  `DAYS_LEFT` row (lambda/jobs/cost_rollup/days_left.py). */
+export const COST_READ_PARTITIONS = COST_PARTITIONS.slice(0, 2);
 const COST_ROLLUP_MEMORY_MB = 256;
 
 export interface CostRollupWorkerProps {
@@ -81,6 +87,11 @@ export function createCostRollupWorker(scope: Construct, id: string, props: Cost
       // ended after (handler.py `lambda_handler`, shared/scheduled_runs.py).
       grantMigrationFreezeRead(role, props.workspacesTable);
       grantScheduledRunRecord(role, props.aggregatesTable);
+      // 8.00.00: a GetItem of a cost row (the key actions come with the PutItem above).
+      role.addToPrincipalPolicy(new iam.PolicyStatement({
+        actions: ['dynamodb:GetItem'], resources: [props.aggregatesTable.tableArn],
+        conditions: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': COST_READ_PARTITIONS } },
+      }));
     },
     environment: {
       AGGREGATES_TABLE: props.aggregatesTable.tableName,

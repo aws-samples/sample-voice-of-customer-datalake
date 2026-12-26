@@ -94,7 +94,9 @@ class World:
         return replace(base, **overrides)
 
     def rows(self, pk: str) -> list[dict[str, Any]]:
-        return self.aggregates.query(KeyConditionExpression='pk = :p', ExpressionAttributeValues={':p': pk})['Items']
+        """The partition's day rows (the deployment's ``DAYS_LEFT`` row, days_left.py, is no day's)."""
+        items = self.aggregates.query(KeyConditionExpression='pk = :p', ExpressionAttributeValues={':p': pk})['Items']
+        return [item for item in items if item['sk'] != 'DAYS_LEFT']
 
 
 @pytest.fixture

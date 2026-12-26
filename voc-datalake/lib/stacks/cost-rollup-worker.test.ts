@@ -79,7 +79,7 @@ describe('the voc-cost-rollup job', () => {
     expect(on('logs:StartQuery')[0]?.resource).toContain(':*"');
   });
 
-  it('puts only the cost rows in voc-aggregates, one workspace id each, and reads only a workspace\'s status', () => {
+  it('puts only the cost rows in voc-aggregates, one workspace id each, reads only those and a workspace\'s status', () => {
     expect(COST_PARTITIONS).toStrictEqual([`WS#${ONE}#COST`, 'DEPLOYMENT#COST', 'UNATTRIBUTED#COST']);
     const dynamodb = on('dynamodb:').map(({ actions, condition, resource }) => ({ actions, condition,
       table: /ExportsOutputFnGetAtt([A-Z][a-z]+)/.exec(resource)?.[1] ?? resource }));
@@ -87,6 +87,11 @@ describe('the voc-cost-rollup job', () => {
     expect(dynamodb).toStrictEqual([
       // Its run's row (3h-M1 item 6, shared/scheduled_runs.py): a run row's put only.
       { actions: ['dynamodb:PutItem'], condition: SCHEDULED_RUN_RECORD_CONDITION, table: 'Aggregates' },
+      // 8.00.00: a workspace's day (is it counted already?) and the deployment's days the freeze left: a GetItem each
+      // (granted with the job's other reads, before its cost rows' put).
+      { actions: ['dynamodb:GetItem'],
+        condition: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [`WS#${ONE}#COST`, 'DEPLOYMENT#COST'] } },
+        table: 'Aggregates' },
       { actions: ['dynamodb:PutItem'], condition: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': COST_PARTITIONS } },
         table: 'Aggregates' },
       { actions: ['dynamodb:GetItem'], condition: WORKSPACE_STATUS_READ_CONDITION, table: 'Workspaces' },
