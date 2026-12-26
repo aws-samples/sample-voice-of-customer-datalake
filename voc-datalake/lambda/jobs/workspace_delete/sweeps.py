@@ -80,6 +80,7 @@ from shared.dynamo_paging import KEYS_ONLY
 from shared.earliest_date import EARLIEST_DATE_ATTRIBUTE, earliest_date_key, meta_partition, parse_iso_date
 from shared.engagement_config import PARTICIPANTS_TABLE_ENV
 from shared.engineering_agent_runs import CONNECTION_ROW_PREFIX
+from shared.engineering_agents_partitions import attestations_pk, checked_partition, connections_pk
 from shared.engineering_kiro_listing import listing_partition as kiro_listing_partition
 from shared.engineering_parameters import app_parameter, scoped_prefix
 from shared.engineering_scope import DEFAULT_ENGINEERING_SCOPE
@@ -1253,17 +1254,6 @@ def delete_engineering(ctx: Context, batch: Batch) -> int:
 #: connectors/connections.py ``PARTITION``, attestations.py ``attestation_pk``, github_apps.py ``SETUP_PARTITION``,
 #: shared/agents_store.py ``ISSUE_RUN_PK`` and ``ISSUE_TRIAGE_PK``): this bundle ships no engineering module, so the
 #: keys are built here and test_engineering_agents_sweep.py holds them to those builders.
-def connections_pk(ws: str) -> str:
-    """The connections' partition: each connection (``CONNECTION#``), its audit (``LOG#``), the GitHub Apps
-    (``GITHUB_APP#``) and the issues' rows (``ISSUES#``)."""
-    return f'CONNECTIONS#{ws}'
-
-
-def attestations_pk(ws: str, connection_id: str) -> str:
-    """One connection's CI attestations (``V#<version>``)."""
-    return f'{connections_pk(ws)}#CI#{connection_id}'
-
-
 def setup_pk(ws: str) -> str:
     """The GitHub App setup's one-time states (``STATE#``)."""
     return f'{connections_pk(ws)}#SETUP'
@@ -1328,15 +1318,9 @@ def engineering_agents_reachable(ctx: Context) -> bool:
 
 def own_engineering_agents_partition(ctx: Context, partition: object) -> str:
     """``partition`` when it is one of the scope's own voc-agents partitions (a fixed one, or a connection's
-    attestations with a well-formed id); ``OutOfScopeError`` for any other, before anything is sent."""
-    ws = ctx.scope.ws
-    if isinstance(partition, str):
-        if partition in fixed_engineering_agents_partitions(ws):
-            return partition
-        connection = partition.removeprefix(f'{connections_pk(ws)}#CI#')
-        if connection != partition and CONNECTION_ID.fullmatch(connection):
-            return partition
-    raise OutOfScopeError('a voc-agents partition outside the engineering scope')
+    attestations with a well-formed id); ``OutOfScopeError`` for any other, before anything is sent
+    (shared/engineering_agents_partitions.py ``checked_partition``, the export's check too)."""
+    return checked_partition(ctx.scope.ws, partition, fixed_engineering_agents_partitions(ctx.scope.ws))
 
 
 def _agents_page(ctx: Context, partition: str, cursor_start: object, *, limit: int | None = None) -> dict[str, Any]:

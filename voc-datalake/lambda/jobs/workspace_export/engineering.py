@@ -14,16 +14,21 @@ workspace's partition: routing only, never exported (entities.py ``NOT_EXPORTED`
   the workspace's view (shared/ws_repo.py ``WorkspaceTable.scan``: filtered to ``begins_with(pk, 'WS#{ws}#')``, any
   other row refused), a page of at most ``PAGE_LIMIT`` evaluated rows at a time; it answers only the workspace's own
   rows by that filter and check (``default``'s originals are in the table too; other workspaces keep c1's 409). Each
-  row whole, its index keys aside (``gsi*``): they are the
-  workspace's own records, and voc-engineering keeps no credential (the connections' secrets are in SSM, which the
-  export never reads).
+  row whole, its index keys aside (``gsi*``), every text in it scanned for a credential and redacted (8.00.00, W7d:
+  secret_scan.py ``scanned_row``): they are the workspace's own records, and voc-engineering keeps no credential (the
+  connections' secrets are in SSM, which the export never reads).
+* ``engineering_agents`` (8.00.00, W7d): the engineering agents' own rows in voc-agents, keyed by the workspace's id
+  outside ``WS#{ws}#`` (its connections, their audit and CI attestations, its GitHub Apps, issue claims and triage),
+  engineering_agents.py.
 * ``engineering_objects`` (3g3-c part 4): voc-eng-workspace under ``ws/{ws}/`` (shared/ws_repo.py ``WorkspaceObjects``:
   its current objects, in key order), each copied whole into the zip as
   ``engineering_objects/{its key without ws/{ws}/}``, exactly as the raw bucket's objects are (objects.py's rules and
   the handler's ``_write_objects``: the same names check, size cap, STORE or DEFLATE, measured rates and resumed
   streams), its checkpoint the last key handled (the run state's ``engineering_objects``, refused outside
   ``ws/{ws}/``: ``check_after``), so a hand-over between any two objects resumes right after it. The manifest's
-  ``engineering.objects`` counts what went in and lists what did not, and why (``objects_section``).
+  ``engineering.objects`` counts what went in and lists what did not, and why (``objects_section``). A session
+  transcript among them is read whole and redacted before it is written (handler.py, secret_scan.py
+  ``scanned_transcript``); one that cannot be scanned is listed ``not_scanned`` and left out.
 
 The rows come with the cursor that resumes right after each: the Scan's position (``start``, a key of the table,
 often another scope's: ``Limit`` applies before the filter).
@@ -33,28 +38,33 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Any, Final
 
+from jobs.workspace_export.engineering_agents import ENTITY as AGENTS_ENTITY
+from jobs.workspace_export.engineering_agents import agents_rows_page
 from jobs.workspace_export.objects import ObjectsState
 from jobs.workspace_export.pages import TABLE_KEY, Page, Row, items, key, last_key, start
+from jobs.workspace_export.secret_scan import scanned_row
 from shared.ws_repo import WorkspaceObjects, WorkspaceScope, WorkspaceTable, s3_prefix
 
 __all__ = ['ENTITIES', 'NOT_DEPLOYED', 'OBJECTS_ENTITY', 'EngineeringSource', 'check_after', 'objects_section']
 
 #: The engineering objects' entity: its phase, its count and its folder in the zip.
 OBJECTS_ENTITY: Final = 'engineering_objects'
-ENTITIES: Final = ('engineering', OBJECTS_ENTITY)
+#: (W7d) the agents' own voc-agents rows after voc-engineering's: a run carried past ``engineering`` across the
+#: release writes them; one past them finishes without them (entities.py ``ENTITIES``: phases are named).
+ENTITIES: Final = ('engineering', AGENTS_ENTITY, OBJECTS_ENTITY)
 #: The rows one Scan page evaluates at most (before the filter).
 PAGE_LIMIT: Final = 500
 #: What a reader of the engineering entities should know, for each case.
 NOTE: Final = (
     "The engineering agents' data of this workspace: every row of voc-engineering "
     "under its partitions, whole but its index keys (engineering: runs, boards, conversations, knowledge packs, the "
-    "agents' memory, cards, skills, spend, budgets, run requests, writes, sandboxes), and every current object of the "
-    "engineering workspace bucket under its folder, whole, as engineering_objects/<its key without ws/<workspace id>/> "
-    "(engineering_objects; engineering.objects lists any not included, and why). Not in it: the engineering agents' "
-    "rows of this workspace in voc-agents (its repository connections, issue claims and triage: "
-    "not_exported.engineering_connections). Members are named by "
-    "their ids, as the workspace's own collaboration data. The connections' secrets, kept in the parameter store, are "
-    'not exported, but the exported rows and objects are not scanned for a secret one of them may hold.')
+    "agents' memory, cards, skills, spend, budgets, run requests, writes, sandboxes), the engineering agents' rows of "
+    "this workspace in voc-agents (engineering_agents: its repository connections, their audit and CI attestations, "
+    "its GitHub Apps, issue claims and triage), and every current object of the engineering workspace bucket under "
+    "its folder, as engineering_objects/<its key without ws/<workspace id>/> (engineering.objects lists any not "
+    "included, and why). Members are named by their ids, as the workspace's own collaboration data. The "
+    "credentials, kept in the parameter store, are never exported, and every row and session transcript was scanned "
+    "for one before it was written (engineering.secret_scan).")
 NOT_DEPLOYED: Final = ('This deployment runs no engineering agents: there is no engineering data to export, so '
                        'engineering and engineering_objects are empty.')
 _INDEX_KEY_PREFIX: Final = 'gsi'
@@ -87,10 +97,14 @@ class EngineeringSource:
     """The workspace's engineering rows and objects (the module docstring), through its views of voc-engineering and
     voc-eng-workspace (None without the engineering agents)."""
 
-    def __init__(self, scope: WorkspaceScope, table: WorkspaceTable | None, objects: WorkspaceObjects | None) -> None:
+    def __init__(self, scope: WorkspaceScope, table: WorkspaceTable | None, objects: WorkspaceObjects | None,
+                 agents: Any = None) -> None:
         self.scope = scope
         self._table = table
         self._objects = objects
+        #: (W7d) voc-agents itself, for the engineering agents' rows outside the workspace's keys (engineering_agents.py
+        #: checks each partition); None for an older caller, then they are not read.
+        self._agents = agents
 
     def note(self) -> str:
         """The manifest's note: what the entities hold, or why they hold nothing."""
@@ -106,17 +120,26 @@ class EngineeringSource:
         return self._objects if self.exported() else None
 
     def page(self, entity: str, cursor: Mapping[str, Any]) -> Page:
-        """One page of the ``engineering`` rows; nothing, and no call sent, when this export does not read the
-        engineering data. The objects are not rows: the handler copies them (``objects``)."""
+        """One page of the ``engineering`` rows or (W7d) the ``engineering_agents`` rows; nothing, and no call sent,
+        when this export does not read the engineering data. The objects are not rows: the handler copies them
+        (``objects``)."""
         table = self._table
-        if entity != 'engineering' or not self.exported() or table is None:
+        if not self.exported() or table is None:
             return Page([], None)
-        return _rows_page(table, cursor)
+        if entity == AGENTS_ENTITY:
+            return agents_rows_page(self._agents, self.scope, cursor) if self._agents is not None else Page([], None)
+        return _rows_page(table, cursor) if entity == 'engineering' else Page([], None)
+
+
+def _row(item: Mapping[str, Any]) -> Row:
+    """A voc-engineering row as written (``_shown``, then every text redacted), resuming right after it."""
+    shown, tally = scanned_row(_shown(item))
+    return Row(shown, {'start': key(item, TABLE_KEY)}, tally)
 
 
 def _rows_page(table: WorkspaceTable, cursor: Mapping[str, Any]) -> Page:
     """One Scan page of the workspace's rows (the layer's filter and row check keep them its own)."""
     page = table.scan(Limit=PAGE_LIMIT, ConsistentRead=True, **start(cursor.get('start')))
-    rows = [Row(_shown(item), {'start': key(item, TABLE_KEY)}) for item in items(page)]
+    rows = [_row(item) for item in items(page)]
     following = last_key(page)
     return Page(rows, {'start': following} if following else None)

@@ -96,7 +96,8 @@ export const IamStatementSchema = z.object({
   Sid: z.string().optional(),
   Effect: z.string().optional(),
   Action: z.union([z.string(), z.array(z.string())]),
-  Resource: z.unknown(),
+  // (absent on a Deny with NotResource, which RawIamStatementSchema keeps: the workspace delete's parameter Deny)
+  Resource: z.unknown().optional(),
   Condition: z.unknown().optional(),
 });
 

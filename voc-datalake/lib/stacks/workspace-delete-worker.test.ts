@@ -443,7 +443,8 @@ describe('the voc-workspace-delete job', () => {
   });
 
   it('is an audit writer of its tombstones and its completed rows only (the audit-row guard)', () => {
-    const denies = policy('Deny').map((s) => JSON.stringify(s.condition));
+    // (W7d: the parameter Deny names no condition, workspace-delete-parameters.ts)
+    const denies = policy('Deny').map((s) => JSON.stringify(s.condition ?? {}));
     expect(denies.some((condition) => condition.includes('AUDIT#tombstone#*'))).toBe(true);
     expect(denies.some((condition) => condition.includes(DELETE_AUDIT_PARTITION))).toBe(true);
   });
@@ -587,20 +588,7 @@ describe.each([
       { actions: ['dynamodb:Query'], condition: keysOnly([...families, 'CONNECTIONS#default']) },
     ]));
   });
-
-  it('SSM: DeleteParameters alone on the engineering parameters\' two paths, never a read or a listing', () => {
-    const ssm = engineeringReach(engineering).allows
-      .filter((s) => s.actions.some((action) => action.startsWith('ssm:')));
-    const engineeringPaths = ssm.filter((s) => s.resource.includes('voc/engineering'));
-    expect(engineeringPaths.map((s) => s.actions)).toStrictEqual([['ssm:DeleteParameters']]);
-    expect(['parameter/voc/engineering/*', 'parameter/voc/engineering-token/*']
-      .filter((path) => !(engineeringPaths[0]?.resource ?? '').includes(path))).toStrictEqual([]);
-    // No read of either path: no GetParameter(s) at all, and the one listing (the workspace credentials') covers
-    // neither.
-    expect(ssm.flatMap((s) => s.actions).filter((action) => /^ssm:GetParameters?$/.test(action))).toStrictEqual([]);
-    const listings = ssm.filter((s) => s.actions.includes('ssm:GetParametersByPath'));
-    expect(listings.filter((s) => /voc\/engineering|parameter\/\*|"\*"/.test(s.resource))).toStrictEqual([]);
-  });
+  // (W7d) Its SSM grants and the Deny beside them: workspace-delete-parameters.test.ts.
 });
 
 // The owner's decision 4 (2026-12-09): M4's discard of the migration's default with the engineering agents on. With

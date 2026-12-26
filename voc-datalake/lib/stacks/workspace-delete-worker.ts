@@ -47,9 +47,10 @@ import { grantInvokeByName, workerRole } from '../utils/worker-lambda';
 import { workspaceParameterEnv } from '../utils/workspace-secrets';
 import { WORKSPACE_ID_PATTERN, WORKSPACE_OBJECTS_PREFIX } from './core-buckets';
 import { S3_IMPORT_BUCKET_ENV } from './ingestion-stack';
+import { denyOtherParameterDeletes, grantCredentials, grantEngineeringParameters } from './workspace-delete-parameters';
 import {
   DEFAULT_ENGINEERING_CONNECTIONS, ENGINEERING_ROUTING_PARTITIONS, engineeringAgentPartitionsOf,
-  engineeringDeletedParameters, engineeringDeleteEnvironment, engineeringObjectsOf, engineeringPartitionsOf,
+  engineeringDeleteEnvironment, engineeringObjectsOf, engineeringPartitionsOf,
   type WorkspaceDeleteEngineering,
 } from './workspace-delete-engineering';
 
@@ -245,27 +246,6 @@ function deleteCode(): lambda.Code {
   });
 }
 
-/** The `credentials` grant: one workspace's credentials path listed and its parameters deleted, never read. */
-function grantCredentials(stack: cdk.Stack, role: iam.Role, parameterBasePath: string): void {
-  const path = `${parameterBasePath}/${ONE}/credentials`;
-  const arn = (name: string) => stack.formatArn({ service: 'ssm', resource: 'parameter', resourceName: name,
-    arnFormat: cdk.ArnFormat.SLASH_RESOURCE_NAME });
-  // Listed WithDecryption=False, and kms:Decrypt through SSM denied outright (the role's kmsKey grant would
-  // otherwise allow it, should the parameters ever share that key): no value can be read.
-  role.addToPolicy(new iam.PolicyStatement({ actions: ['ssm:GetParametersByPath'], resources: [arn(path)] }));
-  role.addToPolicy(new iam.PolicyStatement({ actions: ['ssm:DeleteParameters'], resources: [arn(`${path}/*`)] }));
-  role.addToPolicy(new iam.PolicyStatement({ effect: iam.Effect.DENY,
-    actions: ['kms:Decrypt'], resources: ['*'],
-    conditions: { StringEquals: { 'kms:ViaService': `ssm.${stack.region}.amazonaws.com` } } }));
-  acknowledgeNag(role, [{
-    id: 'AwsSolutions-IAM5',
-    reason: 'A workspace\'s hard delete deletes that workspace\'s plugin credentials parameters (voc/ws/{ws}/'
-      + 'credentials/{plugin}, decision 19), the path built from the job row\'s workspace only; one workspace id '
-      + 'segment of this deployment\'s path, listed without decryption, kms:Decrypt through SSM denied',
-    findings: [resourceFinding(arn(`${path}/*`))],
-  }]);
-}
-
 /** The grants on voc-aggregates (lib/utils/workspace-delete-grants.ts); false for a grant on another resource. */
 function grantOnAggregates(role: iam.Role, which: DeleteGrant, aggregatesTable: dynamodb.ITable): boolean {
   switch (which) {
@@ -423,13 +403,14 @@ function grantEngineering(role: iam.Role, { table, bucket, workspace }: Workspac
  * Query (deferred with the other keys-only reads) and DeleteItem of `engineeringAgentPartitionsOf` one id's shape only
  * (LeadingKeys binds both; this role carries none of the Denies other voc-agents writers get on `CONNECTIONS#*` and
  * `ISSUE_TRIAGE#*`, engineering-runtime-grants.ts, so nothing blocks it, and it is the one role besides the Agents API
- * and the runtime that deletes there, for the deleted workspace's families only); `ssm:DeleteParameters` on the engineering
- * parameters' two paths. Those paths carry no workspace segment (`/[<prefix>-]voc/engineering/*`,
- * `/[<prefix>-]voc/engineering-token/*`), so IAM cannot bind them to the id: the code deletes only the names the
- * workspace's own connection and App rows give, never one a `default` row gives too, and none in M4's discard
- * (lambda/jobs/workspace_delete/sweeps.py `engineering_parameter_names`, `shared_credential_names`), and never
- * reads or lists a parameter (the role has no GetParameter, no GetParametersByPath on them, and kms:Decrypt through
- * SSM is denied: `grantCredentials`' Deny on `*`, which the `credentials` grant every build of this job has adds).
+ * and the runtime that deletes there, for the deleted workspace's families only). Since W7d, in SSM: a listing of each
+ * of a workspace's own segments (`ssm:GetParametersByPath` on `…/engineering/ws/<id>`, `…/engineering-token/ws/<id>`
+ * and `…/engineering-kiro/ws/<id>` exactly, names only, kms:Decrypt through SSM denied: `grantCredentials`' Deny on
+ * `*`) and `ssm:DeleteParameters` of what is under them (`…/ws/<id>/*`, one id's shape), so every parameter of the
+ * deleted workspace goes, whether a row names it or not (sweeps.py `own_segments`); the two paths whole only with
+ * -c engineeringWorkspace, for default's delete, whose own credentials carry the deployment's names (the code deletes
+ * only the names its rows give, never one a `default` row gives too, and none in M4's discard: sweeps.py
+ * `engineering_parameter_names`, `shared_credential_names`). `denyOtherParameterDeletes` holds every delete to that.
  */
 function grantEngineeringAgents(stack: cdk.Stack, role: iam.Role, agentsTable: dynamodb.ITable,
   engineering: WorkspaceDeleteEngineering): void {
@@ -439,19 +420,7 @@ function grantEngineeringAgents(stack: cdk.Stack, role: iam.Role, agentsTable: d
   // Read, never deleted: the `default` originals' connections and Apps, whose parameters it keeps (sweeps.py
   // `shared_credential_names`).
   deferKeysOnlyRead(role, 'dynamodb:Query', agentsTable, [...partitions, DEFAULT_ENGINEERING_CONNECTIONS]);
-  // Every workspace's delete (8.00.00), M4's discard too: the paths carry no workspace segment, so IAM cannot hold
-  // the grant to one workspace; the code deletes the deleted workspace's own credentials only, and in M4's discard none
-  // (default's copies name only the deployment's own credentials, which a discard keeps: sweeps.py
-  // `delete_engineering_agents`).
-  const parameters = engineeringDeletedParameters(stack, engineering);
-  role.addToPolicy(new iam.PolicyStatement({ actions: ['ssm:DeleteParameters'], resources: parameters }));
-  acknowledgeNag(role, [{
-    id: 'AwsSolutions-IAM5',
-    reason: 'A workspace\'s hard delete deletes the engineering credentials its own connection '
-      + 'and App rows name (the connections\' and the write tokens\' paths carry no workspace segment); '
-      + 'DeleteParameters only, never a read or a listing, kms:Decrypt through SSM denied',
-    findings: parameters.map((parameter) => resourceFinding(parameter)),
-  }]);
+  grantEngineeringParameters(stack, role, engineering);   // (W7d: workspace-delete-parameters.ts)
 }
 
 /** `actions` (DeleteItem alone, no read, by default) on rows in the partitions `on`, whose keys name no workspace: the
@@ -574,6 +543,7 @@ export function createWorkspaceDeleteWorker(scope: Construct, id: string,
     role.addToPolicy(new iam.PolicyStatement({ actions: ['dynamodb:GetItem', 'dynamodb:PutItem'],
       resources: [workspacesTable.tableArn], conditions: keys([DELETE_AUDIT_PARTITION]) }));
     grantMigrationLockHold(role, props.aggregatesTable);  // M4's discard, page by page (discard_lock.py)
+    denyOtherParameterDeletes(cdk.Stack.of(worker), role, props.parameterBasePath, props.engineering);   // (W7d)
     kmsKey.grantEncryptDecrypt(role);
     grantInvokeByName(cdk.Stack.of(worker), role, [functionName], 'SelfInvoke');
   });

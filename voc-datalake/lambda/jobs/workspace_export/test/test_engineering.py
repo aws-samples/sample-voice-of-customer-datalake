@@ -178,7 +178,8 @@ class TestWhateverTheDeploymentsScope:
 
         assert {row['pk'] for row in _jsonl(files, 'engineering')} <= {row['pk'] for row in engineering_rows_of(WS)}
         not_exported = json.loads(files['manifest.json'])['not_exported']
-        assert {'engineering_connections', 'engineering_routing', 'engineering_kiro_key'} <= set(not_exported)
+        assert {'engineering_setup_states', 'engineering_routing', 'engineering_kiro_key'} <= set(not_exported)
+        assert 'engineering_connections' not in not_exported   # (W7d: in engineering_agents)
 
     def test_without_the_engineering_agents_the_export_holds_none(self, world):
         """No voc-engineering in this deployment (the job told no table and no bucket)."""
@@ -193,9 +194,9 @@ def test_the_engineering_entities_come_after_every_earlier_one_and_the_settings_
     """Each appended after every earlier entity, so a running export's checkpoint never shifts onto another: the
     engineering ones (3g3-c), then the settings and the Radar (7.614.00)."""
     from jobs.workspace_export import entities
-    assert (entities.ENTITIES[-4:-2], entities.ENTITIES[-2:]) == (
-        engineering_entities.ENTITIES, ('settings', 'radar')) == (('engineering', 'engineering_objects'),
-                                                                  ('settings', 'radar'))
+    assert (entities.ENTITIES[-5:-2], entities.ENTITIES[-2:]) == (
+        engineering_entities.ENTITIES, ('settings', 'radar')) == (
+            ('engineering', 'engineering_agents', 'engineering_objects'), ('settings', 'radar'))
 
 
 @pytest.mark.parametrize('old', [{'phase': 'engineering_objects', 'cursor': {'after': f'ws/{WS}/reports/weekly.md'}},

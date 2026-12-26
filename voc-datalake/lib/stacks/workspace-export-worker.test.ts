@@ -2,6 +2,7 @@
  * voc-workspace-export (lib/stacks/workspace-export-worker.ts, VocProcessingStack; docs/multi-workspace.md "Export
  * and delete"): its function settings and its role's exact grants.
  */
+import { IgnoreStrategy } from 'aws-cdk-lib';
 import type { Template } from 'aws-cdk-lib/assertions';
 import { beforeAll, describe, expect, it } from 'vitest';
 
@@ -10,9 +11,10 @@ import { allowedWithConditions, dynamodbStatementsOn, roleStatements } from '../
 import { synthProcessingTemplate } from '../test-support/processing-stack-fixture';
 import { expectSelfInvokeOnly, findWorkerFunction, workerSettings } from '../test-support/worker-function';
 import { byCodeUnit } from '../utils/compare';
+import { PY_LAMBDA_ASSET_EXCLUDES, WORKER_TREE_ASSET_EXCLUDES } from '../utils/lambda-asset-excludes';
 import {
   AGENT_TABLE_PARTITIONS, CONTROL_PARTITIONS, CONVERSANTS_ATTRIBUTES, CONVERSANTS_PARTITION, CONVERSATION_OWNER_PARTITIONS, EXPORT_JOB_PARTITION, MEMORY_TABLE_PARTITIONS, PROJECT_PARTITIONS, PROJECT_TABLE_PARTITIONS, WORKSPACE_DATE_PARTITIONS,
-  WORKSPACE_EXPORT_MAX_EVENT_AGE_MINUTES,
+  EXPORT_ENGINEERING_EXCLUDES, EXPORT_ENGINEERING_FILES, WORKSPACE_EXPORT_MAX_EVENT_AGE_MINUTES,
   WORKSPACE_EXPORT_RESERVED_CONCURRENCY,
 } from './workspace-export-worker';
 import { WORKSPACE_OBJECTS_PREFIX } from './core-buckets';
@@ -254,5 +256,24 @@ describe.each([
   it('writes, tags and deletes nothing in voc-eng-workspace', () => {
     expect(reaching().flatMap((s) => s.actions).filter((action) => /^s3:(Put|Delete|Abort)/.test(action)))
       .toStrictEqual([]);
+  });
+
+  it('Queries one workspace id\'s engineering agents\' rows in voc-agents, never the setup states or listings (W7d)', () => {
+    const onAgents = allowedWithConditions(engineering, exportRole().Role['Fn::GetAtt'][0])
+      .filter((s) => s.resource.includes('Agents') && JSON.stringify(s.condition ?? {}).includes('CONNECTIONS#'));
+    expect(onAgents.map((s) => ({ actions: s.actions, condition: s.condition }))).toStrictEqual([{
+      actions: ['dynamodb:Query'], condition: leadingKeysLike([`CONNECTIONS#${ONE_WORKSPACE}`,
+        `CONNECTIONS#${ONE_WORKSPACE}#CI#*`, `ISSUE_RUN#${ONE_WORKSPACE}`, `ISSUE_TRIAGE#${ONE_WORKSPACE}`]) }]);
+  });
+});
+
+describe('the voc-workspace-export job\'s bundle (W7d)', () => {
+  it('ships the secret patterns its scan reuses and nothing else of the engineering tree', () => {
+    const excludes = [...PY_LAMBDA_ASSET_EXCLUDES, ...WORKER_TREE_ASSET_EXCLUDES, '/jobs/*', '!/jobs/__init__.py',
+      '!/jobs/workspace_export/', ...EXPORT_ENGINEERING_EXCLUDES];
+    const ignored = (path: string) => IgnoreStrategy.git('/root', excludes).ignores(`/root/${path}`);
+    expect([...EXPORT_ENGINEERING_FILES, 'jobs/workspace_export/secret_scan.py'].filter(ignored)).toStrictEqual([]);
+    expect(['engineering/quality_gate/runner.py', 'engineering/runtime/runs.py', 'engineering/connectors/identity.py']
+      .filter((path) => !ignored(path))).toStrictEqual([]);
   });
 });

@@ -1,0 +1,46 @@
+"""A scope's engineering partitions in voc-agents, keyed by its id outside ``WS#{ws}#`` (3g3-c part 4; 8.00.00 W7d):
+the one check the workspace's hard delete (lambda/jobs/workspace_delete/sweeps.py) and its export
+(lambda/jobs/workspace_export/engineering_agents.py) make before each Query, since the workspace's view of voc-agents
+refuses these keys by design.
+
+The keys are the engineering module's own (engineering/connectors/connections.py ``partition``, attestations.py
+``attestation_pk``; held to them by lambda/jobs/workspace_delete/test/test_engineering_agents_sweep.py): the
+connections' ``CONNECTIONS#{ws}`` and each connection's attestations ``CONNECTIONS#{ws}#CI#<connection id>``.
+Standard library and shared/agents_store.py's id pattern only (both jobs' bundles ship ``shared/``).
+"""
+from __future__ import annotations
+
+from collections.abc import Iterable
+from typing import Final
+
+from shared.agents_store import CONNECTION_ID_RE
+from shared.ws_repo import OutOfScopeError
+
+__all__ = ['attestations_pk', 'checked_partition', 'connections_pk']
+
+#: Between the connections' partition and a connection id: its attestations' partition.
+_ATTESTATIONS: Final = '#CI#'
+
+
+def connections_pk(ws: str) -> str:
+    """The connections' partition: each connection (``CONNECTION#``), its audit (``LOG#``), the GitHub Apps
+    (``GITHUB_APP#``) and the issues' rows (``ISSUES#``)."""
+    return f'CONNECTIONS#{ws}'
+
+
+def attestations_pk(ws: str, connection_id: str) -> str:
+    """One connection's CI attestations (``V#<version>``)."""
+    return f'{connections_pk(ws)}{_ATTESTATIONS}{connection_id}'
+
+
+def checked_partition(ws: str, partition: object, fixed: Iterable[str]) -> str:
+    """``partition`` when it is one of ``fixed`` (the caller's own list of the scope's partitions) or an attestations
+    partition of the scope and a well-formed connection id; ``OutOfScopeError`` for any other, before anything is
+    sent."""
+    if isinstance(partition, str):
+        if partition in fixed:
+            return partition
+        connection = partition.removeprefix(f'{connections_pk(ws)}{_ATTESTATIONS}')
+        if connection != partition and CONNECTION_ID_RE.fullmatch(connection):
+            return partition
+    raise OutOfScopeError('a voc-agents partition outside the engineering scope')

@@ -184,19 +184,17 @@ NOT_EXPORTED: Final = {
                             'the items they name are in library.'),
     'agent_bookkeeping': ("Routing: the registry of the agents', workflows' and engineering settings' partitions "
                           '(AGENT_REGISTRY); what it lists is in agents_workflows.'),
-    'engineering_connections': ("Configuration: the engineering agents' repository connections of this workspace in "
-                                "voc-agents (CONNECTIONS#, their CI attestations and GitHub App setup), their issue "
-                                'claims (ISSUE_RUN#) and trusted triage rows (ISSUE_TRIAGE#): a connection names '
-                                'credentials in the parameter store, which are never exported; connect the '
-                                'repositories again where the data is imported. The runs they started are in '
-                                'engineering.'),
+    'engineering_setup_states': ("Operational: the one-time states of this workspace's GitHub App setup "
+                                 '(CONNECTIONS#…#SETUP, each kept a day). Its repository connections, their audit and '
+                                 'CI attestations, its GitHub Apps, issue claims and triage rows are in '
+                                 'engineering_agents (8.00.00); the credentials they name are never exported.'),
     'engineering_routing': ("Routing: each engineering run's routing row (RUN_SCOPE#) and its row in the registry of "
                             'the scopes with active runs (RUN_SCOPES); the runs they route to are in engineering.'),
     'engineering_kiro_key': ("Credential: the workspace's own Kiro API key (8.00.00) is a parameter in the parameter "
                              'store, never exported; its state (whether one is set, its last four characters, who '
-                             'stored it), its models listing\'s lock and its audit rows in the workspace\'s '
-                             'engineering settings (KIRO_KEY, KIRO_MODELS, AUDIT#) stay out with it: store the key '
-                             'again where the data is imported.'),
+                             'stored it), its models listing\'s lock, its listings\' results (KIRO_LISTING#) and '
+                             'its audit rows in the workspace\'s engineering settings (KIRO_KEY, KIRO_MODELS, AUDIT#) '
+                             'stay out with it: store the key again where the data is imported.'),
     'project_bookkeeping': ("Routing: the project and review link registries (PROJECT_IDS, DOCSHARE_IDS), each "
                             "project's list of its commented series (COMMENT_SERIES#), a series' pointer to its "
                             "current review link (SHARE) and each link's routing row; the projects and links they "

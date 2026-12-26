@@ -60,7 +60,7 @@ import time
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
-from typing import Any, Final
+from typing import Any, Final, Protocol
 
 from botocore.exceptions import (
     BotoCoreError,
@@ -109,6 +109,15 @@ from jobs.workspace_export.plans import PlansSource
 from jobs.workspace_export.plans import check_cursor as check_plans_cursor
 from jobs.workspace_export.projects import ENTITIES as PROJECT_ENTITIES
 from jobs.workspace_export.projects import ProjectSource, add_tally, check_cursor
+from jobs.workspace_export.secret_scan import (
+    MAX_SCANNED_BYTES,
+    NOT_SCANNED,
+    REDACTED_COUNT,
+    TRANSCRIPT_NOT_SCANNED,
+    is_transcript,
+    scanned_transcript,
+    secret_scan_section,
+)
 from jobs.workspace_export.zip_stream import PartSink, ZipEntry, ZipState, ZipWriter
 from shared import export_jobs
 from shared.aws import get_dynamodb_resource, get_s3_client, invoke_lambda_async
@@ -396,6 +405,22 @@ class _Progress:
     entry: ZipEntry | None = None
 
 
+class _Writable(Protocol):
+    """Where ``ExportRun._copy`` writes an object's bytes: a zip entry, or (W7d) a transcript's buffer."""
+
+    def write(self, data: bytes) -> object: ...
+
+
+@dataclass
+class _Buffer:
+    """A transcript's bytes, read whole before they are scanned (``ExportRun._scanned_entry``)."""
+
+    data: bytearray = field(default_factory=bytearray)
+
+    def write(self, data: bytes) -> None:
+        self.data += data
+
+
 class ExportRun:
     """One invocation of one export (see the module docstring)."""
 
@@ -415,7 +440,9 @@ class ExportRun:
         s3 = get_s3_client()
         engineering = EngineeringSource(
             scope, ingest_table(scope, resource, ENGINEERING_TABLE) if ENGINEERING_TABLE else None,
-            WorkspaceObjects(scope, s3, ENGINEERING_WORKSPACE_BUCKET) if ENGINEERING_WORKSPACE_BUCKET else None)
+            WorkspaceObjects(scope, s3, ENGINEERING_WORKSPACE_BUCKET) if ENGINEERING_WORKSPACE_BUCKET else None,
+            # (W7d) voc-agents itself, for the engineering agents' rows keyed outside the workspace's (each checked)
+            resource.Table(AGENTS_TABLE) if AGENTS_TABLE else None)
         self.source = Source(scope, ingest_table(scope, resource, FEEDBACK_TABLE), self.jobs, self.workspaces,
                              ingest_table(scope, resource, MEMORY_TABLE), projects,
                              LibrarySource(scope, ingest_table(scope, resource, PROJECTS_TABLE)),
@@ -553,14 +580,41 @@ class ExportRun:
                 raise _HandOver
             return
         started = time.monotonic()
-        entry = writer.open_entry(name, store=store)
-        self._copy(entry, listed.key, opened, bucket)
+        if folder == ENGINEERING_OBJECTS and is_transcript(listed.key):
+            # (8.00.00, W7d) a session transcript is scanned for credentials before it is written
+            entry = self._scanned_entry(writer, name, listed.key, opened, bucket)
+            if entry is None:
+                state.skip(relative, opened.size, NOT_SCANNED, TRANSCRIPT_NOT_SCANNED)
+                return
+            store = False
+        else:
+            entry = writer.open_entry(name, store=store)
+            self._copy(entry, listed.key, opened, bucket)
         self._close(entry)
         state.measured(store, entry.size, time.monotonic() - started)
         state.copied_bytes += entry.size
         self.run.counts[folder] = self.run.counts.get(folder, 0) + 1
 
-    def _copy(self, entry: ZipEntry, key: str, opened: OpenedObject, bucket: WorkspaceObjects) -> None:
+    def _scanned_entry(self, writer: ZipWriter, name: str, key: str, opened: OpenedObject,
+                       bucket: WorkspaceObjects) -> ZipEntry | None:
+        """(W7d) A transcript read whole, redacted (secret_scan.py ``scanned_transcript``, its matches counted) and
+        written as its entry (DEFLATE), still open; None, nothing written, when it cannot be scanned (over
+        ``MAX_SCANNED_BYTES``, or not UTF-8)."""
+        if opened.size > MAX_SCANNED_BYTES:
+            opened.body.close()
+            return None
+        read = _Buffer()
+        self._copy(read, key, opened, bucket)
+        scanned = scanned_transcript(bytes(read.data))
+        if scanned is None:
+            return None
+        body, found = scanned
+        self._add({REDACTED_COUNT: found} if found else {})
+        entry = writer.open_entry(name, store=False)
+        entry.write(body)
+        return entry
+
+    def _copy(self, entry: _Writable, key: str, opened: OpenedObject, bucket: WorkspaceObjects) -> None:
         """``opened``'s bytes into ``entry``. A read stream that drops (a reset or timed-out connection, a short body)
         is resumed from the byte reached, on the same version (``WorkspaceObjects.resume``), at most
         ``STREAM_RESUMES`` times; past that, or when the object changed meanwhile, the error is raised (the entry is
@@ -730,6 +784,7 @@ class ExportRun:
         if engineering.exported():
             section['objects'] = objects_section(self.run.counts.get(ENGINEERING_OBJECTS, 0),
                                                  self.run.engineering_objects)
+            section['secret_scan'] = secret_scan_section(self.run.counts)   # (8.00.00, W7d)
         return section
 
     def _count_memory_left_out(self) -> None:
