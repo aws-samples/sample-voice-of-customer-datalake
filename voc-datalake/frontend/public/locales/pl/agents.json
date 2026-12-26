@@ -1831,6 +1831,47 @@
         "confirm": "Odrzuć",
         "keep": "Edytuj dalej"
       }
+    },
+    "benchCases": {
+      "title": "Przypadki benchmarku",
+      "hint": "Własne przypadki tego połączenia. Wersja, którą coach proponuje dla tego połączenia, jest na nich mierzona obok przypadków dostarczonych z wydaniem, we własnej sesji benchmarku; administrator nadal przyjmuje lub odrzuca wersję.",
+      "count": "W użyciu: {{live, number}} z {{max, number}}",
+      "add": "Dodaj lub zastąp przypadek",
+      "loading": "Wczytywanie przypadków benchmarku…",
+      "failed": "Nie udało się wczytać przypadków benchmarku. Spróbuj ponownie za chwilę.",
+      "empty": "To połączenie nie ma własnych przypadków benchmarku: wersje coacha są mierzone tylko na przypadkach dostarczonych z wydaniem.",
+      "columns": {
+        "id": "Przypadek",
+        "title": "Tytuł",
+        "kind": "Rodzaj",
+        "version": "Wersja",
+        "changed": "Ostatnia zmiana",
+        "actions": "Działania"
+      },
+      "kinds": {
+        "bug": "Błąd",
+        "review": "Przegląd",
+        "feature": "Funkcja"
+      },
+      "retired": "Wycofany",
+      "changedBy": "{{by}}, {{at}}",
+      "retire": "Wycofaj",
+      "retireCase": "Wycofaj przypadek {{id}}",
+      "retireTitle": "Wycofać przypadek {{id}}?",
+      "retireMessage": "Przypadek zostaje w swojej historii i nie jest już uruchamiany. Ponowne zapisanie go przywraca.",
+      "retireConfirm": "Wycofaj przypadek",
+      "form": {
+        "title": "Dodaj lub zastąp przypadek benchmarku",
+        "message": "Podaj identyfikator przypadku i przypadek jako JSON: \"record\" (jego case.json) i \"files\" (pliki jego fixture według ścieżki). Zapisanie identyfikatora, który to połączenie już ma, tworzy jego następną wersję. Serwer najpierw wczytuje go dokładnie tak, jak robi to benchmark.",
+        "id": "Identyfikator przypadku",
+        "body": "Przypadek (JSON)",
+        "confirm": "Zapisz przypadek",
+        "invalid": {
+          "id": "Identyfikator przypadku to małe litery, cyfry i łączniki, najwyżej 63 znaki.",
+          "json": "Przypadek nie jest poprawnym JSON-em.",
+          "shape": "Przypadek to obiekt z \"record\" (obiektem) i \"files\" (od 1 do 100 plików, każdy ze swoim tekstem) i niczym więcej."
+        }
+      }
     }
   },
   "engineeringRun": {

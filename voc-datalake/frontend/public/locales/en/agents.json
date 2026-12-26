@@ -1696,6 +1696,47 @@
         "confirm": "Discard",
         "keep": "Keep editing"
       }
+    },
+    "benchCases": {
+      "title": "Benchmark cases",
+      "hint": "This connection’s own cases. A version the coach proposes for this connection is measured on them beside the shipped cases, in a benchmark session of its own; an administrator still accepts or rejects the version.",
+      "count": "{{live, number}} of {{max, number}} in use",
+      "add": "Add or replace a case",
+      "loading": "Reading the benchmark cases…",
+      "failed": "The benchmark cases could not be loaded. Try again in a moment.",
+      "empty": "This connection has no benchmark cases of its own: the coach’s versions are measured on the shipped cases only.",
+      "columns": {
+        "id": "Case",
+        "title": "Title",
+        "kind": "Kind",
+        "version": "Version",
+        "changed": "Last change",
+        "actions": "Actions"
+      },
+      "kinds": {
+        "bug": "Bug",
+        "review": "Review",
+        "feature": "Feature"
+      },
+      "retired": "Retired",
+      "changedBy": "{{by}}, {{at}}",
+      "retire": "Retire",
+      "retireCase": "Retire the case {{id}}",
+      "retireTitle": "Retire the case {{id}}?",
+      "retireMessage": "The case stays in its history and is no longer run. Saving it again brings it back.",
+      "retireConfirm": "Retire the case",
+      "form": {
+        "title": "Add or replace a benchmark case",
+        "message": "Give the case’s id and the case as JSON: \"record\" (its case.json) and \"files\" (its fixture’s files, by path). Saving an id this connection already has makes its next version. The server first loads it exactly as the benchmark does.",
+        "id": "Case id",
+        "body": "The case (JSON)",
+        "confirm": "Save the case",
+        "invalid": {
+          "id": "A case id is lower-case letters, digits and hyphens, at most 63 characters.",
+          "json": "The case is not valid JSON.",
+          "shape": "The case is an object with \"record\" (an object) and \"files\" (1 to 100 files, each one its text), and nothing else."
+        }
+      }
     }
   },
   "engineeringRun": {

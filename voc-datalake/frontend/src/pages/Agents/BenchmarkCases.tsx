@@ -58,7 +58,7 @@ function CasesTable({ cases, onRetire }: Readonly<{ cases: readonly BenchCaseLin
             <tr key={line.id}>
               <th scope="row" className="px-3 py-2 text-left font-mono text-[12px] font-normal">{line.id}</th>
               <td className="px-3 py-2 text-sm break-words [overflow-wrap:anywhere]">{line.title}</td>
-              <td className="px-3 py-2 text-sm">{line.kind}</td>
+              <td className="px-3 py-2 text-sm">{t(`skills.benchCases.kinds.${line.kind}`, { defaultValue: line.kind })}</td>
               <td className="px-3 py-2 text-sm">
                 {line.retired ? <span className="badge">{t('skills.benchCases.retired')}</span>
                   : t('skills.version', { version: line.version })}
@@ -69,7 +69,7 @@ function CasesTable({ cases, onRetire }: Readonly<{ cases: readonly BenchCaseLin
               <td className="px-3 py-2 text-right">
                 {!line.retired && (
                   <button type="button" className="btn btn-ghost btn-sm" onClick={() => onRetire(line)}
-                    aria-label={t('skills.benchCases.retireTitle', { id: line.id })}>{t('skills.benchCases.retire')}</button>
+                    aria-label={t('skills.benchCases.retireCase', { id: line.id })}>{t('skills.benchCases.retire')}</button>
                 )}
               </td>
             </tr>

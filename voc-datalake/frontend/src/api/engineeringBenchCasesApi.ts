@@ -35,7 +35,7 @@ const ListSchema = z.object({
   max_live: z.number().int().catch(DEFAULT_MAX_LIVE),
 })
 
-export interface BenchCases {
+interface BenchCases {
   connection: string
   cases: BenchCaseLine[]
   maxLive: number

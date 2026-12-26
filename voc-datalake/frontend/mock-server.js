@@ -32,6 +32,7 @@ import { handleEmailInboxRoutes } from './mock-email-inbox.js';
 import { handlePlanRoutes } from './mock-plans.js';
 import { SAMPLE_FLOW_ID, SAMPLE_RUN_ID, handleEngineeringRunRoutes, isStoredConnection, sampleEngineeringFlow } from './mock-engineering-runs.js';
 import { handleEngineeringSkillRoutes } from './mock-engineering-skills.js';
+import { handleEngineeringBenchCaseRoutes } from './mock-engineering-bench-cases.js';
 import { handleFlowSetupRoutes } from './mock-flow-setup.js';
 import { handleEngineeringRegistryRoutes } from './mock-engineering-registry.js';
 import { handleEngineeringKnowledgeRoutes } from './mock-engineering-knowledge.js';
@@ -1580,6 +1581,8 @@ function handleDomainModules(req, res, url) {
     || handleEmailInboxRoutes(req, res, url, send, shared)
     || handlePlanRoutes(req, res, url, send, shared)
     || handleEngineeringSkillRoutes(req, res, url, send, shared)
+    // (8.00.00, G251: a connection's own benchmark cases, before the connections' and the runs' routes)
+    || handleEngineeringBenchCaseRoutes(req, res, url, send, shared)
     // (7.52.00: the Registry, the quality gates and the templates' sources; the knowledge, tenets and docs — before
     // the runs' routes too, which would read `registry`, `gates`, `knowledge` … as a run id)
     || handleEngineeringRegistryRoutes(req, res, url, send, shared)

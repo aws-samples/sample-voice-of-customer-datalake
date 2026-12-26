@@ -1750,6 +1750,47 @@
         "confirm": "放弃",
         "keep": "继续编辑"
       }
+    },
+    "benchCases": {
+      "title": "基准测试用例",
+      "hint": "此连接自己的用例。教练为此连接提议的版本会在其专用的基准测试会话中，在内置用例之外也用这些用例进行测量；接受或拒绝该版本的仍是管理员。",
+      "count": "使用中 {{live, number}}/{{max, number}}",
+      "add": "添加或替换用例",
+      "loading": "正在加载基准测试用例…",
+      "failed": "无法加载基准测试用例。请稍后重试。",
+      "empty": "此连接没有自己的基准测试用例：教练的版本只用内置用例测量。",
+      "columns": {
+        "id": "用例",
+        "title": "标题",
+        "kind": "类型",
+        "version": "版本",
+        "changed": "最近更改",
+        "actions": "操作"
+      },
+      "kinds": {
+        "bug": "缺陷",
+        "review": "评审",
+        "feature": "功能"
+      },
+      "retired": "已停用",
+      "changedBy": "{{by}}，{{at}}",
+      "retire": "停用",
+      "retireCase": "停用用例 {{id}}",
+      "retireTitle": "停用用例 {{id}}？",
+      "retireMessage": "该用例保留在其历史记录中，不再运行。再次保存即可恢复。",
+      "retireConfirm": "停用用例",
+      "form": {
+        "title": "添加或替换基准测试用例",
+        "message": "填写用例 ID，并以 JSON 填写用例：\"record\"（它的 case.json）和 \"files\"（其 fixture 的文件，按路径）。保存此连接已有的 ID 会生成它的下一个版本。服务器会先按照基准测试完全相同的方式加载它。",
+        "id": "用例 ID",
+        "body": "用例（JSON）",
+        "confirm": "保存用例",
+        "invalid": {
+          "id": "用例 ID 由小写字母、数字和连字符组成，最多 63 个字符。",
+          "json": "该用例不是有效的 JSON。",
+          "shape": "用例是一个只含 \"record\"（对象）和 \"files\"（1 到 100 个文件，每个为其文本）的对象。"
+        }
+      }
     }
   },
   "engineeringRun": {

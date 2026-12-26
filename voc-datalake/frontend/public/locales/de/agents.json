@@ -1750,6 +1750,47 @@
         "confirm": "Verwerfen",
         "keep": "Weiter bearbeiten"
       }
+    },
+    "benchCases": {
+      "title": "Benchmark-Fälle",
+      "hint": "Die eigenen Fälle dieser Verbindung. Eine Version, die der Coach für diese Verbindung vorschlägt, wird neben den mitgelieferten Fällen an ihnen gemessen, in einer eigenen Benchmark-Sitzung; ein Administrator nimmt die Version weiterhin an oder lehnt sie ab.",
+      "count": "{{live, number}} von {{max, number}} in Gebrauch",
+      "add": "Fall hinzufügen oder ersetzen",
+      "loading": "Benchmark-Fälle werden geladen…",
+      "failed": "Die Benchmark-Fälle konnten nicht geladen werden. Versuchen Sie es gleich noch einmal.",
+      "empty": "Diese Verbindung hat keine eigenen Benchmark-Fälle: Die Versionen des Coaches werden nur an den mitgelieferten Fällen gemessen.",
+      "columns": {
+        "id": "Fall",
+        "title": "Titel",
+        "kind": "Art",
+        "version": "Version",
+        "changed": "Letzte Änderung",
+        "actions": "Aktionen"
+      },
+      "kinds": {
+        "bug": "Fehler",
+        "review": "Review",
+        "feature": "Funktion"
+      },
+      "retired": "Zurückgezogen",
+      "changedBy": "{{by}}, {{at}}",
+      "retire": "Zurückziehen",
+      "retireCase": "Fall {{id}} zurückziehen",
+      "retireTitle": "Fall {{id}} zurückziehen?",
+      "retireMessage": "Der Fall bleibt in seinem Verlauf und wird nicht mehr ausgeführt. Erneutes Speichern holt ihn zurück.",
+      "retireConfirm": "Fall zurückziehen",
+      "form": {
+        "title": "Benchmark-Fall hinzufügen oder ersetzen",
+        "message": "Geben Sie die ID des Falls und den Fall als JSON an: \"record\" (seine case.json) und \"files\" (die Dateien seiner Fixture, nach Pfad). Eine ID, die diese Verbindung schon hat, wird als ihre nächste Version gespeichert. Der Server lädt den Fall zuerst genau so, wie der Benchmark es tut.",
+        "id": "Fall-ID",
+        "body": "Der Fall (JSON)",
+        "confirm": "Fall speichern",
+        "invalid": {
+          "id": "Eine Fall-ID besteht aus Kleinbuchstaben, Ziffern und Bindestrichen, höchstens 63 Zeichen.",
+          "json": "Der Fall ist kein gültiges JSON.",
+          "shape": "Der Fall ist ein Objekt mit \"record\" (einem Objekt) und \"files\" (1 bis 100 Dateien, jede mit ihrem Text), und sonst nichts."
+        }
+      }
     }
   },
   "engineeringRun": {

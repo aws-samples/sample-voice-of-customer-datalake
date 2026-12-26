@@ -612,6 +612,67 @@
     ]
   },
   {
+    "file": "api/engineeringBenchCasesApi.ts",
+    "method": "GET",
+    "call": "casesPath(connection)",
+    "probes": [
+      {
+        "path": "/agents/engineering/connections/storefront/benchmark-cases"
+      },
+      {
+        "path": "/agents/engineering/connections/billing-api/benchmark-cases"
+      }
+    ]
+  },
+  {
+    "file": "api/engineeringBenchCasesApi.ts",
+    "method": "PUT",
+    "call": "`${casesPath(connection)}/${encodeURIComponent(caseId)}`",
+    "probes": [
+      {
+        "path": "/agents/engineering/connections/storefront/benchmark-cases/coupon-review",
+        "body": {
+          "expected_version": 2,
+          "case": {
+            "record": {
+              "schema": "voc-bench/1",
+              "id": "coupon-review",
+              "kind": "review",
+              "title": "A coupon applied twice is not flagged",
+              "task": "Review the change to coupons.py and name each finding.",
+              "fixture": "repo",
+              "check": {
+                "findings": [
+                  {
+                    "file": "coupons.py",
+                    "lines": [
+                      3,
+                      5
+                    ],
+                    "rule": "double-discount"
+                  }
+                ],
+                "max_false_positives": 1
+              }
+            },
+            "files": {
+              "coupons.py": "def apply(total, coupons):\n    for coupon in coupons:\n        total -= coupon\n    return total\n"
+            }
+          },
+          "reason": "Bring the coupon review back."
+        }
+      },
+      {
+        "path": "/agents/engineering/connections/storefront/benchmark-cases/cart-total-bug",
+        "body": {
+          "expected_version": 2,
+          "retired": true,
+          "reason": "The cart was rewritten."
+        }
+      }
+    ]
+  },
+  {
     "file": "api/engineeringConnectionsApi.ts",
     "method": "GET",
     "call": "'/agents/engineering/connections'",

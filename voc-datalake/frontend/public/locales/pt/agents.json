@@ -1768,6 +1768,47 @@
         "confirm": "Descartar",
         "keep": "Continuar a editar"
       }
+    },
+    "benchCases": {
+      "title": "Casos de benchmark",
+      "hint": "Os casos próprios desta conexão. Uma versão que o coach propõe para esta conexão é medida neles ao lado dos casos incluídos, numa sessão de benchmark própria; um administrador continua a aceitar ou rejeitar a versão.",
+      "count": "{{live, number}} de {{max, number}} em uso",
+      "add": "Adicionar ou substituir um caso",
+      "loading": "A carregar os casos de benchmark…",
+      "failed": "Não foi possível carregar os casos de benchmark. Tente novamente daqui a pouco.",
+      "empty": "Esta conexão não tem casos de benchmark próprios: as versões do coach são medidas apenas nos casos incluídos.",
+      "columns": {
+        "id": "Caso",
+        "title": "Título",
+        "kind": "Tipo",
+        "version": "Versão",
+        "changed": "Última alteração",
+        "actions": "Ações"
+      },
+      "kinds": {
+        "bug": "Erro",
+        "review": "Revisão",
+        "feature": "Funcionalidade"
+      },
+      "retired": "Retirado",
+      "changedBy": "{{by}}, {{at}}",
+      "retire": "Retirar",
+      "retireCase": "Retirar o caso {{id}}",
+      "retireTitle": "Retirar o caso {{id}}?",
+      "retireMessage": "O caso fica no seu histórico e deixa de ser executado. Guardá-lo de novo trá-lo de volta.",
+      "retireConfirm": "Retirar o caso",
+      "form": {
+        "title": "Adicionar ou substituir um caso de benchmark",
+        "message": "Indique o id do caso e o caso em JSON: \"record\" (o seu case.json) e \"files\" (os ficheiros da sua fixture, por caminho). Guardar um id que esta conexão já tem cria a sua versão seguinte. O servidor carrega-o primeiro exatamente como o benchmark o faz.",
+        "id": "Id do caso",
+        "body": "O caso (JSON)",
+        "confirm": "Guardar o caso",
+        "invalid": {
+          "id": "Um id de caso tem letras minúsculas, dígitos e hífenes, no máximo 63 caracteres.",
+          "json": "O caso não é JSON válido.",
+          "shape": "O caso é um objeto com \"record\" (um objeto) e \"files\" (de 1 a 100 ficheiros, cada um com o seu texto), e nada mais."
+        }
+      }
     }
   },
   "engineeringRun": {

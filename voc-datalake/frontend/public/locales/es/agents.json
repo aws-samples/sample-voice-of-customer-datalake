@@ -1768,6 +1768,47 @@
         "confirm": "Descartar",
         "keep": "Seguir editando"
       }
+    },
+    "benchCases": {
+      "title": "Casos de benchmark",
+      "hint": "Los casos propios de esta conexión. Una versión que el coach propone para esta conexión se mide con ellos junto a los casos incluidos, en una sesión de benchmark propia; un administrador sigue aceptando o rechazando la versión.",
+      "count": "{{live, number}} de {{max, number}} en uso",
+      "add": "Añadir o reemplazar un caso",
+      "loading": "Cargando los casos de benchmark…",
+      "failed": "No se pudieron cargar los casos de benchmark. Inténtalo de nuevo en un momento.",
+      "empty": "Esta conexión no tiene casos de benchmark propios: las versiones del coach se miden solo con los casos incluidos.",
+      "columns": {
+        "id": "Caso",
+        "title": "Título",
+        "kind": "Tipo",
+        "version": "Versión",
+        "changed": "Último cambio",
+        "actions": "Acciones"
+      },
+      "kinds": {
+        "bug": "Error",
+        "review": "Revisión",
+        "feature": "Funcionalidad"
+      },
+      "retired": "Retirado",
+      "changedBy": "{{by}}, {{at}}",
+      "retire": "Retirar",
+      "retireCase": "Retirar el caso {{id}}",
+      "retireTitle": "¿Retirar el caso {{id}}?",
+      "retireMessage": "El caso se queda en su historial y deja de ejecutarse. Guardarlo de nuevo lo recupera.",
+      "retireConfirm": "Retirar el caso",
+      "form": {
+        "title": "Añadir o reemplazar un caso de benchmark",
+        "message": "Indica el id del caso y el caso en JSON: \"record\" (su case.json) y \"files\" (los archivos de su fixture, por ruta). Guardar un id que esta conexión ya tiene crea su siguiente versión. El servidor primero lo carga exactamente como lo hace el benchmark.",
+        "id": "Id del caso",
+        "body": "El caso (JSON)",
+        "confirm": "Guardar el caso",
+        "invalid": {
+          "id": "Un id de caso tiene letras minúsculas, dígitos y guiones, como máximo 63 caracteres.",
+          "json": "El caso no es JSON válido.",
+          "shape": "El caso es un objeto con \"record\" (un objeto) y \"files\" (de 1 a 100 archivos, cada uno con su texto), y nada más."
+        }
+      }
     }
   },
   "engineeringRun": {

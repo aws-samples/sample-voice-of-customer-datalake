@@ -1768,6 +1768,47 @@
         "confirm": "Abandonner",
         "keep": "Continuer l’édition"
       }
+    },
+    "benchCases": {
+      "title": "Cas de benchmark",
+      "hint": "Les cas propres à cette connexion. Une version que le coach propose pour cette connexion est mesurée sur eux à côté des cas fournis, dans une session de benchmark qui lui est propre ; un administrateur accepte ou rejette toujours la version.",
+      "count": "{{live, number}} sur {{max, number}} en service",
+      "add": "Ajouter ou remplacer un cas",
+      "loading": "Chargement des cas de benchmark…",
+      "failed": "Les cas de benchmark n’ont pas pu être chargés. Réessayez dans un instant.",
+      "empty": "Cette connexion n’a pas de cas de benchmark propres : les versions du coach sont mesurées sur les cas fournis uniquement.",
+      "columns": {
+        "id": "Cas",
+        "title": "Titre",
+        "kind": "Type",
+        "version": "Version",
+        "changed": "Dernier changement",
+        "actions": "Actions"
+      },
+      "kinds": {
+        "bug": "Bogue",
+        "review": "Revue",
+        "feature": "Fonctionnalité"
+      },
+      "retired": "Retiré",
+      "changedBy": "{{by}}, {{at}}",
+      "retire": "Retirer",
+      "retireCase": "Retirer le cas {{id}}",
+      "retireTitle": "Retirer le cas {{id}} ?",
+      "retireMessage": "Le cas reste dans son historique et n’est plus exécuté. L’enregistrer à nouveau le fait revenir.",
+      "retireConfirm": "Retirer le cas",
+      "form": {
+        "title": "Ajouter ou remplacer un cas de benchmark",
+        "message": "Indiquez l’identifiant du cas et le cas en JSON : \"record\" (son case.json) et \"files\" (les fichiers de sa fixture, par chemin). Enregistrer un identifiant que cette connexion a déjà en fait sa version suivante. Le serveur le charge d’abord exactement comme le fait le benchmark.",
+        "id": "Identifiant du cas",
+        "body": "Le cas (JSON)",
+        "confirm": "Enregistrer le cas",
+        "invalid": {
+          "id": "Un identifiant de cas se compose de lettres minuscules, de chiffres et de tirets, 63 caractères au plus.",
+          "json": "Le cas n’est pas un JSON valide.",
+          "shape": "Le cas est un objet avec \"record\" (un objet) et \"files\" (de 1 à 100 fichiers, chacun avec son texte), et rien d’autre."
+        }
+      }
     }
   },
   "engineeringRun": {
