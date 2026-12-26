@@ -499,8 +499,10 @@ shows an estimate from list prices, never a bill. No `-c` flag.
 - **Not counted:** image calls (`shared/avatar.py`, `shared/image_model_status.py`: a workspace's avatar calls count to
   no workspace, and the image quota is the account's); the product-document extractor's line (its log group is
   VocCoreStack's). Ingested reviews, browser sessions, Comprehend and Translate are not metered.
-- **Known gaps.** During a delete's 21-minute fence a day can be counted twice (own row and `deleted_workspaces`). The
-  Product tab's per-person daily caps are per workspace, so a person in N workspaces gets N times a cap.
+- **Known gaps.** During a delete's 21-minute fence a day can be counted twice (own row and `deleted_workspaces`).
+- **One cap a person.** The Product tab's per-person daily caps (link reads, file reads, extracts) are counted
+  deployment-wide since 8.00.00 (`shared/product_sources.py` `person_counter_key`), so a person in N workspaces has
+  each cap once; a project's caps stay its workspace's.
 
 ## Export and delete
 

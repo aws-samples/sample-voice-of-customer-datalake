@@ -28,6 +28,7 @@ from shared.product_sources import (
     file_read_counters,
     heading_name,
     link_read_counters,
+    link_reads_key,
     product_doc_source_key,
     put_source,
     read_on_twin,
@@ -337,9 +338,18 @@ class TestTheReadCounters:
         assert (project.key, project.limit, person.key, person.limit) == (
             {'pk': f'PRODUCTURL#PROJECT#{PROJECT}#2026-11-26', 'sk': 'COUNT'}, 30,
             {'pk': 'PRODUCTURL#USER#sub-ada#2026-11-26', 'sk': 'COUNT'}, MAX_PERSON_LINK_READS_PER_DAY)
-        [files] = file_read_counters('sub-ada', now, workspace=None)
+        [files] = file_read_counters('sub-ada', now)
         assert (files.key, files.limit, files.code) == (
             {'pk': 'PRODUCTFILE#USER#sub-ada#2026-11-26', 'sk': 'COUNT'}, MAX_PERSON_FILE_READS_PER_DAY, 'rate_limited')
+
+    def test_a_persons_counters_are_one_across_every_scope(self):
+        # G17 (8.00.00): counted per workspace, a person in N workspaces had N times each cap.
+        now = datetime(2026, 11, 26, 12, tzinfo=UTC)
+        scope = WorkspaceScope('ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8')
+        _, mine = link_read_counters(PROJECT, 'sub-ada', now, workspace=scope)
+        _, deployments = link_read_counters(PROJECT, 'sub-ada', now, workspace=None)
+        assert mine.key == deployments.key == {'pk': 'PRODUCTURL#USER#sub-ada#2026-11-26', 'sk': 'COUNT'}
+        assert link_reads_key(PROJECT, now, workspace=scope)['pk'].startswith(scope.prefix)
 
     def test_the_checksum_s3_takes_is_the_digests_bytes_in_base64(self):
         assert checksum_header('ab' * 32) == base64.b64encode(bytes.fromhex('ab' * 32)).decode('ascii')

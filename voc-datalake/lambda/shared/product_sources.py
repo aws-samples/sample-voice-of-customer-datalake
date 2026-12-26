@@ -81,7 +81,8 @@ __all__ = [
     'MAX_DOCS_PER_PROJECT', 'MAX_SOURCE_FILE_BYTES', 'SOURCE_CONTENT_TYPES',
     'TOO_MANY_SOURCES_CODE', 'TWIN_STALL_SECONDS', 'UNTRUSTED_DOC_NOTICE',
     'InterviewAnswers', 'checksum_header', 'doc_view', 'file_read_counters', 'get_source', 'heading_name',
-    'injection_flag', 'is_full', 'link_read_counters', 'list_sources', 'new_doc_id', 'product_doc_extracted_key',
+    'injection_flag', 'is_full', 'link_read_counters', 'list_sources', 'new_doc_id', 'person_counter_key',
+    'product_doc_extracted_key',
     'product_doc_raw_key', 'product_doc_source_key', 'projects_table', 'put_source', 'put_text', 'read_on_twin',
     'ready_sources', 'require_room', 'save_interview_source', 'settle', 'source_block', 'source_fence',
     'source_row_key', 'take_back_text', 'upload_head',
@@ -92,8 +93,9 @@ __all__ = [
 MAX_DOCS_PER_PROJECT: Final = 20
 MAX_LINKS_PER_PROJECT: Final = 10
 #: A project's link reads a UTC day (an add or a refresh, each one fetch of a page), and a person's, across every
-#: project of the scope, the deployment or one workspace (``link_read_counters``); a person's reads of a PDF, DOCX or PPTX on the twin a UTC day (an announced upload
-#: or a retry, ``file_read_counters``). shared/aws.py ``count_once`` counters, kept its 2 days.
+#: project of the deployment and of every workspace together (``link_read_counters``; one cap a person, since 8.00.00);
+#: a person's reads of a PDF, DOCX or PPTX on the twin a UTC day (an announced upload or a retry, ``file_read_counters``,
+#: the same). shared/aws.py ``count_once`` counters, kept its 2 days.
 MAX_LINK_READS_PER_DAY: Final = 30
 MAX_PERSON_LINK_READS_PER_DAY: Final = 60
 MAX_PERSON_FILE_READS_PER_DAY: Final = 60
@@ -115,8 +117,9 @@ MAX_INTERVIEW_CHARS: Final = 100_000
 InterviewMode = Literal['typed', 'voice']
 _INTERVIEW_MODES: Final = ('typed', 'voice')
 _INTERVIEW_NAMES: Final = MappingProxyType({'typed': 'Typed answers', 'voice': 'Voice interview'})
-#: The reads' counters in voc-aggregates (the scope's: a workspace's under ``WS#{ws}#``, 7.106.00): a project's and a
-#: person's link reads (``PRODUCTURL#``) and a person's file reads (``PRODUCTFILE#``), spelled here only.
+#: The reads' counters in voc-aggregates: a project's link reads (``PRODUCTURL#``, the scope's: a workspace's under
+#: ``WS#{ws}#``, 7.106.00), and a person's link reads and file reads (``PRODUCTFILE#``), deployment-wide whatever the
+#: scope (8.00.00, G17: counted per workspace, a person in N workspaces had N times each cap); spelled here only.
 _LINK_READS: Final = 'PRODUCTURL#'
 _LINK_READS_PREFIX: Final = f'{_LINK_READS}PROJECT#'
 _PERSON_LINK_READS_PREFIX: Final = f'{_LINK_READS}USER#'
@@ -297,24 +300,29 @@ def link_reads_key(project_id: str, now: datetime, *, workspace: WorkspaceScope 
     return {'pk': scoped_pk(workspace, f'{_LINK_READS_PREFIX}{project_id}#{now:%Y-%m-%d}'), 'sk': 'COUNT'}
 
 
+def person_counter_key(prefix: str, subject: str, now: datetime) -> dict[str, str]:
+    """A person's counter of ``now``'s UTC day under ``prefix`` in voc-aggregates, deployment-wide whatever the
+    request's scope (8.00.00, G17): one cap a person however many workspaces they work in. It holds a count only, keyed
+    by the person's sub, and expires with ``count_once``'s ttl: no workspace's data (D8)."""
+    return {'pk': f'{prefix}{subject}#{now:%Y-%m-%d}', 'sk': 'COUNT'}
+
+
 def link_read_counters(project_id: str, subject: str, now: datetime, *,
                        workspace: WorkspaceScope | None) -> tuple[Counter, Counter]:
-    """One link read's counters, counted together (shared/aws.py ``count_once``): the project's and the person's of
-    ``now``'s UTC day in ``workspace`` (a person's reads are counted per workspace, as its projects are; 429
+    """One link read's counters, counted together (shared/aws.py ``count_once``): the project's of ``now``'s UTC day
+    in ``workspace``, and the person's of that day across every scope (``person_counter_key``; 429
     ``rate_limited``)."""
-    day = f'{now:%Y-%m-%d}'
     return (Counter(link_reads_key(project_id, now, workspace=workspace), MAX_LINK_READS_PER_DAY, 'rate_limited',
                     f'A project reads at most {MAX_LINK_READS_PER_DAY} links a day. Try again tomorrow.'),
-            Counter({'pk': scoped_pk(workspace, f'{_PERSON_LINK_READS_PREFIX}{subject}#{day}'), 'sk': 'COUNT'},
+            Counter(person_counter_key(_PERSON_LINK_READS_PREFIX, subject, now),
                     MAX_PERSON_LINK_READS_PER_DAY, 'rate_limited',
                     f'You can read at most {MAX_PERSON_LINK_READS_PER_DAY} links a day. Try again tomorrow.'))
 
 
-def file_read_counters(subject: str, now: datetime, *, workspace: WorkspaceScope | None) -> tuple[Counter]:
-    """One read of a PDF, DOCX or PPTX on the twin: the person's counter of ``now``'s UTC day in ``workspace`` (429
-    ``rate_limited``)."""
-    return (Counter({'pk': scoped_pk(workspace, f'{_PERSON_FILE_READS_PREFIX}{subject}#{now:%Y-%m-%d}'),
-                     'sk': 'COUNT'},
+def file_read_counters(subject: str, now: datetime) -> tuple[Counter]:
+    """One read of a PDF, DOCX or PPTX on the twin: the person's counter of ``now``'s UTC day, across every scope
+    (``person_counter_key``; 429 ``rate_limited``)."""
+    return (Counter(person_counter_key(_PERSON_FILE_READS_PREFIX, subject, now),
                     MAX_PERSON_FILE_READS_PER_DAY, 'rate_limited',
                     f'You can have at most {MAX_PERSON_FILE_READS_PER_DAY} files read a day. Try again tomorrow.'),)
 

@@ -139,7 +139,7 @@ and by the read and extract counters below, never by how many sources there are:
 
 Reading costs are capped a UTC day: 30 link reads a project (an add or a Fetch again) and 60 a person across every
 project, both counted together or neither, and 60 reads of a PDF, DOCX or PPTX a person (an announced upload or a
-Retry); past one, 429 `rate_limited` with its reason. A count that meets another request counting the same limits at
+Retry); a person's caps are one across the deployment and every workspace (since 8.00.00); past one, 429 `rate_limited` with its reason. A count that meets another request counting the same limits at
 that moment answers 503 `busy` (nothing counted): try again.
 
 Each source shows its own status: uploading, waiting to be read, reading (a link: fetching), then **Ready** with the
@@ -162,7 +162,7 @@ xhigh**, a lower reasoning effort that finishes sooner, which runs only when you
 their start is under way. An extract that reports no progress for 10 minutes (the Background Jobs panel's threshold)
 reads as stopped, with Try again; the project's extract lock still holds it until about 16 minutes after it started,
 and a Try again before then says so and when to try again. A second Extract while one runs, or more than 1 a minute
-(any 60 s, not the clock's minute) and 10 a day per project (20 a day per person), is refused with its reason.
+(any 60 s, not the clock's minute) and 10 a day per project (20 a day per person, across every workspace), is refused with its reason.
 
 When the extract finishes, its proposal is reviewed full width above the form, and each field it proposes shows a
 **Proposed** badge that scrolls to its row. The rows are grouped as Proposed, Conflicts (a value someone typed that a

@@ -648,8 +648,9 @@ ALLOWED: Final[dict[str, tuple[int, dict[str, int]]]] = {
     # The Product tab's sources (7.104.00, docs/project-workspace.md): their store (every key takes the workspace; a
     # workspace's since 7.106.00, 3h-S3b, behind the projects seam): the projects table, a source's text put at its
     # derivable key, and the reads' counters, a project's and a person's link reads a day (PRODUCTURL#) and a person's
-    # file reads (PRODUCTFILE#, 7.104.00 round 1), kept 2 days, a workspace's under WS#{ws}# (scoped_pk); the routes'
-    # voc-aggregates handle for those counters.
+    # file reads (PRODUCTFILE#, 7.104.00 round 1), kept 2 days, a project's under WS#{ws}# in a workspace (scoped_pk),
+    # a person's deployment-wide in every scope since 8.00.00 (G17: one cap a person, as the voice sessions' day and
+    # minute); the routes' voc-aggregates handle for those counters.
     'lambda/shared/product_sources.py': (3, {'PRODUCTFILE#': 1, 'PRODUCTURL#': 1, 'get_projects_table': 1,
                                              'put_object': 1}),
     'lambda/shared/product_source_routes.py': (3, {'get_aggregates_table': 1}),
@@ -658,8 +659,8 @@ ALLOWED: Final[dict[str, tuple[int, dict[str, int]]]] = {
     # 7.106.00 (3h-S3b).
     'lambda/shared/product_proposal_routes.py': (3, {'get_aggregates_table': 1, 'get_projects_table': 1}),
     # Their store (7.104.00): the extract limits' counters' keys, a project's extracts a minute and a day and a
-    # person's a day (PRODUCTX#, 7.109.01: counted here since), kept 2 days; a workspace's under WS#{ws}# (scoped_pk,
-    # 7.106.00), counted only for the deployment until the extract's job moves (`count_extract` refuses a workspace,
+    # person's a day (PRODUCTX#, 7.109.01: counted here since), kept 2 days; a project's under WS#{ws}# in a workspace
+    # (scoped_pk, 7.106.00), a person's deployment-wide in every scope since 8.00.00 (G17), counted only for the deployment until the extract's job moves (`count_extract` refuses a workspace,
     # 3h-S8).
     'lambda/shared/product_proposals.py': (3, {'PRODUCTX#': 3}),
     # The voice sessions (7.69.00, docs/voice-personas.md): their keys' one spelling (a session's own partition, the

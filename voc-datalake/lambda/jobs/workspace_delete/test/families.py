@@ -102,11 +102,9 @@ FAMILIES: Final = {
     # shared/product_proposals.py): a count only each, kept two days (shared/aws.py count_once's ttl).
     'link_reads_key': ('TTL: voc-aggregates WS#{ws}#PRODUCTURL#PROJECT#{id}#{day} counters hold a count only and '
                        'expire two days after their day'),
-    'link_read_counters': ('TTL: voc-aggregates WS#{ws}#PRODUCTURL#USER#{sub}#{day} counters hold a count only and '
-                           'expire two days after their day'),
-    'file_read_counters': ('TTL: voc-aggregates WS#{ws}#PRODUCTFILE#USER#{sub}#{day} counters hold a count only and '
-                           'expire two days after their day'),
-    'extract_counter_keys': ('TTL: voc-aggregates WS#{ws}#PRODUCTX#… counters hold a count or the last extract\'s '
+    # (A person's own counters, PRODUCTURL#USER#… and PRODUCTFILE#USER#…, are deployment-wide since 8.00.00, G17: one
+    # cap a person across every workspace, no family of a workspace.)
+    'extract_counter_keys': ('TTL: voc-aggregates WS#{ws}#PRODUCTX#PROJECT#… counters hold a count or the last extract\'s '
                              'time only and expire two days after they were written (an extract started in a '
                              'workspace counts them there, since 3h-S8)'),
     # A workspace's people and lists in voc-participants (7.31.00, shared/participants_keys.py): every LIST#, PERSON#

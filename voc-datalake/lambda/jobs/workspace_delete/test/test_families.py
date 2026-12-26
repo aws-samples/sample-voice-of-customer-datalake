@@ -424,7 +424,7 @@ SEEDS: dict[str, Callable[[World], Probe] | None] = {
                                                    'sk': '2026-11-28T09:00:00#fam', 'kind': 'source_default_pii',
                                                    'from': None, 'to': 'allow'}),
     # The Product tab's counters (7.106.00): a count each, expiring two days after their day (TTL).
-    'link_reads_key': None, 'link_read_counters': None, 'file_read_counters': None, 'extract_counter_keys': None,
+    'link_reads_key': None, 'extract_counter_keys': None,
     # A workspace's person (its META, guard and index rows), and an index row naming a list with no rows left.
     'participants_partition': _participant,
     'PARTICIPANTS': lambda w: _put(w, 'participants', participants_index_key(

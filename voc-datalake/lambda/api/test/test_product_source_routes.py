@@ -76,7 +76,7 @@ def _uploaded_at_the_persons_file_cap(world: SourcesWorld, **seed: Any) -> None:
     """``d1`` (``seed``) uploaded as a PDF, and Ada's file reads of the day at their cap."""
     world.seed('d1', **seed)
     world.upload('d1', 'pdf', DOC, PDF)
-    [files] = file_read_counters(ADA['sub'], datetime.now(UTC), workspace=None)
+    [files] = file_read_counters(ADA['sub'], datetime.now(UTC))
     world.aggregates.put_item(Item={**files.key, 'count': MAX_PERSON_FILE_READS_PER_DAY})
 
 
@@ -107,7 +107,7 @@ class TestUploaded:
         world.upload('d1', 'pdf', DOC, PDF)
         call('POST', f'{BASE}/d1/uploaded')
         call('POST', f'{BASE}/d1/uploaded')  # idempotent: claimed already, not counted again
-        [files] = file_read_counters(ADA['sub'], datetime.now(UTC), workspace=None)
+        [files] = file_read_counters(ADA['sub'], datetime.now(UTC))
         assert world.aggregates.get_item(Key=files.key)['Item']['count'] == 1
 
     def test_a_persons_sixty_first_file_read_is_a_429_and_the_upload_stays_pending(self, world, call):

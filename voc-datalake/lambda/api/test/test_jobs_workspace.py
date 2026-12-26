@@ -145,8 +145,9 @@ def test_a_members_extract_starts_its_job_in_their_workspace(world):
     lock = world.world.row(WS_A, P_A, 'PRODUCT_EXTRACT')
     assert lock is not None
     assert (lock['job_id'], lock['started_by']) == (job_id, 'sub-ed')
-    assert {row['pk'].split('#PRODUCTX#')[0] for row in world.world.counters() if 'PRODUCTX#' in row['pk']} == {
-        f'WS#{WS_A}'}
+    # The project's counters are A's; the person's is one across every scope (G17, 8.00.00).
+    assert sorted(row['pk'].split('PRODUCTX#')[0] for row in world.world.counters() if 'PRODUCTX#' in row['pk']) == [
+        '', f'WS#{WS_A}#', f'WS#{WS_A}#']
     assert [row for row in world.job_rows() if not row['pk'].startswith(f'WS#{WS_A}#')] == others
     assert world.world.row(None, P_DEP, 'PRODUCT_EXTRACT') is None
 

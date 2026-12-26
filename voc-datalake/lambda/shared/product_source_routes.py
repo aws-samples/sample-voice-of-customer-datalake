@@ -151,21 +151,23 @@ def _subject() -> str:
 
 
 def _aggregates() -> Any:
-    """voc-aggregates: the reads' counters (the request scope's: a workspace's under ``WS#{ws}#``)."""
+    """voc-aggregates: the reads' counters (a project's the request scope's, a workspace's under ``WS#{ws}#``; a
+    person's deployment-wide, one cap across every workspace: shared/product_sources.py ``person_counter_key``)."""
     return configured_table(get_aggregates_table(), 'Aggregates')
 
 
 def _count_link_read(project_id: str, *, workspace: WorkspaceScope | None) -> None:
-    """One more of the project's and the caller's link reads today in ``workspace``, both or neither, or 429
-    ``rate_limited``."""
+    """One more of the project's link reads today in ``workspace`` and of the caller's across every scope, both or
+    neither, or 429 ``rate_limited``."""
     now = datetime.now(UTC)
     count_once(_aggregates(), link_read_counters(project_id, _subject(), now, workspace=workspace), now)
 
 
-def _count_file_read(*, workspace: WorkspaceScope | None) -> None:
-    """One more of the caller's reads of a PDF, DOCX or PPTX today in ``workspace``, or 429 ``rate_limited``."""
+def _count_file_read() -> None:
+    """One more of the caller's reads of a PDF, DOCX or PPTX today, across every scope (one cap a person), or 429
+    ``rate_limited``."""
     now = datetime.now(UTC)
-    count_once(_aggregates(), file_read_counters(_subject(), now, workspace=workspace), now)
+    count_once(_aggregates(), file_read_counters(_subject(), now), now)
 
 
 # ── Routes ───────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -189,7 +191,7 @@ def product_doc_uploaded(project_id: str, doc_id: str):
         raise ConflictError('The file has not arrived yet. Upload it again.', code='not_uploaded')
     if head['length'] != int(item.get('size_bytes') or 0) or head['content_type'] != item.get('content_type'):
         raise ConflictError('The uploaded file is not the one announced. Upload it again.', code='upload_mismatch')
-    _count_file_read(workspace=workspace)
+    _count_file_read()
     token = _claim(table, project_id, doc_id, when=('pending',), workspace=workspace)
     if token is not None:
         _hand_to_the_twin(table, project_id, doc_id, token, scope)
@@ -221,7 +223,7 @@ def refresh_product_doc(project_id: str, doc_id: str):
     elif upload_head(project_id, item, workspace=workspace) is None:
         raise ConflictError('The file never arrived. Delete this source and upload it again.', code='not_uploaded')
     else:
-        _count_file_read(workspace=workspace)
+        _count_file_read()
     token = _claim(table, project_id, doc_id, when=(status,), workspace=workspace)
     if token is None:
         raise ConflictError('This source changed meanwhile. Reload it.', code='stale')

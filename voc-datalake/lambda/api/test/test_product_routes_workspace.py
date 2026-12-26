@@ -352,7 +352,8 @@ def test_an_announced_upload_is_read_by_the_twin_in_the_workspace_its_event_name
     assert (row['status'], row['s3_extracted_key']) == ('ready', f'ws/{WS_A}/projects/{P_A}/product_docs/extracted/d2.txt')
     assert 'Orbit Notes' in world.s3.get_object(Bucket=BUCKET, Key=row['s3_extracted_key'])['Body'].read().decode()
     [files] = [row for row in world.counters() if 'PRODUCTFILE#' in row['pk']]
-    assert files['pk'] == f'WS#{WS_A}#PRODUCTFILE#USER#sub-ed#{datetime.now(UTC):%Y-%m-%d}'
+    # (G17, 8.00.00) a person's counter is one across every scope: deployment-wide, never under WS#{ws}#
+    assert files['pk'] == f'PRODUCTFILE#USER#sub-ed#{datetime.now(UTC):%Y-%m-%d}'
 
 
 def test_a_link_and_its_refresh_are_the_workspaces_and_counted_under_it(world):
@@ -369,7 +370,7 @@ def test_a_link_and_its_refresh_are_the_workspaces_and_counted_under_it(world):
     assert world('POST', f'/projects/{P_A}/product-docs/{doc_id}/refresh', ED, ws=WS_A)[0] == 202
     day = f'{datetime.now(UTC):%Y-%m-%d}'
     assert {row['pk']: int(row['count']) for row in world.counters()} == {
-        f'WS#{WS_A}#PRODUCTURL#PROJECT#{P_A}#{day}': 2, f'WS#{WS_A}#PRODUCTURL#USER#sub-ed#{day}': 2}
+        f'WS#{WS_A}#PRODUCTURL#PROJECT#{P_A}#{day}': 2, f'PRODUCTURL#USER#sub-ed#{day}': 2}
 
 
 def test_typed_answers_are_saved_as_the_workspaces_source(world):
@@ -489,7 +490,7 @@ def test_a_body_cannot_name_the_twins_workspace(world):
 
 # ── The keys and the counters in scope ────────────────────────────────────────────────────────────────────────────
 
-def test_every_key_and_counter_takes_the_workspace_and_none_is_exactly_the_deployments():
+def test_every_key_and_counter_takes_the_workspace_and_none_is_exactly_the_deployments_but_a_persons():
     from shared import product_proposals, product_sources
     from shared.ws_repo import WorkspaceScope
 
@@ -497,14 +498,15 @@ def test_every_key_and_counter_takes_the_workspace_and_none_is_exactly_the_deplo
     for workspace, prefix in ((None, ''), (scope, f'WS#{WS_A}#')):
         assert product_sources.link_reads_key(P_A, now, workspace=workspace) == {
             'pk': f'{prefix}PRODUCTURL#PROJECT#{P_A}#2026-11-28', 'sk': 'COUNT'}
+        # (G17, 8.00.00) a person's counters are deployment-wide in every scope: one cap a person
         assert [c.key['pk'] for c in product_sources.link_read_counters(P_A, 'sub-ed', now, workspace=workspace)] == [
-            f'{prefix}PRODUCTURL#PROJECT#{P_A}#2026-11-28', f'{prefix}PRODUCTURL#USER#sub-ed#2026-11-28']
-        assert [c.key['pk'] for c in product_sources.file_read_counters('sub-ed', now, workspace=workspace)] == [
-            f'{prefix}PRODUCTFILE#USER#sub-ed#2026-11-28']
+            f'{prefix}PRODUCTURL#PROJECT#{P_A}#2026-11-28', 'PRODUCTURL#USER#sub-ed#2026-11-28']
+        assert [c.key['pk'] for c in product_sources.file_read_counters('sub-ed', now)] == [
+            'PRODUCTFILE#USER#sub-ed#2026-11-28']
         assert [key['pk'] for key, _ in product_proposals.extract_counter_keys(P_A, 'sub-ed', now,
                                                                                  workspace=workspace)] == [
             f'{prefix}PRODUCTX#PROJECT#{P_A}#LAST', f'{prefix}PRODUCTX#PROJECT#{P_A}#2026-11-28',
-            f'{prefix}PRODUCTX#USER#sub-ed#2026-11-28']
+            'PRODUCTX#USER#sub-ed#2026-11-28']
         pk = f'{prefix}PROJECT#{P_A}'
         assert product_sources.source_row_key(P_A, 'd1', workspace=workspace) == {'pk': pk, 'sk': 'PRODUCT_DOC#d1'}
         _, key = product_proposals.new_proposal_key(P_A, now, workspace=workspace)
