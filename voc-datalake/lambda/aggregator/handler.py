@@ -213,7 +213,9 @@ Known residuals
   while the debt is per ITEM, and a refused decrement creates nothing, so the
   evidence would be unchanged on a second delivery of the same REMOVE: since 6.03.00
   that delivery moves nothing (its `eventID` is claimed before the writes,
-  `shared/stream_claims.py`). The LEGITIMATE multi-reversal cases are bounded by the
+  `shared/stream_claims.py`; without the idempotency table the claim fails open and a
+  redelivery drains the row again, below the truth and bounded by the floor, as
+  TestRedeliveryMovesACounterTwice pins). The LEGITIMATE multi-reversal cases are bounded by the
   trigger itself (the first reversal's increment creates the archetype row, so later
   decrements land and never reach the fallback — measured in
   TestOneItemOwesOneLegacyDecrement).
