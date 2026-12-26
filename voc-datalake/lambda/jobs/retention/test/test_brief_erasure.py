@@ -65,9 +65,9 @@ def _org() -> dict[str, str]:
     return store.org_key('0123456789abcdef01234567', DAY, workspace=None)
 
 
-def _backfilled(aws) -> None:
-    aws['aggregates'].put_item(Item={**brief_backfill.PROGRESS_KEY, brief_backfill.DONE: True,
-                                     brief_backfill.STEP_NO: 1})
+def _not_backfilled(aws) -> None:
+    """A deployment upgraded to 8.00.00 whose backfill has not run (the ``aws`` fixture's is done)."""
+    aws['aggregates'].delete_item(Key=dict(brief_backfill.PROGRESS_KEY))
 
 
 class TestTheDeploymentsBriefs:
@@ -100,7 +100,6 @@ class TestTheDeploymentsBriefs:
 
     def test_a_row_citing_no_erased_review_is_neither_read_nor_changed(self, aws, worker_context):
         put_feedback(aws, 'f1', metadata=JANE)
-        _backfilled(aws)
         reader = _put_brief(aws, _reader(), [trending('f7', 'f8')])
         before = _row(aws, reader)
         with patch.object(aws['aggregates'], 'scan', side_effect=AssertionError('no Scan')):
@@ -111,6 +110,7 @@ class TestTheDeploymentsBriefs:
 
 class TestABriefFromBefore800:
     def test_the_first_phase_indexes_it_so_the_erasure_reaches_it(self, aws, worker_context):
+        _not_backfilled(aws)
         put_feedback(aws, 'f1', metadata=JANE)
         old = _put_brief(aws, _reader(day='2026-01-05'), [trending('f1', 'f2')], indexed=False)
         assert _erase(aws, worker_context)['status'] == 'completed'
@@ -119,6 +119,7 @@ class TestABriefFromBefore800:
         assert brief_backfill.is_done(aws['aggregates']) is True
 
     def test_a_window_with_nothing_to_retain_starts_the_backfill(self, aws, worker_context, invoke_mock):
+        _not_backfilled(aws)
         _put_brief(aws, _reader(), [trending('f1')], indexed=False)
         aws['aggregates'].put_item(Item={**RETENTION_DEFAULTS_KEY, 'windows': [], 'state': STATE_STRIPPED,
                                          'written_at': '2026-11-28T00:00:00+00:00'})
@@ -127,6 +128,7 @@ class TestABriefFromBefore800:
             {'mode': brief_backfill.MODE, brief_backfill.GENERATION: 0}]
 
     def test_the_backfill_on_its_own_resumes_across_invocations(self, aws, worker_context, invoke_mock):
+        _not_backfilled(aws)
         keys = [_put_brief(aws, _reader(f'sub-{n}'), [trending(f'f{n}')], indexed=False) for n in range(3)]
         worker_context.get_remaining_time_in_millis.return_value = 1_000
         with patch.object(brief_backfill, 'SCAN_PAGE', 1):
@@ -138,11 +140,12 @@ class TestABriefFromBefore800:
         assert [len(_index(aws, f'f{n}')) for n in range(3)] == [1, 1, 1]
 
     def test_a_done_backfill_reads_one_row_and_scans_nothing(self, aws):
-        _backfilled(aws)
+        assert brief_backfill.is_done(aws['aggregates']) is True
         with patch.object(aws['aggregates'], 'scan', side_effect=AssertionError('no Scan')):
             assert brief_backfill.step(aws['aggregates']) is True
 
     def test_a_workspaces_rows_are_never_scanned_for(self, aws):
+        _not_backfilled(aws)
         scope = WorkspaceScope(WS)
         mine = _put_brief(aws, store.brief_key('sub-ana', DAY, workspace=scope), [trending('f1')], scope=scope,
                           indexed=False)

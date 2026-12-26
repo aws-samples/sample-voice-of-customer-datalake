@@ -41,9 +41,8 @@ def reach(aggregates_table: Any, run: dict[str, Any], feedback_id: str, scope: W
     module docstring); the rows written, counted on the run."""
     at = now or datetime.now(UTC)
     # The index mark names the run as every lineage mark does (runs.py ``erased_mark``: its job, else its run).
-    citations.put_erased(aggregates_table, feedback_id,
-                         {'job_id': str(run.get('job_id') or run['run_id']), 'mode': str(run['mode'])}, at,
-                         workspace=scope)
+    named = {'job_id': str(run.get('job_id') or run.get('run_id') or ''), 'mode': str(run.get('mode') or '')}
+    citations.put_erased(aggregates_table, feedback_id, named, at, workspace=scope)
 
     def mark(previous: object, removed: int) -> dict[str, Any]:
         return erased_mark({MARK_FIELD: previous}, removed, run)

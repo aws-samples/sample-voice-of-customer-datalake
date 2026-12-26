@@ -2056,6 +2056,8 @@ SWEPT_AS: Mapping[str, str] = {'company_personas': 'projects', 'agent_runs': 'ag
                                 # marker is a row of the agents registry, deleted with it (shared/agent_seed.py)
                                 'briefs': 'settings', 'brief_subscribers': 'settings',
                                 'brief_preferences': 'settings', 'agent_seed': 'agents',
+                                # (8.00.00, W7b) their citation index: one WS#{ws}#BRIEFCITE partition, the same
+                                'brief_citations': 'settings',
                                 # (8.00.00) the engineering settings: their partition registered in the agents
                                 # registry (ENGINEERING#engineering), which the agents sweep reads (families.py)
                                 'engineering_settings': 'agents',
@@ -2077,8 +2079,9 @@ def test_each_family_swept_as_another_is_swept_by_that_familys_builder():
     assert SWEPT_AS == {'company_personas': 'projects', 'agent_runs': 'agents', 'radar_reviews': 'radar',
                         'email_intake': 'settings', 'model_picks': 'settings', 'participant_asks': 'participants',
                         'briefs': 'settings', 'brief_subscribers': 'settings', 'brief_preferences': 'settings',
-                        'agent_seed': 'agents', 'engineering_settings': 'agents'}
+                        'agent_seed': 'agents', 'engineering_settings': 'agents', 'brief_citations': 'settings'}
     assert registry.FAMILIES['BRIEF'] == SWEPT_AS['briefs']
+    assert registry.FAMILIES['BRIEFCITE'] == SWEPT_AS['brief_citations']
     assert registry.FAMILIES['agent_registry_pk'] == SWEPT_AS['agent_seed']
     assert registry.FAMILIES['engineering_settings_pk'] == SWEPT_AS['engineering_settings']
     # The asks: the participants' index names an ask's partition (an ASK# row), and that index is the participants'.

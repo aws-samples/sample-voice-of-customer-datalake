@@ -37,7 +37,7 @@ from shared.timestamps import now_iso, parse_iso
 from shared.ws_repo import WorkspaceScope
 
 CITE_PK_PREFIX: Final = 'BRIEFCITE#'
-WORKSPACE_PART: Final = 'BRIEFCITE'
+WORKSPACE_CITE_PART: Final = 'BRIEFCITE'
 ERASED_SK: Final = 'ERASED'
 FEEDBACK_ID: Final = 'feedback_id'
 BRIEF_PK: Final = 'brief_pk'
@@ -50,13 +50,22 @@ ERASED_LIFETIME: Final = timedelta(hours=1)
 ERASED_AT: Final = 'erased_at'
 #: The mark's own fields an erased row's ``erased_evidence`` repeats (lineage.py ``erased_mark``).
 MARK_FIELDS: Final = ('job_id', 'mode')
+#: voc-retention's backfill of the index for the rows written before 8.00.00 (jobs/retention/brief_backfill.py): its
+#: one row, and the field that says it is done (M2's ``briefs`` step waits for it: scripts/workspaces/migrate_copy.py).
+BACKFILL_KEY: Final = {'pk': store.INDEX_PK, 'sk': 'CITATIONS'}
+BACKFILL_DONE: Final = 'done'
 #: The longest review id an index row is written for (a key's sort key holds it with a brief key).
 MAX_ID_CHARS: Final = 256
 
 
+def workspace_partition(workspace: WorkspaceScope) -> str:
+    """``WS#{ws}#BRIEFCITE``: the workspace's whole index (its hard delete sweeps it with its briefs)."""
+    return workspace.key(WORKSPACE_CITE_PART)
+
+
 def citation_partition(feedback_id: str, workspace: WorkspaceScope | None) -> str:
     """The partition a review's index rows are in: the deployment's ``BRIEFCITE#{id}``, a workspace's one."""
-    return f'{CITE_PK_PREFIX}{feedback_id}' if workspace is None else workspace.key(WORKSPACE_PART)
+    return f'{CITE_PK_PREFIX}{feedback_id}' if workspace is None else workspace_partition(workspace)
 
 
 def _sort_prefix(feedback_id: str, workspace: WorkspaceScope | None) -> str | None:
@@ -90,6 +99,12 @@ def is_scope_brief(brief_key: Mapping[str, Any], workspace: WorkspaceScope | Non
     if workspace is None:
         return pk.startswith((store.BRIEF_PK_PREFIX, store.ORG_PK_PREFIX))
     return pk == store.brief_partition(workspace) and sk.startswith((store.READER_SK_PREFIX, store.ORG_SK_PREFIX))
+
+
+def backfill_done(table: Any) -> bool:
+    """Whether the backfill has indexed every brief row written before 8.00.00 (one strongly consistent GetItem)."""
+    item = table.get_item(Key=dict(BACKFILL_KEY), ConsistentRead=True).get('Item')
+    return isinstance(item, Mapping) and item.get(BACKFILL_DONE) is True
 
 
 # ── What a row cites ───────────────────────────────────────────────────────────────────────────────────────────

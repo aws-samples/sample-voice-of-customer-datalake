@@ -29,7 +29,7 @@ from collections.abc import Callable, Mapping
 from datetime import UTC, datetime
 from typing import Any, Final
 
-from botocore.exceptions import ClientError
+from botocore.exceptions import BotoCoreError, ClientError
 
 from shared import briefing_citations as citations
 from shared import briefing_store as store
@@ -41,8 +41,8 @@ from shared.project_walk import StuckQuery, checked_key
 PHASE: Final = 'brief_citations'
 #: The worker's own mode that runs the phase alone (a retention window with nothing to retain starts it).
 MODE: Final = 'brief_citations'
-PROGRESS_KEY: Final = {'pk': store.INDEX_PK, 'sk': 'CITATIONS'}
-DONE: Final = 'done'
+PROGRESS_KEY: Final = citations.BACKFILL_KEY
+DONE: Final = citations.BACKFILL_DONE
 START: Final = 'start'
 STEP_NO: Final = 'step_no'
 INDEXED: Final = 'indexed'
@@ -62,7 +62,7 @@ def progress(aggregates_table: Any) -> dict[str, Any]:
 
 
 def is_done(aggregates_table: Any) -> bool:
-    return progress(aggregates_table).get(DONE) is True
+    return citations.backfill_done(aggregates_table)
 
 
 def _is_brief_row(key: Mapping[str, Any]) -> bool:
@@ -133,10 +133,15 @@ Reinvoke = Callable[[dict[str, Any]], Any]
 
 def start_if_pending(aggregates_table: Any, reinvoke: Reinvoke) -> bool:
     """Start the backfill on its own (``MODE``) unless it is done: what a retention window with nothing to retain does
-    (handler.py ``_run``). True when it was started."""
-    if is_done(aggregates_table):
+    (handler.py ``_run``). Best effort: a start that fails is logged and the window goes on (the next window starts it
+    again, and every erasure runs the phase first). True when it was started."""
+    try:
+        if is_done(aggregates_table):
+            return False
+        reinvoke({'mode': MODE, GENERATION: 0})
+    except (ClientError, BotoCoreError) as error:
+        logger.warning('Could not start the brief citations backfill', extra={'error_type': type(error).__name__})
         return False
-    reinvoke({'mode': MODE, GENERATION: 0})
     return True
 
 

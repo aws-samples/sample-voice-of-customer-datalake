@@ -11,6 +11,7 @@ from botocore.exceptions import ClientError
 from moto import mock_aws
 
 from jobs.retention import handler, runs
+from shared.briefing_citations import BACKFILL_DONE, BACKFILL_KEY
 from shared.digests import sha256_hex
 from shared.indexes import FEATURE_REQUESTS_LISTING_INDEX
 from shared.retention import ERASURE_JOB_PK
@@ -31,6 +32,8 @@ WORKSPACES_TABLE = handler.WORKSPACES_TABLE or 'test-workspaces'
 
 
 NOBODY_POOL = 'us-east-1_NoAccounts'
+#: The briefs' citation index backfill's row, done (the ``aws`` fixture's).
+BRIEF_CITATIONS_BACKFILLED = {**BACKFILL_KEY, BACKFILL_DONE: True, 'step_no': 1}
 
 
 class NobodyDirectory:
@@ -101,6 +104,9 @@ def aws():
         # A backfilled deployment (7.93.00, 3g-d2: the deployment's walks require the marker; a test of the refusal
         # deletes it).
         mark_review_registries_backfilled(projects)
+        # And the briefs' citation index backfilled (8.00.00, W7b: brief_backfill.py; the backfill's own tests remove
+        # the row), so a run's first phase reads that one row and scans nothing.
+        aggregates.put_item(Item={**BRIEF_CITATIONS_BACKFILLED})
         # With its listing index, as core-stack.ts: a workspace's own erasure finds its requests by it (7.506.00).
         feature_requests = create_table_with_gsi1(resource, FEATURE_REQUESTS_TABLE, FEATURE_REQUESTS_LISTING_INDEX)
         workspaces = create_pk_sk_table(WORKSPACES_TABLE, resource)

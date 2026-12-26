@@ -22,7 +22,9 @@ _LAMBDA = repo_root() / 'lambda'
 #: An index's partition value, never a table's partition key (its writer puts it in ``gsi1pk``).
 INDEX_ONLY = frozenset({'AGENTS', 'WORKFLOWS', 'RUNS_ACTIVE', 'ASKS', 'BOARDS', 'FRS', 'TYPE#PROJECT'})
 #: Constants that name a key attribute, not a key.
-ATTRIBUTE_NAMES = frozenset({'gsi4pk', 'gsi5pk', 'source', 'work_partition'})
+ATTRIBUTE_NAMES = frozenset({'gsi4pk', 'gsi5pk', 'source', 'work_partition',
+                             # (8.00.00, W7b) a brief citation index row's naming of its brief row's partition
+                             'brief_pk'})
 #: Forms the design does not place yet, each refusing as unplaced, with the table its writer uses.
 #: (8.00.00 placed the morning brief's rows: migration_briefs.py.)
 KNOWN_UNPLACED = {'SETTINGS#engineering_setup': 'voc-agents'}
@@ -92,7 +94,10 @@ def test_the_partitions_placed_only_at_a_named_sort_key_are_pinned(families):
     placed = [form for form in families.FORMS if form.kind != families.UNPLACED]
     only_at_a_sort_key = {form.key for form in placed if form.sk is not None
                           and not any(other.sk is None and other.matches(form.key) for other in placed)}
-    assert only_at_a_sort_key == {'MIGRATION#freeze'}  # its one row, `freeze` (shared/migration_freeze.py)
+    # MIGRATION#freeze: its one row, `freeze` (shared/migration_freeze.py); BRIEFCITE#: a review's citation index rows
+    # (8.00.00 W7b, shared/briefing_citations.py), by the brief they name (`BRIEF#`, `BRIEFORG#`) or an erasure's mark
+    # (`ERASED`), the only sort keys its writers write
+    assert only_at_a_sort_key == {'MIGRATION#freeze', 'BRIEFCITE#'}
 
 
 def test_every_form_the_code_writes_is_placed_or_named(families):

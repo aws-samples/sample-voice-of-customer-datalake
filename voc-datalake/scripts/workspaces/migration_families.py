@@ -165,10 +165,16 @@ FORMS: Final[tuple[Form, ...]] = (
     *_forms(_AGG, MOVES, 'briefs', 'BRIEF#', personal=True),
     *_forms(_AGG, MOVES, 'brief_subscribers', 'BRIEFSUB', personal=True),
     *_forms(_AGG, REBUILT, 'brief_org_layers', 'BRIEFORG#'),
-    # (8.00.00) the erasure's registry of the deployment's brief partitions (shared/briefing_store.py ``INDEX_PK``, one
-    # row per ``BRIEF#{sub}`` / ``BRIEFORG#{hash}`` the worker wrote to; jobs/retention/briefs.py walks it): the
-    # deployment's control rows, kept (default's briefs are one ``WS#{d}#BRIEF`` partition, registered by nothing)
+    # (8.00.00) voc-retention's backfill row of the citation index (shared/briefing_store.py ``INDEX_PK`` /
+    # ``CITATIONS``, jobs/retention/brief_backfill.py), and the registry rows a build before W7b wrote there: the
+    # deployment's control rows, kept
     *_forms(_AGG, KEPT, 'brief_index', 'BRIEFINDEX', personal=True),
+    # (8.00.00, W7b) the briefs' citation index (shared/briefing_citations.py, ``BRIEFCITE#{feedback_id}``): a
+    # person's brief's rows move with the brief into default's ``WS#{d}#BRIEFCITE`` (M2's ``briefs`` step,
+    # migration_briefs.py); an org layer's are built again with it; an erasure's marks expire where they are
+    *_forms(_AGG, MOVES, 'brief_citations', 'BRIEFCITE#', personal=True, sk='BRIEF#'),
+    *_forms(_AGG, REBUILT, 'brief_org_citations', 'BRIEFCITE#', sk='BRIEFORG#'),
+    *_forms(_AGG, TTL, 'brief_erasure_marks', 'BRIEFCITE#', sk='ERASED'),
     # a person's flags (shared/user_flags.py, shared/ai_mode.py), keyed alike in every scope: the way of working is
     # read the same in a workspace, the fallback owner's truth is its pointer row (``deployment_settings``), and
     # ``memory_reviewer`` counts only outside any workspace (a workspace's curators are its admins): kept, theirs
@@ -383,7 +389,8 @@ FORMS: Final[tuple[Form, ...]] = (
 #: side (test_migrate_copy_script.py) holds the two equal. A step's own commit adds its pair here.
 _AGG_STEPPED: Final = ('source_runs', 'scraper_runs', 'import_runs', 'circuits', 'web_review_methods', 'settings',
                        'feedback_forms', 'prototype_pins', 'user_contexts', 'board', 'email_intake',
-                       'category_access', 'briefs', 'brief_subscribers', 'brief_preferences', 'model_picks')
+                       'category_access', 'briefs', 'brief_subscribers', 'brief_preferences', 'brief_citations',
+                       'model_picks')
 STEPPED: Final = frozenset({
     *(('voc-aggregates', family) for family in _AGG_STEPPED), ('voc-participants', 'participants'),
     ('voc-memory', 'memory'), ('voc-conversations', 'conversations'), ('voc-watermarks', 'watermarks'),

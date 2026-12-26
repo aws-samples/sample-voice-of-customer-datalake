@@ -22,6 +22,8 @@ ROWS: Final = (
     {'pk': 'BRIEF#sub-ada', 'sk': '2026-12-20', 'status': 'ready', 'headline': 'Example Air: delays up'},
     {'pk': 'BRIEFSUB', 'sk': 'USER#sub-ada', 'hour': 7},
     {'pk': 'USERCTX#sub-ada', 'sk': 'briefing', 'language': 'es'},
+    # voc-retention's backfill of the briefs' citation index, done (the step waits for it: 8.00.00 W7b)
+    {'pk': 'BRIEFINDEX', 'sk': 'CITATIONS', 'done': True},
 )
 
 verify = support.verify   # the verify's fixture, borrowed

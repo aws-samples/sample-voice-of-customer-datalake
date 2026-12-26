@@ -341,6 +341,8 @@ SEEDS: dict[str, Callable[[World], Probe] | None] = {
                                      months={'2026-11': {'projects_started': 1}}),
     # A member's morning brief of a day (8.00.00, shared/briefing_store.py), in the workspace's brief partition.
     'BRIEF': lambda w: _aggregate(w, f'WS#{WS}#BRIEF', 'USER#sub-fam#2026-11-21', day='2026-11-21', status='ready'),
+    # That brief's citation index row of a review (8.00.00 W7b, shared/briefing_citations.py).
+    'BRIEFCITE': lambda w: _aggregate(w, f'WS#{WS}#BRIEFCITE', 'fb_fam#USER#sub-fam#2026-11-21', feedback_id='fb_fam'),
     # A member's own objectives, saved as the settings API saves them (its owner row first), and a former
     # member's owner row whose objectives row is already gone.
     'my_context_key': _my_context,

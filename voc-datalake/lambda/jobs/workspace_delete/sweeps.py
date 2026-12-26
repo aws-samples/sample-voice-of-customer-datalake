@@ -67,6 +67,7 @@ from shared import agents_on, erased_items, plans_store
 from shared import email_intake_settings as inbox
 from shared.adoption import rollup_partition
 from shared.agents_store import CONNECTION_ID_RE, META_SK
+from shared.briefing_citations import workspace_partition as brief_citations_partition
 from shared.briefing_store import brief_partition
 from shared.categorization import allowed_category_names, load_categories_config
 from shared.category_access import ACCESS_PK
@@ -2031,6 +2032,8 @@ def _settings(ctx: Context) -> Iterator[str]:
     # (8.00.00, 3h-S10) its members' morning briefs, org layers, subscriber index and brief preferences: one
     # partition (shared/briefing_store.py ``brief_partition``), personal rows of the workspace's members (D5).
     yield brief_partition(ctx.scope)
+    # (8.00.00, W7b) and their citation index, one partition (shared/briefing_citations.py): keys and review ids only.
+    yield brief_citations_partition(ctx.scope)
 
 
 #: A board's listing row carries its slug, whose guard partition the sweep deletes with it (no other attribute read).

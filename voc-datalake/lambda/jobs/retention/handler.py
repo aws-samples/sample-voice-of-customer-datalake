@@ -1290,9 +1290,9 @@ def _phases(walk: Walk) -> list[str]:
     # 7.93.00 (3g-d2): every run that names no workspace and can delete or replay first checks the deployment's review registries.
     first = [PHASE_REGISTRIES] if 'projects' in walk.tables and not walk.run.get('workspace_id') else []
     if not walk.run.get('workspace_id'):
-        # 8.00.00 (W7b): and before them indexes the briefs written before 8.00.00 (brief_backfill.py), so no review
-        # is deleted while a brief citing it is missing from the citation index (one read once done).
-        first.insert(0, PHASE_BRIEF_CITATIONS)
+        # 8.00.00 (W7b): and then indexes the briefs written before 8.00.00 (brief_backfill.py), so no review is
+        # deleted while a brief citing it is missing from the citation index (one read once done).
+        first.append(PHASE_BRIEF_CITATIONS)
     # The exports of every workspace the item scan, the memberships, the projects or the participants reached, after
     # them (decided when it is reached: exports.py), so an export started between them is swept too; before the
     # lineage passes. Each such workspace's exports were already closed (locked, marked erased) when the run first met

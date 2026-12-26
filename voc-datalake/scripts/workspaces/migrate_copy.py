@@ -157,6 +157,7 @@ from botocore.exceptions import BotoCoreError, ClientError
 from operator_common import projects_table_named  # scripts/, on the path script_paths puts there
 from shared import gone_labels, memory_store, migration_lock
 from shared.aws import is_conditional_check_failure
+from shared.briefing_citations import backfill_done
 from shared.company_personas import COMPANY_PERSONAS_CONTAINER
 from shared.deleted_sources import DOCUMENT_SORT_KEY_PREFIXES
 from shared.dynamo_paging import query_all
@@ -412,6 +413,10 @@ class Store:
     #: after M3's step 7 deploy ``ENGINEERING_WORKSPACE``): the engineering row steps run only once default's id is
     #: one, so an erasure by email reaches their copies (``ERASURE_NOT_READY``).
     erasure_reach: Callable[[], frozenset[str]] = frozenset
+    #: (8.00.00, W7b) Whether voc-retention's backfill has indexed every brief written before 8.00.00
+    #: (shared/briefing_citations.py ``backfill_done``): the ``briefs`` step refuses until it has
+    #: (``BRIEF_CITATIONS_NOT_INDEXED``), so no brief is copied without its citation index. Unwired, it has not.
+    brief_citations_indexed: Callable[[], bool] = lambda: False
     #: Every plugin this checkout has (``checkout_plugins``): the shared secret's keys are given to their plugins over
     #: these too, so a plugin the ceiling no longer names keeps its own keys.
     known_plugins: Callable[[], Sequence[str]] = lambda: ()
@@ -2808,6 +2813,11 @@ TABLE_NOT_DEPLOYED: Final = 'table_not_deployed'
 #: email walks only the originals and would miss the copies. Deploy with the flag, then run the step again.
 ERASURE_NOT_READY: Final = 'erasure_not_ready'
 ERASURE_GATED_STEPS: Final = frozenset({'engineering', 'engineering-agents'})
+#: (8.00.00, W7b) The ``briefs`` step, refused (a dry run too) until voc-retention's backfill indexed every brief
+#: written before 8.00.00 (jobs/retention/brief_backfill.py: the first phase of every erasure and window, started by
+#: the daily window): a copied brief without index rows would be out of an erasure's reach in default.
+BRIEF_CITATIONS_NOT_INDEXED: Final = 'brief_citations_not_indexed'
+BRIEFS_STEP: Final = 'briefs'
 #: voc-retention's variables that name the id its erasure walks besides ``default`` (LOCKSTEP with
 #: lib/utils/migration-default.ts ``MIGRATION_DEFAULT_ENV`` and lambda/shared/engineering_scope.py's variable) and its
 #: function's base name (lib/utils/function-names.ts ``RETENTION_FUNCTION_BASE_NAME``).
@@ -2835,6 +2845,8 @@ def copy_step(step: str) -> Callable[..., dict[str, Any]]:
         if (step in ERASURE_GATED_STEPS and store.has_table(COPY_STEPS['engineering'][0])
                 and found not in store.erasure_reach()):
             return report(m1.REFUSED, reason=ERASURE_NOT_READY, workspace_id=found)
+        if step == BRIEFS_STEP and not store.brief_citations_indexed():
+            return report(m1.REFUSED, reason=BRIEF_CITATIONS_NOT_INDEXED, workspace_id=found)
         if step in (FEEDBACK_STEP, RADAR_REVIEWS_STEP) and not _objects_walk_done(store, found):
             # The items' objects are the object copy's to copy: this step copies only those written since its walk, so
             # a page never holds the lock while it copies a whole bucket (the dry run refuses too, as --apply would).
@@ -5187,6 +5199,7 @@ def store_for(aws: Any, deployment: m1.Deployment, now: Callable[[], datetime] =
         is_member=lambda ws, sub: stored_role(workspaces, ws, sub) is not None,
         ceiling=ceiling,
         erasure_reach=lambda: erasure_reach(aws.client('lambda'), deployment.resources, prefix),
+        brief_citations_indexed=lambda: backfill_done(aggregates),
         known_plugins=checkout_plugins,
         shared_secret=lambda: read_secret(PLUGIN_SETTINGS_LOGICAL_ID),
         default_plugin_values=lambda ws, plugin: read_plugin_values(
