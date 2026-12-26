@@ -1634,8 +1634,9 @@ for the 30 days.
 | 4. Lifecycle and cost | Export (4a–4c), status check (4d-1), hard delete (4d-2), cost (slices A, B), a workspace's whole-source erasure | Done; hard delete on by default (`-c workspaceHardDelete=false` turns it off) |
 | 5. Import plugin | Sharing as an import ([below](#workspace-import-plugin-later)) | Later |
 
-Browser state not keyed by workspace: `voc-memory-imports`, `voc-onboarding:{sub}`, and by design the session, language,
-theme and workspace records. Deleted slugs stay reserved, so no later workspace inherits a slug's state.
+Browser state not keyed by workspace, by design: the session, language, theme and workspace records. Memory's import
+list and the onboarding cache are each workspace's own since 8.00.00 (`voc-memory-imports:<workspace id>`,
+`voc-onboarding:{sub}:<workspace id>`; `frontend/src/workspace/workspaceStorage.ts` `currentWorkspaceRecordKey`). Deleted slugs stay reserved, so no later workspace inherits a slug's state.
 
 **Guards:** the raw-access test (`lambda/shared/test/test_ws_raw_access.py`); the cross-workspace suite
 (`voc-datalake/lambda/api/test/test_cross_workspace_routes.py`, its docstring has the rules), which puts every route in
