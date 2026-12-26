@@ -367,7 +367,8 @@ How it works:
   update is conditional, so an artifact regenerated meanwhile is left for the next run.
 - **Phases.** The worker walks its phases in order (`_phases` in `handler.py`), each paged and time-budgeted, and
   hands over to a fresh invocation of itself, with its phase and cursor, before its 15-minute timeout:
-  `registries` (a run that names no workspace), `items`, `form_tests`, `radar`, `boards` (an email erasure),
+  `registries`, `brief_citations` and (with voc-conversations) `review_citations` (a run that names no workspace),
+  `items`, `form_tests`, `radar`, `boards` (an email erasure),
   `members` (an email erasure without a source), `workspace_projects`, `participants` and `email_senders` (an email
   erasure without a source), `saved_links` (the deployment's email erasure, while the move into default holds the
   saved review links), `agent_memory` (an email erasure without a source, with the engineering agents),
@@ -985,7 +986,34 @@ How it works:
   `CONVERSANTS` list) and their personal memories (`MEM#user#{sub}`, `WS#{ws}#MEM#user#{sub}`) are deleted, each row a
   tombstone first (`AUDIT#tombstone#conversations` / `AUDIT#tombstone#memory`, the job's legal basis, the sha256 of
   the sub, never the sub), counted `person_conversations_erased` and `person_memories_erased` on the job and its
-  audit row.
+  audit row. Their rows in the citation index below go with them (unlinked: no pointer to their sub is kept).
+
+- **Other people's conversations and memories that cite or quote the review** (8.00.00, every erasure and retention
+  window, `lambda/jobs/retention/review_reach.py`, `lambda/shared/review_copies.py`). Never deleted: they are their
+  owners'. Each review the job deletes (a feedback item or a Radar review) is looked up, in its own scope only, in a
+  citation index (`lambda/shared/review_citations.py`, voc-aggregates: `CONVCITE` and `MEMCITE`, a workspace's
+  `WS#{ws}#CONVCITE` and `WS#{ws}#MEMCITE`; one Query a family per review, never a Scan). Before that, the review is
+  marked erased there, with the hashed runs of its words (never the words), so a conversation or memory indexed later
+  meets the mark and takes the review out itself. In every conversation and memory found:
+  - a conversation (its messages, title and page): the review's record in a tool result becomes `{"erased": true}`
+    (its text, and the model's summary of it, with it), its id leaves a list of ids, a `[fb:<id>]` citation and every
+    quote of its words (six words in a row, or the whole of a shorter text, whatever the case and spacing) become
+    `[removed: erased review]`; the conversation is kept and marked `erased_evidence` (`count`, `job_id`, `mode`,
+    `at`), counted `conversations_redacted`. Its `revision` is kept, so the stream's or the browser's next save is not
+    refused; if that client still held the review, the save is indexed again and meets the mark;
+  - a memory learned from what cited the review: its statement loses the quotes and citations, and then its
+    embedding (made from the old words), so it is not retrieved until someone edits it; marked `erased_evidence` in
+    any case, counted `memories_redacted`.
+  The index is kept by its writers and by voc-retention itself, with no operator step: the memory extractor indexes
+  each memory it writes or reinforces by the reviews its source cites (a session's messages and tool results, an agent
+  run's journal), a merge by its memories'; the `review_citations` phase (`lambda/jobs/retention/review_backfill.py`),
+  in every run of the deployment's scope and started daily by the retention window, Queries the conversations' kind
+  index for every conversation saved since its last pass (the first pass: all of them), and indexes once the memories
+  written before 8.00.00 (each scope's status index, a memory's sources read back) and stamps the chat-page records
+  saved before 8.00.00 with their `kind` (a keys-only Scan, once; the chat API stores the kind since), so they join
+  the index. A deployment's erasure reaches every workspace's copies (each in its own workspace's index, as it deletes
+  that workspace's items); a workspace's own erasure, its own alone (D8). A workspace's own erasure does not walk the
+  index: a conversation saved since the last pass is reached by the next one (within a day), which meets the mark.
 
 ### Delete all data from a source
 
@@ -1107,14 +1135,14 @@ that workspace's:
 ### What erasure does not reach
 
 Retention and erasure delete **feedback items, Radar reviews, their own per-item raw
-archives and the items' kept Silver versions**, a feedback form's matching test responses, the whole-file uploads of an erased source, the voice sessions' scratch that cites an erased review, the engineering runs' objects that name or cite the person, the erased quotes and ids and every model-written word of the morning briefs that cite them, and the erased ids from the lineage lists of
+archives and the items' kept Silver versions**, a feedback form's matching test responses, the whole-file uploads of an erased source, the voice sessions' scratch that cites an erased review, the engineering runs' objects that name or cite the person, the erased quotes and ids and every model-written word of the morning briefs that cite them, the erased review's records, quotes and citations in other people's assistant conversations and memories (above), an erasure by email the person's own conversations and personal memories, and the erased ids from the lineage lists of
 workspace artifacts. Copies derived from a review before it was erased stay where they are:
 
 | Copy | Where | What to do |
 |---|---|---|
 | Problem summaries and quotes inside generated persona, PRD, PR/FAQ and research documents | `voc-projects` (and its document versions) | The artifact carries `erased_evidence` once a cited review is erased. Open the project, find the person's words, edit or regenerate the document (regeneration reads the current feedback, which no longer has the item) |
-| Another person's AI assistant conversations that quoted or cited the review (the erased person's own are deleted by an erasure by email, above) | `voc-conversations`, partition of each user who asked | Not reached yet: no index ties a review to the conversations that cite it (the answers and tool results are one JSON blob per conversation, written by the assistant's stream and the chat API), so an erasure cannot find them without reading every conversation. The user deletes the conversation (`DELETE /chat/conversations/{id}`); an admin can ask affected users to do so |
-| Another person's memories extracted from conversations or agent runs that quoted the review (the erased person's own personal memories are deleted by an erasure by email, above; a workspace's hard delete removes that workspace's) | `voc-memory` | Not reached yet: a memory records the session it came from, not the reviews that session cited. Mark the memory forgotten in the Memory page (`/memory/{id}/forget`), which hides it from retrieval |
+| A sentence of another person's assistant answer or memory that rewords or translates the review without six of its words in a row (its record, quotes and citations are removed, above) | `voc-conversations`, `voc-memory` | The conversation or memory carries `erased_evidence`. Its owner reads it and edits or deletes it (`DELETE /chat/conversations/{id}`, Memory page → edit or forget); an admin can ask them to |
+| A memory someone typed or imported themselves (`user_explicit`, an import's document) that quotes the review | `voc-memory` | Their own words, not derived from the lake: not indexed by review. An admin who knows of one asks its owner to edit or forget it |
 | Idempotency rows of the processor | `voc-idempotency` | Keyed by a hash of the message, they may cache the processor's response for up to an hour, then expire through the table's TTL (`expiration`); wait an hour, or delete the row by hand |
 | Whole-file CSV / JSON uploads that also hold rows that were not erased | `raw/csv_upload/…`, `raw/json_upload/…` in the raw bucket | Listed on the job as `files_needing_review` (Administration shows the keys). Remove the person's rows by hand (download, edit, delete every version with an admin role, re-upload if needed), or avoid it by giving the source a retention period or a non-`allow` policy |
 | An S3 import's original file | `raw/s3_import/…`, a workspace's `ws/<ws>/raw/s3_import/…` | No row links an item to its file: the job lists the folder as `files_needing_review` when it deleted an import's item and the folder holds a file. Find the file by its `original-key` S3 metadata, remove the person's rows by hand (every version, admin role) |
