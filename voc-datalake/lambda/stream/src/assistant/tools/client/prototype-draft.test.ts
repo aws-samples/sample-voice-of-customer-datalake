@@ -5,7 +5,7 @@ import { buildCatalogue } from '../catalogue.js';
 import { buildToolGuidance } from '../guidance.js';
 import { toolsetOf } from '../registry.js';
 import { clientToolLookup, fakeContext, fakeDeps } from '../test-fixtures.js';
-import { MAX_DRAFT_INSTRUCTION_CHARS, MAX_DRAFT_PINS } from './prototype-draft.js';
+import { MAX_DRAFT_INSTRUCTION_CHARS, MAX_DRAFT_PINS } from './prototype-limits.js';
 
 const NAME = 'draft_prototype_revision';
 const onPrototype = () => fakeContext('project', { projectId: 'proj_1', documentId: 'doc_3' });

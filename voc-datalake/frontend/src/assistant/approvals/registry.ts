@@ -12,6 +12,7 @@
  */
 import { createElement } from 'react'
 import { ADMIN_ONLY_CLIENT_TOOLS, DESTRUCTIVE_CLIENT_TOOLS } from '@stream/assistant/contract'
+import { runSourceArgsSchema, setSourceEnabledArgsSchema } from '@stream/assistant/tools/client/plan-write-schemas'
 import { executors } from './executors'
 import * as s from './schemas'
 import * as m from './memorySchemas'
@@ -246,12 +247,12 @@ const DEFINITIONS: readonly WriteToolDefinition[] = [
     resultLink: () => ({ to: '/scrapers', labelKey: 'assistantTools:card.openScrapers' }),
   }),
   defineWriteTool({
-    name: 'run_source', argsSchema: ps.runSourceArgs, execute: plans.runSource,
+    name: 'run_source', argsSchema: runSourceArgsSchema, execute: plans.runSource,
     title: (a, t) => t('assistantTools:tools.run_source.titleWith', { source: a.source }),
     resultLink: () => ({ to: '/scrapers', labelKey: 'assistantTools:card.openScrapers' }),
   }),
   defineWriteTool({
-    name: 'set_source_enabled', argsSchema: ps.setSourceEnabledArgs, execute: plans.setSourceEnabled,
+    name: 'set_source_enabled', argsSchema: setSourceEnabledArgsSchema, execute: plans.setSourceEnabled,
     title: (a, t) => t(a.enabled ? 'assistantTools:tools.set_source_enabled.titleEnable' : 'assistantTools:tools.set_source_enabled.titleDisable', { source: a.source }),
     Preview: SourceEnabledPreview,
     resultLink: () => ({ to: '/scrapers', labelKey: 'assistantTools:card.openScrapers' }),
