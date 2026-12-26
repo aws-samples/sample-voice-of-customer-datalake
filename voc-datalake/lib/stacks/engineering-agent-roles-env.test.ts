@@ -7,29 +7,19 @@
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 
+import { flattenRefJoin } from '../test-support/cfn-join';
 import { engineeringOnStack, functionEnv, supervisorEnv } from '../test-support/engineering-runtime-fixture';
 import { SYNTH_TIMEOUT_MS } from '../test-support/synth-app';
 import { byCodeUnit } from '../utils/compare';
 import { AGENT_ROLES } from './engineering-runtime';
 
-const JoinSchema = z.object({ 'Fn::Join': z.tuple([z.literal(''), z.array(z.unknown())]) });
-const RefSchema = z.object({ Ref: z.string() });
-
-/** The variable's value as the template gives it: its literal text, each Ref written `<Ref:id>`. */
-function flattened(value: unknown): string {
-  return JoinSchema.parse(value)['Fn::Join'][1].map((part) => {
-    if (typeof part === 'string') return part;
-    return `<Ref:${RefSchema.parse(part).Ref}>`;
-  }).join('');
-}
-
 describe('the launcher\'s roles in the runtime\'s environment', { timeout: SYNTH_TIMEOUT_MS }, () => {
   const on = engineeringOnStack();
 
   it('are one ARN prefix (partition, account) and every agent role\'s name, by its Ref', () => {
-    const text = flattened(supervisorEnv(on.template).ENGINEERING_AGENT_ROLES);
-    const parsed = z.object({ arn_prefix: z.string(), names: z.record(z.string(), z.string()) }).parse(
-      JSON.parse(text.replaceAll(/<Ref:([^>]+)>/g, '$1')));
+    // (each Ref written `${id}`, then the id alone, so the value parses as the JSON it is once deployed)
+    const text = flattenRefJoin(supervisorEnv(on.template).ENGINEERING_AGENT_ROLES).replaceAll(/\$\{([^}]+)\}/g, '$1');
+    const parsed = z.object({ arn_prefix: z.string(), names: z.record(z.string(), z.string()) }).parse(JSON.parse(text));
     const roleIds = Object.keys(on.template.findResources('AWS::IAM::Role'));
     expect([parsed.arn_prefix, Object.keys(parsed.names).sort(byCodeUnit),
       Object.values(parsed.names).every((id) => roleIds.includes(id))])
