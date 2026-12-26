@@ -235,6 +235,9 @@ export function engineeringKeys(workspace: string) {
     /** The agents' findings and notes (one `.jsonl` per shard and attempt, workspace/layout.py agent_shard_key; the
      *  mappers' notes share the layout). */
     findings: `${commits}/*/attempt-*/*.jsonl`,
+    /** (8.00.00) A mapper's listing of its package beside its notes (lambda/engineering/runtime/listing.py
+     *  `listing.json`), which an Understand run's end checks the kept citations against. */
+    listings: `${commits}/*/attempt-*/listing.json`,
     /** An understander's triage. */
     triage: `${commits}/_triage/*`,
     /** An understander's tenets draft (7.52.00, runtime/harness/tenets_tools.py), which the Tenets flow's assertion reads. */

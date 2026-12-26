@@ -18,16 +18,11 @@ from engineering.benchmark.candidate import SkillCandidate
 from engineering.benchmark.cases import load_suite
 from engineering.benchmark.runner import Scorecard, run_suite
 from engineering.knowledge.store import PackVersion
-from engineering.knowledge.understand import understand_package
 from engineering.learning.scorecard import ScorecardStore, VersionCard
 from engineering.runtime import runs, unit_runner
 from engineering.skills.store import Change, SkillStore, SkillVersion, VersionPage
 from engineering.thread_items import is_thread_item
 from shared import deployment_freeze_routes
-
-# The Understand flow's entry, run by the mapper agent in its session; the agent lands in phase 4
-# (docs/autonomous-engineering.md), its tests drive it until then.
-understand_package.__name__
 
 # PackVersion's D4 record of who wrote and approved a version, read back for the pack's admin REST reads (planned
 # with the Understand flow).

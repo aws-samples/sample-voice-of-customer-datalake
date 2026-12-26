@@ -29,6 +29,7 @@ from engineering.flow.conductor import DONE, Plan
 from engineering.orchestration.assertions import Recorded, evaluate, problems
 from engineering.rows import run_pk, string_attr
 from engineering.run_links import writes_pk
+from engineering.runtime.listing import LISTING_FILE
 from engineering.runtime.outputs import REVIEW_FILE
 from shared.aws import is_conditional_check_failure
 from shared.dynamo_paging import query_all
@@ -104,8 +105,10 @@ def recorded(step: str, tasks: Sequence[Task], read: Read, writes: Iterable[Mapp
     reviews: list[Mapping[str, Any]] = []
     for task in mine:
         for key in task.result_keys:
-            if '/_transcripts/' in key or '/_checkpoints/' in key:
-                continue   # (never read here: the board's role has no grant on them either)
+            if '/_transcripts/' in key or '/_checkpoints/' in key or key.endswith(f'/{LISTING_FILE}'):
+                # (never read here: the board's role has no grant on them either; 8.00.00: a mapper's listing of its
+                # package, runtime/listing.py, is the run end's alone, and no assertion reads it)
+                continue
             body = read(key, MAX_OBJECT_BYTES)
             if body is None:
                 continue

@@ -873,6 +873,9 @@ describe('with -c engineeringAgents=true', { timeout: SYNTH_TIMEOUT_MS }, () => 
         expect(bySid('PackNotes')).toMatchObject({ Effect: 'Allow', Action: 's3:GetObject' });
         expect(JSON.stringify(bySid('PackNotes')?.Resource))
           .toMatch(/"Workspace\w*","Arn"\]\},"\/ws\/default\/runs\/\*\/\*\/commits\/\*\/\*\/attempt-\*\/\*\.jsonl"/);
+        // (8.00.00) and the mappers' listings beside them, the kept citations' check
+        expect(JSON.stringify(bySid('PackNotes')?.Resource))
+          .toMatch(/"Workspace\w*","Arn"\]\},"\/ws\/default\/runs\/\*\/\*\/commits\/\*\/\*\/attempt-\*\/listing\.json"/);
       });
 
       it('reads the packs\' versions and writes a version\'s objects alone, never a delete or a run\'s key', () => {

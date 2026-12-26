@@ -1,94 +1,20 @@
-"""The Understand flow's refresh marks what it kept and checks the kept citations against the refresh's files
-(7.210.00): a file gone, or a line past its end, is marked in the draft's footnote; the version and commit a kept
-document comes from are named."""
+"""The refresh's check of the kept citations against the refresh's files (7.210.00, knowledge/understand.py
+``citation_check``): a file gone, or a line past its end, is False; a path or line it cannot know is None. Since 8.00.00
+its sources are a mapper's listing at an Understand run's end (``lines``, ``complete``): the draft's marks themselves are
+runtime/test/test_engineering_understand_listing.py's (the ``understand_package`` path these tests drove is gone)."""
 from __future__ import annotations
-
-import json
 
 import pytest
 
 from engineering.knowledge import understand
-from engineering.knowledge.shards import Budget, Entry
-from engineering.knowledge.test.fixtures import SHA_A, SHA_B, SHA_C, rules
-from engineering.knowledge.test.test_understand import (
-    ADMIN,
-    AGENT,
-    CONN,
-    LAYOUT,
-    RUN,
-    TEXTS,
-    WEB,
-    World,
-    first_model,
-    note,
-    run,
-    world,
-)
-from engineering.knowledge.understand import RunPlace, Sources, citation_check, understand_package
-from engineering.quality_gate.test.gate_fakes import RecordedModel
-from engineering.workspace.layout import knowledge_key
+from engineering.knowledge.shards import Entry
+from engineering.knowledge.test.fixtures import MANIFESTS, PATHS, SHA_A
+from engineering.knowledge.understand import Sources, citation_check
+from engineering.knowledge.workspaces import detect
 
-__all__ = ['world']   # (the fixture, taken from the flow's tests)
-
+LAYOUT = detect(PATHS, MANIFESTS)
+WEB = next(p for p in LAYOUT.packages if p.path == 'packages/web')
 HOME, APP = 'packages/web/src/routes/home.ts', 'packages/web/src/app.ts'
-
-
-def _history_only() -> RecordedModel:
-    """A refresh that learns the history again and nothing from the files or the pull requests."""
-    return RecordedModel({'mapper:files': [''], 'mapper:pull_requests': [''],
-                          'mapper:history': [note('how-we-work', 'Commits are small.', SHA_C, subject='size')]})
-
-
-def _refresh(world: World, texts: dict[str, str]) -> None:
-    texts = {**texts, SHA_C: 'chore(web): split the session module'}
-    sources = Sources(files=[Entry(p, len(texts[p])) for p in LAYOUT.files[WEB.path] if p in texts],
-                      commits_newest_first=[Entry(SHA_C, 30), Entry(SHA_B, 30), Entry(SHA_A, 30)],
-                      pull_requests=[Entry('12', 20)], read=texts.get)
-    understand_package(
-        place=RunPlace('default', RUN, 'mapper-0', SHA_C, 2), connection=CONN, package=WEB, packages=LAYOUT.packages,
-        sources=sources, budget=Budget(), model=_history_only(), rules=rules(), workspace=world.workspace,
-        store=world.store, mapped={}, max_shards=10, author=AGENT)
-
-
-def _v1(world: World) -> None:
-    done = run(world, first_model(), {}, max_shards=10)
-    assert done.version is not None
-    world.store.approve('default', CONN, WEB.path, done.version.version, ADMIN)
-
-
-def _doc(world: World, kind: str) -> str:
-    return world.workspace.read_text(knowledge_key('default', CONN, WEB.path, 2, f'{kind}.md')) or ''
-
-
-def test_a_kept_citation_whose_file_is_gone_or_line_past_its_end_is_marked(world: World) -> None:
-    _v1(world)
-    texts = {path: text for path, text in TEXTS.items() if path != HOME}   # (home.ts deleted)
-    texts[APP] = 'export const x = 1'   # (one line: line 2 is gone)
-    _refresh(world, texts)
-    pack = json.loads(world.workspace.read_text(knowledge_key('default', CONN, WEB.path, 2, 'pack.json')) or '')
-    assert sorted(pack['stale']) == [f'{APP}:2', f'{HOME}:1']
-    assert f"`{HOME}:1` (not found at this refresh's commit)" in _doc(world, 'architecture')
-    assert f"`{APP}:2` (not found at this refresh's commit)" in _doc(world, 'convention')
-    assert f'Kept from version 1 (built from commit `{SHA_B[:12]}`)' in _doc(world, 'architecture')
-
-
-def test_kept_citations_the_refresh_still_holds_are_not_marked(world: World) -> None:
-    _v1(world)
-    _refresh(world, dict(TEXTS))
-    pack = json.loads(world.workspace.read_text(knowledge_key('default', CONN, WEB.path, 2, 'pack.json')) or '')
-    assert 'stale' not in pack
-    assert set(pack['kept']) == {'architecture', 'convention', 'review-guide'}
-    assert 'not found at' not in _doc(world, 'architecture')
-
-
-def test_a_learned_again_document_shows_what_it_dropped(world: World) -> None:
-    _v1(world)
-    _refresh(world, dict(TEXTS))
-    how = _doc(world, 'how-we-work')
-    assert 'Commits are small.' in how
-    dropped = how.split('## Dropped since version 1: not found again by this refresh', 1)
-    assert len(dropped) == 2
-    assert 'Commit messages follow a type(scope) prefix.' in dropped[1]
 
 
 def _sources(texts: dict[str, str | None], reads: list[str]) -> Sources:
@@ -139,3 +65,24 @@ def test_the_check_never_reads_a_file_past_its_byte_bounds(monkeypatch: pytest.M
     check = understand.citation_check(sources)
     assert [check(f'{APP}:1'), check(f'{HOME}:1'), check('packages/web/b.ts:1')] == [None, True, None]
     assert reads == [HOME]   # (too big alone; then past the bytes in all)
+
+
+def test_line_counts_a_listing_gives_are_used_and_never_read_again() -> None:
+    # (8.00.00) a mapper's listing names each file's line count: the run's end reads no repository file
+    reads: list[str] = []
+    sources = Sources(files=[Entry(APP, 40), Entry(HOME, 90)], commits_newest_first=[], pull_requests=[],
+                      read=lambda ref: reads.append(ref) or None, lines={APP: 2})
+    check = citation_check(sources, WEB.path, [p.path for p in LAYOUT.packages])
+    assert [check(f'{APP}:2'), check(f'{APP}:1-3'), check(f'{HOME}:1')] == [True, False, None]
+    assert reads == [HOME]   # (home.ts had no count: read as before, and unknown when nothing comes back)
+
+
+def test_a_listing_that_is_not_complete_never_says_a_path_is_gone() -> None:
+    whole = Sources(files=[Entry(APP, 40)], commits_newest_first=[], pull_requests=[], read=lambda _ref: None,
+                    lines={APP: 2})
+    cut = Sources(files=[Entry(APP, 40)], commits_newest_first=[], pull_requests=[], read=lambda _ref: None,
+                  lines={APP: 2}, complete=False)
+    packages = [p.path for p in LAYOUT.packages]
+    assert citation_check(whole, WEB.path, packages)('packages/web/gone.ts:1') is False
+    assert citation_check(cut, WEB.path, packages)('packages/web/gone.ts:1') is None
+    assert citation_check(cut, WEB.path, packages)(f'{APP}:3') is False   # (a listed file's lines are still known)

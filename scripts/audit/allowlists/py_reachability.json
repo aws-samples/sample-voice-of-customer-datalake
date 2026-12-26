@@ -373,12 +373,8 @@
       "reason": "Used by the quality gate's CLI (run in the gate runner's MicroVM, not by a Lambda); the report builder reaches review.py only for SEVERITIES."
     },
     {
-      "key": "lambda/engineering/knowledge/understand.py",
-      "reason": "The Understand flow's mapper runs in the agent's MicroVM; its entry lands with the agents (phase 4). understand_package is that entry, no template handler names it; lambda/engineering/knowledge/test runs it."
-    },
-    {
       "key": "lambda/engineering/knowledge/mapper.py",
-      "reason": "The Understand flow's mapper runs in the agent's MicroVM; its entry lands with the agents (phase 4): a module only knowledge/understand.py imports. lambda/engineering/knowledge/test runs it."
+      "reason": "The map step as one model call per shard (map_shard on the mapper agent's own model, 8.00.00 G252): no Lambda runs it, since the Understand flow's mapper agent maps in its own session with its tools (write_notes) and the run's end drafts the packs (runtime/understand_end.py); knowledge/understand.py's understand_package, its last caller, is gone (8.00.00). lambda/engineering/knowledge/test runs it."
     },
     {
       "key": "lambda/engineering/knowledge/notes.py::*",
@@ -386,7 +382,7 @@
     },
     {
       "key": "lambda/engineering/knowledge/shards.py",
-      "reason": "The Understand flow's mapper runs in the agent's MicroVM; its entry lands with the agents (phase 4): a module only knowledge/understand.py and its modules import. lambda/engineering/knowledge/test runs it."
+      "reason": "The map step's shards and their budget: shipped in the agents' images, where the harness holds a mapper to its shard's time (runtime/harness/knowledge_tools.py), and imported by knowledge/mapper.py; no Lambda loads it (knowledge/understand.py names its Entry for the type checker only). lambda/engineering/knowledge/test runs it."
     },
     {
       "key": "lambda/engineering/knowledge/workspaces.py::*",
@@ -490,7 +486,7 @@
     },
     {
       "key": "lambda/engineering/workspace/layout.py::agent_shard_key",
-      "reason": "Used by knowledge/understand.py, where the mapper writes its notes: the Understand flow's mapper runs in the agent's MicroVM; its entry lands with the agents (phase 4)."
+      "reason": "A mapper's notes key as the layout builds it: the harness writes them in the agent's MicroVM (runtime/harness/role_tools.py shard_key, the image's own copy of the rule), and the run end's tests build their fixtures' keys with it; knowledge/understand.py's understand_package, its last production caller, is gone (8.00.00)."
     },
     {
       "key": "lambda/engineering/quality_gate/review.py::MAX_REASONS",

@@ -58,6 +58,7 @@ from engineering.runtime.harness import (
     kb_tools,
     knowledge_tools,
     library_tools,
+    listing_tools,
     plan_tools,
     review_tools,
     tenets_tools,
@@ -720,6 +721,7 @@ def _output_handlers(context: Built, result: Callable[..., Built]
         written = record(key, body, f'{len(rows)} notes under {package}, not under {typed[:80]!r} as given'
                          if mislabelled else f'{len(rows)} notes')
         context.notes_refused = ''   # (notes written: a refusal before is past)
+        listing_tools.write_listing(context, package, key, record)   # (8.00.00: once, for the run's end's check)
         return written
 
     def write_gate_record(arguments: Mapping[str, Any]) -> Built:
