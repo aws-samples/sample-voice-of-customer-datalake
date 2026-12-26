@@ -381,6 +381,7 @@
     "delete": "削除…",
     "copyName": "{{name}}（コピー）",
     "cannotRead": "このフォームを読み取れませんでした。",
+    "adminOrCreatorOnly": "削除できるのは管理者またはフォームの作成者だけです。",
     "unnamed": "無題のフォーム",
     "fixFirst_one": "公開する前に{{count, number}}件の問題を修正してください。",
     "fixFirst_other": "公開する前に{{count, number}}件の問題を修正してください。",

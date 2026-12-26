@@ -381,6 +381,7 @@
     "delete": "Excluir…",
     "copyName": "{{name}} (cópia)",
     "cannotRead": "Não foi possível ler este formulário.",
+    "adminOrCreatorOnly": "Somente um administrador ou quem criou o formulário pode excluí-lo.",
     "unnamed": "Formulário sem título",
     "fixFirst_one": "Corrija {{count, number}} problema antes de publicar.",
     "fixFirst_other": "Corrija {{count, number}} problemas antes de publicar.",

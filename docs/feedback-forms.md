@@ -1042,8 +1042,9 @@ Responses show them only with `include_test`. The editor's preview never submits
 ## Results and responses
 
 `GET /feedback-forms/{id}/results` and `GET /feedback-forms/{id}/responses` read the form's feedback items
-(its `source_channel` in its brand's partition) and, with `include_test`, its test responses. In a workspace its
-editors and admins may read them (a viewer gets `403`); deployment-wide, whoever manages forms. Each caller sees only
+(its `source_channel` in its brand's partition) and, with `include_test`, its test responses. Any member of a workspace reads them, any signed-in user deployment-wide (8.00.00), a reader who may
+not change the form with contact details through the source's PII policy
+([Access to form management](#access-to-form-management)). Each caller sees only
 what both of their scopes admit, as on every feedback read route: **category access** (an item's `category`) AND
 **source access** (its `source_platform`, `feedback_form`: no `sources` grant means every source that is not
 `restricted`; `shared/category_access.py` `admits_item`), against the workspace's categories and source profiles in
@@ -1207,8 +1208,8 @@ AI** ([AI drafts](#ai-drafts)) can reword a follow-up.
 ## Report
 
 **Results → Report** is the form's auto-report under the Results filters (dates, language, ending,
-hidden values, test responses only when included), with the access of Results: the workspace's editors and admins
-(a viewer gets `403`), deployment-wide whoever manages forms, and each caller's category access AND source access on
+hidden values, test responses only when included), with the access of Results: any member of a workspace,
+deployment-wide any signed-in user (8.00.00), and each caller's category access AND source access on
 every response it counts, groups, quotes or compares. `GET /feedback-forms/{id}/report` (the same filters, and
 `group_by`) answers `{name, template, responses, test_responses, first_response_at, last_response_at, kpis, matrices,
 segments, themes, ai, min_segment}`:
@@ -1274,8 +1275,9 @@ answers the browser already read with the person's own access (`GET …/response
 response's free-text answers joined, never a contact detail; at most 300 answers and 60,000 characters), so the
 settings API needs no read of the feedback table. `filters` is the view's, by the query's own names plus the app's
 `days` (the range: `all` or its days; `from` is the time the range was measured from), and `last_response_at` the
-newest response read. Gated as Results (a workspace's editors and admins, a viewer `403`;
-deployment-wide any signed-in user), only for a form of the request's own scope (`404` otherwise), 20 per person per
+newest response read. A workspace's editors and admins start it (a viewer gets `403`, though a viewer reads the
+Results since 8.00.00: the summary is a model call and a stored report);
+deployment-wide any signed-in user, only for a form of the request's own scope (`404` otherwise), 20 per person per
 hour (`429` `rate_limited`, `retry_after`; `FORMREPORTRATE#{sub}#{hour}` beside the drafts' counters, two days' TTL),
 it answers `202 {job_id, status}` and runs as an assist job on the settings API's worker, like a draft. The model (the
 deployment's `utility` one, the answers in a `form_answers` DATA block, never as instructions) only labels themes and
@@ -1446,22 +1448,37 @@ caps in `shared/prototype_pins.py`.
 
 ## Access to form management
 
-Without `X-Workspace-Id`, any authenticated user may create, update and delete any of
-the deployment's forms and read their submissions. Those routes are deliberately not
-admin-gated, because the Feedback Forms page is open to every user, and they have no
-per-form ownership check: give app accounts only to people you trust with every
-deployment form. They never reach a workspace's form: an update or delete of an id a
-workspace's lookup row holds answers 404.
+Who may do what (8.00.00, the owner's decision; `feedback_form_handler.py` `_may_edit_form`, `_admin_or_creator`;
+tests in `lambda/api/test/test_feedback_form_access.py`). Every rule is checked by the route itself; the web app only
+hides what the form's `can_edit` / `can_delete` (on each form the list, `GET`, a create and a save answer) say is
+refused.
 
-With `X-Workspace-Id` the routes act in that workspace only ([Workspaces](#workspaces)):
-any member reads its forms, only its editors and admins create, update and delete
-them (a viewer gets 403), and anyone else gets the one 404. The results, the responses, the report, Compare, the
-AI summary and the AI drafts (the settings API's `/settings/form-reports` and `/settings/form-drafts`, with the same
-rule) are for its editors and admins too, the test link and an import for its admins (acting as themselves), and the test
-responses' delete for its admins and the form's creator; deployment-wide the test link needs the `admins` group, and
-that delete the `admins` group or the form's creator. The public routes are
-protected by the input validation above, and choose a form's workspace only from its
-lookup row.
+| | Without `X-Workspace-Id` | With `X-Workspace-Id` |
+|---|---|---|
+| Read the forms, their stats, submissions, results, responses (and CSV), report and Compare | any signed-in user | any member |
+| Create a form | any signed-in user, who is its creator (`created_by`) | its editors and admins |
+| Change a form (a save, Live / Off) | the deployment's `admins` acting as themselves, or the form's creator (a plan step the creator approved included) | its editors and admins |
+| Delete a form, or its test responses alone | the deployment's `admins` acting as themselves, or the form's creator acting as themselves | its admins, or the form's creator (an editor or admin there) |
+| Issue the test link, import responses | the `admins` group, acting as themselves | its admins, acting as themselves |
+
+A refusal is a `403` with `code: form_admin_or_creator` (`test_responses_admin_or_creator` for the test responses'
+delete); a viewer's write is the workspace write check's `403`. A form made before 7.55.00 has no `created_by`: only its
+admins change or delete it. Inside a workspace the deployment's `admins` group grants nothing (tenet 6). The deployment's
+delete of an unknown id still answers success and records nothing.
+
+Every read admits only what the caller's category access and source access admit
+([Results and responses](#results-and-responses)). **Contact details follow the source's PII policy** (the owner's
+guard of 8.00.00): a reader who may not change the form (a workspace's viewer; outside a workspace anyone but the
+deployment's admins and the form's creator) reads its responses, in the Results, Responses, the CSV, the report and
+Compare, through the `feedback_form` source profile of the scope: where it does not allow personal data (`redact` or
+`summary_only`; a workspace with no profile of its own redacts), each field of a contact answer reads `[withheld]` (it
+still counts as answered) and a test response's other text answers and hidden values go through the policy's pattern
+pass (`shared/form_contact_policy.py`; a real response's text was redacted at ingest). Its editors, admins and creator
+read them as stored.
+
+The public routes are protected by the input validation above, and choose a form's workspace only from its lookup
+row. The routes without the header never reach a workspace's form: an update or delete of an id a workspace's lookup
+row holds answers 404.
 
 ## Deleting a form
 
@@ -1503,10 +1520,10 @@ created there is that workspace's, and its submissions are ingested into that wo
 - The signed-in routes (`GET`/`POST /feedback-forms`, `PUT`/`DELETE /feedback-forms/{id}`,
   `GET /feedback-forms/{id}/stats` and `/submissions`, `results`, `responses`, `test-link`, `import`,
   the AI drafts, `report`, `compare` and the report's AI summary) act in the workspace that
-  `X-Workspace-Id` names. Any member lists and reads the forms, their stats and submissions; the workspace's
-  editors and admins create, update and delete them and read the results, responses, report and Compare (a viewer
-  gets 403); its admins issue the test link and import. A caller who is not a member, an
-  unknown workspace and one being deleted all get the same 404. Without the header the
+  `X-Workspace-Id` names. Any member lists and reads the forms, their stats, submissions, results, responses, report
+  and Compare (8.00.00); the workspace's editors and admins create and change them; its admins or the form's creator
+  delete them; its admins issue the test link and import ([Access to form management](#access-to-form-management)). A
+  caller who is not a member, an unknown workspace and one being deleted all get the same 404. Without the header the
   routes act on the deployment's forms, as described above.
 - In a paused [trial workspace](multi-workspace.md#trial-workspaces) a create or save that puts a form live answers
   409 `trial_paused` (checked in the save's own transaction); turning a form Off still works.

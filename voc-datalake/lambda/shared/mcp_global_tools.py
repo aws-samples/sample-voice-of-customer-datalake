@@ -33,7 +33,7 @@ from typing import Any, Final
 from shared.dimension_config import DIMENSION_KEY_RE, MAX_DIMENSIONS, parse_dims_param
 from shared.document_sections import SECTION_ORDER, newest_edit_first, row_section
 from shared.email_intake_settings import EMAIL_INTAKE_SOURCE
-from shared.forms_v2 import CONTACT_FIELDS
+from shared.form_contact_policy import is_contact_answer
 from shared.library_keys import is_item_id
 from shared.mcp_global_kit import (
     BOOL_SCHEMA,
@@ -135,7 +135,7 @@ _FEEDBACK_PLACE_CHARS: Final = 200
 # The contact fields of a stored feedback item that a project-pinned token never reads (7.104.00, ``without_contact``):
 # the metadata keys a person's address and name are kept under (the feedback-form submit route's ``submitter_email`` and
 # ``submitter_name``, the email inbox's sender ``email``; an erasure by email matches the two addresses,
-# shared/source_policy.py ``EMAIL_METADATA_FIELDS``), a form response's contact_info answers (``_is_contact_answer``)
+# shared/source_policy.py ``EMAIL_METADATA_FIELDS``), a form response's contact_info answers (``is_contact_answer``)
 # and an email inbox item's top-level ``author``, its sender's name or address (email_intake/compose.py). Nothing
 # else: the rest of an item is what its source's PII policy stored.
 CONTACT_METADATA_KEYS: Final[tuple[str, ...]] = ('email', 'submitter_email', 'submitter_name')
@@ -284,19 +284,13 @@ def _pinned_project_list(payload: object, pin: str) -> object:
     return {**payload, 'projects': projects, 'count': len(projects)}
 
 
-def _is_contact_answer(answer: object) -> bool:
-    """A contact_info answer of ``metadata.form_answers``, ``{name?, email?, phone?, company?}``: no other question
-    type's answer has that shape (a choice is ``{code}`` or ``{codes}`` with ``other``, a matrix ``{rows}``, the rest
-    a text, a number or true)."""
-    return isinstance(answer, Mapping) and bool(answer) and set(answer) <= set(CONTACT_FIELDS)
-
-
 def _metadata_without_contact(metadata: Mapping[str, Any]) -> dict[str, Any]:
-    """``metadata`` without ``CONTACT_METADATA_KEYS`` and without the contact_info answers of its ``form_answers``."""
+    """``metadata`` without ``CONTACT_METADATA_KEYS`` and without the contact_info answers of its ``form_answers``
+    (shared/form_contact_policy.py ``is_contact_answer``)."""
     kept = {key: value for key, value in metadata.items() if key not in CONTACT_METADATA_KEYS}
     answers = kept.get('form_answers')
     if isinstance(answers, Mapping):
-        kept['form_answers'] = {qid: answer for qid, answer in answers.items() if not _is_contact_answer(answer)}
+        kept['form_answers'] = {qid: answer for qid, answer in answers.items() if not is_contact_answer(answer)}
     return kept
 
 

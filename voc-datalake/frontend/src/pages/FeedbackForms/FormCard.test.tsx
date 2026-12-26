@@ -240,6 +240,21 @@ describe('FormCard', () => {
     expect(onDelete).toHaveBeenCalledWith('form_1')
   })
 
+  // 8.00.00 (W7e): the server says what this person may do to the form; every write checks it again.
+  it('offers no Delete, saying why, to someone the server says may not delete the form', async () => {
+    const onDelete = vi.fn()
+    renderCard(record({ can_edit: true, can_delete: false }), { onDelete })
+    const user = userEvent.setup()
+    await user.click(screen.getByRole('button', { name: 'More actions for Website Feedback' }))
+    expect(screen.getByRole('menuitem', { name: /Delete…/ })).toHaveAttribute('aria-disabled', 'true')
+    expect(screen.getByText("Only an admin or the form's creator can delete it.")).toBeInTheDocument()
+  })
+
+  it('holds the switch back from someone the server says may not change the form', () => {
+    renderCard(record({ can_edit: false, can_delete: false }))
+    expect(screen.getByRole('switch', { name: 'Live' })).toBeDisabled()
+  })
+
   it('marks the form a prototype build created as prototype pins', () => {
     renderCard(record({ form_type: 'prototype_pin' }))
     expect(screen.getByText('Prototype pins')).toBeInTheDocument()

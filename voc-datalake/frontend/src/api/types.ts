@@ -763,6 +763,10 @@ export interface FeedbackForm extends FeedbackFormFields {
   template?: { id: string; version: number }
   /** The survey export it was made from (7.67.00, the import wizard): such a form stays off, with no public link. */
   imported?: { from: string; at: string; filename: string }
+  /** Whether the caller may change it, and delete it (8.00.00: the server's rule, which every write checks again):
+   * an admin or its creator, inside a workspace its editors and admins change it. Absent: the server did not say. */
+  can_edit?: boolean
+  can_delete?: boolean
   created_at: string
   updated_at: string
 }

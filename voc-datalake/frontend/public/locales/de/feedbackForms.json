@@ -381,6 +381,7 @@
     "delete": "Löschen…",
     "copyName": "{{name}} (Kopie)",
     "cannotRead": "Dieses Formular konnte nicht gelesen werden.",
+    "adminOrCreatorOnly": "Nur ein Admin oder die Person, die das Formular erstellt hat, kann es löschen.",
     "unnamed": "Unbenanntes Formular",
     "fixFirst_one": "{{count, number}} Problem vor dem Veröffentlichen beheben.",
     "fixFirst_other": "{{count, number}} Probleme vor dem Veröffentlichen beheben.",

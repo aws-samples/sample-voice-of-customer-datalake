@@ -83,7 +83,9 @@ def world() -> Iterator[dict[str, Any]]:
                                  (WS_GONE, EDITOR, 'admin')):
             workspaces.put_item(Item={'pk': f'WS#{ws}', 'sk': f"MEMBER#{member['sub']}", 'role': role})
         for ws, form_id in ((WS_A, FORM_A), (WS_B, FORM_B), (WS_GONE, FORM_GONE)):
-            aggregates.put_item(Item=_form(f'WS#{ws}#FEEDBACK_FORM', form_id, f'Form of {ws[-2:]}'))
+            # A's form is its editor's own (its creator may delete it, 8.00.00: test_feedback_form_access.py).
+            creator = {'created_by': EDITOR['sub']} if ws == WS_A else {}
+            aggregates.put_item(Item={**_form(f'WS#{ws}#FEEDBACK_FORM', form_id, f'Form of {ws[-2:]}'), **creator})
             workspaces.put_item(Item={'pk': f'FORM#{form_id}', 'sk': 'META', 'workspace_id': ws, 'created_at': 'x'})
         aggregates.put_item(Item=_form('FEEDBACK_FORM', LEGACY, 'Deployment form'))
         yield wired

@@ -128,6 +128,10 @@ const FeedbackFormSchema = z.looseObject({
   tags: OptionalTagsSchema,
   created_at: z.string().catch(''),
   updated_at: z.string().catch(''),
+  // (8.00.00) What the caller may do to it, as the server judged it; absent or malformed: not said (the server
+  // checks each write again, so the card only hides what it was told is refused).
+  can_edit: z.boolean().optional().catch(undefined),
+  can_delete: z.boolean().optional().catch(undefined),
 })
 
 /**

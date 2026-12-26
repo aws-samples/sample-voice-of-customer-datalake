@@ -54,8 +54,9 @@ def test_the_minters_source_and_category_access_apply(world, form, lambda_contex
 
 
 @pytest.mark.usefixtures('world')
-def test_a_viewers_token_in_a_workspace_is_refused_as_the_viewer_is(lambda_context):
+def test_a_viewers_token_in_a_workspace_reads_as_the_viewer_does(lambda_context):
+    """8.00.00 (W7e): a viewer reads a workspace's form results; an unknown form is the 404 for a viewer's token and
+    an editor's alike (the role check refuses no read)."""
     status, body = _over_mcp(lambda_context, VIEWER, {'form_id': 'ff_anything'}, ws=WS)
-    assert status == 403, body
-    # (an editor's token passes the role check: the form is simply not in that workspace)
+    assert status == 404, body
     assert _over_mcp(lambda_context, EDITOR, {'form_id': 'ff_anything'}, ws=WS)[0] == 404

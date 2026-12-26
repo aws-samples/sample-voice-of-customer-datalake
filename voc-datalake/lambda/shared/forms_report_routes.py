@@ -7,8 +7,9 @@
 
 Served by the settings API, as the AI drafts are (shared/forms_v2_draft_routes.py, whose workspace resolution, 403
 for a viewer and hourly counter it shares) and for the same reason: the forms Lambda also serves the public widget
-routes, so its role holds no model, worker or jobs access. Gated as Results: the workspace's editors and admins (a
-viewer 403), whoever manages forms deployment-wide; the form must be one the request's scope holds (404 otherwise, so
+routes, so its role holds no model, worker or jobs access. Started by the workspace's editors and admins (a viewer 403,
+though a viewer reads the Results since 8.00.00: this is a model call and a stored report), deployment-wide any
+signed-in user; the form must be one the request's scope holds (404 otherwise, so
 another workspace's form is never reported on); ``MAX_REPORTS_PER_HOUR`` per person per hour. The browser sends the
 answers it already read with the person's own access (``GET /feedback-forms/{id}/responses``), so the settings role
 needs no read of the feedback table.

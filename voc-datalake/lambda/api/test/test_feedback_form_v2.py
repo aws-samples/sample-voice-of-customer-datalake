@@ -177,8 +177,9 @@ class TestSavesAndRevisions:
         assert status == 200, answer
         legacy = answer['form']
         assert (legacy['form_id'], legacy['schema_version'], legacy['migrated_from']) == ('deadbeef', 2, 1)
-        counts = (legacy.pop('response_count'), legacy.pop('can_delete_test_responses'), legacy['has_responses'])
+        counts = (legacy.pop('response_count'), legacy['can_delete_test_responses'], legacy['has_responses'])
         assert counts == (0, True, False)
+        # (the list carries the same form, with the caller's permissions on it: the default caller is an admin)
         listed = _call(lambda_context, 'GET', '/feedback-forms')[1]['forms']
         assert legacy == next(f for f in listed if f['form_id'] == 'deadbeef')
         assert _call(lambda_context, 'PUT', '/feedback-forms/deadbeef', body={'enabled': True})[0] == 200
@@ -1156,11 +1157,11 @@ class TestResultsAndResponses:
         oldest = rows[-1]
         assert (oldest[6], oldest[7]) == ('Brakuje funkcji', "'=SUM(A1)")
 
-    def test_a_workspace_viewer_may_not_read_results(self, lambda_context):
+    def test_a_workspace_viewer_reads_results(self, lambda_context):
+        """8.00.00 (W7e): any member reads a workspace form's results (within their access); writes stay editors'."""
         form = _create(lambda_context, claims=EDITOR, ws=WS)
         url = f"/feedback-forms/{form['form_id']}/results"
-        assert _call(lambda_context, 'GET', url, claims=VIEWER, ws=WS)[0] == 403
-        assert _call(lambda_context, 'GET', url, claims=EDITOR, ws=WS)[0] == 200
+        assert [_call(lambda_context, 'GET', url, claims=who, ws=WS)[0] for who in (VIEWER, EDITOR)] == [200, 200]
 
 
 # ── The beacons ─────────────────────────────────────────────────────────────────────────────────────────────────

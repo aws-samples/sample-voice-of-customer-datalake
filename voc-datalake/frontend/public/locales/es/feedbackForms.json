@@ -381,6 +381,7 @@
     "delete": "Eliminar…",
     "copyName": "{{name}} (copia)",
     "cannotRead": "No se pudo leer este formulario.",
+    "adminOrCreatorOnly": "Solo un administrador o quien creó el formulario puede eliminarlo.",
     "unnamed": "Formulario sin título",
     "fixFirst_one": "Corrige {{count, number}} problema antes de publicar.",
     "fixFirst_other": "Corrige {{count, number}} problemas antes de publicar.",

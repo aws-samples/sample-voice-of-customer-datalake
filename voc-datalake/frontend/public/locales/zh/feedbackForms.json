@@ -381,6 +381,7 @@
     "delete": "删除…",
     "copyName": "{{name}}（副本）",
     "cannotRead": "无法读取此表单。",
+    "adminOrCreatorOnly": "只有管理员或表单创建者可以删除它。",
     "unnamed": "未命名表单",
     "fixFirst_one": "发布前请修复 {{count, number}} 个错误。",
     "fixFirst_other": "发布前请修复 {{count, number}} 个错误。",

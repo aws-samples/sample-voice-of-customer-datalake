@@ -65,6 +65,15 @@ def _route(api_gateway_event, lambda_context, method: str, path: str, **kwargs) 
     return call_route(h.lambda_handler, api_gateway_event, lambda_context, method=method, path=path, **kwargs)
 
 
+#: What the default caller (the event fixture's: one of the deployment's admins) may do to any form (8.00.00).
+ADMIN_PERMISSIONS = {'can_edit': True, 'can_delete': True, 'can_delete_test_responses': True}
+
+
+def _listed(item: dict) -> dict:
+    """``item`` as the list answers it to the default caller: the form and that caller's permissions on it."""
+    return {**h.item_to_form(item), **ADMIN_PERMISSIONS}
+
+
 def _submit(api_gateway_event, lambda_context, body: object, form_id: str = FORM_ID) -> tuple[dict, dict]:
     return _route(api_gateway_event, lambda_context, 'POST', f'/feedback-forms/{form_id}/submit',
                   path_params={'form_id': form_id}, body=body)
@@ -513,7 +522,7 @@ class TestListingForms:
         response, payload = self._list(api_gateway_event, lambda_context)
         assert response['statusCode'] == 200
         assert payload == {'success': True,
-                           'forms': [h.item_to_form(self.FORMS[i]) for i in (2, 0, 1)]}
+                           'forms': [_listed(self.FORMS[i]) for i in (2, 0, 1)]}
         # Strongly consistent: a form deleted a moment ago must not come back in the list.
         # One partition query through shared/scoped_query.py: boto3's `Key('pk').eq('FEEDBACK_FORM')`.
         # Only the FORM# rows: revision snapshots and test responses (FORMREV#, FORMTEST#) sort after them.
@@ -537,7 +546,7 @@ class TestListingForms:
         table.query.return_value = {'Items': [{'form_id': 'a', 'brand_name': 'Acme'}]}
         feedback.query.side_effect = [{'Items': [{'source_channel': 'form_a', 'rating': 4}]}]
         _, payload = self._list(api_gateway_event, lambda_context, {'include': 'stats'})
-        assert payload == {'success': True, 'forms': [h.item_to_form({'form_id': 'a', 'brand_name': 'Acme'})],
+        assert payload == {'success': True, 'forms': [_listed({'form_id': 'a', 'brand_name': 'Acme'})],
                            'stats': {'a': {'total_submissions': 1, 'avg_rating': 4.0, 'rating_count': 1,
                                            'headline': {'question_id': 'q_rating', 'type': 'rating', 'value': 4.0,
                                                         'count': 1, 'scale_max': 5}}}}
@@ -548,7 +557,7 @@ class TestListingForms:
         feedback.query.side_effect = RuntimeError('slow')
         response, payload = self._list(api_gateway_event, lambda_context, {'include': 'stats'})
         assert response['statusCode'] == 200
-        assert payload == {'success': True, 'forms': [h.item_to_form({'form_id': 'a'})],
+        assert payload == {'success': True, 'forms': [_listed({'form_id': 'a'})],
                            'stats_error': 'Failed to fetch form stats'}
         metrics.add_metric.assert_called_once_with(name='FeedbackFormStatsReadFailed', unit='Count', value=1)
         logger.exception.assert_called_once_with('Error fetching stats for the form list: slow')
@@ -661,13 +670,13 @@ class TestTheCrudRoutesNameEveryOutcome:
         _, payload = _route(api_gateway_event, lambda_context, 'POST', '/feedback-forms', body={'name': 'N'})
         logger.info.assert_called_once_with(f"Created feedback form: {payload['form']['form_id']}")
         assert table.put_item.call_count == 1
-        assert payload == {'success': True, 'form': h.item_to_form(table.put_item.call_args.kwargs['Item'])}
+        assert payload == {'success': True, 'form': _listed(table.put_item.call_args.kwargs['Item'])}
 
     def test_a_stored_form_is_listed_whole(self, table, api_gateway_event, lambda_context):
         table.query.return_value = {'Items': [dict(V2_ITEM)]}
         response, payload = _route(api_gateway_event, lambda_context, 'GET', '/feedback-forms')
         assert response['statusCode'] == 200
-        assert payload == {'success': True, 'forms': [h.item_to_form(V2_ITEM)]}
+        assert payload == {'success': True, 'forms': [_listed(V2_ITEM)]}
 
     @pytest.mark.parametrize(('method', 'path', 'body', 'call', 'message', 'log'), [
         ('POST', '/feedback-forms', {'name': 'N'}, 'put_item', 'Failed to create form', 'Error creating form: boom'),
@@ -728,7 +737,7 @@ class TestAnUpdateSetsOnlyWhatWasSent:
                                       {'enabled': False, 'name': 'N', 'brand_name': 'ignored', 'revision': 99})
         after = datetime.now(UTC)
         assert response['statusCode'] == 200
-        assert payload == {'success': True, 'form': h.item_to_form({'form_id': FORM_ID, 'name': 'N'})}
+        assert payload == {'success': True, 'form': _listed({'form_id': FORM_ID, 'name': 'N'})}
         kwargs = table.update_item.call_args.kwargs
         names, values = kwargs['ExpressionAttributeNames'], kwargs['ExpressionAttributeValues']
         sets = {names[f'#f{i}']: values[f':f{i}'] for i in range(len(values) - 2)}
@@ -767,7 +776,7 @@ class TestAnUpdateSetsOnlyWhatWasSent:
         table.update_item.return_value = {}
         feedback.query.return_value = {'Items': []}
         _, payload = self._put(api_gateway_event, lambda_context, {'title': 'T'})
-        assert payload == {'success': True, 'form': EMPTY_FORM}
+        assert payload == {'success': True, 'form': {**EMPTY_FORM, **ADMIN_PERMISSIONS}}
         # (7.63.00) A definition change the lock has nothing to refuse reads no response, marked or not.
         feedback.query.assert_not_called()
 

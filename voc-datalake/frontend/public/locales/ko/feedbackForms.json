@@ -381,6 +381,7 @@
     "delete": "삭제…",
     "copyName": "{{name}} (사본)",
     "cannotRead": "이 양식을 읽을 수 없습니다.",
+    "adminOrCreatorOnly": "관리자 또는 양식을 만든 사람만 삭제할 수 있습니다.",
     "unnamed": "제목 없는 양식",
     "fixFirst_one": "게시하기 전에 문제 {{count, number}}개를 해결하세요.",
     "fixFirst_other": "게시하기 전에 문제 {{count, number}}개를 해결하세요.",
