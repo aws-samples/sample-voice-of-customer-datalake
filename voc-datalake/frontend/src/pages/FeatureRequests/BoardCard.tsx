@@ -9,7 +9,7 @@
 import { ArrowRight, Copy, Pencil } from 'lucide-react'
 import { useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link } from 'react-router-dom'
 import { featureRequestKeys } from '../../api/featureRequestsApi'
 import { formatCount } from '../../utils/numberFormat'
 import BoardLifecycleButtons from './BoardLifecycleButtons'
@@ -34,14 +34,14 @@ function AdminActions({ board, onCopy }: Readonly<{ board: FeatureBoard; onCopy:
   const { t } = useTranslation('featureRequests')
   const { api, session } = useBoardHost()
   const boardsAdminPath = useBoardsAdminPath()
-  const navigate = useNavigate()
   const queryClient = useQueryClient()
   const refresh = async () => {
     await queryClient.invalidateQueries({ queryKey: featureRequestKeys.root(session) })
   }
   const lead: RowMenuEntry[] = [
     ...(board.share_url === '' ? [] : [{ kind: 'action' as const, id: 'copy', label: t('detail.copyLink'), icon: Copy, onSelect: () => onCopy(board.share_url) }]),
-    { kind: 'action', id: 'edit', label: t('boards.edit'), icon: Pencil, onSelect: () => { void navigate(boardsAdminPath(board.board_id)) } },
+    // A link to the editor, so it opens in a new tab like any link.
+    { kind: 'link', id: 'edit', label: t('boards.edit'), icon: Pencil, to: boardsAdminPath(board.board_id) },
   ]
   return (
     <BoardLifecycleButtons board={board} api={api} onSaved={refresh} onDeleted={refresh}

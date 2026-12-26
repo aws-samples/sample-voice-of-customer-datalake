@@ -207,6 +207,8 @@ describe('Scrapers', () => {
       expect(screen.queryByRole('button', { name: /refresh/i })).not.toBeInTheDocument()
       await userEvent.click(screen.getByRole('button', { name: 'More actions' }))
       expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toStrictEqual(['Import a file', 'Refresh'])
+      // Import a file goes to the import wizard: a link, so it opens in a new tab like any link.
+      expect(screen.getByRole('menuitem', { name: 'Import a file' })).toHaveAttribute('href', '/scrapers/import')
     })
 
     it('renders Refresh as a button beside New source for a person who may not import', () => {

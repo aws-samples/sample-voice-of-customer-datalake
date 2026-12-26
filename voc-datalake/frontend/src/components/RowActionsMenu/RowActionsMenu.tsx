@@ -15,27 +15,48 @@
  * (`reason`), never a hover hint (the design system's Tooltips content rule). Choosing an item closes the menu, focus
  * back on the button, then runs it.
  *
+ * An item that goes to another page (`kind: 'link'`) is a real link, a router `Link` with the `menuitem` role, so a
+ * middle click, Ctrl/Cmd+click or the browser's menu opens it in a new tab, as a link outside the menu does; it takes
+ * the focus and the arrows like the other items, and following it closes the menu.
+ *
  * @module components/RowActionsMenu
  */
 import { useId } from 'react'
 import { createPortal } from 'react-dom'
 import clsx from 'clsx'
 import { MoreHorizontal } from 'lucide-react'
+import { Link } from 'react-router-dom'
 import { menuButtonParts, useMenuButton } from '../ProfileMenu/useMenuButton'
 import { usePortalMenu } from '../../hooks/usePortalMenu'
 import { Tooltip } from '../Tooltip/Tooltip'
 import { tidyEntries } from './rowMenuEntries'
 import type { KeyboardEvent, ReactNode } from 'react'
-import type { RowMenuAction, RowMenuEntry } from './rowMenuEntries'
+import type { LucideIcon } from 'lucide-react'
+import type { RowMenuAction, RowMenuEntry, RowMenuLink } from './rowMenuEntries'
+
+const ITEM_CLASS = 'menu-item flex w-full items-start gap-2 text-left'
+
+function ItemIcon({ icon: Icon }: Readonly<{ icon: LucideIcon | undefined }>) {
+  return Icon === undefined ? null : <Icon size={14} className="mt-0.5 shrink-0" aria-hidden="true" />
+}
+
+/** A link item: the router's own link, so the browser opens it in a new tab too; following it closes the menu. */
+function MenuLink({ entry, onFollow }: Readonly<{ entry: RowMenuLink; onFollow: () => void }>) {
+  return (
+    <Link to={entry.to} role="menuitem" className={ITEM_CLASS} onClick={onFollow}>
+      <ItemIcon icon={entry.icon} />
+      <span className="min-w-0">{entry.label}</span>
+    </Link>
+  )
+}
 
 function MenuItem({ entry, choose }: Readonly<{ entry: RowMenuAction; choose: (entry: RowMenuAction) => void }>) {
-  const Icon = entry.icon
   const blocked = entry.reason !== undefined
   return (
     <button type="button" role="menuitem" aria-disabled={blocked || undefined}
-      className={clsx('menu-item flex w-full items-start gap-2 text-left', entry.danger === true && 'text-danger', blocked && 'opacity-60')}
+      className={clsx(ITEM_CLASS, entry.danger === true && 'text-danger', blocked && 'opacity-60')}
       onClick={() => { if (!blocked) choose(entry) }}>
-      {Icon === undefined ? null : <Icon size={14} className="mt-0.5 shrink-0" aria-hidden="true" />}
+      <ItemIcon icon={entry.icon} />
       <span className="min-w-0">
         <span className="block">{entry.label}</span>
         {blocked && <span className="block text-[12px] text-muted">{entry.reason}</span>}
@@ -80,9 +101,11 @@ export function RowActionsMenu({ label, entries, className, face }: Readonly<{
         : <button {...trigger} className={className}>{face}</button>}
       {open && createPortal(
         <div {...list} onKeyDown={onKeyDown} className="menu fixed z-[75] w-max min-w-44 max-w-[min(18rem,calc(100vw-1rem))]">
-          {shown.map((entry) => (entry.kind === 'separator'
-            ? <div key={entry.id} role="separator" className="menu-separator" />
-            : <MenuItem key={entry.id} entry={entry} choose={choose} />))}
+          {shown.map((entry) => {
+            if (entry.kind === 'separator') return <div key={entry.id} role="separator" className="menu-separator" />
+            if (entry.kind === 'link') return <MenuLink key={entry.id} entry={entry} onFollow={() => close(true)} />
+            return <MenuItem key={entry.id} entry={entry} choose={choose} />
+          })}
         </div>,
         document.body,
       )}

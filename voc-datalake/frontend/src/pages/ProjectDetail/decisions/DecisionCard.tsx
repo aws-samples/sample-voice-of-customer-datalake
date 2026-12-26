@@ -8,7 +8,7 @@
 import { Activity, FilePlus2, FileText, Loader2, Newspaper, Pencil, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link } from 'react-router-dom'
 import ReviewLink from '../../../components/ReviewLink/ReviewLink'
 import ReleaseWatchSection from '../../../components/ReleaseWatch/ReleaseWatchSection'
 import type { Decision } from '../../../api/decisionSchema'
@@ -78,7 +78,6 @@ function DecisionActions({ decision, revisit, isPursuing, onEdit, onPursue, onDe
   Pick<DecisionCardProps, 'decision' | 'isPursuing' | 'onEdit' | 'onPursue' | 'onDelete'> & { revisit: string }
 >) {
   const { t } = useTranslation('decisions')
-  const navigate = useNavigate()
   const pursue = decision.verdict === 'pursue'
   return (
     <>
@@ -87,7 +86,7 @@ function DecisionActions({ decision, revisit, isPursuing, onEdit, onPursue, onDe
         : <button type="button" className="btn btn-secondary btn-sm" onClick={onEdit}><Pencil size={14} aria-hidden />{t('actions.edit')}</button>}
       <RowActionsMenu label={t('common:actions.moreFor', { name: decision.title })} className="p-1.5" entries={[
         ...(pursue ? [{ kind: 'action' as const, id: 'edit', label: t('actions.edit'), icon: Pencil, onSelect: onEdit }] : []),
-        { kind: 'action', id: 'revisit', label: t('actions.revisit'), icon: FilePlus2, onSelect: () => { void navigate(revisit) } },
+        { kind: 'link', id: 'revisit', label: t('actions.revisit'), icon: FilePlus2, to: revisit },
         { kind: 'separator', id: 'delete-group' },
         { kind: 'action', id: 'delete', label: t('actions.delete'), icon: Trash2, onSelect: onDelete, danger: true },
       ]} />

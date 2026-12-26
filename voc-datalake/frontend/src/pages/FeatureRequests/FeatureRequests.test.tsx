@@ -70,11 +70,16 @@ async function openAdminMenu(id: string, name: string): Promise<string[]> {
   return screen.getAllByRole('menuitem').map((item) => item.textContent ?? '')
 }
 
-/** Edit, from the admin's ⋯ menu on Customer service issues: where it lands. */
-async function editServiceBoard(): Promise<string | null> {
+/**
+ * Edit, from the admin's ⋯ menu on Customer service issues: the link it is (so it opens in a new tab too) and where a
+ * click lands.
+ */
+async function editServiceBoard(): Promise<[string | null, string | null]> {
   await openAdminMenu('brd_service', 'Customer service issues')
-  await userEvent.click(screen.getByRole('menuitem', { name: 'Edit' }))
-  return screen.getByTestId('search').textContent
+  const edit = screen.getByRole('menuitem', { name: 'Edit' })
+  const href = edit.getAttribute('href')
+  await userEvent.click(edit)
+  return [href, screen.getByTestId('search').textContent]
 }
 
 /** An admin's board list with no boards yet: it links to where boards are made, `name` to `href`. */
@@ -140,7 +145,7 @@ describe('admin-only controls', () => {
   it('give an admin Edit (the board editor) and the gear to Boards', async () => {
     renderPage(ADMIN)
     expect(screen.getByRole('link', { name: 'Configure boards' })).toHaveAttribute('href', '/admin/access/boards')
-    expect(await editServiceBoard()).toBe('/admin/access/boards/brd_service')
+    expect(await editServiceBoard()).toStrictEqual(['/admin/access/boards/brd_service', '/admin/access/boards/brd_service'])
   })
 
   /** The page as the board admin: Edit on Customer service issues and the boards' gear are offered. */
@@ -169,7 +174,7 @@ describe('admin-only controls', () => {
     try {
       renderPage(ADMIN)
       expect(screen.getByRole('link', { name: 'Configure boards' })).toHaveAttribute('href', '/workspace-settings/boards')
-      expect(await editServiceBoard()).toBe('/workspace-settings/boards/brd_service')
+      expect(await editServiceBoard()).toStrictEqual(['/workspace-settings/boards/brd_service', '/workspace-settings/boards/brd_service'])
     } finally {
       setCurrentWorkspace(null)
     }

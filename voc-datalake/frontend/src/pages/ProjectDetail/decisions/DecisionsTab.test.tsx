@@ -73,6 +73,15 @@ describe('DecisionsTab', () => {
     expect(api.updateDecision.mock.calls[0]?.[3]).toBe(2)
   })
 
+  it('offers Revisit as a link to a new decision prefilled from this one, so it opens in a new tab too', async () => {
+    const { user } = renderTab()
+    await user.click(screen.getByRole('button', { name: 'More actions for Offline mode' }))
+    const revisit = screen.getByRole('menuitem', { name: 'Revisit' })
+    const target = new URL(revisit.getAttribute('href') ?? '', 'https://voc.example.com')
+    expect([revisit.tagName, target.pathname, target.searchParams.get('newDecision'), target.searchParams.get('title'),
+      target.searchParams.get('feedback')]).toStrictEqual(['A', '/projects/p1/decisions', '1', 'Offline mode', 'fb_1'])
+  })
+
   it('"Draft PR/FAQ" asks first, then seeds the PR/FAQ chain and hands the job to the jobs panel', async () => {
     const { user, onJobStarted } = renderTab()
     await user.click(screen.getByRole('button', { name: 'Draft PR/FAQ' }))

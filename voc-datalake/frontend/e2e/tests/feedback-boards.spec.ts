@@ -61,9 +61,12 @@ test.describe('feedback boards', () => {
     await assertStep(page, 'admin', 'fb-03-admin-links', async () => {
       await visit(page, '/feature-requests')
       await expect(page.getByRole('link', { name: 'Configure boards' })).toHaveAttribute('href', appPath(BOARDS_ADMIN))
-      // Edit is in the card's ⋯ menu, beside Open (two buttons a row, design system rule 10).
+      // Edit is in the card's ⋯ menu, beside Open (two buttons a row, design system rule 10), and a link there, so it
+      // opens in a new tab like any link.
       await salesCard(page).getByRole('button', { name: `More actions for ${SALES.name}`, exact: true }).click()
-      await page.getByRole('menuitem', { name: 'Edit', exact: true }).click()
+      const edit = page.getByRole('menuitem', { name: 'Edit', exact: true })
+      await expect(edit).toHaveAttribute('href', appPath(`${BOARDS_ADMIN}/${SALES.id}`))
+      await edit.click()
       await expect.poll(() => new URL(page.url()).pathname).toBe(appPath(`${BOARDS_ADMIN}/${SALES.id}`))
       await page.goBack()
       await expect(salesCard(page)).toBeVisible()
