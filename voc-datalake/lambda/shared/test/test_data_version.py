@@ -37,7 +37,7 @@ class TestBumps:
         assert bump_data_version(aggregates)
         assert bump_data_version(aggregates)
         assert bump_config_version(aggregates)
-        assert bump_radar_version(radar)
+        assert bump_radar_version(radar, None)
         assert aggregates.get_item(Key=DATA_VERSION_KEY)['Item']['v'] == 2
         assert aggregates.get_item(Key=CONFIG_VERSION_KEY)['Item']['v'] == 1
         assert radar.get_item(Key=RADAR_VERSION_KEY)['Item']['v'] == 1
@@ -63,7 +63,7 @@ class TestBatchBump:
         for _ in range(25):
             batch.mark()
         assert batch.flush('table') is True
-        bump.assert_called_once_with('table')
+        bump.assert_called_once_with('table', None)
 
     def test_nothing_marked_bumps_nothing(self):
         bump = MagicMock(return_value=True)
@@ -93,7 +93,7 @@ class TestBatchBump:
 class TestReadVersions:
     def test_unset_rows_read_as_zero(self, tables):
         aggregates, _ = tables
-        read = read_versions(aggregates)
+        read = read_versions(aggregates, scope=None)
         assert read.versions == Versions(0, 0, None)
         assert read.earliest_date is None
 
@@ -103,20 +103,20 @@ class TestReadVersions:
         bump_config_version(aggregates)
         bump_config_version(aggregates)
         aggregates.put_item(Item={**EARLIEST_DATE_KEY, 'date': '2025-01-15'})
-        read = read_versions(aggregates)
+        read = read_versions(aggregates, scope=None)
         assert read.versions == Versions(1, 2, None)
         assert read.earliest_date == '2025-01-15'
 
     def test_the_radar_counter_comes_from_the_radar_table_in_the_same_call(self, tables):
         aggregates, radar = tables
-        bump_radar_version(radar)
-        assert read_versions(aggregates, radar).versions == Versions(0, 0, 1)
+        bump_radar_version(radar, None)
+        assert read_versions(aggregates, radar, scope=None).versions == Versions(0, 0, 1)
 
     def test_the_read_is_a_single_strongly_consistent_batch_get(self):
         table = MagicMock()
         table.name = 'aggregates'
         table.meta.client.batch_get_item.return_value = {'Responses': {'aggregates': []}}
-        read_versions(table)
+        read_versions(table, scope=None)
         request = table.meta.client.batch_get_item.call_args.kwargs['RequestItems']['aggregates']
         assert request['ConsistentRead'] is True
         assert request['Keys'] == [DATA_VERSION_KEY, CONFIG_VERSION_KEY, EARLIEST_DATE_KEY]
@@ -128,7 +128,7 @@ class TestReadVersions:
         table.meta.client.batch_get_item.return_value = {
             'Responses': {'aggregates': []}, 'UnprocessedKeys': {'aggregates': {'Keys': [DATA_VERSION_KEY]}}}
         table.get_item.return_value = {'Item': {'date': '2025-02-01'}}
-        read = read_versions(table)
+        read = read_versions(table, scope=None)
         assert read.versions is None
         assert read.earliest_date == '2025-02-01'
 
@@ -137,7 +137,7 @@ class TestReadVersions:
         table.name = 'aggregates'
         table.meta.client.batch_get_item.side_effect = ClientError({'Error': {'Code': 'Throttling'}}, 'BatchGetItem')
         table.get_item.return_value = {}
-        read = read_versions(table)
+        read = read_versions(table, scope=None)
         assert read.versions is None
         assert read.earliest_date is None
 
@@ -149,7 +149,7 @@ class TestReadVersions:
         table.meta.client.batch_get_item.return_value = {'Responses': {'aggregates': [row]}}
         table.get_item.return_value = {}
         expected_ok = isinstance(bad, Decimal)
-        assert (read_versions(table).versions is not None) is expected_ok
+        assert (read_versions(table, scope=None).versions is not None) is expected_ok
 
     def test_no_table_reads_nothing(self):
-        assert read_versions(None) == data_version.VersionRead(None, None)
+        assert read_versions(None, scope=None) == data_version.VersionRead(None, None)

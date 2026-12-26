@@ -74,7 +74,7 @@ def automation(automation_id: str) -> Mapping[str, Any]:
     raise LookupError(f'no automation {automation_id} in the orchestration bundle')
 
 
-def default_workflow_copy(table: Any, name: str, caller: Caller, *, workspace: WorkspaceScope | None = None) -> str:
+def default_workflow_copy(table: Any, name: str, caller: Caller, *, workspace: WorkspaceScope | None) -> str:
     """A fresh, editable copy of the built-in template for a new agent (in ``workspace``'s library, the
     deployment's without one); its workflow id: ``POST /agents``' copy, and the default agent's (8.00.00, in a
     workspace too). It
@@ -251,8 +251,8 @@ def _release(place: _Place) -> None:
         logger.exception('Default agent seeding could not release its marker')
 
 
-def _ensure(table: Any, caller: Caller, categories_config: Callable[[], list[dict]], seed: Seed,
-            workspace: WorkspaceScope | None = None) -> str | None:
+def _ensure(table: Any, caller: Caller, categories_config: Callable[[], list[dict]], seed: Seed, *,
+            workspace: WorkspaceScope | None) -> str | None:
     """Seed ``seed`` once per scope (the deployment's, or ``workspace``'s: 8.00.00); the new agent's id, or None. Never
     raises. A read makes this write (an admin's GET /agents), so under M3's freeze, which holds the deployment's rows,
     nothing is seeded and nothing is memoised: the listing answers as before, and a listing after the freeze seeds
@@ -286,18 +286,18 @@ def _ensure(table: Any, caller: Caller, categories_config: Callable[[], list[dic
 
 
 def ensure_default_agent(table: Any, caller: Caller, categories_config: Callable[[], list[dict]], *,
-                         workspace: WorkspaceScope | None = None) -> str | None:
+                         workspace: WorkspaceScope | None) -> str | None:
     """Seed "Autonomous Product" once per deployment, and (8.00.00) once per workspace in ``workspace``'s own keys
     (its marker ``marker_key``, its agent and workflow copy the workspace's, never another's); the new agent's id, or
     None. Never raises.
 
     ``categories_config`` is read only when the agent is actually created.
     """
-    return _ensure(table, caller, categories_config, DEFAULT_SEED, workspace)
+    return _ensure(table, caller, categories_config, DEFAULT_SEED, workspace=workspace)
 
 
 def ensure_engineering_agents(table: Any, caller: Caller, categories_config: Callable[[], list[dict]]) -> list[str]:
     """Seed "Issue triage", "Bug fixer" and "Feature builder" once per deployment each (the caller runs it only with
     the engineering module on); the new agents' ids. Never raises."""
     return [agent_id for seed in ENGINEERING_SEEDS
-            if (agent_id := _ensure(table, caller, categories_config, seed)) is not None]
+            if (agent_id := _ensure(table, caller, categories_config, seed, workspace=None)) is not None]

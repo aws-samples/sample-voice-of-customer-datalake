@@ -132,7 +132,7 @@ def read_setup(table: Any, *, workspace: WorkspaceScope | None = None) -> dict[s
 
 
 def save_setup(table: Any, *, revision: int, steps: Mapping[str, str], intro: str | None, by: str,
-               at: datetime, workspace: WorkspaceScope | None = None) -> dict[str, Any]:
+               at: datetime, workspace: WorkspaceScope | None) -> dict[str, Any]:
     """Apply a change made from ``revision`` with its history row, in one transaction; the state as saved. Raises
     ConflictError when the stored revision is no longer ``revision``. ``workspace``: its own row."""
     current = read_setup(table, workspace=workspace)

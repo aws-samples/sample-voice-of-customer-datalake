@@ -160,7 +160,7 @@ feedback_table = dynamodb.Table(FEEDBACK_TABLE) if FEEDBACK_TABLE else None
 
 
 
-def _preset_routing(routing: Mapping[str, Any], scope: WorkspaceScope | None = None) -> tuple[str, str]:
+def _preset_routing(routing: Mapping[str, Any], scope: WorkspaceScope | None) -> tuple[str, str]:
     """A category routing (the form's own ``category`` / ``subcategory``, or the answered option's) as category
     NAMES (a pre-5.25 form may hold config ids), against the categories of the form's workspace (``scope``; the
     deployment's for a deployment form).
@@ -1019,7 +1019,7 @@ def _partition_rows(table: Any, scope: WorkspaceScope | None, source_pk: str, qu
     return ws_table(scope, table).iter_query('pk', source_pk, **query_kwargs)
 
 
-def _stats_for_forms(items: list[dict], scope: WorkspaceScope | None = None) -> dict[str, dict]:
+def _stats_for_forms(items: list[dict], scope: WorkspaceScope | None) -> dict[str, dict]:
     """`get_form_stats` for every form in `items`, reading each partition ONCE.
 
     The Feedback Forms page used to ask `/feedback-forms/{id}/stats` once per

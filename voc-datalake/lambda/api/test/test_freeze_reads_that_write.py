@@ -120,7 +120,9 @@ def _claimed(ensure: Any, monkeypatch: pytest.MonkeyPatch) -> tuple[bool, Any]:
 def test_the_default_agents_are_seeded_only_without_the_freeze_and_never_memoised_under_it(freeze, frozen, claimed,
                                                                                            monkeypatch):
     freeze(frozen)
-    called, answer = _claimed(agent_seed.ensure_default_agent, monkeypatch)
+    called, answer = _claimed(
+        lambda table, caller, categories: agent_seed.ensure_default_agent(table, caller, categories, workspace=None),
+        monkeypatch)
     assert answer is None
     assert called is claimed
     assert agent_seed._settled == set()   # neither path settled it: a listing after the freeze seeds

@@ -125,8 +125,9 @@ filled up during is saved past it, not lost). What an extract costs is bounded b
 and by the read and extract counters below, never by how many sources there are:
 
 - **files**: PDF, Word (`.docx`) and PowerPoint (`.pptx`) up to 25 MB, Markdown and text up to 10 MB, and PNG, JPEG,
-  GIF and WebP images up to 3.75 MB (downscaled in the browser first), by drop, pick or paste. Inside a workspace an
-  image is kept under the workspace's own prefix and described with its model picks (8.00.00). A PDF, DOCX or PPTX
+  GIF and WebP images up to 3.75 MB (downscaled in the browser first), by drop, pick or paste. Inside a workspace a
+  file is kept under the workspace's own prefix, and an image or a scanned PDF is read with the workspace's model picks
+  (8.00.00). A PDF, DOCX or PPTX
   declares its SHA-256 at `POST …/product-docs/upload-url` (required: 400 `sha256_required` without it), which is
   signed into the presigned PUT as its checksum (`x-amz-checksum-sha256`), so S3 refuses any other body, and its
   reading checks it again (a record that declares none is not read: it fails as not the file announced);
@@ -641,7 +642,7 @@ New projects are **private** by default and owned by their creator. Only callers
 |--------|------|-------|---------|
 | PUT | `/projects/{id}/visibility` | manage | Set `public` or `private` |
 | GET | `/projects/{id}/members` | view | Visibility, owner, members, and the caller's access (emails for managers only) |
-| GET | `/projects/{id}/members/candidates?q=` | manage | Prefix search of enabled Cognito users (username or email, at least 3 characters, max 20; in a workspace, its current members only) |
+| GET | `/projects/{id}/members/candidates?q=` | manage | Prefix search of enabled Cognito users (username or email, at least 3 characters, max 20; in a workspace, its current members only): `{users, more}`, the directory read 60 users a page and at most 3 pages a prefix, `more` when more people match than are listed (8.00.00) |
 | POST | `/projects/{id}/members` | manage | Invite a user as `editor` or `viewer` (max 100 members) |
 | PUT | `/projects/{id}/members/{sub}` | manage | Change a member's role |
 | DELETE | `/projects/{id}/members/{sub}` | manage, or self | Remove a member, or leave |

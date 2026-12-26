@@ -142,12 +142,12 @@ def _edit(event: Mapping[str, Any], reason: str) -> ManualEdit:
 
 
 def _update_kwargs(
-    item: Mapping[str, Any], category: str, subcategory: str | None, override: dict, edit: ManualEdit,
-    scope: WorkspaceScope | None = None,
+    item: Mapping[str, Any], category: str, subcategory: str | None, override: dict, edit: ManualEdit, *,
+    workspace: WorkspaceScope | None,
 ) -> dict:
     """The conditional ``update_item`` that moves ``item`` to ``category`` (``shared.feedback_category``; its
-    ``gsi2pk`` in ``scope``'s partitions)."""
-    change = category_change(item, category, subcategory, override, scope)
+    ``gsi2pk`` in ``workspace``'s partitions)."""
+    change = category_change(item, category, subcategory, override, workspace=workspace)
     sets, names, values = assignment_clauses(manual_edit_fields(edit, override['at']), 'edit')
     return {
         'Key': {'pk': item['pk'], 'sk': item['sk']},
@@ -180,9 +180,10 @@ def set_feedback_category(feedback_id: str):
 
     override = override_record(item, caller)
     edit = _edit(event, REASON_CATEGORY_EDIT)
-    kwargs = _update_kwargs(item, category, subcategory, override, edit, workspace)
+    kwargs = _update_kwargs(item, category, subcategory, override, edit, workspace=workspace)
     updated = apply_conditional_update(ScopedUpdates(workspace, feedback_table), kwargs)
-    keep_before_edit(item, edit, kwargs, workspace)  # once the edit landed: a refused one leaves no version
+    # once the edit landed: a refused one leaves no version
+    keep_before_edit(item, edit, kwargs, workspace=workspace)
     # Read-your-write: cached reads move on now, not when the stream reaches the aggregator.
     bump_data_version(aggregates_table, workspace)
 
@@ -231,7 +232,8 @@ def set_feedback_dimensions(feedback_id: str):
     edit = _edit(event, REASON_DIMENSIONS_EDIT)
     kwargs = _dimensions_update_kwargs(item, dimensions, sources, new_tags, edit)
     updated = apply_conditional_update(ScopedUpdates(workspace, feedback_table), kwargs)
-    keep_before_edit(item, edit, kwargs, workspace)  # once the edit landed: a refused one leaves no version
+    # once the edit landed: a refused one leaves no version
+    keep_before_edit(item, edit, kwargs, workspace=workspace)
     bump_data_version(aggregates_table, workspace)
     return {
         'success': True,

@@ -623,7 +623,7 @@ def _requested_category(item: dict, data: dict) -> tuple[str, str | None] | None
     return None if (category, subcategory) == current else (category, subcategory)
 
 
-def _category_change(item: dict, data: dict, scope: WorkspaceScope | None = None) -> CategoryChange | None:
+def _category_change(item: dict, data: dict, scope: WorkspaceScope | None) -> CategoryChange | None:
     """The validated, audited category move `data` asks for (see `shared.feedback_category`): against *scope*'s
     categories, its `gsi2pk` in *scope*'s partitions."""
     requested = _requested_category(item, data)
@@ -635,7 +635,7 @@ def _category_change(item: dict, data: dict, scope: WorkspaceScope | None = None
         raise ConfigurationError('Aggregates table not configured')
     validate_target(categories_config(aggregates_table, workspace=scope), category, subcategory)
     caller = caller_from_event(app.current_event.raw_event)
-    return category_change(item, category, subcategory, override_record(item, caller), scope)
+    return category_change(item, category, subcategory, override_record(item, caller), workspace=scope)
 
 
 def _unchanged_since_read(item: dict) -> ConditionBase:
@@ -751,7 +751,7 @@ def save_feedback():
         raise
     # The review as it was before the edit (TENETS.md D1), kept once the edit landed, so a refused
     # edit leaves no version; never fails the edit (a workspace's under its own silver tier).
-    keep_before_edit(item, edit, kwargs, scope=scope)
+    keep_before_edit(item, edit, kwargs, workspace=scope)
     # Read-your-write: cached reads move on now, not when the stream reaches the aggregator (the workspace's own).
     bump_data_version(get_aggregates_table(), scope)
     return {'success': True, 'message': 'Feedback updated'}

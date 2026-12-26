@@ -428,7 +428,7 @@ def _skip_reason(agent: Mapping[str, Any], now: datetime) -> str | None:
     return None
 
 
-def _heal_lock(table: Any, agent: Mapping[str, Any], now: datetime, workspace: WorkspaceScope | None = None) -> bool:
+def _heal_lock(table: Any, agent: Mapping[str, Any], now: datetime, *, workspace: WorkspaceScope | None) -> bool:
     """True when the agent is (still) busy with a live run (both read and healed in the agent's scope)."""
     run_id = agent.get('active_run_id')
     if not isinstance(run_id, str):
@@ -518,7 +518,7 @@ def process_agent(table: Any, agent: Mapping[str, Any], ctx: Context) -> str:
     elsewhere = _engineering_elsewhere(table, agent, workspace)
     if elsewhere is not None:
         return elsewhere
-    if _heal_lock(table, agent, ctx.now, workspace):
+    if _heal_lock(table, agent, ctx.now, workspace=workspace):
         return 'active_run'
     skipped = _recorded_skip(table, agent, ctx)
     if skipped:
@@ -597,7 +597,7 @@ def _heal_disabled(table: Any, agent: Mapping[str, Any], now: datetime, workspac
             and store.is_agent_id(agent.get('agent_id'))):
         return
     try:
-        _heal_lock(table, agent, now, workspace)
+        _heal_lock(table, agent, now, workspace=workspace)
     except (ApiError, ClientError, BotoCoreError):
         logger.exception('Engineering agent run lock not healed', extra={'agent_id': agent.get('agent_id')})
 

@@ -118,13 +118,13 @@ def bump_config_version(aggregates_table: Any, scope: WorkspaceScope | None = No
     return _bump(aggregates_table, config_version_key(scope), 'config', scope)
 
 
-def radar_version_key(scope: WorkspaceScope | None = None) -> dict[str, str]:
+def radar_version_key(scope: WorkspaceScope | None) -> dict[str, str]:
     """The Radar counter's row: the deployment's (``RADAR_VERSION_KEY``) or the workspace's
     (``WS#{ws}#SETTINGS#radar`` / ``version``)."""
     return dict(RADAR_VERSION_KEY) if scope is None else radar_settings_key('version', workspace=scope)
 
 
-def bump_radar_version(radar_table: Any, scope: WorkspaceScope | None = None) -> bool:
+def bump_radar_version(radar_table: Any, scope: WorkspaceScope | None) -> bool:
     """Radar data (reviews, releases, the brand list, the scan settings or outcome) changed: the deployment's, or
     with ``scope`` the workspace's own counter."""
     return _bump(radar_table, radar_version_key(scope), 'radar', scope)
@@ -158,7 +158,7 @@ class BatchBump:
         with self._lock:
             marked, self._marked = self._marked, False
             scopes, self._scopes = self._scopes, set()
-        results = [self._bump(table)] if marked else []
+        results = [self._bump(table, None)] if marked else []
         results += [self._bump(table, scope) for scope in sorted(scopes, key=lambda scope: scope.ws)]
         return bool(results) and all(results)
 
@@ -267,7 +267,7 @@ def _parse(response: object, aggregates_table: Any, radar_table: Any,
     return VersionRead(Versions(data, config, radar), earliest)
 
 
-def read_versions(aggregates_table: Any, radar_table: Any = None, scope: WorkspaceScope | None = None) -> VersionRead:
+def read_versions(aggregates_table: Any, radar_table: Any = None, *, scope: WorkspaceScope | None) -> VersionRead:
     """data_version + config_version + the earliest-date watermark (+ the Radar counter) in one call.
 
     With ``scope`` the counters and the watermark are the workspace's own, so a cached answer of the deployment or

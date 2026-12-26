@@ -844,7 +844,7 @@ def get_resolved_problems():
     except Exception as e:
         logger.exception("Failed to get resolved problems")
         raise ServiceError(FAILED_RESOLVED_READ) from e
-    return {'resolved': _resolved_in_scope(resolved, optional_scope(context))}
+    return {'resolved': _resolved_in_scope(resolved, workspace=optional_scope(context))}
 
 
 def _resolved_key(context: WorkspaceContext | None) -> dict[str, str]:
@@ -854,7 +854,7 @@ def _resolved_key(context: WorkspaceContext | None) -> dict[str, str]:
     return settings_key(context.ws, RESOLVED_PROBLEMS_KIND)
 
 
-def _resolved_in_scope(resolved: dict, workspace: WorkspaceScope | None = None) -> dict:
+def _resolved_in_scope(resolved: dict, *, workspace: WorkspaceScope | None) -> dict:
     """Only the problems whose category the caller may see: a key is ``category:subcategory:problem``,
     so a hidden category's key would name it (owner rule 2026-10-21). Judged against the categories of the
     request's workspace (``workspace``; the deployment's without one), whose problems these are."""

@@ -60,7 +60,7 @@ def read_hard_cap(table: Any, *, workspace: WorkspaceScope | None = None) -> Har
 
 
 def save_hard_cap(table: Any, *, on: bool, by: str, at: datetime,
-                  workspace: WorkspaceScope | None = None) -> HardCap:
+                  workspace: WorkspaceScope | None) -> HardCap:
     """Save the hard cap's state, with its history row, in one transaction; the hard cap as saved. ``workspace``: the
     workspace's own row, with its registry row in the same transaction (shared/engineering_workspace.py)."""
     when, name = _when_and_who(at, by)
@@ -77,7 +77,7 @@ def _when_and_who(at: datetime, by: str) -> tuple[str, str]:
 
 
 def _save_with_history(table: Any, key: dict[str, str], update: dict[str, Any], change: dict[str, Any], when: str,
-                       name: str, *, workspace: WorkspaceScope | None = None) -> None:
+                       name: str, *, workspace: WorkspaceScope | None) -> None:
     """One settings row's update and its create-only history row (``LOG#<at>#<n>`` in the same partition: ``change``,
     who and when; D1, D4) in one transaction, so the setting and its history never drift; in a workspace through its
     view, with the partition's registry row."""
@@ -124,7 +124,7 @@ def read_role_models(table: Any, *, workspace: WorkspaceScope | None = None) -> 
 
 
 def save_role_model(table: Any, *, role: str, choice: str, by: str, at: datetime,
-                    workspace: WorkspaceScope | None = None) -> RoleModel:
+                    workspace: WorkspaceScope | None) -> RoleModel:
     """Save ``role``'s model choice ('' clears it: the role's default again), checked by the caller, with its history
     row, in one transaction; the choice as saved. ``workspace``: the workspace's own row, with its registry row in the
     same transaction (8.00.00), None the deployment's."""

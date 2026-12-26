@@ -77,12 +77,12 @@ def test_a_change_made_from_an_older_revision_is_refused(lambda_context: Any, en
 def test_a_write_racing_another_is_a_conflict_not_an_overwrite(env: AgentsEnv) -> None:
     """Two administrators read revision 0 and save at once: the transaction's condition refuses the second."""
     at = datetime(2026, 11, 16, 12, tzinfo=UTC)
-    setup.save_setup(env.agents, revision=0, steps={'triage': 'done'}, intro=None, by='alice', at=at)
+    setup.save_setup(env.agents, revision=0, steps={'triage': 'done'}, intro=None, by='alice', at=at, workspace=None)
     reads = MagicMock(wraps=env.agents)
     reads.get_item.return_value = {}   # (the second still sees the row it read before the first saved)
     reads.name, reads.meta = env.agents.name, env.agents.meta
     with pytest.raises(setup.ConflictError):
-        setup.save_setup(reads, revision=0, steps={'triage': 'skipped'}, intro=None, by='bob', at=at)
+        setup.save_setup(reads, revision=0, steps={'triage': 'skipped'}, intro=None, by='bob', at=at, workspace=None)
     assert setup.read_setup(env.agents)['steps']['triage'] == 'done'
 
 

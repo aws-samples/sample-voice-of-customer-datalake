@@ -113,8 +113,8 @@ def _org_is_fresh(row: Mapping[str, Any] | None, marker: str, now: datetime) -> 
     return generated is not None and (row.get('feedback_marker') == marker or now - generated < ORG_MAX_AGE)
 
 
-def org_layer(tables: Tables, scope: CategoryScope, now: datetime, marker: str,
-              workspace: WorkspaceScope | None = None) -> OrgLayer:
+def org_layer(tables: Tables, scope: CategoryScope, now: datetime, marker: str, *,
+              workspace: WorkspaceScope | None) -> OrgLayer:
     """The scope group's org cards: the stored layer when fresh, else built now (one model call), in ``workspace``
     (its own reviews, counters, Radar and company memory; the deployment's when None)."""
     day = now.astimezone(UTC).strftime('%Y-%m-%d')
@@ -144,7 +144,7 @@ def org_layer(tables: Tables, scope: CategoryScope, now: datetime, marker: str,
     return org
 
 
-def my_project_names(projects_table: Any, sub: str, workspace: WorkspaceScope | None = None) -> list[str]:
+def my_project_names(projects_table: Any, sub: str, *, workspace: WorkspaceScope | None) -> list[str]:
     """Names of the projects of ``workspace`` (the deployment's when None) the reader owns or is a member of (newest
     first, bounded)."""
     if projects_table is None:
@@ -180,7 +180,7 @@ def _write_for_reader(tables: Tables, reader: Reader, scope: CategoryScope, card
                                 workspace=workspace)
     return write_personal(PersonalInput(
         cards=cards, grounding_text=grounding.text, instructions=instructions, language=str(settings['language']),
-        projects=my_project_names(tables.projects, reader.sub, workspace), day=day,
+        projects=my_project_names(tables.projects, reader.sub, workspace=workspace), day=day,
     ))
 
 
@@ -272,7 +272,7 @@ def build_for_user(tables: Tables, request: BuildRequest, now: datetime) -> dict
     scope = scope_for_caller(Caller(subject=reader.sub, is_admin=reader.is_admin, username=reader.username),
                              tables.aggregates, workspace=workspace)
     marker = store.feedback_marker(tables.aggregates, now, workspace=workspace)
-    org = org_layer(tables, scope, now, marker, workspace)
+    org = org_layer(tables, scope, now, marker, workspace=workspace)
     words = _write_for_reader(tables, reader, scope,
                               org.cards + _personal_cards(tables, reader, scope, now, workspace),
                               settings, day, workspace)

@@ -190,7 +190,7 @@ class FeedParseError(ValueError):
 
 def plugin(name: str) -> ModuleType:
     """One of the plugin's flat modules (plugins/web_reviews/ingestor, on sys.path above)."""
-    return importlib.import_module(name)
+    return importlib.import_module(name)  # imports no store: the web_reviews plugin's flat ingestor modules only
 
 
 # ── the fixture ─────────────────────────────────────────────────────────────────────────────────────────────────

@@ -43,16 +43,20 @@ extractor; since 7.104.00 the Product tab's stores too (its sources, its context
 sources' reading), and since 7.106.00 the product documents' routes (api/product_context.py). Since 7.219.00 (S1c-a,
 a prerequisite of the migration into default) the participants' stores and the Documents Library's keys too.
 
-Not seen (docs/multi-workspace.md, 3h's guard line): a method called on an instance (``store.method(…)``: the
-method's own signature is still held to the first rule); ``import shared`` followed by attribute access
-(``shared.project_keys.project_pk``); a guarded name re-exported by a module outside ``GUARDED``; a store reached
-through ``getattr`` or ``importlib``; a name rebound to a guarded function by assignment (or a module alias bound
-to two guarded modules in turn: the last binding wins); a dataclass's ``workspace`` field (its ``__init__`` is
-generated, so there is none to read: the memory family's carriers, ``memory_store.Candidate`` and the extractor's
-``ExtractionSource``, hold the rule in the field itself, required and keyword-only since S1c-b);
-a scope parameter named otherwise (only ``workspace`` is held to the rules: ``scope=None`` is not
-seen); and a wrapper outside ``GUARDED`` that takes ``workspace`` with a default and passes it on (its
-callers may leave it out).
+Since 8.00.00 the shapes the call rule alone could not see are seen too, each by its own test: a guarded class's
+method called on an instance (``labels.label(…)``, by the method's name wherever the class is bound); a guarded name
+re-exported by a module outside ``GUARDED`` (followed through every re-exporter, ``reexports``), and
+``import shared`` with ``shared.project_keys.project_pk``; ``getattr`` on a guarded module or store and an
+``importlib`` import of one are refused, and a module named at run time is refused unless it starts with a package no
+store is in (``f'agents.nodes.{x}'`` only when no store sits there) or its line says why it is no store
+(``# imports no store: <why>``); a guarded module handed on as a value (``m = project_keys``) and an alias an import
+binds to two guarded modules; a scope held on an object (``store.workspace``, ``self.scope``) holds a scope for the
+literal-None rule; a guarded store's scope under another name with a default (``scope=None``); and a function anywhere
+whose scope parameter has a default and reaches a guarded store, directly or through other functions
+(``defaulting_wrappers``). Still not seen: a dataclass's ``workspace`` field (its ``__init__`` is generated, so there
+is none to read: the memory family's carriers, ``memory_store.Candidate`` and the extractor's ``ExtractionSource``,
+hold the rule in the field itself, required and keyword-only since S1c-b). In the bundle scripts (``BY_NAME``) a lazy
+helper hands its modules on by design: there every call and every value is matched by the store's name.
 """
 from __future__ import annotations
 
@@ -61,6 +65,7 @@ import functools
 import re
 from collections.abc import Iterator
 from dataclasses import dataclass
+from dataclasses import field as dataclass_field
 from pathlib import Path
 from typing import Final
 
@@ -530,6 +535,30 @@ class Bindings:
     modules: dict[str, str]
     #: Imports of a guarded module the resolver cannot follow (relative, or ``*``): ``(line, module)``.
     unresolvable: list[tuple[int, str]]
+    #: Modules outside ``GUARDED`` that re-export guarded names, by the local name bound to them.
+    reexporters: dict[str, dict[str, Guarded]] = dataclass_field(default_factory=dict)
+    #: Top-level packages bound by ``import shared`` (so ``shared.project_keys.project_pk`` is seen).
+    roots: set[str] = dataclass_field(default_factory=set)
+    #: A local name an import binds to a guarded module or name after binding it to another: ``(line, name)``.
+    rebound: list[tuple[int, str]] = dataclass_field(default_factory=list)
+    #: The local names an import bound (a guarded module's own names are bound without one).
+    imported: set[str] = dataclass_field(default_factory=set)
+    #: Every name imported from a guarded module, by local name → ``module.name`` (its classes among them).
+    from_guarded: dict[str, str] = dataclass_field(default_factory=dict)
+    #: The guarded module this file is (its own classes' methods are called on ``self``), or None.
+    own: str | None = None
+
+    def bind_function(self, local: str, target: Guarded, line: int) -> None:
+        if local in self.imported and (self.functions.get(local) != target or local in self.modules):
+            self.rebound.append((line, local))
+        self.functions[local] = target
+        self.imported.add(local)
+
+    def bind_module(self, local: str, module: str, line: int) -> None:
+        if local in self.imported and (self.modules.get(local) != module or local in self.functions):
+            self.rebound.append((line, local))
+        self.modules[local] = module
+        self.imported.add(local)
 
 
 def _relative_module(node: ast.ImportFrom, path: Path) -> str | None:
@@ -541,34 +570,109 @@ def _relative_module(node: ast.ImportFrom, path: Path) -> str | None:
     return '.'.join((*base, *(node.module.split('.') if node.module else ())))
 
 
+def _module_file(dotted: str, importer: Path) -> Path | None:
+    """The production file an import of ``dotted`` from ``importer`` reaches: beside the importer (an API module or a
+    script's sibling by its bare name), else under lambda/; None for anything else (a library)."""
+    for base in (importer.parent, LAMBDA):
+        found = base.joinpath(*dotted.split('.')).with_suffix('.py')
+        if found.is_file():
+            return found
+    return None
+
+
+def _module_level(tree: ast.Module) -> Iterator[ast.stmt]:
+    """The module's statements outside any function or class (inside ``if`` / ``try`` blocks too): what it exports."""
+    pending = list(tree.body)
+    while pending:
+        node = pending.pop(0)
+        if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef | ast.ClassDef):
+            continue
+        yield node
+        pending.extend(child for child in ast.iter_child_nodes(node) if isinstance(child, ast.stmt))
+
+
+@functools.cache
+def reexports() -> dict[Path, dict[str, Guarded]]:
+    """Per production file outside ``GUARDED``, the guarded names it imports at module level (and so re-exports),
+    followed through other re-exporters until nothing changes: a call through it is the guarded store's."""
+    table = _guarded_table()
+    guarded_files = {_module_path(dotted): dotted for dotted in GUARDED}
+    imports: dict[Path, list[tuple[Path, str, str]]] = {}
+    for path in production_files():
+        if path in guarded_files:
+            continue
+        for node in _module_level(ast.parse(path.read_text(encoding='utf-8'))):
+            if isinstance(node, ast.ImportFrom) and node.module and node.level == 0:
+                source = _module_file(node.module, path)
+                if source is not None:
+                    imports.setdefault(path, []).extend((source, alias.name, alias.asname or alias.name)
+                                                         for alias in node.names)
+    found: dict[Path, dict[str, Guarded]] = {}
+    changed = True
+    while changed:
+        changed = False
+        for path, names in imports.items():
+            for source, name, local in names:
+                dotted = guarded_files.get(source)
+                target = (Guarded(dotted, name) if dotted is not None and name in table[dotted]
+                          else found.get(source, {}).get(name))
+                if target is not None and found.setdefault(path, {}).get(local) != target:
+                    found[path][local] = target
+                    changed = True
+    return found
+
+
 def _bindings(tree: ast.Module, path: Path, table: dict[str, frozenset[str]]) -> Bindings:
-    functions: dict[str, Guarded] = {}
-    modules: dict[str, str] = {}
-    unresolvable: list[tuple[int, str]] = []
+    bindings = Bindings({}, {}, [])
     own = '.'.join(path.relative_to(LAMBDA).with_suffix('').parts) if path.is_relative_to(LAMBDA) else None
     if own in table:
-        functions.update({name: Guarded(own, name) for name in table[own]})
+        bindings.own = own
+        bindings.functions.update({name: Guarded(own, name) for name in table[own]})
+    reexported = reexports()
     for node in ast.walk(tree):
         if isinstance(node, ast.Import):
             for alias in node.names:
                 module = _resolve_module(alias.name, path)
-                if module is not None:
-                    modules[alias.asname or alias.name] = module
+                source = _module_file(alias.name, path)
+                if module is not None and alias.asname is None and '.' in alias.name:
+                    bindings.roots.add(alias.name.split('.')[0])
+                    bindings.modules[alias.name] = module
+                elif module is not None:
+                    bindings.bind_module(alias.asname or alias.name, module, node.lineno)
+                elif source in reexported:
+                    bindings.reexporters[alias.asname or alias.name] = reexported[source]
+                elif alias.asname is None and alias.name in {dotted.split('.')[0] for dotted in GUARDED}:
+                    bindings.roots.add(alias.name)
         elif isinstance(node, ast.ImportFrom) and node.level > 0:
             relative = _relative_module(node, path)
             names = {relative, *(f'{relative}.{alias.name}' for alias in node.names)} if relative else set()
-            unresolvable.extend((node.lineno, name) for name in sorted(names & set(GUARDED)))
+            bindings.unresolvable.extend((node.lineno, name) for name in sorted(names & set(GUARDED)))
         elif isinstance(node, ast.ImportFrom) and node.module:
-            base = _resolve_module(node.module, path)
-            for alias in node.names:
-                local = alias.asname or alias.name
-                if base is not None and alias.name == '*':
-                    unresolvable.append((node.lineno, base))
-                elif base is not None and alias.name in table[base]:
-                    functions[local] = Guarded(base, alias.name)
-                elif (submodule := _resolve_module(f'{node.module}.{alias.name}', path)) is not None:
-                    modules[local] = submodule
-    return Bindings(functions, modules, unresolvable)
+            _bind_from(bindings, node, path, table, reexported)
+    return bindings
+
+
+def _bind_from(bindings: Bindings, node: ast.ImportFrom, path: Path, table: dict[str, frozenset[str]],
+               reexported: dict[Path, dict[str, Guarded]]) -> None:
+    """One ``from X import …``: a guarded name, a guarded submodule, a name a re-exporter holds, or a re-exporter."""
+    assert node.module is not None
+    base = _resolve_module(node.module, path)
+    source = _module_file(node.module, path)
+    for alias in node.names:
+        local = alias.asname or alias.name
+        if base is not None and alias.name == '*':
+            bindings.unresolvable.append((node.lineno, base))
+        elif base is not None and alias.name in table[base]:
+            bindings.bind_function(local, Guarded(base, alias.name), node.lineno)
+            bindings.from_guarded[local] = f'{base}.{alias.name}'
+        elif (submodule := _resolve_module(f'{node.module}.{alias.name}', path)) is not None:
+            bindings.bind_module(local, submodule, node.lineno)
+        elif base is not None:
+            bindings.from_guarded[local] = f'{base}.{alias.name}'  # (a class whose methods take the scope)
+        elif source in reexported and alias.name in reexported[source]:
+            bindings.bind_function(local, reexported[source][alias.name], node.lineno)
+        elif (inner := _module_file(f'{node.module}.{alias.name}', path)) in reexported:
+            bindings.reexporters[local] = reexported[inner]
 
 
 def _dotted(node: ast.AST) -> str | None:
@@ -591,15 +695,26 @@ class Finding:
         return f'{self.path}:{self.line}: {self.target} {self.problem}'
 
 
+def _receiver_module(receiver: str, bindings: Bindings) -> str | None:
+    """The guarded module an attribute's receiver names: a bound alias, or a dotted path under ``import shared``."""
+    module = bindings.modules.get(receiver)
+    if module is None and receiver in GUARDED and receiver.split('.', maxsplit=1)[0] in bindings.roots:
+        return receiver
+    return module
+
+
 def _target(node: ast.AST, bindings: Bindings, table: dict[str, frozenset[str]], by_name: frozenset[str],
             name_match: bool) -> Guarded | None:
     if isinstance(node, ast.Name) and isinstance(node.ctx, ast.Load):
         return bindings.functions.get(node.id)
     if isinstance(node, ast.Attribute) and isinstance(node.ctx, ast.Load):
         receiver = _dotted(node.value)
-        module = bindings.modules.get(receiver) if receiver else None
+        module = _receiver_module(receiver, bindings) if receiver else None
         if module is not None:
             return Guarded(module, node.attr) if node.attr in table[module] else None
+        reexporter = bindings.reexporters.get(receiver) if receiver else None
+        if reexporter is not None:
+            return reexporter.get(node.attr)
         if name_match and node.attr in by_name:
             return Guarded('?', node.attr)
     return None
@@ -643,6 +758,10 @@ def _held_scopes(tree: ast.Module) -> dict[int, frozenset[str]]:
                 bound |= {inner.id for inner in ast.walk(node) if isinstance(inner, ast.Name)
                           and isinstance(inner.ctx, ast.Store)}
             names = outer | (bound & SCOPE_NAMES)
+            if any(isinstance(inner, ast.Attribute) and inner.attr in SCOPE_NAMES and isinstance(inner.ctx, ast.Load)
+                   for inner in ast.walk(node)):
+                # A scope held on an object (``store.workspace``, ``self.scope``) is held too.
+                names = names | {'workspace'}
         held[id(node)] = names
         for child in ast.iter_child_nodes(node):
             visit(child, names)
@@ -674,6 +793,293 @@ def _is_literal_none(node: ast.Call) -> bool:
                for keyword in node.keywords)
 
 
+# ── The shapes the call rule alone could not see (8.00.00) ─────────────────────────────────────────────────────────
+
+@functools.cache
+def guarded_methods() -> dict[str, frozenset[str]]:
+    """Per guarded class (``module.Class``), its methods whose ``workspace`` is a keyword: a call on an instance
+    (``labels.label(…)``) is checked by the method's name in every module that binds the class."""
+    found: dict[str, set[str]] = {}
+    for dotted in GUARDED:
+        for name, state in guarded_names(dotted).items():
+            cls, _, member = name.partition('.')
+            if member and state == KEYWORD:
+                found.setdefault(f'{dotted}.{cls}', set()).add(member)
+    return {cls: frozenset(members) for cls, members in found.items()}
+
+
+def _instance_methods(bindings: Bindings) -> dict[str, str]:
+    """The guarded methods a module may call on an instance (its classes bound by import, or its own): name → class."""
+    bound = set(bindings.from_guarded.values())
+    owners = {f'{module}.' for module in bindings.modules.values()} | (
+        {f'{bindings.own}.'} if bindings.own is not None else set())
+    return {member: cls for cls, members in guarded_methods().items()
+            if cls in bound or any(cls.startswith(owner) for owner in owners)
+            for member in members}
+
+
+def _instance_target(node: ast.AST, bindings: Bindings, methods: dict[str, str]) -> Guarded | None:
+    """A call of a guarded class's method on an instance (any receiver that is no module), by the method's name."""
+    if not (isinstance(node, ast.Attribute) and node.attr in methods):
+        return None
+    receiver = _dotted(node.value)
+    if receiver is not None and (_receiver_module(receiver, bindings) or receiver in bindings.reexporters):
+        return None
+    return Guarded(methods[node.attr], node.attr)
+
+
+#: The calls that reach a module or an attribute by a name computed at run time.
+DYNAMIC_IMPORTS: Final = frozenset({'importlib.import_module', 'import_module', '__import__'})
+#: The reason a computed import names no store: ``# imports no store: <why>`` on one of its lines.
+NO_STORE_MARKER: Final = re.compile(r'#\s*imports no store:\s*\S')
+REACHED_BY_GETATTR: Final = 'is reached through getattr: call it by name, passing workspace='
+IMPORTED_DYNAMICALLY: Final = 'is imported through importlib: import it by name'
+COMPUTED_IMPORT: Final = ('imports a module named at run time: name it, or say on the line why it is no store '
+                          '(`# imports no store: <why>`)')
+MODULE_AS_VALUE: Final = 'is handed on as a value: call its stores through it by name, passing workspace='
+REBOUND: Final = 'is bound again: a name of a guarded store or module keeps one binding'
+SCOPE_NAMED_OTHERWISE: Final = ('takes its scope under another name with a default: name it workspace (`*, workspace`, '
+                                 'no default)')
+DEFAULTING_WRAPPER: Final = ('defaults its workspace and passes it on to a guarded store: make it a required keyword '
+                             '(`*, workspace`, no default)')
+
+
+def _string_constants(tree: ast.Module) -> dict[str, str]:
+    """The module-level names bound once to a string literal (``BROWSER_MODULE = 'design_capture.browser'``)."""
+    found: dict[str, str] = {}
+    for node in _module_level(tree):
+        value = node.value if isinstance(node, ast.Assign | ast.AnnAssign) else None
+        targets = node.targets if isinstance(node, ast.Assign) else [node.target] if isinstance(node, ast.AnnAssign) else []
+        if isinstance(value, ast.Constant) and isinstance(value.value, str):
+            found.update({target.id: value.value for target in targets if isinstance(target, ast.Name)})
+    return found
+
+
+def _names_a_guarded_module(dotted: str, path: Path) -> bool:
+    source = _module_file(dotted, path)
+    return _resolve_module(dotted, path) is not None or (source is not None and source in reexports())
+
+
+def _dynamic_findings(node: ast.Call, path: Path, rel: str, lines: list[str], bindings: Bindings,
+                      constants: dict[str, str]) -> list[Finding]:
+    """A ``getattr`` on a guarded module or store, an ``importlib`` import of one, or of a module named at run time
+    without the reason it is no store."""
+    called = _dotted(node.func)
+    first = node.args[0] if node.args else None
+    if called == 'getattr' and first is not None:
+        receiver = _dotted(first)
+        reached = receiver is not None and (_receiver_module(receiver, bindings) or receiver in bindings.reexporters
+                                            or receiver in bindings.functions)
+        return [Finding(rel, node.lineno, receiver or '?', REACHED_BY_GETATTR)] if reached else []
+    if called not in DYNAMIC_IMPORTS or first is None:
+        return []
+    named = first.value if isinstance(first, ast.Constant) and isinstance(first.value, str) else (
+        constants.get(first.id) if isinstance(first, ast.Name) else None)
+    if named is not None:
+        return [Finding(rel, node.lineno, named, IMPORTED_DYNAMICALLY)] if _names_a_guarded_module(named, path) else []
+    prefix = _static_prefix(first)
+    if '.' in prefix and not any(dotted.startswith(prefix) for dotted in _store_modules()):
+        return []  # (a package of no store: ``f'agents.nodes.{node_type}'``)
+    # (the reason on the call's lines or the line just above it)
+    marked = any(NO_STORE_MARKER.search(line) for line in lines[max(node.lineno - 2, 0):node.end_lineno])
+    return [] if marked else [Finding(rel, node.lineno, ast.unparse(first), COMPUTED_IMPORT)]
+
+
+def _static_prefix(node: ast.expr) -> str:
+    """The literal start of an f-string (``f'agents.nodes.{x}'`` → ``agents.nodes.``); '' for anything else."""
+    if isinstance(node, ast.JoinedStr) and node.values and isinstance(node.values[0], ast.Constant):
+        return str(node.values[0].value)
+    return ''
+
+
+@functools.cache
+def _store_modules() -> frozenset[str]:
+    """Every module a dynamic import could reach a store through: the guarded ones and the re-exporters (dotted from
+    lambda/)."""
+    return frozenset(GUARDED) | frozenset('.'.join(path.relative_to(LAMBDA).with_suffix('').parts)
+                                          for path in reexports() if path.is_relative_to(LAMBDA))
+
+
+def _parents(tree: ast.Module) -> dict[int, ast.AST]:
+    return {id(child): node for node in ast.walk(tree) for child in ast.iter_child_nodes(node)}
+
+
+def _locals(tree: ast.Module) -> dict[int, frozenset[str]]:
+    """For every node inside a function (or lambda), the names that function or one around it binds (its parameters
+    and the names it assigns): a load of one of them is that local, not a module-level import of the same name."""
+    found: dict[int, frozenset[str]] = {}
+
+    def visit(node: ast.AST, outer: frozenset[str]) -> None:
+        names = outer
+        if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef | ast.Lambda):
+            args = node.args
+            names = outer | {arg.arg for arg in (*args.posonlyargs, *args.args, *args.kwonlyargs)} | {
+                inner.id for inner in ast.walk(node) if isinstance(inner, ast.Name) and isinstance(inner.ctx, ast.Store)}
+        found[id(node)] = names
+        for child in ast.iter_child_nodes(node):
+            visit(child, names)
+
+    visit(tree, frozenset())
+    return found
+
+
+def _rebinding_findings(tree: ast.Module, rel: str, bindings: Bindings) -> list[Finding]:
+    """A guarded module used as a value (``m = project_keys``, ``f(project_keys)``: what holds it then reaches its
+    stores unseen), and a local name an import binds to a guarded module or name after binding it to another (the
+    resolver would read every call through the last one). A function's own name of the same spelling (a parameter, a
+    local) is that local. In the bundle scripts (``BY_NAME``) a lazy helper hands its modules on by design: there every
+    call is matched by the store's name, whatever holds the module."""
+    findings = [Finding(rel, line, name, REBOUND) for line, name in bindings.rebound]
+    if rel.startswith(BY_NAME):
+        return findings
+    parents = _parents(tree)
+    shadowed = _locals(tree)
+    for node in ast.walk(tree):
+        if not (isinstance(node, ast.Name) and isinstance(node.ctx, ast.Load)
+                and (node.id in bindings.modules or node.id in bindings.reexporters)
+                and node.id not in shadowed.get(id(node), frozenset())):
+            continue
+        parent = parents.get(id(node))
+        is_receiver = isinstance(parent, ast.Attribute) and parent.value is node
+        is_getattr = isinstance(parent, ast.Call) and _dotted(parent.func) == 'getattr'
+        if not (is_receiver or is_getattr):
+            findings.append(Finding(rel, node.lineno, node.id, MODULE_AS_VALUE))
+    return findings
+
+
+def _passes_on(call: ast.Call, name: str) -> bool:
+    """Whether ``call``'s ``workspace=`` is computed from the local ``name``."""
+    return any(keyword.arg == 'workspace' and any(isinstance(inner, ast.Name) and inner.id == name
+                                                  for inner in ast.walk(keyword.value)) for keyword in call.keywords)
+
+
+def _holds_scope(arg: ast.arg, *, typed_only: bool = False) -> bool:
+    """Whether a parameter holds a workspace's scope: typed as a ``WorkspaceScope`` (optional or not), or, unless
+    ``typed_only``, named ``workspace``, ``scope`` or ``ws`` with no type (a ``scope: CategoryScope`` is no
+    workspace's)."""
+    if arg.annotation is not None:
+        return SCOPE_ANNOTATION.fullmatch(ast.unparse(arg.annotation).strip('\'"')) is not None
+    return not typed_only and arg.arg in SCOPE_NAMES
+
+
+def _defaulted_scopes(node: ast.FunctionDef | ast.AsyncFunctionDef, *, typed_only: bool = False) -> set[str]:
+    """The function's parameters that hold a scope (``_holds_scope``) and have a default."""
+    args = node.args
+    positional = [*args.posonlyargs, *args.args]
+    defaulted = positional[len(positional) - len(args.defaults):] + [
+        arg for arg, default in zip(args.kwonlyargs, args.kw_defaults, strict=True) if default is not None]
+    return {arg.arg for arg in defaulted if _holds_scope(arg, typed_only=typed_only)}
+
+
+@dataclass(frozen=True)
+class Flow:
+    """What one function does with the scope it takes (a parameter named ``workspace``, ``scope`` or ``ws``, or typed
+    as a ``WorkspaceScope``): whether it hands one to a guarded call's ``workspace=``, and the production functions it
+    hands one to (``(file, name)``, resolved by the module's imports), so a wrapper of a wrapper is seen too."""
+
+    rel: str
+    name: str
+    line: int
+    defaulted: frozenset[str]
+    #: The scope parameters handed to a guarded call's ``workspace=``.
+    to_guarded: frozenset[str]
+    #: ``(file, function, parameter)``: a scope parameter handed to that production function.
+    to_functions: frozenset[tuple[Path, str, str]]
+
+
+def _scope_names(node: ast.FunctionDef | ast.AsyncFunctionDef) -> set[str]:
+    args = node.args
+    return {arg.arg for arg in (*args.posonlyargs, *args.args, *args.kwonlyargs) if _holds_scope(arg)}
+
+
+def _local_functions(tree: ast.Module, path: Path) -> tuple[dict[str, tuple[Path, str]], dict[str, Path]]:
+    """The module's own top-level functions and the production functions it imports by name (local name → where),
+    and the production modules it binds (local name → file)."""
+    functions = {node.name: (path, node.name) for node in tree.body
+                 if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef)}
+    modules: dict[str, Path] = {}
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            for alias in node.names:
+                if (found := _module_file(alias.name, path)) is not None:
+                    modules[alias.asname or alias.name] = found
+        elif isinstance(node, ast.ImportFrom) and node.module and node.level == 0:
+            source = _module_file(node.module, path)
+            for alias in node.names:
+                inner = _module_file(f'{node.module}.{alias.name}', path)
+                if inner is not None:
+                    modules[alias.asname or alias.name] = inner
+                elif source is not None:
+                    functions[alias.asname or alias.name] = (source, alias.name)
+    return functions, modules
+
+
+def _carried(call: ast.Call, names: set[str]) -> set[str]:
+    """The local ``names`` one of ``call``'s arguments is computed from."""
+    values = [*call.args, *(keyword.value for keyword in call.keywords)]
+    return {inner.id for value in values for inner in ast.walk(value)
+            if isinstance(inner, ast.Name) and inner.id in names}
+
+
+def flows_of(path: Path, source: str, table: dict[str, frozenset[str]]) -> list[Flow]:
+    """The scope flows of every function of one file (outside ``GUARDED``: there the first rule holds already)."""
+    if _is_guarded_file(path):
+        return []
+    tree = ast.parse(source)
+    bindings = _bindings(tree, path, table)
+    methods = _instance_methods(bindings)
+    functions, modules = _local_functions(tree, path)
+    rel = path.relative_to(REPO).as_posix()
+    by_name = by_name_names(table) if rel.startswith(BY_NAME) else frozenset()
+    flows = []
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef) or not (names := _scope_names(node)):
+            continue
+        to_guarded: set[str] = set()
+        to_functions: set[tuple[Path, str, str]] = set()
+        for call in ast.walk(node):
+            if not isinstance(call, ast.Call):
+                continue
+            guarded = (_target(call.func, bindings, table, by_name, bool(by_name))
+                       or _instance_target(call.func, bindings, methods))
+            if guarded is not None:
+                to_guarded |= {name for name in names if _passes_on(call, name)}
+            elif (target := _function_target(call.func, functions, modules)) is not None:
+                to_functions |= {(*target, name) for name in _carried(call, names)}
+        flows.append(Flow(rel, node.name, node.lineno, frozenset(_defaulted_scopes(node)), frozenset(to_guarded),
+                          frozenset(to_functions)))
+    return flows
+
+
+def _function_target(func: ast.expr, functions: dict[str, tuple[Path, str]],
+                     modules: dict[str, Path]) -> tuple[Path, str] | None:
+    if isinstance(func, ast.Name):
+        return functions.get(func.id)
+    if isinstance(func, ast.Attribute) and isinstance(func.value, ast.Name) and func.value.id in modules:
+        return modules[func.value.id], func.attr
+    return None
+
+
+def defaulting_wrappers(flows: list[Flow]) -> list[Finding]:
+    """The functions whose scope parameter has a default and which hand it on to a guarded store, directly or
+    through other functions (followed to a fixpoint): their callers may leave the scope out."""
+    by_key = {(REPO / flow.rel, flow.name): flow for flow in flows}
+    forwarding = {key for key, flow in by_key.items() if flow.to_guarded}
+    changed = True
+    while changed:
+        before = len(forwarding)
+        forwarding |= {key for key, flow in by_key.items()
+                       if any((file, function) in forwarding for file, function, _ in flow.to_functions)}
+        changed = len(forwarding) != before
+
+    def handed_on(flow: Flow) -> set[str]:
+        return set(flow.to_guarded) | {name for file, function, name in flow.to_functions
+                                       if (file, function) in forwarding}
+
+    return sorted((Finding(flow.rel, flow.line, flow.name, DEFAULTING_WRAPPER) for flow in by_key.values()
+                   if flow.defaulted & handed_on(flow)), key=str)
+
+
 def scan(path: Path, table: dict[str, frozenset[str]], source: str | None = None) -> Scanned:
     """The calls of ``path`` (or of ``source``, read as if it were ``path``) that leave a guarded function's
     ``workspace`` out or drop a scope they hold, how many guarded calls it makes and how many name the deployment by
@@ -688,12 +1094,20 @@ def scan(path: Path, table: dict[str, frozenset[str]], source: str | None = None
     held = _held_scopes(tree)
     findings = [Finding(rel, line, module, 'is imported relatively or with *: import it by name')
                 for line, module in bindings.unresolvable]
+    methods = _instance_methods(bindings)
+    constants = _string_constants(tree)
+
+    def guarded_target(node: ast.Call) -> Guarded | None:
+        return (_target(node.func, bindings, table, by_name, name_match)
+                or _instance_target(node.func, bindings, methods))
+
     calls = literal_none = 0
     called: set[int] = set()
     for node in ast.walk(tree):
         if not isinstance(node, ast.Call):
             continue
-        target = _target(node.func, bindings, table, by_name, name_match)
+        findings.extend(_dynamic_findings(node, path, rel, lines, bindings, constants))
+        target = guarded_target(node)
         if target is None:
             continue
         called.add(id(node.func))
@@ -716,11 +1130,37 @@ def scan(path: Path, table: dict[str, frozenset[str]], source: str | None = None
     for node in ast.walk(tree):
         if id(node) in skipped or not isinstance(node, ast.Name | ast.Attribute):
             continue
-        target = _target(node, bindings, table, by_name, name_match=False)
+        # (in the bundle scripts a store's name alone marks it: one handed on uncalled is seen there too)
+        target = _target(node, bindings, table, by_name, name_match)
         if target is not None:
             findings.append(Finding(rel, node.lineno, f'{target.module}.{target.name}',
                                     'is handed on as a value: call it, passing workspace='))
+    findings.extend(_rebinding_findings(tree, rel, bindings))
     return Scanned(findings, calls, literal_none)
+
+
+def _is_guarded_file(path: Path) -> bool:
+    return path in _guarded_files()
+
+
+@functools.cache
+def _guarded_files() -> frozenset[Path]:
+    return frozenset(_module_path(dotted) for dotted in GUARDED)
+
+
+#: A parameter typed as a workspace's scope (``WorkspaceScope``, optional or not).
+SCOPE_ANNOTATION: Final = re.compile(r'WorkspaceScope( \| None)?|None \| WorkspaceScope|Optional\[WorkspaceScope\]')
+
+
+def scope_parameters(dotted: str) -> list[str]:
+    """The functions of ``dotted`` that take a ``WorkspaceScope`` under another name than ``workspace`` with a default
+    (``scope=None``: a call that leaves it out reads the deployment's rows, and the call rule does not see it). One
+    without a default cannot be left out: it fails at the call."""
+    found = []
+    for qualified, node in _scoped_functions(ast.parse(_module_path(dotted).read_text(encoding='utf-8'))):
+        found.extend(f'{qualified}({name}=…)'
+                     for name in sorted(_defaulted_scopes(node, typed_only=True) - {'workspace'}))
+    return found
 
 
 def test_every_guarded_module_exists_and_takes_a_workspace():
@@ -735,6 +1175,12 @@ def test_workspace_is_a_required_keyword(dotted):
     assert not wrong, f'{dotted}: `workspace` must have no default (`*, workspace: …`): {wrong}'
 
 
+@pytest.mark.parametrize('dotted', GUARDED)
+def test_a_guarded_scope_is_named_workspace(dotted):
+    """8.00.00: a store's scope under another name (``scope=None``) escapes both rules; it is named ``workspace``."""
+    assert not scope_parameters(dotted), f'{dotted}: {SCOPE_NAMED_OTHERWISE}: {scope_parameters(dotted)}'
+
+
 #: Each production module's scan, once for the two tests that read every module.
 _SCANS: Final = FileScan(lambda path, source: scan(path, _guarded_table(), source))
 
@@ -744,6 +1190,18 @@ def test_every_call_passes_its_workspace():
     assert not findings, ('a project store is called without its scope: pass `workspace=` (None for the '
                           f'deployment, the resolved scope in a workspace): {len(findings)} calls\n'
                           + '\n'.join(findings))
+
+
+#: Every production function's scope flow, once (shared/test/source_trees.py: only each file's result is kept).
+_FLOWS: Final = FileScan(lambda path, source: flows_of(path, source, _guarded_table()))
+
+
+def test_no_wrapper_defaults_a_scope_it_passes_on():
+    """8.00.00: a function outside ``GUARDED`` whose scope has a default and reaches a guarded store (directly, or
+    through other functions) lets its callers leave the scope out, which the call rule would never see."""
+    findings = [str(finding) for finding in defaulting_wrappers(
+        [flow for path in production_files() for flow in _FLOWS(path)])]
+    assert not findings, '\n'.join(findings)
 
 
 def _literal_nones() -> dict[str, int]:
@@ -819,6 +1277,109 @@ def _probe(source: str, path: Path = PROBE) -> list[str]:
 ])
 def test_the_resolver_sees_every_import_style(source, expected):
     assert _probe(source) == expected
+
+
+# ── 8.00.00: the shapes the call rule alone could not see, each failing on a seeded example ──────────────────────
+
+def test_a_method_called_on_an_instance_is_seen():
+    source = ('from shared.radar_routing import BrandLabels\nlabels = BrandLabels()\n'
+              'labels.label(t, p, "k")\nlabels.label(t, p, "k", workspace=None)\n')
+    assert 'label' in guarded_methods()['shared.radar_routing.BrandLabels']
+    assert _probe(source) == [f'3: shared.radar_routing.BrandLabels.label {MISSING}']
+
+
+def test_the_processors_instance_call_is_counted():
+    found = scan(LAMBDA / 'processor' / 'handler.py', _guarded_table())
+    source = (LAMBDA / 'processor' / 'handler.py').read_text(encoding='utf-8')
+    assert 'radar_brand_labels.label(' in source
+    assert found.calls >= source.count('radar_brand_labels.label(')
+
+
+def test_a_name_reexported_by_a_module_outside_guarded_is_seen_through_it():
+    path, names = next((path, names) for path, names in sorted(reexports().items())
+                       if path.parent == LAMBDA / 'shared' and names)
+    local, target = sorted(names.items())[0]
+    module = path.stem
+    assert _probe(f'from shared.{module} import {local}\n{local}("p")\n') == [
+        f'2: {target.module}.{target.name} {MISSING}']
+    assert _probe(f'from shared import {module}\n{module}.{local}("p")\n') == [
+        f'2: {target.module}.{target.name} {MISSING}']
+
+
+def test_a_dotted_call_under_import_shared_is_seen():
+    assert _probe('import shared\nshared.project_keys.project_pk("p")\n') == [
+        f'2: shared.project_keys.project_pk {MISSING}']
+
+
+@pytest.mark.parametrize(('source', 'expected'), [
+    ('from shared import project_keys\ngetattr(project_keys, name)("p")\n', [f'2: project_keys {REACHED_BY_GETATTR}']),
+    ('from shared.project_keys import project_pk\ngetattr(project_pk, "__call__")("p")\n',
+     [f'2: project_pk {REACHED_BY_GETATTR}',
+      '2: shared.project_keys.project_pk is handed on as a value: call it, passing workspace=']),
+    ('import importlib\nimportlib.import_module("shared.project_keys")\n',
+     [f'2: shared.project_keys {IMPORTED_DYNAMICALLY}']),
+    ('import importlib\nNAME = "shared.project_keys"\nimportlib.import_module(NAME)\n',
+     [f'3: shared.project_keys {IMPORTED_DYNAMICALLY}']),
+    ('import importlib\nimportlib.import_module(name)\n', [f'2: name {COMPUTED_IMPORT}']),
+    ('import importlib\nimportlib.import_module(f"shared.{x}")\n', [f"2: f'shared.{{x}}' {COMPUTED_IMPORT}"]),
+    ('import importlib\nimportlib.import_module(name)  # imports no store: a grammar package\n', []),
+    ('import importlib\nimportlib.import_module(f"no_such_package.{x}")\n', []),
+    ('import importlib\nimportlib.import_module("json")\ngetattr(obj, name)\n', []),
+])
+def test_getattr_and_importlib_on_a_store_are_refused(source, expected):
+    assert _probe(source) == expected
+
+
+@pytest.mark.parametrize(('source', 'expected'), [
+    ('from shared import project_keys\nkeys = project_keys\nkeys.project_pk("p")\n',
+     [f'2: project_keys {MODULE_AS_VALUE}']),
+    ('from shared import project_keys\nhelper(project_keys)\n', [f'2: project_keys {MODULE_AS_VALUE}']),
+    ('from shared.project_keys import project_pk\npk = project_pk\npk("p")\n',
+     ['2: shared.project_keys.project_pk is handed on as a value: call it, passing workspace=']),
+    ('import shared.project_keys as m\nimport shared.document_versions as m\nm.project_pk("p", workspace=None)\n',
+     [f'2: m {REBOUND}']),
+    ('from shared import project_keys\ndef f(project_keys):\n    return project_keys\n', []),
+])
+def test_a_rebound_store_or_module_is_seen(source, expected):
+    assert _probe(source) == expected
+
+
+@pytest.mark.parametrize(('source', 'expected'), [
+    (('from shared.project_keys import project_pk\ndef f(store):\n    return project_pk("p", workspace=None)\n'
+      '    store.workspace\n'), [f'3: shared.project_keys.project_pk {LITERAL_NONE_HELD}']),
+    (('from shared.project_keys import project_pk\ndef f(self):\n    s = self.scope\n'
+      '    return project_pk("p", workspace=None)\n'), [f'4: shared.project_keys.project_pk {LITERAL_NONE_HELD}']),
+])
+def test_a_scope_held_on_an_object_is_held(source, expected):
+    assert _probe(source) == expected
+
+
+def test_a_scope_under_another_name_with_a_default_is_named():
+    tree = ast.parse('def a(t, scope: WorkspaceScope | None = None): ...\n'
+                     'def b(t, scope: WorkspaceScope): ...\ndef c(t, scope: CategoryScope | None = None): ...\n'
+                     'def d(t, *, source: "WorkspaceScope | None" = None): ...\n')
+    found = {node.name: _defaulted_scopes(node, typed_only=True) for node in tree.body
+             if isinstance(node, ast.FunctionDef)}
+    assert found == {'a': {'scope'}, 'b': set(), 'c': set(), 'd': {'source'}}
+
+
+def _wrappers(source: str) -> list[str]:
+    return [f'{finding.line}: {finding.target}'
+            for finding in defaulting_wrappers(flows_of(PROBE, source, _guarded_table()))]
+
+
+@pytest.mark.parametrize(('source', 'expected'), [
+    (('from shared.project_keys import project_pk\ndef f(*, workspace=None):\n'
+      '    return project_pk("p", workspace=workspace)\n'), ['2: f']),
+    (('from shared.project_keys import project_pk\ndef g(workspace):\n    return project_pk("p", workspace=workspace)\n'
+      'def f(scope: WorkspaceScope | None = None):\n    return g(scope)\n'), ['4: f']),
+    ('from shared.project_keys import project_pk\ndef f(*, workspace):\n    return project_pk("p", workspace=workspace)\n',
+     []),
+    (('from shared.project_keys import project_pk\n'
+      'def f(scope: CategoryScope | None = None, *, workspace):\n    return project_pk(scope, workspace=workspace)\n'), []),
+])
+def test_a_wrapper_that_defaults_its_scope_and_passes_it_on_is_seen(source, expected):
+    assert _wrappers(source) == expected
 
 
 def test_a_name_reexported_by_a_guarded_module_is_seen_through_it():

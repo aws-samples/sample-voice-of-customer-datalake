@@ -488,7 +488,7 @@ def _store_mocks() -> Generator[StoreMocks, None, None]:
 
 def _heal_active_lock() -> bool:
     """``_heal_lock`` for the agent whose lock names RUN_ID."""
-    return hb._heal_lock('T', {'agent_id': AGENT_ID, 'active_run_id': RUN_ID}, NOW)
+    return hb._heal_lock('T', {'agent_id': AGENT_ID, 'active_run_id': RUN_ID}, NOW, workspace=None)
 
 
 def _assert_failed_as_stale(m: StoreMocks) -> None:
@@ -499,7 +499,7 @@ def _assert_failed_as_stale(m: StoreMocks) -> None:
 class TestHealLock:
     def test_no_lock(self):
         with _store_mocks() as m:
-            assert hb._heal_lock('T', {'agent_id': AGENT_ID, 'active_run_id': 5}, NOW) is False
+            assert hb._heal_lock('T', {'agent_id': AGENT_ID, 'active_run_id': 5}, NOW, workspace=None) is False
         assert m.get_run.call_count == 0
 
     @pytest.mark.parametrize('run', [None, {'status': 'completed'}, {'status': 'needs_human'}])

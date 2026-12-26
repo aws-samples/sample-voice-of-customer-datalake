@@ -80,7 +80,7 @@ def _record_last_status(table: Any, agent_id: str, run_id: str, status: str,
 
 
 def close_run(table: Any, agent_id: str, run_id: str, record: Mapping[str, Any], *,
-              workspace: WorkspaceScope | None = None) -> dict | None:
+              workspace: WorkspaceScope | None) -> dict | None:
     """``stop``: needs_human → completed with the decision; None when no longer undecided.
 
     The pause reason (``error``) is removed: a completed run carries no error, as every

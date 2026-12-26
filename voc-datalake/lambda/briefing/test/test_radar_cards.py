@@ -175,13 +175,13 @@ class TestProvider:
 def test_effective_brands_merge_the_stored_list_with_the_legacy_profiles(world, radar):
     radar.put_item(Item={'pk': 'SETTINGS#radar', 'sk': 'brands',
                          'brands': [{'label': 'Globex', 'domains': ['globex.com']}, {'label': 'Rival', 'domains': []}]})
-    brands = radar_cards.effective_brands(world.tables.aggregates, radar)
+    brands = radar_cards.effective_brands(world.tables.aggregates, radar, None)
     assert [(b.key, b.origin, b.sources) for b in brands] == [('globex', 'list', ()), ('rival', 'list', ('radar_rival',))]
 
 
 def test_a_malformed_stored_list_leaves_only_the_legacy_brands(world, radar):
     radar.put_item(Item={'pk': 'SETTINGS#radar', 'sk': 'brands', 'brands': 'nope'})
-    assert [b.key for b in radar_cards.effective_brands(world.tables.aggregates, radar)] == ['rival']
+    assert [b.key for b in radar_cards.effective_brands(world.tables.aggregates, radar, None)] == ['rival']
 
 
 def test_safe_urls_keep_only_web_links():
@@ -192,7 +192,7 @@ def test_safe_urls_keep_only_web_links():
 def test_the_org_layer_stores_the_radar_cards_with_their_urls(world, radar, monkeypatch):
     monkeypatch.setattr('briefing.build.write_org', _code_words)
     _release(radar, 'Offline mode', day=_day(1), first_seen=(NOW - timedelta(hours=5)).isoformat())
-    org = org_layer(replace(world.tables, radar=radar), UNRESTRICTED, NOW, 'marker')
+    org = org_layer(replace(world.tables, radar=radar), UNRESTRICTED, NOW, 'marker', workspace=None)
     [card] = [c for c in org.cards if c.kind == 'radar_release']
     assert card.urls == ('https://rival.com/blog/x',)
     assert isinstance(card.facts['new_releases'], int | Decimal)

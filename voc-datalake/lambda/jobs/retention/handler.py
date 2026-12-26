@@ -1617,7 +1617,7 @@ def _invocation(tables: dict[str, Any], event: dict[str, Any], context: Any, mod
             for ws in state.get(RADAR_WORKSPACES) or []:
                 bump_radar_version(tables[STORE_RADAR], scope_from_message({WORKSPACE_FIELD: ws}))
             if named is None and _deployment_radar_items(state) > before[3]:
-                bump_radar_version(tables[STORE_RADAR])
+                bump_radar_version(tables[STORE_RADAR], None)  # the deployment's own counter
 
 
 def _owe_after_failure(tables: dict[str, Any], run: dict[str, Any]) -> None:
