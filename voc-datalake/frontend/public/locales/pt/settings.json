@@ -432,10 +432,10 @@
       "since": "Pausada {{time}}",
       "failures": "Execuções com falha: {{n, number}}",
       "reason": "Último erro: {{reason}}",
-      "enableResets": "Reativar esta fonte também a redefine.",
+      "skippedUntilReset": "Todas as execuções são ignoradas até que esta fonte seja redefinida. O agendamento continua como está.",
       "reset": "Redefinir",
       "resetting": "Redefinindo…",
-      "resetHint": "Remover a pausa sem reativar o agendamento",
+      "resetHint": "Remover a pausa: a próxima execução acontece e o agendamento continua como está",
       "resetFailed": "Não foi possível redefinir esta fonte. Tente novamente."
     },
     "advanced": "Avançado",

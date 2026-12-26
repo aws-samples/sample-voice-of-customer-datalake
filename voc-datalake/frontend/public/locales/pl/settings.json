@@ -450,10 +450,10 @@
       "since": "Wstrzymano {{time}}",
       "failures": "Nieudane uruchomienia: {{n, number}}",
       "reason": "Ostatni błąd: {{reason}}",
-      "enableResets": "Ponowne włączenie tego źródła również je resetuje.",
+      "skippedUntilReset": "Każde uruchomienie jest pomijane, dopóki to źródło nie zostanie zresetowane. Jego harmonogram pozostaje bez zmian.",
       "reset": "Resetuj",
       "resetting": "Resetowanie…",
-      "resetHint": "Usuń wstrzymanie bez ponownego włączania harmonogramu",
+      "resetHint": "Usuń wstrzymanie: następne uruchomienie się odbędzie, a harmonogram pozostanie bez zmian",
       "resetFailed": "Nie udało się zresetować tego źródła. Spróbuj ponownie."
     },
     "advanced": "Zaawansowane",

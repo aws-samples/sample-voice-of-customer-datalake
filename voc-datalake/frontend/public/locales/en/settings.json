@@ -414,10 +414,10 @@
       "since": "Paused {{time}}",
       "failures": "Failed runs: {{n, number}}",
       "reason": "Last error: {{reason}}",
-      "enableResets": "Turning this source on again also resets it.",
+      "skippedUntilReset": "Every run is skipped until this source is reset. Its schedule stays as it is.",
       "reset": "Reset",
       "resetting": "Resetting…",
-      "resetHint": "Clear the pause without turning the schedule back on",
+      "resetHint": "Clear the pause: the next run goes ahead, and the schedule stays as it is",
       "resetFailed": "Could not reset this source. Try again."
     },
     "advanced": "Advanced",

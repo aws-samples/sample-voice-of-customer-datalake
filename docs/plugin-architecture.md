@@ -770,9 +770,10 @@ event names no workspace, and per workspace for a run in one ([multi-workspace.m
   only that workspace's runs.
 - **While tripped,** every run of that breaker returns `skipped` at once. A successful run deletes the row.
 - **Recovery:** the source card in **Administration → Sources → Source settings** (paused cards first) shows "Paused
-  after repeated failures" with the time, count and reason. Turning the source back on
-  (`PUT /sources/<source>/enable`) closes the breaker and enables the schedule; **Reset**
-  (`POST /sources/<source>/reset`) only closes the breaker. Those routes read and clear the
+  after repeated failures" with the time, count and reason, and that every run is skipped until the source is reset:
+  no trip turns the schedule off, so **Reset** (`POST /sources/<source>/reset`) is the way back and only closes the
+  breaker. Turning a source whose schedule was turned off by hand back on (`PUT /sources/<source>/enable`) closes the
+  breaker too and enables the schedule. Those routes read and clear the
   deployment-wide `CIRCUIT#<id>` row (`lambda/shared/plugin_circuit.py`); with `X-Workspace-Id`, the
   status and **Reset** read and clear that workspace's `WS#{ws}#CIRCUIT#<id>` / `TRIPPED` row only
   (enable is refused there, above). Failure rows are kept on both paths, so a plugin that is still

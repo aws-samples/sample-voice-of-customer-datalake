@@ -414,10 +414,10 @@
       "since": "暂停于 {{time}}",
       "failures": "失败的运行: {{n, number}}",
       "reason": "最近错误: {{reason}}",
-      "enableResets": "重新开启此数据源也会将其重置。",
+      "skippedUntilReset": "在重置此数据源之前，每次运行都会被跳过。其计划保持不变。",
       "reset": "重置",
       "resetting": "正在重置…",
-      "resetHint": "解除暂停，但不重新开启计划",
+      "resetHint": "解除暂停：下一次运行照常进行，计划保持不变",
       "resetFailed": "无法重置此数据源，请重试。"
     },
     "advanced": "高级",

@@ -109,10 +109,15 @@ describe('SourceCard circuit breaker notice', () => {
     expect(screen.getByText('Last error: HTTPError: 429 Too Many Requests')).toBeInTheDocument()
   })
 
-  it('says that turning the source on again also resets it', async () => {
+  // 8.00.00: no trip turns the schedule off any more, so the notice points to Reset, not to turning the source on.
+  it('says every run is skipped until the source is reset, its schedule left as it is', async () => {
     renderCard()
 
-    expect(await screen.findByText('Turning this source on again also resets it.')).toBeInTheDocument()
+    expect(await screen.findByText('Every run is skipped until this source is reset. Its schedule stays as it is.'))
+      .toBeInTheDocument()
+    expect(screen.queryByText(/on again/)).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Reset' }))
+      .toHaveAccessibleDescription('Clear the pause: the next run goes ahead, and the schedule stays as it is')
   })
 
   it('shows nothing for a closed circuit', async () => {

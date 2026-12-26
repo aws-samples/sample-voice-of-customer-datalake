@@ -414,10 +414,10 @@
       "since": "일시 중지: {{time}}",
       "failures": "실패한 실행: {{n, number}}",
       "reason": "마지막 오류: {{reason}}",
-      "enableResets": "이 소스를 다시 켜면 일시 중지도 초기화됩니다.",
+      "skippedUntilReset": "이 소스를 초기화할 때까지 모든 실행을 건너뜁니다. 일정은 그대로 유지됩니다.",
       "reset": "초기화",
       "resetting": "초기화 중…",
-      "resetHint": "일정을 다시 켜지 않고 일시 중지를 해제합니다",
+      "resetHint": "일시 중지를 해제합니다. 다음 실행이 진행되며 일정은 그대로 유지됩니다",
       "resetFailed": "이 소스를 초기화하지 못했습니다. 다시 시도하세요."
     },
     "advanced": "고급",

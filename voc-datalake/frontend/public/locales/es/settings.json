@@ -432,10 +432,10 @@
       "since": "En pausa {{time}}",
       "failures": "Ejecuciones fallidas: {{n, number}}",
       "reason": "Último error: {{reason}}",
-      "enableResets": "Volver a activar esta fuente también la restablece.",
+      "skippedUntilReset": "Se omite cada ejecución hasta que se restablezca esta fuente. Su programación no cambia.",
       "reset": "Restablecer",
       "resetting": "Restableciendo…",
-      "resetHint": "Quitar la pausa sin volver a activar la programación",
+      "resetHint": "Quitar la pausa: la próxima ejecución se realiza y la programación no cambia",
       "resetFailed": "No se pudo restablecer esta fuente. Inténtalo de nuevo."
     },
     "advanced": "Avanzado",
