@@ -136,6 +136,9 @@ export class EngineeringBus extends Construct {
   public readonly board: lambda.IFunction;
   /** The board's function URL (IAM-authenticated): the agents' harness calls it, signed as their session. */
   public readonly boardUrl: string;
+  /** The inbox router: (8.00.00) it also tells a run's starter that the run changed (processing-engineering.ts wires
+   *  its `runs` publish, engineering/bus/notices.py). */
+  public readonly router: lambda.Function;
   private readonly publishers: iam.IRole[] = [];
   /** The roles each source's statement holds (one statement per source: `addPublisher`). */
   private readonly bySource = new Map<string, iam.IRole[]>();
@@ -154,7 +157,7 @@ export class EngineeringBus extends Construct {
       id: 'AwsSolutions-SQS3',
       reason: 'This queue IS the terminal failure record (the inbox rule\'s and the supervisor rule\'s dead-letter queue, the router\'s, the delivery function\'s and the report builder\'s async on-failure destination); nothing consumes it, so it has no DLQ of its own',
     }]);
-    this.createRouter(props);
+    this.router = this.createRouter(props);
     const board = this.createBoardApi(props);
     this.board = board.fn;
     this.boardUrl = board.url;
@@ -293,7 +296,7 @@ export class EngineeringBus extends Construct {
     }));
   }
 
-  private createRouter(props: EngineeringBusProps): void {
+  private createRouter(props: EngineeringBusProps): lambda.Function {
     const role = workerRole(this, 'RouterRole');
     props.engineeringTable.grant(role, ...TABLE_ACTIONS);
     denyCostRows(role, props.engineeringTable);
@@ -329,6 +332,7 @@ export class EngineeringBus extends Construct {
       // An event EventBridge could not hand the router goes to the DLQ.
       targets: [new targets.LambdaFunction(router, { retryAttempts: 2, deadLetterQueue: this.dlq })],
     });
+    return router;
   }
 
   /** `lambda:InvokeFunction` on a function of this deployment by its name (one deployed with another stack). */
