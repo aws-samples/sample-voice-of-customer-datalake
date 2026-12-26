@@ -270,6 +270,10 @@ VOICE_SCRATCH_COUNTER: Final = 'voice_sessions_erased'
 ENGINEERING_RUNS_HELD_COUNTER: Final = 'engineering_runs_held_by_child'
 # (8.00.00) The morning-brief rows an erasure redacted (jobs/retention/briefs.py, docs/briefing.md#erasure).
 BRIEFS_COUNTER: Final = 'briefs_redacted'
+# (8.00.00, W7b) The erased person's own assistant conversations' and personal memories' rows an erasure by email
+# deleted (jobs/retention/person_own_data.py).
+PERSON_CONVERSATIONS_COUNTER: Final = 'person_conversations_erased'
+PERSON_MEMORIES_COUNTER: Final = 'person_memories_erased'
 # The counters on the job and audit rows only once above 0 (a run that touched none reads as before).
 ERASURE_OPTIONAL_COUNTERS: Final = (BOARD_COUNTER, MEMBER_COUNTER, WORKSPACE_ITEM_COUNTER, UNSCOPED_ROW_COUNTER,
                                     EXPORT_OBJECT_COUNTER, PROJECT_COUNTER, PIN_COUNTER, MALFORMED_ID_COUNTER,
@@ -282,7 +286,8 @@ ERASURE_OPTIONAL_COUNTERS: Final = (BOARD_COUNTER, MEMBER_COUNTER, WORKSPACE_ITE
                                     AGENTS_TURNED_OFF_COUNTER, EMAIL_SENDER_ROW_COUNTER, PERSONA_COPIERS_COUNTER,
                                     ENGINEERING_ACTORS_COUNTER, ENGINEERING_RUNS_UNDER_WAY_COUNTER,
                                     ENGINEERING_OBJECTS_COUNTER, VOICE_SCRATCH_COUNTER,
-                                    ENGINEERING_RUNS_HELD_COUNTER, BRIEFS_COUNTER)
+                                    ENGINEERING_RUNS_HELD_COUNTER, BRIEFS_COUNTER, PERSON_CONVERSATIONS_COUNTER,
+                                    PERSON_MEMORIES_COUNTER)
 # Where a matched item lives: voc-feedback, or voc-radar (another brand's review, docs/radar.md).
 STORE_FEEDBACK: Final = 'feedback'
 STORE_RADAR: Final = 'radar'

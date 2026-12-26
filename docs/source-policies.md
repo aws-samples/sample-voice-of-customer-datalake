@@ -976,6 +976,17 @@ How it works:
   before 8.00.00 are indexed by the `brief_citations` phase, first in every run of the deployment's scope and started
   by the daily window, with no operator step.
 
+- **The person's own conversations and personal memories** (8.00.00, an erasure by email without a source,
+  `lambda/jobs/retention/person_own_data.py`). The address is resolved in the user pool as for the ballots (one
+  `AdminGetUser`, then lower-cased): only an account whose email equals the address (case aside) and is VERIFIED, one
+  at most, is taken; a partial or unverified match erases nothing. In every scope the job walks (the deployment's
+  erasure: the deployment's and every workspace the platform lists; a workspace's own erasure: that workspace only,
+  D8) the person's conversations (`USER#{sub}`, `WS#{ws}#USER#{sub}`, with their row in the workspace's
+  `CONVERSANTS` list) and their personal memories (`MEM#user#{sub}`, `WS#{ws}#MEM#user#{sub}`) are deleted, each row a
+  tombstone first (`AUDIT#tombstone#conversations` / `AUDIT#tombstone#memory`, the job's legal basis, the sha256 of
+  the sub, never the sub), counted `person_conversations_erased` and `person_memories_erased` on the job and its
+  audit row.
+
 ### Delete all data from a source
 
 Removes a whole dataset in one job: a mis-imported CSV, a demo or test source, a Web Reviews page
@@ -1102,8 +1113,8 @@ workspace artifacts. Copies derived from a review before it was erased stay wher
 | Copy | Where | What to do |
 |---|---|---|
 | Problem summaries and quotes inside generated persona, PRD, PR/FAQ and research documents | `voc-projects` (and its document versions) | The artifact carries `erased_evidence` once a cited review is erased. Open the project, find the person's words, edit or regenerate the document (regeneration reads the current feedback, which no longer has the item) |
-| AI assistant conversations that quoted the review | `voc-conversations`, partition of each user who asked | The user deletes the conversation (`DELETE /chat/conversations/{id}`); an admin can ask affected users to do so |
-| Memories extracted from conversations or agent runs | `voc-memory` (no erasure deletes a memory; a workspace's hard delete removes that workspace's) | Mark the memory forgotten in the Memory page (`/memory/{id}/forget`), which hides it from retrieval |
+| Another person's AI assistant conversations that quoted or cited the review (the erased person's own are deleted by an erasure by email, above) | `voc-conversations`, partition of each user who asked | Not reached yet: no index ties a review to the conversations that cite it (the answers and tool results are one JSON blob per conversation, written by the assistant's stream and the chat API), so an erasure cannot find them without reading every conversation. The user deletes the conversation (`DELETE /chat/conversations/{id}`); an admin can ask affected users to do so |
+| Another person's memories extracted from conversations or agent runs that quoted the review (the erased person's own personal memories are deleted by an erasure by email, above; a workspace's hard delete removes that workspace's) | `voc-memory` | Not reached yet: a memory records the session it came from, not the reviews that session cited. Mark the memory forgotten in the Memory page (`/memory/{id}/forget`), which hides it from retrieval |
 | Idempotency rows of the processor | `voc-idempotency` | Keyed by a hash of the message, they may cache the processor's response for up to an hour, then expire through the table's TTL (`expiration`); wait an hour, or delete the row by hand |
 | Whole-file CSV / JSON uploads that also hold rows that were not erased | `raw/csv_upload/…`, `raw/json_upload/…` in the raw bucket | Listed on the job as `files_needing_review` (Administration shows the keys). Remove the person's rows by hand (download, edit, delete every version with an admin role, re-upload if needed), or avoid it by giving the source a retention period or a non-`allow` policy |
 | An S3 import's original file | `raw/s3_import/…`, a workspace's `ws/<ws>/raw/s3_import/…` | No row links an item to its file: the job lists the folder as `files_needing_review` when it deleted an import's item and the folder holds a file. Find the file by its `original-key` S3 metadata, remove the person's rows by hand (every version, admin role) |

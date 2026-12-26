@@ -191,6 +191,7 @@ from jobs.retention import (
     members,
     migration_hold,
     participants,
+    person_own_data,
     project_people,
     radar_walk,
     registries,
@@ -279,6 +280,10 @@ ENGINEERING_WORKSPACE_BUCKET: Final = os.environ.get(engineering_objects.BUCKET_
 #: (the owner's "Fix it first", 12-13) With the voice personas: the lineage passes reach the voice sessions' scratch
 #: in the raw bucket (voice_scratch.py).
 VOICE_SCRATCH_ERASURE: Final = os.environ.get(voice_scratch.ENABLED_ENV, '') == '1'
+#: (8.00.00, W7b) voc-conversations and voc-memory: an erasure by email deletes the person's own conversations and
+#: personal memories (person_own_data.py).
+CONVERSATIONS_TABLE: Final = os.environ.get('CONVERSATIONS_TABLE', '')
+MEMORY_TABLE: Final = os.environ.get('MEMORY_TABLE', '')
 
 JOB_ID_RE: Final = re.compile(r'^er_[0-9a-f]{12}\Z')
 STATUS_COMPLETED: Final = 'completed'
@@ -387,7 +392,11 @@ def _tables() -> dict[str, Any]:
                              # -c engineeringAgents=false); voc-agents in every
                              # build (7.451.00: the people fields; the engineering phases need both).
                              (engineering_lineage.STORE_ENGINEERING, ENGINEERING_TABLE),
-                             (engineering_lineage.STORE_AGENTS, AGENTS_TABLE)):
+                             (engineering_lineage.STORE_AGENTS, AGENTS_TABLE),
+                             # (8.00.00, W7b) an erasure by email deletes the person's own conversations and their
+                             # personal memories, in person_own_data.py
+                             (person_own_data.STORE_CONVERSATIONS, CONVERSATIONS_TABLE),
+                             (person_own_data.STORE_MEMORY, MEMORY_TABLE)):
         if table_name:
             tables[name] = dynamodb.Table(table_name)
     return tables

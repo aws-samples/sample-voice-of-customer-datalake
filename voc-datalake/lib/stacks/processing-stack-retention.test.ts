@@ -211,9 +211,10 @@ describe('voc-retention worker', () => {
   it('holds exactly Scan/DeleteItem on radar, plus the version bumps pinned to SETTINGS#radar and a workspace\'s, and the person fields\' read and REMOVE (VBF-2)', () => {
     const radar = statements().filter((s) => s.effect === 'Allow' && s.resource.includes('Radar')
       && s.actions.some((a) => a.startsWith('dynamodb:')));
-    expect(radar.map((s) => [...s.actions].sort(byCodeUnit).join(','))).toStrictEqual([
-      'dynamodb:DeleteItem,dynamodb:Scan', 'dynamodb:UpdateItem', 'dynamodb:UpdateItem', 'dynamodb:Query',
-      'dynamodb:GetItem', 'dynamodb:UpdateItem',
+    // (8.00.00, W7b: the delete inline, the Scan and the deployment's version bump in managed policies.)
+    expect(radar.map((s) => [...s.actions].sort(byCodeUnit).join(',')).sort(byCodeUnit)).toStrictEqual([
+      'dynamodb:DeleteItem', 'dynamodb:GetItem', 'dynamodb:Query', 'dynamodb:Scan', 'dynamodb:UpdateItem',
+      'dynamodb:UpdateItem', 'dynamodb:UpdateItem',
     ]);
     // VBF-2 (lambda/jobs/retention/person_fields.py): a GetItem of the four person-field partitions only, and an
     // UpdateItem there that touches `updated_by` or `requested_by` alone, asking for no returned values: never a
@@ -438,10 +439,12 @@ describe('voc-retention worker', () => {
       'RetentionWorkerRetentionListingsPolicy', 'RetentionWorkerRetentionMigrationPolicy',
       'RetentionWorkerRetentionPeopleFieldsPolicy', 'RetentionWorkerRetentionReadsPolicy',
       'RetentionWorkerRetentionWalksPolicy']);
+    // (8.00.00, W7b: and the self hand-over's invoke, in the listings policy, beside the Radar Scan and the keys-only
+    // listings; the Radar version bump in the walks policy.)
     const allowed = managed.flatMap(([, resource]) => allowedIn(resource));
     expect([...new Set(allowed)].sort(byCodeUnit)).toStrictEqual(['cognito-idp:AdminGetUser', 'dynamodb:BatchGetItem',
       'dynamodb:ConditionCheckItem', 'dynamodb:GetItem', 'dynamodb:Query', 'dynamodb:Scan', 'dynamodb:UpdateItem',
-      's3:GetObject', 's3:ListBucketMultipartUploads', 's3:ListBucketVersions']);
+      'lambda:InvokeFunction', 's3:GetObject', 's3:ListBucketMultipartUploads', 's3:ListBucketVersions']);
     expect(overflowPolicies(template)).toStrictEqual([]);
   });
 
@@ -604,10 +607,23 @@ describe('voc-retention worker', () => {
 
   it('cannot reach Bedrock, SQS, other tables or anything with a wildcard action', () => {
     // voc-agents only through the people fields' three statements (VBF-2 part b), pinned exactly in the next test.
+    // (8.00.00, W7b) voc-conversations and voc-memory only through the erased person's own partitions, the test below.
     const offenders = statements().filter((s) => s.actions.some((a) =>
       a.startsWith('bedrock:') || a.startsWith('sqs:') || a.endsWith(':*'))
-      || reachesTable(s, ['Jobs', 'Memory', 'Conversations']));
+      || reachesTable(s, ['Jobs']));
     expect(offenders).toStrictEqual([]);
+  });
+
+  it('reaches voc-conversations and voc-memory only for the erased person\'s own partitions (W7b)', () => {
+    const onThem = statements().filter((s) => reachesTable(s, ['Memory', 'Conversations']))
+      .map((s) => [s.actions.join(','), s.resource.includes('Conversations'), s.resource.includes('Memory')]);
+    // A keys-only Query of each (the listings policy), one DeleteItem on both (the inline policy).
+    expect(onThem).toStrictEqual([['dynamodb:DeleteItem', true, true], ['dynamodb:Query', true, false],
+      ['dynamodb:Query', false, true]]);
+    const json = templateJson();
+    expect(json).toContain(JSON.stringify({ 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [
+      'USER#*', `WS#ws_${'?'.repeat(26)}#USER#*`, `WS#ws_${'?'.repeat(26)}#CONVERSANTS`, 'MEM#user#*',
+      `WS#ws_${'?'.repeat(26)}#MEM#user#*`] } }));
   });
 
   it('reaches voc-agents in every build for the people fields only: the listing\'s ids, each partition\'s keys and people fields, and their clearing (REMOVE, or SET to "Team member") (VBF-2 part b)', () => {

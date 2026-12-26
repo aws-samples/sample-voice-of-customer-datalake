@@ -23,11 +23,16 @@ export const RADAR_VERSION_PARTITION = 'SETTINGS#radar';
 const WORKSPACE_AGGREGATES_VERSION_PARTITION =`WS#${WORKSPACE_ID_PATTERN}#METRIC#meta`;
 
 export function grantCacheVersionBump(table: dynamodb.ITable, grantee: iam.IGrantable, partition: string): void {
-  grantee.grantPrincipal.addToPrincipalPolicy(new iam.PolicyStatement({
+  grantee.grantPrincipal.addToPrincipalPolicy(cacheVersionBumpStatement(table, partition));
+}
+
+/** {@link grantCacheVersionBump}'s statement, for a customer-managed policy (the role holds the table key itself). */
+export function cacheVersionBumpStatement(table: dynamodb.ITable, partition: string): iam.PolicyStatement {
+  return new iam.PolicyStatement({
     actions: ['dynamodb:UpdateItem'],
     resources: [table.tableArn],
     conditions: { 'ForAllValues:StringEquals': { 'dynamodb:LeadingKeys': [partition] } },
-  }));
+  });
 }
 
 /** One action on `table`, pinned by `dynamodb:LeadingKeys` (`StringLike`) to the workspace partition pattern `partition`. */

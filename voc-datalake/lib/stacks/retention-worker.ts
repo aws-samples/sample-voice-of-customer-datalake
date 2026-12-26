@@ -161,7 +161,7 @@ import * as s3 from 'aws-cdk-lib/aws-s3';
 import { Construct } from 'constructs';
 
 import {
-  grantCacheVersionBump, RADAR_VERSION_PARTITION, WORKSPACE_RADAR_SETTINGS_PARTITION,
+  cacheVersionBumpStatement, RADAR_VERSION_PARTITION, WORKSPACE_RADAR_SETTINGS_PARTITION,
 } from '../utils/cache-version-grants';
 import { otherWritersDenyStatements } from './engineering-runtime-grants';
 import { workspaceBoardListingStatement } from './retention-board-grants';
@@ -178,7 +178,7 @@ import { RETENTION_FUNCTION_BASE_NAME } from '../utils/function-names';
 import { PY_LAMBDA_ASSET_EXCLUDES, WORKER_TREE_ASSET_EXCLUDES } from '../utils/lambda-asset-excludes';
 import { pythonLambdaAsset } from '../utils/python-lambda-asset';
 import { grantKeyScopedWrites, keyScopedWriteStatement } from '../utils/table-write-grants';
-import { grantInvokeByName, scheduleWorker, workerRole } from '../utils/worker-lambda';
+import { invokeByNameStatement, scheduleWorker, workerRole } from '../utils/worker-lambda';
 import { workspaceListingByIdQueryStatement, workspaceListingQueryStatement } from '../utils/workspace-listing-grant';
 import { BRIEFCITE_PARTITIONS } from './briefing-worker';
 import { grantParticipantsAccess } from './retention-participants';
@@ -217,16 +217,21 @@ const WORKSPACE_RADAR_REVIEW_PARTITIONS = [`WS#${WORKSPACE_ID_PATTERN}#RADAR_OWN
 /** The test responses' partitions of voc-aggregates (lambda/shared/form_test_responses.py TEST_RESPONSES_PK): the
  *  deployment's and one workspace id's, aggregates rows the worker deletes (form_tests.py). */
 const FORM_TEST_RESPONSES_PARTITIONS = ['FEEDBACK_FORM_TEST', `WS#${WORKSPACE_ID_PATTERN}#FEEDBACK_FORM_TEST`];
-/**
- * (7.170.00) The prioritization boards' partitions of voc-aggregates (lambda/shared/prioritization_keys.py
- * `PRIORITIZATION_PK`, a workspace's `WS#{ws}#PRIORITIZATION`, one workspace id per pattern): an erasure by email
- * deletes the person's ballots there (lambda/jobs/retention/board_ballots.py: one conditioned DeleteItem of
- * `BALLOT#{row}#user:{sub}`). The delete is the only grant this needs: the Query, the updates (a row's `lineage_ack`,
- * the setup's `updated_by`) and the job's records' puts (`AUDIT#tombstone#prioritization`, the role is
- * voc-aggregates' audit writer) are the table's already.
- * IAM cannot pin the sort key: the delete reaches any row of a board (its rows, its setup, a room vote); the code
- * deletes a ballot of the erased person only (TENETS.md tenet 6's gaps).
- */
+/** (8.00.00, W7b) A Query of `partitions` of `table` that names what it reads (`dynamodb:Select`
+ *  `SPECIFIC_ATTRIBUTES`; the code reads the keys alone): the person's own partitions' walk
+ *  (lambda/jobs/retention/person_own_data.py), never a whole row. */
+export function personKeysQueryStatement(table: dynamodb.ITable,
+  partitions: readonly string[]): iam.PolicyStatement {
+  return new iam.PolicyStatement({
+    actions: ['dynamodb:Query'],
+    resources: [table.tableArn],
+    conditions: {
+      'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [...partitions] },
+      StringEquals: { 'dynamodb:Select': 'SPECIFIC_ATTRIBUTES' },
+    },
+  });
+}
+
 /**
  * (8.00.00, W7b) The one Scan of voc-aggregates the worker may make, the briefs' citation index backfill's
  * (lambda/jobs/retention/brief_backfill.py): the keys alone (`dynamodb:Attributes` the table's and its indexes' keys
@@ -246,6 +251,16 @@ export function briefKeysScanStatement(aggregatesTable: dynamodb.ITable): iam.Po
     },
   });
 }
+/**
+ * (7.170.00) The prioritization boards' partitions of voc-aggregates (lambda/shared/prioritization_keys.py
+ * `PRIORITIZATION_PK`, a workspace's `WS#{ws}#PRIORITIZATION`, one workspace id per pattern): an erasure by email
+ * deletes the person's ballots there (lambda/jobs/retention/board_ballots.py: one conditioned DeleteItem of
+ * `BALLOT#{row}#user:{sub}`). The delete is the only grant this needs: the Query, the updates (a row's `lineage_ack`,
+ * the setup's `updated_by`) and the job's records' puts (`AUDIT#tombstone#prioritization`, the role is
+ * voc-aggregates' audit writer) are the table's already.
+ * IAM cannot pin the sort key: the delete reaches any row of a board (its rows, its setup, a room vote); the code
+ * deletes a ballot of the erased person only (TENETS.md tenet 6's gaps).
+ */
 const BOARD_PARTITIONS = ['PRIORITIZATION', `WS#${WORKSPACE_ID_PATTERN}#PRIORITIZATION`];
 /**
  * One workspace's project partitions in voc-projects the worker Queries (7.43.00, projects 3g-b:
@@ -470,7 +485,18 @@ export interface RetentionWorkerProps {
   userPool: cognito.IUserPool;
   /** With the engineering agents only (7.84.00): the engineering tables an erasure reaches. */
   engineering?: RetentionEngineering;
+  /** (8.00.00, W7b) voc-conversations and voc-memory: an erasure by email deletes the person's own conversations and
+   *  personal memories (lambda/jobs/retention/person_own_data.py), their partitions only. */
+  conversationsTable: dynamodb.ITable;
+  memoryTable: dynamodb.ITable;
 }
+
+/** (8.00.00, W7b) The erased person's own partitions (lambda/jobs/retention/person_own_data.py): their conversations
+ *  (`USER#{sub}`, one workspace id's `WS#{ws}#USER#{sub}`) and their row in a workspace's list of conversation owners,
+ *  and their personal memories (`MEM#user#{sub}`, a workspace's). IAM cannot pin the sub: the code reaches only the
+ *  subs the user directory resolves for the address (verified, exact). */
+export const PERSON_CONVERSATION_PARTITIONS = ['USER#*', `WS#${WORKSPACE_ID_PATTERN}#USER#*`] as const;
+export const PERSON_MEMORY_PARTITIONS = ['MEM#user#*', `WS#${WORKSPACE_ID_PATTERN}#MEM#user#*`] as const;
 
 /** What an erasure reaches of the engineering agents (projects 3g3-b): their runs' and claims' review ids, and the
  *  agents' memory of the erased address's person (resolved in the user pool, `userPool`). */
@@ -691,8 +717,19 @@ export function createRetentionWorker(scope: Construct, id: string, props: Reten
   // The email inbox's sender rows themselves (voc-watermarks): DeleteItem alone, by key, on their partitions only
   // (lib/stacks/retention-email-senders.ts). Every delete stays in this inline policy.
   grantKeyScopedWrites(props.watermarksTable, role, ['DeleteItem'], EMAIL_SENDER_PARTITIONS);
-  radarTable.grant(role, 'dynamodb:Scan', 'dynamodb:DeleteItem');
-  grantCacheVersionBump(radarTable, role, RADAR_VERSION_PARTITION);
+  // (8.00.00, W7b) The person's own conversations and personal memories, every row a tombstone first (the PutItem
+  // above), then its DeleteItem, pinned to their partitions (and a workspace's list of conversation owners): one
+  // statement on both tables, the inline policy's size (each table holds only its own of these partition forms; the
+  // tables' key is the role's already, the KMS statement above).
+  role.addToPolicy(new iam.PolicyStatement({
+    actions: ['dynamodb:DeleteItem'],
+    resources: [props.conversationsTable.tableArn, props.memoryTable.tableArn],
+    conditions: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [...PERSON_CONVERSATION_PARTITIONS,
+      `WS#${WORKSPACE_ID_PATTERN}#CONVERSANTS`, ...PERSON_MEMORY_PARTITIONS] } },
+  }));
+  // voc-radar: its DeleteItem here, with every delete; its Scan (8.00.00, W7b) in the listings policy below, the inline
+  // policy's margin under CDK's split.
+  role.addToPolicy(new iam.PolicyStatement({ actions: ['dynamodb:DeleteItem'], resources: [radarTable.tableArn] }));
   // The erasure walks' reads and updates (voc-projects, the product documents, the participants' reads), none a delete
   // or a put, in a policy of their own (7.72.00): with the participants' grants the role's inline policy, which keeps
   // every delete and audit put, would pass its size quota (CDK would then move its last statements, the raw bucket's
@@ -702,6 +739,9 @@ export function createRetentionWorker(scope: Construct, id: string, props: Reten
     roles: [role],
   });
   grantProjectsAccess(walks, projectsTable);
+  // (8.00.00, W7b) the Radar version bump (an update that deletes nothing), here rather than in the inline policy, which
+  // keeps every delete and its margin under CDK's split with the erased person's own rows' delete
+  walks.addStatements(cacheVersionBumpStatement(radarTable, RADAR_VERSION_PARTITION));
   // Boards: read + de-identify a request; RE-KEY an erased +1 (one transaction: Put the de-identified row under a new
   // random id, Delete the email-derived one), so Put/Delete are pinned to the request partitions (FR#*, and a
   // workspace's WS#{ws}#FR#*), never boards.
@@ -825,11 +865,17 @@ export function createRetentionWorker(scope: Construct, id: string, props: Reten
       + 'and, with the engineering agents, a reached engineering run\'s objects\' versions',
     roles: [role],
   });
+  // (8.00.00, W7b) voc-radar's Scan (an erasure's or a window's walk of the other brands' reviews), moved here from
+  // the inline policy, which keeps the Radar delete.
+  listings.addStatements(new iam.PolicyStatement({ actions: ['dynamodb:Scan'], resources: [radarTable.tableArn] }));
   // (8.00.00, W7b) and its two keys-only listings in DynamoDB, the reads policy being at its quota: the walk of every
   // workspace pages the platform's listing by id (lambda/jobs/retention/workspaces.py), and the briefs' citation
   // backfill Scans voc-aggregates for the keys alone (brief_backfill.py).
   listings.addStatements(workspaceListingByIdQueryStatement(props.workspacesTable),
     briefKeysScanStatement(props.aggregatesTable));
+  // (8.00.00, W7b) and the person's own partitions' keys (person_own_data.py), a Query of each by key alone.
+  listings.addStatements(personKeysQueryStatement(props.conversationsTable, PERSON_CONVERSATION_PARTITIONS),
+    personKeysQueryStatement(props.memoryTable, PERSON_MEMORY_PARTITIONS));
   listings.addStatements(new iam.PolicyStatement({
     sid: 'ListRawArchiveVersions',
     actions: ['s3:ListBucketVersions'],
@@ -855,8 +901,10 @@ export function createRetentionWorker(scope: Construct, id: string, props: Reten
   grantEngineeringObjects(role, listings, props.engineering?.workspaceBucket, erasureScopesOf());   // (7.582.00)
   grantVoiceScratchErasure(worker, role, listings, rawDataBucket);   // (the owner's "Fix it first", 12-13)
   // Self hand-over before the 15-minute ceiling, by name (a GetAtt on the
-  // function from its own role's policy would be a CloudFormation cycle).
-  grantInvokeByName(cdk.Stack.of(worker), role, [functionName], 'SelfInvoke');
+  // function from its own role's policy would be a CloudFormation cycle). (8.00.00, W7b) In the listings policy, which
+  // holds no delete or put: the inline policy, which keeps every delete, keeps its margin under CDK's split with the
+  // erased person's own conversations' and memories' delete.
+  listings.addStatements(invokeByNameStatement(cdk.Stack.of(worker), [functionName], 'SelfInvoke'));
 
   const fn = new lambda.Function(worker, 'Retention', {
     functionName,
@@ -873,6 +921,8 @@ export function createRetentionWorker(scope: Construct, id: string, props: Reten
     environment: {
       FEEDBACK_TABLE: feedbackTable.tableName,
       AGGREGATES_TABLE: aggregatesTable.tableName,
+      // (8.00.00, W7b) the person's own conversations and personal memories (person_own_data.py)
+      CONVERSATIONS_TABLE: props.conversationsTable.tableName, MEMORY_TABLE: props.memoryTable.tableName,
       RAW_DATA_BUCKET: rawDataBucket.bucketName,
       RADAR_TABLE: radarTable.tableName,
       PROJECTS_TABLE: projectsTable.tableName,

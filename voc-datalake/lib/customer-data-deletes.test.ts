@@ -201,9 +201,23 @@ const TABLE_DELETERS: Readonly<Record<string, Readonly<Record<string, Deleter>>>
       scope: [`WS#${ONE_WORKSPACE}#CONVERSANTS`, `WS#${ONE_WORKSPACE}#USER#*`],
       why: 'a workspace\'s hard delete (decision 17): its members\' conversations there and their owner list',
     },
+    // (8.00.00, W7b) An erasure by email: the erased person's own conversations, theirs in every workspace and their
+    // row in a workspace's owner list (lambda/jobs/retention/person_own_data.py; the code reaches only the subs the
+    // directory resolves for the address, verified and exact).
+    [RETENTION_ROLE]: {
+      scope: ['USER#*', `WS#${ONE_WORKSPACE}#USER#*`, `WS#${ONE_WORKSPACE}#CONVERSANTS`],
+      why: 'an erasure by email deletes the erased person\'s own conversations (TENETS.md D5)',
+    },
   },
-  // Memory forgets by tombstone and agents archive; only a workspace's hard delete removes a workspace's memory.
-  MemoryTable: { [DELETE_ROLE]: WORKSPACE_DELETE },
+  // Memory forgets by tombstone and agents archive; a workspace's hard delete removes a workspace's memory, and (8.00.00,
+  // W7b) an erasure by email the erased person's own personal memories (person_own_data.py).
+  MemoryTable: {
+    [DELETE_ROLE]: WORKSPACE_DELETE,
+    [RETENTION_ROLE]: {
+      scope: ['MEM#user#*', `WS#${ONE_WORKSPACE}#MEM#user#*`],
+      why: 'an erasure by email deletes the erased person\'s own personal memories (TENETS.md D5)',
+    },
+  },
   // A workspace's hard delete (7.80.00, lambda/jobs/workspace_delete/sweeps.py `agents`): its agents registry and the
   // agents', workflows', runs' and (3g3-c) engineering settings' partitions it names, never the deployment's agents,
   // plans or engineering rows; and (W6, 7.617.00, `agents_on`) the heartbeat's registry row of the workspace in

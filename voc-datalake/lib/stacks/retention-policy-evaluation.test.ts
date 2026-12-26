@@ -213,6 +213,33 @@ const BRIEF_REQUESTS: readonly Request[] = [
   { what: 'the backfill\'s keys-only Scan', action: 'dynamodb:Scan', table: 'Aggregates', attributes: ['pk', 'sk'],
     context: SPECIFIC },
 ];
+/** (8.00.00, W7b) An erasure by email deletes the person's own conversations and personal memories
+ *  (lambda/jobs/retention/person_own_data.py): a keys-only Query of each partition, each row's delete, and in a
+ *  workspace their row in its list of conversation owners. */
+const PERSON = '00000000-0000-4000-8000-000000000001';
+const PERSON_OWN_REQUESTS: readonly Request[] = [
+  ...[`USER#${PERSON}`, `WS#${WS}#USER#${PERSON}`].flatMap((key): Request[] => [
+    { what: `the conversations' keys of ${key}`, action: 'dynamodb:Query', table: 'Conversations', key,
+      attributes: ['pk', 'sk'], context: SPECIFIC },
+    { what: `a conversation's delete in ${key}`, action: 'dynamodb:DeleteItem', table: 'Conversations', key },
+  ]),
+  { what: 'their row in a workspace\'s owner list', action: 'dynamodb:DeleteItem', table: 'Conversations',
+    key: `WS#${WS}#CONVERSANTS` },
+  ...[`MEM#user#${PERSON}`, `WS#${WS}#MEM#user#${PERSON}`].flatMap((key): Request[] => [
+    { what: `the memories' keys of ${key}`, action: 'dynamodb:Query', table: 'Memory', key, attributes: ['pk', 'sk'],
+      context: SPECIFIC },
+    { what: `a personal memory's delete in ${key}`, action: 'dynamodb:DeleteItem', table: 'Memory', key },
+  ]),
+];
+/** Never the company memory, a memory's audit events, a whole conversation partition read without a projection. */
+const PERSON_OWN_REFUSED: readonly Request[] = [
+  { what: 'the company memory\'s delete', action: 'dynamodb:DeleteItem', table: 'Memory', key: 'MEM#company' },
+  { what: 'a workspace\'s company memory\'s delete', action: 'dynamodb:DeleteItem', table: 'Memory',
+    key: `WS#${WS}#MEM#company` },
+  { what: 'a memory event\'s delete', action: 'dynamodb:DeleteItem', table: 'Memory', key: 'MEMEVT#mem_1' },
+  { what: 'a conversation read whole', action: 'dynamodb:Query', table: 'Conversations', key: `USER#${PERSON}` },
+  { what: 'a Scan of the conversations', action: 'dynamodb:Scan', table: 'Conversations' },
+];
 /** A brief row is redacted, never deleted; a Scan of the table reads its keys alone. */
 const BRIEFS_REFUSED: readonly Request[] = [...BRIEF_PARTITIONS.flatMap((key): Request[] =>
   ['dynamodb:DeleteItem', 'dynamodb:BatchWriteItem'].map((action) => ({
@@ -312,6 +339,7 @@ const EVERY_BUILD: readonly Request[] = [
     attributes: [...TOMBSTONE, 'source', 'store', 'mode', 'run_id', 'job_id', 'kind', 'action'] })),
   // Raw objects, each with both delete actions.
   ...BRIEF_REQUESTS,
+  ...PERSON_OWN_REQUESTS,
   ...['raw/web/2026/01/01/f1/0123456789abcdef.json', 'silver/web/f1/20260101T000000000000Z-0a.json',
     `ws/${WS}/raw/web/2026/01/01/f1/0a.json`, `ws/${WS}/silver/web/f1/20260101T000000000000Z-0a.json`,
     `ws/${WS}/exports/ex_1/workspace-export.zip`].flatMap((object) => ['s3:DeleteObject', 's3:DeleteObjectVersion']
@@ -482,7 +510,8 @@ describe.each([
     expect(answer.allowedBy).toBeGreaterThan(0);
   });
 
-  it.each([...PROJECTS_REFUSED, ...FEEDBACK_INDEXES_REFUSED, ...PINS_REFUSED, ...ASKS_LISTING_REFUSED, ...BRIEFS_REFUSED]
+  it.each([...PROJECTS_REFUSED, ...FEEDBACK_INDEXES_REFUSED, ...PINS_REFUSED, ...ASKS_LISTING_REFUSED, ...BRIEFS_REFUSED,
+    ...PERSON_OWN_REFUSED]
     .map((request) => [request.what, request]))('refuses %s', (_what, request) => {
     expect(allowed(evaluate(statements, request))).toBe(false);
   });

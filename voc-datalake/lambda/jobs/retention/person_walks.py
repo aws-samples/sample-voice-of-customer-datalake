@@ -2,7 +2,8 @@
 to take the person off the rows that record who did something (VBF-2, TENETS.md D5; board_ballots.py runs them in its
 walk, each scope's part carrying the current one): the scope's agents and workflows (``fields``: person_fields.py
 ``agents_step``, their decided runs' journals among them), then (7.498.00) its personas' copiers (``personas``) and,
-in the deployment's scope only, plan mode's approvers (``plans``), and (7.499.00, with voc-engineering) the ended
+in the deployment's scope only, plan mode's approvers (``plans``), then (8.00.00, W7b) the person's own
+conversations and personal memories, deleted (``own``: person_own_data.py), and (7.499.00, with voc-engineering) the ended
 engineering runs' starters and actors, set to the erased marker (``engineering``: engineering_actors.py, the owner's
 decision of 2026-12-08; a run still under way left and counted), where the job walks engineering runs
 (engineering_actors.py ``actor_scopes``: the job's own scope, and, 8.00.00 per workspace, for the deployment's job each
@@ -54,7 +55,7 @@ from collections.abc import Callable, Collection, Mapping
 from datetime import datetime
 from typing import Any, Final, TypeGuard
 
-from jobs.retention import engineering_actors, engineering_objects, person_fields, workspaces
+from jobs.retention import engineering_actors, engineering_objects, person_fields, person_own_data, workspaces
 from jobs.retention.engineering_lineage import STORE_AGENTS
 from shared.agents_store import AGENTS_INDEX, META_SK
 from shared.aws import update_unless_condition_fails
@@ -76,8 +77,10 @@ __all__ = ['carries', 'scope_start', 'scope_step']
 FIELDS_PART: Final = 'fields'
 PERSONAS_PART: Final = 'personas'
 PLANS_PART: Final = 'plans'
+#: (8.00.00, W7b) the person's own conversations and personal memories, deleted (person_own_data.py)
+OWN_PART: Final = 'own'
 ENGINEERING_PART: Final = 'engineering'
-_ORDER: Final = (FIELDS_PART, PERSONAS_PART, PLANS_PART, ENGINEERING_PART)
+_ORDER: Final = (FIELDS_PART, PERSONAS_PART, PLANS_PART, OWN_PART, ENGINEERING_PART)
 #: voc-projects in the walk's tables (handler.py ``_tables``, which names it by this literal; project_people.py's
 #: ``STORE_PROJECTS`` is its phase's name, ``workspace_projects``, not this key).
 STORE_PROJECTS: Final = 'projects'
@@ -121,6 +124,8 @@ def scope_step(run: dict[str, Any], tables: Mapping[str, Any], scope: WorkspaceS
         moved = _personas_step(run, tables, scope, part, people, started)
     elif name == PLANS_PART:
         moved = _plans_step(run, tables, scope, part, people, started)
+    elif name == OWN_PART:
+        moved = person_own_data.own_step(run, tables, scope, part, people, started)
     else:
         moved = engineering_actors.actors_step(run, tables, scope, part, people, started, clock, objects)
     return ({name: moved} if moved is not None
@@ -133,7 +138,7 @@ def _following(run: Mapping[str, Any], tables: Mapping[str, Any], scope: Workspa
     engineering runs' only where the run walks them, engineering_actors.py ``walks_here``: its own scope, and for the
     deployment's job each listed workspace's, 8.00.00 per workspace)."""
     starts = (lambda: person_fields.agents_start(tables), lambda: _personas_start(tables),
-              lambda: _plans_start(tables, scope),
+              lambda: _plans_start(tables, scope), lambda: person_own_data.own_start(tables),
               lambda: engineering_actors.actors_start(run, tables, scope))
     for index in range(after + 1, len(_ORDER)):
         start = starts[index]()
