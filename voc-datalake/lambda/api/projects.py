@@ -3686,8 +3686,8 @@ def prototype_document(project_id: str, document_id: str, *, workspace: Workspac
 
 
 def signed_prototype_document(item: dict, project_id: str, *, workspace: WorkspaceScope | None) -> dict:
-    """A prototype row as a route answers it: with the fresh signed URL the project read would mint (none in a
-    workspace until its prototypes are served, 3h-S7)."""
+    """A prototype row as a route answers it: with the fresh signed URL the project read would mint (a workspace's on
+    its own ``/ws/{ws}/prototypes/`` path, 3h-S7)."""
     return _with_signed_prototype_url(dict(item), project_id, workspace=workspace)
 
 

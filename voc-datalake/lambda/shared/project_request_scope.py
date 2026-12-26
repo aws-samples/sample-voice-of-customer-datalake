@@ -3,8 +3,8 @@
 
 ``project_scope(event, fresh=…)`` answers a ``ProjectScope``: the request's workspace (a ``WorkspaceScope``) and the
 caller's membership there (shared/workspace.py ``membership_of``, the gate's ``WorkspaceMembership``), or
-``DEPLOYMENT`` (both None), the deployment's projects as before. While the deployment's switch is off (every
-deployment today) it ALWAYS answers ``DEPLOYMENT``: the projects API keeps ignoring ``X-Workspace-Id``, as it always
+``DEPLOYMENT`` (both None), the deployment's projects as before. While the deployment's switch is off (an existing
+deployment before its migration's cut-over; a new deployment starts with it on) it ALWAYS answers ``DEPLOYMENT``: the projects API keeps ignoring ``X-Workspace-Id``, as it always
 has, so nothing a route does changes.
 
 Why projects have a seam of their own, where the other domain APIs honour the header as soon as they move: a
@@ -56,8 +56,8 @@ __all__ = ['DEPLOYMENT', 'NOT_PER_WORKSPACE_YET_CODE', 'SCOPE_CONTEXT_KEY',
            'WORKSPACE_REQUIRED_CODE', 'ProjectScope', 'held_scope', 'is_workspace_member', 'project_scope',
            'refuse_project_create_elsewhere', 'workspace_members', 'workspace_role']
 
-#: The 409's code of a route not per workspace yet, asked in a workspace (3h-S12a-1): the projects routes'
-#: (api/projects_handler.py) and the engineering agents' (shared/engineering_workspace.py).
+#: The 409's code of a route asked in a workspace that it does not serve (3h-S12a-1): the projects API's fail-safe for
+#: a route not in its ``THREADED_ROUTES`` (api/projects_handler.py; ``NOT_YET`` is empty, every project route serves one).
 NOT_PER_WORKSPACE_YET_CODE: Final = 'not_per_workspace_yet'
 
 #: Where the projects API's middleware keeps the request's ``ProjectScope`` in the resolver's context.
@@ -73,8 +73,8 @@ def resolve_switch(env: Mapping[str, str]) -> bool:
     return env.get(RESOLVE_ENV) == RESOLVE_ON
 
 
-#: Whether the projects API resolves ``X-Workspace-Id`` at all: the deployment's switch, read once at start (off in
-#: every deployment today). Never set anywhere else in production code; tests turn it on.
+#: Whether the projects API resolves ``X-Workspace-Id`` at all: the deployment's switch, read once at start (on for a
+#: new deployment and after the migration's cut-over). Never set anywhere else in production code; tests turn it on.
 RESOLVE: bool = resolve_switch(os.environ)
 
 #: The 409 of a project request that names no workspace with the switch on (``RESOLVE``, 3h-S12a-2a): a deployment

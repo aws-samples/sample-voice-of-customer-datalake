@@ -71,6 +71,8 @@ LOOKBACK_DAYS: Final = 7
 REENQUEUE_AFTER_MINUTES: Final = 120
 SAFETY_MARGIN_MS: Final = 20_000
 SQS_BATCH: Final = 10
+#: The direct enqueues' kinds: ``agent_run`` (agents/run_memory.py); ``project_chat`` is a legacy kind no writer sends
+#: since the per-project chat became the unified assistant, still accepted so a message already queued is not refused.
 DIRECT_KINDS: Final = ('agent_run', 'project_chat')
 # SQS caps a message at 256 KiB; 60k characters of UTF-8 stays under it even
 # when every character takes three bytes, with room for the envelope.

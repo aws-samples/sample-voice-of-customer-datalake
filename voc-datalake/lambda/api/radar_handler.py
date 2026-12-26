@@ -10,8 +10,8 @@ Inside a workspace (``X-Workspace-Id``; docs/multi-workspace.md, decision 13) ev
 Radar: resolved first, before anything else (fresh for a write, from the warm cache for a read), its brand list,
 settings, reviews, releases, last scan and version (shared/radar_keys.py, shared/radar_store.py), its source profiles
 and its own numbers for the comparison. Its admins change the brand list and settings and start a scan (the
-deployment's ``admins`` group grants nothing there); a workspace keeps no Exa key yet (shared/radar_exa_routes.py
-answers 409 there). A request that names no workspace keeps the deployment's Radar, as before.
+deployment's ``admins`` group grants nothing there), its admins its own Exa key too (shared/radar_exa_routes.py:
+the workspace's credentials parameter). A request that names no workspace keeps the deployment's Radar, as before.
 
 Routes:
     GET  /radar                                 brands (with 90-day totals), last scan, settings

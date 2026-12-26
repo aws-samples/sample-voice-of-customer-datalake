@@ -97,7 +97,7 @@ subject `mcp:{token_id}` acting for the minter, so the route's own rules apply:
 - **its workspace** — a token minted inside a workspace, and an OAuth sign-in approved inside one, acts in it (the
   call carries its `X-Workspace-Id`, from the token or grant row, never from the MCP request), with the person's
   membership there, at most as an editor: on every route that acts in its workspace, removing them from the
-  workspace stops it there (the routes not moved yet still answer for the deployment, as for every caller). Only a
+  workspace stops it there. Only a
   member can create one there (`shared/mcp_workspace_pin.py`: a platform admin who is not a member gets 403). A
   re-consent replaces the grant, workspace included. One made with no workspace acts for the deployment
   ([multi-workspace](multi-workspace.md), Request flow).

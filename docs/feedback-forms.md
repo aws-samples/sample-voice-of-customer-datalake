@@ -1547,8 +1547,9 @@ created there is that workspace's, and its submissions are ingested into that wo
   deleted, a lookup row without its form, and an unknown id all answer the same 404.
 - A workspace's form uses its workspace's own categories (its preset routing) and
   `feedback_form` source profile (its PII policy; its raw copy is opt-in through that
-  workspace's own profile); the deployment's profile opts no workspace in. Participant
-  asks stay a deployment feature: a workspace's form attributes no answer to an ask. A workspace's prototypes get
+  workspace's own profile); the deployment's profile opts no workspace in. A workspace's
+  form attributes an answer to its own workspace's participant asks (8.00.00: asks are per workspace,
+  `lambda/shared/feedback_form_participants.py`), never another's. A workspace's prototypes get
   their own pin forms ([Prototype pin forms](#prototype-pin-forms-form_type-prototype_pin)).
 - While the freeze of a deployment's move into its default workspace stands
   ([multi-workspace.md → The cut-over mark](multi-workspace.md#the-cut-over-mark)), a submit or beacon to a

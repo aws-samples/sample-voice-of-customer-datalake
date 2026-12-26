@@ -1888,8 +1888,8 @@ def submit_form_feedback(form_id: str):
 
     A workspace's form (its lookup row's workspace, never the request's) queues the submission with that
     ``workspace_id`` (``workspace_payload``, after every other field) and keeps its raw copy under
-    ``ws/{ws}/raw/feedback_form/``. Participant asks are the deployment's (phase 3): only a deployment form attributes
-    an answer to an ask. A prototype's pin form (its type and its ``pf_`` id) takes the pin path in its own scope: a
+    ``ws/{ws}/raw/feedback_form/``. An answer is attributed to a participant ask of the form's own scope (8.00.00: asks
+    are per workspace, so a workspace's form attributes its own workspace's asks). A prototype's pin form (its type and its ``pf_`` id) takes the pin path in its own scope: a
     workspace's (its lookup row names it, 3h-S7) stores the pin in that workspace's partition.
     """
     form_id = _public_form_id(form_id)

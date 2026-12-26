@@ -1634,7 +1634,7 @@ for the 30 days.
 |---|---|---|
 | 1. Control plane | `voc-workspaces`, `platform-admins`, `/me/workspaces`, the picker, `/workspace/{slug}`, the workspace layer, members, the platform console, the credentials store | Done |
 | 2. Data path | Ingestion → processor → feedback → aggregator → read APIs by workspace; the tick's fan-out; public routes; the [configuration cut-over](#the-configuration-cut-over-70800); imports; erasure and reprocess in a workspace | Done; email intake: [Email intake per workspace](#email-intake-per-workspace) |
-| 3. Everything else | Settings, Radar, projects, the assistant, memory, agents, plans, MCP tokens, cache counters, logs; ends with 3h (new deployments born on workspaces, existing ones moved into `default`) | In progress: [the project plan](#the-project-plan-phase-3), [the migration](#the-migration-into-default-3h-m0-to-m4) |
+| 3. Everything else | Settings, Radar, projects, the assistant, memory, agents, plans, MCP tokens, cache counters, logs; ends with 3h (new deployments born on workspaces, existing ones moved into `default`) | Done in 8.00.00 ([the project plan](#the-project-plan-phase-3)); an existing deployment moves with [the migration](#the-migration-into-default-3h-m0-to-m4), run by its operator |
 | 4. Lifecycle and cost | Export (4a–4c), status check (4d-1), hard delete (4d-2), cost (slices A, B), a workspace's whole-source erasure | Done; hard delete on by default (`-c workspaceHardDelete=false` turns it off) |
 | 5. Import plugin | Sharing as an import ([below](#workspace-import-plugin-later)) | Later |
 

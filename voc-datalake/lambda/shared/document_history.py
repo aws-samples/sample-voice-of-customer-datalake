@@ -27,7 +27,7 @@ carry ``expected_revision`` — the revision it loaded (unmanaged: ``revision``,
 409 when the document moved on since. Absent, there is no check: the assistant's
 ``update_document`` and MCP's ``documents_update`` send none, exactly as before.
 
-**Per workspace** (plumbing since 7.27.00: no route passes one yet, docs/multi-workspace.md, the project plan 3b):
+**Per workspace** (since 7.27.00, docs/multi-workspace.md, the project plan 3b; the routes pass the request's):
 every operation takes ``workspace``. Without one the requests are exactly the deployment's; in one, the series is
 read from the workspace's project partition and the revisions from its version partition (shared/project_keys.py),
 through the workspace layer, and a document row of another scope is refused before DynamoDB.
@@ -393,8 +393,7 @@ def require_series_head(table: Any, project_id: str, document: dict, *,
                         workspace: WorkspaceScope | None) -> None:
     """The stale-series ConflictError (409) when the PR/FAQ / PRD ``document`` is no longer its series' head:
     a version was saved since it was read. ``revise_document`` checks it again in its write. Read in ``workspace``
-    when given (since 7.37.00); its one caller, Revise from comments (shared/document_revision.py), refuses a
-    workspace until the switch (3h), so none passes one yet."""
+    when given (since 7.37.00), as its one caller, Revise from comments (shared/document_revision.py), passes it."""
     document_type = _revised_type(document)
     head = series_head_version(table, project_id, document_type, series_base(document), workspace=workspace)
     if head != int(document['version']):
@@ -410,8 +409,8 @@ def revise_document(table: Any, project_id: str, document: dict, content: str, *
     pass read it); ``revise_id`` is the version's allocation id (the write is idempotent). The row
     records who asked (``edited_by``: the starter's ``{sub, kind}``), ``edit_kind`` ``revise`` and
     what wrote it (``llm_metadata``: ``{model, prompt_version}``, shared.document_revision.pass_llm_metadata).
-    Written in ``workspace`` when given (since 7.37.00), as ``require_series_head``; Revise from comments refuses a
-    workspace until the switch (3h), so none passes one yet.
+    Written in ``workspace`` when given (since 7.37.00), as ``require_series_head``; Revise from comments passes the
+    request's workspace.
     """
     document_type = _revised_type(document)
     provenance = {'edit_kind': EDIT_KIND_REVISE, 'edited_from_id': document['document_id'], 'edited_by': dict(actor),

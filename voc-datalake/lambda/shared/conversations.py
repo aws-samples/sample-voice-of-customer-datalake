@@ -3,8 +3,8 @@
 Whose conversations a partition holds (docs/multi-workspace.md, "Request flow": the assistant's conversations): ``USER#{sub}`` for a request that
 names no workspace (the deployment as before), ``WS#{ws}#USER#{sub}`` inside a workspace the caller is a member of
 (``conversation_partition``; the stream Lambda builds the same, lambda/stream/src/assistant/session/record.ts
-``callerPartition``, LOCKSTEP). The memory workers read only ``USER#`` partitions: a workspace's conversations are
-not mined for memories until memory moves under its workspace.
+``callerPartition``, LOCKSTEP). The memory workers mine both: a workspace's conversations are extracted into that
+workspace's memory (memory/scanner/handler.py, memory/extractor/handler.py ``session_message``'s ``workspace_id``).
 
 Who has conversations in a workspace (since 7.19.00): ``WS#{ws}#CONVERSANTS`` / ``{sub}`` with ``first_at``, one row
 per person who ever kept a conversation there (``conversant_key``; record.ts ``conversantKey``, LOCKSTEP, both pinned

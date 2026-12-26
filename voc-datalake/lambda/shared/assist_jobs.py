@@ -25,7 +25,7 @@ Where a row lives (``pk``):
 - ``ASSIST#{caller_sub}`` for assists outside a project (categories, URL
   analysis), so a caller can only ever read their own (``owner_pk``).
 
-In a workspace (since 7.29.00, slice 3c of docs/multi-workspace.md's project plan; no route passes one yet) the
+In a workspace (since 7.29.00, slice 3c of docs/multi-workspace.md's project plan; the routes pass the request's since 3h-S8) the
 request side (``start``, ``start_owned``, ``get``, ``owner_pk``) takes the request's resolved membership
 (``workspace``, a ``WorkspaceContext``): the row's partitions are that workspace's (``WS#{ws}#PROJECT#{id}``,
 ``WS#{ws}#ASSIST#{sub}``, its index partition ``WS#{ws}#STATUS#{status}``: shared/project_keys.py ``job_status_pk``),

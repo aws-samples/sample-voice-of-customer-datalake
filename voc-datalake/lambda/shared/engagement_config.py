@@ -26,8 +26,8 @@ from shared.ws_repo import WorkspaceScope
 
 PARTICIPANTS_TABLE_ENV: Final = 'PARTICIPANTS_TABLE'
 FEATURE_REQUESTS_TABLE_ENV: Final = 'FEATURE_REQUESTS_TABLE'
-#: The deployment's brand row (a workspace's is under it, lambda/api/settings_handler.py; the engagement API reads
-#: this one until it moves into its workspace).
+#: The deployment's brand row (a workspace's is its own ``WS#{ws}#SETTINGS#brand``, lambda/api/settings_handler.py,
+#: which ``brand_name`` reads for a request in that workspace).
 BRAND_KEY: Final = {'pk': 'SETTINGS#brand', 'sk': 'config'}
 
 
@@ -69,7 +69,8 @@ def engagement_function() -> str:
 def brand_name(*, workspace: WorkspaceScope | None = None) -> str:
     """The brand name (Administration -> General), '' when unset or the table is not configured (a read error
     propagates): the deployment's, or a workspace's
-    own (``WS#{ws}#SETTINGS#brand``, read through the workspace's view; since 7.31.00, no route passes one yet)."""
+    own (``WS#{ws}#SETTINGS#brand``, read through the workspace's view; the participants and boards routes pass the
+    request's workspace)."""
     table = get_aggregates_table()
     if table is None:
         return ''
