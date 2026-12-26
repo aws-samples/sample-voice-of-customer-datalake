@@ -37,8 +37,8 @@ from shared.ingest_tables import scoped_calls
 from shared.logging import logger
 from shared.project_access import Caller
 from shared.tables import get_workspaces_table
-from shared.workspace_ids import ACTIVE
-from shared.ws_repo import WorkspaceScope, workspace_status
+from shared.workspace import is_active
+from shared.ws_repo import WorkspaceScope
 
 ORIGIN_ENV: Final = 'ALLOWED_ORIGIN'
 
@@ -204,7 +204,7 @@ def _is_active(ws: str) -> bool:
     if table is None:
         return True
     try:
-        return workspace_status(table, WorkspaceScope(ws)) == ACTIVE
+        return is_active(table, ws)
     except (ClientError, BotoCoreError, ValueError):
         logger.warning('Brief email: a workspace status could not be read; its scope is kept')
         return True
