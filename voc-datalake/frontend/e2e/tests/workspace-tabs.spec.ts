@@ -17,7 +17,8 @@
  * where the tab's own item lives there (`leaksLive`), its live test is an expected failure until then.
  *
  * - **The dev mock** (its second pass, `@switched`: VITE_PROJECTS_PER_WORKSPACE=true): its two workspaces with the
- *   projects' switch on and the caller an admin of both (`PUT /__mock/workspaces {"enabled": true, "resolve": true,
+ *   projects' switch on, every workspace's data its own (8.00.00's split: `ownData`, mock-own-data.js) and the caller
+ *   an admin of both (`PUT /__mock/workspaces {"enabled": true, "resolve": true, "ownData": true,
  *   "adminEverywhere": true}`); A is acme, B juniper. The not-member check makes the caller juniper's member only.
  * - **Live** (`E2E_SITE`/`BASE_URL`, the two e2e users, the owner's step 3 on a fresh stack): `E2E_TABS_A` and
  *   `E2E_TABS_B` name two workspaces the e2e admin administers, and the e2e user must be a member of B and not of A.
@@ -165,8 +166,9 @@ test.describe('every tab keeps to its workspace @switched', () => {
 
   test.beforeAll(async () => {
     if (MOCK) {
-      expect((await apiCall('admin', 'PUT', '/__mock/workspaces', { enabled: true, resolve: true, adminEverywhere: true })).status)
-        .toBe(200)
+      expect((await apiCall('admin', 'PUT', '/__mock/workspaces', {
+        enabled: true, resolve: true, ownData: true, adminEverywhere: true,
+      })).status).toBe(200)
     }
     ;({ a, b } = await places())
   })

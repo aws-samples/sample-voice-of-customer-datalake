@@ -198,6 +198,11 @@ The deployment's side of create, rename, members and delete is `workspace-lifecy
 afterwards) and checks that Agents in acme lists acme's agent and none of the deployment's, every list call naming acme
 in `X-Workspace-Id`, that Run now on acme's agent sends that header too, and that juniper lists neither.
 
+`workspace-tabs.spec.ts` (`@switched`) turns `"ownData": true` on as well, with `"resolve": true` and
+`"adminEverywhere": true`: every mock store a tab reads is then the workspace's own (`mock-own-data.js`, empty until
+something is made there), so every tab of `e2e/lib/workspaceTabs.json` is `scoped` and asserted on the mock (A acme,
+B juniper). The live walk (`E2E_TABS_A` / `E2E_TABS_B`) asserts the same against a deployment.
+
 `workspace-first-run.spec.ts` (the first run of a deployment born on workspaces) runs ONLY there too: it creates a
 workspace and needs callers who belong to none.
 Each of its four parts sets the mock's switch as such a deployment (`PUT /__mock/workspaces {"enabled": true,

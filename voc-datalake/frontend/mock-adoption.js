@@ -4,7 +4,10 @@
 // lambda/shared/adoption_routes.py shape ({baselines, defaults, note, updated_at, max_hours, max_note_chars}).
 // The months are seeded from a fixed pattern (counts only, no person); the estimate is worked out from the baselines
 // at read time, as the server does. Stateful for the life of the mock process; the mock caller is an admin, so the
-// real routes' 403 is not reproduced. Wired into mock-server.js by handleDomainModules.
+// real routes' 403 is not reproduced. A workspace whose data is its own (mock-own-data.js) has its own baselines and
+// counts its own months, none yet: every figure 0. Wired into mock-server.js by handleDomainModules.
+
+import { ownStore, readsOwnData } from './mock-own-data.js';
 
 const VIEW = '/metrics/adoption';
 const SETTINGS = '/settings/adoption';
@@ -24,7 +27,10 @@ const ASSUMPTIONS = [
   ['live_projects', 'Deleted projects are not counted. Figures are as of the last daily rollup.'],
 ].map(([code, text]) => ({ code, text }));
 
-const settings = { baselines: {}, note: null, updated_at: null };
+const freshSettings = () => ({ baselines: {}, note: null, updated_at: null });
+const deploymentSettings = freshSettings();
+/** The request's baselines: a workspace's own (mock-own-data.js), else the deployment's. */
+const settingsOf = (req) => ownStore(req, 'adoption', freshSettings) ?? deploymentSettings;
 
 const monthOf = (date) => `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, '0')}`;
 function shift(month, by) {
@@ -59,8 +65,18 @@ function seededMonth(month) {
   };
 }
 
-const hoursOf = () => Object.fromEntries(TYPES.map((type) => [type, settings.baselines[type] ?? DEFAULTS[type]]));
-const baselines = () => Object.fromEntries(TYPES.map((type) => [type,
+/** A month of a workspace that has made nothing yet: every count 0, no cycle. */
+function emptyMonth() {
+  const zeros = (keys, value) => Object.fromEntries(keys.map((key) => [key, value()]));
+  return {
+    projects_started: 0, with: zeros(STEPS, () => 0), artifacts: zeros(TYPES, () => ({ ai: 0, human: 0 })),
+    decisions: { pursue: 0, park: 0, reject: 0 }, validated_decisions: 0, validation_reports: 0,
+    validation_runs: { real: 0, synthetic: 0 }, cycle_days: zeros(CYCLES, () => ({})), assistant_conversations: 0, agent_runs: 0,
+  };
+}
+
+const hoursOf = (settings) => Object.fromEntries(TYPES.map((type) => [type, settings.baselines[type] ?? DEFAULTS[type]]));
+const baselines = (settings) => Object.fromEntries(TYPES.map((type) => [type,
   { hours: settings.baselines[type] ?? DEFAULTS[type], saved: type in settings.baselines }]));
 
 function median(histogram) {
@@ -70,15 +86,15 @@ function median(histogram) {
   return values.length % 2 ? values[Math.floor(middle)] : (values[middle - 1] + values[middle]) / 2;
 }
 
-function periodView(period, months) {
-  const buckets = months.map(seededMonth);
+function periodView(period, months, { settings, monthAt }) {
+  const buckets = months.map(monthAt);
   const sum = (pick) => buckets.reduce((total, bucket) => total + pick(bucket), 0);
   const started = sum((b) => b.projects_started);
   const withSteps = Object.fromEntries(STEPS.map((step) => [step, sum((b) => b.with[step])]));
   const artifacts = Object.fromEntries(TYPES.map((type) => [type,
     { ai: sum((b) => b.artifacts[type].ai), human: sum((b) => b.artifacts[type].human) }]));
   const decisions = { pursue: sum((b) => b.decisions.pursue), park: sum((b) => b.decisions.park), reject: sum((b) => b.decisions.reject) };
-  const hours = hoursOf();
+  const hours = hoursOf(settings);
   const cycles = Object.fromEntries(CYCLES.map((cycle) => {
     const merged = {};
     for (const bucket of buckets) {
@@ -133,24 +149,27 @@ function byQuarter(months) {
   return quarters;
 }
 
-function view(params) {
+function view(params, req) {
   const now = new Date();
   const range = rangeOf(params, now);
   if (range.error) return [400, { success: false, error: range.error }];
+  const own = readsOwnData(req);
+  const place = { settings: settingsOf(req), monthAt: own ? emptyMonth : seededMonth };
+  const { settings } = place;
   const periods = range.grain === 'month'
-    ? range.months.map((month) => periodView(month, [month]))
-    : Object.entries(byQuarter(range.months)).map(([label, months]) => periodView(label, months));
+    ? range.months.map((month) => periodView(month, [month], place))
+    : Object.entries(byQuarter(range.months)).map(([label, months]) => periodView(label, months, place));
   const asOf = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), 3, 5)).toISOString();
   return [200, {
-    scope: 'deployment', grain: range.grain, from: range.months[0], to: range.months.at(-1), as_of: asOf,
+    scope: own ? 'workspace' : 'deployment', grain: range.grain, from: range.months[0], to: range.months.at(-1), as_of: asOf,
     complete: true, covered_from: shift(monthOf(now), -23), agent_runs_counted: true, periods,
-    totals: periodView('total', range.months),
-    time_saved: { estimate: true, label: LABEL, unit: 'hours', baselines: baselines(), note: settings.note,
+    totals: periodView('total', range.months, place),
+    time_saved: { estimate: true, label: LABEL, unit: 'hours', baselines: baselines(settings), note: settings.note,
       updated_at: settings.updated_at, assumptions: ASSUMPTIONS },
   }];
 }
 
-const settingsView = () => ({ baselines: baselines(), defaults: { ...DEFAULTS }, note: settings.note,
+const settingsView = (settings) => ({ baselines: baselines(settings), defaults: { ...DEFAULTS }, note: settings.note,
   updated_at: settings.updated_at, max_hours: MAX_HOURS, max_note_chars: MAX_NOTE });
 
 /** The baselines a body sets, applied to `into`; the refusal message, else null. */
@@ -178,7 +197,7 @@ function mergedNote(note, into) {
 }
 
 /** validate_changes and merged_config: the next settings, or a refusal message. */
-function merged(body) {
+function merged(settings, body) {
   const given = Object.keys(body ?? {});
   const unknown = given.filter((key) => !['baselines', 'note'].includes(key));
   if (unknown.length > 0) return { error: `Unknown field(s): ${unknown.sort().join(', ')}` };
@@ -193,18 +212,19 @@ function merged(body) {
 export function handleAdoptionRoutes(req, res, url, send, shared) {
   if (url.pathname === VIEW) {
     if (req.method !== 'GET') { send(405, { success: false, error: 'Method not allowed' }); return true; }
-    const [status, body] = view(url.searchParams);
+    const [status, body] = view(url.searchParams, req);
     send(status, body);
     return true;
   }
   if (url.pathname !== SETTINGS) return false;
-  if (req.method === 'GET') { send(200, settingsView()); return true; }
+  const settings = settingsOf(req);
+  if (req.method === 'GET') { send(200, settingsView(settings)); return true; }
   if (req.method !== 'PUT') { send(405, { success: false, error: 'Method not allowed' }); return true; }
   shared.collectJson(req, res, (body) => {
-    const { next, error } = merged(body);
+    const { next, error } = merged(settings, body);
     if (error) { send(400, { success: false, error }); return; }
     Object.assign(settings, next, { updated_at: new Date().toISOString() });
-    send(200, settingsView());
+    send(200, settingsView(settings));
   });
   return true;
 }

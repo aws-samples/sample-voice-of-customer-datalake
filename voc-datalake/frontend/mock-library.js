@@ -14,10 +14,12 @@
 // words; any other file a line about it). Errors are `{success: false, error, code}`.
 //
 // Stateful for the life of the mock process, seeded with three fictional ready items, so the assistant's `#` picker
-// and the Library page have something to show in `npm run dev`. Wired into mock-server.js by handleDomainModules.
+// and the Library page have something to show in `npm run dev`. A workspace whose data is its own (mock-own-data.js)
+// has its own library, empty until something is uploaded there. Wired into mock-server.js by handleDomainModules.
 
 import { randomBytes } from 'node:crypto';
 
+import { everyOwnStore, ownStore } from './mock-own-data.js';
 import { WORKSPACE_REQUIRED, named, resolving, workspaceHome } from './mock-workspaces.js';
 
 const LIBRARY_PATH = /^\/projects\/library(?:\/([^/]+))?(?:\/(text|uploaded|retry))?$/;
@@ -49,8 +51,17 @@ const FORMATS = {
 };
 const NATIVE_DOCUMENTS = new Set(['pdf', 'csv', 'doc', 'docx', 'xls', 'xlsx', 'html', 'txt', 'md']);
 
-const items = new Map(); // item_id -> stored item (with `text` and `uploaded` beside its public fields)
+/** The deployment's library: item_id -> stored item (with `text` and `uploaded` beside its public fields). */
+const deploymentItems = new Map();
 const seeded = { done: false };
+/**
+ * The request's library: the deployment's, or the workspace's own (mock-own-data.js). handleLibraryRoutes points it
+ * at the request's before its routes run, which they do synchronously; a timer keeps the library it started in.
+ */
+let items = deploymentItems;
+const libraryOf = (req) => ownStore(req, 'library', () => new Map()) ?? deploymentItems;
+/** The stored item of an upload's id, in whichever library holds it (the browser's PUT names no workspace). */
+const uploadedItem = (itemId) => [deploymentItems, ...everyOwnStore('library')].map((library) => library.get(itemId)).find(Boolean);
 
 const nowIso = () => new Date().toISOString();
 const stamp = (date = new Date()) => date.toISOString().replace(/\D/g, '').slice(0, 14);
@@ -109,7 +120,7 @@ function partsOf(text) {
 
 function seedItem({ id, slug, title, source, docDate, tags, filename, contentType, bytes, text, pages, createdAt }) {
   const format = FORMATS[contentType];
-  items.set(id, {
+  deploymentItems.set(id, {
     item_id: id, title, slug, source, doc_date: docDate, tags, filename, content_type: contentType, format, bytes,
     status: 'ready', extracted_chars: text.length, ...(pages ? { pages } : {}), chunks: Math.max(1, Math.ceil(text.length / 1600)),
     native: isNative(format, bytes), method: 'stdlib', created_by: CALLER, created_at: createdAt, updated_by: CALLER,
@@ -251,8 +262,9 @@ function startReading(item) {
   item.updated_at = nowIso();
   item.extract_started_at = item.updated_at;
   delete item.error;
+  const library = items;
   setTimeout(() => {
-    if (items.get(item.item_id) !== item || item.status !== 'extracting') return;
+    if (library.get(item.item_id) !== item || item.status !== 'extracting') return;
     item.status = 'ready';
     item.extracted_chars = item.text.length;
     item.chunks = Math.max(1, Math.ceil(item.text.length / 1600));
@@ -358,7 +370,7 @@ function uploadTarget(req, res, send, itemId) {
   const chunks = [];
   req.on('data', (chunk) => { chunks.push(chunk); });
   req.on('end', () => {
-    const item = items.get(itemId);
+    const item = uploadedItem(itemId);
     if (!item) return send(404, { success: false, error: 'Upload target not found' });
     if (item.uploaded) return send(412, { success: false, error: 'At least one of the pre-conditions you specified did not hold' });
     const data = Buffer.concat(chunks);
@@ -378,7 +390,7 @@ export function handleLibraryRoutes(req, res, url, send, shared) {
   }
   if (upload && req.method === 'GET') {
     seed();
-    const item = items.get(decodeURIComponent(upload[1]));
+    const item = uploadedItem(decodeURIComponent(upload[1]));
     if (!item) send(404, { success: false, error: 'Not found' });
     else send(200, { success: true, filename: item.filename, note: 'The mock keeps no original file.' });
     return true;
@@ -387,6 +399,7 @@ export function handleLibraryRoutes(req, res, url, send, shared) {
   if (!match) return false;
   seed();
   const respond = (body) => {
+    items = libraryOf(req);
     try {
       send(...libraryRoute(req, match, body, url, shared));
     } catch (error) {

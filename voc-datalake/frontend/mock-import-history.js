@@ -7,6 +7,7 @@
 // Wired into mock-server.js by handleDomainModules; claims only its own two routes.
 
 import { randomUUID } from 'node:crypto';
+import { ownStore } from './mock-own-data.js';
 
 const DAY_MS = 86_400_000;
 const MAX_MESSAGES = 200;
@@ -37,7 +38,10 @@ function runStatus(counts, hasErrors) {
 }
 
 /** Newest first, like the real listing (sk `{started_at}#{run_id}`, ScanIndexForward false). */
+/** The deployment's import runs, newest first; a workspace whose data is its own keeps its own (mock-own-data.js). */
 const runs = [];
+/** The request's import runs (the manual import routes act in its workspace: `WS#{ws}#IMPORT_RUN`). */
+export const importRunsOf = (req) => ownStore(req, 'importRuns', () => []) ?? runs;
 
 /** A CSV upload's counts from the rows its parser dropped, as manual_import_handler._csv_counts. */
 export function csvUploadCounts(imported, { skipped, duplicate }) {
@@ -49,7 +53,7 @@ export function csvUploadCounts(imported, { skipped, duplicate }) {
  * `run`: {method, source, source_id?, counts: {received, imported, skipped?, duplicate?, failed?},
  * warnings?, errors?, raw_s3_key?, radar_brand?, started_at?, actor?, actor_email?}.
  */
-export function recordImportRun(run) {
+export function recordImportRun(run, into = runs) {
   const counts = { received: 0, imported: 0, skipped: 0, duplicate: 0, failed: 0, ...run.counts };
   const warnings = bounded(run.warnings ?? []);
   const errors = bounded(run.errors ?? []);
@@ -62,8 +66,8 @@ export function recordImportRun(run) {
     truncated: warnings.cut || errors.cut, raw_s3_key: run.raw_s3_key ?? null, radar_brand: run.radar_brand ?? null,
     links_queued: run.links_queued ?? null, warnings: warnings.kept, errors: errors.kept,
   };
-  runs.push(record);
-  runs.sort((a, b) => `${b.started_at}#${b.run_id}`.localeCompare(`${a.started_at}#${a.run_id}`));
+  into.push(record);
+  into.sort((a, b) => `${b.started_at}#${b.run_id}`.localeCompare(`${a.started_at}#${a.run_id}`));
   return record.run_id;
 }
 
@@ -104,7 +108,7 @@ function parseLimit(raw) {
 }
 
 /** GET /scrapers/manual/history?limit=&cursor= — the cursor is opaque (here: the next offset). */
-function listRuns(url) {
+function listRuns(url, runs) {
   const limit = parseLimit(url.searchParams.get('limit'));
   const cursor = url.searchParams.get('cursor') ?? '';
   const offset = cursor === '' ? 0 : Number(Buffer.from(cursor, 'base64url').toString('utf8'));
@@ -114,7 +118,7 @@ function listRuns(url) {
   return [200, { runs: page, next_cursor: next }];
 }
 
-function getRun(runId) {
+function getRun(runId, runs) {
   const run = UUID.test(runId) ? runs.find((r) => r.run_id === runId) : undefined;
   return run ? [200, { run: structuredClone(run) }] : fail(404, 'Import run not found');
 }
@@ -122,11 +126,11 @@ function getRun(runId) {
 export function handleImportHistoryRoutes(req, _res, url, send) {
   if (req.method !== 'GET') return false;
   if (url.pathname === HISTORY_PATH) {
-    send(...listRuns(url));
+    send(...listRuns(url, importRunsOf(req)));
     return true;
   }
   const match = DETAIL_PATH.exec(url.pathname);
   if (!match) return false;
-  send(...getRun(decodeURIComponent(match[1])));
+  send(...getRun(decodeURIComponent(match[1]), importRunsOf(req)));
   return true;
 }

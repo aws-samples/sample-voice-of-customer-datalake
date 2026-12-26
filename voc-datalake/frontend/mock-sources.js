@@ -758,7 +758,7 @@ function confirmImport(ctx, body) {
     method: 'paste', source: job.source_origin,
     counts: { received: finalReviews.length, imported: kept.length, skipped: leftOut.length },
     raw_s3_key: `s3://${MOCK_RAW_BUCKET}/${key}`,
-  });
+  }, shared.importRuns);
   return [200, { success: true, imported_count: kept.length, s3_uri: `s3://${MOCK_RAW_BUCKET}/${key}`, ...unredacted(leftOut) }];
 }
 
@@ -825,7 +825,7 @@ function jsonUpload(ctx, body) {
   recordImportRun({
     ...jsonRunOrigin(body, sourceId), source_id: sourceId,
     counts: { received: items.length, imported: kept.length, skipped: leftOut.length }, raw_s3_key: `s3://${MOCK_RAW_BUCKET}/${key}`, radar_brand: radar.brand,
-  });
+  }, shared.importRuns);
   return [200, {
     success: true, imported_count: kept.length, total_items: items.length, s3_uri: `s3://${MOCK_RAW_BUCKET}/${key}`, ...unredacted(leftOut),
   }];
@@ -1031,7 +1031,7 @@ function importCsvPlan(shared, { csvText, sourceId, defaultSource, radar, plan, 
     method: 'csv', source: defaultSource, source_id: sourceId, warnings, raw_s3_key: result.s3_uri, radar_brand: radar.brand,
     ...(dataset ? { links_queued: plan.unchanged.length } : {}),
     counts: csvUploadCounts(items.length - leftOut.length, { ...drops, skipped: drops.skipped + leftOut.length }),
-  });
+  }, shared.importRuns);
   return result;
 }
 

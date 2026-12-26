@@ -7,6 +7,7 @@
 // may name only a key of it (`radarBrandRefusal`, lambda/shared/workspace_request.py `check_radar_brand`).
 // Stateful for the life of the mock process. Used by mock-radar.js, mock-server.js and mock-sources.js.
 
+import { readsOwnData } from './mock-own-data.js';
 import { NOT_WORKSPACE_ADMIN, resolve } from './mock-workspaces.js';
 
 const MAX_BRANDS = 25;
@@ -128,6 +129,15 @@ export function radarBrandRefusal(value, req) {
   const workspace = workspaceOf(req);
   if (workspace === null) return null;
   return workspaceBrands(workspace).some((brand) => brand.key === value) ? null : RADAR_BRAND_NOT_IN_WORKSPACE;
+}
+
+/**
+ * The brands the Radar pages show: inside a workspace whose data is its own (mock-own-data.js) that workspace's list
+ * alone, else the effective brands (the deployment's, which a workspace still shows until its data is its own).
+ */
+export function brandsInScope(shared, req) {
+  const workspace = workspaceOf(req);
+  return workspace !== null && readsOwnData(req) ? workspaceBrands(workspace) : effectiveBrands(shared);
 }
 
 /** The effective brands: the list first, then the legacy profile brands it does not already name. */
