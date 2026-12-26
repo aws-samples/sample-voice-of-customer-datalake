@@ -15,6 +15,8 @@ import { ADMIN_ONLY } from '@test/adminOnly'
 import type { PluginManifest, SetupInfo } from '../../plugins/types'
 import { expectScheduleToggleLocked, sourceScheduleMocks } from '../Scrapers/scrapers-fixtures'
 import { ConfigScopeContext } from '../../workspace/configScope'
+import { setCurrentWorkspace } from '../../workspace/currentWorkspace'
+import { ACME } from '@test/workspaceFixtures'
 import type { RequestScope } from '../../api/baseUrl'
 
 // Mock API
@@ -452,6 +454,35 @@ describe('SourceCard', () => {
 
       // user-event's clipboard stub records what the card wrote.
       expect(await navigator.clipboard.readText()).toBe('https://api.example.com/webhooks/test_source')
+    })
+
+    describe("in a workspace (8.00.00): the scope's own endpoint", () => {
+      afterEach(() => { setCurrentWorkspace(null) })
+
+      async function expandIn(scope: RequestScope) {
+        setCurrentWorkspace(ACME)
+        const user = userEvent.setup()
+        renderWithQueryClient(
+          <ConfigScopeContext.Provider value={scope}>
+            <SourceCard manifest={mockManifest} apiEndpoint="https://api.example.com/" isAdmin />
+          </ConfigScopeContext.Provider>)
+        await user.click(screen.getByRole('button', { name: /test source/i }))
+        return user
+      }
+
+      it("shows and copies the workspace's endpoint in its scope", async () => {
+        const user = await expandIn('workspace')
+        const url = `https://api.example.com/webhooks/test_source/${ACME.id}`
+        expect(screen.getByText(url)).toBeInTheDocument()
+        await user.click(screen.getByRole('button', { name: 'Copy webhook URL' }))
+        expect(await navigator.clipboard.readText()).toBe(url)
+      })
+
+      it("shows the deployment's endpoint in the deployment's scope", async () => {
+        await expandIn('deployment')
+        expect(screen.getByText('https://api.example.com/webhooks/test_source')).toBeInTheDocument()
+        expect(screen.queryByText(/webhooks\/test_source\/ws_/)).not.toBeInTheDocument()
+      })
     })
 
     it('shows documentation link when provided', async () => {

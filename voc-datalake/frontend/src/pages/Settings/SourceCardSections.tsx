@@ -42,6 +42,16 @@ function getSaveButtonState(
   return { disabled: isPending || !hasCredentials, adminGated: false }
 }
 
+/**
+ * The address a source's webhook delivers to (`<api>/webhooks/<id>`): in a workspace's scope that workspace's own
+ * endpoint, `<api>/webhooks/<id>/<workspace id>` (api-routes.ts `{ws}`, plugins/_shared/base_webhook.py: its deliveries
+ * land in the workspace, signed with its own webhook secret); the deployment's (`workspaceId` null) as before.
+ */
+export function webhookUrlOf(webhookBaseUrl: string, sourceKey: string, workspaceId: string | null): string {
+  const deployment = `${webhookBaseUrl}${sourceKey}`
+  return workspaceId === null ? deployment : `${deployment}/${encodeURIComponent(workspaceId)}`
+}
+
 // ============================================
 // Main Component
 // ============================================
@@ -50,12 +60,15 @@ interface WebhooksSectionProps {
   readonly webhooks: WebhookInfo[]
   readonly sourceKey: string
   readonly webhookBaseUrl: string
+  /** The workspace whose endpoint the card shows (its scope's: SourceCard.tsx), or null for the deployment's. */
+  readonly workspaceId: string | null
   readonly copiedUrl: string | null
   readonly onCopy: (text: string, id: string) => void
 }
 
-export function WebhooksSection({ webhooks, sourceKey, webhookBaseUrl, copiedUrl, onCopy }: WebhooksSectionProps) {
+export function WebhooksSection({ webhooks, sourceKey, webhookBaseUrl, workspaceId, copiedUrl, onCopy }: WebhooksSectionProps) {
   const { t } = useTranslation('settings')
+  const webhookUrl = webhookUrlOf(webhookBaseUrl, sourceKey, workspaceId)
   return (
     <div>
       <h4 className="text-sm font-semibold text-text mb-2 sm:mb-3 flex items-center gap-2">
@@ -63,7 +76,6 @@ export function WebhooksSection({ webhooks, sourceKey, webhookBaseUrl, copiedUrl
       </h4>
       <div className="space-y-2 sm:space-y-3">
         {webhooks.map((webhook, idx) => {
-          const webhookUrl = `${webhookBaseUrl}${sourceKey}`
           const webhookId = `${sourceKey}-${idx}`
           return (
             <div key={idx} className="bg-bg-accent p-2 sm:p-3 rounded-lg">

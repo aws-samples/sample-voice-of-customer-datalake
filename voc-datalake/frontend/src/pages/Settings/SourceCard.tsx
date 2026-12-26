@@ -29,6 +29,7 @@ import { useBrandEditRight } from './useBrandEditRight'
 import { useCopyToClipboard } from '../../hooks/useCopyToClipboard'
 import S3ImportExplorer from '../../components/S3ImportExplorer/S3ImportExplorer'
 import { scopedKey, useConfigScope } from '../../workspace/configScope'
+import { useCurrentWorkspace } from '../../workspace/currentWorkspace'
 import clsx from 'clsx'
 import type { PluginManifest } from '../../plugins/types'
 
@@ -123,6 +124,9 @@ export default function SourceCard({ manifest, apiEndpoint, isAdmin, initiallyOp
   })
 
   const webhookBaseUrl = apiEndpoint ? `${apiEndpoint}webhooks/` : ''
+  // (in the workspace's scope its own endpoint, `/webhooks/<id>/<ws>`; in the deployment's, or outside a workspace, none)
+  const currentWorkspace = useCurrentWorkspace()
+  const webhookWorkspaceId = scope === 'workspace' ? currentWorkspace?.id ?? null : null
 
   return (
     <div ref={cardRef} className="border border-border rounded-lg overflow-hidden scroll-mt-4">
@@ -152,6 +156,7 @@ export default function SourceCard({ manifest, apiEndpoint, isAdmin, initiallyOp
               webhooks={manifest.webhooks}
               sourceKey={manifest.id}
               webhookBaseUrl={webhookBaseUrl}
+              workspaceId={webhookWorkspaceId}
               copiedUrl={copiedUrl}
               onCopy={copyToClipboard}
             />
