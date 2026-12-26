@@ -190,5 +190,5 @@ class TestAWorkspacesBriefs:
 def test_the_erasure_marks_the_review_for_a_build_that_writes_after_its_lookup(aws, worker_context):
     put_feedback(aws, 'f1', metadata=JANE)
     _erase(aws, worker_context)
-    rows = aws['aggregates'].query(KeyConditionExpression=Key('pk').eq('BRIEFCITE#f1'))['Items']
-    assert [(row['sk'], row['job_id']) for row in rows] == [(citations.ERASED_SK, JOB_ID)]
+    rows = aws['aggregates'].query(KeyConditionExpression=Key('pk').eq('BRIEFCITE'))['Items']
+    assert [(row['sk'], row['job_id']) for row in rows] == [(f'f1#{citations.ERASED_SK}', JOB_ID)]

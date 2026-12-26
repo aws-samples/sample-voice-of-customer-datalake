@@ -94,10 +94,7 @@ def test_the_partitions_placed_only_at_a_named_sort_key_are_pinned(families):
     placed = [form for form in families.FORMS if form.kind != families.UNPLACED]
     only_at_a_sort_key = {form.key for form in placed if form.sk is not None
                           and not any(other.sk is None and other.matches(form.key) for other in placed)}
-    # MIGRATION#freeze: its one row, `freeze` (shared/migration_freeze.py); BRIEFCITE#: a review's citation index rows
-    # (8.00.00 W7b, shared/briefing_citations.py), by the brief they name (`BRIEF#`, `BRIEFORG#`) or an erasure's mark
-    # (`ERASED`), the only sort keys its writers write
-    assert only_at_a_sort_key == {'MIGRATION#freeze', 'BRIEFCITE#'}
+    assert only_at_a_sort_key == {'MIGRATION#freeze'}  # its one row, `freeze` (shared/migration_freeze.py)
 
 
 def test_every_form_the_code_writes_is_placed_or_named(families):

@@ -144,10 +144,20 @@ describe('voc-retention worker', () => {
   });
 
   it('holds exactly Get/Put/Update/Query plus the tombstone batches on aggregates, and a delete of test responses only', () => {
+    // (8.00.00, W7b) and a Scan of the keys alone (the test below).
     expect(allowedActions(statements(), 'dynamodb:', 'Aggregates')).toStrictEqual([
       'dynamodb:BatchGetItem', 'dynamodb:DeleteItem', 'dynamodb:GetItem', 'dynamodb:PutItem',
-      'dynamodb:Query', 'dynamodb:UpdateItem',
+      'dynamodb:Query', 'dynamodb:Scan', 'dynamodb:UpdateItem',
     ]);
+  });
+
+  it('scans voc-aggregates for the keys alone (the briefs\' citation backfill, W7b)', () => {
+    const scans = everyStatementOf(template, worker().Role['Fn::GetAtt'][0])
+      .filter((statement) => JSON.stringify(statement.Resource).includes('Aggregates')
+        && statementActions(statement).includes('dynamodb:Scan'));
+    expect(scans.map((statement) => [statementActions(statement), statement.Condition])).toStrictEqual([[
+      ['dynamodb:Scan'], { 'ForAllValues:StringEquals': { 'dynamodb:Attributes': ['pk', 'sk', 'metric_type', 'ws_counter'] },
+        StringEquals: { 'dynamodb:Select': 'SPECIFIC_ATTRIBUTES' } }]]);
   });
 
   /** Every Allow of the role (its inline AND managed policies, the audit-row guard's aside) on aggregates that names
@@ -160,11 +170,13 @@ describe('voc-retention worker', () => {
   const aggregatesDeletes = () => aggregatesAllows(['dynamodb:DeleteItem', 'dynamodb:BatchWriteItem', 'dynamodb:*']);
 
   it('deletes on aggregates only in the test responses\' partitions and the prioritization boards\' (form_tests.py, board_ballots.py)', () => {
+    // (8.00.00, W7b) and the briefs' citation index, the deployment's and one workspace's (briefs.py).
     // One statement, DeleteItem alone (never a batch), pinned to the deployment's test partition and one workspace
     // id's (`?`: one character each, so the pattern names exactly one workspace id's shape), and (7.170.00) the
     // deployment's board and one workspace id's, where an erasure by email deletes the person's ballots.
     expect(aggregatesDeletes().map((statement) => [statementActions(statement), statement.Condition])).toStrictEqual([
       [['dynamodb:DeleteItem'], { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [
+        'BRIEFCITE', `WS#ws_${'?'.repeat(26)}#BRIEFCITE`,
         'FEEDBACK_FORM_TEST', `WS#ws_${'?'.repeat(26)}#FEEDBACK_FORM_TEST`, `WS#ws_${'?'.repeat(26)}#WATERMARK_KEYS`,
         'PRIORITIZATION', `WS#ws_${'?'.repeat(26)}#PRIORITIZATION`] } }],
     ]);
@@ -507,11 +519,13 @@ describe('voc-retention worker', () => {
   });
 
   it('queries workspaces only in the platform\'s WORKSPACES listing (an erasure by email walks every listed workspace)', () => {
+    // The listing's partition, on the table and (8.00.00, W7b) on its by-id index, which the walk pages by id.
     const query = statements().filter((s) => s.effect === 'Allow' && s.resource.includes('Workspaces')
       && s.actions.includes('dynamodb:Query'));
-    expect(query.map((s) => s.actions)).toStrictEqual([['dynamodb:Query']]);
-    expect(JSON.stringify(template.toJSON())).toContain(
-      '{"ForAllValues:StringEquals":{"dynamodb:LeadingKeys":["WORKSPACES"]}}');
+    expect(query.map((s) => [s.actions, s.resource.includes('/index/gsi1-listing-by-id')])).toStrictEqual([
+      [['dynamodb:Query'], false], [['dynamodb:Query'], true]]);
+    const listing = '{"ForAllValues:StringEquals":{"dynamodb:LeadingKeys":["WORKSPACES"]}}';
+    expect(JSON.stringify(template.toJSON()).split(listing).length - 1).toBeGreaterThanOrEqual(2);
   });
 
   it('deletes objects and versions under raw/*, silver/* and each workspace\'s raw, silver and exports only, and lists versions of those prefixes only', () => {

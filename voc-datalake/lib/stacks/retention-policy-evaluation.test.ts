@@ -192,24 +192,33 @@ const PIN_FORM = 'pf_0123456789abcdef';
 const DELETE_RECORD = ['pk', 'sk', 'kind', 'target', 'actor', 'reason', 'deleted_at'];
 const NONE = { 'dynamodb:ReturnValues': 'NONE' };
 const SPECIFIC = { 'dynamodb:Select': 'SPECIFIC_ATTRIBUTES' };
-/** (8.00.00, W4a) An erasure's walk of the morning briefs (lambda/jobs/retention/briefs.py): the deployment's
- *  registry and each listed partition, a workspace's one brief partition, by Query (projected), and a brief row's
- *  cards, headline and summary rewritten; the table's own Query and UpdateItem, no new grant. */
+/** (8.00.00, W7b) The morning briefs (lambda/jobs/retention/briefs.py, brief_backfill.py): for each review an erasure
+ *  deletes, its mark put and its rows of the citation index read by Query, each brief row named read and redacted,
+ *  then those index rows deleted; and the backfill's Scan of the table's keys alone, each brief row it finds read by
+ *  key, its index rows put and the row marked. */
 const BRIEF_PARTITIONS = ['BRIEF#sub-ana', 'BRIEFORG#0123456789abcdef01234567', `WS#${WS}#BRIEF`];
+const CITATION_PARTITIONS = ['BRIEFCITE', `WS#${WS}#BRIEFCITE`];
 const BRIEF_REQUESTS: readonly Request[] = [
-  { what: 'the brief registry', action: 'dynamodb:Query', table: 'Aggregates', key: 'BRIEFINDEX', attributes: ['sk'],
-    context: SPECIFIC },
-  ...BRIEF_PARTITIONS.flatMap((key): Request[] => [
-    { what: `the brief rows of ${key}`, action: 'dynamodb:Query', table: 'Aggregates', key,
-      attributes: ['pk', 'sk', 'cards', 'headline', 'summary'], context: SPECIFIC },
-    { what: `a brief's redaction in ${key}`, action: 'dynamodb:UpdateItem', table: 'Aggregates', key,
-      attributes: ['pk', 'sk', 'cards', 'headline', 'summary'] },
+  ...CITATION_PARTITIONS.flatMap((key): Request[] => [
+    { what: `an erasure's mark in ${key}`, action: 'dynamodb:PutItem', table: 'Aggregates', key },
+    { what: `a review's index rows in ${key}`, action: 'dynamodb:Query', table: 'Aggregates', key },
+    { what: `a review's index row's delete in ${key}`, action: 'dynamodb:DeleteItem', table: 'Aggregates', key },
   ]),
+  ...BRIEF_PARTITIONS.flatMap((key): Request[] => [
+    { what: `a brief row of ${key}`, action: 'dynamodb:GetItem', table: 'Aggregates', key,
+      attributes: ['pk', 'sk', 'cards', 'headline', 'summary', 'generated_at', 'erased_evidence'] },
+    { what: `a brief's redaction in ${key}`, action: 'dynamodb:UpdateItem', table: 'Aggregates', key,
+      attributes: ['pk', 'sk', 'cards', 'headline', 'summary', 'erased_evidence'] },
+  ]),
+  { what: 'the backfill\'s keys-only Scan', action: 'dynamodb:Scan', table: 'Aggregates', attributes: ['pk', 'sk'],
+    context: SPECIFIC },
 ];
-/** A brief row is redacted, never deleted, and found by Query, never a Scan. */
-const BRIEFS_REFUSED: readonly Request[] = BRIEF_PARTITIONS.flatMap((key): Request[] =>
+/** A brief row is redacted, never deleted; a Scan of the table reads its keys alone. */
+const BRIEFS_REFUSED: readonly Request[] = [...BRIEF_PARTITIONS.flatMap((key): Request[] =>
   ['dynamodb:DeleteItem', 'dynamodb:BatchWriteItem'].map((action) => ({
-    what: `${action} of a brief in ${key}`, action, table: 'Aggregates', key })));
+    what: `${action} of a brief in ${key}`, action, table: 'Aggregates', key }))),
+  { what: 'a Scan reading the briefs\' cards', action: 'dynamodb:Scan', table: 'Aggregates',
+    attributes: ['pk', 'sk', 'cards'], context: SPECIFIC }];
 /** The requests the worker's code makes on every build. */
 const EVERY_BUILD: readonly Request[] = [
   { what: 'a feedback item', action: 'dynamodb:DeleteItem', table: 'Feedback', key: 'SOURCE#web' },

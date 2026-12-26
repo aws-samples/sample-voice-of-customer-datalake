@@ -28,15 +28,25 @@ import * as sns from 'aws-cdk-lib/aws-sns';
 import * as sqs from 'aws-cdk-lib/aws-sqs';
 import { Construct } from 'constructs';
 
+import { WORKSPACE_ID_PATTERN } from './core-buckets';
+
 import { grantClaudeModels } from '../utils/claude-model-grant';
 import { grantEmbeddingModel } from '../utils/memory-recall-grant';
 import { grantScheduledRunRecord } from '../utils/scheduled-run-grant';
+import { grantKeyScopedWrites } from '../utils/table-write-grants';
 import { createWorkerFunction, scheduleWorker, workerRole } from '../utils/worker-lambda';
 import { workspaceListingQueryStatement } from '../utils/workspace-listing-grant';
 import { grantMigrationFreezeRead, grantMigrationMarkRead, grantWorkspaceMembershipReads } from '../utils/workspace-resolution-grants';
 
 /** Base physical name of the brief queue, function and topic (`uniqueName()` adds account + region). */
 const BRIEFING_BASE_NAME = 'voc-briefing';
+/**
+ * (8.00.00, W7b) The morning brief's citation index in voc-aggregates (lambda/shared/briefing_citations.py): one
+ * partition a scope, the deployment's `BRIEFCITE` and a workspace's `WS#{ws}#BRIEFCITE` (one workspace id a pattern:
+ * `?` a character, since IAM's `*` would also match `#`). Its writers' deletes (the worker's stale rows,
+ * voc-retention's of an erased review) are pinned to exactly them; nothing else lives there.
+ */
+export const BRIEFCITE_PARTITIONS = ['BRIEFCITE', `WS#${WORKSPACE_ID_PATTERN}#BRIEFCITE`] as const;
 export const BRIEFING_DLQ_BASE_NAME = 'voc-briefing-dlq';
 const BUILD_TIMEOUT = cdk.Duration.minutes(5);
 /** At most this many briefs are built at once (the Bedrock quota is shared). */
@@ -99,9 +109,14 @@ function grantBriefingReads(worker: Construct, props: BriefingWorkerProps, role:
   // Reviews on the date / urgency indexes (signals, quotes).
   // Urgent reviews: keys from the urgency index (INCLUDE projection), then the fields by key.
   feedbackTable.grant(role, 'dynamodb:BatchGetItem', 'dynamodb:Query');
-  // Counters, category config, access rows, preferences, BRIEF#/BRIEFORG#/BRIEFSUB rows and (8.00.00, W4a) the
-  // BRIEFINDEX registry row put before each write of cards (lambda/shared/briefing_store.py `register_partition`).
-  aggregatesTable.grant(role, 'dynamodb:GetItem', 'dynamodb:PutItem', 'dynamodb:UpdateItem', 'dynamodb:Query');
+  // Counters, category config, access rows, preferences, BRIEF#/BRIEFORG#/BRIEFSUB rows and (8.00.00, W7b) the
+  // brief citation index's rows put before each write of a brief (lambda/shared/briefing_citations.py), whose
+  // erasure marks it reads back in one BatchGetItem after the write.
+  aggregatesTable.grant(role, 'dynamodb:GetItem', 'dynamodb:PutItem', 'dynamodb:UpdateItem', 'dynamodb:Query',
+    'dynamodb:BatchGetItem');
+  // Its one delete: the index rows of the reviews a rewritten brief no longer cites, on the index's partitions only
+  // (`BRIEFCITE_PARTITIONS`; a brief row is never deleted).
+  grantKeyScopedWrites(aggregatesTable, role, ['DeleteItem'], BRIEFCITE_PARTITIONS);
   // Memory recall (pool Query, touch-used UpdateItem) and the review queue counts.
   memoryTable.grant(role, 'dynamodb:Query', 'dynamodb:UpdateItem');
   // Agents listing (needs_human runs).

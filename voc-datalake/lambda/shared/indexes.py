@@ -36,6 +36,10 @@ AGGREGATES_BY_METRIC_TYPE_INDEX = 'gsi1-by-metric-type'
 # (shared/metric_keys.py ``WORKSPACE_COUNTER_ATTRIBUTE``), the workspace's delete's one complete listing of them.
 AGGREGATES_BY_WORKSPACE_COUNTER_INDEX = 'gsi2-by-workspace-counter'
 
+# voc-workspaces table: (8.00.00, W7b) the platform's listing (``WORKSPACES``) sorted by ``workspace_id``, keys and
+# ``created_at`` (jobs/retention/workspaces.py: a walk a rename cannot move a workspace across)
+WORKSPACES_LISTING_BY_ID_INDEX = 'gsi1-listing-by-id'
+
 # voc-projects table
 PROJECTS_BY_TYPE_INDEX = 'gsi1-by-type'
 

@@ -11,17 +11,18 @@ once per deployment, with no operator step:
   ``_phases``), so no erasure deletes a review before every older brief is indexed; a retention window with nothing to
   retain still starts it (``MODE``, an async invoke of the worker itself), so a deployment with no erasure finishes it
   within a day of the upgrade;
-- each step is one page of a keys-only Scan of voc-aggregates, filtered to the deployment's brief rows that hold cards
-  and carry no mark (a workspace's briefs were all written by 8.00.00: ``WS#{ws}#…`` is never read); each row found is
-  read strongly consistent and indexed (shared/brief_index_writes.py ``index_existing``: its index rows, its mark, then
+- each step is one page of a keys-only Scan of voc-aggregates (its IAM grant: the keys alone, ``Select``
+  ``SPECIFIC_ATTRIBUTES``), filtered on the key to the deployment's brief partitions (a workspace's briefs were all
+  written by 8.00.00: ``WS#{ws}#…`` is never read); each row found is read by key, strongly consistent, and one that
+  holds cards and carries no mark is indexed (shared/brief_index_writes.py ``index_existing``: its index rows, its mark, then
   any erasure meanwhile applied);
 - where the walk is lives in one row, ``BRIEFINDEX`` / ``CITATIONS`` (``start``: the Scan's next key; ``done``, once its
   last page is read; ``indexed``, the rows it indexed), moved conditionally on the step it read (``step_no``), so two
   runners never move it back; a run that meets ``done`` reads that one row and moves on.
 
 Cost: the Scan reads voc-aggregates once, whole (a Scan is billed by the size of what it reads, the projection only
-shrinks the answer), one page a step; then one GetItem, one PutItem per cited review and one UpdateItem per row found,
-plus one BatchGetItem of the erasure marks. Nothing is deleted.
+shrinks the answer), one page a step; then one GetItem per deployment brief row, and for each row indexed one PutItem
+per cited review, one UpdateItem and one BatchGetItem of the erasure marks. Nothing is deleted.
 """
 from __future__ import annotations
 
@@ -48,9 +49,9 @@ STEP_NO: Final = 'step_no'
 INDEXED: Final = 'indexed'
 #: The rows one Scan page evaluates (its 1 MB read limit applies first).
 SCAN_PAGE: Final = 500
-_FILTER: Final = ('attribute_exists(#c) AND attribute_not_exists(#i) '
-                  'AND (begins_with(#p, :reader) OR begins_with(#p, :org))')
-_NAMES: Final = {'#p': 'pk', '#s': 'sk', '#c': 'cards', '#i': citations.INDEXED_FIELD}
+#: On the key alone: the role's Scan may name no other attribute (lib/stacks/retention-worker.ts).
+_FILTER: Final = 'begins_with(#p, :reader) OR begins_with(#p, :org)'
+_NAMES: Final = {'#p': 'pk', '#s': 'sk'}
 _VALUES: Final = {':reader': store.BRIEF_PK_PREFIX, ':org': store.ORG_PK_PREFIX}
 _ROW_NAMES: Final = {'#p': 'pk', '#s': 'sk', '#c': 'cards', '#g': citations.GENERATED_AT, '#i': citations.INDEXED_FIELD}
 
@@ -98,7 +99,8 @@ def _save(aggregates_table: Any, read: Mapping[str, Any], moved: Mapping[str, An
 
 def _scan_page(aggregates_table: Any, start: Mapping[str, Any] | None) -> tuple[list[Any], dict[str, Any] | None]:
     """One keys-only page of the Scan from ``start``: the keys it found and the key the next page starts from."""
-    request: dict[str, Any] = {'ProjectionExpression': '#p, #s', 'FilterExpression': _FILTER, 'Limit': SCAN_PAGE,
+    request: dict[str, Any] = {'ProjectionExpression': '#p, #s', 'Select': 'SPECIFIC_ATTRIBUTES',
+                               'FilterExpression': _FILTER, 'Limit': SCAN_PAGE,
                                'ExpressionAttributeNames': dict(_NAMES), 'ExpressionAttributeValues': dict(_VALUES)}
     if start:
         request['ExclusiveStartKey'] = dict(start)

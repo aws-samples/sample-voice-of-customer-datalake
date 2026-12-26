@@ -25,17 +25,17 @@ OLDER = {'pk': 'BRIEF#sub-ada', 'sk': '2026-12-19', 'status': 'failed'}
 SUBSCRIBER = {'pk': 'BRIEFSUB', 'sk': 'USER#sub-ada', 'hour': 7, 'time_zone': 'Europe/Madrid'}
 PREFERENCES = {'pk': 'USERCTX#sub-ada', 'sk': 'briefing', 'language': 'es', 'instructions': 'Short, please'}
 # (8.00.00, W7b) the brief's citation index row of review f1 (shared/briefing_citations.py)
-CITATION = {'pk': 'BRIEFCITE#f1', 'sk': 'BRIEF#sub-ada#2026-12-20', 'feedback_id': 'f1', 'brief_pk': 'BRIEF#sub-ada',
+CITATION = {'pk': 'BRIEFCITE', 'sk': 'f1#BRIEF#sub-ada#2026-12-20', 'feedback_id': 'f1', 'brief_pk': 'BRIEF#sub-ada',
             'brief_sk': '2026-12-20', 'generated_at': '2026-12-20T07:00:00+00:00'}
-ROWS = [BRIEF, OLDER, SUBSCRIBER, PREFERENCES, CITATION]
+ORG_CITATION = {'pk': 'BRIEFCITE', 'sk': 'f1#BRIEFORG#abc#2026-12-20', 'feedback_id': 'f1', 'brief_pk': 'BRIEFORG#abc',
+                'brief_sk': '2026-12-20'}
+MARK = {'pk': 'BRIEFCITE', 'sk': 'f9#ERASED', 'feedback_id': 'f9', 'ttl': 1767225600}
+ROWS = [BRIEF, OLDER, SUBSCRIBER, PREFERENCES, CITATION, ORG_CITATION, MARK]
 # voc-retention's backfill of the index, done (the step refuses before it: brief_citations_not_indexed).
 INDEXED = {'pk': 'BRIEFINDEX', 'sk': 'CITATIONS', 'done': True, 'step_no': 1}
-# Rows the step leaves alone: an org layer and its index row (rebuilt), an erasure's mark (expires), the backfill's
-# row (kept), a person's objectives and onboarding (other families').
-LEFT = [{'pk': 'BRIEFORG#abc', 'sk': '2026-12-20', 'cards': []},
-        {'pk': 'BRIEFCITE#f1', 'sk': 'BRIEFORG#abc#2026-12-20', 'feedback_id': 'f1', 'brief_pk': 'BRIEFORG#abc',
-         'brief_sk': '2026-12-20'},
-        {'pk': 'BRIEFCITE#f9', 'sk': 'ERASED', 'feedback_id': 'f9', 'ttl': 1767225600}, INDEXED,
+# Rows the step leaves alone: an org layer (rebuilt), the backfill's row (kept), a person's objectives and onboarding
+# (other families').
+LEFT = [{'pk': 'BRIEFORG#abc', 'sk': '2026-12-20', 'cards': []}, INDEXED,
         {'pk': 'USERCTX#sub-ada', 'sk': 'config', 'objectives': ['retention']},
         {'pk': 'USERCTX#sub-ada', 'sk': 'onboarding', 'state': 'active'}]
 
@@ -60,7 +60,10 @@ def _expected(ws: str) -> dict[tuple[str, str], dict[str, Any]]:
     return {(part, 'USER#sub-ada#2026-12-20'): BRIEF, (part, 'USER#sub-ada#2026-12-19'): OLDER,
             (part, 'SUB#sub-ada'): SUBSCRIBER, (part, 'PREF#sub-ada'): PREFERENCES,
             (f'WS#{ws}#BRIEFCITE', 'f1#USER#sub-ada#2026-12-20'): {
-                **CITATION, 'brief_pk': part, 'brief_sk': 'USER#sub-ada#2026-12-20'}}
+                **CITATION, 'brief_pk': part, 'brief_sk': 'USER#sub-ada#2026-12-20'},
+            (f'WS#{ws}#BRIEFCITE', 'f1#ORG#abc#2026-12-20'): {
+                **ORG_CITATION, 'brief_pk': part, 'brief_sk': 'ORG#abc#2026-12-20'},
+            (f'WS#{ws}#BRIEFCITE', 'f9#ERASED'): MARK}
 
 
 def test_the_step_is_registered_and_m1_places_the_brief_families(script):
@@ -72,10 +75,8 @@ def test_the_step_is_registered_and_m1_places_the_brief_families(script):
                       ('brief_preferences', families.MOVES), ('brief_org_layers', families.REBUILT),
                       # the citation index's backfill row: a control row, kept (8.00.00)
                       ('brief_index', families.KEPT),
-                      # (W7b) the citation index: a person's brief's moves with it, an org layer's is rebuilt with it,
-                      # an erasure's marks expire where they are
-                      ('brief_citations', families.MOVES), ('brief_org_citations', families.REBUILT),
-                      ('brief_erasure_marks', families.TTL)}
+                      # (W7b) the citation index, moved with the briefs
+                      ('brief_citations', families.MOVES)}
     assert all(('voc-aggregates', name) in families.STEPPED
                for name in ('briefs', 'brief_subscribers', 'brief_preferences', 'brief_citations'))
 
@@ -84,9 +85,7 @@ def test_the_step_is_registered_and_m1_places_the_brief_families(script):
     ('BRIEF#sub-ada', '2026-12-20', 'briefs'), ('BRIEFSUB', 'USER#sub-ada', 'brief_subscribers'),
     ('USERCTX#sub-ada', 'briefing', 'brief_preferences'), ('BRIEFORG#abc', '2026-12-20', 'brief_org_layers'),
     ('USERCTX#sub-ada', 'config', 'user_contexts'), ('USERCTX#sub-ada', 'onboarding', 'person_preferences'),
-    ('BRIEFCITE#f1', 'BRIEF#sub-ada#2026-12-20', 'brief_citations'),
-    ('BRIEFCITE#f1', 'BRIEFORG#abc#2026-12-20', 'brief_org_citations'), ('BRIEFCITE#f1', 'ERASED', 'brief_erasure_marks'),
-    ('BRIEFINDEX', 'CITATIONS', 'brief_index')])
+    ('BRIEFCITE', 'f1#BRIEF#sub-ada#2026-12-20', 'brief_citations'), ('BRIEFINDEX', 'CITATIONS', 'brief_index')])
 def test_each_brief_row_is_placed_in_its_own_family_and_no_longer_unplaced(script, pk, sk, family):
     form = script.m1.families.classify('voc-aggregates', pk, sk)
     assert form is not None
@@ -99,7 +98,7 @@ def test_a_dry_run_counts_the_rows_and_writes_nothing(script, deployment):
     assert (report['status'], report['outcome']) == ('ready', 'would_copy')
     assert {name: report['families'][name] for name in ('briefs', 'brief_subscribers', 'brief_preferences',
                                                         'brief_citations')} == {
-        'briefs': 2, 'brief_subscribers': 1, 'brief_preferences': 1, 'brief_citations': 1}
+        'briefs': 2, 'brief_subscribers': 1, 'brief_preferences': 1, 'brief_citations': 3}
     assert rows_by_key(deployment.aggregates) == before
 
 
@@ -108,7 +107,7 @@ def test_default_holds_the_same_briefs_subscribers_and_preferences_under_its_own
     assert (report['status'], report['outcome']) == ('ready', 'copied')
     defaults = copies_of(deployment)
     expected = _expected(deployment.ws)
-    assert set(defaults) == set(expected)  # the org layer, its index row and the other USERCTX rows are not copied
+    assert set(defaults) == set(expected)  # the org layer and the other USERCTX rows are not copied
     for key, row in expected.items():
         copied = defaults[key]
         assert {name: copied[name] for name in row if name not in ('pk', 'sk')} == {
@@ -139,7 +138,7 @@ def test_the_step_refuses_until_every_older_brief_is_indexed(script):
     ({'pk': 'BRIEF#sub-ed', 'sk': 'latest'}, 'brief_not_a_day'),
     ({'pk': 'BRIEFSUB', 'sk': 'USER#'}, 'brief_without_person'),
     ({**CITATION, 'feedback_id': 'f2'}, 'brief_citation_without_review'),
-    ({**CITATION, 'brief_sk': 'latest'}, 'brief_not_a_day')])
+    ({**CITATION, 'sk': 'f1#BRIEF#sub-ada#latest', 'brief_sk': 'latest'}, 'brief_not_a_day')])
 def test_a_row_with_no_key_in_default_refuses_before_any_write(script, row, reason):
     for found in copy_deployment(script, [row, INDEXED]):
         before = rows_by_key(found.aggregates)

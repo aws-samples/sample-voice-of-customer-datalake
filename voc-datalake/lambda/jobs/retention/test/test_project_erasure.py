@@ -1228,10 +1228,10 @@ class TestRound2:
         page = workspaces.listing_page(run, aws['workspaces'], workspaces.listing_start(NOW), NOW)
         assert (page['ws'], run[MALFORMED_ID_COUNTER]) == ([WS], 1)
         table = MagicMock()
-        table.query.return_value = {'Items': [], 'LastEvaluatedKey': {'pk': 'WORKSPACES', 'sk': 'a'}}
+        stuck = {'pk': 'WORKSPACES', 'sk': 'a', 'workspace_id': WS}  # a key of the listing's by-id index
+        table.query.return_value = {'Items': [], 'LastEvaluatedKey': stuck}
         for rewalk in (0, 1):  # the listing's own pages, and a re-walk pass's
-            here = {**workspaces.listing_start(NOW), 'pass': rewalk, 'pass_at': NOW.isoformat(),
-                    'listing': {'pk': 'WORKSPACES', 'sk': 'a'}}
+            here = {**workspaces.listing_start(NOW), 'pass': rewalk, 'pass_at': NOW.isoformat(), 'listing': stuck}
             with pytest.raises(project_walk.StuckQuery):
                 workspaces.listing_page(run, table, here, NOW)
 
@@ -1340,10 +1340,14 @@ def _erased(aws, project_id: str, scope: WorkspaceScope) -> bool:
     return all(REVIEWER not in json.dumps(thread, default=str) for thread in _threads(aws, project_id, scope))
 
 
+WS_ZERO: Final = 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D0'  # an id before every listed one (two clocks can differ)
+
+
 @pytest.mark.usefixtures('projects_env')
 class TestAWorkspaceMovedInTheListingMeanwhileIsWalked:
-    """The listing is sorted by name: a rename moves a row to its new name's key, maybe behind the page a walk already
-    read. When the listing ends the walk reads again the rows renamed or created since it began (less ``SKEW``)."""
+    """(8.00.00, W7b) The walk pages the listing by workspace id (its index ``gsi1-listing-by-id``), which a rename
+    keeps: a rename never moves a workspace across the cursor, so each listed workspace is walked exactly once. When
+    the listing ends the walk reads again the rows created since it began (less ``SKEW``)."""
 
     @pytest.fixture(autouse=True)
     def _seeded(self, aws):
@@ -1352,21 +1356,37 @@ class TestAWorkspaceMovedInTheListingMeanwhileIsWalked:
         _list_workspace(aws, WS_THREE, 'Gamma')
         _project(aws, THIRD, C)
 
-    @pytest.mark.parametrize(('old', 'new'), [('Gamma', 'Aardvark'), (None, 'Aaron')])
-    def test_a_workspace_renamed_or_created_behind_the_cursor_is_walked(self, aws, old, new):
-        stamp = (NOW + timedelta(seconds=1)).isoformat()
-        if old is None:
-            aws['workspaces'].delete_item(Key={'pk': 'WORKSPACES', 'sk': f'gamma#{WS_THREE}'})
+    def test_a_workspace_renamed_between_two_pages_is_walked_exactly_once(self, aws):
+        """Gamma becomes Aardvark after the first page: by name it would sort behind the cursor; by id it does not."""
+        walked: list[str] = []
 
-        def moved_after_the_first_page(step: int, _cursor: dict[str, Any]) -> None:
+        def renamed_after_the_first_page(step: int, _cursor: dict[str, Any]) -> None:
             if step == 1:
-                _moved_meanwhile(aws, WS_THREE, old, new, stamp)
+                _moved_meanwhile(aws, WS_THREE, 'Gamma', 'Aardvark', (NOW + timedelta(seconds=1)).isoformat())
 
-        run = _erase_with(aws, aws['workspaces'], moved_after_the_first_page)
+        with _noting_walks(walked):
+            run = _erase_with(aws, aws['workspaces'], renamed_after_the_first_page)
+        assert walked == [WS, WS_TWO, WS_THREE]
         assert _erased(aws, THIRD, C)
         assert WS_THREE in run['erased_workspaces']
 
-    def test_the_lineage_walk_of_every_listed_workspace_reaches_a_moved_one_too(self, aws):
+    def test_a_workspace_created_behind_the_cursor_is_walked(self, aws):
+        _project(aws, 'proj_z_000009', WorkspaceScope(WS_ZERO))
+        walked: list[str] = []
+
+        def created_after_the_first_page(step: int, _cursor: dict[str, Any]) -> None:
+            if step == 1:
+                _moved_meanwhile(aws, WS_ZERO, None, 'Aaron', (NOW + timedelta(seconds=1)).isoformat())
+
+        with _noting_walks(walked):
+            _erase_with(aws, aws['workspaces'], created_after_the_first_page)
+        # Each listed workspace once by id; the one created meanwhile by the re-walk too (a create may be walked twice:
+        # by id, as the listing reaches it, and as created since the walk began; every step is idempotent).
+        assert [ws for ws in walked if ws != WS_ZERO] == [WS, WS_TWO, WS_THREE]
+        assert walked[-1] == WS_ZERO
+        assert _erased(aws, 'proj_z_000009', WorkspaceScope(WS_ZERO))
+
+    def test_the_lineage_walk_of_every_listed_workspace_reaches_a_renamed_one_once(self, aws):
         run = {**_run(), runs.LINEAGE_ALL: True}
         walked: list[str] = []
         cursor = None
@@ -1381,62 +1401,64 @@ class TestAWorkspaceMovedInTheListingMeanwhileIsWalked:
                     break
         assert walked == [WS, WS_TWO, WS_THREE]
 
-    def test_without_the_rewalk_that_workspace_would_be_missed(self, aws):
-        """The red proof: the listing's own pages alone never reach the moved row."""
-        listing = workspaces.listing_start(NOW)
+    def test_the_listing_by_id_alone_reaches_a_workspace_renamed_between_its_pages(self, aws):
+        """The red proof of W7b: the listing's own pages, before any re-walk, already reach the renamed row."""
+        here = workspaces.listing_start(NOW)
         seen: list[str] = []
         with patch.multiple(workspaces, ID_PAGE=1):
-            here = workspaces.listing_page(_run(), aws['workspaces'], listing, NOW)
+            here = workspaces.listing_page(_run(), aws['workspaces'], here, NOW)
             seen += here['ws']
             _moved_meanwhile(aws, WS_THREE, 'Gamma', 'Aardvark', NOW.isoformat())
             while here['pass'] == 0:
                 here = workspaces.listing_page(_run(), aws['workspaces'], {**here, 'ws': []}, NOW)
                 seen += here['ws']
-        assert WS_THREE not in seen
+        assert seen == [WS, WS_TWO, WS_THREE]
+
+    def test_a_cursor_from_before_the_index_starts_the_listing_again(self, aws):
+        here = {**workspaces.listing_start(NOW), 'listing': {'pk': 'WORKSPACES', 'sk': f'beta#{WS_TWO}'}}
+        with patch.multiple(workspaces, ID_PAGE=1):
+            assert workspaces.listing_page(_run(), aws['workspaces'], here, NOW)['ws'] == [WS]
 
     def test_with_nothing_moved_the_walk_ends_after_exactly_one_more_query(self, aws):
         listing = _Listing(aws['workspaces'])
         _erase_with(aws, listing)
         listing_pages = listing.requests
         filtered = [r for r in listing_pages if 'FilterExpression' in r]
-        # Three pages of one row (the last says no more), then one filtered Query that finds nothing.
+        # Three pages of one row (the last says no more), then one filtered Query that finds nothing; all by id.
         assert (len(listing_pages) - len(filtered), len(filtered)) == (3, 1)
-        assert filtered[0]['ConsistentRead'] is True
+        assert {r['IndexName'] for r in listing_pages} == {'gsi1-listing-by-id'}
         assert filtered[0]['ExpressionAttributeValues'][':since'] == (NOW - workspaces.SKEW).isoformat()
 
-    def test_a_row_renamed_once_is_walked_once_more_and_the_walk_ends(self, aws):
-        """Pass 1 walks it; pass 2 finds the same row with the same stamp, already walked: the walk ends."""
+    def test_a_row_renamed_before_the_walk_is_walked_once(self, aws):
         listing = _Listing(aws['workspaces'])
         _moved_meanwhile(aws, WS_THREE, 'Gamma', 'Aardvark', NOW.isoformat())
         walked: list[str] = []
         with _noting_walks(walked):
             _erase_with(aws, listing)
-        filtered = [r for r in listing.requests if 'FilterExpression' in r]
-        assert len(filtered) == 2
-        # The listing's own pages (Aardvark first by name), then pass 1's re-walk of it; pass 2 skips it.
-        assert walked == [WS_THREE, WS, WS_TWO, WS_THREE]
+        assert len([r for r in listing.requests if 'FilterExpression' in r]) == 1
+        assert walked == [WS, WS_TWO, WS_THREE]
 
-    def test_a_listing_that_keeps_moving_fails_the_job_past_the_pass_cap(self):
+    def test_a_listing_that_keeps_growing_fails_the_job_past_the_pass_cap(self):
         table = MagicMock()
         stamps = iter(range(1, 100))
 
-        def renamed_again(**_request: Any) -> dict[str, Any]:
+        def created_again(**_request: Any) -> dict[str, Any]:
             at = (NOW + timedelta(seconds=next(stamps))).isoformat()
             return {'Items': [{'pk': 'WORKSPACES', 'sk': f'x#{WS_THREE}', 'workspace_id': WS_THREE,
-                               'created_at': STAMP, 'renamed_at': at}]}
+                               'created_at': at}]}
 
-        table.query.side_effect = renamed_again
+        table.query.side_effect = created_again
         start = {**workspaces.listing_start(NOW), 'pass': 1, 'listing': None}
 
         def every_pass(here: dict[str, Any]) -> None:
             for _ in range(10):
                 here = workspaces.listing_page(_run(), table, {**here, 'ws': []}, NOW)
 
-        with pytest.raises(workspaces.ListingKeptMoving, match='kept moving'):
+        with pytest.raises(workspaces.ListingKeptMoving, match='kept growing'):
             every_pass(start)
         assert table.query.call_count == workspaces.MAX_REWALKS == 3
 
-    def test_more_moved_rows_than_a_pass_carries_fail_the_job(self):
+    def test_more_created_rows_than_a_pass_carries_fail_the_job(self):
         table = MagicMock()
         row = {'pk': 'WORKSPACES', 'sk': f'x#{WS_THREE}', 'workspace_id': WS_THREE, 'created_at': NOW.isoformat()}
         table.query.return_value = {'Items': [row] * workspaces.MAX_MOVED}
@@ -1450,15 +1472,15 @@ class TestAWorkspaceMovedInTheListingMeanwhileIsWalked:
         start = workspaces.listing_start(NOW)
         assert (start['since'], start['pass']) == ((NOW - workspaces.SKEW).isoformat(), 0)
         later = NOW + timedelta(minutes=20)
-        # Renamed as the first re-walk pass begins: that pass walks it, and a second must look again.
-        _moved_meanwhile(aws, WS_THREE, 'Gamma', 'Aardvark', later.isoformat())
+        # Created as the first re-walk pass begins: that pass walks it, and a second must look again.
+        _moved_meanwhile(aws, WS_ZERO, None, 'Aaron', later.isoformat())
         here = {**start, 'pass': 1, 'listing': None}
         page = workspaces.listing_page(_run(), aws['workspaces'], here, later)
         carried = json.loads(json.dumps(page))
-        assert carried['ws'] == [WS_THREE]
+        assert carried['ws'] == [WS_ZERO]
         # The next pass reads from this one's start (less SKEW), and skips the row this one walked, as stamped.
         assert (carried['pass'], carried['since'], carried['seen'], carried['listing'], carried['listing_done']) == (
-            2, (later - workspaces.SKEW).isoformat(), [[WS_THREE, later.isoformat()]], None, False)
+            2, (later - workspaces.SKEW).isoformat(), [[WS_ZERO, later.isoformat()]], None, False)
         resumed = workspaces.listing_page(_run(), aws['workspaces'], {**carried, 'ws': []}, later)
         assert (resumed['ws'], resumed['listing_done']) == ([], True)
 

@@ -56,6 +56,7 @@ from shared.dynamo_paging import iter_query
 from shared.exceptions import ConflictError, ValidationError
 from shared.feedback_cursor import TABLE_KEY_FIELDS, decode_key_cursor, encode_key_cursor
 from shared.ids import is_key_collision
+from shared.indexes import WORKSPACES_LISTING_BY_ID_INDEX
 from shared.logging import logger
 from shared.migration_freeze import deployment_frozen
 from shared.migration_mark import FaultyGuard, MalformedMark, mark_names, mark_names_without_a_guard
@@ -332,22 +333,35 @@ def create_workspace(table: Any, new: NewWorkspace, creator: str, plugins: Seque
     return ws
 
 
-def listing_ids_page(table: Any, *, limit: int,
-                     start: Mapping[str, Any] | None) -> tuple[list[str], int, dict[str, Any] | None]:
-    """One strongly consistent page of the listing for a job that walks every workspace (voc-retention): the ids of
-    its rows that name a workspace id, how many rows named none, and the key the next page starts from (None at the
-    end). The job carries the key itself (no client ever sends it), so it is the table's own, never encoded."""
+def listing_ids_by_id_page(table: Any, *, limit: int | None, start: Mapping[str, Any] | None,
+                           created_since: str | None = None) -> tuple[list[dict[str, Any]], dict[str, Any] | None]:
+    """(8.00.00, W7b) One page of the listing in workspace-id order (its index ``gsi1-listing-by-id``: the listing
+    row's ``workspace_id``, which a rename keeps, so a rename never moves a workspace across a walk's cursor), for a
+    job that walks every workspace (voc-retention): its rows (``workspace_id``, ``created_at``), and the key the next
+    page starts from (None at the end); ``limit`` None: a page of up to 1 MB read. ``created_since``: only the rows
+    created from then (a re-walk pass, which pages by DynamoDB's own read limit, the filter applied after it). An index
+    is read eventually consistent: a workspace created in the moment before a page is read may be on the next pass."""
     request: dict[str, Any] = {
-        'KeyConditionExpression': 'pk = :pk', 'ExpressionAttributeValues': {':pk': LISTING_PK}, 'Limit': limit,
-        'ConsistentRead': True, 'ProjectionExpression': 'pk, sk, workspace_id',
+        'IndexName': WORKSPACES_LISTING_BY_ID_INDEX, 'KeyConditionExpression': '#pk = :pk',
+        'ProjectionExpression': '#pk, #sk, #ws, #created',
+        'ExpressionAttributeNames': {'#pk': 'pk', '#sk': 'sk', '#ws': 'workspace_id', '#created': 'created_at'},
+        'ExpressionAttributeValues': {':pk': LISTING_PK},
     }
+    if limit is not None:
+        request['Limit'] = limit
+    if created_since is not None:
+        request['FilterExpression'] = '#created >= :since'
+        request['ExpressionAttributeValues'][':since'] = created_since
     if start:
         request['ExclusiveStartKey'] = dict(start)
     response = table.query(**request)
-    rows = response.get('Items', [])
-    ids = [str(row['workspace_id']) for row in rows if is_workspace_id(row.get('workspace_id'))]
     last = response.get('LastEvaluatedKey')
-    return ids, len(rows) - len(ids), dict(last) if isinstance(last, Mapping) and last else None
+    return [dict(row) for row in response.get('Items', [])], dict(last) if isinstance(last, Mapping) and last else None
+
+
+#: The key a page of ``listing_ids_by_id_page`` resumes from names the index's sort key too (a walk's cursor from
+#: before 8.00.00 W7b, the listing's own, does not).
+LISTING_BY_ID_KEY: Final = ('pk', 'sk', 'workspace_id')
 
 
 def list_workspaces(table: Any, *, limit: int, cursor: str | None) -> tuple[list[dict[str, Any]], str | None]:

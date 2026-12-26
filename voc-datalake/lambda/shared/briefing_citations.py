@@ -4,9 +4,15 @@ A brief row quotes or cites reviews (shared/brief_cards.py: a trending topic's `
 ``feedback_ids``) and carries no ``ttl``. So that an erasure reaches the rows citing a review by Query, never by
 reading every brief, each brief row is indexed by the reviews it cites, in its own scope and table (voc-aggregates):
 
-- the deployment's: ``BRIEFCITE#{feedback_id}`` / ``{brief pk}#{brief sk}``, a partition per review;
-- a workspace's: its one partition ``WS#{ws}#BRIEFCITE`` / ``{feedback_id}#{brief sk}`` (one partition, so its hard
-  delete sweeps it whole, as it does ``WS#{ws}#BRIEF``: jobs/workspace_delete/sweeps.py).
+- the deployment's: one partition, ``BRIEFCITE`` / ``{feedback_id}#{brief pk}#{brief sk}``;
+- a workspace's: its one partition ``WS#{ws}#BRIEFCITE`` / ``{feedback_id}#{brief sk}`` (its hard delete sweeps it
+  whole, as it does ``WS#{ws}#BRIEF``: jobs/workspace_delete/sweeps.py).
+
+One partition a scope, so every delete of the index is pinned by IAM to exactly those partitions (lib/stacks/
+briefing-worker.ts ``BRIEFCITE_PARTITIONS``). Its load: a build puts one row per review its row cites (at most ten a
+card) and deletes the stale ones, at most two builds at once (the worker's concurrency); an erasure reads one review's
+rows by one Query of the sort key's prefix (``{feedback_id}#``, the filter on ``feedback_id`` keeps an id that is
+another's prefix out). A Scale note: one hot key a scope, far below a partition's limits at that rate.
 
 Each index row names its brief row (``brief_pk``, ``brief_sk``), the review (``feedback_id``) and the build that wrote
 it (``generated_at``, the row's own). It holds no text. The writer of a brief row (briefing/build.py) puts its index
@@ -16,8 +22,7 @@ of the reviews the new row no longer cites, each only when it was written by tha
 (``citations_indexed``); a row written before 8.00.00 has none until the worker reuses it or voc-retention's backfill
 indexes it (jobs/retention/briefs.py).
 
-An erasure marks each review it erases in the same partition (``erased_key``: ``ERASED``, ``{feedback_id}#ERASED`` in
-a workspace), with its job and a one-hour ``ttl``, before it Queries the index. Every writer of index rows reads those
+An erasure marks each review it erases in the same partition (``erased_key``: ``{feedback_id}#ERASED``), with its job and a one-hour ``ttl``, before it Queries the index. Every writer of index rows reads those
 marks right after its write (``erased_marks``, strongly consistent) and takes the review out of its own row
 (shared/brief_redaction.py ``settle``). So a build that read a review before its erasure and wrote after the erasure's
 Query never keeps it: either the erasure's Query sees its index row, or its own read sees the erasure's mark.
@@ -36,7 +41,7 @@ from shared.ingest_tables import table_view
 from shared.timestamps import now_iso, parse_iso
 from shared.ws_repo import WorkspaceScope
 
-CITE_PK_PREFIX: Final = 'BRIEFCITE#'
+CITE_PK: Final = 'BRIEFCITE'
 WORKSPACE_CITE_PART: Final = 'BRIEFCITE'
 ERASED_SK: Final = 'ERASED'
 FEEDBACK_ID: Final = 'feedback_id'
@@ -63,20 +68,19 @@ def workspace_partition(workspace: WorkspaceScope) -> str:
     return workspace.key(WORKSPACE_CITE_PART)
 
 
-def citation_partition(feedback_id: str, workspace: WorkspaceScope | None) -> str:
-    """The partition a review's index rows are in: the deployment's ``BRIEFCITE#{id}``, a workspace's one."""
-    return f'{CITE_PK_PREFIX}{feedback_id}' if workspace is None else workspace_partition(workspace)
+def citation_partition(workspace: WorkspaceScope | None) -> str:
+    """The scope's index partition: the deployment's ``BRIEFCITE``, a workspace's ``WS#{ws}#BRIEFCITE``."""
+    return CITE_PK if workspace is None else workspace_partition(workspace)
 
 
-def _sort_prefix(feedback_id: str, workspace: WorkspaceScope | None) -> str | None:
-    """The review's rows' sort-key prefix inside a workspace's partition (None: the deployment's whole partition)."""
-    return None if workspace is None else f'{feedback_id}#'
+def _sort_prefix(feedback_id: str) -> str:
+    """The review's rows' sort-key prefix in its scope's partition."""
+    return f'{feedback_id}#'
 
 
 def _index_key(feedback_id: str, tail: str, workspace: WorkspaceScope | None) -> dict[str, str]:
-    """A key of ``feedback_id``'s rows: its partition, and ``tail`` after the review's prefix in a workspace's."""
-    return {'pk': citation_partition(feedback_id, workspace),
-            'sk': f'{_sort_prefix(feedback_id, workspace) or ""}{tail}'}
+    """A key of ``feedback_id``'s rows: the scope's partition, ``tail`` after the review's prefix."""
+    return {'pk': citation_partition(workspace), 'sk': f'{_sort_prefix(feedback_id)}{tail}'}
 
 
 def citation_key(feedback_id: str, brief_key: Mapping[str, Any], workspace: WorkspaceScope | None) -> dict[str, str]:
@@ -170,14 +174,10 @@ def drop_all(table: Any, keys: Iterable[Mapping[str, Any]], *, workspace: Worksp
 
 def citations(table: Any, feedback_id: str, *, workspace: WorkspaceScope | None) -> list[dict[str, Any]]:
     """Every index row of ``feedback_id`` in the scope (strongly consistent, every page), its erasure mark left out."""
-    prefix = _sort_prefix(feedback_id, workspace)
-    names, values = {'#f': FEEDBACK_ID}, {':f': feedback_id}
-    if prefix is not None:
-        names['#s'], values[':s'] = 'sk', prefix
     rows = table_view(workspace, table).iter_query(
-        'pk', citation_partition(feedback_id, workspace),
-        sort_condition='begins_with(#s, :s)' if prefix is not None else None, ConsistentRead=True,
-        FilterExpression='#f = :f', ExpressionAttributeNames=names, ExpressionAttributeValues=values)
+        'pk', citation_partition(workspace), sort_condition='begins_with(#s, :s)', ConsistentRead=True,
+        FilterExpression='#f = :f', ExpressionAttributeNames={'#f': FEEDBACK_ID, '#s': 'sk'},
+        ExpressionAttributeValues={':f': feedback_id, ':s': _sort_prefix(feedback_id)})
     return [dict(row) for row in rows if is_scope_brief({'pk': row.get(BRIEF_PK), 'sk': row.get(BRIEF_SK)}, workspace)]
 
 

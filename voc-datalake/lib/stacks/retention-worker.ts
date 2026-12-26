@@ -179,7 +179,8 @@ import { PY_LAMBDA_ASSET_EXCLUDES, WORKER_TREE_ASSET_EXCLUDES } from '../utils/l
 import { pythonLambdaAsset } from '../utils/python-lambda-asset';
 import { grantKeyScopedWrites, keyScopedWriteStatement } from '../utils/table-write-grants';
 import { grantInvokeByName, scheduleWorker, workerRole } from '../utils/worker-lambda';
-import { workspaceListingQueryStatement } from '../utils/workspace-listing-grant';
+import { workspaceListingByIdQueryStatement, workspaceListingQueryStatement } from '../utils/workspace-listing-grant';
+import { BRIEFCITE_PARTITIONS } from './briefing-worker';
 import { grantParticipantsAccess } from './retention-participants';
 import { EMAIL_SENDER_PARTITIONS, WATERMARK_DIRECTORY_PARTITIONS } from './retention-email-senders';
 import { peopleFieldsPolicy } from './retention-people-fields';
@@ -226,6 +227,25 @@ const FORM_TEST_RESPONSES_PARTITIONS = ['FEEDBACK_FORM_TEST', `WS#${WORKSPACE_ID
  * IAM cannot pin the sort key: the delete reaches any row of a board (its rows, its setup, a room vote); the code
  * deletes a ballot of the erased person only (TENETS.md tenet 6's gaps).
  */
+/**
+ * (8.00.00, W7b) The one Scan of voc-aggregates the worker may make, the briefs' citation index backfill's
+ * (lambda/jobs/retention/brief_backfill.py): the keys alone (`dynamodb:Attributes` the table's and its indexes' keys
+ * (lib/stacks/core-stack.ts: `pk`, `sk`, `metric_type`, `ws_counter`), `dynamodb:Select`
+ * `SPECIFIC_ATTRIBUTES` required), so it reads no row's content (a Scan with no projection, as the pins would need, is
+ * refused: retention-policy-evaluation.test.ts).
+ */
+export function briefKeysScanStatement(aggregatesTable: dynamodb.ITable): iam.PolicyStatement {
+  return new iam.PolicyStatement({
+    sid: 'ScanBriefKeys',
+    actions: ['dynamodb:Scan'],
+    resources: [aggregatesTable.tableArn],
+    conditions: {
+      // The table's keys and its indexes' (DynamoDB counts them all in `dynamodb:Attributes`), nothing else.
+      'ForAllValues:StringEquals': { 'dynamodb:Attributes': ['pk', 'sk', 'metric_type', 'ws_counter'] },
+      StringEquals: { 'dynamodb:Select': 'SPECIFIC_ATTRIBUTES' },
+    },
+  });
+}
 const BOARD_PARTITIONS = ['PRIORITIZATION', `WS#${WORKSPACE_ID_PATTERN}#PRIORITIZATION`];
 /**
  * One workspace's project partitions in voc-projects the worker Queries (7.43.00, projects 3g-b:
@@ -652,10 +672,12 @@ export function createRetentionWorker(scope: Construct, id: string, props: Reten
   }));
   aggregatesTable.grant(role, 'dynamodb:GetItem', 'dynamodb:PutItem', 'dynamodb:UpdateItem', 'dynamodb:Query',
     'dynamodb:BatchGetItem');
-  // (8.00.00, W4a) An erasure's walk of the morning briefs (lambda/jobs/retention/briefs.py) uses the Query and
-  // UpdateItem above: the `BRIEFINDEX` registry, the `BRIEF#*` / `BRIEFORG#*` partitions it lists and a workspace's
-  // `WS#{ws}#BRIEF`; a brief row is redacted, never deleted (no delete is granted there:
-  // retention-policy-evaluation.test.ts).
+  // (8.00.00, W7b) The morning briefs (lambda/jobs/retention/briefs.py): for each review it deletes, an erasure puts its
+  // mark and Queries the citation index (PutItem, Query above), redacts each brief row named (UpdateItem; a brief row
+  // is never deleted: retention-policy-evaluation.test.ts) and deletes that review's index rows (the DeleteItem below,
+  // `BRIEFCITE_PARTITIONS` only). The backfill's Scan, once per deployment, reads the keys alone
+  // (`briefKeysScanStatement`, in `RetentionListingsPolicy` below: brief_backfill.py; each brief row it finds is then
+  // read by key, the GetItem above).
   // The forms' test responses are not feedback items (voc-aggregates, FEEDBACK_FORM_TEST / WS#{ws}#FEEDBACK_FORM_TEST,
   // {form_id}#…), and retention and erasure reach them too: the delete is pinned to their own partitions, which hold
   // nothing else (IAM pins a partition, never a sort-key prefix: in the forms partition it would reach every form's
@@ -664,7 +686,7 @@ export function createRetentionWorker(scope: Construct, id: string, props: Reten
   // (`BOARD_PARTITIONS`), in the same statement (the inline policy's size); and (the D5 row of 7.447.00's fix) a
   // workspace's watermark directory, where an erasure by email deletes each of its sender rows' directory rows
   // (`WATERMARK_DIRECTORY_PARTITIONS`: IAM cannot pin the sort key, the code deletes `email_intake#sender#…` only).
-  grantKeyScopedWrites(aggregatesTable, role, ['DeleteItem'], [...FORM_TEST_RESPONSES_PARTITIONS,
+  grantKeyScopedWrites(aggregatesTable, role, ['DeleteItem'], [...BRIEFCITE_PARTITIONS, ...FORM_TEST_RESPONSES_PARTITIONS,
     ...WATERMARK_DIRECTORY_PARTITIONS, ...BOARD_PARTITIONS]);
   // The email inbox's sender rows themselves (voc-watermarks): DeleteItem alone, by key, on their partitions only
   // (lib/stacks/retention-email-senders.ts). Every delete stays in this inline policy.
@@ -725,6 +747,7 @@ export function createRetentionWorker(scope: Construct, id: string, props: Reten
   // Query of `WORKSPACES`, and at its end a filtered one of the rows renamed or created meanwhile: the same partition,
   // no attribute condition, so no other grant; lambda/jobs/retention/workspaces.py).
   reads.addStatements(workspaceListingQueryStatement(workspacesTable, 'QueryWorkspaceListing'));
+
   // 7.345.00: an erasure by name or of a whole source also reaches the migration's default while it is migrating
   // (lambda/jobs/retention/form_tests.py): the `default` slug's guard names it, then the status read below says
   // `migrating`. One key, its workspace id only, in a policy of its own, attached to this role alone: the role's
@@ -802,6 +825,11 @@ export function createRetentionWorker(scope: Construct, id: string, props: Reten
       + 'and, with the engineering agents, a reached engineering run\'s objects\' versions',
     roles: [role],
   });
+  // (8.00.00, W7b) and its two keys-only listings in DynamoDB, the reads policy being at its quota: the walk of every
+  // workspace pages the platform's listing by id (lambda/jobs/retention/workspaces.py), and the briefs' citation
+  // backfill Scans voc-aggregates for the keys alone (brief_backfill.py).
+  listings.addStatements(workspaceListingByIdQueryStatement(props.workspacesTable),
+    briefKeysScanStatement(props.aggregatesTable));
   listings.addStatements(new iam.PolicyStatement({
     sid: 'ListRawArchiveVersions',
     actions: ['s3:ListBucketVersions'],

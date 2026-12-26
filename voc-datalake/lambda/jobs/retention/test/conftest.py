@@ -21,6 +21,7 @@ from shared.test.moto_tables import (
     create_pk_sk_table,
     create_projects_table_with_type_index,
     create_table_with_gsi1,
+    create_workspaces_table_with_listing_index,
     mark_review_registries_backfilled,
 )
 
@@ -109,7 +110,8 @@ def aws():
         aggregates.put_item(Item={**BRIEF_CITATIONS_BACKFILLED})
         # With its listing index, as core-stack.ts: a workspace's own erasure finds its requests by it (7.506.00).
         feature_requests = create_table_with_gsi1(resource, FEATURE_REQUESTS_TABLE, FEATURE_REQUESTS_LISTING_INDEX)
-        workspaces = create_pk_sk_table(WORKSPACES_TABLE, resource)
+        # With its listing-by-id index, as core-stack.ts: the walk of every workspace pages it (8.00.00, W7b).
+        workspaces = create_workspaces_table_with_listing_index(WORKSPACES_TABLE, resource)
         with patch.object(handler, 'get_dynamodb_resource', return_value=resource), \
                 patch.object(handler, 'get_s3_client', return_value=s3), \
                 patch.object(handler, 'RAW_DATA_BUCKET', BUCKET), \

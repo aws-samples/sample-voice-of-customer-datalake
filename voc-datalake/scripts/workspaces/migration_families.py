@@ -169,12 +169,9 @@ FORMS: Final[tuple[Form, ...]] = (
     # ``CITATIONS``, jobs/retention/brief_backfill.py), and the registry rows a build before W7b wrote there: the
     # deployment's control rows, kept
     *_forms(_AGG, KEPT, 'brief_index', 'BRIEFINDEX', personal=True),
-    # (8.00.00, W7b) the briefs' citation index (shared/briefing_citations.py, ``BRIEFCITE#{feedback_id}``): a
-    # person's brief's rows move with the brief into default's ``WS#{d}#BRIEFCITE`` (M2's ``briefs`` step,
-    # migration_briefs.py); an org layer's are built again with it; an erasure's marks expire where they are
-    *_forms(_AGG, MOVES, 'brief_citations', 'BRIEFCITE#', personal=True, sk='BRIEF#'),
-    *_forms(_AGG, REBUILT, 'brief_org_citations', 'BRIEFCITE#', sk='BRIEFORG#'),
-    *_forms(_AGG, TTL, 'brief_erasure_marks', 'BRIEFCITE#', sk='ERASED'),
+    # (8.00.00, W7b) the briefs' citation index (shared/briefing_citations.py, one ``BRIEFCITE`` partition): moved
+    # with the briefs into default's ``WS#{d}#BRIEFCITE`` (M2's ``briefs`` step, migration_briefs.py)
+    *_forms(_AGG, MOVES, 'brief_citations', 'BRIEFCITE', personal=True),
     # a person's flags (shared/user_flags.py, shared/ai_mode.py), keyed alike in every scope: the way of working is
     # read the same in a workspace, the fallback owner's truth is its pointer row (``deployment_settings``), and
     # ``memory_reviewer`` counts only outside any workspace (a workspace's curators are its admins): kept, theirs
