@@ -468,7 +468,9 @@ test.describe('s3: personas, avatars, documents (admin, e2e project)', () => {
     test.skip(projectId() === undefined, 'no project')
     await step(page, '03-persona-import', async (r) => {
       await openTab(page, 'personas')
-      await page.getByRole('button', { name: 'Import Persona' }).first().click()
+      // Import Persona is in the personas' More menu beside Generate (two buttons a row, design system rule 10).
+      await page.getByRole('button', { name: 'More ways to add personas' }).first().click()
+      await page.getByRole('menuitem', { name: 'Import Persona', exact: true }).click()
       await expect(dialog(page, DIALOG.importPersona)).toBeVisible()
       await dialog(page, DIALOG.importPersona).getByRole('button', { name: /Text/ }).first().click()
       await dialog(page, DIALOG.importPersona).getByLabel('Paste Persona Content').fill(
@@ -511,6 +513,9 @@ test.describe('s3: personas, avatars, documents (admin, e2e project)', () => {
     })
   })
 
+  /** The selected persona's ⋯ menu button (its name follows the persona's). */
+  const personaMenu = (page: Page) => page.getByRole('button', { name: /^More actions for / }).first()
+
   test('03c imported persona edit, delete (with its confirm)', async ({ page }) => {
     test.skip(projectId() === undefined, 'no project')
     // The persona step 03 imported, deleted here, so the later steps see the generated personas only.
@@ -532,7 +537,9 @@ test.describe('s3: personas, avatars, documents (admin, e2e project)', () => {
     })
     await step(page, '03d-persona-edit', async (r) => {
       await listButton.click()
-      await page.getByRole('button', { name: 'Edit persona', exact: true }).click()
+      // Edit and Delete are in the persona header's ⋯ menu (two controls a row, design system rule 10).
+      await personaMenu(page).click()
+      await page.getByRole('menuitem', { name: 'Edit persona', exact: true }).click()
       const edit = dialog(page, DIALOG.editPersona)
       await edit.getByLabel('Tagline').fill(CRUD_TAGLINE)
       const saved = page.waitForResponse((res) => isApi(res, 'PUT', new RegExp(`/personas/${crudPersonaId}$`)))
@@ -549,11 +556,13 @@ test.describe('s3: personas, avatars, documents (admin, e2e project)', () => {
       await listButton.click()
       const confirm = dialog(page, DIALOG.deletePersona)
       // Cancel first: the confirm must keep the persona.
-      await page.getByRole('button', { name: 'Delete persona', exact: true }).click()
+      await personaMenu(page).click()
+      await page.getByRole('menuitem', { name: 'Delete persona', exact: true }).click()
       await confirm.getByRole('button', { name: 'Cancel', exact: true }).click()
       await expect(confirm).toBeHidden()
       expect(await stored(), 'still there after Cancel').toBeDefined()
-      await page.getByRole('button', { name: 'Delete persona', exact: true }).click()
+      await personaMenu(page).click()
+      await page.getByRole('menuitem', { name: 'Delete persona', exact: true }).click()
       const deleted = page.waitForResponse((res) => isApi(res, 'DELETE', new RegExp(`/personas/${crudPersonaId}$`)))
       await confirm.getByRole('button', { name: 'Delete', exact: true }).click()
       const status = (await deleted).status()

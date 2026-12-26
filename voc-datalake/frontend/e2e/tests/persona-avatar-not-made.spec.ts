@@ -71,7 +71,8 @@ test.describe('a persona whose avatar could not be made', () => {
         await openPersona(page)
         await expect(noteOf(page)).toBeVisible()
         await expect(page.getByRole('button', { name: 'Regenerate', exact: true })).toHaveCount(0)
-        await expect(page.getByRole('button', { name: 'Regenerate avatar', exact: true })).toHaveCount(0)
+        // The header's Regenerate avatar is an item of the ⋯ menu, which a viewer is not offered (rule 10).
+        await expect(page.getByRole('button', { name: /^More actions for / })).toHaveCount(0)
       },
     })
     expect(problems, `persona-avatar-not-made-viewer: ${record.screenshot ?? ''}`).toStrictEqual([])

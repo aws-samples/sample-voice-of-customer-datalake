@@ -3,7 +3,7 @@
  */
 import clsx from 'clsx'
 import {
-  Users, Sparkles, Upload, Copy, Lock,
+  Users, Sparkles, Upload, Copy, Lock, ChevronDown,
 } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -12,6 +12,7 @@ import PersonasEmptyCard from './PersonasEmptyCard'
 import PersonaDetailView from './PersonaDetailView'
 import { usePersonaProtection } from './usePersonaProtection'
 import { TruncatedText } from '../../components/Tooltip/TruncatedText'
+import { RowActionsMenu } from '../../components/RowActionsMenu/RowActionsMenu'
 import type { NoteItem } from './types'
 import type { PersonaScope } from './personaScope'
 import type { ProjectPersona } from '../../api/projectTypes'
@@ -67,18 +68,23 @@ export default function PersonasTab({
     <div className="space-y-4">
       {canEdit ? (
         <div className="flex flex-col sm:flex-row justify-end gap-2">
+          {/* With Copy from…, Import joins it in a More menu beside Generate: two buttons a row (design system rule 10). */}
           {onCopyPersonas ? (
-            <button type="button" onClick={onCopyPersonas} className="btn btn-secondary">
-              <Copy size={16} aria-hidden />{t('personas.copy.open')}
+            <RowActionsMenu label={t('personas.moreAdd')} className="btn btn-secondary"
+              face={<>{t('common:actions.moreFace')}<ChevronDown size={16} aria-hidden /></>}
+              entries={[
+                { kind: 'action', id: 'import', label: t('personas.importPersona'), icon: Upload, onSelect: onImportPersona },
+                { kind: 'action', id: 'copy', label: t('personas.copy.open'), icon: Copy, onSelect: onCopyPersonas },
+              ]} />
+          ) : (
+            <button
+              type="button"
+              onClick={onImportPersona}
+              className="btn btn-secondary"
+            >
+              <Upload size={16} aria-hidden />{t('personas.importPersona')}
             </button>
-          ) : null}
-          <button
-            type="button"
-            onClick={onImportPersona}
-            className="btn btn-secondary"
-          >
-            <Upload size={16} aria-hidden />{t('personas.importPersona')}
-          </button>
+          )}
           <button
             type="button"
             onClick={onGeneratePersonas}

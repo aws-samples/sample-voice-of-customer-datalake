@@ -1,41 +1,19 @@
 /**
- * @fileoverview The persona header's lock (ported from #429 by @aws-bryan): a protected persona
- * is kept when the project's personas are replaced by a new generation. Editors toggle it;
- * everyone sees the "Protected" badge.
+ * @fileoverview A persona's protection (ported from #429 by @aws-bryan): a protected persona
+ * is kept when the project's personas are replaced by a new generation. Editors toggle it from the
+ * header's ⋯ menu (PersonaHeaderActions); everyone sees the "Protected" badge.
  *
  * @module pages/ProjectDetail/PersonaProtectToggle
  */
-import { Loader2, Lock, LockOpen } from 'lucide-react'
+import { Lock } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import type { PersonaProtection } from './usePersonaProtection'
 import { IconBadge } from '../../components/IconBadge/IconBadge'
-import { Tooltip } from '../../components/Tooltip/Tooltip'
 
 interface PersonaProtectToggleProps {
   readonly personaId: string
   readonly isProtected: boolean
   readonly protection: PersonaProtection
-}
-
-export function PersonaProtectToggle({ personaId, isProtected, protection }: PersonaProtectToggleProps) {
-  const { t } = useTranslation('projectDetail')
-  const pending = protection.isPendingFor(personaId)
-  const label = isProtected ? t('personas.unprotect') : t('personas.protect')
-  const Icon = isProtected ? Lock : LockOpen
-  return (
-    <Tooltip kind="label" content={label}>
-      <button
-        type="button"
-        onClick={() => protection.setProtected(personaId, !isProtected)}
-        disabled={pending}
-        aria-pressed={isProtected}
-        className="icon-btn p-2"
-        aria-label={label}
-      >
-        {pending ? <Loader2 size={16} className="animate-spin" aria-hidden /> : <Icon size={16} aria-hidden />}
-      </button>
-    </Tooltip>
-  )
 }
 
 /** The badge under the persona's name, and the failed save, announced. */
