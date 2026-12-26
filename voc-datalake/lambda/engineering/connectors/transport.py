@@ -1,8 +1,9 @@
 """The one HTTPS transport of the repository hosts' clients (docs/autonomous-engineering.md, "Repository connectors").
 
 Each client reaches exactly one host: a ``Transport`` takes a path, never a URL, and ``HttpsTransport`` is bound to
-its host when it is made (``api.github.com`` for the GitHub client, ``gitlab.com`` for the GitLab client and the
-Agents API's check of a GitLab token). No redirect is followed, the default certificate checks hold, an answer is
+its host when it is made (``api.github.com`` for the GitHub client; for the GitLab client and the Agents API's check
+of a GitLab token, the connection's GitLab instance, gitlab.com or a self-managed one, one transport per instance:
+``gitlab_api.transports_by_host``). No redirect is followed, the default certificate checks hold, an answer is
 read to ``MAX_RESPONSE_BYTES`` at most, and nothing a request or a response carries is logged. Tests inject a fake.
 
 A write whose answer was lost may have happened, so only a read (or a request the caller names as safe to repeat,
