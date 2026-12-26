@@ -24,15 +24,9 @@ export const WORKFLOW_NODE_TYPES = [
  */
 export const WORKFLOW_SCHEMA_V2 = 'voc-workflow/2';
 export const ENGINEERING_NODE_TYPES = [
-  'agent', 'map', 'reduce', 'board', 'quality_gate', 'plan_check', 'self_improvement', 'call_flow', 'stop_at_pr',
+  'agent', 'map', 'reduce', 'board', 'quality_gate', 'plan_check', 'learning_loop', 'self_improvement', 'memory',
+  'call_flow', 'stop_at_pr',
 ] as const;
-/**
- * (8.00.00, G248) The steps engineering flows no longer have (`REMOVED_NODE_TYPES` in workflow_engineering.py): no run
- * ever ran one. A stored flow may still name one, so the SPA still reads it (the editor shows the step, its rules and
- * the server refuse its save in these words: `engineeringRules.ts` holds them equal to the server's, by the shared
- * fixture); no palette offers one, and a save of one (the editor's, or an assistant tool's) is refused.
- */
-export const REMOVED_ENGINEERING_NODE_TYPES = ['memory', 'learning_loop'] as const;
 /** The largest monthly budget an engineering flow takes, in dollars (`MAX_MONTHLY_BUDGET_USD` in
  * workflow_engineering.py; the SPA's workflowsApi.lockstep.test.ts holds the two together). */
 export const ENGINEERING_MAX_MONTHLY_BUDGET_USD = 100_000;
@@ -43,11 +37,8 @@ export const isMonthlyBudgetUsd = (amount: number): boolean =>
   && amount >= 0.01 && amount <= ENGINEERING_MAX_MONTHLY_BUDGET_USD;
 export const MONTHLY_BUDGET_RULE = 'budget is {monthly_usd}: what its runs may spend in a month, in dollars and cents '
   + `from 0.01 to ${ENGINEERING_MAX_MONTHLY_BUDGET_USD.toLocaleString('en-US')}`;
-/** Every step either kind of workflow may hold (which kind holds which is the agents Lambda's graph rule), and the
- * removed steps a stored flow may still name (read, never saved). */
-export const WORKFLOW_ALL_NODE_TYPES = [
-  ...WORKFLOW_NODE_TYPES, ...ENGINEERING_NODE_TYPES, ...REMOVED_ENGINEERING_NODE_TYPES,
-] as const;
+/** Every step either kind of workflow may hold (which kind holds which is the agents Lambda's graph rule). */
+export const WORKFLOW_ALL_NODE_TYPES = [...WORKFLOW_NODE_TYPES, ...ENGINEERING_NODE_TYPES] as const;
 export const WORKFLOW_NODE_ROLES = ['orchestrator', 'worker', 'reviewer', 'persona'] as const;
 export const WORKFLOW_EDGE_LABELS = ['pass', 'fail', 'agreed', 'not_agreed'] as const;
 export const WORKFLOW_LOOP_UNTIL = ['persona_agreement', 'review_pass'] as const;

@@ -410,10 +410,8 @@ request only for a GO on that exact tree's hash.
 
 No template merges; the commit follows the gate's GO. `GET /workflows/templates` lists them for administrators; **Start
 from a template** opens a copy. Flows are schema `voc-workflow/2` (`voc-datalake/lambda/shared/workflow_engineering.py`)
-with steps `agent`, `map`, `reduce`, `board`, `quality_gate`, `plan_check`, `self_improvement`, `call_flow`,
-`stop_at_pr`; a gate's NO-GO goes to a person and a committer ends only at a stop at PR or a decision point. The
-`memory` and `learning_loop` steps were removed in 8.00.00 (a flow's memory recall and its Learn are its own settings;
-[removed steps](autonomous-agents.md#engineering-flows-voc-workflow2)).
+with steps `agent`, `map`, `reduce`, `board`, `quality_gate`, `learning_loop`, `self_improvement`, `memory`,
+`stop_at_pr`; a gate's NO-GO goes to a person and a committer ends only at a stop at PR or a decision point.
 
 **From the assistant.** The assistant drafts flows behind an approval card (`validate_workflow`, `create_workflow`,
 `update_workflow`) and reads runs with `get_engineering_run` (administrators). `propose_knowledge_refresh` is a card
@@ -459,8 +457,7 @@ run done and starts its retrospective.
 |---|---|
 | agent, reduce, board, quality gate, stop at PR, end, decision point | run |
 | map | `shard_by: packages`, `history` and `pr_pages` run; a map by pages stops at a person when a step after it is not the mapper's |
-| self-improvement | not run by a flow: it stops at a person |
-| memory, learning loop (removed in 8.00.00) | a save and a start refuse them; in a run's copy made before, the step stops at a person (a Resume goes on without it), or stays passed when the run's record says its release passed it |
+| memory, learning loop, self-improvement | `not_yet_run` (self-improvement stops at a person) |
 
 **A map by pages** (8.00.00). The coordinator counts the pages with `read_history_page` or `read_pull_requests` (page
 1 names the last when the host does: GitHub's `Link` `rel="last"`, GitLab's `X-Total-Pages`), records `history/1` …

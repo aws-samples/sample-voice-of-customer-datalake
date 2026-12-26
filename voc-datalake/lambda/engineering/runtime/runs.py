@@ -42,7 +42,7 @@ import math
 import re
 import secrets
 import time
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
 from decimal import Decimal
@@ -328,15 +328,6 @@ def pull_request_mode(definition: str) -> str:
     return PULL_REQUEST_DRAFT if flow_settings(parsed)['pr'] == PULL_REQUEST_DRAFT else PULL_REQUEST_READY
 
 
-def _broken_rule(errors: Sequence[workflow_schema.Issue]) -> str:
-    """(8.00.00, G248) The first rule a flow breaks, for its refusal (``' (step <id>: <rule>)'``; '' for none), so a
-    revision naming a removed step is refused in that step's words."""
-    if not errors:
-        return ''
-    first = errors[0]
-    return f' (step {first.node_id}: {first.message})' if first.node_id else f' ({first.message})'
-
-
 def _flow_copy(run_id: str, flow: str, definition: str, revision: object, now: int) -> list[dict[str, Any]]:
     """The run's ``FLOW`` row: the flow's definition, checked again here (the server's own rules, an engineering
     flow, one the conductor can follow) and written as the stored form of what passed; ``RuntimeRefused`` before
@@ -347,8 +338,7 @@ def _flow_copy(run_id: str, flow: str, definition: str, revision: object, now: i
         raise RuntimeRefused('the flow\'s revision is a whole number from 1')
     checked = workflow_schema.validate_definition(workflow_schema.decode_definition(definition))
     if checked.definition is None or checked.definition.get('schema') != workflow_schema.SCHEMA_V2:
-        raise RuntimeRefused(f'the run\'s flow is not an engineering flow the server\'s rules pass'
-                             f'{_broken_rule(checked.errors)}: save it again')
+        raise RuntimeRefused('the run\'s flow is not an engineering flow the server\'s rules pass: save it again')
     try:
         Flow.from_definition(checked.definition)
     except FlowError as error:

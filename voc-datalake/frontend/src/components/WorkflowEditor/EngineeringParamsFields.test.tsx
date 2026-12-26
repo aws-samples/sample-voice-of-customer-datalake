@@ -50,7 +50,7 @@ describe('an agent step', () => {
   })
 })
 
-describe('a map and a board step', () => {
+describe('a map, a board and a memory step', () => {
   it('a map sets how it shards and its cap, within bounds', async () => {
     const onParams = renderStep('map', { shard_by: 'packages', shard_cap: 50 })
     await userEvent.selectOptions(screen.getByLabelText('Shard by'), 'history')
@@ -69,6 +69,19 @@ describe('a map and a board step', () => {
     expect(claimers.queryByLabelText('coach')).toBeNull()
     await userEvent.click(claimers.getByLabelText('fixer'))
     expect(onParams).toHaveBeenLastCalledWith({ posters: ['coordinator'], claimers: [] })
+  })
+
+  it('a memory read sets its limit; a write has none', async () => {
+    const onParams = renderStep('memory', { mode: 'read', scope: 'repo', limit: 10 })
+    fireEvent.change(screen.getByLabelText('Most memories read'), { target: { value: '25' } })
+    expect(onParams).toHaveBeenLastCalledWith({ mode: 'read', scope: 'repo', limit: 25 })
+    await userEvent.selectOptions(screen.getByLabelText('Whose memory'), 'person')
+    expect(onParams).toHaveBeenLastCalledWith({ mode: 'read', scope: 'person', limit: 10 })
+  })
+
+  it('a memory write shows no limit', () => {
+    renderStep('memory', { mode: 'write', scope: 'repo' })
+    expect(screen.queryByLabelText('Most memories read')).toBeNull()
   })
 })
 
@@ -90,15 +103,8 @@ describe('a quality gate step', () => {
     expect(onParams).toHaveBeenLastCalledWith({ packs: ['java', 'rust'] })
   })
 
-  it.each(['reduce', 'self_improvement', 'stop_at_pr'] as const)('%s has no settings', (type) => {
+  it.each(['reduce', 'learning_loop', 'self_improvement', 'stop_at_pr'] as const)('%s has no settings', (type) => {
     const { container } = render(<ParamsFields node={step(type, {})} readOnly={false} onParams={vi.fn()} />)
-    expect(container).toBeEmptyDOMElement()
-  })
-
-  it.each(['memory', 'learning_loop'] as const)('a removed %s step a stored flow names shows no settings (8.00.00)', (type) => {
-    const { container } = render(
-      <ParamsFields node={step(type, { mode: 'read', scope: 'repo', limit: 10 })} readOnly={false} onParams={vi.fn()} />,
-    )
     expect(container).toBeEmptyDOMElement()
   })
 })

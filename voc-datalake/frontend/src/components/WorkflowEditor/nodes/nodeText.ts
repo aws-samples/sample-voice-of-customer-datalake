@@ -8,7 +8,6 @@
  */
 import { parseCardRef } from '../../../api/flowSetupApi'
 import { parseFlowRef } from '../../../api/workflowsApi'
-import { isRemovedStepType } from '../engineeringRules'
 import type { TFunction } from 'i18next'
 import type { RegistryCard } from '../../../api/flowSetupApi'
 import type { WorkflowNode } from '../../../api/workflowsApi'
@@ -115,7 +114,7 @@ export function callLine(t: TFunction<'agents'>, params: Params, flows: Readonly
   return t('canvas.call.line', { name, revision: ref.revision })
 }
 
-/** A platform step's setting in words ("By package · at most 50"), or (8.00.00, G248) that a removed step is gone. */
+/** A platform step's setting in words ("By package · at most 50", "Reads the repository's memory · 10"). */
 export function platformLine(t: TFunction<'agents'>, step: Pick<WorkflowNode, 'type' | 'data'>): string {
   const params = step.data.params ?? {}
   if (step.type === 'map') {
@@ -123,7 +122,12 @@ export function platformLine(t: TFunction<'agents'>, step: Pick<WorkflowNode, 't
     const cap = typeof params.shard_cap === 'number' ? params.shard_cap : 200
     return t('canvas.platform.map', { by: t(`editor.engineering.shardByOptions.${by}`, { defaultValue: by }), n: cap })
   }
-  if (isRemovedStepType(step.type)) return t('canvas.platform.removed')
+  if (step.type === 'memory') {
+    const scope = text(params, 'scope') ?? 'repo'
+    const whose = t(`editor.engineering.scopeOptions.${scope}`, { defaultValue: scope })
+    return params.mode === 'write' ? t('canvas.platform.memoryWrite', { whose })
+      : t('canvas.platform.memoryRead', { whose, n: typeof params.limit === 'number' ? params.limit : 10 })
+  }
   return t('canvas.platform.reduce')
 }
 

@@ -22,8 +22,8 @@ from engineering.board.test.test_progress_repost import Bus
 from engineering.bus.publish import EventBridgePublisher
 from engineering.connectors.identity import Caller
 from engineering.connectors.test.test_records import checked_record, gate_record
-from engineering.flow.record import FLOW_SK, NOT_YET_RUN, FlowRecord
-from engineering.flow.test.fixtures import FLOWS, put_flow
+from engineering.flow.record import FLOW_SK
+from engineering.flow.test.fixtures import FLOWS
 from engineering.quality_gate.record import GateRecord
 from engineering.rows import run_pk, run_rows
 from engineering.runtime.runs import RunCaps, RunStore
@@ -217,24 +217,14 @@ def test_a_maps_shards_are_listed_by_the_coordinator_and_each_task_names_its_sha
         assert post(board, role='mapper', flow_step='mapper', shard='/core', **spec)[0] == 400
 
 
-def test_a_removed_step_in_a_runs_copy_stops_at_a_person_unless_its_record_says_it_was_passed() -> None:
-    """(8.00.00, G248) A run started before 8.00.00 on 7.47.00's Issue triage holds a memory step in its copy (a start
-    now refuses such a flow, so its FLOW row is written as that release's start wrote it): the plan stops at it and
-    records nothing; once the run's record says the release it started on passed it (``not_yet_run``), it stays
-    passed and the flow goes on."""
+def test_the_steps_not_run_yet_are_recorded_once_when_the_plan_is_read() -> None:
     with mock_aws():
-        board = _board(None)
-        put_flow(board.client, TABLE, RUN, 'stored-issue-triage')
-        plan = call(board, COORDINATOR, op='flow')[1]
-        assert (steps(plan)['memory'], steps(plan)['classify'], plan['flow']['at']) == ('stopped', 'waiting',
-                                                                                         'memory')
-        assert run_rows(board.client, TABLE, WS, RUN, 'STEP#') == []
-        FlowRecord(board.client, TABLE).record(WS, RUN, 'memory', NOT_YET_RUN, actor='board',
-                                               at='2026-11-14T09:01:00Z', reason='memory steps are not run yet')
-        after = steps(call(board, COORDINATOR, op='flow')[1])
-        assert (after['memory'], after['classify']) == ('not_yet_run', 'ready')
+        board = _board('stored-issue-triage')   # (a flow stored before 7.50.00: its memory step is not run yet)
+        assert steps(call(board, COORDINATOR, op='flow')[1])['memory'] == 'not_yet_run'
+        call(board, COORDINATOR, op='flow')
         rows = run_rows(board.client, TABLE, WS, RUN, 'STEP#')
-        assert [(row['step']['S'], row['record']['S']) for row in rows] == [('memory', 'not_yet_run')]
+        assert [(row['step']['S'], row['record']['S'], 'not run yet' in row['reason']['S']) for row in rows] == [
+            ('memory', 'not_yet_run', True)]
 
 
 def test_two_posts_racing_for_one_step_never_both_land(bugs: Board) -> None:

@@ -3548,16 +3548,9 @@ const WORKFLOW_NODE_TYPES = new Set([
 ]);
 // An engineering flow (voc-workflow/2): start, end and these steps (lambda/shared/workflow_engineering.py).
 const ENGINEERING_NODE_TYPES = new Set([
-  'start', 'agent', 'map', 'reduce', 'board', 'quality_gate', 'plan_check', 'self_improvement',
+  'start', 'agent', 'map', 'reduce', 'board', 'quality_gate', 'plan_check', 'learning_loop', 'self_improvement', 'memory',
   'call_flow', 'stop_at_pr', 'end',
 ]);
-// (8.00.00, G248) The removed steps a stored flow may still name, refused in the server's words (REMOVED_NODE_TYPES).
-const REMOVED_STEP_MESSAGES = {
-  memory: 'memory steps were removed in 8.00.00 (no run ever ran one): delete this step and join its arrows; '
-    + "the flow recalls memory with its start step's memory setting, and Learn writes what each run teaches",
-  learning_loop: 'learning loop steps were removed in 8.00.00 (no run ever ran one): delete this step and join '
-    + "its arrows; the flow's Learn (its start step's learn setting) learns from every run at its end",
-};
 const WORKFLOW_SCHEMAS = new Set(['voc-workflow/1', 'voc-workflow/2']);
 const WORKFLOW_ELEMENT_ID = /^[A-Za-z0-9_-]{1,64}$/;
 const WORKFLOW_MAX_NODES = 60;
@@ -3641,8 +3634,7 @@ function checkWorkflowShape(def, add) {
   for (const node of def.nodes) {
     if (!isPlainObject(node) || typeof node.id !== 'string' || !WORKFLOW_ELEMENT_ID.test(node.id)) { add('every step needs an id of 1-64 letters, digits, "_" or "-"'); continue; }
     if (types.has(node.id)) add('two steps share this id', node.id);
-    if (Object.hasOwn(REMOVED_STEP_MESSAGES, node.type)) add(REMOVED_STEP_MESSAGES[node.type], node.id);
-    else if (!stepTypes.has(node.type)) add(`unknown step type '${String(node.type)}'`, node.id);
+    if (!stepTypes.has(node.type)) add(`unknown step type '${String(node.type)}'`, node.id);
     if (!isPlainObject(node.data) || typeof node.data.title !== 'string' || !node.data.title.trim()) add('every step needs a title', node.id);
     types.set(node.id, node.type);
   }

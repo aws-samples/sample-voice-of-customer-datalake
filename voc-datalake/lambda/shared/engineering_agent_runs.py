@@ -46,7 +46,7 @@ from shared.engineering_runs_scope import engineering_runs_workspace
 from shared.engineering_scope import current_scope, scoped_request
 from shared.exceptions import ConflictError, ServiceUnavailableError, ValidationError
 from shared.logging import logger
-from shared.workflow_engineering import budget_of, flow_pushes, removed_steps
+from shared.workflow_engineering import budget_of, flow_pushes
 
 
 #: The engineering agents' scope (shared/engineering_scope.py, the one reader engineering/connectors/identity.py
@@ -154,9 +154,7 @@ def stored_flow(workflow: Mapping[str, Any] | None,
                 read_revision: flow_expand.ReadRevision | None = None) -> StoredFlow:
     """The flow a workflow's CURRENT row holds (the caller reads it, archived ones left out): 400 for none or an agents
     workflow, 409 for a stored budget off its rule. With ``read_revision`` (a run's start: ``revision_reader``), its
-    calls expanded, each called flow at the revision its call pins; 409 for a call that cannot be expanded, and
-    (8.00.00, G248) for a step of a removed type, named (the stored revision is kept as it is, D1: a person saves it
-    again)."""
+    calls expanded, each called flow at the revision its call pins; 409 for a call that cannot be expanded."""
     if workflow is None:
         raise ValidationError('workflow_id does not name a saved workflow')
     definition = workflow_schema.decode_definition(workflow.get('definition')) or {}
@@ -167,10 +165,6 @@ def stored_flow(workflow: Mapping[str, Any] | None,
         raise ConflictError(f'the flow\'s stored budget is off its rule ({broken}): save the flow again')
     revision = plain(workflow.get('revision')) or 1
     expansion: tuple[dict[str, Any], ...] = ()
-    removed = removed_steps(definition)
-    if removed and read_revision is not None:   # (8.00.00, G248: a run's start, never a budget's read)
-        step, why = removed[0]
-        raise ConflictError(f"the flow's step {step} cannot run: {why}; then save the flow again")
     pending = len(flow_expand.calls(definition))
     if pending and read_revision is not None:
         root = workflow.get('workflow_id')

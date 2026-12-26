@@ -628,7 +628,19 @@
       "maxRounds": "Review-Runden (höchstens)",
       "packsAuto": "Prüfpakete im Repository erkennen",
       "packs": "Prüfpakete",
-      "finalGoModel": "Modell der Endfreigabe"
+      "finalGoModel": "Modell der Endfreigabe",
+      "mode": "Modus",
+      "modeOptions": {
+        "read": "Lesen",
+        "write": "Schreiben"
+      },
+      "scope": "Wessen Gedächtnis",
+      "scopeOptions": {
+        "repo": "Das Repository",
+        "role": "Die Rolle",
+        "person": "Die Person"
+      },
+      "limit": "Höchstens gelesene Erinnerungen"
     }
   },
   "paletteGroups": {
@@ -757,16 +769,16 @@
       "description": "Ein Prüfer prüft den Plan des Planers vor jedem Build: freigegeben geht es zum Board, nach den letzten Runden zurückgewiesen an eine Person."
     },
     "learning_loop": {
-      "label": "Lernschleife (entfernt)",
-      "description": "In 8.00.00 entfernt: Kein Lauf hat diesen Schritt je ausgeführt. Löschen Sie ihn und verbinden Sie seine Pfeile; Learn lernt aus jedem Lauf des Flows."
+      "label": "Lernschleife",
+      "description": "Eine Retrospektive, die festhält, was der Lauf gelernt hat."
     },
     "self_improvement": {
       "label": "Selbstverbesserung",
       "description": "Der Coach schlägt eine bessere Skill-Version vor und misst sie."
     },
     "memory": {
-      "label": "Gedächtnis (entfernt)",
-      "description": "In 8.00.00 entfernt: Kein Lauf hat diesen Schritt je ausgeführt. Löschen Sie ihn und verbinden Sie seine Pfeile; die Gedächtnis-Einstellung des Starts ruft das Gedächtnis des Repositorys ab."
+      "label": "Gedächtnis",
+      "description": "Aus dem Gedächtnis des Repositorys, einer Rolle oder einer Person lesen oder hineinschreiben."
     },
     "call_flow": {
       "label": "Flow aufrufen",
@@ -2579,7 +2591,8 @@
     },
     "platform": {
       "map": "Nach {{by}} · höchstens {{n, number}}",
-      "removed": "In 8.00.00 entfernt: Schritt löschen",
+      "memoryRead": "Liest Gedächtnis ({{whose}}) · {{n, number}}",
+      "memoryWrite": "Schreibt Gedächtnis ({{whose}})",
       "reduce": "Führt die Stücke zusammen"
     },
     "drop": "Ablegen, um {{name}} hinzuzufügen",

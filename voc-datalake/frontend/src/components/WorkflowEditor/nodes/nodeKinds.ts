@@ -40,15 +40,14 @@ export const KIND_OF_TYPE: Readonly<Record<WorkflowNodeType, NodeKind>> = {
   quality_gate: 'gate',
   plan_check: 'gate',
   agent: 'agent',
-  // (Learn's coach: a model runs it)
+  // (Learn and the coach: a model runs them)
+  learning_loop: 'agent',
   self_improvement: 'agent',
   board: 'team',
   call_flow: 'call',
   map: 'platform',
   reduce: 'platform',
-  // (8.00.00, G248: removed steps a stored flow may still name, drawn as a platform card that says so)
   memory: 'platform',
-  learning_loop: 'platform',
   stop_at_pr: 'end',
   end: 'end',
 }

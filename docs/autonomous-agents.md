@@ -504,29 +504,17 @@ holds their steps and rules; `shared/workflow_schema.py` validates both kinds). 
 (an end with `status: needs_human` is the human decision point) and the engineering steps: `agent` (`role`,
 `skill_version`, `model`, `budget_share`), `map` (`shard_by`, `shard_cap`) and `reduce`, `board` (`posters`,
 `claimers`, `until`), `quality_gate` (the gate's own settings: `max_rounds`, `packs`, `final_go_model`, `reviewers`),
-`plan_check` (`reviewer`, `planner`, `max_rounds` 1 to 3), `self_improvement`, `stop_at_pr` and `call_flow` (another
-saved engineering flow at a pinned revision, `wf_<id>@<n>`, expanded into this one before the run starts,
-`shared/flow_expand.py`). A flow recalls memory with its start step's `memory` setting, and its built-in Learn learns
-from every run at its end. A save or
+`plan_check` (`reviewer`, `planner`, `max_rounds` 1 to 3), `learning_loop`, `self_improvement`, `memory` (`mode`,
+`scope`, `limit`), `stop_at_pr` and `call_flow` (another saved engineering flow at a pinned revision, `wf_<id>@<n>`,
+expanded into this one before the run starts, `shared/flow_expand.py`). A save or
 `POST /workflows/validate` refuses, pinned to the step: a setting off its range; a map that does not meet exactly one
 reduce on every way out (a way to an end without one would leave its shards unreduced), or a reduce with no map; a
 quality gate or a plan check without its `pass` (GO) and `fail` (NO-GO) arrows, or whose `fail`
-arrow does not go to a human decision point; a label on any other arrow; self-improvement that is neither alone in its
-flow nor last; an arrow out of a stop at PR; agents'
+arrow does not go to a human decision point; a label on any other arrow; a learning loop that is neither last nor
+right after a board; self-improvement that is neither alone in its flow nor last; an arrow out of a stop at PR; agents'
 budget shares above 1 in all; and a committer or PR author (an agent, or a board's claimers) whose work can end
 anywhere but a stop at PR or a human decision point. There is no merge step. An engineering flow declares no loops (its
 board does the repeating) and holds no agents step; an agents workflow holds no engineering step.
-
-**Removed steps (8.00.00).** The `memory` and `learning_loop` steps are gone: no run ever ran one (the conductor passed
-them as `not_yet_run`), so no flow may name a step that does not run (`REMOVED_NODE_TYPES` in
-`shared/workflow_engineering.py`). A stored flow or revision that names one is kept as it is (nothing rewrites a stored
-revision); the editor still shows the step, flagged, and no palette offers one. A save refuses it, pinned to the step
-("memory steps were removed in 8.00.00 …: delete this step and join its arrows"); a run's start from it (Start a run,
-an automation, a Restart) is refused, 409, naming the step; and a run whose copy was made before and holds one stops
-there at a person (`flow:<step>`), whose Resume goes on without it, recorded as passed. A run whose record says the
-release it started on passed the step (`STEP#<step>#not_yet_run`) keeps it passed. 7.47.00's default flows held a
-memory step (Understand the repository, Issue triage, PR review, Self-improvement), so a flow made from one then is
-refused until it is saved again without it.
 
 An engineering flow may carry `budget: {monthly_usd}`: what its runs may spend in a calendar month (UTC),
 in dollars and cents from 0.01 to 100,000 (more decimals are refused, not rounded, so the amount approved is the

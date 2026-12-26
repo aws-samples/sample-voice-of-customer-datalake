@@ -35,11 +35,6 @@ describe('catalogue helpers', () => {
     expect(parseNodeType('toString')).toBeNull()
   })
 
-  it('never adds a removed step type, which a stored flow may still name (8.00.00, G248)', () => {
-    expect([parseNodeType('memory'), parseNodeType('learning_loop')]).toStrictEqual([null, null])
-    expect([NODE_CATALOGUE.memory.group, NODE_CATALOGUE.learning_loop.group]).toStrictEqual(['removed', 'removed'])
-  })
-
   it('offers verdict labels per source type', () => {
     expect(edgeLabelsFor('persona_review')).toStrictEqual(['agreed', 'not_agreed'])
     expect(edgeLabelsFor('final_review')).toStrictEqual(['pass', 'fail'])

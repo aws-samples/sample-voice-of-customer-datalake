@@ -10,15 +10,12 @@ from typing import Any
 import pytest
 from botocore.exceptions import ClientError
 
-from engineering.flow.test.fixtures import STORED_7_47
 from engineering.runtime import runs as runs_module
 from engineering.runtime.interface import RuntimeRefused
 from engineering.runtime.runs import RunCaps, RunExists, RunNotActive, RunStore, transaction_conflict
 from engineering.runtime.test.conftest import RUN
 from engineering.runtime.test.test_engineering_run_flow import UNDERSTAND, _start
 from engineering.runtime.test.test_engineering_runs import META, OTHER, _history, _through_a_person
-from shared.workflow_engineering import REMOVED_NODE_TYPES
-from shared.workflow_schema import encode_definition
 
 PK = META['pk']
 COMMIT = 'b' * 40
@@ -75,24 +72,11 @@ def test_a_flow_copy_without_its_revision_is_refused(aws: Any) -> None:
     ({'flow': '', 'flow_definition': UNDERSTAND, 'flow_revision': 4},
      "a flow's copy is a flow's: the run names its workflow id"),
     ({'flow': 'wf_x', 'flow_definition': '{', 'flow_revision': 4},
-     "the run's flow is not an engineering flow the server's rules pass (definition must be a JSON object): save it "
-     'again'),
+     "the run's flow is not an engineering flow the server's rules pass: save it again"),
 ], ids=['connection', 'commit', 'language', 'budget-without-flow', 'copy-without-flow', 'copy-not-a-flow'])
 def test_a_refused_start_says_why_in_its_own_words(aws: Any, kwargs: dict[str, Any], message: str) -> None:
     with pytest.raises(RuntimeRefused, match=_exact(message)):
         RunStore(aws[1]).start(RUN, caps=RunCaps(max_tasks=5), now=0, **kwargs)
-    assert RunStore(aws[1]).get(RUN) is None
-
-
-def test_a_start_from_a_stored_revision_naming_a_removed_step_is_refused_naming_it(aws: Any) -> None:
-    """(8.00.00, G248) 7.47.00's Issue triage, as a stored revision may still hold it, has a memory step: the start
-    refuses it in that step's words and writes nothing (the stored revision itself is never touched, D1)."""
-    stored = encode_definition(STORED_7_47['issue-triage'])
-    with pytest.raises(RuntimeRefused, match=_exact(
-            "the run's flow is not an engineering flow the server's rules pass (step memory: "
-            f"{REMOVED_NODE_TYPES['memory']}): save it again")):
-        RunStore(aws[1]).start(RUN, caps=RunCaps(max_tasks=5), now=0, flow='wf_triage', flow_definition=stored,
-                               flow_revision=2)
     assert RunStore(aws[1]).get(RUN) is None
 
 

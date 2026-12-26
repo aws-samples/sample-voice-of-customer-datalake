@@ -685,7 +685,19 @@
       "maxRounds": "Rundy przeglądu (najwięcej)",
       "packsAuto": "Wykryj pakiety kontroli w repozytorium",
       "packs": "Pakiety kontroli",
-      "finalGoModel": "Model ostatecznej zgody"
+      "finalGoModel": "Model ostatecznej zgody",
+      "mode": "Tryb",
+      "modeOptions": {
+        "read": "Odczyt",
+        "write": "Zapis"
+      },
+      "scope": "Czyja pamięć",
+      "scopeOptions": {
+        "repo": "Repozytorium",
+        "role": "Roli",
+        "person": "Osoby"
+      },
+      "limit": "Najwięcej odczytanych wspomnień"
     }
   },
   "workflowPage": {
@@ -862,16 +874,16 @@
       "description": "Recenzent sprawdza plan planisty przed każdą budową: zatwierdzony idzie na tablicę, odesłany ponad limit rund do człowieka."
     },
     "learning_loop": {
-      "label": "Pętla nauki (krok usunięty)",
-      "description": "Usunięty w 8.00.00: żadne uruchomienie nigdy nie wykonało tego kroku. Usuń go i połącz jego strzałki; Learn przepływu uczy się z każdego uruchomienia."
+      "label": "Pętla nauki",
+      "description": "Retrospektywa, która zapisuje w pamięci, czego nauczyło się uruchomienie."
     },
     "self_improvement": {
       "label": "Samodoskonalenie",
       "description": "Coach proponuje lepszą wersję umiejętności i ją mierzy."
     },
     "memory": {
-      "label": "Pamięć (krok usunięty)",
-      "description": "Usunięty w 8.00.00: żadne uruchomienie nigdy nie wykonało tego kroku. Usuń go i połącz jego strzałki; ustawienie pamięci w starcie przywołuje pamięć repozytorium."
+      "label": "Pamięć",
+      "description": "Odczyt z pamięci repozytorium, roli lub osoby albo zapis do niej."
     },
     "call_flow": {
       "label": "Wywołaj przepływ",
@@ -2672,7 +2684,8 @@
     },
     "platform": {
       "map": "Według {{by}} · najwyżej {{n, number}}",
-      "removed": "Usunięty w 8.00.00: usuń ten krok",
+      "memoryRead": "Odczytuje pamięć {{whose}} · {{n, number}}",
+      "memoryWrite": "Zapisuje w pamięci {{whose}}",
       "reduce": "Łączy części"
     },
     "drop": "Upuść, aby dodać {{name}}",

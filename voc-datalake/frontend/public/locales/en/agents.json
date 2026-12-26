@@ -628,7 +628,19 @@
       "maxRounds": "Review rounds (most)",
       "packsAuto": "Detect the gate packs in the repository",
       "packs": "Gate packs",
-      "finalGoModel": "Final-go model"
+      "finalGoModel": "Final-go model",
+      "mode": "Mode",
+      "modeOptions": {
+        "read": "Read",
+        "write": "Write"
+      },
+      "scope": "Whose memory",
+      "scopeOptions": {
+        "repo": "The repository",
+        "role": "The role",
+        "person": "The person"
+      },
+      "limit": "Most memories read"
     }
   },
   "workflowPage": {
@@ -751,16 +763,16 @@
       "description": "A reviewer checks the planner's plan before any build: approved goes on to the board, sent back past its rounds to a person."
     },
     "learning_loop": {
-      "label": "Learning loop (removed)",
-      "description": "Removed in 8.00.00: no run ever ran this step. Delete it and join its arrows; the flow's Learn learns from every run."
+      "label": "Learning loop",
+      "description": "A retrospective that writes what the run learned to memory."
     },
     "self_improvement": {
       "label": "Self-improvement",
       "description": "The coach proposes a better skill version and benchmarks it."
     },
     "memory": {
-      "label": "Memory (removed)",
-      "description": "Removed in 8.00.00: no run ever ran this step. Delete it and join its arrows; Start's memory setting recalls the repository's memory."
+      "label": "Memory",
+      "description": "Read from or write to the repository's, a role's or a person's memory."
     },
     "call_flow": {
       "label": "Call a flow",
@@ -2525,7 +2537,8 @@
     },
     "platform": {
       "map": "By {{by}} · at most {{n, number}}",
-      "removed": "Removed in 8.00.00: delete this step",
+      "memoryRead": "Reads {{whose}} memory · {{n, number}}",
+      "memoryWrite": "Writes {{whose}} memory",
       "reduce": "Brings the shards together"
     },
     "drop": "Drop to add {{name}}",
