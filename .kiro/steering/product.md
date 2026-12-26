@@ -48,7 +48,7 @@ Voice of the Customer (VoC) Data Lake is a **fully serverless** AWS platform for
 | **Platform admin** | A member of the Cognito group `platform-admins`: creates workspaces, sees every one, enters any as admin (audited) |
 | **Default workspace** | The reserved slug `default` (`RESERVED_WORKSPACE_SLUGS`, `lambda/shared/workspace_ids.py`), meant for an existing deployment's own data and people; no one can create a workspace with it, and nothing moves data there automatically |
 | **Trial workspace** | A workspace a platform admin creates for 14, 30 or 60 days (`TRIAL_DAYS`, 30 by default); at its end its plugins and live forms pause, nothing is deleted |
-| **Deployment scope** | What a request that names no workspace reads and writes, and what stays deployment-wide: the user pool, the default brand, the model picks and allowlist, quotas, alerts |
+| **Deployment scope** | What a request that names no workspace reads and writes, and what stays deployment-wide: the user pool, the default brand, the model allowlist and the model pinned at deploy (a workspace has its own model picks above them), quotas, alerts |
 
 ## Data Flow
 

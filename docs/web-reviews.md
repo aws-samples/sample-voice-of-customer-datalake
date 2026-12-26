@@ -255,7 +255,8 @@ models (`lambda/shared/model_config.py`): its own pick there, else `openai.gpt-5
 OpenAI GPT family alone (`WEB_SEARCH_MODELS`: `openai.gpt-5.6-luna`, `openai.gpt-5.6-terra`, `openai.gpt-5.6-sol`,
 `openai.gpt-5.5`, `openai.gpt-5.4`), which no other surface may pick; it may pick no Claude model, and the pick for
 all surfaces, the deployment's default (`-c defaultModelId`) and a model profile such as `e2e` (Claude models) do
-not apply to it. The picks are the deployment's (`SETTINGS#model`), so a run in a workspace reads the same model.
+not apply to it. A run in a workspace reads that workspace's own pick for the surface (`WS#{ws}#SETTINGS#model`, 8.00.00: the run is
+attributed to its workspace, `shared/ws_repo.py` `message_scope`), else the surface's default, never the deployment's pick.
 When the model cannot serve (HTTP 429 or 503, or a 400 / 403 / 404 whose answer names the model's availability or a
 model the endpoint does not serve, such as "does not exist"; `mantle_responses.cannot_serve`), the read is sent
 again to the next model of the surface's chain, like every other surface's fallback ([deployment.md → Model Capacity

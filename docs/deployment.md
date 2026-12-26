@@ -2430,8 +2430,8 @@ npm run deploy:infra -- -c defaultModelId=global.anthropic.claude-sonnet-4-6
 
 This creates a `Custom::ModelPin` resource in `VocCoreStack` that writes
 `model_id` to the deployment's default-model item, `SETTINGS#model_default`
-(its own row, not the administrators' picks in `SETTINGS#model`, so the picks
-can later be each workspace's while the default stays the deployment's).
+(its own row, not the administrators' picks in `SETTINGS#model`: since 8.00.00 a workspace's picks are its own,
+`WS#{ws}#SETTINGS#model`, above the deployment's floor, while the default stays the deployment's).
 Behaviour worth knowing:
 
 - **Write-once.** The value is only set if absent, so a redeploy never changes
@@ -2869,7 +2869,8 @@ At the time of writing (2026-11-21), Custom Model Import answered `ListImportedM
 us-west-2 and eu-central-1 and refused it in eu-west-1, eu-west-2, eu-west-3 and eu-north-1. The Regions change: check
 yours on the AWS page [Supported Regions and models for Custom Model Import](https://docs.aws.amazon.com/bedrock/latest/userguide/model-customization-import-model.html)
 before planning an imported model.
-External, OpenAI-compatible endpoints, SageMaker endpoints and a model choice per workspace are not supported.
+External, OpenAI-compatible endpoints and SageMaker endpoints are not supported. The custom models are the deployment's
+(`-c customModels`); a workspace picks among them per surface like any other model (its own picks, 8.00.00).
 
 ### Model Capacity Fallback
 

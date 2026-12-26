@@ -23,8 +23,11 @@ Two surfaces keep their own default (`keeps_own_default`): `web_reviews_search` 
 profile applies) and `product_extract` (its own pick, else its default; a profile still applies). The pick for all
 surfaces and the deployment's default never reach them.
 
-Admins pick models per surface in Settings → AI models (`GET/PUT /settings/model`, stored deployment-wide in
-aggregates under `SETTINGS#model`; PUT is admin-gated server-side). A stored pick outside the surface's allowlist is
+Admins pick models per surface in Settings → AI models (`GET/PUT /settings/model`; PUT is admin-gated server-side):
+outside a workspace the deployment's picks in aggregates under `SETTINGS#model`; inside one (8.00.00) the workspace's
+own, `WS#{ws}#SETTINGS#model`, which its admins set and every call attributed to it resolves, above the deployment's
+floor (the deployment's pick for all surfaces, else the model pinned at deploy; `shared/model_config.py`
+`deployment_floor`). The allowlist, `-c customModels` and the deploy pin stay the deployment's. A stored pick outside the surface's allowlist is
 logged and ignored, so the next level answers.
 
 **Model check** (`shared/model_check.py`, `shared/model_pick.py`; `GET/POST /settings/model/check`): a resolved model
