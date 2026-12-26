@@ -1,7 +1,7 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { LIMITS } from '@stream/assistant/contract'
 import {
-  ATTACHMENT_ACCEPT, MAX_ATTACHMENT_MB, attachmentRejection, buildUserContent, resolveAttachmentMime,
+  ATTACHMENT_ACCEPT, MAX_ATTACHMENT_MB, attachmentRejection, buildUserContent, readFileAsBase64, resolveAttachmentMime,
 } from './attachments'
 import type { PendingAttachment } from './attachments'
 
@@ -68,5 +68,53 @@ describe('attachment limits', () => {
     for (const ext of ['.csv', '.doc', '.docx', '.xls', '.xlsx', '.html', '.txt', '.md', '.pdf']) {
       expect(ATTACHMENT_ACCEPT.split(',')).toContain(ext)
     }
+  })
+})
+
+describe('buildUserContent without attachments or text', () => {
+  it('sends a message without attachments as plain text', () => {
+    expect(buildUserContent('just a question', [])).toBe('just a question')
+  })
+
+  it('sends attachments without a text part when the text is blank', () => {
+    expect(buildUserContent('   ', [pending('text/plain', 'QUJD', 'n.txt')])).toStrictEqual([
+      { type: 'document', source: { type: 'data', value: 'QUJD', mimeType: 'text/plain' }, metadata: { name: 'n.txt', mimeType: 'text/plain' } },
+    ])
+  })
+})
+
+/** A FileReader double that ends a read the way `finish` says (jsdom's own reader always succeeds). */
+function readerThat(finish: 'error' | 'buffer') {
+  return class {
+    onerror: (() => void) | null = null
+    onload: (() => void) | null = null
+    /** Never a string: a load answers no data URL. */
+    result: ArrayBuffer = new ArrayBuffer(1)
+
+    readAsDataURL(): void {
+      queueMicrotask(() => {
+        const handler = finish === 'error' ? this.onerror : this.onload
+        handler?.()
+      })
+    }
+  }
+}
+
+describe('readFileAsBase64', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  it('reads a file as its base64 alone, without the data URL prefix', async () => {
+    await expect(readFileAsBase64(new File(['ABC'], 'a.txt', { type: 'text/plain' }))).resolves.toBe('QUJD')
+  })
+
+  it.each<[string, 'error' | 'buffer']>([
+    ['the reader fails', 'error'],
+    ['the reader answers no text', 'buffer'],
+  ])('rejects when %s', async (_label, finish) => {
+    vi.stubGlobal('FileReader', readerThat(finish))
+
+    await expect(readFileAsBase64(new File(['ABC'], 'a.txt'))).rejects.toThrow('read')
   })
 })
