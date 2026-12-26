@@ -1596,7 +1596,7 @@
       "changed": "Cela a changé depuis que vous l’avez ouvert. L’écran a été rechargé : fermez ceci, vérifiez la version et réessayez.",
       "refused": "L’action a été refusée : {{message}}",
       "held": {
-        "unmeasured": "Accepter est désactivé : la version du coach n’est acceptée qu’une fois que le relevé d’une exécution de benchmark par un administrateur (ses taux, cas et verdict tels qu’il les saisit) montre une réussite et un taux de réussite en hausse, en nommant son cas attendu. Enregistrez d’abord le benchmark.",
+        "unmeasured": "Accepter est désactivé : la version du coach n’est acceptée qu’une fois que son benchmark enregistré montre une réussite et un taux de réussite en hausse sur son cas attendu. L’étape de benchmark de la plateforme la mesure dans une session qui lui est propre après la proposition et l’enregistre ; un administrateur peut aussi enregistrer une exécution de benchmark. Attendez cet enregistrement, ou enregistrez-le.",
         "failed": "Accepter est désactivé : le relevé de son exécution de benchmark indique un échec, la version du coach ne sera donc jamais acceptée. Une nouvelle proposition vient d’un nouvel échec, ou écrivez la correction comme votre propre version.",
         "noGain": "Accepter est désactivé : dans le relevé de son exécution de benchmark, le taux de réussite n’a pas augmenté, ou son cas attendu n’est pas nommé, la version du coach ne sera donc jamais acceptée."
       },

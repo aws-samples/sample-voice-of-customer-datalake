@@ -1659,7 +1659,7 @@
       "changed": "To się zmieniło, odkąd to otworzono. Widok został wczytany ponownie: zamknij to, sprawdź wersję i spróbuj ponownie.",
       "refused": "Działanie zostało odrzucone: {{message}}",
       "held": {
-        "unmeasured": "Akceptacja jest wyłączona: wersja coacha jest akceptowana dopiero, gdy zapis przebiegu benchmarku dokonany przez administratora (odsetki, przypadki i werdykt w takiej postaci, w jakiej je wpisał) pokazuje zaliczenie i wzrost odsetka zaliczeń, ze wskazaniem oczekiwanego przypadku. Najpierw zapisz benchmark.",
+        "unmeasured": "Akceptacja jest wyłączona: wersja coacha jest akceptowana dopiero, gdy jej zapisany benchmark pokazuje zaliczenie i wzrost odsetka zaliczeń na oczekiwanym przypadku. Krok benchmarku platformy mierzy ją po propozycji we własnej sesji i zapisuje wynik; administrator może też sam zapisać przebieg benchmarku. Poczekaj na ten zapis albo go dodaj.",
         "failed": "Akceptacja jest wyłączona: według zapisu przebiegu benchmarku wersja coacha go nie zaliczyła, więc nigdy nie zostanie zaakceptowana. Nowa propozycja powstaje z nowego błędu albo napisz poprawkę jako własną wersję.",
         "noGain": "Akceptacja jest wyłączona: w zapisie przebiegu benchmarku odsetek zaliczeń nie wzrósł albo nie wskazano oczekiwanego przypadku, więc wersja coacha nigdy nie zostanie zaakceptowana."
       },

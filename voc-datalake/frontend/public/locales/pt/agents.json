@@ -1596,7 +1596,7 @@
       "changed": "Isto mudou desde que o abriu. O ecrã foi recarregado: feche isto, verifique a versão e tente novamente.",
       "refused": "A ação foi recusada: {{message}}",
       "held": {
-        "unmeasured": "Aceitar está desativado: a versão do coach só é aceite quando o registo de uma execução de benchmark feito por um administrador (as suas taxas, casos e veredicto tal como os introduz) mostra que passou e que a taxa de sucesso subiu, indicando o seu caso esperado. Registe primeiro o benchmark.",
+        "unmeasured": "Aceitar está desativado: a versão do coach só é aceite quando o seu benchmark registado mostra que passou e que a taxa de sucesso subiu no seu caso esperado. O passo de benchmark da plataforma mede-a numa sessão própria após a proposta e regista-o; um administrador também pode registar uma execução de benchmark. Aguarde esse registo, ou registe-o.",
         "failed": "Aceitar está desativado: o registo da sua execução de benchmark diz que falhou, por isso a versão do coach nunca é aceite. Uma nova proposta vem de uma nova falha, ou escreva a correção como versão própria.",
         "noGain": "Aceitar está desativado: no registo da sua execução de benchmark a taxa de sucesso não subiu, ou o seu caso esperado não é indicado, por isso a versão do coach nunca é aceite."
       },

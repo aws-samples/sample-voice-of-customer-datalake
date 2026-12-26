@@ -69,7 +69,7 @@ describe('Agents → Skills: a version\'s approval cards', () => {
     renderActions(coach())
     const accept = screen.getByRole('button', { name: 'Accept' })
     expect(accept).toHaveAttribute('aria-disabled', 'true')
-    expect(accept).toHaveAccessibleDescription(/accepted only once an administrator’s record of a benchmark run/)
+    expect(accept).toHaveAccessibleDescription(/accepted only once its recorded benchmark shows it passed/)
     await userEvent.click(accept)
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })

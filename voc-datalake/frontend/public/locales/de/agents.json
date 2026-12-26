@@ -1578,7 +1578,7 @@
       "changed": "Das hat sich geändert, seit Sie es geöffnet haben. Die Ansicht wurde neu geladen: Schließen Sie dies, prüfen Sie die Version und versuchen Sie es erneut.",
       "refused": "Die Aktion wurde abgelehnt: {{message}}",
       "held": {
-        "unmeasured": "Annehmen ist gesperrt: Die Version des Coachs wird erst angenommen, wenn die Erfassung eines Benchmark-Laufs durch eine Administratorin oder einen Administrator (Quoten, Fälle und Urteil, wie sie eingegeben wurden) zeigt, dass er bestanden hat und die Erfolgsquote gestiegen ist, mit Nennung des erwarteten Falls. Erfassen Sie zuerst den Benchmark.",
+        "unmeasured": "Annehmen ist gesperrt: Die Version des Coachs wird erst angenommen, wenn ihr erfasster Benchmark zeigt, dass sie bestanden hat und die Erfolgsquote bei ihrem erwarteten Fall gestiegen ist. Der Benchmark-Schritt der Plattform misst sie nach dem Vorschlag in einer eigenen Sitzung und erfasst das Ergebnis; eine Administratorin oder ein Administrator kann einen Benchmark-Lauf auch selbst erfassen. Warten Sie auf diese Erfassung, oder erfassen Sie ihn.",
         "failed": "Annehmen ist gesperrt: Laut der Erfassung ihres Benchmark-Laufs hat die Version des Coachs nicht bestanden und wird nie angenommen. Ein neuer Vorschlag entsteht aus einem neuen Fehler, oder schreiben Sie die Korrektur als eigene Version.",
         "noGain": "Annehmen ist gesperrt: In der Erfassung ihres Benchmark-Laufs stieg die Erfolgsquote nicht, oder der erwartete Fall ist nicht genannt, daher wird die Version des Coachs nie angenommen."
       },

@@ -1524,9 +1524,9 @@
       "changed": "It changed since you opened it. The screen has read it again: close this, check the version and try again.",
       "refused": "The action was refused: {{message}}",
       "held": {
-        "unmeasured": "Accept is off: the coach’s version is accepted only once an administrator’s record of a benchmark run (its rates, cases and verdict as they enter them) shows it passed and the pass rate rose, naming its expected case. Record the benchmark first.",
-        "failed": "Accept is off: the administrator’s record of its benchmark run says it failed, so the coach’s version is never accepted. A new proposal comes from a new failure, or write the fix as your own version.",
-        "noGain": "Accept is off: in the administrator’s record of its benchmark run, the pass rate did not rise, or its expected case is not named, so the coach’s version is never accepted."
+        "unmeasured": "Accept is off: the coach’s version is accepted only once its recorded benchmark shows it passed and the pass rate rose on its expected case. The platform’s benchmark step measures it in a session of its own after the proposal and records it; an administrator can also record a benchmark run. Wait for that record, or record it.",
+        "failed": "Accept is off: its recorded benchmark says it failed, so the coach’s version is never accepted. A new proposal comes from a new failure, or write the fix as your own version.",
+        "noGain": "Accept is off: in its recorded benchmark, the pass rate did not rise, or its expected case is not named, so the coach’s version is never accepted."
       },
       "accept": {
         "button": "Accept",
