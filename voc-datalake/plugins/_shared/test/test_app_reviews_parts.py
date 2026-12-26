@@ -80,7 +80,7 @@ class FakeRunRow:
         self.writes.append(write)
 
     def put_item(self, *, Item, ConditionExpression):
-        """A scheduled run's own row (base_ingestor.py ``SCHEDULED_RUN_PREFIX``), put only if new."""
+        """A scheduled run's own row (base_ingestor.py ``_record_scheduled_run``), put only if new."""
         assert ConditionExpression == "attribute_not_exists(pk)"
         self.rows[(Item["pk"], Item["sk"])] = dict(Item)
 
@@ -313,7 +313,7 @@ class TestDeploymentWideParts:
             _run_next_part_after_app7(runtime, watermarks, event, "test_source#App7_last_run")
         assert runtime.collected == [*TEN_APPS[:7], "App8", "App9"]
         assert not any(source.startswith("WS#") for source in watermarks.values)
-        # No manual run's row; each part records its own scheduled run, ended (base_ingestor.py SCHEDULED_RUN_PREFIX).
+        # No manual run's row; each part records its own scheduled run, ended (base_ingestor.py _record_scheduled_run).
         assert not any(pk.startswith("SOURCE_RUN#") for pk, _sk in run_row.rows)
         markers = sorted((row for (pk, _sk), row in run_row.rows.items() if pk == "SCHEDULED_RUN#test_source"),
                          key=lambda row: row["sk"])
@@ -364,7 +364,7 @@ class TestAFailedHandOff:
 
     def test_a_scheduled_parts_own_row_ends_as_error(self, runtime, run_row):
         """A deployment-wide scheduled part that cannot start the next one ends its own row (base_ingestor.py
-        SCHEDULED_RUN_PREFIX) as error, never left running or marked handed_off, and writes no manual run's row."""
+        ``_record_scheduled_run``) as error, never left running or marked handed_off, and writes no manual run's row."""
         with _invocation(runtime, run_row, start_part=MagicMock(side_effect=RuntimeError("async invoke answered 500"))):
             _Ingestor.run_for_event({}, runtime.context())
         (marker,) = [row for (pk, _sk), row in run_row.rows.items() if pk == "SCHEDULED_RUN#test_source"]
@@ -421,7 +421,13 @@ class TestScheduledRuns:
             # An app the next part carries but that ran meanwhile is skipped as not due.
             _run_next_part_after_app7(runtime, watermarks, event, f"WS#{WS}#test_source#App7_last_run")
         assert runtime.collected == [*TEN_APPS[:7], "App8", "App9"]
-        assert run_row.writes == []  # a scheduled run has no run row
+        # No manual run's row; each part records its own scheduled run in the workspace, ended (8.00.00:
+        # base_ingestor.py ``_record_scheduled_run``, what GET /sources/status answers there).
+        assert not any("SOURCE_RUN#" in pk for pk, _sk in run_row.rows)
+        markers = sorted((row for (pk, _sk), row in run_row.rows.items()
+                          if pk == f"WS#{WS}#SCHEDULED_RUN#test_source"), key=lambda row: row["sk"])
+        assert [row["status"] for row in markers] == ["handed_off", "completed"]
+        assert not any(pk.startswith("SCHEDULED_RUN#") for pk, _sk in run_row.rows)
 
 
 class TestRefusedParts:

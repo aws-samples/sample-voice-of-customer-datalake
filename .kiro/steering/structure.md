@@ -381,7 +381,10 @@ message, review only, grounded on the tagged documents), then a `<mentions>` dat
 | POST | `/sources/{source}/reset` | Close a tripped circuit breaker without enabling the schedule (admin) |
 
 `GET /sources/status` carries `circuit {tripped, tripped_at, failure_count, last_error (admins only)}` per source; the
-breaker's state lives in voc-aggregates (`CIRCUIT#<plugin>` / `TRIPPED`).
+breaker's state lives in voc-aggregates (`CIRCUIT#<plugin>` / `TRIPPED`). With `X-Workspace-Id` (8.00.00) each plugin
+also carries `scheduled_run {status, started_at, completed_at, items_found, errors}`, its newest scheduled run in the
+workspace (`WS#{ws}#SCHEDULED_RUN#<plugin>`, written by the ingestor, a day's `ttl`; `{status: never_run}` without one).
+No breaker trip disables a schedule rule (8.00.00): only `PUT /sources/{source}/disable` does.
 
 ### Scrapers (scrapers_handler.py)
 | Method | Path | Description |

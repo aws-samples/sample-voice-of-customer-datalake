@@ -22,7 +22,8 @@ live-checked and audited; a write resolves the role from the table, never the 30
   credentials and writes its own rows; its ``running`` row and ``GET /sources/status?run_status=`` are the
   workspace's ``WS#{ws}#SOURCE_RUN#{source}`` (shared/run_rows.py; ``&app_id=`` / ``&execution_id=`` filter that
   partition, so another workspace's id answers ``never_run``); ``s3_import`` is refused there (400);
-* ``GET /sources/status`` reports the shared schedule rule and the workspace's own breaker, and
+* ``GET /sources/status`` reports the shared schedule rule, the workspace's own breaker and (since 8.00.00) each
+  plugin's newest scheduled run there, ``scheduled_run`` (its ``WS#{ws}#SCHEDULED_RUN#`` row: status and errors), and
   ``POST /sources/{source}/reset`` clears the workspace's ``WS#{ws}#CIRCUIT#{source}`` row only (shared/plugin_circuit.py);
 * ``PUT /sources/{source}/enable`` and ``/disable`` are refused (400): they turn the plugin's one EventBridge rule
   on and off, which serves every workspace; which plugins a workspace runs is its plugin settings' (``PLUGIN#`` rows
@@ -68,7 +69,13 @@ from shared.plugin_circuit import clear_circuit, closed_circuit, read_circuits
 from shared.plugin_identity import PLUGIN_IDENTIFIER_RULES, S3_IMPORT_SOURCE, is_valid_plugin_identifier
 from shared.radar_brands import radar_brand_setting
 from shared.request_body import json_body_value, json_object_body
-from shared.run_rows import run_app_id_error, run_execution_id_error, run_status, source_run_partition
+from shared.run_rows import (
+    run_app_id_error,
+    run_execution_id_error,
+    run_status,
+    scheduled_run_partition,
+    source_run_partition,
+)
 from shared.scraper_limits import INVALID_CONFIGS, reserved_name_error, scraper_list_error
 from shared.snapstart import api_route_warmer, botocore_model_warmer, register_snapshot_hooks
 from shared.source_platforms import APP_REVIEW_SUFFIXES, app_source_platform
@@ -82,6 +89,7 @@ from shared.workspace import audit_key, audit_sort_key, is_workspace_admin
 from shared.workspace_plugin_store import CredentialsStore, StoreClients
 from shared.workspace_request import DEPLOYMENT_ONLY, ResolvedRoutes
 from shared.workspace_routing import workspace_payload
+from shared.ws_repo import WorkspaceScope
 
 secretsmanager = get_secrets_client()
 ssm = get_ssm_client()
@@ -1285,15 +1293,46 @@ def get_sources_status():
     # In a workspace the schedule is still the deployment's one rule (shared by every workspace) and the circuit
     # the workspace's own; the breaker's error text only for its admins.
     circuits = _circuit_states(addressable, include_error=_caller_is_admin())
+    # In a workspace, each plugin's newest scheduled run there too (8.00.00): its admins read no system log.
+    scheduled = _scheduled_runs(addressable)
     status = {
         source: {
             **described.get(source, {'enabled': False, 'exists': False}),
             'circuit': circuits.get(source, closed_circuit()),
+            **({'scheduled_run': scheduled[source]} if source in scheduled else {}),
         }
         for source in sources
     }
 
     return {'sources': status}
+
+
+def _scheduled_runs(sources: list[str]) -> dict[str, dict]:
+    """In a workspace, each source's newest scheduled run there (``WS#{ws}#SCHEDULED_RUN#{source}``, shared/run_rows.py
+    ``scheduled_run_partition``; the row a fanned-out tick's run writes, plugins/_shared/base_ingestor.py
+    ``_record_scheduled_run``): ``{status, started_at, completed_at, items_found, errors}`` (``reads`` for web_reviews),
+    ``{status: never_run}`` without one (the rows are kept a day). The errors are what a manual run's row carries
+    (exception types, one short line per app or page, never an exception's text), for every member as those are.
+    Empty without a workspace: the deployment's rows are the migration's, and its admins read the system logs.
+    Load: one Query (``Limit`` 1) per source the request names; a failed read degrades that source's entry to
+    ``{status: unknown}``, the rest still answer."""
+    scope = _request.scope()
+    if scope is None:
+        return {}
+    table = _aggregates()
+    if not table:
+        return {}
+    return {source: _scheduled_run(table, scope, source) for source in sources}
+
+
+def _scheduled_run(table: Any, scope: WorkspaceScope, source: str) -> dict[str, Any]:
+    """One source's newest scheduled run in ``scope`` (``_scheduled_runs``); its row's sort key is no run id."""
+    try:
+        run = run_status(table, scheduled_run_partition(scope, source), {}, _run_extra, scope)
+    except (ClientError, BotoCoreError) as e:
+        logger.warning(f"Failed to read the scheduled run of {source}: {type(e).__name__}")
+        return {'status': 'unknown'}
+    return {field: value for field, value in run.items() if field != 'execution_id'}
 
 
 # ---------------------------------------------------------------------------

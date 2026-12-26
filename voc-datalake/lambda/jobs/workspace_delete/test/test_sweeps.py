@@ -347,7 +347,7 @@ class TestCounters:
 
 
 @pytest.mark.parametrize(('name', 'partitions'), [
-    ('source_runs', ['SOURCE_RUN#webscraper', 'SOURCE_RUN#app_reviews_ios']),
+    ('source_runs', ['SOURCE_RUN#webscraper', 'SOURCE_RUN#app_reviews_ios', 'SCHEDULED_RUN#webscraper']),
     ('failures', ['FAILURES#webscraper']),
     ('circuits', ['CIRCUIT#webscraper']),
     ('logs', ['LOGS#validation#webscraper', 'LOGS#processing#feedback_form']),

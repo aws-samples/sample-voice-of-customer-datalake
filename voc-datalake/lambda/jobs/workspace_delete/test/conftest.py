@@ -325,6 +325,9 @@ def seed_workspace(world: World, ws: str, *, status: str) -> None:
         {'pk': f'{p}METRIC#daily_source#retired_source', 'sk': day(9), 'count': 2, 'metric_type': f'{p}source'},
         {'pk': f'{p}SOURCE_RUN#webscraper', 'sk': '2026-11-01T00:00:00', 'status': 'completed'},
         {'pk': f'{p}SOURCE_RUN#app_reviews_ios', 'sk': '2026-11-01T00:00:00', 'status': 'completed'},
+        # A scheduled run's own row (8.00.00, base_ingestor.py ``_record_scheduled_run``).
+        {'pk': f'{p}SCHEDULED_RUN#webscraper', 'sk': '2026-11-01T00:00:00+00:00#0a1b2c3d', 'status': 'completed',
+         'ttl': 1},
         {'pk': f'{p}SCRAPER_RUN#s1', 'sk': '2026-11-01T00:00:00', 'status': 'running'},
         {'pk': f'{p}SCRAPER_RUN#s0', 'sk': '2026-10-01T00:00:00', 'status': 'completed'},
         {'pk': f'{p}FAILURES#webscraper', 'sk': '2026-11-01T00:00:00', 'ttl': 1},

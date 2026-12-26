@@ -473,11 +473,13 @@ construction skips that, and `plugins/test_manual_run_guard.py` fails on it.
 `run()` does the following:
 
 1. Returns `{"status": "skipped", "reason": "circuit_breaker_open"}` when the breaker is open.
-2. On a deployment-wide scheduled run (no execution id, no workspace), records the run first: it puts
-   `SCHEDULED_RUN#<id>` / `<started_at>#<run id>` (`running`, a day's `ttl`) in the aggregates table, so the
-   migration into a workspace can see a run under way. If that put fails, the run returns
-   `{"status": "skipped", "reason": "run_not_recorded"}` with the `IngestorRunNotRecorded` metric and a
-   `plugin.skipped` audit event, fetching nothing; the next tick runs it.
+2. On a scheduled run (no execution id), records the run first: it puts `SCHEDULED_RUN#<id>` /
+   `<started_at>#<run id>` (`running`, a day's `ttl`) in the aggregates table, `WS#{ws}#SCHEDULED_RUN#<id>` in a
+   workspace (since 8.00.00). The deployment's row lets the migration into a workspace see a run under way: if that
+   put fails, the run returns `{"status": "skipped", "reason": "run_not_recorded"}` with the
+   `IngestorRunNotRecorded` metric and a `plugin.skipped` audit event, fetching nothing; the next tick runs it. A
+   workspace's row is what `GET /sources/status` answers its admins (`scheduled_run`, with the run's `errors`): if
+   that put fails, the run goes on and counts `ScheduledRunNotRecorded`.
 3. On a manual run, writes `status: running` to the `SOURCE_RUN#<id>` row (`WS#{ws}#SOURCE_RUN#<id>` in a workspace).
    The steps below write the run's end to that row, or to the scheduled run's own.
 4. Iterates `fetch_new_items()`, normalizes each item and sends a batch to SQS every 100 items. Every
@@ -708,7 +710,7 @@ admin-only because they change a shared secret, spend a third-party API's quota 
 | `GET /integrations/web_reviews/methods` | No | The web_reviews plugin's learned method per review site, the request's workspace's ([web-reviews.md](web-reviews.md#learning-which-method-works)) |
 | `DELETE /integrations/web_reviews/methods/<domain>` | Yes | "Re-check methods": clear one site's learned record (audited in a workspace) |
 | `POST /sources/<source>/run` | Yes | **Run now**: async invoke with `{execution_id}` (and `app_id` when given) |
-| `GET /sources/status` | No | Schedule state and `circuit` per source (`last_error` for admins only); `?run_status=<source>` its latest run, with `&app_id=` one app's newest run, with `&execution_id=` one run |
+| `GET /sources/status` | No | Schedule state and `circuit` per source (`last_error` for admins only), and in a workspace `scheduled_run` (its newest scheduled run there); `?run_status=<source>` its latest run, with `&app_id=` one app's newest run, with `&execution_id=` one run |
 | `PUT /sources/<source>/enable` | Yes | Close a tripped breaker, then enable the schedule (400 for a plugin without a schedule) |
 | `PUT /sources/<source>/disable` | Yes | Disable the schedule (400 for a plugin without a schedule) |
 | `POST /sources/<source>/reset` | Yes | Close a tripped breaker without enabling the schedule |
@@ -739,8 +741,10 @@ workspace admin, or a platform admin who entered; an editor or a viewer gets 403
   field), and writes and reads `WS#{ws}#SOURCE_RUN#<source>`. A **Run now** with nothing saved for the
   plugin ends `error` on its run row, naming `WorkspaceCredentialsNotSet`, and does not count against
   the workspace's [circuit breaker](#circuit-breaker).
-- `GET /sources/status` reports the shared schedule rule and the workspace's breaker; **Reset** clears
-  the workspace's breaker only.
+- `GET /sources/status` reports the shared schedule rule, the workspace's breaker and, as `scheduled_run`, each
+  plugin's newest scheduled run there (since 8.00.00: its status, times, count and `errors`, from
+  `WS#{ws}#SCHEDULED_RUN#<id>`, one Query per source asked; `never_run` without one in the last day); **Reset**
+  clears the workspace's breaker only.
 - **enable** and **disable** answer 400, because the schedule rule serves every workspace. Which
   plugins a workspace runs is set by its `PLUGIN#` rows, which its admins turn on and off in
   **Workspace settings → Plugins**.

@@ -377,10 +377,11 @@ To read one specific Android locale, set the app entry's `lang` and `country`.
 - A manual run ("Run now") also records those problems in its run row's `errors` (shown on the Data
   sources page), one short line per app: `<app>: 3 storefronts failed (HTTP 403 x3)`,
   `<app>: no reviews from any storefront (previous run: 40)`, `<app>: collection failed (<ExceptionType>)`.
-  The run still completes. A deployment-wide scheduled run writes the same lines to its own row,
-  `SCHEDULED_RUN#<plugin>` / `<started_at>#<run id>` in the aggregates table (kept a day, not shown on the page;
-  each part that hands over ends its row `handed_off`). A scheduled run in a workspace has no row. For scheduled
-  runs, the WARNING lines are the record an admin reads.
+  The run still completes. A scheduled run writes the same lines to its own row in the aggregates table, kept a
+  day: deployment-wide `SCHEDULED_RUN#<plugin>` / `<started_at>#<run id>` (not shown on the page), in a workspace
+  (since 8.00.00) `WS#{ws}#SCHEDULED_RUN#<plugin>`, which `GET /sources/status` answers there as each source's
+  `scheduled_run` (its status, times, count and `errors`; a workspace's admins read no system log). Each part
+  that hands over ends its row `handed_off`. Deployment-wide, the WARNING lines are the record an admin reads.
 - The platform circuit breaker (`_shared/circuit_breaker.py`) trips after 5 failures within 15 minutes. A
   trip stops only its own runs: a deployment-wide trip the deployment-wide runs, a trip in a workspace that
   workspace's; none disables the plugin's schedule, which fans the tick out to every workspace. Enabling the

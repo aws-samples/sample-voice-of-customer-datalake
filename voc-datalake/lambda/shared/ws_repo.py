@@ -68,6 +68,7 @@ The keys (``{ws}`` is ``ws_`` + a ULID, shared/workspace.py ``is_workspace_id``)
                     gsi4pk WS#{ws}#FEEDBACK#{feedback_id}  gsi5pk WS#{ws}#CHANNEL#{channel}
     voc-aggregates  pk WS#{ws}#METRIC#{name}     metric_type WS#{ws}#{type}
                     pk WS#{ws}#SOURCE_RUN#{source}        pk WS#{ws}#SCRAPER_RUN#{scraper_id}
+                    pk WS#{ws}#SCHEDULED_RUN#{plugin} (a scheduled run's own row, ``ttl`` a day; 8.00.00)
                     pk WS#{ws}#FAILURES#{plugin}          pk WS#{ws}#CIRCUIT#{plugin} (the plugins' breaker)
                     pk WS#{ws}#JOB#erasure (a workspace's erasure jobs and their lock)
                     pk WS#{ws}#JOB#category_reprocess (a workspace's category reprocess jobs and their lock)
@@ -198,6 +199,7 @@ __all__ = [
     'scope_from_lookup',
     'scope_from_message',
     'scope_of',
+    'scheduled_run_pk',
     'scraper_run_pk',
     'source_run_pk',
     'urgency_pk',
@@ -517,6 +519,12 @@ def source_run_pk(scope: WorkspaceScope, source: str) -> str:
 def scraper_run_pk(scope: WorkspaceScope, scraper_id: str) -> str:
     """A web scraper's run records (a Run now's progress): ``WS#{ws}#SCRAPER_RUN#{scraper_id}``."""
     return scope.key('SCRAPER_RUN', scraper_id)
+
+
+def scheduled_run_pk(scope: WorkspaceScope, plugin: str) -> str:
+    """A plugin's scheduled runs in the workspace, one row each (the tick's fan-out, an upload; 8.00.00):
+    ``WS#{ws}#SCHEDULED_RUN#{plugin}``."""
+    return scope.key('SCHEDULED_RUN', plugin)
 
 
 def erasure_job_pk(scope: WorkspaceScope) -> str:

@@ -8,7 +8,8 @@ Two paths (docs/multi-workspace.md, phase 2 "ingestion"; ``run_in_workspace``):
   per-workspace invoke, a continuation part of one, the API's Run now and scraper run sent
   with ``X-Workspace-Id``, which name the request's resolved workspace) and the verified
   scope comes from it (``shared/ws_repo.py scope_from_message``). Everything it keeps is the
-  workspace's: watermarks (``WS#{ws}#{plugin}#{key}``), the ``WS#{ws}#SOURCE_RUN#`` rows, the
+  workspace's: watermarks (``WS#{ws}#{plugin}#{key}``), the ``WS#{ws}#SOURCE_RUN#`` rows and (since 8.00.00) a
+  scheduled run's own ``WS#{ws}#SCHEDULED_RUN#`` row, the
   circuit breaker, the raw objects (``ws/{ws}/raw/...``), the credentials (the workspace's own
   parameters of this plugin), and every queued message carries ``workspace_id``. A ``workspace_id`` that is not
   a workspace id is refused.
@@ -54,7 +55,7 @@ from shared.migration_freeze import deployment_frozen
 from shared.migration_mark import BranchClosed, branch_closed_because, branch_skip, deployment_branch_closed
 from shared.plugin_configs import read_plugin_values
 from shared.plugin_identity import is_valid_plugin_identifier
-from shared.run_rows import scraper_run_partition, source_run_partition
+from shared.run_rows import scheduled_run_partition, scraper_run_partition, source_run_partition
 from shared.timestamps import now_iso
 from shared.workspace_credentials import MalformedCredentials
 from shared.workspace_plugins import workspaces_with_plugin
@@ -103,11 +104,12 @@ BRAND_NAME = os.environ.get("BRAND_NAME", "")
 SOURCE_PLATFORM = os.environ.get("SOURCE_PLATFORM", "")
 AGGREGATES_TABLE = os.environ.get("AGGREGATES_TABLE", "")
 
-# A deployment-wide scheduled run's own row (3h-M1 item 5): ``SCHEDULED_RUN#{plugin}`` / ``{started_at}#{run id}`` in
-# voc-aggregates, ``running`` from before its fetch to its end, so the migration's dry run sees one under way
-# (scripts/workspaces/migration_quiet.py ``scheduled_runs_running``). Not a ``SOURCE_RUN#`` row: that one is a manual run's, the
-# one the Scrapers page and ``run_source`` read. Kept a day (``ttl``); a run lasts at most Lambda's cap.
-SCHEDULED_RUN_PREFIX = "SCHEDULED_RUN#"
+# A scheduled run's own row (3h-M1 item 5; a workspace's since 8.00.00): shared/run_rows.py ``scheduled_run_partition``
+# / ``{started_at}#{run id}`` in voc-aggregates, ``running`` from before its fetch to its end. The deployment's are what
+# the migration's dry run counts (scripts/workspaces/migration_quiet.py ``scheduled_runs_running``); a workspace's are
+# what ``GET /sources/status`` answers there, its errors included (no system log is a workspace admin's). Not a
+# ``SOURCE_RUN#`` row: that one is a manual run's, the one the Scrapers page and ``run_source`` read. Kept a day
+# (``ttl``); a run lasts at most Lambda's cap.
 SCHEDULED_RUN_TTL_SECONDS = 24 * 3600
 
 # voc-idempotency: the scheduled tick's claim, so a retried delivery fans out no second time.
@@ -962,12 +964,20 @@ class BaseIngestor(ABC):
         )
 
     def _record_scheduled_run(self) -> bool:
-        """A deployment-wide scheduled run's own row, put before it fetches (``SCHEDULED_RUN_PREFIX``): True when it is
-        written or the run needs none (a manual run, a workspace's, no table), False when it could not be written."""
-        if self.execution_id or self.scope is not None or not self.aggregates_table:
+        """A scheduled run's own row, put before it fetches (``SCHEDULED_RUN_TTL_SECONDS``): the deployment's
+        ``SCHEDULED_RUN#{plugin}`` or, since 8.00.00, a workspace's ``WS#{ws}#SCHEDULED_RUN#{plugin}`` through the
+        run's view of voc-aggregates; ``_update_source_run_status`` then moves it, with the run's errors, to its end.
+
+        True when it is written or the run needs none (a manual run, which moves the API's ``SOURCE_RUN#`` row; no
+        table), and for a workspace's run whatever happens: its row is what its admins read, not a gate, so one that
+        cannot be written is logged and counted (``ScheduledRunNotRecorded``) and the run goes on. False only when
+        the deployment's could not be written: the migration's dry run must see every deployment-wide run, so that
+        one is skipped (the next tick runs it)."""
+        if self.execution_id or not self.aggregates_table:
             return True
         started = now_iso()
-        key = {'pk': f'{SCHEDULED_RUN_PREFIX}{self.source_platform}', 'sk': f'{started}#{secrets.token_hex(4)}'}
+        key = {'pk': scheduled_run_partition(self.scope, self.source_platform),
+               'sk': f'{started}#{secrets.token_hex(4)}'}
         try:
             self.aggregates_table.put_item(
                 {**key, 'status': 'running', 'started_at': started,
@@ -975,7 +985,10 @@ class BaseIngestor(ABC):
                 ConditionExpression='attribute_not_exists(pk)')
         except (BotoCoreError, ClientError, TypeError) as e:
             logger.warning(f"Scheduled run not recorded: {e}", exc_info=True)
-            return False
+            if self.scope is None:
+                return False
+            metrics.add_metric(name="ScheduledRunNotRecorded", unit="Count", value=1)
+            return True
         self._scheduled_run_key = key
         return True
 
@@ -1017,8 +1030,8 @@ class BaseIngestor(ABC):
             logger.warning(f"Circuit breaker open for {self.source_platform}, skipping")
             return {"status": "skipped", "reason": "circuit_breaker_open"}
 
-        # A deployment-wide scheduled run records itself first, so the migration sees it under way; one that cannot is
-        # skipped (fail-closed: the next tick runs it).
+        # A scheduled run records itself first, so the migration sees a deployment-wide one under way and a workspace's
+        # admins see theirs; a deployment-wide one that cannot is skipped (fail-closed: the next tick runs it).
         if not self._record_scheduled_run():
             metrics.add_metric(name="IngestorRunNotRecorded", unit="Count", value=1)
             self._audit("plugin.skipped", False, {"reason": "run_not_recorded"})

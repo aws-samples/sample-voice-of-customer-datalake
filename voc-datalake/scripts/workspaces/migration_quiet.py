@@ -318,7 +318,8 @@ def runs_running(aggregates: Any, max_pages: int) -> int:
         'Limit': PAGE}, max_pages, 'the runs')
 
 
-#: A deployment-wide scheduled ingestor run's own row (plugins/_shared/base_ingestor.py ``SCHEDULED_RUN_PREFIX``),
+#: A deployment-wide scheduled ingestor run's own row (lambda/shared/run_rows.py ``SCHEDULED_RUN_PREFIX``, LOCKSTEP;
+#: a workspace's, ``WS#{ws}#SCHEDULED_RUN#``, never matches the prefix),
 #: ``running`` from before its fetch to its end; past ``SCHEDULED_RUN_STALE_AFTER`` (twice Lambda's 15-minute cap) a
 #: ``running`` row is a run its timeout killed, never one under way.
 SCHEDULED_RUN_PREFIX: Final = 'SCHEDULED_RUN#'

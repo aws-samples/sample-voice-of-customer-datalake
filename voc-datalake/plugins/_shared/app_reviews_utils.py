@@ -419,7 +419,8 @@ class AppReviewsIngestor[AppT: AppConfigLike](BaseIngestor):
             )
             return
         if not self.execution_id:
-            # A scheduled run's own row is this part's (base_ingestor.py SCHEDULED_RUN_PREFIX): it ends here, and the
+            # A scheduled run's own row is this part's (base_ingestor.py ``_record_scheduled_run``, the deployment's or
+            # a workspace's): it ends here, and the
             # next part records its own. A manual run's one row carries on to the next part.
             super()._update_source_run_status({"status": "handed_off", "completed_at": now_iso()})
 
