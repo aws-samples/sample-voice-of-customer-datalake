@@ -13,14 +13,12 @@ import re
 from collections.abc import Mapping
 from typing import Any
 
-from engineering.board.store import BoardStore
-from engineering.bus.publish import new_event_id
 from engineering.connectors.identity import current_ws
 from engineering.flow.ledger import read_gate_record
 from engineering.reports.build import build_report, gather
 from engineering.reports.facts import FactsReader
 from engineering.reports.render import render_markdown
-from engineering.reports.store import ReportStore
+from engineering.run_stores import RunStores
 from engineering.workspace.layout import ID, SHA
 from engineering.workspace.store import WorkspaceStore
 from shared.engineering_run_scopes import scope_of_run
@@ -34,26 +32,24 @@ UNREAD_GATE = ('the gate record this run recorded last could not be read or is o
 USAGE = 'run_id, and level commit (subject: its full sha) | pr (subject: its number, head: its full sha) | goal'
 
 
-class Reports:
+class Reports(RunStores):
     def __init__(self, client: Any, table: str, workspace: WorkspaceStore) -> None:
+        super().__init__(client, table, workspace)
         self.facts = FactsReader(client, table, read_gate=lambda key: read_gate_record(workspace, key))
-        self.board = BoardStore(client, table, new_id=new_event_id)
         self.workspace = workspace
-        self.store = ReportStore(client, table, workspace)
-        self._client, self._table = client, table
 
     def scope_of(self, run_id: str) -> str:
         """(8.00.00) The run's own workspace, by its id alone (its routing row: a run with none is the deployment's), so
         a report reads and publishes under the keys of the workspace the run was started in, never another's."""
-        return scope_of_run(self._client, self._table, run_id)
+        return scope_of_run(self.client, self.table, run_id)
 
     def build(self, run_id: str, level: str, subject: str, head: str = '') -> dict[str, Any]:
         facts = self.facts.read(current_ws(), run_id)
         if facts is None:
             logger.warning('reports: no such run', extra={'run_id': run_id, 'level': level})
             return {'status': 'refused', 'reason': 'no such run'}
-        inputs = gather(facts, self.board.tasks(current_ws(), run_id), self.workspace.read_text, head=head,
-                        history=self.board.history(current_ws(), run_id))
+        inputs = gather(facts, self.board_store.tasks(current_ws(), run_id), self.workspace.read_text, head=head,
+                        history=self.board_store.history(current_ws(), run_id))
         if level == 'pr' and inputs.unread_gate:
             # Its Markdown is the pull request's description: never one that drops the gate record vouching for it.
             logger.error('reports: the gate record the run recorded last could not be read', extra={'run_id': run_id})
@@ -64,7 +60,7 @@ class Reports:
             report = build_report(level, subject, inputs, version=version, built_at=at, head=head)
             return report, render_markdown(report, inputs.gate)
 
-        published = self.store.publish(current_ws(), run_id, level, subject, document=document)
+        published = self.report_store.publish(current_ws(), run_id, level, subject, document=document)
         return {'status': 'published', 'version': published.version, 'key': published.key,
                 'markdown_key': published.markdown_key}
 

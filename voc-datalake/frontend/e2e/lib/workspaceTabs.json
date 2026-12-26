@@ -373,30 +373,12 @@
     {
       "path": "workspace-settings/*",
       "name": "Workspace settings",
-      "open": "workspace-settings",
+      "open": "workspace-settings/boards",
       "mock": "scoped",
       "reads": [
         "GET /me/workspaces/current",
-        "GET /settings/brand",
-        "GET /me/workspaces/current/plugins"
-      ],
-      "create": {
-        "method": "PUT",
-        "path": "/settings/brand",
-        "body": {
-          "brand_name": "{name}"
-        }
-      },
-      "shows": "{name}",
-      "showsAs": "value"
-    },
-    {
-      "path": "admin/*",
-      "name": "Administration",
-      "open": "admin/access/boards",
-      "mock": "scoped",
-      "reads": [
-        "GET /feature-requests/boards"
+        "GET /feature-requests/boards",
+        "GET /participants/settings"
       ],
       "create": {
         "method": "POST",
@@ -408,6 +390,27 @@
       },
       "id": "board.slug",
       "shows": "{name}"
+    },
+    {
+      "path": "admin/*",
+      "name": "Administration",
+      "open": "admin/general",
+      "mock": "scoped",
+      "reads": [
+        "GET /settings/brand",
+        "GET /settings/appearance",
+        "GET /settings/app-feedback",
+        "GET /feedback-forms"
+      ],
+      "create": {
+        "method": "PUT",
+        "path": "/settings/brand",
+        "body": {
+          "brand_name": "{name}"
+        }
+      },
+      "shows": "{name}",
+      "showsAs": "value"
     }
   ],
   "notTabs": [

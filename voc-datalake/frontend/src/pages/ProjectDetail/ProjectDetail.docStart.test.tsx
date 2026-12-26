@@ -6,7 +6,7 @@
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { screen, waitFor, within } from '@testing-library/react'
-import userEvent from '@testing-library/user-event'
+import userEvent, { type UserEvent } from '@testing-library/user-event'
 import { ApiError } from '../../lib/errors'
 import { PAGE_PROJECT } from './project-detail-fixtures'
 import { renderProjectDetailPage } from './project-detail-page-fixtures'
@@ -33,10 +33,13 @@ vi.mock('../../api/client', async () => (
 const REFUSED = 'The project has no feedback in this window'
 const STARTED = { success: true, job_id: 'job_1', status: 'pending', message: '' }
 
-/** The page, its doc wizard opened, both types ticked, the brief typed, at the final step. */
-async function openDocWizardForBoth() {
-  const user = userEvent.setup()
-  renderProjectDetailPage()
+/**
+ * The doc wizard opened from the page's card, both types ticked, the brief entered, at the final step. The brief is
+ * pasted (one input event per field), not typed key by key: each key re-rendered the whole page, about half of each
+ * spec's time (8.00.00: the third spec ran past 30 s in a loaded gate). These specs prove the start's wiring; the
+ * wizard's own specs cover typing.
+ */
+async function fillDocWizard(user: UserEvent) {
   const card = (await screen.findByText('Generate PRD / PR/FAQ'))
     .closest('section, article, li, div[class*="card"]')
   const cardScope = within(card instanceof HTMLElement ? card : document.body)
@@ -46,8 +49,20 @@ async function openDocWizardForBoth() {
     await user.click(within(dialog).getByRole('button', { name: /next/i }))
   }
   await user.click(within(dialog).getByRole('button', { name: /^PRD/ }))
-  await user.type(within(dialog).getByRole('textbox', { name: /feature\/product title/i }), 'Checkout revamp')
-  await user.type(within(dialog).getByRole('textbox', { name: /feature description/i }), 'Pay in one tap')
+  const enter = async (name: RegExp, text: string) => {
+    await user.click(within(dialog).getByRole('textbox', { name }))
+    await user.paste(text)
+  }
+  await enter(/feature\/product title/i, 'Checkout revamp')
+  await enter(/feature description/i, 'Pay in one tap')
+  return dialog
+}
+
+/** The page, with its doc wizard filled in (fillDocWizard). */
+async function openDocWizardForBoth() {
+  const user = userEvent.setup()
+  renderProjectDetailPage()
+  const dialog = await fillDocWizard(user)
   const generate = () => within(dialog).getByRole('button', { name: /generate prd \+ pr\/faq/i })
   return { user, dialog, generate }
 }
@@ -101,8 +116,9 @@ describe('ProjectDetail: the PRD / PR-FAQ start (7.223.00)', () => {
 
     await user.keyboard('{Escape}')
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
-    const reopened = await openDocWizardForBoth()
+    // Reopened on the same page, whose state holds the refusal (no second page mounted beside it).
+    const reopened = await fillDocWizard(user)
 
-    expect(within(reopened.dialog).queryByRole('alert')).not.toBeInTheDocument()
+    expect(within(reopened).queryByRole('alert')).not.toBeInTheDocument()
   })
 })

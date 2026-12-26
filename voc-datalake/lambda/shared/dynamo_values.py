@@ -7,7 +7,7 @@ int, any other a float; a set becomes a sorted list; every mapping key a str.
 purpose and stays separate.
 
 The small readers below take one stored (or JSON) value as its type, or a neutral value when it is not: a count, a
-text, a trimmed text, a non-empty text, a mapping, a list of strings, a pattern's match.
+text, a trimmed text, a non-empty text, a mapping, a list of strings, a list of mappings, a pattern's match.
 """
 import re
 from collections.abc import Mapping
@@ -65,6 +65,11 @@ def mapping_or_empty(value: object) -> Mapping[str, Any]:
 def string_list(value: object) -> list[str]:
     """A stored list's string members, in order; [] when it is not a list."""
     return [member for member in value if isinstance(member, str)] if isinstance(value, list) else []
+
+
+def mapping_list(value: object) -> list[Mapping[str, Any]]:
+    """A stored list's mapping members, in order; [] when it is not a list."""
+    return [member for member in value if isinstance(member, Mapping)] if isinstance(value, list) else []
 
 
 def matches_text(value: object, pattern: re.Pattern[str]) -> bool:

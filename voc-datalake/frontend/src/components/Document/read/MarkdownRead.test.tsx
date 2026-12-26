@@ -1,6 +1,6 @@
 /**
  * The light reader: the canvas's callouts, to-dos, heading ids and raw source, the Contents out of the same parse,
- * and one parse per version of a text (the large-document fixture: the page re-rendering never parses it again).
+ * and one parse per version of a text (a long text: the page re-rendering never parses it again).
  */
 import { render, screen } from '@testing-library/react'
 import { useState } from 'react'
@@ -18,8 +18,12 @@ vi.mock('./remarkParity', async (importOriginal) => {
   return { remarkParity: vi.fn(actual.remarkParity) }
 })
 
-/** Over 200,000 characters, as the canvas's own large-document spec. */
-const LARGE = largeMarkdown(200_000)
+/**
+ * A long text of every block the canvas edits (the large-document fixture's sections, about 10,000 characters). The
+ * spec counts parses, which no length changes; at 200,000 characters each of its two renders took about a second alone
+ * and the spec ran past 30 s in a loaded gate (8.00.00).
+ */
+const LONG = largeMarkdown(10_000)
 
 function renderRead(source: string, onOutline?: (items: readonly OutlineItem[]) => void) {
   return render(<MemoryRouter><MarkdownRead source={source} policy={markdownPolicy.stored} onOutline={onOutline} /></MemoryRouter>)
@@ -61,7 +65,7 @@ describe('MarkdownRead', () => {
     expect(container.querySelector('b')).toBeNull()
   })
 
-  it('parses a large text once per version, however often the page around it renders', async () => {
+  it('parses a long text once per version, however often the page around it renders', async () => {
     const user = userEvent.setup()
     const parses = vi.mocked(remarkParity)
     parses.mockClear()
@@ -72,7 +76,7 @@ describe('MarkdownRead', () => {
         <MemoryRouter>
           <button type="button" onClick={() => setTick((tick) => tick + 1)}>Render</button>
           <button type="button" onClick={() => setVersion(2)}>Next version</button>
-          <MarkdownRead source={`${LARGE}\n\nVersion ${String(version)}`} policy={markdownPolicy.stored} />
+          <MarkdownRead source={`${LONG}\n\nVersion ${String(version)}`} policy={markdownPolicy.stored} />
         </MemoryRouter>
       )
     }

@@ -20,6 +20,7 @@ from shared.dynamo_values import (
     as_text,
     is_whole,
     json_count,
+    mapping_list,
     mapping_or_empty,
     matches_text,
     plain,
@@ -161,6 +162,13 @@ def test_mapping_or_empty_and_string_list_keep_only_their_type():
     assert mapping_or_empty(['a']) == {}
     assert string_list(['a', 1, None, 'b']) == ['a', 'b']
     assert string_list('ab') == []
+
+
+def test_mapping_list_keeps_a_lists_mappings_in_order():
+    proxy = MappingProxyType({'b': 2})
+    assert mapping_list([{'a': 1}, 'x', None, proxy, [1]]) == [{'a': 1}, proxy]
+    assert mapping_list({'a': 1}) == []
+    assert mapping_list(None) == []
 
 
 @pytest.mark.parametrize(('value', 'expected'), [
