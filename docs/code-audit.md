@@ -301,8 +301,10 @@ allowlist is not judged stale); `--include-tests` adds tests. Read `[3] near-fun
 similarity >= 0.89` as three functions of ~58 nodes whose least similar pair shares 89 % of its shape; look at what
 differs (a limit, a message, a key) and decide: one helper, or a deliberate copy.
 
-**False-positive classes.** Copies that must stay separate (`plugins/_shared` vs `lambda/shared` are separate bundles; the SPA ↔ stream mirrors still pinned by
-`*.lockstep.test.ts`, where the SPA does not yet import the stream module through `@stream`); request validators with per-route limits and wording; small React components sharing
+**False-positive classes.** Copies that must stay separate (`plugins/_shared` vs `lambda/shared` are separate bundles; the SPA and the stream Lambda share code only through
+`@stream`, so a copy between them is a finding: since 8.00.00 the approval cards parse with the stream tools' own
+schemas, and the `*.lockstep.test.ts` that remain pin a side to the Python, or the plan step's requests to the
+cards' executors); request validators with per-route limits and wording; small React components sharing
 Tailwind vocabulary; CDK builders repeating one construct per Lambda (the 20 KB IAM split). Tiny decorator-registered
 functions (such as the `shared/api.py` exception handlers) sit under the size floor and in one file: they show
 with `--min-nodes 20 --same-file <file>`.

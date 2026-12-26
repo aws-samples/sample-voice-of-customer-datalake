@@ -14,9 +14,8 @@
  * The same email twice in `people` is allowed: the card collapses the repeats (first
  * row wins) and says so, and the executor sends each address once.
  *
- * LOCKSTEP: `frontend/src/assistant/approvals/participantSchemas.ts` holds the same
- * limits and argument shape; `participantSchemas.lockstep.test.ts` reads this file
- * and the Python constants and fails when they drift.
+ * The SPA's approval cards parse with these very schemas (through `@stream`, so this file stays browser-safe: zod
+ * only); `participantSchemas.lockstep.test.ts` reads the Python constants and fails when the routes drift from them.
  */
 import { z } from 'zod';
 import { optionalNonEmpty } from './text-schemas.js';

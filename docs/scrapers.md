@@ -139,10 +139,10 @@ shows the result with a link to the scraper (`/scrapers#scraper-<id>`), and the 
 
 Argument bounds match `_scraper_shape_error` (id pattern, ≤ 25 URLs of ≤ 2,048 characters, text fields ≤ 500,
 pagination parameter ≤ 64 characters, ≤ 50 pages from ≤ 10,000, schedule 0–43,200 minutes, ≤ 8 KiB per config).
-The stream Lambda and the SPA both check them. URLs must also be https, with a public dotted host name: no IP
-literal, no localhost and no credentials. The route still applies `shared/url_policy.py` with DNS resolution. The
-bounds are pinned on both sides and against `scrapers_handler.py` and the app-review manifests by
-`frontend/src/assistant/approvals/scraperSchemas.lockstep.test.ts`.
+The stream Lambda's tool and the SPA's approval card check them with one schema (the card imports the tool's through
+`@stream`). URLs must also be https, with a public dotted host name: no IP literal, no localhost and no credentials.
+The route still applies `shared/url_policy.py` with DNS resolution. The bounds are pinned against
+`scrapers_handler.py` and the app-review manifests by `frontend/src/assistant/approvals/scraperSchemas.lockstep.test.ts`.
 
 **Store check for apps.** Before an iOS or Android connector's card, the assistant's server looks the app up within
 6 seconds: the App Store id with Apple's Lookup API in the 40 storefronts the iOS connector reads (US first; the

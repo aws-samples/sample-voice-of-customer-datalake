@@ -48,6 +48,7 @@ export const BROWSER_SAFE_FILES = [
   'src/assistant/tools/client/category-schemas.ts',
   'src/assistant/tools/client/company-schemas.ts',
   'src/assistant/tools/client/memory-schemas.ts',
+  'src/assistant/tools/client/participant-schemas.ts',
   'src/assistant/tools/client/plan-write-schemas.ts',
   'src/assistant/tools/client/prototype-limits.ts',
   'src/assistant/tools/client/project-job-schemas.ts',

@@ -17,7 +17,7 @@ import {
   BRAND_LABEL_PATTERN, MAX_DOMAIN_INPUT, MAX_LABEL_INPUT, RADAR_BRAND_LANGUAGES, RADAR_BRAND_LIMITS as L,
   isBrandDomain, isBrandTerm, isFeedUrl, normalizedBrandDomain, radarBrandKey,
 } from '@stream/assistant/tools/client/radar-schemas'
-import { RADAR_BRAND_KEY_RULE } from './scraperSchemas'
+import { RADAR_BRAND_KEY_PATTERN } from '@stream/assistant/tools/client/scraper-schemas'
 import type { RadarBrandEntry } from '../../api/radarSchema'
 import type { RadarLanguage } from '../../api/radarNewsFields'
 
@@ -57,7 +57,7 @@ export const saveRadarBrandsArgs = z.strictObject({
 })
 export type SaveRadarBrandsArgs = z.infer<typeof saveRadarBrandsArgs>
 
-export const runRadarScanArgs = z.strictObject({ brand: z.string().trim().regex(RADAR_BRAND_KEY_RULE).optional() })
+export const runRadarScanArgs = z.strictObject({ brand: z.string().trim().regex(RADAR_BRAND_KEY_PATTERN).optional() })
 export type RunRadarScanArgs = z.infer<typeof runRadarScanArgs>
 
 /** The news-scan fields a saved brand carries beyond its label and domains. */

@@ -6,7 +6,8 @@
  * @module assistant/approvals/previews/scraperRows
  */
 import type { ReactNode } from 'react'
-import { APP_ID_FIELD, SELECTOR_KEYS, appConnectorRecord, scraperFingerprint } from '../scraperSchemas'
+import { APP_ID_FIELD, SCRAPER_SELECTOR_FIELDS } from '@stream/assistant/tools/client/scraper-schemas'
+import { appConnectorRecord, scraperFingerprint } from '../scraperSchemas'
 import type { CreateAppConnectorArgs } from '../scraperSchemas'
 import type { ScraperConfig } from '../../../api/types'
 import type { FieldRow } from './FieldDiff'
@@ -60,7 +61,7 @@ function labelRows(record: ScraperConfig, t: Translate): FieldRow[] {
 export function scraperRows(record: ScraperConfig, t: Translate, radarLabels: RadarLabels = NO_LABELS): FieldRow[] {
   const urls = [record.base_url, ...record.urls].filter((url) => url !== '')
   const notSet = <Muted text={t(`${K}.notSet`)} />
-  const selectorRows = SELECTOR_KEYS.map((key) => {
+  const selectorRows = SCRAPER_SELECTOR_FIELDS.map((key) => {
     const value = record[key] ?? ''
     return technicalRow(key, t(`${K}.fields.${key}`), value === '' ? notSet : <Code text={value} />, value)
   })
