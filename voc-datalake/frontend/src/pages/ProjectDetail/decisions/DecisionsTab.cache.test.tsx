@@ -49,7 +49,10 @@ function Harness() {
 async function pressOnCard(button: 'Edit' | 'Delete') {
   const user = userEvent.setup()
   render(<Harness />)
-  await user.click(within(await screen.findByRole('article', { name: 'Offline mode' })).getByRole('button', { name: button }))
+  // A Pursue's Edit and Delete are in the card's ⋯ menu, beside Draft PR/FAQ (two buttons a row, design system rule 10).
+  const card = within(await screen.findByRole('article', { name: 'Offline mode' }))
+  await user.click(card.getByRole('button', { name: 'More actions for Offline mode' }))
+  await user.click(screen.getByRole('menuitem', { name: button }))
   return user
 }
 

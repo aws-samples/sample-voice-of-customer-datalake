@@ -222,7 +222,10 @@ describe('ProductProposalReview', () => {
   it('dismisses the proposal', async () => {
     const user = userEvent.setup()
     await renderReview()
-    await user.click(screen.getByRole('button', { name: 'Dismiss' }))
+    // Dismiss starts the footer, apart from the two accepts at its end (design system rule 10).
+    const dismiss = screen.getByRole('button', { name: 'Dismiss' })
+    expect([dismiss.parentElement?.firstElementChild, dismiss.classList.contains('sm:me-auto')]).toStrictEqual([dismiss, true])
+    await user.click(dismiss)
     await waitFor(() => expect(fetchApi).toHaveBeenCalledWith(`/projects/${PROJECT}/product-proposals/pp-1/dismiss`, expect.objectContaining({ method: 'POST' })))
   })
 

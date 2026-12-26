@@ -63,7 +63,10 @@ describe('DecisionsTab', () => {
 
   it('edits with the revision it loaded', async () => {
     const { user } = renderTab()
-    await user.click(screen.getByRole('button', { name: 'Edit' }))
+    // A Pursue's Edit is in the card's ⋯ menu, beside Draft PR/FAQ (two buttons a row, design system rule 10).
+    await user.click(screen.getByRole('button', { name: 'More actions for Offline mode' }))
+    expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toStrictEqual(['Edit', 'Revisit', 'Delete'])
+    await user.click(screen.getByRole('menuitem', { name: 'Edit' }))
     await user.click(screen.getByRole('button', { name: 'Save decision' }))
     await waitFor(() => expect(api.updateDecision).toHaveBeenCalledTimes(1))
     expect(api.updateDecision.mock.calls[0]?.slice(1, 2)).toStrictEqual(['doc_1'])

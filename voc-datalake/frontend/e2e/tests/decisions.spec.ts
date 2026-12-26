@@ -163,9 +163,11 @@ test.describe('project decisions: create, edit, delete', () => {
   test('a deleted decision leaves the list and the API', async ({ page }) => {
     const id = await decisionIdOrSkip(projectId)
     await openDecisions(page, projectId)
-    const deleteButton = card(page).getByRole('button', { name: 'Delete', exact: true })
+    // Delete is in the card's ⋯ menu, beside Edit (two buttons a row, design system rule 10).
+    const menuButton = card(page).getByRole('button', { name: /^More actions for / })
     await assertStep(page, 'admin', 'decisions-delete', async (r) => {
-      await deleteButton.click()
+      await menuButton.click()
+      await page.getByRole('menuitem', { name: 'Delete', exact: true }).click()
       const confirm = dialogNamed(page, 'Delete this decision?')
       await expect(confirm).toContainText(TITLE)
       const deleted = page.waitForResponse((res) => isApi(res, 'DELETE', new RegExp(`/documents/${id}$`)))

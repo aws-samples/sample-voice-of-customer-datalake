@@ -47,14 +47,17 @@ export function EndpointCard({ endpointUrl }: Readonly<{ endpointUrl: string }>)
       <McpJsonSnippets endpointUrl={endpointUrl} />
       <div className="space-y-2">
         <p className="text-[12px] font-medium text-muted">{t('connect.skillLabel')}</p>
-        <p className="text-sm text-text">{t('connect.skillBody')}</p>
+        {/* Open the skill is a link in the text: the row keeps two buttons (docs/kiro-design-system.md rule 10). */}
+        <p className="text-sm text-text">
+          {t('connect.skillBody')}{' '}
+          <a className="link inline-flex items-center gap-1" href={SKILL_PATH} target="_blank" rel="noreferrer">
+            {t('connect.openSkill')}<ExternalLink size={12} aria-hidden="true" />
+          </a>
+        </p>
         <div className="flex flex-wrap items-center gap-2">
           <button type="button" className="btn btn-primary btn-sm" onClick={onDownload}>
             <Download size={14} aria-hidden="true" /> {t('connect.downloadSkill')}
           </button>
-          <a className="btn btn-secondary btn-sm" href={SKILL_PATH} target="_blank" rel="noreferrer">
-            <ExternalLink size={14} aria-hidden="true" /> {t('connect.openSkill')}
-          </a>
           <CopyButton text={skillUrl(window.location.origin)} copyKey="skill" copiedKey={copiedKey} onCopy={copy} />
         </div>
         {downloadFailed && <p role="alert" className="text-[12px] text-danger">{t('connect.downloadFailed')}</p>}
