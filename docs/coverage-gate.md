@@ -72,6 +72,30 @@ files, a report path outside the repository, a malformed, unsorted or duplicated
 A failing test run writes no coverage report (vitest's default; the step stops at the failed pytest run), and
 each step deletes the previous report first, so the check never reads an old one.
 
+## Branch coverage (reported, not gated)
+
+Since 8.00.00 the same check also prints each file's **branch** coverage, read from the same reports: the
+`branches` entry of vitest's json-summary (frontend and stream), and coverage.py's `num_branches` /
+`covered_branches`, which the Python report carries because `scripts/coverage/python.coveragerc` sets
+`branch = True`. Before the gate's own findings, each step's log shows:
+
+- a per-file table: every file the line gate measures, by path, with its branch rate and counts, `no branches`
+  (nothing to branch on) or `no branch data` (the report has no branch figure for it);
+- a summary: how many files with branches are under the suite's floor (80 %), listed worst first, and how many have
+  no branch data. A report with no branch data at all (coverage.py run without `branch = True`) gets one line
+  saying so.
+
+It **does not fail**: branch figures never change the exit code, never rescue a file that is under the line floor,
+and nothing writes a branch baseline. The line and statement floor and the baselines are unchanged. A branch floor
+will be decided by the maintainers once these numbers are known.
+
+Turning branch data on for Python changes what else the Python step prints, not what it judges: the terminal and
+HTML reports gain branch columns and partial-branch marks (`12->14`), so `--skip-covered` skips fewer files, and the
+JSON's `percent_covered` becomes statements and branches combined (the gate reads `covered_lines` /
+`num_statements`, which do not change). Both CI shards and their combine read the same rcfile, so their data is
+always of one kind; coverage.py refuses to combine branch data with statement data. Ad-hoc runs that use
+`voc-datalake/.coveragerc` (pytest.ini's defaults) are unchanged.
+
 ## Refreshing a baseline (shrink only)
 
 After a suite ran with coverage (the gate step, or the commands in `scripts/coverage/init-baselines.sh`):
@@ -133,11 +157,13 @@ default, so a dialog that mounts slowly on a loaded runner is not a failure.
 Measured on 12 cores with other work running, so read the numbers as ratios: pytest (8 xdist workers) 417 s
 without coverage and 531 s with it (+27 %, HTML and JSON reports included); frontend 227 s and 253 s (+11 %);
 stream 13 s either way. Coverage runs inside the existing test steps, so no suite runs twice. pytest-cov combines
-the data of every xdist worker before it writes the report.
+the data of every xdist worker before it writes the report. Recording Python branch data (8.00.00) adds arc
+tracing to the traced pytest run; that cost has not been measured yet (the vitest suites already computed branch
+figures, so theirs is unchanged).
 
 ## Limits
 
-- Lines and statements only, not branches.
+- Lines and statements only. Branch rates are printed beside them (Branch coverage, above) but have no floor yet.
 - It judges only what the reports list; what is measured is decided by the include and exclude settings named
   above, so an over-broad exclude would hide a file. Exclude patterns are reviewed like gate values.
 - A rate says code ran under a test, not that the test checked it. The mutation programme
