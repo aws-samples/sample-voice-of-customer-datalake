@@ -655,9 +655,12 @@ the engineering agents on) lists the runs started in a month, newest first, a pa
 and the status as filters in the query (`?month=&flow=&status=`); a flow's page links its runs there, and each row
 opens its workspace and names the run it was resumed from. Above the list, the run requests a local assistant made
 over MCP wait for an administrator's **Confirm** (which runs the automation's Run now as them) or **Decline**
-(`GET /agents/engineering/requests`, `POST …/requests/<id>/confirm|decline`). Everything on the screen is polled (no
-push): the overview every 5 s while the run is under way, an open thread every 5 s by its cursor, the inspector every
-15 s.
+(`GET /agents/engineering/requests`, `POST …/requests/<id>/confirm|decline`). Since 8.00.00 the run's starter
+hears each new message of the run pushed (the inbox router's `engineering_run` notice on their `runs` channel,
+docs/realtime.md): the overview, the board, the conversation and the threads are read again at once, at most once a
+second, and once the page has heard one the overview's poll slows to 10 s while push is live. The rest is polled: the
+overview every 5 s while the run is under way (for anyone else), an open thread's transcript every 5 s by its cursor,
+the inspector every 15 s.
 
 - **Header:** the run's goal, repository, issue and pull request, the budget it used against its cap (its tokens at
   their prices, Learn's apart), an ended run's manifest, and the runs it was resumed or restarted from and as. At its

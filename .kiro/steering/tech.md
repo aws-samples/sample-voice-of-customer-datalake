@@ -89,12 +89,15 @@ managed policy for that namespace (`RealtimeJobsPublishPolicy` / `RealtimeChatPu
 `grantRealtimePublish`), with `REALTIME_HTTP_DNS` (Core's Event API HTTP host, a stack reference) in the environment:
 `jobs` for the projects, settings and scrapers roles (each shared with its assist twin, which publishes when an assist
 job ends), `chat` for `voc-chat-stream` (a run's session notice), `runs` for `voc-agent-conductor` (VocProcessingStack;
-run / plan status notices). Job ends (`shared/job_notices.py`, `{type: 'job', job_id, job_type, status, project_id?}`
+run / plan status notices) and (8.00.00) `voc-engineering-router` (an engineering run's new message, to its starter, and
+a Kiro models listing's end, which `voc-engineering-runtime` hands it by name: the runtime's 4 KB environment takes no
+host; `lambda/engineering/bus/notices.py`). Job ends (`shared/job_notices.py`, `{type: 'job', job_id, job_type, status, project_id?}`
 to the starter's `/jobs/<sub>`) are published on `jobs` too: in VocApiStack by the four project job Lambdas
 (`job_handler`) and `voc-manual-import-processor`; in VocProcessingStack by `voc-research-step`, `voc-category-reprocess`,
 `voc-retention` (erase mode), `voc-workspace-export`, `voc-memory-extractor` (page imports) and `voc-briefing` (a settled brief); in
 VocIngestionStack by the `s3_import` ingestor (an API-started reprocess run; its manifest's
-`infrastructure.ingestor.jobNotices` gives it a dedicated role `IngestorRoleS3Import`, so no other plugin may publish).
+`infrastructure.ingestor.jobNotices` gives it a dedicated role `IngestorRoleS3Import`, so no other plugin may publish)
+and (8.00.00) `voc-design-capture` (a design reference's read, to the `started_by` the settings route names).
 
 Assist twins (`lib/stacks/api-assist-workers.ts`): `voc-projects-assist`,
 `voc-settings-assist`, `voc-scrapers-assist` run the SAME code, handler, role and env as their API
