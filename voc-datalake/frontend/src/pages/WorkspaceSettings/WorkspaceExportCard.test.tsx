@@ -15,7 +15,8 @@ vi.mock('../../api/client', () => import('@test/fetchApiRoutes').then((m) => m.f
 import { fetchApi, resetFetchApi, routeFetchApi } from '@test/fetchApiRoutes'
 import type { RouteHandler } from '@test/fetchApiRoutes'
 import { ApiError } from '../../lib/errors'
-import WorkspaceExportCard, { EXPORT_POLL_MS } from './WorkspaceExportCard'
+import WorkspaceExportCard, { EXPORT_JOB_TYPE, EXPORT_POLL_MS } from './WorkspaceExportCard'
+import { deliverNotice, setRealtimeLive } from '../../realtime/hub'
 
 const EXPORT = '/me/workspaces/current/export'
 const COMPLETED = {
@@ -36,7 +37,10 @@ function renderCard(routes: Record<string, RouteHandler>, isAdmin = true) {
 const statusReads = () => vi.mocked(fetchApi).mock.calls.filter(([path, init]) => path === EXPORT && init === undefined).length
 
 beforeEach(() => resetFetchApi())
-afterEach(() => vi.useRealTimers())
+afterEach(() => {
+  vi.useRealTimers()
+  setRealtimeLive(false)
+})
 
 describe('WorkspaceExportCard', () => {
   it('tells a member who is not an admin who can export, and reads nothing', () => {
@@ -122,5 +126,21 @@ describe('WorkspaceExportCard', () => {
     renderCard({ [`GET ${EXPORT}`]: () => { throw new ApiError(500, 'Failed to read the export') } })
     expect(await screen.findByRole('alert')).toHaveTextContent("The export's status could not be loaded.")
     expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument()
+  })
+
+  it("reads the status again at once on the export's job notice, and polls every 10 s while push is live", async () => {
+    setRealtimeLive(true)
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    const answers = [RUNNING]
+    renderCard({ [`GET ${EXPORT}`]: () => ({ export: answers.at(-1) }) })
+    expect(await screen.findByText('Running')).toBeInTheDocument()
+    // Push is live: the 5 s poll is slowed, so nothing is read again within it.
+    await act(async () => { await vi.advanceTimersByTimeAsync(EXPORT_POLL_MS) })
+    expect(statusReads()).toBe(1)
+    answers.push(COMPLETED)
+    act(() => { deliverNotice({ type: 'job', job_id: COMPLETED.id, job_type: EXPORT_JOB_TYPE, status: 'completed' }) })
+    await waitFor(() => { expect(statusReads()).toBe(2) })
+    expect(await screen.findByText('Ready')).toBeInTheDocument()
+    expect(EXPORT_JOB_TYPE).toBe('workspace_export')
   })
 })

@@ -208,11 +208,14 @@ export class VocIngestionStack extends VocStack {
     }
 
     // Live-website design references (docs/company-context.md): one page in the managed browser.
-    createDesignCapture(this, {
+    const designCapture = createDesignCapture(this, {
       aggregatesTable, workspacesTable, rawDataBucket, kmsKey, layer: dependenciesLayer, allPluginIds,
       functionName: this.uniqueName(DESIGN_CAPTURE_FUNCTION_BASE_NAME),
       logGroupName: this.uniqueName(`/aws/lambda/${DESIGN_CAPTURE_FUNCTION_BASE_NAME}`),
     });
+    // 8.00.00: a capture tells whoever started it that it ended, on `jobs` (shared/design_references.py
+    // `notify_reference_read`, docs/realtime.md): the page re-reads at once instead of polling every 5 s.
+    grantRealtimePublish(this.realtime, 'jobs', [designCapture]);
 
     // The email inbox: only with -c inboundEmailDomain (docs/email-intake.md)
     this.createEmailInbox({ watermarksTable, aggregatesTable, workspacesTable, accessLogsBucket, rawDataBucket, kmsKey, layer: dependenciesLayer });

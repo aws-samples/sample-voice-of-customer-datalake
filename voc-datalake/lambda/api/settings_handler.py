@@ -2149,7 +2149,8 @@ def _start_reference_refresh(table, ref_id: str, kind: object, scope: ProjectSco
     A live website goes to ``voc-design-capture`` (``DESIGN_CAPTURE_FUNCTION``); everything else to the settings
     worker twin (``ASSIST_WORKER_FUNCTION`` runs this same handler, so ``_process_reference_event`` runs there; unset,
     the API function invokes itself); either event names the request's workspace (``workspace_payload``, from the
-    resolved membership, never the body).
+    resolved membership, never the body), and (8.00.00) who started the read (the verified caller's sub), whom the
+    worker tells when it ends (shared/design_references.py ``notify_reference_read``).
     A failure to START is recorded on the reference — never a 500.
     """
     workspace = scope.workspace
@@ -2165,7 +2166,10 @@ def _start_reference_refresh(table, ref_id: str, kind: object, scope: ProjectSco
         action = DESIGN_REFRESH_ACTION
     # The event names the request's workspace, from its resolved membership (the capture reads and writes there too
     # since part 2b's third slice).
-    payload = workspace_payload({'action': action, 'ref_id': ref_id, **payload_fields()}, scope.context)
+    started_by = get_caller_subject(app.current_event.raw_event)
+    payload = workspace_payload({'action': action, 'ref_id': ref_id, **payload_fields(),
+                                 **({design_references.STARTED_BY_FIELD: started_by} if started_by else {})},
+                                scope.context)
     if not function_name:
         _record_refresh_start_failure(table, ref_id, RuntimeError.__name__, workspace)
         return

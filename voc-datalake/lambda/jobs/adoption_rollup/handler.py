@@ -114,7 +114,8 @@ class Rollup:
     remaining: Callable[[], float] = field(default=lambda: float('inf'))
     monotonic: Callable[[], float] = time.monotonic
     #: Start the next invocation with this event (the function's own async invoke; a test records it).
-    hand_over: Callable[[dict[str, Any]], object] = _invoke_itself
+    # (through default_factory: a plain function default is a class attribute, which CodeQL reads as a bound method)
+    hand_over: Callable[[dict[str, Any]], object] = field(default_factory=lambda: _invoke_itself)
 
 
 def _active_workspaces(table: Any) -> list[WorkspaceScope]:
