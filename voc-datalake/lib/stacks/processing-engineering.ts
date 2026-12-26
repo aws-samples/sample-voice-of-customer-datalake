@@ -85,5 +85,6 @@ export function addProcessingEngineering(scope: Construct, props: ProcessingEngi
   addEngineeringRuntime(scope, {
     uniqueName, layer, kmsKey, engineeringTable: props.engineeringTable, agentsTable: props.agentsTable,
     aggregatesTable: props.aggregatesTable, rawDataBucket: props.rawDataBucket, peers, workspaceBucket: props.engineeringWorkspaceBucket,
+    workspacesTable: props.workspacesTable,
   });
 }

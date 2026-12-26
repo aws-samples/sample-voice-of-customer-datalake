@@ -24,7 +24,7 @@ const StatementSchema = z.object({
   Sid: z.string().optional(),
   Effect: z.string(),
   Action: z.union([z.string(), z.array(z.string())]),
-  Resource: z.unknown(),
+  Resource: z.unknown().optional(),
 });
 type Statement = z.infer<typeof StatementSchema>;
 const DocumentSchema = z.object({ Statement: z.array(StatementSchema) });

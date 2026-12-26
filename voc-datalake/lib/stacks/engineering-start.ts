@@ -31,6 +31,7 @@ import { ENGINEERING_START_FUNCTION_BASE_NAME } from '../utils/function-names';
 import { createWorkerFunction, grantInvokeByName, workerRole } from '../utils/worker-lambda';
 import { engineeringKeysOf } from './core-buckets';
 import { grantRunScopeStart } from './engineering-run-scopes';
+import { grantWorkspaceStatusRead } from '../utils/workspace-resolution-grants';
 import { ENGINEERING_SETTINGS_PARTITIONS, grantKiroListingReads, viaServices } from './engineering-runtime-grants';
 
 /** `-c engineeringRunCapUsd` and `-c engineeringRunTokenCap`: every run's cost and token caps (TENETS.md tenet 7). */
@@ -67,6 +68,8 @@ interface StartProps {
   /** voc-aggregates: the model check's row, read at a first start and a restart naming a model (its one GetItem:
    *  `StartReadsTheModelCheck`). */
   aggregatesTable: dynamodb.ITable;
+  /** voc-workspaces (8.00.00, W7d): a workspace's status, which the start and the runtime read before they write. */
+  workspacesTable: dynamodb.ITable;
   /** The supervisor's EventBridge rule, which a start switches on. */
   ruleName: string;
   /** The supervisor's environment; the start takes all of it but the benchmark's cases (it runs no retrospective). */
@@ -169,6 +172,9 @@ export function createEngineeringStart(scope: Construct, props: StartProps): lam
   const functionName = props.uniqueName(ENGINEERING_START_FUNCTION_BASE_NAME);
   const role = startRole(scope, props);
   props.admitStart(role, functionName);
+  // (8.00.00, W7d) The writers' fence (lambda/engineering/workspace_fence.py): the start's and the runtime's read of a
+  // workspace's META status, the one GetItem every writer of a workspace's data makes (`grantWorkspaceStatusRead`).
+  for (const fenced of [role, props.runtime.role]) if (fenced !== undefined) grantWorkspaceStatusRead(fenced, props.workspacesTable);
   return createWorkerFunction(scope, 'EngineeringStart', {
     tree: 'engineering',
     functionName,

@@ -155,6 +155,8 @@ interface EngineeringRuntimeProps {
   agentsTable: dynamodb.ITable;
   /** voc-aggregates (VocCoreStack): the model check's row, which a run's start reads (engineering-start.ts). */
   aggregatesTable: dynamodb.ITable;
+  /** voc-workspaces (VocCoreStack, 8.00.00 W7d): a workspace's status, the writers' fence's (engineering-start.ts). */
+  workspacesTable: dynamodb.ITable;
   /** The raw data lake: the connections' caches (`engineering/cache/`). */
   rawDataBucket: s3.IBucket;
   /**
@@ -288,6 +290,7 @@ class EngineeringRuntime extends Construct {
       ENGINEERING_TABLE: props.engineeringTable.tableName,
       // voc-agents: the administrators' hard cap row (engineering/settings.py), read by a start.
       ENGINEERING_SETTINGS_TABLE: props.agentsTable.tableName,
+      WORKSPACES_TABLE: props.workspacesTable.tableName,   // (W7d: lambda/engineering/workspace_fence.py)
       ENGINEERING_BUS_NAME: props.peers.bus.eventBusName,
       ENGINEERING_BOARD_URL: props.peers.boardUrl,
       ENGINEERING_BROKER_URL: props.peers.brokerUrl,

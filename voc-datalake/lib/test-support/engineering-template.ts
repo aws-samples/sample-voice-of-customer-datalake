@@ -11,7 +11,7 @@ import { SYNTH_TIMEOUT_MS } from './synth-app';
 
 const StatementSchema = z.looseObject({
   Action: z.union([z.string(), z.array(z.string())]),
-  Resource: z.unknown(),
+  Resource: z.unknown().optional(),
 });
 const PolicySchema = z.object({
   Properties: z.object({

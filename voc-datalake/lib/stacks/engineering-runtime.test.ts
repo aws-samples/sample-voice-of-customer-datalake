@@ -20,7 +20,7 @@ const REPO_PARTITIONS = ['WS#default#REPO#*', `WS#${ONE_WORKSPACE}#REPO#*`];
 
 const StatementsSchema = z.array(z.looseObject({
   Sid: z.string().optional(),
-  Resource: z.unknown(),
+  Resource: z.unknown().optional(),
   Condition: z.looseObject({ StringLike: z.looseObject({ 's3:prefix': z.array(z.string()).optional() }).optional() })
     .optional(),
 }));
@@ -147,7 +147,7 @@ describe('with -c engineeringAgents=true', { timeout: SYNTH_TIMEOUT_MS }, () => 
     const start = policyText(on.template, 'EngineeringStartRole');
     expect(start).not.toMatch(/bedrock-agentcore|sts:|events:(PutEvents|DisableRule)|DeleteItem|s3:|sqs:|bedrock:/);
     const actions = new Set(start.match(/"(dynamodb|events|lambda|kms):[A-Za-z]+"/g)
-      ?.filter((name) => !/LeadingKeys|ViaService|FunctionUrlAuthType|InvokedViaFunctionUrl/.test(name)));
+      ?.filter((name) => !/LeadingKeys|ViaService|FunctionUrlAuthType|InvokedViaFunctionUrl|Attributes|Select/.test(name)));
     expect([...actions].sort((a, b) => a.localeCompare(b, 'en'))).toStrictEqual([
       '"dynamodb:GetItem"', '"dynamodb:PutItem"', '"dynamodb:Query"', '"dynamodb:UpdateItem"', '"events:EnableRule"',
       '"kms:Decrypt"', '"kms:GenerateDataKey"', '"lambda:InvokeFunction"', '"lambda:InvokeFunctionUrl"']);
@@ -171,7 +171,8 @@ describe('with -c engineeringAgents=true', { timeout: SYNTH_TIMEOUT_MS }, () => 
         Properties: { Roles: Match.arrayWith([{ Ref: Match.stringLikeRegexp('EngineeringStartRole') }]) },
       })).flatMap((policy) => policy.Properties?.PolicyDocument?.Statement ?? []));
     expect(statements.map((statement) => statement.Sid ?? [statement.Action].flat().join()).sort((a, b) => a.localeCompare(b, 'en')))
-      .toStrictEqual(['HandTheLaunchOn', 'KiroListingReads', 'kms:Decrypt,kms:GenerateDataKey', 'RestartReadsTheParent',
+      // (W7d: the writers' fence's read of a workspace's META status, no Sid: grantWorkspaceStatusRead)
+      .toStrictEqual(['dynamodb:GetItem', 'HandTheLaunchOn', 'KiroListingReads', 'kms:Decrypt,kms:GenerateDataKey', 'RestartReadsTheParent',
         'RunScopeRows', 'StartBrokerHead', 'StartBrokerHeadThroughUrl', 'StartFlowMonthTotal', 'StartHardCapSetting',
         'StartReadsTheModelCheck', 'StartRunRows', 'StopRunReads', 'SwitchTheSupervisorOn']);
     // (7.616.00) the Kiro listing's rows, read only, at a start where a judgement seat on Kiro takes Fable
@@ -685,7 +686,8 @@ describe('with -c engineeringAgents=true', { timeout: SYNTH_TIMEOUT_MS }, () => 
     });
 
     it('never lets the runtime touch a person\'s memories, a knowledge pack or delete a learning row', () => {
-      const supervisor = policyText(on.template, 'EngineeringSupervisorRole');
+      // (W7d: but the writers' fence's read of a workspace's META status in voc-workspaces, `WS#*` held to its status)
+      const supervisor = JSON.stringify(supervisorStatements().filter((s) => !JSON.stringify(s.Condition ?? {}).includes('"status"]')));
       expect(supervisor).not.toMatch(/AMEM#PERSON|AMEM#REPO|AMEM#\*|#KNOW|WS#\*"/);
       // (the registry's, above; the voc-agents Deny of the hard cap's rows names it too, as a Deny)
       const allows = JSON.stringify(supervisorStatements().filter((found) => found.Effect !== 'Deny'));

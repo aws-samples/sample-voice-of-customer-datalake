@@ -30,7 +30,7 @@ const CONNECTION = `arn:aws:ssm:${SYNTH_REGION}:${SYNTH_ACCOUNT}:parameter/voc/e
 const StatementSchema = z.looseObject({
   Effect: z.string(),
   Action: z.union([z.string(), z.array(z.string())]),
-  Resource: z.unknown(),
+  Resource: z.unknown().optional(),
   Condition: z.record(z.string(), z.record(z.string(), z.unknown())).optional(),
 });
 const ResourcesSchema = z.record(z.string(), z.looseObject({ Type: z.string(), Properties: z.unknown().optional() }));

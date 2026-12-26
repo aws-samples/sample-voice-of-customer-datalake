@@ -226,6 +226,16 @@ def the_deployment_is_not_frozen(monkeypatch):
         lambda: False, read_mark=lambda: None, read_guard=lambda: None))
 
 
+@pytest.fixture(autouse=True)
+def every_engineering_workspace_is_active(monkeypatch):
+    """(8.00.00, W7d) The engineering writers' fence (engineering/workspace_fence.py) reads every workspace as
+    active without a voc-workspaces read; a test of the fence puts its own ``STATUS`` there
+    (lambda/engineering/test/test_workspace_fence.py)."""
+    from engineering import workspace_fence
+
+    monkeypatch.setattr(workspace_fence, 'STATUS', lambda _ws: True)
+
+
 #: The random tail every `shared.ids.timestamped_id` gets under `fixed_id_suffix`.
 FIXED_ID_SUFFIX = 'a1b2c3d4'
 

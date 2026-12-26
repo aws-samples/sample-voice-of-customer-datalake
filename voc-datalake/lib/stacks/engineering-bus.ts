@@ -67,7 +67,7 @@ import {
 } from './core-buckets';
 import { ENGINEERING_DLQ_BASE_NAME } from './dlq-alarms';
 import { runtimeLanguages } from './engineering-agentcore';
-import { grantFreezeRefusalReads } from '../utils/workspace-resolution-grants';
+import { grantFreezeRefusalReads, grantWorkspaceStatusRead } from '../utils/workspace-resolution-grants';
 
 /** The report builder's base name: its future callers (the broker, the supervisor) address it by this name. */
 export const ENGINEERING_REPORTS_FUNCTION_BASE_NAME = 'voc-engineering-reports';
@@ -401,6 +401,8 @@ export class EngineeringBus extends Construct {
     this.bus.grantPutEventsTo(role);
     // M3's freeze and the move (3g3-c Option A's rest, slice 2): the three rows, each its own GetItem, read only
     grantFreezeRefusalReads(role, props.workspacesTable);
+    // (8.00.00, W7d) the writers' fence: a workspace's META status (lambda/engineering/workspace_fence.py)
+    grantWorkspaceStatusRead(role, props.workspacesTable);
     const board = createWorkerFunction(this, 'Board', {
       tree: 'engineering',
       functionName: props.uniqueName(ENGINEERING_BOARD_FUNCTION_BASE_NAME),
