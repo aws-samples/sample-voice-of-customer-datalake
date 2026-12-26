@@ -11,11 +11,13 @@ A key's store and Refresh models ask for its models' listing (shared/engineering
 a time, audited), which the start function's ``list_kiro_models`` hands on to the runtime; a store answers how that
 went in ``listing`` (``started``, ``under_way``, ``not_started`` and why, ``unreached``), never as a failed store.
 
-The engineering gate (shared/engineering_gate.py), as every engineering write: a deployment administrator acting for
-themselves, default's admins once the agents are its (403 for a workspace's administrator who is not one, a delegated
-credential and anyone else). Since 8.00.00 each scope has its own key (the request's: a workspace's routes read,
-store, remove and list only that workspace's key, its parameter, state, lock and audit; a request naming no workspace
-the deployment's, as before; shared/engineering_kiro_key.py). 404 while the
+The engineering gate (shared/engineering_gate.py), as every engineering write: with ``X-Workspace-Id`` that
+workspace's admins acting for themselves, by their own membership (the deployment's ``admins`` group grants nothing
+there; the one 404 for a caller who is no member); naming no workspace, a deployment administrator acting for
+themselves, or 409 ``moved_into_default`` once the deployment's engineering agents moved into default. 403 for a
+workspace's editor or viewer, a delegated credential and anyone else. Since 8.00.00 each scope has its own key (the
+request's: a workspace's routes read, store, remove and list only that workspace's key, its parameter, state, lock and
+audit; a request naming no workspace the deployment's, as before; shared/engineering_kiro_key.py). 404 while the
 engineering agents are off; 503 when the key's parameter is not configured, or SSM or a table cannot be reached.
 Registered before the ``/agents/engineering/<run_id>`` routes, which would otherwise take ``kiro`` for a run id.
 """
