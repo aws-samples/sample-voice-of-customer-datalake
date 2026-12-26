@@ -88,12 +88,13 @@ PERSONA_FIELD = 'persona_type'
 # (`existing_customer|prospect|churn_risk|advocate|unknown`) rather than as a
 # bespoke `Unknown`: the contract already defines a value for this exact idea, so
 # every bucket name is one the contract declares. Aggregate rows written before the
-# field moved keep their old `Unknown` bucket and age out on their 90-day TTL
-# (`AGGREGATE_RETENTION_DAYS`); the transition is forward-only by design, with one
+# field moved keep their old `Unknown` bucket until an operator rebuilds them
+# (`scripts/retention/rebuild_aggregates.py`: the rows no longer expire); the
+# transition is forward-only by design, with one
 # exception on the REVERSAL path — see `aggregator/handler.py::LEGACY_PERSONA_FIELD`.
 #
-# ⚠️ SO FOR UP TO 90 DAYS THE TWO BRANCHES OF ONE ROUTE DISAGREE, which is worth
-# saying plainly because it is a time-bounded instance of the very defect class this
+# ⚠️ SO UNTIL A REBUILD THE TWO BRANCHES OF ONE ROUTE DISAGREE, which is worth
+# saying plainly because it is an instance of the very defect class this
 # file exists to prevent. `/metrics/personas` and `/feedback/entities` each have a
 # SCAN branch that re-derives the bucket from raw items — so it reports the new axis
 # for every item, whatever wrote it — and an AGGREGATES branch that reports what the
@@ -219,7 +220,7 @@ def has_legacy_persona_buckets(buckets: Iterable[str]) -> bool:
     """Does this persona breakdown contain a bucket the current axis cannot write?
 
     🔑 A READ-SIDE HONESTY FLAG, and the reason it exists is the transition note at
-    `PERSONA_UNKNOWN`: for up to `AGGREGATE_RETENTION_DAYS` the aggregates branch of
+    `PERSONA_UNKNOWN`: until a rebuild of the window the aggregates branch of
     `/metrics/personas` and `/feedback/entities` returns rows written by the old
     derivation — free-text names and a capitalised `Unknown` — beside the enum's
     values, and a caller cannot tell residue from a live bucket. An MCP client is a
@@ -239,8 +240,9 @@ def has_legacy_persona_buckets(buckets: Iterable[str]) -> bool:
     Membership of PERSONA_ARCHETYPES is the whole test, and it is complete for the
     same reason the aggregator's collision guard is: `persona_bucket` closes the axis,
     so every bucket THIS deploy can write is a member. Deletable once no pre-move
-    aggregate row can survive — `AGGREGATE_RETENTION_DAYS` after the deploy — and the
-    flag going permanently false is the signal.
+    aggregate row is left (the rows no longer expire: once an operator has rebuilt the
+    windows that hold them, `scripts/retention/rebuild_aggregates.py`), and the flag
+    going permanently false is the signal.
     """
     return any(bucket not in PERSONA_ARCHETYPES for bucket in buckets)
 
