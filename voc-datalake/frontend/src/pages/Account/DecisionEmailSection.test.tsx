@@ -1,19 +1,23 @@
 /**
  * Account → Preferences → "Agent decisions by email" (8.00.00, G258; api/decisionEmailApi.ts): hidden where the
  * deployment sends no email, off by default, a person's own switch that saves with the app's language, and a failed
- * save says so. The server decides who gets an email at each send (lambda/agents/decision_mail/recipients.py).
+ * save says so. The copy names the scope it is in and who gets the email there: the deployment's administrators outside
+ * a workspace, the workspace's admins inside one. The server decides who gets an email at each send
+ * (lambda/agents/decision_mail/recipients.py).
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { screen, waitFor } from '@testing-library/react'
+import { act, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { renderWithQueryClient } from '@test/query-client'
 import { parsedJson } from '@test/jsonText'
+import { JUNIPER } from '@test/workspaceFixtures'
 
 const fetchApi = vi.fn<(endpoint: string, options?: RequestInit) => Promise<unknown>>()
 vi.mock('../../api/client', () => ({ fetchApi: (endpoint: string, options?: RequestInit) => fetchApi(endpoint, options) }))
 
 const { default: DecisionEmailSection } = await import('./DecisionEmailSection')
 const { decisionEmailChanges, normalizeDecisionEmail } = await import('../../api/decisionEmailApi')
+const { setCurrentWorkspace } = await import('../../workspace/currentWorkspace')
 
 const PATH = '/settings/my-decision-email'
 const OFF = { available: true, enabled: false, language: 'en', updated_at: null }
@@ -35,6 +39,7 @@ const puts = (): unknown[] => fetchApi.mock.calls
 
 beforeEach(() => {
   fetchApi.mockReset()
+  act(() => { setCurrentWorkspace(null) })
 })
 
 describe('DecisionEmailSection', () => {
@@ -55,11 +60,23 @@ describe('DecisionEmailSection', () => {
     await waitFor(() => expect(toggle).toBeChecked())
   })
 
-  it('says who gets the email', async () => {
+  it('outside a workspace, names the deployment\'s runs and administrators', async () => {
     answer({ ...OFF, enabled: true })
     renderWithQueryClient(<DecisionEmailSection />)
     expect(await screen.findByRole('switch')).toBeChecked()
-    expect(screen.getByText(/workspace's admins.*agents you own/i)).toBeInTheDocument()
+    expect(screen.getByText(/agent run outside any workspace/i)).toBeInTheDocument()
+    expect(screen.getByText(/deployment's administrators.*agents they own/i)).toBeInTheDocument()
+    expect(screen.queryByText(/workspace's admins/i)).not.toBeInTheDocument()
+  })
+
+  it('inside a workspace, names that workspace and its admins', async () => {
+    act(() => { setCurrentWorkspace(JUNIPER) })
+    answer({ ...OFF, enabled: true })
+    renderWithQueryClient(<DecisionEmailSection />)
+    expect(await screen.findByRole('switch')).toBeChecked()
+    expect(screen.getByText(/agent run in the Juniper Trail Co\. workspace/i)).toBeInTheDocument()
+    expect(screen.getByText(/workspace's admins.*agents they own/i)).toBeInTheDocument()
+    expect(screen.queryByText(/deployment's administrators/i)).not.toBeInTheDocument()
   })
 
   it('says when a save failed and keeps the stored choice', async () => {

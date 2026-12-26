@@ -45,7 +45,8 @@ export function decisionEmailChanges(enabled: boolean, appLanguage: string): Dec
   return isSupportedLanguage(appLanguage) ? { enabled, language: appLanguage } : { enabled }
 }
 
-export const decisionEmailKey = () => ['settings', 'my-decision-email'] as const
+/** The cache key of one scope's setting: the workspace's id, `''` outside one (as the brief keys its own). */
+export const decisionEmailKey = (workspaceId: string) => ['settings', 'my-decision-email', workspaceId] as const
 
 const PATH = '/settings/my-decision-email'
 

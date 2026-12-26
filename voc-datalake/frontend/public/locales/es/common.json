@@ -609,9 +609,11 @@
     },
     "decisionEmail": {
       "title": "Decisiones de agentes por correo",
-      "hint": "Un correo cuando una ejecución de un agente se detiene y espera tu decisión, en este espacio de trabajo.",
+      "hintDeployment": "Un correo cuando una ejecución de un agente fuera de los espacios de trabajo se detiene y espera tu decisión.",
+      "hintWorkspace": "Un correo cuando una ejecución de un agente en el espacio de trabajo {{workspace}} se detiene y espera tu decisión.",
       "label": "Enviarme un correo cuando una ejecución de un agente espere mi decisión",
-      "who": "Llega a quienes ven la ejecución en Inicio: los administradores del espacio de trabajo para cualquier agente, el resto para los agentes que les pertenecen. Como máximo 10 al día. Nombra el agente y el paso y enlaza a la ejecución; no incluye reseñas ni texto de la IA.",
+      "whoDeployment": "Llega a quienes ven la ejecución en Inicio: los administradores de la implementación para cualquier agente, el resto para los agentes que les pertenecen. Como máximo 10 al día. Nombra el agente y el paso y enlaza a la ejecución; no incluye reseñas ni texto de la IA.",
+      "whoWorkspace": "Llega a quienes ven la ejecución en Inicio: los administradores del espacio de trabajo para cualquier agente, el resto para los agentes que les pertenecen. Como máximo 10 al día. Nombra el agente y el paso y enlaza a la ejecución; no incluye reseñas ni texto de la IA.",
       "saveFailed": "No se pudo guardar tu elección. Inténtalo de nuevo."
     },
     "access": {
