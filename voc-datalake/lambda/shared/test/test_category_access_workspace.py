@@ -109,3 +109,13 @@ def test_a_worker_names_the_role_it_read(table):
         frozenset({'delivery'})
     assert category_gate.scope_for_caller(person, table, workspace=None, workspace_admin=True).categories == \
         frozenset({'returns'})
+
+
+def test_outside_a_workspace_the_deployments_admin_sees_every_category_whatever_their_own_row(table):
+    """The resolved problems' former admin shortcut (settings_handler.py ``_resolved_in_scope``) now lives here alone:
+    a deployment ``admins`` member acting as themselves sees every category on the deployment's rows even when a
+    deployment access row restricts them, while the same person through a delegated credential gets the row."""
+    _restrict(table, ['billing'])
+    assert category_gate.scope_in(Caller(subject=SUB, is_admin=True), table, None) == ca.UNRESTRICTED
+    delegated = category_gate.scope_in(Caller(subject=SUB, is_admin=True, delegated=True), table, None)
+    assert (delegated.categories_all, delegated.categories) == (False, frozenset({'billing'}))
