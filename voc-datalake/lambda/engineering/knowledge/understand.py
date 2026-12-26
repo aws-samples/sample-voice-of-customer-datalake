@@ -1,7 +1,8 @@
 """One package through the Understand flow: map its shards, then reduce their notes into a draft version.
 
-This is what the mapper agent runs in its session (the agent and the flow that starts it land in phase 4; nothing
-invokes this yet). One call maps at most ``max_shards`` shards, the run's budget: each shard's notes are written to
+The map-and-reduce of one package as one call (the Understand flow and its mapper agents are built: the agents
+write their notes through the harness, and an Understand run's end drafts the packs, runtime/understand_end.py,
+7.114.00; no production path calls ``understand_package``, which the tests drive). One call maps at most ``max_shards`` shards, the run's budget: each shard's notes are written to
 the run's workspace once, as ``voc-note/1`` lines under the agent's own key for the shard
 (``ws/<ws>/runs/<run>/<agent>/commits/<sha>/<package>/attempt-<n>/<shard>.jsonl``), and the shards already mapped
 (``mapped``: shard id -> its key, from the board's result keys) are skipped, so a later call resumes at the first

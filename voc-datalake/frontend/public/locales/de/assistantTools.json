@@ -159,7 +159,7 @@
     "knowledgeRefresh": {
       "label": "Die Aktualisierung des Wissenspakets",
       "actionLabel": "Aktion",
-      "action": "Einen Lauf des Ablaufs „Understand the repository“ starten. Solange die Laufzeitumgebung den Schritten eines Ablaufs noch nicht folgt, erfasst der Lauf noch nichts und entwirft kein Wissenspaket; die Schätzung zeigt, was seine Obergrenzen zulassen.",
+      "action": "Einen Lauf des Ablaufs „Understand the repository“ starten. Er erfasst die Pakete des Repositorys und entwirft für jedes die nächste Version seines Wissenspakets, die ein Administrator im Einrichtungsleitfaden freigibt; die Schätzung zeigt, was seine Obergrenzen zulassen.",
       "repository": "Repository-Verbindung",
       "commit": "Commit",
       "head": "Der neueste Stand des Standard-Branches",

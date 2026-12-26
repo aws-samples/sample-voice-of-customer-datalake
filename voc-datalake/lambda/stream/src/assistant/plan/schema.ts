@@ -145,9 +145,9 @@ export const CARD_ONLY_WRITE_TOOLS = [
 const NOT_A_PLAN_WRITE: ReadonlySet<string> = new Set([...PLAN_CONTROL_TOOLS, ...CARD_ONLY_WRITE_TOOLS]);
 
 /**
- * The write tools a step of each pack may name: the pack's CLIENT_TOOLS plus the
- * plan-mode client tools not yet moved into CLIENT_TOOLS (`PLAN_TOOL_NAMES`),
- * without PLAN_CONTROL_TOOLS and CARD_ONLY_WRITE_TOOLS.
+ * The write tools a step of each pack may name: the pack's CLIENT_TOOLS plus any
+ * plan-mode client tool `PLAN_TOOL_NAMES` names before it is built (none today: its
+ * lists are empty), without PLAN_CONTROL_TOOLS and CARD_ONLY_WRITE_TOOLS.
  */
 export function planWriteTools(pack: ToolPack): readonly string[] {
   const planned: Partial<Record<ToolPack, readonly string[]>> = PLAN_TOOL_NAMES.client;

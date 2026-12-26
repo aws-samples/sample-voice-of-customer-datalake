@@ -724,7 +724,7 @@ push): the overview every 5 s while the run is under way, an open thread every 5
   agents), **Cost** (its cost, model, skill and commit, and its session as the supervisor keeps it: step, MicroVM,
   heartbeat, last progress, start, MicroVM time and tokens per model; beside every agent's cost) and **Memory and
   Learn** (the lessons its brief recalled, and what Learn made of its task); and the run's own **Assertions** (by step:
-  pass, fail, pending or unread, blocking or warning), **Board** (with a person's actions on its tasks) and **Reports**
+  pass, fail, pending or unread, blocking or warning), **Board** (its tasks, read only: a person acts on no task from it) and **Reports**
   (each version's Markdown).
 - **Restart run** (an ended, stopped, spent or 30-day run): a new **child** run of it (`POST …/restart`), resuming
   each agent from its newest checkpoint or restarting their tasks afresh, for the agents ticked (none: every unfinished

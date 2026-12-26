@@ -659,7 +659,7 @@ def _basis_cutoff(walk_days: int) -> str:
     From the days the caller ASKED for (`requested_window_cutoff`), not the walk's
     clamped count: clamping to "days since the earliest import" made the review-date
     cutoff the first import day, so every review written before it vanished (all
-    time and 365 days collapsed to the import history; TODO Plan 0). On the import
+    time and 365 days collapsed to the import history: fixed). On the import
     basis both cutoffs admit the same rows (nothing is imported before the history
     starts). A route that never resolved `days` through `_window_days` keeps the
     walk's own window.
