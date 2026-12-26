@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { Conversation } from './conversation.js';
 import type { RelayMessage } from './protocol.js';
 import { Transcript } from './transcript.js';
-import type { TurnCiter } from './turn-citations.js';
+import { CITATIONS_SKIPPED, type TurnCiter } from './turn-citations.js';
 
 function conversation(citer?: TurnCiter) {
   const sent: RelayMessage[] = [];
@@ -104,6 +104,15 @@ describe('Conversation', () => {
     await run.transcript.settled();
     expect([asked, run.sent.at(-1)]).toStrictEqual([['It took nine days.'],
       { type: 'citation', turn: 1, feedback_ids: ['fb2'] }]);
+  });
+
+  it('marks the turn, and shows no citation, when its call was not made for the cost caps (8.00.00)', async () => {
+    const run = conversation(() => Promise.resolve(CITATIONS_SKIPPED));
+    personaTurn(run, 'Support was kind.');
+    await run.transcript.settled();
+    const [turn] = run.transcript.take(true);
+    expect([run.sent.filter((message) => message.type === 'citation'), turn?.citations_skipped, turn?.feedback_ids])
+      .toStrictEqual([[], true, []]);
   });
 
   it('asks nothing without a citer (the product interviewer, or no citation model passed the check)', () => {

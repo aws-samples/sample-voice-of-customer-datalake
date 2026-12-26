@@ -14,7 +14,8 @@
  * - citations (7.627.00): the voice model has no tool (a tool use is answered "unknown tool"); when the persona's
  *   spoken turn ends, or the person speaks over it, the session's citer (turn-citations.ts) is asked about the text
  *   that turn kept, never waited for: the pack's ids it answers land on that turn and are shown as citations; the
- *   transcript holds the turn back from a part until the call settles.
+ *   transcript holds the turn back from a part until the call settles. A call not made because its cost would pass
+ *   the session's or the month's cap (8.00.00, citation-cost.ts) marks the turn (`citations_skipped`).
  */
 import { z } from 'zod';
 
@@ -144,10 +145,16 @@ export class Conversation {
     void this.cite(this.citer, turn, text);
   }
 
-  /** The citer's answer for `turn` onto it and to the browser; the turn settled whatever it answered. */
+  /** The citer's answer for `turn` onto it and to the browser (a call not made for the cost caps marked on the turn,
+   *  8.00.00); the turn settled whatever it answered. */
   private async cite(citer: TurnCiter, turn: number, text: string): Promise<void> {
     try {
-      const cited = this.transcript.citeTurn(turn, await citer(text));
+      const answer = await citer(text);
+      if ('skipped' in answer) {
+        this.transcript.skipCitations(turn);
+        return;
+      }
+      const cited = this.transcript.citeTurn(turn, answer);
       if (cited.length > 0) this.sink.send({ type: 'citation', turn, feedback_ids: cited });
     } finally {
       this.transcript.settle(turn);

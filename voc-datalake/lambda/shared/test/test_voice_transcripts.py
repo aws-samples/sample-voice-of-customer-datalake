@@ -118,6 +118,20 @@ class TestTheDocument:
         assert 'I never said this' not in content
         assert '**Maria:** And the tracking _(interrupted)_' in content
 
+    def test_says_so_on_a_persona_turn_whose_citations_the_cost_caps_stopped(self, stores):
+        """(8.00.00, G267) The relay made no citation call for this turn (it would have passed a voice cost cap): the
+        document says so on it, never on a person's turn, whatever the part claims."""
+        _put(stores.s3, voice.transcript_key(voice.scratch_prefix(SID, workspace=None), 2), {'session_id': SID, 'part': 2,
+             'turns': [{'role': 'user', 'text': 'And the tracking?', 'feedback_ids': [], 'citations_skipped': True},
+                       {'role': 'assistant', 'text': 'It never updates.', 'feedback_ids': [],
+                        'citations_skipped': True},
+                       {'role': 'assistant', 'text': 'Not once.', 'feedback_ids': [], 'citations_skipped': 'yes'}]})
+        content = _document(stores, _finalize(stores)['document_id'])['content']
+        assert f'**Maria:** It never updates. {transcripts.CITATIONS_SKIPPED_NOTE}' in content
+        assert '**You:** And the tracking?\n' in content
+        assert '**Maria:** Not once.\n' in content
+        assert content.count(transcripts.CITATIONS_SKIPPED_NOTE) == 1
+
     def test_a_failed_summary_still_saves_the_transcript(self, stores):
         content = _document(stores, _finalize(stores, summary='no json at all')['document_id'])['content']
         assert '_No summary could be made for this interview._' in content

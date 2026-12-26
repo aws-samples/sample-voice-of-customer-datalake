@@ -1,7 +1,7 @@
 /**
  * The text of a non-streamed Converse answer: what the plan-step model calls and
- * the persona consultation read back; and one short text call that only wants that text (the voice relay's turn
- * citations, 7.627.00).
+ * the persona consultation read back; and one short text call that wants that text and the tokens it spent (the voice
+ * relay's turn citations, 7.627.00; their cost counted in the session's caps since 8.00.00).
  */
 import { ConverseCommand, type ConverseCommandOutput } from '@aws-sdk/client-bedrock-runtime';
 
@@ -19,18 +19,43 @@ export function answerText(output: ConverseCommandOutput): string {
   return content.flatMap((block) => (typeof block.text === 'string' ? [block.text] : [])).join('').trim();
 }
 
-/** One short Converse call's text: `system` and `user` to `modelId` (on the wire under the deployment's inference
- *  scope), at most `maxTokens` of answer (plus `THINKING_HEADROOM_TOKENS` for an adaptive-thinking model; a custom
- *  model's own cap below it), no temperature (the utility default, Sonnet 5.5, and the other adaptive-thinking models refuse one), metered, `signal`
- *  cancelling it. */
+/** The tokens one call spent, as Converse's `usage` reports them (0 for a count it leaves out). */
+export interface CallTokens {
+  readonly inputTokens: number;
+  readonly outputTokens: number;
+  readonly cacheReadTokens: number;
+  readonly cacheWriteTokens: number;
+}
+
+/** A short call's text and what it spent. */
+export interface TextAnswer {
+  readonly text: string;
+  readonly tokens: CallTokens;
+}
+
+/** The output tokens a short call to `modelId` may spend at most for `maxTokens` of answer: `THINKING_HEADROOM_TOKENS`
+ *  more for an adaptive-thinking model, a custom model's own cap below it. */
+export function answerTokenCap(modelId: string, maxTokens: number): number {
+  return capOutputTokens(modelId, maxTokens + (usesAdaptiveThinking(modelId) ? THINKING_HEADROOM_TOKENS : 0));
+}
+
+const count = (value: number | undefined): number => (typeof value === 'number' && value > 0 ? value : 0);
+
+/** One short Converse call's text and tokens: `system` and `user` to `modelId` (on the wire under the deployment's
+ *  inference scope), at most `answerTokenCap` output tokens, no temperature (the utility default, Sonnet 5.5, and the
+ *  other adaptive-thinking models refuse one), metered, `signal` cancelling it. */
 export async function textAnswer(modelId: string, system: string, user: string, maxTokens: number,
-  signal: AbortSignal): Promise<string> {
+  signal: AbortSignal): Promise<TextAnswer> {
   const command = new ConverseCommand({
     modelId: invocationModelId(modelId), system: [{ text: system }],
     messages: [{ role: 'user', content: [{ text: user }] }],
-    inferenceConfig: {
-      maxTokens: capOutputTokens(modelId, maxTokens + (usesAdaptiveThinking(modelId) ? THINKING_HEADROOM_TOKENS : 0)),
-    },
+    inferenceConfig: { maxTokens: answerTokenCap(modelId, maxTokens) },
   });
-  return answerText(await meteredConverse(command, undefined, signal));
+  const output = await meteredConverse(command, undefined, signal);
+  const usage = output.usage;
+  return {
+    text: answerText(output),
+    tokens: { inputTokens: count(usage?.inputTokens), outputTokens: count(usage?.outputTokens),
+      cacheReadTokens: count(usage?.cacheReadInputTokens), cacheWriteTokens: count(usage?.cacheWriteInputTokens) },
+  };
 }

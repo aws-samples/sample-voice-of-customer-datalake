@@ -237,6 +237,31 @@ describe('VoiceSession conversation', () => {
       .toStrictEqual([1, []]);
   });
 
+  it('counts a citation call\'s cost in the session\'s row and the month\'s (8.00.00, G267)', async () => {
+    const run = harness(sessionInput({ cite_model_id: 'global.anthropic.claude-sonnet-5-5' }));
+    run.citations.replies = ['["fb2"]'];
+    run.citations.tokens = { inputTokens: 2400, outputTokens: 30, cacheReadTokens: 0, cacheWriteTokens: 0 };
+    void run.session.start();
+    await settle();
+    await personaSays(run, 'Support was kind.');
+    await run.session.end('ended_by_person');
+    const month = run.store.monthly.reduce((total, row) => total + row.cost, 0);
+    expect([run.store.usage.at(-1)?.costMicroUsd, month]).toStrictEqual([2400 * 2 + 30 * 10, 2400 * 2 + 30 * 10]);
+  });
+
+  it('makes no citation call that would pass the session\'s cost cap, and its stored turn says so (8.00.00)', async () => {
+    const run = harness(sessionInput({ cite_model_id: CITE_MODEL, session_cost_cap_microusd: 1000 }));
+    void run.session.start();
+    await settle();
+    await personSays(run, 'Tell me about support.');
+    await personaSays(run, 'Support was kind.');
+    await run.session.end('ended_by_person');
+    const stored = [...run.store.parts.values()].flatMap((part) => Object(part).turns as Array<Record<string, unknown>>);
+    const persona = stored.find((turn) => turn.role === 'assistant');
+    expect([run.citations.asked, persona?.citations_skipped, persona?.feedback_ids, run.store.usage.at(-1)?.costMicroUsd])
+      .toStrictEqual([[], true, [], 0]);
+  });
+
   it('writes each settled turn once, as the next write-once part', async () => {
     const run = await started();
     await personSays(run, 'Tell me about support.');

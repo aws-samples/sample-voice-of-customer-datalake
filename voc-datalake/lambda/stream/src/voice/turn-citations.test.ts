@@ -1,8 +1,12 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { EvidenceItem } from '../assistant/tools/server/evidence-pack.js';
+import type { TextAnswer } from '../bedrock/answer-text.js';
+import { CitationBudget, citationPrice, microUsdOf, worstCaseTokens } from './citation-cost.js';
+import { Meter, pricesFor } from './meter.js';
 import {
-  CITE_SYSTEM, citationRequest, defaultDeadline, idsOf, MAX_TURN_CITED, turnCiter, type CitationModel,
+  CITATIONS_SKIPPED, CITE_SYSTEM, citationRequest, defaultDeadline, idsOf, MAX_CITE_TOKENS, MAX_TURN_CITED, turnCiter,
+  type CitationModel,
 } from './turn-citations.js';
 import { FakeCitations } from './voice-fixtures.js';
 
@@ -88,7 +92,7 @@ describe('turnCiter (7.627.00)', () => {
     answered.replies = ['["fb-en"]'];
     const late = new AbortController();
     const aborting: CitationModel = {
-      ask: (_model, _system, _user, signal) => new Promise<string>((_resolve, reject) => {
+      ask: (_model, _system, _user, signal) => new Promise<TextAnswer>((_resolve, reject) => {
         signal.addEventListener('abort', () => { reject(Object.assign(new Error('aborted'), { name: 'AbortError' })); });
       }),
     };
@@ -111,6 +115,93 @@ describe('turnCiter (7.627.00)', () => {
     const answers = [await turnCiter(failing, MODEL, PACK)('An answer.'), await turnCiter(model, MODEL, PACK)('  '),
       await turnCiter(model, MODEL, [])('An answer.')];
     expect([answers, model.asked]).toStrictEqual([[[], [], []], []]);
+  });
+});
+
+const SONNET = 'global.anthropic.claude-sonnet-5-5';
+const TURN = 'My parcel took nine days.';
+
+/** A session's meter and its citation budget under `session` and `month` caps (micro-dollars), the month's spend
+ *  before this session `monthBefore`. */
+function budgeted(session: number, month: number, monthBefore = 0): { meter: Meter; budget: CitationBudget } {
+  const meter = new Meter(pricesFor('amazon.nova-2-5-sonic', 'us-west-2'));
+  const budget = new CitationBudget(meter, {
+    sessionMicroUsd: session, monthMicroUsd: month, monthSpentMicroUsd: () => monthBefore + meter.costMicroUsd(),
+  });
+  return { meter, budget };
+}
+
+/** The worst case of one citation call about `TURN` and the pack, in micro-dollars. */
+const worst = (): number => microUsdOf(citationPrice(SONNET),
+  worstCaseTokens(SONNET, CITE_SYSTEM, citationRequest(TURN, PACK), MAX_CITE_TOKENS));
+
+describe('turnCiter\'s cost (8.00.00: the citation calls count in the voice cost caps)', () => {
+  it('puts an answered call\'s real tokens on the session\'s meter, at the model\'s list price', async () => {
+    const { meter, budget } = budgeted(1_000_000, 10_000_000);
+    const model = new FakeCitations();
+    model.replies = ['["fb-tr"]'];
+    model.tokens = { inputTokens: 2400, outputTokens: 30, cacheReadTokens: 0, cacheWriteTokens: 0 };
+    const ids = await turnCiter(model, SONNET, PACK, { budget })(TURN);
+    expect([ids, meter.costMicroUsd()]).toStrictEqual([['fb-tr'], 2400 * 2 + 30 * 10]);
+  });
+
+  it('makes no call whose worst case would pass the session\'s cost cap, and says so', async () => {
+    const { meter, budget } = budgeted(worst() - 1, 10_000_000);
+    const model = new FakeCitations();
+    const log = vi.spyOn(console, 'log').mockImplementation(() => undefined);
+    const answer = await turnCiter(model, SONNET, PACK, { budget, sessionId: 's-3' })(TURN);
+    expect([answer, model.asked, meter.costMicroUsd(), JSON.parse(String(log.mock.calls[0]?.[0]))]).toStrictEqual([
+      CITATIONS_SKIPPED, [], 0, { voice: 'citation_skipped', session_id: 's-3', reason: 'cost_limit' }]);
+  });
+
+  it('makes no call whose worst case would pass the month\'s cost cap', async () => {
+    const { budget } = budgeted(10_000_000, 5_000_000, 5_000_000 - worst() + 1);
+    const model = new FakeCitations();
+    vi.spyOn(console, 'log').mockImplementation(() => undefined);
+    expect([await turnCiter(model, SONNET, PACK, { budget })(TURN), model.asked]).toStrictEqual([CITATIONS_SKIPPED, []]);
+  });
+
+  it('makes a call whose worst case reaches a cap exactly', async () => {
+    const { budget } = budgeted(worst(), worst());
+    const model = new FakeCitations();
+    expect(await turnCiter(model, SONNET, PACK, { budget })(TURN)).toStrictEqual([]);
+    expect(model.asked).toHaveLength(1);
+  });
+
+  it('holds a call still out against the cap, so two at once never pass it together', async () => {
+    const { budget } = budgeted(worst() * 2 - 1, 10_000_000);
+    const model = new FakeCitations();
+    model.later = true;
+    vi.spyOn(console, 'log').mockImplementation(() => undefined);
+    const cite = turnCiter(model, SONNET, PACK, { budget });
+    const first = cite(TURN);
+    const second = await cite(TURN);
+    model.release();
+    expect([second, await first, model.asked.length]).toStrictEqual([CITATIONS_SKIPPED, [], 1]);
+  });
+
+  it('counts a failed call and a timed-out one at their worst case, each once', async () => {
+    const { meter, budget } = budgeted(10_000_000, 10_000_000);
+    vi.spyOn(console, 'log').mockImplementation(() => undefined);
+    const failing: CitationModel = { ask: () => Promise.reject(new Error('ThrottlingException')) };
+    await turnCiter(failing, SONNET, PACK, { budget })(TURN);
+    const hung = new FakeCitations();
+    hung.hang = true;
+    const deadline = new AbortController();
+    const waiting = turnCiter(hung, SONNET, PACK, { budget, deadline: () => deadline.signal })(TURN);
+    deadline.abort();
+    await waiting;
+    expect(meter.costMicroUsd()).toBe(worst() * 2);
+  });
+
+  it('counts an answer that came before its deadline at its real tokens, not again when the deadline fires', async () => {
+    const { meter, budget } = budgeted(10_000_000, 10_000_000);
+    const model = new FakeCitations();
+    model.tokens = { inputTokens: 100, outputTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 0 };
+    const late = new AbortController();
+    await turnCiter(model, SONNET, PACK, { budget, deadline: () => late.signal })(TURN);
+    late.abort();
+    expect(meter.costMicroUsd()).toBe(200);
   });
 });
 

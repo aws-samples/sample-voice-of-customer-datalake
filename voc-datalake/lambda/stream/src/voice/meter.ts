@@ -5,7 +5,9 @@
  *
  * A region the list has no figure for (ap-northeast-1, read nowhere) is priced at the dearest figure listed for the
  * model, part by part: an estimate errs high, never low. The cost is an estimate for the person's live display and
- * the budget's record; the daily cost rollup prices nothing itself (lambda/shared/model_prices.py).
+ * the budget's record; the daily cost rollup prices nothing itself (lambda/shared/model_prices.py). Since 8.00.00 the
+ * cost also holds the session's citation calls (`addCall`), which their own `bedrock_usage` lines log apart; `tokens`
+ * stays Nova Sonic's alone (the transcript job logs them as the voice model's).
  */
 import type { TokenTotals } from './sonic-events.js';
 
@@ -48,9 +50,12 @@ function sum(a: TokenTotals, b: TokenTotals): TokenTotals {
     text_in: a.text_in + b.text_in, text_out: a.text_out + b.text_out };
 }
 
-/** The session's usage: the last totals of each of its streams. */
+/** The session's usage: the last totals of each of its streams, and (8.00.00) the cost of the text-model calls it made
+ *  beside them (a persona turn's citations, citation-cost.ts), so the session's cost cap and the month's row count
+ *  them too. */
 export class Meter {
   private readonly byStream = new Map<number, TokenTotals>();
+  private callsMicroUsd = 0;
 
   constructor(private readonly prices: Prices) {}
 
@@ -63,10 +68,16 @@ export class Meter {
     return [...this.byStream.values()].reduce(sum, ZERO);
   }
 
-  /** The tokens' cost in micro-dollars, rounded. */
+  /** A text-model call's cost in micro-dollars (a negative or fractional one counted as 0 or rounded up). */
+  addCall(microUsd: number): void {
+    this.callsMicroUsd += Math.max(0, Math.ceil(microUsd));
+  }
+
+  /** The cost in micro-dollars: Nova Sonic's tokens, rounded, and the calls beside them. */
   costMicroUsd(): number {
     const tokens = this.tokens();
-    return Math.round(PARTS.reduce((total, part) => total + tokens[part] * this.prices[part], 0) * MICRO / TOKENS_PER_PRICE);
+    const sonic = Math.round(PARTS.reduce((total, part) => total + tokens[part] * this.prices[part], 0) * MICRO / TOKENS_PER_PRICE);
+    return sonic + this.callsMicroUsd;
   }
 }
 
