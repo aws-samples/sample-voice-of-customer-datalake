@@ -18,7 +18,6 @@ from engineering.connectors.identity import AGENT_ROLES
 from engineering.runtime.harness.kiro_pin import KEY_PARAMETER_RE, KIRO_CLI_VERSION, kiro_model
 from engineering.runtime.harness.model_choice import FABLE_RETENTION_ENV as MODE_ENV
 from engineering.runtime.harness.model_choice import (
-    KIRO_FABLE,
     bedrock_model,
     native_only,
     needs_retention,
@@ -26,7 +25,6 @@ from engineering.runtime.harness.model_choice import (
     not_on_kiro,
     recorded_mode,
     retention_set,
-    seat_kiro_fable,
 )
 from engineering.runtime.interface import RuntimeRefused
 
@@ -149,17 +147,9 @@ def with_model(argv: Sequence[str], role: str, env: Mapping[str, str], choice: s
     and prices it (``native_models``). No choice: the argv as before 7.58.00."""
     default = argv_model(argv)
     on_kiro = role in kiro_roles(env.get(HARNESS_ENV))
-    if choice.startswith(KIRO_FABLE):
-        # (7.616.00) A judgement seat's Fable on Kiro, the listed name after the mark (engineering/judgement_fable.py):
-        # the one choice native_only is lifted for, only for a judgement seat and only on Kiro.
-        if not on_kiro or not seat_kiro_fable(role, choice):
-            raise RuntimeRefused(f'the {role} may not run a Fable model on Kiro: only a judgement seat, on Kiro, under '
-                                 'the "Use Fable for the judgement seats" setting')
-        name = choice[len(KIRO_FABLE):]
-        return harness_for(argv, role, env, name), name
     if on_kiro:
         if choice and native_only(choice):
-            raise RuntimeRefused(not_on_kiro(choice))   # (7.607.00: Fable never on Kiro)
+            raise RuntimeRefused(not_on_kiro(choice))   # (7.607.00: Fable never on Kiro, by design: model_choice.py)
         chosen = (kiro_model(choice, chosen=True) or '') if choice else ''
         return harness_for(argv, role, env, chosen), chosen or kiro_model(default) or default
     model = bedrock_model(choice, default)

@@ -1,7 +1,7 @@
 /**
  * @fileoverview (7.616.00) Agents → Registry → Use Fable for the judgement seats (JudgementFableSetting.tsx): off by
- * default, a switch that saves at once, who turned it on and when, each seat's line (Fable natively, a listed Fable on
- * Kiro, or why it keeps its model), and the server's words on a failure.
+ * default, a switch that saves at once, who turned it on and when, each seat's line (Fable natively, or why it keeps its
+ * model: on Kiro, Fable native-only by design), and the server's words on a failure.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { screen, waitFor, within } from '@testing-library/react'
@@ -23,7 +23,7 @@ const OFF: JudgementFable = {
   on: false, by: null, at: null,
   seats: {
     coordinator: { applies: true, model: 'fable', reason: null },
-    hunter: { applies: true, model: 'claude-fable-5.2', reason: null },
+    hunter: { applies: false, model: null, reason: 'Fable runs only on the native harness' },
     'final-go': { applies: false, model: null, reason: 'Fable needs aws_review' },
   },
 }
@@ -41,7 +41,7 @@ describe('Use Fable for the judgement seats', () => {
     const toggle = await screen.findByRole('switch', { name: 'Use Fable for the judgement seats' })
     const seats = within(screen.getByRole('list', { name: 'What it does for each seat' })).getAllByRole('listitem')
     expect([toggle, seats.map((seat) => seat.textContent)]).toStrictEqual([expect.anything(), [
-      'coordinatorruns Fable 5.2 on the native harness', 'hunterruns claude-fable-5.2 on Kiro',
+      'coordinatorruns Fable 5.2 on the native harness', 'hunterkeeps its model: Fable runs only on the native harness',
       'final-gokeeps its model: Fable needs aws_review']])
     expect(toggle).not.toBeChecked()
   })

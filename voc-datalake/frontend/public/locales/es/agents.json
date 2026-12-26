@@ -2876,11 +2876,10 @@
   "registry": {
     "judgementFable": {
       "title": "Fable para los puestos de juicio",
-      "description": "Los seis puestos de juicio (el coordinador, el buscador, los revisores del plan, del commit y de la pull request y la aprobación final) usan Opus 5.5. Al activarlo, usan Fable 5.2 donde esta implementación pueda: en el entorno nativo cuando la retención de datos de la cuenta lo permita, y en Kiro cuando la lista de modelos de la clave incluya un modelo Fable. La elección de modelo propia de un rol sigue prevaleciendo.",
+      "description": "Los seis puestos de juicio (el coordinador, el buscador, los revisores del plan, del commit y de la pull request y la aprobación final) usan Opus 5.5. Al activarlo, usan Fable 5.2 donde esta implementación pueda: en el entorno nativo, cuando la retención de datos de la cuenta lo permita. Un puesto en Kiro mantiene su modelo de Kiro: Fable solo se ejecuta en el entorno nativo, donde la retención de datos de la cuenta cubre sus llamadas. La elección de modelo propia de un rol sigue prevaleciendo.",
       "label": "Usar Fable para los puestos de juicio",
       "seats": "Qué hace en cada puesto",
       "seatNative": "usa Fable 5.2 en el entorno nativo",
-      "seatKiro": "usa {{model}} en Kiro",
       "seatKeeps": "mantiene su modelo: {{reason}}",
       "turnedOn": "Activado por {{who}} el {{when}}",
       "turnedOff": "Desactivado por {{who}} el {{when}}",

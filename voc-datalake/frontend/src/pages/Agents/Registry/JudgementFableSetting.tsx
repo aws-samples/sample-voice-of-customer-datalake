@@ -1,9 +1,9 @@
 /**
  * @fileoverview Agents → Registry: **Use Fable for the judgement seats** (7.616.00; the owner's 2026-12-18 answer):
- * a deployment administrator's switch, off by default. On, the six judgement seats run Fable 5.2 natively where the
- * account's data retention allows it, and on Kiro the listed Fable model once the key's list names one; each seat says
- * what turning it on does here, or why it can't apply. A role's own model choice still wins. Saving says the server's
- * words on a failure.
+ * a deployment administrator's switch, off by default. On, the six judgement seats run Fable 5.2 on the native harness
+ * where the account's data retention allows it; a seat on Kiro keeps its Kiro model (8.00.00: Fable native-only, by
+ * design). Each seat says what turning it on does here, or why it can't apply. A role's own model choice still wins.
+ * Saving says the server's words on a failure.
  * @module pages/Agents/Registry/JudgementFableSetting
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -19,9 +19,8 @@ import { formatDateTime } from '../../../utils/dateUtils'
 
 function SeatLine({ seat, shown }: Readonly<{ seat: string; shown: JudgementFable['seats'][string] }>) {
   const { t } = useTranslation('agents')
-  const runs = shown.model === 'fable' ? 'registry.judgementFable.seatNative' : 'registry.judgementFable.seatKiro'
   const said = shown.applies
-    ? t(runs, { model: shown.model ?? '' })
+    ? t('registry.judgementFable.seatNative')
     : t('registry.judgementFable.seatKeeps', { reason: shown.reason ?? '' })
   return (
     <li className="flex flex-wrap gap-x-2 text-xs">

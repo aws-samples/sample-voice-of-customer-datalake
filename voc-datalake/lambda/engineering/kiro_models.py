@@ -1,7 +1,9 @@
 """A role's Kiro main and backup (7.615.00, slice D2a; the models note's section 6, voc-lead's 04:55 rulings).
 
 Each launchable card names its Kiro defaults, ``model.kiro: {main, backup}`` in Kiro's names (the note's table; the
-judgement seats on Opus 5.5 then Sonnet 5.5 until the owner settles Fable on Kiro). At a key's listing, the main is
+judgement seats on Opus 5.5 then Sonnet 5.5, by design: never Fable, which runs on the native harness only, where the
+account's Bedrock data retention mode holds its calls; the owner's decision of 2026-12-26, harness/model_choice.py
+``native_only``). At a key's listing, the main is
 the first of the two the listing has and the backup the second; one not listed is flagged (``not_listed``), and with
 neither the role stays on the native harness (``on_kiro`` False). Never a third model, whatever else the listing
 holds. Names are matched exactly: they are unverified since the 3.10.2 listing of 12-14 (kiro_pin.KIRO_CHOICES), so a

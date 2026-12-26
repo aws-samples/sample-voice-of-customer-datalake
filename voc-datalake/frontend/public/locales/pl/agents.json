@@ -2955,11 +2955,10 @@
   "registry": {
     "judgementFable": {
       "title": "Fable dla ról oceniających",
-      "description": "Sześć ról oceniających (koordynator, łowca, recenzenci planu, commitu i pull requesta oraz ostateczna zgoda) działa na Opus 5.5. Po włączeniu działają na Fable 5.2 tam, gdzie to wdrożenie może: natywnie, gdy pozwala na to przechowywanie danych konta, i na Kiro, gdy lista modeli klucza zawiera model Fable. Własny wybór modelu roli nadal ma pierwszeństwo.",
+      "description": "Sześć ról oceniających (koordynator, łowca, recenzenci planu, commitu i pull requesta oraz ostateczna zgoda) działa na Opus 5.5. Po włączeniu działają na Fable 5.2 tam, gdzie to wdrożenie może: w natywnym środowisku, gdy pozwala na to przechowywanie danych konta. Rola na Kiro zachowuje swój model Kiro: Fable działa tylko w natywnym środowisku, gdzie przechowywanie danych konta obejmuje jego wywołania. Własny wybór modelu roli nadal ma pierwszeństwo.",
       "label": "Używaj Fable dla ról oceniających",
       "seats": "Co zmienia dla każdej roli",
       "seatNative": "działa na Fable 5.2 w natywnym środowisku",
-      "seatKiro": "działa na {{model}} w Kiro",
       "seatKeeps": "zachowuje swój model: {{reason}}",
       "turnedOn": "Włączone przez {{who}} {{when}}",
       "turnedOff": "Wyłączone przez {{who}} {{when}}",

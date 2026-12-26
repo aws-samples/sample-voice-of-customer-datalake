@@ -2856,11 +2856,10 @@
   "registry": {
     "judgementFable": {
       "title": "评判角色使用 Fable",
-      "description": "六个评判角色（协调者、查找者、计划/提交/拉取请求审阅者和最终批准）使用 Opus 5.5。开启后，在本部署可行的地方改用 Fable 5.2：原生运行环境在账户的数据保留允许后生效，Kiro 在密钥的模型列表包含 Fable 模型后生效。角色自己的模型选择仍然优先。",
+      "description": "六个评判角色（协调者、查找者、计划/提交/拉取请求审阅者和最终批准）使用 Opus 5.5。开启后，在本部署可行的地方改用 Fable 5.2：在原生运行环境上，于账户的数据保留允许后生效。Kiro 上的角色保留其 Kiro 模型：Fable 仅在原生运行环境上运行，账户的数据保留覆盖其调用。角色自己的模型选择仍然优先。",
       "label": "评判角色使用 Fable",
       "seats": "对每个角色的影响",
       "seatNative": "在原生运行环境上使用 Fable 5.2",
-      "seatKiro": "在 Kiro 上使用 {{model}}",
       "seatKeeps": "保留其模型：{{reason}}",
       "turnedOn": "{{who}} 于 {{when}} 开启",
       "turnedOff": "{{who}} 于 {{when}} 关闭",

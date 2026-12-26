@@ -55,19 +55,11 @@ KIRO_ONLY: Final[Mapping[str, str]] = {'sol': 'gpt-5.6-sol', 'terra': 'gpt-5.6-t
 MODEL_ID: Final = re.compile(r'[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}\Z')
 SHAPE: Final = ('a model is auto, opus, sonnet, haiku, fable, sol, terra or luna, or a model id (letters, digits and '
                 '._:/-, at most 128 characters, no spaces, no URL)')
-#: (7.607.00) Fable on Kiro: never (the owner's plan: native harness only), by the named choice or by any id naming it.
-#: (7.616.00) A judgement seat's Fable on Kiro, the listed Kiro name after it (engineering/judgement_fable.py): applied at
-#: a start, never stored as a choice, and the one choice ``native_only`` is lifted for (harness_switch.py ``with_model``).
-KIRO_FABLE: Final = 'kiro-fable:'
-#: (7.616.00) The judgement seats, the only roles the mark is lifted for (engineering/judgement_fable.py ``SEATS``).
+#: (7.616.00) The judgement seats (engineering/judgement_fable.py ``SEATS``).
 JUDGEMENT_SEATS: Final = frozenset({'commit-reviewer', 'coordinator', 'final-go', 'hunter', 'plan-reviewer',
                                     'pr-reviewer'})
 
 
-def seat_kiro_fable(role: str, choice: str) -> bool:
-    """(7.616.00) Whether ``choice`` is the judgement seats' setting's Fable on Kiro for ``role``: the mark, a name after
-    it, and a judgement seat. Every other use of the mark is refused (``checked``; harness_switch.py ``with_model``)."""
-    return role in JUDGEMENT_SEATS and choice.startswith(KIRO_FABLE) and len(choice) > len(KIRO_FABLE)
 _FABLE = re.compile(r'(?:\A|[^a-z])fable(?:[^a-z]|\Z)')
 #: (7.614.00) The account's Bedrock data retention mode Fable 5.2 runs only at (the design note's section 7: the
 #: retention resource sets ``aws_review`` from ``inherit`` or ``default`` and records what it read back,
@@ -172,8 +164,6 @@ def checked(value: object) -> str:
     text = value.strip()
     if text and (not MODEL_ID.fullmatch(text) or '//' in text):
         raise ModelChoiceError(SHAPE)
-    if text.startswith(KIRO_FABLE):   # (7.616.00: the judgement seats' setting's mark alone, never a person's choice)
-        raise ModelChoiceError(SHAPE)
     return text
 
 
@@ -205,7 +195,11 @@ def not_enabled(model: str, *, granted: bool = True, mode: str = '', held: bool 
 
 def native_only(choice: str) -> bool:
     """(7.607.00) ``choice`` names Fable (``fable``, or an id with a ``fable`` token: ``claude-fable-5.2``, ``fable-5.2``): never run on
-    Kiro."""
+    Kiro, for any role: by the named choice, by any id naming it, by a card's Kiro defaults (engineering/kiro_models.py)
+    or by the judgement seats' setting (engineering/judgement_fable.py). By design (8.00.00, the owner's 2026-12-26
+    decision): Fable runs only on the native harness, whose Bedrock calls the account's data retention mode holds
+    (``RETENTION_MODE``: retention-gated); a kiro-cli session's model calls are Kiro's service's, which that mode does
+    not reach. 7.616.00's judgement seat's Fable on Kiro (a ``kiro-fable:`` mark) was removed for it."""
     return choice == 'fable' or _FABLE.search(choice.lower()) is not None
 
 
