@@ -79,7 +79,9 @@ describe('SourcesManager', () => {
     const user = userEvent.setup()
     renderWithQueryClient(<SourcesManager />)
     const support = await screen.findByRole('region', { name: 'Support tickets' })
-    await user.type(within(support).getByLabelText('Legal basis'), ' DPA with the ticketing vendor, 12 months ')
+    // Pasted, one input event (typing it re-rendered the whole editor per key, which load turned into a timeout).
+    await user.click(within(support).getByLabelText('Legal basis'))
+    await user.paste(' DPA with the ticketing vendor, 12 months ')
     await user.click(screen.getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(fetchApi).toHaveBeenCalledWith('/settings/sources', expect.objectContaining({ method: 'PUT' })))
     // Since 7.133.00 the window goes to the platform's row, not into the profile.
