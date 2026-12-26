@@ -118,10 +118,10 @@ def unreadable_code(record: str) -> str:
 
 #: (7.614.00) The recorded mode is the retention resource's read at the last full deploy that ran it (it runs again only
 #: when one of its properties changes; since 7.616.00 the Agents API reads its SSM parameter at request time, within a
-#: minute: ``retention_record.py``): how to read it again, and what that deploy does. (Its "not CDK_DEPLOY_CHANGED=1"
-#: is no longer needed since 7.616.00, a new -c modelAgreementRetry changing VocProcessingStack; kept, with the nine
-#: locales that say it, as a follow-up.)
-REREAD_HOW: Final = ('Run your usual full deploy (npm run deploy:infra with the same -c flags, not CDK_DEPLOY_CHANGED=1) '
+#: minute: ``retention_record.py``): how to read it again, and what that deploy does. (A deploy of the changed stacks
+#: alone, CDK_DEPLOY_CHANGED=1, runs it too since 7.616.00: a new -c modelAgreementRetry changes VocProcessingStack.)
+#: LOCKSTEP word for word: custom_resources/fable_retention/fable_retention.py, the nine locales' ``fableRetention``.
+REREAD_HOW: Final = ('Run your usual full deploy (npm run deploy:infra with the same -c flags) '
                      'with a new -c modelAgreementRetry=<value> (letters, digits, . _ -; e.g. 20261218); with the '
                      'switch on, inherit or default is set to aws_review; add -c engineeringFableRetention=false to '
                      'only read it.')

@@ -9,9 +9,8 @@ with its alert flag from META (``rows.budget_view``), and the flow it follows: t
 step's status as the conductor reads it and where the flow stands (``engineering/flow/``; none for a run started
 without a flow), and (7.09.00) the issue it was started from and its pull request, each its host, number and checked
 address (``engineering/run_links.py``; None for none), and (7.10.00) the latest read of people's reactions on the
-host to that pull request (``engineering/learning/reactions.py``; None for none). The run's cost is to come from the
-run control
-(``engineering.runtime.ports.RunControl.budget``) once it is wired. And (7.51.02) what of it can be reached from here,
+host to that pull request (``engineering/learning/reactions.py``; None for none), and (7.51.00) the run's cost against
+its cap (``run_overview.run_cost``: its agents' and Learn's). And (7.51.02) what of it can be reached from here,
 each by its own flag: ``steer_available`` (the bus is named: steering and answers), ``signals_available`` and
 ``stop_available`` (the start function is: the signals and the Stop).
 

@@ -529,7 +529,7 @@ is recorded with the flow. A run started with it (`POST /agents/engineering/runs
 stored flow, never from the request) says so in
 its conversation as its flow's month passes 80%, 100% and every further 50% up to 1,000%
 (docs/autonomous-engineering.md, Cost),
-session time only until tokens are priced (a deployment that sets every AgentCore rate to 0 never alerts); it
+its session time and each model's tokens at its price; it
 stops nothing unless an administrator turns the hard cap on (`PUT /agents/engineering/settings`): then a run's first
 start is capped at what is left of the month, or refused when nothing is. A flow saved without one reads and saves as before. Only a signed-in administrator saves a workflow
 (a delegated credential, an MCP token or an agent, gets 403), so the assistant changes a budget only through its

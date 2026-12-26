@@ -42,7 +42,7 @@ UNPRICED = 'global.anthropic.claude-opus-5'
 ARGV = (*HARNESS_ENTRY, '--adapter', 'converse', '--model', SONNET)
 ON = {'ENGINEERING_FABLE_RETENTION': 'aws_review'}
 EU = {'ENGINEERING_FABLE_RETENTION': 'aws_review', 'BEDROCK_INFERENCE_SCOPE': 'eu'}
-REREAD_HOW = ('Run your usual full deploy (npm run deploy:infra with the same -c flags, not CDK_DEPLOY_CHANGED=1) with '
+REREAD_HOW = ('Run your usual full deploy (npm run deploy:infra with the same -c flags) with '
               'a new -c modelAgreementRetry=<value> (letters, digits, . _ -; e.g. 20261218); with the switch on, '
               'inherit or default is set to aws_review; add -c engineeringFableRetention=false to only read it.')
 REDEPLOY = f'Changed since? {REREAD_HOW}'
@@ -421,7 +421,7 @@ ACCESS = 'In the Bedrock console (Model access), enable each model for this acco
 ACCESS_PAGE = f"{ACCESS}; Administration → AI models shows each one's access."
 #: (7.616.00) What a person does about Fable's agreement: switched on, switched off, and PENDING.
 #: The re-run, as the shared re-read says it (its format: a value off its shape is ignored).
-RERUN = ('run your usual full deploy (npm run deploy:infra with the same -c flags, not CDK_DEPLOY_CHANGED=1) with a new '
+RERUN = ('run your usual full deploy (npm run deploy:infra with the same -c flags) with a new '
          '-c modelAgreementRetry=<value> (letters, digits, . _ -; e.g. 20261218)')
 AGREEMENT = (f"Accept Fable 5.2's model agreement in the Bedrock console (Model access), or {RERUN}: the retention "
              "resource accepts it while the mode reads aws_review (VocProcessingStack's FableRetentionNotice says what "

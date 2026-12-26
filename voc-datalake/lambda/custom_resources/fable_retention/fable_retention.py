@@ -89,7 +89,7 @@ UNAVAILABLE: Final = 'UNAVAILABLE'
 #: off, a client that could not be built): no agreement was tried.
 NOT_TRIED: Final = 'NOT_TRIED'
 #: How to read the mode again (engineering/runtime/harness/model_choice.py ``REREAD_HOW``, word for word).
-REREAD_HOW: Final = ('Run your usual full deploy (npm run deploy:infra with the same -c flags, not CDK_DEPLOY_CHANGED=1) '
+REREAD_HOW: Final = ('Run your usual full deploy (npm run deploy:infra with the same -c flags) '
                      'with a new -c modelAgreementRetry=<value> (letters, digits, . _ -; e.g. 20261218); with the '
                      'switch on, inherit or default is set to aws_review; add -c engineeringFableRetention=false to '
                      'only read it.')

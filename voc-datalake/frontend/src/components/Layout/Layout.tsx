@@ -273,15 +273,11 @@ export default function Layout() {
   // resolve to one cache entry — see that module for why this is a hook rather
   // than a repeated inline useQuery.
   //
-  // COST NOTE: get_summary in metrics_handler.py walks the window day by day
-  // three times over (daily_total, daily_sentiment_avg and urgent each get their
-  // own sequential get_item loop), so a 90-day window costs ~270 round-trips
-  // against ~1 query for the old list call, now on pages that never needed a
-  // summary. Request *count* is unchanged (one per staleTime window per
-  // dateParams, shared with Dashboard); the single request is heavier.
-  // The fix belongs in the handler, which already shows the right shape in its
-  // sources/personas/entities blocks: build the date set, then one query
-  // filtered in memory. Tracked separately as the per-day fan-out work.
+  // COST NOTE: get_summary in metrics_handler.py reads its three metric
+  // partitions (daily_total, daily_sentiment_avg and urgent) with one window
+  // query each, run concurrently (`_metric_windows`), so the summary is three
+  // queries, one request per staleTime window per dateParams, shared with
+  // Dashboard.
   const { data: summaryData } = useSummaryQuery(dateParams, config.apiEndpoint)
 
   const handleLogout = useSignOut()

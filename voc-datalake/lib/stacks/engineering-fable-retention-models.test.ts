@@ -309,8 +309,8 @@ describe('the models checked under aws_review', () => {
         'Data retention in ‹region›: {…}', 'its name contains FableRetentionLambdaLogs', 'kept one month',
         'FableRetentionModeFound shows it only until a later deploy runs the resource again',
         'which of the two to put is the owner\'s choice', 'Put it with Bedrock\'s PutAccountDataRetention (',
-        'then re-read with the switch off: your usual full deploy (npm run deploy:infra with the same -c flags, not '
-          + 'CDK_DEPLOY_CHANGED=1) with a new -c modelAgreementRetry=<value> and -c engineeringFableRetention=false'];
+        'then re-read with the switch off: your usual full deploy (npm run deploy:infra with the same -c flags) with a new '
+          + '-c modelAgreementRetry=<value> and -c engineeringFableRetention=false'];
       return [...said.filter((phrase) => !text.includes(phrase)).map((phrase) => `${file}: says no "${phrase}"`),
         ...(text.includes('this deployment\'s were checked on 2026-12-18 (all answered)')
           ? [`${file}: still says the old "this deployment's were checked on 2026-12-18 (all answered)"`] : []),
