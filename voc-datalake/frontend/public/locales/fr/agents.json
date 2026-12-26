@@ -830,26 +830,30 @@
     "action": "Lancer une exécution",
     "title": "Lancer une exécution de {{name}}",
     "description": "L’exécution lance ce flux tel qu’il a été enregistré en dernier, sur un commit d’un dépôt connecté. Elle n’atteint le dépôt qu’une fois l’identifiant de la connexion enregistré.",
+    "reviewDescription": "Lance une exécution de cette revue : elle revoit une pull request ouverte d’un dépôt connecté, sur sa tête. Elle n’atteint le dépôt qu’une fois les identifiants de la connexion enregistrés.",
     "fields": {
       "connection": "Connexion au dépôt",
       "commit": "Commit",
       "language": "Langage",
       "goal": "Objectif",
-      "issue": "Ticket (facultatif)"
+      "issue": "Ticket (facultatif)",
+      "pullRequest": "Pull request"
     },
     "hints": {
       "connection": "L’identifiant de la connexion : lettres, chiffres et tirets, 63 au plus.",
       "commit": "L’identifiant complet du commit de départ : 40 caractères hexadécimaux.",
       "language": "La chaîne d’outils du dépôt : les agents travaillent dans l’image isolée de ce langage.",
       "goal": "À quoi sert l’exécution, sur une ligne de 500 caractères au plus.",
-      "issue": "Le numéro du ticket du dépôt dont part l’exécution. Il est enregistré tel quel."
+      "issue": "Le numéro du ticket du dépôt dont part l’exécution. Il est enregistré tel quel.",
+      "pullRequest": "Le numéro de la pull request ouverte du dépôt que l’exécution revoit. L’exécution vérifie qu’elle est ouverte et revoit sa tête."
     },
     "invalid": {
       "connection": "Saisissez l’identifiant de la connexion : 1 à 63 lettres, chiffres ou tirets.",
       "commit": "Saisissez l’identifiant complet du commit : 40 caractères, de 0 à 9 et de a à f.",
       "goalEmpty": "Indiquez à quoi sert l’exécution.",
       "goalLong": "L’objectif ne doit pas dépasser {{max, number}} caractères.",
-      "issue": "Saisissez le numéro du ticket, un nombre entier à partir de 1, ou laissez le champ vide."
+      "issue": "Saisissez le numéro du ticket, un nombre entier à partir de 1, ou laissez le champ vide.",
+      "pullRequest": "Saisissez le numéro de la pull request, un nombre entier à partir de 1."
     },
     "languages": {
       "java": "Java",

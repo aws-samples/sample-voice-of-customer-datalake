@@ -2,13 +2,18 @@
  * @fileoverview The rules of a run's start, as the server checks them (`lambda/api/agents_handler.py`
  * `_start_body`; held to it by this module's lockstep test): a connection's short id, a full commit id of 40
  * hexadecimal characters, a language with an agent image, a goal on one line of at most {@link MAX_RUN_GOAL}
- * characters, and, optionally, the number of the issue the run starts from. The form says what is wrong before anything is sent; the server checks again.
+ * characters, and, optionally, the number of the issue the run starts from. (8.00.00) A flow that reviews a pull
+ * request (its inputs take a `pull_request_ref`, {@link reviewsPullRequest}) names the pull request's number in place
+ * of the commit, and no issue: the server reads it open through the broker and runs on its head. The form says what
+ * is wrong before anything is sent; the server checks again.
  *
  * @module pages/Agents/startRunRules
  */
 import { z } from 'zod'
 import { ApiError, AuthError, ConfigError, serverReason } from '../../lib/errors'
 import type { StartRunRequest } from '../../api/engineeringRunsApi'
+import { definitionInputs } from '../../api/workflowsApi'
+import type { WorkflowDefinition } from '../../api/workflowsApi'
 
 /** The languages with an agent image (templates/orchestration/images/, `runtime/egress.py` REGISTRY_HOSTS). */
 export const RUN_LANGUAGES = ['java', 'node', 'python', 'rust'] as const
@@ -30,22 +35,36 @@ export interface StartRunForm {
   goal: string
   /** The issue the run starts from, as typed ('' or left out for none). */
   issue?: string
+  /** (8.00.00) The pull request a review run reviews, as typed (a review flow's alone). */
+  pullRequest?: string
 }
 
 /** What is wrong with a field, as its message key under `startRun.invalid`. */
-type StartRunIssue = 'connection' | 'commit' | 'goalEmpty' | 'goalLong' | 'issue'
-export type StartRunIssues = Partial<Record<'connection' | 'commit' | 'goal' | 'issue', StartRunIssue>>
+type StartRunIssue = 'connection' | 'commit' | 'goalEmpty' | 'goalLong' | 'issue' | 'pullRequest'
+export type StartRunIssues = Partial<Record<'connection' | 'commit' | 'goal' | 'issue' | 'pullRequest', StartRunIssue>>
 
-/** The issue's number as typed (trimmed), null when it is not a whole number from 1 to {@link MAX_ISSUE_NUMBER}. */
-function issueNumber(text = ''): number | null {
-  const trimmed = text.trim()
-  return WHOLE.test(trimmed) && Number(trimmed) <= MAX_ISSUE_NUMBER ? Number(trimmed) : null
+/** (8.00.00) The input type of a flow that reviews a pull request (engineering_agent_runs.py PULL_REQUEST_INPUT). */
+export const PULL_REQUEST_INPUT = 'pull_request_ref'
+
+/** Whether a flow reviews a pull request: its definition declares a pull request input (none: a commit's run). */
+export function reviewsPullRequest(definition: Pick<WorkflowDefinition, 'inputs'> | null): boolean {
+  return definition !== null && definitionInputs(definition).some((input) => input.type === PULL_REQUEST_INPUT)
 }
+
+/** A typed issue or pull request number: a whole number from 1 to {@link MAX_ISSUE_NUMBER}, as the server takes it. */
+const NumberSchema = z.string().trim().regex(WHOLE).transform(Number).pipe(z.number().max(MAX_ISSUE_NUMBER))
+
+/** An issue's or a pull request's number as typed (trimmed), null when it is not one ({@link NumberSchema}). */
+function typedNumber(text = ''): number | null {
+  const parsed = NumberSchema.safeParse(text)
+  return parsed.success ? parsed.data : null
+}
+
 
 /** An engineering agent's Run now issue as typed (7.47.00): null for none, undefined for one off the rule. */
 export function typedIssue(text: string): number | null | undefined {
   if (text.trim() === '') return null
-  return issueNumber(text) ?? undefined
+  return typedNumber(text) ?? undefined
 }
 
 /** The goal as it is sent: on one line, its spaces collapsed. */
@@ -54,15 +73,19 @@ const oneLine = (text: string): string => text.split(/\s+/).filter(Boolean).join
 /** A text's length as the server counts it (Python's `len`: code points, a surrogate pair counted once). */
 const codePoints = (text: string): number => text.replace(/[\uD800-\uDBFF][\uDC00-\uDFFF]/g, '_').length
 
-/** What is wrong with the form, field by field (empty when it can be sent). */
-export function startRunIssues(form: StartRunForm): StartRunIssues {
+/**
+ * What is wrong with the form, field by field (empty when it can be sent); (8.00.00) for a flow that `reviews` a pull
+ * request, its number in place of the commit, and no issue.
+ */
+export function startRunIssues(form: StartRunForm, reviews = false): StartRunIssues {
   const issues: StartRunIssues = {}
   if (!CONNECTION.test(form.connection.trim())) issues.connection = 'connection'
-  if (!COMMIT.test(form.commit.trim().toLowerCase())) issues.commit = 'commit'
+  if (reviews && typedNumber(form.pullRequest) === null) issues.pullRequest = 'pullRequest'
+  if (!reviews && !COMMIT.test(form.commit.trim().toLowerCase())) issues.commit = 'commit'
   const goal = oneLine(form.goal)
   if (goal === '') issues.goal = 'goalEmpty'
   else if (codePoints(goal) > MAX_RUN_GOAL) issues.goal = 'goalLong'
-  if ((form.issue ?? '').trim() !== '' && issueNumber(form.issue) === null) issues.issue = 'issue'
+  if (!reviews && (form.issue ?? '').trim() !== '' && typedNumber(form.issue) === null) issues.issue = 'issue'
   return issues
 }
 
@@ -92,11 +115,15 @@ export function startOutcomeOf(error: unknown): StartOutcome | null {
 
 /** The request for a form with no issues: trimmed, the commit in lower case, the goal on one line, the issue's
  * number only when one was given, and (7.58.00) the run's model only when one was chosen (modelChoice.ts
- * `modelChoiceOf`: null for each role's own). */
-export function startRunRequest(workflowId: string, form: StartRunForm, model: string | null = null): StartRunRequest {
-  const issue = issueNumber(form.issue)
+ * `modelChoiceOf`: null for each role's own); (8.00.00) for a flow that `reviews` a pull request, its number in place
+ * of the commit, and no issue. */
+export function startRunRequest(workflowId: string, form: StartRunForm, model: string | null = null,
+  reviews = false): StartRunRequest {
+  const issue = reviews ? null : typedNumber(form.issue)
+  const pullRequest = reviews ? typedNumber(form.pullRequest) : null
   return {
-    workflow_id: workflowId, connection: form.connection.trim(), commit: form.commit.trim().toLowerCase(),
+    workflow_id: workflowId, connection: form.connection.trim(),
+    ...(pullRequest === null ? { commit: form.commit.trim().toLowerCase() } : { pull_request: pullRequest }),
     language: form.language, goal: oneLine(form.goal), ...(issue === null ? {} : { issue }),
     ...(model === null || model === '' ? {} : { model }),
   }

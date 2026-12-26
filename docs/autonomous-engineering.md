@@ -147,7 +147,9 @@ that targets the default branch or all branches.
 
 **The run's issue and pull request.** A run may start with an open `issue`; the understander comments on it alone and
 the pull request closes it. The broker records the pull request at `WS#<ws>#WRITES#<run>` / `PULL_REQUEST`
-(`engineering/run_links.py`); the run overview answers `run.issue` and `run.pull_request`.
+(`engineering/run_links.py`); the run overview answers `run.issue` and `run.pull_request`. A review run (8.00.00)
+starts on an open pull request instead, on META's `review`: its PR reviewer comments on that pull request alone
+([The PR review flow](#the-pr-review-flow)).
 
 **The target's CI.** The App cannot read CI settings, so an administrator attests each point; pushes and pull requests
 are refused until it holds:
@@ -272,7 +274,8 @@ run of the saved Understand flow (**Start a run**, `POST /agents/engineering/run
 only by an administrator's Approve). Not built yet: an edit route, several runs resuming one map.
 
 **Map.** Each package is cut into shards for one cheap-model call each (`shards.py`, `mapper.py`): files within a 48 KB
-budget, history in windows of 50 commits, pull requests in pages of 20 (in a run, a map by `history` or `pr_pages`:
+budget, history in windows of 50 commits, pull requests in pages of 20 (in a run, a map by `history` or `pr_pages`, and
+a review run's `pr_files`:
 [A map by pages](#the-flow-a-run-follows)). Each shard, fenced as DATA and redacted, yields
 `voc-note/1` lines whose citations must name what it read (a `path:line`, a full sha, a review comment URL); others are
 removed, uncited notes dropped, claims cut to 400 characters. The reduce reads notes only from this refresh's own keys.
@@ -341,7 +344,7 @@ Each role's model is in [Models](#models).
 | Bug hunter | finds defects, posts a fix task per bug | none |
 | Fixer / Feature builder | writes the change and its test, `submit_work` | none |
 | Committer | commits the patch after the gate's GO | `push_commit` |
-| Commit / PR reviewer | reviews the patch; never approves | PR reviewer: `post_comment` |
+| Commit / PR reviewer | reviews the patch, or a review run's group of changed files; never approves | PR reviewer: `post_comment` (on the pull request its run reviews) |
 | Gate runner | runs the language gate packs (`run_gate`) | none |
 | PR author | writes the description, opens the pull request | `open_draft_pr` |
 | Plan reviewer / Final go | review the plan / the gate's last word | none |
@@ -406,7 +409,8 @@ request only for a GO on that exact tree's hash.
 - Issue triage: understand → classify → reproduce or locate → propose on the issue.
 - Bug hunt and fix: hunt → plan check → board (fix, commit review) → quality gate → commit → draft PR.
 - Feature: understand → plan → plan check → board (build, commit review) → quality gate → commit → draft PR.
-- PR review: reviewers in parallel against the tenets and review guide → comments.
+- PR review: started on one open pull request; its changed files in groups, one reviewer each, in parallel, against
+  the tenets and review guide → one review comment on that pull request ([The PR review flow](#the-pr-review-flow)).
 
 No template merges; the commit follows the gate's GO. `GET /workflows/templates` lists them for administrators; **Start
 from a template** opens a copy. Flows are schema `voc-workflow/2` (`voc-datalake/lambda/shared/workflow_engineering.py`)
@@ -430,7 +434,8 @@ connector refuses verbatim review sentences and personal-data-shaped values; the
 run journals each methodology step it skips (`lambda/agents/run_methodology.py`).
 
 **How a flow starts.** An administrator presses **Start a run** or calls `POST /agents/engineering/runs`
-`{workflow_id, connection, commit, language, goal, issue?, model?}`. voc-engineering-start writes the run with a task
+`{workflow_id, connection, commit, language, goal, issue?, model?}` (a flow that reviews a pull request names
+`pull_request` in place of `commit`: [The PR review flow](#the-pr-review-flow)). voc-engineering-start writes the run with a task
 cap of 100, `-c engineeringRunCapUsd` (50 USD) and `-c engineeringRunTokenCap` (10 million), records `started_by`,
 answers 202 and launches the coordinator asynchronously; a launch that fails or has not happened after 6 minutes sends
 the run to a person. A start that may have written its run answers 503 with its `run_id`. Engineering agents (**Bug
@@ -445,8 +450,8 @@ row. The conductor (`flow/conductor.py`) gives each step a status; the coordinat
 with `post_task`, and cannot `finish` while its agents work ([The coordinator waits for its
 agents](#the-coordinator-waits-for-its-agents)). The board refuses a post for a step that is not live, a wrong role or
 poster, so no step runs early; it cannot judge the work. A map's shards are checked only by path rule and `shard_cap`;
-a map by `history` or `pr_pages` takes its own pages, `history/<n>` or `pr_pages/<n>`, each from 1 to its `shard_cap`
-once (`flow/conductor.py` `fan_out_refusal`).
+a map by `history`, `pr_pages` or `pr_files` takes its own pages, `history/<n>`, `pr_pages/<n>` or `pr_files/<n>`, each
+from 1 to its `shard_cap` once (`flow/conductor.py` `fan_out_refusal`).
 
 A decision point, or a blocked or stopped step, puts the run at `needs_human` `flow:<step>`; a person's Resume is the
 decision and posts the step's tasks again (`runtime/step_retry.py`). The gate's verdict is the GO ledger's
@@ -456,12 +461,14 @@ run done and starts its retrospective.
 | Step | Today |
 |---|---|
 | agent, reduce, board, quality gate, stop at PR, end, decision point | run |
-| map | `shard_by: packages`, `history` and `pr_pages` run; a map by pages stops at a person when a step after it is not the mapper's |
+| map | `shard_by: packages`, `history`, `pr_pages` and `pr_files` run; a map by pages stops at a person when a step after it is no reader of its pages (the mapper's for `history` and `pr_pages`, the PR reviewer's for `pr_files`) |
 | memory, learning loop, self-improvement | `not_yet_run` (self-improvement stops at a person) |
 
-**A map by pages** (8.00.00). The coordinator counts the pages with `read_history_page` or `read_pull_requests` (page
-1 names the last when the host does: GitHub's `Link` `rel="last"`, GitLab's `X-Total-Pages`), records `history/1` …
-`history/<n>` (or `pr_pages/…`) with `fan_out`, and posts one mapper task per page. A history page is 50 commits of
+**A map by pages** (8.00.00). The coordinator counts the pages with `read_history_page`, `read_pull_requests` or
+`read_pull_request_files` (page 1 names the last when the host does: GitHub's `Link` `rel="last"`, GitLab's
+`X-Total-Pages`), records `history/1` … `history/<n>` (or `pr_pages/…`, `pr_files/…`) with `fan_out`, and posts one
+task per page for the step after the map: a mapper's for `history` and `pr_pages`, a PR reviewer's for `pr_files`.
+Who reads a source's pages is `runtime/outputs.py` `PAGE_READERS`. A history page is 50 commits of
 the default branch, newest first (each one's full sha, date and message); a pull requests page is 20 pull requests of
 every state, oldest first (number, title, state, the author's login, dates, merge commit, URL and the first 2,000
 characters of the description), and the mapper reads a listed one's conversation, review comments and reviews by its
@@ -470,8 +477,41 @@ on the connection's read-only credentials (on GitHub a `contents: read` or `pull
 data. A mapper reads only its task's page and the pull requests that page listed, and its notes go under the
 repository's root, so the run's end drafts them into the root's pack (`runtime/understand_end.py`); a review comment's
 URL is removed there, as for every shard, so a pull request's note also cites its merge commit. No shipped flow maps by
-history yet; the PR review flow's map by `pr_pages` stops at a person, since its review step is the PR reviewer's,
-which reads no page.
+`history` or `pr_pages` yet; the PR review flow maps by `pr_files`.
+
+A `pr_files` page is 10 changed files of the pull request the run reviews, in the host's order (GitHub's
+`/pulls/<n>/files`, GitLab's merge request diffs), each with its path, its earlier path when renamed, its status and its
+diff cut at 12,000 characters (`patch_cut` says when; GitHub gives no diff for a binary or very large file). It is the
+broker's `read` of kind `pull_request_files`, target `.`: the broker reads the number from the run's record (META's
+`review`), never from the caller, and refuses the read in a run started on no pull request. A shard cap of 50 covers
+500 files; GitHub lists at most 3,000 of a pull request.
+
+#### The PR review flow
+
+The PR review template (`templates/orchestration/flows/pr-review.yaml`, version 3) declares one input,
+`pull_request: {type: pull_request_ref, required: true}`; any flow that declares a `pull_request_ref` input starts this
+way (`shared/engineering_agent_runs.py` `reviews_pull_request`).
+
+- **Start.** **Start a run** on such a flow asks for the pull request's number in place of the commit, and offers no
+  issue; the request is `{workflow_id, connection, pull_request, language, goal, model?}`. The Agents API checks it
+  (an administrator acting for themselves, in the run's workspace; a whole number from 1; 400 for a commit or an
+  issue beside it, for no number on such a flow, and for a number on any other flow). voc-engineering-start then reads
+  it through the broker's `head` (its own role's operation, `pull_request` beside the branch): 409 in its words for a
+  number that is no pull request of the repository, and for one that is closed or merged. The run starts on the pull
+  request's head commit and records it on META's `review` (`{host, number, url, commit, base}`,
+  `engineering/run_links.py` `ReviewLink`). A Restart keeps the review on the same commit; a Restart on the branch's
+  head is refused (start a new review for a newer head). An engineering agent never starts such a flow (409).
+- **Map.** `map` by `pr_files` (cap 50): the coordinator counts the changed files' pages and records them.
+- **Review.** One PR reviewer per group: it reads its group with `read_pull_request_files` (its own page only) and the
+  whole files with `read_file` (the checkout is the pull request's head), writes its findings and its verdict.
+- **Reduce** brings the groups' findings together; **Comment**: a PR reviewer posts one review comment with
+  `post_comment`, giving only the text. The harness names the pull request from the brief (the board's claim reads
+  META's `review`), and the broker comments on the number the run's record holds, for a review role alone
+  (`connectors/broker.py` `REVIEW_ROLES`: the PR reviewer); a number that is not the record's is refused. The
+  comment is never an approval, and nothing pushes to, approves or merges the pull request.
+
+The broker's other writes are as they were: the understander comments on and labels its run's issue only, and no
+run comments on the pull request a PR author opened.
 
 Not built: the conductor reading the AI dial (the broker enforces it before every push and pull request).
 

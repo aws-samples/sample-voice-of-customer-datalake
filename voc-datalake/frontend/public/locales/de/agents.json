@@ -813,26 +813,30 @@
     "action": "Lauf starten",
     "title": "Lauf von {{name}} starten",
     "description": "Der Lauf startet diesen Ablauf in der zuletzt gespeicherten Fassung, auf einem Commit eines verbundenen Repositorys. Er erreicht das Repository erst, wenn die Zugangsdaten der Verbindung gespeichert sind.",
+    "reviewDescription": "Startet einen Lauf dieser Prüfung: Er prüft einen offenen Pull Request eines verbundenen Repositorys an dessen Head. Das Repository erreicht er erst, wenn die Zugangsdaten der Verbindung gespeichert sind.",
     "fields": {
       "connection": "Repository-Verbindung",
       "commit": "Commit",
       "language": "Sprache",
       "goal": "Ziel",
-      "issue": "Issue (optional)"
+      "issue": "Issue (optional)",
+      "pullRequest": "Pull Request"
     },
     "hints": {
       "connection": "Die ID der Verbindung: Buchstaben, Ziffern und Bindestriche, höchstens 63.",
       "commit": "Die vollständige Commit-ID, von der der Lauf startet: 40 Hexadezimalzeichen.",
       "language": "Die Toolchain des Repositorys: Die Agenten arbeiten im Sandbox-Image dieser Sprache.",
       "goal": "Wofür der Lauf ist, in einer Zeile mit höchstens 500 Zeichen.",
-      "issue": "Die Nummer des Issues im Repository, von dem der Lauf ausgeht. Sie wird so gespeichert, wie sie angegeben wird."
+      "issue": "Die Nummer des Issues im Repository, von dem der Lauf ausgeht. Sie wird so gespeichert, wie sie angegeben wird.",
+      "pullRequest": "Die Nummer des offenen Pull Requests des Repositorys, den der Lauf prüft. Der Lauf prüft, dass er offen ist, und prüft seinen Head."
     },
     "invalid": {
       "connection": "Geben Sie die ID der Verbindung ein: 1 bis 63 Buchstaben, Ziffern oder Bindestriche.",
       "commit": "Geben Sie die vollständige Commit-ID ein: 40 Zeichen, 0 bis 9 und a bis f.",
       "goalEmpty": "Geben Sie an, wofür der Lauf ist.",
       "goalLong": "Das Ziel darf höchstens {{max, number}} Zeichen lang sein.",
-      "issue": "Geben Sie die Nummer des Issues ein, eine ganze Zahl ab 1, oder lassen Sie das Feld leer."
+      "issue": "Geben Sie die Nummer des Issues ein, eine ganze Zahl ab 1, oder lassen Sie das Feld leer.",
+      "pullRequest": "Geben Sie die Nummer des Pull Requests ein, eine ganze Zahl ab 1."
     },
     "languages": {
       "java": "Java",

@@ -29,11 +29,12 @@ const FLOW: WorkflowSummary = {
   monthly_budget_usd: 49.99,
 }
 
-function renderDialog(start?: Handler, workflow: WorkflowSummary = FLOW, routes: Record<string, Handler> = {}) {
+function renderDialog(start?: Handler, workflow: WorkflowSummary = FLOW, routes: Record<string, Handler> = {},
+  reviews = false) {
   routeFetchApi({ ...routes, ...(start === undefined ? {} : { 'POST /agents/engineering/runs': start }) })
   const onClose = vi.fn()
   const router = createMemoryRouter([
-    { path: '/agents/workflows/wf_1', element: <StartRunDialog workflow={workflow} onClose={onClose} /> },
+    { path: '/agents/workflows/wf_1', element: <StartRunDialog workflow={workflow} reviews={reviews} onClose={onClose} /> },
     { path: '/agents/engineering/:runId', element: <p>Run monitor</p> },
     { path: '/agents', element: <p>Agents</p> },
     { path: '/agents/runs', element: <p>Agents → Runs</p> },
@@ -218,5 +219,33 @@ describe('the Start a run dialog\'s model for this run (7.58.00)', () => {
     await submit(dialog)
     await waitFor(() => expect(start).toHaveBeenCalledTimes(1))
     expect(start.mock.calls[0]?.[0]).toMatchObject({ model: 'claude-sonnet-4.5' })
+  })
+})
+
+describe('the Start a run dialog of a flow that reviews a pull request (8.00.00)', () => {
+  it('asks for the pull request in place of the commit, offers no issue, and starts the review', async () => {
+    const start = vi.fn((_body: unknown) => ({ run: { run_id: RUN_ID, status: 'active' } }))
+    const { router, dialog } = renderDialog(start, FLOW, {}, true)
+    expect(within(dialog).getByText(/it reviews one open pull request of a connected repository/)).toBeInTheDocument()
+    expect([within(dialog).queryByLabelText('Commit'), within(dialog).queryByLabelText('Issue (optional)')])
+      .toStrictEqual([null, null])
+    await fill(dialog, { commit: '', goal: 'Review the paging change' })
+    await userEvent.type(within(dialog).getByLabelText('Pull request'), ' 42 ')
+    await submit(dialog)
+    await expectRunMonitor(router)
+    expect(start.mock.calls).toStrictEqual([[{
+      workflow_id: 'wf_1', connection: 'conn-storefront', pull_request: 42, language: 'python',
+      goal: 'Review the paging change',
+    }]])
+  })
+
+  it('says a pull request number off its rule is wrong and sends nothing', async () => {
+    const { dialog } = renderDialog(undefined, FLOW, {}, true)
+    await fill(dialog, { commit: '' })
+    await userEvent.type(within(dialog).getByLabelText('Pull request'), '#42')
+    await submit(dialog)
+    expect(within(dialog).getByLabelText('Pull request')).toHaveFocus()
+    expect(said(dialog, 'Pull request')).toStrictEqual(['true', 'Enter the pull request’s number, a whole number from 1.'])
+    expect(starts()).toStrictEqual([])
   })
 })

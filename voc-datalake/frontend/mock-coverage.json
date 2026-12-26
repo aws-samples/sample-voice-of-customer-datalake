@@ -865,6 +865,16 @@
           "language": "node",
           "goal": "Fix the paging bugs"
         }
+      },
+      {
+        "path": "/agents/engineering/runs",
+        "body": {
+          "workflow_id": "wf_7c2d9e41a0b3",
+          "connection": "conn-storefront",
+          "pull_request": 42,
+          "language": "node",
+          "goal": "Review the paging change"
+        }
       }
     ]
   },

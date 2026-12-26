@@ -580,7 +580,9 @@ the saved Understand flow and an estimate of the minutes and cost; only an admin
 `POST /agents/engineering/runs` in that administrator's own session (the same gate: anyone else and a delegated credential
 get 403; the run records who started it), never the model and never a plan step; with no Understand flow saved, the card's
 Approve saves one from its template and starts nothing ([autonomous-engineering.md](autonomous-engineering.md#how-the-agents-work-together)). An administrator starts a run from a saved engineering flow's page (**Start a run**:
-the repository connection, the commit, the language and the goal, checked as the server checks them) or with
+the repository connection, the commit, the language and the goal, checked as the server checks them; for a flow that
+reviews a pull request, the pull request's number in place of the commit and no issue, since 8.00.00:
+[The PR review flow](autonomous-engineering.md#the-pr-review-flow)) or with
 `POST /agents/engineering/runs` (below); the run's workspace then opens on it ([The run workspace](#the-run-workspace)). The web app's page for a run is `/agents/engineering/<run_id>`:
 its flow (the run's own copy, as its start wrote it, each step lit as the conductor reads it: done, under way, waiting at a
 person, not run yet; for a run without a copy, the steps its agents are on: [autonomous-engineering.md](autonomous-engineering.md#the-flow-a-run-follows)),
