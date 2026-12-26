@@ -912,7 +912,9 @@ narrowed to `events:PutEvents`, from its run-scoped source (`runtime/coach_voice
 bounded, redacted evidence (`coach/failure.py`, 40,000 characters; over-long text refused), a prompt where every block
 is fenced data (`coach/prompt.py`) and one Converse call (`coach/model.py`: 200 s read timeout, one attempt). Its
 answer is read strictly (`coach/answer.py`); `coach/proposer.py` proposes once per run and failure kind, for the run's
-connection only. Review and the benchmark are the gate. **Never changed by an agent, only by a person:** permissions
+connection only. Review and the benchmark are the gate. A version that passes its benchmark still waits for an
+administrator's accept, in every way of working, AI-driven included: by design, a passing version never applies itself
+(tenet 3: a person decides what the agents are told; `skills/store.py` `accept_version` takes a person's accept only). **Never changed by an agent, only by a person:** permissions
 and credential scopes, the harness, its tool policy and model, budgets and caps, the dial, the
 stop-at-the-pull-request rule, the safety and prompt-injection instructions, the gate's bar.
 
@@ -1132,7 +1134,6 @@ Budget alerts at 80%, 100% and each further 50% stop nothing; the optional hard 
   and Maven and Gradle no lock file that pins every artifact's hash, so they resolve through the dependency step's
   proxy. Whether `npm ci --offline` and Cargo's local registry install every real lock file offline is not yet
   checked on a live run.
-- Open decision: whether a passing skill version may apply itself in AI-driven mode.
 - No step invokes the benchmark (only the by-hand `benchmark.drive`); no measured run on a real model; a
   connection's own cases are not built.
 - The ledger does not count the coach's calls; the run monitor has no live cost line.
