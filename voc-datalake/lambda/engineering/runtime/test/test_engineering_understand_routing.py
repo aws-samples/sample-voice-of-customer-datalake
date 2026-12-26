@@ -138,3 +138,22 @@ def test_a_package_the_board_added_for_its_pack_and_left_empty_is_logged_as_empt
     _draft(world)
     empty = [r for r in caplog.records if 'left with no notes' in r.getMessage()]
     assert [(r.__dict__['package'], r.__dict__['added_for_its_pack']) for r in empty] == [(TESTS, True)]
+
+
+def test_the_notes_of_history_pages_are_the_roots_draft_and_no_page_is_drafted_as_a_package(world: World) -> None:
+    # (8.00.00, G248) A map by history fans out pages, history/<n>; their mappers write under the repository's root
+    # (harness write_notes, outputs.shard_package), and the run's end reads them there, never as a package history/1.
+    _meta(world)
+    _fan_out(world, ('history/1', 'history/2'))
+    first, second = _key('.', 'mapper-1', shard='h1'), _key('.', 'mapper-2', shard='h2')
+    _task(world, 't-1', 'history/1', (first,), agent='mapper-1')
+    _task(world, 't-2', 'history/2', (second,), agent='mapper-2')
+    commits = Note('how-we-work', '.', 'Commit messages start with a type.', ('b1' * 20,), 'commit messages')
+    size = Note('how-we-work', '.', 'A change touches one package.', ('c2' * 20,), 'change size')
+    _notes(world, first, commits)
+    _notes(world, second, size)
+    _draft(world)
+    assert _claims(world, '.') == {commits.claim, size.claim}
+    assert world.store().versions('default', CONN, '.')[-1].author == 'mapper-1,mapper-2'
+    assert (world.store().versions('default', CONN, 'history/1'),
+            world.store().versions('default', CONN, 'history/2')) == ([], [])

@@ -124,7 +124,9 @@ MAX_BODY_CHARS: Final = 6 * 1024 * 1024
 MAX_TEXT: Final = 65_536
 MAX_NAME: Final = 1024
 _READ_KINDS: Final[Mapping[str, ReadKind]] = {
-    'file': 'file', 'history': 'history', 'issue': 'issue', 'pull_request': 'pull_request'}
+    'file': 'file', 'history': 'history', 'issue': 'issue', 'pull_request': 'pull_request',
+    # (8.00.00, G248: a page of the repository's pull requests, a map's pr_pages/<n> shard)
+    'pull_requests': 'pull_requests'}
 _COMMENT_TARGETS: Final[Mapping[str, CommentTarget]] = {'issue': 'issue', 'pull_request': 'pull_request'}
 #: The stores the run's record, the GO ledger, the patches and the dial live in (set by engineering-broker.ts).
 TABLE_ENV: Final = ENGINEERING_TABLE_ENV

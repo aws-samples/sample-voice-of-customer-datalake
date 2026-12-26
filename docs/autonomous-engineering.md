@@ -270,7 +270,8 @@ run of the saved Understand flow (**Start a run**, `POST /agents/engineering/run
 only by an administrator's Approve). Not built yet: an edit route, several runs resuming one map.
 
 **Map.** Each package is cut into shards for one cheap-model call each (`shards.py`, `mapper.py`): files within a 48 KB
-budget, history in windows of 50 commits, pull requests in pages of 20. Each shard, fenced as DATA and redacted, yields
+budget, history in windows of 50 commits, pull requests in pages of 20 (in a run, a map by `history` or `pr_pages`:
+[A map by pages](#the-flow-a-run-follows)). Each shard, fenced as DATA and redacted, yields
 `voc-note/1` lines whose citations must name what it read (a `path:line`, a full sha, a review comment URL); others are
 removed, uncited notes dropped, claims cut to 400 characters. The reduce reads notes only from this refresh's own keys.
 
@@ -441,7 +442,9 @@ A run follows its own copy of the flow (`voc-datalake/lambda/engineering/flow/`)
 row. The conductor (`flow/conductor.py`) gives each step a status; the coordinator reads it with `read_flow`, posts
 with `post_task`, and cannot `finish` while its agents work ([The coordinator waits for its
 agents](#the-coordinator-waits-for-its-agents)). The board refuses a post for a step that is not live, a wrong role or
-poster, so no step runs early; it cannot judge the work. A map's shards are checked only by path rule and `shard_cap`.
+poster, so no step runs early; it cannot judge the work. A map's shards are checked only by path rule and `shard_cap`;
+a map by `history` or `pr_pages` takes its own pages, `history/<n>` or `pr_pages/<n>`, each from 1 to its `shard_cap`
+once (`flow/conductor.py` `fan_out_refusal`).
 
 A decision point, or a blocked or stopped step, puts the run at `needs_human` `flow:<step>`; a person's Resume is the
 decision and posts the step's tasks again (`runtime/step_retry.py`). The gate's verdict is the GO ledger's
@@ -451,8 +454,22 @@ run done and starts its retrospective.
 | Step | Today |
 |---|---|
 | agent, reduce, board, quality gate, stop at PR, end, decision point | run |
-| map | `shard_by: packages` runs; `history` and `pr_pages` stop at a person |
+| map | `shard_by: packages`, `history` and `pr_pages` run; a map by pages stops at a person when a step after it is not the mapper's |
 | memory, learning loop, self-improvement | `not_yet_run` (self-improvement stops at a person) |
+
+**A map by pages** (8.00.00). The coordinator counts the pages with `read_history_page` or `read_pull_requests` (page
+1 names the last when the host does: GitHub's `Link` `rel="last"`, GitLab's `X-Total-Pages`), records `history/1` …
+`history/<n>` (or `pr_pages/…`) with `fan_out`, and posts one mapper task per page. A history page is 50 commits of
+the default branch, newest first (each one's full sha, date and message); a pull requests page is 20 pull requests of
+every state, oldest first (number, title, state, the author's login, dates, merge commit, URL and the first 2,000
+characters of the description), and the mapper reads a listed one's conversation, review comments and reviews by its
+number (`runtime/harness/page_tools.py`). Both are the broker's `read` (kinds `history` and `pull_requests`), read only
+on the connection's read-only credentials (on GitHub a `contents: read` or `pull_requests: read` token), fenced as
+data. A mapper reads only its task's page and the pull requests that page listed, and its notes go under the
+repository's root, so the run's end drafts them into the root's pack (`runtime/understand_end.py`); a review comment's
+URL is removed there, as for every shard, so a pull request's note also cites its merge commit. No shipped flow maps by
+history yet; the PR review flow's map by `pr_pages` stops at a person, since its review step is the PR reviewer's,
+which reads no page.
 
 Not built: the conductor reading the AI dial (the broker enforces it before every push and pull request).
 

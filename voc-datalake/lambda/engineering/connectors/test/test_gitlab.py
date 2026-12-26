@@ -88,10 +88,12 @@ def test_a_base_file_is_read_at_the_runs_commit_and_none_when_missing() -> None:
 
 def test_history_is_a_page_of_commits_on_the_branch_with_gitlabs_next_page() -> None:
     commits = [{'id': COMMIT, 'committed_date': '2026-11-01T10:00:00Z', 'message': 'Fix'}]
-    api = FakeGitLab().on('GET', f'{P}/repository/commits?per_page=30&page=2&ref_name=main&path=src%2Fa.py',
+    # (8.00.00, G248: 50 commits a page; no X-Total-Pages, so the last page is not known while a next one is)
+    api = FakeGitLab().on('GET', f'{P}/repository/commits?per_page=50&page=2&ref_name=main&path=src%2Fa.py',
                           answer(200, commits, {'x-next-page': '3'}))
     page = client(api).read('conn-1', 'history', 'src/a.py', '2', 'main')
-    assert json.loads(page.content) == {'commits': [{'sha': COMMIT, 'date': '2026-11-01T10:00:00Z', 'message': 'Fix'}]}
+    assert json.loads(page.content) == {'commits': [{'sha': COMMIT, 'date': '2026-11-01T10:00:00Z', 'message': 'Fix'}],
+                                        'page': 2, 'last_page': None}
     assert page.next_cursor == '3'
 
 

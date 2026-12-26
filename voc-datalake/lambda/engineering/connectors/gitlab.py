@@ -65,6 +65,7 @@ from engineering.connectors.gitlab_tree import TreeEntry, algorithm_of, director
 from engineering.connectors.hosts import (
     FILE_MODES,
     OBJECT_ID,
+    PAGE_NUMBER,
     STORED_BRANCH_MISSING,
     WRITE_READY_BY,
     WRITE_RESERVE_SECONDS,
@@ -105,11 +106,13 @@ from engineering.connectors.transport import (
     items_of,
     json_of,
     marked_comment,
+    pull_requests_page,
     text_of,
     text_or_empty,
     text_unless_missing,
 )
 from engineering.connectors.write_policy import BrokerError, WriteRefused, check_ci_definitions
+from engineering.runtime.outputs import HISTORY_PAGE_COMMITS, PULL_REQUEST_PAGE
 from shared.logging import logger
 
 PAGE_SIZE: Final = 30
@@ -164,6 +167,19 @@ _NOTE_FIELDS: Final[Mapping[str, tuple[str, ...]]] = {
 _DIFF_NOTE_FIELDS: Final[Mapping[str, tuple[str, ...]]] = {
     **_NOTE_FIELDS, 'path': ('position', 'new_path'), 'line': ('position', 'new_line')}
 _THREADS: Final[Mapping[str, str]] = {'issue': 'issues', 'pull_request': 'merge_requests'}
+#: (8.00.00, G248) What a page of the project's merge requests keeps of each one (``pull_requests_page`` cuts the
+#: description), named as GitHub's are (the number is the IID GitLab shows); never an author's e-mail.
+_MERGE_REQUEST_FIELDS: Final[Mapping[str, tuple[str, ...]]] = {
+    'number': ('iid',), 'title': ('title',), 'state': ('state',), 'draft': ('draft',),
+    'author': ('author', 'username'), 'created_at': ('created_at',), 'merged_at': ('merged_at',),
+    'merge_commit_sha': ('merge_commit_sha',), 'url': ('web_url',), 'body': ('description',)}
+
+
+def total_pages(headers: Mapping[str, str]) -> str | None:
+    """(8.00.00, G248) GitLab's ``X-Total-Pages`` (a paged answer's last page), or ``None`` when it leaves it out (past
+    10,000 items) or it is not a page number."""
+    pages = headers.get('x-total-pages', '')
+    return pages if PAGE_NUMBER.fullmatch(pages) else None
 
 
 def _quoted(path: str) -> str:
@@ -360,7 +376,8 @@ class GitLabHost:
         return read_page(kind, target, cursor,
                          lambda: file_page(self._raw(connection_id, target, branch or 'HEAD', 'the file read')),
                          lambda page: self._read_history(connection_id, target, page, branch),
-                         lambda number, page: self._read_thread(connection_id, kind, number, page))
+                         lambda number, page: self._read_thread(connection_id, kind, number, page),
+                         lambda page: self._read_merge_requests(connection_id, page))
 
     def _raw(self, connection_id: str, path: str, ref: str, what: str) -> bytes | None:
         response = self._api(connection_id, 'GET',
@@ -375,10 +392,20 @@ class GitLabHost:
         return self._raw(connection_id, path, commit, 'the base file read')
 
     def _read_history(self, connection_id: str, target: str, page: str, branch: str) -> ReadPage:
-        query = history_query(page, PAGE_SIZE, 'ref_name', branch, target)
+        # (8.00.00, G248: ``HISTORY_PAGE_COMMITS`` a page, a map's ``history/<n>`` shard, with its last page)
+        query = history_query(page, HISTORY_PAGE_COMMITS, 'ref_name', branch, target)
         response = self._api(connection_id, 'GET', f'/repository/commits?{query}', 'the history read')
         commits = items_of(json_of(response), {'sha': ('id',), 'date': ('committed_date',), 'message': ('message',)})
-        return commits_page(commits, next_page(response.headers))
+        return commits_page(commits, page, next_page(response.headers), total_pages(response.headers))
+
+    def _read_merge_requests(self, connection_id: str, page: str) -> ReadPage:
+        """(8.00.00, G248) Page ``page`` of the project's merge requests, every state, oldest first (a page keeps its
+        merge requests while new ones are opened), ``PULL_REQUEST_PAGE`` a page: a map's ``pr_pages/<n>`` shard."""
+        query = urlencode({'state': 'all', 'order_by': 'created_at', 'sort': 'asc', 'per_page': PULL_REQUEST_PAGE,
+                           'page': page})
+        response = self._api(connection_id, 'GET', f'/merge_requests?{query}', 'the merge requests read')
+        return pull_requests_page(items_of(json_of(response), _MERGE_REQUEST_FIELDS), page,
+                                  next_page(response.headers), total_pages(response.headers))
 
     def _read_thread(self, connection_id: str, kind: ReadKind, iid: str, page: str) -> ReadPage:
         """An issue or a merge request (its ``iid``, the number GitLab shows), with a page of its notes (a merge

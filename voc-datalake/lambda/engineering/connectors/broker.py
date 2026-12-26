@@ -11,7 +11,9 @@ branch, the host's own branch rules as the connection's read-only token reads th
 with the repository's required checks, the agent's branch unprotected: ``RepositoryHost.ci_protection``, a pass kept
 five minutes) and the board's final-go GO for exactly the tree it is about to write; then the write rules
 (``write_policy``); and only then calls the host. A write's claim row keeps the attestation's version and when the
-branch rules were read (``_ci_record``). A file or history read is of the run's own default branch. A
+branch rules were read (``_ci_record``). A file or history read is of the run's own default branch (since 8.00.00 a
+history page holds 50 commits and names its last page, and ``pull_requests`` reads a page of the repository's pull
+requests, 20 oldest first: a map's page shards, read only, harness/page_tools.py). A
 refusal raises ``WriteRefused`` (``NotPermitted`` for the role, ``NotNow`` for the run's, the dial's or the board's
 state) with a plain reason for the run journal.
 

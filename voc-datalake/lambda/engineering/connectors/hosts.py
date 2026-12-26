@@ -25,7 +25,8 @@ from engineering.connectors.reactions import PullRequestReactions
 from engineering.connectors.write_policy import BrokerError, WriteRefused
 from engineering.run_links import PullRequestLink
 
-ReadKind = Literal['file', 'history', 'issue', 'pull_request']
+#: (8.00.00, G248) ``pull_requests``: a page of the repository's pull (merge) requests, a map's ``pr_pages/<n>`` shard.
+ReadKind = Literal['file', 'history', 'issue', 'pull_request', 'pull_requests']
 CommentTarget = Literal['issue', 'pull_request']
 NO_CONNECTION: Final = 'no repository connection is configured'
 #: A full git object id (a commit or a tree: SHA-1 or SHA-256).
@@ -119,15 +120,21 @@ def repository_path(target: str) -> str:
 
 
 def read_page(kind: ReadKind, target: str, cursor: str | None, file: Callable[[], ReadPage],
-              history: Callable[[str], ReadPage], thread: Callable[[str, str], ReadPage]) -> ReadPage:
+              history: Callable[[str], ReadPage], thread: Callable[[str, str], ReadPage],
+              pulls: Callable[[str], ReadPage]) -> ReadPage:
     """A read by its kind, on the client's own readers: a file (whole, no cursor), history (the page ``cursor``
-    names), or an issue's or a pull (merge) request's thread (its number, the page)."""
+    names), an issue's or a pull (merge) request's thread (its number, the page), or (8.00.00) a page of the
+    repository's pull requests (``target`` "." only: the whole repository's, never a path's)."""
     if kind == 'file':
         if cursor is not None:
             raise InvalidTarget('A file is read whole; it has no pages.')
         return file()
+    if kind == 'pull_requests' and target != '.':
+        raise InvalidTarget('The pull requests are the whole repository\'s: the target is ".".')
     page = cursor_page(cursor)
-    return history(page) if kind == 'history' else thread(issue_number(target), page)
+    if kind == 'history':
+        return history(page)
+    return pulls(page) if kind == 'pull_requests' else thread(issue_number(target), page)
 
 
 def file_page(found: bytes | None) -> ReadPage:
