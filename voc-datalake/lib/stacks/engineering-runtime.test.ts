@@ -7,6 +7,7 @@ import {
   ACCOUNT, EnvSchema, count, engineeringOnStack, functionEnv, policyText, runtimeStack, supervisorEnv,
 } from '../test-support/engineering-runtime-fixture';
 import { ENGINEERING_WORKSPACE_READER_SERVICES } from './dlq-alarms';
+import { RECALL_MEMORY_PARTITIONS } from './engineering-runtime';
 import { synthProcessingTemplate } from '../test-support/processing-stack-fixture';
 import { SYNTH_TIMEOUT_MS } from '../test-support/synth-app';
 import { byCodeUnit } from '../utils/compare';
@@ -686,14 +687,26 @@ describe('with -c engineeringAgents=true', { timeout: SYNTH_TIMEOUT_MS }, () => 
       });
     });
 
-    it('never lets the runtime touch a person\'s memories, a knowledge pack or delete a learning row', () => {
-      // (W7d: but the writers' fence's read of a workspace's META status in voc-workspaces, `WS#*` held to its status)
-      const supervisor = JSON.stringify(supervisorStatements().filter((s) => !JSON.stringify(s.Condition ?? {}).includes('"status"]')));
+    it('never lets the runtime write a person\'s or a repository\'s memories, touch a knowledge pack or delete a '
+      + 'learning row', () => {
+      // (W7d: but the writers' fence's read of a workspace's META status in voc-workspaces, `WS#*` held to its status;
+      // 8.00.00: and a flow's memory read, a Query of those partitions alone, below)
+      const supervisor = JSON.stringify(supervisorStatements().filter((s) => !JSON.stringify(s.Condition ?? {}).includes('"status"]')
+        && s.Sid !== 'FlowMemoryReads'));
       expect(supervisor).not.toMatch(/AMEM#PERSON|AMEM#REPO|AMEM#\*|#KNOW|WS#\*"/);
       // (the registry's, above; the voc-agents Deny of the hard cap's rows names it too, as a Deny)
       const allows = JSON.stringify(supervisorStatements().filter((found) => found.Effect !== 'Deny'));
       expect(allows.match(/dynamodb:DeleteItem/g)).toHaveLength(1);
     });
+
+    it('reads a repository\'s and a person\'s memories for a flow\'s memory step, a Query and nothing else (8.00.00)',
+      () => {
+        expect(statement('FlowMemoryReads')).toMatchObject({
+          Effect: 'Allow', Action: 'dynamodb:Query',
+          Condition: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': RECALL_MEMORY_PARTITIONS } },
+        });
+        expect(RECALL_MEMORY_PARTITIONS).toStrictEqual(['WS#*#AMEM#REPO#*', 'WS#*#AMEM#PERSON#*']);
+      });
 
     it('reads only the gate records in the workspace bucket, never listing or writing them', () => {
       const gate = statement('LearningReadsGateRecords');
@@ -719,7 +732,7 @@ describe('with -c engineeringAgents=true', { timeout: SYNTH_TIMEOUT_MS }, () => 
     });
 
     it('hands the retrospective on to the runtime function itself, by name, and invokes nothing but the cache writer '
-      + 'and the report builder', () => {
+      + 'the report builder and the memory API', () => {
       const invoke = statement('LearningHandsOnToItself');
       expect(invoke).toMatchObject({ Effect: 'Allow', Action: 'lambda:InvokeFunction' });
       expect(JSON.stringify(invoke?.Resource)).toMatch(/:function:voc-engineering-runtime"\]\]\}$/);
@@ -728,9 +741,14 @@ describe('with -c engineeringAgents=true', { timeout: SYNTH_TIMEOUT_MS }, () => 
       expect(reports).toMatchObject({ Effect: 'Allow', Action: 'lambda:InvokeFunction' });
       expect(JSON.stringify(reports?.Resource)).toMatch(/:function:voc-engineering-reports"\]\]\}$/);
       expect(supervisorEnv(on.template).ENGINEERING_REPORTS_FUNCTION).toBe('voc-engineering-reports');
+      // (8.00.00) the memory API, by name: a flow's memory step's company recall (runtime/company_memory.py)
+      const memory = statement('FlowMemoryRecall');
+      expect(memory).toMatchObject({ Effect: 'Allow', Action: 'lambda:InvokeFunction' });
+      expect(JSON.stringify(memory?.Resource)).toMatch(/:function:voc-memory-api"\]\]\}$/);
+      expect(supervisorEnv(on.template).MEMORY_FUNCTION).toBe('voc-memory-api');
       // (the others: the checkout cache's writer, engineering-cache.test.ts; the broker, only through its function URL,
       // for the reactions read, engineering-reactions.test.ts)
-      expect(policyText(on.template, 'EngineeringSupervisorRole').match(/lambda:InvokeFunction"/g)).toHaveLength(4);
+      expect(policyText(on.template, 'EngineeringSupervisorRole').match(/lambda:InvokeFunction"/g)).toHaveLength(5);
     });
 
     it('lets the runtime call the allowlisted Claude models (the coach), and the delivery none', () => {

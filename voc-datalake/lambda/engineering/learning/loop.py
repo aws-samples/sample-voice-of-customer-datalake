@@ -71,6 +71,7 @@ from engineering.coach.failure import MAX_EVIDENCE, MAX_EXCERPT, MAX_EXCERPTS, C
 from engineering.coach.model import READ_TIMEOUT_SECONDS
 from engineering.coach.proposer import Coach, coach_actor
 from engineering.flow.settings import LearnSettings
+from engineering.flow.step_memory import Lesson
 from engineering.learning.late_reactions import LateKey, LateReactions, carried, carried_evidence, parse_late_key
 from engineering.learning.reaction_failures import verdict, with_reaction_failures, writer_failures
 from engineering.learning.reactions import Recorded
@@ -87,6 +88,15 @@ from engineering.learning.retrospective import (
     run_attempts,
 )
 from engineering.learning.scorecard import WRITER, ScorecardError, ScorecardStore
+from engineering.learning.steps import (
+    StepChoice,
+    StepChoices,
+    read_choices,
+    read_lesson,
+    weighed_keys,
+    write_choice,
+    write_lesson,
+)
 from engineering.rows import get_row, run_pk
 from engineering.runtime.runs import ENDED
 from engineering.skills.model import SkillError
@@ -175,12 +185,25 @@ class Learned:
     skipped: str = ''
 
 
+@dataclass(frozen=True)
+class StepLearned:
+    """(8.00.00) What a flow's learning step did: the failures it took (their coach's calls for the caller to hand
+    on), each one's lesson, or why it took none."""
+
+    step: str
+    keys: tuple[str, ...] = ()
+    lessons: tuple[Lesson, ...] = ()
+    skipped: str = ''
+
+
 def _utc_now() -> datetime:
     return datetime.now(UTC)
 
 
-def _connection_or_none(retro: Retrospective, at_a_person: bool = False) -> str:
-    if retro.run.status not in ENDED and not (at_a_person and retro.run.status == NEEDS_HUMAN):
+def _connection_or_none(retro: Retrospective, at_a_person: bool = False, *, mid_run: bool = False) -> str:
+    """Why the run is not one Learn takes now ('' when it is): an ended run (or one left at a person, for the sweep),
+    or (8.00.00, ``mid_run``) one under way, for a flow's learning step; either way one with a connection."""
+    if not mid_run and retro.run.status not in ENDED and not (at_a_person and retro.run.status == NEEDS_HUMAN):
         return 'the run has not ended'
     if not retro.run.connection:
         return 'the run has no connection (it launched no agent)'
@@ -239,18 +262,35 @@ class LearningLoop:
     def _chosen(self, ws: str, run_id: str, retro: Retrospective, roles: Sequence[str] = ()) -> tuple[str, ...]:
         """The failures the run's retrospective takes to the coach (of Learn's ``roles`` when its flow names them),
         as its ``RETRO#coach`` row recorded them the first time (written now when there is none): its own and those
-        carried to it (``late_reactions.py``), most severe first, the first per role and kind, at most three."""
+        carried to it (``late_reactions.py``), most severe first, the first per role and kind, at most three. Since
+        8.00.00 the run's learning steps' keys first (``steps.py``): the end weighs only the failures no step weighed,
+        never a role and kind a step took, within what the steps left of the three."""
         stored = self._stored_keys(ws, run_id)
         if stored is not None:
             return stored
-        late = self._late()
-        candidates = sorted((*retro.failures, *late.pending_failures(ws, retro.run)), key=FailedAttempt.order)
-        keys = tuple(failure.key for failure in pick_to_coach(
-            [failure for failure in candidates if not roles or failure.attempt.role in roles],
-            take=lambda failure: not failure.origin or late.take(ws, retro.run.connection, failure, run_id)))
+        taken = read_choices(self.reader.client, self.reader.table, ws, run_id)
+        fresh = self._pick(ws, run_id, retro, self._candidates(ws, retro, roles, taken), taken)
+        keys = (*taken.keys, *(failure.key for failure in fresh))
         if self._put_once(ws, run_id, CHOSEN_SK, {'keys': {'L': [{'S': key} for key in keys]}}):
             return keys
         return self._stored_keys(ws, run_id) or ()
+
+    def _candidates(self, ws: str, retro: Retrospective, roles: Sequence[str],
+                    taken: StepChoices) -> list[FailedAttempt]:
+        """What a choice weighs now: the retrospective's failures and the carried ones (one read), most severe first,
+        of Learn's ``roles``, but those an earlier step of the run weighed."""
+        pending = self._late().pending_failures(ws, retro.run)
+        return [failure for failure in sorted((*retro.failures, *pending), key=FailedAttempt.order)
+                if failure.key not in taken.weighed and (not roles or failure.attempt.role in roles)]
+
+    def _pick(self, ws: str, run_id: str, retro: Retrospective, candidates: Sequence[FailedAttempt],
+              taken: StepChoices) -> tuple[FailedAttempt, ...]:
+        """The failures a choice takes of ``candidates``: the first per role and kind no earlier choice took, within the
+        room the run's earlier choices left, a carried one claimed as it is taken (``late_reactions.py``)."""
+        late = self._late()
+        return pick_to_coach(
+            candidates, take=lambda failure: not failure.origin or late.take(ws, retro.run.connection, failure, run_id),
+            seen=taken.seen, most=taken.room)
 
     def carry_reactions(self, ws: str, run_id: str) -> int:
         """The run's latest read's reaction failures its ``RETRO#coach`` does not name, carried to the next run of their
@@ -308,38 +348,94 @@ class LearningLoop:
         return Summary(run_id, written, kept, retro.failure_count, chosen)
 
     def learn_from(self, ws: str, run_id: str, key: str, *, at_a_person: bool = False) -> Learned:
-        """Step 2: one failure the retrospective chose, to memory and to the coach, once."""
+        """Step 2: one failure the retrospective chose, to memory and to the coach, once. (8.00.00) Or one a flow's
+        learning step chose (``learn_at_step``), while the run is still under way: its lesson drafted at the step
+        already (``LESSON#``), the coach asked here."""
         settings = self.settings(run_id)
         if not settings.enabled:
             return Learned(key, skipped="Learn is off for this run's flow")
         retro = self._retro(ws, run_id)
-        skipped = 'no such run' if retro is None else _connection_or_none(retro, at_a_person)
+        at_step = key in read_choices(self.reader.client, self.reader.table, ws, run_id).keys
+        skipped = 'no such run' if retro is None else _connection_or_none(retro, at_a_person, mid_run=at_step)
         if retro is None or skipped:
             return Learned(key, skipped=skipped)
-        chosen = self._chosen(ws, run_id, retro, settings.roles)
-        late = parse_late_key(key) if key in chosen else None
-        found: Evidence | None = None
-        if late is not None:
-            failure, found = self._carried(ws, retro, late)
-        else:
-            listed = (*retro.to_coach, *retro.failures) if key in chosen else ()
-            failure = next((f for f in listed if f.key == key), None)
+        chosen = (key,) if at_step else self._chosen(ws, run_id, retro, settings.roles)
+        failure, found = self._failure(ws, retro, key) if key in chosen else (None, None)
         if failure is None:
             return Learned(key, skipped='not a failure this run\'s retrospective takes to the coach')
         if not self._put_once(ws, run_id, f'LEARN#{key}', {}):
             return Learned(key, skipped='this failure was taken to the coach already')
         if found is None:
             found = with_transcript(evidence(failure, retro.run, retro.reactions), self.transcripts(retro.run, failure))
-        record = Failure(run_id=run_id, connection=retro.run.connection, role=failure.attempt.role,
-                         task_id=failure.attempt.task.task_id, attempt=coach_attempt(failure.attempt.attempt),
-                         kind=failure.kind, evidence=found, ws=ws)
-        # The lesson before the coach's call: whatever the call's outcome, the failure leaves its lesson.
-        memory_id, lesson = self._lesson(record, failure)
+        record = self._record(ws, run_id, retro, failure, found)
+        # The lesson before the coach's call: whatever the call's outcome, the failure leaves its lesson (once: a
+        # learning step's was drafted there).
+        memory_id, lesson = self._lesson_once(record, failure, key)
         learned = self._coach(record, Learned(key, memory_id=memory_id, lesson=lesson), settings)
         self._put_once(ws, run_id, f'LEARNED#{key}', {
             'proposed_version': {'N': str(learned.proposed_version)}, 'coach': {'S': learned.coach[:400]},
             'memory_id': {'S': learned.memory_id}, 'lesson': {'S': learned.lesson[:400]}})
         return learned
+
+    def learn_at_step(self, ws: str, run_id: str, step: str) -> StepLearned:
+        """(8.00.00) A flow's learning step (a ``learning_loop``, a memory write) in a run under way: its share of the
+        run's one choice of three (``steps.py``: the failures so far no earlier step weighed, never a role and kind
+        one took), each one's lesson drafted now, before the step is recorded, so the later agents of its role
+        recall it; their coach's calls are the caller's to hand on (``learn_from``, as at the run's end). Nothing
+        is written with Learn off, for a run with no connection, or once the run's end has chosen."""
+        settings = self.settings(run_id)
+        if not settings.enabled:
+            return StepLearned(step, skipped="Learn is off for this run's flow: no lesson is drafted here")
+        retro = self._retro(ws, run_id)
+        skipped = 'no such run' if retro is None else _connection_or_none(retro, mid_run=True)
+        if retro is None or skipped:
+            return StepLearned(step, skipped=skipped)
+        if self._stored_keys(ws, run_id) is not None:
+            return StepLearned(step, skipped="the run's Learn has chosen its failures already, at its end")
+        taken = read_choices(self.reader.client, self.reader.table, ws, run_id)
+        mine = taken.of(step)
+        if mine is None:
+            candidates = self._candidates(ws, retro, settings.roles, taken)
+            picked = self._pick(ws, run_id, retro, candidates, taken)
+            mine = StepChoice(step, tuple(failure.key for failure in picked),
+                              tuple((failure.attempt.role, failure.kind) for failure in picked),
+                              weighed_keys(candidates))
+            if not write_choice(self.reader.client, self.reader.table, ws, run_id, mine, at=self.now().isoformat()):
+                mine = read_choices(self.reader.client, self.reader.table, ws, run_id).of(step) or mine
+        return StepLearned(step, mine.keys, tuple(self._step_lesson(ws, run_id, retro, key) for key in mine.keys))
+
+    def _step_lesson(self, ws: str, run_id: str, retro: Retrospective, key: str) -> Lesson:
+        """A learning step's lesson for one failure it took (drafted once, ``_lesson_once``)."""
+        failure, found = self._failure(ws, retro, key)
+        if failure is None:
+            return Lesson(key, '', retro.run.connection, '', 'not kept: the failure is no longer in the run\'s record')
+        record = self._record(ws, run_id, retro, failure, found or evidence(failure, retro.run, retro.reactions))
+        memory_id, outcome = self._lesson_once(record, failure, key)
+        return Lesson(key, failure.attempt.role, retro.run.connection, memory_id, outcome)
+
+    def _failure(self, ws: str, retro: Retrospective, key: str) -> tuple[FailedAttempt | None, Evidence | None]:
+        """The failure ``key`` names: a carried one with its origin's evidence, else one of the run's own (no evidence
+        read yet)."""
+        late = parse_late_key(key)
+        if late is not None:
+            return self._carried(ws, retro, late)
+        return next((f for f in (*retro.to_coach, *retro.failures) if f.key == key), None), None
+
+    @staticmethod
+    def _record(ws: str, run_id: str, retro: Retrospective, failure: FailedAttempt, found: Evidence) -> Failure:
+        return Failure(run_id=run_id, connection=retro.run.connection, role=failure.attempt.role,
+                       task_id=failure.attempt.task.task_id, attempt=coach_attempt(failure.attempt.attempt),
+                       kind=failure.kind, evidence=found, ws=ws)
+
+    def _lesson_once(self, record: Failure, failure: FailedAttempt, key: str) -> tuple[str, str]:
+        """The failure's lesson, drafted the first time it is asked for and recorded (``LESSON#``); what the first
+        draft said every time after."""
+        client, table = self.reader.client, self.reader.table
+        kept = read_lesson(client, table, record.ws, record.run_id, key)
+        if kept is not None:
+            return kept
+        return write_lesson(client, table, record.ws, record.run_id, key, self._lesson(record, failure),
+                            at=self.now().isoformat())
 
     def _coach(self, record: Failure, learned: Learned, settings: LearnSettings | None = None) -> Learned:
         """``learned`` with the coach's proposal for the failure, or why there is none (an outcome, never raised)."""

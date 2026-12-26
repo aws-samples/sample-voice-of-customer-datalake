@@ -607,6 +607,19 @@ class AgentMemoryStore:
         return self._set_status(ws, scope, memory_id, by, forget=False)
 
     # ── recall ───────────────────────────────────────────────────────────────
+    def approved_heads(self, ws: str, scopes: Sequence[Scope]) -> list[AgentMemory]:
+        """Every approved, live memory of ``scopes`` (one bounded read each): what a recall ranks (8.00.00: a flow's
+        memory step's too, ``runtime/flow_steps.py``)."""
+        return [head for scope in scopes for head in self._heads(ws, scope)
+                if head.status == ACTIVE and head.approved_version]
+
+    def memories_by_id(self, ws: str, scope: Scope, memory_ids: Sequence[str]) -> dict[str, AgentMemory]:
+        """(8.00.00) The memories of ``scope`` that ``memory_ids`` name, as they stand now (one bounded read; a
+        memory gone, or of another scope, is left out): what a flow's memory step recorded, read again for a brief."""
+        wanted = frozenset(memory_ids)
+        return {head.memory_id: head for head in self._heads(ws, scope)
+                if head.memory_id in wanted and head.scope == scope}
+
     def recall_for_task(self, ws: str, run: RunContext, *, max_memories: int = DEFAULT_MAX_MEMORIES,
                         max_chars: int = DEFAULT_MAX_CHARS,
                         kinds: frozenset[str] = frozenset({'repository', 'role'})) -> Recall:
@@ -624,8 +637,7 @@ class AgentMemoryStore:
         candidates = [
             Candidate(head.memory_id, head.approved_version, head.scope.label, head.kind, head.subject, head.statement,
                       head.confidence, head.confirmations, head.review_by)
-            for scope in scopes for head in self._heads(ws, scope)
-            if head.status == ACTIVE and head.approved_version]
+            for head in self.approved_heads(ws, scopes)]
         return assemble(candidates, self.now().date(), max_memories=max_memories, max_chars=max_chars)
 
     # ── erasure (D5) ─────────────────────────────────────────────────────────

@@ -46,6 +46,12 @@
   approval step (an ``end`` step at a person); with the run still waiting at that step (its plan read again here), an
   Understand run's recorded tenets are drafted (7.209.00, ``tenets_end``) and its mapped packages drafted as packs
   (``understand_end``), each once per run. Never raises.
+- ``{"action": "flow_step", "run_id", "step", "actor"?}`` (8.00.00): a ready ``memory`` or ``learning_loop`` step of an
+  active run, run and recorded (``runtime/flow_steps.py``): asked and waited for by the board as the run coordinator
+  reads the flow, or handed on by the tick for one still ready. A memory read recalls the engineering agents' memory
+  of its scope and the run's scope's company memory (through the memory API, ``company_memory.py``); a memory write
+  or a learning loop runs the run's Learn at that point (``learning/loop.py`` ``learn_at_step``), its coach calls
+  handed on as ``retrospective``. Never raises.
 - ``{"action": "tick"}``: the supervisor's EventBridge rule, every minute while any run is listed
   (``supervisor.Supervisor.tick``), then settled; records the heartbeat metrics.
 - Settling: an ended run without a live agent is no longer listed (``RunStore.release``), its retrospective handed
@@ -151,6 +157,7 @@ from engineering.runtime.runs import (
     ENDED,
     STOP,
     STOP_NOW,
+    SUPERVISOR,
     UNATTRIBUTED,
     Run,
     RunCaps,
@@ -194,6 +201,8 @@ if TYPE_CHECKING:
     from engineering.learning.reactions_read import ReactionsRead
     from engineering.quality_gate.record import GateRecord
     from engineering.runtime.board_bus import SessionState
+    from engineering.runtime.company_memory import CompanyAnswer
+    from engineering.runtime.flow_steps import RunFacts
     from engineering.runtime.sandbox import Walls
     from engineering.skills.resolve import Resolved
 
@@ -369,6 +378,15 @@ def _hook_approval(supervisor: Supervisor) -> None:
     start or delivery functions, which build the same supervisor but neither tick nor hold the draft's stores."""
     if isinstance(supervisor.control, TableRunControl):
         supervisor.control.on_approval = _draft_at_approval
+        supervisor.control.on_platform_steps = _platform_steps_at_tick
+
+
+def _platform_steps_at_tick(run_id: str, steps: Sequence[str]) -> None:
+    """(8.00.00) The run control's ``on_platform_steps``: each memory or learning loop step the tick found ready
+    (one the board did not run as its coordinator read the flow) handed on to an invocation of its own (``flow_step``),
+    so the tick stays short; a step run twice is recorded once (``runtime/flow_steps.py``)."""
+    for step in steps:
+        _hand_on({'action': 'flow_step', 'run_id': run_id, 'step': step, 'actor': SUPERVISOR})
 
 
 def _plan_review(key: str) -> Mapping[str, Any] | None:
@@ -1526,7 +1544,7 @@ def _hand_on(event: dict[str, Any]) -> None:
                 logger.info('engineering pack: not in the runtime function; the draft waits for the run\'s end',
                             extra={'run_id': event.get('run_id')})
                 return
-            retrospective(event)
+            (flow_step_action if event.get('action') == 'flow_step' else retrospective)(event)
             return
         from shared.aws import invoke_lambda_async
         invoke_lambda_async(_function_name, scoped_request(event))
@@ -1845,6 +1863,48 @@ def _learn_from(run_id: str, failure: str, *, at_a_person: bool = False) -> dict
     return {'run_id': run_id, 'failure': learned.key, 'proposed_version': learned.proposed_version,
             'coach': learned.coach, 'memory_id': learned.memory_id, 'lesson': learned.lesson,
             'skipped': learned.skipped, 'announcement': said}
+
+
+def _active_run_facts(run_id: str) -> RunFacts | None:
+    """(8.00.00) What a platform step reads of an active run's ``META`` (``flow_steps.RunFacts``), None for any other
+    run."""
+    from engineering.runtime.flow_steps import RunFacts
+    meta = _runs().table.get_item(Key=meta_key(run_id), ConsistentRead=True).get('Item') or {}
+    if meta.get('status') != 'active':
+        return None
+    connection, goal, started_by = (value if isinstance(value := meta.get(name), str) else ''
+                                    for name in ('connection', 'goal', 'started_by'))
+    return RunFacts(connection=connection, goal=goal, started_by=started_by)
+
+
+def _company_recall(run_id: str, ws: str, started_by: str, goal: str, k: int) -> CompanyAnswer:
+    """(8.00.00) A memory step's company recall through the memory API (``company_memory.py``), as the run's
+    principal."""
+    from engineering.runtime.company_memory import MEMORY_FUNCTION_ENV, recall_company
+    return recall_company(run_id=run_id, ws=ws, started_by=started_by, goal=goal, k=k,
+                          function_name=os.environ.get(MEMORY_FUNCTION_ENV, ''))
+
+
+def flow_step_action(event: Mapping[str, Any]) -> dict[str, Any]:
+    """The ``flow_step`` action (8.00.00): ``{"run_id", "step", "actor"?}``, a ready memory or learning loop step of
+    an active run run and recorded (``runtime/flow_steps.py``), asked by the board as the coordinator reads the flow
+    (waited for) or handed on by the tick. Never raises: a failure is logged and answered, and the step stays ready
+    for the next read or tick."""
+    from engineering.flow.record import FlowRecord
+    from engineering.runtime.flow_steps import PLATFORM_ACTOR, PlatformSteps
+    from shared.aws import get_dynamodb_client
+    run_id, step = str(event.get('run_id', '')), str(event.get('step', ''))[:64]
+    actor = str(event.get('actor') or PLATFORM_ACTOR)[:64]
+    try:
+        check_run_id(run_id)
+        steps = PlatformSteps(
+            plan=_runs().flow_plan, facts=_active_run_facts,
+            record=FlowRecord(get_dynamodb_client(), os.environ['ENGINEERING_TABLE']), memory=_learning().memory,
+            company=_company_recall, learning=_learning, hand_on=_hand_on)
+        return steps.run(current_ws(), run_id, step, actor=actor)
+    except Exception:
+        logger.exception('engineering flow: a platform step failed', extra={'run_id': run_id, 'step': step})
+        return {'run_id': run_id, 'step': step, 'outcome': 'failed'}
 
 
 def _reports_at_end(run_id: str) -> None:
@@ -2623,6 +2683,7 @@ ACTIONS: Final[dict[str, Callable[[Mapping[str, Any]], dict[str, Any]]]] = {
     'retrospective': retrospective, 'launch_coordinator': launch_coordinator, 'reactions': reactions_action,
     'stop_run': stop_run_action, 'finish_stop': finish_stop_action, 'seed_restart': seed_restart_action,
     'learn_cross_run': learn_cross_run, 'draft_pack': draft_pack_action, kiro_models_run.ACTION: kiro_models_action,
+    'flow_step': flow_step_action,
 }
 
 

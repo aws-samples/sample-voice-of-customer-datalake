@@ -42,7 +42,7 @@ import math
 import re
 import secrets
 import time
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
 from decimal import Decimal
@@ -947,6 +947,9 @@ class TableRunControl:
         self._runs = runs
         self._clock = clock
         self.on_approval = on_approval
+        #: (8.00.00) Called with the run's id and its ready memory or learning loop steps when the tick finds any
+        #: (``flow_stop``): the runtime hands each on to its ``flow_step`` action. Settable, as ``on_approval``.
+        self.on_platform_steps: Callable[[str, Sequence[str]], None] | None = None
 
     def _run(self, run_id: str) -> Run:
         run = self._runs.get(run_id)
@@ -1031,6 +1034,9 @@ class TableRunControl:
             waiting = run is not None and bool(flow_step(run.waiting_at))
             return FlowStop(run.waiting_at, waiting=True) if run is not None and waiting else None
         plan = self._runs.flow_plan(run_id, keep_verdicts=True)
+        ready = [state.step for state in plan.platform_ready()] if plan is not None else []
+        if ready and self.on_platform_steps is not None:
+            self.on_platform_steps(run_id, ready)
         return FlowStop(plan.decision_point) if plan is not None and plan.decision_point else None
 
     def coordinator_awaited(self, run_id: str) -> tuple[int, bool] | None:
