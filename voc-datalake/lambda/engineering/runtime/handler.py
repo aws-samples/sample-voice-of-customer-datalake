@@ -110,7 +110,7 @@ import json
 import os
 import time
 from collections import Counter
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import replace
 from decimal import Decimal
 from functools import cache
@@ -1804,6 +1804,7 @@ def _retrospect(run_id: str, *, at_a_person: bool = False) -> dict[str, Any]:
     _manifest_at_end(run_id)
     _reactions_at_end(run_id)   # (the schedule only: no host read here)
     summary = _learning().retrospective(current_ws(), run_id, at_a_person=at_a_person)
+    _reports_at_end(run_id)   # (8.00.00: once the run's scorecards are written; never raises)
     for key in summary.to_coach:
         _hand_on({'action': 'retrospective', 'run_id': run_id, 'failure': key,
                   **({'at_a_person': True} if at_a_person else {})})
@@ -1819,6 +1820,9 @@ def _learn_from(run_id: str, failure: str, *, at_a_person: bool = False) -> dict
     # (8.00.00) The coach's skill.proposed is said from the coach's own source, with its role's session narrowed to
     # putting events (runtime/coach_voice.py); the proposal is in the skills store's history whatever comes of it.
     said = _say_proposal(run_id, learned.announcement)
+    # (8.00.00) the goal report again, a new version with what this failure taught (never raises)
+    from engineering.reports.requests import goal_request
+    _ask_reports([goal_request(run_id)], run_id)
     logger.info('engineering retrospective: a failure learned from', extra={
         'run_id': run_id, 'failure': learned.key, 'coach': learned.coach, 'version': learned.proposed_version,
         'lesson': learned.lesson, 'skipped': learned.skipped,
@@ -1827,6 +1831,42 @@ def _learn_from(run_id: str, failure: str, *, at_a_person: bool = False) -> dict
     return {'run_id': run_id, 'failure': learned.key, 'proposed_version': learned.proposed_version,
             'coach': learned.coach, 'memory_id': learned.memory_id, 'lesson': learned.lesson,
             'skipped': learned.skipped, 'announcement': said}
+
+
+def _reports_at_end(run_id: str) -> None:
+    """At an ended run's retrospective (8.00.00): its commit, pull request and goal reports asked of the report
+    builder (``reports/requests.py``), from the run's tasks and its recorded pull request. Best effort: logged, never
+    raised."""
+    from engineering.reports.requests import end_of_run_requests
+    from engineering.run_links import run_pull_request
+    from shared.aws import get_dynamodb_client
+    try:
+        run = _runs().get(run_id)
+        repository = run.repo if run is not None else ''
+        linked = (run_pull_request(get_dynamodb_client(), os.environ['ENGINEERING_TABLE'], current_ws(), run_id,
+                                   repository) if repository else None)
+        requests = end_of_run_requests(run_id, _board_store().tasks(current_ws(), run_id),
+                                       linked.number if linked is not None else None)
+    except Exception:
+        logger.exception('engineering reports: the run\'s reports could not be planned', extra={'run_id': run_id})
+        return
+    _ask_reports(requests, run_id)
+
+
+def _ask_reports(requests: Sequence[Mapping[str, Any]], run_id: str) -> None:
+    """Each report request handed to voc-engineering-reports, asynchronously (``ENGINEERING_REPORTS_FUNCTION``;
+    none named: a local run, the tests). Best effort: logged, never raised; a failed build is kept in the DLQ."""
+    function = os.environ.get('ENGINEERING_REPORTS_FUNCTION', '')
+    if not function:
+        return
+    from shared.aws import invoke_lambda_async
+    for request in requests:
+        try:
+            invoke_lambda_async(function, dict(request))
+        except Exception:
+            logger.exception('engineering reports: a report was not asked for',
+                             extra={'run_id': run_id, 'level': request.get('level')})
+    logger.info('engineering reports asked for', extra={'run_id': run_id, 'reports': len(requests)})
 
 
 def _say_proposal(run_id: str, announcement: Mapping[str, Any] | None) -> dict[str, Any]:

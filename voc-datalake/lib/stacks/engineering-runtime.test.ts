@@ -717,13 +717,19 @@ describe('with -c engineeringAgents=true', { timeout: SYNTH_TIMEOUT_MS }, () => 
       })).toBe(1);
     });
 
-    it('hands the retrospective on to the runtime function itself, by name, and invokes nothing but the cache writer', () => {
+    it('hands the retrospective on to the runtime function itself, by name, and invokes nothing but the cache writer '
+      + 'and the report builder', () => {
       const invoke = statement('LearningHandsOnToItself');
       expect(invoke).toMatchObject({ Effect: 'Allow', Action: 'lambda:InvokeFunction' });
       expect(JSON.stringify(invoke?.Resource)).toMatch(/:function:voc-engineering-runtime"\]\]\}$/);
+      // (8.00.00) the report builder, by name: a run's reports at its end and after each lesson (reports/requests.py)
+      const reports = statement('AskTheReportBuilder');
+      expect(reports).toMatchObject({ Effect: 'Allow', Action: 'lambda:InvokeFunction' });
+      expect(JSON.stringify(reports?.Resource)).toMatch(/:function:voc-engineering-reports"\]\]\}$/);
+      expect(supervisorEnv(on.template).ENGINEERING_REPORTS_FUNCTION).toBe('voc-engineering-reports');
       // (the others: the checkout cache's writer, engineering-cache.test.ts; the broker, only through its function URL,
       // for the reactions read, engineering-reactions.test.ts)
-      expect(policyText(on.template, 'EngineeringSupervisorRole').match(/lambda:InvokeFunction"/g)).toHaveLength(3);
+      expect(policyText(on.template, 'EngineeringSupervisorRole').match(/lambda:InvokeFunction"/g)).toHaveLength(4);
     });
 
     it('lets the runtime call the allowlisted Claude models (the coach), and the delivery none', () => {

@@ -32,9 +32,10 @@
  *   failure queues (dlq-alarms.ts): its alarm exists only once an administrator turns alerting on, so no fixed cost.
  *
  * - The report builder (`engineering/reports/handler.py`): `{run_id, level, subject[, head]}` in, a new version of
- *   that commit, PR or goal report written to the workspace bucket (`ws/<ws>/reports/…`, create-only). Its callers
- *   (the run coordinator, the supervisor, the write broker before it opens a PR) are not wired yet, so nothing
- *   invokes it and no role holds an invoke on it; an asynchronous invocation that fails is kept in the DLQ.
+ *   that commit, PR or goal report written to the workspace bucket (`ws/<ws>/reports/…`, create-only). Since 8.00.00
+ *   the runtime's supervisor role asks for them (its `AskTheReportBuilder` invoke, engineering-runtime.ts): at an ended
+ *   run's retrospective its commit reports, its pull request's and its goal report, and the goal report again after
+ *   each lesson (lambda/engineering/reports/requests.py); an asynchronous invocation that fails is kept in the DLQ.
  *
  * Grants, exactly what the code calls: the router and the board GetItem, PutItem and UpdateItem on the voc-engineering
  * table (the transactions are Put and Update items, the board's history rows included; no delete), and the board Query
@@ -69,7 +70,7 @@ import { ENGINEERING_DLQ_BASE_NAME } from './dlq-alarms';
 import { runtimeLanguages } from './engineering-agentcore';
 import { grantFreezeRefusalReads, grantWorkspaceStatusRead } from '../utils/workspace-resolution-grants';
 
-/** The report builder's base name: its future callers (the broker, the supervisor) address it by this name. */
+/** The report builder's base name: the runtime's supervisor addresses it by this name (engineering-runtime.ts). */
 export const ENGINEERING_REPORTS_FUNCTION_BASE_NAME = 'voc-engineering-reports';
 
 /** The delivery function's base name (the runtime's): the router pushes every message to it. */
@@ -220,8 +221,9 @@ export class EngineeringBus extends Construct {
   }
 
   /**
-   * The report builder. Reads a run's rows and the workspace objects its tasks recorded, writes each report version
-   * once; puts no event and holds no invoke.
+   * The report builder. Reads a run's rows (its scorecards' rows too, for a goal report's "what improved": the table
+   * is read table-wide) and the workspace objects its tasks recorded, writes each report version once; puts no event
+   * and holds no invoke. The runtime's supervisor invokes it, by name.
    */
   private createReports(props: EngineeringBusProps): void {
     const role = workerRole(this, 'ReportsRole');

@@ -9,7 +9,8 @@ The three levels share one shape and differ in what they cover:
 - ``goal`` (subject: the run id): the whole run.
 
 The goal and PR reports name the issue the run was started from and its pull request (7.09.00), as the run's record
-keeps them (``engineering/run_links.py``).
+keeps them (``engineering/run_links.py``); the goal report says what the agents learned and what improved since the
+last run (8.00.00, ``reports/learning.py``).
 
 A report reads only the keys the board recorded on the run's tasks (never a listing of the workspace), names the
 agents and skill versions that made it, and carries the run's metering (events, session-seconds, tokens, the cost the
@@ -63,6 +64,10 @@ class Inputs:
     #: read (a denial, or an object never written) or is off the schema: a PR report is refused then (handler.py), so
     #: its description never drops it nor shows an older one in its place. A later attempt's good record wins over it.
     unread_gate: bool = False
+    #: (8.00.00) A goal report's learning sections (reports/learning.py): the run's learning loop outcomes, and each
+    #: skill version's scorecard against the role's newest earlier run; empty for the other levels.
+    learned: tuple[Mapping[str, Any], ...] = ()
+    improved: tuple[Mapping[str, Any], ...] = ()
 
 
 def _gate_key(task: Task, key: AgentKey, head: str) -> bool:
@@ -173,6 +178,10 @@ def build_report(level: str, subject: str, inputs: Inputs, *, version: int, buil
         # The run's flow as it ran: each step's status (not yet run ones included) and where it stands; None without.
         'flow': facts.flow_plan,
     }
+    if level == 'goal':
+        # (8.00.00) what the agents learned, and what improved since the last run (reports/learning.py)
+        report['learned'] = [dict(item) for item in inputs.learned]
+        report['improved'] = [dict(item) for item in inputs.improved]
     if level != 'commit':
         report['tasks']['tree'] = [{
             'task_id': t.task_id, 'parent_task': t.parent_task or None, 'role': t.role, 'title': t.title,

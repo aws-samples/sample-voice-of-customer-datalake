@@ -777,8 +777,14 @@ built: a hand trigger and a web view.
 (`voc-report/1`) from what the run recorded (its META, each agent's metering, the board's tasks, the flow's steps and
 the workspace objects their result keys name), each version new and create-only; administrators read them through
 REST and in the run monitor's Reports panel. A PR report is refused without a readable gate record from the final go
-at the PR's head. Not built yet: anything that invokes the builder (no role holds an invoke on it), and "what the
-agents learned" and "what improved since the last run".
+at the PR's head. Since 8.00.00 the runtime asks for them (`reports/requests.py`, an asynchronous invoke by name, its
+role's `AskTheReportBuilder`): at an ended run's retrospective, once its scorecards are written, a commit report for each
+commit its agents recorded findings under (at most 20), the pull request's report (its head the commit of the last
+final go's gate record) and the goal report; and the goal report again, a new version, after each failure the learning
+loop learned from. The goal report says **what the agents learned** (the run's `LEARNED#` rows: the version the coach
+proposed or why not, the lesson drafted; both wait for an administrator) and **what improved since the last run** (each
+skill version's scorecard row against the role's newest earlier run: the same version's, else the previous version's;
+`reports/learning.py`). The pull request's description stays the pr-author's.
 
 ## Getting better: skills, the coach, the learning loop, memory
 

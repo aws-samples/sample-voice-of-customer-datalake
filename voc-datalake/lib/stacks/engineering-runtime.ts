@@ -63,6 +63,7 @@ import { benchmarkCaseIds } from './engineering-benchmark-cases';
 import { grantClaudeModels } from '../utils/claude-model-grant';
 import { booleanContextFlag } from '../utils/context-flag';
 import { type ConnectionParameters, engineeringAgentsEnabled } from './engineering-broker';
+import { ENGINEERING_REPORTS_FUNCTION_BASE_NAME } from './engineering-bus';
 import { eventSource, publishAgentRole, tagAgentRole } from './engineering-bus-source';
 import { createEngineeringCache } from './engineering-cache';
 import { grantCrossRunLearn } from './engineering-cross-run';
@@ -212,8 +213,12 @@ class EngineeringRuntime extends Construct {
       uniqueName: props.uniqueName, runtimeRole: supervisorRole, runtimeFunctionName: props.uniqueName(RUNTIME_FUNCTION),
       broker: props.peers.broker, admitRuntime: props.peers.admitRuntime, engineeringTable: props.engineeringTable,
     });
+    // (8.00.00) The report builder, asked at a run's end and after each lesson (lambda/engineering/reports/requests.py)
+    const reports = props.uniqueName(ENGINEERING_REPORTS_FUNCTION_BASE_NAME);
+    grantInvokeByName(cdk.Stack.of(this), supervisorRole, [reports], 'AskTheReportBuilder');
     const fn = this.createSupervisor(props, supervisorRole, agentRoles, ruleName,
-      { ...environment, ENGINEERING_CACHE_FUNCTION: cacheWriter.functionName, ...reactions });
+      { ...environment, ENGINEERING_CACHE_FUNCTION: cacheWriter.functionName, ...reactions,
+        ENGINEERING_REPORTS_FUNCTION: reports });
     createEngineeringStart(this, { ...props, ...props.peers, ruleName, environment, runtime: fn });
     this.createRule(props.peers.deadLetterQueue, fn, ruleName);
     // The scheduled cross-run Learn pass (7.53.00): its weekly schedule, DISABLED unless asked for, and its grants.

@@ -1,22 +1,26 @@
 """The report builder Lambda: ``{run_id, level, subject[, head]}`` in, a new version of that report published.
 
-Invoked by the trusted parts of a run: asynchronously by the run coordinator's closing task and the supervisor (the
-goal report) and at the run's end (each commit report); synchronously by the write broker before it opens a pull
-request (``level: pr``, the PR's number and its ``head`` commit), which takes the PR report's Markdown
-(``markdown_key`` in the answer) as the description. It reads the run's record only: its table rows and the workspace
-keys its tasks recorded. A refused request is logged, since an asynchronous caller never reads the answer.
+Invoked asynchronously by voc-engineering-runtime (8.00.00, ``reports/requests.py``): at an ended run's retrospective
+each commit report, the pull request's (``level: pr``, the PR's number and the ``head`` commit its last final go
+recorded a gate record for) and the goal report, and the goal report again after each failure its learning loop
+learned from. The pull request's description stays the pr-author's (the broker checks and sends it); the PR report's
+Markdown (``markdown_key`` in the answer) is the run page's. It reads the run's record only: its table rows (its
+scorecards' rows for a goal report: ``reports/learning.py``) and the workspace keys its tasks recorded. A refused
+request is logged, since an asynchronous caller never reads the answer.
 """
 from __future__ import annotations
 
 import os
 import re
 from collections.abc import Mapping
+from dataclasses import replace
 from typing import Any
 
 from engineering.connectors.identity import current_ws
 from engineering.flow.ledger import read_gate_record
 from engineering.reports.build import build_report, gather
 from engineering.reports.facts import FactsReader
+from engineering.reports.learning import improved, learned
 from engineering.reports.render import render_markdown
 from engineering.run_stores import RunStores
 from engineering.workspace.layout import ID, SHA
@@ -50,6 +54,10 @@ class Reports(RunStores):
             return {'status': 'refused', 'reason': 'no such run'}
         inputs = gather(facts, self.board_store.tasks(current_ws(), run_id), self.workspace.read_text, head=head,
                         history=self.board_store.history(current_ws(), run_id))
+        if level == 'goal':   # (8.00.00: what the agents learned, what improved since the last run)
+            inputs = replace(inputs, learned=tuple(learned(self.client, self.table, current_ws(), run_id)),
+                             improved=tuple(improved(self.client, self.table, current_ws(), run_id, facts.connection,
+                                                     ((a.role, a.skill_version) for a in facts.agents))))
         if level == 'pr' and inputs.unread_gate:
             # Its Markdown is the pull request's description: never one that drops the gate record vouching for it.
             logger.error('reports: the gate record the run recorded last could not be read', extra={'run_id': run_id})

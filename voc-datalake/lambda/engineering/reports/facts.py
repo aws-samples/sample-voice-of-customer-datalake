@@ -59,6 +59,9 @@ class RunFacts:
     #: The issue the run was started from and its pull request (``run_links.py`` views), None for none.
     issue: dict[str, Any] | None = None
     pull_request: dict[str, Any] | None = None
+    #: The connection the run was for (META's ``connection``; '' for a run that launched no agent): its scorecards'
+    #: partitions name it (reports/learning.py).
+    connection: str = ''
 
 
 def flow_plan(client: Any, table: str, ws: str, run_id: str, meta: Mapping[str, Any],
@@ -106,4 +109,5 @@ class FactsReader:
                         status=_s(meta, 'status'), started_at=_s(meta, 'started_at'), ended_at=_s(meta, 'ended_at'),
                         agents=agents, events=events, budget=budget_view(meta),
                         flow_plan=flow_plan(self.client, self.table, ws, run_id, meta, read=self.read_gate),
-                        issue=links['issue'], pull_request=links['pull_request'])
+                        issue=links['issue'], pull_request=links['pull_request'],
+                        connection=_s(meta, 'connection'))

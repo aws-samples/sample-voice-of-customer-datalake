@@ -94,6 +94,41 @@ def _link_lines(run: Mapping[str, Any]) -> list[str]:
     return lines
 
 
+def _learned_lines(report: Mapping[str, Any]) -> list[str]:
+    """(8.00.00) A goal report's: each failure the learning loop took to the coach and what came of it."""
+    if 'learned' not in report:
+        return []
+    lines = ['', '### What the agents learned', '']
+    if not report['learned']:
+        return [*lines, 'Nothing yet: the run\'s learning loop has taken no failure to the coach.']
+    lines += ['| Failure | Coach | Lesson |', '|---|---|---|']
+    lines += [f'| {cell(item["failure"], 120)} | '
+              f'{cell(f"proposed v{item["proposed_version"]}" if item["proposed_version"] else item["coach"], 200)} | '
+              f'{cell(item["lesson"], 120) or "-"} |' for item in report['learned']]
+    return [*lines, '', 'A proposed version and a drafted lesson wait for an administrator.']
+
+
+def _figure(line: Mapping[str, Any] | None) -> str:
+    if line is None:
+        return '-'
+    rate = '-' if line['pass_rate'] is None else f'{line["pass_rate"]:.0%}'
+    return (f'{cell(line["version"], 40)}: {rate} passed, {line["attempts"]} attempts, '
+            f'{line["needs_human"]} at a person, ${cell(line["cost_usd"], 20)}')
+
+
+def _improved_lines(report: Mapping[str, Any]) -> list[str]:
+    """(8.00.00) A goal report's: each skill version against the role's newest earlier run."""
+    if 'improved' not in report:
+        return []
+    lines = ['', '### What improved since the last run', '']
+    if not report['improved']:
+        return [*lines, 'No skill version ran in this run.']
+    lines += ['| Role | This run | The last run | Note |', '|---|---|---|---|']
+    lines += [f'| {cell(item["role"], 40)} | {_figure(item["now"])} | {_figure(item["before"])} | '
+              f'{cell(item["note"], 80) or "-"} |' for item in report['improved']]
+    return lines
+
+
 def render_markdown(report: Mapping[str, Any], gate: GateRecord | None = None) -> str:
     run = report['run']
     states = ', '.join(f'{state} {count}' for state, count in sorted(report['tasks']['by_state'].items())) or 'none'
@@ -104,6 +139,7 @@ def render_markdown(report: Mapping[str, Any], gate: GateRecord | None = None) -
         f'- Flow: {cell(run["flow"], 80) or "-"}; run {cell(report["run_id"], 40)} ({cell(run["status"], 40) or "-"})',
         f'- Tasks: {states}', '',
         *_cost_lines(report), *_agent_lines(report), *_flow_lines(report), *_finding_lines(report),
+        *_learned_lines(report), *_improved_lines(report),
     ]
     text = '\n'.join(lines) + '\n'
     return text + '\n' + gate.render_markdown() if report['level'] == 'pr' and gate is not None else text

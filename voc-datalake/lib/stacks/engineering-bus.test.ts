@@ -604,13 +604,24 @@ describe('the engineering bus', () => {
     expect(JSON.stringify(env.ENGINEERING_WORKSPACE_BUCKET)).toMatch(WORKSPACE_IMPORT);
   });
 
-  it('lets nothing invoke the report builder yet and keeps its failed async builds in the DLQ', () => {
+  it('lets the runtime\'s supervisor alone invoke the report builder, by name, and keeps its failed builds in the DLQ', () => {
     const on = template('on');
     const reports = functionId(on, ENGINEERING_REPORTS_FUNCTION_BASE_NAME);
-    // Its callers (the run coordinator, the supervisor, the broker) come later.
+    // (8.00.00) Its caller is the runtime's supervisor role (an identity grant: no resource-based permission).
     const permissions = Object.values(on.findResources('AWS::Lambda::Permission'))
       .filter((permission) => JSON.stringify(permission.Properties).includes(`"${reports}"`));
     expect(permissions).toStrictEqual([]);
+    const asking = [...Object.values(on.findResources('AWS::IAM::Policy')),
+      ...Object.values(on.findResources('AWS::IAM::ManagedPolicy'))]
+      .map((policy) => JSON.stringify(policy.Properties)).filter((text) => text.includes('"AskTheReportBuilder"'));
+    expect(asking).toHaveLength(1);
+    const [text = ''] = asking;
+    expect([/EngineeringSupervisorRole/.test(text), text.includes('"lambda:InvokeFunction"'),
+      text.includes(':function:voc-engineering-reports-')]).toStrictEqual([true, true, true]);
+    const supervisor = Object.values(on.findResources('AWS::Lambda::Function'))
+      .find((fn) => JSON.stringify(fn.Properties?.FunctionName ?? '').includes('"voc-engineering-runtime-"'));
+    expect(JSON.stringify(supervisor?.Properties?.Environment?.Variables?.ENGINEERING_REPORTS_FUNCTION))
+      .toMatch(/voc-engineering-reports-/);
     const configs = Object.values(on.findResources('AWS::Lambda::EventInvokeConfig'))
       .filter((config) => JSON.stringify(config.Properties?.FunctionName).includes(`"${reports}"`));
     expect(configs.map((config) => config.Properties)).toMatchObject([{
