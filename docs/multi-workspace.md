@@ -862,7 +862,7 @@ credentials.
 | 3h, "3h, the switch" | Projects per workspace, ending in S12a or the migration (S12b) | see S rows |
 | 3h-S0, S0-history | The upgrade check, now the migration's precondition; keeping a replaced switch row | built; open |
 | 3h-S1, S1b | Required `workspace` keyword in the gate and project stores | built |
-| 3h-S1c (S1c-a, S1c-b, S1c-c) | Other phases' stores in `GUARDED`: participants, Library; memory, agents, company context, onboarding's `objectives_set`; Radar, `category_gate.py` | built; S1c-c access part open |
+| 3h-S1c (S1c-a, S1c-b, S1c-c) | Other phases' stores in `GUARDED`: participants, Library; memory, agents, company context, onboarding's `objectives_set`; Radar, `category_gate.py`; S1c-c's access part: a workspace's own category access (7.456.00) | built |
 | 3h-S2, 3h-S11 | Access gate on workspace membership; web app picker, first workspace, `workspaces_required` | built |
 | 3h-S3a, S3b, S3c | Core project routes; product docs; decisions, grounding, prioritization, voice, Validate, persona library and copy | built |
 | 3h-S4, S5 | Deletes in a workspace; reviewer routes and board trigger check the workspace's status | built |

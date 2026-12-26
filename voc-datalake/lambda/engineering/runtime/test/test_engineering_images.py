@@ -1,6 +1,5 @@
 """The toolchain images: one per language the egress allowlist knows, each on the shared base and entry point."""
 import ast
-import json
 import re
 import sys
 import tomllib
@@ -26,8 +25,8 @@ SHIPPED_RUNTIME = ('__init__.py', 'interface.py', 'tokens.py', 'checkout.py', 'c
 CONNECTORS = RUNTIME.parent / 'connectors'
 SHIPPED_CONNECTORS = ('__init__.py', 'identity.py')
 #: The deterministic gate the gate runner's run_gate runs in the session (7.50.00): its standard-library-only modules,
-#: and item A's orchestration loader once it lands (bundle.py, the standard library only: never its compiler,
-#: validator or runner, which read YAML and JSON Schemas).
+#: and the orchestration loader (bundle.py, the standard library only: never its compiler, validator or runner, which
+#: read YAML and JSON Schemas).
 QUALITY_GATE = RUNTIME.parent / 'quality_gate'
 SHIPPED_GATE = ('__init__.py', 'packs.py', 'checks.py', 'runner.py', 'text.py')
 ORCHESTRATION = RUNTIME.parent / 'orchestration'
@@ -317,13 +316,13 @@ def test_the_base_keeps_the_agents_home_from_repository_code():
 
 
 # ── the deterministic gate and the pinned toolchains (7.50.00) ─────────────────────────────────────────────────────
-#: Item A's paths every image copies before they land in this tree (the orchestration loader, the gate packs' new
-#: home): each is held to the images as soon as it exists (``test_item_as_paths_are_copied_once_they_land``).
-LANDING_WITH_ITEM_A: dict[str, str] = {
-    'lambda/engineering/orchestration/__init__.py': 'item A lands the orchestration package',
-    'lambda/engineering/orchestration/bundle.py': 'item A lands the orchestration loader',
-    'templates/orchestration/gates/': 'item A moves the gate packs to templates/orchestration/gates',
-}
+#: The orchestration loader and the gate packs' home every image copies (7.50.00): each must be in the tree and in
+#: every image's COPY lines (``test_the_orchestration_paths_are_in_the_tree_and_every_image``).
+ORCHESTRATION_PATHS: tuple[str, ...] = (
+    'lambda/engineering/orchestration/__init__.py',
+    'lambda/engineering/orchestration/bundle.py',
+    'templates/orchestration/gates/',
+)
 #: The gate packs each image's toolchains are pinned to: a repository's TypeScript half (python-ts, rust-ts) runs on
 #: the typescript pack's Node, which the Python pack names itself and the Rust image adds.
 IMAGE_PACKS: dict[str, tuple[str, ...]] = {
@@ -359,13 +358,10 @@ def _in_context(source: str) -> bool:
 
 
 def _pack_images() -> dict[str, dict[str, str]]:
-    """Each gate pack's ``[image]`` (toolchain to version): its manifest under templates/orchestration/gates once item A
-    moves the packs there, else the committed bundle's gates (the same manifests, compiled)."""
+    """Each gate pack's ``[image]`` (toolchain to version), from its manifest under templates/orchestration/gates."""
     manifests = sorted((DATALAKE / 'templates' / 'orchestration' / 'gates').glob('*/manifest.toml'))
-    if manifests:
-        return {path.parent.name: dict(tomllib.loads(path.read_text()).get('image', {})) for path in manifests}
-    bundle = json.loads((DATALAKE / 'templates' / 'orchestration' / 'bundle.json').read_text())
-    return {pack['id']: dict(pack['image']) for pack in bundle['gates']['packs']}
+    assert manifests, 'no gate pack manifest under templates/orchestration/gates'
+    return {path.parent.name: dict(tomllib.loads(path.read_text()).get('image', {})) for path in manifests}
 
 
 def _pins(language: str) -> dict[str, str]:
@@ -401,13 +397,12 @@ def test_each_image_ships_the_deterministic_gate_its_packs_and_the_bundle(langua
 @pytest.mark.parametrize('language', sorted(REGISTRY_HOSTS))
 def test_every_path_an_image_copies_is_in_the_build_context(language):
     missing = [source for source in _copy_sources(_dockerfile(language)) if not _in_context(source)]
-    assert [source for source in missing if source not in LANDING_WITH_ITEM_A] == []
+    assert missing == []
 
 
-@pytest.mark.parametrize('path', sorted(LANDING_WITH_ITEM_A))
-def test_item_as_paths_are_copied_once_they_land(path):
-    if not _in_context(path):
-        pytest.skip(f'{LANDING_WITH_ITEM_A[path]}: not in this tree yet, so no image build succeeds before it does')
+@pytest.mark.parametrize('path', ORCHESTRATION_PATHS)
+def test_the_orchestration_paths_are_in_the_tree_and_every_image(path):
+    assert _in_context(path), path
     for language in sorted(REGISTRY_HOSTS):
         assert path in _copy_sources(_dockerfile(language)), language
 
