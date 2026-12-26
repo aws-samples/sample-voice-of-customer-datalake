@@ -13,13 +13,18 @@ import type { RunIssueLink, RunPullRequestLink, RunUpstreamPullRequest } from '.
 export const RUN_LINK_HOSTS: Readonly<Record<RunIssueLink['host'], string>> = { github: 'github.com', gitlab: 'gitlab.com' }
 
 /**
- * The address to link `link` to: its recorded URL when it is https on its host's own domain, with no port or
- * credentials, and under the run's repository `repo`; null otherwise (shown, not linked).
+ * The address to link `link` to: its recorded URL when it is https on its host's own domain (a GitLab link's
+ * self-managed `instance`, 8.00.00, when its record or the run names one), with no port or credentials, and under the
+ * run's repository `repo`; null otherwise (shown, not linked).
  */
-export function runLinkHref(link: Pick<RunIssueLink | RunPullRequestLink, 'host' | 'url'>, repo: string): string | null {
+export function runLinkHref(
+  link: Pick<RunIssueLink | RunPullRequestLink, 'host' | 'url'> & { readonly instance?: string | null }, repo: string,
+): string | null {
   if (!isHttpsUrl(link.url) || repo === '') return null
   const url = new URL(link.url)
-  if (url.hostname !== RUN_LINK_HOSTS[link.host] || url.port !== '' || url.username !== '' || url.password !== '') return null
+  const instance = link.instance ?? ''
+  const domain = link.host === 'gitlab' && instance !== '' ? instance : RUN_LINK_HOSTS[link.host]
+  if (url.hostname !== domain || url.port !== '' || url.username !== '' || url.password !== '') return null
   return url.pathname.toLowerCase().startsWith(`/${repo.toLowerCase()}/`) ? url.href : null
 }
 

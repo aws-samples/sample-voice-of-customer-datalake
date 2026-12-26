@@ -1146,24 +1146,29 @@
     },
     "gitlab": {
       "keepHint": "Zapisany token nigdy nie jest pokazywany. Zostaw pole tokenu puste, aby go zachować; nowy host lub projekt wymaga ponownie tokenu.",
+      "onInstance": "na {{host}}",
       "fields": {
         "project": "Ścieżka projektu",
-        "token": "Token dostępu do projektu"
+        "token": "Token dostępu do projektu",
+        "instance": "Instancja GitLab"
       },
       "hints": {
         "project": "Ścieżka projektu taka jak w jego adresie: grupa/projekt lub grupa/podgrupa/projekt.",
-        "token": "Token dostępu do projektu (glpat-…), pokazywany raz przy tworzeniu. Jest sprawdzany w GitLab, wysyłany raz i nigdy więcej nie jest pokazywany."
+        "token": "Token dostępu do projektu (glpat-…), pokazywany raz przy tworzeniu. Jest sprawdzany w GitLab, wysyłany raz i nigdy więcej nie jest pokazywany.",
+        "instance": "Zostaw puste dla gitlab.com. Dla samodzielnie zarządzanego GitLaba podaj jego adres w internecie: https://gitlab.example.com (https na porcie 443, bez ścieżki). Sprawdzamy, czy rozwiązuje się wyłącznie na adresy publiczne; po zapisaniu połączenia nie można go zmienić.",
+        "instanceFixed": "Instancja GitLab jest ustalana przy tworzeniu połączenia i nigdy się nie zmienia: aby ją zmienić, usuń połączenie i połącz projekt ponownie."
       },
       "invalid": {
         "repository": "Wpisz ścieżkę projektu taką jak w jego adresie: grupa/projekt lub grupa/podgrupa/projekt.",
         "tokenEmpty": "Wklej token dostępu do projektu: nowe połączenie potrzebuje swoich poświadczeń.",
         "tokenNeeded": "Wklej token dostępu do projektu ponownie: nowy host lub projekt jest z nim zapisywany.",
-        "token": "Wklej cały token dostępu do projektu: zaczyna się od glpat-."
+        "token": "Wklej cały token dostępu do projektu: zaczyna się od glpat-.",
+        "gitlabHost": "Wpisz publiczny adres instancji, np. https://gitlab.example.com: https na porcie 443, bez ścieżki, bez adresu IP i nazwy prywatnej."
       },
       "guidance": {
         "title": "Czego potrzebuje token GitLab",
         "token": "Utwórz token dostępu do projektu tylko w tym projekcie (w ustawieniach projektu, w sekcji Tokeny dostępu): rola Developer, zakresy api, read_repository i write_repository. Nigdy Maintainer ani Owner i nigdy token grupy ani osobisty.",
-        "expiry": "Tokeny GitLab wygasają najpóźniej rok po utworzeniu. Utwórz kolejny token, zanim ten wygaśnie, i zapisz go w połączeniu: strona ostrzega 30 dni wcześniej.",
+        "expiry": "Tokeny GitLab wygasają najpóźniej rok po utworzeniu. Utwórz kolejny token, zanim ten wygaśnie, i zapisz go w połączeniu: strona ostrzega 14 dni wcześniej.",
         "branch": "Chroń gałąź domyślną (bez force push, push i merge tylko dla Maintainerów), wymagaj powodzenia potoków przed scaleniem i zostaw gałęzie voc-agent/* niechronione."
       },
       "ci": {

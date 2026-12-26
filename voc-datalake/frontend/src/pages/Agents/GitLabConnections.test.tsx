@@ -2,7 +2,7 @@
  * @fileoverview Agents → Connections for GitLab: the dialog's host choice (GitHub's App fields or GitLab's project path
  * and token; More ways to connect → GitLab opens it on GitLab), the GitLab token's guidance (role, scopes, expiry), the
  * request a GitLab save sends (the token never kept nor shown back), an edit through the row's "⋯" that keeps the stored
- * token, the token's expiry on the row (its day, a warning within 30 days, a danger once past: Replace token is then the
+ * token, the token's expiry on the row (its day, a warning within 14 days, a danger once past: Replace token is then the
  * row's action), the host and the token's kind in the row's details, no issues column for GitLab, and the CI
  * attestation's points in GitLab's words. GitHub's own flows are EngineeringConnections.test.tsx's.
  */
@@ -154,10 +154,10 @@ describe('a GitLab token\'s expiry on the row', () => {
     expect(screen.getByRole('dialog', { name: 'Connection details' })).toHaveTextContent('GitLab · GitLab project access token')
   })
 
-  it('warns within 30 days, Replace token its action (the Edit dialog)', async () => {
+  it('warns within 14 days, Replace token its action (the Edit dialog)', async () => {
     const found = await row(dayAhead(10))
     expect(found.getByText('Token expires soon')).toHaveClass('badge-warn')
-    expect(found.getByText(/within 30 days: make a new token/)).toBeInTheDocument()
+    expect(found.getByText(/within 14 days: make a new token/)).toBeInTheDocument()
     await userEvent.click(found.getByRole('button', { name: `Replace token ${REPOSITORY}` }))
     expect(screen.getByRole('dialog', { name: `Edit the connection to ${REPOSITORY}` })).toBeInTheDocument()
   })

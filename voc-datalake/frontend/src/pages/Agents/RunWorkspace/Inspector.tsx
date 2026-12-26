@@ -71,7 +71,7 @@ function AgentTab({ tab, runId, overview, agent, live, readAt, onOpen }: Readonl
     case 'gate': return <GateTab runId={runId} agent={name} live={live} gateAgents={gateAgentsOf(overview)} onOpen={onOpen} />
     case 'cost': return <CostTab agent={agent} agents={overview.agents} readAt={readAt} />
     case 'memory': return <MemoryTab runId={runId} agent={name} live={live} />
-    default: return <ChangesTab key={name} runId={runId} agent={name} repo={overview.run.repo} />
+    default: return <ChangesTab key={name} runId={runId} agent={name} repo={overview.run.repo} instance={overview.run.gitlab_host} />
   }
 }
 

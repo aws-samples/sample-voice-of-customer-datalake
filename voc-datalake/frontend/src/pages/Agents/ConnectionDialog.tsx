@@ -1,6 +1,8 @@
 /**
  * @fileoverview Add or edit a repository connection (`PUT /agents/engineering/connections/<id>`, administrators): its
- * id (chosen when it is added, fixed afterwards), its host (GitHub or GitLab), the repository (a GitLab project's
+ * id (chosen when it is added, fixed afterwards), its host (GitHub or GitLab), (8.00.00) a GitLab connection's
+ * instance (gitlab.com when left empty, or a self-managed GitLab's public address: named when it is added, read only
+ * afterwards), the repository (a GitLab project's
  * path), its default branch, and the credential: the GitHub App's (its ids and its private key) or a GitLab project
  * access token, with what each needs. The stored credential is never read back: editing shows only whether one is
  * set and the App's ids, and an empty key or token keeps it (a new host, repository or App needs it again). Each
@@ -21,17 +23,19 @@
 import { useRef, useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { engineeringConnectionsApi } from '../../api/engineeringConnectionsApi'
+import { connectionInstance, engineeringConnectionsApi } from '../../api/engineeringConnectionsApi'
 import { ConnectionTextField, CredentialGuidance, HostChoice, OneLineNoteField } from './ConnectionFields'
 import { ConnectionFormModal } from './ConnectionModals'
 import { keepSaved } from './savedConnection'
-import { EMPTY_CONNECTION_FORM, MAX_BRANCH, connectionIssues, connectionRequest } from './connectionRules'
+import {
+  EMPTY_CONNECTION_FORM, MAX_BRANCH, connectionIssues, connectionRequest, instanceEditable,
+} from './connectionRules'
 import type { ConnectionHost, EngineeringConnection, SavedConnection } from '../../api/engineeringConnectionsApi'
 import type { ConnectionField, ConnectionForm, ConnectionIssue, ConnectionIssues } from './connectionRules'
 
 /** The fields in the order they are shown (the first wrong one is focused). */
 const FIELD_ORDER: readonly ConnectionField[] = [
-  'connectionId', 'repository', 'defaultBranch', 'appId', 'installationId', 'privateKey', 'token',
+  'connectionId', 'gitlabHost', 'repository', 'defaultBranch', 'appId', 'installationId', 'privateKey', 'token',
 ]
 
 /** Each issue's message (`connections.invalid`, and GitLab's own under `connections.gitlab.invalid`). */
@@ -42,7 +46,7 @@ const ISSUE_TEXT: Readonly<Record<ConnectionIssue, string>> = {
   privateKeyNeeded: 'connections.invalid.privateKeyNeeded', privateKey: 'connections.invalid.privateKey',
   privateKeyLarge: 'connections.invalid.privateKeyLarge', repositoryGitlab: 'connections.gitlab.invalid.repository',
   tokenEmpty: 'connections.gitlab.invalid.tokenEmpty', tokenNeeded: 'connections.gitlab.invalid.tokenNeeded',
-  token: 'connections.gitlab.invalid.token',
+  token: 'connections.gitlab.invalid.token', gitlabHost: 'connections.gitlab.invalid.gitlabHost',
 }
 
 const formOf = (existing: EngineeringConnection | null, host: ConnectionHost): ConnectionForm => (existing === null
@@ -50,6 +54,8 @@ const formOf = (existing: EngineeringConnection | null, host: ConnectionHost): C
   : {
       ...EMPTY_CONNECTION_FORM, host: existing.host, connectionId: existing.connection_id, repository: existing.repository,
       defaultBranch: existing.default_branch,
+      // (8.00.00: a GitLab connection's instance, shown read only: it never changes)
+      gitlabHost: connectionInstance(existing) ?? '',
       // (not secret: an App's ids are shown back; its key never is)
       appId: existing.credential.app_id ?? '', installationId: existing.credential.installation_id ?? '',
     })
@@ -102,7 +108,7 @@ export function ConnectionDialog({ existing, presetHost = 'github', onClose, onS
   const appCreated = existing?.credential.kind === 'app_reference'
   const save = useMutation({
     mutationFn: () => engineeringConnectionsApi.save(form.connectionId.trim(), {
-      ...connectionRequest(form), ...(reason.trim() === '' ? {} : { reason: reason.trim() }),
+      ...connectionRequest(form, existing), ...(reason.trim() === '' ? {} : { reason: reason.trim() }),
     }),
     onSuccess: (saved) => {
       setForm((current) => ({ ...current, privateKey: '', token: '' }))
@@ -131,6 +137,7 @@ export function ConnectionDialog({ existing, presetHost = 'github', onClose, onS
     setForm((current) => ({ ...current, host }))
   }
   const gitlab = form.host === 'gitlab'
+  const editableInstance = instanceEditable(existing)
   const field = (name: ConnectionField, extra: { secret?: boolean; mono?: boolean; label?: string; hint?: string; readOnly?: boolean } = {}) => {
     const issue = issues[name]
     return (
@@ -160,6 +167,10 @@ export function ConnectionDialog({ existing, presetHost = 'github', onClose, onS
         <>
           <HostChoice value={form.host} onChange={chooseHost} />
           {field('connectionId', { mono: true })}
+          {gitlab && field('gitlabHost', {
+            mono: true, label: t('connections.gitlab.fields.instance'), readOnly: !editableInstance,
+            hint: t(editableInstance ? 'connections.gitlab.hints.instance' : 'connections.gitlab.hints.instanceFixed'),
+          })}
           {gitlab
             ? field('repository', { mono: true, label: t('connections.gitlab.fields.project'), hint: t('connections.gitlab.hints.project') })
             : field('repository', { mono: true })}

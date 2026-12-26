@@ -1027,24 +1027,29 @@
     },
     "gitlab": {
       "keepHint": "The stored token is never shown. Leave the token empty to keep it; a new host or project needs a token again.",
+      "onInstance": "on {{host}}",
       "fields": {
         "project": "Project path",
-        "token": "Project access token"
+        "token": "Project access token",
+        "instance": "GitLab instance"
       },
       "hints": {
         "project": "The project’s path as in its address: group/project, or group/subgroup/project.",
-        "token": "The project access token (glpat-…), shown once when it is made. It is checked with GitLab, sent once and never shown again."
+        "token": "The project access token (glpat-…), shown once when it is made. It is checked with GitLab, sent once and never shown again.",
+        "instance": "Leave empty for gitlab.com. For a self-managed GitLab, its address on the internet: https://gitlab.example.com (https on port 443, no path). It is checked to resolve to public addresses only, and is fixed once the connection is saved.",
+        "instanceFixed": "The GitLab instance is set when the connection is made and never changes: remove the connection and connect the project again to move it."
       },
       "invalid": {
         "repository": "Enter the project’s path as in its address: group/project or group/subgroup/project.",
         "tokenEmpty": "Paste the project access token: a new connection needs its credential.",
         "tokenNeeded": "Paste the project access token again: a new host or project is stored with it.",
-        "token": "Paste the whole project access token: it starts with glpat-."
+        "token": "Paste the whole project access token: it starts with glpat-.",
+        "gitlabHost": "Enter the instance’s public address, as in https://gitlab.example.com: https on port 443, no path, no IP address or private name."
       },
       "guidance": {
         "title": "What the GitLab token needs",
         "token": "Create a project access token in this project only (in the project's settings, under Access tokens): role Developer, scopes api, read_repository and write_repository. Never Maintainer or Owner, and never a group or personal token.",
-        "expiry": "GitLab tokens expire, at most a year after they are made. Make the next token before this one expires and save it on the connection: the page warns you 30 days ahead.",
+        "expiry": "GitLab tokens expire, at most a year after they are made. Make the next token before this one expires and save it on the connection: the page warns you 14 days ahead.",
         "branch": "Protect the default branch (no force push, push and merge for Maintainers only), require pipelines to succeed before a merge, and leave voc-agent/* branches unprotected."
       },
       "ci": {

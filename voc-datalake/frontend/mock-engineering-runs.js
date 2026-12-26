@@ -520,10 +520,11 @@ function settingsRoute(req, res, send, shared) {
 // token are taken and never answered: a connection says only whether its credential is set, and the App's ids or the
 // token's expiry. A save without a credential keeps the stored one (a new connection, or a new host or repository,
 // needs it); a live run on 'storefront' refuses its repository change (409). The demo's GitLab token (the mock checks
-// no host) expires 60 days after its save; 'docs-site's stored one within the warning's 30 days.
+// no host) expires 60 days after its save; 'docs-site's stored one within the rotation reminder's 14 days, on a
+// self-managed instance (8.00.00, `gitlab_host`: named once at the creation, never moved: 409).
 const CONNECTION_PATH = /^\/agents\/engineering\/connections(?:\/([^/]*)(\/ci-attestation)?)?$/;
 const CONNECTION_LIMIT = 20;
-const CONNECTION_FIELDS = ['host', 'repository', 'default_branch', 'credential'];
+const CONNECTION_FIELDS = ['host', 'repository', 'default_branch', 'credential', 'gitlab_host'];
 const CREDENTIAL_FIELDS = ['app_id', 'installation_id', 'private_key'];
 const LIVE_RUN_CONNECTIONS = new Set(['storefront']);
 /** A calendar day `days` from today (UTC), `YYYY-MM-DD`: a GitLab token's expiry. */
@@ -541,6 +542,7 @@ const connections = new Map([['storefront', {
   version: 1, repository_private: true,
 }], ['docs-site', {
   connection_id: 'docs-site', host: 'gitlab', repository: 'example-group/web/docs-site', default_branch: 'main',
+  gitlab_host: 'gitlab.example.com',
   credential: { kind: 'project_token', set: true, app_id: null, installation_id: null, expires_at: dayAhead(12), expires_in_days: 12 },
   created_at: minutesAgo(60 * 24 * 340), created_by: 'admin-demo', updated_at: minutesAgo(60 * 24 * 340), updated_by: 'admin-demo',
   version: 1, repository_private: null,
@@ -610,7 +612,31 @@ function connectionBodyIssue(id, body) {
   }
   if (body.host === 'github' && !isGitHubRepository(body.repository)) return 'repository is the GitHub repository as owner/name';
   if (!isBranch(body.default_branch)) return 'default_branch is a branch name git accepts, not an agent\'s voc-agent/ branch';
+  if (body.gitlab_host !== undefined && body.host !== 'gitlab') return 'gitlab_host is a GitLab connection\'s own';
+  if (body.gitlab_host !== undefined && instanceOf(body.gitlab_host) === null) {
+    return 'gitlab_host is the GitLab instance\'s public DNS name, as in https://gitlab.example.com (https on port 443, no path)';
+  }
   return null;
+}
+
+/** (8.00.00) A GitLab instance as the server stores it (connectors/gitlab_instance.py, the shape only: the mock
+ *  resolves nothing), or null for one off it. */
+function instanceOf(value) {
+  const found = typeof value === 'string' ? /^(?:https:\/\/)?([^/?#@:]+)(?::443)?\/?$/i.exec(value.trim()) : null;
+  const name = found === null ? '' : found[1].toLowerCase().replace(/\.$/, '');
+  const labels = name.split('.');
+  return labels.length >= 2 && labels.every((label) => /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(label))
+    && /^[a-z]/.test(labels.at(-1)) ? name : null;
+}
+
+/** A GitLab save's instance: the one it names, else the stored connection's (none: gitlab.com); null for another
+ *  instance than the stored one (409: an instance never moves), and undefined for a GitHub connection. */
+function savedInstance(before, body) {
+  if (body.host !== 'gitlab') return undefined;
+  const stored = before?.host === 'gitlab' ? (before.gitlab_host ?? 'gitlab.com') : null;
+  const named = body.gitlab_host === undefined ? null : instanceOf(body.gitlab_host);
+  if (stored !== null && named !== null && named !== stored) return null;
+  return named ?? stored ?? 'gitlab.com';
 }
 
 /** The credential a save leaves stored, or the 400 message: a save without one keeps the stored one. */
@@ -629,6 +655,10 @@ function saveConnection(id, body) {
   const before = connections.get(id);
   const credential = savedCredential(before, body);
   if (typeof credential === 'string') return [400, { message: credential }];
+  const instance = savedInstance(before, body);
+  if (instance === null) {
+    return [409, { message: 'the GitLab instance of a connection is set when it is created and never changes' }];
+  }
   if (before === undefined && connections.size >= CONNECTION_LIMIT) {
     return [409, { message: `at most ${CONNECTION_LIMIT} connections: remove one to add another` }];
   }
@@ -640,6 +670,7 @@ function saveConnection(id, body) {
   const now = new Date().toISOString();
   const connection = {
     connection_id: id, host: body.host, repository: body.repository, default_branch: body.default_branch, credential,
+    ...(instance === undefined ? {} : { gitlab_host: instance }),
     repository_private: moved || before === undefined ? null : before.repository_private,
     created_at: before?.created_at ?? now, created_by: before?.created_by ?? 'admin-demo', updated_at: now, updated_by: 'admin-demo',
     version: (before?.version ?? 0) + 1,

@@ -633,6 +633,15 @@
           "repository": "example-org/storefront",
           "default_branch": "trunk"
         }
+      },
+      {
+        "path": "/agents/engineering/connections/docs-site",
+        "body": {
+          "host": "gitlab",
+          "repository": "example-group/web/docs-site",
+          "default_branch": "main",
+          "gitlab_host": "https://gitlab.example.com"
+        }
       }
     ]
   },

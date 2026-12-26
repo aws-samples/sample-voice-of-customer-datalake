@@ -1081,24 +1081,29 @@
     },
     "gitlab": {
       "keepHint": "已保存的令牌从不显示。将令牌留空即可保留；更换托管方或项目需要重新提供令牌。",
+      "onInstance": "位于 {{host}}",
       "fields": {
         "project": "项目路径",
-        "token": "项目访问令牌"
+        "token": "项目访问令牌",
+        "instance": "GitLab 实例"
       },
       "hints": {
         "project": "项目地址中的路径：group/project 或 group/subgroup/project。",
-        "token": "项目访问令牌（glpat-…），创建时只显示一次。它会经 GitLab 校验，只发送一次，之后不再显示。"
+        "token": "项目访问令牌（glpat-…），创建时只显示一次。它会经 GitLab 校验，只发送一次，之后不再显示。",
+        "instance": "使用 gitlab.com 时留空。自管理的 GitLab 请填写其互联网地址：https://gitlab.example.com（端口 443 上的 https，不带路径）。系统会检查它只解析到公网地址，连接保存后即固定。",
+        "instanceFixed": "GitLab 实例在创建连接时确定，之后不会更改：如需更换，请移除连接并重新连接该项目。"
       },
       "invalid": {
         "repository": "请输入项目地址中的路径：group/project 或 group/subgroup/project。",
         "tokenEmpty": "请粘贴项目访问令牌：新连接需要它的凭证。",
         "tokenNeeded": "请重新粘贴项目访问令牌：新的托管方或项目会与它一起保存。",
-        "token": "请粘贴完整的项目访问令牌：它以 glpat- 开头。"
+        "token": "请粘贴完整的项目访问令牌：它以 glpat- 开头。",
+        "gitlabHost": "请输入实例的公网地址，例如 https://gitlab.example.com：端口 443 上的 https，不带路径，不能是 IP 地址或私有名称。"
       },
       "guidance": {
         "title": "GitLab 令牌需要什么",
         "token": "只在此项目中创建项目访问令牌（在项目设置的“访问令牌”中）：角色 Developer，范围 api、read_repository 和 write_repository。不要使用 Maintainer 或 Owner，也不要使用群组令牌或个人令牌。",
-        "expiry": "GitLab 令牌会过期，最长为创建后一年。请在此令牌过期前创建下一个令牌并保存到连接：本页面会提前 30 天提醒你。",
+        "expiry": "GitLab 令牌会过期，最长为创建后一年。请在此令牌过期前创建下一个令牌并保存到连接：本页面会提前 14 天提醒你。",
         "branch": "保护默认分支（禁止强制推送，推送和合并仅限 Maintainer），要求合并前流水线成功，并让 voc-agent/* 分支保持不受保护。"
       },
       "ci": {

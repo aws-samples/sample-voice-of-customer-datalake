@@ -28,20 +28,21 @@ const LARGE_FILES = 20
 const LARGE_LINES = 1500
 const HOST_NAMES: Readonly<Record<keyof typeof RUN_LINK_HOSTS, string>> = { github: 'GitHub', gitlab: 'GitLab' }
 
-/** A link on the run's host, as runLinks.ts checks it, with its host's name; null for none that passes. */
-function hostLink(url: string | null, repo: string): { href: string; host: string } | null {
+/** A link on the run's host, as runLinks.ts checks it, with its host's name; null for none that passes. `instance`:
+ *  the run's self-managed GitLab instance (8.00.00), where its links are; null on gitlab.com and GitHub. */
+function hostLink(url: string | null, repo: string, instance: string | null): { href: string; host: string } | null {
   if (url === null) return null
   for (const host of ['github', 'gitlab'] as const) {
-    const href = runLinkHref({ host, url }, repo)
+    const href = runLinkHref({ host, url, instance }, repo)
     if (href !== null) return { href, host: HOST_NAMES[host] }
   }
   return null
 }
 
-function HostLinks({ changes, repo }: Readonly<{ changes: AgentChanges; repo: string }>) {
+function HostLinks({ changes, repo, instance }: Readonly<{ changes: AgentChanges; repo: string; instance: string | null }>) {
   const { t } = useTranslation('agents')
-  const compare = hostLink(changes.commit_url, repo)
-  const pull = hostLink(changes.pr_url, repo)
+  const compare = hostLink(changes.commit_url, repo, instance)
+  const pull = hostLink(changes.pr_url, repo, instance)
   if (compare === null && pull === null) return null
   return (
     <p className="flex flex-wrap gap-3 text-[12px]">
@@ -141,8 +142,8 @@ function SizeNotice({ changes }: Readonly<{ changes: AgentChanges }>) {
   return <p role="status" className="text-[12px] text-warn">{t('runWorkspace.changes.large')}</p>
 }
 
-function ChangesView({ runId, agent, repo, changes, onPick }: Readonly<{
-  runId: string; agent: string; repo: string; changes: AgentChanges; onPick: (key: string) => void
+function ChangesView({ runId, agent, repo, instance, changes, onPick }: Readonly<{
+  runId: string; agent: string; repo: string; instance: string | null; changes: AgentChanges; onPick: (key: string) => void
 }>) {
   const { t } = useTranslation('agents')
   const [split, setSplit] = useState(false)
@@ -153,7 +154,7 @@ function ChangesView({ runId, agent, repo, changes, onPick }: Readonly<{
         <PatchPicker changes={changes} onPick={onPick} />
         <SplitToggle split={split} onToggle={() => setSplit(!split)} />
       </div>
-      <HostLinks changes={changes} repo={repo} />
+      <HostLinks changes={changes} repo={repo} instance={instance} />
       <SizeNotice changes={changes} />
       {patchKey === null || changes.files.length === 0
         ? <p className="text-sm text-muted">{t('runWorkspace.changes.none')}</p>
@@ -168,12 +169,15 @@ function ChangesView({ runId, agent, repo, changes, onPick }: Readonly<{
   )
 }
 
-export function ChangesTab({ runId, agent, repo }: Readonly<{ runId: string; agent: string; repo: string }>) {
+/** `instance`: the run's self-managed GitLab instance (8.00.00, the overview's `gitlab_host`); none on gitlab.com. */
+export function ChangesTab({ runId, agent, repo, instance = null }: Readonly<{
+  runId: string; agent: string; repo: string; instance?: string | null
+}>) {
   const { t } = useTranslation('agents')
   const [key, setKey] = useState('')
   const changes = useAgentChanges(runId, agent, key)
   if (changes.isLoading) return <div className="skeleton h-24" />
   if (changes.isError && apiErrorStatus(changes.error) === 404) return <p className="text-sm text-muted">{t('runWorkspace.changes.none')}</p>
   if (changes.data === undefined) return <LoadFailed onRetry={() => { void changes.refetch() }} retrying={changes.isFetching} />
-  return <ChangesView runId={runId} agent={agent} repo={repo} changes={changes.data} onPick={setKey} />
+  return <ChangesView runId={runId} agent={agent} repo={repo} instance={instance} changes={changes.data} onPick={setKey} />
 }

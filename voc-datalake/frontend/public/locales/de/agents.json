@@ -1081,24 +1081,29 @@
     },
     "gitlab": {
       "keepHint": "Das gespeicherte Token wird nie angezeigt. Lassen Sie das Token leer, um es zu behalten; ein neuer Host oder ein neues Projekt braucht wieder ein Token.",
+      "onInstance": "auf {{host}}",
       "fields": {
         "project": "Projektpfad",
-        "token": "Projektzugriffstoken"
+        "token": "Projektzugriffstoken",
+        "instance": "GitLab-Instanz"
       },
       "hints": {
         "project": "Der Pfad des Projekts wie in seiner Adresse: gruppe/projekt oder gruppe/untergruppe/projekt.",
-        "token": "Das Projektzugriffstoken (glpat-…), das beim Erstellen einmal angezeigt wird. Es wird bei GitLab geprüft, einmal gesendet und nie wieder angezeigt."
+        "token": "Das Projektzugriffstoken (glpat-…), das beim Erstellen einmal angezeigt wird. Es wird bei GitLab geprüft, einmal gesendet und nie wieder angezeigt.",
+        "instance": "Für gitlab.com leer lassen. Für ein selbst verwaltetes GitLab seine Adresse im Internet: https://gitlab.example.com (https auf Port 443, ohne Pfad). Sie muss ausschließlich auf öffentliche Adressen auflösen und steht fest, sobald die Verbindung gespeichert ist.",
+        "instanceFixed": "Die GitLab-Instanz wird beim Anlegen der Verbindung festgelegt und ändert sich nie: Entfernen Sie die Verbindung und verbinden Sie das Projekt erneut, um sie zu ändern."
       },
       "invalid": {
         "repository": "Geben Sie den Pfad des Projekts wie in seiner Adresse ein: gruppe/projekt oder gruppe/untergruppe/projekt.",
         "tokenEmpty": "Fügen Sie das Projektzugriffstoken ein: Eine neue Verbindung braucht ihre Anmeldedaten.",
         "tokenNeeded": "Fügen Sie das Projektzugriffstoken erneut ein: Ein neuer Host oder ein neues Projekt wird damit gespeichert.",
-        "token": "Fügen Sie das ganze Projektzugriffstoken ein: Es beginnt mit glpat-."
+        "token": "Fügen Sie das ganze Projektzugriffstoken ein: Es beginnt mit glpat-.",
+        "gitlabHost": "Geben Sie die öffentliche Adresse der Instanz ein, etwa https://gitlab.example.com: https auf Port 443, ohne Pfad, keine IP-Adresse und kein privater Name."
       },
       "guidance": {
         "title": "Was das GitLab-Token braucht",
         "token": "Erstellen Sie ein Projektzugriffstoken nur in diesem Projekt (in den Einstellungen des Projekts, unter Zugriffstoken): Rolle Developer, Bereiche api, read_repository und write_repository. Nie Maintainer oder Owner und nie ein Gruppen- oder persönliches Token.",
-        "expiry": "GitLab-Tokens laufen ab, höchstens ein Jahr nach ihrer Erstellung. Erstellen Sie das nächste Token, bevor dieses abläuft, und speichern Sie es in der Verbindung: Die Seite warnt Sie 30 Tage vorher.",
+        "expiry": "GitLab-Tokens laufen ab, höchstens ein Jahr nach ihrer Erstellung. Erstellen Sie das nächste Token, bevor dieses abläuft, und speichern Sie es in der Verbindung: Die Seite warnt Sie 14 Tage vorher.",
         "branch": "Schützen Sie den Standard-Branch (kein Force-Push, Push und Merge nur für Maintainer), verlangen Sie erfolgreiche Pipelines vor einem Merge und lassen Sie voc-agent/*-Branches ungeschützt."
       },
       "ci": {

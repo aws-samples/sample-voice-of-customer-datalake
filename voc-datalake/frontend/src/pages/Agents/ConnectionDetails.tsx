@@ -3,7 +3,7 @@
  * row no longer shows as content. An `icon-btn` (ⓘ, "Connection details for <repository>", its Tooltip the same words)
  * opens a non-modal `role="dialog"` in the `menu` look, `w-72`, beside it: the connection id, the GitHub App id and
  * the installation id in `font-mono`, each with a copy button ("Copied" announced), the default branch, the host and
- * the credential's kind, "Key: Stored, never shown" (or that it is missing), a GitLab token's expiry, the CI
+ * the credential's kind (8.00.00: a self-managed GitLab's instance between them), "Key: Stored, never shown" (or that it is missing), a GitLab token's expiry, the CI
  * attestation's who and when (or why none holds), the `voc-agent` label's state, and the last change.
  *
  * Focus moves into it when it opens and back to the button when it closes (hooks/useOverlayFocus.ts); Escape, a press
@@ -24,7 +24,7 @@ import { useCloseOnPressOutside } from '../../hooks/useCloseOnPressOutside'
 import { placeFixedMenu } from '../../utils/fixedMenu'
 import { formatCalendarDay, formatDateTime } from '../../utils/dateUtils'
 import { useAttestationText } from './connectionText'
-import { isTokenConnection } from '../../api/engineeringConnectionsApi'
+import { DEFAULT_GITLAB_HOST, connectionInstance, isTokenConnection } from '../../api/engineeringConnectionsApi'
 import type { TFunction } from 'i18next'
 import type { EngineeringConnection } from '../../api/engineeringConnectionsApi'
 import type { ConnectionIssues } from '../../api/issuesSourceApi'
@@ -87,6 +87,12 @@ function credentialName(connection: EngineeringConnection, t: TFunction<'agents'
   return isTokenConnection(connection) ? t('connections.token.kind') : t('connections.kind')
 }
 
+/** (8.00.00) A self-managed GitLab's instance in words ("on gitlab.example.com"); nothing on gitlab.com or GitHub. */
+function selfManaged(connection: EngineeringConnection, t: TFunction<'agents'>): string[] {
+  const instance = connectionInstance(connection)
+  return instance === null || instance === DEFAULT_GITLAB_HOST ? [] : [t('connections.gitlab.onInstance', { host: instance })]
+}
+
 function Facts({ connection, issues, labelName }: Readonly<{
   connection: EngineeringConnection; issues: ConnectionIssues | undefined; labelName: string
 }>) {
@@ -102,7 +108,7 @@ function Facts({ connection, issues, labelName }: Readonly<{
     <>
       <Fact label={t('connections.details.branch')}>{connection.default_branch}</Fact>
       <Fact label={t('connections.details.host')}>
-        {[t(`connections.hosts.${connection.host}`), credentialName(connection, t)].join(' · ')}
+        {[t(`connections.hosts.${connection.host}`), ...selfManaged(connection, t), credentialName(connection, t)].join(' · ')}
       </Fact>
       <Fact label={t('connections.details.key')}>{key}</Fact>
       {token && credential.expires_at !== null && (
