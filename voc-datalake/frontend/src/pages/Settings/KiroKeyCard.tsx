@@ -1,6 +1,7 @@
 /**
- * @fileoverview Administration → Engineering agents → Kiro CLI (`#kiro`, 7.615.00; the models note's section 6): whether
- * the deployment's Kiro API key is stored (its last four characters, who stored it and when), a password box to store
+ * @fileoverview Administration → Engineering agents → Kiro CLI (`#kiro`, 7.615.00; the models note's section 6), and
+ * since 8.00.00 a workspace's Workspace settings page for its admins (each scope has its own key, the request's
+ * `X-Workspace-Id`; shared/agents_engineering_kiro_routes.py): whether the scope's Kiro API key is stored (its last four characters, who stored it and when), a password box to store
  * or replace it (`PUT /agents/engineering/kiro-key`) and Remove behind a confirm (`DELETE`), and the models the key's
  * last listing named, or why it read none, and Refresh models (slice D2b-2: a store lists them too; one listing at a
  * time, the card read again while it runs). The key is never shown back: the box is cleared once it is saved. A failure says the server's
