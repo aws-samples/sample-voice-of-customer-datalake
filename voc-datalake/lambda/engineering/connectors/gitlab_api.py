@@ -1,9 +1,14 @@
 """GitLab's REST API as the connectors reach it (docs/autonomous-engineering.md, "Repository connectors": GitLab).
 
-One host, ``gitlab.com`` (``GITLAB_HOST``: a self-managed instance's base URL is planned, for the owner to decide; it
-would change this constant into a connection's field). Shared by the broker's GitLab client (``gitlab.py``), the
-checkout cache's fetch (``cache.py``) and the Agents API's check of a token when a connection is saved
-(``check_token``), so nothing here imports ``cryptography``.
+One host per connection (8.00.00, G256): ``gitlab.com`` (``GITLAB_HOST``), or the self-managed instance an
+administrator named when they created the connection (``gitlab_instance.py``: its public DNS name, https on port 443,
+checked against shared/url_policy.py's rule, and every connection pinned to the public addresses it resolves to:
+``gitlab_transport``). Shared by the broker's GitLab client (``gitlab.py``), the checkout cache's fetch (``cache.py``)
+and the Agents API's check of a token when a connection is saved (``check_token``), so nothing here imports
+``cryptography``.
+
+A connection's credential is a project access token of that one project, role Developer (least privilege, by design):
+a personal or group token, which reaches every project its user or group can, is refused (``_require_project_bot``).
 
 * A request carries the connection's project access token only in its ``Authorization: Bearer`` header, never in a
   path or a log line; every path is under ``/api/v4``, the project named by its numeric id or its URL-encoded path.
@@ -23,6 +28,7 @@ from datetime import date
 from typing import Final, Literal
 from urllib.parse import quote
 
+from engineering.connectors.gitlab_instance import DEFAULT_HOST, PinnedHTTPSConnection, web_url
 from engineering.connectors.hosts import PAGE_NUMBER, HostBusy, HostError
 from engineering.connectors.transport import (
     DEFAULT_RETRY_SECONDS,
@@ -35,9 +41,11 @@ from engineering.connectors.transport import (
     json_of,
 )
 
-GITLAB_HOST: Final = 'gitlab.com'
-#: The web address projects are under: the checkout cache's fetch URL and a comment's link start here.
-GITLAB_URL: Final = f'https://{GITLAB_HOST}/'
+#: The instance a connection that names none reaches (``gitlab_instance.DEFAULT_HOST``).
+GITLAB_HOST: Final = DEFAULT_HOST
+#: Its web address, where projects are: the checkout cache's fetch URL and a comment's link start at an instance's own
+#: (``gitlab_instance.web_url``).
+GITLAB_URL: Final = web_url(GITLAB_HOST)
 API_PREFIX: Final = '/api/v4'
 #: How many times a read is sent in all when it is lost or answered 502, 503 or 504.
 READ_TRIES: Final = 2
@@ -111,14 +119,28 @@ def next_page(headers: Mapping[str, str]) -> str | None:
 CHECK_TIMEOUT_SECONDS: Final = 6.0
 
 
-#: How long one request to gitlab.com may wait (the transport's timeout): the unit of the broker's time model
+#: How long one request to a GitLab instance may wait (the transport's timeout): the unit of the broker's time model
 #: (``gitlab.py``).
 REQUEST_SECONDS: Final = 10.0
 
 
-def gitlab_transport(timeout: float = REQUEST_SECONDS) -> Transport:
-    """``gitlab.com`` over HTTPS, the one host the GitLab paths reach."""
-    return HttpsTransport(timeout, host=GITLAB_HOST)
+def gitlab_transport(timeout: float = REQUEST_SECONDS, host: str = GITLAB_HOST) -> Transport:
+    """One GitLab instance (``host``: gitlab.com unless a connection names its own) over HTTPS, each connection to a
+    public address the name resolves to (``gitlab_instance.PinnedHTTPSConnection``)."""
+    return HttpsTransport(timeout, PinnedHTTPSConnection, host=host)
+
+
+def transports_by_host(timeout: float = REQUEST_SECONDS) -> Callable[[str], Transport]:
+    """(8.00.00, G256) The GitLab client's transports: one per instance its connections name (``gitlab_transport``),
+    made on first use and kept (as many as the deployment has GitLab instances, at most its connections)."""
+    made: dict[str, Transport] = {}
+
+    def transport_for(host: str) -> Transport:
+        if host not in made:
+            made[host] = gitlab_transport(timeout, host)
+        return made[host]
+
+    return transport_for
 
 
 def send(transport: Transport, clock: Callable[[], float], method: str, path: str, token: str, what: str, *,
@@ -241,14 +263,15 @@ def _require_project_bot(transport: Transport, clock: Callable[[], float], token
 
 
 def check_token(token: str, project: str, today: date, transport: Transport | None = None,
-                clock: Callable[[], float] = lambda: 0.0) -> TokenFacts:
-    """Whether ``token`` may be a connection's credential for ``project`` (its path): GitLab accepts it, it is active
-    with the scopes ``REQUIRED_SCOPES`` and an expiry after ``today``, and the project it reads at that path is its
-    own: a project access token of that project (its user that project's bot, ``_require_project_bot``), a member of
-    it with the role Developer, not higher or lower. Three reads, each sent once with ``CHECK_TIMEOUT_SECONDS``, no
+                clock: Callable[[], float] = lambda: 0.0, *, host: str = GITLAB_HOST) -> TokenFacts:
+    """Whether ``token`` may be a connection's credential for ``project`` (its path) on the instance ``host``
+    (gitlab.com unless the connection names its own; ``transport``, tests', in its place): GitLab accepts it, it is
+    active with the scopes ``REQUIRED_SCOPES`` and an expiry after ``today``, and the project it reads at that path is
+    its own: a project access token of that project (its user that project's bot, ``_require_project_bot``), a member
+    of it with the role Developer, not higher or lower. Three reads, each sent once with ``CHECK_TIMEOUT_SECONDS``, no
     write; the token is never put in a message. ``TokenRefused`` saying what to change, or ``unavailable`` when GitLab
     cannot be asked."""
-    via = transport or gitlab_transport(CHECK_TIMEOUT_SECONDS)
+    via = transport or gitlab_transport(CHECK_TIMEOUT_SECONDS, host)
     expires, user_id = _token_facts(via, clock, token, today)
     response = _ask(via, clock, f'/projects/{project_ref(project)}', token, 'the project check')
     if response.status != 200:

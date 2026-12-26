@@ -110,7 +110,8 @@ class HostRouter:
         read``, minted for it and revoked after; or the GitLab connection's own project token, never revoked."""
         if isinstance(self._credentials(connection_id), GitLabTokenCredential):
             repository, token = self._gitlab.fetch_token(connection_id)
-            return FetchAccess(repository=repository, token=token, host='gitlab', revocable=False)
+            return FetchAccess(repository=repository, token=token, host='gitlab', revocable=False,
+                               instance=self._gitlab.instance(connection_id))
         repository, token = self._github.fetch_token(connection_id)
         return FetchAccess(repository=repository, token=token)
 

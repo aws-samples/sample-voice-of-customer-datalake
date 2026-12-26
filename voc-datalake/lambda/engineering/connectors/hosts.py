@@ -233,6 +233,9 @@ class PullRequestRef:
     #: The run's upstream pull request's outcome (7.57.00, a fork connection's: ``UpstreamRecord.view``), which the
     #: broker's open of the fork's pull request goes on to; None on any other connection.
     upstream: dict[str, object] | None = None
+    #: (8.00.00, G256) The self-managed GitLab instance the merge request is on ('' for gitlab.com and GitHub): the
+    #: connection's own, from its credential, never from the host's answer (``run_links.pull_request_link``).
+    instance: str = ''
 
 
 #: A connection's kinds (7.57.00): a repository the App is installed on (``repository``, as before), a public repository
@@ -514,6 +517,9 @@ class FetchAccess:
     token: str = field(repr=False)
     host: str = 'github'
     revocable: bool = True
+    #: (8.00.00, G256) A GitLab connection's instance (gitlab.com, or its self-managed one): the fetch's remote is
+    #: there; '' for GitHub.
+    instance: str = ''
 
 
 @dataclass(frozen=True)

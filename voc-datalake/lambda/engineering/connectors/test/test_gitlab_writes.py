@@ -701,7 +701,8 @@ def test_the_router_sends_each_connection_to_its_hosts_client() -> None:
     github = GitHubHost(lambda _c: app_credential())
     router = HostRouter(stored.__getitem__, github, gitlab)
     assert (router.repository('gl'), router.repository('gh')) == (PROJECT, 'example-org/refund-service')
-    assert router.fetch_access('gl') == FetchAccess(PROJECT, TOKEN, host='gitlab', revocable=False)
+    assert router.fetch_access('gl') == FetchAccess(PROJECT, TOKEN, host='gitlab', revocable=False,
+                                                    instance='gitlab.com')
 
 
 def test_the_router_hands_an_issues_labels_and_a_pull_requests_draft_flag_to_the_hosts_client() -> None:

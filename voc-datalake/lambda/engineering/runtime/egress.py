@@ -1,7 +1,9 @@
 """The egress allowlist of an agent's session: its language's registries (agents that run code), Bedrock, S3.
 
-No session reaches the repository host: the connector's broker holds the host credential, fills the
-checkout cache and makes every write (docs/autonomous-engineering.md → Repository connectors). So an
+No session reaches the repository host's API: the connector's broker holds the host credential, fills the
+checkout cache and makes every write (docs/autonomous-engineering.md → Repository connectors). The one exception is
+a run on a self-managed GitLab instance (8.00.00, G256): its dependency step, and only it, reaches that instance,
+anonymously, for that run only (``egress_allowlist``'s ``repository_host``). So an
 agent reaches only Amazon Bedrock in its region, two buckets in S3 (the raw bucket for the cache mount,
 the workspace bucket for its run's keys and its own puts), the platform's two function URLs (the board's and the
 broker's, each by its own host, on the agent's own proxy) and, for the agents that run repository code, its language's
@@ -104,10 +106,20 @@ def kiro_hosts(region: str, kiro: str = DEFAULT_KIRO_REGION) -> tuple[str, ...]:
     return (*kiro_service_hosts(kiro), f'ssm.{region}.amazonaws.com')
 
 
+def repository_host_of(host: str) -> str:
+    """(8.00.00, G256) A run's self-managed GitLab instance as its dependency step reaches it: a plain DNS name, never
+    one shaped like a host only the agent reaches (``_agents``: it would land on the agent's own proxy)."""
+    checked = check_host(host)
+    if _agents(checked):
+        raise RuntimeRefused(f'the connection\'s GitLab instance {checked!r} is shaped like an AWS service endpoint or '
+                             'a function URL the agent reaches: it is never on a session\'s egress')
+    return checked
+
+
 def egress_allowlist(
     *, role: str, language: str, region: str, bucket: str, workspace_bucket: str | None = None,
     extra_hosts: Iterable[str] = (), service_urls: Iterable[str] = (), kiro: bool = False,
-    kiro_region_name: str = DEFAULT_KIRO_REGION,
+    kiro_region_name: str = DEFAULT_KIRO_REGION, repository_host: str = '',
 ) -> tuple[str, ...]:
     """The sorted, de-duplicated hosts one agent's session may reach, both of its users together (``split`` parts
     them: the agent's own and the dependency step's).
@@ -116,7 +128,11 @@ def egress_allowlist(
     mirror; they are for the agents that run code only, like the registries, and only the dependency step reaches
     them. ``service_urls`` are the platform's function URLs every agent calls (the board's and the broker's), by their
     own host: never a generic Lambda endpoint. ``kiro``: the agent runs on the Kiro harness (``kiro_hosts``, in the
-    key's Kiro region ``kiro_region_name``).
+    key's Kiro region ``kiro_region_name``). ``repository_host`` (8.00.00, G256): the run's own self-managed GitLab
+    instance ('' for none: gitlab.com and GitHub add nothing), from the run's META, which its start copied from the
+    stored connection (never from an agent or a launch's event): like an extra host, for the agents that run code only,
+    on the dependency step's proxy alone (so a project's dependencies on its own instance resolve), and only for
+    that run's sessions; the agent itself never reaches it (the broker holds the token and makes every call).
     """
     if language not in REGISTRY_HOSTS:
         raise RuntimeRefused(f'no toolchain image for language {language!r}')
@@ -129,12 +145,13 @@ def egress_allowlist(
     if shaped:
         raise RuntimeRefused(f'extra egress host {shaped[0]!r} is shaped like an AWS service endpoint or a function URL '
                              'the agent reaches: extra hosts are for the dependency step only')
+    instance = [repository_host_of(repository_host)] if repository_host else []
     hosts = set(aws_hosts(region, bucket, *([workspace_bucket] if workspace_bucket else [])))
     hosts.update(service_host(url) for url in service_urls)
     if kiro:
         hosts.update(kiro_hosts(region, kiro_region_name))
     if role in CODE_ROLES:
-        hosts.update(REGISTRY_HOSTS[language], extra)
+        hosts.update(REGISTRY_HOSTS[language], extra, instance)
     return tuple(sorted(hosts))
 
 

@@ -13,8 +13,9 @@ redirect and no submodule, from a fresh directory under ``/tmp`` that is removed
    ``--filter=blob:none``);
 2. ``git fetch --depth=1 --no-tags https://github.com/<owner>/<repo>.git <commit>``, with an installation token for
    ``contents: read`` on the connection's one repository (``github.GitHubHost.fetch_token``, the broker's own minting),
-   or, for a GitLab connection, ``https://gitlab.com/<namespace>/<project>.git`` with its own project access token
-   (``router.HostRouter.fetch_access``);
+   or, for a GitLab connection, ``https://<instance>/<namespace>/<project>.git`` (gitlab.com, or since 8.00.00 the
+   self-managed instance the connection was created on, its name resolved again to public addresses only just
+   before: ``gitlab_instance.py``) with its own project access token (``router.HostRouter.fetch_access``);
 3. ``refs/heads/voc-base`` set to the commit (the fetch's refspec), HEAD pointed at it, the commit checked to be
    there, the objects repacked into one pack (the ref stays one loose file: S3 keeps no empty directory, and git
    needs the ``refs/`` directory to open a repository);
@@ -73,7 +74,8 @@ from engineering.connectors.cache_layout import (
     ready_key,
 )
 from engineering.connectors.connections import PARAMETER_PREFIX_ENV, REPOSITORY
-from engineering.connectors.gitlab_api import GITLAB_URL, is_project_path
+from engineering.connectors.gitlab_api import is_project_path
+from engineering.connectors.gitlab_instance import HostRefused, is_default, require_public, stored_host, web_url
 from engineering.connectors.hosts import FetchAccess, HostBusy, HostError, NoConnection, remaining_until
 from engineering.connectors.lockfiles import Lockfile
 from engineering.quality_gate.text import redact
@@ -112,10 +114,10 @@ MAX_GIT_ERROR: Final = 300
 #: much of its deadline left (seconds): a listing and a few reads of the bare repository, a few puts and invokes.
 DEPS_DISCOVERY_RESERVE_SECONDS: Final = 30
 HOST_URL: Final = 'https://github.com/'
-#: Each host's web address (the fetch's remote) and the user name of its token's Basic authorization: an App's
-#: installation token goes as ``x-access-token``, a GitLab project access token as ``oauth2`` (as each host documents
-#: for a token over https).
-_REMOTES: Final = {'github': (HOST_URL, 'x-access-token'), 'gitlab': (GITLAB_URL, 'oauth2')}
+#: The user name of each host's token in its Basic authorization: an App's installation token goes as
+#: ``x-access-token``, a GitLab project access token as ``oauth2`` (as each host documents for a token over https). The
+#: fetch's remote is GitHub's ``HOST_URL``, or the GitLab connection's own instance (``remote_url``).
+_USERS: Final = {'github': 'x-access-token', 'gitlab': 'oauth2'}
 #: What git says when the host refuses the token itself (expired, revoked, or without read access): a refusal.
 GIT_DENIED: Final = ('http basic: access denied', 'authentication failed', 'returned error: 401',
                      'returned error: 403')
@@ -239,33 +241,38 @@ def git_environment(home: str) -> dict[str, str]:
             'GIT_NO_REPLACE_OBJECTS': '1'}
 
 
-def remote_url(repository: str, host: str = 'github') -> str:
-    """``https://github.com/<owner>/<name>.git``, or ``https://gitlab.com/<namespace>/<project>.git``: only a
-    repository of the host's stored shape."""
+def remote_url(repository: str, host: str = 'github', instance: str = '') -> str:
+    """``https://github.com/<owner>/<name>.git``, or ``https://<instance>/<namespace>/<project>.git`` (gitlab.com unless
+    the connection names its self-managed instance, 8.00.00): only a repository of the host's stored shape, on an
+    instance of ``gitlab_instance``'s rule."""
     if host == 'gitlab':
         if not is_project_path(repository):
             raise EntryRefused('the connection\'s repository is not a GitLab project path (group/project)')
-    elif host != 'github' or not REPOSITORY.fullmatch(repository) or repository.split('/')[1] in {'.', '..'}:
+        try:
+            return f'{web_url(stored_host(instance))}{repository}.git'
+        except HostRefused:
+            raise EntryRefused('the connection\'s GitLab instance is not a public DNS name') from None
+    if host != 'github' or not REPOSITORY.fullmatch(repository) or repository.split('/')[1] in {'.', '..'}:
         raise EntryRefused('the connection\'s repository is not an owner/name')
-    return f'{_REMOTES[host][0]}{repository}.git'
+    return f'{HOST_URL}{repository}.git'
 
 
 def authorization(token: str, host: str = 'github') -> str:
     """The header git sends: ``Authorization: Basic`` of ``x-access-token:<token>`` (GitHub) or ``oauth2:<token>``
     (GitLab)."""
-    return 'Authorization: Basic ' + base64.b64encode(f'{_REMOTES[host][1]}:{token}'.encode()).decode('ascii')
+    return 'Authorization: Basic ' + base64.b64encode(f'{_USERS[host]}:{token}'.encode()).decode('ascii')
 
 
-def token_environment(repository: str, token: str, host: str = 'github') -> dict[str, str]:
+def token_environment(repository: str, token: str, host: str = 'github', instance: str = '') -> dict[str, str]:
     """The token's one way into git: an ``http.<url>.extraHeader`` for that repository's URL, by environment."""
-    return {'GIT_CONFIG_COUNT': '1', 'GIT_CONFIG_KEY_0': f'http.{remote_url(repository, host)}.extraHeader',
+    return {'GIT_CONFIG_COUNT': '1', 'GIT_CONFIG_KEY_0': f'http.{remote_url(repository, host, instance)}.extraHeader',
             'GIT_CONFIG_VALUE_0': authorization(token, host)}
 
 
 def redacted(detail: str, token: str) -> str:
     """A git failure's words with the token, its header forms (either host's) and any credential-shaped string cut
     out, at most ``MAX_GIT_ERROR`` characters, on one line."""
-    headers = [authorization(token, host) for host in _REMOTES] if token else []
+    headers = [authorization(token, host) for host in _USERS] if token else []
     for secret in (*headers, *(header.removeprefix('Authorization: Basic ') for header in headers), token):
         if secret:
             detail = detail.replace(secret, '<redacted>')
@@ -343,6 +350,9 @@ class CacheFiller:
     #: both after READY, best effort, never a failure of the checkout. None (tests): no dependency fill.
     lockfiles: Callable[[str, str, Mapping[str, str]], Sequence[Lockfile]] | None = None
     deps: Callable[[str, int, Sequence[Lockfile]], int] | None = None
+    #: (8.00.00, G256) A self-managed GitLab instance's check before its fetch (``gitlab_instance.require_public``;
+    #: tests pass their own resolver's).
+    public_host: Callable[[str], None] = require_public
 
     def fill(self, connection: str, commit: str, generation: int, *, ends_by: float | None = None) -> str:
         """``ready`` when the entry of ``generation`` was already there, ``filled`` when this fill made it. Only the
@@ -441,6 +451,7 @@ class CacheFiller:
             raise CacheFailed(f'the repository host refused the fetch token ({error})') from None
         repo, token = os.path.join(work, REPOSITORY_DIR), access.token
         try:   # (from the token's mint on: whatever fails, a minted one is revoked)
+            self._require_public_instance(access)
             for args, step_env, limit in _steps(work, repo, access, commit):
                 timeout = self._fetch_budget(deadline) if 'fetch' in args else limit
                 try:
@@ -459,6 +470,19 @@ class CacheFiller:
             if token:
                 self._revoke(token, access.revocable)
         return access.repository, entry_files(repo, self.max_bytes)
+
+    def _require_public_instance(self, access: FetchAccess) -> None:
+        """(8.00.00, G256) A self-managed GitLab instance's name resolved again, every answer public, just before git
+        fetches from it (git resolves the name itself, so it cannot be pinned to the vetted addresses: this narrows the
+        window a name moved to a private address could be reached in to the fetch's own lookup). gitlab.com and GitHub
+        are as they were."""
+        if access.host != 'gitlab' or not access.instance or is_default(access.instance):
+            return
+        try:
+            self.public_host(access.instance)
+        except HostRefused as refused:
+            raise EntryRefused(f'{refused}; an administrator checks the connection under Agents → Connections') \
+                from None
 
     def _fetch_budget(self, deadline: float) -> float:
         """The fetch's time limit: ``FETCH_TIMEOUT_SECONDS`` at most, and never more than what is left of the
@@ -483,14 +507,14 @@ class CacheFiller:
 def _steps(work: str, repo: str, access: FetchAccess,
            commit: str) -> list[tuple[list[str], Mapping[str, str], float]]:
     """The fill's git steps, each with its environment (only the fetch's holds the token) and its time limit."""
-    url, env = remote_url(access.repository, access.host), git_environment(work)
+    url, env = remote_url(access.repository, access.host, access.instance), git_environment(work)
     git_dir = f'--git-dir={repo}'
     return [
         (['init', '--bare', '--quiet', '--template=', repo], env, STEP_TIMEOUT_SECONDS),
         ([git_dir, 'config', 'uploadpack.allowFilter', 'true'], env, STEP_TIMEOUT_SECONDS),
         ([git_dir, 'fetch', '--depth=1', '--no-tags', '--no-recurse-submodules', '--no-write-fetch-head',
           '--quiet', url, f'{commit}:{BASE_REF}'],
-         {**env, **token_environment(access.repository, access.token, access.host)},
+         {**env, **token_environment(access.repository, access.token, access.host, access.instance)},
          FETCH_TIMEOUT_SECONDS),   # (bounded by the deadline)
         ([git_dir, 'symbolic-ref', 'HEAD', BASE_REF], env, STEP_TIMEOUT_SECONDS),
         ([git_dir, 'cat-file', '-e', f'{commit}^{{commit}}'], env, STEP_TIMEOUT_SECONDS),

@@ -1019,7 +1019,8 @@ def start_run(event: Mapping[str, Any], *, launch: bool = True) -> dict[str, Any
                    flow_revision=_optional_number(event, 'flow_revision', int) or 0,
                    issue=issue, host=str(event.get('host', '')), issue_verified=verified,
                    issue_repo=str(event.get('issue_repo', '')),
-                   origin=RunOrigin.of(event), model_choice=model, role_models=role_models)
+                   origin=RunOrigin.of(event), model_choice=model, role_models=role_models,
+                   gitlab_host=str(event.get('gitlab_host') or ''))
     except RunExists:
         run = runs.get(run_id)
         if run is None or run.status in ENDED:
@@ -2016,7 +2017,7 @@ def launch(event: Mapping[str, Any]) -> dict[str, Any]:
         workspace_bucket=supervisor.workspace_bucket,
         extra_hosts=json.loads(os.environ.get('ENGINEERING_EXTRA_EGRESS', '[]')),
         service_urls=[supervisor.board_url, supervisor.broker_url], kiro=harness_switch.is_kiro(harness),
-        kiro_region_name=_kiro_region())
+        kiro_region_name=_kiro_region(), repository_host=run.gitlab_host)
     attempt = _attempt(supervisor, str(event.get('run_id', '')), str(event.get('task_id', '')),
                        _optional_number(event, 'attempt', int))
     spec = AgentSpec(run_id=str(event.get('run_id', '')), agent_id=str(event.get('agent_id', '')), role=role,
@@ -2166,7 +2167,7 @@ def restart_run(event: Mapping[str, Any]) -> dict[str, Any]:
                extra=restart.child_rows(parent_id, child_id, mode=mode, actor=actor, at=at, inherited=inherited,
                                         fanned=fanned),
                coordinator_seed=seed_key_of(child_id),
-               model_choice=model, role_models=role_models)
+               model_choice=model, role_models=role_models, gitlab_host=parent.gitlab_host)
     try:
         _switch(True)
         from shared.aws import invoke_lambda_async

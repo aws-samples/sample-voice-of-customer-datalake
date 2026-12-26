@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 import logging
 import secrets
-from collections.abc import Callable, Iterator
+from collections.abc import Iterator
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime
 from typing import Any
@@ -30,6 +30,7 @@ from engineering.connectors.connections import (
     ConnectionRequest,
     ConnectionStore,
     FineGrainedToken,
+    GitLabCheck,
     is_branch_name,
     live_runs_of,
     parse_attestation,
@@ -75,7 +76,7 @@ class Env:
     live: dict[str, list[str]] = field(default_factory=dict)
 
     def store(self, *, prefix: str = PREFIX, key_id: str | None = None, ssm: Any = None,
-              gitlab: Callable[[str, str, date], TokenFacts] | None = None) -> ConnectionStore:
+              gitlab: GitLabCheck | None = None) -> ConnectionStore:
         return ConnectionStore(self.table, lambda: ssm or self.ssm, prefix, self.key_id if key_id is None else key_id,
                                lambda connection: self.live.get(connection, []), clock=lambda: WHEN, gitlab=gitlab)
 
@@ -746,9 +747,12 @@ class FakeCheck:
 
     refused: TokenRefused | None = None
     asked: list[tuple[str, str, date]] = field(default_factory=list)
+    #: (8.00.00, G256) The instance each check was sent to.
+    hosts: list[str] = field(default_factory=list)
 
-    def __call__(self, token: str, project: str, today: date) -> TokenFacts:
+    def __call__(self, token: str, project: str, today: date, *, host: str) -> TokenFacts:
         self.asked.append((token, project, today))
+        self.hosts.append(host)
         if self.refused is not None:
             raise self.refused
         return TokenFacts(project_id=4242, project='Example-Org/payments/refund-service', expires_at='2027-11-01')

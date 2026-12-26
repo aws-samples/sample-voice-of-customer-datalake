@@ -46,6 +46,9 @@ or, since 7.06.00, a GitLab project's (its id and path as GitLab answered the sa
 
     {"host": "gitlab", "project_id": 4242, "repository": "group/project", "token": "glpat-...", "expires_at": "2027-11-01"}
 
+with, since 8.00.00, ``"instance": "gitlab.example.com"`` for a self-managed GitLab (none: gitlab.com;
+``gitlab_instance.stored_host`` holds it to the instance's rule, and a value off it is ``NoConnection``);
+
 Only the broker and the checkout cache's writer read it, decrypted, and keep it in memory for ``CACHE_SECONDS`` at
 most (the token function, ``app_tokens.py``, reads an App's key alone, by the same ``parse_app_key``). The value is never
 logged, echoed or put in an error message: a parameter that is missing, unreadable or not this shape is
@@ -69,6 +72,7 @@ from cryptography.hazmat.primitives.asymmetric import rsa
 from engineering.connectors.connections import APP_NUMBER, APP_REFERENCE, REPOSITORY, app_key_parameter
 from engineering.connectors.fine_grained import WriteToken, parse_value
 from engineering.connectors.gitlab_api import TOKEN, is_project_path
+from engineering.connectors.gitlab_instance import DEFAULT_HOST, HostRefused, stored_host
 from engineering.connectors.hosts import (
     FINE_GRAINED,
     FORK,
@@ -120,6 +124,10 @@ class GitLabTokenCredential:
     repository: str
     token: str = field(repr=False)
     expires_at: str = ''
+    #: (8.00.00, G256) The GitLab instance the connection reaches (``gitlab_instance.py``): gitlab.com, or the
+    #: self-managed instance the administrator named when they created it. Every call of the GitLab client, the
+    #: cache's fetch and the links of the connection's runs go there.
+    host: str = DEFAULT_HOST
 
 
 Credential = GitHubAppCredential | GitLabTokenCredential
@@ -153,8 +161,12 @@ def parse_stored(text: str, app_keys: AppKeyReader | None = None) -> Credential:
     project_id, repository, token = _field(value, 'project_id'), _field(value, 'repository'), _field(value, 'token')
     if not (APP_NUMBER.fullmatch(project_id) and is_project_path(repository) and TOKEN.fullmatch(token)):
         raise CredentialUnusable(NO_CONNECTION)
+    try:   # (an instance off its rule fails closed, like any other field: 8.00.00, G256)
+        host = stored_host(value.get('instance'))
+    except HostRefused:
+        raise CredentialUnusable(NO_CONNECTION) from None
     return GitLabTokenCredential(project_id=int(project_id), repository=repository, token=token,
-                                 expires_at=_field(value, 'expires_at'))
+                                 expires_at=_field(value, 'expires_at'), host=host)
 
 
 def _rsa_key(pem: str) -> rsa.RSAPrivateKey:

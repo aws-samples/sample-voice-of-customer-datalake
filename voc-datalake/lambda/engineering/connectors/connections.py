@@ -18,8 +18,10 @@ A connection is a row in voc-agents and, while it holds a credential, one SSM Pa
   the deployment's GitHub Apps (7.45.00, ``github_apps.py``), the same ids and repository with ``"key": "app"`` in place
   of the key, which the reader resolves to the App's own key, stored once at ``{prefix}_github-app/<app_id>/key``
   (``AppReference``); or a GitLab project's id and path, its project access token and its expiry, once the token
-  passed its check against gitlab.com (``gitlab_api.check_token``: the project's own, role Developer, the scopes, an
-  expiry). It is written here and read only by the broker and the
+  passed its check against the connection's GitLab instance (``gitlab_api.check_token``: the project's own, role
+  Developer, the scopes, an expiry), and since 8.00.00 that instance when it is a self-managed one (``instance``; the
+  row's ``gitlab_host``: ``gitlab_instance.py``, named once at the connection's creation, resolved to public addresses
+  only, never changed by a later save: 409). It is written here and read only by the broker and the
   checkout cache's writer: this code never reads it back (its role has no ``ssm:GetParameter``), and the private key
   or the token is never answered, logged, put in an error, or stored anywhere but the parameter;
 * every change, a create-only audit row in the same partition, ``LOG#<at>#<hex>`` (D4: who, when, what changed:
@@ -72,7 +74,7 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from datetime import UTC, date, datetime
 from decimal import Decimal
-from typing import Any, Final, Literal
+from typing import Any, Final, Literal, Protocol
 
 from botocore.exceptions import BotoCoreError, ClientError
 
@@ -82,6 +84,8 @@ from engineering.connectors.fine_grained import TokenFacts, days_left, utc_today
 from engineering.connectors.fine_grained import parameter_value as token_value
 from engineering.connectors.gitlab_api import TOKEN, TokenRefused, check_token, is_project_path
 from engineering.connectors.gitlab_api import TokenFacts as GitLabTokenFacts
+from engineering.connectors.gitlab_instance import HostRefused, is_default, parse_host, require_public, stored_host
+from engineering.connectors.gitlab_instance import DEFAULT_HOST as GITLAB_DEFAULT
 from engineering.connectors.hosts import FINE_GRAINED as KIND_FINE_GRAINED
 from engineering.connectors.identity import current_ws
 from engineering.runtime.outputs import AGENT_BRANCH_PREFIX
@@ -134,12 +138,17 @@ _BRANCH: Final = re.compile(r'[A-Za-z0-9][A-Za-z0-9._/-]{0,254}')
 _PEM: Final = re.compile(r'-----BEGIN (RSA |)PRIVATE KEY-----\n(?:[A-Za-z0-9+/=]{1,76}\n)+-----END \1PRIVATE KEY-----')
 #: rsaEncryption's object identifier (1.2.840.113549.1.1.1) in DER: what a PKCS#8 RSA key's algorithm names.
 _RSA_ENCRYPTION: Final = bytes.fromhex('06092a864886f70d010101')
-_FIELDS: Final = frozenset({'host', 'repository', 'default_branch', 'credential', 'reason'})
+_FIELDS: Final = frozenset({'host', 'repository', 'default_branch', 'credential', 'reason', 'gitlab_host'})
 _CREDENTIAL_FIELDS: Final = frozenset({'app_id', 'installation_id', 'private_key'})
 #: The row's fields an audit row records the change of (never the private key or the token).
 _AUDITED: Final = ('host', 'repository', 'default_branch', 'app_id', 'installation_id', 'token_expires_at',
                    'credential_kind', 'repository_private', 'connection_kind', 'upstream', 'licence',
-                   'upstream_default_branch', 'token_login', 'token_owner', 'token_saved_at', 'token_acknowledged')
+                   'upstream_default_branch', 'token_login', 'token_owner', 'token_saved_at', 'token_acknowledged',
+                   'gitlab_host')
+#: (8.00.00, G256) A save that names another GitLab instance for a stored connection (409): the instance is chosen
+#: once, when the connection is created.
+OTHER_INSTANCE: Final = ('the GitLab instance of a connection is set when it is created and never changes: remove the '
+                         'connection and connect the project again on the other instance')
 #: A connection's kinds (7.57.00; hosts.py REPOSITORY_KIND, PUBLIC_READ, FORK): the row's ``connection_kind``, none for ``repository``.
 KIND_REPOSITORY: Final = 'repository'
 KIND_PUBLIC_READ: Final = 'public_read'
@@ -163,6 +172,13 @@ _OPTIONAL_TEXT: Final = ('app_id', 'installation_id', 'token_expires_at', 'creat
                          'updated_by')
 
 Kind = Literal['invalid', 'not_found', 'conflict', 'unavailable']
+
+
+class GitLabCheck(Protocol):
+    """The save's check of a GitLab token (``gitlab_api.check_token``): the token, the project's path, today, and the
+    connection's instance (``host``)."""
+
+    def __call__(self, token: str, project: str, today: date, *, host: str) -> GitLabTokenFacts: ...
 
 
 def app_key_parameter(prefix: str, app_id: str) -> str:
@@ -280,6 +296,9 @@ class ConnectionRequest:
     #: last push; a fork's upstream, owner and licence): never a secret.
     kind: str = KIND_REPOSITORY
     facts: Mapping[str, Any] = field(default_factory=dict)
+    #: (8.00.00, G256) A GitLab connection's instance as the save names it (``gitlab_instance.parse_host``): None when
+    #: the save names none (a new connection: gitlab.com; a stored one: its own, kept).
+    gitlab_host: str | None = None
 
 
 @dataclass(frozen=True)
@@ -408,10 +427,10 @@ def parse_reason(value: object) -> str:
 def parse_request(body: Mapping[str, object]) -> ConnectionRequest:
     """A save's body, each field checked (``ConnectionRefused('invalid')`` naming the field, never its value)."""
     if not set(body) <= _FIELDS or not {'host', 'repository', 'default_branch'} <= set(body):
-        raise invalid_request('the body is {host, repository, default_branch, credential?, reason?}')
+        raise invalid_request('the body is {host, repository, default_branch, credential?, gitlab_host?, reason?}')
     host = body['host']
     if host not in HOSTS:
-        raise invalid_request('host is github or gitlab (gitlab.com)')
+        raise invalid_request('host is github or gitlab (gitlab.com, or the instance gitlab_host names)')
     branch = body['default_branch']
     if not isinstance(branch, str) or not is_branch_name(branch):
         raise invalid_request('default_branch is a branch name git accepts (letters, digits, ".", "_", "-" and "/", at most '
@@ -419,7 +438,21 @@ def parse_request(body: Mapping[str, object]) -> ConnectionRequest:
     credential = body.get('credential')
     parsed = None if credential is None else (_project_token(credential) if host == 'gitlab' else _credential(credential))
     return ConnectionRequest(host=str(host), repository=_repository(body['repository'], str(host)),
-                             default_branch=branch, credential=parsed, reason=parse_reason(body.get('reason')))
+                             default_branch=branch, credential=parsed, reason=parse_reason(body.get('reason')),
+                             gitlab_host=_gitlab_host(body.get('gitlab_host'), str(host)))
+
+
+def _gitlab_host(value: object, host: str) -> str | None:
+    """(8.00.00, G256) The GitLab instance a save names (``gitlab_instance.parse_host``), None when it names none; a
+    GitHub connection names none."""
+    if value is None:
+        return None
+    if host != 'gitlab':
+        raise invalid_request('gitlab_host is a GitLab connection\'s own: a GitHub connection names none')
+    try:
+        return parse_host(value)
+    except HostRefused as refused:
+        raise invalid_request(str(refused)) from None
 
 
 @dataclass(frozen=True)
@@ -458,11 +491,13 @@ def parse_attestation(body: Mapping[str, object]) -> AttestationRequest:
                               reason=parse_reason(body.get('reason')))
 
 
-def gitlab_parameter_value(facts: GitLabTokenFacts, token: ProjectToken) -> str:
+def gitlab_parameter_value(facts: GitLabTokenFacts, token: ProjectToken, host: str = GITLAB_DEFAULT) -> str:
     """A GitLab connection's parameter JSON, as the broker's reader parses it (credentials.py ``parse_stored``): the
-    project's id and path and the token's expiry as the save's check found them, and the token."""
+    project's id and path and the token's expiry as the save's check found them, the token, and (8.00.00) the
+    connection's instance when it is not gitlab.com (``instance``)."""
     return json.dumps({'host': 'gitlab', 'project_id': facts.project_id, 'repository': facts.project,
-                       'token': token.token, 'expires_at': facts.expires_at})
+                       'token': token.token, 'expires_at': facts.expires_at,
+                       **({} if is_default(host) else {'instance': host})})
 
 
 def reference_value(repository: str, reference: AppReference) -> str:
@@ -572,6 +607,8 @@ def view(item: Mapping[str, Any], attestation: Mapping[str, Any] | None = None, 
     return {
         'kind': kind_of(item), 'public': _public_view(item), 'fork': _fork_view(item, viewer),
         'connection_id': str(item.get('connection_id', '')), 'host': host,
+        # (8.00.00, G256: a GitLab connection's instance, gitlab.com or the self-managed one it was created on)
+        **({'gitlab_host': _row_instance(item)} if host == 'gitlab' else {}),
         'repository': str(item.get('repository', '')), 'default_branch': str(item.get('default_branch', '')),
         # (a GitLab connection's token expires on its own date, at most a year out: the page warns before it does)
         'credential': {'kind': _credential_kind(item), 'set': item.get('credential_set') is True,
@@ -587,6 +624,15 @@ def view(item: Mapping[str, Any], attestation: Mapping[str, Any] | None = None, 
     }
 
 
+def _row_instance(item: Mapping[str, Any]) -> str:
+    """A GitLab row's instance (``gitlab_host``; none: gitlab.com); a value off its rule is shown as stored, never
+    reached (the broker's reader refuses its credential: ``credentials.parse_stored``)."""
+    try:
+        return stored_host(item.get('gitlab_host'))
+    except HostRefused:
+        return str(item.get('gitlab_host'))
+
+
 def _credential_kind(item: Mapping[str, Any]) -> str:
     """``project_token`` (GitLab), ``app_reference`` (a GitHub App of the deployment's: its key stored once) or ``app``
     (a GitHub App's key pasted for this connection)."""
@@ -594,6 +640,19 @@ def _credential_kind(item: Mapping[str, Any]) -> str:
         return 'project_token'
     kind = item.get('credential_kind')
     return kind if kind in ('app_reference', KIND_PUBLIC_READ, FINE_GRAINED_CREDENTIAL) else 'app'
+
+
+def _stored_instance(request: ConnectionRequest) -> str | None:
+    """The row's ``gitlab_host``: a GitLab connection's self-managed instance, None (not written) for gitlab.com and
+    for a GitHub connection."""
+    host = request.gitlab_host
+    return host if request.host == 'gitlab' and host is not None and not is_default(host) else None
+
+
+def _other_instance(earlier: Mapping[str, Any], request: ConnectionRequest) -> bool:
+    """Whether a save of a stored GitLab connection names another GitLab instance than the one it was created on."""
+    both = earlier.get('host') == 'gitlab' and request.host == 'gitlab'
+    return both and (request.gitlab_host or GITLAB_DEFAULT) != _row_instance(earlier)
 
 
 def _moved(earlier: Mapping[str, Any], request: ConnectionRequest) -> bool:
@@ -644,29 +703,51 @@ def _canceled(error: ClientError) -> bool:
 class ConnectionStore:
     """The connections over voc-agents (a boto3 ``Table``), SSM (a client) and the runs' registry (``live_runs``: the
     runs of a connection that have not ended). ``gitlab``: the check of a GitLab token against its project when a save
-    carries one (``gitlab_api.check_token``, on gitlab.com; tests inject a fake)."""
+    carries one (``gitlab_api.check_token``, on the connection's instance, ``host``; tests inject a fake), after
+    ``public_host`` (``gitlab_instance.require_public``) found a self-managed instance's name public."""
 
     def __init__(self, table: Any, ssm: Callable[[], Any], prefix: str, key_id: str,
                  live_runs: Callable[[str], Sequence[str]], clock: Callable[[], datetime] = lambda: datetime.now(UTC),
-                 gitlab: Callable[[str, str, date], GitLabTokenFacts] | None = None, token_prefix: str = '') -> None:
+                 gitlab: GitLabCheck | None = None, token_prefix: str = '',
+                 public_host: Callable[[str], None] = require_public) -> None:
         self._table = table
         self._ssm = ssm
         self._prefix = prefix
         self._key_id = key_id
         self._live_runs = live_runs
         self._clock = clock
-        self._gitlab = gitlab if gitlab is not None else check_token
+        self._gitlab: GitLabCheck = gitlab if gitlab is not None else check_token
+        self._public_host = public_host
         #: (7.60.00) The write tokens' path ('' where the deployment names none: no token connection is stored).
         self._token_prefix = token_prefix
 
+    def _with_instance(self, connection_id: str, request: ConnectionRequest) -> ConnectionRequest:
+        """(8.00.00, G256) A GitLab save with its instance named: as the save names it, else the stored connection's
+        own (none stored: gitlab.com). A self-managed instance's name is resolved, every answer public, before the
+        token is sent there (``HostRefused``: 400). Any other save is as it came."""
+        if request.host != 'gitlab':
+            return request
+        named = request.gitlab_host
+        if named is None:
+            before = self._row(connection_id) or {}
+            live = before.get('removed') is not True and before.get('host') == 'gitlab'
+            named = _row_instance(before) if live else GITLAB_DEFAULT
+        if not is_default(named):
+            try:
+                self._public_host(named)
+            except HostRefused as refused:
+                raise invalid_request(str(refused)) from None
+        return replace(request, gitlab_host=named)
+
     def _checked_token(self, request: ConnectionRequest) -> tuple[ConnectionRequest, GitLabTokenFacts | None]:
-        """A GitLab save's token checked against its project, once, before anything is stored (``ConnectionRefused``
-        saying what to change, never the token): the request with the project's path as GitLab spells it, and what
-        the check found. Any other save is as it came."""
+        """A GitLab save's token checked against its project on its instance, once, before anything is stored
+        (``ConnectionRefused`` saying what to change, never the token): the request with the project's path as GitLab
+        spells it, and what the check found. Any other save is as it came."""
         if not isinstance(request.credential, ProjectToken):
             return request, None
         try:
-            facts = self._gitlab(request.credential.token, request.repository, self._clock().astimezone(UTC).date())
+            facts = self._gitlab(request.credential.token, request.repository, self._clock().astimezone(UTC).date(),
+                                 host=request.gitlab_host or GITLAB_DEFAULT)
         except TokenRefused as refused:
             raise ConnectionRefused(refused.kind, str(refused)) from None
         return replace(request, repository=facts.project), facts
@@ -730,6 +811,9 @@ class ConnectionStore:
         earlier: Mapping[str, Any] = before or {}
         if before is not None and earlier.get('removed') is not True and kind_of(earlier) != request.kind:
             raise ConnectionRefused('conflict', OTHER_KIND.format(kind=kind_of(earlier).replace('_', ' ')))
+        if before is not None and earlier.get('removed') is not True and _other_instance(earlier, request):
+            # (8.00.00, G256: the instance is the creation's; a save never moves a connection to another one)
+            raise ConnectionRefused('conflict', OTHER_INSTANCE)
         if before is None or earlier.get('removed') is True:
             check_new_connection_id(connection_id)
             if request.credential is None:
@@ -749,7 +833,7 @@ class ConnectionStore:
         connection as stored and whether it was created."""
         check_connection_id(connection_id)
         name = self._parameter(connection_id)
-        request, facts = self._checked_token(request)
+        request, facts = self._checked_token(self._with_instance(connection_id, request))
         try:
             before = self._row(connection_id)
             self._check_save(connection_id, request, before)
@@ -769,7 +853,8 @@ class ConnectionStore:
                                  connection_id)
         if isinstance(credential, ProjectToken):
             if facts is not None:
-                self._put_credential(name, gitlab_parameter_value(facts, credential), connection_id)
+                self._put_credential(name, gitlab_parameter_value(facts, credential,
+                                                                  request.gitlab_host or GITLAB_DEFAULT), connection_id)
         elif credential is not None:
             try:
                 self._put_credential(name, _value(request.repository, credential), connection_id)
@@ -782,6 +867,8 @@ class ConnectionStore:
         item: dict[str, Any] = {
             **_key(connection_id), 'connection_id': connection_id, 'host': request.host,
             'repository': request.repository, 'default_branch': request.default_branch, 'credential_set': True,
+            # (8.00.00, G256: a self-managed GitLab's instance, as the connection was created on it; none: gitlab.com)
+            'gitlab_host': _stored_instance(request),
             **_credential_fields(credential, facts, earlier),
             # (7.57.00: a public repository's or a fork's kind and facts, as the save names them; never a secret)
             **({'connection_kind': request.kind, **request.facts} if request.kind != KIND_REPOSITORY else {}),
