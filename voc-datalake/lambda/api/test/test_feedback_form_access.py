@@ -15,6 +15,7 @@ The four public routes are unchanged (test_feedback_form_public_hardening.py and
 """
 from __future__ import annotations
 
+import json
 from typing import Any
 
 import pytest
@@ -227,3 +228,59 @@ class TestContactDetailsFollowTheSourcesPolicy:
         latest = next(q for q in results['questions'] if q['id'] == 'q_which')['latest']
         assert (status, 'example.com' in raw['body'], [entry['value'] for entry in latest]) == (
             200, False, ['write to [EMAIL]'])
+
+    def test_a_workspaces_viewer_reads_the_report_and_compare_withheld_too(self, world, ws_form, lambda_context):
+        """The report's themes quote a test response's open text: a viewer's through the pattern pass, an editor's
+        as stored; the comparison names no address to either."""
+        _seed_contacts(world, lambda_context, ws_form, WS, WS_ADMIN)
+
+        def shows_address(who: dict, tail: str, query: dict) -> bool:
+            status, answer = _call(lambda_context, 'GET', f'/feedback-forms/{ws_form}{tail}', claims=who, ws=WS,
+                                   query={'include_test': 'true', **query})
+            assert status == 200, answer
+            return 'example.com' in json.dumps(answer)
+
+        assert [shows_address(who, tail, query) for who in (VIEWER, EDITOR_2)
+                for tail, query in (('/report', {}), ('/compare', {'with': ws_form}))] == [False, False, True, False]
+
+
+# ── A workspace's viewer reads within the workspace's own category and source access ───────────────────────────
+
+def _seen_by(lambda_context: Any, form_id: str, who: dict) -> tuple[int, int, int]:
+    """What ``who`` sees of the ``WS`` form, test responses included: results' real and test counts, and the
+    responses' total."""
+    query = {'include_test': 'true'}
+    results = _call(lambda_context, 'GET', f'/feedback-forms/{form_id}/results', claims=who, ws=WS, query=query)[1]
+    page = _call(lambda_context, 'GET', f'/feedback-forms/{form_id}/responses', claims=who, ws=WS, query=query)[1]
+    return results['responses'] - results['test_responses'], results['test_responses'], page['total']
+
+
+def _grant(world: dict, pk: str, who: dict, **access: Any) -> None:
+    world['aggregates'].put_item(Item={'pk': pk, 'sk': f"USER#{who['sub']}", **access})
+
+
+@pytest.mark.usefixtures('world')
+class TestAWorkspaceViewerReadsWithinItsAccess:
+    """The owner's guard, its first half: a viewer's results and responses pass the same category and source filters
+    as the workspace's feedback reads (shared/category_gate.py ``scope_for_event``), from the workspace's own
+    ``WS#{ws}#CATEGORY_ACCESS`` row and source profiles, never the deployment's."""
+
+    def test_the_workspaces_own_category_row_limits_its_viewer(self, world, ws_form, lambda_context):
+        _seed_contacts(world, lambda_context, ws_form, WS, WS_ADMIN)
+        assert _seen_by(lambda_context, ws_form, VIEWER) == (1, 1, 2)
+        _grant(world, f'WS#{WS}#CATEGORY_ACCESS', VIEWER, categories=['billing'])
+        assert _seen_by(lambda_context, ws_form, VIEWER) == (0, 0, 0)
+
+    def test_the_deployments_category_row_limits_nothing_inside_the_workspace(self, world, ws_form, lambda_context):
+        _seed_contacts(world, lambda_context, ws_form, WS, WS_ADMIN)
+        _grant(world, 'CATEGORY_ACCESS', VIEWER, categories=['billing'], sources=[])
+        assert _seen_by(lambda_context, ws_form, VIEWER) == (1, 1, 2)
+
+    def test_the_workspaces_restricted_source_hides_its_responses_from_its_viewer(self, world, ws_form,
+                                                                                lambda_context):
+        """The workspace's own source profiles (its ``SETTINGS#sources`` row) mark the form source restricted."""
+        _seed_contacts(world, lambda_context, ws_form, WS, WS_ADMIN)
+        world['aggregates'].put_item(Item={'pk': f'WS#{WS}#SETTINGS#sources', 'sk': 'config',
+                                           'sources': [{'id': 'feedback_form', 'restricted': True}]})
+        assert (_seen_by(lambda_context, ws_form, VIEWER), _seen_by(lambda_context, ws_form, WS_ADMIN)) == (
+            (0, 0, 0), (1, 1, 2))

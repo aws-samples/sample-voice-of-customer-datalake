@@ -1047,8 +1047,9 @@ not change the form with contact details through the source's PII policy
 ([Access to form management](#access-to-form-management)). Each caller sees only
 what both of their scopes admit, as on every feedback read route: **category access** (an item's `category`) AND
 **source access** (its `source_platform`, `feedback_form`: no `sources` grant means every source that is not
-`restricted`; `shared/category_access.py` `admits_item`), against the workspace's categories and source profiles in
-a workspace. A test response has neither of its own, so it is judged as the form files its responses: source
+`restricted`; `shared/category_access.py` `admits_item`), against the workspace's categories, source profiles and own
+access rows (`WS#{ws}#CATEGORY_ACCESS`, never the person's deployment row; its admin role sees everything, the
+deployment's `admins` group nothing more) in a workspace. A test response has neither of its own, so it is judged as the form files its responses: source
 `feedback_form` under the form's own category (`other` when it routes to none). So where `feedback_form` is
 restricted, a caller without a grant for it gets empty Results, Responses and CSV (no answers, no contact details, no
 test responses), never a 403, as the stats route counts nothing for them; an admin, or a caller granted the source,
