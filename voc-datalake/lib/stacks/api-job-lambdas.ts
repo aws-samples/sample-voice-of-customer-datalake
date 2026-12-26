@@ -39,9 +39,12 @@ export const PRODUCT_SOURCE_TEXT_READ = 'projects/*/product_docs/extracted/*';
 export const PRODUCT_SOURCE_IMAGE_READ = 'projects/*/product_docs/raw/*';
 /** The text of a workspace's projects' sources, `ws/{one workspace id}/projects/…` (3h-S8: the extract runs in its
  *  job's workspace), beside the deployment's `PRODUCT_SOURCE_TEXT_READ`: each scope by its own key shape, one id
- *  segment, never a leading `*` (voc-eval2's note on 7.194.00: that reached any prefix ending in `projects/…`). No
- *  workspace image: one is refused at upload in a workspace until the model picks move (decision 6). */
+ *  segment, never a leading `*` (voc-eval2's note on 7.194.00: that reached any prefix ending in `projects/…`). */
 export const WORKSPACE_PRODUCT_SOURCE_TEXT_READ = `${WORKSPACE_DATA_PREFIX}${WORKSPACE_ID_PATTERN}/${PRODUCT_SOURCE_TEXT_READ}`;
+/** An image a workspace's project uploaded, `ws/{one workspace id}/projects/…/raw/…` (8.00.00: a workspace takes an
+ *  image upload as the deployment does, and its extract sends that image), beside the deployment's
+ *  `PRODUCT_SOURCE_IMAGE_READ`, by the same one-id-segment shape. */
+export const WORKSPACE_PRODUCT_SOURCE_IMAGE_READ = `${WORKSPACE_DATA_PREFIX}${WORKSPACE_ID_PATTERN}/${PRODUCT_SOURCE_IMAGE_READ}`;
 
 export interface JobLambdas {
   /** Builds prototypes too, so it holds the pin-form submit base URL (wired once the RestApi exists). */
@@ -227,11 +230,14 @@ export function createJobLambdas(ctx: ApiStackContext, projects: ProjectsLambda)
   // *.webp, lambda/shared/image_limits.py) puts three more resources in this statement and the policy at 7,451 of
   // 10,240 characters, past that 70% (7,168), and the code reads raw/ only by a key it derives with an image's
   // extension (product_doc_raw_key). Since 3h-S8 a workspace's projects' text too, by its own pattern
-  // (WORKSPACE_PRODUCT_SOURCE_TEXT_READ: the extract runs in its job's workspace; no image there yet).
+  // (WORKSPACE_PRODUCT_SOURCE_TEXT_READ: the extract runs in its job's workspace), and since 8.00.00 a workspace's
+  // image upload (WORKSPACE_PRODUCT_SOURCE_IMAGE_READ: the key product_doc_raw_key derives under ws/{ws}/).
   documentGeneratorRole.addToPrincipalPolicy(new iam.PolicyStatement({
     actions: ['s3:GetObject'],
-    resources: [PRODUCT_SOURCE_TEXT_READ, WORKSPACE_PRODUCT_SOURCE_TEXT_READ, PRODUCT_SOURCE_IMAGE_READ]
-      .map((key) => rawDataBucket.arnForObjects(key)),
+    resources: [
+      PRODUCT_SOURCE_TEXT_READ, WORKSPACE_PRODUCT_SOURCE_TEXT_READ,
+      PRODUCT_SOURCE_IMAGE_READ, WORKSPACE_PRODUCT_SOURCE_IMAGE_READ,
+    ].map((key) => rawDataBucket.arnForObjects(key)),
   }));
   // Prototype HTML: write new prototypes + read prior ones (feedback-driven
   // regeneration reads the prior prototype's HTML back out of S3). The object reads and puts are scoped to
