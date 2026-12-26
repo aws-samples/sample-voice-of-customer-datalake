@@ -76,8 +76,10 @@ def specs(tool_spec: Callable[..., Built]) -> tuple[Built, ...]:
                    'paths': paths}, ('task_id', 'role', 'language')),
         tool_spec('complete_step', 'Record a step you did yourself (an agent step of your own role) or close a board '
                   'once everything on it is done.', {'step': step}, ('step',)),
-        tool_spec('fan_out', 'Record a map step\'s shards: the repository\'s packages, as paths, at most its '
-                  'shard_cap.', {'step': step, 'shards': {**paths, 'description': 'Repository paths, each once.'}},
+        tool_spec('fan_out', 'Record a map step\'s shards, at most its shard_cap, each once: by packages, the '
+                  'repository\'s packages, as paths; by history or pr_pages, its pages, history/<n> or pr_pages/<n> '
+                  'from 1 (read_history_page or read_pull_requests says how many there are).',
+                  {'step': step, 'shards': {**paths, 'description': 'Repository paths or pages, each once.'}},
                   ('step', 'shards')),
         tool_spec('read_knowledge', 'The repository\'s knowledge pack (its root\'s): conventions, build and test '
                   'commands, the parts that matter.', {}),

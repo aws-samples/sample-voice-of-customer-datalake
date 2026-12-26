@@ -22,7 +22,11 @@ What each step type means here:
   plan) is the run coordinator's to do: it records the step done itself (``complete``).
 - ``map`` (``shard_by: packages``): the run coordinator lists the packages from its checkout (``fan_out``, at most the
   map's ``shard_cap``); every agent step between the map and its reduce then takes one task per shard and is done
-  when every shard's task is. ``history`` and ``pr_pages`` have no shard source yet: the map stops at a person.
+  when every shard's task is. (8.00.00, G248) ``history`` and ``pr_pages``: the shards are pages, ``history/<n>`` and
+  ``pr_pages/<n>`` (``outputs.page_shard``: the repository's history, 50 commits a page, and its pull requests, 20 a
+  page), which the coordinator counts with ``read_history_page`` / ``read_pull_requests`` and lists, each from 1 to
+  the cap, once (``fan_out_refusal``); such a map runs only when every step after it is a page reader's
+  (``outputs.PAGE_READERS``: the mapper, whose tools read its page), else it stops at a person.
 - ``reduce``: where the map's shards meet, done once every shard of the agent steps before it is (the next step reads
   their results).
 - ``board``: tasks for its claimers, posted by the run coordinator and by its posters (each within the board's own
@@ -75,7 +79,14 @@ from typing import Any, Final
 from engineering.board.store import COORDINATOR
 from engineering.flow.ledger import FINAL_GO_ROLE
 from engineering.flow.ledger import GATE_RUNNER_ROLE as GATE_RUNNER
-from engineering.runtime.outputs import APPROVE, PLAN_REVIEWER, REQUEST_CHANGES
+from engineering.runtime.outputs import (
+    APPROVE,
+    PAGE_READERS,
+    PAGE_SOURCES,
+    PLAN_REVIEWER,
+    REQUEST_CHANGES,
+    page_shard,
+)
 from shared.timestamps import parse_iso
 from shared.workflow_engineering import NODE_STOP_AT_PR, SCHEMA_V2, VERDICT_STEPS
 
@@ -106,8 +117,9 @@ DECISION_PREFIX: Final = 'flow:'
 TASK_DONE: Final = 'done'
 TASK_ENDED: Final = frozenset({'done', 'failed', 'needs_human'})
 
-#: The map shard sources the runtime has: the run coordinator lists the repository's packages from its checkout.
-SHARD_SOURCES: Final = frozenset({'packages'})
+#: The map shard sources the runtime has: the run coordinator lists the repository's packages from its checkout, or
+#: (8.00.00, G248) the pages of its history or of its pull requests (``outputs.PAGE_SOURCES``).
+SHARD_SOURCES: Final = frozenset({'packages', *PAGE_SOURCES})
 #: A quality gate step's tasks: the gate runner's (packs and review rounds), the revisers' (a blocking finding's fix,
 #: committed and reviewed) and, once a gate runner's task is done, the final go's.
 GATE_ROLES: Final = (GATE_RUNNER, 'fixer', 'builder', 'committer', 'commit-reviewer', FINAL_GO_ROLE)
@@ -135,6 +147,13 @@ NEXT: Final = {
     'plan_check': ("post the plan reviewer's task (it reads the newest plan); when it asks for changes, have the "
                    'planner write the plan again (a hunter task at this step, or write it yourself for your own plan), '
                    'then post the reviewer\'s task again'),
+}
+#: (8.00.00, G248) What the run coordinator does at a ready map by pages, by its ``shard_by``.
+NEXT_PAGES: Final = {
+    'history': ('count the pages of the repository\'s history with read_history_page (page 1 says how many), then '
+                'record history/1 to history/<the last>, at most its shard_cap (fan_out)'),
+    'pr_pages': ('count the pages of the repository\'s pull requests with read_pull_requests (page 1 says how many), '
+                 'then record pr_pages/1 to pr_pages/<the last>, at most its shard_cap (fan_out)'),
 }
 
 
@@ -453,6 +472,14 @@ class Plan:
         cap = flow_step.params.get('shard_cap', 200)
         if not 0 < len(shards) <= cap or len(set(shards)) != len(shards):
             return f'map {step} takes 1 to {cap} shards, each once'
+        source = str(flow_step.params.get('shard_by', ''))
+        if source in PAGE_SOURCES:
+            # (8.00.00, G248) a map by pages takes its own pages, each a page number from 1 to its cap
+            wrong = next((shard for shard in shards
+                          if (page := page_shard(shard)) is None or page[0] != source or page[1] > cap), None)
+            if wrong is not None:
+                return (f'map {step} takes the pages {source}/1 to {source}/{cap}, not {wrong[:80]!r}: count them '
+                        'first (page 1 says how many)')
         return None
 
     def view(self) -> dict[str, Any]:
@@ -481,6 +508,8 @@ class Plan:
             return NEXT['coordinator']
         if step.type == 'agent' and step.id in self.flow.region:
             return NEXT['shards']
+        if step.type == 'map':
+            return NEXT_PAGES.get(str(step.params.get('shard_by', '')), NEXT['map'])
         return NEXT.get(step.type, '')
 
 
@@ -617,10 +646,26 @@ class _Conductor:
         if step.id in self.board.fanned_out:
             return self._state(step, DONE)
         shard_by = str(step.params.get('shard_by', ''))
-        if shard_by in SHARD_SOURCES:
-            return self._state(step, READY)
-        return self._passed_or(step, f'no shard source for {shard_by or "this map"} yet (the runtime lists only a '
-                                     "repository's packages): a person decides")
+        if shard_by not in SHARD_SOURCES:
+            return self._passed_or(step, f'no shard source for {shard_by or "this map"} yet (the runtime lists a '
+                                         "repository's packages, or its history's or pull requests' pages): a "
+                                         'person decides')
+        unread = self._page_steps_unread(step, shard_by)
+        return self._state(step, READY) if not unread else self._passed_or(step, unread)
+
+    def _page_steps_unread(self, step: Step, shard_by: str) -> str:
+        """(8.00.00, G248) Why a map by pages cannot run: a step after it that is no page reader's agent step
+        (``outputs.PAGE_READERS``), whose task could not read its page; '' when there is none, or for a map by
+        packages."""
+        if shard_by not in PAGE_SOURCES:
+            return ''
+        after = (self.flow.steps[s] for s in self.flow.order if self.flow.region.get(s) == step.id)
+        other = next((s for s in after if s.type != 'agent' or s.params.get('role') not in PAGE_READERS), None)
+        if other is None:
+            return ''
+        readers = ', '.join(sorted(PAGE_READERS))
+        return (f'a map by {shard_by} gives each shard a page, which only a {readers} task reads, and step {other.id} '
+                'after it is not one: a person decides')
 
     def _board(self, step: Step) -> StepState:
         tally = self._tally(step.id, self.tasks.get(step.id, ()))

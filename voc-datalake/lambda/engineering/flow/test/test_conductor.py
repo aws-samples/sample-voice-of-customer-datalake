@@ -257,11 +257,12 @@ def test_the_feature_board_waits_for_the_plan_check_after_the_coordinators_plan(
     assert [(s.step, s.status) for s in stored.plan().live()] == [('plan', READY), ('board', COLLECTING)]
 
 
-def test_pr_review_stops_at_its_map_with_no_shard_source_and_goes_on_only_past_a_persons_decision():
+def test_pr_review_stops_at_its_map_since_its_reviewer_reads_no_page_and_goes_on_only_past_a_persons_decision():
+    # (8.00.00, G248: pr_pages is a shard source now, read by the mapper alone; the review step is the pr-reviewer's)
     run = Run(TEMPLATES['pr-review'])
     plan = run.plan()
     assert (plan.outcome, plan.at, plan.steps['map'].status) == (AT_A_PERSON, 'map', STOPPED)
-    assert 'no shard source for pr_pages' in plan.reason
+    assert 'a map by pr_pages gives each shard a page' in plan.reason and 'step review' in plan.reason
     assert run.drive() == [('person', 'map'), ('task', 'comment', 'pr-reviewer'), ('finished', 'end')]
     after = run.plan()
     assert (after.steps['map'].status, after.steps['review'].status, after.steps['reduce'].status) == (

@@ -9,8 +9,8 @@ nothing else (connectors/handler.py). The broker takes the caller's role, run an
 the body, so nothing a session sends can speak for another, and it alone decides what a role may do and when
 (connectors/broker.py: the role, the run, the dial, the CI attestation, the GO ledger, the write rules).
 
-- ``read``: a page of a file, a history, an issue or a pull request (every role's). Retried on a 503 or a lost
-  connection, twice, backing off: reading twice reads once.
+- ``read``: a page of a file, a history, an issue, a pull request or (8.00.00) the repository's pull requests (every
+  role's). Retried on a 503 or a lost connection, twice, backing off: reading twice reads once.
 - ``push`` (the committer's ``push_bundle``), ``open_draft_pr`` (the PR author's ``open_or_update_draft_pr``: the
   run's pull request, ready for review unless the run's flow says ``pr: draft``), ``comment`` (the PR reviewer's
   ``post_comment``, and the understander's on the run's issue) and ``label_issue`` (7.50.00, the understander's triage
@@ -52,8 +52,9 @@ from engineering.runtime.harness.ports import BrokerRefused, WriteOutcomeUnknown
 from engineering.runtime.outputs import is_submitted_patch
 
 #: What a read reads (connectors/handler.py ``_READ_KINDS``, and since 7.52.00 the accepted tenets, its
-#: ``TENETS_READ``: a test holds them equal; the images do not ship the handler).
-READ_KINDS: Final = frozenset({'file', 'history', 'issue', 'pull_request', TENETS_READ})
+#: ``TENETS_READ``: a test holds them equal; the images do not ship the handler). Since 8.00.00 (G248) also a page of
+#: the repository's pull requests (``pull_requests``: harness/page_tools.py).
+READ_KINDS: Final = frozenset({'file', 'history', 'issue', 'pull_request', 'pull_requests', TENETS_READ})
 #: Every call's wait: above the broker function's own limit (120 s, engineering-broker.ts), so the broker's answer
 #: always arrives first.
 TIMEOUT_SECONDS: Final = 125
