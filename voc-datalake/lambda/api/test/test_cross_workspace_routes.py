@@ -91,6 +91,7 @@ from cross_workspace_worlds import (
     KnownGap,
     RouteCase,
     World,
+    mcp_claims,
     table_snapshot,
 )
 from moto import mock_aws
@@ -107,6 +108,7 @@ from test_route_admin_gates import (
 )
 
 from shared.api import get_caller_groups
+from shared.project_access import MCP_DELEGATED_OPS
 from shared.workspace import NOT_FOUND
 
 RESOLVER = 'resolve_workspace'
@@ -871,8 +873,15 @@ def case_problems(route: str, case: RouteCase) -> list[str]:
         problems.append('refusal_without_a_workspace (module.NAME) only beside status_without_a_workspace')
     if case.refusal_code_without_a_workspace and not case.refusal_without_a_workspace:
         problems.append('refusal_code_without_a_workspace only beside the refusal it is the code of')
-    problems += [f'forwarded_unchecked {name!r} is not an id of the request, or has no reason'
-                 for name, why in case.forwarded_unchecked.items() if name not in named or not why.strip()]
+    return problems + _sending_problems(case, named)
+
+
+def _sending_problems(case: RouteCase, named: set[str]) -> list[str]:
+    """Why ``case``'s ``forwarded_unchecked`` or ``delegated_op`` is off (empty when neither is)."""
+    problems = [f'forwarded_unchecked {name!r} is not an id of the request, or has no reason'
+                for name, why in case.forwarded_unchecked.items() if name not in named or not why.strip()]
+    if case.delegated_op and case.delegated_op not in MCP_DELEGATED_OPS:
+        problems.append(f'delegated_op {case.delegated_op!r} is no operation the global MCP server clears')
     return problems
 
 
@@ -972,9 +981,11 @@ def _filled(value: Any, ids: dict[str, str]) -> Any:
 
 def _send(world: World, case: RouteCase, route: str, *, ws: str | None, ids: dict[str, str],
           caller: dict) -> tuple[int, Any]:
-    """The case's request with ``ids`` in its path, body and query."""
+    """The case's request with ``ids`` in its path, body and query (an MCP tool's route: as the global MCP server sends
+    it for a token ``caller`` minted, ``mcp_claims``)."""
+    sent_as = mcp_claims(caller, case.delegated_op) if case.delegated_op else caller
     return world.call(route.split(maxsplit=1)[0], _path(route, {**case.shared, **ids}), ws=ws,
-                      body=_filled(case.body, ids), query=_filled(case.query, ids), caller=caller)
+                      body=_filled(case.body, ids), query=_filled(case.query, ids), caller=sent_as)
 
 
 def _external_writes(world: World, since: dict[str, int]) -> list[str]:

@@ -11,25 +11,10 @@ from __future__ import annotations
 #: The routes that act in the workspace with the seam on whose case is not written yet, by slice
 #: (S1 projects_handler.py, S2 the routers under its middleware, S3 settings, ballots and
 #: engineering settings; W4 the engineering agents, every workspace's own since 8.00.00: their cases are
-#: engineering_cross_workspace.py's ``ENGINEERING_CASES``, run by test_cross_workspace_case_tables.py). The W4 rows
-#: left: the routes that call GitHub (an App's manifest, conversion, installation, check and install, a public
-#: repository's search and connection, a fork, a token's check) or are the MCP tool's (a run request, its confirm).
+#: engineering_cross_workspace.py's ``ENGINEERING_CASES``, run by test_cross_workspace_case_tables.py; since W7c the
+#: routes that call GitHub too, against its fake GitHub, and the MCP tool's run request, sent as that server sends it).
 #: Each leaves this table in the change that adds its case.
 CASES_TO_WRITE: dict[tuple[str, str], str] = {
-    ('agents_engineering_token_routes.py', 'POST /agents/engineering/token-connections'): 'W4',
-    ('agents_engineering_token_routes.py', 'PUT /agents/engineering/connections/<connection_id>/token'): 'W4',
-    ('agents_handler.py', 'DELETE /agents/engineering/github-apps/<app_id>'): 'W4',
-    ('agents_handler.py', 'GET /agents/engineering/public-repositories'): 'W4',
-    ('agents_handler.py', 'POST /agents/engineering/connections/<connection_id>/fork'): 'W4',
-    ('agents_handler.py', 'POST /agents/engineering/github-apps/<app_id>/check'): 'W4',
-    ('agents_handler.py', 'POST /agents/engineering/github-apps/<app_id>/install'): 'W4',
-    ('agents_handler.py', 'POST /agents/engineering/github-apps/conversions'): 'W4',
-    ('agents_handler.py', 'POST /agents/engineering/github-apps/installations'): 'W4',
-    ('agents_handler.py', 'POST /agents/engineering/github-apps/manifest'): 'W4',
-    ('agents_handler.py', 'POST /agents/engineering/public-connections'): 'W4',
-    ('agents_handler.py', 'POST /agents/engineering/requests'): 'W4',
-    ('agents_handler.py', 'POST /agents/engineering/requests/<request_id>/confirm'): 'W4',
-    ('agents_handler.py', 'PUT /agents/engineering/connections/<connection_id>/upstream'): 'W4',
 }
 
 #: Still the deployment's with the seam on: outside a workspace they act on the deployment's own rows, and inside one

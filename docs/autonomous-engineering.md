@@ -29,8 +29,11 @@ the deployment's own scope keeps the names of before; a run reads only its scope
 deployment's. Since 8.00.00 a workspace's hard cap, Fable switch and roles' model choices are its own too
 (`WS#<ws>#SETTINGS#engineering`, read by its routes and its runs; one it never set reads the defaults, never the
 deployment's), and its connections follow its own GitHub Issues source
-([github-issues.md](github-issues.md#configured-by-your-github-connection-75002)). The GitHub App, fork, public
-repository and token routes, and the MCP run request, have no two-workspace case yet.
+([github-issues.md](github-issues.md#configured-by-your-github-connection-75002)). Every engineering route has its
+two-workspace case, the GitHub App, fork, public repository and token routes against a fake GitHub that gives each
+workspace its own Apps, keys and installation, and the MCP run request sent as the global MCP server sends it
+(`voc-datalake/lambda/api/test/engineering_github_cases.py`); the `voc-agent` label a check or an installation
+ensures is asked for in the workspace's own scope, so its own App's key signs it.
 
 Connect a GitHub or GitLab repository and let agents learn how the team works, then work that way: understand issues,
 fix bugs, build features, review pull requests. Every change goes through the quality gate: deterministic checks,

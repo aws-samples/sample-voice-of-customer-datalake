@@ -2191,6 +2191,9 @@ _REQUEST_ERRORS = {'invalid': ValidationError, 'not_found': NotFoundError, 'conf
 REQUEST_FIELDS = frozenset({'agent_id', 'issue', 'prd', 'note'})
 REQUEST_NOT_FOUND = 'Run request not found'
 NOT_AN_AUTOMATION = 'No such enabled engineering automation'
+#: ``POST /agents/engineering/requests`` from anyone but the MCP tool engineering_run_request (an administrator signed
+#: in starts the Run now itself): the route's 400.
+RUN_REQUEST_OVER_MCP_ONLY = 'a run request is how a local assistant asks for a Run now: start it with Run now'
 #: What each kind of automation's Run now takes ('none': a bug hunt of the whole repository).
 _TAKES: Final = {'bug': ['issue', 'none'], 'feature_request': ['issue', 'prd']}
 
@@ -2289,7 +2292,7 @@ def request_engineering_run():
     requests, caller = _run_requests('run_request')
     via = project_access.mcp_via(caller, project_access.claims_from_event(app.current_event.raw_event))
     if via is None:
-        raise ValidationError('a run request is how a local assistant asks for a Run now: start it with Run now')
+        raise ValidationError(RUN_REQUEST_OVER_MCP_ONLY)
     agent, run_now, note = _request_body(json_object_body(app))
     from engineering.run_requests import NewRequest
 

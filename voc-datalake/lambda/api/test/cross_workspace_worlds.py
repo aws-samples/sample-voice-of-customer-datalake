@@ -177,6 +177,24 @@ class RouteCase:
     #: no one's data: the one-id check then expects it to answer as for an unknown id without asking that A's own id
     #: answer otherwise (for every other id it does, so a swap that changes nothing proves nothing).
     forwarded_unchecked: dict[str, str] = field(default_factory=dict)
+    #: A route only the global MCP server calls (an MCP tool's, project_access.py ``MCP_DELEGATED_OPS``): every check
+    #: sends its request as that server sends it for a token the caller minted (``mcp_claims``: the token's delegated
+    #: claims, cleared for this one operation), in the place the check names.
+    delegated_op: str = ''
+
+
+#: The token every case's MCP call is made with (the caller's own: its minter).
+MCP_MINTED = 'tok_casew7c1'
+
+
+def mcp_claims(caller: dict, op: str) -> dict[str, str]:
+    """The claims the global MCP server sends for a token ``caller`` minted, cleared for operation ``op`` alone
+    (shared/mcp_delegate.py ``synthetic_claims``, then api/mcp_global_handler.py ``_claims_for``): no group, the
+    minter as the acting subject."""
+    from shared.mcp_delegate import synthetic_claims
+    from shared.project_access import MCP_OP_CLAIM
+
+    return {**synthetic_claims({'token_id': MCP_MINTED, 'created_by': caller['sub']}), MCP_OP_CLAIM: op}
 
 
 @dataclass(frozen=True)
