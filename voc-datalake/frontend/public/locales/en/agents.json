@@ -2802,10 +2802,11 @@
   "registry": {
     "judgementFable": {
       "title": "Fable for the judgement seats",
-      "description": "The six judgement seats (the coordinator, the hunter, the plan, commit and pull request reviewers and the final go) run Opus 5.5. Turned on, they run Fable 5.2 instead where this deployment can: on the native harness, once the account's data retention allows it. A seat on Kiro keeps its Kiro model: Fable runs only on the native harness, where the account's data retention holds its calls. A role's own model choice still wins.",
+      "description": "The six judgement seats (the coordinator, the hunter, the plan, commit and pull request reviewers and the final go) run Opus 5.5. Turned on, they run Fable 5.2 instead where this deployment can: natively once the account's data retention allows it, and on Kiro once the key's model list names a Fable model. A role's own model choice still wins.",
       "label": "Use Fable for the judgement seats",
       "seats": "What it does for each seat",
       "seatNative": "runs Fable 5.2 on the native harness",
+      "seatKiro": "runs {{model}} on Kiro",
       "seatKeeps": "keeps its model: {{reason}}",
       "turnedOn": "Turned on by {{who}} on {{when}}",
       "turnedOff": "Turned off by {{who}} on {{when}}",

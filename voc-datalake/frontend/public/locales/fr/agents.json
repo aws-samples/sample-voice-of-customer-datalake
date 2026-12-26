@@ -2876,10 +2876,11 @@
   "registry": {
     "judgementFable": {
       "title": "Fable pour les postes de jugement",
-      "description": "Les six postes de jugement (le coordinateur, le chercheur, les relecteurs du plan, du commit et de la pull request, et l'accord final) utilisent Opus 5.5. Activé, ils utilisent Fable 5.2 là où ce déploiement le peut : sur le harnais natif, dès que la conservation des données du compte le permet. Un poste sur Kiro garde son modèle Kiro : Fable ne s'exécute que sur le harnais natif, où la conservation des données du compte couvre ses appels. Le choix de modèle propre à un rôle reste prioritaire.",
+      "description": "Les six postes de jugement (le coordinateur, le chercheur, les relecteurs du plan, du commit et de la pull request, et l'accord final) utilisent Opus 5.5. Activé, ils utilisent Fable 5.2 là où ce déploiement le peut : en natif dès que la conservation des données du compte le permet, et sur Kiro dès que la liste de modèles de la clé nomme un modèle Fable. Le choix de modèle propre à un rôle reste prioritaire.",
       "label": "Utiliser Fable pour les postes de jugement",
       "seats": "Ce qu'il change pour chaque poste",
       "seatNative": "utilise Fable 5.2 sur le harnais natif",
+      "seatKiro": "utilise {{model}} sur Kiro",
       "seatKeeps": "garde son modèle : {{reason}}",
       "turnedOn": "Activé par {{who}} le {{when}}",
       "turnedOff": "Désactivé par {{who}} le {{when}}",

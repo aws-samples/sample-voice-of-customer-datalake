@@ -2876,10 +2876,11 @@
   "registry": {
     "judgementFable": {
       "title": "Fable para as funções de avaliação",
-      "description": "As seis funções de avaliação (o coordenador, o caçador, os revisores do plano, do commit e do pull request e a aprovação final) usam o Opus 5.5. Ativado, passam a usar o Fable 5.2 onde esta implementação o permitir: no ambiente nativo, quando a retenção de dados da conta o permitir. Uma função no Kiro mantém o seu modelo do Kiro: o Fable só é executado no ambiente nativo, onde a retenção de dados da conta abrange as suas chamadas. A escolha de modelo própria de uma função continua a prevalecer.",
+      "description": "As seis funções de avaliação (o coordenador, o caçador, os revisores do plano, do commit e do pull request e a aprovação final) usam o Opus 5.5. Ativado, passam a usar o Fable 5.2 onde esta implementação o permitir: no ambiente nativo quando a retenção de dados da conta o permitir, e no Kiro quando a lista de modelos da chave incluir um modelo Fable. A escolha de modelo própria de uma função continua a prevalecer.",
       "label": "Usar o Fable nas funções de avaliação",
       "seats": "O que faz em cada função",
       "seatNative": "usa o Fable 5.2 no ambiente nativo",
+      "seatKiro": "usa {{model}} no Kiro",
       "seatKeeps": "mantém o seu modelo: {{reason}}",
       "turnedOn": "Ativado por {{who}} em {{when}}",
       "turnedOff": "Desativado por {{who}} em {{when}}",

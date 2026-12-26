@@ -2856,10 +2856,11 @@
   "registry": {
     "judgementFable": {
       "title": "Fable für die Bewertungsrollen",
-      "description": "Die sechs Bewertungsrollen (Koordinator, Hunter, die Plan-, Commit- und Pull-Request-Prüfer und die finale Freigabe) laufen mit Opus 5.5. Eingeschaltet laufen sie stattdessen mit Fable 5.2, wo diese Bereitstellung es kann: im nativen Harness, sobald die Datenaufbewahrung des Kontos es erlaubt. Eine Rolle auf Kiro behält ihr Kiro-Modell: Fable läuft nur im nativen Harness, wo die Datenaufbewahrung des Kontos seine Aufrufe erfasst. Die eigene Modellwahl einer Rolle hat weiterhin Vorrang.",
+      "description": "Die sechs Bewertungsrollen (Koordinator, Hunter, die Plan-, Commit- und Pull-Request-Prüfer und die finale Freigabe) laufen mit Opus 5.5. Eingeschaltet laufen sie stattdessen mit Fable 5.2, wo diese Bereitstellung es kann: nativ, sobald die Datenaufbewahrung des Kontos es erlaubt, und auf Kiro, sobald die Modellliste des Schlüssels ein Fable-Modell nennt. Die eigene Modellwahl einer Rolle hat weiterhin Vorrang.",
       "label": "Fable für die Bewertungsrollen verwenden",
       "seats": "Was es für jede Rolle bewirkt",
       "seatNative": "läuft mit Fable 5.2 im nativen Harness",
+      "seatKiro": "läuft mit {{model}} auf Kiro",
       "seatKeeps": "behält ihr Modell: {{reason}}",
       "turnedOn": "Eingeschaltet von {{who}} am {{when}}",
       "turnedOff": "Ausgeschaltet von {{who}} am {{when}}",

@@ -15,7 +15,7 @@ from __future__ import annotations
 
 import os
 import time
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from decimal import Decimal
@@ -84,18 +84,23 @@ def _failed(what: str, error: Exception) -> ReadFailed:
 def settings_from_environment(card_models: Mapping[str, str], region: str,
                               model_choices: Mapping[str, str] | None = None,
                               env: Mapping[str, str] | None = None,
-                              judgement: judgement_fable.Setting | None = None) -> Settings:
+                              judgement: judgement_fable.Setting | None = None,
+                              listed: Iterable[str] = ()) -> Settings:
     """The deployment's settings the checks read, from the Agents API's environment (``env``, the process's by default:
     one environment for every setting); ``model_choices`` (7.58.00): each role's model choice, the Registry's (a card
     names none: its model is the default); ``judgement`` (7.617.00): the stored "Use Fable for the judgement seats"
     (None: off), whose native seats' choices (``judgement_fable.applied`` on ``env``, as at a start) sit beneath the
-    roles' own (``Settings.judgement_choices``); a seat on Kiro keeps its Kiro pick (Fable native-only by design,
-    8.00.00: ``judgement_fable.NATIVE_ONLY``)."""
+    roles' own (``Settings.judgement_choices``); ``listed`` (7.617.00): the stored Kiro key's listed models, read where
+    a seat runs on Kiro with the setting on, whose listed Fable such a seat runs (``Settings.judgement_kiro``)."""
     env = os.environ if env is None else env
     try:
-        judgement_choices = judgement_fable.applied(judgement or judgement_fable.Setting(), env).choices
+        applied = judgement_fable.applied(judgement or judgement_fable.Setting(), env, listed).choices
     except RuntimeRefused:   # (a harness switch off its shape: the stack refuses one at synth; `_kiro_roles` too)
-        judgement_choices = {}
+        applied = {}
+    judgement_choices = {seat: choice for seat, choice in applied.items()
+                         if not choice.startswith(judgement_fable.KIRO_FABLE)}
+    judgement_kiro = {seat: choice.removeprefix(judgement_fable.KIRO_FABLE) for seat, choice in applied.items()
+                      if choice.startswith(judgement_fable.KIRO_FABLE)}
     raw_mib = env.get(BUILD_MEMORY_ENV, '0').strip() or '0'
     raw_sessions = env.get(MAX_SESSIONS_ENV, '').strip()
     return Settings(
@@ -106,7 +111,7 @@ def settings_from_environment(card_models: Mapping[str, str], region: str,
         max_sessions=int(raw_sessions) if raw_sessions.isdigit() else DEFAULT_MAX_SESSIONS,
         card_models=dict(card_models), kiro_roles=_kiro_roles(env.get(HARNESS_ENV)),
         kiro_key_parameter=key_parameter(env), kiro_version=KIRO_CLI_VERSION,   # (the request's scope's key, 8.00.00)
-        model_choices=dict(model_choices or {}), judgement_choices=judgement_choices,
+        model_choices=dict(model_choices or {}), judgement_choices=judgement_choices, judgement_kiro=judgement_kiro,
         native_models=enabled_native_models(env),
         fable_retention=env.get(FABLE_RETENTION_ENV, ''), retention_held=_retention_held(env),
         fable_retention_parameter=env.get(FABLE_RETENTION_PARAMETER_ENV, ''),

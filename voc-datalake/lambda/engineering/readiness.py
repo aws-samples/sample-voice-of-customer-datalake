@@ -201,6 +201,9 @@ class Settings:
     #: (``judgement_fable.applied``'s choices: ``fable``), beneath the roles' own choices as at a start
     #: (runtime/handler.py ``_start_models``); never a person's choice, so ``Chosen:`` does not list it.
     judgement_choices: Mapping[str, str] = field(default_factory=dict)
+    #: (7.617.00) The Kiro model the setting makes each judgement seat on Kiro run: the stored key's listed Fable
+    #: (``judgement_fable.applied``'s Kiro choices, without their mark), beneath the role's own choice, as at a start.
+    judgement_kiro: Mapping[str, str] = field(default_factory=dict)
     #: (7.614.00) The retention record as the deployment's retention resource wrote it (``ENGINEERING_FABLE_RETENTION``:
     #: the mode, with a refused put's mark; '' when none is recorded; since 7.616.00 its SSM parameter read for the
     #: request, ``model_choices.request_env``, ``unreadable;code=<code>`` when it cannot be read: ``_fable_retention``
@@ -1446,8 +1449,9 @@ def _kiro_models(ctx: _Context, on_kiro: list[str]) -> str:
 
 def _kiro_named(settings: Settings, role: str) -> str:
     choice, card = settings.model_choices.get(role, ''), settings.card_models.get(role, '')
-    # (a role's own choice, else the card's: the judgement setting never puts Fable on Kiro, by design, 8.00.00)
-    model = kiro_model(choice, chosen=True) if choice else kiro_model(card)
+    # (7.617.00) a role's own choice, else the listed Fable the judgement setting makes a seat run, else the card's
+    seat = settings.judgement_kiro.get(role, '')
+    model = kiro_model(choice, chosen=True) if choice else seat or kiro_model(card)
     return f'{role} {model}' if model else f'{role} none ({card or "no model"} has no Kiro name: choose a Kiro model)'
 
 

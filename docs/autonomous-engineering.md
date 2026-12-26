@@ -1014,11 +1014,10 @@ the change that uses it.
 
 **Use Fable for the judgement seats** (Agents → Registry; `GET`/`PUT /agents/engineering/judgement-fable` `{on}`,
 `engineering/judgement_fable.py`): off by default. On, the six judgement seats (coordinator, hunter, plan, commit and
-pull request reviewers, final go) run Fable 5.2 natively where the deployment runs Fable; elsewhere a seat keeps its
-model and the answer says why. A seat on Kiro keeps its Kiro pick, whatever the key's listing names: Fable is
-native-only by design ([Fable 5.2 and the data retention](#fable-52-and-the-data-retention-761400)). A role's own
-choice and a run's choice still win. The deployment's row is `SETTINGS#engineering` / `JUDGEMENT_FABLE` in `voc-agents`,
-audited in `AUDIT#engineering`, read at a run's first start; inside a workspace (8.00.00) the workspace's own
+pull request reviewers, final go) run Fable 5.2 natively where the deployment runs Fable, and on Kiro the Fable model
+the stored key's listing names; elsewhere a seat keeps its model and the answer says why. A role's own choice and a
+run's choice still win. The deployment's row is `SETTINGS#engineering` / `JUDGEMENT_FABLE` in `voc-agents`, audited in
+`AUDIT#engineering`, read at a run's first start; inside a workspace (8.00.00) the workspace's own
 `WS#<ws>#SETTINGS#engineering` / `JUDGEMENT_FABLE`, set by its admins and read by its runs (off until set there).
 
 ### Choosing the model (7.58.00)
@@ -1058,13 +1057,6 @@ sets it, on by default (`-c engineeringFableRetention`). Under it AWS keeps Fabl
 up to 30 days and may review flagged traffic; nothing goes to the provider. It is account-wide in the region, and
 Bedrock then invokes only models that support the mode, for every application. A person's erasure here cannot reach
 AWS's copy of what the agents sent Fable.
-
-**Native only, by design** (8.00.00, the owner's decision of 2026-12-26): Fable never runs on Kiro, for any role. No
-card's Kiro defaults name it (the judgement seats' are Opus 5.5 then Sonnet 5.5, `engineering/kiro_models.py`), a
-person's choice of it for a role on Kiro is refused, and "Use Fable for the judgement seats" leaves a seat on Kiro on
-its Kiro pick. The reason is the retention gate: the mode above holds the native harness's Bedrock calls only, while a
-kiro-cli session's model calls are Kiro's service's, which it does not reach (`harness/model_choice.py` `native_only`).
-Before 8.00.00 a judgement seat on Kiro ran a Fable model the key's listing named; that path was removed.
 
 The Claude models, Fable 5.2, the image model and the embedder were checked in us-west-2 on 2026-12-18; the web
 search surface's GPT models were checked in us-west-2 on 2026-12-23; Nova Sonic (the voice personas) was checked in

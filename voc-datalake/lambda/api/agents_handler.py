@@ -2100,7 +2100,28 @@ def _readiness_settings() -> Any:
     # model_choices.readiness_env)
     env = readiness_env()
     return settings_from_environment(templates.card_models(), os.environ.get('AWS_REGION', ''),
-                                     deployment_choices(stored), env=env, judgement=judgement)
+                                     deployment_choices(stored), env=env, judgement=judgement,
+                                     listed=_judgement_listed(judgement, env))
+
+
+def _judgement_listed(judgement: Any, env: Mapping[str, str]) -> list[str]:
+    """(7.617.00) The stored Kiro key's listed models, read only where the judgement setting is on and a seat runs on
+    Kiro (as the setting's card and a start read them); a read that fails names none here, logged: the start itself
+    refuses on it (runtime/handler.py ``_kiro_listed``)."""
+    from engineering import judgement_fable
+    from engineering.runtime import harness_switch
+    from engineering.runtime.interface import RuntimeRefused
+    from shared import engineering_kiro_key
+
+    if judgement is None or not judgement.on:
+        return []
+    try:
+        if not judgement_fable.SEATS & harness_switch.kiro_roles(env.get(harness_switch.HARNESS_ENV)):
+            return []
+        return list(engineering_kiro_key.stored_listing(_agents_table())['models'])
+    except (ClientError, BotoCoreError, RuntimeRefused):
+        logger.exception('engineering readiness: the Kiro key\'s listing could not be read')
+        return []
 
 
 def _readiness(subject: Any, *, required_only: bool = False, ports: Any = None) -> Any:

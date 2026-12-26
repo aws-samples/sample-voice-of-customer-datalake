@@ -1,8 +1,7 @@
 """(7.616.00) "Use Fable for the judgement seats" through the agents API (shared/agents_engineering_judgement_routes.py):
 off by default; a deployment administrator turns it on or off, audited (a failed change too); what turning it on does
-for each seat here: Fable natively where the deployment records ``aws_review``, else the reason; on Kiro never Fable
-(native-only by design, 8.00.00), whatever the key's listing names. A workspace's administrator, a delegated caller and
-a user are refused."""
+for each seat here: Fable natively where the deployment records ``aws_review``, else the reason; on Kiro the listed
+Fable name, else why not. A workspace's administrator, a delegated caller and a user are refused."""
 from __future__ import annotations
 
 import json
@@ -17,7 +16,7 @@ from agents_handler_fixtures import call as _call
 from engineering_skills_fixtures import DELEGATED_ADMIN, engineering_skills
 from kiro_listing_fixtures import stored_listing as _listed
 
-from engineering.judgement_fable import NATIVE_ONLY, SEATS, SETTING_SK
+from engineering.judgement_fable import NO_LISTED_FABLE, SEATS, SETTING_SK
 from shared import agents_store as store
 from shared import engineering_kiro_key as kiro_key
 from shared.engineering_settings_rows import setting_partition
@@ -149,29 +148,26 @@ def test_readiness_reads_the_models_the_setting_makes_the_seats_run(lambda_conte
         {seat: FABLE for seat in SEATS if seat in on}, [])
 
 
-def test_on_kiro_a_seat_keeps_its_kiro_pick_even_when_the_keys_listing_names_a_fable(
-        lambda_context: Any, monkeypatch: pytest.MonkeyPatch) -> None:
-    # (8.00.00, the owner's 2026-12-26 decision) Fable stays native-only: a seat on Kiro never runs it, by design.
-    _env(monkeypatch, ENGINEERING_HARNESS='kiro:hunter', ENGINEERING_KIRO_KEY_PARAMETER='/voc/engineering-kiro/api-key',
-         **RETAINED)
+def test_on_kiro_a_seat_shows_the_listed_fable_or_why_not(lambda_context: Any, monkeypatch: pytest.MonkeyPatch) -> None:
+    _env(monkeypatch, ENGINEERING_HARNESS='kiro:hunter', ENGINEERING_KIRO_KEY_PARAMETER='/voc/engineering-kiro/api-key')
+    before = _call(lambda_context, 'GET', ROUTE)[1]['seats']['hunter']
     _listed(['claude-opus-5.5', 'claude-fable-5.2'])
-    seats = _call(lambda_context, 'GET', ROUTE)[1]['seats']
-    assert (seats['hunter'], seats['coordinator']) == ({'applies': False, 'model': None, 'reason': NATIVE_ONLY},
-                                                       {'applies': True, 'model': 'fable', 'reason': None})
+    after = _call(lambda_context, 'GET', ROUTE)[1]['seats']['hunter']
+    assert (before, after) == ({'applies': False, 'model': None, 'reason': NO_LISTED_FABLE},
+                               {'applies': True, 'model': 'claude-fable-5.2', 'reason': None})
 
 
-def test_readiness_never_makes_a_kiro_seat_run_fable_with_the_setting_on(lambda_context: Any,
-                                                                       monkeypatch: pytest.MonkeyPatch) -> None:
-    """(8.00.00) With the setting on and a listing naming a Fable, readiness's settings make only the native seats
-    run Fable: the seat on Kiro keeps its card's Kiro pick."""
+def test_readiness_names_the_listed_fable_a_kiro_seat_runs_with_the_setting_on(lambda_context: Any,
+                                                                             monkeypatch: pytest.MonkeyPatch) -> None:
+    """(7.617.00, voc-lead's 12-19 11:03) Readiness's settings read the stored key's listing where a seat runs on Kiro
+    with the setting on, so the Kiro check's line names the listed Fable that seat runs; off, none is read."""
     import agents_handler
 
-    _env(monkeypatch, ENGINEERING_HARNESS='kiro:hunter', ENGINEERING_KIRO_KEY_PARAMETER='/voc/engineering-kiro/api-key',
-         **RETAINED)
+    _env(monkeypatch, ENGINEERING_HARNESS='kiro:hunter', ENGINEERING_KIRO_KEY_PARAMETER='/voc/engineering-kiro/api-key')
     _listed(['claude-opus-5.5', 'claude-fable-5.2'])
+    assert agents_handler._readiness_settings().judgement_kiro == {}
     assert _call(lambda_context, 'PUT', ROUTE, body={'on': True})[0] == 200
-    chosen = agents_handler._readiness_settings().judgement_choices
-    assert ('hunter' in chosen, chosen.get('coordinator')) == (False, 'fable')
+    assert agents_handler._readiness_settings().judgement_kiro == {'hunter': 'claude-fable-5.2'}
 
 
 @pytest.mark.parametrize('body', [{}, {'on': 'yes'}, {'on': 1}, {'on': True, 'more': 1}],
@@ -196,6 +192,17 @@ def test_a_failed_change_is_audited_and_answers_503(lambda_context: Any) -> None
         status, _body = _call(lambda_context, 'PUT', ROUTE, body={'on': True})
     assert (status, _audits()) == (503, [('judgement_fable.on', 'failed', 'alice'),
                                          ('judgement_fable.on', 'requested', 'alice')])
+
+
+def test_a_set_whose_effect_cannot_be_read_is_said_saved(lambda_context: Any, monkeypatch: pytest.MonkeyPatch) -> None:
+    """voc-eval2's 11:21: saved and audited, the listing's read failing after: 200 with the setting, never 503."""
+    _env(monkeypatch, ENGINEERING_HARNESS='kiro:hunter', ENGINEERING_KIRO_KEY_PARAMETER='/voc/engineering-kiro/api-key')
+    refused = boto3.client('dynamodb', region_name='us-east-1').exceptions.ProvisionedThroughputExceededException(
+        {'Error': {'Code': 'ProvisionedThroughputExceededException', 'Message': 'no'}}, 'GetItem')
+    with patch.object(kiro_key, 'stored_listing', side_effect=refused):
+        status, body = _call(lambda_context, 'PUT', ROUTE, body={'on': True})
+    assert (status, body['on'], body.get('seats_unread'), _audits()) == (
+        200, True, True, [('judgement_fable.on', 'requested', 'alice')])
 
 
 class _Proxy:
