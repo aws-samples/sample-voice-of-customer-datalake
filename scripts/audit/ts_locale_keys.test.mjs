@@ -15,6 +15,8 @@ const EN = {
     items_one: '{{count}} item', items_other: '{{count}} items',
     gone_one: 'one', gone_other: 'many',
     nested: { only: 'x' },
+    // One-word keys: reached only where a key goes (a t() argument, i18nKey, a …Key property), not by the word alone.
+    issues: 'Issues', saved: 'Saved', warned: 'Warned',
   },
   other: { scoped: { title: 'T' }, unusedToo: 'U' },
 }
@@ -24,9 +26,10 @@ import { useTranslation } from 'react-i18next'
 export function A({ k, s, type }: { k: string; s: string; type: string }) {
   const { t } = useTranslation()
   const { t: tScoped } = useTranslation('other', { keyPrefix: 'scoped' })
-  const labels = { labelKey: 'held' }
+  const labels = { labelKey: 'held', toneKey: (k === '' ? 'warned' : 'held') as string }
+  const STOP_WORDS = ['issues', 'the']
   return [t('used'), t(labels.labelKey), 'common:viaNs', t(\`surfaces.\${s}.label\`), t('jobs.types.' + type),
-    t('group', { returnObjects: true }), t('items', { count: 2 }), tScoped('title'), k]
+    t('group', { returnObjects: true }), t('items', { count: 2 }), tScoped('title'), k, STOP_WORDS, <Trans i18nKey="saved" />]
 }
 `
 
@@ -50,13 +53,13 @@ function fakeRepo() {
   return root
 }
 
-test('reports only keys no t() call, literal, template, prefix, returnObjects or plural base reaches', async () => {
+test('reports only keys no t() call, key-position literal, key path, template, prefix, returnObjects or plural base reaches', async () => {
   const root = fakeRepo()
   try {
     const { unused, total } = await unusedKeys(root)
-    assert.equal(total, 15)
+    assert.equal(total, 18)
     assert.deepEqual(unused.map(({ ns, key }) => `${ns}:${key}`).sort(),
-      ['common:dead', 'common:gone_one', 'common:gone_other', 'common:nested.only', 'other:unusedToo'])
+      ['common:dead', 'common:gone_one', 'common:gone_other', 'common:issues', 'common:nested.only', 'other:unusedToo'])
   } finally {
     rmSync(root, { recursive: true, force: true })
   }
@@ -72,7 +75,7 @@ test('--delete removes the keys in every locale, extra plural forms of a removed
     assert.equal(pl.nested, undefined)
     assert.equal(pl.dead, undefined)
     assert.equal(pl.used, 'Used')
-    assert.equal(removed, 11) // en: 4 common + 1 other; pl: the same 5 + gone_few
+    assert.equal(removed, 13) // en: 5 common + 1 other; pl: the same 6 + gone_few
     assert.ok(readFileSync(join(root, 'voc-datalake/frontend/public/locales/en/other.json'), 'utf8').endsWith('}\n'))
   } finally {
     rmSync(root, { recursive: true, force: true })

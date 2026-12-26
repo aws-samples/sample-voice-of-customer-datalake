@@ -174,7 +174,8 @@ They load the repo's three programs (SPA `tsconfig.test.json`, stream `tsconfig.
   key, decoder or table read; a producer counts when its contextual type is that union, a superset or a narrower
   union of its members. Template literals and Python f-strings are wildcards; backend Python / JSON strings produce.
 - **`ts_locale_keys.mjs`** (`unreached-key`). Reuses `frontend/scripts/i18n-keys.mjs`, then literal, template
-  (wildcard), prefix, `returnObjects` and plural-base matching over the production source.
+  (wildcard), prefix, `returnObjects` and plural-base matching over the production source; a one-word literal counts
+  only in a key position (`t()`, `i18nKey`, a `…Key` property or attribute), a key path anywhere.
 - **`ts_api_callers.mjs`** (`test-only`, `uncalled`). `findReferences` on every request function in
   `frontend/src/api`, delegate chains solved to a fixed point, each finding with the route it requests.
 - **`ts_stale_refs.mjs`** (`missing-file`, `missing-test`, `missing-identifier`). Reads every comment range of
@@ -210,8 +211,12 @@ through a computed member (`api[name]()`). For `ts_stale_refs`: a file of anothe
 named in prose (allowlisted with the reason). For `ts_name_twins`: per-domain helpers that share a verb on
 purpose (`toDraft` in each editor's draft module).
 
-**Known false negatives.** `ts_locale_keys` counts any production literal equal to a key, so a key whose name is
-also an ordinary string elsewhere (`'issues'` in a stop-word list) looks reached even when no `t()` reads it.
+**Known false negatives.** `ts_locale_keys` counts a one-word literal (no `.` or `:`) only where a key goes (a `t()`
+argument, `i18nKey`, a `…Key` property or attribute), so a key whose name is also an ordinary string elsewhere
+(`'issues'` in a stop-word list) is reported. A key path (`'a.b'`, `'ns:key'`) still counts wherever it stands, so a
+dotted key copied into an unrelated string looks reached. The other side of the rule is a false positive: a one-word
+key reached only through a variable taken from a list (`['positive', …]`, then `t(label)`) is the allowlisted class
+"keys built from a variable holding the whole key".
 
 ### Contracts and stale pointers (`py_sfn_errors.py`, `py_dead_params.py`, `py_doc_refs.py`)
 
