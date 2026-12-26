@@ -31,6 +31,7 @@ import ProtectedRoute from './components/ProtectedRoute/ProtectedRoute'
 import WorkspaceThemeSync from './theme/WorkspaceThemeSync'
 import WorkspaceGate from './workspace/WorkspaceGate'
 import AdminRoute from './components/AdminRoute/AdminRoute'
+import ScopeAdminRoute from './components/AdminRoute/ScopeAdminRoute'
 import PageLoader from './components/PageLoader/PageLoader'
 import RouteErrorBoundary from './components/RouteErrorBoundary'
 import NotFound from './components/RouteErrorBoundary/NotFound'
@@ -153,7 +154,9 @@ export const routes: RouteObject[] = [
       { path: 'projects/:id/*', ...page(<ProjectDetail />) },
       { path: 'prioritization', ...page(<Prioritization />) },
       // Its tab: /data-explorer/raw (/data-explorer too) or /data-explorer/processed (DataExplorer/dataExplorerPaths.ts).
-      { path: 'data-explorer/*', ...page(<AdminRoute><DataExplorer /></AdminRoute>) },
+      // The scope's admins (8.00.00): in a workspace its admins, the role the server applies there; outside one the
+      // deployment's `admins` (ScopeAdminRoute.tsx), as every /data-explorer/* route decides it.
+      { path: 'data-explorer/*', ...page(<ScopeAdminRoute><DataExplorer /></ScopeAdminRoute>) },
       { path: 'scrapers', ...page(<Scrapers />) },
       // The import wizard (7.67.00, docs/import-wizard.md): a file's columns detected, confirmed, imported. Admins only,
       // in a workspace its admins: the page asks itself (ImportWizard/useCanImport.ts), as AdminRoute reads the

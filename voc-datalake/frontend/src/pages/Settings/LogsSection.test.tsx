@@ -17,7 +17,7 @@ vi.mock('./useBrandEditRight', () => ({
   useBrandEditRight: (isDeploymentAdmin: boolean) => workspace.adminThere ?? isDeploymentAdmin,
 }))
 // The Alerts card has its own suite (AlertsCard.test.tsx) and its own API module.
-vi.mock('./AlertsCard', () => ({ default: () => null }))
+vi.mock('./AlertsCard', () => ({ default: () => <p>alerts-card</p> }))
 // The System errors tab has its own suite (SystemLogsPanel.test.tsx).
 vi.mock('./SystemLogsPanel', () => ({ default: ({ days }: { days: number }) => <p>system-logs-panel {days}</p> }))
 
@@ -121,7 +121,17 @@ describe('LogsSection', () => {
       expect([/System errors/i, /Validation Failures/i].map((name) => screen.getByRole('button', { name }).getAttribute('aria-pressed')))
         .toStrictEqual(['true', 'false'])
       expect(screen.getByText('system-logs-panel 7')).toBeInTheDocument()
+      expect(screen.getByText('alerts-card')).toBeInTheDocument()
       expect(mockGetValidationLogs).not.toHaveBeenCalled()
+    })
+
+    it("in a workspace's settings (8.00.00): opens on Validation Failures, without the deployment's system errors and alerts", async () => {
+      renderWithQueryClient(<LogsSection apiEndpoint={API_ENDPOINT} withDeploymentViews={false} />)
+
+      expect(screen.queryByRole('button', { name: /System errors/i })).toBeNull()
+      expect(screen.getByRole('button', { name: /Validation Failures/i })).toHaveAttribute('aria-pressed', 'true')
+      expect([screen.queryByText(/system-logs-panel/), screen.queryByText('alerts-card')]).toStrictEqual([null, null])
+      await waitFor(() => { expect(mockGetValidationLogs).toHaveBeenCalled() })
     })
 
     it('displays summary card with zero counts when no logs exist', async () => {

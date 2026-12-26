@@ -2,7 +2,8 @@
  * The workspace's settings page: not a page outside a workspace; the brand, which its admins save (also outside the
  * deployment's `admins`) and everyone else reads, a refusal said in words; the plugins the deployment offers, with
  * Enable and Disable for an admin only, an enable the server holds back said as such and offered no more; the name,
- * which everyone reads and its admins rename; the delete, for its admins on a deployment that turns it on only.
+ * which everyone reads and its admins rename; the delete, for its admins on a deployment that turns it on only; the
+ * workspace's own logs and Kiro API key (8.00.00), for its admins on this page only.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react'
@@ -31,6 +32,15 @@ vi.mock('../Settings/AiModelSection', () => ({
   ),
 }))
 
+// The logs and the Kiro API key (Administration's, their own tests: LogsSection.test.tsx, KiroKeyCard.test.tsx): here
+// only who is shown them, and that the logs come without the deployment's system errors and alerts.
+vi.mock('../Settings/LogsSection', () => ({
+  default: ({ withDeploymentViews }: { withDeploymentViews?: boolean }) => (
+    <section aria-label="Logs" data-deployment-views={String(withDeploymentViews ?? true)} />
+  ),
+}))
+vi.mock('../Settings/KiroKeyCard', () => ({ default: () => <section aria-label="Kiro CLI" /> }))
+
 /** Whether the caller is in the deployment's `admins` (useIsAdmin; the test build has no Cognito, so it is mocked). */
 const groups = vi.hoisted(() => ({ deploymentAdmin: false }))
 vi.mock('../../store/authStore', async (importOriginal) => ({
@@ -39,10 +49,11 @@ vi.mock('../../store/authStore', async (importOriginal) => ({
 }))
 
 /** Whether the mocked deployment turns the workspace delete on (config.json `features.workspaceDelete`). */
-const deployment = vi.hoisted(() => ({ workspaceDelete: false }))
+const deployment = vi.hoisted(() => ({ workspaceDelete: false, engineering: true }))
 vi.mock('../../runtimeConfig', async (importOriginal) => ({
   ...await importOriginal<typeof import('../../runtimeConfig')>(),
   isWorkspaceDeleteAvailable: () => deployment.workspaceDelete,
+  isEngineeringAvailable: () => deployment.engineering,
 }))
 
 import { fetchApi, resetFetchApi, routeFetchApi } from '@test/fetchApiRoutes'
@@ -86,6 +97,7 @@ const brandName = () => screen.findByLabelText('Brand Name')
 beforeEach(() => {
   resetFetchApi()
   deployment.workspaceDelete = false
+  deployment.engineering = true
   groups.deploymentAdmin = false
   // Not in the deployment's `admins`: inside a workspace only the workspace's role counts.
   useAuthStore.setState({ user: { username: 'ada', email: 'ada@example.com', groups: ['users'], sub: 'sub-ada' } })
@@ -315,6 +327,28 @@ describe("WorkspaceSettings: the workspace's AI models (8.00.00)", () => {
   })
 })
 
+describe("WorkspaceSettings: the workspace's logs and Kiro API key (8.00.00)", () => {
+  it("shows the workspace's admin outside the deployment's admins its own logs, without the deployment's views, and its Kiro key", async () => {
+    renderPage(ACME)
+    expect(await screen.findByRole('region', { name: 'Logs' })).toHaveAttribute('data-deployment-views', 'false')
+    expect(screen.getByRole('region', { name: 'Kiro CLI' })).toBeInTheDocument()
+  })
+
+  it('offers no Kiro key while the engineering agents are off', async () => {
+    deployment.engineering = false
+    renderPage(ACME)
+    await screen.findByRole('region', { name: 'Logs' })
+    expect(screen.queryByRole('region', { name: 'Kiro CLI' })).not.toBeInTheDocument()
+  })
+
+  it('shows neither to a member who is not an admin', async () => {
+    renderPage(JUNIPER)
+    await screen.findByRole('region', { name: 'Workspace name' })
+    expect([screen.queryByRole('region', { name: 'Logs' }), screen.queryByRole('region', { name: 'Kiro CLI' })])
+      .toStrictEqual([null, null])
+  })
+})
+
 describe('the cards as a section of Administration (Workspaces → This workspace, 7.59.00)', () => {
   it('shows the same cards under no page title, once the role is known', async () => {
     renderPage(ACME)
@@ -328,5 +362,8 @@ describe('the cards as a section of Administration (Workspaces → This workspac
     expect(await screen.findByRole('region', { name: 'Workspace name' })).toBeInTheDocument()
     expect(await screen.findByLabelText('Brand Name')).toBeInTheDocument()
     expect(screen.queryByRole('heading', { level: 1 })).not.toBeInTheDocument()
+    // (Administration shows the logs and the Kiro key itself: This workspace does not repeat them)
+    expect([screen.queryByRole('region', { name: 'Logs' }), screen.queryByRole('region', { name: 'Kiro CLI' })])
+      .toStrictEqual([null, null])
   })
 })
