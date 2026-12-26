@@ -526,7 +526,9 @@ of the workspace, every key the workspace's).
      workspace, members, audit, company memory (allowlisted fields, no person's hash), projects through
      `WS#{ws}#PROJECT_IDS` (documents, personas, versions, comments, review links, jobs, list links, the company persona
      library), the Documents Library, agents and workflows, plans, prototype pins, settings (`WORKSPACE_SETTINGS_KINDS`),
-     Radar, and (8.00.00, with the engineering agents on) every workspace's own engineering rows and objects, its
+     Radar, (8.00.00) its participants (`participants`: engagement settings, boards' audience, people, lists and
+     asks, never an address guard or a token hash) and its prioritization board (`prioritization`: setup, rows and
+     ballots, a room vote's as `anon`), and (8.00.00, with the engineering agents on) every workspace's own engineering rows and objects, its
      engineering agents' voc-agents rows (`engineering_agents`: connections, their audit and CI attestations, GitHub
      Apps, issue claims, triage) and, in its settings, its roles' model choices (`ROLE_MODELS`) and judgement seats'
      Fable switch (`JUDGEMENT_FABLE`) beside its hard cap. Every engineering row and session transcript is scanned for
@@ -727,7 +729,8 @@ only a deployment project's PRD (`agents_handler.py` `_require_deployment_prd`, 
 
 **Export, erasure and delete** ([Export and delete](#export-and-delete)):
 - Export: projects through the registry, deleted ones skipped (`lambda/jobs/workspace_export/projects.py`), with
-  versions, threads, links, pins (`prototype_pins`), agents, workflows and plans.
+  versions, threads, links, pins (`prototype_pins`), agents, workflows and plans; the participants and the
+  prioritization board (8.00.00, `participants.py`, `prioritization.py`).
 - Erasure by email: de-identifies link audiences, threads, name fields, `owner_email`, `members` and pin replies,
   recorded before and after (`lambda/jobs/retention/project_people.py`, `pins.py`); lists product documents that hold
   the address (`files_needing_review`) or cannot be judged (`files_not_checked`); closes the workspace's exports;
