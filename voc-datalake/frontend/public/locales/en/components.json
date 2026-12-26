@@ -1072,7 +1072,8 @@
       "title": "Step {{n}} needs a title.",
       "body": "Step {{n}} needs a text.",
       "anchor": "Step {{n}} points at nothing: remove it and pick its element again."
-    }
+    },
+    "stepActions": "Actions for step {{n}}"
   },
   "savedStatus": {
     "saved": "Saved"

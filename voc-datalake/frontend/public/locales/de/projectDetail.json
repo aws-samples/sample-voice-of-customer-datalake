@@ -504,7 +504,9 @@
       "imported": "Keine Kundenbelege: importiert",
       "copiedFromImport": "Keine Kundenbelege: von einer importierten Persona kopiert",
       "copied": "Keine Kundenbelege: von einer Persona ohne Bewertungen kopiert"
-    }
+    },
+    "moreAdd": "Mehr Möglichkeiten, Personas hinzuzufügen",
+    "actionWorking": "Wird gespeichert…"
   },
   "personaSections": {
     "ageRange": "Alter",

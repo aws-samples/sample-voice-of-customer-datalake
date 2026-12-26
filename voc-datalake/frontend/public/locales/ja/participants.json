@@ -52,7 +52,6 @@
     "createTitle": "新しいリスト",
     "editTitle": "リストを編集",
     "editNamed": "{{name}} を編集",
-    "deleteNamed": "{{name}} を削除",
     "name": "名前",
     "kind": "種類",
     "description": "説明",

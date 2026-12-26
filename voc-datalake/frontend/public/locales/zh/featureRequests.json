@@ -259,7 +259,6 @@
     "linkCopied": "已复制链接",
     "copyFailed": "无法复制链接。",
     "edit": "编辑",
-    "editBoard": "编辑 {{name}}",
     "deleteBoard": "删除 {{name}}",
     "deleteTitle": "删除此看板？",
     "deleteMessage": "“{{name}}”将对所有人删除。此操作无法撤销。",
@@ -286,7 +285,8 @@
       "archiveTitle": "归档此看板？",
       "archiveMessage": "归档是删除前的一步。“{{name}}”将从共享对象的视图中消失，仅管理员可见。其请求会保留。之后你可以恢复或删除它。",
       "restore": "恢复",
-      "restoreBoard": "恢复 {{name}}"
+      "restoreBoard": "恢复 {{name}}",
+      "working": "正在保存…"
     },
     "configure": "配置看板",
     "emptyTitle": "还没有看板",

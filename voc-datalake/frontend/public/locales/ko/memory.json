@@ -34,7 +34,6 @@
   },
   "forget": "잊기",
   "edit": "편집",
-  "editLabel": "기억 편집: {{statement}}",
   "editField": "기억 내용",
   "save": "저장",
   "editFailed": "기억을 저장하지 못했습니다. 다시 시도하세요.",

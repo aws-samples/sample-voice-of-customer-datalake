@@ -187,7 +187,6 @@
     "subtitle": "Tous les workflows que les agents peuvent exécuter. Archivez ceux dont vous n’avez plus besoin : ils quittent la bibliothèque, passent en lecture seule et leurs révisions sont conservées.",
     "loadFailed": "La bibliothèque de workflows n’a pas pu être chargée.",
     "archive": "Archiver",
-    "archiveNamed": "Archiver {{name}}",
     "archiveTitle": "Archiver ce workflow ?",
     "archiveMessage": "« {{name}} » sera masqué de la bibliothèque et du sélecteur de workflow et passera en lecture seule. Ses révisions sont conservées.",
     "archiveInUse": "Un agent actif exécute encore ce workflow. Archivez cet agent ou attribuez-lui un autre workflow d’abord.",
@@ -200,7 +199,6 @@
     "create": "Créer le workflow",
     "newWorkflowFailed": "Le workflow n’a pas pu être créé.",
     "rename": "Renommer",
-    "renameNamed": "Renommer {{name}}",
     "renameTitle": "Renommer ce workflow",
     "renameConflict": "Quelqu’un a modifié ce workflow entre-temps, ou c’est le workflow intégré. Rechargez et réessayez.",
     "renameFailed": "Le workflow n’a pas pu être renommé.",
@@ -210,7 +208,9 @@
     "engineeringKind": "Ingénierie",
     "fromTemplate": "Partir d’un modèle",
     "templatesTitle": "Partir d’un modèle",
-    "templatesHint": "Cinq flux d’ingénierie par défaut pour démarrer. En choisir un ouvre une copie dans l’éditeur : rien n’est enregistré tant que vous ne l’enregistrez pas."
+    "templatesHint": "Cinq flux d’ingénierie par défaut pour démarrer. En choisir un ouvre une copie dans l’éditeur : rien n’est enregistré tant que vous ne l’enregistrez pas.",
+    "archiving": "Archivage…",
+    "moreNew": "Plus de façons de commencer"
   },
   "fields": {
     "name": "Nom",
@@ -319,7 +319,8 @@
     "lookbackDays": "Période (jours)",
     "lookbackHint": "Tickets ingérés durant ces derniers jours. Une étiquette ajoutée après est manquée.",
     "trustedAuthors": "Aussi les tickets ouverts par les propriétaires, membres et collaborateurs du dépôt",
-    "trustedAuthorsHint": "Uniquement sur un dépôt privé : sur un dépôt public, l'étiquette est toujours requise."
+    "trustedAuthorsHint": "Uniquement sur un dépôt privé : sur un dépôt public, l'étiquette est toujours requise.",
+    "add": "Ajouter un déclencheur"
   },
   "personas": {
     "fixed": "Personas fixes ({{n, number}} sur {{max, number}})",
@@ -1636,7 +1637,8 @@
           "reasons": "Indiquez au moins une raison, une par ligne.",
           "failureCase": "Le cas de l’échec doit faire partie des cas.",
           "regressed": "Une exécution réussie ne peut pas avoir un taux de réussite plus bas après qu’avant : enregistrez-la comme échouée, ou vérifiez les taux."
-        }
+        },
+        "unrecorded": "Aucune exécution de benchmark n’est enregistrée pour cette version."
       }
     },
     "scores": {

@@ -34,7 +34,6 @@
   },
   "forget": "Forget",
   "edit": "Edit",
-  "editLabel": "Edit memory: {{statement}}",
   "editField": "Memory statement",
   "save": "Save",
   "editFailed": "Could not save the memory. Try again.",

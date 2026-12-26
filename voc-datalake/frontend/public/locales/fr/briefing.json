@@ -48,7 +48,8 @@
     "openRadar": "Ouvrir Radar",
     "investigatePrompt": "Analyse cette carte de mon brief du matin : « {{title}} ». {{body}} Qu'y a-t-il derrière, et quelle est son ampleur ?",
     "prfaqPrompt": "Rédige un PR/FAQ pour une correction à partir de cette carte de mon brief du matin : « {{title}} ». {{body}}",
-    "comparePrompt": "Compare ceci avec le mois dernier : « {{title}} ». Qu'est-ce qui a changé, et est-ce que cela s'améliore ou s'aggrave ?"
+    "comparePrompt": "Compare ceci avec le mois dernier : « {{title}} ». Qu'est-ce qui a changé, et est-ce que cela s'améliore ou s'aggrave ?",
+    "more": "Plus de questions sur « {{title}} »"
   },
   "todo": {
     "title": "À faire",

@@ -259,7 +259,6 @@
     "linkCopied": "Link kopiert",
     "copyFailed": "Der Link konnte nicht kopiert werden.",
     "edit": "Bearbeiten",
-    "editBoard": "{{name}} bearbeiten",
     "deleteBoard": "{{name}} löschen",
     "deleteTitle": "Dieses Board löschen?",
     "deleteMessage": "„{{name}}“ wird für alle gelöscht. Das lässt sich nicht rückgängig machen.",
@@ -286,7 +285,8 @@
       "archiveTitle": "Dieses Board archivieren?",
       "archiveMessage": "Archivieren ist der Schritt vor dem Löschen. „{{name}}“ verschwindet aus der Ansicht der Personen, mit denen es geteilt ist; nur Admins sehen es noch. Seine Anfragen bleiben erhalten. Sie können es wiederherstellen oder danach löschen.",
       "restore": "Wiederherstellen",
-      "restoreBoard": "{{name}} wiederherstellen"
+      "restoreBoard": "{{name}} wiederherstellen",
+      "working": "Wird gespeichert…"
     },
     "configure": "Boards konfigurieren",
     "emptyTitle": "Noch keine Boards",

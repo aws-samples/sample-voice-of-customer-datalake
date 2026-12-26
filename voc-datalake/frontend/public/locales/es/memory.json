@@ -34,7 +34,6 @@
   },
   "forget": "Olvidar",
   "edit": "Editar",
-  "editLabel": "Editar recuerdo: {{statement}}",
   "editField": "Texto del recuerdo",
   "save": "Guardar",
   "editFailed": "No se pudo guardar el recuerdo. Inténtalo de nuevo.",

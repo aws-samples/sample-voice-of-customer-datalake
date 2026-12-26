@@ -259,7 +259,6 @@
     "linkCopied": "Link copied",
     "copyFailed": "The link could not be copied.",
     "edit": "Edit",
-    "editBoard": "Edit {{name}}",
     "deleteBoard": "Delete {{name}}",
     "deleteTitle": "Delete this board?",
     "deleteMessage": "“{{name}}” is deleted for everyone. This cannot be undone.",
@@ -286,7 +285,8 @@
       "archiveTitle": "Archive this board?",
       "archiveMessage": "Archiving is the step before deleting. “{{name}}” leaves the view of the people it is shared with, and only admins still see it. Its requests are kept. You can restore it, or delete it afterwards.",
       "restore": "Restore",
-      "restoreBoard": "Restore {{name}}"
+      "restoreBoard": "Restore {{name}}",
+      "working": "Saving…"
     },
     "configure": "Configure boards",
     "emptyTitle": "No boards yet",

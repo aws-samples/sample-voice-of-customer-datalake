@@ -197,7 +197,6 @@
     "subtitle": "Wszystkie przepływy pracy, które mogą uruchamiać agenci. Zarchiwizuj te, których już nie potrzebujesz: znikną z biblioteki, staną się tylko do odczytu, a ich wersje zostaną zachowane.",
     "loadFailed": "Nie udało się wczytać biblioteki przepływów pracy.",
     "archive": "Archiwizuj",
-    "archiveNamed": "Zarchiwizuj {{name}}",
     "archiveTitle": "Zarchiwizować ten przepływ pracy?",
     "archiveMessage": "„{{name}}” zostanie ukryty w bibliotece i w selektorze przepływów pracy oraz stanie się tylko do odczytu. Jego wersje zostaną zachowane.",
     "archiveInUse": "Aktywny agent nadal korzysta z tego przepływu pracy. Najpierw zarchiwizuj tego agenta albo przypisz mu inny przepływ.",
@@ -210,7 +209,6 @@
     "create": "Utwórz przepływ",
     "newWorkflowFailed": "Nie udało się utworzyć przepływu pracy.",
     "rename": "Zmień nazwę",
-    "renameNamed": "Zmień nazwę: {{name}}",
     "renameTitle": "Zmień nazwę tego przepływu pracy",
     "renameConflict": "Ktoś w międzyczasie zmienił ten przepływ pracy albo jest to przepływ wbudowany. Odśwież stronę i spróbuj ponownie.",
     "renameFailed": "Nie udało się zmienić nazwy przepływu pracy.",
@@ -220,7 +218,9 @@
     "engineeringKind": "Inżynieria",
     "fromTemplate": "Zacznij od szablonu",
     "templatesTitle": "Zacznij od szablonu",
-    "templatesHint": "Pięć domyślnych przepływów inżynieryjnych na początek. Wybranie jednego otwiera kopię w edytorze: nic nie zostanie zapisane, dopóki jej nie zapiszesz."
+    "templatesHint": "Pięć domyślnych przepływów inżynieryjnych na początek. Wybranie jednego otwiera kopię w edytorze: nic nie zostanie zapisane, dopóki jej nie zapiszesz.",
+    "archiving": "Archiwizowanie…",
+    "moreNew": "Więcej sposobów na rozpoczęcie"
   },
   "fields": {
     "name": "Nazwa",
@@ -332,7 +332,8 @@
     "lookbackDays": "Okres wstecz (dni)",
     "lookbackHint": "Zgłoszenia pobrane w ciągu tylu ostatnich dni. Etykieta dodana później zostanie pominięta.",
     "trustedAuthors": "Także zgłoszenia otwarte przez właścicieli, członków i współpracowników repozytorium",
-    "trustedAuthorsHint": "Tylko w prywatnym repozytorium: w publicznym etykieta jest zawsze wymagana."
+    "trustedAuthorsHint": "Tylko w prywatnym repozytorium: w publicznym etykieta jest zawsze wymagana.",
+    "add": "Dodaj wyzwalacz"
   },
   "personas": {
     "fixed": "Stałe persony ({{n, number}} z {{max, number}})",
@@ -1699,7 +1700,8 @@
           "reasons": "Podaj co najmniej jeden powód, jeden w wierszu.",
           "failureCase": "Przypadek błędu musi być jednym z przypadków.",
           "regressed": "Zaliczony przebieg nie może mieć niższego odsetka zaliczeń po niż przed: zapisz go jako niezaliczony albo sprawdź odsetki."
-        }
+        },
+        "unrecorded": "Dla tej wersji nie zapisano przebiegu benchmarku."
       }
     },
     "scores": {

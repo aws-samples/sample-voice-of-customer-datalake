@@ -34,7 +34,6 @@
   },
   "forget": "Esquecer",
   "edit": "Editar",
-  "editLabel": "Editar memória: {{statement}}",
   "editField": "Texto da memória",
   "save": "Salvar",
   "editFailed": "Não foi possível salvar a memória. Tente novamente.",

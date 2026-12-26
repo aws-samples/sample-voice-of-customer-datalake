@@ -504,7 +504,9 @@
       "imported": "无客户证据：导入",
       "copiedFromImport": "无客户证据：复制自导入的用户画像",
       "copied": "无客户证据：复制自没有评价的用户画像"
-    }
+    },
+    "moreAdd": "更多添加用户角色的方式",
+    "actionWorking": "正在保存…"
   },
   "personaSections": {
     "ageRange": "年龄",

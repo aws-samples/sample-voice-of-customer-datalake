@@ -523,7 +523,9 @@
       "imported": "Aucune preuve client : importé",
       "copiedFromImport": "Aucune preuve client : copié d’un persona importé",
       "copied": "Aucune preuve client : copié d’un persona sans avis"
-    }
+    },
+    "moreAdd": "Plus de façons d’ajouter des personas",
+    "actionWorking": "Enregistrement…"
   },
   "personaSections": {
     "ageRange": "Âge",

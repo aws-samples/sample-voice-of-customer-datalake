@@ -34,7 +34,6 @@
   },
   "forget": "忘れる",
   "edit": "編集",
-  "editLabel": "記憶を編集: {{statement}}",
   "editField": "記憶の内容",
   "save": "保存",
   "editFailed": "記憶を保存できませんでした。もう一度お試しください。",

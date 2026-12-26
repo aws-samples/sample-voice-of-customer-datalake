@@ -552,7 +552,9 @@
       "imported": "Brak dowodów od klientów: zaimportowana",
       "copiedFromImport": "Brak dowodów od klientów: skopiowana z zaimportowanej persony",
       "copied": "Brak dowodów od klientów: skopiowana z persony bez opinii"
-    }
+    },
+    "moreAdd": "Więcej sposobów dodawania person",
+    "actionWorking": "Zapisywanie…"
   },
   "personaSections": {
     "ageRange": "Wiek",

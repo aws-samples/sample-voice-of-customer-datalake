@@ -187,7 +187,6 @@
     "subtitle": "Todos os fluxos que os agentes podem executar. Arquive os que não precisa mais: saem da biblioteca, ficam somente leitura e as revisões são mantidas.",
     "loadFailed": "Não foi possível carregar a biblioteca de fluxos de trabalho.",
     "archive": "Arquivar",
-    "archiveNamed": "Arquivar {{name}}",
     "archiveTitle": "Arquivar este fluxo de trabalho?",
     "archiveMessage": "“{{name}}” será ocultado da biblioteca e do seletor de fluxos e ficará somente leitura. As revisões são mantidas.",
     "archiveInUse": "Um agente ativo ainda executa este fluxo. Arquive esse agente ou atribua outro fluxo a ele primeiro.",
@@ -200,7 +199,6 @@
     "create": "Criar fluxo",
     "newWorkflowFailed": "Não foi possível criar o fluxo.",
     "rename": "Renomear",
-    "renameNamed": "Renomear {{name}}",
     "renameTitle": "Renomear este fluxo",
     "renameConflict": "Alguém alterou este fluxo nesse meio-tempo, ou ele é o integrado. Recarregue e tente de novo.",
     "renameFailed": "Não foi possível renomear o fluxo.",
@@ -210,7 +208,9 @@
     "engineeringKind": "Engenharia",
     "fromTemplate": "Começar com um modelo",
     "templatesTitle": "Começar com um modelo",
-    "templatesHint": "Cinco fluxos de engenharia padrão para começar. Escolher um abre uma cópia no editor: nada é salvo até que você salve."
+    "templatesHint": "Cinco fluxos de engenharia padrão para começar. Escolher um abre uma cópia no editor: nada é salvo até que você salve.",
+    "archiving": "Arquivando…",
+    "moreNew": "Mais formas de começar"
   },
   "fields": {
     "name": "Nome",
@@ -319,7 +319,8 @@
     "lookbackDays": "Período (dias)",
     "lookbackHint": "Issues ingeridas nestes últimos dias. Um rótulo adicionado depois é perdido.",
     "trustedAuthors": "Também issues abertas por proprietários, membros e colaboradores do repositório",
-    "trustedAuthorsHint": "Somente em um repositório privado: em um público, o rótulo é sempre necessário."
+    "trustedAuthorsHint": "Somente em um repositório privado: em um público, o rótulo é sempre necessário.",
+    "add": "Adicionar um gatilho"
   },
   "personas": {
     "fixed": "Personas fixas ({{n, number}} de {{max, number}})",
@@ -1636,7 +1637,8 @@
           "reasons": "Indique pelo menos um motivo, um por linha.",
           "failureCase": "O caso da falha tem de ser um dos casos.",
           "regressed": "Uma execução que passou não pode ter uma taxa de sucesso menor depois do que antes: registe-a como falhada, ou verifique as taxas."
-        }
+        },
+        "unrecorded": "Nenhuma execução de benchmark está registrada para esta versão."
       }
     },
     "scores": {

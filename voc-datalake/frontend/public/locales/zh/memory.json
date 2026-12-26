@@ -34,7 +34,6 @@
   },
   "forget": "忘记",
   "edit": "编辑",
-  "editLabel": "编辑记忆：{{statement}}",
   "editField": "记忆内容",
   "save": "保存",
   "editFailed": "无法保存记忆，请重试。",

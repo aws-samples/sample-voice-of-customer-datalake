@@ -504,7 +504,9 @@
       "imported": "고객 근거 없음: 가져옴",
       "copiedFromImport": "고객 근거 없음: 가져온 페르소나에서 복사함",
       "copied": "고객 근거 없음: 리뷰가 없는 페르소나에서 복사함"
-    }
+    },
+    "moreAdd": "페르소나를 추가하는 다른 방법",
+    "actionWorking": "저장하는 중…"
   },
   "personaSections": {
     "ageRange": "나이",

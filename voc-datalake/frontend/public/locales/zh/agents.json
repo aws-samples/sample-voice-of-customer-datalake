@@ -177,7 +177,6 @@
     "subtitle": "智能体可运行的所有工作流。归档不再需要的工作流：它们会从库中移除并变为只读，修订版本会保留。",
     "loadFailed": "无法加载工作流库。",
     "archive": "归档",
-    "archiveNamed": "归档 {{name}}",
     "archiveTitle": "归档此工作流？",
     "archiveMessage": "“{{name}}”将从库和工作流选择器中隐藏并变为只读。其修订版本会保留。",
     "archiveInUse": "仍有活动的智能体在运行此工作流。请先归档该智能体或为其指定其他工作流。",
@@ -190,7 +189,6 @@
     "create": "创建工作流",
     "newWorkflowFailed": "无法创建工作流。",
     "rename": "重命名",
-    "renameNamed": "重命名 {{name}}",
     "renameTitle": "重命名此工作流",
     "renameConflict": "在此期间有人修改了此工作流，或它是内置工作流。请刷新后重试。",
     "renameFailed": "无法重命名该工作流。",
@@ -200,7 +198,9 @@
     "engineeringKind": "工程",
     "fromTemplate": "从模板开始",
     "templatesTitle": "从模板开始",
-    "templatesHint": "五个可作为起点的默认工程流程。选择一个会在编辑器中打开副本：在你保存之前不会保存任何内容。"
+    "templatesHint": "五个可作为起点的默认工程流程。选择一个会在编辑器中打开副本：在你保存之前不会保存任何内容。",
+    "archiving": "正在归档…",
+    "moreNew": "更多开始方式"
   },
   "fields": {
     "name": "名称",
@@ -306,7 +306,8 @@
     "lookbackDays": "回溯天数",
     "lookbackHint": "最近这些天内采集的 Issue。在此之后添加的标签会被错过。",
     "trustedAuthors": "也包括代码仓库所有者、成员和协作者创建的 Issue",
-    "trustedAuthorsHint": "仅适用于私有代码仓库：公开代码仓库始终需要标签。"
+    "trustedAuthorsHint": "仅适用于私有代码仓库：公开代码仓库始终需要标签。",
+    "add": "添加触发器"
   },
   "personas": {
     "fixed": "固定用户画像（{{n, number}}/{{max, number}}）",
@@ -1618,7 +1619,8 @@
           "reasons": "请至少填写一个原因，每行一个。",
           "failureCase": "失败用例必须是其中一个用例。",
           "regressed": "已通过的运行，之后的通过率不能低于之前：请将其记录为未通过，或检查通过率。"
-        }
+        },
+        "unrecorded": "此版本没有记录基准测试运行。"
       }
     },
     "scores": {
