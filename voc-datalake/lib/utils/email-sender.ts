@@ -8,7 +8,10 @@
  * - VocApiStack lets `voc-engagement-api` send participant email (`ses:SendEmail` from exactly
  *   this address) and tells the SPA email is on (`features.email` in config.json);
  * - VocApiStack lets `voc-workspaces-api` send the notice an existing account gets when a workspace
- *   admin adds it to a workspace (the same grant, lambda/shared/member_notice.py).
+ *   admin adds it to a workspace (the same grant, lambda/shared/member_notice.py);
+ * - VocProcessingStack builds `voc-agent-decision-mail`, which emails the people an agent run waits for who
+ *   opted in (the same grant, lib/stacks/agent-decision-mail.ts; 8.00.00, G258), and VocApiStack tells the
+ *   settings API it exists (`/settings/my-decision-email`).
  *
  * The operator verifies the SES identity of the address's domain (and leaves the SES sandbox)
  * before deploying; nothing here creates or verifies an SES identity.
@@ -64,7 +67,7 @@ export function emailSenderOf(node: Node): EmailSender | undefined {
 
 /**
  * `ses:SendEmail` from exactly the configured address, the one grant of every role that sends
- * (the engagement API's participant asks, the workspaces API's member notices). SES authorizes
+ * (the engagement API's participant asks, the workspaces API's member notices, the agent decision email). SES authorizes
  * against the identity it sends with: the domain identity the operator verifies, or the address
  * identity when that one is verified as well (SES prefers the more specific), so both ARNs are
  * named. `ses:FromAddress` pins the From whichever identity applies.

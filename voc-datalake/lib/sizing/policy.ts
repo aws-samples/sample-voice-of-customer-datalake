@@ -466,6 +466,9 @@ export const MEMORY_SIZES: Readonly<Record<string, number | null>> = {
 export const OPTIONAL_FUNCTION_SIZES: Readonly<Record<string, number>> = {
   // `-c inboundEmailDomain` (docs/email-intake.md). 2026-10-18: 512 MB at 87.0 % CPU → 1024.
   'voc-email-intake': 1024,
+  // `-c emailFrom` (8.00.00, G258, lib/stacks/agent-decision-mail.ts): the agent decision email, a few reads and at
+  // most one SES send per opted-in person of a waiting run's scope; I/O-bound, no model call (unmeasured, new).
+  'voc-agent-decision-mail': 256,
 };
 
 /** The size this checkout deploys, per function, under any context (capacity-report `--repo-sizes`). */

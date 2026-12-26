@@ -51,6 +51,7 @@ import {
   grantMigrationFreezeRead, grantMigrationMarkRead, grantWorkspaceMembershipReads,
 } from '../utils/workspace-resolution-grants';
 import { grantHeartbeatEngineering } from './agent-heartbeat-engineering';
+import { createDecisionMailWorker, DECISION_MAIL_FUNCTION_ENV } from './agent-decision-mail';
 import { WORKSPACE_PROTOTYPE_OBJECTS } from './core-buckets';
 import { denyOtherWritersRows } from './engineering-runtime-grants';
 import { createPlanStepFunction } from './plan-step-lambda';
@@ -182,6 +183,13 @@ export class AgentRuntime extends Construct {
     // A workspace plan's approver is re-checked as a member of its workspace (agents/plan_identity.py): the member
     // row's role and the workspace's status, held to the resolver's projections.
     const workspaceEnv: Record<string, string> = { WORKSPACES_TABLE: workspacesTable.tableName };
+    // (G258) With -c emailFrom only: the worker a run that enters needs_human is handed to (agent-decision-mail.ts).
+    const decisionMail = createDecisionMailWorker(this, {
+      uniqueName: this.props.uniqueName, layer: this.props.layer, kmsKey: this.props.kmsKey,
+      agentsTable: this.props.agentsTable, aggregatesTable: this.props.aggregatesTable, workspacesTable, userPool,
+    });
+    const decisionMailEnv: Record<string, string> = decisionMail === undefined
+      ? {} : { [DECISION_MAIL_FUNCTION_ENV]: decisionMail };
     return this.crewmate('AgentConductor', {
       serviceName: 'voc-agent-conductor',
       handler: 'agents/conductor/handler.lambda_handler',
@@ -202,12 +210,17 @@ export class AgentRuntime extends Construct {
         grantWorkspaceMembershipReads(workspacesTable, role);
         // Run / plan notices (docs/realtime.md): publish on exactly `runs` (VocCoreStack's managed policy).
         role.addManagedPolicy(this.props.realtime.publishPolicies.runs);
+        // (G258) The decision email's hand-off: invoke exactly that one worker, by name, only when it is built.
+        if (decisionMail !== undefined) {
+          grantInvokeByName(cdk.Stack.of(this), role, [decisionMail], 'InvokeDecisionMail');
+        }
       },
       environment: {
         MEMORY_EXTRACT_QUEUE_URL: memoryExtractQueue.queueUrl,
         JOBS_TABLE: jobsTable.tableName,
         USER_POOL_ID: userPool.userPoolId,
         ...workspaceEnv,
+        ...decisionMailEnv,
         [REALTIME_HTTP_DNS_ENV]: this.props.realtime.httpDns,
       },
       // Verification re-reads every claimed project/document AS THE AGENT through
