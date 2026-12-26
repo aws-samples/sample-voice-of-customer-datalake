@@ -62,7 +62,7 @@ class AgentSession:
     patch: str | None = None
     #: Why the restored checkpoint's working tree is not the newest (told to the model when it starts).
     patch_refused: str | None = None
-    #: The task's finish ran in another process (the CLI's tool server): the session ended done by it.
+    #: The task's finish ran in another process (kiro-cli's tool server): the session ended done by it.
     finished_elsewhere: bool = False
     #: Why the adapter ended the session before its model ran (7.58.00: Kiro did not take the model the launch chose):
     #: the task goes to a person in these words (``main._finished``); '' for none.
@@ -119,7 +119,7 @@ class AgentSession:
         self.handed = []
 
     def saw(self, event_ids: list[str]) -> None:
-        """These messages reached the model (the CLI: its tool server took them)."""
+        """These messages reached the model (on Kiro: its tool server took them)."""
         self.seen_since_save.extend(event_ids)
 
     def take_messages(self, *, shows: bool = True) -> tuple[list[InboxMessage], bool]:
@@ -150,7 +150,7 @@ class AgentSession:
         return News(messages=tuple(messages), pause=pause)
 
     def paused_with(self, others: list[InboxMessage]) -> None:
-        """A pause the CLI's or the Kiro adapter's harness acts on (7.54.00), which may end its tool server's
+        """A pause the Kiro adapter's harness acts on (7.54.00), which may end its tool server's
         ``wait_for_agents`` (the harness is the inbox's one reader there): with news beside it, the wait is closed, as
         the Converse loop's own wait closes it, so a long wait's hold continues the coordinator at once to read the news
         (it stays unread for the continuation). Never raising: the pause is the outcome."""

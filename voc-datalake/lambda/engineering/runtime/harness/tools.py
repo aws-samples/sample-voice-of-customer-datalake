@@ -152,7 +152,7 @@ class AgentContext:
     #: (``review_tools.ending``); kept in the checkpoint, so a continuation knows its earlier session's.
     host_writes: set[str] = field(default_factory=set)
     #: This session's fence (7.50.00): every DATA block a tool returns closes only with it (``as_data``), a random
-    #: nonce no repository text knows (the CLI's tool server takes the harness's, ``VOC_FENCE``).
+    #: nonce no repository text knows (kiro-cli's tool server takes the harness's, ``VOC_FENCE``).
     fence: str = field(default_factory=nonce)
     #: The label of the skill the session runs (its launch's, as the board served it: skills/resolve.py).
     skill_label: str = ''
@@ -178,7 +178,7 @@ class AgentContext:
     patch_unapplied: str = ''
     #: (7.610.00) Why a gate read of this task was refused past a cap (gate_tools ``ReadRefused``), '' for none: a final
     #: go's GO is refused while it says something (role_tools ``_go_read_all``). It, and the four below, are carried
-    #: through the checkpoints and between the harness and a CLI's tool server (gate_tools ``reads_state``).
+    #: through the checkpoints and between the harness and kiro-cli's tool server (gate_tools ``reads_state``).
     gate_read_refused: str = ''
     #: The key of the gate runner's GO record ``read_gate_record`` last served first ('' for none, or a NO-GO,
     #: STOPPED or unreadable one; a read that failed leaves it as it was): a final go's GO rests on it only when the
@@ -201,12 +201,12 @@ class AgentContext:
     direction_version: int = 0
     direction: str = ''
     #: The session's transcript (``transcript.py``: every tool call and result, model call and message, under the
-    #: agent's own keys); None for none (a test's). ``flush_each_call``: the CLI's tool server flushes after each
+    #: agent's own keys); None for none (a test's). ``flush_each_call``: kiro-cli's tool server flushes after each
     #: call (it has no checkpoint of its own).
     transcript: Transcript | None = None
     flush_each_call: bool = False
     #: How ``wait_for_agents`` looks at the inbox (7.54.00, ``waiting.py``): the Converse loop's own
-    #: ``AgentSession.take_messages``, the CLI's and Kiro's tool server's batches from its harness; None: no wait (a
+    #: ``AgentSession.take_messages``, kiro-cli's tool server's batches from its harness; None: no wait (a
     #: session no adapter wired it for). Its clock and its sleep between looks.
     waiter: Waiter | None = None
     clock: Callable[[], float] = time.monotonic
@@ -312,8 +312,8 @@ def as_data(source: str, text: str, fence: str) -> str:
 
 
 def _git(context: AgentContext, *argv: str) -> None:
-    """The agent's git on the checkout; while another of its git commands holds the index (a CLI's tool server's,
-    still finishing in the runner after the CLI was ended), it waits for it, up to a minute."""
+    """The agent's git on the checkout; while another of its git commands holds the index (kiro-cli's tool server's,
+    still finishing in the runner after kiro-cli was ended), it waits for it, up to a minute."""
     result: dict[str, Any] = {}
     for _ in range(INDEX_LOCK_TRIES):
         result = context.runner.run(repo_git(*argv), timeout_seconds=600, repository_code=False, in_checkout=False)
@@ -331,7 +331,7 @@ def snapshot(context: AgentContext, label: str, base: str = '') -> str | None:
     checkout's commit, or on ``base`` (a tree id: a gate's checkpoint, on the tree it judges, which a continuation
     rebuilds from the submitted patch first).
 
-    One at a time (a lock in the agent's home: the harness and a CLI's tool server share the index). Refused when
+    One at a time (a lock in the agent's home: the harness and kiro-cli's tool server share the index). Refused when
     a file the patch holds has more than one link (a hard link may name a file outside the checkout, the agent's
     session included, and a patch is handed on), or when the patch is over ``MAX_PATCH_BYTES``.
     """

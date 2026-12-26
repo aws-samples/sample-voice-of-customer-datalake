@@ -196,7 +196,7 @@ def _working_changes(context: Built) -> dict[str, str | None]:
     os.makedirs(context.patch_dir, mode=0o700, exist_ok=True)
     listing = os.path.join(context.patch_dir, f'kb-changes-{os.getpid()}.raw')
     with open(os.path.join(context.patch_dir, '.snapshot.lock'), 'a') as lock, _removed(listing):
-        fcntl.flock(lock, fcntl.LOCK_EX)   # (the snapshot's lock: the harness and a CLI's tool server share the index)
+        fcntl.flock(lock, fcntl.LOCK_EX)   # (the snapshot's lock: the harness and kiro-cli's tool server share the index)
         harness_git(context, 'add', '--all')
         harness_git(context, 'diff', '--cached', '--raw', '-z', '--no-renames', '--full-index', f'--output={listing}',
                     context.commit)

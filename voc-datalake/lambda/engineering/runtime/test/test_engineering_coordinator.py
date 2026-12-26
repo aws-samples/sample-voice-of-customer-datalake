@@ -7,9 +7,9 @@ import pytest
 
 from engineering.runtime.egress import REGISTRY_HOSTS
 from engineering.runtime.harness import tools
-from engineering.runtime.harness.cli import ClaudeCli
 from engineering.runtime.harness.converse_loop import SYSTEM_PROMPT, ConverseAdapter
 from engineering.runtime.harness.coordinator import LANGUAGES, TASK_ROLES
+from engineering.runtime.harness.kiro import session_agent
 from engineering.runtime.harness.ports import HarnessPortNotWired, TaskSummary
 from engineering.runtime.harness.skills import SKILLS, Skill, SkillError, platform_rules, skill_label
 from engineering.runtime.interface import MAX_TASK_PATHS
@@ -133,11 +133,9 @@ def test_a_skill_never_gives_a_role_a_tool_beyond_its_roles(tmp_path, monkeypatc
         world(tmp_path, role=role)
 
 
-def test_the_cli_adapter_runs_a_skills_instructions_too(tmp_path):
+def test_the_kiro_adapter_runs_a_skills_instructions_too(tmp_path):
     w, _, _ = _coordinator(tmp_path)
-    command = ClaudeCli(binary='claude', version='1', model_id='m', home_root=str(tmp_path / 'cli'),
-                        region='us-east-1', aws_config='/run/voc/aws-config', tool_env={}).command(w.session, 'cfg')
-    assert command[command.index('--append-system-prompt') + 1] == \
+    assert session_agent(w.session, {}, {})['prompt'] == \
         f'{platform_rules(w.session.context.fence)}\n\n{COORDINATOR.system_prompt()}'
 
 

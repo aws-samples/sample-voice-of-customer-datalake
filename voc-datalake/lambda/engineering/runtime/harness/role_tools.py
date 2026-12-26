@@ -811,7 +811,7 @@ class PatchNotJudged(RuntimeError):
 
 def checkout_tree(context: Built) -> str:
     """The tree of the checkout as it is now, every change taken (``git add --all``, then ``git write-tree``), by the
-    harness's own git; under the snapshot's lock (``tools.snapshot``: a CLI's tool server shares the index).
+    harness's own git; under the snapshot's lock (``tools.snapshot``: kiro-cli's tool server shares the index).
     ``PatchNotJudged`` when git cannot hash it."""
     os.makedirs(context.patch_dir, mode=0o700, exist_ok=True)
     with open(os.path.join(context.patch_dir, '.snapshot.lock'), 'a') as lock:

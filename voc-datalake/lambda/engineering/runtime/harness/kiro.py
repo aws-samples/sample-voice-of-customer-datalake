@@ -3,7 +3,7 @@ harness's own, over MCP.
 
 The harness starts kiro-cli as its child (so it runs as the agent user, ``unit``, in the harness's own user and
 network namespace: the 7.50.03 walls hold for it as for the harness) and is its only ACP client (``acp.py``: stdio,
-no listener). What the agent can do is what the platform's tool server (``tool_server.py``, the CLI adapter's, started
+no listener). What the agent can do is what the platform's tool server (``tool_server.py``, started
 by kiro-cli from the agent's config) offers: exactly the tools of the session's ``ToolBox``, the role's skill's tool
 policy within its role, served from the harness's own registry, so a tool a later release adds reaches Kiro with no
 edit here. Kiro's own tools are never offered:
@@ -41,7 +41,7 @@ The ACP mapping (docs/autonomous-engineering.md, "The Kiro harness (7.53.00)"):
   75; a crash saves the checkpoint too;
 - progress = ``session/update``: ``agent_message_chunk`` and ``agent_thought_chunk`` (coalesced), Kiro's own tool calls
   and refused ones as ``tool_call``/``tool_result`` with the ACP ``call_id``, ``tool_kind`` and ``status`` (the
-  platform's tools are recorded by the tool server, as for the CLI), ``plan`` and ``usage_update``;
+  platform's tools are recorded by the tool server), ``plan`` and ``usage_update``;
 - spend (7.58.00) = each turn's credits as kiro-cli reports them (``turn_credits``): on the v3 engine (the harness's,
   ``KIRO_ARGV``) a ``session_info_update`` of kind ``turn_completion`` (``promptTurnSummaries``, ``elapsedTime``,
   ``turnId``), on the v2 engine the ``_kiro.dev/metadata`` that carries ``meteringUsage`` and ``turnDurationMs``; the
@@ -77,18 +77,19 @@ from typing import Any, Final
 
 from engineering.runtime.checkpoints import artifact_prefix
 from engineering.runtime.harness.acp import AcpClient, AcpError, AcpTimeout, Notification
-from engineering.runtime.harness.cli import PATH, TOOL_SERVER, crash_checkpoint, sync_notes
 from engineering.runtime.harness.converse_loop import nudge, opening, system_prompt
 from engineering.runtime.harness.interface import AgentSession, Ending
 from engineering.runtime.harness.kiro_pin import KEY_PARAMETER_RE, KIRO_CHOICES, KIRO_EFFORT, kiro_model
 from engineering.runtime.harness.seed import seed_prefix
-from engineering.runtime.harness.tool_server import SERVER_NAME, SessionFiles
+from engineering.runtime.harness.tool_server import SERVER_NAME, TOOL_SERVER, SessionFiles, crash_checkpoint, sync_notes
 from engineering.runtime.harness.tools import DIRECTION, MAX_RUN_SECONDS, STEER
 from engineering.runtime.harness.transcript import tool_kind
 from engineering.runtime.harness.waiting import TOOL
 from engineering.runtime.interface import MICRO_PER_CREDIT
 
 KIRO_BINARY: Final = '/usr/local/bin/kiro-cli'
+#: kiro-cli's PATH (its whole environment is built here, never inherited: ``kiro_env``).
+PATH: Final = '/usr/local/bin:/usr/bin:/bin'
 #: The ACP config option of a session's effort (kiro-cli 3.4.0: ``low`` to ``max``, as Claude's levels).
 EFFORT_OPTION: Final = 'effortLevel'
 #: How it is started: ACP on stdio, the v3 engine (whose agents are chosen per session, ``session/set_config_option``).
@@ -367,7 +368,7 @@ MAX_HELD_CHUNKS: Final = 16 * 1024
 
 class KiroAcp:
     """``Adapter`` on kiro-cli over ACP, at ``version`` exactly. ``key`` reads the API key (``ssm_key``);
-    ``environment`` is the harness's own (its proxy), ``tool_env`` the tool server's (as the CLI adapter's); ``model``
+    ``environment`` is the harness's own (its proxy), ``tool_env`` the tool server's; ``model``
     (7.58.00, ``--kiro-model``) the Kiro model the launch chose ('' for none: Kiro's name for the skill's model)."""
 
     def __init__(self, *, binary: str, version: str, agent_home: str, environment: Mapping[str, str],
@@ -455,7 +456,7 @@ class _KiroRun:
         self.continues = 0
         self.finished_at: float | None = None
         self.seen: dict[str, Any] | None = None
-        #: The inbox batches left for the tool server (as the CLI adapter's): file name -> their event ids.
+        #: The inbox batches left for the tool server: file name -> their event ids.
         self.posted: dict[str, list[str]] = {}
         #: The ACP chunks read since the last other update, coalesced: their kind and text.
         self.held_kind = ''
@@ -952,7 +953,7 @@ class _KiroRun:
 
     def inbox(self) -> Ending | None:
         """The inbox: a pause cancels the turn, ends kiro-cli and checkpoints (exit 75); steering becomes a prompt in
-        the agent's own session; anything else waits for the tool server's next result, as data (as the CLI's)."""
+        the agent's own session; anything else waits for the tool server's next result, as data."""
         for name in [name for name in self.posted if not self.files.waiting(name)]:
             self.session.saw(self.posted.pop(name))
         others, pause = self.session.take_messages(shows=False)

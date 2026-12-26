@@ -697,15 +697,16 @@ on the retrospective ([the learning loop](#getting-better-skills-the-coach-the-l
 launch an agent on the run's own connection and commit, report, save, finish).
 
 - **The harness.** voc-datalake/lambda/engineering/runtime/harness, run as `/usr/bin/python3 -I /opt/voc/harness.py
-  run --adapter converse|cli --model <id>` from root-owned `/opt/voc`. Board and inbox via `harness/board_client.py`
+  run --adapter converse|kiro --model <id>` from root-owned `/opt/voc`. Board and inbox via `harness/board_client.py`
   (`VOC_BOARD_URL`), broker via `harness/broker_client.py` (`VOC_BROKER_URL`), signed as the agent's session; refusals
   are results the model reads, writes are never retried. A fresh start claims its task; a continuation keeps its lease
   epoch. A session ending without its finish sends its task to a person. Tools: the checkout's files (no links, no
   `.git`), repository commands, the dependency step, progress, checkpoint, submit (a patch up to 50 MB, to the broker),
   finish, plus its skill's tools within its role's ([the agent catalog](#the-agent-catalog)). Everything from the
   repository, pack, memory or a checkpoint is fenced as data. Converse pauses after 150 turns or 120,000 input tokens.
-  Every skill runs on Converse; the CLI adapter is built but no image installs a CLI, and CLI tokens are not counted
-  yet; kiro-cli has its own adapter ([The Kiro harness](#the-kiro-harness-75300)). Python 3.11, boto3 `BOTO3_VERSION`.
+  Every skill runs on Converse; kiro-cli has its own adapter, for the roles a deployment moves to it with
+  `-c engineeringHarness` ([The Kiro harness](#the-kiro-harness-75300)). 8.00.00 removed the CLI adapter
+  (`--adapter cli`), which no image ever installed a CLI for. Python 3.11, boto3 `BOTO3_VERSION`.
 - **Images.** python, node, rust and java on one base (Mountpoint pinned by `MOUNTPOINT_VERSION` and
   `MOUNTPOINT_SHA256`), linux/arm64, one entry point with `walls.sh`. The stack makes one ECR repository per language,
   `[<prefix>-]voc-eng-<language>-<account>-<region>` (immutable tags, scanned on push, its URI the output
@@ -865,7 +866,7 @@ Agents' skills are versioned in the skills store (`voc-datalake/lambda/engineeri
 skill, a step that runs a proposal's benchmark.
 
 **Skills, visibly and reversibly.** A `voc-skill/1` record (`skills/model.py`, stored as `runtime/harness/skills.py`
-reads it) holds the role, an allowlisted model, the `converse` or `cli` harness, tool names, at most 500 instruction
+reads it) holds the role, an allowlisted model, the `converse` harness, tool names, at most 500 instruction
 lines and examples; never a budget, cap, the dial, permissions or safety. Rows in `voc-engineering`:
 `WS#<ws>#SKILL#<connection>#<role>` (empty connection: the shared skill) with `HEAD`, one `VER#<version>` per version
 (record, base, rule-made diff from `skills/diff.py`, why, claimed rates, `expected_case`, status; at most 256 KB) and

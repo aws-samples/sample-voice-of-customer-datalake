@@ -10,7 +10,7 @@ run with no live agent. Now it waits here:
 2. It opens a wait on its lease: a progress report with ``waiting`` (one line, "waiting for 1 task: Understand and
    classify"), so the supervisor holds the session outside its clocks and suspends its microVM (no CPU is used).
 3. It polls the session's inbox every ``POLL_SECONDS`` (``AgentContext.waiter``: the Converse loop's
-   ``AgentSession.take_messages``; for the CLI and Kiro, the tool server's batches from its harness, which reads the
+   ``AgentSession.take_messages``; for Kiro, the tool server's batches from its harness, which reads the
    inbox and acts on a pause itself) and, every ``CHECK_SECONDS``, renews the lease and reads the board again.
 4. It returns at the first news: a message (a task of the run done, failed or needing a person, an agent that stopped
    answering or failed: ``bus/routing.py`` delivers each to the conductor's inbox and wakes the coordinator; a
@@ -20,7 +20,7 @@ run with no live agent. Now it waits here:
 Before it returns it renews the lease (a session the supervisor suspended missed its heartbeats; the board takes a
 renewal while the wait is open, whether or not the lease ran out meanwhile), then closes the wait: a progress report
 without ``waiting``, saying what came. A pause closes it only when news came with it, so the continuation is started
-at once to read it (the CLI's and Kiro's harness, which acts on a pause itself, closes it so too:
+at once to read it (Kiro's harness, which acts on a pause itself, closes it so too:
 ``AgentSession.paused_with``); without news the wait stays open, and a long wait's pause
 (``supervisor._follow_wait``) holds the coordinator without a session until a message wakes it. A coordinator's
 continuation closes the wait its last session left open, first thing (``main.py``). The messages reach the model as
@@ -52,10 +52,10 @@ Built = Any
 
 #: The tool's name (coordinator.py's spec; the adapters tell a session that may wait by it).
 TOOL: Final = 'wait_for_agents'
-#: The progress step a pause with news beside it closes the wait with (the CLI's and Kiro's harness: ``interface.py``).
+#: The progress step a pause with news beside it closes the wait with (Kiro's harness: ``interface.py``).
 PAUSED_WITH_NEWS: Final = 'paused with news to read'
 
-#: How often the wait looks at its inbox (the CLI's own inbox poll: cli.INBOX_POLL_SECONDS).
+#: How often the wait looks at its inbox (as the Kiro adapter polls its own: kiro.POLL_SECONDS).
 POLL_SECONDS: Final = 5.0
 #: How often it renews the lease and reads the board again (the heartbeat's cadence, main.HEARTBEAT_SECONDS).
 CHECK_SECONDS: Final = 60.0

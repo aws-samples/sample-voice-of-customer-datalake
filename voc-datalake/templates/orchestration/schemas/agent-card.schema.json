@@ -14,8 +14,8 @@
     "version": {"description": "The template version: bump it on any change in this directory.",
                 "type": "integer", "minimum": 1, "maximum": 99999},
     "purpose": {"type": "string", "minLength": 1, "maxLength": 300},
-    "harness": {"description": "converse or cli: a launchable role. learn: the built-in Learn step's card (coach/).",
-                "enum": ["converse", "cli", "learn"]},
+    "harness": {"description": "converse: a launchable role (a deployment runs it on Kiro by -c engineeringHarness, never by its card). learn: the built-in Learn step's card (coach/).",
+                "enum": ["converse", "learn"]},
     "model": {
       "description": "id: the model the skill was written and measured for, and the role's default: on the native harness as it is, on Kiro by Kiro's name for it (kiro_pin.kiro_model). A deployment chooses another per role (the Registry's Model) or per run (runtime/harness/model_choice.py), never on the card.",
       "type": "object", "additionalProperties": false, "required": ["id"],

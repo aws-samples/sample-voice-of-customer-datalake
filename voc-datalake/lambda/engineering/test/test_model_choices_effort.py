@@ -28,8 +28,7 @@ def test_a_cards_effort_never_reaches_auto_on_kiro_nor_a_model_the_table_does_no
 def test_the_registry_says_a_cards_effort_only_where_it_reaches_the_model():
     card = {'model': OPUS, 'effort': 'high', 'runs_on': 'native'}
     assert ([card_effort({**card, 'model_choice': choice}) for choice in (None, 'global.anthropic.claude-opus-5')],
-            card_effort({**card, 'effort': None}), card_effort({**card, 'harness': 'cli'})) == (
-        ['high', None], None, None)
+            card_effort({**card, 'effort': None})) == (['high', None], None)
 
 
 def test_on_kiro_the_registry_says_a_cards_effort_for_its_model_and_never_for_auto():

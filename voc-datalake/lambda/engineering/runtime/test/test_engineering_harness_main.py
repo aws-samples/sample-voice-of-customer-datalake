@@ -22,14 +22,14 @@ from engineering.runtime.caps import Timings
 from engineering.runtime.checkout import checkout_commands
 from engineering.runtime.harness import main as harness_main
 from engineering.runtime.harness.board_client import InboxHttp
-from engineering.runtime.harness.cli import ClaudeCli, CliNotOffered, crash_checkpoint, sync_notes
 from engineering.runtime.harness.converse_loop import ModelTimedOut
+from engineering.runtime.harness.kiro import KiroAcp
 from engineering.runtime.harness.main import Ports, S3Store, build_session, main
 from engineering.runtime.harness.model_wait import WAITING_ON_THE_MODEL, ModelWait
 from engineering.runtime.harness.ports import HarnessPortNotWired, PendingHarnessPorts, TaskBrief
 from engineering.runtime.harness.role_tools import PatchNotJudged
 from engineering.runtime.harness.runner_client import RunnerClient
-from engineering.runtime.harness.tool_server import SessionFiles
+from engineering.runtime.harness.tool_server import SessionFiles, crash_checkpoint, sync_notes
 from engineering.runtime.liveness import judge
 from engineering.runtime.ports import Lease
 from engineering.runtime.test.conftest import BUCKET
@@ -297,7 +297,7 @@ def test_a_reviewers_session_starts_on_its_checkout_with_the_submitted_patch_app
     assert not read.error
     assert '-old\n+new' in read.text
     assert 'src/parse.py (+1 -1)' in read.text
-    # Its CLI's tool server is handed that patch's key (the tool server reads no brief), and only that one.
+    # Its tool server (kiro-cli's) is handed that patch's key (the tool server reads no brief), and only that one.
     handed: list[dict[str, str]] = []
 
     def adapter(args: Any, tool_env: dict[str, str], bedrock: Any) -> Any:
@@ -360,7 +360,7 @@ def _tool_servers_handed(s3: Any, monkeypatch: pytest.MonkeyPatch) -> tuple[str,
     return submitted, handed
 
 
-def test_the_clis_tool_server_takes_the_tree_its_harness_hashed_and_nothing_else(aws, tmp_path, monkeypatch):
+def test_the_kiro_tool_server_takes_the_tree_its_harness_hashed_and_nothing_else(aws, tmp_path, monkeypatch):
     s3, _ = aws
     submitted, handed = _tool_servers_handed(s3, monkeypatch)
     env = _env(tmp_path, VOC_ROLE='gate-runner', VOC_AGENT_ID='gate-runner-2', VOC_GATE_TREE='f' * 40)
@@ -378,8 +378,8 @@ def test_the_clis_tool_server_takes_the_tree_its_harness_hashed_and_nothing_else
 
 def test_a_committers_tool_server_pushes_the_patch_and_tree_its_harness_judged_to_the_runs_branch(
         aws, tmp_path, monkeypatch):
-    # (7.71.02) The committer's checkout has its task's patch applied and hashed as a gate's has; its CLI's or Kiro's
-    # tool server reads no brief, so it is handed that patch, that tree and the pull request's mode, never the ones the
+    # (7.71.02) The committer's checkout has its task's patch applied and hashed as a gate's has; its tool
+    # server reads no brief, so it is handed that patch, that tree and the pull request's mode, never the ones the
     # session's start named, and its push names them with the model's message alone.
     s3, _ = aws
     submitted, handed = _tool_servers_handed(s3, monkeypatch)
@@ -426,11 +426,12 @@ def test_a_mappers_tool_server_writes_its_notes_under_its_tasks_package_which_th
     harness = build_session(env, s3=s3, ports=_ports(Mapped()), runner=FakeRunner(), checkout=str(tmp_path))
     handed = harness_main._tool_environment(env, harness.context)
     assert handed.get('VOC_SHARD') == 'tests'
-    # (the CLI's tool server is started with only TOOL_ENV's names of it: the shard among them)
-    args = harness_main._parser().parse_args(['run', '--adapter', 'cli', '--model', 'model-a'])
-    cli = harness_main.adapter_for(args, handed, lambda: None)
-    assert isinstance(cli, ClaudeCli)
-    assert cli._tool_env.get('VOC_SHARD') == 'tests'
+    # (kiro-cli's tool server is started with only TOOL_ENV's names of it and the proxy's: the shard among them)
+    args = harness_main._parser().parse_args(['run', '--adapter', 'kiro', '--model', 'model-a', '--kiro-version',
+                                              '3.12.0', '--kiro-key-parameter', '/voc/engineering-kiro/api-key'])
+    kiro = harness_main.adapter_for(args, handed, lambda: None)
+    assert isinstance(kiro, KiroAcp)
+    assert kiro.tool_env.get('VOC_SHARD') == 'tests'
     # (a task after no map is handed none, whatever its start named)
     plain = FakeBoard()
     unmapped = build_session(env, s3=s3, ports=_ports(plain), runner=FakeRunner(),
@@ -481,8 +482,8 @@ def test_a_shard_that_is_not_a_plain_path_is_never_taken_by_a_tool_server_or_a_c
     assert (continued.context.brief.title, continued.context.brief.shard) == ('Map tests', '')
 
 
-class _CliSessions:
-    """A session on the CLI or Kiro: its harness (``build_session``, restoring) and its tool server (started with
+class _ToolServerSessions:
+    """A session on Kiro: its harness (``build_session``, restoring) and its tool server (started with
     the harness's ``_tool_environment``, never restoring), the tool server's files, and its checkpoint at its end."""
 
     def __init__(self, aws: Any, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, role: str, agent: str) -> None:
@@ -513,49 +514,49 @@ class _CliSessions:
 
 
 @pytest.mark.parametrize('ended', ['checkpoint', 'crash'])
-def test_a_continued_writer_on_the_cli_keeps_the_push_its_first_tool_server_made_and_finishes_done(
+def test_a_continued_writer_on_kiro_keeps_the_push_its_first_tool_server_made_and_finishes_done(
         aws, tmp_path, monkeypatch, ended):
-    # (7.71.03) On the CLI and Kiro the tool server makes the writes, in its own process: its harness takes them from
+    # (7.71.03) On Kiro the tool server makes the writes, in its own process: its harness takes them from
     # the server's state before its checkpoint, and the continuation's tool server is handed them, so a committer that
     # pushed, then was continued, finishes done rather than going to a person over a push that exists. (Q6, 7.71.04)
     # The checkpoint a crash saves takes them too.
-    cli = _CliSessions(aws, tmp_path, monkeypatch, 'committer', 'committer-7')
-    first = cli.harness()
-    server = cli.tool_server(first)
-    cli.files.record(server.tools.call('push_commit', {'message': 'Divide with true division'}), server.context)
-    continued = cli.harness(VOC_ROLE='committer', VOC_RESTORE_KEY=cli.ended(first, ended))
-    assert harness_main._tool_environment(cli.env, continued.context)['VOC_HOST_WRITES'] == 'push_commit'
-    finished = cli.tool_server(continued).tools.call('finish', {'summary': 'pushed the fix'})
-    assert (finished.text, cli.board.moves[-1][2]) == ('finished', 'done')
+    kiro = _ToolServerSessions(aws, tmp_path, monkeypatch, 'committer', 'committer-7')
+    first = kiro.harness()
+    server = kiro.tool_server(first)
+    kiro.files.record(server.tools.call('push_commit', {'message': 'Divide with true division'}), server.context)
+    continued = kiro.harness(VOC_ROLE='committer', VOC_RESTORE_KEY=kiro.ended(first, ended))
+    assert harness_main._tool_environment(kiro.env, continued.context)['VOC_HOST_WRITES'] == 'push_commit'
+    finished = kiro.tool_server(continued).tools.call('finish', {'summary': 'pushed the fix'})
+    assert (finished.text, kiro.board.moves[-1][2]) == ('finished', 'done')
     # A fresh start's tool server is handed none, whatever its start named.
-    fresh = cli.harness(VOC_HOST_WRITES='push_commit')
-    assert 'VOC_HOST_WRITES' not in harness_main._tool_environment({**cli.env, 'VOC_HOST_WRITES': 'push_commit'},
+    fresh = kiro.harness(VOC_HOST_WRITES='push_commit')
+    assert 'VOC_HOST_WRITES' not in harness_main._tool_environment({**kiro.env, 'VOC_HOST_WRITES': 'push_commit'},
                                                                    fresh.context)
 
 
 @pytest.mark.parametrize('ended', ['checkpoint', 'crash'])
-def test_a_final_gos_refused_read_on_the_cli_reaches_its_continuations_tool_server(aws, tmp_path, monkeypatch, ended):
-    # (7.610.00) On the CLI and Kiro a final go's reads are its tool server's: the refusal its read kept there, and the
+def test_a_final_gos_refused_read_on_kiro_reaches_its_continuations_tool_server(aws, tmp_path, monkeypatch, ended):
+    # (7.610.00) On Kiro a final go's reads are its tool server's: the refusal its read kept there, and the
     # findings' pages read, go to its harness through the server's state, into the harness's checkpoint (a crash's
     # too), and the continuation's tool server is handed them (``VOC_GATE_READS``), so its GO stays refused.
-    cli = _CliSessions(aws, tmp_path, monkeypatch, 'final-go', 'final-go-7')
-    first = cli.harness()
-    server = cli.tool_server(first)
+    kiro = _ToolServerSessions(aws, tmp_path, monkeypatch, 'final-go', 'final-go-7')
+    first = kiro.harness()
+    server = kiro.tool_server(first)
     server.context.gate_read_refused = 'the run holds more than 2000 findings shards at this commit'
     server.context.findings_digest, server.context.findings_pages = 'd' * 64, 2
     server.context.findings_pages_read = {1}
     record = (f'ws/default/runs/{server.context.run_id}/gate-runner-2/commits/'
               f'{server.context.commit}/_gate/attempt-1/record.json')
     server.context.gate_record_go = record
-    cli.files.record(server.tools.call('report_progress', {'text': 'reading the findings'}), server.context)
-    again = cli.tool_server(cli.harness(VOC_ROLE='final-go', VOC_RESTORE_KEY=cli.ended(first, ended)))
+    kiro.files.record(server.tools.call('report_progress', {'text': 'reading the findings'}), server.context)
+    again = kiro.tool_server(kiro.harness(VOC_ROLE='final-go', VOC_RESTORE_KEY=kiro.ended(first, ended)))
     carried = tuple(getattr(again.context, name, None)
                     for name in ('gate_read_refused', 'findings_pages', 'findings_pages_read', 'gate_record_go'))
     assert carried == ('the run holds more than 2000 findings shards at this commit', 2, {1}, record)
     # A fresh start's tool server is handed none, whatever its start named.
     planted = json.dumps({'refused': 'planted'})
-    fresh = cli.harness(VOC_GATE_READS=planted)
-    assert 'VOC_GATE_READS' not in harness_main._tool_environment({**cli.env, 'VOC_GATE_READS': planted},
+    fresh = kiro.harness(VOC_GATE_READS=planted)
+    assert 'VOC_GATE_READS' not in harness_main._tool_environment({**kiro.env, 'VOC_GATE_READS': planted},
                                                                   fresh.context)
 
 
@@ -986,14 +987,16 @@ def test_every_pending_harness_port_refuses(method, args, kwargs):
         getattr(PendingHarnessPorts(), method)(*args, **kwargs)
 
 
-def test_a_cli_session_refuses_kiro_and_a_missing_cli(aws, tmp_path):
-    s3, _ = aws
-    with pytest.raises(CliNotOffered, match='login'):
-        main(['run', '--adapter', 'cli', '--cli', 'kiro', '--model', 'm'], _env(tmp_path), s3=s3, ports=_ports(),
-             runner=FakeRunner())
-    with pytest.raises(CliNotOffered, match='installed'):
-        main(['run', '--adapter', 'cli', '--model', 'm', '--cli-binary', str(tmp_path / 'none'), '--cli-version',
-              '1'], _env(tmp_path), s3=s3, ports=_ports(), runner=FakeRunner())
+def test_the_harness_offers_no_cli_adapter(capsys):
+    # (8.00.00) The CLI adapter was removed (no image ever installed a CLI for it): its argv is refused before anything
+    # runs, and its flags are gone with it.
+    for argv in (['run', '--adapter', 'cli', '--model', 'm'],
+                 ['run', '--adapter', 'converse', '--model', 'm', '--cli-binary', '/usr/local/bin/claude']):
+        with pytest.raises(SystemExit):
+            harness_main._parser().parse_args(argv)
+    err = capsys.readouterr().err
+    assert ("argument --adapter: invalid choice: 'cli'" in err, 'unrecognized arguments: --cli-binary' in err) == (
+        True, True)
 
 
 def test_the_images_entry_script_imports_the_harness_from_its_own_directory_under_isolated_mode(tmp_path):
@@ -1206,10 +1209,10 @@ def test_a_run_coordinator_that_stops_without_finish_is_a_crash_never_its_task_s
     assert 'person' not in harness_main.COORDINATOR_STOPPED
 
 
-def test_a_session_its_cli_tool_server_finished_moves_nothing_more(aws, tmp_path):
+def test_a_session_its_kiro_tool_server_finished_moves_nothing_more(aws, tmp_path):
     s3, _ = aws
     board = FakeBoard()
     session = build_session(_env(tmp_path), s3=s3, ports=_ports(board), runner=FakeRunner(), checkout=str(tmp_path))
-    session.finished_elsewhere = True  # the CLI's tool server's finish moved the task to done
+    session.finished_elsewhere = True  # kiro-cli's tool server's finish moved the task to done
     harness_main._finished(session)
     assert board.moves == []

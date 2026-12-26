@@ -192,7 +192,7 @@ def card_effort(card: Mapping[str, Any]) -> str | None:
     """(7.607.00) The effort a Registry card says (``card_fields`` merged in): its skill's, only where it reaches the
     model the role runs with its choice (``effort_applies``); None where that model runs at its own default."""
     effort = card.get('effort')
-    if not isinstance(effort, str) or card.get('harness') == 'cli':
-        return None   # (the cli harness, Claude Code's, takes no effort: its model runs at its own)
+    if not isinstance(effort, str):
+        return None
     harness: Harness = 'kiro' if card.get('runs_on') == 'kiro' else 'native'
     return effort if effort_applies(str(card.get('model', '')), str(card.get('model_choice') or ''), harness) else None

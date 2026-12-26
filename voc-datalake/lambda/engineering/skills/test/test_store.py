@@ -200,7 +200,7 @@ def test_only_an_administrator_accepts_rejects_rolls_back_and_promotes(store: Sk
 
 
 @pytest.mark.parametrize('change', [{'tool_policy': (*TOOLS, 'install_dependencies')}, {'model': HAIKU},
-                                    {'harness': 'cli'}, {'tool_policy': TOOLS[::-1]}])
+                                    {'effort': 'high'}, {'tool_policy': TOOLS[::-1]}])
 def test_the_coach_cannot_change_a_person_only_field(store: SkillStore, change: dict[str, Any]) -> None:
     v1 = shared_v1(store)
     with pytest.raises(SkillForbidden, match='only a person changes') as refused:
