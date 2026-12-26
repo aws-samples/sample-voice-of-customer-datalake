@@ -178,6 +178,12 @@ FORMS: Final[tuple[Form, ...]] = (
     # deployment's control row, kept
     *_forms(_AGG, REBUILT, 'review_citations', 'CONVCITE', 'MEMCITE', personal=True),
     *_forms(_AGG, KEPT, 'review_citations_state', 'CITEINDEX'),
+    # (8.00.00, G258) a person's agent decision email opt-in (shared/agent_decision_mail.py ``AGENTMAIL`` /
+    # ``USER#{sub}``): kept where it is, never copied: the deployment's agents move into default, where each person
+    # opts in again (default's own ``WS#{d}#AGENTMAIL``); the send guards (``SENT#``, ``DAY#``) expire by their ttl
+    *_forms(_AGG, KEPT, 'agent_decision_mail', 'AGENTMAIL', personal=True),
+    *_forms(_AGG, TTL, 'agent_decision_mail_guards', 'AGENTMAIL', sk='SENT#'),
+    *_forms(_AGG, TTL, 'agent_decision_mail_guards', 'AGENTMAIL', sk='DAY#'),
     # a person's flags (shared/user_flags.py, shared/ai_mode.py), keyed alike in every scope: the way of working is
     # read the same in a workspace, the fallback owner's truth is its pointer row (``deployment_settings``), and
     # ``memory_reviewer`` counts only outside any workspace (a workspace's curators are its admins): kept, theirs

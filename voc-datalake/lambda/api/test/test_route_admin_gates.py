@@ -560,6 +560,9 @@ OPEN_BY_DECISION: tuple[OpenGroup, ...] = (
     _open("caller's own morning brief: preferences, refresh (deliberately uncapped) and card states, self only",
           'settings_handler.py', 'PUT /settings/my-briefing', 'POST /settings/my-briefing/refresh',
           'PUT /settings/my-briefing/cards'),
+    _open("caller's own agent decision email opt-in (G258), self only, never a delegated caller; who is mailed is "
+          "decided at each send by the decision card's rule (the scope's admins, else the agent's owner)",
+          'agent_decision_mail_routes.py', 'PUT /settings/my-decision-email'),
     _open('leaving a workspace (docs/multi-workspace.md → Invites): any member removes themselves; removing anyone '
           'else calls require_workspace_admin first, and the last admin is refused either way',
           'workspaces_handler.py', 'DELETE /me/workspaces/current/members/<sub>'),

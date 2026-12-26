@@ -29,6 +29,7 @@ from typing import Any, Final
 
 from agents import notices, pins, principal, run_memory, run_methodology, store
 from agents.conductor import plan_decide, plan_execution, plan_state, planning, resume
+from agents.decision_mail import request as decision_mail
 from agents.failure_reason import VERIFICATION_FAILURE, document_label, failure_summary
 from agents.fields import dict_field, list_field
 from agents.graph import FAILING_OUTCOMES, Node, WorkflowError, WorkflowGraph
@@ -75,6 +76,9 @@ def _finish(agent_id: str, run_id: str, status: str, message: str, needs_human: 
         store.append_event(agent_id, run_id, kind, message)
         run_memory.enqueue_finished_run(agent_id, run_id, status)
         notices.run_changed(agent_id, run_id, status)
+        if status == store.RUN_NEEDS_HUMAN:
+            # (G258) the people it waits for who asked, by email, with -c emailFrom only; never raises
+            decision_mail.hand_off(agent_id, run_id, store.bound_scope())
     else:
         _settle_left_running(agent_id, run_id)
     return {'kind': 'finish', 'status': status}

@@ -348,6 +348,8 @@ SEEDS: dict[str, Callable[[World], Probe] | None] = {
     'CONVCITE': lambda w: _aggregate(w, f'WS#{WS}#CONVCITE', f'fb_fam#WS#{WS}#USER#sub-fam#CONV#c1',
                                      feedback_id='fb_fam'),
     'MEMCITE': lambda w: _aggregate(w, f'WS#{WS}#MEMCITE', 'fb_fam#ERASED', feedback_id='fb_fam'),
+    # A member's agent decision email opt-in (8.00.00 G258, shared/agent_decision_mail.py), in its one partition.
+    'AGENTMAIL': lambda w: _aggregate(w, f'WS#{WS}#AGENTMAIL', 'USER#sub-fam', sub='sub-fam', enabled=True),
     # A member's own objectives, saved as the settings API saves them (its owner row first), and a former
     # member's owner row whose objectives row is already gone.
     'my_context_key': _my_context,
