@@ -80,6 +80,14 @@ describe('propose_plan card', () => {
     expect(resumedToolMessage(onResolve, 'c1')).toMatchObject({ status: 'executed', data: { plan_id: 'pl_a1b2c3d4e5f6' } })
   })
 
+  it('starts the row with Decline, apart from Change and Approve and run (two buttons a group, design system rule 10)', () => {
+    renderPlan()
+    const decline = screen.getByRole('button', { name: 'Decline' })
+    const approve = screen.getByRole('button', { name: 'Approve and run' })
+    expect([decline.parentElement === approve.parentElement, approve.parentElement?.querySelectorAll(':scope > button').length])
+      .toStrictEqual([false, 2])
+  })
+
   it('Change declines with a note that asks the assistant to revise the plan', async () => {
     const { user, onResolve } = renderPlan()
     await user.click(screen.getByRole('button', { name: 'Change' }))
