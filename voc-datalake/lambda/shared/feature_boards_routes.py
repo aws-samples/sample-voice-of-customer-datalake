@@ -13,6 +13,7 @@ from __future__ import annotations
 from typing import Any, Final
 
 from aws_lambda_powertools.event_handler.api_gateway import Router
+from botocore.exceptions import BotoCoreError, ClientError
 
 from shared import engagement_config
 from shared.delete_audit import actor_from_event
@@ -57,8 +58,22 @@ def _refuse_removing_used_statuses(scope: BoardScope, board: dict[str, Any], sta
 @app.get('/feature-requests/boards')
 @tracer.capture_method
 def get_boards():
+    """The boards this caller may use, the viewer, and ``brand_name``: the brand of the boards' own scope (a
+    workspace's, ``WS#{ws}#SETTINGS#brand``, on its public board page or inside it; the deployment's otherwise; ''
+    when unset), which the standalone board page titles itself with (8.00.00, W7e: never the browser's last-seen
+    brand, which may be another scope's)."""
     scope = request_board_scope(app.current_event.raw_event, public_read=True)  # a public board page may read it
-    return {'boards': [_view(scope, board) for board in scope.boards()], 'viewer': scope.viewer.view()}
+    return {'boards': [_view(scope, board) for board in scope.boards()], 'viewer': scope.viewer.view(),
+            'brand_name': _brand_name(scope)}
+
+
+def _brand_name(scope: BoardScope) -> str:
+    """The scope's brand name for the page's title; '' when it cannot be read (logged): a title never fails the list."""
+    try:
+        return engagement_config.brand_name(workspace=scope.workspace)
+    except (BotoCoreError, ClientError):
+        logger.warning('Brand name read failed; the board page shows its plain title', exc_info=True)
+        return ''
 
 
 @app.post('/feature-requests/boards')

@@ -11,6 +11,7 @@ import { BoardAuthError } from '../../services/boardCognito'
 import { ApiError } from '../../lib/errors'
 import { useAuthStore } from '../../store/authStore'
 import { useBoardSessionStore } from '../../store/boardSessionStore'
+import { useConfigStore } from '../../store/configStore'
 import { SearchProbe } from '../FeatureRequests/search-probe-fixtures'
 import { APP_USER, BOARD_USER, fakeBoard, fixtureBoard, fixtureRequest } from '../FeatureRequests/feature-board-fixtures'
 import type { BoardAuth, PendingSignIn } from '../../services/boardAuth'
@@ -100,6 +101,7 @@ beforeEach(() => {
 
 afterEach(() => {
   useAuthStore.getState().logout()
+  useConfigStore.getState().setConfig({ brandName: '' })
 })
 
 /** The sign-in page's two steps: the email, then the emailed code. */
@@ -289,6 +291,16 @@ describe('the standalone boards', () => {
     await waitFor(() => expect(screen.getByTestId('search')).toHaveTextContent(/^\/board\/sales-feature-requests$/))
   })
 
+  it("titles the deployment's boards with the deployment's brand, as their list answers it (8.00.00)", async () => {
+    useConfigStore.getState().setConfig({ brandName: 'Example Air' })
+    fakeAuth()
+    useBoardSessionStore.setState({ status: 'signedIn', email: BOARD_USER.email })
+    appBoard.api = fakeBoard(BOARD_USER, [], {}, { boards: [SALES], board: SALES, brandName: 'Acme Outfitters' }).api
+    renderAt('/board')
+    expect(await screen.findByText('Acme Outfitters feedback boards')).toBeInTheDocument()
+    expect(screen.queryByText('Example Air feedback boards')).not.toBeInTheDocument()
+  })
+
   it('lists the boards when there are several', async () => {
     signedIn([SALES, BETA])
     renderAt('/board')
@@ -378,13 +390,31 @@ describe("a workspace's public boards (/board/<workspace>/<board>)", () => {
   const IDEAS = fixtureBoard('beta', { board_id: 'brd_ideas', slug: 'product-ideas', name: 'Product ideas' })
   const WS = 'northwind-labs'
 
-  function boardSession(signedIn: boolean, pending: PendingSignIn | null = null) {
+  function boardSession(signedIn: boolean, pending: PendingSignIn | null = null, brandName = '') {
     const auth = fakeAuth(pending)
     if (signedIn) useBoardSessionStore.setState({ status: 'signedIn', email: BOARD_USER.email })
-    const fake = fakeBoard(BOARD_USER, [fixtureRequest('fr_1', { title: 'Single sign-on', board_id: 'brd_ideas' })], {}, { boards: [IDEAS], board: IDEAS })
+    const fake = fakeBoard(BOARD_USER, [fixtureRequest('fr_1', { title: 'Single sign-on', board_id: 'brd_ideas' })], {},
+      { boards: [IDEAS], board: IDEAS, brandName })
     appBoard.api = fake.api
     return { auth, fake }
   }
+
+  // 8.00.00 (W7e): the title is the brand of the boards' own scope, as their list answers it.
+  it("titles a workspace's board page with that workspace's brand, never the browser's last-seen one", async () => {
+    useConfigStore.getState().setConfig({ brandName: 'Deployment Co' })
+    boardSession(true, null, 'Example Air')
+    renderAt(`/board/${WS}/product-ideas`)
+    expect(await screen.findByText('Example Air feedback boards')).toBeInTheDocument()
+    expect(screen.queryByText('Deployment Co feedback boards')).not.toBeInTheDocument()
+  })
+
+  it('titles a workspace with no brand plainly, not with the deployment\'s', async () => {
+    useConfigStore.getState().setConfig({ brandName: 'Deployment Co' })
+    boardSession(true)
+    renderAt(`/board/${WS}/product-ideas`)
+    expect(await screen.findByRole('heading', { name: 'Product ideas', level: 1 })).toBeInTheDocument()
+    expect(screen.getByText('Feedback boards')).toBeInTheDocument()
+  })
 
   it("shows the workspace's board over that workspace's host, with New request (7.557.00, the owner's F3)", async () => {
     boardSession(true)

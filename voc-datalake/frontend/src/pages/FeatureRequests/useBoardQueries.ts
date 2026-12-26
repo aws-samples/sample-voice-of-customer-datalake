@@ -10,11 +10,17 @@
 import { hashKey, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { featureRequestKeys } from '../../api/featureRequestsApi'
 import { useBoardHost } from './boardContext'
+import type { BoardHost } from './boardContext'
 import type { FeatureRequestsApi } from '../../api/featureRequestsApi'
 
-/** The boards this caller may use (`{boards, viewer}`). */
+/** The boards this caller may use (`{boards, viewer, brand_name}`). */
 export function useBoardList() {
-  const { api, session } = useBoardHost()
+  return useBoardListOf(useBoardHost())
+}
+
+/** `useBoardList` for a given host, for a frame outside its BoardHostContext (pages/Board/Board.tsx's title): the
+ * same cache entry. */
+export function useBoardListOf({ api, session }: Pick<BoardHost, 'api' | 'session'>) {
   return useQuery({ queryKey: featureRequestKeys.boards(session), queryFn: () => api.listBoards() })
 }
 

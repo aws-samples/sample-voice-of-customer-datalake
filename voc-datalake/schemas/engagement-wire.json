@@ -594,6 +594,7 @@
         "updated_at": "2026-10-29T12:59:36.120996+00:00"
       }
     ],
+    "brand_name": "",
     "viewer": {
       "email": "sam@acme.example",
       "is_admin": false,
@@ -731,6 +732,7 @@
         "updated_at": "2026-10-29T12:59:36.120996+00:00"
       }
     ],
+    "brand_name": "",
     "viewer": {
       "email": "ada@example.com",
       "is_admin": true,

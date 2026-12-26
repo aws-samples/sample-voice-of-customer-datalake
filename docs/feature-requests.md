@@ -252,7 +252,7 @@ app's own page of that board in that workspace, whose gate decides.
 
 | Method | Path | Access | Body → answer |
 |---|---|---|---|
-| GET | `/feature-requests/boards` | any | `{boards: [Board], viewer}`, by name. The first call on a table that was never seeded creates the Sales board (once: see below); with zero boards the list is `[]` |
+| GET | `/feature-requests/boards` | any | `{boards: [Board], viewer, brand_name}`, by name; `brand_name` (8.00.00) is the brand of the boards' own scope (a workspace's on its public page or inside it, the deployment's otherwise, `''` when unset or unreadable), which the standalone board page `/board` titles itself with, never the browser's last-seen brand. The first call on a table that was never seeded creates the Sales board (once: see below); with zero boards the list is `[]` |
 | POST | `/feature-requests/boards` | **admin** | `{name (≤ 80), template, slug?, description? (≤ 1000), audience?}` → 201 `{board}` (slug: ≤ 60 lower-case letters, digits and single hyphens, not a reserved one; from the name when absent, a taken one then gets `-` and 8 hex; an explicit taken slug is 409 `slug_taken`; at most 100 boards, else 409 `board_limit`) |
 | GET | `/feature-requests/boards/{slug_or_id}` | a user of the board | `{board}` |
 | PUT | `/feature-requests/boards/{slug_or_id}` | **admin** | any of `name`, `slug`, `description`, `fields`, `statuses`, `audience`, `archived`, `paused` (booleans) → `{board}`; pausing stamps `paused_at` / `paused_by`, resuming clears them; dropping a status some request is in: 409 `status_in_use` |

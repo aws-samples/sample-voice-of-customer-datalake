@@ -125,6 +125,12 @@ boardsByPlace.set(PUBLIC_PLACE, publicBoards);
 /** lambda/shared/feature_boards_access.py NOT_ON_PUBLIC_BOARD, word for word, with its code. */
 const NOT_ON_PUBLIC_BOARD = "This isn't available from a workspace's public board.";
 /**
+ * Each place's brand, as `GET /feature-requests/boards` answers it (8.00.00, lambda/shared/feature_boards_routes.py
+ * `brand_name`: the boards' own scope's brand, '' when it has none): the deployment's the mock's stored one, the public
+ * workspace its own; any other workspace place none.
+ */
+const PLACE_BRANDS = new Map([['', 'Acme Outfitters'], [PUBLIC_PLACE, 'Example Air']]);
+/**
  * The visitor's writes a public board page may make (7.557.00, the owner's F3: the routes that opt in to
  * `public_write`): a new request, the edit of one's own, a +1, and the edit and removal of one's own +1.
  */
@@ -390,7 +396,8 @@ function route(req, url, match, body, viewer) {
   if (rawRef === undefined) {
     if (req.method === 'GET') {
       const visible = [...boards.values()].filter((candidate) => admits(candidate, viewer)).sort((a, b) => a.name.localeCompare(b.name));
-      return [200, { boards: visible.map((candidate) => boardWire(candidate, viewer)), viewer }];
+      return [200, { boards: visible.map((candidate) => boardWire(candidate, viewer)), viewer,
+        brand_name: PLACE_BRANDS.get(place) ?? '' }];
     }
     if (req.method === 'POST') return createBoard(body, viewer);
     return [405, { success: false, error: 'Method not allowed' }];

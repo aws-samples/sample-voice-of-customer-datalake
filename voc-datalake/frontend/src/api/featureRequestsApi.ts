@@ -106,6 +106,8 @@ const listResponseSchema = z.object({
 const boardsResponseSchema = z.object({
   boards: parsedList(boardSchema),
   viewer: viewerSchema,
+  /** The boards' own scope's brand (8.00.00): the standalone page's title; '' when unset or from an older API. */
+  brand_name: z.string().catch(''),
 })
 
 const boardResponseSchema = z.object({ board: boardSchema })
@@ -151,7 +153,7 @@ export function normalizeRequestList(raw: unknown): z.infer<typeof listResponseS
 
 function normalizeBoardList(raw: unknown): z.infer<typeof boardsResponseSchema> {
   const parsed = boardsResponseSchema.safeParse(raw)
-  return parsed.success ? parsed.data : { boards: [], viewer: viewerSchema.parse(undefined) }
+  return parsed.success ? parsed.data : { boards: [], viewer: viewerSchema.parse(undefined), brand_name: '' }
 }
 
 export function normalizeRequestDetail(raw: unknown): z.infer<typeof detailResponseSchema> {

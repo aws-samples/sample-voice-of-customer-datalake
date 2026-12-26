@@ -21,9 +21,9 @@ import { useTranslation } from 'react-i18next'
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import StandaloneShell from '../../components/StandaloneShell/StandaloneShell'
 import { useAuthStore } from '../../store/authStore'
-import { useConfigStore } from '../../store/configStore'
 import { getBoardAuth, restoreBoardSession, signOutOfBoard, useBoardSessionStore } from '../../store/boardSessionStore'
 import { APP_BOARD_HOST } from '../FeatureRequests/boardContext'
+import { useBoardListOf } from '../FeatureRequests/useBoardQueries'
 import BoardLogin from './BoardLogin'
 import BoardRoutes from './BoardRoutes'
 import {
@@ -35,16 +35,34 @@ import { openAppPage } from './openAppPage'
 import { withoutSignInParams } from './signInLink'
 import type { ReactNode } from 'react'
 import type { BoardAuth } from '../../services/boardAuth'
+import type { BoardHost } from '../FeatureRequests/boardContext'
 
-function Shell({ email, onSignOut, children }: Readonly<{ email: string | null; onSignOut?: () => void; children: ReactNode }>) {
+/**
+ * The page's frame, titled with `brand` (the boards' own scope's, ScopedShell) or plainly without one: never the
+ * browser's last-seen brand (the config store's), which may be the deployment's or another workspace's (8.00.00).
+ */
+function Shell({ brand = '', email, onSignOut, children }: Readonly<{
+  brand?: string; email: string | null; onSignOut?: () => void; children: ReactNode
+}>) {
   const { t } = useTranslation('featureRequests')
-  const brandName = useConfigStore((state) => state.config.brandName)
-  const title = brandName === '' ? t('board.title') : t('board.titleWithBrand', { brand: brandName })
+  const title = brand === '' ? t('board.title') : t('board.titleWithBrand', { brand })
   return (
     <StandaloneShell title={title} email={email} signOutLabel={t('board.signOut')} onSignOut={onSignOut}>
       {children}
     </StandaloneShell>
   )
+}
+
+/**
+ * The frame of a signed-in boards view: titled with the brand `host`'s boards list answers (`brand_name`, the brand of
+ * the boards' own scope: a workspace's on its public page, the deployment's otherwise), from the list's own query, the
+ * cache entry BoardRoutes reads too.
+ */
+function ScopedShell({ host, email, onSignOut, children }: Readonly<{
+  host: BoardHost; email: string | null; onSignOut?: () => void; children: ReactNode
+}>) {
+  const { data } = useBoardListOf(host)
+  return <Shell brand={data?.brand_name ?? ''} email={email} onSignOut={onSignOut}>{children}</Shell>
 }
 
 function Notice({ title, text }: Readonly<{ title: string; text: string }>) {
@@ -57,9 +75,9 @@ function Notice({ title, text }: Readonly<{ title: string; text: string }>) {
 }
 
 /** The app session on `/board`: its links and navigation kept on `/board` (a visitor already here stays here). */
-function AppSessionBoards() {
+function AppSessionBoards({ email }: Readonly<{ email: string | null }>) {
   const host = useMemo(() => ({ ...APP_BOARD_HOST, basePath: BOARD_PATH }), [])
-  return <BoardRoutes host={host} />
+  return <ScopedShell host={host} email={email}><BoardRoutes host={host} /></ScopedShell>
 }
 
 /** Whether `pathname` is the sign-in page (`/board/login`, `/board/login/<slug>…`). */
@@ -96,15 +114,18 @@ function OpenInApp({ to, email }: Readonly<{ to: string; email: string | null }>
  * The boards of the board session at this path: the deployment's at `/board`, or a workspace's at `/board/<workspace>`
  * (its own host: its calls name the workspace, its cache is its own, filing is closed), both with the same pages.
  */
-function SessionBoards({ auth }: Readonly<{ auth: BoardAuth }>) {
+function SessionBoards({ auth, email }: Readonly<{ auth: BoardAuth; email: string | null }>) {
   const workspace = placeWorkspace(boardPlace(useLocation().pathname))
   const host = useMemo(() => boardHostFor(auth, workspace), [auth, workspace])
-  if (workspace === undefined) return <BoardRoutes host={host} />
-  // A workspace slug is a-z, 0-9 and '-' only, so it is a literal route segment as it is.
   return (
-    <Routes>
-      <Route path={`${workspace}/*`} element={<BoardRoutes key={workspace} host={host} />} />
-    </Routes>
+    <ScopedShell host={host} email={email} onSignOut={() => signOutOfBoard(auth)}>
+      {workspace === undefined ? <BoardRoutes host={host} /> : (
+        // A workspace slug is a-z, 0-9 and '-' only, so it is a literal route segment as it is.
+        <Routes>
+          <Route path={`${workspace}/*`} element={<BoardRoutes key={workspace} host={host} />} />
+        </Routes>
+      )}
+    </ScopedShell>
   )
 }
 
@@ -122,9 +143,9 @@ function BoardSession({ auth }: Readonly<{ auth: BoardAuth }>) {
       <Route path="login/*" element={status === 'signedIn'
         ? <Navigate to={landing ?? landingAfterSignIn(location.pathname, location.search)} replace />
         : <SignIn auth={auth} />} />
-      <Route path="*" element={status === 'signedIn' ? (
-        <Shell email={email} onSignOut={() => signOutOfBoard(auth)}><SessionBoards auth={auth} /></Shell>
-      ) : <Navigate to={loginAddress(location.pathname, location.search)} replace />} />
+      <Route path="*" element={status === 'signedIn'
+        ? <SessionBoards auth={auth} email={email} />
+        : <Navigate to={loginAddress(location.pathname, location.search)} replace />} />
     </Routes>
   )
 }
@@ -147,7 +168,7 @@ export default function Board() {
       const path = target.length === 0 ? APP_BOARD_HOST.basePath : `${APP_BOARD_HOST.basePath}${pathOf(target)}`
       return <Navigate to={`${path}${location.search}`} replace />
     }
-    return <Shell email={appEmail}><AppSessionBoards /></Shell>
+    return <AppSessionBoards email={appEmail} />
   }
   if (!auth) {
     return (
