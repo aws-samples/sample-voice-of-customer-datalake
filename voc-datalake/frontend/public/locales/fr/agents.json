@@ -787,7 +787,7 @@
     },
     "learning_loop": {
       "label": "Boucle d'apprentissage",
-      "description": "Une rétrospective qui écrit en mémoire ce que l'exécution a appris."
+      "description": "L'apprentissage de l'exécution à ce stade : une rétrospective des tentatives jusqu'ici, dont les agents suivants de chaque rôle retrouvent les leçons."
     },
     "self_improvement": {
       "label": "Auto-amélioration",
@@ -795,7 +795,7 @@
     },
     "memory": {
       "label": "Mémoire",
-      "description": "Lire ou écrire la mémoire du dépôt, d'un rôle ou d'une personne."
+      "description": "Une lecture rappelle la mémoire du dépôt, d'un rôle ou d'une personne, et celle de l'entreprise, pour les étapes suivantes ; une écriture consigne les leçons de l'exécution jusqu'ici."
     },
     "call_flow": {
       "label": "Appeler un flux",

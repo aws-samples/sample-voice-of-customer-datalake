@@ -48,6 +48,12 @@ benchmark gate and an administrator's accept (skills/store.py).
 Since 8.00.00 people's reactions to the run's pull request are failures too (``reaction_failures.py``), inside the same
 choice; one read after the ``RETRO#coach`` row (the usual case) never changes it: it is carried to the next run of that
 role on the connection, whose own choice weighs it (``carry_reactions``, ``late_reactions.py``).
+
+Since 8.00.00 a flow's learning loop and memory write steps run Learn mid-run too (``learn_at_step``, run by
+``runtime/flow_steps.py``): each takes its share of the run's one choice of three (``steps.py``: ``RETRO#step#<step>``),
+drafts its lessons at once (``LESSON#<key>``, once, which every later ``learn_from`` of the failure reuses), and its
+failures' coach calls are ``learn_from``'s, taken while the run is still under way. The end weighs only the failures no
+step weighed, within what the steps left, and its ``RETRO#coach`` names every key the run took, the steps' first.
 """
 from __future__ import annotations
 

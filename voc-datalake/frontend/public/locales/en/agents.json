@@ -764,7 +764,7 @@
     },
     "learning_loop": {
       "label": "Learning loop",
-      "description": "A retrospective that writes what the run learned to memory."
+      "description": "The run's Learn at this point: a retrospective of the attempts so far, whose lessons the later agents of each role recall."
     },
     "self_improvement": {
       "label": "Self-improvement",
@@ -772,7 +772,7 @@
     },
     "memory": {
       "label": "Memory",
-      "description": "Read from or write to the repository's, a role's or a person's memory."
+      "description": "A read recalls the repository's, a role's or a person's memory, and the company's, for the steps after it; a write records the run's lessons so far."
     },
     "call_flow": {
       "label": "Call a flow",

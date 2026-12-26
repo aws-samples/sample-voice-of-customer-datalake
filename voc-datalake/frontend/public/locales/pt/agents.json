@@ -787,7 +787,7 @@
     },
     "learning_loop": {
       "label": "Ciclo de aprendizagem",
-      "description": "Uma retrospetiva que guarda na memória o que a execução aprendeu."
+      "description": "A aprendizagem da execução neste ponto: uma retrospetiva das tentativas até agora, cujas lições os agentes seguintes de cada papel recuperam."
     },
     "self_improvement": {
       "label": "Automelhoria",
@@ -795,7 +795,7 @@
     },
     "memory": {
       "label": "Memória",
-      "description": "Ler ou escrever na memória do repositório, de um papel ou de uma pessoa."
+      "description": "Uma leitura recupera a memória do repositório, de um papel ou de uma pessoa, e a da empresa, para os passos seguintes; uma escrita regista as lições da execução até agora."
     },
     "call_flow": {
       "label": "Chamar um fluxo",

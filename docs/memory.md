@@ -13,8 +13,9 @@ The extractor files generic knowledge about the product, customers or projects a
 specific to one user as **personal**. "I like you to reply in short" is personal; "Our customers demonstrated
 they compare prices before checkout" is company.
 
-**The autonomous engineering agents' part** (`lambda/engineering/agent_memory/`: the learning loop and the cross-run
-pass draft lessons, a run's board recalls the approved ones; the curation routes are planned) has three more scopes, a repository connection's, an agent role's within a connection, and a person's, and
+**The autonomous engineering agents' part** (`lambda/engineering/agent_memory/`: the learning loop, a flow's learning
+steps and the cross-run pass draft lessons, a run's board and a flow's memory steps recall the approved ones; the
+curation routes are planned) has three more scopes, a repository connection's, an agent role's within a connection, and a person's, and
 follows this layer's rules: the same statement hygiene (`shared.memory_policy.clean_statement`), the same 0.8
 confidence for an automated write, proposed until approved, forget = archived and restorable, nothing deleted
 but a person's own memories on their erasure (with its legal basis, a tombstone and an `AUDIT#delete` row; their
@@ -198,7 +199,8 @@ and on the deployment's without one ([multi-workspace](multi-workspace.md)).
 `POST /memory/{id}/forget`, `POST /memory/{id}/restore`, `POST /memory/merge`, `GET /memory/review`,
 `POST /memory/review/{id}/resolve`, `POST /memory/imports` (≤ 200k chars → 202), `GET /memory/imports/{id}`,
 and two internal routes: `POST /memory/retrieve` (called by the assistant stream Lambda,
-`/mcp/global` and the agent nodes Lambda `voc-agent-nodes` — not the conductor) and `GET /memory/conflict-check`.
+`/mcp/global`, the agent nodes Lambda `voc-agent-nodes` — not the conductor — and, since 8.00.00, the engineering
+runtime for a flow's memory step) and `GET /memory/conflict-check`.
 
 ## Who recalls what
 
@@ -216,6 +218,7 @@ Two policies, one helper each side (`lambda/shared/grounding.py`; the generators
 | PR/FAQ, PRD, prototypes (document generator) | SHARED | company | yes (+ design system for prototypes only) | direct read (query = feature idea / title) |
 | Persona generation | SHARED | company, kinds `product` and `customer` only | yes | direct read, on the analysis step only |
 | Agent steps (`voc-agent-nodes`) | SHARED (agent principal) | company | yes | `POST /memory/retrieve` as the `agent:` principal (company scope only) |
+| Engineering flows' memory steps (`voc-engineering-runtime`, 8.00.00) | SHARED (agent principal) | company (+ the engineering agents' own memory, `lambda/engineering/agent_memory/`) | no | `POST /memory/retrieve` as `agent:engineering-run-<run>`, acting for the person who started the run, query = the run's goal; inside a workspace that workspace's company memory only ([autonomous-engineering.md](autonomous-engineering.md#the-flow-a-run-follows)) |
 | Assistant (`/chat/stream`) | PRIVATE | company + the caller's personal | yes, + the caller's own objectives (auto-injected as one block of ≤ 2,000 characters, `runtime/company-brief.ts`) | `POST /memory/retrieve` as the caller |
 | MCP (`/mcp/global`) | PRIVATE | company + the minter's personal | via tools | `memory_search` |
 
