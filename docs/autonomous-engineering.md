@@ -104,7 +104,12 @@ credential names the run's repository, else 409, failing closed.
 App-made connection points at `/[<prefix>-]voc/engineering/_github-app/<app_id>/key`); a workspace's (8.00.00) are
 under its own segment, `/[<prefix>-]voc/engineering/ws/<workspace id>/{connection_id}` and
 `…/engineering/ws/<workspace id>/_github-app/<app_id>/key`, so two workspaces' connections of one id are two
-parameters and one's removal never touches the other's. The Agents API can write but
+parameters and one's removal never touches the other's. No new connection may be named `ws`, the segment's own name
+(400, `connectors/connections.py` `check_new_connection_id`); a repository named `ws` gets `ws-2`. A workspace's hard
+delete lists and deletes everything under its own segments, and its Kiro models listings (`KIRO_LISTING#<ws>`) with
+them ([multi-workspace.md](multi-workspace.md), "Engineering credentials per workspace"). Once a workspace is no
+longer active its engineering agents write nothing more and its live runs are stopped (the writers' fence,
+`lambda/engineering/workspace_fence.py`). The Agents API can write but
 never read a credential (`ssm:PutParameter` and `ssm:DeleteParameter`, no `ssm:GetParameter`;
 `voc-datalake/lib/stacks/api-engineering-credential-writes.ts`). Only the broker and the checkout cache's writer read
 them (`connectors/credentials.py`, `kms:Decrypt` through SSM only), cached 5 minutes; never in a model, event, log or
@@ -674,7 +679,9 @@ Each session writes a redacted `voc-transcript/1` transcript (`runtime/harness/t
 `ws/<ws>/runs/<run>/<agent>/commits/<sha>/_transcripts/attempt-<n>/`, flushed every 15 s and at checkpoints. When the
 run stops moving, `runtime/manifest.py` writes `ws/<ws>/runs/<run>/_manifest/v<nnnn>.json` (each agent's role,
 skill, model, tokens, cost) and an index entry under `ws/<ws>/transcripts-index/<flow>/<yyyy-mm-dd>/`. They are kept
-forever, removed only by an erasure that requires it or a workspace's hard delete, and are in no workspace's export.
+forever, removed only by an erasure that requires it or a workspace's hard delete. A workspace's export carries them
+among its engineering objects, each scanned for credentials and redacted before it is written (8.00.00:
+`lambda/jobs/workspace_export/secret_scan.py`; one that cannot be scanned is left out, listed `not_scanned`).
 
 ### Learn, every flow's last step
 

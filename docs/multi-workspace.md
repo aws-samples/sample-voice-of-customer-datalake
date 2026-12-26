@@ -518,20 +518,31 @@ of the workspace, every key the workspace's).
      workspace, members, audit, company memory (allowlisted fields, no person's hash), projects through
      `WS#{ws}#PROJECT_IDS` (documents, personas, versions, comments, review links, jobs, list links, the company persona
      library), the Documents Library, agents and workflows, plans, prototype pins, settings (`WORKSPACE_SETTINGS_KINDS`),
-     Radar, and (8.00.00, with the engineering agents on) every workspace's own engineering rows and objects.
+     Radar, and (8.00.00, with the engineering agents on) every workspace's own engineering rows and objects, its
+     engineering agents' voc-agents rows (`engineering_agents`: connections, their audit and CI attestations, GitHub
+     Apps, issue claims, triage) and, in its settings, its roles' model choices (`ROLE_MODELS`) and judgement seats'
+     Fable switch (`JUDGEMENT_FABLE`) beside its hard cap. Every engineering row and session transcript is scanned for
+     credentials before it is written (`lambda/jobs/workspace_export/secret_scan.py`, the quality gate's patterns:
+     GitHub and GitLab tokens, AWS access key ids, private keys, bearer tokens, secret-named values), each match
+     redacted and counted (`engineering.secret_scan`); a transcript that cannot be scanned is left out, listed
+     `not_scanned`.
    - Every current object under `ws/{ws}/` except exports and `ws/{ws}/scratch/`, as `objects/<key without ws/{ws}/>`.
      No older versions. An object over 3 GiB, gone, or unnamable in a zip is listed as not included.
-   - **Never exported:** credentials; members' conversations (only how many people have any); personal memories and
-     cursors (counted); a review link's id and a reviewer's email digest; participant lists and people; the members'
-     morning briefs, subscriptions and brief preferences (`morning_briefs`, rebuilt where imported); voc-agents'
-     engineering rows; the engineering connections (`engineering_connections`: connections, issue claims, triage) and
-     a run's routing rows (`engineering_routing`: `RUN_SCOPE#{run}`, `RUN_SCOPES`), listed as not exported with why.
+   - **Never exported:** credentials (the engineering ones and the Kiro key with its state, lock, listings and audit,
+     `engineering_kiro_key`); members' conversations (only how many people have any); personal memories and cursors
+     (counted); a review link's id and a reviewer's email digest; participant lists and people; the members' morning
+     briefs, subscriptions and brief preferences (`morning_briefs`, rebuilt where imported); the GitHub App setup's
+     one-time states (`engineering_setup_states`) and a run's routing rows (`engineering_routing`: `RUN_SCOPE#{run}`,
+     `RUN_SCOPES`), listed as not exported with why.
    - The starter gets a job notice. The page offers the download for 7 days; each link
      (`POST …/export/link`, audited `export_link_issued`) works 15 minutes; no email. Objects are tagged
      `voc-export=true` and expire after 10 days; an erasure that reaches the workspace deletes them at once. The zip is
      under the workspace's prefix: download it before deleting.
-   - Open decisions: whether an export should hold members' conversations; an erasure by email reaches neither memory
-     items nor conversations (they are keyed by `sub`).
+   - **By design, the owner's decision (8.00.00):** members' conversations and personal memories stay out of a
+     workspace's export, because they belong to the people who made them (TENETS.md D5) and no administrator reaches
+     into people's own data (tenet 6); the manifest's entries for them (`excluded.conversations`,
+     `excluded.personal_memory`, the `conversations` and `memory` notes) give that reason, beside the counts.
+   - Open decision: an erasure by email reaches neither memory items nor conversations (they are keyed by `sub`).
 3. **The request.** `POST /me/workspaces/current/delete` `{confirm_slug, legal_basis}`
    (`voc-datalake/lambda/shared/workspace_deletes.py`). The hard delete is on by default; with
    `-c workspaceHardDelete=false`: 403 "Deleting a workspace is not available in this deployment", nothing read. With
@@ -750,10 +761,16 @@ stops at `TIME_RESERVE_MS` with a cursor (`AGENTS_ON` / `CURSOR`) and warns past
 deployment's model pick (decision 6; a workspace's image upload is described with its own picks since 8.00.00); a workspace's category scope reads the
 person's deployment access row and the Cognito `admins` shortcut; the member picker lists only the directory's first
 page per search; the guard misses instance calls, re-exports, `getattr`/`importlib`, rebound names, scopes under other
-names (`store.workspace`, `scope=`) and defaulting wrappers outside `GUARDED`, which need a store scope test; for the
-engineering agents, no writers' fence, no `NotResource` Deny beside `ssm:DeleteParameters`, their voc-agents rows not
-exported, exported transcripts not scanned for secrets, a workspace's Fable switch and roles' model choices not in
-its export (its hard cap is).
+names (`store.workspace`, `scope=`) and defaulting wrappers outside `GUARDED`, which need a store scope test.
+
+**The engineering writers' fence (8.00.00, W7d).** The board API, the broker, the start function and the runtime ask
+`lambda/engineering/workspace_fence.py` before they write, with the rule every other writer of a workspace's data
+follows (`shared/ws_repo.py` `workspace_is_active`): once a workspace's `META` is no longer `active` (its hard delete
+requested), the board's and the broker's writes answer 409 `workspace_not_active` (503 `workspace_status_unreadable`
+when the status cannot be read), the start function refuses a start, restart, signal, docs publish or models listing
+(a Stop goes on), the runtime refuses every action but the tick and the ones that end a run, and the tick stops each of
+the workspace's live runs at once, inside the delete's 21-minute fence. The deployment's literal `default` scope is
+fenced by the freeze and the move instead (`lambda/engineering/freeze.py`).
 
 **Engineering credentials per workspace (8.00.00, W5b; D8).** Each scope's engineering credentials are its own SSM
 parameters, named by one builder (`lambda/shared/engineering_parameters.py`). The deployment's own engineering scope
@@ -776,9 +793,18 @@ Agents API's `scoped_request`; a workspace's issues sign-in, `workspace_id`), an
 webhook reads a workspace's App's secret only for a delivery on that workspace's own address. An agent's Kiro session
 reads its own run's scope's key alone (its role's grant names `…/engineering-kiro/ws/${aws:PrincipalTag/ws}/api-key`,
 and the deployment's key only for a session of the deployment's own scope). The hard delete removes every parameter
-the workspace's connection and App rows name under its segment, and its Kiro key; the export holds none of them
-(`NOT_EXPORTED`: `engineering_connections`, `engineering_kiro_key`). No migration: 8.00.00 is the first release
-with workspace engineering credentials.
+under the workspace's own segments, whether a row names it or not: it lists `…/engineering/ws/<ws>`,
+`…/engineering-token/ws/<ws>` and `…/engineering-kiro/ws/<ws>` by path (`GetParametersByPath`, recursive, names
+only, a page at a time, resumable; Parameter Store authorizes that call against the requested path, so the grant names
+each segment's exact path of one workspace id's shape, `lambda/jobs/workspace_delete/engineering_credentials.py`) and
+deletes what it finds; `ssm:DeleteParameters` reaches only `…/ws/<one id>/*` (the deployment's two paths whole only
+with `-c engineeringWorkspace`, for default's delete), and an explicit Deny with `NotResource` refuses every other
+parameter delete (`lib/stacks/workspace-delete-parameters.ts`). The export holds no credential (`NOT_EXPORTED`
+`engineering_kiro_key`). A workspace's Kiro models listings are its own, `KIRO_LISTING#<ws>`
+(`lambda/shared/engineering_kiro_listing.py` `listing_partition`; the deployment's stay `KIRO_LISTING#engineering`),
+and its hard delete removes them. No new connection may be named `ws`, the segment's own name (400; one stored before
+8.00.00 stays readable and removable). No migration: 8.00.00 is the first release with workspace engineering
+credentials.
 
 **Label index** (code comments cite these):
 

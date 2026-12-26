@@ -14,8 +14,9 @@ same rule the key's parameter follows, so a state row and the parameter it descr
 
 The view answers boto3's ``get_item(Key=…)`` and ``put_item(Item=…, ConditionExpression=…)``, so the key's modules
 (and shared/audit_rows.py ``put_new_audit_row``) call it as they called the table. ``raw`` is the table itself, for the
-listings' results (``KIRO_LISTING#engineering`` / ``<listing id>``: one row per listing, its id unique, read only once
-the scope's own lock names it).
+listings' results (``KIRO_LISTING#engineering`` / ``<listing id>``, a workspace's ``KIRO_LISTING#<ws>`` since W7d:
+shared/engineering_kiro_listing.py ``listing_partition``; one row per listing, read only once the scope's own lock
+names it).
 """
 from __future__ import annotations
 
