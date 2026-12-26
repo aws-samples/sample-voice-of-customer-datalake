@@ -145,7 +145,7 @@ from shared.prototype_pins import (
 )
 from shared.radar_keys import radar_owned_pk, radar_settings_key, scan_key
 from shared.radar_store import SENTIMENT_LABELS
-from shared.retention import STORE_FEEDBACK, UNKNOWN_SOURCE, item_feedback_id, item_source
+from shared.retention import STORE_FEEDBACK, STORE_MEMORY, UNKNOWN_SOURCE, item_feedback_id, item_source
 from shared.review_citations import FAMILIES as REVIEW_CITATION_FAMILIES
 from shared.review_share_audience import is_share_id
 from shared.row_ids import LONG_OPAQUE_ID_RE
@@ -228,7 +228,6 @@ DROPPED_MESSAGES: Final = 'dropped_messages'
 MODE: Final = 'workspace_delete'
 #: A memory tombstone's ``store`` and partition (``AUDIT#tombstone#memory``); a feedback item's is
 #: shared/retention.py ``STORE_FEEDBACK``, as voc-retention writes it.
-STORE_MEMORY: Final = 'memory'
 #: The feedback walk's days: from the workspace's first known day (or today) to the day after the sweep began.
 _DAYS_AFTER: Final = 2
 #: The counter partitions the aggregator writes whatever an item holds (the rest come from each item: ``note``).

@@ -36,6 +36,7 @@ from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any, Final
 
+from shared.briefing_store import ERASED_FIELD
 from shared.digests import sha256_hex
 from shared.ingest_tables import table_view
 from shared.review_quotes import MAX_ID_CHARS, QuoteGrams
@@ -43,6 +44,8 @@ from shared.timestamps import now_iso
 from shared.ws_repo import WorkspaceScope
 
 FEEDBACK_ID: Final = 'feedback_id'
+#: A row an index has indexed (a brief row, a memory): when (shared/briefing_citations.py, shared/memory_store.py).
+CITATIONS_INDEXED: Final = 'citations_indexed'
 ARTIFACT_PK: Final = 'artifact_pk'
 ARTIFACT_SK: Final = 'artifact_sk'
 INDEXED_AT: Final = 'indexed_at'
@@ -59,7 +62,7 @@ MARK_FIELDS: Final = ('job_id', 'mode')
 WALK_STATE_KEY: Final = {'pk': 'CITEINDEX', 'sk': 'review_copies'}
 WALK_STEP_NO: Final = 'step_no'
 #: An artifact's ``erased_evidence`` (as every lineage mark: jobs/retention/runs.py ``MARK_FIELD``).
-MARK_FIELD: Final = 'erased_evidence'
+MARK_FIELD: Final = ERASED_FIELD
 
 
 CONVCITE: Final = 'CONVCITE'
@@ -103,18 +106,6 @@ class Family:
 CONVERSATIONS: Final = Family(CONVCITE, conversation_citations_partition, 'USER#', 'CONV#')
 MEMORIES: Final = Family(MEMCITE, memory_citations_partition, 'MEM#', 'MEM#')
 FAMILIES: Final = (CONVERSATIONS, MEMORIES)
-
-
-def restart_walk(aggregates: Any) -> None:
-    """Start voc-retention's walk over from the start (each pass of the conversations' kind index whole, every scope's
-    memories): what M2's ``conversations`` and ``memory`` steps do once they copied the deployment's into default
-    (scripts/workspaces/migrate_copy.py), whose copies keep their ``updated_at`` and lose their memory marks. The
-    step counter moves, so a runner that read the state before keeps nothing of it."""
-    aggregates.update_item(Key=dict(WALK_STATE_KEY),
-                           UpdateExpression='SET #k = :k, #d = :f, #n = if_not_exists(#n, :z) + :one REMOVE #m',
-                           ExpressionAttributeNames={'#k': 'kinds', '#d': 'memories_done', '#n': WALK_STEP_NO,
-                                                     '#m': 'memory'},
-                           ExpressionAttributeValues={':k': {}, ':f': False, ':z': 0, ':one': 1})
 
 
 def _row_key(family: Family, feedback_id: str, tail: str, scope: WorkspaceScope | None) -> dict[str, str]:

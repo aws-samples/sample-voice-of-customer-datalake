@@ -38,24 +38,19 @@ from botocore.exceptions import ClientError
 from shared import briefing_store as store
 from shared.aws import is_conditional_check_failure
 from shared.ingest_tables import table_view
-from shared.review_citations import review_rows
+from shared.review_citations import CITATIONS_INDEXED, ERASED_AT, ERASED_SK, FEEDBACK_ID, MARK_FIELDS, review_rows
 from shared.timestamps import now_iso, parse_iso
 from shared.ws_repo import WorkspaceScope
 
 CITE_PK: Final = 'BRIEFCITE'
 WORKSPACE_CITE_PART: Final = 'BRIEFCITE'
-ERASED_SK: Final = 'ERASED'
-FEEDBACK_ID: Final = 'feedback_id'
 BRIEF_PK: Final = 'brief_pk'
 BRIEF_SK: Final = 'brief_sk'
 GENERATED_AT: Final = 'generated_at'
 #: The marker an indexed brief row carries (its every cited review has an index row).
-INDEXED_FIELD: Final = 'citations_indexed'
+INDEXED_FIELD: Final = CITATIONS_INDEXED
 #: How long an erasure's mark is read as one (its ``ttl`` lets DynamoDB remove it later): longer than any build.
 ERASED_LIFETIME: Final = timedelta(hours=1)
-ERASED_AT: Final = 'erased_at'
-#: The mark's own fields an erased row's ``erased_evidence`` repeats (lineage.py ``erased_mark``).
-MARK_FIELDS: Final = ('job_id', 'mode')
 #: voc-retention's backfill of the index for the rows written before 8.00.00 (jobs/retention/brief_backfill.py): its
 #: one row, and the field that says it is done (M2's ``briefs`` step waits for it: scripts/workspaces/migrate_copy.py).
 BACKFILL_KEY: Final = {'pk': store.INDEX_PK, 'sk': 'CITATIONS'}
@@ -74,14 +69,9 @@ def citation_partition(workspace: WorkspaceScope | None) -> str:
     return CITE_PK if workspace is None else workspace_partition(workspace)
 
 
-def _sort_prefix(feedback_id: str) -> str:
-    """The review's rows' sort-key prefix in its scope's partition."""
-    return f'{feedback_id}#'
-
-
 def _index_key(feedback_id: str, tail: str, workspace: WorkspaceScope | None) -> dict[str, str]:
     """A key of ``feedback_id``'s rows: the scope's partition, ``tail`` after the review's prefix."""
-    return {'pk': citation_partition(workspace), 'sk': f'{_sort_prefix(feedback_id)}{tail}'}
+    return {'pk': citation_partition(workspace), 'sk': f'{feedback_id}#{tail}'}
 
 
 def citation_key(feedback_id: str, brief_key: Mapping[str, Any], workspace: WorkspaceScope | None) -> dict[str, str]:

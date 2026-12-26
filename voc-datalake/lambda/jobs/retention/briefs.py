@@ -32,7 +32,7 @@ from shared.brief_redaction import MARK_FIELD, BriefKeptChanging, redact_row
 from shared.retention import BRIEFS_COUNTER
 from shared.ws_repo import WorkspaceScope
 
-__all__ = ['BRIEFS_COUNTER', 'MARK_FIELD', 'BriefKeptChanging', 'reach']
+__all__ = ['BriefKeptChanging', 'reach']
 
 
 def reach(aggregates_table: Any, run: dict[str, Any], feedback_id: str, scope: WorkspaceScope | None,

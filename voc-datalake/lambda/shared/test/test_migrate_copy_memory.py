@@ -288,7 +288,7 @@ def test_the_digests_count_every_memory_row_once(script, deployment):
 
 def test_a_memory_copy_leaves_voc_aggregates_alone_but_restarts_the_citation_walk(script, deployment):
     """(8.00.00, W7b item 6) Its one row there: voc-retention's walk of the citation index, started over so the copies
-    are indexed in default (shared/review_citations.py ``restart_walk``); the index itself is never copied."""
+    are indexed in default (migrate_copy.py ``restart_review_walk``); the index itself is never copied."""
     before = _outside_migration(rows_by_key(deployment.aggregates))
     report = _run(script, deployment.store)
     after = _outside_migration(rows_by_key(deployment.aggregates))

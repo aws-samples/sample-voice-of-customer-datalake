@@ -37,13 +37,14 @@ and one UpdateItem. Nothing is deleted but the index rows of a review taken out.
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping
-from datetime import UTC, datetime, timedelta
+from datetime import datetime, timedelta
 from decimal import Decimal
 from typing import Any, Final
 
 from botocore.exceptions import ClientError
 
 from jobs.retention import memory_sources
+from jobs.retention.brief_backfill import GENERATION
 from jobs.retention.members import STORE_MEMBERS
 from shared import review_citations as citations
 from shared.aws import is_conditional_check_failure
@@ -51,17 +52,18 @@ from shared.conversations import CHAT_KIND, CONVERSATION_KINDS, CONVERSATION_SK_
 from shared.indexes import CONVERSATIONS_BY_KIND_INDEX, MEMORY_BY_STATUS_INDEX
 from shared.ingest_tables import table_view
 from shared.memory_policy import SCOPE_COMPANY, SCOPE_PERSONAL, STATUSES
-from shared.memory_store import CITATIONS_INDEXED, status_partition
+from shared.memory_store import status_partition
 from shared.platform_workspaces import listing_ids_by_id_page
 from shared.project_walk import ID_PAGE, checked_key, query_page, scan_page
+from shared.retention import STORE_CONVERSATIONS
+from shared.review_citations import CITATIONS_INDEXED
 from shared.review_copies import CONVERSATION_FIELDS, index_memory, settle
 from shared.review_quotes import cited_ids
+from shared.timestamps import now_iso
 from shared.workspace_ids import is_workspace_id
-from shared.ws_repo import WorkspaceScope, partition_scope
+from shared.ws_repo import WORKSPACE_FIELD, WorkspaceScope, partition_scope, scope_from_message
 
 PHASE: Final = 'review_citations'
-#: The run's table the phase walks (handler.py ``_tables``): without it, a build has no phase to walk.
-STORE_CONVERSATIONS: Final = 'conversations'
 MODE: Final = 'review_citations'
 STATE_KEY: Final = citations.WALK_STATE_KEY
 STEP_NO: Final = citations.WALK_STEP_NO
@@ -77,10 +79,6 @@ _KEYS: Final = {'ProjectionExpression': '#rk, #rs', 'ExpressionAttributeNames': 
 _CONVERSATION: Final = {f'#c{n}': name for n, name in enumerate(('pk', 'sk', *CONVERSATION_FIELDS))}
 _MEMORY: Final = {'#p': 'pk', '#s': 'sk', '#o': 'sources', '#i': INDEXED_FIELD}
 Clock = Callable[[], datetime]
-
-
-def _iso(at: datetime) -> str:
-    return at.astimezone(UTC).isoformat()
 
 
 # ── The state row ──────────────────────────────────────────────────────────────────────────────────────────────
@@ -175,7 +173,7 @@ def _updated_since(after: str) -> dict[str, Any]:
 
 def _kind_page(conversations: Any, aggregates: Any, kind: str, here: dict[str, Any], now: datetime) -> dict[str, Any]:
     """One Query page of the kind's pass; the kind's next state."""
-    begun = str(here.get('begun') or _iso(now - SKEW))
+    begun = str(here.get('begun') or now_iso(now - SKEW))
     rows, following = query_page(
         table_view(None, conversations), kind, checked_key(here.get('from')), partition_attribute='kind',
         IndexName=CONVERSATIONS_BY_KIND_INDEX, Limit=PAGE, ProjectionExpression=_KEYS['ProjectionExpression'],
@@ -184,7 +182,7 @@ def _kind_page(conversations: Any, aggregates: Any, kind: str, here: dict[str, A
         index_conversation(aggregates, conversations, row)
     if following is not None:
         return {**here, 'from': following, 'begun': begun}
-    return {'after': begun, 'from': None, 'begun': None, 'done_at': _iso(now)}
+    return {'after': begun, 'from': None, 'begun': None, 'done_at': now_iso(now)}
 
 
 # ── 3. The memories ────────────────────────────────────────────────────────────────────────────────────────────
@@ -221,7 +219,7 @@ def _next_scope(tables: Mapping[str, Any], here: dict[str, Any]) -> dict[str, An
 def _memory_page(tables: Mapping[str, Any], here: dict[str, Any]) -> dict[str, Any] | None:
     """One Query page of the memory walk; its next state, None once done."""
     ws = here.get('ws')
-    scope = WorkspaceScope(str(ws)) if ws else None
+    scope = scope_from_message({WORKSPACE_FIELD: ws}) if ws else None
     parts = _memory_partitions(scope)
     carried = here.get('part', 0)
     # The state row comes back from DynamoDB with its numbers as Decimal.
@@ -244,7 +242,7 @@ def _memory_page(tables: Mapping[str, Any], here: dict[str, Any]) -> dict[str, A
 
 def start(clock: Clock) -> dict[str, Any]:
     """The phase's cursor as it begins: when (``since``)."""
-    return {'since': _iso(clock() - SKEW)}
+    return {'since': now_iso(clock() - SKEW)}
 
 
 def step(tables: Mapping[str, Any], cursor: Mapping[str, Any] | None, clock: Clock) -> dict[str, Any] | None:
@@ -277,7 +275,6 @@ def step(tables: Mapping[str, Any], cursor: Mapping[str, Any] | None, clock: Clo
 
 #: The worker's own invocations one standalone chain may take before it stops (the next window carries on).
 MAX_GENERATIONS: Final = 2000
-GENERATION: Final = 'generation'
 Reinvoke = Callable[[dict[str, Any]], Any]
 
 

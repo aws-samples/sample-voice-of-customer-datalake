@@ -25,7 +25,6 @@ from botocore.exceptions import ClientError
 from shared import review_citations as citations
 from shared.aws import is_conditional_check_failure
 from shared.ingest_tables import table_view
-from shared.memory_store import CITATIONS_INDEXED
 from shared.review_quotes import QuoteGrams, redact
 from shared.timestamps import now_iso
 from shared.ws_repo import WorkspaceScope
@@ -127,7 +126,7 @@ def index_memory(aggregates: Any, memory: Any, key: Mapping[str, Any], ids: Sequ
     """Index the memory at ``key`` by ``ids`` (its index rows, then the memory's ``citations_indexed`` and
     ``cited_feedback_ids``), then ``settle`` it; the reviews taken out."""
     indexed = citations.index(aggregates, citations.MEMORIES, key, ids, scope=scope)
-    names = {'#i': CITATIONS_INDEXED, '#gk': 'pk'}
+    names = {'#i': citations.CITATIONS_INDEXED, '#gk': 'pk'}
     values: dict[str, Any] = {':i': now_iso()}
     expression = 'SET #i = :i'
     if indexed:

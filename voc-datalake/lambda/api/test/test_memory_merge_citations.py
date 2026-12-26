@@ -10,7 +10,7 @@ from unittest.mock import patch
 import pytest
 from moto import mock_aws
 
-from api import memory_handler
+import memory_handler
 from shared import review_citations as citations
 from shared.review_quotes import ERASED_TEXT, quote_grams
 from shared.test.moto_tables import create_pk_sk_table

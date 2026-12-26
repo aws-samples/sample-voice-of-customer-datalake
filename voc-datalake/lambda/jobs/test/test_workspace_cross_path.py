@@ -94,6 +94,10 @@ def lake() -> Iterator[dict[str, Any]]:
                 # Both workspaces active (4d-1): the erasure reads a META's status before it takes the export lock.
                 for ws in (WS, OTHER):
                     created.put_item(Item={'pk': f'WS#{ws}', 'sk': 'META', 'status': 'active'})
+        # No voc-conversations or voc-memory in this world (lambda/conftest.py names the former for the whole suite):
+        # their citation walk is jobs/retention/test/test_review_reach.py's.
+        for name in ('CONVERSATIONS_TABLE', 'MEMORY_TABLE'):
+            stack.enter_context(patch.object(retention, name, ''))
         # The processor's, the aggregator's and the reprocess job's status checks (4d-1, 7.28.00) answer active, as
         # in their own suites.
         from aggregator import handler as aggregator

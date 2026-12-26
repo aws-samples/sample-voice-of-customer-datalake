@@ -296,6 +296,10 @@ ERASURE_OPTIONAL_COUNTERS: Final = (BOARD_COUNTER, MEMBER_COUNTER, WORKSPACE_ITE
 # Where a matched item lives: voc-feedback, or voc-radar (another brand's review, docs/radar.md).
 STORE_FEEDBACK: Final = 'feedback'
 STORE_RADAR: Final = 'radar'
+#: (8.00.00, W7b) voc-conversations and voc-memory, as the run's tables and the tombstone sources name them
+#: (jobs/retention/person_own_data.py, review_backfill.py, review_reach.py; a workspace's hard delete's too).
+STORE_CONVERSATIONS: Final = 'conversations'
+STORE_MEMORY: Final = 'memory'
 #: The source an item without one is tombstoned under (``AUDIT#tombstone#unknown``): voc-retention's and a
 #: workspace's hard delete's (jobs/retention/copies.py, jobs/workspace_delete/sweeps.py).
 UNKNOWN_SOURCE: Final = 'unknown'

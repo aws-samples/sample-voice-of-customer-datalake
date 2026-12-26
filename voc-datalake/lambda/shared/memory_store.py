@@ -92,10 +92,6 @@ IMPORT_PREFIX: Final = 'memory-imports/'
 KIND_AGENT_RUN: Final = 'agent_run'
 MEMORY_SURFACE: Final = 'memory'
 SERVICE_TIER_FLEX: Final = 'flex'
-#: A memory indexed by the reviews it was learned from (shared/review_citations.py; W7b): when. Its writers mark it as
-#: they index it (the extractor, a merge: shared/review_copies.py ``index_memory``); voc-retention's walk indexes the
-#: rest (jobs/retention/review_backfill.py).
-CITATIONS_INDEXED: Final = 'citations_indexed'
 POOL_CACHE_SECONDS: Final = 60
 # Neighbours per candidate the relation judge sees; more costs tokens, rarely helps.
 MAX_JUDGED_NEIGHBOURS: Final = 3

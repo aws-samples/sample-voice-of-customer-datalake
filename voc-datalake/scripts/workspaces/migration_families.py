@@ -174,7 +174,7 @@ FORMS: Final[tuple[Form, ...]] = (
     *_forms(_AGG, MOVES, 'brief_citations', 'BRIEFCITE', personal=True),
     # (8.00.00, W7b item 6) the conversations' and memories' citation index (shared/review_citations.py, one
     # ``CONVCITE`` / ``MEMCITE`` partition): not copied, built again in default by voc-retention's walk, which M2's
-    # ``conversations`` and ``memory`` steps restart (shared/review_citations.py ``restart_walk``); its state row the
+    # ``conversations`` and ``memory`` steps restart (scripts/workspaces/migrate_copy.py ``restart_review_walk``); its state row the
     # deployment's control row, kept
     *_forms(_AGG, REBUILT, 'review_citations', 'CONVCITE', 'MEMCITE', personal=True),
     *_forms(_AGG, KEPT, 'review_citations_state', 'CITEINDEX'),

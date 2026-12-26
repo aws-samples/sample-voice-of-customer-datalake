@@ -28,14 +28,19 @@ from typing import Any, Final
 
 from jobs.retention.runs import erased_mark
 from shared import review_citations as citations
-from shared.retention import CONVERSATIONS_REDACTED_COUNTER, MEMORIES_REDACTED_COUNTER
+from shared.retention import (
+    CONVERSATIONS_REDACTED_COUNTER,
+    MEMORIES_REDACTED_COUNTER,
+    STORE_CONVERSATIONS,
+    STORE_MEMORY,
+)
 from shared.review_copies import REDACTORS
 from shared.review_quotes import QuoteGrams, quote_grams, review_texts
 from shared.ws_repo import WorkspaceScope
 
 #: Each family's table in the run's tables (handler.py ``_tables``) and the counter its redactions add to.
-STORES: Final = {citations.CONVERSATIONS.part: ('conversations', CONVERSATIONS_REDACTED_COUNTER),
-                 citations.MEMORIES.part: ('memory', MEMORIES_REDACTED_COUNTER)}
+STORES: Final = {citations.CONVERSATIONS.part: (STORE_CONVERSATIONS, CONVERSATIONS_REDACTED_COUNTER),
+                 citations.MEMORIES.part: (STORE_MEMORY, MEMORIES_REDACTED_COUNTER)}
 
 
 def reach(tables: Mapping[str, Any], run: dict[str, Any], item: Mapping[str, Any], feedback_id: str,

@@ -30,8 +30,6 @@ from shared.review_copies import CONVERSATION_FIELDS
 from shared.review_quotes import cited_ids
 from shared.ws_repo import WorkspaceScope
 
-#: A run's journal partition (agents/store.py): its events carry the ``summary`` the extractor read.
-RUN_PK_PREFIX: Final = 'RUN#'
 # (Not ``#p``: the layer's key condition names the partition so, shared/ws_repo.py ``partition_query``.)
 _JOURNAL: Final = {'ProjectionExpression': '#rk, #rs, #k, #m', 'ConsistentRead': True,
                    'ExpressionAttributeNames': {'#rk': 'pk', '#rs': 'sk', '#k': 'kind', '#m': 'summary'}}
@@ -68,7 +66,8 @@ def _run_ids(tables: Mapping[str, Any], ref: str, scope: WorkspaceScope | None) 
     found: list[str] = []
     start: dict[str, Any] | None = None
     while True:
-        rows, start = query_page(table_view(None, agents), f'{RUN_PK_PREFIX}{ref}', start, **_JOURNAL)
+        # The run's journal partition (shared/agents_store.py): its events carry the summaries the extractor read.
+        rows, start = query_page(table_view(scope, agents), f'RUN#{ref}', start, **_JOURNAL)
         found.extend(cited_ids([row.get('summary') for row in rows]))
         if start is None:
             return list(dict.fromkeys(found))

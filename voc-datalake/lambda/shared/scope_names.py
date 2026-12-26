@@ -34,6 +34,7 @@ from typing import Any, Final
 from shared.category_access import FALLBACK_CATEGORY, CategoryScope, admits
 from shared.category_gate import read_categories_config
 from shared.display_labels import category_label, mapping_entries, subcategory_label
+from shared.review_quotes import WORD
 from shared.ws_repo import WorkspaceScope
 
 __all__ = [
@@ -46,7 +47,6 @@ __all__ = [
 ]
 
 MIN_NAME_CHARS: Final = 3
-_WORD: Final = re.compile(r'[^\W_]+', re.UNICODE)
 _CONNECTORS: Final = frozenset({'and'})
 # Between two words of a name: separators, optionally around an "and".
 _SEPARATOR: Final = r'(?:[\s_/&+,\-]+(?:and[\s_/&+,\-]+)?)'
@@ -61,7 +61,7 @@ def _name(entry: Mapping[str, Any]) -> str:
 
 
 def _words(text: str) -> tuple[str, ...]:
-    return tuple(word for word in _WORD.findall(text.casefold()) if word not in _CONNECTORS)
+    return tuple(word for word in WORD.findall(text.casefold()) if word not in _CONNECTORS)
 
 
 def _category_terms(entry: Mapping[str, Any], config: list[Mapping[str, Any]]) -> set[tuple[str, ...]]:

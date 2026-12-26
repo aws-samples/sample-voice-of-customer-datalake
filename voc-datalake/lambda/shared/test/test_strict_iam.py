@@ -6,13 +6,19 @@ from botocore.exceptions import ClientError
 
 from shared.test import strict_iam
 
+#: The roles of the manifest that hold a delete, each pinned to its partitions by its own CDK suite.
+PINNED_DELETERS = frozenset({'BriefingWorkerBriefingRole'})
+
 
 def test_the_manifest_names_existing_entry_modules_and_known_tables() -> None:
     manifest = strict_iam.manifest()
     for role, spec in manifest['roles'].items():
         assert (strict_iam.LAMBDA_ROOT / spec['entry']).is_file(), role
         assert set(spec['grants']) <= set(manifest['tables']), role
-        assert 'dynamodb:DeleteItem' not in {a for actions in spec['grants'].values() for a in actions}, role
+        # No delete but the brief worker's, pinned by its own suite to its citation index's rows
+        # (lib/stacks/briefing-worker.test.ts; 8.00.00 W7b): a brief row is never deleted.
+        deletes = 'dynamodb:DeleteItem' in {a for actions in spec['grants'].values() for a in actions}
+        assert deletes == (role in PINNED_DELETERS), role
 
 
 @pytest.mark.parametrize(('operation', 'params', 'expected'), [

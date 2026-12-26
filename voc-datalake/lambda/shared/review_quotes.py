@@ -44,7 +44,8 @@ PAGE_ID_FIELD: Final = 'feedbackId'
 #: The longest id an index row is kept for (as the briefs' index).
 MAX_ID_CHARS: Final = 256
 
-_WORD: Final = re.compile(r'[^\W_]+', re.UNICODE)
+#: A word: a run of letters and digits (shared/scope_names.py reads names by it too).
+WORD: Final = re.compile(r'[^\W_]+', re.UNICODE)
 _CITATION: Final = re.compile(r'\[fb:([A-Za-z0-9_\-:.]{1,256})\]')
 _CUT_JSON_ID: Final = re.compile(r'\\*"feedback_id\\*"\s*:\s*\\*"([^"\\]{1,256})')
 
@@ -97,7 +98,8 @@ def cited_ids(value: object) -> list[str]:
 
 
 def _words(text: str) -> list[re.Match[str]]:
-    return list(_WORD.finditer(text))
+    """The text's words with their places: runs of letters and digits, as shared/scope_names.py reads names (``WORD``)."""
+    return list(WORD.finditer(text))
 
 
 def _gram_hash(feedback_id: str, words: Sequence[str]) -> str:

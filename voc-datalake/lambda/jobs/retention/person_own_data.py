@@ -44,7 +44,12 @@ from shared.ingest_tables import table_view
 from shared.memory_policy import SCOPE_PERSONAL
 from shared.memory_store import scope_pk
 from shared.project_walk import checked_key, query_page
-from shared.retention import PERSON_CONVERSATIONS_COUNTER, PERSON_MEMORIES_COUNTER
+from shared.retention import (
+    PERSON_CONVERSATIONS_COUNTER,
+    PERSON_MEMORIES_COUNTER,
+    STORE_CONVERSATIONS,
+    STORE_MEMORY,
+)
 from shared.review_citations import CONVERSATIONS, MEMORIES, citation_key, unlink
 from shared.review_copies import CONVERSATION_FIELDS, MEMORY_CITED
 from shared.review_quotes import cited_ids
@@ -54,8 +59,6 @@ from shared.ws_repo import WorkspaceScope
 __all__ = ['STORE_CONVERSATIONS', 'STORE_MEMORY', 'own_start', 'own_step']
 
 #: The tables (handler.py ``_tables``), each with the tombstone source its rows go under and the counter it adds to.
-STORE_CONVERSATIONS: Final = 'conversations'
-STORE_MEMORY: Final = 'memory'
 _STORES: Final = ((STORE_CONVERSATIONS, PERSON_CONVERSATIONS_COUNTER), (STORE_MEMORY, PERSON_MEMORIES_COUNTER))
 PAGE: Final = 100
 _CITING: Final = {STORE_CONVERSATIONS: CONVERSATION_FIELDS, STORE_MEMORY: (MEMORY_CITED,)}
