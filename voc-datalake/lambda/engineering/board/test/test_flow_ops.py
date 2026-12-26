@@ -15,6 +15,7 @@ from moto import mock_aws
 from engineering.board.api import BoardApi, person_request
 from engineering.board.flow_guard import NO_FLOW, FlowGuard
 from engineering.board.inbox import Inbox
+from engineering.board.platform_steps import StepNotRun
 from engineering.board.store import BoardError, BoardStore, slot_sk
 from engineering.board.test.table import RUN, TABLE, create_table
 from engineering.board.test.test_board_ops import Board, Launcher, call
@@ -22,7 +23,7 @@ from engineering.board.test.test_progress_repost import Bus
 from engineering.bus.publish import EventBridgePublisher
 from engineering.connectors.identity import Caller
 from engineering.connectors.test.test_records import checked_record, gate_record
-from engineering.flow.record import FLOW_SK
+from engineering.flow.record import DONE, FLOW_SK, NOT_YET_RUN, FlowRecord
 from engineering.flow.test.fixtures import FLOWS
 from engineering.quality_gate.record import GateRecord
 from engineering.rows import run_pk, run_rows
@@ -36,7 +37,7 @@ FIXER = Caller('fixer', RUN, 3)
 SPEC = {'instructions': 'Find the paging bug.', 'paths': ['core']}
 
 
-def _board(template: str | None, max_tasks: int = 20, gate_records: Any = None) -> Board:
+def _board(template: str | None, max_tasks: int = 20, gate_records: Any = None, **options: Any) -> Board:
     client = create_table()
     table = boto3.resource('dynamodb', region_name='us-east-1').Table(TABLE)
     RunStore(table).start(RUN, caps=RunCaps(max_tasks=max_tasks), now=1_700_000_000, flow='wf_bugs',
@@ -44,7 +45,7 @@ def _board(template: str | None, max_tasks: int = 20, gate_records: Any = None) 
                           flow_definition=encode_definition(FLOWS[template]) if template
                           else '',
                           flow_revision=3 if template else 0)
-    return board_on(client, gate_records=gate_records)
+    return board_on(client, gate_records=gate_records, **options)
 
 
 def board_on(client: Any, **options: Any) -> Board:
@@ -217,14 +218,49 @@ def test_a_maps_shards_are_listed_by_the_coordinator_and_each_task_names_its_sha
         assert post(board, role='mapper', flow_step='mapper', shard='/core', **spec)[0] == 400
 
 
-def test_the_steps_not_run_yet_are_recorded_once_when_the_plan_is_read() -> None:
+def test_reading_the_flow_runs_a_ready_platform_step_through_the_runtime_then_answers_the_plan_after() -> None:
+    """(8.00.00) A flow stored before 7.50.00 (7.47.00's Issue triage) with its memory step: the coordinator's read
+    of the flow asks the runtime to run it (here, a runner that records it as the runtime does) and answers the plan
+    after it, the memory step done and the classify step ready."""
     with mock_aws():
-        board = _board('stored-issue-triage')   # (a flow stored before 7.50.00: its memory step is not run yet)
-        assert steps(call(board, COORDINATOR, op='flow')[1])['memory'] == 'not_yet_run'
+        asked: list[tuple[str, str, str]] = []
+
+        def runner(run_id: str, step: str, actor: str) -> None:
+            asked.append((run_id, step, actor))
+            FlowRecord(board.client, TABLE).record(WS, run_id, step, DONE, actor='platform',
+                                                   at='2026-12-26T10:00:00Z', reason='nothing to recall')
+
+        board = _board('stored-issue-triage', steps=runner)
+        lit = steps(call(board, COORDINATOR, op='flow')[1])
+        assert (lit['memory'], lit['classify'], asked) == ('done', 'ready', [(RUN, 'memory', 'coordinator-1')])
         call(board, COORDINATOR, op='flow')
-        rows = run_rows(board.client, TABLE, WS, RUN, 'STEP#')
-        assert [(row['step']['S'], row['record']['S'], 'not run yet' in row['reason']['S']) for row in rows] == [
-            ('memory', 'not_yet_run', True)]
+        assert len(asked) == 1   # (done once: never asked again)
+
+
+def test_a_platform_step_the_runtime_could_not_run_stays_ready_and_nothing_is_recorded() -> None:
+    with mock_aws():
+        def runner(run_id: str, step: str, actor: str) -> None:
+            raise StepNotRun(f'{run_id} {step} {actor}')
+
+        board = _board('stored-issue-triage', steps=runner)
+        flow = call(board, COORDINATOR, op='flow')[1]['flow']
+        memory = next(item for item in flow['steps'] if item['step'] == 'memory')
+        assert (memory['status'], memory['roles'], 'post nothing' in memory['next']) == ('ready', [], True)
+        assert run_rows(board.client, TABLE, WS, RUN, 'STEP#') == []
+
+
+def test_a_board_wired_with_no_runner_leaves_a_platform_step_ready_for_the_supervisors_tick() -> None:
+    with mock_aws():
+        assert steps(call(_board('stored-issue-triage'), COORDINATOR, op='flow')[1])['memory'] == 'ready'
+
+
+def test_a_memory_step_a_run_started_before_8_00_00_recorded_not_yet_run_stays_passed() -> None:
+    with mock_aws():
+        board = _board('stored-issue-triage', steps=lambda *_: pytest.fail('a passed step is never run'))
+        FlowRecord(board.client, TABLE).record(WS, RUN, 'memory', NOT_YET_RUN, actor='coordinator-1',
+                                               at='2026-11-14T10:00:00Z', reason='not run by 7.x')
+        lit = steps(call(board, COORDINATOR, op='flow')[1])
+        assert (lit['memory'], lit['classify']) == ('not_yet_run', 'ready')
 
 
 def test_two_posts_racing_for_one_step_never_both_land(bugs: Board) -> None:

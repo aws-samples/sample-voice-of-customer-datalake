@@ -25,17 +25,17 @@ from __future__ import annotations
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
-from typing import Any, Final
+from typing import Any, Final, Protocol
 
 from engineering.agent_memory.model import AgentMemoryError, Scope
 from engineering.agent_memory.recall import MAX_CHARS, MAX_MEMORIES, Candidate, assemble
-from engineering.agent_memory.store import AgentMemory, AgentMemoryStore
+from engineering.agent_memory.store import AgentMemory
 from engineering.flow.conductor import PLATFORM_STEPS, READY, Plan
-from engineering.flow.record import DONE, FlowRecord
+from engineering.flow.record import DONE
 from engineering.flow.settings import DEFAULT_MEMORY_LIMIT
 from engineering.flow.step_memory import LEARN, MEMORY_ATTRIBUTE, READ, WRITE, AgentItem, CompanyItem, StepMemory
 from engineering.flow.step_memory import roles_after as later_roles
-from engineering.learning.loop import LearningLoop
+from engineering.learning.loop import StepLearned
 from engineering.runtime.company_memory import CompanyAnswer, person_of
 from shared.logging import logger
 
@@ -46,6 +46,30 @@ WRITE_SCOPE_NOTE: Final = ("a memory write's lessons are role lessons (a rule-ma
 
 #: The company recall for a run: ``(run_id, ws, started_by, goal, k) -> CompanyAnswer``.
 CompanyRecall = Callable[[str, str, str, str, int], CompanyAnswer]
+
+
+class StepRecorder(Protocol):
+    """Where a step's ``done`` row is written (``flow/record.py`` ``FlowRecord.record``): create-only, False when it
+    was written already."""
+
+    def record(self, ws: str, run_id: str, step: str, kind: str, *, actor: str, at: str,
+               shards: Sequence[str] = (), reason: str = '', suffix: str = '',
+               extra: Mapping[str, str] | None = None) -> bool: ...
+
+
+class MemoryReads(Protocol):
+    """The agent memory a read ranks (``agent_memory/store.py`` ``AgentMemoryStore``)."""
+
+    @property
+    def now(self) -> Callable[[], datetime]: ...
+
+    def approved_heads(self, ws: str, scopes: Sequence[Scope]) -> list[AgentMemory]: ...
+
+
+class StepLearner(Protocol):
+    """The run's Learn at a step (``learning/loop.py`` ``LearningLoop.learn_at_step``)."""
+
+    def learn_at_step(self, ws: str, run_id: str, step: str) -> StepLearned: ...
 
 
 def _limit(params: Mapping[str, Any]) -> int:
@@ -77,10 +101,10 @@ class PlatformSteps:
     #: The run's plan (``RunStore.flow_plan``) and its META's facts, read for the step.
     plan: Callable[[str], Plan | None]
     facts: Callable[[str], RunFacts | None]
-    record: FlowRecord
-    memory: AgentMemoryStore
+    record: StepRecorder
+    memory: MemoryReads
     company: CompanyRecall
-    learning: Callable[[], LearningLoop]
+    learning: Callable[[], StepLearner]
     #: A failure's coach call handed on (``{'action': 'retrospective', 'run_id', 'failure'}``).
     hand_on: Callable[[dict[str, Any]], None]
     now: Callable[[], datetime] = _utc_now

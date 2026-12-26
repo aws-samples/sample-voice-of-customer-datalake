@@ -731,7 +731,7 @@ describe('with -c engineeringAgents=true', { timeout: SYNTH_TIMEOUT_MS }, () => 
       })).toBe(1);
     });
 
-    it('hands the retrospective on to the runtime function itself, by name, and invokes nothing but the cache writer '
+    it('hands the retrospective on to the runtime function itself, by name, and invokes nothing but the cache writer, '
       + 'the report builder and the memory API', () => {
       const invoke = statement('LearningHandsOnToItself');
       expect(invoke).toMatchObject({ Effect: 'Allow', Action: 'lambda:InvokeFunction' });
