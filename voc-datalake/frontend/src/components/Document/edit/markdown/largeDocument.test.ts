@@ -9,7 +9,7 @@
 import { Editor } from '@tiptap/core'
 import type { Root } from 'mdast'
 import * as fromMarkdownModule from 'mdast-util-from-markdown'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { docToMarkdown, markdownToDoc, prepareStored } from './convert'
 import { canvasExtensions } from './extensions'
 import { largeMarkdown } from './large-document-fixtures'
@@ -18,9 +18,31 @@ import * as toMdastModule from './toMdast'
 
 const { blockToMdast } = toMdastModule
 
+/**
+ * The whole-text parses of the 200,000-character document, by text. Parsing it is about a third of a second alone, and
+ * each spec used to parse it again (opening the editor, saving): under a loaded gate (8.00.00) those parses ran past
+ * the 30 s timeout. The texts are parsed once, while the file is collected (below), and a spec's parse of the same text
+ * gets that tree. The parser is a pure function and nothing here changes its trees; every call is still counted, which
+ * is what the specs read.
+ */
+const { wholeParses, WHOLE_TEXT } = vi.hoisted(() => ({
+  wholeParses: new Map<string, Root>(),
+  /** A text this long is one of the large document's (every other text here is under 10,000 characters). */
+  WHOLE_TEXT: 100_000,
+}))
+
 vi.mock('mdast-util-from-markdown', async (importOriginal) => {
   const original = await importOriginal<typeof fromMarkdownModule>()
-  return { ...original, fromMarkdown: vi.fn(original.fromMarkdown) }
+  const parse = (...args: Parameters<typeof original.fromMarkdown>): Root => {
+    const [value] = args
+    if (typeof value !== 'string' || value.length < WHOLE_TEXT) return original.fromMarkdown(...args)
+    const known = wholeParses.get(value)
+    if (known) return known
+    const tree = original.fromMarkdown(...args)
+    wholeParses.set(value, tree)
+    return tree
+  }
+  return { ...original, fromMarkdown: vi.fn(parse) }
 })
 vi.mock('./toMdast', async (importOriginal) => {
   const original = await importOriginal<typeof toMdastModule>()
@@ -57,14 +79,16 @@ function editedTrees(markdown: string): Root[] {
   })
 }
 
+/**
+ * Every edit of each text, a case of its own: each case writes the whole document up to six times and reads it up to
+ * four times (8.00.00: all of one text's edits in one spec ran past 30 s in a loaded gate).
+ */
+const EDITS = ([['the tricky blocks', TRICKY.join('\n\n')], ['a long research document', largeMarkdown(6_000)]] as const)
+  .flatMap(([name, markdown]) => editedTrees(markdown).map((tree, at): [string, number, Root] => [name, at + 1, tree]))
+
 describe('serialize: the touched blocks alone decide as the whole text does', () => {
-  it.each([
-    ['the tricky blocks', TRICKY.join('\n\n')],
-    ['a long research document', largeMarkdown(6_000)],
-  ])('%s: the same bytes either way, after every edit', (_name, markdown) => {
-    for (const tree of editedTrees(markdown)) {
-      expect(serialize(tree, null, false)).toBe(serialize(tree, null, true))
-    }
+  it.each(EDITS)('%s, edit %i: the same bytes either way', (_name, _edit, tree) => {
+    expect(serialize(tree, null, false)).toBe(serialize(tree, null, true))
   })
 
   it('drops the escapes the reading allows in a touched block ([FR:id] stays as written)', () => {
@@ -155,7 +179,6 @@ const LABELS = { note: 'Note', tip: 'Tip', important: 'Important', warning: 'War
 const editors: Editor[] = []
 afterEach(() => {
   editors.splice(0).forEach((editor) => editor.destroy())
-  vi.mocked(fromMarkdownModule.fromMarkdown).mockClear()
 })
 
 /**
@@ -186,6 +209,17 @@ function typeInSection(editor: Editor, n: number, text: string) {
 
 describe('docToMarkdown of the live document, on a large document', () => {
   const markdown = largeMarkdown(200_000)
+  /** What the last spec's save writes: `Saved ` typed in section 7. */
+  const savedText = markdown.replace('Customers in segment 7 ', 'Saved Customers in segment 7 ')
+  // Parsed here, while the file is collected, once for every spec below (wholeParses).
+  parseMarkdown(markdown)
+  parseMarkdown(savedText)
+
+  beforeEach(() => {
+    // No spec finds the document already indexed by the one before it: each proves its own parses and conversions.
+    prepareStored('')
+    vi.mocked(fromMarkdownModule.fromMarkdown).mockClear()
+  })
 
   it('is a document of more than 200,000 characters (Revise from comments refuses one over 60,000; the canvas edits it)', () => {
     expect(markdown.length).toBeGreaterThan(200_000)
@@ -245,6 +279,7 @@ describe('docToMarkdown of the live document, on a large document', () => {
     const editor = editorOf(markdown)
     typeInSection(editor, 7, 'Saved ')
     const saved = docToMarkdown(editor.state.doc, markdown)
+    expect(saved).toBe(savedText)
     prepareStored(saved)
     vi.mocked(fromMarkdownModule.fromMarkdown).mockClear()
 

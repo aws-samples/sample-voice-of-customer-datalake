@@ -175,13 +175,16 @@ describe.each(CORPUS)('%s', (_name, markdown) => {
     }
   })
 
-  it('writes the bytes the whole-text check writes, alone and with each block edited (serialize.ts readsTheSame)', () => {
-    const blocks = (markdownToDoc(markdown).content ?? []).flatMap((node) => blockToMdast(node) ?? [])
-    const trees: Root[] = [{ type: 'root', children: blocks }, ...blocks.map((_block, at) => ({
-      type: 'root' as const,
-      children: blocks.map((block, index) => (index === at ? withText(block, ' [x] *y* a_b') : block)),
-    }))]
-    for (const tree of trees) expect(serialize(tree, null, false)).toBe(serialize(tree, null, true))
+  // One case per edited block: each writes the whole document up to six times and reads it up to four times (the whole-text
+  // check), so the document's cases together cost its length squared. As one spec, a long mock document ran past 30 s
+  // under a loaded gate (8.00.00); as cases, each costs one document.
+  const blocks = (markdownToDoc(markdown).content ?? []).flatMap((node) => blockToMdast(node) ?? [])
+  const trees: [string, Root][] = [['alone', { type: 'root', children: blocks }], ...blocks.map((_block, at): [string, Root] => [
+    `block ${String(at + 1)} edited`,
+    { type: 'root', children: blocks.map((block, index) => (index === at ? withText(block, ' [x] *y* a_b') : block)) },
+  ])]
+  it.each(trees)('writes the bytes the whole-text check writes, %s (serialize.ts readsTheSame)', (_case, tree) => {
+    expect(serialize(tree, null, false)).toBe(serialize(tree, null, true))
   })
 })
 
