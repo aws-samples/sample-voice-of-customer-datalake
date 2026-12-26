@@ -262,7 +262,7 @@ def test_the_job_asks_for_its_scopes_grounding(ws, no_company_knowledge):
 @pytest.mark.parametrize('ws', [WS, None])
 def test_the_persona_grounding_recalls_memories_for_the_deployment_only(ws, monkeypatch):
     """``persona_grounding`` hands its scope to the shared grounding, which recalls no memory in a workspace (the
-    memory store has no workspace path yet, shared/grounding.py)."""
+    coordinator's decision of 2026-12-02, shared/grounding.py)."""
     retrieve = recorded_memory_recall(monkeypatch)
     with patch.object(persona_knowledge, 'shared_grounding', wraps=job_knowledge.shared_grounding) as grounding:
         persona_knowledge.persona_grounding({'custom_instructions': 'clinic staff'}, workspace=_scope(ws))

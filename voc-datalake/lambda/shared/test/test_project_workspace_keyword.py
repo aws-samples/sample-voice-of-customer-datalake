@@ -279,8 +279,8 @@ LITERAL_NONE: Final[dict[str, int]] = {
     # -5 (3h-S7's walkthrough draft, 7.358.00): its start, its work and its sources take their scope.
     # -2 (3h-S7's drafts part 2, 7.359.00): a draft's start reads its prototype and store in the request's scope.
     # lambda/api/projects_handler.py: none since 3h-S7's build (7.397.00): the build's id checks take the request's scope.
-    # +3 each (3h-S1b): the caller's own assists outside any project (`start_owned`, `owner_pk`, `get`).
-    'lambda/api/scrapers_handler.py': 3,
+    # (lambda/api/scrapers_handler.py: none since 8.00.00: the URL analysis's assist, its start and its poll, takes the
+    # request's scope, a workspace's own job.)
     # +6 (S1c-b): the company context's and a person's own objectives' routes (their reads and writes), the
     # deployment's (no route passes a workspace to them yet: shared/company_context.py).
     # +1 (S1c-c): the problems' hidden category names (`_hidden_category_names`), judged against the deployment's.
@@ -319,13 +319,13 @@ LITERAL_NONE: Final[dict[str, int]] = {
     # `_project_name` take a required keyword, so the build's source reads and its name name the deployment (marked:
     # the build is NOT_YET).
     # -7 (3h-S7's build, 7.397.00): the build's sources, name, grounding, design system, logo, object and version take
-    # its job's scope; what stays is `_company_knowledge`'s fallback without a grounding, which no production path
-    # reaches.
-    'lambda/jobs/document_generator/handler.py': 1,
+    # its job's scope; what stayed was `_company_knowledge`'s fallback without a grounding, which takes its caller's
+    # scope since 8.00.00 (lambda/jobs/document_generator/handler.py: none left).
     # (3h-S8, part 5: the merger's 7 and the persona importer's 2 left: both run in their job's scope.)
     'lambda/jobs/retention/registries.py': 2,
     # +1 (3h-S1b): the deployment's upload (`projects/…`), handed to `_extract_document`; a workspace's upload passes
-    # the workspace id its key and claim named.
+    # the workspace id its key and claim named. The deployment's by design (its key names no workspace), marked on the
+    # line (8.00.00).
     'lambda/product_doc_extractor/handler.py': 1,
     # (3h-S8, the second half of part 5: research_step_handler.py's 20 left: every step runs in its run's scope.)
     # (3h-S3c part 4: company_personas_routes.py's 2 left: the library's META and read take the request's scope.)
@@ -415,8 +415,7 @@ LITERAL_NONE: Final[dict[str, int]] = {
     # (lambda/shared/agents_store.py: 0 since 7.590.00, mark_engineering_running taking the scope.)
     # (lambda/shared/engineering_agent_runs.py: 0 since 7.590.00, 3g3-c slice 3: the engineering agents' runs are
     # their scope's, runs_workspace.)
-    # +1: prompt recall (`retrieve`, marked: its `scope` is the category scope, not a workspace).
-    'lambda/shared/grounding.py': 1,
+    # (lambda/shared/grounding.py: none since 8.00.00: prompt recall, `_recall`, passes on the scope it is handed.)
     # (company context per workspace: onboarding's objectives signal reads the row the my-context route writes, the
     # workspace's once the projects seam resolves it, so its 1 left.)
 }

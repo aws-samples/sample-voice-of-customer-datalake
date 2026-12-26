@@ -37,7 +37,7 @@ def persona_grounding(filters: dict, *, workspace: WorkspaceScope | None) -> Gro
 
     Ranked by the generation's custom instructions and category filter, or a
     generic customer-segment query when it has neither. In a workspace, that workspace's own company context and no
-    memory (``shared.grounding.build_grounding``: the memory store has no workspace path yet).
+    memory (``shared.grounding.build_grounding``: the coordinator's decision of 2026-12-02).
     """
     parts = [str(filters.get('custom_instructions') or '').strip()]
     categories = filters.get('categories')

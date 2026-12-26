@@ -870,7 +870,7 @@ credentials.
 | 3h-S8 (S8a, S8b, parts 1–5), S9 | Jobs and assists per workspace; a credential's pin in its own workspace | built |
 | 3h-S10 | The briefing per workspace: its rows `WS#{ws}#BRIEF`, the build's reads, the dispatch's walk ([briefing.md](briefing.md#in-a-workspace)) | built |
 | 3h-S12, S12a (S12a-1, -2a, -2b, agent part), S12b | The flip: `workspacesNative` and its record, the first run, agents' header; S12b via the migration | S12a built; S12b with M3 |
-| Owner per literal None | Each `LITERAL_NONE` entry names the slice that lowers it | open |
+| Owner per literal None | Each `LITERAL_NONE` entry names why it stays (the deployment's by design, marked `# deployment:` where a scope is held) or the slice that lowers it | built |
 
 ### The slices of 3h, re-planned (2026-11-28)
 

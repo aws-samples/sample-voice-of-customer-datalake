@@ -14,6 +14,7 @@ from jobs.document_generator.test.prototype_table_fixtures import (
     run_prototype_build,
     wire_projects_table,
 )
+from shared.ws_repo import WorkspaceScope
 
 COMPANY = '<company_context>\nDATA\n\nCompany vision:\nBe loved\n</company_context>'
 DESIGN = '<design_system>\nDATA\n\nDesign tokens:\nColours: primary = #FF5A5F\n</design_system>'
@@ -34,19 +35,29 @@ class TestWithOrgContext:
     def test_unchanged_when_nothing_configured(self):
         company, design, resource = _readers()
         with company, design, resource:
-            assert handler._with_org_context('PRODUCT') == 'PRODUCT'
+            assert handler._with_org_context('PRODUCT', workspace=None) == 'PRODUCT'
 
     def test_a_written_document_gets_the_company_context_but_never_the_design_system(self):
         company, design, resource = _readers(COMPANY, DESIGN)
         with company, design as design_reader, resource:
-            assert handler._with_org_context('PRODUCT') == f'PRODUCT\n\n{COMPANY}'
+            assert handler._with_org_context('PRODUCT', workspace=None) == f'PRODUCT\n\n{COMPANY}'
         # Not even read: the design system is prototype-only input.
         design_reader.assert_not_called()
 
     def test_a_configured_design_system_alone_leaves_a_written_document_untouched(self):
         company, design, resource = _readers(design=DESIGN)
         with company, design, resource:
-            assert handler._with_org_context('PRODUCT') == 'PRODUCT'
+            assert handler._with_org_context('PRODUCT', workspace=None) == 'PRODUCT'
+
+    def test_without_a_grounding_the_company_context_is_the_jobs_scopes(self):
+        """(8.00.00) The company context read when no grounding is handed is the job's workspace's, never the
+        deployment's in its place (the PRD / PR-FAQ chain and the prototype's blocks alike)."""
+        scope = WorkspaceScope('ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8')
+        company, design, resource = _readers(COMPANY)
+        with company as company_reader, design, resource:
+            handler._with_org_context('PRODUCT', workspace=scope)
+            handler._org_context_blocks(workspace=scope)
+        assert [call.kwargs['workspace'] for call in company_reader.call_args_list] == [scope, scope]
 
     def test_reads_the_aggregates_table(self, monkeypatch):
         monkeypatch.setenv('AGGREGATES_TABLE', 'agg')
