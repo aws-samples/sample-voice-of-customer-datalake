@@ -26,6 +26,7 @@ from botocore.exceptions import BotoCoreError, ClientError
 from briefing.providers import card_categories
 from shared.brief_cards import BriefCard, CardAction, card_id
 from shared.converse import BedrockThrottlingError, converse
+from shared.dynamo_values import mapping_list
 from shared.exceptions import ApiError
 from shared.grounding import GROUNDING_GUIDANCE
 from shared.logging import logger
@@ -107,15 +108,11 @@ def facts_payload(cards: Iterable[BriefCard]) -> list[dict[str, Any]]:
     return [{'id': c.id, 'kind': c.kind, 'severity': c.severity, 'title': c.title, 'facts': c.facts} for c in cards]
 
 
-def _entries(raw: object) -> list[Mapping[str, Any]]:
-    return [entry for entry in raw if isinstance(entry, Mapping)] if isinstance(raw, list) else []
-
-
 def apply_words(cards: Sequence[BriefCard], answer: Mapping[str, Any]) -> list[BriefCard]:
     """Cards re-worded and ordered as the answer lists them; cards it left out keep their place after."""
     by_id = {card.id: card for card in cards}
     ordered: list[BriefCard] = []
-    for entry in _entries(answer.get('cards')):
+    for entry in mapping_list(answer.get('cards')):
         card = by_id.pop(str(entry.get('id')), None)
         if card is None:
             continue
@@ -127,7 +124,7 @@ def apply_words(cards: Sequence[BriefCard], answer: Mapping[str, Any]) -> list[B
 def _ideas(answer: Mapping[str, Any], cards: Sequence[BriefCard], day: str) -> list[BriefCard]:
     known = {card.id: card for card in cards}
     ideas = []
-    for entry in _entries(answer.get('ideas'))[:MAX_EXTRA_CARDS]:
+    for entry in mapping_list(answer.get('ideas'))[:MAX_EXTRA_CARDS]:
         title = _clip(entry.get('title'), MAX_TITLE_CHARS)
         based_on = [known[i] for i in entry.get('based_on') or [] if isinstance(i, str) and i in known]
         if not title or not based_on:
@@ -177,7 +174,7 @@ ASK_LABELS: Final[Mapping[str, str]] = {
 
 def _personal_notes(answer: Mapping[str, Any], day: str, language: str = 'en') -> list[BriefCard]:
     notes = []
-    for entry in _entries(answer.get('personal'))[:MAX_EXTRA_CARDS]:
+    for entry in mapping_list(answer.get('personal'))[:MAX_EXTRA_CARDS]:
         title = _clip(entry.get('title'), MAX_TITLE_CHARS)
         if not title:
             continue
