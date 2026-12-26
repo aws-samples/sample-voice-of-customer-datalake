@@ -63,7 +63,7 @@ from __future__ import annotations
 import ast
 import functools
 import re
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 from dataclasses import field as dataclass_field
 from pathlib import Path
@@ -744,30 +744,49 @@ class Scanned:
     literal_none: int
 
 
-def _held_scopes(tree: ast.Module) -> dict[int, frozenset[str]]:
-    """For every node inside a function (or lambda), the scope names that function or one around it binds (its
-    parameters and the names it assigns)."""
-    held: dict[int, frozenset[str]] = {}
+FunctionNode = ast.FunctionDef | ast.AsyncFunctionDef | ast.Lambda
+
+
+def _parameters(node: FunctionNode) -> frozenset[str]:
+    args = node.args
+    return frozenset(arg.arg for arg in (*args.posonlyargs, *args.args, *args.kwonlyargs))
+
+
+def _assigned(node: FunctionNode) -> frozenset[str]:
+    return frozenset(inner.id for inner in ast.walk(node) if isinstance(inner, ast.Name)
+                     and isinstance(inner.ctx, ast.Store))
+
+
+def _per_function(tree: ast.Module,
+                  extend: Callable[[FunctionNode, frozenset[str]], frozenset[str]]) -> dict[int, frozenset[str]]:
+    """For every node, the names ``extend`` gave the functions (and lambdas) around it, each from the one around
+    it."""
+    found: dict[int, frozenset[str]] = {}
 
     def visit(node: ast.AST, outer: frozenset[str]) -> None:
-        names = outer
-        if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef | ast.Lambda):
-            args = node.args
-            bound = {arg.arg for arg in (*args.posonlyargs, *args.args, *args.kwonlyargs)}
-            if not isinstance(node, ast.Lambda):
-                bound |= {inner.id for inner in ast.walk(node) if isinstance(inner, ast.Name)
-                          and isinstance(inner.ctx, ast.Store)}
-            names = outer | (bound & SCOPE_NAMES)
-            if any(isinstance(inner, ast.Attribute) and inner.attr in SCOPE_NAMES and isinstance(inner.ctx, ast.Load)
-                   for inner in ast.walk(node)):
-                # A scope held on an object (``store.workspace``, ``self.scope``) is held too.
-                names = names | {'workspace'}
-        held[id(node)] = names
+        names = extend(node, outer) if isinstance(node, FunctionNode) else outer
+        found[id(node)] = names
         for child in ast.iter_child_nodes(node):
             visit(child, names)
 
     visit(tree, frozenset())
-    return held
+    return found
+
+
+def _held_scope_names(node: FunctionNode, outer: frozenset[str]) -> frozenset[str]:
+    bound = _parameters(node) if isinstance(node, ast.Lambda) else _parameters(node) | _assigned(node)
+    names = outer | (bound & SCOPE_NAMES)
+    if any(isinstance(inner, ast.Attribute) and inner.attr in SCOPE_NAMES and isinstance(inner.ctx, ast.Load)
+           for inner in ast.walk(node)):
+        # A scope held on an object (``store.workspace``, ``self.scope``) is held too.
+        names = names | {'workspace'}
+    return names
+
+
+def _held_scopes(tree: ast.Module) -> dict[int, frozenset[str]]:
+    """For every node inside a function (or lambda), the scope names that function or one around it binds (its
+    parameters and the names it assigns)."""
+    return _per_function(tree, _held_scope_names)
 
 
 #: The access policy's calls (3h-S2): each decides on the caller's membership of the project's workspace, so it takes
@@ -907,20 +926,7 @@ def _parents(tree: ast.Module) -> dict[int, ast.AST]:
 def _locals(tree: ast.Module) -> dict[int, frozenset[str]]:
     """For every node inside a function (or lambda), the names that function or one around it binds (its parameters
     and the names it assigns): a load of one of them is that local, not a module-level import of the same name."""
-    found: dict[int, frozenset[str]] = {}
-
-    def visit(node: ast.AST, outer: frozenset[str]) -> None:
-        names = outer
-        if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef | ast.Lambda):
-            args = node.args
-            names = outer | {arg.arg for arg in (*args.posonlyargs, *args.args, *args.kwonlyargs)} | {
-                inner.id for inner in ast.walk(node) if isinstance(inner, ast.Name) and isinstance(inner.ctx, ast.Store)}
-        found[id(node)] = names
-        for child in ast.iter_child_nodes(node):
-            visit(child, names)
-
-    visit(tree, frozenset())
-    return found
+    return _per_function(tree, lambda node, outer: outer | _parameters(node) | _assigned(node))
 
 
 def _rebinding_findings(tree: ast.Module, rel: str, bindings: Bindings) -> list[Finding]:
