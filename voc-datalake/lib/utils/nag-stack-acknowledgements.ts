@@ -21,6 +21,7 @@ import {
   WORKSPACE_SILVER_HISTORY_PREFIX, WORKSPACE_VOICE_SCRATCH_PREFIX,
 } from '../stacks/core-buckets';
 import { DESIGN_ICONS_NAME, LOGO_PREVIEW_NAME } from '../stacks/design-capture';
+import { WORKSPACE_RAW_EMAIL_PREFIX } from '../stacks/email-intake';
 import { DEPLOYMENT_PRODUCT_DOC_READS, LIBRARY_TEXT_READS, WORKSPACE_PRODUCT_DOC_READS } from '../stacks/retention-worker';
 import { acknowledgeNag } from './nag-ack';
 import {
@@ -47,7 +48,7 @@ export function acknowledgeStackFindings({ core, ingestion, processing, api }: C
       raw.arnForObjects(`${WORKSPACE_DESIGN_PREFIX}${DESIGN_ICONS_NAME}*`),
       // (E2, 7.331.00) a workspace's email: the email inbox's write-once Put of its raw copy under ws/{one id}/raw/email_intake/
       // (email-intake.ts WORKSPACE_RAW_EMAIL_PREFIX).
-      raw.arnForObjects('ws/*/raw/email_intake/*'),
+      raw.arnForObjects(`${WORKSPACE_RAW_EMAIL_PREFIX}*`),
     ]),
     ...rawDataPrefixSuppressions(raw, [
       'company-context/design/logo_preview_*', 'company-context/design/icons_*', 'raw/email_intake/*',

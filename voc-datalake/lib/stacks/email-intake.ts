@@ -41,7 +41,7 @@ import { acknowledgeNag, resourceFinding } from '../utils/nag-ack';
 import { kmsQueueWithDlq } from './kms-queue-with-dlq';
 import type { Construct, IDependable } from 'constructs';
 
-import { createPrivateVersionedBucket } from './core-buckets';
+import { WORKSPACE_ID_PATTERN, WORKSPACE_RAW_LAYER_PREFIX, createPrivateVersionedBucket } from './core-buckets';
 import { dataProtectionOf } from '../utils/data-protection';
 import type { InboundEmailConfig } from '../utils/inbound-email';
 import { PY_LAMBDA_ASSET_EXCLUDES, WORKER_TREE_ASSET_EXCLUDES } from '../utils/lambda-asset-excludes';
@@ -74,10 +74,13 @@ const INBOUND_RAW_PREFIX = 'inbound-raw/';
 /** The email source's folder in the raw lake (its source id, `email_intake`, so a whole-source erasure sweeps it). */
 const RAW_EMAIL_PREFIX = 'raw/email_intake/';
 /** A workspace's watermark directory rows in voc-aggregates (E2, lambda/shared/ws_repo.py watermark_directory_key): its
- *  hard delete's way to its email dedupe rows. */
-export const WATERMARK_DIRECTORY_PARTITION = 'WS#*#WATERMARK_KEYS';
-/** A workspace's raw copy of its email (E2, shared/raw_copy.py RawTarget with a scope): ws/{ws}/raw/email_intake/. */
-export const WORKSPACE_RAW_EMAIL_PREFIX = 'ws/*/raw/email_intake/';
+ *  hard delete's way to its email dedupe rows. One workspace id (8.00.00, G16: `WS#*#` before, whose `*` crosses `#`),
+ *  as voc-retention's (retention-email-senders.ts). */
+export const WATERMARK_DIRECTORY_PARTITION = `WS#${WORKSPACE_ID_PATTERN}#WATERMARK_KEYS`;
+/** A workspace's raw copy of its email (E2, shared/raw_copy.py RawTarget with a scope): ws/{ws}/raw/email_intake/, one
+ *  workspace id segment (`ws_` and 26 `?`, core-buckets.ts WORKSPACE_ID_PATTERN; 8.00.00, G16: `ws/*` before, whose `*`
+ *  crosses `/` and so reached any prefix ending in `/raw/email_intake/`), as every other workspace grant. */
+export const WORKSPACE_RAW_EMAIL_PREFIX = `${WORKSPACE_RAW_LAYER_PREFIX}email_intake/`;
 const HANDLER = 'email_intake/handler.lambda_handler';
 /**
  * This bundle's own excludes, after the shared lists: re-include its tree (the shared list drops
