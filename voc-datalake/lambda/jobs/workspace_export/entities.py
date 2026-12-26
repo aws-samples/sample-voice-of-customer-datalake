@@ -231,11 +231,12 @@ EXCLUDED: Final = {
     'memory_people': ('Each memory entity exports only the fields it lists (any field added later stays out): a '
                       "company memory, the memory API's fields plus its key (pk, sk) and what a merge or an archive "
                       'writes (merged_from, archived_reason, archived_at); an import, the API\'s fields but '
-                      'created_by_username, plus its key; an event, its key, action, at and detail. So never a '
-                      "memory's supporter_set (hashes of its supporters' ids), an event's actor (a supporter's "
-                      "hash), nor an import's created_by_hash or created_by_username. A company memory's "
-                      "conflicts_with can hold a personal memory's id (an id only, never its content), and an "
-                      "event's detail is exported whole."),
+                      'created_by_username, plus its key; an event, its key, action, at and detail, the detail with '
+                      "only the keys its action lists (a code, a status or memory ids; none for an action that lists "
+                      "none). So never a memory's supporter_set (hashes of its supporters' ids), an event's actor (a "
+                      "supporter's hash) or another key of its detail, nor an import's created_by_hash or "
+                      "created_by_username. A company memory's conflicts_with can hold a personal memory's id (an "
+                      'id only, never its content).'),
     'personal_memory': ("Personal memories and the extraction cursors are their owners' only (docs/memory.md): "
                         'never in the workspace export, only counted (memory.not_exported); personal memories\' '
                         f'events are neither exported nor counted. {_BY_DESIGN}'),

@@ -24,14 +24,17 @@ Each memory entity exports only the fields it lists (``FIELDS``: the memory API'
 company memory also with what a merge or an archive writes, ``merged_from``, ``archived_reason`` and
 ``archived_at``), so what names or could confirm a person never leaves, nor any field added to memory rows later: a
 memory's ``supporter_set`` (hashes of its supporters' subs) and ``embedding`` (derived from the statement), an
-event's ``actor`` (a supporter hash), an import's ``created_by_hash`` and ``created_by_username``. Two fields are
-exported as they are for now: a company memory's ``conflicts_with`` can hold a personal memory's id (an id only,
-never its content), and an event's ``detail`` is exported whole (an allowlist keyed by the event's action is
-planned).
+event's ``actor`` (a supporter hash), an import's ``created_by_hash`` and ``created_by_username``. An event's
+``detail`` (8.00.00) keeps only the keys its action lists (``DETAIL_FIELDS``, what the memory writers put there:
+codes, a status and memory ids), each a plain value or a list of strings; an action that lists none, or a key it does
+not list, leaves it out, so a sub, an email or any key a later writer adds never reaches the export. One field is
+exported as it is: a company memory's ``conflicts_with`` can hold a personal memory's id (an id only, never its
+content).
 """
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping
+from decimal import Decimal
 from typing import Any, Final
 
 from jobs.workspace_export.pages import (
@@ -56,7 +59,7 @@ from shared.ws_repo import (
     memory_import_pk,
 )
 
-__all__ = ['COUNTED', 'ENTITIES', 'MemorySource']
+__all__ = ['COUNTED', 'DETAIL_FIELDS', 'ENTITIES', 'MemorySource', 'event_shown']
 
 #: The memory entities, in the export's order (after plugin_config_history; a checkpoint names its phase).
 ENTITIES: Final = ('memory_company', 'memory_imports', 'memory_events')
@@ -72,8 +75,22 @@ COMPANY_FIELDS: Final = (
     # What a merge (shared/memory_store.py ``merge_memories``) and an archive write, which a restore needs.
     'merged_from', 'archived_reason', 'archived_at',
 )
-#: An event, as ``append_event`` writes it (the API shows no event): its action, time and detail; never its actor.
+#: An event, as ``append_event`` writes it (the API shows no event): its action, time and detail (only the keys its
+#: action lists, ``DETAIL_FIELDS``); never its actor.
 EVENT_FIELDS: Final = ('pk', 'sk', 'action', 'at', 'detail')
+#: The keys of an event's ``detail`` the export keeps, by its action (8.00.00): what the memory writers put there
+#: (shared/memory_store.py ``write_explicit``, ``write_automated``, the conflict link and ``merge_memories``;
+#: api/memory_handler.py's supersede; lambda/memory/retention's archive), each a code, a status or memory ids. An
+#: action not listed here (``reinforced``, ``edited``, ``confirmed``, ``resolved_*`` and the like, which write no
+#: detail) keeps none.
+DETAIL_FIELDS: Final[Mapping[str, tuple[str, ...]]] = {
+    'created': ('status', 'reason', 'source_kind'),
+    'conflict_linked': ('with',),
+    'merged': ('from',),
+    'merged_into': ('into',),
+    'superseded': ('by',),
+    'archived': ('reason',),
+}
 #: An import: the store's ``public_import`` fields but who started it (``created_by_username``).
 IMPORT_FIELDS: Final = (
     'pk', 'sk', 'import_id', 'title', 'url', 'status', 'chunks_total', 'chunks_done', 'created', 'reinforced',
@@ -100,6 +117,27 @@ def _shared_source(source: Mapping[str, Any]) -> dict[str, Any]:
     if source.get('type') in _SHARED_REF_TYPES and source.get('ref'):
         shared['ref'] = source.get('ref')
     return shared
+
+
+def _plain_detail_value(value: object) -> bool:
+    """A detail value the export may carry: text, a number or a flag, or a list of text (a merge's memory ids); never
+    a map, whose keys no list names."""
+    if isinstance(value, list):
+        return all(isinstance(each, str) for each in value)
+    return isinstance(value, str | int | float | Decimal | bool)
+
+
+def event_shown(item: Mapping[str, Any]) -> dict[str, Any]:
+    """An event as the export writes it: ``EVENT_FIELDS`` only, its ``detail`` narrowed to the keys its action lists
+    (``DETAIL_FIELDS``) with a plain value, and left out when none is left."""
+    shown = only(item, EVENT_FIELDS)
+    detail = shown.pop('detail', None)
+    if isinstance(detail, Mapping):
+        listed = DETAIL_FIELDS.get(str(shown.get('action') or ''), ())
+        kept = {name: detail[name] for name in listed if name in detail and _plain_detail_value(detail[name])}
+        if kept:
+            shown['detail'] = kept
+    return shown
 
 
 def _with_shared_sources(item: dict[str, Any]) -> dict[str, Any]:
@@ -156,7 +194,7 @@ class MemorySource:
             return Page([], {'items': last, 'done': last is None, 'ids': found, 'start': None})
         here = {'items': items_start, 'done': bool(cursor.get('done'))}
         page = self._query(memory_event_pk(self.scope, str(ids[0])), cursor.get('start'))
-        rows = [Row(only(item, EVENT_FIELDS), {**here, 'ids': list(ids), 'start': key(item, TABLE_KEY)})
+        rows = [Row(event_shown(item), {**here, 'ids': list(ids), 'start': key(item, TABLE_KEY)})
                 for item in items(page)]
         last = last_key(page)
         if last is not None:
