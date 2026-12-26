@@ -50,6 +50,7 @@ def ws_is_the_engineering_scope(monkeypatch: pytest.MonkeyPatch) -> None:
 SCOPES: Final = ('default', WS, OTHER)
 CONNECTIONS: Final = ('conn-harbor', 'conn-fork')
 APP: Final = '123456'
+LISTING_ID: Final = '01KDK3Q8Z6W9R4T2Y7V5N3M1BC'
 #: A parameter under the connections' path that no row names (the deployment's own, kept).
 UNNAMED: Final = f'{PARAMETER_PREFIX}_assistant/key'
 #: ``default``'s originals hold the first connection and the App (M2 copied them; the second connection is the
@@ -78,6 +79,8 @@ def _families(ws: str, connection_ids: tuple[str, ...] = CONNECTIONS) -> list[di
         {'pk': f'{connections}#SETUP', 'sk': 'STATE#' + 'a' * 64, 'purpose': 'install'},
         {'pk': f'ISSUE_RUN#{ws}', 'sk': 'owner/harbor#12', 'engineering_run_id': 'r1'},
         {'pk': f'ISSUE_TRIAGE#{ws}', 'sk': 'owner/harbor#12', 'verdict': 'act'},
+        # (W7d) a workspace's Kiro models listing (shared/engineering_kiro_listing.py ``listing_partition``)
+        *([{'pk': f'KIRO_LISTING#{ws}', 'sk': LISTING_ID, 'models': ['claude-opus-5.5']}] if ws != 'default' else []),
     ]
 
 
@@ -101,7 +104,7 @@ def families(world: World, engineering: Any) -> None:
 
 def _rows(world: World, ws: str) -> list[dict[str, Any]]:
     """``ws``'s engineering families' rows in voc-agents (the test's own Scan, not the job's)."""
-    owned = (f'CONNECTIONS#{ws}', f'ISSUE_RUN#{ws}', f'ISSUE_TRIAGE#{ws}')
+    owned = (f'CONNECTIONS#{ws}', f'ISSUE_RUN#{ws}', f'ISSUE_TRIAGE#{ws}', f'KIRO_LISTING#{ws}')
     scanned = world.agents.scan()['Items']
     ours = (row for row in scanned if str(row['pk']) in owned or str(row['pk']).startswith(f'CONNECTIONS#{ws}#'))
     return sorted(ours, key=lambda row: (row['pk'], row['sk']))
@@ -445,15 +448,16 @@ class TestTheVerifyPass:
                 if cursor is None:
                     break
 
-        # The four fixed partitions, then one inventory page a step (a page of one row: more than one page).
+        # The five fixed partitions (W7d: with the Kiro listings), then one inventory page a step (a page of one row:
+        # more than one page).
         assert cursor is None
-        assert steps[0] == 4
+        assert steps[0] == 5
         assert len(steps) >= 3
         assert sum(steps[1:]) == 2
 
     def test_it_reads_each_fixed_partition_once_though_the_inventory_lists_it(self):
         """The sweep's first page lists the fixed partitions in the inventory: the verify pass reads them in its first
-        step only (red when the inventory's pages read them again: 4 more)."""
+        step only (red when the inventory's pages read them again: 5 more)."""
         run = handler.DeleteRun(WorkspaceScope(WS), {}, handler.RunState(), None)
         listed = [*sweeps.fixed_engineering_agents_partitions(WS),
                   *(f'CONNECTIONS#{WS}#CI#{one}' for one in CONNECTIONS)]
@@ -467,7 +471,7 @@ class TestTheVerifyPass:
                 break
 
         assert cursor is None
-        assert (steps[0], sum(steps[1:])) == (4, 2)
+        assert (steps[0], sum(steps[1:])) == (5, 2)
 
     def test_it_reads_only_another_workspaces_own_partitions(self, agents_calls):
         run = handler.DeleteRun(WorkspaceScope(OTHER), {}, handler.RunState(), None)

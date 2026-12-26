@@ -36,10 +36,12 @@ export function engineeringObjectsOf(workspace: string): string {
 
 /** voc-agents (3g3-c part 4, the `engineering_agents` sweep): `workspace`'s own families, which the engineering module
  * keys outside `WS#{id}#` (lambda/engineering/connectors/connections.py `PARTITION`, attestations.py, github_apps.py
- * `SETUP_PARTITION`, lambda/shared/agents_store.py `ISSUE_RUN_PK` and `ISSUE_TRIAGE_PK`). */
+ * `SETUP_PARTITION`, lambda/shared/agents_store.py `ISSUE_RUN_PK` and `ISSUE_TRIAGE_PK`) and (8.00.00, W7d) its Kiro
+ * key's models listings (lambda/shared/engineering_kiro_listing.py `listing_partition`: `KIRO_LISTING#<id>`, never
+ * the deployment's `KIRO_LISTING#engineering`). */
 export function engineeringAgentPartitionsOf(workspace: string): string[] {
   return [`CONNECTIONS#${workspace}`, `CONNECTIONS#${workspace}#CI#*`, `CONNECTIONS#${workspace}#SETUP`,
-    `ISSUE_RUN#${workspace}`, `ISSUE_TRIAGE#${workspace}`];
+    `ISSUE_RUN#${workspace}`, `ISSUE_TRIAGE#${workspace}`, `KIRO_LISTING#${workspace}`];
 }
 
 /** voc-agents: the deployment's own connections (`CONNECTIONS#default`), which the `engineering_agents` sweep reads,

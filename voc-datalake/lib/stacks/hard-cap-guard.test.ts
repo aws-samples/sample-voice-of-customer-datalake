@@ -79,13 +79,13 @@ describe('the hard delete\'s writes on voc-agents (it holds none of the Denies)'
     const keysOf = (statement: (typeof writes)[number]) => KeysSchema.parse(statement.Condition)['ForAllValues:StringLike']
       ['dynamodb:LeadingKeys'];
     const guarded = (key: string) => GUARDED_PREFIXES.some((prefix) => key.startsWith(prefix));
-    // (8.00.00: a deleted workspace's own connections and triage rows, `engineering_agents` sweep: DeleteItem alone,
-    // keyed by one workspace id's exact shape, never the deployment's, the hard cap's or the Kiro listing's)
+    // (8.00.00: a deleted workspace's own connections, triage rows and (W7d) Kiro listings, `engineering_agents`
+    // sweep: DeleteItem alone, keyed by one workspace id's exact shape, never the deployment's or the hard cap's)
     const one = `ws_${'?'.repeat(26)}`;
     const touching = writes.filter((statement) => keysOf(statement).some(guarded));
     expect(touching.map((statement) => [statement.Action].flat())).toStrictEqual([['dynamodb:DeleteItem']]);
     expect(touching.flatMap(keysOf).filter(guarded)).toStrictEqual([`CONNECTIONS#${one}`, `CONNECTIONS#${one}#CI#*`,
-      `CONNECTIONS#${one}#SETUP`, `ISSUE_TRIAGE#${one}`]);
+      `CONNECTIONS#${one}#SETUP`, `ISSUE_TRIAGE#${one}`, `KIRO_LISTING#${one}`]);
   });
 });
 

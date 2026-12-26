@@ -576,7 +576,7 @@ describe.each([
 
   it('voc-agents: a keys-only Query and DeleteItem of one workspace id\'s engineering families only', () => {
     const families = [`CONNECTIONS#${ONE}`, `CONNECTIONS#${ONE}#CI#*`, `CONNECTIONS#${ONE}#SETUP`,
-      `ISSUE_RUN#${ONE}`, `ISSUE_TRIAGE#${ONE}`];
+      `ISSUE_RUN#${ONE}`, `ISSUE_TRIAGE#${ONE}`, `KIRO_LISTING#${ONE}`];   // (W7d: the workspace's Kiro listings)
     expect(engineeringAgentPartitionsOf(ONE)).toStrictEqual(families);
     const onAgents = engineeringReach(engineering).allows
       .filter((s) => s.resource.includes('Agents') && JSON.stringify(s.condition ?? {}).includes('CONNECTIONS#'));

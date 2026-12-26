@@ -76,6 +76,7 @@ from jobs.workspace_delete.sweeps import (
     engineering_agents_reachable,
     engineering_key_page,
     engineering_reachable,
+    engineering_segments_left,
     fixed_engineering_agents_partitions,
     inventory_page,
     listed_left,
@@ -593,10 +594,11 @@ def engineering_left(run: DeleteRun, start: Any) -> tuple[int, Any]:
 
 
 def engineering_agents_left(run: DeleteRun, start: Any) -> tuple[int, Any]:
-    """The engineering scope's own workspace's voc-agents partitions that still hold a row: its four fixed ones, then
-    each one the inventory lists (its connections' attestations), one inventory page a step; for any other workspace,
-    or without the engineering agents, nothing (no call sent). Its parameters are not read back (the role may not): each
-    DeleteParameters answers which names it deleted and which were already gone."""
+    """The engineering scope's own workspace's voc-agents partitions that still hold a row: its five fixed ones, then
+    each one the inventory lists (its connections' attestations), one inventory page a step, and with the last page
+    (8.00.00, W7d) the parameters still listed under the workspace's own segments (sweeps.py
+    ``engineering_segments_left``: names only, never a value); without the engineering agents, nothing (no call
+    sent)."""
     if not engineering_agents_reachable(run.ctx):
         return 0, None
     here = start if isinstance(start, Mapping) else {}
@@ -606,7 +608,9 @@ def engineering_agents_left(run: DeleteRun, start: Any) -> tuple[int, Any]:
     listed, following = inventory_page(run.ctx, AGENTS_PARTITIONS_KIND, here.get('inv'))
     # The inventory lists the fixed ones too (the sweep's first page): each is read once, in the step above.
     left = sum(engineering_agents_partition_left(run.ctx, partition) for partition in listed if partition not in fixed)
-    return left, ({'fixed_done': True, 'inv': following} if following else None)
+    if following:
+        return left, {'fixed_done': True, 'inv': following}
+    return left + engineering_segments_left(run.ctx), None
 
 
 def _credentials_left(run: DeleteRun, _start: object) -> tuple[int, Any]:
