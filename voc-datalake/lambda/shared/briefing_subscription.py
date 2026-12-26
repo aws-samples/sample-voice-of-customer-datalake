@@ -111,9 +111,9 @@ def _subscribe(sub: str, email: str, scopes: frozenset[str]) -> str:
 _EXPECTED_UNSUBSCRIBE_CODES = frozenset({'InvalidParameter', 'NotFound'})
 #: What applying a filter answers: applied, the subscription is gone (the email's unsubscribe link), or SNS refused
 #: the change now (a subscription still pending, a throttle): kept as ``filter_stale`` and tried again later.
-APPLIED: Final = 'applied'
-GONE: Final = 'gone'
-STALE: Final = 'stale'
+FILTER_APPLIED: Final = 'applied'
+FILTER_GONE: Final = 'gone'
+FILTER_STALE: Final = 'stale'
 
 
 def unsubscribe(arn: object) -> None:
@@ -134,20 +134,20 @@ def unsubscribe(arn: object) -> None:
 
 
 def apply_filter(arn: str, sub: str, scopes: frozenset[str]) -> str:
-    """Set the subscription's filter to ``scopes``: ``APPLIED``, ``GONE`` or ``STALE`` (logged, never raised)."""
+    """Set the subscription's filter to ``scopes``: ``FILTER_APPLIED``, ``FILTER_GONE`` or ``FILTER_STALE`` (logged, never raised)."""
     try:
         _sns().set_subscription_attributes(SubscriptionArn=arn, AttributeName='FilterPolicy',
                                            AttributeValue=mail.filter_policy(sub, scopes))
     except ClientError as exc:
         code = str(exc.response.get('Error', {}).get('Code') or '')
         if code == 'NotFound':
-            return GONE
+            return FILTER_GONE
         logger.warning('Brief email: the filter could not be set now', extra={'error_code': code})
-        return STALE
+        return FILTER_STALE
     except BotoCoreError as exc:
         logger.warning('Brief email: the filter could not be set now', extra={'error_type': type(exc).__name__})
-        return STALE
-    return APPLIED
+        return FILTER_STALE
+    return FILTER_APPLIED
 
 
 def confirmation_status(arn: str) -> str | None:
@@ -178,7 +178,7 @@ def _adopted(table: Any, sub: str, row: Mapping[str, Any], workspace: WorkspaceS
     deployment = row if workspace is None else (
         table.get_item(Key=prefs.preferences_key(sub, workspace=None)).get('Item') or {})
     legacy = deployment if deployment.get('subscription_arn') else row
-    scopes = ({mail.DEPLOYMENT_SCOPE} if _mails(deployment) else set()) | (
+    scopes = ({mail.MAIL_DEPLOYMENT_SCOPE} if _mails(deployment) else set()) | (
         {mail.scope_name(workspace)} if _mails(row) else set())
     arn = legacy.get('subscription_arn')
     hashed = legacy.get('endpoint_hash')
@@ -215,9 +215,9 @@ def _pruned(current: mail.Mail, keep: str) -> mail.Mail:
     and ``deployment`` once the workspace it moved into mails on its own. ``keep``: the scope of this save."""
     moved_into = _moved_into()
     stale = {scope for scope in current.scopes
-             if scope not in (keep, mail.DEPLOYMENT_SCOPE) and not _is_active(scope)}
+             if scope not in (keep, mail.MAIL_DEPLOYMENT_SCOPE) and not _is_active(scope)}
     if moved_into is not None and moved_into in current.scopes - stale:
-        stale.add(mail.DEPLOYMENT_SCOPE)
+        stale.add(mail.MAIL_DEPLOYMENT_SCOPE)
     return current.left(stale)
 
 
@@ -226,8 +226,8 @@ def _subscribed(wanted: mail.Mail, sub: str, email: str) -> tuple[mail.Mail, boo
     hashed = endpoint_hash(email)
     if wanted.arn and wanted.endpoint_hash == hashed:
         applied = apply_filter(wanted.arn, sub, wanted.scopes)
-        if applied != GONE:
-            return replace(wanted, filter_stale=applied == STALE), False
+        if applied != FILTER_GONE:
+            return replace(wanted, filter_stale=applied == FILTER_STALE), False
     elif wanted.arn:
         unsubscribe(wanted.arn)  # the person's address changed: the old one is no longer theirs to mail
     return replace(wanted, arn=_subscribe(sub, email, wanted.scopes), endpoint_hash=hashed, filter_stale=False), True
@@ -240,8 +240,8 @@ def _released(wanted: mail.Mail, sub: str) -> mail.Mail:
         return replace(wanted, endpoint_hash=None, filter_stale=False)
     if wanted.scopes:
         applied = apply_filter(wanted.arn, sub, wanted.scopes)
-        if applied != GONE:
-            return replace(wanted, filter_stale=applied == STALE)
+        if applied != FILTER_GONE:
+            return replace(wanted, filter_stale=applied == FILTER_STALE)
     else:
         unsubscribe(wanted.arn)
     return replace(wanted, arn=None, endpoint_hash=None, filter_stale=False)
@@ -292,7 +292,7 @@ class _Leave:
     def apply(self, before: mail.Mail) -> mail.Mail:
         scope = mail.scope_name(self.workspace)
         # Default's own email off also lets go of ``deployment``, which carried default's copy of the deployment's.
-        leaving = {scope, mail.DEPLOYMENT_SCOPE} if (
+        leaving = {scope, mail.MAIL_DEPLOYMENT_SCOPE} if (
             self.workspace is not None and self.workspace.ws == _moved_into()) else {scope}
         return _released(_pruned(before.left(leaving), scope), self.sub)
 
@@ -349,7 +349,7 @@ class _Refilter:
     def apply(self, before: mail.Mail) -> mail.Mail:
         if not (before.arn and before.filter_stale):
             return before
-        return replace(before, filter_stale=apply_filter(before.arn, self.sub, before.scopes) == STALE)
+        return replace(before, filter_stale=apply_filter(before.arn, self.sub, before.scopes) == FILTER_STALE)
 
 
 def get_preferences(table: Any, sub: str, *, workspace: WorkspaceScope | None) -> dict[str, Any]:

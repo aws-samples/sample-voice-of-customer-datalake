@@ -30,7 +30,7 @@ from botocore.exceptions import ClientError
 
 from shared.aws import is_conditional_check_failure
 from shared.company_context import user_context_pk
-from shared.dynamo_values import as_count
+from shared.dynamo_values import as_count, string_list, text_or_none
 from shared.ws_repo import WorkspaceScope
 
 if TYPE_CHECKING:
@@ -40,14 +40,14 @@ MAIL_SK: Final = 'briefing_email'
 #: The message attribute (and the filter policy's key) naming the scope a brief belongs to.
 SCOPE_ATTRIBUTE: Final = 'scope'
 #: The deployment's brief's scope (a workspace's is its id, ``ws_…``, never this word).
-DEPLOYMENT_SCOPE: Final = 'deployment'
+MAIL_DEPLOYMENT_SCOPE: Final = 'deployment'
 #: How many times a save that lost a race reads the row again before it gives up.
 MAX_ATTEMPTS: Final = 3
 
 
 def scope_name(workspace: WorkspaceScope | None) -> str:
     """The scope of the brief of ``workspace`` (``deployment`` for None)."""
-    return DEPLOYMENT_SCOPE if workspace is None else workspace.ws
+    return MAIL_DEPLOYMENT_SCOPE if workspace is None else workspace.ws
 
 
 def mail_key(sub: str) -> dict[str, str]:
@@ -71,7 +71,7 @@ def message_scopes(workspace: WorkspaceScope | None, state: FreezeState | None) 
         return [own]
     unknown = state is None or state.moved is None
     moved_here = state is not None and state.moved is True and state.marked == workspace.ws
-    return [own, DEPLOYMENT_SCOPE] if unknown or moved_here else [own]
+    return [own, MAIL_DEPLOYMENT_SCOPE] if unknown or moved_here else [own]
 
 
 @dataclass(frozen=True)
@@ -93,22 +93,13 @@ class Mail:
         return replace(self, scopes=self.scopes - set(scopes))
 
 
-def _text(value: object) -> str | None:
-    return value if isinstance(value, str) and value else None
-
-
-def _scopes(value: object) -> frozenset[str]:
-    """The stored scopes (a list; anything else reads as none)."""
-    return frozenset(scope for scope in value if isinstance(scope, str)) if isinstance(value, list) else frozenset()
-
-
 def read(table: Any, sub: str) -> Mail | None:
     """The person's row, read strongly; None when there is none."""
     item = table.get_item(Key=mail_key(sub), ConsistentRead=True).get('Item')
     if not isinstance(item, Mapping):
         return None
-    return Mail(arn=_text(item.get('subscription_arn')), endpoint_hash=_text(item.get('endpoint_hash')),
-                scopes=_scopes(item.get('scopes')), filter_stale=item.get('filter_stale') is True,
+    return Mail(arn=text_or_none(item.get('subscription_arn')), endpoint_hash=text_or_none(item.get('endpoint_hash')),
+                scopes=frozenset(string_list(item.get('scopes'))), filter_stale=item.get('filter_stale') is True,
                 version=as_count(item.get('version')))
 
 

@@ -159,7 +159,7 @@ def test_a_save_that_lost_a_race_reads_again_and_keeps_both_scopes(world: World)
 
 def test_a_filter_sns_refuses_now_is_kept_stale_and_applied_on_a_later_read(world: World) -> None:
     world.put(ON, A)
-    with patch.object(subscription, 'apply_filter', return_value=subscription.STALE):
+    with patch.object(subscription, 'apply_filter', return_value=subscription.FILTER_STALE):
         world.put(ON, B)
     assert (world.person().filter_stale, world.scopes()) == (True, [A.ws])
     subscription.get_preferences(world.table, 'sub-ana', workspace=B)

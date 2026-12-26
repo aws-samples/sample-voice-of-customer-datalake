@@ -105,7 +105,7 @@ class TestVersions:
         batch.mark()
 
         assert batch.flush('table') is True
-        assert [call.args for call in bump.call_args_list] == [('table',), ('table', SCOPE)]
+        assert [call.args for call in bump.call_args_list] == [('table', None), ('table', SCOPE)]
         assert batch.flush('table') is False  # nothing marked since
 
     def test_the_read_takes_the_workspaces_own_counters_and_watermark(self):
