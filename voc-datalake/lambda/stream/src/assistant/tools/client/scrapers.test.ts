@@ -10,7 +10,7 @@ import { selectToolset } from '../registry.js';
 import { fakeContext, fakeDeps, type FakeDeps } from '../test-fixtures.js';
 import { ServiceError } from '../../../lib/errors.js';
 import type { ClientToolDefinition } from '../../types.js';
-import { SCRAPER_LIMITS, publicUrlProblem } from './scraper-schemas.js';
+import { RADAR_BRAND_KEY_PATTERN, SCRAPER_LIMITS, SORT_ORDERS_BY_SOURCE, createAppConnectorArgsSchema, publicUrlProblem } from './scraper-schemas.js';
 
 const admin = fakeContext('scrapers', {}, { isAdmin: true });
 const user = fakeContext('scrapers');
@@ -131,6 +131,20 @@ describe('create_app_connector argument bounds', () => {
     ['iOS with max_reviews', { ...IOS, max_reviews: 2 }, false],
   ])('%s → %s', (_label, args, expected) => {
     expect(valid('create_app_connector', args)).toBe(expected);
+  });
+});
+
+describe('the sort orders and Radar brand keys the SPA cards read too', () => {
+  const app = { app_name: 'Acme', frequency_minutes: 0 };
+  it('a store takes only its own sort orders; a review page none', () => {
+    expect(SORT_ORDERS_BY_SOURCE).toStrictEqual({ app_reviews_ios: ['most_recent'], app_reviews_android: ['newest', 'rating'], web_reviews: [] });
+    expect(createAppConnectorArgsSchema.safeParse({ ...app, source: 'app_reviews_ios', app_id: '1', sort_by: 'newest' }).success).toBe(false);
+    expect(createAppConnectorArgsSchema.safeParse({ ...app, source: 'app_reviews_android', package_name: 'com.example.app', sort_by: 'rating' }).success).toBe(true);
+  });
+
+  it('a Radar brand key is an ASCII slug', () => {
+    expect(['acme-air', 'a_b', 'x1'].map((key) => RADAR_BRAND_KEY_PATTERN.test(key))).toStrictEqual([true, true, true]);
+    expect(['Acme', '-x', '', 'a'.repeat(65)].map((key) => RADAR_BRAND_KEY_PATTERN.test(key))).toStrictEqual([false, false, false, false]);
   });
 });
 

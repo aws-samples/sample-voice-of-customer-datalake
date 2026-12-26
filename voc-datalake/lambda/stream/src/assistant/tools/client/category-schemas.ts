@@ -60,7 +60,7 @@ export function repeatedSlugs(labels: readonly string[]): number[] {
  * How a proposal's refusals are worded: the tool tells the model what is wrong in words; the SPA's card names a
  * problem key it translates (`label`, `product`, `repeated`). `undefined` keeps zod's own message.
  */
-export interface CategoryProposalMessages {
+interface CategoryProposalMessages {
   /** A label the route does not take (too long a raw text, or a folded label that is not a category name). */
   readonly label?: string;
   /** A product too long (raw or folded). */
@@ -70,7 +70,7 @@ export interface CategoryProposalMessages {
 }
 
 /** One category of a valid proposal: its folded label, its product when it has one, its subcategories' labels. */
-export interface CategoryProposal {
+interface CategoryProposal {
   label: string;
   product?: string;
   subcategories: string[];
