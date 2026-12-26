@@ -121,7 +121,9 @@ The `voc-briefing` worker (VocProcessingStack, `lambda/briefing/`) builds one us
 
 1. **Reader.** The user is re-checked in Cognito: the account must exist, be enabled and match
    the sub. Their scope comes from their current groups and category/source access (the same
-   rules as `/feedback/access`). A demoted admin gets a restricted brief straight away.
+   rules as `/feedback/access`); for a workspace's brief also from their membership there, whose
+   admin role curates its memories and sees all its agents (`lambda/briefing/todos.py` `Reader`).
+   A demoted admin gets a restricted brief straight away.
 2. **Org layer, once per scope group per day.** A *scope group* is all the users whose category
    and source access is identical (`scope_hash`). The layer is stored at
    `BRIEFORG#{scope_hash}` / `{UTC day}` in the aggregates table and reused by every user of the
@@ -138,7 +140,8 @@ The `voc-briefing` worker (VocProcessingStack, `lambda/briefing/`) builds one us
      grounded with SHARED company knowledge (company context and company memories,
      `shared/grounding.py`).
 3. **Personal layer, one model call per build.** The "Things to do" cards are computed in code:
-   - agent runs waiting in `needs_human` (admins see all agents, other users only their own);
+   - agent runs waiting in `needs_human` (the scope's admins see all its agents: the deployment's
+     `admins` outside a workspace, the workspace's admins inside one; other users only their own);
    - memories waiting for review (the company queue for curators, the user's own memories for
      everyone);
    - the user's own MCP tokens expiring within 7 days.

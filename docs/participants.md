@@ -215,7 +215,7 @@ Table `voc-participants-<suffix>` (pk/sk, index `gsi1`, TTL `ttl`, the Core KMS 
 | `ASK#{id}` | `META` / `RCPT#{person}` | the ask (with `counts`) and each recipient's status |
 | `TOKEN#{sha256(token)}` | `RESPONSE` / `UNSUB` | what a token in an email may do |
 | `SETTINGS` | `engagement` | the settings above |
-| `SENDCOUNT#{day}` | `COUNT` | emails sent that UTC day (expires after 3 days) |
+| `SENDCOUNT#{day}` | `COUNT` / `SENDER#{sub}` | emails sent that UTC day, and those of one sender's asks (each expires after 3 days; `lambda/shared/participants_asks.py`) |
 | `AUDIT#delete` | `{iso time}#{uuid}` | one row per deleted list (`participant_list`, `{list_id}`) and per removed member (`participant_list_member`, `{list_id, person_id}`): ids and the actor's `{sub, kind}` only, no `ttl` ([project-workspace.md](project-workspace.md#deleting)) |
 | `AUDIT#delete` | `participant_ask#{ask_id}` | one row per deleted ask (`participant_ask`, `{ask_id, created_by, created_at, project_id?}`, the actor, its counts), put only if absent, so a retried delete keeps one |
 | `AUDIT#delete` | `participant#{sha256(person id)}` | one row per erased person (`participant`, `{person_id}`, the legal basis as `reason`), put only if absent, so a retried erasure keeps exactly one |

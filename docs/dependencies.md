@@ -20,9 +20,9 @@ and Dependabot updates both.
 
 Dependabot covers GitHub Actions, the six npm lockfiles (repo root, `voc-datalake/`, `voc-datalake/frontend/`,
 `voc-datalake/frontend/e2e/`, `voc-datalake/lambda/stream/`, `tools/kiro-acp-bridge/`) and the Python
-requirements files: `voc-datalake/requirements-dev.txt`, five of the six `voc-datalake/lambda/layers/*/requirements.txt`
-(`bedrock-sdk-deps`, `email-intake-deps`, `ingestion-deps`, `processing-deps`, `signing-deps`; not
-`engineering-ci-deps`) and the engineering images' code knowledge base pins
+requirements files: `voc-datalake/requirements-dev.txt`, the six `voc-datalake/lambda/layers/*/requirements.txt`
+(`bedrock-sdk-deps`, `email-intake-deps`, `engineering-ci-deps`, `ingestion-deps`, `processing-deps`, `signing-deps`)
+and the engineering images' code knowledge base pins
 (`voc-datalake/templates/orchestration/images/common/kb/requirements.txt`).
 
 - One pull request per directory carries every minor and patch update together.

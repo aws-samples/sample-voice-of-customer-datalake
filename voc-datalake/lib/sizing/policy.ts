@@ -130,8 +130,8 @@ export function memoryCeilingPct(stem: string): number {
 /**
  * 2026-10-20: DOUBLE the memory of every function over
  * the 60 % CPU ceiling in the 24 h window 2026-10-19T03:31Z → 2026-10-20T03:31Z, every invocation at the size it
- * was doubled from (docs/lambda-sizing.md "Doubled under the 60 % rule"); RAISED_FOR_CPU took
- * twice it. Not rungs of MEMORY_STEPS_MB: a doubling is a fixed ×2, not "one
+ * was doubled from (docs/lambda-sizing.md "The rule: 60 % for memory and CPU" and "When a function breaches");
+ * RAISED_FOR_CPU took twice it. Not rungs of MEMORY_STEPS_MB: a doubling is a fixed ×2, not "one
  * step". Above 1,769 MB a single-threaded handler gets no more CPU, so for the share above one vCPU the doubling
  * lowers the measured share rather than speeding the code: re-measure, and Power Tune or make the code cheaper
  * if one still breaches.
@@ -151,8 +151,8 @@ export const DOUBLED_2026_10_20: Readonly<Record<string, number>> = {
  * Since 5.27.00: no single-threaded Python function sits above one vCPU. Every Python
  * handler runs one core (the GIL; `shared/concurrency.py` threads only overlap network waits), so memory above
  * 1,769 MB bought no speed: the 2026-10-20 doubling only lowered the measured share. The CPU behind those
- * breaches was made cheaper instead (docs/lambda-sizing.md "Back to one vCPU"): clients built during INIT
- * (`shared/warm_init.py`), one-pass DynamoDB item decoding (`shared/dynamodb_fast_items.py`), projected metric
+ * breaches was made cheaper instead (docs/lambda-sizing.md "How the code keeps CPU low"; one vCPU as the cap:
+ * "The rule: 60 % for memory and CPU"): clients built during INIT (`shared/warm_init.py`), one-pass DynamoDB item decoding (`shared/dynamodb_fast_items.py`), projected metric
  * walks, counted log summaries. Stem → the size it had before (the doubled size, history); RAISED_FOR_CPU
  * holds MB_PER_VCPU (`cappedOn20261023`).
  * lib/lambda-memory.test.ts fails on any Python function above MB_PER_VCPU.
