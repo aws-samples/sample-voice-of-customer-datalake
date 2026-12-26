@@ -7,13 +7,13 @@ from __future__ import annotations
 
 import json
 from typing import Any, Final
-from unittest.mock import MagicMock
+from unittest.mock import MagicMock, patch
 
 import pytest
 
 from jobs.workspace_export import conversations, entities, handler
 from jobs.workspace_export.test.conftest import OTHER, WS, Budget, World, queue, seed
-from jobs.workspace_export.test.test_handler import _row, _unzip
+from jobs.workspace_export.test.test_handler import _jsonl, _row, _unzip
 from jobs.workspace_export.test.test_memory import _run
 from shared.conversations import (
     CONVERSATION_SK_PREFIX,
@@ -21,6 +21,7 @@ from shared.conversations import (
     conversation_partition,
     record_conversant,
 )
+from shared.delete_audit import AUDIT_PK, delete_target, record_delete
 from shared.ws_repo import WorkspaceScope, conversants_pk, ws_table
 
 #: Conversation owners who are not in the seeded members (a former member's conversations stay theirs too), so no
@@ -285,3 +286,19 @@ def test_the_owner_list_and_the_owners_partitions_are_the_workspaces_own():
     assert conversant_key(SCOPE, FERN) == {'pk': f'WS#{WS}#CONVERSANTS', 'sk': FERN}
     assert conversation_partition(FERN, SCOPE) == f'WS#{WS}#USER#{FERN}'
     assert not WorkspaceScope(OTHER).owns(conversation_partition(FERN, SCOPE))
+
+
+def test_a_deleted_conversations_record_copy_is_in_the_audit_the_export_carries(world):
+    """G18 (8.00.00): a workspace's conversation delete is recorded in voc-conversations' AUDIT#delete (naming the
+    workspace) and copied into the workspace's own AUDIT#WS#{ws}, which the export's ``audit`` entity carries; the
+    copy names the deleted conversation's id and the actor (ids only), never a message or a title."""
+    seed(world)
+    with patch('shared.delete_audit.get_workspaces_table', return_value=world.workspaces):
+        record_delete(world.conversations, kind='conversation',
+                      target=delete_target(SCOPE, conversation_id='conv_gone_1'),
+                      actor={'sub': 'sub-ada', 'kind': 'user'})
+    _run(world)
+    [copy] = [row for row in _jsonl(_unzip(world), 'audit') if row.get('record') == AUDIT_PK]
+    assert (copy['kind'], copy['target'], copy['actor']) == (
+        'conversation', {'conversation_id': 'conv_gone_1', 'workspace': WS}, {'sub': 'sub-ada', 'kind': 'user'})
+    assert SECRET_TEXT not in json.dumps(copy)

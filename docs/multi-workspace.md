@@ -176,8 +176,9 @@ checks `ws_repo.workspace_is_active` before it writes.
   `WS#{ws}#CONVERSANTS` / `{sub}` (`first_at`) lists every owner, put if absent first and never removed (`ws_repo.py`
   `conversants_pk`, `conversations.py` `record_conversant`, `record.ts` `conversantKey`; lockstep in
   `voc-datalake/schemas/conversation-keys-cases.json`). Older conversations show read-only as "Conversations from
-  before workspaces". Known gap: a deleted conversation's or product document's `AUDIT#delete` row sits in the
-  deployment's audit partition, outside the workspace's export.
+  before workspaces". A deleted conversation's or product document's `AUDIT#delete` row (in the deployment's
+  partition, naming the workspace) is copied into the workspace's own `AUDIT#WS#{ws}` since 8.00.00
+  (`lambda/shared/delete_audit.py` `workspace_twin`), which its export carries and its hard delete keeps.
 - **Memory** (`lambda/shared/memory_store.py`): `WS#{ws}#MEM#company`, `WS#{ws}#MEM#user#{sub}`,
   `WS#{ws}#MEMSTATUS#…` in `gsi1pk`, `WS#{ws}#MEMEVT#…`, `WS#{ws}#MEMCURSOR`, `WS#{ws}#MEMIMPORT`. The `/memory` routes
   resolve the workspace (`lambda/api/memory_handler.py`): its admins curate, a viewer reads only, imports go under

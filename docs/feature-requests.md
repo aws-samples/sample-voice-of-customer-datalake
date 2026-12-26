@@ -125,7 +125,8 @@ or support.
 
 Every delete is recorded in the feature-requests table, one row per artifact: `pk AUDIT#delete` /
 `sk <iso time>#<uuid>` with `kind`, `target` (ids only, plus `workspace` for a workspace's delete; the row stays in
-the deployment's partition), `actor` (`{sub, kind}`, never an email; a board-pool user is never `admin`),
+the deployment's partition, and since 8.00.00 a copy goes to the workspace's own audit, `AUDIT#WS#{ws}` in
+voc-workspaces, which its export carries and its hard delete keeps), `actor` (`{sub, kind}`, never an email; a board-pool user is never `admin`),
 `deleted_at` and no `ttl` (`lambda/shared/delete_audit.py`, [project-workspace.md](project-workspace.md#deleting)).
 The kinds: `feature_request` (`{request_id, board_id}`, its +1s and kept enrichments go with it;
 `reason: board deleted` when its board was deleted with its requests), `feature_request_support`

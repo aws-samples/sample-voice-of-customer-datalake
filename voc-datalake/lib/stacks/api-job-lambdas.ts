@@ -14,9 +14,9 @@ import {
   VERIFICATION_FIXTURE_PROVIDER_ASSET_EXCLUDES,
   WORKER_TREE_ASSET_EXCLUDES,
 } from '../utils/lambda-asset-excludes';
-import { grantReadAndWrites, type TableWrite } from '../utils/table-write-grants';
+import { grantKeyScopedWrites, grantReadAndWrites, type TableWrite } from '../utils/table-write-grants';
 import { grantWorkspaceObjects } from '../utils/workspace-object-deletes';
-import { grantPinFormLookup } from '../utils/workspace-resolution-grants';
+import { WORKSPACE_AUDIT_PARTITION, grantPinFormLookup } from '../utils/workspace-resolution-grants';
 import { wireFeatureRequestEvidence } from '../utils/feature-request-evidence-grant';
 
 /** Every job updates its own job row (shared/jobs.py: put + update); none deletes one. */
@@ -182,6 +182,9 @@ export function createJobLambdas(ctx: ApiStackContext, projects: ProjectsLambda)
   // (lib/utils/workspace-object-deletes.ts); the deployment's avatars/* and one workspace id's ws/{id}/avatars/*
   // (3h-S6: a job in a workspace writes its personas' avatars there).
   grantWorkspaceObjects(rawDataBucket, personaGeneratorRole, ['avatars/*', WORKSPACE_AVATAR_OBJECTS]);
+  // (8.00.00, G18) In a workspace, the replaced personas' delete records are also copied into that workspace's own
+  // audit, AUDIT#WS#{ws} in voc-workspaces (lambda/shared/delete_audit.py workspace_twin): a new row's put there only.
+  grantKeyScopedWrites(ctx.props.workspacesTable, personaGeneratorRole, ['PutItem'], [WORKSPACE_AUDIT_PARTITION]);
 
   const personaGeneratorLambda = createJobLambda('PersonaGeneratorJob', {
     baseName: 'voc-job-persona-generator',
@@ -192,6 +195,7 @@ export function createJobLambdas(ctx: ApiStackContext, projects: ProjectsLambda)
     environment: {
       ...projectTablesEnvironment,
       RAW_DATA_BUCKET: rawDataBucket.bucketName,
+      WORKSPACES_TABLE: ctx.props.workspacesTable.tableName,
     },
   });
   grantSharedMemoryRecall(personaGeneratorLambda, personaGeneratorRole, memoryRecall);
