@@ -1,7 +1,8 @@
 """The roles' and the runs' model choices as the Agents API shows, checks and saves them (7.58.00).
 
 A choice is ``runtime/harness/model_choice.py``'s (``auto``, ``opus``, ``sonnet``, ``haiku``; since 7.607.00 ``fable``,
-the native harness's alone, and ``sol``, ``terra``, ``luna``, Kiro's alone; or another model id). Each
+a native choice (Kiro's Fable is the judgement seats' setting's, engineering/judgement_fable.py), and ``sol``, ``terra``,
+``luna``, Kiro's alone; or another model id). Each
 role has at most one in this deployment (the Registry's, ``settings.py`` ``ROLE_MODELS_KEY``), over its card's
 ``model.id`` (the default: a card names no choice); a run may name one for every role (Run now's ``model``). Which harness a role runs on is the deployment's switch (``-c engineeringHarness``,
 ``runtime/harness_switch.py``), so a choice is checked for it:

@@ -251,7 +251,7 @@ function setModel(role, body) {
     return [400, { error: 'model is auto, opus, sonnet, haiku, fable, sol, terra, luna or a model id (a letter or digit, then letters, digits and ._:/-, at most 128)' }];
   }
   if (choice !== null && KIRO_ROLES.has(role) && (choice === 'fable' || /(?:^|[^a-z])fable(?:[^a-z]|$)/.test(choice.toLowerCase()))) {
-    return [400, { error: `${choice} runs only on the native harness: Kiro does not run it here. Choose it for a role on the native harness, or choose another model.` }];
+    return [400, { error: `${choice} names Fable, which a role on Kiro runs only through "Use Fable for the judgement seats" (a judgement seat, on the Fable model the Kiro key's listing names). Choose it for a role on the native harness, or choose another model.` }];
   }
   if (choice !== null && !KIRO_ROLES.has(role) && choice in KIRO_ONLY) {
     return [400, { error: `${choice} is a Kiro model (${KIRO_ONLY[choice]}): it runs only for a role on the Kiro harness (-c engineeringHarness, docs/deployment.md).` }];

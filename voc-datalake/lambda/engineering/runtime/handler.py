@@ -1149,7 +1149,8 @@ def _checked_choice(event: Mapping[str, Any]) -> str:
 def _refuse_native(choice: str, roles: Mapping[str, str], definition: str) -> None:
     """Refused (``RuntimeRefused``) when a role of the flow ``definition`` (every role without one it can read) would
     run on the native harness on a model this deployment does not grant and price, with ``choice`` for every role over
-    ``roles``' own; (7.607.00) or when a role on Kiro would run Fable (``model_choice.native_only``)."""
+    ``roles``' own; (7.607.00) or when a role on Kiro would run Fable by a person's choice
+    (``model_choice.native_only``; a judgement seat's listed Fable, 7.616.00, is Kiro's one Fable)."""
     launched = _flow_roles(definition)
     kiro = harness_switch.kiro_roles(os.environ.get(harness_switch.HARNESS_ENV))
     for role in sorted(launched & kiro):

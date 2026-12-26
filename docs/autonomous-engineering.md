@@ -1015,7 +1015,10 @@ the change that uses it.
 **Use Fable for the judgement seats** (Agents → Registry; `GET`/`PUT /agents/engineering/judgement-fable` `{on}`,
 `engineering/judgement_fable.py`): off by default. On, the six judgement seats (coordinator, hunter, plan, commit and
 pull request reviewers, final go) run Fable 5.2 natively where the deployment runs Fable, and on Kiro the Fable model
-the stored key's listing names; elsewhere a seat keeps its model and the answer says why. A role's own choice and a
+the stored key's listing names (the owner's decision of 2026-12-26: Kiro lists Fable, so a seat there runs it);
+elsewhere a seat keeps its model and the answer says why. A native seat calls Fable on Bedrock directly, under the
+account's data retention mode ([below](#fable-52-and-the-data-retention-761400)); a seat on Kiro calls it through Kiro,
+under Kiro's terms, outside that mode. A role's own choice and a
 run's choice still win. The deployment's row is `SETTINGS#engineering` / `JUDGEMENT_FABLE` in `voc-agents`, audited in
 `AUDIT#engineering`, read at a run's first start; inside a workspace (8.00.00) the workspace's own
 `WS#<ws>#SETTINGS#engineering` / `JUDGEMENT_FABLE`, set by its admins and read by its runs (off until set there).
@@ -1024,7 +1027,8 @@ run's choice still win. The deployment's row is `SETTINGS#engineering` / `JUDGEM
 
 A run may name one model for all its roles, and an administrator one per role
 (`lambda/engineering/runtime/harness/model_choice.py`, `kiro_pin.py`). The choices: Auto (Kiro's own, per task; on the
-native harness the role's default), Opus, Sonnet or Haiku 5.5 (on both harnesses), Fable 5.2 (native only), GPT 5.6
+native harness the role's default), Opus, Sonnet or Haiku 5.5 (on both harnesses), Fable 5.2 (on the native harness; on
+Kiro a judgement seat runs Fable through **Use Fable for the judgement seats**, above), GPT 5.6
 Sol, Terra and Luna (Kiro only, billed in Kiro credits), or Other model… (on Kiro the id as typed; natively a model the
 deployment grants and prices). An Other id is letters, digits and `._:/-`, at most 128 characters, never a URL.
 **Fable 5.2** is the agents' own model (`shared/model_config.py` `AGENT_ONLY_MODELS`): never on a Settings surface,
@@ -1057,6 +1061,11 @@ sets it, on by default (`-c engineeringFableRetention`). Under it AWS keeps Fabl
 up to 30 days and may review flagged traffic; nothing goes to the provider. It is account-wide in the region, and
 Bedrock then invokes only models that support the mode, for every application. A person's erasure here cannot reach
 AWS's copy of what the agents sent Fable.
+
+**Fable through Kiro.** The mode holds the native harness's Fable calls, which go to Bedrock in this account. A
+judgement seat on Kiro (the setting above) calls the Fable model the Kiro key lists through Kiro's service: that call
+runs under Kiro's terms, outside this account's Bedrock data retention mode, and its retention and review are Kiro's
+(as for every model a session on Kiro calls). An erasure here reaches neither copy.
 
 The Claude models, Fable 5.2, the image model and the embedder were checked in us-west-2 on 2026-12-18; the web
 search surface's GPT models were checked in us-west-2 on 2026-12-23; Nova Sonic (the voice personas) was checked in

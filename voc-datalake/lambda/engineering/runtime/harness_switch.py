@@ -159,7 +159,7 @@ def with_model(argv: Sequence[str], role: str, env: Mapping[str, str], choice: s
         return harness_for(argv, role, env, name), name
     if on_kiro:
         if choice and native_only(choice):
-            raise RuntimeRefused(not_on_kiro(choice))   # (7.607.00: Fable never on Kiro)
+            raise RuntimeRefused(not_on_kiro(choice))   # (7.607.00: a person's Fable is the native harness's)
         chosen = (kiro_model(choice, chosen=True) or '') if choice else ''
         return harness_for(argv, role, env, chosen), chosen or kiro_model(default) or default
     model = bedrock_model(choice, default)

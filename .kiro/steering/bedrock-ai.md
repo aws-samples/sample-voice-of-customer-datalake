@@ -78,7 +78,10 @@ Outside this allowlist:
   (`global.anthropic.claude-fable-5-2`), a Registry or run choice of the engineering agents only, never a Settings
   surface. It is granted only to the engineering runtime's agent roles (`grantClaudeModels(…, { agentModels })`),
   never under `-c inferenceScope=eu` (it has no `eu.` profile), and it needs the account's Bedrock data retention
-  (`lib/stacks/engineering-fable-retention.ts`).
+  (`lib/stacks/engineering-fable-retention.ts`). As a role's or a run's choice it runs on the native harness; a
+  judgement seat on Kiro runs the Fable model the Kiro key lists, through "Use Fable for the judgement seats"
+  (`lambda/engineering/judgement_fable.py`; the owner's decision of 2026-12-26). That call goes through Kiro, under
+  Kiro's terms, outside the account's Bedrock data retention mode; a native seat calls Bedrock directly.
 - **Web search GPT models** (`WEB_SEARCH_MODELS`, `lib/utils/web-search-models.ts`): only `web_reviews_search` may pick
   them. They run on the bedrock-mantle Responses API (`lambda/shared/mantle_responses.py`), always in us-east-1
   (`WEB_SEARCH_REGION`) whatever the app region, and never under the `eu.` mapping. A mantle 404 "does not exist" moves

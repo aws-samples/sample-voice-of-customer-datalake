@@ -3172,7 +3172,7 @@
       "opus": "Opus 5.5 (Kiro 및 네이티브)",
       "sonnet": "Sonnet 5.5 (Kiro 및 네이티브)",
       "haiku": "Haiku 5.5 (Kiro 및 네이티브)",
-      "fable": "Fable 5.2 (네이티브 전용)",
+      "fable": "Fable 5.2 (네이티브)",
       "sol": "GPT 5.6 Sol (Kiro 전용)",
       "terra": "GPT 5.6 Terra (Kiro 전용)",
       "luna": "GPT 5.6 Luna (Kiro 전용)",
@@ -3183,7 +3183,7 @@
       "named": "두 하네스 모두에서 {{model}}: Kiro에서는 {{kiro}}, 네이티브 하네스(Amazon Bedrock)에서는 {{bedrock}}.",
       "other": "입력한 모델 ID를 역할이 실행되는 하네스에서 그대로 사용합니다.",
       "otherNative": "이 배포가 사용하도록 설정하고 가격을 정한 다른 Bedrock 모델(목록에서 선택).",
-      "nativeOnly": "네이티브 하네스에서만 {{model}}({{bedrock}}, Amazon Bedrock): Kiro에서는 실행되지 않습니다. 계정의 Bedrock 30일 데이터 보존이 필요하며, 이 배포가 사용하도록 설정하고 가격을 정한 곳에서만 실행됩니다.",
+      "nativeOnly": "역할 또는 실행의 모델로서 {{model}}은 네이티브 하네스에서 실행됩니다({{bedrock}}, Amazon Bedrock). 계정의 Bedrock 30일 데이터 보존이 필요하며, 이 배포가 사용하도록 설정하고 가격을 정한 곳에서만 실행됩니다. Kiro에서는 판단 역할이 '판단 역할에 Fable 사용'을 통해 Kiro 키가 나열한 Fable 모델로 Fable을 실행합니다.",
       "kiroOnly": "Kiro에서만 {{model}}({{kiro}}): 네이티브 하네스는 Claude만 실행합니다. Kiro가 자체 요율의 크레딧으로 청구합니다."
     },
     "other": {

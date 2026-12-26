@@ -1,5 +1,6 @@
-"""(7.607.00) The agents' own model and the Kiro-only choices: ``fable`` (Fable 5.2) runs on the native harness only
-where the deployment grants it (the global inference scope, never eu) and prices it, and never on Kiro; ``sol``,
+"""(7.607.00) The agents' own model and the Kiro-only choices: ``fable`` (Fable 5.2) as a person's choice runs on the
+native harness where the deployment grants it (the global inference scope, never eu) and prices it, and is refused for a
+role on Kiro (Kiro's Fable is the judgement seats' setting's: test_judgement_fable.py); ``sol``,
 ``terra`` and ``luna`` (GPT 5.6 through kiro-cli) run only on Kiro, refused on the native harness in their own words,
 at the launch, the Registry's save and the run's start."""
 from __future__ import annotations
@@ -63,8 +64,9 @@ def test_the_fable_choice_swaps_the_native_sessions_model_once_the_retention_is_
 
 @pytest.mark.parametrize('choice', ['fable', FABLE, 'claude-fable-5.2', 'us.anthropic.claude-fable-5-2',
                                     'fable-5.2'])
-def test_fable_is_never_launched_on_kiro(choice):
-    with pytest.raises(RuntimeRefused, match=f'{choice} runs only on the native harness: Kiro does not run it here'):
+def test_a_persons_fable_is_never_launched_on_kiro(choice):
+    with pytest.raises(RuntimeRefused, match=f'{choice} names Fable, which a role on Kiro runs only through "Use Fable '
+                                             'for the judgement seats"'):
         harness_switch.with_model(ARGV, 'fixer', KIRO, choice)
 
 
@@ -87,7 +89,7 @@ def test_no_name_that_merely_contains_fable_is_taken_for_it():
 
 
 def test_the_registry_refuses_fable_for_a_role_on_kiro_and_a_gpt_choice_for_a_native_one():
-    with pytest.raises(model_choice.ModelChoiceError, match='fable runs only on the native harness'):
+    with pytest.raises(model_choice.ModelChoiceError, match='fable names Fable, which a role on Kiro runs only through'):
         model_choices.check('fable', ['fixer'], KIRO)
     with pytest.raises(model_choice.ModelChoiceError, match=r'sol is a Kiro model \(gpt-5\.6-sol\)'):
         model_choices.check('sol', ['fixer'], _env())
@@ -99,8 +101,8 @@ def test_a_run_whose_role_on_kiro_would_run_fable_is_refused_at_its_start(monkey
     for name, value in KIRO.items():
         monkeypatch.setenv(name, value)
     # (no flow read: every role launches, the first in order refused)
-    with pytest.raises(RuntimeRefused, match='the builder runs on Kiro: fable runs only on the native harness'):
+    with pytest.raises(RuntimeRefused, match='the builder runs on Kiro: fable names Fable'):
         handler._refuse_native('fable', {}, '')
-    with pytest.raises(RuntimeRefused, match='the fixer runs on Kiro: fable runs only on the native harness'):
+    with pytest.raises(RuntimeRefused, match='the fixer runs on Kiro: fable names Fable'):
         handler._refuse_native('', {'fixer': 'fable'}, '')
     handler._refuse_native('sol', {}, '')

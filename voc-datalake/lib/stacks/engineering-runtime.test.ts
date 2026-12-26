@@ -776,7 +776,7 @@ describe('with -c engineeringAgents=true', { timeout: SYNTH_TIMEOUT_MS }, () => 
       expect(JSON.stringify(agentModelPolicies(template)[0]?.Properties.Roles)).toMatch(/Fixer/);
     }, SYNTH_TIMEOUT_MS);
 
-    it('never attaches it to a role on Kiro, which never runs Fable (7.607.00)', () => {
+    it('never attaches it to a role on Kiro, which never calls Bedrock\'s Fable (Kiro\'s is Kiro\'s, 7.616.00)', () => {
       const { template } = runtimeStack({ engineeringAgents: 'true', engineeringModelPrices: FABLE_PRICE,
         engineeringHarness: 'kiro:fixer' });
       const roles = JSON.stringify(agentModelPolicies(template)[0]?.Properties.Roles);

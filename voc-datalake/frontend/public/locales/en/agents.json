@@ -3118,7 +3118,7 @@
       "opus": "Opus 5.5 (Kiro and native)",
       "sonnet": "Sonnet 5.5 (Kiro and native)",
       "haiku": "Haiku 5.5 (Kiro and native)",
-      "fable": "Fable 5.2 (native only)",
+      "fable": "Fable 5.2 (native)",
       "sol": "GPT 5.6 Sol (Kiro only)",
       "terra": "GPT 5.6 Terra (Kiro only)",
       "luna": "GPT 5.6 Luna (Kiro only)",
@@ -3129,7 +3129,7 @@
       "named": "{{model}} on both harnesses: {{kiro}} on Kiro, {{bedrock}} on the native harness (Amazon Bedrock).",
       "other": "A model ID you type, used as it is on the harness the role runs on.",
       "otherNative": "Another Bedrock model this deployment grants and prices, from its list.",
-      "nativeOnly": "{{model}} on the native harness only ({{bedrock}}, Amazon Bedrock): Kiro does not run it. It needs the account's 30-day data retention on Bedrock, and runs only where this deployment grants and prices it.",
+      "nativeOnly": "{{model}} as a role's or a run's model runs on the native harness ({{bedrock}}, Amazon Bedrock). It needs the account's 30-day data retention on Bedrock, and runs only where this deployment grants and prices it. On Kiro, the judgement seats run Fable through Use Fable for the judgement seats, on the Fable model the Kiro key lists.",
       "kiroOnly": "{{model}} on Kiro only ({{kiro}}): the native harness runs Claude alone. Kiro bills it in credits at its own rate."
     },
     "other": {
