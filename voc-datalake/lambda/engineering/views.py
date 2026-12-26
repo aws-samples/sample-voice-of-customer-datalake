@@ -26,13 +26,11 @@ from typing import Any, Final
 
 from boto3.dynamodb.types import TypeDeserializer
 
-from engineering.board.store import BoardStore
-from engineering.bus.publish import new_event_id
 from engineering.connectors.identity import current_ws
 from engineering.conversation.store import ConversationStore
 from engineering.flow.record import FLOW_SK, copied_definition
-from engineering.reports.store import ReportStore
 from engineering.rows import TAIL_WINDOW, get_row, next_after, run_pk, run_rows, string_attr, window_page, window_start
+from engineering.run_stores import RunStores
 from engineering.workspace.layout import REPORT_LEVELS, report_key
 from engineering.workspace.store import WorkspaceStore
 from shared.workflow_engineering import step_assertions
@@ -143,13 +141,11 @@ class Report:
     markdown: str
 
 
-class EngineeringViews:
+class EngineeringViews(RunStores):
     def __init__(self, client: Any, table: str, workspace: WorkspaceStore) -> None:
-        """``client`` is a low-level DynamoDB client; the three stores share it."""
-        self.client, self.table = client, table
-        self.board_store = BoardStore(client, table, new_id=new_event_id)
+        """``client`` is a low-level DynamoDB client; the board, report and conversation stores share it."""
+        super().__init__(client, table, workspace)
         self.conversation_store = ConversationStore(client, table)
-        self.report_store = ReportStore(client, table, workspace)
 
     def run_exists(self, run_id: str) -> bool:
         return self.board_store.run_exists(current_ws(), run_id)

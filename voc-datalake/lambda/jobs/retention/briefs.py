@@ -40,6 +40,7 @@ from botocore.exceptions import ClientError
 from shared import briefing_store as store
 from shared.aws import is_conditional_check_failure
 from shared.brief_cards import TRENDING_KIND
+from shared.dynamo_values import mapping_list, mapping_or_empty
 from shared.ingest_tables import table_view
 from shared.logging import logger
 from shared.project_walk import checked_key, query_page
@@ -110,9 +111,7 @@ def _cited(card: Mapping[str, Any]) -> list[str]:
 
 
 def _quotes(card: Mapping[str, Any]) -> list[Mapping[str, Any]]:
-    facts = card.get('facts')
-    quotes = facts.get('quotes') if isinstance(facts, Mapping) else None
-    return [q for q in quotes if isinstance(q, Mapping)] if isinstance(quotes, list) else []
+    return mapping_list(mapping_or_empty(card.get('facts')).get('quotes'))
 
 
 def cited_ids(rows: Iterable[Mapping[str, Any]]) -> list[str]:
@@ -121,8 +120,7 @@ def cited_ids(rows: Iterable[Mapping[str, Any]]) -> list[str]:
 
 
 def _cards(row: Mapping[str, Any]) -> list[Mapping[str, Any]]:
-    cards = row.get('cards')
-    return [card for card in cards if isinstance(card, Mapping)] if isinstance(cards, list) else []
+    return mapping_list(row.get('cards'))
 
 
 def code_title(card: Mapping[str, Any]) -> str:

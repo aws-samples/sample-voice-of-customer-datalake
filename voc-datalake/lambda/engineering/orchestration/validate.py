@@ -93,6 +93,7 @@ from engineering.runtime.harness.library_tools import MAX_CHARS
 from engineering.runtime.harness.skills import SkillError
 from engineering.runtime.harness.tool_server import SERVER_NAME
 from engineering.runtime.harness.tools import role_specs
+from shared.dynamo_values import mapping_list, mapping_or_empty
 from shared.model_config import ALLOWED_MODEL_IDS
 from shared.workflow_schema import validate_definition
 
@@ -436,9 +437,7 @@ def _strings(value: object) -> list[str]:
 
 
 def _rules(config: Mapping[str, Any]) -> list[Mapping[str, Any]]:
-    permissions = config.get('permissions')
-    rules = permissions.get('rules') if isinstance(permissions, Mapping) else None
-    return [rule for rule in rules if isinstance(rule, Mapping)] if isinstance(rules, list) else []
+    return mapping_list(mapping_or_empty(config.get('permissions')).get('rules'))
 
 
 def _tool_server(config: Mapping[str, Any]) -> list[str]:
