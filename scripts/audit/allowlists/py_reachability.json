@@ -10,11 +10,11 @@
     },
     {
       "key": "lambda/shared/project_keys.py::REVIEW_REGISTRIES_MARKER_KEY",
-      "reason": "The review registries marker's key, one copy (7.100.00, 3h-S0): read by the switch's reader (lambda/shared/project_scope.py, allowlisted until the switch's later slices import it) and by the operator's backfill and switch check (voc-datalake/scripts/projects/), outside every Lambda bundle; the worker's own marker Query names the partition and sort key apart. Removed with project_scope.py's entry."
+      "reason": "The review registries marker's key, one copy (7.100.00, 3h-S0): read by the switch row's reader (lambda/shared/project_scope.py, which no Lambda imports: its entry below) and by the operator's backfill and switch check (voc-datalake/scripts/projects/), outside every Lambda bundle; the worker's own marker Query names the partition and sort key apart. Removed with project_scope.py's entry."
     },
     {
       "key": "lambda/shared/project_scope.py",
-      "reason": "The switch row and its one reader, fail-closed (7.100.00, projects 3h-S0): today the operator's switch check (voc-datalake/scripts/projects/switch_projects.py, outside every Lambda bundle) writes the row through it; its Lambda callers, the switch's later slices (docs/multi-workspace.md, the project plan's 3h), read projects_switched before a project works in a workspace and remove this entry. lambda/shared/test/test_project_scope.py and test_switch_projects_script.py drive it."
+      "reason": "The switch row and its one reader, fail-closed (7.100.00, projects 3h-S0): the operator's switch check (voc-datalake/scripts/projects/switch_projects.py) and the review registries backfill, outside every Lambda bundle, use the row and its helpers. No Lambda reads projects_switched: the projects' switch a deployment runs on is -c workspacesNative (PROJECTS_RESOLVE, lambda/shared/project_request_scope.py). Whether to retire the reader (or have migrate_switch.py check it) is G277's integrator request. lambda/shared/test/test_project_scope.py and test_switch_projects_script.py drive it."
     },
     {
       "key": "lambda/shared/project_keys.py::COMMENT_PARTITION_PREFIX",
@@ -802,11 +802,11 @@
     },
     {
       "key": "lambda/shared/deployment_freeze_routes.py::MOVED_HONOURING_THE_HEADER",
-      "reason": "The route split's placement table (slice A, 7.566.00): the declaration test_route_split_inventory.py holds every governed route to, against migration_families FORMS. No production code reads it until slices C to E, which take their routes from it; it leaves this list then."
+      "reason": "The route split's placement table (slice A, 7.566.00): the declaration test_route_split_inventory.py holds every governed route to, against migration_families FORMS. No production code reads it: slices C to E are built, and the middleware decides by SHARED_AFTER_THE_MOVE and MOVED_EVEN_WITH_A_HEADER, every other route moved (the fail-safe default)."
     },
     {
       "key": "lambda/shared/deployment_freeze_routes.py::OUTSIDE_THE_ROWS",
-      "reason": "The route split's placement table (slice A, 7.566.00): the declaration test_route_split_inventory.py holds every governed route to, against migration_families FORMS. No production code reads it until slices C to E, which take their routes from it; it leaves this list then."
+      "reason": "The route split's placement table (slice A, 7.566.00): the declaration test_route_split_inventory.py holds every governed route to, against migration_families FORMS. No production code reads it: slices C to E are built, and the middleware decides by SHARED_AFTER_THE_MOVE and MOVED_EVEN_WITH_A_HEADER, every other route moved (the fail-safe default)."
     },
     {
       "key": "lambda/shared/workspace_members.py::MIGRATION_REMOVED",
