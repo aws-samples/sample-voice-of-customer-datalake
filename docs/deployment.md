@@ -2477,7 +2477,9 @@ users get. That includes the answers the chat asks of personas (`consult_persona
 group), which take the chat's model. Everything else keeps Haiku 5.5: the assistant's plan steps
 (`voc-plan-step`) and every API route the chat's tools call (they forward the caller's groups). Sonnet 5.5
 costs 20 times Haiku 5.5 per input, output and cache-write token, and 10 times per cache read
-(`lambda/stream/src/evals/prices.ts`), so the chat turns of a live run cost about 10 to 20 times what they did.
+(`lambda/stream/src/evals/prices.ts`), so the chat turns of a live run cost about 10 to 20 times what they did. (A
+Haiku 5.5 call whose prompt, its input plus cache reads and writes, exceeds 100,000 tokens is billed at Haiku's
+long-context figures, five times its standard ones; the eval harness prices each call so since 8.00.00.)
 
 The profile is read only from verified data: the Cognito authorizer's `cognito:groups`, the claims the
 assistant stream forwards, the approver's groups the plan conductor re-reads in Cognito, and a

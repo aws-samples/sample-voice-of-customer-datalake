@@ -5,12 +5,15 @@
  * (meter.ts `addCall`), which the session's cost cap and the month's voice row both read: the month's row adds the
  * meter's cost since its last write (voice-session.ts `writeMeter`), so the citations count in both caps.
  *
- * - Priced at the text models' list prices (bedrock/token-prices.ts, `lambda/shared/model_prices.py`'s figures). A
- *   model the list has no figure for (another allowlisted model, the deployment's own), or one sent under another
- *   inference scope than the listed profile (an `eu.` id: its figure was not read), is priced at the dearest listed
- *   figure, part by part, as the meter prices a Region it lacks: an estimate errs high, never low.
+ * - Priced at the text models' list prices (bedrock/token-prices.ts, `lambda/shared/model_prices.py`'s figures), each
+ *   call by its own tier (`priceForCall`): a Haiku 5.5 call whose prompt (input, cache read and cache write tokens)
+ *   exceeds 100,000 tokens at its long-context figures, every part. A model the list has no figure for (the
+ *   deployment's own), or one sent under another inference scope than the listed profile (an `eu.` id: its figure was
+ *   not read), is priced at the dearest listed figure, part by part, long-context figures included, as the meter
+ *   prices a Region it lacks: an estimate errs high, never low.
  * - Before the call, its worst case is reserved: every byte of its prompt a token (a token is at least one byte) and
- *   its whole output allowance (answer-text.ts `answerTokenCap`). A call whose worst case would take the session's
+ *   its whole output allowance (answer-text.ts `answerTokenCap`). That worst case is priced by the same rule, so a
+ *   call whose prompt could exceed its model's threshold (its bytes do) is reserved at the long-context figures. A call whose worst case would take the session's
  *   cost or the month's past its cap is not made: the turn keeps no citations and says so (transcript.ts
  *   `skipCitations`). Calls still out hold their reservations, so several at once cannot pass a cap together.
  * - After the call its real tokens are counted; a call that failed or timed out (its tokens unknown) counts its worst
@@ -18,13 +21,14 @@
  */
 import { answerTokenCap, type CallTokens } from '../bedrock/answer-text.js';
 import { invocationModelId } from '../bedrock/model-override.js';
-import { dearestPrice, MODEL_PRICES, type TokenPrice } from '../bedrock/token-prices.js';
+import { dearestPrice, priceForCall, type TokenPrice } from '../bedrock/token-prices.js';
 import type { Meter } from './meter.js';
 
-/** `modelId`'s list price as the call is sent, or the dearest listed figure (the module docstring). */
-export function citationPrice(modelId: string): TokenPrice {
-  const listed = MODEL_PRICES[modelId];
-  return listed !== undefined && invocationModelId(modelId) === modelId ? listed : dearestPrice();
+/** `modelId`'s list price for one call of `tokens` as it is sent (its tier's: `priceForCall`), or the dearest listed
+ *  figure (the module docstring). */
+export function citationPrice(modelId: string, tokens: CallTokens): TokenPrice {
+  const listed = invocationModelId(modelId) === modelId ? priceForCall(modelId, tokens) : undefined;
+  return listed ?? dearestPrice();
 }
 
 /** `tokens` at `price`, in micro-dollars, rounded up (a price in USD per million tokens is micro-dollars per token). */
@@ -32,6 +36,12 @@ export function microUsdOf(price: TokenPrice, tokens: CallTokens): number {
   const microUsd = tokens.inputTokens * price.inputPerMillion + tokens.outputTokens * price.outputPerMillion
     + tokens.cacheReadTokens * price.cacheReadPerMillion + tokens.cacheWriteTokens * price.cacheWritePerMillion;
   return Math.ceil(microUsd);
+}
+
+/** What one call of `tokens` to `modelId` costs, in micro-dollars rounded up: its worst case before it is made, its
+ *  real tokens after (each priced by its own tier). */
+export function callMicroUsd(modelId: string, tokens: CallTokens): number {
+  return microUsdOf(citationPrice(modelId, tokens), tokens);
 }
 
 /** The most a call of `system` and `user` to `modelId` with `maxTokens` of answer can spend. */

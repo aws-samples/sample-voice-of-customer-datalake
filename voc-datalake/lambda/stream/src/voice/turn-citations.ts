@@ -13,7 +13,7 @@
 import { oneLine } from '../assistant/runtime/page-context.js';
 import type { EvidenceItem } from '../assistant/tools/server/evidence-pack.js';
 import { textAnswer, type TextAnswer } from '../bedrock/answer-text.js';
-import { citationPrice, microUsdOf, worstCaseTokens, type CitationBudget } from './citation-cost.js';
+import { callMicroUsd, worstCaseTokens, type CitationBudget } from './citation-cost.js';
 import { logEvent } from './log.js';
 
 /** The ids one turn is given at most. */
@@ -123,11 +123,10 @@ function oneCharge(budget: CitationBudget | undefined, worstMicroUsd: number): (
 export function turnCiter(model: CitationModel, modelId: string, evidence: readonly EvidenceItem[],
   { deadline = defaultDeadline, sessionId = '', budget }: CiterOptions = {}): TurnCiter {
   const packIds = new Set(evidence.map((item) => item.feedback_id));
-  const price = citationPrice(modelId);
   return async (text) => {
     if (text.trim() === '' || evidence.length === 0) return [];
     const request = citationRequest(text, evidence);
-    const worst = microUsdOf(price, worstCaseTokens(modelId, CITE_SYSTEM, request, MAX_CITE_TOKENS));
+    const worst = callMicroUsd(modelId, worstCaseTokens(modelId, CITE_SYSTEM, request, MAX_CITE_TOKENS));
     if (budget !== undefined && !budget.reserve(worst)) {
       logEvent('citation_skipped', { session_id: sessionId, reason: CITATIONS_SKIPPED.skipped });
       return CITATIONS_SKIPPED;
@@ -146,7 +145,7 @@ export function turnCiter(model: CitationModel, modelId: string, evidence: reado
       }, { once: true });
     });
     const asked = model.ask(modelId, CITE_SYSTEM, request, signal).then((answer) => {
-      charge(microUsdOf(price, answer.tokens));
+      charge(callMicroUsd(modelId, answer.tokens));
       call.over = true;
       return idsOf(answer.text, packIds);
     }, (error: unknown) => {

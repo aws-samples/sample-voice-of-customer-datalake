@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { EvidenceItem } from '../assistant/tools/server/evidence-pack.js';
 import type { TextAnswer } from '../bedrock/answer-text.js';
-import { CitationBudget, citationPrice, microUsdOf, worstCaseTokens } from './citation-cost.js';
+import { CitationBudget, callMicroUsd, worstCaseTokens } from './citation-cost.js';
 import { Meter, pricesFor } from './meter.js';
 import {
   CITATIONS_SKIPPED, CITE_SYSTEM, citationRequest, defaultDeadline, idsOf, MAX_CITE_TOKENS, MAX_TURN_CITED, turnCiter,
@@ -132,7 +132,7 @@ function budgeted(session: number, month: number, monthBefore = 0): { meter: Met
 }
 
 /** The worst case of one citation call about `TURN` and the pack, in micro-dollars. */
-const worst = (): number => microUsdOf(citationPrice(SONNET),
+const worst = (): number => callMicroUsd(SONNET,
   worstCaseTokens(SONNET, CITE_SYSTEM, citationRequest(TURN, PACK), MAX_CITE_TOKENS));
 
 describe('turnCiter\'s cost (8.00.00: the citation calls count in the voice cost caps)', () => {
