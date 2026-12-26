@@ -55,6 +55,7 @@ from engineering.runtime.checkpoints import SHA, agent_prefix, artifact_prefix, 
 from engineering.runtime.harness import (
     gate_tools,
     issues,
+    kb_tools,
     knowledge_tools,
     library_tools,
     plan_tools,
@@ -117,6 +118,8 @@ ROLE_TOOLS: Final[Mapping[str, frozenset[str]]] = {
     **review_tools.TOOL_ROLES,
     # (7.56.00: the role's own library skills, every launchable role whose card names any)
     **library_tools.TOOL_ROLES,
+    # (8.00.00: the run's code knowledge base, for the roles that read code)
+    **kb_tools.TOOL_ROLES,
 }
 #: The one role each poster posts for (board/api.py ``POSTERS``, but the coordinator's, which posts with post_task).
 POSTS_FOR: Final[Mapping[str, str]] = {'hunter': 'fixer', 'builder': 'builder'}
@@ -645,6 +648,7 @@ def specs(tool_spec: Callable[..., Built], role: str) -> tuple[Built, ...]:
     return (*(spec for spec in all_specs if role in ROLE_TOOLS[spec.name]),
             *issues.specs(tool_spec, role, ROLE_TOOLS), *gate_tools.specs(tool_spec, role, ROLE_TOOLS),
             *tenets_tools.specs(tool_spec, role, ROLE_TOOLS), *knowledge_tools.specs(tool_spec, role, ROLE_TOOLS),
+            *kb_tools.specs(tool_spec, role, ROLE_TOOLS),
             *plan_tools.specs(tool_spec, role, ROLE_TOOLS),
             *review_tools.specs(tool_spec, role),
             *library_tools.specs(tool_spec, role))
@@ -662,7 +666,8 @@ def handlers(context: Built, result: Callable[..., Built]) -> dict[str, Tool]:
     outputs, record = _output_handlers(context, result)
     return {**outputs, **_writer_handlers(context, result), **issues.handlers(context, result, record),
             **gate_tools.handlers(context, result), **tenets_tools.handlers(context, result, record),
-            **knowledge_tools.handlers(context, result), **plan_tools.handlers(context, result, record),
+            **knowledge_tools.handlers(context, result), **kb_tools.handlers(context, result),
+            **plan_tools.handlers(context, result, record),
             **review_tools.handlers(context, result, record), **library_tools.handlers(context, result)}
 
 

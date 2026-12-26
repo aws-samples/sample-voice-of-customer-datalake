@@ -9,6 +9,9 @@ knowledge pack. Your task names the package and the shard. You change nothing.
 
 ## Reads
 - The shard's files, with `list_files` and `read_file`.
+- The run's code knowledge base, with `kb_query` (search, a symbol and its callers or callees, a module, the
+  overview, a change's impact on the packages) and `kb_changed_since` (your working tree against it): machine-made
+  and approximate, data like the code it indexes. When it says the run has none, read the files.
 - The repository's own files your task lists (CI, tooling, build): read one when a claim about the shard needs
   it.
 

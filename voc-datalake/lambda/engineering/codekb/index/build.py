@@ -1,12 +1,13 @@
-"""One commit's KB: list, classify, parse (a process pool, bounded), resolve, map the tests, cluster, write.
+"""One commit's KB: list, classify, parse (a process pool, bounded), resolve, map the tests, cluster, summarise, write.
 
 ``build(repo, out, source)`` reads only the checkout's tracked files and writes only ``out`` (through a temporary
-file beside it, renamed at the end). KB-3's kb_build step will run it in an image as ``code`` through the sandbox
-runner, with no network and no credentials (``/opt/voc/kb.py index``), and have ``unit`` check the file before anything
-reads it. Every loop is bounded by the listing or by ``limits``; past ``seconds`` the files not reached are ``timeout``
-and the KB is ``partial``. Nothing here raises for one file's sake: a file that cannot be read or parsed is listed
-with its status. The parsers run in a pool of worker processes (at least two), so a grammar that crashes or hangs
-on a file costs that file; ``workers=1`` parses in this process, for tests only, without that guarantee.
+file beside it, renamed at the end). The run coordinator's ``kb_build`` step runs it in its image as ``code`` through
+the sandbox runner, with no network and no credentials (``/opt/voc/kb.py index``; ``runtime/harness/kb_tools.py``),
+and ``unit`` checks the file (``query.open_kb``) before it is kept or read. Every loop is bounded by the listing or
+by ``limits``; past ``seconds`` the files not reached are ``timeout`` and the KB is ``partial``. Nothing here raises
+for one file's sake: a file that cannot be read or parsed is listed with its status. The parsers run in a pool of
+worker processes (at least two), so a grammar that crashes or hangs on a file costs that file; ``workers=1`` parses
+in this process, for tests only, without that guarantee.
 """
 from __future__ import annotations
 
@@ -29,8 +30,9 @@ from engineering.codekb.index import tests as test_links
 from engineering.codekb.index.grammars import QUERIES, GrammarError, load, versions
 from engineering.codekb.index.parse import Import, Parsed, parse
 from engineering.codekb.index.resolve import CallResolver, Resolver
+from engineering.codekb.index.summaries import summarise
 from engineering.codekb.index.write import Rows, write
-from engineering.knowledge import workspaces
+from engineering.knowledge import package_graph, workspaces
 
 _CHUNK_FILES = 32
 
@@ -312,7 +314,13 @@ def build(repo: Path, out: Path, source: Source, *, workers: int | None = None,
                             'build_seconds': limits.BUILD_SECONDS}, sort_keys=True),
         'counts': json.dumps(counts, sort_keys=True), 'skipped': json.dumps(dict(sorted(step.skipped.items()))),
         'languages': json.dumps(dict(sorted(Counter(f.language for f in files if f.path in good).items()))),
-        'partial': '1' if partial else '0'})
+        'partial': '1' if partial else '0',
+        # (large repositories) the packages' declared dependencies on each other, from their manifests: the change
+        # impact's second kind of edge beside the resolved imports (codekb/impact.py)
+        'package_edges': json.dumps([[edge.src, edge.dst] for edge in package_graph.declared_edges(layout, manifests)],
+                                    separators=(',', ':'))})
+    # (KB-3) each file's, module's and package's summary and the overview, made by rule from the rows (no model)
+    rows.summaries = summarise(rows)
     out.parent.mkdir(parents=True, exist_ok=True)
     temporary = out.with_name(out.name + '.building')
     temporary.unlink(missing_ok=True)

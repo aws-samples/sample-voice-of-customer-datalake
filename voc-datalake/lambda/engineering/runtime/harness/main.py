@@ -80,6 +80,7 @@ from engineering.runtime.harness.converse_loop import ConverseAdapter, ModelTime
 from engineering.runtime.harness.effort import EFFORT_LEVELS
 from engineering.runtime.harness.gate_tools import configured_gates_dir, reads_state, take_reads
 from engineering.runtime.harness.interface import DONE_EXIT_CODE, PAUSED_EXIT_CODE, Adapter, AgentSession
+from engineering.runtime.harness.kb_tools import build_at_opening
 from engineering.runtime.harness.kiro import KEY_ENV, KIRO_BINARY, KiroAcp, ssm_key
 from engineering.runtime.harness.kiro_listing import list_models
 from engineering.runtime.harness.model_wait import WAITING_ON_THE_MODEL, ModelWait
@@ -156,6 +157,28 @@ class S3Store:
 
     def get(self, key: str, limit: int) -> bytes:
         return bytes(self._s3.get_object(Bucket=self._bucket, Key=key)['Body'].read(limit + 1))
+
+    def put_file(self, key: str, path: str) -> None:
+        """(KB-3) A file under the agent's own keys, streamed from disk (the code knowledge base: up to 2 GiB)."""
+        if not key.startswith(self._own) or '..' in key.split('/'):
+            raise ValueError(f'{key} is not under the agent\'s own keys')
+        with open(path, 'rb') as body:
+            self._s3.put_object(Bucket=self._bucket, Key=key, Body=body, IfNoneMatch='*')
+
+    def fetch_file(self, key: str, path: str, limit: int) -> None:
+        """(KB-3) The run's object at ``key`` written to ``path`` (beside it first, then renamed: never half a file),
+        refused past ``limit`` bytes."""
+        answer = self._s3.get_object(Bucket=self._bucket, Key=key)
+        if int(answer.get('ContentLength', 0)) > limit:
+            raise ValueError(f'{key} is over {limit} bytes')
+        partial, written = f'{path}.part', 0
+        with open(partial, 'wb') as out:
+            for block in iter(lambda: answer['Body'].read(1024 * 1024), b''):
+                written += len(block)
+                if written > limit:
+                    raise ValueError(f'{key} is over {limit} bytes')
+                out.write(block)
+        os.replace(partial, path)
 
     def list(self, prefix: str, token: str | None = None, delimiter: str | None = None) -> dict[str, Any]:
         """One page of the run's keys under ``prefix`` (its role lists its run's prefix only); with ``delimiter``
@@ -639,6 +662,9 @@ def main(argv: Sequence[str], env: Mapping[str, str] | None = None, *, s3: Any =
         _start_flusher(session, stop)
         _started(session, args)
         _begun(session)
+        if session.restored is None:
+            # (KB-3) the run coordinator's kb_build step, before its first turn (a run's KB is kept once a commit)
+            build_at_opening(session.context)
         ending = adapter_for(args, _tool_environment(env, session.context), bedrock or _bedrock).run(session)
         if ending == 'done':
             _finished(session)

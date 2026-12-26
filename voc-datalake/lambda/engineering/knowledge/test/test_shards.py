@@ -93,7 +93,8 @@ def test_a_run_resumes_at_the_first_shard_not_mapped() -> None:
     assert pending(shards, {s.id for s in shards}) == []
 
 
-@pytest.mark.parametrize('budget', [{'max_bytes': ITEM_OVERHEAD}, {'history_window': 0}, {'pr_page': 0}])
+@pytest.mark.parametrize('budget', [{'max_bytes': ITEM_OVERHEAD}, {'history_window': 0}, {'pr_page': 0},
+                                    {'max_seconds': 0}])
 def test_a_budget_holds_at_least_one_item(budget: dict[str, int]) -> None:
     with pytest.raises(ValueError, match='at least one item'):
         Budget(**budget)
