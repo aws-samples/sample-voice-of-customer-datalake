@@ -22,12 +22,12 @@ twice (same persona, version and quote).
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping, Sequence
-from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from typing import Any, Final
 
 from shared import document_comments as comments
 from shared.company_personas import company_persona_items
+from shared.concurrency import ordered_map
 from shared.converse import converse
 from shared.document_series import collapse, plain_text
 from shared.exceptions import ValidationError
@@ -251,8 +251,8 @@ def run_review(table: Any, *, project_id: str, series_id: str, document: Mapping
     if not text:
         raise ValidationError('The document is empty; write something to review first')
     prompt = data_block('document', text)
-    with ThreadPoolExecutor(max_workers=PERSONA_CONCURRENCY) as pool:
-        reviews = list(pool.map(lambda p: _consult(p, document_type, prompt, text, invoke), personas))
+    # each persona in a copy of this thread's context: its call reads the job's workspace picks and is counted to it
+    reviews = ordered_map(lambda p: _consult(p, document_type, prompt, text, invoke), personas, PERSONA_CONCURRENCY)
     seen = _existing_keys(comments.list_threads(table, project_id, series_id, workspace=workspace))
     results = []
     listed = [False]

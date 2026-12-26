@@ -457,8 +457,11 @@ shows an estimate from list prices, never a bill. No `-c` flag.
   `email_intake.intake._model_scope` (a workspace's email: the relevance gate and the attachment summaries); a plan
   step counts to its plan's workspace. The manual import processor attributes a paste parse by its job row's
   `workspace_id` (`ws_repo.message_scope`), and the product-doc extractor's usage line names an admitted upload's
-  workspace. Every invocation starts `UNATTRIBUTED` (`measure_invocation_cost`); a raw thread pool never
-  attributes. A handler that resolves its workspace another way stays `UNATTRIBUTED` until it calls
+  workspace. Every invocation starts `UNATTRIBUTED` (`measure_invocation_cost`). A thread pool's workers run in a copy
+  of the caller's context (`shared/concurrency.py` `ordered_map`, or `contextvars.copy_context().run`), so a
+  workspace's parallel persona, review and avatar calls read its picks and count to it; a bare pool would start each
+  worker empty, and `lambda/shared/test/test_thread_pools_carry_context.py` refuses one unless it is named with why its
+  workers read no workspace (the deployment's own account checks). A handler that resolves its workspace another way stays `UNATTRIBUTED` until it calls
   `usage_meter.attribute(scope)`. A test pins the call sites.
 - **Prices** (`shared/model_prices.py`): one dated `PriceList` (`as_of`, `source_url`, `basis`), USD per million tokens
   by model id as sent and tier, read only from the AWS Price List API. Priced: Haiku, Sonnet and Opus 5.5 (global,

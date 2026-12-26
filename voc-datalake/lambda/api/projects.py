@@ -8,6 +8,7 @@ import os
 import re
 from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from concurrent.futures import ThreadPoolExecutor, as_completed
+from contextvars import copy_context
 from dataclasses import dataclass
 from dataclasses import field as dataclass_field
 from datetime import UTC, datetime
@@ -2513,7 +2514,9 @@ def _write_personas(
         futures = {}
         for index, entry in enumerate(planned):
             try:
-                futures[pool.submit(_write_one_persona, synthesis_step, analysis_text, entry, planned)] = index
+                # in a copy of this thread's context: the call reads the job's workspace picks and is counted to it
+                futures[pool.submit(copy_context().run, _write_one_persona, synthesis_step, analysis_text, entry,
+                                    planned)] = index
             except RuntimeError as error:
                 outcomes[index] = _PersonaWrite(entry, failure='call', error=error)
         for future in as_completed(futures):
@@ -2984,7 +2987,9 @@ def _attach_avatars(
         futures = {}
         for persona_id, persona, item in persona_items:
             try:
+                # in a copy of this thread's context, as the persona writes above
                 futures[pool.submit(
+                    copy_context().run,
                     lambda pid=persona_id, data=persona: _avatar_for(project_id, pid, data, workspace=workspace),
                 )] = item
             except RuntimeError as e:

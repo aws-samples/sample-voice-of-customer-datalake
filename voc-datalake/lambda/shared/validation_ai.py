@@ -17,9 +17,9 @@ an unusable one is a 400 the page can act on (try again, or write it by hand), n
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
-from concurrent.futures import ThreadPoolExecutor
 from typing import Any, Final
 
+from shared.concurrency import ordered_map
 from shared.converse import converse
 from shared.document_review import SURFACE, guarded_reply
 from shared.exceptions import ValidationError
@@ -213,10 +213,10 @@ def run_personas(personas: Sequence[Mapping[str, Any]], tasks: Sequence[Mapping[
     left out (one never sinks the run)."""
     prompt = persona_prompt(tasks, criteria, outline, walkthrough)
     task_ids, criteria_ids = {task['id'] for task in tasks}, {criterion['id'] for criterion in criteria}
-    with ThreadPoolExecutor(max_workers=PERSONA_CONCURRENCY) as pool:
-        replies = list(pool.map(lambda persona: guarded_reply(
-            lambda: default_invoke(prompt, persona_system_prompt(persona), PERSONA_MAX_TOKENS, 'validation_synthetic'),
-            'Synthetic validation call failed'), personas))
+    # each persona in a copy of this thread's context: its call reads the job's workspace picks and is counted to it
+    replies = ordered_map(lambda persona: guarded_reply(
+        lambda: default_invoke(prompt, persona_system_prompt(persona), PERSONA_MAX_TOKENS, 'validation_synthetic'),
+        'Synthetic validation call failed'), personas, PERSONA_CONCURRENCY)
     verdicts = (parse_persona_verdict(reply, persona, task_ids, criteria_ids)
                 for persona, reply in zip(personas, replies, strict=True) if reply is not None)
     return [verdict for verdict in verdicts if verdict is not None]

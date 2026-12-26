@@ -19,12 +19,11 @@ is its system prompt, as in the stream tool.
 """
 from __future__ import annotations
 
-from concurrent.futures import ThreadPoolExecutor
-
 from agents import artifacts, context_blocks, llm, runtime
 from agents.failure_reason import document_label
 from agents.fields import list_field
 from agents.nodes.base import NodeContext, NodeFailure, done
+from shared.concurrency import ordered_map
 from shared.logging import logger
 from shared.persona_context import persona_prompt_block
 from shared.workflow_schema import REVIEW_TARGETS
@@ -132,8 +131,8 @@ def review(ctx: NodeContext) -> dict:
     )
     for _ in panel:  # reserve on this thread: the budget write is not thread-safe
         llm.reserve(ctx.agent, ctx.run_id)
-    with ThreadPoolExecutor(max_workers=PERSONA_CONCURRENCY) as pool:
-        answers = list(pool.map(lambda entry: _consult(ctx.agent, artifact_prompt, entry), panel))
+    # each persona in a copy of this thread's context: its call reads the run's workspace picks and is counted to it
+    answers = ordered_map(lambda entry: _consult(ctx.agent, artifact_prompt, entry), panel, PERSONA_CONCURRENCY)
     verdicts = [v for v in answers if v]
     if not verdicts:
         raise NodeFailure('no persona returned a usable verdict')
