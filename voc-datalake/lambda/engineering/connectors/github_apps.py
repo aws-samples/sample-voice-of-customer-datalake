@@ -101,6 +101,7 @@ from engineering.connectors.issues_sync import follow_stored
 from engineering.connectors.transport import DEFAULT_RETRY_SECONDS, HttpsTransport, Transport, asked_wait, dig, json_of
 from shared.digests import sha256_hex
 from shared.dynamo_values import plain, text_or_none
+from shared.engineering_parameters import RESERVED_CONNECTION_IDS
 from shared.engineering_scope import ENGINEERING_SCOPE
 from shared.github_rest import GITHUB_API, GITHUB_API_VERSION, GITHUB_LOGIN
 from shared.logging import logger
@@ -396,7 +397,7 @@ def connection_id_for(repository: str, taken: set[str]) -> str:
     # (stripped before it is cut: it starts with a letter or a digit, as CONNECTION_ID needs, and the suffix fits 63)
     name = re.sub(r'[^a-z0-9-]+', '-', repository.split('/', 1)[-1].lower()).strip('-')[:58] or 'repository'
     candidate, n = name, 1
-    while candidate in taken:
+    while candidate in taken or candidate in RESERVED_CONNECTION_IDS:   # (a repository named ws: ws-2)
         n += 1
         candidate = f'{name}-{n}'
     return check_connection_id(candidate)

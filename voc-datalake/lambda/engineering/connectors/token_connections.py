@@ -31,7 +31,7 @@ from engineering.connectors.connections import (
     ConnectionRequest,
     ConnectionStore,
     FineGrainedToken,
-    check_connection_id,
+    check_new_connection_id,
     display_name,
     is_branch_name,
     kind_of,
@@ -115,7 +115,7 @@ class TokenConnections:
         stored = self._connections.list()
         room_for(stored, named)
         taken = {str(c['connection_id']) for c in stored}
-        if wanted is not None and check_connection_id(wanted) in taken:
+        if wanted is not None and check_new_connection_id(wanted) in taken:
             raise ConnectionRefused('conflict', f'the connection id {wanted} is taken: choose another')
         app = anchor(stored)
         facts = self._checked(token, named)
