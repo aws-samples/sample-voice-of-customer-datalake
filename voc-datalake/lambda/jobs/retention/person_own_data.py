@@ -30,7 +30,7 @@ meets the rows left in the next generation (a tombstone written twice keeps the 
 
 Not reached: a conversation or memory of an account the directory no longer names (a deleted account, an address
 changed since) or holds unverified; erase by the account's current, verified address. Other people's conversations
-and memories that quote a review of the person: docs/source-policies.md.
+and memories that cite or quote a review the erasure deletes are redacted, never deleted (review_reach.py).
 """
 from __future__ import annotations
 

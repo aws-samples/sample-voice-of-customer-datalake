@@ -1815,14 +1815,14 @@ COPY_STEPS: Final[Mapping[str, tuple[str, tuple[str, ...]]]] = {
     # their tasks, messages and reports, spend, learning, knowledge packs, skills, the agents' memory) under default's
     # id, every value naming the old scope with them (``engineering_item``). Only with the engineering agents: a
     # deployment without the table (-c engineeringAgents=false) copies nothing. Their objects (voc-eng-workspace ``ws/default/…``) are
-    # ``engineering-objects``' (E2, ``ENGINEERING_PLAN``); the voc-agents forms are ``engineering-agents``' (E3); M1
-    # refuses the family until default's delete sweeps it and the erasure reaches it (E4).
+    # ``engineering-objects``' (E2, ``ENGINEERING_PLAN``); the voc-agents forms are ``engineering-agents``' (E3); default's
+    # delete sweeps the family and the erasure reaches it (E4, every workspace's engineering data since 8.00.00).
     'engineering': ('voc-engineering', ('engineering',)),
     # 3g3-c Option A, E3: the engineering agents' rows in voc-agents (their connections, the deployment's Apps, the
     # issue switches and their audit rows, the CI attestations, the issue run and triage claims) under default's id
     # in the scope's place (migration_copy.py ``SCOPED_HEADS``: ``CONNECTIONS#{d}…``, ``ISSUE_RUN#{d}``,
-    # ``ISSUE_TRIAGE#{d}``). The setup states are left to their ttl; the hard cap is the deployment's. M1 refuses the
-    # family until default's delete sweeps it and the erasure reaches it (E4).
+    # ``ISSUE_TRIAGE#{d}``). The setup states are left to their ttl; the hard cap is copied by ``engineering-settings``
+    # (below). Default's delete sweeps the family and the erasure reaches it (E4).
     'engineering-agents': ('voc-agents', ('engineering',)),
     # (8.00.00) The engineering settings a workspace has of its own (the hard cap, the roles' models, the judgement seats'
     # Fable switch: ``SETTINGS#engineering`` / ``HARD_CAP``, ``ROLE_MODELS``, ``JUDGEMENT_FABLE``) as default's
@@ -1867,7 +1867,8 @@ COPY_STEPS: Final[Mapping[str, tuple[str, tuple[str, ...]]]] = {
     # The agents and workflows (migration_agents.py): each agent's META and LOG# rows, each workflow's CURRENT and
     # REV# rows under default's prefix, their listing index's partition too; each partition registered first in
     # default's ``WS#{d}#AGENT_REGISTRY`` (migration_copy.py ``_agents_listing``), which default's hard delete and
-    # export read. An agent turned on is copied off (``migration_enabled`` kept for 3g3-r); its runs are agent_runs'.
+    # export read. An agent turned on is copied off (``migration_enabled`` kept for M3's opening,
+    # migrate_open_writes.py ``turn_agents_on``); its runs are agent_runs'.
     # (8.00.00) With them the default agent's seed marker, as default's registry row ``SEED#autonomous-product``
     # (migration_agents.py ``seed_item``), so default seeds no second copy of an agent it already holds.
     AGENTS_STEP: ('voc-agents', ('agents', agent_rules.SEED_FAMILY)),

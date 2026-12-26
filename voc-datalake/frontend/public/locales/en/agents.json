@@ -133,7 +133,7 @@
       "skillsLine_other": "Skills · {{count, number}} versions to review"
     },
     "drawer": {
-      "description": "It runs as you, on the deployment's feedback.",
+      "description": "It runs as you, on the feedback of where it is set up.",
       "repository": "Repository",
       "noRepository": "No repository it can use yet",
       "changeRepository": "Change in Connections",
@@ -238,7 +238,7 @@
     },
     "meta": {
       "actsAs": "Acts as {{name}}, who enabled it",
-      "deploymentFeedback": "Deployment feedback",
+      "deploymentFeedback": "Its own feedback",
       "runs_one": "{{count, number}} run",
       "runs_other": "{{count, number}} runs",
       "today_one": "{{count, number}} scheduled today",
@@ -1896,7 +1896,7 @@
     }
   },
   "engineeringAgent": {
-    "deploymentFeedback": "Runs on the deployment's feedback.",
+    "deploymentFeedback": "Runs only on the feedback of where it is set up.",
     "setupTitle": "Set up {{name}}",
     "connectionHint": "With a GitHub issue trigger, only GitHub connections are listed.",
     "budgetHint": "Saved on its workflow: what all its runs may spend in a calendar month.",

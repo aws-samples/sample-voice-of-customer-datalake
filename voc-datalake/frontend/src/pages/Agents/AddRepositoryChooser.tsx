@@ -4,11 +4,12 @@
  * do on the repository rather than by how it works:
  *
  * 1. **Install the GitHub App** (you administer the repository, or its organization lets you install apps): a branch
- *    and a pull request on the repository. Its action is the deployment's App's install link (Add repositories), or,
+ *    and a pull request on the repository. Its action is the scope's App's install link (the workspace's own App inside one, the
+ *    deployment's outside) (Add repositories), or,
  *    with no App yet, Create the App on GitHub.
  * 2. **Use a fine-grained token** (a public repository you can push to but cannot install the App on): a branch and a
  *    pull request on the repository, pushed with your token after your go (TokenConnectionDialog.tsx). It needs the
- *    deployment's App installed somewhere: its read-only token reads the repository.
+ *    scope's App installed somewhere: its read-only token reads the repository.
  * 3. **Contribute through a fork** (someone else's public repository): a pull request on your fork, then a one-click
  *    link to open it on the repository (7.57.00's Contribute card). Its action takes the person to the public
  *    repositories' search, where it starts.
@@ -75,7 +76,7 @@ function AddToApp({ app }: Readonly<{ app: GitHubApp }>) {
   )
 }
 
-/** A way's action, held (with why) until the deployment's App can read the repository. */
+/** A way's action, held (with why) until the scope's App can read the repository. */
 function HeldAction({ label, held, heldText, onClick }: Readonly<{
   label: string; held: boolean; heldText: string; onClick: () => void
 }>) {
@@ -92,11 +93,11 @@ function HeldAction({ label, held, heldText, onClick }: Readonly<{
 }
 
 export function AddRepositoryChooser({ apps, appsFull, connectionsFull, onToken, onFork }: Readonly<{
-  /** The deployment's GitHub Apps, as read (none: not read, or none made). */
+  /** The scope's GitHub Apps (the workspace's, or the deployment's outside one), as read (none: not read, or none made). */
   apps: readonly GitHubApp[]
-  /** The deployment holds its most Apps: Create the App waits. */
+  /** The scope holds its most Apps: Create the App waits. */
   appsFull: boolean
-  /** The deployment holds its most connections: a token connection waits. */
+  /** The scope holds its most connections: a token connection waits. */
   connectionsFull: boolean
   /** Open the token dialog. */
   onToken: () => void

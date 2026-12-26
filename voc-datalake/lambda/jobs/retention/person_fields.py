@@ -155,7 +155,8 @@ _SUB_ONLY: Final = frozenset({('requested_by',)})
 #: The maps whose keys name a person, and those keys: a run's human decision (shared/agent_run_resume.py
 #: ``decision_record``, on the RUN# row): who decided; and (7.452.00) a migration copy's ``migration_paused``
 #: (scripts/workspaces/migration_agents.py ``_copied_off``, on default's copy of an agent that was on and paused): its
-#: pauser, the ``paused_by`` it moved off, kept for 3g3-r to restore with the agent (not built yet).
+#: pauser, the ``paused_by`` it moved off, kept for M3's opening to restore with the agent
+#: (scripts/workspaces/migrate_open_writes.py ``turn_agents_on``).
 _DECISION: Final = 'decision'
 _MIGRATION_PAUSED: Final = 'migration_paused'
 _NESTED: Final = ((_DECISION, ('by_sub', 'by_username')), (_MIGRATION_PAUSED, ('by',)))

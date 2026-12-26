@@ -40,7 +40,7 @@
  * table (the transactions are Put and Update items, the board's history rows included; no delete), and the board Query
  * (its inbox op reads the caller's INBOX# rows and its tasks op the run's tasks), `lambda:InvokeFunction` on the
  * runtime's function by its name (the coordinator's `launch`, which sends only the `launch` action) and GetObject on
- * the knowledge packs' objects (`ws/default/knowledge/*`, its `knowledge` op); the report builder GetItem, Query (a run's rows of a kind) and UpdateItem (the version counter and pointer), GetObject
+ * the knowledge packs' objects (`ws/<scope>/knowledge/*` under each scope a grant names, its `knowledge` op); the report builder GetItem, Query (a run's rows of a kind) and UpdateItem (the version counter and pointer), GetObject
  * on the runs' objects and PutObject on the reports in the workspace bucket (no ListBucket: a missing object answers
  * 403, which it reads as missing and logs); the board `events:PutEvents` on the bus; the router `lambda:InvokeFunction` on
  * the delivery function, by its name (the runtime's voc-engineering-delivery, deployed with it on the same flag), and

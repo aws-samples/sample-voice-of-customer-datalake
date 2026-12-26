@@ -133,7 +133,7 @@
       "skillsLine_other": "スキル · レビュー待ちのバージョン {{count, number}} 件"
     },
     "drawer": {
-      "description": "あなたとして、デプロイメントのフィードバックに対して実行されます。",
+      "description": "あなたとして、設定された場所のフィードバックに対して実行されます。",
       "repository": "リポジトリ",
       "noRepository": "使えるリポジトリはまだありません",
       "changeRepository": "接続で変更",
@@ -238,7 +238,7 @@
     },
     "meta": {
       "actsAs": "有効にした {{name}} として動作",
-      "deploymentFeedback": "デプロイメントのフィードバック",
+      "deploymentFeedback": "自身のフィードバック",
       "runs_one": "実行 {{count, number}} 回",
       "runs_other": "実行 {{count, number}} 回",
       "today_one": "本日の予定 {{count, number}} 回",
@@ -1950,7 +1950,7 @@
     }
   },
   "engineeringAgent": {
-    "deploymentFeedback": "デプロイのフィードバックで動作します。",
+    "deploymentFeedback": "設定された場所のフィードバックだけで動作します。",
     "setupTitle": "{{name}} をセットアップ",
     "connectionHint": "GitHub Issue トリガーがある場合は、GitHub の接続だけが表示されます。",
     "budgetHint": "ワークフローに保存されます。暦月の間にすべての実行で使える金額です。",

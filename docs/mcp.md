@@ -144,12 +144,12 @@ calls it: a run there is started by one of the workspace's admins, signed in, ne
 `NOT_OFFERED_TO_A_WORKSPACE_TOKEN`; its `can_run_agents` is false). Before the deployment has moved into its default
 workspace, a token minted outside any workspace lists and runs the deployment's agents.
 
-The five `engineering_` tools are offered to a token made outside any workspace. Once the engineering scope is a
-workspace's (`-c engineeringWorkspace=<id>`, set after the move into `default`:
-[deployment.md](deployment.md#engineeringworkspace)), they are offered only to a token made in
-that workspace, and each call checks that its minter is one of that workspace's admins now (their `MEMBER#` row's
-role), not the deployment's `admins` group. A token made in any other workspace is neither offered them nor let call
-them ("… the engineering agents are not in it").
+The five `engineering_` tools (8.00.00: every workspace has its own engineering agents) are offered to a token made
+inside a workspace, where they act on that workspace's own engineering agents and each call checks that its minter is
+one of that workspace's admins now (their `MEMBER#` row's role), not the deployment's `admins` group; and to a token
+made outside any workspace while the deployment's engineering agents are its own, until the move into `default`
+(`-c engineeringWorkspace=<id>`: [deployment.md](deployment.md#engineeringworkspace)), after which they are default's
+and such a token is not offered them (`mcp_global_handler.py` `engineering_offered`).
 
 **After the move into default** ([multi-workspace.md](multi-workspace.md#the-migration-into-default-3h-m0-to-m4)): a
 token minted outside any workspace is refused on every call and catalogue read, since what it would read are the
@@ -290,14 +290,14 @@ a person watches the preview: no tool.
 
 ### Engineering runs (7.53.00)
 
-Tenet 4 ("MCP for runs"): a local Kiro or Claude agent follows, analyses, steers and asks for the deployment's
-engineering runs through this server and the existing Agents API, with no new endpoint, no new listener and nothing
+Tenet 4 ("MCP for runs"): a local Kiro or Claude agent follows, analyses, steers and asks for the engineering
+runs of the token's scope (its workspace's, or the deployment's for a token made outside any workspace) through this server and the existing Agents API, with no new endpoint, no new listener and nothing
 public (`lambda/shared/mcp_global_tools_engineering.py`). The skill
 `voc-datalake/templates/orchestration/mcp-skills/voc-runs/SKILL.md` teaches a local agent the five tools.
 
 - **Who gets them.** A write token minted by an administrator who still is one, re-checked on every call (in
-  Cognito, or among the engineering workspace's admins), never a read, a non-admin's or a project-pinned token, nor
-  one made in another workspace ([Who a token acts as](#who-a-token-acts-as)). The principal
+  Cognito for a token made outside any workspace, or among the token's workspace's admins), never a read, a
+  non-admin's or a project-pinned token ([Who a token acts as](#who-a-token-acts-as)). The principal
   is never an admin: each route admits `voc:mcp_op` for its one operation, and records `via: mcp:<token>`
   and the minter in its log line.
 - **Reads.** `engineering_runs_list`, `engineering_run_get` and `engineering_run_analysis` are the runs list, the
@@ -311,7 +311,8 @@ public (`lambda/shared/mcp_global_tools_engineering.py`). The skill
   the run's conversation as the minter's with "(sent from a local assistant over MCP)" before it. The orchestrator
   decides what to relay; a person never talks to an agent directly.
 - **Starting is a request, because a run pushes code.** `engineering_run_request` writes a row
-  (`WS#<engineering scope>#RUNREQ#queue` / `REQ#<id>`, the scope `default` or the engineering workspace's id) that waits in Agents → Runs until an administrator signed in confirms it,
+  (`WS#<engineering scope>#RUNREQ#queue` / `REQ#<id>`, the scope the token's workspace's id, or for a token made
+  outside any workspace the deployment's own: `default`, or the default workspace's id after the move) that waits in Agents → Runs until an administrator signed in confirms it,
   which runs the automation's Run now as that administrator, or declines it; it expires after 24 hours. At most 3 of
   a token's and 20 in all wait at once, and the same Run now (automation, issue or PRD) is asked once while it waits.
 - **Rate.** Besides the token's 120 requests a minute, the two that act (steering, a request) count against

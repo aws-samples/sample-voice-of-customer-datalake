@@ -133,7 +133,7 @@
       "skillsLine_other": "Skills · {{count, number}} Versionen zu prüfen"
     },
     "drawer": {
-      "description": "Sie läuft in Ihrem Namen, auf dem Feedback der Bereitstellung.",
+      "description": "Sie läuft in Ihrem Namen, auf dem Feedback des Bereichs, in dem sie eingerichtet ist.",
       "repository": "Repository",
       "noRepository": "Noch kein nutzbares Repository",
       "changeRepository": "Unter Verbindungen ändern",
@@ -238,7 +238,7 @@
     },
     "meta": {
       "actsAs": "Handelt als {{name}}, der sie aktiviert hat",
-      "deploymentFeedback": "Feedback der Bereitstellung",
+      "deploymentFeedback": "Eigenes Feedback",
       "runs_one": "{{count, number}} Lauf",
       "runs_other": "{{count, number}} Läufe",
       "today_one": "{{count, number}} heute geplant",
@@ -1950,7 +1950,7 @@
     }
   },
   "engineeringAgent": {
-    "deploymentFeedback": "Arbeitet mit dem Feedback der Bereitstellung.",
+    "deploymentFeedback": "Arbeitet nur mit dem Feedback des Bereichs, in dem er eingerichtet ist.",
     "setupTitle": "{{name}} einrichten",
     "connectionHint": "Mit einem GitHub-Issue-Auslöser werden nur GitHub-Verbindungen angezeigt.",
     "budgetHint": "Wird in seinem Workflow gespeichert: was alle seine Läufe in einem Kalendermonat ausgeben dürfen.",

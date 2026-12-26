@@ -1,8 +1,9 @@
 """An engineering agent's ``github_issue`` trigger (7.47.00; docs/autonomous-agents.md "Engineering agents").
 
 The heartbeat reads the GitHub issues the data lake ingested (plugins/github_issues, docs/github-issues.md) from the
-feedback table's channel index (``gsi5-by-channel``, the deployment's ``CHANNEL#issue`` partition: only the
-deployment's own feedback starts a run, D8), those first ingested within the trigger's look-back (``gsi1sk``, the
+feedback table's channel index (``gsi5-by-channel``, the ``CHANNEL#issue`` partition of the agent's own scope: the
+deployment's, or since 8.00.00 a workspace's for that workspace's engineering agents; only the scope's own feedback
+starts a run, D8), those first ingested within the trigger's look-back (``gsi1sk``, the
 processing time an in-place refresh keeps), newest first, paged, at most ``MAX_ISSUE_ITEMS`` a tick. It keeps an item
 when:
 

@@ -181,8 +181,9 @@ public connection reads.
 
 ### Signing in with a GitHub App (7.45.00)
 
-With the engineering agents (on by default), a deployment-wide source can sign in with one of the deployment's GitHub
-Apps instead of a token: the Apps an administrator makes under Agents → Connections
+With the engineering agents (on by default), a source can sign in with one of its scope's GitHub Apps instead of a
+token (the deployment's Apps for the deployment-wide source, a workspace's own Apps for that workspace's source: since
+8.00.00 each workspace has its own engineering agents): the Apps an administrator makes under Agents → Connections
 ([autonomous-engineering.md](autonomous-engineering.md#a-github-app-in-two-clicks-74500)). On the deployment's card
 (Administration → Sources → Source settings in its Deployment scope, `/admin/sources/plugins?scope=deployment`, for
 platform admins inside a workspace; outside a workspace the page is the deployment's), the App is the default once one
@@ -199,9 +200,10 @@ each repository with its installation's token, skips one no installation covers 
 App's installation"), and revokes every token when it ends (`DELETE /installation/token`). A token function that
 refuses or cannot be reached fetches nothing (`GitHubAppSignInFailed`); without the engineering agents a source naming
 an App fetches nothing either. Inside a workspace the card offers the workspace's own Apps (8.00.00: its GitHub
-connections, read with its `X-Workspace-Id`); its run signs in with the chosen App once the token function serves that
-workspace's Apps, and until then with the workspace's own token (the token function refuses a request naming a
-workspace). The pasted token stays available.
+connections, read with its `X-Workspace-Id`), and its run names its workspace to the token function, which mints only
+for an App of that workspace (its `CONNECTIONS#<ws>` / `GITHUB_APP#<id>` row, the key from the workspace's own
+parameters: `lambda/engineering/connectors/app_tokens.py` `app_belongs_to`; D8, no workspace signs in with another's
+App). The pasted token stays available.
 
 ## Real-time delivery (optional webhook)
 
@@ -395,7 +397,7 @@ repositories; the 1,500-item cap is what bounds a first backfill (it completes o
 **Why not the `gh` CLI or no token.** `gh` calls this same REST API with a token under the same
 5,000/hour limit, so it buys nothing and would be a binary to ship in an ARM64 Lambda.
 Unauthenticated requests get 60/hour per IP, shared with every other tenant on Lambda's egress
-addresses. A deployment-wide source may sign in with a GitHub App instead
+addresses. A source may sign in with its scope's GitHub App instead
 ([above](#signing-in-with-a-github-app-74500)): each installation token then has its installation's own limit, not a
 person's.
 
@@ -439,8 +441,9 @@ trends. PR numbers an issue links are kept in `linked_prs`.
   stored item, which a refresh keeps current, so the label may be added after the issue was ingested, within the
   look-back: a label added later than that is missed. One run per issue and stage, ever (its `ISSUE_RUN#` claim). The
   run is told the issue's number and repository only, never its text, and its pull request says `Fixes #N`. Only
-  items of the engineering agents' scope start a run: the deployment's own, or, with `-c engineeringWorkspace=<id>`,
-  that workspace's (`lambda/agents/heartbeat/issues.py`); no other workspace's items do.
+  items of the agent's own engineering scope start a run (`lambda/agents/heartbeat/issues.py`): a workspace's agent
+  reads its workspace's items (8.00.00), the deployment's agent the deployment's own (or, with
+  `-c engineeringWorkspace=<id>` after the cut-over, the default workspace's); no other workspace's items do.
 
 ## Files
 

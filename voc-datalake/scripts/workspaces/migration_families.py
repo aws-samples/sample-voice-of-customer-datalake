@@ -301,7 +301,8 @@ FORMS: Final[tuple[Form, ...]] = (
     *_forms('voc-agents', MOVES, 'agent_seed', 'AGENTSEED', personal=True),
     # a plan's rows and its approver's cap (shared/plans_store.py) are keyed alike in every scope (a workspace's plan
     # names its workspace on its META only, not on its steps or events), so every plan row is counted here, kept where
-    # it is: an approver's run records (a known gap: a workspace's plans are outside its export and hard delete)
+    # it is: an approver's run records (a workspace's plans, listed in its registry at approval, are in its export
+    # and leave with its hard delete since 8.00.00)
     *_forms('voc-agents', KEPT, 'plans', 'PLAN#', 'PLANCAP#', personal=True),
     # an agent's runs (3g3-r): each run's journal (agents_store.py ``RUN#{run}`` / ``EVT#…``) and its own row, in its
     # agent's partition (``run_key``: ``AGENT#{id}`` / ``RUN#{run}``). Their workspace forms exist (ws_repo.py

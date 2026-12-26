@@ -11,7 +11,8 @@
  *   index's flows, a flow's days and a day's runs, by prefix only;
  * - `s3:GetObject` on the runs' manifests (`CrossRunReadsManifests`), read only (a manifest's key is the layout's, never
  *   listed);
- * - `s3:PutObject` on `ws/default/learn/*` (`CrossRunRecords`): a flow's weekly record, create-only (the bucket refuses
+ * - `s3:PutObject` on `ws/<scope>/learn/*` under each scope a grant names (`default` and any one workspace id,
+ *   core-buckets.ts `engineeringGrantScopesOf`; `CrossRunRecords`): a flow's weekly record, create-only (the bucket refuses
  *   a put without If-None-Match);
  * - `dynamodb:GetItem`, `PutItem` and `UpdateItem` on the flows' cross-run partitions only (`WS#*#LEARN#*`,
  *   `CrossRunRows`): the week's claim and outcome (create-only in code) and the month's spend (ADD); never a delete.

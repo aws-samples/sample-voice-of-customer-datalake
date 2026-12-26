@@ -133,7 +133,7 @@
       "skillsLine_other": "技能 · {{count, number}} 个版本待审核"
     },
     "drawer": {
-      "description": "它以你的身份，基于部署的反馈运行。",
+      "description": "它以你的身份，基于其所在位置的反馈运行。",
       "repository": "代码仓库",
       "noRepository": "暂无可用的代码仓库",
       "changeRepository": "在“连接”中更改",
@@ -238,7 +238,7 @@
     },
     "meta": {
       "actsAs": "以启用它的 {{name}} 身份运行",
-      "deploymentFeedback": "部署反馈",
+      "deploymentFeedback": "自身反馈",
       "runs_one": "{{count, number}} 次运行",
       "runs_other": "{{count, number}} 次运行",
       "today_one": "今天计划 {{count, number}} 次",
@@ -1950,7 +1950,7 @@
     }
   },
   "engineeringAgent": {
-    "deploymentFeedback": "基于部署的反馈运行。",
+    "deploymentFeedback": "仅基于其设置所在位置的反馈运行。",
     "setupTitle": "设置 {{name}}",
     "connectionHint": "有 GitHub Issue 触发器时，只列出 GitHub 连接。",
     "budgetHint": "保存在其工作流中：其所有运行在一个自然月内可花费的金额。",

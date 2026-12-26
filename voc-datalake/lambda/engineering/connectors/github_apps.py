@@ -1,4 +1,5 @@
-"""The deployment's GitHub Apps, made from the app in two clicks (7.45.00; docs/autonomous-engineering.md,
+"""The engineering scope's GitHub Apps (since 8.00.00 a workspace's own inside one, ``CONNECTIONS#<ws>``; the
+deployment's outside), made from the app in two clicks (7.45.00; docs/autonomous-engineering.md,
 "Repository connectors": "A GitHub App in two clicks"). The Agents API's side: nothing here imports ``cryptography``
 or reads a credential back.
 
@@ -112,7 +113,7 @@ from shared.workspace_ids import is_workspace_id, is_workspace_slug
 #: deployed); the token function's is ``shared.engineering_agents.APP_TOKENS_FUNCTION_ENV``.
 FRONTEND_URL_ENV: Final = 'FRONTEND_URL'
 WEBHOOK_URL_ENV: Final = 'GITHUB_APP_WEBHOOK_URL'
-#: The most GitHub Apps a deployment keeps (removed ones do not count).
+#: The most GitHub Apps one engineering scope keeps (removed ones do not count).
 MAX_APPS: Final = 5
 APP_ROW_PREFIX: Final = 'GITHUB_APP#'
 

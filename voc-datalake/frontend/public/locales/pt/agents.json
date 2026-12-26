@@ -140,7 +140,7 @@
       "skillsLine_other": "Habilidades · {{count, number}} versões para revisar"
     },
     "drawer": {
-      "description": "Executa em seu nome, com o feedback da implantação.",
+      "description": "Executa em seu nome, com o feedback do local onde está configurada.",
       "repository": "Repositório",
       "noRepository": "Ainda não há repositório que possa usar",
       "changeRepository": "Alterar em Conexões",
@@ -248,7 +248,7 @@
     },
     "meta": {
       "actsAs": "Age como {{name}}, que a ativou",
-      "deploymentFeedback": "Feedback da implantação",
+      "deploymentFeedback": "Feedback próprio",
       "runs_one": "{{count, number}} execução",
       "runs_many": "{{count, number}} de execuções",
       "runs_other": "{{count, number}} execuções",
@@ -1969,7 +1969,7 @@
     }
   },
   "engineeringAgent": {
-    "deploymentFeedback": "Trabalha com o feedback da implantação.",
+    "deploymentFeedback": "Trabalha apenas com o feedback do local onde está configurado.",
     "setupTitle": "Configurar {{name}}",
     "connectionHint": "Com um gatilho de issues do GitHub, só conexões do GitHub são listadas.",
     "budgetHint": "Salvo no seu fluxo de trabalho: quanto todas as suas execuções podem gastar em um mês do calendário.",

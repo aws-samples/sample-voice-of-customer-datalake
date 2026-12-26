@@ -44,7 +44,8 @@ import { SKILL_PARTITIONS } from './engineering-runtime';
 import { denyIssueTriageWrites, denyKiroListingWrites } from './engineering-runtime-grants';
 import { grantMemoryCitationWrites } from './retention-review-copies';
 
-/** The run requests' partition (7.53.00, lambda/engineering/run_requests.py `WS#default#RUNREQ#queue`). */
+/** The run requests' partition (7.53.00, lambda/engineering/run_requests.py `WS#<scope>#RUNREQ#queue`, the scope `default`
+ *  or, since 8.00.00, a workspace's id). */
 export const RUN_REQUEST_PARTITIONS = 'WS#*#RUNREQ#*';
 
 /**
@@ -243,8 +244,8 @@ function engineeringReads(ctx: ApiStackContext, role: iam.Role): Record<string, 
  * lambda/engineering/knowledge/): an administrator's approval of a knowledge pack version, with the docs it renders
  * recorded (its `KDOCS` row and `KDOCSLOG#` row), and an acceptance or rejection of a tenets version: exactly what the
  * stores' transactions use (PutItem of a create-only log row or the rendering's row held to the number read, UpdateItem
- * of a version's status and its counter), on the repositories' partitions only (`WS#default#REPO#*`, never the agent
- * memory's `WS#default#AMEM#REPO#*`, by
+ * of a version's status and its counter), on the repositories' partitions only (`WS#<scope>#REPO#*` under each scope a
+ * grant names, core-buckets.ts `engineeringGrantScopesOf`; never the agent memory's `WS#<scope>#AMEM#REPO#*`, by
  * `dynamodb:LeadingKeys`, as the skills' decisions are). No delete, no ConditionCheckItem (none is used). The key
  * through DynamoDB is AgentsTablesKey's. Inline: a write of voc-engineering, which the audit-row guard covers.
  */
@@ -263,7 +264,7 @@ function grantKnowledgeDecisions(ctx: ApiStackContext, role: iam.Role): void {
 }
 
 /**
- * GetObject on the knowledge packs' objects (`ws/default/knowledge/*`), read for an approval's rendering and a preview
+ * GetObject on the knowledge packs' objects (`ws/<scope>/knowledge/*`, each scope a grant names), read for an approval's rendering and a preview
  * (7.52.00), decrypted through S3 by the reports' key statement; in the role's customer-managed policy in VocCoreStack
  * (8.00.00, api-core-policies.ts).
  */

@@ -352,7 +352,7 @@ export const TENETS_DRAFT_ATTRIBUTES = ['pk', 'sk', 'versions', 'version', 'stat
 /**
  * A Tenets run's end and a triage run's hard lock (7.52.00), on the runtime's role: the understander's recorded tenets
  * read (`GetObject` on the runs' `_tenets/` objects only, no listing); the repositories' rows read (`GetItem` on
- * `WS#default#REPO#*`, never the agent memory's `…#AMEM#REPO#…`: the tenets' counter, its accepted ids, for the
+ * `WS#<scope>#REPO#*` under each scope a grant names, never the agent memory's `…#AMEM#REPO#…`: the tenets' counter, its accepted ids, for the
  * triage's lock and the draft's number); and the draft
  * written (`PutItem` and `UpdateItem` on those partitions, of the draft's attributes alone: `dynamodb:Attributes`), so the
  * runtime drafts and never accepts, rejects or approves anything.
@@ -402,7 +402,7 @@ export const PACK_DRAFT_UPDATES = ['pk', 'sk', 'versions', 'drafted', 'failed'];
  * each draft's objects written (`GetObject` and `PutObject` on the pack version keys, create-only: the bucket refuses a
  * put without If-None-Match, so no version's object is ever written over); and the drafts' rows: `PutItem` of a version's
  * or the run's row (their attributes alone) and `UpdateItem` of the counter's `versions` or the run's `drafted` and
- * `failed` alone, on `WS#default#REPO#*`, so the runtime drafts and never approves. The rows' reads are grantTenetsEnd's `TenetsReads`
+ * `failed` alone, on `WS#<scope>#REPO#*` (each scope a grant names), so the runtime drafts and never approves. The rows' reads are grantTenetsEnd's `TenetsReads`
  * (GetItem on the same partitions).
  */
 function grantPackDrafts(role: iam.IRole, workspaceBucket: s3.IBucket, engineeringTable: dynamodb.ITable): void {

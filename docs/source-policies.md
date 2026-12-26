@@ -1115,7 +1115,8 @@ that workspace's:
   default workspace the deployment moved into cannot be deleted until the move's cleanup (409).
 - **The same tombstones.** Each item gets `AUDIT#tombstone#<source>` / `<ws>#<feedback_id>` before it is deleted,
   the key an erasure writes for the same item: a tombstone already there (an erasure's) is kept as it was. Each memory
-  gets `AUDIT#tombstone#memory` / `<ws>#<memory_id>` (an erasure does not reach memory). None holds content,
+  gets `AUDIT#tombstone#memory` / `<ws>#<memory_id>` (an erasure by email deletes the person's own personal memories under
+  its own key, the sha256 of their sub then the row's sort key: `lambda/jobs/retention/person_own_data.py`). None holds content,
   a member's sub, a session or a conversation id; the job's `mode` is `workspace_delete`, with the request's basis
   and `kind` `request`: the processor writes none of its items back.
 - **What it removes:** every row of the workspace it can list without a Scan (the registry `SWEEPS`,

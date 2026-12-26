@@ -147,7 +147,7 @@
       "skillsLine_other": "Umiejętności · {{count, number}} wersji do przejrzenia"
     },
     "drawer": {
-      "description": "Działa w Twoim imieniu, na feedbacku wdrożenia.",
+      "description": "Działa w Twoim imieniu, na feedbacku miejsca, w którym ją skonfigurowano.",
       "repository": "Repozytorium",
       "noRepository": "Brak jeszcze repozytorium, którego może użyć",
       "changeRepository": "Zmień w Połączeniach",
@@ -258,7 +258,7 @@
     },
     "meta": {
       "actsAs": "Działa jako {{name}}, który ją włączył",
-      "deploymentFeedback": "Feedback wdrożenia",
+      "deploymentFeedback": "Własny feedback",
       "runs_one": "{{count, number}} przebieg",
       "runs_few": "{{count, number}} przebiegi",
       "runs_many": "{{count, number}} przebiegów",
@@ -2035,7 +2035,7 @@
     }
   },
   "engineeringAgent": {
-    "deploymentFeedback": "Działa na opiniach z wdrożenia.",
+    "deploymentFeedback": "Działa tylko na opiniach z miejsca, w którym go skonfigurowano.",
     "setupTitle": "Skonfiguruj: {{name}}",
     "connectionHint": "Przy wyzwalaczu zgłoszeń GitHub widoczne są tylko połączenia GitHub.",
     "budgetHint": "Zapisywany w jego przepływie pracy: ile wszystkie jego przebiegi mogą wydać w miesiącu kalendarzowym.",

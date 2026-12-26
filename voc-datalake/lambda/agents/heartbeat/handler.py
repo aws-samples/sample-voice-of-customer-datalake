@@ -605,9 +605,10 @@ def _heal_disabled(table: Any, agent: Mapping[str, Any], now: datetime, workspac
 def run_heartbeat(context: Any, now: datetime | None = None) -> dict[str, Any]:
     """One tick over every agent; ``{evaluated, started, outcomes: {reason: n}}``.
 
-    Every agent it wakes is the deployment's, or, with the engineering scope set (3g3-r2b: default's id after the
+    It wakes the deployment's agents, then, with the engineering scope set (3g3-r2b: default's id after the
     cut-over), default's in default's workspace (``_tick_scope``: a second listing, whatever the number of
-    workspaces); while the migration's
+    workspaces), then every workspace its registry lists with an agent on, product and engineering agents alike, each
+    in its own scope (``_walk_registry``; 8.00.00: a workspace's engineering agents are its own); while the migration's
     freeze is set (``_deployment_frozen``, M3's cut-over: docs/multi-workspace.md "The scheduled jobs") the tick
     reads no agent, heals none and starts none (``AgentHeartbeatDeploymentFrozen``); once the deployment moved (a
     mark and no freeze, 7.581.00) only the deployment's pass is skipped, counted the same and named

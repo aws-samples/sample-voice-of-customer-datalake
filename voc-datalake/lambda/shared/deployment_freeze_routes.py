@@ -417,7 +417,7 @@ _ENGINEERING_SETUP: Final = ("a GitHub App's single-use setup state (CONNECTIONS
 MEMBERS_MOVED_MESSAGE: Final = ('This deployment has moved into its default workspace: add people and change their '
                                 "roles in the workspace's Members settings.")
 ENGINEERING_MOVED_MESSAGE: Final = ('This deployment has moved into its default workspace, and the engineering agents '
-                                    'are not open there yet: they come back in a later release.')
+                                    'open in the default workspace once the move finishes.')
 #: Once the engineering scope is default's id (3g3-c slice 3a): the engineering agents are default's, so a request
 #: naming no workspace, or another one, is pointed there.
 ENGINEERING_IN_DEFAULT_MESSAGE: Final = ('This deployment has moved into its default workspace, and the engineering '

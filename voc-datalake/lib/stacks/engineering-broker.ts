@@ -22,8 +22,9 @@
  *   working of the person who started a run (shared/ai_mode.py), and of that row only `mode` (with its key: a
  *   `dynamodb:Attributes` condition, the read a projection);
  * - `s3:GetObject` on voc-eng-workspace's agents' patches and final-go and gate-runner agents' gate records only
- *   (`ws/default/runs/*\/commits/*\/_patches/*`, `ws/default/runs/*\/final-go-*\/commits/*\/_gate/*`,
- *   `ws/default/runs/*\/gate-runner-*\/commits/*\/_gate/*`; no ListBucket, so a key never written answers 403,
+ *   (`ws/<scope>/runs/*\/commits/*\/_patches/*`, `ws/<scope>/runs/*\/final-go-*\/commits/*\/_gate/*`,
+ *   `ws/<scope>/runs/*\/gate-runner-*\/commits/*\/_gate/*`, under each scope a grant names, core-buckets.ts
+ *   `engineeringGrantScopesOf`; no ListBucket, so a key never written answers 403,
  *   read as missing);
  * - `dynamodb:GetItem`, `dynamodb:PutItem` and `dynamodb:UpdateItem` on voc-engineering, only in the runs' writes'
  *   partitions (`WS#*#WRITES#*`, never a run's own) and of a row only a write claim's attributes (7.02.00: each write
@@ -37,9 +38,9 @@
  *   `state`, `repository` and `version` (a projection: a `dynamodb:Attributes` condition);
  * - `kms:Decrypt` on the stack's key through DynamoDB and S3 only;
  * - since 7.52.00, for voc-engineering-start's `push_approved_docs` and the agents' read of the accepted tenets:
- *   `dynamodb:GetItem` on voc-engineering, only in the repositories' partitions (`WS#default#REPO#*`: the knowledge packs'
- *   versions and their rendering, the tenets' versions), read only; `s3:GetObject` on the knowledge packs' objects
- *   (`ws/default/knowledge/*`); and the docs writes' claims in the connections' docs partitions (`WS#*#DOCS#*`, records.py
+ *   `dynamodb:GetItem` on voc-engineering, only in the repositories' partitions (`WS#<scope>#REPO#*`, each scope a grant
+ *   names: core-buckets.ts `engineeringGrantScopesOf`; the knowledge packs' versions and their rendering, the tenets'
+ *   versions), read only; `s3:GetObject` on the knowledge packs' objects (`ws/<scope>/knowledge/*`); and the docs writes' claims in the connections' docs partitions (`WS#*#DOCS#*`, records.py
  *   DocsClaims) with the claims' own grant and attributes.
  * - since 7.60.00, for a fine-grained connection's push and pull request: `ssm:GetParameter` on the write tokens'
  *   parameters alone (`/[<prefix>-]voc/engineering-token/*`, beside the connections' path and never under it), and

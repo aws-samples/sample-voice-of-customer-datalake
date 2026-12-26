@@ -74,7 +74,7 @@ counted); `lib/stacks/api-stack-mcp.test.ts` measures every role and fails at 70
 | `voc-manual-import-api` | `manual_import_handler.py` | `/scrapers/manual/*` (admin-only) | DynamoDB (aggregates RW; feedback `BatchGetItem` only, for a CSV dataset preview, docs/csv-import.md), SQS, S3 |
 | `voc-feedback-edit-api` | `feedback_edit_handler.py` | `PUT /feedback/{id}/category`, `PUT /feedback/{id}/dimensions` (correct a review's category / dimensions + tags) | DynamoDB (feedback RW, aggregates read) |
 | `voc-memory-api` | `memory_handler.py` | `/memory`, `/memory/{proxy+}` (inside a workspace, its memories: `WS#{ws}#MEM…`, its admins curating) | DynamoDB (memory Get/Put/Update/Query — no delete, aggregates read), the stack's workspace-resolution managed policy and Cognito `AdminListGroupsForUser`/`AdminGetUser` (a platform admin's entry, live-checked), SQS memory-extract, S3 `memory-imports/*` read+put and a workspace's `ws/{ws}/memory-imports/*` put, Bedrock + Titan Embed V2 |
-| `voc-agents-api` | `agents_handler.py` | `/agents/*` (incl. `/agents/plans*`, not admin-only), `/workflows/*`; the agents and workflows routes act in the workspace `X-Workspace-Id` names (its own `WS#{ws}#AGENT#…`, `#WORKFLOW#…` rows and registry; any member reads, its admins acting for themselves write, `shared/agents_gate.py`; its agents' runs start, are cancelled and decided there, and `/agents/plans*` lists and acts on that workspace's own plans, 8.00.00; load: an agent create there is one two-item transaction, a workflow create three items, all on the workspace's own partitions, its listing partition `WS#{ws}#AGENTS` small by design; with the engineering module a PRD run's project is checked to be the deployment's, one GetItem) | DynamoDB (agents Get/Put/Update/Query, aggregates read; with the engineering module a projected GetItem of voc-projects' `PROJECT#*` only), Step Functions start/stop on `voc-agent-run` only; with the engineering agents (on unless `-c engineeringAgents=false`) the engineering routes' grants (`engineeringReads` in `lib/stacks/api-assistant-lambdas.ts`: voc-engineering reads and the run requests' writes, the board and start functions by name, the run workspace's reads), part of them in VocCoreStack's `AgentsApiEngineeringPolicy` and `AgentsApiKiroKeyWrites`; off, the routes answer 404 |
+| `voc-agents-api` | `agents_handler.py` | `/agents/*` (incl. `/agents/plans*`, not admin-only), `/workflows/*`; the agents and workflows routes act in the workspace `X-Workspace-Id` names (its own `WS#{ws}#AGENT#…`, `#WORKFLOW#…` rows and registry; any member reads, its admins acting for themselves write, `shared/agents_gate.py`; its agents' runs start, are cancelled and decided there, and `/agents/plans*` lists and acts on that workspace's own plans, 8.00.00; load: an agent create there is one two-item transaction, a workflow create three items, all on the workspace's own partitions, its listing partition `WS#{ws}#AGENTS` small by design; with the engineering module a PRD run's project is checked to be of the run's own scope, the deployment's or the workspace's, one GetItem, `shared/engineering_prd.py`) | DynamoDB (agents Get/Put/Update/Query, aggregates read; with the engineering module a projected GetItem of voc-projects' `PROJECT#*` and one workspace id's `WS#{ws}#PROJECT#*` only, `lib/stacks/api-engineering-prd-check.ts`), Step Functions start/stop on `voc-agent-run` only; with the engineering agents (on unless `-c engineeringAgents=false`) the engineering routes' grants (`engineeringReads` in `lib/stacks/api-assistant-lambdas.ts`: voc-engineering reads and the run requests' writes, the board and start functions by name, the run workspace's reads), part of them in VocCoreStack's `AgentsApiEngineeringPolicy` and `AgentsApiKiroKeyWrites`; off, the routes answer 404 |
 | `voc-mcp-global-api` | `mcp_global_handler.py` | `POST /mcp/global` (global MCP token) | DynamoDB projects `MCPGTOKEN` Get/Update, jobs audit Put; Cognito AdminGetUser/AdminListGroupsForUser; `lambda:InvokeFunction` on exactly Metrics/Settings/Memory/Projects/Agents/Engagement/Radar/FeedbackEdit/Integrations/FeedbackForm APIs |
 | `voc-mcp-tokens-api` | `mcp_tokens_handler.py` | `/connect/tokens/*` (Cognito) | DynamoDB projects `MCPGTOKEN` Query/Get/Put/Update + `PROJECT#*` Get (pin check), jobs audit Query; voc-workspaces GetItem on `WS#*` (a mint inside a workspace pins it, with the minter's own membership: `lambda/shared/request_workspace.py` `elevate=False`) |
 | `voc-engagement-api` | `engagement_handler.py` (routers in `shared/*_routes.py`) | `/participants/*`, `/feature-requests/*` (board authorizer: app + board pools), public `POST /unsubscribe` | DynamoDB participants + feature-requests RW, projects read, aggregates GetItem, KMS, `ses:SendEmail` (only with `-c emailFrom`, `ses:FromAddress` pinned), invoke itself (async send slices, no retries); the stack's workspace-resolution managed policy and Cognito `AdminGetUser` + `AdminListGroupsForUser` (`grantRequestWorkspace`, 8.00.00: the participants and board routes act in the request's workspace, for its admins or an entered platform admin, live-checked and audited in `AUDIT#WS#*`) |
@@ -182,12 +182,13 @@ workflows Query (keys only) and BatchWriteItem on `WS#{one id}#AGENT_REGISTRY`, 
 and `#RUN#*` in voc-agents (load: one keys-only Query a page per listed partition, then the registry); its feedback
 boards, Radar rows, library, plans and the S3 import bucket's staged files under `ws/{one id}/` by their own sweeps
 (the grants by sweep in `lib/utils/workspace-delete-grants.ts`); GetItem and UpdateItem of the migration lock's row
-(`MIGRATION#lock`); KMS; invoke itself. No Scan, with one exception: only with the engineering agents (on unless
-`-c engineeringAgents=false`) and `-c engineeringWorkspace=<id>`, a keys-only Scan of voc-engineering and
-BatchWriteItem of `WS#<id>#*` (LeadingKeys binds the write, not the Scan; the code's prefix filter and per-key check
-hold it to the id's keys), the version deletes under `ws/<id>/*` of voc-eng-workspace, and that scope's voc-agents
-families and engineering credentials parameters (sweeps `engineering` and `engineering_agents`); that workspace is
-deleted like any other.
+(`MIGRATION#lock`); KMS; invoke itself. No Scan, with one exception: with the engineering agents (on unless
+`-c engineeringAgents=false`; every workspace has its own since 8.00.00, `lambda/shared/engineering_scope.py`
+`scope_of`), a keys-only Scan of voc-engineering and BatchWriteItem of `WS#{one id}#*` (LeadingKeys binds the write,
+not the Scan; the code's prefix filter and per-key check hold it to the deleted workspace's keys), the version deletes
+under `ws/{one id}/*` of voc-eng-workspace, and the workspace's own voc-agents families (`CONNECTIONS#{ws}…`,
+`ISSUE_RUN#{ws}`, …) and engineering credentials parameters (sweeps `engineering` and `engineering_agents`), for every
+deleted workspace.
 
 Not behind API Gateway (Processing stack): `voc-workspace-export` — `lambda/jobs/workspace_export/handler.py`
 (docs/multi-workspace.md "Export and delete"; `lib/stacks/workspace-export-worker.ts`), async invoke by
@@ -229,10 +230,10 @@ partitions, read once an export, none hot); workspaces Query on `WS#{one id}` an
 `ListMultipartUploadParts` under `ws/{one id}/exports/*` only, and `s3:DeleteObject` on its own work objects
 (`ws/{one id}/exports/*/work/*`) only; read-only on the workspace's own objects: `s3:ListBucket` with `s3:prefix`
 `ws/{one id}/*` and `s3:GetObject` on `ws/{one id}/*` (`lambda/shared/ws_repo.py` `WorkspaceObjects` lists and
-reads the event's workspace only, never its exports); KMS; invoke itself; the `jobs` publish policy. No Scan but one (only with
-the engineering agents (on unless `-c engineeringAgents=false`) and `-c engineeringWorkspace=<id>`, a Scan of voc-engineering, which IAM can't condition,
-held by the code's filter on `WS#{ws}#` and its row check to that one workspace's rows, the `default` originals in its
-reach too, and `s3:ListBucket` of voc-eng-workspace with `s3:prefix` `ws/<id>/*`), no other delete, no
+reads the event's workspace only, never its exports); KMS; invoke itself; the `jobs` publish policy. No Scan but one (with
+the engineering agents, on unless `-c engineeringAgents=false`, for every workspace's export since 8.00.00: a Scan of voc-engineering, which IAM can't condition,
+held by the code's filter on `WS#{ws}#` and its row check to the exported workspace's rows, the `default` scope's and
+other workspaces' rows in its reach too, and `s3:ListBucket` of voc-eng-workspace with `s3:prefix` `ws/{one id}/*`), no other delete, no
 DynamoDB delete, no SSM or Secrets Manager (credentials are never exported). The raw bucket expires objects tagged
 `voc-export=true` after 10 days and denies that tag, and a copy of an export object, outside `ws/{one id}/exports/*`
 (`lib/stacks/core-buckets.ts`).
@@ -281,7 +282,7 @@ failing the job; without voc-workspaces the deployment's job reads its own scope
 `participants_walked: false`; load: three reads per listed workspace (the guard's GetItem, one people-index Query, at
 most 10 pages, the GetItem of its saved row), two for the deployment, the listing walked again (one Query per 100
 workspaces plus its re-walk), one UpdateItem per page that finds anyone and one or two per person erased, the
-participant erasure's own reads and writes per person, and one GetItem of the job's saved row at the end), (with the engineering agents, on unless `-c engineeringAgents=false`, the deployment's job only) the engineering agents' memory
+participant erasure's own reads and writes per person, and one GetItem of the job's saved row at the end), (with the engineering agents, on unless `-c engineeringAgents=false`; the deployment's job in its own scopes and then every listed workspace's, a workspace's own job in its own scope alone, `lambda/jobs/retention/engineering_scopes.py`) the engineering agents' memory
 (`lambda/jobs/retention/agent_memory.py`: the address resolved to its account's `sub` in the user pool, a verified
 email only; the subs saved first in the job's partition, `AGENT_MEMORY#{address hash}`, 30-day `ttl`; each erased by
 `lambda/engineering/agent_memory/erasure.py` `erase_person_rows`; load: one `AdminGetUser` by the address (two on a
@@ -308,13 +309,14 @@ clears the row on the version it read; a run whose owed row could not be written
 that no later run makes the marks; a run that owes prints `RetentionLineageOwed`, every failure the handler sees
 `RetentionRunFailed` (a timeout, an out-of-memory or a killed invocation shows in the worker's Lambda `Errors` metric
 and its logs, not here: the worker has no DLQ), which alerting's `retention-runs` alarm sums; the marker is read again at each invocation's
-start), then (with the engineering agents, on unless `-c engineeringAgents=false`; every erasure of the deployment, and a retention window once it deleted an item of
-the deployment's own feedback; never a workspace's job) `engineering_lineage`
+start), then (with the engineering agents, on unless `-c engineeringAgents=false`; every erasure, and a retention window once it deleted an item
+a walked scope's runs may cite; the deployment's job in its own scopes and then every other workspace's, a workspace's own job
+in its own scope alone, `lambda/jobs/retention/engineering_scopes.py`) `engineering_lineage`
 (`lambda/jobs/retention/engineering_lineage.py`: an erased review's id removed from an engineering run's `META`
 `feedback.ids` and from an `ISSUE_RUN#` claim's `feedback_id`, each marked; load: an erasure reads the retention
 audit's sources once per job (the Query of `AUDIT#retention`, one row per run, its pages limited to 1 MB of whole
-rows; the sources then carried in the cursor), then one Query per 100 claims of the
-one `ISSUE_RUN#default` partition (every issue that ever started a run: a whole-partition read,
+rows; the sources then carried in the cursor), then, in each scope walked (`default` or a workspace id), one Query per 100 claims of its
+one `ISSUE_RUN#<scope>` partition (every issue that ever started a run there: a whole-partition read,
 bounded by the claims), one Query per 100 rows of each month's runs list since 2026-11 (one partition a month) and
 one Query per listed run for its `META` (a hot row of the run's board and router, read once and updated only where
 an erased id is cited, conditionally, read again and tried again at most 3 times), one BatchGetItem per 100 keys of
@@ -361,13 +363,15 @@ those two; UpdateItem of `list_ids`, `member_count`, `response_token_hash` and `
 deployment's `ASK#*`; DeleteItem `EMAIL#*`, `PERSON#*`, `LIST#*` and a workspace's `PARTICIPANTS`; BatchWriteItem the
 deployment's `TOKEN#*` and both scopes' `PROJECT#*` and `PERSON#*`, which IAM would let put there too: the code sends
 deletes only), (with the engineering agents only, on unless `-c engineeringAgents=false`; the reads and updates in a customer-managed
-policy of their own, `RetentionEngineeringPolicy`, attached to this role alone) voc-agents Query and UpdateItem of
-`ISSUE_RUN#default`, of `pk`, `sk`, `feedback_id`, `engineering_run_id`, `erased_evidence` only; voc-engineering Query of
-`WS#default#RUNLIST#*` and `WS#default#RUN#*` and UpdateItem of `WS#default#RUN#*`, of `pk`, `sk`, `feedback`,
-`erased_evidence` only (`SPECIFIC_ATTRIBUTES`, no returned values), Query of `WS#default#AMEM#*` and UpdateItem there of
-`author`, `prov_person`, `approved_by`, `by` only, `cognito-idp:AdminGetUser` on the user pool; (in the role's own
-policy) PutItem of `AUDIT#tombstone#agent_memory_person` and `AUDIT#delete`, PutItem of `WS#default#AMEM#*` of a
-confirmation row's attributes only, DeleteItem of `WS#default#AMEM#*`; voc-engineering under the audit-row guard;
+policy of their own, `RetentionEngineeringPolicy`, attached to this role alone; each partition below under every scope the
+erasure names, `<scope>` = `default` and any one workspace id, `lib/utils/migration-default.ts` `erasureScopesOf`) voc-agents
+Query and UpdateItem of `ISSUE_RUN#<scope>`, of `pk`, `sk`, `feedback_id`, `engineering_run_id`, `erased_evidence` only;
+voc-engineering Query of `WS#<scope>#RUNLIST#*` and `WS#<scope>#RUN#*` and UpdateItem of `WS#<scope>#RUN#*`, of `pk`,
+`sk`, `feedback`, `erased_evidence` only (`SPECIFIC_ATTRIBUTES`, no returned values), Query of `WS#<scope>#AMEM#*` and
+UpdateItem there of `author`, `prov_person`, `approved_by`, `by` only, `cognito-idp:AdminGetUser` on the user pool; (in
+the role's own policy) PutItem of `AUDIT#tombstone#agent_memory_person` and `AUDIT#delete`, PutItem of
+`WS#<scope>#AMEM#*` of a confirmation row's attributes only, DeleteItem of `WS#<scope>#AMEM#*`; voc-engineering under
+the audit-row guard;
 (every build) the boards' reads and update, the memberships' Scan, update and listing Query, the
 participants' update and a keys-only Query of a workspace's `gsi1-by-date` and `gsi4-by-feedback-id` partitions
 (`WS#{one id}#DATE#*`, `WS#{one id}#FEEDBACK#*`: a workspace's erasure finds its items there), none a delete or a

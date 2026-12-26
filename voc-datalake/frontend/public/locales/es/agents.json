@@ -140,7 +140,7 @@
       "skillsLine_other": "Habilidades · {{count, number}} versiones por revisar"
     },
     "drawer": {
-      "description": "Se ejecuta en su nombre, con los comentarios de la implementación.",
+      "description": "Se ejecuta en su nombre, con los comentarios del lugar donde está configurada.",
       "repository": "Repositorio",
       "noRepository": "Aún no hay un repositorio que pueda usar",
       "changeRepository": "Cambiar en Conexiones",
@@ -248,7 +248,7 @@
     },
     "meta": {
       "actsAs": "Actúa como {{name}}, que la activó",
-      "deploymentFeedback": "Comentarios de la implementación",
+      "deploymentFeedback": "Sus propios comentarios",
       "runs_one": "{{count, number}} ejecución",
       "runs_many": "{{count, number}} de ejecuciones",
       "runs_other": "{{count, number}} ejecuciones",
@@ -1969,7 +1969,7 @@
     }
   },
   "engineeringAgent": {
-    "deploymentFeedback": "Trabaja con el feedback del despliegue.",
+    "deploymentFeedback": "Trabaja solo con el feedback del lugar donde está configurado.",
     "setupTitle": "Configurar {{name}}",
     "connectionHint": "Con un disparador de incidencias de GitHub solo se muestran conexiones de GitHub.",
     "budgetHint": "Se guarda en su flujo de trabajo: lo que todas sus ejecuciones pueden gastar en un mes natural.",
