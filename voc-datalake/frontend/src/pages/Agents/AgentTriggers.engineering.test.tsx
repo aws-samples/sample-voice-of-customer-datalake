@@ -49,11 +49,12 @@ describe('TriggersSection for an engineering agent', () => {
     expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ triggers: [{ ...ISSUE, trusted_authors: true }] }))
   })
 
-  it('warns about a threshold kept with sources', () => {
+  it('warns about a threshold kept with sources and points to the New reviews trigger', () => {
     const triggers = [{ kind: 'threshold', count: 10, per: 'category', window_days: 7 } as const]
     renderWithQueryClient(<TriggersSection readOnly={false} onChange={vi.fn()}
       draft={draft({ triggers, scope: { all: true, categories: [], subcategories: [], sources: ['webscraper'] } })} />)
-    expect(screen.getByRole('alert')).toHaveTextContent('A threshold counts every source')
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'A threshold counts every source: use a New reviews trigger, which counts only the chosen sources, or clear the sources on the Settings tab.')
   })
 })
 

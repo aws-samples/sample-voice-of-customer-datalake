@@ -391,7 +391,7 @@ Pause and Resume are also in the automation's ⋯ menu, on its row and on its pa
 |---|---|
 | `new_reviews` | ≥ `min_new` in-scope reviews since the agent's cursor, and `cooldown_hours` have passed; an engineering agent counts only those of its kind (`dimensions.feedback_type`) |
 | `schedule` | every 12 h / 24 h / cron, in the agent's timezone |
-| `threshold` | `count` reviews per category or subcategory within `window_days` (the aggregator's `METRIC#daily_category#{cat}` and `METRIC#daily_subcategory#{cat}#{sub}` rows); refused with `scope.sources` (its counters have no source); an engineering agent with none of its kind in the window skips (`no_bug_reports`, `no_feature_requests`) and its baseline moves on |
+| `threshold` | `count` reviews per category or subcategory within `window_days` (the aggregator's `METRIC#daily_category#{cat}` and `METRIC#daily_subcategory#{cat}#{sub}` rows); refused with `scope.sources`, by design: its counters have no source dimension, so it would count every source's reviews (the refusal and the Triggers tab point to `new_reviews`, which counts only the scope's sources); an engineering agent with none of its kind in the window skips (`no_bug_reports`, `no_feature_requests`) and its baseline moves on |
 | `github_issue` (engineering agents with a GitHub connection) | an open issue of the connection's repository, ingested by the [GitHub Issues connector](github-issues.md) within `lookback_days` (1-30, default 7), classified as the agent's kind (or triaged as it, `requires_triage`; any kind for a `triage` stage) and in scope, that may start a run (below); at most one such trigger per agent |
 
 `scope.sources` (any agent): the `source_platform` ids its reviews must come from, at most 20 (none: every

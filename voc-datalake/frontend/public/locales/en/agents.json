@@ -156,7 +156,7 @@
     "all": "All categories",
     "some": "Watches: {{list}}",
     "sources": "Only these sources",
-    "sourcesHint": "Leave all unticked to watch every source. A threshold trigger counts every source, so it is not offered with sources."
+    "sourcesHint": "Leave all unticked to watch every source. A threshold trigger counts every source, so it is not offered with sources: use a New reviews trigger, which counts only these sources."
   },
   "list": {
     "createHint": "It is created disabled with its own editable copy of the “Reviews → Prototype” workflow. Configure triggers and the workflow, then enable it.",
@@ -300,7 +300,7 @@
       "subcategory": "Subcategory"
     },
     "engineeringHint": "What wakes the engineering agent. One run at a time, and never two runs for the same issue.",
-    "thresholdWithSources": "A threshold counts every source: remove it, or clear the sources on the Settings tab.",
+    "thresholdWithSources": "A threshold counts every source: use a New reviews trigger, which counts only the chosen sources, or clear the sources on the Settings tab.",
     "label": "Label",
     "labelHint": "On a public repository, an issue starts a run only with this label, which a maintainer adds.",
     "lookbackDays": "Look back (days)",
