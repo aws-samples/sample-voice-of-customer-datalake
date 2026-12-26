@@ -126,7 +126,7 @@ describe('VocApiStack: the settings API serves /settings/my-briefing', () => {
     const statements = policyStatementsOf(api(), 'SettingsLambdaRole');
     const snsStatements = statements.filter((s) => s.actions.some((a) => a.startsWith('sns:')));
     expect(snsStatements.map((s) => [s.actions, s.resource.includes('voc-briefing-')])).toStrictEqual([
-      [['sns:Subscribe', 'sns:Unsubscribe', 'sns:GetSubscriptionAttributes'], true],
+      [['sns:Subscribe', 'sns:Unsubscribe', 'sns:GetSubscriptionAttributes', 'sns:SetSubscriptionAttributes'], true],
     ]);
     // AdminGetUser: the brief's email; with AdminListGroupsForUser, the live platform-admin check of
     // PUT /settings/appearance (lambda/shared/platform_admin_gate.py). Reads only.

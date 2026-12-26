@@ -131,10 +131,11 @@ class TestMailer:
         assert 'Otwórz podsumowanie: https://voc.example.com/' in message.splitlines()
         assert 'Dzisiaj:' in message
 
-    def test_publish_targets_the_readers_own_filter(self, monkeypatch):
+    def test_publish_targets_the_readers_own_filter_and_names_the_scopes(self, monkeypatch):
         sns = MagicMock()
         monkeypatch.setattr(mailer, '_client', {'sns': sns})
         monkeypatch.setenv('BRIEFING_TOPIC_ARN', 'arn:aws:sns:us-east-1:123456789012:voc-briefing')
-        mailer.publish('sub-ana', 'S', 'M')
+        mailer.publish('sub-ana', 'S', 'M', ['ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8', 'deployment'])
         assert sns.publish.call_args.kwargs['MessageAttributes'] == {
-            'sub': {'DataType': 'String', 'StringValue': 'sub-ana'}}
+            'sub': {'DataType': 'String', 'StringValue': 'sub-ana'},
+            'scope': {'DataType': 'String.Array', 'StringValue': '["ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8", "deployment"]'}}

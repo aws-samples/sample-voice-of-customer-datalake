@@ -28,8 +28,9 @@ from briefing.todos import TODO_PROVIDERS, PersonalTables, Reader
 from briefing.writer import PersonalInput, Words, write_org, write_personal
 from shared import briefing_prefs as prefs
 from shared import briefing_store as store
-from shared import job_notices
+from shared import deployment_freeze, job_notices
 from shared.brief_cards import SEVERITIES, BriefCard, BriefContext, CardAction, Severity
+from shared.briefing_mail import message_scopes
 from shared.briefing_requests import REASON_SCHEDULED
 from shared.category_access import CategoryScope
 from shared.category_gate import scope_for_caller
@@ -200,13 +201,14 @@ def _store_brief(tables: Tables, reader: Reader, day: str, fields: Mapping[str, 
 
 
 def _deliver(reader: Reader, row: Mapping[str, Any], cards: Iterable[BriefCard], words: Words,
-             settings: Mapping[str, Any], day: str, site_url: str) -> bool:
-    """Mail a scheduled brief when the reader turned email on (SNS delivers only once confirmed)."""
+             settings: Mapping[str, Any], day: str, site_url: str, workspace: WorkspaceScope | None) -> bool:
+    """Mail a scheduled brief when the reader turned email on (SNS delivers only once confirmed), under its scopes
+    (shared/briefing_mail.py ``message_scopes``: default's also under ``deployment``, the scope its copy came from)."""
     if not (settings['enabled'] and settings['email'] and row.get('subscription_arn')):
         return False
     subject, message = mailer.compose(cards=list(cards), headline=words.headline, summary=words.summary,
                                       language=str(settings['language']), day=day, site_url=site_url)
-    mailer.publish(reader.sub, subject, message)
+    mailer.publish(reader.sub, subject, message, message_scopes(workspace, deployment_freeze.move_state()))
     return True
 
 
@@ -285,7 +287,7 @@ def build_for_user(tables: Tables, request: BuildRequest, now: datetime) -> dict
     }, workspace)
     notify_brief(request.sub, day, store.STATUS_READY, workspace)
     mailed = request.reason == REASON_SCHEDULED and _deliver(
-        reader, row, cards, words, settings, day, request.site_url)
+        reader, row, cards, words, settings, day, request.site_url, workspace)
     logger.info('Brief built', extra={'cards': len(cards), 'model_calls': model_calls,
                                       'reason': request.reason, 'mailed': mailed})
     return {'outcome': 'built', 'model_calls': model_calls, 'cards': len(cards)}

@@ -206,8 +206,10 @@ export function briefingApiWiring(scope: Construct, uniqueName: (baseName: strin
     },
     grant: (role) => {
       queue.grantSendMessages(role);
+      // Subscribe / Unsubscribe / GetSubscriptionAttributes: the caller's own email subscription; and
+      // SetSubscriptionAttributes: its filter policy, the scopes that mail the person (lambda/shared/briefing_mail.py).
       role.addToPrincipalPolicy(new iam.PolicyStatement({
-        actions: ['sns:Subscribe', 'sns:Unsubscribe', 'sns:GetSubscriptionAttributes'],
+        actions: ['sns:Subscribe', 'sns:Unsubscribe', 'sns:GetSubscriptionAttributes', 'sns:SetSubscriptionAttributes'],
         resources: [topicArn],
       }));
       userPool.grant(role, 'cognito-idp:AdminGetUser');

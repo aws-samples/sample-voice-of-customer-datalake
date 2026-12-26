@@ -1,7 +1,8 @@
 """The brief by email: plain text through the brief SNS topic, to the reader only.
 
-Each message carries the reader's ``sub`` as a message attribute; their one email
-subscription's filter policy is ``{"sub": [<sub>]}``, so nobody else receives it.
+Each message carries the reader's ``sub`` and its brief's ``scope`` as message attributes; their one email
+subscription's filter policy is ``{"sub": [<sub>], "scope": [<scopes that mail them>]}`` (shared/briefing_mail.py),
+so nobody else receives it, and a scope that turned their email off does not.
 It holds the headline, one line per card, at most ``MAX_QUOTES`` customer quotes —
 already PII-redacted and taken only from cards of the reader's own brief (so only
 from categories they can see) — and a link to Home. No emojis, no HTML.
@@ -11,6 +12,7 @@ line with the date; the body is in the reader's language.
 """
 from __future__ import annotations
 
+import json
 import os
 from collections.abc import Iterable, Mapping
 from typing import Any, Final
@@ -18,6 +20,7 @@ from typing import Any, Final
 import boto3
 
 from shared.brief_cards import BriefCard
+from shared.briefing_mail import SCOPE_ATTRIBUTE
 from shared.briefing_store import TOPIC_ENV
 
 MAX_QUOTES: Final = 3
@@ -87,10 +90,13 @@ def compose(*, cards: list[BriefCard], headline: str, summary: str, language: st
     return subject, '\n'.join(lines)[:MAX_MESSAGE_CHARS]
 
 
-def publish(sub: str, subject: str, message: str) -> None:
-    """Send to the reader's own subscription only (the ``sub`` attribute their filter policy matches)."""
+def publish(sub: str, subject: str, message: str, scopes: list[str]) -> None:
+    """Send to the reader's own subscription only (the ``sub`` attribute their filter policy matches), under the
+    ``scope`` (a list: shared/briefing_mail.py ``message_scopes``) the filter lists while the scope mails them."""
     topic = os.environ.get(TOPIC_ENV, '')
     if not topic:
         return
     _sns().publish(TopicArn=topic, Subject=subject, Message=message,
-                   MessageAttributes={'sub': {'DataType': 'String', 'StringValue': sub}})
+                   MessageAttributes={'sub': {'DataType': 'String', 'StringValue': sub},
+                                      SCOPE_ATTRIBUTE: {'DataType': 'String.Array',
+                                                        'StringValue': json.dumps(scopes)}})
