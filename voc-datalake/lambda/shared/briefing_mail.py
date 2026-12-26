@@ -45,10 +45,6 @@ DEPLOYMENT_SCOPE: Final = 'deployment'
 MAX_ATTEMPTS: Final = 3
 
 
-class MailRowContended(RuntimeError):
-    """The person's row kept changing under every attempt (``MAX_ATTEMPTS``): the save is answered as a retry."""
-
-
 def scope_name(workspace: WorkspaceScope | None) -> str:
     """The scope of the brief of ``workspace`` (``deployment`` for None)."""
     return DEPLOYMENT_SCOPE if workspace is None else workspace.ws
