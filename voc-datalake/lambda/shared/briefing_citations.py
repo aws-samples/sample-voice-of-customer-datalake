@@ -38,6 +38,7 @@ from botocore.exceptions import ClientError
 from shared import briefing_store as store
 from shared.aws import is_conditional_check_failure
 from shared.ingest_tables import table_view
+from shared.review_citations import review_rows
 from shared.timestamps import now_iso, parse_iso
 from shared.ws_repo import WorkspaceScope
 
@@ -116,8 +117,9 @@ def backfill_done(table: Any) -> bool:
 def card_quotes(card: Mapping[str, Any]) -> list[Mapping[str, Any]]:
     """A card's quotes (``facts.quotes``), the well-formed ones."""
     facts = card.get('facts')
-    quotes = facts.get('quotes') if isinstance(facts, Mapping) else None
-    return [q for q in quotes if isinstance(q, Mapping)] if isinstance(quotes, list) else []
+    if not isinstance(facts, Mapping) or not isinstance(facts.get('quotes'), list):
+        return []
+    return [quote for quote in facts['quotes'] if isinstance(quote, Mapping)]
 
 
 def card_cited(card: Mapping[str, Any]) -> list[str]:
@@ -174,11 +176,8 @@ def drop_all(table: Any, keys: Iterable[Mapping[str, Any]], *, workspace: Worksp
 
 def citations(table: Any, feedback_id: str, *, workspace: WorkspaceScope | None) -> list[dict[str, Any]]:
     """Every index row of ``feedback_id`` in the scope (strongly consistent, every page), its erasure mark left out."""
-    rows = table_view(workspace, table).iter_query(
-        'pk', citation_partition(workspace), sort_condition='begins_with(#s, :s)', ConsistentRead=True,
-        FilterExpression='#f = :f', ExpressionAttributeNames={'#f': FEEDBACK_ID, '#s': 'sk'},
-        ExpressionAttributeValues={':f': feedback_id, ':s': _sort_prefix(feedback_id)})
-    return [dict(row) for row in rows if is_scope_brief({'pk': row.get(BRIEF_PK), 'sk': row.get(BRIEF_SK)}, workspace)]
+    return review_rows(table, citation_partition(workspace), feedback_id, (BRIEF_PK, BRIEF_SK), is_scope_brief,
+                       scope=workspace)
 
 
 # ── An erasure's marks ─────────────────────────────────────────────────────────────────────────────────────────

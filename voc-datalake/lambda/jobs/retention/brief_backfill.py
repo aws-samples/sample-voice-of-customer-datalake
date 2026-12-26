@@ -37,7 +37,7 @@ from shared import briefing_store as store
 from shared.aws import is_conditional_check_failure
 from shared.brief_index_writes import index_existing
 from shared.logging import logger
-from shared.project_walk import StuckQuery, checked_key
+from shared.project_walk import checked_key, scan_page
 
 PHASE: Final = 'brief_citations'
 #: The worker's own mode that runs the phase alone (a retention window with nothing to retain starts it).
@@ -99,16 +99,9 @@ def _save(aggregates_table: Any, read: Mapping[str, Any], moved: Mapping[str, An
 
 def _scan_page(aggregates_table: Any, start: Mapping[str, Any] | None) -> tuple[list[Any], dict[str, Any] | None]:
     """One keys-only page of the Scan from ``start``: the keys it found and the key the next page starts from."""
-    request: dict[str, Any] = {'ProjectionExpression': '#p, #s', 'Select': 'SPECIFIC_ATTRIBUTES',
-                               'FilterExpression': _FILTER, 'Limit': SCAN_PAGE,
-                               'ExpressionAttributeNames': dict(_NAMES), 'ExpressionAttributeValues': dict(_VALUES)}
-    if start:
-        request['ExclusiveStartKey'] = dict(start)
-    page = aggregates_table.scan(**request)
-    following = page.get('LastEvaluatedKey') or None
-    if following is not None and start and dict(following) == dict(start):
-        raise StuckQuery('the brief backfill Scan answered with the key it started from')
-    return list(page.get('Items') or []), dict(following) if following else None
+    return scan_page(aggregates_table, start, ProjectionExpression='#p, #s', Select='SPECIFIC_ATTRIBUTES',
+                     FilterExpression=_FILTER, Limit=SCAN_PAGE, ExpressionAttributeNames=dict(_NAMES),
+                     ExpressionAttributeValues=dict(_VALUES))
 
 
 def step(aggregates_table: Any, now: datetime | None = None) -> bool:

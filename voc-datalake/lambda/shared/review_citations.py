@@ -150,15 +150,26 @@ def index(table: Any, family: Family, artifact: Mapping[str, Any], ids: Iterable
     return kept
 
 
-def citations(table: Any, family: Family, feedback_id: str, *, scope: WorkspaceScope | None) -> list[dict[str, Any]]:
-    """Every index row of ``feedback_id`` in the family's partition of ``scope`` (strongly consistent, every page), its
-    erasure mark and any row naming no artifact of the scope left out."""
+def review_rows(table: Any, partition: str, feedback_id: str, names: tuple[str, str],
+                keep: Callable[[Mapping[str, Any], WorkspaceScope | None], bool], *,
+                scope: WorkspaceScope | None) -> list[dict[str, Any]]:
+    """Every row of an index ``partition`` of ``scope`` keyed ``{feedback_id}#…`` that names ``feedback_id`` (one
+    strongly consistent Query of the sort key's prefix, every page; the filter keeps out an id that is another's
+    prefix) and whose artifact, the key its ``names`` hold, ``keep`` admits in ``scope``. The briefs' index reads its
+    rows so too (shared/briefing_citations.py)."""
     rows = table_view(scope, table).iter_query(
-        'pk', family.partition(scope), sort_condition='begins_with(#s, :s)', ConsistentRead=True,
+        'pk', partition, sort_condition='begins_with(#s, :s)', ConsistentRead=True,
         FilterExpression='#f = :f', ExpressionAttributeNames={'#f': FEEDBACK_ID, '#s': 'sk'},
         ExpressionAttributeValues={':f': feedback_id, ':s': f'{feedback_id}#'})
-    return [dict(row) for row in rows
-            if family.owns({'pk': row.get(ARTIFACT_PK), 'sk': row.get(ARTIFACT_SK)}, scope)]
+    pk_name, sk_name = names
+    return [dict(row) for row in rows if keep({'pk': row.get(pk_name), 'sk': row.get(sk_name)}, scope)]
+
+
+def citations(table: Any, family: Family, feedback_id: str, *, scope: WorkspaceScope | None) -> list[dict[str, Any]]:
+    """Every index row of ``feedback_id`` in the family's partition of ``scope``, its erasure mark, an unlinked row
+    and any row naming no artifact of the scope left out."""
+    return review_rows(table, family.partition(scope), feedback_id, (ARTIFACT_PK, ARTIFACT_SK), family.owns,
+                       scope=scope)
 
 
 def artifact_of(row: Mapping[str, Any]) -> dict[str, str]:

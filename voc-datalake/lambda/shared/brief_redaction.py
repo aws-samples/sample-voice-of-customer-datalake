@@ -31,7 +31,7 @@ from shared import briefing_store as store
 from shared.aws import is_conditional_check_failure
 from shared.brief_cards import CODE_TITLE_FIELD, MODEL_ONLY_KINDS, TRENDING_KIND
 from shared.ingest_tables import table_view
-from shared.timestamps import now_iso
+from shared.review_citations import evidence_mark
 from shared.ws_repo import WorkspaceScope
 
 MARK_FIELD: Final = store.ERASED_FIELD
@@ -141,11 +141,7 @@ def redact_row(table: Any, key: Mapping[str, Any], erased: set[str], mark: Mark,
 def sentinel_mark(sentinel: Mapping[str, Any]) -> Mark:
     """The ``erased_evidence`` an erasure's mark (shared/briefing_citations.py ``put_erased``) gives: its job and
     mode, the count adding up."""
-    def mark(previous: object, removed: int) -> dict[str, Any]:
-        before = previous.get('count') if isinstance(previous, Mapping) else 0
-        named = {name: sentinel[name] for name in citations.MARK_FIELDS if isinstance(sentinel.get(name), str)}
-        return {'count': int(before or 0) + removed, **named, 'at': now_iso()}
-    return mark
+    return lambda previous, removed: evidence_mark(previous, removed, sentinel)
 
 
 def settle(table: Any, key: Mapping[str, Any], ids: Sequence[str], now: datetime, *,

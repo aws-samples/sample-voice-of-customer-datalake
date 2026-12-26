@@ -53,7 +53,7 @@ from shared.ingest_tables import table_view
 from shared.memory_policy import SCOPE_COMPANY, SCOPE_PERSONAL, STATUSES
 from shared.memory_store import CITATIONS_INDEXED, status_partition
 from shared.platform_workspaces import listing_ids_by_id_page
-from shared.project_walk import ID_PAGE, StuckQuery, checked_key, query_page
+from shared.project_walk import ID_PAGE, checked_key, query_page, scan_page
 from shared.review_copies import CONVERSATION_FIELDS, index_memory, settle
 from shared.review_quotes import cited_ids
 from shared.workspace_ids import is_workspace_id
@@ -110,20 +110,14 @@ def _save(aggregates: Any, read: Mapping[str, Any], moved: Mapping[str, Any]) ->
 
 def _stamp_page(conversations: Any, start: Mapping[str, Any] | None) -> dict[str, Any] | None:
     """One page of the keys-only Scan: each record with no kind stamped ``chat``; the next page's start."""
-    request: dict[str, Any] = {
-        'ProjectionExpression': '#p, #s', 'Select': 'SPECIFIC_ATTRIBUTES', 'Limit': 500,
-        'FilterExpression': 'attribute_not_exists(#k) AND begins_with(#s, :c)',
-        'ExpressionAttributeNames': {'#p': 'pk', '#s': 'sk', '#k': 'kind'},
-        'ExpressionAttributeValues': {':c': CONVERSATION_SK_PREFIX}}
-    if start:
-        request['ExclusiveStartKey'] = dict(start)
-    page = conversations.scan(**request)
-    for row in page.get('Items') or []:
+    rows, following = scan_page(
+        conversations, start, ProjectionExpression='#p, #s', Select='SPECIFIC_ATTRIBUTES', Limit=500,
+        FilterExpression='attribute_not_exists(#k) AND begins_with(#s, :c)',
+        ExpressionAttributeNames={'#p': 'pk', '#s': 'sk', '#k': 'kind'},
+        ExpressionAttributeValues={':c': CONVERSATION_SK_PREFIX})
+    for row in rows:
         _stamp(conversations, row)
-    following = page.get('LastEvaluatedKey') or None
-    if following is not None and start and dict(following) == dict(start):
-        raise StuckQuery('the chat records Scan answered with the key it started from')
-    return dict(following) if following else None
+    return following
 
 
 def _stamp(conversations: Any, row: Mapping[str, Any]) -> None:
