@@ -16,14 +16,13 @@ from category_access_fixtures import CATEGORIES_CONFIG
 from feedback_edit_fixtures import ADMIN_CLAIMS, ITEM
 from moto import mock_aws
 from moto_helpers import invoke, pk_sk_table, rest_event, seeded_category_edit_tables
+from workspace_fixtures import EDITOR, VIEWER
 
 import feedback_edit_handler
 from shared.workspace_request import RequestWorkspace
 
 WS_A = 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8'
 WS_B = 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D9'
-EDITOR = {'sub': 'sub-ed', 'cognito:groups': 'users', 'cognito:username': 'ed'}
-VIEWER = {'sub': 'sub-vi', 'cognito:groups': 'users', 'cognito:username': 'vi'}
 MEMBER_B = {'sub': 'sub-bo', 'cognito:groups': 'users', 'cognito:username': 'bo'}
 #: In the deployment's ``admins`` group: it grants nothing inside a workspace (W7e).
 GROUP_ADMIN = {'sub': 'sub-ga', 'cognito:groups': 'admins', 'cognito:username': 'ga'}

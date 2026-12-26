@@ -371,6 +371,13 @@ class TestAPlatformAdminEntry:
 VIEWER_A = {'sub': 'sub-val', 'cognito:groups': 'users', 'cognito:username': 'val'}
 
 
+def _feedback_texts(world, api_gateway_event, lambda_context, claims: dict, ws: str | None) -> list[str]:
+    """The texts of the feedback ``claims`` reads through ``GET /feedback`` in ``ws`` (deployment-wide for None)."""
+    response, body = world.get(api_gateway_event, lambda_context, '/feedback', claims=claims, ws=ws)
+    assert response['statusCode'] == 200, body
+    return sorted(item['original_text'] for item in body['items'])
+
+
 class TestTheAccessCheckReadsTheWorkspacesConfig:
     """7.08.00: the feedback routes' category access check (shared/category_gate.py ``scope_for_event``) reads the
     request's workspace's restricted sources and categories, the deployment's without the header."""
@@ -383,9 +390,7 @@ class TestTheAccessCheckReadsTheWorkspacesConfig:
 
     @staticmethod
     def _texts(world, api_gateway_event, lambda_context, ws: str | None) -> list[str]:
-        response, body = world.get(api_gateway_event, lambda_context, '/feedback', claims=VIEWER_A, ws=ws)
-        assert response['statusCode'] == 200, body
-        return sorted(item['original_text'] for item in body['items'])
+        return _feedback_texts(world, api_gateway_event, lambda_context, VIEWER_A, ws)
 
     @pytest.fixture(autouse=True)
     def _a_viewer(self, world):
@@ -413,9 +418,7 @@ class TestTheCategoryScopeIsTheWorkspaces:
 
     @staticmethod
     def _texts(world, api_gateway_event, lambda_context, ws: str | None) -> list[str]:
-        response, body = world.get(api_gateway_event, lambda_context, '/feedback', claims=MEMBER_A, ws=ws)
-        assert response['statusCode'] == 200, body
-        return sorted(item['original_text'] for item in body['items'])
+        return _feedback_texts(world, api_gateway_event, lambda_context, MEMBER_A, ws)
 
     @pytest.fixture(autouse=True)
     def _restricted_in_a(self, world):
