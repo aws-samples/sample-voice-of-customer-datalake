@@ -27,12 +27,12 @@ from jobs.workspace_export.pages import TABLE_KEY, Page, Row, items, key, last_k
 from jobs.workspace_export.secret_scan import scanned_row
 from shared.agents_store import CONNECTION_ID_RE
 from shared.engineering_agent_runs import CONNECTION_ROW_PREFIX
-from shared.engineering_agents_partitions import attestations_pk, checked_partition, connections_pk
+from shared.engineering_agents_partitions import ENGINEERING_AGENTS, attestations_pk, checked_partition, connections_pk
 from shared.ws_repo import WorkspaceScope
 
-__all__ = ['ENTITY', 'agents_rows_page', 'own_partitions']
+__all__ = ['ENTITY', 'agents_rows_page']
 
-ENTITY: Final = 'engineering_agents'
+ENTITY: Final = ENGINEERING_AGENTS
 #: The rows one Query page reads at most.
 PAGE_LIMIT: Final = 100
 #: The partitions one cursor carries at most: the three fixed ones and one per connection (a deployment keeps at most

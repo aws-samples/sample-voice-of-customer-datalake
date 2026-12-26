@@ -5,14 +5,11 @@
  * deployment's own parameters; only with -c engineeringWorkspace (default's delete) do the deployment's two
  * engineering paths stay deletable, whole.
  */
-import type { Template } from 'aws-cdk-lib/assertions';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { z } from 'zod';
 
-import { IamAnyPolicySchema, RawIamStatementSchema } from '../test-support/iam-statements';
+import { deleteRoleStatements, type RawStatement } from '../test-support/delete-role-statements';
 import { synthProcessingTemplate } from '../test-support/processing-stack-fixture';
 import { SYNTH_TIMEOUT_MS } from '../test-support/synth-app';
-import { findWorkerFunction } from '../test-support/worker-function';
 import { byCodeUnit } from '../utils/compare';
 import { WORKSPACE_HARD_DELETE_CONTEXT } from '../utils/workspace-hard-delete';
 
@@ -20,20 +17,6 @@ const ONE = `ws_${'?'.repeat(26)}`;
 const SCOPE_ID = 'ws_01JD8X6V3KQ0Z5R7T9W2M4N6PA';
 const SEGMENTS = [`voc/engineering/ws/${ONE}`, `voc/engineering-token/ws/${ONE}`, `voc/engineering-kiro/ws/${ONE}`];
 const PLUGIN_CREDENTIALS = `voc/ws/${ONE}/credentials`;
-const RawPolicySchema = z.object({ Type: IamAnyPolicySchema.shape.Type, Properties: z.object({
-  Roles: z.array(z.unknown()).optional(), PolicyDocument: z.object({ Statement: z.array(RawIamStatementSchema) }) }) });
-type RawStatement = z.infer<typeof RawIamStatementSchema>;
-
-/** Every statement of the delete role's policies, raw (`NotResource` kept). */
-function deleteRoleStatements(template: Template): RawStatement[] {
-  const role = String(findWorkerFunction(template, 'voc-workspace-delete-').Role['Fn::GetAtt'][0]);
-  return [...Object.values(template.findResources('AWS::IAM::Policy')),
-    ...Object.values(template.findResources('AWS::IAM::ManagedPolicy'))]
-    .map((resource) => RawPolicySchema.parse(resource).Properties)
-    .filter((properties) => (properties.Roles ?? []).some((attached) => JSON.stringify(attached) === JSON.stringify({ Ref: role })))
-    .flatMap((properties) => properties.PolicyDocument.Statement);
-}
-
 /** The parameter names (after `:parameter/`) a statement's `Resource` or `NotResource` lists, sorted. */
 function parametersOf(value: unknown): string[] {
   return [...JSON.stringify(value ?? null).matchAll(/:parameter\/([^"]+)/g)].map((match) => match[1] ?? '')

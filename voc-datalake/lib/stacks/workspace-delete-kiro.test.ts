@@ -7,21 +7,13 @@
 import type { Template } from 'aws-cdk-lib/assertions';
 import { beforeAll, describe, expect, it } from 'vitest';
 
+import { deleteRoleStatements } from '../test-support/delete-role-statements';
 import { synthProcessingTemplate } from '../test-support/processing-stack-fixture';
 import { SYNTH_TIMEOUT_MS } from '../test-support/synth-app';
 import { findWorkerFunction } from '../test-support/worker-function';
 import { WORKSPACE_HARD_DELETE_CONTEXT } from '../utils/workspace-hard-delete';
 
 const WORKSPACE_SEGMENT = `voc/engineering-kiro/ws/ws_${'?'.repeat(26)}`;
-
-/** Every policy document attached to the delete job's role, serialized. */
-function deleteRolePolicies(template: Template): string[] {
-  const role = String(findWorkerFunction(template, 'voc-workspace-delete-').Role['Fn::GetAtt'][0]);
-  return [...Object.values(template.findResources('AWS::IAM::Policy')),
-    ...Object.values(template.findResources('AWS::IAM::ManagedPolicy'))]
-    .filter((policy) => JSON.stringify(policy.Properties?.Roles ?? []).includes(role))
-    .map((policy) => JSON.stringify(policy.Properties?.PolicyDocument));
-}
 
 describe.each([
   ['with a role on Kiro', 'kiro:fixer'],
@@ -39,7 +31,7 @@ describe.each([
   });
 
   it('may list and delete one workspace id\'s own Kiro segment, never the deployment\'s key', () => {
-    const text = deleteRolePolicies(template).join('\n');
+    const text = JSON.stringify(deleteRoleStatements(template));
     expect([text.includes(`${WORKSPACE_SEGMENT}"`), text.includes(`${WORKSPACE_SEGMENT}/*`)]).toStrictEqual([true, true]);
     expect(text).not.toContain('parameter/voc/engineering-kiro/api-key');
     expect(text).not.toContain('parameter/voc/engineering-kiro/*');

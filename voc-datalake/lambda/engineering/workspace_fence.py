@@ -27,7 +27,7 @@ from typing import Final
 
 from shared.engineering_scope import DEFAULT_ENGINEERING_SCOPE, current_scope
 from shared.tables import get_workspaces_table
-from shared.ws_repo import WorkspaceScope, WorkspaceStatusCache, workspace_is_active
+from shared.ws_repo import WORKSPACE_FIELD, WorkspaceStatusCache, scope_from_message, workspace_is_active
 
 __all__ = ['NOT_ACTIVE_CODE', 'NOT_ACTIVE_MESSAGE', 'workspace_open']
 
@@ -46,7 +46,8 @@ def _active(ws: str) -> bool:
     table = get_workspaces_table()
     if table is None:
         raise RuntimeError("the workspace's status cannot be read here (no WORKSPACES_TABLE)")
-    return workspace_is_active(table, WorkspaceScope(ws), _CACHE)
+    # (the layer builds the scope, shared/ws_repo.py: a malformed id is refused there)
+    return workspace_is_active(table, scope_from_message({WORKSPACE_FIELD: ws}), _CACHE)
 
 
 #: The status read, by workspace id: the seam the suites stand in for (lambda/conftest.py, every workspace active).

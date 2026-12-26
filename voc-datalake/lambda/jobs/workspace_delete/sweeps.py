@@ -80,7 +80,7 @@ from shared.dynamo_paging import KEYS_ONLY
 from shared.earliest_date import EARLIEST_DATE_ATTRIBUTE, earliest_date_key, meta_partition, parse_iso_date
 from shared.engagement_config import PARTICIPANTS_TABLE_ENV
 from shared.engineering_agent_runs import CONNECTION_ROW_PREFIX
-from shared.engineering_agents_partitions import attestations_pk, checked_partition, connections_pk
+from shared.engineering_agents_partitions import ENGINEERING_AGENTS, attestations_pk, checked_partition, connections_pk
 from shared.engineering_kiro_listing import listing_partition as kiro_listing_partition
 from shared.engineering_parameters import app_parameter, scoped_prefix
 from shared.engineering_scope import DEFAULT_ENGINEERING_SCOPE
@@ -1281,7 +1281,7 @@ APP_ROW: Final = 'GITHUB_APP#'
 #: credentials' names: ``engineering_parameter_names`` below.)
 #: The inventory kind the entry lists its partitions under (``note``): the fixed ones and each connection's
 #: attestations, which the verify pass reads.
-AGENTS_PARTITIONS_KIND: Final = 'engineering_agents'
+AGENTS_PARTITIONS_KIND: Final = ENGINEERING_AGENTS
 #: SSM's DeleteParameters takes at most this many names a call.
 SSM_DELETE_BATCH: Final = 10
 ENGINEERING_AGENTS_ROWS: Final = 'engineering_agents_rows'

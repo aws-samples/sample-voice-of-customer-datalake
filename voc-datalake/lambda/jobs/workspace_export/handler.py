@@ -438,19 +438,19 @@ class ExportRun:
         projects = ProjectSource(scope, *(ingest_table(scope, resource, name)
                                           for name in (PROJECTS_TABLE, JOBS_TABLE, PARTICIPANTS_TABLE)))
         s3 = get_s3_client()
+        # voc-agents itself, for the rows keyed outside the workspace's: the plans its registry lists (W6b) and the
+        # engineering agents' rows (W7d), each checked to be the workspace's before it is read
+        agents = resource.Table(AGENTS_TABLE) if AGENTS_TABLE else None
         engineering = EngineeringSource(
             scope, ingest_table(scope, resource, ENGINEERING_TABLE) if ENGINEERING_TABLE else None,
-            WorkspaceObjects(scope, s3, ENGINEERING_WORKSPACE_BUCKET) if ENGINEERING_WORKSPACE_BUCKET else None,
-            # (W7d) voc-agents itself, for the engineering agents' rows keyed outside the workspace's (each checked)
-            resource.Table(AGENTS_TABLE) if AGENTS_TABLE else None)
+            WorkspaceObjects(scope, s3, ENGINEERING_WORKSPACE_BUCKET) if ENGINEERING_WORKSPACE_BUCKET else None, agents)
         self.source = Source(scope, ingest_table(scope, resource, FEEDBACK_TABLE), self.jobs, self.workspaces,
                              ingest_table(scope, resource, MEMORY_TABLE), projects,
                              LibrarySource(scope, ingest_table(scope, resource, PROJECTS_TABLE)),
                              AgentsSource(scope, ingest_table(scope, resource, AGENTS_TABLE)), engineering,
                              ingest_table(scope, resource, RADAR_TABLE) if RADAR_TABLE else None,
                              # (W6b) voc-agents itself for the plans its registry lists (plans.py)
-                             PlansSource(scope, ingest_table(scope, resource, AGENTS_TABLE),
-                                         resource.Table(AGENTS_TABLE) if AGENTS_TABLE else None))
+                             PlansSource(scope, ingest_table(scope, resource, AGENTS_TABLE), agents))
         # voc-conversations through the workspace's view (shared/ingest_tables.py: ``ws_table`` in a workspace).
         self.conversations = ConversationCount(scope, ingest_table(scope, resource, CONVERSATIONS_TABLE))
         self.objects = ExportObjects(scope, s3, RAW_DATA_BUCKET)

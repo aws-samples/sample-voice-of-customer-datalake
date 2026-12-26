@@ -16,8 +16,10 @@ from typing import Final
 from shared.agents_store import CONNECTION_ID_RE
 from shared.ws_repo import OutOfScopeError
 
-__all__ = ['attestations_pk', 'checked_partition', 'connections_pk']
+__all__ = ['ENGINEERING_AGENTS', 'attestations_pk', 'checked_partition', 'connections_pk']
 
+#: What both jobs call these families: the delete's inventory kind and the export's entity (the zip's folder).
+ENGINEERING_AGENTS: Final = 'engineering_agents'
 #: Between the connections' partition and a connection id: its attestations' partition.
 _ATTESTATIONS: Final = '#CI#'
 
