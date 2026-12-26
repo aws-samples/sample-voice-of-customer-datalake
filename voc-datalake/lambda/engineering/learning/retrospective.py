@@ -17,6 +17,9 @@ People's reactions on the host (7.10.00: the reviews and comments on the run's p
 access, the edits after its merge, a revert) come in through ``HostReactions``, a port the runtime answers with the
 run's latest recorded read (``reactions.host_reactions``; ``no_host_reactions`` where nothing is wired), and become the
 people's comments of every failure's evidence: they are the run's pull request's, no one task's (``task_id`` '').
+Since 8.00.00 a pull request people rejected or heavily edited is also a failure of its own (``pr_rejected``,
+``heavy_edit``), charged to the agent whose work it carries; ``reaction_failures.py`` adds it (the loop's read), most
+severe first.
 
 What it gives:
 
@@ -66,11 +69,15 @@ NO_VERSION: Final = 'none'
 OFF_SHAPE_VERSION: Final = 'unlabelled'
 
 Ending = Literal['done', 'failed', 'needs_human', 'timed_out', 'crashed', 'released', 'unfinished']
-FailureHow = Literal['no_go', 'failed', 'crashed', 'timed_out']
-#: Most severe first.
-SEVERITY: Final[Mapping[FailureHow, int]] = {'no_go': 0, 'failed': 1, 'crashed': 2, 'timed_out': 3}
+#: (8.00.00) ``pr_rejected`` and ``heavy_edit``: people's reactions to the run's pull request, charged to the agent
+#: whose work it carries (``reaction_failures.py``).
+FailureHow = Literal['pr_rejected', 'heavy_edit', 'no_go', 'failed', 'crashed', 'timed_out']
+#: Most severe first: what people did with the pull request, then the gate's NO-GO, then the board's endings.
+SEVERITY: Final[Mapping[FailureHow, int]] = {'pr_rejected': 0, 'heavy_edit': 1, 'no_go': 2, 'failed': 3,
+                                             'crashed': 4, 'timed_out': 5}
 #: The coach's failure kind (``skills.model.FAILURE_KINDS``) of each way an attempt fails.
-COACH_KIND: Final[Mapping[FailureHow, str]] = {'no_go': 'no_go', 'failed': 'error', 'crashed': 'error',
+COACH_KIND: Final[Mapping[FailureHow, str]] = {'pr_rejected': 'pr_rejected', 'heavy_edit': 'heavy_edit',
+                                               'no_go': 'no_go', 'failed': 'error', 'crashed': 'error',
                                                'timed_out': 'timeout'}
 #: What the supervisor's re-post reason says about the attempt it ended (supervisor.py), and who it is on the board.
 CRASHED_REASON: Final = 'crashed'
@@ -167,6 +174,11 @@ class FailedAttempt:
     how: FailureHow
     #: The gate's verdict, for a NO-GO.
     gate: GateVerdict | None = None
+    #: (8.00.00) What people did with the pull request, in a sentence made by rule (a people's reaction failure).
+    why: str = ''
+    #: (8.00.00) The run whose pull request it is, when that is another, earlier run's (a reaction read after that
+    #: run's retrospective, carried to this one: ``late_reactions.py``); '' for this run's own.
+    origin: str = ''
 
     @property
     def kind(self) -> str:
@@ -174,7 +186,10 @@ class FailedAttempt:
 
     @property
     def key(self) -> str:
-        """``<task>#<attempt>#<how>``: the failure, as a learning step names it."""
+        """``<task>#<attempt>#<how>``: the failure, as a learning step names it; a carried one's
+        ``late#<origin run>#<role>#<how>``."""
+        if self.origin:
+            return f'late#{self.origin}#{self.attempt.role}#{self.how}'
         return f'{self.attempt.task.task_id}#{self.attempt.attempt}#{self.how}'
 
     def order(self) -> tuple[int, int, str, int]:
@@ -320,13 +335,15 @@ def _failures(attempts: Sequence[Attempt], judged: Mapping[str, GateVerdict]) ->
     return sorted(failed, key=FailedAttempt.order)
 
 
-def _to_coach(failures: Sequence[FailedAttempt]) -> tuple[FailedAttempt, ...]:
-    """The first failure per role and coach kind, at most ``MAX_COACHED`` (the coach never coaches itself)."""
+def pick_to_coach(failures: Sequence[FailedAttempt],
+                  take: Callable[[FailedAttempt], bool] = lambda _failure: True) -> tuple[FailedAttempt, ...]:
+    """The first failure per role and coach kind, at most ``MAX_COACHED`` (the coach never coaches itself), in the
+    order given (most severe first); ``take`` may still refuse one (a carried failure another run claimed first)."""
     chosen: list[FailedAttempt] = []
     seen: set[tuple[str, str]] = set()
     for failure in failures:
         key = (failure.attempt.role, failure.kind)
-        if failure.attempt.role == 'coach' or key in seen:
+        if failure.attempt.role == 'coach' or key in seen or not take(failure):
             continue
         seen.add(key)
         chosen.append(failure)
@@ -359,11 +376,16 @@ def _scorecards(run: RunRecord, attempts: Sequence[Attempt]) -> tuple[ScoreLine,
     return tuple(lines[key] for key in sorted(lines))
 
 
+def run_attempts(run: RunRecord) -> list[Attempt]:
+    """Every agent attempt of the run, oldest first per task, as the retrospective reads them."""
+    return _attempts(run)[0]
+
+
 def build_retrospective(run: RunRecord, reactions: HostReactions = no_host_reactions) -> Retrospective:
     attempts, judged, unattributed = _attempts(run)
     failures = _failures(attempts, judged)
     return Retrospective(run=run, failures=tuple(failures[:MAX_LISTED]), failure_count=len(failures),
-                         to_coach=_to_coach(failures), scorecards=_scorecards(run, attempts),
+                         to_coach=pick_to_coach(failures), scorecards=_scorecards(run, attempts),
                          unattributed_no_go=unattributed, reactions=tuple(reactions(run)))
 
 
@@ -406,6 +428,8 @@ def evidence(failure: FailedAttempt, run: RunRecord, reactions: Sequence[HostRea
                            OUTPUT_CHARS))
     if failure.gate is not None:
         outputs.append(fit(_gate_text(failure.gate), OUTPUT_CHARS))
+    if failure.why:
+        outputs.append(fit(f'What people did with the pull request: {failure.why}', OUTPUT_CHARS))
     comments = tuple(fit(f'{reaction.kind}: {reaction.text}', COMMENT_CHARS) for reaction in reactions
                      if reaction.task_id in (task.task_id, ''))[:MAX_COMMENTS]
     return Evidence(task=fit(f'{task.title}\n\n{spec}', TASK_CHARS), outputs=tuple(outputs), comments=comments)

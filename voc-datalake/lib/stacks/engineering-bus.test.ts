@@ -526,7 +526,8 @@ describe('the engineering bus', () => {
     expect(deny).toMatchObject({
       Effect: 'Deny',
       Action: ['dynamodb:PutItem', 'dynamodb:UpdateItem', 'dynamodb:DeleteItem', 'dynamodb:BatchWriteItem'],
-      Condition: { 'ForAnyValue:StringLike': { 'dynamodb:LeadingKeys': ['WS#*#SKILL#*', 'WS#*#AMEM#*', 'WS#*#SCORE#*'] } },
+      Condition: { 'ForAnyValue:StringLike': { 'dynamodb:LeadingKeys': ['WS#*#SKILL#*', 'WS#*#AMEM#*', 'WS#*#SCORE#*',
+        'WS#*#REACTFAIL#*'] } },
     });
   });
 

@@ -105,6 +105,8 @@ const RUN_REGISTRY = 'WS#*#RUNS';
 export const SKILL_PARTITIONS = 'WS#*#SKILL#*';
 const ROLE_MEMORY_PARTITIONS = 'WS#*#AMEM#ROLE#*';
 const SCORECARD_PARTITIONS = 'WS#*#SCORE#*';
+/** A role's reaction failures read after their run's retrospective, carried to its next run (learning/late_reactions.py). */
+const LATE_REACTION_PARTITIONS = 'WS#*#REACTFAIL#*';
 /**
  * The agent roles of lambda/engineering/runtime/interface.py ROLES, which is the broker's connectors/identity.py
  * AGENT_ROLES (one execution role each); a Python test keeps this list and ROLES equal.
@@ -571,6 +573,9 @@ class EngineeringRuntime extends Construct {
    * - the roles' lessons in agent memory: the scope's bounded read (`Query`, `GetItem`) and the draft or its
    *   confirmation (`PutItem`, `UpdateItem` of the memory's count); never a person's memories, never a delete;
    * - the scorecards: `PutItem` only (each row is create-only; nothing here reads them back);
+   * - (8.00.00) the late reaction failures (`WS#*#REACTFAIL#*`): a reaction read after its run's retrospective,
+   *   carried create-only to the next run of the role, and that run's create-only claim (`GetItem`, `Query`,
+   *   `PutItem`; never an update or a delete);
    * - Converse on the allowlisted Claude models (one call per failure, at most three per run);
    * - an asynchronous invoke of this function itself, by name (a reference to it would be a cycle), so the
    *   retrospective and each failure run in invocations of their own.
@@ -595,6 +600,10 @@ class EngineeringRuntime extends Construct {
     role.addToPrincipalPolicy(keyed('LearningRoleLessons',
       ['dynamodb:GetItem', 'dynamodb:Query', 'dynamodb:PutItem', 'dynamodb:UpdateItem'], [ROLE_MEMORY_PARTITIONS]));
     role.addToPrincipalPolicy(keyed('LearningScorecards', ['dynamodb:PutItem'], [SCORECARD_PARTITIONS]));
+    // (8.00.00) the late reaction failures: each row create-only (a carried failure, a run's claim of it), read back
+    // by a later run's retrospective; never an update or a delete
+    role.addToPrincipalPolicy(keyed('LearningLateReactions',
+      ['dynamodb:GetItem', 'dynamodb:Query', 'dynamodb:PutItem'], [LATE_REACTION_PARTITIONS]));
     grantClaudeModels(role, 'invoke', { customModels: false });   // the coach asks Claude only (coach/model.py)
     grantInvokeByName(cdk.Stack.of(this), role, [functionName], 'LearningHandsOnToItself');
   }

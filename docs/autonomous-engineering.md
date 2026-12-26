@@ -916,10 +916,12 @@ and credential scopes, the harness, its tool policy and model, budgets and caps,
 stop-at-the-pull-request rule, the safety and prompt-injection instructions, the gate's bar.
 
 **The learning loop.** Once an ended run has no busy agent, the runtime invokes itself with `retrospective` (async, no
-retries). It finds failed, timed-out, crashed and NO-GO attempts (`learning/retrospective.py`), takes at most 3 to the
-coach, drafts one rule-made lesson each in agent memory (`learning/loop.py`), and writes one create-only scorecard row
-per skill version, `WS#<ws>#SCORE#<connection>#<role>#<version>` / `RUN#<run>` (`learning/scorecard.py`). Grants:
-`grantLearning` in `lib/stacks/engineering-runtime.ts`, no delete.
+retries). It finds failed, timed-out, crashed and NO-GO attempts (`learning/retrospective.py`) and, since 8.00.00, a
+pull request people rejected or heavily edited (below), takes at most 3 to the coach, people's reactions first, then
+NO-GOs, failures, crashes and time-outs, the first per role and kind, drafts one rule-made lesson each in agent memory
+(`learning/loop.py`), and writes one create-only scorecard row per skill version,
+`WS#<ws>#SCORE#<connection>#<role>#<version>` / `RUN#<run>` (`learning/scorecard.py`). Grants: `grantLearning` in
+`lib/stacks/engineering-runtime.ts`, no delete.
 
 <a id="peoples-reactions-on-the-host"></a>**People's reactions on the host**: what people did with a run's pull
 request, read by the broker's `reactions` operation (`connectors/reactions.py`) for the runtime's role only. It reads
@@ -930,7 +932,25 @@ non-bot authors with write access; the coach sees labels, not handles.
   monitor's "Read reactions now".
 - Records: `WS#<ws>#RUN#<run>` / `REACTIONS#<read_at>` (run monitor) and `HUMAN#<run>#<read_at>` in the scorecard
   partition (`human_edits`). Grants: `lib/stacks/engineering-reactions.ts`.
-- Not built yet: reactions as failures of their own (so the coach rarely sees them), a self-managed GitLab instance.
+- Failures the coach learns from (8.00.00, `learning/reaction_failures.py`), by rule from the latest read:
+  `pr_rejected` when people closed the pull request without merging it, or merged it and reverted the merge;
+  `heavy_edit` when it was merged, not reverted, and people's commits within the 14 days changed at least half of the
+  pull request's files the read covers (its first 20; the read lists files, never lines, so the share is of files).
+  A lighter edit, an untouched merge or an open pull request is no failure. Each is charged to the fixer or builder
+  whose submitted patch the run's committer pushed (the committer task's `patch`), on that agent's last attempt that
+  ended done, one per role, newest push first; a push of no fixer's or builder's done work charges no one. The coach
+  reads the rule's sentence, the writer's task and the reactions as evidence; the lesson's rule text names the kind.
+- A read after the run's retrospective (the usual case: it comes days later) never re-opens the run's `RETRO#coach`
+  choice or changes a row of the ended run (D1). Its failure is carried, create-only, to the next run of that role on
+  the same connection (`learning/late_reactions.py`): `WS#<ws>#REACTFAIL#<connection>#<role>` / `FAIL#<run>#<kind>`
+  (written when the read is recorded, and again at the end of a retrospective, so a read recorded meanwhile is not
+  lost), and `TAKEN#<run>#<kind>`, the claim of the one run that takes it. That run's retrospective reads the role's
+  newest 10 carried failures, weighs each beside its own failures inside its own cap of 3, and learns it on its own
+  last attempt of the role (the lesson's provenance is that run; its spend, its coach guard), with the origin run's
+  task, reactions and transcript as the evidence. Not carried: with the origin run's Learn off, or for a role its flow
+  does not learn for. Grant `LearningLateReactions`: GetItem, Query, PutItem on `WS#*#REACTFAIL#*`, no update or
+  delete; the board is denied every write there (`DenyLearningWrites`).
+- Not built yet: a self-managed GitLab instance.
 
 **Agent memory.** Three scopes: per repository, per agent role (lessons), per person (signed-in users only), stored in
 `voc-engineering` (`WS#<ws>#AMEM#REPO#<connection>`, `WS#<ws>#AMEM#ROLE#<connection>#<role>`,

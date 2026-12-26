@@ -453,8 +453,11 @@ function denyCostRows(role: iam.Role, table: dynamodb.ITable): void {
   }));
 }
 
-/** The skills', the agent memory's and the scorecards' partitions (skills/store.py, agent_memory/model.py, scorecard.py). */
-const LEARNING_PARTITIONS = ['WS#*#SKILL#*', 'WS#*#AMEM#*', 'WS#*#SCORE#*'];
+/**
+ * The skills', the agent memory's, the scorecards' and (8.00.00) the late reaction failures' partitions
+ * (skills/store.py, agent_memory/model.py, scorecard.py, learning/late_reactions.py).
+ */
+const LEARNING_PARTITIONS = ['WS#*#SKILL#*', 'WS#*#AMEM#*', 'WS#*#SCORE#*', 'WS#*#REACTFAIL#*'];
 
 /**
  * The board reads a session's skill and its task's approved lessons (its `skill` and `memory` ops, 7.50.00) on its
