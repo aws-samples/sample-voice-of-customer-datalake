@@ -172,6 +172,12 @@ FORMS: Final[tuple[Form, ...]] = (
     # (8.00.00, W7b) the briefs' citation index (shared/briefing_citations.py, one ``BRIEFCITE`` partition): moved
     # with the briefs into default's ``WS#{d}#BRIEFCITE`` (M2's ``briefs`` step, migration_briefs.py)
     *_forms(_AGG, MOVES, 'brief_citations', 'BRIEFCITE', personal=True),
+    # (8.00.00, W7b item 6) the conversations' and memories' citation index (shared/review_citations.py, one
+    # ``CONVCITE`` / ``MEMCITE`` partition): not copied, built again in default by voc-retention's walk, which M2's
+    # ``conversations`` and ``memory`` steps restart (shared/review_citations.py ``restart_walk``); its state row the
+    # deployment's control row, kept
+    *_forms(_AGG, REBUILT, 'review_citations', 'CONVCITE', 'MEMCITE', personal=True),
+    *_forms(_AGG, KEPT, 'review_citations_state', 'CITEINDEX'),
     # a person's flags (shared/user_flags.py, shared/ai_mode.py), keyed alike in every scope: the way of working is
     # read the same in a workspace, the fallback owner's truth is its pointer row (``deployment_settings``), and
     # ``memory_reviewer`` counts only outside any workspace (a workspace's curators are its admins): kept, theirs

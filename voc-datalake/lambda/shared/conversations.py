@@ -28,6 +28,14 @@ if TYPE_CHECKING:
 #: A unified-assistant session (``POST /chat/conversations/{id}`` with ``kind: 'assistant'``, and the stream Lambda).
 ASSISTANT_KIND: Final = 'assistant'
 
+#: A chat-page record (the pre-assistant shape: a native ``messages`` list). Stored as ``kind`` since 8.00.00 (W7b), so
+#: it joins ``gsi1-by-kind-updated-at`` and the erasure's citation walk finds it by Query (jobs/retention/
+#: review_backfill.py, which also stamps the records saved before); listed as this kind as before.
+CHAT_KIND: Final = 'chat'
+
+#: Every ``kind`` a conversation is stored with (the citation walk Queries each on the index).
+CONVERSATION_KINDS: Final = (ASSISTANT_KIND, CHAT_KIND)
+
 #: The sort-key prefix of a conversation item (``sk CONV#{id}``); the partition also holds other rows.
 CONVERSATION_SK_PREFIX: Final = 'CONV#'
 

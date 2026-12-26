@@ -18,6 +18,7 @@ import pytest
 from boto3.dynamodb.types import Binary
 
 from shared.migration_writes import MIGRATED_AT
+from shared.review_citations import WALK_STATE_KEY
 from shared.test.migrate_scripts import copies_of, copy_deployment, migrate_copy_script, rows_by_key, run_copy_step
 
 HOLDER = 'migration-m2-mem123'
@@ -285,7 +286,11 @@ def test_the_digests_count_every_memory_row_once(script, deployment):
     assert sum(int(row['count']) for row in records) == len(ROWS)
 
 
-def test_a_memory_copy_leaves_voc_aggregates_alone(script, deployment):
+def test_a_memory_copy_leaves_voc_aggregates_alone_but_restarts_the_citation_walk(script, deployment):
+    """(8.00.00, W7b item 6) Its one row there: voc-retention's walk of the citation index, started over so the copies
+    are indexed in default (shared/review_citations.py ``restart_walk``); the index itself is never copied."""
     before = _outside_migration(rows_by_key(deployment.aggregates))
-    _run(script, deployment.store)
-    assert _outside_migration(rows_by_key(deployment.aggregates)) == before
+    report = _run(script, deployment.store)
+    after = _outside_migration(rows_by_key(deployment.aggregates))
+    walk = after.pop((WALK_STATE_KEY['pk'], WALK_STATE_KEY['sk']))
+    assert (after, walk['kinds'], walk['memories_done'], report['review_citations']) == (before, {}, False, 'restarted')

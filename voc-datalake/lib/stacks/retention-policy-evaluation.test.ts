@@ -24,6 +24,7 @@ import {
 } from '../test-support/iam-statements';
 import { tablesOf } from '../test-support/table-keys';
 import { findWorkerFunction } from '../test-support/worker-function';
+import { CONVERSATION_FIELDS, CONVERSATION_KINDS } from './retention-review-copies';
 
 const WS = `ws_${'A'.repeat(26)}`;
 
@@ -220,14 +221,14 @@ const PERSON = '00000000-0000-4000-8000-000000000001';
 const PERSON_OWN_REQUESTS: readonly Request[] = [
   ...[`USER#${PERSON}`, `WS#${WS}#USER#${PERSON}`].flatMap((key): Request[] => [
     { what: `the conversations' keys of ${key}`, action: 'dynamodb:Query', table: 'Conversations', key,
-      attributes: ['pk', 'sk'], context: SPECIFIC },
+      attributes: ['pk', 'sk', ...CONVERSATION_FIELDS], context: SPECIFIC },
     { what: `a conversation's delete in ${key}`, action: 'dynamodb:DeleteItem', table: 'Conversations', key },
   ]),
   { what: 'their row in a workspace\'s owner list', action: 'dynamodb:DeleteItem', table: 'Conversations',
     key: `WS#${WS}#CONVERSANTS` },
   ...[`MEM#user#${PERSON}`, `WS#${WS}#MEM#user#${PERSON}`].flatMap((key): Request[] => [
-    { what: `the memories' keys of ${key}`, action: 'dynamodb:Query', table: 'Memory', key, attributes: ['pk', 'sk'],
-      context: SPECIFIC },
+    { what: `the memories' keys of ${key}`, action: 'dynamodb:Query', table: 'Memory', key,
+      attributes: ['pk', 'sk', 'cited_feedback_ids'], context: SPECIFIC },
     { what: `a personal memory's delete in ${key}`, action: 'dynamodb:DeleteItem', table: 'Memory', key },
   ]),
 ];
@@ -239,6 +240,59 @@ const PERSON_OWN_REFUSED: readonly Request[] = [
   { what: 'a memory event\'s delete', action: 'dynamodb:DeleteItem', table: 'Memory', key: 'MEMEVT#mem_1' },
   { what: 'a conversation read whole', action: 'dynamodb:Query', table: 'Conversations', key: `USER#${PERSON}` },
   { what: 'a Scan of the conversations', action: 'dynamodb:Scan', table: 'Conversations' },
+];
+/** (8.00.00, W7b item 6) Other people's conversations and memories citing an erased review (review_reach.py,
+ *  review_backfill.py, memory_sources.py): the index's marks, Queries and deletes; the kind and status indexes read for
+ *  keys; each conversation, memory and cursor read by key and rewritten of its fields only; the chat records' Scan of
+ *  their keys alone. */
+const CONVERSATION_READ = ['pk', 'sk', 'updated_at', 'erased_evidence', ...CONVERSATION_FIELDS];
+const MEMORY_REDACTION = ['pk', 'sk', 'statement', 'search_text', 'embedding', 'erased_evidence', 'citations_indexed',
+  'cited_feedback_ids'];
+const REVIEW_COPIES_REQUESTS: readonly Request[] = [
+  ...['CONVCITE', `WS#${WS}#CONVCITE`, 'MEMCITE', `WS#${WS}#MEMCITE`].flatMap((key): Request[] => [
+    'dynamodb:PutItem', 'dynamodb:Query', 'dynamodb:BatchGetItem'].map((action) => ({
+    what: `${action} of the citation index in ${key}`, action, table: 'Aggregates', key }))),
+  ...CONVERSATION_KINDS.map((key): Request => ({ what: `the ${key} conversations' keys`, action: 'dynamodb:Query',
+    table: 'Conversations', index: 'gsi1-by-kind-updated-at', key, attributes: ['pk', 'sk', 'updated_at'],
+    context: SPECIFIC })),
+  ...[`USER#${PERSON}`, `WS#${WS}#USER#${PERSON}`].flatMap((key): Request[] => [
+    { what: `a conversation of ${key}`, action: 'dynamodb:GetItem', table: 'Conversations', key,
+      attributes: CONVERSATION_READ },
+    { what: `a conversation's redaction in ${key}`, action: 'dynamodb:UpdateItem', table: 'Conversations', key,
+      attributes: CONVERSATION_READ, context: NONE },
+    { what: `a chat record's kind in ${key}`, action: 'dynamodb:UpdateItem', table: 'Conversations', key,
+      attributes: ['pk', 'kind'] },
+  ]),
+  { what: 'the chat records\' keys-only Scan', action: 'dynamodb:Scan', table: 'Conversations',
+    attributes: ['pk', 'sk', 'kind'], context: SPECIFIC },
+  ...['MEMSTATUS#company#active', `WS#${WS}#MEMSTATUS#personal#archived`].map((key): Request => ({
+    what: `the memories' keys of ${key}`, action: 'dynamodb:Query', table: 'Memory', index: 'gsi1-by-memory-status',
+    key, attributes: ['pk', 'sk'], context: SPECIFIC })),
+  ...['MEM#company', `WS#${WS}#MEM#user#${PERSON}`].flatMap((key): Request[] => [
+    { what: `a memory of ${key}`, action: 'dynamodb:GetItem', table: 'Memory', key,
+      attributes: ['pk', 'sk', 'sources', 'citations_indexed', 'statement', 'updated_at', 'erased_evidence'] },
+    { what: `a memory's redaction in ${key}`, action: 'dynamodb:UpdateItem', table: 'Memory', key,
+      attributes: MEMORY_REDACTION, context: NONE },
+  ]),
+  ...['MEMCURSOR', `WS#${WS}#MEMCURSOR`].map((key): Request => ({ what: `a session's cursor in ${key}`,
+    action: 'dynamodb:GetItem', table: 'Memory', key, attributes: ['owner_sub'] })),
+];
+/** Never another person's conversation or memory deleted, a memory's events touched, a conversation's other fields
+ *  rewritten, or the chat records' Scan reading a row's content. */
+const REVIEW_COPIES_REFUSED: readonly Request[] = [
+  { what: 'a memory\'s delete in the company memory', action: 'dynamodb:DeleteItem', table: 'Memory', key: 'MEM#company' },
+  { what: 'a memory event\'s rewrite', action: 'dynamodb:UpdateItem', table: 'Memory', key: 'MEMEVT#mem_1',
+    attributes: MEMORY_REDACTION, context: NONE },
+  { what: 'a memory\'s supporters rewritten', action: 'dynamodb:UpdateItem', table: 'Memory', key: 'MEM#company',
+    attributes: ['pk', 'sk', 'supporter_set'], context: NONE },
+  { what: 'a conversation\'s run rewritten', action: 'dynamodb:UpdateItem', table: 'Conversations',
+    key: `USER#${PERSON}`, attributes: ['pk', 'sk', 'run_status'], context: NONE },
+  { what: 'a conversation read back whole by its redaction', action: 'dynamodb:UpdateItem', table: 'Conversations',
+    key: `USER#${PERSON}`, attributes: CONVERSATION_READ, context: { 'dynamodb:ReturnValues': 'ALL_NEW' } },
+  { what: 'the chat records\' Scan of their messages', action: 'dynamodb:Scan', table: 'Conversations',
+    attributes: ['pk', 'sk', 'kind', 'messages'], context: SPECIFIC },
+  ...['CONVCITE', 'MEMCITE'].map((key): Request => ({ what: `a delete in the citation index ${key}`,
+    action: 'dynamodb:DeleteItem', table: 'Aggregates', key })),
 ];
 /** A brief row is redacted, never deleted; a Scan of the table reads its keys alone. */
 const BRIEFS_REFUSED: readonly Request[] = [...BRIEF_PARTITIONS.flatMap((key): Request[] =>
@@ -340,6 +394,7 @@ const EVERY_BUILD: readonly Request[] = [
   // Raw objects, each with both delete actions.
   ...BRIEF_REQUESTS,
   ...PERSON_OWN_REQUESTS,
+  ...REVIEW_COPIES_REQUESTS,
   ...['raw/web/2026/01/01/f1/0123456789abcdef.json', 'silver/web/f1/20260101T000000000000Z-0a.json',
     `ws/${WS}/raw/web/2026/01/01/f1/0a.json`, `ws/${WS}/silver/web/f1/20260101T000000000000Z-0a.json`,
     `ws/${WS}/exports/ex_1/workspace-export.zip`].flatMap((object) => ['s3:DeleteObject', 's3:DeleteObjectVersion']
@@ -511,7 +566,7 @@ describe.each([
   });
 
   it.each([...PROJECTS_REFUSED, ...FEEDBACK_INDEXES_REFUSED, ...PINS_REFUSED, ...ASKS_LISTING_REFUSED, ...BRIEFS_REFUSED,
-    ...PERSON_OWN_REFUSED]
+    ...PERSON_OWN_REFUSED, ...REVIEW_COPIES_REFUSED]
     .map((request) => [request.what, request]))('refuses %s', (_what, request) => {
     expect(allowed(evaluate(statements, request))).toBe(false);
   });

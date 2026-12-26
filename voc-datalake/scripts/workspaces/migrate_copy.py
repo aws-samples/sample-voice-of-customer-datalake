@@ -183,6 +183,8 @@ from shared.prototype_pins import PIN_FORM_SK_PREFIX, is_pin_form_id, pins_pk
 from shared.radar_exa_key import validate_exa_key
 from shared.retention import FEEDBACK_SK_PREFIX, migration_copy_key, uri_key
 from shared.retention_defaults import WINDOW_FIELDS
+from shared.review_citations import restart_walk as restart_review_walk
+from shared.review_copies import MEMORY_CITED
 from shared.review_share_audience import SHARE_PK_PREFIX, SHARE_SK
 from shared.row_ids import LONG_OPAQUE_ID_RE
 from shared.source_profiles import PII_ALLOW, PII_POLICIES, SOURCES_SETTINGS_KEY, workspace_profiles_problem
@@ -417,6 +419,10 @@ class Store:
     #: (shared/briefing_citations.py ``backfill_done``): the ``briefs`` step refuses until it has
     #: (``BRIEF_CITATIONS_NOT_INDEXED``), so no brief is copied without its citation index. Unwired, it has not.
     brief_citations_indexed: Callable[[], bool] = lambda: False
+    #: (8.00.00, W7b item 6) voc-retention's walk of the conversations' and memories' citation index started again
+    #: (shared/review_citations.py ``restart_walk``), once the ``conversations`` or ``memory`` step copied: the index
+    #: is rebuilt in default, never copied. Unwired, nothing.
+    restart_review_citations: Callable[[], None] = lambda: None
     #: Every plugin this checkout has (``checkout_plugins``): the shared secret's keys are given to their plugins over
     #: these too, so a plugin the ceiling no longer names keeps its own keys.
     known_plugins: Callable[[], Sequence[str]] = lambda: ()
@@ -2088,6 +2094,10 @@ def memory_item(item: dict[str, Any]) -> dict[str, Any]:
         raise copier.ItemRefused('memory', MEMORY_ID_MISMATCH)
     if source == IMPORT_PK and 's3_key' in item:
         item['s3_key'] = _import_page_key(item)
+    # (8.00.00, W7b item 6) the citation index is rebuilt in default, never copied: the copy is not marked indexed, so
+    # voc-retention's walk indexes it there (shared/review_citations.py).
+    for mark in (memory_store.CITATIONS_INDEXED, MEMORY_CITED):
+        item.pop(mark, None)
     return item
 
 
@@ -2933,8 +2943,16 @@ def _refusal_fields(refused: copier.ItemRefused) -> dict[str, Any]:
 
 #: A copy step's own final action once its walk ended, with ``--apply`` only (``_after_copy``): the feedback boards'
 #: rebuild of default's derived board audience row, the one step that writes a derived row after its copy.
+def _restart_review_citations(store: Store, _ws: str, _holder: str, result: dict[str, Any]) -> dict[str, Any]:
+    """(W7b item 6) The citation index of default's copies is built again by voc-retention: its walk starts over
+    (the report says ``review_citations: restarted``)."""
+    store.restart_review_citations()
+    return {**result, 'review_citations': 'restarted'}
+
+
 AFTER_COPY: Final[Mapping[str, Callable[[Store, str, str, dict[str, Any]], dict[str, Any]]]] = {
-    FEATURE_BOARDS_STEP: _rebuild_board_audience}
+    FEATURE_BOARDS_STEP: _rebuild_board_audience, 'conversations': _restart_review_citations,
+    'memory': _restart_review_citations}
 
 
 #: The feedback step's refusal before the object copy (``objects``) has walked to its end in default.
@@ -5200,6 +5218,7 @@ def store_for(aws: Any, deployment: m1.Deployment, now: Callable[[], datetime] =
         ceiling=ceiling,
         erasure_reach=lambda: erasure_reach(aws.client('lambda'), deployment.resources, prefix),
         brief_citations_indexed=lambda: backfill_done(aggregates),
+        restart_review_citations=lambda: restart_review_walk(aggregates),
         known_plugins=checkout_plugins,
         shared_secret=lambda: read_secret(PLUGIN_SETTINGS_LOGICAL_ID),
         default_plugin_values=lambda ws, plugin: read_plugin_values(

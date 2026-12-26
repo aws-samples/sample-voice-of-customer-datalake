@@ -1,0 +1,109 @@
+/**
+ * (8.00.00, W7b item 6) The grants of the citation index of the assistant's conversations and the memories
+ * (lambda/shared/review_citations.py) and of an erasure's reach into them (lambda/jobs/retention/review_reach.py,
+ * review_backfill.py; TENETS.md D5: another person's artifact is never deleted).
+ *
+ * The index lives in voc-aggregates, one partition a scope a family (`CONVCITE_PARTITIONS`, `MEMCITE_PARTITIONS`: one
+ * workspace id a pattern, `?` a character, since IAM's `*` would also match `#`). No role deletes there: a row is
+ * unlinked by a put (lambda/shared/review_citations.py `unlink`), voc-retention's with its table-wide aggregates grant
+ * (retention-worker.ts), the extractor's pinned to `MEMCITE_PARTITIONS`.
+ *
+ * - The memory extractor (`grantMemoryCitationWrites`): PutItem of its memories' index rows and BatchGetItem of the
+ *   erasure marks there, both pinned to `MEMCITE_PARTITIONS`; no delete (it leaves a taken-out review's row).
+ * - voc-retention (`grantReviewCopiesAccess`, a customer-managed policy of its own, reads and updates that delete
+ *   nothing): voc-conversations' kind index Queried for keys (the `assistant` and `chat` partitions), each
+ *   conversation read by key and rewritten of only the fields that may hold a review (`CONVERSATION_FIELDS`, with no
+ *   returned values), a chat record's `kind` stamped, and the one keys-only Scan that finds the records with none;
+ *   voc-memory's status index Queried for keys, each memory and session cursor read by key of the fields the walk
+ *   needs, and a memory rewritten of its words, its embedding's removal and its marks only. Every partition held to
+ *   the deployment's and one workspace id's forms.
+ */
+import * as iam from 'aws-cdk-lib/aws-iam';
+import type * as dynamodb from 'aws-cdk-lib/aws-dynamodb';
+import type { Construct } from 'constructs';
+
+import { keyScopedWriteStatement } from '../utils/table-write-grants';
+import { WORKSPACE_ID_PATTERN } from './core-buckets';
+
+const ONE_WORKSPACE = `WS#${WORKSPACE_ID_PATTERN}#`;
+export const CONVCITE_PARTITIONS = ['CONVCITE', `${ONE_WORKSPACE}CONVCITE`] as const;
+export const MEMCITE_PARTITIONS = ['MEMCITE', `${ONE_WORKSPACE}MEMCITE`] as const;
+
+/** lambda/shared/conversations.py `CONVERSATION_KINDS` (the kind index's partitions). */
+export const CONVERSATION_KINDS = ['assistant', 'chat'] as const;
+/** A person's conversations (`USER#{sub}`, a workspace's `WS#{ws}#USER#{sub}`). */
+const CONVERSATION_PARTITIONS = ['USER#*', `${ONE_WORKSPACE}USER#*`];
+/** lambda/shared/review_copies.py `CONVERSATION_FIELDS`, beside the key and the guard (`updated_at`). */
+export const CONVERSATION_FIELDS = ['messages_json', 'messages', 'title', 'page_json'] as const;
+const MARK = 'erased_evidence';
+/** The memories and the session cursors (lambda/shared/memory_store.py: `MEM#…`, `MEMCURSOR`). */
+const MEMORY_ROW_PARTITIONS = ['MEM#*', `${ONE_WORKSPACE}MEM#*`];
+const MEMORY_PARTITIONS = [...MEMORY_ROW_PARTITIONS, 'MEMCURSOR', `${ONE_WORKSPACE}MEMCURSOR`];
+const MEMORY_STATUS_PARTITIONS = ['MEMSTATUS#*', `${ONE_WORKSPACE}MEMSTATUS#*`];
+/** What the walk reads of a memory and a cursor, and what a redaction writes (review_copies.py, review_backfill.py). */
+const MEMORY_READ = ['pk', 'sk', 'sources', 'citations_indexed', 'statement', 'updated_at', MARK, 'owner_sub'];
+const MEMORY_WRITE = ['pk', 'sk', 'statement', 'search_text', 'embedding', MARK, 'citations_indexed',
+  'cited_feedback_ids'];
+
+/** The memory extractor's index rows and its read of the marks (the module docstring). */
+export function grantMemoryCitationWrites(role: iam.IGrantable, aggregatesTable: dynamodb.ITable): void {
+  role.grantPrincipal.addToPrincipalPolicy(keyScopedWriteStatement(aggregatesTable, ['PutItem'], MEMCITE_PARTITIONS));
+  role.grantPrincipal.addToPrincipalPolicy(new iam.PolicyStatement({
+    actions: ['dynamodb:BatchGetItem'],
+    resources: [aggregatesTable.tableArn],
+    conditions: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [...MEMCITE_PARTITIONS] } },
+  }));
+}
+
+function keysQuery(index: string, table: dynamodb.ITable, partitions: readonly string[]): iam.PolicyStatement {
+  return new iam.PolicyStatement({
+    actions: ['dynamodb:Query'],
+    resources: [`${table.tableArn}/index/${index}`],
+    conditions: {
+      'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [...partitions] },
+      StringEquals: { 'dynamodb:Select': 'SPECIFIC_ATTRIBUTES' },
+    },
+  });
+}
+
+function keyedRead(table: dynamodb.ITable, partitions: readonly string[], attributes: readonly string[]): iam.PolicyStatement {
+  return new iam.PolicyStatement({
+    actions: ['dynamodb:GetItem'],
+    resources: [table.tableArn],
+    conditions: {
+      'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [...partitions] },
+      'ForAllValues:StringEquals': { 'dynamodb:Attributes': [...attributes] },
+    },
+  });
+}
+
+/** voc-retention's reads and updates of the conversations and memories (the module docstring). */
+export function grantReviewCopiesAccess(worker: Construct, role: iam.Role, tables: {
+  conversationsTable: dynamodb.ITable; memoryTable: dynamodb.ITable;
+}): iam.ManagedPolicy {
+  const { conversationsTable, memoryTable } = tables;
+  const conversationRead = ['pk', 'sk', 'updated_at', MARK, ...CONVERSATION_FIELDS];
+  return new iam.ManagedPolicy(worker, 'RetentionReviewCopiesPolicy', {
+    description: 'The retention worker\'s reach into the conversations and memories citing an erased review',
+    roles: [role],
+    statements: [
+      keysQuery('gsi1-by-kind-updated-at', conversationsTable, CONVERSATION_KINDS),
+      keyedRead(conversationsTable, CONVERSATION_PARTITIONS, conversationRead),
+      keyScopedWriteStatement(conversationsTable, ['UpdateItem'], CONVERSATION_PARTITIONS,
+        [...conversationRead, 'kind'], { noReturnValues: true }),
+      new iam.PolicyStatement({
+        sid: 'ScanChatRecordKeys',
+        actions: ['dynamodb:Scan'],
+        resources: [conversationsTable.tableArn],
+        conditions: {
+          // The table's keys and its index's (DynamoDB counts them all in `dynamodb:Attributes`), nothing else.
+          'ForAllValues:StringEquals': { 'dynamodb:Attributes': ['pk', 'sk', 'kind', 'updated_at'] },
+          StringEquals: { 'dynamodb:Select': 'SPECIFIC_ATTRIBUTES' },
+        },
+      }),
+      keysQuery('gsi1-by-memory-status', memoryTable, MEMORY_STATUS_PARTITIONS),
+      keyedRead(memoryTable, MEMORY_PARTITIONS, MEMORY_READ),
+      keyScopedWriteStatement(memoryTable, ['UpdateItem'], MEMORY_ROW_PARTITIONS, MEMORY_WRITE, { noReturnValues: true }),
+    ],
+  });
+}

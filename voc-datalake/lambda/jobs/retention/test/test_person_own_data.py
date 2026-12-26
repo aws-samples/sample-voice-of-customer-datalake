@@ -12,6 +12,7 @@ from unittest.mock import patch
 import pytest
 from boto3.dynamodb.conditions import Key
 
+from api.test.moto_helpers import conversations_table
 from jobs.retention import handler, person_own_data
 from jobs.retention.test.conftest import erasure_rows
 from jobs.retention.test.test_board_ballots import ADDRESS, _account, _erase, pool  # noqa: F401  (fixture)
@@ -19,9 +20,11 @@ from jobs.retention.test.test_named_workspace_erasure import _job as workspace_j
 from jobs.retention.test.test_named_workspace_erasure import _job_row as workspace_job_row
 from jobs.retention.test.test_project_erasure import _list_workspace
 from jobs.retention.test.test_workspace_erasure import JOB_ID, WS, WS_TWO
+from shared import review_citations
 from shared.digests import sha256_hex
+from shared.indexes import MEMORY_BY_STATUS_INDEX
 from shared.retention import PERSON_CONVERSATIONS_COUNTER, PERSON_MEMORIES_COUNTER
-from shared.test.moto_tables import create_pk_sk_table
+from shared.test.moto_tables import create_table_with_gsi1
 
 CONVERSATIONS: Final = 'test-conversations'
 MEMORY: Final = 'test-memory'
@@ -32,7 +35,9 @@ OTHER: Final = '00000000-0000-4000-8000-0000000000ff'
 def own(aws, pool) -> Iterator[dict[str, Any]]:  # noqa: F811
     """voc-conversations and voc-memory, the handler pointed at them, and the workspaces the platform lists."""
     del pool
-    tables = {'conversations': create_pk_sk_table(CONVERSATIONS), 'memory': create_pk_sk_table(MEMORY)}
+    # With their indexes, as core-stack.ts: every run of the deployment's scope walks them (review_backfill.py).
+    tables = {'conversations': conversations_table(CONVERSATIONS),
+              'memory': create_table_with_gsi1(None, MEMORY, MEMORY_BY_STATUS_INDEX)}
     _list_workspace(aws, WS, 'Alpha')
     _list_workspace(aws, WS_TWO, 'Beta')
     with patch.object(handler, 'CONVERSATIONS_TABLE', CONVERSATIONS), patch.object(handler, 'MEMORY_TABLE', MEMORY):
@@ -123,3 +128,20 @@ def test_a_carried_part_of_the_wrong_shape_fails_the_step():
 
 def test_the_walk_needs_one_of_its_tables():
     assert person_own_data.own_start({}) is None
+
+
+def test_the_persons_own_rows_leave_the_citation_index(aws, own, pool, worker_context):  # noqa: F811
+    """(W7b item 6) Their conversations' and memories' index rows go with them: no pointer to their sub is kept."""
+    sub = _account(pool, ADDRESS)
+    conversation = {'pk': f'USER#{sub}', 'sk': 'CONV#c7'}
+    memory = {'pk': f'MEM#user#{sub}', 'sk': 'MEM#mem_7'}
+    own['conversations'].put_item(Item={**conversation, 'kind': 'assistant', 'updated_at': '2026-11-01T00:00:00Z',
+                                        'messages_json': '[{"role": "tool", "content": "{\\"feedback_id\\": \\"f7\\"}"}]'})
+    own['memory'].put_item(Item={**memory, 'statement': 'Likes it', 'cited_feedback_ids': {'f7'}})
+    review_citations.index(aws['aggregates'], review_citations.CONVERSATIONS, conversation, ['f7'], scope=None)
+    review_citations.index(aws['aggregates'], review_citations.MEMORIES, memory, ['f7'], scope=None)
+
+    _erase(aws, worker_context)
+
+    assert [review_citations.citations(aws['aggregates'], family, 'f7', scope=None)
+            for family in review_citations.FAMILIES] == [[], []]

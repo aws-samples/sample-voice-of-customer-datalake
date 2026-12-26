@@ -146,6 +146,7 @@ from shared.prototype_pins import (
 from shared.radar_keys import radar_owned_pk, radar_settings_key, scan_key
 from shared.radar_store import SENTIMENT_LABELS
 from shared.retention import STORE_FEEDBACK, UNKNOWN_SOURCE, item_feedback_id, item_source
+from shared.review_citations import FAMILIES as REVIEW_CITATION_FAMILIES
 from shared.review_share_audience import is_share_id
 from shared.row_ids import LONG_OPAQUE_ID_RE
 from shared.tables import JOBS_TABLE_ENV
@@ -2034,6 +2035,9 @@ def _settings(ctx: Context) -> Iterator[str]:
     yield brief_partition(ctx.scope)
     # (8.00.00, W7b) and their citation index, one partition (shared/briefing_citations.py): keys and review ids only.
     yield brief_citations_partition(ctx.scope)
+    # (8.00.00, W7b item 6) and its conversations' and memories' citation index, one partition each
+    # (shared/review_citations.py): keys, review ids and the erasure marks' hashed runs only.
+    yield from (family.partition(ctx.scope) for family in REVIEW_CITATION_FAMILIES)
 
 
 #: A board's listing row carries its slug, whose guard partition the sweep deletes with it (no other attribute read).

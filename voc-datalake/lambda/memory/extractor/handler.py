@@ -57,6 +57,8 @@ from shared.logging import logger, metrics, tracer
 from shared.memory_categories import category_guide, category_ids, config_entries
 from shared.memory_store import KIND_AGENT_RUN
 from shared.prompt_safety import neutralise_tags
+from shared.review_copies import index_memory
+from shared.review_quotes import cited_ids
 from shared.timestamps import now_iso
 from shared.workspace import EDITING_ROLES, is_active, stored_role
 from shared.ws_repo import WorkspaceScope, message_scope
@@ -167,6 +169,9 @@ class ExtractionSource:
     #: The workspace the memories are learned in (None: the deployment's). Required, keyword-only (S1c-b), as the
     #: store's ``Candidate.workspace``: the guard cannot read a dataclass's generated ``__init__``.
     workspace: WorkspaceScope | None = field(kw_only=True)
+    #: (8.00.00, W7b) The reviews the source cites (shared/review_quotes.py ``cited_ids``): every memory written or
+    #: reinforced from it is indexed by them, so an erasure reaches it (shared/review_citations.py).
+    cited: tuple[str, ...] = ()
 
 
 def candidates_from_reply(
@@ -226,8 +231,23 @@ def extract_and_write(body: str, origin: ExtractionSource, now: datetime) -> tup
         store.get_memory_table(), candidates, aggregates_table=get_aggregates_table(), now=now,
     ) if candidates else store.WriteOutcome()
     outcome.dropped += refused
+    index_learned(outcome, origin)
     _emit_metrics(outcome)
     return outcome, reply
+
+
+def index_learned(outcome: store.WriteOutcome, origin: ExtractionSource) -> None:
+    """Index each memory the batch wrote or reinforced by the reviews its source cites (none: marked indexed all the
+    same, so voc-retention's walk passes it by), in its own scope, then take
+    out of it any review an erasure marked meanwhile (shared/review_copies.py ``settle``; the marked review's index row
+    is left: this role deletes nothing). A failure raises, so the message is retried and the memory indexed then
+    (reinforcing it again counts nobody twice)."""
+    aggregates = get_aggregates_table()
+    if not outcome.memory_keys or aggregates is None:
+        return
+    memory_table = store.get_memory_table()
+    for key in outcome.memory_keys:
+        index_memory(aggregates, memory_table, key, origin.cited, scope=origin.workspace, drop_marked=False)
 
 
 def _emit_metrics(outcome: store.WriteOutcome) -> None:
@@ -355,6 +375,7 @@ def process_session(message: Mapping[str, Any], now: datetime, *, workspace: Wor
             source={'type': 'session', 'ref': session_id, 'at': now_iso(now)},
             supporter=store.supporter_hash(owner_sub), owner_sub=owner_sub, allow_personal=True,
             restricted=is_restricted(owner_sub, workspace=workspace), workspace=workspace,
+            cited=tuple(cited_ids(fresh)),
         ), now)
         fields.update(last_outcome=outcome.to_dict(), **_tier_fields(reply))
     store.save_cursor(memory_table, session_id, fields, now=now, workspace=workspace)
@@ -393,6 +414,7 @@ def process_text_source(message: Mapping[str, Any], now: datetime, *, workspace:
         allow_personal=not is_agent and owner is not None,
         restricted=True if owner is None else is_restricted(owner, workspace=workspace),
         workspace=workspace,  # always None here: a workspace was refused above
+        cited=tuple(cited_ids(text)),
     ), now)
 
 

@@ -32,7 +32,7 @@ from collections.abc import Mapping, Sequence
 from types import MappingProxyType
 from typing import Any, Final
 
-from jobs.retention import briefs, exports, workspaces
+from jobs.retention import briefs, exports, review_reach, workspaces
 from jobs.retention.runs import (
     MODE_ERASE,
     job_scope,
@@ -162,6 +162,9 @@ class ItemDeleter:
         self._whole_upload(item)
         self._import_originals(item)
         if store == STORE_RADAR:
+            # (W7b item 6) The assistant's Radar tool quotes another brand's reviews too: its conversations and memories
+            # citing this one first, as for an item (review_reach.py).
+            review_reach.reach(self._tables, run, item, _feedback_id(item), scope)
             copied = self._delete_copies(item, silver=False)
             _, objects = retention.delete_radar_item(self._tables[STORE_RADAR], self._s3, self._bucket, item)
             objects += copied
@@ -177,6 +180,8 @@ class ItemDeleter:
             # Its morning-brief copies first (briefs.py): after its tombstone, before it goes, so a crash in between
             # meets it again and reaches them again.
             briefs.reach(self._tables['aggregates'], run, _feedback_id(item), scope)
+            # (W7b item 6) and the assistant conversations and memories citing it, the same way (review_reach.py).
+            review_reach.reach(self._tables, run, item, _feedback_id(item), scope)
             copied = self._delete_copies(item, silver=True)
             _, objects = retention.delete_item(self._tables[STORE_FEEDBACK], self._s3, self._bucket, item)
             objects += copied

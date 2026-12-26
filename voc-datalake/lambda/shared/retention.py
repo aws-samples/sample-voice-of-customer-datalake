@@ -274,6 +274,10 @@ BRIEFS_COUNTER: Final = 'briefs_redacted'
 # deleted (jobs/retention/person_own_data.py).
 PERSON_CONVERSATIONS_COUNTER: Final = 'person_conversations_erased'
 PERSON_MEMORIES_COUNTER: Final = 'person_memories_erased'
+# (8.00.00, W7b) Other people's conversations and memories an erasure took an erased review out of, each kept and marked
+# ``erased_evidence`` (jobs/retention/review_reach.py, shared/review_copies.py).
+CONVERSATIONS_REDACTED_COUNTER: Final = 'conversations_redacted'
+MEMORIES_REDACTED_COUNTER: Final = 'memories_redacted'
 # The counters on the job and audit rows only once above 0 (a run that touched none reads as before).
 ERASURE_OPTIONAL_COUNTERS: Final = (BOARD_COUNTER, MEMBER_COUNTER, WORKSPACE_ITEM_COUNTER, UNSCOPED_ROW_COUNTER,
                                     EXPORT_OBJECT_COUNTER, PROJECT_COUNTER, PIN_COUNTER, MALFORMED_ID_COUNTER,
@@ -287,7 +291,8 @@ ERASURE_OPTIONAL_COUNTERS: Final = (BOARD_COUNTER, MEMBER_COUNTER, WORKSPACE_ITE
                                     ENGINEERING_ACTORS_COUNTER, ENGINEERING_RUNS_UNDER_WAY_COUNTER,
                                     ENGINEERING_OBJECTS_COUNTER, VOICE_SCRATCH_COUNTER,
                                     ENGINEERING_RUNS_HELD_COUNTER, BRIEFS_COUNTER, PERSON_CONVERSATIONS_COUNTER,
-                                    PERSON_MEMORIES_COUNTER)
+                                    PERSON_MEMORIES_COUNTER, CONVERSATIONS_REDACTED_COUNTER,
+                                    MEMORIES_REDACTED_COUNTER)
 # Where a matched item lives: voc-feedback, or voc-radar (another brand's review, docs/radar.md).
 STORE_FEEDBACK: Final = 'feedback'
 STORE_RADAR: Final = 'radar'

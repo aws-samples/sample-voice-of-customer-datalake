@@ -18,10 +18,13 @@ platform lists; a workspace's own erasure only that workspace):
   memory's audit events (``MEMEVT#``) hold no content and no subject and stay (D4); the company memory is the
   workspace's, never the person's, and stays.
 
-How: a page of the partition's keys a step (strongly consistent, keys only), and for each row FIRST its tombstone in
+How: a page of the partition a step (strongly consistent: the keys, and what names the reviews a row cites), and for
+each row FIRST its tombstone in
 voc-aggregates (copies.py ``tombstone_record``: ``AUDIT#tombstone#conversations`` / ``AUDIT#tombstone#memory``, the item
 id the sha256 of the sub then the row's sort key, never the sub itself; the job's legal basis, mode, run and time; a
-workspace's in its form, ``{ws}#…``), then the row's delete. The job's audit record is put before the first change
+workspace's in its form, ``{ws}#…``), then its rows in the citation index (W7b item 6, shared/review_citations.py: the reviews a conversation's fields
+cite, a memory's ``cited_feedback_ids``; each unlinked by its key, so the index keeps no pointer to it), then the row's
+delete. The job's audit record is put before the first change
 (``started``, board_ballots.py). Counted: ``person_conversations_erased``, ``person_memories_erased``. A step cut short
 meets the rows left in the next generation (a tombstone written twice keeps the same key).
 
@@ -38,10 +41,13 @@ from jobs.retention.copies import tombstone_record
 from shared.conversations import conversant_key, conversation_partition
 from shared.digests import sha256_hex
 from shared.ingest_tables import table_view
-from shared.memory_store import PERSONAL_PK_PREFIX
+from shared.memory_policy import SCOPE_PERSONAL
+from shared.memory_store import scope_pk
 from shared.project_walk import checked_key, query_page
 from shared.retention import PERSON_CONVERSATIONS_COUNTER, PERSON_MEMORIES_COUNTER
-from shared.scoped_keys import scoped_pk
+from shared.review_citations import CONVERSATIONS, MEMORIES, citation_key, unlink
+from shared.review_copies import CONVERSATION_FIELDS, MEMORY_CITED
+from shared.review_quotes import cited_ids
 from shared.timestamps import now_iso
 from shared.ws_repo import WorkspaceScope
 
@@ -52,8 +58,14 @@ STORE_CONVERSATIONS: Final = 'conversations'
 STORE_MEMORY: Final = 'memory'
 _STORES: Final = ((STORE_CONVERSATIONS, PERSON_CONVERSATIONS_COUNTER), (STORE_MEMORY, PERSON_MEMORIES_COUNTER))
 PAGE: Final = 100
-_KEYS: Final = {'ProjectionExpression': '#pk, #sk', 'ExpressionAttributeNames': {'#pk': 'pk', '#sk': 'sk'},
-                'ConsistentRead': True}
+_CITING: Final = {STORE_CONVERSATIONS: CONVERSATION_FIELDS, STORE_MEMORY: (MEMORY_CITED,)}
+
+
+def _projection(store: str) -> dict[str, Any]:
+    """A page's projection: the keys, and the fields that name what the row cites (``_CITING``)."""
+    names = {'#pk': 'pk', '#sk': 'sk', **{f'#f{n}': name for n, name in enumerate(_CITING[store])}}
+    return {'ProjectionExpression': ', '.join(names), 'ExpressionAttributeNames': names, 'ConsistentRead': True}
+
 _BAD_PART: Final = 'a carried own-data walk is not one'
 
 
@@ -71,7 +83,7 @@ def _partition(store: str, sub: str, scope: WorkspaceScope | None) -> str:
     """The person's partition of ``store`` in ``scope`` (the module docstring)."""
     if store == STORE_CONVERSATIONS:
         return conversation_partition(sub, scope)
-    return scoped_pk(scope, f'{PERSONAL_PK_PREFIX}{sub}')
+    return scope_pk(SCOPE_PERSONAL, sub, workspace=scope)
 
 
 def _checked(carried: object, people: int) -> dict[str, Any]:
@@ -96,7 +108,7 @@ def own_step(run: dict[str, Any], tables: Mapping[str, Any], scope: WorkspaceSco
     name, counter = _STORES[here['store']]
     sub = subs[here['person']]
     view = table_view(scope, tables[name])
-    rows, following = query_page(view, _partition(name, sub, scope), here['from'], Limit=PAGE, **_KEYS)
+    rows, following = query_page(view, _partition(name, sub, scope), here['from'], Limit=PAGE, **_projection(name))
     for row in rows:
         started()
         _erase_row(run, tables['aggregates'], view, scope, name, sub, row)
@@ -122,7 +134,14 @@ def _advance(tables: Mapping[str, Any], here: Mapping[str, Any], people: int) ->
 
 def _erase_row(run: Mapping[str, Any], aggregates: Any, view: Any, scope: WorkspaceScope | None, store: str,
                sub: str, row: Mapping[str, Any]) -> None:
-    """The row's tombstone (no content, never the sub), then the row."""
+    """The row's tombstone (no content, never the sub), its citation index rows, then the row."""
     item_id = f"{sha256_hex(sub)}#{row['sk']}"
     aggregates.put_item(Item=tombstone_record(run, store, item_id, store, now_iso(), scope))
-    view.delete_item({'pk': row['pk'], 'sk': row['sk']})
+    key = {'pk': row['pk'], 'sk': row['sk']}
+    if store == STORE_CONVERSATIONS:
+        family, ids = CONVERSATIONS, cited_ids([row.get(name) for name in CONVERSATION_FIELDS])
+    else:
+        listed = row.get(MEMORY_CITED)
+        family, ids = MEMORIES, [one for one in listed or () if isinstance(one, str)]
+    unlink(aggregates, (citation_key(family, feedback_id, key, scope) for feedback_id in ids), scope=scope)
+    view.delete_item(key)

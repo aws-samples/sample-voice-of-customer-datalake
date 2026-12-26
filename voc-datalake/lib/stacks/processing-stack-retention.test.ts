@@ -350,8 +350,9 @@ describe('voc-retention worker', () => {
     // The scheduled jobs' run-row puts carry it too, one each (3h-M1 item 6: scheduled-run-records.test.ts), each
     // naming their partition once: left out, the stack's other ones are this worker's eight.
     const runRecords = policy.split('"MIGRATION#job_runs"').length - 1;
-    // (7.498.00: and three more people fields, a journal line, a plan's approver, a persona's copier.)
-    expect(policy.split(noReturn).length - 1 - runRecords).toBe(11);
+    // (7.498.00: and three more people fields, a journal line, a plan's approver, a persona's copier; W7b item 6: a
+    // conversation's and a memory's redaction.)
+    expect(policy.split(noReturn).length - 1 - runRecords).toBe(13);
     const limited = statements().filter((s) => s.effect === 'Allow' && s.actions.includes('dynamodb:UpdateItem')
       && ['Projects', 'Workspaces', 'Participants'].some((table) => s.resource.includes(table)));
     // (7.539.00: and default's saved review link rows', whose no-return condition sits beside its Select one.)
@@ -438,7 +439,7 @@ describe('voc-retention worker', () => {
     expect(managed.map(([id]) => id.replace(/[0-9A-F]{8}$/, '')).sort(byCodeUnit)).toStrictEqual([
       'RetentionWorkerRetentionListingsPolicy', 'RetentionWorkerRetentionMigrationPolicy',
       'RetentionWorkerRetentionPeopleFieldsPolicy', 'RetentionWorkerRetentionReadsPolicy',
-      'RetentionWorkerRetentionWalksPolicy']);
+      'RetentionWorkerRetentionReviewCopiesPolicy', 'RetentionWorkerRetentionWalksPolicy']);
     // (8.00.00, W7b: and the self hand-over's invoke, in the listings policy, beside the Radar Scan and the keys-only
     // listings; the Radar version bump in the walks policy.)
     const allowed = managed.flatMap(([, resource]) => allowedIn(resource));
@@ -614,12 +615,12 @@ describe('voc-retention worker', () => {
     expect(offenders).toStrictEqual([]);
   });
 
-  it('reaches voc-conversations and voc-memory only for the erased person\'s own partitions (W7b)', () => {
+  it('deletes in voc-conversations and voc-memory only the erased person\'s own partitions (W7b)', () => {
     const onThem = statements().filter((s) => reachesTable(s, ['Memory', 'Conversations']))
       .map((s) => [s.actions.join(','), s.resource.includes('Conversations'), s.resource.includes('Memory')]);
-    // A keys-only Query of each (the listings policy), one DeleteItem on both (the inline policy).
-    expect(onThem).toStrictEqual([['dynamodb:DeleteItem', true, true], ['dynamodb:Query', true, false],
-      ['dynamodb:Query', false, true]]);
+    // One DeleteItem on both (the inline policy); the rest reads and updates (retention-review-copies.test.ts).
+    expect(onThem.filter(([actions]) => String(actions).includes('Delete'))).toStrictEqual([
+      ['dynamodb:DeleteItem', true, true]]);
     const json = templateJson();
     expect(json).toContain(JSON.stringify({ 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [
       'USER#*', `WS#ws_${'?'.repeat(26)}#USER#*`, `WS#ws_${'?'.repeat(26)}#CONVERSANTS`, 'MEM#user#*',
@@ -770,7 +771,7 @@ describe('voc-retention with the engineering agents (projects 3g3-b)', () => {
       'RetentionWorkerRetentionEngineeringPolicy', 'RetentionWorkerRetentionListingsPolicy',
       'RetentionWorkerRetentionMigrationPolicy',
       'RetentionWorkerRetentionPeopleFieldsPolicy', 'RetentionWorkerRetentionReadsPolicy',
-      'RetentionWorkerRetentionWalksPolicy']);
+      'RetentionWorkerRetentionReviewCopiesPolicy', 'RetentionWorkerRetentionWalksPolicy']);
     expect(managed.flatMap(([, resource]) => allowedIn(resource)).filter((a) => /Delete|Put|BatchWrite/.test(a)))
       .toStrictEqual([]);
     const policy = (name: string) => allowedIn(managed.find(([id]) => id.startsWith(name))?.[1]);
