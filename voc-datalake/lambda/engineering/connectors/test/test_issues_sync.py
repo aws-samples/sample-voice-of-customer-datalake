@@ -28,9 +28,11 @@ from engineering.connectors.issues_sync import (
     repository_of,
 )
 from engineering.connectors.test.issues_fakes import OTHER_PLUGINS, RULE, FakeConfigFunction, FakeEvents, FakeSecrets
+from shared.engineering_scope import current_scope, use_scope
 from shared.test.moto_tables import create_pk_sk_table
 
 APP_ID = '4242'
+WORKSPACE = 'ws_01JD3R4NZXQ7Y2W8K4M6P9T0AA'
 OTHER_APP = '5151'
 ADMIN = Actor(subject='admin-sub', name='alice')
 WHEN = datetime(2026, 11, 17, 9, 0, tzinfo=UTC)
@@ -293,3 +295,20 @@ def test_where_the_source_is_not_deployed_nothing_is_read_or_written() -> None:
     assert follow.connection_removed(SHOP, ADMIN) == []
     with pytest.raises(ConnectionRefused, match='not deployed'):
         follow.set_read(SHOP, True, ADMIN)
+
+
+def test_each_label_worker_runs_in_the_requests_engineering_scope(world: World) -> None:
+    """8.00.00 (D8): the labels are ensured on worker threads, each in a copy of the request's context, so the token
+    function's request carries the workspace's scope (``scoped_request``) and its own App key is read."""
+    seen: list[str] = []
+
+    def tokens(request: dict[str, Any]) -> dict[str, Any]:
+        seen.append(current_scope())
+        return world.tokens(request)
+
+    follow = IssuesFollow(world.config, world.table, tokens, lambda: WHEN)
+    with use_scope(WORKSPACE):
+        block = follow.follow_app(APP_ID, [SHOP, API], ADMIN)
+    assert block is not None
+    assert [label['state'] for label in block['labels']] == ['created', 'created']
+    assert seen == [WORKSPACE, WORKSPACE]
