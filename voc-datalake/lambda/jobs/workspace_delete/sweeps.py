@@ -67,6 +67,7 @@ from shared import agents_on, erased_items, plans_store
 from shared import email_intake_settings as inbox
 from shared.adoption import rollup_partition
 from shared.agents_store import CONNECTION_ID_RE, META_SK
+from shared.briefing_citations import workspace_partition as brief_citations_partition
 from shared.briefing_store import brief_partition
 from shared.categorization import allowed_category_names, load_categories_config
 from shared.category_access import ACCESS_PK
@@ -144,7 +145,8 @@ from shared.prototype_pins import (
 )
 from shared.radar_keys import radar_owned_pk, radar_settings_key, scan_key
 from shared.radar_store import SENTIMENT_LABELS
-from shared.retention import STORE_FEEDBACK, UNKNOWN_SOURCE, item_feedback_id, item_source
+from shared.retention import STORE_FEEDBACK, STORE_MEMORY, UNKNOWN_SOURCE, item_feedback_id, item_source
+from shared.review_citations import FAMILIES as REVIEW_CITATION_FAMILIES
 from shared.review_share_audience import is_share_id
 from shared.row_ids import LONG_OPAQUE_ID_RE
 from shared.tables import JOBS_TABLE_ENV
@@ -226,7 +228,6 @@ DROPPED_MESSAGES: Final = 'dropped_messages'
 MODE: Final = 'workspace_delete'
 #: A memory tombstone's ``store`` and partition (``AUDIT#tombstone#memory``); a feedback item's is
 #: shared/retention.py ``STORE_FEEDBACK``, as voc-retention writes it.
-STORE_MEMORY: Final = 'memory'
 #: The feedback walk's days: from the workspace's first known day (or today) to the day after the sweep began.
 _DAYS_AFTER: Final = 2
 #: The counter partitions the aggregator writes whatever an item holds (the rest come from each item: ``note``).
@@ -2031,6 +2032,11 @@ def _settings(ctx: Context) -> Iterator[str]:
     # (8.00.00, 3h-S10) its members' morning briefs, org layers, subscriber index and brief preferences: one
     # partition (shared/briefing_store.py ``brief_partition``), personal rows of the workspace's members (D5).
     yield brief_partition(ctx.scope)
+    # (8.00.00, W7b) and their citation index, one partition (shared/briefing_citations.py): keys and review ids only.
+    yield brief_citations_partition(ctx.scope)
+    # (8.00.00, W7b item 6) and its conversations' and memories' citation index, one partition each
+    # (shared/review_citations.py): keys, review ids and the erasure marks' hashed runs only.
+    yield from (family.partition(ctx.scope) for family in REVIEW_CITATION_FAMILIES)
 
 
 #: A board's listing row carries its slug, whose guard partition the sweep deletes with it (no other attribute read).

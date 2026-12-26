@@ -115,7 +115,7 @@ The `voc-workspaces` table is in `VocCoreStack`; its Lambdas are in `VocApiStack
 | `WS#{ws}` | `INVITE#{id}` | reserved, not written (an add is immediate): email, role, invited_by, expires_at, `ttl` |
 | `WS#{ws}` | `NOTICE#{sub}` | the member notice's daily guard (`lambda/shared/member_notice.py`, `-c emailFrom` only): `sent_at`, `ttl` a day on, no address or name; with `INVITE#` the only row allowed `ttl` (`lambda/shared/test/test_platform_workspaces.py`); it outlives a deleted user's memberships until its `ttl` plus DynamoDB's TTL lag |
 | `SLUG#{slug}` | `META` | slug → `workspace_id`, created_at; unique by a conditional put |
-| `WORKSPACES` | `{name, case-folded}#{ws}` | the platform console's listing (workspace_id, name, slug, status, created_at, `renamed_at`): one partition, a paged Query, never a Scan |
+| `WORKSPACES` | `{name, case-folded}#{ws}` | the platform console's listing (workspace_id, name, slug, status, created_at, `renamed_at`): one partition, a paged Query, never a Scan; (8.00.00 W7b) its index `gsi1-listing-by-id` (`pk` + `workspace_id`, keys and `created_at`) pages it by id for voc-retention's walk of every workspace, which a rename never moves a workspace across (`lambda/jobs/retention/workspaces.py`) |
 | `PLUGIN#{plugin_id}` | `WS#{ws}` | a plugin the workspace enabled (enabled_by, enabled_at); its scheduled ingestor fans out over this partition; deleted on disable |
 | `AUDIT#WS#{ws}` | `{iso}#{random}` | creation, membership changes, platform-admin entries, export and delete, share grants; the audit-row guard (`voc-datalake/lib/utils/audit-row-guard.ts`) lets no role change or remove one |
 
@@ -1062,7 +1062,8 @@ workspace delete's (`jobs/workspace_delete/test/families.py`).
 | Documents Library | voc-projects | `LIBRARY`, `LIBRARY_CHUNKS#{item}` → `WS#{d}#…` | `library` |
 | Agents and workflows | voc-agents | `AGENT#`, `WORKFLOW#`, `RUN#` → `WS#{d}#…` in `WS#{d}#AGENT_REGISTRY`; an agent on is copied off (`migration_enabled`), turned on at the opening; the default agent's seed marker `AGENTSEED` / `META` → `WS#{d}#AGENT_REGISTRY` / `SEED#autonomous-product`, so default seeds no second one (8.00.00) | `agents`, `agent-runs` |
 | The assistant's plans (8.00.00) | voc-agents | `PLAN#{id}` / `META` with no `workspace_id`: stamped default in place, `WS#{d}#AGENT_REGISTRY` / `PLAN#{id}` first (a plan is listed and read only in its approval's scope); steps and events unchanged | M3 |
-| The morning brief (8.00.00) | voc-aggregates | `BRIEF#{sub}` / `{day}` → `WS#{d}#BRIEF` / `USER#{sub}#{day}` (with `day`); `BRIEFSUB` / `USER#{sub}` → `SUB#{sub}`; `USERCTX#{sub}` / `briefing` → `PREF#{sub}`; the org layers `BRIEFORG#` are rebuilt by default's builder | `briefs` |
+| The morning brief (8.00.00) | voc-aggregates | `BRIEF#{sub}` / `{day}` → `WS#{d}#BRIEF` / `USER#{sub}#{day}` (with `day`); `BRIEFSUB` / `USER#{sub}` → `SUB#{sub}`; `USERCTX#{sub}` / `briefing` → `PREF#{sub}`; the citation index `BRIEFCITE` / `{id}#{brief key}` → `WS#{d}#BRIEFCITE` / `{id}#{default's brief sk}` (`brief_citations`, 8.00.00 W7b; the step refuses until voc-retention's backfill of the index is done, `brief_citations_not_indexed`); the org layers `BRIEFORG#` are rebuilt by default's builder | `briefs` |
+| The conversations' and memories' citation index (8.00.00, W7b item 6) | voc-aggregates | `CONVCITE`, `MEMCITE`: not copied (`review_citations`, rebuilt); the `conversations` and `memory` steps restart voc-retention's walk (`CITEINDEX` / `review_copies`, kept), which indexes default's copies there, and a memory's copy loses its `citations_indexed` and `cited_feedback_ids` | `conversations`, `memory` |
 | Radar | voc-radar, voc-aggregates | `SETTINGS#radar` (`config`, `brands`, `version`), scans, releases, brands, reviews → `WS#{d}#…` in `WS#{d}#RADAR_OWNED` (`radar_scan_running` refuses) | `radar`, `radar-reviews` |
 | The deployment's webhook address; MCP tokens and grants | (a route); voc-projects | `POST /webhooks/{plugin}` delivers into default with default's secret; `MCPGTOKEN` / `TOKEN#{id}` with no `workspace` stamped default in place | M3 |
 | The participants' asks | voc-participants | `ASK#{id}`, `RCPT#`, mirrors `PERSON#{p}` / `ASK#{id}` → `WS#{d}#…` | `participant-asks` |
@@ -1081,7 +1082,7 @@ voc-engineering's literal
 `ADOPTION#ROLLUP`, the brief's org layers (`BRIEFORG#`). **Kept, never moved or cleaned up:** the audit trails and tombstones (`AUDIT#…`, `MCPAUDIT#…`; D4),
 `JOB#erasure`, `JOB#category_reprocess`, the cost history, the registries' marker, the switch row, the freeze row,
 `MIGRATION#mark`, `MIGRATION#runs`, `PLATFORM#retention`, `EMAIL_INBOX#{local}`, `AGENTSEED` (`agent_seeds`),
-`AGENTS_ON` (`agents_on`), the engineering seeds' `AGENTSEED#<slug>`, the briefs' erasure registry `BRIEFINDEX`
+`AGENTS_ON` (`agents_on`), the engineering seeds' `AGENTSEED#<slug>`, the briefs' citation backfill row `BRIEFINDEX`
 (`brief_index`), a workspace's runs' routing rows `RUN_SCOPE#` / `RUN_SCOPES` (`engineering_routing`), `PLANCAP#` and every plan row but its stamp
 (`plans`), `USERFLAGS#` (`person_flags`), `MCPGTOKEN` / `CREATOR#…`,
 `MCPTOKEN`. **The voice sessions:** `VOICE#{session}` / `SESSION` stays; its pointer moves with the project; at M3 a

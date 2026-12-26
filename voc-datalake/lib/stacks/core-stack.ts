@@ -458,6 +458,17 @@ export class VocCoreStack extends VocStack {
     this.workspacesTable = this.createEncryptedTable('WorkspacesTable', 'voc-workspaces', {
       timeToLiveAttribute: 'ttl',
     });
+    // (8.00.00, W7b) The platform's listing of workspaces by id (`WORKSPACES` rows carry `workspace_id`; the listing's
+    // own sort key is the name, which a rename moves): voc-retention's walk of every workspace pages it by id, so a
+    // rename never moves a workspace across its cursor (lambda/jobs/retention/workspaces.py). Sparse (only rows with
+    // a `workspace_id`), keys and `created_at` only, on demand: no fixed cost.
+    this.workspacesTable.addGlobalSecondaryIndex({
+      indexName: 'gsi1-listing-by-id',
+      partitionKey: { name: 'pk', type: dynamodb.AttributeType.STRING },
+      sortKey: { name: 'workspace_id', type: dynamodb.AttributeType.STRING },
+      projectionType: dynamodb.ProjectionType.INCLUDE,
+      nonKeyAttributes: ['created_at'],
+    });
 
     // Idempotency Table
     this.idempotencyTable = new dynamodb.Table(this, 'IdempotencyTable', {

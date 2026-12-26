@@ -59,6 +59,16 @@ const INGESTOR_ROLES = [
   'IngestorRoleSyntheticReviews', 'IngestorRoleWebReviews', 'IngestorRoleWebscraper',
 ].map((id) => `VocIngestionStack/${id}`);
 
+/** (8.00.00, W7b) An erasure by email's delete of the erased person's own conversations and personal memories: one
+ *  statement on both tables (the inline policy's size), so each table's scope lists both tables' partition forms
+ *  (lib/stacks/retention-worker.ts; each table holds only its own; the code reaches only the subs the directory
+ *  resolves for the address, verified and exact: lambda/jobs/retention/person_own_data.py). */
+const PERSON_OWN_ROWS: Deleter = {
+  scope: ['USER#*', `WS#${ONE_WORKSPACE}#USER#*`, `WS#${ONE_WORKSPACE}#CONVERSANTS`, 'MEM#user#*',
+    `WS#${ONE_WORKSPACE}#MEM#user#*`],
+  why: 'an erasure by email deletes the erased person\'s own conversations and personal memories (TENETS.md D5)',
+};
+
 /** Every DynamoDB table that holds customer data, workspace artifacts or audit rows → who may delete there. */
 const TABLE_DELETERS: Readonly<Record<string, Readonly<Record<string, Deleter>>>> = {
   FeedbackTable: {
@@ -85,13 +95,21 @@ const TABLE_DELETERS: Readonly<Record<string, Readonly<Record<string, Deleter>>>
     [RETENTION_ROLE]: {
       // Their own partitions only: never a form's definition, revision or funnel row (the forms partitions).
       // 7.170.00: and the prioritization boards', the deployment's and one workspace's (an erased ballot's old key).
-      scope: ['FEEDBACK_FORM_TEST', 'WS#ws_??????????????????????????#FEEDBACK_FORM_TEST',
+      scope: ['BRIEFCITE', 'WS#ws_??????????????????????????#BRIEFCITE',
+        'FEEDBACK_FORM_TEST', 'WS#ws_??????????????????????????#FEEDBACK_FORM_TEST',
         'WS#ws_??????????????????????????#WATERMARK_KEYS',
         'PRIORITIZATION', 'WS#ws_??????????????????????????#PRIORITIZATION'],
       why: 'erasure requests and the feedback_form retention window reach the forms\' test responses (the '
         + 'deployment\'s or one workspace\'s); an erasure by email deletes the person\'s prioritization ballots '
         + '(lambda/jobs/retention/board_ballots.py) and a workspace\'s directory rows of its email inbox\'s sender '
-        + 'rows (lambda/jobs/retention/email_senders.py)',
+        + 'rows (lambda/jobs/retention/email_senders.py); and (8.00.00, W7b) an erased review\'s rows of the morning '
+        + 'brief\'s citation index (keys and ids, no content: lambda/jobs/retention/briefs.py)',
+    },
+    // (8.00.00, W7b) The brief worker: the citation index rows of the reviews a rebuilt brief no longer cites (keys
+    // and review ids, no content; lambda/shared/briefing_citations.py), the deployment's or one workspace's.
+    'VocProcessingStack/BriefingWorkerBriefingRole': {
+      scope: ['BRIEFCITE', 'WS#ws_??????????????????????????#BRIEFCITE'],
+      why: 'a rebuilt brief\'s stale citation index rows (lambda/shared/brief_index_writes.py)',
     },
     [PROJECTS_API]: {
       scope: ['PRIORITIZATION', 'VOTING_SESSION_ROW', `WS#${ONE_WORKSPACE}#PRIORITIZATION`,
@@ -193,9 +211,17 @@ const TABLE_DELETERS: Readonly<Record<string, Readonly<Record<string, Deleter>>>
       scope: [`WS#${ONE_WORKSPACE}#CONVERSANTS`, `WS#${ONE_WORKSPACE}#USER#*`],
       why: 'a workspace\'s hard delete (decision 17): its members\' conversations there and their owner list',
     },
+    // (8.00.00, W7b) An erasure by email: the erased person's own conversations, theirs in every workspace and their
+    // row in a workspace's owner list (lambda/jobs/retention/person_own_data.py; the code reaches only the subs the
+    // directory resolves for the address, verified and exact).
+    [RETENTION_ROLE]: PERSON_OWN_ROWS,
   },
-  // Memory forgets by tombstone and agents archive; only a workspace's hard delete removes a workspace's memory.
-  MemoryTable: { [DELETE_ROLE]: WORKSPACE_DELETE },
+  // Memory forgets by tombstone and agents archive; a workspace's hard delete removes a workspace's memory, and (8.00.00,
+  // W7b) an erasure by email the erased person's own personal memories (person_own_data.py).
+  MemoryTable: {
+    [DELETE_ROLE]: WORKSPACE_DELETE,
+    [RETENTION_ROLE]: PERSON_OWN_ROWS,
+  },
   // A workspace's hard delete (7.80.00, lambda/jobs/workspace_delete/sweeps.py `agents`): its agents registry and the
   // agents', workflows', runs' and (3g3-c) engineering settings' partitions it names, never the deployment's agents,
   // plans or engineering rows; and (W6, 7.617.00, `agents_on`) the heartbeat's registry row of the workspace in

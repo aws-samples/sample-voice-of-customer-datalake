@@ -55,6 +55,12 @@ FAMILIES: Final = {
     # Its members' morning briefs, org layers, subscriber rows and brief preferences (WS#{ws}#BRIEF, 8.00.00,
     # shared/briefing_store.py), swept with its settings.
     'BRIEF': 'settings',
+    # Their citation index (WS#{ws}#BRIEFCITE, 8.00.00 W7b, shared/briefing_citations.py), the same.
+    'BRIEFCITE': 'settings',
+    # Its conversations' and memories' citation index (WS#{ws}#CONVCITE, WS#{ws}#MEMCITE, 8.00.00 W7b item 6,
+    # shared/review_citations.py), the same.
+    'CONVCITE': 'settings',
+    'MEMCITE': 'settings',
     # A member's category access in the workspace (WS#{ws}#CATEGORY_ACCESS / USER#{sub}, 7.456.00).
     'access_key': 'category_access',
     # A member's own objectives in the workspace (WS#{ws}#USERCTX#{sub}) and the list of who saved some.

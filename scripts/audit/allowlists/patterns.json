@@ -33,12 +33,6 @@
     },
     {
       "rule": "dynamo-paging-loop",
-      "path": "voc-datalake/lambda/jobs/retention/workspaces.py",
-      "scope": "_rewalk_page",
-      "reason": "one page of a re-walk pass over the WORKSPACES listing plus the key the retention worker checkpoints across its hand-overs (a time budget), not a drain; a page answering with its own start key fails the job"
-    },
-    {
-      "rule": "dynamo-paging-loop",
       "path": "voc-datalake/lambda/jobs/retention/participants.py",
       "scope": "ParticipantEraser._scoped_asks_page",
       "reason": "checkpointed cursor: one page (ASK_PAGE) of an asks' listing (the deployment's or, since 7.481.00, a workspace's) per step, its last key carried in the retention worker's hand-over (checked_position) and resumed from in its next invocation (7.327.00), not a drain"
@@ -52,14 +46,20 @@
     {
       "rule": "dynamo-paging-loop",
       "path": "voc-datalake/lambda/shared/platform_workspaces.py",
-      "scope": "listing_ids_page",
-      "reason": "one page of the WORKSPACES listing plus the key the retention worker checkpoints across its hand-overs (a time budget), not a drain"
+      "scope": "listing_ids_by_id_page",
+      "reason": "one page of the WORKSPACES listing in workspace-id order (its by-id index) plus the key the retention worker checkpoints across its hand-overs (a time budget, 8.00.00 W7b), not a drain"
     },
     {
       "rule": "dynamo-paging-loop",
       "path": "voc-datalake/lambda/shared/platform_workspaces.py",
       "scope": "list_workspaces",
       "reason": "one page of the WORKSPACES listing plus a client cursor (next_cursor, GET /platform/workspaces), not a drain"
+    },
+    {
+      "rule": "dynamo-paging-loop",
+      "path": "voc-datalake/lambda/shared/project_walk.py",
+      "scope": "scan_page",
+      "reason": "one page of a resumable walk's keys-only Scan per step (voc-retention's briefs' and chat records' backfills, 8.00.00 W7b), its key saved in the walk's own row and resumed from by the next step or invocation, not a drain; a page answering with its own start key fails the step"
     },
     {
       "rule": "dynamo-paging-loop",

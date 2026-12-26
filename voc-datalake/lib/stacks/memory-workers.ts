@@ -26,6 +26,7 @@ import * as s3 from 'aws-cdk-lib/aws-s3';
 import * as sqs from 'aws-cdk-lib/aws-sqs';
 import { Construct } from 'constructs';
 import { WORKSPACE_MEMORY_IMPORTS_PREFIX } from './core-buckets';
+import { grantMemoryCitationWrites } from './retention-review-copies';
 
 import { grantClaudeModels } from '../utils/claude-model-grant';
 import { grantEmbeddingModel } from '../utils/memory-recall-grant';
@@ -110,6 +111,9 @@ export class MemoryWorkers extends Construct {
     // (the conductor sends it), so the extractor never reads that table.
     // Model-picker override, company objectives (alignment), category config.
     aggregatesTable.grant(role, 'dynamodb:GetItem');
+    // (8.00.00, W7b) Each memory it writes indexed by the reviews its source cites, and the erasure marks read back
+    // (lambda/shared/review_citations.py): MEMCITE partitions only, no delete.
+    grantMemoryCitationWrites(role, aggregatesTable);
     // Page imports: the original text the memory API stored.
     rawDataBucket.grantRead(role, 'memory-imports/*');
     rawDataBucket.grantRead(role, `${WORKSPACE_MEMORY_IMPORTS_PREFIX}*`);

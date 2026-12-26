@@ -16,6 +16,14 @@ OWN rows, and the move copies the deployment's there (voc-aggregates):
 - **A person's brief preferences** (``brief_preferences``): ``USERCTX#{sub}`` / ``briefing`` as ``WS#{d}#BRIEF`` /
   ``PREF#{sub}`` (their language, hour, time zone and instructions). The rest of a person's ``USERCTX#{sub}`` keeps
   its own rule (``config``: ``user_contexts``; the onboarding rows: theirs, kept).
+- **The briefs' citation index** (``brief_citations``, 8.00.00 W7b: shared/briefing_citations.py): each row of
+  ``BRIEFCITE`` / ``{feedback_id}#{brief pk}#{brief sk}`` as default's ``WS#{d}#BRIEFCITE`` / ``{feedback_id}#{brief
+  sk}``, naming default's copy of the brief (``brief_pk``, ``brief_sk``: a person's brief's ``USER#{sub}#{day}``, an org
+  layer's ``ORG#{hash}#{day}``, which default builds again: an index row naming a row that is not there is read and
+  dropped by an erasure), and an erasure's mark ``{feedback_id}#ERASED`` as it is, with its ``ttl``; so an erasure of
+  default's copy of a review reaches default's copy of each brief citing it. The step refuses until voc-retention's
+  backfill has indexed every brief written before 8.00.00 (``brief_citations_not_indexed``: migrate_copy.py), so no
+  brief is copied without its index.
 - **Not copied, rebuilt:** the org layers (``BRIEFORG#{hash}`` / ``{day}``), built once a day per scope group from the
   scope's own feedback, so default's builder makes its own (migration_families.py ``brief_org_layers``).
 - **Reached with no listing:** default's hard delete removes ``WS#{d}#BRIEF`` whole (jobs/workspace_delete/sweeps.py),
@@ -24,7 +32,8 @@ OWN rows, and the move copies the deployment's there (voc-aggregates):
   (``brief_without_person``: no key for it in default), and a brief whose sort key is not a day (``brief_not_a_day``).
 
 LOCKSTEP with lambda/shared/briefing_store.py (``WORKSPACE_PART``, ``READER_SK_PREFIX``,
-``WORKSPACE_SUBSCRIBER_SK_PREFIX``, ``PREFERENCES_SK_PREFIX``): the keys below are the ones it builds.
+``WORKSPACE_SUBSCRIBER_SK_PREFIX``, ``PREFERENCES_SK_PREFIX``) and lambda/shared/briefing_citations.py
+(``CITE_PK``, ``WORKSPACE_CITE_PART``, ``ERASED_SK``): the keys below are the ones they build.
 """
 from __future__ import annotations
 
@@ -38,7 +47,8 @@ from shared.timestamps import ISO_DAY_RE
 BRIEFS: Final = 'briefs'
 SUBSCRIBERS: Final = 'brief_subscribers'
 PREFERENCES: Final = 'brief_preferences'
-FAMILIES: Final = (BRIEFS, SUBSCRIBERS, PREFERENCES)
+CITATIONS: Final = 'brief_citations'
+FAMILIES: Final = (BRIEFS, SUBSCRIBERS, PREFERENCES, CITATIONS)
 
 #: The deployment's forms (shared/briefing_store.py, shared/briefing_prefs.py).
 BRIEF_PK_PREFIX: Final = 'BRIEF#'
@@ -49,9 +59,15 @@ WORKSPACE_PART: Final = 'BRIEF'
 READER_SK_PREFIX: Final = 'USER#'
 WORKSPACE_SUBSCRIBER_SK_PREFIX: Final = 'SUB#'
 PREFERENCES_SK_PREFIX: Final = 'PREF#'
+CITE_PK: Final = 'BRIEFCITE'
+WORKSPACE_CITE_PART: Final = 'BRIEFCITE'
+ORG_PK_PREFIX: Final = 'BRIEFORG#'
+ORG_SK_PREFIX: Final = 'ORG#'
+ERASED_SK: Final = 'ERASED'
 
 WITHOUT_PERSON: Final = 'brief_without_person'
 NOT_A_DAY: Final = 'brief_not_a_day'
+WITHOUT_REVIEW: Final = 'brief_citation_without_review'
 
 
 class BriefRefused(copier.FamilyRefused):
@@ -72,9 +88,15 @@ class PreferencesRefused(copier.FamilyRefused):
     of = PREFERENCES
 
 
+class CitationRefused(copier.FamilyRefused):
+    """A citation index row the step will not copy (``brief_citations``), named in ``REFUSALS``."""
+
+    of = CITATIONS
+
+
 #: The step's refusals, one per family (a family's own class, so the step stops on it by name even when this module
 #: and the engine were loaded apart: migration_copy.py ``FamilyRefused``).
-REFUSALS: Final = (BriefRefused, SubscriberRefused, PreferencesRefused)
+REFUSALS: Final = (BriefRefused, SubscriberRefused, PreferencesRefused, CitationRefused)
 
 
 def brief_partition(ws: str) -> str:
@@ -121,6 +143,34 @@ def preferences_item(copied: dict[str, Any]) -> dict[str, Any]:
     return _rekeyed(copied, f'{PREFERENCES_SK_PREFIX}{sub}')
 
 
+def _cited_brief_sk(copied: Mapping[str, Any]) -> str:
+    """Default's sort key of the brief an index row names: a person's ``USER#{sub}#{day}``, an org layer's
+    ``ORG#{hash}#{day}``; ``brief_not_a_day`` for any other."""
+    pk, day = str(copied.get('brief_pk', '')), str(copied.get('brief_sk', ''))
+    if not ISO_DAY_RE.match(day):
+        raise CitationRefused(NOT_A_DAY)
+    if pk.startswith(ORG_PK_PREFIX):
+        return f'{ORG_SK_PREFIX}{_person(CitationRefused, pk, ORG_PK_PREFIX)}#{day}'
+    return f'{READER_SK_PREFIX}{_person(CitationRefused, pk, BRIEF_PK_PREFIX)}#{day}'
+
+
+def citation_item(copied: dict[str, Any]) -> dict[str, Any]:
+    """An index row as default's ``WS#{d}#BRIEFCITE`` / ``{feedback_id}#{brief sk}`` naming default's copy of the
+    brief, or an erasure's mark as ``{feedback_id}#ERASED`` (the module docstring)."""
+    source = copied[copier.MIGRATED_FROM]
+    feedback_id, sort_key = copied.get('feedback_id'), str(source.get('sk', ''))
+    if not isinstance(feedback_id, str) or not feedback_id or not sort_key.startswith(f'{feedback_id}#'):
+        raise CitationRefused(WITHOUT_REVIEW)
+    ws = _workspace_of(copied)
+    moved = {**copied, 'pk': copier.default_prefix(ws) + WORKSPACE_CITE_PART}
+    if sort_key == f'{feedback_id}#{ERASED_SK}':
+        return {**moved, 'sk': sort_key}
+    if sort_key != f"{feedback_id}#{copied.get('brief_pk')}#{copied.get('brief_sk')}":
+        raise CitationRefused(WITHOUT_REVIEW)
+    brief_sk = _cited_brief_sk(copied)
+    return {**moved, 'sk': f'{feedback_id}#{brief_sk}', 'brief_pk': brief_partition(ws), 'brief_sk': brief_sk}
+
+
 #: Each family's rule, as migrate_copy.py ``COPY_TRANSFORMS`` takes them.
 TRANSFORMS: Final[Mapping[str, copier.Transform]] = {
-    BRIEFS: brief_item, SUBSCRIBERS: subscriber_item, PREFERENCES: preferences_item}
+    BRIEFS: brief_item, SUBSCRIBERS: subscriber_item, PREFERENCES: preferences_item, CITATIONS: citation_item}

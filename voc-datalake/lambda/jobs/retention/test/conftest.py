@@ -11,6 +11,7 @@ from botocore.exceptions import ClientError
 from moto import mock_aws
 
 from jobs.retention import handler, runs
+from shared.briefing_citations import BACKFILL_DONE, BACKFILL_KEY
 from shared.digests import sha256_hex
 from shared.indexes import FEATURE_REQUESTS_LISTING_INDEX
 from shared.retention import ERASURE_JOB_PK
@@ -20,6 +21,7 @@ from shared.test.moto_tables import (
     create_pk_sk_table,
     create_projects_table_with_type_index,
     create_table_with_gsi1,
+    create_workspaces_table_with_listing_index,
     mark_review_registries_backfilled,
 )
 
@@ -31,6 +33,8 @@ WORKSPACES_TABLE = handler.WORKSPACES_TABLE or 'test-workspaces'
 
 
 NOBODY_POOL = 'us-east-1_NoAccounts'
+#: The briefs' citation index backfill's row, done (the ``aws`` fixture's).
+BRIEF_CITATIONS_BACKFILLED = {**BACKFILL_KEY, BACKFILL_DONE: True, 'step_no': 1}
 
 
 class NobodyDirectory:
@@ -101,9 +105,13 @@ def aws():
         # A backfilled deployment (7.93.00, 3g-d2: the deployment's walks require the marker; a test of the refusal
         # deletes it).
         mark_review_registries_backfilled(projects)
+        # And the briefs' citation index backfilled (8.00.00, W7b: brief_backfill.py; the backfill's own tests remove
+        # the row), so a run's first phase reads that one row and scans nothing.
+        aggregates.put_item(Item={**BRIEF_CITATIONS_BACKFILLED})
         # With its listing index, as core-stack.ts: a workspace's own erasure finds its requests by it (7.506.00).
         feature_requests = create_table_with_gsi1(resource, FEATURE_REQUESTS_TABLE, FEATURE_REQUESTS_LISTING_INDEX)
-        workspaces = create_pk_sk_table(WORKSPACES_TABLE, resource)
+        # With its listing-by-id index, as core-stack.ts: the walk of every workspace pages it (8.00.00, W7b).
+        workspaces = create_workspaces_table_with_listing_index(WORKSPACES_TABLE, resource)
         with patch.object(handler, 'get_dynamodb_resource', return_value=resource), \
                 patch.object(handler, 'get_s3_client', return_value=s3), \
                 patch.object(handler, 'RAW_DATA_BUCKET', BUCKET), \
@@ -111,8 +119,11 @@ def aws():
                 patch.object(handler, 'PROJECTS_TABLE', PROJECTS_TABLE), \
                 patch.object(handler, 'FEATURE_REQUESTS_TABLE', FEATURE_REQUESTS_TABLE), \
                 patch.object(handler, 'WORKSPACES_TABLE', WORKSPACES_TABLE), \
+                patch.object(handler, 'CONVERSATIONS_TABLE', ''), patch.object(handler, 'MEMORY_TABLE', ''), \
                 patch.object(handler, 'USER_POOL_ID', NOBODY_POOL), \
                 patch.object(handler, 'get_cognito_idp_client', return_value=NobodyDirectory()):
+            # No voc-conversations or voc-memory (lambda/conftest.py names the former for the whole suite): an erasure
+            # by email deletes a resolved person's own rows there only in test_person_own_data.py (8.00.00, W7b).
             # A user pool that names nobody (7.170.00): every erasure by email walks the prioritization boards'
             # ballots phase (walked, complete, nothing changed). A test that needs accounts names its own pool
             # (test_board_ballots.py's ``pool``, the engineering tests' ``engineering``); one with no pool patches

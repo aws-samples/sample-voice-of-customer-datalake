@@ -22,7 +22,10 @@ _LAMBDA = repo_root() / 'lambda'
 #: An index's partition value, never a table's partition key (its writer puts it in ``gsi1pk``).
 INDEX_ONLY = frozenset({'AGENTS', 'WORKFLOWS', 'RUNS_ACTIVE', 'ASKS', 'BOARDS', 'FRS', 'TYPE#PROJECT'})
 #: Constants that name a key attribute, not a key.
-ATTRIBUTE_NAMES = frozenset({'gsi4pk', 'gsi5pk', 'source', 'work_partition'})
+ATTRIBUTE_NAMES = frozenset({'gsi4pk', 'gsi5pk', 'source', 'work_partition',
+                             # (8.00.00, W7b) a brief citation index row's naming of its brief row's partition,
+                             # and (item 6) a conversation's or memory's index row's of its artifact's
+                             'brief_pk', 'artifact_pk'})
 #: Forms the design does not place yet, each refusing as unplaced, with the table its writer uses.
 #: (8.00.00 placed the morning brief's rows: migration_briefs.py.)
 KNOWN_UNPLACED = {'SETTINGS#engineering_setup': 'voc-agents'}

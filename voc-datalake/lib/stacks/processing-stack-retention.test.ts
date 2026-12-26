@@ -144,10 +144,20 @@ describe('voc-retention worker', () => {
   });
 
   it('holds exactly Get/Put/Update/Query plus the tombstone batches on aggregates, and a delete of test responses only', () => {
+    // (8.00.00, W7b) and a Scan of the keys alone (the test below).
     expect(allowedActions(statements(), 'dynamodb:', 'Aggregates')).toStrictEqual([
       'dynamodb:BatchGetItem', 'dynamodb:DeleteItem', 'dynamodb:GetItem', 'dynamodb:PutItem',
-      'dynamodb:Query', 'dynamodb:UpdateItem',
+      'dynamodb:Query', 'dynamodb:Scan', 'dynamodb:UpdateItem',
     ]);
+  });
+
+  it('scans voc-aggregates for the keys alone (the briefs\' citation backfill, W7b)', () => {
+    const scans = everyStatementOf(template, worker().Role['Fn::GetAtt'][0])
+      .filter((statement) => JSON.stringify(statement.Resource).includes('Aggregates')
+        && statementActions(statement).includes('dynamodb:Scan'));
+    expect(scans.map((statement) => [statementActions(statement), statement.Condition])).toStrictEqual([[
+      ['dynamodb:Scan'], { 'ForAllValues:StringEquals': { 'dynamodb:Attributes': ['pk', 'sk', 'metric_type', 'ws_counter'] },
+        StringEquals: { 'dynamodb:Select': 'SPECIFIC_ATTRIBUTES' } }]]);
   });
 
   /** Every Allow of the role (its inline AND managed policies, the audit-row guard's aside) on aggregates that names
@@ -160,11 +170,13 @@ describe('voc-retention worker', () => {
   const aggregatesDeletes = () => aggregatesAllows(['dynamodb:DeleteItem', 'dynamodb:BatchWriteItem', 'dynamodb:*']);
 
   it('deletes on aggregates only in the test responses\' partitions and the prioritization boards\' (form_tests.py, board_ballots.py)', () => {
+    // (8.00.00, W7b) and the briefs' citation index, the deployment's and one workspace's (briefs.py).
     // One statement, DeleteItem alone (never a batch), pinned to the deployment's test partition and one workspace
     // id's (`?`: one character each, so the pattern names exactly one workspace id's shape), and (7.170.00) the
     // deployment's board and one workspace id's, where an erasure by email deletes the person's ballots.
     expect(aggregatesDeletes().map((statement) => [statementActions(statement), statement.Condition])).toStrictEqual([
       [['dynamodb:DeleteItem'], { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [
+        'BRIEFCITE', `WS#ws_${'?'.repeat(26)}#BRIEFCITE`,
         'FEEDBACK_FORM_TEST', `WS#ws_${'?'.repeat(26)}#FEEDBACK_FORM_TEST`, `WS#ws_${'?'.repeat(26)}#WATERMARK_KEYS`,
         'PRIORITIZATION', `WS#ws_${'?'.repeat(26)}#PRIORITIZATION`] } }],
     ]);
@@ -199,9 +211,10 @@ describe('voc-retention worker', () => {
   it('holds exactly Scan/DeleteItem on radar, plus the version bumps pinned to SETTINGS#radar and a workspace\'s, and the person fields\' read and REMOVE (VBF-2)', () => {
     const radar = statements().filter((s) => s.effect === 'Allow' && s.resource.includes('Radar')
       && s.actions.some((a) => a.startsWith('dynamodb:')));
-    expect(radar.map((s) => [...s.actions].sort(byCodeUnit).join(','))).toStrictEqual([
-      'dynamodb:DeleteItem,dynamodb:Scan', 'dynamodb:UpdateItem', 'dynamodb:UpdateItem', 'dynamodb:Query',
-      'dynamodb:GetItem', 'dynamodb:UpdateItem',
+    // (8.00.00, W7b: the delete inline, the Scan and the deployment's version bump in managed policies.)
+    expect(radar.map((s) => [...s.actions].sort(byCodeUnit).join(',')).sort(byCodeUnit)).toStrictEqual([
+      'dynamodb:DeleteItem', 'dynamodb:GetItem', 'dynamodb:Query', 'dynamodb:Scan', 'dynamodb:UpdateItem',
+      'dynamodb:UpdateItem', 'dynamodb:UpdateItem',
     ]);
     // VBF-2 (lambda/jobs/retention/person_fields.py): a GetItem of the four person-field partitions only, and an
     // UpdateItem there that touches `updated_by` or `requested_by` alone, asking for no returned values: never a
@@ -337,8 +350,9 @@ describe('voc-retention worker', () => {
     // The scheduled jobs' run-row puts carry it too, one each (3h-M1 item 6: scheduled-run-records.test.ts), each
     // naming their partition once: left out, the stack's other ones are this worker's eight.
     const runRecords = policy.split('"MIGRATION#job_runs"').length - 1;
-    // (7.498.00: and three more people fields, a journal line, a plan's approver, a persona's copier.)
-    expect(policy.split(noReturn).length - 1 - runRecords).toBe(11);
+    // (7.498.00: and three more people fields, a journal line, a plan's approver, a persona's copier; W7b item 6: a
+    // conversation's and a memory's redaction.)
+    expect(policy.split(noReturn).length - 1 - runRecords).toBe(13);
     const limited = statements().filter((s) => s.effect === 'Allow' && s.actions.includes('dynamodb:UpdateItem')
       && ['Projects', 'Workspaces', 'Participants'].some((table) => s.resource.includes(table)));
     // (7.539.00: and default's saved review link rows', whose no-return condition sits beside its Select one.)
@@ -425,11 +439,13 @@ describe('voc-retention worker', () => {
     expect(managed.map(([id]) => id.replace(/[0-9A-F]{8}$/, '')).sort(byCodeUnit)).toStrictEqual([
       'RetentionWorkerRetentionListingsPolicy', 'RetentionWorkerRetentionMigrationPolicy',
       'RetentionWorkerRetentionPeopleFieldsPolicy', 'RetentionWorkerRetentionReadsPolicy',
-      'RetentionWorkerRetentionWalksPolicy']);
+      'RetentionWorkerRetentionReviewCopiesPolicy', 'RetentionWorkerRetentionWalksPolicy']);
+    // (8.00.00, W7b: and the self hand-over's invoke, in the listings policy, beside the Radar Scan and the keys-only
+    // listings; the Radar version bump in the walks policy.)
     const allowed = managed.flatMap(([, resource]) => allowedIn(resource));
     expect([...new Set(allowed)].sort(byCodeUnit)).toStrictEqual(['cognito-idp:AdminGetUser', 'dynamodb:BatchGetItem',
       'dynamodb:ConditionCheckItem', 'dynamodb:GetItem', 'dynamodb:Query', 'dynamodb:Scan', 'dynamodb:UpdateItem',
-      's3:GetObject', 's3:ListBucketMultipartUploads', 's3:ListBucketVersions']);
+      'lambda:InvokeFunction', 's3:GetObject', 's3:ListBucketMultipartUploads', 's3:ListBucketVersions']);
     expect(overflowPolicies(template)).toStrictEqual([]);
   });
 
@@ -507,11 +523,13 @@ describe('voc-retention worker', () => {
   });
 
   it('queries workspaces only in the platform\'s WORKSPACES listing (an erasure by email walks every listed workspace)', () => {
+    // The listing's partition, on the table and (8.00.00, W7b) on its by-id index, which the walk pages by id.
     const query = statements().filter((s) => s.effect === 'Allow' && s.resource.includes('Workspaces')
       && s.actions.includes('dynamodb:Query'));
-    expect(query.map((s) => s.actions)).toStrictEqual([['dynamodb:Query']]);
-    expect(JSON.stringify(template.toJSON())).toContain(
-      '{"ForAllValues:StringEquals":{"dynamodb:LeadingKeys":["WORKSPACES"]}}');
+    expect(query.map((s) => [s.actions, s.resource.includes('/index/gsi1-listing-by-id')])).toStrictEqual([
+      [['dynamodb:Query'], false], [['dynamodb:Query'], true]]);
+    const listing = '{"ForAllValues:StringEquals":{"dynamodb:LeadingKeys":["WORKSPACES"]}}';
+    expect(JSON.stringify(template.toJSON()).split(listing).length - 1).toBeGreaterThanOrEqual(2);
   });
 
   it('deletes objects and versions under raw/*, silver/* and each workspace\'s raw, silver and exports only, and lists versions of those prefixes only', () => {
@@ -590,10 +608,23 @@ describe('voc-retention worker', () => {
 
   it('cannot reach Bedrock, SQS, other tables or anything with a wildcard action', () => {
     // voc-agents only through the people fields' three statements (VBF-2 part b), pinned exactly in the next test.
+    // (8.00.00, W7b) voc-conversations and voc-memory only through the erased person's own partitions, the test below.
     const offenders = statements().filter((s) => s.actions.some((a) =>
       a.startsWith('bedrock:') || a.startsWith('sqs:') || a.endsWith(':*'))
-      || reachesTable(s, ['Jobs', 'Memory', 'Conversations']));
+      || reachesTable(s, ['Jobs']));
     expect(offenders).toStrictEqual([]);
+  });
+
+  it('deletes in voc-conversations and voc-memory only the erased person\'s own partitions (W7b)', () => {
+    const onThem = statements().filter((s) => reachesTable(s, ['Memory', 'Conversations']))
+      .map((s) => [s.actions.join(','), s.resource.includes('Conversations'), s.resource.includes('Memory')]);
+    // One DeleteItem on both (the inline policy); the rest reads and updates (retention-review-copies.test.ts).
+    expect(onThem.filter(([actions]) => String(actions).includes('Delete'))).toStrictEqual([
+      ['dynamodb:DeleteItem', true, true]]);
+    const json = templateJson();
+    expect(json).toContain(JSON.stringify({ 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [
+      'USER#*', `WS#ws_${'?'.repeat(26)}#USER#*`, `WS#ws_${'?'.repeat(26)}#CONVERSANTS`, 'MEM#user#*',
+      `WS#ws_${'?'.repeat(26)}#MEM#user#*`] } }));
   });
 
   it('reaches voc-agents in every build for the people fields only: the listing\'s ids, each partition\'s keys and people fields, and their clearing (REMOVE, or SET to "Team member") (VBF-2 part b)', () => {
@@ -740,7 +771,7 @@ describe('voc-retention with the engineering agents (projects 3g3-b)', () => {
       'RetentionWorkerRetentionEngineeringPolicy', 'RetentionWorkerRetentionListingsPolicy',
       'RetentionWorkerRetentionMigrationPolicy',
       'RetentionWorkerRetentionPeopleFieldsPolicy', 'RetentionWorkerRetentionReadsPolicy',
-      'RetentionWorkerRetentionWalksPolicy']);
+      'RetentionWorkerRetentionReviewCopiesPolicy', 'RetentionWorkerRetentionWalksPolicy']);
     expect(managed.flatMap(([, resource]) => allowedIn(resource)).filter((a) => /Delete|Put|BatchWrite/.test(a)))
       .toStrictEqual([]);
     const policy = (name: string) => allowedIn(managed.find(([id]) => id.startsWith(name))?.[1]);

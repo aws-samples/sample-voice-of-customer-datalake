@@ -9,6 +9,8 @@ import * as iam from 'aws-cdk-lib/aws-iam';
 
 /** The listing's partition. */
 const WORKSPACE_LISTING_PARTITION = 'WORKSPACES';
+/** (8.00.00, W7b) The listing by workspace id (lib/stacks/core-stack.ts; lambda/shared/indexes.py, LOCKSTEP). */
+export const WORKSPACES_LISTING_BY_ID_INDEX = 'gsi1-listing-by-id';
 
 /** A Query of the listing's partition only, under `sid` when one is given. */
 export function workspaceListingQueryStatement(workspacesTable: dynamodb.ITable, sid?: string): iam.PolicyStatement {
@@ -16,6 +18,18 @@ export function workspaceListingQueryStatement(workspacesTable: dynamodb.ITable,
     sid,
     actions: ['dynamodb:Query'],
     resources: [workspacesTable.tableArn],
+    conditions: { 'ForAllValues:StringEquals': { 'dynamodb:LeadingKeys': [WORKSPACE_LISTING_PARTITION] } },
+  });
+}
+
+/** (8.00.00, W7b) A Query of the listing's partition on its by-id index only (the retention worker's walk of every
+ *  workspace, lambda/jobs/retention/workspaces.py: a rename keeps the id, so it never moves a workspace across the
+ *  walk's cursor). */
+export function workspaceListingByIdQueryStatement(workspacesTable: dynamodb.ITable): iam.PolicyStatement {
+  return new iam.PolicyStatement({
+    sid: 'QueryWorkspaceListingById',
+    actions: ['dynamodb:Query'],
+    resources: [`${workspacesTable.tableArn}/index/${WORKSPACES_LISTING_BY_ID_INDEX}`],
     conditions: { 'ForAllValues:StringEquals': { 'dynamodb:LeadingKeys': [WORKSPACE_LISTING_PARTITION] } },
   });
 }

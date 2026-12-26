@@ -6,7 +6,7 @@
 import { describe, it, expect, beforeAll } from 'vitest';
 import { Match, Template } from 'aws-cdk-lib/assertions';
 
-import { BRIEFING_MAX_CONCURRENCY } from './briefing-worker';
+import { BRIEFCITE_PARTITIONS, BRIEFING_MAX_CONCURRENCY } from './briefing-worker';
 import { actionsWithPrefix, apiTemplateAllPlugins, policyStatementsOf, serviceEnvironment } from '../test-support/api-stack-template';
 import { MIGRATION_FREEZE_READ_CONDITION, MIGRATION_MARK_READ_CONDITION } from '../test-support/iam-statements';
 import { synthProcessingTemplate } from '../test-support/processing-stack-fixture';
@@ -56,17 +56,18 @@ describe('VocProcessingStack: the brief worker', () => {
     expect(Object.keys(processing().findResources('AWS::SNS::Subscription'))).toStrictEqual([]);
   });
 
-  it('reads, never deletes: no Scan, no DeleteItem anywhere on the worker role', () => {
-    const actions = actionsWithPrefix(policyStatementsOf(processing(), 'BriefingWorkerBriefingRole'), 'dynamodb:');
-    expect(actions).not.toContain('dynamodb:Scan');
-    expect(actions).not.toContain('dynamodb:DeleteItem');
-    expect(actions).toContain('dynamodb:Query');
+  it('reads, no Scan, and its one delete is pinned to the citation index (W7b): a brief row is never deleted', () => {
+    const statements = policyStatementsOf(processing(), 'BriefingWorkerBriefingRole');
+    expect(actionsWithPrefix(statements, 'dynamodb:')).not.toContain('dynamodb:Scan');
+    const deletes = statements.filter((s) => s.actions.includes('dynamodb:DeleteItem'));
+    expect(deletes.map((s) => [s.actions, s.condition])).toStrictEqual([[['dynamodb:DeleteItem'],
+      { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [...BRIEFCITE_PARTITIONS] } }]]);
   });
 
-  it("puts each brief partition's registry row (BRIEFINDEX, W4a) with the aggregates grant it already holds", () => {
+  it("puts each brief's citation index rows and reads the erasure marks back with the aggregates grant (W7b)", () => {
     const actions = actionsWithPrefix(policyStatementsOf(processing(), 'BriefingWorkerBriefingRole'), 'dynamodb:');
-    expect(actions).toContain('dynamodb:PutItem');
-    expect(actions).toContain('dynamodb:UpdateItem');
+    expect(actions).toStrictEqual(expect.arrayContaining(['dynamodb:PutItem', 'dynamodb:UpdateItem',
+      'dynamodb:BatchGetItem', 'dynamodb:Query']));
   });
 
   it('re-checks the reader in Cognito and publishes only to the brief topic', () => {

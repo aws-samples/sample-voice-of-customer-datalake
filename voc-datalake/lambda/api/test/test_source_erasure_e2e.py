@@ -50,7 +50,9 @@ def aws():
                 patch.object(worker, 'get_s3_client', return_value=s3), \
                 patch.object(worker, 'RAW_DATA_BUCKET', BUCKET), \
                 patch.object(worker, 'RADAR_TABLE', 'test-radar'), \
-                patch.object(worker, 'PROJECTS_TABLE', worker.PROJECTS_TABLE or 'test-projects'):
+                patch.object(worker, 'PROJECTS_TABLE', worker.PROJECTS_TABLE or 'test-projects'), \
+                patch.object(worker, 'CONVERSATIONS_TABLE', ''), patch.object(worker, 'MEMORY_TABLE', ''):
+            # (No voc-conversations or voc-memory in this world: their citation walk is test_review_reach.py's.)
             yield {'aggregates': aggregates, 'feedback': feedback, 's3': s3, 'invoke': invoke}
 
 

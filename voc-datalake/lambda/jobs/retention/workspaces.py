@@ -4,20 +4,20 @@ Both workspace phases (lineage.py ``workspace_lineage``, project_people.py ``wor
 workspaces, one at a time, its cursor carrying the page of workspace ids still to do (``ws``, the first being walked)
 and, when the list is the platform's, where its listing is:
 
-* the platform's listing (voc-workspaces' ``WORKSPACES`` partition, shared/platform_workspaces.py
-  ``listing_ids_page``, ``ID_PAGE`` a page): the deployment's erasure by email (every workspace may hold the address)
-  and a run that de-identified board requests (any workspace's artifact may cite one) or deleted items of more
-  workspaces than lineage's list keeps. The listing is sorted by name, then id (its sort key, the one key that lists
-  every workspace), and a rename moves a workspace's row to its new name's key, which can put it behind the page
-  already read; a workspace created meanwhile can land there too. So the walk tolerates a moved row: its cursor
-  carries when it began, less ``SKEW`` for the clocks' drift (``since``), and when the listing ends it reads the
-  listing again, one strongly consistent Query filtered to the rows stamped since then (``renamed_at``, which the
-  rename stamps on the row it puts, shared/workspace_rename.py, or ``created_at``), and walks those workspaces again
-  (every step is idempotent). That re-walk pass is repeated, from the previous pass's start (less ``SKEW``), while a
-  pass finds a row stamped since its own start that the previous pass did not walk with that same stamp; past
-  ``MAX_REWALKS`` passes, or ``MAX_MOVED`` such rows in one pass, the job fails (``ListingKeptMoving``) and an admin
-  runs it again. A rename that lands between two pages of the last pass (a listing over 1 MB is read in more than one
-  page) and moves its row behind them is the one case still not walked;
+* the platform's listing (voc-workspaces' ``WORKSPACES`` partition), read in workspace-id order (8.00.00, W7b: its
+  index ``gsi1-listing-by-id``, shared/platform_workspaces.py ``listing_ids_by_id_page``, ``ID_PAGE`` a page): the
+  deployment's erasure by email (every workspace may hold the address) and a run that de-identified board requests
+  (any workspace's artifact may cite one) or deleted items of more workspaces than lineage's list keeps. The id never
+  changes, and a rename keeps it (the listing's own sort key is the name, which a rename moves: the walk before W7b
+  paged by it, so a rename between two pages could put a workspace behind the cursor), so a rename never moves a
+  workspace across the walk's cursor and every listed workspace is walked exactly once. A workspace created
+  meanwhile can land behind it (its id is not the newest when two clocks differ), and the index is read eventually
+  consistent, so when the listing ends the walk reads it again for the rows created since it began, less ``SKEW``
+  for the clocks' drift (``since``), and walks those workspaces again (every step is idempotent). That re-walk pass is
+  repeated, from the previous pass's start (less ``SKEW``), while a pass finds a row created since its own start that
+  the previous pass did not walk; past ``MAX_REWALKS`` passes, or ``MAX_MOVED`` such rows in one pass, the job fails
+  (``ListingKeptMoving``) and an admin runs it again. A cursor carried from before W7b (the listing's own key) starts
+  the listing again from the top;
 * one named workspace (a workspace's own erasure, ``workspace_id`` on the run): its cursor may only ever carry that
   workspace (``checked_page``: a hand-over naming another, or the listing, fails the job);
 * lineage's own list of the workspaces whose items the run deleted (``LINEAGE_WORKSPACES``, runs.py).
@@ -37,7 +37,7 @@ from typing import Any, Final
 from shared import usage_meter
 from shared.company_personas import COMPANY_PERSONAS_CONTAINER
 from shared.ingest_tables import table_view
-from shared.platform_workspaces import LISTING_PK, RENAMED_AT, listing_ids_page
+from shared.platform_workspaces import LISTING_BY_ID_KEY, listing_ids_by_id_page
 from shared.project_walk import (
     ID_PAGE,
     RegistryPage,
@@ -185,45 +185,42 @@ def library_step(at: Mapping[str, Any], **starting: Any) -> dict[str, Any]:
 
 
 def listing_page(run: dict[str, Any], table: Any, here: Mapping[str, Any], now: datetime) -> dict[str, Any]:
-    """The platform's next page of workspaces (one Query of ``WORKSPACES``): the listing's own, or once it ended a
-    re-walk pass's (the module docstring); their ids to walk; a row naming no workspace id counted
+    """The platform's next page of workspaces (one Query of ``WORKSPACES`` by id): the listing's own, or once it ended
+    a re-walk pass's (the module docstring); their ids to walk; a row naming no workspace id counted
     (``project_ids_malformed``); a page answering with the key it started from fails the job (``StuckQuery``)."""
-    start = checked_key(here.get('listing'))
+    start = _by_id_start(here.get('listing'))
     state = _pass_state(here)
     if state['pass'] == 0:
-        ids, malformed, following = listing_ids_page(table, limit=ID_PAGE, start=start)
+        rows, following = listing_ids_by_id_page(table, limit=ID_PAGE, start=start)
         _not_stuck(start, following)
-        count(run, MALFORMED_ID_COUNTER, malformed)
+        ids = [str(row['workspace_id']) for row in rows if is_workspace_id(row.get('workspace_id'))]
+        count(run, MALFORMED_ID_COUNTER, len(rows) - len(ids))
         if following is not None:
             return {**here, 'ws': ids, 'listing': following, 'at': {}}
         return {**here, 'ws': ids, 'listing': None, 'at': {}, **_next_pass(1, str(state['since']), [])}
     return _rewalk_page(run, table, {**here, **state}, start, now)
 
 
+def _by_id_start(carried: object) -> dict[str, Any] | None:
+    """Where the listing's walk resumes: a key of the by-id index, or None (the top) for none or for a key the walk
+    carried from before 8.00.00 W7b (the listing's own, which the index cannot resume from: every step is
+    idempotent)."""
+    start = checked_key(carried)
+    return dict(start) if start and all(name in start for name in LISTING_BY_ID_KEY) else None
+
+
 def _rewalk_page(run: dict[str, Any], table: Any, here: dict[str, Any], start: dict[str, Any] | None,
                  now: datetime) -> dict[str, Any]:
-    """One page of a re-walk pass: the rows stamped from ``since`` (``renamed_at`` or ``created_at``), strongly
-    consistent; at the pass's end the next pass, the walk's end, or past ``MAX_REWALKS`` the job fails."""
+    """One page of a re-walk pass: the rows created from ``since``, in id order; at the pass's end the next pass,
+    the walk's end, or past ``MAX_REWALKS`` the job fails."""
     pass_at = here['pass_at'] if start else _iso(now - SKEW)
     if pass_at is None:
         raise ValueError(_BAD_REWALK_STATE)  # a page after a pass's first carries when that pass began
-    since = here['since']
-    request: dict[str, Any] = {
-        'KeyConditionExpression': '#pk = :pk', 'ConsistentRead': True,
-        'FilterExpression': '#renamed >= :since OR #created >= :since',
-        'ProjectionExpression': '#pk, #sk, #ws, #renamed, #created',
-        'ExpressionAttributeNames': {'#pk': 'pk', '#sk': 'sk', '#ws': WORKSPACE_FIELD, '#renamed': RENAMED_AT,
-                                     '#created': _CREATED_AT},
-        'ExpressionAttributeValues': {':pk': LISTING_PK, ':since': since},
-    }
-    if start:
-        request['ExclusiveStartKey'] = dict(start)
-    response = table.query(**request)
-    following = response.get('LastEvaluatedKey') or None
+    rows, following = listing_ids_by_id_page(table, limit=None, start=start, created_since=here['since'])
     _not_stuck(start, following)
     seen = {(ws, stamp) for ws, stamp in here['seen']}
     seen_next, newer, ids = list(here['seen_next']), bool(here['newer']), []
-    for row in response.get('Items', []):
+    for row in rows:
         ws, stamp = row.get(WORKSPACE_FIELD), _stamp(row)
         if not is_workspace_id(ws) or stamp is None:
             count(run, MALFORMED_ID_COUNTER)
@@ -234,14 +231,14 @@ def _rewalk_page(run: dict[str, Any], table: Any, here: dict[str, Any], start: d
         if stamp >= pass_at:
             seen_next.append([ws, stamp])
     if len(ids) > MAX_MOVED or len(seen_next) > MAX_MOVED:
-        raise ListingKeptMoving(f'More than {MAX_MOVED} workspaces were renamed or created while the erasure ran')
+        raise ListingKeptMoving(f'More than {MAX_MOVED} workspaces were created while the erasure ran')
     page = {**here, 'ws': ids, 'at': {}, 'pass_at': pass_at, 'seen_next': seen_next, 'newer': newer}
     if following is not None:
         return {**page, 'listing': dict(following)}
     if not newer:
         return {**page, 'listing': None, 'listing_done': True}
     if here['pass'] >= MAX_REWALKS:
-        raise ListingKeptMoving(f'The workspace listing kept moving through {MAX_REWALKS} passes of the erasure')
+        raise ListingKeptMoving(f'The workspace listing kept growing through {MAX_REWALKS} passes of the erasure')
     return {**page, 'listing': None, **_next_pass(int(here['pass']) + 1, pass_at, seen_next)}
 
 
@@ -255,9 +252,9 @@ def _not_stuck(start: Mapping[str, Any] | None, following: Mapping[str, Any] | N
 
 
 def _stamp(row: Mapping[str, Any]) -> str | None:
-    """The row's latest stamp, ``renamed_at`` or ``created_at`` (ISO-8601 in UTC, so they compare as text)."""
-    stamps = [value for value in (row.get(RENAMED_AT), row.get(_CREATED_AT)) if isinstance(value, str) and value]
-    return max(stamps) if stamps else None
+    """The row's ``created_at`` (ISO-8601 in UTC, so they compare as text), None without one."""
+    stamp = row.get(_CREATED_AT)
+    return stamp if isinstance(stamp, str) and stamp else None
 
 
 def _iso(at: datetime) -> str:

@@ -254,7 +254,8 @@ class TestTheLegacySaveIsByteForByte:
         assert item['filters'] == {}
         assert chat_handler._is_iso_timestamp(item['created_at']) is True
         assert chat_handler._is_iso_timestamp(item['updated_at']) is True
-        assert set(item) == {'pk', 'sk', 'conversation_id', 'title', 'messages', 'filters',
+        # (8.00.00, W7b) and its kind, so the erasure's citation walk reaches it by Query (shared/conversations.py)
+        assert set(item) == {'pk', 'sk', 'conversation_id', 'title', 'messages', 'filters', 'kind',
                              'created_at', 'updated_at'}
 
     def test_every_field_of_the_body_is_stored_under_its_own_name(self, table):
@@ -268,7 +269,7 @@ class TestTheLegacySaveIsByteForByte:
         assert table.items[(PK_A, 'CONV#legacy-1')] == {
             'pk': PK_A, 'sk': 'CONV#legacy-1', 'conversation_id': 'legacy-1', 'title': 'Old chat',
             'messages': [{'role': 'user', 'content': 'hi'}],
-            'filters': {'days': 7, 'source': 'webscraper'},
+            'filters': {'days': 7, 'source': 'webscraper'}, 'kind': 'chat',
             'created_at': '2020-01-01T00:00:00Z', 'updated_at': FIXED_NOW,
         }
 

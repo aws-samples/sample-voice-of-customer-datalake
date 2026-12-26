@@ -62,6 +62,13 @@ function logicalIdStartingWith(template: Template, type: string, prefix: string)
   return itemAt(ids, 0);
 }
 
+/** The one delete a role of the manifest holds, each in a statement of its own on voc-aggregates, its key condition
+ *  pinned by the role's own suite: the brief worker's citation index rows (W7b, `BRIEFCITE_PARTITIONS`,
+ *  briefing-worker.test.ts; a brief row is never deleted). Every other role holds no delete. */
+const PINNED_DELETES: Readonly<Record<string, ReadonlyArray<[string[], boolean]>>> = {
+  BriefingWorkerBriefingRole: [[['dynamodb:DeleteItem'], true]],
+};
+
 function statementsOfRole(template: Template, rolePrefix: string): NormalizedStatement[] {
   return roleStatements(template, logicalIdStartingWith(template, 'AWS::IAM::Role', rolePrefix));
 }
@@ -596,13 +603,15 @@ describe('memory + agents DynamoDB grants (memory-agents-dynamodb-grants.json)',
     // the stack's workspace-resolution policy too, which strict_iam.py cannot see per role).
     expect(allowedActions(s, 'dynamodb:', 'Workspaces'), `${role} on Workspaces`)
       .toStrictEqual(WORKSPACES_ACTIONS[role] ?? []);
-    // Nothing on a table the manifest does not name, and never a delete. The engineering agents' own table (on by
-    // default; the Agents API's skills, cards and repositories rows there) is pinned by its own suites
-    // (api-engineering-reads.test.ts and its neighbours), not by this manifest.
+    // Nothing on a table the manifest does not name, and never a delete but the pinned ones (PINNED_DELETES). The
+    // engineering agents' own table (on by default; the Agents API's skills, cards and repositories rows there) is
+    // pinned by its own suites (api-engineering-reads.test.ts and its neighbours), not by this manifest.
     const granted = new Set([...Object.values(spec.grants).flat(), ...(WORKSPACES_ACTIONS[role] ?? [])]);
     const offEngineering = s.filter((statement) => !/Engineering[0-9A-F]{8}Arn/.test(statement.resource));
     expect(allActions(offEngineering).filter((a) => a.startsWith('dynamodb:') && !granted.has(a))).toStrictEqual([]);
-    expect(allActions(s)).not.toContain('dynamodb:DeleteItem');
+    const deletes = s.filter((st) => st.effect === 'Allow' && st.actions.includes('dynamodb:DeleteItem'))
+      .map((st) => [st.actions, /Aggregates/.test(st.resource)]);
+    expect(deletes, `${role} deletes`).toStrictEqual(PINNED_DELETES[role] ?? []);
   });
 
   it('gives both session-cursor readers the BatchGetItem store.get_cursors sends', () => {

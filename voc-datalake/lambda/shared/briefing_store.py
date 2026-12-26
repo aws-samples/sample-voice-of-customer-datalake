@@ -10,10 +10,11 @@ Keys (docs/briefing.md):
   with identical category + source access), built once per group per day.
 - ``BRIEFSUB`` / ``USER#{sub}`` — the subscriber index the dispatcher reads; only
   users with the scheduled brief ON have a row, so an idle deployment reads nothing.
-- ``BRIEFINDEX`` / ``BRIEF#{sub}`` and ``BRIEFINDEX`` / ``BRIEFORG#{scope_hash}`` (8.00.00) — the registry of the
-  deployment's brief partitions: the worker puts a partition's row before each write of cards there
-  (``register_partition``), so an erasure finds every brief that quotes a review by Query, never a Scan
-  (jobs/retention/briefs.py; docs/briefing.md "Erasure"). A workspace needs none: its briefs are one partition.
+- ``BRIEFCITE#{feedback_id}`` / ``{brief pk}#{brief sk}`` (8.00.00) — the citation index: one row per review a
+  brief row cites, so an erasure finds the rows citing a review by Query (shared/briefing_citations.py; docs/briefing.md
+  "Erasure"); a workspace's are its one ``WS#{ws}#BRIEFCITE`` partition.
+- ``BRIEFINDEX`` / ``CITATIONS`` (8.00.00) — voc-retention's backfill of the index for the rows written before it
+  (jobs/retention/brief_backfill.py): where its walk is, and whether it is done.
 
 Those are the deployment's rows (a request that names no workspace, a deployment before its migration). A workspace's
 brief is its own (8.00.00, 3h-S10): one partition, ``WS#{ws}#BRIEF`` (``brief_partition``), holding its members'
@@ -37,6 +38,7 @@ from boto3.dynamodb.conditions import Key
 from botocore.exceptions import ClientError
 
 from shared.aws import is_conditional_check_failure
+from shared.brief_cards import CODE_TITLE_FIELD
 from shared.category_access import CategoryScope
 from shared.dynamo_values import as_count, plain, text_field
 from shared.exceptions import NotFoundError, ValidationError
@@ -53,7 +55,7 @@ BRIEF_PK_PREFIX: Final = 'BRIEF#'
 ORG_PK_PREFIX: Final = 'BRIEFORG#'
 SUBSCRIBERS_PK: Final = 'BRIEFSUB'
 SUBSCRIBER_SK_PREFIX: Final = 'USER#'
-#: The registry of the deployment's brief partitions (module docstring): its sort key is the partition's own key.
+#: The partition of voc-retention's backfill row of the citation index (module docstring).
 INDEX_PK: Final = 'BRIEFINDEX'
 #: A workspace's one brief partition (``WS#{ws}#BRIEF``) and the sort-key prefixes of its four kinds of row.
 WORKSPACE_PART: Final = 'BRIEF'
@@ -77,6 +79,9 @@ DEBOUNCE: Final = timedelta(minutes=15)
 #: A pending build older than this is dead (the worker failed without saying so).
 PENDING_TIMEOUT: Final = timedelta(minutes=15)
 
+#: The mark an erasure leaves on a row whose words it cleared (shared/brief_redaction.py ``MARK_FIELD``).
+ERASED_FIELD: Final = 'erased_evidence'
+
 _CARD_ID_RE: Final = re.compile(r'^[a-z][a-z0-9_]{0,40}_[0-9a-f]{16}\Z')
 
 
@@ -99,21 +104,9 @@ def org_key(scope_hash: str, day: str, *, workspace: WorkspaceScope | None) -> d
     return {'pk': brief_partition(workspace), 'sk': f'{ORG_SK_PREFIX}{scope_hash}#{day}'}
 
 
-def register_partition(aggregates_table: Any, key: Mapping[str, Any], *, workspace: WorkspaceScope | None) -> None:
-    """Record the partition of a brief row about to hold cards (``key``: a ``brief_key`` or ``org_key``) in the
-    deployment's registry, ``BRIEFINDEX`` / ``{pk}``; nothing in a workspace, whose briefs are one partition already.
-    Called before the row's write, so no brief that quotes a review is ever missing from the registry."""
-    if workspace is not None:
-        return
-    partition = str(key['pk'])
-    if not partition.startswith((BRIEF_PK_PREFIX, ORG_PK_PREFIX)):
-        raise ValueError('only a brief partition is registered')
-    aggregates_table.put_item(Item={'pk': INDEX_PK, 'sk': partition})
-
-
 def trending_title(label: str, current: object) -> str:
     """A trending topic card's code-written title (briefing/providers.py ``trending_cards``); an erasure puts it back
-    when the model's words for the card may hold an erased quote (jobs/retention/briefs.py)."""
+    when it clears a row's model words and the card stored no code title (shared/brief_redaction.py)."""
     return f'{label} is trending: {current} reviews this week'
 
 
@@ -202,7 +195,9 @@ def brief_view(item: Mapping[str, Any] | None, now: datetime) -> dict[str, Any]:
     if not isinstance(item, Mapping):
         return {'status': 'none', 'day': None, 'generated_at': None, 'requested_at': None,
                 'headline': '', 'summary': '', 'language': None, 'cards': [], 'card_state': {}}
-    cards = [plain(card) for card in item.get('cards') or [] if isinstance(card, Mapping)]
+    # The stored code title is the erasure's (shared/brief_redaction.py), not the reader's.
+    cards = [{name: value for name, value in plain(card).items() if name != CODE_TITLE_FIELD}
+             for card in item.get('cards') or [] if isinstance(card, Mapping)]
     return {
         'status': effective_status(item, now),
         'day': text_field(item, 'day') or text_field(item, 'sk'),
@@ -230,8 +225,8 @@ def settings_marker(settings: Mapping[str, Any]) -> str:
 def is_up_to_date(item: Mapping[str, Any] | None, marker: str, now: datetime, settings: str | None = None) -> bool:
     """A ready brief younger than ``DEBOUNCE``, with no review processed since it was built and (when
     ``settings`` is given) built for the reader's current ``settings_marker``."""
-    if not isinstance(item, Mapping) or item.get('status') != STATUS_READY:
-        return False
+    if not isinstance(item, Mapping) or item.get('status') != STATUS_READY or ERASED_FIELD in item:
+        return False  # (an erasure cleared its words: shared/brief_redaction.py; a Refresh writes them again)
     if settings is not None and item.get('settings_marker') != settings:
         return False
     generated = parse_datetime(item.get('generated_at'))

@@ -26,10 +26,13 @@ from briefing.providers import PROVIDERS, run_providers, within_scope
 from briefing.signals import read_signals
 from briefing.todos import TODO_PROVIDERS, PersonalTables, Reader
 from briefing.writer import PersonalInput, Words, write_org, write_personal
+from shared import briefing_citations as citations
 from shared import briefing_prefs as prefs
 from shared import briefing_store as store
 from shared import deployment_freeze, job_notices
-from shared.brief_cards import SEVERITIES, BriefCard, BriefContext, CardAction, Severity
+from shared.brief_cards import CODE_TITLE_FIELD, SEVERITIES, BriefCard, BriefContext, CardAction, Severity
+from shared.brief_index_writes import index_existing, indexed_write
+from shared.brief_redaction import MARK_FIELD
 from shared.briefing_mail import message_scopes
 from shared.briefing_requests import REASON_SCHEDULED
 from shared.category_access import CategoryScope
@@ -93,11 +96,14 @@ def card_from_item(item: Mapping[str, Any]) -> BriefCard | None:
     actions = tuple(CardAction(label=_text(a.get('label')), prompt=_text(a.get('prompt')))
                     for a in item.get('actions') or [] if isinstance(a, Mapping))
     facts = item.get('facts')
+    code = item.get(CODE_TITLE_FIELD)
     return BriefCard(
         id=card_id, kind=kind, layer='personal' if item.get('layer') == 'personal' else 'org',
         severity=severity, title=_text(item.get('title')), body=_text(item.get('body')),
         facts=store.plain(facts) if isinstance(facts, Mapping) else {}, actions=actions,
         feedback_ids=_strings(item.get('feedback_ids')), urls=_strings(item.get('urls')),
+        # A card stored before 8.00.00 has no code title: '' (unknown), never the model's words read as the code's.
+        code_title=code if isinstance(code, str) else '',
     )
 
 
@@ -107,7 +113,9 @@ def _cards_of(items: object) -> list[BriefCard]:
 
 
 def _org_is_fresh(row: Mapping[str, Any] | None, marker: str, now: datetime) -> bool:
-    if not isinstance(row, Mapping):
+    """A stored org layer that may be reused: recent, or built from today's reviews; never one an erasure cleared
+    (``erased_evidence``: it is written again from what is left)."""
+    if not isinstance(row, Mapping) or MARK_FIELD in row:
         return False
     generated = parse_datetime(row.get('generated_at'))
     return generated is not None and (row.get('feedback_marker') == marker or now - generated < ORG_MAX_AGE)
@@ -122,6 +130,9 @@ def org_layer(tables: Tables, scope: CategoryScope, now: datetime, marker: str, 
     view = scoped_calls(tables.aggregates, workspace)
     row = view.get_item(Key=key).get('Item')
     if _org_is_fresh(row, marker, now) and isinstance(row, Mapping):
+        if not row.get(citations.INDEXED_FIELD):
+            # A layer written before 8.00.00 is indexed by its first reader (shared/briefing_citations.py).
+            index_existing(tables.aggregates, row, now, workspace=workspace)
         return OrgLayer(_cards_of(row.get('cards')), _text(row.get('summary')), 0)
     ctx = BriefContext(feedback_table=tables.feedback, aggregates_table=tables.aggregates, scope=scope, now=now,
                        extra={'signals': read_signals(tables.feedback, tables.aggregates, scope, now,
@@ -135,12 +146,17 @@ def org_layer(tables: Tables, scope: CategoryScope, now: datetime, marker: str, 
                                 memory_table=tables.memory, scope=scope, workspace=workspace)
     words = write_org([c for c in cards if not c.kind.startswith(ALERT_PREFIX)], grounding.text, day)
     org = OrgLayer(alerts + words.cards + within_scope(words.extra, scope), words.summary, words.model_calls)
-    store.register_partition(tables.aggregates, key, workspace=workspace)
-    view.put_item(Item=to_dynamo({
+    item = to_dynamo({
         **key, 'day': day, 'cards': [c.to_item() for c in org.cards], 'summary': org.summary,
         'generated_at': now.isoformat(), 'feedback_marker': marker, 'model_calls': org.model_calls,
         'memory_ids': grounding.memory_ids, 'company_context_included': grounding.company_context_included,
-    }))
+        citations.INDEXED_FIELD: True,
+    })
+    # Its index rows first, then the row (answering the one it replaced), then the stale index rows and any erasure
+    # meanwhile (shared/brief_index_writes.py).
+    indexed_write(tables.aggregates, key, item['cards'], item['generated_at'],
+                  lambda: view.put_item(Item=item, ReturnValues='ALL_OLD').get('Attributes'), now,
+                  workspace=workspace)
     return org
 
 
@@ -185,19 +201,26 @@ def _write_for_reader(tables: Tables, reader: Reader, scope: CategoryScope, card
 
 
 def _store_brief(tables: Tables, reader: Reader, day: str, fields: Mapping[str, Any],
-                 workspace: WorkspaceScope | None) -> None:
-    fields = {**fields, 'day': day}
-    names = {f'#{k}': k for k in fields}
-    sets = ', '.join(f'#{k} = :{k}' for k in fields)
+                 workspace: WorkspaceScope | None, now: datetime) -> None:
+    """Write the reader's brief of ``day`` (card states kept), indexed by the reviews it cites: the index rows
+    first, then the row (answering what it replaced), then the stale index rows and any erasure meanwhile
+    (shared/brief_index_writes.py). A rebuilt row is no longer one an erasure cleared."""
+    values = to_dynamo({**fields, 'day': day, citations.INDEXED_FIELD: True})
+    names = {f'#v{n}': name for n, name in enumerate(values)}
+    sets = ', '.join(f'#v{n} = :v{n}' for n in range(len(values)))
     key = store.brief_key(reader.sub, day, workspace=workspace)
-    # Its partition is registered first (an erasure finds it by Query: shared/briefing_store.py).
-    store.register_partition(tables.aggregates, key, workspace=workspace)
-    scoped_calls(tables.aggregates, workspace).update_item(
-        Key=key,
-        UpdateExpression=f'SET {sets}, card_state = if_not_exists(card_state, :empty) REMOVE failed_at',
-        ExpressionAttributeNames=names,
-        ExpressionAttributeValues={**{f':{k}': v for k, v in to_dynamo(dict(fields)).items()}, ':empty': {}},
-    )
+
+    def write() -> Mapping[str, Any] | None:
+        return scoped_calls(tables.aggregates, workspace).update_item(
+            Key=key,
+            UpdateExpression=f'SET {sets}, card_state = if_not_exists(card_state, :empty) REMOVE failed_at, #mark',
+            ExpressionAttributeNames={**names, '#mark': MARK_FIELD},
+            ExpressionAttributeValues={**{f':v{n}': v for n, v in enumerate(values.values())}, ':empty': {}},
+            ReturnValues='UPDATED_OLD',
+        ).get('Attributes')
+
+    indexed_write(tables.aggregates, key, values['cards'], str(values['generated_at']), write, now,
+                  workspace=workspace)
 
 
 def _deliver(reader: Reader, row: Mapping[str, Any], cards: Iterable[BriefCard], words: Words,
@@ -287,7 +310,7 @@ def build_for_user(tables: Tables, request: BuildRequest, now: datetime) -> dict
         'feedback_marker': marker, 'settings_marker': store.settings_marker(settings),
         'scope_hash': store.scope_hash(scope), 'language': settings['language'],
         'model_calls': model_calls, 'reason': request.reason,
-    }, workspace)
+    }, workspace, now)
     notify_brief(request.sub, day, store.STATUS_READY, workspace)
     mailed = request.reason == REASON_SCHEDULED and _deliver(
         reader, row, cards, words, settings, day, request.site_url, workspace)

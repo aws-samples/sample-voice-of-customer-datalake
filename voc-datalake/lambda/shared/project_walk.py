@@ -87,6 +87,20 @@ def query_page(view: WorkspaceTable | DeploymentTable, partition: str, start: Ma
     return rows, following
 
 
+def scan_page(table: Any, start: Mapping[str, Any] | None, **request: Any) -> tuple[list[Any], dict[str, Any] | None]:
+    """One page of a Scan of ``table`` (``request`` its options: a keys-only projection, a filter) from ``start``: the
+    items it found and the key the next page starts from (None at the end); ``StuckQuery`` when DynamoDB answers with
+    ``start`` itself. A resumable walk's step (the briefs' and the chat records' backfills, voc-retention), never a
+    drain."""
+    if start:
+        request['ExclusiveStartKey'] = dict(start)
+    page = table.scan(**request)
+    following = page.get('LastEvaluatedKey') or None
+    if following is not None and start and dict(following) == dict(start):
+        raise StuckQuery('a Scan answered with the key it started from')
+    return list(page.get('Items') or []), dict(following) if following else None
+
+
 def is_project_id(value: object) -> bool:
     """A project id as a registry row or a cursor carries it (the claim's rule; the persona library's reserved id is
     one too)."""

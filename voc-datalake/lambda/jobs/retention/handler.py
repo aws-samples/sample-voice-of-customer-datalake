@@ -177,6 +177,7 @@ from jobs.retention import (
     agent_memory,
     board_ballots,
     boards,
+    brief_backfill,
     briefs,
     email_senders,
     engineering_actors,
@@ -190,9 +191,11 @@ from jobs.retention import (
     members,
     migration_hold,
     participants,
+    person_own_data,
     project_people,
     radar_walk,
     registries,
+    review_backfill,
     saved_links,
     voice_scratch,
     workspaces,
@@ -278,11 +281,17 @@ ENGINEERING_WORKSPACE_BUCKET: Final = os.environ.get(engineering_objects.BUCKET_
 #: (the owner's "Fix it first", 12-13) With the voice personas: the lineage passes reach the voice sessions' scratch
 #: in the raw bucket (voice_scratch.py).
 VOICE_SCRATCH_ERASURE: Final = os.environ.get(voice_scratch.ENABLED_ENV, '') == '1'
+#: (8.00.00, W7b) voc-conversations and voc-memory: an erasure by email deletes the person's own conversations and
+#: personal memories (person_own_data.py).
+CONVERSATIONS_TABLE: Final = os.environ.get('CONVERSATIONS_TABLE', '')
+MEMORY_TABLE: Final = os.environ.get('MEMORY_TABLE', '')
 
 JOB_ID_RE: Final = re.compile(r'^er_[0-9a-f]{12}\Z')
 STATUS_COMPLETED: Final = 'completed'
 STATUS_FAILED: Final = 'failed'
 PHASE_REGISTRIES: Final = registries.PHASE
+PHASE_BRIEF_CITATIONS: Final = brief_backfill.PHASE
+PHASE_REVIEW_CITATIONS: Final = review_backfill.PHASE
 PHASE_ITEMS: Final = 'items'
 PHASE_FORM_TESTS: Final = 'form_tests'
 PHASE_EXPORTS: Final = 'exports'
@@ -367,6 +376,22 @@ class Walk:
         return self.tables['aggregates']
 
 
+def _start_citation_walks(tables: Mapping[str, Any], context: Any) -> None:
+    """What a window with nothing to retain starts on its own: the briefs' citation index backfill while it is not
+    done (brief_backfill.py) and (W7b item 6, with voc-conversations) the conversations' and memories' citation index,
+    daily (review_backfill.py ``MODE``). Best effort: a start that fails is logged and the window goes on (the next
+    window starts it again; every run of the deployment's scope walks both too)."""
+    brief_backfill.start_if_pending(tables['aggregates'],
+                                    lambda payload: invoke_lambda_async(context.function_name, payload))
+    if review_backfill.STORE_CONVERSATIONS not in tables:
+        return
+    try:
+        review_backfill.start_alone(lambda payload: invoke_lambda_async(context.function_name, payload),
+                                    workspaces.utc_now)
+    except _AWS_ERRORS as error:
+        logger.warning('Could not start the review citations walk', extra={'error_type': type(error).__name__})
+
+
 def _lambda_clock(context: Any) -> TimeLeft:
     """The Lambda's own clock: more than ``TIME_RESERVE_MS`` of the invocation's budget remain."""
     return lambda: has_time_left(context, TIME_RESERVE_MS)
@@ -385,7 +410,11 @@ def _tables() -> dict[str, Any]:
                              # -c engineeringAgents=false); voc-agents in every
                              # build (7.451.00: the people fields; the engineering phases need both).
                              (engineering_lineage.STORE_ENGINEERING, ENGINEERING_TABLE),
-                             (engineering_lineage.STORE_AGENTS, AGENTS_TABLE)):
+                             (engineering_lineage.STORE_AGENTS, AGENTS_TABLE),
+                             # (8.00.00, W7b) an erasure by email deletes the person's own conversations and their
+                             # personal memories, in person_own_data.py
+                             (person_own_data.STORE_CONVERSATIONS, CONVERSATIONS_TABLE),
+                             (person_own_data.STORE_MEMORY, MEMORY_TABLE)):
         if table_name:
             tables[name] = dynamodb.Table(table_name)
     return tables
@@ -1264,6 +1293,21 @@ def _mark_engineering_lineage(walk: Walk, cursor: dict | None) -> dict | None:
     return _step_walk(walk, PHASE_ENGINEERING_LINEAGE, cursor, walker.step)
 
 
+def _first_phases(walk: Walk) -> list[str]:
+    """The phases a run naming no workspace takes before any other: 7.93.00 (3g-d2) the review registries' check
+    (with the projects table); 8.00.00 (W7b) the briefs' citation index backfill (brief_backfill.py), so no review is
+    deleted while a brief citing it is missing from the index (one read once done); and (W7b item 6, with
+    voc-conversations) the conversations' and memories' citation index brought up to date (review_backfill.py), so the
+    item deletes find every conversation saved before the run by Query. None for a workspace's job."""
+    if walk.run.get('workspace_id'):
+        return []
+    first = [PHASE_REGISTRIES] if 'projects' in walk.tables else []
+    first.append(PHASE_BRIEF_CITATIONS)
+    if review_backfill.STORE_CONVERSATIONS in walk.tables:
+        first.append(PHASE_REVIEW_CITATIONS)
+    return first
+
+
 def _phases(walk: Walk) -> list[str]:
     """The phases this run walks, in order (the lineage ones are decided when they are reached).
 
@@ -1285,8 +1329,7 @@ def _phases(walk: Walk) -> list[str]:
     if walk.owed_only:
         return [PHASE_REGISTRIES, PHASE_LINEAGE]
     phases = [PHASE_ITEMS, PHASE_FORM_TESTS]
-    # 7.93.00 (3g-d2): every run that names no workspace and can delete or replay first checks the deployment's review registries.
-    first = [PHASE_REGISTRIES] if 'projects' in walk.tables and not walk.run.get('workspace_id') else []
+    first = _first_phases(walk)
     # The exports of every workspace the item scan, the memberships, the projects or the participants reached, after
     # them (decided when it is reached: exports.py), so an export started between them is swept too; before the
     # lineage passes. Each such workspace's exports were already closed (locked, marked erased) when the run first met
@@ -1468,6 +1511,10 @@ _PHASE_RUNNERS: Final[dict[str, Callable[[Walk, dict | None], dict | None]]] = {
     PHASE_RAW: _sweep_raw,
     PHASE_LINEAGE: _mark_lineage,
     PHASE_REGISTRIES: _check_registries,
+    PHASE_BRIEF_CITATIONS: lambda walk, cursor: _step_walk(
+        walk, PHASE_BRIEF_CITATIONS, cursor, lambda _at: None if brief_backfill.step(walk.aggregates) else {}),
+    PHASE_REVIEW_CITATIONS: lambda walk, cursor: _step_walk(
+        walk, PHASE_REVIEW_CITATIONS, cursor, lambda at: review_backfill.step(walk.tables, at, walk.clock)),
     PHASE_WORKSPACE_PROJECTS: _erase_from_projects,
     PHASE_WORKSPACE_LINEAGE: _mark_workspace_lineage,
     PHASE_PARTICIPANTS: _erase_participants,
@@ -1508,6 +1555,19 @@ def _finish(aggregates_table: Any, run: dict[str, Any], status: str, error: str 
             'artifacts_marked': run['artifacts_marked'], **optional_counts(run)}
 
 
+def _citation_walk_alone(mode: object, event: dict[str, Any], context: Any) -> dict | None:
+    """A citation index walk as its own invocation, started by a window with nothing to do: the briefs' (8.00.00,
+    W7b: brief_backfill.py) or the conversations' and memories' (W7b item 6: review_backfill.py); None for another
+    mode."""
+    def reinvoke(payload: dict[str, Any]) -> Any:
+        return invoke_lambda_async(context.function_name, payload)
+    if mode == brief_backfill.MODE:
+        return brief_backfill.run_alone(_tables()['aggregates'], event, _lambda_clock(context), reinvoke)
+    if mode == review_backfill.MODE:
+        return review_backfill.run_alone(_tables(), event, _lambda_clock(context), reinvoke, workspaces.utc_now)
+    return None
+
+
 def handle_event(event: dict[str, Any], context: Any) -> dict:
     """One invocation of either mode (see the module docstring)."""
     mode = event.get('mode') or MODE_RETENTION
@@ -1517,6 +1577,9 @@ def handle_event(event: dict[str, Any], context: Any) -> dict:
         tables = _tables()
         return migration_hold.check_freeze(tables.get(members.STORE_MEMBERS), tables.get('aggregates'), event,
                                            datetime.now(UTC))
+    alone = _citation_walk_alone(mode, event, context)
+    if alone is not None:
+        return alone
     if mode == gone_copies.MODE:   # the owner's item 1 of 12-15: default's copies of erased sources M3 named gone
         tables = _tables()
         return gone_copies.handle(event, {'aggregates': tables['aggregates'],
@@ -1659,8 +1722,11 @@ def _run(tables: dict[str, Any], context: Any, event: dict[str, Any], state: dic
         owed_only = filters is None and mode == MODE_RETENTION and 'projects' in tables and registries.owes(
             aggregates_table)
         if filters is None and not owed_only:
-            # Retention with no retained source still audits its (empty) run;
+            # Retention with no retained source still audits its (empty) run, and starts the briefs' citation index
+            # backfill while it is not done (brief_backfill.py: no deployment waits for an erasure to finish it);
             # an erase event that cannot run leaves its job as it was.
+            if mode == MODE_RETENTION:
+                _start_citation_walks(tables, context)
             return (_finish(aggregates_table, state, STATUS_COMPLETED) if mode == MODE_RETENTION
                     else {'status': 'nothing_to_do'})
         # Precondition 7: a run of the deployment's scope holds the migration lock from its first step to its last; while

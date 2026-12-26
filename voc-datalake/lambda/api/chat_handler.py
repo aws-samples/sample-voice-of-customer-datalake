@@ -68,7 +68,13 @@ from botocore.exceptions import ClientError
 
 from shared.api import api_handler, create_api_resolver, get_caller_subject
 from shared.aws import get_dynamodb_resource
-from shared.conversations import ASSISTANT_KIND, CONVERSATION_SK_PREFIX, conversation_partition, record_conversant
+from shared.conversations import (
+    ASSISTANT_KIND,
+    CHAT_KIND,
+    CONVERSATION_SK_PREFIX,
+    conversation_partition,
+    record_conversant,
+)
 from shared.delete_audit import actor_from_event, record_delete
 from shared.dynamo_paging import iter_query
 from shared.exceptions import ConfigurationError, ConflictError, PayloadTooLargeError, ValidationError
@@ -102,7 +108,7 @@ app = create_api_resolver()
 # Chat Conversations Endpoints
 # ============================================
 
-LEGACY_KIND = 'chat'
+LEGACY_KIND = CHAT_KIND
 DEFAULT_ASSISTANT_TITLE = 'New conversation'
 MAX_TITLE_CHARS = 120
 MAX_MESSAGES = 300
@@ -614,6 +620,8 @@ def _save_legacy_conversation(caller: _Caller, path_id: str, body: dict) -> dict
         'title': body.get('title', 'New Conversation'),
         'messages': body.get('messages', []),
         'filters': body.get('filters', {}),
+        # (8.00.00, W7b) its kind stored, so the erasure's citation walk reaches it by Query (shared/conversations.py).
+        'kind': LEGACY_KIND,
         'created_at': body.get('createdAt') or now_iso(),
         'updated_at': now_iso(),
     }

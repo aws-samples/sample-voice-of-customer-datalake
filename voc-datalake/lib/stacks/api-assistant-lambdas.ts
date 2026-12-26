@@ -42,6 +42,7 @@ import { grantEngineeringCredentialWrites } from './api-engineering-credential-w
 import { engineeringRunCaps } from './engineering-start';
 import { SKILL_PARTITIONS } from './engineering-runtime';
 import { denyIssueTriageWrites, denyKiroListingWrites } from './engineering-runtime-grants';
+import { grantMemoryCitationWrites } from './retention-review-copies';
 
 /** The run requests' partition (7.53.00, lambda/engineering/run_requests.py `WS#default#RUNREQ#queue`). */
 export const RUN_REQUEST_PARTITIONS = 'WS#*#RUNREQ#*';
@@ -303,6 +304,9 @@ export function createAssistantLambdas(
   memoryTable.grant(memoryRole, 'dynamodb:GetItem', 'dynamodb:PutItem', 'dynamodb:UpdateItem', 'dynamodb:Query');
   // Flags (memory_reviewer), company objectives (alignment), category access, model picker — all GetItem.
   aggregatesTable.grant(memoryRole, 'dynamodb:GetItem');
+  // (8.00.00, W7b item 6) a merged memory indexed by its memories' reviews (lambda/shared/review_citations.py): its
+  // index rows put and the erasure marks read, MEMCITE partitions only, no delete.
+  grantMemoryCitationWrites(memoryRole, aggregatesTable);
   kmsKey.grantEncryptDecrypt(memoryRole);
   memoryRole.addToPolicy(new iam.PolicyStatement({ actions: ['sqs:SendMessage'], resources: [memoryExtractQueueArn] }));
   rawDataBucket.grantRead(memoryRole, 'memory-imports/*');

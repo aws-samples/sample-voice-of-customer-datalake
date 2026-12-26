@@ -187,7 +187,8 @@ class TestSaveAssistantSession:
         result = _save(USER_A, body)
         assert result == {'success': True, 'id': 'legacy-1'}
         item = table.items[(f'USER#{USER_A}', 'CONV#legacy-1')]
-        assert 'kind' not in item
+        # (8.00.00, W7b) its kind stored as it is listed, so the erasure's citation walk reaches it by Query
+        assert item['kind'] == 'chat'
         assert 'messages_json' not in item
         assert item['messages'] == [{'role': 'user', 'content': 'hi'}]
         assert item['filters'] == {}

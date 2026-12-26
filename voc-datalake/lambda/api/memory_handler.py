@@ -32,7 +32,7 @@ an instruction-shaped statement is a 400. Subjects and content are never logged.
 import json
 import os
 import sys
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from datetime import UTC, datetime
 from typing import Any
 from urllib.parse import urlparse
@@ -68,12 +68,13 @@ from shared.request_workspace import (
     route_scope,
     route_workspace,
 )
+from shared.review_copies import MEMORY_CITED, index_memory
 from shared.scope_names import HiddenNames, hidden_names_for
 from shared.snapstart import api_route_warmer, register_snapshot_hooks
 from shared.timestamps import now_iso
 from shared.warm_init import warm_at_init
 from shared.workspace import WorkspaceContext, is_workspace_admin
-from shared.ws_repo import WorkspaceScope
+from shared.ws_repo import WorkspaceScope, partition_scope
 
 AGGREGATES_TABLE = os.environ.get('AGGREGATES_TABLE', '')
 RAW_DATA_BUCKET = os.environ.get('RAW_DATA_BUCKET', '')
@@ -477,7 +478,21 @@ def merge_memories():
     merged = store.merge_memories(get_memory_table(), items, statement, actor=store.supporter_hash(caller.subject),
                                   kind=kind, aggregates_table=get_aggregates_table(), now=_now(),
                                   categories=_tags(statement))
-    return _view(merged)
+    return _view(_index_merged(merged, items))
+
+
+def _index_merged(merged: dict, items: Sequence[Mapping[str, Any]]) -> dict:
+    """(8.00.00, W7b item 6) A merged memory indexed by every review its memories were (shared/review_citations.py),
+    in its own scope, any review an erasure marked taken out of it; the merged memory as it is now."""
+    aggregates = get_aggregates_table()
+    if aggregates is None:
+        return merged
+    cited = sorted({one for item in items for one in item.get(MEMORY_CITED) or () if isinstance(one, str)})
+    key = {'pk': merged['pk'], 'sk': merged['sk']}
+    table = get_memory_table()
+    taken_out = index_memory(aggregates, table, key, cited, scope=partition_scope(merged['pk']), drop_marked=False)
+    # Read again only when a review was taken out of its words (the index's own marks are not in its view).
+    return (store.get_item(table, key) or merged) if taken_out else merged
 
 
 # ── Review queue ─────────────────────────────────────────────────────────────
@@ -569,9 +584,9 @@ def resolve_review(memory_id: str):
         result = _resolve_keep(table, item, linked, memory_id, actor, now)
     elif action == 'merge':
         merged_statement = _statement(body.get('statement'))
-        result = store.merge_memories(table, [item, *linked], merged_statement, actor=actor,
-                                      aggregates_table=get_aggregates_table(), now=now,
-                                      categories=_tags(merged_statement))
+        result = _index_merged(store.merge_memories(table, [item, *linked], merged_statement, actor=actor,
+                                                    aggregates_table=get_aggregates_table(), now=now,
+                                                    categories=_tags(merged_statement)), [item, *linked])
     else:
         raise ValidationError('action is required')
     store.append_event(table, memory_id, f'resolved_{action}', actor=actor, now=now, workspace=_workspace())

@@ -126,8 +126,29 @@ never re-created by automation — a match goes to review; cosine ≥ 0.86 withi
 supporter, once per person). Every write is screened for prompt injection, and memories reach prompts only as
 `<memory>` DATA blocks, never as system prompt. Profanity, judgments about people and personal data are stripped.
 
-**Nothing is hard-deleted.** Forget = tombstone + archive (restorable); retention archives; no role holds
-`dynamodb:DeleteItem` on `voc-memory` (pinned by `lib/stacks/memory-agents-stack.test.ts`).
+**Nothing is hard-deleted by the memory layer.** Forget = tombstone + archive (restorable); retention archives; no
+memory worker or API role holds `dynamodb:DeleteItem` on `voc-memory` (pinned by
+`lib/stacks/memory-agents-stack.test.ts`). Two deleters outside it: a workspace's hard delete removes that workspace's
+memory, and (8.00.00) an **erasure by email** deletes the erased person's own personal memories
+(`lambda/jobs/retention/person_own_data.py`, [source-policies.md](source-policies.md#what-erasure-does-not-reach)):
+the person is the account whose email is verified and equals the address (case aside; never a partial or an
+unverified match), their partition `MEM#user#{sub}` in the deployment and `WS#{ws}#MEM#user#{sub}` in every
+workspace (the deployment's erasure) or in that workspace only (a workspace's own erasure), every row a tombstone
+first (`AUDIT#tombstone#memory`, the job's legal basis, never the sub), counted `person_memories_erased`. Their
+conversations go the same way (`person_conversations_erased`). A memory's audit events hold no content and stay;
+the company memory is the workspace's, never one person's, and stays.
+
+**Erasure of a review a memory was learned from** (8.00.00, W7b; [source-policies.md](source-policies.md)). Every
+memory the extractor writes or reinforces is indexed by the reviews the text it read cites (a session's messages and
+tool results, an agent run's journal: `lambda/shared/review_citations.py`, voc-aggregates `MEMCITE` /
+`WS#{ws}#MEMCITE`), and so is a merged memory, by its memories'; it carries `citations_indexed` and the ids it is
+indexed by, `cited_feedback_ids`. The memories written before 8.00.00 are indexed by voc-retention's walk from their
+`sources` (`lambda/jobs/retention/memory_sources.py`). When an erasure deletes such a review, each memory found by
+Query of the index is kept: its statement loses the review's quotes and `[fb:<id>]` citations (then `search_text`
+follows and its embedding is removed, so it is not retrieved until it is edited) and it is marked `erased_evidence`
+either way, counted `memories_redacted` on the job. A memory written after the erasure from a session that still held
+the review meets the erasure's mark and is taken out as it is written. Nobody else's memory is deleted. A memory
+someone typed or imported is their own words and is not indexed by review.
 
 Retrieval: `cosine × (1 + ln(1+supporters)) × exp(-0.01 × days since reinforced/used) × 1.2 if aligned with a
 company objective`, top 8 (company + the caller's personal), updating `last_used_at`.

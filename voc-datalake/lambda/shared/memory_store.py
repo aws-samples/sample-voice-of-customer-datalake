@@ -710,6 +710,9 @@ class WriteOutcome:
     conflicts: int = 0
     dropped: int = 0
     memory_ids: list[str] = field(default_factory=list)
+    #: The keys of the memories written or reinforced (8.00.00, W7b: the extractor indexes them by the reviews its
+    #: source cites, shared/review_citations.py).
+    memory_keys: list[dict[str, str]] = field(default_factory=list)
 
     def to_dict(self) -> dict[str, int]:
         return {'created': self.created, 'reinforced': self.reinforced, 'proposed': self.proposed,
@@ -722,6 +725,7 @@ class WriteOutcome:
         self.conflicts += other.conflicts
         self.dropped += other.dropped
         self.memory_ids.extend(other.memory_ids)
+        self.memory_keys.extend(other.memory_keys)
 
 
 class Pools:
@@ -806,6 +810,7 @@ def _apply_decision(table, pools: Pools, candidate: Candidate, decision: policy.
         add_categories(table, target, candidate.categories, now=now)
         outcome.reinforced = 1
         outcome.memory_ids.append(str(target.get('memory_id')))
+        outcome.memory_keys.append(item_key(target))
         return outcome
     memory_id = new_memory_id()
     item = build_item(candidate, memory_id=memory_id, status=str(decision.status), vector=vector,
@@ -819,6 +824,7 @@ def _apply_decision(table, pools: Pools, candidate: Candidate, decision: policy.
     if decision.conflicts_with:
         link_conflicts(table, memory_id, decision.conflicts_with, pools.by_id(pk), now=now)
     outcome.memory_ids.append(memory_id)
+    outcome.memory_keys.append(item_key(item))
     if decision.status == policy.STATUS_CONFLICT:
         outcome.conflicts = 1
     elif decision.status == policy.STATUS_PROPOSED:

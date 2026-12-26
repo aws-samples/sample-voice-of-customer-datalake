@@ -24,7 +24,7 @@ from typing import Any, Final
 from botocore.exceptions import BotoCoreError, ClientError
 
 from briefing.providers import card_categories
-from shared.brief_cards import BriefCard, CardAction, card_id
+from shared.brief_cards import KIND_IDEA, KIND_PERSONAL_NOTE, BriefCard, CardAction, card_id
 from shared.converse import BedrockThrottlingError, converse
 from shared.dynamo_values import mapping_list
 from shared.exceptions import ApiError
@@ -45,8 +45,6 @@ MAX_PROJECTS: Final = 10
 ORG_MAX_TOKENS: Final = 1_800
 PERSONAL_MAX_TOKENS: Final = 2_200
 MODEL_FAULTS: Final = (BedrockThrottlingError, ClientError, BotoCoreError, ApiError, ValueError)
-KIND_IDEA: Final = 'idea'
-KIND_PERSONAL_NOTE: Final = 'personal_note'
 
 _RULES: Final = (
     'Every card carries facts that were computed in code. Use ONLY those numbers and names; never '
@@ -117,7 +115,10 @@ def apply_words(cards: Sequence[BriefCard], answer: Mapping[str, Any]) -> list[B
         if card is None:
             continue
         title = _clip(entry.get('title'), MAX_TITLE_CHARS) or card.title
-        ordered.append(replace(card, title=title, body=_clip(entry.get('body'), MAX_BODY_CHARS) or card.body))
+        # The code's title stays beside the model's words (an erasure puts it back: shared/briefing_citations.py).
+        code = card.title if card.code_title is None else card.code_title
+        ordered.append(replace(card, title=title, body=_clip(entry.get('body'), MAX_BODY_CHARS) or card.body,
+                               code_title=code))
     return ordered + [card for card in cards if card.id in by_id]
 
 
@@ -133,7 +134,7 @@ def _ideas(answer: Mapping[str, Any], cards: Sequence[BriefCard], day: str) -> l
         categories = sorted({c for card in based_on for c in card_categories(card)})
         ideas.append(BriefCard(
             id=card_id(KIND_IDEA, day, title), kind=KIND_IDEA, layer='org', severity='info', title=title,
-            body=_clip(entry.get('body'), MAX_BODY_CHARS),
+            body=_clip(entry.get('body'), MAX_BODY_CHARS), code_title='',
             facts={'based_on': [card.id for card in based_on], 'categories': categories}, feedback_ids=ids,
         ))
     return ideas
@@ -181,7 +182,7 @@ def _personal_notes(answer: Mapping[str, Any], day: str, language: str = 'en') -
         prompt = _clip(entry.get('prompt'), MAX_PROMPT_CHARS)
         notes.append(BriefCard(
             id=card_id(KIND_PERSONAL_NOTE, day, title), kind=KIND_PERSONAL_NOTE, layer='personal', severity='info',
-            title=title, body=_clip(entry.get('body'), MAX_BODY_CHARS),
+            title=title, body=_clip(entry.get('body'), MAX_BODY_CHARS), code_title='',
             actions=(CardAction(label=ASK_LABELS.get(language, ASK_LABELS['en']), prompt=prompt),) if prompt else (),
         ))
     return notes

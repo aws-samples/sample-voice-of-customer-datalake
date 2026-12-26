@@ -57,6 +57,17 @@ def create_table_with_gsi1(resource, table_name: str, index: str):
     return _create_pk_sk_table_with_index(table_name, resource, index, 'gsi1pk', 'gsi1sk')
 
 
+def create_workspaces_table_with_listing_index(table_name: str, resource=None):
+    """voc-workspaces with its listing-by-id index (8.00.00 W7b, core-stack.ts: ``pk`` + ``workspace_id``, keys and
+    ``created_at``), which voc-retention's walk of every workspace reads (jobs/retention/workspaces.py)."""
+    from shared.indexes import WORKSPACES_LISTING_BY_ID_INDEX
+
+    return create_pk_sk_table(table_name, resource, index=gsi(
+        WORKSPACES_LISTING_BY_ID_INDEX, 'pk', 'workspace_id',
+        projection={'ProjectionType': 'INCLUDE', 'NonKeyAttributes': ['created_at']}),
+        index_attributes=('workspace_id',))
+
+
 def create_feedback_table_by_date_and_id(table_name: str, resource=None):
     """voc-feedback with the two indexes a by-id and by-day read needs (core-stack.ts): ``gsi1-by-date``
     (``gsi1pk`` / ``gsi1sk``) and ``gsi4-by-feedback-id`` (``gsi4pk``), all attributes projected."""

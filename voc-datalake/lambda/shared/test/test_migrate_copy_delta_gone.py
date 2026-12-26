@@ -719,7 +719,7 @@ def test_the_policy_places_the_expiring_and_the_kept_runs_families(script):
         'scraper_runs': 'stop', 'engineering': 'stop', 'feedback_forms': 'delete'}
     assert {'circuits', 'web_review_methods', 'conversations', 'import_runs', 'participant_asks',
             'feedback_forms', 'library', 'company_personas', 'docshares', 'projects',
-            'briefs', 'brief_subscribers', 'brief_preferences'} == script.GONE_APPLIED
+            'briefs', 'brief_subscribers', 'brief_preferences', 'brief_citations'} == script.GONE_APPLIED
     assert {'import_runs'} == script.EXPIRES_BY_TTL
 
 

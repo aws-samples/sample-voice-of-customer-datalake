@@ -108,6 +108,8 @@ def world(monkeypatch, lambda_context) -> World:
     scope = MagicMock(name='scope_in', return_value=UNRESTRICTED)
     s3, sqs = MagicMock(name='s3'), MagicMock(name='sqs')
     monkeypatch.setattr(memory_handler, 'store', fake)
+    # (W7b item 6) a merge's citation index (test_memory_merge_citations.py): nothing marked erased here.
+    monkeypatch.setattr(memory_handler, 'index_memory', MagicMock(name='index_memory', return_value=0))
     monkeypatch.setattr(memory_handler, 'AGGREGATES_TABLE', 'aggs')
     monkeypatch.setattr(memory_handler, 'get_dynamodb_resource', lambda: resource)
     monkeypatch.setattr(memory_handler, 'user_flags', flags)

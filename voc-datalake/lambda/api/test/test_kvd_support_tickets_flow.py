@@ -223,7 +223,9 @@ def retention_tables() -> Iterator[dict]:
         put_moved_windows(tables['aggregates'], PROFILES_ROW['sources'])
         with patch.object(retention, 'get_dynamodb_resource', return_value=resource), \
                 patch.object(retention, 'get_s3_client', return_value=s3), \
-                patch.object(retention, 'RAW_DATA_BUCKET', 'bkt'):
+                patch.object(retention, 'RAW_DATA_BUCKET', 'bkt'), \
+                patch.object(retention, 'CONVERSATIONS_TABLE', ''), patch.object(retention, 'MEMORY_TABLE', ''):
+            # (No voc-conversations or voc-memory in this world: their citation walk is test_review_reach.py's.)
             yield tables
 
 

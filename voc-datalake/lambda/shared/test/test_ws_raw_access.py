@@ -281,7 +281,9 @@ ALLOWED: Final[dict[str, tuple[int, dict[str, int]]]] = {
     'lambda/api/manual_import_handler.py': (2, {'Table': 2}),
     'lambda/api/manual_import_processor.py': (2, {'Table': 1}),
     'lambda/api/mcp_tokens_handler.py': (3, {'get_jobs_table': 3, 'get_projects_table': 3, 'meta.client': 1, 'transact': 1}),
-    'lambda/api/memory_handler.py': (3, {'Table': 1, 'get_aggregates_table': 11, 'put_object': 1}),
+    # (8.00.00, W7b item 6) and a merge's citation index rows, in voc-aggregates (shared/review_citations.py: each
+    # written in the merged memory's own scope, read from its key).
+    'lambda/api/memory_handler.py': (3, {'Table': 1, 'get_aggregates_table': 12, 'put_object': 1}),
     # Both paths since the read APIs' slice: every query through shared/scoped_query.py (`ws_table` in a
     # workspace), its partitions from shared/feedback_partitions.py and shared/metric_keys.py. Table: the
     # module-level voc-feedback and voc-aggregates the views are taken of. batch: a page's full items, its keys
@@ -390,13 +392,13 @@ ALLOWED: Final[dict[str, tuple[int, dict[str, int]]]] = {
     # granted only those (lib/utils/migration-default.ts ``erasureScopesOf``, LOCKSTEP).
     'lambda/jobs/retention/engineering_actors.py': (3, {'ingest_table(None)': 1}),
     'lambda/jobs/retention/handler.py': (3, {'Table': 3}),
-    # 8.00.00 (W4a): the deployment's brief registry and partitions in voc-aggregates (BRIEFINDEX, BRIEF#, BRIEFORG#),
-    # which name no workspace; a workspace's brief is read through its own WS#{ws}#BRIEF partition.
-    'lambda/jobs/retention/briefs.py': (3, {'ingest_table(None)': 1}),
     # 7.93.00 (3g-d2): the registries phase's two reads of the deployment's own rows on voc-projects seen as itself
     # (the marker is the deployment's, as is its project index; no workspace has either): the backfill's marker
     # (marker_present, until 7.93.00 workspaces.py's deployment_found) and the project index's page (step).
     'lambda/jobs/retention/registries.py': (3, {'ingest_table(None)': 2}),
+    # (8.00.00, W7b item 6) the citation walk's Query of voc-conversations' kind index, which spans every scope by
+    # design (keys only): each conversation found is then read and indexed through its own scope's view.
+    'lambda/jobs/retention/review_backfill.py': (3, {'ingest_table(None)': 1}),
     # A trial's end (7.71.00): voc-workspaces for the trial, its plugin rows and audit rows (the control plane); its
     # forms go through ws_table (shared/trial_pause.py).
     'lambda/jobs/trial_expiry/handler.py': (0, {'Table': 1}),
@@ -425,7 +427,8 @@ ALLOWED: Final[dict[str, tuple[int, dict[str, int]]]] = {
     # every workspace's partitions by design (jobs/workspace_export/plans.py); each is read only once its META names
     # this workspace, by the store's own check, and the role's reads are held to the plans' prefix.
     'lambda/jobs/workspace_export/handler.py': (3, {'Table': 1}),
-    'lambda/memory/extractor/handler.py': (3, {'Table': 1, 'get_aggregates_table': 3}),
+    # (8.00.00, W7b item 6) and each memory's citation index rows, in the memory's own scope (index_learned).
+    'lambda/memory/extractor/handler.py': (3, {'Table': 1, 'get_aggregates_table': 4}),
     'lambda/memory/scanner/handler.py': (3, {'Table': 1}),
     # The processor's two paths (docs/multi-workspace.md) go through shared/ingest_tables.py `table_view` (its message's
     # scope, or None deployment-wide); its five key literals moved to shared/feedback_partitions.py. Table: the
@@ -466,6 +469,12 @@ ALLOWED: Final[dict[str, tuple[int, dict[str, int]]]] = {
     'lambda/shared/avatar.py': (3, {'put_object': 1}),
     # BatchGetItem's one bounded helper (MCP tokens, projects); the layer's `batch_get_item` is the workspace's.
     'lambda/shared/batch_get.py': (0, {'batch': 1, 'meta.client': 1}),
+    # 8.00.00 (W7b): the erasure marks' read, a BatchGetItem on the scope's own view (table_view: a workspace's
+    # keys checked by the layer), the brief citation index's one multi-item call.
+    'lambda/shared/briefing_citations.py': (3, {'batch': 1}),
+    # (8.00.00, W7b item 6) the erasure marks of the conversations' and memories' index, read in one BatchGetItem
+    # through the scope's view (``marks``), as the briefs' are.
+    'lambda/shared/review_citations.py': (3, {'batch': 1}),
     'lambda/shared/cloudfront_signing.py': (3, {'generate_presigned_url': 1}),
     # 7.253.00: the connectors' and scrapers' last-run read, its deployment-wide batch read (a workspace's goes through
     # its own view, uncounted).

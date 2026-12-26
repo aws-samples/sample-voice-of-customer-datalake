@@ -181,7 +181,8 @@ def test_a_run_walks_the_documented_phases(mode, field, source, workspace, store
                     *(['exports'] if erase else []), *(['workspace_lineage'] if projects else [])]
     else:
         # 7.93.00 (3g-d2): a run naming no workspace first checks the deployment's review registries.
-        expected = [*(['registries'] if projects else []), 'items', 'form_tests',
+        # 8.00.00 (W7b): then indexes the briefs written before 8.00.00 (brief_backfill.py).
+        expected = [*(['registries'] if projects else []), 'brief_citations', 'items', 'form_tests',
                     *(['radar'] if STORE_RADAR in stores else []),
                     *(['boards'] if STORE_BOARDS in stores and by_email and source in (None, BOARDS_SOURCE)
                       else []),
