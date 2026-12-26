@@ -2,9 +2,9 @@
  * @fileoverview The SPA approval boundary of `save_categories` (docs/categories.md "Proposed by the assistant"): the
  * categories the assistant proposed, as the card edits them, and what its Approve adds to the stored categories.
  *
- * The limits and the label rules are the stream Lambda's (`@stream/assistant/tools/client/category-schemas`, pinned
- * there to `lambda/shared/category_config.py`); this file words the card's own messages
- * (`categorySchemas.lockstep.test.ts` checks it accepts what the stream accepts). The route re-validates everything.
+ * The schema is the stream Lambda's (`@stream/assistant/tools/client/category-schemas` `categoryProposalArgsSchema`,
+ * its bounds pinned there to `lambda/shared/category_config.py`), worded here by the card's own problem keys: one
+ * declaration, so the card accepts exactly what the tool proposes. The route re-validates everything.
  *
  * A proposal becomes stored categories as the categories editor makes them (CategoriesManager): the label is the
  * description every screen shows, the stored name is its slug, and each category and subcategory gets a fresh
@@ -12,14 +12,9 @@
  *
  * @module assistant/approvals/categorySchemas
  */
-import { z } from 'zod'
-import {
-  CATEGORY_PROPOSAL_LIMITS as L, categorySlug, foldedLabel, isCategoryLabel, repeatedSlugs,
-} from '@stream/assistant/tools/client/category-schemas'
+import type { z } from 'zod'
+import { categoryProposalArgsSchema, categorySlug, foldedLabel } from '@stream/assistant/tools/client/category-schemas'
 import type { Category } from '../../components/CategoriesManager/CategoriesManager'
-
-/** A raw label or product is capped before its whitespace is folded (the stream's input cap). */
-const MAX_TEXT_INPUT = 200
 
 /**
  * What is wrong with a field of the edited set, as the card words it (`preview.saveCategories.problems.<kind>`): a
@@ -29,35 +24,8 @@ const PROBLEMS = ['label', 'product', 'repeated', 'taken', 'none'] as const
 export type DraftProblem = (typeof PROBLEMS)[number]
 const isProblem = (value: string): value is DraftProblem => PROBLEMS.some((problem) => problem === value)
 
-const label = z.string().max(MAX_TEXT_INPUT, 'label').transform(foldedLabel)
-  .pipe(z.string().refine(isCategoryLabel, 'label'))
-const product = z.string().max(MAX_TEXT_INPUT, 'product').transform(foldedLabel)
-  .pipe(z.string().max(L.maxProductChars, 'product')).optional()
-
-/** One category of a valid set: its folded label, its product when it has one, its subcategories' labels. */
-interface CategoryProposal {
-  label: string
-  product?: string
-  subcategories: string[]
-}
-
-const categoryProposalArgs = z.strictObject({
-  label,
-  product,
-  subcategories: z.array(label).max(L.maxSubcategories),
-}).check((ctx) => {
-  ctx.issues.push(...repeatedSlugs(ctx.value.subcategories).map((index) => ({
-    code: 'custom' as const, path: ['subcategories', index], input: ctx.value, message: 'repeated',
-  })))
-}).transform(({ product: stated, ...rest }): CategoryProposal => (stated === undefined || stated === '' ? rest : { ...rest, product: stated }))
-
-export const saveCategoriesArgs = z.strictObject({
-  categories: z.array(categoryProposalArgs).min(1).max(L.maxCategories),
-}).check((ctx) => {
-  ctx.issues.push(...repeatedSlugs(ctx.value.categories.map((category) => category.label)).map((index) => ({
-    code: 'custom' as const, path: ['categories', index, 'label'], input: ctx.value, message: 'repeated',
-  })))
-})
+/** The tool's schema, each refusal worded as the card's problem key. */
+export const saveCategoriesArgs = categoryProposalArgsSchema({ label: 'label', product: 'product', repeated: () => 'repeated' })
 export type SaveCategoriesArgs = z.infer<typeof saveCategoriesArgs>
 
 /** One category as the card edits it: the text the person typed, checked only as a whole (`checkedDraft`). */

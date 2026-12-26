@@ -11,8 +11,9 @@
  * product of at most 120 characters (`MAX_PRODUCT_CHARS`), and no two categories (or two subcategories of one) with
  * the same name. The route re-validates everything.
  *
- * The SPA's approval boundary (`frontend/src/assistant/approvals/categorySchemas.ts`) imports this module through
- * `@stream`; browser-safe: zod only. `categories.test.ts` pins the bounds against the Python module.
+ * The SPA's approval boundary (`frontend/src/assistant/approvals/categorySchemas.ts`) parses with the same schema
+ * through `@stream` (`categoryProposalArgsSchema`, worded by the card's own problem keys); browser-safe: zod only.
+ * `categories.test.ts` pins the bounds against the Python module.
  */
 import { z } from 'zod';
 
@@ -49,35 +50,65 @@ export function isCategoryLabel(label: string): boolean {
 
 const LABEL_RULE = `1-${CATEGORY_PROPOSAL_LIMITS.maxLabelChars} characters, no "#"`;
 
-const labelSchema = z.string().max(MAX_TEXT_INPUT).transform(foldedLabel)
-  .pipe(z.string().refine(isCategoryLabel, LABEL_RULE));
-
-/** An optional product: folded, at most 120 characters; a blank one is no product (the category leaves it out). */
-const productSchema = z.string().max(MAX_TEXT_INPUT).transform(foldedLabel)
-  .pipe(z.string().max(CATEGORY_PROPOSAL_LIMITS.maxProductChars)).optional();
-
 /** The indexes of the entries whose slug an earlier entry already has. */
 export function repeatedSlugs(labels: readonly string[]): number[] {
   const slugs = labels.map(categorySlug);
   return slugs.flatMap((slug, index) => (slugs.indexOf(slug) === index ? [] : [index]));
 }
 
-const categoryProposalSchema = z.strictObject({
-  label: labelSchema,
-  product: productSchema,
-  subcategories: z.array(labelSchema).max(CATEGORY_PROPOSAL_LIMITS.maxSubcategories),
-}).check((ctx) => {
-  ctx.issues.push(...repeatedSlugs(ctx.value.subcategories).map((index) => ({
-    code: 'custom' as const, path: ['subcategories', index], input: ctx.value,
-    message: `two subcategories are both "${categorySlug(ctx.value.subcategories[index] ?? '')}"`,
-  })));
-}).transform(({ product, ...category }) => (product === undefined || product === '' ? category : { ...category, product }));
+/**
+ * How a proposal's refusals are worded: the tool tells the model what is wrong in words; the SPA's card names a
+ * problem key it translates (`label`, `product`, `repeated`). `undefined` keeps zod's own message.
+ */
+export interface CategoryProposalMessages {
+  /** A label the route does not take (too long a raw text, or a folded label that is not a category name). */
+  readonly label?: string;
+  /** A product too long (raw or folded). */
+  readonly product?: string;
+  /** A category, or a subcategory of one, whose stored name an earlier one already has. */
+  readonly repeated: (kind: 'category' | 'subcategory', slug: string) => string;
+}
 
-export const saveCategoriesArgsSchema = z.strictObject({
-  categories: z.array(categoryProposalSchema).min(1).max(CATEGORY_PROPOSAL_LIMITS.maxCategories),
-}).check((ctx) => {
-  ctx.issues.push(...repeatedSlugs(ctx.value.categories.map((category) => category.label)).map((index) => ({
-    code: 'custom' as const, path: ['categories', index, 'label'], input: ctx.value,
-    message: `two categories are both "${categorySlug(ctx.value.categories[index]?.label ?? '')}"`,
-  })));
-});
+/** One category of a valid proposal: its folded label, its product when it has one, its subcategories' labels. */
+export interface CategoryProposal {
+  label: string;
+  product?: string;
+  subcategories: string[];
+}
+
+/** The tool's words for the model. */
+const TOOL_MESSAGES: CategoryProposalMessages = {
+  label: LABEL_RULE,
+  repeated: (kind, slug) => `two ${kind === 'category' ? 'categories' : 'subcategories'} are both "${slug}"`,
+};
+
+/**
+ * The `save_categories` arguments, worded by `messages`: the categories, each with its folded label, its product
+ * when it has one (a blank one left out) and its subcategories' labels, no two with one stored name.
+ */
+export function categoryProposalArgsSchema(messages: CategoryProposalMessages) {
+  const label = z.string().max(MAX_TEXT_INPUT, messages.label).transform(foldedLabel)
+    .pipe(z.string().refine(isCategoryLabel, messages.label ?? LABEL_RULE));
+  const product = z.string().max(MAX_TEXT_INPUT, messages.product).transform(foldedLabel)
+    .pipe(z.string().max(CATEGORY_PROPOSAL_LIMITS.maxProductChars, messages.product)).optional();
+  const category = z.strictObject({
+    label,
+    product,
+    subcategories: z.array(label).max(CATEGORY_PROPOSAL_LIMITS.maxSubcategories),
+  }).check((ctx) => {
+    ctx.issues.push(...repeatedSlugs(ctx.value.subcategories).map((index) => ({
+      code: 'custom' as const, path: ['subcategories', index], input: ctx.value,
+      message: messages.repeated('subcategory', categorySlug(ctx.value.subcategories[index] ?? '')),
+    })));
+  }).transform(({ product: stated, ...rest }): CategoryProposal => (stated === undefined || stated === '' ? rest : { ...rest, product: stated }));
+  return z.strictObject({
+    categories: z.array(category).min(1).max(CATEGORY_PROPOSAL_LIMITS.maxCategories),
+  }).check((ctx) => {
+    ctx.issues.push(...repeatedSlugs(ctx.value.categories.map((entry) => entry.label)).map((index) => ({
+      code: 'custom' as const, path: ['categories', index, 'label'], input: ctx.value,
+      message: messages.repeated('category', categorySlug(ctx.value.categories[index]?.label ?? '')),
+    })));
+  });
+}
+
+export const saveCategoriesArgsSchema = categoryProposalArgsSchema(TOOL_MESSAGES);

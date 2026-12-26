@@ -13,6 +13,9 @@
 import { createElement } from 'react'
 import { ADMIN_ONLY_CLIENT_TOOLS, DESTRUCTIVE_CLIENT_TOOLS } from '@stream/assistant/contract'
 import { runSourceArgsSchema, setSourceEnabledArgsSchema } from '@stream/assistant/tools/client/plan-write-schemas'
+import {
+  createUserArgsSchema, createUsersArgsSchema, setUserAccessArgsSchema, updateUserArgsSchema,
+} from '@stream/assistant/tools/client/user-schemas'
 import { executors } from './executors'
 import * as s from './schemas'
 import * as m from './memorySchemas'
@@ -25,7 +28,6 @@ import * as knowledge from './knowledgeExecutors'
 import * as company from './companyExecutors'
 import * as sc from './scraperSchemas'
 import * as scrapers from './scraperExecutors'
-import * as us from './userSchemas'
 import * as users from './userExecutors'
 import * as ps from './planSchemas'
 import * as plans from './planExecutors'
@@ -280,22 +282,22 @@ const DEFINITIONS: readonly WriteToolDefinition[] = [
   }),
   // ── User administration (settings pack, admin-only) ──
   defineWriteTool({
-    name: 'create_user', argsSchema: us.createUserArgs, execute: users.createUser,
+    name: 'create_user', argsSchema: createUserArgsSchema, execute: users.createUser,
     title: (a, t) => t('assistantTools:tools.create_user.titleWith', { email: a.email }), Preview: CreateUserPreview,
     resultLink: () => USERS_LINK,
   }),
   defineWriteTool({
-    name: 'create_users', argsSchema: us.createUsersArgs, execute: users.createUsers,
+    name: 'create_users', argsSchema: createUsersArgsSchema, execute: users.createUsers,
     title: (a, t) => t('assistantTools:tools.create_users.titleWith', { count: a.users.length }), Preview: CreateUsersPreview,
     resultLink: () => USERS_LINK,
   }),
   defineWriteTool({
-    name: 'update_user', argsSchema: us.updateUserArgs, execute: users.updateUser,
+    name: 'update_user', argsSchema: updateUserArgsSchema, execute: users.updateUser,
     title: (_a, t) => t(toolTitleKey('update_user')), Preview: UpdateUserPreview,
     resultLink: () => USERS_LINK,
   }),
   defineWriteTool({
-    name: 'set_user_access', argsSchema: us.setUserAccessArgs, execute: users.setUserAccess,
+    name: 'set_user_access', argsSchema: setUserAccessArgsSchema, execute: users.setUserAccess,
     title: (a, t) => userAccessTitle(a.username, t), Preview: UserAccessPreview,
     resultLink: () => USERS_LINK,
   }),
