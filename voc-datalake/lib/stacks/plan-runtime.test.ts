@@ -4,6 +4,8 @@
  *   - voc-plan-step reaches data and writes ONLY through the domain API Lambdas, by unqualified
  *     name — exactly PLAN_STEP_DELEGATES — and holds no table write at all (aggregates GetItem +
  *     Query, feedback read for think steps); it runs S's real handler, bundled like the assistant;
+ *   - its one Cognito action is AdminGetUser on the user pool (8.00.00: a think step's board search reads the
+ *     approver's verified email at the call, never from the step's event);
  *   - the state machine (not the conductor) invokes voc-plan-step: the conductor never runs a write;
  *   - the conductor re-checks the approver in Cognito with exactly the two read actions it calls.
  */
@@ -150,6 +152,15 @@ describe('voc-plan-step (VocProcessingStack)', () => {
     const policies = planStepStatements();
     expect(MOVE_PARTITIONS.flatMap((partition) => policies.filter((statement) =>
       JSON.stringify(statement.Condition ?? {}).includes(partition)))).toStrictEqual([]);
+  });
+
+  it("reads the approver's account with exactly AdminGetUser on the user pool, for think steps' board search (8.00.00)", () => {
+    const cognito = policyOf(template, 'AgentRuntimePlanStepRole').filter((s) => s.actions.some((a) => a.startsWith('cognito-idp:')));
+    expect(actions(cognito, 'cognito-idp:')).toStrictEqual(['cognito-idp:AdminGetUser']);
+    expect(cognito.map((s) => s.resource).join(' ')).toContain('UserPool');
+    // Serialized: a wildcard resource reads `"*"`.
+    expect(cognito.map((s) => s.resource).join(' ')).not.toContain('"*"');
+    expect(Object.keys(lambdaNamed(template, 'voc-plan-step').Environment.Variables)).toContain('USER_POOL_ID');
   });
 
   it('invokes Bedrock on the allowlisted models only', () => {

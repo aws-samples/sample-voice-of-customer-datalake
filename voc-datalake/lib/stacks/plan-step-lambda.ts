@@ -16,8 +16,10 @@
  * allowlisted models; aggregates GetItem + Query (model settings, get_source_run's `SOURCE_RUN#…`
  * rows); feedback read (search_feedback in think steps, as the assistant's role has); voc-workspaces GetItem of `WS#*`
  * rows held to pk, sk, role and status (a step's membership, checked before a workspace's rows are read and before an
- * automation create); KMS decrypt. No slug and no freeze row (8.00.00: nothing in a step reads whether a workspace
- * shares the deployment's data, nor the move into default). The model picks of the plan's workspace
+ * automation create); KMS decrypt; `cognito-idp:AdminGetUser` on the app user pool alone (8.00.00: a think step's
+ * `search_feature_requests` asks it for the approver's verified email at the call, lambda/stream/src/plan-step/
+ * board-identity.ts, so no email is ever in the step's event or the execution history). No slug and no freeze row
+ * (8.00.00: nothing in a step reads whether a workspace shares the deployment's data, nor the move into default). The model picks of the plan's workspace
  * (`WS#{ws}#SETTINGS#model`) are in the aggregates GetItem.
  * No table writes at all: every write is a domain API call that applies its own checks.
  *
@@ -30,6 +32,7 @@
 import * as path from 'path';
 
 import * as cdk from 'aws-cdk-lib';
+import * as cognito from 'aws-cdk-lib/aws-cognito';
 import * as dynamodb from 'aws-cdk-lib/aws-dynamodb';
 import * as kms from 'aws-cdk-lib/aws-kms';
 import * as lambda from 'aws-cdk-lib/aws-lambda';
@@ -86,10 +89,15 @@ export interface PlanStepProps {
   feedbackTable: dynamodb.ITable;
   /** A step's workspace membership, checked at its start before a workspace's rows are read (B slice 1). */
   workspacesTable: dynamodb.ITable;
+  /**
+   * The app user pool: a think step's board search reads the approver's account (AdminGetUser only) for the verified
+   * email and the pool's issuer a board route knows its caller by (8.00.00).
+   */
+  userPool: cognito.IUserPool;
 }
 
 export function createPlanStepFunction(scope: Construct, props: PlanStepProps): NodejsFunction {
-  const { uniqueName, kmsKey, aggregatesTable, feedbackTable, workspacesTable } = props;
+  const { uniqueName, kmsKey, aggregatesTable, feedbackTable, workspacesTable, userPool } = props;
   const functionName = uniqueName(PLAN_STEP_FUNCTION_BASE_NAME);
   const role = workerRole(scope, 'PlanStepRole');
   aggregatesTable.grant(role, 'dynamodb:GetItem', 'dynamodb:Query');
@@ -99,6 +107,8 @@ export function createPlanStepFunction(scope: Construct, props: PlanStepProps): 
   // a plan's automation create is checked against the same membership (plan-step/deployment-shared.ts).
   const workspaceEnv = grantWorkspaceRoleAndStatusReads(workspacesTable, role);
   kmsKey.grantDecrypt(role);
+  // The approver's account, for a think step's board search only (its verified email, never in the step's event).
+  userPool.grant(role, 'cognito-idp:AdminGetUser');
   grantClaudeModels(role, 'stream');
   const delegates = Object.fromEntries(
     Object.entries(PLAN_STEP_DELEGATES).map(([env, base]) => [env, uniqueName(base)]),
@@ -123,6 +133,7 @@ export function createPlanStepFunction(scope: Construct, props: PlanStepProps): 
       AGGREGATES_TABLE: aggregatesTable.tableName,
       FEEDBACK_TABLE: feedbackTable.tableName,
       ...workspaceEnv,
+      USER_POOL_ID: userPool.userPoolId,
       // agent_worker surface default when no override is set (mirrors model_config.py).
       BEDROCK_MODEL_ID: 'global.anthropic.claude-sonnet-5-5',
     },

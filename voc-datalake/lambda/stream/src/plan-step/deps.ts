@@ -9,7 +9,9 @@
  *   - `converse` + `resolveModel`: Bedrock Converse on the `agent_worker` surface;
  *   - `lookupStoreApp`: does an App Store id / Google Play package exist (create_app_connector, #38);
  *   - `membership`: the approver's membership of the step's workspace (a think step's direct reads, and an
- *     automation create's check: plan-step/deployment-shared.ts).
+ *     automation create's check: plan-step/deployment-shared.ts);
+ *   - `boardIdentity`: the approver's verified email and the app pool's issuer, from Cognito at the call, for a think
+ *     step's `search_feature_requests` only (board-identity.ts).
  */
 import { ConverseCommand, type ConverseCommandOutput, type Message, type SystemContentBlock, type Tool } from '@aws-sdk/client-bedrock-runtime';
 import type { AssistantToolDefinition, CallerClaims } from '../assistant/types.js';
@@ -19,6 +21,7 @@ import { invocationModelId } from '../bedrock/model-override.js';
 import type { Verdicts } from '../bedrock/model-pick.js';
 import type { StoreLookupFn } from '../assistant/tools/client/store-app-check.js';
 import type { WorkspaceMembership } from '../assistant/session/workspace-member.js';
+import type { BoardIdentity } from './board-identity.js';
 
 export interface PlanStepDeps {
   invoke(call: ApiCall, claims: CallerClaims): Promise<unknown>;
@@ -38,6 +41,12 @@ export interface PlanStepDeps {
    * a workspace's rows (assistant/tools/read-scope.ts); absent (no WORKSPACES_TABLE): a named workspace is refused.
    */
   membership?: WorkspaceMembership;
+  /**
+   * The approver's board claims, asked of Cognito at the call (board-identity.ts), for a think step's
+   * `search_feature_requests` only (think.ts); never a write step's. Absent (no USER_POOL_ID): that tool answers that
+   * the boards are unavailable in the step.
+   */
+  boardIdentity?: BoardIdentity;
 }
 
 /** The step agents' surface in the admin model picker (shared/model_config.py). */
