@@ -84,6 +84,32 @@ function ScopeRoles({ connection, onOpen, onReview }: Readonly<{
  * in use) the Promote to shared sheet (8.00.00, G204). */
 type Sheet = { readonly kind: 'version'; readonly version: number } | { readonly kind: 'propose' } | { readonly kind: 'promote' } | null
 
+interface RoleSheetProps {
+  readonly sheet: Sheet
+  readonly connection: string
+  readonly role: SkillRole
+  /** The role's version in this scope (`own`) and the shared one behind it (`shared`). */
+  readonly head: { readonly own: number; readonly shared: number }
+  readonly onPropose: (() => void) | null
+  readonly onProposed: (version: number) => void
+  readonly onClose: () => void
+}
+
+/** The sheet open over the role's page (a version, Propose, Promote to shared); nothing when none is. */
+function RoleSheet({ sheet, connection, role, head, onPropose, onProposed, onClose }: RoleSheetProps) {
+  if (sheet === null) return null
+  if (sheet.kind === 'version') {
+    return (
+      <SkillVersionSheet key={sheet.version} connection={connection} role={role} version={sheet.version} current={head}
+        onClose={onClose} onPropose={onPropose} />
+    )
+  }
+  if (sheet.kind === 'propose') {
+    return <SkillProposeSheet connection={connection} role={role} onClose={onClose} onProposed={onProposed} />
+  }
+  return <SkillPromoteSheet connection={connection} role={role} version={head.own} shared={head.shared} onClose={onClose} />
+}
+
 function RolePanel({ view, role, onView }: Readonly<{ view: SkillsView; role: SkillRole; onView: (next: Partial<SkillsView>) => void }>) {
   const { t } = useTranslation('agents')
   const { connection, version } = view
@@ -118,16 +144,8 @@ function RolePanel({ view, role, onView }: Readonly<{ view: SkillsView; role: Sk
         : <SkillVersionDetail connection={connection} role={role} version={version} current={head} onPropose={propose}
           onBack={() => onView({ version: null })} />}
       <SkillScorecards key={`${connection}-${role}`} connection={connection} role={role} />
-      {sheet?.kind === 'version' && (
-        <SkillVersionSheet key={sheet.version} connection={connection} role={role} version={sheet.version} current={head}
-          onClose={() => setSheet(null)} onPropose={propose} />
-      )}
-      {sheet?.kind === 'propose' && (
-        <SkillProposeSheet connection={connection} role={role} onClose={() => setSheet(null)} onProposed={openProposal} />
-      )}
-      {sheet?.kind === 'promote' && (
-        <SkillPromoteSheet connection={connection} role={role} version={current} shared={fallback} onClose={() => setSheet(null)} />
-      )}
+      <RoleSheet sheet={sheet} connection={connection} role={role} head={head} onPropose={propose}
+        onProposed={openProposal} onClose={() => setSheet(null)} />
     </div>
   )
 }
