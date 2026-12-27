@@ -18,7 +18,8 @@ when:
 The oldest kept issue that has not started a run yet (its ``ISSUE_RUN#`` row: ``shared/agents_store.py``
 ``issue_claimed``; at most ``MAX_ISSUE_CANDIDATES`` read a tick) starts one; the claim is written with the run, in its
 transaction, so two ticks or two agents never start the same issue. A label added after the look-back has passed is
-missed: the item's processing time is its first ingest.
+not picked up (the item's processing time is its first ingest), by design (the owner's decision of 2026-12-26): an
+administrator starts that issue's run with Run now ``{issue}`` (agents_handler.py).
 
 Claims per stage (7.50.00): a trigger's ``stage`` is ``act`` (the default: a Bug fixer, a Feature builder; 7.47.00's
 claim ``<repo>#<n>``) or ``triage`` (the Issue triage automation: its own claim ``<repo>#<n>#triage``, so a triage never
