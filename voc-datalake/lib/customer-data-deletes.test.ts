@@ -15,6 +15,7 @@
 import { afterAll, describe, expect, it } from 'vitest';
 import { z } from 'zod';
 
+import { PROJECTS_API_JOB_PARTITIONS, PROJECTS_API_PROJECT_PARTITIONS } from './stacks/api-projects-tables';
 import { IamAnyPolicySchema, TemplateResourcesSchema } from './test-support/iam-statements';
 import { synthProcessingTemplate } from './test-support/processing-stack-fixture';
 import { cleanupAssemblyDirs, HARD_DELETE_BUILD, synthApp, SYNTH_TIMEOUT_MS } from './test-support/synth-app';
@@ -127,7 +128,12 @@ const TABLE_DELETERS: Readonly<Record<string, Readonly<Record<string, Deleter>>>
     [DELETE_ROLE]: WORKSPACE_DELETE,
   },
   ProjectsTable: {
-    [PROJECTS_API]: { scope: WHOLE_TABLE, why: 'workspace deletes: projects, personas, documents, revisions, comments, links' },
+    // (8.00.00, G148) on its partition families only (lib/stacks/api-projects-tables.ts, audited against the code by
+    // lambda/api/test/test_projects_write_families.py), never the table's other rows (a global MCP token's).
+    [PROJECTS_API]: {
+      scope: [...PROJECTS_API_PROJECT_PARTITIONS].sort(byCodeUnit),
+      why: 'workspace deletes: projects, personas, documents, revisions, comments, links, library items',
+    },
     [PERSONA_GENERATOR]: { scope: WHOLE_TABLE, why: 'replace mode deletes the personas it replaces' },
     // A workspace's hard delete (7.28.00): its projects' partitions and document versions, its registry, and the
     // ids' claims. PROJECT_ID#* names no workspace in its key, so IAM reaches every claim: the code deletes only a
@@ -157,7 +163,7 @@ const TABLE_DELETERS: Readonly<Record<string, Readonly<Record<string, Deleter>>>
     },
   },
   JobsTable: {
-    [PROJECTS_API]: { scope: WHOLE_TABLE, why: 'a project delete sweeps its job rows' },
+    [PROJECTS_API]: { scope: [...PROJECTS_API_JOB_PARTITIONS].sort(byCodeUnit), why: 'a project delete sweeps its job rows' },
     'VocApiStack/GlobalMcpTokensApiRole': { scope: ['MCPOAUTH#*'], why: 'consumes single-use OAuth relay rows' },
     [DELETE_ROLE]: { scope: [`WS#${ONE_WORKSPACE}#PROJECT#*`], why: 'a workspace\'s hard delete: its projects\' jobs' },
   },
