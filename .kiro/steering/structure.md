@@ -704,7 +704,7 @@ Owner and member `email` (and `owner_email`) appear in project list/get and
 | PUT | `/projects/{id}/members/{sub}` | Change member role (manage) |
 | DELETE | `/projects/{id}/members/{sub}` | Remove member (manage) or leave (self) |
 | POST | `/projects/{id}/owner` | Transfer ownership (manage) |
-| GET | `/projects/{id}/prototypes/{document_id}/pins` | Tester pins on a prototype, `?status=open\|addressed\|resolved` (edit) — docs/feedback-forms.md |
+| GET | `/projects/{id}/prototypes/{document_id}/pins` | Tester pins on a prototype, `?status=open\|addressed\|resolved`, a page of at most 200 with `truncated` and `next_cursor` (`?cursor=`) (edit) — docs/feedback-forms.md |
 | POST | `/projects/{id}/prototypes/{document_id}/pins/{pin_id}/replies\|resolve\|reopen` | Pin thread reply / resolve / reopen (edit) |
 | POST | `/projects/{id}/prototypes/{document_id}/pins/addressed\|resolve` | Batch: mark pins addressed by a revision / resolve addressed pins (edit; used by agents) |
 | GET, PUT | `/projects/{id}/prototypes/{document_id}/walkthrough` (+ `POST …/walkthrough/draft`, 202 assist job) | A prototype version's walkthrough steps (view) / save them as a new version (edit) — docs/prototype-builder.md |

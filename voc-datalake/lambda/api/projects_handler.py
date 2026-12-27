@@ -5383,13 +5383,21 @@ def _pin_status_change(form_id: str, pin_id: str, status: str, only_from: tuple[
 @app.get("/projects/<project_id>/prototypes/<document_id>/pins")
 @tracer.capture_method
 def list_prototype_pins(project_id: str, document_id: str):
-    """The prototype's pins (``?status=open|addressed|resolved``), oldest first."""
+    """The prototype's pins (``?status=open|addressed|resolved``), oldest first, a page of at most
+    ``MAX_PINS_LISTED`` after ``?cursor=`` (the ``next_cursor`` of the page before); ``truncated`` and ``next_cursor``
+    say when more follow (G233)."""
     form_id = _pin_form_for(project_id, document_id)
-    status = (app.current_event.query_string_parameters or {}).get('status') or None
+    query = app.current_event.query_string_parameters or {}
+    status = query.get('status') or None
     if status is not None and status not in prototype_pins.STATUSES:
         raise ValidationError('status must be open, addressed or resolved')
-    pins = prototype_pins.list_pins(_required_aggregates_table(), form_id, status, workspace=_request_scope().workspace)
-    return {'form_id': form_id, 'document_id': document_id, 'count': len(pins), 'pins': pins}
+    cursor = query.get('cursor') or None
+    if cursor is not None and not prototype_pins.is_pin_id(cursor):
+        raise ValidationError('cursor is not valid')
+    pins, following = prototype_pins.list_pins_page(_required_aggregates_table(), form_id, status,
+                                                    workspace=_request_scope().workspace, after=cursor)
+    return {'form_id': form_id, 'document_id': document_id, 'count': len(pins), 'pins': pins,
+            'truncated': following is not None, 'next_cursor': following}
 
 
 @app.get("/projects/<project_id>/prototypes/<document_id>/feedback")

@@ -113,7 +113,7 @@ Paths below are relative to `voc-datalake/`.
 
 | Method | Path | Purpose |
 |---|---|---|
-| GET | `/projects/{id}/prototypes/{document_id}/pins` | List pins (`?status=`), oldest first, at most 200 (`MAX_PINS_LISTED` in `lambda/shared/prototype_pins.py`), with no flag saying the list was cut |
+| GET | `/projects/{id}/prototypes/{document_id}/pins` | List pins (`?status=`), oldest first, a page of at most 200 (`MAX_PINS_LISTED` in `lambda/shared/prototype_pins.py`, `list_pins_page`): `truncated` says the list was cut and `next_cursor` (the last listed pin's id) reads the next page as `?cursor=`; the review panel's **Show more pins** does |
 | POST | `/projects/{id}/prototypes/{document_id}/pins/{pin_id}/replies` | Reply |
 | POST | `/projects/{id}/prototypes/{document_id}/pins/{pin_id}/resolve` | Resolve |
 | POST | `/projects/{id}/prototypes/{document_id}/pins/{pin_id}/reopen` | Reopen |

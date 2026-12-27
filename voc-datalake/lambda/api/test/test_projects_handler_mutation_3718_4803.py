@@ -381,15 +381,30 @@ class TestEveryPinRefusalNamesItsCause:
 
 class TestThePinAnswers:
     def test_the_list(self, api_gateway_event, lambda_context):
-        with patch('projects_handler.prototype_pins.list_pins',
-                   return_value=[{'pin_id': PIN}]) as list_pins:
+        with patch('projects_handler.prototype_pins.list_pins_page',
+                   return_value=([{'pin_id': PIN}], None)) as list_pins:
             status, answer = _pin_route(api_gateway_event, lambda_context, 'GET', PINS,
                                         query={'status': 'open'})
 
         form_id = prototype_pins.pin_form_id(DOC)
         assert (status, answer) == (200, {'form_id': form_id, 'document_id': DOC, 'count': 1,
-                                          'pins': [{'pin_id': PIN}]})
-        assert list_pins.call_args.args[1:] == (form_id, 'open')
+                                          'pins': [{'pin_id': PIN}], 'truncated': False, 'next_cursor': None})
+        assert (list_pins.call_args.args[1:], list_pins.call_args.kwargs['after']) == ((form_id, 'open'), None)
+
+    def test_a_cut_list_says_so_and_names_where_to_read_on(self, api_gateway_event, lambda_context):
+        """G233: a list cut at MAX_PINS_LISTED answers ``truncated`` and the cursor; the cursor reads the next page."""
+        with patch('projects_handler.prototype_pins.list_pins_page',
+                   return_value=([{'pin_id': PIN}], PIN)) as list_pins:
+            status, answer = _pin_route(api_gateway_event, lambda_context, 'GET', PINS, query={'cursor': PIN})
+
+        assert (status, answer['truncated'], answer['next_cursor']) == (200, True, PIN)
+        assert list_pins.call_args.kwargs['after'] == PIN
+
+    def test_a_cursor_that_is_no_pin_id_is_a_400(self, api_gateway_event, lambda_context):
+        with patch('projects_handler.prototype_pins.list_pins_page') as list_pins:
+            status, answer = _pin_route(api_gateway_event, lambda_context, 'GET', PINS, query={'cursor': 'PIN#x'})
+
+        assert (status, answer['error'], list_pins.called) == (400, 'cursor is not valid', False)
 
     @pytest.mark.parametrize('action', ['resolve', 'reopen'])
     def test_a_status_change(self, api_gateway_event, lambda_context, action):
