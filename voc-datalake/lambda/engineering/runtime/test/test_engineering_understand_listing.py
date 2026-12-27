@@ -31,7 +31,8 @@ from engineering.runtime.test.test_engineering_understand_end import (
     _task,
     world,
 )
-from engineering.workspace.layout import agent_shard_key, knowledge_key
+from engineering.workspace.layout import knowledge_key
+from engineering.workspace.test.agent_keys import agent_shard_key
 
 __all__ = ['world']   # (the fixture, taken from the end's tests)
 
