@@ -15,7 +15,7 @@ enabled, non-archived agent an administrator has not paused (7.52.00) it:
    after the last run), ``schedule`` (12h / 24h / cron in the trigger's time zone)
    and ``threshold`` (N reviews of one category or subcategory since the last
    heartbeat-started run, from the aggregator's ``METRIC#daily_category#`` and
-   ``METRIC#daily_subcategory#`` counters; with ``scope.sources``, 8.00.00, the category's per-source counters
+   ``METRIC#daily_subcategory#`` counters; with ``scope.sources``, 8.00.00, the bucket's per-source counters
    summed over the scope's sources, ``agents/heartbeat/sourced_threshold.py``);
 4. starts a run for the first due trigger through ``shared.agents_store`` — the
    lock and the daily counter are taken in the same transaction as the run write,
@@ -296,7 +296,7 @@ class Context:
 def _threshold(trigger: Mapping[str, Any], agent: Mapping[str, Any], ctx: Context,
                decision: Decision) -> dict[str, Any] | None:
     """Detail when one bucket crossed ``count``; records today's counts as the next baseline. With ``scope.sources``
-    (8.00.00) a bucket is its category's per-source counters summed over the scope's sources
+    (8.00.00) a bucket is its category's or subcategory's per-source counters summed over the scope's sources
     (agents/heartbeat/sourced_threshold.py), and a fire says when they are not whole for the days it counted."""
     today = ctx.now.strftime('%Y-%m-%d')
     first_day = _window_first_day(trigger, ctx.now)
@@ -338,8 +338,8 @@ class _ThresholdReads:
 
 def _threshold_reads(trigger: Mapping[str, Any], agent: Mapping[str, Any], ctx: Context, first_day: str,
                      today: str) -> _ThresholdReads:
-    """Without sources, each bucket's own counter (as before 8.00.00); with them, each category bucket's per-source
-    counters (a subcategory bucket has none: agents_store refuses it with sources), capped."""
+    """Without sources, each bucket's own counter (as before 8.00.00); with them, each bucket's per-source counters
+    (a category's per source and label, a subcategory's per source), capped."""
     scope = agent.get('scope') or {}
     buckets = threshold_buckets(str(trigger.get('per')), scope, ctx.categories_config)
     sources = sourced.scope_sources(scope)
@@ -349,13 +349,12 @@ def _threshold_reads(trigger: Mapping[str, Any], agent: Mapping[str, Any], ctx: 
 
     if not sources:
         return _ThresholdReads(buckets, lambda bucket: read(bucket_pk(bucket, ctx.workspace)))
-    categories = [bucket for bucket in buckets if '#' not in bucket]
-    cap = sourced.bucket_cap(sources)
-    if len(categories) > cap:
+    kept, unread = sourced.capped(buckets, sources)
+    if unread:
         logger.warning('Threshold over sources reads its first buckets only',
-                       extra={'agent_id': agent.get('agent_id'), 'buckets': len(categories), 'read': cap})
-    return _ThresholdReads(categories[:cap], lambda bucket: sourced.summed_daily(read, bucket, sources, ctx.workspace),
-                           sources, max(len(categories) - cap, 0))
+                       extra={'agent_id': agent.get('agent_id'), 'buckets': len(buckets), 'read': len(kept)})
+    return _ThresholdReads(kept, lambda bucket: sourced.summed_daily(read, bucket, sources, ctx.workspace),
+                           sources, unread)
 
 
 def _sourced_detail(reads: _ThresholdReads, ctx: Context, first_counted: str,

@@ -93,18 +93,18 @@ def test_a_threshold_with_sources_is_kept_per_category() -> None:
     assert not hasattr(store, 'THRESHOLD_WITH_SOURCES')
 
 
-def test_a_threshold_with_sources_never_counts_subcategories() -> None:
-    """The per-source counters have no subcategory: per subcategory, or a scope subcategory bucket, is refused with
-    sources and named; without sources both are kept as before."""
-    _refused({'scope': {'sources': ['web']}, 'triggers': [{'kind': 'threshold', 'per': 'subcategory'}]},
-             'a threshold trigger with scope.sources counts per category')
-    _refused({'scope': {'all': False, 'subcategories': [{'category': 'shipping', 'name': 'late'}], 'sources': ['web']},
-              'triggers': [{'kind': 'threshold', 'per': 'category'}]},
-             'set per to category and leave scope.subcategories empty, or use a new_reviews trigger')
-    assert store.THRESHOLD_SOURCES_PER_CATEGORY.startswith('a threshold trigger with scope.sources counts per category')
+def test_a_threshold_with_sources_counts_subcategories_too() -> None:
+    """(8.00.00, the owner's decision of 2026-12-27) The per-source subcategory counters
+    (``METRIC#daily_source_subcategory#…``) let a threshold beside sources count per subcategory, or a scope
+    subcategory bucket: both are kept, as without sources; the refusal is gone."""
+    assert _normal(scope={'sources': ['web']}, triggers=[{'kind': 'threshold', 'per': 'subcategory'}])['triggers'] == [
+        {'kind': 'threshold', 'count': 10, 'per': 'subcategory', 'window_days': 7}]
+    kept = _normal(scope={'all': False, 'subcategories': [{'category': 'shipping', 'name': 'late'}], 'sources': ['web']},
+                   triggers=[{'kind': 'threshold', 'per': 'category'}])
+    assert (kept['triggers'][0]['per'], kept['scope']['sources']) == ('category', ['web'])
+    assert kept['scope']['subcategories'] == [{'category': 'shipping', 'name': 'late'}]
+    assert not hasattr(store, 'THRESHOLD_SOURCES_PER_CATEGORY')
     assert _normal(triggers=[{'kind': 'threshold', 'per': 'subcategory'}])['triggers'][0]['per'] == 'subcategory'
-    assert _normal(scope={'all': False, 'subcategories': [{'category': 'shipping', 'name': 'late'}], 'sources': ['web']},
-                   triggers=[{'kind': 'new_reviews'}])['scope']['sources'] == ['web']
 
 
 def test_an_item_is_in_scope_only_from_the_scopes_sources() -> None:

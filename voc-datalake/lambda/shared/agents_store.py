@@ -602,18 +602,10 @@ def _trigger(value: object) -> dict[str, Any]:
             'window_days': _whole(raw.get('window_days'), 'window_days', 1, 90, 7)}
 
 
-#: (8.00.00, the owner's decision of 2026-12-26) The refusal of a ``threshold`` trigger beside ``scope.sources`` that
-#: would count subcategories: with sources it reads the aggregator's per-source counters
-#: (``METRIC#daily_source_category_sentiment#…``, agents/heartbeat/sourced_threshold.py), which have no subcategory.
-THRESHOLD_SOURCES_PER_CATEGORY: Final = ("a threshold trigger with scope.sources counts per category (the per-source "
-                                         'counters have no subcategory): set per to category and leave '
-                                         'scope.subcategories empty, or use a new_reviews trigger')
-
-
-def _triggers(value: object, *, engineering: bool, scope: Mapping[str, Any]) -> list[dict[str, Any]]:
-    """The triggers; ``github_issue`` (at most one) only for an engineering agent, and a ``threshold`` beside
-    ``scope.sources`` (8.00.00) only per category with no scope subcategory: it sums the scope's sources' per-source
-    category counters, which have no subcategory (docs/autonomous-agents.md, "Triggers and budgets")."""
+def _triggers(value: object, *, engineering: bool) -> list[dict[str, Any]]:
+    """The triggers; ``github_issue`` (at most one) only for an engineering agent. A ``threshold`` beside
+    ``scope.sources`` (8.00.00) counts per category or per subcategory from the aggregator's per-source counters
+    (agents/heartbeat/sourced_threshold.py; docs/autonomous-agents.md, "Triggers and budgets")."""
     if value is None:
         return []
     if not isinstance(value, list) or len(value) > MAX_TRIGGERS:
@@ -624,10 +616,6 @@ def _triggers(value: object, *, engineering: bool, scope: Mapping[str, Any]) -> 
         raise ValidationError("a github_issue trigger is an engineering agent's: give the agent its engineering settings")
     if kinds.count(TRIGGER_GITHUB_ISSUE) > 1:
         raise ValidationError('an agent has at most one github_issue trigger')
-    if scope.get('sources') and any(trigger['kind'] == TRIGGER_THRESHOLD
-                                    and (trigger['per'] != 'category' or scope.get('subcategories'))
-                                    for trigger in triggers):
-        raise ValidationError(THRESHOLD_SOURCES_PER_CATEGORY)
     return triggers
 
 
@@ -739,7 +727,7 @@ def normalize_agent(body: Mapping[str, Any], categories_config: list[dict],
         'scope': scope,
         'instructions': _text(merged.get('instructions'), 'instructions', instructions_limit),
         'personas': _personas(merged.get('personas')),
-        'triggers': _triggers(merged.get('triggers'), engineering=engineering is not None, scope=scope),
+        'triggers': _triggers(merged.get('triggers'), engineering=engineering is not None),
         'models': _models(merged.get('models')),
         'output': {'visibility': _choice(output.get('visibility'), 'output.visibility', VISIBILITIES, 'private')},
         'workflow_id': workflow_id,
