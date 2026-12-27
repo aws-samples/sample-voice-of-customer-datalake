@@ -32,8 +32,12 @@ MUTATING = frozenset({'post', 'put', 'patch', 'delete'})
 AUDITED = frozenset({'projects_handler', 'settings_handler', 'engagement_handler', 'feedback_form_handler'})
 READ_ONLY = frozenset({'metrics_handler'})
 OWN_RECORD: dict[str, str] = {
-    'agents_handler': 'agents and workflows stamped created_by / updated_by, workflow revisions kept, runs journaled',
-    'ballots_handler': 'a room vote on a prioritization row: its session row, anonymous ballots by design',
+    'agents_handler': 'agents and workflows stamped created_by / updated_by, workflow revisions kept, runs journaled; '
+                      "the engineering agents' curation writes (memory, skills, knowledge, caps, Learn: 8.00.00) "
+                      "each recorded in the scope's engineering audit (shared/engineering_audit.py)",
+    'ballots_handler': 'a room vote on a prioritization row: its session row, anonymous ballots by design; since '
+                       "8.00.00 a vote's open and close each a write audit row, the actor's kind alone "
+                       '(shared/write_audit.py record_scoped_write)',
     'chat_handler': "a person's own conversations, in their own partition; a delete recorded in AUDIT#delete",
     'data_explorer_handler': 'a feedback edit stamps updated_by and keeps the item as it was under silver/; raw '
                              'objects are write-once with connector metadata',
@@ -236,6 +240,8 @@ def test_every_row_names_its_actor_and_version():
 STARTED_BY_AN_AUDITED_ROUTE = 'started by an audited route, whose write row names its job_id'
 WORKERS: dict[str, str] = {
     'jobs/adoption_rollup': 'counters only (Gold, rebuildable)',
+    'jobs/aggregates_check': 'the nightly check writes its result row and AggregatesMismatch, never a counter; its '
+                             f'rebuild (rebuild.py) is {STARTED_BY_AN_AUDITED_ROUTE} (POST /settings/aggregates/rebuild)',
     'jobs/category_reprocess': 'each in-place change stamps updated_by and keeps the item under silver/',
     'jobs/cost_rollup': 'counters only (Gold, rebuildable)',
     'jobs/document_generator': f'{STARTED_BY_AN_AUDITED_ROUTE}; a built version names requested_by and created_by',
