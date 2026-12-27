@@ -292,7 +292,8 @@ function keyStatements(props: EmailIntakeProps): void {
     conditions: { StringEquals: sourceAccount, ArnLike: { 'aws:SourceArn': ruleArn(props.config, props.names) } },
   }));
   // (E3, the cut-over: kept one release so the S3 event still queues until the rule names the topic; VocCoreStack
-  // deploys first. Its queue statement is in cutOverStatement(). The release after 7.340.00 removes both.)
+  // deploys first. Its queue statement is in cutOverStatement(). The release after 8.00.00 removes both:
+  // 7.09.05, the published release, queues by S3 alone, so 8.00.00 is the one release that keeps both.)
   props.kmsKey.addToResourcePolicy(new iam.PolicyStatement({
     sid: 'InboundEmailS3NotifiesTheIntakeQueue',
     principals: [new iam.ServicePrincipal('s3.amazonaws.com')],
@@ -366,9 +367,9 @@ function intakeTopic(scope: Construct, props: EmailIntakeProps, queue: sqs.Queue
 }
 
 /**
- * E3, the cut-over (removed the release after 7.340.00): S3 may still send its event to the queue, from this bucket
- * only, while a deploy replaces the S3 notification with the topic. CloudFormation deletes the notification only in
- * its cleanup, after the rule names the topic, so no email goes unqueued; one queued both ways is decided once (the
+ * E3, the cut-over (removed the release after 8.00.00; a 7.09.05 inbox upgrades to 8.00.00 directly): S3 may
+ * still send its event to the queue, from this bucket only, while a deploy replaces the S3 notification with the
+ * topic. CloudFormation deletes the notification only in its cleanup, after the rule names the topic, so no email goes unqueued; one queued both ways is decided once (the
  * second finds its object gone, lambda/email_intake/handler.py).
  */
 function cutOverStatement(queue: sqs.Queue, bucket: s3.Bucket): void {
