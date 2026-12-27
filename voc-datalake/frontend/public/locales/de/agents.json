@@ -301,7 +301,6 @@
       "subcategory": "Unterkategorie"
     },
     "engineeringHint": "Was den Engineering-Agenten weckt. Immer nur ein Lauf, und nie zwei Läufe für dasselbe Issue.",
-    "thresholdSourcesPerCategory": "Mit Quellen zählt ein Schwellenwert pro Kategorie: Setzen Sie „Pro“ auf „Kategorie“ und entfernen Sie die Unterkategorien aus dem Bereich im Tab „Einstellungen“, oder nutzen Sie den Auslöser „Neue Bewertungen“.",
     "label": "Label",
     "labelHint": "In einem öffentlichen Repository startet ein Issue nur mit diesem Label einen Lauf; ein Maintainer setzt es.",
     "lookbackDays": "Rückblick (Tage)",

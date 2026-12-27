@@ -301,7 +301,6 @@
       "subcategory": "子分类"
     },
     "engineeringHint": "唤醒工程智能体的条件。一次只运行一个，同一个 Issue 绝不会运行两次。",
-    "thresholdSourcesPerCategory": "指定来源后，阈值按分类统计：请将“按”设为“分类”，并在“设置”选项卡中从范围移除子分类，或使用“新评论”触发器。",
     "label": "标签",
     "labelHint": "在公开代码仓库中，只有带有此标签（由维护者添加）的 Issue 才会启动运行。",
     "lookbackDays": "回溯天数",

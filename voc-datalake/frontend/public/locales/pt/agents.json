@@ -314,7 +314,6 @@
       "subcategory": "Subcategoria"
     },
     "engineeringHint": "O que aciona o agente de engenharia. Uma execução por vez, e nunca duas execuções para a mesma issue.",
-    "thresholdSourcesPerCategory": "Com fontes, um limite conta por categoria: escolha Categoria em Por e remova as subcategorias do escopo na aba Configurações, ou use o gatilho Novas avaliações.",
     "label": "Rótulo",
     "labelHint": "Em um repositório público, uma issue só inicia uma execução com este rótulo, que um mantenedor adiciona.",
     "lookbackDays": "Período (dias)",

@@ -314,7 +314,6 @@
       "subcategory": "Sous-catégorie"
     },
     "engineeringHint": "Ce qui réveille l'agent d'ingénierie. Une exécution à la fois, et jamais deux exécutions pour le même ticket.",
-    "thresholdSourcesPerCategory": "Avec des sources, un seuil compte par catégorie : choisissez Catégorie dans Par et retirez les sous-catégories du périmètre dans l'onglet Paramètres, ou utilisez le déclencheur Nouveaux avis.",
     "label": "Étiquette",
     "labelHint": "Sur un dépôt public, un ticket ne lance une exécution qu'avec cette étiquette, qu'ajoute un mainteneur.",
     "lookbackDays": "Période (jours)",
