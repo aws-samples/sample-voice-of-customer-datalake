@@ -53,6 +53,35 @@ export function grantProcessorDropCount(role: iam.IGrantable, workspacesTable: d
   }));
 }
 
+/** What a hold writes (lambda/shared/held_messages.py `HELD_ATTRIBUTES`, LOCKSTEP): the held row's key and its own
+ * three attributes. */
+export const PROCESSOR_HOLD_ATTRIBUTES = ['held_at', 'held_body', 'held_sent', 'pk', 'sk'];
+/** The delete job rows' partition (shared/workspace_deletes.py `JOB_PARTITION`). */
+const DELETE_JOB_PARTITION = 'WSDELETE';
+
+/** (8.01.00, G107) With the hard delete on: the processor HOLDS a deleting workspace's message while its delete can
+ * still be cancelled (lambda/shared/held_messages.py `hold_message`): one transaction of a ConditionCheckItem of the
+ * delete's job row (`WSDELETE`: a check that reads and writes nothing, so no attribute is listed) and an UpdateItem of
+ * the held row in the workspace's own control partition, `WS#{one id}`, of the held row's attributes alone (never a
+ * Put: IAM cannot pin the sort key, so it reaches any row of a control partition, only ever to set those three; the
+ * code writes `HELD#…` rows only, write-once). Pay per use: no fixed cost. */
+export function grantProcessorHold(role: iam.IGrantable, workspacesTable: dynamodb.ITable): void {
+  role.grantPrincipal.addToPrincipalPolicy(new iam.PolicyStatement({
+    actions: ['dynamodb:ConditionCheckItem'],
+    resources: [workspacesTable.tableArn],
+    conditions: { 'ForAllValues:StringEquals': { 'dynamodb:LeadingKeys': [DELETE_JOB_PARTITION] } },
+  }));
+  role.grantPrincipal.addToPrincipalPolicy(new iam.PolicyStatement({
+    actions: ['dynamodb:UpdateItem'],
+    resources: [workspacesTable.tableArn],
+    conditions: {
+      'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': PROCESSOR_DROP_COUNT_PARTITIONS },
+      'ForAllValues:StringEquals': { 'dynamodb:Attributes': PROCESSOR_HOLD_ATTRIBUTES },
+      StringEqualsIfExists: { 'dynamodb:ReturnValues': 'NONE' },
+    },
+  }));
+}
+
 export interface ProcessorRoleProps {
   readonly feedbackTable: dynamodb.ITable;
   readonly aggregatesTable: dynamodb.ITable;
@@ -145,6 +174,27 @@ export function createAggregatorRole(scope: Construct, props: AggregatorRoleProp
   grantExactReads(props.aggregatesTable, role, ['GetItem'], ['UpdateItem']);
   grantWrites(props.idempotencyTable, role, ['PutItem']);
   grantWorkspaceStatusRead(role, props.workspacesTable);
+  grantStaleDayRecord(role, props.workspacesTable);
   props.kmsKey.grantEncryptDecrypt(role);
   return role;
+}
+
+/** What the stale counter days' writers touch (lambda/shared/stale_counter_days.py, LOCKSTEP): the key and the days. */
+export const STALE_DAY_ATTRIBUTES = ['pk', 'sk', 'stale_days'];
+
+/** (8.01.00, G114) The aggregator records the day of each stream record it skips for a workspace that is not active
+ * (lambda/shared/stale_counter_days.py `record_stale_days`): an UpdateItem ADD of `stale_days` alone, nothing returned,
+ * in the delete rows' partition `WSDELETE` (IAM cannot pin the sort key: the code writes `{ws}#STALE` rows only, and a
+ * job row it reached would only gain day strings). On every deployment (a cancel works whatever the hard delete flag);
+ * pay per use, one write per new day per container. */
+export function grantStaleDayRecord(role: iam.IGrantable, workspacesTable: dynamodb.ITable): void {
+  role.grantPrincipal.addToPrincipalPolicy(new iam.PolicyStatement({
+    actions: ['dynamodb:UpdateItem'],
+    resources: [workspacesTable.tableArn],
+    conditions: {
+      'ForAllValues:StringEquals': { 'dynamodb:LeadingKeys': [DELETE_JOB_PARTITION],
+        'dynamodb:Attributes': STALE_DAY_ATTRIBUTES },
+      StringEqualsIfExists: { 'dynamodb:ReturnValues': 'NONE' },
+    },
+  }));
 }

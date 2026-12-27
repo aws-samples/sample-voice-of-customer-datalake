@@ -11,6 +11,8 @@
  *     completed row, read back after a retried put);
  *   - voc-aggregates: GetItem and UpdateItem of the migration lock's one row (`MIGRATION#lock`, M4's discard: the job
  *     holds it page by page while it deletes the migration's default, lambda/jobs/workspace_delete/discard_lock.py);
+ *   - (8.01.00, G107) SendMessage on the processing queue alone: a cancelled delete's held messages sent back to it
+ *     (lambda/jobs/workspace_delete/held_replay.py), their rows deleted with the control rows' DeleteItem;
  *   - KMS (the tables' and the raw bucket's key; its S3 calls on the raw and the import bucket decrypt nothing), with
  *     kms:Decrypt denied where kms:ViaService is SSM; its own invoke. No Scan but the one keys-only Scan of
  *     voc-engineering with the engineering agents (the `engineering` grant, `grantEngineering`: the code keeps it to
@@ -30,6 +32,7 @@ import type * as kms from 'aws-cdk-lib/aws-kms';
 import * as lambda from 'aws-cdk-lib/aws-lambda';
 import * as logs from 'aws-cdk-lib/aws-logs';
 import type * as s3 from 'aws-cdk-lib/aws-s3';
+import type * as sqs from 'aws-cdk-lib/aws-sqs';
 import { Construct } from 'constructs';
 
 import { byCodeUnit } from '../utils/compare';
@@ -163,6 +166,9 @@ export interface WorkspaceDeleteWorkerProps {
   agentsTable: dynamodb.ITable;
   /** voc-feature-requests: the workspace's feedback boards and their requests (the `featureRequests` grant). */
   featureRequestsTable: dynamodb.ITable;
+  /** (8.01.00, G107) The processing queue: a cancelled delete's held messages are sent back to it
+   * (lambda/jobs/workspace_delete/held_replay.py; SendMessage only, the queue's own key through SQS). */
+  processingQueue: sqs.IQueue;
   rawDataBucket: s3.IBucket;
   /** The S3 import's staging bucket (VocIngestionStack `s3ImportBucket`): a workspace's staged files under `ws/{id}/`
    * (the `importObjects` grant). */
@@ -558,6 +564,9 @@ export function createWorkspaceDeleteWorker(scope: Construct, id: string,
   });
   // (last: reads only, so an overflow into the role's managed policy never takes a delete; 7.80.00)
   addDeferredReads(role);
+  // (8.01.00, G107) a cancelled delete's held messages back to the processing queue (held_replay.py): SendMessage on
+  // that one queue (CDK's grant: its GetQueueAttributes and GetQueueUrl, and its key's GenerateDataKey and Decrypt).
+  props.processingQueue.grantSendMessages(role);
 
   return new lambda.Function(worker, 'Delete', {
     functionName,
@@ -588,6 +597,8 @@ export function createWorkspaceDeleteWorker(scope: Construct, id: string,
       FEATURE_REQUESTS_TABLE: props.featureRequestsTable.tableName,
       RAW_DATA_BUCKET: props.rawDataBucket.bucketName,
       [S3_IMPORT_BUCKET_ENV]: props.s3ImportBucket.bucketName,
+      // (8.01.00, G107) where a cancelled delete's held messages go back to (held_replay.py).
+      PROCESSING_QUEUE_URL: props.processingQueue.queueUrl,
       // The engineering sweep's table and bucket, parameters' paths, Kiro key and discard id
       // (lambda/jobs/workspace_delete/handler.py), with the agents only.
       ...(props.engineering === undefined ? {} : engineeringDeleteEnvironment(props.engineering)),

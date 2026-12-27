@@ -3,8 +3,9 @@ Administration (8.00.00, G135; ``POST /settings/aggregates/rebuild``, shared/agg
 shared/aggregates_rebuild_jobs.py; docs/processing-pipeline.md "Rebuilding aggregates from Administration").
 
 Async invoke ``{job_id, workspace_id?, worker_token?}`` from the settings API (the workspace from the caller's resolved
-membership, never a body). Each invocation claims the job (shared/reprocess_jobs.py: one owner, a fresh worker token),
-reads the scope's stored counter rows of the days left once (shared/aggregates_recount.py ``existing_rows``), then
+membership, never a body), and (8.01.00, G114) from its own daily run after cancelled workspace deletes, ``{"mode":
+"after_cancel"}`` from an EventBridge rule (after_cancel.py: the jobs it starts are invoked here like any other).
+Each invocation claims the job (shared/reprocess_jobs.py: one owner, a fresh worker token), reads the scope's stored counter rows of the days left once (shared/aggregates_recount.py ``existing_rows``), then
 rebuilds day by day, the operator script's procedure (shared/aggregate_rebuild.py): the day's items from its gsi1 day
 partition, the recount, a zero for every stored row the recount did not produce, absolute conditional puts, the
 earliest-date watermark lowered. A day is left as it is, and counted, when it holds no item (``days_empty``: as the
@@ -25,6 +26,7 @@ import os
 from datetime import UTC, datetime, timedelta
 from typing import Any, Final
 
+from jobs.aggregates_check import after_cancel
 from shared import aggregates_rebuild_jobs as rebuild_jobs
 from shared import reprocess_jobs as jobs
 from shared.aggregate_rebuild import Plan, write_rows, write_watermark, zero_targets
@@ -185,4 +187,7 @@ def run_job(event: dict[str, Any], context: Any) -> dict[str, Any]:
 
 @instrumented_handler
 def lambda_handler(event: dict, context: Any) -> dict:
+    if isinstance(event, dict) and event.get('mode') == after_cancel.MODE:
+        # (8.01.00, G114) the daily run after cancelled workspace deletes (after_cancel.py)
+        return after_cancel.run(get_workspaces_table(), _tables()[1], context)
     return run_job(event or {}, context)

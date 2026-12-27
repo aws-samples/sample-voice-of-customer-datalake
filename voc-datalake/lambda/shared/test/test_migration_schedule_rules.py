@@ -1,11 +1,13 @@
-"""``scripts/workspaces/migration_quiet.py``: M3's schedule rule for the two schedules of the table in
+"""``scripts/workspaces/migration_quiet.py``: M3's schedule rule for the schedules of the table in
 docs/multi-workspace.md "The scheduled jobs" that have no deployment skip, and need none. M1's schedules check now
 counts each as cleared, named apart from the skips:
 - the retention window (``SCHEDULE_DEFERS``): deferred, not skipped. M3 holds the migration lock from its freeze to its
   last step before writes open, and the window takes that lock first: a daily window that cannot take it at its start
   runs nothing (``skipped: migration_lock``), and a later invocation waits, so its run is late, never inside the freeze;
 - the trial expiry (``SCHEDULE_NO_DEPLOYMENT_BRANCH``): each tick pauses due trial workspaces only (their plugins and
-  forms, through the workspace layer), so it runs nothing of the deployment's to skip.
+  forms, through the workspace layer), so it runs nothing of the deployment's to skip;
+- (8.01.00, G114) the counters rebuild after cancelled workspace deletes (``SCHEDULE_NO_DEPLOYMENT_BRANCH``): each run
+  rebuilds the workspaces whose delete was cancelled, never the deployment's counters.
 Each is held to its schedule's construct ids and to the code that makes it safe."""
 from __future__ import annotations
 
@@ -19,6 +21,7 @@ from shared.test.repo_paths import repo_root
 _SCRIPT = repo_root() / 'scripts' / 'workspaces' / 'migration_quiet.py'
 RETENTION = 'RetentionWorkerRetentionSchedule'
 TRIAL = 'TrialExpirySchedule'
+AFTER_CANCEL = 'AggregatesRebuildWorkerAggregatesRebuildAfterCancelSchedule'
 
 
 @pytest.fixture(scope='module')
@@ -28,7 +31,7 @@ def quiet():
 
 def test_the_two_rules_are_named_apart_from_the_skips(quiet):
     assert frozenset({RETENTION}) == quiet.SCHEDULE_DEFERS
-    assert frozenset({TRIAL}) == quiet.SCHEDULE_NO_DEPLOYMENT_BRANCH
+    assert frozenset({TRIAL, AFTER_CANCEL}) == quiet.SCHEDULE_NO_DEPLOYMENT_BRANCH
     # Neither is a skip: they never read the freeze row, and the skips' own tests stay theirs.
     assert not (quiet.SCHEDULE_DEFERS | quiet.SCHEDULE_NO_DEPLOYMENT_BRANCH) & quiet.default_skips()
     assert quiet.cleared_schedules() == (quiet.default_skips() | quiet.SCHEDULE_DEFERS
@@ -66,6 +69,11 @@ CONSTRUCTS = {
         ('stacks/trial-expiry.ts', "const TRIAL_EXPIRY_ID = 'TrialExpiry';"),
         ('stacks/trial-expiry.ts', 'const scope = new Construct(stack, TRIAL_EXPIRY_ID);'),
         ('stacks/trial-expiry.ts', "scheduleWorker(scope, 'Schedule', job, naming.uniqueName(TRIAL_EXPIRY_RULE_BASE_NAME),"),
+    ),
+    AFTER_CANCEL: (
+        ('stacks/daily-rollups.ts', "createAggregatesRebuildWorker(stack, 'AggregatesRebuildWorker', counters)"),
+        ('stacks/aggregates-check-worker.ts', "const role = workerRole(worker, 'AggregatesRebuildRole');"),
+        ('stacks/aggregates-check-worker.ts', "scheduleWorker(worker, 'AggregatesRebuildAfterCancelSchedule', fn,"),
     ),
 }
 
@@ -127,3 +135,17 @@ def test_the_migrations_default_is_no_trial_the_trial_expiry_would_pause():
         assert ws in [row.get('workspace_id') for row in rows]
         assert not [row for row in rows if 'trial' in row]
         assert due_trials(table, datetime(2100, 1, 1, tzinfo=UTC)) == []
+
+
+def test_the_rebuild_after_cancel_reaches_only_the_workspaces_of_cancelled_deletes():
+    """(8.01.00, G114) Its run reads the delete rows (``WSDELETE``) and starts each rebuild in the workspace a cancelled
+    delete's row names (a ``WorkspaceScope``, never the deployment's scope, None); its grants: the rebuild worker's
+    ``grantAfterCancel`` (lib/stacks/aggregates-check-worker.test.ts pins them)."""
+    run = (repo_root() / 'lambda' / 'jobs' / 'aggregates_check' / 'after_cancel.py').read_text(encoding='utf-8')
+    assert "':pk': workspace_deletes.JOB_PARTITION," in run
+    assert "':cancelled': workspace_deletes.CANCELLED}" in run
+    assert 'self.scope = WorkspaceScope(self.ws)' in run
+    assert run.count('scope=self.scope)') == 1
+    assert 'scope=None' not in run
+    rebuild = (repo_root() / 'lambda' / 'jobs' / 'aggregates_check' / 'rebuild.py').read_text(encoding='utf-8')
+    assert "event.get('mode') == after_cancel.MODE" in rebuild

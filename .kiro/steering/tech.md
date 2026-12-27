@@ -194,7 +194,9 @@ boards, Radar rows, library, plans and the S3 import bucket's staged files under
 (`MIGRATION#lock`); for its MCP tokens and OAuth grants (8.01.00) a Query of voc-projects' `MCPGTOKEN` held to `pk`,
 `sk`, `workspace`, `token_id` and `created_by` (never a `secret_hash`) and DeleteItem there, each row deleted only
 while it names this workspace (`jobs/workspace_delete/mcp_tokens.py`; load: one pass of that partition per delete);
-KMS; invoke itself. No Scan, with one exception: with the engineering agents (on unless
+KMS; invoke itself; (8.01.00) SendMessage on the processing queue alone (a cancelled delete's
+held messages replayed, `lambda/jobs/workspace_delete/held_replay.py`, their `WS#{ws}` / `HELD#…` rows deleted with
+the control rows' DeleteItem). No Scan, with one exception: with the engineering agents (on unless
 `-c engineeringAgents=false`; every workspace has its own since 8.00.00, `lambda/shared/engineering_scope.py`
 `scope_of`), a keys-only Scan of voc-engineering and BatchWriteItem of `WS#{one id}#*` (LeadingKeys binds the write,
 not the Scan; the code's prefix filter and per-key check hold it to the deleted workspace's keys), the version deletes

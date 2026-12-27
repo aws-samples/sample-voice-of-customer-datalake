@@ -64,7 +64,7 @@ from typing import Any, Final
 
 from botocore.exceptions import BotoCoreError, ClientError
 
-from jobs.workspace_delete import discard_lock
+from jobs.workspace_delete import discard_lock, held_replay
 from jobs.workspace_delete.sweeps import (
     AGENTS_PARTITIONS_KIND,
     DROPPED_MESSAGES,
@@ -772,6 +772,9 @@ def handle_event(event: dict[str, Any], context: Any, *,
         # The deployment flag is off (lib/utils/workspace-hard-delete.ts): nothing is claimed, read or deleted.
         logger.error('Workspace hard delete is turned off in this deployment; the event is refused')
         return {'status': 'disabled'}
+    if event.get(workspace_deletes.REPLAY_EVENT_FIELD) is True:
+        # (8.01.00, G107) a cancelled delete's held messages, sent back to the processing queue (held_replay.py).
+        return held_replay.handle(event, context)
     refused, scope = message_scope(event)
     if refused or scope is None:
         logger.error('Delete event without a valid workspace')
